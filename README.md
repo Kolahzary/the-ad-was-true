@@ -44,6 +44,9 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `shared/between.js` | What every page loads: the way back to the start page, the game played last, and the one sound switch |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
 
+The code is formatted with Prettier: `pnpm format` before a commit. `git config blame.ignoreRevsFile .git-blame-ignore-revs` hides that
+large change from `git blame`.
+
 Each game uses what suits it, as long as it builds to one page. Every game but Picnic
 Panic opens with a short fake ad that goes wrong, then the player gets the same game for real.
 
