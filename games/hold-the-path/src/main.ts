@@ -96,7 +96,7 @@ const frame = (now: number) => {
   let look: any; if (mode === "play" || mode === "ad") {
     if (intro > 0) { intro -= dt; if (intro > 1.3) look = { x: 0, y: g.forts[0].y - 1 }; }
     else { steer(); slow -= dt; acc += dt * (slow > 0 ? 0.3 : mode === "ad" ? 1.15 : 1); while (acc >= DT) { if (mode === "ad") adStep(); g.step(); acc -= DT; if (!g.paying && g.hero.moving) heldCoins = Math.max(0, heldCoins - DT * 30); events(); } }
-    snd.tense = !!g.bossOut || g.raid.warn > 0 || g.base.hit > -2; if (g.over) { endT += dt; if (endT > (g.over === "win" ? 2.6 : 1.6)) { if (mode === "ad") menu(); else finish(); } if (g.over === "lose") look = { x: g.base.x, y: g.base.y + 3 }; }
+    snd.tense = g.bossOut || g.raid.warn > 0 || g.base.hit > -2 ? 1 : 0; if (g.over) { endT += dt; if (endT > (g.over === "win" ? 2.6 : 1.6)) { if (mode === "ad") menu(); else finish(); } if (g.over === "lose") look = { x: g.base.x, y: g.base.y + 3 }; }
     if (mode === "ad" && !g.over) look = { x: g.sites[1].x * 0.4, y: Math.min(g.sites[1].y + 1.5, 12) };
   } else if (mode === "menu") look = { x: 0, y: 11 + Math.sin(W.view.t * 0.12) * 6 };
   if (mode !== "pause" && mode !== "load") W.draw(g, dt, clamp(acc / DT, 0, 1), look); hud(dt);
