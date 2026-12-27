@@ -1,6 +1,8 @@
 // Save the dog: menus, input and drawing. The rules and the levels are in vendor/actual-gameplay.
-import { DRAW_AREA, DogSim, type DogLevel } from "../../../vendor/actual-gameplay/sim/savedog";
-import { BLAST_RADIUS, solutionStrokes, surviveSeconds } from "../../../vendor/actual-gameplay/sim/savedog/level";
+import { DRAW_AREA } from "../../../vendor/actual-gameplay/sim/savedog";
+import { Sim, type Level } from "./rules";
+import { HONEYS, crate, gates, ghost, honey, kennel, planks, posts, strings, trail, wind } from "./scene";
+import { BLAST_RADIUS, solutionStrokes, surviveSeconds, type DogLevel } from "../../../vendor/actual-gameplay/sim/savedog/level";
 import { WIDTH } from "../../../vendor/actual-gameplay/sim/savedog/stroke";
 import type { Cue } from "../../../vendor/actual-gameplay/sim/clock";
 import type { Vec } from "../../../vendor/actual-gameplay/sim/sk";
@@ -9,28 +11,44 @@ import { hum, mute, play, quiet, sound, wake } from "./sound";
 import { Loop } from "./loop";
 import { fallen, struck } from "./hurt";
 import { AD_LINE } from "./ad";
+import { DAYS, dayNumber, dressed, pageOf } from "./daily";
 import counted from "./odds.json";
 import data from "./levels.gen.json";
 
-const { chapters, levels } = data as unknown as { chapters: { id: string; title: string; blurb: string; levels: string[] }[]; levels: Record<string, DogLevel> };
+const { chapters, levels } = data as unknown as { chapters: { id: string; title: string; blurb: string; levels: string[] }[]; levels: Record<string, Level> };
 const ORDER = chapters.flatMap((c) => c.levels), odds = counted.won as Record<string, number>;
 const $ = (id: string) => document.getElementById(id)!;
 const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 /* ---------- state ---------- */
-interface Save { done: Record<string, number>; seen: boolean }
+/** `day`: the number of the last page of the day he was saved on, its stars, and on how many days in a row. */
+interface Save { done: Record<string, number>; seen: boolean; day?: { n: number; stars: number; run: number } }
 let save: Save = { done: {}, seen: false };
-let sim: DogSim, loop: Loop, level: DogLevel, id = ORDER[0], mode: "menu" | "play" | "ad" | "over" = "menu";
+/** The day number while the page of the day is on the table. */
+let today: number | null = null;
+let sim: Sim, loop: Loop, level: Level, id = ORDER[0], mode: "menu" | "play" | "ad" | "over" = "menu";
 let hinted = false, shake = 0, overAt = 0, adT = 0, tipT = 0, lastCount = 0, inkFlash = 0, finger: number | null = null, tip0 = "", penInk = 0, penLoud = 0;
+/** Three times as fast, once the bees are out. */
+let fast = false;
+/** Letting go now throws the line away. */
+let tossing = false;
+/** The lines of the last try that failed, shown faintly on the next one. */
+let lastTry: { id: string; lines: Vec[][] } | null = null;
+/** Where every bee and dog came from, for the close-up of a loss. */
+let paths = new Map<object, Vec[]>();
+/** A loss as it happened: where, and the way that led there. */
+let end: { at: Vec; way: Vec[]; bee: boolean } | null = null;
 /** What happened to the lines, to explain a loss: what took them, and whether the bees were ever shut out. */
 let lost = "", shutOut = false;
+/** Whether the wind carried ink away, and where each line started. */
+let blown = false, born = new WeakMap<object, Vec>();
 /** The one it happened to. The others are only frightened. */
-let hit: DogSim["dogs"][number] | null = null;
+let hit: Sim["dogs"][number] | null = null;
 interface Bit { x: number; y: number; vx: number; vy: number; g: number; r: number; c: string; t: number; life: number; shape: number }
 interface Mark { points: Vec[]; label: string; at: Vec; t: number }
 let bits: Bit[] = [], rings: { x: number; y: number; r: number; c: string; t: number }[] = [], marks: Mark[] = [], away: { x: number; y: number; vx: number; vy: number; p: number }[] = [];
 const store = () => { try { localStorage.savedog = JSON.stringify(save); } catch { /* private mode */ } };
-const share = (q: string) => { const n = odds[q], p = (n / counted.of) * 100; return n ? (p >= 10 ? Math.round(p) : p.toFixed(1)) + "%" : `0 in ${counted.of}`; };
+const share = (q: string, n = odds[q]) => { const p = (n / counted.of) * 100; return n ? (p >= 10 ? Math.round(p) : p.toFixed(1)) + "%" : `0 in ${counted.of}`; };
 
 /* ---------- where everything is: the page is 402 points wide, and the rules count y upwards ---------- */
 const cv = $("cv") as HTMLCanvasElement, FLOOR = 34, W = 402;
@@ -82,7 +100,7 @@ const paintBack = () => {
   for (const t of sim.terrain) if (t.type === "rect") { const { x, y, w, h } = t.rect, a = Y(y + h), tall = y <= FLOOR ? low - a + 6 : h; (t.skin === "grass" ? earth : bricks)(x, a, w, tall); } else if (t.type === "chain") plank(t.points.map((p) => [p.x, p.y]), t.skin === "ice"); else boulder(t.center.x, Y(t.center.y), t.radius, 0);
   for (const r of sim.spikes) { const b = Y(r.y); for (let q = 0; q < Math.floor(r.w / 12); q++) { const x = r.x + (q * r.w) / Math.floor(r.w / 12), w = r.w / Math.floor(r.w / 12); poly([[x, b], [x + w / 2, b - r.h], [x + w, b]]); paint(C.steelD, 1.8); } }
   for (const r of sim.forbidden) { const y = Y(r.y + r.h); c.save(); c.beginPath(); c.rect(r.x, y, r.w, r.h); c.fillStyle = "rgba(232,52,74,.10)"; c.fill(); c.clip(); c.strokeStyle = "rgba(232,52,74,.30)"; c.lineWidth = 4; c.beginPath(); for (let q = -r.h; q < r.w; q += 18) { c.moveTo(r.x + q, y + r.h); c.lineTo(r.x + q + r.h, y); } c.stroke(); c.restore(); c.setLineDash([9, 7]); c.strokeStyle = C.red; c.lineWidth = 2.5; c.strokeRect(r.x, y, r.w, r.h); c.setLineDash([]); c.font = "800 15px 'Baloo 2',sans-serif"; c.textAlign = "center"; c.lineWidth = 5; c.strokeStyle = C.paper; c.strokeText("No ink here", r.x + r.w / 2, y + 19); c.fillStyle = "#c01f38"; c.fillText("No ink here", r.x + r.w / 2, y + 19); }
-  c.restore(); pen.g = old;
+  posts(sim, Y, low); c.restore(); pen.g = old;
 };
 
 /* ---------- effects ---------- */
@@ -94,6 +112,7 @@ const FX: Record<string, (x: number, y: number) => void> = {
   flattened: (x, y) => { burst(x, y, 12, ["#fff", C.gold], 150, 160, 3.4, 0.6, 1); shake = 1.4; }, drown: (x, y) => burst(x, y, 20, wet(x), 220, 620, 4, 0.8), sting: (x, y) => { burst(x, y, 14, [C.red, C.gold, "#fff"], 170, 100, 3.6, 0.5, 1); shake = 1; }, hurt: (x, y) => { burst(x, y, 14, [C.red, "#fff"], 170, 100, 3.6, 0.5, 1); shake = 1.2; },
   win: (x, y) => { for (let i = 0; i < 4; i++) burst(x, y + 40, 22, [C.gold, C.red, "#36d6c3", C.lineL, "#ff7ac3"], 330, 420, 4, 1.4, 2); }, loose: (x, y) => burst(x, y, 6, ["#d8cfe6", "#b9b0cc"], 60, 200), fuse: (x, y) => burst(x + 11, y + 17, 8, [C.lavaL, "#fff"], 90, 100, 2.6, 0.4, 1),
   blast: (x, y) => { burst(x, y, 36, [C.gold, C.lava, "#fff", "#4a3352"], 340, 260, 5.5, 0.6); wave(x, y, BLAST_RADIUS, C.lava); shake = 1.6; }, beeGone: (x, y) => burst(x, y, 6, [C.gold, C.ink], 130, 200, 3), blasted: (x, y) => { burst(x, y, 14, [C.lava, C.gold], 180); shake = 1.4; }, burned: (x, y) => { burst(x, y, 18, [C.lava, C.gold, "#5b2b2b"], 170, -60, 4); shake = 1; }, singe: (x, y) => burst(x, y, 7, [C.lava, "#5b4b6b"], 80, -90, 3.2, 0.6),
+  stick: (x, y) => burst(x, y, 9, HONEYS, 110, 240, 3.4, 0.5), gate: (x, y) => { burst(x, y, 26, ["#ffcf3b", "#3a3557", "#fff"], 260, 420, 4.5, 0.7, 2); shake = 0.7; }, home: (x, y) => burst(x, y + 26, 16, [C.gold, C.red, "#36d6c3"], 200, 300, 3.6, 0.8, 1), turn: (x, y) => burst(x, y + 22, 3, [C.gold], 60, 60, 2.6, 0.4, 1),
   ember: (x, y) => burst(x, y, 2, [C.lava, C.lavaL], 40, -110, 2.6, 0.5), ash: (x, y) => { burst(x, y, 6, ["#8b839c", "#5b4b6b"], 40, -40, 3, 0.7); lost = "fire"; }, catch: (x, y) => { burst(x, y, 10, [C.lava, C.lavaL], 100, -120, 3.4, 0.6); lost = "fire"; }, cut: (x, y) => { burst(x, y, 18, [C.line, C.lineL, "#fff"], 230, 420, 3.6, 0.7, 2); lost = "saw"; shake = 0.5; },
 };
 const want: Record<string, number> = {};
@@ -103,32 +122,41 @@ const cue = (c: Cue) => { if (c.type === "sound") { play(c.name); if (c.name ===
 const track = (p: Vec[], t: number): Vec => { const len = p.slice(1).map((q, i) => Math.hypot(q.x - p[i].x, q.y - p[i].y)); let d = clamp(t, 0, 1) * len.reduce((a, b) => a + b, 0); for (let i = 0; i < len.length; i++) { if (d <= len[i]) { const k = len[i] ? d / len[i] : 0; return { x: p[i].x + (p[i + 1].x - p[i].x) * k, y: p[i].y + (p[i + 1].y - p[i].y) * k }; } d -= len[i]; } return p[p.length - 1]; };
 const surface = (r: { x: number; y: number; w: number; h: number }, hot: boolean) => { const g = pen.g, y = Y(r.y + r.h), t = pen.time * (hot ? 1.2 : 2.2), wave1 = () => { g.beginPath(); for (let x = r.x; x <= r.x + r.w; x += 6) { const q = y + Math.sin(x * 0.11 + t) * 2.2; x === r.x ? g.moveTo(x, q) : g.lineTo(x, q); } }; g.lineCap = "butt"; wave1(); g.strokeStyle = C.ink; g.lineWidth = 7; g.stroke(); wave1(); g.strokeStyle = hot ? C.lavaL : C.waterL; g.lineWidth = 3.5; g.stroke(); g.lineCap = "round"; if (hot) for (let i = 0; i < r.w / 34; i++) { const b = (pen.time * 0.5 + spot(i, r.x)) % 1; oval(r.x + 14 + i * 34, y + 26 - b * 18, 3 * b + 1, 3 * b + 1, C.lavaL, false); } };
 const nearBee = (p: Vec): Vec => { let best: Vec | null = null, d = 1e9; for (const b of sim.bees) { const q = b.position, e = Math.hypot(q.x - p.x, q.y - p.y); if (e < d) { d = e; best = q; } } best ??= { x: sim.hives[0].x, y: sim.hives[0].y }; d = Math.hypot(best.x - p.x, best.y - p.y) || 1; return { x: (best.x - p.x) / d, y: -(best.y - p.y) / d }; };
-const guide = () => hinted && !sim.finished && sim.committed.length < solutionStrokes(level).length;
+const solution = () => solutionStrokes(level as DogLevel);
+const guide = () => hinted && !sim.finished && sim.committed.length < solution().length;
 const teach = () => mode === "play" && id === ORDER[0] && !save.done[id] && !hinted && sim.frozen && !sim.liveStroke.length;
+/** After a loss the page comes closer, with the dog in the free space below the card. */
+const camera = () => {
+  const k = !still && end ? clamp(overAt / 0.7, 0, 1) : 0, z = 1 + 0.65 * k * k * (3 - 2 * k); if (z === 1) return { z, x: 0, y: 0 };
+  const e = (z - 1) / 0.65, fx = OX + end!.at.x * S, fy = OY + Y(end!.at.y) * S, to = (f: number, want: number, size: number) => clamp(f + (want - f) * e - z * f, size - z * size, 0); return { z, x: to(fx, innerWidth / 2, innerWidth), y: to(fy, innerHeight * 0.72, innerHeight) };
+};
 const draw = (dt: number) => {
   pen.time += dt; const g = pen.g, time = pen.time; if (!back) paintBack(); shake = Math.max(0, shake - dt * 3.5); inkFlash = Math.max(0, inkFlash - dt * 2);
-  const sx = still ? 0 : (Math.random() - 0.5) * shake * 9, sy = still ? 0 : (Math.random() - 0.5) * shake * 9; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(back!, 0, 0);
-  g.setTransform(S * dpr, 0, 0, S * dpr, (OX + sx) * dpr, (OY + sy) * dpr); g.lineCap = "round"; g.save(); g.beginPath(); g.rect(-2, -OY / S - 9, W + 4, low + OY / S + 18); g.clip();
+  const cam = camera(), sx = still ? 0 : (Math.random() - 0.5) * shake * 9, sy = still ? 0 : (Math.random() - 0.5) * shake * 9; g.setTransform(cam.z, 0, 0, cam.z, cam.x * dpr, cam.y * dpr); g.globalAlpha = 1; g.drawImage(back!, 0, 0);
+  g.setTransform(S * dpr * cam.z, 0, 0, S * dpr * cam.z, ((OX + sx) * cam.z + cam.x) * dpr, ((OY + sy) * cam.z + cam.y) * dpr); g.lineCap = "round"; g.save(); g.beginPath(); g.rect(-2, -OY / S - 9, W + 4, low + OY / S + 18); g.clip();
   /* hives on their ropes, pinned to the paper below the buttons */
   const out = sim.swarm.spawned, all = sim.swarm.total; for (const h of sim.hives) if (h.y >= 100) { g.strokeStyle = C.woodD; g.lineWidth = 3; g.beginPath(); g.moveTo(h.x, 4); g.lineTo(h.x, Y(hiveY(h.y)) - 18); g.stroke(); oval(h.x, 4, 5, 5, C.red); oval(h.x - 1.4, 2.6, 1.5, 1.2, "#fff", false); }
   for (const h of sim.hives) { const y = hiveY(h.y), small = h.y < 100; hive(h.x, Y(y), small ? 0.78 : 1.15, sim.launchAt !== null && out < all ? 0.7 : 0, all - out); }
-  for (const l of sim.liquids) surface(l.rect, l.kind === "lava");
+  wind(sim, Y); for (const l of sim.liquids) surface(l.rect, l.kind === "lava");
+  for (const h of sim.homes) kennel(h.x, Y(h.y), sim.inside.get(h)?.id ?? null); planks(sim, Y); honey(sim, Y); gates(sim, Y);
   for (const d of sim.decor) if (d.sprite.startsWith("torch")) flame(d.x, Y(d.y) - 1, 0.55);
   for (const s of sim.saws) { g.strokeStyle = C.ink; g.lineWidth = 2; saw(s.x, Y(s.y), s.r); }
   /* line of the hint, or the first level's helping hand */
-  const sol = solutionStrokes(level).map((q) => q.map(up));
+  const sol = solution().map((q) => q.map(up));
   if (guide()) { g.save(); g.setLineDash([2, 11]); g.lineDashOffset = -time * 22; g.lineCap = "round"; g.lineWidth = 6; g.strokeStyle = "#1fae6b"; for (const q of sol.slice(sim.committed.length)) { poly(q.map((p) => [p.x, p.y]), false); g.stroke(); } g.restore(); const q = sol[sim.committed.length], p = track(q, (time * 0.45) % 1.25); oval(p.x, p.y, 6, 6, "#7ff0b5"); }
+  if (lastTry?.id === id && sim.frozen && mode === "play" && !guide()) ghost(lastTry.lines, Y);
   for (const s of sim.strokes) { const t = s.state === "live" ? 0 : (sim.elapsed - s.since) / (s.state === "cut" ? 0.2 : 0.35); if (t >= 1) continue; ink(s.world.map(up), WIDTH, 1 - t); if (sim.pinnedInk && s.state === "live") for (const p of [s.world[0], s.world[s.world.length - 1]]) { const q = up(p); oval(q.x, q.y, 4.6, 4.6, C.red); oval(q.x - 1.2, q.y - 1.4, 1.3, 1.1, "#fff", false); } }
-  for (const e of sim.embers) { const q = up(e); oval(q.x, q.y, 5 + Math.sin(time * 30) * 1.2, 5, C.lavaL, false); oval(q.x, q.y, 3, 3, C.lava, false); }
-  for (const p of sim.props) if (p.state === "live") { const q = up(p.position); if (p.shape === "ball") boulder(q.x, q.y, p.radius, -p.angle); }
+  strings(sim, Y); for (const e of sim.embers) { const q = up(e); oval(q.x, q.y, 5 + Math.sin(time * 30) * 1.2, 5, C.lavaL, false); oval(q.x, q.y, 3, 3, C.lava, false); }
+  for (const p of sim.props) if (p.state === "live") { const q = up(p.position); if (p.shape === "ball") boulder(q.x, q.y, p.radius, -p.angle); else crate(q.x, q.y, p.size.w, p.size.h, -p.angle); }
   for (const f of sim.flames) flame(f.x + f.w / 2, Y(f.y));
   for (const r of sim.rocks) { const q = up(r.position); if (r.held) { g.strokeStyle = C.ink; g.lineWidth = 5; g.beginPath(); g.moveTo(q.x, q.y - r.radius - 20); g.lineTo(q.x, q.y - r.radius); g.stroke(); rr(q.x - 14, q.y - r.radius - 24, 28, 7, 3); paint(C.steelD); } if (r.state === "live") boulder(q.x, q.y, r.radius, -r.angle); if (r.held) ring(q.x, q.y, r.radius - 8, sim.waitLeft(r.releaseAt)); }
   for (const b of sim.bombs) { const q = up(b.position), lit = sim.released; g.setLineDash([4, 8]); g.strokeStyle = lit ? "rgba(232,52,74,.75)" : "rgba(35,18,59,.28)"; g.lineWidth = 2.5; g.beginPath(); g.arc(q.x, q.y, BLAST_RADIUS, 0, TAU); g.stroke(); g.setLineDash([]); bomb(q.x, q.y, b.radius, -b.angle, lit); ring(q.x, q.y, b.radius + 8, sim.waitLeft(b.blastAt)); }
-  const o = sim.outcome; if (o && !o.won) hit ??= fallen(sim.dogs); for (const d of sim.dogs) { const q = up(d.position), m: Mood = o?.won ? "happy" : o && d === hit ? "ko" : sim.released ? "scared" : "calm"; dog(q.x, q.y, d.id, m, nearBee(d.position), o && !o.won && d === hit && o.reason.startsWith("The bees") ? Math.min(5, 1 + Math.floor(overAt * 5)) : 0); }
+  const o = sim.outcome; if (end) trail(end.way, end.bee ? beeY : Y, overAt / 0.9);
+  for (const d of sim.dogs) { const q = up(d.position), m: Mood = o?.won ? "happy" : o && d === hit ? "ko" : sim.released ? "scared" : "calm"; dog(q.x, q.y, d.id, m, nearBee(d.position), o && !o.won && d === hit && o.reason.startsWith("The bees") ? Math.min(5, 1 + Math.floor(overAt * 5)) : 0); }
   if (!o?.won) for (const b of sim.bees) { const p = b.position, v = b.velocity; bee(p.x, beeY(p.y), b.facing, b.phase, clamp((-v.y / 260) * b.facing, -0.6, 0.6)); }
   for (const b of away) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy -= 260 * dt; bee(b.x + Math.sin(time * 8 + b.p) * 5, b.y, b.vx < 0 ? -1 : 1, b.p); } away = away.filter((b) => b.y > -OY / S - 40);
   /* the line under the finger, and what was refused */
-  if (sim.liveStroke.length) ink(sim.liveStroke.map(up), WIDTH, 0.85);
+  if (sim.liveStroke.length) ink(sim.liveStroke.map(up), WIDTH, tossing ? 0.25 : 0.85);
   for (const m of marks) { m.t += dt; const a = clamp((1.3 - m.t) * 2, 0, 1); g.save(); g.globalAlpha = a; if (m.label && m.points.length > 1) { g.beginPath(); m.points.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.setLineDash([9, 9]); g.lineWidth = 5; g.lineCap = g.lineJoin = "round"; g.strokeStyle = C.red; g.stroke(); g.setLineDash([]); } else for (const p of m.points) oval(p.x, p.y, 3, 3, C.red, false); if (m.label) { g.font = "800 17px 'Baloo 2',sans-serif"; g.textAlign = "center"; g.lineWidth = 6; g.lineJoin = "round"; g.strokeStyle = C.paper; g.strokeText(m.label, m.at.x, m.at.y - m.t * 8); g.fillStyle = "#c01f38"; g.fillText(m.label, m.at.x, m.at.y - m.t * 8); } g.restore(); } marks = marks.filter((m) => m.t < 1.3);
   for (const r of rings) { r.t += dt * 2.6; g.globalAlpha = Math.max(0, 1 - r.t); g.strokeStyle = r.c; g.lineWidth = 6 * (1 - r.t) + 1; g.beginPath(); g.arc(r.x, r.y, r.r * Math.min(1, 0.2 + r.t), 0, TAU); g.stroke(); } rings = rings.filter((r) => r.t < 1); g.globalAlpha = 1;
   for (const b of bits) { b.t += dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; const k = clamp(((b.life - b.t) / b.life) * 1.6, 0, 1); g.fillStyle = b.c; g.save(); g.translate(b.x, b.y); g.scale(k, k); if (b.shape === 0) { g.beginPath(); g.arc(0, 0, b.r, 0, TAU); } else if (b.shape === 2) { g.rotate(b.t * 9); g.beginPath(); g.rect(-b.r, -b.r * 0.6, b.r * 2, b.r * 1.2); } else { const r = b.r * 1.5; poly([[0, -r], [r * 0.28, -r * 0.28], [r, 0], [r * 0.28, r * 0.28], [0, r], [-r * 0.28, r * 0.28], [-r, 0], [-r * 0.28, -r * 0.28]]); } g.fill(); g.restore(); } bits = bits.filter((b) => b.t < b.life);
@@ -143,8 +171,8 @@ let handAt: Vec = { x: 300, y: 500 }, handPress = 0;
 const starRow = (n: number) => [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`).join("");
 let gauge = "";
 const meter = () => {
-  const left = sim.inkLeft, used = sim.inkBudget - left, worth = Math.max(1, (used <= level.stars[0] ? 3 : used <= level.stars[1] ? 2 : 1) - (hinted ? 1 : 0)), wait = sim.launchAt !== null && !sim.released, secs = Math.ceil(sim.timeLeft - 1e-6), key = [Math.round((left / sim.inkBudget) * 200), worth, wait, secs, inkFlash > 0].join();
-  if (key === gauge) return; gauge = key; $("ink").style.width = (left / sim.inkBudget) * 100 + "%"; $("worth").innerHTML = starRow(worth); $("worth").setAttribute("aria-label", `${worth} stars with this much ink`); $("pot").classList.toggle("dry", inkFlash > 0 || left < 1); $("clock").textContent = secs + "s"; $("clock").classList.toggle("run", sim.released);
+  const left = sim.inkLeft, more = sim.inkComing, used = sim.inkBudget - more - left, worth = Math.max(1, (used <= level.stars[0] ? 3 : used <= level.stars[1] ? 2 : 1) - (hinted ? 1 : 0)), wait = sim.launchAt !== null && !sim.released, secs = Math.ceil(sim.timeLeft - 1e-6), key = [Math.round((left / sim.inkBudget) * 200), worth, wait, secs, inkFlash > 0, more].join();
+  if (key === gauge) return; gauge = key; $("ink").style.width = (left / sim.inkBudget) * 100 + "%"; $("more").style.left = $("ink").style.width; $("more").style.width = (more / sim.inkBudget) * 100 + "%"; $("fast").hidden = !sim.released; $("hint").hidden = sim.released; $("worth").innerHTML = starRow(worth); $("worth").setAttribute("aria-label", `${worth} stars with this much ink`); $("pot").classList.toggle("dry", inkFlash > 0 || left < 1 && !more); $("clock").textContent = secs + "s"; $("clock").classList.toggle("run", sim.released);
 };
 
 /* ---------- screens ---------- */
@@ -154,29 +182,48 @@ const say = (t: string, secs = 0) => { $("tip").textContent = t; tipT = secs; };
 /** Only for people who use the keyboard: after a touch the ring around the button is just noise. */
 let keys = false; const focus = (q: string) => { if (keys) $(q).focus({ preventScroll: true }); };
 const hushed = () => { for (const k in want) want[k] = 0; quiet(); sound.hurry = false; };
+const pageToday = () => { const n = dayNumber(); return { n, level: dressed(pageOf(n)), won: pageOf(n)[2] }; };
 const load = (q: string) => {
-  if (sim && !sim.finished) sim.cancel(); hushed(); id = q; level = levels[q]; finger = null; bits = []; rings = []; marks = []; away = []; shake = overAt = inkFlash = lastCount = penLoud = 0; lost = ""; shutOut = false; hit = null; gauge = ""; sim = new DogSim(level, cue); loop = new Loop(sim); size();
+  if (sim && !sim.finished) sim.cancel(); hushed(); id = q; level = today === null ? levels[q] : dressed(pageOf(today)); finger = null; fast = tossing = false; paths = new Map(); end = null; $("fast").setAttribute("aria-pressed", "false"); $("bot").classList.remove("toss"); bits = []; rings = []; marks = []; away = []; shake = overAt = inkFlash = lastCount = penLoud = 0; lost = ""; shutOut = blown = false; hit = null; gauge = ""; sim = new Sim(level, cue); loop = new Loop(sim); size();
   const at = (n: number) => (1 - n / level.inkBudget) * 100 + "%"; $("t3").style.left = at(level.stars[0]); $("t2").style.left = at(level.stars[1]);
 };
+/** Leaving before the card is up must not lose the win. */
+const settle = () => { if (mode === "play" && sim?.outcome?.won) over(); };
 const go = (q: string, keep = false) => {
-  wake(); if (!keep) hinted = false; load(q); mode = "play"; for (const s of ["menu", "card", "ad"]) show(s, false); show("hud", true); $("name").textContent = `${label(q)} ${level.name}`; $("odd").textContent = odds[q] ? `Random lines win ${share(q)}` : `Random lines: ${share(q)} won`; tip0 = level.hint ?? ""; say(tip0);
+  wake(); settle(); if (!keep) hinted = false; if (levels[q]) today = null; load(q); const won = today === null ? odds[q] : pageOf(today)[2]; mode = "play"; for (const s of ["menu", "card", "ad"]) show(s, false); show("hud", true); $("name").textContent = today === null ? `${label(q)} ${level.name}` : level.name; $("odd").textContent = won ? `Random lines win ${share(q, won)}` : `Random lines: ${share(q)} won`; tip0 = level.hint ?? ""; say(tip0);
 };
+const goDay = () => { settle(); const d = pageToday(); today = d.n; go(d.level.id); };
 /** Start the same level over. A hint stays on the page, and so does its price. */
 const again = () => go(id, true);
 const hint = () => { if (mode !== "play" || sim.finished) return; hinted = true; if (!sim.frozen) again(); say("Trace the green line. A hint costs one star."); };
 const open = (q: string) => ORDER.indexOf(q) <= ORDER.filter((k) => save.done[k]).length + 2;
+/** Levels he is safe in, but with a star still to get. */
+const missing = () => ORDER.filter((q) => save.done[q] && save.done[q] < 3);
 const menu = () => {
-  hushed(); if (sim && !sim.finished) sim.cancel(); mode = "menu"; finger = null; hinted = false; for (const s of ["hud", "card", "ad"]) show(s, false); show("menu", true); const got = Object.values(save.done).reduce((a, b) => a + b, 0), next = ORDER.find((q) => !save.done[q] && open(q)) ?? ORDER[0];
-  $("total").innerHTML = `<b>${got}</b> of ${ORDER.length * 3} stars`; $("go").textContent = got ? `Play ${label(next)}` : "Play"; $("go").onclick = () => go(next);
+  settle();
+  const from = mode !== "menu" && mode !== "ad" && today === null ? id : null; today = null;
+  hushed(); if (sim && !sim.finished) sim.cancel(); mode = "menu"; finger = null; hinted = false; for (const s of ["hud", "card", "ad"]) show(s, false); show("menu", true); const got = ORDER.reduce((a, q) => a + (save.done[q] ?? 0), 0), next = ORDER.find((q) => !save.done[q] && open(q)) ?? ORDER[0];
+  $("total").innerHTML = `<b>${got}</b> of ${ORDER.length * 3} stars`; $("go").textContent = got ? `Play ${label(next)}` : "Play"; $("go").onclick = () => go(next); const n = dayNumber(), d = save.day, run = d && d.n >= n - 1 ? d.run : 0, short = missing();
+  $("day").innerHTML = `<b>Page of the day</b><span>${d?.n === n ? `${d.stars} of 3 stars` : "New today"}${run > 1 ? `, ${run} days in a row` : ""}</span>`; $("day").onclick = goDay; show("short", !!short.length); if (short.length) { $("short").innerHTML = `<b>Missing stars</b><span>${short.length} level${short.length > 1 ? "s" : ""}, next ${label(short[0])}</span>`; $("short").onclick = () => go(short[0]); }
   $("chapters").innerHTML = chapters.map((c, i) => `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((q) => `<button data-id="${q}" ${open(q) ? "" : "disabled"} aria-label="Level ${label(q)}, ${levels[q].name}, ${save.done[q] ?? 0} stars"><b>${label(q)}</b><span class="st">${starRow(save.done[q] ?? 0)}</span><i>${share(q)}</i></button>`).join("")}</div></section>`).join("");
+  /* back from a level: the menu opens where that level is */
+  $("menu").scrollTop = 0; if (from && ORDER.indexOf(from) > 4) document.querySelector(`[data-id="${from}"]`)?.closest("section")?.scrollIntoView({ block: "center" });
 };
 $("chapters").onclick = (e) => { const b = (e.target as HTMLElement).closest("button"); if (b && !b.disabled) go(b.dataset.id!); };
 
 /** Why it went wrong: what happened to him, then what to do about it. */
 const why = (reason: string): [string, string] => {
   const him = reason.includes("Pup") || reason.includes(" pup") ? "the pup" : "him", He = him === "him" ? "He" : "The pup", took: Record<string, string> = { saw: "A saw cut your line, and a cut line is gone.", water: "Your line fell in the water. It has to stand on solid ground.", lava: "Your line fell in the lava. It has to stand on solid ground.", fire: "Your line caught fire and burned away. Keep it off the flames." };
+  const walked = !!hit && sim.walkers.some((w) => w.dog === hit);
+  if (reason.startsWith("The bees") && blown) return [`The bees got ${him}`, "The wind blew your line away. Lean it on something, or draw it where the wind carries it to him."];
+  if (reason.startsWith("The bees") && walked && !shutOut && !took[lost]) return [`The bees got ${him}`, "They were quicker. Help him home sooner, or keep them out until he is there."];
+  if (reason.startsWith("The bees") && sim.gates.some((k) => k.open) && !took[lost]) return [`The bees got ${him}`, "The striped wall was gone and they came in there. Draw a new one before its ring runs out."];
   if (reason.startsWith("The bees")) return [`The bees got ${him}`, took[lost] ?? (shutOut ? "The roof held at first, then they pushed it aside. Give it wide feet or something to lean on." : "They found a gap. Close every side, down to the ground.")];
   if (reason.includes("fell out")) return [`${He} fell off the page`, "Something pushed him over the edge. Leave him room, or hold him in."];
+  if ((reason.includes("lava") || reason.includes("went under")) && walked) return [`${He} walked in`, "He keeps going until something steep turns him round. Build a bridge, or a wall."];
+  if ((reason.includes("lava") || reason.includes("went under")) && sim.gates.some((k) => k.open)) return ["The floor is gone", "Striped floors do not last. Draw him a new one below it in time."];
+  if (reason.includes("lava") && sim.honey.length) return [`${He} fell in the lava`, "Nothing caught him. Let your line touch the honey on both sides, below him."];
+  if (reason.includes("went under") && sim.planks.length) return [`${He} fell in the water`, "The plank tipped or swung too far. Put the same ink on both sides of its middle."];
   if (reason.includes("lava")) return [`${He} fell in the lava`, "He slid or was pushed in. Your line can hold him back."];
   if (reason.includes("went under")) return [`${He} fell in the water`, "He slid or was pushed in. Your line can hold him back."];
   if (reason.includes("saw")) return [`${He} touched the saw`, "Something pushed him into the blade. Keep your line from leaning on him."];
@@ -186,17 +233,17 @@ const why = (reason: string): [string, string] => {
   return ["Too close to the bomb", took[lost] ?? "Only ink or ground between him and the bomb stops the blast."];
 };
 const over = () => {
-  const o = sim.outcome!, c = $("card"), q = id, next = ORDER[ORDER.indexOf(q) + 1]; mode = "over"; hushed();
+  const o = sim.outcome!, c = $("card"), q = id, day = today, next = day === null ? ORDER[ORDER.indexOf(q) + 1] : undefined; mode = "over"; hushed();
   if (o.won) {
-    const n = Math.max(1, o.stars - (hinted ? 1 : 0)), first = !ORDER.every((k) => save.done[k]); save.done[q] = Math.max(save.done[q] ?? 0, n); store(); const all = ORDER.every((k) => save.done[k]), spare = Math.round(o.score - level.stars[o.stars === 2 ? 0 : 1]);
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && first ? "You finished the ad" : ["He is safe", "Good dog", "Perfect line"][n - 1]}</h2><p>${hinted ? "The hint cost you one star." : o.stars < 3 ? `${Math.max(1, spare)} less ink would give ${o.stars === 2 ? "three" : "two"} stars.` : odds[q] ? `Out of ${counted.of} random lines, ${odds[q]} saved him.` : `Not one of ${counted.of} random lines saved him.`}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
+    const n = Math.max(1, o.stars - (hinted ? 1 : 0)), first = !ORDER.every((k) => save.done[k]); if (day === null) save.done[q] = Math.max(save.done[q] ?? 0, n); else save.day = { n: day, stars: Math.max(n, save.day?.n === day ? save.day.stars : 0), run: save.day?.n === day ? save.day.run : save.day?.n === day - 1 ? save.day.run + 1 : 1 }; store(); lastTry = null; const won = day === null ? odds[q] : pageOf(day)[2], left = day === null && n === 3 ? missing().filter((k) => k !== q) : []; const all = ORDER.every((k) => save.done[k]), spare = Math.round(o.score - level.stars[o.stars === 2 ? 0 : 1]);
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && first && day === null ? "You finished the ad" : ["He is safe", "Good dog", "Perfect line"][n - 1]}</h2><p>${hinted ? "The hint cost you one star." : o.stars < 3 ? `${Math.max(1, spare)} less ink would give ${o.stars === 2 ? "three" : "two"} stars.` : won ? `Out of ${counted.of} random lines, ${won} saved ${sim.dogs.length + sim.safe.length > 1 ? "them" : "him"}.` : `Not one of ${counted.of} random lines did it.`}${day === null ? "" : save.day!.run > 1 ? ` That is ${save.day!.run} days in a row.` : " Come back tomorrow for a new page."}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}${!next && left.length ? `<button class="go" id="ms">Get missing stars</button>` : ""}<div class="two"><button id="ag">${n < 3 ? "Try for 3 stars" : "Again"}</button><button id="lv">Levels</button></div>`; for (let i = 0; i < n; i++) setTimeout(() => { if (mode === "over") play("star" + i); }, 200 + i * 220); const ms = document.getElementById("ms"); if (ms) ms.onclick = () => go(left[0]);
     if (next) $("nx").onclick = () => go(next);
-  } else { const [t, p] = why(o.reason); c.innerHTML = `<h2>${t}</h2><p>${p}</p><button class="go" id="ag">Try again</button><div class="two">${hinted ? "" : `<button id="hn">Show me a line</button>`}<button id="lv">Levels</button></div>`; }
+  } else { lastTry = { id: q, lines: sim.committed.map((l) => l.slice()) }; const [t, p] = why(o.reason); c.innerHTML = `<h2>${t}</h2><p>${p}</p><button class="go" id="ag">Try again</button><div class="two">${hinted ? "" : `<button id="hn">Show me a line</button>`}<button id="lv">Levels</button></div>`; }
   $("ag").onclick = () => (o.won ? go(q) : again()); $("lv").onclick = menu; const h = document.getElementById("hn"); if (h) h.onclick = () => { again(); hint(); }; show("card", true); focus(o.won && next ? "nx" : "ag");
 };
 
 /* ---------- the fake ad: a perfect roof, next to the dog ---------- */
-const startAd = () => { hinted = false; load(ORDER[0]); mode = "ad"; adT = 0; for (const s of ["menu", "hud", "card"]) show(s, false); show("ad", true); $("cap").textContent = "Only 1% can save the dog"; };
+const startAd = () => { hinted = false; today = null; load(ORDER[0]); mode = "ad"; adT = 0; for (const s of ["menu", "hud", "card"]) show(s, false); show("ad", true); $("cap").textContent = "Only 1% can save the dog"; };
 const adStep = (dt: number) => {
   const was = adT; adT += dt; const line = AD_LINE.map(([x, y]) => ({ x, y })), t0 = 1.4, t1 = 3.6, rest = { x: 300, y: 330 }, ease = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, mix = (a: Vec, b: Vec, t: number) => up({ x: a.x + (b.x - a.x) * ease(t), y: a.y + (b.y - a.y) * ease(t) });
   handAt = adT < t0 ? mix(rest, line[0], (adT - 0.5) / 0.8) : adT < t1 ? up(track(line, (adT - t0) / (t1 - t0))) : mix(line[line.length - 1], rest, (adT - t1 - 0.2) / 0.9); handPress = adT > t0 && adT < t1 ? 1 : 0;
@@ -211,35 +258,45 @@ const point = (e: PointerEvent): Vec => ({ x: (e.clientX - OX) / S, y: roof - (e
 /* a line that starts just outside the page starts at its edge */
 const inside = (p: Vec): Vec => ({ x: clamp(p.x, DRAW_AREA.x, DRAW_AREA.x + DRAW_AREA.w), y: clamp(p.y, DRAW_AREA.y, DRAW_AREA.y + DRAW_AREA.h) });
 const SAY: Record<string, string> = { blocked: "Draw in the open", "no ink here": "No ink in there", "out of ink": "Not enough ink" };
-const dry = () => { inkFlash = 1; play("empty"); say("The ink pot is empty.", 2.5); };
+const dry = () => { inkFlash = 1; play("empty"); say(sim.inkComing ? "Empty for now. More ink is on its way." : "The ink pot is empty.", 2.5); };
+/** Over the bar at the bottom a line can be thrown away: nothing is ever drawn there. */
+const aim = (e: PointerEvent) => { tossing = e.clientY > innerHeight - 50 && sim.liveStroke.length > 0; $("bot").classList.toggle("toss", tossing); $("bot").classList.toggle("drawing", finger !== null); if (finger !== null) say(tossing ? "Let go to throw this line away" : "Slide down here to throw the line away"); };
+const rest = () => { tossing = false; $("bot").classList.remove("toss", "drawing"); if (mode === "play") say(tip0); };
 cv.addEventListener("pointerdown", (e) => {
   keys = false; wake(); if (mode !== "play" || finger !== null || sim.finished || e.button > 0) return; e.preventDefault(); if (sim.inkLeft < 1) { dry(); return; }
-  const p = point(e); if (p.x < -20 || p.x > W + 20) return; finger = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch { /* already gone */ } sim.begin(inside(p)); penInk = sim.inkLeft;
+  const p = point(e); if (p.x < -20 || p.x > W + 20) return; finger = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch { /* already gone */ } sim.begin(inside(p)); penInk = sim.inkLeft; aim(e);
 });
-cv.addEventListener("pointermove", (e) => { if (e.pointerId !== finger) return; const had = sim.inkLeft; for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) sim.extend(point(q)); if (had > 0 && sim.inkLeft <= 0 && sim.liveStroke.length) dry(); });
+cv.addEventListener("pointermove", (e) => { if (e.pointerId !== finger) return; aim(e); if (tossing) return; const had = sim.inkLeft; for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) sim.extend(point(q)); if (had > 0 && sim.inkLeft <= 0 && sim.liveStroke.length) dry(); });
 const lift = (e: PointerEvent) => {
-  if (e.pointerId !== finger) return; finger = null; if (mode !== "play") return; if (e.type === "pointercancel") { sim.cancel(); return; } sim.extend(point(e)); sim.end();
+  if (e.pointerId !== finger) return; finger = null; const toss = tossing; rest(); if (mode !== "play") return; if (e.type === "pointercancel" || toss) { sim.cancel(); return; } sim.extend(point(e)); sim.end();
   for (const f of sim.effects) if (f.kind !== "chips") { const no = f.kind === "reject", points = f.points.map(up); marks.push({ points, label: no ? SAY[f.reason] ?? f.reason : "", at: no ? up(f.label) : points[0], t: 0 }); if (no) say(f.reason === "no ink here" ? "Ink cannot go in the red box." : f.reason === "blocked" ? "That line was inside something. Draw in the open." : "Not enough ink left for that.", 3); } sim.effects = [];
 };
 cv.addEventListener("pointerup", lift); cv.addEventListener("pointercancel", lift); cv.addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("pointerup", () => { keys = false; wake(); });
-addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); keys = true; if (e.metaKey || e.ctrlKey || e.altKey) return; if (k === "h") hint(); if (k === "r" && (mode === "play" || (mode === "over" && $("ad").hidden && sim.outcome))) again(); if (k === "escape" && mode !== "ad") menu(); });
-$("home").onclick = menu; $("again").onclick = again; $("hint").onclick = hint; $("skip").onclick = () => { wake(); yourTurn(); }; $("watch").onclick = () => { wake(); startAd(); };
+addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); keys = true; if (e.metaKey || e.ctrlKey || e.altKey) return; if (k === "h") hint(); if (k === "f") hurry(); if (k === "r" && (mode === "play" || (mode === "over" && $("ad").hidden && sim.outcome))) again(); if (k === "escape" && mode !== "ad") menu(); });
+$("home").onclick = menu; $("again").onclick = again; $("hint").onclick = hint; const hurry = () => { if (mode !== "play" || !sim.released || sim.finished) return; fast = !fast; $("fast").setAttribute("aria-pressed", String(fast)); }; $("fast").onclick = hurry; $("skip").onclick = () => { wake(); yourTurn(); }; $("watch").onclick = () => { wake(); startAd(); };
 const buttons = () => { for (const b of document.querySelectorAll(".snd")) { b.classList.toggle("off", sound.muted); b.setAttribute("aria-label", sound.muted ? "Turn sound on" : "Turn sound off"); } };
 for (const b of document.querySelectorAll<HTMLElement>(".snd")) b.onclick = () => { wake(); mute(!sound.muted); buttons(); };
 /* a line in progress would jump with the page, so it is dropped */
-addEventListener("resize", () => { if (sim) { if (finger !== null) { sim.cancel(); finger = null; } bits = []; rings = []; marks = []; away = []; size(); } });
+addEventListener("resize", () => { if (sim) { if (finger !== null) { sim.cancel(); finger = null; rest(); } bits = []; rings = []; marks = []; away = []; size(); } });
 
 /* ---------- loop ---------- */
 let prev = 0;
+/** Every few points of the way of all bees and dogs, not more than a few seconds of it. */
+const remember = () => { if (end) return; for (const o of [...sim.bees, ...sim.dogs]) { const p = o.position, l = paths.get(o) ?? []; if (!l.length) paths.set(o, l); const q = l[l.length - 1]; if (!q || Math.hypot(p.x - q.x, p.y - q.y) > 7 || sim.finished) { l.push({ x: p.x, y: p.y }); if (l.length > 70) l.shift(); } } };
+const ended = () => {
+  const o = sim.outcome!; if (o.won) return; hit ??= fallen(sim.dogs); const { x, y } = hit.position, bee = o.reason.startsWith("The bees"), far = (b: { position: Vec }) => Math.hypot(b.position.x - x, b.position.y - y);
+  const who = bee && sim.bees.length ? sim.bees.reduce((a, b) => (far(b) < far(a) ? b : a)) : hit; end = { at: { x: clamp(x, 0, W), y: Math.max(y, FLOOR) }, way: (paths.get(who) ?? []).slice(), bee };
+};
 const tick = (dt: number) => {
   if (mode === "menu") { cv.style.visibility = "hidden"; return; } cv.style.visibility = "";
-  if (mode === "ad") adStep(dt); const before = !!sim.outcome; loop.advance(dt);
+  if (mode === "ad") adStep(dt); const before = !!sim.outcome, coming = sim.inkComing; for (let i = fast && finger === null ? 3 : 1; i > 0; i--) if (!sim.outcome) loop.advance(dt); if (sim.outcome && before) { if (!end) loop.advance(dt); else if (overAt < 0.9 && hit && Math.hypot(hit.position.x - end.at.x, hit.position.y - end.at.y) < 20) loop.advance(dt * 0.18); } if (sim.inkComing < coming && mode === "play" && finger === null) say("More ink!", 1.6); remember(); if (!before && sim.outcome && mode !== "ad") ended();
+  if (sim.fans.length) for (const k of sim.strokes) { const p = k.position, a = born.get(k) ?? p; born.set(k, a); blown ||= sim.fans.some((f) => (f.way === "right" ? p.x - a.x : f.way === "left" ? a.x - p.x : f.way === "up" ? p.y - a.y : 0) > 60); }
   if (sim.bees.length && !sim.routeOpen && !sim.finished && sim.beeClock > 1) shutOut ||= sim.bees.some((b) => sim.dogs.some((d) => Math.hypot(b.position.x - d.position.x, b.position.y - d.position.y) < 130));
   if (!before && sim.outcome?.won) for (const b of sim.bees) { const p = b.position; away.push({ x: p.x, y: beeY(p.y), vx: (p.x < 201 ? -1 : 1) * (40 + spot(b.phase, 1) * 120), vy: -60, p: b.phase }); }
-  sound.hurry = sim.released && !sim.finished; const flow = dt > 0 ? Math.max(0, penInk - sim.inkLeft) / dt : 0; penInk = sim.inkLeft; penLoud += ((sim.liveStroke.length ? Math.sqrt(Math.min(1, flow / 800)) : 0) - penLoud) * Math.min(1, dt * 20); if (mode === "play" || mode === "ad") { for (const n of ["buzz", "saw", "fire"]) hum(n, want[n] ?? 0); hum("scratch", penLoud < 0.02 ? 0 : penLoud); }
+  sound.hurry = sim.released && !sim.finished; const flow = dt > 0 ? Math.max(0, penInk - sim.inkLeft) / dt : 0; penInk = sim.inkLeft; penLoud += ((sim.liveStroke.length ? Math.sqrt(Math.min(1, flow / 800)) : 0) - penLoud) * Math.min(1, dt * 20); if (mode === "play" || mode === "ad") { for (const n of ["buzz", "saw", "fire"]) hum(n, want[n] ?? 0); hum("wind", sim.fans.some((f) => sim.blowing(f).on) && !sim.finished ? 1 : 0); hum("scratch", penLoud < 0.02 ? 0 : penLoud); }
   if (tipT > 0 && (tipT -= dt) <= 0) say(tip0);
-  if (mode === "play") { if (sim.outcome) { overAt += dt; if (overAt > (sim.outcome.won ? 1.6 : 1.2)) over(); } meter(); }
+  if (sim.outcome && mode !== "ad") { overAt += dt; if (mode === "play" && overAt > (sim.outcome.won ? 1.6 : 1.7)) over(); } if (mode === "play") meter();
   draw(dt);
 };
 const frame = (now: number) => { const dt = Math.min(0.1, (now - prev) / 1000 || 0); prev = now; tick(dt); requestAnimationFrame(frame); };
@@ -250,5 +307,5 @@ const start = async () => {
 };
 /* Back button of the Android app: true if the game used it */
 Object.assign(window, { goBack: () => { if (mode === "menu" || mode === "ad") return false; menu(); return true; } });
-Object.assign(window, { dogs: { get sim() { return sim; }, get mode() { return mode; }, get save() { return save; }, go, menu, hint, startAd, ORDER, levels, view: () => ({ OX, OY, S, roof }), seconds: () => surviveSeconds(level) } });
+Object.assign(window, { dogs: { get sim() { return sim; }, get mode() { return mode; }, get save() { return save; }, go, menu, hint, startAd, ORDER, levels, goDay, get lost() { return lost; }, why, camera, get end() { return end; }, view: () => ({ OX, OY, S, roof }), seconds: () => surviveSeconds(level as DogLevel) } });
 start();

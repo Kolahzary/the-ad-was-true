@@ -1,0 +1,54 @@
+{
+ "id": "between-gusts",
+ "name": "Between gusts",
+ "hint": "Too strong to draw through. A dot starts the clock, then wait until the fan rests.",
+ "inkBudget": 275,
+ "stars": [210, 256],
+ "statics": [
+  { "type": "rect", "x": 0, "y": 34, "w": 96, "h": 40, "skin": "grass" },
+  { "type": "rect", "x": 156, "y": 34, "w": 90, "h": 60, "skin": "stone" },
+  { "type": "rect", "x": 306, "y": 34, "w": 96, "h": 40, "skin": "grass" }
+ ],
+ "killers": [
+  { "x": 96, "y": 34, "w": 60, "h": 34, "kind": "water" },
+  { "x": 246, "y": 34, "w": 60, "h": 34, "kind": "water" }
+ ],
+ "forbidden": [
+  { "x": 0, "y": 34, "w": 402, "h": 206 }
+ ],
+ "fans": [
+  { "x": 0, "y": 240, "w": 402, "h": 130, "way": "right", "push": 6000, "on": 2.2, "off": 2.2, "bees": 100 }
+ ],
+ "dogs": [
+  { "id": "dog", "x": 201, "y": 112 }
+ ],
+ "hives": [
+  { "x": 60, "y": 660, "count": 7, "delay": 1 },
+  { "x": 342, "y": 660, "count": 7, "delay": 1 }
+ ],
+ "solution": {
+  "strokes": [
+   {
+    "points": [
+     [30, 520],
+     [40, 520]
+    ]
+   },
+   {
+    "delay": 2.5,
+    "points": [
+     [165, 250],
+     [165, 276],
+     [170, 297],
+     [183, 312],
+     [201, 318],
+     [219, 312],
+     [232, 297],
+     [237, 276],
+     [237, 250]
+    ]
+   }
+  ],
+  "waitSeconds": 14
+ }
+}

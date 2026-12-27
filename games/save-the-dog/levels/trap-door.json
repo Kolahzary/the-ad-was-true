@@ -1,0 +1,47 @@
+{
+ "id": "trap-door",
+ "name": "Trap door",
+ "hint": "First the roof. Then a floor, before the one he has is gone.",
+ "inkBudget": 340,
+ "stars": [258, 314],
+ "later": [
+  { "ink": 150, "at": 1 }
+ ],
+ "statics": [
+  { "type": "rect", "x": 130, "y": 34, "w": 16, "h": 170, "skin": "stone" },
+  { "type": "rect", "x": 256, "y": 34, "w": 16, "h": 170, "skin": "stone" },
+  { "type": "rect", "x": 146, "y": 84, "w": 16, "h": 14, "skin": "stone" },
+  { "type": "rect", "x": 240, "y": 84, "w": 16, "h": 14, "skin": "stone" }
+ ],
+ "gates": [
+  { "x": 146, "y": 130, "w": 110, "h": 14, "at": 5 }
+ ],
+ "killers": [
+  { "x": 146, "y": 34, "w": 110, "h": 36, "kind": "lava" }
+ ],
+ "dogs": [
+  { "id": "dog", "x": 201, "y": 162 }
+ ],
+ "hives": [
+  { "x": 60, "y": 660, "count": 6, "delay": 1 },
+  { "x": 342, "y": 660, "count": 6, "delay": 1 }
+ ],
+ "solution": {
+  "strokes": [
+   {
+    "points": [
+     [136, 211],
+     [266, 211]
+    ]
+   },
+   {
+    "delay": 3.4,
+    "points": [
+     [154, 104],
+     [248, 104]
+    ]
+   }
+  ],
+  "waitSeconds": 14
+ }
+}

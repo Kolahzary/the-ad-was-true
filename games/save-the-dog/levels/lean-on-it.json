@@ -1,0 +1,39 @@
+{
+ "id": "lean-on-it",
+ "name": "Lean on it",
+ "hint": "The wind pushes ink along. Let the roof lean on the post.",
+ "inkBudget": 285,
+ "stars": [218, 266],
+ "statics": [
+  { "type": "rect", "x": 0, "y": 34, "w": 402, "h": 40, "skin": "grass" },
+  { "type": "rect", "x": 262, "y": 74, "w": 12, "h": 50, "skin": "stone" }
+ ],
+ "fans": [
+  { "x": 0, "y": 74, "w": 402, "h": 150, "way": "right", "push": 1500 }
+ ],
+ "dogs": [
+  { "id": "dog", "x": 201, "y": 92 }
+ ],
+ "hives": [
+  { "x": 60, "y": 660, "count": 7, "delay": 1 },
+  { "x": 342, "y": 660, "count": 7, "delay": 1 }
+ ],
+ "solution": {
+  "strokes": [
+   {
+    "points": [
+     [157, 80],
+     [157, 100],
+     [163, 124],
+     [181, 142],
+     [205, 148],
+     [229, 142],
+     [247, 124],
+     [253, 100],
+     [253, 80]
+    ]
+   }
+  ],
+  "waitSeconds": 14
+ }
+}

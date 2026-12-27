@@ -1,0 +1,39 @@
+{
+ "id": "safety-net",
+ "name": "Safety net",
+ "hint": "He falls as soon as you let go. Two drops of honey will hold a net.",
+ "inkBudget": 210,
+ "stars": [160, 195],
+ "statics": [
+  { "type": "rect", "x": 100, "y": 34, "w": 16, "h": 250, "skin": "stone" },
+  { "type": "rect", "x": 286, "y": 34, "w": 16, "h": 250, "skin": "stone" },
+  { "type": "rect", "x": 100, "y": 284, "w": 202, "h": 16, "skin": "stone" }
+ ],
+ "honey": [
+  { "x": 116, "y": 130, "w": 14, "h": 40 },
+  { "x": 272, "y": 130, "w": 14, "h": 40 }
+ ],
+ "killers": [
+  { "x": 116, "y": 34, "w": 170, "h": 50, "kind": "lava" }
+ ],
+ "dogs": [
+  { "id": "dog", "x": 201, "y": 236 }
+ ],
+ "hives": [
+  { "x": 60, "y": 660, "count": 6, "delay": 1 },
+  { "x": 342, "y": 660, "count": 6, "delay": 1 }
+ ],
+ "solution": {
+  "strokes": [
+   {
+    "points": [
+     [134, 150],
+     [170, 136],
+     [232, 136],
+     [268, 150]
+    ]
+   }
+  ],
+  "waitSeconds": 14
+ }
+}

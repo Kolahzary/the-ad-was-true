@@ -1,0 +1,35 @@
+{
+ "id": "hatch",
+ "name": "Put a lid on it",
+ "hint": "The plank is the roof. All it needs is some weight on the high end.",
+ "inkBudget": 235,
+ "stars": [177, 216],
+ "statics": [
+  { "type": "rect", "x": 0, "y": 34, "w": 402, "h": 40, "skin": "grass" },
+  { "type": "rect", "x": 140, "y": 74, "w": 14, "h": 74, "skin": "stone" },
+  { "type": "rect", "x": 248, "y": 74, "w": 14, "h": 74, "skin": "stone" }
+ ],
+ "planks": [
+  { "x": 143, "y": 155, "w": 250, "pivot": 4, "tilt": 30, "limit": 31, "grip": 1 }
+ ],
+ "dogs": [
+  { "id": "dog", "x": 201, "y": 92 }
+ ],
+ "hives": [
+  { "x": 60, "y": 660, "count": 6, "delay": 1 },
+  { "x": 342, "y": 660, "count": 6, "delay": 1 }
+ ],
+ "solution": {
+  "strokes": [
+   {
+    "points": [
+     [190, 222],
+     [254, 256],
+     [240, 270],
+     [186, 240]
+    ]
+   }
+  ],
+  "waitSeconds": 14
+ }
+}
