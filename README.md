@@ -24,14 +24,14 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 
 | Path | What |
 | --- | --- |
-| `games/<name>/` | One folder per game. `pnpm build` in it writes `dist/<name>/index.html`, a single page |
+| `games/<name>/` | One folder per game. `pnpm build` in it adds it to `dist/<name>/`, one page that shares `dist/lib` with the others |
 | `site/` | Start page that lists the games and how far you got, and the credits page. Also the app's first screen |
 | `vendor/` | Other people's code with its licence, never edited here (see `CREDITS.md`) |
 | `tools/lib.mjs` | Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
 | `tools/page.mjs` | Checks and builds games that are one hand-written page |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
 
-Each game uses what suits it, as long as it builds to one HTML page. Army and gates and Pull the
+Each game uses what suits it, as long as it builds to one page. Army and gates and Pull the
 pin open with a short fake ad that goes wrong, then the player gets the same game for real.
 
 ## Android app
