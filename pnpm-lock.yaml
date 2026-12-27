@@ -47,6 +47,16 @@ importers:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/save-the-dog:
+    dependencies:
+      planck:
+        specifier: 1.5.1
+        version: 1.5.1(stage-js@1.0.2)
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
 packages:
 
   '@esbuild/aix-ppc64@0.25.12':

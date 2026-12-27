@@ -33,6 +33,7 @@ img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50%
     <li><a class="game" href="army-and-gates/index.html"><div class="pic"><img src="pictures/army-and-gates.jpg" alt="A squad of blue soldiers on a bridge facing number gates"></div><div class="txt"><h2>Army and gates</h2><p>Slide the squad through the right gates, then see if it was enough.</p><b id="army"></b></div></a></li>
     <li><a class="game" href="pull-the-pin/index.html"><div class="pic"><img src="pictures/pull-the-pin.jpg" alt="A dungeon with golden pins holding back water and lava"></div><div class="txt"><h2>Pull the pin</h2><p>Water, lava, goblins and one right order. Thirty levels.</p><b id="pin"></b></div></a></li>
     <li><a class="game" href="number-tower/index.html"><div class="pic"><img src="pictures/number-tower.jpg" alt="A hero with a number on his head in a tower of numbered monsters"></div><div class="txt"><h2>Number tower</h2><p>Beat the smaller number, take it, climb. A new tower every day.</p><b id="tower"></b></div></a></li>
+    <li><a class="game" href="save-the-dog/index.html"><div class="pic"><img src="pictures/save-the-dog.jpg" alt="A small dog under a blue ink roof, with angry bees all around it"></div><div class="txt"><h2>Save the dog</h2><p>Draw one line. It falls, and it has to keep the bees off him. Thirty levels.</p><b id="dog"></b></div></a></li>
   </ul>
   <footer><a href="credits.html">Credits and licences</a></footer>
 </main>
@@ -45,6 +46,7 @@ const show = () => {
   set("army", army?.lv > 1 ? `You are on level ${army.lv}` : "");
   set("pin", sum(pin) ? `${sum(pin)} of 90 stars` : "");
   set("tower", sum(tower) ? `${sum(tower)} of 96 stars` : "");
+  const dog = read("savedog"); set("dog", sum(dog) ? `${sum(dog)} of 90 stars` : "");
 };
 show(); addEventListener("pageshow", show);
 </script>

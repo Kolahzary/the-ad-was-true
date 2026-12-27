@@ -1,0 +1,123 @@
+{
+  "id": "slope",
+  "name": "Slope",
+  "hint": "Uneven ground and a saw on each side. Keep it narrow and make both feet land.",
+  "inkBudget": 340,
+  "stars": [
+    263,
+    320
+  ],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 300,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "chain",
+      "points": [
+        [
+          98,
+          182.9
+        ],
+        [
+          340,
+          74
+        ]
+      ]
+    }
+  ],
+  "killers": [
+    {
+      "x": 300,
+      "y": 34,
+      "w": 102,
+      "h": 62,
+      "kind": "water"
+    }
+  ],
+  "saws": [
+    {
+      "x": 126,
+      "y": 188.3,
+      "r": 16
+    },
+    {
+      "x": 278,
+      "y": 119.89999999999999,
+      "r": 16
+    }
+  ],
+  "decor": [
+    {
+      "sprite": "bush",
+      "x": 40,
+      "y": 92,
+      "w": 40,
+      "h": 34
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 157
+    }
+  ],
+  "hives": [
+    {
+      "x": 201,
+      "y": 660,
+      "count": 14,
+      "delay": 1.1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [
+            162,
+            160
+          ],
+          [
+            164,
+            200
+          ],
+          [
+            174,
+            224
+          ],
+          [
+            190,
+            238
+          ],
+          [
+            206,
+            238
+          ],
+          [
+            222,
+            226
+          ],
+          [
+            234,
+            204
+          ],
+          [
+            240,
+            172
+          ],
+          [
+            240,
+            124
+          ]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}
