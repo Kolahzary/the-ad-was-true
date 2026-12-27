@@ -1,0 +1,88 @@
+# Builds the signed Android app. A pushed version tag like v1.5 also puts it in a GitHub Release.
+# Started by hand it only builds: the APK is kept with the run for two weeks. The key: README.md, "Releases".
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release # holds the key, and gives it only to main and v* tags
+    steps:
+      - name: Check that the key is set
+        env:
+          FOUND: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: |
+          [ "$FOUND" = true ] || { echo "::error::The secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD are not both set in the environment \"release\". See Releases in README.md."; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the version
+        id: version
+        run: |
+          version=$(sed -nE 's/.*android:versionName="([^"]+)".*/\1/p' tools/android/AndroidManifest.xml)
+          [ -n "$version" ] || { echo "::error::No versionName in tools/android/AndroidManifest.xml"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but versionName in tools/android/AndroidManifest.xml is $version"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # The runner has the Android SDK and several JDKs. 17 is the one the app is built with locally.
+      - name: Use JDK 17
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm test
+      - name: pnpm app
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          export ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$ANDROID_KEYSTORE"' EXIT
+          (umask 077; printf %s "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE") || { echo "::error::ANDROID_KEYSTORE_BASE64 is not valid base64"; exit 1; }
+          unset KEYSTORE_BASE64
+          pnpm app
+      - name: Name the files
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir out/release
+          cp tools/android/release-notes.md out/release/
+          cp out/the-ad-was-true.apk "out/release/the-ad-was-true-$VERSION.apk"
+          cd out/release
+          sha256sum "the-ad-was-true-$VERSION.apk" | tee "the-ad-was-true-$VERSION.apk.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: out/release
+          if-no-files-found: error
+          retention-days: 14
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "The ad was true ${GITHUB_REF_NAME#v}" --notes-file release-notes.md ./*.apk ./*.sha256
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

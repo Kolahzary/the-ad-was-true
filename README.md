@@ -45,15 +45,60 @@ Panic opens with a short fake ad that goes wrong, then the player gets the same 
 `pnpm app` needs the Android SDK (build tools 36.0.0, platform 36) and a JDK, no Gradle. The app is a little over 1 MB, works
 offline and has no internet permission.
 
-- **Adding a game:** put it in `games/`, add a tile to `site/index.html`, and give the page a `window.goBack()`.
+- **Adding a game:** put it in `games/`, add a tile to `site/index.html`, give the page a `window.goBack()`, and name it in
+  `tools/android/release-notes.md`.
 - **Back button:** the app calls `goBack()`. It returns `true` if the game used it (paused, or went to its own menu),
   otherwise the app goes to the start page, and from there out.
 - **Saving:** games save in `localStorage`, all under one address, so each needs its own key names.
 - **Camera cutout:** keep buttons below `env(safe-area-inset-top)`.
-- **Signing:** the local Android test key, fine for trying it out. A store needs a real key, kept outside this repo. An app
-  signed with another key can't update this one; it has to be uninstalled first, which deletes the progress.
+- **Signing:** `pnpm app` uses the local Android test key, fine for trying it out. Releases use another key, see below. An app
+  signed with one key can't update an app signed with another; it has to be uninstalled first, which deletes the progress.
 
-Raise `versionCode` in `tools/android/AndroidManifest.xml` for every build you share.
+## Releases
+
+1. In `tools/android/AndroidManifest.xml` raise `versionCode` by one and set `versionName`, for example to `1.5`. Commit and
+   push to `main`.
+2. Tag that commit with the same version and push the tag:
+
+   ```bash
+   git tag v1.5 && git push origin v1.5
+   ```
+
+`.github/workflows/release.yml` then tests and builds everything, signs the app and makes a GitHub Release with
+`the-ad-was-true-1.5.apk`, its SHA-256 and the text in `tools/android/release-notes.md`. It stops if the tag and
+`versionName` differ, or if the key is missing. To try it without a release, start it by hand on `main` (Actions, Release,
+Run workflow): the APK is then kept with that run for two weeks.
+
+### The key
+
+Every release has to be signed with the same key, or phones refuse the update. It is never in this repo. GitHub has a copy
+as two secrets in the environment `release`, which only `main` and `v*` tags can use, so pull requests can't. GitHub never
+shows a secret again, so that copy is not a backup: keep the key file and its password in a password manager, and the file
+also in a second place offline. If the key is lost, nobody can update without uninstalling.
+
+To set it up, once, make the environment and let only `main` and `v*` tags use it:
+
+```bash
+gh api -X PUT repos/Kolahzary/the-ad-was-true/environments/release -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/Kolahzary/the-ad-was-true/environments/release/deployment-branch-policies -f name=main -f type=branch
+gh api -X POST repos/Kolahzary/the-ad-was-true/environments/release/deployment-branch-policies -f name='v*' -f type=tag
+```
+
+Make the key, outside this repo. It asks for a new password. The name after `CN=` is public, anyone with the app can read it:
+
+```bash
+mkdir -p -m 700 ~/keys
+keytool -genkeypair -keystore ~/keys/the-ad-was-true.keystore -storetype PKCS12 -alias the-ad-was-true -keyalg RSA -keysize 4096 -validity 10000 -dname 'CN=The ad was true'
+```
+
+Give both to GitHub. The second command asks for the same password:
+
+```bash
+base64 -i ~/keys/the-ad-was-true.keystore | gh secret set ANDROID_KEYSTORE_BASE64 --env release --repo Kolahzary/the-ad-was-true
+gh secret set ANDROID_KEYSTORE_PASSWORD --env release --repo Kolahzary/the-ad-was-true
+```
+
+To sign with it on your own computer, set `ANDROID_KEYSTORE` to the file and `ANDROID_KEYSTORE_PASSWORD`, then `pnpm app`.
 
 ## Website
 
@@ -82,5 +127,5 @@ Pages. A failing test keeps the old site up.
 
 ## Next
 
-- A real signing key and a GitHub Release with the APK, before sharing the app.
+- Make the release key and the first GitHub Release (see Releases), before sharing the app.
 - Pull the pin and Number tower repeat the same sound, menu and particle code. Move it to a shared file.
