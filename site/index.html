@@ -36,6 +36,7 @@ img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50%
     <li><a class="game" href="hold-the-path/index.html"><div class="pic"><img src="pictures/hold-the-path.jpg" alt="Soldiers in blue and orcs in red meet on a winding path through the snow"></div><div class="txt"><h2>Hold the path</h2><p>Pick up the coins, stand on the pads, push the orcs back up the path.</p><b id="path"></b></div></a></li>
     <li><a class="game" href="save-the-dog/index.html"><div class="pic"><img src="pictures/save-the-dog.jpg" alt="A small dog under a blue ink roof, with angry bees all around it"></div><div class="txt"><h2>Save the dog</h2><p>Draw one line. It falls, and it has to keep the bees off him. Thirty levels.</p><b id="dog"></b></div></a></li>
     <li><a class="game" href="save-the-king/index.html"><div class="pic"><img src="pictures/save-the-king.jpg" alt="A king in a nightshirt between a fire and a locked door, above a board of pieces"></div><div class="txt"><h2>Save the king</h2><p>Match the colour he needs now, before he burns, drowns or freezes.</p><b id="king"></b></div></a></li>
+    <li><a class="game" href="king-on-the-wall/index.html"><div class="pic"><img src="pictures/king-on-the-wall.jpg" alt="A king with a big crossbow on his wall, archers and cooks beside him, facing turnips behind a stone"></div><div class="txt"><h2>King on the wall</h2><p>Three lanes of angry vegetables. Aim the king, and really buy the archers.</p><b id="wall"></b></div></a></li>
   </ul>
   <footer><a id="settings" href="settings.html" hidden>Settings</a> <a href="credits.html">Credits and licences</a></footer>
 </main>
@@ -51,6 +52,7 @@ const show = () => {
   set("path", path ? `${path} of 15 stars` : "");
   const dog = read("savedog"); set("dog", sum(dog) ? `${sum(dog)} of 90 stars` : "");
   set("king", sum(read("saveking")) ? `${sum(read("saveking"))} of 75 stars` : "");
+  set("wall", sum(read("kingwall")) ? `${sum(read("kingwall"))} of 45 stars` : "");
 };
 /* the Android app has versions to choose from */
 document.getElementById("settings").hidden = location.host !== "appassets.androidplatform.net";

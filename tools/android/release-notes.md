@@ -1,5 +1,5 @@
 Small games that really play like the misleading mobile game ads, all in one Android app: Picnic Panic, Army and gates,
-Pull the pin, Number tower, Hold the path, Save the dog and Save the king.
+Pull the pin, Number tower, Hold the path, Save the dog, Save the king and King on the wall.
 
 **Works offline.** Everything is inside the app. No ads, no tracking. It goes online for one thing: when there is a new
 version here, it gets the new games by itself. You can switch that off, or pick an older version, in Settings.
