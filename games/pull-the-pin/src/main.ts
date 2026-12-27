@@ -27,7 +27,7 @@ const store = () => keep("pullpin", JSON.stringify(save));
 const pct = (id: string) => { const p = (odds[id]?.win ?? 0) * 100; return (p >= 10 ? Math.round(p) : Math.round(p * 10) / 10) + "%"; };
 
 /* ---------- sound ---------- */
-const { wake, tone, hiss } = makeSound("pinMute", {
+const { wake, tone, hiss } = makeSound({
   volume: 0.32, step: 0.16, note: (bar, tone) => {
     const i = bar % 16, root = [50, 46, 53, 48][(bar >> 4) % 4], up = [0, 7, 12, 15, 19, 15, 12, 7];
     if (i % 8 === 0) tone(midi(root - 12), 0.5, "triangle", 0.3, midi(root - 12));

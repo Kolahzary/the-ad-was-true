@@ -23,7 +23,7 @@ const pct = (p: number) => { const v = p * 100; return (v >= 10 ? Math.round(v) 
 const oddsNow = () => (today ? dayOdds : odds[id] ?? 0);
 
 /* ---------- sound ---------- */
-const { wake, tone, hiss } = makeSound("towerMute", {
+const { wake, tone, hiss } = makeSound({
   volume: 0.3, step: 0.145, note: (bar, tone) => {
     const i = bar % 16, c = (bar >> 4) % 4, root = [48, 53, 45, 55][c], third = c === 2 ? 3 : 4;
     if (i % 4 === 0) tone(midi(root - (i % 8 ? 5 : 12)), 0.22, "triangle", 0.34, midi(root - (i % 8 ? 5 : 12)));

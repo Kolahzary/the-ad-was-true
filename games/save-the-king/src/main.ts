@@ -21,8 +21,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 const worst = () => Math.max(0, ...DANGERS.map((d) => game.danger[d] ?? 0));
 
 /* ---------- sound ---------- */
-let AC: AudioContext | null = null, out: GainNode, mus: GainNode, nb: AudioBuffer, muted = false, beatAt = 0, bar = 0;
-try { muted = localStorage.kingMute === "1"; } catch { /* private mode */ }
+let AC: AudioContext | null = null, out: GainNode, mus: GainNode, nb: AudioBuffer, muted = between.muted(), beatAt = 0, bar = 0;
 const wake = () => {
   if (AC) { if (AC.state === "suspended") AC.resume().catch(() => {}); return; }
   try {
@@ -268,7 +267,7 @@ cv.addEventListener("pointercancel", () => { down = null; });
 addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if (e.ctrlKey || e.metaKey || e.altKey) return; if (k === "h") hint(); if (k === "r") again(); if (k === "p") pause(); if (k === "escape") { if (mode === "play") pause(); else if (mode !== "ad") menu(); } });
 $("home").onclick = menu; $("again").onclick = again; $("hint").onclick = hint; $("skip").onclick = () => { wake(); yourTurn(); }; $("watch").onclick = () => { wake(); startAd(); };
 const sound = () => { for (const b of document.querySelectorAll(".snd")) { b.classList.toggle("off", muted); b.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off"); } if (AC) out.gain.value = muted ? 0 : 0.5; };
-for (const b of document.querySelectorAll<HTMLElement>(".snd")) b.onclick = () => { muted = !muted; wake(); sound(); try { localStorage.kingMute = muted ? 1 : 0; } catch { /* private mode */ } };
+for (const b of document.querySelectorAll<HTMLElement>(".snd")) b.onclick = () => { muted = !muted; wake(); sound(); between.mute(muted); };
 addEventListener("resize", size); document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(); AC?.suspend().catch(() => {}); } else AC?.resume().catch(() => {}); });
 
 /* ---------- loop ---------- */

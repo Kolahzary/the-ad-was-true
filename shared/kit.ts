@@ -12,9 +12,9 @@ export const kept = (key: string): string | undefined => { try { return localSto
 
 /* ---------- sound ---------- */
 type Tone = (f: number, d: number, type?: OscillatorType, v?: number, to?: number, w?: number) => void;
-/** muteKey: where the mute button is remembered. note(i, tone) plays step i of the music. */
-export const makeSound = (muteKey: string, music: { volume: number; step: number; note: (i: number, tone: Tone) => void }) => {
-  let AC: AudioContext | null = null, out: GainNode, mus: GainNode, nb: AudioBuffer, beat = 0, bar = 0, muted = kept(muteKey) === "1";
+/** note(i, tone) plays step i of the music. */
+export const makeSound = (music: { volume: number; step: number; note: (i: number, tone: Tone) => void }) => {
+  let AC: AudioContext | null = null, out: GainNode, mus: GainNode, nb: AudioBuffer, beat = 0, bar = 0, muted = between.muted();
   const wake = () => {
     if (AC) { if (AC.state === "suspended") AC.resume().catch(() => {}); return; }
     try {
@@ -46,7 +46,7 @@ export const makeSound = (muteKey: string, music: { volume: number; step: number
   }, 100);
   document.addEventListener("visibilitychange", () => { if (document.hidden) AC?.suspend().catch(() => {}); else AC?.resume().catch(() => {}); });
   const paint = () => { for (const b of document.querySelectorAll(".snd")) { b.classList.toggle("off", muted); b.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off"); } if (AC) out.gain.value = muted ? 0 : 0.5; };
-  for (const b of document.querySelectorAll<HTMLElement>(".snd")) b.onclick = () => { muted = !muted; wake(); paint(); keep(muteKey, muted ? "1" : "0"); };
+  for (const b of document.querySelectorAll<HTMLElement>(".snd")) b.onclick = () => { muted = !muted; wake(); paint(); between.mute(muted); };
   paint(); return { wake, tone, hiss };
 };
 

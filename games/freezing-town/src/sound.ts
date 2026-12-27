@@ -1,8 +1,7 @@
 // All sound is made here, nothing is loaded.
 let AC: AudioContext | null = null, out: GainNode, mus: GainNode, wind: GainNode, howl: BiquadFilterNode, noise: AudioBuffer, beat = 0, bar = 0;
 /** storm and fire (0 to 1) set the wind, the crackle and the pace of the music. */
-export const snd = { muted: false, storm: 0, fire: 0, playing: false };
-try { snd.muted = localStorage.freezeMute === "1"; } catch { /* private mode */ }
+export const snd = { muted: between.muted(), storm: 0, fire: 0, playing: false };
 export const wake = () => {
   if (AC) { if (AC.state === "suspended") AC.resume().catch(() => {}); return; }
   try {
@@ -12,7 +11,7 @@ export const wake = () => {
   } catch { AC = null; }
 };
 export const rest = (off: boolean) => { if (AC) (off ? AC.suspend() : AC.resume()).catch(() => {}); };
-export const mute = (m: boolean) => { snd.muted = m; if (AC) out.gain.value = m ? 0 : 0.5; try { localStorage.freezeMute = m ? "1" : "0"; } catch { /* private mode */ } };
+export const mute = (m: boolean) => { snd.muted = m; if (AC) out.gain.value = m ? 0 : 0.5; between.mute(m); };
 const tone = (f: number, d: number, type: OscillatorType = "sine", v = 0.2, to = f, w = 0, dst?: AudioNode) => { if (!AC || snd.muted) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + Math.max(0, w); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(dst ?? out); o.start(t); o.stop(t + d + 0.02); };
 const hiss = (d: number, v: number, f: number, q = 1, to = f, w = 0) => { if (!AC || snd.muted) return; const s = AC.createBufferSource(), b = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime + Math.max(0, w); s.buffer = noise; s.loop = true; b.type = "bandpass"; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + d); };
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12), run = (ns: number[], gap: number, d: number, v: number, type: OscillatorType = "triangle") => ns.forEach((n, i) => tone(midi(n), d, type, v, midi(n), i * gap));

@@ -1,12 +1,31 @@
 // What the games share with each other and with the start page. Every page loads it first, from lib/between.js.
 // Plain script, no build step: the hand-written pages use it as it is.
-window.between = {
-  /** The start page. The app knows it by exactly this address: there it may switch to a new version. */
-  home: () => { location.href = "../index.html"; },
-  /** A level starts, the fake ad doesn't count: the start page offers this game first. at: the level's name, if the save doesn't say enough. */
-  played: (at = "") => { try { localStorage.lastGame = JSON.stringify({ game: location.pathname.split("/").at(-2), at }); } catch { /* private mode */ } },
-  /** The game played last, { game, at }, or null. */
-  last: () => { try { const { game, at } = JSON.parse(localStorage.lastGame); return typeof game === "string" ? { game, at: typeof at === "string" ? at : "" } : null; } catch { return null; } },
-};
+{
+  /* Sound is one switch for all games. Until 1.7 each game had its own, and those versions can still be played in the app: they
+     read and write the old names, so every change goes there too, and a change made there counts here. */
+  const OLD = ["army", "pin", "tower", "hold", "dog", "king", "freeze", "wall", "picnic"].map((k) => k + "Mute");
+  let muted = false; const mute = (on) => { muted = on; try { for (const k of ["mute", ...OLD]) localStorage[k] = on ? "1" : "0"; } catch { /* private mode */ } };
+  try {
+    const now = localStorage.mute, old = OLD.map((k) => localStorage[k]).filter((v) => v === "0" || v === "1");
+    /* the first time: muted in one game means quiet in all, a sound nobody expects is worse than a tap to get it back */
+    if (now !== "0" && now !== "1") { if (old.length) mute(old.includes("1")); }
+    else if (old.some((v) => v !== now)) mute(now === "0"); else muted = now === "1";
+  } catch { /* private mode */ }
+  window.between = {
+    /** Sound is off, in every game. */
+    muted: () => muted, mute,
+    /** The start page. The app knows it by exactly this address: there it may switch to a new version. */
+    home: () => { location.href = "../index.html"; },
+    /** A level starts, the fake ad doesn't count: the start page offers this game first. at: the level's name, if the save doesn't say enough. */
+    played: (at = "") => { try { localStorage.lastGame = JSON.stringify({ game: location.pathname.split("/").at(-2), at }); } catch { /* private mode */ } },
+    /** The game played last, { game, at }, or null. */
+    last: () => { try { const { game, at } = JSON.parse(localStorage.lastGame); return typeof game === "string" ? { game, at: typeof at === "string" ? at : "" } : null; } catch { return null; } },
+  };
+}
+/* the browser's Back can bring a game back as it was left. If other pages have saved since, start it afresh, or it saves over them */
+{
+  const saved = () => { try { return JSON.stringify(localStorage); } catch { return ""; } }; let left = "";
+  addEventListener("pagehide", () => { left = saved(); }); addEventListener("pageshow", (e) => { if (e.persisted && window.goBack && saved() !== left) location.reload(); });
+}
 /* any button with data-all, also on cards that are written later */
 addEventListener("click", (e) => { if (e.target.closest?.("[data-all]")) between.home(); });

@@ -203,7 +203,7 @@ const step=dt=>{if(G.over)return;G.t+=dt;const run=!G.boss||G.boss.y>12?SPEED:0;
     if(o.hp<=0){G.boss=null;G.bossDone=true;for(const e of G.en)kill(e);G.en=[];G.over='win';fx('bossDie',o);fx('over')}}};
 
 /* ================= sound ================= */
-let AC,out,mus,muted=false,beat=0,bar=0;const last={};try{muted=localStorage.armyMute=='1'}catch{}
+let AC,out,mus,muted=between.muted(),beat=0,bar=0;const last={};
 const wake=()=>{if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext);out=AC.createGain();out.gain.value=muted?0:.5;const k=AC.createDynamicsCompressor();out.connect(k);k.connect(AC.destination);mus=AC.createGain();mus.gain.value=.42;mus.connect(out);beat=AC.currentTime+.1}catch{AC=null}}else if(AC.state=='suspended')AC.resume().catch(()=>{})};
 const tone=(f,d,type='sine',v=.2,to=f,w=0,dst=out)=>{if(!AC||muted)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+Math.max(0,w);o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(dst);o.start(t);o.stop(t+d+.02)};
 let nb;const hiss=(d,v,f,q=1,to=f,w=0,dst=out)=>{if(!AC||muted)return;if(!nb){nb=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const a=nb.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
@@ -608,7 +608,7 @@ addEventListener('pointermove',e=>{if(V.mode!='play')return;if(e.pointerType=='m
 addEventListener('pointerup',e=>{wake();if(drag&&drag.id==e.pointerId)drag=null});addEventListener('pointercancel',()=>drag=null);
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k=='p'||k=='escape'){if(V.mode=='paused')$('go').click();else pause();return}if(k=='m')$('bSound').click();keys[k]=1});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
 addEventListener('contextmenu',e=>e.preventDefault());
-$('bPause').onclick=pause;const sound=()=>{$('sOn').style.display=muted?'none':'';$('sOff').style.display=muted?'':'none';if(out)out.gain.value=muted?0:.5};$('bSound').onclick=()=>{muted=!muted;wake();sound();try{localStorage.armyMute=muted?1:0}catch{}};sound();
+$('bPause').onclick=pause;const sound=()=>{$('sOn').style.display=muted?'none':'';$('sOff').style.display=muted?'':'none';if(out)out.gain.value=muted?0:.5};$('bSound').onclick=()=>{muted=!muted;wake();sound();between.mute(muted)};sound();
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();AC?.suspend?.()}else AC?.resume?.().catch(()=>{})});
 
 /* ================= loop ================= */

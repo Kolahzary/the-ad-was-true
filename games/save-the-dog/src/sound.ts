@@ -1,7 +1,6 @@
 // All sound is made here, no files: short effects, the running sounds (buzz, saw, fire, pen) and the music.
 let AC: AudioContext | null = null, out: GainNode, mus: GainNode, nb: AudioBuffer, beat = 0, bar = 0;
-export const sound = { muted: false, /** The bees are out: the music hurries. */ hurry: false };
-try { sound.muted = localStorage.dogMute === "1"; } catch { /* private mode */ }
+export const sound = { muted: between.muted(), /** The bees are out: the music hurries. */ hurry: false };
 
 const HUM: Record<string, GainNode> = {}, LOUD: Record<string, number> = { buzz: 0.13, saw: 0.05, fire: 0.16, scratch: 0.3, wind: 0.07 }, level: Record<string, number> = {};
 const hums = (ac: AudioContext) => {
@@ -21,7 +20,7 @@ export const wake = () => {
 /** Set how loud a running sound is, 0 to 1. */
 export const hum = (name: string, v: number) => { if (!AC || !HUM[name] || level[name] === v) return; level[name] = v; HUM[name].gain.setTargetAtTime(v * LOUD[name], AC.currentTime, 0.05); };
 export const quiet = () => { for (const n in HUM) hum(n, 0); };
-export const mute = (m: boolean) => { sound.muted = m; if (AC) out.gain.value = m ? 0 : 0.5; try { localStorage.dogMute = m ? 1 : 0; } catch { /* private mode */ } };
+export const mute = (m: boolean) => { sound.muted = m; if (AC) out.gain.value = m ? 0 : 0.5; between.mute(m); };
 document.addEventListener("visibilitychange", () => { if (document.hidden) AC?.suspend().catch(() => {}); else AC?.resume().catch(() => {}); });
 
 const tone = (f: number, d: number, type: OscillatorType = "sine", v = 0.2, to = f, w = 0, dst?: AudioNode) => {

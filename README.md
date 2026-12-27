@@ -39,7 +39,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `tools/lib.mjs` | Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
 | `tools/page.mjs` | Checks and builds games that are one hand-written page |
 | `shared/kit.ts` | Code that Pull the pin, Number tower and King on the wall have in common |
-| `shared/between.js` | What every page loads: the way back to the start page, and the game played last |
+| `shared/between.js` | What every page loads: the way back to the start page, the game played last, and the one sound switch |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
 
 Each game uses what suits it, as long as it builds to one page. Every game but Picnic
@@ -53,7 +53,8 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
 
 - **Adding a game:** put it in `games/`, add a tile to `site/index.html`, give the page a `window.goBack()`, load
   `../../shared/between.js` before its own script, put an "All games" button (any button with `data-all`) in its menu and on its
-  pause card, call `between.played("name of the level")` when one starts, and name it in `tools/android/release-notes.md`.
+  pause card, call `between.played("name of the level")` when one starts, use `between.muted()` and
+  `between.mute(on)` for the sound button, and name it in `tools/android/release-notes.md`.
 - **Versions:** the app looks at GitHub Releases at most every six hours. If there is a newer release it downloads its APK and
   plays the games in it from the next time the start page opens. The APK is not installed, and it is only used if it is
   signed with the same key as the app and says `shell` 1 in its manifest. Settings (from the start page) has the switch for
@@ -143,7 +144,7 @@ Bugs and ideas for later are in the issues.
 ## Tests
 
 - **Between the games** (`shared/test.mjs`): every game has its way back to the start page, and the "Carry on" card there shows
-  the right game, or nothing on a first visit.
+  the right game, or nothing on a first visit. Muting one game mutes all, also after going back to a version up to 1.7, where each had its own switch.
 - **Pull the pin:** plays every level's solution and recounts the odds shown in the game. Levels with five pulls are
   recounted by name: `node games/pull-the-pin/test.mjs the-works`. Keep Planck at exactly 1.5.1, the levels depend on it.
 - **Number tower:** plays every level and a year of daily towers, and recounts the best result and the odds with a second,

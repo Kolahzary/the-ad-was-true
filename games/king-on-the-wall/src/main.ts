@@ -12,9 +12,8 @@ const store = () => keep("kingwall", JSON.stringify(save)), won = () => levels.f
 
 /* ---------- sound ---------- */
 const BASS = [36, 36, 43, 41, 36, 39, 41, 43], TUNE = [60, 0, 63, 67, 65, 0, 63, 0, 67, 0, 70, 67, 65, 63, 0, 0], mood = { play: false, tense: false };
-const sound = makeSound("wallMute", { volume: 0.42, step: 0.135, note: (i, tone) => { if (!mood.play) return; const k = i % 16, b = BASS[(i >> 4) % 8]; if (k % 4 === 0) tone(105, 0.16, "sine", 0.42, 44); if (k % 8 === 4) tone(320, 0.05, "square", 0.05, 160); if (k % 2 === 0) tone(midi(b + (k % 4 ? 12 : 0)), 0.14, "triangle", 0.2); if (mood.tense) { if (k % 2) tone(midi(b + 24), 0.07, "square", 0.028); } else if (i & 32 && TUNE[k]) tone(midi(TUNE[k] + (b - 36 > 5 ? 0 : b - 36)), 0.15, "square", 0.036); } });
+const sound = makeSound({ volume: 0.42, step: 0.135, note: (i, tone) => { if (!mood.play) return; const k = i % 16, b = BASS[(i >> 4) % 8]; if (k % 4 === 0) tone(105, 0.16, "sine", 0.42, 44); if (k % 8 === 4) tone(320, 0.05, "square", 0.05, 160); if (k % 2 === 0) tone(midi(b + (k % 4 ? 12 : 0)), 0.14, "triangle", 0.2); if (mood.tense) { if (k % 2) tone(midi(b + 24), 0.07, "square", 0.028); } else if (i & 32 && TUNE[k]) tone(midi(TUNE[k] + (b - 36 > 5 ? 0 : b - 36)), 0.15, "square", 0.036); } });
 const { tone, hiss, wake } = sound, last: Record<string, number> = {}, once = (k: string, ms: number) => { const n = performance.now(); if (n - (last[k] ?? -1e9) < ms) return false; last[k] = n; return true; }, tune = (notes: number[], step = 0.09, type: OscillatorType = "triangle", v = 0.22) => notes.forEach((n, i) => tone(midi(n), step * 2.2, type, v, midi(n), i * step));
-const muted = () => kept("wallMute") === "1";
 
 let g = new Siege(levels[0]), at = 0, mode: "load" | "ad" | "menu" | "play" | "pause" | "end" = "load", acc = 0, endT = 0, news = { s: "", t: 0, bad: false }, coach = 0, late = 0, count = 0, shownPurse = 0;
 const say = (s: string, t = 2.2, bad = false) => { news = { s, t, bad }; };
@@ -67,7 +66,7 @@ const hand = (h: { x: number; y: number; tap: boolean } | null) => { show("hand"
 /* ---------- cards ---------- */
 const star = (on: boolean) => `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="m24 4 6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 19l14-2z" fill="${on ? "#ffc42e" : "#dccfe0"}" stroke="#2a1631" stroke-width="3.500" stroke-linejoin="round"/></svg>`, stars = (n: number) => [0, 1, 2].map((k) => star(k < n)).join("");
 const card = (h: string, on: Record<string, () => void>) => { finger = -1; $("card").innerHTML = h; show("modal", true); $("modal").scrollTop = 0; for (const [id, f] of Object.entries(on)) { const b = document.getElementById(id); if (b) b.onclick = () => { wake(); f(); }; } };
-const soundB = () => `<button class="go alt snd" id="sound"></button>`, soundOn = () => { const b = document.getElementById("sound")!; const paint = () => { b.textContent = muted() ? "Sound is off" : "Sound is on"; b.removeAttribute("aria-label"); }; b.onclick = () => { ($("mute") as HTMLButtonElement).click(); paint(); }; paint(); };
+const soundB = () => `<button class="go alt snd" id="sound"></button>`, soundOn = () => { const b = document.getElementById("sound")!; const paint = () => { b.textContent = between.muted() ? "Sound is off" : "Sound is on"; b.removeAttribute("aria-label"); }; b.onclick = () => { ($("mute") as HTMLButtonElement).click(); paint(); }; paint(); };
 const theme = (i: number) => (i / 5) | 0;
 const menu = () => {
   /* leaving before the card is up must not lose the win */ if (mode === "play" && g.outcome?.won) finish();

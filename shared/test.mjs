@@ -1,4 +1,4 @@
-// What lies between the games: the way back to the start page, and the game to carry on with. No browser needed: between.js runs in a small stand-in for one.
+// What lies between the games: the way back to the start page, the game to carry on with, and the sound switch. No browser needed: between.js runs in a small stand-in for one.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
@@ -43,4 +43,24 @@ const start = (stored) => {
   is(on("picnic-panic"), "picnic-panic/index.html | pictures/picnic-panic.jpg | Picnic Panic | Wave 5 is waiting");
 }
 
-if (bad) process.exit(1); console.log(`between the games: ${GAMES.length} games have a way back, and the start page knows the last one`);
+/* ---------- one sound switch ---------- */
+const OLD = ["armyMute", "pinMute", "towerMute", "holdMute", "dogMute", "kingMute", "freezeMute", "wallMute", "picnicMute"], source = (g) => all(g) + (readdirSync(join(ROOT, "games", g)).includes("src") && readdirSync(join(ROOT, "games", g, "src")).includes("sound.ts") ? read(`games/${g}/src/sound.ts`) : "");
+for (const g of GAMES) { const s = source(g), kit = s.includes("makeSound("); ok(kit || (s.includes("between.muted()") && s.includes("between.mute(")), g, "has a sound switch of its own"); ok(!/[a-z]Mute\b/.test(s), g, "still uses its old sound switch"); }
+ok(/between\.muted\(\)/.test(read("shared/kit.ts")) && /between\.mute\(/.test(read("shared/kit.ts")), "kit.ts has a sound switch of its own");
+{
+  const quiet = (s) => open(s).between.muted(), same = (s, v) => ["mute", ...OLD].every((k) => s[k] === v);
+  let s = {}; ok(!quiet(s) && !Object.keys(s).length, "a first visit is quiet, or saved something", s);
+  open(s).between.mute(true); ok(quiet(s) && same(s, "1"), "muting one game does not mute all", s); open(s).between.mute(false); ok(!quiet(s) && same(s, "0"), "sound does not come back everywhere", s);
+  /* what was chosen before there was one switch: off anywhere is off */
+  for (const k of OLD) { s = { [k]: "1", [OLD.find((q) => q !== k)]: "0" }; ok(quiet(s) && same(s, "1"), k, "was muted and is not any more", s); } s = { dogMute: "0" }; ok(!quiet(s) && same(s, "0"), "sound was on and is off", s);
+  /* back to an older version, change it there, and return */
+  for (const [was, now] of [["1", "0"], ["0", "1"]]) { s = {}; open(s).between.mute(was === "1"); s.wallMute = now; ok(quiet(s) === (now === "1") && same(s, now), "a change in an older version is forgotten", s); }
+  ok(!quiet(new Proxy({}, { get() { throw new Error("private"); } })), "a private window");
+}
+
+/* ---------- the browser's Back brings an old page back ---------- */
+for (const [what, more, persisted, game, want] of [["saved elsewhere", { army: "{}" }, true, true, 1], ["nothing saved since", {}, true, true, 0], ["a fresh page", { army: "{}" }, false, true, 0], ["the start page", { army: "{}" }, true, false, 0]]) {
+  const p = open({ pullpin: "{}" }); let n = 0; p.w.location.reload = () => n++; if (game) p.w.goBack = () => false; p.fire("pagehide", {}); Object.assign(p.stored, more); p.fire("pageshow", { persisted }); ok(n === want, "page brought back,", what, "reloads", n);
+}
+
+if (bad) process.exit(1); console.log(`between the games: ${GAMES.length} games have a way back, the start page knows the last one, and one sound switch does for all`);
