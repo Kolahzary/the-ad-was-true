@@ -46,6 +46,8 @@ export class Sim extends DogSim {
   readonly glue: Glue[] = [];
   /** The ones that got home. The bees do not hunt them any more. */
   readonly safe: Dog[] = [];
+  /** Who is in which kennel. */
+  readonly inside = new Map<{ x: number; y: number }, Dog>();
   readonly later: { ink: number; at: number }[];
   /** Seconds since the first line landed. */
   moving = 0;
@@ -96,7 +98,7 @@ export class Sim extends DogSim {
   private walk() {
     for (const w of [...this.walkers]) {
       const { dog } = w, at = dog.position, home = this.homes.find((h) => Math.abs(h.x - at.x) < 13 && at.y > h.y && at.y < h.y + 34);
-      if (home) { this.arrive(w); continue; }
+      if (home) { this.inside.set(home, w.dog); this.arrive(w); continue; }
       if (this.moving < 0.5) continue;
       let floor: Vec | null = null, wall = false;
       for (let e = dog.body.getContactList(); e; e = e.next) {

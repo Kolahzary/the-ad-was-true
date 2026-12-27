@@ -40,6 +40,8 @@ let paths = new Map<object, Vec[]>();
 let end: { at: Vec; way: Vec[]; bee: boolean } | null = null;
 /** What happened to the lines, to explain a loss: what took them, and whether the bees were ever shut out. */
 let lost = "", shutOut = false;
+/** Whether the wind carried ink away, and where each line started. */
+let blown = false, born = new WeakMap<object, Vec>();
 /** The one it happened to. The others are only frightened. */
 let hit: Sim["dogs"][number] | null = null;
 interface Bit { x: number; y: number; vx: number; vy: number; g: number; r: number; c: string; t: number; life: number; shape: number }
@@ -136,7 +138,7 @@ const draw = (dt: number) => {
   const out = sim.swarm.spawned, all = sim.swarm.total; for (const h of sim.hives) if (h.y >= 100) { g.strokeStyle = C.woodD; g.lineWidth = 3; g.beginPath(); g.moveTo(h.x, 4); g.lineTo(h.x, Y(hiveY(h.y)) - 18); g.stroke(); oval(h.x, 4, 5, 5, C.red); oval(h.x - 1.4, 2.6, 1.5, 1.2, "#fff", false); }
   for (const h of sim.hives) { const y = hiveY(h.y), small = h.y < 100; hive(h.x, Y(y), small ? 0.78 : 1.15, sim.launchAt !== null && out < all ? 0.7 : 0, all - out); }
   wind(sim, Y); for (const l of sim.liquids) surface(l.rect, l.kind === "lava");
-  sim.homes.forEach((h, i) => kennel(h.x, Y(h.y), sim.safe[i]?.id ?? null)); planks(sim, Y); honey(sim, Y); gates(sim, Y);
+  for (const h of sim.homes) kennel(h.x, Y(h.y), sim.inside.get(h)?.id ?? null); planks(sim, Y); honey(sim, Y); gates(sim, Y);
   for (const d of sim.decor) if (d.sprite.startsWith("torch")) flame(d.x, Y(d.y) - 1, 0.55);
   for (const s of sim.saws) { g.strokeStyle = C.ink; g.lineWidth = 2; saw(s.x, Y(s.y), s.r); }
   /* line of the hint, or the first level's helping hand */
@@ -182,13 +184,15 @@ let keys = false; const focus = (q: string) => { if (keys) $(q).focus({ preventS
 const hushed = () => { for (const k in want) want[k] = 0; quiet(); sound.hurry = false; };
 const pageToday = () => { const n = dayNumber(); return { n, level: dressed(pageOf(n)), won: pageOf(n)[2] }; };
 const load = (q: string) => {
-  if (sim && !sim.finished) sim.cancel(); hushed(); id = q; level = today === null ? levels[q] : dressed(pageOf(today)); finger = null; fast = tossing = false; paths = new Map(); end = null; $("fast").setAttribute("aria-pressed", "false"); $("bot").classList.remove("toss"); bits = []; rings = []; marks = []; away = []; shake = overAt = inkFlash = lastCount = penLoud = 0; lost = ""; shutOut = false; hit = null; gauge = ""; sim = new Sim(level, cue); loop = new Loop(sim); size();
+  if (sim && !sim.finished) sim.cancel(); hushed(); id = q; level = today === null ? levels[q] : dressed(pageOf(today)); finger = null; fast = tossing = false; paths = new Map(); end = null; $("fast").setAttribute("aria-pressed", "false"); $("bot").classList.remove("toss"); bits = []; rings = []; marks = []; away = []; shake = overAt = inkFlash = lastCount = penLoud = 0; lost = ""; shutOut = blown = false; hit = null; gauge = ""; sim = new Sim(level, cue); loop = new Loop(sim); size();
   const at = (n: number) => (1 - n / level.inkBudget) * 100 + "%"; $("t3").style.left = at(level.stars[0]); $("t2").style.left = at(level.stars[1]);
 };
+/** Leaving before the card is up must not lose the win. */
+const settle = () => { if (mode === "play" && sim?.outcome?.won) over(); };
 const go = (q: string, keep = false) => {
-  wake(); if (!keep) hinted = false; if (levels[q]) today = null; load(q); const won = today === null ? odds[q] : pageOf(today)[2]; mode = "play"; for (const s of ["menu", "card", "ad"]) show(s, false); show("hud", true); $("name").textContent = today === null ? `${label(q)} ${level.name}` : level.name; $("odd").textContent = won ? `Random lines win ${share(q, won)}` : `Random lines: ${share(q)} won`; tip0 = level.hint ?? ""; say(tip0);
+  wake(); settle(); if (!keep) hinted = false; if (levels[q]) today = null; load(q); const won = today === null ? odds[q] : pageOf(today)[2]; mode = "play"; for (const s of ["menu", "card", "ad"]) show(s, false); show("hud", true); $("name").textContent = today === null ? `${label(q)} ${level.name}` : level.name; $("odd").textContent = won ? `Random lines win ${share(q, won)}` : `Random lines: ${share(q)} won`; tip0 = level.hint ?? ""; say(tip0);
 };
-const goDay = () => { const d = pageToday(); today = d.n; go(d.level.id); };
+const goDay = () => { settle(); const d = pageToday(); today = d.n; go(d.level.id); };
 /** Start the same level over. A hint stays on the page, and so does its price. */
 const again = () => go(id, true);
 const hint = () => { if (mode !== "play" || sim.finished) return; hinted = true; if (!sim.frozen) again(); say("Trace the green line. A hint costs one star."); };
@@ -196,6 +200,7 @@ const open = (q: string) => ORDER.indexOf(q) <= ORDER.filter((k) => save.done[k]
 /** Levels he is safe in, but with a star still to get. */
 const missing = () => ORDER.filter((q) => save.done[q] && save.done[q] < 3);
 const menu = () => {
+  settle();
   const from = mode !== "menu" && mode !== "ad" && today === null ? id : null; today = null;
   hushed(); if (sim && !sim.finished) sim.cancel(); mode = "menu"; finger = null; hinted = false; for (const s of ["hud", "card", "ad"]) show(s, false); show("menu", true); const got = ORDER.reduce((a, q) => a + (save.done[q] ?? 0), 0), next = ORDER.find((q) => !save.done[q] && open(q)) ?? ORDER[0];
   $("total").innerHTML = `<b>${got}</b> of ${ORDER.length * 3} stars`; $("go").textContent = got ? `Play ${label(next)}` : "Play"; $("go").onclick = () => go(next); const n = dayNumber(), d = save.day, run = d && d.n >= n - 1 ? d.run : 0, short = missing();
@@ -210,7 +215,7 @@ $("chapters").onclick = (e) => { const b = (e.target as HTMLElement).closest("bu
 const why = (reason: string): [string, string] => {
   const him = reason.includes("Pup") || reason.includes(" pup") ? "the pup" : "him", He = him === "him" ? "He" : "The pup", took: Record<string, string> = { saw: "A saw cut your line, and a cut line is gone.", water: "Your line fell in the water. It has to stand on solid ground.", lava: "Your line fell in the lava. It has to stand on solid ground.", fire: "Your line caught fire and burned away. Keep it off the flames." };
   const walked = !!hit && sim.walkers.some((w) => w.dog === hit);
-  took.wind = "The wind blew your line away. Lean it on something, or draw it where the wind carries it to him.";
+  if (reason.startsWith("The bees") && blown) return [`The bees got ${him}`, "The wind blew your line away. Lean it on something, or draw it where the wind carries it to him."];
   if (reason.startsWith("The bees") && walked && !shutOut && !took[lost]) return [`The bees got ${him}`, "They were quicker. Help him home sooner, or keep them out until he is there."];
   if (reason.startsWith("The bees") && sim.gates.some((k) => k.open) && !took[lost]) return [`The bees got ${him}`, "The striped wall was gone and they came in there. Draw a new one before its ring runs out."];
   if (reason.startsWith("The bees")) return [`The bees got ${him}`, took[lost] ?? (shutOut ? "The roof held at first, then they pushed it aside. Give it wide feet or something to lean on." : "They found a gap. Close every side, down to the ground.")];
@@ -285,8 +290,8 @@ const ended = () => {
 };
 const tick = (dt: number) => {
   if (mode === "menu") { cv.style.visibility = "hidden"; return; } cv.style.visibility = "";
-  if (mode === "ad") adStep(dt); const before = !!sim.outcome, coming = sim.inkComing; for (let i = fast && finger === null ? 3 : 1; i > 0; i--) if (!sim.outcome) loop.advance(dt); if (sim.outcome && before) { if (sim.outcome.won) loop.advance(dt); else if (overAt < 0.9 && end && hit && Math.hypot(hit.position.x - end.at.x, hit.position.y - end.at.y) < 20) loop.advance(dt * 0.18); } if (sim.inkComing < coming && mode === "play" && finger === null) say("More ink!", 1.6); remember(); if (!before && sim.outcome) ended();
-  if (sim.fans.length && sim.strokes.some((k) => k.position.x < -6 || k.position.x > W + 6 || k.position.y > 700)) lost = "wind";
+  if (mode === "ad") adStep(dt); const before = !!sim.outcome, coming = sim.inkComing; for (let i = fast && finger === null ? 3 : 1; i > 0; i--) if (!sim.outcome) loop.advance(dt); if (sim.outcome && before) { if (!end) loop.advance(dt); else if (overAt < 0.9 && hit && Math.hypot(hit.position.x - end.at.x, hit.position.y - end.at.y) < 20) loop.advance(dt * 0.18); } if (sim.inkComing < coming && mode === "play" && finger === null) say("More ink!", 1.6); remember(); if (!before && sim.outcome && mode !== "ad") ended();
+  if (sim.fans.length) for (const k of sim.strokes) { const p = k.position, a = born.get(k) ?? p; born.set(k, a); blown ||= sim.fans.some((f) => (f.way === "right" ? p.x - a.x : f.way === "left" ? a.x - p.x : f.way === "up" ? p.y - a.y : 0) > 60); }
   if (sim.bees.length && !sim.routeOpen && !sim.finished && sim.beeClock > 1) shutOut ||= sim.bees.some((b) => sim.dogs.some((d) => Math.hypot(b.position.x - d.position.x, b.position.y - d.position.y) < 130));
   if (!before && sim.outcome?.won) for (const b of sim.bees) { const p = b.position; away.push({ x: p.x, y: beeY(p.y), vx: (p.x < 201 ? -1 : 1) * (40 + spot(b.phase, 1) * 120), vy: -60, p: b.phase }); }
   sound.hurry = sim.released && !sim.finished; const flow = dt > 0 ? Math.max(0, penInk - sim.inkLeft) / dt : 0; penInk = sim.inkLeft; penLoud += ((sim.liveStroke.length ? Math.sqrt(Math.min(1, flow / 800)) : 0) - penLoud) * Math.min(1, dt * 20); if (mode === "play" || mode === "ad") { for (const n of ["buzz", "saw", "fire"]) hum(n, want[n] ?? 0); hum("wind", sim.fans.some((f) => sim.blowing(f).on) && !sim.finished ? 1 : 0); hum("scratch", penLoud < 0.02 ? 0 : penLoud); }
