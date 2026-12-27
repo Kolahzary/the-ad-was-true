@@ -10,6 +10,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/army-and-gates.jpg" width="150" alt=""> | [Army and gates](games/army-and-gates) | Slide a squad through number gates, beat the boss |
 | <img src="site/pictures/pull-the-pin.jpg" width="150" alt=""> | [Pull the pin](games/pull-the-pin) | Pull pins in the right order: water, lava, goblins, 30 levels |
 | <img src="site/pictures/number-tower.jpg" width="150" alt=""> | [Number tower](games/number-tower) | Beat smaller numbers to grow, 32 towers and a new one every day |
+| <img src="site/pictures/hold-the-path.jpg" width="150" alt=""> | [Hold the path](games/hold-the-path) | Run around the battle, collect coins, pay for buildings, push the orcs back, 5 islands |
 
 ## Run it
 
@@ -63,6 +64,8 @@ Pages. A failing test keeps the old site up.
   recounted by name: `node games/pull-the-pin/test.mjs the-works`. Keep Planck at exactly 1.5.1, the levels depend on it.
 - **Number tower:** plays every level and a year of daily towers, and recounts the best result and the odds with a second,
   separately written version of the rules.
+- **Hold the path:** simulated players (`games/hold-the-path/bots.mjs`) play every map. A sensible one has to win; standing
+  still, only fighting, or only building mines and walls has to lose. `node bots.mjs 8` there prints the full comparison.
 - **Picnic Panic, Army and gates:** `pnpm test` only checks that the scripts parse. `bot.js` in each folder holds
   simulated players for balancing: load it in the open page, then run `SWEEP()` or `BOTS()` in the console.
 

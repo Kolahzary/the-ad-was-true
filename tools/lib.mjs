@@ -28,7 +28,7 @@ export const lib = () => {
   writeFileSync(join(L, "fonts.css"), css);
   const planck = createRequire(join(ROOT, "games/pull-the-pin/package.json")).resolve("planck"), own = readFileSync(join(ROOT, "LICENSE"), "utf8");
   const parts = [["The ad was true", own], ["Actual Gameplay: rules and levels of Pull the pin and Number tower", readFileSync(join(ROOT, "vendor/actual-gameplay/LICENSE"), "utf8")],
-    ["Planck.js: physics of Pull the pin", readFileSync(join(planck.slice(0, planck.lastIndexOf("planck/") + 7), "LICENSE.txt"), "utf8")], ["Three.js: 3D drawing of Army and gates", readFileSync(pkg("three", "LICENSE"), "utf8")],
+    ["Planck.js: physics of Pull the pin", readFileSync(join(planck.slice(0, planck.lastIndexOf("planck/") + 7), "LICENSE.txt"), "utf8")], ["Three.js: 3D drawing of Army and gates and Hold the path", readFileSync(pkg("three", "LICENSE"), "utf8")],
     ...Object.entries(FONTS).map(([f, [id]]) => [`${f}: font`, readFileSync(pkg(`@fontsource/${id}`, "LICENSE"), "utf8")])];
   const esc = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
   writeFileSync(join(DIST, "credits.html"), readFileSync(join(ROOT, "site/credits.html"), "utf8").replace("<!--LICENCES-->", () => parts.map(([t, b]) => `<details><summary>${esc(t)}</summary><pre>${esc(b.trim())}</pre></details>`).join("\n")).replace(/https:\/\/fonts\.googleapis\.com\/css2[^"]*/, "lib/fonts.css"));

@@ -29,6 +29,12 @@ importers:
 
   games/army-and-gates: {}
 
+  games/hold-the-path:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/number-tower:
     devDependencies:
       esbuild:
