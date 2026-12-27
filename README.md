@@ -152,7 +152,8 @@ Pages. A failing test keeps the old site up.
   five frame rates, and lets simulated players play every level: the right colour must win, random matches much less.
   `node test.mjs table` in its folder prints how often each kind of player wins, for balancing.
 - **Freezing town:** checks the rules one by one, and lets simulated players play every night and some made-up ones: careful
-  ones must win, careless ones must mostly lose. `node test.mjs table` in its folder prints who wins how often.
+  ones must win, careless ones must mostly lose, and a bell that is a few seconds late must be forgiven when chapter 2 starts.
+  It also checks that the bell button is right about who still gets home. `node test.mjs table` in its folder prints who wins how often.
 - **King on the wall:** checks the rules one by one, and lets simulated players play every level: good and casual ones must win,
   random ones much less, and once the first levels are past, only aiming, only buying or only archers must lose.
   `node test.mjs table` in its folder prints how often each kind of player wins, `node test.mjs sweep` does the same with tougher and weaker levels.

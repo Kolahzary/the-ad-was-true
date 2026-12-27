@@ -50,6 +50,14 @@ const rules = [
     const cold = (houses) => { const t = new Town(plain({ people: 3, wood: 10, heat: 0.01, cold: 30, houses, need: 0 })); if (houses) t.build(0); run(t, 12); return Math.min(...t.people.map((p) => p.warm)); }; ok(n, cold(1) > cold(0) + 0.3, "a house keeps people warm without a fire", cold(1), cold(0));
   }],
   ["every trip takes a tree", (n) => { const g = new Town(plain({ trees: 3, wood: 60, heat: 90, dawn: 200 })); for (let i = 0; i < 4; i++) g.send("wood", 1); let fed = 0; run(g, 100, () => { if (g.heat < 80 && g.feed()) fed++; }); ok(n, g.trees <= 0 && g.stock.wood + fed <= 60 + 6 * 2, "wood", g.stock.wood + fed, g.trees); }],
+  ["the bell button tells the truth about who still gets home", (n) => {
+    let comfy = 0, lost = 0, lived = 0; for (const l of levels) for (const s of l.storms) for (const off of [-K.RING, -1, 1, 3, 5]) {
+      const g = new Town(l, 2), rnd = random(9); while (!g.outcome && g.time < s.at + off) { if (g.ticks % 45 === 0) turn(g, "careful", rnd); if (g.home && g.time > s.at - K.WARN) g.bell(); g.tick(); } if (g.outcome) continue; if (g.home) g.bell();
+      const said = g.away.map((p) => [p.id, g.arrives(p)]), o = g.odds, froze = new Set(), until = g.time + 14, heat = g.heat; ok(n, o.out === said.length && o.lost === said.filter(([, w]) => w <= 0).length, "counts", o); if (off === -K.RING) ok(n, o.lost === 0, l.id, "the bell in the forecast comes too late", s, o);
+      g.bell(); while (!g.outcome && g.time < until) { g.heat = heat; /* it speaks of the fire as it is now */ g.tick(); for (const p of g.people) if (p.state === "frozen" && p.outside) froze.add(p.id); }
+      for (const [id, w] of said) if (w >= K.CLOSE) { comfy++; ok(n, !froze.has(id), l.id, "said they get home, but they froze", s.at, off, w); } else if (w <= 0) { lost++; if (!froze.has(id)) lived++; }
+    } ok(n, comfy > 300 && lost > 100 && lived <= lost * 0.15, "comfortable", comfy, "lost", lost, "of those lived", lived);
+  }],
   ["the end: enough people at dawn, or too few", (n) => { const a = run(new Town(plain({ dawn: 5 })), 9); ok(n, a.outcome?.won && a.stars === 3, "dawn", a.outcome); const b = run(new Town(plain({ heat: 0, wood: 0, cold: 40, need: 3 })), 99); ok(n, b.outcome && !b.outcome.won, "cold", b.outcome); }],
   ["the fake ad is lost, and the same night can be won", (n) => { const g = new Town(levels[0], 1); while (!g.outcome) { silly(g, g.time); g.tick(); } ok(n, !g.outcome.won && g.time < 60, "ad", g.outcome, g.time); ok(n, playNight(levels[0], "careful", 1).outcome.won, "won for real"); }],
   ["what a night uses is explained first, one thing at a time", (n) => {
@@ -66,7 +74,7 @@ const same = (n, l) => { // the same night and taps end the same, however the pi
   const first = new Town(l, 5), rnd = random(9); while (!first.outcome) { if (first.ticks % 60 === 0) turn(first, "careful", rnd); first.tick(); }
   for (const fps of [30, 60, 144]) { const g = new Town(l, 5), again = random(9); let t = 0; while (!g.outcome && t < 400) { /* every whole second the same decision */ if (g.ticks % 60 === 0) turn(g, "careful", again); const to = g.ticks + 60; while (g.ticks < to && !g.outcome) { const step = Math.min(1 / fps, (to - g.ticks) / HZ); g.advance(step); t += step; } } ok(n, g.outcome?.won === first.outcome.won && g.outcome.saved === first.outcome.saved && g.ticks === first.ticks, l.id, "at", fps, "frames a second", g.outcome, first.outcome); }
 };
-const wins = (l, kind, runs) => { let won = 0, stars = 0; for (let i = 1; i <= runs; i++) { const g = playNight(l, kind, i); if (g.outcome.won) { won++; stars += g.stars; } } return { won: won / runs, stars: stars / runs }; };
+const wins = (l, kind, runs, lag) => { let won = 0, stars = 0; for (let i = 1; i <= runs; i++) { const g = playNight(l, kind, i, undefined, lag); if (g.outcome.won) { won++; stars += g.stars; } } return { won: won / runs, stars: stars / runs }; };
 
 const tasks = [];
 if (only === "table") {
@@ -82,6 +90,13 @@ if (only === "table") {
   }));
   /* one mistake costs people, but not the night: the bell four seconds late */
   tasks.push((n) => { const list = levels.map((l) => [wins(l, "late", 6), wins(l, "careful", 6)]), sum = (k, i) => list.reduce((a, x) => a + x[i][k], 0) / list.length; ok(n, sum("won", 0) >= 0.55, "a late bell should usually be forgiven", sum("won", 0)); ok(n, sum("stars", 0) < sum("stars", 1) - 0.1, "but it should cost stars", sum("stars", 0), sum("stars", 1)); });
+  /* from chapter 1 into chapter 2 it gets harder step by step: no wall, and no holiday either */
+  for (const id of ["knock-knock", "four-walls", "black-gold"]) tasks.push((n) => {
+    const l = levels.find((x) => x.id === id), [three, four, five, eight] = [3, 4, 5, 8].map((lag) => wins(l, "late", 40, lag)), show = `3 s ${three.won}, 4 s ${four.won}, 5 s ${five.won}, 8 s ${eight.won}`;
+    ok(n, four.won >= 0.85 && three.won >= 0.9 && (three.won + four.won + five.won) / 3 >= 0.7, id, "a late bell should be forgiven", show); ok(n, five.won < three.won && five.stars < 2.4 && eight.won <= 0.3, id, "but not a very late one", show);
+  });
+  tasks.push((n) => { const worst = levels.slice(0, 8).map((l) => Math.max(...l.storms.map((s) => s.cold))); ok(n, worst.every((c, i) => !i || (c >= worst[i - 1] && c <= worst[i - 1] + 4)), "the worst storm of each night should be a bit colder than the one before", worst); });
+  levels.slice(6).forEach((l) => tasks.push((n) => { const w = wins(l, "late", 16); ok(n, w.stars <= 2.8, l.id, "a late bell should still cost stars in the later nights", w); }));
   tasks.push((n) => { for (let q = 1; q <= 60; q++) if (q % 6 === 0) sound(n, night(q)); });
   for (const q of [1, 2, 4, 7, 11, 16, 25, 50, 200]) tasks.push((n) => { const l = night(q); sound(n, l); ok(n, JSON.stringify(l) === JSON.stringify(night(q)), l.id, "made twice, two nights"); const c = wins(l, "careful", 8), s = wins(l, "slow", 8), g = wins(l, "greedy", 4), k = wins(l, "stoker", 4), i = wins(l, "idle", 1); ok(n, c.won >= 0.75 && s.won >= 0.5 && g.won <= 0.5 && k.won <= 0.5 && i.won === 0, l.id, "careful", c, "slow", s, "greedy", g, "stoker", k); });
 }
