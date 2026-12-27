@@ -12,6 +12,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/number-tower.jpg" width="150" alt=""> | [Number tower](games/number-tower) | Beat smaller numbers to grow, 32 towers and a new one every day |
 | <img src="site/pictures/hold-the-path.jpg" width="150" alt=""> | [Hold the path](games/hold-the-path) | Run around the battle, collect coins, pay for buildings, push the orcs back, 5 islands |
 | <img src="site/pictures/save-the-dog.jpg" width="150" alt=""> | [Save the dog](games/save-the-dog) | Draw one line that falls and keeps the bees off him, 30 levels |
+| <img src="site/pictures/save-the-king.jpg" width="150" alt=""> | [Save the king](games/save-the-king) | Match-3 where the colour you match decides what happens to the king, 25 levels |
 
 ## Run it
 
@@ -41,7 +42,7 @@ Panic opens with a short fake ad that goes wrong, then the player gets the same 
 
 ## Android app
 
-`pnpm app` needs the Android SDK (build tools 36.0.0, platform 36) and a JDK, no Gradle. The app is under 1 MB, works
+`pnpm app` needs the Android SDK (build tools 36.0.0, platform 36) and a JDK, no Gradle. The app is a little over 1 MB, works
 offline and has no internet permission.
 
 - **Adding a game:** put it in `games/`, add a tile to `site/index.html`, and give the page a `window.goBack()`.
@@ -70,6 +71,9 @@ Pages. A failing test keeps the old site up.
 - **Save the dog:** plays every level's solution, also drawn like a finger at four frame rates, and recounts the first 60 of
   the 500 random lines behind each level's odds. `node games/save-the-dog/test.mjs the-lot` recounts all 500 of one level.
   After a change to the rules or levels, `node test.mjs count` in its folder counts them all again. Needs Planck 1.5.1 too.
+- **Save the king:** checks every step of the board against a second, separately written version, plays the same moves at
+  five frame rates, and lets simulated players play every level: the right colour must win, random matches much less.
+  `node test.mjs table` in its folder prints how often each kind of player wins, for balancing.
 - **Picnic Panic, Army and gates:** `pnpm test` only checks that the scripts parse. `bot.js` in each folder holds
   simulated players for balancing: load it in the open page, then run `SWEEP()` or `BOTS()` in the console.
 
