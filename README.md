@@ -6,13 +6,13 @@ Small browser games that really play like the misleading mobile game ads.
 
 | | Game | What you do |
 | --- | --- | --- |
-| <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Tower defence: keep the ants off the cake |
 | <img src="site/pictures/army-and-gates.jpg" width="150" alt=""> | [Army and gates](games/army-and-gates) | Slide a squad through number gates, beat the boss |
 | <img src="site/pictures/pull-the-pin.jpg" width="150" alt=""> | [Pull the pin](games/pull-the-pin) | Pull pins in the right order: water, lava, goblins, 30 levels |
 | <img src="site/pictures/number-tower.jpg" width="150" alt=""> | [Number tower](games/number-tower) | Beat smaller numbers to grow, 32 towers and a new one every day |
 | <img src="site/pictures/hold-the-path.jpg" width="150" alt=""> | [Hold the path](games/hold-the-path) | Run around the battle, collect coins, pay for buildings, push the orcs back, 5 islands |
 | <img src="site/pictures/save-the-dog.jpg" width="150" alt=""> | [Save the dog](games/save-the-dog) | Draw one line that falls and keeps the bees off him, 30 levels |
 | <img src="site/pictures/save-the-king.jpg" width="150" alt=""> | [Save the king](games/save-the-king) | Match-3 where the colour you match decides what happens to the king, 25 levels |
+| <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
 
@@ -153,7 +153,6 @@ Pages. A failing test keeps the old site up.
 
 ## Next
 
-- Make the release key and the first GitHub Release (see Releases), before sharing the app.
 - F-Droid takes apps that have been developed in public for at least six months or already have users, so not before the
   middle of 2027. It builds the app itself. Needs then: version tags and `fastlane/metadata/android/en-US` with
   descriptions and screenshots.
