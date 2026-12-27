@@ -5,16 +5,14 @@ import {
 } from "../../../vendor/actual-gameplay/sim/pinpull";
 import { STEP, position, tagOf } from "../../../vendor/actual-gameplay/sim/sk";
 import type { Cue } from "../../../vendor/actual-gameplay/sim/clock";
+import { $, TAU, clamp, fonts, frames, keep, kept, levelList, makeBits, makeSound, midi, show, starRow, still, type Chapter } from "../../../shared/kit";
 import data from "./levels.gen.json";
 
 const { chapters, levels, odds } = data as unknown as {
-  chapters: { id: string; title: string; blurb: string; levels: string[] }[];
+  chapters: Chapter[];
   levels: Record<string, PinLevel>; odds: Record<string, { win: number; detail: string }>;
 };
 const ORDER = chapters.flatMap((c) => c.levels);
-const $ = (id: string) => document.getElementById(id)!;
-const TAU = Math.PI * 2, clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const C = { night: "#141a3c", room: "#432a63", roomLow: "#2a1845", stone: "#e2c58f", stoneD: "#b98f56", stoneL: "#f7e4b6", ink: "#23123b", gold: "#ffc928", goldD: "#d98a0b", goldL: "#fff0a3", water: "#1c9bf5", lava: "#ff5316", gas: "#79c93a", gem: "#ff4f9a", red: "#ef3e4a" };
 const ROPE = ["#36d6c3", "#ff7ac3", "#9f8bff", "#ff9d3b"];
 
@@ -23,36 +21,21 @@ interface Save { done: Record<string, number>; last: string; seen: boolean }
 let save: Save = { done: {}, last: ORDER[0], seen: false };
 let sim: PinSim, level: PinLevel, mode: "menu" | "play" | "ad" | "over" = "menu";
 let time = 0, hinted = 0, hintAge = 0, shake = 0, overAt = 0, adT = 0, melt = 0;
-interface Bit { x: number; y: number; vx: number; vy: number; g: number; r: number; c: string; t: number; life: number; shape: number }
-let bits: Bit[] = [], rings: { x: number; y: number; r: number; c: string; t: number }[] = [];
-const store = () => { try { localStorage.pullpin = JSON.stringify(save); } catch { /* private mode */ } };
+const bits = makeBits();
+let rings: { x: number; y: number; r: number; c: string; t: number }[] = [];
+const store = () => keep("pullpin", JSON.stringify(save));
 const pct = (id: string) => { const p = (odds[id]?.win ?? 0) * 100; return (p >= 10 ? Math.round(p) : Math.round(p * 10) / 10) + "%"; };
 
 /* ---------- sound ---------- */
-let AC: AudioContext | null = null, out: GainNode, mus: GainNode, nb: AudioBuffer, muted = false, beat = 0, bar = 0;
+const { wake, tone, hiss } = makeSound("pinMute", {
+  volume: 0.32, step: 0.16, note: (bar, tone) => {
+    const i = bar % 16, root = [50, 46, 53, 48][(bar >> 4) % 4], up = [0, 7, 12, 15, 19, 15, 12, 7];
+    if (i % 8 === 0) tone(midi(root - 12), 0.5, "triangle", 0.3, midi(root - 12));
+    if (i % 2 === 0) tone(midi(root + up[i / 2] + ((bar >> 4) % 4 === 0 || up[i / 2] !== 15 ? 0 : 1)), 0.3, "sine", 0.22, midi(root + up[i / 2]));
+    if ((bar & 32) && [2, 5, 10, 13].includes(i)) tone(midi(root + 24 + [0, 7, 5, 3][[2, 5, 10, 13].indexOf(i)]), 0.35, "triangle", 0.13, midi(root + 24 + [0, 7, 5, 3][[2, 5, 10, 13].indexOf(i)]));
+  },
+});
 const last: Record<string, number> = {};
-try { muted = localStorage.pinMute === "1"; } catch { /* private mode */ }
-const wake = () => {
-  if (AC) { if (AC.state === "suspended") AC.resume().catch(() => {}); return; }
-  try {
-    AC = new AudioContext(); out = AC.createGain(); out.gain.value = muted ? 0 : 0.5;
-    const k = AC.createDynamicsCompressor(); out.connect(k); k.connect(AC.destination);
-    mus = AC.createGain(); mus.gain.value = 0.32; mus.connect(out);
-    nb = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
-    beat = AC.currentTime + 0.1;
-  } catch { AC = null; }
-};
-const tone = (f: number, d: number, type: OscillatorType = "sine", v = 0.2, to = f, w = 0, dst?: AudioNode) => {
-  if (!AC || muted) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + Math.max(0, w);
-  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d);
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(dst ?? out); o.start(t); o.stop(t + d + 0.02);
-};
-const hiss = (d: number, v: number, f: number, q = 1, to = f, w = 0) => {
-  if (!AC || muted) return; const s = AC.createBufferSource(), b = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime + w;
-  s.buffer = nb; s.loop = true; b.type = "bandpass"; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + d);
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random() * 0.5); s.stop(t + d);
-};
-const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 const SOUND: Record<string, () => void> = {
   pinPull: () => { hiss(0.12, 0.35, 2600, 3, 5200); tone(620, 0.16, "triangle", 0.25, 1240, 0.03); },
   splash: () => hiss(0.25, 0.25, 900, 0.8, 400), sizzle: () => hiss(0.45, 0.3, 5200, 0.8, 2600), cooked: () => { hiss(0.5, 0.4, 3000, 0.7, 600); tone(300, 0.4, "sawtooth", 0.14, 70); },
@@ -64,16 +47,6 @@ const SOUND: Record<string, () => void> = {
   win: () => [67, 71, 74, 79, 74, 79, 83].forEach((n, i) => tone(midi(n), 0.24, "triangle", 0.26, midi(n), i * 0.09)), lose: () => [62, 60, 57, 53].forEach((n, i) => tone(midi(n), 0.28, "triangle", 0.24, midi(n), i * 0.16)),
 };
 const play = (name: string) => { const n = performance.now(); if (n - (last[name] ?? 0) < 70) return; last[name] = n; SOUND[name]?.(); };
-setInterval(() => {
-  if (!AC || AC.state !== "running" || document.hidden) return; if (beat < AC.currentTime - 0.3) beat = AC.currentTime + 0.05;
-  while (beat < AC.currentTime + 0.3) {
-    const w = beat - AC.currentTime, i = bar % 16, root = [50, 46, 53, 48][(bar >> 4) % 4], up = [0, 7, 12, 15, 19, 15, 12, 7];
-    if (i % 8 === 0) tone(midi(root - 12), 0.5, "triangle", 0.3, midi(root - 12), w, mus);
-    if (i % 2 === 0) tone(midi(root + up[i / 2] + ((bar >> 4) % 4 === 0 || up[i / 2] !== 15 ? 0 : 1)), 0.3, "sine", 0.22, midi(root + up[i / 2]), w, mus);
-    if ((bar & 32) && [2, 5, 10, 13].includes(i)) tone(midi(root + 24 + [0, 7, 5, 3][[2, 5, 10, 13].indexOf(i)]), 0.35, "triangle", 0.13, midi(root + 24 + [0, 7, 5, 3][[2, 5, 10, 13].indexOf(i)]), w, mus);
-    beat += 0.16; bar++;
-  }
-}, 100);
 
 /* ---------- canvas: 402 x 695 points, y down; the rules use y up from 874 ---------- */
 const cv = $("cv") as HTMLCanvasElement, g = cv.getContext("2d")!;
@@ -204,7 +177,7 @@ const thought = (x: number, y: number, held: HeroMind["held"]) => {
 const HAND = new Path2D("M24 6q7-3 9 5l5 20q6-4 9 2 6-4 9 3 6-2 8 5l3 14q2 13-11 17l-9 2q-9 1-15-7L18 49q-3-7 5-7l6 3L20 14q-1-6 4-8z");
 
 /* ---------- effects ---------- */
-const burst = (x: number, y: number, n: number, c: string[], v: number, grav = 380, r = 3, life = 0.5, shape = 0) => { if (still) n = Math.ceil(n / 3); while (n-- && bits.length < 320) { const a = Math.random() * TAU, s = v * (0.3 + Math.random() * 0.7); bits.push({ x, y: Y(y), vx: Math.cos(a) * s, vy: Math.sin(a) * s - v * 0.35, g: grav, r: r * (0.6 + Math.random() * 0.7), c: c[(Math.random() * c.length) | 0], t: 0, life: life * (0.7 + Math.random() * 0.6), shape }); } };
+const burst: typeof bits.burst = (x, y, ...rest) => bits.burst(x, Y(y), ...rest);
 const ring = (x: number, y: number, r: number, c: string) => rings.push({ x, y: Y(y), r, c, t: 0 });
 const FX: Record<string, (x: number, y: number, n?: number) => void> = {
   pin: (x, y) => burst(x, y, 7, [C.goldL, C.gold], 110, 100, 2.5), splash: (x, y) => burst(x, y, 9, ["#aaecff", "#5cc4ff"], 170, 620, 3), steam: (x, y) => burst(x, y, 6, ["#ffffff", "#d9d3ee"], 50, -120, 5, 0.7),
@@ -241,7 +214,7 @@ const draw = (dt: number) => {
   if (sim.hero) { const q = position(sim.hero), ko = sim.heroState === "ko", t = ko ? clamp((sim.elapsed - sim.heroStateSince - 0.6) / 0.5, 0, 1) : 0, held = sim.heroMind.held, live = !sim.finished && !sim.dying && sim.heroState === "idle"; if (t < 1) hero(q.x, Y(q.y - HERO_RADIUS), sim.heroFacing || 1, sim.heroWalking, ko ? "ko" : sim.heroState === "excited" ? "happy" : "", live && held !== "no" && held !== "noWay", 1 - t * 0.6, 1 - t); if (live && held !== "no" && sim.heroMind.wants && (held !== "noWay" || sim.pulled.length)) thought(q.x, Y(q.y - HERO_RADIUS), held); }
   liquid("gas");
   for (const r of rings) { r.t += dt * 2.6; g.globalAlpha = Math.max(0, 1 - r.t); g.strokeStyle = r.c; g.lineWidth = 5 * (1 - r.t) + 1; g.beginPath(); g.arc(r.x, r.y, r.r * Math.min(1, 0.2 + r.t), 0, TAU); g.stroke(); } rings = rings.filter((r) => r.t < 1); g.globalAlpha = 1;
-  for (const b of bits) { b.t += dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; const k = clamp((b.life - b.t) / b.life * 1.6, 0, 1); g.fillStyle = b.c; if (b.shape === 0) { g.beginPath(); g.arc(b.x, b.y, b.r * k, 0, TAU); g.fill(); } else { g.save(); g.translate(b.x, b.y); g.scale(k, k); if (b.shape === 2) { g.rotate(b.t * 9); g.fillRect(-b.r, -b.r * 0.6, b.r * 2, b.r * 1.2); } else if (b.shape === 3) { g.beginPath(); g.moveTo(0, b.r); g.bezierCurveTo(-b.r * 2, -b.r * 0.4, -b.r * 0.7, -b.r * 1.7, 0, -b.r * 0.5); g.bezierCurveTo(b.r * 0.7, -b.r * 1.7, b.r * 2, -b.r * 0.4, 0, b.r); g.fill(); } else { const r = b.r * 1.5; poly(g, [[0, -r], [r * 0.28, -r * 0.28], [r, 0], [r * 0.28, r * 0.28], [0, r], [-r * 0.28, r * 0.28], [-r, 0], [-r * 0.28, -r * 0.28]]); g.fill(); } g.restore(); } } bits = bits.filter((b) => b.t < b.life);
+  bits.draw(g, dt);
   if (showHint) { hintAge -= dt; sol.slice(0, hinted).forEach((id, i) => { const named = sim.pins.find((p) => p.id === id)!; for (const p of named.group ? sim.pins.filter((q) => q.group === named.group) : [named]) { if (p.pulled) continue; const x = clamp(p.knob.x, 20, 382), y = Y(p.knob.y); g.strokeStyle = "#fff"; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 20 + Math.sin(time * 9) * 2, 0, TAU); g.stroke(); oval(x - p.direction * 17, y - 19, 10, 10, "#fff"); g.fillStyle = C.ink; g.font = "800 15px 'Baloo 2',sans-serif"; g.textAlign = "center"; g.fillText("" + (i + 1), x - p.direction * 17, y - 14); } }); }
   if (mode === "ad" || (mode === "play" && level.id === ORDER[0] && !save.done[ORDER[0]] && !sim.pulled.length)) handDraw();
 };
@@ -249,24 +222,17 @@ let handAt = { x: 201, y: 500 }, handPress = 0;
 const handDraw = () => { if (mode === "play") { const p = sim.pins.find((q) => q.id === level.solution![0])!; handAt = { x: p.knob.x, y: Y(p.knob.y) }; handPress = Math.max(0, Math.sin(time * 4)); } g.save(); g.translate(handAt.x - 10, handAt.y - 2); g.scale(0.85 - handPress * 0.1, 0.85 - handPress * 0.1); g.translate(-22, -5); g.fillStyle = "#fff"; g.fill(HAND); g.strokeStyle = C.ink; g.lineWidth = 3.5; g.lineJoin = "round"; g.stroke(HAND); g.restore(); };
 
 /* ---------- screens ---------- */
-const load = (id: string) => { level = levels[id]; bits = []; rings = []; hinted = 0; hintAge = 0; shake = 0; sim = new PinSim(level, cue);
+const load = (id: string) => { level = levels[id]; bits.clear(); rings = []; hinted = 0; hintAge = 0; shake = 0; sim = new PinSim(level, cue);
   const high = [...(level.walls ?? []), ...(level.cracked ?? []), ...(level.doors ?? []), ...(level.pools ?? []), ...(level.vents ?? [])].map((q) => q.y + q.h);
   for (const p of sim.pins) high.push(p.knob.y + 16); for (const b of sim.boulders) high.push(position(b.body).y + b.radius); for (const f of level.actors.foes ?? []) high.push(f.y + 40);
   roof = clamp(Math.max(...high) + 74, 400, 714); size(); };
-const label = (id: string) => { const c = chapters.findIndex((q) => q.levels.includes(id)); return `${c + 1}-${chapters[c].levels.indexOf(id) + 1}`; };
-const show = (id: string, on: boolean) => { $(id).hidden = !on; };
 const go = (id: string) => { wake(); load(id); mode = "play"; save.last = id; store(); show("menu", false); show("card", false); show("ad", false); show("hud", true); $("name").textContent = `${label(id)} ${level.name}`; $("odd").textContent = `Guessing wins ${pct(id)}`; $("tip").textContent = cat4(level.hint ?? ""); };
 const cat4 = (t: string) => t.replace("friend", "cat");
 const WHY: Record<string, string> = { "Nothing left to pull.": "He cannot get there now", "Settled short of the goal.": "He cannot get there now", "The hero got cooked.": "He got cooked", "The goblin got the hero.": "The goblin got him", "The treasure melted.": "The gem melted", "The treasure went down the drain.": "The gem went down the drain" };
-const starRow = (n: number) => [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`).join("");
-const open = (id: string) => ORDER.indexOf(id) <= ORDER.filter((q) => save.done[q]).length + 2;
 const menu = () => {
-  mode = "menu"; show("hud", false); show("card", false); show("ad", false); show("menu", true); const got = Object.values(save.done).reduce((a, b) => a + b, 0);
-  const next = ORDER.find((id) => !save.done[id] && open(id)) ?? ORDER[0];
-  $("total").innerHTML = `<b>${got}</b> of ${ORDER.length * 3} stars`; $("go").textContent = got ? `Play ${label(next)}` : "Play"; $("go").onclick = () => go(next);
-  $("chapters").innerHTML = chapters.map((c, i) => `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((id) => `<button data-id="${id}" ${open(id) ? "" : "disabled"} aria-label="Level ${label(id)}, ${levels[id].name}, ${save.done[id] ?? 0} stars"><b>${label(id)}</b><span class="st">${starRow(save.done[id] ?? 0)}</span><i>${pct(id)}</i></button>`).join("")}</div></section>`).join("");
+  mode = "menu"; show("hud", false); show("card", false); show("ad", false); show("menu", true); list.paint();
 };
-$("chapters").onclick = (e) => { const b = (e.target as HTMLElement).closest("button"); if (b && !b.disabled) go(b.dataset.id!); };
+const list = levelList(chapters, levels, () => save.done, pct, go), { label } = list;
 const over = () => {
   const o = sim.outcome!, id = level.id, c = $("card"); mode = "over"; const i = ORDER.indexOf(id), next = ORDER[i + 1];
   if (o.won) {
@@ -300,23 +266,20 @@ cv.addEventListener("pointerdown", (e) => { wake(); if (mode !== "play") return;
 addEventListener("pointerup", wake);
 addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if (mode === "play") { const n = +k; const open = sim.pins.filter((p) => !p.pulled); if (n >= 1 && open[n - 1]) sim.pull(open[n - 1].id); else if (k === "h") hint(); } if (k === "r" && (mode === "play" || mode === "over")) go(level.id); if (k === "escape" && mode !== "ad") menu(); });
 $("home").onclick = menu; $("again").onclick = () => go(level.id); $("hint").onclick = hint; $("skip").onclick = () => { wake(); yourTurn(); }; $("watch").onclick = () => { wake(); overAt = 0; startAd(); };
-const sound = () => { for (const b of document.querySelectorAll(".snd")) { b.classList.toggle("off", muted); b.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off"); } if (AC) out.gain.value = muted ? 0 : 0.5; };
-for (const b of document.querySelectorAll<HTMLElement>(".snd")) b.onclick = () => { muted = !muted; wake(); sound(); try { localStorage.pinMute = muted ? 1 : 0; } catch { /* private mode */ } };
-addEventListener("resize", size); document.addEventListener("visibilitychange", () => { if (document.hidden) AC?.suspend().catch(() => {}); else AC?.resume().catch(() => {}); });
+addEventListener("resize", size);
 
 /* ---------- loop ---------- */
-let prev = 0, acc = 0;
+let acc = 0;
 const tick = (dt: number) => {
   if (mode === "ad") adStep(dt);
   if (mode === "play" || mode === "ad" || mode === "over") { acc = Math.min(acc + dt, 0.1); while (acc >= STEP) { sim.frame(); acc -= STEP; } }
   if (mode === "play" && sim.outcome) { overAt += dt; if (overAt > (sim.outcome.won ? 1.5 : 0.7)) { overAt = 0; over(); } } else if (mode === "play") overAt = 0;
   cv.style.visibility = mode === "menu" ? "hidden" : ""; if (mode !== "menu") draw(dt);
 };
-const frame = (now: number) => { const dt = Math.min(0.1, (now - prev) / 1000 || 0); prev = now; tick(dt); requestAnimationFrame(frame); };
 const start = async () => {
-  try { save = { ...save, ...JSON.parse(localStorage.pullpin || "{}") }; } catch { /* first visit */ }
-  await Promise.race([Promise.all([document.fonts.load("20px 'Luckiest Guy'"), document.fonts.load("800 16px 'Baloo 2'")]).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
-  size(); sound(); load(ORDER[0]); if (save.seen) menu(); else startAd(); requestAnimationFrame(frame);
+  try { save = { ...save, ...JSON.parse(kept("pullpin") || "{}") }; } catch { /* unreadable save: start fresh */ }
+  await fonts();
+  size(); load(ORDER[0]); if (save.seen) menu(); else startAd(); frames(tick);
 };
 /* Back button of the Android app: true if the game used it */
 Object.assign(window, { goBack: () => { if (mode === "menu" || mode === "ad") return false; menu(); return true; } });

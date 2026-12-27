@@ -1,13 +1,12 @@
 // Number tower: drawing, sound and menus. The rules and the levels are in vendor/actual-gameplay.
 import { TowerSim, daily, enter, options, solve, startState, thingValue, type Beat, type Room, type Thing, type TowerLevel, type TowerState } from "../../../vendor/actual-gameplay/sim/tower";
-import { C, TAU, bricks, cage, cat, clamp, fights, figure, hand, hero, key, oval, padlock, pen, poly, rr, spot, tall, thing, type Mood } from "./art";
+import { C, TAU, bricks, cage, cat, clamp, fights, figure, hand, hero, key, padlock, pen, rr, spot, tall, thing, type Mood } from "./art";
 import { ahead } from "./ahead";
+import { $, fonts, frames, keep, kept, levelList, makeBits, makeSound, midi, show, starRow, still, type Chapter } from "../../../shared/kit";
 import data from "./levels.gen.json";
 
-const { chapters, levels, odds } = data as unknown as { chapters: { id: string; title: string; blurb: string; levels: string[] }[]; levels: Record<string, TowerLevel>; odds: Record<string, number> };
+const { chapters, levels, odds } = data as unknown as { chapters: Chapter[]; levels: Record<string, TowerLevel>; odds: Record<string, number> };
 const ORDER = chapters.flatMap((c) => c.levels);
-const $ = (id: string) => document.getElementById(id)!;
-const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "info";
@@ -17,31 +16,22 @@ let save: Save = { done: {}, seen: false, known: [], day: "", dayStars: 0 };
 let sim: TowerSim, level: TowerLevel, st: TowerState, mode: Mode = "menu", id = ORDER[0], today = "", dayOdds = 0;
 let hist: number[] = [], path: P[] = [], home: P = { x: 0, y: 0 }, drag: P | null = null, held = false, queued = -1, hinted = false, ring = -1, ringT = 0, lossCause = "";
 let gone = new Set<string>(), beatNow: Beat | null = null, fired = false, shake = 0, bump = 0, overAt = 0, adT = 0, tipT = 0, laugh = false;
-interface Bit { x: number; y: number; vx: number; vy: number; g: number; r: number; c: string; t: number; life: number; shape: number }
-let bits: Bit[] = [], pops: { x: number; y: number; s: string; c: string; t: number }[] = [], flung: { th: Thing; x: number; y: number; t: number }[] = [];
-const store = () => { try { localStorage.numtower = JSON.stringify(save); } catch { /* private mode */ } };
+const bits = makeBits();
+let pops: { x: number; y: number; s: string; c: string; t: number }[] = [], flung: { th: Thing; x: number; y: number; t: number }[] = [];
+const store = () => keep("numtower", JSON.stringify(save));
 const pct = (p: number) => { const v = p * 100; return (v >= 10 ? Math.round(v) : v >= 1 ? Math.round(v * 10) / 10 : +v.toPrecision(1)) + "%"; };
 const oddsNow = () => (today ? dayOdds : odds[id] ?? 0);
 
 /* ---------- sound ---------- */
-let AC: AudioContext | null = null, out: GainNode, mus: GainNode, nb: AudioBuffer, muted = false, beatAt = 0, bar = 0;
-try { muted = localStorage.towerMute === "1"; } catch { /* private mode */ }
-const wake = () => {
-  if (AC) { if (AC.state === "suspended") AC.resume().catch(() => {}); return; }
-  try {
-    AC = new AudioContext(); out = AC.createGain(); out.gain.value = muted ? 0 : 0.5; const k = AC.createDynamicsCompressor(); out.connect(k); k.connect(AC.destination);
-    mus = AC.createGain(); mus.gain.value = 0.3; mus.connect(out); nb = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; beatAt = AC.currentTime + 0.1;
-  } catch { AC = null; }
-};
-const tone = (f: number, d: number, type: OscillatorType = "sine", v = 0.2, to = f, w = 0, dst?: AudioNode) => {
-  if (!AC || muted) return; const o = AC.createOscillator(), a = AC.createGain(), t = AC.currentTime + Math.max(0, w);
-  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(a); a.connect(dst ?? out); o.start(t); o.stop(t + d + 0.02);
-};
-const hiss = (d: number, v: number, f: number, q = 1, to = f, w = 0) => {
-  if (!AC || muted) return; const s = AC.createBufferSource(), b = AC.createBiquadFilter(), a = AC.createGain(), t = AC.currentTime + w;
-  s.buffer = nb; s.loop = true; b.type = "bandpass"; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + d); a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(b); b.connect(a); a.connect(out); s.start(t, Math.random() * 0.5); s.stop(t + d);
-};
-const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12), run = (ns: number[], gap: number, d: number, v: number, type: OscillatorType = "triangle") => ns.forEach((n, i) => tone(midi(n), d, type, v, midi(n), i * gap));
+const { wake, tone, hiss } = makeSound("towerMute", {
+  volume: 0.3, step: 0.145, note: (bar, tone) => {
+    const i = bar % 16, c = (bar >> 4) % 4, root = [48, 53, 45, 55][c], third = c === 2 ? 3 : 4;
+    if (i % 4 === 0) tone(midi(root - (i % 8 ? 5 : 12)), 0.22, "triangle", 0.34, midi(root - (i % 8 ? 5 : 12)));
+    if (i % 4 === 2) for (const n of [0, third, 7]) tone(midi(root + 12 + n), 0.09, "triangle", 0.1, midi(root + 12 + n));
+    if (bar & 64 && [0, 3, 6, 8, 11, 14].includes(i)) { const n = root + 24 + [7, 12, third, 7, 9, third][[0, 3, 6, 8, 11, 14].indexOf(i)]; tone(midi(n), 0.2, "sine", 0.17, midi(n)); }
+  },
+});
+const run = (ns: number[], gap: number, d: number, v: number, type: OscillatorType = "triangle") => ns.forEach((n, i) => tone(midi(n), d, type, v, midi(n), i * gap));
 const SOUND: Record<string, () => void> = {
   step: () => { for (let i = 0; i < 3; i++) hiss(0.05, 0.22, 700 + i * 90, 1.5, 400, i * 0.13); }, hit: () => { hiss(0.12, 0.5, 2800, 2, 900); tone(140, 0.2, "sine", 0.5, 45); tone(1250, 0.14, "square", 0.05, 900); },
   gain: () => run([72, 76, 79], 0.05, 0.16, 0.2), times: () => run([72, 76, 79, 84, 88], 0.045, 0.18, 0.2), drain: () => { hiss(0.25, 0.3, 1800, 2, 500); tone(420, 0.3, "sawtooth", 0.1, 130); }, flip: () => run([84, 79, 86, 81], 0.05, 0.14, 0.16, "sine"),
@@ -49,16 +39,6 @@ const SOUND: Record<string, () => void> = {
   undo: () => run([76, 71], 0.06, 0.12, 0.16), win: () => run([67, 72, 76, 79, 76, 79, 84], 0.09, 0.26, 0.26), lose: () => run([62, 60, 57, 53], 0.16, 0.28, 0.24),
 };
 const play = (n: string) => SOUND[n]?.();
-setInterval(() => {
-  if (!AC || AC.state !== "running" || document.hidden) return; if (beatAt < AC.currentTime - 0.3) beatAt = AC.currentTime + 0.05;
-  while (beatAt < AC.currentTime + 0.3) {
-    const w = beatAt - AC.currentTime, i = bar % 16, c = (bar >> 4) % 4, root = [48, 53, 45, 55][c], third = c === 2 ? 3 : 4;
-    if (i % 4 === 0) tone(midi(root - (i % 8 ? 5 : 12)), 0.22, "triangle", 0.34, midi(root - (i % 8 ? 5 : 12)), w, mus);
-    if (i % 4 === 2) for (const n of [0, third, 7]) tone(midi(root + 12 + n), 0.09, "triangle", 0.1, midi(root + 12 + n), w, mus);
-    if (bar & 64 && [0, 3, 6, 8, 11, 14].includes(i)) { const n = root + 24 + [7, 12, third, 7, 9, third][[0, 3, 6, 8, 11, 14].indexOf(i)]; tone(midi(n), 0.2, "sine", 0.17, midi(n), w, mus); }
-    beatAt += 0.145; bar++;
-  }
-}, 100);
 
 /* ---------- where everything is: 402 points wide, y down, as tall as the screen allows ---------- */
 const cv = $("cv") as HTMLCanvasElement, W = 402, WALL = 8, STEPS = 16;
@@ -113,9 +93,9 @@ const paintFront = () => {
 const ladder = (x: number, y0: number, y1: number) => { const g = pen.g; for (const [w, c] of [[6, C.ink], [2.8, "#d9a05a"]] as [number, string][]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x - 9, y0); g.lineTo(x - 9, y1); g.moveTo(x + 9, y0); g.lineTo(x + 9, y1); for (let y = y0 - 8; y > y1 + 2; y -= 11) { g.moveTo(x - 9, y); g.lineTo(x + 9, y); } g.stroke(); } };
 
 /* ---------- effects ---------- */
-const burst = (x: number, y: number, n: number, c: string[], v: number, grav = 380, r = 3, life = 0.5, shape = 0) => { if (still) n = Math.ceil(n / 3); while (n-- && bits.length < 320) { const a = Math.random() * TAU, s = v * (0.3 + Math.random() * 0.7); bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - v * 0.35, g: grav, r: r * (0.6 + Math.random() * 0.7), c: c[(Math.random() * c.length) | 0], t: 0, life: life * (0.7 + Math.random() * 0.6), shape }); } };
+const { burst } = bits;
 const drawBits = (dt: number) => {
-  const g = pen.g; for (const b of bits) { b.t += dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; const k = clamp((b.life - b.t) / b.life * 1.6, 0, 1); g.fillStyle = b.c; g.save(); g.translate(b.x, b.y); g.scale(k, k); if (b.shape === 0) { g.beginPath(); g.arc(0, 0, b.r, 0, TAU); } else if (b.shape === 2) { g.rotate(b.t * 9); g.beginPath(); g.rect(-b.r, -b.r * 0.6, b.r * 2, b.r * 1.2); } else { const r = b.r * 1.5; poly([[0, -r], [r * 0.28, -r * 0.28], [r, 0], [r * 0.28, r * 0.28], [0, r], [-r * 0.28, r * 0.28], [-r, 0], [-r * 0.28, -r * 0.28]]); } g.fill(); g.restore(); } bits = bits.filter((b) => b.t < b.life);
+  const g = pen.g; bits.draw(g, dt);
   for (const p of pops) { p.t += dt; g.globalAlpha = clamp((1 - p.t) * 2.5, 0, 1); figure(p.s, p.x, p.y - 26 * Math.min(1, p.t * 1.6), 21, p.c); } g.globalAlpha = 1; pops = pops.filter((p) => p.t < 1);
 };
 
@@ -145,7 +125,7 @@ const tryRoom = (i: number, from?: P) => {
   const way = route(sim.at, i); path = from ? [from, stand(i)] : way; const r = enter(level, st, i, false); lossCause = r.result === "loss" ? r.cause : ""; sim.enter(i); hist.push(i); if (r.result !== "loss") st = r.state; ring = -1; queued = -1; tipT = 0; $("tip").textContent = hintLine(); buttons(); return true;
 };
 /** Put the tower back as it was after these rooms, with no waiting. */
-const replayTo = (rooms: number[]) => { sim = new TowerSim(level); st = startState(level); hist = []; for (const i of rooms) { const r = enter(level, st, i, false); if (r.result === "loss") break; sim.enter(i); sim.frame(60); st = r.state; hist.push(i); } settle(); beatNow = null; fired = false; bits = []; pops = []; flung = []; path = []; drag = null; held = false; queued = -1; ring = -1; laugh = false; shake = bump = overAt = 0; };
+const replayTo = (rooms: number[]) => { sim = new TowerSim(level); st = startState(level); hist = []; for (const i of rooms) { const r = enter(level, st, i, false); if (r.result === "loss") break; sim.enter(i); sim.frame(60); st = r.state; hist.push(i); } settle(); beatNow = null; fired = false; bits.clear(); pops = []; flung = []; path = []; drag = null; held = false; queued = -1; ring = -1; laugh = false; shake = bump = overAt = 0; };
 const undo = () => { if (!hist.length || mode === "ad" || mode === "menu") return; const back1 = hist.slice(0, -1); replayTo(back1); mode = "play"; show("card", false); play("undo"); $("tip").textContent = hintLine(); buttons(); };
 const hintLine = () => (today ? "Everyone gets this tower today." : level.hint ?? "");
 const buttons = () => { ($("undo") as HTMLButtonElement).disabled = ($("again") as HTMLButtonElement).disabled = !hist.length; };
@@ -205,8 +185,6 @@ const draw = (dt: number) => {
 let handAt: P = { x: 200, y: 500 }, handPress = 0;
 
 /* ---------- screens ---------- */
-const show = (el: string, on: boolean) => { $(el).hidden = !on; };
-const label = (q: string) => { const c = chapters.findIndex((k) => k.levels.includes(q)); return `${c + 1}-${chapters[c].levels.indexOf(q) + 1}`; };
 const NEW: Record<string, [Thing | string, string]> = {
   red: ["17", "A red number beats him right now. So does a tie."], walk: ["walk", "He walks now. He can enter a ground floor room, or a room next to one he cleared."], wall: ["wall", "No doorway and no ladder means no way through."],
   times: [{ kind: "times", k: 2 }, "A potion multiplies his number."], minus: [{ kind: "minus", n: 5 }, "Spikes take their number away. At zero he is done."], halve: [{ kind: "halve", k: 2 }, "A saw divides his number and rounds down."], mirror: [{ kind: "mirror" }, "A mirror turns his number around: 12 becomes 21, and 20 becomes 2."],
@@ -228,14 +206,11 @@ const go = (q: string) => { id = q; today = ""; begin(levels[q], `${label(q)} ${
 const date = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const goDay = () => { const d = date(), l = daily(d); today = d; id = l.id!; dayOdds = solve(l).randomWin; begin(l, "Tower of the day", dayOdds); };
 const again = () => { if (mode !== "play" && mode !== "over") return; replayTo([]); mode = "play"; show("card", false); $("tip").textContent = hintLine(); buttons(); };
-const starRow = (n: number) => [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`).join("");
-const open = (q: string) => ORDER.indexOf(q) <= ORDER.filter((k) => save.done[k]).length + 2;
 const menu = () => {
-  mode = "menu"; show("hud", false); show("card", false); show("ad", false); show("menu", true); const got = Object.values(save.done).reduce((a, b) => a + b, 0), next = ORDER.find((q) => !save.done[q] && open(q)) ?? ORDER[0];
-  $("total").innerHTML = `<b>${got}</b> of ${ORDER.length * 3} stars`; $("go").textContent = got ? `Play ${label(next)}` : "Play"; $("go").onclick = () => go(next); const n = save.day === date() ? save.dayStars : 0; $("dayn").textContent = n ? `${n} of 3 stars` : "New every day";
-  $("chapters").innerHTML = chapters.map((c, i) => `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((q) => `<button data-id="${q}" ${open(q) ? "" : "disabled"} aria-label="Level ${label(q)}, ${levels[q].name}, ${save.done[q] ?? 0} stars"><b>${label(q)}</b><span class="st">${starRow(save.done[q] ?? 0)}</span><i>${pct(odds[q])}</i></button>`).join("")}</div></section>`).join("");
+  mode = "menu"; show("hud", false); show("card", false); show("ad", false); show("menu", true); list.paint();
+  const n = save.day === date() ? save.dayStars : 0; $("dayn").textContent = n ? `${n} of 3 stars` : "New every day";
 };
-$("chapters").onclick = (e) => { const b = (e.target as HTMLElement).closest("button"); if (b && !b.disabled) go(b.dataset.id!); }; $("day").onclick = goDay;
+const list = levelList(chapters, levels, () => save.done, (q) => pct(odds[q]), go), { label } = list; $("day").onclick = goDay;
 const LOST: Record<string, string> = { fight: "Too big for him", floor: "The floor gave way", drain: "Nothing left of him", halve: "Nothing left of him", stuck: "Nowhere left to go" };
 const over = () => {
   const o = sim.outcome!, c = $("card"); mode = "over";
@@ -268,21 +243,17 @@ cv.addEventListener("pointerup", (e) => { wake(); const p = spotAt(e), was = hel
 cv.addEventListener("pointercancel", () => { held = false; drag = null; down = null; });
 addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if (e.ctrlKey || e.metaKey || e.altKey) return; if (mode === "play") { const o = options(level, st)[+k - 1]; if (+k >= 1 && o !== undefined) tryRoom(o); else if (k === "h") hint(); } if (mode === "play" || mode === "over") { if (k === "u" || k === "backspace") undo(); if (k === "r") again(); } if (k === "escape" && mode !== "ad") menu(); });
 $("home").onclick = menu; $("again").onclick = again; $("undo").onclick = undo; $("hint").onclick = hint; $("skip").onclick = () => { wake(); held = false; drag = null; yourTurn(); }; $("watch").onclick = () => { wake(); overAt = 0; startAd(); };
-const sound = () => { for (const b of document.querySelectorAll(".snd")) { b.classList.toggle("off", muted); b.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off"); } if (AC) out.gain.value = muted ? 0 : 0.5; };
-for (const b of document.querySelectorAll<HTMLElement>(".snd")) b.onclick = () => { muted = !muted; wake(); sound(); try { localStorage.towerMute = muted ? 1 : 0; } catch { /* private mode */ } };
-addEventListener("resize", size); document.addEventListener("visibilitychange", () => { if (document.hidden) AC?.suspend().catch(() => {}); else AC?.resume().catch(() => {}); });
+addEventListener("resize", size);
 
 /* ---------- loop ---------- */
-let prev = 0;
 const tick = (dt: number) => {
   if (mode === "ad") adStep(dt); if (mode !== "menu") step(dt); if (tipT > 0 && (tipT -= dt) <= 0) { $("tip").textContent = hintLine(); }
   if (mode === "play" && sim.outcome) { overAt += dt; if (overAt > (sim.outcome.won ? 0.9 : 0.5)) { overAt = 0; over(); } } cv.style.visibility = mode === "menu" ? "hidden" : ""; if (mode !== "menu") draw(dt);
 };
-const frame = (now: number) => { const dt = Math.min(0.1, (now - prev) / 1000 || 0); prev = now; tick(dt); requestAnimationFrame(frame); };
 const start = async () => {
-  try { save = { ...save, ...JSON.parse(localStorage.numtower || "{}") }; } catch { /* first visit */ } pen.g = cv.getContext("2d")!;
-  await Promise.race([Promise.all([document.fonts.load("20px 'Luckiest Guy'"), document.fonts.load("800 16px 'Baloo 2'")]).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
-  level = levels[ORDER[0]]; replayTo([]); size(); sound(); if (save.seen) menu(); else startAd(); requestAnimationFrame(frame);
+  try { save = { ...save, ...JSON.parse(kept("numtower") || "{}") }; } catch { /* unreadable save: start fresh */ } pen.g = cv.getContext("2d")!;
+  await fonts();
+  level = levels[ORDER[0]]; replayTo([]); size(); if (save.seen) menu(); else startAd(); frames(tick);
 };
 /* Back button of the Android app: true if the game used it */
 Object.assign(window, { goBack: () => { if (mode === "menu" || mode === "ad") return false; menu(); return true; } });
