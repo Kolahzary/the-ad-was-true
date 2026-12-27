@@ -1,35 +1,31 @@
 {
- "id": "upside-down",
- "name": "Upside down",
- "hint": "The air blows a lid away. Put it under the rim and it is held.",
- "inkBudget": 120,
- "stars": [90, 109],
- "statics": [
-  { "type": "rect", "x": 0, "y": 34, "w": 402, "h": 40, "skin": "grass" },
-  { "type": "rect", "x": 134, "y": 74, "w": 14, "h": 160, "skin": "stone" },
-  { "type": "rect", "x": 254, "y": 74, "w": 14, "h": 160, "skin": "stone" },
-  { "type": "rect", "x": 148, "y": 220, "w": 28, "h": 14, "skin": "stone" },
-  { "type": "rect", "x": 226, "y": 220, "w": 28, "h": 14, "skin": "stone" }
- ],
- "fans": [
-  { "x": 148, "y": 74, "w": 106, "h": 330, "way": "up", "push": 5200, "bees": 250 }
- ],
- "dogs": [
-  { "id": "dog", "x": 201, "y": 92 }
- ],
- "hives": [
-  { "x": 60, "y": 660, "count": 7, "delay": 1 },
-  { "x": 342, "y": 660, "count": 7, "delay": 1 }
- ],
- "solution": {
-  "strokes": [
-   {
-    "points": [
-     [162, 196],
-     [240, 196]
-    ]
-   }
+  "id": "upside-down",
+  "name": "Upside down",
+  "hint": "The air blows a lid away. Put it under the rim and it is held.",
+  "inkBudget": 120,
+  "stars": [90, 109],
+  "statics": [
+    { "type": "rect", "x": 0, "y": 34, "w": 402, "h": 40, "skin": "grass" },
+    { "type": "rect", "x": 134, "y": 74, "w": 14, "h": 160, "skin": "stone" },
+    { "type": "rect", "x": 254, "y": 74, "w": 14, "h": 160, "skin": "stone" },
+    { "type": "rect", "x": 148, "y": 220, "w": 28, "h": 14, "skin": "stone" },
+    { "type": "rect", "x": 226, "y": 220, "w": 28, "h": 14, "skin": "stone" }
   ],
-  "waitSeconds": 14
- }
+  "fans": [{ "x": 148, "y": 74, "w": 106, "h": 330, "way": "up", "push": 5200, "bees": 250 }],
+  "dogs": [{ "id": "dog", "x": 201, "y": 92 }],
+  "hives": [
+    { "x": 60, "y": 660, "count": 7, "delay": 1 },
+    { "x": 342, "y": 660, "count": 7, "delay": 1 }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [162, 196],
+          [240, 196]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
 }

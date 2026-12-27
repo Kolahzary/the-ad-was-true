@@ -5,21 +5,49 @@
     "armyMute": "0",
     "pullpin": { "done": { "the-door": 3, "the-floor": 2, "the-dam": 3 }, "last": "the-stack", "seen": true },
     "pinMute": "1",
-    "numtower": { "done": { "ground-floor": 3, "warm-up": 3, "odd-jobs": 1 }, "seen": true, "known": ["sword"], "day": "2026-12-20", "dayStars": 2 },
+    "numtower": {
+      "done": { "ground-floor": 3, "warm-up": 3, "odd-jobs": 1 },
+      "seen": true,
+      "known": ["sword"],
+      "day": "2026-12-20",
+      "dayStars": 2
+    },
     "holdpath": { "stars": { "snow": 3, "meadow": 2 }, "tries": { "desert": 1 }, "map": 2 },
     "savedog": { "done": { "first-shield": 3, "both-feet": 2 }, "seen": true, "day": { "n": 3, "stars": 2, "run": 1 } },
-    "saveking": { "done": { "small-fire": 3, "no-more-heat": 3 }, "tries": { "small-fire": 1, "no-more-heat": 2 }, "known": ["red"], "seen": true },
+    "saveking": {
+      "done": { "small-fire": 3, "no-more-heat": 3 },
+      "tries": { "small-fire": 1, "no-more-heat": 2 },
+      "known": ["red"],
+      "seen": true
+    },
     "freezetown": { "done": { "first-night": 3, "read-the-sky": 1 }, "night": 1, "known": [], "seen": true },
     "kingwall": { "done": { "greens": 3, "radish": 3, "forks": 2 }, "tries": {} },
     "picnicRun": {
-      "wave": 5, "coins": 160, "lost": 1, "soda": 20, "kills": 61, "saved": 3, "perks": {}, "endless": false, "started": true, "upgraded": true, "merged": false,
+      "wave": 5,
+      "coins": 160,
+      "lost": 1,
+      "soda": 20,
+      "kills": 61,
+      "saved": 3,
+      "perks": {},
+      "endless": false,
+      "started": true,
+      "upgraded": true,
+      "merged": false,
       "tw": [["ketchup", 2], ["popcorn", 1], null, null, ["ketchup", 1], null, null, null, null, null, null]
     },
     "picnicBest": "7"
   },
   "keys": {
-    "army-and-gates": "army", "pull-the-pin": "pullpin", "number-tower": "numtower", "hold-the-path": "holdpath", "save-the-dog": "savedog",
-    "save-the-king": "saveking", "freezing-town": "freezetown", "king-on-the-wall": "kingwall", "picnic-panic": "picnicRun"
+    "army-and-gates": "army",
+    "pull-the-pin": "pullpin",
+    "number-tower": "numtower",
+    "hold-the-path": "holdpath",
+    "save-the-dog": "savedog",
+    "save-the-king": "saveking",
+    "freezing-town": "freezetown",
+    "king-on-the-wall": "kingwall",
+    "picnic-panic": "picnicRun"
   },
   "tiles": {
     "army": "You are on level 6",

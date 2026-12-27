@@ -1,40 +1,32 @@
 {
- "id": "awning",
- "name": "Awning",
- "hint": "The post is sticky on one side. Hang an awning on it and let the boulder roll off.",
- "inkBudget": 250,
- "stars": [189, 231],
- "statics": [
-  { "type": "rect", "x": 0, "y": 34, "w": 250, "h": 40, "skin": "grass" },
-  { "type": "rect", "x": 120, "y": 74, "w": 18, "h": 170, "skin": "stone" }
- ],
- "honey": [
-  { "x": 138, "y": 180, "w": 14, "h": 50 }
- ],
- "killers": [
-  { "x": 250, "y": 34, "w": 152, "h": 40, "kind": "water" }
- ],
- "rocks": [
-  { "x": 196, "y": 440, "r": 20, "at": 1.5 }
- ],
- "dogs": [
-  { "id": "dog", "x": 176, "y": 92 }
- ],
- "hives": [
-  { "x": 60, "y": 660, "count": 5, "delay": 1 },
-  { "x": 342, "y": 660, "count": 5, "delay": 1 }
- ],
- "solution": {
-  "strokes": [
-   {
-    "points": [
-     [158, 214],
-     [216, 176],
-     [226, 140],
-     [226, 82]
-    ]
-   }
+  "id": "awning",
+  "name": "Awning",
+  "hint": "The post is sticky on one side. Hang an awning on it and let the boulder roll off.",
+  "inkBudget": 250,
+  "stars": [189, 231],
+  "statics": [
+    { "type": "rect", "x": 0, "y": 34, "w": 250, "h": 40, "skin": "grass" },
+    { "type": "rect", "x": 120, "y": 74, "w": 18, "h": 170, "skin": "stone" }
   ],
-  "waitSeconds": 14
- }
+  "honey": [{ "x": 138, "y": 180, "w": 14, "h": 50 }],
+  "killers": [{ "x": 250, "y": 34, "w": 152, "h": 40, "kind": "water" }],
+  "rocks": [{ "x": 196, "y": 440, "r": 20, "at": 1.5 }],
+  "dogs": [{ "id": "dog", "x": 176, "y": 92 }],
+  "hives": [
+    { "x": 60, "y": 660, "count": 5, "delay": 1 },
+    { "x": 342, "y": 660, "count": 5, "delay": 1 }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [158, 214],
+          [216, 176],
+          [226, 140],
+          [226, 82]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
 }

@@ -3,60 +3,30 @@
     "id": "7",
     "title": "Wind",
     "blurb": "Fans push ink and bees about. Lean on something, or use it.",
-    "levels": [
-      "lean-on-it",
-      "breeze",
-      "guard",
-      "upside-down",
-      "air-mail"
-    ]
+    "levels": ["lean-on-it", "breeze", "guard", "upside-down", "air-mail"]
   },
   {
     "id": "8",
     "title": "Walkies",
     "blurb": "He walks off home by himself. The line is his road now.",
-    "levels": [
-      "gap",
-      "ramp",
-      "wrong-way",
-      "tunnel",
-      "two-homes"
-    ]
+    "levels": ["gap", "ramp", "wrong-way", "tunnel", "two-homes"]
   },
   {
     "id": "9",
     "title": "Balance",
     "blurb": "Planks tip and swing. Ink has weight, so put it in the right place.",
-    "levels": [
-      "balance",
-      "hatch",
-      "counterweight",
-      "swing",
-      "both-ends"
-    ]
+    "levels": ["balance", "hatch", "counterweight", "swing", "both-ends"]
   },
   {
     "id": "10",
     "title": "Honey",
     "blurb": "Ink sticks to honey and hangs there.",
-    "levels": [
-      "shut-the-door",
-      "bell",
-      "safety-net",
-      "awning",
-      "tied-down"
-    ]
+    "levels": ["shut-the-door", "bell", "safety-net", "awning", "tied-down"]
   },
   {
     "id": "11",
     "title": "Keep drawing",
     "blurb": "One line is not enough. More ink comes while the clock runs.",
-    "levels": [
-      "second-door",
-      "on-the-move",
-      "between-gusts",
-      "trap-door",
-      "home-time"
-    ]
+    "levels": ["second-door", "on-the-move", "between-gusts", "trap-door", "home-time"]
   }
 ]

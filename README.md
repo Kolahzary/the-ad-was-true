@@ -25,6 +25,7 @@ pnpm install
 pnpm build    # every game, plus the start page, into dist/
 pnpm serve    # http://127.0.0.1:8930
 pnpm test
+pnpm format   # the code style, `pnpm test` checks it
 pnpm types    # checks the types, after a build
 pnpm browser  # opens every game in a browser, after a build
 pnpm app      # Android app with all the games: out/the-ad-was-true.apk

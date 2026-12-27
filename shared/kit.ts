@@ -1,75 +1,209 @@
 // What Pull the pin and Number tower have in common: sound, particles, the level list and the frame loop.
 export const TAU = Math.PI * 2;
 export const $ = (id: string) => document.getElementById(id)!;
-export const show = (id: string, on: boolean) => { $(id).hidden = !on; };
+export const show = (id: string, on: boolean) => {
+  $(id).hidden = !on;
+};
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 export const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
 /* ---------- saving: a private window may refuse it ---------- */
-export const keep = (key: string, value: string) => { try { localStorage[key] = value; } catch { /* private mode */ } };
-export const kept = (key: string): string | undefined => { try { return localStorage[key]; } catch { return undefined; } };
+export const keep = (key: string, value: string) => {
+  try {
+    localStorage[key] = value;
+  } catch {
+    /* private mode */
+  }
+};
+export const kept = (key: string): string | undefined => {
+  try {
+    return localStorage[key];
+  } catch {
+    return undefined;
+  }
+};
 
 /* ---------- sound ---------- */
 type Tone = (f: number, d: number, type?: OscillatorType, v?: number, to?: number, w?: number) => void;
 /** note(i, tone) plays step i of the music. */
 export const makeSound = (music: { volume: number; step: number; note: (i: number, tone: Tone) => void }) => {
-  let AC: AudioContext | null = null, out: GainNode, mus: GainNode, nb: AudioBuffer, beat = 0, bar = 0, muted = between.muted();
+  let AC: AudioContext | null = null,
+    out: GainNode,
+    mus: GainNode,
+    nb: AudioBuffer,
+    beat = 0,
+    bar = 0,
+    muted = between.muted();
   const wake = () => {
-    if (AC) { if (AC.state === "suspended") AC.resume().catch(() => {}); return; }
+    if (AC) {
+      if (AC.state === "suspended") AC.resume().catch(() => {});
+      return;
+    }
     try {
-      AC = new AudioContext(); out = AC.createGain(); out.gain.value = muted ? 0 : 0.5;
-      const k = AC.createDynamicsCompressor(); out.connect(k); k.connect(AC.destination);
-      mus = AC.createGain(); mus.gain.value = music.volume; mus.connect(out);
-      nb = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+      AC = new AudioContext();
+      out = AC.createGain();
+      out.gain.value = muted ? 0 : 0.5;
+      const k = AC.createDynamicsCompressor();
+      out.connect(k);
+      k.connect(AC.destination);
+      mus = AC.createGain();
+      mus.gain.value = music.volume;
+      mus.connect(out);
+      nb = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+      const a = nb.getChannelData(0);
+      for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
       beat = AC.currentTime + 0.1;
-    } catch { AC = null; }
+    } catch {
+      AC = null;
+    }
   };
   const note = (f: number, d: number, type: OscillatorType, v: number, to: number, w: number, dst?: AudioNode) => {
-    if (!AC || muted) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + Math.max(0, w);
-    o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d);
-    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(dst ?? out); o.start(t); o.stop(t + d + 0.02);
+    if (!AC || muted) return;
+    const o = AC.createOscillator(),
+      g = AC.createGain(),
+      t = AC.currentTime + Math.max(0, w);
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d);
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.connect(g);
+    g.connect(dst ?? out);
+    o.start(t);
+    o.stop(t + d + 0.02);
   };
   /** f Hz sliding to `to` over d seconds, starting in w seconds */
   const tone: Tone = (f, d, type = "sine", v = 0.2, to = f, w = 0) => note(f, d, type, v, to, w);
   /** the same with filtered noise */
   const hiss = (d: number, v: number, f: number, q = 1, to = f, w = 0) => {
-    if (!AC || muted) return; const s = AC.createBufferSource(), b = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime + w;
-    s.buffer = nb; s.loop = true; b.type = "bandpass"; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + d);
-    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random() * 0.5); s.stop(t + d);
+    if (!AC || muted) return;
+    const s = AC.createBufferSource(),
+      b = AC.createBiquadFilter(),
+      g = AC.createGain(),
+      t = AC.currentTime + w;
+    s.buffer = nb;
+    s.loop = true;
+    b.type = "bandpass";
+    b.Q.value = q;
+    b.frequency.setValueAtTime(f, t);
+    b.frequency.exponentialRampToValueAtTime(to, t + d);
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    s.connect(b);
+    b.connect(g);
+    g.connect(out);
+    s.start(t, Math.random() * 0.5);
+    s.stop(t + d);
   };
   setInterval(() => {
-    if (!AC || AC.state !== "running" || document.hidden) return; if (beat < AC.currentTime - 0.3) beat = AC.currentTime + 0.05;
+    if (!AC || AC.state !== "running" || document.hidden) return;
+    if (beat < AC.currentTime - 0.3) beat = AC.currentTime + 0.05;
     while (beat < AC.currentTime + 0.3) {
-      const at = beat - AC.currentTime; music.note(bar, (f, d, type = "sine", v = 0.2, to = f, w = 0) => note(f, d, type, v, to, at + w, mus)); beat += music.step; bar++;
+      const at = beat - AC.currentTime;
+      music.note(bar, (f, d, type = "sine", v = 0.2, to = f, w = 0) => note(f, d, type, v, to, at + w, mus));
+      beat += music.step;
+      bar++;
     }
   }, 100);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) AC?.suspend().catch(() => {}); else AC?.resume().catch(() => {}); });
-  const paint = () => { for (const b of document.querySelectorAll(".snd")) { b.classList.toggle("off", muted); b.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off"); } if (AC) out.gain.value = muted ? 0 : 0.5; };
-  for (const b of document.querySelectorAll<HTMLElement>(".snd")) b.onclick = () => { muted = !muted; wake(); paint(); between.mute(muted); };
-  paint(); return { wake, tone, hiss };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) AC?.suspend().catch(() => {});
+    else AC?.resume().catch(() => {});
+  });
+  const paint = () => {
+    for (const b of document.querySelectorAll(".snd")) {
+      b.classList.toggle("off", muted);
+      b.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off");
+    }
+    if (AC) out.gain.value = muted ? 0 : 0.5;
+  };
+  for (const b of document.querySelectorAll<HTMLElement>(".snd"))
+    b.onclick = () => {
+      muted = !muted;
+      wake();
+      paint();
+      between.mute(muted);
+    };
+  paint();
+  return { wake, tone, hiss };
 };
 
 /* ---------- particles: 0 dot, 1 star, 2 paper, 3 heart ---------- */
-interface Bit { x: number; y: number; vx: number; vy: number; g: number; r: number; c: string; t: number; life: number; shape: number }
-const STAR = [[0, -1], [0.28, -0.28], [1, 0], [0.28, 0.28], [0, 1], [-0.28, 0.28], [-1, 0], [-0.28, -0.28]];
+interface Bit {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  g: number;
+  r: number;
+  c: string;
+  t: number;
+  life: number;
+  shape: number;
+}
+const STAR = [
+  [0, -1],
+  [0.28, -0.28],
+  [1, 0],
+  [0.28, 0.28],
+  [0, 1],
+  [-0.28, 0.28],
+  [-1, 0],
+  [-0.28, -0.28],
+];
 export const makeBits = () => {
   let bits: Bit[] = [];
   return {
-    clear: () => { bits = []; },
+    clear: () => {
+      bits = [];
+    },
     burst: (x: number, y: number, n: number, c: string[], v: number, grav = 380, r = 3, life = 0.5, shape = 0) => {
       if (still) n = Math.ceil(n / 3);
-      while (n-- && bits.length < 320) { const a = Math.random() * TAU, s = v * (0.3 + Math.random() * 0.7); bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - v * 0.35, g: grav, r: r * (0.6 + Math.random() * 0.7), c: c[(Math.random() * c.length) | 0], t: 0, life: life * (0.7 + Math.random() * 0.6), shape }); }
+      while (n-- && bits.length < 320) {
+        const a = Math.random() * TAU,
+          s = v * (0.3 + Math.random() * 0.7);
+        bits.push({
+          x,
+          y,
+          vx: Math.cos(a) * s,
+          vy: Math.sin(a) * s - v * 0.35,
+          g: grav,
+          r: r * (0.6 + Math.random() * 0.7),
+          c: c[(Math.random() * c.length) | 0],
+          t: 0,
+          life: life * (0.7 + Math.random() * 0.6),
+          shape,
+        });
+      }
     },
     draw: (g: CanvasRenderingContext2D, dt: number) => {
       for (const b of bits) {
-        b.t += dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; const k = clamp((b.life - b.t) / b.life * 1.6, 0, 1), r = b.r;
-        g.fillStyle = b.c; g.save(); g.translate(b.x, b.y); g.scale(k, k); g.beginPath();
+        b.t += dt;
+        b.vy += b.g * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        const k = clamp(((b.life - b.t) / b.life) * 1.6, 0, 1),
+          r = b.r;
+        g.fillStyle = b.c;
+        g.save();
+        g.translate(b.x, b.y);
+        g.scale(k, k);
+        g.beginPath();
         if (b.shape === 0) g.arc(0, 0, r, 0, TAU);
-        else if (b.shape === 2) { g.rotate(b.t * 9); g.rect(-r, -r * 0.6, r * 2, r * 1.2); }
-        else if (b.shape === 3) { g.moveTo(0, r); g.bezierCurveTo(-r * 2, -r * 0.4, -r * 0.7, -r * 1.7, 0, -r * 0.5); g.bezierCurveTo(r * 0.7, -r * 1.7, r * 2, -r * 0.4, 0, r); }
-        else { const q = r * 1.5; for (const [px, py] of STAR) g.lineTo(q * px, q * py); g.closePath(); }
-        g.fill(); g.restore();
+        else if (b.shape === 2) {
+          g.rotate(b.t * 9);
+          g.rect(-r, -r * 0.6, r * 2, r * 1.2);
+        } else if (b.shape === 3) {
+          g.moveTo(0, r);
+          g.bezierCurveTo(-r * 2, -r * 0.4, -r * 0.7, -r * 1.7, 0, -r * 0.5);
+          g.bezierCurveTo(r * 0.7, -r * 1.7, r * 2, -r * 0.4, 0, r);
+        } else {
+          const q = r * 1.5;
+          for (const [px, py] of STAR) g.lineTo(q * px, q * py);
+          g.closePath();
+        }
+        g.fill();
+        g.restore();
       }
       bits = bits.filter((b) => b.t < b.life);
     },
@@ -77,21 +211,68 @@ export const makeBits = () => {
 };
 
 /* ---------- the level list ---------- */
-export interface Chapter { id: string; title: string; blurb: string; levels: string[] }
-export const starRow = (n: number) => [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`).join("");
+export interface Chapter {
+  id: string;
+  title: string;
+  blurb: string;
+  levels: string[];
+}
+export const starRow = (n: number) =>
+  [0, 1, 2]
+    .map(
+      (i) =>
+        `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`,
+    )
+    .join("");
 /** done: stars per finished level. Two levels past the finished ones are open. chance: what guessing wins, as text. */
-export const levelList = (chapters: Chapter[], levels: Record<string, { name?: string }>, done: () => Record<string, number>, chance: (id: string) => string, go: (id: string) => void) => {
-  const order = chapters.flatMap((c) => c.levels), open = (id: string) => order.indexOf(id) <= order.filter((q) => done()[q]).length + 2;
-  const label = (id: string) => { const c = chapters.findIndex((q) => q.levels.includes(id)); return `${c + 1}-${chapters[c].levels.indexOf(id) + 1}`; };
-  $("chapters").onclick = (e) => { const b = (e.target as HTMLElement).closest("button"); if (b && !b.disabled) go(b.dataset.id!); };
+export const levelList = (
+  chapters: Chapter[],
+  levels: Record<string, { name?: string }>,
+  done: () => Record<string, number>,
+  chance: (id: string) => string,
+  go: (id: string) => void,
+) => {
+  const order = chapters.flatMap((c) => c.levels),
+    open = (id: string) => order.indexOf(id) <= order.filter((q) => done()[q]).length + 2;
+  const label = (id: string) => {
+    const c = chapters.findIndex((q) => q.levels.includes(id));
+    return `${c + 1}-${chapters[c].levels.indexOf(id) + 1}`;
+  };
+  $("chapters").onclick = (e) => {
+    const b = (e.target as HTMLElement).closest("button");
+    if (b && !b.disabled) go(b.dataset.id!);
+  };
   const paint = () => {
-    const got = Object.values(done()).reduce((a, b) => a + b, 0), next = order.find((q) => !done()[q] && open(q)) ?? order[0];
-    $("total").innerHTML = `<b>${got}</b> of ${order.length * 3} stars`; $("go").textContent = got ? `Play ${label(next)}` : "Play"; $("go").onclick = () => go(next);
-    $("chapters").innerHTML = chapters.map((c, i) => `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((id) => `<button data-id="${id}" ${open(id) ? "" : "disabled"} aria-label="Level ${label(id)}, ${levels[id].name}, ${done()[id] ?? 0} stars"><b>${label(id)}</b><span class="st">${starRow(done()[id] ?? 0)}</span><i>${chance(id)}</i></button>`).join("")}</div></section>`).join("");
+    const got = Object.values(done()).reduce((a, b) => a + b, 0),
+      next = order.find((q) => !done()[q] && open(q)) ?? order[0];
+    $("total").innerHTML = `<b>${got}</b> of ${order.length * 3} stars`;
+    $("go").textContent = got ? `Play ${label(next)}` : "Play";
+    $("go").onclick = () => go(next);
+    $("chapters").innerHTML = chapters
+      .map(
+        (c, i) =>
+          `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((id) => `<button data-id="${id}" ${open(id) ? "" : "disabled"} aria-label="Level ${label(id)}, ${levels[id].name}, ${done()[id] ?? 0} stars"><b>${label(id)}</b><span class="st">${starRow(done()[id] ?? 0)}</span><i>${chance(id)}</i></button>`).join("")}</div></section>`,
+      )
+      .join("");
   };
   return { label, paint };
 };
 
 /* ---------- start: fonts first (at most 1.5 s), then a tick per frame ---------- */
-export const fonts = () => Promise.race([Promise.all([document.fonts.load("20px 'Luckiest Guy'"), document.fonts.load("800 16px 'Baloo 2'")]).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
-export const frames = (tick: (dt: number) => void) => { let prev = 0; const frame = (now: number) => { const dt = Math.min(0.1, (now - prev) / 1000 || 0); prev = now; tick(dt); requestAnimationFrame(frame); }; requestAnimationFrame(frame); };
+export const fonts = () =>
+  Promise.race([
+    Promise.all([document.fonts.load("20px 'Luckiest Guy'"), document.fonts.load("800 16px 'Baloo 2'")]).catch(
+      () => {},
+    ),
+    new Promise((r) => setTimeout(r, 1500)),
+  ]);
+export const frames = (tick: (dt: number) => void) => {
+  let prev = 0;
+  const frame = (now: number) => {
+    const dt = Math.min(0.1, (now - prev) / 1000 || 0);
+    prev = now;
+    tick(dt);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+};

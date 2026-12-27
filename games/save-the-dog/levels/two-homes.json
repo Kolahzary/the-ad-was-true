@@ -1,47 +1,47 @@
 {
- "id": "two-homes",
- "name": "Both of them",
- "hint": "Two dogs, two kennels, two gaps. They set off together.",
- "inkBudget": 235,
- "stars": [179, 218],
- "beeDelay": 4.5,
- "statics": [
-  { "type": "rect", "x": 0, "y": 34, "w": 96, "h": 40, "skin": "grass" },
-  { "type": "rect", "x": 146, "y": 34, "w": 110, "h": 40, "skin": "grass" },
-  { "type": "rect", "x": 306, "y": 34, "w": 96, "h": 40, "skin": "grass" }
- ],
- "killers": [
-  { "x": 96, "y": 34, "w": 50, "h": 30, "kind": "water" },
-  { "x": 256, "y": 34, "w": 50, "h": 30, "kind": "water" }
- ],
- "homes": [
-  { "x": 176, "y": 74 },
-  { "x": 226, "y": 74 }
- ],
- "dogs": [
-  { "id": "dog", "x": 30, "y": 92, "walk": 1 },
-  { "id": "pup", "x": 372, "y": 92, "walk": -1 }
- ],
- "hives": [
-  { "x": 60, "y": 660, "count": 6, "delay": 1 },
-  { "x": 342, "y": 660, "count": 6, "delay": 1 }
- ],
- "solution": {
-  "strokes": [
-   {
-    "points": [
-     [82, 82],
-     [160, 82]
-    ]
-   },
-   {
-    "delay": 0.4,
-    "points": [
-     [242, 82],
-     [320, 82]
-    ]
-   }
+  "id": "two-homes",
+  "name": "Both of them",
+  "hint": "Two dogs, two kennels, two gaps. They set off together.",
+  "inkBudget": 235,
+  "stars": [179, 218],
+  "beeDelay": 4.5,
+  "statics": [
+    { "type": "rect", "x": 0, "y": 34, "w": 96, "h": 40, "skin": "grass" },
+    { "type": "rect", "x": 146, "y": 34, "w": 110, "h": 40, "skin": "grass" },
+    { "type": "rect", "x": 306, "y": 34, "w": 96, "h": 40, "skin": "grass" }
   ],
-  "waitSeconds": 14
- }
+  "killers": [
+    { "x": 96, "y": 34, "w": 50, "h": 30, "kind": "water" },
+    { "x": 256, "y": 34, "w": 50, "h": 30, "kind": "water" }
+  ],
+  "homes": [
+    { "x": 176, "y": 74 },
+    { "x": 226, "y": 74 }
+  ],
+  "dogs": [
+    { "id": "dog", "x": 30, "y": 92, "walk": 1 },
+    { "id": "pup", "x": 372, "y": 92, "walk": -1 }
+  ],
+  "hives": [
+    { "x": 60, "y": 660, "count": 6, "delay": 1 },
+    { "x": 342, "y": 660, "count": 6, "delay": 1 }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [82, 82],
+          [160, 82]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [242, 82],
+          [320, 82]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
 }

@@ -1,0 +1,8 @@
+# other people's code stays as it is
+vendor/
+dist/
+out/
+*.gen.json
+pnpm-lock.yaml
+# text, not code
+*.md

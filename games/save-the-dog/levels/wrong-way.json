@@ -1,36 +1,28 @@
 {
- "id": "wrong-way",
- "name": "Wrong way",
- "hint": "He turns round at anything steep. Give him something steep.",
- "inkBudget": 180,
- "stars": [135, 165],
- "beeDelay": 6,
- "statics": [
-  { "type": "rect", "x": 96, "y": 34, "w": 306, "h": 40, "skin": "grass" }
- ],
- "killers": [
-  { "x": 0, "y": 34, "w": 96, "h": 30, "kind": "water" }
- ],
- "homes": [
-  { "x": 356, "y": 74 }
- ],
- "dogs": [
-  { "id": "dog", "x": 236, "y": 92, "walk": -1 }
- ],
- "hives": [
-  { "x": 60, "y": 660, "count": 6, "delay": 1 },
-  { "x": 342, "y": 660, "count": 6, "delay": 1 }
- ],
- "solution": {
-  "strokes": [
-   {
-    "points": [
-     [114, 80],
-     [132, 136],
-     [150, 80]
-    ]
-   }
+  "id": "wrong-way",
+  "name": "Wrong way",
+  "hint": "He turns round at anything steep. Give him something steep.",
+  "inkBudget": 180,
+  "stars": [135, 165],
+  "beeDelay": 6,
+  "statics": [{ "type": "rect", "x": 96, "y": 34, "w": 306, "h": 40, "skin": "grass" }],
+  "killers": [{ "x": 0, "y": 34, "w": 96, "h": 30, "kind": "water" }],
+  "homes": [{ "x": 356, "y": 74 }],
+  "dogs": [{ "id": "dog", "x": 236, "y": 92, "walk": -1 }],
+  "hives": [
+    { "x": 60, "y": 660, "count": 6, "delay": 1 },
+    { "x": 342, "y": 660, "count": 6, "delay": 1 }
   ],
-  "waitSeconds": 14
- }
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [114, 80],
+          [132, 136],
+          [150, 80]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
 }

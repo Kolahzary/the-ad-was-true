@@ -5,8 +5,10 @@
   "license": "MIT",
   "scripts": {
     "build": "node tools/site.mjs && pnpm -r run build",
-    "test": "node shared/test.mjs && pnpm -r run test",
+    "test": "pnpm format:check && node shared/test.mjs && pnpm -r run test",
     "app": "pnpm build && tools/android/build.sh",
+    "format": "prettier --write .",
+    "format:check": "prettier --check --log-level warn .",
     "browser": "node tools/browser.mjs",
     "types": "tsc -p .",
     "serve": "python3 -m http.server 8930 --bind 127.0.0.1 --directory dist"
@@ -18,6 +20,7 @@
     "@fontsource/luckiest-guy": "6.0.0",
     "@fontsource/nunito": "6.0.0",
     "playwright-core": "1.66.1",
+    "prettier": "3.10.3",
     "three": "0.160.0",
     "typescript": "5.9.3"
   }

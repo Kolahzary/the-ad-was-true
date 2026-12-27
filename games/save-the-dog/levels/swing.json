@@ -1,37 +1,29 @@
 {
- "id": "swing",
- "name": "The swing",
- "hint": "It hangs on two ropes and nothing else. Gently.",
- "inkBudget": 290,
- "stars": [221, 269],
- "planks": [
-  { "x": 201, "y": 160, "w": 170, "ropes": 330 }
- ],
- "killers": [
-  { "x": 0, "y": 34, "w": 402, "h": 60, "kind": "water" }
- ],
- "dogs": [
-  { "id": "dog", "x": 201, "y": 183 }
- ],
- "hives": [
-  { "x": 201, "y": 660, "count": 10, "delay": 1 }
- ],
- "solution": {
-  "strokes": [
-   {
-    "points": [
-     [145, 172],
-     [145, 186],
-     [153, 211],
-     [173, 229],
-     [201, 236],
-     [229, 229],
-     [249, 211],
-     [257, 186],
-     [257, 172]
-    ]
-   }
-  ],
-  "waitSeconds": 14
- }
+  "id": "swing",
+  "name": "The swing",
+  "hint": "It hangs on two ropes and nothing else. Gently.",
+  "inkBudget": 290,
+  "stars": [221, 269],
+  "planks": [{ "x": 201, "y": 160, "w": 170, "ropes": 330 }],
+  "killers": [{ "x": 0, "y": 34, "w": 402, "h": 60, "kind": "water" }],
+  "dogs": [{ "id": "dog", "x": 201, "y": 183 }],
+  "hives": [{ "x": 201, "y": 660, "count": 10, "delay": 1 }],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [145, 172],
+          [145, 186],
+          [153, 211],
+          [173, 229],
+          [201, 236],
+          [229, 229],
+          [249, 211],
+          [257, 186],
+          [257, 172]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
 }

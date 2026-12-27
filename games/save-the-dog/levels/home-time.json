@@ -1,56 +1,42 @@
 {
- "id": "home-time",
- "name": "Home time",
- "hint": "A bridge, then a lid that the wind cannot take. You know all of it by now.",
- "inkBudget": 230,
- "stars": [173, 210],
- "later": [
-  { "ink": 90, "at": 0 }
- ],
- "statics": [
-  { "type": "rect", "x": 0, "y": 34, "w": 130, "h": 40, "skin": "grass" },
-  { "type": "rect", "x": 186, "y": 34, "w": 216, "h": 40, "skin": "grass" },
-  { "type": "rect", "x": 0, "y": 150, "w": 230, "h": 14, "skin": "stone" },
-  { "type": "rect", "x": 282, "y": 150, "w": 120, "h": 14, "skin": "stone" }
- ],
- "honey": [
-  { "x": 212, "y": 164, "w": 18, "h": 14 }
- ],
- "killers": [
-  { "x": 130, "y": 34, "w": 56, "h": 34, "kind": "water" }
- ],
- "fans": [
-  { "x": 0, "y": 164, "w": 402, "h": 150, "way": "right", "push": 3600, "bees": 60 }
- ],
- "homes": [
-  { "x": 366, "y": 74 }
- ],
- "gates": [
-  { "x": 304, "y": 74, "w": 14, "h": 76, "at": 4.5 }
- ],
- "dogs": [
-  { "id": "dog", "x": 40, "y": 92, "walk": 1 }
- ],
- "hives": [
-  { "x": 60, "y": 660, "count": 6, "delay": 1 },
-  { "x": 342, "y": 660, "count": 6, "delay": 1 }
- ],
- "solution": {
-  "strokes": [
-   {
-    "points": [
-     [114, 82],
-     [202, 82]
-    ]
-   },
-   {
-    "delay": 2,
-    "points": [
-     [236, 170],
-     [298, 170]
-    ]
-   }
+  "id": "home-time",
+  "name": "Home time",
+  "hint": "A bridge, then a lid that the wind cannot take. You know all of it by now.",
+  "inkBudget": 230,
+  "stars": [173, 210],
+  "later": [{ "ink": 90, "at": 0 }],
+  "statics": [
+    { "type": "rect", "x": 0, "y": 34, "w": 130, "h": 40, "skin": "grass" },
+    { "type": "rect", "x": 186, "y": 34, "w": 216, "h": 40, "skin": "grass" },
+    { "type": "rect", "x": 0, "y": 150, "w": 230, "h": 14, "skin": "stone" },
+    { "type": "rect", "x": 282, "y": 150, "w": 120, "h": 14, "skin": "stone" }
   ],
-  "waitSeconds": 14
- }
+  "honey": [{ "x": 212, "y": 164, "w": 18, "h": 14 }],
+  "killers": [{ "x": 130, "y": 34, "w": 56, "h": 34, "kind": "water" }],
+  "fans": [{ "x": 0, "y": 164, "w": 402, "h": 150, "way": "right", "push": 3600, "bees": 60 }],
+  "homes": [{ "x": 366, "y": 74 }],
+  "gates": [{ "x": 304, "y": 74, "w": 14, "h": 76, "at": 4.5 }],
+  "dogs": [{ "id": "dog", "x": 40, "y": 92, "walk": 1 }],
+  "hives": [
+    { "x": 60, "y": 660, "count": 6, "delay": 1 },
+    { "x": 342, "y": 660, "count": 6, "delay": 1 }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [114, 82],
+          [202, 82]
+        ]
+      },
+      {
+        "delay": 2,
+        "points": [
+          [236, 170],
+          [298, 170]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
 }

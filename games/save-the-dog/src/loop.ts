@@ -10,6 +10,9 @@ export class Loop {
     if (this.sim.frozen) return;
     /* a very slow phone gets slow motion, not one huge jump */
     this.left = Math.min(this.left + dt, 0.1);
-    while (this.left > STEP - 1e-9) { this.sim.frame(); this.left -= STEP; }
+    while (this.left > STEP - 1e-9) {
+      this.sim.frame();
+      this.left -= STEP;
+    }
   }
 }

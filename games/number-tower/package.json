@@ -2,6 +2,11 @@
   "name": "number-tower",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs", "test": "node build.mjs && node test.mjs" },
-  "devDependencies": { "esbuild": "^0.25.0" }
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
 }

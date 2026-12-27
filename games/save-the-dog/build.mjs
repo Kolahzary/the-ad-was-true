@@ -3,13 +3,36 @@ import { build } from "esbuild";
 import { put } from "../../tools/lib.mjs";
 import { existsSync, readFileSync as read, readdirSync, writeFileSync as write } from "node:fs";
 process.chdir(import.meta.dirname);
-const V = "../../vendor/actual-gameplay", json = (f) => JSON.parse(read(f, "utf8"));
+const V = "../../vendor/actual-gameplay",
+  json = (f) => JSON.parse(read(f, "utf8"));
 /* the first six chapters are Actual Gameplay's, the rest are ours */
-const from = (dir) => existsSync(dir) ? readdirSync(dir).filter((f) => f !== "chapters.json").map((f) => [f.slice(0, -5), json(`${dir}/${f}`)]) : [];
+const from = (dir) =>
+  existsSync(dir)
+    ? readdirSync(dir)
+        .filter((f) => f !== "chapters.json")
+        .map((f) => [f.slice(0, -5), json(`${dir}/${f}`)])
+    : [];
 const levels = Object.fromEntries([...from(`${V}/dog-levels`), ...from("levels")]);
-write("src/levels.gen.json", JSON.stringify({ chapters: [...json(`${V}/dog-levels/chapters.json`), ...json("levels/chapters.json")], levels }));
-const out = await build({ entryPoints: ["src/main.ts"], nodePaths: ["node_modules"], bundle: true, minify: true, format: "iife", target: "es2020", write: false, legalComments: "none" });
+write(
+  "src/levels.gen.json",
+  JSON.stringify({ chapters: [...json(`${V}/dog-levels/chapters.json`), ...json("levels/chapters.json")], levels }),
+);
+const out = await build({
+  entryPoints: ["src/main.ts"],
+  nodePaths: ["node_modules"],
+  bundle: true,
+  minify: true,
+  format: "iife",
+  target: "es2020",
+  write: false,
+  legalComments: "none",
+});
 const js = out.outputFiles[0].text.replaceAll("</script", "<\\/script");
 const esc = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 const lic = `Actual Gameplay (rules and levels)\n\n${read(`${V}/LICENSE`, "utf8").trim()}\n\n\nPlanck.js\n\n${read("node_modules/planck/LICENSE.txt", "utf8").trim()}`;
-put("save-the-dog", read("src/page.html", "utf8").replace("/*LICENCES*/", () => esc(lic)).replace("/*SCRIPT*/", () => js));
+put(
+  "save-the-dog",
+  read("src/page.html", "utf8")
+    .replace("/*LICENCES*/", () => esc(lic))
+    .replace("/*SCRIPT*/", () => js),
+);
