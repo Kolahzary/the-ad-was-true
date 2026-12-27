@@ -25,6 +25,7 @@ pnpm install
 pnpm build    # every game, plus the start page, into dist/
 pnpm serve    # http://127.0.0.1:8930
 pnpm test
+pnpm types    # checks the types, after a build
 pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 ```
 
@@ -133,6 +134,9 @@ Android 8 can't be moved, it doesn't know this kind of signature.
 
 Every push to `main` runs `.github/workflows/pages.yml`: it tests and builds all games, then publishes `dist/` to GitHub
 Pages. A failing test keeps the old site up.
+
+Changes reach `main` through a pull request, so `.github/workflows/tests.yml` tests them before they are published.
+Bugs and ideas for later are in the issues.
 
 ## Tests
 

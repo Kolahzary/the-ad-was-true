@@ -26,6 +26,9 @@ importers:
       three:
         specifier: 0.160.0
         version: 0.160.0
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
 
   games/army-and-gates: {}
 
@@ -272,6 +275,11 @@ packages:
   three@0.160.0:
     resolution: {integrity: sha512-DLU8lc0zNIPkM7rH5/e1Ks1Z8tWCGRq6g8mPowdDJpw1CFBJMU7UoJjC6PefXW7z//SSl0b2+GCw14LB+uDhng==}
 
+  typescript@5.9.3:
+    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
 snapshots:
 
   '@esbuild/aix-ppc64@0.25.12':
@@ -398,3 +406,5 @@ snapshots:
   stage-js@1.0.2: {}
 
   three@0.160.0: {}
+
+  typescript@5.9.3: {}

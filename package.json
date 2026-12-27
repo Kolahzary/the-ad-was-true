@@ -7,6 +7,7 @@
     "build": "node tools/site.mjs && pnpm -r run build",
     "test": "pnpm -r run test",
     "app": "pnpm build && tools/android/build.sh",
+    "types": "tsc -p .",
     "serve": "python3 -m http.server 8930 --bind 127.0.0.1 --directory dist"
   },
   "devDependencies": {
@@ -15,6 +16,7 @@
     "@fontsource/lilita-one": "6.0.0",
     "@fontsource/luckiest-guy": "6.0.0",
     "@fontsource/nunito": "6.0.0",
-    "three": "0.160.0"
+    "three": "0.160.0",
+    "typescript": "5.9.3"
   }
 }
