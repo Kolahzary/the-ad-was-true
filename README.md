@@ -52,7 +52,8 @@ offline and has no internet permission.
 - **Saving:** games save in `localStorage`, all under one address, so each needs its own key names.
 - **Camera cutout:** keep buttons below `env(safe-area-inset-top)`.
 - **Signing:** `pnpm app` uses the local Android test key, fine for trying it out. Releases use another key, see below. An app
-  signed with one key can't update an app signed with another; it has to be uninstalled first, which deletes the progress.
+  signed with one key can't update an app signed with another: "Moving a phone to the release key" below is the way around
+  it. Uninstalling first also works, but deletes the progress.
 
 ## Releases
 
@@ -99,6 +100,22 @@ gh secret set ANDROID_KEYSTORE_PASSWORD --env release --repo Kolahzary/the-ad-wa
 ```
 
 To sign with it on your own computer, set `ANDROID_KEYSTORE` to the file and `ANDROID_KEYSTORE_PASSWORD`, then `pnpm app`.
+
+### Moving a phone to the release key
+
+Copies up to 1.5 were given out with the test key, so a release can't install over them. An APK signed with both keys can. It
+moves the phone to the release key and keeps the progress, and after that normal releases install over it. Make it once, on
+the computer that has the test key. Both `apksigner` commands ask for the release key's password:
+
+```bash
+pnpm app
+~/Library/Android/sdk/build-tools/36.0.0/apksigner rotate --out ~/keys/test-to-release.lineage --old-signer --ks ~/.android/debug.keystore --ks-pass pass:android --new-signer --ks ~/keys/the-ad-was-true.keystore
+~/Library/Android/sdk/build-tools/36.0.0/apksigner sign --lineage ~/keys/test-to-release.lineage --rotation-min-sdk-version 28 --out ~/keys/the-ad-was-true-move.apk --ks ~/.android/debug.keystore --ks-pass pass:android --next-signer --ks ~/keys/the-ad-was-true.keystore out/the-ad-was-true.apk
+```
+
+Install `~/keys/the-ad-was-true-move.apk` over the old app. If Android refuses, nothing is lost: don't uninstall. Give this file
+only to people who have such a copy, and never give the test key to GitHub: releases don't need it. Tested on Android 16.
+Android 8 can't be moved, it doesn't know this kind of signature.
 
 ## Website
 
