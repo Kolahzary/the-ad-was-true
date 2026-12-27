@@ -215,8 +215,9 @@ const why = (reason: string): [string, string] => {
   if (reason.startsWith("The bees") && sim.gates.some((k) => k.open) && !took[lost]) return [`The bees got ${him}`, "The striped wall was gone and they came in there. Draw a new one before its ring runs out."];
   if (reason.startsWith("The bees")) return [`The bees got ${him}`, took[lost] ?? (shutOut ? "The roof held at first, then they pushed it aside. Give it wide feet or something to lean on." : "They found a gap. Close every side, down to the ground.")];
   if (reason.includes("fell out")) return [`${He} fell off the page`, "Something pushed him over the edge. Leave him room, or hold him in."];
-  if ((reason.includes("lava") || reason.includes("went under")) && walked) return [`${He} walked right in`, "He keeps going until something steep turns him round. Build a bridge, or a wall."];
+  if ((reason.includes("lava") || reason.includes("went under")) && walked) return [`${He} walked in`, "He keeps going until something steep turns him round. Build a bridge, or a wall."];
   if ((reason.includes("lava") || reason.includes("went under")) && sim.gates.some((k) => k.open)) return ["The floor is gone", "Striped floors do not last. Draw him a new one below it in time."];
+  if (reason.includes("lava") && sim.honey.length) return [`${He} fell in the lava`, "Nothing caught him. Let your line touch the honey on both sides, below him."];
   if (reason.includes("went under") && sim.planks.length) return [`${He} fell in the water`, "The plank tipped or swung too far. Put the same ink on both sides of its middle."];
   if (reason.includes("lava")) return [`${He} fell in the lava`, "He slid or was pushed in. Your line can hold him back."];
   if (reason.includes("went under")) return [`${He} fell in the water`, "He slid or was pushed in. Your line can hold him back."];
