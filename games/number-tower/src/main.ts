@@ -207,6 +207,7 @@ const date = () => { const d = new Date(); return `${d.getFullYear()}-${String(d
 const goDay = () => { const d = date(), l = daily(d); today = d; id = l.id!; dayOdds = solve(l).randomWin; begin(l, "Tower of the day", dayOdds); };
 const again = () => { if (mode !== "play" && mode !== "over") return; replayTo([]); mode = "play"; show("card", false); $("tip").textContent = hintLine(); buttons(); };
 const menu = () => {
+  /* leaving before the card is up must not lose the win */ if (mode === "play" && sim.outcome?.won) over();
   mode = "menu"; show("hud", false); show("card", false); show("ad", false); show("menu", true); list.paint();
   const n = save.day === date() ? save.dayStars : 0; $("dayn").textContent = n ? `${n} of 3 stars` : "New every day";
 };

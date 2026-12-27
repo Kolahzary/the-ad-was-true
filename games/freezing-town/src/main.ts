@@ -236,6 +236,7 @@ const again = () => { if (endless) goNight(endless); else go(level); };
 const starRow = (n: number) => [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`).join("");
 const open = (id: string) => levels.findIndex((l) => l.id === id) <= levels.filter((l) => save.done[l.id]).length + 1;
 const menu = () => {
+  /* leaving before the card is up must not lose the win */ if (mode === "play" && game.outcome?.won) over();
   mode = "menu"; snd.playing = false; for (const el of ["hud", "card", "ad", "ask", "hand"]) show(el, false); stage(false); show("menu", true); const got = Object.values(save.done).reduce((a, b) => a + b, 0), next = levels.find((l) => !save.done[l.id] && open(l.id)), all = levels.every((l) => save.done[l.id]), n = levels.length + save.night;
   $("total").innerHTML = `<b>${got}</b> of ${levels.length * 3} stars${save.night > 1 ? `, <b>${levels.length + save.night - 1}</b> nights survived` : ""}`; $("go").textContent = next ? (got ? `Play ${label(next.id)}` : "Play") : `Play night ${n}`; $("go").onclick = () => (next ? go(next) : goNight(save.night));
   $("chapters").innerHTML = chapters.map((c, i) => `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((l) => `<button data-id="${l.id}" ${open(l.id) ? "" : "disabled"} aria-label="Night ${label(l.id)}, ${l.name}, ${save.done[l.id] ?? 0} stars"><b>${label(l.id)}</b><span class="st">${starRow(save.done[l.id] ?? 0)}</span></button>`).join("")}</div></section>`).join("");
@@ -254,7 +255,7 @@ const over = () => {
   }
   c.classList.add("low"); $("ag").onclick = again; $("lv").onclick = menu; show("card", true); (document.getElementById("nx") ?? $("ag")).focus({ preventScroll: true });
 };
-const pause = () => { if (mode !== "play" || game.outcome) return; mode = "pause"; const c = $("card"); c.classList.add("low"); c.innerHTML = `<h2>Paused</h2><p>The storm waits until you are back.</p><button class="go" id="on">Go on</button><div class="two2"><button id="ag">Start over</button><button id="lv">Levels</button></div>`; $("on").onclick = () => { wake(); show("card", false); mode = "play"; }; $("ag").onclick = again; $("lv").onclick = menu; show("card", true); $("on").focus({ preventScroll: true }); };
+const pause = () => { if (mode !== "play" || game.outcome) return; mode = "pause"; const c = $("card"); c.classList.add("low"); c.innerHTML = `<h2>Paused</h2><p>The storm waits until you are back.</p><button class="go" id="on">Go on</button><div class="two2"><button id="ag">Start over</button><button id="lv">Levels</button></div><div class="two2"><button data-all>All games</button></div>`; $("on").onclick = () => { wake(); show("card", false); mode = "play"; }; $("ag").onclick = again; $("lv").onclick = menu; show("card", true); $("on").focus({ preventScroll: true }); };
 
 /* The fake ad is the first night, played as badly as possible: same town, same people, same rules, twice as fast. */
 let adDone = 0;

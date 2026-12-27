@@ -230,6 +230,7 @@ const go = (id: string) => { wake(); load(id); mode = "play"; save.last = id; st
 const cat4 = (t: string) => t.replace("friend", "cat");
 const WHY: Record<string, string> = { "Nothing left to pull.": "He cannot get there now", "Settled short of the goal.": "He cannot get there now", "The hero got cooked.": "He got cooked", "The goblin got the hero.": "The goblin got him", "The treasure melted.": "The gem melted", "The treasure went down the drain.": "The gem went down the drain" };
 const menu = () => {
+  /* leaving before the card is up must not lose the win */ if (mode === "play" && sim.outcome?.won) over();
   mode = "menu"; show("hud", false); show("card", false); show("ad", false); show("menu", true); list.paint();
 };
 const list = levelList(chapters, levels, () => save.done, pct, go), { label } = list;

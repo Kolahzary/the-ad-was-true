@@ -213,6 +213,7 @@ const starRow = (n: number) => [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" cl
 const hud = () => { const s = Math.floor(game.seconds); if (s === lastSecond) return; lastSecond = s; $("time").textContent = clock(s); $("now").innerHTML = starRow(Math.max(1, game.stars - (hinted ? 1 : 0))); if (mode === "play" && worst() > 0.75) play("alarm"); };
 const open = (id: string) => levels.findIndex((l) => l.id === id) <= levels.filter((l) => save.done[l.id]).length + 2;
 const menu = () => {
+  /* leaving before the card is up must not lose the win */ if (mode === "play" && game.outcome?.won) over();
   mode = "menu"; for (const el of ["hud", "card", "ad"]) show(el, false); $("tip").textContent = ""; show("menu", true); const got = Object.values(save.done).reduce((a, b) => a + b, 0), next = levels.find((l) => !save.done[l.id] && open(l.id)) ?? levels[0];
   $("total").innerHTML = `<b>${got}</b> of ${levels.length * 3} stars`; $("go").textContent = got ? `Play ${label(next.id)}` : "Play"; $("go").onclick = () => go(next.id);
   $("chapters").innerHTML = chapters.map((c, i) => `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((l) => `<button data-id="${l.id}" ${open(l.id) ? "" : "disabled"} aria-label="Level ${label(l.id)}, ${l.name}, ${save.done[l.id] ?? 0} stars"><b>${label(l.id)}</b><span class="st">${starRow(save.done[l.id] ?? 0)}</span></button>`).join("")}</div></section>`).join("");
@@ -230,7 +231,7 @@ const over = () => {
   }
   $("ag").onclick = again; $("lv").onclick = menu; show("card", true); (document.getElementById("nx") ?? $("ag")).focus({ preventScroll: true });
 };
-const pause = () => { if (mode !== "play" || game.outcome) return; mode = "pause"; down = null; const c = $("card"); c.innerHTML = `<h2>Paused</h2><p>Nothing burns, drips, freezes or falls until you are back.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Levels</button></div>`; $("on").onclick = () => { wake(); show("card", false); mode = "play"; }; $("ag").onclick = again; $("lv").onclick = menu; show("card", true); $("on").focus({ preventScroll: true }); };
+const pause = () => { if (mode !== "play" || game.outcome) return; mode = "pause"; down = null; const c = $("card"); c.innerHTML = `<h2>Paused</h2><p>Nothing burns, drips, freezes or falls until you are back.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Levels</button></div><div class="two"><button data-all>All games</button></div>`; $("on").onclick = () => { wake(); show("card", false); mode = "play"; }; $("ag").onclick = again; $("lv").onclick = menu; show("card", true); $("on").focus({ preventScroll: true }); };
 /** While the board is still moving, the hint waits for it. */
 let askedHint = false;
 const hint = () => { if (mode !== "play" || game.outcome) return; askedHint = game.phase !== "idle"; if (askedHint) return; const m = advice(game); if (!m) return; hinted = true; ring = m; ringT = 6; lastSecond = -1; tip(m.a === m.b ? "Tap the ringed barrel. A hint costs one star." : "Swap the ringed pieces. A hint costs one star."); };

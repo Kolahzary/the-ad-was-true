@@ -8,18 +8,19 @@ const FONTS = { "Luckiest Guy": ["luckiest-guy", 400], "Baloo 2": ["baloo-2", 60
 
 /** Writes dist/<name>/index.html, with the font and Three.js links pointing at our own copies in dist/lib. */
 export const put = (name, html) => {
-  const up = name ? "../" : "", page = html.replace(/https:\/\/fonts\.googleapis\.com\/css2[^"]*/g, `${up}lib/fonts.css`).replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/three@[^"]*/g, `${up}lib/three.min.js`);
+  const up = name ? "../" : "", page = html.replace(/https:\/\/fonts\.googleapis\.com\/css2[^"]*/g, `${up}lib/fonts.css`).replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/three@[^"]*/g, `${up}lib/three.min.js`).replace(/"(?:\.\.\/)+shared\/between\.js"/g, `"${up}lib/between.js"`);
   const outside = page.match(/<(?:script|link|img)[^>]*(?:src|href)="https?:[^"]*"/);
   if (outside) throw new Error(`${name || "start page"} still loads something from the internet: ${outside[0]}`);
+  if (!page.includes(`src="${up}lib/between.js"`)) throw new Error(`${name || "start page"} does not load shared/between.js`);
   mkdirSync(join(DIST, name), { recursive: true }); writeFileSync(join(DIST, name, "index.html"), page);
   console.log(name || "start page", Math.round(page.length / 1024) + " KB");
 };
 
-/** Empties dist and fills dist/lib: Three.js, the fonts and all licence texts. */
+/** Empties dist and fills dist/lib: Three.js, shared/between.js, the fonts and all licence texts. */
 export const lib = () => {
   const L = join(DIST, "lib"); rmSync(DIST, { recursive: true, force: true }); mkdirSync(L, { recursive: true });
   if (JSON.parse(readFileSync(pkg("three", "package.json"))).version !== "0.160.0") throw new Error("the games need Three.js 0.160.0, later versions have no three.min.js");
-  cpSync(pkg("three", "build/three.min.js"), join(L, "three.min.js"));
+  cpSync(pkg("three", "build/three.min.js"), join(L, "three.min.js")); cpSync(join(ROOT, "shared/between.js"), join(L, "between.js"));
   let css = "";
   for (const [family, [id, ...weights]] of Object.entries(FONTS)) for (const w of weights) {
     const file = `${id}-latin-${w}-normal.woff2`; cpSync(pkg(`@fontsource/${id}`, `files/${file}`), join(L, file));

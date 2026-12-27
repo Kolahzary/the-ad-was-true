@@ -36,6 +36,7 @@ h1,h2{font-family:"Luckiest Guy","Arial Black",sans-serif;font-weight:400;margin
 #menu{position:fixed;inset:0;overflow:auto;touch-action:pan-y;color:#fff}
 #menu>div{max-width:560px;margin:auto;padding:calc(26px + var(--sat)) 16px 40px}
 #menu header{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px 12px;align-items:start;margin-bottom:18px}
+#menu .all{justify-self:start;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 3px 10px;margin-bottom:12px;border-radius:14px;background:var(--cream);box-shadow:inset 0 -4px #d9c79d;color:var(--ink);font-weight:800}#menu .all svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}#menu .snd{grid-area:1/2}#menu h1{grid-column:1/-1}
 #menu h1{font-size:clamp(46px,14vw,70px);color:var(--gold);line-height:.9}
 #total{margin:4px 0 0;font-size:17px;color:var(--soft);grid-column:1/-1}#total b{color:#fff}
 #menu .go{color:var(--ink)}
@@ -61,11 +62,12 @@ section{margin-top:28px}section h2{font-size:23px}section p{margin:3px 0 10px;co
 <div id="ad" hidden><p>Ad (a fake one)</p><button id="skip">Skip ad</button><h2 id="cap"></h2></div>
 <div id="card" role="dialog" hidden></div>
 <div id="menu" hidden><div>
-  <header><h1>Save the king</h1><button class="snd" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path class="w" d="M17 9q3 3 0 6"/><path class="x" d="m17 9 5 6m0-6-5 6"/></svg></button><p id="total"></p></header>
+  <header><button class="all" data-all><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>All games</button><h1>Save the king</h1><button class="snd" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path class="w" d="M17 9q3 3 0 6"/><path class="x" d="m17 9 5 6m0-6-5 6"/></svg></button><p id="total"></p></header>
   <button class="go" id="go">Play</button>
   <div id="chapters"></div>
   <button id="watch">Watch the fake ad again</button>
 </div></div>
+<script src="../../shared/between.js"></script>
 <script>/*SCRIPT*/</script>
 </body>
 </html>
