@@ -1,0 +1,40 @@
+{
+ "id": "breeze",
+ "name": "Breeze",
+ "hint": "The wind carries falling ink. Draw a little to the left.",
+ "inkBudget": 355,
+ "stars": [272, 331],
+ "statics": [
+  { "type": "rect", "x": 0, "y": 34, "w": 402, "h": 40, "skin": "grass" }
+ ],
+ "forbidden": [
+  { "x": 110, "y": 74, "w": 182, "h": 126 }
+ ],
+ "fans": [
+  { "x": 0, "y": 200, "w": 402, "h": 170, "way": "right", "push": 620 }
+ ],
+ "dogs": [
+  { "id": "dog", "x": 201, "y": 92 }
+ ],
+ "hives": [
+  { "x": 201, "y": 660, "count": 10, "delay": 1 }
+ ],
+ "solution": {
+  "strokes": [
+   {
+    "points": [
+     [80, 210],
+     [80, 240],
+     [88, 268],
+     [109, 288],
+     [138, 296],
+     [167, 288],
+     [188, 268],
+     [196, 240],
+     [196, 210]
+    ]
+   }
+  ],
+  "waitSeconds": 14
+ }
+}

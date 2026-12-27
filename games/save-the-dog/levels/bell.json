@@ -1,0 +1,41 @@
+{
+ "id": "bell",
+ "name": "Hang a bell",
+ "hint": "Honey holds ink. Hang a bell from it, right over him.",
+ "inkBudget": 480,
+ "stars": [320, 390],
+ "statics": [
+  { "type": "rect", "x": 171, "y": 34, "w": 60, "h": 86, "skin": "stone" },
+  { "type": "rect", "x": 131, "y": 246, "w": 140, "h": 16, "skin": "stone" }
+ ],
+ "honey": [
+  { "x": 176, "y": 230, "w": 50, "h": 16 }
+ ],
+ "killers": [
+  { "x": 0, "y": 34, "w": 171, "h": 40, "kind": "water" },
+  { "x": 231, "y": 34, "w": 171, "h": 40, "kind": "water" }
+ ],
+ "dogs": [
+  { "id": "dog", "x": 201, "y": 138 }
+ ],
+ "hives": [
+  { "x": 60, "y": 660, "count": 6, "delay": 1 },
+  { "x": 342, "y": 660, "count": 6, "delay": 1 }
+ ],
+ "solution": {
+  "strokes": [
+   {
+    "points": [
+     [161, 100],
+     [161, 176],
+     [174, 206],
+     [201, 220],
+     [228, 206],
+     [241, 176],
+     [241, 100]
+    ]
+   }
+  ],
+  "waitSeconds": 14
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "id": "counterweight",
+ "name": "Counterweight",
+ "hint": "He sits off the middle. The roof has to pull the other way.",
+ "inkBudget": 390,
+ "stars": [299, 364],
+ "planks": [
+  { "x": 201, "y": 150, "w": 260, "limit": 28 }
+ ],
+ "killers": [
+  { "x": 0, "y": 34, "w": 402, "h": 40, "kind": "water" }
+ ],
+ "dogs": [
+  { "id": "dog", "x": 231, "y": 173 }
+ ],
+ "hives": [
+  { "x": 60, "y": 660, "count": 6, "delay": 1 },
+  { "x": 342, "y": 660, "count": 6, "delay": 1 }
+ ],
+ "solution": {
+  "strokes": [
+   {
+    "points": [
+     [84, 162],
+     [84, 200],
+     [130, 222],
+     [200, 226],
+     [252, 206],
+     [262, 162]
+    ]
+   }
+  ],
+  "waitSeconds": 14
+ }
+}

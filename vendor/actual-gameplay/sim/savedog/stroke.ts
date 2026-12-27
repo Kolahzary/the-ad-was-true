@@ -179,7 +179,7 @@ export class StrokeCapture {
   /// The live stroke, for the renderer.
   points: Vec[] = [];
 
-  constructor(readonly drawArea: Rect, readonly budget: number) {}
+  constructor(readonly drawArea: Rect, public budget: number) {}
 
   /// Ink still available, counting the stroke in progress.
   get inkLeft(): number {

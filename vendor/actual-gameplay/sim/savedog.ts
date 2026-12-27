@@ -161,7 +161,7 @@ export class DogSim {
   /// Some bee has a way in to a dog.
   routeOpen = false;
 
-  private fieldCountdown = 0;
+  protected fieldCountdown = 0;
   /// How fast each body that can flatten him was going before the last step, and how fast he was.
   private before = new Map<planck.Body, Vec>();
   private emberCountdown = 0;
@@ -174,7 +174,7 @@ export class DogSim {
   private replayTemplate: { time: number; points: Vec[] }[] = [];
   private pendingReplay: { time: number; points: Vec[] }[] = [];
 
-  constructor(readonly level: DogLevel, private emit: Emit = () => {}) {
+  constructor(readonly level: DogLevel, protected emit: Emit = () => {}) {
     this.capture = new StrokeCapture(DRAW_AREA, level.inkBudget);
     this.decor = level.decor ?? [];
     this.forbidden = (level.forbidden ?? []).map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h }));
@@ -589,7 +589,7 @@ export class DogSim {
 
   /// The part of the level that never moves, as the bees' map sees it: the terrain, the spike
   /// strips and the saws.
-  private ground(): Solid[] {
+  protected ground(): Solid[] {
     const out: Solid[] = [];
     for (const item of this.terrain) {
       if (!item.solid) continue;
@@ -697,7 +697,7 @@ export class DogSim {
     this.emit({ type: "mood", who: dog, clip: `dog_${mood}` });
   }
 
-  private handle(events: ContactEvent[]) {
+  protected handle(events: ContactEvent[]) {
     if (this.finished) return;
     // A stroke's first touch on anything solid is its landing: one knock per stroke. A saw is not a
     // landing; it cuts the stroke, and that has its own sound.
@@ -1015,7 +1015,7 @@ export class DogSim {
     for (const name of [...this.loops.keys()]) this.stopLoop(name);
   }
 
-  private win() {
+  protected win() {
     const ink = this.inkUsed;
     for (const dog of this.dogs) this.setMood(dog, "excited");
     this.emit({ type: "haptic", name: "success" });

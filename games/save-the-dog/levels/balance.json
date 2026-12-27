@@ -1,0 +1,38 @@
+{
+ "id": "balance",
+ "name": "Balance",
+ "hint": "The plank tips. Put the same ink on both sides.",
+ "inkBudget": 300,
+ "stars": [229, 279],
+ "planks": [
+  { "x": 201, "y": 150, "w": 220, "limit": 28 }
+ ],
+ "killers": [
+  { "x": 0, "y": 34, "w": 402, "h": 40, "kind": "water" }
+ ],
+ "dogs": [
+  { "id": "dog", "x": 201, "y": 173 }
+ ],
+ "hives": [
+  { "x": 60, "y": 660, "count": 6, "delay": 1 },
+  { "x": 342, "y": 660, "count": 6, "delay": 1 }
+ ],
+ "solution": {
+  "strokes": [
+   {
+    "points": [
+     [141, 162],
+     [141, 176],
+     [149, 201],
+     [171, 219],
+     [201, 226],
+     [231, 219],
+     [253, 201],
+     [261, 176],
+     [261, 162]
+    ]
+   }
+  ],
+  "waitSeconds": 14
+ }
+}
