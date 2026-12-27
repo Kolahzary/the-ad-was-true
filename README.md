@@ -69,8 +69,8 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
 
 ## Releases
 
-1. In `tools/android/AndroidManifest.xml` raise `versionCode` by one and set `versionName`, for example to `1.5`. Commit and
-   push to `main`.
+1. In `tools/android/AndroidManifest.xml` raise `versionCode` by one and set `versionName`, for example to `1.5`.
+   Update the "New in" lines in `tools/android/release-notes.md`. Commit and push to `main`.
 2. Tag that commit with the same version and push the tag:
 
    ```bash
