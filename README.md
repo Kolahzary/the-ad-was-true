@@ -74,11 +74,11 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
 ## Releases
 
 1. In `tools/android/AndroidManifest.xml` raise `versionCode` by one and set `versionName`, for example to `1.5`.
-   Update the "New in" lines in `tools/android/release-notes.md`. Commit and push to `main`.
-2. Tag that commit with the same version and push the tag:
+   Update the "New in" lines in `tools/android/release-notes.md`. This goes through a pull request, like every change.
+2. After the merge, tag that commit on `main` with the same version and push the tag:
 
    ```bash
-   git tag v1.5 && git push origin v1.5
+   git switch main && git pull && git tag v1.5 && git push origin v1.5
    ```
 
 `.github/workflows/release.yml` then tests and builds everything, signs the app and makes a GitHub Release with
