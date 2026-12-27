@@ -13,6 +13,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/save-the-dog.jpg" width="150" alt=""> | [Save the dog](games/save-the-dog) | Draw a line that falls and keeps the bees off him, 55 levels and a new page every day |
 | <img src="site/pictures/save-the-king.jpg" width="150" alt=""> | [Save the king](games/save-the-king) | Match-3 where the colour you match decides what happens to the king, 25 levels |
 | <img src="site/pictures/freezing-town.jpg" width="150" alt=""> | [Freezing town](games/freezing-town) | Keep a big fire burning and get everyone home before the storm, 12 nights and endless new ones |
+| <img src="site/pictures/king-on-the-wall.jpg" width="150" alt=""> | [King on the wall](games/king-on-the-wall) | Tower defence in three lanes: aim the king, buy archers, forks and a catapult in the middle of the fight, 15 levels |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
@@ -152,6 +153,9 @@ Pages. A failing test keeps the old site up.
   `node test.mjs table` in its folder prints how often each kind of player wins, for balancing.
 - **Freezing town:** checks the rules one by one, and lets simulated players play every night and some made-up ones: careful
   ones must win, careless ones must mostly lose. `node test.mjs table` in its folder prints who wins how often.
+- **King on the wall:** checks the rules one by one, and lets simulated players play every level: good and casual ones must win,
+  random ones much less, and once the first levels are past, only aiming, only buying or only archers must lose.
+  `node test.mjs table` in its folder prints how often each kind of player wins, `node test.mjs sweep` does the same with tougher and weaker levels.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.

@@ -37,6 +37,7 @@ img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50%
     <li><a class="game" href="save-the-dog/index.html"><div class="pic"><img src="pictures/save-the-dog.jpg" alt="A small dog under a blue ink roof, with angry bees all around it"></div><div class="txt"><h2>Save the dog</h2><p>Draw one line. It falls, and it has to keep the bees off him. 55 levels and a new page every day.</p><b id="dog"></b></div></a></li>
     <li><a class="game" href="save-the-king/index.html"><div class="pic"><img src="pictures/save-the-king.jpg" alt="A king in a nightshirt between a fire and a locked door, above a board of pieces"></div><div class="txt"><h2>Save the king</h2><p>Match the colour he needs now, before he burns, drowns or freezes.</p><b id="king"></b></div></a></li>
     <li><a class="game" href="freezing-town/index.html"><div class="pic"><img src="pictures/freezing-town.jpg" alt="A snowy town at night around a big glowing furnace, with frozen people outside its light"></div><div class="txt"><h2>Freezing town</h2><p>Feed the fire, fetch wood, and be home before the storm.</p><b id="town"></b></div></a></li>
+    <li><a class="game" href="king-on-the-wall/index.html"><div class="pic"><img src="pictures/king-on-the-wall.jpg" alt="A king with a big crossbow on his wall, archers and cooks beside him, facing turnips behind a stone"></div><div class="txt"><h2>King on the wall</h2><p>Three lanes of angry vegetables. Aim the king, and really buy the archers.</p><b id="wall"></b></div></a></li>
   </ul>
   <h2 class="own">Not from an ad</h2>
   <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -58,6 +59,7 @@ const show = () => {
   const dog = read("savedog"); set("dog", sum(dog) ? `${sum(dog)} of 165 stars` : "");
   set("king", sum(read("saveking")) ? `${sum(read("saveking"))} of 75 stars` : "");
   set("town", sum(read("freezetown")) ? `${sum(read("freezetown"))} of 36 stars` : "");
+  set("wall", sum(read("kingwall")) ? `${sum(read("kingwall"))} of 45 stars` : "");
 };
 /* the Android app has versions to choose from */
 document.getElementById("settings").hidden = location.host !== "appassets.androidplatform.net";
