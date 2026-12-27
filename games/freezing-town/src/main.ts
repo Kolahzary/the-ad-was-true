@@ -1,5 +1,5 @@
 // Freezing town: drawing and menus. The rules are in rules.ts, the nights in levels.ts, sounds in sound.ts.
-import { COAL, FIRE, HOUSES, FROZEN, GATE, RAMP, ROOM, SPOTS, STOVE, Town, TURN, WAIT, WARN, WOOD, coldAt, squeeze, type Job, type Level, type P, type Person } from "./rules";
+import { COAL, FIRE, HOUSES, FROZEN, GATE, RAMP, RING, ROOM, SPOTS, STOVE, Town, TURN, WAIT, WARN, WOOD, coldAt, squeeze, type Job, type Level, type P, type Person } from "./rules";
 import { chapters, levels, night } from "./levels";
 import { silly, turn } from "./players";
 import { C, SIGN, TAU, at, clamp, figure, flames, furnace, gate, house, lump, log, mine, oval, paint, pen, person, piles, pine, poly, rr, spot, stove, stump } from "./art";
@@ -153,13 +153,16 @@ const signs = () => {
     if (p.warm > (p.state === "rest" && game.warmAt(p) ? 0.35 : 0.75)) continue; const bw = 19 * z, by = y - (p.load ? 53 : 43) * k, low = p.warm < TURN; rr(x - bw / 2 - 1.5, by - 1.5, bw + 3, 6.5 * z, 4); g.fillStyle = low && Math.sin(time * 12) > 0 ? "#fff" : C.ink; g.fill(); if (p.warm > 0.02) { rr(x - bw / 2, by, bw * p.warm, 3.5 * z, 2); g.fillStyle = low ? "#59b7ff" : p.warm < 0.5 ? "#ffd23c" : "#ff9a2e"; g.fill(); }
   }
 };
-/** The weather of the whole night on one line, with a sun where it ends. */
+/** A little bell, for the forecast and the card that explains it. */
+const bellSign = () => { const g = pen.g; g.beginPath(); g.moveTo(-9, 7); g.quadraticCurveTo(-6, 3, -6, -3); g.quadraticCurveTo(-5, -10, 0, -10); g.quadraticCurveTo(5, -10, 6, -3); g.quadraticCurveTo(6, 3, 9, 7); g.closePath(); paint(C.gold, 1.6); oval(0, 9, 2.6, 2.4, C.goldD, 1.3); };
+/** The weather of the whole night on one line, with a bell where it is time to ring and a sun where it ends. */
 const forecast = () => {
   const g = pen.g, w = Math.min(sceneW - 16, 624), x = sceneX + (sceneW - w) / 2, y = sat + 54, h = 36, L = level, t = game.time, c = Math.round(game.cold), T = 56; rr(x, y, w, h, 12); g.fillStyle = "rgba(20,24,72,.88)"; g.fill();
   const lx = x + T, lw = w - T - 32, px = (s: number) => lx + (s / L.dawn) * lw, py = (q: number) => y + 6 + clamp((q - 8) / 40, 0, 1) * (h - 13); g.save(); rr(x, y, w, h, 12); g.clip();
   for (const s of L.storms) { const a = px(s.at), b = px(s.at + s.len), on = t >= s.at && t < s.at + s.len, soon = t < s.at && s.at - t < WARN; g.fillStyle = on ? "rgba(120,190,255,.5)" : soon && Math.sin(pen.time * 9) > 0 ? "rgba(255,70,80,.65)" : "rgba(110,160,255,.26)"; g.fillRect(a, y, b - a, h); }
   const line = () => { g.beginPath(); for (let i = 0; i <= 90; i++) { const s = (i / 90) * L.dawn; g.lineTo(px(s), py(coldAt(L, s))); } }; line(); g.lineTo(lx + lw, y + h); g.lineTo(lx, y + h); g.closePath(); g.fillStyle = "rgba(190,226,255,.28)"; g.fill(); line(); g.strokeStyle = "#dff1ff"; g.lineWidth = 2.4; g.lineJoin = "round"; g.stroke(); g.fillStyle = "rgba(14,16,52,.55)"; g.fillRect(lx, y, px(t) - lx, h); g.restore();
   for (const s of L.storms) { const m = px(s.at + s.len / 2); g.fillStyle = "#fff"; g.font = `800 12px "Baloo 2",system-ui,sans-serif`; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillText(`-${s.cold}°`, m, y + 13); }
+  for (const s of L.storms) { const m = px(s.at - RING), gone = t > s.at; g.globalAlpha = gone ? 0.35 : 1; at(m, y + h - 11, 0.62 + (!gone && !still && t > s.at - WARN ? Math.abs(Math.sin(pen.time * 6)) * 0.14 : 0), bellSign); g.globalAlpha = 1; }
   const sx = lx + lw + 13, sy = y + h / 2; g.strokeStyle = C.gold; g.lineWidth = 2.4; for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; g.beginPath(); g.moveTo(sx + Math.cos(a) * 9.500, sy + Math.sin(a) * 9.500); g.lineTo(sx + Math.cos(a) * 12.500, sy + Math.sin(a) * 12.500); g.stroke(); } oval(sx, sy, 6.500, 6.500, C.gold);
   const mx = px(Math.min(t, L.dawn)); g.fillStyle = "#ff9a2e"; g.fillRect(mx - 1.2, y + 2, 2.4, h - 4); oval(mx, py(game.cold), 5, 5, "#ff9a2e", 1.8); figure(`-${c}°`, x + T / 2, y + h / 2 + 7, 19, storm > 0.3 ? "#9fdcff" : "#fff");
 };
@@ -172,10 +175,13 @@ const iconOn = (c: HTMLCanvasElement, w: number, f: () => void) => { const g = p
 let fuelShown = "";
 const panel = () => {
   const g = game, playing = mode === "play" || mode === "ad";
-  for (const j of ["wood", "coal"] as Job[]) { const b = $(j), n = g.crew[j]; text(b.querySelector("span b")!, String(g.stock[j])); text(b.querySelector("i span")!, String(n)); b.querySelector(".more")!.classList.toggle("no", g.crew.wood + g.crew.coal >= g.people.filter((p) => p.state !== "lost" && p.state !== "frozen").length); b.querySelector(".less")!.classList.toggle("no", !n); }
+  for (const j of ["wood", "coal"] as Job[]) { const b = $(j), n = g.crew[j]; text(b.querySelector("span b")!, String(g.stock[j])); text(b.querySelector("i span")!, String(n)); text(b.querySelector("i small")!, g.home ? "in" : "out"); b.querySelector(".more")!.classList.toggle("no", g.crew.wood + g.crew.coal >= g.people.filter((p) => p.state !== "lost" && p.state !== "frozen").length); b.querySelector(".less")!.classList.toggle("no", !n); }
   const f = $("feed"), fuel = g.fuel ?? "none"; f.style.setProperty("--h", (g.heat / g.cap).toFixed(3)); f.classList.toggle("none", fuel === "none"); f.classList.toggle("low", playing && !g.outcome && fuel !== "none" && g.radius < 52); if (fuel !== fuelShown) { fuelShown = fuel; iconOn(f.querySelector("canvas")!, 46, () => at(23, 19, 1.15, () => (fuel === "coal" ? SIGN.coal() : SIGN.wood()))); }
-  const next = g.next, out = g.people.filter((p) => p.job && p.state !== "rest").length, bell = $("bell"), soon = !!next && next.in < WARN; bell.classList.toggle("home", g.home); bell.classList.toggle("now", playing && !g.outcome && ((soon && !g.home && next!.left > 4 && g.crew.wood + g.crew.coal > 0) || (g.home && !(next && next.in < 14) && g.time > stormEnd + 1)));
-  text(bell.querySelector("span")!, g.home ? (out ? "Coming home..." : "Everyone is in. Back to work?") : "Ring everyone home");
+  const next = g.next, bell = $("bell"), soon = !!next && next.in < WARN && next.left > 4, crew = g.crew.wood + g.crew.coal, ring = playing && !g.outcome && soon && !g.home && (crew > 0 || g.away.length > 0);
+  const { out, close, lost } = ring || g.home ? g.odds : { out: 0, close: 0, lost: 0 }, ice = g.people.filter((p) => p.state === "frozen" && p.with < 0 && !g.warmAt(p)).length, calm = !next || next.in >= 14; let mood = "", word1 = "Ring everyone home";
+  if (g.home) word1 = ice ? (storm > 0.3 ? `${ice} frozen out there` : `${ice} frozen. Tap ${ice === 1 ? "to help" : "them"}!`) : out ? `${out} coming home...` : calm ? "All in. Back to work?" : "All in. Stay warm";
+  else if (ring) { mood = lost ? "bad" : close ? "close" : "fine"; word1 = lost ? `Ring! ${lost} too far out` : close ? `Hurry! ${close} may freeze` : out ? "Ring now, all get home" : "Ring to keep them in"; }
+  bell.classList.toggle("home", g.home); for (const m of ["fine", "close", "bad"]) bell.classList.toggle(m, mood === m); bell.classList.toggle("now", ring || (playing && !g.outcome && g.home && !ice && calm && g.time > stormEnd + 1)); text(bell.querySelector("span")!, word1);
   const s = Math.floor(g.time); if (s === lastSecond) return; lastSecond = s; const wEl = $("warn"); let word = ""; if (next && !g.outcome) { if (next.in > 0 && next.in <= WARN) word = `Storm in ${Math.ceil(next.in)}`; else if (next.in <= 0) word = `Storm: ${Math.ceil(next.left)} s left`; } if (!word && !g.outcome && L_left() <= 12) word = `Dawn in ${Math.ceil(L_left())}`; text(wEl, word); wEl.classList.toggle("on", !!next && next.in <= 0 && !!word || word.startsWith("Dawn"));
   text($("count"), `${many(g.alive, "person", "people")}, save ${level.need}`); const stars = starRow(g.alive + g.coming >= level.stars[0] ? 3 : g.alive + g.coming >= level.stars[1] ? 2 : 1); if ($("now").innerHTML !== stars) $("now").innerHTML = stars;
 };
@@ -207,8 +213,8 @@ const label = (id: string) => { const c = chapters.findIndex((k) => k.levels.som
 const NEW: Record<string, [() => void, string]> = {
   feed: [() => { flames([{ x: 32, y: 48, h: 40, seed: 1 }]); at(32, 50, 0.95, () => SIGN.wood()); }, "Feed puts wood on the fire. A bigger fire warms a bigger circle, and burns faster too."],
   crew: [() => person(30, 58, 1.35, { coat: 0, load: "wood" }), "Plus sends someone out for wood. Everyone who works gets colder out there."],
-  bell: [() => at(32, 32, 1.9, () => { const g = pen.g; g.beginPath(); g.moveTo(-9, 7); g.quadraticCurveTo(-6, 3, -6, -3); g.quadraticCurveTo(-5, -10, 0, -10); g.quadraticCurveTo(5, -10, 6, -3); g.quadraticCurveTo(6, 3, 9, 7); g.closePath(); paint(C.gold, 1.6); oval(0, 9, 2.6, 2.4, C.goldD, 1.3); }), "The bell calls everyone home. Ring it before the storm. Ring again to send them back to work."],
-  sky: [() => { const g = pen.g; rr(5, 16, 54, 32, 7); g.fillStyle = "#1c2050"; g.fill(); g.strokeStyle = "#dff1ff"; g.lineWidth = 3; g.beginPath(); g.moveTo(9, 24); g.lineTo(20, 24); g.lineTo(24, 41); g.lineTo(33, 41); g.lineTo(37, 24); g.lineTo(44, 24); g.stroke(); oval(51, 32, 4.500, 4.500, C.gold); }, "The line at the top is tonight's weather. Each dip is a storm. Hold out until the sun."],
+  bell: [() => at(32, 32, 1.9, bellSign), "The bell calls everyone home. Ring it before the storm. Ring again to send them back to work."],
+  sky: [() => { const g = pen.g; rr(5, 16, 54, 32, 7); g.fillStyle = "#1c2050"; g.fill(); g.strokeStyle = "#dff1ff"; g.lineWidth = 3; g.beginPath(); g.moveTo(9, 24); g.lineTo(20, 24); g.lineTo(24, 41); g.lineTo(33, 41); g.lineTo(37, 24); g.lineTo(44, 24); g.stroke(); oval(51, 32, 4.500, 4.500, C.gold); }, "The line at the top is tonight's weather. Each dip is a storm, and the bell in front of it is when to ring. Hold out until the sun."],
   help: [() => person(32, 58, 1.25, { coat: 4, ice: 1 }), "People who get too cold freeze. Tap them, and someone carries them to the fire. The red ring is the time left."],
   gate: [() => { person(22, 57, 1.15, { coat: 6, warm: 0.4, lamp: true }); person(46, 57, 1.15, { coat: 8, warm: 0.4, face: -1 }); }, "Strangers will knock at the gate. They can work, but they need a warm place too."],
   house: [() => at(32, 56, 0.86, () => house(0, 0, 1, 3, 0.3, true)), `Tap a sign to build there. A house keeps ${ROOM} people warm through a storm, even far from the fire.`],
