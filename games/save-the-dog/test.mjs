@@ -8,6 +8,8 @@ process.chdir(import.meta.dirname);
 // node test.mjs             everything, shared out over half the cores; recounts the first 60 random lines of each level
 // node test.mjs the-lot     one level by name, all 500 random lines recounted
 // node test.mjs count       counts all 500 lines of every level again and writes src/odds.json (a minute or two)
+/* Processors round the last digit differently, and that can tip a line that only just holds: 1 of the 1800 on GitHub's x64 machines against an Arm Mac. */
+const SLACK = 1;
 const ALL = 500, FEW = 60, [what, share, shares] = process.argv.slice(2);
 if (!share && (!what || what === "count")) {
   const n = Math.max(1, Math.min(8, availableParallelism() >> 1)), won = {}, first = {};
@@ -72,6 +74,6 @@ for (const [i, id] of ids.entries()) {
   /* a second line can land one step earlier or later, so only levels with one line must match moment for moment */
   const same = runs.every((r) => r.won && r.stars === 3 && r.ink === runs[0].ink && (lines.length > 1 || r.log === runs[0].log));
   const n = only ? ALL : FEW, again = saved(level, randomLines(level, n)), claimed = only ? odds.won[id] : odds.first[id];
-  check(at?.won && at.stars === 3 && same && odds.of === ALL && again === claimed, id.padEnd(20), "solution", at?.won ? at.stars + " stars" : at?.reason, "| by finger", runs.map((r) => (r.won ? r.stars : r.reason)).join(" "), same ? "same at every frame rate" : "DIFFERS", `| random lines ${again} of ${n}, counted before ${claimed}`);
+  check(at?.won && at.stars === 3 && same && odds.of === ALL && Math.abs(again - claimed) <= SLACK, id.padEnd(20), "solution", at?.won ? at.stars + " stars" : at?.reason, "| by finger", runs.map((r) => (r.won ? r.stars : r.reason)).join(" "), same ? "same at every frame rate" : "DIFFERS", `| random lines ${again} of ${n}, counted before ${claimed}`);
 }
 process.exit(bad ? 1 : 0);

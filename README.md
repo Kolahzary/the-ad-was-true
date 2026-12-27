@@ -69,7 +69,7 @@ Pages. A failing test keeps the old site up.
 - **Hold the path:** simulated players (`games/hold-the-path/bots.mjs`) play every map. A sensible one has to win; standing
   still, only fighting, or only building mines and walls has to lose. `node bots.mjs 8` there prints the full comparison.
 - **Save the dog:** plays every level's solution, also drawn like a finger at four frame rates, and recounts the first 60 of
-  the 500 random lines behind each level's odds. `node games/save-the-dog/test.mjs the-lot` recounts all 500 of one level.
+  the 500 random lines behind each level's odds (one line of difference is allowed: processors round differently). `node games/save-the-dog/test.mjs the-lot` recounts all 500 of one level.
   After a change to the rules or levels, `node test.mjs count` in its folder counts them all again. Needs Planck 1.5.1 too.
 - **Save the king:** checks every step of the board against a second, separately written version, plays the same moves at
   five frame rates, and lets simulated players play every level: the right colour must win, random matches much less.
