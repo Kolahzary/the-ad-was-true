@@ -28,7 +28,7 @@ export interface Person { id: number; x: number; y: number; warm: number; state:
 export type Happening = { e: "fed"; what: Job } | { e: "full" } | { e: "empty" } | { e: "firedead" } | { e: "got"; what: Job; n: number; at: P } | { e: "chop"; what: Job; at: P } | { e: "cold"; id: number } | { e: "froze"; id: number } | { e: "thawed"; id: number } | { e: "lost"; id: number } | { e: "help"; id: number } | { e: "built"; kind: PadKind; at: P } | { e: "knock"; n: number } | { e: "came"; n: number } | { e: "went"; asked: boolean } | { e: "bell"; home: boolean } | { e: "warn"; cold: number } | { e: "storm"; on: boolean } | { e: "bare" } | { e: "end"; won: boolean };
 
 export const HEAT: Record<Job, number> = { wood: 11, coal: 26 }, LOAD: Record<Job, number> = { wood: 2, coal: 2 }, WORK: Record<Job, number> = { wood: 5, coal: 5 };
-export const RAMP = 3, WARN = 10, SPEED = 40, REACH = 20, READY = 0.85, TURN = 0.3, /** seconds a frozen person can wait for help at 20 below; half as long at 40 below */ FROZEN = 18, THAW = 2.5, ROOM = 3, SHELTER = 0.13, WAIT = 15, STOVE = 66, CAP = 100;
+export const RAMP = 3, WARN = 10, SPEED = 40, REACH = 20, READY = 0.85, TURN = 0.3, /** seconds a frozen person can wait for help at 20 below; half as long at 40 below */ FROZEN = 18, THAW = 2.5, ROOM = 3, SHELTER = 0.13, WAIT = 15, /** warmth left at the fire that still counts as a close call */ CLOSE = 0.2, /** seconds before a storm when even those furthest out still have time to walk home */ RING = 6, STOVE = 66, CAP = 100;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const far = (a: P, b: P) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
 export const random = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -71,6 +71,19 @@ export class Town {
   stoveAt(j: Job) { return this.pads.some((p) => p.kind === "stove" && p.at === j && p.level > 0); }
   /** Is this place warm now? */
   warmAt(p: P) { const c = this.cold; return far(p, FIRE) <= this.radius || this.pads.some((q) => q.kind === "stove" && q.level > 0 && far(p, q) <= STOVE * squeeze(c)); }
+
+  /** Out in the cold, and the bell would call them home (or they are already on their way). */
+  get away() { return this.people.filter((p) => p.state === "out" || p.state === "work" || p.state === "back"); }
+  /** How warm someone outside will be when they reach the fire, if they turn round now and the fire stays as big as it is. Zero: they freeze on the way. */
+  arrives(p: Person) {
+    const step = 0.1; let x = p.x, y = p.y, w = p.warm; const slow = p.load ? 0.92 : 1;
+    for (let t = this.time; t < this.time + 60; t += step) {
+      const dx = FIRE.x - x, dy = FIRE.y - y, d = Math.sqrt(dx * dx + dy * dy), c = coldAt(this.level, t); if (d <= 57) break; const go = Math.min(d, SPEED * wade(c) * slow * step); x += (dx / d) * go; y += (dy / d) * go;
+      const warm = d <= reach(this.heat, c) || this.pads.some((q) => q.kind === "stove" && q.level > 0 && far({ x, y }, q) <= STOVE * squeeze(c)); w = warm ? Math.min(1, w + 0.14 * step) : w - chill(c) * step; if (w <= 0) return 0;
+    } return w;
+  }
+  /** If the bell rings now: how many are outside, how many of them only just make it, and how many do not. */
+  get odds() { const all = this.away.map((p) => this.arrives(p)); return { out: all.length, close: all.filter((w) => w > 0 && w < CLOSE).length, lost: all.filter((w) => w <= 0).length }; }
 
   /* ---------- what the player can do ---------- */
   feed() {
