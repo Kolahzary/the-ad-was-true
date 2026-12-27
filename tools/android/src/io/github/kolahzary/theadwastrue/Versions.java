@@ -14,8 +14,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -128,21 +131,26 @@ final class Versions {
     saved.edit().putString("found", good.toString()).apply();
   }
 
-  /** Never goes back a version, and a release that was refused is not fetched again unless the player asks. */
+  /** Takes the newest release that works in this app. Never goes back a version, and a release that was refused is not fetched again unless the player asks. */
   private synchronized void newest(boolean asked) throws IOException, JSONException {
-    String best = built;
-    for (int i = 0; i < found.length(); i++) { String v = found.getJSONObject(i).getString("v"); if (compare(v, best) > 0) best = v; }
-    if (compare(best, playing) <= 0 || !asked && best.equals(saved.getString("refused", ""))) return;
-    try { take(best); } catch (Refused e) { saved.edit().putString("refused", best).apply(); throw e; }
+    List<String> newer = new ArrayList<>(); Refused why = null;
+    for (int i = 0; i < found.length(); i++) { String v = found.getJSONObject(i).getString("v"); if (compare(v, built) > 0 && compare(v, playing) > 0) newer.add(v); }
+    newer.sort((a, b) -> compare(b, a));
+    for (String v : newer) {
+      Set<String> no = new HashSet<>(saved.getStringSet("no", Collections.emptySet()));
+      if (!asked && (!auto() || no.contains(v))) continue;
+      try { take(v, asked); return; } catch (Refused e) { no.add(v); saved.edit().putStringSet("no", no).apply(); if (why == null) why = e; }
+    }
+    if (why != null) throw why;
   }
 
   /** A version picked by hand stays: automatic updates go off. */
   private synchronized void use(String v) throws IOException, JSONException {
-    take(v);
+    take(v, true);
     saved.edit().putBoolean("auto", false).apply();
   }
 
-  private void take(String v) throws IOException, JSONException {
+  private void take(String v, boolean asked) throws IOException, JSONException {
     synchronized (swap) {
       if (v.equals(built)) { next.delete(); now.delete(); zip = null; playing = built; return; }
       if (v.equals(playing)) { next.delete(); return; }
@@ -153,7 +161,8 @@ final class Versions {
       try {
         try (OutputStream o = new FileOutputStream(part)) { load(r.getString("url"), o, MOST); }
         inspect(v);
-        synchronized (swap) { if (!part.renameTo(next)) throw new IOException("rename"); }
+        /* updates may have been switched off during the download */
+        synchronized (swap) { if ((asked || auto()) && !part.renameTo(next)) throw new IOException("rename"); }
       } finally { part.delete(); }
       return;
     }

@@ -28,7 +28,8 @@ jobs:
         id: version
         run: |
           version=$(sed -nE 's/.*android:versionName="([^"]+)".*/\1/p' tools/android/AndroidManifest.xml)
-          [ -n "$version" ] || { echo "::error::No versionName in tools/android/AndroidManifest.xml"; exit 1; }
+          # the app compares versions as numbers, see Versions.java
+          [[ "$version" =~ ^[0-9]{1,4}(\.[0-9]{1,4}){1,3}$ ]] || { echo "::error::versionName in tools/android/AndroidManifest.xml has to look like 1.6, not \"$version\""; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::The tag is $GITHUB_REF_NAME but versionName in tools/android/AndroidManifest.xml is $version"; exit 1
           fi
