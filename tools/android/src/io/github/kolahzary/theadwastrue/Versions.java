@@ -92,7 +92,7 @@ final class Versions {
     long t = System.currentTimeMillis(), last = saved.getLong("checked", 0);
     if (!auto() || t - tried < RETRY && t >= tried || t - last < EVERY && t >= last) return;
     tried = t;
-    new Thread(() -> { try { refresh(); newest(false); } catch (IOException | JSONException e) { /* next time */ } }, "versions").start();
+    new Thread(() -> { try { refresh(); newest(false); saved.edit().putLong("checked", System.currentTimeMillis()).apply(); } catch (IOException | JSONException e) { /* next time */ } }, "versions").start();
   }
 
   /** The settings page talks to the app through these addresses. Not on the main thread. */
@@ -125,7 +125,7 @@ final class Versions {
       }
     }
     found = good;
-    saved.edit().putString("found", good.toString()).putLong("checked", System.currentTimeMillis()).apply();
+    saved.edit().putString("found", good.toString()).apply();
   }
 
   /** Never goes back a version, and a release that was refused is not fetched again unless the player asks. */
@@ -194,10 +194,14 @@ final class Versions {
   static int compare(String a, String b) {
     String[] x = a.split("\\."), y = b.split("\\.");
     for (int i = 0; i < Math.max(x.length, y.length); i++) {
-      int d = Integer.compare(i < x.length ? Integer.parseInt(x[i]) : 0, i < y.length ? Integer.parseInt(y[i]) : 0);
+      int d = Integer.compare(number(x, i), number(y, i));
       if (d != 0) return d;
     }
     return 0;
+  }
+
+  private static int number(String[] parts, int i) {
+    try { return i < parts.length ? Integer.parseInt(parts[i]) : 0; } catch (NumberFormatException e) { return 0; }
   }
 
   private static final class Refused extends IOException { Refused(String why) { super(why); } }

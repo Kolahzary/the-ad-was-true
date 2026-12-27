@@ -9,7 +9,7 @@
 :root{--ink:#23123b;--sun:#ffc928;--paper:#fff6df;--red:#a3123a}
 *{box-sizing:border-box}
 body{margin:0;background:var(--sun);color:var(--ink);font:600 17px/1.4 "Baloo 2",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
-main{max-width:620px;margin:auto;padding:calc(28px + env(safe-area-inset-top,0px)) 16px 40px}
+main{max-width:620px;margin:auto;padding:calc(28px + env(safe-area-inset-top,0px)) 16px 110px}
 h1,h2{font:400 44px/1 "Luckiest Guy","Arial Black",sans-serif;margin:0 0 20px}h2{font-size:26px;margin:28px 0 10px}
 p{margin:0 0 12px}a{color:inherit}
 .box{background:var(--paper);border:4px solid var(--ink);border-radius:20px;overflow:hidden}
@@ -22,7 +22,7 @@ label span,.v span{flex:1}small{display:block;font-size:15px;font-weight:600}
 b{font-weight:800}.v b{font-size:19px}.v .on{color:var(--red);font-weight:800;flex:none}
 button:disabled{opacity:1}[aria-busy=true] button:not(.now),[aria-busy=true] input{opacity:.5}
 :focus-visible{outline:4px solid #d3122f;outline-offset:-4px}
-#say{min-height:24px;margin:14px 2px 0;font-weight:800}
+#say{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:588px;margin:auto;padding:14px 18px;border-radius:16px;background:var(--ink);color:#fff;font-weight:800}#say:empty{display:none}
 .back{display:inline-flex;align-items:center;min-height:48px;font-weight:800;margin-top:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>

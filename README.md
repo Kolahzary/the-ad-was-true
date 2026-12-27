@@ -44,7 +44,8 @@ Panic opens with a short fake ad that goes wrong, then the player gets the same 
 ## Android app
 
 `pnpm app` needs the Android SDK (build tools 36.0.0, platform 36) and a JDK, no Gradle. The app is a little over 1 MB and works
-offline. It uses the internet for one thing: getting other versions of the games, see below. The games themselves can't go online.
+offline. It uses the internet for one thing: getting other versions of the games, see below. The games themselves can't
+load or send anything over the web (WebRTC is the one thing Android offers no switch for; no game uses it).
 
 - **Adding a game:** put it in `games/`, add a tile to `site/index.html`, give the page a `window.goBack()`, and name it in
   `tools/android/release-notes.md`.
