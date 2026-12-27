@@ -6,7 +6,7 @@ Our own code is MIT (`LICENSE`). It stands on other people's open source work:
 | --- | --- | --- | --- |
 | Pull the pin | Rules, physics set-up, 30 levels, hints and counted odds (`vendor/actual-gameplay/`) | [BaesTheorem/actual-gameplay](https://github.com/BaesTheorem/actual-gameplay) at `43d499d`, © 2026 Alex Hedtke | MIT, `vendor/actual-gameplay/LICENSE` |
 | Number tower | Rules, 32 levels, solver, counted odds and the daily tower (`vendor/actual-gameplay/`: `sim/tower*`, `tower-levels/`, `tower-odds.json`) | The same project and commit | MIT, the same file |
-| Save the dog | Rules, 30 levels and hints, with the changes below (`vendor/actual-gameplay/`: `sim/savedog*`, `dog-levels/`) | The same project and commit | MIT, the same file |
+| Save the dog | Rules, the first 30 levels and their hints, with the changes below (`vendor/actual-gameplay/`: `sim/savedog*`, `dog-levels/`) | The same project and commit | MIT, the same file |
 | Pull the pin, Save the dog | 2D physics | [Planck.js](https://github.com/piqnt/planck.js) 1.5.1, © Erin Catto, Ali Shakiba | MIT |
 | Army and gates, Hold the path | 3D drawing | [Three.js](https://github.com/mrdoob/three.js) r160, © 2010-2023 three.js authors | MIT |
 | All | Fonts: Luckiest Guy; Baloo 2, Bowlby One, Lilita One, Nunito | [Fontsource](https://fontsource.org) 6.0.0 copies of the Google Fonts | Apache 2.0; SIL OFL 1.1 |
@@ -18,7 +18,12 @@ Changed in the copied files of Save the dog:
 - The hero has our own names: `dog` and `pup` in the levels, `dog_…` for its moods in the rules, and the same in comments.
 - `sim/savedog.ts`, `split()`: a line that burns in two could get a zero-length end, which the physics turned into a big
   invisible box. Those ends are now dropped.
+- `sim/savedog.ts` and `sim/savedog/stroke.ts`: `emit`, `fieldCountdown`, `ground()`, `handle()` and `win()` can be used by a
+  subclass, and the ink in the pot can grow. Nothing in the copied levels plays differently.
 - The odds are our own count: 500 random lines per level (`games/save-the-dog/src/odds.json`), made with the project's recipe.
+
+Chapters 7 to 11 of Save the dog (`games/save-the-dog/levels/`), its wind, walking dogs, planks, honey, timed walls and later
+ink (`src/rules.ts`) and its page of the day (`src/daily.ts`) are our own.
 
 `pnpm build` puts every licence text on the credits page (`credits.html`), also inside the app.
 
