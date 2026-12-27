@@ -1,0 +1,6 @@
+{
+  "name": "picnic-panic",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node ../../tools/page.mjs games/picnic-panic", "test": "node ../../tools/page.mjs games/picnic-panic --check" }
+}

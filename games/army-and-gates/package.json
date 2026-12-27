@@ -1,0 +1,6 @@
+{
+  "name": "army-and-gates",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node ../../tools/page.mjs games/army-and-gates", "test": "node ../../tools/page.mjs games/army-and-gates --check" }
+}

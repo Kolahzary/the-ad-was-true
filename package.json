@@ -1,0 +1,11 @@
+{
+  "name": "the-ad-was-true",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "pnpm -r run build && node -e \"require('node:fs').cpSync('site','dist',{recursive:true})\"",
+    "test": "pnpm -r run test",
+    "serve": "python3 -m http.server 8930 --bind 127.0.0.1 --directory dist"
+  }
+}

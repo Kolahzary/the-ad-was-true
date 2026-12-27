@@ -1,0 +1,71 @@
+package lab.home.game;
+
+import android.app.Activity;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+/** Full-screen WebView around the game in assets/index.html. */
+public class Main extends Activity {
+  private WebView web;
+
+  @Override protected void onCreate(Bundle state) {
+    super.onCreate(state);
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    if (Build.VERSION.SDK_INT >= 28) {
+      WindowManager.LayoutParams p = getWindow().getAttributes();
+      p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+      getWindow().setAttributes(p);
+    }
+    web = new WebView(this);
+    web.setBackgroundColor(getColor(R.color.behind));
+    web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    web.setHapticFeedbackEnabled(false);
+    web.setOnLongClickListener(v -> true);
+    WebSettings s = web.getSettings();
+    s.setJavaScriptEnabled(true);
+    s.setDomStorageEnabled(true);
+    s.setTextZoom(100);
+    s.setSupportZoom(false);
+    web.setWebViewClient(new WebViewClient() {
+      // The game has no links: never leave its own page.
+      @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+    });
+    setContentView(web);
+    web.loadUrl("file:///android_asset/index.html");
+  }
+
+  private void hideBars() {
+    if (Build.VERSION.SDK_INT >= 30) {
+      getWindow().setDecorFitsSystemWindows(false);
+      WindowInsetsController c = getWindow().getInsetsController();
+      if (c != null) {
+        c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        c.hide(WindowInsets.Type.systemBars());
+      }
+    } else {
+      getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+          | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+          | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+          | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+  }
+
+  @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); }
+  @Override protected void onPause() { web.onPause(); super.onPause(); }
+  @Override protected void onResume() { super.onResume(); web.onResume(); }
+  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+
+  /** Back pauses the game; back again on any menu leaves the app (it stays in recents). */
+  @Override public void onBackPressed() {
+    web.evaluateJavascript(getString(R.string.back_js),
+        r -> { if (!"0".equals(r)) moveTaskToBack(true); });
+  }
+}

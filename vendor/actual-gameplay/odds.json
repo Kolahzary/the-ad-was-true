@@ -1,0 +1,122 @@
+{
+ "the-door": {
+  "win": 0.5,
+  "detail": "1 of 2 pull orders win"
+ },
+ "the-floor": {
+  "win": 0.333333,
+  "detail": "1 of 3 pull orders win"
+ },
+ "the-dam": {
+  "win": 0.166667,
+  "detail": "1 of 5 pull orders win"
+ },
+ "the-stack": {
+  "win": 0.083333,
+  "detail": "1 of 14 pull orders win"
+ },
+ "down-and-out": {
+  "win": 0.05,
+  "detail": "1 of 28 pull orders win"
+ },
+ "knock-first": {
+  "win": 0.166667,
+  "detail": "1 of 5 pull orders win"
+ },
+ "the-moat": {
+  "win": 0.083333,
+  "detail": "1 of 19 pull orders win"
+ },
+ "down-the-drain": {
+  "win": 0.05,
+  "detail": "1 of 19 pull orders win"
+ },
+ "one-at-a-time": {
+  "win": 0.041667,
+  "detail": "1 of 9 pull orders win"
+ },
+ "bait": {
+  "win": 0.016667,
+  "detail": "1 of 52 pull orders win"
+ },
+ "rocks-fall": {
+  "win": 0.166667,
+  "detail": "1 of 5 pull orders win"
+ },
+ "stand-clear": {
+  "win": 0.083333,
+  "detail": "1 of 10 pull orders win"
+ },
+ "which-rock": {
+  "win": 0.05,
+  "detail": "1 of 80 pull orders win"
+ },
+ "doorstop": {
+  "win": 0.041667,
+  "detail": "1 of 24 pull orders win"
+ },
+ "clear-the-road": {
+  "win": 0.016667,
+  "detail": "1 of 108 pull orders win"
+ },
+ "short-fuse": {
+  "win": 0.25,
+  "detail": "1 of 9 pull orders win"
+ },
+ "wet-powder": {
+  "win": 0.166667,
+  "detail": "1 of 5 pull orders win"
+ },
+ "two-birds": {
+  "win": 0.125,
+  "detail": "2 of 18 pull orders win"
+ },
+ "missing-link": {
+  "win": 0.083333,
+  "detail": "1 of 54 pull orders win"
+ },
+ "fire-in-the-hole": {
+  "win": 0.041667,
+  "detail": "1 of 24 pull orders win"
+ },
+ "one-tap": {
+  "win": 0.333333,
+  "detail": "1 of 3 pull orders win"
+ },
+ "doorman": {
+  "win": 0.25,
+  "detail": "1 of 9 pull orders win"
+ },
+ "two-colours": {
+  "win": 0.166667,
+  "detail": "1 of 5 pull orders win"
+ },
+ "counterweight": {
+  "win": 0.083333,
+  "detail": "1 of 7 pull orders win"
+ },
+ "after-you": {
+  "win": 0.041667,
+  "detail": "1 of 24 pull orders win"
+ },
+ "bad-air": {
+  "win": 0.333333,
+  "detail": "1 of 3 pull orders win"
+ },
+ "updraught": {
+  "win": 0.166667,
+  "detail": "1 of 7 pull orders win"
+ },
+ "one-breath": {
+  "win": 0.083333,
+  "detail": "1 of 10 pull orders win"
+ },
+ "last-one-down": {
+  "win": 0.041667,
+  "detail": "1 of 12 pull orders win"
+ },
+ "the-works": {
+  "win": 0.025,
+  "detail": "2 of 60 pull orders win"
+ }
+}

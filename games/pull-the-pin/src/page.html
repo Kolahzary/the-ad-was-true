@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pull the pin</title>
+<meta name="description" content="Pull the pin is a physics puzzle that really plays like the fake mobile ads: pull golden pins in the right order so water puts out lava, boulders flatten goblins, and the little hero reaches the gem or his cat. It opens with a parody ad that pulls the wrong pin, then hands over 30 levels in six chapters, each showing the true share of random pull orders that win.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#23123b;--gold:#ffc928;--goldd:#d98a0b;--cream:#fff6df;--plum:#432a63;--night:#141a3c}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;overflow:hidden;background:linear-gradient(#141a3c,#33306e) fixed;color:var(--ink);font:600 16px/1.35 "Baloo 2",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;border:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:4px solid #36d6c3;outline-offset:2px}
+h1,h2{font-family:"Luckiest Guy","Arial Black",sans-serif;font-weight:400;margin:0;line-height:1.05;letter-spacing:.01em}
+[hidden]{display:none!important}
+.bar{position:fixed;left:0;right:0;max-width:600px;margin:auto;display:flex;gap:8px;align-items:center;padding:0 12px;pointer-events:none}
+.bar button{pointer-events:auto;width:46px;height:46px;border-radius:14px;background:var(--cream);box-shadow:inset 0 -4px #d9c79d;display:grid;place-items:center;flex:none}
+.bar svg,#menu .snd svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.top{top:10px}.top div{flex:1;text-align:center;color:#fff;line-height:1.15}.top b{display:block;font-size:19px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top span{font-size:14px;color:#d9d3ff}
+.bot{bottom:14px}.bot p{flex:1;margin:0;color:#fff;text-align:center;font-size:16px;line-height:1.2;text-wrap:balance}
+.snd .x{display:none}.snd.off .x{display:block}.snd.off .w{display:none}
+.go{display:block;width:100%;min-height:58px;border-radius:18px;background:var(--gold);box-shadow:inset 0 -6px var(--goldd);font:400 23px/1 "Luckiest Guy","Arial Black",sans-serif;padding:6px 0 8px}
+#card{position:fixed;left:50%;top:66px;translate:-50% 0;width:min(calc(100% - 24px),400px);background:var(--cream);border-radius:26px;padding:20px 18px 18px;text-align:center;box-shadow:inset 0 -7px #e3d1a5,0 10px 40px rgba(10,5,30,.55);animation:up .3s cubic-bezier(.3,1.5,.5,1)}
+@keyframes up{from{transform:translateY(-60px);opacity:0}}
+#card h2{font-size:28px}#card p{margin:8px 0 14px;font-size:16px;text-wrap:balance}
+.two{display:flex;gap:10px;margin-top:10px}.two button{flex:1;min-height:46px;border-radius:14px;background:#eeddb2;box-shadow:inset 0 -4px #d3bd86;font-weight:800}
+.st{display:flex;justify-content:center;gap:1px}.st svg{width:15px;height:15px;fill:#cdb985}.st svg.on{fill:#ff9d0b}.st.big{margin-bottom:6px}.st.big svg{width:58px;height:58px;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+#ad{position:fixed;inset:0;pointer-events:none;max-width:560px;margin:auto}
+#ad p{position:absolute;left:12px;top:12px;margin:0;padding:2px 10px;border-radius:8px;background:var(--cream);font-size:14px}
+#skip{position:absolute;right:12px;top:10px;min-height:44px;padding:0 16px;border-radius:14px;background:rgba(20,12,45,.85);color:#fff;font-weight:800;pointer-events:auto}
+#cap{position:absolute;left:12px;right:12px;top:78px;text-align:center;font-size:clamp(30px,9vw,44px);color:#fff;-webkit-text-stroke:9px #d3122f;paint-order:stroke fill;transform:rotate(-2deg)}
+#menu{position:fixed;inset:0;overflow:auto;touch-action:pan-y;color:#fff}
+#menu>div{max-width:560px;margin:auto;padding:26px 16px 40px}
+#menu header{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:4px 12px;align-items:start;margin-bottom:18px}
+#menu h1{font-size:clamp(46px,14vw,70px);color:var(--gold);line-height:.9}
+#menu .snd{width:46px;height:46px;border-radius:14px;background:var(--cream);display:grid;place-items:center}
+#total{margin:4px 0 0;font-size:17px;color:#d9d3ff;grid-column:1/-1}#total b{color:#fff}
+#menu .go{color:var(--ink)}
+section{margin-top:28px}section h2{font-size:23px}section p{margin:3px 0 10px;color:#d9d3ff}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.tiles button{border-radius:14px;background:var(--cream);color:var(--ink);box-shadow:inset 0 -5px #d9c79d;padding:8px 0 11px;text-align:center}
+.tiles b{display:block;font:400 21px/1.1 "Luckiest Guy","Arial Black",sans-serif}.tiles i{display:block;font-style:normal;font-size:13px;line-height:1.1;margin-top:3px;color:#7a5a24}
+.tiles button:disabled{background:#4b4580;color:#a9a2dd;box-shadow:none;cursor:default}.tiles button:disabled i{color:#a9a2dd}.tiles button:disabled .st svg{fill:#6a63a6}
+.key{margin:22px 0 0;font-size:14px;color:#d9d3ff}
+#watch{min-height:44px;text-decoration:underline;text-underline-offset:3px;font-weight:800;margin-top:10px}
+footer{margin-top:20px;font-size:13px;color:#bdb6ee}footer a{color:#fff}
+details summary{min-height:44px;display:flex;align-items:center;cursor:pointer}details pre{white-space:pre-wrap;font:13px/1.4 ui-monospace,monospace;user-select:text;-webkit-user-select:text}
+@media(prefers-reduced-motion:reduce){#card{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="A dungeon cut open, with golden pins holding back water, lava and rocks"></canvas>
+<div id="hud" hidden>
+  <div class="bar top"><button id="home" aria-label="Levels"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><div><b id="name"></b><span id="odd"></span></div><button class="snd" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path class="w" d="M17 9q3 3 0 6"/><path class="x" d="m17 9 5 6m0-6-5 6"/></svg></button></div>
+  <div class="bar bot"><button id="again" aria-label="Restart level"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v5h-5"/></svg></button><p id="tip" role="status"></p><button id="hint" aria-label="Show the next pull"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3z"/></svg></button></div>
+</div>
+<div id="ad" hidden><p>Ad (a fake one)</p><button id="skip">Skip ad</button><h2 id="cap"></h2></div>
+<div id="card" role="dialog" hidden></div>
+<div id="menu" hidden><div>
+  <header><h1>Pull the pin</h1><button class="snd" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path class="w" d="M17 9q3 3 0 6"/><path class="x" d="m17 9 5 6m0-6-5 6"/></svg></button><p id="total"></p></header>
+  <button class="go" id="go">Play</button>
+  <div id="chapters"></div>
+  <p class="key">The percentage on each level is how often pulling pins at random wins it. It was counted, not made up.</p>
+  <button id="watch">Watch the fake ad again</button>
+  <footer>Rules and levels come from <a href="https://github.com/BaesTheorem/actual-gameplay" target="_blank" rel="noopener">Actual Gameplay</a> by Alex Hedtke. Physics by <a href="https://github.com/piqnt/planck.js" target="_blank" rel="noopener">Planck.js</a>. Both are open source under the MIT licence.<details><summary>Licence texts</summary><pre>/*LICENCES*/</pre></details></footer>
+</div></div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
