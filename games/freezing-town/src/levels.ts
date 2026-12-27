@@ -11,8 +11,8 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     { id: "knock-knock", name: "Knock, knock", people: 5, need: 6, stars: [8, 7], crew: 3, wood: 6, heat: 40, cold: 13, storms: [s(34, 20, 34), s(78, 24, 36)], dawn: 108, guests: [{ at: 12, n: 1, warm: 0.55 }, { at: 58, n: 2, warm: 0.5 }], fresh: ["gate"], tip: "More hands, but also more people to keep warm." },
   ] },
   { title: "Dig in", blurb: "Wood can burn, or it can be built with.", levels: [
-    { id: "four-walls", name: "Four walls", people: 8, need: 6, stars: [8, 7], crew: 4, wood: 12, heat: 42, cold: 14, storms: [s(42, 18, 36), s(88, 26, 41)], dawn: 120, houses: 3, fresh: ["house"], tip: "Build before the storm, not in it." },
-    { id: "black-gold", name: "Black gold", people: 8, need: 6, stars: [8, 7], crew: 4, wood: 7, coal: 2, heat: 40, cold: 13, storms: [s(40, 22, 38), s(90, 28, 42)], dawn: 126, mine: true, houses: 2, fresh: ["coal"], tip: "The mine is a long way out. Start early." },
+    { id: "four-walls", name: "Four walls", people: 8, need: 6, stars: [8, 7], crew: 4, wood: 12, heat: 42, cold: 14, storms: [s(42, 18, 34), s(92, 22, 38)], dawn: 120, houses: 3, fresh: ["house"], tip: "Build before the storm, not in it." },
+    { id: "black-gold", name: "Black gold", people: 8, need: 6, stars: [8, 7], crew: 4, wood: 7, coal: 2, heat: 40, cold: 13, storms: [s(40, 22, 36), s(92, 26, 41)], dawn: 126, mine: true, houses: 2, fresh: ["coal"], tip: "The mine is a long way out. Start early." },
     { id: "warm-hands", name: "Warm hands", people: 8, need: 6, stars: [8, 7], crew: 4, wood: 8, coal: 2, heat: 42, cold: 19, storms: [s(42, 24, 40), s(94, 28, 43)], dawn: 130, mine: true, houses: 2, stoves: true, fresh: ["stove"], tip: "It is colder tonight, even without a storm." },
     { id: "bigger-fire", name: "Bigger fire", people: 9, need: 7, stars: [11, 10], crew: 4, wood: 10, coal: 2, heat: 44, cold: 16, storms: [s(42, 22, 39), s(94, 30, 43)], dawn: 132, mine: true, houses: 2, stoves: true, bigger: 2, guests: [{ at: 66, n: 2, warm: 0.5 }], fresh: ["furnace"] },
   ] },
