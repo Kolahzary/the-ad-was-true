@@ -19,8 +19,8 @@ if (!share && (!what || what === "count")) {
   console.log(failed ? "save-the-dog: FAILED" : what === "count" ? "save-the-dog: src/odds.json is new" : "save-the-dog: every level is right"); process.exit(failed ? 1 : 0);
 }
 const tmp = `node_modules/.cache/dog-${process.pid}.mjs`;
-await build({ stdin: { contents: `export * from "../../vendor/actual-gameplay/sim/savedog"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad";`, resolveDir: "." }, nodePaths: ["node_modules"], bundle: true, format: "esm", platform: "node", outfile: tmp });
-const { AD_LINE, DogSim, Loop, playOut } = await import("./" + tmp); rmSync(tmp);
+await build({ stdin: { contents: `export * from "../../vendor/actual-gameplay/sim/savedog"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`, resolveDir: "." }, nodePaths: ["node_modules"], bundle: true, format: "esm", platform: "node", outfile: tmp });
+const { AD_LINE, DogSim, Loop, fallen, playOut, struck } = await import("./" + tmp); rmSync(tmp);
 const { chapters, levels } = JSON.parse(readFileSync("src/levels.gen.json", "utf8")), odds = what === "count" ? null : JSON.parse(readFileSync("src/odds.json", "utf8"));
 const vec = (line) => line.map(([x, y]) => ({ x, y }));
 
@@ -63,6 +63,13 @@ if (what === "count") { for (const [i, id] of ids.entries()) if (i % shares === 
 if (share === "0") {
   check(ids.length === 30 && Object.keys(levels).length === 30 && ids.every((id) => levels[id]?.id === id), "30 levels, all in a chapter");
   const ad = drawn(levels[ids[0]], [AD_LINE], RATES[60]); check(ad.reason?.startsWith("The bees got"), "fake ad:", ad.reason ?? "SURVIVED");
+  /* with several pups, the one drawn as hurt is the one the rules name */
+  let losses = 0, wrong = 0; const who = new Set();
+  for (const level of ids.map((id) => levels[id]).filter((l) => l.dogs.length > 1)) for (const line of [null, ...randomLines(level, 25)]) {
+    let hit = null; const sim = new DogSim(level, (c) => { if (c.type === "fx") hit ??= struck(sim.dogs, c.name, c.x, c.y); }); if (line) sim.commit(vec(line)); for (let i = 0; i < 3000 && !sim.finished; i++) sim.frame();
+    const o = sim.outcome; if (!o || o.won) continue; hit ??= fallen(sim.dogs); const named = sim.dogs.filter((d) => o.reason.toLowerCase().includes(d.id.toLowerCase())); if (named.length !== 1) continue; losses++; who.add(level.id + named[0].id); if (named[0] !== hit) wrong++;
+  }
+  check(losses > 20 && who.size > 2 && !wrong, "the pup that was hit is the one that looks it:", losses, "losses,", wrong, "wrong");
   /* fire burns a hole in this line and makes two pieces of it. They must fall on; a piece with a zero-length end once got a big invisible box and jumped up */
   const sim = new DogSim(levels.hearth); sim.commit(vec([[184, 253], [210, 199], [266, 181], [293, 127]])); let pieces = 0, up = 0;
   for (let i = 0, last = 999; i < 60; i++) { sim.frame(); const top = Math.max(...sim.strokes.flatMap((s) => s.world.map((q) => q.y))); up = Math.max(up, top - last); last = top; pieces = Math.max(pieces, sim.strokes.length); }

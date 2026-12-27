@@ -7,6 +7,7 @@ import type { Vec } from "../../../vendor/actual-gameplay/sim/sk";
 import { C, TAU, bee, bomb, boulder, clamp, dog, figure, flame, hand, hive, ink, oval, paint, pen, poly, ring, rr, saw, spot, type Mood } from "./art";
 import { hum, mute, play, quiet, sound, wake } from "./sound";
 import { Loop } from "./loop";
+import { fallen, struck } from "./hurt";
 import { AD_LINE } from "./ad";
 import counted from "./odds.json";
 import data from "./levels.gen.json";
@@ -23,6 +24,8 @@ let sim: DogSim, loop: Loop, level: DogLevel, id = ORDER[0], mode: "menu" | "pla
 let hinted = false, shake = 0, overAt = 0, adT = 0, tipT = 0, lastCount = 0, inkFlash = 0, finger: number | null = null, tip0 = "", penInk = 0, penLoud = 0;
 /** What happened to the lines, to explain a loss: what took them, and whether the bees were ever shut out. */
 let lost = "", shutOut = false;
+/** The one it happened to. The others are only frightened. */
+let hit: DogSim["dogs"][number] | null = null;
 interface Bit { x: number; y: number; vx: number; vy: number; g: number; r: number; c: string; t: number; life: number; shape: number }
 interface Mark { points: Vec[]; label: string; at: Vec; t: number }
 let bits: Bit[] = [], rings: { x: number; y: number; r: number; c: string; t: number }[] = [], marks: Mark[] = [], away: { x: number; y: number; vx: number; vy: number; p: number }[] = [];
@@ -94,7 +97,7 @@ const FX: Record<string, (x: number, y: number) => void> = {
   ember: (x, y) => burst(x, y, 2, [C.lava, C.lavaL], 40, -110, 2.6, 0.5), ash: (x, y) => { burst(x, y, 6, ["#8b839c", "#5b4b6b"], 40, -40, 3, 0.7); lost = "fire"; }, catch: (x, y) => { burst(x, y, 10, [C.lava, C.lavaL], 100, -120, 3.4, 0.6); lost = "fire"; }, cut: (x, y) => { burst(x, y, 18, [C.line, C.lineL, "#fff"], 230, 420, 3.6, 0.7, 2); lost = "saw"; shake = 0.5; },
 };
 const want: Record<string, number> = {};
-const cue = (c: Cue) => { if (c.type === "sound") { play(c.name); if (c.name === "win") setTimeout(() => play("woof"), 700); } else if (c.type === "fx") FX[c.name]?.(c.x, c.y); else if (c.type === "loop") want[c.name] = c.on ? c.volume : 0; };
+const cue = (c: Cue) => { if (c.type === "sound") { play(c.name); if (c.name === "win") setTimeout(() => play("woof"), 700); } else if (c.type === "fx") { FX[c.name]?.(c.x, c.y); hit ??= struck(sim?.dogs ?? [], c.name, c.x, c.y); } else if (c.type === "loop") want[c.name] = c.on ? c.volume : 0; };
 
 /* ---------- draw ---------- */
 const track = (p: Vec[], t: number): Vec => { const len = p.slice(1).map((q, i) => Math.hypot(q.x - p[i].x, q.y - p[i].y)); let d = clamp(t, 0, 1) * len.reduce((a, b) => a + b, 0); for (let i = 0; i < len.length; i++) { if (d <= len[i]) { const k = len[i] ? d / len[i] : 0; return { x: p[i].x + (p[i + 1].x - p[i].x) * k, y: p[i].y + (p[i + 1].y - p[i].y) * k }; } d -= len[i]; } return p[p.length - 1]; };
@@ -121,7 +124,7 @@ const draw = (dt: number) => {
   for (const f of sim.flames) flame(f.x + f.w / 2, Y(f.y));
   for (const r of sim.rocks) { const q = up(r.position); if (r.held) { g.strokeStyle = C.ink; g.lineWidth = 5; g.beginPath(); g.moveTo(q.x, q.y - r.radius - 20); g.lineTo(q.x, q.y - r.radius); g.stroke(); rr(q.x - 14, q.y - r.radius - 24, 28, 7, 3); paint(C.steelD); } if (r.state === "live") boulder(q.x, q.y, r.radius, -r.angle); if (r.held) ring(q.x, q.y, r.radius - 8, sim.waitLeft(r.releaseAt)); }
   for (const b of sim.bombs) { const q = up(b.position), lit = sim.released; g.setLineDash([4, 8]); g.strokeStyle = lit ? "rgba(232,52,74,.75)" : "rgba(35,18,59,.28)"; g.lineWidth = 2.5; g.beginPath(); g.arc(q.x, q.y, BLAST_RADIUS, 0, TAU); g.stroke(); g.setLineDash([]); bomb(q.x, q.y, b.radius, -b.angle, lit); ring(q.x, q.y, b.radius + 8, sim.waitLeft(b.blastAt)); }
-  const o = sim.outcome; for (const d of sim.dogs) { const q = up(d.position), m: Mood = o ? (o.won ? "happy" : "ko") : sim.released ? "scared" : "calm"; dog(q.x, q.y, d.id, m, nearBee(d.position), o && !o.won && o.reason.startsWith("The bees") ? Math.min(5, 1 + Math.floor(overAt * 5)) : 0); }
+  const o = sim.outcome; if (o && !o.won) hit ??= fallen(sim.dogs); for (const d of sim.dogs) { const q = up(d.position), m: Mood = o?.won ? "happy" : o && d === hit ? "ko" : sim.released ? "scared" : "calm"; dog(q.x, q.y, d.id, m, nearBee(d.position), o && !o.won && d === hit && o.reason.startsWith("The bees") ? Math.min(5, 1 + Math.floor(overAt * 5)) : 0); }
   if (!o?.won) for (const b of sim.bees) { const p = b.position, v = b.velocity; bee(p.x, beeY(p.y), b.facing, b.phase, clamp((-v.y / 260) * b.facing, -0.6, 0.6)); }
   for (const b of away) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy -= 260 * dt; bee(b.x + Math.sin(time * 8 + b.p) * 5, b.y, b.vx < 0 ? -1 : 1, b.p); } away = away.filter((b) => b.y > -OY / S - 40);
   /* the line under the finger, and what was refused */
@@ -152,7 +155,7 @@ const say = (t: string, secs = 0) => { $("tip").textContent = t; tipT = secs; };
 let keys = false; const focus = (q: string) => { if (keys) $(q).focus({ preventScroll: true }); };
 const hushed = () => { for (const k in want) want[k] = 0; quiet(); sound.hurry = false; };
 const load = (q: string) => {
-  if (sim && !sim.finished) sim.cancel(); hushed(); id = q; level = levels[q]; finger = null; bits = []; rings = []; marks = []; away = []; shake = overAt = inkFlash = lastCount = penLoud = 0; lost = ""; shutOut = false; gauge = ""; sim = new DogSim(level, cue); loop = new Loop(sim); size();
+  if (sim && !sim.finished) sim.cancel(); hushed(); id = q; level = levels[q]; finger = null; bits = []; rings = []; marks = []; away = []; shake = overAt = inkFlash = lastCount = penLoud = 0; lost = ""; shutOut = false; hit = null; gauge = ""; sim = new DogSim(level, cue); loop = new Loop(sim); size();
   const at = (n: number) => (1 - n / level.inkBudget) * 100 + "%"; $("t3").style.left = at(level.stars[0]); $("t2").style.left = at(level.stars[1]);
 };
 const go = (q: string, keep = false) => {
