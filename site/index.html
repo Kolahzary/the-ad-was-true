@@ -36,6 +36,7 @@ img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50%
     <li><a class="game" href="hold-the-path/index.html"><div class="pic"><img src="pictures/hold-the-path.jpg" alt="Soldiers in blue and orcs in red meet on a winding path through the snow"></div><div class="txt"><h2>Hold the path</h2><p>Pick up the coins, stand on the pads, push the orcs back up the path.</p><b id="path"></b></div></a></li>
     <li><a class="game" href="save-the-dog/index.html"><div class="pic"><img src="pictures/save-the-dog.jpg" alt="A small dog under a blue ink roof, with angry bees all around it"></div><div class="txt"><h2>Save the dog</h2><p>Draw one line. It falls, and it has to keep the bees off him. Thirty levels.</p><b id="dog"></b></div></a></li>
     <li><a class="game" href="save-the-king/index.html"><div class="pic"><img src="pictures/save-the-king.jpg" alt="A king in a nightshirt between a fire and a locked door, above a board of pieces"></div><div class="txt"><h2>Save the king</h2><p>Match the colour he needs now, before he burns, drowns or freezes.</p><b id="king"></b></div></a></li>
+    <li><a class="game" href="freezing-town/index.html"><div class="pic"><img src="pictures/freezing-town.jpg" alt="A snowy town at night around a big glowing furnace, with frozen people outside its light"></div><div class="txt"><h2>Freezing town</h2><p>Feed the fire, fetch wood, and be home before the storm.</p><b id="town"></b></div></a></li>
   </ul>
   <h2 class="own">Not from an ad</h2>
   <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -56,6 +57,7 @@ const show = () => {
   set("path", path ? `${path} of 15 stars` : "");
   const dog = read("savedog"); set("dog", sum(dog) ? `${sum(dog)} of 90 stars` : "");
   set("king", sum(read("saveking")) ? `${sum(read("saveking"))} of 75 stars` : "");
+  set("town", sum(read("freezetown")) ? `${sum(read("freezetown"))} of 36 stars` : "");
 };
 /* the Android app has versions to choose from */
 document.getElementById("settings").hidden = location.host !== "appassets.androidplatform.net";
