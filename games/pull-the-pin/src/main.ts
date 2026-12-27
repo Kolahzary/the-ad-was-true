@@ -83,7 +83,8 @@ const Y = (y: number) => roof + 21 - y;
 let S = 1, OX = 0, OY = 0, dpr = 1, back: HTMLCanvasElement | null = null;
 const size = () => {
   dpr = Math.min(devicePixelRatio || 1, 2.5); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
-  VH = roof + 21 - 40; S = Math.min(innerWidth / 402, (innerHeight - 66 - 78) / VH, 1.7); OX = (innerWidth - 402 * S) / 2; OY = 62 + Math.max(0, (innerHeight - 140 - VH * S) / 2); back = null;
+  VH = roof + 21 - 40; const sat = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sat")) || 0, H = innerHeight - sat;
+  S = Math.min(innerWidth / 402, (H - 66 - 78) / VH, 1.7); OX = (innerWidth - 402 * S) / 2; OY = sat + 62 + Math.max(0, (H - 140 - VH * S) / 2); back = null;
 };
 const rr = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { c.beginPath(); c.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); };
 const poly = (c: CanvasRenderingContext2D, p: number[][]) => { c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
@@ -317,5 +318,7 @@ const start = async () => {
   await Promise.race([Promise.all([document.fonts.load("20px 'Luckiest Guy'"), document.fonts.load("800 16px 'Baloo 2'")]).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
   size(); sound(); load(ORDER[0]); if (save.seen) menu(); else startAd(); requestAnimationFrame(frame);
 };
+/* Back button of the Android app: true if the game used it */
+Object.assign(window, { goBack: () => { if (mode === "menu" || mode === "ad") return false; menu(); return true; } });
 Object.assign(window, { pin: { get sim() { return sim; }, get mode() { return mode; }, get save() { return save; }, go, menu, tick, hint, startAd, ORDER, levels, view: () => ({ OX, OY, S, roof }) } });
 start();

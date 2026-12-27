@@ -6,10 +6,12 @@ Our own code is MIT (`LICENSE`). It stands on other people's open source work:
 | --- | --- | --- | --- |
 | Pull the pin | Rules, physics set-up, 30 levels, hints and counted odds (`vendor/actual-gameplay/`) | [BaesTheorem/actual-gameplay](https://github.com/BaesTheorem/actual-gameplay) at `43d499d`, © 2026 Alex Hedtke | MIT, `vendor/actual-gameplay/LICENSE` |
 | Pull the pin | 2D physics | [Planck.js](https://github.com/piqnt/planck.js) 1.5.1, © Erin Catto, Ali Shakiba | MIT |
-| Army and gates | 3D drawing, loaded from jsDelivr | [Three.js](https://github.com/mrdoob/three.js) r160, © 2010-2023 three.js authors | MIT |
-| All | Fonts, loaded from Google Fonts: Luckiest Guy; Baloo 2, Bowlby One, Lilita One, Nunito | Google Fonts | Apache 2.0; SIL OFL 1.1 |
+| Army and gates | 3D drawing | [Three.js](https://github.com/mrdoob/three.js) r160, © 2010-2023 three.js authors | MIT |
+| All | Fonts: Luckiest Guy; Baloo 2, Bowlby One, Lilita One, Nunito | [Fontsource](https://fontsource.org) 6.0.0 copies of the Google Fonts | Apache 2.0; SIL OFL 1.1 |
 
 The drawing, characters, sound, music, menus and fake ads are our own.
+
+`pnpm build` puts every licence text on the credits page (`credits.html`), also inside the app.
 
 ## Rules for reusing code
 

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>Army and gates</title>
 <meta name="description" content="Army and gates is a 3D arcade game that really plays like the fake mobile ads: slide a squad of blue soldiers along a bridge, shoot number gates from minus to plus, choose between times two and plus thirty, break crates for better guns, and beat a giant boss at the end. It opens with a parody ad played badly, then hands over control. Ten levels with perks, then endless levels.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@800;900&display=swap">
 <style>
-:root{color-scheme:light;--ink:#10243f;--blue:#1f6dff;--blued:#1449b8;--red:#ee3b2b;--gold:#ffcf1f;--sea:#19b3c6}
+:root{--sat:env(safe-area-inset-top,0px);color-scheme:light;--ink:#10243f;--blue:#1f6dff;--blued:#1449b8;--red:#ee3b2b;--gold:#ffcf1f;--sea:#19b3c6}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;overflow:hidden;background:var(--sea);color:var(--ink);font:800 16px/1.35 Nunito,system-ui,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -16,7 +16,7 @@ button{font:inherit;color:inherit;border:0;padding:0;background:none;cursor:poin
 button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 h1,h2,b,.n{font-family:"Bowlby One","Arial Black",Nunito,sans-serif;font-weight:400;margin:0;line-height:1.08}
 #hud{position:fixed;inset:0;max-width:560px;margin:auto;pointer-events:none}
-#top{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:8px;align-items:center}
+#top{position:absolute;left:12px;right:12px;top:calc(12px + var(--sat));display:flex;gap:8px;align-items:center}
 #top button{pointer-events:auto;width:44px;height:44px;border-radius:13px;background:#fff;box-shadow:inset 0 -4px #c9d8ea;display:grid;place-items:center;flex:none}
 #top svg{width:22px;height:22px}
 #bar{flex:1;height:44px;border-radius:13px;background:var(--ink);color:#fff;padding:7px 12px 0;font-size:14px;line-height:1}
@@ -32,10 +32,10 @@ h1,h2,b,.n{font-family:"Bowlby One","Arial Black",Nunito,sans-serif;font-weight:
 @keyframes pop{0%{translate:-50% -50%;scale:.4}18%{scale:1.2}30%{scale:1}75%{opacity:1}100%{translate:-50% -190%;opacity:0}}
 #tip{position:absolute;left:16px;right:16px;bottom:9%;text-align:center;font:400 22px/1.15 "Bowlby One","Arial Black",sans-serif;color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}
 #ad{position:fixed;inset:0;max-width:560px;margin:auto;pointer-events:none}
-#ad h2{position:absolute;left:12px;right:12px;top:72px;text-align:center;font-size:clamp(28px,8.5vw,42px);color:var(--gold);-webkit-text-stroke:9px #000;paint-order:stroke fill;transform:rotate(-3deg)}
+#ad h2{position:absolute;left:12px;right:12px;top:calc(72px + var(--sat));text-align:center;font-size:clamp(28px,8.5vw,42px);color:var(--gold);-webkit-text-stroke:9px #000;paint-order:stroke fill;transform:rotate(-3deg)}
 #ad #hand{position:fixed;left:0;top:0;width:74px;height:74px}
-#ad button{position:absolute;right:12px;top:12px;min-height:44px;padding:0 16px;border-radius:13px;background:rgba(16,36,63,.8);color:#fff;pointer-events:auto}
-#ad p{position:absolute;left:12px;top:12px;margin:0;padding:3px 9px;border-radius:7px;background:#fff;font-size:14px}
+#ad button{position:absolute;right:12px;top:calc(12px + var(--sat));min-height:44px;padding:0 16px;border-radius:13px;background:rgba(16,36,63,.8);color:#fff;pointer-events:auto}
+#ad p{position:absolute;left:12px;top:calc(12px + var(--sat));margin:0;padding:3px 9px;border-radius:7px;background:#fff;font-size:14px}
 #modal{position:fixed;inset:0;display:grid;place-items:center;padding:16px;overflow:auto;background:rgba(9,32,58,.55);touch-action:auto}
 #modal>div{width:min(100%,400px);text-align:center;background:#fff;border-radius:24px;padding:24px 18px 20px;box-shadow:inset 0 -8px #cfdded,0 14px 0 rgba(9,32,58,.35);animation:in .28s cubic-bezier(.3,1.6,.5,1)}
 @keyframes in{from{transform:scale(.75)}}
@@ -355,6 +355,8 @@ const start=async d=>{if(!T){document.body.insertAdjacentHTML('beforeend','<p st
   Object.assign(m4,{e:new T.Euler,q:new T.Quaternion,p:new T.Vector3,s:new T.Vector3,m:new T.Matrix4,c:new T.Color});fx=(k,...a)=>FX[k]?.(...a);
   if(save.lv>1){newRun(save.lv,{...save.perks});V.mode='boot';yourTurn()}else startAd();requestAnimationFrame(frame)};
 window.army={get G(){return G},get save(){return save},set save(v){save=v},V,TUNE,PERKS,step,newRun,makeLevel,setFx:f=>{const o=fx;fx=f;return o},play,render,hud,startAd,RW};
+/* Back button of the Android app: true if the game used it */
+window.goBack=()=>{if(V.mode!='play'||G.over)return false;pause();return true};
 start({});
 }
 </script>

@@ -6,7 +6,26 @@ settings:
 
 importers:
 
-  .: {}
+  .:
+    devDependencies:
+      '@fontsource/baloo-2':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/bowlby-one':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/lilita-one':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/luckiest-guy':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource/nunito':
+        specifier: 6.0.0
+        version: 6.0.0
+      three:
+        specifier: 0.160.0
+        version: 0.160.0
 
   games/army-and-gates: {}
 
@@ -180,6 +199,21 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@fontsource/baloo-2@6.0.0':
+    resolution: {integrity: sha512-BsisErqBi4Ah0mVmNY7tbhATLhdz9L2TLUJWfJfOyIHqMrD7vQAV+2gMRXnuqF3lxNbA0/ntRjH2XFXu8BNrsg==}
+
+  '@fontsource/bowlby-one@6.0.0':
+    resolution: {integrity: sha512-b2YradOi35PuU6VoJPz9/eIT8M58xsAdjL5fAC3+ZCT6Tio87gTF8OXjyJiRwN+jx6zFAIgGOReM/bM/HEEKxA==}
+
+  '@fontsource/lilita-one@6.0.0':
+    resolution: {integrity: sha512-L7qmkmDPrnTnUnUywuVdlF8emNbTy4zqe6W6uSCwz9SS5VHQ60hvq8ZA0eQIHxOTx+Ed+QbMslcdlc5w6qQfXA==}
+
+  '@fontsource/luckiest-guy@6.0.0':
+    resolution: {integrity: sha512-olh0rI9a3a8wj31EuFEUEKYKzq8alD4mmkUGGM4XDUX4ezcDlymMu0Eg2nYlQtFZI1+Ur2RmwnwJlkBC8p35Hw==}
+
+  '@fontsource/nunito@6.0.0':
+    resolution: {integrity: sha512-vGan0V7Bano5Y2F2/E/y7PVx509Mst2ab6KVZlI15v29nPk6tfEHGqwtH6Vhse+s74hiDOVsG0JY7SpiXm0XqQ==}
+
   esbuild@0.25.12:
     resolution: {integrity: sha512-bbPBYYrtZbkt6Os6FiTLCTFxvq4tt3JKall1vRwshA3fdVztsLAatFaZobhkBC8/BrPetoa0oksYoKXoG4ryJg==}
     engines: {node: '>=18'}
@@ -194,6 +228,9 @@ packages:
   stage-js@1.0.2:
     resolution: {integrity: sha512-EWTRBYlg7Qv9wGUao99/PfRe3KaiQqWmgSvTOXvaWnu1Jk/q/vV8yJVu6bi/3EqDZeMVnCPAjheba6OFc5k1GQ==}
     engines: {node: '>=24.0'}
+
+  three@0.160.0:
+    resolution: {integrity: sha512-DLU8lc0zNIPkM7rH5/e1Ks1Z8tWCGRq6g8mPowdDJpw1CFBJMU7UoJjC6PefXW7z//SSl0b2+GCw14LB+uDhng==}
 
 snapshots:
 
@@ -275,6 +312,16 @@ snapshots:
   '@esbuild/win32-x64@0.25.12':
     optional: true
 
+  '@fontsource/baloo-2@6.0.0': {}
+
+  '@fontsource/bowlby-one@6.0.0': {}
+
+  '@fontsource/lilita-one@6.0.0': {}
+
+  '@fontsource/luckiest-guy@6.0.0': {}
+
+  '@fontsource/nunito@6.0.0': {}
+
   esbuild@0.25.12:
     optionalDependencies:
       '@esbuild/aix-ppc64': 0.25.12
@@ -309,3 +356,5 @@ snapshots:
       stage-js: 1.0.2
 
   stage-js@1.0.2: {}
+
+  three@0.160.0: {}

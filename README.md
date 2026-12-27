@@ -17,6 +17,7 @@ pnpm install
 pnpm build    # every game, plus the start page, into dist/
 pnpm serve    # http://127.0.0.1:8930
 pnpm test
+pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 ```
 
 ## Layout
@@ -24,13 +25,29 @@ pnpm test
 | Path | What |
 | --- | --- |
 | `games/<name>/` | One folder per game. `pnpm build` in it writes `dist/<name>/index.html`, a single page |
-| `site/` | Start page that lists the games |
+| `site/` | Start page that lists the games and how far you got, and the credits page. Also the app's first screen |
 | `vendor/` | Other people's code with its licence, never edited here (see `CREDITS.md`) |
-| `tools/page.mjs` | Checks and copies games that are one hand-written page |
-| `tools/android/build.sh <name>` | Turns a built game into `dist/<name>.apk`, signed with the local test key |
+| `tools/lib.mjs` | Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
+| `tools/page.mjs` | Checks and builds games that are one hand-written page |
+| `tools/android/` | The app: one full-screen WebView around `dist/` |
 
 Each game uses what suits it, as long as it builds to one HTML page. Army and gates and Pull the
 pin open with a short fake ad that goes wrong, then the player gets the same game for real.
+
+## Android app
+
+`pnpm app` needs the Android SDK (build tools 36.0.0, platform 36) and a JDK, no Gradle. The app is under 1 MB, works
+offline and has no internet permission.
+
+- **Adding a game:** put it in `games/`, add a tile to `site/index.html`, and give the page a `window.goBack()`.
+- **Back button:** the app calls `goBack()`. It returns `true` if the game used it (paused, or went to its own menu),
+  otherwise the app goes to the start page, and from there out.
+- **Saving:** games save in `localStorage`, all under one address, so each needs its own key names.
+- **Camera cutout:** keep buttons below `env(safe-area-inset-top)`.
+- **Signing:** the local Android test key, fine for trying it out. A store needs a real key, kept outside this repo. An app
+  signed with another key can't update this one; it has to be uninstalled first, which deletes the progress.
+
+Raise `versionCode` in `tools/android/AndroidManifest.xml` for every build you share.
 
 ## Tests
 
@@ -41,7 +58,7 @@ pin open with a short fake ad that goes wrong, then the player gets the same gam
 
 ## Next
 
-- One Android app with all the games: the start page becomes its first screen. Needs Three.js and the fonts inside
-  the app (they load from the internet now), and a Back button that works in every game.
+- Put the start page on GitHub Pages (`dist/` is ready to serve as it is).
+- A real signing key and a GitHub Release with the APK, before sharing the app.
 - Number tower and Save the dog, on the same open source project as Pull the pin, with our own art.
 - Pull out shared sound, menu and fake-ad code once a fourth game shows what really repeats.
