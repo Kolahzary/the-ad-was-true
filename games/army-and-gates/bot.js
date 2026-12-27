@@ -9,10 +9,11 @@ window.BOT=(kind,lv,perks={},rs=1,tries=0)=>{const a=army,K={idle:{},poor:{miss:
       else if(g&&g.k=='gate'){const pair=near.filter(e=>e.k=='gate'&&Math.abs(e.y-g.y)<1);if(pair.length>1){let w=pair.reduce((p,q)=>val(p,G.n)>=val(q,G.n)?p:q);if(!pick.has(g.id))pick.set(g.id,rr()<K.miss);if(pick.get(g.id))w=pair.find(q=>q!=w);tx=w.s*1.6;if(en.length&&g.y>10)tx=ex}
         else{const threat=en.some(e=>e.y<(kind=='good'?15:10));tx=threat?ex:g.s*1.7;if(g.y<5)tx=(g.v>0?1:-1)*g.s*1.7}}
       else if(g&&g.k=='crate'){const threat=en.some(e=>e.y<(kind=='good'?13:8));tx=threat?ex:g.x;if(g.y<4)tx=-g.x}
+      else if(g&&g.k=='pick'){if(!pick.has('gun'))pick.set('gun',rr()<.5?3:4);const p=near.find(e=>e.k=='pick'&&e.kind==pick.get('gun'));tx=en.some(e=>e.y<6)?ex:p.s*1.6;if(g.y<6)tx=p.s*1.6}
       else if(g&&g.k=='saw'){tx=g.y<9?(Math.sin((G.t+g.y/6.5)*g.sp+g.ph)>0?-1.9:1.9):ex}
       else if(en.length)tx=ex;G.tx=tx+(rr()-.5)*(kind=='poor'?1.2:kind=='casual'?.6:.1)}
     a.step(1/60)}
-  return{over:G.over||'time',n:G.n,par:Math.round(G.L.par),t:Math.round(G.t),at:G.boss?'boss'+Math.round(G.boss.hp/G.boss.max*100):Math.round(G.d/G.L.len*100)+'%',w:G.w}};
+  return{over:G.over||'time',n:G.n,par:Math.round(G.L.par),t:Math.round(G.t),at:G.boss?'boss'+Math.round(G.boss.hp/G.boss.max*100):Math.round(G.d/G.L.len*100)+'%',w:G.w,kind:G.w>2?G.kind:0}};
 /* A campaign: retry a level until won, take a random perk after it. */
 window.RUN=(kind,rs=1,top=10)=>{let perks={},out=[],tot=0;const rr=()=>(rs=rs*48271%2147483647)/2147483647;for(let lv=1;lv<=top;lv++){let k=0,r;do{r=BOT(kind,lv,{...perks},(rr()*1e9|0)+1,k);k++;tot+=r.t}while(r.over!='win'&&k<8);out.push((r.over=='win'?'':'FAIL')+k+':'+r.n+'/'+r.par+(r.over=='win'?'':r.at));if(r.over!='win')break;const p=army.PERKS.filter(p=>(perks[p.id]||0)<p.max);const c=p[rr()*p.length|0];perks[c.id]=(perks[c.id]||0)+1}return kind+' '+out.join('  ')+'  '+Math.round(tot/60)+'min'};
 window.BOTS=(top=10,n=2)=>{const f=army.setFx(()=>{});army.V.mode='paused';const o=[];for(const k of['poor','casual','good'])for(let i=1;i<=n;i++)o.push(RUN(k,i*911,top));army.setFx(f);return o.join('\n')};
@@ -22,7 +23,7 @@ window.TABLE=(n=8,top=12)=>{const f=army.setFx(()=>{});army.V.mode='paused';let 
 window.THINK=()=>{const a=army;{const G=a.G;if(!G||G.over)return;const near=G.ents.filter(e=>!e.used&&e.y>0).sort((p,q)=>p.y-q.y),g=near[0],en=G.en.filter(e=>e.y<18&&e.y>0),ex=en.length?en.reduce((s,e)=>s+e.x,0)/en.length:0,val=g=>g.op=='+'?g.v:g.op=='-'?-g.v:g.op=='x'?G.n*(g.v-1):-G.n/2;let tx=ex;
   if(G.boss){tx=G.boss.x;for(const s of G.boss.tele)if(Math.abs(s.x-G.x)<1.3+G.r*.6)tx=s.x>0?s.x-2.9:s.x+2.9}
   else if(g&&g.k=='gate'){const pr=near.filter(e=>e.k=='gate'&&Math.abs(e.y-g.y)<1);tx=pr.length>1?pr.reduce((p,q)=>val(p)>=val(q)?p:q).s*1.6:en.length&&en.some(e=>e.y<12)?ex:g.s*1.7;if(pr.length<2&&g.y<5)tx=(g.v>0?1:-1)*g.s*1.7}
-  else if(g&&g.k=='crate'){tx=en.some(e=>e.y<11)?ex:g.x;if(g.y<4)tx=-g.x}else if(g&&g.k=='saw')tx=Math.sin((G.t+g.y/6.5)*g.sp+g.ph)>0?-1.9:1.9;G.tx=tx}};
+  else if(g&&g.k=='crate'){tx=en.some(e=>e.y<11)?ex:g.x;if(g.y<4)tx=-g.x}else if(g&&g.k=='pick')tx=near.find(e=>e.k=='pick'&&e.kind==(window.PICK||4)).s*1.6;else if(g&&g.k=='saw')tx=Math.sin((G.t+g.y/6.5)*g.sp+g.ph)>0?-1.9:1.9;G.tx=tx}};
 
 /* advance the visible game by s seconds, or until cond(G) */
 window.ADV=(s,cond)=>{const a=army;for(let i=0;i<s*60;i++){if(!a.G.over){if(i%4==0)THINK();a.step(1/60)}a.render(1/60);if(cond&&cond(a.G))break}a.hud();const G=a.G;return[G.lv,'n'+G.n,'d'+Math.round(G.d)+'/'+G.L.len,G.over,'en'+G.en.length,G.boss&&Math.round(G.boss.hp)].join(' ')};

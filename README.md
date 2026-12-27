@@ -136,7 +136,7 @@ Pages. A failing test keeps the old site up.
 - **Save the king:** checks every step of the board against a second, separately written version, plays the same moves at
   five frame rates, and lets simulated players play every level: the right colour must win, random matches much less.
   `node test.mjs table` in its folder prints how often each kind of player wins, for balancing.
-- **Army and gates:** checks what the laser and the minigun are good at, and lets the simulated players in `bot.js` play 14
+- **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.
 - **Picnic Panic:** `pnpm test` only checks that the scripts parse. `bot.js` holds simulated players for balancing: load it
@@ -145,4 +145,7 @@ Pages. A failing test keeps the old site up.
 ## Next
 
 - Make the release key and the first GitHub Release (see Releases), before sharing the app.
+- F-Droid takes apps that have been developed in public for at least six months or already have users, so not before the
+  middle of 2027. It builds the app itself. Needs then: version tags and `fastlane/metadata/android/en-US` with
+  descriptions and screenshots.
 - Pull the pin and Number tower repeat the same sound, menu and particle code. Move it to a shared file.
