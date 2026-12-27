@@ -232,7 +232,7 @@ const starRow = (n: number) => [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" cl
 const open = (q: string) => ORDER.indexOf(q) <= ORDER.filter((k) => save.done[k]).length + 2;
 const menu = () => {
   mode = "menu"; show("hud", false); show("card", false); show("ad", false); show("menu", true); const got = Object.values(save.done).reduce((a, b) => a + b, 0), next = ORDER.find((q) => !save.done[q] && open(q)) ?? ORDER[0];
-  $("total").innerHTML = `<b>${got}</b> of ${ORDER.length * 3} stars`; $("go").textContent = got ? `Play ${label(next)}` : "Play"; $("go").onclick = () => go(next); const n = save.day === date() ? save.dayStars : 0; $("dayn").textContent = n ? `${n} of 3 stars` : "Not played yet"; $("dayn").textContent = n ? `${n} of 3 stars` : "New every day";
+  $("total").innerHTML = `<b>${got}</b> of ${ORDER.length * 3} stars`; $("go").textContent = got ? `Play ${label(next)}` : "Play"; $("go").onclick = () => go(next); const n = save.day === date() ? save.dayStars : 0; $("dayn").textContent = n ? `${n} of 3 stars` : "New every day";
   $("chapters").innerHTML = chapters.map((c, i) => `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((q) => `<button data-id="${q}" ${open(q) ? "" : "disabled"} aria-label="Level ${label(q)}, ${levels[q].name}, ${save.done[q] ?? 0} stars"><b>${label(q)}</b><span class="st">${starRow(save.done[q] ?? 0)}</span><i>${pct(odds[q])}</i></button>`).join("")}</div></section>`).join("");
 };
 $("chapters").onclick = (e) => { const b = (e.target as HTMLElement).closest("button"); if (b && !b.disabled) go(b.dataset.id!); }; $("day").onclick = goDay;
