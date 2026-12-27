@@ -74,8 +74,11 @@ Pages. A failing test keeps the old site up.
 - **Save the king:** checks every step of the board against a second, separately written version, plays the same moves at
   five frame rates, and lets simulated players play every level: the right colour must win, random matches much less.
   `node test.mjs table` in its folder prints how often each kind of player wins, for balancing.
-- **Picnic Panic, Army and gates:** `pnpm test` only checks that the scripts parse. `bot.js` in each folder holds
-  simulated players for balancing: load it in the open page, then run `SWEEP()` or `BOTS()` in the console.
+- **Army and gates:** checks what the laser and the minigun are good at, and lets the simulated players in `bot.js` play 14
+  levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
+  prints who wins how often, with which gun.
+- **Picnic Panic:** `pnpm test` only checks that the scripts parse. `bot.js` holds simulated players for balancing: load it
+  in the open page, then run `SWEEP()` in the console.
 
 ## Next
 
