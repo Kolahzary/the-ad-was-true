@@ -1,0 +1,102 @@
+{
+  "id": "two-cliffs",
+  "name": "Two cliffs",
+  "hint": "Two of them, one on each cliff. A roof over one leaves the other to the bees.",
+  "inkBudget": 480,
+  "stars": [
+    380,
+    462
+  ],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 140,
+      "h": 166,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 262,
+      "y": 34,
+      "w": 140,
+      "h": 166,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 140,
+      "y": 34,
+      "w": 122,
+      "h": 40,
+      "kind": "lava"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 110,
+      "y": 218
+    },
+    {
+      "id": "pup",
+      "x": 292,
+      "y": 218
+    }
+  ],
+  "hives": [
+    {
+      "x": 40,
+      "y": 660,
+      "count": 8,
+      "interval": 0.15,
+      "delay": 1.5
+    },
+    {
+      "x": 362,
+      "y": 660,
+      "count": 8,
+      "interval": 0.15,
+      "delay": 1.5
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [
+            72,
+            204
+          ],
+          [
+            76,
+            240
+          ],
+          [
+            110,
+            256
+          ],
+          [
+            201,
+            264
+          ],
+          [
+            292,
+            256
+          ],
+          [
+            326,
+            240
+          ],
+          [
+            330,
+            204
+          ]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

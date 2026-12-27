@@ -11,6 +11,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/pull-the-pin.jpg" width="150" alt=""> | [Pull the pin](games/pull-the-pin) | Pull pins in the right order: water, lava, goblins, 30 levels |
 | <img src="site/pictures/number-tower.jpg" width="150" alt=""> | [Number tower](games/number-tower) | Beat smaller numbers to grow, 32 towers and a new one every day |
 | <img src="site/pictures/hold-the-path.jpg" width="150" alt=""> | [Hold the path](games/hold-the-path) | Run around the battle, collect coins, pay for buildings, push the orcs back, 5 islands |
+| <img src="site/pictures/save-the-dog.jpg" width="150" alt=""> | [Save the dog](games/save-the-dog) | Draw one line that falls and keeps the bees off him, 30 levels |
 
 ## Run it
 
@@ -30,7 +31,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | --- | --- |
 | `games/<name>/` | One folder per game. `pnpm build` in it adds it to `dist/<name>/`, one page that shares `dist/lib` with the others |
 | `site/` | Start page that lists the games and how far you got, and the credits page. Also the app's first screen |
-| `vendor/` | Other people's code with its licence, never edited here (see `CREDITS.md`) |
+| `vendor/` | Other people's code with its licence. The few changes are listed in `CREDITS.md` |
 | `tools/lib.mjs` | Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
 | `tools/page.mjs` | Checks and builds games that are one hand-written page |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
@@ -66,11 +67,13 @@ Pages. A failing test keeps the old site up.
   separately written version of the rules.
 - **Hold the path:** simulated players (`games/hold-the-path/bots.mjs`) play every map. A sensible one has to win; standing
   still, only fighting, or only building mines and walls has to lose. `node bots.mjs 8` there prints the full comparison.
+- **Save the dog:** plays every level's solution, also drawn like a finger at four frame rates, and recounts the first 60 of
+  the 500 random lines behind each level's odds. `node games/save-the-dog/test.mjs the-lot` recounts all 500 of one level.
+  After a change to the rules or levels, `node test.mjs count` in its folder counts them all again. Needs Planck 1.5.1 too.
 - **Picnic Panic, Army and gates:** `pnpm test` only checks that the scripts parse. `bot.js` in each folder holds
   simulated players for balancing: load it in the open page, then run `SWEEP()` or `BOTS()` in the console.
 
 ## Next
 
 - A real signing key and a GitHub Release with the APK, before sharing the app.
-- Save the dog, on the same open source project as Pull the pin and Number tower, with our own art.
 - Pull the pin and Number tower repeat the same sound, menu and particle code. Move it to a shared file.

@@ -1,0 +1,88 @@
+{
+  "id": "between-the-blades",
+  "name": "Between the blades",
+  "hint": "Two blades at his feet and two posts beyond them. Nothing that touches a blade survives.",
+  "inkBudget": 300,
+  "stars": [
+    241,
+    294
+  ],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 107,
+      "y": 74,
+      "w": 14,
+      "h": 114,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 281,
+      "y": 74,
+      "w": 14,
+      "h": 114,
+      "skin": "stone"
+    }
+  ],
+  "saws": [
+    {
+      "x": 151,
+      "y": 96,
+      "r": 22
+    },
+    {
+      "x": 251,
+      "y": 96,
+      "r": 22
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 40,
+      "y": 660,
+      "count": 7,
+      "interval": 0.15,
+      "delay": 1.3
+    },
+    {
+      "x": 362,
+      "y": 660,
+      "count": 7,
+      "interval": 0.15,
+      "delay": 1.3
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [
+            96,
+            200
+          ],
+          [
+            306,
+            200
+          ]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}
