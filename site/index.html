@@ -19,7 +19,7 @@ a.game{display:grid;height:100%;grid-template-rows:auto 1fr;border-radius:24px;o
 a.game:hover img{transform:scale(1.03)}a:focus-visible{outline:4px solid #d3122f;outline-offset:3px}
 .pic{overflow:hidden;border-bottom:4px solid var(--ink)}
 img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 45%;transition:transform .25s}
-.txt{padding:16px 18px 18px;display:flex;flex-direction:column}.txt b{margin-top:auto;padding-top:8px;font-weight:800;color:#a3123a}.txt b:empty{display:none}footer{margin-top:28px;font-size:15px}footer a{color:inherit;display:inline-block;padding:10px 0}h2{font-size:28px}.txt p{margin:6px 0 0}
+.txt{padding:16px 18px 18px;display:flex;flex-direction:column}.txt b{margin-top:auto;padding-top:8px;font-weight:800;color:#a3123a}.txt b:empty{display:none}footer{margin-top:28px;font-size:15px}footer a{color:inherit;display:inline-block;padding:10px 18px 10px 0}footer a[hidden]{display:none}h2{font-size:28px}.txt p{margin:6px 0 0}
 @media(max-width:600px){a.game{grid-template:none;grid-template-columns:38% 1fr}.pic{border-bottom:0;border-right:4px solid var(--ink)}img{height:100%;aspect-ratio:auto;min-height:150px}h2{font-size:24px}.txt{padding:14px}.txt p{font-size:16px;line-height:1.3}}
 @media(prefers-reduced-motion:reduce){img{transition:none}}
 </style>
@@ -37,7 +37,7 @@ img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50%
     <li><a class="game" href="save-the-dog/index.html"><div class="pic"><img src="pictures/save-the-dog.jpg" alt="A small dog under a blue ink roof, with angry bees all around it"></div><div class="txt"><h2>Save the dog</h2><p>Draw one line. It falls, and it has to keep the bees off him. Thirty levels.</p><b id="dog"></b></div></a></li>
     <li><a class="game" href="save-the-king/index.html"><div class="pic"><img src="pictures/save-the-king.jpg" alt="A king in a nightshirt between a fire and a locked door, above a board of pieces"></div><div class="txt"><h2>Save the king</h2><p>Match the colour he needs now, before he burns, drowns or freezes.</p><b id="king"></b></div></a></li>
   </ul>
-  <footer><a href="credits.html">Credits and licences</a></footer>
+  <footer><a id="settings" href="settings.html" hidden>Settings</a> <a href="credits.html">Credits and licences</a></footer>
 </main>
 <script>
 /* how far you got, read from what each game saved in this browser */
@@ -52,6 +52,8 @@ const show = () => {
   const dog = read("savedog"); set("dog", sum(dog) ? `${sum(dog)} of 90 stars` : "");
   set("king", sum(read("saveking")) ? `${sum(read("saveking"))} of 75 stars` : "");
 };
+/* the Android app has versions to choose from */
+document.getElementById("settings").hidden = location.host !== "appassets.androidplatform.net";
 show(); addEventListener("pageshow", show);
 </script>
 </body>

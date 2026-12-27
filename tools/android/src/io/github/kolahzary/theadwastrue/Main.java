@@ -17,13 +17,18 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
-/** Full-screen WebView around the start page and the games in assets/. */
+/** Full-screen WebView around the start page and the games in assets/, or in a newer version: see Versions. */
 public class Main extends Activity {
   /** A host reserved for files inside an app. Nothing is fetched from it: see shouldInterceptRequest. */
   private static final String HOST = "appassets.androidplatform.net", HOME = "https://" + HOST + "/index.html";
   private WebView web;
+  private Versions versions;
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
@@ -33,6 +38,7 @@ public class Main extends Activity {
       p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
       getWindow().setAttributes(p);
     }
+    versions = new Versions(this);
     web = new WebView(this);
     web.setBackgroundColor(getColor(R.color.sun));
     web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -45,8 +51,12 @@ public class Main extends Activity {
     s.setAllowContentAccess(false);
     s.setTextZoom(100);
     s.setSupportZoom(false);
+    s.setBlockNetworkLoads(true); // only Versions.java goes online, never a page
     web.setWebViewClient(new WebViewClient() {
-      @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return asset(r.getUrl()); }
+      @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+        if (r.isForMainFrame() && HOME.equals(r.getUrl().toString())) versions.turn();
+        return answer(r.getUrl());
+      }
 
       /** Our own pages open here, the credit links open in the browser, and only when tapped. */
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -62,14 +72,25 @@ public class Main extends Activity {
     web.loadUrl(HOME);
   }
 
-  /** The file in assets/ for one of our addresses; "not found" for anything else, so nothing reaches the network. */
-  private WebResourceResponse asset(Uri u) {
+  /** The file for one of our addresses, from the chosen version; "not found" for anything else, so no page reaches the network. */
+  private WebResourceResponse answer(Uri u) {
     String p = u.getPath() == null ? "/" : u.getPath();
     String f = p.substring(1) + (p.endsWith("/") ? "index.html" : "");
     if (HOST.equals(u.getHost())) {
-      try { return new WebResourceResponse(type(f), f.endsWith(".woff2") || f.endsWith(".jpg") ? null : "utf-8", getAssets().open(f)); } catch (IOException e) { /* below */ }
+      if (f.startsWith("app/")) return ok("application/json", new ByteArrayInputStream(versions.answer(f.substring(4), String.valueOf(u.getQueryParameter("v"))).getBytes(StandardCharsets.UTF_8)));
+      try {
+        /* the settings always come from the app itself, so there is a way back from every version */
+        InputStream in = versions.downloaded() && !f.equals("settings.html") ? versions.file(f) : getAssets().open(f);
+        if (in != null) return ok(type(f), in);
+      } catch (IOException e) { /* below */ }
     }
     return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+  }
+
+  private static WebResourceResponse ok(String type, InputStream in) {
+    Map<String, String> h = new HashMap<>();
+    h.put("Cache-Control", "no-cache"); h.put("Content-Security-Policy", "connect-src 'self'");
+    return new WebResourceResponse(type, type.startsWith("text/") || type.endsWith("/json") ? "utf-8" : null, 200, "OK", h, in);
   }
 
   private static String type(String f) {
@@ -99,7 +120,7 @@ public class Main extends Activity {
 
   @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); }
   @Override protected void onPause() { web.onPause(); super.onPause(); }
-  @Override protected void onResume() { super.onResume(); web.onResume(); }
+  @Override protected void onResume() { super.onResume(); web.onResume(); versions.check(); if (versions.waiting() && HOME.equals(web.getUrl())) web.loadUrl(HOME); }
   @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
   /** Back goes to the game first (window.goBack: pause, or its own menu), then to the start page, then out of the app. */

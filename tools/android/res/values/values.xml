@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">The ad was true</string>
+  <string name="releases">https://api.github.com/repos/Kolahzary/the-ad-was-true/releases?per_page=100</string>
   <color name="sun">#FFC928</color>
   <style name="Game" parent="@android:style/Theme.Material.Light.NoActionBar">
     <item name="android:windowBackground">@color/sun</item>

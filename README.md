@@ -35,6 +35,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `vendor/` | Other people's code with its licence. The few changes are listed in `CREDITS.md` |
 | `tools/lib.mjs` | Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
 | `tools/page.mjs` | Checks and builds games that are one hand-written page |
+| `shared/` | Code that more than one game uses, so far Pull the pin and Number tower |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
 
 Each game uses what suits it, as long as it builds to one page. Every game but Picnic
@@ -42,11 +43,19 @@ Panic opens with a short fake ad that goes wrong, then the player gets the same 
 
 ## Android app
 
-`pnpm app` needs the Android SDK (build tools 36.0.0, platform 36) and a JDK, no Gradle. The app is a little over 1 MB, works
-offline and has no internet permission.
+`pnpm app` needs the Android SDK (build tools 36.0.0, platform 36) and a JDK, no Gradle. The app is a little over 1 MB and works
+offline. It uses the internet for one thing: getting other versions of the games, see below. The games themselves can't go online.
 
 - **Adding a game:** put it in `games/`, add a tile to `site/index.html`, give the page a `window.goBack()`, and name it in
   `tools/android/release-notes.md`.
+- **Versions:** the app looks at GitHub Releases at most every six hours. If there is a newer release it downloads its APK and
+  plays the games in it from the next time the start page opens. The APK is not installed, and it is only used if it is
+  signed with the same key as the app and says `shell` 1 in its manifest. Settings (from the start page) has the switch for
+  this and a list of all releases from 1.6 on, so keep old releases on GitHub. Without internet everything keeps working.
+  Changes to the app itself (`tools/android/src`) still need a normal install. If new games need such a change, raise `shell` in
+  the manifest and in `Versions.java`: older apps then leave that release alone and say why. The code is `Versions.java` and
+  `assets/settings.html`.
+- **Saving across versions:** players can go back a version, so a game must be able to open saves from a newer one.
 - **Back button:** the app calls `goBack()`. It returns `true` if the game used it (paused, or went to its own menu),
   otherwise the app goes to the start page, and from there out.
 - **Saving:** games save in `localStorage`, all under one address, so each needs its own key names.
@@ -148,4 +157,5 @@ Pages. A failing test keeps the old site up.
 - F-Droid takes apps that have been developed in public for at least six months or already have users, so not before the
   middle of 2027. It builds the app itself. Needs then: version tags and `fastlane/metadata/android/en-US` with
   descriptions and screenshots.
-- Pull the pin and Number tower repeat the same sound, menu and particle code. Move it to a shared file.
+- Google Play: needs an app bundle (`.aab`) instead of an APK, target API 36 (the back button then has to use the new back
+  callback), and an account. Leave the version download out of that build, Google Play does the updates.

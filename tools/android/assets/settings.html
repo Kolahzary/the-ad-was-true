@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="lib/fonts.css">
+<style>
+:root{--ink:#23123b;--sun:#ffc928;--paper:#fff6df;--red:#a3123a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sun);color:var(--ink);font:600 17px/1.4 "Baloo 2",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:620px;margin:auto;padding:calc(28px + env(safe-area-inset-top,0px)) 16px 40px}
+h1,h2{font:400 44px/1 "Luckiest Guy","Arial Black",sans-serif;margin:0 0 20px}h2{font-size:26px;margin:28px 0 10px}
+p{margin:0 0 12px}a{color:inherit}
+.box{background:var(--paper);border:4px solid var(--ink);border-radius:20px;overflow:hidden}
+.box>*{display:flex;width:100%;gap:14px;align-items:center;min-height:60px;padding:10px 16px;text-align:left}.box>*+*{border-top:2px solid #e3d1a5}
+button{font:inherit;color:inherit;background:none;border:0}
+input{appearance:none;flex:none;margin:0;width:58px;height:34px;border-radius:17px;border:3px solid var(--ink);background:#d9cba6;transition:background .15s}
+input::before{content:"";display:block;width:22px;height:22px;margin:3px;border-radius:50%;background:var(--ink);transition:translate .15s}
+input:checked{background:#5fd068}input:checked::before{translate:24px 0}
+label span,.v span{flex:1}small{display:block;font-size:15px;font-weight:600}
+b{font-weight:800}.v b{font-size:19px}.v .on{color:var(--red);font-weight:800;flex:none}
+button:disabled{opacity:1}[aria-busy=true] button:not(.now),[aria-busy=true] input{opacity:.5}
+:focus-visible{outline:4px solid #d3122f;outline-offset:-4px}
+#say{min-height:24px;margin:14px 2px 0;font-weight:800}
+.back{display:inline-flex;align-items:center;min-height:48px;font-weight:800;margin-top:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Settings</h1>
+  <div class="box"><label><span><b>Update automatically</b><small>Gets new games and levels when you are online. About 1 MB each time.</small></span><input type="checkbox" role="switch" id="auto"></label></div>
+  <h2>Version</h2>
+  <p>Every version works offline. Picking one turns automatic updates off. Progress from a newer version may not show in an older one.</p>
+  <div class="box" id="list"></div>
+  <p id="say" role="status"></p>
+  <a class="back" href="index.html">Back to the games</a>
+</main>
+<script>
+/* these addresses are answered by the app itself, see Versions.java */
+const $ = (id) => document.getElementById(id), ask = (what, v = "") => fetch(`app/${what}?v=${encodeURIComponent(v)}`).then((r) => r.json());
+const newer = (a, b) => { const x = a.split("."), y = b.split("."); for (let i = 0; i < 4; i++) { const d = (y[i] ?? 0) - (x[i] ?? 0); if (d) return d; } return 0; };
+const day = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "");
+let busy = false;
+const draw = (s, say = "") => {
+  $("auto").checked = s.auto; $("say").textContent = s.error || say;
+  const all = s.list.some((r) => r.v === s.built) ? [...s.list] : [...s.list, { v: s.built }]; all.sort((a, b) => newer(a.v, b.v));
+  $("list").replaceChildren(...all.map((r, i) => {
+    const b = document.createElement("button"), t = document.createElement("span"), n = document.createElement("b"), m = document.createElement("small"), now = r.v === s.playing;
+    b.className = now ? "v now" : "v"; b.disabled = now; n.textContent = r.v; m.textContent = [i === 0 && all.length > 1 ? "Newest" : "", r.v === s.built ? "Came with the app" : "", day(r.date)].filter(Boolean).join(" · "); t.append(n, m); b.append(t);
+    if (now) { const c = document.createElement("span"); c.className = "on"; c.textContent = "Playing"; b.append(c); }
+    b.onclick = () => act("use", r.v, `Getting version ${r.v}`); return b;
+  }));
+};
+/* the app switches when the start page opens */
+const act = async (what, v, say) => {
+  if (busy) return; busy = true; document.body.setAttribute("aria-busy", "true"); $("say").textContent = say;
+  try { const s = await ask(what, v); draw(s, what === "auto" && s.auto ? "You have the newest version" : ""); if (s.waiting || (what === "use" && !s.error)) location.replace("index.html"); }
+  finally { busy = false; document.body.removeAttribute("aria-busy"); }
+};
+$("auto").onchange = (e) => act("auto", e.target.checked ? "1" : "0", e.target.checked ? "Looking for a newer version" : "");
+ask("state").then((s) => { draw(s, "Looking for versions"); return ask("refresh"); }).then((s) => { if (!busy) draw(s); });
+</script>
+</body>
+</html>

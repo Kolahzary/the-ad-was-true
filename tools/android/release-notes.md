@@ -1,7 +1,8 @@
 Small games that really play like the misleading mobile game ads, all in one Android app: Picnic Panic, Army and gates,
 Pull the pin, Number tower, Hold the path, Save the dog and Save the king.
 
-**Works offline.** Everything is inside the app. It has no internet permission, so it can't load ads or send anything.
+**Works offline.** Everything is inside the app. No ads, no tracking. It goes online for one thing: when there is a new
+version here, it gets the new games by itself. You can switch that off, or pick an older version, in Settings.
 
 **To install** (Android 8 or newer):
 
@@ -9,7 +10,7 @@ Pull the pin, Number tower, Hold the path, Save the dog and Save the king.
 2. If Android asks, allow your browser or file manager to install apps.
 3. Tap Install.
 
-**To update**, install the new version over the old one. Your progress stays. If Android says the app conflicts with
+**To update** from 1.5 or older, or when Settings says a version needs the new app, install the new version over the old one. Your progress stays. If Android says the app conflicts with
 another one, you have a copy signed with a different key: uninstall it first. That deletes its progress.
 
 The `.sha256` file is only for checking that the download is complete.
