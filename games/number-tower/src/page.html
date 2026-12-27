@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Number tower</title>
+<meta name="description" content="Number tower really plays like the fake mobile ads: a little hero with a number climbs a tower, beats anyone smaller and adds their number to his own. It opens with a parody ad that drops a 5 on a 6, then hands over 32 levels in four chapters and a new tower every day, each showing the true share of random play that wins.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&display=swap">
+<style>
+:root{--sat:env(safe-area-inset-top,0px);color-scheme:light;--ink:#23123b;--gold:#ffc928;--goldd:#d98a0b;--cream:#fff6df;--soft:#d6eaff}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;overflow:hidden;background:linear-gradient(#1b4f93,#2f6fbd) fixed;color:var(--ink);font:600 16px/1.35 "Baloo 2",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;border:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:4px solid #36d6c3;outline-offset:2px}
+h1,h2{font-family:"Luckiest Guy","Arial Black",sans-serif;font-weight:400;margin:0;line-height:1.05;letter-spacing:.01em}
+[hidden]{display:none!important}
+.bar{position:fixed;left:0;right:0;max-width:600px;margin:auto;display:flex;gap:8px;align-items:center;padding:0 12px;pointer-events:none}
+.bar button:disabled{opacity:.45;cursor:default}.bar button{pointer-events:auto;width:46px;height:46px;border-radius:14px;background:var(--cream);box-shadow:inset 0 -4px #d9c79d;display:grid;place-items:center;flex:none}
+.bar svg,#menu .snd svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.top{top:calc(10px + var(--sat))}.top div{flex:1;text-align:center;line-height:1.15}.top b{display:block;font-size:19px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top span{font-size:14px;font-weight:800}
+.bot{bottom:14px}.bot p{flex:1;margin:0;text-align:center;font-size:16px;line-height:1.15;text-wrap:balance}
+.snd .x{display:none}.snd.off .x{display:block}.snd.off .w{display:none}
+.go{display:block;width:100%;min-height:58px;border-radius:18px;background:var(--gold);box-shadow:inset 0 -6px var(--goldd);font:400 23px/1 "Luckiest Guy","Arial Black",sans-serif;padding:6px 0 8px}
+#card{position:fixed;left:50%;top:calc(66px + var(--sat));translate:-50% 0;width:min(calc(100% - 24px),400px);background:var(--cream);border-radius:26px;padding:20px 18px 18px;text-align:center;box-shadow:inset 0 -7px #e3d1a5,0 10px 40px rgba(10,5,30,.55);animation:up .3s cubic-bezier(.3,1.5,.5,1)}
+@keyframes up{from{transform:translateY(-60px);opacity:0}}
+#card h2{font-size:28px}#card p{margin:8px 0 14px;font-size:16px;text-wrap:balance}
+.two{display:flex;gap:10px;margin-top:10px}.two button{flex:1;min-height:46px;border-radius:14px;background:#eeddb2;box-shadow:inset 0 -4px #d3bd86;font-weight:800}
+.st{display:flex;justify-content:center;gap:1px}.st svg{width:15px;height:15px;fill:#cdb985}.st svg.on{fill:#ff9d0b}.st.big{margin-bottom:6px}.st.big svg{width:58px;height:58px;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+#ad{position:fixed;inset:0;pointer-events:none;max-width:560px;margin:auto}
+#ad p{position:absolute;left:12px;top:calc(12px + var(--sat));margin:0;padding:2px 10px;border-radius:8px;background:var(--cream);font-size:14px}
+#skip{position:absolute;right:12px;top:calc(10px + var(--sat));min-height:44px;padding:0 16px;border-radius:14px;background:rgba(20,12,45,.85);color:#fff;font-weight:800;pointer-events:auto}
+#cap{position:absolute;left:12px;right:12px;top:calc(78px + var(--sat));text-align:center;font-size:clamp(30px,9vw,44px);color:#fff;-webkit-text-stroke:9px #d3122f;paint-order:stroke fill;transform:rotate(-2deg)}
+#menu{position:fixed;inset:0;overflow:auto;touch-action:pan-y;color:#fff}
+#menu>div{max-width:560px;margin:auto;padding:calc(26px + var(--sat)) 16px 40px}
+#menu header{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:4px 12px;align-items:start;margin-bottom:18px}
+#menu h1{font-size:clamp(46px,14vw,70px);color:var(--gold);line-height:.9}
+#menu .snd{width:46px;height:46px;border-radius:14px;background:var(--cream);display:grid;place-items:center}
+#total{margin:4px 0 0;font-size:17px;color:var(--soft);grid-column:1/-1}#total b{color:#fff}
+#menu .go{color:var(--ink)}#day{display:flex;width:100%;min-height:58px;margin-top:10px;padding:6px 16px 10px;border-radius:18px;align-items:center;justify-content:space-between;gap:12px;text-align:left;background:var(--cream);box-shadow:inset 0 -5px #d9c79d;color:var(--ink);font-weight:800}#day span:last-child{flex:none;font-size:14px}
+#card{max-height:calc(100% - 78px - var(--sat));overflow:auto}.new~.go{position:sticky;bottom:0}
+.new{display:grid;grid-template-columns:64px 1fr;gap:4px 12px;align-items:center;text-align:left;margin:12px 0 16px}.new canvas{width:64px;height:64px;border-radius:14px;background:#6b5a92}.new p{margin:0!important;line-height:1.25;text-wrap:pretty!important}
+section{margin-top:28px}section h2{font-size:23px}section p{margin:3px 0 10px;color:var(--soft)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tiles button{border-radius:14px;background:var(--cream);color:var(--ink);box-shadow:inset 0 -5px #d9c79d;padding:8px 0 11px;text-align:center}
+.tiles b{display:block;font:400 21px/1.1 "Luckiest Guy","Arial Black",sans-serif}.tiles i{display:block;font-style:normal;font-size:13px;line-height:1.1;margin-top:3px;color:#7a5a24}
+.tiles button:disabled{background:#25508c;color:#b5d0f2;box-shadow:none;cursor:default}.tiles button:disabled i{color:#b5d0f2}.tiles button:disabled .st svg{fill:#4a78b8}
+.key{margin:22px 0 0;font-size:14px;color:var(--soft)}
+#watch{min-height:44px;text-decoration:underline;text-underline-offset:3px;font-weight:800;margin-top:10px}
+footer{margin-top:20px;font-size:13px;color:var(--soft)}footer a{color:#fff}
+details summary{min-height:44px;display:flex;align-items:center;cursor:pointer}details pre{white-space:pre-wrap;font:13px/1.4 ui-monospace,monospace;user-select:text;-webkit-user-select:text}
+@media(prefers-reduced-motion:reduce){#card{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="A tower cut open: every room holds an enemy or an item with a number"></canvas>
+<div id="hud" hidden>
+  <div class="bar top"><button id="home" aria-label="Levels"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><div><b id="name"></b><span id="odd"></span></div><button class="snd" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path class="w" d="M17 9q3 3 0 6"/><path class="x" d="m17 9 5 6m0-6-5 6"/></svg></button></div>
+  <div class="bar bot"><button id="again" aria-label="Start this tower over"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v5h-5"/></svg></button><button id="undo" aria-label="Take back the last room"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3"/></svg></button><p id="tip" role="status"></p><button id="hint" aria-label="Show the next room"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3z"/></svg></button></div>
+</div>
+<div id="ad" hidden><p>Ad (a fake one)</p><button id="skip">Skip ad</button><h2 id="cap"></h2></div>
+<div id="card" role="dialog" hidden></div>
+<div id="menu" hidden><div>
+  <header><h1>Number tower</h1><button class="snd" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-5v16l-5-5H4z"/><path class="w" d="M17 9q3 3 0 6"/><path class="x" d="m17 9 5 6m0-6-5 6"/></svg></button><p id="total"></p></header>
+  <button class="go" id="go">Play</button>
+  <button id="day"><span>Tower of the day</span><span id="dayn"></span></button>
+  <div id="chapters"></div>
+  <p class="key">The percentage on each level is how often picking rooms at random wins it. It was counted, not made up.</p>
+  <button id="watch">Watch the fake ad again</button>
+  <footer>Rules and levels come from <a href="https://github.com/BaesTheorem/actual-gameplay" target="_blank" rel="noopener">Actual Gameplay</a> by Alex Hedtke, open source under the MIT licence.<details><summary>Licence text</summary><pre>/*LICENCES*/</pre></details></footer>
+</div></div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

@@ -32,6 +32,7 @@ img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50%
     <li><a class="game" href="picnic-panic/index.html"><div class="pic"><img src="pictures/picnic-panic.jpg" alt="Ants marching across a picnic blanket towards a cake"></div><div class="txt"><h2>Picnic Panic</h2><p>Put ketchup, popcorn and slushies in the way of the ants. Save the cake.</p><b id="picnic"></b></div></a></li>
     <li><a class="game" href="army-and-gates/index.html"><div class="pic"><img src="pictures/army-and-gates.jpg" alt="A squad of blue soldiers on a bridge facing number gates"></div><div class="txt"><h2>Army and gates</h2><p>Slide the squad through the right gates, then see if it was enough.</p><b id="army"></b></div></a></li>
     <li><a class="game" href="pull-the-pin/index.html"><div class="pic"><img src="pictures/pull-the-pin.jpg" alt="A dungeon with golden pins holding back water and lava"></div><div class="txt"><h2>Pull the pin</h2><p>Water, lava, goblins and one right order. Thirty levels.</p><b id="pin"></b></div></a></li>
+    <li><a class="game" href="number-tower/index.html"><div class="pic"><img src="pictures/number-tower.jpg" alt="A hero with a number on his head in a tower of numbered monsters"></div><div class="txt"><h2>Number tower</h2><p>Beat the smaller number, take it, climb. A new tower every day.</p><b id="tower"></b></div></a></li>
   </ul>
   <footer><a href="credits.html">Credits and licences</a></footer>
 </main>
@@ -39,10 +40,11 @@ img{display:block;width:100%;aspect-ratio:1;object-fit:cover;object-position:50%
 /* how far you got, read from what each game saved in this browser */
 const show = () => {
   const read = (k) => { try { return JSON.parse(localStorage[k] || "null"); } catch { return null; } }, set = (id, t) => { document.getElementById(id).textContent = t; };
-  const run = read("picnicRun"), best = read("picnicBest"), army = read("army"), pin = read("pullpin"), stars = Object.values(pin?.done ?? {}).reduce((a, b) => a + b, 0);
+  const run = read("picnicRun"), best = read("picnicBest"), army = read("army"), pin = read("pullpin"), tower = read("numtower"), sum = (save) => Object.values(save?.done ?? {}).reduce((a, b) => a + b, 0);
   set("picnic", run?.wave ? `Wave ${run.wave} is waiting` : best ? `Best: ${best} of 10 slices saved` : "");
   set("army", army?.lv > 1 ? `You are on level ${army.lv}` : "");
-  set("pin", stars ? `${stars} of 90 stars` : "");
+  set("pin", sum(pin) ? `${sum(pin)} of 90 stars` : "");
+  set("tower", sum(tower) ? `${sum(tower)} of 96 stars` : "");
 };
 show(); addEventListener("pageshow", show);
 </script>

@@ -29,6 +29,12 @@ importers:
 
   games/army-and-gates: {}
 
+  games/number-tower:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/picnic-panic: {}
 
   games/pull-the-pin:

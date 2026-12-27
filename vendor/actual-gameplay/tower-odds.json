@@ -1,0 +1,130 @@
+{
+ "ground-floor": {
+  "win": 0.5,
+  "detail": "3 winning orders, tier 0, best 14"
+ },
+ "warm-up": {
+  "win": 0.416667,
+  "detail": "10 winning orders, tier 0, best 39"
+ },
+ "odd-jobs": {
+  "win": 0.35,
+  "detail": "42 winning orders, tier 0, best 45"
+ },
+ "tiny": {
+  "win": 0.25,
+  "detail": "6 winning orders, tier 0, best 19"
+ },
+ "big-shoes": {
+  "win": 0.166667,
+  "detail": "20 winning orders, tier 0, best 82"
+ },
+ "plus-twelve": {
+  "win": 0.125,
+  "detail": "90 winning orders, tier 0, best 78"
+ },
+ "pocket-change": {
+  "win": 0.116667,
+  "detail": "14 winning orders, tier 0, best 30"
+ },
+ "fine-print": {
+  "win": 0.091667,
+  "detail": "66 winning orders, tier 0, best 72"
+ },
+ "stairs": {
+  "win": 0.375,
+  "detail": "3 winning orders, tier 0, best 348"
+ },
+ "right-side-up": {
+  "win": 0.159722,
+  "detail": "6 winning orders, tier 0, best 97"
+ },
+ "skip-the-half": {
+  "win": 0.125,
+  "detail": "1 winning order, tier 0, best 14"
+ },
+ "cheap-tickets": {
+  "win": 0.06684,
+  "detail": "14 winning orders, tier 0, best 319"
+ },
+ "last-step": {
+  "win": 0.052083,
+  "detail": "2 winning orders, tier 1, best 58"
+ },
+ "shortcut": {
+  "win": 0.040509,
+  "detail": "4 winning orders, tier 1, best 125"
+ },
+ "halve-first": {
+  "win": 0.013889,
+  "detail": "1 winning order, tier 1, best 144"
+ },
+ "only-one-way": {
+  "win": 0.006944,
+  "detail": "1 winning order, tier 1, best 264"
+ },
+ "weight-limit": {
+  "win": 0.1875,
+  "detail": "8 winning orders, tier 1, best 101"
+ },
+ "key-and-lock": {
+  "win": 0.052083,
+  "detail": "2 winning orders, tier 1, best 287"
+ },
+ "spare-key": {
+  "win": 0.037037,
+  "detail": "6 winning orders, tier 1, best 156"
+ },
+ "light-on-your-feet": {
+  "win": 0.022119,
+  "detail": "62 winning orders, tier 2, best 21"
+ },
+ "locked-boss": {
+  "win": 0.013021,
+  "detail": "2 winning orders, tier 2, best 142"
+ },
+ "one-key": {
+  "win": 0.009983,
+  "detail": "11 winning orders, tier 2, best 225"
+ },
+ "behind-the-door": {
+  "win": 0.003472,
+  "detail": "5 winning orders, tier 2, best 162"
+ },
+ "five-or-less": {
+  "win": 0.000868,
+  "detail": "1 winning order, tier 2, best 179"
+ },
+ "growing-pains": {
+  "win": 0.0326,
+  "detail": "7 winning orders, tier 2, best 532"
+ },
+ "early-bird": {
+  "win": 0.025099,
+  "detail": "30 winning orders, tier 2, best 135"
+ },
+ "late-fee": {
+  "win": 0.018711,
+  "detail": "24 winning orders, tier 2, best 250"
+ },
+ "big-boss": {
+  "win": 0.008488,
+  "detail": "25 winning orders, tier 2, best 1808"
+ },
+ "thin-margins": {
+  "win": 0.007845,
+  "detail": "3 winning orders, tier 2, best 23"
+ },
+ "shared-room": {
+  "win": 0.004249,
+  "detail": "2 winning orders, tier 2, best 366"
+ },
+ "easy-boss": {
+  "win": 0.001543,
+  "detail": "2 winning orders, tier 2, best 11"
+ },
+ "overgrown": {
+  "win": 0.000434,
+  "detail": "1 winning order, tier 2, best 433"
+ }
+}

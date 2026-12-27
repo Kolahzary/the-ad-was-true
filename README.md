@@ -7,6 +7,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Tower defence: keep the ants off the cake |
 | <img src="site/pictures/army-and-gates.jpg" width="150" alt=""> | [Army and gates](games/army-and-gates) | Slide a squad through number gates, beat the boss |
 | <img src="site/pictures/pull-the-pin.jpg" width="150" alt=""> | [Pull the pin](games/pull-the-pin) | Pull pins in the right order: water, lava, goblins, 30 levels |
+| <img src="site/pictures/number-tower.jpg" width="150" alt=""> | [Number tower](games/number-tower) | Beat smaller numbers to grow, 32 towers and a new one every day |
 
 ## Run it
 
@@ -31,8 +32,8 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `tools/page.mjs` | Checks and builds games that are one hand-written page |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
 
-Each game uses what suits it, as long as it builds to one page. Army and gates and Pull the
-pin open with a short fake ad that goes wrong, then the player gets the same game for real.
+Each game uses what suits it, as long as it builds to one page. Every game but Picnic
+Panic opens with a short fake ad that goes wrong, then the player gets the same game for real.
 
 ## Android app
 
@@ -53,6 +54,8 @@ Raise `versionCode` in `tools/android/AndroidManifest.xml` for every build you s
 
 - **Pull the pin:** plays every level's solution and recounts the odds shown in the game. Levels with five pulls are
   recounted by name: `node games/pull-the-pin/test.mjs the-works`. Keep Planck at exactly 1.5.1, the levels depend on it.
+- **Number tower:** plays every level and a year of daily towers, and recounts the best result and the odds with a second,
+  separately written version of the rules.
 - **Picnic Panic, Army and gates:** `pnpm test` only checks that the scripts parse. `bot.js` in each folder holds
   simulated players for balancing: load it in the open page, then run `SWEEP()` or `BOTS()` in the console.
 
@@ -60,5 +63,5 @@ Raise `versionCode` in `tools/android/AndroidManifest.xml` for every build you s
 
 - Put the start page on GitHub Pages (`dist/` is ready to serve as it is).
 - A real signing key and a GitHub Release with the APK, before sharing the app.
-- Number tower and Save the dog, on the same open source project as Pull the pin, with our own art.
-- Pull out shared sound, menu and fake-ad code once a fourth game shows what really repeats.
+- Save the dog, on the same open source project as Pull the pin and Number tower, with our own art.
+- Pull the pin and Number tower repeat the same sound, menu and particle code. Move it to a shared file.
