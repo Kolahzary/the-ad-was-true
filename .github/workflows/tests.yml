@@ -1,4 +1,4 @@
-# Tests every game and checks the types before a change reaches main. pages.yml does the same again before it publishes.
+# Tests every game, checks the types and opens everything in a browser before a change reaches main. pages.yml runs the tests once more before it publishes.
 name: Tests
 on:
   pull_request:
@@ -27,3 +27,5 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm types
+      # uses the Chrome that is on GitHub's machines
+      - run: pnpm browser

@@ -23,6 +23,9 @@ importers:
       '@fontsource/nunito':
         specifier: 6.0.0
         version: 6.0.0
+      playwright-core:
+        specifier: 1.66.1
+        version: 1.66.1
       three:
         specifier: 0.160.0
         version: 0.160.0
@@ -268,6 +271,11 @@ packages:
     peerDependencies:
       stage-js: ^1.0.0-alpha.12
 
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   stage-js@1.0.2:
     resolution: {integrity: sha512-EWTRBYlg7Qv9wGUao99/PfRe3KaiQqWmgSvTOXvaWnu1Jk/q/vV8yJVu6bi/3EqDZeMVnCPAjheba6OFc5k1GQ==}
     engines: {node: '>=24.0'}
@@ -402,6 +410,8 @@ snapshots:
   planck@1.5.1(stage-js@1.0.2):
     dependencies:
       stage-js: 1.0.2
+
+  playwright-core@1.66.1: {}
 
   stage-js@1.0.2: {}
 

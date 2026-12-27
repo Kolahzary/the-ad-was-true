@@ -1,0 +1,170 @@
+// Opens the start page and every game in a real browser, on a small and a normal phone, and starts a level in each.
+// Fails on any page error, on a missing file, and on anything loaded from another website.
+//   pnpm build && pnpm browser                 everything
+//   pnpm browser save-the-dog picnic-panic     only these games
+//   PICTURES=out/look pnpm browser             also keeps a picture of every step
+// Uses the browser Playwright knows (pnpm exec playwright-core install --only-shell chromium), or else the Chrome on this computer.
+import { chromium } from "playwright-core";
+import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import http from "node:http";
+import { availableParallelism } from "node:os";
+import { extname, join } from "node:path";
+import { DIST, ROOT } from "./lib.mjs";
+
+const SIZES = [
+  [360, 640],
+  [412, 915],
+];
+const ALL = readdirSync(join(ROOT, "games")), only = process.argv.slice(2), games = only.length ? only : ALL;
+for (const g of games) if (!existsSync(join(DIST, g, "index.html"))) throw new Error(`dist/${g} is missing: run pnpm build first`);
+const saves = JSON.parse(readFileSync(join(ROOT, "shared/saves.json"), "utf8"));
+const stored = Object.fromEntries(Object.entries(saves.saves).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+/* drawn with Three.js: without a graphics card that is slow, so these get very few frames */
+const slow = (g) => readFileSync(join(DIST, g, "index.html"), "utf8").includes("lib/three.min.js");
+const pictures = process.env.PICTURES;
+if (pictures) mkdirSync(pictures, { recursive: true });
+
+/* ---------- the website, under a folder like the real one ---------- */
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".jpg": "image/jpeg", ".png": "image/png", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml" };
+const SITE = "/the-ad-was-true/";
+const server = http.createServer((req, res) => {
+  const { pathname } = new URL(req.url, "http://x"), file = join(DIST, decodeURIComponent(pathname.slice(SITE.length)), pathname.endsWith("/") ? "index.html" : "");
+  /* Chrome asks every server for this one by itself, outside the folder that is ours */
+  if (pathname === "/favicon.ico") return void res.writeHead(204).end();
+  if (!pathname.startsWith(SITE) || !file.startsWith(DIST) || !existsSync(file)) return void res.writeHead(404).end();
+  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache" }).end(readFileSync(file));
+});
+await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+const origin = `http://127.0.0.1:${server.address().port}`, home = origin + SITE + "index.html";
+
+/* ---------- the browser ---------- */
+const launch = (args) => chromium.launch({ args }).catch(() => chromium.launch({ args, channel: "chrome" }));
+const bad = [];
+
+/** One visitor with their own storage. go(page, check, look) does the visit. */
+const visit = async (browser, name, [width, height], few, go) => {
+  const start = performance.now(), who = `${name} ${width}x${height}`, say = (...t) => bad.push(`${who}: ${t.join(" ")}`);
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: true, hasTouch: true }), page = await context.newPage();
+  page.setDefaultTimeout(40000);
+  /* fewer frames than a phone, or the test spends all its time drawing. The games have to cope with that anyway */
+    await page.addInitScript((pause) => {
+      let n = 0;
+      const waiting = new Map();
+      window.requestAnimationFrame = (f) => { const i = ++n; waiting.set(i, setTimeout(() => { waiting.delete(i); f(performance.now()); }, pause)); return i; };
+      window.cancelAnimationFrame = (i) => clearTimeout(waiting.get(i));
+    }, few ? 300 : 50);
+  page.on("pageerror", (e) => say("page error:", e.message));
+  page.on("console", (m) => { if (m.type() === "error") say("console:", m.text()); });
+  page.on("response", (r) => { if (r.status() >= 400) say("missing file:", r.url()); });
+  page.on("request", (r) => { if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url())) say("loads from elsewhere:", r.url()); });
+  const check = (yes, ...t) => { if (!yes) say(...t); };
+  const look = async (step) => {
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(wide <= 0, step, "is", wide, "px wider than the screen");
+    if (pictures) await page.screenshot({ path: join(pictures, `${width}-${name.replaceAll(" ", "-")}-${step}.png`) });
+  };
+  try { await go(page, check, look); } catch (e) { say(e.message.split("\n")[0]); if (pictures) await page.screenshot({ path: join(pictures, `${width}-${name.replaceAll(" ", "-")}-stuck.png`) }).catch(() => {}); }
+  await context.close();
+  if (process.env.TIMES) console.log(`${Math.round((performance.now() - start) / 100) / 10} s ${who}`);
+};
+
+/* ---------- what to do in every game ---------- */
+/* these three save nothing before the first level or wave is over */
+const LATER = ["army-and-gates", "king-on-the-wall", "picnic-panic"];
+/** What a game saved, without what one started level may change. */
+const progress = (page, game) => page.evaluate((k) => { const { tries, last, map, night, coins, ...rest } = JSON.parse(localStorage[k] ?? "null") ?? {}; return JSON.stringify(rest); }, saves.keys[game]);
+const last = (page) => page.evaluate(() => JSON.parse(localStorage.lastGame ?? "null")?.game);
+/** Press the big button until a level runs: "Your turn", a menu, and cards that explain something new all have one. */
+const play = async (page, game) => {
+  if (game === "picnic-panic") {
+    /* no menu here: the first wave comes when something is built, later ones wait for the button */
+    if (await page.locator("#pGo").isVisible()) await page.click("#pGo");
+    await page.evaluate(() => { const i = picnic.G.tw.indexOf(null); picnic.build("ketchup", i); });
+    if (await page.locator("#next").isVisible()) await page.click("#next");
+  }
+  await page.waitForFunction(
+    (g) => {
+      if (JSON.parse(localStorage.lastGame ?? "null")?.game === g) return true;
+      [...document.querySelectorAll(".go")].find((b) => b.offsetParent && !b.dataset.all)?.click();
+      return false;
+    },
+    game,
+    { polling: 300 },
+  );
+  await page.evaluate(() => document.getElementById("ok")?.click());
+  await page.waitForTimeout(500);
+};
+/** All games is in the menu or on the pause card, wherever Back leads. Then the start page has to know this game. */
+const leave = async (page, game, check, look) => {
+  for (let i = 0; i < 2 && !(await page.locator("[data-all]:visible").count()); i++) { check(await page.evaluate(() => window.goBack()), "Back does nothing in a level"); await page.waitForTimeout(600); }
+  await look("back");
+  const before = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+  await page.locator("[data-all]:visible").first().click();
+  await page.waitForURL(home);
+  check((await page.evaluate(() => JSON.stringify({ ...localStorage }))) === before, "leaving changed what was saved");
+  check((await page.getAttribute("#last", "href")) === `${game}/index.html` && (await page.isVisible("#last")), "the start page does not offer to carry on");
+};
+
+const first = (game) => async (page, check, look) => {
+  await page.goto(home);
+  check(!(await page.isVisible("#last")), "a first visit has something to carry on with");
+  await page.click(`ul a[href="${game}/index.html"]`);
+  if (game !== "picnic-panic") { await page.waitForSelector("#skip:visible"); await page.waitForTimeout(700); await look("ad"); check(!(await last(page)), "the fake ad counts as played"); await page.click("#skip"); }
+  await play(page, game);
+  /* a few touches, as somebody trying it out */
+  const { width, height } = page.viewportSize();
+  for (const [x, y] of [[0.5, 0.6], [0.3, 0.45], [0.7, 0.75]]) await page.touchscreen.tap(width * x, height * y);
+  await page.waitForTimeout(600);
+  await look("level");
+  if (await page.evaluate(() => !document.querySelector("[data-all]")?.offsetParent)) await leave(page, game, check, look);
+  check(LATER.includes(game) || (await page.evaluate((k) => k in localStorage, saves.keys[game])), "saved nothing as", saves.keys[game]);
+};
+
+const again = (game) => async (page, check, look) => {
+  await page.goto(home);
+  await page.evaluate((s) => Object.assign(localStorage, s), stored);
+  await page.reload();
+  const tile = page.locator(`ul a[href="${game}/index.html"]`), id = await tile.locator("b").getAttribute("id");
+  check((await tile.locator("b").textContent()) === saves.tiles[id], "the start page says", await tile.locator("b").textContent(), "not", saves.tiles[id]);
+  await tile.click();
+  await page.waitForSelector("[data-all]:visible");
+  check(!(await page.isVisible("#skip")), "the ad again, for somebody who has played before");
+  const total = page.locator("#total");
+  if (await total.count()) check((await total.textContent()) === saves.tiles[id], "the menu says", await total.textContent(), "not", saves.tiles[id]);
+  /* muted in one game before there was one switch for all: quiet everywhere */
+  check(await page.evaluate(() => localStorage.mute === "1"), "forgot that sound was off");
+  await look("menu");
+  const before = JSON.parse(await progress(page, game));
+  await play(page, game);
+  await leave(page, game, check, look);
+  check((await page.locator(`#${id}`).textContent()) === saves.tiles[id], "starting a level changed the progress to", await page.locator(`#${id}`).textContent());
+  /* and nothing that was saved may be gone */
+  const after = JSON.parse(await progress(page, game));
+  for (const [k, v] of Object.entries(before)) check(k === "known" ? v.every((x) => after.known.includes(x)) : JSON.stringify(after[k]) === JSON.stringify(v), k, "was", JSON.stringify(v), "and is now", JSON.stringify(after[k]));
+};
+
+/* ---------- all of it, a few at a time ---------- */
+const jobs = [];
+for (const size of SIZES) {
+  for (const g of games) { const few = slow(g); jobs.push({ few, run: (b) => visit(b, `${g} first`, size, few, first(g)) }, { few, run: (b) => visit(b, `${g} again`, size, few, again(g)) }); }
+  if (!only.length)
+    for (const [name, data] of [["start first", {}], ["start again", stored]])
+      jobs.push({
+        run: (b) =>
+          visit(b, name, size, false, async (page, check, look) => {
+            await page.goto(home); await page.evaluate((s) => Object.assign(localStorage, s), data); await page.reload(); await look("page");
+            check((await page.locator("ul a.game").count()) === ALL.length, "does not list every game");
+            check(await page.evaluate(() => [...document.images].every((i) => !i.currentSrc || (i.complete && i.naturalWidth))), "a picture is broken");
+            await page.click("footer a[href='credits.html']"); await page.waitForSelector("details"); await look("credits");
+          }),
+      });
+}
+const began = performance.now();
+const work = async (list) => { const browser = await launch(list === heavy ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []); for (let job; (job = list.shift()); ) await job.run(browser); await browser.close(); };
+/* a browser draws everything in one process, so everyone who works here gets their own */
+const heavy = jobs.filter((j) => j.few), light = jobs.filter((j) => !j.few), many = jobs.length;
+const some = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
+await Promise.all([...Array(some).fill(heavy), ...Array(some + 1).fill(light)].map(work));
+server.close();
+if (bad.length) { console.log(bad.map((b) => `BAD ${b}`).join("\n")); process.exit(1); }
+console.log(`browser: ${many} visits without an error, ${Math.round((performance.now() - began) / 1000)} s`);

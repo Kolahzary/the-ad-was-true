@@ -26,6 +26,7 @@ pnpm build    # every game, plus the start page, into dist/
 pnpm serve    # http://127.0.0.1:8930
 pnpm test
 pnpm types    # checks the types, after a build
+pnpm browser  # opens every game in a browser, after a build
 pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 ```
 
@@ -143,6 +144,10 @@ Bugs and ideas for later are in the issues.
 
 ## Tests
 
+- **In a browser** (`pnpm browser`, about half a minute): opens the start page and every game at 360x640 and 412x915, as a new
+  visitor and with everything version 1.7 had saved (`shared/saves.json`), starts a level, goes back and leaves. Any page error,
+  missing file or file from another website fails it. It needs Chrome, or once
+  `pnpm exec playwright-core install --only-shell chromium`. `PICTURES=out/look pnpm browser` keeps a picture of every step.
 - **Between the games** (`shared/test.mjs`): every game has its way back to the start page, and the "Carry on" card there shows
   the right game, or nothing on a first visit. Muting one game mutes all, also after going back to a version up to 1.7, where each had its own switch.
 - **Pull the pin:** plays every level's solution and recounts the odds shown in the game. Levels with five pulls are
