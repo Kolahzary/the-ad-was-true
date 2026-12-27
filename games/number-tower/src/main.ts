@@ -197,7 +197,7 @@ const icon = (c: HTMLCanvasElement, what: Thing | string) => {
   else { rr(8, 40, 48, 9, 2); pen.g.fillStyle = "#c98a4b"; pen.g.fill(); pen.g.strokeStyle = C.ink; pen.g.lineWidth = 2.2; pen.g.stroke(); rr(9, 13, 46, 18, 4); pen.g.fillStyle = "#f3d9a4"; pen.g.fill(); pen.g.stroke(); pen.g.fillStyle = C.ink; pen.g.font = "800 14px 'Baloo 2',sans-serif"; pen.g.textAlign = "center"; pen.g.fillText("max 24", 32, 27); } pen.g = g;
 };
 const begin = (l: TowerLevel, name: string, chance: number) => {
-  wake(); level = l; hinted = false; replayTo([]); size(); show("menu", false); show("card", false); show("ad", false); show("hud", true); $("name").textContent = name; $("odd").textContent = `Guessing wins ${pct(chance)}`; $("tip").textContent = hintLine(); tipT = 0; buttons(); mode = "play";
+  wake(); level = l; hinted = false; replayTo([]); size(); show("menu", false); show("card", false); show("ad", false); show("hud", true); $("name").textContent = name; between.played(name); $("odd").textContent = `Guessing wins ${pct(chance)}`; $("tip").textContent = hintLine(); tipT = 0; buttons(); mode = "play";
   const fresh = partsOf(l).filter((k) => !save.known.includes(k)); if (!fresh.length) return; mode = "info"; const c = $("card");
   c.innerHTML = `<h2>${fresh.length > 1 ? "New in here" : "Something new"}</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${NEW[k][1]}</p></div>`).join("")}<button class="go" id="ok">Got it</button>`; c.querySelectorAll("canvas").forEach((q, i) => icon(q, NEW[fresh[i]][0]));
   $("ok").onclick = () => { save.known.push(...fresh); store(); show("card", false); mode = "play"; }; show("card", true); $("ok").focus({ preventScroll: true });

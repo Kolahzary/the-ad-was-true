@@ -269,7 +269,7 @@ const FX={
   move(){tone(330,.09,'triangle',.25,440)},
   sell(t){word(t.x,t.y-40,'+'+worth(t),'#ffd84a',22);coinRain(t.x,t.y,5);tone(700,.1,'square',.08,1000)},
   early(b){word(330,600,'+'+b,'#ffd84a',24)},
-  wave(n){ui.banner={s:n==LAST?'Rocco is coming!':'Wave '+n,t:0,T:1.6};tone(392,.16,'square',.12);tone(523,.16,'square',.12,523,.14);tone(659,.3,'square',.12,659,.28)},
+  wave(n){between.played();ui.banner={s:n==LAST?'Rocco is coming!':'Wave '+n,t:0,T:1.6};tone(392,.16,'square',.12);tone(523,.16,'square',.12,523,.14);tone(659,.3,'square',.12,659,.28)},
   clear(b){word(W/2,330,'Wave cleared  +'+b,'#fff',28,1.5);coinRain(W/2,330,8);[523,659,784].forEach((f,i)=>tone(f,.2,'triangle',.25,f,i*.09))},
   unlock(k){setTimeout(()=>{const e=document.querySelector('[data-k='+k+']');e.classList.add('new');setTimeout(()=>e.classList.remove('new'),4000)},50);
     say({popcorn:'New: popcorn bursts on crowds',slushie:'New: slushie slows them down',mustard:'New: mustard pierces armour'}[k],4)},
@@ -450,7 +450,7 @@ const endModal=win=>{if(!G.over)return;const s=G.slices,n=win?s>=9?3:s>=5?2:1:0;
   <div class="nums"><div><b>${G.kills}</b>bugs beaten</div><div><b>${G.saved}</b>slices saved</div><div><b>${win?s:G.wave-1}</b>${win?'slices left':'waves cleared'}</div></div>
   <button class="go" id="eMain">${win?'Keep going, endless':`Retry wave ${G.wave} with +${40*G.wave} coins`}</button><button class="go alt" id="eNew">Play again</button>`,'end');
   $('eMain').onclick=()=>{if(win){goOn();fx('reset')}else newGame({...G.check,coins:G.check.coins+40*G.wave});close()};$('eNew').onclick=()=>{newGame();close()}};
-const pause=(h='Paused',p='The ants will wait.')=>{if(ui.modal||G.over||G.hold)return;modal(`<h2>${h}</h2><p>${p}</p><button class="go" id="pGo">Resume</button><button class="go alt" id="pNew">Start over</button><button class="go alt" data-all>All games</button>`,'pause');$('pGo').onclick=close;$('pNew').onclick=()=>{newGame();close()}};
+const pause=(h='Paused',p='The ants will wait.')=>{if(ui.modal||G.over||G.hold)return;modal(`<h2>${h}</h2><p>${p}</p><button class="go" id="pGo">Resume</button><button class="go alt" id="pNew">Start over</button><button class="go alt" data-all>All games</button>`,'pause');$('pGo').onclick=()=>{between.played();close()};$('pNew').onclick=()=>{newGame();close()}};
 
 /* ---------- input ---------- */
 const pos=e=>[(e.clientX-OX)/S,(e.clientY-OY)/S];

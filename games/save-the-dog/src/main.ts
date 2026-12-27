@@ -190,7 +190,7 @@ const load = (q: string) => {
 /** Leaving before the card is up must not lose the win. */
 const settle = () => { if (mode === "play" && sim?.outcome?.won) over(); };
 const go = (q: string, keep = false) => {
-  wake(); settle(); if (!keep) hinted = false; if (levels[q]) today = null; load(q); const won = today === null ? odds[q] : pageOf(today)[2]; mode = "play"; for (const s of ["menu", "card", "ad"]) show(s, false); show("hud", true); $("name").textContent = today === null ? `${label(q)} ${level.name}` : level.name; $("odd").textContent = won ? `Random lines win ${share(q, won)}` : `Random lines: ${share(q)} won`; tip0 = level.hint ?? ""; say(tip0);
+  wake(); settle(); if (!keep) hinted = false; if (levels[q]) today = null; load(q); const won = today === null ? odds[q] : pageOf(today)[2]; mode = "play"; for (const s of ["menu", "card", "ad"]) show(s, false); show("hud", true); const name = today === null ? `${label(q)} ${level.name}` : level.name; $("name").textContent = name; between.played(name); $("odd").textContent = won ? `Random lines win ${share(q, won)}` : `Random lines: ${share(q)} won`; tip0 = level.hint ?? ""; say(tip0);
 };
 const goDay = () => { settle(); const d = pageToday(); today = d.n; go(d.level.id); };
 /** Start the same level over. A hint stays on the page, and so does its price. */

@@ -226,7 +226,7 @@ const load = (id: string) => { level = levels[id]; bits.clear(); rings = []; hin
   const high = [...(level.walls ?? []), ...(level.cracked ?? []), ...(level.doors ?? []), ...(level.pools ?? []), ...(level.vents ?? [])].map((q) => q.y + q.h);
   for (const p of sim.pins) high.push(p.knob.y + 16); for (const b of sim.boulders) high.push(position(b.body).y + b.radius); for (const f of level.actors.foes ?? []) high.push(f.y + 40);
   roof = clamp(Math.max(...high) + 74, 400, 714); size(); };
-const go = (id: string) => { wake(); load(id); mode = "play"; save.last = id; store(); show("menu", false); show("card", false); show("ad", false); show("hud", true); $("name").textContent = `${label(id)} ${level.name}`; $("odd").textContent = `Guessing wins ${pct(id)}`; $("tip").textContent = cat4(level.hint ?? ""); };
+const go = (id: string) => { wake(); load(id); mode = "play"; save.last = id; store(); show("menu", false); show("card", false); show("ad", false); show("hud", true); $("name").textContent = `${label(id)} ${level.name}`; between.played(`${label(id)} ${level.name}`); $("odd").textContent = `Guessing wins ${pct(id)}`; $("tip").textContent = cat4(level.hint ?? ""); };
 const cat4 = (t: string) => t.replace("friend", "cat");
 const WHY: Record<string, string> = { "Nothing left to pull.": "He cannot get there now", "Settled short of the goal.": "He cannot get there now", "The hero got cooked.": "He got cooked", "The goblin got the hero.": "The goblin got him", "The treasure melted.": "The gem melted", "The treasure went down the drain.": "The gem went down the drain" };
 const menu = () => {
