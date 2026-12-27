@@ -2,6 +2,8 @@
 
 Small browser games that really play like the misleading mobile game ads.
 
+**Play them: https://kolahzary.github.io/the-ad-was-true/**
+
 | | Game | What you do |
 | --- | --- | --- |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Tower defence: keep the ants off the cake |
@@ -50,6 +52,11 @@ offline and has no internet permission.
 
 Raise `versionCode` in `tools/android/AndroidManifest.xml` for every build you share.
 
+## Website
+
+Every push to `main` runs `.github/workflows/pages.yml`: it tests and builds all games, then publishes `dist/` to GitHub
+Pages. A failing test keeps the old site up.
+
 ## Tests
 
 - **Pull the pin:** plays every level's solution and recounts the odds shown in the game. Levels with five pulls are
@@ -61,7 +68,6 @@ Raise `versionCode` in `tools/android/AndroidManifest.xml` for every build you s
 
 ## Next
 
-- Put the start page on GitHub Pages (`dist/` is ready to serve as it is).
 - A real signing key and a GitHub Release with the APK, before sharing the app.
 - Save the dog, on the same open source project as Pull the pin and Number tower, with our own art.
 - Pull the pin and Number tower repeat the same sound, menu and particle code. Move it to a shared file.
