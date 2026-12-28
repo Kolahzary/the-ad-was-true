@@ -132,22 +132,42 @@ for (const g of GAMES) ok(all(g).includes("between.played("), g, "does not say t
 /** The start page with these saves: the text on the card (null: no card) and on the tiles. The page's own script runs on a few stand-in elements. */
 const start = (stored) => {
   const html = read("site/index.html"),
-    el = () => ({ textContent: "", hidden: false }),
+    el = () => ({
+      textContent: "",
+      hidden: false,
+      on: {},
+      addEventListener(n, f) {
+        this.on[n] = f;
+      },
+    }),
     ids = {},
     id = (n) => (ids[n] ??= el()),
     card = { ...el(), parts: { img: el(), h2: el(), b: el() }, querySelector: (q) => card.parts[q] };
   ids.last = card;
+  ids.note = { ...el(), dataset: { note: html.match(/id="note" data-note="(\d+)"/)[1] } };
+  const on = {};
   const tiles = [
     ...html.matchAll(/<a class="game" href="([^"]+)"[\s\S]*?src="([^"]+)"[\s\S]*?<h2>([^<]+)<[\s\S]*?<b id="(\w+)">/g),
-  ].map(([, href, src, name, b]) => ({
-    href,
-    getAttribute: () => href,
-    querySelector: (q) => ({ b: id(b), img: { getAttribute: () => src }, h2: { textContent: name } })[q],
-  }));
+  ].map(([, href, src, name, b]) => {
+    const t = {
+      href,
+      marked: false,
+      getAttribute: () => href,
+      closest: () => t,
+      querySelector: (q) => ({ b: id(b), img: { getAttribute: () => src }, h2: { textContent: name }, ".pic": pic })[q],
+    };
+    const pic = {
+      querySelector: () => (t.marked ? { remove: () => (t.marked = false) } : null),
+      insertAdjacentHTML: () => (t.marked = true),
+    };
+    return t;
+  });
   const w = {
     localStorage: stored,
     location: { host: "a.b", pathname: "/index.html" },
-    addEventListener() {},
+    addEventListener: (n, f) => {
+      (on[n] ??= []).push(f);
+    },
     innerWidth: 360,
     innerHeight: 640,
     document: { getElementById: id, querySelectorAll: () => tiles, querySelector: () => null },
@@ -158,6 +178,10 @@ const start = (stored) => {
   runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], w);
   return {
     tiles,
+    fire: (n, e = {}) => (on[n] ?? []).forEach((f) => f(e)),
+    marked: () => tiles.filter((t) => t.marked).map((t) => t.href.split("/")[0]),
+    note: () => !ids.note.hidden,
+    read: () => ids.noted.on.click(),
     card: card.hidden
       ? null
       : [card.href, card.parts.img.src, card.parts.h2.textContent, card.parts.b.textContent].join(" | "),
@@ -192,6 +216,50 @@ const start = (stored) => {
     "army-and-gates/index.html | pictures/army-and-gates.jpg | Army and gates | You have just started",
   );
   is(on("picnic-panic"), "picnic-panic/index.html | pictures/picnic-panic.jpg | Picnic Panic | Wave 5 is waiting");
+}
+
+/* ---------- what is new ---------- */
+{
+  const none = (p, who) => ok(!p.note() && !p.marked().length, who, "sees a note or a mark", p.marked());
+  /* never been here, on this page or straight in a game: nothing is new, today and tomorrow */
+  const first = {};
+  none(start(first), "a first visitor");
+  open(first, "save-the-dog").between.played("1-1");
+  none(start(first), "someone on their second visit");
+  const straight = {};
+  open(straight, "save-the-dog").between.played("1-1");
+  none(start(straight), "someone who came straight to a game");
+  const looked = {},
+    only = open(looked, "save-the-dog");
+  looked.savedog = "{}";
+  only.fire("pagehide");
+  none(start(looked), "someone who only saw a game's ad");
+  /* played version 1.7: one note, gone once it is read */
+  const old = JSON.parse(JSON.stringify(JSON.parse(read("shared/saves.json")).saves)),
+    p = start(
+      Object.fromEntries(Object.entries(old).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)])),
+    );
+  ok(p.note() && !p.marked().length, "a player from 1.7 gets no note, or marks", p.marked());
+  p.read();
+  ok(!p.note(), "the note stays after it was read");
+  /* a game they have not seen: marked until it is opened from here or a level was played */
+  const known = GAMES.filter((g) => g !== "number-tower"),
+    since = () => ({ army: "{}", news: JSON.stringify({ note: 99, games: known }) });
+  ok(start(since()).marked().join() === "number-tower", "a new game is not marked");
+  const tapped = since(),
+    page = start(tapped);
+  page.fire("click", { target: page.tiles.find((t) => t.href.startsWith("number-tower")) });
+  page.fire("pageshow");
+  none(page, "someone who opened the new game");
+  const played = since();
+  open(played, "number-tower").between.played("1-1");
+  none(start(played), "someone who played the new game");
+  /* the list from a newer version, and one that is broken */
+  none(
+    start({ news: JSON.stringify({ note: 99, games: [...GAMES, "a-game-from-later"] }) }),
+    "someone back from a newer version",
+  );
+  for (const news of ["{", "7", "[]", '{"games":3}', "null"]) start({ army: "{}", news }).marked();
 }
 
 /* ---------- one sound switch ---------- */

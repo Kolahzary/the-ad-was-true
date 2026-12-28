@@ -76,6 +76,7 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
   the manifest and in `Versions.java`: older apps then leave that release alone and say why. The code is `Versions.java` and
   `assets/settings.html`.
 - **Saving across versions:** players can go back a version, so a game must be able to open saves from a newer one.
+- **What is new:** a new tile is marked "New" by itself, for everyone who has been here before, until they open the game.
 - **Sizes:** text at least 14 px and buttons at least 44 px, also at 360x640. The app follows the phone's own text size up to
   130%, so leave room for longer lines. On tablets `shared/between.js` scales the whole page: use `between.dots()` instead of
   `devicePixelRatio` for a canvas, or it gets blurry there.
@@ -90,7 +91,8 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
 ## Releases
 
 1. In `tools/android/AndroidManifest.xml` raise `versionCode` by one and set `versionName`, for example to `1.5`.
-   Update the "New in" lines in `tools/android/release-notes.md`. This goes through a pull request, like every change.
+   Update the "New in" lines in `tools/android/release-notes.md`, and the note for returning players in `site/index.html`
+   (`id="note"`: new text, `data-note` one higher). This goes through a pull request, like every change.
 2. After the merge, tag that commit on `main` with the same version and push the tag:
 
    ```bash

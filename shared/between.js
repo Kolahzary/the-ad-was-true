@@ -1,6 +1,39 @@
 // What the games share with each other and with the start page. Every page loads it first, from lib/between.js.
 // Plain script, no build step: the hand-written pages use it as it is.
 {
+  /* What is new, for the start page: { note, games }, the last note read and the games that are no longer new.
+     Empty for someone who has never been here: to them nothing is new. No entry at all: they played before there was one. */
+  const store = (news) => {
+    try {
+      localStorage.news = JSON.stringify(news);
+    } catch {
+      /* private mode */
+    }
+  };
+  let first = false;
+  try {
+    first = !Object.keys(localStorage).length;
+  } catch {
+    /* private mode */
+  }
+  /* saved when they start playing or leave, not before */
+  addEventListener("pagehide", () => {
+    if (first && !news()) store({});
+  });
+  const news = () => {
+    try {
+      const n = JSON.parse(localStorage.news || "null");
+      if (n && typeof n === "object") return n;
+    } catch {
+      /* private mode, or not ours */
+    }
+    return null;
+  };
+  const opened = (game) => {
+    const n = news();
+    if (first && !n) store({});
+    if (Array.isArray(n?.games) && !n.games.includes(game)) store({ ...n, games: [...n.games, game] });
+  };
   /* Sound is one switch for all games. Until 1.7 each game had its own, and those versions can still be played in the app: they
      read and write the old names, so every change goes there too, and a change made there counts here. */
   const OLD = ["army", "pin", "tower", "hold", "dog", "king", "freeze", "wall", "picnic"].map((k) => k + "Mute");
@@ -50,11 +83,29 @@
     },
     /** A level starts, the fake ad doesn't count: the start page offers this game first. at: the level's name, if the save doesn't say enough. */
     played: (at = "") => {
+      const game = location.pathname.split("/").at(-2);
+      opened(game);
       try {
-        localStorage.lastGame = JSON.stringify({ game: location.pathname.split("/").at(-2), at });
+        localStorage.lastGame = JSON.stringify({ game, at });
       } catch {
         /* private mode */
       }
+    },
+    /** What this player has not seen yet. games: all there are now, note: the number of the newest note. Both only grow. */
+    news: (games, note) => {
+      /* the nine games of version 1.7, before anything was marked */
+      const OLDER =
+        "army-and-gates pull-the-pin number-tower hold-the-path save-the-dog save-the-king freezing-town king-on-the-wall picnic-panic";
+      let n = news() ?? (first ? {} : null);
+      if (!Array.isArray(n?.games)) store((n = n ? { note, games } : { note: 0, games: OLDER.split(" ") }));
+      return { games: games.filter((g) => !n.games.includes(g)), note: !(n.note >= note) };
+    },
+    /** This game is no longer new. */
+    opened,
+    /** The note was read. */
+    noted: (note) => {
+      const n = news();
+      if (n) store({ ...n, note: Math.max(note, n.note || 0) });
     },
     /** The game played last, { game, at }, or null. */
     last: () => {
