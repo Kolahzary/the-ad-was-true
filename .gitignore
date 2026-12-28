@@ -6,3 +6,7 @@ out/
 *.gen.json
 .DS_Store
 .env*
+
+# Cloudflare on this computer
+.wrangler/
+.dev.vars*

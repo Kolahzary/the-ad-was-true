@@ -72,6 +72,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `shared/kit.ts` | Code the games have in common: saving, sound and music, the level list, particles. `saved.ts` and `maths.ts` next to it work without a page, for the rules |
 | `shared/between.js` | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
+| `tries/` | The Cloudflare Worker that takes the tries people send |
 
 The code is formatted with Prettier: `pnpm format` before a commit. `git config blame.ignoreRevsFile .git-blame-ignore-revs` hides that
 large change from `git blame`.
@@ -116,6 +117,16 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
 - **Signing:** `pnpm app` uses the local Android test key, fine for trying it out. Releases use another key, see below. An app
   signed with one key can't update an app signed with another: "Moving a phone to the release key" below is the way around
   it. Uninstalling first also works, but deletes the progress.
+
+## Tries people send
+
+For now only in Pull the pin: after a win, and after losing a level three times, the card has "Send us this try". It shows all that would be
+sent, and nothing leaves before the player taps Send. In the app that happens on a page in the browser, since the games there can't go online.
+The tries go to a small Cloudflare Worker, see [tries](tries): what it keeps, how to put it online, and the list with a password.
+
+A try is a link: the level, which pin was pulled at which step of the physics, how it ended, how many tries and hints it took, and a mark for the
+rules and levels it was made with. Opening the link plays that try again. If it ends differently, the card at the end says so, and whether the
+rules have changed since. The code is `games/pull-the-pin/src/try.ts`. Such a link may be written by a stranger: only what `readTry` lets through is used.
 
 ## Releases
 
@@ -199,6 +210,8 @@ Bugs and ideas for later are in the issues.
   the right game, or nothing on a first visit. Muting one game mutes all, also after going back to a version up to 1.7, where each had its own switch.
 - **Pull the pin:** plays every level's solution and recounts the odds shown in the game. Levels with five pulls are
   recounted by name: `node games/pull-the-pin/test.mjs the-works`. Keep Planck at exactly 1.5.1, the levels depend on it.
+  It also writes a try at every level as a link, reads it back and checks that it plays out the same, and that a link with nonsense in it is refused.
+- **Tries people send** (`tries/test.mjs`): the Worker takes only real tries, keeps nothing else, and shows them only with the password.
 - **Number tower:** plays every level and a year of daily towers, and recounts the best result and the odds with a second,
   separately written version of the rules.
 - **Hold the path:** simulated players (`games/hold-the-path/bots.mjs`) play every map. A sensible one has to win; standing

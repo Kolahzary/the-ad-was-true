@@ -1,4 +1,4 @@
-// Every level: the stored solution wins in par, and random orders win about as often as claimed.
+// Every level: the stored solution wins in par, random orders win about as often as claimed, and a try sent as a link plays out the same.
 import { build } from "esbuild";
 import { readFileSync, rmSync } from "node:fs";
 import { spawn } from "node:child_process";
@@ -22,16 +22,21 @@ if (process.argv.length === 2) {
   process.exit(failed ? 1 : 0);
 }
 await build({
-  entryPoints: ["../../vendor/actual-gameplay/sim/pinpull.ts"],
+  stdin: {
+    contents: `export * from "../../vendor/actual-gameplay/sim/pinpull"; export * from "./src/try";`,
+    resolveDir: ".",
+  },
   nodePaths: ["node_modules"],
   bundle: true,
   format: "esm",
   platform: "node",
   outfile: `node_modules/.cache/sim-${process.pid}.mjs`,
 });
-const { playOut, moves } = await import(`./node_modules/.cache/sim-${process.pid}.mjs`);
+const { PinSim, playOut, moves, follow, linkOf, readTry, stepOf } = await import(
+  `./node_modules/.cache/sim-${process.pid}.mjs`
+);
 rmSync(`node_modules/.cache/sim-${process.pid}.mjs`);
-const { levels, odds } = JSON.parse(readFileSync("src/levels.gen.json", "utf8"));
+const { levels, odds, rules } = JSON.parse(readFileSync("src/levels.gen.json", "utf8"));
 // node test.mjs            all levels, odds recounted where there are at most 4 pulls
 // node test.mjs 0 4        the first of 4 shares, to run several at once
 // node test.mjs the-works  one level by name, odds always recounted
@@ -39,6 +44,52 @@ const name = levels[process.argv[2]] ? process.argv[2] : null,
   only = name ? [] : process.argv.slice(2).map(Number);
 let bad = 0,
   i = 0;
+/** Pulls these pins, one every 1.6 seconds, between two steps as a finger does. What the game would write down. */
+const player = (id, pins) => {
+  const sim = new PinSim(levels[id]),
+    pulls = [];
+  while (!sim.finished && stepOf(sim) < 7200) {
+    const at = stepOf(sim),
+      next = at % 97 === 40 ? pins[(at - 40) / 97] : null;
+    if (next && sim.pull(next)) pulls.push({ id: next, at });
+    sim.frame();
+  }
+  const o = sim.outcome;
+  return o && { sim, t: { level: id, pulls, end: stepOf(sim), stars: o.won ? o.stars : 0, tries: 4, hints: 1, rules } };
+};
+/** The same try, read from its link and watched. */
+const sameAgain = (id, pins) => {
+  const made = player(id, pins);
+  if (!made) return false;
+  const t = readTry(new URL(linkOf(made.t)).hash, levels);
+  if (JSON.stringify(t) !== JSON.stringify(made.t)) return false;
+  const sim = new PinSim(levels[id]);
+  while (!sim.finished && stepOf(sim) < 7200) (follow(sim, t), sim.frame());
+  return stepOf(sim) === t.end && JSON.stringify(sim.outcome) === JSON.stringify(made.sim.outcome);
+};
+if (!name && !(only[0] > 0)) {
+  /* anybody can write a link: only a try that is possible is played */
+  const id = Object.keys(levels).find((q) => levels[q].pins.length > 1),
+    { t } = player(id, levels[id].solution),
+    good = new URL(linkOf(t)).hash,
+    [a, b] = levels[id].pins.map((p) => p.id);
+  const wrong = {
+    empty: "",
+    "no such level": good.replace(id, "nowhere"),
+    "a level called constructor": good.replace(id, "constructor"),
+    "no such pin": good.replace(/pulls=\w+/, "pulls=zz"),
+    "no pins": good.replace(/pulls=[^&]*/, "pulls="),
+    "a pin twice": good.replace(/pulls=[^&]*/, `pulls=${a}.1_${a}.2`),
+    "back in time": good.replace(/pulls=[^&]*/, `pulls=${a}.9_${b}.2`),
+    "over before the last pull": good.replace(/end=\d+/, "end=0"),
+    "four stars": good.replace(/stars=\d/, "stars=4"),
+    "no tries": good.replace(/&tries=\d+/, ""),
+    "text for a number": good.replace(/tries=\d+/, "tries=<b>1"),
+    "text for the rules": good.replace(/rules=\w+/, "rules=<b>"),
+  };
+  for (const [what, hash] of Object.entries(wrong))
+    if (hash === good || readTry(hash, levels)) (bad++, console.log("BAD  a link with", what, "is played"));
+}
 for (const [id, level] of Object.entries(levels)) {
   if (name && id !== name) continue;
   if (only.length && i++ % only[1] !== only[0]) continue;
@@ -62,7 +113,9 @@ for (const [id, level] of Object.entries(levels)) {
   };
   if (name || all.length <= 4) walk([], 1);
   else p = null;
-  const ok = o?.won && o.stars === 3 && slow?.won && (p === null || Math.abs(p - odds[id].win) < 1e-4);
+  /* the solution, then what is left, so that it always ends */
+  const again = sameAgain(id, [...new Set([...level.solution, ...moves(level)])]);
+  const ok = again && o?.won && o.stars === 3 && slow?.won && (p === null || Math.abs(p - odds[id].win) < 1e-4);
   if (!ok) bad++;
   console.log(
     ok ? "ok  " : "BAD ",
@@ -71,6 +124,8 @@ for (const [id, level] of Object.entries(levels)) {
     o?.won ? o.stars + " stars" : o?.reason,
     "| slow",
     slow?.won ?? false,
+    "| sent",
+    again ? "the same" : "DIFFERENT",
     "| odds",
     p === null ? "not recounted" : p.toFixed(4),
     "claimed",

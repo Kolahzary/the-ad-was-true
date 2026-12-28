@@ -36,12 +36,15 @@ import {
   still,
   type Chapter,
 } from "../../../shared/kit";
+import { follow, packed, readTry, stepOf, wordsOf, type Try } from "./try";
 import data from "./levels.gen.json";
 
-const { chapters, levels, odds } = data as unknown as {
+const { chapters, levels, odds, rules, sendTo } = data as unknown as {
   chapters: Chapter[];
   levels: Record<string, PinLevel>;
   odds: Record<string, { win: number; detail: string }>;
+  rules: string;
+  sendTo: string;
 };
 const ORDER = chapters.flatMap((c) => c.levels);
 const C = {
@@ -72,7 +75,7 @@ interface Save {
 let save: Save = { done: {}, last: ORDER[0], seen: false };
 let sim: PinSim,
   level: PinLevel,
-  mode: "menu" | "play" | "ad" | "over" = "menu";
+  mode: "menu" | "play" | "ad" | "show" | "over" = "menu";
 let time = 0,
   hinted = 0,
   hintAge = 0,
@@ -80,6 +83,10 @@ let time = 0,
   overAt = 0,
   adT = 0,
   melt = 0;
+/* this try: the pulls so far, and which one it is at this level since the last win */
+let pulls: Try["pulls"] = [],
+  tried = { id: "", n: 0 },
+  shown: Try | null = null;
 const bits = makeBits();
 let rings: { x: number; y: number; r: number; c: string; t: number }[] = [];
 const store = () => keep("pullpin", JSON.stringify(save));
@@ -1109,6 +1116,7 @@ const load = (id: string) => {
   level = levels[id];
   bits.clear();
   rings = [];
+  pulls = [];
   hinted = 0;
   hintAge = 0;
   shake = 0;
@@ -1126,8 +1134,14 @@ const load = (id: string) => {
   roof = clamp(Math.max(...high) + 74, 400, 714);
   size();
 };
+const pull = (id: string) => {
+  const at = stepOf(sim);
+  if (sim.pull(id)) pulls.push({ id, at });
+};
 const go = (id: string) => {
   wake();
+  /* a restart after a pull is a try too */
+  tried = tried.id === id && !sim.outcome?.won ? { id, n: tried.n + (pulls.length ? 1 : 0) } : { id, n: 1 };
   load(id);
   mode = "play";
   save.last = id;
@@ -1136,6 +1150,7 @@ const go = (id: string) => {
   show("card", false);
   show("ad", false);
   show("hud", true);
+  show("hint", true);
   $("name").textContent = `${label(id)} ${level.name}`;
   between.played(`${label(id)} ${level.name}`);
   $("odd").textContent = `Guessing wins ${pct(id)}`;
@@ -1150,6 +1165,7 @@ const WHY: Record<string, string> = {
   "The treasure melted.": "The gem melted",
   "The treasure went down the drain.": "The gem went down the drain",
 };
+const why = (reason: string) => WHY[reason] ?? cat4(reason).replace(/\.$/, "");
 const menu = () => {
   /* leaving before the card is up must not lose the win */ if (mode === "play" && sim.outcome?.won) over();
   mode = "menu";
@@ -1173,10 +1189,10 @@ const over = () => {
     save.done[id] = Math.max(save.done[id] ?? 0, n);
     store();
     const all = ORDER.every((q) => save.done[q]);
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && !next ? "You finished the ad" : ["Got there", "Nicely done", "Perfect"][n - 1]}</h2><p>${hinted ? "The hint cost you one star. " : ""}Pulling pins at random wins this level ${pct(id)} of the time.</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && !next ? "You finished the ad" : ["Got there", "Nicely done", "Perfect"][n - 1]}</h2><p>${hinted ? "The hint cost you one star. " : ""}Pulling pins at random wins this level ${pct(id)} of the time.</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>${sendable()}`;
     if (next) $("nx").onclick = () => go(next);
   } else
-    c.innerHTML = `<h2>${WHY[o.reason] ?? cat4(o.reason).replace(/\.$/, "")}</h2><p>The right order exists. It takes ${level.parPins} ${level.parPins === 1 ? "pull" : "pulls"}.</p><button class="go" id="ag">Try again</button><div class="two"><button id="hn">Show me a pull</button><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<h2>${why(o.reason)}</h2><p>The right order exists. It takes ${level.parPins} ${level.parPins === 1 ? "pull" : "pulls"}.</p><button class="go" id="ag">Try again</button><div class="two"><button id="hn">Show me a pull</button><button id="lv">Levels</button></div>${tried.n >= STUCK ? sendable() : ""}`;
   $("ag").onclick = () => go(id);
   $("lv").onclick = menu;
   const h = document.getElementById("hn");
@@ -1185,9 +1201,112 @@ const over = () => {
       go(id);
       hint();
     };
+  const s = document.getElementById("send");
+  if (s) s.onclick = send;
   show("card", true);
   $(o.won && next ? "nx" : "ag").focus({ preventScroll: true });
 };
+
+/* ---------- send a try, and watch one ---------- */
+/** Lost this often, somebody may want to say so. */
+const STUCK = 3,
+  SEND = `<button class="send" id="send">Send us this try</button>`,
+  /** A try that is sent, or can't be, has no button. */
+  sendable = () => (sendTo && sent !== pulls ? SEND : "");
+let sent: Try["pulls"] | null = null;
+/** Shows all that would be sent. Nothing leaves before the player taps Send. */
+const send = () => {
+  const o = sim.outcome!,
+    id = level.id,
+    t: Try = {
+      level: id,
+      pulls,
+      end: stepOf(sim),
+      stars: o.won ? o.stars : 0,
+      tries: tried.n,
+      hints: hinted,
+      rules,
+    },
+    words = wordsOf(t, level, `${label(id)} ${level.name}`, o.won ? "" : why(o.reason));
+  /* the app's pages can't go online: there the browser opens a page that sends it */
+  const app = location.host === "appassets.androidplatform.net",
+    copied = () => ($("cp").textContent = "Copied"),
+    mine = pulls;
+  $("card").innerHTML =
+    `<h2>Send this try</h2><p>We can then watch how you did it, and make the level better. This is all of it:</p><pre id="what" tabindex="0"></pre>${app ? `<a class="go" id="ok" target="_blank" rel="noopener">Open the page to send it</a>` : `<button class="go" id="ok">Send</button>`}<p class="small" id="say" role="status">No name and no account. We only note the day.</p><div class="two"><button id="cp">Copy it</button><button id="bk">Back</button></div>`;
+  $("what").textContent = `${words.title}\n\n${words.text}`;
+  const ok = $("ok") as HTMLButtonElement & HTMLAnchorElement,
+    say = $("say");
+  if (app) ok.href = `${sendTo}/#${packed(t)}`;
+  else
+    ok.onclick = async () => {
+      ok.disabled = true;
+      ok.textContent = "Sending";
+      const stop = new AbortController(),
+        late = setTimeout(() => stop.abort(), 15000);
+      try {
+        const r = await fetch(`${sendTo}/`, { method: "POST", body: packed(t), signal: stop.signal });
+        say.textContent = await r.text();
+        if (r.ok) sent = mine;
+        ok.textContent = r.ok ? "Sent" : "Send again";
+        ok.disabled = r.ok;
+      } catch {
+        say.textContent = "It did not get through. Is there internet?";
+        ok.textContent = "Send again";
+        ok.disabled = false;
+      }
+      clearTimeout(late);
+    };
+  $("cp").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($("what").textContent!);
+      copied();
+    } catch {
+      getSelection()?.selectAllChildren($("what"));
+      if (document.execCommand("copy")) copied();
+      else say.textContent = "Copy the text above.";
+    }
+  };
+  $("bk").onclick = over;
+  ok.focus({ preventScroll: true });
+};
+/** Plays a try again. It counts for nothing here. */
+const watch = (t: Try) => {
+  load(t.level);
+  shown = t;
+  mode = "show";
+  overAt = 0;
+  tried = { id: "", n: 0 };
+  show("menu", false);
+  show("card", false);
+  show("ad", false);
+  show("hud", true);
+  show("hint", false);
+  $("name").textContent = `${label(t.level)} ${level.name}`;
+  $("odd").textContent = "Somebody's try";
+  $("tip").textContent = "You are watching how somebody else did it";
+};
+const watched = (t: Try) => {
+  const o = sim.outcome,
+    same = !!o && (o.won ? o.stars : 0) === t.stars;
+  mode = "over";
+  $("card").innerHTML =
+    `<h2>${!o ? "Nothing more happens" : o.won ? "Got there" : why(o.reason)}</h2><p>${t.tries === 1 ? "On the first try" : `After ${t.tries} tries`}, ${t.hints ? "with" : "without"} hints.${same ? "" : ` For them it ended differently: they ${t.stars ? `got there with ${t.stars} of 3 stars` : "did not get there"}.${t.rules === rules ? "" : " The game has changed since."}`}</p><button class="go" id="me">Play it yourself</button><div class="two"><button id="ag">Watch again</button><button id="lv">Levels</button></div>`;
+  $("me").onclick = () => go(t.level);
+  $("ag").onclick = () => watch(t);
+  $("lv").onclick = menu;
+  show("card", true);
+  $("me").focus({ preventScroll: true });
+};
+/** The try in the address, once: after that the page is the game again. */
+const fromLink = () => {
+  if (!location.hash.startsWith("#try=")) return false;
+  const t = readTry(location.hash, levels);
+  history.replaceState(null, "", location.pathname + location.search);
+  if (t) watch(t);
+  return !!t;
+};
+addEventListener("hashchange", fromLink);
 const hint = () => {
   if (mode !== "play") return;
   const sol = level.solution ?? [],
@@ -1208,6 +1327,7 @@ const hint = () => {
 /* The fake ad: he studies the right pin, then pulls the other one. */
 const startAd = () => {
   load(ORDER[0]);
+  tried = { id: "", n: 0 };
   mode = "ad";
   adT = 0;
   show("menu", false);
@@ -1255,7 +1375,7 @@ cv.addEventListener("pointerdown", (e) => {
   const x = (e.clientX - OX) / S,
     y = roof + 21 - (e.clientY - OY) / S,
     p = sim.pinAt({ x, y });
-  if (p) sim.pull(p.id);
+  if (p) pull(p.id);
 });
 addEventListener("pointerup", wake);
 addEventListener("keydown", (e) => {
@@ -1263,14 +1383,14 @@ addEventListener("keydown", (e) => {
   if (mode === "play") {
     const n = +k;
     const open = sim.pins.filter((p) => !p.pulled);
-    if (n >= 1 && open[n - 1]) sim.pull(open[n - 1].id);
+    if (n >= 1 && open[n - 1]) pull(open[n - 1].id);
     else if (k === "h") hint();
   }
   if (k === "r" && (mode === "play" || mode === "over")) go(level.id);
   if (k === "escape" && mode !== "ad") menu();
 });
 $("home").onclick = menu;
-$("again").onclick = () => go(level.id);
+$("again").onclick = () => (mode === "show" ? watch(shown!) : go(level.id));
 $("hint").onclick = hint;
 $("skip").onclick = () => {
   wake();
@@ -1285,12 +1405,20 @@ addEventListener("resize", size);
 
 /* ---------- loop ---------- */
 let acc = 0;
+/** Steps to do at once while watching: somebody who thinks for a minute is not worth watching for a minute. */
+const hurry = (t: Try) => {
+  const now = stepOf(sim),
+    next = t.pulls.find((p) => p.at >= now)?.at ?? now,
+    since = now - (t.pulls.filter((p) => p.at < now).at(-1)?.at ?? -1e9);
+  return since > 3 / STEP && next - now > 1 / STEP ? 8 : 1;
+};
 const tick = (dt: number) => {
   if (mode === "ad") adStep(dt);
-  if (mode === "play" || mode === "ad" || mode === "over") {
+  if (mode !== "menu") {
     acc = Math.min(acc + dt, 0.1);
     while (acc >= STEP) {
-      sim.frame();
+      if (mode === "show") for (let i = hurry(shown!); i > 0; i--) (follow(sim, shown!), sim.frame());
+      else sim.frame();
       acc -= STEP;
     }
   }
@@ -1301,6 +1429,10 @@ const tick = (dt: number) => {
       over();
     }
   } else if (mode === "play") overAt = 0;
+  if (mode === "show" && (sim.outcome || stepOf(sim) > shown!.end + 2 / STEP) && (overAt += dt) > 1.5) {
+    overAt = 0;
+    watched(shown!);
+  }
   cv.style.visibility = mode === "menu" ? "hidden" : "";
   if (mode !== "menu") draw(dt);
 };
@@ -1313,7 +1445,9 @@ const start = async () => {
   await fonts();
   size();
   load(ORDER[0]);
-  if (save.seen) menu();
+  if (fromLink()) {
+    /* watching */
+  } else if (save.seen) menu();
   else startAd();
   frames(tick);
 };

@@ -1,0 +1,14 @@
+{
+  "name": "the-ad-was-true",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // no logs: they would have people's addresses in them
+  "observability": { "enabled": false },
+  // the id comes from `wrangler d1 create tries`, it is not a secret
+  "d1_databases": [
+    { "binding": "DB", "database_name": "tries", "database_id": "99900be3-8f7e-4258-b064-43b763e53ae7" },
+  ],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
+}

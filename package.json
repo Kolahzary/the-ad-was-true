@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "build": "node tools/site.mjs && pnpm -r run build && node tools/offline.mjs",
-    "test": "pnpm format:check && node shared/test.mjs && pnpm -r run test",
+    "test": "pnpm format:check && node shared/test.mjs && pnpm -r run test && node tries/test.mjs",
     "app": "pnpm build && tools/android/build.sh",
     "format": "prettier --write .",
     "format:check": "prettier --check --log-level warn .",
