@@ -16,6 +16,7 @@ code in Settings works, and the text follows your phone's text size.
 
 **Works offline.** Everything is inside the app. No ads, no tracking. It goes online for one thing: when there is a new
 version here, it gets the new games by itself. You can switch that off, or pick an older version, in Settings.
+If you like, you can send us a try from Pull the pin: that opens a page in your browser, and nothing is sent before you tap Send.
 
 **To install** (Android 8 or newer):
 

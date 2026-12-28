@@ -170,6 +170,8 @@
         left: 50%;
         top: calc(66px + var(--sat));
         translate: -50% 0;
+        max-height: calc(100% - 74px - var(--sat));
+        overflow: auto;
         width: min(calc(100% - 24px), 400px);
         background: var(--cream);
         border-radius: 26px;
@@ -206,6 +208,43 @@
         background: #eeddb2;
         box-shadow: inset 0 -4px #d3bd86;
         font-weight: 800;
+      }
+      a.go {
+        color: inherit;
+        text-decoration: none;
+        display: grid;
+        place-items: center;
+      }
+      .go:disabled {
+        opacity: 0.6;
+      }
+      .send {
+        min-height: 44px;
+        margin: 8px 0 -8px;
+        padding: 0 12px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        font-weight: 800;
+      }
+      #what {
+        margin: 0 0 14px;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: #fffdf5;
+        text-align: left;
+        font:
+          14px/1.4 ui-monospace,
+          monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: min(190px, 28vh);
+        overflow: auto;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      #card .small {
+        margin: 12px 0 0;
+        font-size: 14px;
       }
       .st {
         display: flex;

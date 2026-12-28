@@ -63,8 +63,9 @@ const origin = `http://127.0.0.1:${server.address().port}`,
 const launch = (args) => chromium.launch({ args }).catch(() => chromium.launch({ args, channel: "chrome" }));
 const bad = [];
 
-/** One visitor with their own storage. go(page, check, look) does the visit. */
-const visit = async (browser, name, [width, height], few, go) => {
+const none = () => false;
+/** One visitor with their own storage. go(page, check, look) does the visit. may(request): it may leave the website. */
+const visit = async (browser, name, [width, height], few, go, may = none) => {
   const start = performance.now(),
     who = `${name} ${width}x${height}`,
     say = (...t) => bad.push(`${who}: ${t.join(" ")}`);
@@ -99,13 +100,13 @@ const visit = async (browser, name, [width, height], few, go) => {
   );
   page.on("pageerror", (e) => say("page error:", e.message));
   page.on("console", (m) => {
-    if (m.type() === "error") say("console:", m.text());
+    if (m.type() === "error" && !(may !== none && m.text().includes("ERR_FAILED"))) say("console:", m.text());
   });
   page.on("response", (r) => {
     if (r.status() >= 400) say("missing file:", r.url());
   });
   page.on("request", (r) => {
-    if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url())) say("loads from elsewhere:", r.url());
+    if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && !may(r)) say("loads from elsewhere:", r.url());
   });
   const check = (yes, ...t) => {
     if (!yes) say(...t);
@@ -294,6 +295,82 @@ const move = async (page, check, look) => {
   await page.click("#yes");
 };
 
+/** Where the page sends tries, see tries/. Only there, and only what is written on the card. */
+const toWorker = (r) => r.method() === "POST" && r.url() === `${sendTo}/`,
+  sendTo = JSON.parse(readFileSync(join(ROOT, "games/pull-the-pin/src/levels.gen.json"), "utf8")).sendTo;
+/** Pull the pin: win, look at what would be sent, send it, and watch exactly that from its link. Then get stuck. */
+const sendTry = async (page, check, look) => {
+  const url = `${origin}${SITE}pull-the-pin/index.html`,
+    saved = () => page.evaluate(() => localStorage.pullpin),
+    card = (text) => page.waitForFunction((t) => document.getElementById("card").textContent.includes(t), text),
+    lose = async () => {
+      await page.evaluate(() => {
+        const { level } = pin.sim,
+          wrong = level.pins.find((p) => !level.solution.includes(p.id));
+        const { OX, OY, S, roof } = pin.view(),
+          { x, y } = pin.sim.pins.find((p) => p.id === wrong.id).knob;
+        const at = { clientX: OX + x * S, clientY: OY + (roof + 21 - y) * S, bubbles: true };
+        document.getElementById("cv").dispatchEvent(new PointerEvent("pointerdown", at));
+      });
+      await page.waitForSelector("#hn:visible");
+    };
+  check(sendTo, "tries/address.txt is empty, so nobody can send a try");
+  /* the Worker, first broken */
+  const came = [];
+  let up = false;
+  await page.route(`${sendTo}/`, (r) => {
+    came.push(r.request().postData());
+    return up
+      ? r.fulfill({ body: "Thanks, it arrived.", headers: { "access-control-allow-origin": "*" } })
+      : r.abort("failed");
+  });
+  await page.goto(url);
+  await page.click("#skip");
+  await page.click("#st");
+  await page.keyboard.press(
+    await page.evaluate(() => `${pin.sim.pins.findIndex((p) => p.id === pin.sim.level.solution[0]) + 1}`),
+  );
+  await page.waitForSelector("#send:visible");
+  await look("won");
+  await page.click("#send");
+  await look("send");
+  const text = await page.locator("#what").textContent(),
+    link = /https:\S+/.exec(text)[0];
+  check(!came.length, "sent something before anybody tapped Send");
+  const foot = await page.locator("#bk").boundingBox();
+  check(foot.y + foot.height <= page.viewportSize().height, "Back is below the screen");
+  await page.click("#ok");
+  await card("It did not get through");
+  up = true;
+  await page.click("#ok");
+  await card("Thanks, it arrived");
+  await look("sent");
+  check(came.length === 2 && came.every((c) => c === link.split("#")[1]), "sent", came.join(" and "), "not", link);
+  await page.click("#bk");
+  await page.waitForSelector("#nx:visible");
+  check(!(await page.locator("#send").count()), "offers to send the same try again");
+  const before = await saved();
+  await page.goto("about:blank");
+  await page.goto(url + new URL(link).hash);
+  await page.waitForFunction(() => pin.mode === "show");
+  await look("watch");
+  await card("Play it yourself");
+  await card("Got there");
+  await look("watched");
+  check(!(await page.locator("#card").textContent()).includes("differently"), "the try ended differently when watched");
+  check((await saved()) === before, "watching changed what was saved");
+  await page.click("#me");
+  for (let i = 1; i <= 3; i++) {
+    await lose();
+    check((await page.locator("#send").count()) === (i === 3 ? 1 : 0), "asks for the try after losing", i, "times");
+    if (i < 3) await page.click("#ag");
+  }
+  await look("stuck");
+  await page.click("#send");
+  check((await page.locator("#what").textContent()).includes("Tries: 3, hints: 0"), "counts the tries wrong");
+  await look("send-stuck");
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -304,6 +381,7 @@ for (const size of SIZES) {
       { few, run: (b) => visit(b, `${g} again`, size, few, again(g)) },
     );
   }
+  if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "send a try", size, false, sendTry, toWorker) });
   if (!only.length)
     for (const [name, data] of [
       ["start first", {}],
