@@ -25,6 +25,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/escape-the-zombies.jpg" width="150" alt=""> | [Escape the zombies](games/escape-the-zombies) | Out of an office building room by room, with one free hand. The zombies move only when you do, 30 floors |
 | <img src="site/pictures/keep-them-warm.jpg" width="150" alt=""> | [Keep them warm](games/keep-them-warm) | A family, a cold house full of holes and not enough of anything. Everything has more than one use, 30 nights |
 | <img src="site/pictures/the-last-train.jpg" width="150" alt=""> | [The last train](games/the-last-train) | A train cut open like a doll's house, a horde behind it and too few hands. Who does what until the sea? 12 journeys |
+| <img src="site/pictures/spell-your-way-out.jpg" width="150" alt=""> | [Spell your way out](games/spell-your-way-out) | Swipe letters into a word, and that is what he uses. The wrong words are the best ones. 25 scenes |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
@@ -211,6 +212,9 @@ Bugs and ideas for later are in the issues.
 - **The last train:** checks every rule of the train, and lets simulated players drive all 12 journeys with every choice at the
   stations: each one must be possible with everybody on board in more than one way, and not by leaving everybody where they are or
   sending them anywhere. `node test.mjs table` in its folder prints who gets how far.
+- **Spell your way out:** plays every word that the letters of a scene can make, in every state the scene can be in: no word may
+  break anything or lose him the way out, the thought in the bubble must always lead on, and every way out is known.
+  `node test.mjs table` in its folder prints all words.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.
