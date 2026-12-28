@@ -24,7 +24,23 @@
   } catch {
     /* private mode */
   }
+  /* A tablet is held as close as a phone but has far more room: there everything is drawn larger, text, buttons and game alike.
+     Every page is laid out for a phone's width in points, so a larger scale is all it takes. Computers ignore this. */
+  const view = document.querySelector('meta[name="viewport"]'),
+    scale = () => window.visualViewport?.scale || 1;
+  let grown = 1;
+  const grow = () => {
+    const short = Math.min(innerWidth, innerHeight) * scale(),
+      k = Math.round(Math.min(1.4, Math.max(1, short / 600)) * 100) / 100;
+    if (!view || Math.abs(k - grown) < 0.02) return;
+    grown = k;
+    view.content = `${k > 1 ? "" : "width=device-width,"}initial-scale=${k},viewport-fit=cover`;
+  };
+  grow();
+  addEventListener("resize", grow);
   window.between = {
+    /** Real pixels per point, for a canvas. */
+    dots: () => (window.devicePixelRatio || 1) * Math.max(1, scale()),
     /** Sound is off, in every game. */
     muted: () => muted,
     mute,

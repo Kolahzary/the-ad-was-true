@@ -399,7 +399,7 @@
         padding: 3px 9px;
         border-radius: 7px;
         background: #fff;
-        font-size: 14px;
+        font-size: 15px;
       }
       #modal {
         position: fixed;
@@ -1826,7 +1826,7 @@ gl_FragColor=vec4(mix(c,uFog,smoothstep(uFar.x*.8,uFar.y,d)),1.);}`;
             powerPreference: "high-performance",
             stencil: true,
           });
-          ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+          ren.setPixelRatio(Math.min(between.dots(), 2));
           scene = new T.Scene();
           scene.background = C("#c2ecf6");
           scene.fog = new T.Fog("#c2ecf6", 36, 92);
@@ -2763,7 +2763,7 @@ gl_FragColor=vec4(mix(c,uFog,smoothstep(uFar.x*.8,uFar.y,d)),1.);}`;
           q.tier = i;
           q.slow = q.n = 0;
           q.skip = 40;
-          ren.setPixelRatio(Math.min(devicePixelRatio || 1, TIER[i].px));
+          ren.setPixelRatio(Math.min(between.dots(), TIER[i].px));
         };
         const pace = (ms) => {
           const q = V.q;

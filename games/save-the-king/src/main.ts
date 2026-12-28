@@ -264,7 +264,7 @@ const KX = 178,
   DOOR = 336,
   GAP = [238, 288];
 const size = () => {
-  dpr = Math.min(devicePixelRatio || 1, 2.5);
+  dpr = Math.min(between.dots(), 2.5);
   cv.width = innerWidth * dpr;
   cv.height = innerHeight * dpr;
   back = null;

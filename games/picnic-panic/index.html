@@ -60,6 +60,7 @@
         top: 0;
         width: 420px;
         height: 780px;
+        font-size: 16px;
         transform-origin: 0 0;
         pointer-events: none;
       }
@@ -95,41 +96,40 @@
         right: 8px;
         top: 8px;
         display: flex;
-        gap: 6px;
+        gap: 5px;
         align-items: center;
       }
       .chip {
-        height: 44px;
+        height: calc(44px * var(--k, 1));
         border-radius: 14px;
         background: var(--ink);
         color: #fff;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
-        padding: 0 10px;
+        gap: 3px;
+        padding: 0 5px;
         font:
-          400 20px/1 "Lilita One",
+          400 calc(20px * var(--t, 1)) / 1 "Lilita One",
           Nunito,
           sans-serif;
         font-variant-numeric: tabular-nums;
       }
       .chip svg {
-        width: 22px;
-        height: 22px;
+        width: 20px;
+        height: 20px;
         flex: none;
       }
       #coins {
-        min-width: 84px;
-        padding: 0 8px;
+        min-width: 72px;
         justify-content: flex-start;
       }
       #wave {
         flex: 1;
         flex-direction: column;
         gap: 5px;
-        font-size: 15px;
-        padding: 0 6px;
+        font-size: calc(14px * var(--t, 1));
+        min-width: max-content;
         white-space: nowrap;
       }
       #wave i {
@@ -147,15 +147,15 @@
         background: #ffc935;
       }
       .ic {
-        width: 44px;
-        height: 44px;
+        width: calc(44px * var(--k, 1));
+        height: calc(44px * var(--k, 1));
         border-radius: 14px !important;
         background: var(--cream) !important;
         box-shadow: inset 0 -4px #e3c795;
         display: grid;
         place-items: center;
         font:
-          400 18px/1 "Lilita One",
+          400 calc(18px * var(--t, 1)) / 1 "Lilita One",
           Nunito,
           sans-serif;
       }
@@ -207,11 +207,11 @@
         pointer-events: none;
       }
       .card span {
-        font-size: 14px;
+        font-size: calc(14px * var(--t, 1));
         line-height: 1.1;
       }
       .card b {
-        font-size: 18px;
+        font-size: calc(18px * var(--t, 1));
         line-height: 1.1;
         display: flex;
         gap: 3px;
@@ -278,11 +278,11 @@
       #soda span,
       #soda b {
         position: relative;
-        font-size: 14px;
+        font-size: calc(14px * var(--t, 1));
         line-height: 1.15;
       }
       #soda b {
-        font-size: 18px;
+        font-size: calc(18px * var(--t, 1));
       }
       #soda.full {
         animation: pulse 0.7s infinite;
@@ -308,14 +308,14 @@
         position: absolute;
         right: 10px;
         bottom: 148px;
-        height: 46px;
+        height: calc(46px * var(--k, 1));
         padding: 0 16px !important;
         border-radius: 15px !important;
         background: var(--green) !important;
         color: #fff;
         box-shadow: inset 0 -5px var(--greend);
         font:
-          400 18px/1 "Lilita One",
+          400 calc(18px * var(--t, 1)) / 1 "Lilita One",
           Nunito,
           sans-serif;
       }
@@ -443,7 +443,7 @@
         margin: 10px 0 14px;
       }
       .nums div {
-        font-size: 14px;
+        font-size: 15px;
       }
       .nums b {
         display: block;
@@ -3195,7 +3195,7 @@
 
         /* ---------- loop ---------- */
         const fit = () => {
-          DPR = Math.min(devicePixelRatio || 1, 2.5);
+          DPR = Math.min(between.dots(), 2.5);
           const w = innerWidth,
             h = innerHeight;
           S = Math.min(w / W, h / H);
@@ -3203,6 +3203,12 @@
           OY = (h - H * S) / 2;
           cv.width = w * DPR;
           cv.height = h * DPR;
+          /* a small phone shrinks the board, but not what has to be read and tapped */
+          const k = Math.min(1.25, Math.max(1, 1 / S)),
+            big = parseFloat(getComputedStyle($("hud")).fontSize) / 16;
+          $("hud").style.setProperty("--k", k);
+          /* the phone may ask for larger text: only as large as fits in here */
+          $("hud").style.setProperty("--t", Math.min(1.25, Math.max(1, big / S)) / big);
           $("hud").style.transform = `translate(${OX}px,${OY}px) scale(${S})`;
           paintBg();
         };

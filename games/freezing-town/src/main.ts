@@ -147,7 +147,7 @@ const OLD = [
 const side = () => innerWidth > innerHeight && innerHeight <= 520;
 const size = () => {
   sat = parseFloat(getComputedStyle($("probe")).height) || 0;
-  dpr = Math.min(devicePixelRatio || 1, 2.5);
+  dpr = Math.min(between.dots(), 2.5);
   cv.width = innerWidth * dpr;
   cv.height = innerHeight * dpr;
   back = dawnBack = null;

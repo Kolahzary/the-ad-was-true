@@ -48,7 +48,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `tools/lib.mjs` | Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
 | `tools/page.mjs` | Checks and builds games that are one hand-written page |
 | `shared/kit.ts` | Code that Pull the pin, Number tower and King on the wall have in common |
-| `shared/between.js` | What every page loads: the way back to the start page, the game played last, and the one sound switch |
+| `shared/between.js` | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
 
 The code is formatted with Prettier: `pnpm format` before a commit. `git config blame.ignoreRevsFile .git-blame-ignore-revs` hides that
@@ -76,6 +76,9 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
   the manifest and in `Versions.java`: older apps then leave that release alone and say why. The code is `Versions.java` and
   `assets/settings.html`.
 - **Saving across versions:** players can go back a version, so a game must be able to open saves from a newer one.
+- **Sizes:** text at least 14 px and buttons at least 44 px, also at 360x640. The app follows the phone's own text size up to
+  130%, so leave room for longer lines. On tablets `shared/between.js` scales the whole page: use `between.dots()` instead of
+  `devicePixelRatio` for a canvas, or it gets blurry there.
 - **Back button:** the app calls `goBack()`. It returns `true` if the game used it (paused, or went to its own menu),
   otherwise the app goes to the start page, and from there out.
 - **Saving:** games save in `localStorage`, all under one address, so each needs its own key names.
@@ -159,7 +162,8 @@ Bugs and ideas for later are in the issues.
 - **In a browser** (`pnpm browser`, about half a minute): opens the start page and every game at 360x640 and 412x915, as a new
   visitor and with everything version 1.7 had saved (`shared/saves.json`), starts a level, goes back and leaves. Any page error,
   missing file or file from another website fails it. It needs Chrome, or once
-  `pnpm exec playwright-core install --only-shell chromium`. `PICTURES=out/look pnpm browser` keeps a picture of every step.
+  `pnpm exec playwright-core install --only-shell chromium`. `PICTURES=out/look pnpm browser` keeps a picture of every step, and
+  `SIZES=800x1180` looks at another screen.
 - **Between the games** (`shared/test.mjs`): every game has its way back to the start page, and the "Carry on" card there shows
   the right game, or nothing on a first visit. Muting one game mutes all, also after going back to a version up to 1.7, where each had its own switch.
 - **Pull the pin:** plays every level's solution and recounts the odds shown in the game. Levels with five pulls are

@@ -3,6 +3,7 @@
 //   pnpm build && pnpm browser                 everything
 //   pnpm browser save-the-dog picnic-panic     only these games
 //   PICTURES=out/look pnpm browser             also keeps a picture of every step
+//   SIZES=800x1180 pnpm browser                another screen, here a tablet
 // Uses the browser Playwright knows (pnpm exec playwright-core install --only-shell chromium), or else the Chrome on this computer.
 import { chromium } from "playwright-core";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
@@ -11,10 +12,7 @@ import { availableParallelism } from "node:os";
 import { extname, join } from "node:path";
 import { DIST, ROOT } from "./lib.mjs";
 
-const SIZES = [
-  [360, 640],
-  [412, 915],
-];
+const SIZES = (process.env.SIZES ?? "360x640 412x915").split(" ").map((s) => s.split("x").map(Number));
 const ALL = readdirSync(join(ROOT, "games")),
   only = process.argv.slice(2),
   games = only.length ? only : ALL;

@@ -143,7 +143,7 @@ let S = 1,
 const Y = (y: number) => roof - y,
   up = (p: Vec): Vec => ({ x: p.x, y: Y(p.y) });
 const size = () => {
-  dpr = Math.min(devicePixelRatio || 1, 2.5);
+  dpr = Math.min(between.dots(), 2.5);
   cv.width = innerWidth * dpr;
   cv.height = innerHeight * dpr;
   back = null;

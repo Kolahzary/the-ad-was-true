@@ -120,7 +120,7 @@ export const size = () => {
   view.w = innerWidth;
   view.h = innerHeight;
   const a = view.w / view.h;
-  ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * view.ratio);
+  ren.setPixelRatio(Math.min(between.dots(), 2) * view.ratio);
   ren.setSize(view.w, view.h, false);
   cam.aspect = a;
   view.wide = clamp(20 * a + 2.6, 11.8, 30);

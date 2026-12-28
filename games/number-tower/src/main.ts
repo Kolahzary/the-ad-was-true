@@ -180,7 +180,7 @@ let S = 1,
   back: HTMLCanvasElement | null = null,
   front: HTMLCanvasElement | null = null;
 const size = () => {
-  dpr = Math.min(devicePixelRatio || 1, 2.5);
+  dpr = Math.min(between.dots(), 2.5);
   cv.width = innerWidth * dpr;
   cv.height = innerHeight * dpr;
   back = front = null;

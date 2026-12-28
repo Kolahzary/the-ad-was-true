@@ -208,7 +208,7 @@ let shot = { P: 1, D: 30, ty: 4 };
 export const size = () => {
   view.w = innerWidth;
   view.h = innerHeight;
-  ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * view.ratio);
+  ren.setPixelRatio(Math.min(between.dots(), 2) * view.ratio);
   ren.setSize(view.w, view.h, false);
   cam.aspect = view.w / view.h;
   cam.updateProjectionMatrix();

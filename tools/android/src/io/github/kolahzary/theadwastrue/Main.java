@@ -3,6 +3,7 @@ package io.github.kolahzary.theadwastrue;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -49,7 +50,8 @@ public class Main extends Activity {
     s.setDomStorageEnabled(true);
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(false);
-    s.setTextZoom(100);
+    s.setTextZoom(textZoom(getResources().getConfiguration()));
+    s.setUseWideViewPort(true); // or a page can't choose its scale: on tablets shared/between.js draws everything larger
     s.setSupportZoom(false);
     s.setBlockNetworkLoads(true); // only Versions.java goes online, never a page
     web.setWebViewClient(new WebViewClient() {
@@ -70,6 +72,16 @@ public class Main extends Activity {
     });
     setContentView(web);
     web.loadUrl(HOME);
+  }
+
+  /** Text as large as the phone's own setting asks for. Never smaller than drawn, and not above 130%: beyond that names no longer fit their buttons. */
+  private static int textZoom(Configuration c) {
+    return Math.round(100 * Math.max(1f, Math.min(1.3f, c.fontScale)));
+  }
+
+  @Override public void onConfigurationChanged(Configuration c) {
+    super.onConfigurationChanged(c);
+    web.getSettings().setTextZoom(textZoom(c));
   }
 
   /** The file for one of our addresses, from the chosen version; "not found" for anything else, so no page reaches the network. */

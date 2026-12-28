@@ -17,9 +17,15 @@ const GAMES = readdirSync(join(ROOT, "games")),
   page = (g) => read(hand.includes(g) ? `games/${g}/index.html` : `games/${g}/src/page.html`),
   all = (g) => (hand.includes(g) ? page(g) : page(g) + read(`games/${g}/src/main.ts`));
 /** A page with this in its storage. */
-const open = (stored = {}, game = "x") => {
+const open = (stored = {}, game = "x", [wide, high] = [360, 640]) => {
   const on = {},
+    view = { content: "" },
     w = {
+      innerWidth: wide,
+      innerHeight: high,
+      devicePixelRatio: 2,
+      visualViewport: { scale: 1 },
+      document: { querySelector: (q) => (q === 'meta[name="viewport"]' ? view : null) },
       localStorage: stored,
       location: { href: `https://a.b/c/${game}/index.html`, pathname: `/c/${game}/index.html` },
       addEventListener: (n, f) => {
@@ -28,7 +34,7 @@ const open = (stored = {}, game = "x") => {
     };
   w.window = w;
   runInContext(code, createContext(w));
-  return { w, between: w.between, stored, fire: (n, e) => (on[n] ?? []).forEach((f) => f(e)) };
+  return { w, view, between: w.between, stored, fire: (n, e) => (on[n] ?? []).forEach((f) => f(e)) };
 };
 
 /* ---------- the way back ---------- */
@@ -50,6 +56,27 @@ for (const g of GAMES) {
   ok(p.w.location.href.endsWith("/x/index.html"), "any click leaves the game");
   p.fire("click", { target: { closest: (q) => q === "[data-all]" } });
   ok(p.w.location.href === "../index.html", "All games goes to", p.w.location.href);
+}
+
+/* ---------- a tablet draws everything larger, a phone and a page that already grew stay as they are ---------- */
+{
+  const scale = (p) => +(p.view.content.match(/initial-scale=([\d.]+)/)?.[1] ?? 1);
+  for (const phone of [
+    [360, 640],
+    [412, 915],
+    [915, 412],
+  ])
+    ok(open({}, "x", phone).view.content === "", "a phone is scaled:", phone);
+  const p = open({}, "x", [800, 1180]);
+  ok(scale(p) === 1.33 && p.between.dots() === 2, "a tablet is drawn at", p.view.content);
+  /* the browser follows: fewer points, each of them larger, also after turning the tablet */
+  Object.assign(p.w, { innerWidth: 887, innerHeight: 601, visualViewport: { scale: 1.33 } });
+  p.fire("resize");
+  ok(scale(p) === 1.33 && Math.abs(p.between.dots() - 2.66) < 0.001, "after turning", p.view.content, p.between.dots());
+  /* half the screen next to another app is a phone again */
+  Object.assign(p.w, { innerWidth: 300, innerHeight: 601 });
+  p.fire("resize");
+  ok(scale(p) === 1, "in half a screen", p.view.content);
 }
 
 /* ---------- the picture under a shared link ---------- */
@@ -121,7 +148,9 @@ const start = (stored) => {
     localStorage: stored,
     location: { host: "a.b", pathname: "/index.html" },
     addEventListener() {},
-    document: { getElementById: id, querySelectorAll: () => tiles },
+    innerWidth: 360,
+    innerHeight: 640,
+    document: { getElementById: id, querySelectorAll: () => tiles, querySelector: () => null },
   };
   w.window = w;
   createContext(w);
