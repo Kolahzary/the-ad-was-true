@@ -351,10 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="22" hidden>
+      <aside id="note" data-note="23" hidden>
         <p>
-          <strong>New:</strong> twenty-one games, from Escape the zombies to Drive the digger and The secret of the old
-          house, and 100 more levels for Save the dog.
+          <strong>New:</strong> twenty-two games, from Escape the zombies to The secret of the old house and Bring the
+          sheep home, and 100 more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -776,6 +776,20 @@
               <b id="att"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="bring-the-sheep-home/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/bring-the-sheep-home.jpg"
+                alt="A herd of sheep runs through a gate towards the barn. Behind the hedge a fox is waiting"
+              />
+            </div>
+            <div class="txt">
+              <h2>Bring the sheep home</h2>
+              <p>Open the right gate, or the fox says thank you.</p>
+              <b id="shp"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -864,6 +878,8 @@
         set("dgr", digger ? `${digger} of 36 stars` : "");
         const attic = Object.keys(read("attic")?.done ?? {}).length;
         set("att", attic ? `${attic} of 8 rooms` : "");
+        const sheep = Object.keys(read("sheep")?.done ?? {}).length;
+        set("shp", sheep ? `${sheep} of 30 fields` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),
