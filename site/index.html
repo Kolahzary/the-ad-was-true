@@ -351,10 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="5" hidden>
+      <aside id="note" data-note="6" hidden>
         <p>
-          <strong>New:</strong> four games, Escape the zombies, Keep them warm, The last train and Spell your way out,
-          and 100 more levels for Save the dog.
+          <strong>New:</strong> five games, Escape the zombies, Keep them warm, The last train, Spell your way out and
+          The bus that grows, and 100 more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -538,6 +538,20 @@
               <b id="abc"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="the-bus-that-grows/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/the-bus-that-grows.jpg"
+                alt="A long red bus with two wagons bends around a corner, and people wait at the kerb with signs in many colours"
+              />
+            </div>
+            <div class="txt">
+              <h2>The bus that grows</h2>
+              <p>Three seats and a town full of people. Every fare makes the bus longer. And the bends?</p>
+              <b id="van"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -595,6 +609,7 @@
         set("cozy", sum(read("warm")) ? `${sum(read("warm"))} of 90 stars` : "");
         set("rail", sum(read("train")) ? `${sum(read("train"))} of 36 stars` : "");
         set("abc", sum(read("spell")) ? `${sum(read("spell"))} of 75 stars` : "");
+        set("van", sum(read("bus")) ? `${sum(read("bus"))} of 60 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

@@ -26,6 +26,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/keep-them-warm.jpg" width="150" alt=""> | [Keep them warm](games/keep-them-warm) | A family, a cold house full of holes and not enough of anything. Everything has more than one use, 30 nights |
 | <img src="site/pictures/the-last-train.jpg" width="150" alt=""> | [The last train](games/the-last-train) | A train cut open like a doll's house, a horde behind it and too few hands. Who does what until the sea? 12 journeys |
 | <img src="site/pictures/spell-your-way-out.jpg" width="150" alt=""> | [Spell your way out](games/spell-your-way-out) | Swipe letters into a word, and that is what he uses. The wrong words are the best ones. 25 scenes |
+| <img src="site/pictures/the-bus-that-grows.jpg" width="150" alt=""> | [The bus that grows](games/the-bus-that-grows) | Three seats, a town full of people, and every fare makes the bus longer. Who comes first? 20 days |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
@@ -215,6 +216,8 @@ Bugs and ideas for later are in the issues.
 - **Spell your way out:** plays every word that the letters of a scene can make, in every state the scene can be in: no word may
   break anything or lose him the way out, the thought in the bubble must always lead on, and every way out is known.
   `node test.mjs table` in its folder prints all words.
+- **The bus that grows:** simulated drivers steer through all 20 days with a loose hand. One who thinks ahead brings everybody
+  home before dark, one who always takes the nearest person must fail on the later days, and nobody may get stuck.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.

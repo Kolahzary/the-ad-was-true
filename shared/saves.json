@@ -41,7 +41,8 @@
     "zombies": { "done": { "first": 3, "second": 1 }, "known": ["zombie", "key"], "seen": true },
     "warm": { "done": { "first": 3, "second": 2 }, "known": ["night", "window"], "seen": true },
     "train": { "done": { "last": 3, "roofs": 1 }, "known": ["fire", "kitchen"], "seen": true },
-    "spell": { "done": { "cell": 3, "window": 2 }, "known": ["cell.KEY", "window.SAW"], "seen": true }
+    "spell": { "done": { "cell": 3, "window": 2 }, "known": ["cell.KEY", "window.SAW"], "seen": true },
+    "bus": { "done": { "first": 3, "fork": 2 }, "seen": true }
   },
   "keys": {
     "army-and-gates": "army",
@@ -57,7 +58,8 @@
     "escape-the-zombies": "zombies",
     "keep-them-warm": "warm",
     "the-last-train": "train",
-    "spell-your-way-out": "spell"
+    "spell-your-way-out": "spell",
+    "the-bus-that-grows": "bus"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -73,6 +75,7 @@
     "dead": "4 of 90 stars",
     "cozy": "5 of 90 stars",
     "rail": "4 of 36 stars",
-    "abc": "5 of 75 stars"
+    "abc": "5 of 75 stars",
+    "van": "5 of 60 stars"
   }
 }
