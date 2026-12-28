@@ -1,0 +1,875 @@
+// One week at the court: the pages, the stage and the notebook. The rules are in week.ts, the words in story.ts.
+import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still } from "../../../shared/kit";
+import { CUTS, HAIR, SKIN, bustOf } from "./people";
+import type { Look } from "./people";
+import { coatIcon } from "./places";
+import { air, play, talk, wake } from "./sound";
+import { WIDE, actors, scenery } from "./stage";
+import type { Actor, Picture } from "./stage";
+import { DAYS, ENDS, LOOKS, NAMES, ROOMS, beats } from "./story";
+import * as W from "./week";
+import type { Choice, Colour, EndId, Line, Mood, Place, Room, State, Who } from "./week";
+
+/* ---------- state ---------- */
+type Mode = "menu" | "ad" | "look" | "talk" | "rooms" | "choice" | "end" | "book";
+interface Save {
+  /** The ends that were reached, with their stars. */
+  done: Record<string, number>;
+  seen: boolean;
+  look: Look;
+  /** The week that is on: what is true in it, and every move so far. */
+  week: { seed: number; did: string[] } | null;
+}
+let save: Save = { done: {}, seen: false, look: { skin: 1, hair: 1, cut: 2 }, week: null };
+let S: State = W.begin(W.draw(1)),
+  mode: Mode = "menu",
+  before: Mode = "talk",
+  time = 0,
+  /** What is still to be said, and what happens then. */
+  queue: Line[] = [],
+  then: () => void = () => {},
+  line: Line | null = null,
+  since = 9,
+  /** Seconds until the choices can be tapped, so that nobody chooses by accident. */
+  wait = 0,
+  tall = false,
+  bow = 0,
+  bowTo = 0,
+  day = -1,
+  adT = 0,
+  adStep = -1;
+const store = () => keep("court", JSON.stringify(save));
+const bits = makeBits();
+const pic: Picture = {
+  place: "corridor",
+  cast: [],
+  says: "",
+  talk: 0,
+  show: "",
+  since: 9,
+  back: false,
+  bow: 0,
+  coat: "",
+  sash: "red",
+  look: save.look,
+};
+const beat = () => beats[S.at];
+
+/* ---------- the stage ---------- */
+const cv = $("cv") as HTMLCanvasElement,
+  g = cv.getContext("2d")!;
+let dpr = 1,
+  K = 1,
+  view = { x: 0, y: 0, w: 360, h: 300 };
+const scene = document.createElement("canvas");
+let painted = "";
+const size = () => {
+  dpr = Math.min(between.dots(), 2.5);
+  cv.width = innerWidth * dpr;
+  cv.height = innerHeight * dpr;
+  painted = "";
+  const css = getComputedStyle(document.documentElement),
+    px = (n: string) => parseFloat(css.getPropertyValue(n)) || 0,
+    sat = px("--sat"),
+    sab = px("--sab"),
+    w = innerWidth,
+    h = innerHeight,
+    p = $("panel").style;
+  if (w > h * 1.15 && h < 620) {
+    const pw = Math.min(420, w * 0.5);
+    view = { x: 0, y: 0, w: w - pw, h };
+    Object.assign(p, { left: `${w - pw}px`, width: `${pw}px`, top: `${sat + 54}px`, height: `${h - sat - 54}px` });
+  } else {
+    const ph = (tall ? clamp(h * 0.66, 400, 520) : clamp(h * 0.47, 322, 410)) + sab,
+      pw = Math.min(w, 560);
+    view = { x: 0, y: 0, w, h: h - ph + 18 };
+    Object.assign(p, { left: `${(w - pw) / 2}px`, width: `${pw}px`, top: `${h - ph}px`, height: `${ph}px` });
+  }
+  const top = 58 + sat;
+  K = Math.min(view.w / WIDE, (view.h - top) / 244);
+  const c = $("chips").style;
+  c.left = p.left;
+  c.bottom = `${sab + 12}px`;
+};
+const wallOf = () => {
+  const key = `${pic.place}.${view.w}.${view.h}.${K}.${dpr}`;
+  if (key === painted) return;
+  painted = key;
+  scene.width = Math.ceil(view.w * dpr);
+  scene.height = Math.ceil(view.h * dpr);
+  const q = scene.getContext("2d")!;
+  q.setTransform(dpr * K, 0, 0, dpr * K, (view.w / 2 - (WIDE / 2) * K) * dpr, view.h * dpr);
+  scenery(q, pic.place);
+};
+const FEEL = (n: number, who: Who): Mood =>
+  who === "duke"
+    ? n < -1
+      ? "rage"
+      : n < 0
+        ? "cross"
+        : n < 2
+          ? "sly"
+          : "glad"
+    : n < -1
+      ? "rage"
+      : n < 0
+        ? "cross"
+        : n < 2
+          ? "calm"
+          : n < 5
+            ? "glad"
+            : "laugh";
+const THREE = [
+  ["queen", "q"],
+  ["general", "g"],
+  ["duke", "d"],
+] as const;
+/** Whoever has met you is shown at the top, with the face they make when they think of you. */
+const met = () =>
+  THREE.filter((_, i) => (beat()?.day ?? 6) > i || (i === 0 && S.log.length > 0) || (i === 1 && S.g !== 0));
+const draw = () => {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, innerWidth, innerHeight);
+  wallOf();
+  g.drawImage(scene, view.x, view.y, scene.width / dpr, scene.height / dpr);
+  g.save();
+  g.beginPath();
+  g.rect(view.x, view.y, view.w, view.h);
+  g.clip();
+  g.translate(view.x + view.w / 2 - (WIDE / 2) * K, view.y + view.h);
+  g.scale(K, K);
+  actors(g, pic, time, still);
+  bits.draw(g, dtNow);
+  g.restore();
+};
+let dtNow = 0;
+/* the three faces at the top are their own small pictures: drawn again only when they change */
+const small = (c: HTMLCanvasElement, who: Who, mood: Mood, w = 44) => {
+  c.width = c.height = w * 2.5;
+  const q = c.getContext("2d")!;
+  q.setTransform(2.5, 0, 0, 2.5, 0, 0);
+  bustOf(q, who, w / 2, w * 0.6, w / 108, { mood, t: 0.4, talk: 0, sash: S.f.sash, coat: S.coat, look: save.look });
+};
+let facesNow = "";
+const faces = () => {
+  const on = mode === "talk" || mode === "rooms" || mode === "choice" ? met() : [],
+    key = on.map(([w, k]) => w + FEEL(S[k], w)).join() + S.f.sash;
+  if (key === facesNow) return;
+  facesNow = key;
+  $("faces").innerHTML = on.map(([w]) => `<canvas data-w="${w}"></canvas>`).join("");
+  $("faces").hidden = !on.length;
+  $("faces").setAttribute(
+    "aria-label",
+    `Your notebook. ${on.map(([w, k]) => `${NAMES[w]} ${THINKS(S[k], w)}`).join(". ")}`,
+  );
+  on.forEach(([w, k], i) => small($("faces").children[i] as HTMLCanvasElement, w, FEEL(S[k], w)));
+};
+const THINKS = (n: number, who: Who) =>
+  who === "duke"
+    ? n < 0
+      ? "doesn't trust you"
+      : n < 2
+        ? "smiles, which means nothing"
+        : "thinks you are on his side"
+    : n < -1
+      ? "has had nearly enough of you"
+      : n < 0
+        ? "is not pleased with you"
+        : n < 2
+          ? "has nothing against you"
+          : n < 5
+            ? "likes you"
+            : who === "queen"
+              ? "would share her last biscuit with you"
+              : "would march through any puddle for you";
+
+/* ---------- talking ---------- */
+const only = (...on: string[]) => {
+  for (const el of ["menu", "hud", "panel", "card", "ad"]) show(el, on.includes(el));
+};
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const plate = (l: Line) =>
+  `${l.who && l.who !== "you" ? `<h2>${NAMES[l.who]}</h2>` : ""}<p class="${l.who ? "" : "tale"}">${esc(l.t)}</p>`;
+const mouthOf = (l: Line | null) => (l && l.who ? Math.min(2.6, 0.35 + l.t.length * 0.028) : 0);
+const speak = (l: Line) => {
+  line = l;
+  since = 0;
+  if (l.who && later) {
+    pic.place = later;
+    pic.cast = [];
+    later = "";
+  }
+  if (l.show !== undefined) pic.show = l.show;
+  pic.says = l.who;
+  if (l.who && l.who !== "you") {
+    const a = pic.cast.find((a) => a.who === l.who);
+    if (a) a.mood = l.mood ?? a.mood;
+    else {
+      if (pic.cast.length > 2) pic.cast.shift();
+      pic.cast.push({ who: l.who, mood: l.mood ?? (l.who === "duke" ? "sly" : "calm") });
+    }
+  }
+};
+const say = (lines: Line[], after: () => void, place = pic.place) => {
+  queue = [...lines];
+  then = after;
+  mode = "talk";
+  pic.place = place;
+  next();
+};
+/** The next line, or what comes after the last one. */
+const next = () => {
+  const l = queue.shift();
+  if (!l) {
+    const f = then;
+    then = () => {};
+    f();
+    return;
+  }
+  speak(l);
+  const b = beat();
+  /* the question stays on the page together with the answers */
+  if (!queue.length && asking && b?.kind === "choice") return options(b);
+  $("panel").className = "talk";
+  $("panel").innerHTML =
+    `${plate(l)}<button id="on" aria-label="Go on"><svg viewBox="0 0 24 24"><path d="m6 9 6 7 6-7"/></svg></button>`;
+  if (keys) $("on").focus({ preventScroll: true });
+  play("page");
+};
+/** Where the scene moves to as soon as somebody there speaks. */
+let later: Place | "" = "";
+let asking = false,
+  /** Whether the last input came from a keyboard: then the focus goes along. */
+  keys = false;
+const WAITING: Record<string, Who[]> = {
+  bow: ["queen"],
+  look: ["queen"],
+  council: ["queen", "general"],
+  thanks: ["queen", "general"],
+  seal: ["queen"],
+  notes: ["queen", "duke"],
+  toast: ["queen", "general"],
+};
+const clean = () => {
+  pic.cast = [];
+  pic.show = "";
+  pic.says = "";
+  pic.back = false;
+  bow = bowTo = 0;
+};
+
+/* ---------- the week goes on ---------- */
+const did = (m: string) => {
+  const n = W.move(beats, S, m)!;
+  save.week!.did.push(m);
+  S = n;
+  store();
+};
+const step = () => {
+  if (S.end || S.at >= beats.length) return theEnd();
+  const b = beat();
+  asking = false;
+  hud();
+  if (b.day !== day) {
+    day = b.day;
+    banner();
+  }
+  if (b.kind === "rooms") return corridor();
+  clean();
+  if (b.kind === "scene") {
+    pic.back = b.place === "throne" && b.day === 0;
+    return say(
+      b.lines(S),
+      () => {
+        did("+");
+        step();
+      },
+      b.place,
+    );
+  }
+  asking = true;
+  pic.back = b.place === "throne" && b.day === 0;
+  /* whoever is waiting for an answer is there from the start */
+  pic.cast = (WAITING[b.id] ?? []).map((who) => ({
+    who,
+    mood: who === "duke" ? "sly" : FEEL(who === "queen" ? S.q : S.g, who),
+  }));
+  if (b.id === "coat" || b.id === "coat2") {
+    pic.cast = [{ who: "you", mood: b.day ? "calm" : "shock" }];
+    pic.coat = b.day ? S.coat : "";
+  }
+  say(b.ask(S), () => {}, b.place);
+};
+const hud = () => {
+  $("day").textContent = DAYS[beat()?.day ?? 6];
+  const n = S.seen.length + (heard() ? 1 : 0);
+  $("count").textContent = `${n}`;
+  $("book").setAttribute("aria-label", `Your notebook, ${n} notes`);
+};
+const banner = () => {
+  const b = $("banner");
+  b.textContent = DAYS[day];
+  b.hidden = false;
+  b.classList.remove("go");
+  void b.offsetWidth;
+  b.classList.add("go");
+  play("day");
+  between.played(DAYS[day]);
+};
+/** The morning: where do you look? */
+const corridor = () => {
+  const b = beat();
+  if (b.kind !== "rooms") return;
+  clean();
+  mode = "rooms";
+  pic.place = "corridor";
+  pic.cast = [{ who: "you", mood: "calm" }];
+  $("chips").innerHTML = "";
+  const n = W.left(beats, S);
+  $("panel").className = "rooms";
+  $("panel").innerHTML =
+    `<p>${n === b.visits ? esc(b.lines[0].t) : "There's time for one more room."}</p><div class="grid">${b.rooms
+      .map((r) => {
+        const was = W.been(S, `${b.day}.${r}`);
+        return `<button data-room="${r}"${was ? " disabled" : ""}><b>${ROOMS[r]}</b><span>${was ? "You were here." : esc(LOOKS[`${b.day}.${r}`].door)}</span></button>`;
+      })
+      .join("")}</div>`;
+  $("panel").scrollTop = 0;
+  wait = 0.35;
+  play("page");
+};
+const enter = (r: Room) => {
+  const b = beat(),
+    look = LOOKS[`${b.day}.${r}`],
+    was = S;
+  play("door");
+  did(r);
+  clean();
+  asking = false;
+  say(
+    look.says(was.f, was),
+    () => {
+      const n = $("book");
+      n.classList.remove("up");
+      void n.offsetWidth;
+      n.classList.add("up");
+      play("note");
+      step();
+    },
+    r,
+  );
+};
+const options = (b: Choice) => {
+  $("chips").innerHTML = "";
+  mode = "choice";
+  asking = false;
+  const all = b.options(S),
+    coats = all.every((o) => o.coat);
+  $("panel").className = coats ? "coats" : "choice";
+  $("panel").innerHTML = `${plate(line!)}<div class="${coats ? "grid" : "list"}">${all
+    .map(
+      (o) =>
+        `<button data-pick="${o.id}">${coats ? `<canvas data-coat="${o.coat}"></canvas>` : ""}<span>${esc(o.text)}</span></button>`,
+    )
+    .join("")}</div>`;
+  for (const c of $("panel").querySelectorAll<HTMLCanvasElement>("canvas")) {
+    c.width = c.height = 140;
+    const q = c.getContext("2d")!;
+    q.setTransform(0.86, 0, 0, 0.86, 70, 68);
+    coatIcon(q, c.dataset.coat as Colour);
+  }
+  $("panel").scrollTop = 0;
+  (document.activeElement as HTMLElement | null)?.blur();
+  wait = 0.35;
+  play("page");
+};
+const pick = (id: string) => {
+  const b = beat();
+  if (b?.kind !== "choice") return;
+  const o = b.options(S).find((o) => o.id === id);
+  if (!o) return;
+  const was = S;
+  did(id);
+  if (o.coat) {
+    clean();
+    pic.coat = o.coat;
+    pic.back = !b.day;
+  } else if (b.then) clean();
+  pic.show = "";
+  if (b.id === "bow") bowTo = id === "floor" ? 1 : id === "bow" ? 0.45 : 0.12;
+  /* the faces change at once, before anybody says a word */
+  for (const a of pic.cast) {
+    const k = THREE.find(([w]) => w === a.who)?.[1],
+      n = k ? S[k] - was[k] : 0;
+    if (n) a.mood = n > 0 ? "glad" : "cross";
+  }
+  if (b.then && !o.says[0].who) pic.cast = [{ who: "you", mood: "shock" }];
+  react(was);
+  later = b.then ?? "";
+  say(
+    o.says,
+    () => {
+      bowTo = 0;
+      step();
+    },
+    b.then && !o.says[0].who ? "corridor" : (b.then ?? b.place),
+  );
+};
+/** What changed, said in words: nobody should have to guess it from a face. */
+const react = (was: State) => {
+  let sum = 0;
+  for (const [w, k] of THREE) {
+    const n = S[k] - was[k];
+    if (!n) continue;
+    if (w !== "duke") sum += n;
+    chip(
+      `<canvas data-w="${w}" data-n="${n}"></canvas>${NAMES[w].split(" ")[0] === "Queen" ? "The Queen" : w === "duke" ? "The Duke" : "The General"} trusts you ${Math.abs(n) > 1 ? "much " : ""}${n > 0 ? "more" : "less"}`,
+      n > 0 ? "up" : "down",
+    );
+  }
+  play(sum > 1 ? "upup" : sum > 0 ? "up" : sum < -1 ? "downdown" : sum < 0 ? "down" : "tap");
+  if (sum > 1) bits.burst(180, -190, 16, ["#ffc928", "#fff", "#f59ac0"], 170, 220, 4, 1, 1);
+};
+const chip = (html: string, c = "") => {
+  const d = document.createElement("p");
+  d.className = c;
+  d.innerHTML = html;
+  $("chips").append(d);
+  const f = d.querySelector<HTMLCanvasElement>("canvas");
+  if (f) small(f, f.dataset.w as Who, +f.dataset.n! > 0 ? "glad" : "cross", 32);
+  setTimeout(() => d.remove(), 3200);
+};
+
+/* ---------- the notebook ---------- */
+const heard = () => S.at > beats.findIndex((b) => b.id === "secret");
+const notes = () => {
+  const by: Record<number, string[]> = {};
+  for (const r of S.seen) (by[+r[0]] ??= []).push(LOOKS[r].note(S.f, S));
+  if (heard()) (by[0] ??= []).push("The Queen calls the General a kettle. “That stays between us two”, she said.");
+  if (W.has(S, "lie"))
+    (by[1] ??= []).push("You told the General that the Queen couldn't do without him. She never said that.");
+  if (W.has(S, "knows"))
+    (by[2] ??= []).push("In the letter: “Sunday, at the toast. Twelve men. Wait until the light goes out.”");
+  if (W.has(S, "pretend")) (by[5] ??= []).push("The Duke believes that you will put out the big candle at the toast.");
+  return Object.entries(by).sort((a, b) => +b[0] - +a[0]);
+};
+const book = () => {
+  if (!["talk", "rooms", "choice"].includes(mode)) return;
+  before = mode;
+  mode = "book";
+  const c = $("card"),
+    all = notes();
+  c.innerHTML = `<h2>Your notebook</h2>${
+    met().length
+      ? `<ul class="who">${met()
+          .map(
+            ([w, k]) => `<li><canvas data-w="${w}"></canvas><span><b>${NAMES[w]}</b> ${THINKS(S[k], w)}.</span></li>`,
+          )
+          .join("")}</ul>`
+      : ""
+  }${
+    all.length
+      ? all
+          .map(([d, l]) => `<h3>${DAYS[+d]}</h3><ul class="notes">${l.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`)
+          .join("")
+      : "<p>Still empty. Look around in the morning: whatever you see or hear is written down here.</p>"
+  }<button class="go" id="shut">Go on</button><div class="two"><button id="lv">The start page</button><button data-all>All games</button></div>`;
+  met().forEach(([w, k], i) => small(c.querySelectorAll("canvas")[i], w, FEEL(S[k], w)));
+  $("shut").onclick = shut;
+  $("lv").onclick = menu;
+  show("card", true);
+  c.scrollTop = 0;
+  $("shut").focus({ preventScroll: true });
+  play("page");
+};
+const shut = () => {
+  wake();
+  show("card", false);
+  mode = before;
+};
+
+/* ---------- how it ends ---------- */
+const scenePic = (id: EndId): Partial<Picture> => ({
+  place: ENDS[id].place,
+  cast: ENDS[id].cast.map(([who, mood]) => ({ who, mood }) as Actor),
+  dog: id === "reader" || id === "seat",
+  seat: id === "seat",
+  show: "",
+  says: "",
+  back: false,
+});
+const theEnd = () => {
+  const id = W.finish(S),
+    e = ENDS[id],
+    w = W.worst(S),
+    first = !save.done[id];
+  save.done[id] = e.stars;
+  const seed = save.week!.seed,
+    moves = save.week!.did;
+  save.week = null;
+  store();
+  mode = "end";
+  clean();
+  Object.assign(pic, scenePic(id));
+  since = 9;
+  line = null;
+  $("chips").innerHTML = "";
+  let why = "",
+    to = -1;
+  if (w) {
+    const b = beats.find((b) => b.id === w.id) as Choice,
+      /* the answers as they were on that day */
+      at = W.again(beats, seed, moves, b.day)!,
+      o = textOf(b, w.pick, moves, seed),
+      rooms = b.clues.filter((c) => /^\d/.test(c)),
+      saw = rooms.some((c) => S.seen.includes(c));
+    to = at.s.at < beats.length ? b.day : -1;
+    why = `<div class="why"><h3>${e.stars === 3 ? "What could have gone better" : "What cost you the most"}</h3><p><b>${DAYS[b.day]}:</b> ${esc(o)}</p><p><b>${!rooms.length ? "You could have known:" : saw ? "You had it in your notebook:" : "The clue you walked past:"}</b> ${esc(b.missed(S))}</p></div>`;
+  }
+  tall = true;
+  size();
+  $("panel").className = "end";
+  $("panel").innerHTML =
+    `<div class="st">${starRow(e.stars)}</div><h2>${e.name}</h2><p>${esc(e.t)}</p>${why}<button class="go" id="new">A new week</button><div class="two">${to >= 0 && e.stars < 3 ? `<button id="re">Back to ${DAYS[to]}</button>` : ""}<button id="lv">All ends${first ? " (1 new)" : ""}</button></div>`;
+  $("panel").scrollTop = 0;
+  $("new").onclick = () => fresh();
+  $("lv").onclick = menu;
+  if (to >= 0 && e.stars < 3) $("re").onclick = () => backTo(seed, moves, to);
+  $("day").textContent = "The end";
+  $("book").hidden = true;
+  play(e.stars > 1 ? "good" : "bad");
+  if (e.stars === 3)
+    for (let i = 0; i < 4; i++)
+      bits.burst(50 + i * 90, -230, 14, ["#ffc928", "#e2483d", "#fff", "#7fc4f0"], 190, 240, 4, 1.6, 2);
+};
+const textOf = (b: Choice, id: string, moves: string[], seed: number) => {
+  for (let n = moves.length; n >= 0; n--) {
+    const r = W.again(beats, seed, moves.slice(0, n));
+    if (r && beats[r.s.at]?.id === b.id && !r.s.end) return b.options(r.s).find((o) => o.id === id)?.text ?? id;
+  }
+  return id;
+};
+
+/* ---------- pages ---------- */
+const begin = () => {
+  tall = false;
+  only("hud", "panel");
+  $("book").hidden = false;
+  $("chips").innerHTML = "";
+  $("banner").hidden = true;
+  day = -1;
+  bits.clear();
+  pic.look = save.look;
+  pic.sash = S.f.sash;
+  pic.coat = S.coat;
+  pic.dog = pic.seat = false;
+  facesNow = "?";
+  size();
+  step();
+};
+const start = (seed: number, moves: string[], upTo = 9) => {
+  wake();
+  const r = W.again(beats, seed, moves, upTo) ?? { s: W.begin(W.draw(seed)), did: [] };
+  S = r.s;
+  save.week = { seed, did: r.did };
+  store();
+  begin();
+};
+const backTo = (seed: number, moves: string[], d: number) => start(seed, moves, d);
+const fresh = (seed = 1 + Math.floor(Math.random() * 1e9)) => start(seed, []);
+const goOn = () => (save.week ? start(save.week.seed, save.week.did) : fresh());
+/** The mirror: who are you? */
+const mirror = (after: () => void) => {
+  mode = "look";
+  tall = false;
+  clean();
+  pic.place = "laundry";
+  pic.coat = "";
+  pic.dog = false;
+  pic.look = save.look;
+  only("panel");
+  size();
+  since = 9;
+  const paint = () => {
+    pic.cast = [{ who: "you", mood: "glad" }];
+    $("panel").className = "mirror";
+    $("panel").innerHTML = `<h1>Who are you?</h1>${(
+      [
+        ["skin", "Skin", SKIN.length],
+        ["cut", "Hair", CUTS],
+        ["hair", save.look.cut === 5 ? "Scarf colour" : "Hair colour", HAIR.length],
+      ] as const
+    )
+      .map(
+        ([k, t]) =>
+          `<div class="row"><button data-turn="${k}.-1" aria-label="${t}, the one before"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><b>${t}</b><button data-turn="${k}.1" aria-label="${t}, the next one"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>`,
+      )
+      .join("")}<button class="go" id="me">That's me</button>`;
+    $("me").onclick = () => {
+      store();
+      wake();
+      after();
+    };
+  };
+  $("panel").onclick = (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-turn]");
+    if (!b || mode !== "look") return;
+    wake();
+    const [k, n] = b.dataset.turn!.split(".") as ["skin" | "cut" | "hair", string],
+      max = { skin: SKIN.length, cut: CUTS, hair: HAIR.length }[k];
+    save.look = { ...save.look, [k]: (save.look[k] + +n + max) % max };
+    pic.look = save.look;
+    play("tap");
+    paint();
+    document.querySelector<HTMLElement>(`[data-turn="${b.dataset.turn}"]`)?.focus({ preventScroll: true });
+  };
+  paint();
+};
+const IDS = Object.keys(ENDS) as EndId[];
+const menu = () => {
+  mode = "menu";
+  only("menu");
+  $("banner").hidden = true;
+  $("chips").innerHTML = "";
+  const n = IDS.filter((i) => save.done[i]).length,
+    w = save.week && W.again(beats, save.week.seed, save.week.did);
+  if (save.week && !w) save.week = null;
+  $("total").innerHTML = `<b>${n}</b> of ${IDS.length} ends`;
+  $("go").textContent = w
+    ? `Go on, ${DAYS[beats[Math.min(w.s.at, beats.length - 1)].day]}`
+    : n
+      ? "A new week"
+      : "Begin the week";
+  $("go").onclick = () => (w ? goOn() : n ? fresh() : mirror(() => fresh()));
+  show("other", !!w);
+  $("ends").innerHTML = IDS.map((i) => {
+    const e = ENDS[i],
+      got = !!save.done[i];
+    return `<li class="${got ? "" : "no"}"><canvas data-e="${i}"></canvas><b>${got ? e.name : "?"}</b><span class="st" role="img" aria-label="${e.stars} ${e.stars > 1 ? "stars" : "star"}">${starRow(e.stars)}</span></li>`;
+  }).join("");
+  for (const c of $("ends").querySelectorAll<HTMLCanvasElement>("canvas"))
+    picture(c, c.dataset.e as EndId, !!save.done[c.dataset.e!]);
+};
+const picture = (c: HTMLCanvasElement, id: EndId, got: boolean) => {
+  c.width = 260;
+  c.height = 190;
+  const q = c.getContext("2d")!,
+    k = 260 / WIDE;
+  if (!got) return;
+  q.setTransform(k, 0, 0, k, 0, 190);
+  scenery(q, ENDS[id].place);
+  actors(q, { ...pic, ...scenePic(id), coat: "blue", look: save.look } as Picture, 0.4, true);
+};
+
+/* ---------- the fake ad: three questions, three times the wrong answer ---------- */
+const AD: { t: string; o: [string, string]; bad: string; cap: string }[] = [
+  { t: "What do you wear?", o: ["A fine coat", "A potato sack"], bad: "A SACK?!", cap: "99% get THROWN OUT!" },
+  { t: "How do you greet her?", o: ["Bow", "Pat her on the head"], bad: "MY HAIR!!", cap: "Can YOU do better??" },
+  {
+    t: "Quick! Say something nice!",
+    o: ["“You look wonderful.”", "“Is that your own nose?”"],
+    bad: "OUT!!!",
+    cap: "NOOO not that one!!",
+  },
+];
+const startAd = () => {
+  wake();
+  mode = "ad";
+  tall = false;
+  only("ad", "panel");
+  $("chips").innerHTML = "";
+  $("banner").hidden = true;
+  clean();
+  pic.look = save.look;
+  pic.coat = "";
+  pic.dog = false;
+  size();
+  adT = 0;
+  adStep = -1;
+  adNext();
+};
+const adNext = () => {
+  adStep++;
+  adT = 0;
+  const a = AD[adStep];
+  clean();
+  since = 0;
+  if (!a) {
+    pic.place = "kitchen";
+    pic.cast = [{ who: "you", mood: "sad" }];
+    $("cap").textContent = "BACK TO THE ONIONS!!";
+    $("panel").className = "talk";
+    $("panel").innerHTML = `<p class="tale">One pot. Four hundred onions.</p>`;
+    $("finger").style.display = "none";
+    pic.show = "onions";
+    play("bad");
+    return;
+  }
+  pic.place = "throne";
+  pic.cast = [{ who: "queen", mood: adStep ? "cross" : "calm" }];
+  pic.back = true;
+  $("cap").textContent = a.cap;
+  $("panel").className = "choice";
+  $("panel").innerHTML =
+    `<p class="tale">${a.t}</p><div class="list">${a.o.map((t, i) => `<button tabindex="-1" data-ad="${i}"><span>${t}</span></button>`).join("")}</div>`;
+  $("finger").style.display = "";
+};
+const adTick = (dt: number) => {
+  adT += dt;
+  const a = AD[adStep];
+  if (!a) {
+    if (adT > 2.6) yourTurn();
+    return;
+  }
+  const b = [...$("panel").querySelectorAll<HTMLElement>("[data-ad]")],
+    box = b.map((q) => q.getBoundingClientRect());
+  if (box.length < 2) return;
+  /* it hovers over the right one first */
+  const at = (i: number) => [box[i].left + box[i].width * 0.72, box[i].top + box[i].height * 0.55],
+    k = clamp((adT - 1.5) / 0.35, 0, 1),
+    [x, y] = [0, 1].map((n) => at(0)[n] + (at(1)[n] - at(0)[n]) * k),
+    f = $("finger").style;
+  f.transform = `translate(${x + (k < 1 ? Math.sin(time * 4) * 6 : 0)}px, ${y + (adT > 2 && adT < 2.25 ? 0 : 10)}px)`;
+  if (adT > 2.1 && !b[1].classList.contains("on")) {
+    b[1].classList.add("on");
+    play(adStep > 1 ? "downdown" : "down");
+    speak({ who: "queen", t: a.bad, mood: "rage" });
+    $("cap").textContent = a.bad;
+  }
+  if (adT > 3.9) adNext();
+};
+const yourTurn = () => {
+  if (mode !== "ad") return;
+  save.seen = true;
+  store();
+  mode = "end";
+  only("card");
+  clean();
+  const c = $("card");
+  c.innerHTML = `<h2>Your turn</h2><p>This is the real game, not a video of one. One week at the court, and nothing in it is a guess: somebody always knows what the Queen can't stand. Look around first, then choose.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">The start page</button></div>`;
+  $("st").onclick = () => (save.week ? goOn() : mirror(() => fresh()));
+  $("lv").onclick = menu;
+};
+
+/* ---------- input ---------- */
+const tapOn = () => {
+  if (mode === "talk" && since > 0.12) next();
+};
+cv.addEventListener("click", () => {
+  wake();
+  tapOn();
+});
+$("panel").addEventListener("click", (e) => {
+  wake();
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
+  if (mode === "talk") return tapOn();
+  if (!b || b.disabled || wait > 0) return;
+  if (mode === "rooms" && b.dataset.room) enter(b.dataset.room as Room);
+  else if (mode === "choice" && b.dataset.pick) pick(b.dataset.pick);
+});
+addEventListener("pointerdown", () => (keys = false), true);
+addEventListener("keydown", (e) => {
+  keys = true;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Escape") {
+    if (mode === "book") shut();
+    else if (["talk", "rooms", "choice"].includes(mode)) book();
+    else if (mode === "end") menu();
+    return;
+  }
+  const on = (e.target as HTMLElement).closest?.("button");
+  if ((e.key === " " || e.key === "Enter") && mode === "talk" && !on) {
+    e.preventDefault();
+    tapOn();
+  } else if (/^[1-4]$/.test(e.key) && (mode === "rooms" || mode === "choice"))
+    $("panel").querySelectorAll<HTMLElement>("[data-room],[data-pick]")[+e.key - 1]?.click();
+});
+const button = (id: string, f: () => void) => {
+  $(id).onclick = () => {
+    wake();
+    f();
+  };
+};
+button("home", menu);
+button("book", book);
+button("faces", book);
+button("skip", yourTurn);
+button("watch", startAd);
+button("me2", () => mirror(menu));
+button("other", () => fresh());
+addEventListener("resize", size);
+
+/* ---------- loop ---------- */
+let syllable = 0;
+const tick = (dt: number) => {
+  dtNow = dt;
+  time += dt;
+  since += dt;
+  wait = Math.max(0, wait - dt);
+  if (mode === "ad") adTick(dt);
+  const long = mouthOf(line),
+    on = since < long && mode !== "book" && mode !== "end" && !!pic.says;
+  pic.talk = on ? Math.abs(Math.sin(since * 13)) : 0;
+  if (on && since > syllable) {
+    syllable = since + 0.11 + Math.random() * 0.07;
+    talk(pic.says, line!.mood ?? "calm");
+  } else if (since < 0.05) syllable = 0;
+  pic.since = since;
+  bow += (bowTo - bow) * Math.min(1, dt * 7);
+  pic.bow = bow;
+  air.on = mode !== "book" && !document.hidden;
+  air.low = mode !== "menu" && mode !== "ad" && S.q < 0;
+  cv.style.visibility = mode === "menu" ? "hidden" : "";
+  if (mode === "menu") return;
+  faces();
+  draw();
+};
+const boot = async () => {
+  save = saved("court", save);
+  save.look = {
+    skin: clampTo(save.look?.skin, SKIN.length, 1),
+    hair: clampTo(save.look?.hair, HAIR.length, 1),
+    cut: clampTo(save.look?.cut, CUTS, 2),
+  };
+  await fonts();
+  size();
+  if (save.seen) menu();
+  else startAd();
+  frames(tick);
+};
+const clampTo = (n: unknown, max: number, other: number) =>
+  Number.isInteger(n) && (n as number) >= 0 && (n as number) < max ? (n as number) : other;
+Object.assign(window, {
+  /* Back button of the Android app: true if the game used it */
+  goBack: () => {
+    if (mode === "menu" || mode === "ad") return false;
+    if (mode === "book") shut();
+    else menu();
+    return true;
+  },
+  court: {
+    get state() {
+      return S;
+    },
+    get mode() {
+      return mode;
+    },
+    get save() {
+      return save;
+    },
+    get beat() {
+      return beat();
+    },
+    get pic() {
+      return pic;
+    },
+    start,
+    fresh,
+    menu,
+    mirror,
+    tick,
+    beats,
+    week: W,
+  },
+});
+boot();

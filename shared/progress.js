@@ -24,6 +24,7 @@ const stars = { done: each(num), tries: each(num), known: list(text), seen: yes 
   tower = (v) =>
     v === null ||
     (Array.isArray(v) && ["ketchup", "popcorn", "slushie", "mustard"].includes(v[0]) && [1, 2, 3, 4, 5].includes(v[1]));
+const week = (v) => v === null || like({ seed: num, did: list(text) }, ["seed", "did"])(v);
 const SHAPES = {
   army: like({ lv: (v) => num(v) && v >= 1, perks: each(num), best: num, tries: num }, ["lv"]),
   pullpin: like({ ...stars, last: text }, ["done"]),
@@ -39,6 +40,7 @@ const SHAPES = {
   train: like(stars, ["done"]),
   spell: like(stars, ["done"]),
   bus: like(stars, ["done"]),
+  court: like({ ...stars, look: each(num), week }, ["done"]),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),

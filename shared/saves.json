@@ -42,7 +42,13 @@
     "warm": { "done": { "first": 3, "second": 2 }, "known": ["night", "window"], "seen": true },
     "train": { "done": { "last": 3, "roofs": 1 }, "known": ["fire", "kitchen"], "seen": true },
     "spell": { "done": { "cell": 3, "window": 2 }, "known": ["cell.KEY", "window.SAW"], "seen": true },
-    "bus": { "done": { "first": 3, "fork": 2 }, "seen": true }
+    "bus": { "done": { "first": 3, "fork": 2 }, "seen": true },
+    "court": {
+      "done": { "spoons": 2, "scullery": 1 },
+      "seen": true,
+      "look": { "skin": 1, "hair": 1, "cut": 2 },
+      "week": { "seed": 7, "did": ["+", "gallery", "kitchen"] }
+    }
   },
   "keys": {
     "army-and-gates": "army",
@@ -59,7 +65,8 @@
     "keep-them-warm": "warm",
     "the-last-train": "train",
     "spell-your-way-out": "spell",
-    "the-bus-that-grows": "bus"
+    "the-bus-that-grows": "bus",
+    "one-week-at-the-court": "court"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -76,6 +83,7 @@
     "cozy": "5 of 90 stars",
     "rail": "4 of 36 stars",
     "abc": "5 of 75 stars",
-    "van": "5 of 60 stars"
+    "van": "5 of 60 stars",
+    "end": "2 of 9 ends"
   }
 }

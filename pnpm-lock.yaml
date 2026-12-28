@@ -84,6 +84,12 @@ importers:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/one-week-at-the-court:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/picnic-panic:
     devDependencies:
       esbuild:
