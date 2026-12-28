@@ -351,10 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="15" hidden>
+      <aside id="note" data-note="16" hidden>
         <p>
-          <strong>New:</strong> fourteen games, from Escape the zombies to Under the sand, and 100 more levels for Save
-          the dog.
+          <strong>New:</strong> fifteen games, from Escape the zombies to Under the sand and Everything fits in this
+          flat, and 100 more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -678,6 +678,20 @@
               <b id="snd"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="everything-fits/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/everything-fits.jpg"
+                alt="A flat seen from above: two purple bedrooms, a kitchen and a bath fit together, and the pink room for the baby is just being put in"
+              />
+            </div>
+            <div class="txt">
+              <h2>Everything fits in this flat</h2>
+              <p>A house, a pile of rooms, and not one square may stay free. Then somebody moves in.</p>
+              <b id="fit"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -748,6 +762,7 @@
         set("wrg", sum(read("wrong")) ? `${sum(read("wrong"))} of 108 stars` : "");
         set("fos", sum(read("fins")) ? `${sum(read("fins"))} of 72 stars` : "");
         set("snd", sum(read("sand")) ? `${sum(read("sand"))} of 30 stars` : "");
+        set("fit", sum(read("flat")) ? `${sum(read("flat"))} of 30 homes` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

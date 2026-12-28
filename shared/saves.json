@@ -105,7 +105,8 @@
       "best": { "m1": 51, "m2": 12 },
       "seen": true,
       "today": { "day": 20815, "stars": 2, "row": 3 }
-    }
+    },
+    "flat": { "done": { "a1": 1, "a2": 1, "a3": 1 }, "seen": true, "today": { "day": 20815, "row": 3 } }
   },
   "keys": {
     "army-and-gates": "army",
@@ -131,7 +132,8 @@
     "the-plague-doctor": "doctor",
     "something-is-wrong": "wrong",
     "fins-or-shoes": "fins",
-    "under-the-sand": "sand"
+    "under-the-sand": "sand",
+    "everything-fits": "flat"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -157,6 +159,7 @@
     "plg": "5 of 12 stars",
     "wrg": "6 of 108 stars",
     "fos": "5 of 72 stars",
-    "snd": "4 of 30 stars"
+    "snd": "4 of 30 stars",
+    "fit": "3 of 30 homes"
   }
 }
