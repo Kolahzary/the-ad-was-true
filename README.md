@@ -47,7 +47,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `vendor/` | Other people's code with its licence. The few changes are listed in `CREDITS.md` |
 | `tools/lib.mjs` | Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
 | `tools/page.mjs` | Checks and builds games that are one hand-written page |
-| `shared/kit.ts` | Code that Pull the pin, Number tower and King on the wall have in common |
+| `shared/kit.ts` | Code the games have in common: saving, sound and music, the level list, particles |
 | `shared/between.js` | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
 

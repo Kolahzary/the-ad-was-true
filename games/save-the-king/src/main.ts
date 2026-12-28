@@ -42,9 +42,20 @@ import {
   wall,
   type Mood,
 } from "./art";
-
-const $ = (id: string) => document.getElementById(id)!;
-const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+import {
+  $,
+  chaptersOf,
+  fonts,
+  frames,
+  keep,
+  levelList,
+  makeSound,
+  midi,
+  saved,
+  show,
+  starRow,
+  still,
+} from "../../../shared/kit";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "info" | "pause";
@@ -91,85 +102,28 @@ interface Bit {
 let bits: Bit[] = [],
   flying: { c: Colour; a: P; b: P; t: number; bad: boolean }[] = [],
   words: { s: string; x: number; y: number; c: string; t: number }[] = [];
-const store = () => {
-  try {
-    localStorage.saveking = JSON.stringify(save);
-  } catch {
-    /* private mode */
-  }
-};
+const store = () => keep("saveking", JSON.stringify(save));
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const worst = () => Math.max(0, ...DANGERS.map((d) => game.danger[d] ?? 0));
 
 /* ---------- sound ---------- */
-let AC: AudioContext | null = null,
-  out: GainNode,
-  mus: GainNode,
-  nb: AudioBuffer,
-  muted = between.muted(),
-  beatAt = 0,
-  bar = 0;
-const wake = () => {
-  if (AC) {
-    if (AC.state === "suspended") AC.resume().catch(() => {});
-    return;
-  }
-  try {
-    AC = new AudioContext();
-    out = AC.createGain();
-    out.gain.value = muted ? 0 : 0.5;
-    const k = AC.createDynamicsCompressor();
-    out.connect(k);
-    k.connect(AC.destination);
-    mus = AC.createGain();
-    mus.gain.value = 0.28;
-    mus.connect(out);
-    nb = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
-    const a = nb.getChannelData(0);
-    for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
-    beatAt = AC.currentTime + 0.1;
-  } catch {
-    AC = null;
-  }
-};
-const tone = (f: number, d: number, type: OscillatorType = "sine", v = 0.2, to = f, w = 0, dst?: AudioNode) => {
-  if (!AC || muted) return;
-  const o = AC.createOscillator(),
-    a = AC.createGain(),
-    t = AC.currentTime + Math.max(0, w);
-  o.type = type;
-  o.frequency.setValueAtTime(f, t);
-  o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d);
-  a.gain.setValueAtTime(v, t);
-  a.gain.exponentialRampToValueAtTime(0.001, t + d);
-  o.connect(a);
-  a.connect(dst ?? out);
-  o.start(t);
-  o.stop(t + d + 0.02);
-};
-const hiss = (d: number, v: number, f: number, q = 1, to = f, w = 0) => {
-  if (!AC || muted) return;
-  const s = AC.createBufferSource(),
-    b = AC.createBiquadFilter(),
-    a = AC.createGain(),
-    t = AC.currentTime + w;
-  s.buffer = nb;
-  s.loop = true;
-  b.type = "bandpass";
-  b.Q.value = q;
-  b.frequency.setValueAtTime(f, t);
-  b.frequency.exponentialRampToValueAtTime(to, t + d);
-  a.gain.setValueAtTime(v, t);
-  a.gain.exponentialRampToValueAtTime(0.001, t + d);
-  s.connect(b);
-  b.connect(a);
-  a.connect(out);
-  s.start(t, Math.random() * 0.5);
-  s.stop(t + d);
-};
-const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12),
-  run = (ns: number[], gap: number, d: number, v: number, type: OscillatorType = "triangle") =>
-    ns.forEach((n, i) => tone(midi(n), d, type, v, midi(n), i * gap));
+/* a sneaking tune that speeds up when he is close to the end */
+const { wake, tone, hiss, run } = makeSound({
+  volume: 0.28,
+  step: () => 0.15 - 0.04 * clamp(((mode === "play" ? worst() : 0) - 0.4) / 0.4, 0, 1),
+  note: (bar, tone) => {
+    const i = bar % 16,
+      c = (bar >> 4) % 4,
+      root = [45, 45, 41, 40][c],
+      third = c === 2 ? 4 : c === 3 ? 4 : 3;
+    if (i % 4 === 0) tone(midi(root - (i % 8 ? 5 : 0)), 0.2, "triangle", 0.36);
+    if (i % 4 === 2) for (const n of [0, third, 7]) tone(midi(root + 12 + n), 0.07, "triangle", 0.1);
+    if (bar & 32 && [0, 2, 3, 6, 8, 11, 14].includes(i)) {
+      const n = root + 24 + [0, third, 7, 12, 7, third, 2][[0, 2, 3, 6, 8, 11, 14].indexOf(i)];
+      tone(midi(n), 0.14, "sine", 0.16);
+    }
+  },
+});
 const SOUND: Record<string, () => void> = {
   swap: () => hiss(0.09, 0.2, 900, 1.5, 1800),
   no: () => tone(190, 0.12, "square", 0.07, 140),
@@ -226,28 +180,6 @@ const SOUND: Record<string, () => void> = {
   lose: () => run([62, 60, 57, 53], 0.16, 0.28, 0.24),
 };
 const play = (n: string) => SOUND[n]?.();
-setInterval(() => {
-  if (!AC || AC.state !== "running" || document.hidden) return;
-  if (beatAt < AC.currentTime - 0.3) beatAt = AC.currentTime + 0.05;
-  while (beatAt < AC.currentTime + 0.3) {
-    /* a sneaking tune that speeds up when he is close to the end */
-    const w = beatAt - AC.currentTime,
-      i = bar % 16,
-      c = (bar >> 4) % 4,
-      root = [45, 45, 41, 40][c],
-      third = c === 2 ? 4 : c === 3 ? 4 : 3,
-      hot = mode === "play" ? worst() : 0;
-    if (i % 4 === 0) tone(midi(root - (i % 8 ? 5 : 0)), 0.2, "triangle", 0.36, midi(root - (i % 8 ? 5 : 0)), w, mus);
-    if (i % 4 === 2)
-      for (const n of [0, third, 7]) tone(midi(root + 12 + n), 0.07, "triangle", 0.1, midi(root + 12 + n), w, mus);
-    if (bar & 32 && [0, 2, 3, 6, 8, 11, 14].includes(i)) {
-      const n = root + 24 + [0, third, 7, 12, 7, third, 2][[0, 2, 3, 6, 8, 11, 14].indexOf(i)];
-      tone(midi(n), 0.14, "sine", 0.16, midi(n), w, mus);
-    }
-    beatAt += 0.15 - 0.04 * clamp((hot - 0.4) / 0.4, 0, 1);
-    bar++;
-  }
-}, 100);
 
 /* ---------- where everything is, in pixels; the scene is always 400 of its own points wide ---------- */
 const cv = $("cv") as HTMLCanvasElement;
@@ -1074,13 +1006,6 @@ const draw = (dt: number) => {
 };
 
 /* ---------- screens ---------- */
-const show = (el: string, on: boolean) => {
-  $(el).hidden = !on;
-};
-const label = (id: string) => {
-  const c = chapters.findIndex((k) => k.levels.some((l) => l.id === id));
-  return `${c + 1}-${chapters[c].levels.findIndex((l) => l.id === id) + 1}`;
-};
 type Icon = () => void;
 const NEW: Record<string, [Icon, string]> = {
   blue: [() => piece(32, 32, 1.2, "blue"), "Match three blue drops to put out the fire."],
@@ -1243,13 +1168,6 @@ const go = (id: string) => {
 const again = () => {
   if (mode === "play" || mode === "over" || mode === "pause") go(level.id);
 };
-const starRow = (n: number) =>
-  [0, 1, 2]
-    .map(
-      (i) =>
-        `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`,
-    )
-    .join("");
 const hud = () => {
   const s = Math.floor(game.seconds);
   if (s === lastSecond) return;
@@ -1258,28 +1176,21 @@ const hud = () => {
   $("now").innerHTML = starRow(Math.max(1, game.stars - (hinted ? 1 : 0)));
   if (mode === "play" && worst() > 0.75) play("alarm");
 };
-const open = (id: string) => levels.findIndex((l) => l.id === id) <= levels.filter((l) => save.done[l.id]).length + 2;
+const list = levelList(
+  chaptersOf(chapters),
+  Object.fromEntries(levels.map((l) => [l.id, l])),
+  () => save.done,
+  null,
+  (id) => go(id),
+);
+const { label } = list;
 const menu = () => {
   /* leaving before the card is up must not lose the win */ if (mode === "play" && game.outcome?.won) over();
   mode = "menu";
   for (const el of ["hud", "card", "ad"]) show(el, false);
   $("tip").textContent = "";
   show("menu", true);
-  const got = Object.values(save.done).reduce((a, b) => a + b, 0),
-    next = levels.find((l) => !save.done[l.id] && open(l.id)) ?? levels[0];
-  $("total").innerHTML = `<b>${got}</b> of ${levels.length * 3} stars`;
-  $("go").textContent = got ? `Play ${label(next.id)}` : "Play";
-  $("go").onclick = () => go(next.id);
-  $("chapters").innerHTML = chapters
-    .map(
-      (c, i) =>
-        `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((l) => `<button data-id="${l.id}" ${open(l.id) ? "" : "disabled"} aria-label="Level ${label(l.id)}, ${l.name}, ${save.done[l.id] ?? 0} stars"><b>${label(l.id)}</b><span class="st">${starRow(save.done[l.id] ?? 0)}</span></button>`).join("")}</div></section>`,
-    )
-    .join("");
-};
-$("chapters").onclick = (e) => {
-  const b = (e.target as HTMLElement).closest("button");
-  if (b && !b.disabled) go(b.dataset.id!);
+  list.paint();
 };
 const LOST: Record<Cause, [string, string]> = {
   fire: ["Well done, the king", "The fire reached him. Blue puts it out."],
@@ -1512,30 +1423,12 @@ $("watch").onclick = () => {
   wake();
   startAd();
 };
-const sound = () => {
-  for (const b of document.querySelectorAll(".snd")) {
-    b.classList.toggle("off", muted);
-    b.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off");
-  }
-  if (AC) out.gain.value = muted ? 0 : 0.5;
-};
-for (const b of document.querySelectorAll<HTMLElement>(".snd"))
-  b.onclick = () => {
-    muted = !muted;
-    wake();
-    sound();
-    between.mute(muted);
-  };
 addEventListener("resize", size);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    pause();
-    AC?.suspend().catch(() => {});
-  } else AC?.resume().catch(() => {});
+  if (document.hidden) pause();
 });
 
 /* ---------- loop ---------- */
-let prev = 0;
 const tick = (dt: number) => {
   if (mode === "ad") adStep(dt);
   if (mode === "play" || mode === "ad" || mode === "over") {
@@ -1556,31 +1449,15 @@ const tick = (dt: number) => {
   cv.style.visibility = mode === "menu" ? "hidden" : "";
   if (mode !== "menu") draw(mode === "pause" || mode === "info" ? 0 : dt);
 };
-const frame = (now: number) => {
-  const dt = Math.min(0.1, (now - prev) / 1000 || 0);
-  prev = now;
-  tick(dt);
-  requestAnimationFrame(frame);
-};
 const start = async () => {
-  try {
-    save = { ...save, ...JSON.parse(localStorage.saveking || "{}") };
-  } catch {
-    /* first visit */
-  }
+  save = saved("saveking", save);
   pen.g = cv.getContext("2d")!;
-  await Promise.race([
-    Promise.all([document.fonts.load("20px 'Luckiest Guy'"), document.fonts.load("800 16px 'Baloo 2'")]).catch(
-      () => {},
-    ),
-    new Promise((r) => setTimeout(r, 1500)),
-  ]);
+  await fonts();
   reset(levels[0], 0);
   size();
-  sound();
   if (save.seen) menu();
   else startAd();
-  requestAnimationFrame(frame);
+  frames(tick);
 };
 /* Back button of the Android app: true if the game used it */
 Object.assign(window, {

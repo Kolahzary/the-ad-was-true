@@ -1,4 +1,4 @@
-// What Pull the pin and Number tower have in common: sound, particles, the level list and the frame loop.
+// What the games have in common: saving, sound, particles, the level list and the frame loop.
 export const TAU = Math.PI * 2;
 export const $ = (id: string) => document.getElementById(id)!;
 export const show = (id: string, on: boolean) => {
@@ -24,10 +24,30 @@ export const kept = (key: string): string | undefined => {
   }
 };
 
+/** What was saved, over what a new player starts with. Whatever a newer version saved besides stays in it. */
+export const saved = <T extends object>(key: string, start: T): T => {
+  try {
+    return { ...start, ...JSON.parse(kept(key) || "{}") };
+  } catch {
+    return start; // unreadable
+  }
+};
+
 /* ---------- sound ---------- */
 type Tone = (f: number, d: number, type?: OscillatorType, v?: number, to?: number, w?: number) => void;
-/** note(i, tone) plays step i of the music. */
-export const makeSound = (music: { volume: number; step: number; note: (i: number, tone: Tone) => void }) => {
+type Hiss = (d: number, v: number, f: number, q?: number, to?: number, w?: number) => void;
+interface Music {
+  volume: number;
+  /** Seconds per step, or how to know them: the music may hurry. */
+  step: number | (() => number);
+  /** Plays step i. */
+  note: (i: number, tone: Tone, hiss: Hiss) => void;
+  /** Whether there is music now. Left out: always. */
+  on?: () => boolean;
+  /** Called once, when the browser first allows sound: for sounds that run all the time. */
+  ready?: (ac: AudioContext, out: AudioNode, noise: AudioBuffer) => void;
+}
+export const makeSound = (music: Music) => {
   let AC: AudioContext | null = null,
     out: GainNode,
     mus: GainNode,
@@ -53,6 +73,7 @@ export const makeSound = (music: { volume: number; step: number; note: (i: numbe
       nb = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
       const a = nb.getChannelData(0);
       for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+      music.ready?.(AC, out, nb);
       beat = AC.currentTime + 0.1;
     } catch {
       AC = null;
@@ -75,13 +96,12 @@ export const makeSound = (music: { volume: number; step: number; note: (i: numbe
   };
   /** f Hz sliding to `to` over d seconds, starting in w seconds */
   const tone: Tone = (f, d, type = "sine", v = 0.2, to = f, w = 0) => note(f, d, type, v, to, w);
-  /** the same with filtered noise */
-  const hiss = (d: number, v: number, f: number, q = 1, to = f, w = 0) => {
+  const rush = (d: number, v: number, f: number, q: number, to: number, w: number, dst?: AudioNode) => {
     if (!AC || muted) return;
     const s = AC.createBufferSource(),
       b = AC.createBiquadFilter(),
       g = AC.createGain(),
-      t = AC.currentTime + w;
+      t = AC.currentTime + Math.max(0, w);
     s.buffer = nb;
     s.loop = true;
     b.type = "bandpass";
@@ -92,17 +112,26 @@ export const makeSound = (music: { volume: number; step: number; note: (i: numbe
     g.gain.exponentialRampToValueAtTime(0.001, t + d);
     s.connect(b);
     b.connect(g);
-    g.connect(out);
+    g.connect(dst ?? out);
     s.start(t, Math.random() * 0.5);
     s.stop(t + d);
   };
+  /** the same with filtered noise */
+  const hiss: Hiss = (d, v, f, q = 1, to = f, w = 0) => rush(d, v, f, q, to, w);
+  /** a row of notes, `gap` seconds apart */
+  const run = (notes: number[], gap: number, d: number, v: number, type: OscillatorType = "triangle") =>
+    notes.forEach((n, i) => tone(midi(n), d, type, v, midi(n), i * gap));
   setInterval(() => {
-    if (!AC || AC.state !== "running" || document.hidden) return;
+    if (!AC || AC.state !== "running" || document.hidden || music.on?.() === false) return;
     if (beat < AC.currentTime - 0.3) beat = AC.currentTime + 0.05;
     while (beat < AC.currentTime + 0.3) {
       const at = beat - AC.currentTime;
-      music.note(bar, (f, d, type = "sine", v = 0.2, to = f, w = 0) => note(f, d, type, v, to, at + w, mus));
-      beat += music.step;
+      music.note(
+        bar,
+        (f, d, type = "sine", v = 0.2, to = f, w = 0) => note(f, d, type, v, to, at + w, mus),
+        (d, v, f, q = 1, to = f, w = 0) => rush(d, v, f, q, to, at + w, mus),
+      );
+      beat += typeof music.step === "number" ? music.step : music.step();
       bar++;
     }
   }, 100);
@@ -117,15 +146,15 @@ export const makeSound = (music: { volume: number; step: number; note: (i: numbe
     }
     if (AC) out.gain.value = muted ? 0 : 0.5;
   };
-  for (const b of document.querySelectorAll<HTMLElement>(".snd"))
-    b.onclick = () => {
-      muted = !muted;
-      wake();
-      paint();
-      between.mute(muted);
-    };
+  const mute = (on: boolean) => {
+    muted = on;
+    wake();
+    paint();
+    between.mute(on);
+  };
+  for (const b of document.querySelectorAll<HTMLElement>(".snd")) b.onclick = () => mute(!muted);
   paint();
-  return { wake, tone, hiss };
+  return { wake, tone, hiss, run, mute, muted: () => muted };
 };
 
 /* ---------- particles: 0 dot, 1 star, 2 paper, 3 heart ---------- */
@@ -224,13 +253,14 @@ export const starRow = (n: number) =>
         `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`,
     )
     .join("");
-/** done: stars per finished level. Two levels past the finished ones are open. chance: what guessing wins, as text. */
+/** done: stars per finished level. Two levels past the finished ones are open. chance: what guessing wins, as text, null if the game doesn't say. */
 export const levelList = (
   chapters: Chapter[],
   levels: Record<string, { name?: string }>,
   done: () => Record<string, number>,
-  chance: (id: string) => string,
+  chance: ((id: string) => string) | null,
   go: (id: string) => void,
+  word = "Level",
 ) => {
   const order = chapters.flatMap((c) => c.levels),
     open = (id: string) => order.indexOf(id) <= order.filter((q) => done()[q]).length + 2;
@@ -251,12 +281,22 @@ export const levelList = (
     $("chapters").innerHTML = chapters
       .map(
         (c, i) =>
-          `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((id) => `<button data-id="${id}" ${open(id) ? "" : "disabled"} aria-label="Level ${label(id)}, ${levels[id].name}, ${done()[id] ?? 0} stars"><b>${label(id)}</b><span class="st">${starRow(done()[id] ?? 0)}</span><i>${chance(id)}</i></button>`).join("")}</div></section>`,
+          `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((id) => `<button data-id="${id}" ${open(id) ? "" : "disabled"} aria-label="${word} ${label(id)}, ${levels[id].name}, ${done()[id] ?? 0} stars"><b>${label(id)}</b><span class="st">${starRow(done()[id] ?? 0)}</span>${chance ? `<i>${chance(id)}</i>` : ""}</button>`).join("")}</div></section>`,
       )
       .join("");
   };
   return { label, paint };
 };
+/** The same for games that keep their levels inside the chapters. */
+export const chaptersOf = <L extends { id: string }>(
+  chapters: { id?: string; title: string; blurb: string; levels: L[] }[],
+): Chapter[] =>
+  chapters.map((c, i) => ({
+    id: c.id ?? `${i + 1}`,
+    title: c.title,
+    blurb: c.blurb,
+    levels: c.levels.map((l) => l.id),
+  }));
 
 /* ---------- start: fonts first (at most 1.5 s), then a tick per frame ---------- */
 export const fonts = () =>
