@@ -1,0 +1,233 @@
+// The tracks of the four chapters, and the one of the day.
+import { HANDS } from "./hands.ts";
+import { TOOLS, type Kind, type Part, type Piece, type Rival, type Tool, type Track } from "./rules.ts";
+
+/** "road 20 river 14 [pick: cliff 6 road 20 / river 26] ice 8" */
+export const way = (s: string): Piece[] => {
+  const out: Piece[] = [],
+    parts = (q: string): Part[] => {
+      const w = q.trim().split(/\s+/),
+        l: Part[] = [];
+      for (let i = 0; i < w.length; i += 2) l.push({ k: w[i] as Kind, n: +w[i + 1] });
+      return l;
+    };
+  for (const m of s.matchAll(/\[(\w+):([^/\]]+)\/([^\]]+)\]|([^[\]]+)/g))
+    if (m[1]) out.push({ tool: m[1] as Tool, other: parts(m[2]), main: parts(m[3]) });
+    else if (m[4].trim()) out.push(...parts(m[4]));
+  return out;
+};
+/** The others: what each of them always takes along, and their hands: seconds from the edge, piece after piece. */
+export const WHO: Record<string, { name: string; loves: Tool; late: number[] }> = {
+  otto: { name: "Otto", loves: "shoes", late: [0.1, 0.5, 0, 0.7, 0.2] },
+  wilma: { name: "Wilma", loves: "umbrella", late: [0.2, -0.3, 0.4, 0.1] },
+  frog: { name: "Quentin", loves: "fins", late: [0, 0.5, 0.2, 0.3, 0.6] },
+  pim: { name: "Pim", loves: "tray", late: [0.6, -0.4, 0, 0.9, 0.1] },
+  greta: { name: "Greta", loves: "pick", late: [0.1, 0, 0.3, -0.3] },
+  count: { name: "The Count", loves: "umbrella", late: [-0.2, 0.2, -0.2, 0.3] },
+};
+const rival = (who: string, id: string): Rival => {
+  const w = WHO[who],
+    [bag, shift] = HANDS[`${id} ${who}`] ?? [`${w.loves}`, 0.4];
+  return { name: w.name, bag: bag.split(" ") as Tool[], late: w.late.map((q) => Math.round((q + shift) * 100) / 100) };
+};
+const T = (id: string, name: string, s: string, who: string, more: Partial<Track> = {}): Track => ({
+  id,
+  name,
+  pieces: way(s),
+  rivals: who.split(" ").map((w) => rival(w, id)),
+  ...more,
+});
+export const chapters: { title: string; blurb: string; levels: Track[] }[] = [
+  {
+    title: "The village race",
+    blurb: "Road, river, hill. Change on the stripes, just before the edge.",
+    levels: [
+      T("a1", "Over the brook", "road 36 river 22 road 31 river 34 road 22", "otto wilma", {
+        bag: ["shoes", "fins"],
+        text: "The river comes. Tap the fins when you are on the stripes.",
+      }),
+      T("a2", "Something to hold on to", "road 25 gap 20 road 20 river 22 gap 22 road 28 gap 17 road 17", "otto frog", {
+        bag: ["shoes", "fins", "umbrella"],
+        text: "Where the road ends, open the umbrella.",
+      }),
+      T(
+        "a3",
+        "Grandmother's tray",
+        "road 22 down 36 river 20 road 20 down 42 road 14 gap 20 down 34 road 14",
+        "wilma frog",
+        {
+          bag: ["shoes", "umbrella", "tray"],
+          text: "A tray slides down a hill better than any shoe. In the river the umbrella is a boat.",
+        },
+      ),
+      T(
+        "a4",
+        "The weather turns",
+        "road 22 wind 36 river 22 mud 20 road 20 wind 34 down 28 river 20 road 17",
+        "otto pim",
+        {
+          bag: ["shoes", "fins", "umbrella"],
+          text: "Flags mean wind from behind. Fins don't sink into the mud.",
+        },
+      ),
+      T("a5", "Your own bag", "road 28 river 28 gap 20 road 25 mud 20 river 22 road 22 gap 20 road 17", "wilma pim", {
+        shelf: ["shoes", "fins", "umbrella", "tray"],
+        text: "Look at the track first, then pack three things.",
+      }),
+      T(
+        "a6",
+        "Once around the village",
+        "road 20 down 31 river 25 wind 28 road 17 gap 20 mud 17 down 34 river 28 road 22",
+        "otto frog",
+        {
+          shelf: ["shoes", "fins", "umbrella", "tray"],
+        },
+      ),
+    ],
+  },
+  {
+    title: "The mountain",
+    blurb: "Cliffs and ice. For those there is a pick, and three things fit into the bag.",
+    levels: [
+      T("b1", "Up the wall", "road 25 cliff 11 ice 28 road 20 cliff 10 down 36 road 20 cliff 8 road 17", "otto greta", {
+        bag: ["shoes", "pick", "tray"],
+        text: "The pick climbs, and it holds on the ice.",
+      }),
+      T("b2", "Thin air", "road 20 cliff 12 gap 25 ice 22 cliff 7 down 31 road 20 gap 20 road 17", "wilma greta", {
+        shelf: [...TOOLS],
+      }),
+      T("b3", "Meltwater", "road 20 ice 25 river 28 cliff 10 ice 22 river 25 road 20 mud 17 road 17", "greta frog", {
+        shelf: [...TOOLS],
+      }),
+      T(
+        "b4",
+        "The long slide",
+        "cliff 10 down 48 ice 25 road 17 cliff 8 down 42 ice 22 river 20 road 17",
+        "pim wilma",
+        { shelf: [...TOOLS] },
+      ),
+      T(
+        "b5",
+        "Puddles",
+        "road 20 river 6 road 11 river 6 road 11 ice 6 road 11 mud 6 road 12 cliff 7 road 15 river 6 road 18",
+        "otto greta",
+        {
+          shelf: [...TOOLS],
+          text: "Not every puddle is worth taking your shoes off.",
+        },
+      ),
+      T(
+        "b6",
+        "Over the pass",
+        "road 17 cliff 11 wind 34 ice 22 cliff 8 gap 22 down 42 river 22 mud 14 road 20",
+        "greta count",
+        { shelf: [...TOOLS] },
+      ),
+    ],
+  },
+  {
+    title: "Two ways",
+    blurb: "A sign shows a thing. Whoever holds it at the sign goes the other way.",
+    levels: [
+      T(
+        "c1",
+        "The bridge",
+        "road 28 [pick: cliff 6 road 31 / river 35] road 22 cliff 7 road 17 [pick: cliff 6 road 28 / river 34] road 20",
+        "wilma frog",
+        {
+          shelf: ["shoes", "fins", "pick", "umbrella"],
+          text: "Swim, or climb to the bridge? Hold the pick at the sign, and you climb.",
+        },
+      ),
+      T(
+        "c2",
+        "Warm air",
+        "road 22 [umbrella: lift 8 gap 36 / cliff 7 road 22 cliff 7] ice 20 road 20 [umbrella: lift 7 wind 31 / mud 31] road 20",
+        "greta pim",
+        {
+          shelf: [...TOOLS],
+          text: "Above the chimney the warm air lifts an umbrella.",
+        },
+      ),
+      T(
+        "c3",
+        "The old canal",
+        "road 20 [fins: river 36 / cliff 6 road 20 cliff 6] road 20 down 25 [fins: river 34 / mud 17 road 20] ice 17 road 20",
+        "otto greta",
+        { shelf: [...TOOLS] },
+      ),
+      T(
+        "c4",
+        "The laundry chute",
+        "road 20 cliff 7 [tray: down 39 / road 20 river 17] ice 20 wind 25 [tray: down 36 / road 14 gap 20] road 22",
+        "frog count",
+        { shelf: [...TOOLS] },
+      ),
+      T(
+        "c5",
+        "Three signs",
+        "road 20 [pick: cliff 6 ice 28 / mud 31] river 20 [umbrella: lift 7 gap 28 / cliff 7 road 22] road 17 [fins: river 31 / road 14 mud 17] road 20",
+        "wilma otto",
+        {
+          shelf: [...TOOLS],
+        },
+      ),
+      T(
+        "c6",
+        "Shortcut",
+        "ice 22 [tray: down 48 / cliff 6 down 28 river 17] road 20 mud 14 [pick: cliff 7 road 31 / river 20 road 14] gap 22 road 20",
+        "greta count",
+        { shelf: [...TOOLS] },
+      ),
+    ],
+  },
+  {
+    title: "The big tour",
+    blurb: "Everything at once, and nobody makes silly mistakes any more.",
+    levels: [
+      T(
+        "d1",
+        "Coast and cliff",
+        "wind 31 river 25 cliff 10 gap 25 mud 17 road 20 [umbrella: lift 7 gap 31 / river 34] down 34 river 20 road 20",
+        "frog count",
+        { shelf: [...TOOLS] },
+      ),
+      T(
+        "d2",
+        "Winter tour",
+        "ice 28 cliff 8 down 36 ice 25 river 17 [pick: cliff 7 ice 28 / gap 17 road 17] cliff 7 down 34 ice 20 road 17",
+        "greta pim",
+        { shelf: [...TOOLS] },
+      ),
+      T(
+        "d3",
+        "Rain tour",
+        "mud 22 river 25 road 17 mud 17 [fins: river 36 / road 20 cliff 7] wind 25 mud 14 river 22 gap 20 road 20",
+        "count frog",
+        { shelf: [...TOOLS] },
+      ),
+      T(
+        "d4",
+        "Storm tour",
+        "wind 28 gap 20 wind 20 cliff 7 [umbrella: lift 8 wind 36 / ice 34] river 17 down 28 wind 25 mud 14 gap 20 road 17",
+        "wilma count",
+        { shelf: [...TOOLS] },
+      ),
+      T(
+        "d5",
+        "A thousand puddles",
+        "road 15 river 8 ice 9 mud 8 road 11 gap 9 river 10 cliff 5 ice 10 down 15 mud 9 river 9 road 11 gap 10 ice 10 road 15",
+        "greta otto",
+        { shelf: [...TOOLS] },
+      ),
+      T(
+        "d6",
+        "The last race",
+        "road 20 river 25 cliff 8 [umbrella: lift 7 gap 34 / ice 31] down 36 mud 17 [pick: cliff 7 wind 34 / river 36] ice 22 gap 22 road 25",
+        "count greta",
+        { shelf: [...TOOLS] },
+      ),
+    ],
+  },
+];
+export const tracks = chapters.flatMap((c) => c.levels);

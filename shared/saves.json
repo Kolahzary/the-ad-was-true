@@ -93,6 +93,12 @@
       "seen": true,
       "today": { "day": 20815, "stars": 2, "row": 3 },
       "night": 7
+    },
+    "fins": {
+      "done": { "a1": 3, "a2": 2 },
+      "seen": true,
+      "best": { "a1": { "n": 1290, "run": [2, 0, 1, 0, 1441, 2400, 3801] } },
+      "today": { "day": 20815, "stars": 2, "row": 3 }
     }
   },
   "keys": {
@@ -117,7 +123,8 @@
     "the-little-hotel": "hotel",
     "whole-cakes-only": "cakes",
     "the-plague-doctor": "doctor",
-    "something-is-wrong": "wrong"
+    "something-is-wrong": "wrong",
+    "fins-or-shoes": "fins"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -141,6 +148,7 @@
     "htl": "5 of 21 stars",
     "cks": "4 of 108 stars",
     "plg": "5 of 12 stars",
-    "wrg": "6 of 108 stars"
+    "wrg": "6 of 108 stars",
+    "fos": "5 of 72 stars"
   }
 }

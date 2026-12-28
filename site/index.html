@@ -351,10 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="13" hidden>
+      <aside id="note" data-note="14" hidden>
         <p>
-          <strong>New:</strong> twelve games, from Escape the zombies to The plague doctor and Something is wrong here,
-          and 100 more levels for Save the dog.
+          <strong>New:</strong> thirteen games, from Escape the zombies to Fins or shoes?, and 100 more levels for Save
+          the dog.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -650,6 +650,20 @@
               <b id="wrg"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="fins-or-shoes/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/fins-or-shoes.jpg"
+                alt="A girl sails over a gap under an umbrella, a postman in fins swims behind her, and a grandmother falls into the hay"
+              />
+            </div>
+            <div class="txt">
+              <h2>Fins or shoes?</h2>
+              <p>The river is coming. The shoes are still on your feet. Now?</p>
+              <b id="fos"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -718,6 +732,7 @@
         set("cks", sum(read("cakes")) ? `${sum(read("cakes"))} of 108 stars` : "");
         set("plg", sum(read("doctor")) ? `${sum(read("doctor"))} of 12 stars` : "");
         set("wrg", sum(read("wrong")) ? `${sum(read("wrong"))} of 108 stars` : "");
+        set("fos", sum(read("fins")) ? `${sum(read("fins"))} of 72 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

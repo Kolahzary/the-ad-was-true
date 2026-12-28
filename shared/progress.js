@@ -70,6 +70,14 @@ const SHAPES = {
   cakes: like({ ...stars, today: like({ day: num, used: num, row: num }, ["day"]) }, ["done"]),
   doctor: like({ ...stars, strange: like({ won: num, n: num }, ["n"]), game: visit }, ["done"]),
   wrong: like({ ...stars, today: like({ day: num, stars: num, row: num }, ["day"]), night: num }, ["done"]),
+  fins: like(
+    {
+      ...stars,
+      best: each(like({ n: num, run: list(num) }, ["n"])),
+      today: like({ day: num, stars: num, row: num }, ["day"]),
+    },
+    ["done"],
+  ),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),
