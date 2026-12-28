@@ -1,0 +1,288 @@
+// Everything on the line does what the cards in the game say, and every journey can be done with everybody on board, but not by luck.
+// node test.mjs          everything
+// node test.mjs table    who gets how far, for balancing
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chapters, levels } from "./src/journeys.ts";
+import * as P from "./src/players.ts";
+import * as R from "./src/rules.ts";
+process.chdir(import.meta.dirname);
+
+/* ---------- the rules ---------- */
+const trip = (more = {}) => ({
+    id: "t",
+    name: "",
+    long: 500,
+    wagons: [
+      ["gun", "beds"],
+      ["workshop", "kitchen"],
+    ],
+    crew: [
+      ["ida", 0, 0],
+      ["bo", 2, 1],
+      ["mika", 1, 0],
+    ],
+    coal: 100,
+    food: 20,
+    gap: 40,
+    chase: 0.5,
+    line: [],
+    ...more,
+  }),
+  roll = (j, sec, s = R.start(j), log = []) => {
+    for (let i = 0; i < sec * 10; i++) R.step(j, s, 0.1, log);
+    return Object.assign(s, { log });
+  },
+  far = (more, sec = 30) => roll(trip(more), sec).x,
+  put = (j, set) => Object.assign(R.start(j), set),
+  one = (id, wagon, deck) => ({ crew: [[id, wagon, deck]] }),
+  same = assert.deepEqual;
+/* the fire */
+{
+  const none = far(one("bo", 2, 1)),
+    single = far(one("bo", 0, 0)),
+    ida = far(one("ida", 0, 0)),
+    two = far({ crew: [["ida", 0, 0], ["bo", 0, 0]] }); // prettier-ignore
+  assert(none < single && single < ida && ida < two, "more work at the fire, more speed");
+  assert(roll(trip({ coal: 1 }), 30).x < ida * 0.75, "without coal the train creeps");
+  assert(far({ wagons: Array(3).fill(["gun", "beds"]), ...one("ida", 0, 0) }) < ida, "a long train is slower");
+  const deep = { line: [{ what: "snow", at: 0, long: 400 }] };
+  assert(roll(trip(deep), 30).coal < roll(trip(), 30).coal - 5, "snow takes more coal");
+  const up = { line: [{ what: "hill", at: 0, long: 400 }] };
+  assert(far(up) < ida * 0.75, "a hill is slow");
+  assert(far({ ...up, crew: [["ida", 0, 0], ["bo", 0, 0]] }) > far(up) * 1.5, "but not with two"); // prettier-ignore
+}
+/* food, sleep and work */
+{
+  const eats = { ...one("bo", 1, 1), crew: [["ida", 0, 0], ["nell", 1, 1]] }, // prettier-ignore
+    s = roll(trip(eats), 28);
+  assert(Math.abs(s.food - 18) < 0.2, "a meal lasts one person for 28 seconds");
+  assert(roll(trip(one("bo", 2, 1)), 20).food > 22, "the cook makes more than one eats");
+  assert(roll(trip({ ...one("bo", 2, 1), wagons: [["gun", "beds"], ["garden", "beds"]] }), 25).food > 20, "a garden grows food"); // prettier-ignore
+  const tired = (more, sec = 20) => roll(trip({ ...one("nell", 2, 0), ...more }), sec).people[0].energy;
+  assert(tired({ food: 0 }) < tired() - 0.05, "hungry people get tired faster");
+  assert(tired(one("bo", 2, 0)) < tired(), "Nell doesn't get tired quickly");
+  /* to bed alone, and back to work */
+  const j = trip(one("ida", 0, 0)),
+    n = roll(j, 54);
+  same(R.kind(n, n.people[0]), "beds", "worn out people go to bed alone");
+  const late = roll(j, 30, n);
+  same(R.kind(late, late.people[0]), "engine", "and come back rested");
+  assert(late.people[0].energy > 0.6);
+  const floor = roll(trip({ ...one("ida", 0, 0), wagons: [["gun", "kitchen"]] }), 62);
+  assert(floor.people[0].out && floor.log.some((e) => e.what === "asleep"), "without a bed they drop where they stand");
+}
+/* rooms */
+{
+  const j = trip({ crew: [["ida", 0, 0], ["bo", 0, 0], ["nell", 0, 0], ["mika", 1, 0]] }), // prettier-ignore
+    s = R.start(j);
+  assert(!R.send(s, "mika", 0, 0), "three fit in a room");
+  assert(!R.send(s, "mika", 1, 0), "already there");
+  assert(!R.send(s, "mika", 3, 0) && !R.send(s, "sam", 1, 1), "no such wagon, no such person");
+  assert(R.send(s, "ida", 2, 0) && s.people[0].walk > R.WALK, "a longer way takes longer");
+  assert(R.crew(s, "workshop") === 0, "nobody works while they walk");
+  roll(j, 2, s);
+  assert(R.crew(s, "workshop") === 1);
+}
+/* those behind, the gun, the door */
+{
+  const on = (crew, sec = 10) => {
+    const j = trip({ crew }),
+      s = put(j, { on: 10 });
+    roll(j, sec, s);
+    return s;
+  };
+  const idle = on([["nell", 0, 0]]),
+    gun = on([["mika", 1, 0]]),
+    slow = on([["bo", 1, 0]]),
+    door = on([["bo", 2, 0]]),
+    broom = on([["nell", 2, 0]]);
+  same(idle.on, 10);
+  assert(gun.on < slow.on && slow.on < door.on && door.on < 10, "the gun is better than a broom, and Mika than Bo");
+  assert(broom.on < door.on, "Nell is good with the broom");
+  assert(idle.wagons[2].hp < 20 && idle.wagons[1].hp === 100, "they break the last wagon");
+  assert(door.people[0].energy < gun.people[0].energy, "fighting is hard work");
+  const lost = on([["nell", 2, 0], ["ida", 0, 0]], 20); // prettier-ignore
+  same([lost.wagons.length, lost.left, lost.cut, lost.on], [2, ["nell"], 1, 0], "a broken wagon takes everybody in it");
+  assert(roll(trip({ gap: 0, chase: 1, ...one("nell", 1, 1) }), 10).on > 4, "a slow train is boarded");
+  assert(roll(trip({ gap: 0, chase: 0.86, ...one("ida", 0, 0) }), 10).on < 3, "a faster one hardly");
+}
+/* a horde ahead */
+{
+  const j = (crew) => trip({ crew, line: [{ what: "horde", at: 20, n: 12 }] }),
+    s = roll(j([["ida", 0, 0]]), 40); // prettier-ignore
+  assert(
+    s.log.some((e) => e.what === "grab" && e.n === 12),
+    "all of them jump on",
+  );
+  const g = roll(j([["ida", 0, 0], ["mika", 1, 0]]), 40), // prettier-ignore
+    left = g.log.find((e) => e.what === "grab")?.n ?? 0;
+  assert(left > 0 && left < 7, "one at the gun gets more than half of them");
+  const t = roll(j([["ida", 0, 0], ["mika", 1, 0], ["pia", 1, 0]]), 40); // prettier-ignore
+  assert(!t.log.some((e) => e.what === "grab"), "two get them all");
+}
+/* a tunnel */
+{
+  const j = trip({ crew: [["ida", 0, 0], ["mika", 1, 0]], line: [{ what: "tunnel", at: 2, long: 10 }] }), // prettier-ignore
+    s = put(j, { on: 9 });
+  roll(j, 6, s);
+  same(s.on, 0, "it sweeps them off");
+  assert(s.log.some((e) => e.what === "bump") && s.people[1].out, "and whoever is on the roof");
+  const w = roll(trip({ crew: [["ida", 0, 0], ["mika", 1, 1]], line: j.line }), 6); // prettier-ignore
+  assert(!w.log.some((e) => e.what === "bump"));
+}
+/* a tree */
+{
+  const j = (crew) => trip({ crew, line: [{ what: "tree", at: 3, work: 15 }] }),
+    time = (crew) =>
+      roll(j(crew), 60).log.length &&
+      (() => {
+        const s = R.start(j(crew)), log = []; // prettier-ignore
+        while (!log.some((e) => e.what === "clear") && s.t < 90) R.step(j(crew), s, 0.1, log);
+        return s.t;
+      })();
+  assert(time([["bo", 0, 0], ["nell", 0, 0], ["tor", 0, 0]]) < time([["bo", 0, 0]]) * 0.6, "more people, sooner gone"); // prettier-ignore
+  const s = roll(j([["bo", 2, 1]]), 60); // prettier-ignore
+  assert(s.x < 4 && s.tree > 14, "nobody there, and it stays");
+}
+/* a weak bridge */
+{
+  const line = [{ what: "bridge", at: 3, long: 8, holds: 2 }],
+    three = Array(3).fill(["gun", "beds"]);
+  assert(roll(trip({ line }), 15).wagons[1].hp === 100, "two wagons are fine");
+  assert(roll(trip({ line, wagons: three, ...one("ida", 0, 0) }), 12).wagons[1].hp < 50, "three are not");
+  const j = trip({ line, wagons: three, ...one("ida", 1, 1) });
+  assert(roll(j, 40).wagons[1].hp > 90, "but slowly they get over");
+}
+/* leaving a wagon, stations */
+{
+  const j = trip(),
+    s = put(j, { on: 8 });
+  assert(!R.uncouple(s), "not while somebody is in there");
+  R.send(s, "bo", 1, 1);
+  const gap = s.gap;
+  assert(R.uncouple(s));
+  same([s.wagons.length, s.on, s.left.length, s.cut, s.people.length], [2, 0, 0, 1, 3]);
+  assert(s.gap > gap || s.gap === R.FAR, "they stop for the wagon");
+  const gifts = [
+      { give: "coal", n: 9 },
+      { give: "food", n: 5 },
+      { give: "person", id: "sam" },
+      { give: "wagon", rooms: ["garden", "beds"] },
+      { give: "repair" },
+    ],
+    k = trip({ line: [{ what: "station", at: 2, name: "X", gifts }] }),
+    at = put(k, { on: 4 });
+  roll(k, 10, at);
+  assert(at.station && at.on === 0 && at.x < 2.2, "the train stops, and it is safe there");
+  const got = gifts.map((_, i) => {
+    const c = R.copy(at);
+    c.wagons[1].hp = 40;
+    assert(R.choose(c, i) && !c.station);
+    return c;
+  });
+  same([got[0].coal - at.coal, Math.round(got[1].food - at.food)], [9, 5]);
+  same([got[2].people.length, R.kind(got[2], got[2].people[3])], [4, "beds"]);
+  same([got[3].wagons.length, got[4].wagons[1].hp], [4, 100]);
+  assert(!R.choose(R.copy(at), 7), "no such thing");
+  const alone = R.copy(at);
+  alone.wagons.length = 1;
+  alone.people.forEach((p) => Object.assign(p, { wagon: 0, deck: 0 }));
+  assert(!R.choose(alone, 2), "no place for one more");
+}
+/* the end */
+same(R.stars(put(trip(), { over: "sea" })), 3);
+same(R.stars(put(trip(), { over: "sea", cut: 1 })), 2);
+same(R.stars(put(trip(), { over: "sea", cut: 1, left: ["bo"] })), 1);
+same(R.stars(put(trip(), { over: "caught" })), 0);
+
+/* ---------- the journeys ---------- */
+const table = process.argv[2] === "table";
+let bad = 0;
+const ok = (yes, ...say) => {
+  if (yes) return;
+  bad++;
+  console.log("BAD", ...say);
+};
+ok(chapters.length === 4 && chapters.every((c) => c.levels.length === 3), "not four chapters of three journeys");
+ok(new Set(levels.map((l) => l.id)).size === levels.length, "two journeys with the same id");
+const main = readFileSync("src/main.ts", "utf8"),
+  cards = [...main.slice(main.indexOf("const NEW"), main.indexOf("/* ---------- journeys and cards")).matchAll(/^ {2}(\w+): \[/gm)].map((m) => m[1]), // prettier-ignore
+  known = new Set();
+/** What a player has to know for a journey. */
+const needs = (j) => {
+  const rooms = j.wagons.flat(),
+    gifts = j.line.flatMap((q) => q.gifts ?? []);
+  return [
+    "fire",
+    ...rooms.filter((k) => ["gun", "kitchen", "workshop", "garden"].includes(k)),
+    ...gifts.flatMap((f) => (f.give === "wagon" ? f.rooms.filter((k) => k === "garden") : [])),
+    ...j.line.flatMap((q) => ({ horde: ["gun", "door"] })[q.what] ?? [q.what]),
+  ];
+};
+const STYLES = [P.RUNNER, P.FIGHTER, { ...P.RUNNER, gap: 16 }];
+for (const [n, j] of levels.entries()) {
+  for (const k of j.fresh ?? []) {
+    ok(cards.includes(k), j.id, "explains", k, "but there is no card for it");
+    ok(!known.has(k), j.id, "explains", k, "again");
+    known.add(k);
+  }
+  for (const k of needs(j)) ok(known.has(k), j.id, "shows", k, "before it was explained");
+  ok((j.fresh ?? []).length <= 3, j.id, "explains too much at once");
+  ok(
+    j.line.every((q, i) => !i || q.at > j.line[i - 1].at),
+    j.id,
+    "has a line in the wrong order",
+  );
+  ok(
+    j.line.every((q) => q.at + (q.long ?? 0) < j.long),
+    j.id,
+    "goes on after the end",
+  );
+  ok(
+    j.wagons.length + j.line.filter((q) => q.gifts?.some((f) => f.give === "wagon")).length <= 4,
+    j.id,
+    "gets too long",
+  );
+  const ids = [
+    ...j.crew.map((c) => c[0]),
+    ...j.line.flatMap((q) => q.gifts ?? []).flatMap((f) => (f.give === "person" ? [f.id] : [])),
+  ];
+  ok(new Set(ids).size === ids.length, j.id, "has somebody twice:", ids);
+  const all = j.line
+      .filter((q) => q.what === "station")
+      .reduce((a, q) => a.flatMap((p) => q.gifts.map((_, i) => [...p, i])), [[]]),
+    rides = all.map((p) => STYLES.map((y) => R.stars(P.ride(j, y, [], p)))),
+    calm = all.flatMap((p) => STYLES.map((y) => R.stars(P.ride(j, { ...y, slow: 4 }, [], p)))),
+    part = (a, f) => a.filter(f).length / a.length,
+    best = rides.map((r) => Math.max(...r));
+  ok(
+    rides.flat().filter((r) => r === 3).length >= 2,
+    j.id,
+    "can't be done with everybody and the whole train in two ways",
+  );
+  ok(
+    part(calm, (r) => r > 0) >= 0.4,
+    j.id,
+    "is too hard for somebody who takes their time:",
+    part(calm, (r) => r > 0),
+  );
+  if (all.length > 5) ok(Math.min(...best) < 3, j.id, "makes no difference what you choose");
+  const lazy = R.stars(P.lazy(j)),
+    any = part(
+      Array.from({ length: 40 }, (_, i) => R.stars(P.random(j, i + 1))),
+      (r) => r > 1,
+    );
+  ok(lazy < 2, j.id, "brings everybody home without sending anybody anywhere");
+  if (n > 1) ok(any <= 0.15, j.id, "is won by sending anybody anywhere:", any);
+  if (table)
+    console.log(
+      `${Math.floor(n / 3) + 1}-${(n % 3) + 1} ${j.id.padEnd(9)} best for each choice ${best.join("")}, taking their time ${Math.round(part(calm, (r) => r > 0) * 100)}% arrive and ${Math.round(part(calm, (r) => r > 1) * 100)}% with everybody, nobody sent ${lazy}, anywhere ${Math.round(any * 100)}%`,
+    );
+}
+ok(cards.length === known.size, "cards that no journey shows:", cards.filter((k) => !known.has(k)).join());
+if (bad) {
+  console.log(`the-last-train: ${bad} things are wrong`);
+  process.exit(1);
+}
+console.log(`the-last-train: all ${levels.length} journeys can be done with everybody on board, in more than one way`);
