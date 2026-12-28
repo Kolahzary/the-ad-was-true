@@ -84,6 +84,7 @@ const SHAPES = {
   mend: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   house: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   belt: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
+  digger: like({ ...stars, finds: each(num), best: each(num), today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),

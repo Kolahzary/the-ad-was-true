@@ -351,10 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="20" hidden>
+      <aside id="note" data-note="21" hidden>
         <p>
-          <strong>New:</strong> nineteen games, from Escape the zombies to Three tools, one house and The sushi belt,
-          and 100 more levels for Save the dog.
+          <strong>New:</strong> twenty games, from Escape the zombies to The sushi belt and Drive the digger, and 100
+          more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -748,6 +748,20 @@
               <b id="bel"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="drive-the-digger/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/drive-the-digger.jpg"
+                alt="A yellow digger from above, with gold and gems on its bed, in a mine full of gold"
+              />
+            </div>
+            <div class="txt">
+              <h2>Drive the digger</h2>
+              <p>Hold and drag. What you dig up pays for a better digger.</p>
+              <b id="dgr"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -832,6 +846,8 @@
           "bel",
           Object.keys(read("belt")?.done ?? {}).length ? `${Object.keys(read("belt").done).length} of 30 evenings` : "",
         );
+        const digger = sum(read("digger")) + Object.keys(read("digger")?.finds ?? {}).length;
+        set("dgr", digger ? `${digger} of 36 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

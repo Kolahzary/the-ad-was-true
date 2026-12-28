@@ -118,7 +118,14 @@
       "seen": true,
       "today": { "day": 20815, "row": 2 }
     },
-    "belt": { "done": { "a1": 2, "a2": 2, "a3": 1, "a4": 1 }, "seen": true, "today": { "day": 20815, "row": 3 } }
+    "belt": { "done": { "a1": 2, "a2": 2, "a3": 1, "a4": 1 }, "seen": true, "today": { "day": 20815, "row": 3 } },
+    "digger": {
+      "done": { "a1": 2, "a2": 1 },
+      "finds": { "a1": 1 },
+      "best": { "a1": 58, "a2": 104 },
+      "seen": true,
+      "today": { "day": 20815, "row": 2 }
+    }
   },
   "keys": {
     "army-and-gates": "army",
@@ -149,7 +156,8 @@
     "in-the-tall-grass": "grass",
     "the-mending-shop": "mend",
     "three-tools": "house",
-    "the-sushi-belt": "belt"
+    "the-sushi-belt": "belt",
+    "drive-the-digger": "digger"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -180,6 +188,7 @@
     "grs": "2 of 24 nights",
     "mnd": "5 of 36 things",
     "hse": "5 of 30 houses",
-    "bel": "4 of 30 evenings"
+    "bel": "4 of 30 evenings",
+    "dgr": "4 of 36 stars"
   }
 }

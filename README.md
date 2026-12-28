@@ -41,6 +41,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/the-mending-shop.jpg" width="150" alt=""> | [The mending shop](games/the-mending-shop) | People bring broken things. Join the pieces of dishes until the cracks click and shine golden, lay coloured glass until the light is right, put wheels into small machines until they run. Thirty-six things and a new one every day |
 | <img src="site/pictures/three-tools.jpg" width="150" alt=""> | [Three tools, one house](games/three-tools) | A bucket, a wrench and a bone, and a house in trouble. Fire grows, water falls, smoke climbs towards the baby, the dog pulls out plugs and the neighbour helps. The house only moves when you do something. Thirty houses and a new one every day |
 | <img src="site/pictures/the-sushi-belt.jpg" width="150" alt=""> | [The sushi belt](games/the-sushi-belt) | A tap sends a plate round the belt, and somebody eats it, or nobody does. Polite guests wait for their turn, children take everything red, twins want the same twice, and the cat takes fish. No clock, taking a plate back is free. Thirty evenings and a new one every day |
+| <img src="site/pictures/drive-the-digger.jpg" width="150" alt=""> | [Drive the digger](games/drive-the-digger) | Hold and drag, and the digger drives that way. Dig, fill the bed, bring it to the crusher and buy a better blade, bed or motor. The lamp only burns so long, clay and rock want a stronger motor, gravel slides, and water needs a way made of what you have dug up. Twelve mines with a door at the bottom, and a new one every day |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
@@ -260,6 +261,8 @@ Bugs and ideas for later are in the issues.
   the first), and hardly ever by chance; the same rules give the same end every time; and a year of mornings.
 - **The sushi belt:** every evening can be served to the last plate; who only looks at the next plate gets through less and less
   often; every kind of guest does what the sign says; and a year of evenings of the day.
+- **Drive the digger:** simulated drivers reach the door of every mine with three different ideas of what to buy first, and bring
+  its find home; what breaks what, the lamp, the crusher, water and gravel do as they should; and the mines of a year.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.
