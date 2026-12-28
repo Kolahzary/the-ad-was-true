@@ -99,6 +99,12 @@
       "seen": true,
       "best": { "a1": { "n": 1290, "run": [2, 0, 1, 0, 1441, 2400, 3801] } },
       "today": { "day": 20815, "stars": 2, "row": 3 }
+    },
+    "sand": {
+      "done": { "m1": 3, "m2": 1 },
+      "best": { "m1": 51, "m2": 12 },
+      "seen": true,
+      "today": { "day": 20815, "stars": 2, "row": 3 }
     }
   },
   "keys": {
@@ -124,7 +130,8 @@
     "whole-cakes-only": "cakes",
     "the-plague-doctor": "doctor",
     "something-is-wrong": "wrong",
-    "fins-or-shoes": "fins"
+    "fins-or-shoes": "fins",
+    "under-the-sand": "sand"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -149,6 +156,7 @@
     "cks": "4 of 108 stars",
     "plg": "5 of 12 stars",
     "wrg": "6 of 108 stars",
-    "fos": "5 of 72 stars"
+    "fos": "5 of 72 stars",
+    "snd": "4 of 30 stars"
   }
 }

@@ -35,6 +35,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/the-plague-doctor.jpg" width="150" alt=""> | [The plague doctor](games/the-plague-doctor) | Look at the sick, find the page in the book, brew two herbs, and keep the rats out of the houses. Four towns and any number of strange ones |
 | <img src="site/pictures/something-is-wrong.jpg" width="150" alt=""> | [Something is wrong here](games/something-is-wrong) | One thing in the room can't be. No clock: look until you see it. Then three at a time, a whole house that has to agree, and rooms in which perhaps nothing is wrong |
 | <img src="site/pictures/fins-or-shoes.jpg" width="150" alt=""> | [Fins or shoes?](games/fins-or-shoes) | A race through rivers, cliffs and ice. Pack three of five things and change at the right moment. 24 tracks and a new one every morning, against others who run the same race every time |
+| <img src="site/pictures/under-the-sand.jpg" width="150" alt=""> | [Under the sand](games/under-the-sand) | Run over the sand and dig out saws, trunks and people. Give everybody a job, and find the last one before the storm. Ten places and a new one every morning |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
@@ -242,6 +243,8 @@ Bugs and ideas for later are in the issues.
   the mistakes that were put in, nothing in a normal room, and every mistake must be big enough for a finger.
 - **Fins or shoes?:** simulated runners try every bag on every track. Good hands win everywhere, very good ones with more than
   one bag wherever there is a choice, slow thumbs always get to the end, and a run that was kept runs exactly the same way again.
+- **Under the sand:** simulated players find everybody in all ten places and on 30 days before the storm. From the third
+  place on nobody can do it alone, and somebody who thinks ahead is quicker than somebody who gives everybody one job.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.
