@@ -146,6 +146,74 @@
       #say:empty {
         display: none;
       }
+      [hidden] {
+        display: none !important;
+      }
+      .do {
+        display: block;
+        width: 100%;
+        min-height: 56px;
+        padding: 8px 16px;
+        border: 4px solid var(--ink);
+        border-radius: 20px;
+        background: var(--ink);
+        color: #fff;
+        font-size: 19px;
+        font-weight: 800;
+        text-align: center;
+      }
+      .do.quiet {
+        background: var(--paper);
+        color: var(--ink);
+      }
+      .do:focus-visible {
+        outline-offset: 3px;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        height: 84px;
+        margin: 0 0 12px;
+        padding: 10px 14px;
+        border: 4px solid var(--ink);
+        border-radius: 20px;
+        background: #fff;
+        color: inherit;
+        font:
+          600 16px/1.3 ui-monospace,
+          monospace;
+        resize: none;
+        overflow-wrap: anywhere;
+      }
+      textarea::placeholder {
+        color: #6b5a80;
+        font-family: "Baloo 2", system-ui, sans-serif;
+      }
+      #ask {
+        padding: 14px 16px 16px;
+      }
+      #ask > * {
+        display: block;
+        min-height: 0;
+        border: 0;
+        padding: 0;
+      }
+      #askD {
+        white-space: pre-line;
+      }
+      #ask .two {
+        display: flex;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      #ask .do {
+        flex: 1;
+        border: 4px solid var(--ink);
+        padding: 6px 10px;
+      }
+      .part {
+        margin-top: 28px;
+      }
       .back {
         display: inline-flex;
         align-items: center;
@@ -163,25 +231,60 @@
   <body>
     <main>
       <h1>Settings</h1>
-      <div class="box">
-        <label
-          ><span
-            ><b>Update automatically</b
-            ><small>Gets new games and levels when you are online. About 1 MB each time.</small></span
-          ><input type="checkbox" role="switch" id="auto"
-        /></label>
+      <div id="versions" hidden>
+        <div class="box">
+          <label
+            ><span
+              ><b>Update automatically</b
+              ><small>Gets new games and levels when you are online. About 1 MB each time.</small></span
+            ><input type="checkbox" role="switch" id="auto"
+          /></label>
+        </div>
+        <h2>Version</h2>
+        <p>
+          Every version works offline. Picking one turns automatic updates off. Progress from a newer version may not
+          show in an older one.
+        </p>
+        <div class="box" id="list"></div>
       </div>
-      <h2>Version</h2>
+      <h2>Move your progress</h2>
       <p>
-        Every version works offline. Picking one turns automatic updates off. Progress from a newer version may not show
-        in an older one.
+        Your stars and levels stay on this device. To take them to another phone, or from the website to the app, copy
+        them here as a code and load the code there.
       </p>
-      <div class="box" id="list"></div>
+      <button class="do" id="copy">Copy my progress</button>
+      <textarea id="mine" class="part" aria-label="Your code" readonly hidden></textarea>
+      <div class="part">
+        <textarea
+          id="code"
+          aria-label="A code from another device"
+          placeholder="Paste a code from another device"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        ></textarea>
+        <button class="do quiet" id="load">Load this code</button>
+      </div>
+      <div
+        class="box part"
+        id="ask"
+        role="alertdialog"
+        aria-labelledby="askT"
+        aria-describedby="askD"
+        tabindex="-1"
+        hidden
+      >
+        <b id="askT"></b>
+        <span id="askD"></span>
+        <div class="two"><button class="do quiet" id="no">Cancel</button><button class="do" id="yes"></button></div>
+      </div>
+      <button class="do quiet part" id="undo" hidden>Undo loading</button>
       <p id="say" role="status"></p>
       <a class="back" href="index.html">Back to the games</a>
     </main>
     <script src="lib/between.js"></script>
     <script>
+      /*PROGRESS*/
       /* these addresses are answered by the app itself, see Versions.java */
       const $ = (id) => document.getElementById(id),
         ask = (what, v = "") => fetch(`app/${what}?v=${encodeURIComponent(v)}`).then((r) => r.json());
@@ -249,14 +352,95 @@
       };
       $("auto").onchange = (e) =>
         act("auto", e.target.checked ? "1" : "0", e.target.checked ? "Looking for a newer version" : "");
-      ask("state")
-        .then((s) => {
-          draw(s, "Looking for versions");
-          return ask("refresh");
-        })
-        .then((s) => {
-          if (!busy) draw(s);
-        });
+      /* ---------- progress as a code ---------- */
+      let found = null,
+        before = null;
+      const tell = (t) => {
+          $("say").textContent = t;
+        },
+        /* a code and an answer to it belong together */
+        settle = () => {
+          found = null;
+          $("ask").hidden = true;
+        };
+      const able = () => {
+        if (window.CompressionStream && window.DecompressionStream) return true;
+        tell("This browser is too old for this. Update it first.");
+        return false;
+      };
+      $("copy").onclick = async () => {
+        if (!able()) return;
+        const saves = collect(localStorage);
+        if (describe(saves) === "nothing yet") return tell("There is no progress to copy yet.");
+        const box = $("mine");
+        /* the code is shown too: not every browser lets a page copy */
+        const code = await pack(saves);
+        box.value = code;
+        box.hidden = false;
+        box.select();
+        let done = false;
+        try {
+          await navigator.clipboard.writeText(code);
+          done = true;
+        } catch {
+          done = document.execCommand("copy");
+        }
+        tell(done ? "Copied. Send it to yourself and load it on the other device." : "Copy the text in the box.");
+      };
+      $("code").oninput = settle;
+      $("load").onclick = async () => {
+        settle();
+        if (!able()) return;
+        try {
+          found = await unpack($("code").value);
+        } catch (e) {
+          return tell(e.message);
+        }
+        tell("");
+        const here = describe(collect(localStorage)),
+          some = here !== "nothing yet";
+        $("askT").textContent = some ? "Replace the progress on this device?" : "Load this progress?";
+        $("askD").textContent =
+          `In the code${found.at ? ` (${day(found.at)})` : ""}: ${describe(found.saves)}.` +
+          (some ? `\nOn this device: ${here}.\nWhat is on this device will be gone.` : "");
+        $("yes").textContent = some ? "Replace" : "Load";
+        $("ask").hidden = false;
+        $("ask").scrollIntoView({ block: "center" });
+        $("ask").focus();
+      };
+      $("no").onclick = () => {
+        settle();
+        tell("Nothing was changed.");
+      };
+      $("yes").onclick = () => {
+        try {
+          before = replace(localStorage, found.saves);
+        } catch {
+          settle();
+          return tell("This device could not save it. Nothing was changed.");
+        }
+        settle();
+        $("code").value = "";
+        $("undo").hidden = false;
+        tell("Loaded. Every game knows it from now on.");
+      };
+      $("undo").onclick = () => {
+        replace(localStorage, before);
+        $("undo").hidden = true;
+        tell("Your earlier progress is back.");
+      };
+      /* only the app has versions to choose from */
+      if (location.host === "appassets.androidplatform.net") {
+        $("versions").hidden = false;
+        ask("state")
+          .then((s) => {
+            draw(s, "Looking for versions");
+            return ask("refresh");
+          })
+          .then((s) => {
+            if (!busy) draw(s);
+          });
+      }
     </script>
   </body>
 </html>

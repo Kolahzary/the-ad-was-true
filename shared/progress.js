@@ -1,0 +1,134 @@
+// Everything somebody has saved as one piece of text, and back. The settings page has it built in, because in the app that page
+// also has to work next to an older version of the games. No page needed.
+// The text: ADTRUE1- and a dot, between them { at, saves } as JSON, packed with deflate (which also notices damage) and written in base64.
+
+/** What a save may look like. It comes from outside, so a game must never get something it can't open. */
+const num = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e12,
+  text = (v) => typeof v === "string" && v.length < 100 && !/[<>"`]/.test(v),
+  yes = (v) => typeof v === "boolean",
+  plain = (v) => !!v && typeof v === "object" && !Array.isArray(v),
+  each = (f) => (v) => plain(v) && Object.entries(v).every(([k, x]) => text(k) && f(x)),
+  list = (f) => (v) => Array.isArray(v) && v.length < 1000 && v.every(f),
+  /* what is missing is fine, the games fill it in. What nobody knows here comes from a newer version: harmless is enough */
+  like = (parts, needed) => (v) =>
+    plain(v) &&
+    needed.every((k) => k in v) &&
+    Object.entries(v).every(([k, x]) => (Object.hasOwn(parts, k) ? parts[k](x) : text(k) && harmless(x))),
+  harmless = (v, deep = 0) =>
+    v === null ||
+    num(v) ||
+    yes(v) ||
+    text(v) ||
+    (deep < 4 && (Array.isArray(v) ? list : each)((x) => harmless(x, deep + 1))(v));
+const stars = { done: each(num), tries: each(num), known: list(text), seen: yes },
+  tower = (v) =>
+    v === null ||
+    (Array.isArray(v) && ["ketchup", "popcorn", "slushie", "mustard"].includes(v[0]) && [1, 2, 3, 4, 5].includes(v[1]));
+const SHAPES = {
+  army: like({ lv: (v) => num(v) && v >= 1, perks: each(num), best: num, tries: num }, ["lv"]),
+  pullpin: like({ ...stars, last: text }, ["done"]),
+  numtower: like({ ...stars, day: text, dayStars: num }, ["done"]),
+  holdpath: like({ stars: each(num), tries: each(num), map: num }, ["stars"]),
+  savedog: like({ ...stars, day: like({ n: num, stars: num, run: num }, ["n", "stars", "run"]) }, ["done"]),
+  saveking: like(stars, ["done"]),
+  freezetown: like({ ...stars, night: num }, ["done"]),
+  kingwall: like(stars, ["done"]),
+  picnicRun: like(
+    {
+      ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),
+      ...Object.fromEntries(["endless", "started", "upgraded", "merged"].map((k) => [k, yes])),
+      perks: each(num),
+      tw: (v) => list(tower)(v) && v.length === 11,
+    },
+    ["wave", "coins", "lost", "soda", "perks", "tw"],
+  ),
+  picnicBest: num,
+  lastGame: like({ game: (v) => /^[a-z-]{1,40}$/.test(v), at: text }, ["game"]),
+  news: like({ note: num, games: list(text) }, []),
+};
+/* the sound switch belongs to the phone, not to the progress */
+const SOUND = /mute$/i;
+const good = (key, value) => {
+  try {
+    return (
+      typeof value === "string" &&
+      /^[a-zA-Z]{2,30}$/.test(key) &&
+      !SOUND.test(key) &&
+      (Object.hasOwn(SHAPES, key) ? SHAPES[key] : harmless)(JSON.parse(value))
+    );
+  } catch {
+    return false;
+  }
+};
+
+/** What is saved in here, without the sound switch. What can't be read is left out. */
+export const collect = (store) => Object.fromEntries(Object.entries({ ...store }).filter(([k, v]) => good(k, v)));
+
+const through = async (bytes, pipe) =>
+  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(pipe)).arrayBuffer());
+
+export const pack = async (saves, at = new Date()) => {
+  const raw = new TextEncoder().encode(JSON.stringify({ at: at.toISOString().slice(0, 10), saves })),
+    small = await through(raw, new CompressionStream("deflate"));
+  return `ADTRUE1-${btoa(String.fromCharCode(...small))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "")}.`;
+};
+
+/** { at, saves }, or an error whose message is for the player. */
+export const unpack = async (code) => {
+  const t = code.replace(/\s+/g, ""),
+    [, version, body, end] = t.match(/ADTRUE(\d+)-([\w-]*)(\.?)/) ?? [];
+  if (!t) throw new Error("Paste a code first.");
+  if (!version) throw new Error("That is not a progress code. They start with ADTRUE.");
+  if (version !== "1") throw new Error("This code comes from a newer version. Update first, then load it.");
+  if (!end) throw new Error("The end of the code is missing. Copy all of it, up to the dot.");
+  let data;
+  try {
+    const small = Uint8Array.from(atob(body.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+    data = JSON.parse(new TextDecoder().decode(await through(small, new DecompressionStream("deflate"))));
+  } catch {
+    throw new Error("This code is damaged. Copy it again.");
+  }
+  if (!plain(data?.saves) || !text(data.at) || !Object.entries(data.saves).every(([k, v]) => good(k, v)))
+    throw new Error("There is something in this code that the games can't read. Nothing was changed.");
+  return data;
+};
+
+/** Puts these saves in place of the ones that are here. All or nothing. */
+export const replace = (store, saves) => {
+  const before = collect(store),
+    set = (all) => {
+      for (const k of Object.keys(SHAPES)) store.removeItem(k);
+      for (const [k, v] of Object.entries(all)) store.setItem(k, v);
+    };
+  try {
+    set(saves);
+  } catch (e) {
+    set(before);
+    throw e;
+  }
+  return before;
+};
+
+/** In a few words. */
+export const describe = (saves) => {
+  const read = (k) => JSON.parse(saves[k] ?? "null"),
+    sum = Object.keys(saves).reduce((n, k) => {
+      const s = read(k);
+      return n + Object.values(s?.done ?? (k === "holdpath" ? s.stars : {})).reduce((a, b) => a + b, 0);
+    }, 0),
+    lv = read("army")?.lv,
+    wave = read("picnicRun")?.wave,
+    best = read("picnicBest");
+  return (
+    [
+      sum && `${sum} ${sum === 1 ? "star" : "stars"}`,
+      lv > 1 && `level ${lv} in Army and gates`,
+      wave ? `wave ${wave} in Picnic Panic` : best ? `${best} slices saved in Picnic Panic` : "",
+    ]
+      .filter(Boolean)
+      .join(", ") || "nothing yet"
+  );
+};

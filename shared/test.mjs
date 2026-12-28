@@ -106,6 +106,91 @@ for (const g of GAMES) {
   );
 }
 
+/* ---------- progress as a code ---------- */
+{
+  const { collect, describe, pack, replace, unpack } = await import("./progress.js"),
+    old = JSON.parse(read("shared/saves.json")),
+    all = Object.fromEntries(
+      Object.entries(old.saves).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]),
+    ),
+    /* storage as a browser has it */
+    storage = (s, room = Infinity) => {
+      const set = (k, v) => {
+        if (Object.keys(s).length >= room && !(k in s)) throw new Error("full");
+        s[k] = v;
+      };
+      return Object.defineProperties(s, {
+        setItem: { value: set },
+        removeItem: { value: (k) => delete s[k] },
+      });
+    },
+    silent = (s) => Object.fromEntries(Object.entries(s).filter(([k]) => !/mute$/i.test(k)));
+  const saves = collect(storage({ ...all })),
+    code = await pack(saves);
+  ok(JSON.stringify(saves) === JSON.stringify(silent(all)), "the code leaves something out", Object.keys(saves));
+  for (const g of GAMES) ok(old.keys[g] in saves, g, "is not in the code");
+  ok(/^ADTRUE1-[\w-]+\.$/.test(code), "the code looks like", code);
+  /* sent through a chat, it may come back with words around it and broken into lines */
+  for (const c of [code, `My games: ${code} bye`, code.replace(/(.{40})/g, "$1\n")])
+    ok(JSON.stringify((await unpack(c)).saves) === JSON.stringify(saves), "came back different");
+  ok(describe(saves) === "43 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
+  ok(describe({}) === "nothing yet", "nothing is", describe({}));
+
+  const says = async (c) =>
+    unpack(c).then(
+      () => "fine",
+      (e) => e.message,
+    );
+  const wrong = async (c, part) => ok((await says(c)).includes(part), "a wrong code gives", await says(c), "not", part);
+  await wrong("", "Paste");
+  await wrong("hello", "not a progress code");
+  await wrong(code.slice(0, -20), "end of the code");
+  await wrong(code.replace("ADTRUE1", "ADTRUE2"), "newer version");
+  for (const i of [20, 100, code.length - 5]) {
+    const c = code[i] === "x" ? "y" : "x";
+    await wrong(code.slice(0, i) + c + code.slice(i + 1), "damaged");
+  }
+  /* whole, but made by hand: nothing a game could trip over gets in */
+  for (const [k, v] of [
+    ["army", "{"],
+    ["army", '"x"'],
+    ["army", '{"lv":"6"}'],
+    ["army", '{"lv":-1}'],
+    ["savedog", '{"done":{"a":"3"}}'],
+    ["savedog", '{"done":{},"day":7}'],
+    ["saveking", '{"done":{},"known":{}}'],
+    ["pullpin", '{"done":{},"last":"<img src=x>"}'],
+    ["picnicRun", '{"wave":3}'],
+    ["picnicRun", all.picnicRun.replace("popcorn", "cheese")],
+    ["lastGame", '{"game":"../../x"}'],
+    ["mute", "1"],
+    ["a b", "1"],
+    ["dig", '{"x":"<b>"}'],
+  ])
+    await wrong(await pack({ [k]: v }), "can't read");
+  /* a game that this version does not have yet */
+  ok((await says(await pack({ digfish: '{"done":{"a":3}}' }))) === "fine", "refuses a newer game");
+
+  const mine = storage({ army: '{"lv":2}', kingwall: '{"done":{"greens":1}}', mute: "0", other: "x" }),
+    before = JSON.stringify(mine),
+    was = replace(mine, { army: '{"lv":9}' });
+  ok(JSON.stringify(mine) === '{"mute":"0","other":"x","army":"{\\"lv\\":9}"}', "loading leaves", JSON.stringify(mine));
+  replace(mine, was);
+  ok(
+    JSON.stringify(Object.entries(mine).sort()) === JSON.stringify(Object.entries(JSON.parse(before)).sort()),
+    "undo gives",
+    JSON.stringify(mine),
+  );
+  const full = storage({ army: '{"lv":2}' }, 3);
+  let failed = false;
+  try {
+    replace(full, saves);
+  } catch {
+    failed = true;
+  }
+  ok(failed && full.army === '{"lv":2}', "a full storage loses what was there", JSON.stringify(full));
+}
+
 /* ---------- carry on with the game played last ---------- */
 for (const g of GAMES) ok(all(g).includes("between.played("), g, "does not say that a level starts");
 {

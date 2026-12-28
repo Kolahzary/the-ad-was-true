@@ -73,7 +73,7 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
   this and a list of all releases from 1.6 on, so keep old releases on GitHub. Without internet everything keeps working.
   Changes to the app itself (`tools/android/src`) still need a normal install. If new games need such a change, raise `shell` in
   the manifest and in `Versions.java`: older apps then leave that release alone and say why. The code is `Versions.java` and
-  `assets/settings.html`.
+  `site/settings.html`: the app always shows its own copy of that page, also next to an older version of the games.
 - **Saving across versions:** players can go back a version, so a game must be able to open saves from a newer one.
 - **What is new:** a new tile is marked "New" by itself, for everyone who has been here before, until they open the game.
 - **Sizes:** text at least 14 px and buttons at least 44 px, also at 360x640. The app follows the phone's own text size up to
@@ -82,6 +82,9 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
 - **Back button:** the app calls `goBack()`. It returns `true` if the game used it (paused, or went to its own menu),
   otherwise the app goes to the start page, and from there out.
 - **Saving:** games save in `localStorage`, all under one address, so each needs its own key names.
+- **Moving progress:** Settings turns everything saved into a code, and back (`shared/progress.js`). A new game's save has to be
+  described there under `SHAPES`: what a code brings is checked before a game sees it. Android's own backup is on for the app
+  too, but nobody has tried to restore from it yet.
 - **Camera cutout:** keep buttons below `env(safe-area-inset-top)`.
 - **Signing:** `pnpm app` uses the local Android test key, fine for trying it out. Releases use another key, see below. An app
   signed with one key can't update an app signed with another: "Moving a phone to the release key" below is the way around

@@ -1,7 +1,14 @@
 // Starts a fresh dist/: shared files, licences, start page and its pictures. The games add themselves after this.
-import { cpSync, readFileSync } from "node:fs";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DIST, ROOT, lib, put } from "./lib.mjs";
 lib();
 for (const d of ["pictures", "previews"]) cpSync(join(ROOT, "site", d), join(DIST, d), { recursive: true });
+/* the app shows its own copy of the settings next to any version of the games, so what they need is in the page */
+writeFileSync(
+  join(DIST, "settings.html"),
+  readFileSync(join(ROOT, "site/settings.html"), "utf8").replace("/*PROGRESS*/", () =>
+    readFileSync(join(ROOT, "shared/progress.js"), "utf8").replace(/^export /gm, ""),
+  ),
+);
 put("", readFileSync(join(ROOT, "site/index.html"), "utf8"));

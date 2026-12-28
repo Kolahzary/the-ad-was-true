@@ -19,7 +19,7 @@ rm -rf "$W"; mkdir -p "$W/classes" "$W/gen"
 # the app has no use for the pictures under shared links
 cp -R "$ROOT/dist" "$W/dist"; rm -rf "$W/dist/previews"
 "$T/aapt2" compile --dir res -o "$W/res.zip"
-"$T/aapt2" link -o "$W/base.apk" -I "$J" --manifest AndroidManifest.xml -A "$W/dist" -A assets --java "$W/gen" "$W/res.zip"
+"$T/aapt2" link -o "$W/base.apk" -I "$J" --manifest AndroidManifest.xml -A "$W/dist" --java "$W/gen" "$W/res.zip"
 javac -nowarn -Xlint:-deprecation -source 11 -target 11 -classpath "$J" -d "$W/classes" $(find src "$W/gen" -name '*.java')
 "$T/d8" --release --min-api 26 --lib "$J" --output "$W" $(find "$W/classes" -name '*.class')
 (cd "$W" && zip -q base.apk classes.dex)

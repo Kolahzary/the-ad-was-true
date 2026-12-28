@@ -252,6 +252,42 @@ const again = (game) => async (page, check, look) => {
     );
 };
 
+/** Take the progress along as a code: copy it, start with nothing, load it, change your mind. */
+const move = async (page, check, look) => {
+  const now = () => page.evaluate(() => JSON.stringify(Object.entries({ ...localStorage }).sort())),
+    says = () => page.locator("#say").textContent();
+  const before = await now();
+  await page.click("#copy");
+  await page.waitForFunction(() => document.getElementById("say").textContent);
+  const code = await page.inputValue("#mine");
+  await page.evaluate(() => {
+    localStorage.army = '{"lv":2}';
+    delete localStorage.kingwall;
+  });
+  const little = await now();
+  await page.fill("#code", code.slice(0, 60));
+  await page.click("#load");
+  await page.waitForFunction(() => document.getElementById("say").textContent.includes("missing"));
+  check((await now()) === little, "half a code changed something");
+  await page.fill("#code", code);
+  await page.click("#load");
+  await page.waitForSelector("#ask:visible");
+  await look("replace");
+  check((await now()) === little, "replaced the progress before asking");
+  await page.click("#no");
+  check((await now()) === little, "replaced the progress after a no");
+  await page.click("#load");
+  await page.click("#yes");
+  check((await now()) === before, "the code brought back", await now(), "not", before, await says());
+  await page.click("#undo");
+  check((await now()) === little, "undo gave", await now());
+  await page.evaluate((c) => {
+    document.getElementById("code").value = c;
+  }, code);
+  await page.click("#load");
+  await page.click("#yes");
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -281,6 +317,11 @@ for (const size of SIZES) {
               ),
               "a picture is broken",
             );
+            await page.click("#settings");
+            await page.waitForSelector("#copy");
+            await look("settings");
+            if (name === "start again") await move(page, check, look);
+            await page.click(".back");
             await page.click("footer a[href='credits.html']");
             await page.waitForSelector("details");
             await look("credits");
