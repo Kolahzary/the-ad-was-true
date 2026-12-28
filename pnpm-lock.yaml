@@ -128,6 +128,12 @@ importers:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/something-is-wrong:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/spell-your-way-out:
     devDependencies:
       esbuild:

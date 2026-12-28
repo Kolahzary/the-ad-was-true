@@ -87,6 +87,12 @@
       "seen": true,
       "strange": { "won": 1, "n": 2 },
       "game": { "town": "harbour", "n": 0, "did": ["look 25 0", "give 25 13", "dawn", "close 5", "pick 3", "evening"] }
+    },
+    "wrong": {
+      "done": { "a1": 3, "a2": 2, "d1": 1 },
+      "seen": true,
+      "today": { "day": 20815, "stars": 2, "row": 3 },
+      "night": 7
     }
   },
   "keys": {
@@ -110,7 +116,8 @@
     "the-winter-clearing": "glade",
     "the-little-hotel": "hotel",
     "whole-cakes-only": "cakes",
-    "the-plague-doctor": "doctor"
+    "the-plague-doctor": "doctor",
+    "something-is-wrong": "wrong"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -133,6 +140,7 @@
     "gld": "3 of 12 stars",
     "htl": "5 of 21 stars",
     "cks": "4 of 108 stars",
-    "plg": "5 of 12 stars"
+    "plg": "5 of 12 stars",
+    "wrg": "6 of 108 stars"
   }
 }

@@ -1,0 +1,96 @@
+// Makes thousands of rooms. Rules that only look at the finished room must find exactly what was put in, and nothing in a normal one.
+const R = await import("./src/rooms.ts"),
+  V = await import("./src/levels.ts"),
+  T = await import("./src/things.ts");
+let bad = 0;
+const ok = (c, ...t) => {
+  if (c) return;
+  bad++;
+  if (bad < 20) console.log("FAIL", ...t);
+};
+const ids = (p) => p.wrong.map((w) => w.id).sort();
+/* a normal room has nothing wrong in it */
+let normal = 0;
+for (const k of Object.keys(R.PLANS))
+  for (let s = 1; s <= 400; s++, normal++) ok(R.make([k], [], s), "something is wrong in a normal room", k, s);
+for (let s = 1; s <= 200; s++, normal++)
+  ok(R.make(["living", "kitchen", "bedroom", "hall"], [], s), "something is wrong in a normal house", s);
+/* every mistake can happen somewhere, is found, is explained, and is big enough */
+const all = [...R.ALONE, ...R.TOGETHER],
+  met = new Set(),
+  look = (p, where) => {
+    for (const w of p.wrong) {
+      met.add(w.id);
+      ok(w.why.length > 20 && w.why.length < 125, "says too little or too much", w.id, w.why);
+      ok(/^[A-Z].*[.?]$/.test(w.why) && !/undefined|NaN/.test(w.why), "a strange reason", w.id, w.why);
+      ok(w.at.length > 0, "is nowhere", w.id, where);
+      for (const { room, box } of w.at) {
+        const [x, y, a, b] = box;
+        ok(room < p.rooms.length, "is in no room", w.id, where);
+        /* what counts is the part inside the picture; 1 is one point on a phone 360 wide */
+        const wide = Math.min(R.W, x + a) - Math.max(0, x),
+          high = Math.min(R.H, y + b) - Math.max(0, y);
+        ok(wide >= 43 && high >= 43, "too small for a finger", w.id, where, wide, high);
+      }
+    }
+  };
+for (const l of V.levels)
+  for (let again = 0; again < 12; again++) {
+    const p = V.pictureOf(l, again);
+    look(p, `${l.id} ${again}`);
+    if (!again) ok(ids(p).join() === [...l.wrongs].sort().join(), "not what the level says", l.id, ids(p));
+    else if (!l.open) ok(p.wrong.length === l.wrongs.length, "another number after three wrong taps", l.id, again);
+    ok(ids({ wrong: R.check(p.rooms) }).join() === ids(p).join(), "found something else", l.id);
+  }
+ok(!all.some((id) => !met.has(id)), "never happens", all.filter((id) => !met.has(id)).join());
+/* losing a room changes it */
+for (const l of V.levels.filter((q) => !q.open)) {
+  const now = [0, 1, 2, 3, 4, 5].map((a) => ids(V.pictureOf(l, a)).join());
+  ok(new Set(now).size > 2, "always the same mistake", l.id, now.join(" / "));
+}
+/* in the last chapter it really may be nothing, and it really may be something */
+const last = V.chapters[3].levels.map((l) => V.pictureOf(l).wrong.length);
+ok(
+  last.filter((n) => !n).length >= 3 && last.filter((n) => n).length >= 3,
+  "the last chapter can be guessed",
+  last.join(),
+);
+/* the shadow, the clocks and the cats are fair: a rule for two things needs both to be seen */
+for (const l of V.levels)
+  for (const w of V.pictureOf(l).wrong)
+    if (w.id === "clocks") {
+      const n = V.pictureOf(l).rooms.flatMap((r) =>
+        r.things.filter((t) => ["clock", "pendulum", "alarm"].includes(t.k)),
+      );
+      ok(n.length > 1, "one clock can't be wrong", l.id);
+    }
+/* no text about a thing that has no name */
+for (const [k, q] of Object.entries(T.KINDS)) ok(q.name, "has no name", k);
+/* the day and the night */
+const days = new Set();
+for (let d = 20800; d < 21100; d++) {
+  const { pic } = V.todayOf(d * 10);
+  ok(pic.wrong.length === 4 && pic.rooms.length === 2, "today is odd", d);
+  look(pic, `day ${d}`);
+  days.add(ids(pic).join());
+  if (d < 20820) ok(ids(V.todayOf(d * 10).pic).join() === ids(pic).join(), "not the same for everyone", d);
+}
+ok(days.size > 280, "days repeat", days.size);
+const many = [0, 0, 0, 0];
+for (let s = 1; s <= 40; s++)
+  for (let n = 0; n < 20; n++) {
+    const p = V.nightOf(s, n);
+    look(p, `night ${s} ${n}`);
+    many[p.wrong.length]++;
+  }
+ok(
+  many.every((n) => n > 40),
+  "the night can be guessed",
+  many.join(),
+);
+console.log(
+  bad
+    ? `${bad} failures`
+    : `all good: ${normal} normal rooms with nothing wrong, ${all.length} kinds of mistakes, each found by its rule, ${V.levels.length} levels`,
+);
+process.exit(bad ? 1 : 0);
