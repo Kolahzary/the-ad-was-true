@@ -351,11 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="9" hidden>
+      <aside id="note" data-note="10" hidden>
         <p>
-          <strong>New:</strong> eight games, Escape the zombies, Keep them warm, The last train, Spell your way out, The
-          bus that grows, One week at the court, Slide the glass and The winter clearing, and 100 more levels for Save
-          the dog.
+          <strong>New:</strong> nine games, from Escape the zombies to The winter clearing and The little hotel, and 100
+          more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -595,6 +594,20 @@
               <b id="gld"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="the-little-hotel/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/the-little-hotel.jpg"
+                alt="A small hotel at night with its front off: a porter in red with an armful of towels, a trumpet player next door, and a guest asleep upstairs"
+              />
+            </div>
+            <div class="txt">
+              <h2>The little hotel</h2>
+              <p>One night, one porter, two hands. Towels, tea, a trumpet and a flood, until everybody sleeps.</p>
+              <b id="htl"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -659,6 +672,7 @@
         );
         set("gls", sum(read("bar")) ? `${sum(read("bar"))} of 90 stars` : "");
         set("gld", sum(read("glade")) ? `${sum(read("glade"))} of 12 stars` : "");
+        set("htl", sum(read("hotel")) ? `${sum(read("hotel"))} of 21 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

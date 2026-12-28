@@ -72,6 +72,14 @@
           "boos": 0
         }
       }
+    },
+    "hotel": {
+      "done": { "mon": 3, "tue": 2 },
+      "best": { "mon": 22, "tue": 41 },
+      "builds": ["sofa"],
+      "know": ["desk", "towel"],
+      "seen": true,
+      "long": 7
     }
   },
   "keys": {
@@ -92,7 +100,8 @@
     "the-bus-that-grows": "bus",
     "one-week-at-the-court": "court",
     "slide-the-glass": "bar",
-    "the-winter-clearing": "glade"
+    "the-winter-clearing": "glade",
+    "the-little-hotel": "hotel"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -112,6 +121,7 @@
     "van": "5 of 60 stars",
     "end": "2 of 9 ends",
     "gls": "5 of 90 stars",
-    "gld": "3 of 12 stars"
+    "gld": "3 of 12 stars",
+    "htl": "5 of 21 stars"
   }
 }

@@ -64,6 +64,7 @@ const SHAPES = {
   court: like({ ...stars, look: each(num), week }, ["done"]),
   bar: like({ ...stars, best: num }, ["done"]),
   glade: like({ ...stars, best: each(num), day: clearing }, ["done"]),
+  hotel: like({ ...stars, best: each(num), builds: list(text), know: list(text), long: num }, ["done"]),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),
