@@ -1,9 +1,8 @@
 // The game on screen: controls, sound, messages, the fake ad and the menus.
 import { DT, INFO, MAPS, Sim, type Event, type Site, type Unit } from "./sim";
 import * as W from "./world";
-import { hiss, midi, mute, once, rest, snd, tone, tune, wake } from "./sound";
-const $ = (id: string) => document.getElementById(id)!,
-  clamp = W.clamp;
+import { hiss, mute, muted, once, snd, tone, tune, wake } from "./sound";
+import { $, clamp, fonts, keep, saved } from "../../../shared/kit";
 let g: Sim,
   mode: "load" | "ad" | "menu" | "play" | "pause" | "end" = "load",
   acc = 0,
@@ -15,19 +14,12 @@ let g: Sim,
   news = { s: "", t: 0, bad: false },
   heldCoins = 0,
   learnt = 0;
-let save: { stars: Record<string, number>; tries: Record<string, number>; map: number } = {
+const save: { stars: Record<string, number>; tries: Record<string, number>; map: number } = saved("holdpath", {
   stars: {},
   tries: {},
   map: 0,
-};
-try {
-  save = { ...save, ...JSON.parse(localStorage.holdpath || "{}") };
-} catch {}
-const store = () => {
-  try {
-    localStorage.holdpath = JSON.stringify(save);
-  } catch {}
-};
+});
+const store = () => keep("holdpath", JSON.stringify(save));
 const open = (m: number) => m === 0 || (save.stars[MAPS[m - 1].id] ?? 0) > 0,
   total = () => MAPS.reduce((a, m) => a + (save.stars[m.id] ?? 0), 0);
 
@@ -238,7 +230,7 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (k === "m") {
-    setSound(!snd.muted);
+    setSound(!muted());
     return;
   }
   if (k.startsWith("arrow")) e.preventDefault();
@@ -356,7 +348,7 @@ const setSound = (m: boolean) => {
     const b = document.getElementById("sound");
     if (b) b.textContent = m ? "Sound is off" : "Sound is on";
   },
-  soundB = () => `<button class="go alt" id="sound">Sound is ${snd.muted ? "off" : "on"}</button>`;
+  soundB = () => `<button class="go alt" id="sound">Sound is ${muted() ? "off" : "on"}</button>`;
 const picture = (i: number) => {
   const t = MAPS[i].theme,
     L = MAPS[i].line,
@@ -375,7 +367,7 @@ const menu = () => {
   W.load(g);
   card(
     `<h1>Hold the path</h1><p>${n ? `${n} of ${MAPS.length * 3} stars` : "You know this ad. This time you can pick up the coins."}</p><button class="go" id="go">${n ? `Play ${MAPS[go].name}` : "Play it for real"}</button><div class="maps">${MAPS.map((m, i) => `<button data-m="${i}" ${open(i) ? "" : "disabled"}>${picture(i)}<b>${m.name}</b><em aria-label="${save.stars[m.id] ?? 0} of 3 stars">${[0, 1, 2].map((k) => star(k < (save.stars[m.id] ?? 0))).join("")}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div><button id="watch">Watch the fake ad again</button>`,
-    { go: () => play(go), sound: () => setSound(!snd.muted), watch: ad },
+    { go: () => play(go), sound: () => setSound(!muted()), watch: ad },
   );
   document.querySelectorAll<HTMLElement>("[data-m]").forEach(
     (b) =>
@@ -412,7 +404,7 @@ const pause = () => {
   snd.playing = false;
   card(
     `<h2>Paused</h2><p>${MAPS[g.map].name}, fort ${Math.min(g.front + 1, g.forts.length)} of ${g.forts.length}</p><button class="go" id="on">Keep going</button><div class="two"><button class="go alt" id="re">Start over</button><button class="go alt" id="maps">All maps</button></div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div>`,
-    { on: resume, re: () => play(g.map), maps: menu, sound: () => setSound(!snd.muted) },
+    { on: resume, re: () => play(g.map), maps: menu, sound: () => setSound(!muted()) },
   );
 };
 const resume = () => {
@@ -553,7 +545,6 @@ const frame = (now: number) => {
   hud(dt);
 };
 document.addEventListener("visibilitychange", () => {
-  rest(document.hidden);
   if (document.hidden) pause();
 });
 (window as any).goBack = () => {
@@ -596,10 +587,7 @@ const start = async () => {
     card(`<h2>Sorry</h2><p>${s}</p>`, {});
   };
   if (!(window as any).THREE) return sorry("The 3D library could not be loaded. Check your connection and reload.");
-  await Promise.race([
-    Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load("800 16px Nunito")]).catch(() => {}),
-    new Promise((r) => setTimeout(r, 1500)),
-  ]);
+  await fonts('40px "Lilita One"', "800 16px Nunito");
   try {
     W.init($("gl") as HTMLCanvasElement);
   } catch (e) {

@@ -61,7 +61,8 @@ export const makeSound = (music: Music) => {
       return;
     }
     try {
-      AC = new AudioContext();
+      /* the second name is for iPhones before 2021 */
+      AC = new (window.AudioContext ?? (window as any).webkitAudioContext)() as AudioContext;
       out = AC.createGain();
       out.gain.value = muted ? 0 : 0.5;
       const k = AC.createDynamicsCompressor();
@@ -299,11 +300,11 @@ export const chaptersOf = <L extends { id: string }>(
   }));
 
 /* ---------- start: fonts first (at most 1.5 s), then a tick per frame ---------- */
-export const fonts = () =>
+export const fonts = (...faces: string[]) =>
   Promise.race([
-    Promise.all([document.fonts.load("20px 'Luckiest Guy'"), document.fonts.load("800 16px 'Baloo 2'")]).catch(
-      () => {},
-    ),
+    Promise.all(
+      (faces.length ? faces : ["20px 'Luckiest Guy'", "800 16px 'Baloo 2'"]).map((f) => document.fonts.load(f)),
+    ).catch(() => {}),
     new Promise((r) => setTimeout(r, 1500)),
   ]);
 export const frames = (tick: (dt: number) => void) => {
