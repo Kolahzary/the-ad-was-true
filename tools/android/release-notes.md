@@ -2,8 +2,11 @@ Small games that really play like the misleading mobile game ads, all in one And
 Number tower, Hold the path, Save the dog, Save the king, Freezing town, King on the wall and Dig to the fish. Plus Picnic Panic, which is
 not from an ad: we made it up.
 
-**New in 1.7:** King on the wall, tower defence in three lanes with 15 levels. Save the dog has 25 new levels, now 55, with
-wind, seesaws, honey and dogs that walk home by themselves, and a new page every day.
+**New in 1.8:** Dig to the fish, a tenth game with 15 levels of digging: water has to reach the fish before the lava does.
+Every menu and pause card has an All games button, and the start page offers to carry on where you stopped. One sound switch
+for all games, larger text, and a code in Settings that takes your progress to another phone. Freezing town is fairer in
+its second chapter, and Picnic Panic no longer lets you win by tapping anywhere.
+Version 1.7 gets the new games by itself. For the progress code and for text that follows your phone's text size, install this version over it.
 
 **Works offline.** Everything is inside the app. No ads, no tracking. It goes online for one thing: when there is a new
 version here, it gets the new games by itself. You can switch that off, or pick an older version, in Settings.
