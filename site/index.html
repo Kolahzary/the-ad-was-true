@@ -351,8 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="2" hidden>
-        <p><strong>New:</strong> Escape the zombies, a game of 30 floors, and 100 more levels for Save the dog.</p>
+      <aside id="note" data-note="3" hidden>
+        <p>
+          <strong>New:</strong> two games, Escape the zombies and Keep them warm, and 100 more levels for Save the dog.
+        </p>
         <button id="noted">OK</button>
       </aside>
       <p class="intro">
@@ -493,6 +495,20 @@
               <b id="dead"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="keep-them-warm/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/keep-them-warm.jpg"
+                alt="A shivering family in a snowed-in house looks at the last plank and a stove"
+              />
+            </div>
+            <div class="txt">
+              <h2>Keep them warm</h2>
+              <p>A broken window, one plank, one blanket, and a long night ahead.</p>
+              <b id="cozy"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -547,6 +563,7 @@
         set("wall", sum(read("kingwall")) ? `${sum(read("kingwall"))} of 45 stars` : "");
         set("fish", sum(read("digfish")) ? `${sum(read("digfish"))} of 45 stars` : "");
         set("dead", sum(read("zombies")) ? `${sum(read("zombies"))} of 90 stars` : "");
+        set("cozy", sum(read("warm")) ? `${sum(read("warm"))} of 90 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

@@ -1,0 +1,228 @@
+// Every hole, fire and cover does what the cards in the game say, every night can be won, and no night is won by luck.
+// node test.mjs          everything
+// node test.mjs table    how the simulated players do each night, for balancing
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chapters, levels } from "./src/levels.ts";
+import * as P from "./src/players.ts";
+import * as R from "./src/rules.ts";
+process.chdir(import.meta.dirname);
+
+/* ---------- the rules ---------- */
+const house = (room, sky, items = {}, low) => ({ rooms: low ? [room, low] : [room], sky, items }),
+  put = (item, at, room = 0) => ({ do: "put", item, at, room }),
+  take = (at, room = 0) => ({ do: "take", at, room }),
+  shut = (at, room = 0) => ({ do: "shut", at, room }),
+  move = (room) => ({ do: "move", room }),
+  wait = { do: "wait" },
+  play = (l, ...way) => {
+    const s = R.after(l, R.start(l), way);
+    assert(s, `can't do ${JSON.stringify(way)}`);
+    return s;
+  },
+  warm = (l, ...way) => play(l, ...way).rooms.map((r) => r.warm),
+  cant = (l, act, ...way) => assert.equal(R.step(l, play(l, ...way), act), null, `could do ${JSON.stringify(act)}`),
+  same = assert.deepEqual;
+const who = "mkg";
+/* the night and the holes */
+same(warm(house({ who, warm: 9 }, "...f"), wait), [8]);
+same(warm(house({ who, warm: 9 }, "f..."), wait), [7]);
+for (const [sky, left, right] of [
+  [".", 7, 7],
+  ["l", 6, 7],
+  ["r", 7, 6],
+  ["L", 5, 7],
+  ["R", 7, 5],
+  ["s", 7, 7],
+  ["f", 6, 6],
+]) {
+  same(warm(house({ left: "w", who, warm: 9 }, sky + "."), wait), [left], `left ${sky}`);
+  same(warm(house({ right: "w", who, warm: 9 }, sky + "."), wait), [right], `right ${sky}`);
+}
+same(warm(house({ roof: true, who, warm: 9 }, "s."), wait), [5]);
+same(warm(house({ roof: true, who, warm: 9 }, "L."), wait), [7]);
+/* what closes them */
+same(warm(house({ left: "w", who, warm: 9 }, "L.", { plank: 1 }), put("plank", "left")), [8]);
+same(warm(house({ left: "w", who, warm: 9 }, "l.", { blanket: 1 }), put("blanket", "left")), [8]);
+{
+  const l = house({ left: "w", who, warm: 9 }, "L.", { blanket: 1 }),
+    s = play(l, put("blanket", "left"));
+  same([s.rooms[0].warm, s.items.blanket], [5, 1], "a storm takes the blanket down");
+  const q = house({ roof: true, who, warm: 9 }, "s.", { blanket: 1, pot: 1 });
+  same(play(q, put("blanket", "roof")).items.blanket, 1, "snow brings it down from the roof");
+  same(warm(q, put("pot", "roof")), [8], "the pot catches the snow");
+  same(play(q, put("pot", "roof")).items.tea, 1);
+  same(warm({ ...q, sky: ".." }, put("pot", "roof")), [7], "no snow, no help");
+}
+/* fire */
+const cold = { who, warm: 5, stove: true },
+  fuel = { log: 1, plank: 1, chair: 1, match: 1 };
+same(warm(house(cold, "......", fuel), put("log", "stove"), wait, wait, wait), [10], "a log burns for three hours");
+same(warm(house(cold, "......", fuel), put("plank", "stove"), wait, wait), [8]);
+same(warm(house(cold, "......", fuel), put("chair", "stove"), wait), [6]);
+same(play(house(cold, "...", fuel), put("chair", "stove")).items.match, undefined, "that took the match");
+cant(house(cold, ".....", fuel), put("log", "stove"), put("chair", "stove"), wait);
+cant(house(cold, "...", { log: 1 }), put("log", "stove"));
+cant(house(cold, "...", { log: 1, match: 1 }), put("match", "stove"));
+{
+  const l = house({ ...cold, left: "w", right: "w" }, "l..", { log: 1, match: 2 }),
+    s = play(l, put("log", "stove"));
+  same([s.rooms[0].warm, s.rooms[0].lit, s.rooms[0].fuel], [1, false, 3], "wind in the room blows the fire out");
+  assert(R.step(l, s, put("match", "stove")).rooms[0].lit, "a second match lights the rest");
+  assert(play({ ...l, sky: "s.." }, put("log", "stove")).rooms[0].lit, "an open window alone does not");
+}
+same(warm(house({ ...cold, warm: 11 }, "...", fuel), put("log", "stove")), [R.TOP], "no warmer than that");
+/* tea */
+{
+  const l = house({ ...cold, roof: true }, "s...", { pot: 1, log: 1, match: 1 });
+  same(warm(l, put("pot", "roof"), put("log", "stove"), put("tea", "stove")), [9]);
+  same(play(l, put("pot", "roof"), put("log", "stove"), put("tea", "stove")).items.pot, 1, "the pot can be used again");
+  cant(l, put("tea", "stove"), put("pot", "roof"));
+}
+/* doors */
+{
+  const l = house({ right: "d", who, warm: 9 }, "R..", { chair: 1, log: 1, plank: 1, table: 1, blanket: 1 });
+  same(warm(l, wait), [5], "a storm pushes the door open");
+  same(warm(l, wait, shut("right")), [4]);
+  same(warm(l, wait, wait), [3]);
+  for (const i of ["chair", "log", "plank", "table"]) same(warm(l, put(i, "right")), [8], i);
+  cant(l, put("blanket", "right"));
+  assert(R.fits(l, play(l, wait), "blanket", 0, "right"), "an open door is a hole");
+  const w = house({ left: "w", who, warm: 9 }, "..", { chair: 1, log: 1, table: 1 });
+  cant(w, put("chair", "left"));
+  cant(w, put("log", "left"));
+  same(warm(w, put("table", "left")), [8]);
+}
+/* taking down, chopping, wrapping */
+{
+  const l = house({ left: "w", axe: true, who, warm: 3 }, "......", { plank: 1, table: 1, blanket: 1 });
+  same(play(l, put("plank", "left"), take("left")).items.plank, 1);
+  cant(l, put("table", "left"), put("plank", "left"));
+  cant(l, take("left"));
+  same(play(l, put("table", "axe")).items, { plank: 3, blanket: 1 });
+  same(play(l, wait, wait).frozen, 0, "at 0° they leave");
+  const s = play(l, put("blanket", "people"), wait);
+  same([s.rooms[0].warm, s.frozen], [-1, -1], "a blanket carries them below zero");
+  same(play(l, put("blanket", "people"), wait, wait).frozen, 0, "but only to -3°");
+  same(play(l, put("blanket", "people"), take("people")).frozen, 0);
+}
+/* two rooms */
+{
+  const l = house(
+    { who: "g", warm: 4 },
+    "......",
+    { log: 1, match: 1, plank: 1, blanket: 1 },
+    { who: "mk", warm: 4, stove: true },
+  );
+  same(warm(l, wait), [3, 3]);
+  same(warm(l, put("log", "stove", 1)), [4, 5], "warm air goes up");
+  same(warm(l, put("plank", "hatch", 1), put("log", "stove", 1)), [2, 5], "but not through a closed hatch");
+  const s = play(l, move(0));
+  same([s.rooms[0].who, s.rooms[1].who.length], ["", 3]);
+  cant(l, move(0), put("plank", "hatch", 1));
+  cant(l, put("plank", "hatch", 0));
+  const cellar = house({ warm: 1 }, "....", {}, { who, warm: 9 });
+  same(play(cellar, wait, wait).frozen, -1, "an empty room may freeze");
+  const both = play(l, put("blanket", "people", 0), move(0));
+  assert(both.rooms[1].wrapped, "the blanket comes along");
+}
+/* the search finds the best end: compared with trying everything in small houses */
+{
+  const d = P.dice(3);
+  for (let i = 0; i < 60; i++) {
+    const n = (k) => Math.floor(d() * k),
+      l = house(
+        { left: ".w"[n(2)], right: ".wd"[n(3)], roof: !n(2), stove: true, axe: !n(2), who, warm: 3 + n(5) },
+        Array.from({ length: 5 }, () => ".lrsLRf"[n(7)]).join(""),
+        Object.fromEntries(["plank", "log", "blanket", "pot", "table", "match"].filter(() => n(2)).map((k) => [k, 1])),
+      );
+    let best = -99;
+    const all = (s) => {
+      if (s.done) {
+        if (R.won(s)) best = Math.max(best, R.coldest(s));
+        return;
+      }
+      for (const a of R.choices(l, s)) all(R.step(l, s, a));
+    };
+    all(R.start(l));
+    const { way } = R.solve(l, R.start(l));
+    assert.equal(way ? R.coldest(R.after(l, R.start(l), way)) : -99, best, `not the best end: ${JSON.stringify(l)}`);
+  }
+}
+
+/* ---------- the nights ---------- */
+const table = process.argv[2] === "table";
+let bad = 0;
+const ok = (yes, ...say) => {
+  if (yes) return;
+  bad++;
+  console.log("BAD", ...say);
+};
+ok(chapters.length === 6 && chapters.every((c) => c.levels.length === 5), "not six chapters of five nights");
+ok(new Set(levels.map((l) => l.id)).size === levels.length, "two nights with the same id");
+const cards = [...readFileSync("src/main.ts", "utf8").matchAll(/^ {2}(\w+): \[\s*\(q\)/gm)].map((m) => m[1]),
+  known = new Set();
+/** What a player has to know to read a night. */
+const needs = (l) => {
+  const all = ["night"],
+    any = (f) => l.rooms.some(f);
+  if (any((r) => r.left === "w" || r.right === "w")) all.push("window");
+  if (any((r) => r.stove)) all.push("stove");
+  if (/[lr]/.test(l.sky)) all.push("wind");
+  if (/[LR]/.test(l.sky)) all.push("storm");
+  if (l.sky.includes("f")) all.push("frost");
+  if (any((r) => r.roof)) all.push("roof");
+  if (any((r) => r.axe)) all.push("axe");
+  if (any((r) => /[do]/.test((r.left ?? "") + (r.right ?? "")))) all.push("door");
+  if (l.items.blanket) all.push("blanket");
+  if (l.items.pot) all.push("pot");
+  if (l.rooms.length > 1) all.push("two", "hatch");
+  return all;
+};
+for (const [n, l] of levels.entries()) {
+  for (const k of l.fresh ?? []) {
+    ok(cards.includes(k), l.id, "explains", k, "but there is no card for it");
+    ok(!known.has(k), l.id, "explains", k, "again");
+    known.add(k);
+  }
+  for (const k of needs(l)) ok(known.has(k), l.id, "shows", k, "before it was explained");
+  ok((l.fresh ?? []).length <= 2, l.id, "explains too much at once");
+  ok(l.rooms.length < 3 && l.sky.length >= 4 && l.sky.length <= 9, l.id, "does not fit on the screen");
+  ok(Object.keys(l.items).length <= 7, l.id, "has too many things for the shelf");
+  ok(l.rooms.map((r) => r.who ?? "").join("").length === 3, l.id, "somebody is missing");
+  const { way, seen } = R.solve(l, R.start(l));
+  if (!way) {
+    ok(false, l.id, "can't be done");
+    continue;
+  }
+  const best = R.coldest(R.after(l, R.start(l), way));
+  ok(best === l.stars[1], l.id, "three stars take", l.stars[1], "but", best, "is the most");
+  ok(l.stars[0] >= 1 && l.stars[0] < l.stars[1], l.id, "has strange stars", l.stars);
+  ok(seen < 40000, l.id, "takes too long to think about:", seen);
+  /* nothing on the shelf is there for show */
+  for (const i of Object.keys(l.items)) {
+    const less = { ...l, items: { ...l.items, [i]: l.items[i] - 1 } },
+      q = R.solve(less, R.start(less)).way;
+    ok(!q || R.coldest(R.after(less, R.start(less), q)) < best, l.id, "does not need every", i);
+  }
+  const w = P.wanders(l, 300),
+    [one, two] = [1, 2].map((deep) => {
+      const s = P.hurries(l, deep);
+      return R.won(s) ? R.coldest(s) : -1;
+    });
+  /* a night that shows something new may be easy */
+  const first = !!l.fresh;
+  ok(w <= (n < 2 ? 0.65 : first ? 0.5 : 0.05), l.id, "is won by trying anything:", w);
+  if (n > 2) ok(two < best, l.id, "takes no thinking ahead");
+  if (!first) ok(one < l.stars[0], l.id, "is too easy for this late:", one);
+  if (table)
+    console.log(
+      `${Math.floor(n / 5) + 1}-${(n % 5) + 1} ${l.id.padEnd(14)} ${l.sky.padEnd(9)} best ${String(best).padStart(2)}°, two stars ${l.stars[0]}°, anything ${String(Math.round(w * 100)).padStart(2)}%, next hour only ${one < 0 ? "too cold" : one + "°"}, two hours ${two < 0 ? "too cold" : two + "°"}, houses ${seen}`,
+    );
+}
+ok(cards.length === known.size, "cards that no night shows:", cards.filter((k) => !known.has(k)).join());
+if (bad) {
+  console.log(`keep-them-warm: ${bad} things are wrong`);
+  process.exit(1);
+}
+console.log(`keep-them-warm: all ${levels.length} nights can be won, and none of them by luck`);

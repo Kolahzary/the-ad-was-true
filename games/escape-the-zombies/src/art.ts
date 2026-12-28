@@ -1,4 +1,4 @@
-// All drawing by hand, on a canvas. One square of the floor is 60 wide. Nothing here knows the rules.
+// Everything that is drawn, in code, on a canvas. One square of the floor is 60 wide. Nothing here knows the rules.
 import type { Item } from "./rules";
 export const Q = 60,
   HIGH = 13;

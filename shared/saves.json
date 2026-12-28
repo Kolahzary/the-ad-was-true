@@ -38,7 +38,8 @@
     },
     "picnicBest": "7",
     "digfish": { "done": { "first-dig": 3, "around-the-rock": 2 }, "known": ["lava"], "seen": true },
-    "zombies": { "done": { "first": 3, "second": 1 }, "known": ["zombie", "key"], "seen": true }
+    "zombies": { "done": { "first": 3, "second": 1 }, "known": ["zombie", "key"], "seen": true },
+    "warm": { "done": { "first": 3, "second": 2 }, "known": ["night", "window"], "seen": true }
   },
   "keys": {
     "army-and-gates": "army",
@@ -51,7 +52,8 @@
     "king-on-the-wall": "kingwall",
     "picnic-panic": "picnicRun",
     "dig-to-the-fish": "digfish",
-    "escape-the-zombies": "zombies"
+    "escape-the-zombies": "zombies",
+    "keep-them-warm": "warm"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -64,6 +66,7 @@
     "wall": "8 of 45 stars",
     "picnic": "Wave 5 is waiting",
     "fish": "5 of 45 stars",
-    "dead": "4 of 90 stars"
+    "dead": "4 of 90 stars",
+    "cozy": "5 of 90 stars"
   }
 }

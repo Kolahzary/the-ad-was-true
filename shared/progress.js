@@ -35,6 +35,7 @@ const SHAPES = {
   kingwall: like(stars, ["done"]),
   digfish: like(stars, ["done"]),
   zombies: like(stars, ["done"]),
+  warm: like(stars, ["done"]),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),
