@@ -138,6 +138,34 @@ for (const t of [tracks[3], tracks[9], tracks[14], tracks[23]]) {
 }
 for (const s of [null, "", "x", [], [9], [3, 0, 1], [1, 7, 0], [2, 0, 1, 0, -4], [2, 0, 1, 0, 1.5], { a: 1 }])
   ok(Q.read(s) === null, "reads nonsense", JSON.stringify(s));
+/* the lesson on the first track stops time until the right thing is tapped: whatever somebody has in the hand, and whenever they changed, that tap must help */
+{
+  const t = tracks[0];
+  let stops = 0;
+  for (const first of t.bag)
+    for (const [a, b] of [
+      ["fins", "shoes"],
+      ["shoes", "fins"],
+    ])
+      for (let i = 0; i < 700; i += 10)
+        for (const gap of [5, 60, 300]) {
+          const q = Q.newRace(t, t.bag);
+          Q.choose(q, first);
+          let stuck = false;
+          while (q.me.seg < 3 && q.now < 3000 && !stuck) {
+            if (q.now === i) Q.take(q, a);
+            if (q.now === i + gap) Q.take(q, b);
+            Q.forward(q);
+            const want = Q.lesson(q);
+            if (!want) continue;
+            stops++;
+            Q.take(q, want);
+            stuck = Q.lesson(q) !== "";
+          }
+          ok(!stuck && q.me.seg === 3, "stuck in the lesson: starts with", first, a, "after", i, b, "after", i + gap);
+        }
+  ok(stops > 500, "the lesson never stops anybody", stops);
+}
 /* a new track every day */
 const seen = new Set();
 for (let d = 20815; d < 20845; d++) {

@@ -8,6 +8,7 @@ import {
   hands,
   layOut,
   newRunner,
+  onStripes,
   progress,
   step,
   tap,
@@ -116,6 +117,13 @@ export const forward = (q: Race): Event => {
   if (q.me.tool === "fins" && was !== "fins") slap(q);
   q.now++;
   return e;
+};
+/** On the very first track time stands still at the first two edges: what has to be tapped now, or "" if nothing has to,
+ * because it is chosen already or in the hand since before the stripes. */
+export const lesson = (q: Race): Tool | "" => {
+  if (q.me.seg > 1 || !onStripes(q.segs, q.me)) return "";
+  const t = best(q.segs[q.segs[q.me.seg].next].k, q.bag);
+  return t === (q.me.next ?? q.me.tool) ? "" : t;
 };
 /** 1, 2 or 3. */
 export const place = (q: Race) => {
