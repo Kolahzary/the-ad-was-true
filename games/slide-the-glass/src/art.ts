@@ -214,8 +214,22 @@ export const guest = (g: G, who: number, q: Guest, feel: Feel, t: number, reach 
   oval(g, hx, hy, 3.6);
   done(g, skin, 1.1);
 };
+/** What they will want after this one, in a bubble next to the head: whoever plans ahead has to see it. */
+export const later = (g: G, q: Guest, kinds: number[]) => {
+  const out = q.side === "l" ? -1 : q.side === "r" ? 1 : 0,
+    n = Math.min(kinds.length, 3),
+    x = q.x + out * 17 + (out ? 0 : 22),
+    y = -q.y - (out ? 37 : 30);
+  for (const [dx, dy, r] of out ? [[0, 12, 1.5]] : [[-11, 3, 1.5]]) {
+    oval(g, x + dx, y + dy, r);
+    done(g, "#fff", 0.9);
+  }
+  box(g, x - 8, y - 9, 16 + (n - 1) * 13, 18, 8);
+  done(g, "#fff", 1.2);
+  kinds.slice(0, n).forEach((k, i) => drink(g, k, x + i * 13, y + 4.5, 0, 1, 4.6));
+};
 /** The beer mat in front of a guest, with what should stand on it. */
-export const mat = (g: G, q: Guest, k: number, t: number, more: number, waits = -1) => {
+export const mat = (g: G, q: Guest, k: number, t: number, waits = -1) => {
   const h = handOf(q),
     r = 13.5;
   oval(g, h.x, -h.y, r);
@@ -240,11 +254,6 @@ export const mat = (g: G, q: Guest, k: number, t: number, more: number, waits = 
     g.stroke();
   }
   if (k) ghost(g, k, h.x, -h.y + 5, 0.8, 7);
-  /* a dot for everybody who comes after */
-  for (let i = 0; i < Math.min(more, 5); i++) {
-    oval(g, h.x + (i - (Math.min(more, 5) - 1) / 2) * 4, -h.y + r + 1, 1.4);
-    done(g, C.gold, 0.7);
-  }
 };
 
 /* ---------- the cat ---------- */

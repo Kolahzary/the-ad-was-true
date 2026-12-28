@@ -1,7 +1,7 @@
 // Simulated players in every bar, and the rules one by one.
 import { chapters, levels } from "./src/bars.ts";
 import { evening } from "./src/evening.ts";
-import { careful, dice, play, think } from "./src/hands.ts";
+import { careful, dice, orders, play, straightAt, think } from "./src/hands.ts";
 import * as R from "./src/rules.ts";
 let bad = 0;
 const ok = (c, ...t) => {
@@ -152,6 +152,32 @@ const n = levels.length * RUNS;
 ok(all / n > 0.85, "a careful hand fails too often", all, "of", n);
 ok(three / n > 0.4 && three / n < 0.98, "three stars are too rare or too cheap", three, "of", n);
 
+/* ---------- always straight at a guest, without a look at the glass: no way through the later bars ---------- */
+const GAMES = 20,
+  /* of 20 games with the best order of guests: how many may serve everybody, how many may get three stars */
+  most = { 3: [14, 5], 4: [10, 3], 5: [10, 2], 6: [10, 2] },
+  /* the bar that shows the cat for the first time */
+  first = ["cat"];
+let lazy = 0,
+  lazyBars = 0;
+for (const [c, { levels: bars }] of chapters.entries())
+  for (const b of bars) {
+    if (!most[c + 1] || first.includes(b.id)) continue;
+    let won = 0,
+      stars = 0;
+    for (const order of orders(b.guests.length))
+      for (const direct of [false, true]) {
+        const r = dice(order.join("").length * 7 + order[0] * 3 + 11),
+          got = Array.from({ length: GAMES }, () => R.starsFor(b, straightAt(b, order, direct, r)));
+        won = Math.max(won, got.filter((n) => n).length);
+        stars = Math.max(stars, got.filter((n) => n === 3).length);
+      }
+    const [w, s] = most[c + 1];
+    ok(won <= w && stars <= s, b.id, "is won by pushing straight at a guest", won, "of", GAMES, "three stars", stars);
+    lazy += won;
+    lazyBars++;
+  }
+
 /* ---------- the long evening ---------- */
 let good = 0,
   blind = 0;
@@ -175,5 +201,5 @@ for (let i = 1; i < 4; i++) {
 ok(good > blind * 3 && good > 40, "a careful hand isn't better in the long evening", good, blind);
 if (bad) process.exit(1);
 console.log(
-  `slide-the-glass ok: ${levels.length} bars, a careful hand serves everybody in ${Math.round((all / n) * 100)}% (three stars ${Math.round((three / n) * 100)}%), long evening ${Math.round(good / 3)} guests, blind ${Math.round(blind / 3)}`,
+  `slide-the-glass ok: ${levels.length} bars, a careful hand serves everybody in ${Math.round((all / n) * 100)}% (three stars ${Math.round((three / n) * 100)}%), always straight at a guest ${Math.round((lazy / lazyBars / GAMES) * 100)}% from chapter 3 on, long evening ${Math.round(good / 3)} guests, blind ${Math.round(blind / 3)}`,
 );

@@ -259,7 +259,8 @@ Bugs and ideas for later are in the issues.
 - **One week at the court:** walks through every way a week can go. Each end can be reached, every choice that matters has a
   clue before it, and whoever chooses blindly nearly never gets to the chair next to the throne.
 - **Slide the glass:** simulated players with a slightly shaky hand play every bar. One who thinks about the next push serves
-  everybody nearly always, one who just pushes nearly never does, and the same push always slides the same way.
+  everybody nearly always, one who just pushes nearly never does, one who always pushes straight at a guest rarely gets through
+  the bars from chapter 3 on, and the same push always slides the same way.
 - **The winter clearing:** simulated players walk, chop, sell and pay their way through every map. Every order of paying gets
   there in the end, a good one is clearly faster, and no bear can stop anybody for good.
   On the six later maps a calm one with a plan gets three stars, one who pays for the cheapest or the nearest sign does not.

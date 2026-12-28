@@ -1,5 +1,5 @@
 // Simulated players. One thinks about what a push will do and has a slightly shaky hand, one just pushes.
-import { R, copy, handOf, push, settle, wantOf } from "./rules.ts";
+import { R, begin, copy, handOf, leanOf, line, push, settle, wantOf } from "./rules.ts";
 import type { Bar, State } from "./rules.ts";
 /** How good things stand for somebody who has to serve everybody. */
 export const worth = (b: Bar, s: State) => {
@@ -81,6 +81,57 @@ export const play = (b: Bar, start: State, h: Hand | null, rnd: () => number) =>
   }
   return { s, ways };
 };
+/** Remembered for each shape: every bar has a shape of its own. */
+const aims = new WeakMap<Bar["shape"], Map<string, [number, number]>>();
+/** The push that ends on this guest's mat when nothing else stands on the bar: the most exact one, or the most direct one. */
+const straight = (b: Bar, i: number, pushed: number, direct: boolean): [number, number] => {
+  if (!aims.has(b.shape)) aims.set(b.shape, new Map());
+  const known = aims.get(b.shape)!,
+    key = `${i} ${leanOf(b, pushed)} ${direct}`,
+    old = known.get(key);
+  if (old) return old;
+  const h = handOf(b.guests[i]),
+    ahead = Math.atan2(h.x - b.start.x, h.y - b.start.y),
+    empty = { ...begin(b), glasses: [], pushed },
+    free = { ...b, glasses: [] };
+  let least = 1e9,
+    way: [number, number] = [0, 0.5];
+  const look = (a0: number, a1: number, da: number, p0: number, p1: number, dp: number) => {
+    for (let a = a0; a <= a1; a += da)
+      for (let p = p0; p <= p1; p += dp) {
+        const l = line(free, empty, a, p),
+          q = l.pts[l.pts.length - 1],
+          d = Math.hypot(q.x - h.x, q.y - h.y),
+          bad = direct ? Math.max(d, 9) + Math.abs(a - ahead) * 20 : d;
+        if (!l.end && bad < least) [least, way] = [bad, [a, p]];
+      }
+  };
+  look(-1.3, 1.3, 0.08, 0.3, 1, 0.05);
+  const [a, p] = way;
+  look(a - 0.06, a + 0.06, 0.02, p - 0.04, Math.min(1, p + 0.04), 0.02);
+  known.set(key, way);
+  return way;
+};
+/** Always straight at the mat of the first guest in this order who still waits, whatever the glass is and whatever stands there. */
+export const straightAt = (b: Bar, order: number[], direct: boolean, rnd: () => number) => {
+  const s = begin(b);
+  while (!s.over) {
+    const [a, p] = straight(
+      b,
+      order.find((i) => wantOf(b, s, i))!,
+      s.pushed,
+      direct,
+    );
+    push(b, s, a + (rnd() - 0.5) * 0.06, p + (rnd() - 0.5) * 0.04);
+    settle(b, s);
+  }
+  return s;
+};
+/** Every order in which one can go through the guests. */
+export const orders = (n: number): number[][] =>
+  n < 2
+    ? [Array.from({ length: n }, (_, i) => i)]
+    : orders(n - 1).flatMap((o) => Array.from({ length: n }, (_, at) => [...o.slice(0, at), n - 1, ...o.slice(at)]));
 export const dice = (seed: number) => {
   let v = (seed | 0) + 0x6d2b79f5;
   return () => {

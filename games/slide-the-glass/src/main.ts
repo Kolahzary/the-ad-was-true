@@ -328,15 +328,7 @@ const draw = (dt: number) => {
   g.scale(K, K);
   bar.guests.forEach((q, i) => {
     const w = R.wantOf(bar, S, i);
-    if (w)
-      A.mat(
-        g,
-        q,
-        w,
-        time,
-        long() ? 0 : q.want.length - S.got[i] - 1,
-        q.wait ? clamp(R.patience(bar, S, i) / q.wait[S.got[i]], 0, 1) : -1,
-      );
+    if (w) A.mat(g, q, w, time, q.wait ? clamp(R.patience(bar, S, i) / q.wait[S.got[i]], 0, 1) : -1);
   });
   for (const q of trail) {
     q.t += dt;
@@ -376,6 +368,11 @@ const draw = (dt: number) => {
   aimLine();
   pulled();
   bar.guests.forEach((q, i) => q.side !== "t" && person(i));
+  if (!long())
+    bar.guests.forEach((q, i) => {
+      const next = q.want.slice(S.got[i] + 1);
+      if (next.length) A.later(g, q, next);
+    });
   for (const e of takes) {
     const q = bar.guests[e.guest],
       u = clamp(e.t * 2.4 - 0.25, 0, 1),
