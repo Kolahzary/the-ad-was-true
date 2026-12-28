@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Something is wrong in the tall grass</title>
+    <meta
+      name="description"
+      content="Something is wrong in the tall grass really plays like the creepy fake mobile ads for a cute old creature game. Walk home through the night, square by square. Four small creatures help you: one shines, one is heavy, one sings, one swims. Leave one behind and you are home sooner, but it comes back. Every night can be done with everybody home. No blood, no loud shocks. It opens with a parody ad that walks right into it."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&display=swap"
+    />
+    <style>
+      :root {
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        color-scheme: light;
+        --ink: #241a2e;
+        --gold: #ffc928;
+        --goldd: #d98a0b;
+        --cream: #fff3d6;
+        --soft: #b9c9c4;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: linear-gradient(#24405a, #14102a) fixed;
+        color: var(--ink);
+        font:
+          600 16px/1.35 "Baloo 2",
+          system-ui,
+          sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+      }
+      #cv {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        display: block;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        border: 0;
+        padding: 0;
+        background: none;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button:focus-visible {
+        outline: 4px solid #ff7a3d;
+        outline-offset: 2px;
+      }
+      h1,
+      h2 {
+        font-family: "Luckiest Guy", "Arial Black", sans-serif;
+        font-weight: 400;
+        margin: 0;
+        line-height: 1.05;
+        letter-spacing: 0.01em;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #hud {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: calc(6px + var(--sat));
+        max-width: 640px;
+        margin: auto;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        padding: 0 8px;
+        pointer-events: none;
+      }
+      #hud button,
+      #menu .snd {
+        pointer-events: auto;
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        background: var(--cream);
+        box-shadow: inset 0 -4px #d9c79d;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      #hud svg,
+      #menu .snd svg {
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 2.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #hud div {
+        flex: 1;
+        text-align: center;
+        line-height: 1.15;
+        color: var(--cream);
+      }
+      #hud b {
+        display: block;
+        font-size: 16px;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .snd .x {
+        display: none;
+      }
+      .snd.off .x {
+        display: block;
+      }
+      .snd.off .w {
+        display: none;
+      }
+      #hud i {
+        display: block;
+        font-style: normal;
+        font-size: 14px;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .flat #hud {
+        left: var(--left);
+        max-width: none;
+        margin: 0;
+      }
+      .flat #hud i {
+        white-space: normal;
+        line-height: 1.1;
+      }
+      #panel {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: var(--sab);
+        max-width: 560px;
+        margin: auto;
+        padding: 0 8px 8px;
+        display: grid;
+        gap: 6px;
+      }
+      .flat #panel {
+        left: var(--left);
+        right: 8px;
+        max-width: none;
+        margin: 0;
+        padding: 0 0 8px;
+      }
+      #box {
+        position: relative;
+        min-height: 66px;
+        padding: 7px 12px;
+        border: 3px solid var(--ink);
+        border-radius: 10px;
+        background: #fff8e8;
+        box-shadow:
+          inset 0 0 0 3px #fff8e8,
+          inset 0 0 0 5px #7bb079;
+        font-size: 15.5px;
+        font-weight: 800;
+        line-height: 1.2;
+      }
+      .flat #box {
+        min-height: 104px;
+        font-size: 17px;
+      }
+      #say {
+        margin: 0;
+      }
+      .off-screen {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      #tools {
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+      }
+      #with {
+        display: flex;
+        gap: 6px;
+        flex: 1;
+      }
+      #with button,
+      #tools > button {
+        height: 60px;
+        border-radius: 12px;
+        background: var(--cream);
+        box-shadow: inset 0 -4px #d9c79d;
+        font-weight: 800;
+      }
+      #with button {
+        flex: 1 1 0;
+        max-width: 132px;
+        display: grid;
+        grid-template-columns: 34px 1fr;
+        grid-template-rows: 1fr 1fr;
+        align-items: center;
+        text-align: left;
+        padding: 3px 4px 6px 5px;
+        line-height: 1;
+        column-gap: 4px;
+      }
+      #with img {
+        grid-row: 1/3;
+        width: 32px;
+        height: 32px;
+        image-rendering: pixelated;
+      }
+      #with b {
+        align-self: end;
+        font-size: 15px;
+      }
+      #with i {
+        align-self: start;
+        font-style: normal;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+      #with:has(> :nth-child(3)) button {
+        grid-template-columns: 1fr;
+        grid-template-rows: 32px 16px;
+        justify-items: center;
+        padding: 3px 2px 6px;
+      }
+      #with:has(> :nth-child(3)) img {
+        grid-row: 1;
+      }
+      #with:has(> :nth-child(3)) i {
+        display: none;
+      }
+      #with .on {
+        background: var(--gold);
+        box-shadow: inset 0 -4px var(--goldd);
+      }
+      #with .out {
+        background: #a8e6b8;
+        box-shadow: inset 0 -4px #4f9f6b;
+      }
+      #with .gone {
+        background: #6b6780;
+        box-shadow: none;
+        color: #fff;
+      }
+      #with .gone img {
+        filter: grayscale(1) brightness(0.5);
+      }
+      #tools > button {
+        width: 54px;
+        flex: none;
+        display: grid;
+        place-items: center;
+        align-content: center;
+        font-size: 14px;
+        line-height: 1;
+        padding-bottom: 3px;
+      }
+      #tools > button:disabled {
+        opacity: 0.45;
+      }
+      #tools svg {
+        width: 26px;
+        height: 26px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      @media (min-height: 760px) and (orientation: portrait) {
+        #box {
+          min-height: 84px;
+          font-size: 18px;
+          padding: 9px 15px;
+        }
+      }
+      @media (max-width: 349px) {
+        #tools > button {
+          width: 46px;
+        }
+        #with i {
+          display: none;
+        }
+      }
+      .go {
+        display: block;
+        width: 100%;
+        min-height: 58px;
+        border-radius: 18px;
+        background: var(--gold);
+        box-shadow: inset 0 -6px var(--goldd);
+        font:
+          400 23px/1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+        padding: 6px 0 8px;
+      }
+      #card {
+        position: fixed;
+        left: 50%;
+        top: calc(12px + var(--sat));
+        translate: -50% 0;
+        width: min(calc(100% - 24px), 400px);
+        max-height: calc(100% - 24px - var(--sat));
+        overflow: auto;
+        background: var(--cream);
+        border-radius: 26px;
+        padding: 20px 18px 18px;
+        text-align: center;
+        box-shadow:
+          inset 0 -7px #e3d1a5,
+          0 10px 40px rgba(10, 5, 30, 0.55);
+        animation: up 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+      #card.low {
+        top: auto;
+        bottom: calc(12px + var(--sab));
+      }
+      .flat #card.low {
+        top: auto;
+        left: auto;
+        right: 8px;
+        bottom: 8px;
+        translate: none;
+        width: min(380px, 48%);
+      }
+      .moon {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .moon img {
+        width: 48px;
+        height: 48px;
+        image-rendering: pixelated;
+      }
+      #card .gone {
+        filter: grayscale(1) brightness(0.35);
+        opacity: 0.75;
+      }
+      #card li img {
+        width: 24px;
+        height: 24px;
+        vertical-align: -7px;
+        margin-right: 6px;
+        image-rendering: pixelated;
+      }
+      @keyframes up {
+        from {
+          transform: translateY(-60px);
+          opacity: 0;
+        }
+      }
+      #card h2 {
+        font-size: 28px;
+      }
+      #card p {
+        margin: 8px 0 14px;
+        font-size: 16px;
+        text-wrap: balance;
+      }
+      #card ul {
+        margin: 8px 0 12px;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 5px;
+      }
+      #card li {
+        padding: 4px 8px;
+        border-radius: 10px;
+        background: #f1e1b8;
+        font-size: 15px;
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+      #card .two svg {
+        width: 18px;
+        height: 18px;
+        vertical-align: -3px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .two {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .two button {
+        flex: 1;
+        min-height: 46px;
+        padding: 0 4px 3px;
+        line-height: 1.1;
+        border-radius: 14px;
+        background: #eeddb2;
+        box-shadow: inset 0 -4px #d3bd86;
+        font-weight: 800;
+      }
+      .many {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 8px;
+      }
+      .many button {
+        grid-column: span 2;
+      }
+      .many button:nth-child(n + 4) {
+        grid-column: span 3;
+      }
+      .flat .many {
+        grid-template-columns: repeat(5, 1fr);
+      }
+      .flat .many button:nth-child(n) {
+        grid-column: auto;
+      }
+      .st {
+        display: flex;
+        justify-content: center;
+        gap: 1px;
+      }
+      .st svg {
+        width: 17px;
+        height: 17px;
+        fill: #cdb985;
+      }
+      .st svg.on {
+        fill: #ff9d0b;
+      }
+      .st.big {
+        margin-bottom: 6px;
+      }
+      .st.big svg {
+        width: 58px;
+        height: 58px;
+        stroke: var(--ink);
+        stroke-width: 1.6;
+        stroke-linejoin: round;
+      }
+      #ad {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        max-width: 640px;
+        margin: auto;
+      }
+      #ad p {
+        position: absolute;
+        left: 12px;
+        top: calc(12px + var(--sat));
+        margin: 0;
+        padding: 2px 10px;
+        border-radius: 8px;
+        background: var(--cream);
+        font-size: 15px;
+      }
+      #skip {
+        position: absolute;
+        right: 12px;
+        top: calc(6px + var(--sat));
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 14px;
+        background: rgba(20, 12, 45, 0.85);
+        color: #fff;
+        font-weight: 800;
+        pointer-events: auto;
+      }
+      #cap {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: calc(62px + var(--sat));
+        text-align: center;
+        font-size: clamp(28px, 8.5vw, 42px);
+        color: #fff;
+        -webkit-text-stroke: 9px #d3122f;
+        paint-order: stroke fill;
+        transform: rotate(-2deg);
+      }
+      #menu {
+        position: fixed;
+        inset: 0;
+        overflow: auto;
+        touch-action: pan-y;
+        color: #fff;
+      }
+      #menu > div {
+        max-width: 560px;
+        margin: auto;
+        padding: calc(26px + var(--sat)) 16px 40px;
+      }
+      #menu header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 44px;
+        gap: 4px 12px;
+        align-items: start;
+        margin-bottom: 18px;
+      }
+      #menu .all {
+        justify-self: start;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0 16px 3px 10px;
+        margin-bottom: 12px;
+        border-radius: 14px;
+        background: var(--cream);
+        box-shadow: inset 0 -4px #d9c79d;
+        color: var(--ink);
+        font-weight: 800;
+      }
+      #menu .all svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #menu .snd {
+        grid-area: 1/2;
+      }
+      #menu h1 {
+        grid-column: 1/-1;
+      }
+      #menu h1 {
+        font-size: clamp(38px, 11.5vw, 60px);
+        color: var(--gold);
+        line-height: 0.9;
+      }
+      #total {
+        margin: 4px 0 0;
+        font-size: 17px;
+        color: var(--soft);
+        grid-column: 1/-1;
+      }
+      #total b {
+        color: #fff;
+      }
+      #menu .go {
+        color: var(--ink);
+      }
+      section {
+        margin-top: 28px;
+      }
+      section h2 {
+        font-size: 23px;
+      }
+      section p {
+        margin: 3px 0 10px;
+        color: var(--soft);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .tiles button {
+        border-radius: 14px;
+        background: var(--cream);
+        color: var(--ink);
+        box-shadow: inset 0 -5px #d9c79d;
+        padding: 10px 0 13px;
+        text-align: center;
+      }
+      .tiles b {
+        display: block;
+        font:
+          400 21px/1.1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+      }
+      .tiles button {
+        min-height: 78px;
+      }
+      .tiles span {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        height: 34px;
+        align-items: center;
+      }
+      .tiles img {
+        width: 32px;
+        height: 32px;
+        image-rendering: pixelated;
+      }
+      .tiles img:nth-last-child(n + 3),
+      .tiles img:nth-last-child(n + 3) ~ img {
+        width: 24px;
+        height: 24px;
+        margin: 0 -2px;
+      }
+      .tiles img:nth-last-child(n + 4),
+      .tiles img:nth-last-child(n + 4) ~ img {
+        width: 20px;
+        height: 20px;
+        margin: 0 -2px;
+      }
+      .tiles .gone {
+        filter: grayscale(1) brightness(0.4);
+        opacity: 0.55;
+      }
+      .tiles .full {
+        background: var(--gold);
+        box-shadow: inset 0 -5px var(--goldd);
+      }
+      .tiles .half {
+        background: #c3b6e0;
+        box-shadow: inset 0 -5px #8d7bb8;
+      }
+      .tiles button:disabled {
+        background: #2a2a48;
+        color: #9aa0c0;
+        box-shadow: none;
+        cursor: default;
+      }
+      #out {
+        margin: 8px 0 0;
+        color: #ffb3a8;
+        font-weight: 800;
+      }
+      #watch {
+        min-height: 44px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        font-weight: 800;
+        margin-top: 18px;
+      }
+      .flat #card {
+        top: 8px;
+        max-height: calc(100% - 16px);
+        width: 560px;
+      }
+      .flat #card ul {
+        grid-template-columns: 1fr 1fr;
+      }
+      .flat #card ul:has(> :nth-child(5)) {
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 4px;
+      }
+      .flat #card ul:has(> :only-child) {
+        grid-template-columns: 1fr;
+      }
+      .flat #card {
+        padding: 10px 16px 12px;
+      }
+      .flat #card ul {
+        margin: 4px 0 6px;
+      }
+      .flat #card .go {
+        min-height: 48px;
+      }
+      .flat #card .two {
+        margin-top: 8px;
+      }
+      .flat .st.big svg {
+        width: 40px;
+        height: 40px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #card {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="cv"
+      aria-label="The wood at night. Tap where you want to go, or use the arrow keys. Numbers take a creature, Space waits, Z goes a step back."
+    ></canvas>
+    <div id="hud" hidden>
+      <button id="home" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+      <div><b id="name"></b><i id="sub"></i></div>
+      <button class="snd" aria-label="Turn sound off">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9h4l5-5v16l-5-5H4z" />
+          <path class="w" d="M17 9q3 3 0 6" />
+          <path class="x" d="m17 9 5 6m0-6-5 6" />
+        </svg>
+      </button>
+    </div>
+    <div id="panel" hidden>
+      <div id="box">
+        <p id="say" aria-hidden="true"></p>
+        <p id="full" class="off-screen" role="status"></p>
+      </div>
+      <div id="tools">
+        <div id="with"></div>
+        <button id="wait">
+          <svg viewBox="0 0 24 24">
+            <path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9" /></svg
+          >Wait
+        </button>
+        <button id="undo">
+          <svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3" /></svg>Back
+        </button>
+      </div>
+    </div>
+    <div id="ad" hidden>
+      <p>Ad (a fake one)</p>
+      <button id="skip">Skip ad</button>
+      <h2 id="cap"></h2>
+    </div>
+    <div id="card" role="dialog" hidden></div>
+    <div id="menu" hidden>
+      <div>
+        <header>
+          <button class="all" data-all>
+            <svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>All games
+          </button>
+          <h1>Something is wrong in the tall grass</h1>
+          <button class="snd" aria-label="Turn sound off">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9h4l5-5v16l-5-5H4z" />
+              <path class="w" d="M17 9q3 3 0 6" />
+              <path class="x" d="m17 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <p id="total"></p>
+        </header>
+        <button class="go" id="go">Play</button>
+        <p id="out"></p>
+        <div id="chapters"></div>
+        <button id="watch">Watch the fake ad again</button>
+      </div>
+    </div>
+    <script src="../../shared/between.js"></script>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>

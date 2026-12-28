@@ -351,10 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="16" hidden>
+      <aside id="note" data-note="23" hidden>
         <p>
-          <strong>New:</strong> fifteen games, from Escape the zombies to Evolution run, and 100 more levels for Save
-          the dog.
+          <strong>New:</strong> twenty-two games, from Escape the zombies to The secret of the old house and Evolution
+          run, and 100 more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -679,6 +679,104 @@
           ></a>
         </li>
         <li>
+          <a class="game" href="everything-fits/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/everything-fits.jpg"
+                alt="A flat seen from above: two purple bedrooms, a kitchen and a bath fit together, and the pink room for the baby is just being put in"
+              />
+            </div>
+            <div class="txt">
+              <h2>Everything fits in this flat</h2>
+              <p>A house, a pile of rooms, and not one square may stay free. Then somebody moves in.</p>
+              <b id="fit"></b></div
+          ></a>
+        </li>
+        <li>
+          <a class="game" href="in-the-tall-grass/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/in-the-tall-grass.jpg"
+                alt="An old pixel game at night: a child with a red cap and a shining snail in the tall grass, and a tall dark figure behind the trees"
+              />
+            </div>
+            <div class="txt">
+              <h2>Something is wrong in the tall grass</h2>
+              <p>Four small friends, a wood at night, and somebody tall. Bring everybody home. Everybody.</p>
+              <b id="grs"></b></div
+          ></a>
+        </li>
+        <li>
+          <a class="game" href="the-mending-shop/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/the-mending-shop.jpg"
+                alt="A blue plate and a cup with strawberries, mended with gold, a coloured window and a wheel on a wooden table"
+              />
+            </div>
+            <div class="txt">
+              <h2>The mending shop</h2>
+              <p>Cups, windows, little machines. Whatever is broken in the village ends up on your table.</p>
+              <b id="mnd"></b></div
+          ></a>
+        </li>
+        <li>
+          <a class="game" href="three-tools/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/three-tools.jpg"
+                alt="A house from the side with a fire, a burst pipe, a sleeping dog and a butler. Below it a bucket, a wrench and a blanket"
+              />
+            </div>
+            <div class="txt">
+              <h2>Three tools, one house</h2>
+              <p>Fire upstairs, water below. Which tool first?</p>
+              <b id="hse"></b></div
+          ></a>
+        </li>
+        <li>
+          <a class="game" href="the-sushi-belt/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/the-sushi-belt.jpg"
+                alt="A round sushi belt with guests, an octopus as the cook and plates with sushi"
+              />
+            </div>
+            <div class="txt">
+              <h2>The sushi belt</h2>
+              <p>Which plate next? The polite one waits, the cat doesn't.</p>
+              <b id="bel"></b></div
+          ></a>
+        </li>
+        <li>
+          <a class="game" href="drive-the-digger/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/drive-the-digger.jpg"
+                alt="A yellow digger from above, with gold and gems on its bed, in a mine full of gold"
+              />
+            </div>
+            <div class="txt">
+              <h2>Drive the digger</h2>
+              <p>Hold and drag. What you dig up pays for a better digger.</p>
+              <b id="dgr"></b></div
+          ></a>
+        </li>
+        <li>
+          <a class="game" href="the-old-house/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/the-old-house.jpg"
+                alt="A family in front of a little attic door. Light shines through the keyhole"
+              />
+            </div>
+            <div class="txt">
+              <h2>The secret of the old house</h2>
+              <p>Eight rooms, an odd family, and one answer each.</p>
+              <b id="att"></b></div
+          ></a>
+        </li>
+        <li>
           <a class="game" href="evolution-run/index.html"
             ><div class="pic">
               <img
@@ -762,6 +860,24 @@
         set("wrg", sum(read("wrong")) ? `${sum(read("wrong"))} of 108 stars` : "");
         set("fos", sum(read("fins")) ? `${sum(read("fins"))} of 72 stars` : "");
         set("snd", sum(read("sand")) ? `${sum(read("sand"))} of 30 stars` : "");
+        set("fit", sum(read("flat")) ? `${sum(read("flat"))} of 30 homes` : "");
+        set(
+          "grs",
+          sum(read("grass")) ? `${Object.values(read("grass").done).filter((d) => d === 2).length} of 24 nights` : "",
+        );
+        set("mnd", sum(read("mend")) ? `${sum(read("mend"))} of 36 things` : "");
+        set(
+          "hse",
+          Object.keys(read("house")?.done ?? {}).length ? `${Object.keys(read("house").done).length} of 30 houses` : "",
+        );
+        set(
+          "bel",
+          Object.keys(read("belt")?.done ?? {}).length ? `${Object.keys(read("belt").done).length} of 30 evenings` : "",
+        );
+        const digger = sum(read("digger")) + Object.keys(read("digger")?.finds ?? {}).length;
+        set("dgr", digger ? `${digger} of 36 stars` : "");
+        const attic = Object.keys(read("attic")?.done ?? {}).length;
+        set("att", attic ? `${attic} of 8 rooms` : "");
         set("evo", sum(read("evorun")) ? `${sum(read("evorun"))} of 45 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),

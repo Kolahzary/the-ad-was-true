@@ -13,7 +13,7 @@ const out = join(ROOT, "site/previews"),
 const STYLE = `<link rel="stylesheet" href="${site}/lib/fonts.css"><style>
   *{box-sizing:border-box;margin:0}
   body{width:1200px;height:630px;display:grid;grid-template-columns:570px 630px;background:#ffc928;color:#23123b;font:800 34px/1.25 "Baloo 2";overflow:hidden}
-  div{display:flex;flex-direction:column;justify-content:center;padding:0 44px 0 56px}
+  div{align-self:center;display:flex;flex-direction:column;justify-content:center;padding:0 44px 0 56px}
   h1{font:400 104px/.92 "Luckiest Guy";text-wrap:balance}
   p{margin-top:26px;text-wrap:pretty}
   span{font:400 34px/1 "Luckiest Guy";background:#23123b;color:#ffc928;border-radius:14px;padding:14px 18px 8px;align-self:start;margin-bottom:34px}
@@ -30,6 +30,13 @@ const make = async (name, html) => {
   await page.goto(`${site}/credits.html`);
   await page.setContent(STYLE + html);
   await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]));
+  /* a long name gets smaller until everything fits */
+  await page.evaluate(() => {
+    const box = document.querySelector("div"),
+      name = document.querySelector("h1"),
+      over = () => box.scrollHeight > 570 || name.scrollWidth > name.clientWidth;
+    for (let size = 104; size > 50 && over(); size -= 2) name.style.fontSize = `${size}px`;
+  });
   await page.screenshot({ path: join(out, `${name}.jpg`), type: "jpeg", quality: 84 });
 };
 for (const t of all)

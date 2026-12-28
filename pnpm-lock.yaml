@@ -48,7 +48,19 @@ importers:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/drive-the-digger:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/escape-the-zombies:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
+  games/everything-fits:
     devDependencies:
       esbuild:
         specifier: ^0.25.0
@@ -73,6 +85,12 @@ importers:
         version: 0.25.12
 
   games/hold-the-path:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
+  games/in-the-tall-grass:
     devDependencies:
       esbuild:
         specifier: ^0.25.0
@@ -170,13 +188,37 @@ importers:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/the-mending-shop:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
+  games/the-old-house:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/the-plague-doctor:
     devDependencies:
       esbuild:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/the-sushi-belt:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/the-winter-clearing:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
+  games/three-tools:
     devDependencies:
       esbuild:
         specifier: ^0.25.0

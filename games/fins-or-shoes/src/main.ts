@@ -15,8 +15,8 @@ import {
 } from "../../../shared/kit";
 import * as A from "./art";
 import { C, box, curve, done, line, oval, words, type G } from "./brush";
-import { choose, forward, newRace, place, read, take, write, type Race } from "./race";
-import { END, HZ, SPEED, UP, best, onStripes, progress, type Kind, type Piece, type Tool, type Track } from "./rules";
+import { choose, forward, lesson, newRace, place, read, take, write, type Race } from "./race";
+import { END, HZ, SPEED, UP, onStripes, progress, type Kind, type Piece, type Tool, type Track } from "./rules";
 import { air, enter, good, play, wake } from "./sound";
 import { todayOf } from "./today";
 import { chapters, tracks, way } from "./tracks";
@@ -45,7 +45,7 @@ let track: Track = tracks[0],
   eyes: Eye[] = [],
   cam = { x: 0, y: 0 },
   /** Time stands still until the finger did it: only on the very first track. */
-  wait = "",
+  wait: Tool | "" = "",
   adT = 0,
   adN = 0,
   finger: [number, number, number] | null = null,
@@ -695,23 +695,16 @@ const tick = (dt: number) => {
       rest += dt * HZ;
       for (; rest >= 1; rest--) {
         run();
-        /* the very first edge: time stands still until the finger did it */
-        if (
-          mode === "play" &&
-          track.id === "a1" &&
-          !save.done.a1 &&
-          race.me.seg < 2 &&
-          onStripes(race.segs, race.me) &&
-          !race.me.next
-        ) {
-          wait = best(race.segs[race.segs[race.me.seg].next].k, bag);
+        /* the very first edges: time stands still until the finger did it */
+        if (mode === "play" && track.id === "a1" && !save.done.a1) wait = lesson(race);
+        if (wait) {
           say(race.me.seg ? "And back into the shoes. Tap them." : "You stand on the stripes. Now tap the fins.");
           rest = 0;
           break;
         }
       }
     } else {
-      const [x, y] = middle(wait as Tool);
+      const [x, y] = middle(wait);
       finger = [x, y + 6 + Math.abs(Math.sin(time * 4)) * 8, 1];
     }
     if (mode === "ad") adTick(dt);

@@ -1,0 +1,655 @@
+import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import {
+  FINDS,
+  findArt,
+  newGround,
+  scene,
+  toScreen,
+  touchCell,
+  type FindKind,
+  type Ground,
+  type View,
+} from "./draw.ts";
+import { dig, type Plan } from "./ground.ts";
+import { PLANS } from "./mines.ts";
+import * as R from "./rules.ts";
+import { play, wake } from "./sound.ts";
+import { findOf, todayOf } from "./today.ts";
+import { CHAPTERS, THE_END, TOLD } from "./words.ts";
+
+type Mode = "menu" | "ad" | "turn" | "play" | "pause" | "over";
+interface Save {
+  /** 1: the door is found, 2: in good time as well. */
+  done: Record<string, number>;
+  /** The finds that are at home. */
+  finds: Record<string, number>;
+  /** The best time in seconds. */
+  best: Record<string, number>;
+  seen: boolean;
+  today: { day: number; row: number };
+}
+let save: Save = { done: {}, finds: {}, best: {}, seen: false, today: { day: 0, row: 0 } },
+  plan: Plan = PLANS[0],
+  m: R.Mine = dig(plan),
+  s: R.State = R.begin(m),
+  ground: Ground,
+  mode: Mode = "menu",
+  time = 0,
+  owed = 0,
+  busy = 0,
+  door = 0,
+  turning = 0,
+  shake = 0,
+  ended = 0,
+  full = false,
+  low = false,
+  sayT = 0,
+  stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null,
+  adT = 0,
+  adStep = -1,
+  floats: { x: number; y: number; t: number; text: string; c: string }[] = [];
+const g = ($("cv") as HTMLCanvasElement).getContext("2d")!,
+  cv = g.canvas,
+  v: View = { px: 10, dpr: 1, w: 1, h: 1, x: 0, y: 0 },
+  bits = makeBits(),
+  keys = new Set<string>(),
+  store = () => keep("digger", JSON.stringify(save)),
+  dayNow = () => {
+    const q = new Date();
+    return Math.floor(Date.UTC(q.getFullYear(), q.getMonth(), q.getDate()) / 864e5);
+  },
+  isToday = () => plan.id === "today",
+  findHere = (): FindKind => (isToday() ? FINDS[findOf(dayNow())] : TOLD[plan.id].find),
+  clock = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`,
+  NAME: Record<R.Part, string> = { blade: "Blade", bed: "Bed", motor: "Motor" },
+  DUST: Record<number, string[]> = {
+    [R.SOIL]: ["#c48246", "#8c5630"],
+    [R.CLAY]: ["#a8577e", "#7c3f60"],
+    [R.ROCK]: ["#8aa0c4", "#566a90"],
+    [R.COPPER]: ["#ff9a5c", "#c48246"],
+    [R.GOLD]: ["#ffd94d", "#fff3b0"],
+    [R.GEM]: ["#5fe0cf", "#dffcf6"],
+    [R.GRAVEL]: ["#d9c7a0", "#b09c74"],
+    [R.FIND]: ["#fff", "#ffd94d"],
+  };
+
+/* ---------- the screen ---------- */
+const size = () => {
+  const w = innerWidth,
+    h = innerHeight,
+    flat = h < 540 && w > h;
+  v.dpr = between.dots();
+  v.w = w;
+  v.h = h;
+  cv.width = Math.round(w * v.dpr);
+  cv.height = Math.round(h * v.dpr);
+  const u = Math.max(7, Math.min(w / R.W, flat ? h / 32 : h / 46));
+  v.px = Math.max(1, Math.floor(u * v.dpr));
+  v.x = (w - (R.W * v.px) / v.dpr) / 2;
+  document.body.classList.toggle("flat", flat);
+  document.documentElement.style.setProperty("--yard", `${Math.round((R.YARD * v.px) / v.dpr) + 68}px`);
+  ground = newGround(m, v.px);
+  look(1);
+};
+/** The camera follows, and looks a little ahead. */
+const look = (k: number) => {
+  const u = v.px / v.dpr,
+    seen = v.h / u,
+    over = (mode === "ad" ? 118 : 58) / u,
+    want = s.y - over - (seen - over) * 0.42 + Math.sin(s.a) * Math.min(5, seen * 0.1) * Math.min(1, s.v / 6),
+    to = Math.max(-over, Math.min(m.h - seen + 1, want));
+  v.y += (to - v.y) * k;
+};
+const only = (...on: string[]) => {
+  for (const id of ["hud", "shop", "ad", "card", "menu", "say", "deep"]) show(id, on.includes(id));
+  $("card").classList.remove("low");
+  cv.style.visibility = on.includes("menu") ? "hidden" : "";
+};
+const say = (t: string, long = 4) => {
+  if (mode !== "play") return;
+  $("say").textContent = t;
+  show("say", true);
+  sayT = long;
+};
+const text = (id: string, t: string) => {
+  const e = $(id);
+  if (e.textContent !== t) e.textContent = t;
+};
+const hud = () => {
+  const has = R.loaded(s),
+    room = R.BED[s.have.bed];
+  $("lamp").style.setProperty("--n", `${(s.lamp / m.lamp) * 100}%`);
+  $("lamp").classList.toggle("low", s.mode === "down" && s.lamp < m.lamp * 0.35);
+  $("load").style.setProperty("--n", `${(has / room) * 100}%`);
+  $("load").classList.toggle("full", has >= room);
+  text("coins", String(s.money));
+  text("clock", clock(s.time));
+  $("clock").classList.toggle("late", s.time > m.par);
+  const home = s.mode === "home" && mode === "play";
+  if ($("shop").hidden === home) {
+    show("shop", home);
+    $("say").classList.toggle("yard", home);
+  }
+  if (home)
+    for (const p of R.PARTS) {
+      const b = $(`b-${p}`) as HTMLButtonElement,
+        c = R.priceOf(m, s, p);
+      b.disabled = s.money < c;
+      text(`p-${p}`, c === Infinity ? "The best" : String(c));
+      $(`l-${p}`).dataset.n = String(s.have[p]);
+    }
+  $("me").style.top = `${(s.y / m.h) * 100}%`;
+  show("it", s.find === 0);
+};
+
+/* ---------- a mine ---------- */
+const open = (p: Plan) => {
+  plan = p;
+  m = dig(p);
+  s = R.begin(m);
+  ground = newGround(m, v.px);
+  bits.clear();
+  floats = [];
+  owed = busy = door = shake = ended = 0;
+  full = low = false;
+  stick = null;
+  const i = m.cells.indexOf(R.FIND);
+  $("it").style.top = `${(Math.floor(i / R.W) / m.h) * 100}%`;
+  look(1);
+};
+const start = (id: string) => {
+  wake();
+  open(id === "today" ? todayOf(dayNow()) : PLANS.find((p) => p.id === id)!);
+  mode = "play";
+  only("hud", "deep");
+  $("card").innerHTML = "";
+  text("name", plan.name);
+  size();
+  $("say").classList.add("yard");
+  hud();
+  say(isToday() ? "A new shaft, only for today. The door is at the bottom." : TOLD[id].before, 7);
+  between.played(isToday() ? "Mine of the day" : `${PLANS.indexOf(plan) + 1}, ${plan.name}`);
+};
+const float = (x: number, y: number, t: string, c = "#ffd94d") => floats.push({ x, y, t: 0, text: t, c });
+let sold = 0;
+const happened = (l: R.Event[]) => {
+  const u = v.px / v.dpr;
+  for (const e of l)
+    switch (e.kind) {
+      case "break": {
+        touchCell(ground, e.x, e.y);
+        const rich = e.what === R.COPPER || e.what === R.GOLD || e.what === R.GEM;
+        if (rich || Math.random() < 0.3)
+          bits.burst(
+            (e.x + 0.5) * u,
+            (e.y + 0.5) * u,
+            rich ? 4 : 2,
+            DUST[e.what] ?? DUST[R.SOIL],
+            70,
+            260,
+            u * 0.24,
+            0.45,
+            e.what === R.GEM ? 1 : 0,
+          );
+        if (e.what === R.GEM) play("gem", 120);
+        else if (rich) play("ore", 70);
+        else play("crumble", 65);
+        break;
+      }
+      case "slide":
+        touchCell(ground, e.x, e.y);
+        touchCell(ground, e.x, e.y + 1);
+        play("slide", 140);
+        break;
+      case "fill":
+        touchCell(ground, e.x, e.y);
+        bits.burst((e.x + 0.5) * u, (e.y + 0.5) * u, 2, ["#bfe8ff", "#6fc3ea"], 60, 300, u * 0.2, 0.4);
+        play("splash", 110);
+        break;
+      case "sell":
+        busy = 0.25;
+        sold += R.KIND[e.what].worth;
+        if (Math.random() < 0.4)
+          bits.burst(R.HOME[0] * u, (R.HOME[1] - 3) * u, 1, DUST[e.what] ?? ["#c48246"], 90, 300, u * 0.3, 0.5);
+        play("sell", 55);
+        break;
+      case "hard":
+        if (e.what === R.WATER) {
+          if (mode === "play" && sayT < 1) say("Nothing on the bed that makes a way. Dig some soil first.", 2.5);
+          break;
+        }
+        shake = 0.12;
+        play("hard", 170);
+        if (mode === "play" && !still)
+          bits.burst(
+            (s.x + Math.cos(s.a) * 3) * u,
+            (s.y + Math.sin(s.a) * 3) * u,
+            1,
+            ["#ffe27a", "#fff"],
+            120,
+            200,
+            u * 0.16,
+            0.25,
+          );
+        if (mode === "play" && sayT < 1)
+          say(
+            e.what === R.CLAY ? "Purple clay: the second motor breaks it." : "Blue rock: it takes the third motor.",
+            2.5,
+          );
+        break;
+      case "find": {
+        const home = s.find === 2;
+        play("find", 300);
+        bits.burst(s.x * u, s.y * u, 26, ["#fff", "#ffd94d", "#ff9ecb"], 170, 160, u * 0.35, 0.9, 1);
+        if (mode !== "play") break;
+        if (!home) say("You have found something! Now bring it home.");
+        else if (isToday()) say("A fine find. It goes on the shelf of the day.");
+        else {
+          say(TOLD[plan.id].found, 6);
+          save.finds[plan.id] = 1;
+          store();
+        }
+        break;
+      }
+      case "dark":
+        play("dark", 500);
+        stick = null;
+        say("The lamp is out! The winch pulls you up, but the load is gone.", 4.5);
+        break;
+      case "home":
+        full = low = false;
+        break;
+      case "done":
+        play("won", 900);
+        ended = 1.7;
+        break;
+    }
+  hinting();
+};
+const hinting = () => {
+  if (mode !== "play" || s.mode !== "down") return;
+  if (!full && R.loaded(s) >= R.BED[s.have.bed]) {
+    full = true;
+    play("full");
+    if (s.trips < 4) say("The bed is full. The crusher at the top pays for it.");
+    else float(s.x, s.y - 3, "Full", "#fff");
+  }
+  if (!low && s.lamp < m.lamp * 0.35) {
+    low = true;
+    play("low");
+    if (s.trips < 5) say("The lamp gets weak. Go up in time!", 3);
+  }
+};
+const won = () => {
+  mode = "over";
+  const quick = s.time <= m.par,
+    found = s.find === 2,
+    t = Math.ceil(s.time);
+  let more = "";
+  if (isToday()) {
+    const q = dayNow();
+    if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
+    more = `<p>${save.today.row > 1 ? `<b>${save.today.row} days in a row.</b> ` : ""}A new mine is waiting tomorrow.</p>`;
+  } else {
+    const all = PLANS.every((p) => save.done[p.id]);
+    save.done[plan.id] = Math.max(save.done[plan.id] || 0, quick ? 2 : 1);
+    save.best[plan.id] = Math.min(save.best[plan.id] || t, t);
+    more = `<p>${TOLD[plan.id].behind}</p>${!all && PLANS.every((p) => save.done[p.id]) ? `<p><b>${THE_END}</b></p>` : ""}`;
+  }
+  store();
+  const i = PLANS.indexOf(plan),
+    to = isToday() ? null : (PLANS.slice(i + 1).find((p) => !save.done[p.id]) ?? PLANS[i + 1] ?? null),
+    home = found || (!isToday() && save.finds[plan.id]);
+  only("hud", "card");
+  card(
+    `<h2>The door!</h2>${more}<ul class="got"><li class="yes">The door</li><li${quick ? ' class="yes"' : ""}>${clock(t)}, star up to ${clock(m.par)}</li><li${home ? ' class="yes"' : ""}>${home ? "The find is at home" : "A find is still down there"}</li></ul><button class="go" id="nx">${to ? "Next mine" : "The mines"}</button><div class="two"><button id="ag">Again</button>${to ? '<button id="mn">The mines</button>' : ""}</div>`,
+  );
+  $("nx").onclick = () => (to ? start(to.id) : menu());
+  $("ag").onclick = () => start(plan.id);
+  if (to) $("mn").onclick = menu;
+};
+const card = (html: string) => {
+  const c = $("card");
+  c.innerHTML = html;
+  show("card", true);
+  c.scrollTop = 0;
+  (c.querySelector(".go") as HTMLElement | null)?.focus({ preventScroll: true });
+};
+const pause = () => {
+  if (mode !== "play" || ended) return;
+  mode = "pause";
+  stick = null;
+  card(
+    `<h2>Pause</h2><ul><li>Hold and drag anywhere, and the digger drives that way.</li><li>At the top, time stands still. The crusher pays, and you can buy.</li><li>The second motor breaks purple clay, the third one blue rock.</li><li>When the lamp goes out, only the load is lost.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="mn">The mines</button><button data-all>All games</button></div>`,
+  );
+  $("on").onclick = resume;
+  $("ag").onclick = () => start(plan.id);
+  $("mn").onclick = menu;
+};
+const resume = () => {
+  mode = "play";
+  show("card", false);
+  $("card").innerHTML = "";
+};
+const buy = (p: R.Part) => {
+  wake();
+  if (mode !== "play") return;
+  if (!R.buy(m, s, p)) return play("no", 150);
+  play("buy");
+  const u = v.px / v.dpr;
+  bits.burst(s.x * u, s.y * u, 18, ["#ffd94d", "#fff", "#7fc48a"], 150, 200, u * 0.3, 0.7, 1);
+  float(s.x, s.y - 3, `${NAME[p]}!`, "#fff");
+  if (p === "motor" && s.have.motor < 3)
+    say(s.have.motor === 1 ? "This motor breaks purple clay." : "This motor breaks blue rock.", 3);
+  hud();
+};
+
+/* ---------- the mines ---------- */
+/** Two mines ahead of the finished ones are open. */
+const isOpen = (i: number) => i <= PLANS.filter((p) => save.done[p.id]).length + 1;
+const pics = new Map<FindKind, string>();
+const picOf = (k: FindKind) => {
+  let p = pics.get(k);
+  if (!p) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 112;
+    const q = c.getContext("2d")!;
+    q.translate(56, 56);
+    q.scale(2.2, 2.2);
+    findArt(q, k);
+    pics.set(k, (p = c.toDataURL()));
+  }
+  return p;
+};
+const menu = () => {
+  mode = "menu";
+  stick = null;
+  ended = 0;
+  only("menu");
+  $("card").innerHTML = "";
+  const n = PLANS.reduce((a, p) => a + (save.done[p.id] || 0) + (save.finds[p.id] ? 1 : 0), 0),
+    to =
+      PLANS.find((p, i) => !save.done[p.id] && isOpen(i)) ??
+      PLANS.find((p) => save.done[p.id] !== 2 || !save.finds[p.id]) ??
+      PLANS[0],
+    q = dayNow();
+  $("total").innerHTML = `<b>${n}</b> of ${PLANS.length * 3} stars`;
+  $("go").textContent = Object.keys(save.done).length ? `Play mine ${PLANS.indexOf(to) + 1}` : "Play";
+  $("go").onclick = () => start(to.id);
+  $("day").textContent =
+    save.today.day === q
+      ? `The door is found. ${save.today.row > 1 ? `${save.today.row} days in a row` : "A new one tomorrow"}`
+      : save.today.day === q - 1 && save.today.row
+        ? `${save.today.row} ${save.today.row > 1 ? "days" : "day"} in a row. Go on?`
+        : "The same shaft for everybody";
+  $("mines").innerHTML = CHAPTERS.map((c) => {
+    const ok = isOpen(PLANS.findIndex((p) => p.id === c.ids[0]));
+    return `<section${ok ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${c.blurb}</p><div class="row">${c.ids
+      .map((id) => {
+        const i = PLANS.findIndex((p) => p.id === id),
+          d = save.done[id] || 0,
+          f = !!save.finds[id],
+          all = d + (f ? 1 : 0);
+        return `<button data-id="${id}"${isOpen(i) ? "" : " disabled"}${id === to.id ? ' class="next"' : ""} aria-label="Mine ${i + 1}, ${PLANS[i].name}, ${all} of 3 stars${f ? `, found: ${TOLD[id].find}` : ""}"><em>${i + 1}</em>${f ? `<img src="${picOf(TOLD[id].find)}" alt="">` : "<u>?</u>"}<i>${[d > 0, d > 1, f].map((x) => `<s${x ? ' class="on"' : ""}></s>`).join("")}</i></button>`;
+      })
+      .join("")}</div></section>`;
+  }).join("");
+};
+
+/* ---------- the fake ad ---------- */
+const CAPS = ["Only 1% reach the door!", "Why doesn't he buy a motor?", "Noooo! Not the lamp!"];
+const startAd = () => {
+  open(PLANS[1]);
+  mode = "ad";
+  /* a shaft down to the purple clay, and a driver who has never heard of a motor */
+  for (let y = 12; y < 36; y++) for (let x = 13; x < 24; x++) m.cells[y * R.W + x] = s.cells[y * R.W + x] = R.AIR;
+  s.x = R.W / 2;
+  s.y = 15;
+  s.mode = "down";
+  s.lamp = 15;
+  s.trips = 9;
+  for (let i = 0; i < 40; i++) s.load[R.SOIL]++;
+  adT = 0;
+  adStep = -1;
+  only("ad");
+  size();
+};
+const adStick = (): [number, number] => {
+  if (adT < 1) return [0, 0];
+  const t = adT % 3.4;
+  /* pushes, goes back a bit, pushes again */
+  if (t > 2.7) return [Math.sin(adT * 2) * 0.7, -0.8];
+  return [Math.sin(adT * 1.7) * 0.55, 1];
+};
+const yourTurn = () => {
+  save.seen = true;
+  store();
+  mode = "turn";
+  only();
+  card(
+    `<h2>Your turn</h2><p>This is the real game, not a video of one. Hold and drag to drive. Dig, bring it to the crusher, and buy what you need. A motor, for example.</p><button class="go" id="st">Play</button><div class="two"><button id="lv">The mines</button></div>`,
+  );
+  $("st").onclick = () => start(PLANS[0].id);
+  $("lv").onclick = menu;
+};
+
+/* ---------- input ---------- */
+const REACH = 46;
+cv.addEventListener("pointerdown", (e) => {
+  wake();
+  if (mode !== "play" || stick || e.button) return;
+  stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+  try {
+    cv.setPointerCapture(e.pointerId);
+  } catch {
+    /* a finger that is gone already */
+  }
+});
+addEventListener("pointermove", (e) => {
+  if (!stick || e.pointerId !== stick.id) return;
+  let dx = e.clientX - stick.x,
+    dy = e.clientY - stick.y;
+  const d = Math.hypot(dx, dy);
+  if (d > REACH * 1.35) {
+    /* the middle comes along, so that turning back is always quick */
+    stick.x += dx * (1 - (REACH * 1.35) / d);
+    stick.y += dy * (1 - (REACH * 1.35) / d);
+    dx = e.clientX - stick.x;
+    dy = e.clientY - stick.y;
+  }
+  stick.dx = dx;
+  stick.dy = dy;
+});
+const up = (e: PointerEvent) => {
+  if (stick?.id === e.pointerId) stick = null;
+};
+addEventListener("pointerup", up);
+addEventListener("pointercancel", up);
+const steer = (): [number, number] => {
+  if (stick) {
+    const d = Math.hypot(stick.dx, stick.dy);
+    if (d < 7) return [0, 0];
+    const k = Math.min(1, 0.35 + d / REACH) / d;
+    return [stick.dx * k, stick.dy * k];
+  }
+  const on = (...l: string[]) => (l.some((k) => keys.has(k)) ? 1 : 0),
+    x = on("ArrowRight", "d") - on("ArrowLeft", "a"),
+    y = on("ArrowDown", "s") - on("ArrowUp", "w"),
+    d = Math.hypot(x, y) || 1;
+  return [x / d, y / d];
+};
+addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === "Escape" || k === "p") {
+    if (mode === "play") pause();
+    else if (mode === "pause") resume();
+    else return;
+  } else if (mode !== "play") return;
+  else if ("123".includes(k)) buy(R.PARTS[+k - 1]);
+  else if (k.startsWith("Arrow") || (k.length === 1 && "wasd".includes(k))) {
+    wake();
+    keys.add(k);
+  } else return;
+  e.preventDefault();
+});
+addEventListener("keyup", (e) => keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
+addEventListener("blur", () => {
+  keys.clear();
+  stick = null;
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && mode === "play" && s.mode === "down") pause();
+});
+for (const p of R.PARTS) $(`b-${p}`).onclick = () => buy(p);
+$("home").onclick = pause;
+$("mines").onclick = (e) => {
+  const b = (e.target as HTMLElement).closest("button");
+  if (b?.dataset.id) start(b.dataset.id);
+};
+$("today").onclick = () => start("today");
+$("watch").onclick = startAd;
+$("skip").onclick = yourTurn;
+addEventListener("resize", size);
+
+/* ---------- a picture ---------- */
+const stickArt = (x: number, y: number, dx: number, dy: number) => {
+  const d = Math.hypot(dx, dy),
+    k = d > REACH ? REACH / d : 1;
+  g.beginPath();
+  g.arc(x, y, REACH, 0, 7);
+  g.fillStyle = "rgba(255,243,214,.16)";
+  g.fill();
+  g.lineWidth = 3;
+  g.strokeStyle = "rgba(255,243,214,.6)";
+  g.stroke();
+  g.beginPath();
+  g.arc(x + dx * k, y + dy * k, 21, 0, 7);
+  g.fillStyle = "rgba(255,243,214,.85)";
+  g.fill();
+  g.strokeStyle = "#1f1630";
+  g.stroke();
+};
+const tick = (dt: number, seen = true) => {
+  time += dt;
+  if (mode === "menu") return;
+  busy = Math.max(0, busy - dt);
+  shake = Math.max(0, shake - dt);
+  if (sayT > 0 && mode !== "pause") {
+    sayT -= dt;
+    if (sayT <= 0) show("say", false);
+  }
+  const runs = mode === "play" || mode === "ad";
+  let dir: [number, number] = [0, 0];
+  if (runs) {
+    if (mode === "ad") {
+      adT += dt;
+      dir = adStick();
+      const n = s.mode === "dark" || s.mode === "home" ? 2 : adT < 3.4 ? 0 : 1;
+      if (n !== adStep) $("cap").textContent = CAPS[(adStep = n)];
+    } else dir = steer();
+    owed = Math.min(0.1, owed + dt);
+    const l: R.Event[] = [];
+    while (owed >= 1 / 60) {
+      owed -= 1 / 60;
+      R.step(m, s, dir[0], dir[1], l);
+      if (mode === "ad" && s.mode === "home") {
+        /* nobody sees how it comes home */
+        s.mode = "dark";
+        s.wait = 9;
+      }
+    }
+    happened(l);
+    turning += s.v * dt;
+    if (sold && !busy) {
+      float(R.HOME[0], R.HOME[1] - 4, `+${sold}`);
+      sold = 0;
+    }
+    if (mode === "play") hud();
+    if (mode === "ad" && adT > 18.5) yourTurn();
+    if (ended) {
+      ended -= dt;
+      door = Math.min(1, door + dt * 1.3);
+      if (ended <= 0) {
+        ended = 0;
+        won();
+      }
+    }
+  }
+  look(still ? 1 : Math.min(1, dt * 5));
+  if (!seen) return;
+  const y = v.y;
+  if (shake && !still) v.y += Math.sin(time * 90) * 0.06;
+  scene(g, ground, { m, s, time: still ? 1 : time, turning, busy, find: findHere(), door }, v);
+  const u = v.px / v.dpr;
+  g.save();
+  g.translate(v.x, -v.y * u);
+  bits.draw(g, dt);
+  g.restore();
+  v.y = y;
+  for (const f of floats) {
+    f.t += dt;
+    const [a, b] = toScreen(v, f.x, f.y - f.t * 2.5);
+    g.globalAlpha = Math.min(1, (1.3 - f.t) * 2.5);
+    g.font = "400 21px 'Luckiest Guy', sans-serif";
+    g.textAlign = "center";
+    g.lineJoin = "round";
+    g.lineWidth = 6;
+    g.strokeStyle = "#1f1630";
+    g.strokeText(f.text, a, b);
+    g.fillStyle = f.c;
+    g.fillText(f.text, a, b);
+    g.globalAlpha = 1;
+  }
+  floats = floats.filter((f) => f.t < 1.25);
+  if (stick) stickArt(stick.x, stick.y, stick.dx, stick.dy);
+  else if (mode === "ad" && s.mode === "down") stickArt(v.w / 2, v.h - 110, dir[0] * REACH, dir[1] * REACH);
+  else if (mode === "play" && !s.trips && !still && !keys.size && plan === PLANS[0]) {
+    const t = (time % 1.8) / 1.8;
+    stickArt(v.w / 2, v.h * 0.56, 0, Math.min(1, t * 1.8) * REACH);
+  }
+};
+Object.assign(window, {
+  goBack: () => {
+    if (mode === "play") pause();
+    else if (mode === "pause") resume();
+    else if (mode === "over" || mode === "turn") menu();
+    else return false;
+    return true;
+  },
+  digger: {
+    get save() {
+      return save;
+    },
+    get mode() {
+      return mode;
+    },
+    get plan() {
+      return plan;
+    },
+    get m() {
+      return m;
+    },
+    get s() {
+      return s;
+    },
+    get view() {
+      return v;
+    },
+    plans: PLANS,
+    start,
+    menu,
+    tick,
+    todayOf,
+  },
+});
+save = saved("digger", save);
+/* a save that somebody else wrote into */
+const plain = (x: unknown) => !!x && typeof x === "object" && !Array.isArray(x);
+for (const k of ["done", "finds", "best"] as const) if (!plain(save[k])) save[k] = {};
+if (!plain(save.today) || typeof save.today.day !== "number") save.today = { day: 0, row: 0 };
+fonts().then(() => {
+  if (save.seen) menu();
+  else startAd();
+  frames((dt) => tick(dt));
+});

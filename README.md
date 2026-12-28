@@ -36,6 +36,13 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/something-is-wrong.jpg" width="150" alt=""> | [Something is wrong here](games/something-is-wrong) | One thing in the room can't be. No clock: look until you see it. Then three at a time, a whole house that has to agree, and rooms in which perhaps nothing is wrong |
 | <img src="site/pictures/fins-or-shoes.jpg" width="150" alt=""> | [Fins or shoes?](games/fins-or-shoes) | A race through rivers, cliffs and ice. Pack three of five things and change at the right moment. 24 tracks and a new one every morning, against others who run the same race every time |
 | <img src="site/pictures/under-the-sand.jpg" width="150" alt=""> | [Under the sand](games/under-the-sand) | Run over the sand and dig out saws, trunks and people. Give everybody a job, and find the last one before the storm. Ten places and a new one every morning |
+| <img src="site/pictures/everything-fits.jpg" width="150" alt=""> | [Everything fits in this flat](games/everything-fits) | Drag rooms and furniture into a home until no square is free, and make everybody who moves in happy. Thirty homes in six houses and a new one every morning |
+| <img src="site/pictures/in-the-tall-grass.jpg" width="150" alt=""> | [Something is wrong in the tall grass](games/in-the-tall-grass) | A cute old creature game, and something in it is not right. Walk home at night, step by step, with four small creatures that help, and leave nobody behind. Twenty-four nights |
+| <img src="site/pictures/the-mending-shop.jpg" width="150" alt=""> | [The mending shop](games/the-mending-shop) | People bring broken things. Join the pieces of dishes until the cracks click and shine golden, lay coloured glass until the light is right, put wheels into small machines until they run. Thirty-six things and a new one every day |
+| <img src="site/pictures/three-tools.jpg" width="150" alt=""> | [Three tools, one house](games/three-tools) | A bucket, a wrench and a bone, and a house in trouble. Fire grows, water falls, smoke climbs towards the baby, the dog pulls out plugs and the neighbour helps. The house only moves when you do something. Thirty houses and a new one every day |
+| <img src="site/pictures/the-sushi-belt.jpg" width="150" alt=""> | [The sushi belt](games/the-sushi-belt) | A tap sends a plate round the belt, and somebody eats it, or nobody does. Polite guests wait for their turn, children take everything red, twins want the same twice, and the cat takes fish. No clock, taking a plate back is free. Thirty evenings and a new one every day |
+| <img src="site/pictures/drive-the-digger.jpg" width="150" alt=""> | [Drive the digger](games/drive-the-digger) | Hold and drag, and the digger drives that way. Dig, fill the bed, bring it to the crusher and buy a better blade, bed or motor. The lamp only burns so long, clay and rock want a stronger motor, gravel slides, and water needs a way made of what you have dug up. Twelve mines with a door at the bottom, and a new one every day |
+| <img src="site/pictures/the-old-house.jpg" width="150" alt=""> | [The secret of the old house](games/the-old-house) | A cosy mystery without a crime. Look closer at what is odd, listen to an odd family, and drag a thing onto somebody to ask about it: that is how you find out who isn't quite honest. Every room is one small case with exactly one answer, a wrong answer tells you which clue speaks against it, and the eighth room needs something from all the others. And a new case every day |
 | <img src="site/pictures/evolution-run.jpg" width="150" alt=""> | [Evolution run](games/evolution-run) | A runner through time, from caveman to robot and back. Every obstacle wants one age, so always forward is wrong. 15 levels in five worlds, each with a boss |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
@@ -246,6 +253,20 @@ Bugs and ideas for later are in the issues.
   one bag wherever there is a choice, slow thumbs always get to the end, and a run that was kept runs exactly the same way again.
 - **Under the sand:** simulated players find everybody in all ten places and on 30 days before the storm. From the third
   place on nobody can do it alone, and somebody who thinks ahead is quicker than somebody who gives everybody one job.
+- **Everything fits in this flat:** every home has a way to fill it with doors to every room and all wishes granted, and the program finds
+  all ways. The homes of two years of mornings have exactly one, and from the third house on the wishes decide.
+- **Something is wrong in the tall grass:** every night can be done with everybody home, also when somebody who was left behind
+  comes back in it. No night is possible without the creatures, and leaving one behind is always the shorter way.
+- **The mending shop:** every broken piece belongs somewhere and is large enough for a finger, every window and every
+  machine has exactly one way, and the same for the things of two years of mornings.
+- **Three tools, one house:** every house can be saved, with the number of hands it says; none can be saved without all three tools (but
+  the first), and hardly ever by chance; the same rules give the same end every time; and a year of mornings.
+- **The sushi belt:** every evening can be served to the last plate; who only looks at the next plate gets through less and less
+  often; every kind of guest does what the sign says; and a year of evenings of the day.
+- **Drive the digger:** simulated drivers reach the door of every mine with three different ideas of what to buy first, and bring
+  its find home; what breaks what, the lamp, the crusher, water and gravel do as they should; and the mines of a year.
+- **The secret of the old house:** every case has exactly one answer when everything is found and more than one before,
+  every wrong answer has a clue that speaks against it, the hints lead to the end, and the last room needs all seven others; the cases of a year.
 - **Evolution run:** checks the rules one by one, that every stretch of road can be done from wherever a player may be in time, and lets
   simulated players run every level: one who thinks ahead keeps all hearts, a casual one wins at least 45% of the time, and standing
   still or always going forward costs hearts. `node test.mjs table` in its folder prints how hard each level is.

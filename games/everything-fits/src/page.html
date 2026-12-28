@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Everything fits in this flat</title>
+    <meta
+      name="description"
+      content="Everything fits in this flat really plays like the fake mobile ads with the floor plan that somebody fills badly. Drag every room into the house until no square is free, and make a home of it: one can walk to every room, the bath has a tap, and the people get what they wish for. Thirty homes in six houses, a new one every morning, and no clock. It opens with a parody ad that puts the bath in the hall."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&display=swap"
+    />
+    <style>
+      :root {
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        color-scheme: light;
+        --ink: #241a2e;
+        --gold: #ffc928;
+        --goldd: #d98a0b;
+        --cream: #fff3d6;
+        --soft: #3c4f7a;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: linear-gradient(#bfe6f7, #fff1cf 70%, #9bd67f) fixed;
+        color: var(--ink);
+        font:
+          600 16px/1.35 "Baloo 2",
+          system-ui,
+          sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+      }
+      #cv {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        display: block;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        border: 0;
+        padding: 0;
+        background: none;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button:focus-visible {
+        outline: 4px solid #ff7a3d;
+        outline-offset: 2px;
+      }
+      h1,
+      h2 {
+        font-family: "Luckiest Guy", "Arial Black", sans-serif;
+        font-weight: 400;
+        margin: 0;
+        line-height: 1.05;
+        letter-spacing: 0.01em;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #hud {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: calc(6px + var(--sat));
+        max-width: 640px;
+        margin: auto;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        padding: 0 8px;
+        pointer-events: none;
+      }
+      #hud button,
+      #menu .snd {
+        pointer-events: auto;
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        background: var(--cream);
+        box-shadow: inset 0 -4px #d9c79d;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      #hud svg,
+      #menu .snd svg {
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 2.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #hud div {
+        flex: 1;
+        text-align: center;
+        line-height: 1.1;
+        height: 44px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 0 6px 3px;
+        border-radius: 14px;
+        background: var(--cream);
+        box-shadow: inset 0 -4px #d9c79d;
+      }
+      #hud b {
+        display: block;
+        font-size: 15.5px;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .snd .x {
+        display: none;
+      }
+      .snd.off .x {
+        display: block;
+      }
+      .snd.off .w {
+        display: none;
+      }
+      #hud i {
+        display: block;
+        font-style: normal;
+        font-size: 14px;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .flat #hud {
+        left: var(--left);
+        max-width: none;
+        margin: 0;
+      }
+      #panel {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: calc(56px + var(--sat));
+        max-width: 640px;
+        margin: auto;
+        padding: 0 8px;
+        pointer-events: none;
+      }
+      .flat #panel {
+        left: var(--left);
+        max-width: none;
+        margin: 0;
+      }
+      #wishes {
+        display: flex;
+        gap: 5px;
+        justify-content: center;
+        margin-bottom: 5px;
+      }
+      #wishes button {
+        pointer-events: auto;
+        position: relative;
+        flex: 0 1 60px;
+        height: 46px;
+        display: grid;
+        place-items: center;
+        border-radius: 12px;
+        background: var(--cream);
+        box-shadow: inset 0 -4px #d9c79d;
+      }
+      #wishes img {
+        display: block;
+        width: 100%;
+        max-width: 54px;
+        height: 37px;
+        object-fit: contain;
+        margin-bottom: 4px;
+        pointer-events: none;
+      }
+      #wishes .yes {
+        background: #a8e6b8;
+        box-shadow: inset 0 -4px #4f9f6b;
+      }
+      #wishes .nope {
+        background: #ffb3a8;
+        box-shadow: inset 0 -4px #cf5a4c;
+      }
+      #wishes .told {
+        outline: 3px solid var(--ink);
+        outline-offset: -1px;
+      }
+      #wishes .yes::after,
+      #wishes .nope::after {
+        content: "✓";
+        position: absolute;
+        right: -4px;
+        top: -5px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: #2f8f50;
+        color: #fff;
+        font:
+          800 14px/18px "Baloo 2",
+          sans-serif;
+      }
+      #wishes .nope::after {
+        content: "!";
+        background: #c62f33;
+      }
+      #say {
+        margin: 0 auto;
+        min-height: 40px;
+        max-width: 470px;
+        display: grid;
+        place-items: center;
+        padding: 1px 10px;
+        border-radius: 12px;
+        background: var(--ink);
+        color: #fff6df;
+        font-size: 15px;
+        font-weight: 800;
+        line-height: 1.2;
+        text-align: center;
+        text-wrap: balance;
+      }
+      @media (min-height: 760px) and (orientation: portrait) {
+        #say {
+          min-height: 46px;
+          font-size: 17px;
+        }
+        #wishes button {
+          height: 52px;
+          flex-basis: 66px;
+        }
+        #wishes img {
+          height: 42px;
+          max-width: 60px;
+        }
+      }
+      .go {
+        display: block;
+        width: 100%;
+        min-height: 58px;
+        border-radius: 18px;
+        background: var(--gold);
+        box-shadow: inset 0 -6px var(--goldd);
+        font:
+          400 23px/1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+        padding: 6px 0 8px;
+      }
+      #card {
+        position: fixed;
+        left: 50%;
+        top: calc(12px + var(--sat));
+        translate: -50% 0;
+        width: min(calc(100% - 24px), 400px);
+        max-height: calc(100% - 24px - var(--sat));
+        overflow: auto;
+        background: var(--cream);
+        border-radius: 26px;
+        padding: 20px 18px 18px;
+        text-align: center;
+        box-shadow:
+          inset 0 -7px #e3d1a5,
+          0 10px 40px rgba(10, 5, 30, 0.55);
+        animation: up 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+      #card.low {
+        top: auto;
+        bottom: calc(12px + var(--sab));
+      }
+      .flat #card.low {
+        top: auto;
+        left: auto;
+        right: 8px;
+        translate: none;
+        width: min(340px, 46%);
+        bottom: 8px;
+      }
+      @keyframes up {
+        from {
+          transform: translateY(-60px);
+          opacity: 0;
+        }
+      }
+      #card h2 {
+        font-size: 28px;
+      }
+      #card p {
+        margin: 8px 0 14px;
+        font-size: 16px;
+        text-wrap: balance;
+      }
+      #card ul {
+        margin: 8px 0 12px;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 5px;
+      }
+      #card li {
+        padding: 4px 8px;
+        border-radius: 10px;
+        background: #f1e1b8;
+        font-size: 15px;
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+      #card .two svg {
+        width: 18px;
+        height: 18px;
+        vertical-align: -3px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .two {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .two button {
+        flex: 1;
+        min-height: 46px;
+        padding: 0 4px 3px;
+        line-height: 1.1;
+        border-radius: 14px;
+        background: #eeddb2;
+        box-shadow: inset 0 -4px #d3bd86;
+        font-weight: 800;
+      }
+      .st {
+        display: flex;
+        justify-content: center;
+        gap: 1px;
+      }
+      .st svg {
+        width: 17px;
+        height: 17px;
+        fill: #cdb985;
+      }
+      .st svg.on {
+        fill: #ff9d0b;
+      }
+      .st.big {
+        margin-bottom: 6px;
+      }
+      .st.big svg {
+        width: 58px;
+        height: 58px;
+        stroke: var(--ink);
+        stroke-width: 1.6;
+        stroke-linejoin: round;
+      }
+      #ad {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        max-width: 640px;
+        margin: auto;
+      }
+      #ad p {
+        position: absolute;
+        left: 12px;
+        top: calc(12px + var(--sat));
+        margin: 0;
+        padding: 2px 10px;
+        border-radius: 8px;
+        background: var(--cream);
+        font-size: 15px;
+      }
+      #skip {
+        position: absolute;
+        right: 12px;
+        top: calc(6px + var(--sat));
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 14px;
+        background: rgba(20, 12, 45, 0.85);
+        color: #fff;
+        font-weight: 800;
+        pointer-events: auto;
+      }
+      #cap {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: calc(62px + var(--sat));
+        text-align: center;
+        font-size: clamp(28px, 8.5vw, 42px);
+        color: #fff;
+        -webkit-text-stroke: 9px #d3122f;
+        paint-order: stroke fill;
+        transform: rotate(-2deg);
+      }
+      #menu {
+        position: fixed;
+        inset: 0;
+        overflow: auto;
+        touch-action: pan-y;
+        color: var(--ink);
+      }
+      #menu > div {
+        max-width: 560px;
+        margin: auto;
+        padding: calc(26px + var(--sat)) 16px 40px;
+      }
+      #menu header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 44px;
+        gap: 4px 12px;
+        align-items: start;
+        margin-bottom: 18px;
+      }
+      #menu .all {
+        justify-self: start;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0 16px 3px 10px;
+        margin-bottom: 12px;
+        border-radius: 14px;
+        background: var(--cream);
+        box-shadow: inset 0 -4px #d9c79d;
+        color: var(--ink);
+        font-weight: 800;
+      }
+      #menu .all svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #menu .snd {
+        grid-area: 1/2;
+      }
+      #menu h1 {
+        grid-column: 1/-1;
+      }
+      #menu h1 {
+        font-size: clamp(38px, 11.5vw, 60px);
+        color: #fff;
+        -webkit-text-stroke: 9px var(--ink);
+        paint-order: stroke fill;
+        line-height: 0.95;
+      }
+      #total {
+        margin: 4px 0 0;
+        font-size: 17px;
+        color: var(--soft);
+        grid-column: 1/-1;
+      }
+      #total b {
+        color: var(--ink);
+      }
+      #menu .go {
+        color: var(--ink);
+      }
+      #today {
+        display: block;
+        width: 100%;
+        margin-top: 10px;
+        padding: 9px 10px 13px;
+        border-radius: 18px;
+        background: #8edcb4;
+        box-shadow: inset 0 -6px #4b9c7d;
+        text-align: center;
+      }
+      #today span {
+        display: block;
+        font:
+          400 21px/1.1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+      }
+      #today b {
+        display: block;
+        font-size: 15px;
+        line-height: 1.15;
+        margin-top: 3px;
+      }
+      #street {
+        display: grid;
+        gap: 22px;
+        margin-top: 22px;
+      }
+      section .roof {
+        display: block;
+        width: 100%;
+        height: 40px;
+        fill: var(--roof);
+        stroke: var(--ink);
+        stroke-width: 3;
+        stroke-linejoin: round;
+        overflow: visible;
+        margin-bottom: -2px;
+      }
+      section .roof path {
+        vector-effect: non-scaling-stroke;
+      }
+      section > div {
+        margin: 0 8px;
+        padding: 10px 10px 14px;
+        border: 3px solid var(--ink);
+        border-radius: 0 0 8px 8px;
+        background: var(--wall);
+        text-align: center;
+      }
+      section h2 {
+        font-size: 22px;
+      }
+      section p {
+        margin: 2px 0 9px;
+        font-size: 15px;
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+      .h0 {
+        --wall: #ffd9a0;
+        --roof: #d9534f;
+      }
+      .h1 {
+        --wall: #b8e2f2;
+        --roof: #3f6fb5;
+      }
+      .h2 {
+        --wall: #ffc2b0;
+        --roof: #7a5a4a;
+      }
+      .h3 {
+        --wall: #c8ecb4;
+        --roof: #3f8f5a;
+      }
+      .h4 {
+        --wall: #dccbf7;
+        --roof: #6f5fae;
+      }
+      .h5 {
+        --wall: #ffe28a;
+        --roof: #c8622f;
+      }
+      .shut {
+        --wall: #cfd3dd;
+        --roof: #8f96a8;
+      }
+      .win {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 7px;
+      }
+      .win button {
+        height: 54px;
+        border: 3px solid var(--ink);
+        border-radius: 8px 8px 3px 3px;
+        background:
+          linear-gradient(var(--ink), var(--ink)) 50% / 0 100% no-repeat,
+          linear-gradient(160deg, #5a6a96 45%, #6f80ad 45% 62%, #5a6a96 62%);
+        color: #fff;
+        font:
+          400 21px/1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+        padding-top: 4px;
+        box-shadow: 0 5px 0 -1px #fff6df;
+      }
+      .win .lit {
+        background: radial-gradient(circle at 50% 60%, #fff6c8, #ffd23f 75%);
+        color: var(--ink);
+      }
+      .win .next {
+        outline: 4px solid #ff7a3d;
+        outline-offset: 1px;
+      }
+      .win button:disabled {
+        background: #7d8498;
+        color: #fff;
+        cursor: default;
+      }
+      #watch {
+        min-height: 44px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        font-weight: 800;
+        margin-top: 18px;
+      }
+      .flat #card {
+        top: 8px;
+        max-height: calc(100% - 16px);
+        width: 560px;
+      }
+      .flat #card ul {
+        grid-template-columns: 1fr 1fr;
+      }
+      .flat #card ul:has(> :only-child) {
+        grid-template-columns: 1fr;
+      }
+      .flat #card li:only-child {
+        grid-column: 1/-1;
+      }
+      .flat #card {
+        padding: 10px 16px 12px;
+      }
+      .flat #card ul {
+        margin: 6px 0 8px;
+      }
+      .flat #card .go {
+        min-height: 48px;
+      }
+      .flat #card .two {
+        margin-top: 8px;
+      }
+      .flat .st.big svg {
+        width: 40px;
+        height: 40px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #card {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="cv"
+      aria-label="The flat. Drag the pieces into it and tap them to turn. With keys: a number takes a piece, the arrows move it, Space turns it, Enter lays it down."
+    ></canvas>
+    <div id="hud" hidden>
+      <button id="home" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+      <div><b id="name"></b><i id="sub"></i></div>
+      <button id="hint" aria-label="Hint">
+        <svg viewBox="0 0 24 24">
+          <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.500c1 1 1 1.500 1 2.500h6c0-1 0-1.500 1-2.500A6 6 0 0 0 12 3z" />
+        </svg>
+      </button>
+      <button class="snd" aria-label="Turn sound off">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9h4l5-5v16l-5-5H4z" />
+          <path class="w" d="M17 9q3 3 0 6" />
+          <path class="x" d="m17 9 5 6m0-6-5 6" />
+        </svg>
+      </button>
+    </div>
+    <div id="panel" hidden>
+      <div id="wishes"></div>
+      <p id="say" role="status"></p>
+    </div>
+    <div id="ad" hidden>
+      <p>Ad (a fake one)</p>
+      <button id="skip">Skip ad</button>
+      <h2 id="cap"></h2>
+    </div>
+    <div id="card" role="dialog" hidden></div>
+    <div id="menu" hidden>
+      <div>
+        <header>
+          <button class="all" data-all>
+            <svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>All games
+          </button>
+          <h1>Everything fits in this flat</h1>
+          <button class="snd" aria-label="Turn sound off">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9h4l5-5v16l-5-5H4z" />
+              <path class="w" d="M17 9q3 3 0 6" />
+              <path class="x" d="m17 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <p id="total"></p>
+        </header>
+        <button class="go" id="go">Play</button>
+        <button id="today"><span>Today's home</span><b></b></button>
+        <div id="street"></div>
+        <button id="watch">Watch the fake ad again</button>
+      </div>
+    </div>
+    <script src="../../shared/between.js"></script>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>
