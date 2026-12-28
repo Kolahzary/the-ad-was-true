@@ -2,7 +2,13 @@ Small games that really play like the misleading mobile game ads, all in one And
 Number tower, Hold the path, Save the dog, Save the king, Freezing town, King on the wall, Dig to the fish, Escape the zombies, Keep them warm,
 The last train, Spell your way out, The bus that grows, One week at the court, Slide the glass, The winter clearing, The little hotel, Whole cakes only, The plague doctor, Something is wrong here, Fins or shoes?, Under the sand, Everything fits in this flat, Something is wrong in the tall grass, The mending shop, Three tools, one house, The sushi belt, Drive the digger, The secret of the old house, Bring the sheep home, Evolution run and Small fish, big sea. Plus Picnic Panic, which is not from an ad: we made it up.
 
-**New in 1.10:** eight new games, so there are thirty-two now.
+**New in 1.11:** two new games, so there are thirty-four now.
+
+- Evolution run: run through time, from caveman to robot and back. Every obstacle wants one age, so always forward is
+  wrong.
+- Small fish, big sea: eat who is smaller, hide from the one with teeth, and grow until you eat who chased you.
+
+**New in 1.10:** eight new games.
 
 - Something to think about: Everything fits in this flat, The mending shop, Three tools, one house, The secret of the old
   house and Bring the sheep home.
@@ -11,7 +17,7 @@ The last train, Spell your way out, The bus that grows, One week at the court, S
 - Fins or shoes?: changing too early no longer gets you stuck on the first track.
 - Pull the pin: after a win, or when a level is too hard, you can send us your try if you like.
 
-Versions 1.7 to 1.9 get the new games by themselves. If you have 1.7, install this version over it once: then the progress
+Versions 1.7 to 1.10 get the new games by themselves. If you have 1.7, install this version over it once: then the progress
 code in Settings works, and the text follows your phone's text size.
 
 **Works offline.** Everything is inside the app. No ads, no tracking. It goes online for one thing: when there is a new
