@@ -5,13 +5,60 @@
   "inkBudget": 180,
   "stars": [135, 165],
   "beeDelay": 6,
-  "statics": [{ "type": "rect", "x": 96, "y": 34, "w": 306, "h": 40, "skin": "grass" }],
-  "killers": [{ "x": 0, "y": 34, "w": 96, "h": 30, "kind": "water" }],
-  "homes": [{ "x": 356, "y": 74 }],
-  "dogs": [{ "id": "dog", "x": 236, "y": 92, "walk": -1 }],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 96,
+      "y": 34,
+      "w": 306,
+      "h": 40,
+      "skin": "grass"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 96,
+      "h": 30,
+      "kind": "water"
+    }
+  ],
+  "homes": [
+    {
+      "x": 356,
+      "y": 74
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 236,
+      "y": 92,
+      "walk": -1
+    }
+  ],
   "hives": [
-    { "x": 60, "y": 660, "count": 6, "delay": 1 },
-    { "x": 342, "y": 660, "count": 6, "delay": 1 }
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 190,
+      "y": 74,
+      "w": 92,
+      "h": 62
+    }
   ],
   "solution": {
     "strokes": [

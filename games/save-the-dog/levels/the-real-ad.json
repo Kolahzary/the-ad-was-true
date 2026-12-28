@@ -2,8 +2,8 @@
   "id": "the-real-ad",
   "name": "The real ad",
   "hint": "Lava, saws, fire and bees, as in the picture. Except that this one can be done.",
-  "inkBudget": 200,
-  "stars": [165, 183],
+  "inkBudget": 245,
+  "stars": [199, 220],
   "statics": [
     {
       "type": "rect",
@@ -77,16 +77,24 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 168,
+      "y": 142,
+      "w": 46,
+      "h": 16
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
-          [150, 124],
-          [152, 150],
-          [168, 164],
-          [192, 168],
-          [214, 158],
-          [219, 104]
+          [155, 125],
+          [155, 164],
+          [170, 181],
+          [195, 187],
+          [217, 174],
+          [222, 105]
         ]
       }
     ],

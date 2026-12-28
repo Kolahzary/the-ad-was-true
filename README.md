@@ -221,10 +221,13 @@ Bugs and ideas for later are in the issues.
   still, only fighting, or only building mines and walls has to lose. `node bots.mjs 8` there prints the full comparison.
 - **Save the dog:** plays every level's solution, also drawn like a finger at four frame rates, and recounts the first 40 of
   the 500 random lines behind each level's odds (one line of difference is allowed: processors round differently). Our own
-  levels must also win with a line that is a few points off, and every page of the day must have a line that wins.
+  levels must also win with a line that is a few points off, and every page of the day must have a line that wins. The lazy
+  way has a limit too: 60 tiny circles around the dog and 12 small roofs are tried on every level. In chapters 1 to 3 they
+  may win, in 4 to 6 at most 24 of the 60 circles, in 7 to 11 at most 12 circles and 8 roofs, and from chapter 12 on at
+  most 3 and 3 (pages of the day: 6 and 4). The counts are in `lazy.json`; exceptions have a name and a reason in the test.
   `node games/save-the-dog/test.mjs the-lot` recounts all 500 of one level. After a change to the rules or levels,
-  `node test.mjs count` in its folder counts them all again, and `node test.mjs days` finds new pages of the day (ten
-  minutes). Needs Planck 1.5.1 too.
+  `node test.mjs count` in its folder counts them all again, and `node test.mjs days` finds new pages of the day (half an
+  hour). Needs Planck 1.5.1 too.
 - **Save the king:** checks every step of the board against a second, separately written version, plays the same moves at
   five frame rates, and lets simulated players play every level: the right colour must win, random matches much less.
   `node test.mjs table` in its folder prints how often each kind of player wins, for balancing.

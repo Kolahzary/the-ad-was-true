@@ -2,8 +2,8 @@
   "id": "storm-shelter",
   "name": "Storm shelter",
   "hint": "Wind from the left and two boulders from above.",
-  "inkBudget": 245,
-  "stars": [200, 222],
+  "inkBudget": 265,
+  "stars": [216, 240],
   "statics": [
     {
       "type": "rect",
@@ -84,16 +84,23 @@
       "delay": 1
     }
   ],
+  "saws": [
+    {
+      "x": 198,
+      "y": 126,
+      "r": 8
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
           [150, 78],
-          [152, 112],
-          [170, 134],
-          [198, 142],
-          [226, 134],
-          [242, 112],
+          [152, 116],
+          [170, 142],
+          [198, 150],
+          [226, 142],
+          [242, 116],
           [244, 78]
         ]
       }

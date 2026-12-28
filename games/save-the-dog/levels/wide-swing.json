@@ -47,6 +47,14 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 122,
+      "y": 198,
+      "w": 158,
+      "h": 16
+    }
+  ],
   "solution": {
     "strokes": [
       {

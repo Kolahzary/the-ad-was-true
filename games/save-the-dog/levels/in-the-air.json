@@ -2,8 +2,8 @@
   "id": "in-the-air",
   "name": "In the air",
   "hint": "Nothing falls here, not even a line in the middle of the air.",
-  "inkBudget": 205,
-  "stars": [168, 186],
+  "inkBudget": 330,
+  "stars": [271, 301],
   "pinnedInk": true,
   "statics": [
     {
@@ -52,15 +52,24 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 221,
+      "y": 130,
+      "w": 30,
+      "h": 44
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
           [172, 120],
-          [172, 164],
-          [201, 178],
-          [230, 164],
-          [230, 120]
+          [172, 172],
+          [208, 196],
+          [260, 180],
+          [260, 116],
+          [228, 108]
         ]
       }
     ],

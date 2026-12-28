@@ -5,15 +5,70 @@
   "inkBudget": 235,
   "stars": [177, 216],
   "statics": [
-    { "type": "rect", "x": 0, "y": 34, "w": 402, "h": 40, "skin": "grass" },
-    { "type": "rect", "x": 140, "y": 74, "w": 14, "h": 74, "skin": "stone" },
-    { "type": "rect", "x": 248, "y": 74, "w": 14, "h": 74, "skin": "stone" }
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 140,
+      "y": 74,
+      "w": 14,
+      "h": 74,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 248,
+      "y": 74,
+      "w": 14,
+      "h": 74,
+      "skin": "stone"
+    }
   ],
-  "planks": [{ "x": 143, "y": 155, "w": 250, "pivot": 4, "tilt": 30, "limit": 31, "grip": 1 }],
-  "dogs": [{ "id": "dog", "x": 201, "y": 92 }],
+  "planks": [
+    {
+      "x": 143,
+      "y": 155,
+      "w": 250,
+      "pivot": 4,
+      "tilt": 30,
+      "limit": 31,
+      "grip": 1
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
   "hives": [
-    { "x": 60, "y": 660, "count": 6, "delay": 1 },
-    { "x": 342, "y": 660, "count": 6, "delay": 1 }
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 160,
+      "y": 74,
+      "w": 82,
+      "h": 60
+    }
   ],
   "solution": {
     "strokes": [

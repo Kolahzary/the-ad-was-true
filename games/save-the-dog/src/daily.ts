@@ -91,13 +91,24 @@ export const page = (seed: number): Level => {
       { x: x + (s > 0 ? int(56, 80, 2) : -int(126, 150, 2)), y: top + int(0, 30, 5), w: 70, h: int(50, 100, 5) },
     ];
   }
+  /* and something close to him that a tiny circle would have to go through: a flame beside him where he has room, a blade or a patch
+     without ink over his head */
+  const side = chance(50) ? 1 : -1,
+    fx = x + side * int(38, 42),
+    room = st.some((q) => q.type === "rect" && q.y! + q.h! === top && q.x! <= fx - 16 && q.x! + q.w! >= fx + 16),
+    way = !st.some((q) => q.type === "rect" && q.y! + q.h! > top && q.x! < fx + 14 && q.x! + q.w! > fx - 14);
+  const near = int(0, 2);
+  if (near === 0 && room && way) l.fires = [{ x: fx, y: top }];
+  else if (near === 1 && kind !== 5) l.saws = [{ x, y: top + int(53, 56), r: 9 }];
+  else l.forbidden = [...(l.forbidden ?? []), { x: x - 24, y: top + 40, w: 48, h: int(16, 24, 2) }];
+  l.inkBudget += 50;
   const at = [60, 131, 201, 271, 342].filter(() => chance(45)),
     n = int(9, 14);
   if (!at.length) at.push(201);
   l.hives = at.map((q, i) => ({ x: q, y: 660, count: Math.ceil(n / at.length), delay: 1 + (i && chance(30) ? 3 : 0) }));
   return l;
 };
-/** A page with its stored line as the solution: [number, which random line, how many of 500 random lines win]. */
+/** A page with its stored line as the solution: [number, which random line, how many of 500 random lines win, of 60 tiny circles, of 12 small roofs]. */
 export const dressed = ([seed, line]: readonly number[]): Level => {
   const l = page(seed),
     p = randomLines(l, line + 1)[line],

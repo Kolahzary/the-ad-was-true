@@ -2,8 +2,8 @@
   "id": "between-teeth",
   "name": "Between the teeth",
   "hint": "Blades everywhere. Paint around him, not through them.",
-  "inkBudget": 175,
-  "stars": [144, 159],
+  "inkBudget": 220,
+  "stars": [179, 199],
   "pinnedInk": true,
   "statics": [
     {
@@ -28,7 +28,7 @@
     },
     {
       "x": 201,
-      "y": 172,
+      "y": 188,
       "r": 30
     }
   ],
@@ -53,15 +53,23 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 182,
+      "y": 114,
+      "w": 38,
+      "h": 20
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
-          [173, 79],
-          [176, 114],
-          [201, 131],
-          [226, 114],
-          [229, 79]
+          [173, 80],
+          [173, 130],
+          [202, 152],
+          [232, 130],
+          [232, 80]
         ]
       }
     ],

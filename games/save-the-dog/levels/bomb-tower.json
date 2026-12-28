@@ -96,6 +96,12 @@
       "delay": 1
     }
   ],
+  "fires": [
+    {
+      "x": 238,
+      "y": 74
+    }
+  ],
   "solution": {
     "strokes": [
       {

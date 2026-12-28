@@ -2,8 +2,8 @@
   "id": "saw-steps",
   "name": "Zigzag",
   "hint": "A blade above on the left, one below on the right. Bend the line around both.",
-  "inkBudget": 330,
-  "stars": [272, 302],
+  "inkBudget": 350,
+  "stars": [287, 319],
   "statics": [
     {
       "type": "rect",
@@ -64,17 +64,25 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 172,
+      "y": 112,
+      "w": 50,
+      "h": 20
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
-          [156, 78],
-          [160, 112],
-          [182, 128],
-          [222, 148],
-          [290, 150],
-          [326, 130],
-          [328, 98]
+          [162, 79],
+          [164, 122],
+          [188, 146],
+          [226, 159],
+          [292, 157],
+          [327, 132],
+          [329, 99]
         ]
       }
     ],

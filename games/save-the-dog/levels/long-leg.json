@@ -2,8 +2,8 @@
   "id": "long-leg",
   "name": "One long leg",
   "hint": "One foot beside him, the other far below on the other bank.",
-  "inkBudget": 385,
-  "stars": [318, 352],
+  "inkBudget": 425,
+  "stars": [350, 388],
   "statics": [
     {
       "type": "rect",
@@ -59,16 +59,23 @@
       "delay": 1
     }
   ],
+  "saws": [
+    {
+      "x": 184,
+      "y": 202,
+      "r": 9
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
           [146, 154],
-          [148, 186],
-          [166, 206],
-          [204, 210],
-          [262, 184],
-          [312, 136],
+          [146, 200],
+          [164, 222],
+          [204, 226],
+          [262, 196],
+          [312, 140],
           [322, 78]
         ]
       }

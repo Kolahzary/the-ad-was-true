@@ -7,17 +7,20 @@ import { availableParallelism } from "node:os";
 process.chdir(import.meta.dirname);
 // node test.mjs             everything, shared out over at most 4 processes; recounts the first 40 random lines of each level
 // node test.mjs the-lot     one level by name, all 500 random lines recounted
-// node test.mjs days         looks for new pages of the day and writes src/days.json (some minutes)
-// node test.mjs count       counts all 500 lines of every level again and writes src/odds.json (a minute or two)
+// node test.mjs days         looks for new pages of the day and writes src/days.json (up to half an hour)
+// node test.mjs count       counts all 500 lines of every level again and writes src/odds.json (about twenty minutes)
 /* Processors round the last digit differently, and that can tip a line that only just holds: 1 of the 1800 on GitHub's x64 machines against an Arm Mac. */
 const SLACK = 1;
 const ALL = 500,
   FEW = 40,
+  CIRCLES = 60,
+  SOME = 12,
   [what, share, shares] = process.argv.slice(2);
 if (!share && (!what || what === "count" || what === "days")) {
   const n = +process.env.SHARES || Math.max(1, Math.min(4, availableParallelism() >> 1)),
     won = {},
-    first = {};
+    first = {},
+    lazy = {};
   const days = [];
   const codes = await Promise.all(
     Array.from(
@@ -25,13 +28,14 @@ if (!share && (!what || what === "count" || what === "days")) {
       (_, i) =>
         new Promise((done) =>
           fork("test.mjs", [what ?? "all", String(i), String(n)])
-            .on("message", ([id, few, all]) => {
+            .on("message", ([id, few, all, circles, ...rest]) => {
               if (what === "days") {
-                days.push([id, few, all]);
+                days.push([id, few, all, circles, ...rest]);
                 return;
               }
               first[id] = few;
               won[id] = all;
+              lazy[id] = circles;
             })
             .on("exit", done),
         ),
@@ -42,6 +46,9 @@ if (!share && (!what || what === "count" || what === "days")) {
     const order = JSON.parse(readFileSync("src/levels.gen.json", "utf8")).chapters.flatMap((c) => c.levels),
       sorted = (o) => Object.fromEntries(order.map((id) => [id, o[id]]));
     writeFileSync("src/odds.json", JSON.stringify({ of: ALL, won: sorted(won), first: sorted(first) }, null, 1) + "\n");
+    /* apart from the odds, because the game itself does not need them. One line per level */
+    const rows = Object.entries(sorted(lazy)).map(([id, l]) => ` ${JSON.stringify(id)}: ${JSON.stringify(l)}`);
+    writeFileSync("lazy.json", `{\n${rows.join(",\n")}\n}\n`);
   }
   /* one of each kind after the other */
   if (what === "days" && !failed) {
@@ -74,7 +81,7 @@ if (!share && (!what || what === "count" || what === "days")) {
 const tmp = `node_modules/.cache/dog-${process.pid}.mjs`;
 await build({
   stdin: {
-    contents: `export { Sim, playOut } from "./src/rules"; export { randomLines } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`,
+    contents: `export { Sim, playOut } from "./src/rules"; export { randomLines, smallRoofs, tinyCircles } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`,
     resolveDir: ".",
   },
   nodePaths: ["node_modules"],
@@ -83,14 +90,42 @@ await build({
   platform: "node",
   outfile: tmp,
 });
-const { AD_LINE, DAYS, KINDS, Sim, Loop, dressed, page, randomLines, fallen, playOut, struck } = await import(
-  "./" + tmp
-);
+const {
+  AD_LINE,
+  DAYS,
+  KINDS,
+  Sim,
+  Loop,
+  dressed,
+  page,
+  randomLines,
+  smallRoofs,
+  tinyCircles,
+  fallen,
+  playOut,
+  struck,
+} = await import("./" + tmp);
 rmSync(tmp);
 const { chapters, levels } = JSON.parse(readFileSync("src/levels.gen.json", "utf8")),
-  odds = what === "count" || what === "days" ? null : JSON.parse(readFileSync("src/odds.json", "utf8"));
+  odds = what === "count" || what === "days" ? null : JSON.parse(readFileSync("src/odds.json", "utf8")),
+  lazy = odds && JSON.parse(readFileSync("lazy.json", "utf8"));
 const vec = (line) => line.map(([x, y]) => ({ x, y }));
 
+/* The lazy way: a tiny circle around him, or a small box or roof. In the first three chapters that is a nice first idea. After that it
+ * gets rarer, and from chapter 12 on it is no way to win. [circles of 60, small roofs of 12] that may win at most, by chapter. */
+const LAZY = (chapter) => (chapter <= 3 ? [CIRCLES, 12] : chapter <= 6 ? [24, 12] : chapter <= 11 ? [12, 8] : [3, 3]);
+/* the pages of the day are for everybody, so a little more than in the last chapters */
+const DAY = [6, 4];
+/* here a snug line really is the answer: it hangs over his head and rests on him, because nothing holds on the ice */
+const CLEVER = { staple: [4, 4] };
+const lazily = (level, list) =>
+  list.filter((strokes) => playOut({ ...level, solution: { strokes } }).outcome?.won).length;
+/** [the first 12 circles, all 60, the small roofs] */
+const lazyOf = (level, all = true) => {
+  const list = tinyCircles(level, CIRCLES),
+    some = lazily(level, list.slice(0, SOME));
+  return [some, all ? some + lazily(level, list.slice(SOME)) : null, lazily(level, smallRoofs(level))];
+};
 const saved = (level, lines) => lines.filter((l) => playOut(level, { lines: [l] }).outcome?.won).length;
 
 /* ---------- like in the game: a finger, and frames of any length ---------- */
@@ -149,7 +184,7 @@ if (what === "count") {
     if (i % shares === +share) {
       const lines = randomLines(levels[id], ALL),
         few = saved(levels[id], lines.slice(0, FEW));
-      process.send([id, few, few + saved(levels[id], lines.slice(FEW))]);
+      process.send([id, few, few + saved(levels[id], lines.slice(FEW)), lazyOf(levels[id])]);
     }
   process.exit(0);
 }
@@ -173,23 +208,29 @@ if (what === "days") {
           few = wins(l, lines.slice(0, FEW));
         if (few.length < 1 || few.length > 20) continue;
         if (playOut(l, { lines: [[{ x: 8, y: 540 }]] }).outcome?.won !== false) continue;
+        /* the lazy way must not do it. A look at a few first, that is quicker */
+        if (lazily(l, tinyCircles(l, SOME)) > 2 || lazily(l, smallRoofs(l)) > DAY[1]) continue;
+        const [some, circles, roofs] = lazyOf(l);
+        if (circles > DAY[0]) continue;
         const all = [...few, ...wins(l, lines.slice(FEW)).map(([i, s]) => [i + FEW, s])];
         if (all.length < 10 || all.length > 225) continue;
         const sure = all
           .sort((a, b) => a[1].inkUsed - b[1].inkUsed)
           .find(([i]) => {
             const d = dressed([seed, i]);
-            return SHAKY.every((nudge) => playOut(d, { nudge }).outcome?.won);
+            /* a line that needs nearly all the ink leaves no room for two stars and one */
+            return d.stars[0] < d.stars[1] && SHAKY.every((nudge) => playOut(d, { nudge }).outcome?.won);
           });
         if (!sure) continue;
         got++;
-        process.send([seed, sure[0], all.length]);
+        process.send([seed, sure[0], all.length, circles, roofs, some]);
       }
   process.exit(0);
 }
 {
   let wrong = 0,
-    n = 0;
+    n = 0,
+    lazyWins = 0;
   for (const [i, day] of DAYS.entries())
     if (!only && i % shares === +share) {
       const l = dressed(day),
@@ -199,8 +240,19 @@ if (what === "days") {
         wrong++;
         console.log("    page", day[0], o);
       }
+      const [some, , roofs] = lazyOf(l, false);
+      if (!(
+        day[3] <= DAY[0] &&
+        day[4] <= DAY[1] &&
+        Math.abs(roofs - day[4]) <= SLACK &&
+        Math.abs(some - day[5]) <= SLACK
+      )) {
+        lazyWins++;
+        console.log("    page", day[0], "tiny circles", day[3], "small roofs", day[4], "again", some, roofs);
+      }
     }
   if (!only) check(n > 10 && !wrong, "pages of the day:", n, "checked,", wrong, "without a line that wins");
+  if (!only) check(!lazyWins, "pages of the day where a tiny circle or a small roof wins too often:", lazyWins);
 }
 if (share === "0") {
   check(
@@ -305,6 +357,21 @@ for (const [i, id] of ids.entries()) {
     same ? "same at every frame rate" : "DIFFERS",
     steady ? "" : "NOT STEADY",
     `| random lines ${again} of ${n}, counted before ${claimed}`,
+  );
+  /* the numbers are the counted ones, and those are within the limits */
+  const chapter = chapters.findIndex((c) => c.levels.includes(id)) + 1,
+    [some, circles, roofs] = lazyOf(level, !!only),
+    [wasSome, wasCircles, wasRoofs] = lazy[id],
+    [mostCircles, mostRoofs] = CLEVER[id] ?? LAZY(chapter);
+  check(
+    Math.abs(some - wasSome) <= SLACK &&
+      Math.abs((circles ?? wasCircles) - wasCircles) <= SLACK &&
+      Math.abs(roofs - wasRoofs) <= SLACK &&
+      wasCircles <= mostCircles &&
+      wasRoofs <= mostRoofs,
+    id.padEnd(20),
+    `tiny circles ${wasCircles} of ${CIRCLES}, at most ${mostCircles} | small roofs ${wasRoofs} of 12, at most ${mostRoofs}`,
+    `| again ${some} of ${SOME} circles, counted before ${wasSome}, and ${roofs} roofs`,
   );
 }
 process.exit(bad ? 1 : 0);

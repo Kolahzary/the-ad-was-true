@@ -2,8 +2,8 @@
   "id": "top-heavy",
   "name": "Top heavy",
   "hint": "The boulder rolls into the crate, and the crate falls on him. Make a small, strong roof.",
-  "inkBudget": 215,
-  "stars": [174, 194],
+  "inkBudget": 240,
+  "stars": [196, 218],
   "statics": [
     {
       "type": "rect",
@@ -94,18 +94,26 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 180,
+      "y": 112,
+      "w": 42,
+      "h": 24
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
           [167, 78],
-          [167, 104],
-          [171, 121],
-          [184, 134],
-          [201, 138],
-          [218, 134],
-          [231, 121],
-          [235, 104],
+          [167, 112],
+          [171, 131],
+          [184, 144],
+          [201, 148],
+          [218, 144],
+          [231, 131],
+          [235, 112],
           [235, 78]
         ]
       }

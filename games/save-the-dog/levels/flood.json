@@ -2,8 +2,8 @@
   "id": "flood",
   "name": "High water",
   "hint": "Two stones are left beside his, and one of them has a bomb on it. Use the other.",
-  "inkBudget": 260,
-  "stars": [212, 235],
+  "inkBudget": 300,
+  "stars": [244, 271],
   "statics": [
     {
       "type": "rect",
@@ -88,16 +88,23 @@
       "delay": 1
     }
   ],
+  "saws": [
+    {
+      "x": 208,
+      "y": 152,
+      "r": 8
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
           [177, 104],
-          [178, 136],
-          [198, 152],
-          [222, 152],
-          [290, 136],
-          [306, 126],
+          [178, 150],
+          [196, 172],
+          [222, 172],
+          [290, 146],
+          [306, 130],
           [308, 104]
         ]
       }

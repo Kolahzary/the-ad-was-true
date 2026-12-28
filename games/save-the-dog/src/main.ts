@@ -439,13 +439,38 @@ const paintBack = () => {
     c.lineWidth = 2.5;
     c.strokeRect(r.x, y, r.w, r.h);
     c.setLineDash([]);
+    const mid = r.x + r.w / 2;
+    if (r.w < 96) {
+      /* the words are wider than this one: a crossed-out line of ink says the same */
+      const q = Math.min(9, Math.max(6, r.h / 2 - 1)),
+        at = y + Math.min(q + 3, r.h / 2);
+      c.lineCap = "round";
+      c.beginPath();
+      c.arc(mid, at, q, 0, 7);
+      c.fillStyle = "#fff";
+      c.fill();
+      c.lineWidth = q * 0.36;
+      c.strokeStyle = C.line;
+      c.beginPath();
+      c.moveTo(mid - q * 0.55, at + q * 0.3);
+      c.quadraticCurveTo(mid - q * 0.1, at - q * 0.8, mid + q * 0.55, at - q * 0.1);
+      c.stroke();
+      c.strokeStyle = "#c01f38";
+      c.lineWidth = q * 0.3;
+      c.beginPath();
+      c.arc(mid, at, q, 0, 7);
+      c.moveTo(mid - q * 0.7, at - q * 0.7);
+      c.lineTo(mid + q * 0.7, at + q * 0.7);
+      c.stroke();
+      continue;
+    }
     c.font = "800 15px 'Baloo 2',sans-serif";
     c.textAlign = "center";
     c.lineWidth = 5;
     c.strokeStyle = C.paper;
-    c.strokeText("No ink here", r.x + r.w / 2, y + 19);
+    c.strokeText("No ink here", mid, y + 19);
     c.fillStyle = "#c01f38";
-    c.fillText("No ink here", r.x + r.w / 2, y + 19);
+    c.fillText("No ink here", mid, y + 19);
   }
   posts(sim, Y, low);
   c.restore();

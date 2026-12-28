@@ -2,8 +2,8 @@
   "id": "tipping-bridge",
   "name": "Tipping bridge",
   "hint": "He walks over it and it tips. Reach over both ends.",
-  "inkBudget": 365,
-  "stars": [301, 334],
+  "inkBudget": 360,
+  "stars": [295, 327],
   "statics": [
     {
       "type": "rect",
@@ -69,12 +69,20 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 8,
+      "y": 140,
+      "w": 64,
+      "h": 74
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
-          [70, 146],
-          [344, 146]
+          [78, 146],
+          [346, 146]
         ]
       }
     ],

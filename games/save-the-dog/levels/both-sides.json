@@ -2,8 +2,8 @@
   "id": "both-sides",
   "name": "One on each side",
   "hint": "The left one first, then the right one. There is just room for a leg on each side of him.",
-  "inkBudget": 215,
-  "stars": [177, 197],
+  "inkBudget": 275,
+  "stars": [226, 250],
   "statics": [
     {
       "type": "rect",
@@ -47,18 +47,26 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 180,
+      "y": 114,
+      "w": 42,
+      "h": 28
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
           [171, 78],
-          [171, 112],
-          [175, 127],
-          [186, 138],
-          [201, 142],
-          [216, 138],
-          [227, 127],
-          [231, 112],
+          [171, 132],
+          [175, 149],
+          [186, 160],
+          [201, 164],
+          [216, 160],
+          [227, 149],
+          [231, 132],
           [231, 78]
         ]
       }

@@ -1,9 +1,9 @@
 {
   "id": "everything-falls",
   "name": "Everything falls",
-  "hint": "A boulder, a bomb and a gust. One roof, low and wide.",
-  "inkBudget": 225,
-  "stars": [185, 206],
+  "hint": "A boulder, a bomb and a gust. One roof, high enough and wide.",
+  "inkBudget": 265,
+  "stars": [216, 239],
   "statics": [
     {
       "type": "rect",
@@ -79,17 +79,25 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 184,
+      "y": 112,
+      "w": 48,
+      "h": 22
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
-          [162, 78],
-          [166, 109],
-          [186, 127],
-          [213, 133],
-          [242, 125],
-          [257, 107],
-          [261, 78]
+          [161, 79],
+          [163, 118],
+          [182, 140],
+          [210, 146],
+          [239, 138],
+          [254, 116],
+          [257, 79]
         ]
       }
     ],

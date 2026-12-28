@@ -2,8 +2,8 @@
   "id": "two-winds",
   "name": "Two winds",
   "hint": "One blows left, one blows right. Make a roof that just fits between the two posts.",
-  "inkBudget": 265,
-  "stars": [216, 239],
+  "inkBudget": 290,
+  "stars": [238, 264],
   "statics": [
     {
       "type": "rect",
@@ -85,18 +85,25 @@
       "delay": 1
     }
   ],
+  "saws": [
+    {
+      "x": 201,
+      "y": 127,
+      "r": 9
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
           [151, 78],
-          [151, 98],
-          [158, 123],
-          [176, 142],
-          [201, 148],
-          [226, 142],
-          [245, 123],
-          [251, 98],
+          [151, 106],
+          [158, 133],
+          [176, 152],
+          [201, 158],
+          [226, 152],
+          [245, 133],
+          [251, 106],
           [251, 78]
         ]
       }

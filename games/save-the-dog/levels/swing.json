@@ -4,10 +4,46 @@
   "hint": "It hangs on two ropes and nothing else. Gently.",
   "inkBudget": 290,
   "stars": [221, 269],
-  "planks": [{ "x": 201, "y": 160, "w": 170, "ropes": 330 }],
-  "killers": [{ "x": 0, "y": 34, "w": 402, "h": 60, "kind": "water" }],
-  "dogs": [{ "id": "dog", "x": 201, "y": 183 }],
-  "hives": [{ "x": 201, "y": 660, "count": 10, "delay": 1 }],
+  "planks": [
+    {
+      "x": 201,
+      "y": 160,
+      "w": 170,
+      "ropes": 330
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 60,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 183
+    }
+  ],
+  "hives": [
+    {
+      "x": 201,
+      "y": 660,
+      "count": 10,
+      "delay": 1
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 178,
+      "y": 204,
+      "w": 46,
+      "h": 22
+    }
+  ],
   "solution": {
     "strokes": [
       {

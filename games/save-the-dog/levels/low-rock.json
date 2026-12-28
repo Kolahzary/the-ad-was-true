@@ -2,8 +2,8 @@
   "id": "low-rock",
   "name": "Under the boulder",
   "hint": "It hangs right over his head. Make a low roof before it comes down.",
-  "inkBudget": 210,
-  "stars": [173, 192],
+  "inkBudget": 230,
+  "stars": [188, 208],
   "statics": [
     {
       "type": "rect",
@@ -59,17 +59,23 @@
       "delay": 1
     }
   ],
+  "fires": [
+    {
+      "x": 241,
+      "y": 74
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
-          [152, 78],
-          [158, 108],
-          [176, 122],
-          [201, 126],
-          [226, 122],
-          [244, 108],
-          [250, 78]
+          [159, 80],
+          [163, 108],
+          [181, 122],
+          [209, 127],
+          [244, 124],
+          [264, 114],
+          [270, 80]
         ]
       }
     ],

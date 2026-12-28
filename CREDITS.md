@@ -20,6 +20,8 @@ Changed in the copied files of Save the dog:
   invisible box. Those ends are now dropped.
 - `sim/savedog.ts` and `sim/savedog/stroke.ts`: `emit`, `fieldCountdown`, `ground()`, `handle()` and `win()` can be used by a
   subclass, and the ink in the pot can grow. Nothing in the copied levels plays differently.
+- `slope`, `two-fires` and `heads-up` are played in our own version (`games/save-the-dog/levels/`): the same level with a saw
+  or a flame closer to him, so that a tiny circle around him is not enough. The copied files are as they were.
 - The odds are our own count: 500 random lines per level (`games/save-the-dog/src/odds.json`), made with the project's recipe.
 
 Chapters 7 to 31 of Save the dog (`games/save-the-dog/levels/`), its wind, walking dogs, planks, honey, timed walls and later

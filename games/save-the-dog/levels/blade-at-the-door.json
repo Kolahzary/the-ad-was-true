@@ -2,8 +2,8 @@
   "id": "blade-at-the-door",
   "name": "Blade at the door",
   "hint": "The door is open, and a blade waits outside. Shut it from inside.",
-  "inkBudget": 145,
-  "stars": [118, 131],
+  "inkBudget": 135,
+  "stars": [111, 123],
   "statics": [
     {
       "type": "rect",
@@ -58,13 +58,21 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 202,
+      "y": 74,
+      "w": 64,
+      "h": 64
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
-          [208, 79],
-          [166, 79],
-          [166, 144]
+          [196, 79],
+          [160, 79],
+          [160, 144]
         ]
       }
     ],

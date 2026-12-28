@@ -64,3 +64,80 @@ export const randomLines = (level: Level, n: number): Vec[][] => {
     return p.map(([a, b]) => ({ x: tenth(Math.min(Math.max(a, 8), 394)), y: tenth(Math.min(Math.max(b, 40), 800)) }));
   });
 };
+
+export interface Lazy {
+  delay: number;
+  points: number[][];
+}
+/** A finger that runs out of ink just stops there. A dot costs 8. */
+const tillEmpty = (level: Level, lines: Lazy[]): Lazy[] => {
+  let ink = level.inkBudget - (level.later ?? []).reduce((a, b) => a + b.ink, 0);
+  return lines.flatMap(({ delay, points }) => {
+    if (points.length === 1) ink -= 8;
+    const out = [points[0]];
+    for (let i = 1; i < points.length && ink > 1; i++) {
+      const [a, b] = points[i - 1],
+        [x, y] = points[i],
+        far = Math.hypot(x - a, y - b),
+        part = Math.min(1, ink / far);
+      out.push([a + (x - a) * part, b + (y - b) * part]);
+      ink -= far * part;
+    }
+    return points.length === 1 || out.length > 1 ? [{ delay, points: out }] : [];
+  });
+};
+/** The lazy way: a tiny circle around every dog, as a finger draws it. Neat and sloppy, closed and nearly closed, a bit off the
+ * middle, and every fourth one after a dot somewhere else, so it comes a little later. */
+export const tinyCircles = (level: Level, n: number): Lazy[][] => {
+  const roll = dice(`ring ${level.id}`),
+    between = (a: number, b: number) => a + (b - a) * roll();
+  return Array.from({ length: n }, (_, i) => {
+    const r = [26, 30, 34, 38, 44, 50][i % 6] + between(-2, 2),
+      kind = i % 5,
+      late = i % 4 === 3 ? between(0.4, 1.3) : 0,
+      lines: Lazy[] = level.dogs.map((dog, k) => {
+        const start = 90 + between(-50, 50) + (roll() < 0.3 ? 180 : 0),
+          round = kind === 2 ? between(320, 350) : kind === 3 ? between(365, 385) : 360,
+          turn = roll() < 0.5 ? -round : round,
+          rough = kind ? between(0.03, 0.1) : 0,
+          wide = kind ? between(0.9, 1.12) : 1,
+          x = dog.x + (kind === 4 ? between(-8, 8) : between(-3, 3)),
+          y = dog.y + (kind === 4 ? between(-3, 8) : between(-1, 4)),
+          [u, v] = [between(0, 6.28), between(0, 6.28)];
+        return {
+          delay: k ? 0.4 : late,
+          points: Array.from({ length: 25 }, (_, j) => {
+            const a = ((start + (turn * j) / 24) * Math.PI) / 180,
+              q = r * (1 + rough * (0.6 * Math.sin(2 * a + u) + 0.4 * Math.sin(3 * a + v)));
+            return [Math.min(394, Math.max(8, x + q * Math.cos(a) * wide)), Math.max(36, y + (q * Math.sin(a)) / wide)];
+          }),
+        };
+      });
+    return tillEmpty(level, late ? [{ delay: 0, points: [[8, 700]] }, ...lines] : lines);
+  });
+};
+/** The other lazy drawings that could take its place: a small box or a small round roof right over every dog. */
+export const smallRoofs = (level: Level): Lazy[][] =>
+  [false, true].flatMap((round) =>
+    [28, 36, 44].flatMap((half) =>
+      [44, 56].map((high) =>
+        tillEmpty(
+          level,
+          level.dogs.map(({ x, y }, k) => ({
+            delay: k ? 0.4 : 0,
+            points: round
+              ? Array.from({ length: 9 }, (_, i) => [
+                  x - half * Math.cos((Math.PI * i) / 8),
+                  y - 14 + high * Math.sin((Math.PI * i) / 8),
+                ])
+              : [
+                  [x - half, y - 14],
+                  [x - half, y - 14 + high],
+                  [x + half, y - 14 + high],
+                  [x + half, y - 14],
+                ],
+          })),
+        ),
+      ),
+    ),
+  );

@@ -2,8 +2,8 @@
   "id": "bowling",
   "name": "Bowling",
   "hint": "It rolls in from the left and shoves the roof off the edge. Hang one leg over that side.",
-  "inkBudget": 265,
-  "stars": [215, 239],
+  "inkBudget": 315,
+  "stars": [260, 289],
   "statics": [
     {
       "type": "rect",
@@ -67,16 +67,24 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 184,
+      "y": 158,
+      "w": 38,
+      "h": 28
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
           [152, 90],
-          [154, 150],
-          [172, 176],
-          [202, 184],
-          [226, 168],
-          [230, 124]
+          [154, 166],
+          [172, 196],
+          [202, 204],
+          [228, 188],
+          [232, 124]
         ]
       }
     ],

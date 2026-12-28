@@ -2,8 +2,8 @@
   "id": "three-rooms",
   "name": "Room by room",
   "hint": "The walls go one after the other, and the bees are always one room closer.",
-  "inkBudget": 145,
-  "stars": [120, 133],
+  "inkBudget": 135,
+  "stars": [111, 123],
   "statics": [
     {
       "type": "rect",
@@ -74,13 +74,21 @@
       "delay": 1
     }
   ],
+  "forbidden": [
+    {
+      "x": 272,
+      "y": 74,
+      "w": 64,
+      "h": 66
+    }
+  ],
   "solution": {
     "strokes": [
       {
         "points": [
-          [280, 79],
-          [236, 79],
-          [236, 144]
+          [266, 79],
+          [230, 79],
+          [230, 144]
         ]
       }
     ],
