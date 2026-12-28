@@ -16,7 +16,7 @@ import {
 import * as A from "./art";
 import { cast, icon } from "./figures";
 import { water } from "./places";
-import { begin, perform, starsFor } from "./play";
+import { begin, goal, perform, starsFor } from "./play";
 import { chapters, levels } from "./scenes";
 import type { Scene } from "./scenes";
 import { mood, play, pluck, wake } from "./sound";
@@ -61,6 +61,9 @@ const all = () => makes(scene.letters);
 const one = (w: string) => THINGS[w].same ?? w;
 const knows = (w: string) => save.known.includes(`${scene.id}.${one(w)}`);
 const found = () => all().filter(knows).length;
+const solved = () => !!save.done[scene.id];
+/** What the light bulb helps with now, and the word for it. */
+const aim = () => goal(scene, S, solved(), knows);
 const label = (id: string) => list.label(id);
 
 /* ---------- where things are ---------- */
@@ -177,7 +180,7 @@ const paint = (bad = false) => {
     (path.length || film || mode !== "play" || S.out
       ? ""
       : help > 2
-        ? [...scene.stuck(S)[1]].map((c, i) => `<b class="ghost">${i < help - 2 ? c : ""}</b>`).join("")
+        ? [...(aim()?.[1] ?? "")].map((c, i) => `<b class="ghost">${i < help - 2 ? c : ""}</b>`).join("")
         : Object.keys(save.done).length
           ? ""
           : "<span>Swipe from letter to letter</span>");
@@ -241,12 +244,16 @@ const spell = (w: string) => {
     paint();
     const fresh = !knows(w);
     if (fresh && mode === "play") {
+      const was = aim()?.[1];
       save.known.push(`${scene.id}.${one(w)}`);
       const n = found(),
         m = all().length;
       /* who got out before collects the stars at once */
       if (save.done[scene.id]) save.done[scene.id] = Math.max(save.done[scene.id], starsFor(n, m));
       store();
+      /* while he looks for the rest every new thing is a success, and the help stays with the thing it is about */
+      if (solved()) tries = 0;
+      if (aim()?.[1] !== was) help = 0;
       play(n === m ? "all" : "found");
       count(true);
     }
@@ -283,10 +290,16 @@ const nudge = () => {
   const need = [3, 6, 9][help] ?? 99;
   if (tries >= need && mode === "play" && !S.out) helpNext(true);
 };
-/** Hints cost nothing: first what he thinks, then a picture, then the letters one by one. */
+/** Hints cost nothing: first what he thinks, then a picture, then the letters one by one. Also for the rest of the things, once he has been out. */
 const helpNext = (alone = false) => {
-  const [line, w] = scene.stuck(S);
-  if (alone && help >= 3) return;
+  const to = aim();
+  if (alone && (help >= 3 || !to)) return;
+  if (!to) {
+    say("Every single thing is found. There is nothing more in these letters.", 5, true);
+    $("hint").classList.remove("ready");
+    return;
+  }
+  const [line, w] = to;
   help = Math.min(help + 1, 2 + w.length);
   idle = 0;
   play("think");
@@ -298,7 +311,7 @@ const helpNext = (alone = false) => {
 const lit = (): number[] => {
   if (help < 3 || mode !== "play") return [];
   const used: number[] = [];
-  for (const c of scene.stuck(S)[1].slice(0, help - 2)) {
+  for (const c of (aim()?.[1] ?? "").slice(0, help - 2)) {
     const i = [...scene.letters].findIndex((q, k) => q === c && !used.includes(k));
     if (i >= 0) used.push(i);
   }
@@ -310,7 +323,8 @@ const after = () => {
   const step = flags();
   if (step !== marks) {
     marks = step;
-    tries = help = 0;
+    tries = 0;
+    if (!solved()) help = 0;
   } else if (THINGS[last] && last) tries++;
   paint();
   if (S.out) {
@@ -434,7 +448,8 @@ const draw = (dt: number) => {
     g.globalAlpha = 1;
   }
   floats = floats.filter((f) => f.t < 1.15);
-  if (help > 1 && !film && mode === "play") bubble(scene.stuck(S)[1]);
+  const to = help > 1 && !film && mode === "play" && aim();
+  if (to) bubble(to[1]);
   bits.draw(g, dt);
   g.restore();
   /* the line through the letters */
@@ -818,7 +833,7 @@ const tick = (dt: number) => {
     caption();
     if (!film && !S.out) {
       idle += dt;
-      if (idle > 25 && !help) $("hint").classList.add("ready");
+      if (idle > 25 && !help && aim()) $("hint").classList.add("ready");
       if (idle > 50 && !help) helpNext(true);
     }
     if (outAt >= 0 && (outAt += dt) > 1) {

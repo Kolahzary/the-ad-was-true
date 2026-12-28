@@ -1,7 +1,7 @@
 // Plays every word in every state a scene can be in, without a page.
 import assert from "node:assert/strict";
 import { levels, chapters } from "./src/scenes.ts";
-import { begin, perform, starsFor } from "./src/play.ts";
+import { begin, goal, perform, starsFor } from "./src/play.ts";
 import { fits, makes, OTHER, THINGS } from "./src/things.ts";
 import { LOOKS } from "./src/art.ts";
 const DT = 1 / 30;
@@ -103,6 +103,29 @@ for (const scene of levels) {
         `${scene.id}: ${way.join(", ")} doesn't work`,
       );
     });
+  }
+  /* the light bulb: first the way out, then exactly what is still missing, and nothing once all is found */
+  {
+    const S = begin(scene),
+      none = () => false;
+    assert.deepEqual(goal(scene, S, false, none), scene.stuck(S), `${scene.id}: no help with the way out`);
+    for (const w of all) {
+      const [line, to] = goal(scene, S, true, (q) => q !== w);
+      assert.equal(to, w, `${scene.id}: only ${w} is missing, and the hint is about ${to}`);
+      assert(
+        line.length < 82 &&
+          !line
+            .toUpperCase()
+            .split(/[^A-Z]+/)
+            .includes(w),
+        `${scene.id}: bad clue for ${w}`,
+      );
+      assert(line.includes(`${w.length} letters`), `${scene.id}: ${w} without its length`);
+    }
+    const have = new Set();
+    for (let to; (to = goal(scene, S, true, (q) => have.has(q))); have.add(to[1]))
+      assert(!have.has(to[1]) && all.includes(to[1]), `${scene.id}: the hint is about ${to[1]} again`);
+    assert.equal(have.size, all.length, `${scene.id}: the hints don't lead to everything`);
   }
   /* no word gets him out that isn't on the list, so the list is the truth */
   for (const [k, v] of after)

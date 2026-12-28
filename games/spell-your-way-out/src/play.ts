@@ -2,6 +2,7 @@
 import { home, Stage, usual, wait } from "./stage.ts";
 import type { Cue, Script } from "./stage.ts";
 import { makes, THINGS } from "./things.ts";
+import type { Kind } from "./things.ts";
 import type { Scene } from "./scenes.ts";
 export const begin = (scene: Scene, cue?: Cue) => {
   const S = new Stage(cue);
@@ -20,6 +21,32 @@ export function* perform(scene: Scene, S: Stage, word: string, at: { x: number; 
   S.props = S.props.filter((p) => p.keep);
   scene.rest?.(S);
 }
+/** What a missing thing is, without saying which. */
+const CLUES: Record<Kind, string> = {
+  food: "Something to eat",
+  beast: "Something that moves by itself",
+  drop: "Something heavy, mind the toes",
+  noise: "Something that makes a noise",
+  wear: "Something for his head",
+  big: "Something big, to stand next to him",
+  look: "Something to look at",
+  guest: "Somebody who comes by",
+  act: "Something that happens to him",
+};
+/** What a hint is about: a thought, and the word it leads to. First the way out. Once he has been out, the shortest thing that is
+    still missing, the first question mark on the card. Null when there is nothing left to find. */
+export const goal = (
+  scene: Scene,
+  S: Stage,
+  solved: boolean,
+  knows: (w: string) => boolean,
+): [string, string] | null => {
+  if (!solved) return scene.stuck(S);
+  const w = makes(scene.letters)
+    .filter((w) => !knows(w))
+    .sort((a, b) => a.length - b.length)[0];
+  return w ? [`There is more in these letters. ${CLUES[THINGS[w].kind]}. ${w.length} letters.`, w] : null;
+};
 export const total = (scene: Scene) => makes(scene.letters).length;
 /** One star for getting out, two for half of the things, three for all of them. */
 export const starsFor = (found: number, all: number) => (found >= all ? 3 : found * 2 >= all ? 2 : 1);
