@@ -226,9 +226,6 @@ const finish = () => {
       ["Try again", () => play(level)],
       ["Menu", menu],
     ]);
-  const best = save.done[level] ?? 0;
-  save.done[level] = Math.max(best, run.hearts);
-  store(save);
   const last = level + 1 === levels.length;
   card(
     run.course.hits ? "Boss beaten!" : ["", "Phew!", "Well run!", "Perfect run!"][run.hearts],
@@ -281,6 +278,9 @@ const happened = (e: Event) => {
   } else {
     over = 0;
     if (e.type === "won" && !ad) {
+      /* now, not with the card: whoever leaves before that has won too */
+      save.done[level] = Math.max(save.done[level] ?? 0, run.hearts);
+      store(save);
       snd.win();
       world.cheer(run);
     } else if (!ad) snd.lose();

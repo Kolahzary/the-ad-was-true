@@ -1,6 +1,7 @@
 // The rules are right, saved data cannot break the game, and simulated players show that every level is fair and needs steering.
 // node test.mjs          everything
 // node test.mjs table    how a casual player does on each level, for balancing
+// node test.mjs seeds    looks for the parts of every level again, for SEEDS in src/levels.ts
 import { build } from "esbuild";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -19,6 +20,10 @@ await build({
   logLevel: "silent",
 });
 const G = await import(out + "?" + Date.now());
+if (process.argv[2] === "seeds") {
+  console.log(G.levels.map((_, i) => `  [${G.search(i).join(", ")}],`).join("\n"));
+  process.exit();
+}
 const item = (kind, z, x = 0, d = 0, e = 0) => ({ kind, z, x, d, e });
 const course = (start, ...stretches) => ({
   start,
@@ -156,6 +161,7 @@ G.levels.forEach((level, i) => {
   const c = G.course(i),
     n = "level " + (i + 1);
   assert.deepEqual(c, G.course(i), n + " is the same every time");
+  assert.deepEqual(G.SEEDS[i], G.search(i), n + " has old numbers: node test.mjs seeds prints the new ones");
   const flat = c.stretches.flatMap((s) => [...s.items.map((t) => t.z), s.z]);
   assert.ok(
     flat.every((z, k) => !k || z >= flat[k - 1]),

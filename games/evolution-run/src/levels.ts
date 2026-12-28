@@ -1,4 +1,4 @@
-// The 15 levels. Each part is drawn from a fixed number, and thrown away until it is fair and cannot be done by standing still.
+// The 15 levels. Each part is drawn from a fixed number, chosen so that it is fair and cannot be done by standing still.
 import { BAND, LAST, ageOf, effect, reach, shift, type Age, type Course, type Item, type Stretch } from "./sim";
 
 export type Place = "Meadow" | "Desert" | "Snow" | "Night" | "Volcano";
@@ -49,12 +49,17 @@ const CHUNKS = [
 ];
 const LANES = [-2, 0, 2],
   ROW = 3.2;
-const random = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
+/** seed() is where it has got to: random(r.seed()) goes on exactly like r. */
+const random = (seed: number) =>
+  Object.assign(
+    () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    },
+    { seed: () => seed },
+  );
 
 /** One try at a part that starts at z. */
 const draw = (r: () => number, z: number, want: Age, world: Place, late: number, boss: boolean): Stretch => {
@@ -118,31 +123,63 @@ const straight = (s: Stretch, from: number, x: number) =>
     }, from),
   );
 
-export const course = (i: number): Course => {
+/** The number each part is drawn from, found by search(). Looking for them takes too long on a phone, so they are kept here.
+    After a change to the levels or to draw(), `node test.mjs seeds` prints them again. The lessons need none. */
+export const SEEDS: number[][] = [
+  [0, 0, 17, -2087330584],
+  [7936, 503961212, 1007914488, 1511867764, -895168822],
+  [1007922407, 1511875683, 2015828959, 1824005368, 432451634, -1654878967, 1248534595, 793369916],
+  [23774, -127858620, 545189347, 417306953, -2053670830],
+  [-1959416514, 376102575, 248220181, -135427001, -2094875208],
+  [-127842782, -2087290989, 2079793913, 1880394022, 552781485, -774831052, 985217264, -605736361],
+  [47531, -823611730, -902705527, 737036695, 1034013780],
+  [440067529, -1143309796, 1760103766, -1463015781, 1440397781],
+  [-1391490365, -951478286, -199336522, 1056758518, -1534525359, 353405351, -981783486, -1109665880],
+  [71288, -1959376919, 376142170, 1000401540, -959046667],
+  [-1959369000, 752220971, -1207227236, -831156354, -910250151],
+  [87126, -1959361081, 376158008, -447501253, 1824076639, 936476181, 297064211, 1432853157],
+  [688295612, 496472021, 304648430, 488895721, 2128637943, -1797834771],
+  [440115043, 248291452, 56467861, 1696210083, 1816516177, 1624692586],
+  [110883, -1959337324, 2143806381, 1951982790, 992864835, 2064712584, 353452865, 1425300614],
+];
+const taught = (i: number, k: number) => i === 0 && k < 2; // the first two parts teach the two colours
+/** Puts the parts of a level one behind the other. */
+const build = (i: number, part: (k: number, z: number, want: Age, before: Age, boss: boolean) => Stretch): Course => {
   const l = levels[i],
-    r = random(i * 7919 + 17),
     stretches: Stretch[] = [];
   let z = 12,
     before = l.start;
   [...l.wants, ...(l.boss ?? [])].forEach((want, k) => {
-    const mid = (before - 1) * BAND + 1;
+    const s = taught(i, k) ? lesson(z, want, k) : part(k, z, want, before, k >= l.wants.length);
+    stretches.push(s);
+    z = s.z + 8;
+    before = want;
+  });
+  return { start: l.start, speed: l.speed, hits: l.boss ? 3 : 0, stretches };
+};
+export const course = (i: number): Course =>
+  build(i, (k, z, want, _, boss) => draw(random(SEEDS[i][k]), z, want, levels[i].world, i, boss));
+/** Tries parts until each is fair and cannot be done by standing still, and gives back their numbers. */
+export const search = (i: number): number[] => {
+  const r = random(i * 7919 + 17),
+    seeds = levels[i].wants.map(() => 0);
+  build(i, (k, z, want, before, boss) => {
     let best: Stretch | null = null,
       least = LAST + 2;
-    if (i === 0 && k < 2) best = lesson(z, want, k); // the first two parts teach the two colours
-    for (let tries = 0; !best || (least > 0 && tries < 4000 && !(i === 0 && k < 2)); tries++) {
-      const s = draw(r, z, want, l.world, i, k >= l.wants.length);
-      if (straight(s, mid, 0) === want) continue;
+    for (let tries = 0; !best || (least > 0 && tries < 4000); tries++) {
+      const seed = r.seed(),
+        s = draw(r, z, want, levels[i].world, i, boss);
+      if (straight(s, (before - 1) * BAND + 1, 0) === want) continue;
       const lost = reach(s).size;
       if (lost < least) {
         best = s;
         least = lost;
+        seeds[k] = seed;
       }
     }
-    stretches.push(best);
-    z = best.z + 8;
-    before = want;
+    return best;
   });
-  return { start: l.start, speed: l.speed, hits: l.boss ? 3 : 0, stretches };
+  return seeds;
 };
 /** Part 1: only blue coins. Part 2: only orange ones. */
 const lesson = (z: number, want: Age, k: number): Stretch => {
