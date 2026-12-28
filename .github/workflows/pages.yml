@@ -1,4 +1,4 @@
-# Tests and builds every game, then puts dist/ on https://kolahzary.github.io/the-ad-was-true/
+# Builds every game and puts dist/ on https://kolahzary.github.io/the-ad-was-true/, but only what passed the tests
 name: Pages
 on:
   push:
@@ -10,9 +10,34 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  build:
+  # A pull request that was up to date brings the very commit that was tested: no need to do that twice
+  tested:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    permissions:
+      checks: read
+    outputs:
+      already: ${{ steps.look.outputs.already }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 15368 is GitHub Actions. If the question fails, the answer is no and the tests run
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=tests&app_id=15368&filter=latest" --jq '[.check_runs[] | select(.conclusion == "success")] | length') || passed=0
+          echo "Passed before: $passed"
+          [ "$passed" -gt 0 ] && already=true || already=false
+          echo "already=$already" >> "$GITHUB_OUTPUT"
+  tests:
+    needs: tested
+    if: needs.tested.outputs.already != 'true'
+    uses: ./.github/workflows/tests.yml
+  build:
+    needs: [tested, tests]
+    # skipped tests are fine only if they passed before
+    if: ${{ !cancelled() && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.tested.outputs.already == 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,7 +50,6 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm test
       - run: pnpm build
       - run: pnpm types
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -33,6 +57,8 @@ jobs:
           path: dist
   publish:
     needs: build
+    # without this it would be skipped along with the tests
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

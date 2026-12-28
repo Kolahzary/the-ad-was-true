@@ -15,7 +15,7 @@ const ALL = 500,
   FEW = 40,
   [what, share, shares] = process.argv.slice(2);
 if (!share && (!what || what === "count" || what === "days")) {
-  const n = Math.max(1, Math.min(4, availableParallelism() >> 1)),
+  const n = +process.env.SHARES || Math.max(1, Math.min(4, availableParallelism() >> 1)),
     won = {},
     first = {};
   const days = [];

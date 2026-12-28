@@ -192,10 +192,11 @@ Android 8 can't be moved, it doesn't know this kind of signature.
 
 ## Website
 
-Every push to `main` runs `.github/workflows/pages.yml`: it tests and builds all games, then publishes `dist/` to GitHub
-Pages. A failing test keeps the old site up.
+Every push to `main` runs `.github/workflows/pages.yml`: it builds all games and publishes `dist/` to GitHub Pages. If exactly this commit
+has not passed the tests yet, it runs them first, and a failing one keeps the old site up.
 
-Changes reach `main` through a pull request, so `.github/workflows/tests.yml` tests them before they are published.
+Changes reach `main` through a pull request, so `.github/workflows/tests.yml` tests them before they are published. Four machines
+share the work: the two slowest games have one each, a new game is tested with all the others by itself. The check `tests` is green when all four are.
 Bugs and ideas for later are in the issues.
 
 ## Tests

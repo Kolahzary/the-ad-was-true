@@ -1,17 +1,44 @@
-# Tests every game, checks the types and opens everything in a browser before a change reaches main. pages.yml runs the tests once more before it publishes.
+# Tests every game, checks the types and opens everything in a browser before a change reaches main. Four machines share the work:
+# together they do all that `pnpm test`, `pnpm types` and `pnpm browser` do. pages.yml uses this too, for a commit nobody has tested.
 name: Tests
 on:
   pull_request:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  tests:
+  part:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # one failing part doesn't hide what the others find
+      fail-fast: false
+      matrix:
+        include:
+          # the two slowest games have a machine each, with all its cores
+          - name: save-the-dog
+            run: SHARES=$(nproc) pnpm --filter save-the-dog run test
+          - name: pull-the-pin
+            run: |
+              SHARES=$(nproc) pnpm --filter pull-the-pin run test
+              node tries/test.mjs
+          # everything else, so a new game is in here by itself
+          - name: all other games
+            run: |
+              pnpm format:check
+              node shared/test.mjs
+              pnpm -r --filter './games/*' --filter '!save-the-dog' --filter '!pull-the-pin' run test
+          # uses the Chrome that is on GitHub's machines
+          - name: browser
+            run: |
+              pnpm build
+              pnpm types
+              pnpm browser
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,8 +51,16 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm test
-      - run: pnpm build
-      - run: pnpm types
-      # uses the Chrome that is on GitHub's machines
-      - run: pnpm browser
+      - run: ${{ matrix.run }}
+  # main only takes what passed the check with this name
+  tests:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.part.result }}
+        run: |
+          echo "The parts: $RESULT"
+          [ "$RESULT" = success ]
