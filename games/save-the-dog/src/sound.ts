@@ -1,16 +1,13 @@
 // All sound is made here, no files: short effects, the running sounds (buzz, saw, fire, pen) and the music.
-let AC: AudioContext | null = null,
-  out: GainNode,
-  mus: GainNode,
-  nb: AudioBuffer,
-  beat = 0,
-  bar = 0;
-export const sound = { muted: between.muted(), /** The bees are out: the music hurries. */ hurry: false };
+import { makeSound, midi } from "../../../shared/kit";
+/** The bees are out: the music hurries. */
+export const mood = { hurry: false };
 
+let ac: AudioContext | null = null;
 const HUM: Record<string, GainNode> = {},
   LOUD: Record<string, number> = { buzz: 0.13, saw: 0.05, fire: 0.16, scratch: 0.3, wind: 0.07 },
   level: Record<string, number> = {};
-const hums = (ac: AudioContext) => {
+const hums = (ac: AudioContext, out: AudioNode, nb: AudioBuffer) => {
   const start = (
     name: string,
     f: number,
@@ -58,88 +55,47 @@ const hums = (ac: AudioContext) => {
   start("scratch", 3100, 1.4, [noise()]);
   start("wind", 480, 0.6, [noise()]);
 };
-/** Browsers only allow sound after a touch or a key, so every one of those calls this. */
-export const wake = () => {
-  if (AC) {
-    if (AC.state === "suspended") AC.resume().catch(() => {});
-    return;
-  }
-  try {
-    AC = new AudioContext();
-    out = AC.createGain();
-    out.gain.value = sound.muted ? 0 : 0.5;
-    const k = AC.createDynamicsCompressor();
-    out.connect(k);
-    k.connect(AC.destination);
-    mus = AC.createGain();
-    mus.gain.value = 0.3;
-    mus.connect(out);
-    nb = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
-    const a = nb.getChannelData(0);
-    for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
-    hums(AC);
-    beat = AC.currentTime + 0.1;
-  } catch {
-    AC = null;
-  }
-};
 /** Set how loud a running sound is, 0 to 1. */
 export const hum = (name: string, v: number) => {
-  if (!AC || !HUM[name] || level[name] === v) return;
+  if (!ac || !HUM[name] || level[name] === v) return;
   level[name] = v;
-  HUM[name].gain.setTargetAtTime(v * LOUD[name], AC.currentTime, 0.05);
+  HUM[name].gain.setTargetAtTime(v * LOUD[name], ac.currentTime, 0.05);
 };
 export const quiet = () => {
   for (const n in HUM) hum(n, 0);
 };
-export const mute = (m: boolean) => {
-  sound.muted = m;
-  if (AC) out.gain.value = m ? 0 : 0.5;
-  between.mute(m);
-};
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) AC?.suspend().catch(() => {});
-  else AC?.resume().catch(() => {});
+/** wake: browsers only allow sound after a touch or a key, so every one of those calls it. */
+export const { wake, tone, hiss, run } = makeSound({
+  volume: 0.3,
+  step: () => (mood.hurry ? 0.115 : 0.15),
+  ready: (context, out, noise) => hums((ac = context), out, noise),
+  note: (bar, tone) => {
+    const i = bar % 16,
+      c = (bar >> 4) % 4;
+    if (mood.hurry) {
+      /* a low pulse and a bee that runs up and down */
+      const root = [45, 45, 48, 44][c],
+        n = root + 24 + [0, 1, 2, 3, 2, 1, 0, -1, 0, 3, 7, 6, 5, 4, 3, 1][i];
+      tone(midi(n), 0.1, "triangle", 0.13, midi(n));
+      if (i % 4 === 0) tone(midi(root - 12), 0.2, "triangle", 0.36, midi(root - 12));
+    } else {
+      /* a lazy walk on a sunny day */
+      const root = [55, 52, 57, 50][c],
+        third = c === 0 || c === 3 ? 4 : 3;
+      if (i % 8 === 0) tone(midi(root - 12), 0.4, "triangle", 0.32, midi(root - 12));
+      if (i % 8 === 4) for (const n of [third, 7]) tone(midi(root + n), 0.12, "triangle", 0.12, midi(root + n));
+      const tune = [
+        [0, 12],
+        [3, 12 + third],
+        [6, 19],
+        [8, 16 + (third - 4)],
+        [11, 14],
+        [14, 12],
+      ].find(([k]) => k === i);
+      if (tune && bar & 16) tone(midi(root + tune[1] + 12), 0.22, "sine", 0.16, midi(root + tune[1] + 12));
+    }
+  },
 });
-
-const tone = (f: number, d: number, type: OscillatorType = "sine", v = 0.2, to = f, w = 0, dst?: AudioNode) => {
-  if (!AC || sound.muted) return;
-  const o = AC.createOscillator(),
-    a = AC.createGain(),
-    t = AC.currentTime + Math.max(0, w);
-  o.type = type;
-  o.frequency.setValueAtTime(f, t);
-  o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d);
-  a.gain.setValueAtTime(v, t);
-  a.gain.exponentialRampToValueAtTime(0.001, t + d);
-  o.connect(a);
-  a.connect(dst ?? out);
-  o.start(t);
-  o.stop(t + d + 0.02);
-};
-const hiss = (d: number, v: number, f: number, q = 1, to = f, w = 0) => {
-  if (!AC || sound.muted) return;
-  const s = AC.createBufferSource(),
-    b = AC.createBiquadFilter(),
-    a = AC.createGain(),
-    t = AC.currentTime + w;
-  s.buffer = nb;
-  s.loop = true;
-  b.type = "bandpass";
-  b.Q.value = q;
-  b.frequency.setValueAtTime(f, t);
-  b.frequency.exponentialRampToValueAtTime(to, t + d);
-  a.gain.setValueAtTime(v, t);
-  a.gain.exponentialRampToValueAtTime(0.001, t + d);
-  s.connect(b);
-  b.connect(a);
-  a.connect(out);
-  s.start(t, Math.random() * 0.5);
-  s.stop(t + d);
-};
-const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12),
-  run = (ns: number[], gap: number, d: number, v: number, type: OscillatorType = "triangle") =>
-    ns.forEach((n, i) => tone(midi(n), d, type, v, midi(n), i * gap));
 const SOUND: Record<string, () => void> = {
   strokeLand: () => {
     tone(190, 0.12, "sine", 0.45, 85);
@@ -210,38 +166,3 @@ export const play = (name: string) => {
   last[name] = n;
   SOUND[name]?.();
 };
-
-setInterval(() => {
-  if (!AC || AC.state !== "running" || document.hidden) return;
-  if (beat < AC.currentTime - 0.3) beat = AC.currentTime + 0.05;
-  while (beat < AC.currentTime + 0.3) {
-    const w = beat - AC.currentTime,
-      i = bar % 16,
-      c = (bar >> 4) % 4,
-      fast = sound.hurry;
-    if (fast) {
-      /* a low pulse and a bee that runs up and down */
-      const root = [45, 45, 48, 44][c],
-        n = root + 24 + [0, 1, 2, 3, 2, 1, 0, -1, 0, 3, 7, 6, 5, 4, 3, 1][i];
-      tone(midi(n), 0.1, "triangle", 0.13, midi(n), w, mus);
-      if (i % 4 === 0) tone(midi(root - 12), 0.2, "triangle", 0.36, midi(root - 12), w, mus);
-    } else {
-      /* a lazy walk on a sunny day */
-      const root = [55, 52, 57, 50][c],
-        third = c === 0 || c === 3 ? 4 : 3;
-      if (i % 8 === 0) tone(midi(root - 12), 0.4, "triangle", 0.32, midi(root - 12), w, mus);
-      if (i % 8 === 4) for (const n of [third, 7]) tone(midi(root + n), 0.12, "triangle", 0.12, midi(root + n), w, mus);
-      const tune = [
-        [0, 12],
-        [3, 12 + third],
-        [6, 19],
-        [8, 16 + (third - 4)],
-        [11, 14],
-        [14, 12],
-      ].find(([k]) => k === i);
-      if (tune && bar & 16) tone(midi(root + tune[1] + 12), 0.22, "sine", 0.16, midi(root + tune[1] + 12), w, mus);
-    }
-    beat += fast ? 0.115 : 0.15;
-    bar++;
-  }
-}, 100);

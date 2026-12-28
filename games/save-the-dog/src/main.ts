@@ -34,12 +34,13 @@ import {
   spot,
   type Mood,
 } from "./art";
-import { hum, mute, play, quiet, sound, wake } from "./sound";
+import { hum, mood, play, quiet, wake } from "./sound";
 import { Loop } from "./loop";
 import { fallen, struck } from "./hurt";
 import { AD_LINE } from "./ad";
 import { DAYS, dayNumber, dressed, pageOf } from "./daily";
 import counted from "./odds.json";
+import { $, fonts, frames, keep, levelList, saved, show, starRow, still } from "../../../shared/kit";
 import data from "./levels.gen.json";
 
 const { chapters, levels } = data as unknown as {
@@ -48,8 +49,6 @@ const { chapters, levels } = data as unknown as {
 };
 const ORDER = chapters.flatMap((c) => c.levels),
   odds = counted.won as Record<string, number>;
-const $ = (id: string) => document.getElementById(id)!;
-const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 /* ---------- state ---------- */
 /** `day`: the number of the last page of the day he was saved on, its stars, and on how many days in a row. */
@@ -117,13 +116,7 @@ let bits: Bit[] = [],
   rings: { x: number; y: number; r: number; c: string; t: number }[] = [],
   marks: Mark[] = [],
   away: { x: number; y: number; vx: number; vy: number; p: number }[] = [];
-const store = () => {
-  try {
-    localStorage.savedog = JSON.stringify(save);
-  } catch {
-    /* private mode */
-  }
-};
+const store = () => keep("savedog", JSON.stringify(save));
 const share = (q: string, n = odds[q]) => {
   const p = (n / counted.of) * 100;
   return n ? (p >= 10 ? Math.round(p) : p.toFixed(1)) + "%" : `0 in ${counted.of}`;
@@ -903,13 +896,6 @@ let handAt: Vec = { x: 300, y: 500 },
   handPress = 0;
 
 /* ---------- the ink pot and the clock, always in view ---------- */
-const starRow = (n: number) =>
-  [0, 1, 2]
-    .map(
-      (i) =>
-        `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`,
-    )
-    .join("");
 let gauge = "";
 const meter = () => {
   const left = sim.inkLeft,
@@ -934,13 +920,6 @@ const meter = () => {
 };
 
 /* ---------- screens ---------- */
-const show = (q: string, on: boolean) => {
-  $(q).hidden = !on;
-};
-const label = (q: string) => {
-  const c = chapters.findIndex((k) => k.levels.includes(q));
-  return `${c + 1}-${chapters[c].levels.indexOf(q) + 1}`;
-};
 const say = (t: string, secs = 0) => {
   $("tip").textContent = t;
   tipT = secs;
@@ -953,7 +932,7 @@ const focus = (q: string) => {
 const hushed = () => {
   for (const k in want) want[k] = 0;
   quiet();
-  sound.hurry = false;
+  mood.hurry = false;
 };
 const pageToday = () => {
   const n = dayNumber();
@@ -1021,7 +1000,14 @@ const hint = () => {
   if (!sim.frozen) again();
   say("Trace the green line. A hint costs one star.");
 };
-const open = (q: string) => ORDER.indexOf(q) <= ORDER.filter((k) => save.done[k]).length + 2;
+const list = levelList(
+    chapters,
+    levels,
+    () => save.done,
+    (q) => share(q),
+    (q) => go(q),
+  ),
+  { label } = list;
 /** Levels he is safe in, but with a star still to get. */
 const missing = () => ORDER.filter((q) => save.done[q] && save.done[q] < 3);
 const menu = () => {
@@ -1035,11 +1021,7 @@ const menu = () => {
   hinted = false;
   for (const s of ["hud", "card", "ad"]) show(s, false);
   show("menu", true);
-  const got = ORDER.reduce((a, q) => a + (save.done[q] ?? 0), 0),
-    next = ORDER.find((q) => !save.done[q] && open(q)) ?? ORDER[0];
-  $("total").innerHTML = `<b>${got}</b> of ${ORDER.length * 3} stars`;
-  $("go").textContent = got ? `Play ${label(next)}` : "Play";
-  $("go").onclick = () => go(next);
+  list.paint();
   const n = dayNumber(),
     d = save.day,
     run = d && d.n >= n - 1 ? d.run : 0,
@@ -1053,22 +1035,11 @@ const menu = () => {
       `<b>Missing stars</b><span>${short.length} level${short.length > 1 ? "s" : ""}, next ${label(short[0])}</span>`;
     $("short").onclick = () => go(short[0]);
   }
-  $("chapters").innerHTML = chapters
-    .map(
-      (c, i) =>
-        `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((q) => `<button data-id="${q}" ${open(q) ? "" : "disabled"} aria-label="Level ${label(q)}, ${levels[q].name}, ${save.done[q] ?? 0} stars"><b>${label(q)}</b><span class="st">${starRow(save.done[q] ?? 0)}</span><i>${share(q)}</i></button>`).join("")}</div></section>`,
-    )
-    .join("");
   /* back from a level: the menu opens where that level is */
   $("menu").scrollTop = 0;
   if (from && ORDER.indexOf(from) > 4)
     document.querySelector(`[data-id="${from}"]`)?.closest("section")?.scrollIntoView({ block: "center" });
 };
-$("chapters").onclick = (e) => {
-  const b = (e.target as HTMLElement).closest("button");
-  if (b && !b.disabled) go(b.dataset.id!);
-};
-
 /** Why it went wrong: what happened to him, then what to do about it. */
 const why = (reason: string): [string, string] => {
   const him = reason.includes("Pup") || reason.includes(" pup") ? "the pup" : "him",
@@ -1361,18 +1332,6 @@ $("watch").onclick = () => {
   wake();
   startAd();
 };
-const buttons = () => {
-  for (const b of document.querySelectorAll(".snd")) {
-    b.classList.toggle("off", sound.muted);
-    b.setAttribute("aria-label", sound.muted ? "Turn sound on" : "Turn sound off");
-  }
-};
-for (const b of document.querySelectorAll<HTMLElement>(".snd"))
-  b.onclick = () => {
-    wake();
-    mute(!sound.muted);
-    buttons();
-  };
 /* a line in progress would jump with the page, so it is dropped */
 addEventListener("resize", () => {
   if (sim) {
@@ -1390,7 +1349,6 @@ addEventListener("resize", () => {
 });
 
 /* ---------- loop ---------- */
-let prev = 0;
 /** Every few points of the way of all bees and dogs, not more than a few seconds of it. */
 const remember = () => {
   if (end) return;
@@ -1457,7 +1415,7 @@ const tick = (dt: number) => {
         p: b.phase,
       });
     }
-  sound.hurry = sim.released && !sim.finished;
+  mood.hurry = sim.released && !sim.finished;
   const flow = dt > 0 ? Math.max(0, penInk - sim.inkLeft) / dt : 0;
   penInk = sim.inkLeft;
   penLoud += ((sim.liveStroke.length ? Math.sqrt(Math.min(1, flow / 800)) : 0) - penLoud) * Math.min(1, dt * 20);
@@ -1474,30 +1432,14 @@ const tick = (dt: number) => {
   if (mode === "play") meter();
   draw(dt);
 };
-const frame = (now: number) => {
-  const dt = Math.min(0.1, (now - prev) / 1000 || 0);
-  prev = now;
-  tick(dt);
-  requestAnimationFrame(frame);
-};
 const start = async () => {
-  try {
-    save = { ...save, ...JSON.parse(localStorage.savedog || "{}") };
-  } catch {
-    /* first visit */
-  }
-  await Promise.race([
-    Promise.all([document.fonts.load("20px 'Luckiest Guy'"), document.fonts.load("800 16px 'Baloo 2'")]).catch(
-      () => {},
-    ),
-    new Promise((r) => setTimeout(r, 1500)),
-  ]);
+  save = saved("savedog", save);
+  await fonts();
   pen.g = cv.getContext("2d")!;
-  buttons();
   load(ORDER[0]);
   if (save.seen) menu();
   else startAd();
-  requestAnimationFrame(frame);
+  frames(tick);
 };
 /* Back button of the Android app: true if the game used it */
 Object.assign(window, {
