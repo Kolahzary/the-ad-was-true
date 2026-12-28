@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <title>Evolution run</title>
+    <meta
+      name="description"
+      content="Steer a caveman through time. Every obstacle wants one age, so forward is not always right."
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&display=swap"
+    />
+    <style>
+      :root {
+        --ink: #1b2340;
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        --sky: linear-gradient(#4fb4ff, #a8e0ff);
+        --ground: #86cf57;
+        --hz: 40%;
+        --fun: "Luckiest Guy", "Arial Black", sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+        background: var(--ground);
+        font:
+          600 16px/1.3 "Baloo 2",
+          system-ui,
+          sans-serif;
+        color: var(--ink);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #sky {
+        position: fixed;
+        inset: 0 0 auto;
+        height: calc(var(--hz) + 2px);
+        background: var(--sky);
+      }
+      canvas#cv {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: var(--fun);
+        font-weight: 400;
+      }
+      .out {
+        color: #fff;
+        -webkit-text-stroke: 8px var(--ink);
+        paint-order: stroke fill;
+      }
+      button {
+        font:
+          800 18px "Baloo 2",
+          sans-serif;
+        color: var(--ink);
+        border: 3px solid var(--ink);
+        background: #fff8ea;
+        border-radius: 18px;
+        min-height: 50px;
+        min-width: 50px;
+        cursor: pointer;
+        box-shadow: 0 5px 0 var(--ink);
+      }
+      button:active {
+        transform: translateY(4px);
+        box-shadow: 0 1px 0 var(--ink);
+      }
+      button:focus-visible {
+        outline: 4px solid #ffd23f;
+      }
+      .go {
+        background: #3ddc5a;
+        font: 400 26px var(--fun);
+        color: #fff;
+        -webkit-text-stroke: 6px var(--ink);
+        paint-order: stroke fill;
+      }
+      svg {
+        display: block;
+      }
+      /* playing */
+      #hud {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        top: calc(10px + var(--sat));
+        pointer-events: none;
+        max-width: 520px;
+        margin: auto;
+      }
+      #top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      #home {
+        pointer-events: auto;
+        padding: 0;
+        display: grid;
+        place-items: center;
+      }
+      #pips {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+        gap: 5px;
+      }
+      #pips i {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff8ea;
+        border: 3px solid var(--ink);
+      }
+      #pips i.on {
+        background: #3ddc5a;
+      }
+      #pips i.boss {
+        border-radius: 4px;
+        transform: rotate(45deg);
+        margin: 0 2px;
+      }
+      #pips i.boss.on {
+        background: #ff4f68;
+      }
+      #hearts {
+        font-size: 30px;
+        line-height: 1;
+        color: #ff4f68;
+        -webkit-text-stroke: 6px var(--ink);
+        paint-order: stroke fill;
+        letter-spacing: 2px;
+      }
+      #panel {
+        margin-top: 12px;
+        background: #fff8ea;
+        border: 3px solid var(--ink);
+        border-radius: 20px;
+        box-shadow: 0 5px 0 var(--ink);
+        padding: 6px 6px 5px;
+      }
+      #track {
+        position: relative;
+      }
+      #line {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 4px;
+      }
+      #line div {
+        border-radius: 12px;
+        border: 3px solid transparent;
+        background: #efe4cd;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        justify-items: center;
+        padding: 1px 4px 4px;
+        transition: background 0.15s;
+      }
+      #line img {
+        grid-column: 1/-1;
+        width: 34px;
+        height: 34px;
+        opacity: 0.55;
+      }
+      #line i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #c9b996;
+      }
+      #line div.want {
+        background: #ffd23f;
+        border-color: var(--ink);
+      }
+      #line div.want img,
+      #line div.me img {
+        opacity: 1;
+      }
+      #hud[data-way="0"] #line div.want {
+        background: #3ddc5a;
+      }
+      #needle {
+        position: absolute;
+        bottom: -3px;
+        width: 17px;
+        height: 17px;
+        margin-left: -8.5px;
+        border-radius: 50%;
+        background: #fff;
+        border: 4px solid var(--ink);
+        transition: left 0.15s cubic-bezier(0.3, 1.6, 0.5, 1);
+      }
+      #say2 {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 5px;
+        font-size: 17px;
+        font-weight: 800;
+        line-height: 1.1;
+        min-height: 32px;
+      }
+      #way {
+        width: 32px;
+        height: 32px;
+      }
+      #goal b {
+        font: 400 18px var(--fun);
+      }
+      #hud[data-way="1"] #goal b {
+        color: #1668d8;
+      }
+      #hud[data-way="-1"] #goal b {
+        color: #c95a00;
+      }
+      #hud[data-way="0"] #goal b {
+        color: #13803a;
+      }
+      #hint {
+        margin: 12px auto 0;
+        width: fit-content;
+        max-width: 100%;
+        background: var(--ink);
+        color: #fff;
+        border-radius: 14px;
+        padding: 6px 14px;
+        text-align: center;
+        font-size: 17px;
+        font-weight: 800;
+        line-height: 1.2;
+        text-wrap: balance;
+      }
+      #say {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        top: 42%;
+        text-align: center;
+        font: 400 44px/1 var(--fun);
+        -webkit-text-stroke: 10px var(--ink);
+        paint-order: stroke fill;
+        pointer-events: none;
+        text-wrap: balance;
+      }
+      #say.on {
+        animation: pop 0.3s cubic-bezier(0.3, 2, 0.5, 1);
+      }
+      @keyframes pop {
+        from {
+          transform: scale(0.3) rotate(-6deg);
+        }
+      }
+      #flash {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+      }
+      #flash.on {
+        animation: flash 0.3s;
+      }
+      @keyframes flash {
+        from {
+          opacity: 0.45;
+        }
+      }
+      #ready {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: calc(9% + var(--sab));
+        text-align: center;
+        pointer-events: none;
+      }
+      #ready h2 {
+        font-size: 44px;
+        line-height: 1;
+      }
+      #ready p {
+        font: 400 22px var(--fun);
+        margin-top: 6px;
+      }
+      #ready b {
+        display: block;
+        font: 400 26px var(--fun);
+        margin-top: 4px;
+      }
+      #ready svg {
+        width: 64px;
+        margin: 14px auto 0;
+        animation: drag 1.6s ease-in-out infinite alternate;
+      }
+      @keyframes drag {
+        from {
+          transform: translateX(-80px) rotate(-8deg);
+        }
+        to {
+          transform: translateX(80px) rotate(8deg);
+        }
+      }
+      /* menu */
+      #menu {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: calc(84px + var(--sat)) 16px calc(26px + var(--sab));
+        text-align: center;
+      }
+      #menu button {
+        pointer-events: auto;
+      }
+      #menu h1 {
+        font-size: min(19vw, 88px);
+        line-height: 0.86;
+        -webkit-text-stroke: 14px var(--ink);
+        transform: rotate(-4deg);
+        color: #ffd23f;
+      }
+      #menu h1 span {
+        display: block;
+        color: #fff;
+        font-size: 1.25em;
+      }
+      #menu p {
+        font: 400 19px/1.15 var(--fun);
+        margin-top: 14px;
+        text-wrap: balance;
+      }
+      #foot {
+        width: min(100%, 360px);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      #foot .go {
+        grid-column: 1/-1;
+        min-height: 68px;
+        font-size: 30px;
+      }
+      #all,
+      #total {
+        grid-column: 1/-1;
+      }
+      #all {
+        min-height: 46px;
+      }
+      #total {
+        font: 400 22px var(--fun);
+        color: #ffd23f;
+      }
+      #levels {
+        position: fixed;
+        inset: 0;
+        overflow: auto;
+        background: #fff8ea;
+        padding: calc(14px + var(--sat)) 14px calc(20px + var(--sab));
+      }
+      #levels header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        max-width: 480px;
+        margin: auto;
+      }
+      #levels h2 {
+        font-size: 32px;
+        padding-top: 6px;
+      }
+      #back {
+        display: grid;
+        place-items: center;
+        padding: 0;
+      }
+      #worlds {
+        max-width: 480px;
+        margin: 16px auto 0;
+        display: grid;
+        gap: 12px;
+      }
+      #worlds section {
+        border: 3px solid var(--ink);
+        border-radius: 22px;
+        padding: 9px 12px 14px;
+      }
+      #worlds h3 {
+        color: #fff;
+        font-size: 21px;
+        -webkit-text-stroke: 6px var(--ink);
+        paint-order: stroke fill;
+      }
+      #worlds div {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 4px;
+      }
+      #worlds button {
+        font: 400 24px/1 var(--fun);
+        padding: 7px 0 3px;
+        min-height: 58px;
+      }
+      #worlds small {
+        display: block;
+        font:
+          800 14px/1.2 "Baloo 2",
+          sans-serif;
+        min-height: 16px;
+      }
+      #worlds .done {
+        background: #ffd23f;
+      }
+      /* cards, the ad, sound */
+      #card {
+        position: fixed;
+        inset: auto 0 0;
+        padding: 0 14px calc(18px + var(--sab));
+        display: flex;
+        justify-content: center;
+        pointer-events: none;
+      }
+      #box {
+        pointer-events: auto;
+        width: min(100%, 400px);
+        background: #fff8ea;
+        border: 4px solid var(--ink);
+        border-radius: 28px;
+        box-shadow: 0 7px 0 var(--ink);
+        padding: 16px 16px 20px;
+        text-align: center;
+        animation: up 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+      }
+      @keyframes up {
+        from {
+          transform: translateY(110%);
+        }
+      }
+      #box h1 {
+        font-size: 36px;
+        line-height: 1;
+      }
+      #cardP {
+        font-size: 18px;
+        margin-top: 8px;
+        text-wrap: balance;
+      }
+      #cardP.stars {
+        font-size: 60px;
+        line-height: 1;
+        color: #ffb800;
+        -webkit-text-stroke: 7px var(--ink);
+        paint-order: stroke fill;
+        letter-spacing: 6px;
+      }
+      #cardB {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 14px;
+      }
+      #cardB .go,
+      #cardB button:last-child:nth-child(2) {
+        grid-column: 1/-1;
+      }
+      #cardB .go {
+        min-height: 62px;
+      }
+      #ad {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      #ad p {
+        position: absolute;
+        left: 10px;
+        top: calc(10px + var(--sat));
+        background: #fff;
+        border-radius: 8px;
+        padding: 2px 8px;
+        font-size: 14px;
+      }
+      #ad button {
+        position: absolute;
+        right: 10px;
+        top: calc(10px + var(--sat));
+        padding: 0 16px;
+        pointer-events: auto;
+      }
+      #ad h2 {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        top: calc(82px + var(--sat));
+        text-align: center;
+        font-size: 40px;
+        line-height: 1;
+        color: #ffd23f;
+        -webkit-text-stroke: 10px #000;
+        paint-order: stroke fill;
+        transform: rotate(-3deg);
+      }
+      #hand {
+        position: absolute;
+        bottom: 9%;
+        width: 70px;
+        margin-left: -22px;
+      }
+      #sound {
+        position: fixed;
+        right: 12px;
+        top: calc(10px + var(--sat));
+        padding: 0;
+        display: grid;
+        place-items: center;
+      }
+      #sound.low {
+        top: auto;
+        bottom: calc(16px + var(--sab));
+      }
+      #sound .no,
+      #sound.off .yes {
+        display: none;
+      }
+      #sound.off .no {
+        display: block;
+      }
+      @media (min-aspect-ratio: 1/1) {
+        #hud {
+          margin: 0;
+          right: auto;
+          width: min(38vw, 400px);
+        }
+        #menu {
+          flex-direction: row;
+          padding: 16px 6vw;
+        }
+        #menu > div {
+          width: min(34vw, 360px);
+        }
+        #menu h1 {
+          font-size: 7vw;
+        }
+        #ready {
+          bottom: 4%;
+        }
+        #ready svg {
+          display: none;
+        }
+        #card {
+          justify-content: flex-end;
+          inset: auto 0 0 auto;
+        }
+        #say {
+          top: 46%;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="sky"></div>
+    <canvas id="cv" aria-label="Og runs down a road. Drag, or use the arrow keys, to steer."></canvas>
+    <div id="flash"></div>
+    <div id="hud" hidden>
+      <div id="top">
+        <button id="home" aria-label="Menu">
+          <svg width="28" height="28" viewBox="0 0 24 24">
+            <path
+              d="M3 12 12 3.5 21 12M6 10.5V20h12v-9.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <div id="pips"></div>
+        <div id="hearts"></div>
+      </div>
+      <div id="panel">
+        <div id="track">
+          <div id="line"></div>
+          <div id="needle"></div>
+        </div>
+        <div id="say2"><img id="way" alt="" /><span id="goal"></span></div>
+      </div>
+      <div id="hint"></div>
+    </div>
+    <div id="say" role="status"></div>
+    <div id="ready" hidden>
+      <h2 class="out" id="readyT"></h2>
+      <p class="out" id="readyP"></p>
+      <svg viewBox="0 0 24 24">
+        <path
+          d="M9 11V4a1.8 1.8 0 0 1 3.6 0v6l6 1.3c1.2.3 2 1.4 1.8 2.7l-1 6c-.2 1.1-1.1 2-2.3 2h-6c-.8 0-1.5-.4-2-1l-4.4-6c-.7-1 .5-2.3 1.6-1.6z"
+          fill="#fff"
+          stroke="#1b2340"
+          stroke-width="1.5"
+        /></svg
+      ><b class="out">Drag to run</b>
+    </div>
+    <div id="ad" hidden>
+      <p>Ad (a fake one)</p>
+      <button id="skip">Skip ad</button>
+      <h2>Only 1% can reach the ROBOT!</h2>
+      <svg id="hand" viewBox="0 0 24 24">
+        <path
+          d="M9 11V4a1.8 1.8 0 0 1 3.6 0v6l6 1.3c1.2.3 2 1.4 1.8 2.7l-1 6c-.2 1.1-1.1 2-2.3 2h-6c-.8 0-1.5-.4-2-1l-4.4-6c-.7-1 .5-2.3 1.6-1.6z"
+          fill="#fff"
+          stroke="#1b2340"
+          stroke-width="1.5"
+        />
+      </svg>
+    </div>
+    <div id="menu" hidden>
+      <div>
+        <h1 class="out">Evolution<span>run</span></h1>
+        <p class="out">Be the right age at the right time</p>
+      </div>
+      <div id="foot">
+        <div id="total" class="out"></div>
+        <button id="playNext" class="go"></button><button id="list">Levels</button
+        ><button id="watch">Watch the ad</button><button id="all" data-all>All games</button>
+      </div>
+    </div>
+    <div id="levels" hidden>
+      <header>
+        <button id="back" aria-label="Back">
+          <svg width="28" height="28" viewBox="0 0 24 24">
+            <path
+              d="M14.5 5 7.5 12l7 7"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <h2>Levels</h2>
+      </header>
+      <div id="worlds"></div>
+    </div>
+    <div id="card" hidden>
+      <div id="box" role="dialog" aria-labelledby="cardT">
+        <h1 id="cardT"></h1>
+        <p id="cardP"></p>
+        <div id="cardB"></div>
+      </div>
+    </div>
+    <button id="sound" class="snd" aria-label="Turn sound off">
+      <svg
+        width="28"
+        height="28"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor" />
+        <path class="yes" d="M15.5 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12" />
+        <path class="no" d="m16 9.5 5 5m0-5-5 5" />
+      </svg>
+    </button>
+    <script src="../../shared/between.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>
