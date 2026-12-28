@@ -43,7 +43,7 @@ if (lib === undefined) {
   );
   process.exit(failed ? 1 : 0);
 }
-const { levels, play, Siege, adGame, adStep, PADS, CRASH, STONE } = await import(lib);
+const { levels, play, act, random, DT, Clock, Siege, adGame, adStep, PADS, CRASH, STONE } = await import(lib);
 let bad = 0;
 const fail = (...t) => {
   bad++;
@@ -117,6 +117,34 @@ if (+share === 0) {
     had = l.has;
     if (!PADS.some((p) => g.price(p) && g.price(p) <= g.purse)) fail(l.id, "nothing to buy at the start");
   }
+  /* twice as fast is only the clock: the same moves at the same moments end the same way, however uneven the frames are */
+  for (const l of [levels[0], levels[7], levels[14]])
+    for (const speed of [1, 2]) {
+      const g = new Siege(l, 17),
+        c = new Clock(DT, [1, 2]),
+        own = random(17 * 31 + 5),
+        shake = random(speed);
+      let wait = 0.8,
+        secs = 0;
+      c.set(speed);
+      while (!g.outcome && secs < 700) {
+        const dt = 0.008 + shake() * 0.025;
+        secs += dt;
+        for (let n = c.take(dt); n > 0 && !g.outcome; n--) {
+          wait -= DT;
+          if (wait <= 0) {
+            wait = 0.45 * (0.7 + own() * 0.6);
+            act(g, "good", own);
+          }
+          g.step();
+          g.events.length = 0;
+        }
+      }
+      const a = play(l, "good", 17),
+        end = (g) => JSON.stringify([g.outcome, g.wall, g.purse, g.t]);
+      if (end(a) !== end(g)) fail(l.id, `${speed}x ends in another way`, end(a), end(g));
+      if (Math.abs(secs * speed - g.t) > 0.2) fail(l.id, `${speed}x takes`, secs, "seconds for", g.t);
+    }
   /* a small field of our own */
   const field = (waves, extra = {}) =>
       new Siege({

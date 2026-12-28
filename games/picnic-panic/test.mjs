@@ -3,6 +3,7 @@
 // node test.mjs table [n]    how far each player gets in n picnics, for balancing. TUNE='{"grow":1.6}' tries other numbers
 import { fork } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { Clock } from "../../shared/speed.ts";
 process.chdir(import.meta.dirname);
 const KINDS = ["idle", "random", "notap", "casual", "good"],
   [what, count = "40", only] = process.argv.slice(2);
@@ -113,6 +114,37 @@ if (only) {
         [old.wave, old.coins, old.lost, 10 - old.lost, old.tw],
       ),
       "a picnic from version 1.7 goes on",
+    );
+
+    /* ---------- the speed button ---------- */
+    const picnicAt = (speed) => {
+      const c = new Clock(1 / 60, [1, 2, 3]);
+      let i = 0,
+        secs = 0;
+      picnic.newGame(null, 5);
+      G().coins = 900;
+      for (const k of [0, 1, 3, 4, 5]) picnic.build("ketchup", k);
+      c.set(speed);
+      while (!G().over && G().wave < 5 && secs < 900) {
+        const dt = 0.008 + ((i * 7919) % 25) / 1000;
+        secs += dt;
+        for (let n = c.take(dt); n > 0; n--) {
+          if (G().hold) picnic.take(picnic.offer()[0].id);
+          if (i++ % 40 === 0 && G().bugs[0]) picnic.squash(G().bugs[0].x, G().bugs[0].y);
+          picnic.step(1 / 60);
+          if (G().over || G().wave >= 5) break;
+        }
+      }
+      return { end: [i, G().wave, G().coins, G().lost, G().kills, G().soda, G().t], secs };
+    };
+    const at = [1, 2, 3].map(picnicAt);
+    check(
+      same(at[0].end, at[1].end) && same(at[0].end, at[2].end) && at[0].end[4] > 20,
+      "the same moves end the same way at 1x, 2x and 3x",
+    );
+    check(
+      Math.abs(at[0].secs / at[1].secs - 2) < 0.03 && Math.abs(at[0].secs / at[2].secs - 3) < 0.05,
+      `and take a half and a third of the time: ${at.map((a) => a.secs.toFixed(0)).join(", ")} seconds`,
     );
 
     /* ---------- the players ---------- */

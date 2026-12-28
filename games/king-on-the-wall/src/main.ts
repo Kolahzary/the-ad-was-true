@@ -1,5 +1,6 @@
 // The game on screen: taps, sound, messages, the fake ad and the menus. The rules are in rules.ts.
 import { $, clamp, fonts, frames, keep, kept, makeSound, midi, show } from "../../../shared/kit";
+import { Clock, showSpeed } from "../../../shared/speed";
 import { adGame, adHand, adStep, adText } from "./ad";
 import { levels } from "./levels";
 import { DT, FAR, LANES, Siege, type Event, type Kind, type Pad } from "./rules";
@@ -54,7 +55,6 @@ const { tone, hiss, wake } = sound,
 let g = new Siege(levels[0]),
   at = 0,
   mode: "load" | "ad" | "menu" | "play" | "pause" | "end" = "load",
-  acc = 0,
   endT = 0,
   news = { s: "", t: 0, bad: false },
   coach = 0,
@@ -64,6 +64,11 @@ let g = new Siege(levels[0]),
 const say = (s: string, t = 2.2, bad = false) => {
   news = { s, t, bad };
 };
+/** The button for twice as fast. Every level starts at normal speed. */
+const clock = new Clock(DT, [1, 2], (n, slow) => {
+  showSpeed($("fast"), n);
+  if (slow) say("Back to normal speed", 2.6);
+});
 let pops = 0;
 const pop = (s: string, x: number, y: number, h = 1.2) => {
   if (pops > 7) return;
@@ -251,7 +256,8 @@ addEventListener("keydown", (e) => {
   }
   if (mode !== "play") return;
   wake();
-  if (KEYS[k]) {
+  if (k === "f") hurry();
+  else if (KEYS[k]) {
     if (g.buy(KEYS[k]) && coach === 0) coach = 1;
   } else if ("123".includes(k)) {
     const l = +k - 1,
@@ -259,6 +265,9 @@ addEventListener("keydown", (e) => {
     aim(f?.x ?? LANES[l], f?.y ?? 6);
   }
 });
+const hurry = () => {
+  if (mode === "play" && !g.outcome) clock.next();
+};
 addEventListener("contextmenu", (e) => e.preventDefault());
 
 /* ---------- what the screen says ---------- */
@@ -439,7 +448,8 @@ const play = (i: number) => {
   g = new Siege(l, (Date.now() % 100000) + 1, save.tries[l.id] ?? 0);
   W.load(theme(i));
   mode = "play";
-  acc = 0;
+  clock.set(1);
+  clock.left = 0;
   endT = 0;
   coach = 0;
   shownPurse = g.purse;
@@ -508,7 +518,8 @@ const ad = () => {
   g = adGame();
   W.load(0);
   mode = "ad";
-  acc = 0;
+  clock.set(1);
+  clock.left = 0;
   endT = 0;
   show("ad", true);
   mood.play = true;
@@ -520,6 +531,11 @@ $("skip").onclick = () => {
 $("pause").onclick = () => {
   wake();
   pause();
+};
+
+$("fast").onclick = () => {
+  wake();
+  hurry();
 };
 
 /* ---------- the loop ---------- */
@@ -534,11 +550,10 @@ const tick = (dt: number) => {
     }
   }
   if (run) {
-    acc += Math.min(dt, 0.05);
-    while (acc >= DT) {
+    if (g.outcome) clock.set(1);
+    for (let n = clock.take(dt); n > 0; n--) {
       if (mode === "ad") adStep(g);
       else g.step();
-      acc -= DT;
       for (const e of g.events.splice(0)) happen(e);
     }
     mood.tense = g.wall < 40 || g.foes.some((f) => f.kind === "boss");
@@ -555,7 +570,7 @@ const tick = (dt: number) => {
     hand(g.outcome ? null : adHand(g));
   }
   if (mode !== "load" && mode !== "pause")
-    W.draw(g, dt, run ? clamp(acc / DT, 0, 1) : 1, { mark: run && !g.outcome, pads: mode !== "menu" });
+    W.draw(g, dt, run ? clamp(clock.left / DT, 0, 1) : 1, { mark: run && !g.outcome, pads: mode !== "menu" });
   hud(dt);
 };
 document.addEventListener("visibilitychange", () => {
@@ -583,6 +598,7 @@ document.addEventListener("visibilitychange", () => {
     return save;
   },
   W,
+  clock,
   play,
   menu,
   ad,

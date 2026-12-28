@@ -167,6 +167,21 @@
         width: 22px;
         height: 22px;
       }
+      #bSpeed {
+        place-content: center;
+        justify-items: center;
+        line-height: 1;
+      }
+      #bSpeed svg {
+        width: calc(20px * var(--k, 1));
+        height: calc(18px * var(--k, 1));
+      }
+      #bSpeed b {
+        font-size: calc(16px * var(--t, 1));
+      }
+      #bSpeed[aria-pressed="true"] {
+        background: var(--gold, #ffc935) !important;
+      }
       .bump {
         animation: bump 0.22s;
       }
@@ -492,7 +507,10 @@
         <button class="ic" id="bPause" aria-label="Pause">
           <svg viewBox="0 0 22 22"><path d="M5 3h4v16H5zM13 3h4v16h-4z" fill="#3b1d0f" /></svg>
         </button>
-        <button class="ic" id="bSpeed" aria-label="Game speed">1x</button>
+        <button class="ic" id="bSpeed" aria-label="Game speed, now 1x" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 8 7-8 7zM12 5l8 7-8 7z" fill="#3b1d0f" /></svg
+          ><b>1x</b>
+        </button>
         <button class="ic snd" id="bSound" aria-label="Turn sound off">
           <svg viewBox="0 0 22 22">
             <path d="M3 8h4l5-5v16l-5-5H3z" fill="#3b1d0f" />

@@ -13,7 +13,6 @@ const ui = {
   drag: null,
   pick: null,
   modal: null,
-  speed: 1,
   shake: 0,
   slowmo: 0,
   combo: 0,

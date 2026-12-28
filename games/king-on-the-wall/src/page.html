@@ -113,6 +113,33 @@
         stroke-width: 4;
         stroke-linecap: round;
       }
+      /* under the pause button, over the bushes */
+      #fast {
+        position: absolute;
+        left: max(10px, calc(50% - 310px));
+        top: calc(62px + var(--sat));
+        pointer-events: auto;
+        width: 46px;
+        height: 50px;
+        border-radius: 15px;
+        background: var(--paper);
+        border: 3px solid var(--ink);
+        display: grid;
+        place-content: center;
+        justify-items: center;
+      }
+      #fast svg {
+        width: 22px;
+        height: 20px;
+        fill: var(--ink);
+      }
+      #fast b {
+        font-size: 16px;
+        line-height: 1.1;
+      }
+      #fast[aria-pressed="true"] {
+        background: var(--gold);
+      }
       .bars {
         flex: 1;
         display: grid;
@@ -176,11 +203,12 @@
       }
       #news {
         position: absolute;
-        left: 12px;
-        right: 12px;
+        /* beside the speed button */
+        left: 60px;
+        right: 60px;
         top: calc(68px + var(--sat));
         text-align: center;
-        font-size: clamp(25px, 7.5vw, 38px);
+        font-size: clamp(24px, 6.9vw, 38px);
         color: #fff;
         -webkit-text-stroke: 8px var(--ink);
         paint-order: stroke fill;
@@ -498,6 +526,9 @@
           ><span id="purse">0</span>
         </div>
       </div>
+      <button id="fast" aria-label="Game speed, now 1x" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 8 7-8 7zM12 5l8 7-8 7z" /></svg><b>1x</b>
+      </button>
       <div id="news" class="big" role="status"></div>
       <div id="tip"></div>
       <div class="warn" id="w0" hidden></div>

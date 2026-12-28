@@ -71,7 +71,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `site/` | Start page that lists the games and how far you got, and the credits page. Also the app's first screen. `previews/` are the pictures under shared links, `screenshots/` those in this file |
 | `vendor/` | Other people's code with its licence. The few changes are listed in `CREDITS.md` |
 | `tools/lib.mjs` | Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
-| `shared/kit.ts` | Code the games have in common: saving, sound and music, the level list, particles. `saved.ts` and `maths.ts` next to it work without a page, for the rules |
+| `shared/kit.ts` | Code the games have in common: saving, sound and music, the level list, particles. `saved.ts` and `maths.ts` next to it work without a page, for the rules, and so does `speed.ts`, the clock behind a speed button |
 | `shared/between.js` | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
 | `tries/` | The Cloudflare Worker that takes the tries people send |

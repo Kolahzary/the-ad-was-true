@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
+import { Clock } from "./speed.ts";
 const ROOT = join(import.meta.dirname, ".."),
   read = (f) => readFileSync(join(ROOT, f), "utf8"),
   code = read("shared/between.js");
@@ -12,6 +13,33 @@ const ok = (yes, ...t) => {
     console.log("BAD", ...t.map((x) => (typeof x === "string" ? x : JSON.stringify(x))));
   }
 };
+/* ---------- the speed button ---------- */
+{
+  const said = [],
+    c = new Clock(1 / 60, [1, 2, 3], (n, slow) => said.push([n, slow])),
+    steps = (secs, dt) => {
+      let n = 0;
+      for (let t = 0; t < secs - 1e-9; t += dt) n += c.take(dt);
+      return n;
+    };
+  const about = (n, want) => Math.abs(n - want) <= 2;
+  ok(about(steps(10, 1 / 60), 600) && c.speed === 1, "normal speed is not normal");
+  c.next();
+  ok(about(steps(10, 1 / 60), 1200) && c.speed === 2, "2x is not twice as fast");
+  c.next();
+  ok(about(steps(10, 1 / 30), 1800) && c.speed === 3, "3x is not three times as fast", c.speed);
+  c.next();
+  ok(c.speed === 1, "the button doesn't go round");
+  ok(JSON.stringify(said) === "[[2,false],[3,false],[1,false]]", "says the wrong speed", said);
+  c.set(2);
+  steps(1, 0.08);
+  ok(c.speed === 2, "one slow second is enough to end it");
+  steps(3, 0.08);
+  ok(c.speed === 1 && said.at(-1)[1] === true, "a phone that can't keep up stays at 2x");
+  steps(5, 0.08);
+  ok(c.speed === 1 && said.length === 5, "says it again and again", said);
+}
+
 const GAMES = readdirSync(join(ROOT, "games")),
   page = (g) => read(`games/${g}/src/page.html`),
   /* main and sound are .ts or .js */

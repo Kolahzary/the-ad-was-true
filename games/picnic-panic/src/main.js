@@ -2,6 +2,7 @@
 import { $ } from "../../../shared/kit";
 import { hyp } from "../../../shared/maths.ts";
 import { kept } from "../../../shared/saved.ts";
+import { Clock, showSpeed } from "../../../shared/speed.ts";
 import { OX, OY, S, draw, dropAt, el, fit, hand, nearPlate, onTower, slice, sodaCan, tower } from "./draw.js";
 import { FX, age, countCoins, cv, say, ui, word } from "./effects.js";
 import {
@@ -176,12 +177,13 @@ const endModal = (win) => {
   $("eMain").onclick = () => {
     if (win) {
       goOn();
+      clock.set(1);
       fx("reset");
-    } else newGame({ ...G.check, coins: G.check.coins + 40 * G.wave });
+    } else fresh({ ...G.check, coins: G.check.coins + 40 * G.wave });
     close();
   };
   $("eNew").onclick = () => {
-    newGame();
+    fresh();
     close();
   };
 };
@@ -196,7 +198,7 @@ const pause = (h = "Paused", p = "The ants will wait.") => {
     close();
   };
   $("pNew").onclick = () => {
-    newGame();
+    fresh();
     close();
   };
 };
@@ -300,8 +302,8 @@ $("bPause").onclick = () => {
   pause();
 };
 $("bSpeed").onclick = () => {
-  ui.speed = ui.speed == 4 ? 1 : ui.speed * 2;
-  $("bSpeed").textContent = ui.speed + "x";
+  wake();
+  if (!ui.modal && !G.over) clock.next();
 };
 addEventListener("keydown", (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey) return;
@@ -327,28 +329,33 @@ document.addEventListener("visibilitychange", () => {
 /* ---------- loop ---------- */
 
 addEventListener("resize", fit);
-let prev = 0,
-  acc = 0;
+let prev = 0;
 const DT = 1 / 60;
+/* the speed button: every picnic starts at normal speed */
+const clock = new Clock(DT, [1, 2, 3], (n, slow) => {
+  showSpeed($("bSpeed"), n);
+  if (slow) say("Back to normal speed", 2.6);
+});
+const fresh = (kept) => {
+  newGame(kept);
+  clock.set(1);
+};
 const frame = (now) => {
-  const dt = Math.min(0.05, (now - prev) / 1000 || 0);
+  const took = (now - prev) / 1000 || 0,
+    dt = Math.min(0.05, took);
   prev = now;
   if (!ui.modal) {
     ui.t += dt;
     const k = ui.slowmo > 0 ? 0.3 : 1;
     ui.slowmo -= dt;
-    acc += dt * ui.speed * k;
-    while (acc >= DT) {
-      step(DT);
-      acc -= DT;
-    }
+    for (let n = clock.take(took, k); n > 0; n--) step(DT);
     ui.shake = Math.max(0, ui.shake - dt * 30);
     ui.comboT -= dt;
     if (ui.comboT <= 0) ui.combo = 0;
     if (ui.tip && (ui.tip.T -= dt) <= 0) ui.tip = null;
     if (ui.banner && (ui.banner.t += dt) > ui.banner.T) ui.banner = null;
     if (ui.blastV) {
-      ui.blastV.f -= dt * 0.95 * ui.speed;
+      ui.blastV.f -= dt * 0.95 * clock.speed;
       if (ui.blastV.f < -0.2) ui.blastV = null;
     }
     for (const t of G.tw) if (t && t.no > 0) t.no -= dt;
@@ -364,7 +371,7 @@ const start = () => {
     r = JSON.parse(kept("picnicRun") || "null");
   } catch {}
   if (!(r?.wave > 1 && r.tw?.length == PLATES.length)) r = null;
-  newGame(r);
+  fresh(r);
   fit();
   if (r) pause("Welcome back", `Wave ${r.wave} is next.`);
   requestAnimationFrame(frame);
@@ -397,6 +404,7 @@ window.picnic = {
   WAVES,
   PLATES,
   ui,
+  clock,
   FX,
   draw,
   hud,
