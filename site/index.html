@@ -218,6 +218,9 @@
         margin-top: 28px;
         font-size: 15px;
       }
+      footer p {
+        margin: 0;
+      }
       footer a {
         color: inherit;
         display: inline-block;
@@ -483,6 +486,7 @@
       </ul>
       <footer>
         <a href="credits.html">Credits and licences</a>
+        <p id="offline" hidden>All games also work without internet now.</p>
       </footer>
     </main>
     <script src="../shared/between.js"></script>
@@ -554,6 +558,10 @@
       addEventListener("click", (e) => {
         const a = e.target.closest?.("a.game");
         if (a) between.opened(folder(a));
+      });
+      /* on the website, once the copy for later is complete */
+      globalThis.navigator?.serviceWorker?.ready.then(() => {
+        document.getElementById("offline").hidden = false;
       });
       show();
       news();

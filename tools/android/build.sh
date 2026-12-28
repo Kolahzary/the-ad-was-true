@@ -16,8 +16,8 @@ fi
 [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] || { echo "ANDROID_KEYSTORE is set, so ANDROID_KEYSTORE_PASSWORD is needed too" >&2; exit 1; }
 export ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}
 rm -rf "$W"; mkdir -p "$W/classes" "$W/gen"
-# the app has no use for the pictures under shared links
-cp -R "$ROOT/dist" "$W/dist"; rm -rf "$W/dist/previews"
+# the app has no use for the pictures under shared links, nor for the copy the website keeps
+cp -R "$ROOT/dist" "$W/dist"; rm -rf "$W/dist/previews" "$W/dist/sw.js"
 "$T/aapt2" compile --dir res -o "$W/res.zip"
 "$T/aapt2" link -o "$W/base.apk" -I "$J" --manifest AndroidManifest.xml -A "$W/dist" --java "$W/gen" "$W/res.zip"
 javac -nowarn -Xlint:-deprecation -source 11 -target 11 -classpath "$J" -d "$W/classes" $(find src "$W/gen" -name '*.java')

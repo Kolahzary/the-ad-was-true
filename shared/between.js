@@ -139,3 +139,13 @@
 addEventListener("click", (e) => {
   if (e.target.closest?.("[data-all]")) between.home();
 });
+/* the website keeps a copy of itself for when there is no internet, see site/sw.js. The app has everything already */
+{
+  const mine = document.currentScript?.src,
+    worker = window.navigator?.serviceWorker;
+  if (worker && mine && /^https?:/.test(mine) && location.host !== "appassets.androidplatform.net")
+    /* after the page itself, so it never waits for this. A browser that refuses just needs internet, as before */
+    addEventListener("load", () => {
+      worker.register(new URL("../sw.js", mine), { updateViaCache: "none" }).catch(() => {});
+    });
+}

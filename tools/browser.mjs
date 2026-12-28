@@ -6,6 +6,7 @@
 //   SIZES=800x1180 pnpm browser                another screen, here a tablet
 // Uses the browser Playwright knows (pnpm exec playwright-core install --only-shell chromium), or else the Chrome on this computer.
 import { chromium } from "playwright-core";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import http from "node:http";
 import { availableParallelism } from "node:os";
@@ -40,7 +41,10 @@ const TYPES = {
   ".svg": "image/svg+xml",
 };
 const SITE = "/the-ad-was-true/";
-const server = http.createServer((req, res) => {
+/* the copy for offline is tried on its own, on a website that can go away or change */
+let gone = false,
+  other = {};
+const answer = (req, res) => {
   const { pathname } = new URL(req.url, "http://x"),
     file = join(DIST, decodeURIComponent(pathname.slice(SITE.length)), pathname.endsWith("/") ? "index.html" : "");
   /* Chrome asks every server for this one by itself, outside the folder that is ours */
@@ -49,7 +53,8 @@ const server = http.createServer((req, res) => {
   res
     .writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache" })
     .end(readFileSync(file));
-});
+};
+const server = http.createServer(answer);
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
 const origin = `http://127.0.0.1:${server.address().port}`,
   home = origin + SITE + "index.html";
@@ -68,6 +73,7 @@ const visit = async (browser, name, [width, height], few, go) => {
       deviceScaleFactor: 1,
       isMobile: true,
       hasTouch: true,
+      serviceWorkers: "block",
     }),
     page = await context.newPage();
   page.setDefaultTimeout(40000);
@@ -328,6 +334,80 @@ for (const size of SIZES) {
           }),
       });
 }
+/** One visit with internet, then none, then a new version of the website. */
+const offline = async (browser) => {
+  const say = (...t) => bad.push(`offline: ${t.join(" ")}`),
+    waiting = new Set(),
+    site = http.createServer((req, res) => {
+      /* gone: the connection breaks. slow: no answer at all, as on a bad train line */
+      if (gone === "slow") return void waiting.add(res);
+      if (gone) return void req.socket.destroy();
+      const file = new URL(req.url, "http://x").pathname.slice(SITE.length);
+      if (file in other) return void res.writeHead(200, other[file].head).end(other[file].body);
+      answer(req, res);
+    });
+  await new Promise((ready) => site.listen(0, "127.0.0.1", ready));
+  const start = `http://127.0.0.1:${site.address().port}${SITE}`,
+    context = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true }),
+    page = await context.newPage();
+  page.setDefaultTimeout(30000);
+  page.on("pageerror", (e) => say("page error:", e.message));
+  const kept = () => page.evaluate(async () => (await (await caches.open("the-ad-was-true")).keys()).length);
+  try {
+    /* somebody follows a link straight into one game */
+    await page.goto(`${start}number-tower/index.html`);
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    const files = await kept();
+    gone = true;
+    await page.goto(start);
+    if ((await page.locator("ul a.game").count()) !== ALL.length) say("the start page misses games");
+    await page.waitForSelector("#offline:visible");
+    if (!(await page.evaluate(() => [...document.images].every((i) => !i.currentSrc || i.naturalWidth))))
+      say("the start page misses pictures");
+    if (!(await page.evaluate(async () => (await document.fonts.load('20px "Luckiest Guy"')).length)))
+      say("the font is missing");
+    for (const g of [...ALL.map((g) => `${g}/`), "settings.html", "credits.html"]) {
+      await page.goto(start + g);
+      if (!(await page.evaluate(() => !!window.between && !!document.querySelector("button, details"))))
+        say(g, "does not open");
+    }
+    gone = "slow";
+    await page.goto(`${start}save-the-dog/index.html`);
+    await page.waitForSelector("#skip:visible");
+    for (const r of waiting) r.destroy();
+    /* a new version: seen at once, and kept for the next time without internet */
+    gone = false;
+    const html = readFileSync(join(DIST, "index.html"), "utf8").replace("<title>", "<title>New: "),
+      sum = (t) => createHash("sha256").update(t).digest("hex"),
+      worker = readFileSync(join(DIST, "sw.js"), "utf8");
+    other = {
+      "index.html": { head: { "content-type": "text/html" }, body: html },
+      "sw.js": { head: { "content-type": "text/javascript" }, body: worker },
+    };
+    /* first the page without its list, as when the two do not arrive together */
+    await page.goto(`${start}index.html`);
+    if (!(await page.title()).startsWith("New: ")) say("an old version, with internet");
+    other["sw.js"].body = worker.replace(/("index.html": ")\w+/, `$1${sum(html)}`);
+    await page.goto(`${start}index.html`);
+    const arrived = () =>
+      page.evaluate(
+        async (h) => (await (await caches.open("the-ad-was-true")).keys()).some((r) => r.url.endsWith(h)),
+        sum(html),
+      );
+    /* the new list has arrived when its files are here and the old ones are gone */
+    for (let i = 0; i < 50 && !((await arrived()) && (await kept()) === files); i++) await page.waitForTimeout(200);
+    if (!(await arrived()) || (await kept()) !== files) say("keeps", await kept(), "files, not", files, "new ones");
+    gone = true;
+    await page.goto(`${start}index.html`);
+    if (!(await page.title()).startsWith("New: ")) say("the old version, without internet");
+  } catch (e) {
+    say(e.message.split("\n")[0]);
+  }
+  await context.close();
+  site.closeAllConnections();
+  site.close();
+};
+if (!only.length) jobs.push({ run: offline });
 const began = performance.now();
 const work = async (list) => {
   const browser = await launch(list === heavy ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []);

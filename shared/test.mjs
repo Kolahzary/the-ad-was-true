@@ -106,6 +106,31 @@ for (const g of GAMES) {
   );
 }
 
+/* ---------- the copy for offline: on the website, never in the app ---------- */
+for (const [src, want] of [
+  ["https://kolahzary.github.io/the-ad-was-true/lib/between.js", "https://kolahzary.github.io/the-ad-was-true/sw.js"],
+  ["https://appassets.androidplatform.net/lib/between.js", ""],
+  ["file:///games/lib/between.js", ""],
+]) {
+  let asked = "";
+  const load = [],
+    w = {
+      URL,
+      innerWidth: 360,
+      innerHeight: 640,
+      localStorage: {},
+      location: new URL("../x/index.html", src),
+      document: { querySelector: () => null, currentScript: { src } },
+      navigator: { serviceWorker: { register: async (u) => void (asked = u.href) } },
+      addEventListener: (n, f) => n === "load" && load.push(f),
+    };
+  w.window = w;
+  runInContext(code, createContext(w));
+  ok(!asked, "the page waits for the copy");
+  load.forEach((f) => f());
+  ok(asked === want, src, "asks for", asked);
+}
+
 /* ---------- progress as a code ---------- */
 {
   const { collect, describe, pack, replace, unpack } = await import("./progress.js"),
