@@ -158,7 +158,7 @@ for (const [src, want] of [
   /* sent through a chat, it may come back with words around it and broken into lines */
   for (const c of [code, `My games: ${code} bye`, code.replace(/(.{40})/g, "$1\n")])
     ok(JSON.stringify((await unpack(c)).saves) === JSON.stringify(saves), "came back different");
-  ok(describe(saves) === "43 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
+  ok(describe(saves) === "48 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
   ok(describe({}) === "nothing yet", "nothing is", describe({}));
 
   const says = async (c) =>
@@ -194,7 +194,7 @@ for (const [src, want] of [
   ])
     await wrong(await pack({ [k]: v }), "can't read");
   /* a game that this version does not have yet */
-  ok((await says(await pack({ digfish: '{"done":{"a":3}}' }))) === "fine", "refuses a newer game");
+  ok((await says(await pack({ tomorrow: '{"done":{"a":3}}' }))) === "fine", "refuses a newer game");
 
   const mine = storage({ army: '{"lv":2}', kingwall: '{"done":{"greens":1}}', mute: "0", other: "x" }),
     before = JSON.stringify(mine),
@@ -350,12 +350,13 @@ const start = (stored) => {
   looked.savedog = "{}";
   only.fire("pagehide");
   none(start(looked), "someone who only saw a game's ad");
-  /* played version 1.7: one note, gone once it is read */
-  const old = JSON.parse(JSON.stringify(JSON.parse(read("shared/saves.json")).saves)),
+  /* played version 1.7: one note, gone once it is read, and marks only on the games that came later */
+  const LATER = ["dig-to-the-fish"],
+    { digfish: _, ...old } = JSON.parse(read("shared/saves.json")).saves,
     p = start(
       Object.fromEntries(Object.entries(old).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)])),
     );
-  ok(p.note() && !p.marked().length, "a player from 1.7 gets no note, or marks", p.marked());
+  ok(p.note() && p.marked().join() === LATER.join(), "a player from 1.7 gets no note, or the marks", p.marked());
   p.read();
   ok(!p.note(), "the note stays after it was read");
   /* a game they have not seen: marked until it is opened from here or a level was played */

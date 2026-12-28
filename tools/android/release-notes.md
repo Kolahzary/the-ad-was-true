@@ -1,5 +1,5 @@
 Small games that really play like the misleading mobile game ads, all in one Android app: Army and gates, Pull the pin,
-Number tower, Hold the path, Save the dog, Save the king, Freezing town and King on the wall. Plus Picnic Panic, which is
+Number tower, Hold the path, Save the dog, Save the king, Freezing town, King on the wall and Dig to the fish. Plus Picnic Panic, which is
 not from an ad: we made it up.
 
 **New in 1.7:** King on the wall, tower defence in three lanes with 15 levels. Save the dog has 25 new levels, now 55, with

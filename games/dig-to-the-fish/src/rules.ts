@@ -1,0 +1,458 @@
+// Dig to the fish: the rules. Earth you can dig, water and lava made of drops that push each other, and fish that need water.
+// No drawing and no page needed: the simulated players use exactly this.
+import { clamp } from "../../../shared/maths.ts";
+
+/** The world, in its own points. */
+export const W = 360,
+  H = 560,
+  /** One step of the world in seconds. */
+  DT = 1 / 60,
+  /** Half the width of a tunnel. */
+  R = 15,
+  /** The earth is a grid of depths: how far a corner is inside something solid, negative in the open. */
+  CELL = 5,
+  GX = W / CELL + 1,
+  GY = H / CELL + 1,
+  /** Half a drop. */
+  DROP = 4;
+const DEEP = 12,
+  REACH = 15,
+  FALL = 0.13,
+  FAST = 4.6,
+  /** The space one drop takes in a full pool. */
+  ROOM = 47;
+
+export type P = [number, number];
+/** Round: x, y, radius. Box: x, y, width, height, roundness. Bar: from, to, half its width. */
+export type Shape =
+  | { o: [number, number, number] }
+  | { box: [number, number, number, number, number?] }
+  | { bar: [number, number, number, number, number] };
+export interface Fish {
+  /** The middle of the top edge of the bowl, and how wide and deep it is inside. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface Stroke {
+  p: P[];
+  /** Seconds to wait before it. */
+  wait?: number;
+}
+export interface Level {
+  id: string;
+  name: string;
+  tip?: string;
+  /** Things that are explained before the level, once. */
+  fresh?: string[];
+  rock?: Shape[];
+  /** Open from the start. */
+  caves?: Shape[];
+  /** Bowls where nobody lives. Water that ends up in one is lost. */
+  empty?: Fish[];
+  water: Shape[];
+  lava?: Shape[];
+  /** How fast lava melts its way down, in points per second. */
+  heat?: number;
+  fish: Fish[];
+  /** Drops each fish needs for one, two and three stars, as part of all the water there is. */
+  stars: [number, number, number];
+  /** One good way to do it: for the hint, and for the simulated players. */
+  way: Stroke[];
+}
+export type Cause = "lava" | "dry";
+export interface Outcome {
+  won: boolean;
+  stars: number;
+  cause?: Cause;
+  /** Which fish. */
+  fish: number;
+}
+
+/** How deep a point is inside a shape, negative outside. */
+export const inside = (s: Shape, x: number, y: number) => {
+  if ("o" in s) return s.o[2] - Math.hypot(x - s.o[0], y - s.o[1]);
+  if ("bar" in s) {
+    const [ax, ay, bx, by, r] = s.bar,
+      dx = bx - ax,
+      dy = by - ay,
+      t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return r - Math.hypot(x - ax - dx * t, y - ay - dy * t);
+  }
+  const [bx, by, w, h, r = 8] = s.box,
+    qx = Math.abs(x - bx - w / 2) - w / 2 + r,
+    qy = Math.abs(y - by - h / 2) - h / 2 + r;
+  return r - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);
+};
+/** The stone around a fish: a wall on both sides and a floor, open at the top. */
+export const WALL = 9;
+export const bowl = (f: Fish): Shape[] => [
+  { bar: [f.x - f.w / 2 - WALL / 2, f.y + 3, f.x - f.w / 2 - WALL / 2, f.y + f.h + 4, WALL / 2] },
+  { bar: [f.x + f.w / 2 + WALL / 2, f.y + 3, f.x + f.w / 2 + WALL / 2, f.y + f.h + 4, WALL / 2] },
+  { box: [f.x - f.w / 2 - WALL, f.y + f.h, f.w + 2 * WALL, WALL + 2, 5] },
+];
+/** The hollow the fish sits in. */
+export const hollow = (f: Fish): Shape => ({ box: [f.x - f.w / 2 - 6, f.y - 26, f.w + 12, f.h + 30, 18] });
+
+/** Open air above the grass. */
+export const GRASS = 26,
+  SKY: Shape = { box: [-100, -200, W + 200, 200 + GRASS, 4] };
+
+const at = (field: Float32Array, x: number, y: number) => {
+  const gx = clamp(x / CELL, 0, GX - 1.001),
+    gy = clamp(y / CELL, 0, GY - 1.001),
+    i = gx | 0,
+    j = gy | 0,
+    u = gx - i,
+    v = gy - j,
+    k = j * GX + i;
+  return (field[k] * (1 - u) + field[k + 1] * u) * (1 - v) + (field[k + GX] * (1 - u) + field[k + GX + 1] * u) * v;
+};
+
+export const WATER = 0,
+  LAVA = 1;
+const MOST = 700;
+
+export class Dig {
+  level: Level;
+  /** Depth in earth, in stone that was always there, and in stone made of lava and water. */
+  earth = new Float32Array(GX * GY);
+  rock = new Float32Array(GX * GY);
+  crust = new Float32Array(GX * GY).fill(-DEEP);
+  /** The deepest of the three: what drops bump into. */
+  solid = new Float32Array(GX * GY);
+  /** The drops. */
+  n = 0;
+  x = new Float32Array(MOST);
+  y = new Float32Array(MOST);
+  vx = new Float32Array(MOST);
+  vy = new Float32Array(MOST);
+  kind = new Uint8Array(MOST);
+  /** Lava waits for the first dig, so there is time to look and think. */
+  begun = false;
+  /** Water at the start. */
+  all = 0;
+  t = 0;
+  /** Water in each bowl now, and what each star takes. */
+  got: number[];
+  need: [number, number, number];
+  outcome: Outcome | null = null;
+  /** What happened, for whoever draws and plays sounds; they empty it. */
+  events: { what: "steam" | "splash" | "star" | "melt"; x: number; y: number; n?: number }[] = [];
+  /** Changes with every change of the earth, so the drawing knows when to look again, and where: left, top, right, bottom. */
+  dug = 0;
+  where = [0, 0, W, H];
+  /** Seconds without a drop arriving or a finger digging. */
+  quiet = 0;
+  private dry = 0;
+  private most = 0;
+  private stamp = new Int32Array(GX * GY);
+  private px = new Float32Array(MOST);
+  private py = new Float32Array(MOST);
+  private rho = new Float32Array(MOST);
+  private near = new Float32Array(MOST);
+  private head = new Int32Array(Math.ceil(W / REACH + 1) * Math.ceil(H / REACH + 3));
+  private next = new Int32Array(MOST);
+  private pairs: number[] = [];
+
+  constructor(level: Level) {
+    this.level = level;
+    const bowls = [...level.fish, ...(level.empty ?? [])];
+    const caves = [SKY, ...(level.caves ?? []), ...level.water, ...(level.lava ?? []), ...bowls.map(hollow)],
+      rocks = [...(level.rock ?? []), ...bowls.flatMap(bowl)],
+      deep = (list: Shape[], x: number, y: number) => list.reduce((m, s) => Math.max(m, inside(s, x, y)), -DEEP);
+    for (let j = 0; j < GY; j++)
+      for (let i = 0; i < GX; i++) {
+        const k = j * GX + i,
+          x = i * CELL,
+          y = j * CELL;
+        this.earth[k] = clamp(-deep(caves, x, y), -DEEP, DEEP);
+        this.rock[k] = clamp(deep(rocks, x, y), -DEEP, DEEP);
+      }
+    this.settle();
+    const fill = (s: Shape, kind: number) => {
+      const gap = Math.sqrt(ROOM * 1.07);
+      let row = 0;
+      for (let y = gap / 2; y < H; y += gap * 0.93, row++)
+        for (let x = gap / 2 + (row % 2) * gap * 0.5; x < W; x += gap)
+          if (inside(s, x, y) > DROP && at(this.solid, x, y) < -DROP + 1) this.add(kind, x, y);
+    };
+    for (const s of level.water) fill(s, WATER);
+    this.all = this.n;
+    for (const s of level.lava ?? []) fill(s, LAVA);
+    this.got = level.fish.map(() => 0);
+    this.need = level.stars.map((p) => Math.round((p * this.all) / level.fish.length)) as [number, number, number];
+  }
+  add(kind: number, x: number, y: number) {
+    if (this.n >= MOST) return;
+    const i = this.n++;
+    this.kind[i] = kind;
+    this.x[i] = x;
+    this.y[i] = y;
+    this.vx[i] = this.vy[i] = 0;
+  }
+  private drop(i: number) {
+    const l = --this.n;
+    this.x[i] = this.x[l];
+    this.y[i] = this.y[l];
+    this.vx[i] = this.vx[l];
+    this.vy[i] = this.vy[l];
+    this.kind[i] = this.kind[l];
+  }
+  private settle() {
+    for (let k = 0; k < this.solid.length; k++) this.solid[k] = Math.max(this.earth[k], this.rock[k], this.crust[k]);
+    this.dug++;
+  }
+  private nodes(x: number, y: number, r: number, f: (k: number, d: number, below: number) => void) {
+    const i0 = Math.max(0, Math.ceil((x - r) / CELL)),
+      i1 = Math.min(GX - 1, Math.floor((x + r) / CELL)),
+      j0 = Math.max(0, Math.ceil((y - r) / CELL)),
+      j1 = Math.min(GY - 1, Math.floor((y + r) / CELL)),
+      w = this.where;
+    w[0] = Math.min(w[0], x - r);
+    w[1] = Math.min(w[1], y - r);
+    w[2] = Math.max(w[2], x + r);
+    w[3] = Math.max(w[3], y + r);
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const k = j * GX + i;
+        f(k, Math.hypot(i * CELL - x, j * CELL - y), j * CELL - y);
+        this.solid[k] = Math.max(this.earth[k], this.rock[k], this.crust[k]);
+      }
+  }
+  /** One touch of the finger. True if there was earth to take away. */
+  dig(x: number, y: number) {
+    let some = false;
+    /* a rim of earth always stays */
+    x = clamp(x, R + 10, W - R - 10);
+    y = Math.min(y, H - R - 10);
+    this.nodes(x, y, R + DEEP, (k, d) => {
+      const left = d - R;
+      if (left < this.earth[k]) {
+        if (this.earth[k] > 0 && left < 0 && this.rock[k] < 0) some = true;
+        this.earth[k] = Math.max(-DEEP, left);
+      }
+    });
+    this.dug++;
+    if (some) {
+      this.quiet = 0;
+      this.begun = true;
+    }
+    return some;
+  }
+  solidAt(x: number, y: number) {
+    return at(this.solid, x, y);
+  }
+
+  step() {
+    this.t += DT;
+    const { x, y, vx, vy, px, py, kind, rho, near } = this;
+    const cols = Math.ceil(W / REACH + 1);
+    for (let i = 0; i < this.n; i++) {
+      vy[i] += FALL;
+      /* lava is thick */
+      if (kind[i] === LAVA) {
+        vx[i] *= 0.86;
+        vy[i] *= 0.9;
+      }
+      const v = Math.hypot(vx[i], vy[i]);
+      if (v > FAST) {
+        vx[i] *= FAST / v;
+        vy[i] *= FAST / v;
+      }
+      px[i] = x[i];
+      py[i] = y[i];
+      x[i] += vx[i];
+      y[i] += vy[i];
+    }
+    /* who is close to whom */
+    this.head.fill(-1);
+    const { head, next, pairs } = this;
+    pairs.length = 0;
+    for (let i = 0; i < this.n; i++) {
+      const cx = clamp((x[i] / REACH) | 0, 0, cols - 1),
+        cy = clamp((y[i] / REACH) | 0, 0, Math.ceil(H / REACH)),
+        c = cy * cols + cx;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const ax = cx + dx,
+            ay = cy + dy;
+          if (ax < 0 || ay < 0 || ax >= cols) continue;
+          for (let j = head[ay * cols + ax] ?? -1; j >= 0; j = next[j]) {
+            const ex = x[j] - x[i],
+              ey = y[j] - y[i];
+            if (ex * ex + ey * ey < REACH * REACH) pairs.push(i, j);
+          }
+        }
+      next[i] = head[c];
+      head[c] = i;
+      rho[i] = near[i] = 0;
+    }
+    /* drops that are too close push each other away: that is all water does, and it is enough to flow, splash and level out */
+    const q = (a: number, b: number) => 1 - Math.hypot(x[b] - x[a], y[b] - y[a]) / REACH;
+    for (let p = 0; p < pairs.length; p += 2) {
+      const a = pairs[p],
+        b = pairs[p + 1],
+        w = q(a, b);
+      rho[a] += w * w;
+      rho[b] += w * w;
+      near[a] += w * w * w;
+      near[b] += w * w * w;
+    }
+    for (let p = 0; p < pairs.length; p += 2) {
+      const a = pairs[p],
+        b = pairs[p + 1],
+        w = q(a, b);
+      if (w <= 0) continue;
+      let dx = x[b] - x[a],
+        dy = y[b] - y[a];
+      const r = Math.hypot(dx, dy) || 1;
+      if (r === 1 && !dx && !dy) dx = a % 2 ? 1 : -1;
+      const push = (PRESS * (rho[a] + rho[b] - 2 * CALM) * w + CLOSE * (near[a] + near[b]) * w * w) * 0.5;
+      dx = clamp((dx / r) * push, -3, 3);
+      dy = clamp((dy / r) * push, -3, 3);
+      x[a] -= dx;
+      y[a] -= dy;
+      x[b] += dx;
+      y[b] += dy;
+      /* neighbours drag each other along, lava much more */
+      const drag = kind[a] === LAVA && kind[b] === LAVA ? 0.09 : DRAG,
+        ux = (vx[b] - vx[a]) * w * drag,
+        uy = (vy[b] - vy[a]) * w * drag;
+      x[a] += ux;
+      y[a] += uy;
+      x[b] -= ux;
+      y[b] -= uy;
+    }
+    for (let i = 0; i < this.n; i++) this.bump(i);
+    for (let i = 0; i < this.n; i++) {
+      vx[i] = x[i] - px[i];
+      vy[i] = y[i] - py[i];
+    }
+    this.meet();
+    this.melt();
+    this.look();
+  }
+  /** Out of the walls again, and slower along them. */
+  private bump(i: number) {
+    const { x, y, px, py } = this;
+    for (let go = 0; go < 2; go++) {
+      const deep = at(this.solid, x[i], y[i]) + DROP;
+      if (deep <= 0) break;
+      let gx = at(this.solid, x[i] + 2, y[i]) - at(this.solid, x[i] - 2, y[i]),
+        gy = at(this.solid, x[i], y[i] + 2) - at(this.solid, x[i], y[i] - 2);
+      const l = Math.hypot(gx, gy);
+      if (l < 0.01) {
+        /* deep inside: back where it came from */
+        x[i] = px[i];
+        y[i] = py[i];
+        break;
+      }
+      gx /= l;
+      gy /= l;
+      const out = Math.min(deep, 4);
+      x[i] -= gx * out;
+      y[i] -= gy * out;
+      const rub = this.kind[i] === LAVA ? 0.25 : 0.015,
+        mx = x[i] - px[i],
+        my = y[i] - py[i],
+        along = -mx * gy + my * gx;
+      x[i] += gy * along * rub;
+      y[i] -= gx * along * rub;
+    }
+    x[i] = clamp(x[i], DROP, W - DROP);
+    y[i] = clamp(y[i], DROP, H - DROP);
+  }
+  /** Water and lava that touch become stone, one drop each. */
+  private meet() {
+    const { pairs, kind, x, y } = this,
+      gone: number[] = [];
+    for (let p = 0; p < pairs.length; p += 2) {
+      const a = pairs[p],
+        b = pairs[p + 1];
+      if (kind[a] === kind[b] || gone.includes(a) || gone.includes(b)) continue;
+      if (Math.hypot(x[a] - x[b], y[a] - y[b]) > 9.5) continue;
+      gone.push(a, b);
+      const mx = (x[a] + x[b]) / 2,
+        my = (y[a] + y[b]) / 2;
+      this.nodes(mx, my, 7 + DEEP, (k, d) => {
+        this.crust[k] = Math.max(this.crust[k], 7 - d);
+      });
+      this.dug++;
+      this.events.push({ what: "steam", x: mx, y: my });
+    }
+    for (const i of gone.sort((a, b) => b - a)) this.drop(i);
+  }
+  /** Lava eats its way down through earth, never through stone. */
+  private melt() {
+    const heat = (this.level.heat ?? 0) * DT;
+    if (!heat || !this.begun) return;
+    const now = Math.round(this.t / DT);
+    let some = false;
+    for (let i = 0; i < this.n; i++) {
+      if (this.kind[i] !== LAVA) continue;
+      this.nodes(this.x[i], this.y[i] + 5, 13, (k, d, below) => {
+        if (d > 13 || below < -3 || this.stamp[k] === now) return;
+        this.stamp[k] = now;
+        if (this.earth[k] > -DEEP) {
+          this.earth[k] = Math.max(-DEEP, this.earth[k] - heat);
+          some = true;
+        }
+      });
+    }
+    if (some) this.dug++;
+  }
+  private isIn(q: Fish, i: number) {
+    return Math.abs(this.x[i] - q.x) < q.w / 2 + 1 && this.y[i] > q.y - 2 && this.y[i] < q.y + q.h + 2;
+  }
+  /** How the fish are doing. */
+  private look() {
+    const { fish } = this.level,
+      got = fish.map(() => 0);
+    let free = 0;
+    for (let i = 0; i < this.n; i++) {
+      const f = fish.findIndex((q) => this.isIn(q, i));
+      if (this.kind[i] === LAVA) {
+        if (f >= 0 && !this.outcome) this.outcome = { won: false, stars: 0, cause: "lava", fish: f };
+        continue;
+      }
+      if (f >= 0) got[f]++;
+      /* water that lies below every fish that still needs some will not come back up */
+      else if (this.level.empty?.some((q) => this.isIn(q, i))) continue;
+      else if (
+        fish.some((q, j) => this.got[j] < this.need[2] && this.y[i] < q.y + 6) ||
+        Math.hypot(this.vx[i], this.vy[i]) > 1.2
+      )
+        free++;
+    }
+    const sum = got.reduce((a, b) => a + b, 0);
+    if (sum > this.most) {
+      this.most = sum;
+      this.quiet = 0;
+      if (!this.outcome) this.events.push({ what: "splash", x: 0, y: 0, n: got.findIndex((v, j) => v > this.got[j]) });
+    } else this.quiet += DT;
+    const before = this.stars;
+    this.got = got;
+    if (this.outcome) return;
+    if (this.stars > before) this.events.push({ what: "star", x: 0, y: 0, n: this.stars });
+    const stars = this.stars;
+    if (stars === 3 || (stars > 0 && (this.quiet > 3 || (free === 0 && this.quiet > 0.8))))
+      this.outcome = { won: true, stars, fish: 0 };
+    /* not enough left for everybody */
+    const short = fish.reduce((a, _, j) => a + Math.max(0, this.need[0] - got[j]), 0);
+    this.dry = short > free ? this.dry + DT : 0;
+    if (this.dry > 1.5)
+      this.outcome = { won: false, stars: 0, cause: "dry", fish: got.findIndex((v) => v < this.need[0]) };
+  }
+  /** What the driest fish has earned. */
+  get stars() {
+    const least = Math.min(...this.got);
+    return this.need.filter((n) => least >= n).length;
+  }
+}
+/* how hard drops push when it gets crowded, how many neighbours are normal, and what keeps two from sitting on one spot */
+const PRESS = 0.1,
+  CALM = 1.2,
+  CLOSE = 1.5,
+  DRAG = 0.06;

@@ -33,6 +33,7 @@ const SHAPES = {
   saveking: like(stars, ["done"]),
   freezetown: like({ ...stars, night: num }, ["done"]),
   kingwall: like(stars, ["done"]),
+  digfish: like(stars, ["done"]),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),

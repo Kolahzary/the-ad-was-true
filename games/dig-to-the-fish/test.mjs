@@ -1,0 +1,209 @@
+// The water, the lava and the earth do what they should, and simulated players show that every level is fair: who follows a good
+// way wins, also slowly and with a shaky finger, and who digs without looking does not.
+// node test.mjs          everything, shared out over half the cores
+// node test.mjs table    how often each kind of player wins each level, for balancing
+import { spawn } from "node:child_process";
+import { availableParallelism } from "node:os";
+import { chapters, levels } from "./src/levels.ts";
+import { PLAYERS, playOut } from "./src/players.ts";
+import { Dig, H, LAVA, W, WATER } from "./src/rules.ts";
+process.chdir(import.meta.dirname);
+const [, , share, of] = process.argv;
+let bad = 0;
+const ok = (yes, ...t) => {
+  if (!yes) {
+    bad++;
+    console.log("BAD", ...t);
+  }
+};
+
+if (of !== undefined) {
+  /* one part of the levels: how often does each player win? */
+  for (const [i, l] of levels.entries()) {
+    if (i % +of !== +share) continue;
+    const row = {};
+    for (const [name, player] of Object.entries(PLAYERS)) {
+      const n = name === "idle" ? 1 : 5;
+      let won = 0,
+        stars = 0;
+      for (let k = 1; k <= n; k++) {
+        const o = playOut(l, player, k, 25).outcome;
+        if (o?.won) {
+          won++;
+          stars += o.stars;
+        }
+      }
+      row[name] = [won / n, stars / Math.max(1, won)];
+    }
+    console.log(JSON.stringify([i, l.id, row]));
+  }
+  process.exit(0);
+}
+
+/* ---------- the rules ---------- */
+const plain = (more) => ({
+  id: "x",
+  name: "x",
+  water: [{ box: [100, 60, 160, 60, 20] }],
+  fish: [{ x: 180, y: 430, w: 104, h: 66 }],
+  stars: [0.3, 0.5, 0.8],
+  way: [],
+  ...more,
+});
+const run = (g, seconds, each = () => {}) => {
+  for (let i = 0; i < seconds * 60; i++) {
+    each(i);
+    g.step();
+  }
+  return g;
+};
+const drops = (g, kind) => Array.from({ length: g.n }, (_, i) => i).filter((i) => g.kind[i] === kind);
+const lowest = (g, kind) => Math.max(...drops(g, kind).map((i) => g.y[i]));
+const shaft = (g, x, from, to) => {
+  for (let y = from; y <= to; y += 4) g.dig(x, y);
+};
+{
+  const g = run(new Dig(plain()), 5);
+  ok(g.n === g.all && lowest(g, WATER) < 122, "closed in, the water stays where it is", lowest(g, WATER));
+  ok(!g.outcome, "nothing happens and it is over", g.outcome);
+  shaft(g, 180, 110, 425);
+  run(g, 6);
+  ok(g.outcome?.won && g.outcome.stars === 3, "straight down fills the bowl", JSON.stringify(g.outcome), g.got);
+  ok(g.n === g.all, "drops got lost on the way", g.n, g.all);
+  for (let i = 0; i < g.n; i++)
+    ok(
+      Number.isFinite(g.x[i]) && g.x[i] > 0 && g.x[i] < W && g.y[i] > 0 && g.y[i] < H && g.solidAt(g.x[i], g.y[i]) < 3,
+      "a drop is inside the earth",
+      g.x[i],
+      g.y[i],
+    );
+}
+{
+  /* water finds its level: down one side, under a wall and up the other */
+  const g = new Dig(plain({ water: [{ box: [40, 60, 120, 110, 20] }] }));
+  shaft(g, 70, 160, 330);
+  for (let x = 70; x <= 230; x += 4) g.dig(x, 330);
+  shaft(g, 230, 210, 330);
+  run(g, 7);
+  const up = Math.min(
+    ...drops(g, WATER)
+      .filter((i) => g.x[i] > 218 && g.x[i] < 242)
+      .map((i) => g.y[i]),
+  );
+  ok(up < 290, "water does not rise on the other side", up);
+}
+{
+  const g = new Dig(plain({ rock: [{ box: [60, 200, 240, 40, 10] }] }));
+  shaft(g, 180, 110, 425);
+  run(g, 5);
+  ok(g.got[0] === 0 && lowest(g, WATER) < 205, "water runs through rock", g.got, lowest(g, WATER));
+  ok(!g.dig(180, 220), "rock can be dug");
+}
+{
+  /* lava waits for the first dig, then melts its way down, but not through rock */
+  const hot = { lava: [{ box: [140, 160, 80, 40, 14] }], water: [{ box: [20, 60, 80, 50, 14] }], heat: 20 },
+    g = new Dig(plain(hot)),
+    from = lowest(run(g, 3), LAVA);
+  ok(from < 202, "lava starts before the player", from);
+  g.dig(330, 300);
+  run(g, 5);
+  const after = lowest(g, LAVA);
+  ok(after > from + 70 && after < from + 160, "lava melts down by", after - from);
+  run(g, 14);
+  ok(g.outcome?.cause === "lava", "lava does not reach the fish", JSON.stringify(g.outcome));
+  const r = new Dig(plain({ ...hot, rock: [{ box: [40, 260, 280, 30, 6] }] }));
+  r.dig(330, 520);
+  run(r, 9);
+  ok(lowest(r, LAVA) < 264, "lava melts rock", lowest(r, LAVA));
+}
+{
+  /* one drop of each makes stone, and nobody can dig that */
+  const g = new Dig(plain({ lava: [{ box: [150, 200, 60, 40, 14] }] })),
+    water = drops(g, WATER).length,
+    lava = drops(g, LAVA).length;
+  shaft(g, 180, 110, 196);
+  run(g, 4);
+  const w = water - drops(g, WATER).length,
+    l = lava - drops(g, LAVA).length;
+  ok(w > 1 && w === l, "water and lava used up", w, l);
+  const k = g.crust.findIndex((d) => d > 4),
+    [x, y] = [(k % 73) * 5, Math.floor(k / 73) * 5];
+  g.dig(x, y);
+  ok(k > 0 && g.solidAt(x, y) > 0, "the new stone can be dug");
+}
+{
+  const g = new Dig(plain({ empty: [{ x: 180, y: 240, w: 170, h: 60 }] }));
+  shaft(g, 180, 110, 230);
+  run(g, 9);
+  ok(g.outcome?.cause === "dry", "an empty bowl gives its water back", JSON.stringify(g.outcome), g.got);
+}
+{
+  const a = playOut(levels[7], PLAYERS.good, 3),
+    b = playOut(levels[7], PLAYERS.good, 3);
+  ok(a.t === b.t && a.x.join() === b.x.join(), "the same dig gives another result");
+}
+
+/* ---------- the levels ---------- */
+ok(new Set(levels.map((l) => l.id)).size === levels.length, "two levels with one id");
+ok(chapters.flatMap((c) => c.levels).length === levels.length, "a level in no chapter");
+for (const l of levels) {
+  const g = new Dig(l);
+  ok(g.need[0] < g.need[1] && g.need[1] < g.need[2], l.id, "stars", g.need);
+  /* what three stars take has to fit in the bowl, and be there */
+  for (const f of l.fish) ok(g.need[2] * 50 <= f.w * f.h * 1.18, l.id, "the bowl is too small for", g.need[2]);
+  ok(g.need[2] * l.fish.length < g.all * 0.95, l.id, "asks for", g.need[2], "of", g.all);
+  ok(g.n < 600, l.id, "has too many drops for an old phone:", g.n);
+  for (const f of l.fish)
+    ok(f.x - f.w / 2 >= 22 && f.x + f.w / 2 <= W - 22 && f.y + f.h <= H - 16, l.id, "a bowl sticks out");
+}
+
+/* ---------- the players ---------- */
+const parts = Math.max(1, Math.min(8, availableParallelism() >> 1)),
+  rows = [];
+const codes = await Promise.all(
+  Array.from(
+    { length: parts },
+    (_, i) =>
+      new Promise((done) => {
+        let text = "";
+        const p = spawn(process.execPath, ["test.mjs", String(i), String(parts)], {
+          stdio: ["ignore", "pipe", "inherit"],
+          timeout: 240000,
+        });
+        p.stdout.on("data", (b) => {
+          text += b;
+        });
+        p.on("close", (c) => {
+          rows.push(...text.split("\n").filter(Boolean).map(JSON.parse));
+          done(c);
+        });
+      }),
+  ),
+);
+ok(
+  codes.every((c) => c === 0) && rows.length === levels.length,
+  "the players did not finish",
+  codes.join(),
+  rows.length,
+);
+rows.sort((a, b) => a[0] - b[0]);
+for (const [i, id, r] of rows) {
+  ok(r.good[0] === 1 && r.good[1] >= 2.6, id, "a good player wins", r.good);
+  ok(r.slow[0] >= 0.75, id, "a slow player wins", r.slow);
+  ok(r.random[0] <= 0.5, id, "scribbling wins", r.random);
+  ok(r.idle[0] === 0, id, "watching wins");
+  /* the first of each kind may be simple, everywhere else a straight line has to go wrong */
+  if (![0, 5].includes(i)) ok(r.straight[0] <= 0.25, id, "a straight line wins", r.straight);
+}
+if (share === "table" || bad)
+  for (const [, id, r] of rows)
+    console.log(
+      id.padEnd(17),
+      Object.entries(r)
+        .map(([k, [w, s]]) => `${k} ${String(Math.round(w * 100)).padStart(3)}%${w ? ` ${s.toFixed(1)}*` : "     "}`)
+        .join("  "),
+    );
+console.log(
+  bad ? "dig-to-the-fish: FAILED" : `dig-to-the-fish: water, lava and all ${levels.length} levels are right and fair`,
+);
+process.exit(bad ? 1 : 0);

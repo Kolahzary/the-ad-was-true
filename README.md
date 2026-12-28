@@ -21,6 +21,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/save-the-king.jpg" width="150" alt=""> | [Save the king](games/save-the-king) | Match-3 where the colour you match decides what happens to the king, 25 levels |
 | <img src="site/pictures/freezing-town.jpg" width="150" alt=""> | [Freezing town](games/freezing-town) | Keep a big fire burning and get everyone home before the storm, 12 nights and endless new ones |
 | <img src="site/pictures/king-on-the-wall.jpg" width="150" alt=""> | [King on the wall](games/king-on-the-wall) | Tower defence in three lanes: aim the king, buy archers, forks and a catapult in the middle of the fight, 15 levels |
+| <img src="site/pictures/dig-to-the-fish.jpg" width="150" alt=""> | [Dig to the fish](games/dig-to-the-fish) | Dig tunnels with your finger: real water has to reach the fish before the lava does, 15 levels |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
@@ -195,6 +196,9 @@ Bugs and ideas for later are in the issues.
 - **King on the wall:** checks the rules one by one, and lets simulated players play every level: good and casual ones must win,
   random ones much less, and once the first levels are past, only aiming, only buying or only archers must lose.
   `node test.mjs table` in its folder prints how often each kind of player wins, `node test.mjs sweep` does the same with tougher and weaker levels.
+- **Dig to the fish:** checks that water runs down, finds its level and can't pass rock, that lava melts its way down and turns to stone
+  in water, and lets simulated players dig every level: who follows a good way must win, also slowly and with a shaky finger, a
+  straight line or scribbling must not. `node test.mjs table` in its folder prints how often each kind of player wins.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.

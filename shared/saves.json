@@ -1,5 +1,5 @@
 {
-  "about": "What version 1.7 had saved for somebody halfway through every game. The tests open every page with it: old saves must keep working.",
+  "about": "What version 1.7 had saved for somebody halfway through every game, and the first version of each game that came later. The tests open every page with it: old saves must keep working.",
   "saves": {
     "army": { "lv": 6, "perks": { "squad": 2, "sharp": 2, "medic": 1 }, "best": 5, "tries": 1 },
     "armyMute": "0",
@@ -36,7 +36,8 @@
       "merged": false,
       "tw": [["ketchup", 2], ["popcorn", 1], null, null, ["ketchup", 1], null, null, null, null, null, null]
     },
-    "picnicBest": "7"
+    "picnicBest": "7",
+    "digfish": { "done": { "first-dig": 3, "around-the-rock": 2 }, "known": ["lava"], "seen": true }
   },
   "keys": {
     "army-and-gates": "army",
@@ -47,7 +48,8 @@
     "save-the-king": "saveking",
     "freezing-town": "freezetown",
     "king-on-the-wall": "kingwall",
-    "picnic-panic": "picnicRun"
+    "picnic-panic": "picnicRun",
+    "dig-to-the-fish": "digfish"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -58,6 +60,7 @@
     "king": "6 of 75 stars",
     "town": "4 of 36 stars",
     "wall": "8 of 45 stars",
-    "picnic": "Wave 5 is waiting"
+    "picnic": "Wave 5 is waiting",
+    "fish": "5 of 45 stars"
   }
 }
