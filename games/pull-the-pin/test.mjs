@@ -6,8 +6,8 @@ import { availableParallelism } from "node:os";
 
 process.chdir(import.meta.dirname);
 if (process.argv.length === 2) {
-  // no arguments: share the levels out over half the cores
-  const n = Math.max(1, Math.min(8, availableParallelism() >> 1));
+  // no arguments: share the levels out over half the cores, or as many as SHARES says
+  const n = +process.env.SHARES || Math.max(1, Math.min(8, availableParallelism() >> 1));
   const codes = await Promise.all(
     Array.from(
       { length: n },
