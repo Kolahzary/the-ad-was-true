@@ -178,8 +178,9 @@ Bugs and ideas for later are in the issues.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.
-- **Picnic Panic:** `pnpm test` only checks that the scripts parse. `bot.js` holds simulated players for balancing: load it
-  in the open page, then run `SWEEP()` in the console.
+- **Picnic Panic:** checks the rules and the saved picnic, and lets simulated players (`bot.js`) play all eight waves: a good one
+  must get through every wave, a casual one nearly always, and one who only watches never. `node test.mjs table` in its folder
+  prints how far each kind of player gets.
 
 ## Next
 
