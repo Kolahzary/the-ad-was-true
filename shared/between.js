@@ -1,5 +1,5 @@
 // What the games share with each other and with the start page. Every page loads it first, from lib/between.js.
-// Plain script, no build step: the hand-written pages use it as it is.
+// Plain script, no build step: the start page uses it as it is.
 {
   /* What is new, for the start page: { note, games }, the last note read and the games that are no longer new.
      Empty for someone who has never been here: to them nothing is new. No entry at all: they played before there was one. */

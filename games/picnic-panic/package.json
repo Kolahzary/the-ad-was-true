@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node ../../tools/page.mjs games/picnic-panic",
-    "test": "node ../../tools/page.mjs games/picnic-panic --check && node test.mjs"
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }

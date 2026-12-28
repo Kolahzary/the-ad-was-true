@@ -3,26 +3,25 @@
 // node test.mjs table [n]    how far each player gets in n picnics, for balancing. TUNE='{"grow":1.6}' tries other numbers
 import { fork } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { createContext, runInContext } from "node:vm";
 process.chdir(import.meta.dirname);
 const KINDS = ["idle", "random", "notap", "casual", "good"],
   [what, count = "40", only] = process.argv.slice(2);
 
-/* the page keeps its board, numbers and rules between two headings; everything else needs a browser */
-const page = readFileSync("index.html", "utf8"),
-  from = page.indexOf("/* ---------- board"),
-  to = page.indexOf("/* ---------- sound");
-if (from < 0 || to < from) throw new Error("the rules part of index.html was not found");
-const stored = {},
-  w = createContext({ localStorage: stored, matchMedia: () => ({ matches: false }), document: {} });
-w.window = w;
-runInContext(
-  `{${page.slice(from, to)}
-window.picnic={TUNE,get G(){return G},step,build,upgrade,moveTo,sell,startWave,take,offer,squash,soda,newGame,goOn,upCost,TOWERS,BUGS,WAVES,PERKS,PLATES,ui:{},setFx:f=>{fx=f}}}`,
-  w,
-);
-runInContext(readFileSync("bot.js", "utf8"), w);
-const { picnic, BOT } = w;
+/* a stand-in for the browser's storage. The players in bot.js expect to be in the page, next to the game */
+const stored = Object.defineProperty({}, "removeItem", { value: (k) => delete stored[k] });
+Object.assign(globalThis, { window: globalThis, localStorage: stored });
+const { G: _, ...rules } = await import("./src/rules.js"),
+  live = await import("./src/rules.js"),
+  picnic = {
+    ...rules,
+    get G() {
+      return live.G;
+    },
+    ui: {},
+  };
+globalThis.picnic = picnic;
+await import("./bot.js");
+const { BOT } = globalThis;
 Object.assign(picnic.TUNE, JSON.parse(process.env.TUNE ?? "{}"));
 
 /* the same picnics every time, each player in a process of their own */

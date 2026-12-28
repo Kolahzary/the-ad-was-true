@@ -7,35 +7,14 @@ export const show = (id: string, on: boolean) => {
 };
 export const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
-/* ---------- saving: a private window may refuse it ---------- */
-export const keep = (key: string, value: string) => {
-  try {
-    localStorage[key] = value;
-  } catch {
-    /* private mode */
-  }
-};
-export const kept = (key: string): string | undefined => {
-  try {
-    return localStorage[key];
-  } catch {
-    return undefined;
-  }
-};
-
-/** What was saved, over what a new player starts with. Whatever a newer version saved besides stays in it. */
-export const saved = <T extends object>(key: string, start: T): T => {
-  try {
-    return { ...start, ...JSON.parse(kept(key) || "{}") };
-  } catch {
-    return start; // unreadable
-  }
-};
+export * from "./saved.ts";
 
 /* ---------- sound ---------- */
 type Tone = (f: number, d: number, type?: OscillatorType, v?: number, to?: number, w?: number) => void;
 type Hiss = (d: number, v: number, f: number, q?: number, to?: number, w?: number) => void;
 interface Music {
+  /** Everything together, 0.5 if left out. */
+  loud?: number;
   volume: number;
   /** Seconds per step, or how to know them: the music may hurry. */
   step: number | (() => number);
@@ -47,6 +26,7 @@ interface Music {
   ready?: (ac: AudioContext, out: AudioNode, noise: AudioBuffer) => void;
 }
 export const makeSound = (music: Music) => {
+  const loud = music.loud ?? 0.5;
   let AC: AudioContext | null = null,
     out: GainNode,
     mus: GainNode,
@@ -63,7 +43,7 @@ export const makeSound = (music: Music) => {
       /* the second name is for iPhones before 2021 */
       AC = new (window.AudioContext ?? (window as any).webkitAudioContext)() as AudioContext;
       out = AC.createGain();
-      out.gain.value = muted ? 0 : 0.5;
+      out.gain.value = muted ? 0 : loud;
       const k = AC.createDynamicsCompressor();
       out.connect(k);
       k.connect(AC.destination);
@@ -144,7 +124,7 @@ export const makeSound = (music: Music) => {
       b.classList.toggle("off", muted);
       b.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off");
     }
-    if (AC) out.gain.value = muted ? 0 : 0.5;
+    if (AC) out.gain.value = muted ? 0 : loud;
   };
   const mute = (on: boolean) => {
     muted = on;
