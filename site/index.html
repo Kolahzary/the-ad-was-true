@@ -351,11 +351,8 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="1" hidden>
-        <p>
-          <strong>New:</strong> a tenth game, larger text, one sound switch for all games, and in Settings you can take
-          your progress to another phone.
-        </p>
+      <aside id="note" data-note="2" hidden>
+        <p><strong>New:</strong> Escape the zombies, a game of 30 floors, and 100 more levels for Save the dog.</p>
         <button id="noted">OK</button>
       </aside>
       <p class="intro">
@@ -482,6 +479,20 @@
               <b id="fish"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="escape-the-zombies/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/escape-the-zombies.jpg"
+                alt="A cleaner with a mop tiptoes past zombies in office suits"
+              />
+            </div>
+            <div class="txt">
+              <h2>Escape the zombies</h2>
+              <p>Room by room, with one free hand. They only move when you do.</p>
+              <b id="dead"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -535,6 +546,7 @@
         set("town", sum(read("freezetown")) ? `${sum(read("freezetown"))} of 36 stars` : "");
         set("wall", sum(read("kingwall")) ? `${sum(read("kingwall"))} of 45 stars` : "");
         set("fish", sum(read("digfish")) ? `${sum(read("digfish"))} of 45 stars` : "");
+        set("dead", sum(read("zombies")) ? `${sum(read("zombies"))} of 90 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

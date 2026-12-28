@@ -22,6 +22,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/freezing-town.jpg" width="150" alt=""> | [Freezing town](games/freezing-town) | Keep a big fire burning and get everyone home before the storm, 12 nights and endless new ones |
 | <img src="site/pictures/king-on-the-wall.jpg" width="150" alt=""> | [King on the wall](games/king-on-the-wall) | Tower defence in three lanes: aim the king, buy archers, forks and a catapult in the middle of the fight, 15 levels |
 | <img src="site/pictures/dig-to-the-fish.jpg" width="150" alt=""> | [Dig to the fish](games/dig-to-the-fish) | Dig tunnels with your finger: real water has to reach the fish before the lava does, 15 levels |
+| <img src="site/pictures/escape-the-zombies.jpg" width="150" alt=""> | [Escape the zombies](games/escape-the-zombies) | Out of an office building room by room, with one free hand. The zombies move only when you do, 30 floors |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
@@ -199,6 +200,9 @@ Bugs and ideas for later are in the issues.
 - **Dig to the fish:** checks that water runs down, finds its level and can't pass rock, that lava melts its way down and turns to stone
   in water, and lets simulated players dig every level: who follows a good way must win, also slowly and with a shaky finger, a
   straight line or scribbling must not. `node test.mjs table` in its folder prints how often each kind of player wins.
+- **Escape the zombies:** checks how zombies walk, what one hand can carry and what stops whom, finds the shortest way out of all 30
+  floors, and makes sure that nothing on a floor is there for show, that every new thing is explained first, and that neither running
+  straight for the stairs nor wandering about gets you out. `node test.mjs table` in its folder prints all floors.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.

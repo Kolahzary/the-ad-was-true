@@ -1,0 +1,202 @@
+// The rules do what the cards in the game say, every floor has a way out, and no floor is won without thinking.
+// node test.mjs          everything
+// node test.mjs table    how the simulated players do on each floor, for balancing
+import { chapters, levels } from "./src/levels.ts";
+import { dice, hurries, plans, wanders } from "./src/players.ts";
+import * as R from "./src/rules.ts";
+let bad = 0;
+const ok = (yes, ...t) => {
+  if (!yes) {
+    bad++;
+    console.log("BAD", ...t);
+  }
+};
+const [RIGHT, DOWN, LEFT, UP, WAIT, WIND] = [0, 1, 2, 3, 4, 5];
+/** Does these moves on a small floor and gives back where that ends. */
+const after = (map, ...moves) => {
+  const f = R.read(map);
+  let s = f.start;
+  const log = [];
+  for (const m of moves) s = s && R.step(f, s, m, log);
+  return Object.assign(s ?? {}, { possible: !!s, log: log.map((e) => e.what).join(" ") });
+};
+
+/* ---------- the rules, one small room each ---------- */
+{
+  const open = ["+-+-+-+-+-+", "|@       z|", "+ + + + + +", "|        E|", "+-+-+-+-+-+"];
+  ok(after(open, WAIT).zombies[0].at === 3, "a zombie does not come closer");
+  ok(after(open, WAIT, WAIT, WAIT, WAIT).over === "bitten", "a zombie does not bite");
+  ok(after(open, RIGHT).zombies[0].at === 3 && after(open, RIGHT, RIGHT).over === "bitten", "walks through a zombie");
+  ok(!after(open, LEFT).possible, "walks out of the building");
+  ok(after(open, DOWN, RIGHT, RIGHT).over === "bitten", "slips past under a zombie");
+  const wall = ["+-+-+-+-+-+", "|@    |  z|", "+ + + + + +", "|        E|", "+-+-+-+-+-+"];
+  ok(after(wall, WAIT, WAIT, WAIT, WAIT).zombies[0].at === 3, "a zombie walks around a wall");
+  ok(after(wall, DOWN, WAIT).zombies[0].at === 8, "a wall does not leave the other way open");
+}
+{
+  const m = ["+-+-+-+-+", "|@ a  AE|", "+-+-+-+-+"];
+  ok(
+    after(m, RIGHT, RIGHT, RIGHT, RIGHT).log === "take open",
+    "a key does not open its door",
+    after(m, RIGHT, RIGHT, RIGHT, RIGHT).log,
+  );
+  ok(after(m, RIGHT, RIGHT, RIGHT, RIGHT).over === "out", "the way out is not the way out");
+  ok(!after(["+-+-+-+-+", "|@ b  AE|", "+-+-+-+-+"], RIGHT, RIGHT, RIGHT).possible, "the wrong key fits");
+  ok(
+    !after(["+-+-+-+-+", "|@    AE|", "+-+-+-+-+"], RIGHT, RIGHT, RIGHT).possible,
+    "a locked door opens without a key",
+  );
+  ok(
+    after(["+-+-+-+-+", "|@ m  =E|", "+-+-+-+-+"], RIGHT, RIGHT, RIGHT, RIGHT).over === "out",
+    "a mop does not break planks",
+  );
+}
+{
+  const s = after(["+-+-+-+-+-+", "|@ a m b E|", "+-+-+-+-+-+"], RIGHT, RIGHT, RIGHT);
+  ok(s.hand.join() === "b" && s.items.get(2) === "a" && s.items.get(3) === "mop", "one hand holds more than one thing");
+  const back = after(["+-+-+-+-+-+", "|@ a m b E|", "+-+-+-+-+-+"], RIGHT, RIGHT, LEFT);
+  ok(back.hand.join() === "mop" && back.items.get(2) === "a", "what was put down can't be left alone");
+}
+{
+  const m = ["+-+-+-+-+-+", "|@ m     z|", "+-+-+-+-+-+"],
+    s = after(m, RIGHT, WAIT);
+  ok(s.zombies[0].at === 2 && !s.over, "the zombie should stand right next to her");
+  const hit = after(["+-+-+-+-+-+", "|@ m   z  |", "+-+-+-+-+-+"], RIGHT, RIGHT);
+  ok(
+    hit.log.includes("hit") && hit.zombies[0].at === -1 && !hit.hand.length && !hit.over,
+    "the mop does not work, or does not break",
+  );
+}
+{
+  const push = ["+-+-+-+-+-+", "|@ #     E|", "+-+-+-+-+-+"];
+  ok(after(push, RIGHT, RIGHT).boxes.has(3), "a cabinet can't be pushed");
+  ok(!after(push, RIGHT, RIGHT, RIGHT).possible, "a cabinet goes onto the stairs");
+  ok(!after(["+-+-+-+-+-+", "|@ # #   E|", "+-+-+-+-+-+"], RIGHT).possible, "two cabinets at once");
+  ok(!after(["+-+-+-+-+-+", "|@ # a   E|", "+-+-+-+-+-+"], RIGHT).possible, "a cabinet hides a key");
+  const plug = after(["+-+-+-+-+-+", "|@ # O   E|", "+-+-+-+-+-+"], RIGHT, RIGHT, RIGHT, RIGHT);
+  ok(plug.over === "out" && plug.log === "plug", "a cabinet does not fill a hole");
+  ok(!after(["+-+-+-+-+-+", "|@ O     E|", "+-+-+-+-+-+"], RIGHT).possible, "she walks into a hole");
+  const fall = after(["+-+-+-+-+-+", "|@   O z E|", "+-+-+-+-+-+"], WAIT);
+  ok(fall.zombies[0].at === -1 && fall.holes.has(2), "a zombie does not fall into a hole");
+}
+{
+  ok(
+    after(["+-+-+-+-+-+-+", "|@         r|", "+-+-+-+-+-+-+"], WAIT).zombies[0].at === 3,
+    "a jogger does not take two steps",
+  );
+  const nap = ["+-+-+-+-+-+", "|@     s  |", "+ + + + + +", "|        E|", "+-+-+-+-+-+"];
+  ok(!after(nap, RIGHT, WAIT, WAIT).zombies[0].awake, "he wakes up from far away");
+  ok(
+    after(nap, RIGHT, RIGHT).zombies[0].awake && after(nap, RIGHT, RIGHT).zombies[0].at === 3,
+    "he sleeps on, or bites at once",
+  );
+  const ring = ["+-+-+-+-+-+-+", "|@ o   s   z|", "+ + + + + + +", "|          E|", "+-+-+-+-+-+-+"],
+    s = after(ring, RIGHT, WIND);
+  ok(
+    s.zombies.every((z) => z.awake) && s.clock.at === 1 && s.clock.left === R.RING && !s.hand.length,
+    "the clock wakes nobody",
+  );
+  let q = s;
+  const f = R.read(ring);
+  q = R.step(f, q, LEFT);
+  q = R.step(f, q, DOWN);
+  ok(!q.over && q.zombies.some((z) => z.at === 1), "they want her more than the clock");
+  for (let i = 0; q.clock; i++) {
+    ok(i < R.RING, "the clock never stops");
+    q = R.step(f, q, WAIT);
+  }
+  ok(q.over || R.step(f, q, WAIT).zombies.some((z) => z.at !== 1), "they stay with a clock that is silent");
+}
+{
+  const m = ["+-+-+-+-+-+", "|@   f   E|", "+-+-+-+-+-+"],
+    s = after(m, RIGHT);
+  ok(s.joined && after(m, RIGHT, RIGHT).friend === 1, "Tim does not follow");
+  ok(after(m, RIGHT, RIGHT, RIGHT, RIGHT).over === "out", "they can't leave together");
+  ok(!after(["+-+-+-+", "|@ E f|", "+-+-+-+"], RIGHT).possible, "she leaves without Tim");
+  const two = after(["+-+-+-+-+-+", "|f @ a b E|", "+ + + + + +", "|         |", "+-+-+-+-+-+"], WAIT, RIGHT, RIGHT);
+  ok(two.hand.join() === "a,b", "two people have two hands", two.hand);
+  const bitten = after(["+-+-+-+-+-+", "|z   f @ E|", "+-+-+-+-+-+"], WAIT, WAIT);
+  ok(bitten.over === "friend", "nobody bites Tim", bitten.over);
+}
+
+/* ---------- the floors ---------- */
+const deep = (f) => {
+  for (const k of [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14]) {
+    let won = 0;
+    for (let i = 0; i < 4; i++) if (plans(f, k, dice(i + 1))) won++;
+    if (won > 2) return k;
+  }
+  return 99;
+};
+const table = process.argv[2] === "table";
+ok(new Set(levels.map((l) => l.id)).size === levels.length, "two floors with one id");
+ok(levels.length === 30 && chapters.every((c) => c.levels.length === 5), "30 floors, five in a chapter");
+const met = new Set();
+for (const [n, l] of levels.entries()) {
+  const w = l.map[0].length;
+  ok(l.map.length % 2 && w % 2 && l.map.every((r) => r.length === w), l.id, "the map is not straight");
+  const f = R.read(l.map);
+  ok(f.w <= 7 && f.h <= 9 && f.start.me >= 0 && f.exit >= 0, l.id, "too big, or somebody is missing");
+  /* everything on the map was explained on a card, here or before */
+  for (const k of l.fresh ?? []) met.add(k);
+  const text = l.map.join("").replace(/[+|-]/g, " "),
+    need = {
+      zombie: /[zrst]/,
+      key: /[abc]/,
+      mop: /[m=]/,
+      cabinet: /#/,
+      hole: /O/,
+      runner: /[rt]/,
+      sleeper: /[st]/,
+      clock: /o/,
+      tim: /f/,
+    };
+  for (const [k, r] of Object.entries(need))
+    ok(!r.test(text) || met.has(k), l.id, "shows", k, "without a word about it");
+  /* the way out, also from the phone's point of view: the hint looks for it while the game runs */
+  const q = R.search(f, f.start),
+    way = q.run();
+  ok(way, l.id, "has no way out");
+  if (!way) continue;
+  ok(q.seen() < 120000, l.id, "takes the hint too long:", q.seen());
+  ok(
+    l.par >= way.length + 1 && l.par <= way.length * 1.25 + 1,
+    l.id,
+    "three stars at",
+    l.par,
+    "the shortest way is",
+    way.length,
+  );
+  /* nobody and nothing is there for show: without it the way is another one */
+  const idle = [];
+  l.map.forEach((r, y) => {
+    if (y % 2)
+      for (let x = 1; x < w; x += 2)
+        if ("zrst#Oambcof".includes(r[x])) {
+          const less = l.map.map((o, i) => (i === y ? o.slice(0, x) + " " + o.slice(x + 1) : o)),
+            g = R.read(less),
+            v = R.solve(g, g.start, 120000);
+          if (v && v.length === way.length && !(v.length < 9)) idle.push(r[x]);
+        }
+  });
+  ok(!idle.length, l.id, "does not need", idle.join(" "));
+  let lucky = 0;
+  const TRIES = 200;
+  for (let i = 0; i < TRIES; i++) if (wanders(f, dice(i + 7), way.length * 3)) lucky++;
+  const quick = hurries(f);
+  if (table) {
+    const calm = R.copy(f.start);
+    calm.zombies = [];
+    console.log(
+      `${Math.floor(n / 5) + 1}-${(n % 5) + 1} ${l.id.padEnd(18)} way ${way.length}, alone ${R.solve(f, calm)?.length}, par ${l.par}, positions ${q.seen()}, wandering ${((lucky / TRIES) * 100).toFixed(0)}%, hurrying ${quick ? "wins" : "loses"}, thinks ahead ${deep(f)}`,
+    );
+  }
+  if (n > 1) ok(!quick, l.id, "is won by just walking on");
+  ok(lucky / TRIES <= (n < 5 ? 0.75 : 0.45), l.id, "is won by wandering about:", lucky / TRIES);
+}
+console.log(
+  bad
+    ? `escape-the-zombies: ${bad} things are wrong`
+    : `escape-the-zombies: all ${levels.length} floors have a way out, and nobody finds it without thinking`,
+);
+process.exitCode = bad ? 1 : 0;

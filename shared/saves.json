@@ -37,7 +37,8 @@
       "tw": [["ketchup", 2], ["popcorn", 1], null, null, ["ketchup", 1], null, null, null, null, null, null]
     },
     "picnicBest": "7",
-    "digfish": { "done": { "first-dig": 3, "around-the-rock": 2 }, "known": ["lava"], "seen": true }
+    "digfish": { "done": { "first-dig": 3, "around-the-rock": 2 }, "known": ["lava"], "seen": true },
+    "zombies": { "done": { "first": 3, "second": 1 }, "known": ["zombie", "key"], "seen": true }
   },
   "keys": {
     "army-and-gates": "army",
@@ -49,7 +50,8 @@
     "freezing-town": "freezetown",
     "king-on-the-wall": "kingwall",
     "picnic-panic": "picnicRun",
-    "dig-to-the-fish": "digfish"
+    "dig-to-the-fish": "digfish",
+    "escape-the-zombies": "zombies"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -61,6 +63,7 @@
     "town": "4 of 36 stars",
     "wall": "8 of 45 stars",
     "picnic": "Wave 5 is waiting",
-    "fish": "5 of 45 stars"
+    "fish": "5 of 45 stars",
+    "dead": "4 of 90 stars"
   }
 }
