@@ -156,7 +156,8 @@ const waveOf = (n) => {
   else w.push(["stag", 1 + ((k / 3) | 0), 3, 8]);
   return w;
 };
-const TUNE = { grow: 1.5, late: 1.3, pay: 1, thumb: 0.5, soda: 0.7 };
+/* grow: how much tougher bugs get per wave. thumb: how much of that a squash keeps up with. test.mjs table shows what a change does */
+const TUNE = { grow: 1.7, late: 1.3, pay: 1, thumb: 0.85, soda: 0.7 };
 const hpOf = (n) => Math.pow(TUNE.grow, Math.min(n, LAST) - 1) * Math.pow(TUNE.late, Math.max(0, n - LAST));
 const PERKS = [
   { id: "double", icon: "ketchup", name: "Double squirt", text: "Ketchup also hits a second bug.", max: 1 },

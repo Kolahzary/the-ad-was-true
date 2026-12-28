@@ -121,8 +121,8 @@ if (only) {
       `a good player gets through every wave, with ${left("good").toFixed(1)} slices left`,
     );
     check(wins("casual") >= 0.9, `a casual one wins ${pc(wins("casual"))}`);
-    check(wins("random") <= 0.9, `tapping anywhere wins ${pc(wins("random"))}`);
-    check(wins("notap") <= 0.7, `never squashing a bug wins ${pc(wins("notap"))}`);
+    check(wins("random") <= 0.45, `tapping anywhere wins ${pc(wins("random"))}`);
+    check(wins("notap") <= 0.2, `never squashing a bug wins ${pc(wins("notap"))}`);
     check(wins("idle") === 0, `one ketchup and watching wins ${pc(wins("idle"))}`);
     console.log("picnic-panic:", bad ? "FAILED" : "the rules and waves are right");
     process.exitCode = bad ? 1 : 0;
