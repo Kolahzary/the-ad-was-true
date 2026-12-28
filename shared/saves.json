@@ -127,6 +127,7 @@
       "today": { "day": 20815, "row": 2 }
     },
     "attic": { "done": { "a1": 2, "a2": 1, "a4": 2 }, "seen": true, "today": { "day": 20815, "row": 2 } },
+    "sheep": { "done": { "a1": 2, "a2": 1, "a3": 2, "a4": 1 }, "seen": true, "today": { "day": 20815, "row": 2 } },
     "evorun": { "done": { "0": 3, "1": 2 }, "seen": true }
   },
   "keys": {
@@ -161,6 +162,7 @@
     "the-sushi-belt": "belt",
     "drive-the-digger": "digger",
     "the-old-house": "attic",
+    "bring-the-sheep-home": "sheep",
     "evolution-run": "evorun"
   },
   "tiles": {
@@ -195,6 +197,7 @@
     "bel": "4 of 30 evenings",
     "dgr": "4 of 36 stars",
     "att": "3 of 8 rooms",
+    "shp": "4 of 30 fields",
     "evo": "5 of 45 stars"
   }
 }

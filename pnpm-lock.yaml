@@ -42,6 +42,12 @@ importers:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/bring-the-sheep-home:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/dig-to-the-fish:
     devDependencies:
       esbuild:
