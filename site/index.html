@@ -351,10 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="24" hidden>
+      <aside id="note" data-note="25" hidden>
         <p>
-          <strong>New:</strong> twenty-three games, from Escape the zombies to Bring the sheep home and Evolution run,
-          and 100 more levels for Save the dog.
+          <strong>New:</strong> twenty-four games, from Escape the zombies to Evolution run and Small fish, big sea, and
+          100 more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -804,6 +804,20 @@
               <b id="evo"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="small-fish-big-sea/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/small-fish-big-sea.jpg"
+                alt="A big violet fish with many teeth is right behind a small pink one"
+              />
+            </div>
+            <div class="txt">
+              <h2>Small fish, big sea</h2>
+              <p>Eat who is smaller, until you eat who chased you.</p>
+              <b id="fsh"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -895,6 +909,8 @@
         const sheep = Object.keys(read("sheep")?.done ?? {}).length;
         set("shp", sheep ? `${sheep} of 30 fields` : "");
         set("evo", sum(read("evorun")) ? `${sum(read("evorun"))} of 45 stars` : "");
+        const fish = Object.keys(read("fish")?.done ?? {}).length;
+        set("fsh", fish ? `${fish} of 15 seas` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

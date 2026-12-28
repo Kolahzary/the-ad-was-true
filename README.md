@@ -45,6 +45,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/the-old-house.jpg" width="150" alt=""> | [The secret of the old house](games/the-old-house) | A cosy mystery without a crime. Look closer at what is odd, listen to an odd family, and drag a thing onto somebody to ask about it: that is how you find out who isn't quite honest. Every room is one small case with exactly one answer, a wrong answer tells you which clue speaks against it, and the eighth room needs something from all the others. And a new case every day |
 | <img src="site/pictures/bring-the-sheep-home.jpg" width="150" alt=""> | [Bring the sheep home](games/bring-the-sheep-home) | Tap a gate and it opens, and then everybody does what they always do: the sheep run to the barn or to the greenest clover, the fox to whoever is nearest, the dog to the fox, the ram through the rotten fence, and the black sheep never where the others go. So the puzzle is the order. No clock and no luck, taking a gate back is free, thirty fields and a new one every day |
 | <img src="site/pictures/evolution-run.jpg" width="150" alt=""> | [Evolution run](games/evolution-run) | A runner through time, from caveman to robot and back. Every obstacle wants one age, so always forward is wrong. 15 levels in five worlds, each with a boss |
+| <img src="site/pictures/small-fish-big-sea.jpg" width="150" alt=""> | [Small fish, big sea](games/small-fish-big-sea) | Hold and drag, and the small pink fish swims. Eat who is smaller, and get out of sight of the one with teeth: behind a rock, through a gap that is too narrow for them, or into the kelp. You grow, and in the end you eat who chased you. Fifteen seas with streams, nets, jellyfish, thorns and somebody who sleeps, a pearl in each, and a new sea every day. No other players, and the game says so |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
@@ -287,6 +288,8 @@ Bugs and ideas for later are in the issues.
 - **Evolution run:** checks the rules one by one, that every stretch of road can be done from wherever a player may be in time, and lets
   simulated players run every level: one who thinks ahead keeps all hearts, a casual one wins at least 45% of the time, and standing
   still or always going forward costs hearts. `node test.mjs table` in its folder prints how hard each level is.
+- **Small fish, big sea:** every sea is won by a simulated player whose hand is late, without a
+  bite and with the pearl, nobody too big fits through a gap, and the seas of a year.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.

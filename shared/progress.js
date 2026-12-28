@@ -88,6 +88,7 @@ const SHAPES = {
   attic: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   sheep: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   evorun: like(stars, ["done"]),
+  fish: like({ ...stars, whole: each(num), pearl: each(num), today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),

@@ -128,7 +128,14 @@
     },
     "attic": { "done": { "a1": 2, "a2": 1, "a4": 2 }, "seen": true, "today": { "day": 20815, "row": 2 } },
     "sheep": { "done": { "a1": 2, "a2": 1, "a3": 2, "a4": 1 }, "seen": true, "today": { "day": 20815, "row": 2 } },
-    "evorun": { "done": { "0": 3, "1": 2 }, "seen": true }
+    "evorun": { "done": { "0": 3, "1": 2 }, "seen": true },
+    "fish": {
+      "done": { "a1": 3, "a2": 1, "a3": 2, "a4": 1 },
+      "whole": { "a1": 1 },
+      "pearl": { "a1": 1, "a3": 1 },
+      "seen": true,
+      "today": { "day": 20815, "row": 2 }
+    }
   },
   "keys": {
     "army-and-gates": "army",
@@ -163,7 +170,8 @@
     "drive-the-digger": "digger",
     "the-old-house": "attic",
     "bring-the-sheep-home": "sheep",
-    "evolution-run": "evorun"
+    "evolution-run": "evorun",
+    "small-fish-big-sea": "fish"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -198,6 +206,7 @@
     "dgr": "4 of 36 stars",
     "att": "3 of 8 rooms",
     "shp": "4 of 30 fields",
-    "evo": "5 of 45 stars"
+    "evo": "5 of 45 stars",
+    "fsh": "4 of 15 seas"
   }
 }
