@@ -2,11 +2,17 @@ Small games that really play like the misleading mobile game ads, all in one And
 Number tower, Hold the path, Save the dog, Save the king, Freezing town, King on the wall, Dig to the fish, Escape the zombies, Keep them warm,
 The last train, Spell your way out, The bus that grows, One week at the court, Slide the glass, The winter clearing, The little hotel, Whole cakes only, The plague doctor, Something is wrong here, Fins or shoes? and Under the sand. Plus Picnic Panic, which is not from an ad: we made it up.
 
-**New in 1.8:** Dig to the fish, a tenth game with 15 levels of digging: water has to reach the fish before the lava does.
-Every menu and pause card has an All games button, and the start page offers to carry on where you stopped. One sound switch
-for all games, larger text, and a code in Settings that takes your progress to another phone. Freezing town is fairer in
-its second chapter, and Picnic Panic no longer lets you win by tapping anywhere.
-Version 1.7 gets the new games by itself. For the progress code and for text that follows your phone's text size, install this version over it.
+**New in 1.9:** fourteen new games, so there are twenty-four now.
+
+- Something to think about: Escape the zombies, Keep them warm, Spell your way out, One week at the court, The plague
+  doctor and Something is wrong here.
+- Something to keep running: The last train, The bus that grows, The winter clearing, The little hotel, Whole cakes only
+  and Under the sand.
+- Something for quick hands: Slide the glass and Fins or shoes?
+- Save the dog has 100 more levels, in twenty chapters. The levels and stars you have stay as they are.
+
+Versions 1.7 and 1.8 get the new games by themselves. If you have 1.7, install this version over it once: then the progress
+code in Settings works, and the text follows your phone's text size.
 
 **Works offline.** Everything is inside the app. No ads, no tracking. It goes online for one thing: when there is a new
 version here, it gets the new games by itself. You can switch that off, or pick an older version, in Settings.
