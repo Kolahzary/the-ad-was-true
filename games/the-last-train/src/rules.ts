@@ -120,6 +120,8 @@ export const FULL = 3,
   FAR = 45,
   /** How far ahead the gun reaches. */
   SEES = 14,
+  /** How far before a tunnel or a weak bridge a place that was left stays empty. The warning comes a little later. */
+  NEAR = 8,
   CLIMBS = 1.3,
   WALK = 0.7;
 const JOB: Record<Kind, Job> = {
@@ -168,6 +170,14 @@ export const under = <W extends Thing["what"]>(j: Journey, s: State, what: W) =>
   j.line.find(
     (q): q is Extract<Thing, { what: W }> => q.what === what && "long" in q && s.x >= q.at && s.x < q.at + q.long,
   );
+/** Where nobody goes back to alone: the gun in a tunnel, the fire on a bridge that is too weak for this train. Also just before it, once nobody is there. */
+export const barred = (j: Journey, s: State, k: Kind): boolean => {
+  const next = j.line[s.next],
+    near = next && next.at - s.x < NEAR && !s.people.some((p) => kind(s, p) === k),
+    weak = (q?: Thing) => q?.what === "bridge" && s.wagons.length - 1 > q.holds;
+  if (k === "gun") return !!under(j, s, "tunnel") || (near && next.what === "tunnel");
+  return k === "engine" && (weak(under(j, s, "bridge")) || (near && weak(next)));
+};
 /** People in the last wagon leave their work when somebody hangs on it. */
 export const fights = (s: State, p: Person) => s.on > 0 && p.wagon === s.wagons.length - 1 && p.walk <= 0 && !p.out;
 export const doing = (s: State, p: Person): Kind | "fight" | "walk" | "out" =>
@@ -285,7 +295,7 @@ export const step = (j: Journey, s: State, dt: number, log?: Happening[]) => {
         p.energy >= 1 &&
         (w !== p.wagon || k !== p.deck) &&
         inside(s, w, k).length < FULL &&
-        !(tunnel && s.wagons[w].rooms[k] === "gun")
+        !barred(j, s, s.wagons[w].rooms[k])
       )
         go(p, w, k);
       continue;

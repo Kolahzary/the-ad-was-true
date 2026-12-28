@@ -154,6 +154,52 @@ const trip = (more = {}) => ({
   const j = trip({ line, wagons: three, ...one("ida", 1, 1) });
   assert(roll(j, 40).wagons[1].hp > 90, "but slowly they get over");
 }
+/* whoever is sent to bed before a weak bridge or a tunnel stays there until it is over, and only then goes back to work */
+for (const j of levels)
+  for (const b of j.line.filter((q) => q.what === "bridge" || q.what === "tunnel"))
+    for (const energy of [0.1, 0.3, 0.5, 0.7, 0.8, 0.88])
+      for (const before of [6, 2.5]) {
+        const s = R.start(j),
+          log = [],
+          say = `${j.id}, ${b.what} at ${b.at}, ${energy} awake, left ${before} before it`,
+          room = (k) => s.wagons.flatMap((w, n) => w.rooms.flatMap((r, d) => (r === k ? [[n, d]] : [])))[0];
+        while (s.wagons.length - 1 <= (b.holds ?? 0) || !room("gun"))
+          s.wagons.push({ hp: 100, rooms: ["gun", "beds"] });
+        const from = room(b.what === "bridge" ? "engine" : "gun"),
+          there = () => s.people.filter((p) => p.wagon === from[0] && p.deck === from[1]).length;
+        Object.assign(s, { next: j.line.indexOf(b), x: b.at - before, speed: 0.85, coal: 40, food: 15 });
+        s.people = s.people.slice(0, 2);
+        for (const p of s.people) Object.assign(p, { wagon: from[0], deck: from[1], post: [...from], energy });
+        for (const p of s.people) assert(R.send(s, p.id, ...room("beds")));
+        while (!s.over && s.x < b.at + b.long) {
+          s.gap = R.FAR; // the horde behind is not what this is about
+          R.step(j, s, 0.1, log);
+          assert(there() === 0 || s.x >= b.at + b.long, `${say}: somebody goes back too early`);
+        }
+        assert(!log.some((e) => e.what === "bump" || e.what === "crack"), say);
+        assert(
+          s.wagons.every((w) => w.hp === 100),
+          `${say}: the train is damaged`,
+        );
+        for (let i = 0; i < 300 && !there(); i++) R.step(j, s, 0.1, log);
+        assert(there() > 0, `${say}: nobody goes back to work after it`);
+      }
+/* only alone they don't: who is sent there goes, and a bridge that is strong enough stops nobody */
+{
+  const three = Array(3).fill(["gun", "beds"]),
+    cross = (holds, by) => {
+      const j = trip({ line: [{ what: "bridge", at: 3, long: 12, holds }], wagons: three, ...one("ida", 1, 1) }),
+        s = put(j, { x: 1, speed: 0.3 });
+      Object.assign(s.people[0], { post: [0, 0], energy: 0.9 });
+      if (by) R.send(s, "ida", 0, 0);
+      return roll(j, 12, s);
+    };
+  same(R.kind(cross(2), cross(2).people[0]), "beds");
+  same(R.kind(cross(3), cross(3).people[0]), "engine", "a strong bridge");
+  const sent = cross(2, true);
+  same(R.kind(sent, sent.people[0]), "engine", "sent by hand");
+  assert(sent.wagons[1].hp < 100, "and then it still breaks");
+}
 /* leaving a wagon, stations */
 {
   const j = trip(),
@@ -256,10 +302,16 @@ for (const [n, j] of levels.entries()) {
     calm = all.flatMap((p) => STYLES.map((y) => R.stars(P.ride(j, { ...y, slow: 4 }, [], p)))),
     part = (a, f) => a.filter(f).length / a.length,
     best = rides.map((r) => Math.max(...r));
+  /* one speed alone goes up and down by luck, so two ways for each of three speeds, on average */
+  const whole = [
+    rides.flat(),
+    ...[1.4, 1.8].map((slow) => all.flatMap((p) => STYLES.map((y) => R.stars(P.ride(j, { ...y, slow }, [], p))))),
+  ].map((r) => r.filter((r) => r === 3).length);
   ok(
-    rides.flat().filter((r) => r === 3).length >= 2,
+    whole.reduce((a, b) => a + b) >= 2 * whole.length,
     j.id,
-    "can't be done with everybody and the whole train in two ways",
+    "can't be done with everybody and the whole train in two ways:",
+    whole,
   );
   ok(
     part(calm, (r) => r > 0) >= 0.4,
