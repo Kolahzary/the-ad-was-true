@@ -253,17 +253,17 @@ export const starRow = (n: number) =>
         `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`,
     )
     .join("");
-/** done: stars per finished level. Two levels past the finished ones are open. chance: what guessing wins, as text, null if the game doesn't say. */
+/** done: stars per finished level. `ahead` levels past the finished ones are open. chance: what guessing wins, as text, null if the game doesn't say. */
 export const levelList = (
   chapters: Chapter[],
   levels: Record<string, { name?: string }>,
   done: () => Record<string, number>,
   chance: ((id: string) => string) | null,
   go: (id: string) => void,
-  word = "Level",
+  { word = "Level", ahead = 2 } = {},
 ) => {
   const order = chapters.flatMap((c) => c.levels),
-    open = (id: string) => order.indexOf(id) <= order.filter((q) => done()[q]).length + 2;
+    open = (id: string) => order.indexOf(id) <= order.filter((q) => done()[q]).length + ahead;
   const label = (id: string) => {
     const c = chapters.findIndex((q) => q.levels.includes(id));
     return `${c + 1}-${chapters[c].levels.indexOf(id) + 1}`;

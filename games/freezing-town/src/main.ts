@@ -50,10 +50,8 @@ import {
   stove,
   stump,
 } from "./art";
-import { mute, play, rest, snd, wake, weather } from "./sound";
-
-const $ = (id: string) => document.getElementById(id)!;
-const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+import { play, snd, wake, weather } from "./sound";
+import { $, chaptersOf, fonts, frames, keep, levelList, saved, starRow, still } from "../../../shared/kit";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "info" | "pause";
@@ -97,13 +95,7 @@ let bits: Bit[] = [],
   day = 0,
   fed = 0,
   swingT: Record<number, number> = {};
-const store = () => {
-  try {
-    localStorage.freezetown = JSON.stringify(save);
-  } catch {
-    /* private mode */
-  }
-};
+const store = () => keep("freezetown", JSON.stringify(save));
 const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
 /* ---------- where everything is. The town is 400 wide; K squashes it so that we look at it from the side a bit ---------- */
@@ -1501,10 +1493,6 @@ const teach = (dt: number) => {
 };
 
 /* ---------- screens ---------- */
-const label = (id: string) => {
-  const c = chapters.findIndex((k) => k.levels.some((l) => l.id === id));
-  return `${c + 1}-${chapters[c].levels.findIndex((l) => l.id === id) + 1}`;
-};
 const NEW: Record<string, [() => void, string]> = {
   feed: [
     () => {
@@ -1640,14 +1628,15 @@ const again = () => {
   if (endless) goNight(endless);
   else go(level);
 };
-const starRow = (n: number) =>
-  [0, 1, 2]
-    .map(
-      (i) =>
-        `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`,
-    )
-    .join("");
-const open = (id: string) => levels.findIndex((l) => l.id === id) <= levels.filter((l) => save.done[l.id]).length + 1;
+const list = levelList(
+  chaptersOf(chapters),
+  Object.fromEntries(levels.map((l) => [l.id, l])),
+  () => save.done,
+  null,
+  (id) => go(levels.find((l) => l.id === id)!),
+  { word: "Night", ahead: 1 },
+);
+const { label } = list;
 const menu = () => {
   /* leaving before the card is up must not lose the win */ if (mode === "play" && game.outcome?.won) over();
   mode = "menu";
@@ -1655,28 +1644,18 @@ const menu = () => {
   for (const el of ["hud", "card", "ad", "ask", "hand"]) show(el, false);
   stage(false);
   show("menu", true);
-  const got = Object.values(save.done).reduce((a, b) => a + b, 0),
-    next = levels.find((l) => !save.done[l.id] && open(l.id)),
-    all = levels.every((l) => save.done[l.id]),
+  const all = levels.every((l) => save.done[l.id]),
     n = levels.length + save.night;
-  $("total").innerHTML =
-    `<b>${got}</b> of ${levels.length * 3} stars${save.night > 1 ? `, <b>${levels.length + save.night - 1}</b> nights survived` : ""}`;
-  $("go").textContent = next ? (got ? `Play ${label(next.id)}` : "Play") : `Play night ${n}`;
-  $("go").onclick = () => (next ? go(next) : goNight(save.night));
-  $("chapters").innerHTML = chapters
-    .map(
-      (c, i) =>
-        `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((l) => `<button data-id="${l.id}" ${open(l.id) ? "" : "disabled"} aria-label="Night ${label(l.id)}, ${l.name}, ${save.done[l.id] ?? 0} stars"><b>${label(l.id)}</b><span class="st">${starRow(save.done[l.id] ?? 0)}</span></button>`).join("")}</div></section>`,
-    )
-    .join("");
+  list.paint();
+  if (save.night > 1) $("total").insertAdjacentHTML("beforeend", `, <b>${n - 1}</b> nights survived`);
+  if (all) {
+    $("go").textContent = `Play night ${n}`;
+    $("go").onclick = () => goNight(save.night);
+  }
   const m = $("more") as HTMLButtonElement;
   m.disabled = !all;
   m.textContent = all ? `Play night ${n}` : `Opens after night ${label(levels[levels.length - 1].id)}`;
   m.onclick = () => goNight(save.night);
-};
-$("chapters").onclick = (e) => {
-  const b = (e.target as HTMLElement).closest("button");
-  if (b && !b.disabled) go(levels.find((l) => l.id === b.dataset.id)!);
 };
 const over = () => {
   lastSecond = -1;
@@ -1815,28 +1794,14 @@ $("watch").onclick = () => {
   wake();
   startAd();
 };
-const sound = () => {
-  for (const b of document.querySelectorAll(".snd")) {
-    b.classList.toggle("off", snd.muted);
-    b.setAttribute("aria-label", snd.muted ? "Turn sound on" : "Turn sound off");
-  }
-};
-for (const b of document.querySelectorAll<HTMLElement>(".snd"))
-  b.onclick = () => {
-    mute(!snd.muted);
-    wake();
-    sound();
-  };
 addEventListener("resize", size);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     pause();
-    rest(true);
-  } else rest(false);
+  }
 });
 
 /* ---------- loop ---------- */
-let prev = 0;
 const tick = (dt: number) => {
   if (mode === "ad") {
     game.advance(Math.min(0.2, dt * (game.time < 8 ? 1.5 : 2.1)));
@@ -1863,32 +1828,16 @@ const tick = (dt: number) => {
   cv.style.visibility = mode === "menu" ? "hidden" : "";
   if (mode !== "menu") draw(mode === "pause" || mode === "info" ? 0 : dt);
 };
-const frame = (now: number) => {
-  const dt = Math.min(0.1, (now - prev) / 1000 || 0);
-  prev = now;
-  tick(dt);
-  requestAnimationFrame(frame);
-};
 const start = async () => {
-  try {
-    save = { ...save, ...JSON.parse(localStorage.freezetown || "{}") };
-  } catch {
-    /* first visit */
-  }
+  save = saved("freezetown", save);
   pen.g = cv.getContext("2d")!;
-  await Promise.race([
-    Promise.all([document.fonts.load("20px 'Luckiest Guy'"), document.fonts.load("800 16px 'Baloo 2'")]).catch(
-      () => {},
-    ),
-    new Promise((r) => setTimeout(r, 1500)),
-  ]);
+  await fonts();
   for (const j of ["wood", "coal"] as Job[])
     iconOn($(j).querySelector("canvas")!, 34, () => at(17, 15, 0.98, () => SIGN[j]()));
-  sound();
   reset(levels[0]);
   if (save.seen) menu();
   else startAd();
-  requestAnimationFrame(frame);
+  frames(tick);
 };
 /* Back button of the Android app: true if the game used it */
 Object.assign(window, {
