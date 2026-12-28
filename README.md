@@ -29,6 +29,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/the-bus-that-grows.jpg" width="150" alt=""> | [The bus that grows](games/the-bus-that-grows) | Three seats, a town full of people, and every fare makes the bus longer. Who comes first? 20 days |
 | <img src="site/pictures/one-week-at-the-court.jpg" width="150" alt=""> | [One week at the court](games/one-week-at-the-court) | What do you wear, what do you say, how deep do you bow? Somebody always knows. One week, nine ends |
 | <img src="site/pictures/slide-the-glass.jpg" width="150" alt=""> | [Slide the glass](games/slide-the-glass) | Push a glass down the bar. Two equal ones that touch become a better drink. 30 bars, and one evening that never ends |
+| <img src="site/pictures/the-winter-clearing.jpg" width="150" alt=""> | [The winter clearing](games/the-winter-clearing) | Chop, carry, sell, and push the forest back until there is a village. Mind the bears at night |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
@@ -224,6 +225,8 @@ Bugs and ideas for later are in the issues.
   clue before it, and whoever chooses blindly nearly never gets to the chair next to the throne.
 - **Slide the glass:** simulated players with a slightly shaky hand play every bar. One who thinks about the next push serves
   everybody nearly always, one who just pushes nearly never does, and the same push always slides the same way.
+- **The winter clearing:** simulated players walk, chop, sell and pay their way through every map. Every order of paying gets
+  there in the end, a good one is clearly faster, and no bear can stop anybody for good.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.

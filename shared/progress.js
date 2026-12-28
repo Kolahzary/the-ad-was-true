@@ -25,6 +25,27 @@ const stars = { done: each(num), tries: each(num), known: list(text), seen: yes 
     v === null ||
     (Array.isArray(v) && ["ketchup", "popcorn", "slushie", "mustard"].includes(v[0]) && [1, 2, 3, 4, 5].includes(v[1]));
 const week = (v) => v === null || like({ seed: num, did: list(text) }, ["seed", "did"])(v);
+/* a day in the winter clearing that isn't over: every house keeps what was brought and what is ready */
+const clearing = (v) =>
+  v === null ||
+  like(
+    {
+      map: text,
+      kept: like(
+        {
+          ...Object.fromEntries(["t", "seed", "coins", "plate", "earned", "lost", "boos"].map((k) => [k, num])),
+          paid: each(num),
+          done: list(text),
+          at: list(num),
+          load: list(text),
+          seen: list(text),
+          has: each((q) => Array.isArray(q) && q.length === 2 && list(num)(q[0]) && num(q[1])),
+        },
+        ["t", "seed", "coins", "paid", "done", "at", "load", "seen", "has"],
+      ),
+    },
+    ["map", "kept"],
+  )(v);
 const SHAPES = {
   army: like({ lv: (v) => num(v) && v >= 1, perks: each(num), best: num, tries: num }, ["lv"]),
   pullpin: like({ ...stars, last: text }, ["done"]),
@@ -42,6 +63,7 @@ const SHAPES = {
   bus: like(stars, ["done"]),
   court: like({ ...stars, look: each(num), week }, ["done"]),
   bar: like({ ...stars, best: num }, ["done"]),
+  glade: like({ ...stars, best: each(num), day: clearing }, ["done"]),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),

@@ -49,7 +49,30 @@
       "look": { "skin": 1, "hair": 1, "cut": 2 },
       "week": { "seed": 7, "did": ["+", "gallery", "kitchen"] }
     },
-    "bar": { "done": { "first": 3, "two": 2 }, "seen": true, "best": 12 }
+    "bar": { "done": { "first": 3, "two": 2 }, "seen": true, "best": 12 },
+    "glade": {
+      "done": { "first": 3 },
+      "best": { "first": 301 },
+      "seen": true,
+      "day": {
+        "map": "stream",
+        "kept": {
+          "t": 95.5,
+          "seed": 12345,
+          "coins": 40,
+          "plate": 9,
+          "earned": 210,
+          "paid": { "1": 30, "2": 16, "3": 20 },
+          "done": ["1", "2"],
+          "at": [5.5, 8.5],
+          "load": ["log", "log"],
+          "seen": ["log"],
+          "has": { "shop": [[3, 0, 0, 0, 0], 0], "hut": [[0, 0, 0, 0, 0], 0], "fire2": [[2, 0, 0, 0, 0], 0] },
+          "lost": 1,
+          "boos": 0
+        }
+      }
+    }
   },
   "keys": {
     "army-and-gates": "army",
@@ -68,7 +91,8 @@
     "spell-your-way-out": "spell",
     "the-bus-that-grows": "bus",
     "one-week-at-the-court": "court",
-    "slide-the-glass": "bar"
+    "slide-the-glass": "bar",
+    "the-winter-clearing": "glade"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -87,6 +111,7 @@
     "abc": "5 of 75 stars",
     "van": "5 of 60 stars",
     "end": "2 of 9 ends",
-    "gls": "5 of 90 stars"
+    "gls": "5 of 90 stars",
+    "gld": "3 of 12 stars"
   }
 }
