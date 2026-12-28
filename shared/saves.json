@@ -112,6 +112,11 @@
       "done": { "a1": 1, "a2": 1, "a3": 1, "a4": 1, "a5": 1 },
       "seen": true,
       "today": { "day": 20815, "row": 2 }
+    },
+    "house": {
+      "done": { "a1": 2, "a2": 1, "a3": 1, "a4": 2, "a5": 1 },
+      "seen": true,
+      "today": { "day": 20815, "row": 2 }
     }
   },
   "keys": {
@@ -141,7 +146,8 @@
     "under-the-sand": "sand",
     "everything-fits": "flat",
     "in-the-tall-grass": "grass",
-    "the-mending-shop": "mend"
+    "the-mending-shop": "mend",
+    "three-tools": "house"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -170,6 +176,7 @@
     "snd": "4 of 30 stars",
     "fit": "3 of 30 homes",
     "grs": "2 of 24 nights",
-    "mnd": "5 of 36 things"
+    "mnd": "5 of 36 things",
+    "hse": "5 of 30 houses"
   }
 }

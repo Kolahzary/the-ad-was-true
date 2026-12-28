@@ -351,10 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="18" hidden>
+      <aside id="note" data-note="19" hidden>
         <p>
-          <strong>New:</strong> seventeen games, from Escape the zombies to Something is wrong in the tall grass and The
-          mending shop, and 100 more levels for Save the dog.
+          <strong>New:</strong> eighteen games, from Escape the zombies to The mending shop and Three tools, one house,
+          and 100 more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -720,6 +720,20 @@
               <b id="mnd"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="three-tools/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/three-tools.jpg"
+                alt="A house from the side with a fire, a burst pipe, a sleeping dog and a butler. Below it a bucket, a wrench and a blanket"
+              />
+            </div>
+            <div class="txt">
+              <h2>Three tools, one house</h2>
+              <p>Fire upstairs, water below. Which tool first?</p>
+              <b id="hse"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -796,6 +810,10 @@
           sum(read("grass")) ? `${Object.values(read("grass").done).filter((d) => d === 2).length} of 24 nights` : "",
         );
         set("mnd", sum(read("mend")) ? `${sum(read("mend"))} of 36 things` : "");
+        set(
+          "hse",
+          Object.keys(read("house")?.done ?? {}).length ? `${Object.keys(read("house").done).length} of 30 houses` : "",
+        );
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

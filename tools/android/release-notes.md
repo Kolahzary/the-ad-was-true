@@ -1,6 +1,6 @@
 Small games that really play like the misleading mobile game ads, all in one Android app: Army and gates, Pull the pin,
 Number tower, Hold the path, Save the dog, Save the king, Freezing town, King on the wall, Dig to the fish, Escape the zombies, Keep them warm,
-The last train, Spell your way out, The bus that grows, One week at the court, Slide the glass, The winter clearing, The little hotel, Whole cakes only, The plague doctor, Something is wrong here, Fins or shoes?, Under the sand, Everything fits in this flat, Something is wrong in the tall grass and The mending shop. Plus Picnic Panic, which is not from an ad: we made it up.
+The last train, Spell your way out, The bus that grows, One week at the court, Slide the glass, The winter clearing, The little hotel, Whole cakes only, The plague doctor, Something is wrong here, Fins or shoes?, Under the sand, Everything fits in this flat, Something is wrong in the tall grass, The mending shop and Three tools, one house. Plus Picnic Panic, which is not from an ad: we made it up.
 
 **New in 1.9:** fourteen new games, so there are twenty-four now.
 

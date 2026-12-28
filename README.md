@@ -39,6 +39,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/everything-fits.jpg" width="150" alt=""> | [Everything fits in this flat](games/everything-fits) | Drag rooms and furniture into a home until no square is free, and make everybody who moves in happy. Thirty homes in six houses and a new one every morning |
 | <img src="site/pictures/in-the-tall-grass.jpg" width="150" alt=""> | [Something is wrong in the tall grass](games/in-the-tall-grass) | A cute old creature game, and something in it is not right. Walk home at night, step by step, with four small creatures that help, and leave nobody behind. Twenty-four nights |
 | <img src="site/pictures/the-mending-shop.jpg" width="150" alt=""> | [The mending shop](games/the-mending-shop) | People bring broken things. Join the pieces of dishes until the cracks click and shine golden, lay coloured glass until the light is right, put wheels into small machines until they run. Thirty-six things and a new one every day |
+| <img src="site/pictures/three-tools.jpg" width="150" alt=""> | [Three tools, one house](games/three-tools) | A bucket, a wrench and a bone, and a house in trouble. Fire grows, water falls, smoke climbs towards the baby, the dog pulls out plugs and the neighbour helps. The house only moves when you do something. Thirty houses and a new one every day |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
@@ -254,6 +255,8 @@ Bugs and ideas for later are in the issues.
   comes back in it. No night is possible without the creatures, and leaving one behind is always the shorter way.
 - **The mending shop:** every broken piece belongs somewhere and is large enough for a finger, every window and every
   machine has exactly one way, and the same for the things of two years of mornings.
+- **Three tools, one house:** every house can be saved, with the number of hands it says; none can be saved without all three tools (but
+  the first), and hardly ever by chance; the same rules give the same end every time; and a year of mornings.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.
