@@ -44,6 +44,10 @@ export interface Level {
   id: string;
   name: string;
   tip?: string;
+  /** Said when the water stands still and nobody has won: why, if it is not just that there is more to dig. */
+  stuck?: string;
+  /** What the hint says next to its line, where the line alone does not explain it. */
+  say?: string;
   /** Things that are explained before the level, once. */
   fresh?: string[];
   rock?: Shape[];

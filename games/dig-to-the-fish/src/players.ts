@@ -1,5 +1,5 @@
 // Simulated players. They dig like people do: along a line, not quite straight, at a finger's speed.
-import { DT, Dig, H, W, type Level, type P, type Stroke } from "./rules.ts";
+import { DT, Dig, H, W, type Fish, type Level, type P, type Stroke } from "./rules.ts";
 
 export type Player = (
   level: Level,
@@ -39,6 +39,67 @@ export const PLAYERS: Record<string, Player> = {
   /** Watches. */
   idle: () => ({ strokes: [], speed: 1, late: 0, shaky: 0 }),
 };
+/** The closest pond to a fish comes first for whoever does not think. */
+const closest = (l: Level) =>
+  l.water
+    .map((_, i): { at: P; fish: Fish } => ({ at: middle(l, i), fish: l.fish[i % l.fish.length] }))
+    .sort((a, b) => far(l, a.at) - far(l, b.at));
+const far = (l: Level, [x, y]: P) => Math.min(...l.fish.map((f) => Math.hypot(x - f.x, y - f.y)));
+const always =
+  (line: (a: P, f: Fish, side: number) => P[]): Player =>
+  (l, chance) => {
+    const side = chance() < 0.5 ? 26 : W - 26;
+    return {
+      strokes: closest(l).map(({ at, fish }) => ({ p: line(at, fish, side) })),
+      speed: 260,
+      late: 1.2,
+      shaky: 5,
+    };
+  };
+/** More of them, for the levels from the fourth chapter on. */
+export const MORE: Record<string, Player> = {
+  /** Knows a good way, but has a thick finger. */
+  sloppy: (l) => ({ strokes: l.way, speed: 220, late: 2, shaky: 10 }),
+  /** Knows a good way, digs slowly, and stops to think before every line. */
+  thinker: (l) => ({
+    strokes: l.way.map((s) => ({ ...s, wait: 3 + (s.wait ?? 0) })),
+    speed: 120,
+    late: 2,
+    shaky: 6,
+  }),
+  /** Always straight down, then over to the fish. */
+  down: always((a, f) => [a, [a[0], f.y - 14], [f.x, f.y - 10]]),
+  /** Always over first, then straight down on the fish. */
+  over: always((a, f) => [a, [f.x, a[1] + 40], [f.x, f.y - 8]]),
+  /** Always along the edge, where nothing is in the way. */
+  edge: always((a, f, side) => [a, [side, a[1] + 40], [side, f.y - 40], [f.x, f.y - 8]]),
+  /** Takes all the earth away, from the top or from the bottom. */
+  clear: (l, chance) => {
+    const rows: number[] = [];
+    for (let y = 60; y < Math.max(...l.fish.map((f) => f.y)); y += 26) rows.push(y);
+    if (chance() < 0.5) rows.reverse();
+    return {
+      strokes: [
+        {
+          p: rows.flatMap((y, i): P[] =>
+            i % 2
+              ? [
+                  [W - 26, y],
+                  [26, y],
+                ]
+              : [
+                  [26, y],
+                  [W - 26, y],
+                ],
+          ),
+        },
+      ],
+      speed: 500,
+      late: 0.8,
+      shaky: 3,
+    };
+  },
+};
 /** Plays a level to its end. */
 export const playOut = (level: Level, who: Player, seed: number, most = 60) => {
   let s = seed * 7919 + 17;
@@ -51,7 +112,9 @@ export const playOut = (level: Level, who: Player, seed: number, most = 60) => {
   let wait = late,
     line: P[] = [],
     n = 0;
-  while (!g.outcome && g.t < most) {
+  /* all lines are dug, no lava is on its way and no water has arrived for a long time: nothing will change any more */
+  const still = () => n === strokes.length && !line.length && !level.lava && g.quiet > 9;
+  while (!g.outcome && g.t < most && !still()) {
     if (wait > 0) wait -= DT;
     else if (line.length) {
       /* the finger goes along the line */

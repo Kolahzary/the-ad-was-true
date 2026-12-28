@@ -39,6 +39,8 @@ let game: Dig,
   left = 0,
   shake = 0,
   bored = 0,
+  /** Water and lava have met. */
+  stony = false,
   shownStars = -1;
 const store = () => keep("digfish", JSON.stringify(save));
 const bits = makeBits();
@@ -300,7 +302,7 @@ const surface = (i: number, n = game.got[i]) => {
   return f.y + f.h - Math.min(f.h - 2, (n * SPACE) / f.w);
 };
 /* how each fish lies or swims, following slowly */
-const swim = [0, 1].map(() => ({ x: 0, y: 0, side: 1, turn: 0 }));
+const swim = [0, 1, 2].map(() => ({ x: 0, y: 0, side: 1, turn: 0 }));
 const drawFish = (dt: number) => {
   game.level.fish.forEach((f, i) => {
     const s = swim[i],
@@ -460,6 +462,14 @@ const hintStep = (dt: number) => {
   hintT += dt;
   let t = hintT * HINT;
   for (const s of game.level.way) {
+    /* where the order in time matters, the hand waits too */
+    const rest = (s.wait ?? 0) * HINT;
+    if (t < rest) {
+      handAt = s.p[0];
+      handAlpha = 0.9;
+      return;
+    }
+    t -= rest;
     const l = long(s.p) + 60;
     if (t < l) {
       handAt = along(s.p, t).at;
@@ -477,7 +487,7 @@ const hint = () => {
   hinted = true;
   hintT = 0;
   shownStars = -1;
-  tip("One good way. A hint costs one star.", 5);
+  tip(level.say ? `${level.say} A hint costs one star.` : "One good way. A hint costs one star.", level.say ? 9 : 5);
 };
 
 /* ---------- what happens ---------- */
@@ -495,6 +505,7 @@ const happen = () => {
   danger.fill = clamp(Math.min(...game.got) / game.need[2], 0, 1);
   for (const e of game.events) {
     if (e.what === "steam") {
+      stony = true;
       bits.burst(e.x, e.y - 4, 3, ["#ffffffd0", "#e8e4f5c0"], 50, -90, 5, 0.9);
       play("steam");
     }
@@ -595,6 +606,47 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
     "This lava melts its way down as soon as you start to dig. The water has to be there first. Rock stops it.",
   ],
   stone: [(q) => pool(q, C.crust, "#8d7b98"), "Water and lava make stone. A little pond on top puts the fire out."],
+  climb: [
+    (q) => {
+      q.fillStyle = "#96562f";
+      q.fillRect(0, 0, 64, 64);
+      q.lineCap = q.lineJoin = "round";
+      for (const [c, w] of [
+        [C.ink, 19],
+        [C.water, 13],
+      ] as [string, number][]) {
+        q.strokeStyle = c;
+        q.lineWidth = w;
+        q.beginPath();
+        q.moveTo(15, 16);
+        q.lineTo(15, 38);
+        q.quadraticCurveTo(15, 50, 32, 50);
+        q.quadraticCurveTo(49, 50, 49, 38);
+        q.lineTo(49, 20);
+        q.stroke();
+      }
+      q.strokeStyle = "#fff";
+      q.lineWidth = 4;
+      q.beginPath();
+      q.moveTo(49, 40);
+      q.lineTo(49, 20);
+      q.moveTo(42, 27);
+      q.lineTo(49, 20);
+      q.lineTo(56, 27);
+      q.stroke();
+      q.fillStyle = "#a9a4c4";
+      q.fillRect(28, 0, 8, 34);
+    },
+    "Water climbs. Under the wall and up again, as high as the pond still stands on the other side.",
+  ],
+  three: [
+    (q) => {
+      fish(q, 21, 17, 0.55, "dry", 1);
+      fish(q, 45, 34, 0.55, "dry", 2, -1);
+      fish(q, 21, 51, 0.55, "dry", 3);
+    },
+    "Three fish and one pond. The driest one counts for your stars.",
+  ],
   two: [
     (q) => {
       fish(q, 26, 22, 0.7, "dry", 1);
@@ -636,6 +688,7 @@ const reset = (l: Level) => {
   game = new Dig(l);
   hinted = false;
   hintT = -1;
+  stony = false;
   finger = tunnel = handAt = null;
   overAt = left = shake = bored = tipT = 0;
   shownStars = -1;
@@ -707,13 +760,14 @@ const over = () => {
     c = $("card");
   mode = "over";
   const last = level === levels[levels.length - 1],
-    many = level.fish.length > 1;
+    many = level.fish.length > 1,
+    three = level.fish.length > 2;
   if (o.won) {
     const n = earned(),
       next = levels[levels.indexOf(level) + 1];
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     store();
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You finished the ad" : many ? "Two happy fish" : "One happy fish"}</h2><p>${o.stars === 3 ? "Full to the top star." : `${many ? "The drier one got" : "It got"} ${Math.min(...game.got)} drops. Three stars take ${game.need[2]}.`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You finished the ad" : three ? "Three happy fish" : many ? "Two happy fish" : "One happy fish"}</h2><p>${o.stars === 3 ? "Full to the top star." : `${three ? "The driest one got" : many ? "The drier one got" : "It got"} ${Math.min(...game.got)} drops. Three stars take ${game.need[2]}.`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);
   } else {
     const [t, why] = LOST[o.cause!];
@@ -898,7 +952,7 @@ const tick = (dt: number) => {
     }
     /* the water stands still somewhere, and nobody digs */
     if (game.begun && game.quiet > 7 && !game.outcome && !tipT) {
-      tip("There is still water up there. Dig on, or start over.", 6);
+      tip((stony || !level.lava ? level.stuck : null) ?? "There is still water up there. Dig on, or start over.", 6);
       game.quiet = 0;
     }
     if (tipT > 0 && (tipT = Math.max(0, tipT - dt)) === 0) $("tip").textContent = "";

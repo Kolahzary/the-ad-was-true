@@ -3,12 +3,16 @@
 // node test.mjs          everything, shared out over half the cores
 // node test.mjs table    how often each kind of player wins each level, for balancing
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { availableParallelism } from "node:os";
 import { chapters, levels } from "./src/levels.ts";
-import { PLAYERS, playOut } from "./src/players.ts";
+import { MORE, PLAYERS, playOut } from "./src/players.ts";
 import { Dig, H, LAVA, W, WATER } from "./src/rules.ts";
 process.chdir(import.meta.dirname);
 const [, , share, of] = process.argv;
+/* the first three chapters are as they were when people collected their stars there */
+const OLD = 15,
+  LAZY = ["down", "over", "edge", "clear"];
 let bad = 0;
 const ok = (yes, ...t) => {
   if (!yes) {
@@ -17,23 +21,82 @@ const ok = (yes, ...t) => {
   }
 };
 
+/* ways that look right in the newer levels, and are what the level is about: they must not win */
+const WRONG = {
+  "under-the-wall": { "far too deep": [[80, 230, 80, 470, 210, 470, 210, 230, 244, 224]] },
+  "a-push": { "without a push": [[134, 350, 146, 380, 168, 394, 194, 380, 206, 316, 240, 310]] },
+  "after-you": {
+    "water first": [
+      [174, 116, 174, 212],
+      [180, 240, 210, 300, 270, 330, 290, 428],
+    ],
+    "too soon": [
+      [216, 322, 250, 324, 286, 342, 290, 428],
+      [174, 116, 174, 212],
+    ],
+  },
+  "the-cork": {
+    "cork first": [
+      [180, 290, 180, 428],
+      [50, 114, 46, 260, 60, 370, 168, 430],
+      [312, 114, 314, 260, 300, 370, 192, 430],
+    ],
+    "only one side": [[50, 114, 46, 260, 60, 370, 168, 430]],
+  },
+  "from-below": { "far too deep": [[80, 250, 80, 500, 200, 500, 200, 310, 246, 302]] },
+  "fill-it-with-fire": {
+    "no lava": [
+      [234, 254, 290, 272, 300, 350, 268, 430],
+      [70, 110, 60, 180, 110, 244],
+    ],
+  },
+  "even-shares": { "only one bowl": [[90, 160, 90, 290]] },
+  "under-the-fire": { "through the lava": [[100, 226, 152, 282, 216, 270, 246, 254]] },
+  "the-whole-ad": {
+    "two from the pond": [
+      [110, 236, 126, 284, 158, 306, 186, 290, 194, 256, 226, 250],
+      [110, 236, 110, 476],
+    ],
+  },
+};
+const tempting = (id) =>
+  Object.fromEntries(
+    Object.entries(WRONG[id] ?? {}).map(([name, lines]) => [
+      `wrong: ${name}`,
+      () => ({
+        strokes: lines.map((n) => ({ p: n.flatMap((x, i) => (i % 2 ? [] : [[x, n[i + 1]]])) })),
+        speed: 260,
+        late: 1.2,
+        shaky: 5,
+      }),
+    ]),
+  );
+
 if (of !== undefined) {
   /* one part of the levels: how often does each player win? */
   for (const [i, l] of levels.entries()) {
     if (i % +of !== +share) continue;
     const row = {};
-    for (const [name, player] of Object.entries(PLAYERS)) {
-      const n = name === "idle" ? 1 : 5;
+    for (const [name, player] of Object.entries(i < OLD ? PLAYERS : { ...PLAYERS, ...MORE, ...tempting(l.id) })) {
+      /* seeds 1 and 3: the two sides, and the two directions, of those who always do the same */
+      const seeds =
+        name === "idle"
+          ? [1]
+          : i < OLD || name === "random"
+            ? [1, 2, 3, 4, 5]
+            : LAZY.includes(name)
+              ? [1, 3]
+              : [1, 2, 3];
       let won = 0,
         stars = 0;
-      for (let k = 1; k <= n; k++) {
-        const o = playOut(l, player, k, 25).outcome;
+      for (const k of seeds) {
+        const o = playOut(l, player, k, name === "thinker" ? 40 : 25).outcome;
         if (o?.won) {
           won++;
           stars += o.stars;
         }
       }
-      row[name] = [won / n, stars / Math.max(1, won)];
+      row[name] = [won / seeds.length, stars / Math.max(1, won)];
     }
     console.log(JSON.stringify([i, l.id, row]));
   }
@@ -144,6 +207,20 @@ const shaft = (g, x, from, to) => {
 }
 
 /* ---------- the levels ---------- */
+/* new levels go behind the old ones, which stay as they are: the stars people have belong to exactly these */
+ok(
+  createHash("sha256")
+    .update(JSON.stringify(levels.slice(0, OLD)))
+    .digest("hex")
+    .slice(0, 16) === "bcd0bd7070250d44",
+  "one of the first 15 levels has changed",
+);
+for (const id of Object.keys(WRONG))
+  ok(
+    levels.some((l) => l.id === id),
+    "a wrong way for no level",
+    id,
+  );
 ok(new Set(levels.map((l) => l.id)).size === levels.length, "two levels with one id");
 ok(chapters.flatMap((c) => c.levels).length === levels.length, "a level in no chapter");
 for (const l of levels) {
@@ -168,7 +245,7 @@ const codes = await Promise.all(
         let text = "";
         const p = spawn(process.execPath, ["test.mjs", String(i), String(parts)], {
           stdio: ["ignore", "pipe", "inherit"],
-          timeout: 240000,
+          timeout: 480000,
         });
         p.stdout.on("data", (b) => {
           text += b;
@@ -194,6 +271,13 @@ for (const [i, id, r] of rows) {
   ok(r.idle[0] === 0, id, "watching wins");
   /* the first of each kind may be simple, everywhere else a straight line has to go wrong */
   if (![0, 5].includes(i)) ok(r.straight[0] <= 0.25, id, "a straight line wins", r.straight);
+  if (i < OLD) continue;
+  ok(r.sloppy[0] === 1, id, "a thick finger does not win", r.sloppy);
+  ok(r.thinker[0] === 1, id, "who stops to think does not win", r.thinker);
+  for (const name of LAZY)
+    /* the one exception: led along the edge, the middle pond of the cork lets the lava out far away from the fish */
+    if (id !== "the-cork" || name !== "edge") ok(r[name][0] === 0, id, `always the same wins: ${name}`, r[name]);
+  for (const [name, [won]] of Object.entries(r)) if (name.startsWith("wrong")) ok(won === 0, id, name, "wins");
 }
 if (share === "table" || bad)
   for (const [, id, r] of rows)
