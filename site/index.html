@@ -351,10 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="16" hidden>
+      <aside id="note" data-note="17" hidden>
         <p>
-          <strong>New:</strong> fifteen games, from Escape the zombies to Under the sand and Everything fits in this
-          flat, and 100 more levels for Save the dog.
+          <strong>New:</strong> sixteen games, from Escape the zombies to Everything fits in this flat and Something is
+          wrong in the tall grass, and 100 more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -692,6 +692,20 @@
               <b id="fit"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="in-the-tall-grass/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/in-the-tall-grass.jpg"
+                alt="An old pixel game at night: a child with a red cap and a shining snail in the tall grass, and a tall dark figure behind the trees"
+              />
+            </div>
+            <div class="txt">
+              <h2>Something is wrong in the tall grass</h2>
+              <p>Four small friends, a wood at night, and somebody tall. Bring everybody home. Everybody.</p>
+              <b id="grs"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -763,6 +777,10 @@
         set("fos", sum(read("fins")) ? `${sum(read("fins"))} of 72 stars` : "");
         set("snd", sum(read("sand")) ? `${sum(read("sand"))} of 30 stars` : "");
         set("fit", sum(read("flat")) ? `${sum(read("flat"))} of 30 homes` : "");
+        set(
+          "grs",
+          sum(read("grass")) ? `${Object.values(read("grass").done).filter((d) => d === 2).length} of 24 nights` : "",
+        );
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

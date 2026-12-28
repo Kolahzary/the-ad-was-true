@@ -80,6 +80,7 @@ const SHAPES = {
   ),
   sand: like({ ...stars, best: each(num), today: like({ day: num, stars: num, row: num }, ["day"]) }, ["done"]),
   flat: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
+  grass: like({ ...stars, left: each(text), calm: yes }, ["done"]),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),
