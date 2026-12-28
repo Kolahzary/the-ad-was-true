@@ -351,10 +351,10 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="21" hidden>
+      <aside id="note" data-note="22" hidden>
         <p>
-          <strong>New:</strong> twenty games, from Escape the zombies to The sushi belt and Drive the digger, and 100
-          more levels for Save the dog.
+          <strong>New:</strong> twenty-one games, from Escape the zombies to Drive the digger and The secret of the old
+          house, and 100 more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -762,6 +762,20 @@
               <b id="dgr"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="the-old-house/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/the-old-house.jpg"
+                alt="A family in front of a little attic door. Light shines through the keyhole"
+              />
+            </div>
+            <div class="txt">
+              <h2>The secret of the old house</h2>
+              <p>Eight rooms, an odd family, and one answer each.</p>
+              <b id="att"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -848,6 +862,8 @@
         );
         const digger = sum(read("digger")) + Object.keys(read("digger")?.finds ?? {}).length;
         set("dgr", digger ? `${digger} of 36 stars` : "");
+        const attic = Object.keys(read("attic")?.done ?? {}).length;
+        set("att", attic ? `${attic} of 8 rooms` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

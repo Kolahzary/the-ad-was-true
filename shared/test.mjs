@@ -161,7 +161,7 @@ for (const [src, want] of [
   /* sent through a chat, it may come back with words around it and broken into lines */
   for (const c of [code, `My games: ${code} bye`, code.replace(/(.{40})/g, "$1\n")])
     ok(JSON.stringify((await unpack(c)).saves) === JSON.stringify(saves), "came back different");
-  ok(describe(saves) === "140 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
+  ok(describe(saves) === "145 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
   ok(describe({}) === "nothing yet", "nothing is", describe({}));
 
   const says = async (c) =>
@@ -376,6 +376,7 @@ const start = (stored) => {
       "three-tools",
       "the-sushi-belt",
       "drive-the-digger",
+      "the-old-house",
     ],
     {
       digfish: _,
@@ -399,6 +400,7 @@ const start = (stored) => {
       house: ___________________,
       belt: ____________________,
       digger: _____________________,
+      attic: ______________________,
       ...old
     } = JSON.parse(read("shared/saves.json")).saves,
     p = start(
