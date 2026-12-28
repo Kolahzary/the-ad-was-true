@@ -36,7 +36,11 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  games/army-and-gates: {}
+  games/army-and-gates:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
 
   games/freezing-town:
     devDependencies:

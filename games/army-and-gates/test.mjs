@@ -2,27 +2,28 @@
 // node test.mjs              the checks
 // node test.mjs table [n]    how often each player wins each level, and with which gun, for balancing
 import { fork } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { createContext, runInContext } from "node:vm";
+import * as rules from "./src/rules.js";
 process.chdir(import.meta.dirname);
 const PLAYERS = ["poor", "casual", "good"],
   LEVELS = 14,
   [what, count = "40", only] = process.argv.slice(2);
 
-/* the page keeps its rules between two headings; everything else needs a browser */
-const page = readFileSync("index.html", "utf8"),
-  from = page.indexOf("/* ================= rules"),
-  to = page.indexOf("/* ================= sound");
-if (from < 0 || to < from) throw new Error("the rules part of index.html was not found");
-const w = createContext({ Math });
-w.window = w;
-runInContext(
-  `{const TAU=Math.PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,hyp=Math.hypot;${page.slice(from, to)}
-window.army={get G(){return G},V:{},TUNE,PERKS,step,newRun,makeLevel,setFx:f=>{const o=fx;fx=f;return o}}}`,
-  w,
-);
-runInContext(readFileSync("bot.js", "utf8"), w);
-const { army, BOT } = w;
+/* the players in bot.js expect to be in the page, next to the game */
+const { TUNE, PERKS, step, newRun, makeLevel, setFx } = rules,
+  army = {
+    get G() {
+      return rules.G;
+    },
+    V: {},
+    TUNE,
+    PERKS,
+    step,
+    newRun,
+    makeLevel,
+    setFx,
+  };
+Object.assign(globalThis, { window: globalThis, army });
+await import("./bot.js");
 
 /* every level with the perks a player would have by then: the same players every time */
 const rate = (lv, kind, n) => {

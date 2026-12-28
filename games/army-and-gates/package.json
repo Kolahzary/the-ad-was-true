@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node ../../tools/page.mjs games/army-and-gates",
-    "test": "node ../../tools/page.mjs games/army-and-gates --check && node test.mjs"
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }

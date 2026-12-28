@@ -1,5 +1,6 @@
 // All sound is made here, nothing is loaded.
 import { makeSound, midi } from "../../../shared/kit";
+export { once } from "../../../shared/kit";
 export const snd = { tense: 0, playing: false };
 /* a small marching band: drums always, the melody when things are calm, a low growl when the castle is in trouble */
 const BASS = [38, 38, 41, 36, 38, 38, 43, 45],
@@ -20,13 +21,5 @@ export const { wake, tone, hiss, run, mute, muted } = makeSound({
     } else if (bar & 64 && TUNE[i]) tone(midi(TUNE[i] + b - 38), 0.17, "square", 0.045);
   },
 });
-const last: Record<string, number> = {};
-/** False if this was asked for less than ms ago. */
-export const once = (k: string, ms: number) => {
-  const n = performance.now();
-  if (n - (last[k] || 0) < ms) return false;
-  last[k] = n;
-  return true;
-};
 export const tune = (notes: number[], step = 0.09, type: OscillatorType = "triangle", v = 0.24) =>
   run(notes, step, step * 2.2, v, type);

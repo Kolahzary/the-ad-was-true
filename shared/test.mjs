@@ -1,5 +1,5 @@
 // What lies between the games: the way back to the start page, the game to carry on with, and the sound switch. No browser needed: between.js runs in a small stand-in for one.
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 const ROOT = join(import.meta.dirname, ".."),
@@ -13,9 +13,12 @@ const ok = (yes, ...t) => {
   }
 };
 const GAMES = readdirSync(join(ROOT, "games")),
-  hand = ["army-and-gates", "picnic-panic"],
+  hand = ["picnic-panic"],
   page = (g) => read(hand.includes(g) ? `games/${g}/index.html` : `games/${g}/src/page.html`),
-  all = (g) => (hand.includes(g) ? page(g) : page(g) + read(`games/${g}/src/main.ts`));
+  all = (g) =>
+    hand.includes(g)
+      ? page(g)
+      : page(g) + read(`games/${g}/src/main.${existsSync(join(ROOT, `games/${g}/src/main.ts`)) ? "ts" : "js"}`);
 /** A page with this in its storage. */
 const open = (stored = {}, game = "x", [wide, high] = [360, 640]) => {
   const on = {},
@@ -276,10 +279,11 @@ const OLD = [
   ],
   source = (g) =>
     all(g) +
-    (readdirSync(join(ROOT, "games", g)).includes("src") &&
-    readdirSync(join(ROOT, "games", g, "src")).includes("sound.ts")
-      ? read(`games/${g}/src/sound.ts`)
-      : "");
+    ["ts", "js"]
+      .map((e) => `games/${g}/src/sound.${e}`)
+      .filter((f) => existsSync(join(ROOT, f)))
+      .map(read)
+      .join("");
 for (const g of GAMES) {
   const s = source(g),
     kit = s.includes("makeSound(");

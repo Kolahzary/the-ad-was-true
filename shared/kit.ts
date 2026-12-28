@@ -1,12 +1,11 @@
 // What the games have in common: saving, sound, particles, the level list and the frame loop.
-export const TAU = Math.PI * 2;
+import { TAU, clamp, midi } from "./maths.ts";
+export { TAU, clamp, midi };
 export const $ = (id: string) => document.getElementById(id)!;
 export const show = (id: string, on: boolean) => {
   $(id).hidden = !on;
 };
-export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
-export const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
 /* ---------- saving: a private window may refuse it ---------- */
 export const keep = (key: string, value: string) => {
@@ -156,6 +155,15 @@ export const makeSound = (music: Music) => {
   for (const b of document.querySelectorAll<HTMLElement>(".snd")) b.onclick = () => mute(!muted);
   paint();
   return { wake, tone, hiss, run, mute, muted: () => muted };
+};
+
+const last: Record<string, number> = {};
+/** False if this was asked for less than ms ago: twenty hits at once need one sound. */
+export const once = (what: string, ms: number) => {
+  const n = performance.now();
+  if (n - (last[what] || 0) < ms) return false;
+  last[what] = n;
+  return true;
 };
 
 /* ---------- particles: 0 dot, 1 star, 2 paper, 3 heart ---------- */
