@@ -1,6 +1,21 @@
 // The words of the week: who says what, what can be found out in which room, and what there is to choose. How it counts is in week.ts.
-import { been, crowned, has } from "./week.ts";
-import type { Battle, Beat, Colour, Door, EndId, Facts, Line, Mood, Place, Room, State, Toast, Who } from "./week.ts";
+import { been, clueRooms, crowned, enough, has } from "./week.ts";
+import type {
+  Battle,
+  Beat,
+  Choice,
+  Colour,
+  Door,
+  EndId,
+  Facts,
+  Line,
+  Mood,
+  Place,
+  Room,
+  State,
+  Toast,
+  Who,
+} from "./week.ts";
 const l = (who: Who, t: string, mood?: Mood, show?: string): Line => ({ who, t, mood, show });
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 export const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -893,6 +908,7 @@ export const beats: Beat[] = [
       ];
     },
     clues: ["1.laundry", "2.laundry"],
+    same: true,
     missed: ({ f }) =>
       f.letter === "test"
         ? "In the laundry there was sealing wax on the Queen's own sleeve. The letter was hers."
@@ -1003,6 +1019,7 @@ export const beats: Beat[] = [
       },
     ],
     clues: ["2.kitchen", "3.gallery"],
+    same: true,
     missed: () =>
       "There was enough for both: the Duke's 400 candles a month. It stood in the treasurer's book, and on Marta's bill.",
   },
@@ -1378,6 +1395,7 @@ export const beats: Beat[] = [
             : [l("queen", "Very nice. To that. Is there any more roast?", "calm")],
       })),
     clues: ["2.stables", "3.garden", "5.kitchen", "6.kitchen"],
+    same: true,
     missed: ({ f }) => toastNote(f),
   },
   {
@@ -1429,6 +1447,7 @@ export const beats: Beat[] = [
       ];
     },
     clues: ["offer", "5.laundry", "5.stables"],
+    same: true,
     missed: ({ f }) =>
       `Nobody guarded the right door. They came through ${DOORS[f.door]}. On Saturday it could still be found out.`,
   },
@@ -1497,6 +1516,27 @@ export const beats: Beat[] = [
     missed: () => "",
   },
 ];
+
+/* ---------- what could have been known ---------- */
+/** For the end card: whether the best answer was in the notebook when it was asked for, and what was there or was missed.
+    `s` is the week as it was at that moment. */
+export const lesson = (b: Choice, s: State): { how: "notebook" | "missed" | "told"; t: string } => {
+  const rooms = clueRooms(b),
+    seen = rooms.filter((c) => s.seen.includes(c)),
+    say = (c: string) => LOOKS[c].note(s.f, s),
+    knew = (from: string[]) => enough(b, s, from, (c, f, at) => LOOKS[c].note(f, at));
+  if (!rooms.length) return { how: "told", t: b.missed(s) };
+  if (knew(seen))
+    return { how: "notebook", t: b.same || seen.length === rooms.length ? b.missed(s) : seen.map(say).join(" ") };
+  if (!seen.length) return { how: "missed", t: b.missed(s) };
+  /* some of it was there: only the room that was missing, or all of them if it took more than one */
+  const rest = rooms.filter((c) => !seen.includes(c)),
+    one = rest.find((c) => knew([c])) ?? rest.find((c) => knew([...seen, c]));
+  return {
+    how: "missed",
+    t: (one ? [one] : rest).map((c) => `${ROOMS[c.slice(2) as Room]}, ${DAYS[+c[0]]}. ${say(c)}`).join(" "),
+  };
+};
 
 /* ---------- how it ends ---------- */
 export const ENDS: Record<EndId, { name: string; stars: number; place: Place; cast: [Who, Mood][]; t: string }> = {

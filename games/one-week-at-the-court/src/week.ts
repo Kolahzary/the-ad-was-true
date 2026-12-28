@@ -98,6 +98,8 @@ export interface Choice {
   clues: string[];
   /** For the end: what was overlooked. */
   missed: (s: State) => string;
+  /** One of the rooms is enough for all that `missed` says. */
+  same?: boolean;
 }
 export type Beat = Rooms | Scene | Choice;
 
@@ -223,6 +225,49 @@ export const finish = (s: State): EndId =>
 /** The choice that cost the most, the earlier one if two are equal. */
 export const worst = (s: State) =>
   s.log.reduce<State["log"][number] | null>((a, b) => (b.lost > (a?.lost ?? 0) ? b : a), null);
+
+/* ---------- what somebody could know who only has the notebook ---------- */
+/** The answers that were worth most, if this is what is true. */
+const tops = (b: Choice, s: State, f: Facts) => {
+  const o = b.options({ ...s, f }),
+    most = Math.max(...o.map(worth));
+  return o.filter((q) => worth(q) === most).map((q) => q.id);
+};
+/** Everything that could be true about one thing, with the rest as it is. */
+const others = (f: Facts): Facts[][] => {
+  const battles: Battle[] = ["bridge", "hill", "puddle"],
+    three = <T>(a: T[]) => a.flatMap((x) => a.filter((y) => y !== x).map((y) => [x, y] as [T, T])),
+    each = <K extends keyof Facts>(k: K, v: Facts[K][]) => v.map((q) => ({ ...f, [k]: q }));
+  return [
+    three(COLOURS).flatMap(([loves, hates]) =>
+      COLOURS.filter((c) => c !== loves && c !== hates).map((sash) => ({ ...f, loves, hates, sash })),
+    ),
+    three(battles).map(([proud, lost]) => ({ ...f, proud, lost })),
+    each("bow", ["nod", "floor"]),
+    each("ear", ["plain", "sweet"]),
+    each("cup", ["empty", "no"]),
+    each("letter", ["test", "real"]),
+    each("spy", [true, false]),
+    each("thief", ["magpie", "valet", "general"]),
+    each("watched", [true, false]),
+    each("door", ["kitchen", "roses", "chapel"]),
+    each("toast", ["dog", "cook", "father"]),
+  ];
+};
+/** The rooms that have a clue for a choice. */
+export const clueRooms = (b: Choice) => b.clues.filter((c) => /^\d/.test(c));
+/** Whether the notes from these rooms were enough: one answer is the best in every week in which they would say the same.
+    Every choice hangs on one thing that is true, so one is looked at after the other. */
+export const enough = (b: Choice, s: State, seen: string[], note: (room: string, f: Facts, s: State) => string) => {
+  const mine = clueRooms(b).filter((c) => seen.includes(c));
+  return (
+    mine.length > 0 &&
+    others(s.f).every((all) => {
+      const left = all.filter((f) => mine.every((c) => note(c, f, s) === note(c, s.f, s))).map((f) => tops(b, s, f));
+      return left[0].some((id) => left.every((t) => t.includes(id)));
+    })
+  );
+};
 
 /* ---------- a week as a row of moves, for saving it and for going back ---------- */
 /** One move: a room, what was chosen, or "+" for having listened. Null if that can't be done now. */

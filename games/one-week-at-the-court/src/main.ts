@@ -6,7 +6,7 @@ import { coatIcon } from "./places";
 import { air, play, talk, wake } from "./sound";
 import { WIDE, actors, scenery } from "./stage";
 import type { Actor, Picture } from "./stage";
-import { DAYS, ENDS, LOOKS, NAMES, ROOMS, beats } from "./story";
+import { DAYS, ENDS, LOOKS, NAMES, ROOMS, beats, lesson } from "./story";
 import * as W from "./week";
 import type { Choice, Colour, EndId, Line, Mood, Place, Room, State, Who } from "./week";
 
@@ -520,11 +520,11 @@ const theEnd = () => {
     const b = beats.find((b) => b.id === w.id) as Choice,
       /* the answers as they were on that day */
       at = W.again(beats, seed, moves, b.day)!,
-      o = textOf(b, w.pick, moves, seed),
-      rooms = b.clues.filter((c) => /^\d/.test(c)),
-      saw = rooms.some((c) => S.seen.includes(c));
+      then = whenAsked(b, moves, seed),
+      o = b.options(then).find((o) => o.id === w.pick)?.text ?? w.pick,
+      { how, t } = lesson(b, then);
     to = at.s.at < beats.length ? b.day : -1;
-    why = `<div class="why"><h3>${e.stars === 3 ? "What could have gone better" : "What cost you the most"}</h3><p><b>${DAYS[b.day]}:</b> ${esc(o)}</p><p><b>${!rooms.length ? "You could have known:" : saw ? "You had it in your notebook:" : "The clue you walked past:"}</b> ${esc(b.missed(S))}</p></div>`;
+    why = `<div class="why"><h3>${e.stars === 3 ? "What could have gone better" : "What cost you the most"}</h3><p><b>${DAYS[b.day]}:</b> ${esc(o)}</p><p><b>${{ told: "You could have known:", notebook: "You had it in your notebook:", missed: "The clue you walked past:" }[how]}</b> ${esc(t)}</p></div>`;
   }
   tall = true;
   size();
@@ -542,12 +542,13 @@ const theEnd = () => {
     for (let i = 0; i < 4; i++)
       bits.burst(50 + i * 90, -230, 14, ["#ffc928", "#e2483d", "#fff", "#7fc4f0"], 190, 240, 4, 1.6, 2);
 };
-const textOf = (b: Choice, id: string, moves: string[], seed: number) => {
+/** The week as it was when this was asked. */
+const whenAsked = (b: Choice, moves: string[], seed: number): W.State => {
   for (let n = moves.length; n >= 0; n--) {
     const r = W.again(beats, seed, moves.slice(0, n));
-    if (r && beats[r.s.at]?.id === b.id && !r.s.end) return b.options(r.s).find((o) => o.id === id)?.text ?? id;
+    if (r && beats[r.s.at]?.id === b.id && !r.s.end) return r.s;
   }
-  return id;
+  return S;
 };
 
 /* ---------- pages ---------- */

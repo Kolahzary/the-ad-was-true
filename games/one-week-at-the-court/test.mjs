@@ -1,6 +1,6 @@
 // Walks through every way a week can go, and checks that nothing in it is a guess.
 import * as W from "./src/week.ts";
-import { ENDS, LOOKS, beats as B } from "./src/story.ts";
+import { ENDS, LOOKS, ROOMS, beats as B, lesson } from "./src/story.ts";
 import { attentive, ends, over, wise } from "./walk.mjs";
 let bad = 0;
 const ok = (c, ...t) => {
@@ -166,6 +166,70 @@ for (let i = 0; i < 1500; i++) {
 }
 ok(W.again(B, 3, ["+", "cellar"]) === null, "a room that is not there");
 ok(W.move(B, W.begin(W.draw(1)), "gallery") === null, "a room before the time");
+
+/* ---------- the end card only says "you had it in your notebook" to somebody who could have known ---------- */
+{
+  const asked = (id, seen, more, extra) => {
+      const f = { ...facts[0], ...more };
+      return lesson(B[at(id)], { ...state(f, extra), seen });
+    },
+    colours = { loves: "yellow", hates: "red", sash: "blue" },
+    is = (l, how, ...words) => ok(l.how === how && words.every((w) => l.t.includes(w)), "the end card says", l, "not", how, words); // prettier-ignore
+  is(asked("coat", ["0.laundry", "0.kitchen"], colours), "missed", "The gallery, Monday", "yellow");
+  ok(!asked("coat", ["0.laundry"], colours).t.includes("red"), "the laundry was not walked past");
+  is(asked("coat", ["0.gallery"], colours), "notebook", "yellow");
+  ok(!asked("coat", ["0.gallery"], colours).t.includes("red"), "nobody was in the laundry");
+  is(asked("coat", ["0.kitchen"], colours), "missed", "gallery", "laundry");
+  is(asked("battle", ["1.gallery"], { proud: "hill", lost: "puddle" }), "missed", "The stables, Tuesday", "Goose Hill");
+  is(asked("battle", ["1.stables"], { proud: "hill", lost: "puddle" }), "notebook", "Goose Hill");
+  is(asked("seal", ["4.garden", "4.laundry"], { thief: "general" }), "notebook", "only buttons", "only jam");
+  is(asked("seal", ["4.garden", "4.kitchen"], { thief: "general" }), "missed", "The stables, Friday");
+  is(asked("seal", ["4.garden"], { thief: "magpie" }), "notebook", "crown");
+  is(asked("council", ["2.kitchen"]), "notebook", "400 candles");
+  is(asked("letter", ["1.laundry"], { letter: "test" }), "notebook", "The letter was hers");
+  is(asked("candle", ["5.stables"], { door: "roses" }, { flags: ["traitor"] }), "notebook", "rose gate");
+  is(asked("council", ["2.garden"]), "missed", "400 candles");
+  is(asked("kettle", []), "told");
+  /* somebody who looks into any two rooms, compares the notes with thousands of other weeks, and takes what is best on average */
+  const worlds = Array.from({ length: 600 }, (_, i) => W.draw(i * 104729 + 13)),
+    known = new Map(),
+    count = { weeks: 0, notebook: 0, missed: 0, told: 0 },
+    careful = (b, s) => {
+      if (b.kind === "rooms") return loose(b, s);
+      const mine = b.clues.filter((c) => LOOKS[c] && s.seen.includes(c)),
+        notes = mine.map((c) => LOOKS[c].note(s.f, s)),
+        here = b.options(s).map((o) => o.id),
+        /* the same notes and the same standing at court: the same answer */
+        k = JSON.stringify([b.id, notes, here, s.q, s.g, s.d, s.flags]);
+      if (!known.has(k)) {
+        const sum = Object.fromEntries(here.map((id) => [id, 0]));
+        for (const f of worlds)
+          if (mine.every((c, n) => LOOKS[c].note(f, s) === notes[n]))
+            for (const o of b.options({ ...s, f })) sum[o.id] += W.worth(o);
+        known.set(k, here.reduce((a, c) => (sum[c] > sum[a] ? c : a))); // prettier-ignore
+      }
+      return known.get(k);
+    };
+  for (let i = 0; i < 1000; i++) {
+    const { s, did } = play(i * 17 + 5, careful);
+    count.weeks++;
+    const w = W.worst(s);
+    if (!w) continue;
+    const b = B[at(w.id)];
+    let n = did.length;
+    while (B[W.again(B, i * 17 + 5, did.slice(0, n)).s.at] !== b) n--;
+    const then = W.again(B, i * 17 + 5, did.slice(0, n)).s,
+      l = lesson(b, then);
+    count[l.how]++;
+    ok(l.how !== "notebook", "careful, and still blamed", b.id, then.seen, l.t);
+    ok(l.t.length > 20 && l.t.length < 330, "a lesson of", l.t.length, l.t);
+    if (l.how === "missed")
+      for (const c of then.seen)
+        ok(!l.t.includes(`${ROOMS[c.slice(2)]}, ${["Mon", "Tues", "Wednes", "Thurs", "Fri", "Satur", "Sun"][+c[0]]}day.`), "was in", c, "and is told it was walked past"); // prettier-ignore
+  }
+  ok(count.missed > 300, "careful players hardly miss anything", count);
+  if (process.argv[2] === "lessons") console.log(count);
+}
 
 /* ---------- the words ---------- */
 ok(rooms.every((q) => LOOKS[q]) && Object.keys(LOOKS).every((q) => rooms.includes(q)), "rooms and looks don't match");
