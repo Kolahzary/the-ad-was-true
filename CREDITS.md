@@ -22,7 +22,7 @@ Changed in the copied files of Save the dog:
   subclass, and the ink in the pot can grow. Nothing in the copied levels plays differently.
 - The odds are our own count: 500 random lines per level (`games/save-the-dog/src/odds.json`), made with the project's recipe.
 
-Chapters 7 to 11 of Save the dog (`games/save-the-dog/levels/`), its wind, walking dogs, planks, honey, timed walls and later
+Chapters 7 to 31 of Save the dog (`games/save-the-dog/levels/`), its wind, walking dogs, planks, honey, timed walls and later
 ink (`src/rules.ts`) and its page of the day (`src/daily.ts`) are our own.
 
 `pnpm build` puts every licence text on the credits page (`credits.html`), also inside the app.

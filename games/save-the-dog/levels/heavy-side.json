@@ -1,0 +1,60 @@
+{
+  "id": "heavy-side",
+  "name": "The heavy side",
+  "hint": "It tips his way as soon as he sits down. Make a roof that also stands on a slope.",
+  "inkBudget": 455,
+  "stars": [372, 413],
+  "planks": [
+    {
+      "x": 201,
+      "y": 150,
+      "w": 290,
+      "limit": 28
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 140,
+      "y": 173
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [98, 162],
+          [100, 200],
+          [126, 222],
+          [230, 222],
+          [332, 222],
+          [338, 162]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

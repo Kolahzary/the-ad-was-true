@@ -1,0 +1,67 @@
+{
+  "id": "lean-to",
+  "name": "Lean-to",
+  "hint": "Half a roof is enough when the cliff is the other half.",
+  "inkBudget": 355,
+  "stars": [293, 325],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 262,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 262,
+      "y": 34,
+      "w": 140,
+      "h": 176,
+      "skin": "stone"
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 168,
+      "y": 74,
+      "w": 94,
+      "h": 128
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 228,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [146, 78],
+          [150, 190],
+          [170, 218],
+          [290, 222]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

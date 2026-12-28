@@ -1,0 +1,88 @@
+{
+  "id": "weather-vane",
+  "name": "Weather vane",
+  "hint": "It blows him nothing but trouble. Hook over the wall and hold on.",
+  "inkBudget": 290,
+  "stars": [236, 262],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 150,
+      "y": 34,
+      "w": 112,
+      "h": 66,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 150,
+      "y": 100,
+      "w": 14,
+      "h": 70,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 150,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 262,
+      "y": 34,
+      "w": 140,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 100,
+      "w": 402,
+      "h": 200,
+      "way": "right",
+      "push": 2600,
+      "bees": 80
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 204,
+      "y": 118
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [138, 130],
+          [140, 180],
+          [180, 190],
+          [226, 176],
+          [242, 140],
+          [244, 104]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

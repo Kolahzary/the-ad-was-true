@@ -1,0 +1,78 @@
+{
+  "id": "two-holes",
+  "name": "Two holes, one lid",
+  "hint": "The wall between them can carry the middle.",
+  "inkBudget": 320,
+  "stars": [264, 293],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 96,
+      "h": 96,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 96,
+      "y": 34,
+      "w": 210,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 193,
+      "y": 74,
+      "w": 16,
+      "h": 56,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 306,
+      "y": 34,
+      "w": 96,
+      "h": 96,
+      "skin": "grass"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 146,
+      "y": 92
+    },
+    {
+      "id": "pup",
+      "x": 256,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [82, 136],
+          [322, 136]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

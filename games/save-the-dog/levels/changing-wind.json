@@ -1,0 +1,90 @@
+{
+  "id": "changing-wind",
+  "name": "Changing wind",
+  "hint": "It blows, it stops, it blows again. Hang one leg over the wall.",
+  "inkBudget": 300,
+  "stars": [247, 273],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 150,
+      "y": 34,
+      "w": 96,
+      "h": 60,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 150,
+      "y": 94,
+      "w": 12,
+      "h": 56,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 150,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 246,
+      "y": 34,
+      "w": 156,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 94,
+      "w": 402,
+      "h": 180,
+      "way": "right",
+      "push": 2300,
+      "on": 1.8,
+      "off": 1.8,
+      "bees": 60
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 202,
+      "y": 112
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [138, 110],
+          [140, 164],
+          [166, 182],
+          [206, 184],
+          [230, 166],
+          [238, 98]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

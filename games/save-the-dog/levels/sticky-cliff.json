@@ -1,0 +1,77 @@
+{
+  "id": "sticky-cliff",
+  "name": "Sticky cliff",
+  "hint": "Nothing to stand on, but the cliff is covered in honey.",
+  "inkBudget": 255,
+  "stars": [208, 231],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 120,
+      "h": 250,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 166,
+      "y": 34,
+      "w": 50,
+      "h": 76,
+      "skin": "stone"
+    }
+  ],
+  "honey": [
+    {
+      "x": 120,
+      "y": 180,
+      "w": 14,
+      "h": 80
+    }
+  ],
+  "killers": [
+    {
+      "x": 120,
+      "y": 34,
+      "w": 46,
+      "h": 44,
+      "kind": "water"
+    },
+    {
+      "x": 216,
+      "y": 34,
+      "w": 186,
+      "h": 44,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 190,
+      "y": 128
+    }
+  ],
+  "hives": [
+    {
+      "x": 300,
+      "y": 660,
+      "count": 12,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [142, 220],
+          [190, 214],
+          [226, 184],
+          [230, 90]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "id": "gusty-swing",
+  "name": "Swing in the wind",
+  "hint": "The wind pushes your ink, and the ink pushes the swing. Drop it from above the fence.",
+  "inkBudget": 255,
+  "stars": [207, 230],
+  "planks": [
+    {
+      "x": 201,
+      "y": 160,
+      "w": 150,
+      "ropes": 330
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 60,
+      "kind": "water"
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 130,
+      "y": 165,
+      "w": 142,
+      "h": 90
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 255,
+      "w": 402,
+      "h": 90,
+      "way": "right",
+      "push": 600
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 183
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [142, 262],
+          [142, 288],
+          [148, 310],
+          [164, 326],
+          [186, 332],
+          [208, 326],
+          [224, 310],
+          [230, 288],
+          [230, 262]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

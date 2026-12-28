@@ -462,8 +462,49 @@
         font-size: 15px;
         color: #6a4a1c;
       }
+      #chapters {
+        margin-top: 22px;
+      }
       section {
-        margin-top: 28px;
+        margin-top: 8px;
+      }
+      #chapters details {
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.09);
+      }
+      #chapters details[open] {
+        padding-bottom: 12px;
+        margin: 14px 0;
+      }
+      #chapters details > :not(summary) {
+        margin-inline: 12px;
+      }
+      #chapters summary {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 50px;
+        padding: 4px 14px;
+        cursor: pointer;
+        list-style: none;
+      }
+      #chapters summary::-webkit-details-marker {
+        display: none;
+      }
+      #chapters summary h2 {
+        flex: 1;
+      }
+      #chapters summary span {
+        white-space: nowrap;
+        font-weight: 800;
+        color: var(--gold);
+      }
+      #chapters .shut summary {
+        color: #a5d3d7;
+      }
+      #chapters .shut summary span {
+        color: inherit;
+        font-weight: 400;
       }
       section h2 {
         font-size: 23px;

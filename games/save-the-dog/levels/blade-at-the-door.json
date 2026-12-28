@@ -1,0 +1,73 @@
+{
+  "id": "blade-at-the-door",
+  "name": "Blade at the door",
+  "hint": "The door is open, and a blade waits outside. Shut it from inside.",
+  "inkBudget": 145,
+  "stars": [118, 131],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 150,
+      "y": 150,
+      "w": 140,
+      "h": 16,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 276,
+      "y": 74,
+      "w": 14,
+      "h": 76,
+      "skin": "stone"
+    }
+  ],
+  "saws": [
+    {
+      "x": 124,
+      "y": 100,
+      "r": 24
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 240,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [208, 79],
+          [166, 79],
+          [166, 144]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

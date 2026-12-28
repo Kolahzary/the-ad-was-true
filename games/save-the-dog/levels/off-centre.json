@@ -1,0 +1,67 @@
+{
+  "id": "off-centre",
+  "name": "Off centre",
+  "hint": "The peg is not in the middle, so the long side goes down. One roof for two, built for the slope.",
+  "inkBudget": 325,
+  "stars": [268, 297],
+  "planks": [
+    {
+      "x": 180,
+      "y": 150,
+      "w": 290,
+      "pivot": 60,
+      "limit": 26
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 180,
+      "y": 173
+    },
+    {
+      "id": "pup",
+      "x": 270,
+      "y": 173
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [136, 162],
+          [138, 192],
+          [160, 208],
+          [224, 216],
+          [288, 208],
+          [310, 192],
+          [312, 162]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

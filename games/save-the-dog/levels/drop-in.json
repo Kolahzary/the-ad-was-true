@@ -1,0 +1,91 @@
+{
+  "id": "drop-in",
+  "name": "Dropping in",
+  "hint": "The floor goes, and he falls into the room below. Close its window first.",
+  "inkBudget": 180,
+  "stars": [146, 162],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 120,
+      "y": 74,
+      "w": 14,
+      "h": 170,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 268,
+      "y": 74,
+      "w": 14,
+      "h": 46,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 134,
+      "y": 230,
+      "w": 148,
+      "h": 14,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 268,
+      "y": 148,
+      "w": 14,
+      "h": 82,
+      "skin": "stone"
+    }
+  ],
+  "gates": [
+    {
+      "x": 134,
+      "y": 160,
+      "w": 134,
+      "h": 12,
+      "at": 4
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 190,
+      "y": 190
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 5,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 5,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [198, 80],
+          [258, 80],
+          [258, 153]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

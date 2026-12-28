@@ -1,0 +1,75 @@
+{
+  "id": "the-shaft",
+  "name": "The shaft",
+  "hint": "They live under the ground. Put a lid on their way out.",
+  "inkBudget": 150,
+  "stars": [123, 137],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 66,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 106,
+      "y": 34,
+      "w": 60,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 278,
+      "y": 34,
+      "w": 36,
+      "h": 66,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 166,
+      "y": 34,
+      "w": 112,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 314,
+      "y": 34,
+      "w": 88,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 296,
+      "y": 118
+    }
+  ],
+  "hives": [
+    {
+      "x": 86,
+      "y": 46,
+      "count": 6,
+      "delay": 1.5
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [30, 80],
+          [142, 80]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

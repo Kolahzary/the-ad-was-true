@@ -1,0 +1,115 @@
+{
+  "id": "cork",
+  "name": "Cork",
+  "hint": "The boulder fits the hole in the roof. Build the road for it.",
+  "inkBudget": 225,
+  "stars": [184, 205],
+  "pinnedInk": true,
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 120,
+      "y": 150,
+      "w": 70,
+      "h": 14,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 222,
+      "y": 150,
+      "w": 70,
+      "h": 14,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 120,
+      "y": 74,
+      "w": 14,
+      "h": 76,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 278,
+      "y": 74,
+      "w": 14,
+      "h": 76,
+      "skin": "stone"
+    },
+    {
+      "type": "chain",
+      "points": [
+        [0, 330],
+        [70, 290]
+      ],
+      "skin": "stone"
+    }
+  ],
+  "props": [
+    {
+      "id": "boulder",
+      "shape": "ball",
+      "x": 16,
+      "y": 344,
+      "r": 20,
+      "density": 2
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 134,
+      "y": 74,
+      "w": 144,
+      "h": 112
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 160,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 3
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 3
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [78, 276],
+          [170, 200]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [238, 192],
+          [244, 240]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

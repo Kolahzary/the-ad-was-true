@@ -1,0 +1,85 @@
+{
+  "id": "bowling",
+  "name": "Bowling",
+  "hint": "It rolls in from the left and shoves the roof off the edge. Hang one leg over that side.",
+  "inkBudget": 265,
+  "stars": [215, 239],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 164,
+      "y": 34,
+      "w": 70,
+      "h": 86,
+      "skin": "stone"
+    },
+    {
+      "type": "chain",
+      "points": [
+        [0, 380],
+        [116, 190]
+      ],
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 164,
+      "h": 26,
+      "kind": "lava"
+    },
+    {
+      "x": 234,
+      "y": 34,
+      "w": 168,
+      "h": 26,
+      "kind": "lava"
+    }
+  ],
+  "rocks": [
+    {
+      "x": 22,
+      "y": 386,
+      "r": 30,
+      "at": 2
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 202,
+      "y": 138
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [152, 90],
+          [154, 150],
+          [172, 176],
+          [202, 184],
+          [226, 168],
+          [230, 124]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

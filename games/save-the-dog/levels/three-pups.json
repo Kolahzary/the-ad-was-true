@@ -1,0 +1,82 @@
+{
+  "id": "three-pups",
+  "name": "Three in a row",
+  "hint": "Three pups and one line.",
+  "inkBudget": 390,
+  "stars": [322, 358],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 86,
+      "y": 34,
+      "w": 230,
+      "h": 40,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 86,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 316,
+      "y": 34,
+      "w": 86,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 146,
+      "y": 92
+    },
+    {
+      "id": "pup",
+      "x": 201,
+      "y": 92
+    },
+    {
+      "id": "puppy",
+      "x": 256,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 7,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 7,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [105, 78],
+          [105, 99],
+          [117, 131],
+          [153, 154],
+          [201, 162],
+          [249, 154],
+          [285, 131],
+          [297, 99],
+          [297, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

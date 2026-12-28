@@ -1,0 +1,79 @@
+{
+  "id": "both-walls",
+  "name": "Both walls",
+  "hint": "First the left one, then the right one. One roof for both.",
+  "inkBudget": 255,
+  "stars": [211, 234],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    }
+  ],
+  "gates": [
+    {
+      "x": 140,
+      "y": 74,
+      "w": 12,
+      "h": 90,
+      "at": 2
+    },
+    {
+      "x": 250,
+      "y": 74,
+      "w": 12,
+      "h": 90,
+      "at": 5
+    },
+    {
+      "x": 140,
+      "y": 164,
+      "w": 122,
+      "h": 12,
+      "at": 6.5
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [159, 78],
+          [159, 108],
+          [164, 129],
+          [180, 145],
+          [201, 150],
+          [222, 145],
+          [238, 129],
+          [243, 108],
+          [243, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

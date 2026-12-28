@@ -1,0 +1,89 @@
+{
+  "id": "lid-and-rock",
+  "name": "Heavy lid",
+  "hint": "He is in a hole with a boulder over it. The lid has to carry both.",
+  "inkBudget": 270,
+  "stars": [222, 246],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 120,
+      "h": 116,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 178,
+      "y": 34,
+      "w": 46,
+      "h": 50,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 282,
+      "y": 34,
+      "w": 120,
+      "h": 116,
+      "skin": "grass"
+    }
+  ],
+  "killers": [
+    {
+      "x": 120,
+      "y": 34,
+      "w": 58,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 224,
+      "y": 34,
+      "w": 58,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "rocks": [
+    {
+      "x": 201,
+      "y": 430,
+      "r": 30,
+      "at": 3
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 102
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [100, 156],
+          [302, 156]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

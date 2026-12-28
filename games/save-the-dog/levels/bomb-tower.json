@@ -1,0 +1,110 @@
+{
+  "id": "bomb-tower",
+  "name": "High explosive",
+  "hint": "The bomb sits in the attic. Put a floor under it, over his head.",
+  "inkBudget": 325,
+  "stars": [266, 295],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 181,
+      "y": 34,
+      "w": 40,
+      "h": 40,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 100,
+      "y": 34,
+      "w": 14,
+      "h": 116,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 288,
+      "y": 34,
+      "w": 14,
+      "h": 116,
+      "skin": "stone"
+    },
+    {
+      "type": "chain",
+      "points": [
+        [96, 260],
+        [190, 236]
+      ],
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 100,
+      "h": 26,
+      "kind": "lava"
+    },
+    {
+      "x": 114,
+      "y": 34,
+      "w": 67,
+      "h": 26,
+      "kind": "lava"
+    },
+    {
+      "x": 221,
+      "y": 34,
+      "w": 67,
+      "h": 26,
+      "kind": "lava"
+    },
+    {
+      "x": 302,
+      "y": 34,
+      "w": 100,
+      "h": 26,
+      "kind": "lava"
+    }
+  ],
+  "bombs": [
+    {
+      "x": 110,
+      "y": 272,
+      "at": 5
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [80, 156],
+          [322, 156]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

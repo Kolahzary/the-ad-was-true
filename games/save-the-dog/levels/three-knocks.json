@@ -1,0 +1,92 @@
+{
+  "id": "three-knocks",
+  "name": "Three knocks",
+  "hint": "Left, right, then the middle. There is not much ground to stand on.",
+  "inkBudget": 205,
+  "stars": [167, 185],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 163,
+      "y": 34,
+      "w": 76,
+      "h": 40,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 163,
+      "h": 26,
+      "kind": "lava"
+    },
+    {
+      "x": 239,
+      "y": 34,
+      "w": 163,
+      "h": 26,
+      "kind": "lava"
+    }
+  ],
+  "rocks": [
+    {
+      "x": 160,
+      "y": 440,
+      "r": 24,
+      "at": 2
+    },
+    {
+      "x": 242,
+      "y": 440,
+      "r": 24,
+      "at": 4
+    },
+    {
+      "x": 201,
+      "y": 440,
+      "r": 28,
+      "at": 6
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 5,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 5,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [169, 78],
+          [169, 104],
+          [173, 120],
+          [185, 132],
+          [201, 136],
+          [217, 132],
+          [229, 120],
+          [233, 104],
+          [233, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

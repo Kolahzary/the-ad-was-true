@@ -1,0 +1,71 @@
+{
+  "id": "three-on-a-plank",
+  "name": "Three on a plank",
+  "hint": "Left, right and middle. As long as nobody moves, it stays level.",
+  "inkBudget": 505,
+  "stars": [414, 459],
+  "planks": [
+    {
+      "x": 201,
+      "y": 150,
+      "w": 340,
+      "limit": 24
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "kind": "lava"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 173
+    },
+    {
+      "id": "pup",
+      "x": 101,
+      "y": 173
+    },
+    {
+      "id": "puppy",
+      "x": 301,
+      "y": 173
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [48, 162],
+          [50, 190],
+          [80, 214],
+          [201, 226],
+          [322, 214],
+          [352, 190],
+          [354, 162]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

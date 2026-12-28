@@ -1,0 +1,89 @@
+{
+  "id": "three-rooms",
+  "name": "Room by room",
+  "hint": "The walls go one after the other, and the bees are always one room closer.",
+  "inkBudget": 145,
+  "stars": [120, 133],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 50,
+      "y": 150,
+      "w": 300,
+      "h": 16,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 336,
+      "y": 74,
+      "w": 14,
+      "h": 76,
+      "skin": "stone"
+    }
+  ],
+  "gates": [
+    {
+      "x": 50,
+      "y": 74,
+      "w": 12,
+      "h": 76,
+      "at": 2
+    },
+    {
+      "x": 130,
+      "y": 74,
+      "w": 12,
+      "h": 76,
+      "at": 4
+    },
+    {
+      "x": 210,
+      "y": 74,
+      "w": 12,
+      "h": 76,
+      "at": 6
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 306,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [280, 79],
+          [236, 79],
+          [236, 144]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

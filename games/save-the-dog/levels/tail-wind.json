@@ -1,0 +1,109 @@
+{
+  "id": "tail-wind",
+  "name": "Two bridges, one breeze",
+  "hint": "Two gaps on his way home, and a breeze that comes and goes.",
+  "inkBudget": 310,
+  "stars": [255, 283],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 110,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 166,
+      "y": 34,
+      "w": 70,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 292,
+      "y": 34,
+      "w": 110,
+      "h": 40,
+      "skin": "grass"
+    }
+  ],
+  "killers": [
+    {
+      "x": 110,
+      "y": 34,
+      "w": 56,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 236,
+      "y": 34,
+      "w": 56,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 84,
+      "w": 402,
+      "h": 90,
+      "way": "left",
+      "push": 1700,
+      "on": 1,
+      "off": 2.4,
+      "bees": 300
+    }
+  ],
+  "homes": [
+    {
+      "x": 352,
+      "y": 74
+    }
+  ],
+  "beeDelay": 4,
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 40,
+      "y": 92,
+      "walk": 1
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 5,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 5,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [80, 79],
+          [196, 79]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [206, 79],
+          [322, 79]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "id": "here-it-comes",
+  "name": "Here it comes",
+  "hint": "It rolls up to his door. Shut it, and put a foot on the door.",
+  "inkBudget": 135,
+  "stars": [109, 121],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "chain",
+      "points": [
+        [0, 230],
+        [90, 110]
+      ],
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 150,
+      "y": 144,
+      "w": 130,
+      "h": 16,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 266,
+      "y": 74,
+      "w": 14,
+      "h": 70,
+      "skin": "stone"
+    }
+  ],
+  "bombs": [
+    {
+      "x": 18,
+      "y": 228,
+      "at": 4
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 236,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [204, 79],
+          [164, 79],
+          [164, 138]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

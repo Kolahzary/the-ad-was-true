@@ -1,0 +1,76 @@
+{
+  "id": "noisy-neighbours",
+  "name": "Noisy neighbours",
+  "hint": "They live next door, and the wall does not reach the floor.",
+  "inkBudget": 145,
+  "stars": [120, 133],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 70,
+      "y": 74,
+      "w": 14,
+      "h": 120,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 318,
+      "y": 74,
+      "w": 14,
+      "h": 120,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 70,
+      "y": 194,
+      "w": 262,
+      "h": 14,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 192,
+      "y": 122,
+      "w": 14,
+      "h": 72,
+      "skin": "stone"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 268,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 120,
+      "y": 150,
+      "count": 10,
+      "delay": 2
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [146, 79],
+          [184, 79],
+          [184, 150]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "id": "round-trip",
+  "name": "There and back",
+  "hint": "The upper wind takes it left, the lower one brings it back.",
+  "inkBudget": 245,
+  "stars": [200, 222],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 146,
+      "y": 34,
+      "w": 110,
+      "h": 40,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 146,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 256,
+      "y": 34,
+      "w": 146,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 110,
+      "y": 74,
+      "w": 182,
+      "h": 146
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 300,
+      "w": 402,
+      "h": 90,
+      "way": "left",
+      "push": 300
+    },
+    {
+      "x": 0,
+      "y": 210,
+      "w": 402,
+      "h": 90,
+      "way": "right",
+      "push": 300
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [176, 310],
+          [176, 342],
+          [181, 361],
+          [195, 375],
+          [214, 380],
+          [233, 375],
+          [247, 361],
+          [252, 342],
+          [252, 310]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

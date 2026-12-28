@@ -1,0 +1,140 @@
+{
+  "id": "family-photo",
+  "name": "Family photo",
+  "hint": "Three pups on three stones. Nobody moves.",
+  "inkBudget": 630,
+  "stars": [521, 578],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 76,
+      "y": 34,
+      "w": 44,
+      "h": 66,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 180,
+      "y": 34,
+      "w": 44,
+      "h": 96,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 284,
+      "y": 34,
+      "w": 44,
+      "h": 66,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 30,
+      "y": 34,
+      "w": 20,
+      "h": 46,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 352,
+      "y": 34,
+      "w": 20,
+      "h": 46,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 30,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 50,
+      "y": 34,
+      "w": 26,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 120,
+      "y": 34,
+      "w": 60,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 224,
+      "y": 34,
+      "w": 60,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 328,
+      "y": 34,
+      "w": 24,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 372,
+      "y": 34,
+      "w": 30,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 202,
+      "y": 148
+    },
+    {
+      "id": "pup",
+      "x": 98,
+      "y": 118
+    },
+    {
+      "id": "puppy",
+      "x": 306,
+      "y": 118
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [40, 84],
+          [42, 150],
+          [80, 180],
+          [202, 196],
+          [324, 180],
+          [360, 150],
+          [362, 84]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

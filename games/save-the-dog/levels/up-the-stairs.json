@@ -1,0 +1,96 @@
+{
+  "id": "up-the-stairs",
+  "name": "Up the stairs",
+  "hint": "Two steps with water in front of each. Both are too high for him.",
+  "inkBudget": 290,
+  "stars": [239, 266],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 110,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 152,
+      "y": 34,
+      "w": 66,
+      "h": 96,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 260,
+      "y": 34,
+      "w": 142,
+      "h": 152,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 110,
+      "y": 34,
+      "w": 42,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 218,
+      "y": 34,
+      "w": 42,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "homes": [
+    {
+      "x": 362,
+      "y": 186
+    }
+  ],
+  "beeDelay": 6,
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 30,
+      "y": 92,
+      "walk": 1
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [77, 81],
+          [168, 141]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [185, 138],
+          [275, 199]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

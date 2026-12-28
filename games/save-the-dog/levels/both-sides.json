@@ -1,0 +1,68 @@
+{
+  "id": "both-sides",
+  "name": "One on each side",
+  "hint": "The left one first, then the right one. There is just room for a leg on each side of him.",
+  "inkBudget": 215,
+  "stars": [177, 197],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    }
+  ],
+  "bombs": [
+    {
+      "x": 148,
+      "y": 86,
+      "at": 3
+    },
+    {
+      "x": 254,
+      "y": 86,
+      "at": 5
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [171, 78],
+          [171, 112],
+          [175, 127],
+          [186, 138],
+          [201, 142],
+          [216, 138],
+          [227, 127],
+          [231, 112],
+          [231, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

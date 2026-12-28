@@ -1,0 +1,117 @@
+{
+  "id": "two-by-two",
+  "name": "One at a time",
+  "hint": "One of them needs a roof now. The other has a door that holds for a while.",
+  "inkBudget": 370,
+  "stars": [303, 337],
+  "later": [
+    {
+      "ink": 135,
+      "at": 1.5
+    }
+  ],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 170,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 232,
+      "y": 34,
+      "w": 170,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 250,
+      "y": 150,
+      "w": 122,
+      "h": 14,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 360,
+      "y": 74,
+      "w": 12,
+      "h": 76,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 170,
+      "y": 34,
+      "w": 62,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "gates": [
+    {
+      "x": 250,
+      "y": 74,
+      "w": 12,
+      "h": 76,
+      "at": 6
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 90,
+      "y": 92
+    },
+    {
+      "id": "pup",
+      "x": 332,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [50, 78],
+          [50, 104],
+          [55, 124],
+          [70, 139],
+          [90, 144],
+          [110, 139],
+          [125, 124],
+          [130, 104],
+          [130, 78]
+        ]
+      },
+      {
+        "delay": 4,
+        "points": [
+          [308, 79],
+          [274, 79],
+          [274, 144]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

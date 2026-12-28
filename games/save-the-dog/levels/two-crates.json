@@ -1,0 +1,117 @@
+{
+  "id": "two-crates",
+  "name": "Between two crates",
+  "hint": "Two heavy crates in the water and nothing else. Lay something across.",
+  "inkBudget": 465,
+  "stars": [384, 426],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 181,
+      "y": 34,
+      "w": 40,
+      "h": 50,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 70,
+      "y": 34,
+      "w": 40,
+      "h": 36,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 292,
+      "y": 34,
+      "w": 40,
+      "h": 36,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 70,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 110,
+      "y": 34,
+      "w": 71,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 221,
+      "y": 34,
+      "w": 71,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 332,
+      "y": 34,
+      "w": 70,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "props": [
+    {
+      "id": "left",
+      "shape": "box",
+      "x": 90,
+      "y": 100,
+      "w": 40,
+      "h": 60,
+      "density": 5
+    },
+    {
+      "id": "right",
+      "shape": "box",
+      "x": 312,
+      "y": 108,
+      "w": 40,
+      "h": 76,
+      "density": 5
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 102
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [60, 106],
+          [62, 140],
+          [340, 160],
+          [344, 124]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

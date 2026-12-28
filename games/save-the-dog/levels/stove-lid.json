@@ -1,0 +1,89 @@
+{
+  "id": "stove-lid",
+  "name": "Stove lid",
+  "hint": "There is a flame on the edge of his hole. The lid has to jump over it.",
+  "inkBudget": 385,
+  "stars": [317, 351],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 120,
+      "h": 96,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 182,
+      "y": 34,
+      "w": 38,
+      "h": 50,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 282,
+      "y": 34,
+      "w": 120,
+      "h": 96,
+      "skin": "grass"
+    }
+  ],
+  "killers": [
+    {
+      "x": 120,
+      "y": 34,
+      "w": 62,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 220,
+      "y": 34,
+      "w": 62,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fires": [
+    {
+      "x": 104,
+      "y": 130
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 102
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [68, 136],
+          [70, 180],
+          [130, 182],
+          [308, 136]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

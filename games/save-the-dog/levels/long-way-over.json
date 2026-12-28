@@ -1,0 +1,67 @@
+{
+  "id": "long-way-over",
+  "name": "The long way over",
+  "hint": "A blade right next to him. Start on the cliff and go over it.",
+  "inkBudget": 335,
+  "stars": [275, 305],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 262,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 262,
+      "y": 34,
+      "w": 140,
+      "h": 130,
+      "skin": "stone"
+    }
+  ],
+  "saws": [
+    {
+      "x": 160,
+      "y": 92,
+      "r": 20
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 222,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [290, 170],
+          [200, 176],
+          [130, 160],
+          [108, 120],
+          [104, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

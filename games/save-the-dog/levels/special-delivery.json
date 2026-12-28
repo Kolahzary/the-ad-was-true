@@ -1,0 +1,79 @@
+{
+  "id": "special-delivery",
+  "name": "Special delivery",
+  "hint": "Wind and ice work for you today. Send him a door.",
+  "inkBudget": 130,
+  "stars": [103, 115],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "ice"
+    },
+    {
+      "type": "rect",
+      "x": 60,
+      "y": 150,
+      "w": 140,
+      "h": 16,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 60,
+      "y": 74,
+      "w": 14,
+      "h": 76,
+      "skin": "stone"
+    }
+  ],
+  "fans": [
+    {
+      "x": 200,
+      "y": 74,
+      "w": 202,
+      "h": 76,
+      "way": "left",
+      "push": 1400,
+      "bees": 40
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 0,
+      "y": 74,
+      "w": 250,
+      "h": 260
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 110,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 342,
+      "y": 660,
+      "count": 10,
+      "delay": 3
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [270, 80],
+          [300, 80],
+          [300, 144]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

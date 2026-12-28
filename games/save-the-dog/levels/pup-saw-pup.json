@@ -1,0 +1,84 @@
+{
+  "id": "pup-saw-pup",
+  "name": "One in the middle",
+  "hint": "A blade between two pups. One roof, well above it.",
+  "inkBudget": 430,
+  "stars": [355, 394],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 70,
+      "y": 34,
+      "w": 262,
+      "h": 40,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 70,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 332,
+      "y": 34,
+      "w": 70,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "saws": [
+    {
+      "x": 201,
+      "y": 92,
+      "r": 26
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 126,
+      "y": 92
+    },
+    {
+      "id": "pup",
+      "x": 276,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [89, 78],
+          [89, 100],
+          [104, 132],
+          [145, 156],
+          [201, 164],
+          [257, 156],
+          [298, 132],
+          [313, 100],
+          [313, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

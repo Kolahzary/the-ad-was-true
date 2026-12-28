@@ -1,0 +1,108 @@
+{
+  "id": "downdraft",
+  "name": "Downdraft",
+  "hint": "The air presses everything down. Two posts can carry a line, and hooks keep it there.",
+  "inkBudget": 385,
+  "stars": [318, 353],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 182,
+      "y": 34,
+      "w": 40,
+      "h": 50,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 104,
+      "y": 34,
+      "w": 14,
+      "h": 116,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 284,
+      "y": 34,
+      "w": 14,
+      "h": 156,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 104,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 118,
+      "y": 34,
+      "w": 64,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 222,
+      "y": 34,
+      "w": 62,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 298,
+      "y": 34,
+      "w": 104,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fans": [
+    {
+      "x": 90,
+      "y": 84,
+      "w": 222,
+      "h": 400,
+      "way": "down",
+      "push": 2600,
+      "bees": 60
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 202,
+      "y": 102
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [92, 124],
+          [96, 160],
+          [306, 204],
+          [310, 166]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

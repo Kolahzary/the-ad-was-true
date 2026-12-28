@@ -1,0 +1,124 @@
+{
+  "id": "clockwork",
+  "name": "Clockwork",
+  "hint": "Wait for the lull, then hang the lid. The honey does the rest.",
+  "inkBudget": 285,
+  "stars": [235, 261],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 130,
+      "h": 116,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 181,
+      "y": 34,
+      "w": 40,
+      "h": 50,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 272,
+      "y": 34,
+      "w": 130,
+      "h": 116,
+      "skin": "grass"
+    }
+  ],
+  "honey": [
+    {
+      "x": 112,
+      "y": 150,
+      "w": 18,
+      "h": 12
+    },
+    {
+      "x": 272,
+      "y": 150,
+      "w": 18,
+      "h": 12
+    }
+  ],
+  "killers": [
+    {
+      "x": 130,
+      "y": 34,
+      "w": 51,
+      "h": 26,
+      "kind": "lava"
+    },
+    {
+      "x": 221,
+      "y": 34,
+      "w": 51,
+      "h": 26,
+      "kind": "lava"
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 130,
+      "y": 84,
+      "w": 142,
+      "h": 66
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 150,
+      "w": 402,
+      "h": 140,
+      "way": "right",
+      "push": 5200,
+      "on": 1.8,
+      "off": 2.4,
+      "bees": 80
+    }
+  ],
+  "beeDelay": 3,
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 102
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [30, 560],
+          [42, 560]
+        ]
+      },
+      {
+        "delay": 2.3,
+        "points": [
+          [100, 172],
+          [302, 172]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

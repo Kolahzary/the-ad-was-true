@@ -1,0 +1,84 @@
+{
+  "id": "boil-over",
+  "name": "Boiling over",
+  "hint": "A flame on the left, a boulder from above, and lava around it all.",
+  "inkBudget": 295,
+  "stars": [240, 266],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 120,
+      "y": 34,
+      "w": 162,
+      "h": 40,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 120,
+      "h": 26,
+      "kind": "lava"
+    },
+    {
+      "x": 282,
+      "y": 34,
+      "w": 120,
+      "h": 26,
+      "kind": "lava"
+    }
+  ],
+  "fires": [
+    {
+      "x": 158,
+      "y": 74
+    }
+  ],
+  "rocks": [
+    {
+      "x": 214,
+      "y": 440,
+      "r": 22,
+      "at": 3
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 212,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [132, 78],
+          [134, 112],
+          [156, 134],
+          [200, 146],
+          [242, 134],
+          [262, 112],
+          [264, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

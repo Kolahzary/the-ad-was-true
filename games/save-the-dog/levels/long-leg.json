@@ -1,0 +1,78 @@
+{
+  "id": "long-leg",
+  "name": "One long leg",
+  "hint": "One foot beside him, the other far below on the other bank.",
+  "inkBudget": 385,
+  "stars": [318, 352],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 136,
+      "y": 34,
+      "w": 68,
+      "h": 116,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 306,
+      "y": 34,
+      "w": 96,
+      "h": 40,
+      "skin": "grass"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 136,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 204,
+      "y": 34,
+      "w": 102,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 182,
+      "y": 168
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [146, 154],
+          [148, 186],
+          [166, 206],
+          [204, 210],
+          [262, 184],
+          [312, 136],
+          [322, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

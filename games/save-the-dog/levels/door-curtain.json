@@ -1,0 +1,78 @@
+{
+  "id": "door-curtain",
+  "name": "Door curtain",
+  "hint": "Two doors, two drops of honey, two lines straight down.",
+  "inkBudget": 130,
+  "stars": [106, 117],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 110,
+      "y": 150,
+      "w": 182,
+      "h": 16,
+      "skin": "stone"
+    }
+  ],
+  "honey": [
+    {
+      "x": 112,
+      "y": 134,
+      "w": 30,
+      "h": 16
+    },
+    {
+      "x": 260,
+      "y": 134,
+      "w": 30,
+      "h": 16
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [126, 128],
+          [126, 80]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [276, 128],
+          [276, 80]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

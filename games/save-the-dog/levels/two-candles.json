@@ -1,0 +1,66 @@
+{
+  "id": "two-candles",
+  "name": "Two candles",
+  "hint": "A flame on each side of him. Go around both.",
+  "inkBudget": 365,
+  "stars": [299, 331],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    }
+  ],
+  "fires": [
+    {
+      "x": 152,
+      "y": 74
+    },
+    {
+      "x": 250,
+      "y": 74
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [123, 78],
+          [123, 101],
+          [133, 134],
+          [162, 159],
+          [201, 168],
+          [240, 159],
+          [269, 134],
+          [279, 101],
+          [279, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

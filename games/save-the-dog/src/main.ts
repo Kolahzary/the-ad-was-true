@@ -1021,7 +1021,7 @@ const menu = () => {
   hinted = false;
   for (const s of ["hud", "card", "ad"]) show(s, false);
   show("menu", true);
-  list.paint();
+  list.paint(from);
   const n = dayNumber(),
     d = save.day,
     run = d && d.n >= n - 1 ? d.run : 0,

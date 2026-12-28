@@ -1,0 +1,123 @@
+{
+  "id": "marble-run",
+  "name": "Marble run",
+  "hint": "The boulder is the lid. Give it a road to the hole.",
+  "inkBudget": 300,
+  "stars": [248, 275],
+  "pinnedInk": true,
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 250,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 250,
+      "y": 34,
+      "w": 152,
+      "h": 40,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 256,
+      "y": 74,
+      "w": 16,
+      "h": 110,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 340,
+      "y": 74,
+      "w": 16,
+      "h": 110,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 272,
+      "y": 170,
+      "w": 22,
+      "h": 14,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 318,
+      "y": 170,
+      "w": 22,
+      "h": 14,
+      "skin": "stone"
+    },
+    {
+      "type": "chain",
+      "points": [
+        [10, 360],
+        [90, 320]
+      ],
+      "skin": "stone"
+    }
+  ],
+  "props": [
+    {
+      "id": "boulder",
+      "shape": "ball",
+      "x": 26,
+      "y": 372,
+      "r": 18,
+      "density": 2
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 210,
+      "y": 74,
+      "w": 192,
+      "h": 140
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 306,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 2.6
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 2.6
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [100, 300],
+          [270, 226]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [334, 222],
+          [334, 262]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "id": "three-shafts",
+  "name": "Three ways out",
+  "hint": "One line can be three lids.",
+  "inkBudget": 320,
+  "stars": [262, 290],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 40,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 76,
+      "y": 34,
+      "w": 44,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 156,
+      "y": 34,
+      "w": 44,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 236,
+      "y": 34,
+      "w": 30,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 312,
+      "y": 34,
+      "w": 44,
+      "h": 76,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 266,
+      "y": 34,
+      "w": 46,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 356,
+      "y": 34,
+      "w": 46,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 334,
+      "y": 128
+    }
+  ],
+  "hives": [
+    {
+      "x": 58,
+      "y": 46,
+      "count": 4,
+      "delay": 1.5
+    },
+    {
+      "x": 138,
+      "y": 46,
+      "count": 4,
+      "delay": 1.8
+    },
+    {
+      "x": 218,
+      "y": 46,
+      "count": 4,
+      "delay": 2.1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [18, 80],
+          [256, 80]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

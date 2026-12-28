@@ -1,0 +1,80 @@
+{
+  "id": "ice-storm",
+  "name": "Ice storm",
+  "hint": "Ice below, wind from the left, and an edge on the right.",
+  "inkBudget": 290,
+  "stars": [239, 265],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 150,
+      "y": 34,
+      "w": 104,
+      "h": 86,
+      "skin": "ice"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 150,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 254,
+      "y": 34,
+      "w": 148,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 120,
+      "w": 402,
+      "h": 160,
+      "way": "right",
+      "push": 1600,
+      "bees": 60
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 202,
+      "y": 138
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [138, 92],
+          [140, 150],
+          [164, 180],
+          [206, 186],
+          [232, 172],
+          [242, 124]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

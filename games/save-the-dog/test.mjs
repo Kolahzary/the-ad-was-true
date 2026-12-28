@@ -204,12 +204,12 @@ if (what === "days") {
 }
 if (share === "0") {
   check(
-    ids.length === 55 &&
+    ids.length === 155 &&
       chapters.every((c) => c.levels.length === 5) &&
-      Object.keys(levels).length === 55 &&
-      new Set(chapters.map((c) => c.id)).size === 11 &&
+      Object.keys(levels).length === 155 &&
+      new Set(chapters.map((c) => c.id)).size === 31 &&
       ids.every((id) => levels[id]?.id === id),
-    "55 levels, all in a chapter",
+    "155 levels, all in a chapter",
   );
   const ad = drawn(levels[ids[0]], [AD_LINE], RATES[60]);
   check(ad.reason?.startsWith("The bees got"), "fake ad:", ad.reason ?? "SURVIVED");

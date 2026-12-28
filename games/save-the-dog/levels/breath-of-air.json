@@ -1,0 +1,94 @@
+{
+  "id": "breath-of-air",
+  "name": "A breath from below",
+  "hint": "The hole breathes. A lid stays on if it is long enough on both sides.",
+  "inkBudget": 380,
+  "stars": [310, 344],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 120,
+      "h": 96,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 181,
+      "y": 34,
+      "w": 40,
+      "h": 50,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 282,
+      "y": 34,
+      "w": 120,
+      "h": 96,
+      "skin": "grass"
+    }
+  ],
+  "killers": [
+    {
+      "x": 120,
+      "y": 34,
+      "w": 61,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 221,
+      "y": 34,
+      "w": 61,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fans": [
+    {
+      "x": 120,
+      "y": 130,
+      "w": 162,
+      "h": 300,
+      "way": "up",
+      "push": 2300,
+      "on": 1.6,
+      "off": 1.6,
+      "bees": 100
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 102
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [60, 136],
+          [342, 136]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

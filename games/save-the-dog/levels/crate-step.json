@@ -1,0 +1,102 @@
+{
+  "id": "crate-step",
+  "name": "A crate for a step",
+  "hint": "Too far and too high for one jump. The crate is halfway.",
+  "inkBudget": 360,
+  "stars": [294, 326],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 206,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 276,
+      "y": 34,
+      "w": 126,
+      "h": 152,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 206,
+      "y": 34,
+      "w": 70,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 0,
+      "y": 74,
+      "w": 54,
+      "h": 130
+    }
+  ],
+  "props": [
+    {
+      "id": "crate",
+      "shape": "box",
+      "x": 172,
+      "y": 102,
+      "w": 52,
+      "h": 56,
+      "density": 8
+    }
+  ],
+  "homes": [
+    {
+      "x": 364,
+      "y": 186
+    }
+  ],
+  "beeDelay": 6,
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 30,
+      "y": 92,
+      "walk": 1
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 8,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 8,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [59, 81],
+          [144, 138],
+          [164, 140]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [168, 144],
+          [274, 196],
+          [301, 196]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

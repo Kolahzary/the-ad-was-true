@@ -1,0 +1,130 @@
+{
+  "id": "three-drops",
+  "name": "Three drops",
+  "hint": "Three gaps on his way, and the ink comes one bridge at a time.",
+  "inkBudget": 290,
+  "stars": [240, 266],
+  "later": [
+    {
+      "ink": 100,
+      "at": 0.2
+    },
+    {
+      "ink": 100,
+      "at": 1.4
+    }
+  ],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 110,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 152,
+      "y": 34,
+      "w": 64,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 258,
+      "y": 34,
+      "w": 54,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 354,
+      "y": 34,
+      "w": 48,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 150,
+      "w": 402,
+      "h": 14,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 110,
+      "y": 34,
+      "w": 42,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 216,
+      "y": 34,
+      "w": 42,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 312,
+      "y": 34,
+      "w": 42,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "homes": [
+    {
+      "x": 379,
+      "y": 74
+    }
+  ],
+  "beeDelay": 1.5,
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 24,
+      "y": 92,
+      "walk": 1
+    }
+  ],
+  "hives": [
+    {
+      "x": 201,
+      "y": 660,
+      "count": 5,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [94, 82],
+          [166, 82]
+        ]
+      },
+      {
+        "delay": 2.3,
+        "points": [
+          [200, 82],
+          [274, 82]
+        ]
+      },
+      {
+        "delay": 1.2,
+        "points": [
+          [296, 82],
+          [368, 82]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

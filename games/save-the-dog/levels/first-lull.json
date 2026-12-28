@@ -1,0 +1,101 @@
+{
+  "id": "first-lull",
+  "name": "First lull",
+  "hint": "A dot starts the clock. Draw the roof when the fan rests.",
+  "inkBudget": 265,
+  "stars": [218, 242],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 150,
+      "y": 34,
+      "w": 102,
+      "h": 40,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 150,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 252,
+      "y": 34,
+      "w": 150,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 0,
+      "y": 74,
+      "w": 402,
+      "h": 130
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 204,
+      "w": 402,
+      "h": 140,
+      "way": "right",
+      "push": 5000,
+      "on": 2,
+      "off": 3,
+      "bees": 80
+    }
+  ],
+  "beeDelay": 3.5,
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [30, 560],
+          [42, 560]
+        ]
+      },
+      {
+        "delay": 2.7,
+        "points": [
+          [163, 214],
+          [163, 248],
+          [168, 267],
+          [182, 281],
+          [201, 286],
+          [220, 281],
+          [234, 267],
+          [239, 248],
+          [239, 214]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

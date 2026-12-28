@@ -1,0 +1,77 @@
+{
+  "id": "ice-chute",
+  "name": "The chute",
+  "hint": "His door is out of reach. Drop something on the slide.",
+  "inkBudget": 95,
+  "stars": [77, 85],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "chain",
+      "points": [
+        [10, 300],
+        [130, 110],
+        [196, 75]
+      ],
+      "skin": "ice"
+    },
+    {
+      "type": "rect",
+      "x": 210,
+      "y": 130,
+      "w": 130,
+      "h": 16,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 326,
+      "y": 74,
+      "w": 14,
+      "h": 56,
+      "skin": "stone"
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 120,
+      "y": 74,
+      "w": 282,
+      "h": 200
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 290,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 342,
+      "y": 660,
+      "count": 10,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [40, 290],
+          [40, 320],
+          [80, 320]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

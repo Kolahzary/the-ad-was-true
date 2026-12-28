@@ -1,0 +1,82 @@
+{
+  "id": "dead-end",
+  "name": "Dead end",
+  "hint": "The wall on the right sends him back. That is the way home, but there is a hole in it.",
+  "inkBudget": 120,
+  "stars": [97, 107],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 120,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 176,
+      "y": 34,
+      "w": 226,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 330,
+      "y": 74,
+      "w": 14,
+      "h": 80,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 120,
+      "y": 34,
+      "w": 56,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "homes": [
+    {
+      "x": 40,
+      "y": 74
+    }
+  ],
+  "beeDelay": 7,
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 250,
+      "y": 92,
+      "walk": 1
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [104, 82],
+          [192, 82]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "id": "flood",
+  "name": "High water",
+  "hint": "Two stones are left beside his, and one of them has a bomb on it. Use the other.",
+  "inkBudget": 260,
+  "stars": [212, 235],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 166,
+      "y": 34,
+      "w": 68,
+      "h": 66,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 76,
+      "y": 34,
+      "w": 40,
+      "h": 66,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 284,
+      "y": 34,
+      "w": 40,
+      "h": 66,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 76,
+      "h": 56,
+      "kind": "water"
+    },
+    {
+      "x": 116,
+      "y": 34,
+      "w": 50,
+      "h": 56,
+      "kind": "water"
+    },
+    {
+      "x": 234,
+      "y": 34,
+      "w": 50,
+      "h": 56,
+      "kind": "water"
+    },
+    {
+      "x": 324,
+      "y": 34,
+      "w": 78,
+      "h": 56,
+      "kind": "water"
+    }
+  ],
+  "bombs": [
+    {
+      "x": 96,
+      "y": 112,
+      "at": 3.5
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 208,
+      "y": 118
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [177, 104],
+          [178, 136],
+          [198, 152],
+          [222, 152],
+          [290, 136],
+          [306, 126],
+          [308, 104]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

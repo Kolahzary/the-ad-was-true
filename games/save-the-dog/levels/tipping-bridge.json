@@ -1,0 +1,83 @@
+{
+  "id": "tipping-bridge",
+  "name": "Tipping bridge",
+  "hint": "He walks over it and it tips. Reach over both ends.",
+  "inkBudget": 365,
+  "stars": [301, 334],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 90,
+      "h": 106,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 326,
+      "y": 34,
+      "w": 76,
+      "h": 106,
+      "skin": "grass"
+    }
+  ],
+  "killers": [
+    {
+      "x": 90,
+      "y": 34,
+      "w": 236,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "planks": [
+    {
+      "x": 208,
+      "y": 128,
+      "w": 190,
+      "limit": 26,
+      "grip": 1
+    }
+  ],
+  "homes": [
+    {
+      "x": 366,
+      "y": 140
+    }
+  ],
+  "beeDelay": 6,
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 36,
+      "y": 158,
+      "walk": 1
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [70, 146],
+          [344, 146]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

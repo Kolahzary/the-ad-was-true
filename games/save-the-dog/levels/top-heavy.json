@@ -1,0 +1,115 @@
+{
+  "id": "top-heavy",
+  "name": "Top heavy",
+  "hint": "The boulder rolls into the crate, and the crate falls on him. Make a small, strong roof.",
+  "inkBudget": 215,
+  "stars": [174, 194],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 163,
+      "y": 34,
+      "w": 76,
+      "h": 40,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 272,
+      "y": 34,
+      "w": 30,
+      "h": 136,
+      "skin": "stone"
+    },
+    {
+      "type": "chain",
+      "points": [
+        [402, 320],
+        [346, 204],
+        [304, 186]
+      ],
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 163,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 239,
+      "y": 34,
+      "w": 33,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 302,
+      "y": 34,
+      "w": 100,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "props": [
+    {
+      "id": "crate",
+      "shape": "box",
+      "x": 287,
+      "y": 190,
+      "w": 38,
+      "h": 38,
+      "density": 1
+    }
+  ],
+  "rocks": [
+    {
+      "x": 376,
+      "y": 324,
+      "r": 18,
+      "at": 2.5
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [167, 78],
+          [167, 104],
+          [171, 121],
+          [184, 134],
+          [201, 138],
+          [218, 134],
+          [231, 121],
+          [235, 104],
+          [235, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

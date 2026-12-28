@@ -1,0 +1,69 @@
+{
+  "id": "in-the-air",
+  "name": "In the air",
+  "hint": "Nothing falls here, not even a line in the middle of the air.",
+  "inkBudget": 205,
+  "stars": [168, 186],
+  "pinnedInk": true,
+  "statics": [
+    {
+      "type": "rect",
+      "x": 181,
+      "y": 34,
+      "w": 40,
+      "h": 96,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 181,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 221,
+      "y": 34,
+      "w": 181,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 148
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [172, 120],
+          [172, 164],
+          [201, 178],
+          [230, 164],
+          [230, 120]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

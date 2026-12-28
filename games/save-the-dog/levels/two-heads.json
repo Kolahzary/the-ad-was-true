@@ -1,0 +1,75 @@
+{
+  "id": "two-heads",
+  "name": "Two heads",
+  "hint": "One long roof for two heads, and a boulder for each of them.",
+  "inkBudget": 365,
+  "stars": [300, 333],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    }
+  ],
+  "rocks": [
+    {
+      "x": 150,
+      "y": 450,
+      "r": 22,
+      "at": 2.5
+    },
+    {
+      "x": 252,
+      "y": 450,
+      "r": 22,
+      "at": 5
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 166,
+      "y": 92
+    },
+    {
+      "id": "pup",
+      "x": 236,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [113, 78],
+          [113, 98],
+          [124, 128],
+          [157, 150],
+          [201, 158],
+          [245, 150],
+          [278, 128],
+          [289, 98],
+          [289, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

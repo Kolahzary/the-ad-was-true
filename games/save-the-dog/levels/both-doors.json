@@ -1,0 +1,75 @@
+{
+  "id": "both-doors",
+  "name": "Both doors",
+  "hint": "Three pups in a tunnel, and a door at each end.",
+  "inkBudget": 135,
+  "stars": [110, 122],
+  "pinnedInk": true,
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 70,
+      "y": 130,
+      "w": 262,
+      "h": 16,
+      "skin": "stone"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 140,
+      "y": 92
+    },
+    {
+      "id": "pup",
+      "x": 201,
+      "y": 92
+    },
+    {
+      "id": "puppy",
+      "x": 262,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 7,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 7,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [84, 78],
+          [84, 128]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [318, 78],
+          [318, 128]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

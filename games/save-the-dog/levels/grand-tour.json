@@ -1,0 +1,89 @@
+{
+  "id": "grand-tour",
+  "name": "The grand tour",
+  "hint": "A bridge and a step, as you have done many times. He does not wait.",
+  "inkBudget": 255,
+  "stars": [210, 233],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 100,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 156,
+      "y": 34,
+      "w": 90,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 246,
+      "y": 34,
+      "w": 156,
+      "h": 96,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 100,
+      "y": 34,
+      "w": 56,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "homes": [
+    {
+      "x": 362,
+      "y": 130
+    }
+  ],
+  "beeDelay": 6,
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 34,
+      "y": 92,
+      "walk": 1
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [85, 83],
+          [174, 83]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [176, 81],
+          [260, 139]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

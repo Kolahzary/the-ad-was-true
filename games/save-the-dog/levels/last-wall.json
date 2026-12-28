@@ -1,0 +1,75 @@
+{
+  "id": "last-wall",
+  "name": "The last wall",
+  "hint": "His right wall is about to go. Have another one ready.",
+  "inkBudget": 140,
+  "stars": [116, 128],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 120,
+      "y": 150,
+      "w": 162,
+      "h": 16,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 120,
+      "y": 74,
+      "w": 14,
+      "h": 76,
+      "skin": "stone"
+    }
+  ],
+  "gates": [
+    {
+      "x": 268,
+      "y": 74,
+      "w": 14,
+      "h": 76,
+      "at": 3
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 180,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [212, 79],
+          [252, 79],
+          [252, 144]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

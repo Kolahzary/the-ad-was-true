@@ -1,0 +1,103 @@
+{
+  "id": "storm-shelter",
+  "name": "Storm shelter",
+  "hint": "Wind from the left and two boulders from above.",
+  "inkBudget": 245,
+  "stars": [200, 222],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 140,
+      "y": 34,
+      "w": 122,
+      "h": 40,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 250,
+      "y": 74,
+      "w": 12,
+      "h": 40,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 140,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 262,
+      "y": 34,
+      "w": 140,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 74,
+      "w": 402,
+      "h": 200,
+      "way": "right",
+      "push": 1400,
+      "bees": 60
+    }
+  ],
+  "rocks": [
+    {
+      "x": 180,
+      "y": 440,
+      "r": 20,
+      "at": 3
+    },
+    {
+      "x": 226,
+      "y": 440,
+      "r": 20,
+      "at": 5
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 198,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [150, 78],
+          [152, 112],
+          [170, 134],
+          [198, 142],
+          [226, 134],
+          [242, 112],
+          [244, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

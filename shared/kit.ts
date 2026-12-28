@@ -242,14 +242,15 @@ export const starRow = (n: number) =>
         `<svg viewBox="0 0 24 24" class="${i < n ? "on" : ""}"><path d="m12 2 3 6.500 7 .9-5.200 4.800 1.400 7L12 17.700 5.800 21.200l1.400-7L2 9.400l7-.9z"/></svg>`,
     )
     .join("");
-/** done: stars per finished level. `ahead` levels past the finished ones are open. chance: what guessing wins, as text, null if the game doesn't say. */
+/** done: stars per finished level. `ahead` levels past the finished ones are open. chance: what guessing wins, as text, null if the game doesn't say.
+    With many chapters only the one that is next is unfolded, and the one a player comes back from. */
 export const levelList = (
   chapters: Chapter[],
   levels: Record<string, { name?: string }>,
   done: () => Record<string, number>,
   chance: ((id: string) => string) | null,
   go: (id: string) => void,
-  { word = "Level", ahead = 2 } = {},
+  { word = "Level", ahead = 2, fold = chapters.length > 12 } = {},
 ) => {
   const order = chapters.flatMap((c) => c.levels),
     open = (id: string) => order.indexOf(id) <= order.filter((q) => done()[q]).length + ahead;
@@ -261,17 +262,20 @@ export const levelList = (
     const b = (e.target as HTMLElement).closest("button");
     if (b && !b.disabled) go(b.dataset.id!);
   };
-  const paint = () => {
+  const paint = (from?: string | null) => {
     const got = Object.values(done()).reduce((a, b) => a + b, 0),
       next = order.find((q) => !done()[q] && open(q)) ?? order[0];
     $("total").innerHTML = `<b>${got}</b> of ${order.length * 3} stars`;
     $("go").textContent = got ? `Play ${label(next)}` : "Play";
     $("go").onclick = () => go(next);
     $("chapters").innerHTML = chapters
-      .map(
-        (c, i) =>
-          `<section><h2>${i + 1}. ${c.title}</h2><p>${c.blurb}</p><div class="tiles">${c.levels.map((id) => `<button data-id="${id}" ${open(id) ? "" : "disabled"} aria-label="${word} ${label(id)}, ${levels[id].name}, ${done()[id] ?? 0} stars"><b>${label(id)}</b><span class="st">${starRow(done()[id] ?? 0)}</span>${chance ? `<i>${chance(id)}</i>` : ""}</button>`).join("")}</div></section>`,
-      )
+      .map((c, i) => {
+        const head = `<h2>${i + 1}. ${c.title}</h2>`,
+          mine = c.levels.reduce((a, id) => a + (done()[id] ?? 0), 0),
+          shut = !c.levels.some(open),
+          now = c.levels.some((id) => id === next || id === from);
+        return `<section${shut ? ' class="shut"' : ""}>${fold ? `<details${now ? " open" : ""}><summary>${head}<span>${shut ? "Later" : `${mine} of ${c.levels.length * 3}`}</span></summary>` : head}<p>${c.blurb}</p><div class="tiles">${c.levels.map((id) => `<button data-id="${id}" ${open(id) ? "" : "disabled"} aria-label="${word} ${label(id)}, ${levels[id].name}, ${done()[id] ?? 0} stars"><b>${label(id)}</b><span class="st">${starRow(done()[id] ?? 0)}</span>${chance ? `<i>${chance(id)}</i>` : ""}</button>`).join("")}</div>${fold ? "</details>" : ""}</section>`;
+      })
       .join("");
   };
   return { label, paint };

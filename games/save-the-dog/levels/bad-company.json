@@ -1,0 +1,78 @@
+{
+  "id": "bad-company",
+  "name": "Bad company",
+  "hint": "He shares the hole with two bombs. A lid is not enough, he needs a wall too.",
+  "inkBudget": 255,
+  "stars": [207, 229],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 104,
+      "y": 74,
+      "w": 16,
+      "h": 86,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 262,
+      "y": 74,
+      "w": 16,
+      "h": 86,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    }
+  ],
+  "bombs": [
+    {
+      "x": 162,
+      "y": 86,
+      "at": 4
+    },
+    {
+      "x": 134,
+      "y": 86,
+      "at": 6
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 216,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [288, 166],
+          [186, 166],
+          [186, 80]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "id": "good-night",
+  "name": "Good night",
+  "hint": "Last one. He is tired, he is walking home, and the bees are right behind him.",
+  "inkBudget": 265,
+  "stars": [217, 240],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 130,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 190,
+      "y": 34,
+      "w": 90,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 280,
+      "y": 34,
+      "w": 122,
+      "h": 80,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 128,
+      "w": 118,
+      "h": 14,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 130,
+      "y": 34,
+      "w": 60,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 176,
+      "w": 402,
+      "h": 120,
+      "way": "left",
+      "push": 900,
+      "bees": 60
+    }
+  ],
+  "homes": [
+    {
+      "x": 362,
+      "y": 114
+    }
+  ],
+  "beeDelay": 4,
+  "gates": [
+    {
+      "x": 318,
+      "y": 114,
+      "w": 10,
+      "h": 60,
+      "at": 1
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 40,
+      "y": 92,
+      "walk": 1
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [116, 82],
+          [207, 82]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [210, 81],
+          [305, 128]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

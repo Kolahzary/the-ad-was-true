@@ -1,0 +1,106 @@
+{
+  "id": "passing-by",
+  "name": "Passing by",
+  "hint": "They meet on the way, bump, and turn round. Any kennel will do.",
+  "inkBudget": 215,
+  "stars": [174, 193],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 120,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 166,
+      "y": 34,
+      "w": 90,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 302,
+      "y": 34,
+      "w": 100,
+      "h": 40,
+      "skin": "grass"
+    }
+  ],
+  "killers": [
+    {
+      "x": 120,
+      "y": 34,
+      "w": 46,
+      "h": 26,
+      "kind": "lava"
+    },
+    {
+      "x": 256,
+      "y": 34,
+      "w": 46,
+      "h": 26,
+      "kind": "lava"
+    }
+  ],
+  "homes": [
+    {
+      "x": 368,
+      "y": 74
+    },
+    {
+      "x": 34,
+      "y": 74
+    }
+  ],
+  "beeDelay": 8,
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 70,
+      "y": 92,
+      "walk": 1
+    },
+    {
+      "id": "pup",
+      "x": 204,
+      "y": 92,
+      "walk": -1
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [104, 82],
+          [180, 82]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [238, 82],
+          [320, 82]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

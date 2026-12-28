@@ -1,0 +1,95 @@
+{
+  "id": "the-real-ad",
+  "name": "The real ad",
+  "hint": "Lava, saws, fire and bees, as in the picture. Except that this one can be done.",
+  "inkBudget": 200,
+  "stars": [165, 183],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 146,
+      "y": 34,
+      "w": 114,
+      "h": 66,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 146,
+      "y": 100,
+      "w": 12,
+      "h": 20,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 146,
+      "h": 26,
+      "kind": "lava"
+    },
+    {
+      "x": 260,
+      "y": 34,
+      "w": 142,
+      "h": 26,
+      "kind": "lava"
+    }
+  ],
+  "saws": [
+    {
+      "x": 104,
+      "y": 150,
+      "r": 20
+    },
+    {
+      "x": 306,
+      "y": 170,
+      "r": 20
+    }
+  ],
+  "fires": [
+    {
+      "x": 248,
+      "y": 100
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 190,
+      "y": 118
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [150, 124],
+          [152, 150],
+          [168, 164],
+          [192, 168],
+          [214, 158],
+          [219, 104]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "id": "campfire-wind",
+  "name": "Sparks fly",
+  "hint": "The wind pushes your roof into the fire. Unless something holds it.",
+  "inkBudget": 245,
+  "stars": [202, 224],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 110,
+      "y": 34,
+      "w": 182,
+      "h": 40,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 226,
+      "y": 74,
+      "w": 10,
+      "h": 16,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 110,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 292,
+      "y": 34,
+      "w": 110,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fires": [
+    {
+      "x": 256,
+      "y": 74
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 74,
+      "w": 402,
+      "h": 140,
+      "way": "right",
+      "push": 1100,
+      "bees": 60
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 180,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [142, 78],
+          [142, 105],
+          [147, 126],
+          [162, 142],
+          [183, 147],
+          [203, 142],
+          [219, 126],
+          [223, 105],
+          [223, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

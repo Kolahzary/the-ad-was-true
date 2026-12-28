@@ -1,0 +1,88 @@
+{
+  "id": "above-and-below",
+  "name": "Above and below",
+  "hint": "A plug for the hole in his floor, and a lid for the top.",
+  "inkBudget": 380,
+  "stars": [312, 346],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 200,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 236,
+      "y": 34,
+      "w": 166,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 130,
+      "y": 74,
+      "w": 14,
+      "h": 96,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 290,
+      "y": 74,
+      "w": 14,
+      "h": 96,
+      "skin": "stone"
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 144,
+      "y": 74,
+      "w": 40,
+      "h": 96
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 164,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 218,
+      "y": 46,
+      "count": 5,
+      "delay": 1.5
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 8,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [188, 80],
+          [270, 80]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [116, 176],
+          [318, 176]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

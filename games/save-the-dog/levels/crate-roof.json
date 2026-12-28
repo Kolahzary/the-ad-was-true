@@ -1,0 +1,116 @@
+{
+  "id": "crate-roof",
+  "name": "A crate for a door",
+  "hint": "The crate is as wide as the way in. Send something down the slide to push it.",
+  "inkBudget": 180,
+  "stars": [147, 163],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "chain",
+      "points": [
+        [0, 340],
+        [56, 250],
+        [100, 202]
+      ],
+      "skin": "ice"
+    },
+    {
+      "type": "rect",
+      "x": 100,
+      "y": 150,
+      "w": 62,
+      "h": 52,
+      "skin": "ice"
+    },
+    {
+      "type": "rect",
+      "x": 212,
+      "y": 126,
+      "w": 130,
+      "h": 14,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 328,
+      "y": 74,
+      "w": 14,
+      "h": 52,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 212,
+      "y": 140,
+      "w": 14,
+      "h": 150,
+      "skin": "stone"
+    }
+  ],
+  "props": [
+    {
+      "id": "crate",
+      "shape": "box",
+      "x": 134,
+      "y": 225,
+      "w": 44,
+      "h": 44,
+      "density": 1.2
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 162,
+      "y": 74,
+      "w": 180,
+      "h": 52
+    },
+    {
+      "x": 162,
+      "y": 126,
+      "w": 50,
+      "h": 14
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 280,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [20, 330],
+          [60, 266],
+          [96, 220]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "id": "two-winds",
+  "name": "Two winds",
+  "hint": "One blows left, one blows right. Make a roof that just fits between the two posts.",
+  "inkBudget": 265,
+  "stars": [216, 239],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 130,
+      "y": 34,
+      "w": 142,
+      "h": 40,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 130,
+      "y": 74,
+      "w": 12,
+      "h": 30,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 260,
+      "y": 74,
+      "w": 12,
+      "h": 30,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 130,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 272,
+      "y": 34,
+      "w": 130,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 74,
+      "w": 402,
+      "h": 60,
+      "way": "right",
+      "push": 1700
+    },
+    {
+      "x": 0,
+      "y": 134,
+      "w": 402,
+      "h": 90,
+      "way": "left",
+      "push": 1700
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [151, 78],
+          [151, 98],
+          [158, 123],
+          [176, 142],
+          [201, 148],
+          [226, 142],
+          [245, 123],
+          [251, 98],
+          [251, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

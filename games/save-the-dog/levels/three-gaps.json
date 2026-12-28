@@ -1,0 +1,120 @@
+{
+  "id": "three-gaps",
+  "name": "Three gaps",
+  "hint": "Three holes in the house. Three short lines.",
+  "inkBudget": 175,
+  "stars": [142, 157],
+  "pinnedInk": true,
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 90,
+      "y": 74,
+      "w": 14,
+      "h": 40,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 90,
+      "y": 150,
+      "w": 14,
+      "h": 40,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 298,
+      "y": 74,
+      "w": 14,
+      "h": 116,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 90,
+      "y": 190,
+      "w": 60,
+      "h": 14,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 186,
+      "y": 190,
+      "w": 60,
+      "h": 14,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 282,
+      "y": 190,
+      "w": 30,
+      "h": 14,
+      "skin": "stone"
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 104,
+      "y": 74,
+      "w": 194,
+      "h": 116
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 200,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [96, 111],
+          [96, 154]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [149, 198],
+          [192, 198]
+        ]
+      },
+      {
+        "delay": 0.4,
+        "points": [
+          [242, 198],
+          [285, 198]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

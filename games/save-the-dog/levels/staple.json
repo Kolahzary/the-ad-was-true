@@ -1,0 +1,70 @@
+{
+  "id": "staple",
+  "name": "Staple",
+  "hint": "No room for a foot on the ice. Hang the ends down over the sides.",
+  "inkBudget": 310,
+  "stars": [256, 283],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 164,
+      "y": 34,
+      "w": 74,
+      "h": 80,
+      "skin": "ice"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 164,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 238,
+      "y": 34,
+      "w": 164,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 132
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [153, 85],
+          [153, 143],
+          [170, 161],
+          [203, 165],
+          [237, 161],
+          [253, 143],
+          [253, 85]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

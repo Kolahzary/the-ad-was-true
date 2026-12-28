@@ -1,0 +1,75 @@
+{
+  "id": "down-and-over",
+  "name": "Down and over",
+  "hint": "It is a long way down to the water. A slope across will do.",
+  "inkBudget": 260,
+  "stars": [213, 236],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 150,
+      "h": 136,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 262,
+      "y": 34,
+      "w": 140,
+      "h": 56,
+      "skin": "grass"
+    }
+  ],
+  "killers": [
+    {
+      "x": 150,
+      "y": 34,
+      "w": 112,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "homes": [
+    {
+      "x": 354,
+      "y": 90
+    }
+  ],
+  "beeDelay": 5,
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 50,
+      "y": 188,
+      "walk": 1
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [116, 176],
+          [158, 176],
+          [288, 98]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

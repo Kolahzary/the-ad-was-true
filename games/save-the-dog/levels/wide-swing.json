@@ -1,0 +1,68 @@
+{
+  "id": "wide-swing",
+  "name": "The wide swing",
+  "hint": "A bigger swing, and a pup near each end of it. One roof for two.",
+  "inkBudget": 395,
+  "stars": [325, 361],
+  "planks": [
+    {
+      "x": 201,
+      "y": 150,
+      "w": 230,
+      "ropes": 360
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 50,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 146,
+      "y": 173
+    },
+    {
+      "id": "pup",
+      "x": 256,
+      "y": 173
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [103, 162],
+          [103, 183],
+          [116, 215],
+          [152, 238],
+          [201, 246],
+          [250, 238],
+          [286, 215],
+          [299, 183],
+          [299, 162]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

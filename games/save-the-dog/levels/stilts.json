@@ -1,0 +1,102 @@
+{
+  "id": "stilts",
+  "name": "On stilts",
+  "hint": "He is up there, and the only good footing is down here. Make the legs long.",
+  "inkBudget": 440,
+  "stars": [363, 403],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 181,
+      "y": 34,
+      "w": 40,
+      "h": 116,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 88,
+      "y": 34,
+      "w": 26,
+      "h": 66,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 288,
+      "y": 34,
+      "w": 26,
+      "h": 66,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 88,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 114,
+      "y": 34,
+      "w": 67,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 221,
+      "y": 34,
+      "w": 67,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 314,
+      "y": 34,
+      "w": 88,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 168
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [101, 104],
+          [101, 130],
+          [114, 169],
+          [151, 198],
+          [201, 208],
+          [251, 198],
+          [288, 169],
+          [301, 130],
+          [301, 104]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

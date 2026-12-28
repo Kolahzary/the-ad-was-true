@@ -1,0 +1,78 @@
+{
+  "id": "low-rock",
+  "name": "Under the boulder",
+  "hint": "It hangs right over his head. Make a low roof before it comes down.",
+  "inkBudget": 210,
+  "stars": [173, 192],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 126,
+      "y": 34,
+      "w": 150,
+      "h": 40,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 126,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 276,
+      "y": 34,
+      "w": 126,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "rocks": [
+    {
+      "x": 201,
+      "y": 170,
+      "r": 36,
+      "at": 2.5
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [152, 78],
+          [158, 108],
+          [176, 122],
+          [201, 126],
+          [226, 122],
+          [244, 108],
+          [250, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

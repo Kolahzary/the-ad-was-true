@@ -1,0 +1,93 @@
+{
+  "id": "on-the-stairs",
+  "name": "On the stairs",
+  "hint": "From the step above him over the water to the step below.",
+  "inkBudget": 385,
+  "stars": [316, 351],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 70,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 170,
+      "y": 34,
+      "w": 40,
+      "h": 90,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 210,
+      "y": 34,
+      "w": 82,
+      "h": 166,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 292,
+      "y": 34,
+      "w": 110,
+      "h": 220,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 70,
+      "y": 34,
+      "w": 100,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "forbidden": [
+    {
+      "x": 120,
+      "y": 124,
+      "w": 40,
+      "h": 46
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 190,
+      "y": 142
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [270, 206],
+          [216, 212],
+          [150, 206],
+          [84, 160],
+          [56, 78]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

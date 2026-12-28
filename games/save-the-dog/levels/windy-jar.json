@@ -1,0 +1,122 @@
+{
+  "id": "windy-jar",
+  "name": "Tie it twice",
+  "hint": "The wind changes nothing if both ends are stuck.",
+  "inkBudget": 250,
+  "stars": [205, 227],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 100,
+      "y": 34,
+      "w": 16,
+      "h": 156,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 286,
+      "y": 34,
+      "w": 16,
+      "h": 156,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 180,
+      "y": 34,
+      "w": 42,
+      "h": 56,
+      "skin": "stone"
+    }
+  ],
+  "honey": [
+    {
+      "x": 100,
+      "y": 190,
+      "w": 16,
+      "h": 14
+    },
+    {
+      "x": 286,
+      "y": 190,
+      "w": 16,
+      "h": 14
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 34,
+      "w": 100,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 116,
+      "y": 34,
+      "w": 64,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 222,
+      "y": 34,
+      "w": 64,
+      "h": 26,
+      "kind": "water"
+    },
+    {
+      "x": 302,
+      "y": 34,
+      "w": 100,
+      "h": 26,
+      "kind": "water"
+    }
+  ],
+  "fans": [
+    {
+      "x": 0,
+      "y": 130,
+      "w": 402,
+      "h": 160,
+      "way": "right",
+      "push": 3000,
+      "bees": 60
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 108
+    }
+  ],
+  "hives": [
+    {
+      "x": 60,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    },
+    {
+      "x": 342,
+      "y": 660,
+      "count": 6,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [108, 212],
+          [160, 208],
+          [240, 208],
+          [294, 212]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

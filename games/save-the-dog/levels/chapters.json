@@ -28,5 +28,125 @@
     "title": "Keep drawing",
     "blurb": "One line is not enough. More ink comes while the clock runs.",
     "levels": ["second-door", "on-the-move", "between-gusts", "trap-door", "home-time"]
+  },
+  {
+    "id": "12",
+    "title": "High places",
+    "blurb": "The ground is never level up here. Give every leg its own length.",
+    "levels": ["stilts", "long-leg", "lean-to", "odd-posts", "on-the-stairs"]
+  },
+  {
+    "id": "13",
+    "title": "Falling rocks",
+    "blurb": "Boulders again, bigger ones. Your roof has to stay where it is.",
+    "levels": ["low-rock", "bowling", "lid-and-rock", "three-knocks", "two-heads"]
+  },
+  {
+    "id": "14",
+    "title": "Ice rink",
+    "blurb": "Nothing grips on ice, so let things slide.",
+    "levels": ["staple", "ice-hollow", "ice-chute", "special-delivery", "cold-wind"]
+  },
+  {
+    "id": "15",
+    "title": "Short fuses",
+    "blurb": "Bombs. Ink stops a blast, but it has to stay standing.",
+    "levels": ["both-sides", "here-it-comes", "bad-company", "bomb-tower", "bomb-between"]
+  },
+  {
+    "id": "16",
+    "title": "Full house",
+    "blurb": "More pups, and never enough ink for all of them.",
+    "levels": ["side-by-side", "far-apart", "bunk-bed", "three-pups", "two-holes"]
+  },
+  {
+    "id": "17",
+    "title": "From below",
+    "blurb": "Not every bee comes from the sky. Look for the holes in the ground.",
+    "levels": ["the-shaft", "three-shafts", "chimney", "noisy-neighbours", "above-and-below"]
+  },
+  {
+    "id": "18",
+    "title": "Wet paint",
+    "blurb": "Here the ink sticks to the page. It never falls, and there is very little of it.",
+    "levels": ["in-the-air", "three-gaps", "both-doors", "marble-run", "between-teeth"]
+  },
+  {
+    "id": "19",
+    "title": "Sawmill",
+    "blurb": "Sharp things in all the places where a line would be easy.",
+    "levels": ["long-way-over", "low-blade", "blade-at-the-door", "pup-saw-pup", "saw-steps"]
+  },
+  {
+    "id": "20",
+    "title": "In the kitchen",
+    "blurb": "Fire again. It eats ink, and bees keep away from it.",
+    "levels": ["two-candles", "hot-door", "stove-lid", "candle-row", "boil-over"]
+  },
+  {
+    "id": "21",
+    "title": "Crosswinds",
+    "blurb": "Fans on both sides, and none of them agree.",
+    "levels": ["two-winds", "half-lift", "downdraft", "round-trip", "weather-vane"]
+  },
+  {
+    "id": "22",
+    "title": "Waiting for a lull",
+    "blurb": "Fans that blow and rest. The clock starts with your first line, so plan the second.",
+    "levels": ["first-lull", "ride-it", "breath-of-air", "tail-wind", "changing-wind"]
+  },
+  {
+    "id": "23",
+    "title": "Long walks",
+    "blurb": "He is on his way home again, and it is further this time.",
+    "levels": ["down-and-over", "three-bridges", "up-the-stairs", "dead-end", "passing-by"]
+  },
+  {
+    "id": "24",
+    "title": "Rolling stock",
+    "blurb": "Boulders and crates you can use. They are heavier than your ink.",
+    "levels": ["two-crates", "crate-roof", "crate-step", "cork", "top-heavy"]
+  },
+  {
+    "id": "25",
+    "title": "Hanging about",
+    "blurb": "Everything here hangs on ropes. Whatever you add makes it swing.",
+    "levels": ["wide-swing", "two-swings", "hanging-roof", "rope-bridge", "gusty-swing"]
+  },
+  {
+    "id": "26",
+    "title": "Up and down",
+    "blurb": "Seesaws. They tip, and everything on them wants to slide.",
+    "levels": ["heavy-side", "off-centre", "three-on-a-plank", "rock-lift", "tipping-bridge"]
+  },
+  {
+    "id": "27",
+    "title": "Sticky business",
+    "blurb": "Honey again. It holds your ink wherever you want it, even upside down.",
+    "levels": ["door-curtain", "hanging-basket", "sticky-cliff", "two-jars", "windy-jar"]
+  },
+  {
+    "id": "28",
+    "title": "Open house",
+    "blurb": "Walls and floors that will not be there much longer. Watch the rings.",
+    "levels": ["last-wall", "both-walls", "drop-in", "held-back", "three-rooms"]
+  },
+  {
+    "id": "29",
+    "title": "Drip by drip",
+    "blurb": "A little ink now, a little more later. Decide what cannot wait.",
+    "levels": ["first-things-first", "three-drops", "roof-then-floor", "two-by-two", "patchwork"]
+  },
+  {
+    "id": "30",
+    "title": "Bad weather",
+    "blurb": "Everything at once: wind, boulders, fire and water.",
+    "levels": ["storm-shelter", "campfire-wind", "ice-storm", "flood", "everything-falls"]
+  },
+  {
+    "id": "31",
+    "title": "The other 99%",
+    "blurb": "The ad says only 1% can do this. You have done 150 levels, so who is counting?",
+    "levels": ["grand-tour", "family-photo", "clockwork", "the-real-ad", "good-night"]
   }
 ]
