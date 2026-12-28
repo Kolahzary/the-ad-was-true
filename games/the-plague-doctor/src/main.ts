@@ -1,0 +1,885 @@
+// The plague doctor: the night with the patients, the morning, the day on the map, and the menus. The rules are in rules.ts.
+import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow } from "../../../shared/kit";
+import * as I from "./icons";
+import * as P from "./people";
+import * as R from "./rules";
+import type { Patient, State, Town } from "./rules";
+import * as V from "./scenes";
+import { air, play, wake } from "./sound";
+import { BOOK, PEOPLE, TOWNS, strange } from "./towns";
+
+/* ---------- state ---------- */
+type Mode = "menu" | "ad" | "night" | "dawn" | "day" | "end" | "pause";
+/** A town that isn't finished: which one, and everything the doctor did. */
+interface Game {
+  town: string;
+  n: number;
+  did: string[];
+}
+interface Save {
+  done: Record<string, number>;
+  seen: boolean;
+  /** Strange towns helped, and the number of the next one. */
+  strange: { won: number; n: number };
+  game: Game | null;
+}
+let save: Save = { done: {}, seen: false, strange: { won: 0, n: 1 }, game: null },
+  town: Town = TOWNS[0],
+  no = 0,
+  S: State = R.begin(town, PEOPLE.length, BOOK),
+  did: string[] = [],
+  mode: Mode = "menu",
+  was: Mode = "night",
+  time = 0,
+  who = -1,
+  cup: number[] = [],
+  /** A cup on its way: 0 to 1 it comes, then what it did. */
+  serving: { t: number; good: boolean; tint: string; who: number; p: Patient } | null = null,
+  flash = -1,
+  flashT = 0,
+  picked = -1,
+  sure = false,
+  sceneT = 0;
+const bits = makeBits();
+const store = () => {
+  save.game = S.now === "end" || !did.length ? null : { town: town.id, n: no, did };
+  keep("doctor", JSON.stringify(save));
+};
+const patient = () => S.patients.find((p) => p.who === who);
+/** Everything the doctor does is a short word, so that a town can be saved and gone back to. */
+const does = (a: string, on = S) => {
+  const [w, x, y] = a.split(" "),
+    p = on.patients.find((q) => q.who === +x);
+  if (w === "look" && p) return R.look(on, p, +y);
+  if (w === "give" && p) return R.give(on, p, [...(y ?? "")].map(Number), BOOK);
+  if (w === "dawn" && on.now === "night") return (R.dawn(town, on, PEOPLE), true);
+  if (w === "close") return R.close(on, +x);
+  if (w === "pick") return R.pick(on, +x);
+  if (w === "evening" && on.now === "day") return (R.evening(town, on, BOOK), true);
+  return false;
+};
+const act = (a: string) => {
+  if (!does(a)) return false;
+  did.push(a);
+  store();
+  return true;
+};
+const replay = (list: string[]) => {
+  S = R.begin(town, PEOPLE.length, BOOK);
+  did = [];
+  for (const a of list) if (does(a)) did.push(a);
+};
+
+/* ---------- the screen ---------- */
+const cv = $("cv") as HTMLCanvasElement,
+  g = cv.getContext("2d")!,
+  floor = document.createElement("canvas");
+let dpr = 1,
+  W = 360,
+  H = 640,
+  flat = false,
+  /** The patient: middle, lap, size. */
+  px = 180,
+  py = 400,
+  pk = 1,
+  at: V.Place[] = [],
+  mk = 1;
+const css = (n: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
+/** Left head, tongue, hands; right eyes, chest, belly. And where the line to the body ends. */
+const SPOTS: [number, number, number][] = [
+  [-1, 0, 0],
+  [1, 0, 0],
+  [-1, 1, 0],
+  [1, 1, 0],
+  [-1, 2, 0],
+  [1, 2, 0],
+];
+const BODY: [number, number][] = [
+  [-20, -200],
+  [15, -178],
+  [-3, -150],
+  [16, -86],
+  [-30, 4],
+  [10, -30],
+];
+const size = () => {
+  dpr = Math.min(between.dots(), 2.5);
+  W = innerWidth;
+  H = innerHeight;
+  cv.width = W * dpr;
+  cv.height = H * dpr;
+  flat = H < 520 && W > H;
+  document.body.classList.toggle("flat", flat);
+  if (mode === "night" || (mode === "pause" && was === "night")) placeNight();
+  if (mode === "day" || (mode === "pause" && was === "day")) placeDay();
+};
+const placeNight = () => {
+  const top = $("top").getBoundingClientRect().bottom,
+    desk = $("desk").getBoundingClientRect(),
+    right = flat ? desk.left : W,
+    bottom = flat ? H : desk.top,
+    high = bottom - top;
+  px = right / 2;
+  pk = clamp((high - 4) / 246, 0.5, 1.5);
+  py = bottom + 14 * pk;
+  const dx = Math.min(right / 2 - 34, 108 * pk + 46),
+    step = Math.min((high - 4) / 3, 96);
+  SPOTS.forEach(([side, row], i) => {
+    const b = $("parts").children[i] as HTMLElement;
+    b.style.left = `${px + side * dx}px`;
+    b.style.top = `${bottom - high / 2 + (row - 1) * step}px`;
+  });
+};
+const placeDay = () => {
+  const top = $("hud").getBoundingClientRect().bottom + 8,
+    plan = $("plan").getBoundingClientRect(),
+    right = flat ? plan.left : W,
+    bottom = flat ? H : plan.top;
+  mk = clamp(Math.min(right / 330, (bottom - top) / 330), 0.62, 1.5);
+  const mx = 40 * mk,
+    y0 = top + 60 * mk,
+    y1 = bottom - 40 * mk;
+  at = town.houses.map((h) => ({ x: mx + (h.x / 100) * (right - 2 * mx), y: y0 + ((h.y - 12) / 70) * (y1 - y0) }));
+  floor.width = cv.width;
+  floor.height = cv.height;
+  const q = floor.getContext("2d")!;
+  q.setTransform(dpr, 0, 0, dpr, 0, 0);
+  V.townFloor(q, W, H, town, at, mk);
+  at.forEach((p, i) => {
+    const b = $("houses").children[i] as HTMLElement;
+    if (!b) return;
+    b.style.left = `${p.x}px`;
+    b.style.top = `${p.y - 12 * mk}px`;
+    b.style.width = `${68 * mk}px`;
+    b.style.height = `${88 * mk}px`;
+  });
+};
+
+/* ---------- the night ---------- */
+const img = (id: string, draw: (g: any) => void, alt = "") => `<img src="${I.url(id, draw)}" alt="${alt}">`;
+const signImg = (part: number, n: number) => img(`s${part}${n}`, (q) => I.sign(q, part, n));
+const herbImg = (n: number) => img(`h${n}`, (q) => I.herb(q, n));
+const faceImg = (w: number, mood: P.Mood) => img(`f${w}${mood}`, (q) => P.face(q, w, 24, 27, 19, mood, 0.4));
+const lower = (n: number) => PEOPLE[n].name,
+  Name = (n: number) => lower(n)[0].toUpperCase() + lower(n).slice(1);
+const open = () => S.patients.filter((p) => !p.cup && !p.well);
+const list = (names: string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+const choose = (w: number) => {
+  who = w;
+  cup = [];
+  sure = false;
+  paintNight();
+};
+const WHY: Record<string, string> = {
+  well: "Already well",
+  cup: "One cup a night",
+  empty: "Choose herbs first",
+  candle: "The candle is out",
+  herbs: "Not enough herbs",
+  bed: "No bed is free",
+};
+const paintNight = () => {
+  const p = patient(),
+    max = town.candle + S.gifts.filter((q) => q === "candle").length * 2 + 3;
+  $("name").textContent = town.name;
+  const free = R.freeBeds(S);
+  $("sub").textContent = `Night ${S.night + 1} of ${town.nights}, ${free} of ${S.beds} beds free`;
+  $("candle").innerHTML =
+    `<b>${S.candle}</b><span><i style="width:${Math.min(100, (S.candle / max) * 100)}%"></i></span>`;
+  $("candle").setAttribute("aria-label", `${S.candle} pieces of candle left`);
+  $("row").innerHTML = open()
+    .map(
+      (q) =>
+        `<button data-w="${q.who}" class="${q.who === who ? "on" : ""}" aria-label="${Name(q.who)}${q.bad ? ", needs a bed" : ""}">${faceImg(q.who, "ill")}${q.bad ? `<u>${img("bed", I.bed)}</u>` : ""}</button>`,
+    )
+    .join("");
+  show("parts", !!p && !serving);
+  if (p) {
+    const ill = BOOK[p.ill],
+      first = p.seen.findIndex((v, i) => v && ill.signs[i]);
+    $("who").innerHTML =
+      `<b>${Name(who)}</b> “${I.SAYS[first][ill.signs[first] - 1]}”<em class="${p.bad ? "bad" : ""}">${p.bad ? (p.bed ? "In bed" : "Needs a bed") : "Can go home with the right cup"}</em>`;
+    I.WORDS.forEach((w, i) => {
+      const b = $("parts").children[i] as HTMLElement,
+        n = ill.signs[i],
+        seen = p.seen[i];
+      b.className = seen ? (n ? "sign" : "none") : "";
+      b.innerHTML = `${signImg(i, seen ? n : 0)}<span>${seen ? (n ? w[n] : "fine") : w[0]}</span>${seen ? "" : "<u>?</u>"}`;
+      b.setAttribute("aria-label", seen ? `${w[0]}: ${n ? w[n] : "nothing"}` : `Look at the ${w[0]}`);
+      (b as HTMLButtonElement).disabled = seen || S.candle < 1;
+    });
+  } else
+    $("who").innerHTML = S.patients.length
+      ? "<b>Everybody had a cup.</b><em>Let the night end.</em>"
+      : "<b>Nobody is ill tonight.</b><em>Sleep well.</em>";
+  const fit = p ? R.possible(town, S, p, BOOK) : [];
+  $("book").innerHTML = town.ills
+    .filter(([, from]) => from <= S.night)
+    .map(([i, from]) => {
+      const q = BOOK[i],
+        ok = fit.includes(i),
+        signs = q.signs
+          .map((n, part) => {
+            if (!n) return "";
+            const seen = p?.seen[part],
+              has = p && BOOK[p.ill].signs[part] === n;
+            return `<s class="${seen ? (has ? "yes" : "no") : ""}">${signImg(part, n)}</s>`;
+          })
+          .join("");
+      return `<button data-i="${i}" class="${p && !ok ? "out" : ""}${p && fit.length === 1 && ok ? " it" : ""}" aria-label="${q.name}: ${q.signs
+        .map((n, k) => (n ? `${I.WORDS[k][0]} ${I.WORDS[k][n]}` : ""))
+        .filter(Boolean)
+        .join(
+          ", ",
+        )}. Helps: ${q.needs.map((h) => I.HERB_NAMES[h]).join(" and ")}${q.hard ? ". Needs a bed" : ""}"><b>${q.name}${from === S.night && from > 0 ? " <mark>new</mark>" : ""}</b><span>${signs}<i></i>${q.needs.map(herbImg).join("")}${q.hard ? `<u>${img("bed", I.bed)}</u>` : ""}</span></button>`;
+    })
+    .join("");
+  $("book").classList.toggle("many", town.ills.filter(([, f]) => f <= S.night).length > 6);
+  $("herbs").innerHTML = R.HERBS.map(
+    (_, h) =>
+      `<button data-h="${h}" class="${cup.includes(h) ? "on" : ""}" ${S.herbs[h] ? "" : "disabled"} aria-pressed="${cup.includes(h)}" aria-label="${I.HERB_NAMES[h]}, ${S.herbs[h]} left">${herbImg(h)}<b>${S.herbs[h]}</b></button>`,
+  ).join("");
+  const why = p ? R.whyNot(S, p, cup) : "end",
+    give = $("give") as HTMLButtonElement;
+  if (!p || S.candle < R.BREW) {
+    give.textContent = "Let the night end";
+    give.disabled = false;
+    give.dataset.end = "1";
+  } else {
+    give.textContent = why ? (WHY[why] ?? "") : p.bad && !p.bed ? "Cup and a bed" : "Give the cup";
+    give.disabled = !!why;
+    delete give.dataset.end;
+  }
+  show("moon", !!p && S.candle >= R.BREW);
+  $("moon").classList.toggle("on", sure);
+  $("say").textContent = hint(p, fit);
+  placeNight();
+};
+/** Only in the first town, and only until it is clear. */
+const hint = (p: Patient | undefined, fit: number[]) => {
+  if (sure)
+    return `${open().length === 1 ? "One is" : `${open().length} are`} still without a cup. Tap the moon again to end the night.`;
+  if (!p || serving) return "";
+  if (town.id === "mill" && S.night < 2) {
+    if (S.night && p.seen.filter(Boolean).length > 1) return "";
+    if (cup.length && !R.whyNot(S, p, cup)) return S.night ? "" : "Now give the cup.";
+    if (fit.length === 1) return "Only one page still fits. Tap it: these are the herbs.";
+    return S.night ? "" : "Tap a place on the body to look at it. Every look costs a piece of the candle.";
+  }
+  if (town.id === "market" && S.night === 0 && fit.length === 2)
+    return "Two pages left? A cup holds up to three herbs, sometimes that is enough for both.";
+  return "";
+};
+const look = (part: number) => {
+  const p = patient();
+  if (!p || serving || mode !== "night" || p.seen[part]) return;
+  if (!act(`look ${who} ${part}`)) return play("no");
+  const n = BOOK[p.ill].signs[part];
+  flash = part;
+  flashT = 0;
+  sure = false;
+  play(
+    n
+      ? (
+          ["hot", "cold", "sign", "sign", "sign", "sign", "rattle", "whistle", "sign", "cold", "drum", "growl"] as const
+        )[part * 2 + n - 1]
+      : "look",
+  );
+  paintNight();
+};
+const TINTS = ["#a8c8b4", "#55c47e", "#ff9a1f", "#fbf3ea", "#4a8a34", "#5a3a9c"];
+const give = () => {
+  const p = patient();
+  if ($("give").dataset.end) return endNight();
+  if (!p || serving || mode !== "night") return;
+  const herbs = [...cup].sort().join("");
+  if (!act(`give ${who} ${herbs}`)) return play("no");
+  serving = { t: 0, good: p.well, tint: TINTS[cup[0]], who, p };
+  play("brew");
+  paintNight();
+};
+const endNight = () => {
+  if (mode !== "night" || serving) return;
+  if (!act("dawn")) return;
+  sure = false;
+  dawn();
+};
+
+/* ---------- morning ---------- */
+const GIFTS: Record<string, string> = {
+  candle: "brings candle ends: two more pieces every night",
+  hands: "helps by day: one more pair of hands",
+  herbs: "works in the garden: one more of every herb each day",
+  bed: "builds a bed for you",
+  cat: "lends you the cat: rats leave for one pair of hands",
+};
+const pages = (...on: string[]) => {
+  for (const id of ["menu", "hud", "night", "plan", "houses", "ad", "card"]) show(id, on.includes(id));
+};
+const card = (html: string, low = false) => {
+  const c = $("card");
+  c.innerHTML = html;
+  c.classList.toggle("low", low);
+  show("card", true);
+  c.scrollTop = 0;
+  (c.querySelector(".go") as HTMLElement | null)?.focus({ preventScroll: true });
+};
+const faces = (who: number[], mood: P.Mood) =>
+  `<span class="faces">${who.map((w) => faceImg(w, mood)).join("")}</span>`;
+const dawn = () => {
+  if (S.now === "end") return end();
+  mode = "dawn";
+  sceneT = 0;
+  air.day = true;
+  play(S.dawn.cart.length > S.dawn.home.length ? "lost" : "dawn");
+  pages();
+  const { home, cart, worse } = S.dawn,
+    lines: string[] = [];
+  if (home.length)
+    lines.push(
+      `${faces(home, "glad")}<b>${Name(home[0])}${home.length > 1 ? `${home.length > 2 ? `, ${home.slice(1, -1).map(lower).join(", ")}` : ""} and ${lower(home.at(-1)!)}` : ""}</b> ${home.length > 1 ? "are" : "is"} well and ${home.length > 1 ? "walk" : "walks"} home.`,
+    );
+  for (const w of home) if (PEOPLE[w].gift) lines.push(`<i>★</i> <b>${Name(w)}</b> ${GIFTS[PEOPLE[w].gift]}.`);
+  if (worse.length)
+    lines.push(
+      `${faces(worse, "ill")}<b>${worse.length === 1 ? Name(worse[0]) : `${Name(worse[0])}${worse.length > 2 ? `, ${worse.slice(1, -1).map(lower).join(", ")}` : ""} and ${lower(worse.at(-1)!)}`}</b> ${worse.length > 1 ? "feel" : "feels"} worse and ${worse.length > 1 ? "need" : "needs"} a bed tonight, or the cart comes.`,
+    );
+  if (cart.length) lines.push(`${faces(cart, "sad")}The cart takes <b>${list(cart.map(lower))}</b> to the next town.`);
+  if (!lines.length) lines.push("A quiet night. Nobody came.");
+  card(
+    `<h2>Morning</h2>${lines.map((l) => `<p>${l}</p>`).join("")}<button class="go" id="mp">Go through the town</button>`,
+    true,
+  );
+  $("mp").onclick = () => {
+    wake();
+    toDay();
+  };
+};
+
+/* ---------- the day ---------- */
+const toDay = () => {
+  mode = "day";
+  air.day = true;
+  picked = -1;
+  pages("hud", "plan", "houses");
+  $("houses").innerHTML = town.houses.map((_, i) => `<button data-n="${i}"></button>`).join("");
+  paintDay();
+};
+const paintDay = () => {
+  $("name").textContent = town.name;
+  $("sub").textContent = `Day ${S.night + 1} of ${town.nights}`;
+  const falls = R.falls(town, S);
+  $("soon").innerHTML = falls.length
+    ? `${faces(falls, "shock")}<b>Tonight ${falls.length === 1 ? "one falls" : `${falls.length} fall`} ill.</b> Rats live there.`
+    : S.rats.length
+      ? "<b>Nobody falls ill tonight.</b> But the rats go on."
+      : "<b>No rats in the town.</b>";
+  $("hands").innerHTML =
+    `${img("hand", I.hand).repeat(S.hands)}<span>${S.hands ? `${S.hands} pair${S.hands > 1 ? "s" : ""} of hands left` : "No hands left today"}</span>`;
+  $("hands").classList.toggle("none", !S.hands);
+  const h = picked,
+    b = $("shut") as HTMLButtonElement;
+  if (h < 0) {
+    b.textContent = "Tap a house";
+    b.disabled = true;
+  } else {
+    const rats = S.rats.includes(h),
+      cost = R.costOf(S, h);
+    b.innerHTML = S.shut.includes(h)
+      ? "No rat gets in here"
+      : `${rats ? "Drive the rats out" : "Close the holes"} ${img("hand", I.hand).repeat(cost)}`;
+    b.disabled = S.shut.includes(h) || S.hands < cost;
+  }
+  $("garden").innerHTML = R.HERBS.map(
+    (_, i) =>
+      `<button data-h="${i}" ${S.hands && S.herbs[i] < R.MOST ? "" : "disabled"} aria-label="Pick two ${I.HERB_NAMES[i]}, you have ${S.herbs[i]}">${herbImg(i)}<b>${S.herbs[i]}</b><u>+2</u></button>`,
+  ).join("");
+  [...$("houses").children].forEach((c, i) => {
+    const names = town.houses[i].who.map(
+      (w) =>
+        `${lower(w)}${S.fate[w] === "ok" ? "" : S.fate[w] === "safe" ? " (safe)" : S.fate[w] === "gone" ? " (gone)" : " (ill)"}`,
+    );
+    c.setAttribute(
+      "aria-label",
+      `House of ${list(names)}${S.rats.includes(i) ? ", with rats" : ""}${S.shut.includes(i) ? ", closed" : ""}`,
+    );
+  });
+  $("tip").textContent =
+    town.id === "mill" && S.night === 1
+      ? "Rats bring the illness. The arrows show where they go tonight. Tap a house to close its holes, or pick herbs."
+      : h >= 0
+        ? `${Name(town.houses[h].who[0])}${town.houses[h].who.length > 1 ? ` and ${list(town.houses[h].who.slice(1).map(lower))}`.replace(" and the", town.houses[h].who.length > 2 ? ", the" : " and the") : ""}`
+        : "";
+  placeDay();
+};
+const toNight = () => {
+  if (!act("evening")) return;
+  if (S.now === "end") return end();
+  startNight();
+};
+const startNight = () => {
+  mode = "night";
+  air.day = false;
+  serving = null;
+  pages("hud", "night");
+  play("dusk");
+  const o = open();
+  /* the worst first */
+  choose((o.find((p) => p.bad) ?? o[0])?.who ?? -1);
+};
+
+/* ---------- the end ---------- */
+/** Where every night and every day began: how many things had been done until then. */
+const marks = () => did.map((a, i) => (a === "dawn" || a === "evening" ? i + 1 : 0)).filter(Boolean);
+const end = () => {
+  mode = "end";
+  sceneT = 0;
+  air.day = true;
+  pages();
+  const gone = R.lost(S),
+    got = R.starsFor(town, S);
+  if (S.won) {
+    play("won");
+    if (town.id === "strange") {
+      save.strange = { won: save.strange.won + 1, n: save.strange.n + 1 };
+    } else save.done[town.id] = Math.max(save.done[town.id] ?? 0, got);
+    store();
+    const i = TOWNS.indexOf(town),
+      next = TOWNS[i + 1];
+    const early = S.night < town.nights ? "No rats, nobody ill. " : "The ship with the doctors from the city is here. ";
+    card(
+      `${town.id === "strange" ? "" : `<div class="st big">${starRow(got)}</div>`}<h2>${gone ? "The town is through" : "The whole town is well"}</h2><p>${early}${gone ? `${gone === 1 ? "One had" : `${gone} had`} to leave for the next town.${got && town.id !== "strange" ? ` For ${got === 2 ? "three" : "two"} stars ${got === 2 ? "nobody has to" : `at most ${town.par[1]} may`}.` : ""}` : "Nobody had to leave."}</p><button class="go" id="nx">${next ? "Next town" : "A strange town"}</button><div class="two"><button id="ag">${gone ? "Again" : "Play again"}</button><button id="lv">Towns</button></div>${gone ? backs() : ""}`,
+      true,
+    );
+    $("nx").onclick = () => (next ? start(next.id) : start("strange"));
+  } else {
+    play("lost");
+    keepGame();
+    card(
+      `<h2>Too many had to leave</h2><p>${gone} people are in the next town now, and the houses are empty. It began earlier than tonight. Go back and do it differently.</p>${backs(true)}<div class="two"><button id="ag">From the first night</button><button id="lv">Towns</button></div>`,
+      true,
+    );
+  }
+  $("ag").onclick = () => start(town.id, true);
+  $("lv").onclick = menu;
+  wireBacks();
+};
+/** A lost town is kept, so that one can go back in it later too. */
+const keepGame = () => {
+  save.game = { town: town.id, n: no, did };
+  keep("doctor", JSON.stringify(save));
+};
+const backs = (big = false) => {
+  /* the last days and nights, not the one that has just begun */
+  const all = marks()
+      .map((m) => ({ m, day: did[m - 1] === "dawn", n: did.slice(0, m).filter((a) => a === "dawn").length + 1 }))
+      .filter((q) => q.day && q.n <= town.nights),
+    two = all.filter((q) => q.m < did.length).slice(-2);
+  const html = two.map(
+    (q, i) =>
+      `<button data-back="${q.m}" class="${big && i === two.length - 1 ? "go" : ""}">Back to the morning of day ${q.n}</button>`,
+  );
+  if (!html.length) return "";
+  return big
+    ? html.reverse().join("").replace("</button><button", '</button><div class="two"><button') +
+        (html.length > 1 ? "</div>" : "")
+    : `<div class="two">${html.join("")}</div>`;
+};
+const wireBacks = () => {
+  for (const b of document.querySelectorAll<HTMLElement>("[data-back]"))
+    b.onclick = () => {
+      wake();
+      replay(did.slice(0, +b.dataset.back!));
+      store();
+      resume();
+    };
+};
+/** Go on wherever the rules are. */
+const resume = () => {
+  serving = null;
+  if (S.now === "end") end();
+  else if (S.now === "day") toDay();
+  else startNight();
+};
+const start = (id: string, fresh = false) => {
+  wake();
+  const old = save.game;
+  no = id === "strange" ? save.strange.n : 0;
+  town = id === "strange" ? strange(no) : TOWNS.find((t) => t.id === id)!;
+  replay(!fresh && old && old.town === id && old.n === no ? old.did : []);
+  between.played(id === "strange" ? `Strange town ${no}` : town.name);
+  if (S.now === "end" && !S.won) return end();
+  resume();
+};
+
+/* ---------- pause and menu ---------- */
+const pause = () => {
+  if (mode !== "night" && mode !== "day") return;
+  was = mode;
+  mode = "pause";
+  const from =
+      marks()
+        .filter((m) => m < did.length)
+        .at(-1) ?? 0,
+    night = S.now === "night";
+  card(
+    `<h2>${town.name}</h2><p>${night ? "Look, find the page that fits, and give its two herbs. Every look and every cup costs a piece of the candle, and what is left of it, up to three, burns on tomorrow. Whoever gets no right cup is worse the next night, and then the cart comes." : "Every house with rats sends somebody to you tonight. Rats go on to the next house, unless it is closed."}</p><button class="go" id="on">Go on</button><div class="two"><button id="bk" ${did.length ? "" : "disabled"}>${night ? "This night again" : "This day again"}</button><button id="lv">Towns</button></div>${backs()}<div class="two"><button data-all>All games</button></div>`,
+  );
+  $("on").onclick = unpause;
+  $("lv").onclick = menu;
+  $("bk").onclick = () => {
+    wake();
+    replay(did.slice(0, from));
+    store();
+    resume();
+  };
+  wireBacks();
+};
+const unpause = () => {
+  wake();
+  show("card", false);
+  mode = was;
+};
+const menu = () => {
+  mode = "menu";
+  serving = null;
+  air.day = false;
+  pages("menu");
+  const got = Object.values(save.done).reduce((a, b) => a + b, 0),
+    G = save.game,
+    next = TOWNS.find((t) => !save.done[t.id]) ?? TOWNS[TOWNS.length - 1],
+    name = (id: string) => (id === "strange" ? "the strange town" : TOWNS.find((t) => t.id === id)!.name),
+    nightOf = (d: string[]) => d.filter((a) => a === "dawn").length + 1;
+  $("total").innerHTML = `<b>${got}</b> of ${TOWNS.length * 3} stars`;
+  $("go").textContent = G ? "Go on" : got ? "Next town" : "Play";
+  $("go").onclick = () => start(G ? G.town : next.id);
+  $("where").textContent = G
+    ? `${name(G.town)[0].toUpperCase()}${name(G.town).slice(1)}, day ${Math.min(nightOf(G.did), 9)}`
+    : "";
+  $("towns").innerHTML =
+    TOWNS.map((t, i) => {
+      const shut = i > 0 && !save.done[TOWNS[i - 1].id] && !save.done[t.id];
+      return `<button data-t="${t.id}" ${shut ? "disabled" : ""}><b>${t.name}</b><span>${t.text} ${t.nights} nights.</span><i class="st">${starRow(save.done[t.id] ?? 0)}</i></button>`;
+    }).join("") +
+    `<button data-t="strange" class="more" ${save.done.market ? "" : "disabled"}><b>A strange town</b><span>${save.done.market ? (save.strange.won ? `You have helped ${save.strange.won} so far. Every one is different.` : "Always a new one, with other people, streets and pages.") : "Comes after the market town."}</span></button>`;
+};
+
+/* ---------- the fake ad ---------- */
+const AD: [string, number[], string][] = [
+  ["99% can't cure him!", [0, 0, 0, 0, 1, 0], "ill"],
+  ["Is it... SOUP?", [1, 0, 0, 0, 1, 0], "shock"],
+  ["MORE SOUP!", [1, 0, 1, 0, 1, 1], "shock"],
+  ["Oops", [2, 2, 1, 2, 2, 1], "shock"],
+];
+let adT = 0,
+  adStep = 0;
+const startAd = () => {
+  mode = "ad";
+  adT = adStep = 0;
+  pages("ad");
+  $("cap").textContent = AD[0][0];
+};
+const yourTurn = () => {
+  save.seen = true;
+  store();
+  mode = "end";
+  sceneT = 0;
+  pages();
+  card(
+    `<h2>Your turn</h2><p>This is the real game, not a video of one. Look first: every illness has its signs, and the book knows two herbs for each. Then see who walks home in the morning.</p><button class="go" id="nx">Play it for real</button><div class="two"><button id="lv">Towns</button></div>`,
+    true,
+  );
+  $("nx").onclick = () => start("mill");
+  $("lv").onclick = menu;
+};
+
+/* ---------- input ---------- */
+const wire = (id: string, f: (b: HTMLElement) => void) => {
+  $(id).addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest("button");
+    if (!b || b.disabled) return;
+    wake();
+    f(b);
+  });
+};
+wire("row", (b) => !serving && choose(+b.dataset.w!));
+wire("book", (b) => {
+  const p = patient();
+  if (!p || serving) return;
+  const needs = BOOK[+b.dataset.i!].needs,
+    both = [...new Set([...cup, ...needs])];
+  /* the same page again empties the cup, a second page joins if there is room */
+  cup = needs.every((h) => cup.includes(h)) ? [] : both.length <= R.CUP ? both : [...needs];
+  play("herb");
+  paintNight();
+});
+wire("herbs", (b) => {
+  if (!patient() || serving) return;
+  const h = +b.dataset.h!;
+  if (cup.includes(h)) cup = cup.filter((q) => q !== h);
+  else if (cup.length < R.CUP) cup.push(h);
+  else return play("no");
+  play("herb");
+  paintNight();
+});
+wire("give", give);
+wire("moon", () => {
+  if (serving) return;
+  if (!sure) {
+    sure = true;
+    paintNight();
+  } else endNight();
+});
+wire("houses", (b) => {
+  picked = +b.dataset.n!;
+  play(S.rats.includes(picked) ? "rats" : "look");
+  paintDay();
+});
+wire("shut", () => {
+  const rats = S.rats.includes(picked);
+  if (picked < 0 || !act(`close ${picked}`)) return play("no");
+  play("nail");
+  if (rats) play("rats");
+  bits.burst(at[picked].x, at[picked].y - 20, 14, ["#c98a4a", "#ffe28a", "#fff"], 150, 300, 4, 0.6, 0);
+  paintDay();
+});
+wire("garden", (b) => {
+  if (act(`pick ${b.dataset.h}`)) play("herb");
+  paintDay();
+});
+wire("evening", toNight);
+wire("home", pause);
+wire("skip", yourTurn);
+wire("watch", startAd);
+wire("towns", (b) => start(b.dataset.t!));
+/* the body itself can be tapped too */
+cv.addEventListener("pointerdown", (e) => {
+  wake();
+  if (mode !== "night" || serving) return;
+  const x = (e.clientX - px) / pk,
+    y = (e.clientY - py) / pk;
+  let best = -1,
+    low = 34;
+  BODY.forEach(([a, b], i) => {
+    const d = Math.min(Math.hypot(a - x, b - y), i === 4 ? Math.hypot(-a - x, b - y) : 1e9);
+    if (d < low) {
+      low = d;
+      best = i;
+    }
+  });
+  if (best >= 0) look(best);
+});
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.ctrlKey || e.metaKey) return;
+  if (mode === "night" || mode === "day") pause();
+  else if (mode === "pause") unpause();
+  else if (mode === "end" || mode === "dawn") menu();
+});
+addEventListener("resize", size);
+
+/* ---------- drawing ---------- */
+const drawNight = (dt: number) => {
+  const p = serving ? serving.p : patient(),
+    w = flat ? $("desk").getBoundingClientRect().left : W;
+  V.room(g, W, H, py, clamp(S.candle / town.candle, 0, 1), time);
+  if (!p) return;
+  const ill = BOOK[p.ill],
+    done = serving && serving.t > 0.75,
+    good = !!done && serving!.good;
+  g.save();
+  g.translate(w / 2, py);
+  g.scale(pk, pk);
+  if (p.bed && (!serving || done)) V.pillow(g);
+  P.patient(g, p.who, {
+    signs: ill.signs.map((n, i) => (p.seen[i] && !good ? n : 0)),
+    mood: serving ? (done ? (good ? "glad" : "shock") : "ah") : "ill",
+    time,
+  });
+  if (p.bed && (!serving || done)) V.blanket(g);
+  if (serving && serving.t < 0.95) V.serve(g, clamp(serving.t / 0.5, 0, 1), serving.tint);
+  g.restore();
+  if (!serving) {
+    /* lines from the places to the body */
+    SPOTS.forEach(([side], i) => {
+      const b = ($("parts").children[i] as HTMLElement).getBoundingClientRect(),
+        x0 = side < 0 ? b.right - 4 : b.left + 4,
+        y0 = b.top + 19,
+        x1 = w / 2 + BODY[i][0] * pk,
+        y1 = py + BODY[i][1] * pk,
+        on = p.seen[i];
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.lineTo(x1, y1);
+      g.strokeStyle = on ? "rgba(255,214,90,.9)" : "rgba(255,243,214,.55)";
+      g.lineWidth = 2.4;
+      g.setLineDash(on ? [] : [3, 6]);
+      g.stroke();
+      g.setLineDash([]);
+      g.beginPath();
+      g.arc(x1, y1, on ? 4.5 : 3.5, 0, 7);
+      g.fillStyle = on ? "#ffd65a" : "#fff3d6";
+      g.fill();
+    });
+    if (flash >= 0) {
+      flashT += dt;
+      const u = flashT / 0.5;
+      if (u > 1) flash = -1;
+      else {
+        g.beginPath();
+        g.arc(w / 2 + BODY[flash][0] * pk, py + BODY[flash][1] * pk, 10 + u * 46, 0, 7);
+        g.strokeStyle = `rgba(255,235,150,${1 - u})`;
+        g.lineWidth = 5;
+        g.stroke();
+      }
+    }
+  } else if (done)
+    V.words(
+      g,
+      good ? "That's the one!" : "That didn't help",
+      w / 2,
+      Math.max(py - 246 * pk, 130),
+      25,
+      good ? "#a6e3a0" : "#ff9d94",
+      7,
+    );
+};
+const tickNight = (dt: number) => {
+  if (!serving) return;
+  const t0 = serving.t;
+  serving.t += dt;
+  if (t0 < 0.75 && serving.t >= 0.75) {
+    play(serving.good ? "well" : "wrong");
+    if (serving.good) bits.burst(px, py - 130 * pk, 18, ["#a6e3a0", "#ffd65a", "#fff"], 190, 220, 5, 0.9, 3);
+  }
+  if (serving.t > (serving.good ? 1.9 : 2.2)) {
+    serving = null;
+    const o = open();
+    choose((o.find((p) => p.bad) ?? o[0])?.who ?? -1);
+  }
+};
+const drawAd = (dt: number) => {
+  adT += dt;
+  const [, signs, mood] = AD[adStep],
+    k = Math.min(H / 430, W / 250);
+  V.room(g, W, H, H * 0.78, 1, time);
+  g.save();
+  const up = adStep === 3 ? Math.max(0, adT - 0.9) ** 2 * 220 : 0;
+  g.translate(W / 2 + Math.sin(adT * 6) * (up ? 14 : 0), H * 0.8 - up);
+  g.scale(k, k);
+  P.patient(g, 9, { signs, mood: mood as P.Mood, time });
+  if (adStep < 3 && adT > 0.9) V.serve(g, clamp((adT - 0.9) / 0.6, 0, 1), ["#ff9a1f", "#e5484d", "#6fc24e"][adStep]);
+  g.restore();
+  P.doctor(g, 62, H * 0.98, Math.min(1.2, k), time, 1);
+  if (adStep < 3 && adT > 2.3) {
+    adStep++;
+    adT = 0;
+    play("wrong");
+    $("cap").textContent = AD[adStep][0];
+  } else if (adStep === 3 && adT > 2.9) yourTurn();
+};
+const tick = (dt: number) => {
+  time += dt;
+  sceneT += dt;
+  air.on = mode !== "pause" && !document.hidden;
+  cv.style.visibility = mode === "menu" ? "hidden" : "";
+  if (mode === "menu") return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const m = mode === "pause" ? was : mode;
+  if (m === "ad") drawAd(dt);
+  else if (m === "night") {
+    if (mode !== "pause") tickNight(dt);
+    if (mode === "night" || mode === "pause") drawNight(dt);
+  } else if (m === "day") {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(floor, 0, 0);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    V.town(g, town, S, at, mk, time, picked);
+  } else {
+    const c = $("card").getBoundingClientRect(),
+      y = flat ? H * 0.72 : clamp(c.top - 44, 120, H * 0.6);
+    const all = m === "end" && S.won;
+    V.morning(
+      g,
+      W,
+      H,
+      y,
+      sceneT,
+      all ? S.fate.map((f, i) => (f === "safe" ? i : -1)).filter((i) => i >= 0) : m === "dawn" ? S.dawn.home : [],
+      m === "dawn" || (m === "end" && !S.won) ? S.dawn.cart : [],
+      all,
+    );
+  }
+  bits.draw(g, dt);
+};
+
+/* ---------- start ---------- */
+/** A save from somewhere else, or half of one, must not stop the game. */
+const tidy = (q: Save): Save => {
+  const num = (v: unknown) => (Number.isFinite(v) && (v as number) > 0 ? Math.round(v as number) : 0),
+    s = (q.strange && typeof q.strange === "object" ? q.strange : {}) as Save["strange"],
+    G = q.game;
+  return {
+    done: Object.fromEntries(
+      Object.entries(q.done && typeof q.done === "object" ? q.done : {})
+        .filter(([k, v]) => TOWNS.some((t) => t.id === k) && num(v))
+        .map(([k, v]) => [k, Math.min(3, num(v))]),
+    ),
+    seen: !!q.seen,
+    strange: { won: num(s.won), n: Math.max(1, num(s.n)) },
+    game:
+      G &&
+      typeof G === "object" &&
+      Array.isArray(G.did) &&
+      G.did.every((a) => typeof a === "string") &&
+      (G.town === "strange" || TOWNS.some((t) => t.id === G.town))
+        ? { town: G.town, n: num(G.n), did: G.did }
+        : null,
+  };
+};
+const boot = async () => {
+  save = tidy(saved("doctor", save));
+  if (save.game?.town === "strange") save.strange.n = Math.max(1, save.game.n);
+  $("parts").innerHTML = I.WORDS.map(() => "<button></button>").join("");
+  [...$("parts").children].forEach((b, i) => ((b as HTMLElement).onclick = () => (wake(), look(i))));
+  await fonts();
+  size();
+  if (save.seen) menu();
+  else startAd();
+  frames(tick);
+};
+Object.assign(window, {
+  /* Back button of the Android app: true if the game used it */
+  goBack: () => {
+    if (mode === "menu" || mode === "ad") return false;
+    if (mode === "pause") unpause();
+    else if (mode === "night" || mode === "day") pause();
+    else menu();
+    return true;
+  },
+  doctor: {
+    get state() {
+      return S;
+    },
+    get mode() {
+      return mode;
+    },
+    get town() {
+      return town;
+    },
+    get save() {
+      return save;
+    },
+    get who() {
+      return who;
+    },
+    get busy() {
+      return !!serving;
+    },
+    start,
+    menu,
+    tick,
+    choose,
+  },
+});
+void boot();

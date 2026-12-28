@@ -46,6 +46,8 @@ const clearing = (v) =>
     },
     ["map", "kept"],
   )(v);
+/* a town that the plague doctor is still in: everything done so far, as short words */
+const visit = (v) => v === null || like({ town: text, n: num, did: list(text) }, ["town", "did"])(v);
 const SHAPES = {
   army: like({ lv: (v) => num(v) && v >= 1, perks: each(num), best: num, tries: num }, ["lv"]),
   pullpin: like({ ...stars, last: text }, ["done"]),
@@ -66,6 +68,7 @@ const SHAPES = {
   glade: like({ ...stars, best: each(num), day: clearing }, ["done"]),
   hotel: like({ ...stars, best: each(num), builds: list(text), know: list(text), long: num }, ["done"]),
   cakes: like({ ...stars, today: like({ day: num, used: num, row: num }, ["day"]) }, ["done"]),
+  doctor: like({ ...stars, strange: like({ won: num, n: num }, ["n"]), game: visit }, ["done"]),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),

@@ -351,9 +351,9 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="11" hidden>
+      <aside id="note" data-note="12" hidden>
         <p>
-          <strong>New:</strong> ten games, from Escape the zombies to The little hotel and Whole cakes only, and 100
+          <strong>New:</strong> eleven games, from Escape the zombies to Whole cakes only and The plague doctor, and 100
           more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
@@ -622,6 +622,20 @@
               <b id="cks"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="the-plague-doctor/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/the-plague-doctor.jpg"
+                alt="A doctor with a long beaked mask and a wide hat brings a green cup to a sick smith with red eyes, at night by the window"
+              />
+            </div>
+            <div class="txt">
+              <h2>The plague doctor</h2>
+              <p>Look first, then brew. In the morning they walk home.</p>
+              <b id="plg"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -688,6 +702,7 @@
         set("gld", sum(read("glade")) ? `${sum(read("glade"))} of 12 stars` : "");
         set("htl", sum(read("hotel")) ? `${sum(read("hotel"))} of 21 stars` : "");
         set("cks", sum(read("cakes")) ? `${sum(read("cakes"))} of 108 stars` : "");
+        set("plg", sum(read("doctor")) ? `${sum(read("doctor"))} of 12 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

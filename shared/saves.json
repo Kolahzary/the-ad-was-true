@@ -81,7 +81,13 @@
       "seen": true,
       "long": 7
     },
-    "cakes": { "done": { "d1": 3, "d2": 1 }, "seen": true, "today": { "day": 20815, "used": 22, "row": 3 } }
+    "cakes": { "done": { "d1": 3, "d2": 1 }, "seen": true, "today": { "day": 20815, "used": 22, "row": 3 } },
+    "doctor": {
+      "done": { "mill": 3, "market": 2 },
+      "seen": true,
+      "strange": { "won": 1, "n": 2 },
+      "game": { "town": "harbour", "n": 0, "did": ["look 25 0", "give 25 13", "dawn", "close 5", "pick 3", "evening"] }
+    }
   },
   "keys": {
     "army-and-gates": "army",
@@ -103,7 +109,8 @@
     "slide-the-glass": "bar",
     "the-winter-clearing": "glade",
     "the-little-hotel": "hotel",
-    "whole-cakes-only": "cakes"
+    "whole-cakes-only": "cakes",
+    "the-plague-doctor": "doctor"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -125,6 +132,7 @@
     "gls": "5 of 90 stars",
     "gld": "3 of 12 stars",
     "htl": "5 of 21 stars",
-    "cks": "4 of 108 stars"
+    "cks": "4 of 108 stars",
+    "plg": "5 of 12 stars"
   }
 }

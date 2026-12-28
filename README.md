@@ -32,6 +32,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/the-winter-clearing.jpg" width="150" alt=""> | [The winter clearing](games/the-winter-clearing) | Chop, carry, sell, and push the forest back until there is a village. Mind the bears at night |
 | <img src="site/pictures/the-little-hotel.jpg" width="150" alt=""> | [The little hotel](games/the-little-hotel) | You are the night porter, alone, with two hands. Towels, tea, a trumpet and a flood, and at last everybody sleeps |
 | <img src="site/pictures/whole-cakes-only.jpg" width="150" alt=""> | [Whole cakes only](games/whole-cakes-only) | Put plates of mixed cake next to each other, and equal slices find each other. 36 days, and a new counter every morning |
+| <img src="site/pictures/the-plague-doctor.jpg" width="150" alt=""> | [The plague doctor](games/the-plague-doctor) | Look at the sick, find the page in the book, brew two herbs, and keep the rats out of the houses. Four towns and any number of strange ones |
 | <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
 
 ## Run it
@@ -233,6 +234,8 @@ Bugs and ideas for later are in the issues.
   waited longest gets everybody to sleep, one who runs for one thing after another loses guests on the later nights.
 - **Whole cakes only:** simulated confectioners play every day. One who looks at each place once always sells out, one who puts
   plates anywhere soon has a full counter, and the slices always move by the same short rule.
+- **The plague doctor:** simulated doctors work in every town. One who looks first and plans the days saves everybody, one who
+  guesses loses many, and one who gives any cup to anybody loses the town.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
   prints who wins how often, with which gun.

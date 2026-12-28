@@ -1,6 +1,6 @@
 Small games that really play like the misleading mobile game ads, all in one Android app: Army and gates, Pull the pin,
 Number tower, Hold the path, Save the dog, Save the king, Freezing town, King on the wall, Dig to the fish, Escape the zombies, Keep them warm,
-The last train, Spell your way out, The bus that grows, One week at the court, Slide the glass, The winter clearing, The little hotel and Whole cakes only. Plus Picnic Panic, which is not from an ad: we made it up.
+The last train, Spell your way out, The bus that grows, One week at the court, Slide the glass, The winter clearing, The little hotel, Whole cakes only and The plague doctor. Plus Picnic Panic, which is not from an ad: we made it up.
 
 **New in 1.8:** Dig to the fish, a tenth game with 15 levels of digging: water has to reach the fish before the lava does.
 Every menu and pause card has an All games button, and the start page offers to carry on where you stopped. One sound switch
