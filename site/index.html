@@ -351,9 +351,9 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="10" hidden>
+      <aside id="note" data-note="11" hidden>
         <p>
-          <strong>New:</strong> nine games, from Escape the zombies to The winter clearing and The little hotel, and 100
+          <strong>New:</strong> ten games, from Escape the zombies to The little hotel and Whole cakes only, and 100
           more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
@@ -608,6 +608,20 @@
               <b id="htl"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="whole-cakes-only/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/whole-cakes-only.jpg"
+                alt="A shop counter with plates of mixed cake slices, an arrow that shows lemon going to lemon, a whole strawberry cake, and a grey cat asleep between them"
+              />
+            </div>
+            <div class="txt">
+              <h2>Whole cakes only</h2>
+              <p>Equal slices find each other. Fill a whole cake, and never the whole counter.</p>
+              <b id="cks"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -673,6 +687,7 @@
         set("gls", sum(read("bar")) ? `${sum(read("bar"))} of 90 stars` : "");
         set("gld", sum(read("glade")) ? `${sum(read("glade"))} of 12 stars` : "");
         set("htl", sum(read("hotel")) ? `${sum(read("hotel"))} of 21 stars` : "");
+        set("cks", sum(read("cakes")) ? `${sum(read("cakes"))} of 108 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

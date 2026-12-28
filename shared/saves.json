@@ -80,7 +80,8 @@
       "know": ["desk", "towel"],
       "seen": true,
       "long": 7
-    }
+    },
+    "cakes": { "done": { "d1": 3, "d2": 1 }, "seen": true, "today": { "day": 20815, "used": 22, "row": 3 } }
   },
   "keys": {
     "army-and-gates": "army",
@@ -101,7 +102,8 @@
     "one-week-at-the-court": "court",
     "slide-the-glass": "bar",
     "the-winter-clearing": "glade",
-    "the-little-hotel": "hotel"
+    "the-little-hotel": "hotel",
+    "whole-cakes-only": "cakes"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -122,6 +124,7 @@
     "end": "2 of 9 ends",
     "gls": "5 of 90 stars",
     "gld": "3 of 12 stars",
-    "htl": "5 of 21 stars"
+    "htl": "5 of 21 stars",
+    "cks": "4 of 108 stars"
   }
 }

@@ -158,6 +158,12 @@ importers:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/whole-cakes-only:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
 packages:
 
   '@esbuild/aix-ppc64@0.25.12':
