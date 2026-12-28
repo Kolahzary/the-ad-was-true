@@ -51,6 +51,9 @@ for (const g of GAMES) {
     g,
     "has no goBack for the phone's Back button",
   );
+  /* a pause card that stays in the page has buttons with the same names as the card at the end, and gets their taps */
+  if (all(g).includes('$("end").innerHTML'))
+    ok(all(g).includes('$("card").innerHTML = ""'), g, "leaves the buttons of the pause card in the page");
   /* in the menu and on the pause card; three games have no pause, one has no menu */
   const n = all(g).split("data-all").length - 1,
     want = ["pull-the-pin", "number-tower", "save-the-dog", "picnic-panic"].includes(g) ? 1 : 2;

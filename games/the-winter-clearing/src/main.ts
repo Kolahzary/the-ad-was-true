@@ -223,6 +223,8 @@ const endCard = () => {
   const c = W.c,
     n = R.starsFor(c, took),
     next = maps[maps.indexOf(c) + 1];
+  /* the pause card has buttons with the same names */
+  $("card").innerHTML = "";
   $("end").innerHTML =
     `<div class="st big">${starRow(n)}</div><h2>Where the forest was</h2><p>A village in ${mmss(took)}.${n < 3 ? ` The next star is for ${mmss(c.par[n === 2 ? 0 : 1])}.` : " Nobody could have planned it much better."}</p>${next ? `<button class="go" id="nx">Next: ${next.name}</button>` : `<button class="go" id="ag">Once more</button>`}<div class="two"><button id="mo">This morning</button>${next ? `<button id="ag">Again</button>` : ""}<button id="lv">Maps</button></div>`;
   only("end");
