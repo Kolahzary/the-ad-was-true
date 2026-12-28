@@ -374,6 +374,7 @@ export const begin = (c: Chart, seed = 1, kept?: Kept): World => {
       }
     }
     build(W);
+    clear(W);
   }
   return W;
 };
@@ -394,6 +395,27 @@ export const keep = (w: World): Kept => {
     lost: s.lost,
     boos: s.boos,
   };
+};
+
+/** All trees stand again after a break. The ones between the player and the counter are felled once more. */
+const clear = (w: World) => {
+  const { s } = w,
+    m = s.hero,
+    tree = (c: number) => s.trees.find((t) => !t.t && t.y * w.w + t.x === c && openAt(w, t.x, t.y)),
+    fell = (c: number) => {
+      const t = tree(c);
+      if (!t) return;
+      t.t = TREE.grow;
+      w.solid[c] = 0;
+    };
+  fell(cellOf(w, m.x, m.y));
+  if (canLeave(w)) return;
+  const was = w.solid.slice(),
+    shop = shopOf(s);
+  for (const t of s.trees) if (openAt(w, t.x, t.y)) w.solid[t.y * w.w + t.x] = 0;
+  const path = toHouse(w, shop, m.x, m.y);
+  w.solid.set(was);
+  path.forEach(fell);
 };
 
 /* ---------- walking ---------- */
@@ -449,6 +471,14 @@ export const way = (w: World, x: number, y: number, there: (c: number) => boolea
     }
   }
   return [];
+};
+/** Whether the player can still get to the counter: with a full back he can't chop himself a way out. */
+export const canLeave = (w: World) => {
+  const { hero, houses } = w.s,
+    shop = houses.find((q) => q.kind === "shop");
+  if (!shop) return true;
+  const there = (c: number) => near(shop, (c % w.w) + 0.5, Math.floor(c / w.w) + 0.5);
+  return there(cellOf(w, hero.x, hero.y)) || way(w, hero.x, hero.y, there).length > 0;
 };
 export const cellOf = (w: World, x: number, y: number) => Math.floor(y) * w.w + Math.floor(x);
 /** One step along a path. True: arrived. */
@@ -1029,10 +1059,17 @@ export const step = (w: World, ix: number, iy: number) => {
     if (t.t > 0) return;
     /* not through somebody's feet */
     const on = (b: { x: number; y: number }) => Math.abs(b.x - t.x - 0.5) < 0.85 && Math.abs(b.y - t.y - 0.5) < 0.85;
-    if (on(s.hero) || s.helpers.some(on) || s.bears.some(on)) t.t = 1;
-    else {
-      t.t = 0;
-      w.solid[t.y * w.w + t.x] = 1;
+    if (on(s.hero) || s.helpers.some(on) || s.bears.some(on)) {
+      t.t = 1;
+      return;
+    }
+    t.t = 0;
+    const c = t.y * w.w + t.x;
+    w.solid[c] = 1;
+    /* and it never closes the player's last way out */
+    if (!canLeave(w)) {
+      t.t = 1;
+      w.solid[c] = 0;
     }
   });
 };

@@ -87,6 +87,60 @@ const bearDay = (load, fire) => {
   );
 }
 
+/* ---------- the forest never shuts anybody in ---------- */
+{
+  /** Walks to the counter by the free cells. False: there is no way, or he doesn't get there. */
+  const home = (w) => {
+    const h = w.s.hero,
+      shop = R.shopOf(w.s);
+    for (let i = 0; i < 60 / R.DT; i++) {
+      if (R.near(shop, h.x, h.y)) return true;
+      const c = R.way(w, h.x, h.y, (c) => R.near(shop, (c % w.w) + 0.5, Math.floor(c / w.w) + 0.5))[0];
+      if (c === undefined) return false;
+      const x = (c % w.w) + 0.5 - h.x,
+        y = Math.floor(c / w.w) + 0.5 - h.y,
+        /* first to the middle of the lane, then along it */
+        side = Math.abs(x) > Math.abs(y) ? [0, y] : [x, 0],
+        d = Math.hypot(...side) > 0.12 ? side : [x, y],
+        l = Math.hypot(...d);
+      R.step(w, d[0] / l, d[1] / l);
+      w.s.events.length = 0;
+    }
+    return false;
+  };
+  for (const c of maps) {
+    let tried = 0,
+      shut = 0,
+      after = 0;
+    const base = R.begin(c, 1);
+    for (const [n, t] of base.s.trees.entries()) {
+      if (!R.openAt(base, t.x, t.y)) continue;
+      for (const [x, y] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        /* from a free place next to this tree straight into the forest, until the back is full */
+        const w = R.begin(c, n + 1),
+          h = w.s.hero;
+        Object.assign(h, { x: t.x - x + 0.5, y: t.y - y + 0.5 });
+        if (R.solidAt(w, h.x, h.y) || !R.canLeave(w)) continue;
+        for (let i = 0; i < 40 / R.DT && h.load.length < R.cap(w); i++) R.step(w, x, y);
+        if (h.load.length < R.cap(w)) continue;
+        tried++;
+        run(w, 30);
+        const v = R.begin(c, 1, JSON.parse(JSON.stringify(R.keep(w))));
+        if (!home(w)) shut++;
+        if (!home(v)) after++;
+      }
+    }
+    ok(tried > 5, c.id, "nobody walks into the forest", tried);
+    ok(!shut, c.id, "shuts in", shut, "of", tried, "with a full back");
+    ok(!after, c.id, "shuts in", after, "of", tried, "after a break");
+  }
+}
+
 /* ---------- a day that is kept goes on where it was ---------- */
 for (const c of maps) {
   const w = play(c, good(), 5, 200),
