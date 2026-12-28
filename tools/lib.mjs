@@ -1,5 +1,5 @@
 // Shared by every build: where pages go, and the files they would otherwise fetch from the internet.
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 export const ROOT = join(import.meta.dirname, ".."),
@@ -13,13 +13,47 @@ const FONTS = {
   Nunito: ["nunito", 700, 800, 900],
 };
 
+/** The games as the start page lists them. */
+export const tiles = () =>
+  [
+    ...readFileSync(join(ROOT, "site/index.html"), "utf8").matchAll(
+      /<a class="game" href="([^"/]+)\/index\.html"[\s\S]*?<h2>([^<]+)<\/h2>\s*<p>([^<]+)<\/p>/g,
+    ),
+  ].map(([, game, title, text]) => ({ game, title, text: text.trim().replace(/\s+/g, " ") }));
+
+/** What WhatsApp, Slack and others show under a link. They only take whole addresses; the pages themselves never load these. */
+const SITE = "https://kolahzary.github.io/the-ad-was-true/";
+const preview = (name) => {
+  const t = name
+    ? tiles().find((q) => q.game === name)
+    : { title: "The ad was true", text: "You know the ads. These are the games from them, for real." };
+  if (!t) throw new Error(`${name} has no tile on the start page`);
+  if (!existsSync(join(ROOT, "site/previews", `${name || "start"}.jpg`)))
+    throw new Error(`${name || "the start page"} has no preview picture: node tools/previews.mjs makes it`);
+  const tags = {
+    "og:type": "website",
+    "og:site_name": "The ad was true",
+    "og:title": t.title,
+    "og:description": t.text,
+    "og:url": SITE + (name && `${name}/`),
+    "og:image": `${SITE}previews/${name || "start"}.jpg`,
+    "og:image:width": 1200,
+    "og:image:height": 630,
+  };
+  const quoted = (v) => String(v).replaceAll("&", "&amp;").replaceAll('"', "&quot;");
+  return `${Object.entries(tags)
+    .map(([k, v]) => `<meta property="${k}" content="${quoted(v)}" />`)
+    .join("\n")}\n<meta name="twitter:card" content="summary_large_image" />\n`;
+};
+
 /** Writes dist/<name>/index.html, with the font and Three.js links pointing at our own copies in dist/lib. */
 export const put = (name, html) => {
   const up = name ? "../" : "",
     page = html
       .replace(/https:\/\/fonts\.googleapis\.com\/css2[^"]*/g, `${up}lib/fonts.css`)
       .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/three@[^"]*/g, `${up}lib/three.min.js`)
-      .replace(/"(?:\.\.\/)+shared\/between\.js"/g, `"${up}lib/between.js"`);
+      .replace(/"(?:\.\.\/)+shared\/between\.js"/g, `"${up}lib/between.js"`)
+      .replace("</head>", () => `${preview(name)}</head>`);
   const outside = page.match(/<(?:script|link|img)[^>]*(?:src|href)="https?:[^"]*"/);
   if (outside) throw new Error(`${name || "start page"} still loads something from the internet: ${outside[0]}`);
   if (!page.includes(`src="${up}lib/between.js"`))

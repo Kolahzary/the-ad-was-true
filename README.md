@@ -4,6 +4,13 @@ Small browser games that really play like the misleading mobile game ads.
 
 **Play them: https://kolahzary.github.io/the-ad-was-true/**
 
+<p>
+  <img src="site/screenshots/army-and-gates.jpg" width="200" alt="Army and gates: 46 blue soldiers on a bridge, with a crowd of red ones and number gates ahead">
+  <img src="site/screenshots/freezing-town.jpg" width="200" alt="Freezing town: people warm themselves around a big furnace at night, others fetch wood">
+  <img src="site/screenshots/save-the-king.jpg" width="200" alt="Save the king: the king up to his chest in water, above a board of coloured pieces">
+  <img src="site/screenshots/picnic-panic.jpg" width="200" alt="Picnic Panic: a long line of ants on a honey trail, with ketchup, popcorn and mustard in the way">
+</p>
+
 | | Game | What you do |
 | --- | --- | --- |
 | <img src="site/pictures/army-and-gates.jpg" width="150" alt=""> | [Army and gates](games/army-and-gates) | Slide a squad through number gates, beat the boss |
@@ -36,7 +43,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | Path | What |
 | --- | --- |
 | `games/<name>/` | One folder per game. `pnpm build` in it adds it to `dist/<name>/`, one page that shares `dist/lib` with the others |
-| `site/` | Start page that lists the games and how far you got, and the credits page. Also the app's first screen |
+| `site/` | Start page that lists the games and how far you got, and the credits page. Also the app's first screen. `previews/` are the pictures under shared links, `screenshots/` those in this file |
 | `vendor/` | Other people's code with its licence. The few changes are listed in `CREDITS.md` |
 | `tools/lib.mjs` | Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
 | `tools/page.mjs` | Checks and builds games that are one hand-written page |
@@ -56,7 +63,8 @@ Panic opens with a short fake ad that goes wrong, then the player gets the same 
 offline. It uses the internet for one thing: getting other versions of the games, see below. The games themselves can't
 load or send anything over the web (WebRTC is the one thing Android offers no switch for; no game uses it).
 
-- **Adding a game:** put it in `games/`, add a tile to `site/index.html`, give the page a `window.goBack()`, load
+- **Adding a game:** put it in `games/`, add a tile to `site/index.html`, make its picture for shared
+  links with `node tools/previews.mjs` (after a build), give the page a `window.goBack()`, load
   `../../shared/between.js` before its own script, put an "All games" button (any button with `data-all`) in its menu and on its
   pause card, call `between.played("name of the level")` when one starts, use `between.muted()` and
   `between.mute(on)` for the sound button, and name it in `tools/android/release-notes.md`.

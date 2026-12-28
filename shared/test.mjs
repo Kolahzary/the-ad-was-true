@@ -52,6 +52,27 @@ for (const g of GAMES) {
   ok(p.w.location.href === "../index.html", "All games goes to", p.w.location.href);
 }
 
+/* ---------- the picture under a shared link ---------- */
+{
+  const { tiles } = await import("../tools/lib.mjs"),
+    size = (f) => {
+      /* width and height are in the frame header of a JPEG */
+      const b = readFileSync(join(ROOT, f));
+      for (let i = 2; i < b.length; i += 2 + b.readUInt16BE(i + 2))
+        if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xc2) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5), b.length];
+    };
+  for (const name of ["start", ...GAMES]) {
+    const [w, h, bytes] = size(`site/previews/${name}.jpg`);
+    /* WhatsApp leaves out pictures over 300 KB */
+    ok(w === 1200 && h === 630 && bytes < 300000, name, "has a preview of", w, h, bytes);
+  }
+  ok(
+    tiles().length === GAMES.length && tiles().every((t) => t.title && t.text),
+    "a tile without a title or text",
+    tiles(),
+  );
+}
+
 /* ---------- carry on with the game played last ---------- */
 for (const g of GAMES) ok(all(g).includes("between.played("), g, "does not say that a level starts");
 {
