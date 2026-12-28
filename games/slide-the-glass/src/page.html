@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Slide the glass</title>
+    <meta
+      name="description"
+      content="Slide the glass really plays like the fake mobile ads: push a glass down the long bar, let it bump into its twin, and the two become a better drink for the guest at the far end. 30 bars with puddles, cloths, a sleeping cat and a boat that leans, and one evening that never ends. It opens with a parody ad that pushes too hard."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&display=swap"
+    />
+    <style>
+      :root {
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        color-scheme: light;
+        --ink: #23123b;
+        --gold: #ffc928;
+        --goldd: #d98a0b;
+        --cream: #fff6df;
+        --soft: #d9ccf5;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: linear-gradient(#2a2560, #1a1036) fixed;
+        color: var(--ink);
+        font:
+          600 16px/1.35 "Baloo 2",
+          system-ui,
+          sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+      }
+      #cv {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        display: block;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        border: 0;
+        padding: 0;
+        background: none;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button:focus-visible {
+        outline: 4px solid #ff7a3d;
+        outline-offset: 2px;
+      }
+      h1,
+      h2 {
+        font-family: "Luckiest Guy", "Arial Black", sans-serif;
+        font-weight: 400;
+        margin: 0;
+        line-height: 1.05;
+        letter-spacing: 0.01em;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #hud {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: calc(6px + var(--sat));
+        max-width: 640px;
+        margin: auto;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        padding: 0 8px;
+        pointer-events: none;
+      }
+      #hud button,
+      #menu .snd {
+        pointer-events: auto;
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        background: var(--cream);
+        box-shadow: inset 0 -4px #d9c79d;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      #hud svg,
+      #menu .snd svg {
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 2.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #hud div {
+        flex: 1;
+        text-align: center;
+        line-height: 1.1;
+        color: #fff;
+      }
+      #hud b {
+        display: block;
+        font-size: 16px;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        -webkit-text-stroke: 4px var(--ink);
+        paint-order: stroke fill;
+      }
+      .snd .x {
+        display: none;
+      }
+      .snd.off .x {
+        display: block;
+      }
+      .snd.off .w {
+        display: none;
+      }
+      #lives {
+        flex: none !important;
+        display: flex;
+        gap: 1px;
+        padding: 7px 7px 9px;
+        border-radius: 14px;
+        background: var(--cream);
+        box-shadow: inset 0 -4px #d9c79d;
+      }
+      #lives svg {
+        width: 22px !important;
+        height: 28px !important;
+        fill: #8fd4f7 !important;
+        stroke-width: 2.2 !important;
+      }
+      #lives svg.off {
+        fill: none !important;
+        stroke: #d3122f !important;
+      }
+      #say {
+        position: fixed;
+        top: 47%;
+        left: 50%;
+        translate: -50% 0;
+        margin: 0;
+        padding: 6px 14px 7px;
+        border-radius: 14px;
+        background: var(--cream);
+        border: 3px solid var(--ink);
+        max-width: min(calc(100% - 130px), 340px);
+        width: max-content;
+        font-size: 17px;
+        font-weight: 800;
+        line-height: 1.2;
+        text-align: center;
+        text-wrap: balance;
+        pointer-events: none;
+      }
+      #say:empty {
+        display: none;
+      }
+      .go {
+        display: block;
+        width: 100%;
+        min-height: 58px;
+        border-radius: 18px;
+        background: var(--gold);
+        box-shadow: inset 0 -6px var(--goldd);
+        font:
+          400 23px/1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+        padding: 6px 0 8px;
+      }
+      #card {
+        position: fixed;
+        left: 50%;
+        top: calc(66px + var(--sat));
+        translate: -50% 0;
+        width: min(calc(100% - 24px), 400px);
+        max-height: calc(100% - 78px - var(--sat));
+        overflow: auto;
+        background: var(--cream);
+        border-radius: 26px;
+        padding: 20px 18px 18px;
+        text-align: center;
+        box-shadow:
+          inset 0 -7px #e3d1a5,
+          0 10px 40px rgba(10, 5, 30, 0.55);
+        animation: up 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+      @keyframes up {
+        from {
+          transform: translateY(-60px);
+          opacity: 0;
+        }
+      }
+      #card h2 {
+        font-size: 28px;
+      }
+      #card p {
+        margin: 8px 0 14px;
+        font-size: 16px;
+        text-wrap: balance;
+      }
+      .two {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .two button {
+        flex: 1;
+        min-height: 46px;
+        border-radius: 14px;
+        background: #eeddb2;
+        box-shadow: inset 0 -4px #d3bd86;
+        font-weight: 800;
+      }
+      .st {
+        display: flex;
+        justify-content: center;
+        gap: 1px;
+      }
+      .st svg {
+        width: 17px;
+        height: 17px;
+        fill: #cdb985;
+      }
+      .st svg.on {
+        fill: #ff9d0b;
+      }
+      .st.big {
+        margin-bottom: 6px;
+      }
+      .st.big svg {
+        width: 58px;
+        height: 58px;
+        stroke: var(--ink);
+        stroke-width: 1.6;
+        stroke-linejoin: round;
+      }
+      .chain {
+        list-style: none;
+        margin: 0 0 14px;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px 6px;
+      }
+      .chain li {
+        width: 76px;
+        font-size: 14px;
+        font-weight: 800;
+        line-height: 1.1;
+      }
+      .chain canvas {
+        display: block;
+        width: 56px;
+        height: 56px;
+        margin: 0 auto -2px;
+      }
+      #ad {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        max-width: 640px;
+        margin: auto;
+      }
+      #ad p {
+        position: absolute;
+        left: 12px;
+        top: calc(12px + var(--sat));
+        margin: 0;
+        padding: 2px 10px;
+        border-radius: 8px;
+        background: var(--cream);
+        font-size: 15px;
+      }
+      #skip {
+        position: absolute;
+        right: 12px;
+        top: calc(6px + var(--sat));
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 14px;
+        background: rgba(20, 12, 45, 0.85);
+        color: #fff;
+        font-weight: 800;
+        pointer-events: auto;
+      }
+      #cap {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: calc(62px + var(--sat));
+        text-align: center;
+        font-size: clamp(28px, 8.5vw, 42px);
+        color: #fff;
+        -webkit-text-stroke: 9px #d3122f;
+        paint-order: stroke fill;
+        transform: rotate(-2deg);
+      }
+      #menu {
+        position: fixed;
+        inset: 0;
+        overflow: auto;
+        touch-action: pan-y;
+        color: #fff;
+      }
+      #menu > div {
+        max-width: 560px;
+        margin: auto;
+        padding: calc(26px + var(--sat)) 16px 40px;
+      }
+      #menu header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 44px;
+        gap: 4px 12px;
+        align-items: start;
+        margin-bottom: 18px;
+      }
+      #menu .all {
+        justify-self: start;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0 16px 3px 10px;
+        margin-bottom: 12px;
+        border-radius: 14px;
+        background: var(--cream);
+        box-shadow: inset 0 -4px #d9c79d;
+        color: var(--ink);
+        font-weight: 800;
+      }
+      #menu .all svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #menu .snd {
+        grid-area: 1/2;
+      }
+      #menu h1 {
+        grid-column: 1/-1;
+      }
+      #menu h1 {
+        font-size: clamp(42px, 12.5vw, 64px);
+        color: var(--gold);
+        line-height: 0.9;
+      }
+      #total {
+        margin: 4px 0 0;
+        font-size: 17px;
+        color: var(--soft);
+        grid-column: 1/-1;
+      }
+      #total b {
+        color: #fff;
+      }
+      #menu .go {
+        color: var(--ink);
+      }
+      section {
+        margin-top: 28px;
+      }
+      section h2 {
+        font-size: 23px;
+      }
+      section p {
+        margin: 3px 0 10px;
+        color: var(--soft);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .tiles button {
+        border-radius: 14px;
+        background: var(--cream);
+        color: var(--ink);
+        box-shadow: inset 0 -5px #d9c79d;
+        padding: 10px 0 13px;
+        text-align: center;
+      }
+      .tiles b {
+        display: block;
+        font:
+          400 21px/1.1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+      }
+      .tiles button:disabled {
+        background: #2b1f52;
+        color: #b7a7e0;
+        box-shadow: none;
+        cursor: default;
+      }
+      .tiles button:disabled .st svg {
+        fill: #5a4a94;
+      }
+      #long {
+        display: block;
+        width: 100%;
+        margin-top: 12px;
+        padding: 9px 0 12px;
+        border-radius: 18px;
+        background: #ff7a5c;
+        box-shadow: inset 0 -6px #c94a30;
+        color: var(--ink);
+        text-align: center;
+      }
+      #long span {
+        display: block;
+        font:
+          400 21px/1.1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+      }
+      #long b {
+        font-weight: 800;
+        font-size: 15px;
+      }
+      #watch {
+        min-height: 44px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        font-weight: 800;
+        margin-top: 18px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #card {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="cv"
+      aria-label="The bar. Pull back anywhere and let go, or aim with the arrow keys and push with the space bar."
+    ></canvas>
+    <div id="hud" hidden>
+      <button id="home" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+      <div><b id="name"></b></div>
+      <div id="lives" role="img"></div>
+      <button class="snd" aria-label="Turn sound off">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9h4l5-5v16l-5-5H4z" />
+          <path class="w" d="M17 9q3 3 0 6" />
+          <path class="x" d="m17 9 5 6m0-6-5 6" />
+        </svg>
+      </button>
+    </div>
+    <p id="say" role="status"></p>
+    <div id="ad" hidden>
+      <p>Ad (a fake one)</p>
+      <button id="skip">Skip ad</button>
+      <h2 id="cap"></h2>
+    </div>
+    <div id="card" role="dialog" hidden></div>
+    <div id="menu" hidden>
+      <div>
+        <header>
+          <button class="all" data-all>
+            <svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>All games
+          </button>
+          <h1>Slide the glass</h1>
+          <button class="snd" aria-label="Turn sound off">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9h4l5-5v16l-5-5H4z" />
+              <path class="w" d="M17 9q3 3 0 6" />
+              <path class="x" d="m17 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <p id="total"></p>
+        </header>
+        <button class="go" id="go">Play</button>
+        <button id="long"><span>The long evening</span><b></b></button>
+        <div id="chapters"></div>
+        <button id="watch">Watch the fake ad again</button>
+      </div>
+    </div>
+    <script src="../../shared/between.js"></script>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>

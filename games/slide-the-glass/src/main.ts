@@ -1,0 +1,785 @@
+// Slide the glass: aiming, the bar on the screen, guests and menus. The rules are in rules.ts, the bars in bars.ts.
+import {
+  $,
+  chaptersOf,
+  clamp,
+  fonts,
+  frames,
+  keep,
+  levelList,
+  makeBits,
+  saved,
+  show,
+  starRow,
+  still,
+} from "../../../shared/kit";
+import * as A from "./art";
+import type { Feel } from "./art";
+import { chapters, levels } from "./bars";
+import { C, box, curve, done, line as stroke, mix, oval, words } from "./brush";
+import { evening } from "./evening";
+import * as R from "./rules";
+import type { Bar, Event, Glass, State } from "./rules";
+import { air, clink, merge, play, rail, slide, wake } from "./sound";
+
+/* ---------- state ---------- */
+type Mode = "menu" | "play" | "ad" | "over" | "pause";
+interface Save {
+  done: Record<string, number>;
+  seen: boolean;
+  /** Most guests served in one long evening. */
+  best: number;
+}
+let save: Save = { done: {}, seen: false, best: 0 };
+let bar: Bar = levels[0],
+  S: State = R.begin(bar),
+  mode: Mode = "menu",
+  time = 0,
+  acc = 0,
+  /** What is being aimed, in radians and 0 to 1. Null: nothing. */
+  aim: { a: number; p: number } | null = null,
+  down: { id: number; x: number; y: number } | null = null,
+  /** The guess of the thin line, kept until the aim changes. */
+  guess: ReturnType<typeof R.line> | null = null,
+  slow = 0,
+  overAt = -1,
+  lean = 0,
+  hint = "",
+  adT = 0,
+  adStep = 0,
+  finger: [number, number, number] | null = null;
+const store = () => keep("bar", JSON.stringify(save));
+const bits = makeBits();
+const long = () => bar.id === "evening";
+const served = () => R.servedOf(S);
+/* what is only there to look at */
+let pops: Record<number, number> = {},
+  floats: { x: number; y: number; t: number; w: string; c: string; s: number }[] = [],
+  falls: { x: number; y: number; vx: number; vy: number; k: number; t: number; how: string }[] = [],
+  takes: { guest: number; k: number; x: number; y: number; t: number }[] = [],
+  feels: { f: Feel; t: number }[] = [],
+  cats: number[] = [],
+  hits: number[] = [],
+  trail: { x: number; y: number; t: number; r: number }[] = [],
+  shake = 0;
+
+/* ---------- the screen ---------- */
+const cv = $("cv") as HTMLCanvasElement,
+  g = cv.getContext("2d")!,
+  floor = document.createElement("canvas");
+let dpr = 1,
+  K = 1,
+  OX = 0,
+  OY = 0,
+  painted = "";
+const size = () => {
+  dpr = Math.min(between.dots(), 2.5);
+  cv.width = innerWidth * dpr;
+  cv.height = innerHeight * dpr;
+  const css = getComputedStyle(document.documentElement),
+    px = (n: string) => parseFloat(css.getPropertyValue(n)) || 0,
+    top = (mode === "ad" ? 118 : 54) + px("--sat"),
+    low = innerHeight - px("--sab"),
+    xs = bar.shape.map((p) => p[0]),
+    ys = bar.shape.map((p) => p[1]),
+    w = Math.max(...xs),
+    h = Math.max(...ys);
+  K = Math.min(innerWidth / (w + 70), (low - top) / (h + 70));
+  OX = innerWidth / 2 - (w / 2) * K;
+  /* a tall screen shows more of the shelves */
+  const room = low - top - (h + 70) * K;
+  OY = low - 31 * K - room * 0.35;
+  painted = "";
+};
+const paintFloor = () => {
+  const key = bar.id + innerWidth + "." + innerHeight;
+  if (key === painted) return;
+  painted = key;
+  floor.width = cv.width;
+  floor.height = cv.height;
+  const q = floor.getContext("2d")!;
+  q.setTransform(dpr * K, 0, 0, dpr * K, OX * dpr, OY * dpr);
+  A.room(q, bar);
+};
+
+/* ---------- what happens ---------- */
+const float = (w: string, x: number, y: number, c = "#fff", s = 11) => floats.push({ x, y, t: 0, w, c, s });
+const NICE = ["", "", "Two in a row!", "Three in a row!", "FOUR!", "FIVE!", "Unbelievable!"];
+const happen = (e: Event) => {
+  if (e.is === "clink") {
+    clink(e.v);
+    if (e.v > 45) bits.burst(e.x, -e.y, 4, ["#fff", C.brassL], e.v * 0.6, 60, 1.1, 0.3);
+  } else if (e.is === "rail") rail(e.v);
+  else if (e.is === "pin") {
+    hits[e.i] = 0.3;
+    play("pin");
+  } else if (e.is === "merge") {
+    merge(e.k, e.row);
+    pops[e.id] = 0;
+    bits.burst(e.x, -e.y - 6, 12, [A.DRINKS[e.k].c[1], A.DRINKS[e.k].c[2], "#fff"], 70, 90, 1.9, 0.55);
+    if (e.row > 1) {
+      float(NICE[Math.min(e.row, 6)], e.x, -e.y - 22, C.gold, 12);
+      slow = 0.16;
+    }
+  } else if (e.is === "serve") {
+    play("serve");
+    takes.push({ guest: e.guest, k: e.k, x: e.x, y: e.y, t: 0 });
+    feels[e.guest] = { f: "glad", t: 1.7 };
+    bits.burst(e.x, -e.y - 6, 14, [C.gold, "#fff", "#ff9fc8"], 80, 80, 2, 0.8, 1);
+    if (long()) count();
+  } else if (e.is === "leave") {
+    const q = bar.guests[e.guest];
+    feels[e.guest] = { f: "no", t: 1.4 };
+    float("too late!", clamp(q.x, 14, 86), -q.y - 26, "#ff8a78", 9);
+    play("lost");
+    count();
+  } else {
+    falls.push({ x: e.x, y: e.y, vx: e.vx, vy: e.vy, k: e.k, t: 0, how: e.how });
+    if (e.how === "cat") {
+      cats[e.cat ?? 0] = 1.5;
+      play("meow");
+    } else play("fall");
+    feels = bar.guests.map((_, i) => (feels[i]?.f === "glad" ? feels[i] : { f: "shock", t: 1.2 }));
+    count();
+  }
+};
+const smash = (f: (typeof falls)[number]) => {
+  play("smash");
+  shake = 1;
+  if (f.how !== "hole") bits.burst(f.x, -f.y, 18, ["#fff", "#dff4ff", A.DRINKS[f.k].c[1]], 90, 160, 2, 0.8, 2);
+  float("crash!", clamp(f.x, 14, 1e3), -f.y - 8, "#ff8a78", 11);
+};
+const run = () => {
+  R.step(bar, S);
+  for (const e of S.events) happen(e);
+  S.events.length = 0;
+};
+const go = (a: number, p: number) => {
+  if (!R.push(bar, S, a, p)) return;
+  play("push");
+  hint = "";
+  guess = null;
+  count();
+};
+
+/* ---------- the row at the top ---------- */
+const count = () => {
+  const gone = S.broken + S.left;
+  $("lives").innerHTML = [0, 1, 2]
+    .map(
+      (i) =>
+        `<svg viewBox="0 0 24 24" class="${i < gone ? "off" : ""}"><path d="M5 4h14l-2 16H7z"/>${i < gone ? '<path d="M8 4l4 6-3 4 4 6"/>' : '<path d="M6 10h12"/>'}</svg>`,
+    )
+    .join("");
+  $("lives").setAttribute(
+    "aria-label",
+    long() ? `${gone} of 3 broken glasses and lost guests` : `${gone} of 3 glasses broken`,
+  );
+  if (mode !== "ad") $("name").textContent = long() ? `${served()} served` : `${label(bar.id)} ${bar.name}`;
+};
+
+/* ---------- drawing ---------- */
+const glassAt = (q: Glass) => {
+  const n = pops[q.id];
+  let pop = 1;
+  if (n !== undefined) {
+    pop = 1 + Math.sin(Math.min(1, n * 4) * Math.PI) * 0.28;
+    if (n > 0.4) delete pops[q.id];
+  }
+  A.drink(g, q.k, q.x, -q.y, time, pop);
+};
+const aimLine = () => {
+  if (!aim) return;
+  guess ??= R.line(bar, S, aim.a, aim.p);
+  const p = guess.pts,
+    end = p[p.length - 1],
+    k = guess.k,
+    bad = guess.end === "edge" || guess.end === "hole" || guess.end === "cat";
+  g.save();
+  g.setLineDash([3.4, 3.4]);
+  g.lineDashOffset = -time * 14;
+  g.beginPath();
+  for (const q of p) g.lineTo(q.x, -q.y);
+  g.lineCap = "round";
+  g.lineWidth = 3.4;
+  g.strokeStyle = "rgba(35,18,59,.6)";
+  g.stroke();
+  g.lineWidth = 1.8;
+  g.strokeStyle = bad ? "#ff8a78" : "#fff";
+  g.stroke();
+  g.restore();
+  if (bad) {
+    stroke(g, [end.x - 5, -end.y - 5, end.x + 5, -end.y + 5], C.ink, 5);
+    stroke(g, [end.x + 5, -end.y - 5, end.x - 5, -end.y + 5], C.ink, 5);
+    stroke(g, [end.x - 5, -end.y - 5, end.x + 5, -end.y + 5], "#ff6a55", 2.6);
+    stroke(g, [end.x + 5, -end.y - 5, end.x - 5, -end.y + 5], "#ff6a55", 2.6);
+    return;
+  }
+  const h = guess.hit;
+  if (h && h.k === k && k < R.KINDS) {
+    /* what the two will be together */
+    A.ghost(g, k + 1, (end.x + h.x) / 2, -(end.y + h.y) / 2, 0.75);
+    return;
+  }
+  A.ghost(g, k, end.x, -end.y, 0.55);
+  if (h) {
+    /* which way the other one will go */
+    const dx = h.x - end.x,
+      dy = h.y - end.y,
+      d = Math.hypot(dx, dy) || 1,
+      r = R.R[h.k] + 3,
+      x = h.x + (dx / d) * r,
+      y = -h.y - (dy / d) * r;
+    g.save();
+    g.translate(x, y);
+    g.rotate(Math.atan2(-dy, dx));
+    curve(g, "M0 -2.500H8V-6L16 0L8 6V2.500H0Z", 0, 0, C.gold, 1.2);
+    g.restore();
+  }
+};
+/** The pulled-back glass and the strength next to it. */
+const pulled = () => {
+  const k = bar.glasses[S.pushed],
+    { x, y } = bar.start;
+  if (!k || S.moving || S.over) return;
+  const p = aim?.p ?? 0,
+    a = aim?.a ?? 0,
+    back = p * 11,
+    px = x - Math.sin(a) * back,
+    py = -y + Math.cos(a) * back;
+  if (aim) {
+    const n = 12;
+    g.save();
+    g.translate(x, -y);
+    for (let i = 0; i < n; i++) {
+      const u = -2.3 + (i / (n - 1)) * 1.46 + Math.PI * 0;
+      if (i / n > p) break;
+      stroke(
+        g,
+        [Math.cos(u) * 21, Math.sin(u) * 21 + 6, Math.cos(u) * 25, Math.sin(u) * 25 + 6],
+        i > 9 ? "#ff6a55" : i > 6 ? C.gold : "#a8e07a",
+        3,
+      );
+    }
+    g.restore();
+  } else if (mode === "play") {
+    const q = 0.5 + Math.sin(time * 4) * 0.5;
+    oval(g, x, -y, R.R[k] + 3 + q * 2.4, R.R[k] * 0.9 + 3 + q * 2.4);
+    g.strokeStyle = `rgba(255,255,255,${0.75 - q * 0.5})`;
+    g.lineWidth = 1.4;
+    g.stroke();
+  }
+  A.drink(g, k, px, py, time);
+};
+/** On the left what becomes what, on the right what comes next. */
+const sides = () => {
+  const W = Math.max(...bar.shape.map((p) => p[0])),
+    top = Math.max(
+      ...bar.guests.map((q, i) => Math.max(0, ...q.want.slice(long() ? S.got[i] : 0, long() ? S.got[i] + 2 : 99))),
+    ),
+    n = clamp(top, 2, 5),
+    x = -19;
+  box(g, x - 11, -n * 14.5 + 8, 22, n * 14.5 + 6, 4);
+  done(g, "#22392f", 1.4);
+  box(g, x - 9.4, -n * 14.5 + 9.6, 18.8, n * 14.5 + 2.8, 3);
+  g.strokeStyle = C.woodL;
+  g.lineWidth = 1;
+  g.stroke();
+  for (let i = 0; i < n; i++) {
+    A.drink(g, i + 1 + (top > 5 ? top - 5 : 0), x, 7 - i * 14.5, 0, 1, 4.7);
+    if (i) curve(g, "M-2 1L0 -1.500L2 1", x, 7 - i * 14.5 + 6.6, null, 1.1, "#fff");
+  }
+  const r = W + 19,
+    rest = bar.glasses.length - S.pushed - (S.moving ? 0 : 1);
+  box(g, r - 11, -39, 22, 53, 4);
+  done(g, "#4a2f6b", 1.4);
+  words(g, "next", r, -31.6, 6.6, "#fff", 0);
+  const from = S.pushed + (S.moving ? 0 : 1);
+  for (let i = 0; i < 2; i++) {
+    const k = bar.glasses[from + i];
+    if (k) A.drink(g, k, r, -14 + i * 17, 0, 1, i ? 4.6 : 6);
+  }
+  if (!long()) {
+    box(g, r - 11, 16, 22, 10, 3);
+    done(g, C.cream, 1.2);
+    words(g, `${Math.max(0, rest)} left`, r, 23.6, 6.6, C.ink, 0);
+  }
+};
+const draw = (dt: number) => {
+  paintFloor();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  /* the boat takes everything along */
+  const want = bar.lean ? R.leanOf(bar, S.moving ? S.pushed - 1 : S.pushed) : 0;
+  lean += (want - lean) * Math.min(1, dt * 3);
+  g.fillStyle = "#3b2352";
+  g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.save();
+  shake = Math.max(0, shake - dt * 4);
+  if (!still && shake) g.translate((Math.random() - 0.5) * shake * 7, (Math.random() - 0.5) * shake * 7);
+  if (lean) {
+    g.translate(innerWidth / 2, innerHeight / 2);
+    g.rotate(still ? lean * 0.001 : lean * 0.0012 + Math.sin(time * 1.1) * 0.004);
+    g.scale(1.03, 1.03);
+    g.translate(-innerWidth / 2, -innerHeight / 2);
+  }
+  g.drawImage(floor, 0, 0, innerWidth, innerHeight);
+  g.translate(OX, OY);
+  g.scale(K, K);
+  bar.guests.forEach((q, i) => {
+    const w = R.wantOf(bar, S, i);
+    if (w)
+      A.mat(
+        g,
+        q,
+        w,
+        time,
+        long() ? 0 : q.want.length - S.got[i] - 1,
+        q.wait ? clamp(R.patience(bar, S, i) / q.wait[S.got[i]], 0, 1) : -1,
+      );
+  });
+  for (const q of trail) {
+    q.t += dt;
+    oval(g, q.x, -q.y, q.r * 0.8, q.r * 0.66);
+    g.fillStyle = `rgba(255,255,255,${0.16 * (1 - q.t / 0.5)})`;
+    g.fill();
+  }
+  trail = trail.filter((q) => q.t < 0.5);
+  /* guests at the far end stand behind everything */
+  const person = (i: number) => {
+    const q = bar.guests[i],
+      take = takes.find((e) => e.guest === i),
+      f = feels[i],
+      w = R.wantOf(bar, S, i),
+      n = S.got[i] - (take || f?.f === "glad" || f?.f === "drink" || f?.f === "no" ? 1 : 0);
+    /* the last one has gone home, happy */
+    if (!w && !take && !(f && f.t > 0)) return;
+    A.guest(
+      g,
+      i * 7 + Math.max(0, n) * 3 + bar.id.length,
+      q,
+      f && f.t > 0 ? f.f : "wait",
+      time,
+      take ? Math.sin(clamp(take.t * 2.2, 0, 1) * Math.PI) : 0,
+    );
+  };
+  bar.guests.forEach((q, i) => q.side === "t" && person(i));
+  const things: [number, () => void][] = [
+    ...S.glasses.map((q): [number, () => void] => [q.y, () => glassAt(q)]),
+    ...(bar.pins ?? []).map(([x, y, r], i): [number, () => void] => [y, () => A.pin(g, x, y, r, i, hits[i] ?? 0)]),
+    ...(bar.cats ?? []).map(([x, y], i): [number, () => void] => [
+      y,
+      () => A.cat(g, x, y, time + i, clamp((cats[i] ?? 0) * 2, 0, 1)),
+    ]),
+  ];
+  for (const [, f] of things.sort((a, b) => b[0] - a[0])) f();
+  aimLine();
+  pulled();
+  bar.guests.forEach((q, i) => q.side !== "t" && person(i));
+  for (const e of takes) {
+    const q = bar.guests[e.guest],
+      u = clamp(e.t * 2.4 - 0.25, 0, 1),
+      out = q.side === "l" ? -1 : q.side === "r" ? 1 : 0;
+    if (e.t < 1.25)
+      A.drink(
+        g,
+        e.k,
+        mix(e.x, q.x + out * 17 - out * 4, u),
+        -mix(e.y, q.y + (out ? 2 : 20), u) - Math.sin(u * Math.PI) * 6,
+        time,
+        mix(1, 0.62, u),
+      );
+  }
+  for (const f of falls) {
+    if (f.how === "cat") {
+      /* a paw, and off it goes */
+      const u = clamp(f.t * 1.6, 0, 1);
+      A.drink(g, f.k, f.x + u * (f.x > 50 ? 70 : -70), -f.y - Math.sin(u * Math.PI) * 26, time, 1 - u * 0.25);
+    } else {
+      const u = clamp(f.t * 2, 0, 1);
+      g.save();
+      g.translate(f.x + f.vx * f.t * 0.5, -f.y - f.vy * f.t * 0.5 + (f.how === "edge" ? u * u * 14 : 0));
+      g.rotate(u * 1.4);
+      A.drink(g, f.k, 0, 0, time, 1 - u * (f.how === "hole" ? 0.95 : 0.45));
+      g.restore();
+    }
+  }
+  for (const f of floats) {
+    f.t += dt;
+    g.globalAlpha = clamp(3.4 - f.t * 2.8, 0, 1);
+    words(g, f.w, f.x, f.y - f.t * 12, f.s * Math.min(1, 0.5 + f.t * 6), f.c, 2.6);
+    g.globalAlpha = 1;
+  }
+  floats = floats.filter((f) => f.t < 1.25);
+  bits.draw(g, dt);
+  if (mode === "play" || mode === "ad" || mode === "over") sides();
+  g.restore();
+  if (finger) hand(...finger);
+};
+const hand = (x: number, y: number, d: number) => {
+  g.save();
+  g.translate(x, y + (1 - d) * 8);
+  g.rotate(-0.35);
+  g.scale(1.25, 1.25);
+  curve(
+    g,
+    "M-5 4C-6 -4 5 -4 5 4V20C9 17 13 18 13 22C17 20 21 22 21 26C25 25 28 28 27 33L24 50H0L-13 32C-17 26 -10 22 -5 27Z",
+    0,
+    0,
+    "#fff",
+    3,
+  );
+  g.restore();
+};
+
+/* ---------- pages ---------- */
+const only = (...on: string[]) => {
+  for (const el of ["menu", "hud", "card", "ad"]) show(el, on.includes(el));
+};
+const setUp = (b: Bar) => {
+  bar = b;
+  S = R.begin(b);
+  aim = down = guess = finger = null;
+  acc = slow = shake = 0;
+  overAt = -1;
+  lean = R.leanOf(b, 0);
+  pops = {};
+  floats = [];
+  falls = [];
+  takes = [];
+  trail = [];
+  feels = [];
+  cats = [];
+  hits = [];
+  bits.clear();
+  size();
+};
+const label = (id: string) => list.label(id);
+const start = (id: string) => {
+  wake();
+  mode = "play";
+  setUp(id === "evening" ? evening(1 + Math.floor(Math.random() * 1e9)) : levels.find((l) => l.id === id)!);
+  only("hud");
+  hint =
+    bar.hint ??
+    (long() ? "The ring shows how long somebody waits. Three broken glasses or lost guests, and the bar closes." : "");
+  count();
+  between.played(long() ? bar.name : `${label(id)} ${bar.name}`);
+};
+const list = levelList(
+  chaptersOf(chapters),
+  Object.fromEntries(levels.map((l) => [l.id, l])),
+  () => save.done,
+  null,
+  (id) => start(id),
+  { word: "Bar" },
+);
+const menu = () => {
+  /* whoever leaves before the card is up keeps the stars */
+  if (mode === "play" && S.over) result();
+  mode = "menu";
+  only("menu");
+  list.paint(long() ? null : bar.id);
+  $("long").querySelector("b")!.textContent = save.best
+    ? `Best: ${save.best} served`
+    : "How long can you keep the bar open?";
+};
+const result = () => {
+  if (long()) save.best = Math.max(save.best, served());
+  else if (S.over === "done") save.done[bar.id] = Math.max(save.done[bar.id] ?? 0, R.starsFor(bar, S));
+  store();
+};
+const card = (html: string) => {
+  const c = $("card");
+  c.innerHTML = html;
+  show("card", true);
+  c.scrollTop = 0;
+  (c.querySelector(".go") as HTMLElement | null)?.focus({ preventScroll: true });
+};
+const finish = () => {
+  const was = save.best;
+  result();
+  mode = "over";
+  if (long()) {
+    const n = served();
+    play(n > was ? "won" : "lost");
+    card(
+      `<h2>${n} served</h2><p>${n > was ? (was ? `That's a new best. Before it was ${was}.` : "Good night! Next time, one more.") : `Your best evening: ${save.best}.`}${S.bestRow > 1 ? ` Your longest row: ${S.bestRow}.` : ""}</p><button class="go" id="ag">Another evening</button><div class="two"><button id="lv">Bars</button></div>`,
+    );
+  } else if (S.over === "done") {
+    const got = R.starsFor(bar, S),
+      next = levels[levels.indexOf(bar) + 1],
+      rest = bar.glasses.length - S.pushed;
+    play("won");
+    card(
+      `<div class="st big">${starRow(got)}</div><h2>${next ? "Cheers!" : "Last orders!"}</h2><p>${next ? "" : "Everybody has had their glass, and the lights go out one by one. "}${got === 3 ? "Nothing broken, and glasses to spare." : `${S.broken ? "A star for a night without broken glass. " : ""}${rest < bar.spare ? `A star for ${bar.spare} glasses left over, you had ${rest}.` : ""}`}</p>${next ? `<button class="go" id="nx">Next bar</button>` : `<button class="go" id="lo">The long evening</button>`}<div class="two"><button id="ag">Again</button><button id="lv">Bars</button></div>`,
+    );
+    if (next) $("nx").onclick = () => start(next.id);
+    else $("lo").onclick = () => start("evening");
+  } else {
+    play("lost");
+    card(
+      `<h2>${S.over === "broken" ? "The bar is closed" : "No glasses left"}</h2><p>${S.over === "broken" ? "Three glasses on the floor. A softer push stops sooner: the thin line shows you where." : "Somebody is still thirsty. Two equal glasses make the next drink, and a glass in the way can be bumped aside."}</p><button class="go" id="ag">Try again</button><div class="two"><button id="lv">Bars</button></div>`,
+    );
+  }
+  $("ag").onclick = () => start(bar.id);
+  $("lv").onclick = menu;
+};
+const pause = () => {
+  if (mode !== "play" || S.over) return;
+  mode = "pause";
+  aim = down = guess = null;
+  const top = Math.max(...bar.guests.flatMap((q) => q.want));
+  card(
+    `<h2>${bar.name}</h2><p>${long() ? "A guest who waits too long goes home, and counts like a broken glass. After three the bar closes." : `Third star: nothing broken and ${bar.spare} glasses left over.`}</p><ul class="chain">${Array.from({ length: Math.max(2, top) }, (_, i) => `<li><canvas data-k="${i + 1}"></canvas>${A.DRINKS[i + 1].name}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Bars</button></div><div class="two"><button data-all>All games</button></div>`,
+  );
+  for (const c of $("card").querySelectorAll<HTMLCanvasElement>("canvas")) {
+    c.width = 140;
+    c.height = 140;
+    const q = c.getContext("2d")!;
+    q.setTransform(4.4, 0, 0, 4.4, 70, 100);
+    A.drink(q, +c.dataset.k!, 0, 0, 0, 1, 8.4);
+  }
+  $("on").onclick = resume;
+  $("ag").onclick = () => start(bar.id);
+  $("lv").onclick = () => {
+    if (long()) result();
+    menu();
+  };
+};
+const resume = () => {
+  wake();
+  show("card", false);
+  mode = "play";
+};
+
+/* ---------- the fake ad ---------- */
+const AD: { a: number; p: number; cap: string; then: string }[] = [
+  { a: 0.02, p: 1, cap: "Only 1% can serve a drink!", then: "TOO HARD!!" },
+  { a: -0.32, p: 0.95, cap: "SO EASY! Watch me!", then: "THE CAT!!" },
+  { a: 0.12, p: 1, cap: "Now for real!!", then: "WHYYY??" },
+];
+const adBar = (): Bar => ({
+  ...levels.find((l) => l.id === "corner")!,
+  id: "ad",
+  there: [[60, 150, 1]],
+  guests: [{ x: 50, y: 200, side: "t", want: [2] }],
+  glasses: [1, 1, 1, 1],
+});
+const startAd = () => {
+  mode = "ad";
+  setUp(adBar());
+  hint = "";
+  only("ad");
+  adT = 0;
+  adStep = 0;
+  $("cap").textContent = AD[0].cap;
+};
+const adTick = (dt: number) => {
+  adT += dt;
+  const a = AD[adStep],
+    [x, y] = at(bar.start.x, bar.start.y);
+  if (!a) {
+    finger = null;
+    if (adT > 1.6) yourTurn();
+    return;
+  }
+  const u = clamp((adT - 0.9) / 1.3, 0, 1);
+  if (adT < 2.5) {
+    const pull = 104 * a.p * u;
+    finger = [x - Math.sin(a.a) * pull, y + Math.cos(a.a) * pull, adT > 0.7 ? 1 : 0];
+    aim = u > 0.05 ? { a: a.a, p: a.p * u } : null;
+    guess = null;
+  } else if (aim) {
+    aim = null;
+    finger = [finger![0], finger![1], 0];
+    go(a.a, a.p);
+  } else if (!S.moving && !falls.length && adT > 4.1) {
+    adStep++;
+    adT = 0;
+    if (AD[adStep]) $("cap").textContent = AD[adStep].cap;
+  } else if (S.broken > adStep) $("cap").textContent = a.then;
+};
+const yourTurn = () => {
+  save.seen = true;
+  store();
+  mode = "over";
+  finger = aim = null;
+  only();
+  card(
+    `<h2>Your turn</h2><p>This is the real game, not a video of one. Pull back, look at the thin line, let go. Two equal glasses that touch become the next drink.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Bars</button></div>`,
+  );
+  $("st").onclick = () => start(levels[0].id);
+  $("lv").onclick = menu;
+};
+
+/* ---------- input ---------- */
+const at = (x: number, y: number): [number, number] => [OX + x * K, OY - y * K];
+const FULL = () => clamp(Math.min(innerWidth, innerHeight) * 0.34, 95, 170);
+const ready = () => mode === "play" && !S.moving && !S.over;
+cv.addEventListener("pointerdown", (e) => {
+  wake();
+  if (!ready() || down) return;
+  down = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  cv.setPointerCapture?.(e.pointerId);
+});
+const aimAt = (x: number, y: number) => {
+  if (!down) return;
+  const dx = down.x - x,
+    dy = y - down.y,
+    d = Math.hypot(dx, dy),
+    /* only forwards */
+    a = clamp(Math.atan2(dx, dy), -1.35, 1.35);
+  const p = clamp((d - 10) / FULL(), 0, 1);
+  aim = p > 0.02 && dy > -20 ? { a, p: Math.max(0.1, p) } : null;
+  guess = null;
+};
+addEventListener("pointermove", (e) => {
+  if (down && e.pointerId === down.id && ready()) {
+    const was = Math.floor((aim?.p ?? 0) * 12);
+    aimAt(e.clientX, e.clientY);
+    if (Math.floor((aim?.p ?? 0) * 12) !== was) play("pull");
+  }
+});
+addEventListener("pointerup", (e) => {
+  if (!down || e.pointerId !== down.id) return;
+  aimAt(e.clientX, e.clientY);
+  down = null;
+  const a = aim;
+  aim = null;
+  if (a && ready()) go(a.a, a.p);
+});
+addEventListener("pointercancel", () => {
+  down = null;
+  aim = null;
+});
+addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Escape") {
+    if (mode === "play") aim ? (aim = null) : pause();
+    else if (mode === "pause") resume();
+    else if (mode === "over") menu();
+    return;
+  }
+  if (!ready() || (e.target as HTMLElement).closest?.("button")) {
+    if (!ready() || !e.key.startsWith("Arrow")) return;
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+  const fine = e.shiftKey ? 0.3 : 1,
+    now = aim ?? { a: 0, p: 0.6 };
+  if (e.key === "ArrowLeft") aim = { ...now, a: clamp(now.a - 0.03 * fine, -1.35, 1.35) };
+  else if (e.key === "ArrowRight") aim = { ...now, a: clamp(now.a + 0.03 * fine, -1.35, 1.35) };
+  else if (e.key === "ArrowUp") aim = { ...now, p: clamp(now.p + 0.02 * fine, 0.1, 1) };
+  else if (e.key === "ArrowDown") aim = { ...now, p: clamp(now.p - 0.02 * fine, 0.1, 1) };
+  else if ((e.key === " " || e.key === "Enter") && aim) {
+    const a = aim;
+    aim = null;
+    wake();
+    go(a.a, a.p);
+  } else return;
+  guess = null;
+  e.preventDefault();
+});
+const button = (id: string, f: () => void) => {
+  $(id).onclick = () => {
+    wake();
+    f();
+  };
+};
+button("home", pause);
+button("skip", yourTurn);
+button("watch", startAd);
+button("long", () => start("evening"));
+addEventListener("resize", size);
+
+/* ---------- loop ---------- */
+const tick = (dt: number) => {
+  time += dt;
+  if (mode === "ad") adTick(dt);
+  if (mode === "play" || mode === "ad" || mode === "over") {
+    /* a good row is worth a closer look */
+    slow = Math.max(0, slow - dt);
+    acc += dt * (slow ? 0.35 : 1);
+    for (let i = 0; acc >= R.DT && i < 24; i++) {
+      acc -= R.DT;
+      run();
+    }
+    let v = 0;
+    for (const q of S.glasses) {
+      const w = Math.hypot(q.vx, q.vy);
+      v = Math.max(v, w);
+      if (w > 30 && trail.length < 80) trail.push({ x: q.x, y: q.y, t: 0, r: R.R[q.k] });
+    }
+    if (v > 12) slide(v);
+    for (const f of falls) if ((f.t += dt) > (f.how === "cat" ? 0.62 : 0.5)) smash(f);
+    falls = falls.filter((f) => f.t <= (f.how === "cat" ? 0.62 : 0.5));
+    for (const e of takes) {
+      const was = e.t;
+      e.t += dt;
+      if (was < 0.7 && e.t >= 0.7) {
+        play("gulp");
+        feels[e.guest] = { f: "drink", t: 0.9 };
+      }
+    }
+    takes = takes.filter((e) => e.t < 1.3);
+    for (const f of feels) if (f) f.t -= dt;
+    cats = cats.map((c) => Math.max(0, (c ?? 0) - dt));
+    hits = hits.map((c) => Math.max(0, (c ?? 0) - dt));
+    if (mode === "play" && S.over) {
+      if (overAt < 0) overAt = 0;
+      if ((overAt += dt) > 1.5) finish();
+    }
+  }
+  air.on = mode !== "pause" && !document.hidden;
+  const say = $("say"),
+    text = mode === "play" && !aim ? hint : "";
+  if (say.textContent !== text) say.textContent = text;
+  cv.style.visibility = mode === "menu" ? "hidden" : "";
+  if (mode !== "menu") draw(dt);
+};
+const boot = async () => {
+  save = saved("bar", save);
+  await fonts();
+  size();
+  if (save.seen) menu();
+  else startAd();
+  frames(tick);
+};
+Object.assign(window, {
+  /* Back button of the Android app: true if the game used it */
+  goBack: () => {
+    if (mode === "menu" || mode === "ad") return false;
+    if (mode === "pause") resume();
+    else if (mode === "play" && !S.over) pause();
+    else menu();
+    return true;
+  },
+  bar: {
+    get state() {
+      return S;
+    },
+    get mode() {
+      return mode;
+    },
+    get save() {
+      return save;
+    },
+    get bar() {
+      return bar;
+    },
+    get aim() {
+      return aim;
+    },
+    get busy() {
+      return S.moving;
+    },
+    start,
+    menu,
+    tick,
+    at,
+    full: FULL,
+    levels,
+    rules: R,
+  },
+});
+boot();

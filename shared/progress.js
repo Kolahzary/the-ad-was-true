@@ -41,6 +41,7 @@ const SHAPES = {
   spell: like(stars, ["done"]),
   bus: like(stars, ["done"]),
   court: like({ ...stars, look: each(num), week }, ["done"]),
+  bar: like({ ...stars, best: num }, ["done"]),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),
