@@ -677,10 +677,6 @@ const drop1 = () => {
 };
 cv.addEventListener("pointerdown", (e) => {
   wake();
-  if (mode === "party") {
-    if (party > 1) ended();
-    return;
-  }
   if (mode !== "play" || grab.id >= 0) return;
   const i = under(e.clientX, e.clientY);
   if (i < 0) return;
@@ -703,6 +699,10 @@ cv.addEventListener("pointerdown", (e) => {
   }
 });
 let grabbed = -1;
+/* only when the finger is up again, or it would press what appears under it */
+cv.addEventListener("click", () => {
+  if (mode === "party" && party > 1) ended();
+});
 cv.addEventListener("pointermove", (e) => {
   if (e.pointerId !== grab.id || grabbed < 0 || mode !== "play") return;
   if (!grab.moved && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 9) return;
