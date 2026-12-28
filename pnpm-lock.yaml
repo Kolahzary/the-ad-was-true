@@ -188,6 +188,12 @@ importers:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/the-sushi-belt:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/the-winter-clearing:
     devDependencies:
       esbuild:

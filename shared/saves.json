@@ -117,7 +117,8 @@
       "done": { "a1": 2, "a2": 1, "a3": 1, "a4": 2, "a5": 1 },
       "seen": true,
       "today": { "day": 20815, "row": 2 }
-    }
+    },
+    "belt": { "done": { "a1": 2, "a2": 2, "a3": 1, "a4": 1 }, "seen": true, "today": { "day": 20815, "row": 3 } }
   },
   "keys": {
     "army-and-gates": "army",
@@ -147,7 +148,8 @@
     "everything-fits": "flat",
     "in-the-tall-grass": "grass",
     "the-mending-shop": "mend",
-    "three-tools": "house"
+    "three-tools": "house",
+    "the-sushi-belt": "belt"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -177,6 +179,7 @@
     "fit": "3 of 30 homes",
     "grs": "2 of 24 nights",
     "mnd": "5 of 36 things",
-    "hse": "5 of 30 houses"
+    "hse": "5 of 30 houses",
+    "bel": "4 of 30 evenings"
   }
 }

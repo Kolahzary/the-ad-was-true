@@ -351,9 +351,9 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="19" hidden>
+      <aside id="note" data-note="20" hidden>
         <p>
-          <strong>New:</strong> eighteen games, from Escape the zombies to The mending shop and Three tools, one house,
+          <strong>New:</strong> nineteen games, from Escape the zombies to Three tools, one house and The sushi belt,
           and 100 more levels for Save the dog.
         </p>
         <button id="noted">OK</button>
@@ -734,6 +734,20 @@
               <b id="hse"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="the-sushi-belt/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/the-sushi-belt.jpg"
+                alt="A round sushi belt with guests, an octopus as the cook and plates with sushi"
+              />
+            </div>
+            <div class="txt">
+              <h2>The sushi belt</h2>
+              <p>Which plate next? The polite one waits, the cat doesn't.</p>
+              <b id="bel"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -813,6 +827,10 @@
         set(
           "hse",
           Object.keys(read("house")?.done ?? {}).length ? `${Object.keys(read("house").done).length} of 30 houses` : "",
+        );
+        set(
+          "bel",
+          Object.keys(read("belt")?.done ?? {}).length ? `${Object.keys(read("belt").done).length} of 30 evenings` : "",
         );
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),

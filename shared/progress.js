@@ -83,6 +83,7 @@ const SHAPES = {
   grass: like({ ...stars, left: each(text), calm: yes }, ["done"]),
   mend: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   house: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
+  belt: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   picnicRun: like(
     {
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),
