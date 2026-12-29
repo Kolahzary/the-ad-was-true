@@ -25,6 +25,8 @@ export type Thing =
   | { what: "snow"; at: number; long: number }
   | { what: "bridge"; at: number; long: number; holds: number }
   | { what: "tree"; at: number; work: number }
+  /** People who stand by the line. They jump on while the train is slow, one after the other. */
+  | { what: "waits"; at: number; long: number; ids: string[] }
   | { what: "station"; at: number; name: string; gifts: Gift[] };
 export interface Journey {
   id: string;
@@ -83,13 +85,16 @@ export interface State {
   station: Extract<Thing, { what: "station" }> | null;
   /** Zombies of the horde ahead that are left. */
   horde: number;
+  /** Who stands by the line here and is not on board yet, and how long the train has been slow for the first of them. */
+  waits: string[];
+  jump: number;
   left: string[];
   cut: number;
   over: "" | "sea" | "caught";
 }
 export type Happening =
   | { what: "shot" | "pushed" | "climbs" | "scraped" | "grab"; n: number }
-  | { what: "asleep" | "up"; id: string }
+  | { what: "asleep" | "up" | "aboard" | "missed"; id: string }
   | { what: "lost"; wagon: Wagon; people: string[]; cut: boolean }
   | { what: "bump"; id: string }
   | { what: "station" | "tree" | "clear" | "hungry" | "nocoal" | "crack" | "sea" };
@@ -123,6 +128,10 @@ export const FULL = 3,
   /** How far before a tunnel or a weak bridge a place that was left stays empty. The warning comes a little later. */
   NEAR = 8,
   CLIMBS = 1.3,
+  /** Faster than this a weak bridge breaks, and nobody can jump on. */
+  SLOW = 0.55,
+  /** Seconds of a slow train that one needs to jump on. */
+  JUMPS = 2.4,
   WALK = 0.7;
 const JOB: Record<Kind, Job> = {
   engine: "engine",
@@ -149,6 +158,8 @@ export const start = (j: Journey): State => ({
   next: 0,
   station: null,
   horde: 0,
+  waits: [],
+  jump: 0,
   left: [],
   cut: 0,
   over: "",
@@ -157,6 +168,7 @@ export const copy = (s: State): State => ({
   ...s,
   wagons: s.wagons.map((w) => ({ ...w, rooms: [...w.rooms] })),
   people: s.people.map((p) => ({ ...p })),
+  waits: [...s.waits],
   left: [...s.left],
 });
 export const kind = (s: State, p: { wagon: number; deck: number }) => s.wagons[p.wagon].rooms[p.deck];
@@ -170,13 +182,16 @@ export const under = <W extends Thing["what"]>(j: Journey, s: State, what: W) =>
   j.line.find(
     (q): q is Extract<Thing, { what: W }> => q.what === what && "long" in q && s.x >= q.at && s.x < q.at + q.long,
   );
-/** Where nobody goes back to alone: the gun in a tunnel, the fire on a bridge that is too weak for this train. Also just before it, once nobody is there. */
+/** Where nobody goes back to alone: the gun in a tunnel, the fire on a bridge that is too weak for this train or while somebody waits by the line. Also just before it, once nobody is there. */
 export const barred = (j: Journey, s: State, k: Kind): boolean => {
   const next = j.line[s.next],
     near = next && next.at - s.x < NEAR && !s.people.some((p) => kind(s, p) === k),
     weak = (q?: Thing) => q?.what === "bridge" && s.wagons.length - 1 > q.holds;
   if (k === "gun") return !!under(j, s, "tunnel") || (near && next.what === "tunnel");
-  return k === "engine" && (weak(under(j, s, "bridge")) || (near && weak(next)));
+  return (
+    k === "engine" &&
+    (weak(under(j, s, "bridge")) || s.waits.length > 0 || (near && (weak(next) || next.what === "waits")))
+  );
 };
 /** People in the last wagon leave their work when somebody hangs on it. */
 export const fights = (s: State, p: Person) => s.on > 0 && p.wagon === s.wagons.length - 1 && p.walk <= 0 && !p.out;
@@ -231,6 +246,18 @@ const lose = (s: State, cut: boolean, log?: Happening[]) => {
   s.gap = Math.min(FAR, s.gap + 12);
   log?.push({ what: "lost", wagon, people: gone, cut });
   if (!s.people.length || !s.wagons.length) s.over = "caught";
+};
+/** Somebody jumps on: into the last wagon if there is room, a bed first. They have walked a long way. */
+const aboard = (s: State, log?: Happening[]) => {
+  const free = s.wagons
+      .flatMap((w, n) => w.rooms.map((r, d) => ({ r, n, d })))
+      .filter((q) => q.n && inside(s, q.n, q.d).length < FULL)
+      .sort((a, b) => b.n - a.n || +(b.r === "beds") - +(a.r === "beds")),
+    id = s.waits[0];
+  if (!free.length) return;
+  s.waits.shift();
+  s.people.push({ id, wagon: free[0].n, deck: free[0].d, energy: 0.5, walk: WALK, out: false, post: null });
+  log?.push({ what: "aboard", id });
 };
 /** Leaves the last wagon behind, with everything that hangs on it. Not while somebody is in there. */
 export const uncouple = (s: State, log?: Happening[]): boolean => {
@@ -346,10 +373,23 @@ export const step = (j: Journey, s: State, dt: number, log?: Happening[]) => {
     w.hp = Math.min(100, w.hp + mend);
   }
   /* a bridge that is too weak for this train: slowly, or it cracks */
-  if (bridge && s.wagons.length - 1 > bridge.holds && s.speed > 0.55) {
+  if (bridge && s.wagons.length - 1 > bridge.holds && s.speed > SLOW) {
     const was = s.wagons[last].hp;
     for (const w of s.wagons) w.hp -= 9 * dt;
     if (Math.floor(was / 20) !== Math.floor(s.wagons[last].hp / 20)) log?.push({ what: "crack" });
+  }
+  /* those who wait by the line */
+  if (s.waits.length) {
+    if (s.speed < SLOW) s.jump += dt;
+    if (s.jump >= JUMPS) {
+      s.jump = 0;
+      aboard(s, log);
+    }
+    if (!under(j, s, "waits")) {
+      for (const id of s.waits) log?.push({ what: "missed", id });
+      s.left.push(...s.waits);
+      s.waits = [];
+    }
   }
   /* the great horde behind */
   s.gap = Math.min(FAR, s.gap + (s.speed - j.chase) * dt);
@@ -405,6 +445,10 @@ export const step = (j: Journey, s: State, dt: number, log?: Happening[]) => {
     if (t.what === "tree") {
       s.tree = t.work;
       log?.push({ what: "tree" });
+    }
+    if (t.what === "waits") {
+      s.waits = [...t.ids];
+      s.jump = 0;
     }
     if (t.what === "station") {
       s.station = t;

@@ -2,11 +2,31 @@
 // node test.mjs          everything
 // node test.mjs table    who gets how far, for balancing
 import assert from "node:assert/strict";
+import { fork } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { chapters, levels } from "./src/journeys.ts";
 import * as P from "./src/players.ts";
 import * as R from "./src/rules.ts";
 process.chdir(import.meta.dirname);
+/* the journeys are shared out over at most 4 processes, or as many as SHARES says; the table comes from one */
+const table = process.argv[2] === "table",
+  [share, shares] = table ? [0, 1] : process.argv.slice(2).map(Number);
+if (!shares) {
+  const n = +process.env.SHARES || Math.max(1, Math.min(4, availableParallelism() >> 1)),
+    codes = await Promise.all(
+      Array.from(
+        { length: n },
+        (_, i) => new Promise((done) => fork(import.meta.filename, [`${i}`, `${n}`]).on("exit", (c) => done(c ?? 1))),
+      ),
+    );
+  if (codes.some(Boolean)) process.exit(1);
+  console.log(
+    `the-last-train: all ${levels.length} journeys can be done with everybody on board, in more than one way`,
+  );
+  process.exit(0);
+}
 
 /* ---------- the rules ---------- */
 const trip = (more = {}) => ({
@@ -154,28 +174,37 @@ const trip = (more = {}) => ({
   const j = trip({ line, wagons: three, ...one("ida", 1, 1) });
   assert(roll(j, 40).wagons[1].hp > 90, "but slowly they get over");
 }
-/* whoever is sent to bed before a weak bridge or a tunnel stays there until it is over, and only then goes back to work */
+/* whoever is sent to bed before a weak bridge, a tunnel or somebody who waits stays there until it is over, and only then goes back to work */
 for (const j of levels)
-  for (const b of j.line.filter((q) => q.what === "bridge" || q.what === "tunnel"))
+  for (const b of j.line.filter(
+    (q, i) =>
+      q.what === "bridge" ||
+      q.what === "tunnel" ||
+      /* behind a bridge the train is slow already */
+      (q.what === "waits" && j.line[i - 1]?.what !== "bridge"),
+  ))
     for (const energy of [0.1, 0.3, 0.5, 0.7, 0.8, 0.88])
       for (const before of [6, 2.5]) {
         const s = R.start(j),
           log = [],
           say = `${j.id}, ${b.what} at ${b.at}, ${energy} awake, left ${before} before it`,
           room = (k) => s.wagons.flatMap((w, n) => w.rooms.flatMap((r, d) => (r === k ? [[n, d]] : [])))[0];
-        while (s.wagons.length - 1 <= (b.holds ?? 0) || !room("gun"))
+        while (s.wagons.length - 1 <= (b.holds ?? 0) || !room("gun") || !room("beds"))
           s.wagons.push({ hp: 100, rooms: ["gun", "beds"] });
-        const from = room(b.what === "bridge" ? "engine" : "gun"),
+        const from = room(b.what === "tunnel" ? "gun" : "engine"),
           there = () => s.people.filter((p) => p.wagon === from[0] && p.deck === from[1]).length;
         Object.assign(s, { next: j.line.indexOf(b), x: b.at - before, speed: 0.85, coal: 40, food: 15 });
         s.people = s.people.slice(0, 2);
         for (const p of s.people) Object.assign(p, { wagon: from[0], deck: from[1], post: [...from], energy });
         for (const p of s.people) assert(R.send(s, p.id, ...room("beds")));
-        while (!s.over && s.x < b.at + b.long) {
+        /* once everybody has jumped on, the fire may burn again */
+        const done = () => s.x >= b.at + b.long || (b.what === "waits" && s.x >= b.at && !s.waits.length);
+        while (!s.over && !done()) {
           s.gap = R.FAR; // the horde behind is not what this is about
           R.step(j, s, 0.1, log);
-          assert(there() === 0 || s.x >= b.at + b.long, `${say}: somebody goes back too early`);
+          assert(there() === 0 || done(), `${say}: somebody goes back too early`);
         }
+        assert(!log.some((e) => e.what === "missed"), `${say}: too fast`);
         assert(!log.some((e) => e.what === "bump" || e.what === "crack"), say);
         assert(
           s.wagons.every((w) => w.hp === 100),
@@ -199,6 +228,48 @@ for (const j of levels)
   const sent = cross(2, true);
   same(R.kind(sent, sent.people[0]), "engine", "sent by hand");
   assert(sent.wagons[1].hp < 100, "and then it still breaks");
+}
+/* somebody waits by the line */
+{
+  const line = [{ what: "waits", at: 5, long: 6, ids: ["nell", "tor"] }],
+    ids = (s) => s.people.map((p) => p.id),
+    what = (s, k) => s.log.filter((e) => e.what === k).map((e) => e.id);
+  const fast = roll(trip({ line, ...one("ida", 0, 0) }), 30);
+  same([ids(fast), fast.left, what(fast, "missed")], [["ida"], ["nell", "tor"], ["nell", "tor"]], "too fast for them");
+  same(R.stars(Object.assign(fast, { over: "sea" })), 1, "and that costs the second star");
+  const slow = roll(trip({ line, ...one("ida", 1, 1) }), 40);
+  same([ids(slow), slow.left, slow.waits], [["ida", "nell", "tor"], [], []], "a slow train takes them along");
+  assert(
+    slow.people.slice(1).every((p) => p.wagon === 2),
+    "in the last wagon",
+  );
+  const at = (n) => slow.log.filter((e) => e.what === "aboard").length && roll(trip({ line, ...one("ida", 1, 1) }), n);
+  assert(at(19).people.length < 3 && at(19).waits.length > 0, "one after the other");
+  /* a tree holds the train long enough, with everybody at the fire */
+  const tree = roll(
+    trip({
+      line: [
+        { ...line[0], long: 7 },
+        { what: "tree", at: 7, work: 15 },
+      ],
+      ...one("ida", 0, 0),
+    }),
+    40,
+  );
+  same(tree.left, [], "nobody has to brake beside a tree");
+  /* whoever jumps on where they hang on the train has to fight */
+  const j = trip({ line, ...one("ida", 1, 1) }),
+    s = put(j, { on: 5, x: 4.9 });
+  roll(j, 4, s);
+  same(R.doing(s, s.people[1]), "fight");
+  /* no place, no jump */
+  const full = trip({ line, wagons: [["gun"]], crew: [["ida", 1, 0], ["bo", 1, 0], ["mika", 1, 0]] }); // prettier-ignore
+  same(roll(full, 40).left, ["nell", "tor"]);
+  /* whoever goes back to the train as it was finds them there again */
+  const there = put(j, { waits: ["nell"] }),
+    c = R.copy(there);
+  c.waits.pop();
+  same(there.waits, ["nell"]);
 }
 /* leaving a wagon, stations */
 {
@@ -243,14 +314,27 @@ same(R.stars(put(trip(), { over: "sea", cut: 1, left: ["bo"] })), 1);
 same(R.stars(put(trip(), { over: "caught" })), 0);
 
 /* ---------- the journeys ---------- */
-const table = process.argv[2] === "table";
 let bad = 0;
 const ok = (yes, ...say) => {
   if (yes) return;
   bad++;
   console.log("BAD", ...say);
 };
-ok(chapters.length === 4 && chapters.every((c) => c.levels.length === 3), "not four chapters of three journeys");
+ok(chapters.length === 8 && chapters.every((c) => c.levels.length === 3), "not eight chapters of three journeys");
+/* the first twelve were there before: their stars are saved under these names */
+const OLD = 12;
+same(
+  levels.slice(0, OLD).map((l) => l.id),
+  "last roofs stop tunnel tree bridge snow sleepers gorge harbour light sea".split(" "),
+);
+same(
+  createHash("sha1")
+    .update(JSON.stringify(levels.slice(0, OLD)))
+    .digest("hex")
+    .slice(0, 12),
+  "f9160c05e032",
+  "an old journey is not as it was",
+);
 ok(new Set(levels.map((l) => l.id)).size === levels.length, "two journeys with the same id");
 const main = readFileSync("src/main.ts", "utf8"),
   cards = [...main.slice(main.indexOf("const NEW"), main.indexOf("/* ---------- journeys and cards")).matchAll(/^ {2}(\w+): \[/gm)].map((m) => m[1]), // prettier-ignore
@@ -295,6 +379,7 @@ for (const [n, j] of levels.entries()) {
     ...j.line.flatMap((q) => q.gifts ?? []).flatMap((f) => (f.give === "person" ? [f.id] : [])),
   ];
   ok(new Set(ids).size === ids.length, j.id, "has somebody twice:", ids);
+  if (n % shares !== share) continue;
   const all = j.line
       .filter((q) => q.what === "station")
       .reduce((a, q) => a.flatMap((p) => q.gifts.map((_, i) => [...p, i])), [[]]),
@@ -327,6 +412,31 @@ for (const [n, j] of levels.entries()) {
     );
   ok(lazy < 2, j.id, "brings everybody home without sending anybody anywhere");
   if (n > 1) ok(any <= 0.15, j.id, "is won by sending anybody anywhere:", any);
+  if (n >= OLD) {
+    /* every new one has somebody to pick up, and none is won by an arrangement that is never touched again */
+    ok(
+      j.line.some((q) => q.what === "waits"),
+      j.id,
+      "has nobody by the line",
+    );
+    ok(j.tip, j.id, "says nothing at the start");
+    const fire = all.map((p) => R.stars(P.fixed(j, ["engine"], p))),
+      d = P.dice(n + 3),
+      still = Array.from({ length: 150 }, () => {
+        const rooms = Array.from(
+          { length: 6 },
+          () => ["engine", "kitchen", "gun", "beds", "workshop"][Math.floor(d() * 4.999)],
+        );
+        return R.stars(P.fixed(j, rooms, all[Math.floor(d() * all.length * 0.999)]));
+      });
+    ok(Math.max(...fire) < 2, j.id, "is won with everybody at the fire:", fire.join(""));
+    ok(
+      part(still, (r) => r > 1) <= 0.06,
+      j.id,
+      "is won by never touching anybody again:",
+      part(still, (r) => r > 1),
+    );
+  }
   if (table)
     console.log(
       `${Math.floor(n / 3) + 1}-${(n % 3) + 1} ${j.id.padEnd(9)} best for each choice ${best.join("")}, taking their time ${Math.round(part(calm, (r) => r > 0) * 100)}% arrive and ${Math.round(part(calm, (r) => r > 1) * 100)}% with everybody, nobody sent ${lazy}, anywhere ${Math.round(any * 100)}%`,
@@ -337,4 +447,3 @@ if (bad) {
   console.log(`the-last-train: ${bad} things are wrong`);
   process.exit(1);
 }
-console.log(`the-last-train: all ${levels.length} journeys can be done with everybody on board, in more than one way`);

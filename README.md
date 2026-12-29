@@ -24,7 +24,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/dig-to-the-fish.jpg" width="150" alt=""> | [Dig to the fish](games/dig-to-the-fish) | Dig tunnels with your finger: real water has to reach the fish before the lava does, 27 levels |
 | <img src="site/pictures/escape-the-zombies.jpg" width="150" alt=""> | [Escape the zombies](games/escape-the-zombies) | Out of an office building room by room, with one free hand. The zombies move only when you do. 45 floors, and from the thirty-first on there are doors that stay open as long as somebody stands on the mat, even a zombie |
 | <img src="site/pictures/keep-them-warm.jpg" width="150" alt=""> | [Keep them warm](games/keep-them-warm) | A family, a cold house full of holes and not enough of anything. Everything has more than one use, 30 nights |
-| <img src="site/pictures/the-last-train.jpg" width="150" alt=""> | [The last train](games/the-last-train) | A train cut open like a doll's house, a horde behind it and too few hands. Who does what until the sea? 12 journeys |
+| <img src="site/pictures/the-last-train.jpg" width="150" alt=""> | [The last train](games/the-last-train) | A train cut open like a doll's house, a horde behind it and too few hands. Who does what until the sea? 24 journeys, and from the thirteenth on it goes back for those who wait by the line |
 | <img src="site/pictures/spell-your-way-out.jpg" width="150" alt=""> | [Spell your way out](games/spell-your-way-out) | Swipe letters into a word, and that is what he uses. The wrong words are the best ones. 25 scenes |
 | <img src="site/pictures/the-bus-that-grows.jpg" width="150" alt=""> | [The bus that grows](games/the-bus-that-grows) | Three seats, a town full of people, and every fare makes the bus longer. Who comes first? 20 days |
 | <img src="site/pictures/one-week-at-the-court.jpg" width="150" alt=""> | [One week at the court](games/one-week-at-the-court) | What do you wear, what do you say, how deep do you bow? Somebody always knows. One week, nine ends |
@@ -248,9 +248,9 @@ Bugs and ideas for later are in the issues.
 - **Keep them warm:** checks what wind, storm, snow and frost do to every hole, finds the warmest way through all 30 nights, and makes
   sure that everything on the shelf is needed, that every new thing is explained first, and that neither doing whatever helps right now
   nor trying things at random gets three stars. `node test.mjs table` in its folder prints all nights.
-- **The last train:** checks every rule of the train, and lets simulated players drive all 12 journeys with every choice at the
-  stations: each one must be possible with everybody on board in more than one way, and not by leaving everybody where they are or
-  sending them anywhere. `node test.mjs table` in its folder prints who gets how far.
+- **The last train:** checks every rule of the train, and lets simulated players drive all 24 journeys with every choice at the
+  stations: each one must be possible with everybody on board in more than one way, and not by leaving everybody where they are,
+  sending them anywhere, or giving everybody one place for the whole way. `node test.mjs table` in its folder prints who gets how far.
 - **Spell your way out:** plays every word that the letters of a scene can make, in every state the scene can be in: no word may
   break anything or lose him the way out, the thought in the bubble must always lead on, and every way out is known.
   `node test.mjs table` in its folder prints all words.
