@@ -1,7 +1,7 @@
 // Puts the levels, the rules, the drawing and the licence texts into one page: dist/pull-the-pin/index.html.
 import { build } from "esbuild";
 import { put } from "../../tools/lib.mjs";
-import { createHash } from "node:crypto";
+import { markOf, sendTo, sends } from "../../tools/tries.mjs";
 import { readFileSync as read, readdirSync, writeFileSync as write } from "node:fs";
 process.chdir(import.meta.dirname);
 const V = "../../vendor/actual-gameplay",
@@ -15,19 +15,12 @@ const from = (dir) =>
   );
 const theirs = from(`${V}/levels`),
   ours = from("levels");
-/* changes with everything that decides how a level ends: a try somebody sent says which rules it was made with */
-const markOf = (what) => {
-  const mark = createHash("sha256")
-    .update(JSON.stringify(what))
-    .update(json("node_modules/planck/package.json").version);
-  for (const f of readdirSync(`${V}/sim`, { recursive: true }).sort())
-    if (/^(clock|sk|pinpull.*)\.ts$/.test(f)) mark.update(read(`${V}/sim/${f}`));
-  return mark.digest("hex").slice(0, 7);
-};
-/* where the Worker of tries/ runs. Without an address the game has no button to send a try */
-const sendTo = process.env.TRIES_AT ?? read("../../tries/address.txt", "utf8").trim();
-/* that Worker only takes tries at levels it was put online with: this many chapters */
-const sends = +read("../../tries/chapters.txt", "utf8");
+const planck = json("node_modules/planck/package.json").version,
+  sim = readdirSync(`${V}/sim`, { recursive: true })
+    .sort()
+    .filter((f) => /^(clock|sk|pinpull.*)\.ts$/.test(f))
+    .map((f) => `${V}/sim/${f}`),
+  mark = (what) => markOf(what, planck, sim);
 write(
   "src/levels.gen.json",
   JSON.stringify({
@@ -35,10 +28,10 @@ write(
     levels: { ...theirs, ...ours },
     odds: { ...json(`${V}/odds.json`), ...json("levels/odds.json") },
     /* one mark for all the levels that are not ours, and one for each of ours: a new level leaves the others as they are */
-    rules: markOf(theirs),
-    marks: Object.fromEntries(Object.entries(ours).map(([id, level]) => [id, markOf(level)])),
+    rules: mark(theirs),
+    marks: Object.fromEntries(Object.entries(ours).map(([id, level]) => [id, mark(level)])),
     sendTo,
-    sends,
+    sends: sends("pull-the-pin"),
   }),
 );
 const out = await build({

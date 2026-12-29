@@ -517,6 +517,78 @@ const signs = async (page, check) => {
   }
 };
 
+/** Save the dog: draw an arch around him with a finger, say that it felt like cheating, send it, and watch exactly that. */
+const sendLine = async (page, check, look) => {
+  const data = JSON.parse(readFileSync(join(ROOT, "games/save-the-dog/src/levels.gen.json"), "utf8"));
+  /* until the Worker online knows the game, players see no button. See tries/README.md */
+  const known = data.sends > 0,
+    card = (text) => page.waitForFunction((t) => document.getElementById("card").textContent.includes(t), text),
+    came = [];
+  await page.route(`${sendTo}/`, (r) => {
+    came.push(r.request().postData());
+    return r.fulfill({ body: "Thanks, it arrived.", headers: { "access-control-allow-origin": "*" } });
+  });
+  await page.goto(`${origin}${SITE}save-the-dog/index.html`);
+  await page.click("#skip");
+  await page.evaluate(() => dogs.go("moat"));
+  const arch = async () => {
+    const at = await page.evaluate(() => {
+      const { OX, OY, S, roof } = dogs.view();
+      return Array.from({ length: 24 }, (_, i) => {
+        const a = Math.PI * (1.2 - (1.32 * i) / 23);
+        return [OX + (213 + 27 * Math.cos(a)) * S, OY + (roof - (100 + 34 * Math.sin(a))) * S];
+      });
+    });
+    await page.mouse.move(...at[0]);
+    await page.mouse.down();
+    for (const p of at) await page.mouse.move(...p);
+    await page.mouse.up();
+  };
+  await arch();
+  await page.waitForSelector("#fast:visible");
+  await page.click("#fast");
+  await page.waitForSelector("#lv:visible", { timeout: 30000 });
+  const won = await page.evaluate(() => dogs.sim.outcome.won);
+  await look(won ? "won" : "lost");
+  check((await page.locator("#send").count()) === (known && won ? 1 : 0), "the button is there, or not, by mistake");
+  const link = await page.evaluate(() => dogs.link());
+  if (known && won) {
+    await page.click("#send");
+    const text = () => page.locator("#what").textContent();
+    check(!(await text()).includes("cheating"), "says that it felt like cheating before anybody did");
+    await page.click(".tick");
+    check((await text()).includes("It felt like cheating"), "doesn't say that it felt like cheating");
+    await look("send");
+    check(!came.length, "sent something before anybody tapped Send");
+    const foot = await page.locator("#bk").boundingBox();
+    check(foot.y + foot.height <= page.viewportSize().height, "Back is below the screen");
+    const shown = /https:\S+/.exec(await text())[0];
+    await page.click("#ok");
+    await card("Thanks, it arrived");
+    await look("sent");
+    check(came.length === 1 && came[0] === shown.split("#")[1], "sent", came.join(" and "), "not", shown);
+    await page.click("#bk");
+    await page.waitForSelector("#nx:visible");
+    check(!(await page.locator("#send").count()), "offers to send the same line again");
+  }
+  const before = await page.evaluate(() => localStorage.savedog);
+  await page.goto("about:blank");
+  await page.goto(`${origin}${SITE}save-the-dog/index.html${new URL(link).hash}`);
+  await page.waitForFunction(() => dogs.mode === "show");
+  await page.waitForSelector("#fast:visible");
+  await look("watch");
+  await page.click("#fast");
+  await card("Play it yourself");
+  await look("watched");
+  check(
+    !(await page.locator("#card").textContent()).includes("differently"),
+    "the line ended differently when watched",
+  );
+  check((await page.evaluate(() => localStorage.savedog)) === before, "watching changed what was saved");
+  await page.click("#me");
+  check(await page.evaluate(() => dogs.mode === "play" && dogs.sim.frozen), "can't play it after watching");
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -532,6 +604,9 @@ for (const size of SIZES) {
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
+
+  if (games.includes("save-the-dog"))
+    jobs.push({ run: (b) => visit(b, "send a line", size, false, sendLine, toWorker) });
   if (!only.length)
     for (const [name, data] of [
       ["start first", {}],

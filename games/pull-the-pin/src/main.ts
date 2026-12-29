@@ -37,6 +37,7 @@ import {
   type Chapter,
 } from "../../../shared/kit";
 import { follow, packed, readTry, stepOf, wordsOf, type Try } from "./try";
+import { sendCard } from "../../../shared/send";
 import data from "./levels.gen.json";
 
 const { chapters, levels, odds, rules, marks, sendTo, sends } = data as unknown as {
@@ -1233,7 +1234,6 @@ const STUCK = 3,
   sendable = () =>
     sendTo && sent !== pulls && chapters.slice(0, sends).some((c) => c.levels.includes(level.id)) ? SEND : "";
 let sent: Try["pulls"] | null = null;
-/** Shows all that would be sent. Nothing leaves before the player taps Send. */
 const send = () => {
   const o = sim.outcome!,
     id = level.id,
@@ -1246,48 +1246,9 @@ const send = () => {
       hints: hinted,
       rules: rulesOf(id),
     },
-    words = wordsOf(t, level, `${label(id)} ${level.name}`, o.won ? "" : why(o.reason));
-  /* the app's pages can't go online: there the browser opens a page that sends it */
-  const app = location.host === "appassets.androidplatform.net",
-    copied = () => ($("cp").textContent = "Copied"),
+    words = wordsOf(t, level, `${label(id)} ${level.name}`, o.won ? "" : why(o.reason)),
     mine = pulls;
-  $("card").innerHTML =
-    `<h2>Send this try</h2><p>We can then watch how you did it, and make the level better. This is all of it:</p><pre id="what" tabindex="0"></pre>${app ? `<a class="go" id="ok" target="_blank" rel="noopener">Open the page to send it</a>` : `<button class="go" id="ok">Send</button>`}<p class="small" id="say" role="status">No name and no account. We only note the day.</p><div class="two"><button id="cp">Copy it</button><button id="bk">Back</button></div>`;
-  $("what").textContent = `${words.title}\n\n${words.text}`;
-  const ok = $("ok") as HTMLButtonElement & HTMLAnchorElement,
-    say = $("say");
-  if (app) ok.href = `${sendTo}/#${packed(t)}`;
-  else
-    ok.onclick = async () => {
-      ok.disabled = true;
-      ok.textContent = "Sending";
-      const stop = new AbortController(),
-        late = setTimeout(() => stop.abort(), 15000);
-      try {
-        const r = await fetch(`${sendTo}/`, { method: "POST", body: packed(t), signal: stop.signal });
-        say.textContent = await r.text();
-        if (r.ok) sent = mine;
-        ok.textContent = r.ok ? "Sent" : "Send again";
-        ok.disabled = r.ok;
-      } catch {
-        say.textContent = "It did not get through. Is there internet?";
-        ok.textContent = "Send again";
-        ok.disabled = false;
-      }
-      clearTimeout(late);
-    };
-  $("cp").onclick = async () => {
-    try {
-      await navigator.clipboard.writeText($("what").textContent!);
-      copied();
-    } catch {
-      getSelection()?.selectAllChildren($("what"));
-      if (document.execCommand("copy")) copied();
-      else say.textContent = "Copy the text above.";
-    }
-  };
-  $("bk").onclick = over;
-  ok.focus({ preventScroll: true });
+  sendCard({ to: sendTo, words: () => words, packed: () => packed(t), sent: () => (sent = mine), back: over });
 };
 /** Plays a try again. It counts for nothing here. */
 const watch = (t: Try) => {

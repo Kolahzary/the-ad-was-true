@@ -38,14 +38,28 @@ import { hum, mood, play, quiet, wake } from "./sound";
 import { Loop } from "./loop";
 import { fallen, struck } from "./hurt";
 import { AD_LINE } from "./ad";
+import { follower, linkOf, packed, readTry, wordsOf, type Try } from "./try";
+import { sendCard } from "../../../shared/send";
 import { DAYS, dayNumber, dressed, pageOf } from "./daily";
 import counted from "./odds.json";
 import { $, fonts, frames, keep, levelList, saved, show, starRow, still } from "../../../shared/kit";
 import data from "./levels.gen.json";
 
-const { chapters, levels } = data as unknown as {
+const {
+  chapters,
+  levels,
+  marks: madeWith,
+  sendTo,
+  sends,
+} = data as unknown as {
   chapters: { id: string; title: string; blurb: string; levels: string[] }[];
   levels: Record<string, Level>;
+  /** The rules each level is made with now. */
+  marks: Record<string, string>;
+  /** Where tries go, or nothing: then there is no button. */
+  sendTo: string;
+  /** From the first chapter on, how many can be sent. */
+  sends: number;
 };
 const ORDER = chapters.flatMap((c) => c.levels),
   odds = counted.won as Record<string, number>;
@@ -64,7 +78,12 @@ let sim: Sim,
   loop: Loop,
   level: Level,
   id = ORDER[0],
-  mode: "menu" | "play" | "ad" | "over" = "menu";
+  mode: "menu" | "play" | "show" | "ad" | "over" = "menu";
+/** Somebody's try that is played again, and how long that is on. */
+let shown: Try | null = null,
+  showT = 0;
+/** How often this level was tried in a row, up to the win. */
+let tried = { id: "", n: 0 };
 let hinted = false,
   shake = 0,
   overAt = 0,
@@ -936,7 +955,7 @@ const meter = () => {
   $("more").style.left = $("ink").style.width;
   $("more").style.width = (more / sim.inkBudget) * 100 + "%";
   $("fast").hidden = !sim.released;
-  $("hint").hidden = sim.released;
+  $("hint").hidden = sim.released || mode === "show";
   $("worth").innerHTML = starRow(worth);
   $("worth").setAttribute("aria-label", `${worth} stars with this much ink`);
   $("pot").classList.toggle("dry", inkFlash > 0 || (left < 1 && !more));
@@ -984,7 +1003,7 @@ const load = (q: string) => {
   hit = null;
   gauge = "";
   sim = new Sim(level, cue);
-  loop = new Loop(sim);
+  loop = new Loop(sim, shown ? follower(sim, shown) : undefined);
   size();
   const at = (n: number) => (1 - n / level.inkBudget) * 100 + "%";
   $("t3").style.left = at(level.stars[0]);
@@ -997,6 +1016,8 @@ const settle = () => {
 const go = (q: string, keep = false) => {
   wake();
   settle();
+  shown = null;
+  if (tried.id !== q || sim.outcome?.won) tried = { id: q, n: 0 };
   if (!keep) hinted = false;
   if (levels[q]) today = null;
   load(q);
@@ -1018,7 +1039,7 @@ const goDay = () => {
   go(d.level.id);
 };
 /** Start the same level over. A hint stays on the page, and so does its price. */
-const again = () => go(id, true);
+const again = () => (shown ? watch(shown) : go(id, true));
 const hint = () => {
   if (mode !== "play" || sim.finished) return;
   hinted = true;
@@ -1039,6 +1060,7 @@ const menu = () => {
   settle();
   const from = mode !== "menu" && mode !== "ad" && today === null ? id : null;
   today = null;
+  shown = null;
   hushed();
   if (sim && !sim.finished) sim.cancel();
   mode = "menu";
@@ -1147,7 +1169,7 @@ const over = () => {
       left = day === null && n === 3 ? missing().filter((k) => k !== q) : [];
     const all = ORDER.every((k) => save.done[k]),
       spare = Math.round(o.score - level.stars[o.stars === 2 ? 0 : 1]);
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && first && day === null ? "You finished the ad" : ["He is safe", "Good dog", "Perfect line"][n - 1]}</h2><p>${hinted ? "The hint cost you one star." : o.stars < 3 ? `${Math.max(1, spare)} less ink would give ${o.stars === 2 ? "three" : "two"} stars.` : won ? `Out of ${counted.of} random lines, ${won} saved ${sim.dogs.length + sim.safe.length > 1 ? "them" : "him"}.` : `Not one of ${counted.of} random lines did it.`}${day === null ? "" : save.day!.run > 1 ? ` That is ${save.day!.run} days in a row.` : " Come back tomorrow for a new page."}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}${!next && left.length ? `<button class="go" id="ms">Get missing stars</button>` : ""}<div class="two"><button id="ag">${n < 3 ? "Try for 3 stars" : "Again"}</button><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && first && day === null ? "You finished the ad" : ["He is safe", "Good dog", "Perfect line"][n - 1]}</h2><p>${hinted ? "The hint cost you one star." : o.stars < 3 ? `${Math.max(1, spare)} less ink would give ${o.stars === 2 ? "three" : "two"} stars.` : won ? `Out of ${counted.of} random lines, ${won} saved ${sim.dogs.length + sim.safe.length > 1 ? "them" : "him"}.` : `Not one of ${counted.of} random lines did it.`}${day === null ? "" : save.day!.run > 1 ? ` That is ${save.day!.run} days in a row.` : " Come back tomorrow for a new page."}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}${!next && left.length ? `<button class="go" id="ms">Get missing stars</button>` : ""}<div class="two"><button id="ag">${n < 3 ? "Try for 3 stars" : "Again"}</button><button id="lv">Levels</button></div>${sendable()}`;
     for (let i = 0; i < n; i++)
       setTimeout(
         () => {
@@ -1161,7 +1183,7 @@ const over = () => {
   } else {
     lastTry = { id: q, lines: sim.committed.map((l) => l.slice()) };
     const [t, p] = why(o.reason);
-    c.innerHTML = `<h2>${t}</h2><p>${p}</p><button class="go" id="ag">Try again</button><div class="two">${hinted ? "" : `<button id="hn">Show me a line</button>`}<button id="lv">Levels</button></div>`;
+    c.innerHTML = `<h2>${t}</h2><p>${p}</p><button class="go" id="ag">Try again</button><div class="two">${hinted ? "" : `<button id="hn">Show me a line</button>`}<button id="lv">Levels</button></div>${tried.n >= STUCK ? sendable() : ""}`;
   }
   $("ag").onclick = () => (o.won ? go(q) : again());
   $("lv").onclick = menu;
@@ -1171,13 +1193,88 @@ const over = () => {
       again();
       hint();
     };
+  const s = document.getElementById("send");
+  if (s) s.onclick = send;
   show("card", true);
   focus(o.won && next ? "nx" : "ag");
 };
 
+/* ---------- send a try, and watch one ---------- */
+/** Lost this often, somebody may want to say so. */
+const STUCK = 3,
+  /** A try that is sent, or can't be, has no button. The page of the day can't. */
+  sendable = () =>
+    sendTo && today === null && sent !== sim.drawn && chapters.slice(0, sends).some((c) => c.levels.includes(id))
+      ? `<button class="send" id="send">Send us this try</button>`
+      : "";
+let sent: Sim["drawn"] | null = null;
+/** What was just played. */
+const thisTry = (): Try => ({
+  level: id,
+  lines: sim.drawn,
+  end: loop.end,
+  stars: sim.outcome?.won ? sim.outcome.stars : 0,
+  tries: tried.n,
+  hint: hinted,
+  cheap: false,
+  rules: madeWith[id],
+});
+const send = () => {
+  const o = sim.outcome!,
+    mine = sim.drawn,
+    ink = sim.inkUsed,
+    t = thisTry();
+  sendCard({
+    to: sendTo,
+    words: () => wordsOf(t, level, `${label(id)} ${level.name}`, ink, o.won ? "" : why(o.reason)[0]),
+    packed: () => packed(t),
+    tick: o.won ? { label: "This felt like cheating", on: false, set: (on) => (t.cheap = on) } : undefined,
+    sent: () => (sent = mine),
+    back: over,
+  });
+};
+/** Plays a try again. It counts for nothing here. */
+const watch = (t: Try) => {
+  settle();
+  today = null;
+  hinted = false;
+  shown = t;
+  load(t.level);
+  mode = "show";
+  showT = 0;
+  for (const s of ["menu", "card", "ad"]) show(s, false);
+  show("hud", true);
+  $("name").textContent = `${label(t.level)} ${level.name}`;
+  $("odd").textContent = "Somebody's try";
+  say((tip0 = "You are watching how somebody else did it"));
+};
+const watched = (t: Try) => {
+  const o = sim.outcome!,
+    same = (o.won ? o.stars : 0) === t.stars;
+  mode = "over";
+  hushed();
+  $("card").innerHTML =
+    `<h2>${o.won ? "He is safe" : why(o.reason)[0]}</h2><p>${o.won ? `${o.stars} of 3 stars, ` : ""}${t.tries === 1 ? "on the first try" : `after ${t.tries} tries`}, ${t.hint ? "with" : "without"} a hint.${t.cheap ? " They say it felt like cheating." : ""}${same ? "" : ` For them it ended differently: ${t.stars ? `he was safe, with ${t.stars} of 3 stars` : "he was not safe"}.${t.rules === madeWith[t.level] ? "" : " The game has changed since."}`}</p><button class="go" id="me">Play it yourself</button><div class="two"><button id="ag">Watch again</button><button id="lv">Levels</button></div>`;
+  $("me").onclick = () => go(t.level);
+  $("ag").onclick = () => watch(t);
+  $("lv").onclick = menu;
+  show("card", true);
+  focus("me");
+};
+/** The try in the address, once: after that the page is the game again. */
+const fromLink = () => {
+  if (!location.hash.startsWith("#dog=")) return false;
+  const t = readTry(location.hash, levels);
+  history.replaceState(null, "", location.pathname + location.search);
+  if (t) watch(t);
+  return !!t;
+};
+addEventListener("hashchange", fromLink);
+
 /* ---------- the fake ad: a perfect roof, next to the dog ---------- */
 const startAd = () => {
   hinted = false;
+  shown = null;
   today = null;
   load(ORDER[0]);
   mode = "ad";
@@ -1337,14 +1434,14 @@ addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (k === "h") hint();
   if (k === "f") hurry();
-  if (k === "r" && (mode === "play" || (mode === "over" && $("ad").hidden && sim.outcome))) again();
+  if (k === "r" && (mode === "play" || mode === "show" || (mode === "over" && $("ad").hidden && sim.outcome))) again();
   if (k === "escape" && mode !== "ad") menu();
 });
 $("home").onclick = menu;
 $("again").onclick = again;
 $("hint").onclick = hint;
 const hurry = () => {
-  if (mode !== "play" || !sim.released || sim.finished) return;
+  if ((mode !== "play" && mode !== "show") || !sim.released || sim.finished) return;
   fast = !fast;
   $("fast").setAttribute("aria-pressed", String(fast));
 };
@@ -1405,6 +1502,12 @@ const tick = (dt: number) => {
   }
   cv.style.visibility = "";
   if (mode === "ad") adStep(dt);
+  /* a moment to look at the page before somebody else's line falls */
+  if (mode === "show" && (showT += dt) < 1) {
+    meter();
+    draw(dt);
+    return;
+  }
   const before = !!sim.outcome,
     coming = sim.inkComing;
   for (let i = fast && finger === null ? 3 : 1; i > 0; i--) if (!sim.outcome) loop.advance(dt);
@@ -1444,7 +1547,7 @@ const tick = (dt: number) => {
   const flow = dt > 0 ? Math.max(0, penInk - sim.inkLeft) / dt : 0;
   penInk = sim.inkLeft;
   penLoud += ((sim.liveStroke.length ? Math.sqrt(Math.min(1, flow / 800)) : 0) - penLoud) * Math.min(1, dt * 20);
-  if (mode === "play" || mode === "ad") {
+  if (mode === "play" || mode === "show" || mode === "ad") {
     for (const n of ["buzz", "saw", "fire"]) hum(n, want[n] ?? 0);
     hum("wind", sim.fans.some((f) => sim.blowing(f).on) && !sim.finished ? 1 : 0);
     hum("scratch", penLoud < 0.02 ? 0 : penLoud);
@@ -1452,9 +1555,15 @@ const tick = (dt: number) => {
   if (tipT > 0 && (tipT -= dt) <= 0) say(tip0);
   if (sim.outcome && mode !== "ad") {
     overAt += dt;
-    if (mode === "play" && overAt > (sim.outcome.won ? 1.6 : 1.7)) over();
+    const late = overAt > (sim.outcome.won ? 1.6 : 1.7);
+    if (mode === "play" && late) {
+      tried.n++;
+      over();
+    } else if (mode === "show" && late) watched(shown!);
   }
-  if (mode === "play") meter();
+  if (mode === "play" || mode === "show") meter();
+  /* a link whose line can't be drawn here any more */
+  if (mode === "show" && sim.frozen && showT > 3) menu();
   draw(dt);
 };
 const start = async () => {
@@ -1462,8 +1571,10 @@ const start = async () => {
   await fonts();
   pen.g = cv.getContext("2d")!;
   load(ORDER[0]);
-  if (save.seen) menu();
-  else startAd();
+  if (!fromLink()) {
+    if (save.seen) menu();
+    else startAd();
+  }
   frames(tick);
 };
 /* Back button of the Android app: true if the game used it */
@@ -1489,6 +1600,7 @@ Object.assign(window, {
     menu,
     hint,
     startAd,
+    link: () => linkOf(thisTry()),
     ORDER,
     levels,
     goDay,

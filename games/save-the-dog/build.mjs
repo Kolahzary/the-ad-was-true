@@ -1,6 +1,7 @@
 // Puts the levels, the rules, the drawing and the licence texts into one page: dist/save-the-dog/index.html.
 import { build } from "esbuild";
 import { put } from "../../tools/lib.mjs";
+import { markOf, sendTo, sends } from "../../tools/tries.mjs";
 import { existsSync, readFileSync as read, readdirSync, writeFileSync as write } from "node:fs";
 process.chdir(import.meta.dirname);
 const V = "../../vendor/actual-gameplay",
@@ -13,9 +14,23 @@ const from = (dir) =>
         .map((f) => [f.slice(0, -5), json(`${dir}/${f}`)])
     : [];
 const levels = Object.fromEntries([...from(`${V}/dog-levels`), ...from("levels")]);
+const planck = json("node_modules/planck/package.json").version,
+  rules = [
+    ...readdirSync(`${V}/sim`, { recursive: true })
+      .sort()
+      .filter((f) => /^(clock|sk|savedog.*)\.ts$/.test(f))
+      .map((f) => `${V}/sim/${f}`),
+    "src/rules.ts",
+  ];
 write(
   "src/levels.gen.json",
-  JSON.stringify({ chapters: [...json(`${V}/dog-levels/chapters.json`), ...json("levels/chapters.json")], levels }),
+  JSON.stringify({
+    chapters: [...json(`${V}/dog-levels/chapters.json`), ...json("levels/chapters.json")],
+    levels,
+    marks: Object.fromEntries(Object.entries(levels).map(([id, level]) => [id, markOf(level, planck, rules)])),
+    sendTo,
+    sends: sends("save-the-dog"),
+  }),
 );
 const out = await build({
   entryPoints: ["src/main.ts"],

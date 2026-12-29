@@ -81,7 +81,7 @@ if (!share && (!what || what === "count" || what === "days")) {
 const tmp = `node_modules/.cache/dog-${process.pid}.mjs`;
 await build({
   stdin: {
-    contents: `export { Sim, playOut } from "./src/rules"; export { randomLines, smallRoofs, tinyCircles } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`,
+    contents: `export { Sim, playOut } from "./src/rules"; export { follower, linkOf, readTry } from "./src/try"; export { randomLines, smallRoofs, tinyCircles } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`,
     resolveDir: ".",
   },
   nodePaths: ["node_modules"],
@@ -102,11 +102,14 @@ const {
   smallRoofs,
   tinyCircles,
   fallen,
+  follower,
+  linkOf,
   playOut,
+  readTry,
   struck,
 } = await import("./" + tmp);
 rmSync(tmp);
-const { chapters, levels } = JSON.parse(readFileSync("src/levels.gen.json", "utf8")),
+const { chapters, levels, marks } = JSON.parse(readFileSync("src/levels.gen.json", "utf8")),
   odds = what === "count" || what === "days" ? null : JSON.parse(readFileSync("src/odds.json", "utf8")),
   lazy = odds && JSON.parse(readFileSync("lazy.json", "utf8"));
 const vec = (line) => line.map(([x, y]) => ({ x, y }));
@@ -165,7 +168,44 @@ const drawn = (level, lines, wait, gaps = []) => {
     reason: sim.outcome?.reason,
     ink: sim.inkUsed,
     log: log.join("\n"),
+    end: loop.end,
+    lines: sim.drawn,
   };
+};
+
+/* ---------- a try that somebody sends plays again exactly, at any frame rate ---------- */
+const tryOf = (level, run) => ({
+  level: level.id,
+  lines: run.lines,
+  end: run.end,
+  stars: run.won ? run.stars : 0,
+  tries: 1,
+  hint: false,
+  cheap: true,
+  rules: marks[level.id],
+});
+/** A line that was refused changes nothing but this, and is not sent. */
+const heard = (log) => log.filter((l) => !/ haptic thud | sound strokeRejected /.test(l)).join("\n");
+/** Whether it comes back from its link and ends at the same step, in the same way, with the same sounds on the way. */
+const again = (level, run, wait) => {
+  const t = readTry(new URL(linkOf(tryOf(level, run))).hash, levels);
+  if (!t) return false;
+  const log = [],
+    sim = new Sim(level, (c) => {
+      if (c.type !== "loop")
+        log.push(`${sim.elapsed.toFixed(6)} ${c.type} ${c.name ?? c.clip ?? ""} ${c.x?.toFixed(4) ?? ""}`);
+    }),
+    loop = new Loop(sim, follower(sim, t));
+  for (let i = 0; i < 9000 && !sim.finished; i++) loop.advance(wait(i));
+  const won = !!sim.outcome?.won;
+  return (
+    loop.end === run.end &&
+    won === run.won &&
+    sim.outcome?.stars === run.stars &&
+    sim.outcome?.reason === run.reason &&
+    sim.inkUsed === run.ink &&
+    heard(log) === heard(run.log.split("\n"))
+  );
 };
 
 const ids = chapters.flatMap((c) => c.levels),
@@ -345,10 +385,10 @@ for (const [i, id] of ids.entries()) {
         [0, 0, 0.97],
       ].filter(([dx, dy, scale]) => !playOut(level, { nudge: { dx, dy, scale } }).outcome?.won).length <= SLACK);
   const n = only ? ALL : FEW,
-    again = saved(level, randomLines(level, n)),
+    recount = saved(level, randomLines(level, n)),
     claimed = only ? odds.won[id] : odds.first[id];
   check(
-    at?.won && at.stars === 3 && same && steady && odds.of === ALL && Math.abs(again - claimed) <= SLACK,
+    at?.won && at.stars === 3 && same && steady && odds.of === ALL && Math.abs(recount - claimed) <= SLACK,
     id.padEnd(20),
     "solution",
     at?.won ? at.stars + " stars" : at?.reason,
@@ -356,7 +396,29 @@ for (const [i, id] of ids.entries()) {
     runs.map((r) => (r.won ? r.stars : r.reason)).join(" "),
     same ? "same at every frame rate" : "DIFFERS",
     steady ? "" : "NOT STEADY",
-    `| random lines ${again} of ${n}, counted before ${claimed}`,
+    `| random lines ${recount} of ${n}, counted before ${claimed}`,
+  );
+  /* what people send: the stored way, and shaky circles whose points are not round numbers. Some win, some don't */
+  const hands = [
+      runs[3],
+      ...tinyCircles(level, 4).map((c) =>
+        drawn(
+          level,
+          c.map((l) => l.points),
+          RATES[144],
+          c.map((l) => l.delay),
+        ),
+      ),
+    ].filter((r) => r.lines.length && r.end),
+    other = hands.filter((r) => !again(level, r, RATES[30])).length;
+  check(
+    hands.length > 1 && !other,
+    id.padEnd(20),
+    "played again from a link:",
+    hands.length,
+    "tries,",
+    other,
+    "end differently",
   );
   /* the numbers are the counted ones, and those are within the limits */
   const chapter = chapters.findIndex((c) => c.levels.includes(id)) + 1,

@@ -29,7 +29,7 @@ import {
   type DogSpot,
   type StrokeTransform,
 } from "../../../vendor/actual-gameplay/sim/savedog/level";
-import { Cat, type Stroke } from "../../../vendor/actual-gameplay/sim/savedog/stroke";
+import { Cat, prepare, type Stroke } from "../../../vendor/actual-gameplay/sim/savedog/stroke";
 
 /** Moving air in a box. `push` is how much faster things get in a second (gravity is 1470); `on` and `off` make it blow in gusts, `bees` is the push on a bee. */
 export interface FanSpec {
@@ -118,7 +118,16 @@ export interface Gate {
   open: boolean;
 }
 
+const hundredth = (n: number) => Math.round(n * 100) / 100;
+/** A line as it was let go: at which step, and its points in hundredths, so that it can be written down and drawn again exactly. */
+export interface Line {
+  at: number;
+  points: Vec[];
+}
+
 export class Sim extends DogSim {
+  /** Every line a finger drew, apart from those that were refused. */
+  readonly drawn: Line[] = [];
   readonly fans: FanSpec[];
   readonly honey: { rect: Rect; body: planck.Body }[] = [];
   readonly homes: { x: number; y: number }[];
@@ -212,6 +221,17 @@ export class Sim extends DogSim {
         this.walkers.push({ dog, way, turned: 0 });
       }
     });
+  }
+
+  /** The line is made simple and round before it lands, not after: what is written down is what fell. */
+  override end() {
+    const pen = this.capture,
+      points = pen.isDrawing ? prepare(pen.points).map((p) => ({ x: hundredth(p.x), y: hundredth(p.y) })) : [],
+      at = Math.round(this.elapsed / STEP),
+      before = this.committed.length;
+    if (points.length) pen.points = points;
+    super.end();
+    if (this.committed.length > before) this.drawn.push({ at, points });
   }
 
   /** Ink in the pot that has not come yet. */

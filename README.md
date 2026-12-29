@@ -122,13 +122,14 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
 
 ## Tries people send
 
-For now only in Pull the pin: after a win, and after losing a level three times, the card has "Send us this try" (not yet in the last three chapters: see [tries](tries)). It shows all that would be
-sent, and nothing leaves before the player taps Send. In the app that happens on a page in the browser, since the games there can't go online.
+In Pull the pin and Save the dog: after a win, and after losing a level three times, the card has "Send us this try", at the levels the Worker
+online knows (`tries/knows.json`). It shows all that would be sent, and nothing leaves before the player taps Send. After a win in Save the dog
+there is also a box to tick: "This felt like cheating". In the app sending happens on a page in the browser, since the games there can't go online.
 The tries go to a small Cloudflare Worker, see [tries](tries): what it keeps, how to put it online, and the list with a password.
 
-A try is a link: the level, which pin was pulled at which step of the physics, how it ended, how many tries and hints it took, and a mark for the
+A try is a link: the level, which pin was pulled or which line was let go at which step of the physics, how it ended, how many tries and hints it took, and a mark for the
 rules and levels it was made with. Opening the link plays that try again. If it ends differently, the card at the end says so, and whether the
-rules have changed since. The code is `games/pull-the-pin/src/try.ts`. Such a link may be written by a stranger: only what `readTry` lets through is used.
+rules have changed since. The code is `src/try.ts` in both games, and the card is `shared/send.ts`. Such a link may be written by a stranger: only what `readTry` lets through is used.
 
 ## Releases
 

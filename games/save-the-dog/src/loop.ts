@@ -5,13 +5,22 @@ import type { Sim } from "./rules";
 
 export class Loop {
   private left = 0;
-  constructor(readonly sim: Sim) {}
+  /** The step at which it was decided. */
+  end = 0;
+  constructor(
+    readonly sim: Sim,
+    /** Called before every step: draws the lines of a try that is watched. */
+    private readonly before = () => {},
+  ) {}
   advance(dt: number) {
+    this.before();
     if (this.sim.frozen) return;
     /* a very slow phone gets slow motion, not one huge jump */
     this.left = Math.min(this.left + dt, 0.1);
     while (this.left > STEP - 1e-9) {
+      this.before();
       this.sim.frame();
+      if (this.sim.outcome) this.end ||= Math.round(this.sim.elapsed / STEP);
       this.left -= STEP;
     }
   }

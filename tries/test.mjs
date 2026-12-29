@@ -1,10 +1,16 @@
 // The Worker with a real SQLite table, without Cloudflare: what it takes, what it refuses, and who sees the list.
-// Needs the levels: run it after games/pull-the-pin was built.
+// Needs the levels of both games, and builds a game that has none yet.
 import { build } from "../games/pull-the-pin/node_modules/esbuild/lib/main.js";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+for (const game of ["pull-the-pin", "save-the-dog"]) {
+  const cwd = new URL(`../games/${game}`, import.meta.url).pathname;
+  if (!existsSync(`${cwd}/src/levels.gen.json`))
+    execFileSync(process.execPath, ["build.mjs"], { cwd, env: { ...process.env, PWD: cwd } });
+}
 const out = await build({
   entryPoints: [new URL("worker.ts", import.meta.url).pathname],
   bundle: true,
@@ -14,6 +20,7 @@ const out = await build({
 });
 const code = out.outputFiles[0].text,
   { default: worker } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+const dog = JSON.parse(read("../games/save-the-dog/src/levels.gen.json"));
 const { chapters, levels, rules } = JSON.parse(read("../games/pull-the-pin/src/levels.gen.json"));
 
 const make = (more = {}) => {
@@ -65,7 +72,14 @@ const id = chapters[0].levels[0],
   check(!second, "the same try is there twice");
   check(row.try === good, "kept", row.try);
   check(Object.keys(row).join() === "id,day,try" && /^\d{4}-\d\d-\d\d$/.test(row.day), "keeps more than day and try");
-  for (const no of ["", "hello", good.replace(id, "nowhere"), good.replace("stars=3", "stars=9"), "x".repeat(601)]) {
+  for (const no of [
+    "",
+    "hello",
+    good.replace(id, "nowhere"),
+    good.replace("stars=3", "stars=9"),
+    "x".repeat(601),
+    `${good}${" ".repeat(600)}`,
+  ]) {
     const { status } = await w.send(no);
     check(status === 400 || status === 413, "takes", no.slice(0, 40), status);
   }
@@ -93,6 +107,57 @@ const id = chapters[0].levels[0],
   check(html.includes(`1-1 ${level.name}`), "the list has no name for the level");
   check(html.includes("1 stuck, 2 got there, 1 of them another way than ours"), "the list counts wrong");
   check(html.split(">Watch</a>").length === 4, "not every try can be watched");
+}
+/* Save the dog: a line, and whether it felt like cheating */
+{
+  const w = make(),
+    moat = (more = {}) => {
+      const t = {
+        dog: "moat",
+        lines: "0.18000.8800.19000.13000.24000.8800",
+        end: 700,
+        stars: 3,
+        tries: 1,
+        hint: 0,
+        cheap: 1,
+        ...more,
+      };
+      return new URLSearchParams({ ...t, rules: dog.marks.moat }).toString();
+    };
+  check((await w.send(moat())).status === 200, "refuses a line");
+  await w.send(`${moat()}&name=me`);
+  check(w.rows().length === 1 && w.rows()[0].try === moat(), "kept", w.rows());
+  check((await w.send(moat({ stars: 0, cheap: 0, tries: 4 }))).status === 200, "refuses somebody who is stuck");
+  for (const no of [
+    { dog: "nowhere" },
+    { dog: "constructor" },
+    { lines: "" },
+    { lines: "0" },
+    { lines: "0.18000" },
+    { lines: "5.18000.8800" },
+    { lines: "0.18000.8800_40.99999.8800" },
+    { lines: "0.18000.8800_40.18000.8800_30.18000.8800" },
+    { lines: `0${".18000.8800".repeat(401)}` },
+    { lines: "0.-18000.8800" },
+    { lines: "0.18000.<b>" },
+    { end: "x" },
+    { stars: 4 },
+  ]) {
+    const { status } = await w.send(moat(no));
+    check(status === 400 || status === 413, "takes", JSON.stringify(no).slice(0, 60), status);
+  }
+  check(w.rows().length === 2, "kept something that is not a line");
+  const long = moat({ lines: `0${".18000.8800".repeat(300)}` });
+  check((await w.send(long)).status === 200, "refuses a long line of", long.length);
+  await w.send(one(right, 20, 3));
+  const html = await (await w.list("open: sesame")).text();
+  check(
+    html.includes("2-4 Moat") && html.includes("<b>felt like cheating</b>"),
+    "the list doesn't say what felt like cheating",
+  );
+  check(html.includes("1 stuck, 2 got there, 2 of them say it felt like cheating"), "the list counts lines wrong");
+  check(html.indexOf("Save the dog") < html.indexOf("Pull the pin"), "the list has only one game");
+  check(html.includes(`save-the-dog/#${moat().replaceAll("&", "&#38;")}`), "no link to watch a line");
 }
 for (const LIST_PASSWORD of [undefined, ""])
   check((await make({ LIST_PASSWORD }).list("")).status === 401, "without a password set, the list is open");

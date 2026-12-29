@@ -1,11 +1,11 @@
 # Tries people send
 
-A small Cloudflare Worker that takes the tries people send from Pull the pin, and lists them for us. It runs on the free plan.
+A small Cloudflare Worker that takes the tries people send from Pull the pin and Save the dog, and lists them for us. It runs on the free plan.
 
-- It keeps the day and the try: level, pins and when they were pulled, how it ended, tries, hints, and a mark for the rules. No
-  address, no name, no player number, and logs are off. Cloudflare itself sees the address of whoever sends, as every host does. The
+- It keeps the day and the try: level, pins or lines and when they were pulled or drawn, how it ended, tries, hints, whether it felt like
+  cheating, and a mark for the rules. No address, no name, no player number, and logs are off. Cloudflare itself sees the address of whoever sends, as every host does. The
   Worker uses it for a moment, to slow down whoever sends more than about ten in a minute.
-- It takes only what `readTry` in `games/pull-the-pin/src/try.ts` understands, writes it anew, and takes at most 1000 a day.
+- It takes only what `readTry` in `src/try.ts` of the two games understands, writes it anew, and takes at most 1000 a day.
 - The website sends from the game. The app's pages can't go online, so there the button opens the Worker's own page in the browser.
 - `/list` shows the newest 500 by level, each with a link to watch it. The browser asks for a name and a password: any name will do.
 
@@ -37,7 +37,8 @@ While `address.txt` is empty the game has no button, and `pnpm browser` fails to
 ## Later
 
 - **After new or changed levels:** `pnpm build`, then `deploy` again. Until then the Worker refuses tries at levels it doesn't know,
-  and the game doesn't offer to send them: `chapters.txt` says how many chapters the Worker online knows. Raise it after the `deploy`.
+  and the game doesn't offer to send them: `knows.json` says how many chapters of each game the Worker online knows. Raise it after the
+  `deploy`.
 - **To take the button away:** empty `address.txt` and publish the website. To stop taking tries at once: `wrangler delete`.
 - **To delete tries:** `wrangler d1 execute tries --remote --command "DELETE FROM tries WHERE day = '2027-01-31'"`.
 - **To try it here:** `d1 execute tries --local --file table.sql`, then `dev --var LIST_PASSWORD:test`, and build the game with
