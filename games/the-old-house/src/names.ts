@@ -18,6 +18,13 @@ export const ABOUT: Record<Who, string> = {
   tilda: "Mina's best friend. Knits, and hears more than she says.",
   anton: "Mina's brother. Was away for sixty years, and climbs better than he talks.",
 };
+/** Everybody the house can draw. */
+const DRAWN = new Set<string>([...Object.keys(NAME), "cat"]);
+/** Who gets a picture on the card with the answers. One picture alone would point at somebody, so then nobody has one. */
+export const faces = (options: { id: string }[]) => {
+  const l = options.filter((o) => DRAWN.has(o.id)).map((o) => o.id);
+  return new Set(l.length > 1 ? l : []);
+};
 /** When somebody has nothing to say about a thing. */
 export const NOTHING: Record<Who, string[]> = {
   mina: ["I don't remember anything about that. That's just it.", "Oh, is that ours? How nice."],

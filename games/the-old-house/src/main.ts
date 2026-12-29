@@ -4,7 +4,7 @@ import { CASES, LETTER, LETTERS } from "./cases.ts";
 import { daily } from "./daily.ts";
 import * as L from "./logic.ts";
 import { ending2 } from "./more-rooms.ts";
-import { ABOUT, NAME, NOTHING } from "./names.ts";
+import { ABOUT, faces, NAME, NOTHING } from "./names.ts";
 import { figure, TALL, type Figure, type Mood } from "./people.ts";
 import { ending, place, RH, RW } from "./rooms.ts";
 import { LETTER2 } from "./second.ts";
@@ -105,7 +105,6 @@ const pic = (id: string) => {
   return p;
 };
 const img = (id: string) => `<img src="${pic(id)}" alt="">`;
-const FACES = new Set<string>([...Object.keys(NAME), "cat", "anton"]);
 
 /* ---------- the screen ---------- */
 const size = () => {
@@ -369,7 +368,8 @@ const answer = (told = "", from = "") => {
       (_, id: string, dot: string) =>
         `<span><button class="gap${id === gap ? " on" : ""}${run.picked[id] ? "" : " open"}" data-gap="${id}">${nameOf(id) ? esc(nameOf(id)!) : "…"}</button>${dot}</span>`,
     ),
-    face = (id: string) => (FACES.has(id) ? img("@" + id) : ""),
+    drawn = faces(now.options),
+    face = (id: string) => (drawn.has(id) ? img("@" + id) : ""),
     full = c.gaps.every((q) => run.picked[q.id]);
   card(
     `<h2>What happened?</h2><p class="line">${line}</p>${told ? `<p class="told">${from ? img(from) : ""}<span>${esc(told)}</span></p>` : ""}<div class="picks${now.options.some((o) => o.note) ? " long" : ""}">${now.options

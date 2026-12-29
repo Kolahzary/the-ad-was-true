@@ -1,6 +1,6 @@
 // Every case has exactly one answer, everything that is needed can be found, every wrong answer is explained, and the cases of a year.
 import { CASES, FIRST, LETTERS, kept } from "./src/cases.ts";
-import { ABOUT, NAME, NOTHING } from "./src/names.ts";
+import { ABOUT, faces, NAME, NOTHING } from "./src/names.ts";
 import { SECOND } from "./src/second.ts";
 import { against, all, answers, left, matches, same, todo } from "./src/logic.ts";
 import { daily } from "./src/daily.ts";
@@ -24,6 +24,8 @@ const check = (c, tag) => {
   ok(left(c, new Set()).length > 1, tag, "solved without looking");
   for (const g of c.gaps)
     ok(c.line.includes(`{${g.id}}`) && g.options.some((o) => o.id === c.answer[g.id]), tag, "gap", g.id);
+  /* a picture next to one name only would give the answer away */
+  for (const g of c.gaps) ok(faces(g.options).size !== 1, tag, "only one name has a picture", ...faces(g.options));
   /* somebody who does what is still to do gets to know everything */
   const known = new Set();
   for (let n = 0; n < 99; n++) {
