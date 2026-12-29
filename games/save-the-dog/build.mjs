@@ -2,6 +2,7 @@
 import { build } from "esbuild";
 import { put } from "../../tools/lib.mjs";
 import { markOf, sendTo, sends } from "../../tools/tries.mjs";
+import { faceOf } from "./face.mjs";
 import { existsSync, readFileSync as read, readdirSync, writeFileSync as write } from "node:fs";
 process.chdir(import.meta.dirname);
 const V = "../../vendor/actual-gameplay",
@@ -28,6 +29,7 @@ write(
     chapters: [...json(`${V}/dog-levels/chapters.json`), ...json("levels/chapters.json")],
     levels,
     marks: Object.fromEntries(Object.entries(levels).map(([id, level]) => [id, markOf(level, planck, rules)])),
+    faces: Object.fromEntries(Object.entries(levels).map(([id, level]) => [id, faceOf(level)])),
     sendTo,
     sends: sends("save-the-dog"),
   }),

@@ -632,6 +632,43 @@ const sendLine = async (page, check, look) => {
   check(await page.evaluate(() => dogs.mode === "play" && dogs.sim.frozen), "can't play it after watching");
 };
 
+/** Save the dog, with a save from before a level changed: its tile says so, and stops when he is saved there again. */
+const changedLevel = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}save-the-dog/index.html`);
+  await page.evaluate(() => {
+    localStorage.savedog = JSON.stringify({
+      seen: true,
+      done: Object.fromEntries(dogs.ORDER.slice(0, 10).map((id) => [id, 2])),
+    });
+  });
+  await page.reload();
+  const badge = (id) => page.locator(`.tiles [data-id="${id}"] em`).count(),
+    both = async () => [await badge("moat"), await badge("lid"), await badge("first-shield")].join();
+  await page.waitForSelector("#menu:visible");
+  check((await both()) === "1,1,0", "badges on Moat, Lid and the first level, which didn't change:", await both());
+  check(await page.isVisible("#changed"), "doesn't say what the badge means");
+  check(!(await page.evaluate(() => JSON.parse(localStorage.savedog).as)), "changed the save before anybody played");
+  await look("badges");
+  await page.evaluate(() => dogs.go("moat"));
+  const at = await page.evaluate(() => {
+    const { OX, OY, S, roof } = dogs.view();
+    return dogs.levels.moat.solution.strokes[0].points.map(([x, y]) => [OX + x * S, OY + (roof - y) * S]);
+  });
+  await page.mouse.move(...at[0]);
+  await page.mouse.down();
+  for (const p of at) await page.mouse.move(...p, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForSelector("#fast:visible");
+  await page.click("#fast");
+  await page.waitForSelector("#nx:visible", { timeout: 30000 });
+  await page.click("#lv");
+  await page.waitForSelector("#menu:visible");
+  check((await both()) === "0,1,0", "after winning Moat the badges are", await both());
+  await page.reload();
+  await page.waitForSelector("#menu:visible");
+  check((await both()) === "0,1,0", "the next time the badges are", await both());
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -650,7 +687,10 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
 
   if (games.includes("save-the-dog"))
-    jobs.push({ run: (b) => visit(b, "send a line", size, false, sendLine, toWorker) });
+    jobs.push(
+      { run: (b) => visit(b, "send a line", size, false, sendLine, toWorker) },
+      { run: (b) => visit(b, "changed level", size, false, changedLevel) },
+    );
   if (!only.length)
     for (const [name, data] of [
       ["start first", {}],

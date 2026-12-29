@@ -230,7 +230,8 @@ Bugs and ideas for later are in the issues.
   3 roofs and 3 of 30 small arches. Where there is a kennel, he only wins by getting home before the time is up. The counts are in `lazy.json`; exceptions have a name and a reason in the test.
   `node games/save-the-dog/test.mjs the-lot` recounts all 500 of one level. After a change to the rules or levels,
   `node test.mjs count` in its folder counts them all again, and `node test.mjs days` finds new pages of the day (half an
-  hour). Needs Planck 1.5.1 too.
+  hour). Needs Planck 1.5.1 too. A level that plays differently than when somebody was saved there says "Updated" on its tile until he is
+  saved there again. That works by itself (`face.mjs`); only a rule that changes how some levels are won needs a line in `RULES` there.
 - **Save the king:** checks every step of the board against a second, separately written version, plays the same moves at
   five frame rates, and lets simulated players play every level: the right colour must win, random matches much less.
   `node test.mjs table` in its folder prints how often each kind of player wins, for balancing.

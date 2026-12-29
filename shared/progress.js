@@ -64,7 +64,9 @@ const SHAPES = {
   pullpin: like({ ...stars, last: text }, ["done"]),
   numtower: like({ ...stars, day: text, dayStars: num }, ["done"]),
   holdpath: like({ stars: each(num), tries: each(num), map: num }, ["stars"]),
-  savedog: like({ ...stars, day: like({ n: num, stars: num, run: num }, ["n", "stars", "run"]) }, ["done"]),
+  savedog: like({ ...stars, day: like({ n: num, stars: num, run: num }, ["n", "stars", "run"]), as: each(text) }, [
+    "done",
+  ]),
   saveking: like(stars, ["done"]),
   freezetown: like({ ...stars, night: num }, ["done"]),
   kingwall: like(stars, ["done"]),

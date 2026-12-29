@@ -243,6 +243,7 @@ export const starRow = (n: number) =>
     )
     .join("");
 /** done: stars per finished level. `ahead` levels past the finished ones are open. chance: what guessing wins, as text, null if the game doesn't say.
+    badge: a word on the tile of a level, or nothing. A folded chapter says how many it has.
     With many chapters only the one that is next is unfolded, and the one a player comes back from. */
 export const levelList = (
   chapters: Chapter[],
@@ -250,7 +251,12 @@ export const levelList = (
   done: () => Record<string, number>,
   chance: ((id: string) => string) | null,
   go: (id: string) => void,
-  { word = "Level", ahead = 2, fold = chapters.length > 12 } = {},
+  {
+    word = "Level",
+    ahead = 2,
+    fold = chapters.length > 12,
+    badge = () => "",
+  }: { word?: string; ahead?: number; fold?: boolean; badge?: (id: string) => string } = {},
 ) => {
   const order = chapters.flatMap((c) => c.levels),
     open = (id: string) => order.indexOf(id) <= order.filter((q) => done()[q]).length + ahead;
@@ -273,8 +279,9 @@ export const levelList = (
         const head = `<h2>${i + 1}. ${c.title}</h2>`,
           mine = c.levels.reduce((a, id) => a + (done()[id] ?? 0), 0),
           shut = !c.levels.some(open),
-          now = c.levels.some((id) => id === next || id === from);
-        return `<section${shut ? ' class="shut"' : ""}>${fold ? `<details${now ? " open" : ""}><summary>${head}<span>${shut ? "Later" : `${mine} of ${c.levels.length * 3}`}</span></summary>` : head}<p>${c.blurb}</p><div class="tiles">${c.levels.map((id) => `<button data-id="${id}" ${open(id) ? "" : "disabled"} aria-label="${word} ${label(id)}, ${levels[id].name}, ${done()[id] ?? 0} stars"><b>${label(id)}</b><span class="st">${starRow(done()[id] ?? 0)}</span>${chance ? `<i>${chance(id)}</i>` : ""}</button>`).join("")}</div>${fold ? "</details>" : ""}</section>`;
+          now = c.levels.some((id) => id === next || id === from),
+          told = c.levels.map(badge).filter(Boolean);
+        return `<section${shut ? ' class="shut"' : ""}>${fold ? `<details${now ? " open" : ""}><summary>${head}${told.length ? `<em>${told.length} ${told[0].toLowerCase()}</em>` : ""}<span>${shut ? "Later" : `${mine} of ${c.levels.length * 3}`}</span></summary>` : head}<p>${c.blurb}</p><div class="tiles">${c.levels.map((id) => `<button data-id="${id}" ${open(id) ? "" : "disabled"} aria-label="${word} ${label(id)}, ${levels[id].name}, ${done()[id] ?? 0} stars${badge(id) && `, ${badge(id).toLowerCase()}`}">${badge(id) && `<em>${badge(id)}</em>`}<b>${label(id)}</b><span class="st">${starRow(done()[id] ?? 0)}</span>${chance ? `<i>${chance(id)}</i>` : ""}</button>`).join("")}</div>${fold ? "</details>" : ""}</section>`;
       })
       .join("");
   };
