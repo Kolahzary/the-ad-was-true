@@ -51,6 +51,7 @@ import {
   stump,
 } from "./art";
 import { play, snd, wake, weather } from "./sound";
+import { many, morning } from "./words";
 import { $, chaptersOf, fonts, frames, keep, levelList, saved, starRow, still } from "../../../shared/kit";
 
 /* ---------- state ---------- */
@@ -96,7 +97,6 @@ let bits: Bit[] = [],
   fed = 0,
   swingT: Record<number, number> = {};
 const store = () => keep("freezetown", JSON.stringify(save));
-const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
 /* ---------- where everything is. The town is 400 wide; K squashes it so that we look at it from the side a bit ---------- */
 const cv = $("cv") as HTMLCanvasElement;
@@ -1672,7 +1672,7 @@ const over = () => {
     else save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     store();
     const sent = game.sent ? ` ${many(game.sent, "stranger was", "strangers were")} left outside the gate.` : "";
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You outlasted the ad" : "The sun is up"}</h2><p>${lost ? `${many(o.saved, "person", "people")} made it. ${lost} did not.` : `All ${o.saved} made it to the morning.`}${sent} ${n === 3 ? "" : `Three stars take ${level.stars[0]} people.`}</p><button class="go" id="nx">${last ? "More nights" : "Next night"}</button><div class="two2"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You outlasted the ad" : "The sun is up"}</h2><p>${morning(o.saved, lost, o.ice)}${sent} ${n === 3 ? "" : `Three stars take ${level.stars[0]} people.`}</p><button class="go" id="nx">${last ? "More nights" : "Next night"}</button><div class="two2"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
     $("nx").onclick = () =>
       endless ? goNight(endless + 1) : next ? go(levels[levels.indexOf(level) + 1]) : goNight(save.night);
   } else {

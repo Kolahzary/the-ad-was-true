@@ -178,7 +178,8 @@ export class Town {
   events: Happening[] = [];
   gate: { n: number; left: number; warm: number } | null = null;
   trees: number;
-  outcome: { won: boolean; saved: number } | null = null;
+  /** ice: how many of the saved were still frozen when it ended. */
+  outcome: { won: boolean; saved: number; ice: number } | null = null;
   lostOut = 0;
   lostHome = 0;
   sent = 0;
@@ -649,7 +650,7 @@ export class Town {
     }
   }
   private end(won: boolean) {
-    this.outcome = { won, saved: this.alive };
+    this.outcome = { won, saved: this.alive, ice: this.people.filter((p) => p.state === "frozen").length };
     this.events.push({ e: "end", won });
   }
 }

@@ -14,7 +14,7 @@ if (lib === undefined) {
   mkdirSync("node_modules/.cache", { recursive: true });
   await build({
     stdin: {
-      contents: `export * from "./src/rules"; export * from "./src/levels"; export * from "./src/players";`,
+      contents: `export * from "./src/rules"; export * from "./src/levels"; export * from "./src/players"; export * from "./src/words";`,
       resolveDir: ".",
     },
     bundle: true,
@@ -75,6 +75,7 @@ const K = await import(lib),
     reach,
     turn,
     random,
+    morning,
   } = K;
 let bad = 0;
 const say = (n, t) => console.log(String(n).padStart(2, "0") + " " + t),
@@ -347,6 +348,12 @@ const rules = [
       ok(n, a.outcome?.won && a.stars === 3, "dawn", a.outcome);
       const b = run(new Town(plain({ heat: 0, wood: 0, cold: 40, need: 3 })), 99);
       ok(n, b.outcome && !b.outcome.won, "cold", b.outcome);
+      /* all the wood at once and nobody sent out: ice at dawn, and the card says so */
+      const c = run(new Town(levels[0]), 200, (g) => g.feed()),
+        said = (g) => morning(g.outcome.saved, g.people.length - g.outcome.saved, g.outcome.ice);
+      ok(n, c.outcome?.won && c.outcome.ice > 0 && /solid ice/.test(said(c)), "ice at dawn", c.outcome, said(c));
+      ok(n, a.outcome.ice === 0 && said(a) === "All 4 made it to the morning.", "nobody froze", said(a));
+      ok(n, /^3 people made it. 1 did not. But 1 of them was solid ice/.test(morning(3, 1, 1)), morning(3, 1, 1));
     },
   ],
   [
