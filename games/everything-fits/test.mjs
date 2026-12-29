@@ -78,13 +78,18 @@ for (const f of homes) {
   }
   ok(!cellsOf(f, f.pieces[0], { turn: 0, x: 9, y: 9 }), "a room outside of the house");
 }
-/* a new home every morning, the same one the whole day, and one way to do it */
-const days = new Set();
+/* a new home every morning, the same one the whole day, and one way to do it.
+   The time is what the processor worked, so a pause of a busy computer doesn't count */
+const days = new Set(),
+  worked = (since) => {
+    const { user, system } = process.cpuUsage(since);
+    return (user + system) / 1000;
+  };
 let slow = 0;
 for (let d = 20815; d < 20815 + seeds.length; d++) {
-  const a = performance.now(),
+  const a = process.cpuUsage(),
     f = todayOf(d);
-  slow = Math.max(slow, performance.now() - a);
+  slow = Math.max(slow, worked(a));
   look(f);
   ok(solve(f, 2).length === 1, "day", d, "has more than one way");
   days.add(JSON.stringify([f.rows, f.pieces, f.wishes]));
