@@ -1,7 +1,6 @@
 // The 3D view of one run: road, scenery, Og, what comes towards him, and everything that flies about.
 import { clamp, still } from "../../../shared/kit.ts";
-import type { World } from "./art";
-import { BLUE, ORANGE } from "./art";
+import { BLUE, ORANGE, inPlace, type World } from "./art";
 import {
   T,
   badge,
@@ -15,17 +14,20 @@ import {
   forgetWords,
   gate,
   heartSprite,
+  hedge,
   hero,
   hoop,
   lavaRock,
   obstacle,
   pill,
+  ring,
   rod,
   shadow,
+  sideSprite,
   snowball,
   type Hero,
 } from "./models";
-import { ageOf, halves, shift, slideX, type Age, type Course, type Item, type Run } from "./sim";
+import { ageOf, halves, shift, slideX, wantAt, type Age, type Course, type Item, type Run } from "./sim";
 
 export type Mood = "menu" | "ready" | "run" | "won" | "lost";
 const LOOP = 134,
@@ -41,8 +43,10 @@ interface Thing {
   rock?: any;
   ring?: any;
 }
+/** side: -1 or 1 if it is one half of a fork, else 0. */
 interface Block {
   k: number;
+  side: number;
   z: number;
   want: Age;
   o: any;
@@ -68,7 +72,11 @@ let things: Thing[] = [],
   blocks: Block[] = [],
   slots: any[] = [],
   strips: any[] = [],
-  boss: null | { o: any; z: number; from: number; t: number; ok: boolean; down: boolean } = null;
+  boss: null | { o: any; z: number; from: number; t: number; ok: boolean; down: boolean } = null,
+  kings: { o: any; k: number; z: number; t: number; act: null | boolean }[] = [],
+  rings: { o: any; z: number }[] = [],
+  ways: { o: any; z: number; end: number }[] = [],
+  sides: any[] = [];
 let clock = 0,
   front = 1,
   shake = 0,
@@ -96,7 +104,8 @@ export const init = (cv: HTMLCanvasElement) => {
   }
   me = heroes[0];
   cues = cueSprites();
-  for (const c of cues) scene.add(c);
+  sides = [-1, 1].map(sideSprite);
+  for (const c of [...cues, ...sides]) scene.add(c);
   glow = new T.Mesh(
     new T.RingGeometry(0.78, 1.02, 40),
     new T.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false }),
@@ -413,7 +422,13 @@ export const place = (w: World) => {
   scene.fog.color.set(w.fog);
   document.documentElement.style.setProperty("--sky", `linear-gradient(${w.sky[0]},${w.sky[1]} 60%,${w.sky[2]})`);
   document.documentElement.style.setProperty("--ground", w.ground[0]);
-  for (const o of [...slots.map((s) => s.o), ...strips, back]) if (o) scene.remove(o);
+  for (const o of [...slots.map((s) => s.o), ...strips, back]) if (o) o.visible = false;
+  const old = places.get(w);
+  if (old) {
+    ({ slots, strips, back } = old);
+    for (const o of [...strips, back]) o.visible = true;
+    return;
+  }
   back = scene2d(w);
   scene.add(back);
   strips = [0, 1].map(() => {
@@ -437,8 +452,33 @@ export const place = (w: World) => {
       scene.add(o);
       slots.push({ o, z: z + rnd() * 3 });
     }
+  places.set(w, { slots, strips, back });
+};
+const places = new Map<World, { slots: any[]; strips: any[]; back: any }>();
+/** What stands on one side of a fork, or in the middle. */
+const block = (k: number, z: number, want: Age, side: number, o: any, bits: any[], high: number) => {
+  const signs = [false, true].map((r) => {
+    const b = badge(want, r);
+    b.position.set(0, high, 0);
+    return b;
+  });
+  o.add(...signs);
+  o.position.set(side * 1.6, 0, -z);
+  o.visible = false;
+  road.add(o);
+  blocks.push({ k, side, z, want, o, bits, signs, act: null });
+};
+const king = (w: World, size: number, x = 0) => {
+  const g = new T.Group(),
+    b = beast(w.beast, true);
+  b.scale.setScalar(size);
+  g.add(b, shadow(size * 1.3));
+  g.position.x = x;
+  return g;
 };
 export const load = (course: Course, w: World) => {
+  /* the other worlds of this level too, so that nothing stops when one gets there */
+  for (const s of course.stretches) if (s.world && !places.has(inPlace(s.world))) place(inPlace(s.world));
   if (look !== w) place(w);
   if (road) scene.remove(road);
   road = new T.Group();
@@ -446,20 +486,44 @@ export const load = (course: Course, w: World) => {
   things = [];
   blocks = [];
   boss = null;
+  kings = [];
+  rings = [];
+  ways = [];
   oops = null;
   hurtT = swing = pop = rippleT = 9;
   shake = punch = 0;
   for (const p of sparks) p.life = 0;
+  let here = w,
+    from = 0;
   course.stretches.forEach((s, k) => {
+    const there = s.world ? inPlace(s.world) : w;
+    if (there !== here) {
+      const o = ring(there.sky);
+      o.position.set(0, 2.2, -(from + 5));
+      road.add(o);
+      rings.push({ o, z: from + 5 });
+      here = there;
+    }
+    from = s.z;
+    for (const [a, b] of s.ways ?? []) {
+      const o = hedge(there, b - a);
+      o.position.z = -a;
+      road.add(o);
+      ways.push({ o, z: a, end: b });
+    }
     s.items.forEach((t, j) => {
       const th: Thing = { t, k, j, o: new T.Group(), gone: false };
       if (t.kind === "time") th.o.add(coinSprite(t.d > 0));
       else if (t.kind === "heart") th.o.add(heartSprite());
       else if (t.kind === "slide") th.o.add(gate(2.7));
       else if (t.kind === "gates" || t.kind === "flip") {
-        for (const x of [-1.55, 1.55]) {
+        for (const [x, d] of [
+          [-1.55, t.d],
+          [1.55, t.e],
+        ]) {
           const g = gate(wide);
           g.position.x = x;
+          g.visible = d !== 0;
           th.o.add(g);
         }
       } else if (t.kind === "ball") th.o.add(snowball(), shadow(0.95));
@@ -481,33 +545,28 @@ export const load = (course: Course, w: World) => {
       road.add(th.o);
       things.push(th);
     });
-    const signs = [false, true].map((r) => {
-      const b = badge(s.want, r);
-      b.position.set(0, s.boss ? 6.6 : 4.3, 0);
-      return b;
-    });
-    if (s.boss) {
-      const o = new T.Group();
-      o.add(...signs);
-      o.position.z = -s.z;
-      o.visible = false;
-      road.add(o);
-      blocks.push({ k, z: s.z, want: s.want, o, bits: [], signs, act: null });
-      if (!boss) {
-        const b = new T.Group();
-        b.add(beast(w.beast, true));
-        b.children[0].scale.setScalar(1.85);
-        b.add(shadow(2.4));
-        road.add(b);
-        boss = { o: b, z: s.z, from: s.z, t: 9, ok: false, down: false };
+    for (const side of s.or ? [-1, 1] : [0]) {
+      const want = wantAt(s, side);
+      if (s.boss) block(k, s.z, want, side, new T.Group(), [], s.or ? 4.7 : 6.6);
+      else {
+        const { g, bits } = obstacle(want, there, !!side);
+        block(k, s.z, want, side, g, bits, 4.3);
       }
-    } else {
-      const { g, bits } = obstacle(s.want, w);
-      g.add(...signs);
-      g.position.z = -s.z;
-      g.visible = false;
-      road.add(g);
-      blocks.push({ k, z: s.z, want: s.want, o: g, bits, signs, act: null });
+    }
+    if (s.boss && course.kings) {
+      const o = new T.Group();
+      o.add(...(s.or ? [king(there, 1.2, -1.6), king(there, 1.2, 1.6)] : [king(there, 1.85)]));
+      road.add(o);
+      kings.push({ o, k, z: s.z, t: 0, act: null });
+    } else if (s.boss && !boss) {
+      const o = new T.Group();
+      o.add(
+        ...(s.or
+          ? [king(there, 1.2, -1.6), king(inPlace(course.second ?? there.name), 1.2, 1.6)]
+          : [king(there, 1.85)]),
+      );
+      road.add(o);
+      boss = { o, z: s.z, from: s.z, t: 9, ok: false, down: false };
     }
   });
 };
@@ -527,18 +586,30 @@ export const evolve = (run: Run) => {
   pop = rippleT = 0;
   burst(run.x, 1.2, -run.z, ["#ffffff", "#ffd23f", "#8dd6ff"], 16, 6);
 };
+/** Into the world of the part that comes now. */
+export const enter = (run: Run) => {
+  const s = run.course.stretches[run.next],
+    r = rings.find((q) => q.z < run.z && q.z > 0);
+  if (!r || !s?.world || inPlace(s.world) === look) return null;
+  r.o.visible = false;
+  r.z = -99;
+  place(inPlace(s.world));
+  burst(run.x, 1.5, -run.z - 2, [look.sky[0], look.sky[1], "#ffffff", "#ffd23f"], 24, 8, 0.18);
+  return look;
+};
 export const hurt = (run: Run) => {
   hurtT = 0;
   shake = 0.45;
   burst(...spot(run), look.name === "Snow" ? ["#ffffff", "#c9ddf5"] : ["#ff7a1f", "#4a3038"], 18, 7, 0.22);
 };
 export const met = (run: Run, k: number, ok: boolean, was: Age) => {
-  const b = blocks[k],
-    s = run.course.stretches[k];
+  const s = run.course.stretches[k],
+    b = blocks.find((q) => q.k === k && (!q.side || q.side < 0 === run.x < 0))!;
   b.act = { ok, t: 0 };
   punch = ok ? 1 : 0;
   if (!ok) shake = 0.55;
-  for (const sign of b.signs) sign.visible = false;
+  for (const q of blocks) if (q.k === k) for (const sign of q.signs) sign.visible = false;
+  passed = b;
   if (ok) swing = 0;
   if (ok)
     burst(
@@ -550,7 +621,11 @@ export const met = (run: Run, k: number, ok: boolean, was: Age) => {
       9,
       0.18,
     );
-  else oops = { t: 0, kind: s.boss ? 2 : s.want };
+  else oops = { t: 0, kind: s.boss ? 2 : b.want };
+  const own = kings.find((q) => q.k === k);
+  if (own) own.act = ok;
+  /* the kings that were kept in reserve for mistakes are not needed any more */
+  if (run.over === "won") for (const q of [...kings, ...rings]) if (q.z > s.z) road.remove(q.o);
   if (s.boss && boss) {
     const next = run.course.stretches[k + 1];
     boss.from = s.z;
@@ -623,12 +698,31 @@ const moveThings = (run: Run, dt: number) => {
     }
   }
 };
+let passed: Block | null = null;
 const moveBlocks = (run: Run, dt: number) => {
+  for (const r of rings) {
+    r.o.visible = r.z - run.z < 70 && r.z > run.z - 1;
+    r.o.rotation.z = clock * 0.8;
+  }
+  for (const w of ways) w.o.visible = w.z - run.z < 80 && w.end - run.z > -8;
+  for (const q of kings) {
+    const far = q.z - run.z;
+    q.o.visible = far < 80 && far > -14 && !(q.act && q.t > 1.3);
+    if (!q.o.visible) continue;
+    if (q.act !== null) q.t += dt;
+    q.o.position.set(0, Math.abs(Math.sin(clock * 4)) * 0.3, -q.z);
+    if (q.act) {
+      q.o.position.set(0, q.t * 15 - q.t * q.t * 6, -q.z - q.t * 14);
+      q.o.rotation.set(-q.t * 9, 0, 0);
+      q.o.scale.setScalar(Math.max(0.05, 1 - q.t * 0.6));
+    }
+  }
   for (const b of blocks) {
     const far = b.z - run.z;
     b.o.visible = far < 92 && far > -14 && (b.bits.length > 0 || b.want === 4 || run.next === b.k);
     if (!b.o.visible) continue;
     if (!b.act) {
+      if (run.next > b.k) continue;
       const ready = run.next === b.k && ageOf(run.time) === b.want;
       b.signs[0].visible = !ready;
       b.signs[1].visible = ready;
@@ -678,7 +772,7 @@ const moveBlocks = (run: Run, dt: number) => {
       o.rotation.set(-boss.t * 9, 0, boss.t * 5);
       o.scale.setScalar(Math.max(0.05, 1 - boss.t * 0.6));
     } else o.scale.setScalar(1);
-    o.children[1].visible = u >= 1;
+    for (const one of o.children) one.children[1].visible = u >= 1;
   }
 };
 const moveMe = (run: Run, dt: number, mood: Mood) => {
@@ -726,7 +820,8 @@ const moveMe = (run: Run, dt: number, mood: Mood) => {
   if (me.cape) me.cape.rotation.x = moving ? 0.75 + Math.sin(clock * 13) * 0.13 : 0.14 + Math.sin(clock * 2) * 0.05;
   const st = run.course.stretches[run.next],
     far = st ? st.z - run.z : 99,
-    ready = st && ageOf(run.time) === st.want && mood === "run";
+    need = st && wantAt(st, run.x),
+    ready = st && ageOf(run.time) === need && mood === "run";
   if (age <= 2 && ((ready && far < 5) || swing < 0.3)) {
     const u = swing < 0.3 ? 1 : clamp(1 - far / 5, 0, 1);
     arms[1].rotation.x = swing < 0.3 ? 0.9 : -2.9 * ease(u);
@@ -738,11 +833,11 @@ const moveMe = (run: Run, dt: number, mood: Mood) => {
     body.position.y = -0.08;
   }
   if (age === 5 && ready && far < 6) for (const f of me.flames) f.scale.setScalar(2);
-  const prev = blocks[run.next - 1],
+  const prev = passed && passed.k === run.next - 1 ? passed : undefined,
     jump =
       age === 4 && prev?.want === 4 && prev.act?.ok
         ? run.z - prev.z + 3
-        : ready && st.want === 4 && !st.boss
+        : ready && need === 4 && !st.boss
           ? 3 - far
           : -1;
   if (jump > 0 && jump < 10) {
@@ -792,18 +887,26 @@ const moveMe = (run: Run, dt: number, mood: Mood) => {
     body.rotation.x = 0.12;
     body.rotation.z = Math.sin(clock * 3) * 0.1;
   }
+  if (!run.next) passed = null;
   dizzy.visible = mood === "lost";
   dizzy.position.set(run.x, age === 4 ? 3.05 : 2.75, -run.z);
   dizzy.rotation.y = clock * 4;
   me.shade.position.y = (0.04 - g.position.y) / g.scale.y;
-  const want = st ? Math.sign(st.want - ageOf(run.time)) : 0,
+  /* right for the other side: then not the age has to change, but the side */
+  const other = !!st?.or && need !== age && wantAt(st, -run.x || -1) === age,
+    over = other && run.item >= st.items.length ? (run.x < 0 ? 1 : -1) : 0,
+    want = need && !other ? Math.sign(need - age) : 0,
     show = mood === "run" && !!st && !oops;
+  sides.forEach((c, i) => {
+    c.visible = show && over === i * 2 - 1 && g.visible;
+    c.position.set(run.x + Math.sin(clock * 9) * 0.12, 3.4 + g.position.y, -run.z);
+  });
   cues.forEach((c, i) => {
-    c.visible = show && i - 1 === want && g.visible;
+    c.visible = show && !over && i - 1 === want && g.visible;
     c.position.set(run.x, 3.4 + g.position.y + (want ? Math.sin(clock * 9) * 0.12 * want : 0), -run.z);
   });
   glow.visible = show;
-  glow.material.color.set(want > 0 ? BLUE : want < 0 ? ORANGE : "#3ddc5a");
+  glow.material.color.set(over ? "#3ddc5a" : want > 0 ? BLUE : want < 0 ? ORANGE : "#3ddc5a");
   glow.position.set(run.x, 0.05, -run.z);
   rippleT += dt;
   ripple.visible = rippleT < 0.5;

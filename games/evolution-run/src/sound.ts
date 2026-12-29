@@ -1,6 +1,6 @@
 // Music and sounds, all made here from oscillators and noise.
 import { makeSound, midi } from "../../../shared/kit.ts";
-import type { Place } from "./levels";
+import type { Place } from "./sim";
 
 /* a four bar loop for each world: the lowest note, the chords, and what plays the tune */
 const SONGS: Record<Place, { root: number; minor: boolean; bpm: number; chords: number[]; lead: OscillatorType }> = {
@@ -56,6 +56,11 @@ export const gate = (forward: boolean) => {
   streak = 0;
   tone(forward ? 300 : 900, 0.28, "sawtooth", 0.13, forward ? 1200 : 220);
   hiss(0.25, 0.3, 3000, 0.7);
+};
+/** Through the ring into another world. */
+export const ring = () => {
+  tone(240, 0.5, "sine", 0.3, 960);
+  run([67, 74, 79, 86], 0.07, 0.3, 0.12, "triangle");
 };
 export const evolve = () => run([72, 76, 79, 84], 0.045, 0.18, 0.09, "square");
 export const smash = () => {

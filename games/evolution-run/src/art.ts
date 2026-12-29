@@ -1,6 +1,5 @@
 // The five ages: names, colours and our own little icons, used on gates, badges and in the menu.
-import type { Place } from "./levels";
-import type { Age } from "./sim";
+import type { Age, Place } from "./sim";
 
 export const NAMES = ["", "Caveman", "Gladiator", "Knight", "Biker", "Robot"];
 export const COLORS = ["", "#c9853f", "#d9453b", "#7f93b5", "#2f9e6b", "#7a55d6"];
@@ -136,7 +135,7 @@ export const WORLDS: World[] = [
     ],
   },
 ];
-export const worldOf = (level: number) => WORLDS[Math.max(0, Math.floor(level / 3))];
+export const inPlace = (name: Place) => WORLDS.find((w) => w.name === name)!;
 const INK = "#1b2340";
 
 /** A coin: blue with arrows up takes you forward in time, orange with arrows down takes you back. */
@@ -199,6 +198,31 @@ export const tick = (g: CanvasRenderingContext2D, x: number, y: number, r: numbe
     g.strokeStyle = c;
     g.stroke();
   }
+  g.restore();
+};
+/** An arrow to the left (-1) or to the right (1): your side is over there. */
+export const side = (g: CanvasRenderingContext2D, to: number, x: number, y: number, r: number) => {
+  g.save();
+  g.translate(x, y);
+  g.scale((r / 50) * to, r / 50);
+  g.lineJoin = "round";
+  g.beginPath();
+  for (const [px, py] of [
+    [43, 0],
+    [5, -37],
+    [5, -16],
+    [-40, -16],
+    [-40, 16],
+    [5, 16],
+    [5, 37],
+  ])
+    g.lineTo(px, py);
+  g.closePath();
+  g.lineWidth = 13;
+  g.strokeStyle = INK;
+  g.stroke();
+  g.fillStyle = GREEN;
+  g.fill();
   g.restore();
 };
 const url = (size: number, f: (g: CanvasRenderingContext2D, r: number) => void) => {
@@ -305,4 +329,5 @@ export const icon = (g: CanvasRenderingContext2D, age: Age, x: number, y: number
 };
 
 export const iconUrl = (age: Age) => url(96, (g, r) => icon(g, age, r, r, r * 0.9));
+export const sideUrl = (to: number) => url(96, (g, r) => side(g, to, r, r, r));
 export const tickUrl = () => url(96, (g, r) => tick(g, r, r, r));

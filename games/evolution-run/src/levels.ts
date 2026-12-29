@@ -1,22 +1,38 @@
-// The 15 levels. Each part is drawn from a fixed number, chosen so that it is fair and cannot be done by standing still.
-import { BAND, LAST, ageOf, effect, reach, shift, type Age, type Course, type Item, type Stretch } from "./sim";
+// The levels. The first 15 are here: each part is drawn from a fixed number, chosen so that it is fair and cannot be done by standing
+// still. The ones after them are laid by hand, in more.ts.
+import { MORE, lay } from "./more";
+import {
+  BAND,
+  LAST,
+  ageOf,
+  effect,
+  reach,
+  shift,
+  type Age,
+  type Course,
+  type Item,
+  type Place,
+  type Stretch,
+} from "./sim";
 
-export type Place = "Meadow" | "Desert" | "Snow" | "Night" | "Volcano";
 export interface Level {
   world: Place;
   start: Age;
-  wants: Age[];
   speed: number;
+  boss?: unknown;
+}
+interface Drawn extends Level {
+  wants: Age[];
   boss?: Age[];
 }
-const L = (world: Place, speed: number, start: Age, wants: Age[], boss?: Age[]): Level => ({
+const L = (world: Place, speed: number, start: Age, wants: Age[], boss?: Age[]): Drawn => ({
   world,
   speed,
   start,
   wants,
   boss,
 });
-export const levels: Level[] = [
+const DRAWN: Drawn[] = [
   L("Meadow", 9, 1, [2, 1, 3, 2]),
   L("Meadow", 9.5, 2, [3, 1, 4, 3, 5]),
   L("Meadow", 10, 1, [3, 4, 2], [1, 3, 2, 4, 1]),
@@ -33,6 +49,7 @@ export const levels: Level[] = [
   L("Volcano", 12, 1, [4, 2, 5, 3, 1, 4]),
   L("Volcano", 12, 2, [1, 5, 3], [4, 2, 5, 1, 3]),
 ];
+export const levels: Level[] = [...DRAWN, ...MORE];
 
 /* rows of three lanes: + coin forward, - coin back */
 const CHUNKS = [
@@ -145,7 +162,7 @@ export const SEEDS: number[][] = [
 const taught = (i: number, k: number) => i === 0 && k < 2; // the first two parts teach the two colours
 /** Puts the parts of a level one behind the other. */
 const build = (i: number, part: (k: number, z: number, want: Age, before: Age, boss: boolean) => Stretch): Course => {
-  const l = levels[i],
+  const l = DRAWN[i],
     stretches: Stretch[] = [];
   let z = 12,
     before = l.start;
@@ -158,11 +175,13 @@ const build = (i: number, part: (k: number, z: number, want: Age, before: Age, b
   return { start: l.start, speed: l.speed, hits: l.boss ? 3 : 0, stretches };
 };
 export const course = (i: number): Course =>
-  build(i, (k, z, want, _, boss) => draw(random(SEEDS[i][k]), z, want, levels[i].world, i, boss));
+  i >= DRAWN.length
+    ? lay(MORE[i - DRAWN.length])
+    : build(i, (k, z, want, _, boss) => draw(random(SEEDS[i][k]), z, want, levels[i].world, i, boss));
 /** Tries parts until each is fair and cannot be done by standing still, and gives back their numbers. */
 export const search = (i: number): number[] => {
   const r = random(i * 7919 + 17),
-    seeds = levels[i].wants.map(() => 0);
+    seeds = DRAWN[i].wants.map(() => 0);
   build(i, (k, z, want, before, boss) => {
     let best: Stretch | null = null,
       least = LAST + 2;

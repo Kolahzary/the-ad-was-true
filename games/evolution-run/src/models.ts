@@ -1,5 +1,5 @@
 // Everything you see in 3D, built from simple shapes. bake() melts a figure into at most three meshes: colour, glow and the ink line.
-import { BLUE, COLORS, GREEN, NAMES, ORANGE, coin, icon, tick, type World } from "./art";
+import { BLUE, COLORS, GREEN, NAMES, ORANGE, coin, icon, side, tick, type World } from "./art";
 import type { Age } from "./sim";
 export const T = (window as any).THREE;
 const INK = "#1b2340",
@@ -217,6 +217,8 @@ export const heartSprite = () =>
     g.fillStyle = "#ff4f68";
     g.fill();
   });
+/** "Your side is over there": left when -1, right when 1. */
+export const sideSprite = (to: number) => sprite("side" + to, 0.95, (g) => side(g, to, 64, 64, 62));
 /** The sign over an obstacle: which age it wants. Turns green once you are that age. */
 export const badge = (want: Age, ready: boolean) =>
   sprite(`badge${want}${ready}`, 1.9, (g) => {
@@ -705,22 +707,24 @@ export const beast = (kind: World["beast"], crown = false) =>
   });
 
 /* ---------- obstacles ---------- */
-/** bits are what flies apart when you win. */
-export const obstacle = (want: Age, w: World) => {
+/** bits are what flies apart when you win. half: only one side of the road, where it forks. */
+export const obstacle = (want: Age, w: World, half = false) => {
   const g = new T.Group(),
     bits: any[] = [],
     [dark, light] = w.wall;
   const bit = (key: string, x: number, y: number, z: number, make: (p: any) => void) => {
-    const b = copy(`bit${w.name}${key}`, make);
+    const b = copy(`bit${w.name}${key}${half}`, make);
     b.position.set(x, y, z);
     g.add(b);
     bits.push(b);
     return b;
   };
-  const fixed = (key: string, make: (p: any) => void) => g.add(copy(`fix${w.name}${key}`, make));
+  const fixed = (key: string, make: (p: any) => void) => g.add(copy(`fix${w.name}${key}${half}`, make)),
+    n = half ? 2 : 5,
+    first = -(n - 1) * 0.6;
   if (want === 1) {
     if (w.name === "Desert")
-      for (const x of [-2.25, -0.75, 0.75, 2.25])
+      for (const x of half ? [-0.72, 0.72] : [-2.25, -0.75, 0.75, 2.25])
         for (let y = 0; y < 3; y++)
           bit("pillar" + (y % 2), x, 0.4 + y * 0.8, 0, (p) => {
             rod(p, 0.6, 0.72, y % 2 ? dark : light, 0, 0, 0, 0.55);
@@ -728,23 +732,23 @@ export const obstacle = (want: Age, w: World) => {
           });
     else if (w.name === "Night")
       for (let row = 0; row < 2; row++)
-        for (let i = 0; i < 5 - row; i++)
-          bit("crate", -2.4 + i * 1.2 + row * 0.6, 0.58 + row * 1.14, 0, (p) => {
+        for (let i = 0; i < n - row; i++)
+          bit("crate", first + i * 1.2 + row * 0.6, 0.58 + row * 1.14, 0, (p) => {
             box(p, 1.08, 1.08, 1.08, light);
             for (const y of [-0.45, 0.45]) box(p, 1.14, 0.18, 1.14, dark, 0, y, 0);
             box(p, 0.16, 1.2, 1.12, dark).rotation.z = 0.7;
           });
     else if (w.name === "Snow")
       for (let row = 0; row < 2; row++)
-        for (let i = 0; i < 5 - row; i++)
-          bit("ice" + ((i + row) % 2), -2.4 + i * 1.2 + row * 0.6, 0.58 + row * 1.14, 0, (p) => {
+        for (let i = 0; i < n - row; i++)
+          bit("ice" + ((i + row) % 2), first + i * 1.2 + row * 0.6, 0.58 + row * 1.14, 0, (p) => {
             box(p, 1.12, 1.12, 1, (i + row) % 2 ? dark : light);
             bare(box(p, 0.16, 0.6, 0.05, "#ffffff", -0.3, 0.12, 0.5, true));
           });
     else
       for (let row = 0; row < 3; row++)
-        for (let i = 0; i < 5 - (row % 2); i++)
-          bit("rock" + ((i + row) % 3), -2.4 + i * 1.2 + (row % 2) * 0.6, 0.5 + row * 0.78, 0, (p) => {
+        for (let i = 0; i < n - (row % 2); i++)
+          bit("rock" + ((i + row) % 3), first + i * 1.2 + (row % 2) * 0.6, 0.5 + row * 0.78, 0, (p) => {
             egg(p, 1.35, 1.12, 1.2, (i + row) % 2 ? dark : light);
             bare(egg(p, 0.5, 0.3, 0.2, (i + row) % 2 ? light : dark, -0.2, 0.25, 0.48));
             if (w.name === "Volcano") bare(egg(p, 0.42, 0.12, 0.2, "#ff7a1f", 0.15, -0.1, 0.53, true));
@@ -753,12 +757,12 @@ export const obstacle = (want: Age, w: World) => {
   if (want === 2) {
     const l = new T.Group();
     l.add(beast(w.beast));
-    l.scale.setScalar(1.15);
-    g.add(l, shadow(1.6));
+    l.scale.setScalar(half ? 0.95 : 1.15);
+    g.add(l, shadow(half ? 1.3 : 1.6));
     bits.push(l);
   }
   if (want === 3) {
-    for (const x of [-2.7, 2.7]) {
+    for (const x of half ? [-1.05, 1.05] : [-2.7, 2.7]) {
       const a = copy("archer" + w.name, (p) => {
         pill(p, 0.36, 0.4, w.name === "Snow" ? "#3f6fd8" : w.name === "Volcano" ? "#8e2b2b" : "#4f7a45", 0, 0.6, 0);
         ball(p, 0.36, SKIN, 0, 1.4, 0);
@@ -770,29 +774,36 @@ export const obstacle = (want: Age, w: World) => {
       a.position.set(x, 0, -1.2);
       g.add(a);
     }
-    for (let i = 0; i < 11; i++) {
-      const b = bit("shot", -2.3 + ((i * 37) % 46) / 10, 1.7 + (i % 4) * 0.55, (i % 3) * 0.8, (p) => {
-        if (w.shot === "snowball") ball(p, 0.28, "#ffffff");
-        else if (w.shot === "fireball") {
-          ball(p, 0.28, "#ffd23f", 0, 0, 0, true);
-          bare(ball(p, 0.2, "#ff7a1f", 0, 0.24, -0.16, true));
-          bare(ball(p, 0.13, "#ff3a14", 0, 0.44, -0.3, true));
-        } else {
-          const long = w.shot === "spear" ? 1.7 : 1.1;
-          rod(p, 0.05, long, "#8a5526");
-          rod(p, 0.14, 0.36, "#e9f0fb", 0, -long / 2 - 0.12, 0, 0.001).rotation.x = Math.PI;
-          for (const r of [0, Math.PI / 2]) box(p, 0.3, 0.26, 0.03, "#ff5a66", 0, long / 2 - 0.1, 0).rotation.y = r;
-          if (w.shot === "fire arrow") bare(ball(p, 0.2, "#ff8a1f", 0, -long / 2, 0, true));
-        }
-      });
+    for (let i = 0; i < (half ? 6 : 11); i++) {
+      const b = bit(
+        "shot",
+        (-2.3 + ((i * 37) % 46) / 10) * (half ? 0.5 : 1),
+        1.7 + (i % 4) * 0.55,
+        (i % 3) * 0.8,
+        (p) => {
+          if (w.shot === "snowball") ball(p, 0.28, "#ffffff");
+          else if (w.shot === "fireball") {
+            ball(p, 0.28, "#ffd23f", 0, 0, 0, true);
+            bare(ball(p, 0.2, "#ff7a1f", 0, 0.24, -0.16, true));
+            bare(ball(p, 0.13, "#ff3a14", 0, 0.44, -0.3, true));
+          } else {
+            const long = w.shot === "spear" ? 1.7 : 1.1;
+            rod(p, 0.05, long, "#8a5526");
+            rod(p, 0.14, 0.36, "#e9f0fb", 0, -long / 2 - 0.12, 0, 0.001).rotation.x = Math.PI;
+            for (const r of [0, Math.PI / 2]) box(p, 0.3, 0.26, 0.03, "#ff5a66", 0, long / 2 - 0.1, 0).rotation.y = r;
+            if (w.shot === "fire arrow") bare(ball(p, 0.2, "#ff8a1f", 0, -long / 2, 0, true));
+          }
+        },
+      );
       if (w.shot !== "snowball") b.rotation.x = -0.9;
     }
   }
   if (want === 4)
     fixed("pit", (p) => {
-      bare(box(p, 6.5, 0.05, 4.4, w.pit, 0, 0.04, -1.2, true));
-      bare(box(p, 6.5, 0.055, 0.5, w.edge, 0, 0.045, 0.85, true));
-      for (let i = 0; i < 9; i++)
+      const wide = half ? 3.05 : 6.5;
+      bare(box(p, wide, 0.05, 4.4, w.pit, 0, 0.04, -1.2, true));
+      bare(box(p, wide, 0.055, 0.5, w.edge, 0, 0.045, 0.85, true));
+      for (let i = 0; i < (half ? 5 : 9); i++)
         bare(
           egg(
             p,
@@ -800,23 +811,23 @@ export const obstacle = (want: Age, w: World) => {
             0.04,
             0.16,
             { Meadow: "#a8dcff", Desert: "#8a5f22", Snow: "#3f86b8", Night: "#4b4680", Volcano: "#ffd23f" }[w.name]!,
-            -2.6 + ((i * 29) % 53) / 10,
+            (-2.6 + ((i * 29) % 53) / 10) * (half ? 0.4 : 1),
             0.08,
             -2.8 + (i % 4) * 0.95,
             true,
           ),
         );
-      const ramp = box(p, 3.4, 0.16, 1.9, "#ffb52e", 0, 0.42, 2);
+      const ramp = box(p, half ? 2.3 : 3.4, 0.16, 1.9, "#ffb52e", 0, 0.42, 2);
       ramp.rotation.x = 0.42;
-      for (const x of [-1.1, 0, 1.1]) {
+      for (const x of half ? [-0.6, 0.6] : [-1.1, 0, 1.1]) {
         const s = bare(box(p, 0.34, 0.05, 1.7, "#e8463c", x, 0.52, 2));
         s.rotation.x = 0.42;
       }
-      for (const x of [-1.5, 1.5]) box(p, 0.16, 0.7, 0.16, "#8a5526", x, 0.36, 1.25);
+      for (const x of half ? [-1, 1] : [-1.5, 1.5]) box(p, 0.16, 0.7, 0.16, "#8a5526", x, 0.36, 1.25);
     });
   if (want === 5) {
     fixed("posts", (p) => {
-      for (const x of [-3, 3]) {
+      for (const x of half ? [-1.3, 1.3] : [-3, 3]) {
         rod(p, 0.42, 0.4, "#5d6788", x, 0.2, 0);
         box(p, 0.4, 3, 0.4, "#39415f", x, 1.6, 0);
         for (let i = 0; i < 4; i++) ball(p, 0.17, w.laser, x * 0.94, 0.45 + i * 0.65, 0, true);
@@ -825,12 +836,65 @@ export const obstacle = (want: Age, w: World) => {
     });
     for (let i = 0; i < 4; i++)
       bit("beam", 0, 0.45 + i * 0.65, 0, (p) => {
-        bare(rod(p, 0.1, 5.7, w.laser, 0, 0, 0, 0.1, true)).rotation.z = Math.PI / 2;
-        bare(rod(p, 0.04, 5.72, "#ffffff", 0, 0, 0.08, 0.04, true)).rotation.z = Math.PI / 2;
+        bare(rod(p, 0.1, half ? 2.4 : 5.7, w.laser, 0, 0, 0, 0.1, true)).rotation.z = Math.PI / 2;
+        bare(rod(p, 0.04, half ? 2.42 : 5.72, "#ffffff", 0, 0, 0.08, 0.04, true)).rotation.z = Math.PI / 2;
       });
   }
   for (const b of bits) b.userData.home = { p: b.position.clone(), r: b.rotation.clone() };
   return { g, bits, want };
+};
+
+/* ---------- where the road forks ---------- */
+/** A hedge down the middle of the road, with a sign at its near end. */
+export const hedge = (w: World, long: number) => {
+  const g = new T.Group(),
+    lit = w.name === "Night" || w.name === "Volcano",
+    leaf = { Meadow: "#3f9a43", Desert: "#58a863", Snow: "#ffffff", Night: "#24565a", Volcano: "#3b2a33" }[w.name],
+    top = { Meadow: "#74cf5e", Desert: "#7cc67f", Snow: "#dbeaff", Night: "#2f6a68", Volcano: "#5a3b43" }[w.name];
+  for (let z = 1.2; z < long; z += 2.4) {
+    const p = copy("hedge" + w.name, (h) => {
+      egg(h, 0.72, 1.15, 2.5, leaf, 0, 0.42, 0);
+      egg(h, 0.46, 0.4, 1.3, top, 0, 0.92, 0.2);
+      if (lit) ball(h, 0.13, w.name === "Night" ? "#ffe27a" : "#ff7a1f", 0, 1.16, 0.2, true);
+    });
+    p.position.z = -z;
+    g.add(p);
+  }
+  g.add(
+    copy("fork", (h) => {
+      rod(h, 0.1, 1.2, "#8a5526", 0, 0.6, 0.35);
+      for (const x of [-1, 1]) {
+        box(h, 0.72, 0.5, 0.14, "#ffd23f", x * 0.36, 1.15, 0.45);
+        const tip = box(h, 0.36, 0.36, 0.135, "#ffd23f", x * 0.72, 1.15, 0.45);
+        tip.rotation.z = Math.PI / 4;
+      }
+      for (const x of [-1, 1])
+        for (const y of [-1, 1]) {
+          const m = bare(box(h, 0.34, 0.09, 0.05, INK, x * 0.62, 1.15 + y * 0.1, 0.55));
+          m.rotation.z = x * y * -0.75;
+        }
+    }),
+  );
+  return g;
+};
+/** The ring one jumps through into another world. */
+export const ring = (sky: string[]) => {
+  const g = new T.Group(),
+    disc = new T.Mesh(
+      geo("disc", () => new T.CircleGeometry(3.1, 40)),
+      new T.MeshBasicMaterial({ color: sky[1], transparent: true, opacity: 0.38, depthWrite: false, fog: false }),
+    );
+  g.add(
+    copy("ring", (h) => {
+      hoop(h, 3.2, 0.24, "#ffd23f", 0, 0, 0);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ball(h, 0.2, i % 3 ? "#fff8ea" : "#ff4f68", Math.sin(a) * 3.2, Math.cos(a) * 3.2, 0.2, true);
+      }
+    }),
+    disc,
+  );
+  return g;
 };
 
 /* ---------- things to dodge ---------- */

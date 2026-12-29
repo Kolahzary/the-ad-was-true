@@ -1,10 +1,24 @@
 // Screens, one finger, and the loop that keeps Og running.
 import { $, clamp, fonts, frames, show as visible, still } from "../../../shared/kit.ts";
-import { NAMES, WORDS, WORLDS, coinUrl, iconUrl, tickUrl, worldOf } from "./art";
+import { NAMES, WORDS, coinUrl, iconUrl, inPlace, sideUrl, tickUrl } from "./art";
 import { AD, course, levels } from "./levels";
-import { greedy, thinker, type Player } from "./players";
+import { CHAPTERS, MORE } from "./more";
+import { greedy, planner, thinker, type Player } from "./players";
 import { load, store } from "./save";
-import { EDGE, LAST, ageOf, move, newRun, type Age, type Course, type Event, type Run } from "./sim";
+import {
+  EDGE,
+  LAST,
+  ageOf,
+  aim,
+  move,
+  newRun,
+  split,
+  wantAt,
+  type Age,
+  type Course,
+  type Event,
+  type Run,
+} from "./sim";
 import * as snd from "./sound";
 import * as world from "./world";
 
@@ -22,7 +36,10 @@ let mode: Mode = "menu",
   parade = 0,
   missed = false,
   robot: Player | null = null;
-const save = load();
+const save = load(),
+  /** How many levels there were before the road began to fork. */
+  OLD = levels.length - MORE.length,
+  more = (i: number) => MORE[i - OLD];
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(3 - n);
 
 /* ---------- what is on the screen ---------- */
@@ -48,6 +65,7 @@ const say = (text: string, color = "#fff", ms = 900) => {
   const e = $("say");
   e.textContent = text;
   e.style.color = color;
+  e.classList.toggle("low", !ad && !!more(level));
   again(e, "on");
   clearTimeout((e as any).t);
   (e as any).t = setTimeout(() => (e.textContent = ""), ms);
@@ -58,12 +76,21 @@ const flash = (color: string) => {
   again(e, "on");
 };
 
-const PICS = { "-1": coinUrl(false), "0": tickUrl(), "1": coinUrl(true) } as Record<string, string>;
+const PICS = {
+  "-1": coinUrl(false),
+  "0": tickUrl(),
+  "1": coinUrl(true),
+  left: sideUrl(-1),
+  right: sideUrl(1),
+} as Record<string, string>;
+/** The world the runner is in: a level can lead through several. */
+const here = () => inPlace(run.course.stretches[run.next]?.world ?? levels[level].world);
+const ICONS = ["", ...AGES.map(iconUrl)];
 $("line").replaceChildren(
   ...AGES.map((a) => {
     const d = document.createElement("div"),
       img = new Image();
-    img.src = iconUrl(a);
+    img.src = ICONS[a];
     img.alt = NAMES[a];
     d.append(img, ...[0, 1, 2].map(() => document.createElement("i")));
     return d;
@@ -73,25 +100,64 @@ let drawn = "";
 /** The time line, the goal and the hearts. Only touches the page when something changed. */
 const hud = () => {
   const s = run.over ? undefined : run.course.stretches[run.next],
-    key = [run.time, run.next, run.hearts, run.hits, level].join();
+    right = run.x >= 0,
+    key = [
+      run.time,
+      run.next,
+      run.hearts,
+      run.hits,
+      level,
+      !!s?.or && right,
+      !!s && run.item >= s.items.length,
+      mode,
+    ].join();
   if (key === drawn) return;
   drawn = key;
   const age = ageOf(run.time),
-    want = s?.want ?? age,
-    way = Math.sign(want - age);
+    want = s ? wantAt(s, run.x) : age,
+    /* right for the other side of the fork */
+    over = !!s?.or && want !== age && (right ? s.want : s.or) === age,
+    way = over ? 0 : Math.sign(want - age),
+    /* nothing more on the way to the obstacle: now only the side counts */
+    clear = !!s && run.item >= s.items.length;
   Array.from($("line").children).forEach((d, i) => {
-    d.className = (i + 1 === want ? "want " : "") + (i + 1 === age ? "me" : "");
+    d.className = (i + 1 === want || i + 1 === s?.want || i + 1 === s?.or ? "want " : "") + (i + 1 === age ? "me" : "");
     Array.from(d.querySelectorAll("i")).forEach((p, k) => p.classList.toggle("on", i * 3 + k === run.time));
   });
   $("hud").dataset.way = String(way);
   $("needle").style.left = ((run.time + 0.5) / (LAST + 1)) * 100 + "%";
   $("hearts").textContent = "♥".repeat(run.hearts) + "♡".repeat(3 - run.hearts);
-  ($("way") as HTMLImageElement).src = PICS[way];
-  if (s)
+  ($("way") as HTMLImageElement).src = PICS[over && clear ? (right ? "left" : "right") : way];
+  if (s?.or) {
+    const b = (a: Age) => `<b class="${a > age ? "up" : a < age ? "down" : ""}">${NAMES[a]}</b>`;
+    const side = right === over ? "left" : "right";
+    $("goal").innerHTML =
+      !way && !clear
+        ? `<b>${NAMES[age]}!</b> Fits the ${side} side`
+        : over
+          ? `<b>${NAMES[age]}!</b> Go to the ${side} side`
+          : way
+            ? `Left ${b(s.want)}, right ${b(s.or)}`
+            : `<b>${NAMES[age]}!</b> Stay on the ${side}`;
+  } else if (s)
     $("goal").innerHTML = way
-      ? `Be a <b>${NAMES[want]}</b> to ${s.boss ? "hit the boss" : worldOf(level).beats[want]}`
+      ? `Be a <b>${NAMES[want]}</b> to ${s.boss ? "hit the boss" : here().beats[want]}`
       : `<b>${NAMES[want]}!</b> Stay like this`;
   else $("goal").innerHTML = run.over === "won" ? "<b>You did it!</b>" : "<b>Out of hearts</b>";
+  const then = more(level) && s ? run.course.stretches[run.next + 1] : undefined,
+    last = !!s?.boss && run.hits === 1;
+  visible("then", !!then && !last);
+  if (then)
+    $("then").replaceChildren(
+      "then",
+      ...[then.want, then.or].flatMap((a) => {
+        if (!a) return [];
+        const img = new Image();
+        img.src = ICONS[a];
+        img.alt = NAMES[a];
+        return [img];
+      }),
+    );
   const plain = run.course.stretches.filter((t) => !t.boss).length;
   $("pips").replaceChildren(
     ...Array.from({ length: plain + run.course.hits }, (_, i) => {
@@ -101,7 +167,9 @@ const hud = () => {
       return p;
     }),
   );
+  $("pips").classList.toggle("many", plain + run.course.hits > 7);
   $("hint").textContent = hint();
+  $("hint").classList.toggle("low", !!more(level));
   visible("hint", !!hint());
 };
 const hint = () => {
@@ -119,18 +187,19 @@ const hint = () => {
         "You've got it. One more!",
       ][run.next] ?? ""
     );
+  if (more(level)) return mode === "run" && run.next < 2 ? more(level).hint : "";
   if (s?.boss) return run.hits === 3 && level === 2 ? "3 hits! It fears a new age each time." : "";
-  return level % 3 === 0 && run.next < 2 ? worldOf(level).hint : "";
+  return level % 3 === 0 && run.next < 2 ? inPlace(levels[level].world).hint : "";
 };
 
 /* ---------- from screen to screen ---------- */
 const start = (c: Course, i: number) => {
   run = newRun(c);
   to = 0;
-  over = slow = 0;
+  over = slow = chosen = 0;
   missed = false;
   drawn = "";
-  world.load(c, worldOf(i));
+  world.load(c, inPlace(levels[i].world));
 };
 const play = (i: number) => {
   ad = false;
@@ -139,10 +208,11 @@ const play = (i: number) => {
   save.seen = true;
   store(save);
   start(course(i), i);
-  snd.music(worldOf(i).name);
+  snd.music(levels[i].world);
   between.played("Level " + (i + 1));
   $("readyT").textContent = "Level " + (i + 1);
-  $("readyP").textContent = levels[i].boss ? worldOf(i).name + ": boss!" : worldOf(i).name;
+  $("readyP").textContent = more(i)?.name ?? (levels[i].boss ? levels[i].world + ": boss!" : levels[i].world);
+  $("readyH").textContent = more(i)?.hint ?? "";
   show("ready");
   hud();
 };
@@ -158,17 +228,29 @@ const menu = () => {
   run.time = parade = 0;
   snd.music(null);
   $("playNext").textContent = "Play level " + (level + 1);
-  $("total").textContent = `${levels.reduce((n, _, i) => n + (save.done[i] ?? 0), 0)} of ${levels.length * 3} stars`;
+  /* whoever had finished finds more */
+  const fresh = level === OLD && !levels.some((_, i) => i >= OLD && save.done[i]);
+  $("total").textContent =
+    `${fresh ? `${MORE.length} new levels are waiting!\n` : ""}${levels.reduce((n, _, i) => n + (save.done[i] ?? 0), 0)} of ${levels.length * 3} stars`;
   show("menu");
 };
 const list = () => {
   $("worlds").replaceChildren(
-    ...WORLDS.map((w, n) => {
+    ...[...new Set(levels.slice(0, OLD).map((l) => l.world)), ...CHAPTERS].map((name, n) => {
       const s = document.createElement("section"),
         h = document.createElement("h3"),
         row = document.createElement("div");
-      s.style.background = `linear-gradient(${w.sky[0]},${w.sky[1]} 62%,${w.ground[0]} 63%)`;
-      h.textContent = w.name;
+      const run = [0, 1, 2].flatMap((k) => {
+          const l = levels[n * 3 + k];
+          return [l.world, ...(more(n * 3 + k) ? course(n * 3 + k).stretches.flatMap((q) => q.world ?? []) : [])];
+        }),
+        seen = [...new Set(run)].map(inPlace),
+        across = (f: (w: (typeof seen)[0]) => string) =>
+          `linear-gradient(90deg,${[...seen, seen[0]].slice(0, Math.max(2, seen.length)).map(f).join()})`;
+      s.style.background = more(n * 3)
+        ? `${across((w) => w.ground[0])} 0 100%/100% 37% no-repeat,${across((w) => w.sky[0])}`
+        : `linear-gradient(${seen[0].sky[0]},${seen[0].sky[1]} 62%,${seen[0].ground[0]} 63%)`;
+      h.textContent = name;
       row.append(
         ...[0, 1, 2].map((k) => {
           const i = n * 3 + k,
@@ -228,7 +310,11 @@ const finish = () => {
     ]);
   const last = level + 1 === levels.length;
   card(
-    run.course.hits ? "Boss beaten!" : ["", "Phew!", "Well run!", "Perfect run!"][run.hearts],
+    last
+      ? "You did it all!"
+      : run.course.hits
+        ? "Boss beaten!"
+        : ["", "Phew!", "Well run!", "Perfect run!"][run.hearts],
     stars(run.hearts),
     true,
     [
@@ -240,7 +326,9 @@ const finish = () => {
 };
 
 /* ---------- what happens on the road ---------- */
-let why = "";
+let why = "",
+  /** The side taken at the last fork: -1, 1, or 0 if the road did not fork. */
+  chosen = 0;
 const happened = (e: Event) => {
   if (e.type === "time" || e.type === "gate" || e.type === "heart" || e.type === "hurt") world.took(run, e.item);
   if (e.type === "time") {
@@ -257,13 +345,14 @@ const happened = (e: Event) => {
     world.hurt(run);
     flash("#ff2a3c");
     say("Ouch!", "#ff8fa0");
-    why = `Watch out for the ${worldOf(level).name === "Snow" ? "snowballs" : "falling rocks"}!`;
+    why = `Watch out for the ${e.item.kind === "ball" ? "snowballs" : "falling rocks"}!`;
   } else if (e.type === "age") {
     snd.evolve();
     world.evolve(run);
     flash("#fff");
     say(NAMES[e.to] + "!", "#ffe57a", 700);
   } else if (e.type === "beat") {
+    chosen = run.course.stretches[e.i].or ? (run.x < 0 ? -1 : 1) : 0;
     snd.smash();
     world.met(run, e.i, true, e.was);
     say(WORDS[e.want], "#8dff8a", 1000);
@@ -273,7 +362,17 @@ const happened = (e: Event) => {
     snd.ouch();
     world.met(run, e.i, false, e.was);
     flash("#ff2a3c");
-    why = `${e.was > e.want ? "Too far forward" : "Too far back"}: that needed a ${NAMES[e.want]}.`;
+    const s = run.course.stretches[e.i];
+    /* a fork before this one: was the other side of it the better way here? */
+    const fork = run.course.stretches[e.i - 1],
+      [took, other] = chosen < 0 ? [fork?.want, fork?.or] : [fork?.or, fork?.want],
+      quick = !!more(level) && !!fork && s.z - fork.z < 18,
+      better = chosen && !s.or && took && other && Math.abs(other - e.want) < Math.abs(took - e.want);
+    why =
+      s.or && (e.was === s.want || e.was === s.or)
+        ? `You were a ${NAMES[e.was]}: the ${e.was === s.want ? "left" : "right"} side was yours.`
+        : `${e.was > e.want ? "Too far forward" : "Too far back"}: that needed a ${NAMES[e.want]}${s.or ? `, the other side a ${NAMES[e.want === s.want ? s.or : s.want]}` : ""}.${better ? ` The ${chosen < 0 ? "right" : "left"} side of the fork before was nearer to it.` : quick ? " It came at once: be close to it before." : ""}`;
+    chosen = s.or ? (run.x < 0 ? -1 : 1) : 0;
     say(ad ? "FAIL!" : `Needed a ${NAMES[e.want]}!`, "#ff8fa0", 1300);
   } else {
     over = 0;
@@ -315,6 +414,14 @@ const tick = (dt: number) => {
   if (mode === "run") {
     if (keys) to = clamp(to + keys * dt * 9, -EDGE, EDGE);
     for (const e of move(run, dt, robot ? robot(run) : to)) happened(e);
+    /* the finger can't pull through a hedge, not even later */
+    if (split(run.course.stretches[run.next], run.z)) to = aim(run.course.stretches[run.next], run.z, run.x, to);
+    const there = world.enter(run);
+    if (there) {
+      flash(there.sky[1]);
+      snd.ring();
+      snd.music(there.name);
+    }
     if (ad) $("hand").style.left = 50 + run.x * 12 + "%";
   }
   if (mode === "over") {
@@ -343,7 +450,7 @@ const go = () => {
   if (mode === "ready") {
     show("run");
     snd.wake();
-    snd.music(worldOf(level).name);
+    snd.music(here().name);
   }
 };
 cv.onpointerdown = (e) => {
@@ -437,7 +544,7 @@ Object.assign(window, {
       }
     },
     /** Lets the thinking player from the test steer. */ help: () => {
-      robot = thinker();
+      robot = more(level) ? planner() : thinker();
       go();
     },
     still: () => {

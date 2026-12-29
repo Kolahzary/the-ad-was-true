@@ -1,6 +1,7 @@
 // One run, with no drawing. The runner never stops; you only steer.
 import { clamp } from "../../../shared/maths.ts";
 export type Age = 1 | 2 | 3 | 4 | 5;
+export type Place = "Meadow" | "Desert" | "Snow" | "Night" | "Volcano";
 /** time goes from 0 to 14: three steps per age. */
 export const BAND = 3,
   LAST = 14,
@@ -18,19 +19,27 @@ export interface Item {
   d: number;
   e: number;
 }
-/** What lies before an obstacle, and the age that obstacle (at z) wants. */
+/** What lies before an obstacle, and the age that obstacle (at z) wants. or: the road forks there, the left side wants the one age and
+    the right side the other. ways: from where to where a hedge splits the road. world: where this part is, if the level travels. */
 export interface Stretch {
   want: Age;
+  or?: Age;
   z: number;
   items: Item[];
   boss: boolean;
+  ways?: [number, number][];
+  world?: Place;
 }
-/** hits: how often the boss at the end has to be beaten, 0 without a boss. Its five parts are always enough: three hits, and two mistakes before the hearts are gone. */
+/** hits: how often the boss at the end has to be beaten, 0 without a boss. There are always two parts more than hits: with a third mistake the hearts are gone. */
 export interface Course {
   start: Age;
   speed: number;
   hits: number;
   stretches: Stretch[];
+  /** Every boss part has its own king. */
+  kings?: boolean;
+  /** Where the second of two kings comes from. */
+  second?: Place;
 }
 export interface Run {
   course: Course;
@@ -62,6 +71,15 @@ export const effect = (t: Item, x: number): number | "hurt" | "heart" => {
   if (Math.abs(x - t.x) >= REACH) return 0;
   return t.kind === "time" ? t.d : t.kind === "heart" ? "heart" : "hurt";
 };
+/** The age an obstacle wants from a runner at x. */
+export const wantAt = (s: Stretch, x: number) => (s.or && x >= 0 ? s.or : s.want);
+/** Is there a hedge in the middle of the road at z? */
+export const split = (s: Stretch | undefined, z: number) => !!s?.ways?.some(([a, b]) => z >= a && z < b);
+/** How near to the hedge one can run. On a side one takes everything that lies on it. */
+export const HEDGE = 0.9;
+/** Where a finger that points to x leads a runner who is at now. */
+export const aim = (s: Stretch | undefined, z: number, now: number, x: number) =>
+  !split(s, z) ? clamp(x, -EDGE, EDGE) : now < 0 ? clamp(x, -EDGE, -HEDGE) : clamp(x, HEDGE, EDGE);
 export const shift = (time: number, d: number) => clamp(time + d, 0, LAST);
 
 export const newRun = (course: Course): Run => ({
@@ -81,7 +99,7 @@ export const newRun = (course: Course): Run => ({
 export const move = (run: Run, dt: number, to: number): Event[] => {
   const ev: Event[] = [];
   if (run.over) return ev;
-  run.x += clamp(clamp(to, -EDGE, EDGE) - run.x, -16 * dt, 16 * dt);
+  run.x += clamp(aim(run.course.stretches[run.next], run.z, run.x, to) - run.x, -16 * dt, 16 * dt);
   run.z += run.course.speed * dt;
   for (;;) {
     const s = run.course.stretches[run.next],
@@ -108,8 +126,9 @@ export const move = (run: Run, dt: number, to: number): Event[] => {
     } else {
       if (s.z > run.z) return ev;
       const was = ageOf(run.time),
-        ok = was === s.want;
-      ev.push({ type: ok ? "beat" : "fail", i: run.next, was, want: s.want });
+        want = wantAt(s, run.x),
+        ok = was === want;
+      ev.push({ type: ok ? "beat" : "fail", i: run.next, was, want });
       if (!ok) run.hearts--;
       else if (s.boss) run.hits--;
       run.next++;
