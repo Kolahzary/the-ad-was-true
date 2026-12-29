@@ -70,7 +70,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `games/<name>/` | One folder per game. `pnpm build` in it adds it to `dist/<name>/`, one page that shares `dist/lib` with the others |
 | `site/` | Start page that lists the games and how far you got, and the credits page. Also the app's first screen. `previews/` are the pictures under shared links, `screenshots/` those in this file |
 | `vendor/` | Other people's code with its licence. The few changes are listed in `CREDITS.md` |
-| `tools/lib.mjs` | Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
+| `tools/lib.mjs` | `game("name")` in a `build.mjs` builds a game into one page. Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
 | `shared/kit.ts` | Code the games have in common: saving, sound and music, the level list, particles. `saved.ts` and `maths.ts` next to it work without a page, for the rules, and so does `speed.ts`, the clock behind a speed button |
 | `shared/between.js` | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |

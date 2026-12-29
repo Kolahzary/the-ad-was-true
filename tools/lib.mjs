@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 export const ROOT = join(import.meta.dirname, ".."),
   DIST = join(ROOT, "dist");
+const esc = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 const pkg = (name, file) => join(ROOT, "node_modules", name, file);
 const FONTS = {
   "Luckiest Guy": ["luckiest-guy", 400],
@@ -63,6 +64,27 @@ export const put = (name, html) => {
   console.log(name || "start page", Math.round(page.length / 1024) + " KB");
 };
 
+/** Builds a game: src/main and all it needs go as one script into its src/page.html. `licences` is for a page that shows some. */
+export const game = async (name, licences = "") => {
+  const dir = join(ROOT, "games", name),
+    /* every game brings its own esbuild */
+    { build } = createRequire(join(dir, "package.json"))("esbuild");
+  const out = await build({
+    absWorkingDir: dir,
+    entryPoints: ["./src/main"],
+    bundle: true,
+    minify: true,
+    format: "iife",
+    target: "es2020",
+    write: false,
+    legalComments: "none",
+  });
+  const page = readFileSync(join(dir, "src/page.html"), "utf8")
+    .replace("/*LICENCES*/", () => esc(licences))
+    .replace("/*SCRIPT*/", () => out.outputFiles[0].text.replaceAll("</script", "<\\/script"));
+  put(name, page);
+};
+
 /** Empties dist and fills dist/lib: Three.js, shared/between.js, the fonts and all licence texts. */
 export const lib = () => {
   const L = join(DIST, "lib");
@@ -101,7 +123,6 @@ export const lib = () => {
       readFileSync(pkg(`@fontsource/${id}`, "LICENSE"), "utf8"),
     ]),
   ];
-  const esc = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
   writeFileSync(
     join(DIST, "credits.html"),
     readFileSync(join(ROOT, "site/credits.html"), "utf8")
