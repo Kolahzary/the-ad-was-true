@@ -126,6 +126,8 @@ const FIRST: Record<string, string> = {
   c1: "A child takes every red plate: tuna and roe.",
   d1: "The twins take any plate that comes, and then the same again.",
   e1: "The cat takes any fish: salmon, tuna, shrimp and eel.",
+  g1: "The parrot wants only what was eaten last on the stool before him.",
+  h1: "Whoever is full gets up. Then the one in the yellow line sits down.",
 };
 const RULE: Record<R.Kind, string> = {
   plain: "Eats what is in the bubble, in that order. The big one is next.",
@@ -133,6 +135,7 @@ const RULE: Record<R.Kind, string> = {
   child: "Takes every red plate that comes by, tuna and roe.",
   pair: "Take any plate that comes, and then only the very same again.",
   cat: "Takes any fish that comes by: salmon, tuna, shrimp, eel.",
+  parrot: "Takes only what was eaten last on the stool before him.",
 };
 const start = (id: string) => {
   wake();
@@ -240,7 +243,7 @@ const step = () => {
         bite[i] = 0;
         const ready = R.full(e.guests[i], d.ate[i]),
           [a, b] = seatOf(e, v, i);
-        play(ready ? "full" : who[i] === "cat" ? "meow" : "eat");
+        play(ready ? "full" : who[i] === "cat" ? "meow" : who[i] === "parrot" ? "squawk" : "eat");
         bits.burst(a, b, ready ? 12 : 5, [RIM[x.dish], "#fff", "#ffd23f"], ready ? 120 : 70, 240, 3, 0.6, 1);
       },
     });
@@ -283,11 +286,28 @@ const card = (html: string, low = false) => {
   const c = $("card");
   c.innerHTML = html;
   c.classList.toggle("low", low);
+  c.classList.toggle("rules", html.includes("<ul>"));
   show("card", true);
   c.scrollTop = 0;
   (c.querySelector(".go") as HTMLElement | null)?.focus({ preventScroll: true });
 };
+/** Who is still hungry, when the kitchen has nothing left. */
+const waiting = () => {
+  const i = e.guests.findIndex((x, n) => R.sits(e, s, n) && !R.full(x, s.ate[n])),
+    x = e.guests[i],
+    ate = s.ate[i];
+  return x.kind === "cat"
+    ? "the cat still waits for a fish"
+    : x.kind === "child"
+      ? "the child still waits for something red"
+      : x.kind === "pair"
+        ? `the twins still wait for ${ate.length % 2 ? `one more plate of ${NAME[ate[ate.length - 1]]}` : "two of the same"}`
+        : x.kind === "parrot"
+          ? "the parrot still waits for what was eaten next to him"
+          : `somebody still waits for ${NAME[x.want[ate.length]]}`;
+};
 const lost = () => {
+  const empty = s.on.includes(null);
   mode = "over";
   say("Nobody wants any of these.");
   mood = "sad";
@@ -295,7 +315,7 @@ const lost = () => {
   wait = 0.9;
   pending = () => {
     card(
-      `<h2>The belt is full</h2><p>Every tray is taken, and nobody wants what is on them. Now it goes round and round.</p><button class="go" id="bk">One plate back</button><div class="two"><button id="ag">Start again</button><button id="lv">The weeks</button></div>`,
+      `<h2>${empty ? "The kitchen is empty" : "The belt is full"}</h2><p>${empty ? `No plate is left to send, and ${waiting()}.` : "Every tray is taken, and nobody wants what is on them. Now it goes round and round."}</p><button class="go" id="bk">One plate back</button><div class="two"><button id="ag">Start again</button><button id="lv">The weeks</button></div>`,
       true,
     );
     $("bk").onclick = back;
@@ -393,9 +413,10 @@ const pause = () => {
       child: "<b>A child</b> takes every red plate, tuna and roe, until it is full.",
       pair: "<b>The twins</b> take any plate that comes, and then only the same again.",
       cat: "<b>The cat</b> takes any fish: salmon, tuna, shrimp and eel. Until he is full.",
+      parrot: "<b>The parrot</b> takes only what was eaten last on the stool before him.",
     };
   card(
-    `<h2>${night.name}</h2><ul>${kinds.map((k) => `<li>${told[k]}</li>`).join("")}<li>A plate that nobody wants stays on its tray. The belt has ${e.trays}.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">The weeks</button><button data-all>All games</button></div>`,
+    `<h2>${night.name}</h2><ul>${kinds.map((k) => `<li>${told[k]}</li>`).join("")}${e.guests.some((x) => x.waits) ? "<li><b>In the yellow line</b> somebody waits for the stool, until the one who sits there is full.</li>" : ""}<li>A plate that nobody wants stays on its tray. The belt has ${e.trays}.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">The weeks</button><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(night.id);
@@ -490,6 +511,7 @@ cv.addEventListener("click", (q) => {
   if (r >= 0) return tap(r);
   for (let i = 0; i < e.guests.length; i++) {
     const [x, y] = seatOf(e, v, i);
+    if (e.guests[i + 1]?.waits && R.sits(e, s, i + 1)) continue;
     if (Math.hypot(q.clientX - x, q.clientY - y) < Math.max(26, v.head * 1.2)) return say(RULE[e.guests[i].kind]);
   }
 });

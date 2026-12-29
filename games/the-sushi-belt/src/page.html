@@ -5,7 +5,7 @@
     <title>The sushi belt</title>
     <meta
       name="description"
-      content="The sushi belt really plays like the fake mobile ads in which somebody serves sushi and gets it all wrong. A tap puts a plate on the belt, and the guests take what they want. Polite counts, children, twins and a cat have rules of their own. No clock, taking a plate back is free, and every evening works out. It opens with a parody ad that can't do it."
+      content="The sushi belt really plays like the fake mobile ads in which somebody serves sushi and gets it all wrong. A tap puts a plate on the belt, and the guests take what they want. Polite counts, children, twins, a cat and a parrot have rules of their own. No clock, taking a plate back is free, and every evening works out. It opens with a parody ad that can't do it."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -199,6 +199,9 @@
       }
       .flat #say {
         height: 68px;
+        padding: 0 6px;
+        font-size: 14px;
+        line-height: 1.04;
       }
       #back {
         pointer-events: auto;
@@ -593,6 +596,22 @@
       }
       .flat #card .two {
         margin-top: 8px;
+      }
+      /* the rules need the room */
+      .flat #card.rules {
+        display: grid;
+        grid-template-columns: 2fr 3fr;
+        gap: 0 10px;
+      }
+      .flat #card.rules > h2,
+      .flat #card.rules > ul {
+        grid-column: 1/-1;
+      }
+      .flat #card.rules .two {
+        margin: 0;
+      }
+      .flat #card.rules li {
+        font-size: 14px;
       }
       @media (prefers-reduced-motion: reduce) {
         #card {

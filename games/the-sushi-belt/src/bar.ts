@@ -1,8 +1,20 @@
 // The bar from above: the belt with its trays, the cook in the middle, the guests around it and the rows in the kitchen.
 import { C, box, curve, done, line, oval, spot, words, type G } from "./brush.ts";
 import { food, plate, RIM } from "./dishes.ts";
-import { face, LOOKS, type Who } from "./people.ts";
-import { full, ROUND, takes, total, type Dish, type Evening, type State } from "./rules.ts";
+import { face, LOOKS, type Mood, type Who } from "./people.ts";
+import {
+  full,
+  heard,
+  holds,
+  ROUND,
+  sits,
+  takes,
+  total,
+  type Dish,
+  type Evening,
+  type Guest,
+  type State,
+} from "./rules.ts";
 
 export interface View {
   w: number;
@@ -94,7 +106,7 @@ const PLAIN: Who[] = ["tetsuo", "noor", "gus", "amara", "sven", "mei", "hugo", "
   POLITE: Who[] = ["count", "lady", "butler"],
   SMALL: Who[] = ["pim", "tariq", "ana"];
 /** Who sits where: the same evening always has the same guests. */
-export const whoOf = (e: Evening, id: string, cast: string[] = []): (Who | "cat" | "twins")[] => {
+export const whoOf = (e: Evening, id: string, cast: string[] = []): (Who | "cat" | "twins" | "parrot")[] => {
   const from = [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 5);
   let a = from;
   const list = (l: Who[]) => {
@@ -106,8 +118,8 @@ export const whoOf = (e: Evening, id: string, cast: string[] = []): (Who | "cat"
     polite = list(POLITE),
     small = list(SMALL);
   return e.guests.map((g) =>
-    g.kind === "cat"
-      ? "cat"
+    g.kind === "cat" || g.kind === "parrot"
+      ? g.kind
       : g.kind === "pair"
         ? "twins"
         : g.kind === "polite"
@@ -132,6 +144,38 @@ export const cat = (g: G, x: number, y: number, r: number, happy: boolean, time:
   curve(g, "M-4 0H4L0 5Z", 0, 6, "#f28aa0", 2);
   curve(g, "M-8 0Q-4 6 0 0Q4 6 8 0", 0, 12, null, 2.6);
   for (const s of [-1, 1]) (line(g, [s * 20, 8, s * 40, 5], C.ink, 2), line(g, [s * 20, 13, s * 39, 15], C.ink, 2));
+  g.restore();
+};
+/** He turns his head while he listens. */
+export const parrot = (g: G, x: number, y: number, r: number, happy: boolean, time: number) => {
+  g.save();
+  g.translate(x, y);
+  g.scale(r / 40, r / 40);
+  curve(g, "M-30 46C-34 14 34 14 30 46Z", 0, 0, "#2f9e58", 3.4);
+  curve(g, "M-13 46C-14 24 14 24 13 46Z", 0, 0, "#ffd23f", 0);
+  if (!happy) g.rotate(Math.sin(time * 0.9) * 0.14);
+  for (const [a, c] of [
+    [-0.5, "#3f86c0"],
+    [0.5, "#e85d4a"],
+    [0, "#ffd23f"],
+  ] as const) {
+    g.save();
+    g.translate(0, -26);
+    g.rotate(a);
+    curve(g, "M-6 4C-9 -10 -4 -20 0 -24C4 -20 9 -10 6 4Z", 0, 0, c, 3);
+    g.restore();
+  }
+  oval(g, 0, -2, 33, 31);
+  done(g, "#43bd6d", 3.4);
+  const blink = (time * 0.27) % 1 > 0.96;
+  for (const s of [-15, 15]) {
+    oval(g, s, -6, 12, 12.5);
+    done(g, "#fff", 2.4);
+    if (happy || blink) curve(g, happy ? "M-6 2Q0 -6 6 2" : "M-6 0Q0 4 6 0", s, -6, null, 3);
+    else (oval(g, s, -5, 4.6, 5.4), done(g, C.ink, 0), oval(g, s + 1.6, -7, 1.6), done(g, "#fff", 0));
+  }
+  if (happy) curve(g, "M-7 14Q0 27 7 14Z", 0, 2, "#7c1f36", 2.6);
+  curve(g, "M-11 2C-9 -8 9 -8 11 2C11 12 4 14 0 22C-4 14 -11 12 -11 2Z", 0, 2, "#ff9a3d", 3);
   g.restore();
 };
 /** The cook has more hands than anybody else. */
@@ -173,21 +217,42 @@ export const cook = (
   for (const s of [-1, 1]) (oval(g, s * 22, 11, 4.5, 3), done(g, "#f29ad0", 0));
   g.restore();
 };
-const sizeOf = (v: View, rest: number): [number, number] => [
-  Math.max(48 * v.k * 1.12 + 6, rest * 27 * v.k + 8),
-  42 * v.k * 1.12 + 4 + (rest ? 21 * v.k : 0),
-];
+const listed = (q: Guest) => q.kind === "plain" || q.kind === "polite",
+  sizeOf = (v: View, rest: number): [number, number] => [
+    Math.max(48 * v.k * 1.12 + 6, rest * 27 * v.k + 8),
+    42 * v.k * 1.12 + 4 + (rest ? 21 * v.k : 0),
+  ];
+/** A line in the bubble for everybody who waits for this stool. */
+const LINE = 25,
+  lineOf = (q: Guest) => 34 + (listed(q) ? q.want.length : 1.5) * 25,
+  /** Who still waits behind this one. */
+  behind = (e: Evening, i: number) => {
+    let n = i + 1;
+    while (e.guests[n]?.waits) n++;
+    return e.guests.slice(i + 1, n);
+  },
+  bubble = (e: Evening, v: View, i: number, rest: number): [number, number] => {
+    const [w, h] = sizeOf(v, rest),
+      l = behind(e, i);
+    return l.length ? [Math.max(w, ...l.map((q) => lineOf(q) * v.k)), h + (l.length * LINE + 3) * v.k] : [w, h];
+  };
 const places = new WeakMap<View, [number, number][]>();
 /** Where the bubbles are: next to the guest inside the belt, and moved apart until none covers another. */
 const placesOf = (e: Evening, v: View) => {
-  let l = places.get(v);
-  if (l) return l;
-  const size = e.guests.map((q) => sizeOf(v, Math.max(0, q.want.length - 1))),
-    far = 25 * v.k + 5;
-  l = e.guests.map((q, i) => {
-    const [x, y, nx, ny] = track(v, q.seat / ROUND);
-    return [x - nx * (far + size[i][0] / 2), y - ny * (far + size[i][1] / 2)];
-  });
+  const old = places.get(v);
+  if (old) return old;
+  const stools = e.guests.map((_, i) => i).filter((i) => !e.guests[i].waits),
+    size = stools.map((i): [number, number] => {
+      const all = [i, ...behind(e, i).map((_, n) => i + 1 + n)].map((n) =>
+        bubble(e, v, n, Math.max(0, e.guests[n].want.length - 1)),
+      );
+      return [Math.max(...all.map((q) => q[0])), Math.max(...all.map((q) => q[1]))];
+    }),
+    far = 25 * v.k + 5,
+    l = stools.map((n, i): [number, number] => {
+      const [x, y, nx, ny] = track(v, e.guests[n].seat / ROUND);
+      return [x - nx * (far + size[i][0] / 2), y - ny * (far + size[i][1] / 2)];
+    });
   for (let n = 0; n < 200; n++) {
     for (let a = 0; a < l.length; a++)
       for (let b = 0; b < a; b++) {
@@ -206,23 +271,59 @@ const placesOf = (e: Evening, v: View) => {
       p[1] = clamp(p[1], v.y + far + size[i][1] / 2, v.y + v.bh - far - size[i][1] / 2);
     });
   }
-  places.set(v, l);
-  return l;
+  let stool = -1;
+  const all = e.guests.map((q) => l[q.waits ? stool : ++stool]);
+  places.set(v, all);
+  return all;
 };
 const clamp = (x: number, a: number, b: number) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, x)));
+/** The sign for those who take what they like, in a square of about 60. */
+const sign = (g: G, kind: Guest["kind"]) => {
+  if (kind === "pair") words(g, "?", 0, 17, 50, "#ffb020", 9);
+  else if (kind === "child") {
+    oval(g, 0, 0, 23);
+    done(g, "#e5383f", 4);
+    curve(g, "M-9 -10Q-4 -15 3 -14", 0, 0, null, 4, "#ffb0b0");
+  } else if (kind === "cat") {
+    curve(g, "M-24 0C-12 -17 10 -15 18 0C10 15 -12 17 -24 0Z", 0, 0, "#59b7ee", 3.6);
+    curve(g, "M15 0L30 -12V12Z", 0, 0, "#59b7ee", 3.6);
+    oval(g, -11, -3, 2.6);
+    done(g, C.ink, 0);
+  } else
+    for (const x of [-13, 13]) {
+      /* what somebody else has said */
+      oval(g, x, -6, 10);
+      done(g, "#43bd6d", 0);
+      curve(g, "M9 -6C11 10 4 18 -6 21C0 13 0 8 -2 2Z", x, 0, "#43bd6d", 0);
+    }
+};
+/** Two little lines: somebody polite who doesn't eat yet. */
+const pauses = (g: G, x: number, y: number, k = 1) => {
+  g.save();
+  g.translate(x, y);
+  g.scale(k, k);
+  box(g, -9, -9, 18, 18, 9);
+  done(g, "#6a4a7c", 2);
+  line(g, [-3, -4, -3, 4], "#fff", 2.6);
+  line(g, [3, -4, 3, 4], "#fff", 2.6);
+  g.restore();
+};
 /** What somebody would like, in a bubble next to the head, towards the middle. */
-const wish = (g: G, e: Evening, s: State, i: number, v: View) => {
+const wish = (g: G, e: Evening, s: State, i: number, v: View, who: Sitter[]) => {
   const q = e.guests[i],
     ate = s.ate[i],
     [x, y, nx, ny] = track(v, q.seat / ROUND),
-    list = q.kind === "plain" || q.kind === "polite",
+    list = listed(q),
     left = total(q) - ate.length;
-  if (!left) return;
+  if (!left || !sits(e, s, i)) return;
   const now = 0.5 * v.k * 1.12,
-    waits = q.kind === "polite" && !(s.ate[i - 1].length > ate.length || full(e.guests[i - 1], s.ate[i - 1])),
+    waits = q.kind === "polite" && holds(e, s, i),
     rest = list ? q.want.slice(ate.length + 1) : [],
     small = 27 * v.k,
-    [W, H] = sizeOf(v, rest.length),
+    next = behind(e, i),
+    H0 = sizeOf(v, rest.length)[1],
+    [W, H] = bubble(e, v, i, rest.length),
+    up = (H0 - H) / 2,
     [cx, cy] = placesOf(e, v)[i],
     tx = x - nx * 21 * v.k - cx,
     ty = y - ny * 21 * v.k - cy,
@@ -244,7 +345,7 @@ const wish = (g: G, e: Evening, s: State, i: number, v: View) => {
   tip(11, 0.9);
   done(g, paper, 0);
   let px = 0,
-    py = rest.length ? -10 * v.k : 0;
+    py = up + (rest.length ? -10 * v.k : 0);
   const at = (k: number, f: () => void) => {
     g.save();
     g.translate(px, py);
@@ -255,44 +356,60 @@ const wish = (g: G, e: Evening, s: State, i: number, v: View) => {
   if (list) {
     g.globalAlpha = waits ? 0.55 : 1;
     at(now * 1.5, () => food(g, q.want[ate.length]));
-    py = H / 2 - 13 * v.k;
+    py = up + H0 / 2 - 13 * v.k;
     rest.forEach((d, n) => {
       px = (n - (rest.length - 1) / 2) * small;
       at(now * 0.78, () => food(g, d));
     });
     g.globalAlpha = 1;
-    if (waits) {
-      g.save();
-      g.translate(-W / 2 + 5, -H / 2 + 2);
-      box(g, -9, -9, 18, 18, 9);
-      done(g, "#6a4a7c", 2);
-      line(g, [-3, -4, -3, 4], "#fff", 2.6);
-      line(g, [3, -4, 3, 4], "#fff", 2.6);
-      g.restore();
-    }
+    if (waits) pauses(g, -W / 2 + 5, -H / 2 + 2);
   } else {
-    const last = ate[ate.length - 1];
-    if (q.kind === "pair" && ate.length % 2) at(now * 1.5, () => food(g, last));
-    else if (q.kind === "pair")
-      at(now, () => {
-        words(g, "?", 0, 17, 50, "#ffb020", 9);
-      });
-    else if (q.kind === "child")
-      at(now * 1.1, () => {
-        oval(g, 0, 0, 23);
-        done(g, "#e5383f", 4);
-        curve(g, "M-9 -10Q-4 -15 3 -14", 0, 0, null, 4, "#ffb0b0");
-      });
-    else
-      at(now * 1.15, () => {
-        curve(g, "M-24 0C-12 -17 10 -15 18 0C10 15 -12 17 -24 0Z", 0, 0, "#59b7ee", 3.6);
-        curve(g, "M15 0L30 -12V12Z", 0, 0, "#59b7ee", 3.6);
-        oval(g, -11, -3, 2.6);
-        done(g, C.ink, 0);
-      });
-    words(g, `${left}`, W / 2 - 1, H / 2 + 1, 15, "#fff", 4.5);
+    const same = q.kind === "parrot" ? heard(e, s, i) : ate.length % 2 ? ate[ate.length - 1] : undefined;
+    if ((q.kind === "pair" || q.kind === "parrot") && same) at(now * 1.5, () => food(g, same));
+    else at(now * (q.kind === "pair" ? 1 : 1.1), () => sign(g, q.kind));
+    if (q.kind === "parrot" && same) {
+      px = -W / 2 + 7;
+      py = up - H0 / 2 + 7;
+      at(now * 0.6, () => sign(g, "parrot"));
+    }
+    /* on the other side where a waiting tray would cover it */
+    words(g, `${left}`, (q.seat > 33 && q.seat < 43 ? -1 : 1) * (W / 2 - 1), up + H0 / 2 + 1, 15, "#fff", 4.5);
+  }
+  /* those who wait for this stool, and what they would like */
+  if (next.length) {
+    const top = up + H0 / 2 + 1;
+    box(g, -W / 2 + 1.3, top, W - 2.6, H / 2 - top - 1.3, [0, 0, 9.7, 9.7]);
+    done(g, "#ffe9b0", 0);
+    line(g, [-W / 2 + 1.3, top, W / 2 - 1.3, top], C.ink, 1.6);
+    next.forEach((n, j) => {
+      py = top + (LINE * (j + 0.5) + 1) * v.k;
+      const from = (-lineOf(n) * v.k) / 2;
+      sitter(g, who[i + 1 + j], from + 15 * v.k, py - 1, 11.5 * v.k, "calm", 1, false);
+      if (listed(n))
+        n.want.forEach((d, m) => {
+          px = from + (42 + m * 25) * v.k;
+          at(now * 0.74, () => food(g, d));
+        });
+      else {
+        px = from + 43 * v.k;
+        at(now * 0.62, () => sign(g, n.kind));
+        words(g, `${n.many}`, from + 62 * v.k, py + 5, 14, "#fff", 4);
+      }
+      if (n.kind === "polite") pauses(g, from + 26 * v.k, py + 7 * v.k, 0.6);
+    });
   }
   g.restore();
+};
+type Sitter = ReturnType<typeof whoOf>[number];
+/** Whoever it is, around x, y. */
+const sitter = (g: G, w: Sitter, x: number, y: number, r: number, mood: Mood, time: number, half: boolean, b = 0) => {
+  const ready = mood === "glad";
+  if (w === "cat") cat(g, x, y + b, r * 0.9, ready, time);
+  else if (w === "parrot") parrot(g, x, y + b, r * 0.86, ready, time);
+  else if (w === "twins") {
+    face(g, "li", x - r * 0.5, y + b, r * 0.78, ready || half ? "glad" : "calm", time);
+    face(g, "lo", x + r * 0.5, y - b, r * 0.78, ready ? "glad" : "calm", time + 1);
+  } else face(g, w, x, y + b, r, mood, time);
 };
 let floor: HTMLCanvasElement | null = null,
   floorKey = "";
@@ -388,21 +505,33 @@ export const bar = (g: G, q: Shown, v: View, sw: number, sh: number, dpr: number
   }
   for (let i = 0; i < e.guests.length; i++) {
     const [x, y] = seatOf(e, v, i),
-      w = q.who[i],
       done_ = full(e.guests[i], s.ate[i]),
       b = q.bite[i] < 0.5 ? Math.sin(q.bite[i] * 26) * 2.4 : 0,
       r = v.head;
+    /* whoever is full makes room for the next one, and the plates stay */
+    if (!sits(e, s, i) || (done_ && e.guests[i + 1]?.waits)) continue;
+    let first = i;
+    while (e.guests[first].waits) first--;
     /* the plates that are eaten, in a pile */
     const [, , nx] = track(v, e.guests[i].seat / ROUND);
-    s.ate[i].forEach((d, n) => {
-      oval(g, x + (nx > 0.5 ? -1 : 1) * r * 0.92, y + r * 0.95 - n * 4.5, 12, 5.5);
-      done(g, RIM[d], 2);
-    });
-    if (w === "cat") cat(g, x, y + b, r * 0.9, done_, time);
-    else if (w === "twins") {
-      face(g, "li", x - r * 0.5, y + b, r * 0.78, done_ || s.ate[i].length % 2 ? "glad" : "calm", time);
-      face(g, "lo", x + r * 0.5, y - b, r * 0.78, done_ ? "glad" : "calm", time + 1);
-    } else face(g, w, x, y + b, r, done_ ? "glad" : q.mood === "sad" ? "sad" : "calm", time);
+    s.ate
+      .slice(first, i + 1)
+      .flat()
+      .forEach((d, n) => {
+        oval(g, x + (nx > 0.5 ? -1 : 1) * r * 0.92, y + r * 0.95 - n * 4.5, 12, 5.5);
+        done(g, RIM[d], 2);
+      });
+    sitter(
+      g,
+      q.who[i],
+      x,
+      y,
+      r,
+      done_ ? "glad" : q.mood === "sad" ? "sad" : "calm",
+      time,
+      s.ate[i].length % 2 === 1,
+      b,
+    );
   }
   /* the cook */
   const free = v.bh - 46 * k;
@@ -415,7 +544,7 @@ export const bar = (g: G, q: Shown, v: View, sw: number, sh: number, dpr: number
     q.busy,
     q.mood,
   );
-  for (let i = 0; i < e.guests.length; i++) wish(g, e, s, i, v);
+  for (let i = 0; i < e.guests.length; i++) wish(g, e, s, i, v, q.who);
   /* trays and plates */
   for (let t = 0; t < e.trays; t++) {
     const [x, y] = track(v, (s.at + q.turn) / ROUND + t / e.trays);

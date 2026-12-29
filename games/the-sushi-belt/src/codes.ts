@@ -42,6 +42,27 @@ export const CODES: string[][] = [
     "3 C2PswT2WshPlsPsr lss.wsr.to.os.ho",
     "3 PwhwWellC2T2K2Poer orr.hel.tew.sht.wlr",
   ],
+  [
+    "2 PtwoE2Ptor owo.tro.ot",
+    "2 PtwPtwoE2Peto wwte.too.wwt",
+    "3 PstlE2WslsPhl llh.llt.ss.ls",
+    "3 PwwtK2E2Plos tts.wlw.tl.ot",
+    "3 PetsoE2E2Prss sst.teo.tst.ro",
+  ],
+  [
+    "2 Pot+PelPotePet ett.eol.eto",
+    "3 Pres+K2PehtPess tse.hes.shr.se",
+    "3 Pts+PwtlWltoPtwl otw.lls.tlw.tt",
+    "3 PerC2+PoehPeeo oeh.otr.ee.oe",
+    "3 Pro+T2PslK1+Psw orl.sw.sl.oo",
+  ],
+  [
+    "3 Pos+PttE2Ptws sto.st.tw.ss",
+    "3 PstwC2Pso+E2Pwt tos.oso.oow.tw",
+    "3 PotK2+C2PlhsPth ttl.htt.ost.ho",
+    "2 Ptt+C1+T2Wwos+Pstw oww.tsw.tso.tw",
+    "3 Ptr+K2E2C2+WoeT2 stl.sle.tr.tt.os",
+  ],
 ];
 /** For the evening of the day. */
 export const DAYS: string[] = [

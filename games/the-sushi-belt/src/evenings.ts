@@ -10,7 +10,7 @@ export interface Night extends Told {
 export const chapters = WEEKS.map((w, c) => ({
   title: w.title,
   blurb: w.blurb,
-  nights: w.evenings.map((t, i): Night => ({ ...t, id: "abcdef"[c] + (i + 1), e: unpack(CODES[c][i]) })),
+  nights: w.evenings.map((t, i): Night => ({ ...t, id: "abcdefghi"[c] + (i + 1), e: unpack(CODES[c][i]) })),
 }));
 export const nights = chapters.flatMap((c) => c.nights);
 /** The evening of the day: the same for everybody. After all of them they come back with other dishes, where that is possible. */

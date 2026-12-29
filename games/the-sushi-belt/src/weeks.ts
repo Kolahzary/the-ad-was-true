@@ -202,8 +202,103 @@ export const WEEKS: { title: string; blurb: string; evenings: Told[] }[] = [
       },
     ],
   },
+  {
+    title: "The parrot",
+    blurb: "He wants what was eaten last on the stool before him. Always, and only that.",
+    evenings: [
+      {
+        name: "He too",
+        before: "He came in on a sailor's shoulder. The sailor has left.",
+        after: "“Full!” says the parrot. “Full! Full! Full!”",
+      },
+      {
+        name: "Nobody ordered that",
+        before: "Count plates and wishes. Two plates are left over. For whom?",
+        after: "He paid with a coin from 1702. It is chocolate.",
+      },
+      {
+        cast: ["butler"],
+        name: "A polite neighbour",
+        before: "“After the bird, please,” says the butler. He has seen worse.",
+        after: "“Very good, sir,” says the butler. “Good sir!” says the parrot.",
+      },
+      {
+        name: "The cat and the parrot",
+        before: "The cat decides what the parrot gets. The cat doesn't know that.",
+        after: "They looked at each other all evening. Now they play cards.",
+      },
+      {
+        name: "Two parrots",
+        before: "One repeats the guest, and the other repeats the first.",
+        after: "“Good night!” “Good night!” “Good night!” It will take a while.",
+      },
+    ],
+  },
+  {
+    title: "Is this stool free?",
+    blurb: "Whoever is full gets up, and the next one sits down. The yellow line shows who waits.",
+    evenings: [
+      {
+        name: "Standing room",
+        before: "Four people and three stools. One of them waits by the door.",
+        after: "All four on one stool for a photo. Now you need a new stool.",
+      },
+      {
+        name: "Before the cat sits down",
+        before: "He still waits for a stool. Is there a fish you want to save?",
+        after: "The cat looked at the empty trays. Then he looked at you.",
+      },
+      {
+        cast: ["count"],
+        name: "A new neighbour",
+        before: "A new neighbour has eaten nothing yet. So the count waits again.",
+        after: "The count said goodbye to both neighbours. Twice, to be fair.",
+      },
+      {
+        name: "Red first",
+        before: "The child stays until it is full. And it only takes red.",
+        after: "The stool was sticky afterwards. Red, of course.",
+      },
+      {
+        name: "Two in the queue",
+        before: "The twins wait for one stool, and somebody for the cat's.",
+        after: "The stool was still warm. That was the cat.",
+      },
+    ],
+  },
+  {
+    title: "The longest night",
+    blurb: "The parrot, the queue and everybody else. Who sits where, and when? Take your time.",
+    evenings: [
+      {
+        name: "What did he say?",
+        before: "He repeats the last plate, even when that guest has gone.",
+        after: "He still repeats it. He will repeat it tomorrow.",
+      },
+      {
+        name: "The bird by the door",
+        before: "Now the parrot waits for a stool. He has listened all the time.",
+        after: "He sat down, he ate, he told everybody. Twice.",
+      },
+      {
+        name: "Red and a fish",
+        before: "First the cat, then a child. Tuna is good for both of them.",
+        after: "The child asked where the cat went. It was under the stool.",
+      },
+      {
+        name: "Two stools",
+        before: "The other stools are being mended. So everybody stands in line.",
+        after: "The carpenter has come, with new stools. He was hungry too.",
+      },
+      {
+        name: "Until sunrise",
+        before: "Everybody you know is here, and some of them are standing.",
+        after: "The sun comes up over the harbour. The belt stops. What a night.",
+      },
+    ],
+  },
 ];
-export const THE_END = "Eight arms, thirty evenings, and nobody went home hungry. Tomorrow there is a new evening.";
+export const THE_END = "Eight arms, forty-five evenings, and nobody went home hungry. Tomorrow there is a new evening.";
 export const DAILY: Told[] = [
   {
     name: "The regulars",

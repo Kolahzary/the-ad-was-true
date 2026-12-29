@@ -3,7 +3,7 @@ import { pack, swap, unpack } from "./src/code.ts";
 import { CODES, DAYS } from "./src/codes.ts";
 import { nights, todayOf } from "./src/evenings.ts";
 import { luck } from "./src/make.ts";
-import { begin, full, isFish, isRed, lost, put, ROUND, solve, total, wayFrom, won } from "./src/rules.ts";
+import { begin, full, isFish, isRed, lost, put, ROUND, sits, solve, total, wayFrom, won } from "./src/rules.ts";
 import { DAILY } from "./src/weeks.ts";
 
 let bad = 0;
@@ -32,10 +32,10 @@ const serve = (e, id) => {
   );
 };
 ok(
-  nights.length === 30 &&
-    new Set(nights.map((n) => n.id)).size === 30 &&
-    new Set(nights.map((n) => n.name)).size === 30,
-  "thirty evenings, all different",
+  nights.length === 45 &&
+    new Set(nights.map((n) => n.id)).size === 45 &&
+    new Set(nights.map((n) => n.name)).size === 45,
+  "forty-five evenings, all different",
 );
 const careful = [];
 for (const n of nights) {
@@ -55,6 +55,31 @@ for (const n of nights) {
   /* from the second week on it isn't enough to look at the next plate only, and never to tap anything */
   if (nights.indexOf(n) >= 5) ok(c < 0.75, n.id, "too easy", c);
   if (nights.indexOf(n) >= 10) ok(c < 0.35 && any < 0.2, n.id, "too easy", c, any);
+  /* and in the last three weeks not to empty one row after the other, or to take one of each in turn */
+  if (nights.indexOf(n) >= 30) {
+    const l = e.rows.map((_, i) => i),
+      back = l.slice().reverse(),
+      long = Math.max(...e.rows.map((x) => x.length));
+    for (const o of [l, back]) {
+      const down = o.flatMap((i) => e.rows[i].map(() => i)),
+        turns = Array.from({ length: long }, (_, k) => o.filter((i) => e.rows[i].length > k)).flat();
+      for (const w of [down, turns])
+        ok(
+          !won(
+            e,
+            w.reduce((s, i) => put(e, s, i) ?? s, begin(e)),
+          ),
+          n.id,
+          "works without a look at it",
+          w.join(""),
+        );
+    }
+  }
+  ok(
+    !e.guests[0].waits && e.guests.every((g, i) => g.kind !== "parrot" || e.guests[i].seat > e.guests[0].seat),
+    n.id,
+    "the parrot has nobody to listen to",
+  );
 }
 /* every week has its guest */
 for (const [c, kind] of [
@@ -62,6 +87,7 @@ for (const [c, kind] of [
   ["c", "child"],
   ["d", "pair"],
   ["e", "cat"],
+  ["g", "parrot"],
 ])
   for (const n of nights.filter((x) => x.id[0] === c))
     ok(
@@ -70,6 +96,12 @@ for (const [c, kind] of [
       "no",
       kind,
     );
+for (const n of nights.filter((x) => x.id[0] === "h"))
+  ok(
+    n.e.guests.some((g) => g.waits),
+    n.id,
+    "nobody waits for a stool",
+  );
 for (const n of nights)
   for (const w of n.cast ?? [])
     ok(
@@ -99,6 +131,19 @@ ok(same(eaten(one("C2Pt", "too"), [0]), ["tuna", ""]), "a child takes what is re
 ok(same(eaten(one("T2Pe", "ees"), [0, 0]), ["egg,egg", ""]), "twins want the same again");
 ok(same(eaten(one("T2Ps", "ese"), [0, 0]), ["egg", "salmon"]), "and nothing else in between");
 ok(same(eaten(one("K2Pe", "ehl"), [0, 0]), ["shrimp", "egg"]), "a cat takes fish only");
+ok(same(eaten(one("PsE1", "ts"), [0, 0]), ["salmon", ""]), "a parrot takes nothing that nobody has eaten next to him");
+ok(same(eaten(one("PseE2", "sses"), [0, 0]), ["salmon", "salmon"]), "but the same again");
+ok(same(eaten(one("PseE2", "sesee"), [0, 0, 0, 0]), ["salmon,egg", "egg"]), "and only what was eaten last");
+ok(same(eaten(one("PsE1E1", "sss"), [0, 0, 0]), ["salmon", "salmon", "salmon"]), "one parrot repeats another");
+ok(same(eaten(one("Ps+Pt", "tst"), [0]), ["", ""]), "who waits for a stool eats nothing");
+ok(same(eaten(one("Ps+Pt", "tst"), [0, 0]), ["salmon", "tuna"]), "until the one before is full");
+ok(same(eaten(one("Ps+PtE2", "sst"), [0, 0]), ["salmon", "", "salmon"]), "a parrot remembers who has gone");
+ok(same(eaten(one("Ps+PtE2", "stst"), [0, 0, 0]), ["salmon", "tuna", ""]), "and hears the new one");
+ok(same(eaten(one("Ps+PtteWee", "see"), [0, 0]), ["salmon", "", ""]), "somebody polite waits for the new one again");
+ok(
+  same(eaten(one("PseWe+Pt", "set"), [0, 0]), ["salmon,egg", "", ""]),
+  "and nobody sits down before that one has eaten",
+);
 {
   const e = one("Pss", "eoree.ss");
   let s = begin(e);
@@ -148,6 +193,13 @@ for (const n of nights)
           );
         if (x.kind === "child") ok(a.every(isRed), n.id, "not red");
         if (x.kind === "cat") ok(a.every(isFish), n.id, "no fish");
+        ok(!a.length || sits(e, s, i) || sits(e, q, i), n.id, "eats without a stool");
+        if (x.kind === "parrot" && a.length > s.ate[i].length)
+          ok(
+            e.guests.some((y, j) => y.seat < x.seat && q.ate[j].includes(a[a.length - 1])),
+            n.id,
+            "the parrot has made something up",
+          );
         if (x.kind === "pair") ok(a.length < 2 || a[0] === a[1], n.id, "not the same");
       });
       s = q;
@@ -155,12 +207,12 @@ for (const n of nights)
   }
 /* the short lines say everything, and the mornings of a year and a half */
 for (const c of [...CODES.flat(), ...DAYS]) ok(pack(unpack(c)) === c, c, "the short line is not the same evening");
-ok(new Set([...CODES.flat(), ...DAYS]).size === 30 + DAYS.length, "the same evening twice");
+ok(new Set([...CODES.flat(), ...DAYS]).size === 45 + DAYS.length, "the same evening twice");
 const first = Math.floor(Date.UTC(2026, 11, 28) / 864e5);
 for (let d = first; d < first + 550; d++) serve(todayOf(d).e, `day ${d}`);
 for (let k = 0; k < 8; k++) serve(swap(nights[7].e, k), `swap ${k}`);
 console.log(
-  `30 evenings; who only looks at the next plate gets through: ${careful.map((c) => Math.round(c * 100)).join(" ")} times in a hundred; ${DAYS.length} evenings of the day`,
+  `45 evenings; who only looks at the next plate gets through: ${careful.map((c) => Math.round(c * 100)).join(" ")} times in a hundred; ${DAYS.length} evenings of the day`,
 );
 if (bad) {
   console.error(`${bad} problems`);

@@ -5,8 +5,9 @@ export const DISHES: Dish[] = ["salmon", "tuna", "egg", "roll", "shrimp", "rice"
 export const isFish = (d: Dish) => d === "salmon" || d === "tuna" || d === "eel" || d === "shrimp";
 export const isRed = (d: Dish) => d === "tuna" || d === "roe";
 /** plain: eats what is on the list. polite: only when the one before has got more. child: takes anything red as well, as long as it is hungry.
- * pair: takes anything, and then wants the same again. cat: takes every fish that comes by, until it is full. */
-export type Kind = "plain" | "polite" | "child" | "pair" | "cat";
+ * pair: takes anything, and then wants the same again. cat: takes every fish that comes by, until it is full.
+ * parrot: takes only what was eaten last on the stool before. */
+export type Kind = "plain" | "polite" | "child" | "pair" | "cat" | "parrot";
 export interface Guest {
   kind: Kind;
   /** In this order. A child, a pair and a cat have a number of plates instead. */
@@ -15,6 +16,8 @@ export interface Guest {
   many: number;
   /** The place at the belt, from 1 to ROUND - 1. The kitchen is at 0. */
   seat: number;
+  /** Waits for the stool of the guest before in the list, and sits down as soon as that one is full. */
+  waits?: true;
 }
 export interface Evening {
   /** So many trays go round, the same way apart from each other. */
@@ -47,23 +50,44 @@ export const begin = (e: Evening): State => ({
 });
 export const total = (g: Guest) => (g.kind === "plain" || g.kind === "polite" ? g.want.length : g.many);
 export const full = (g: Guest, ate: Dish[]) => ate.length >= total(g);
+/** Whether somebody has a stool, or had one. */
+export const sits = (e: Evening, s: State, i: number) => !e.guests[i].waits || full(e.guests[i - 1], s.ate[i - 1]);
+/** Who sits on the stool before this one now: the one the belt reaches first. -1 when there is none. */
+export const before = (e: Evening, s: State, i: number) => {
+  while (e.guests[i].waits) i--;
+  i--;
+  while (i >= 0 && !sits(e, s, i)) i--;
+  return i;
+};
+/** What was eaten last on the stool before, no matter by whom. */
+export const heard = (e: Evening, s: State, i: number): Dish | undefined => {
+  let j = before(e, s, i);
+  while (j > 0 && !s.ate[j].length && e.guests[j].waits) j--;
+  return j < 0 ? undefined : s.ate[j][s.ate[j].length - 1];
+};
+/** Whether somebody polite still has to wait. */
+export const holds = (e: Evening, s: State, i: number) => {
+  const j = before(e, s, i);
+  return s.ate[j].length <= s.ate[i].length && !full(e.guests[j], s.ate[j]);
+};
 /** Whether a guest takes this plate now. */
 export const takes = (e: Evening, s: State, i: number, d: Dish) => {
   const g = e.guests[i],
     ate = s.ate[i];
-  if (full(g, ate)) return false;
+  if (full(g, ate) || !sits(e, s, i)) return false;
   switch (g.kind) {
     case "plain":
       return g.want[ate.length] === d;
     case "polite":
-      /* the one before is the one the belt reaches first */
-      return g.want[ate.length] === d && (s.ate[i - 1].length > ate.length || full(e.guests[i - 1], s.ate[i - 1]));
+      return g.want[ate.length] === d && !holds(e, s, i);
     case "child":
       return isRed(d);
     case "pair":
       return ate.length % 2 ? ate[ate.length - 1] === d : true;
     case "cat":
       return isFish(d);
+    case "parrot":
+      return heard(e, s, i) === d;
   }
 };
 export const copy = (s: State): State => ({
@@ -129,6 +153,7 @@ export const lost = (e: Evening, s: State) =>
 /** The same for two states that go on in the same way: it doesn't matter which tray stands at the kitchen. */
 const key = (e: Evening, s: State) => {
   let k = s.gone.join("") + "|";
+  const parrots = e.guests.some((q) => q.kind === "parrot");
   const n = e.trays,
     first = Math.max(
       0,
@@ -143,6 +168,8 @@ const key = (e: Evening, s: State) => {
     const a = s.ate[i];
     k += a.length;
     if (e.guests[i].kind === "pair" && a.length % 2) k += a[a.length - 1];
+    /* a parrot hears what the others chose */
+    else if (parrots && !e.guests[i].want.length && a.length) k += a[a.length - 1];
   }
   return k;
 };

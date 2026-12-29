@@ -351,11 +351,11 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="31" hidden>
+      <aside id="note" data-note="32" hidden>
         <p>
-          <strong>New:</strong> The gears at the gate. Put gears on the pegs, pull the lever, and see if your machine
-          holds off the horde. And in The bus that grows and The barber who listens there are twelve more days and
-          customers each.
+          <strong>New:</strong> fifteen more evenings in The sushi belt, with a parrot and people who wait for a stool.
+          And a new game, The gears at the gate: put gears on the pegs, pull the lever, and see if your machine holds
+          off the horde.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -935,7 +935,7 @@
         );
         set(
           "bel",
-          Object.keys(read("belt")?.done ?? {}).length ? `${Object.keys(read("belt").done).length} of 30 evenings` : "",
+          Object.keys(read("belt")?.done ?? {}).length ? `${Object.keys(read("belt").done).length} of 45 evenings` : "",
         );
         const digger = sum(read("digger")) + Object.keys(read("digger")?.finds ?? {}).length;
         set("dgr", digger ? `${digger} of 72 stars` : "");
