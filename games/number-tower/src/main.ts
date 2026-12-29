@@ -754,8 +754,9 @@ const draw = (dt: number) => {
     if (room.max !== undefined && !hist.includes(i)) {
       const s = "max " + room.max,
         w = 26 + String(room.max).length * 10,
-        mx = x + cellW - w - 8,
-        my = y + 9;
+        /* on the boards it is about: higher up it would cover a number in a low room */
+        mx = x + 7,
+        my = floorY(i) - 8;
       rr(mx, my, w, 17, 4);
       g.fillStyle = p > room.max ? C.bad : "#f3d9a4";
       g.fill();

@@ -451,6 +451,72 @@ const faces = async (page, check, look) => {
   }
 };
 
+/** Number tower: the sign of a wooden floor never lies over a number, in all towers and in 60 days of new ones, on any screen. */
+const signs = async (page, check) => {
+  await page.goto(`${origin}${SITE}number-tower/index.html`);
+  await page.waitForSelector("#skip:visible");
+  await page.click("#skip");
+  for (const [width, height] of [
+    [360, 640],
+    [390, 700],
+    [412, 915],
+    [800, 360],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const { covered, count } = await page.evaluate(() => {
+      const c = document.getElementById("cv").getContext("2d"),
+        write = c.fillText,
+        covered = [];
+      let texts = [],
+        count = 0;
+      c.fillText = (s, x, y) => {
+        const m = c.measureText(s),
+          at = c.getTransform(),
+          max = s.startsWith("max "),
+          l = c.textAlign === "center" ? x - m.width / 2 : x;
+        /* the board is a little larger than the words on it */
+        texts.push({
+          s,
+          max,
+          l: at.a * (l - (max ? 6 : 0)) + at.e,
+          r: at.a * (l + m.width + (max ? 6 : 0)) + at.e,
+          t: at.d * (y - (max ? 13 : m.actualBoundingBoxAscent)) + at.f,
+          b: at.d * (y + (max ? 4 : m.actualBoundingBoxDescent)) + at.f,
+        });
+        write.call(c, s, x, y);
+      };
+      const Then = Date;
+      let ahead = 0;
+      window.Date = class extends Then {
+        constructor(...a) {
+          super(...(a.length ? a : [Then.now() + ahead * 864e5]));
+        }
+      };
+      const all = [...tower.ORDER.map((id) => () => tower.go(id)), ...Array(60).keys()];
+      all.forEach((x, n) => {
+        if (typeof x === "number") {
+          ahead = x;
+          tower.goDay();
+        } else x();
+        tower.tick(0.01);
+        texts = [];
+        tower.tick(0.01);
+        for (const a of texts.filter((q) => q.max)) {
+          count++;
+          for (const b of texts)
+            if (/\d/.test(b.s) && a !== b && a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1)
+              covered.push(`${n < 32 ? `tower ${n + 1}` : `day ${n - 32}`}: ${a.s} over ${b.s}`);
+        }
+      });
+      delete c.fillText;
+      window.Date = Then;
+      return { covered, count };
+    });
+    check(count > 60, "found only", count, "signs");
+    check(!covered.length, `at ${width}x${height}`, covered.length, "signs cover a number:", covered.join(", "));
+  }
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -464,6 +530,8 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "send a try", size, false, sendTry, toWorker) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
+  if (games.includes("number-tower") && size === SIZES[0])
+    jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
   if (!only.length)
     for (const [name, data] of [
       ["start first", {}],
