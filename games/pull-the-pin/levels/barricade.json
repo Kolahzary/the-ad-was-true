@@ -1,7 +1,7 @@
 {
   "id": "barricade",
   "name": "In his way",
-  "hint": "The rope lets both of them out. Put something in his way.",
+  "hint": "One rope, and both of them are out.",
   "parPins": 2,
   "winWhen": "heroReachesGoal",
   "walls": [

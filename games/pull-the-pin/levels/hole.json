@@ -1,7 +1,7 @@
 {
   "id": "hole",
   "name": "A hole for two things",
-  "hint": "The fire goes down the hole. Then he has to get over it.",
+  "hint": "That hole is good for something. Then it is in the way.",
   "parPins": 2,
   "winWhen": "treasureReachesHero",
   "walls": [

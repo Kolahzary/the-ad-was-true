@@ -1,7 +1,7 @@
 {
   "id": "shield",
   "name": "Behind the shield",
-  "hint": "A pin stops a blast. Think who should stand behind one.",
+  "hint": "A pin can hold back more than water.",
   "parPins": 3,
   "winWhen": "treasureReachesHero",
   "walls": [

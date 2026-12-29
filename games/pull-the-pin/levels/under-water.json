@@ -1,7 +1,7 @@
 {
   "id": "under-water",
   "name": "Hold your breath",
-  "hint": "Fire cannot swim. He can.",
+  "hint": "He has never been afraid of a bath.",
   "parPins": 3,
   "winWhen": "treasureReachesHero",
   "walls": [
