@@ -3,7 +3,7 @@
 
 export type Colour = "blue" | "yellow" | "red" | "green" | "purple";
 export type Danger = "fire" | "water" | "frost" | "roof";
-export type Cause = Danger;
+export type Cause = Danger | "dragon" | "pinned";
 export const W = 7,
   H = 6,
   N = W * H,
@@ -15,7 +15,15 @@ export const DANGERS = Object.keys(CURE) as Danger[];
 export interface Goal {
   c: Colour;
   n: number;
+  /** A big lock: three pieces do not move it, only four or more at once, or a barrel. */ big?: boolean;
+  /** A key in a block of ice: no piece thaws it, only the fire, while it is past the half. */ melt?: boolean;
 }
+/**
+ * How the dangers get in each other's way, always from the half on:
+ * drown: deep water puts out the fire. warm: a near fire thaws him. chill: hard frost freezes the leak.
+ * tub: he floats, so water and ceiling together may not fill the room. dark: the fire is the only light on the board.
+ */
+export type Tie = "drown" | "warm" | "chill" | "tub" | "dark";
 export interface Level {
   id: string;
   name: string;
@@ -25,7 +33,11 @@ export interface Level {
   dangers: Partial<Record<Danger, { from: number; rate: number }>>;
   /** Frost also freezes pieces on the board. */ icy?: boolean;
   /** Every thud of the roof drops a stone on the board. */ stony?: boolean;
-  /** Three stars and two stars, in seconds. */ stars: [number, number];
+  /** Three stars and two stars, in seconds, or in moves if the level is still. */ stars: [number, number];
+  /** Nothing moves until the player does. The rates above are then for each move, and there is no clock. */ still?: boolean;
+  ties?: Tie[];
+  /** Matches that help nobody before the dragon by the door is awake. */ dragon?: number;
+  /** The lock hangs on the chain of the ceiling: every match of keys lets it down by this much. */ chain?: number;
   /** What the card before the level explains. */ fresh?: string[];
   tip?: string;
   /** A fixed first board, a row per string: b y r g p. */ board?: string[];
@@ -65,6 +77,10 @@ export type Happening =
   | { e: "thud" }
   | { e: "out"; d: Danger }
   | { e: "goal"; step: number }
+  | { e: "near" }
+  | { e: "stir"; n: number }
+  | { e: "tight" }
+  | { e: "melt" }
   | { e: "end"; won: boolean };
 
 /** How long each phase takes, in ticks. The dangers do not wait for the board. */
@@ -84,6 +100,96 @@ export const THUD = 4,
   MAX_STONES = 5;
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+
+/* ---------- levels in which nothing moves until the player does ---------- */
+export const HALF = 0.5,
+  /** Moves for which a danger that is all the way down stays there. */ AWAY = 2,
+  /** How much faster everything gets with each move. */ LATER = 0.012,
+  DROWN = 0.3,
+  WARM = 0.15,
+  MELT = 3,
+  BIG = 5;
+export interface Now {
+  danger: Partial<Record<Danger, number>>;
+  away: Partial<Record<Danger, number>>;
+  step: number;
+  left: number;
+  moves: number;
+}
+const forward = (l: Level, s: Now, by: number, tell: (e: Happening) => void) => {
+  s.left -= by;
+  if (s.left > 0) return;
+  s.step++;
+  s.left = l.goals[s.step]?.n ?? 0;
+  tell({ e: "goal", step: s.step });
+};
+/** One set of a colour goes to work. */
+export const work = (l: Level, s: Now, c: Colour, power: number, tell: (e: Happening) => void) => {
+  const d = s.danger,
+    more = (k: Danger, by: number) => {
+      if (d[k] !== undefined) d[k] = Math.min(1, d[k]! + by);
+    };
+  for (const k of DANGERS)
+    if (CURE[k] === c && d[k] !== undefined) {
+      const was = d[k]!;
+      d[k] = Math.max(0, was - power * RELIEF);
+      if (d[k] === 0) {
+        s.away[k] = AWAY;
+        if (was > 0) tell({ e: "out", d: k });
+      }
+    }
+  if (c === "blue") more("water", power * SPILL);
+  if (c === "red" && d.fire !== undefined) {
+    s.away.fire = 0;
+    more("fire", power * FAN);
+  }
+  const g = l.goals[s.step];
+  if (g?.c !== c || g.melt) return;
+  if (g.big && power < BIG) {
+    tell({ e: "tight" });
+    return;
+  }
+  if (l.chain && c === "yellow") {
+    more("roof", l.chain);
+    tell({ e: "thud" });
+  }
+  forward(l, s, power, tell);
+};
+/** After a move, every danger comes one step closer. */
+export const come = (l: Level, s: Now, tell: (e: Happening) => void) => {
+  const d = s.danger,
+    was = { ...d },
+    past = (t: Tie, k: Danger) => !!l.ties?.includes(t) && (was[k] ?? 0) >= HALF,
+    by = 1 + s.moves * LATER;
+  const add = (k: Danger) => {
+    if (d[k] === undefined) return;
+    if (s.away[k]) s.away[k]!--;
+    else d[k] = Math.min(1, d[k]! + l.dangers[k]!.rate * by);
+  };
+  if (l.goals[s.step]?.melt && (was.fire ?? 0) >= HALF) {
+    tell({ e: "melt" });
+    forward(l, s, MELT, tell);
+  }
+  if (past("drown", "water")) {
+    d.fire = Math.max(0, d.fire! - DROWN);
+    if (was.fire! > 0 && d.fire === 0) tell({ e: "out", d: "fire" });
+  } else add("fire");
+  if (!past("chill", "frost")) add("water");
+  if (past("warm", "fire")) d.frost = Math.max(0, d.frost! - WARM);
+  else add("frost");
+  add("roof");
+  if (l.dangers.roof?.rate) tell({ e: "thud" });
+  tell({ e: "near" });
+};
+/** What has got him, if anything. */
+export const caught = (l: Level, s: Now): Cause | undefined =>
+  l.ties?.includes("tub") && (s.danger.water ?? 0) + (s.danger.roof ?? 0) >= 1
+    ? "pinned"
+    : DANGERS.find((d) => (s.danger[d] ?? 0) >= 1);
+/** The columns of the board one can see, counted from the fire. */
+export const litOf = (l: Level, fire = 1) =>
+  l.ties?.includes("dark") ? 3 + Math.round(4 * Math.min(1, fire / 0.6)) : W;
+
 export const random = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -247,6 +353,11 @@ export class Rescue {
   outcome: { won: boolean; cause?: Cause } | null = null;
   /** Ticks for which the leak stays plugged, and the fire stays out. */ plugged = 0;
   out = 0;
+  /** In a still level: moves for which a danger stays away, and how often the dragon has stirred. */ away: Partial<
+    Record<Danger, number>
+  > = {};
+  stirred = 0;
+  private due = false;
   moves = 0;
   made = 0;
   wave = 0;
@@ -290,8 +401,9 @@ export class Rescue {
   }
   /** 3, 2 or 1 stars for the time so far. */
   get stars() {
-    const [three, two] = this.level.stars;
-    return this.seconds <= three ? 3 : this.seconds <= two ? 2 : 1;
+    const [three, two] = this.level.stars,
+      v = this.level.still ? this.moves : this.seconds;
+    return v <= three ? 3 : v <= two ? 2 : 1;
   }
 
   /** Runs whole ticks and keeps the rest for next time, so the frame rate changes nothing. */
@@ -327,35 +439,52 @@ export class Rescue {
       this.want = [p.id, p.id];
       return true;
     }
-    this.moves++;
-    this.wave = 0;
+    this.moved();
     this.pop(waveOf(this.cells, [], [], i));
     return true;
   }
   do(m: Move) {
     return m.a === m.b ? this.tap(m.a) : this.swap(m.a, m.b);
   }
-  /** What a move does at once, by colour, without the luck of what falls after. */
+  /** What goes off at once with a move, without the luck of what falls after. */
+  look(m: Move): Wave {
+    const c = [...this.cells];
+    if (m.a === m.b) return waveOf(c, [], [], m.a);
+    [c[m.a], c[m.b]] = [c[m.b], c[m.a]];
+    const j = this.jesterIn(c, m.a, m.b);
+    return waveOf(c, j ? [] : groupsOf(c), [m.a, m.b], -1, j);
+  }
+  /** The same, added up by colour. */
   preview(m: Move): Partial<Record<Colour, number>> {
-    const c = [...this.cells],
-      out: Partial<Record<Colour, number>> = {};
-    let w: Wave;
-    if (m.a === m.b) w = waveOf(c, [], [], m.a);
-    else {
-      [c[m.a], c[m.b]] = [c[m.b], c[m.a]];
-      const j = this.jesterIn(c, m.a, m.b);
-      w = waveOf(c, j ? [] : groupsOf(c), [m.a, m.b], -1, j);
-    }
-    for (const s of w.shares) out[s.c] = (out[s.c] ?? 0) + s.power;
+    const out: Partial<Record<Colour, number>> = {};
+    for (const s of this.look(m).shares) out[s.c] = (out[s.c] ?? 0) + s.power;
     return out;
+  }
+  /** Would the dragon sleep on? Yes, if one of the colours has something to do. */
+  quiet(w: Pick<Wave, "shares">) {
+    const g = this.goal;
+    return w.shares.some(
+      ({ c, power }) =>
+        (g?.c === c && !g.melt && !(g.big && power < BIG)) || DANGERS.some((d) => CURE[d] === c && this.danger[d]! > 0),
+    );
+  }
+  get lit() {
+    return litOf(this.level, this.danger.fire);
   }
   /** The colours that help now. When something is close to killing him, only what stops that. */
   needs(): Colour[] {
-    const near = DANGERS.filter((d) => (this.danger[d] ?? 0) >= 0.6);
-    if (near.length) return near.map((d) => CURE[d]);
-    const s = new Set<Colour>(DANGERS.filter((d) => (this.danger[d] ?? 0) > 0.15).map((d) => CURE[d]));
-    if (this.goal) s.add(this.goal.c);
-    return [...s];
+    const has = (c: Colour) => this.level.colours.includes(c),
+      near = DANGERS.filter((d) => (this.danger[d] ?? 0) >= 0.6)
+        .map((d) => CURE[d])
+        .filter(has);
+    if (near.length) return near;
+    const s = new Set<Colour>(
+      DANGERS.filter((d) => (this.danger[d] ?? 0) > 0.15)
+        .map((d) => CURE[d])
+        .filter(has),
+    );
+    if (this.goal && has(this.goal.c)) s.add(this.goal.c);
+    return s.size || !this.goal ? [...s] : this.level.colours;
   }
 
   tick() {
@@ -363,12 +492,12 @@ export class Rescue {
     this.at++;
     if (!this.outcome) {
       this.ticks++;
-      this.grow();
+      if (!this.level.still) this.grow();
     }
     if (this.phase !== "idle" && this.at >= TICKS[this.phase]) this.next();
     if (this.phase !== "idle" || this.outcome) return;
     /* a match under way may still save him, so he is only lost while the board is at rest */
-    const lost = DANGERS.find((d) => (this.danger[d] ?? 0) >= 1);
+    const lost = this.level.dragon && this.stirred >= this.level.dragon ? "dragon" : caught(this.level, this);
     if (lost) {
       this.end({ won: false, cause: lost });
       return;
@@ -409,7 +538,24 @@ export class Rescue {
     }
     if (this.iceIn > 0) this.iceIn--;
   }
+  private moved() {
+    this.moves++;
+    this.wave = 0;
+    this.due = !!this.level.still;
+  }
+  /** In a still level, once the board has come to rest after a move. */
+  private near() {
+    this.due = false;
+    come(this.level, this, (e) => this.events.push(e));
+    this.iceIn -= 2.5 * HZ;
+    if (!this.goal) this.end({ won: true });
+  }
   private act(c: Colour, power: number) {
+    if (this.level.still) {
+      work(this.level, this, c, power, (e) => this.events.push(e));
+      if (!this.goal) this.end({ won: true });
+      return;
+    }
     const d = this.danger,
       less = (k: Danger) => {
         if (d[k] === undefined) return;
@@ -543,13 +689,14 @@ export class Rescue {
   useful() {
     const need = this.needs(),
       c = this.cells,
+      lit = this.lit,
       helps = (i: number) => need.includes(c[i].c!) && lines(c, i);
     for (let i = 0; i < N; i++) {
       const p = c[i];
-      if (!loose(p)) continue;
+      if (!loose(p) || i % W >= lit) continue;
       if (p.kind === "barrel" && need.includes(p.c!)) return true;
       for (const j of [i + 1, i + W]) {
-        if (j >= N || (j === i + 1 && j % W === 0) || !loose(c[j])) continue;
+        if (j >= N || (j === i + 1 && j % W === 0) || !loose(c[j]) || j % W >= lit) continue;
         const q = c[j];
         if (p.kind === "jester" || q.kind === "jester") {
           if (need.includes(p.c!) || need.includes(q.c!)) return true;
@@ -609,8 +756,7 @@ export class Rescue {
         this.go("back");
         return;
       }
-      this.moves++;
-      this.wave = 0;
+      this.moved();
       if (j) this.events.push({ e: "jester", at: j.at[0], c: j.c });
       this.pop(waveOf(this.cells, g, [b, a], -1, j));
     } else if (this.phase === "pop") this.fall();
@@ -620,7 +766,10 @@ export class Rescue {
       if (g.length) {
         this.wave++;
         this.pop(waveOf(this.cells, g, []));
-      } else if (!this.outcome && !this.useful()) {
+        return;
+      }
+      if (this.due && !this.outcome) this.near();
+      if (!this.outcome && !this.useful()) {
         if (this.nudge()) this.go("nudge");
         else {
           this.arrange();
@@ -636,6 +785,7 @@ export class Rescue {
   }
   private pop(w: Wave) {
     this.popping = w;
+    if (this.level.dragon && this.wave === 0 && !this.quiet(w)) this.events.push({ e: "stir", n: ++this.stirred });
     for (const b of w.bursts) this.events.push({ e: "burst", ...b });
     for (const i of [...w.gone])
       for (const j of around(i)) {
@@ -651,7 +801,8 @@ export class Rescue {
       }
     for (const s of w.shares) {
       this.events.push({ e: "pop", ...s, wave: this.wave });
-      if (!this.outcome) this.act(s.c, s.power);
+      /* in a still level only the player's own match counts, not what falls together after it */
+      if (!this.outcome && !(this.level.still && this.wave)) this.act(s.c, s.power);
     }
     this.go("pop");
   }

@@ -51,11 +51,11 @@ if (lib === undefined) {
         .map((r) => r.slice(3))
         .join("\n"),
     );
-  console.log(failed ? "save-the-king: FAILED" : "save-the-king: 25 levels are right, and the right colour wins them");
+  console.log(failed ? "save-the-king: FAILED" : "save-the-king: 40 levels are right, and the right colour wins them");
   process.exit(failed ? 1 : 0);
 }
 const K = await import(lib),
-  { W, H, N, HZ, BOARDS, levels, chapters, Rescue, playGame, movesOf, groupsOf, CURE, DANGERS } = K;
+  { W, H, N, HZ, BOARDS, levels, chapters, Rescue, playGame, movesOf, groupsOf, CURE, DANGERS, HALF } = K;
 let bad = 0;
 const say = (n, t) => console.log(String(n).padStart(2, "0") + " " + t),
   fail = (n, ...t) => {
@@ -111,10 +111,14 @@ const helped = (g, moves) => {
 };
 /** What he needs: the open step and every danger that counts, or only the dangers that are close to killing him. */
 const wanted = (g) => {
-  const near = DANGERS.filter((d) => g.danger[d] >= 0.6).map((d) => CURE[d]);
-  return near.length
-    ? near
-    : [...DANGERS.filter((d) => g.danger[d] > 0.15).map((d) => CURE[d]), g.level.goals[g.step]?.c];
+  /* some late levels lack a colour on purpose; what stops the danger there is another danger */
+  const here = (c) => g.level.colours.includes(c),
+    near = DANGERS.filter((d) => g.danger[d] >= 0.6)
+      .map((d) => CURE[d])
+      .filter(here);
+  if (near.length) return near;
+  const all = [...DANGERS.filter((d) => g.danger[d] > 0.15).map((d) => CURE[d]), g.level.goals[g.step]?.c].filter(here);
+  return all.length ? all : g.level.colours;
 };
 const same = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
 /** Watches a game tick by tick and checks every step of it. */
@@ -310,15 +314,117 @@ if (+share === 0) {
   for (const l of levels) {
     if ((l.fresh ?? []).length > (l === levels[0] ? 2 : 1)) fail(0, l.id, "explains too much at once");
     (l.fresh ?? []).forEach((f) => told.add(f));
-    for (const d of Object.keys(l.dangers))
-      if (!told.has(CURE[d]) || !l.colours.includes(CURE[d]))
-        fail(0, l.id, d, "was never explained or cannot be stopped");
-    for (const g of l.goals) if (!l.colours.includes(g.c)) fail(0, l.id, "goal without its colour");
+    for (const d of Object.keys(l.dangers)) {
+      if (!told.has(CURE[d])) fail(0, l.id, d, "was never explained");
+      const other = { fire: "drown", frost: "warm", water: "chill" }[d];
+      if (!l.colours.includes(CURE[d]) && !l.ties?.includes(other)) fail(0, l.id, d, "cannot be stopped");
+    }
+    for (const g of l.goals) if (!g.melt && !l.colours.includes(g.c)) fail(0, l.id, "goal without its colour");
+    for (const t of l.ties ?? []) if (!told.has(t)) fail(0, l.id, t, "was never explained");
+    for (const [has, word] of [
+      [l.still, "still"],
+      [l.dragon, "dragon"],
+      [l.chain, "chain"],
+      [l.goals.some((g) => g.big), "big"],
+      [l.goals.some((g) => g.melt), "melt"],
+    ])
+      if (has && !told.has(word)) fail(0, l.id, word, "was never explained");
     if (l.icy && !told.has("ice")) fail(0, l.id, "ice");
     if (l.stony && !told.has("stone")) fail(0, l.id, "stone");
     if (l.dangers.fire && l.dangers.water && !told.has("spill")) fail(0, l.id, "spill");
   }
-  if (levels.length !== 25 || new Set(levels.map((l) => l.id)).size !== 25) fail(0, "levels", levels.length);
+  if (levels.length !== 40 || new Set(levels.map((l) => l.id)).size !== 40) fail(0, "levels", levels.length);
+  if (levels.some((l, i) => !!l.still !== i > 24)) fail(0, "the first 25 levels have a clock, the others do not");
+
+  /* the levels without a clock */
+  const S = (extra, rows = {}) => {
+      const g = new Rescue({ ...L(set(rows), { still: true, ...extra }) });
+      return g;
+    },
+    calm = { fire: { from: 0.4, rate: 0.1 }, water: { from: 0.1, rate: 0.1 } },
+    rest = (g) => {
+      const seen = settle(g);
+      g.tick();
+      return [...seen, ...g.events.splice(0)];
+    },
+    /* on this board b, y, r and g each have one match of three at the top left */
+    three = (c) => ({ 0: { b: "bbgbygy", y: "yygybgb", r: "rrgrygy", g: "ggygbyb" }[c] });
+  {
+    const g = S({ dangers: calm }, three("y")),
+      d = { ...g.danger };
+    for (let i = 0; i < 1200; i++) g.tick();
+    if (g.outcome || g.danger.fire !== d.fire || g.danger.water !== d.water)
+      fail(0, "still: something moved by itself");
+    g.swap(0, 1);
+    rest(g);
+    if (g.danger.fire !== d.fire || g.moves) fail(0, "still: a swap without a match must cost nothing");
+    g.swap(2, 3);
+    rest(g);
+    const by = 1 + K.LATER;
+    if (g.moves !== 1 || !near(g.danger.fire, 0.4 + 0.1 * by) || !near(g.danger.water, 0.1 + 0.1 * by))
+      fail(0, "still: one step for one move", g.danger);
+    if (g.left !== 96) fail(0, "still: only the player's own match counts", g.left);
+  }
+  /* what one move does with every rule, from the danger before it */
+  const after = (extra, c) => {
+    const g = S(extra, three(c)),
+      moved = g.swap(2, 3),
+      ev = rest(g);
+    if (!moved) fail(0, "still: no move", extra);
+    return { g, ev, d: g.danger };
+  };
+  const both = (a, b) => ({ [a[0]]: { from: a[1], rate: 0.1 }, [b[0]]: { from: b[1], rate: 0.1 } });
+  for (const [tie, a, b] of [
+    ["drown", "water", "fire"],
+    ["warm", "fire", "frost"],
+    ["chill", "frost", "water"],
+  ])
+    for (const [from, on] of [
+      [HALF - 0.02, false],
+      [HALF, true],
+    ]) {
+      const t = after({ ties: [tie], dangers: both([a, from], [b, 0.4]) }, "y").d[b],
+        plain = after({ dangers: both([a, from], [b, 0.4]) }, "y").d[b];
+      if (!(plain > 0.45) || (on ? t > 0.401 : t !== plain)) fail(0, "tie", tie, from, t);
+    }
+  {
+    const tub = (w, r) =>
+      after({ ties: ["tub"], dangers: { water: { from: w, rate: 0.05 }, roof: { from: r, rate: 0.05 } } }, "y").g
+        .outcome;
+    if (tub(0.4, 0.4) || tub(0.5, 0.45)?.cause !== "pinned") fail(0, "tub");
+    const melt = (f) =>
+      after({ goals: [{ c: "red", n: 12, melt: true }], dangers: { fire: { from: f, rate: 0.05 } } }, "y").g.left;
+    if (melt(0.4) !== 12 || melt(0.6) !== 9) fail(0, "melt", melt(0.4), melt(0.6));
+    if (after({ goals: [{ c: "red", n: 12, melt: true }], dangers: {} }, "r").g.left !== 12)
+      fail(0, "red pieces must not thaw the block of ice");
+    if (after({ goals: [{ c: "yellow", n: 20, big: true }], dangers: {} }, "y").g.left !== 20)
+      fail(0, "three keys must not move the big lock");
+    const four = S({ goals: [{ c: "yellow", n: 20, big: true }], dangers: {} }, { 0: "yygyybg", 1: "ygyrbgb" });
+    four.swap(2, 9);
+    rest(four);
+    if (four.left > 15) fail(0, "four keys must move the big lock", four.left);
+    const chain = after({ chain: 0.2, dangers: { roof: { from: 0.3, rate: 0 } } }, "y").d.roof;
+    if (!near(chain, 0.5)) fail(0, "chain", chain);
+  }
+  {
+    /* green helps nobody here, blue only while there is a fire */
+    const alone = (from) => ({ dragon: 3, dangers: { fire: { from, rate: 0 } } });
+    if (after(alone(0.5), "g").g.stirred !== 1) fail(0, "the dragon must hear green");
+    if (after(alone(0.5), "b").g.stirred || after(alone(0.5), "y").g.stirred) fail(0, "the dragon must sleep on");
+    if (after(alone(0), "b").g.stirred !== 1) fail(0, "blue without a fire is noise");
+    const g = S(alone(0.5), three("g"));
+    g.stirred = 2;
+    g.swap(2, 3);
+    rest(g);
+    if (g.outcome?.cause !== "dragon") fail(0, "the third time the dragon is awake");
+  }
+  for (const [f, lit] of [
+    [0, 3],
+    [0.3, 5],
+    [0.6, 7],
+    [1, 7],
+  ])
+    if (S({ ties: ["dark"], dangers: { fire: { from: f, rate: 0 } } }).lit !== lit) fail(0, "light", f);
 }
 /* ---------- the same moves give the same game at any frame rate ---------- */
 levels.forEach((l, n) => {
@@ -369,7 +475,7 @@ const games = (l, skill, pace, each, watch) =>
   rate = (g) => g.filter((x) => x.outcome?.won).length / g.length,
   pct = (v) => (Math.round(v * 100) + "%").padStart(5);
 levels.forEach((l, n) => {
-  if (n % of !== +share) return;
+  if (n % of !== +share || l.still) return;
   const at = Math.floor(n / 5),
     each = process.argv[5] === "table" ? 12 : 5;
   const swipes = games(l, "swipes", 1, 4, (i) => (i < 9 ? guard(n, `${l.id} swipes ${i}`) : undefined)),
@@ -411,6 +517,38 @@ levels.forEach((l, n) => {
     if (rate(good.filter((_, i) => i % BOARDS === b)) < 0.5) fail(n, l.id, "first board", b, "is unfair");
   if (n > 0 && rate(swipes) > (at ? 0.25 : 0.5)) fail(n, l.id, "random swipes win too often");
   if (at > 0 && n % 5 > 0 && rate(good) - rate(matches) < 0.2) fail(n, l.id, "the right colour does not matter enough");
+  if (l.stars[0] >= l.stars[1] || stars < 0.2 || stars > 0.9) fail(n, l.id, "stars", stars);
+});
+/* The levels without a clock: looking wins and being quick does not, and one has to understand how the dangers get in each other's way. */
+levels.forEach((l, n) => {
+  if (n % of !== +share || !l.still) return;
+  const each = process.argv[5] === "table" ? 12 : 8,
+    swipes = games(l, "swipes", 0.3, 4, (i) => (i < 6 ? guard(n, `${l.id} swipes ${i}`) : undefined)),
+    matches = games(l, "matches", 1.5, each, (i) => (i < 6 ? guard(n, `${l.id} matches ${i}`) : undefined)),
+    door = games(l, "door", 1.5, each),
+    naive = games(l, "naive", 1.5, each),
+    good = games(l, "colours", 5, each, (i) => (i < 6 ? guard(n, `${l.id} colours ${i}`) : undefined)),
+    master = games(l, "master", 1.2, 1, (i) => guard(n, `${l.id} master ${i}`)),
+    count = good
+      .filter((g) => g.outcome?.won)
+      .map((g) => g.moves)
+      .sort((a, b) => a - b),
+    stars = good.filter((g) => g.outcome?.won && g.stars === 3).length / good.length,
+    tied = l.ties?.some((t) => t !== "dark");
+  if (n === 25)
+    say(24.5, "without a clock".padEnd(24) + "swipe match  door | naive | right colour | sees all | moves | 3 stars");
+  say(
+    n,
+    l.id.padEnd(24) +
+      [swipes, matches, door].map((g) => pct(rate(g))).join(" ") +
+      ` | ${pct(rate(naive))} |        ${pct(rate(good))} |    ${pct(rate(master))} | ${String(count[count.length >> 1]).padStart(5)} | ${pct(stars)}`,
+  );
+  if ([...swipes, ...matches, ...door, ...naive, ...good, ...master].some((g) => !g.outcome))
+    fail(n, l.id, "never ends");
+  if (rate(master) < 1) fail(n, l.id, "a player who sees everything must win every first board");
+  if (rate(good) < 0.7) fail(n, l.id, "the sensible player wins too seldom");
+  if (rate(swipes) > 0.5 || rate(matches) > 0.5 || rate(door) > 0.6) fail(n, l.id, "wins without looking");
+  if (tied && rate(good) - rate(naive) < 0.1) fail(n, l.id, "nobody has to understand the rule");
   if (l.stars[0] >= l.stars[1] || stars < 0.2 || stars > 0.9) fail(n, l.id, "stars", stars);
 });
 process.exit(bad ? 1 : 0);

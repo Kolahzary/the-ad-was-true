@@ -3,17 +3,21 @@ import {
   CURE,
   DANGERS,
   H,
+  HALF,
   HZ,
   N,
   Rescue,
   W,
+  come,
   movesOf,
   type Cause,
   type Colour,
   type Danger,
   type Level,
   type Move,
+  type Now,
   type Phase,
+  type Tie,
 } from "./rules";
 import { BOARDS, chapters, levels } from "./levels";
 import { advice } from "./players";
@@ -25,10 +29,13 @@ import {
   at,
   clamp,
   crown,
+  dragon,
   drop,
+  eye,
   figure,
   flames,
   hand,
+  iceKey,
   king,
   oval,
   padlock,
@@ -39,6 +46,7 @@ import {
   rr,
   spikes,
   spot,
+  tub,
   wall,
   type Mood,
 } from "./art";
@@ -104,7 +112,30 @@ let bits: Bit[] = [],
   words: { s: string; x: number; y: number; c: string; t: number }[] = [];
 const store = () => keep("saveking", JSON.stringify(save));
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const worst = () => Math.max(0, ...DANGERS.map((d) => game.danger[d] ?? 0));
+const worst = () =>
+  Math.max(
+    has("tub") ? game.danger.water! + game.danger.roof! : 0,
+    ...DANGERS.map((d) => (d === "fire" && fireHelps() ? Math.max(0, game.danger[d]! - 0.2) : (game.danger[d] ?? 0))),
+  );
+/** Does this level have that rule? */
+const has = (t: Tie) => !!level.ties?.includes(t);
+/** A danger past the half, where it starts to work on another one. */
+const past = (d: Danger) => (game.danger[d] ?? 0) >= HALF;
+/** The fire warms him or thaws the key: then he has no reason to be afraid of it yet. */
+const fireHelps = () => game.danger.fire !== undefined && (has("warm") || has("dark") || !!game.goal?.melt);
+/** What the next move will add to each danger, whatever it is, for the light end of the bars. */
+let coming: Partial<Record<Danger, number>> = {};
+const foresee = () => {
+  const s: Now = {
+    danger: { ...game.danger },
+    away: { ...game.away },
+    step: game.step,
+    left: game.left,
+    moves: game.moves + 1,
+  };
+  come(level, s, () => {});
+  for (const d of DANGERS) if (s.danger[d] !== undefined) coming[d] = s.danger[d]! - game.danger[d]!;
+};
 
 /* ---------- sound ---------- */
 /* a sneaking tune that speeds up when he is close to the end */
@@ -176,6 +207,23 @@ const SOUND: Record<string, () => void> = {
     tone(880, 0.09, "square", 0.05, 880);
     tone(660, 0.09, "square", 0.05, 660, 0.11);
   },
+  near: () => {
+    hiss(0.07, 0.16, 700, 1.5, 420);
+    tone(150, 0.09, "sine", 0.16, 110);
+  },
+  tight: () => {
+    tone(140, 0.1, "square", 0.07, 120);
+    hiss(0.05, 0.3, 2600, 5);
+  },
+  stir: () => {
+    tone(92, 0.5, "sawtooth", 0.12, 58);
+    hiss(0.45, 0.2, 260, 0.8, 120);
+  },
+  roar: () => {
+    tone(110, 0.9, "sawtooth", 0.2, 46);
+    hiss(0.9, 0.5, 700, 0.6, 180);
+  },
+  melt: () => run([91, 86], 0.09, 0.14, 0.12, "sine"),
   win: () => run([67, 72, 76, 79, 76, 79, 84], 0.09, 0.26, 0.26),
   lose: () => run([62, 60, 57, 53], 0.16, 0.28, 0.24),
 };
@@ -205,7 +253,7 @@ const size = () => {
     w = innerWidth,
     top = px("--sat") + 56,
     h = innerHeight - top - 8 - px("--sab"),
-    sh = 40;
+    sh = level.still ? 78 : 40;
   if (w > h * 1.25) {
     const c = Math.floor(Math.min((h - 12) / H, (w * 0.5 - 24) / W, 92)),
       bw = c * W,
@@ -244,12 +292,16 @@ const roofY = (d: number) => {
     top = Math.min(16, head - 30);
   return top + (head - top) * d - 14 * kk * 0.8;
 };
-const waterY = (d: number) => ground + 4 - d * (tall() * 0.93 + 4),
+/** In the tub he floats: water and ceiling meet exactly when his crown touches the spikes. */
+const headroom = () => ground - tall() - 2 - Math.min(16, ground - tall() - 32);
+const waterY = (d: number) => ground + 4 - d * (has("tub") ? headroom() : tall() * 0.93 + 4),
   fireX = (d: number) => 16 + d * (KX - 34);
 /** With a flood the fire floats on planks, so it is never under water. */
-const fireY = () => (game.danger.water === undefined ? ground : Math.min(ground, waterY(shown.water ?? 0) + 2));
+const fireY = () =>
+  game.danger.water === undefined || has("drown") ? ground : Math.min(ground, waterY(shown.water ?? 0) + 2);
 /** Where a colour goes to work in the scene. */
 const target = (c: Colour, goal: boolean): P => {
+  if (goal && game.level.chain) return inScene(DOOR, ground - 40 * kk);
   if (goal) return c === "green" ? inScene((GAP[0] + GAP[1]) / 2, ground) : inScene(DOOR, ground - 40 * kk);
   if (c === "blue")
     return game.danger.fire !== undefined
@@ -410,14 +462,57 @@ const happen = () => {
   for (const e of ev) {
     if (e.e === "swap" || e.e === "no" || e.e === "nudge" || e.e === "mix" || e.e === "thud") {
       play(e.e);
-      if (e.e === "thud") shake = 1;
+      if (e.e === "thud") shake = level.still ? (level.chain ? 0.8 : 0.35) : 1;
       if (e.e === "mix" && mode === "play") tip("No useful match left, so the board got mixed.", 3);
+    } else if (e.e === "near") {
+      play("near");
+      if (mode === "play" && worst() > 0.75) play("alarm");
+      const now = ties();
+      for (const [k, [on, off, d]] of Object.entries(TURNS))
+        if (now[k] !== tied[k] && now[k] !== undefined && (now[k] || off))
+          say(
+            now[k] ? on : off,
+            d === "fire" ? inScene(70, ground - 60 * kk) : inScene(KX - 40, ground - 74 * kk),
+            "#fff",
+          );
+      tied = now;
+    } else if (e.e === "tight") {
+      play("tight");
+      say("Too few!", inScene(DOOR, ground - 74 * kk), "#ffb3a1");
+      if (mode === "play") tip("Three keys don't move this lock. Four in a row do, and barrels too.", 4);
+    } else if (e.e === "melt") {
+      play("melt");
+      const p = inScene(iceX(), ground - 20 * iceK());
+      burst(p.x, p.y, 6, [C.ice, "#fff"], 90, 420, 3, 0.5);
+    } else if (e.e === "stir") {
+      const n = level.dragon!;
+      play(e.n >= n ? "roar" : "stir");
+      if (e.n >= n) flare = 1;
+      say(
+        e.n >= n ? "ROAR!" : e.n === n - 1 ? "Hrrm?!" : "Hm?",
+        inScene(dragonX() - 10, ground - 66 * dragonK()),
+        "#b9ffe9",
+      );
+      if (mode === "play" && e.n < n)
+        tip(
+          e.n === n - 1 ? "Once more, and the dragon is awake." : "Nobody needed that colour. The dragon heard it.",
+          4,
+        );
+    } else if (e.e === "pop" && level.still && e.wave > 0) {
+      /* what falls together by itself does nothing here, and must not look as if it did */
+      for (const i of e.cells) {
+        const p = cellAt(i);
+        burst(p.x, p.y, 3, ["#cfc4e6", "#8d7fb0"], 80, 300, 2.6, 0.35);
+      }
+      hiss(0.05, 0.1, 900, 2, 600);
     } else if (e.e === "pop") {
       const bad =
-          (e.c === "red" && game.danger.fire !== undefined) || (e.c === "blue" && game.danger.water !== undefined),
+          (e.c === "red" && game.danger.fire !== undefined && !(level.still && fireHelps())) ||
+          (e.c === "blue" && game.danger.water !== undefined),
         cures = DANGERS.some((d) => CURE[d] === e.c && game.danger[d] !== undefined),
-        stepC = game.goal?.c === e.c,
+        stepC = game.goal?.c === e.c && !game.goal.melt,
         goal = stepC || (game.step > 0 && game.left === (game.goal?.n ?? 0) && level.goals[game.step - 1].c === e.c);
+      if (goal && level.chain && e.c === "yellow") say("Clank!", inScene(DOOR, ground - 60 * kk), "#d7d2e6");
       e.cells.forEach((i, n) => {
         const p = cellAt(i);
         burst(p.x, p.y, 5, [PIECE[e.c].fill, PIECE[e.c].light, "#fff"], 130, 300, 3.2, 0.4);
@@ -479,10 +574,11 @@ const happen = () => {
       say({ fire: "Fire is out!", water: "Dry feet!", frost: "Warm again!", roof: "All the way up!" }[e.d], p, "#fff");
     } else if (e.e === "goal") {
       play("goal");
-      const c = level.goals[e.step - 1].c;
-      say(GOALWORD[c], inScene(DOOR, ground - 74 * kk), C.goldL);
+      const { c, melt } = level.goals[e.step - 1];
+      say(melt ? "The key is free!" : GOALWORD[c], inScene(DOOR, ground - 74 * kk), C.goldL);
     } else if (e.e === "end") {
       endT = 0;
+      if (!e.won) $("tip").textContent = "";
       play(e.won ? "win" : "lose");
       shake = e.won ? 0 : 1.2;
       if (e.won)
@@ -493,6 +589,23 @@ const happen = () => {
     }
   }
 };
+/** What is past the half now, and what to call out when that changes. */
+const TURNS: Record<string, [string, string, Danger]> = {
+  drown: ["Psssh!", "", "fire"],
+  warm: ["Ah, warm!", "Brrr!", "frost"],
+  chill: ["The leak is frozen!", "It leaks again!", "water"],
+};
+const ties = (): Record<string, boolean | undefined> => ({
+  drown: has("drown") ? past("water") : undefined,
+  warm: has("warm") ? past("fire") : undefined,
+  chill: has("chill") ? past("frost") : undefined,
+});
+let tied: Record<string, boolean | undefined> = {};
+/** The dragon and the block of ice fit between him and the door or the fire, also where he is drawn large. */
+const dragonK = () => Math.min(kk * 0.92, 1.35),
+  dragonX = () => KX + 21 * kk + 38 * dragonK(),
+  iceK = () => Math.min(kk * 0.85, 1.4),
+  iceX = () => KX - 30 * kk - 3 - 18 * iceK();
 const tip = (t: string, sec = 4) => {
   $("tip").textContent = t;
   tipT = sec;
@@ -505,12 +618,12 @@ const scene = (dt: number) => {
     time = pen.time,
     o = game.outcome,
     d = (k: Danger) => shown[k] ?? 0,
-    has = (k: Danger) => game.danger[k] !== undefined,
+    on = (k: Danger) => game.danger[k] !== undefined,
     h = tall(),
     lost = o && !o.won ? o.cause! : null,
     won = !!o?.won;
   for (const k of DANGERS)
-    if (has(k)) {
+    if (on(k)) {
       const to = won
         ? Math.min(game.danger[k]!, 0.5)
         : lost === k && k === "roof"
@@ -574,7 +687,7 @@ const scene = (dt: number) => {
     bump = 1 + Math.max(0, Math.sin(time * 4)) * 0.03;
   if (now) {
     const part = 1 - game.left / now.n;
-    if (now.c === "yellow") {
+    if (now.c === "yellow" || now.melt) {
       for (const s of [-1, 1])
         for (const [w, c] of [
           [7, C.ink],
@@ -589,7 +702,27 @@ const scene = (dt: number) => {
           g.stroke();
         }
       g.setLineDash([]);
-      padlock(dx, dy + dh * 0.46, 1.1 * kk * bump, part > 0.6 ? (part - 0.6) * 1.4 : 0);
+      if (now.big) {
+        rr(dx - dw / 2 - 7, dy + dh * 0.44, dw + 14, dh * 0.2, 4);
+        paint(C.steelD, 2.5);
+      }
+      if (level.chain) {
+        const top = roofY(d("roof"));
+        for (const [w, c] of [
+          [7, C.ink],
+          [3.5, C.steelD],
+        ] as [number, string][]) {
+          g.strokeStyle = c;
+          g.lineWidth = w;
+          g.setLineDash([7, 5]);
+          g.beginPath();
+          g.moveTo(dx, Math.min(top, dy));
+          g.lineTo(dx, dy + dh * 0.42);
+          g.stroke();
+        }
+        g.setLineDash([]);
+      }
+      padlock(dx, dy + dh * 0.46, (now.big ? 1.75 : 1.1) * kk * bump, part > 0.6 && !now.melt ? (part - 0.6) * 1.4 : 0);
     } else if (now.c === "blue")
       flames(
         [0, 1, 2, 3, 4].map((i) => ({
@@ -638,12 +771,13 @@ const scene = (dt: number) => {
       g.restore();
     }
   }
-  /* the leak */
+  /* the leak: plugged for a while, or frozen */
   const wy = waterY(d("water")),
-    dry = game.plugged > 0;
-  if (has("water")) {
+    icy = has("chill") && past("frost"),
+    dry = game.plugged > 0 || !!game.away.water;
+  if (on("water")) {
     const py = V * 0.42;
-    if (!dry && !won) {
+    if (!dry && !icy && !won) {
       const sway = Math.sin(time * 9) * 2;
       g.fillStyle = "rgba(90,190,255,.9)";
       g.beginPath();
@@ -657,13 +791,26 @@ const scene = (dt: number) => {
     paint("#7d8aa8", 2.5);
     rr(20, py - 17, 10, 34, 3);
     paint(C.steelD, 2.5);
-    if (dry) {
+    if (icy) {
+      poly([
+        [28, py - 15],
+        [44, py - 9],
+        [42, py + 4],
+        [39, py + 30],
+        [35, py + 12],
+        [31, py + 22],
+        [27, py + 14],
+      ]);
+      paint(C.ice, 2.2);
+      g.fillStyle = "#fff";
+      g.fillRect(32, py - 8, 3, 12);
+    } else if (dry) {
       at(33, py, 0.75, () => piece(0, 0, 1, "green"));
       const t = (time * 1.2) % 1;
       drop(38, py + 18 + t * 40, 1.2);
     }
   }
-  if (has("fire")) {
+  if (on("fire")) {
     const v = d("fire"),
       front = fireX(v),
       size = (26 + v * 58 + flare * 26) * kk * 0.8,
@@ -676,7 +823,7 @@ const scene = (dt: number) => {
       g.fillRect(-10, 0, 420, V);
     }
     const n = 3 + Math.floor(v * 6);
-    if (fy < ground - 3)
+    if (fy < ground - 3 && !has("drown"))
       for (let x = -14; x < Math.max(60, front); x += 46) {
         rr(x, fy - 1, 44, 9, 3);
         paint(C.wood);
@@ -714,33 +861,84 @@ const scene = (dt: number) => {
       }
     }
   }
+  /* the key in its block of ice, until the fire has thawed it */
+  const iced = level.goals.findIndex((q) => q.melt);
+  if (iced >= game.step && !won) {
+    const part = game.step === iced ? 1 - game.left / level.goals[iced].n : 0;
+    const ix = iceX(),
+      ik = iceK();
+    iceKey(ix, ground, ik, part);
+    if (game.step === iced && past("fire")) {
+      const t = (time * 1.4) % 1;
+      drop(ix - 12 * ik, ground - 20 * ik + t * 18 * ik, 1.1 * ik);
+      drop(ix + 10 * ik, ground - 26 * ik + ((t + 0.5) % 1) * 24 * ik, 1.1 * ik);
+    }
+  }
+  /* he is glad about the fire: warm air goes over to him */
+  if (has("warm") && past("fire") && !o) {
+    g.strokeStyle = "rgba(255,196,92,.85)";
+    g.lineWidth = 3.5;
+    for (let i = 0; i < 3; i++) {
+      const x = fireX(d("fire")) + 10 + ((i * 18 + time * 22) % 54),
+        y = ground - (22 + i * 17) * kk;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + 5, y - 6, x + 10, y);
+      g.quadraticCurveTo(x + 15, y + 6, x + 20, y);
+      g.stroke();
+    }
+  }
+  if (level.dragon) {
+    const awake = lost === "dragon";
+    if (awake)
+      flames(
+        [0, 1, 2, 3].map((i) => ({
+          x: KX - 26 * kk + i * 17 * kk,
+          y: ground,
+          h: (46 + spot(i, 6) * 22) * kk,
+          seed: i,
+        })),
+      );
+    dragon(
+      dragonX(),
+      on("water") ? Math.min(ground, wy + 12) : ground,
+      dragonK(),
+      awake ? 3 : Math.min(2, game.stirred + 2 - Math.min(2, level.dragon - 1)),
+    );
+  }
   /* the king */
-  const top = Math.max(0, ...DANGERS.map((k) => (has(k) ? d(k) : 0))),
+  const tubbed = has("tub"),
+    calm = level.still && fireHelps(),
+    top = Math.max(
+      tubbed ? d("water") + d("roof") : 0,
+      ...DANGERS.map((k) => (on(k) ? (k === "fire" && calm ? Math.max(0, d(k) - 0.2) : d(k)) : 0)),
+    ),
     away = won ? clamp((endT - 0.45) / 1.1, 0, 1) : 0,
     out1 = away >= 1;
   let mood: Mood = won ? "happy" : top > 0.45 ? "scared" : "",
     kx = KX + (dx - KX) * away,
-    ky = ground;
-  if (has("roof") && lost === "roof") {
+    ky = tubbed ? Math.min(ground, wy) + (ground - Math.min(ground, wy)) * Math.min(1, away * 2) : ground;
+  if (on("roof") && lost === "roof" && !tubbed) {
     g.save();
     g.translate(kx, ground);
     g.scale(1.5, 0.24);
     king(0, 0, kk, { mood: "ko", bare: true });
     g.restore();
-  } else if (lost === "water") {
+  } else if (lost === "water" && !tubbed) {
     ky = waterY(shown.water!) + h * 0.42 + Math.sin(time * 2) * 4;
     king(kx, ky, kk, { mood: "ko", tilt: 1.35 + Math.sin(time * 1.6) * 0.08, bare: true });
     crown(kx + 58, waterY(shown.water!) - 2 + Math.sin(time * 2.4) * 3, kk * 0.9);
   } else if (!out1)
     king(kx, ky, kk * (1 - away * 0.12), {
-      mood: lost ? (lost === "fire" ? "scared" : "ko") : mood,
+      mood: lost ? (lost === "fire" || lost === "dragon" ? "scared" : "ko") : mood,
       walk: away > 0,
-      look: !won && has("fire") && d("fire") > 0.4 ? -1 : 0,
-      soot: lost === "fire",
+      look: !won && on("fire") && d("fire") > 0.4 ? -1 : 0,
+      soot: lost === "fire" || lost === "dragon",
       cold: d("frost"),
-      shake: lost || still ? 0 : has("frost") && d("frost") > 0.5 ? 0.9 : 0,
+      shake: lost || still ? 0 : on("frost") && d("frost") > 0.5 ? 0.9 : 0,
     });
-  if (lost === "fire" && Math.random() < dt * 14) {
+  if (tubbed && away < 0.1 && !out1) tub(kx, ky + 3, kk);
+  if ((lost === "fire" || lost === "dragon") && Math.random() < dt * 14) {
     const p = inScene(kx + (Math.random() - 0.5) * 30, ground - h);
     bits.push({ x: p.x, y: p.y, vx: 0, vy: -50, g: -20, r: 9, c: "rgba(70,60,80,.55)", t: 0, life: 1.2, shape: 0 });
   }
@@ -752,16 +950,16 @@ const scene = (dt: number) => {
       g.globalAlpha = 1;
     }
   /* ice climbs up around him, snow blows in */
-  if (has("frost") && !out1) {
+  if (on("frost") && !out1) {
     const v = d("frost"),
       ih = v * (h + 6),
       iw = 27 * kk;
     if (v > 0.03 && !won) {
       g.fillStyle = `rgba(185,236,255,${0.42 + v * 0.16})`;
-      const jag: number[][] = [[kx - iw - 4, ground]];
+      const jag: number[][] = [[kx - iw - 4, ky]];
       for (let i = 0; i <= 6; i++)
-        jag.push([kx - iw + (iw * 2 * i) / 6, ground - ih + (i % 2 ? 7 : -3) * Math.min(1, v * 3)]);
-      jag.push([kx + iw + 4, ground]);
+        jag.push([kx - iw + (iw * 2 * i) / 6, ky - ih + (i % 2 ? 7 : -3) * Math.min(1, v * 3)]);
+      jag.push([kx + iw + 4, ky]);
       poly(jag);
       g.fill();
       g.strokeStyle = "#fff";
@@ -769,8 +967,8 @@ const scene = (dt: number) => {
       g.stroke();
       g.lineWidth = 3;
       g.beginPath();
-      g.moveTo(kx - iw * 0.7, ground - ih * 0.3);
-      g.lineTo(kx - iw * 0.4, ground - ih * 0.62);
+      g.moveTo(kx - iw * 0.7, ky - ih * 0.3);
+      g.lineTo(kx - iw * 0.4, ky - ih * 0.62);
       g.stroke();
     }
     g.strokeStyle = "rgba(255,255,255,.9)";
@@ -794,7 +992,7 @@ const scene = (dt: number) => {
     g.fillStyle = `rgba(160,220,255,${v * 0.22})`;
     g.fillRect(0, 0, 400, V);
   }
-  if (has("water") && d("water") > 0.005) {
+  if (on("water") && d("water") > 0.005) {
     const wave = (off: number, a: number) => {
       g.beginPath();
       g.moveTo(0, V);
@@ -822,9 +1020,9 @@ const scene = (dt: number) => {
         );
       }
   }
-  if (has("roof")) {
+  if (on("roof")) {
     const ry = roofY(d("roof")),
-      warn = !o && !still && game.thudIn < 0.8 * HZ ? Math.sin(time * 60) * 1.5 : 0;
+      warn = !o && !still && !level.still && game.thudIn < 0.8 * HZ ? Math.sin(time * 60) * 1.5 : 0;
     const sz = 15 * kk * 0.8;
     wall(g, -10, -20, 420, ry + 20 + warn, ["#7c7690", "#4f4960", "#958fa8"], 1);
     g.strokeStyle = C.ink;
@@ -848,7 +1046,16 @@ const scene = (dt: number) => {
         g.stroke();
       }
     g.setLineDash([]);
-    if (lost === "roof") crown(kx + 34 * kk, ground - 4, kk * 0.9);
+    if (lost === "roof" && !tubbed) crown(kx + 34 * kk, ground - 4, kk * 0.9);
+  }
+  /* the further away from the fire, the darker */
+  if (has("dark") && !won) {
+    const v = clamp(d("fire") / 0.6, 0, 1),
+      gl = g.createLinearGradient(0, 0, 400, 0);
+    gl.addColorStop(0, `rgba(14,6,32,${0.25 * (1 - v)})`);
+    gl.addColorStop(1, `rgba(14,6,32,${0.35 + 0.42 * (1 - v)})`);
+    g.fillStyle = gl;
+    g.fillRect(0, 0, 400, V);
   }
   /* red edges when it gets close */
   const near = o ? 0 : clamp((top - 0.6) / 0.4, 0, 1);
@@ -866,6 +1073,10 @@ const scene = (dt: number) => {
 };
 /** Below the scene: how far each danger is and which piece stops it, and at the end what is left to do. */
 const needs = () => {
+  if (level.still) {
+    plan();
+    return;
+  }
   const g = pen.g,
     ks = DANGERS.filter((k) => game.danger[k] !== undefined),
     small = strip.w / (ks.length + 1) < 74,
@@ -921,7 +1132,153 @@ const needs = () => {
     g.globalAlpha = 1;
   });
 };
+const BAR: Record<Danger, string> = { fire: "#ff7a1c", water: "#2aa5f7", frost: "#9fe6ff", roof: "#b9b4c6" };
+/** The same for the levels without a clock, in two rows: the bars also show what the next move brings, and the half if it matters. */
+const plan = () => {
+  const g = pen.g,
+    x0 = strip.x,
+    h = (strip.h - 5) / 2,
+    list: Danger[][] = has("tub")
+      ? [["water", "roof"], ...DANGERS.filter((k) => k !== "water" && k !== "roof").map((k) => [k])]
+      : DANGERS.map((k) => [k]),
+    all = list.filter((q) => q.every((k) => game.danger[k] !== undefined)),
+    parts = all.reduce((a, q) => a + (q.length > 1 ? 1.7 : 1), 0),
+    unit = (strip.w - (all.length - 1) * 6) / parts;
+  if (game.phase === "idle" && !game.outcome) foresee();
+  let x = x0;
+  const y = strip.y,
+    blink = still || Math.sin(pen.time * 10) > 0;
+  for (const q of all) {
+    const w = unit * (q.length > 1 ? 1.7 : 1),
+      two = q.length > 1,
+      v = q.map((k) => shown[k]!),
+      helps = q[0] === "fire" && fireHelps(),
+      sum = v[0] + (v[1] ?? 0),
+      hot = sum > (helps ? 0.8 : 0.65) && !game.outcome;
+    rr(x, y, w, h, 11);
+    g.fillStyle = hot && blink ? "#d3122f" : "#2a1845";
+    g.fill();
+    const cured = (k: Danger) => level.colours.includes(CURE[k]);
+    const sign = (k: Danger, px: number) => {
+      g.globalAlpha = cured(k) ? 1 : 0.3;
+      piece(px, y + h / 2, 0.62, CURE[k]);
+      g.globalAlpha = 1;
+      if (!cured(k)) {
+        g.strokeStyle = "#ff8f8f";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(px - 10, y + h / 2 + 10);
+        g.lineTo(px + 10, y + h / 2 - 10);
+        g.stroke();
+      }
+    };
+    sign(q[0], x + 16);
+    if (two) sign(q[1], x + w - 16);
+    const bx = x + 32,
+      bw = w - (two ? 64 : 40),
+      by = y + h / 2 - 8;
+    g.save();
+    rr(bx, by, bw, 16, 8);
+    g.fillStyle = "#120a22";
+    g.fill();
+    g.clip();
+    q.forEach((k, i) => {
+      const a = v[i],
+        more = game.outcome ? 0 : (coming[k] ?? 0),
+        fill = (from: number, to: number, c: string) => {
+          g.fillStyle = c;
+          g.fillRect(i ? bx + bw * (1 - to) : bx + bw * from, by, bw * (to - from), 16);
+        };
+      fill(0, a, BAR[k]);
+      if (more > 0) {
+        fill(a, Math.min(1, a + more), BAR[k]);
+        g.globalAlpha = 0.62;
+        fill(a, Math.min(1, a + more), "#fff");
+        g.globalAlpha = 1;
+      } else if (more < 0) {
+        g.globalAlpha = 0.6;
+        fill(Math.max(0, a + more), a, "#120a22");
+        g.globalAlpha = 1;
+      }
+    });
+    g.restore();
+    g.strokeStyle = "rgba(255,255,255,.55)";
+    g.lineWidth = 1.5;
+    rr(bx, by, bw, 16, 8);
+    g.stroke();
+    /* the half, where one danger starts to work on another */
+    const marks =
+      (q[0] === "fire" && (has("warm") || level.goals.some((p, i) => p.melt && i >= game.step))) ||
+      (q[0] === "water" && has("drown")) ||
+      (q[0] === "frost" && has("chill"));
+    if (marks) {
+      const mx = bx + bw * HALF;
+      g.strokeStyle = C.ink;
+      g.lineWidth = 6;
+      for (const [w1, c] of [
+        [6, C.ink],
+        [2.6, past(q[0]) ? C.gold : "#fff"],
+      ] as [number, string][]) {
+        g.strokeStyle = c;
+        g.lineWidth = w1;
+        g.beginPath();
+        g.moveTo(mx, by - 4);
+        g.lineTo(mx, by + 20);
+        g.stroke();
+      }
+    }
+    x += w + 6;
+  }
+  /* the way out, step by step, and how the dragon sleeps */
+  const y2 = y + h + 5,
+    eyes = level.dragon ? 30 + level.dragon * 22 : 0,
+    gw = strip.w - (eyes ? eyes + 6 : 0);
+  rr(x0, y2, gw, h, 11);
+  g.fillStyle = "#fff6df";
+  g.fill();
+  if (!game.goal) figure("Run!", x0 + gw / 2, y2 + h / 2 + 8, 20, C.gold);
+  else {
+    let gx = x0 + 19;
+    level.goals.slice(game.step).forEach((q, i) => {
+      g.globalAlpha = i ? 0.6 : 1;
+      if (i) {
+        poly([
+          [gx - 8, y2 + h / 2 - 6],
+          [gx, y2 + h / 2],
+          [gx - 8, y2 + h / 2 + 6],
+        ]);
+        g.fillStyle = C.ink;
+        g.fill();
+        gx += 16;
+      }
+      if (q.melt) iceKey(gx, y2 + h / 2 + 13, 0.6);
+      else piece(gx, y2 + h / 2, i ? 0.55 : 0.74, q.c);
+      g.fillStyle = C.ink;
+      g.font = `400 ${i ? 17 : 21}px "Luckiest Guy","Arial Black",sans-serif`;
+      g.textAlign = "left";
+      g.textBaseline = "alphabetic";
+      const t = String(Math.max(0, Math.ceil(i ? q.n : game.left)));
+      g.fillText(t, gx + 18, y2 + h / 2 + (i ? 6 : 8));
+      gx += 18 + g.measureText(t).width;
+      if (q.big) {
+        g.font = `800 15px "Baloo 2",system-ui,sans-serif`;
+        g.fillText("4 or more at once", gx + 12, y2 + h / 2 + 5);
+      }
+      gx += 20;
+      g.globalAlpha = 1;
+    });
+  }
+  if (eyes) {
+    const ex = x0 + gw + 6;
+    rr(ex, y2, eyes, h, 11);
+    g.fillStyle = game.stirred >= level.dragon! - 1 && blink ? "#d3122f" : "#27a596";
+    g.fill();
+    for (let i = 0; i < level.dragon!; i++) eye(ex + 26 + i * 22, y2 + h / 2, 1, i < game.stirred);
+  }
+};
 const bounce = (k: number) => (k < 0.72 ? (k / 0.72) ** 2 : 1 - Math.sin(((k - 0.72) / 0.28) * Math.PI) * 0.045);
+/** Columns of the board that the fire lights up. */
+let seen = W;
 const board = () => {
   const g = pen.g,
     ph: Phase = game.phase,
@@ -935,7 +1292,7 @@ const board = () => {
   g.rect(bd.x - 4, bd.y - 4, c * W + 8, c * H + 8);
   g.clip();
   /* no planning while the clock stands still */
-  if (mode !== "pause")
+  if (mode !== "pause" || level.still)
     game.cells.forEach((p, i) => {
       let { x, y } = cellAt(i),
         s = 1,
@@ -966,6 +1323,15 @@ const board = () => {
       }
       if (s > 0.02) piece(x, y, u * 0.94 * s, p.c, p.kind, p.ice, turn);
     });
+  if (has("dark")) {
+    seen += ((game.outcome ? W : game.lit) - seen) * 0.14;
+    const x = bd.x + seen * c,
+      gl = g.createLinearGradient(x - 6, 0, x + 6, 0);
+    gl.addColorStop(0, "rgba(16,8,34,0)");
+    gl.addColorStop(1, "#100822");
+    g.fillStyle = gl;
+    if (seen < W - 0.05) g.fillRect(x - 6, bd.y - 4, bd.x + W * c + 10 - x, c * H + 8);
+  }
   g.restore();
   if (ring && ph === "idle" && mode !== "pause") {
     const z = 1 + Math.sin(pen.time * 8) * 1.5;
@@ -1089,6 +1455,101 @@ const NEW: Record<string, [Icon, string]> = {
     () => piece(32, 32, 1.2, null, "stone"),
     "Every thud drops a stone on the board. It can't be moved. Match next to it to break it.",
   ],
+  still: [
+    () => {
+      rr(8, 24, 48, 16, 8);
+      paint("#120a22");
+      rr(9, 25, 22, 14, 6);
+      pen.g.fillStyle = BAR.fire;
+      pen.g.fill();
+      pen.g.fillRect(29, 25, 13, 14);
+      pen.g.globalAlpha = 0.62;
+      pen.g.fillStyle = "#fff";
+      pen.g.fillRect(29, 25, 13, 14);
+      pen.g.globalAlpha = 1;
+    },
+    "No clock here. With each of your moves everything comes one step closer: the pale end of the bar. Only your own match counts, not what falls together after it.",
+  ],
+  dragon: [
+    () => dragon(33, 52, 0.72, 0),
+    "A dragon sleeps by the door. Match a colour that nobody needs now, and it stirs. The third time it is awake.",
+  ],
+  big: [
+    () => padlock(32, 30, 2, 0),
+    "A big old lock. Three keys don't move it. Four or more at once do, and so does a yellow barrel or the jester.",
+  ],
+  chain: [
+    () => {
+      spikes(12, 4, 60, 11);
+      pen.g.strokeStyle = C.steelD;
+      pen.g.lineWidth = 4;
+      pen.g.setLineDash([6, 4]);
+      pen.g.beginPath();
+      pen.g.moveTo(32, 0);
+      pen.g.lineTo(32, 36);
+      pen.g.stroke();
+      pen.g.setLineDash([]);
+      padlock(32, 42, 1.3);
+    },
+    "The lock hangs on the chain of the ceiling. Every match of keys lets the ceiling down a notch, a big one no more than a small one.",
+  ],
+  drown: [
+    () => {
+      flames([{ x: 32, y: 48, h: 34, seed: 1 }]);
+      pen.g.fillStyle = "rgba(42,165,247,.8)";
+      pen.g.fillRect(0, 38, 64, 26);
+    },
+    "There is no blue here. But when the water is past the white line, it puts out the fire. He can stand in it up to his beard.",
+  ],
+  warm: [
+    () => {
+      flames([{ x: 18, y: 58, h: 40, seed: 1 }]);
+      king(44, 60, 0.75, { mood: "" });
+    },
+    "There is no red here. But a fire past the white line warms him. Too close is still too close.",
+  ],
+  chill: [
+    () => {
+      rr(-4, 18, 34, 22, 4);
+      paint("#7d8aa8", 2.5);
+      poly([
+        [28, 16],
+        [46, 22],
+        [42, 34],
+        [38, 56],
+        [33, 42],
+        [28, 48],
+      ]);
+      paint(C.ice, 2.2);
+    },
+    "There is no green here. But while the frost is past the white line, the leak is frozen. Warm him up, and it leaks again.",
+  ],
+  tub: [
+    () => {
+      spikes(4, 2, 62, 12);
+      king(32, 58, 0.62, { mood: "" });
+      tub(32, 59, 0.62);
+    },
+    "He has found a tub, so he floats. Water lifts him, the ceiling comes down, and in between there has to be room for a king.",
+  ],
+  dark: [
+    () => {
+      flames([{ x: 14, y: 56, h: 42, seed: 1 }]);
+      const gl = pen.g.createLinearGradient(20, 0, 50, 0);
+      gl.addColorStop(0, "rgba(16,8,34,0)");
+      gl.addColorStop(1, "#100822");
+      pen.g.fillStyle = gl;
+      pen.g.fillRect(0, 0, 64, 64);
+    },
+    "The fire is the only light down here. The smaller it is, the less of the board you see.",
+  ],
+  melt: [
+    () => {
+      iceKey(40, 56, 1.1);
+      flames([{ x: 12, y: 58, h: 34, seed: 1 }]);
+    },
+    "The key is in a block of ice. No match gets it out, only the fire: while that is past the white line, every move thaws it a bit.",
+  ],
   five: [
     () => {
       (["blue", "yellow", "red", "green", "purple"] as Colour[]).forEach((c, i) =>
@@ -1124,6 +1585,9 @@ const reset = (l: Level, n: number) => {
   lastSecond = -1;
   $("tip").textContent = "";
   tipT = 0;
+  coming = {};
+  tied = ties();
+  seen = game.lit;
 };
 const firstMove = () => {
   if (level === levels[0] && !save.done[level.id])
@@ -1169,13 +1633,14 @@ const again = () => {
   if (mode === "play" || mode === "over" || mode === "pause") go(level.id);
 };
 const hud = () => {
-  const s = Math.floor(game.seconds);
+  const s = level.still ? game.moves : Math.floor(game.seconds);
   if (s === lastSecond) return;
   lastSecond = s;
-  $("time").textContent = clock(s);
+  $("time").textContent = level.still ? moves(s) : clock(s);
   $("now").innerHTML = starRow(Math.max(1, game.stars - (hinted ? 1 : 0)));
-  if (mode === "play" && worst() > 0.75) play("alarm");
+  if (mode === "play" && !level.still && worst() > 0.75) play("alarm");
 };
+const moves = (n: number) => `${n} ${n === 1 ? "move" : "moves"}`;
 const list = levelList(
   chaptersOf(chapters),
   Object.fromEntries(levels.map((l) => [l.id, l])),
@@ -1191,13 +1656,37 @@ const menu = () => {
   $("tip").textContent = "";
   show("menu", true);
   list.paint();
+  const [old, late] = [levels.filter((l) => !l.still), levels.filter((l) => l.still)];
+  if (old.every((l) => save.done[l.id]) && !late.some((l) => save.done[l.id]))
+    $("total").insertAdjacentHTML("beforeend", "<br />Three more cellars: fifteen new levels, and no clock!");
 };
 const LOST: Record<Cause, [string, string]> = {
   fire: ["Well done, the king", "The fire reached him. Blue puts it out."],
   water: ["In over his head", "The water rose over his crown. Green plugs the leak."],
   frost: ["Frozen solid", "The frost closed over him. Red warms him up."],
   roof: ["A very flat king", "The ceiling came all the way down. Purple pushes it up."],
+  dragon: [
+    "Good morning, dragon",
+    "Three times you matched a colour that nobody needed. While a bar is empty, its colour is only noise.",
+  ],
+  pinned: [
+    "No room for a crown",
+    "The water lifted him into the spikes. Green lets it drain, purple pushes the ceiling up, and both make room.",
+  ],
 };
+/** Why it was lost where the usual colour isn't there. */
+const why = (c: Cause) =>
+  c === "fire" && has("drown") && !level.colours.includes("blue")
+    ? "The fire reached him, and there is no blue here. Water past the white line puts it out."
+    : c === "frost" && has("warm")
+      ? "The frost closed over him, and there is no red here. A fire past the white line warms him."
+      : c === "water" && has("chill")
+        ? "The water rose over his crown. The leak is only frozen while the frost is past the white line."
+        : c === "pinned" && !level.colours.includes("green")
+          ? "The water lifted him into the spikes. The leak is only frozen while the frost is past the white line, and purple pushes the ceiling up."
+          : c === "roof" && level.chain
+            ? "Every match of keys let the ceiling down. Purple pushes it up, and four keys at once pull no harder than three."
+            : LOST[c][1];
 const over = () => {
   const o = game.outcome!,
     c = $("card");
@@ -1208,20 +1697,21 @@ const over = () => {
       next = levels[levels.indexOf(level) + 1];
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     store();
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You finished the ad" : "The king is free"}</h2><p>Out in ${clock(game.seconds)}. ${game.stars === 3 ? "That is quick enough for three stars." : `Three stars take ${clock(level.stars[0])}.`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You finished the ad" : "The king is free"}</h2><p>${level.still ? `Out in ${moves(game.moves)}. ${game.stars === 3 ? "That is few enough for three stars." : `Three stars take ${level.stars[0]}.`}` : `Out in ${clock(game.seconds)}. ${game.stars === 3 ? "That is quick enough for three stars." : `Three stars take ${clock(level.stars[0])}.`}`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);
   } else {
-    const [t, why] = LOST[o.cause!],
-      own =
-        o.cause === "fire" && harm >= 6
+    const t = LOST[o.cause!][0],
+      own = level.still
+        ? ""
+        : o.cause === "fire" && harm >= 6
           ? " You also matched red, and red feeds the fire."
           : o.cause === "water" && harm >= 9
             ? " All that blue made the flood rise faster."
             : "",
       left = game.goal
-        ? ` ${{ yellow: "The lock", blue: "The burning door", green: "The bridge", red: "The frozen door", purple: "The gate" }[game.goal.c]} still needed ${Math.ceil(game.left)}.`
+        ? ` ${game.goal.melt ? "The block of ice" : { yellow: "The lock", blue: "The burning door", green: "The bridge", red: "The frozen door", purple: "The gate" }[game.goal.c]} still needed ${Math.ceil(game.left)}.`
         : "";
-    c.innerHTML = `<h2>${t}</h2><p>${why}${own}${left}</p><button class="go" id="ag">Try again</button><div class="two"><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<h2>${t}</h2><p>${why(o.cause!)}${own}${left}</p><button class="go" id="ag">Try again</button><div class="two"><button id="lv">Levels</button></div>`;
   }
   $("ag").onclick = again;
   $("lv").onclick = menu;

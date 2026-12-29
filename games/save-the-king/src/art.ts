@@ -583,6 +583,169 @@ export const drop = (x: number, y: number, k: number) => {
   g.fill();
 };
 
+/** An eye as the dragon has it: shut, or open and looking left. */
+export const eye = (x: number, y: number, k: number, open: boolean) =>
+  at(x, y, k, () => {
+    const g = pen.g;
+    if (open) {
+      oval(0, 0, 7, 6, "#ffe14d");
+      oval(-1.5, 0, 1.7, 4.6, C.ink, false);
+    } else {
+      g.strokeStyle = C.ink;
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.arc(0, -2.5, 6, 0.25, Math.PI - 0.25);
+      g.stroke();
+    }
+  });
+/** The dragon by the door, about 80 wide, head to the left. stirred: 0 fast asleep, 1 one eye, 2 both eyes, 3 awake. */
+export const dragon = (x: number, y: number, k: number, stirred: number) =>
+  at(x, y, k, () => {
+    const g = pen.g,
+      skin = "#27a596",
+      dark = "#17766c",
+      belly = "#d7f2c4",
+      breath = Math.sin(pen.time * (stirred ? 3.4 : 1.7)) * (stirred > 2 ? 0 : 1.4),
+      up = [0, 1, 9, 30][Math.min(3, stirred)];
+    /* the back with its plates, then the body and the folded wing */
+    for (let i = 0; i < 6; i++) {
+      const a = -2.7 + i * 0.42,
+        px = 10 + Math.cos(a) * 27,
+        py = -12 + Math.sin(a) * (17 + breath);
+      poly([
+        [px - 5, py + 4],
+        [px + Math.cos(a) * 9, py + Math.sin(a) * 9],
+        [px + 5, py + 4],
+      ]);
+      paint("#ff9d3c", 2);
+    }
+    oval(10, -12, 28, 14 + breath, skin);
+    g.beginPath();
+    g.moveTo(2, -20 - breath);
+    g.quadraticCurveTo(22, -40 - breath, 36, -16);
+    g.quadraticCurveTo(28, -18, 24, -10);
+    g.quadraticCurveTo(18, -17, 13, -9);
+    g.quadraticCurveTo(9, -17, 2, -20 - breath);
+    g.closePath();
+    paint(dark, 2.2);
+    /* the tail comes round to the front */
+    for (const [w, c] of [
+      [11, C.ink],
+      [7, skin],
+    ] as [number, string][]) {
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(36, -8);
+      g.quadraticCurveTo(44, -1, 24, -4);
+      g.lineTo(4, -4);
+      g.stroke();
+    }
+    poly([
+      [8, -10],
+      [-5, -4],
+      [8, 1],
+    ]);
+    paint("#ff9d3c", 2);
+    /* neck and head: they come up as he wakes */
+    if (up > 2)
+      for (const [w, c] of [
+        [17, C.ink],
+        [12.5, skin],
+      ] as [number, string][]) {
+        g.strokeStyle = c;
+        g.lineWidth = w;
+        g.beginPath();
+        g.moveTo(-6, -11);
+        g.quadraticCurveTo(-12, -14 - up * 0.6, -18, -12 - up);
+        g.stroke();
+      }
+    g.translate(-20, -9 - up + breath * 0.3);
+    for (const q of [2, 9]) {
+      poly([
+        [q - 3, -7],
+        [q + 4, -17],
+        [q + 4, -6],
+      ]);
+      paint(belly, 2);
+    }
+    if (stirred > 2) {
+      poly([
+        [-4, 4],
+        [-19, 10],
+        [-6, 12],
+        [8, 8],
+      ]);
+      paint(belly, 2);
+    }
+    rr(-20, -9, 33, 17, 8);
+    paint(skin, 2.2);
+    oval(-15, -4, 1.6, 1.6, C.ink, false);
+    if (stirred > 1) eye(-7, -5, 0.62, true);
+    eye(3, -4, 0.8, stirred > 0);
+    if (stirred < 2)
+      for (let i = 0; i < 3; i++) {
+        const t = (pen.time * 0.35 + i / 3) % 1;
+        g.globalAlpha = Math.min(1, (1 - t) * 2);
+        figure("z", -14 - t * 8 + Math.sin(t * 9) * 3, -14 - t * 30, 9 + t * 8, "#fff");
+        g.globalAlpha = 1;
+      }
+  });
+/** The front of the tub he sits in; the king is drawn before it. The water he floats on is at y. */
+export const tub = (x: number, y: number, k: number) =>
+  at(x, y, k, () => {
+    const g = pen.g;
+    g.beginPath();
+    g.moveTo(-27, -19);
+    g.quadraticCurveTo(-24, 5, -14, 6);
+    g.lineTo(14, 6);
+    g.quadraticCurveTo(24, 5, 27, -19);
+    g.closePath();
+    paint(C.wood, 2.4);
+    g.save();
+    g.clip();
+    g.strokeStyle = C.woodD;
+    g.lineWidth = 1.8;
+    g.beginPath();
+    for (const q of [-16, -5, 5, 16]) {
+      g.moveTo(q * 1.1, -20);
+      g.lineTo(q * 0.8, 8);
+    }
+    g.stroke();
+    g.fillStyle = C.steelD;
+    g.fillRect(-30, -12, 60, 3.6);
+    g.fillRect(-30, -2, 60, 3.6);
+    g.restore();
+    rr(-30, -23, 60, 6, 3);
+    paint("#c98d50", 2.2);
+  });
+/** The key in its block of ice, foot at (x, y). part: how much has thawed. */
+export const iceKey = (x: number, y: number, k: number, part = 0) =>
+  at(x, y, k, () => {
+    const g = pen.g,
+      h = 40 - part * 16,
+      w = 17 - part * 4;
+    at(0, -17, 0.62, () => shapes.yellow());
+    poly([
+      [-w - 2, 0],
+      [-w + 1, -h * 0.55],
+      [-w * 0.55, -h],
+      [w * 0.5, -h - 2],
+      [w, -h * 0.5],
+      [w + 2, 0],
+    ]);
+    g.fillStyle = "rgba(170,228,255,.62)";
+    g.fill();
+    g.strokeStyle = "#fff";
+    g.lineWidth = 2.6;
+    g.stroke();
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(-w * 0.6, -h * 0.35);
+    g.lineTo(-w * 0.2, -h * 0.75);
+    g.stroke();
+  });
+
 const HAND = new Path2D(
   "M24 6q7-3 9 5l5 20q6-4 9 2 6-4 9 3 6-2 8 5l3 14q2 13-11 17l-9 2q-9 1-15-7L18 49q-3-7 5-7l6 3L20 14q-1-6 4-8z",
 );
