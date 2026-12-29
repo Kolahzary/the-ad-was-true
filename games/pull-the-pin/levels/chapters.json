@@ -1,0 +1,20 @@
+[
+  {
+    "id": "7",
+    "title": "Look again",
+    "blurb": "You know all of this. Now it does something else.",
+    "levels": ["tub", "twice", "under-water", "fire-first", "three-ways"]
+  },
+  {
+    "id": "8",
+    "title": "Comings and goings",
+    "blurb": "Who stands where, and what opens when he leaves.",
+    "levels": ["step", "barricade", "lid", "hole", "lure"]
+  },
+  {
+    "id": "9",
+    "title": "The big machines",
+    "blurb": "One pull, and a lot happens. Look before it does.",
+    "levels": ["shield", "floor", "open-shut", "domino", "finale"]
+  }
+]

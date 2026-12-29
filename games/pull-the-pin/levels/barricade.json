@@ -1,0 +1,98 @@
+{
+  "id": "barricade",
+  "name": "In his way",
+  "hint": "The rope lets both of them out. Put something in his way.",
+  "parPins": 2,
+  "winWhen": "heroReachesGoal",
+  "walls": [
+    {
+      "x": 278,
+      "y": 150,
+      "w": 14,
+      "h": 130
+    },
+    {
+      "x": 320,
+      "y": 150,
+      "w": 14,
+      "h": 130
+    },
+    {
+      "x": 96,
+      "y": 230,
+      "w": 14,
+      "h": 60
+    },
+    {
+      "x": 150,
+      "y": 230,
+      "w": 14,
+      "h": 60
+    }
+  ],
+  "pins": [
+    {
+      "id": "a1",
+      "x": 150,
+      "y": 82,
+      "w": 40,
+      "side": "right",
+      "angle": 90,
+      "group": "a"
+    },
+    {
+      "id": "a2",
+      "x": 230,
+      "y": 82,
+      "w": 40,
+      "side": "right",
+      "angle": 90,
+      "group": "a"
+    },
+    {
+      "id": "p1",
+      "x": 292,
+      "y": 220,
+      "w": 28,
+      "side": "right"
+    },
+    {
+      "id": "p2",
+      "x": 110,
+      "y": 230,
+      "w": 40,
+      "side": "left"
+    }
+  ],
+  "bombs": [
+    {
+      "x": 306,
+      "y": 246
+    }
+  ],
+  "boulders": [
+    {
+      "x": 130,
+      "y": 262
+    }
+  ],
+  "actors": {
+    "hero": {
+      "x": 210,
+      "y": 84
+    },
+    "goal": {
+      "x": 38,
+      "y": 68,
+      "w": 42,
+      "h": 56
+    },
+    "foes": [
+      {
+        "x": 345,
+        "y": 84
+      }
+    ]
+  },
+  "solution": ["p1", "a1"]
+}

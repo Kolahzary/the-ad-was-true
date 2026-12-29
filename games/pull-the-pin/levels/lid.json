@@ -1,0 +1,120 @@
+{
+  "id": "lid",
+  "name": "The open lid",
+  "hint": "Whoever stands on the plate holds the lid open.",
+  "parPins": 2,
+  "winWhen": "treasureReachesHero",
+  "walls": [
+    {
+      "x": 122,
+      "y": 68,
+      "w": 14,
+      "h": 330
+    },
+    {
+      "x": 76,
+      "y": 260,
+      "w": 6,
+      "h": 70
+    },
+    {
+      "x": 236,
+      "y": 194,
+      "w": 14,
+      "h": 204
+    }
+  ],
+  "doors": [
+    {
+      "id": "d",
+      "x": 136,
+      "y": 180,
+      "w": 100,
+      "h": 14,
+      "slide": "right"
+    }
+  ],
+  "plates": [
+    {
+      "id": "a",
+      "x": 72,
+      "y": 68,
+      "w": 46,
+      "opens": ["d"]
+    }
+  ],
+  "pins": [
+    {
+      "id": "p1",
+      "x": 38,
+      "y": 260,
+      "w": 38,
+      "side": "left"
+    },
+    {
+      "id": "a1",
+      "x": 136,
+      "y": 300,
+      "w": 100,
+      "side": "right",
+      "group": "a"
+    },
+    {
+      "id": "a2",
+      "x": 242,
+      "y": 82,
+      "w": 40,
+      "side": "right",
+      "angle": 90,
+      "group": "a"
+    },
+    {
+      "id": "p2",
+      "x": 82,
+      "y": 260,
+      "w": 40,
+      "side": "right"
+    }
+  ],
+  "pools": [
+    {
+      "liquid": "water",
+      "x": 40,
+      "y": 274,
+      "w": 34,
+      "h": 60,
+      "count": 28
+    },
+    {
+      "liquid": "lava",
+      "x": 138,
+      "y": 314,
+      "w": 96,
+      "h": 40,
+      "count": 40
+    }
+  ],
+  "boulders": [
+    {
+      "x": 102,
+      "y": 292
+    }
+  ],
+  "actors": {
+    "hero": {
+      "x": 190,
+      "y": 84
+    },
+    "treasure": {
+      "x": 335,
+      "y": 79
+    },
+    "foes": [
+      {
+        "x": 92,
+        "y": 84
+      }
+    ]
+  },
+  "solution": ["p1", "a1"]
+}

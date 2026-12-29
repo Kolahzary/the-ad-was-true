@@ -14,7 +14,7 @@ Small browser games that really play like the misleading mobile game ads.
 | | Game | What you do |
 | --- | --- | --- |
 | <img src="site/pictures/army-and-gates.jpg" width="150" alt=""> | [Army and gates](games/army-and-gates) | Slide a squad through number gates, beat the boss |
-| <img src="site/pictures/pull-the-pin.jpg" width="150" alt=""> | [Pull the pin](games/pull-the-pin) | Pull pins in the right order: water, lava, goblins, 30 levels |
+| <img src="site/pictures/pull-the-pin.jpg" width="150" alt=""> | [Pull the pin](games/pull-the-pin) | Pull pins in the right order: water, lava, goblins, 45 levels |
 | <img src="site/pictures/number-tower.jpg" width="150" alt=""> | [Number tower](games/number-tower) | Beat smaller numbers to grow, 32 towers and a new one every day |
 | <img src="site/pictures/hold-the-path.jpg" width="150" alt=""> | [Hold the path](games/hold-the-path) | Run around the battle, collect coins, pay for buildings, push the orcs back, 5 islands |
 | <img src="site/pictures/save-the-dog.jpg" width="150" alt=""> | [Save the dog](games/save-the-dog) | Draw a line that falls and keeps the bees off him, 155 levels and a new page every day |
@@ -122,7 +122,7 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
 
 ## Tries people send
 
-For now only in Pull the pin: after a win, and after losing a level three times, the card has "Send us this try". It shows all that would be
+For now only in Pull the pin: after a win, and after losing a level three times, the card has "Send us this try" (not yet in the last three chapters: see [tries](tries)). It shows all that would be
 sent, and nothing leaves before the player taps Send. In the app that happens on a page in the browser, since the games there can't go online.
 The tries go to a small Cloudflare Worker, see [tries](tries): what it keeps, how to put it online, and the list with a password.
 

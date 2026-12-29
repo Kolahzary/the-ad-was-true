@@ -1,0 +1,62 @@
+{
+  "tub": {
+    "win": 0.333333,
+    "detail": "2 of 6 pull orders win"
+  },
+  "twice": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "under-water": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "fire-first": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "three-ways": {
+    "win": 0.083333,
+    "detail": "1 of 20 pull orders win"
+  },
+  "step": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "barricade": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "lid": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "hole": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "lure": {
+    "win": 0.041667,
+    "detail": "1 of 21 pull orders win"
+  },
+  "shield": {
+    "win": 0.083333,
+    "detail": "2 of 24 pull orders win"
+  },
+  "floor": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "open-shut": {
+    "win": 0.083333,
+    "detail": "2 of 18 pull orders win"
+  },
+  "domino": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "finale": {
+    "win": 0.041667,
+    "detail": "1 of 21 pull orders win"
+  }
+}

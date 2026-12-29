@@ -1,0 +1,102 @@
+{
+  "id": "shield",
+  "name": "Behind the shield",
+  "hint": "A pin stops a blast. Think who should stand behind one.",
+  "parPins": 3,
+  "winWhen": "treasureReachesHero",
+  "walls": [
+    {
+      "x": 174,
+      "y": 176,
+      "w": 14,
+      "h": 160
+    },
+    {
+      "x": 212,
+      "y": 176,
+      "w": 14,
+      "h": 160
+    }
+  ],
+  "grates": [
+    {
+      "x": 120,
+      "y": 68,
+      "w": 180,
+      "h": 12
+    }
+  ],
+  "pins": [
+    {
+      "id": "p1",
+      "x": 148,
+      "y": 82,
+      "w": 40,
+      "side": "right",
+      "angle": 90
+    },
+    {
+      "id": "p2",
+      "x": 188,
+      "y": 190,
+      "w": 24,
+      "side": "left"
+    },
+    {
+      "id": "p3",
+      "x": 212,
+      "y": 82,
+      "w": 40,
+      "side": "right",
+      "angle": 90
+    },
+    {
+      "id": "p4",
+      "x": 188,
+      "y": 270,
+      "w": 24,
+      "side": "right"
+    }
+  ],
+  "pools": [
+    {
+      "liquid": "lava",
+      "x": 190,
+      "y": 204,
+      "w": 20,
+      "h": 30,
+      "count": 6
+    },
+    {
+      "liquid": "water",
+      "x": 190,
+      "y": 284,
+      "w": 20,
+      "h": 40,
+      "count": 12
+    }
+  ],
+  "bombs": [
+    {
+      "x": 200,
+      "y": 80
+    }
+  ],
+  "actors": {
+    "hero": {
+      "x": 143,
+      "y": 84
+    },
+    "treasure": {
+      "x": 335,
+      "y": 79
+    },
+    "foes": [
+      {
+        "x": 257,
+        "y": 84
+      }
+    ]
+  },
+  "solution": ["p3", "p2", "p1"]
+}

@@ -36,7 +36,8 @@ While `address.txt` is empty the game has no button, and `pnpm browser` fails to
 
 ## Later
 
-- **After new or changed levels:** `pnpm build`, then `deploy` again. Until then the Worker refuses tries at levels it doesn't know.
+- **After new or changed levels:** `pnpm build`, then `deploy` again. Until then the Worker refuses tries at levels it doesn't know,
+  and the game doesn't offer to send them: `chapters.txt` says how many chapters the Worker online knows. Raise it after the `deploy`.
 - **To take the button away:** empty `address.txt` and publish the website. To stop taking tries at once: `wrangler delete`.
 - **To delete tries:** `wrangler d1 execute tries --remote --command "DELETE FROM tries WHERE day = '2027-01-31'"`.
 - **To try it here:** `d1 execute tries --local --file table.sql`, then `dev --var LIST_PASSWORD:test`, and build the game with

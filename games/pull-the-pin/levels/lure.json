@@ -1,0 +1,120 @@
+{
+  "id": "lure",
+  "name": "He shuts it himself",
+  "hint": "He holds the door open as long as he stands there.",
+  "parPins": 3,
+  "winWhen": "treasureReachesHero",
+  "walls": [
+    {
+      "x": 214,
+      "y": 230,
+      "w": 14,
+      "h": 60
+    },
+    {
+      "x": 268,
+      "y": 230,
+      "w": 14,
+      "h": 60
+    },
+    {
+      "x": 90,
+      "y": 250,
+      "w": 14,
+      "h": 60
+    }
+  ],
+  "grates": [
+    {
+      "x": 196,
+      "y": 68,
+      "w": 74,
+      "h": 12
+    }
+  ],
+  "doors": [
+    {
+      "id": "d",
+      "x": 150,
+      "y": 68,
+      "w": 14,
+      "h": 60,
+      "slide": "up"
+    }
+  ],
+  "plates": [
+    {
+      "id": "a",
+      "x": 276,
+      "y": 68,
+      "w": 28,
+      "opens": ["d"]
+    }
+  ],
+  "pins": [
+    {
+      "id": "p1",
+      "x": 84,
+      "y": 82,
+      "w": 40,
+      "side": "right",
+      "angle": 90
+    },
+    {
+      "id": "p2",
+      "x": 228,
+      "y": 230,
+      "w": 40,
+      "side": "left"
+    },
+    {
+      "id": "p3",
+      "x": 282,
+      "y": 230,
+      "w": 82,
+      "side": "right"
+    },
+    {
+      "id": "p4",
+      "x": 38,
+      "y": 250,
+      "w": 52,
+      "side": "left"
+    }
+  ],
+  "pools": [
+    {
+      "liquid": "water",
+      "x": 230,
+      "y": 244,
+      "w": 36,
+      "h": 40,
+      "count": 24
+    },
+    {
+      "liquid": "lava",
+      "x": 40,
+      "y": 264,
+      "w": 48,
+      "h": 30,
+      "count": 14
+    }
+  ],
+  "actors": {
+    "hero": {
+      "x": 62,
+      "y": 84
+    },
+    "treasure": {
+      "x": 298,
+      "y": 255
+    },
+    "foes": [
+      {
+        "x": 290,
+        "y": 84
+      }
+    ]
+  },
+  "solution": ["p1", "p2", "p3"]
+}

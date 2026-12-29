@@ -1,5 +1,6 @@
 // Every level: the stored solution wins in par, random orders win about as often as claimed, and a try sent as a link plays out the same.
 import { build } from "esbuild";
+import { createHash } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { availableParallelism } from "node:os";
@@ -36,7 +37,7 @@ const { PinSim, playOut, moves, follow, linkOf, readTry, stepOf } = await import
   `./node_modules/.cache/sim-${process.pid}.mjs`
 );
 rmSync(`node_modules/.cache/sim-${process.pid}.mjs`);
-const { levels, odds, rules } = JSON.parse(readFileSync("src/levels.gen.json", "utf8"));
+const { chapters, levels, odds, rules, marks } = JSON.parse(readFileSync("src/levels.gen.json", "utf8"));
 // node test.mjs            all levels, odds recounted where there are at most 4 pulls
 // node test.mjs 0 4        the first of 4 shares, to run several at once
 // node test.mjs the-works  one level by name, odds always recounted
@@ -55,7 +56,20 @@ const player = (id, pins) => {
     sim.frame();
   }
   const o = sim.outcome;
-  return o && { sim, t: { level: id, pulls, end: stepOf(sim), stars: o.won ? o.stars : 0, tries: 4, hints: 1, rules } };
+  return (
+    o && {
+      sim,
+      t: {
+        level: id,
+        pulls,
+        end: stepOf(sim),
+        stars: o.won ? o.stars : 0,
+        tries: 4,
+        hints: 1,
+        rules: marks[id] ?? rules,
+      },
+    }
+  );
 };
 /** The same try, read from its link and watched. */
 const sameAgain = (id, pins) => {
@@ -68,6 +82,13 @@ const sameAgain = (id, pins) => {
   return stepOf(sim) === t.end && JSON.stringify(sim.outcome) === JSON.stringify(made.sim.outcome);
 };
 if (!name && !(only[0] > 0)) {
+  /* people have stars at the first 30 levels, and have sent tries at them: same levels, same order, same rules */
+  const all = chapters.flatMap((c) => c.levels),
+    order = createHash("sha256").update(all.slice(0, 30).join()).digest("hex").slice(0, 12);
+  if (rules !== "87eff58" || order !== "c8c829c2eda4")
+    (bad++, console.log("BAD  the first 30 levels or the rules are not what they were:", rules, order));
+  if (new Set(all).size !== all.length || all.length !== Object.keys(levels).length || all.some((id) => !odds[id]))
+    (bad++, console.log("BAD  a level is missing in a chapter, or there twice, or has no odds"));
   /* anybody can write a link: only a try that is possible is played */
   const id = Object.keys(levels).find((q) => levels[q].pins.length > 1),
     { t } = player(id, levels[id].solution),
@@ -95,23 +116,34 @@ for (const [id, level] of Object.entries(levels)) {
   if (only.length && i++ % only[1] !== only[0]) continue;
   const o = playOut(level, level.solution).outcome,
     slow = playOut(level, level.solution, 120, 1.5).outcome;
-  // exact odds again: walk every pull order, each next pin equally likely
+  /* exact odds again: every order, each next pin equally likely. Where an order ends early, all that begin the same end there too */
   let p = 0,
     n = 0;
-  const all = moves(level);
-  const walk = (done, chance) => {
-    if (done.length) {
-      const r = playOut(level, done);
-      if (r.pulled < done.length || r.outcome?.won || done.length === all.length) {
-        n++;
-        if (r.outcome?.won) p += chance;
-        return;
-      }
-    }
-    const left = all.filter((m) => !done.includes(m));
-    for (const m of left) walk([...done, m], chance / left.length);
+  const all = moves(level),
+    ended = new Set();
+  const end = (way, won) => {
+    ended.add(way.join());
+    n++;
+    if (won) p += way.reduce((chance, _, k) => chance / (all.length - k), 1);
   };
-  if (name || all.length <= 4) walk([], 1);
+  const walk = (done) => {
+    const over = () => done.some((_, k) => ended.has(done.slice(0, k + 1).join()));
+    if (over()) return;
+    if (done.length < all.length) return all.filter((m) => !done.includes(m)).forEach((m) => walk([...done, m]));
+    const sim = new PinSim(level),
+      at = [];
+    sim.replay(done);
+    while (!sim.finished && sim.elapsed < 120) {
+      sim.frame();
+      if (sim.pulled.length > at.length) at.push(sim.elapsed);
+    }
+    /* after 8 seconds the next pin goes even if things still move: without it, this beginning may win */
+    for (let k = 1; k < at.length; k++)
+      if (at[k] - at[k - 1] > 7.9 && !over() && playOut(level, done.slice(0, k)).outcome?.won)
+        end(done.slice(0, k), true);
+    if (!over()) end(done.slice(0, at.length), sim.outcome?.won);
+  };
+  if (name || all.length <= 4) walk([]);
   else p = null;
   /* the solution, then what is left, so that it always ends */
   const again = sameAgain(id, [...new Set([...level.solution, ...moves(level)])]);

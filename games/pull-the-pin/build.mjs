@@ -6,27 +6,39 @@ import { readFileSync as read, readdirSync, writeFileSync as write } from "node:
 process.chdir(import.meta.dirname);
 const V = "../../vendor/actual-gameplay",
   json = (f) => JSON.parse(read(f, "utf8"));
-const levels = Object.fromEntries(
-  readdirSync(`${V}/levels`)
-    .filter((f) => f !== "chapters.json")
-    .map((f) => [f.slice(0, -5), json(`${V}/levels/${f}`)]),
-);
+/* the first six chapters are Actual Gameplay's, the rest are ours */
+const from = (dir) =>
+  Object.fromEntries(
+    readdirSync(dir)
+      .filter((f) => !["chapters.json", "odds.json"].includes(f))
+      .map((f) => [f.slice(0, -5), json(`${dir}/${f}`)]),
+  );
+const theirs = from(`${V}/levels`),
+  ours = from("levels");
 /* changes with everything that decides how a level ends: a try somebody sent says which rules it was made with */
-const rules = createHash("sha256")
-  .update(JSON.stringify(levels))
-  .update(json("node_modules/planck/package.json").version);
-for (const f of readdirSync(`${V}/sim`, { recursive: true }).sort())
-  if (/^(clock|sk|pinpull.*)\.ts$/.test(f)) rules.update(read(`${V}/sim/${f}`));
+const markOf = (what) => {
+  const mark = createHash("sha256")
+    .update(JSON.stringify(what))
+    .update(json("node_modules/planck/package.json").version);
+  for (const f of readdirSync(`${V}/sim`, { recursive: true }).sort())
+    if (/^(clock|sk|pinpull.*)\.ts$/.test(f)) mark.update(read(`${V}/sim/${f}`));
+  return mark.digest("hex").slice(0, 7);
+};
 /* where the Worker of tries/ runs. Without an address the game has no button to send a try */
 const sendTo = process.env.TRIES_AT ?? read("../../tries/address.txt", "utf8").trim();
+/* that Worker only takes tries at levels it was put online with: this many chapters */
+const sends = +read("../../tries/chapters.txt", "utf8");
 write(
   "src/levels.gen.json",
   JSON.stringify({
-    chapters: json(`${V}/levels/chapters.json`),
-    levels,
-    odds: json(`${V}/odds.json`),
-    rules: rules.digest("hex").slice(0, 7),
+    chapters: [...json(`${V}/levels/chapters.json`), ...json("levels/chapters.json")],
+    levels: { ...theirs, ...ours },
+    odds: { ...json(`${V}/odds.json`), ...json("levels/odds.json") },
+    /* one mark for all the levels that are not ours, and one for each of ours: a new level leaves the others as they are */
+    rules: markOf(theirs),
+    marks: Object.fromEntries(Object.entries(ours).map(([id, level]) => [id, markOf(level)])),
     sendTo,
+    sends,
   }),
 );
 const out = await build({

@@ -39,13 +39,18 @@ import {
 import { follow, packed, readTry, stepOf, wordsOf, type Try } from "./try";
 import data from "./levels.gen.json";
 
-const { chapters, levels, odds, rules, sendTo } = data as unknown as {
+const { chapters, levels, odds, rules, marks, sendTo, sends } = data as unknown as {
   chapters: Chapter[];
   levels: Record<string, PinLevel>;
   odds: Record<string, { win: number; detail: string }>;
+  /** The mark for the rules a try is made with, see build.mjs: of the first six chapters, and of each later level. */
   rules: string;
+  marks: Record<string, string>;
   sendTo: string;
+  /** From the first chapter on, how many can be sent. */
+  sends: number;
 };
+const rulesOf = (id: string) => marks[id] ?? rules;
 const ORDER = chapters.flatMap((c) => c.levels);
 const C = {
   night: "#141a3c",
@@ -896,7 +901,19 @@ const draw = (dt: number) => {
       b.h > b.w ? g.fillRect(b.x + 1, b.y + b.h * t, b.w - 2, 5) : g.fillRect(b.x + b.w * t, b.y + 1, 5, b.h - 2);
   }
   for (const c of sim.cracked) if (!c.gone) crackedWall(c);
-  for (const p of sim.plates) {
+  /* a plate can stand on a pin: without the pin there is no plate */
+  const plates = sim.plates.filter(
+    ({ spec }) =>
+      !sim.pins.some(
+        (p) =>
+          p.pulled &&
+          !p.spec.angle &&
+          p.spec.y + PIN_THICKNESS === spec.y &&
+          p.spec.x <= spec.x &&
+          p.spec.x + p.spec.w >= spec.x + spec.w,
+      ),
+  );
+  for (const p of plates) {
     const x = p.spec.x,
       y = Y(p.spec.y),
       h = p.pressed ? 3 : 8;
@@ -912,6 +929,7 @@ const draw = (dt: number) => {
   for (const d of sim.doors)
     if (!d.latched)
       for (const p of d.plates) {
+        if (!plates.includes(p)) continue;
         g.strokeStyle = p.pressed ? "#59d98c" : "rgba(255,255,255,.55)";
         g.beginPath();
         g.moveTo(p.spec.x + p.spec.w / 2, Y(p.spec.y + 8));
@@ -1212,7 +1230,8 @@ const over = () => {
 const STUCK = 3,
   SEND = `<button class="send" id="send">Send us this try</button>`,
   /** A try that is sent, or can't be, has no button. */
-  sendable = () => (sendTo && sent !== pulls ? SEND : "");
+  sendable = () =>
+    sendTo && sent !== pulls && chapters.slice(0, sends).some((c) => c.levels.includes(level.id)) ? SEND : "";
 let sent: Try["pulls"] | null = null;
 /** Shows all that would be sent. Nothing leaves before the player taps Send. */
 const send = () => {
@@ -1225,7 +1244,7 @@ const send = () => {
       stars: o.won ? o.stars : 0,
       tries: tried.n,
       hints: hinted,
-      rules,
+      rules: rulesOf(id),
     },
     words = wordsOf(t, level, `${label(id)} ${level.name}`, o.won ? "" : why(o.reason));
   /* the app's pages can't go online: there the browser opens a page that sends it */
@@ -1291,7 +1310,7 @@ const watched = (t: Try) => {
     same = !!o && (o.won ? o.stars : 0) === t.stars;
   mode = "over";
   $("card").innerHTML =
-    `<h2>${!o ? "Nothing more happens" : o.won ? "Got there" : why(o.reason)}</h2><p>${t.tries === 1 ? "On the first try" : `After ${t.tries} tries`}, ${t.hints ? "with" : "without"} hints.${same ? "" : ` For them it ended differently: they ${t.stars ? `got there with ${t.stars} of 3 stars` : "did not get there"}.${t.rules === rules ? "" : " The game has changed since."}`}</p><button class="go" id="me">Play it yourself</button><div class="two"><button id="ag">Watch again</button><button id="lv">Levels</button></div>`;
+    `<h2>${!o ? "Nothing more happens" : o.won ? "Got there" : why(o.reason)}</h2><p>${t.tries === 1 ? "On the first try" : `After ${t.tries} tries`}, ${t.hints ? "with" : "without"} hints.${same ? "" : ` For them it ended differently: they ${t.stars ? `got there with ${t.stars} of 3 stars` : "did not get there"}.${t.rules === rulesOf(t.level) ? "" : " The game has changed since."}`}</p><button class="go" id="me">Play it yourself</button><div class="two"><button id="ag">Watch again</button><button id="lv">Levels</button></div>`;
   $("me").onclick = () => go(t.level);
   $("ag").onclick = () => watch(t);
   $("lv").onclick = menu;

@@ -1,0 +1,80 @@
+{
+  "id": "twice",
+  "name": "Two jobs",
+  "hint": "The water has two jobs.",
+  "parPins": 3,
+  "winWhen": "treasureReachesHero",
+  "walls": [
+    {
+      "x": 136,
+      "y": 170,
+      "w": 14,
+      "h": 330
+    },
+    {
+      "x": 250,
+      "y": 170,
+      "w": 14,
+      "h": 330
+    }
+  ],
+  "pins": [
+    {
+      "id": "p1",
+      "x": 150,
+      "y": 380,
+      "w": 100,
+      "side": "right"
+    },
+    {
+      "id": "p2",
+      "x": 150,
+      "y": 230,
+      "w": 100,
+      "side": "left"
+    },
+    {
+      "id": "p3",
+      "x": 90,
+      "y": 82,
+      "w": 40,
+      "side": "right",
+      "angle": 90
+    }
+  ],
+  "pools": [
+    {
+      "liquid": "water",
+      "x": 152,
+      "y": 394,
+      "w": 96,
+      "h": 80,
+      "count": 90
+    },
+    {
+      "liquid": "lava",
+      "x": 152,
+      "y": 244,
+      "w": 96,
+      "h": 40,
+      "count": 40
+    }
+  ],
+  "actors": {
+    "hero": {
+      "x": 60,
+      "y": 84
+    },
+    "treasure": {
+      "x": 330,
+      "y": 79
+    },
+    "foes": [
+      {
+        "x": 200,
+        "y": 84
+      }
+    ]
+  },
+  "solution": ["p1", "p2", "p3"]
+}
