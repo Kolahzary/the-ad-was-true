@@ -4,6 +4,9 @@ People open the games inside Telegram, from the bot. A small Cloudflare Worker a
 
 - `/start` shows what this is, with a button that opens the start page. `/games` asks what kind (`/puzzles`, `/action` and so on), then lists
   those games, and a tap opens one. "Surprise me" opens another game each time. The kinds are `data-kind` on the tiles in `site/index.html`.
+- `/progress` says how to bring progress over from the app or the website, and opens the page to paste it. Apps before 1.8 can't copy it, although their
+  Settings say "Newest" (that is about the games): they need the newest app first, installed over the old one. A code sent to the bot gets the same button.
+- `/app` leads to the newest release. No older ones: Android doesn't install them over a newer app, and uninstalling deletes the progress.
 - `https://t.me/<bot>?startapp=pull-the-pin` opens one game directly. The word is the game's folder in `games/`.
   `https://t.me/<bot>?start=pull-the-pin` opens the bot, with a picture of that game and a button to play it.
 - The list comes from the website (`previews/games.json`, made by `tools/site.mjs`), so a new game is in the bot about 15 minutes after it is
@@ -90,7 +93,8 @@ Only a real phone shows these. Best on Android and on an iPhone:
 
 ## Later
 
-- **After a change in this folder:** `deploy` again. A new game needs nothing.
+- **After a change in this folder:** `deploy` again. After a change of the commands in `setup.mjs` also step 4: until then a new command works, but the
+  menu doesn't show it. A new game needs nothing.
 - **To switch it off:** `node setup.mjs off`. The bot stays, but answers nobody. `on` brings it back. The links from step 6 only stop when you also
   disable the Mini App in @BotFather. To take the Worker away: `wrangler delete`. To take the bot away for good: `/deletebot` in @BotFather.
 - **If somebody else may have the token:** `/revoke` in @BotFather makes a new one. Then do steps 3 and 4 again.

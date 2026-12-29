@@ -40,6 +40,8 @@ export const setup = async (what, at, token, fetch = globalThis.fetch) => {
     await call("setMyCommands", {
       commands: [
         { command: "games", description: "Pick a game" },
+        { command: "progress", description: "Bring your stars from the app or the website" },
+        { command: "app", description: "The app for Android" },
         { command: "start", description: "What this is" },
       ],
     });

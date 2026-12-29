@@ -170,6 +170,38 @@ const answer = async (text: string, { SITE: site, BOT: bot }: Env) => {
       site,
     );
   }
+  /* the settings page with the box for the code. Telegram puts its own words behind a #, so the page is named in front of it */
+  const paste = { text: "Paste my progress", web_app: { url: `${site}?tgWebAppStartParam=progress` } },
+    newest = { text: "Get the newest app", url: "https://github.com/Kolahzary/the-ad-was-true/releases/latest" };
+  if (command === "progress")
+    return say(
+      `Bring your stars from the app or the website.
+
+First, open Settings in the app. Is there no "Copy my progress"? Then your app is too old: get the newest one below and install it over the old one. Your progress stays. Don't uninstall the old app, that deletes your progress.
+(An old app may say "Newest" there. That is only about the games.)
+
+Then:
+1. In Settings, in the app or on the website, tap "Copy my progress".
+2. Come back here, tap "Paste my progress" below and paste it.
+3. Tap "Load this code". If it asks, take "Keep the best of both".`,
+      [[newest], [paste]],
+    );
+  if (command === "app")
+    return say(
+      `The app is for Android 8 or newer. No ads, and it works offline.
+
+1. Tap the button and download the file that ends in .apk.
+2. Open it. If Android asks, allow your browser to install apps.
+3. Tap Install or Update.
+
+You have the app already? Install the new one over it and your progress stays. Don't uninstall the old one first, that deletes your progress.
+
+There is no app for the iPhone, but all the games open right here.`,
+      [[newest], [open("Play here")]],
+    );
+  /* the code itself, sent to the bot. A long one arrives in pieces */
+  if (/ADTRUE\d+-/.test(text) || /^[\w-]{200,}\.?$/.test(text.trim()))
+    return say("That is your progress. I can't load it from a message: tap the button and paste it there.", [[paste]]);
   /* too many for one list: first what kind. The kinds come with the games, so a new one needs nothing here */
   const list = command ? await games(site) : [],
     pick = (some: Game[]) => say("Pick a game, it opens right here.", rows(some.map((g) => open(g.title, g.game))));
@@ -188,7 +220,10 @@ const answer = async (text: string, { SITE: site, BOT: bot }: Env) => {
   }
   const some = list.filter((g) => g.kind && g.kind === command?.toLowerCase());
   if (some.length) return pick(some);
-  return say("I only know the games. Send /games to pick one.", [[open("All games")]]);
+  return say(
+    "I only know these:\n\n/games to pick a game\n/progress to bring your stars from the app or the website\n/app for the Android app",
+    [[open("All games")]],
+  );
 };
 
 const done = (status = 200) => new Response(null, { status });

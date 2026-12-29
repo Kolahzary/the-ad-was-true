@@ -104,7 +104,11 @@ const buttons = (a) => a.reply_markup.inline_keyboard.flat(),
   const a = await says("/games"),
     kinds = [...a.text.matchAll(/^\/(\w+)$/gm)].map((m) => m[1]);
   check(kinds.length > 2 && kinds.length < 8 && a.text.length < 700, "/games says", a.text);
-  check(!["start", "games", "help"].some((k) => kinds.includes(k)), "a kind has the name of a command", kinds);
+  check(
+    !["start", "games", "progress", "app", "help"].some((k) => kinds.includes(k)),
+    "a kind has the name of a command",
+    kinds,
+  );
   check(opens(a).join() === `${SITE}?tgWebAppStartParam=surprise,${SITE}`, "/games opens", opens(a));
   check(asked.at(-1) === `${SITE}previews/games.json`, "the list comes from", asked.at(-1));
   const found = [];
@@ -144,6 +148,36 @@ for (const g of list) {
   const to = new URL(buttons(a).find((b) => b.text === "Share").url).searchParams;
   check(to.get("url") === `https://t.me/${BOT}?startapp=${g.game}` && to.get("text") === g.title, "shares", `${to}`);
 }
+/* bringing progress along, and the app that older ones need for it */
+{
+  const p = await says("/progress"),
+    app = await says("/app"),
+    newest = "https://github.com/Kolahzary/the-ad-was-true/releases/latest",
+    settings = readFileSync(new URL("../site/settings.html", import.meta.url), "utf8");
+  /* the words on the buttons have to be the ones that people see there */
+  for (const words of ["Copy my progress", "Load this code", "Keep the best of both"])
+    check(p.text.includes(`"${words}"`) && settings.includes(`>${words}<`), "the steps and the page differ in", words);
+  check(opens(p).join() === `${SITE}?tgWebAppStartParam=progress`, "/progress opens", opens(p));
+  for (const a of [p, app]) {
+    check(
+      buttons(a).some((b) => b.url === newest),
+      "no way to the newest app",
+    );
+    check(
+      /over (it|the old one)/.test(a.text) && /Don't uninstall/.test(a.text),
+      "somebody may lose everything",
+      a.text,
+    );
+  }
+  check(p.text.indexOf("too old") < p.text.indexOf("1. "), "the update has to come before the steps");
+  check(
+    app.text.includes("Android 8") && read("../tools/android/release-notes.md").includes("Android 8"),
+    "which phones",
+  );
+  const code = await pack({ savedog: '{"done":{"x":3}}' });
+  for (const t of [code, `my games ${code}`, "aB3-_".repeat(60), `${"aB3-_".repeat(60)}.`])
+    check((await says(t)).text.startsWith("That is your progress") && opens(await says(t))[0] === opens(p)[0], "to", t);
+}
 for (const [what, w] of [
   ["down", () => Promise.reject(new Error("down"))],
   ["without a list", () => new Response("Not found", { status: 404 })],
@@ -155,7 +189,7 @@ for (const [what, w] of [
     check(opens(await says(text)).join() === SITE, text, "with the website", what);
 }
 website = () => Response.json(list);
-for (const text of ["hello", "/help", "/", "<b>x</b>", "/start\n\n", "x".repeat(4096)]) {
+for (const text of ["hello", "/help", "/", "<b>x</b>", "/start\n\n", "x ".repeat(2048)]) {
   const a = await says(text);
   check(opens(a).length === 1 && a.text.includes("/games") && a.text.length < 200, "to", text.slice(0, 20), "says", a);
 }
