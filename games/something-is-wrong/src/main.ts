@@ -13,6 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { C, line } from "./brush";
 import { OUTSIDE, paint, shell } from "./draw";
 import { chapters, levels, nightOf, pictureOf, starsFor, todayOf, wrongTaps, type Level } from "./levels";
@@ -325,6 +326,7 @@ const menu = () => {
   mode = "menu";
   only("menu");
   list.paint(level === TODAY || level === NIGHT ? null : level.id);
+  tellUpdated(save, $("chapters"));
   /* somebody who had finished it all */
   if (chapters.slice(0, 4).every((c) => c.levels.every((l) => save.done[l.id])) && !save.done.e1)
     $("total").insertAdjacentHTML("beforeend", "<br />Twelve new rooms: the same place, some time later!");
@@ -374,7 +376,10 @@ const won = () => {
     if (t.day === d) t.stars = Math.max(t.stars, got);
     else save.today = { day: d, stars: got, row: t.day === d - 1 ? t.row + 1 : 1 };
     if (save.today.row > 1) more = `<p>${save.today.row} days in a row.</p>`;
-  } else save.done[level.id] = Math.max(save.done[level.id] ?? 0, got);
+  } else {
+    save.done[level.id] = Math.max(save.done[level.id] ?? 0, got);
+    markWon(save, level.id);
+  }
   store();
   play("won");
   const empty = !pic.wrong.length,

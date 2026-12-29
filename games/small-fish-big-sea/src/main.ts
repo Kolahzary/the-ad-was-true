@@ -1,5 +1,6 @@
 // Small fish, big sea: eat who is smaller, get away from who is bigger, until it is the other way round.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { daily } from "./daily.ts";
 import { DAYS } from "./days.ts";
 import { ground, sea, you } from "./draw.ts";
@@ -240,6 +241,7 @@ const ended = () => {
     if (whole) save.whole[id] = 1;
     if (pearl) save.pearl[id] = 1;
     save.done[id] = 1 + (save.whole[id] ?? 0) + (save.pearl[id] ?? 0);
+    markWon(save, id);
   }
   store();
   const to = seas.slice(i + 1).find((x) => !save.done[x.id]) ?? seas[i + 1],
@@ -327,6 +329,7 @@ const menu = () => {
       })
       .join("")}</div></section>`;
   }).join("");
+  tellUpdated(save, $("weeks"));
 };
 
 /* ---------- the fake ad ---------- */

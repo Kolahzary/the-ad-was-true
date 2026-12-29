@@ -1,5 +1,6 @@
 // The mending shop: who is at the door, what lies on the table, and the shelf. The three kinds of work are in dish.ts, pane.ts and engine.ts.
 import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import type { Bench, Hooks } from "./bench";
 import { boxOf, type Box } from "./boxes";
 import type { Window } from "./glass";
@@ -175,7 +176,10 @@ const thanks = () => {
     const d = dayNow();
     if (save.today.day !== d) save.today = { day: d, row: save.today.day === d - 1 ? save.today.row + 1 : 1 };
     more = `<p>${save.today.row > 1 ? `${save.today.row} days in a row. ` : ""}Tomorrow somebody else stands at the door.</p>`;
-  } else save.done[thing.id] = 1;
+  } else {
+    save.done[thing.id] = 1;
+    markWon(save, thing.id);
+  }
   store();
   const i = things.indexOf(thing),
     next = things.slice(i + 1).find((t) => !save.done[t.id]) ?? things[i + 1],
@@ -266,6 +270,7 @@ const menu = () => {
         )}</div>${whole && c.end ? `<details><summary>What happened in the evening</summary><p>${c.end}</p></details>` : ""}</section>`;
     })
     .join("");
+  tellUpdated(save, $("shelves"));
   hang();
 };
 /** The pictures come a few at a time, so that the shelf is there at once. */

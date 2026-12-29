@@ -1,4 +1,5 @@
 import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import {
   FINDS,
   findArt,
@@ -330,6 +331,7 @@ const won = () => {
       done = (n: number) => PLANS.slice(0, n).every((p) => save.done[p.id]),
       was = [done(first), done(PLANS.length)];
     save.done[plan.id] = Math.max(save.done[plan.id] || 0, quick ? 2 : 1);
+    markWon(save, plan.id);
     save.best[plan.id] = Math.min(save.best[plan.id] || t, t);
     more = `<p>${TOLD[plan.id].behind}</p>${!was[1] && done(PLANS.length) ? `<p><b>${THE_VERY_END}</b></p>` : !was[0] && done(first) ? `<p><b>${THE_END}</b> And behind the big door it goes on.</p>` : ""}`;
   }
@@ -433,6 +435,7 @@ const menu = () => {
       })
       .join("")}</div></section>`;
   }).join("");
+  tellUpdated(save, $("mines"));
 };
 
 /* ---------- the fake ad ---------- */

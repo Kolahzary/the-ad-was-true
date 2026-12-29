@@ -3,6 +3,7 @@ import { DT, INFO, MAPS, Sim, type Event, type Site, type Unit } from "./sim";
 import * as W from "./world";
 import { hiss, mute, muted, once, snd, tone, tune, wake } from "./sound";
 import { $, clamp, fonts, keep, saved } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 let g: Sim,
   mode: "load" | "ad" | "menu" | "play" | "pause" | "end" = "load",
   acc = 0,
@@ -403,6 +404,7 @@ const menu = () => {
     `<h1>Hold the path</h1><p>${n ? `${n} of ${MAPS.length * 3} stars${save.stars.lava && !save.stars.blossom ? ".<br>Five new islands are waiting!" : ""}` : "You know this ad. This time you can pick up the coins."}</p><button class="go" id="go">${n ? `Play ${MAPS[go].name}` : "Play it for real"}</button><div class="maps">${MAPS.map((m, i) => `<button data-m="${i}" ${open(i) ? "" : "disabled"}>${picture(i)}<b>${m.name}</b><em aria-label="${save.stars[m.id] ?? 0} of 3 stars">${[0, 1, 2].map((k) => star(k < (save.stars[m.id] ?? 0))).join("")}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div><button id="watch">Watch the fake ad again</button>`,
     { go: () => play(go), sound: () => setSound(!muted()), watch: ad },
   );
+  tellUpdated(save, document.querySelector(".maps")!, (_, i) => MAPS[i].id);
   document.querySelectorAll<HTMLElement>("[data-m]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -474,6 +476,7 @@ const finish = () => {
       last = g.map === MAPS.length - 1,
       best = save.stars[id] ?? 0;
     save.stars[id] = Math.max(best, s);
+    markWon(save, id);
     save.tries[id] = 0;
     if (!last) save.map = g.map + 1;
     store();

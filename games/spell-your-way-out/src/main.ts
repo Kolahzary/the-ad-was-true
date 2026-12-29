@@ -13,6 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { cast, icon } from "./figures";
 import { water } from "./places";
@@ -558,9 +559,11 @@ const menu = () => {
   S.text = "";
   caption();
   list.paint(scene.id);
+  tellUpdated(save, $("chapters"));
 };
 const win = () => {
   save.done[scene.id] = Math.max(save.done[scene.id] ?? 0, starsFor(found(), all().length));
+  markWon(save, scene.id);
   store();
 };
 const small = (c: HTMLCanvasElement, w: string) => {

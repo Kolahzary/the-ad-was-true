@@ -1,5 +1,6 @@
 // Everything fits in this flat: the pieces under the finger, the wishes, and the street. The rules are in rules.ts.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { U, head, isRoom, piece, sign } from "./art";
 import { C, box, curve, done, line, oval, type G } from "./brush";
 import { homes } from "./homes";
@@ -459,7 +460,10 @@ const won = () => {
     const d = dateNow(),
       t = save.today;
     if (t.day !== d) save.today = { day: d, row: t.day === d - 1 ? t.row + 1 : 1 };
-  } else save.done[f.id] = 1;
+  } else {
+    save.done[f.id] = 1;
+    markWon(save, f.id);
+  }
   store();
 };
 const total = () => homes.filter((h) => save.done[h.id]).length;
@@ -530,6 +534,7 @@ const menu = () => {
         .join("")}</div></div></section>`;
     })
     .join("");
+  tellUpdated(save, $("street"), (b) => b.dataset.h ?? "");
 };
 const wishList = () => {
   const wet = f.wishes.filter((w) => w.is === "pipe").map((w) => `the ${NAME[f.pieces[w.a].kind]}`),

@@ -13,6 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { chapters, levels } from "./days";
 import * as R from "./rules";
@@ -555,6 +556,7 @@ const menu = () => {
   only("menu");
   say("", 0);
   list.paint(day.id);
+  tellUpdated(save, $("chapters"));
 };
 const drive = () => {
   wake();
@@ -640,6 +642,7 @@ const finish = () => {
     sad = s.people.filter((p) => p.sad);
   if (got) {
     save.done[day.id] = Math.max(save.done[day.id] ?? 0, got);
+    markWon(save, day.id);
     store();
     const more =
       got === 3

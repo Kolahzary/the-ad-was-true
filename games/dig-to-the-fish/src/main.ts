@@ -12,6 +12,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { clamp } from "../../../shared/maths.ts";
 import { C, spot, fish, grass, hand, mix, outline, sky, soil, star, stone, wish, type Mood, type Outline } from "./art";
 import { chapters, levels } from "./levels";
@@ -750,6 +751,7 @@ const menu = () => {
   $("tip").textContent = "";
   show("menu", true);
   list.paint();
+  tellUpdated(save, $("chapters"));
 };
 const LOST: Record<Cause, [string, string]> = {
   lava: ["Fish soup", "The lava got there first."],
@@ -766,6 +768,7 @@ const over = () => {
     const n = earned(),
       next = levels[levels.indexOf(level) + 1];
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
+    markWon(save, level.id);
     store();
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You finished the ad" : three ? "Three happy fish" : many ? "Two happy fish" : "One happy fish"}</h2><p>${o.stars === 3 ? "Full to the top star." : `${three ? "The driest one got" : many ? "The drier one got" : "It got"} ${Math.min(...game.got)} drops. Three stars take ${game.need[2]}.`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);

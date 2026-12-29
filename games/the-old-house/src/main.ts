@@ -1,5 +1,6 @@
 // The secret of the old house: look around, listen, put the one next to the other, and say what happened.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { markWon, tellUpdated, updated } from "../../../shared/updated";
 import { CASES, LETTER, LETTERS } from "./cases.ts";
 import { daily } from "./daily.ts";
 import * as L from "./logic.ts";
@@ -411,7 +412,10 @@ const won = () => {
   if (isToday()) {
     const q = dayNow();
     if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
-  } else save.done[c.id] = Math.max(save.done[c.id] || 0, first ? 2 : 1);
+  } else {
+    save.done[c.id] = Math.max(save.done[c.id] || 0, first ? 2 : 1);
+    markWon(save, c.id);
+  }
   store();
   mode = "end";
   page = 0;
@@ -571,6 +575,9 @@ const menu = (letter = over(0) ? 1 : 0) => {
       return `<button data-id="${id}" class="${how}${id === to ? " next" : ""}${d ? " full" : ""}"${ok ? "" : " disabled"} style="background-image:url(${shot(x)})" aria-label="Room ${i + 1}, ${PLACE[x.room]}: ${esc(x.title)}${d ? ", solved" : ""}${d === 2 ? ", with the first answer" : ""}"><b>${i + 1}</b><span>${ok ? esc(x.title) : isLast(id) ? "Last of all" : "Later"}</span>${d ? `<s class="star${d === 2 ? " on" : ""}"></s>` : ""}</button>`;
     })
     .join("");
+  tellUpdated(save, $("house"));
+  /* the letter that is not open says it, too */
+  tellUpdated(save, $("letters"), (_, i) => (i !== letter && LETTERS[i].find((c) => updated(save, c.id))?.id) || "");
 };
 const letter = () => {
   /* who Anton is, only the second letter may say */

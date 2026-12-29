@@ -13,6 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import type { Feel } from "./art";
 import { chapters, levels } from "./bars";
@@ -477,13 +478,17 @@ const menu = () => {
   mode = "menu";
   only("menu");
   list.paint(long() ? null : bar.id);
+  tellUpdated(save, $("chapters"));
   $("long").querySelector("b")!.textContent = save.best
     ? `Best: ${save.best} served`
     : "How long can you keep the bar open?";
 };
 const result = () => {
   if (long()) save.best = Math.max(save.best, served());
-  else if (S.over === "done") save.done[bar.id] = Math.max(save.done[bar.id] ?? 0, R.starsFor(bar, S));
+  else if (S.over === "done") {
+    save.done[bar.id] = Math.max(save.done[bar.id] ?? 0, R.starsFor(bar, S));
+    markWon(save, bar.id);
+  }
   store();
 };
 const card = (html: string) => {

@@ -13,6 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, box, curve, done, line, oval, words, type G } from "./brush";
 import { choose, forward, lesson, newRace, place, read, take, write, type Race } from "./race";
@@ -427,6 +428,7 @@ const menu = () => {
   mode = "menu";
   only("menu");
   list.paint(isToday() ? null : track.id);
+  tellUpdated(save, $("chapters"));
   const t = save.today,
     d = dateNow();
   $("today").querySelector("b")!.textContent =
@@ -460,7 +462,10 @@ const finish = () => {
     for (const q of Object.keys(save.best)) if (/^t\d/.test(q) && q !== k) delete save.best[q];
     if (t.day === d) t.stars = Math.max(t.stars, got);
     else save.today = { day: d, stars: got, row: t.day === d - 1 ? t.row + 1 : 1 };
-  } else save.done[track.id] = Math.max(save.done[track.id] ?? 0, got);
+  } else {
+    save.done[track.id] = Math.max(save.done[track.id] ?? 0, got);
+    markWon(save, track.id);
+  }
   store();
   play(n === 1 ? "won" : "lost");
   const all = race.others

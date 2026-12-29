@@ -73,6 +73,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `vendor/` | Other people's code with its licence. The few changes are listed in `CREDITS.md` |
 | `tools/lib.mjs` | `game("name")` in a `build.mjs` builds a game into one page. Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
 | `shared/kit.ts` | Code the games have in common: saving, sound and music, the level list, particles. `saved.ts` and `maths.ts` next to it work without a page, for the rules, and so does `speed.ts`, the clock behind a speed button |
+| `shared/updated.ts`, `tools/faces.mjs` | "Updated" on the tile of a level that plays differently since somebody did it, until they win it again |
 | `shared/between.js` | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
 | `tries/` | The Cloudflare Worker that takes the tries people send |
@@ -93,7 +94,8 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
   links with `node tools/previews.mjs` (after a build), give the page a `window.goBack()`, load
   `../../shared/between.js` before its own script, put an "All games" button (any button with `data-all`) in its menu and on its
   pause card, call `between.played("name of the level")` when one starts, use `between.muted()` and
-  `between.mute(on)` for the sound button, and name it in `tools/android/release-notes.md`.
+  `between.mute(on)` for the sound button, and name it in `tools/android/release-notes.md`. If it has levels, give it a line
+  in `tools/faces.mjs`, call `markWon` with every win and `tellUpdated` when the list is drawn.
 - **Versions:** the app looks at GitHub Releases at most every six hours. If there is a newer release it downloads its APK and
   plays the games in it from the next time the start page opens. The APK is not installed, and it is only used if it is
   signed with the same key as the app and says `shell` 1 in its manifest. Settings (from the start page) has the switch for
@@ -230,8 +232,7 @@ Bugs and ideas for later are in the issues.
   3 roofs and 3 of 30 small arches. Where there is a kennel, he only wins by getting home before the time is up. The counts are in `lazy.json`; exceptions have a name and a reason in the test.
   `node games/save-the-dog/test.mjs the-lot` recounts all 500 of one level. After a change to the rules or levels,
   `node test.mjs count` in its folder counts them all again, and `node test.mjs days` finds new pages of the day (half an
-  hour). Needs Planck 1.5.1 too. A level that plays differently than when somebody was saved there says "Updated" on its tile until he is
-  saved there again. That works by itself (`face.mjs`); only a rule that changes how some levels are won needs a line in `RULES` there.
+  hour). Needs Planck 1.5.1 too.
 - **Save the king:** checks every step of the board against a second, separately written version, plays the same moves at
   five frame rates, and lets simulated players play every level: the right colour must win, random matches much less.
   `node test.mjs table` in its folder prints how often each kind of player wins, for balancing.

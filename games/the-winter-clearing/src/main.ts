@@ -1,5 +1,6 @@
 // The winter clearing: the finger, the camera, the end of the day and the menus. The rules are in rules.ts, the maps in maps.ts.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, box, done, line, mix, oval, words } from "./brush";
 import { maps, stage } from "./maps";
@@ -232,6 +233,7 @@ const won = () => {
   took = W.s.t;
   const n = R.starsFor(W.c, took);
   save.done[id] = Math.max(save.done[id] ?? 0, n);
+  markWon(save, id);
   save.best[id] = Math.min(save.best[id] ?? 1e9, Math.floor(took));
   save.day = null;
   store();
@@ -294,6 +296,7 @@ const menu = () => {
         `<button data-id="${m.id}" ${open(i) ? "" : "disabled"}><canvas width="184" height="184"></canvas><h2>${m.name}</h2><p>${open(i) ? m.text : "First build the village before this one."}</p><span class="st">${starRow(save.done[m.id] ?? 0)}${save.best[m.id] ? `<i>${mmss(save.best[m.id])}</i>` : ""}</span></button>`,
     )
     .join("");
+  tellUpdated(save, $("maps"));
   $("maps")
     .querySelectorAll("button")
     .forEach((b, i) => {

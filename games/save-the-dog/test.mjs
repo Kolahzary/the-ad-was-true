@@ -4,7 +4,6 @@ import { build } from "esbuild";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
-import { faceOf } from "./face.mjs";
 process.chdir(import.meta.dirname);
 // node test.mjs             everything, shared out over at most 4 processes; recounts the first 40 random lines of each level
 // node test.mjs the-lot     one level by name, all 500 random lines recounted
@@ -82,7 +81,7 @@ if (!share && (!what || what === "count" || what === "days")) {
 const tmp = `node_modules/.cache/dog-${process.pid}.mjs`;
 await build({
   stdin: {
-    contents: `export { Sim, playOut } from "./src/rules"; export { follower, linkOf, readTry } from "./src/try"; export { randomLines, smallArches, smallRoofs, tinyCircles } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt"; export { updated } from "./src/updated";`,
+    contents: `export { Sim, playOut } from "./src/rules"; export { follower, linkOf, readTry } from "./src/try"; export { randomLines, smallArches, smallRoofs, tinyCircles } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`,
     resolveDir: ".",
   },
   nodePaths: ["node_modules"],
@@ -109,10 +108,9 @@ const {
   playOut,
   readTry,
   struck,
-  updated,
 } = await import("./" + tmp);
 rmSync(tmp);
-const { chapters, levels, marks, faces } = JSON.parse(readFileSync("src/levels.gen.json", "utf8")),
+const { chapters, levels, marks } = JSON.parse(readFileSync("src/levels.gen.json", "utf8")),
   odds = what === "count" || what === "days" ? null : JSON.parse(readFileSync("src/odds.json", "utf8")),
   lazy = odds && JSON.parse(readFileSync("lazy.json", "utf8"));
 const vec = (line) => line.map(([x, y]) => ({ x, y }));
@@ -321,29 +319,6 @@ if (share === "0") {
   );
   const ad = drawn(levels[ids[0]], [AD_LINE], RATES[60]);
   check(ad.reason?.startsWith("The bees got"), "fake ad:", ad.reason ?? "SURVIVED");
-  /* the badge on levels that changed since he was saved there */
-  const before = JSON.parse(readFileSync("src/before.json", "utf8")),
-    { moat, gap } = levels,
-    now = { ...before, moat: "other" },
-    badge = (save, id = "moat") => updated(save, now, id);
-  check(
-    Object.keys(before).length === 155 &&
-      ids.every((id) => faces[id] === faceOf(levels[id])) &&
-      faceOf({ ...moat, name: "x", hint: "x", stars: [1, 2], solution: null }) === faces.moat &&
-      faceOf({ ...moat, inkBudget: 1 }) !== faces.moat &&
-      faceOf(moat, []) === faces.moat &&
-      faceOf(gap, []) !== faces.gap,
-    "what a level is like changes when it plays differently, and only then",
-  );
-  check(
-    badge({ done: { moat: 3 } }) &&
-      badge({ done: { moat: 1 }, as: { moat: "older" } }) &&
-      !badge({ done: { moat: 3 }, as: { moat: "other" } }) &&
-      !badge({ done: {} }) &&
-      !badge({ done: { gap: 2 } }, "gap") &&
-      !badge({ done: { later: 2 } }, "later"),
-    "a level says that it was updated to those who did it before, until they win it again",
-  );
   /* where there is a kennel, sitting safe in a circle until the time is up is not enough */
   const sat = tinyCircles(levels.gap, SOME).map((strokes) => playOut({ ...levels.gap, solution: { strokes } })),
     late = sat.filter((s) => s.outcome?.reason === "Dog did not get home.").length;

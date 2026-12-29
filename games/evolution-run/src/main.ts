@@ -1,6 +1,7 @@
 // Screens, one finger, and the loop that keeps Og running.
 import { $, clamp, fonts, frames, show as visible, still } from "../../../shared/kit.ts";
 import { NAMES, WORDS, coinUrl, iconUrl, inPlace, sideUrl, tickUrl } from "./art";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { AD, course, levels } from "./levels";
 import { CHAPTERS, MORE } from "./more";
 import { greedy, planner, thinker, type Player } from "./players";
@@ -271,6 +272,7 @@ const list = () => {
       return s;
     }),
   );
+  tellUpdated(save, $("worlds"), (_, i) => i);
   show("levels");
 };
 const startAd = () => {
@@ -379,6 +381,7 @@ const happened = (e: Event) => {
     if (e.type === "won" && !ad) {
       /* now, not with the card: whoever leaves before that has won too */
       save.done[level] = Math.max(save.done[level] ?? 0, run.hearts);
+      markWon(save, level);
       store(save);
       snd.win();
       world.cheer(run);

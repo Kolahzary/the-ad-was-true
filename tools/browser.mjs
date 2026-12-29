@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import http from "node:http";
 import { availableParallelism } from "node:os";
 import { extname, join } from "node:path";
+import { LEVELS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
 
 const SIZES = (process.env.SIZES ?? "360x640 412x915").split(" ").map((s) => s.split("x").map(Number));
@@ -574,6 +575,8 @@ const sendLine = async (page, check, look) => {
   await page.goto(`${origin}${SITE}save-the-dog/index.html`);
   await page.click("#skip");
   await page.evaluate(() => dogs.go("first-shield"));
+  /* the paper is there with the first frame, and frames are slow here */
+  await page.waitForSelector("#cv:visible");
   const arch = async () => {
     const at = await page.evaluate(() => {
       const { OX, OY, S, roof } = dogs.view();
@@ -642,14 +645,15 @@ const changedLevel = async (page, check, look) => {
     });
   });
   await page.reload();
-  const badge = (id) => page.locator(`.tiles [data-id="${id}"] em`).count(),
+  const badge = (id) => page.locator(`.tiles [data-id="${id}"] .updated`).count(),
     both = async () => [await badge("moat"), await badge("lid"), await badge("first-shield")].join();
   await page.waitForSelector("#menu:visible");
   check((await both()) === "1,1,0", "badges on Moat, Lid and the first level, which didn't change:", await both());
-  check(await page.isVisible("#changed"), "doesn't say what the badge means");
+  check(await page.isVisible(".updated-key"), "doesn't say what the badge means");
   check(!(await page.evaluate(() => JSON.parse(localStorage.savedog).as)), "changed the save before anybody played");
   await look("badges");
   await page.evaluate(() => dogs.go("moat"));
+  await page.waitForSelector("#cv:visible");
   const at = await page.evaluate(() => {
     const { OX, OY, S, roof } = dogs.view();
     return dogs.levels.moat.solution.strokes[0].points.map(([x, y]) => [OX + x * S, OY + (roof - y) * S]);
@@ -669,6 +673,60 @@ const changedLevel = async (page, check, look) => {
   check((await both()) === "0,1,0", "the next time the badges are", await both());
 };
 
+/** Somebody who has done every level, and two have changed since: those two say so, where one can see it. */
+const badges = (game) => async (page, check, look) => {
+  const { save } = LEVELS[game],
+    now = await facesOf(game),
+    /* the first picnic keeps no stars */
+    ids = Object.keys(now).slice(game === "picnic-panic" ? 1 : 0),
+    all = (v) => Object.fromEntries(ids.map((id) => [id, v(id)])),
+    done = all(() => 1),
+    old = [ids[0], ids[3] ?? ids[1]],
+    as = all((id) => (old.includes(id) ? "older" : now[id]));
+  await page.goto(home);
+  await page.evaluate(
+    ([k, v]) => (localStorage[k] = v),
+    [save, JSON.stringify({ [game === "hold-the-path" ? "stars" : "done"]: done, seen: true, as })],
+  );
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.waitForTimeout(700);
+  if (game === "evolution-run") await page.click("#list");
+  if (game === "picnic-panic") {
+    await page.evaluate(() => window.goBack());
+    await page.click("#pTables");
+  }
+  await page.waitForSelector(".updated-key:visible");
+  if (game === "the-old-house") {
+    check(
+      (await page.locator("#letters .updated").count()) === 1,
+      "the closed letter doesn't say that something changed",
+    );
+    await page.click("#letters button");
+  }
+  check((await page.locator(".updated-key").count()) === 1, "says more than once what the badge means");
+  /* a folded chapter says it on its title */
+  const seen = await page.evaluate(() =>
+    [...document.querySelectorAll("button > .updated")]
+      .filter((e) => e.offsetParent)
+      .map((e) => {
+        e.scrollIntoView({ block: "center" });
+        const r = e.getBoundingClientRect(),
+          b = e.parentElement.getBoundingClientRect();
+        let cut = r.left < 0 || r.right > innerWidth;
+        for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+          const c = p.getBoundingClientRect();
+          if (getComputedStyle(p).overflowY !== "visible" && (r.top < c.top - 1 || r.bottom > c.bottom + 1)) cut = true;
+          if (getComputedStyle(p).overflowX !== "visible" && (r.left < c.left - 1 || r.right > c.right + 1)) cut = true;
+        }
+        return { cut, off: Math.abs(r.left + r.width / 2 - b.left - b.width / 2) > 3, high: Math.round(r.height) };
+      }),
+  );
+  check(seen.length === 2, seen.length, "badges for two changed levels");
+  check(!seen.some((s) => s.cut), "a badge is cut off");
+  check(!seen.some((s) => s.off || s.high > 24), "a badge is not where it should be:", JSON.stringify(seen));
+  await look("badges");
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -678,6 +736,7 @@ for (const size of SIZES) {
       { few, run: (b) => visit(b, `${g} first`, size, few, first(g)) },
       { few, run: (b) => visit(b, `${g} again`, size, few, again(g)) },
     );
+    if (LEVELS[g]) jobs.push({ few, run: (b) => visit(b, `${g} badges`, size, few, badges(g)) });
   }
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "send a try", size, false, sendTry, toWorker) });
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });

@@ -2,6 +2,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { FACES } from "./faces.mjs";
 export const ROOT = join(import.meta.dirname, ".."),
   DIST = join(ROOT, "dist");
 const esc = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
@@ -73,6 +74,7 @@ export const game = async (name, licences = "") => {
     absWorkingDir: dir,
     entryPoints: ["./src/main"],
     bundle: true,
+    define: { FACES: await FACES(name) },
     minify: true,
     format: "iife",
     target: "es2020",

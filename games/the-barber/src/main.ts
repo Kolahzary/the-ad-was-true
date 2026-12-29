@@ -13,6 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { C, line as stroke, words, type G } from "./brush";
 import {
   chapters,
@@ -672,6 +673,7 @@ const over = (good: boolean) => {
     next = levels[levels.indexOf(level) + 1];
   if (good) {
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, got);
+    markWon(save, level.id);
     store();
   }
   play(good ? "won" : "lost");
@@ -748,6 +750,7 @@ const menu = () => {
     !fresh.some((l) => save.done[l.id])
   )
     $("total").insertAdjacentHTML("beforeend", "<br />The bell again: twelve more customers!");
+  tellUpdated(save, $("chapters"));
 };
 const card = (html: string) => {
   const c = $("card");

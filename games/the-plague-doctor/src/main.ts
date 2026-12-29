@@ -1,5 +1,6 @@
 // The plague doctor: the night with the patients, the morning, the day on the map, and the menus. The rules are in rules.ts.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import * as I from "./icons";
 import * as P from "./people";
 import * as R from "./rules";
@@ -443,7 +444,10 @@ const end = () => {
     play("won");
     if (town.id === "strange") {
       save.strange = { won: save.strange.won + 1, n: save.strange.n + 1 };
-    } else save.done[town.id] = Math.max(save.done[town.id] ?? 0, got);
+    } else {
+      save.done[town.id] = Math.max(save.done[town.id] ?? 0, got);
+      markWon(save, town.id);
+    }
     store();
     const i = TOWNS.indexOf(town),
       next = TOWNS[i + 1];
@@ -563,6 +567,7 @@ const menu = () => {
       return `<button data-t="${t.id}" ${shut ? "disabled" : ""}><b>${t.name}</b><span>${t.text} ${t.nights} nights.</span><i class="st">${starRow(save.done[t.id] ?? 0)}</i></button>`;
     }).join("") +
     `<button data-t="strange" class="more" ${save.done.market ? "" : "disabled"}><b>A strange town</b><span>${save.done.market ? (save.strange.won ? `You have helped ${save.strange.won} so far. Every one is different.` : "Always a new one, with other people, streets and pages.") : "Comes after the market town."}</span></button>`;
+  tellUpdated(save, $("towns"), (b) => b.dataset.t ?? "");
 };
 
 /* ---------- the fake ad ---------- */
@@ -820,6 +825,7 @@ const tidy = (q: Save): Save => {
     s = (q.strange && typeof q.strange === "object" ? q.strange : {}) as Save["strange"],
     G = q.game;
   return {
+    ...q,
     done: Object.fromEntries(
       Object.entries(q.done && typeof q.done === "object" ? q.done : {})
         .filter(([k, v]) => TOWNS.some((t) => t.id === k) && num(v))

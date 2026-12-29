@@ -49,6 +49,7 @@ import {
   still,
   type Chapter,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import data from "./levels.gen.json";
 
 const { chapters, levels, odds } = data as unknown as {
@@ -986,6 +987,7 @@ const menu = () => {
   show("ad", false);
   show("menu", true);
   list.paint();
+  tellUpdated(save, $("chapters"));
   const n = save.day === date() ? save.dayStars : 0;
   $("dayn").textContent = n ? `${n} of 3 stars` : "New every day";
 };
@@ -1016,7 +1018,10 @@ const over = () => {
       if (save.day !== today) save.dayStars = 0;
       save.day = today;
       save.dayStars = Math.max(save.dayStars, n);
-    } else save.done[id] = Math.max(save.done[id] ?? 0, n);
+    } else {
+      save.done[id] = Math.max(save.done[id] ?? 0, n);
+      markWon(save, id);
+    }
     store();
     const best = sim.best,
       end = sim.power,

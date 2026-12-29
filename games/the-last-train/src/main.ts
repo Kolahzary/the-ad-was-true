@@ -14,6 +14,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { chapters, levels } from "./journeys";
 import * as R from "./rules";
@@ -1230,6 +1231,7 @@ const menu = () => {
   mood.speed = 0.5;
   show("menu", true);
   list.paint();
+  tellUpdated(save, $("chapters"));
   /* somebody who had come to the sea before there was a way back */
   if (levels.slice(0, OLD).every((l) => save.done[l.id]) && !levels.slice(OLD).some((l) => save.done[l.id]))
     $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new journeys are waiting!<br>`);
@@ -1347,6 +1349,7 @@ const finish = () => {
   if (s.over === "sea") {
     const n = R.stars(s);
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
+    markWon(save, level.id);
     store();
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${toSea() ? "The sea!" : "You made it"}</h2><p>${n === 3 ? `Everybody is here, and the whole train.${toSea() ? `${following ? "" : " Nobody is left out there."} Take your shoes off.` : ""}` : s.left.length ? `${and(s.left)} ${s.left.length > 1 ? "have" : "has"} to walk the rest.` : "Everybody is here, but the train is shorter now."}</p>${toSea() && following ? "<p>But not everybody got a seat. Some still stand along the line, and the engine is warm.</p>" : ""}${log}${following ? `<button class="go" id="nx">${toSea() ? "Go back for them" : "Next journey"}</button>` : ""}<div class="two"><button id="ag">Again</button>${mark && n < 3 ? `<button id="bk">Back to ${mark.name}</button>` : ""}<button id="lv">Journeys</button></div>`;
     if (following) $("nx").onclick = () => go(following.id);

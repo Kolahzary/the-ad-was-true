@@ -3,6 +3,7 @@ import { TAU, clamp, hyp, lerp } from "../../../shared/maths.ts";
 import { forget, keep, saved } from "../../../shared/saved.ts";
 import { TABLES } from "./tables.js";
 import { at, makePath, round } from "./trails.js";
+import { markWon } from "../../../shared/updated.ts";
 
 /* ---------- board ---------- */
 const W = 420,
@@ -181,6 +182,7 @@ const keepWin = () => {
   const s = tablesKept();
   s.best[T.id] = Math.max(s.best[T.id] || 0, G.slices);
   s.done[T.id] = starsFor(s.best[T.id]);
+  markWon(s, T.id);
   keep("picnicTables", JSON.stringify(s));
 };
 const newGame = (d, s) => {

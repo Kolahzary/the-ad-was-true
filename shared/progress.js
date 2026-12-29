@@ -20,7 +20,7 @@ const num = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 
     yes(v) ||
     text(v) ||
     (deep < 4 && (Array.isArray(v) ? list : each)((x) => harmless(x, deep + 1))(v));
-const stars = { done: each(num), tries: each(num), known: list(text), seen: yes },
+const stars = { done: each(num), tries: each(num), known: list(text), seen: yes, as: each(text) },
   tower = (v) =>
     v === null ||
     (Array.isArray(v) && ["ketchup", "popcorn", "slushie", "mustard"].includes(v[0]) && [1, 2, 3, 4, 5].includes(v[1]));
@@ -63,10 +63,8 @@ const SHAPES = {
   army: like({ lv: (v) => num(v) && v >= 1, perks: each(num), best: num, tries: num }, ["lv"]),
   pullpin: like({ ...stars, last: text }, ["done"]),
   numtower: like({ ...stars, day: text, dayStars: num }, ["done"]),
-  holdpath: like({ stars: each(num), tries: each(num), map: num }, ["stars"]),
-  savedog: like({ ...stars, day: like({ n: num, stars: num, run: num }, ["n", "stars", "run"]), as: each(text) }, [
-    "done",
-  ]),
+  holdpath: like({ stars: each(num), tries: each(num), map: num, as: each(text) }, ["stars"]),
+  savedog: like({ ...stars, day: like({ n: num, stars: num, run: num }, ["n", "stars", "run"]) }, ["done"]),
   saveking: like(stars, ["done"]),
   freezetown: like({ ...stars, night: num }, ["done"]),
   kingwall: like(stars, ["done"]),
@@ -104,7 +102,10 @@ const SHAPES = {
   fish: like({ ...stars, whole: each(num), pearl: each(num), today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   barber: like(stars, ["done"]),
   picnicRun: picnic((v) => list(tower)(v) && v.length === 11),
-  picnicTables: like({ done: each(num), best: each(num), at: text, runs: each(picnic(list(tower))) }, []),
+  picnicTables: like(
+    { done: each(num), best: each(num), as: each(text), at: text, runs: each(picnic(list(tower))) },
+    [],
+  ),
   picnicBest: num,
   lastGame: like({ game: (v) => /^[a-z-]{1,40}$/.test(v), at: text }, ["game"]),
   news: like({ note: num, games: list(text) }, []),

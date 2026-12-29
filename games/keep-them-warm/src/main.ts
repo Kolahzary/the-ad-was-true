@@ -13,6 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { chapters, levels } from "./levels";
 import * as R from "./rules";
@@ -891,6 +892,7 @@ const menu = () => {
   mood.fire = false;
   show("menu", true);
   list.paint();
+  tellUpdated(save, $("chapters"));
 };
 const over = () => {
   const c = $("card");
@@ -901,6 +903,7 @@ const over = () => {
       n = starsFor(warm),
       following = levels[levels.indexOf(level) + 1];
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
+    markWon(save, level.id);
     store();
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${following ? "Good morning" : "The winter is over"}</h2><p>${DEG(warm)} at sunrise. ${warm >= level.stars[1] ? "Warmer than that is hardly possible." : `Three stars take ${DEG(level.stars[1])}.`}${hinted ? " The hint cost a star." : ""}</p>${following ? `<button class="go" id="nx">Next night</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Nights</button></div>`;
     if (following) $("nx").onclick = () => go(following.id);

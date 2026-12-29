@@ -1,5 +1,6 @@
 // Three tools, one house: the hand of the player, the steps of the house, the cards and the street.
 import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { curve, type G } from "./brush";
 import { unpack } from "./code";
 import { garden, house, layout, middle, roomAt, type Shown, type View } from "./house";
@@ -345,7 +346,10 @@ const safe = () => {
     const d = dayNow();
     if (save.today.day !== d) save.today = { day: d, row: save.today.day === d - 1 ? save.today.row + 1 : 1 };
     more = save.today.row > 1 ? `${save.today.row} days in a row.` : "Tomorrow there is another one.";
-  } else save.done[home.id] = Math.max(save.done[home.id] || 0, best ? 2 : 1);
+  } else {
+    save.done[home.id] = Math.max(save.done[home.id] || 0, best ? 2 : 1);
+    markWon(save, home.id);
+  }
   store();
   const i = houses.indexOf(home),
     to = houses.slice(i + 1).find((h) => !save.done[h.id]) ?? houses[i + 1],
@@ -466,6 +470,7 @@ const menu = () => {
         .join("")}</div></section>`;
     })
     .join("");
+  tellUpdated(save, $("street"));
   hang();
 };
 const pause = () => {

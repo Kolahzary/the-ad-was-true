@@ -1,5 +1,6 @@
 // Bring the sheep home: open the gates one after the other, and everybody does what they always do.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { barnAt, calm, flockPoint, gatePoint, ground, heart, high, P, scene, view, wide } from "./draw.ts";
 import { AD, CHAPTERS, DAYS, type Ground } from "./fields.ts";
 import { unpack } from "./pack.ts";
@@ -263,7 +264,10 @@ const won = () => {
     const q = dayNow();
     if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
     more += save.today.row > 1 ? ` ${save.today.row} days in a row.` : " Tomorrow there is another one.";
-  } else save.done[now.id] = Math.max(save.done[now.id] || 0, n);
+  } else {
+    save.done[now.id] = Math.max(save.done[now.id] || 0, n);
+    markWon(save, now.id);
+  }
   store();
   const [a, b] = barnAt(f);
   for (let i = 0; i < 3; i++)
@@ -344,6 +348,7 @@ const menu = () => {
       })
       .join("")}</div></section>`;
   }).join("");
+  tellUpdated(save, $("weeks"));
 };
 
 /* ---------- the fake ad ---------- */

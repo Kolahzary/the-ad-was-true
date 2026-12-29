@@ -34,6 +34,7 @@ import {
   still,
   type Chapter,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { follow, packed, readTry, stepOf, wordsOf, type Try } from "./try";
 import { wayFrom } from "./ways";
 import { IceSim, MELT, type Ice, type IceLevel } from "./ice";
@@ -1259,6 +1260,7 @@ const menu = () => {
   const fresh = chapters.slice(OLD).flatMap((c) => c.levels);
   if (chapters.slice(0, OLD).every((c) => c.levels.every((id) => save.done[id])) && !fresh.some((id) => save.done[id]))
     $("total").insertAdjacentHTML("afterbegin", `${fresh.length} new levels are waiting, and it is cold in there!<br>`);
+  tellUpdated(save, $("chapters"));
 };
 const list = levelList(chapters, levels, () => save.done, pct, go),
   { label } = list;
@@ -1272,6 +1274,7 @@ const over = () => {
   if (o.won) {
     const n = Math.max(1, o.stars - (hinted ? 1 : 0));
     save.done[id] = Math.max(save.done[id] ?? 0, n);
+    markWon(save, id);
     store();
     const all = ORDER.every((q) => save.done[q]);
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && !next ? "You finished the ad" : ["Got there", "Nicely done", "Perfect"][n - 1]}</h2><p>${hinted ? "The hint cost you one star. " : ""}Pulling pins at random wins this level ${pct(id)} of the time.</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>${sendable()}`;

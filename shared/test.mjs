@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
+import { FACES, LEVELS, faceOf } from "../tools/faces.mjs";
 import { Clock } from "./speed.ts";
 const ROOT = join(import.meta.dirname, ".."),
   read = (f) => readFileSync(join(ROOT, f), "utf8"),
@@ -553,6 +554,46 @@ for (const [what, more, persisted, game, want] of [
   Object.assign(p.stored, more);
   p.fire("pageshow", { persisted });
   ok(n === want, "page brought back,", what, "reloads", n);
+}
+
+/* ---------- "Updated" on a level that plays differently since somebody did it ---------- */
+{
+  globalThis.FACES = { now: { a: "1", b: "2", c: "3" }, changed: ["a"] };
+  const { markWon, updated } = await import("./updated.ts"),
+    s = { done: { a: 3, b: 1 } };
+  ok(updated(s, "a") && !updated(s, "b") && !updated(s, "c"), "a win from before 1.15 gets the wrong badge");
+  markWon(s, "a");
+  ok(!updated(s, "a") && s.as.a === "1" && s.done.a === 3, "the badge stays after winning again", s);
+  s.as.b = "older";
+  ok(updated(s, "b") && !updated({ done: {}, as: { b: "older" } }, "b"), "a level that changed since it was won");
+  ok(updated({ stars: { a: 1 } }, "a") && !updated(s, "gone"), "wins called stars, or a level that is gone");
+  markWon(s, "gone");
+  ok(!("gone" in s.as), "remembers a level that nobody knows");
+  delete globalThis.FACES;
+
+  const level = { id: "x", name: "One", tip: "Go!", deep: [{ name: "a", w: 2, h: 1 }] },
+    how = { but: ["tip"], rules: [[(l) => l.home, "new rule"]] },
+    face = faceOf(level, how);
+  ok(
+    face === faceOf({ ...level, id: "y", name: "Two", tip: "?", deep: [{ h: 1, w: 2, name: "b" }] }, how) &&
+      face !== faceOf({ ...level, deep: [{ name: "a", w: 3, h: 1 }] }, how) &&
+      faceOf({ ...level, home: 1 }, how) !== faceOf({ ...level, home: 1 }, { but: ["tip"] }),
+    "words make a level new, or a change doesn't",
+  );
+  const told = [];
+  for (const g of GAMES) {
+    const code = script(g, "main") + script(g, "rules");
+    if (!LEVELS[g]) {
+      ok(["army-and-gates", "one-week-at-the-court"].includes(g), g, "is missing in LEVELS in tools/faces.mjs");
+      continue;
+    }
+    ok(code.includes("tellUpdated(") && code.includes("markWon("), g, "doesn't show or remember what changed");
+    const { now, changed } = JSON.parse(await FACES(g)),
+      few = new Set(Object.values(now)).size;
+    ok(Object.keys(now).length > 3 && few >= Object.keys(now).length - 1, g, "has levels that all look the same");
+    if (changed.length) told.push(`${changed.length} in ${g}`);
+  }
+  console.log(`levels that say "Updated" to those who did them before 1.15: ${told.join(", ") || "none"}`);
 }
 
 if (bad) process.exit(1);

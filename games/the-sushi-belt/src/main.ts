@@ -1,5 +1,6 @@
 // The sushi belt: a tap sends a plate onto the belt. Here are the steps between two taps, the cards and the weeks.
 import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { bar, kitchenFor, layout, rowAt, rowUnder, seatOf, track, whoOf, type Shown, type View } from "./bar";
 import { curve, type G } from "./brush";
 import { NAME, RIM } from "./dishes";
@@ -316,7 +317,10 @@ const won = () => {
     const q = dayNow();
     if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
     more += save.today.row > 1 ? ` ${save.today.row} days in a row.` : " Tomorrow there is another one.";
-  } else save.done[night.id] = Math.max(save.done[night.id] || 0, wentBack ? 1 : 2);
+  } else {
+    save.done[night.id] = Math.max(save.done[night.id] || 0, wentBack ? 1 : 2);
+    markWon(save, night.id);
+  }
   store();
   const i = nights.indexOf(night),
     to = nights.slice(i + 1).find((n) => !save.done[n.id]) ?? nights[i + 1],
@@ -377,6 +381,7 @@ const menu = () => {
         .join("")}</div></section>`;
     })
     .join("");
+  tellUpdated(save, $("weeks"));
 };
 const pause = () => {
   if (mode !== "play") return;

@@ -1,5 +1,6 @@
 // Under the sand: the finger, the camera, who does what, the storm and the menus. The rules are in rules.ts, the maps in maps.ts.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, done, line, mix, oval, words } from "./brush";
 import { maps, stage } from "./maps";
@@ -376,6 +377,7 @@ const over = () => {
       else save.today = { day: d, stars: n, row: t.day === d - 1 ? t.row + 1 : 1 };
     } else {
       save.done[W.c.id] = Math.max(save.done[W.c.id] ?? 0, n);
+      markWon(save, W.c.id);
       save.best[W.c.id] = Math.max(save.best[W.c.id] ?? 0, left);
     }
     store();
@@ -437,6 +439,7 @@ const menu = () => {
         `<button data-id="${m.id}" ${open(i) ? "" : "disabled"}><canvas width="184" height="184"></canvas><h2>${m.name}</h2><p>${open(i) ? m.text : "First find everybody before this one."}</p><span class="st">${starRow(save.done[m.id] ?? 0)}${save.done[m.id] ? `<i>${save.best[m.id] ?? 0} s left</i>` : ""}</span></button>`,
     )
     .join("");
+  tellUpdated(save, $("maps"));
   $("maps")
     .querySelectorAll("button")
     .forEach((b, i) => {

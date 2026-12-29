@@ -1,5 +1,6 @@
 // The game on screen: taps, sound, messages, the fake ad and the menus. The rules are in rules.ts.
 import { $, clamp, fonts, frames, keep, kept, makeSound, midi, show } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { Clock, showSpeed } from "../../../shared/speed";
 import { adGame, adHand, adStep, adText } from "./ad";
 import { levels } from "./levels";
@@ -430,6 +431,7 @@ const menu = () => {
     `<h1>King on the wall</h1><p>${n ? `${n} of ${levels.length * 3} stars` : "You know this ad. This time you can buy the archers."}</p><button class="go" id="go">${n ? `Play level ${go + 1}` : "Play it for real"}</button><div class="levels">${levels.map((l, k) => `<button data-n="${k}" class="${k === go ? "now" : ""}" ${open(k) ? "" : "disabled"} aria-label="Level ${k + 1}, ${l.name}, ${save.done[l.id] ?? 0} of 3 stars"><b>${k + 1}</b><em>${stars(save.done[l.id] ?? 0)}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div><button id="watch">Watch the fake ad again</button>`,
     { go: () => play(go), watch: ad },
   );
+  tellUpdated(save, document.querySelector(".levels")!, (_, i) => levels[i].id);
   soundOn();
   document.querySelectorAll<HTMLElement>("[data-n]").forEach(
     (b) =>
@@ -496,6 +498,7 @@ const finish = () => {
     const last = at === levels.length - 1,
       all = won() === levels.length || (last && won() === levels.length - 1 && !save.done[id]);
     save.done[id] = Math.max(save.done[id] ?? 0, o.stars);
+    markWon(save, id);
     delete save.tries[id];
     store();
     card(

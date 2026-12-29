@@ -13,6 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { chapters, levels } from "./levels";
 import * as R from "./rules";
@@ -920,6 +921,7 @@ const menu = () => {
   mood.ring = false;
   show("menu", true);
   list.paint();
+  tellUpdated(save, $("chapters"));
   /* whoever had finished finds more */
   if (levels.every((l, i) => i < OLD === !!save.done[l.id]))
     $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new floors are waiting!<br>`);
@@ -948,6 +950,7 @@ const over = () => {
     const n = starsFor(s.steps),
       next = levels[levels.indexOf(level) + 1];
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
+    markWon(save, level.id);
     store();
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${next ? "Out of there" : "You left the building"}</h2><p>${s.steps} steps. ${s.steps <= level.par ? "Nobody does it much faster." : `Three stars take ${level.par} or fewer.`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next floor</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Floors</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);

@@ -1,5 +1,6 @@
 // Something is wrong in the tall grass: the nights on the screen, the finger, the text box. The rules are in rules.ts.
 import { $, clamp, fonts, frames, keep, saved, show, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { nights } from "./nights";
 import {
   after,
@@ -280,14 +281,17 @@ const morning = () => {
   let extra = "";
   if (all) {
     save.done[level.id] = 2;
+    markWon(save, level.id);
     delete save.left[level.id];
     if (haunt) {
       save.done[haunt.night] = 2;
+      markWon(save, haunt.night);
       delete save.left[haunt.night];
       extra = `<p><b>${NAME[haunt.who]} followed you home.</b> It has its eyes again, and it is hungry.</p>`;
     }
   } else if (before < 2) {
     save.done[level.id] = 1;
+    markWon(save, level.id);
     save.left[level.id] = lost.join(" ");
   }
   store();
@@ -336,6 +340,7 @@ const paint = () => {
           .join("")}</div></section>`,
     )
     .join("");
+  tellUpdated(save, $("chapters"));
 };
 $("chapters").onclick = (e) => {
   const b = (e.target as HTMLElement).closest("button");

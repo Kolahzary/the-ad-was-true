@@ -43,6 +43,7 @@ import {
   worth,
 } from "./rules.js";
 import { tone, wake } from "./sound.js";
+import { tellUpdated } from "../../../shared/updated.ts";
 
 /* ---------- HUD ---------- */
 const COIN =
@@ -285,6 +286,7 @@ const tablesModal = (h = "Which table?", p = "") => {
     "tables",
   );
   $("modal").firstElementChild.scrollTop = $("modal").scrollTop = 0;
+  tellUpdated(tablesKept(), $("modal").querySelector(".tables"), (b) => b.id.slice(2));
   TABLES.forEach((t) => {
     const e = $("t-" + t.id),
       c = e.querySelector("canvas");

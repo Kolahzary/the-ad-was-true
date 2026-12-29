@@ -1,5 +1,6 @@
 // The little hotel: the house on the screen, taps, the morning shop and the menus. The rules are in rules.ts.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still as calm } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import { C, curve, mix, words } from "./brush";
 import { guest as person } from "./people";
 import * as H from "./house";
@@ -443,6 +444,7 @@ const menu = () => {
   };
   $("nights").innerHTML = WEEK.map(tile).join("");
   $("more").innerHTML = MORE.map(tile).join("");
+  for (const l of ["nights", "more"]) tellUpdated(save, $(l));
   const l = $("long") as HTMLButtonElement;
   l.disabled = !save.done.sun;
   l.querySelector("b")!.textContent = !save.done.sun
@@ -456,6 +458,7 @@ const result = () => {
   else if (S.over === "done") {
     delete save.tries[night.id];
     save.done[night.id] = Math.max(save.done[night.id] ?? 0, R.starsFor(S));
+    markWon(save, night.id);
     save.best[night.id] = Math.max(save.best[night.id] ?? 0, S.coins);
   } else if (S.over === "lost") save.tries[night.id] = (save.tries[night.id] ?? 0) + 1;
   store();
@@ -721,6 +724,7 @@ const tidy = (q: Save): Save => {
       ),
     list = (o: unknown) => (Array.isArray(o) ? [...new Set(o.filter((s) => typeof s === "string"))] : []);
   return {
+    ...q,
     done: nums(q.done, 3),
     best: nums(q.best, 999),
     tries: nums(q.tries, 9),

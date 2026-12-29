@@ -64,6 +64,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "info" | "pause";
@@ -1659,6 +1660,7 @@ const menu = () => {
   const [old, late] = [levels.filter((l) => !l.still), levels.filter((l) => l.still)];
   if (old.every((l) => save.done[l.id]) && !late.some((l) => save.done[l.id]))
     $("total").insertAdjacentHTML("beforeend", "<br />Three more cellars: fifteen new levels, and no clock!");
+  tellUpdated(save, $("chapters"));
 };
 const LOST: Record<Cause, [string, string]> = {
   fire: ["Well done, the king", "The fire reached him. Blue puts it out."],
@@ -1696,6 +1698,7 @@ const over = () => {
     const n = Math.max(1, game.stars - (hinted ? 1 : 0)),
       next = levels[levels.indexOf(level) + 1];
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
+    markWon(save, level.id);
     store();
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You finished the ad" : "The king is free"}</h2><p>${level.still ? `Out in ${moves(game.moves)}. ${game.stars === 3 ? "That is few enough for three stars." : `Three stars take ${level.stars[0]}.`}` : `Out in ${clock(game.seconds)}. ${game.stars === 3 ? "That is quick enough for three stars." : `Three stars take ${clock(level.stars[0])}.`}`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);

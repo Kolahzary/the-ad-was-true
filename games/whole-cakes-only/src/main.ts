@@ -12,6 +12,7 @@ import {
   show,
   starRow,
 } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, box, curve, done, line, mix, oval, words, type G } from "./brush";
 import { chapters, days } from "./days";
@@ -546,6 +547,7 @@ const menu = () => {
   mode = "menu";
   only("menu");
   list.paint(isToday() ? null : day.id);
+  tellUpdated(save, $("chapters"));
   const t = save.today,
     d = dateNow();
   $("today").querySelector("b")!.textContent =
@@ -562,7 +564,10 @@ const result = () => {
       t = save.today;
     if (t.day === d) t.used = Math.min(t.used, S.used);
     else save.today = { day: d, used: S.used, row: t.day === d - 1 ? t.row + 1 : 1 };
-  } else save.done[day.id] = Math.max(save.done[day.id] ?? 0, R.starsFor(day, S));
+  } else {
+    save.done[day.id] = Math.max(save.done[day.id] ?? 0, R.starsFor(day, S));
+    markWon(save, day.id);
+  }
   store();
 };
 const card = (html: string) => {
@@ -836,6 +841,7 @@ const tidy = (q: Save): Save => {
   const num = (v: unknown) => (Number.isFinite(v) && (v as number) > 0 ? Math.round(v as number) : 0),
     t = (q.today && typeof q.today === "object" ? q.today : {}) as Save["today"];
   return {
+    ...q,
     done: Object.fromEntries(
       Object.entries(q.done && typeof q.done === "object" ? q.done : {})
         .filter(([k, v]) => days.some((d) => d.id === k) && num(v))

@@ -1,5 +1,6 @@
 // Puts the levels, the rules, the drawing and the licence texts into one page: dist/pull-the-pin/index.html.
 import { build } from "esbuild";
+import { FACES } from "../../tools/faces.mjs";
 import { put } from "../../tools/lib.mjs";
 import { markOf, sendTo, sends } from "../../tools/tries.mjs";
 import { readFileSync as read, readdirSync, writeFileSync as write } from "node:fs";
@@ -40,6 +41,7 @@ const out = await build({
   entryPoints: ["src/main.ts"],
   nodePaths: ["node_modules"],
   bundle: true,
+  define: { FACES: await FACES("pull-the-pin") },
   minify: true,
   format: "iife",
   target: "es2020",

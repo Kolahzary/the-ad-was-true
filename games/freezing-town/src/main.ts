@@ -53,6 +53,7 @@ import {
 import { play, snd, wake, weather } from "./sound";
 import { many, morning } from "./words";
 import { $, chaptersOf, fonts, frames, keep, levelList, saved, starRow, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "info" | "pause";
@@ -1647,6 +1648,7 @@ const menu = () => {
   const all = levels.every((l) => save.done[l.id]),
     n = levels.length + save.night;
   list.paint();
+  tellUpdated(save, $("chapters"));
   if (save.night > 1) $("total").insertAdjacentHTML("beforeend", `, <b>${n - 1}</b> nights survived`);
   if (all) {
     $("go").textContent = `Play night ${n}`;
@@ -1669,7 +1671,10 @@ const over = () => {
   if (o.won) {
     const n = game.stars;
     if (endless) save.night = Math.max(save.night, endless + 1);
-    else save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
+    else {
+      save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
+      markWon(save, level.id);
+    }
     store();
     const sent = game.sent ? ` ${many(game.sent, "stranger was", "strangers were")} left outside the gate.` : "";
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You outlasted the ad" : "The sun is up"}</h2><p>${morning(o.saved, lost, o.ice)}${sent} ${n === 3 ? "" : `Three stars take ${level.stars[0]} people.`}</p><button class="go" id="nx">${last ? "More nights" : "Next night"}</button><div class="two2"><button id="ag">Again</button><button id="lv">Levels</button></div>`;

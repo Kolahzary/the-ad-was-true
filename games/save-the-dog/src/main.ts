@@ -41,16 +41,15 @@ import { AD_LINE } from "./ad";
 import { follower, linkOf, packed, readTry, wordsOf, type Try } from "./try";
 import { sendCard } from "../../../shared/send";
 import { DAYS, dayNumber, dressed, pageOf } from "./daily";
-import { updated } from "./updated";
 import counted from "./odds.json";
 import { $, fonts, frames, keep, levelList, saved, show, starRow, still } from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
 import data from "./levels.gen.json";
 
 const {
   chapters,
   levels,
   marks: madeWith,
-  faces,
   sendTo,
   sends,
 } = data as unknown as {
@@ -58,8 +57,6 @@ const {
   levels: Record<string, Level>;
   /** The rules each level is made with now. */
   marks: Record<string, string>;
-  /** What each level is like now, see face.mjs. */
-  faces: Record<string, string>;
   /** Where tries go, or nothing: then there is no button. */
   sendTo: string;
   /** From the first chapter on, how many can be sent. */
@@ -74,8 +71,6 @@ interface Save {
   done: Record<string, number>;
   seen: boolean;
   day?: { n: number; stars: number; run: number };
-  /** What a level was like when he was saved there last. */
-  as?: Record<string, string>;
 }
 let save: Save = { done: {}, seen: false };
 /** The day number while the page of the day is on the table. */
@@ -1064,7 +1059,6 @@ const list = levelList(
     () => save.done,
     (q) => share(q),
     (q) => go(q),
-    { badge: (q) => (updated(save, faces, q) ? "Updated" : "") },
   ),
   { label } = list;
 /** Levels he is safe in, but with a star still to get. */
@@ -1082,10 +1076,7 @@ const menu = () => {
   for (const s of ["hud", "card", "ad"]) show(s, false);
   show("menu", true);
   list.paint(from);
-  show(
-    "changed",
-    ORDER.some((q) => updated(save, faces, q)),
-  );
+  tellUpdated(save, $("chapters"));
   const n = dayNumber(),
     d = save.day,
     run = d && d.n >= n - 1 ? d.run : 0,
@@ -1180,7 +1171,7 @@ const over = () => {
       first = !ORDER.every((k) => save.done[k]);
     if (day === null) {
       save.done[q] = Math.max(save.done[q] ?? 0, n);
-      save.as = { ...save.as, [q]: faces[q] };
+      markWon(save, q);
     } else
       save.day = {
         n: day,
