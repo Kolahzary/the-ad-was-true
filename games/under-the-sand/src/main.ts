@@ -35,7 +35,9 @@ let W: R.World = R.begin(maps[0]),
   /** Who is asked what to do, and who still waits for a first word. */
   asked = "",
   queue: string[] = [],
-  told = "";
+  told = "",
+  /** Until when the page says how a rock moves. */
+  pushT = 0;
 let flies: { good: R.Good; x: number; y: number; to: [number, number]; you: boolean; t: number }[] = [],
   floats: { x: number; y: number; t: number; w: string; c: string; s: number }[] = [];
 const bits = makeBits();
@@ -158,6 +160,7 @@ const ready = (): Record<R.Job, string> => {
       (open.some((p) => R.lacks(p, "plank") > 0) ? (W.saw?.plank ?? 0) : 0),
     lack = open.reduce((a, p) => a + Math.max(0, R.lacks(p, "plank")), 0),
     nail = open.reduce((a, p) => a + p.has.plank + p.has.stone - p.fixed, 0),
+    rock = open.find((p) => p.site.folk && d[p.spot] >= 0),
     dunes = W.sand.filter((s, c) => s > R.THIN && R.sides(W, c).some((k) => d[k] >= 0 || W.sand[k] > R.THIN)).length,
     wood = Math.max(0, R.wants(W, "log")),
     stone = Math.max(0, R.wants(W, "stone"));
@@ -173,7 +176,7 @@ const ready = (): Record<R.Job, string> => {
           : lack
             ? "no logs"
             : "nothing",
-    build: nail ? `${nail} ready` : open.length ? "waits" : "nothing",
+    build: nail ? `${nail} ready` : rock ? `rock ${rock.push}/${rock.site.folk}` : open.length ? "waits" : "nothing",
   };
 };
 const ask = (id: string, first = false) => {
@@ -181,6 +184,8 @@ const ask = (id: string, first = false) => {
   if (!m || (mode !== "play" && mode !== "ask")) return;
   mode = "ask";
   asked = id;
+  /* whoever was tapped before being introduced isn't introduced again */
+  queue = queue.filter((q) => q !== id);
   stick = null;
   keys.clear();
   const e = $("ask"),
@@ -321,12 +326,15 @@ const happened = (e: R.Event) => {
         door: "It's open!",
         tower: "What a view!",
         well: "Water! Everybody is quicker.",
+        rock: "It rolls away!",
       }[p.site.what],
       x,
       y - 1.2,
       "#fff",
       19,
     );
+    if (p.site.what === "rock")
+      bits.burst(x * A.U + 20, y * A.U + 20, 22, ["#9893b2", "#c4c0d8", C.sandL], 210, 320, 7, 0.8, 1);
     if (p.site.what === "well" || p.site.what === "tower")
       for (const m of W.men) if (m.state === "up") M.glad[m.id] = 1.2;
   } else if (e.is === "found") {
@@ -412,6 +420,9 @@ const menu = () => {
     t = save.today,
     d = dateNow();
   $("total").innerHTML = `<b>${got}</b> of ${maps.length * 3} stars`;
+  /* somebody who had found everybody before there were more places */
+  if (maps.slice(0, OLD).every((m) => save.done[m.id]) && !maps.slice(OLD).some((m) => save.done[m.id]))
+    $("total").insertAdjacentHTML("afterbegin", `${maps.length - OLD} new places are waiting!<br>`);
   $("go").textContent = `Play: ${now.name}`;
   $("go").onclick = () => start(now.id);
   $("today").querySelector("b")!.innerHTML =
@@ -433,6 +444,8 @@ const menu = () => {
       b.onclick = () => start(maps[i].id);
     });
 };
+/** So many places there were at first. */
+const OLD = 10;
 /** A map as a small picture: sand, or what was under it. */
 const picture = (c: HTMLCanvasElement, m: R.Chart, found: boolean) => {
   const w = R.begin(m);
@@ -592,7 +605,17 @@ const tapped = (X: number, Y: number) => {
   } else if (p) {
     play("tap");
     W.first = W.first === p.site.id ? "" : p.site.id;
-    if (W.first) float("This first!", R.mid(W, p.cells[0])[0], R.mid(W, p.cells[0])[1] - 1.7, C.gold, 19);
+    if (W.first && p.site.folk) {
+      /* whoever has the hammer comes to push */
+      float("Everybody push!", R.mid(W, p.cells[0])[0] + 0.5, R.mid(W, p.cells[0])[1] - 1.7, C.gold, 19);
+      for (const m of W.men)
+        if (m.job === "build") {
+          m.goal = null;
+          m.path = [];
+          m.think = 0;
+        }
+      pushT = time + 7;
+    } else if (W.first) float("This first!", R.mid(W, p.cells[0])[0], R.mid(W, p.cells[0])[1] - 1.7, C.gold, 19);
     for (const m of W.men) if (m.job === "carry" && !R.sum(m.load)) m.goal = null;
   }
 };
@@ -676,6 +699,18 @@ const say = (w: string) => {
 };
 const word = (): string => {
   if (mode !== "play") return "";
+  const rock = W.places.find((p) => p.site.folk && !p.done && R.known(W, p));
+  if (rock) {
+    const n = rock.site.folk!,
+      all = hands().length + 1,
+      on = hands().filter((m) => m.job === "build").length,
+      near = rock.front.some((c) => Math.hypot(R.mid(W, c)[0] - W.you.x, R.mid(W, c)[1] - W.you.y) < 2);
+    if (rock.push < n && (time < pushT || near)) {
+      if (all < n) return `${n} have to push at once. Find more people first.`;
+      if (on + 1 < n) return `${n} have to push at once: you, and ${n - 1} with the job Build. Tap a face.`;
+      if (!near) return "Now push with them.";
+    }
+  }
   const h = W.you,
     first = W.c.id === "m1",
     wait = W.places.find((p) => !p.done && R.known(W, p));
@@ -776,7 +811,9 @@ const paint = (dt: number) => {
       if (p.done || !R.known(W, p)) continue;
       const [x, y] = R.mid(W, p.cells[0]);
       edge(x, y, W.first === p.site.id ? C.gold : C.cream, () =>
-        A.good(g, R.lacks(p, "plank") > 0 || !p.site.stone ? "plank" : "stone", 0, 0, 0.8),
+        p.site.folk
+          ? A.boulder(g, 0, 4, 3)
+          : A.good(g, R.lacks(p, "plank") > 0 || !p.site.stone ? "plank" : "stone", 0, 0, 0.8),
       );
     }
     if (R.has(W, "tower"))

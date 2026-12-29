@@ -28,7 +28,21 @@ export const player = (way: Way) => {
     /* who does what */
     const free = w.men.filter((m) => m.state === "up" && m.folk.good !== "sniff");
     if (way !== "alone") for (const m of free) if (!m.job) R.give(w, m.id, m.folk.good as R.Job);
-    if (way === "good" && w.t > next) {
+    /* a rock: as many as it needs, whoever is nearest, and afterwards everybody goes back to work */
+    const rock = w.places.find((p) => p.site.folk && !p.done && R.known(w, p) && free.length + 1 >= p.site.folk),
+      hammers = free.filter((m) => m.job === "build").length;
+    let push = !!rock && hammers + 1 >= rock.site.folk!;
+    if (rock && way === "good" && !push) {
+      const [x, y] = R.mid(w, rock.spot);
+      free
+        .filter((m) => m.job !== "build")
+        .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))
+        .slice(0, rock.site.folk! - 1 - hammers)
+        .forEach((m) => R.give(w, m.id, "build"));
+      push = true;
+    }
+    if (rock && push) w.first = rock.site.id;
+    if (way === "good" && w.t > next && !(rock && push)) {
       next = w.t + 2.5;
       const o = waiting(w);
       /* whoever stands around goes where most is waiting */
@@ -78,6 +92,7 @@ export const player = (way: Way) => {
         l = y.load,
         full = R.sum(l) >= R.CAP,
         lack = open.reduce((a, p) => a + R.lacks(p, "plank"), 0);
+      if (rock && push) offer(rock.front.find((c) => d[c] >= 0) ?? rock.spot, 60);
       for (const p of open) {
         const n = Math.min(l.plank, R.lacks(p, "plank")) + Math.min(l.stone, R.lacks(p, "stone"));
         if (n) offer(p.spot, n * 4);

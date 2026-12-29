@@ -144,6 +144,8 @@ export const LOOK: Record<string, Look> = {
   },
 };
 export interface Pose {
+  /** Both hands against a rock. */
+  push?: boolean;
   /** Where it goes: -1 left, 1 right. */
   face?: number;
   back?: boolean;
@@ -354,9 +356,11 @@ export const person = (g: G, x: number, y: number, l: Look, p: Pose, k = 1) => {
   };
   if (!p.back && n) pile(g, p.load!, (p.sway ?? 0) * f, -3, -14);
   if (n) arm(-1, -11.5, -15);
+  else if (p.push) arm(-1, -9, -34 + Math.sin(t * 11) * 1.6);
   else if (p.glad) arm(-1, -14, -31);
   else arm(-1, -11, -12 + st * 3);
-  if (p.back) arm(1, 11, -12 - st * 2);
+  if (p.push && !n) arm(1, 9, -34 - Math.sin(t * 11) * 1.6);
+  else if (p.back) arm(1, 11, -12 - st * 2);
   /* the shirt */
   g.beginPath();
   g.moveTo(-7, -25);
@@ -399,7 +403,7 @@ export const person = (g: G, x: number, y: number, l: Look, p: Pose, k = 1) => {
       const a = mix(-0.7, 1.35, e);
       arm(1, 9.5 + Math.sin(a) * 8, -18 - Math.cos(a) * 8);
     } else arm(1, 11 + (act === "saw" ? Math.sin(beat * TAU * 1.5) * 5 : 0), -14);
-  } else if (!p.back) arm(1, p.glad ? 14 : 11, p.glad ? -31 : -12 - st * 3);
+  } else if (!p.back && (!p.push || n)) arm(1, p.glad ? 14 : 11, p.glad ? -31 : -12 - st * 3);
   g.restore();
 };
 /** Biscuit. */
@@ -606,13 +610,65 @@ export const tower = (g: G, x: number, y: number, part: number, time: number) =>
   curve(g, `M0 0C8 -5 ${12 + Math.sin(time * 5) * 2} 3 20 -2V10C12 14 8 6 0 11Z`, x, y - 118, "#ffc928", 2);
   line(g, [x, y - 101, x, y - 119], C.ink, 3);
 };
+/** The big rock in the way. part: how far it has rolled, shake: somebody pushes. */
+export const bigRock = (g: G, x: number, y: number, part: number, shake: number) => {
+  const up = part * 15;
+  shade(g, x, y + 28, 40, 14);
+  g.save();
+  g.translate(x + shake * 1.6, y - 8 - up);
+  g.beginPath();
+  g.moveTo(-39, 14);
+  g.bezierCurveTo(-46, -18, -28, -44, 2, -45);
+  g.bezierCurveTo(32, -45, 45, -18, 39, 13);
+  g.bezierCurveTo(34, 38, -32, 40, -39, 14);
+  g.closePath();
+  done(g, "#9893b2", 3);
+  g.save();
+  g.clip();
+  /* it rolls: the light patches and cracks move over it */
+  g.translate(0, -part * 46);
+  for (const v of [0, 62]) {
+    curve(g, "M-24 -22C-14 -38 10 -40 22 -30C10 -26 -8 -24 -24 -22Z", 0, v, "#c4c0d8", 0);
+    line(g, [-12, 0 + v, -4, 10 + v, -8, 22 + v], "#6f6a8c", 3);
+    line(g, [14, -14 + v, 20, -4 + v, 15, 5 + v], "#6f6a8c", 2.6);
+    oval(g, -25, 8 + v, 5, 3.4);
+    g.fillStyle = "#827d9f";
+    g.fill();
+  }
+  g.restore();
+  g.restore();
+};
+/** How many have to push, and how many do. */
+const crowd = (g: G, x: number, y: number, p: { folk: number; push: number; first: boolean; time: number }) => {
+  const w = p.folk * 19 + 12,
+    v = y + Math.sin(p.time * 2.4) * 1.5,
+    c = p.first ? C.gold : C.cream;
+  curve(g, "M-6 -1L0 8L6 -1", x, v + 13, c, 2.6);
+  box(g, x - w / 2, v - 15, w, 29, 9);
+  done(g, c, 2.6);
+  g.fillStyle = c;
+  g.fillRect(x - 5, v + 10, 10, 3.4);
+  for (let i = 0; i < p.folk; i++) {
+    const a = x + (i - (p.folk - 1) / 2) * 19,
+      on = i < p.push;
+    g.beginPath();
+    g.moveTo(a - 6.5, v + 9);
+    g.bezierCurveTo(a - 6.5, v - 4, a + 6.5, v - 4, a + 6.5, v + 9);
+    g.closePath();
+    done(g, on ? "#36a45a" : "#e3d1a5", on ? 2 : 1.6);
+    oval(g, a, v - 6, 4.6);
+    done(g, on ? "#36a45a" : "#e3d1a5", on ? 2 : 1.6);
+  }
+  if (p.first) star(g, x + w / 2 - 1, v - 14, 9, "#fff");
+};
 /** What is missing, over the place. */
 export const wish = (
   g: G,
   x: number,
   y: number,
-  p: { what: Work; plank: number; stone: number; first: boolean; time: number },
+  p: { what: Work; plank: number; stone: number; first: boolean; time: number; folk?: number; push?: number },
 ) => {
+  if (p.folk) return crowd(g, x, y, { folk: p.folk, push: p.push ?? 0, first: p.first, time: p.time });
   const l: [Good, number][] = [];
   if (p.plank > 0) l.push(["plank", p.plank]);
   if (p.stone > 0) l.push(["stone", p.stone]);

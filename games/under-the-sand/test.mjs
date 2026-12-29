@@ -1,4 +1,39 @@
 // Simulated players try every place: one who thinks along, one who gives everybody one job, and one who does everything alone.
+// node test.mjs   shares the places and days out over at most 4 processes, or as many as SHARES says
+import { fork } from "node:child_process";
+import { availableParallelism } from "node:os";
+const [share, shares] = process.argv.slice(2).map(Number);
+if (!shares) {
+  const n = +process.env.SHARES || Math.max(1, Math.min(4, availableParallelism() >> 1)),
+    told = [],
+    codes = await Promise.all(
+      Array.from(
+        { length: n },
+        (_, i) =>
+          new Promise((done) =>
+            fork(import.meta.filename, [String(i), String(n)])
+              .on("message", (m) => told.push(m))
+              .on("exit", (c) => done(c ?? 1)),
+          ),
+      ),
+    ),
+    days = told.flatMap((m) => m.days),
+    line = told.flatMap((m) => m.line).sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1)));
+  let fine = codes.every((c) => c === 0);
+  if (new Set(days).size !== 30 || days.length !== 30) {
+    fine = false;
+    console.log("FAIL days repeat, or are missing");
+  }
+  if (line.length !== 22) {
+    fine = false;
+    console.log("FAIL not every place was tried", line.length);
+  }
+  console.log(fine ? `all good: ${line.join(", ")} seconds, and 30 days` : "not good");
+  process.exit(fine ? 0 : 1);
+}
+let turn = 0;
+/** Is this one ours? */
+const mine = () => turn++ % shares === share;
 const R = await import("./src/rules.ts"),
   { maps } = await import("./src/maps.ts"),
   { clever, play, player } = await import("./src/players.ts"),
@@ -34,8 +69,70 @@ const stock = (c) => {
     ok(m.folk.in || R.around(free, m.c).some((k) => d[k] >= 0), c.id, m.folk.name, "can't be reached");
   ok(new Set(c.people.map((p) => p.name)).size === c.people.length, c.id, "somebody is there twice");
 };
-const line = [];
-maps.forEach((c, i) => {
+/* from the eleventh place on: whatever is built first, there is enough for everything that stands open, and enough people for a rock */
+const anyOrder = (c) => {
+  const f = R.begin(c),
+    seen = new Set();
+  f.sand.fill(0);
+  ok(f.places.length === c.sites.length, c.id, "something can't be reached to build it");
+  const go = (done) => {
+    const key = [...done].sort().join("");
+    if (seen.has(key)) return;
+    seen.add(key);
+    for (const p of f.places) p.done = done.has(p.site.id);
+    const d = R.flood(f, R.cellAt(f, f.you.x, f.you.y)),
+      near = (i) => d[i] >= 0 || R.around(f, i).some((k) => d[k] >= 0),
+      open = f.places.filter((p) => !p.done && d[p.spot] >= 0),
+      sum = (k) => f.places.filter((p) => p.done || open.includes(p)).reduce((a, p) => a + (p.site[k] ?? 0), 0),
+      stock = (what, n) => f.blocks.filter((b) => b.what === what && near(b.c)).length * n,
+      up = 1 + f.men.filter((m) => m.folk.good !== "sniff" && (m.folk.in ? done.has(m.folk.in) : near(m.c))).length;
+    ok(stock("log", R.TRUNK) >= sum("plank"), c.id, key, "not enough wood");
+    ok(stock("stone", R.ROCK) >= sum("stone"), c.id, key, "not enough stones");
+    if (sum("plank")) ok(near(f.saw.c), c.id, key, "the saw is on the other side");
+    ok(!open.length || open.some((p) => (p.site.folk ?? 0) <= up), c.id, key, "too few people for the rock");
+    if (!open.length)
+      for (const m of f.men) ok(m.folk.in ? done.has(m.folk.in) : near(m.c), c.id, m.folk.name, "is shut in");
+    for (const p of open) if ((p.site.folk ?? 0) <= up) go(new Set([...done, p.site.id]));
+  };
+  go(new Set());
+  ok(new Set(c.people.map((p) => p.name)).size === c.people.length, c.id, "somebody is there twice");
+};
+const line = [],
+  OLD = 10;
+maps.slice(OLD).forEach((c, i) => {
+  if (!mine()) return;
+  anyOrder(c);
+  const good = play(c, "good", c.time),
+    once = play(c, "once", c.time),
+    alone = play(c, "alone", c.time),
+    stars = (w) => (w.over === "won" ? R.starsFor(c, c.time - w.t) : 0);
+  ok(stars(good) === 3, c.id, "three stars are too hard", good.t, c.time);
+  ok(c.left[0] > c.left[1] && c.left[1] > 0, c.id, "strange stars", c.left);
+  ok(stars(once) < 3, c.id, "the job with the star is enough", once.t, c.time);
+  if (i > 1) ok(stars(alone) < 2, c.id, "can be done alone", alone.t, c.time);
+  line.push(`${c.id} ${Math.round(good.t)} of ${c.time}`);
+});
+/* a rock: one too few and it stays, enough and it is gone after a while, and whoever pushed is free again */
+{
+  const c = maps[OLD],
+    w = R.begin(c),
+    p = w.places.find((p) => p.site.folk);
+  w.sand.fill(0);
+  const l = w.men.slice(0, p.site.folk - 1);
+  for (const m of l) {
+    m.state = "up";
+    [m.x, m.y] = R.mid(w, p.spot);
+  }
+  [w.you.x, w.you.y] = R.mid(w, p.spot);
+  l.slice(1).forEach((m) => R.give(w, m.id, "build"));
+  for (let i = 0; i < 300; i++) R.step(w, 0, 0);
+  ok(!p.done && p.push === p.site.folk - 1, "a rock moves for too few", p.push);
+  R.give(w, l[0].id, "build");
+  for (let i = 0; i < 300; i++) R.step(w, 0, 0);
+  ok(p.done && l.every((m) => m.goal?.at !== p.site.id), "a rock stays", p.push);
+}
+maps.slice(0, OLD).forEach((c, i) => {
+  if (!mine()) return;
   stock(c);
   const good = play(c, "good", 600),
     once = play(c, "once", 600),
@@ -50,6 +147,7 @@ maps.forEach((c, i) => {
 });
 /* who does what is worth a thought */
 for (const c of maps.slice(4, 6)) {
+  if (!mine()) continue;
   const { w } = clever(c, 600),
     once = play(c, "once", 600);
   ok(w.t < once.t * 0.9, c.id, "thinking doesn't help", w.t, once.t);
@@ -62,6 +160,7 @@ for (const c of maps.slice(4, 6)) {
 }
 /* nothing gets lost: what was chopped is somewhere, whatever people are told */
 for (const c of maps) {
+  if (!mine()) continue;
   const w = R.begin({ ...c, time: 300 }),
     p = player("once"),
     all = w.blocks.reduce((a, b) => a + b.left, 0);
@@ -94,14 +193,14 @@ for (const c of maps) {
     ok(m.state !== "up" || !R.solid(w, R.cellAt(w, m.x, m.y)), c.id, m.folk.name, "stands in a wall");
 }
 /* thirty mornings */
-const seen = new Set();
+const days = [];
 for (let d = 20815; d < 20845; d++) {
+  if (!mine()) continue;
   const c = { ...todayOf(d), id: `day ${d}` };
   stock(c);
   const w = play(c, "once", 600);
   ok(w.over === "won" && R.starsFor(c, c.time - w.t) === 3, c.id, "is too hard", w.t, c.time);
-  seen.add(c.rows.join());
+  days.push(c.rows.join());
 }
-ok(seen.size === 30, "days repeat");
-console.log(bad ? `${bad} failures` : `all good: ${line.join(", ")} seconds, and 30 days`);
-process.exit(bad ? 1 : 0);
+if (bad) console.log(`${bad} failures`);
+process.send({ days, line }, () => process.exit(bad ? 1 : 0));

@@ -35,7 +35,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/the-plague-doctor.jpg" width="150" alt=""> | [The plague doctor](games/the-plague-doctor) | Look at the sick, find the page in the book, brew two herbs, and keep the rats out of the houses. Four towns and any number of strange ones |
 | <img src="site/pictures/something-is-wrong.jpg" width="150" alt=""> | [Something is wrong here](games/something-is-wrong) | One thing in the room can't be. No clock: look until you see it. Then three at a time, a whole house that has to agree, and rooms in which perhaps nothing is wrong |
 | <img src="site/pictures/fins-or-shoes.jpg" width="150" alt=""> | [Fins or shoes?](games/fins-or-shoes) | A race through rivers, cliffs and ice. Pack three of five things and change at the right moment. 24 tracks and a new one every morning, against others who run the same race every time |
-| <img src="site/pictures/under-the-sand.jpg" width="150" alt=""> | [Under the sand](games/under-the-sand) | Run over the sand and dig out saws, trunks and people. Give everybody a job, and find the last one before the storm. Ten places and a new one every morning |
+| <img src="site/pictures/under-the-sand.jpg" width="150" alt=""> | [Under the sand](games/under-the-sand) | Run over the sand and dig out saws, trunks and people. Give everybody a job, and find the last one before the storm. 22 places and a new one every morning |
 | <img src="site/pictures/everything-fits.jpg" width="150" alt=""> | [Everything fits in this flat](games/everything-fits) | Drag rooms and furniture into a home until no square is free, and make everybody who moves in happy. Thirty homes in six houses and a new one every morning |
 | <img src="site/pictures/in-the-tall-grass.jpg" width="150" alt=""> | [Something is wrong in the tall grass](games/in-the-tall-grass) | A cute old creature game, and something in it is not right. Walk home at night, step by step, with four small creatures that help, and leave nobody behind. Thirty-six nights, and from the twenty-fifth on somebody small walks in your footsteps |
 | <img src="site/pictures/the-mending-shop.jpg" width="150" alt=""> | [The mending shop](games/the-mending-shop) | People bring broken things. Join the pieces of dishes until the cracks click and shine golden, lay coloured glass until the light is right, put wheels into small machines until they run. Thirty-six things and a new one every day |
@@ -276,8 +276,9 @@ Bugs and ideas for later are in the issues.
   the mistakes that were put in, nothing in a normal room, and every mistake must be big enough for a finger.
 - **Fins or shoes?:** simulated runners try every bag on every track. Good hands win everywhere, very good ones with more than
   one bag wherever there is a choice, slow thumbs always get to the end, and a run that was kept runs exactly the same way again.
-- **Under the sand:** simulated players find everybody in all ten places and on 30 days before the storm. From the third
-  place on nobody can do it alone, and somebody who thinks ahead is quicker than somebody who gives everybody one job.
+- **Under the sand:** simulated players find everybody in all 22 places and on 30 days before the storm. From the third
+  place on nobody can do it alone, and somebody who thinks ahead is quicker than somebody who gives everybody one job. In the
+  last twelve the job with the star never gets three stars, and whatever is built first, there is enough for the rest.
 - **Everything fits in this flat:** every home has a way to fill it with doors to every room and all wishes granted, and the program finds
   all ways. The homes of two years of mornings have exactly one, and from the third house on the wishes decide.
 - **Something is wrong in the tall grass:** every night can be done with everybody home, also when somebody who was left behind

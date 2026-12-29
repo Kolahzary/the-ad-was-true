@@ -243,6 +243,18 @@ const ladder = (g: G, W: R.World, p: R.Place) => {
   }
 };
 
+/** Somebody at a rock, and is this one there? */
+const pushes = (W: R.World, m: R.Man) =>
+  m.goal?.k === "build" && !m.path.length && W.places.some((p) => p.site.folk && p.site.id === m.goal!.at);
+const atRock = (W: R.World, x: number, y: number) =>
+  W.places.some(
+    (p) =>
+      p.site.folk &&
+      !p.done &&
+      R.known(W, p) &&
+      p.front.some((c) => Math.hypot(R.mid(W, c)[0] - x, R.mid(W, c)[1] - y) < 0.8),
+  );
+
 export const draw = (g: G, W: R.World, v: View, m: Memo, t: number, extra?: (g: G) => void) => {
   const K = v.k * v.dpr;
   g.setTransform(K / U, 0, 0, K / U, (v.w / 2 - v.x * v.k) * v.dpr, (v.h / 2 - v.y * v.k) * v.dpr);
@@ -362,7 +374,23 @@ export const draw = (g: G, W: R.World, v: View, m: Memo, t: number, extra?: (g: 
     if (p.site.what === "ladder") {
       all.push([Math.floor(p.cells[p.cells.length - 1] / W.w) + 0.04, () => ladder(g, W, p)]);
     } else if (p.site.what === "door") all.push([row + 0.1, () => A.hatch(g, x, y, p.done ? 1 : 0, t)]);
-    else if (p.site.what === "well") {
+    else if (p.site.what === "rock") {
+      const xs = p.cells.map((i) => at(i)[0]),
+        ys = p.cells.map((i) => at(i)[1]),
+        part = Math.min(1, p.t / R.PUSH);
+      if (!p.done)
+        all.push([
+          Math.floor(p.cells[p.cells.length - 1] / W.w) + 0.5,
+          () =>
+            A.bigRock(
+              g,
+              (Math.min(...xs) + Math.max(...xs)) / 2,
+              (Math.min(...ys) + Math.max(...ys)) / 2,
+              part,
+              p.push && !W.over ? Math.sin(t * 31) * (p.push / p.site.folk!) : 0,
+            ),
+        ]);
+    } else if (p.site.what === "well") {
       if (R.known(W, p)) all.push([row + 0.6, () => A.well(g, x, y, Math.max(0.05, p.fixed / all_), t)]);
     } else if (p.site.what === "tower" && R.known(W, p))
       all.push([row + 0.6, () => A.tower(g, x, y, p.fixed / all_, t)]);
@@ -414,7 +442,8 @@ export const draw = (g: G, W: R.World, v: View, m: Memo, t: number, extra?: (g: 
     () =>
       A.person(g, h.x * U, h.y * U + 8, A.LOOK.you, {
         face: hf.f,
-        back: hf.back && !h.act,
+        push: atRock(W, h.x, h.y) && !h.vx && !h.vy,
+        back: (hf.back && !h.act) || (atRock(W, h.x, h.y) && !h.vx && !h.vy),
         walk: m.walk.you,
         act: h.act as R.Job,
         load: h.load,
@@ -443,9 +472,10 @@ export const draw = (g: G, W: R.World, v: View, m: Memo, t: number, extra?: (g: 
         else
           A.person(g, x, y, A.LOOK[q.folk.name], {
             face: fc.f,
-            back: fc.back && q.path.length > 0,
+            back: (fc.back && q.path.length > 0) || pushes(W, q),
+            push: pushes(W, q),
             walk: m.walk[q.id],
-            act: q.busy && !q.path.length && q.job !== "carry" ? (q.job ?? "") : "",
+            act: q.busy && !q.path.length && q.job !== "carry" && !pushes(W, q) ? (q.job ?? "") : "",
             load: q.load,
             glad: m.glad[q.id],
             bored: idle || (q.goal !== null && !q.busy),
@@ -474,12 +504,14 @@ export const draw = (g: G, W: R.World, v: View, m: Memo, t: number, extra?: (g: 
     A.wish(
       g,
       (Math.min(...xs) + Math.max(...xs)) / 2,
-      (Math.min(...ys) + Math.max(...ys)) / 2 - (p.site.what === "bridge" ? 14 : 44),
+      (Math.min(...ys) + Math.max(...ys)) / 2 - (p.site.what === "bridge" ? 14 : p.site.folk ? 74 : 44),
       {
         what: p.site.what,
         plank: R.lacks(p, "plank"),
         stone: R.lacks(p, "stone"),
         first: W.first === p.site.id,
+        folk: p.site.folk,
+        push: p.push,
         time: t,
       },
     );

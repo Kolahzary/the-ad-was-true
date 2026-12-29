@@ -4,14 +4,19 @@ export type Good = "log" | "plank" | "stone";
 export const GOODS: Good[] = ["log", "plank", "stone"];
 export type Job = "dig" | "chop" | "carry" | "saw" | "build";
 export const JOBS: Job[] = ["dig", "chop", "carry", "saw", "build"];
-/** A bridge and a ladder lead on, behind a door sits somebody. A tower shows where people are, and a well makes everybody quicker. */
-export type Work = "bridge" | "ladder" | "door" | "tower" | "well";
+/** A bridge and a ladder lead on, behind a door sits somebody. A tower shows where people are, and a well makes everybody quicker.
+ *  A rock lies in the way until enough people push at the same moment. */
+export type Work = "bridge" | "ladder" | "door" | "tower" | "well" | "rock";
 export interface Site {
   /** The letter on the map. */
   id: string;
   what: Work;
   plank?: number;
   stone?: number;
+  /** How many have to push. */
+  folk?: number;
+  /** Another way to the same yard: when that one is open, nobody needs this one any more. */
+  or?: string;
 }
 export interface Folk {
   /** The digit on the map. */
@@ -41,7 +46,9 @@ export const THIN = 0.35,
   CAP = 8,
   TRUNK = 8,
   ROCK = 6,
-  NEAR = 1.45;
+  NEAR = 1.45,
+  /** Seconds of pushing until a rock is out of the way. */
+  PUSH = 3;
 /** How fast somebody works who is good at it, somebody who isn't, and you. */
 export const GOOD = 2.2,
   PLAIN = 0.8,
@@ -100,6 +107,9 @@ export interface Place {
   fixed: number;
   t: number;
   done: boolean;
+  /** In front of a rock: where everybody stands, and how many push now. */
+  front: number[];
+  push: number;
 }
 export interface Saw {
   c: number;
@@ -149,8 +159,8 @@ export interface World {
   first: string;
   events: Event[];
 }
-/** A bridge and a ladder are ways. The rest is not. */
-const opens = (s: Site) => s.what === "bridge" || s.what === "ladder";
+/** A bridge and a ladder are ways, and so is the place where a rock was. The rest is not. */
+const opens = (s: Site) => s.what === "bridge" || s.what === "ladder" || s.what === "rock";
 const isLetter = (q: string) => q >= "A" && q <= "Z" && q !== "S";
 export const begin = (c: Chart): World => {
   const h = c.rows.length,
@@ -245,7 +255,11 @@ export const begin = (c: Chart): World => {
           sides(W, i).some((k) => q.cells.includes(k)),
       );
       if (spot === undefined) continue;
-      W.places.push({ site: q.site, cells: q.cells, spot, has: none(), fixed: 0, t: 0, done: false });
+      const front =
+        q.site.what === "rock"
+          ? list.filter((i) => !/[A-ZtoS]/.test(map[i]) && around(W, i).some((k) => q.cells.includes(k)))
+          : [];
+      W.places.push({ site: q.site, cells: q.cells, spot, has: none(), fixed: 0, t: 0, done: false, front, push: 0 });
       if (opens(q.site)) {
         open.add(q.site.id);
         list.push(...list.splice(0));
@@ -323,7 +337,8 @@ const digAt = (W: World, i: number, n: number) => {
   }
   return true;
 };
-export const known = (W: World, p: Place) => !W.sand[p.spot];
+export const known = (W: World, p: Place) =>
+  !W.sand[p.spot] && !(p.site.or && !p.done && W.places.some((q) => q.done && q.site.id === p.site.or));
 export const sawKnown = (W: World) => !!W.saw && !W.sand[W.saw.c];
 export const lacks = (p: Place, k: Good) => (p.done ? 0 : ((k === "log" ? 0 : p.site[k]) ?? 0) - p.has[k]);
 const pieces = (p: Place) => (p.site.plank ?? 0) + (p.site.stone ?? 0);
@@ -487,9 +502,13 @@ const think = (W: World, m: Man) => {
     const p = pick(W.places, (p) => {
       if (p.done || !known(W, p) || d[p.spot] < 0) return 0;
       const ready = p.has.plank + p.has.stone - p.fixed;
+      /* a rock can wait, but not when somebody said "this first" */
+      if (p.site.folk && W.first === p.site.id) return 99;
+      /* somebody pushes already: helping there is worth more than waiting for planks */
+      if (p.site.folk && p.push > 0) return 9 / (5 + d[p.spot]);
       return ((ready > 0 ? 5 : 1) * (W.first === p.site.id ? 3 : 1)) / (5 + d[p.spot]);
     });
-    if (p) return go(W, m, d, p.spot, { k: "build", c: p.spot, at: p.site.id });
+    if (p) return go(W, m, d, p.site.folk ? inRow(W, m, p, d) : p.spot, { k: "build", c: p.spot, at: p.site.id });
   }
   if (m.job === "carry") {
     const cap = capOf(m);
@@ -550,6 +569,17 @@ const think = (W: World, m: Man) => {
   }
   m.goal = null;
 };
+/** In front of a rock everybody has a place of their own. */
+const inRow = (W: World, m: Man, p: Place, d: Int32Array) => {
+  const taken = W.men.flatMap((q) =>
+    q !== m && q.goal?.at === p.site.id ? [q.path.at(-1) ?? cellAt(W, q.x, q.y)] : [],
+  );
+  const best = p.front.reduce(
+    (a, k) => (d[k] >= 0 && walkable(W, k) && !taken.includes(k) && (a < 0 || d[k] < d[a]) ? k : a),
+    -1,
+  );
+  return best < 0 ? p.spot : best;
+};
 const solidUnder = (W: World, c: number) => W.map[c] === "S" || W.map[c] === "t" || W.map[c] === "o";
 const stand = (W: World, d: Int32Array, c: number) => (d[c] >= 0 && walkable(W, c) ? c : beside(W, d, c));
 const drop = (W: World, c: number, l: Load) => {
@@ -587,6 +617,32 @@ const nail = (W: World, p: Place, dt: number, you: boolean) => {
     }
   }
   return true;
+};
+/** The rocks: who stands there pushes, and all have to push at once. */
+const rocks = (W: World) => {
+  for (const p of W.places) {
+    if (!p.site.folk || p.done || !known(W, p)) continue;
+    const y = W.you;
+    p.push =
+      W.men.filter((m) => m.goal?.k === "build" && m.goal.at === p.site.id && !m.path.length).length +
+      (p.front.some((c) => far(W, c, y.x, y.y) < 0.8) ? 1 : 0);
+    if (p.push < p.site.folk) {
+      /* it rolls back slowly */
+      p.t = Math.max(0, p.t - DT);
+      continue;
+    }
+    p.t += DT;
+    if (p.t < PUSH) continue;
+    p.done = true;
+    p.push = 0;
+    if (W.first === p.site.id) W.first = "";
+    W.events.push({ is: "built", site: p.site.id });
+    for (const m of W.men)
+      if (m.goal?.at === p.site.id) {
+        m.goal = null;
+        m.made++;
+      }
+  }
 };
 const others = (W: World) => {
   const s = W.saw;
@@ -668,11 +724,28 @@ const work = (W: World, m: Man) => {
     }
   } else if (q.k === "build") {
     const p = W.places.find((p) => p.site.id === q.at)!;
+    if (p.site.folk) {
+      m.busy = p.push >= p.site.folk;
+      /* alone it doesn't move: whoever is good with the hammer looks for nails meanwhile */
+      if (
+        !m.busy &&
+        p.push < 2 &&
+        W.first !== p.site.id &&
+        W.places.some((o) => !o.done && known(W, o) && o.has.plank + o.has.stone > o.fixed)
+      ) {
+        m.goal = null;
+        p.push = 0;
+      }
+      return;
+    }
     const n = p.fixed;
     m.busy = nail(W, p, dt, false);
     m.made += p.fixed - n;
     /* perhaps something lies ready at another place */
-    if (!m.busy && W.places.some((o) => o !== p && !o.done && known(W, o) && o.has.plank + o.has.stone > o.fixed))
+    if (
+      !m.busy &&
+      W.places.some((o) => o !== p && !o.done && known(W, o) && (o.push > 0 || o.has.plank + o.has.stone > o.fixed))
+    )
       m.goal = null;
   } else if (q.k === "take" || q.k === "give") {
     m.busy = true;
@@ -788,7 +861,10 @@ export const step = (W: World, dx: number, dy: number) => {
   for (const k of [at, ...around(W, at)])
     if (W.sand[k] > 0 && W.sand[k] <= THIN && far(W, k, y.x, y.y) < (solid(W, k) ? 1.5 : 1.12)) clear(W, k);
   yours(W, at, l > 0.1 ? [dx, dy] : null, moved);
-  if (!W.over) others(W);
+  if (!W.over) {
+    others(W);
+    rocks(W);
+  }
   W.t += DT;
   if (!W.over && W.t >= W.c.time) {
     W.over = "storm";
