@@ -56,6 +56,14 @@ export interface Night {
   dark?: number[];
   /** What the porter thinks when all are asleep. */
   after: string;
+  /** The guest book is open: one sees who comes, and whoever gets a wrong room comes back down. */
+  book?: boolean;
+  /** These rooms are not made yet, instead of a number of them. */
+  unmade?: number[];
+  /** Rooms where the painters are, and when they are done. */
+  shut?: [room: number, until: number][];
+  /** At this time everybody who has a room wants the same, or all pipes on the top floor burst. */
+  strike?: { at: number; need: Need; soon: string }[];
 }
 export const DT = 1 / 30;
 export const STAIRS = 9,
@@ -76,6 +84,8 @@ export interface Room {
   guest: number;
   /** A burst pipe: how long it has been running. */
   wet: number;
+  /** The painters are in here until then. 0: nobody paints. */
+  shut: number;
 }
 export interface Wish {
   need: Need;
@@ -138,6 +148,9 @@ export type Event =
   | { is: "left"; guest: number }
   | { is: "sleep"; guest: number }
   | { is: "early"; guest: number; coins: number }
+  | { is: "down"; guest: number; why: string }
+  | { is: "strike"; n: number }
+  | { is: "open"; room: number }
   | { is: "dark" }
   | { is: "light" }
   | { is: "full" }
@@ -165,6 +178,12 @@ export interface State {
   left: number;
   /** Went home happy, or sleeps. */
   served: number;
+  /** Nights with the guest book: how many came back down, and how many times it struck. */
+  book: boolean;
+  back: number;
+  struck: number;
+  /** What everybody will want in a moment. */
+  soon: Need | "";
   /** A guest at the desk whom the porter has greeted: time stands still until there is a room. */
   asks: number;
   over: "" | "done" | "lost";
@@ -196,9 +215,11 @@ export const begin = (n: Night, builds: Build[] = [], lost = 0): State => {
       bed: "clean",
       guest: -1,
       wet: 0,
+      shut: n.shut?.find((q) => q[0] === i)?.[1] ?? 0,
     }));
   /* the unmade rooms are spread over the house */
   for (let i = 0; i < n.dirty; i++) rooms[[1, 2, 0, 3][i % 4]].bed = "used";
+  for (const i of n.unmade ?? []) if (rooms[i]) rooms[i].bed = "used";
   return {
     t: 0,
     floors: attic ? 5 : 4,
@@ -239,6 +260,10 @@ export const begin = (n: Night, builds: Build[] = [], lost = 0): State => {
     forgot: 0,
     left: 0,
     served: 0,
+    book: !!n.book,
+    back: 0,
+    struck: 0,
+    soon: "",
     asks: -1,
     over: "",
     events: [],
@@ -324,7 +349,7 @@ export const wrong = (s: State, g: Guest, n: number): string => {
     return "wakes the neighbours";
   return "";
 };
-export const free = (s: State) => s.rooms.filter((r) => r.guest < 0 && r.bed === "clean" && !r.wet);
+export const free = (s: State) => s.rooms.filter((r) => r.guest < 0 && r.bed === "clean" && !r.wet && !r.shut);
 /** The guest at the desk gets a room. */
 export const give = (s: State, n: number): boolean => {
   const g = s.guests[s.asks],
@@ -467,7 +492,7 @@ const act = (s: State, id: string, first: boolean): boolean => {
   }
   const r = s.rooms[+id.slice(4)],
     g = r && r.guest >= 0 ? s.guests[r.guest] : null;
-  if (!r) return false;
+  if (!r || r.shut) return false;
   if (g && g.is === "in") {
     for (const w of g.wishes) {
       const item = WEARS[w.need];
@@ -545,8 +570,10 @@ const forget = (s: State, g: Guest) => {
   g.hearts--;
   s.forgot++;
   s.events.push({ is: "forgot", guest: g.id });
-  if (g.hearts > 0) return;
-  /* out into the night */
+  if (g.hearts <= 0) out(s, g);
+};
+/** Out into the night. */
+const out = (s: State, g: Guest) => {
   s.left++;
   s.events.push({ is: "left", guest: g.id });
   if (g.room >= 0) {
@@ -564,6 +591,42 @@ const forget = (s: State, g: Guest) => {
 const over = (s: State, how: State["over"]) => {
   s.over = how;
   s.events.push({ is: "over" });
+};
+/** So long somebody looks at a wrong room before they come back down. */
+const STAYS = 3;
+/** The trumpet next door is no trouble before it is unpacked. */
+const hears = (s: State, g: Guest) =>
+  WHO[g.who].wish !== "still" ||
+  neighbours(s, g.room).some((r) => r.guest >= 0 && WHO[s.guests[r.guest].who].loud && s.guests[r.guest].is === "in");
+const down = (s: State, g: Guest) => {
+  const r = s.rooms[g.room],
+    why = wrong(s, g, g.room);
+  s.back++;
+  /* the case comes down with them */
+  if (g.wishes.some((w) => w.need === "case")) {
+    g.next = 0;
+    if (s.porter.hold.filter((q) => q === "case").length >= cases(s)) drop(s, "case");
+  }
+  Object.assign(g, { is: "door", room: -1, wishes: [], asleep: false, sad: false, t: 0 });
+  r.guest = -1;
+  r.bed = "used";
+  s.events.push({ is: "down", guest: g.id, why });
+  /* it counts like being forgotten */
+  if (--g.hearts <= 0) out(s, g);
+};
+/** The clock strikes: the same for everybody who has a room, or water from every pipe on the top floor. */
+const strike = (s: State, need: Need) => {
+  const top = Math.max(...s.rooms.map((r) => r.floor));
+  for (const r of s.rooms) {
+    const g = r.guest >= 0 ? s.guests[r.guest] : null;
+    if (need === "flood" && r.floor < top) continue;
+    if (g?.is === "in" && !g.wishes.some((w) => w.need === need)) {
+      const all = long(s, g, need);
+      g.wishes.push({ need, left: all, all });
+      g.asleep = false;
+      s.events.push({ is: "wish", guest: g.id, need });
+    } else if (need === "flood" && !g && !r.shut) r.wet = 8;
+  }
 };
 const guests = (s: State) => {
   let line = 0;
@@ -598,6 +661,10 @@ const guests = (s: State) => {
       }
       if (walk(s, g, g.to.floor, g.to.x, 22, 1.1)) g.is = "in";
     } else g.t += DT;
+    if (s.book && g.is === "in" && g.sad && g.t > STAYS && hears(s, g)) {
+      down(s, g);
+      continue;
+    }
     if (g.is === "in") {
       const n = g.plan.needs[g.next];
       if (n && g.t >= n[1]) {
@@ -650,6 +717,8 @@ const guests = (s: State) => {
     }
   }
 };
+/** So many seconds before it strikes one hears about it. */
+export const SOON = 24;
 export const step = (s: State, n: Night) => {
   if (s.over || s.asks >= 0) return;
   s.t += DT;
@@ -658,6 +727,18 @@ export const step = (s: State, n: Night) => {
     s.dark = true;
     s.events.push({ is: "dark" });
   }
+  const hour = n.strike?.[s.struck];
+  s.soon = hour && s.t >= hour.at - SOON ? hour.need : "";
+  if (hour && s.t >= hour.at) {
+    s.events.push({ is: "strike", n: s.struck++ });
+    s.soon = "";
+    strike(s, hour.need);
+  }
+  for (const r of s.rooms)
+    if (r.shut && s.t >= r.shut) {
+      r.shut = 0;
+      s.events.push({ is: "open", room: r.n });
+    }
   for (const k of ["tea", "milk"] as const) {
     const p = s.pots[k];
     if (p.left === null || s.dark) continue;
@@ -671,7 +752,8 @@ export const step = (s: State, n: Night) => {
   porter(s);
   if (s.asks >= 0) return;
   guests(s);
-  if (!s.over && s.guests.every((g) => g.is === "gone" || g.asleep)) over(s, "done");
+  if (!s.over && s.struck >= (n.strike?.length ?? 0) && s.guests.every((g) => g.is === "gone" || g.asleep))
+    over(s, "done");
 };
-/** One star for the night, one if nobody walked out, one if nobody was forgotten. */
-export const starsFor = (s: State) => (s.over !== "done" ? 0 : 1 + (s.left ? 0 : 1) + (s.forgot ? 0 : 1));
+/** One star for the night, one if nobody walked out, one if nobody was forgotten, or sent to a wrong room. */
+export const starsFor = (s: State) => (s.over !== "done" ? 0 : 1 + (s.left ? 0 : 1) + (s.forgot || s.back ? 0 : 1));

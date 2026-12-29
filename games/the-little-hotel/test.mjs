@@ -1,5 +1,6 @@
 // Simulated porters work every night: a careful one gets everybody to sleep, a hasty one loses guests.
-const { NIGHTS, BUILDS, longNight } = await import("./src/nights.ts"),
+const { NIGHTS, WEEK, BUILDS, longNight } = await import("./src/nights.ts"),
+  { MORE } = await import("./src/more.ts"),
   R = await import("./src/rules.ts"),
   P = await import("./src/players.ts");
 let bad = 0;
@@ -169,12 +170,104 @@ for (const n of NIGHTS)
         "a case is not the first wish",
       );
   }
+/* ---------- the guest book ---------- */
+/** Gives these rooms, one after another, and lets time pass. */
+const rooms = (n, builds, list, sec = 30) => {
+  const s = R.begin(n, builds),
+    seen = [];
+  for (const [who, room] of list) {
+    s.asks = who;
+    R.give(s, room);
+  }
+  for (let i = 0; i < sec * 30 && !s.over; i++) {
+    R.step(s, n);
+    seen.push(...s.events.splice(0));
+  }
+  return { s, seen };
+};
+{
+  /* a wrong room: back down to the desk, the bed is used, and it counts like being forgotten */
+  const n = night([guest("granny", []), guest("tourist", [], { at: 400 })], { book: true }),
+    { s, seen } = rooms(n, [], [[0, 2]], 25),
+    d = seen.find((q) => q.is === "down");
+  ok(d?.why === "too many stairs", "nobody comes back down", d?.why);
+  ok(s.guests[0].is === "desk" && s.guests[0].hearts === 1 && s.back === 1 && !s.forgot, "not at the desk again");
+  ok(s.rooms[2].bed === "used" && s.rooms[2].guest === -1, "the bed is still made");
+  s.asks = 0;
+  R.give(s, 3);
+  for (let i = 0; i < 20 * 30; i++) R.step(s, n);
+  ok(s.left === 1 && s.guests[0].hearts === 0, "stays after a second wrong room", s.left);
+  /* the right one, and nights without the book */
+  ok(!rooms(n, [], [[0, 1]]).s.back, "comes down from the right room");
+  ok(!rooms({ ...n, book: false }, [], [[0, 2]]).s.back, "comes down without the guest book");
+}
+{
+  /* the quiet one goes when the trumpet has moved in next door, wherever that is, and thick walls help */
+  const n = night([guest("quiet", []), guest("music", []), guest("tourist", [], { at: 400 })], { book: true }),
+    down = (a, b, builds) =>
+      rooms(n, builds ?? [], [
+        [0, a],
+        [1, b],
+      ]).seen.filter((q) => q.is === "down");
+  ok(down(0, 1)[0]?.guest === 0 && down(0, 2)[0]?.why === "too loud", "sleeps next to a trumpet");
+  ok(!down(0, 3).length && !down(0, 1, ["wool"]).length, "hears it too far away in the guest book");
+}
+{
+  /* the case that wasn't fetched yet comes down too, and goes up again */
+  const n = night([guest("star", [["case", 0]]), guest("tourist", [], { at: 400 })], { book: true }),
+    { s } = rooms(n, [], [[0, 0]], 25);
+  ok(!R.casesHere(s) && !s.guests[0].wishes.length, "a case for nobody");
+  s.asks = 0;
+  R.give(s, 3);
+  for (let i = 0; i < 6; i++) R.step(s, n);
+  ok(R.casesHere(s) === 1, "the case is lost");
+}
+{
+  /* painters: no room until they are done */
+  const n = night([guest("tourist", [], { at: 400 })], {
+      shut: [
+        [1, 5],
+        [5, 9],
+      ],
+    }),
+    s = R.begin(n);
+  ok(s.rooms[1].shut === 5 && !R.free(s).some((q) => q.n === 1), "a room with wet paint is free");
+  const e = work(n, s, ["room1"], 6);
+  ok(R.free(s).length === 4 && e.some((q) => q.is === "open" && q.room === 1), "the paint never dries");
+}
+{
+  /* it strikes: everybody who has a room, or every pipe on the top floor, and one hears of it before */
+  const n = night([guest("tourist", []), guest("granny", [])], { strike: [{ at: 40, need: "tea", soon: "" }] }),
+    { s, seen } = rooms(
+      n,
+      [],
+      [
+        [0, 2],
+        [1, 0],
+      ],
+      39.5,
+    );
+  ok(!s.over && s.soon === "tea" && !seen.some((q) => q.is === "wish"), "the night is over before it strikes", s.over);
+  for (let i = 0; i < 30; i++) R.step(s, n);
+  ok(s.guests.every((g) => g.wishes[0]?.need === "tea" && !g.asleep) && !s.soon, "not everybody wants tea");
+  const f = rooms(
+    { ...n, strike: [{ at: 20, need: "flood", soon: "" }] },
+    [],
+    [
+      [0, 2],
+      [1, 0],
+    ],
+    21,
+  ).s;
+  ok(f.rooms[2].wet && f.rooms[3].wet && !f.rooms[0].wet && !f.rooms[1].wet, "the wrong pipes burst");
+  ok(!R.free(f).some((q) => q.n === 3), "a wet room is free");
+}
 /** What a porter does with the money: whatever they like best, as long as it lasts. */
 const week = (head, order, seed) => {
   let purse = 0;
   const built = [],
     got = [];
-  for (const n of NIGHTS) {
+  for (const n of WEEK) {
     let s,
       tries = 0;
     do s = P.play(n, built, { ...head, seed: seed * 7919 + tries * 104729 + n.plans.length }, undefined, tries).s;
@@ -202,7 +295,7 @@ const luck = () => (r = (r * 48271) % 2147483647) / 2147483647,
   sum = {},
   WEEKS = 40;
 for (const [name, head] of Object.entries({ good: P.GOOD, slow: P.SLOW, plain: P.PLAIN, blind: P.BLIND })) {
-  const by = Object.fromEntries(NIGHTS.map((n) => [n.id, { first: 0, three: 0, t: 0, stuck: 0 }]));
+  const by = Object.fromEntries(WEEK.map((n) => [n.id, { first: 0, three: 0, t: 0, stuck: 0 }]));
   for (let i = 1; i <= WEEKS; i++)
     for (const q of week(head, mix(), i).got) {
       by[q.id].first += (q.tries === 0) / WEEKS;
@@ -211,17 +304,17 @@ for (const [name, head] of Object.entries({ good: P.GOOD, slow: P.SLOW, plain: P
       by[q.id].stuck += q.tries >= 9;
     }
   sum[name] = by;
-  for (const n of NIGHTS) ok(!by[n.id].stuck, name, "never gets through", n.id);
+  for (const n of WEEK) ok(!by[n.id].stuck, name, "never gets through", n.id);
   if (process.argv[2])
     console.log(
       name.padEnd(6),
-      NIGHTS.map(
+      WEEK.map(
         (n) =>
           `${n.id} ${(by[n.id].first * 100).toFixed(0)}% 3*${(by[n.id].three * 100).toFixed(0)}% ${by[n.id].t.toFixed(0)}s`,
       ).join(" | "),
     );
 }
-for (const n of NIGHTS) {
+for (const n of WEEK) {
   ok(sum.good[n.id].first >= 0.9, n.id, "is a wall for a careful porter", sum.good[n.id].first);
   ok(sum.good[n.id].three > 0.1, n.id, "has a third star that nobody gets", sum.good[n.id].three);
   ok(sum.good[n.id].t > 80 && sum.good[n.id].t < 330, n.id, "takes", sum.good[n.id].t);
@@ -236,6 +329,49 @@ ok(
 );
 for (const id of ["thu", "fri", "sat", "sun"])
   ok(sum.good[id].three > sum.blind[id].three + 0.1, id, "gives the third star to everybody", sum.blind[id].three);
+
+/* ---------- the nights with the guest book ---------- */
+ok(
+  NIGHTS.length === 18 && NIGHTS.slice(7).every((n) => n.book) && WEEK.every((n) => !n.book),
+  "which nights have the book",
+);
+ok(new Set(NIGHTS.map((n) => n.id)).size === NIGHTS.length, "two nights with one name");
+const KITS = [["shoes", "kettle", "trolley"], all.filter((b) => b !== "attic"), all.filter((b) => b !== "wool"), all],
+  run = (n, kit, head, i, lost = 0) => P.play(n, kit, { ...head, seed: i * 7919 }, undefined, lost).s,
+  BOOK = { ...P.GOOD, think: 0.8, book: true },
+  EACH = 10;
+for (const n of MORE) {
+  const rate = (head, f) => {
+      let k = 0;
+      for (const kit of KITS) for (let i = 1; i <= EACH; i++) k += f(run(n, kit, head, i));
+      return k / KITS.length / EACH;
+    },
+    three = (s) => R.starsFor(s) === 3,
+    won = (s) => s.over === "done",
+    planned = rate(BOOK, three);
+  ok(rate(BOOK, won) >= 0.97, n.id, "is a wall for somebody who plans");
+  ok(planned >= 0.75, n.id, "has a third star that planning doesn't give", planned);
+  ok(rate({ ...P.SLOW, book: true }, won) >= 0.95, n.id, "is too hurried for a slow planner");
+  /* only asking whether it is right for the one at the desk, and always the first free room */
+  ok(rate({ ...BOOK, book: false, now: true }, three) < planned - 0.2, n.id, "needs no book");
+  ok(rate({ ...BOOK, book: false, reads: false }, three) < 0.1, n.id, "gives three stars for the first free room");
+  ok(rate(P.BLIND, three) < 0.3, n.id, "gives three stars to the hasty");
+  /* nothing built at all: sooner or later everybody gets through */
+  for (let i = 1; i <= 6; i++) {
+    let lost = 0;
+    while (run(n, [], BOOK, i + lost * 31, lost).over !== "done" && ++lost < 6);
+    ok(lost < 4, n.id, "never ends well without anything built", lost);
+  }
+  /* and nobody who does nothing. While it says that something comes, something does come */
+  const s = R.begin(n);
+  let empty = 0;
+  for (let i = 0; i < 30 * 900 && !s.over; i++) {
+    R.step(s, n);
+    empty += s.soon !== "" && n.strike?.[s.struck]?.need !== s.soon;
+  }
+  ok(!empty, n.id, "announces what never comes");
+  ok(s.over === "lost", n.id, "is won by doing nothing");
+}
 
 /* ---------- the long night ---------- */
 const served = (head, b) => {
@@ -254,5 +390,5 @@ ok(JSON.stringify(longNight(5)) === JSON.stringify(longNight(5)), "the same numb
 
 if (bad) process.exit(1);
 console.log(
-  `the-little-hotel ok: ${NIGHTS.length} nights, first try good ${NIGHTS.map((n) => Math.round(sum.good[n.id].first * 100)).join("/")}, hasty ${NIGHTS.map((n) => Math.round(sum.blind[n.id].first * 100)).join("/")} %, long night ${good} against ${blind} guests`,
+  `the-little-hotel ok: ${NIGHTS.length} nights, first try good ${WEEK.map((n) => Math.round(sum.good[n.id].first * 100)).join("/")}, hasty ${WEEK.map((n) => Math.round(sum.blind[n.id].first * 100)).join("/")} %, long night ${good} against ${blind} guests`,
 );

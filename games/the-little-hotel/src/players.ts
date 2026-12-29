@@ -15,6 +15,10 @@ export interface Head {
   early: boolean;
   /** Thinks every tap through. */
   far?: boolean;
+  /** Reads the guest book, and keeps the right rooms for those who come later. */
+  book?: boolean;
+  /** Only asks whether the room is right for the one at the desk. */
+  now?: boolean;
   seed?: number;
 }
 export const GOOD: Head = { think: 0.5, plans: true, both: true, reads: true, early: true };
@@ -22,6 +26,73 @@ export const BEST: Head = { ...GOOD, far: true };
 export const SLOW: Head = { think: 1.3, plans: true, both: true, reads: true, early: true };
 export const PLAIN: Head = { think: 0.9, plans: false, both: false, reads: true, early: false };
 export const BLIND: Head = { think: 1.2, plans: false, both: false, reads: false, early: false };
+
+/** With the guest book: a room for everybody who still comes, so that as few as possible are in a wrong one. */
+export const plan = (s: State): Map<number, number> => {
+  /* the same as long as nobody comes or goes and no bed changes */
+  const key = [
+      Math.floor(s.t / 4),
+      ...s.guests.map((g) => g.is + g.room),
+      ...s.rooms.map((r) => r.bed + !!r.shut + !!r.wet),
+    ].join(),
+    old = plans.get(s);
+  if (old?.key === key) return old.map;
+  const map = planNow(s);
+  plans.set(s, { key, map });
+  return map;
+};
+const plans = new WeakMap<State, { key: string; map: Map<number, number> }>();
+const planNow = (s: State): Map<number, number> => {
+  const who = s.guests
+      .filter((g) => g.is === "desk" || g.is === "door")
+      .sort((a, b) => +(b.is === "desk") - +(a.is === "desk") || Math.max(s.t, a.plan.at) - Math.max(s.t, b.plan.at)),
+    /* who is in each room, and until when */
+    stay = s.rooms.map((r) => {
+      const g = r.guest >= 0 ? s.guests[r.guest] : null;
+      return g ? [{ who: g.who, from: 0, to: g.plan.leaves === undefined ? 1e9 : s.t + g.plan.leaves - g.t + 8 }] : [];
+    }),
+    ready = s.rooms.map((r) => Math.max(r.shut, r.bed === "clean" && !r.wet ? 0 : s.t + 14)),
+    loud = (w: R.Who) => !!R.WHO[w].loud && !R.has(s, "wool"),
+    top = Math.max(...s.rooms.map((r) => r.floor));
+  let best: number[] = [],
+    least = 1e9,
+    looked = 0;
+  const now: number[] = [];
+  const go = (i: number, bad: number) => {
+    if (bad >= least || looked++ > 20000) return;
+    if (i === who.length) {
+      least = bad;
+      best = [...now];
+      return;
+    }
+    const g = who[i],
+      k = R.WHO[g.who],
+      from = Math.max(s.t, g.plan.at + 2),
+      list = s.rooms.map((r) => {
+        const last = stay[r.n][stay[r.n].length - 1],
+          free = Math.max(ready[r.n], last ? last.to + 16 : 0),
+          at = Math.max(from, free),
+          to = g.plan.leaves === undefined ? 1e9 : at + g.plan.leaves + 10;
+        let cost = Math.max(0, at - from) * 0.02 + (at - from > 34 ? 5 : 0) + r.floor * 0.02;
+        if (last && last.to > 1e8) cost += 100;
+        if ((k.wish === "low" && r.floor > 2) || (k.wish === "high" && r.floor < top)) cost += 1;
+        for (const q of R.neighbours(s, r.n))
+          for (const o of stay[q.n])
+            if (o.from < to && o.to > at)
+              if ((k.wish === "still" && loud(o.who)) || (loud(g.who) && R.WHO[o.who].wish === "still")) cost += 1;
+        return { n: r.n, at, to, cost };
+      });
+    for (const o of list.sort((a, b) => a.cost - b.cost)) {
+      stay[o.n].push({ who: g.who, from: o.at, to: o.to });
+      now.push(o.n);
+      go(i + 1, bad + o.cost);
+      now.pop();
+      stay[o.n].pop();
+    }
+  };
+  go(0, 0);
+  return new Map(who.map((g, i) => [g.id, best[i] ?? -1]));
+};
 
 interface Job {
   to: string;
@@ -50,6 +121,17 @@ export const choose = (s: State, head: Head) => {
     f = R.free(s);
   if (!f.length) return -1;
   if (!head.reads) return f[0].n;
+  if (s.book && head.now) {
+    const fit = f.filter((r) => !R.wrong(s, g, r.n)),
+      from = fit.length ? fit : f;
+    return from[(Math.imul((head.seed ?? 1) + g.id * 7919, 0x2c1b3c6d) >>> 16) % from.length].n;
+  }
+  if (s.book && head.book) {
+    /* wait for the right room, but not for too long */
+    const n = plan(s).get(g.id) ?? -1;
+    if (f.some((r) => r.n === n)) return n;
+    if (g.desk && g.desk.left > 7) return -1;
+  }
   /* rooms that others will need are kept for them */
   const cost = (n: number) => {
     const bad = R.wrong(s, g, n),
@@ -73,7 +155,11 @@ export const next = (s: State, head: Head): string => {
     all = jobs(s),
     spot = (id: string) => R.spotOf(s, id),
     desk = s.guests.filter((g) => g.is === "desk").sort((a, b) => a.desk!.left - b.desk!.left)[0],
-    clean = R.free(s).length;
+    clean = R.free(s).length,
+    booked = s.book && head.book ? plan(s) : null,
+    front = s.guests.find((g) => g.is === "desk"),
+    /* no use in going to the desk without the room for them */
+    can0 = !booked || !front || front.desk!.left <= 7 || R.free(s).some((r) => r.n === booked.get(front.id));
   if (s.dark && (head.plans || !all.length || all.some((j) => j.item === "tea" || j.item === "milk"))) return "fuse";
   /* what each thing in the hands is for */
   const mine = [...h],
@@ -87,14 +173,27 @@ export const next = (s: State, head: Head): string => {
     } else need.push(j);
   }
   if (mine.includes("mop") && all.some((j) => j.item === "mop")) mine.splice(mine.indexOf("mop"), 1);
-  const bare = s.rooms.filter((r) => r.guest < 0 && r.bed === "bare"),
-    used = s.rooms.filter((r) => r.guest < 0 && r.bed === "used"),
+  /* the beds that are needed first */
+  const turn = (n: number) => {
+    const i = booked ? [...booked.values()].indexOf(n) : 0;
+    return i < 0 ? 99 : i;
+  };
+  const bare = s.rooms.filter((r) => r.guest < 0 && r.bed === "bare" && !r.shut).sort((a, b) => turn(a.n) - turn(b.n)),
+    used = s.rooms.filter((r) => r.guest < 0 && r.bed === "used" && !r.shut).sort((a, b) => turn(a.n) - turn(b.n)),
+    wet = s.rooms.filter((r) => r.guest < 0 && r.wet),
     want = s.guests.filter((g) => g.is === "desk" || g.is === "door").length > clean,
     list: [string, number][] = [];
   const cost = (id: string, left: number, extra = 0) =>
     way(s, p, spot(id)) + extra + (head.plans ? left * 0.3 : left * 0.9);
   for (const j of can) list.push([j.to, cost(j.to, j.left) - 3]);
-  if (desk && clean) list.push(["desk", cost("desk", desk.desk!.left) - 1]);
+  /* it will strike: take what everybody will want */
+  const stock = s.soon && head.book ? R.WEARS[s.soon] : null;
+  if (stock && h.length < max && (stock !== "mop" || !h.includes("mop"))) list.push([stock, cost(stock, 12)]);
+  /* water in an empty room */
+  if (wet.length)
+    if (h.includes("mop")) list.push(["room" + wet[0].n, cost("room" + wet[0].n, 14)]);
+    else if (h.length < max) list.push(["mop", cost("mop", 14)]);
+  if (desk && clean && can0) list.push(["desk", cost("desk", desk.desk!.left) - 1]);
   if (h.length < max && (head.both || !can.some((c) => c.item)))
     for (const j of need) {
       const id = source(j.item!),
@@ -103,8 +202,8 @@ export const next = (s: State, head: Head): string => {
     }
   if (mine.includes("sheets") && bare.length)
     list.push(["room" + bare[0].n, cost("room" + bare[0].n, desk ? desk.desk!.left : 25)]);
-  if (head.early || (desk && !clean)) {
-    const w = desk && !clean ? desk.desk!.left - 14 : want ? 18 : 45;
+  if (head.early || (desk && !(clean && can0))) {
+    const w = desk && !(clean && can0) ? desk.desk!.left - 14 : want ? 18 : 45;
     if (h.length < max) {
       if (bare.length && !h.includes("sheets")) {
         const id = source("sheets");
@@ -123,7 +222,7 @@ export const next = (s: State, head: Head): string => {
     list.push(["dirty", h.length >= max ? cost("dirty", need.length || want ? 6 : 20) : cost("dirty", 40)]);
   if (h.length >= max && mine.length)
     for (const i of mine)
-      if (i !== "dirty" && i !== "case" && !(i === "sheets" && bare.length))
+      if (i !== "dirty" && i !== "case" && i !== stock && !(i === "sheets" && bare.length))
         list.push([i, cost(i, need.length ? 8 : 40)]);
   if (!list.length) return !desk && p.floor !== 1 && !s.guests.some((g) => g.is === "in" && !g.asleep) ? "desk" : "";
   return list.sort((a, b) => a[1] - b[1])[0][0];

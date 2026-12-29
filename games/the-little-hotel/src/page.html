@@ -5,7 +5,7 @@
     <title>The little hotel</title>
     <meta
       name="description"
-      content="The little hotel really plays like the fake mobile ads: you are the night porter, alone, with two hands. Give out the rooms, carry towels, tea and cases, mop up the flood, and get everybody to sleep. Seven nights, a house you build yourself, and one long night that never ends. It opens with a parody ad that forgets the mop."
+      content="The little hotel really plays like the fake mobile ads: you are the night porter, alone, with two hands. Give out the rooms, carry towels, tea and cases, mop up the flood, and get everybody to sleep. Eighteen nights, a guest book, a house you build yourself, and one long night that never ends. It opens with a parody ad that forgets the mop."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -375,6 +375,64 @@
         color: #75633f;
         cursor: default;
       }
+      #card h3 {
+        margin: 0 0 4px;
+        font-size: 16px;
+        font-weight: 800;
+      }
+      #card .book ~ .go {
+        position: sticky;
+        bottom: 0;
+      }
+      .book {
+        list-style: none;
+        margin: 0 0 14px;
+        padding: 0;
+        text-align: left;
+        counter-reset: n;
+      }
+      .book li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-top: 2px solid #ecdcb3;
+        counter-increment: n;
+      }
+      .book li::before {
+        content: counter(n);
+        width: 14px;
+        font-weight: 800;
+        text-align: center;
+      }
+      .book img {
+        width: 50px;
+        height: 50px;
+      }
+      .book b {
+        display: block;
+        font-weight: 800;
+        line-height: 1.15;
+      }
+      .book span {
+        display: block;
+        width: fit-content;
+        font-size: 14px;
+        line-height: 1.25;
+      }
+      .book span:is(.low, .top, .quiet, .loud) {
+        padding: 0 7px;
+        border-radius: 7px;
+        background: #b9ecc8;
+      }
+      .book span.top {
+        background: #ffe37d;
+      }
+      .book span.quiet {
+        background: #c5daf5;
+      }
+      .book span.loud {
+        background: #ffc4d9;
+      }
       #ad {
         position: fixed;
         inset: 0;
@@ -615,6 +673,11 @@
           <h2>One week</h2>
           <p>A star for the night, one if nobody walks out, one if nobody is forgotten.</p>
           <div class="tiles" id="nights"></div>
+        </section>
+        <section>
+          <h2>The guest book</h2>
+          <p>Now you see who comes. Who gets which room? A wrong one counts like being forgotten.</p>
+          <div class="tiles" id="more"></div>
         </section>
         <button class="big2" id="long"><span>The long night</span><b></b></button>
         <button id="watch">Watch the fake ad again</button>

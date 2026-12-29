@@ -408,6 +408,85 @@ const drawBed = (g: G, s: State, n: number, time: number) => {
     line(g, [l + 35, b - 27, l + 35, b - 15], "rgba(255,255,255,.75)", 5);
   }
 };
+const brushIcon = (g: G) => {
+  line(g, [6, -8, 0, 0], C.ink, 5.5);
+  line(g, [6, -8, 0, 0], C.woodL, 2.6);
+  curve(g, "M-3 -3L4 3C1 9 -5 9 -8 8C-6 5 -6 1 -3 -3Z", 0, 0, "#5aa9e0", 1.6);
+};
+/** A ladder, a bucket, sheets over the furniture, and half a wall in blue. */
+const painters = (g: G, x: number, b: number, time: number) => {
+  g.fillStyle = "rgba(90,169,224,.5)";
+  g.beginPath();
+  g.moveTo(x + 2, b - 100);
+  for (let i = 0; i <= 8; i++) g.lineTo(x + 2 + i * 9, b - 40 + (i % 2) * 9);
+  g.lineTo(x + 74, b - 100);
+  g.fill();
+  curve(
+    g,
+    `M${x + 58} ${b - 8}Q${x + 60} ${b - 42} ${x + 84} ${b - 40}Q${x + 124} ${b - 44} ${x + 128} ${b - 8}Z`,
+    0,
+    0,
+    "#efe9f6",
+    2,
+  );
+  line(g, [x + 80, b - 38, x + 76, b - 12], "#c9bedb", 1.8);
+  line(g, [x + 106, b - 39, x + 110, b - 12], "#c9bedb", 1.8);
+  for (const u of [0, 1]) line(g, [x + 18 + u * 14, b - 8, x + 26 + u * 14, b - 76], C.ink, 5);
+  for (const u of [0, 1]) line(g, [x + 18 + u * 14, b - 8, x + 26 + u * 14, b - 76], C.woodL, 2.4);
+  for (let i = 0; i < 4; i++) line(g, [x + 20 + i * 1.9, b - 22 - i * 15, x + 34 + i * 1.9, b - 22 - i * 15], C.ink, 3);
+  g.save();
+  g.translate(x + 38, b - 74);
+  g.rotate(Math.sin(time * 3) * 0.35);
+  brushIcon(g);
+  g.restore();
+  box(g, x + 44, b - 22, 15, 14, 2);
+  done(g, "#c4cbe0", 1.8);
+  oval(g, x + 51.5, b - 22, 7.5, 2.4);
+  done(g, "#5aa9e0", 1.6);
+};
+/** What one has to know about somebody before giving them a room, in one word. */
+export const tag = (s: State, who: R.Who): string => {
+  const k = R.WHO[who];
+  if (k.wish === "low") return "low";
+  if (k.wish === "high") return "top";
+  if (R.has(s, "wool")) return "";
+  return k.wish === "still" ? "quiet" : k.loud ? "loud" : "";
+};
+const TAGS: Record<string, string> = { low: "#8fe0a8", top: "#ffd94a", quiet: "#a7c7ee", loud: "#ff9fc0" };
+/** From the guest book: who still comes tonight. It covers the cellar while one chooses a room. */
+const toCome = (g: G, s: State, time: number) => {
+  const all = s.guests.filter((q) => q.id !== s.asks && (q.is === "desk" || q.is === "door"));
+  box(g, 4, 11, WIDE - 8, FLOOR - 14, 10);
+  done(g, C.cream, 2.6);
+  g.textAlign = "left";
+  g.fillStyle = C.ink;
+  g.font = "800 17px 'Baloo 2'";
+  g.fillText(all.length ? "Still to come" : "Nobody else comes tonight", 16, 29);
+  const wide = Math.min(54, (WIDE - 24) / Math.max(1, all.length));
+  all.forEach((q, i) => {
+    const x = 12 + wide * (i + 0.5);
+    g.save();
+    g.translate(x, 86);
+    g.scale(0.72, 0.72);
+    guest(g, q.who, { mood: "calm", face: 1, step: 0, time, id: q.id });
+    g.restore();
+    const t = tag(s, q.who);
+    if (t) {
+      box(g, x - wide / 2 + 2, 86, wide - 4, 18, 6);
+      done(g, TAGS[t], 1.5);
+      g.font = "800 15px 'Baloo 2'";
+      g.textAlign = "center";
+      g.fillStyle = C.ink;
+      g.fillText(t, x, 100, wide - 7);
+    }
+    if (q.plan.leaves !== undefined) {
+      /* goes early: a small clock */
+      oval(g, x + 15, 44, 7.5);
+      done(g, "#fff", 1.7);
+      line(g, [x + 15, 39.5, x + 15, 44, x + 18.5, 46], C.ink, 1.7);
+    }
+  });
+};
 export interface View {
   time: number;
   /** Rooms to choose from, or null. */
@@ -529,6 +608,11 @@ export const move = (g: G, s: State, m: Memo, v: View) => {
       who = r.guest >= 0 ? s.guests[r.guest] : null,
       on = !!who && who.is === "in" && !who.asleep && !s.dark;
     lamp(g, x + 46, b, on);
+    if (r.shut) {
+      painters(g, x, b, time);
+      ring(g, x + 104, y + 30, (r.shut - s.t) / 110, 0, () => brushIcon(g), "#5aa9e0");
+      continue;
+    }
     drawBed(g, s, r.n, time);
     if (!on && !s.dark) {
       box(g, x, y, w, FLOOR - 8, 1);
@@ -687,6 +771,7 @@ export const move = (g: G, s: State, m: Memo, v: View) => {
       }
     }
   }
+  if (v.pick && s.book) toCome(g, s, time);
   if (v.cursor) {
     const q = R.spotOf(s, v.cursor);
     if (q) {
