@@ -56,7 +56,8 @@ const FX: Record<string, (...a: any[]) => void> = {
   },
   pay(x, y) {
     if (once("toss", 55)) W.toss(g.hero.x, g.hero.y, x, y);
-    if (once("pay", 60)) tone(620 + (g.paying ? (1 - g.paying.left / g.paying.full) * 700 : 0), 0.05, "square", 0.045);
+    if (once("pay", 60))
+      tone(620 + (g.paying?.full ? (1 - g.paying.left / g.paying.full) * 700 : 0), 0.05, "square", 0.045);
   },
   build(s: Site) {
     W.building(g, s);
@@ -64,6 +65,7 @@ const FX: Record<string, (...a: any[]) => void> = {
     W.shake(0.12);
     tune([62, 67, 71, 74], 0.07);
     hiss(0.18, 0.3, 500, 0.7, 180);
+    if (s.type === "bridge") say("The bridge is done. Here they come!", 3.4, true);
     pop(s.level > 1 ? `${INFO[s.type].name} ${s.level}` : INFO[s.type].name, s.x, s.y, 2.4, 24);
     learnt++;
   },
@@ -148,8 +150,8 @@ const FX: Record<string, (...a: any[]) => void> = {
     W.spray(x, y, 0.2, 18, ["#fff", "#bfe3f5"], 4, 0.14);
     hiss(0.3, 0.25, 700, 0.6, 300);
   },
-  bigWave() {
-    say("Big wave!", 2, true);
+  bigWave(f) {
+    say(g.ways.length > 1 ? `Big wave ${side(f)}!` : "Big wave!", 2, true);
     tone(98, 0.5, "sawtooth", 0.13, 92);
   },
   heroDown(x, y) {
@@ -174,6 +176,17 @@ const FX: Record<string, (...a: any[]) => void> = {
     if (r === "win") tune([60, 64, 67, 72, 67, 72, 76, 79], 0.12);
     else tune([60, 58, 55, 51, 48], 0.17, "sawtooth", 0.12);
   },
+};
+/** Where a fort is, seen from the castle. */
+const side = (f: { x: number; y: number; way: number }) => {
+  const o = g.forts.find((q) => q.way !== f.way)!;
+  return (f.y - g.base.y) * (o.y - g.base.y) < 0
+    ? f.y > g.base.y
+      ? "from above"
+      : "from below"
+    : f.x > o.x
+      ? "on the right"
+      : "on the left";
 };
 const events = () => {
   for (const [k, ...a] of g.events) FX[k as Event[0]]?.(...a);
@@ -292,9 +305,16 @@ const hud = (dt: number) => {
   text("purse", String(g.purse));
   width("castle", g.base.hp / g.base.max);
   $("castle").classList.toggle("low", g.base.hp < g.base.max * 0.4);
-  const f = g.forts[g.front],
+  /* with two ways: the fort on the way the hero is on */
+  const way =
+      g.ways.length > 1 &&
+      Math.hypot(g.head(1).x - g.hero.x, g.head(1).y - g.hero.y) <
+        Math.hypot(g.head(0).x - g.hero.x, g.head(0).y - g.hero.y)
+        ? 1
+        : 0,
+    f = g.ways.length < 2 ? g.forts[g.front] : g.head(way).down ? g.head(1 - way) : g.head(way),
     b = g.units.find((u) => u.kind === "boss");
-  text("fortN", b ? "Orc king" : "Orc fort");
+  text("fortN", b ? "Orc king" : f?.roll ? "Rolling fort" : "Orc fort");
   text("fortC", b ? "" : `${Math.min(g.front + 1, g.forts.length)} of ${g.forts.length}`);
   width("fort", b ? b.hp / b.max : f && !f.down ? f.hp / f.max : 0);
   news.t -= dt;
@@ -308,7 +328,16 @@ const hud = (dt: number) => {
   }
   /* the arrow points at a landing boat, or at the castle when it is under attack and out of sight */
   const A = $("arrow"),
-    P = g.raid.warn > 0 ? g.raid : g.base.hit > -1.5 ? g.base : null;
+    P =
+      intro > 0
+        ? null
+        : g.raid.warn > 0
+          ? g.raid
+          : g.base.hit > -1.5
+            ? g.base
+            : f?.roll && !f.down && f.s < g.base.s + 24 /* a fort on wheels gets close */
+              ? f
+              : null;
   let show = false;
   if (P) {
     const [x, y] = W.screen(P.x, P.y, 0.5);
@@ -350,11 +379,16 @@ const setSound = (m: boolean) => {
   },
   soundB = () => `<button class="go alt" id="sound">Sound is ${muted() ? "off" : "on"}</button>`;
 const picture = (i: number) => {
-  const t = MAPS[i].theme,
-    L = MAPS[i].line,
-    top = L[L.length - 1][1],
-    p = L.map(([x, y], k) => `${k ? "L" : "M"}${26 + x * 2.6} ${44 - (y / top) * 40}`).join("");
-  return `<i style="background:${t.ground}"><svg viewBox="0 0 52 44" aria-hidden="true"><path d="${p}" fill="none" stroke="${t.path2}" stroke-width="9" stroke-linejoin="round"/><path d="${p}" fill="none" stroke="${t.path}" stroke-width="6" stroke-linejoin="round"/></svg></i>`;
+  const m = MAPS[i],
+    t = m.theme,
+    top = Math.max(...[...m.line, ...(m.line2 ?? [])].map((q) => q[1])),
+    p = [m.line, m.line2 ?? []]
+      .map((L) => L.map(([x, y], k) => `${k ? "L" : "M"}${26 + x * 2.6} ${44 - (y / top) * 40}`).join(""))
+      .join(""),
+    way = (c: string, w: number) =>
+      `<path d="${p}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`,
+    river = m.river ? `<path d="M0 ${44 - m.river * 40}h52" stroke="${t.sea}" stroke-width="6"/>` : "";
+  return `<i style="background:${t.ground}"><svg viewBox="0 0 52 44" aria-hidden="true">${way(t.path2, 9)}${way(t.path, 6)}${river}</svg></i>`;
 };
 const menu = () => {
   mode = "menu";
@@ -366,7 +400,7 @@ const menu = () => {
   g = new Sim(go);
   W.load(g);
   card(
-    `<h1>Hold the path</h1><p>${n ? `${n} of ${MAPS.length * 3} stars` : "You know this ad. This time you can pick up the coins."}</p><button class="go" id="go">${n ? `Play ${MAPS[go].name}` : "Play it for real"}</button><div class="maps">${MAPS.map((m, i) => `<button data-m="${i}" ${open(i) ? "" : "disabled"}>${picture(i)}<b>${m.name}</b><em aria-label="${save.stars[m.id] ?? 0} of 3 stars">${[0, 1, 2].map((k) => star(k < (save.stars[m.id] ?? 0))).join("")}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div><button id="watch">Watch the fake ad again</button>`,
+    `<h1>Hold the path</h1><p>${n ? `${n} of ${MAPS.length * 3} stars${save.stars.lava && !save.stars.blossom ? ".<br>Five new islands are waiting!" : ""}` : "You know this ad. This time you can pick up the coins."}</p><button class="go" id="go">${n ? `Play ${MAPS[go].name}` : "Play it for real"}</button><div class="maps">${MAPS.map((m, i) => `<button data-m="${i}" ${open(i) ? "" : "disabled"}>${picture(i)}<b>${m.name}</b><em aria-label="${save.stars[m.id] ?? 0} of 3 stars">${[0, 1, 2].map((k) => star(k < (save.stars[m.id] ?? 0))).join("")}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div><button id="watch">Watch the fake ad again</button>`,
     { go: () => play(go), sound: () => setSound(!muted()), watch: ad },
   );
   document.querySelectorAll<HTMLElement>("[data-m]").forEach(
@@ -391,7 +425,7 @@ const play = (m: number) => {
   acc = 0;
   slow = 0;
   const f = g.forts[0];
-  intro = W.still ? 0 : 2.6;
+  intro = W.still ? 0 : g.ways.length > 1 ? 3.8 : 2.6;
   if (intro) {
     W.view.x = 0;
     W.view.y = f.y - 1;
@@ -414,6 +448,21 @@ const resume = () => {
   prev = performance.now();
 };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** Why it was lost, and what helps, in one or two sentences. */
+const advice = () => {
+  if (g.why === "fort")
+    return "The fort rolled right into it. Soldiers in front of it hold it back, a wall stops it for a while, and only cannons break it.";
+  const near = (w: number) => g.units.filter((u) => !u.mine && u.way === w && u.s < g.base.s + 7).length;
+  if (g.river && g.t - g.river.since < 60)
+    return "Too many had gathered behind the river. Gold mines first, then soldiers, and towers where the bridge ends. Or finish the bridge before so many are there.";
+  if (g.ways.length > 1 && near(0) !== near(1))
+    return `Most of them came ${side(g.head(near(0) > near(1) ? 0 : 1))}. Towers hold one side while you are on the other.`;
+  if (!g.sites.some((s) => s.type === "cannon" && s.level) && !g.front)
+    return "Swords barely scratch a fort. A cannon close to it breaks it.";
+  return g.raid.n > 1
+    ? "Towers near home stop the boats while your soldiers are away."
+    : "More soldiers early on help the most.";
+};
 const finish = () => {
   mode = "end";
   snd.playing = false;
@@ -436,9 +485,8 @@ const finish = () => {
   } else {
     save.tries[id] = Math.min(6, (save.tries[id] ?? 0) + 1);
     store();
-    const no = !g.sites.some((s) => s.type === "cannon" && s.level) && !g.front;
     card(
-      `<h2>Just like in the ad</h2><p>The orcs took your castle after ${clock(g.t)}. ${no ? "Swords barely scratch a fort. A cannon close to it breaks it." : g.raid.n > 1 ? "Towers near home stop the boats while your soldiers are away." : "More soldiers early on help the most."}<br>You start with ${save.tries[id] * 35} extra coins next time.</p><button class="go" id="re">Try again</button><button class="go alt" id="maps">All maps</button>`,
+      `<h2>Just like in the ad</h2><p>The orcs took your castle after ${clock(g.t)}. ${advice()}<br>You start with ${save.tries[id] * 35} extra coins next time.</p><button class="go" id="re">Try again</button><button class="go alt" id="maps">All maps</button>`,
       { re: () => play(g.map), maps: menu },
     );
   }
@@ -517,7 +565,8 @@ const frame = (now: number) => {
   if (mode === "play" || mode === "ad") {
     if (intro > 0) {
       intro -= dt;
-      if (intro > 1.3) look = { x: 0, y: g.forts[0].y - 1 };
+      if (intro > 2.5) look = { x: 0, y: g.forts[0].y - 1 };
+      else if (intro > 1.3) look = { x: 0, y: g.forts[g.ways.length > 1 ? 1 : 0].y - 1 };
     } else {
       steer();
       slow -= dt;

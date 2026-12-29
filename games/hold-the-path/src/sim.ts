@@ -21,11 +21,16 @@ export const INFO: Record<Build, { name: string; cost: number[]; does: string[] 
   barracks: { name: "Barracks", cost: [45, 110, 230], does: ["Sends soldiers", "Faster soldiers", "Knights too"] },
   tower: { name: "Archer tower", cost: [60, 130, 260], does: ["Shoots and heals", "Stronger arrows", "Fire arrows"] },
   cannon: { name: "Cannon", cost: [110, 230], does: ["Breaks forts", "Bigger bang"] },
+  bridge: { name: "Bridge", cost: [300], does: ["Opens the way, for them too"] },
   wall: { name: "Wall", cost: [40, 80, 170], does: ["Blocks the path", "Stone wall", "Iron wall"] },
   mine: { name: "Gold mine", cost: [70, 150], does: ["Digs up coins", "Digs faster"] },
   smith: { name: "Smithy", cost: [90, 190, 340], does: ["Stronger army", "Even stronger army", "Strongest army"] },
 };
 export const SIEGE = 11;
+/** Half of the river's width. */
+export const RIVER = 1.7;
+/** How far behind the river the orcs wait for the bridge. */
+const GATHER = 7;
 export const CREW = [8, 12, 16];
 const BARRACKS = [2.7, 1.9, 1.4],
   ARROW = [4, 7.5, 13],
@@ -33,7 +38,7 @@ const BARRACKS = [2.7, 1.9, 1.4],
   BANG = [13, 26],
   WALL = [140, 340, 800],
   DIG = [3, 6],
-  NEARER = [1, 1.35, 1.7];
+  NEARER = [1, 1.35, 1.7, 1.7];
 export const TUNE = {
   foes: 1,
   hp: 1,
@@ -87,6 +92,7 @@ export interface Unit {
   carry: number;
   off: number;
   home: number;
+  way: number;
 }
 export interface Site {
   i: number;
@@ -108,6 +114,12 @@ export interface Site {
   n: number;
   hit: number;
   t: number;
+  way: number;
+  /** the other pad of the same place: only one of the two can be built */
+  or: number;
+  /** soldiers from here take turns between the two ways */
+  both: boolean;
+  gone: boolean;
 }
 export interface Fort {
   s: number;
@@ -119,6 +131,10 @@ export interface Fort {
   hit: number;
   down: boolean;
   i: number;
+  way: number;
+  /** a fort on wheels: how far it rolls towards the castle in a second */
+  roll: number;
+  held: number;
 }
 export interface Coin {
   id: number;
@@ -215,27 +231,50 @@ export const onto = (p: Path, x: number, y: number) => {
   return { s: k * GRID, o: (x - q.x) * q.nx + (y - q.y) * q.ny, d: Math.sqrt(best) };
 };
 
+/** Which path a place belongs to: the nearest one. */
+const nearestWay = (ways: Path[], x: number, y: number) => {
+  let w = 0,
+    d = 1e9;
+  ways.forEach((p, i) => {
+    const e = onto(p, x, y).d;
+    if (e < d - 1e-6) {
+      d = e;
+      w = i;
+    }
+  });
+  return w;
+};
 /** Puts every pad as near as possible to its place on the path, with room for the building behind it. */
-export const placeSites = (def: MapDef, path: Path) => {
-  const taken: { x: number; y: number }[] = def.forts.map((f) => {
-      const q = at(path, f * path.len - 1);
+export const placeSites = (def: MapDef, ways: Path[]) => {
+  const taken: { x: number; y: number }[] = def.forts.map((f, i) => {
+      const p = ways[def.fortWay?.[i] ?? 0],
+        q = at(p, f * p.len - 1);
       return q;
     }),
-    home = at(path, BASE_S),
-    top = Math.max(...def.line.map((l) => l[1]));
-  return def.sites.map(([type, f, after], i): Site => {
-    const s = f * path.len,
-      near = at(path, s);
+    home = at(ways[0], BASE_S),
+    top = Math.max(...def.line.map((l) => l[1]), ...(def.line2 ?? []).map((l) => l[1])),
+    off = (x: number, y: number, d: number) => ways.every((p) => onto(p, x, y).d >= d),
+    river = def.river && at(ways[0], def.river * ways[0].len),
+    list: Site[] = [];
+  for (const [type, f, after, more] of def.sites) {
+    const path = ways[more?.way ?? 0],
+      s = f * path.len,
+      near = at(path, s),
+      /* two pads side by side need room for both */ half = more?.or ? 1.25 : 0;
     let best = 1e9,
       bx = 0,
       by = 0;
-    for (let x = -7.4; x <= 7.4; x += 0.4)
+    for (let x = -7.4 + half; x <= 7.4 - half; x += 0.4)
       for (let y = Math.max(0.6, near.y - 9); y <= Math.min(top - 1, near.y + 9); y += 0.4) {
-        if (onto(path, x, y).d < 2.35 || onto(path, x, y + 1.9).d < 2.25 || onto(path, x, y + 1).d < 2.2) continue;
+        if (half) {
+          if (!off(x - half, y, 2.35) || !off(x + half, y, 2.35)) continue;
+        } else if (!off(x, y, 2.35)) continue;
+        if (!off(x, y + 1.9, 2.25) || !off(x, y + 1, 2.2)) continue;
         /* the castle would hide anything right behind or beside it */
         if (Math.abs(x - home.x) < 3.7 && y < home.y + (Math.abs(x - home.x) < 2.6 ? 5 : 3.8) && y > home.y - 4)
           continue;
-        if (taken.some((t) => Math.hypot(t.x - x, (t.y - y) * 0.85) < 3.1)) continue;
+        if (river && y > river.y - 4.8 && y < river.y + RIVER + 1.2) continue;
+        if (taken.some((t) => Math.hypot(t.x - x, (t.y - y) * (def.airy ? 0.68 : 0.85)) < 3.1 + half)) continue;
         const d = Math.hypot(x - near.x, y + 0.6 - near.y);
         if (d < best) {
           best = d;
@@ -243,36 +282,72 @@ export const placeSites = (def: MapDef, path: Path) => {
           by = y;
         }
       }
-    if (best > 11) throw new Error(`${def.id}: no room for ${type} ${i}`);
+    if (more?.at) [bx, by, best] = [...more.at, 0];
+    if (best > 11) throw new Error(`${def.id}: no room for ${type} ${list.length}`);
     taken.push({ x: bx, y: by });
-    return {
-      i,
-      type,
-      x: bx,
-      y: by,
-      bx,
-      by: by + 1.9,
-      s,
-      after,
-      level: 0,
-      left: 0,
-      full: 0,
-      cd: 0,
-      hp: 0,
-      max: 0,
-      open: false,
-      heap: 0,
-      n: 0,
-      hit: 0,
-      t: 0,
-    };
-  });
+    const one = (type: Build, x: number, or: number) =>
+      list.push({
+        i: list.length,
+        type,
+        x,
+        y: by,
+        bx,
+        by: by + 1.9,
+        s,
+        after,
+        level: 0,
+        left: 0,
+        full: 0,
+        cd: 0,
+        hp: 0,
+        max: 0,
+        open: false,
+        heap: 0,
+        n: 0,
+        hit: 0,
+        t: 0,
+        way: more?.way ?? 0,
+        or,
+        both: !!more?.both,
+        gone: false,
+      });
+    if (more?.or) {
+      one(type, bx - half, list.length + 1);
+      one(more.or, bx + half, list.length - 1);
+    } else one(type, bx, -1);
+  }
+  if (river) {
+    /* the pad of the bridge lies on the path itself, on our side */
+    const s = def.river! * ways[0].len - RIVER - 1.5,
+      q = at(ways[0], s);
+    list.push({
+      ...list[0],
+      i: list.length,
+      type: "bridge",
+      x: q.x,
+      y: q.y,
+      bx: river.x,
+      by: river.y,
+      s: def.river! * ways[0].len,
+      after: 0,
+    });
+  }
+  return list;
 };
 
 /* ---------- the game ---------- */
 export class Sim {
   def: MapDef;
+  /** The first of the ways. Most maps have only this one. */
   path: Path;
+  ways: Path[];
+  /** Up to here two ways are one. */
+  join = 0;
+  /** The river, while there is one: how far along it is, and whether the bridge is done. */
+  river: { s: number; x: number; y: number; open: boolean; since: number } | null = null;
+  /** The hero as seen from every way. */
+  private seen: { s: number; o: number; in: boolean }[] = [];
+  private turn = 0;
   t = 0;
   purse: number;
   over: "" | "win" | "lose" = "";
@@ -283,7 +358,7 @@ export class Sim {
   coins: Coin[] = [];
   shots: Shot[] = [];
   events: Event[] = [];
-  base = { hp: 220, max: 220, cd: 0, hit: 0, s: BASE_S, x: 0, y: 0 };
+  base = { hp: 220, max: 220, cd: 0, hit: -9, s: BASE_S, x: 0, y: 0 };
   hero: Unit;
   heroDown = 0;
   heroCalm = 9;
@@ -291,7 +366,7 @@ export class Sim {
   pay = 0;
   paying: Site | null = null;
   /** A boat lands orcs behind the front. `warn` counts down while it comes in. */
-  raid = { cd: 55, warn: 0, s: 0, x: 0, y: 0, side: 1, n: 0 };
+  raid = { cd: 55, warn: 0, s: 0, x: 0, y: 0, side: 1, n: 0, way: 0 };
   wave = { cd: 7, n: 0 };
   front = 0;
   frontT = 0;
@@ -311,20 +386,47 @@ export class Sim {
   ) {
     this.def = MAPS[map];
     this.path = makePath(this.def.line);
+    this.ways = this.def.line2 ? [this.path, makePath(this.def.line2)] : [this.path];
+    if (this.ways[1]) {
+      const [a, b] = this.ways;
+      let i = 0;
+      while (i < b.pts.length && i < a.pts.length && Math.hypot(a.pts[i].x - b.pts[i].x, a.pts[i].y - b.pts[i].y) < 1.2)
+        i++;
+      this.join = Math.max(0, i - 1) * GRID;
+    }
     this.seed = seed * 7919 + map * 101;
-    this.purse = 70 + 15 * this.def.power + Math.min(6, tries) * 35;
+    this.purse = Math.round(70 + 15 * this.def.power) + (this.def.purse ?? 0) + Math.min(6, tries) * 35;
     const b = at(this.path, this.base.s);
     this.base.x = b.x;
     this.base.y = b.y;
-    const P = this.def.power,
-      L = this.path.len;
+    const P = this.def.power;
     this.forts = this.def.forts.map((f, i) => {
-      const s = Math.min(L - 1.2, f * L),
-        q = at(this.path, s),
-        hp = (420 + 170 * i + 60 * P) * TUNE.fort;
-      return { s, x: q.x, y: q.y, hp, max: hp, cd: 1, hit: 0, down: false, i };
+      const way = this.def.fortWay?.[i] ?? 0,
+        L = this.ways[way].len,
+        s = Math.min(L - 1.2, f * L),
+        q = at(this.ways[way], s),
+        hp = (420 + 170 * i + 60 * P) * TUNE.fort * (this.def.fortHp?.[i] ?? 1);
+      return {
+        s,
+        x: q.x,
+        y: q.y,
+        hp,
+        max: hp,
+        cd: 1,
+        hit: 0,
+        down: false,
+        i,
+        way,
+        roll: this.def.roll?.[i] ?? 0,
+        held: 0,
+      };
     });
-    this.sites = placeSites(this.def, this.path);
+    this.sites = placeSites(this.def, this.ways);
+    if (this.def.river) {
+      const s = this.def.river * this.path.len,
+        q = at(this.path, s);
+      this.river = { s, x: q.x, y: q.y, open: false, since: 0 };
+    }
     for (const s of this.sites) this.price(s);
     this.hero = this.unit(true, "hero", this.base.s + 2, 0, {
       hp: 70,
@@ -337,6 +439,15 @@ export class Sim {
     this.toWorld(this.hero);
     this.hero.px = this.hero.x;
     this.hero.py = this.hero.y;
+    /* gold that lies about from the start, on our side of the river */
+    for (let n = 0, k = 0; n < (this.def.gold ?? 0) && k < 900; k++) {
+      const x = (this.rnd() - 0.5) * 15,
+        y = 2 + this.rnd() * ((this.river?.y ?? 20) - 6);
+      if (this.coins.some((c) => Math.hypot(c.x - x, c.y - y) < 1.6)) continue;
+      if (this.sites.some((q) => Math.hypot(q.bx - x, q.by - y) < 1.7) || Math.hypot(b.x - x, b.y - y) < 3) continue;
+      this.coin(x, y, 6);
+      n++;
+    }
     for (let i = 0; i < (ad ? 7 : 4); i++) this.soldier(this.base.s + (ad ? 6 : 2.5) + i * 0.5, false);
     if (ad) {
       this.purse = 30;
@@ -372,7 +483,11 @@ export class Sim {
   /** The most expensive thing on the map right now is not always the best: nearer to the orcs costs more. */
   price(s: Site) {
     const c = INFO[s.type].cost;
-    s.open = !this.forts.slice(0, s.after).some((f) => !f.down) && s.level < c.length;
+    s.open =
+      !s.gone &&
+      (!s.after || this.forts[s.after - 1].down) &&
+      s.level < c.length &&
+      !(this.river && !this.river.open && s.type !== "bridge" && s.y > this.river.y);
     s.full = s.left = s.level < c.length ? Math.round((c[s.level] * NEARER[s.after]) / 5) * 5 : 0;
   }
   private unit(
@@ -404,17 +519,18 @@ export class Sim {
       carry: 0,
       off: 0,
       home: -1,
+      way: 0,
       ...v,
     };
   }
   private toWorld(u: Unit) {
-    const p = at(this.path, u.s, u.o);
+    const p = at(this.ways[u.way], u.s, u.o);
     u.px = u.x;
     u.py = u.y;
     u.x = p.x;
     u.y = p.y;
   }
-  soldier(s: number, knight: boolean, x?: number, y?: number, home = -1) {
+  soldier(s: number, knight: boolean, x?: number, y?: number, home = -1, way = this.pick(s)) {
     if (this.units.filter((u) => u.mine).length >= 75) return;
     const k = this.strong(),
       o = (this.rnd() - 0.5) * 2 * HALF * 0.8;
@@ -428,6 +544,7 @@ export class Sim {
         : { hp: 12 * k, dmg: 2.2 * k, rate: 0.85, speed: 2.1 * TUNE.sp, reach: 0.8, r: 0.3 },
     );
     u.home = home;
+    u.way = way;
     this.toWorld(u);
     if (x !== undefined) {
       u.x = x;
@@ -438,11 +555,32 @@ export class Sim {
     u.py = u.y;
     this.units.push(u);
   }
+  /** The first fort that still stands on a way, or its last one. */
+  head(way: number) {
+    let f = this.forts[0];
+    for (const q of this.forts)
+      if (q.way === way) {
+        f = q;
+        if (!q.down) break;
+      }
+    return f;
+  }
+  /** Where ways part, soldiers take turns, but nobody walks to a fort that has fallen. */
+  private pick(s: number) {
+    if (this.ways.length < 2) return 0;
+    const w = this.turn++ % 2;
+    return s > this.join && this.join > 4 ? 0 : this.wanted(w) ? w : 1 - w;
+  }
+  /** Is there anything left to fight for on this way? */
+  private wanted(way: number) {
+    if (this.bossOut) return this.units.some((u) => u.kind === "boss" && u.way === way);
+    return !this.head(way).down;
+  }
   /** Orcs get tougher with time, and quickly so when a game drags on. */
   age() {
     return this.t * TUNE.late + Math.max(0, this.t - this.def.par * 1.8) * 0.006;
   }
-  foe(kind: string, s: number, o = (this.rnd() - 0.5) * 2 * HALF * 0.9) {
+  foe(kind: string, s: number, o = (this.rnd() - 0.5) * 2 * HALF * 0.9, way = 0) {
     const f = FOES[kind],
       k = (1 + TUNE.ph * this.def.power + 0.08 * this.front + this.age()) * TUNE.hp,
       big = kind === "boss" ? 1 + 0.35 * this.def.power : 1;
@@ -451,6 +589,7 @@ export class Sim {
       hp: f.hp * k * big,
       dmg: f.dmg * (1 + TUNE.pd * this.def.power + this.age() * 0.6),
     });
+    u.way = way;
     this.toWorld(u);
     u.px = u.x;
     u.py = u.y;
@@ -458,6 +597,8 @@ export class Sim {
     return u;
   }
   coin(x: number, y: number, v: number, heap = 0) {
+    const R = this.river;
+    if (R && Math.abs(y - R.y) < RIVER + 1.2) y = R.y + (y < R.y ? -1 : 1) * (RIVER + 1.2);
     v = Math.max(1, Math.round(v * TUNE.coin * (1 - TUNE.pc * this.def.power)));
     if (this.coins.length > 150) {
       let near = this.coins[0],
@@ -527,11 +668,16 @@ export class Sim {
     }
     r.cd -= dt;
     if (r.cd > 0) return;
-    const f = this.forts[this.front],
+    if (this.ways.length > 1) {
+      r.way = this.rnd() < 0.5 ? 0 : 1;
+      if (this.head(r.way).down) r.way = 1 - r.way;
+    }
+    const f = this.head(r.way),
       low = this.base.s + 9,
       high = Math.max(low + 1, f.s * 0.55);
     r.s = low + this.rnd() * (high - low);
-    const p = at(this.path, r.s);
+    if (this.river && !this.river.open) r.s = Math.min(r.s, this.river.s - 5);
+    const p = at(this.ways[r.way], r.s);
     r.side = p.x > 0 ? 1 : -1;
     r.x = r.side * (LIMX + 0.6);
     r.y = p.y;
@@ -543,29 +689,35 @@ export class Sim {
     const r = this.raid,
       P = this.def.power;
     let points = (4 + 1.3 * P + 1.6 * this.front + r.n * 0.5) * TUNE.raid * Math.min(1, 0.4 + r.n * 0.2);
+    if (this.def.raids) points *= this.def.raids;
     r.cd = 34;
     const fast = P > 0;
     this.emit("land", r.x, r.y);
     while (points > 0.2) {
       const kind = P > 1 && points > 5 && this.rnd() < 0.15 ? "brute" : fast && this.rnd() < 0.4 ? "runner" : "grunt";
       points -= FOES[kind].need;
-      const u = this.foe(kind, r.s);
+      const u = this.foe(kind, r.s, undefined, r.way);
       u.x = u.px = r.x - r.side * this.rnd() * 1.2;
       u.y = u.py = r.y + (this.rnd() - 0.5) * 2.4;
       u.off = 1;
     }
   }
   private spawnWave() {
-    const f = this.forts[this.front];
-    if (!f) return;
     const P = this.def.power,
       w = this.wave;
     w.n++;
+    /* two ways take turns, until the fort on one of them has fallen */
+    let way = this.ways.length > 1 ? w.n % 2 : 0;
+    if (this.head(way).down) way = 1 - way;
+    const f = this.ways.length > 1 ? this.head(way) : this.forts[this.front];
+    if (!f) return;
     let points = (TUNE.a + TUNE.p * P + TUNE.f * this.front + this.t * TUNE.t) * TUNE.foes;
+    if (this.def.waves) points *= this.def.waves;
+    if (this.river && !this.river.open) points *= this.def.calm ?? 1;
     if (this.t < 50) points *= 0.6 + this.t / 125;
     if (w.n % 5 === 0) {
       points *= 1.6;
-      this.emit("bigWave");
+      this.emit("bigWave", f);
     }
     const kinds = this.def.foes.filter((k) => k[2] <= this.front),
       total = kinds.reduce((a, k) => a + k[1], 0);
@@ -583,7 +735,7 @@ export class Sim {
       const need = FOES[kind].need;
       if (need > points + 0.6 && kind !== "grunt") kind = "grunt";
       points -= FOES[kind].need;
-      this.foe(kind, f.s - 1.2 + this.rnd() * 1.6);
+      this.foe(kind, f.s - 1.2 + this.rnd() * 1.6, undefined, way);
     }
     w.cd = 8.5;
   }
@@ -610,7 +762,8 @@ export class Sim {
     }
     for (const f of this.forts) {
       f.hit -= dt;
-      if (f.down || f.i !== this.front) continue;
+      if (f.down || f !== this.head(f.way)) continue;
+      if (f.roll) this.rollFort(f, dt);
       f.cd -= dt;
       if (f.cd <= 0) {
         let best: Unit | null = null,
@@ -637,6 +790,37 @@ export class Sim {
     }
     this.units = this.units.filter((u) => !u.dead);
   }
+  /** A fort on wheels. Soldiers in front of it hold it back, a wall stops it until it breaks. */
+  private rollFort(f: Fort, dt: number) {
+    let n = 0;
+    for (const u of this.units) if (u.mine && !u.dead && u.way === f.way && f.s - u.s < 2.6) n++;
+    f.held = Math.min(0.75, n * 0.09);
+    const wall = this.sites.find((s) => s.type === "wall" && s.level && s.way === f.way && f.s > s.s && f.s - s.s < 2);
+    if (wall) {
+      f.held = 1;
+      wall.hp -= 26 * dt;
+      wall.hit = 0.12;
+      if (wall.hp <= 0) {
+        wall.level = 0;
+        this.price(wall);
+        this.emit("wallDown", wall);
+      }
+    }
+    f.s -= f.roll * (1 - f.held) * dt;
+    if (f.s < this.base.s + 3) {
+      f.s = this.base.s + 3;
+      this.base.hp -= 45 * dt;
+      this.base.hit = 0.15;
+      this.emit("baseHit");
+      if (this.base.hp <= 0) {
+        this.base.hp = 0;
+        this.finish("lose", "fort");
+      }
+    }
+    const p = at(this.ways[f.way], f.s);
+    f.x = p.x;
+    f.y = p.y;
+  }
   private nearest(x: number, y: number, r: number, group = false) {
     let best: Unit | null = null,
       score = 1e9;
@@ -655,7 +839,8 @@ export class Sim {
   private crowd(c: Unit) {
     let n = 0;
     for (const u of this.units)
-      if (!u.mine && !u.dead && Math.abs(u.s - c.s) < 1.4) n += u.kind === "brute" || u.kind === "boss" ? 3 : 1;
+      if (!u.mine && !u.dead && u.way === c.way && Math.abs(u.s - c.s) < 1.4)
+        n += u.kind === "brute" || u.kind === "boss" ? 3 : 1;
     return n;
   }
   shoot(x: number, y: number, h: number, u: Unit, kind: Shot["kind"], dmg: number, r: number) {
@@ -667,6 +852,8 @@ export class Sim {
     for (const q of this.shots) {
       q.t += dt;
       if (q.fort) {
+        q.tx = q.fort.x;
+        q.ty = q.fort.y;
         if (q.t >= q.T) {
           this.emit("bang", q.tx, q.ty, q.r);
           this.hitFort(q.fort, q.dmg);
@@ -769,10 +956,23 @@ export class Sim {
           h.y = f.y + (dy / d) * 1.7;
         }
       }
-    const top = this.path.pts[this.path.pts.length - 1].y + 2;
+    if (this.river) {
+      const R = this.river,
+        far = RIVER + 0.35;
+      if (Math.abs(h.y - R.y) < far) {
+        /* over the bridge, or not at all */
+        if (R.open && Math.abs(h.px - R.x) < 1.6) h.x = Math.max(R.x - 1.4, Math.min(R.x + 1.4, h.x));
+        else h.y = R.y + (h.py < R.y ? -far : far);
+      }
+    }
+    const top = Math.max(...this.ways.map((p) => p.pts[p.pts.length - 1].y)) + 2;
     h.x = Math.max(-LIMX, Math.min(LIMX, h.x));
     h.y = Math.max(-0.5, Math.min(top, h.y));
-    const on = onto(this.path, h.x, h.y);
+    this.seen = this.ways.map((p) => {
+      const q = onto(p, h.x, h.y);
+      return { s: q.s, o: q.o, in: Math.abs(q.o) < HALF + 1.3 && Math.abs(at(p, q.s, q.o).x - h.x) < 1 };
+    });
+    const on = this.seen[this.seen[1] && Math.abs(this.seen[1].o) < Math.abs(this.seen[0].o) ? 1 : 0];
     h.s = on.s;
     h.o = on.o;
     h.cd -= dt;
@@ -781,7 +981,12 @@ export class Sim {
         .filter((u) => !u.mine && !u.dead && Math.hypot(u.x - h.x, u.y - h.y) < h.reach + u.r)
         .sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))
         .slice(0, 3);
-      const f = this.forts[this.front],
+      const f =
+          this.ways.length > 1 && Math.abs(h.s - this.head(1).s) < 4 && !this.head(1).down && this.seen[1].in
+            ? this.head(1)
+            : this.ways.length > 1
+              ? this.head(0)
+              : this.forts[this.front],
         fort = f && !f.down && Math.hypot(f.x - h.x, f.y - h.y) < 2.5;
       if (near.length || fort) {
         h.cd = h.rate;
@@ -821,6 +1026,18 @@ export class Sim {
     s.t = 0;
     this.pay = 0;
     s.cd = 0.4;
+    if (s.or >= 0 && !this.sites[s.or].gone) {
+      /* room for one: the other pad goes, and what was already paid there comes back */
+      const o = this.sites[s.or];
+      this.purse += o.full - o.left;
+      o.gone = true;
+      o.open = false;
+    }
+    if (s.type === "bridge") {
+      this.river!.open = true;
+      this.river!.since = this.t;
+      for (const q of this.sites) if (!q.level) this.price(q);
+    }
     if (s.type === "wall") s.hp = s.max = WALL[s.level - 1];
     if (s.type === "smith")
       for (const u of [...this.units, this.hero])
@@ -835,14 +1052,34 @@ export class Sim {
   }
   private stepSites(dt: number) {
     for (const s of this.sites) {
-      if (!s.level) continue;
+      if (!s.level) {
+        /* the orcs build the bridge from their side, so there is less and less left to pay */
+        if (s.type === "bridge" && !this.over) {
+          s.cd += dt * this.def.bridge!;
+          while (s.cd >= 1 && s.left > 0) {
+            s.cd--;
+            s.left--;
+          }
+          if (s.left <= 0) this.build(s);
+        }
+        continue;
+      }
       s.cd -= dt;
       s.hit -= dt;
       const l = s.level - 1;
       if (s.type === "barracks" && s.cd <= 0 && this.crew(s) < Math.round(CREW[l] * TUNE.cap)) {
         s.cd = BARRACKS[l] * TUNE.b;
         s.n++;
-        this.soldier(onto(this.path, s.x, s.y).s, l === 2 && s.n % 3 === 0, s.bx, s.by - 0.9, s.i);
+        const w = s.both ? this.pick(0) : nearestWay(this.ways, s.x, s.y),
+          from = onto(this.ways[w], s.x, s.y).s;
+        this.soldier(
+          from,
+          l === 2 && s.n % 3 === 0,
+          s.bx,
+          s.by - 0.9,
+          s.i,
+          !s.both && (from < this.join || this.ways.length < 2) ? this.pick(from) : w,
+        );
       }
       if (s.type === "tower")
         for (const u of this.units)
@@ -861,8 +1098,16 @@ export class Sim {
           s.cd = 2.1;
           this.shoot(s.bx, s.by, 1.6, u, "ball", BANG[l] * TUNE.tow, l ? 1.9 : 1.5);
         } else {
-          /* nobody near: bombard the fort */ const f = this.forts[this.front],
+          /* nobody near: bombard the fort */ let f = this.forts[this.front],
             d = f && !f.down ? Math.hypot(f.x - s.bx, f.y - s.by) : 99;
+          if (this.ways.length > 1)
+            for (const q of [this.head(0), this.head(1)]) {
+              const e = q.down ? 99 : Math.hypot(q.x - s.bx, q.y - s.by);
+              if (e < d) {
+                d = e;
+                f = q;
+              }
+            }
           if (d < SIEGE) {
             s.cd = 2.1;
             this.shots.push({
@@ -904,17 +1149,17 @@ export class Sim {
     for (let i = 0; i < 12 + this.front * 4; i++)
       this.coin(f.x + (this.rnd() - 0.5) * 3, f.y + (this.rnd() - 0.5) * 2, 6);
     this.emit("fortDown", f);
-    const last = this.front === this.forts.length - 1;
+    const last = this.forts.every((q) => q.down);
     if (last) {
       this.bossOut = true;
-      this.foe("boss", f.s, 0);
+      this.foe("boss", f.s, 0, f.way);
       this.emit("boss");
       this.wave.cd = 9e9;
       return;
     }
     this.front++;
     this.frontT = 0;
-    this.wave.cd = 9;
+    if (this.ways.length < 2) this.wave.cd = 9;
     for (const s of this.sites) if (!s.level) this.price(s);
   }
   private stepUnits(dt: number) {
@@ -923,20 +1168,27 @@ export class Sim {
       foes: Unit[] = [];
     for (const u of all) if (!u.dead) (u.mine ? mine : foes).push(u);
     const hero = this.hero,
-      heroIn =
-        !this.heroDown && Math.abs(hero.o) < HALF + 1.3 && Math.abs(at(this.path, hero.s, hero.o).x - hero.x) < 1,
-      fort = this.forts[this.front],
-      fortUp = fort && !fort.down;
+      heads = this.ways.map((_, i) => (this.ways.length > 1 ? this.head(i) : this.forts[this.front])),
+      up = !this.heroDown,
+      stood = heads.map((f) => f && !f.down),
+      join = this.join,
+      R = this.river && !this.river.open ? this.river.s : 0,
+      two = this.ways.length > 1,
+      wanted = two ? [this.wanted(0), this.wanted(1)] : [];
     const walls = this.sites.filter((s) => s.type === "wall" && s.level > 0);
     for (const u of all) {
       if (u.dead) continue;
+      const fort = heads[u.way],
+        fortUp = stood[u.way],
+        he = this.seen[u.way],
+        heroIn = up && he.in;
       u.cd -= dt;
       u.hit -= dt;
       u.look -= dt;
       u.swing = Math.max(0, u.swing - dt * 4);
       u.moving = false;
       if (u.off > 0) {
-        /* walking from the barracks door to the path */ const p = at(this.path, u.s, u.o),
+        /* walking from the barracks door to the path */ const p = at(this.ways[u.way], u.s, u.o),
           dx = p.x - u.x,
           dy = p.y - u.y,
           d = Math.hypot(dx, dy);
@@ -964,24 +1216,35 @@ export class Sim {
         let best = aim;
         for (const v of u.mine ? foes : mine) {
           if (v.dead || v.off > 0) continue;
+          if (two && v.way !== u.way && (u.s > join || v.s > join)) continue;
+          if (R && v.s > R !== u.s > R) continue;
           const d = Math.hypot(v.s - u.s, v.o - u.o) - v.r;
           if (d < best) {
             best = d;
             u.tgt = v;
           }
         }
-        if (!u.mine && heroIn && Math.hypot(hero.s - u.s, hero.o - u.o) - 0.3 < best) u.tgt = hero;
+        if (!u.mine && heroIn && Math.hypot(he.s - u.s, he.o - u.o) - 0.3 < best) u.tgt = hero;
       }
       if (u.tgt === hero && !heroIn) u.tgt = null;
-      const way = u.mine ? 1 : -1;
+      let way = u.mine ? 1 : -1;
+      if (two && u.mine && !wanted[u.way] && wanted[1 - u.way]) {
+        /* nothing left to do here: back to where the ways part, and up the other one */
+        if (u.s <= Math.max(join, this.base.s + 1.2)) {
+          u.way = 1 - u.way;
+          if (join < 4) u.off = 1;
+        } else way = -1;
+      }
       let ds = 0,
         dO = 0,
         hit = false;
-      const wall = u.mine ? undefined : walls.find((w) => w.level > 0 && u.s > w.s && u.s - w.s < 0.75 + u.r);
+      const wall = u.mine
+        ? undefined
+        : walls.find((w) => w.level > 0 && (w.way === u.way || w.s < join) && u.s > w.s && u.s - w.s < 0.75 + u.r);
       if (u.tgt) {
         const v = u.tgt,
-          a = v.s - u.s,
-          b = v.o - u.o,
+          a = (v === hero ? he.s : v.s) - u.s,
+          b = (v === hero ? he.o : v.o) - u.o,
           d = Math.hypot(a, b) || 0.01;
         if (d - v.r <= u.reach) {
           hit = true;
@@ -998,7 +1261,12 @@ export class Sim {
               this.emit("clash", v.x, v.y);
               if (u.kind === "brute" || u.kind === "boss")
                 for (const w of mine)
-                  if (w !== v && !w.dead && Math.hypot(w.s - v.s, w.o - v.o) < (u.kind === "boss" ? 1.5 : 0.8))
+                  if (
+                    w !== v &&
+                    !w.dead &&
+                    w.way === v.way &&
+                    Math.hypot(w.s - v.s, w.o - v.o) < (u.kind === "boss" ? 1.5 : 0.8)
+                  )
                     this.hurt(w, u.dmg * 0.6);
             }
           }
@@ -1055,7 +1323,7 @@ export class Sim {
         u.s += ds * u.speed * dt;
         u.o += dO * u.speed * dt;
         u.moving = true;
-        const end = this.path.len - 0.5;
+        const end = this.ways[u.way].len - 0.5;
         if (u.mine && u.s > end) u.s = end;
       }
     }
@@ -1068,6 +1336,7 @@ export class Sim {
         for (let j = i + 1; j < g.length && g[j].s - a.s < 1.2; j++) {
           const b = g[j];
           if (b.off > 0) continue;
+          if (two && a.way !== b.way && (a.s > join || b.s > join)) continue;
           const w = (a.r + b.r) * 0.92,
             x = b.s - a.s,
             y = b.o - a.o,
@@ -1088,7 +1357,17 @@ export class Sim {
       if (!u.dead && u.off <= 0) {
         const lim = Math.max(0.2, HALF + 0.35 - u.r);
         u.o = Math.max(-lim, Math.min(lim, u.o));
-        u.s = Math.max(this.base.s + (u.mine ? 0.6 : 1.2), Math.min(this.path.len - 0.4, u.s));
+        u.s = Math.max(this.base.s + (u.mine ? 0.6 : 1.2), Math.min(this.ways[u.way].len - 0.4, u.s));
+        if (R) {
+          /* the river: soldiers wait below the pad of the bridge, orcs gather further back, out of reach of towers */
+          const stop = u.mine ? R - RIVER - 3.1 : R + GATHER;
+          if (u.mine ? u.s > stop : u.s > R && u.s < stop) {
+            u.s = stop;
+            u.moving = false;
+          }
+        }
+        const fort = heads[u.way],
+          fortUp = stood[u.way];
         if (u.mine && fortUp && u.s > fort.s - 1.2) u.s = fort.s - 1.2;
         const x = u.x,
           y = u.y;
@@ -1105,14 +1384,15 @@ export class Sim {
   /** Thieves do not fight. They run for the coins on the path and carry them home. */
   private stepThief(u: Unit, dt: number, fort: Fort | undefined) {
     u.moving = true;
-    const full = u.carry >= 25;
-    let goal = full || !fort ? (fort ? fort.s : this.path.len) : this.base.s + 8,
+    const full = u.carry >= 25,
+      end = this.ways[u.way].len;
+    let goal = full || !fort ? (fort ? fort.s : end) : this.base.s + 8,
       o = u.o;
     if (!full) {
       let d = 9;
       for (const c of this.coins) {
         if (c.t < 1.5) continue;
-        const q = onto(this.path, c.x, c.y);
+        const q = onto(this.ways[u.way], c.x, c.y);
         if (Math.abs(q.o) > HALF + 0.6 || q.d > HALF + 0.6) continue;
         const e = Math.abs(q.s - u.s);
         if (e < d) {
@@ -1130,7 +1410,7 @@ export class Sim {
       }
     }
     const a = goal - u.s;
-    if (Math.abs(a) < 0.1 && !full) goal = this.path.len;
+    if (Math.abs(a) < 0.1 && !full) goal = end;
     u.s += Math.sign(goal - u.s) * Math.min(Math.abs(goal - u.s), u.speed * dt);
     u.o += Math.max(-2 * dt, Math.min(2 * dt, o - u.o));
     if ((full || u.carry) && fort && u.s > fort.s - 0.8) {

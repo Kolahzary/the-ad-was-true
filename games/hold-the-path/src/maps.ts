@@ -1,6 +1,6 @@
 // The maps: where the path runs, where the orc forts stand, and what can be built where.
 // Units: x from -9 to 9, y from 0 (our castle) upwards to the orc camp. `s` is the distance walked along the path.
-export type Build = "barracks" | "tower" | "cannon" | "wall" | "mine" | "smith";
+export type Build = "barracks" | "tower" | "cannon" | "wall" | "mine" | "smith" | "bridge";
 export interface Theme {
   ground: string;
   ground2: string;
@@ -21,7 +21,28 @@ export interface MapDef {
   line: [number, number][];
   forts: number[];
   /** what, how far along the path (0..1), and how many forts must have fallen first */
-  sites: [Build, number, number][];
+  sites: [Build, number, number, { way?: number; or?: Build; at?: [number, number]; both?: boolean }?][];
+  /** (`way`: which of two ways; `or`: the other pad of the same place; `at`: exactly here; `both`: its soldiers take turns) */
+  /** a second way. It begins at the castle too; where both begin the same, they are one */
+  line2?: [number, number][];
+  /** on which way each fort stands, and how strong it is */
+  fortWay?: number[];
+  fortHp?: number[];
+  /** more coins at the start, and smaller or bigger waves and raids (1 is the usual size) */
+  purse?: number;
+  waves?: number;
+  raids?: number;
+  /** how many coins lie about at the start */
+  gold?: number;
+  /** how big the waves are that gather behind the river */
+  calm?: number;
+  /** pads further apart, so that no building hides the pad behind it */
+  airy?: boolean;
+  /** forts on wheels: how fast each one rolls */
+  roll?: number[];
+  /** a river across the path (0..1), and how many coins of the bridge the orcs build in a second */
+  river?: number;
+  bridge?: number;
   /** which orcs come: [kind, share, from which fort on] */
   foes: [string, number, number][];
   power: number;
@@ -86,6 +107,67 @@ const LAVA: Theme = {
   tree: "#3b2f45",
   tree2: "#57455f",
   rock: "#40364a",
+};
+
+const BLOSSOM: Theme = {
+  ground: "#b7dd8c",
+  ground2: "#a5d07a",
+  path: "#efe0c4",
+  path2: "#dcc9a8",
+  edge: "#f9d3e0",
+  sea: "#4aa7c9",
+  sky: "#fbe3ee",
+  tree: "#f08fb5",
+  tree2: "#ffc0d6",
+  rock: "#a59fb0",
+};
+const AUTUMN: Theme = {
+  ground: "#d9b25e",
+  ground2: "#cda24c",
+  path: "#a9825a",
+  path2: "#97714b",
+  edge: "#ecd08a",
+  sea: "#2c7f93",
+  sky: "#f6dcb4",
+  tree: "#d8582a",
+  tree2: "#f0932f",
+  rock: "#8f8578",
+};
+const STONE: Theme = {
+  ground: "#c9cfd6",
+  ground2: "#b9c1cb",
+  path: "#efe9dc",
+  path2: "#d9d1c0",
+  edge: "#e6ebf0",
+  sea: "#1f86a8",
+  sky: "#d5ecf6",
+  tree: "#4d8f7a",
+  tree2: "#79b59a",
+  rock: "#7f8b99",
+};
+const NIGHT: Theme = {
+  ground: "#3f5f8a",
+  ground2: "#37547d",
+  path: "#8f9fc4",
+  path2: "#7b8bb2",
+  edge: "#6fd0d8",
+  sea: "#142a52",
+  sky: "#26406f",
+  tree: "#2a7f86",
+  tree2: "#59d6c4",
+  rock: "#5a6a94",
+};
+const STORM: Theme = {
+  ground: "#8b9a6a",
+  ground2: "#7c8b5d",
+  path: "#7a6a62",
+  path2: "#695a53",
+  edge: "#c8cfa0",
+  sea: "#3c4f63",
+  sky: "#8c9bab",
+  tree: "#4c5f46",
+  tree2: "#6d7f55",
+  rock: "#5b616b",
 };
 
 export const MAPS: MapDef[] = [
@@ -271,6 +353,244 @@ export const MAPS: MapDef[] = [
       ["archer", 1, 0],
       ["thief", 0.5, 0],
       ["brute", 0.9, 0],
+    ],
+  },
+  {
+    id: "blossom",
+    name: "Twin valley",
+    hint: "Two ways lead here. A tower in the middle reaches both.",
+    theme: BLOSSOM,
+    purse: 220,
+    waves: 0.85,
+    raids: 0.7,
+    airy: true,
+    power: 2.4,
+    par: 450,
+    line: [
+      [0, -3],
+      [0, 5],
+      [-0.6, 9],
+      [-5, 15],
+      [-5.4, 23],
+      [-4.6, 31],
+      [-5.4, 40],
+      [-3, 49],
+    ],
+    line2: [
+      [0, -3],
+      [0, 5],
+      [0.6, 9],
+      [5, 15],
+      [5.4, 23],
+      [4.6, 31],
+      [5, 37],
+    ],
+    forts: [0.55, 1, 1],
+    fortWay: [0, 1, 0],
+    sites: [
+      ["barracks", 0.1, 0],
+      ["mine", 0.14, 0],
+      ["tower", 0.3, 0, { at: [0, 15.4] }],
+      ["cannon", 0.4, 0, { at: [0, 20.8] }],
+      ["smith", 0.16, 0],
+      ["tower", 0.5, 0, { at: [0, 26.2] }],
+      ["wall", 0.34, 0],
+      ["wall", 0.45, 0, { way: 1 }],
+      ["cannon", 0.75, 0, { at: [0.2, 31.6] }],
+      ["barracks", 0.6, 1],
+      ["tower", 0.72, 1],
+      ["cannon", 0.82, 1],
+      ["barracks", 0.95, 2, { way: 1 }],
+    ],
+    foes: [
+      ["grunt", 4, 0],
+      ["runner", 1, 0],
+      ["archer", 0.7, 0],
+      ["brute", 0.7, 0],
+    ],
+  },
+  {
+    id: "autumn",
+    name: "Broken bridge",
+    hint: "They are building a bridge. Pay the rest, and it is done sooner.",
+    theme: AUTUMN,
+    purse: 150,
+    gold: 34,
+    raids: 0.6,
+    waves: 0.8,
+    calm: 0.25,
+    airy: true,
+    power: 2.8,
+    par: 430,
+    line: [
+      [-2, -3],
+      [-3, 5],
+      [3, 12],
+      [0, 19],
+      [0, 25],
+      [-4, 32],
+      [4, 41],
+      [-3, 50],
+      [0, 57],
+    ],
+    forts: [0.58, 1],
+    river: 0.37,
+    bridge: 2,
+    sites: [
+      ["barracks", 0.08, 0],
+      ["mine", 0.12, 0],
+      ["mine", 0.18, 0],
+      ["tower", 0.3, 0, { at: [-2.4, 15.2] }],
+      ["cannon", 0.3, 0, { at: [5.4, 14.6] }],
+      ["tower", 0.19, 0],
+      ["wall", 0.3, 0, { at: [6.6, 10] }],
+      ["smith", 0.14, 0],
+      ["tower", 0.44, 0, { at: [2.6, 25] }],
+      ["barracks", 0.44, 0],
+      ["cannon", 0.5, 0],
+      ["tower", 0.72, 1],
+      ["cannon", 0.86, 1],
+    ],
+    foes: [
+      ["grunt", 4, 0],
+      ["runner", 1, 0],
+      ["archer", 1.3, 0],
+      ["brute", 1, 0],
+    ],
+  },
+  {
+    id: "stone",
+    name: "Narrow rocks",
+    hint: "There is only room for one of the two.",
+    theme: STONE,
+    airy: true,
+    power: 4.4,
+    par: 460,
+    line: [
+      [2, -3],
+      [3, 5],
+      [-4, 13],
+      [-4, 21],
+      [4, 28],
+      [4, 37],
+      [-3, 46],
+      [0, 54],
+    ],
+    forts: [0.36, 0.68, 1],
+    sites: [
+      ["barracks", 0.07, 0],
+      ["tower", 0.13, 0, { or: "mine" }],
+      ["barracks", 0.2, 0, { or: "smith" }],
+      ["cannon", 0.26, 0],
+      ["tower", 0.42, 1, { or: "barracks" }],
+      ["mine", 0.48, 1, { or: "smith" }],
+      ["cannon", 0.55, 1],
+      ["tower", 0.74, 2, { or: "barracks" }],
+      ["cannon", 0.86, 2],
+    ],
+    foes: [
+      ["grunt", 4, 0],
+      ["runner", 1, 0],
+      ["archer", 1, 1],
+      ["brute", 0.7, 1],
+      ["thief", 0.3, 1],
+    ],
+  },
+  {
+    id: "night",
+    name: "Between two camps",
+    hint: "They come from both ends. You can't stand on both sides.",
+    theme: NIGHT,
+    power: 2.6,
+    purse: 240,
+    waves: 0.77,
+    raids: 0.6,
+    airy: true,
+    par: 410,
+    line: [
+      [0, 21],
+      [0, 25],
+      [0.5, 29],
+      [4, 35],
+      [-4, 42],
+      [2, 50],
+    ],
+    line2: [
+      [0, 27.8],
+      [0, 23.8],
+      [-0.5, 19.8],
+      [-4, 13],
+      [4, 6],
+      [2, 0],
+    ],
+    forts: [1, 1],
+    fortWay: [0, 1],
+    sites: [
+      ["barracks", 0.1, 0, { at: [-5.4, 22.6], both: true }],
+      ["smith", 0.1, 0, { at: [5.4, 22.6] }],
+      ["mine", 0.2, 0],
+      ["tower", 0.34, 0],
+      ["tower", 0.36, 0, { way: 1 }],
+      ["cannon", 0.66, 0],
+      ["cannon", 0.6, 0, { way: 1, at: [-3, 6.2] }],
+      ["wall", 0.34, 0],
+      ["wall", 0.4, 0, { way: 1 }],
+      ["tower", 0.7, 0],
+      ["tower", 0.78, 0, { way: 1 }],
+      ["barracks", 0.5, 1, { way: 1 }],
+      ["barracks", 0.5, 2],
+    ],
+    foes: [
+      ["grunt", 4, 0],
+      ["runner", 1, 0],
+      ["archer", 1.1, 0],
+      ["brute", 0.8, 0],
+    ],
+  },
+  {
+    id: "storm",
+    name: "Forts on wheels",
+    hint: "This fort comes to you. Soldiers hold it back, cannons break it.",
+    theme: STORM,
+    purse: 60,
+    airy: true,
+    power: 3,
+    par: 450,
+    line: [
+      [-1, -3],
+      [-3, 5],
+      [4, 13],
+      [-4, 23],
+      [4, 33],
+      [-4, 43],
+      [3, 53],
+      [0, 61],
+    ],
+    forts: [0.6, 1],
+    roll: [0.14, 0.22],
+    fortHp: [1.15, 1.7],
+    sites: [
+      ["barracks", 0.07, 0],
+      ["mine", 0.1, 0],
+      ["tower", 0.14, 0],
+      ["cannon", 0.2, 0],
+      ["wall", 0.26, 0],
+      ["smith", 0.13, 0],
+      ["tower", 0.3, 0],
+      ["cannon", 0.4, 0],
+      ["barracks", 0.34, 0],
+      ["tower", 0.5, 1],
+      ["wall", 0.52, 1],
+      ["cannon", 0.62, 1],
+      ["barracks", 0.55, 1],
+      ["cannon", 0.75, 1],
+    ],
+    foes: [
+      ["grunt", 4, 0],
+      ["runner", 1, 0],
+      ["archer", 0.8, 0],
+      ["brute", 0.8, 0],
+      ["thief", 0.3, 0],
     ],
   },
 ];

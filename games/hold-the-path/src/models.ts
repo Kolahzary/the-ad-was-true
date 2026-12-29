@@ -6,6 +6,8 @@ const PI = Math.PI;
 const box = new T.BoxGeometry(1, 1, 1),
   ball = new T.SphereGeometry(1, 12, 9),
   half = new T.SphereGeometry(1, 12, 6, 0, PI * 2, 0, PI / 2),
+  /* rounder things that stand around in great numbers */
+  leaf = new T.SphereGeometry(1, 8, 5),
   cyl = new T.CylinderGeometry(1, 1, 1, 12),
   cap = new T.CapsuleGeometry(1, 1, 3, 10),
   cone = new T.ConeGeometry(1, 1, 12),
@@ -318,6 +320,60 @@ export const fort = (last: boolean) => {
     ...[-3, -2, 2, 3].map((i): Part => [cone, "#a97a48", i * 0.62 * w, 0.5, 1.5, 0.13, 1, 0.13, 0.25]),
   ]);
 };
+/** A fort that rolls: no huts beside it, a platform under it. Its four wheels are separate, because they turn. */
+export const rollingFort = (last: boolean) => {
+  const w = last ? 1.25 : 1;
+  return mesh([
+    [box, WOODD, 0, 0.62, 0, 2.5 * w, 0.3, 2.3 * w],
+    [box, WOOD, 0, 0.82, 0, 2.2 * w, 0.14, 2 * w],
+    [taper, "#7a4f2a", 0, 0.8 + 1.05 * w, 0, 0.98 * w, 2.1 * w, 0.98 * w],
+    [cyl, "#54341a", 0, 0.8 + 1.5 * w, 0, 0.95 * w, 0.16, 0.95 * w],
+    [cyl, "#5f3d20", 0, 0.8 + 2.15 * w, 0, 1.2 * w, 0.25, 1.2 * w],
+    ...[...Array(10)].map((_, i): Part => [
+      cone,
+      "#8d5e34",
+      Math.cos((i * PI) / 5) * 1.1 * w,
+      0.8 + 2.5 * w,
+      Math.sin((i * PI) / 5) * 1.1 * w,
+      0.17,
+      0.6,
+      0.17,
+    ]),
+    [cone, "#d8332a", 0, 0.8 + 3.1 * w, 0, 1 * w, 1.2 * w, 1 * w],
+    ...flag(0, 0.8 + 3.5 * w, 0, 1, "#d8332a"),
+    [ball, "#fff3d6", 0, 0.8 + 1.25 * w, 0.95 * w, 0.34, 0.34, 0.2],
+    [ball, "#2a1510", -0.12, 0.8 + 1.28 * w, 1.12 * w, 0.09],
+    [ball, "#2a1510", 0.12, 0.8 + 1.28 * w, 1.12 * w, 0.09],
+    [box, "#fff3d6", 0, 0.8 + 0.98 * w, 1 * w, 0.26, 0.18, 0.16],
+    /* the ram in front */
+    [cyl, "#5f3d20", 0, 0.75, 1.5 * w, 0.2, 1.3, 0.2, PI / 2],
+    [cone, STEEL, 0, 0.75, 2.3 * w, 0.26, 0.5, 0.26, PI / 2],
+  ]);
+};
+export const wheel = () =>
+  mesh([
+    [cyl, "#3a2114", 0, 0, 0, 0.58, 0.26, 0.58, 0, 0, PI / 2],
+    [cyl, "#a97a48", 0, 0, 0, 0.44, 0.3, 0.44, 0, 0, PI / 2],
+    [box, "#5f3d20", 0, 0, 0, 0.34, 0.12, 0.84],
+    [box, "#5f3d20", 0, 0, 0, 0.34, 0.84, 0.12],
+    [cyl, STEEL, 0, 0, 0, 0.13, 0.38, 0.13, 0, 0, PI / 2],
+  ]);
+/** The bridge, plank after plank from the far side, so that only the finished part can be drawn. */
+export const PLANKS = 11;
+export const bridge = (half: number) =>
+  mesh(
+    [...Array(PLANKS)].flatMap((_, i): Part[] => {
+      const z = -half + ((i + 0.5) / PLANKS) * half * 2,
+        d = (half * 2) / PLANKS;
+      return [
+        [box, i % 2 ? "#a97a48" : "#98693a", 0, 0.08, z, 3.5, 0.14, d * 0.86],
+        [box, WOODD, -1.7, 0.42, z, 0.14, 0.7, 0.14],
+        [box, WOODD, 1.7, 0.42, z, 0.14, 0.7, 0.14],
+        [box, WOOD, -1.7, 0.78, z, 0.12, 0.12, d],
+        [box, WOOD, 1.7, 0.78, z, 0.12, 0.12, d],
+      ];
+    }),
+  );
 export const rubble = () =>
   mesh([
     [taper, "#54341a", 0, 0.25, 0, 1.05, 0.5, 1.05],
@@ -404,6 +460,7 @@ export const HOUSE: Record<Build, (l: number) => any> = {
       ...[0, 1, 2, 3].map((i): Part => [ball, GOLD, 0.05 + (i % 2) * 0.28, 0.5, 1 + (i >> 1) * 0.18, 0.13]),
       ...(l ? [[stone, GOLD, 0.1, 1.65, -0.2, 0.32] as Part, ...flag(-0.9, 0.7, -0.2, 1.1, GOLD)] : []),
     ]),
+  bridge: () => bridge(2),
   smith: (l) =>
     mesh([
       [box, "#cbbba6", 0, 0.6, -0.1, 1.7, 1.2, 1.2],
@@ -441,6 +498,34 @@ export const tree = (snow: boolean, a: string, b: string) =>
     [cone, a, 0, 1.35, 0, 0.48, 0.8, 0.48],
     [cone, b, 0, 1.78, 0, 0.34, 0.7, 0.34],
     ...(snow ? [[cone, "#ffffff", 0, 1.52, 0, 0.4, 0.36, 0.4] as Part] : []),
+  ]);
+/** A round crown: blossom and autumn leaves. */
+export const crown = (a: string, b: string) =>
+  mesh([
+    [cyl, WOODD, 0, 0.4, 0, 0.11, 0.8, 0.11],
+    [leaf, a, 0, 1.15, 0, 0.6, 0.52, 0.6],
+    [leaf, b, -0.3, 1.45, 0.1, 0.36, 0.32, 0.36],
+    [leaf, b, 0.32, 1.32, 0.15, 0.32, 0.28, 0.32],
+    [leaf, a, 0.08, 1.65, -0.1, 0.34, 0.3, 0.34],
+  ]);
+/** Glowing mushrooms, for the night. */
+export const mushroom = (a: string, b: string) =>
+  mesh([
+    [taper, "#dfe6ff", 0, 0.5, 0, 0.15, 1, 0.15],
+    [half, a, 0, 0.9, 0, 0.62, 0.55, 0.62],
+    [cyl, b, 0, 0.9, 0, 0.6, 0.05, 0.6],
+    ...[0, 1, 2, 3].map((i): Part => [
+      leaf,
+      b,
+      Math.cos(i * 1.6) * 0.38,
+      1.2,
+      Math.sin(i * 1.6) * 0.38,
+      0.11,
+      0.08,
+      0.11,
+    ]),
+    [taper, "#dfe6ff", 0.55, 0.22, 0.25, 0.08, 0.45, 0.08],
+    [half, b, 0.55, 0.4, 0.25, 0.27, 0.26, 0.27],
   ]);
 export const palm = (a: string, b: string) =>
   mesh([

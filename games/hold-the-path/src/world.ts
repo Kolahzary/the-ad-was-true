@@ -1,5 +1,5 @@
 // The 3D world: island, buildings, crowds, coins and the camera. It only reads the game, it never changes it.
-import { at, onto, HALF, LIMX, DT, INFO, type Sim, type Site, type Unit } from "./sim";
+import { at, onto, HALF, LIMX, DT, INFO, RIVER, type Sim, type Site, type Unit } from "./sim";
 import type { Build } from "./maps";
 import * as M from "./models";
 const T: any = (window as any).THREE,
@@ -142,6 +142,8 @@ const free = (o: any) =>
       m.material?.dispose();
     }
   });
+/** How far a place is from the nearest path. */
+const away = (g: Sim, x: number, y: number) => Math.min(...g.ways.map((p) => onto(p, x, y).d));
 export const load = (g: Sim) => {
   if (lev.group) {
     scene.remove(lev.group);
@@ -159,7 +161,7 @@ export const load = (g: Sim) => {
     };
   scene.add(G);
   const y0 = -4.5,
-    y1 = Math.max(...g.def.line.map((l) => l[1])) + 6,
+    y1 = Math.max(...[...g.def.line, ...(g.def.line2 ?? [])].map((l) => l[1])) + 6,
     len = y1 - y0,
     half = (y: number, k: number) => {
       const t = ((y - y0) / len) * 2 - 1;
@@ -193,15 +195,17 @@ export const load = (g: Sim) => {
       c.strokeStyle = s;
       c.lineWidth = w * pp;
       c.beginPath();
-      g.path.pts.forEach((p, i) => (i ? c.lineTo(px(p.x + dx), py(p.y + dx)) : c.moveTo(px(p.x + dx), py(p.y + dx))));
+      for (const w of g.ways)
+        w.pts.forEach((p, i) => (i ? c.lineTo(px(p.x + dx), py(p.y + dx)) : c.moveTo(px(p.x + dx), py(p.y + dx))));
       c.stroke();
     };
     c.lineCap = c.lineJoin = "round";
     line(HALF * 2 + 1.35, th.ground2);
     line(HALF * 2 + 1, th.path2);
     line(HALF * 2 + 0.66, th.path);
-    for (let i = 0; i < g.path.len * 5; i++) {
-      const p = at(g.path, r() * g.path.len, (r() - 0.5) * 2 * HALF * 1.1),
+    for (let i = 0; i < g.path.len * 5 * g.ways.length; i++) {
+      const w = g.ways[i % g.ways.length],
+        p = at(w, r() * w.len, (r() - 0.5) * 2 * HALF * 1.1),
         s = (0.1 + r() * 0.2) * pp;
       c.fillStyle = i % 3 ? th.path2 : th.ground2;
       c.globalAlpha = 0.65;
@@ -213,7 +217,7 @@ export const load = (g: Sim) => {
     for (let i = 0; i < len * 9; i++) {
       const x = (r() - 0.5) * 19,
         y = y0 + r() * len;
-      if (onto(g.path, x, y).d < HALF + 0.7) continue;
+      if (away(g, x, y) < HALF + 0.7) continue;
       c.strokeStyle = i % 2 ? th.ground2 : th.edge;
       c.globalAlpha = 0.6;
       c.lineWidth = 0.06 * pp;
@@ -225,6 +229,32 @@ export const load = (g: Sim) => {
       c.stroke();
     }
     c.globalAlpha = 1;
+    if (g.river) {
+      const R = g.river,
+        bank = (o: number, s: string) => {
+          c.fillStyle = s;
+          c.beginPath();
+          for (let x = -11; x <= 11; x += 0.5) c.lineTo(px(x), py(R.y + RIVER + o + Math.sin(x * 1.3) * 0.12));
+          for (let x = 11; x >= -11; x -= 0.5) c.lineTo(px(x), py(R.y - RIVER - o + Math.sin(x * 1.1 + 2) * 0.12));
+          c.fill();
+        };
+      bank(0.45, th.rock);
+      bank(0.2, th.edge);
+      bank(0, th.sea);
+      c.lineWidth = 0.07 * pp;
+      c.strokeStyle = "#fff";
+      for (let i = 0; i < 46; i++) {
+        const x = (r() - 0.5) * 20,
+          y = R.y + (r() - 0.5) * RIVER * 1.6,
+          l = 0.4 + r() * 0.8;
+        c.globalAlpha = 0.25 + r() * 0.3;
+        c.beginPath();
+        c.moveTo(px(x), py(y));
+        c.quadraticCurveTo(px(x + l / 2), py(y + 0.14), px(x + l), py(y));
+        c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
   });
   tex.anisotropy = 8;
   const pos: number[] = [],
@@ -307,18 +337,25 @@ export const load = (g: Sim) => {
         ? M.palm(th.tree, th.tree2)
         : g.def.id === "lava"
           ? M.dead(th.tree)
-          : M.tree(snow, th.tree, snow ? "#3d9480" : th.tree2),
+          : g.def.id === "blossom" || g.def.id === "autumn"
+            ? M.crown(th.tree, th.tree2)
+            : g.def.id === "night"
+              ? M.mushroom(th.tree, th.tree2)
+              : M.tree(snow, th.tree, snow ? "#3d9480" : th.tree2),
       M.rock(th.rock),
     ],
     spots: number[][][] = [[], []];
   for (let i = 0; i < 900 && spots[0].length < len * 1.5; i++) {
     const x = (r() - 0.5) * 19,
       y = y0 + 1 + r() * (len - 2);
-    if (Math.abs(x) > Math.min(half(y, 1), half(y, 4)) - 0.7 || onto(g.path, x, y).d < 2.5) continue;
+    if (Math.abs(x) > Math.min(half(y, 1), half(y, 4)) - 0.7 || away(g, x, y) < 2.5) continue;
+    if (g.river && Math.abs(y - g.river.y) < RIVER + 0.9) continue;
     if (
       Math.hypot(x - g.base.x, y - g.base.y) < 3.4 ||
       g.forts.some((f) => Math.hypot(f.x - x, f.y - y) < 3.9) ||
-      g.sites.some((s) => Math.hypot(s.x - x, s.y - y) < 1.9 || Math.hypot(s.bx - x, s.by - y) < 2.1)
+      g.sites.some((s) => Math.hypot(s.x - x, s.y - y) < 1.9 || Math.hypot(s.bx - x, s.by - y) < 2.1) ||
+      /* a tree just below a pad would hide it */
+      (g.def.airy && g.sites.some((s) => Math.abs(s.x - x) < 1.7 && s.y - y > 0 && s.y - y < 3.4))
     )
       continue;
     if (spots.flat().some((p) => Math.hypot(p[0] - x, p[1] - y) < 1.05)) continue;
@@ -339,7 +376,21 @@ export const load = (g: Sim) => {
   lev.castle.position.set(g.base.x, 0, -g.base.y);
   G.add(lev.castle);
   lev.forts = g.forts.map((f, i) => {
-    const m: any = new T.Mesh(M.fort(i === g.forts.length - 1), lam);
+    const big = i === g.forts.length - 1,
+      m: any = new T.Mesh(f.roll ? M.rollingFort(big) : M.fort(big), lam);
+    if (f.roll) {
+      const w = M.wheel();
+      for (const [x, z] of [
+        [-1, -0.8],
+        [1, -0.8],
+        [-1, 0.8],
+        [1, 0.8],
+      ]) {
+        const k = new T.Mesh(w, lam);
+        k.position.set(x * (big ? 1.68 : 1.36), 0.56, z * (big ? 1.25 : 1));
+        m.add(k);
+      }
+    }
     m.position.set(f.x, 0, -f.y);
     G.add(m);
     return m;
@@ -359,8 +410,44 @@ export const load = (g: Sim) => {
     P.pad.position.set(s.x, 0.03, -s.y);
     P.pad.renderOrder = 2;
     P.pad.visible = false;
+    if (s.or > s.i) {
+      /* two pads for one place: "or" stands between them */
+      const o = g.sites[s.or];
+      P.or = own(
+        new T.Mesh(
+          new T.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2),
+          new T.MeshBasicMaterial({
+            transparent: true,
+            depthWrite: false,
+            map: canvas(128, 128, (c) => {
+              c.fillStyle = "#14233f";
+              c.beginPath();
+              c.arc(64, 64, 50, 0, TAU);
+              c.fill();
+              c.fillStyle = "#ffc928";
+              c.font = '64px "Lilita One","Arial Black",sans-serif';
+              c.textAlign = "center";
+              c.textBaseline = "middle";
+              c.fillText("or", 64, 62);
+            }),
+          }),
+        ),
+      );
+      P.or.position.set((s.x + o.x) / 2, 0.05, -s.y - 0.2);
+      P.or.renderOrder = 3;
+    }
     return P;
   });
+  lev.bridge = null;
+  if (g.river) {
+    const R = g.river,
+      a = at(g.path, R.s - 1),
+      b = at(g.path, R.s + 1);
+    lev.bridge = new T.Mesh(M.bridge(RIVER + 0.45), lam);
+    lev.bridge.position.set(R.x, 0, -R.y);
+    lev.bridge.rotation.y = -Math.atan2(b.x - a.x, b.y - a.y);
+    G.add(lev.bridge);
+  }
   lev.boat = new T.Mesh(M.boat(), lam);
   lev.boat.visible = false;
   G.add(lev.boat);
@@ -375,15 +462,15 @@ export const building = (g: Sim, s: Site) => {
     lev.group.remove(P.b);
     P.b = null;
   }
-  if (!s.level) return;
+  if (!s.level || s.type === "bridge") return;
   const b = (P.b = new T.Group()),
     m = new T.Mesh(M.HOUSE[s.type](s.level - 1), lam);
   b.add(m);
   P.bar = null;
   P.pop = 1;
   if (s.type === "wall") {
-    const p = at(g.path, s.s),
-      a = at(g.path, s.s + 0.4),
+    const p = at(g.ways[s.way], s.s),
+      a = at(g.ways[s.way], s.s + 0.4),
       dx = a.x - p.x,
       dy = a.y - p.y;
     b.position.set(p.x, 0, -p.y);
@@ -472,6 +559,16 @@ const sign: Record<Build, (g: CanvasRenderingContext2D) => void> = {
     g.moveTo(-14, -26);
     g.quadraticCurveTo(22, -34, 32, 8);
     g.stroke();
+  },
+  bridge: (g) => {
+    g.fillRect(-44, 2, 88, 11);
+    g.fillRect(-36, 10, 10, 24);
+    g.fillRect(26, 10, 10, 24);
+    g.lineWidth = 9;
+    g.beginPath();
+    g.arc(0, 20, 44, Math.PI * 1.13, Math.PI * 1.87);
+    g.stroke();
+    for (const x of [-20, 0, 20]) g.fillRect(x - 3, -22 + Math.abs(x) * 0.3, 6, 26);
   },
   smith: (g) => {
     g.beginPath();
@@ -762,6 +859,7 @@ export const draw = (g: Sim, dt: number, alpha: number, look?: { x: number; y: n
     const P = lev.sites[s.i],
       on = g.paying === s;
     P.pad.visible = s.open;
+    if (P.or) P.or.visible = s.open && g.sites[s.or].open && !s.level && !g.sites[s.or].level;
     if (s.open) {
       paint(P, s, g.purse, on);
       const k = on ? 1.06 : g.purse >= s.left ? 1 + Math.sin(t * 5) * 0.035 : 1;
@@ -790,11 +888,22 @@ export const draw = (g: Sim, dt: number, alpha: number, look?: { x: number; y: n
       else P.b.rotation.z = 0;
     }
   }
+  if (lev.bridge) {
+    const s = g.sites[g.sites.length - 1],
+      n = g.river!.open ? M.PLANKS : Math.floor((1 - s.left / s.full) * M.PLANKS);
+    lev.bridge.geometry.setDrawRange(0, (lev.bridge.geometry.attributes.position.count / M.PLANKS) * n);
+    lev.bridge.visible = n > 0;
+  }
   g.forts.forEach((f, i) => {
     const m = lev.forts[i];
+    if (f.roll && !m.gone) {
+      m.position.set(f.x, 0, -f.y);
+      for (const k of m.children) k.rotation.x = -f.s * 1.7;
+    }
     sh(f.x, f.y, 1.9);
     if (f.down && !m.gone) {
       m.gone = 1;
+      m.clear();
       m.geometry = M.rubble();
     }
     m.rotation.z = f.hit > 0 ? Math.sin(t * 70) * 0.03 : 0;
@@ -830,7 +939,7 @@ export const draw = (g: Sim, dt: number, alpha: number, look?: { x: number; y: n
   /* camera: follows the hero, sees more of what is ahead than behind */
   const tx =
       look?.x ?? clamp(h.x * 0.75, -Math.max(0, LIMX + 1.4 - view.wide / 2), Math.max(0, LIMX + 1.4 - view.wide / 2)),
-    top = g.path.pts[g.path.pts.length - 1].y,
+    top = Math.max(...g.ways.map((p) => p.pts[p.pts.length - 1].y)),
     ty = look?.y ?? clamp(h.y + 2.2, 4.5, top - 1),
     k = 1 - Math.exp(-dt * 5);
   view.x += (tx - view.x) * k;

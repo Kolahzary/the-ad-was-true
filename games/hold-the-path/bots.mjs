@@ -18,40 +18,78 @@ export const load = async () => {
 
 /** idle: stands still. fighter: fights and collects, never builds. random: pays for any pad he can. thinker: a sensible player.
     slow: the same plan, but slow to react and to move, like a beginner. */
-const WISH = { barracks: 5, tower: 4, mine: 3.8, cannon: 5.6, smith: 2.8, wall: 1.2 };
+const WISH = { barracks: 5, tower: 4, mine: 3.8, cannon: 5.6, smith: 2.8, wall: 1.2, bridge: 0 };
 // Bad plans: they pay for the wrong things only.
 const ONLY = {
   hoarder: ["mine", "wall"],
   noarmy: ["tower", "cannon", "wall", "mine", "smith"],
   nodefence: ["barracks", "smith"],
+  onlysoldiers: ["barracks"],
   notower: ["barracks", "smith", "cannon", "mine"],
   nocannon: ["barracks", "smith", "tower", "wall", "mine"],
 };
-export const play = (S, map, kind, { tries = 0, seed = 1, max = 900 } = {}) => {
-  const g = new S.Sim(map, tries, seed);
+/** Steers the hero of a game, call it before every step. */
+export const player = (S, g, kind, seed = 1, how = {}) => {
   const pace = kind === "slow" ? 0.75 : 1;
   let goal = null,
     think = 0,
     r = seed * 31 + 7;
   const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   const go = (x, y, near = 0.3) => {
+    /* over a river there is only the bridge */
+    const R = g.river;
+    if (R && Math.abs(g.hero.y - R.y) < 3 && Math.abs(g.hero.x - R.x) < 1.3 && y > R.y !== g.hero.y > R.y) x = R.x;
+    else if (R && y > R.y !== g.hero.y > R.y) {
+      x = R.x;
+      y = R.y + (g.hero.y > R.y ? 2.1 : -2.1);
+      near = 0.8;
+    }
     const dx = x - g.hero.x,
       dy = y - g.hero.y,
       d = Math.hypot(dx, dy);
     g.move = d < near ? { x: 0, y: 0 } : { x: (dx / d) * pace, y: (dy / d) * pace };
   };
-  while (!g.over && g.t < max) {
+  return () => {
     think -= S.DT;
     if (think <= 0 && kind !== "idle") {
       think = kind === "thinker" ? 0.35 : kind === "slow" ? 1.5 : 0.6;
       const h = g.hero,
         foes = g.units.filter((u) => !u.mine),
-        front = Math.min(...foes.map((u) => u.s), g.forts[g.front]?.s ?? 99);
+        /* how close they are on each way, and where to help: on the way where they are closest */
+        fronts = g.ways.map((_, w) =>
+          Math.min(
+            ...foes.filter((u) => u.way === w).map((u) => u.s),
+            g.ways.length > 1 ? (g.head(w).down ? 99 : g.head(w).s) : (g.forts[g.front]?.s ?? 99),
+          ),
+        ),
+        front = Math.min(...fronts),
+        way = g.ways[fronts.indexOf(front)];
       const pads =
         kind === "fighter"
           ? []
-          : g.sites.filter((s) => s.open && s.left <= g.purse && (!ONLY[kind] || ONLY[kind].includes(s.type)));
-      if (goal && (!goal.open || !g.purse)) goal = null;
+          : g.sites.filter(
+              (s) =>
+                s.open &&
+                s.left <= g.purse &&
+                /* room for one: which of each pair, "l" or "r" */
+                !(
+                  how.pick &&
+                  s.or >= 0 &&
+                  how.pick[g.sites.filter((q) => q.or > q.i && q.i <= Math.min(s.i, s.or)).length - 1] ===
+                    (s.or > s.i ? "r" : "l")
+                ) &&
+                !(g.river && kind !== "random" && s.y > g.river.y && s.s > front - 2) &&
+                (s.type !== "bridge" || kind === "random") &&
+                (!ONLY[kind] || ONLY[kind].includes(s.type)) &&
+                /* looks after one of two ways only */ (kind !== "oneside" ||
+                  (g.def.id === "night" ? s.y > g.base.y : s.x < 1.5)),
+            );
+      /* nobody sensible runs through a crowd of orcs to a pad behind them */
+      const behind = (s) => g.river && kind !== "random" && s.y > g.river.y && s.s > front - 2;
+      if (goal && (!goal.open || !g.purse || behind(goal))) goal = null;
+      /* the bridge: "early", "middle" or never, only on the island that has one */
+      const B = g.river && !g.river.open && kind !== "random" ? g.sites.at(-1) : null;
+      if (B && g.t > (how.bridge ?? 95) && g.purse >= B.left) goal = B;
       if (!goal && pads.length)
         goal =
           kind === "random"
@@ -59,7 +97,9 @@ export const play = (S, map, kind, { tries = 0, seed = 1, max = 900 } = {}) => {
             : pads
                 .map((s) => [
                   s,
-                  (WISH[s.type] - s.level * 0.8) / Math.sqrt(s.left) + (s.type === "mine" && g.t > 200 ? -0.4 : 0),
+                  (WISH[s.type] - s.level * 0.8) / Math.sqrt(s.left) +
+                    (s.type === "mine" && g.t > 200 ? -0.4 : 0) +
+                    /* while the river keeps them away, gold first */ (B && s.type === "mine" && g.t < 70 ? 0.6 : 0),
                 ])
                 .sort((a, b) => b[1] - a[1])[0][0];
       /* a sensible player saves for the thing they want when it is close */
@@ -67,26 +107,36 @@ export const play = (S, map, kind, { tries = 0, seed = 1, max = 900 } = {}) => {
       let best = null,
         d = 1e9;
       for (const c of g.coins) {
-        const q = S.onto(g.path, c.x, c.y),
-          risky = q.d < 3 && q.s > front - (weak ? 6 : 1);
-        if (risky && kind !== "random") continue;
-        const e = Math.hypot(c.x - h.x, c.y - h.y) - c.v * 0.1;
+        const risky = g.ways.some((p, w) => {
+          const q = S.onto(p, c.x, c.y);
+          return q.d < 3 && q.s > fronts[w] - (weak ? 6 : g.river ? -(how.brave ?? 2) : 1);
+        });
+        if ((risky && kind !== "random") || (g.river && !g.river.open && c.y > g.river.y)) continue;
+        const e =
+          Math.hypot(c.x - h.x, c.y - h.y) - c.v * 0.1 + (g.river && c.y > g.river.y !== h.y > g.river.y ? 9 : 0);
         if (e < d) {
           d = e;
           best = c;
         }
       }
       if (weak && kind !== "random") {
-        const p = S.at(g.path, Math.max(g.base.s + 1, front - 9));
+        const p = S.at(way, Math.max(g.base.s + 1, front - 9));
         go(p.x, p.y);
       } else if (goal) go(goal.x, goal.y);
       else if (best) go(best.x, best.y, 0.1);
       else {
-        const p = S.at(g.path, Math.max(g.base.s + 1, front - 0.9));
+        const p = S.at(way, Math.max(g.base.s + 1, front - 0.9));
         go(p.x, p.y);
       }
       if (goal && Math.hypot(goal.x - h.x, goal.y - h.y) < 0.4) g.move = { x: 0, y: 0 };
     }
+  };
+};
+export const play = (S, map, kind, { tries = 0, seed = 1, max = 900, how } = {}) => {
+  const g = new S.Sim(map, tries, seed),
+    steer = player(S, g, kind, seed, how);
+  while (!g.over && g.t < max) {
+    steer();
     g.step();
     g.low = Math.min(g.low ?? 1e9, g.base.hp);
     for (const e of g.events) if (e[0] === "heroDown") g.downs = (g.downs ?? 0) + 1;
