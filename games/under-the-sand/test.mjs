@@ -69,7 +69,7 @@ const stock = (c) => {
     ok(m.folk.in || R.around(free, m.c).some((k) => d[k] >= 0), c.id, m.folk.name, "can't be reached");
   ok(new Set(c.people.map((p) => p.name)).size === c.people.length, c.id, "somebody is there twice");
 };
-/* from the eleventh place on: whatever is built first, there is enough for everything that stands open, and enough people for a rock */
+/* whatever is built first, there is enough for everything that stands open, and enough people for a rock */
 const anyOrder = (c) => {
   const f = R.begin(c),
     seen = new Set();
@@ -134,6 +134,7 @@ maps.slice(OLD).forEach((c, i) => {
 maps.slice(0, OLD).forEach((c, i) => {
   if (!mine()) return;
   stock(c);
+  anyOrder(c);
   const good = play(c, "good", 600),
     once = play(c, "once", 600),
     alone = play(c, "alone", 600),
