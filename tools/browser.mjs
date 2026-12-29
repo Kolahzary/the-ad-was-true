@@ -521,6 +521,61 @@ const faces = async (page, check, look) => {
   }
 };
 
+/** Everything fits in this flat: a face says whose room it is, while it waits, when it is turned and when it lies in the house. */
+const whoseRoom = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}everything-fits/index.html`);
+  await page.waitForSelector("#skip:visible");
+  await page.click("#skip");
+  for (const id of ["c3", "c5", "f3", "f5", "today"]) {
+    const seen = await page.evaluate((id) => {
+      const COLOR = {
+          Rosa: [255, 159, 182],
+          Iris: [143, 211, 234],
+          Milo: [255, 226, 138],
+          Emil: [168, 217, 154],
+          Bo: [245, 143, 134],
+        },
+        cv = document.getElementById("cv"),
+        g = cv.getContext("2d"),
+        l = [],
+        faces = (when) => {
+          for (let i = 0; i < 60; i++) flat.tick(1 / 20);
+          const dpr = cv.width / innerWidth;
+          flat.f.pieces.forEach((p, i) => {
+            if (!p.who) return;
+            const a = flat.face?.(i);
+            if (!a) return l.push(`no face for ${p.who} ${when}`);
+            /* the colour of whoever it is, between the head and the frame */
+            const r = Math.floor(15 * a.s * dpr),
+              x = Math.round(a.x * dpr),
+              y = Math.round(a.y * dpr),
+              dots = g.getImageData(x - r, y - r, r * 2 + 1, r * 2 + 1).data;
+            let n = 0;
+            for (let v = -r; v <= r; v++)
+              for (let u = -r; u <= r; u++) {
+                const at = ((v + r) * (r * 2 + 1) + u + r) * 4;
+                if (Math.hypot(u, v) <= r && COLOR[p.who].every((c, k) => Math.abs(c - dots[at + k]) < 12)) n++;
+              }
+            if (n < r * 1.5) l.push(`${p.who} ${when}: ${n} dots`);
+            if (a.s * 20 < 11) l.push(`${p.who} ${when} is tiny`);
+          });
+        };
+      flat.start(id);
+      const who = flat.f.pieces.filter((p) => p.who).length;
+      faces("waiting");
+      flat.turns.forEach((_, i) => flat.turns[i]++);
+      faces("turned");
+      /* all but the hall, so that nobody moves in yet */
+      flat.f.keys[0].forEach((s, i) => i && flat.put(i, s));
+      faces("in the house");
+      return { who, bad: l.join("; ") };
+    }, id);
+    await look(`home ${id}`);
+    check(id === "today" || seen.who > 2, "nobody lives in home", id);
+    check(!seen.bad, "whose room is it in home", id, seen.bad);
+  }
+};
+
 /** Number tower: the sign of a wooden floor never lies over a number, in all towers and in 60 days of new ones, on any screen. */
 const signs = async (page, check) => {
   await page.goto(`${origin}${SITE}number-tower/index.html`);
@@ -943,6 +998,7 @@ for (const size of SIZES) {
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
+  if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
 

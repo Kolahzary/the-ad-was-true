@@ -1,5 +1,5 @@
 // The house on its lawn, the pieces, the people who move in.
-import { COLOR, U, around, isRoom, person, piece } from "./art.ts";
+import { COLOR, U, around, badge, faceAt, isRoom, person, piece } from "./art.ts";
 import { C, box, curve, done, line, mix, oval, spot as rnd, type G } from "./brush.ts";
 import { STEP, WALK, beside, cover, type Flat, type Shape, type Spot } from "./rules.ts";
 
@@ -41,6 +41,18 @@ export const picture = (f: Flat, i: number, k: number) => {
   g.translate(pad, pad);
   piece(g, f.pieces[i]);
   return c;
+};
+/** The middle of the face on a room, on the screen, and how big it is there. Small rooms get a face one can still see. */
+export const faceOn = (f: Flat, i: number, q: Shown, k: number) => {
+  const p = f.pieces[i],
+    [w, h] = sizeOf(p.shape),
+    [cx, cy] = faceAt(p),
+    e = q.s * k,
+    x = (cx + 0.5 - w / 2) * e,
+    y = (cy + 0.5 - h / 2) * e,
+    s = Math.sin(q.r),
+    c = Math.cos(q.r);
+  return { x: q.x + x * c - y * s, y: q.y + x * s + y * c, s: Math.max((e / U) * 0.86, 0.6) };
 };
 export const drop = (g: G, x: number, y: number, k = 1, fill = "#4db8ea") => {
   g.save();
@@ -288,6 +300,15 @@ export const draw = (g: G, v: View, S: Scene) => {
     const w = q.img.width / IMG.k,
       h = q.img.height / IMG.k;
     g.drawImage(q.img, -w / 2, -h / 2, w, h);
+    g.restore();
+    /* the face stays upright, and goes when its owner comes in */
+    const who = f.pieces[i].who;
+    if (!who || S.party >= 0) return;
+    const a = faceOn(f, i, q, v.k);
+    g.save();
+    g.translate(a.x, a.y);
+    g.scale(a.s, a.s);
+    badge(g, who);
     g.restore();
   };
   S.shown.forEach((_, i) => {

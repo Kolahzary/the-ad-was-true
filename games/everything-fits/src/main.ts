@@ -6,7 +6,7 @@ import { C, box, curve, done, line, oval, type G } from "./brush";
 import { homes } from "./homes";
 import { houses } from "./plans";
 import { cellsOf, cover, granted, lost, solved, turned, type Flat, type Shape, type Spot, type Wish } from "./rules";
-import { IMG, doorsOf, draw, drop, picture, sidesOf, sizeOf, wayTo, type Scene, type Shown } from "./scene";
+import { IMG, doorsOf, draw, drop, faceOn, picture, sidesOf, sizeOf, wayTo, type Scene, type Shown } from "./scene";
 import { play, wake } from "./sound";
 import { todayOf } from "./today";
 import { NAME, WHO, lostText, sayWish } from "./words";
@@ -910,6 +910,8 @@ Object.assign(window, {
       spots[i] = null;
       put(i, fits(i, s) ? s : old);
     },
+    /** Where the face on a room is, and how big. */
+    face: (i: number) => (f.pieces[i].who ? faceOn(f, i, shown[i], view.k) : null),
     /** Where a piece is on the screen, and where a spot would be. */
     at: (i: number, s?: Spot) => {
       if (!s) return [shown[i].x, shown[i].y, shown[i].s * view.k];

@@ -64,7 +64,7 @@ export const houses: House[] = [
   {
     id: "c",
     name: "Station Road 12",
-    text: "Now people move in. Tap a face to hear what somebody would like.",
+    text: "Now people move in, and a face shows whose room it is. Tap a wish to hear it.",
     homes: [
       {
         kinds: ["hall", "living", "bed", "kid", "bath"],

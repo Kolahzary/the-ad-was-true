@@ -1,4 +1,5 @@
 // Fills every home: all ways to do it, with doors to every room and all wishes granted. And the homes of two years of mornings.
+import { faceAt, isRoom } from "./src/art.ts";
 import { homes } from "./src/homes.ts";
 import { houses } from "./src/plans.ts";
 import { WALK, beside, cellsOf, cover, granted, lost, solve, solved, turned } from "./src/rules.ts";
@@ -23,6 +24,13 @@ const ok = (yes, ...what) => {
     ok(new Set(holes).size === holes.length, f.id, "a window in the door");
     for (const q of holes)
       ok(open(f, q >> 2) && !open(f, beside(f, q >> 2, q & 3)), f.id, "a hole in the wrong wall", q);
+    /* somebody who lives here has a face on the room, and nobody lives in two */
+    const folk = f.pieces.filter((p) => p.who);
+    ok(new Set(folk.map((p) => p.who)).size === folk.length, f.id, "somebody has two rooms");
+    for (const p of folk) {
+      const [x, y] = faceAt(p);
+      ok(isRoom(p.kind) && p.shape.some((q) => q[0] === x && q[1] === y), f.id, "a face beside the room of", p.who);
+    }
     for (const w of f.wishes) {
       ok(f.pieces[w.a] && (!("b" in w) || (f.pieces[w.b] && w.a !== w.b)), f.id, "a wish for nothing");
       ok(sayWish(f, w)?.length > 10 && !/undefined/.test(sayWish(f, w)), f.id, "nothing to say", sayWish(f, w));

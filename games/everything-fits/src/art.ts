@@ -657,6 +657,20 @@ export const sign = (g: G, k: Kind) => {
   q.paint(g);
   g.restore();
 };
+/** The square for the face of whoever lives there: an empty one, or else the one of the smallest thing. Never on the bed. */
+export const faceAt = (p: Piece): [number, number] => {
+  const things = plan(p.kind, p.shape),
+    taken = new Set(
+      things.flatMap(({ t, x, y, r }) => {
+        /* two squares lie along the thing, or beside each other */
+        const [dx, dy] = t.n === 1 ? [0, 0] : t.long ? D[r] : D[(r + 1) % 4];
+        return [1, -1].map((s) => `${Math.floor(x + (s * dx) / 2)},${Math.floor(y + (s * dy) / 2)}`);
+      }),
+    ),
+    free = p.shape.find(([x, y]) => !taken.has(`${x},${y}`)),
+    one = things.filter((q) => q.t.n === 1).pop();
+  return free ?? (one ? [Math.floor(one.x), Math.floor(one.y)] : p.shape[p.shape.length - 1]);
+};
 /** The whole piece, its first corner at 0 0. */
 export const piece = (g: G, p: Piece) => {
   if (!isRoom(p.kind)) return furniture(g, p.kind, p.shape);
@@ -668,7 +682,10 @@ export const piece = (g: G, p: Piece) => {
   g.lineWidth = 15;
   g.stroke(around(p.shape, 0, 0));
   g.restore();
+  const face = p.who ? faceAt(p) : null;
   for (const { t, x, y, r } of plan(p.kind, p.shape)) {
+    /* nothing under the face */
+    if (face && t.n === 1 && Math.floor(x) === face[0] && Math.floor(y) === face[1]) continue;
     g.save();
     g.translate(x * U, y * U);
     g.rotate((r * Math.PI) / 2);
@@ -757,6 +774,20 @@ export const head = (g: G, who: string, glad = true) => {
     g.lineCap = "round";
     g.stroke();
   }
+};
+/** Whose room it is: the face in a round frame, 20 from the middle to the edge. */
+export const badge = (g: G, who: string) => {
+  oval(g, 0, 0, 20);
+  done(g, C.ink, 0);
+  oval(g, 0, 0, 17.6);
+  done(g, "#fff6df", 0);
+  oval(g, 0, 0, 15.6);
+  done(g, FACE[who] ?? "#ff9fb6", 0);
+  g.save();
+  g.translate(0, who === "Emil" ? -1 : 2.4);
+  g.scale(0.86, 0.86);
+  head(g, who);
+  g.restore();
 };
 export const person = (g: G, who: string, x: number, y: number, walk: number, glad: number, k = 1) => {
   const small = who === "Milo" ? 0.76 : 1,
