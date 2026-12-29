@@ -54,6 +54,20 @@ const SOUND: Record<string, () => void> = {
     for (const f of [311, 392]) tone(f, 0.8, "triangle", 0.14, f * 0.99);
     for (let i = 0; i < 10; i++) hiss(0.09, 0.2, 400, 1, 300, 0.6 + i * 0.32);
   },
+  sea: () => {
+    for (const w of [0, 0.9, 1.8]) hiss(0.8, 0.22, 700, 0.7, 260, w);
+  },
+  horn: () => {
+    for (const f of [147, 185]) tone(f, 0.7, "sawtooth", 0.09, f * 0.98);
+  },
+  whistle: () => {
+    for (const w of [0, 0.3, 0.6]) tone(2350, w > 0.5 ? 0.6 : 0.2, "square", 0.06, 2280, w);
+  },
+  saw: () => {
+    hiss(0.05, 0.3, 3200, 2, 2600);
+    hiss(0.05, 0.25, 2200, 2, 1800, 0.09);
+  },
+  gone: () => run([76, 72, 67, 64], 0.09, 0.3, 0.17),
   honk: () => {
     if (once("honk", 500)) for (const f of [349, 440]) tone(f, 0.2, "square", 0.05, f);
   },

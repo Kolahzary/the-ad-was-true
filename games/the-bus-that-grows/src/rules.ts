@@ -8,7 +8,7 @@ export const CELL = 60,
   REACH = 80,
   STEP = 1 / 60;
 export type Grow = "wagon" | "roof" | "engine" | "brakes";
-export type Who = "one" | "cake" | "tuba" | "class" | "hurry" | "cat" | "dog";
+export type Who = "one" | "cake" | "tuba" | "class" | "hurry" | "cat" | "dog" | "bride";
 /** cell: the road cell they wait next to. They stand on the pavement of the nearest block. */
 export interface Fare {
   cell: [number, number];
@@ -18,19 +18,35 @@ export interface Fare {
   at?: number;
   /** Has to be there by then. */
   by?: number;
+  /** Wants to see these places from the window first. */
+  via?: string[];
+  /** Has something to do there, and wants to go on afterwards: after so many seconds, or at a certain time. */
+  then?: { to: string; stay?: number; at?: number };
 }
 /** Cells that are shut for a while: a train, ducks, a parade, roadworks. */
 export interface Shut {
-  what: "train" | "ducks" | "parade" | "works";
+  what: "train" | "ducks" | "parade" | "works" | "tide";
   cells: [number, number][];
   from: number;
   long: number;
   every?: number;
 }
+/** A ferry between two landings. It comes when the bus is near, and leaves when the bus stands on it. */
+export interface Ferry {
+  /** The upper left cell of the deck, on either side. */
+  ends: [[number, number], [number, number]];
+  w: number;
+  h: number;
+  /** Seconds across, and how many wagons there is room for. */
+  sail: number;
+  wagons: number;
+  /** The side where it lies in the morning. */
+  at: 0 | 1;
+}
 export interface Day {
   id: string;
   name: string;
-  /** Rows of cells: . road, # houses, T trees, ~ water, m market stall, = rails, x crossing, A to H places people want to go to. */
+  /** Rows of cells: . road, # houses, T trees, ~ water, m market stall, = rails, x crossing, s sand, n low gate, A to H places people want to go to. */
   town: string[];
   start: [number, number, number];
   fares: Fare[];
@@ -38,16 +54,19 @@ export interface Day {
   dark: number;
   two: number;
   three: number;
-  /** At so many coins the bus grows by one of these. */
-  grow: [number, Grow[]][];
+  /** At so many coins the bus grows by one of these, or gives one of them back. */
+  grow: [number, Grow[], "back"?][];
+  ferry?: Ferry;
+  /** What helps, if it wasn't enough. */
+  lost?: string[];
   shut?: Shut[];
   cars?: [number, number][][];
   fresh?: string[];
   /** What he has at the start. */
   has?: Grow[];
 }
-export const SIZE: Record<Who, number> = { one: 1, cake: 1, tuba: 2, class: 3, hurry: 1, cat: 1, dog: 1 },
-  PAYS: Record<Who, number> = { one: 1, cake: 2, tuba: 2, class: 3, hurry: 2, cat: 1, dog: 1 };
+export const SIZE: Record<Who, number> = { one: 1, cake: 1, tuba: 2, class: 3, hurry: 1, cat: 1, dog: 1, bride: 2 },
+  PAYS: Record<Who, number> = { one: 1, cake: 2, tuba: 2, class: 3, hurry: 2, cat: 1, dog: 1, bride: 3 };
 export interface Person {
   i: number;
   x: number;
@@ -61,6 +80,11 @@ export interface Person {
   is: "later" | "wait" | "on" | "there";
   /** The cake has fallen, or the hurried one was late. */
   sad: boolean;
+  /** What is still to be seen on the way, and where to go on to after this ride. */
+  via: string[];
+  then: Fare["then"] | null;
+  /** The bus gets this near to pick them up: where they stand, or the door they come out of. */
+  door: [number, number];
 }
 export interface Stop {
   id: string;
@@ -88,12 +112,23 @@ export interface Hole {
   next: number;
 }
 export type Happening =
-  | { what: "on" | "off"; p: Person }
+  | { what: "on"; p: Person }
+  | { what: "off" | "saw"; p: Person; to: string }
   | { what: "bump"; x: number; y: number; hard: number; cake: boolean }
   | { what: "scrape"; x: number; y: number }
   | { what: "full" | "bell" | "shut" | "open" | "dark" | "done" | "honk"; x: number; y: number }
   | { what: "arrive"; p: Person }
-  | { what: "grow"; up: Grow };
+  | { what: "grow" | "gone"; up: Grow }
+  | { what: "sail" | "land"; bus: boolean }
+  | { what: "tall" | "long"; x: number; y: number };
+export interface Boat {
+  /** 0 at the first landing, 1 at the second, and where it is bound for. */
+  k: number;
+  to: 0 | 1;
+  /** With the bus on it, and for how long the bus has been standing there. */
+  bus: boolean;
+  calm: number;
+}
 export interface State {
   t: number;
   x: number;
@@ -108,6 +143,9 @@ export interface State {
   /** How many times the bus has grown, and what can be chosen now. */
   grown: number;
   choice: Grow[] | null;
+  /** The choice is about what to give back. */
+  giving: boolean;
+  boat: Boat | null;
   holes: Hole[];
   cars: Car[];
   bumps: number;
@@ -133,7 +171,7 @@ export const brake = (s: Built) => 250 * (1 + 0.7 * count(s, "brakes"));
 export const door = (s: Built) => 0.36 / (1 + count(s, "brakes"));
 
 /* ---------- the town ---------- */
-const ROAD = ".xdpo";
+const ROAD = ".xsn";
 export const isRoad = (c: string | undefined) => !!c && ROAD.includes(c);
 export const at = (day: Day, x: number, y: number) => day.town[y]?.[x];
 /** Middle of the wall next to these cells, and which way the wall is. */
@@ -194,10 +232,13 @@ export const start = (day: Day): State => {
         const [x, y] = f.cell,
           side = SIDES.find(([dx, dy]) => !isRoad(at(day, x + dx, y + dy)));
         if (!side || !isRoad(at(day, x, y))) throw Error(`${day.id}: nobody can wait at ${f.cell}`);
+        const px = (x + 0.5 + side[0] * 0.62) * CELL,
+          py = (y + 0.5 + side[1] * 0.62) * CELL;
         return {
           i,
-          x: (x + 0.5 + side[0] * 0.62) * CELL,
-          y: (y + 0.5 + side[1] * 0.62) * CELL,
+          x: px,
+          y: py,
+          door: [px, py],
           out: side,
           to: f.to,
           who: f.who ?? "one",
@@ -205,11 +246,15 @@ export const start = (day: Day): State => {
           by: f.by ?? 0,
           is: f.at ? "later" : "wait",
           sad: false,
+          via: [...(f.via ?? [])],
+          then: f.then ?? null,
         };
       }),
       coins: 0,
       grown: 0,
       choice: null,
+      giving: false,
+      boat: day.ferry ? { k: day.ferry.at, to: day.ferry.at, bus: false, calm: 0 } : null,
       holes: (day.shut ?? []).map((shut) =>
         shut.from <= 0
           ? { shut, is: "shut", next: shut.from + shut.long }
@@ -237,11 +282,26 @@ const lengthen = (s: State) => {
 };
 export const choose = (s: State, g: Grow, log: Happening[] = []) => {
   if (!s.choice?.includes(g)) return;
-  s.has.push(g);
+  if (s.giving) {
+    s.has.splice(s.has.indexOf(g), 1);
+    s.back.length = 1 + count(s, "wagon");
+  } else s.has.push(g);
   s.choice = null;
   s.grown++;
   lengthen(s);
-  log.push({ what: "grow", up: g });
+  log.push({ what: s.giving ? "gone" : "grow", up: g });
+  s.giving = false;
+};
+/** What there is to choose at the next growth. Only what still leaves everybody a seat can be given back. */
+export const choices = (day: Day, s: Built & { grown: number }, full: number): Grow[] => {
+  const [, ups, back] = day.grow[s.grown];
+  if (!back) return ups;
+  return ups.filter((g) => {
+    if (!s.has.includes(g)) return false;
+    const has = [...s.has];
+    has.splice(has.indexOf(g), 1);
+    return seats({ has }) >= full;
+  });
 };
 /** Round spots that make up the bus, from the front to the back. */
 export const spots = (s: State): [number, number][] => {
@@ -255,8 +315,24 @@ export const spots = (s: State): [number, number][] => {
 };
 const inside = (cells: [number, number][], x: number, y: number, r: number) =>
   cells.some(([a, b]) => x > a * CELL - r && x < (a + 1) * CELL + r && y > b * CELL - r && y < (b + 1) * CELL + r);
+/** The corner of the deck, in cells. */
+export const deck = (f: Ferry, k: number): [number, number] => [
+  f.ends[0][0] + (f.ends[1][0] - f.ends[0][0]) * k,
+  f.ends[0][1] + (f.ends[1][1] - f.ends[0][1]) * k,
+];
+/** On the deck of a ferry that lies at a landing. */
+const aboard = (day: Day, s: State, x: number, y: number) => {
+  const f = day.ferry,
+    b = s.boat;
+  if (!f || !b || b.k !== b.to) return false;
+  const [l, t] = f.ends[b.to];
+  return x >= l && y >= t && x < l + f.w && y < t + f.h;
+};
+export const tooLong = (day: Day, s: Built) => !!day.ferry && count(s, "wagon") > day.ferry.wagons;
 export const solid = (day: Day, s: State, x: number, y: number) =>
-  !isRoad(at(day, x, y)) || s.holes.some((h) => h.is === "shut" && h.shut.cells.some(([a, b]) => a === x && b === y));
+  (!isRoad(at(day, x, y)) && (tooLong(day, s) || !aboard(day, s, x, y))) ||
+  (at(day, x, y) === "n" && count(s, "roof") > 0) ||
+  s.holes.some((h) => h.is === "shut" && h.shut.cells.some(([a, b]) => a === x && b === y));
 /** Pushes a round spot out of the walls. Gives how it was pushed, or null. */
 const push = (day: Day, s: State, x: number, y: number, r: number): [number, number] | null => {
   let px = 0,
@@ -381,6 +457,12 @@ export const step = (day: Day, s: State, want: Want, log: Happening[] = []) => {
     c.side += Math.max(-dt * 60, Math.min(dt * 60, (c.kerb ? 42 : near ? 15 : 0) - c.side));
     if (!stop) put(c, dt * 62);
   }
+  if (day.ferry && s.boat && sail(day, day.ferry, s, s.boat, dt, log)) {
+    arrivals(s, log);
+    look(day, s, log);
+    night(day, s, log);
+    return;
+  }
   /* driving */
   const top = fast(s) * Math.min(1, Math.max(0, want.power)),
     go = want.power > 0.05;
@@ -421,7 +503,8 @@ export const step = (day: Day, s: State, want: Want, log: Happening[] = []) => {
   const hit = (nx: number, ny: number, x: number, y: number) => {
     const into = -(Math.cos(s.a) * nx + Math.sin(s.a) * ny) * s.v;
     if (into <= 0) return;
-    if (into > 110 && !s.touch) {
+    /* the railing of a ferry is soft */
+    if (into > 110 && !s.touch && !(day.ferry && aboard(day, s, Math.floor(s.x / CELL), Math.floor(s.y / CELL)))) {
       s.touch = 0.9;
       s.bumps++;
       const cakes = riders(s).filter((p) => p.who === "cake" && !p.sad);
@@ -434,7 +517,10 @@ export const step = (day: Day, s: State, want: Want, log: Happening[] = []) => {
   };
   const front = push(day, s, s.x, s.y, WIDE);
   if (front) {
-    const l = Math.hypot(...front);
+    const l = Math.hypot(...front),
+      [cx, cy] = [Math.floor((s.x - (front[0] / l) * 24) / CELL), Math.floor((s.y - (front[1] / l) * 24) / CELL)];
+    if (at(day, cx, cy) === "n" && count(s, "roof")) log.push({ what: "tall", x: s.x, y: s.y });
+    else if (tooLong(day, s) && aboard(day, s, cx, cy)) log.push({ what: "long", x: s.x, y: s.y });
     s.x += front[0];
     s.y += front[1];
     hit(front[0] / l, front[1] / l, s.x - (front[0] / l) * WIDE, s.y - (front[1] / l) * WIDE);
@@ -491,11 +577,8 @@ export const step = (day: Day, s: State, want: Want, log: Happening[] = []) => {
   });
   if (rub) s.v = Math.max(Math.min(s.v, 46), s.v * (1 - 2.6 * dt));
   /* who comes, and who gets on and off */
-  for (const p of s.people)
-    if (p.is === "later" && s.t >= p.at) {
-      p.is = "wait";
-      log.push({ what: "arrive", p });
-    }
+  arrivals(s, log);
+  look(day, s, log);
   s.rest = Math.max(0, s.rest - dt);
   if (s.v < 26 && !s.rest) {
     const all = stops(day),
@@ -503,26 +586,39 @@ export const step = (day: Day, s: State, want: Want, log: Happening[] = []) => {
       near = (x: number, y: number) => Math.min(...body.map(([a, b]) => Math.hypot(a - x, b - y))) < REACH,
       off = riders(s).find((p) => {
         const q = all.find((q) => q.id === p.to)!;
-        return near(q.x, q.y);
+        return !p.via.length && near(q.x, q.y);
       });
     if (off) {
       off.is = "there";
       if (off.by && s.t > off.by) off.sad = true;
       s.coins += off.sad ? 1 : PAYS[off.who];
       s.rest = door(s);
-      log.push({ what: "off", p: off });
+      log.push({ what: "off", p: off, to: off.to });
+      if (off.then)
+        onward(
+          s,
+          off,
+          all.find((q) => q.id === off.to)!,
+          off.then,
+        );
       if (s.people.every((p) => p.is === "there")) {
         s.over = "done";
         log.push({ what: "done", x: s.x, y: s.y });
         return;
       }
       const next = day.grow[s.grown];
-      if (next && s.coins >= next[0]) s.choice = next[1];
+      if (next && s.coins >= next[0]) {
+        const can = choices(day, s, taken(s));
+        if (can.length) {
+          s.choice = can;
+          s.giving = !!next[2];
+        }
+      }
       return;
     }
     const free = seats(s) - taken(s),
       wait = s.people
-        .filter((p) => p.is === "wait" && near(p.x, p.y))
+        .filter((p) => p.is === "wait" && near(...p.door))
         .sort((p, q) => Math.hypot(p.x - s.x, p.y - s.y) - Math.hypot(q.x - s.x, q.y - s.y)),
       on = wait.find((p) => SIZE[p.who] <= free && friends(s, p));
     if (on) {
@@ -534,10 +630,88 @@ export const step = (day: Day, s: State, want: Want, log: Happening[] = []) => {
       log.push({ what: "full", x: wait[0].x, y: wait[0].y });
     }
   }
-  if (s.t >= day.dark) {
-    s.over = "dark";
-    log.push({ what: "dark", x: s.x, y: s.y });
+  night(day, s, log);
+};
+const night = (day: Day, s: State, log: Happening[]) => {
+  if (s.t < day.dark) return;
+  s.over = "dark";
+  log.push({ what: "dark", x: s.x, y: s.y });
+};
+const arrivals = (s: State, log: Happening[]) => {
+  for (const p of s.people)
+    if (p.is === "later" && s.t >= p.at) {
+      p.is = "wait";
+      log.push({ what: "arrive", p });
+    }
+};
+/** Sightseers look out of the window: past it is enough. */
+const look = (day: Day, s: State, log: Happening[]) => {
+  for (const p of s.people) {
+    if (p.is !== "on" || !p.via.length) continue;
+    const seen = stops(day).find(
+      (q) => p.via.includes(q.id) && spots(s).some(([x, y]) => Math.hypot(x - q.x, y - q.y) < REACH),
+    );
+    if (!seen) continue;
+    p.via = p.via.filter((v) => v !== seen.id);
+    log.push({ what: "saw", p, to: seen.id });
   }
+};
+/** Whoever has something to do here comes out again later, and wants to go on. */
+const onward = (s: State, p: Person, q: Stop, then: NonNullable<Fare["then"]>) => {
+  const k = ((p.i % 5) - 2) * 15;
+  p.x = q.x + q.out[0] * 7 + (q.out[0] ? 0 : k);
+  p.y = q.y + q.out[1] * 7 + (q.out[0] ? k : 0);
+  p.out = q.out;
+  p.door = [q.x, q.y];
+  p.to = then.to;
+  p.at = Math.max(then.at ?? 0, s.t + (then.stay ?? 2));
+  p.by = 0;
+  p.then = null;
+  p.is = "later";
+};
+/** The ferry. True while the bus is out on the water. */
+const sail = (day: Day, f: Ferry, s: State, b: Boat, dt: number, log: Happening[]) => {
+  if (b.k !== b.to) {
+    const was = deck(f, b.k),
+      k = b.to ? Math.min(1, b.k + dt / f.sail) : Math.max(0, b.k - dt / f.sail),
+      now = deck(f, k);
+    b.k = k;
+    if (b.bus)
+      for (const q of [s, ...s.back]) {
+        q.x += (now[0] - was[0]) * CELL;
+        q.y += (now[1] - was[1]) * CELL;
+      }
+    if (k === b.to) {
+      log.push({ what: "land", bus: b.bus });
+      b.calm = -1;
+    }
+    return b.bus;
+  }
+  const [l, t] = f.ends[b.to],
+    on = spots(s).filter(
+      ([x, y]) => x > l * CELL + 6 && x < (l + f.w) * CELL - 6 && y > t * CELL + 6 && y < (t + f.h) * CELL - 6,
+    ).length;
+  if (!on) {
+    b.bus = false;
+    b.calm = 0;
+    /* on the other side, and somebody wants to get on over here */
+    const [here, there] = [b.to, 1 - b.to].map((e) =>
+      Math.hypot(s.x - (f.ends[e][0] + f.w / 2) * CELL, s.y - (f.ends[e][1] + f.h / 2) * CELL),
+    );
+    if (there < 330 && there < here && !tooLong(day, s)) {
+      b.to = (1 - b.to) as 0 | 1;
+      log.push({ what: "sail", bus: false });
+    }
+  } else if (!b.bus) {
+    b.calm = on === spots(s).length && s.v < 45 ? b.calm + dt : 0;
+    if (b.calm > 0.3) {
+      b.bus = true;
+      b.to = (1 - b.to) as 0 | 1;
+      s.v = 0;
+      log.push({ what: "sail", bus: true });
+    }
+  }
+  return false;
 };
 const honked = new WeakMap<Car, number>();
 const once = (c: Car) => {
@@ -546,8 +720,11 @@ const once = (c: Car) => {
   honked.set(c, c.d);
   return true;
 };
+/** The bride comes last: not before everybody else who wants to go there has arrived. */
+export const early = (s: State, p: Person) =>
+  p.who === "bride" && s.people.some((q) => q !== p && q.is !== "there" && (q.to === p.to || q.then?.to === p.to));
 /** The cat doesn't get on when the dog is there, and the other way round. */
 export const friends = (s: State, p: Person) =>
-  !riders(s).some((q) => (p.who === "cat" && q.who === "dog") || (p.who === "dog" && q.who === "cat"));
+  !early(s, p) && !riders(s).some((q) => (p.who === "cat" && q.who === "dog") || (p.who === "dog" && q.who === "cat"));
 export const stars = (day: Day, s: State) =>
   s.over !== "done" ? 0 : s.t <= day.three && !s.people.some((p) => p.sad) ? 3 : s.t <= day.two ? 2 : 1;

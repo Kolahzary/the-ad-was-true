@@ -80,16 +80,17 @@ const TOP = () => sat + 86,
   LOW = () => sab + (R.seats(s) > perRow() ? 88 : 56);
 /** Near: about eight cells across. Far: the whole town between the bars. */
 const near = () => clamp(Math.min(W / 430, H / 590), 0.62, 1.35);
+const sideways = () => matchMedia("(min-width: 600px) and (max-height: 520px)").matches;
 const goal = () => {
   const p = A.planOf(day);
   if (mode === "plan" || mode === "map") {
     /* the card is below the town, or next to it on a phone held sideways */
-    const side = matchMedia("(min-width: 600px) and (max-height: 520px)").matches,
+    const side = sideways(),
       card = $("plan"),
       wide = side ? card.offsetWidth + 12 : 0,
       low = side ? 8 : card.offsetHeight + 20 + sab,
-      top = side ? 6 + sat : sat + 60,
-      k = Math.min((W - wide - (side ? 64 : 0)) / (p.w - 50), (H - top - low) / (p.h - 40));
+      top = side ? 6 + sat : sat + (timed() ? 88 : 60),
+      k = Math.min((W - wide - (side ? 64 : 0)) / (p.w - 8), (H - top - low) / (p.h - 40));
     return { x: p.w / 2 - (wide - (side ? 64 : 0)) / 2 / k, y: p.h / 2 - (top - low) / 2 / k, k };
   }
   const k = near(),
@@ -150,6 +151,7 @@ const draw = (dt: number) => {
       time,
       riders.some((p) => p.to === q.id),
     );
+  if (day.ferry && s.boat) A.boat(g, day.ferry, s.boat.k, time);
   for (const h of s.holes) A.hole(g, h, time, day, s.t, s.holes.indexOf(h) > 0);
   /* all that stands, from the back to the front */
   const up: { y: number; f: () => void }[] = [];
@@ -160,6 +162,15 @@ const draw = (dt: number) => {
     if (see(t.x, t.y, 50)) up.push({ y: t.y, f: () => A.wood(g, t.x, t.y, t.r, t.k, time, grain) });
   for (const [x, y] of p.stalls)
     if (see(x * L + 30, y * L + 30, 60)) up.push({ y: y * L + 50, f: () => A.stall(g, x, y) });
+  for (const [x, y] of p.walls)
+    if (see(x * L + 30, y * L + 30, 60)) up.push({ y: y * L + 58, f: () => A.wall(g, x, y) });
+  for (const [x, y, n] of p.gates)
+    if (see(x * L + 60, y * L + 30, 100))
+      up.push({ y: y * L + 57, f: () => A.gate(g, x, y, n, R.count(s, "roof") > 0, time, far ? Math.min(2, big) : 1) });
+  if (day.ferry) {
+    const f = day.ferry;
+    for (const e of [0, 1]) up.push({ y: (f.ends[e][1] + (e ? f.h : 0)) * L, f: () => A.landing(g, f, e, time) });
+  }
   const lit = p.lamps.length;
   p.lamps.forEach(([x, y], i) => {
     if (see(x, y, 60)) up.push({ y, f: () => A.lamp(g, x, y, lampOn(i, lit, l)) });
@@ -210,9 +221,9 @@ const draw = (dt: number) => {
   for (const q of s.people)
     if (q.is === "wait" && see(q.x, q.y, 70))
       A.bubble(g, q, q.x, q.y - (far ? 8 : 26), big * (far ? 0.84 : 0.92), time, left(q));
-    else if (q.is === "later" && far) later(q, big);
+    else if (q.is === "later" && (far || q.door[0] !== q.x || q.door[1] !== q.y)) later(q, far ? big : 1);
   if (far) {
-    for (const h of s.holes) if (h.shut.what !== "works") A.warning(g, h, big);
+    for (const h of s.holes) if (h.shut.what !== "works" && h.shut.what !== "tide") A.warning(g, h, big);
     /* here you are */
     const r = 26 * big * (1 + Math.sin(time * 5) * 0.08);
     g.beginPath();
@@ -235,8 +246,9 @@ const draw = (dt: number) => {
   g.restore();
   if (mode === "play" || mode === "grow" || mode === "pause") {
     arrows();
-    bars(l);
-  }
+    line(l);
+    bars();
+  } else if (far && timed()) line(l);
   if (stick && (mode === "play" || mode === "ad")) wheel(stick.x, stick.y, stick.dx, stick.dy);
   if (finger) A.hand(g, finger[0], finger[1], finger[2]);
 };
@@ -252,6 +264,8 @@ const glow = (x: number, y: number, r: number, a: number) => {
 };
 const left = (p: Person) => (p.by ? clamp((p.by - s.t) / p.by, 0, 1) : 0);
 /** Somebody who will come with the train: a pale sign on the map. */
+/** Days on which something happens at a certain time have the line of the day on the map too. */
+const timed = () => !!day.shut?.some((h) => h.what === "tide") || day.fares.some((f) => f.then?.at);
 const later = (p: Person, k: number) => {
   g.globalAlpha = 0.6;
   A.bubble(g, p, p.x, p.y - 8, k * 0.85, time, 0);
@@ -305,18 +319,23 @@ const arrows = () => {
     g.fill();
   }
   for (const q of R.stops(day)) {
-    if (!R.riders(s).some((p) => p.to === q.id)) continue;
+    const off = R.riders(s).some((p) => p.to === q.id && !p.via.length),
+      look = R.riders(s).some((p) => p.via.includes(q.id));
+    if (!off && !look) continue;
     const e = edge(q.x, q.y);
     if (!e) continue;
     arrow(e[0], e[1], e[2], 17, C.ink);
-    A.sign(g, q.id, e[0], e[1], 16, 3);
+    if (off) A.sign(g, q.id, e[0], e[1], 16, 3);
+    else A.glasses(g, q.id, e[0], e[1], 1.25);
   }
 };
 const perRow = () => Math.max(6, Math.floor((Math.min(W, 520) - 96) / 29));
-const bars = (l: number) => {
-  /* the day: from the sun to the moon */
-  const w = Math.min(W - 24, 460),
-    x = (W - w) / 2,
+/** The day: from the sun to the moon, with the tide and the match in it. */
+const line = (l: number) => {
+  /* on the map of a phone held sideways it is above the card */
+  const side = mode !== "play" && mode !== "grow" && mode !== "pause" && sideways(),
+    w = side ? $("plan").offsetWidth : Math.min(W - 24, 460),
+    x = side ? 12 : (W - w) / 2,
     y = sat + 60,
     q = g.createLinearGradient(x, 0, x + w, 0);
   q.addColorStop(0, "#ffd95a");
@@ -326,9 +345,28 @@ const bars = (l: number) => {
   g.roundRect(x, y, w, 14, 7);
   g.fillStyle = q;
   g.fill();
+  for (const h of day.shut ?? [])
+    if (h.what === "tide") {
+      g.save();
+      g.clip();
+      for (let t = h.from; t < day.dark; t += h.every ?? 1e9) {
+        g.fillStyle = "#3f9fe6";
+        g.fillRect(x + (w * t) / day.dark, y, (w * h.long) / day.dark, 14);
+        A.line(g, [x + (w * t) / day.dark, y, x + (w * t) / day.dark, y + 14], C.ink, 2);
+        A.line(g, [x + (w * (t + h.long)) / day.dark, y, x + (w * (t + h.long)) / day.dark, y + 14], C.ink, 2);
+      }
+      g.restore();
+    }
+  g.beginPath();
+  g.roundRect(x, y, w, 14, 7);
   g.strokeStyle = C.ink;
   g.lineWidth = 3;
   g.stroke();
+  const ball = day.fares.find((f) => f.then?.at);
+  if (ball) {
+    if (ball.by) A.ball(g, x + (w * ball.by) / day.dark, y + 7, 7);
+    A.ball(g, x + (w * ball.then!.at!) / day.dark, y + 7, 7, true);
+  }
   for (const [t, n] of [
     [day.three, 3],
     [day.two, 2],
@@ -347,6 +385,8 @@ const bars = (l: number) => {
   g.strokeStyle = C.ink;
   g.lineWidth = 3;
   g.stroke();
+};
+const bars = () => {
   /* seats: who sits there wants to go where */
   const seats = A.seating(s),
     row = perRow(),
@@ -363,7 +403,8 @@ const bars = (l: number) => {
     const cx = bx + 21 + (i % row) * 29,
       cy = by + 23 + Math.floor(i / row) * 32;
     if (p) {
-      A.sign(g, p.to, cx, cy, 12.5, 0);
+      if (p.via.length) A.glasses(g, p.via[0], cx, cy + 1, 1.05);
+      else A.sign(g, p.to, cx, cy, 12.5, 0);
       if (p.by && !p.sad) {
         g.beginPath();
         g.arc(cx, cy, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left(p));
@@ -438,6 +479,13 @@ const say = (t: string, sec = 3.2) => {
 };
 const pop = (x: number, y: number, what: string, c = "#fff", size = 20) =>
   floats.push({ x, y, t: 0, what, c, size: size / Math.min(1, cam.k) });
+/** The sentence that was said last about something that goes on for a while. */
+const once = (t: string) => {
+  if ($("say").textContent !== t || sayT < 1) {
+    say(t, 2.6);
+    play("full");
+  }
+};
 const some = (a: string[]) => a[Math.floor(Math.random() * a.length)];
 const tell = (log: Happening[]) => {
   for (const h of log) {
@@ -445,16 +493,31 @@ const tell = (log: Happening[]) => {
       hops.push({ p: h.p, t: 0, on: true, x: h.p.x, y: h.p.y });
       play("on");
     } else if (h.what === "off") {
-      const q = R.stops(day).find((q) => q.id === h.p.to)!;
+      const q = R.stops(day).find((q) => q.id === h.to)!;
       hops.push({ p: h.p, t: 0, on: false, x: q.x + q.out[0] * 14, y: q.y + q.out[1] * 14 });
       play("off");
       pop(s.x, s.y - 40, `+${h.p.sad ? 1 : R.PAYS[h.p.who]}`, C.gold, 22);
-      bits.burst(q.x, q.y - 16, 8, [A.PLACES[h.p.to].c, C.gold, "#fff"], 130, 300, 3.4, 0.6, 1);
+      bits.burst(q.x, q.y - 16, 8, [A.PLACES[h.to].c, C.gold, "#fff"], 130, 300, 3.4, 0.6, 1);
       if (h.p.sad)
         say(
           h.p.who === "cake" ? "“It was a cake. Now it's soup.”" : h.p.by ? "“They've started without me!”" : "“Well!”",
         );
-    } else if (h.what === "bump") {
+      else if (h.p.is === "later" && !day.fares[h.p.i].then?.at)
+        say("“Won't be long! I'd like to go on afterwards.”", 2.6);
+    } else if (h.what === "saw") {
+      const q = R.stops(day).find((q) => q.id === h.to)!;
+      play("saw");
+      pop(s.x, s.y - 40, "click!", "#fff", 18);
+      bits.burst(q.x, q.y - 16, 7, ["#fff", C.gold], 110, 200, 3, 0.4, 1);
+      if (!h.p.via.length) say("“Lovely! I've seen it all now.”", 2.4);
+    } else if (h.what === "sail") {
+      play("horn");
+    } else if (h.what === "land") {
+      if (h.bus) play("bump");
+    } else if (h.what === "tall") once("The gate is too low for an upper deck.");
+    else if (h.what === "long")
+      once(`Too long for the ferry. It takes ${day.ferry!.wagons ? "one wagon" : "no wagon"}.`);
+    else if (h.what === "bump") {
       shake = 1;
       play(h.cake ? "cake" : "bump");
       bits.burst(h.x, h.y, 12, ["#fff", "#cfc3ea", C.gold], 190, 420, 3.6, 0.5, 2);
@@ -468,20 +531,31 @@ const tell = (log: Happening[]) => {
       play("full");
       const w = s.people.filter((p) => p.is === "wait" && Math.hypot(p.x - h.x, p.y - h.y) < 4)[0],
         free = R.seats(s) - R.taken(s);
-      if (w && free >= R.SIZE[w.who] && !R.friends(s, w)) {
+      if (w && R.early(s, w)) {
+        pop(h.x, h.y - 60, "last!", "#ffb0a0");
+        const n = s.people.filter((q) => q !== w && q.to === w.to && q.is !== "there").length;
+        say(`“A bride comes last. ${n === 1 ? "One guest isn't" : `${n} guests aren't`} there yet.”`);
+      } else if (w && free >= R.SIZE[w.who] && !R.friends(s, w)) {
         pop(h.x, h.y - 60, w.who === "cat" ? "a DOG!" : "a CAT!", "#ffb0a0");
         say(w.who === "cat" ? "“Not with that dog in there.”" : "“Not with that cat in there.”");
       } else pop(h.x, h.y - 60, free && w ? `needs ${R.SIZE[w.who]} seats` : "full!", "#ffb0a0");
     } else if (h.what === "bell") {
       const w = s.holes.find((q) => q.is === "soon")?.shut.what;
-      play(w === "ducks" ? "quack" : w === "parade" ? "band" : "bell");
+      play(w === "ducks" ? "quack" : w === "parade" ? "band" : w === "tide" ? "sea" : "bell");
+      if (w === "tide") say("The sea is coming.");
       if (w === "parade") say("Here comes the parade.");
     } else if (h.what === "shut") {
       if (s.holes.some((q) => q.is === "shut" && q.shut.what === "train")) play("train");
     } else if (h.what === "honk") play("honk");
     else if (h.what === "arrive") {
-      play("arrive");
-      say("Somebody got off the train.");
+      const f = day.fares[h.p.i];
+      if (f.then?.at) {
+        if (log.find((q) => q.what === "arrive") === h) play("whistle");
+        say("The match is over. Everybody wants to go home.", 4);
+      } else {
+        play("arrive");
+        say(f.then ? "“Done! Can you take me with you?”" : "Somebody got off the train.");
+      }
     } else if (h.what === "done" || h.what === "dark") {
       overAt = 0;
       stick = null;
@@ -598,13 +672,20 @@ const UPS: Record<Grow, [string, string]> = {
   engine: ["Strong engine", "Faster, and quicker to get going."],
   brakes: ["Good brakes", "Stops short, and the wider door takes half the time."],
 };
+const LOSE: Record<Grow, string> = {
+  wagon: "3 seats fewer, and shorter.",
+  roof: "2 seats fewer, and lower. A bit faster.",
+  engine: "All the seats stay, but slower.",
+  brakes: "It takes longer to stop, and to get on and off.",
+};
 const grow = () => {
   mode = "grow";
   stick = null;
   play("coins");
-  const all = s.choice!;
+  const all = [...new Set(s.choice!)],
+    back = s.giving;
   card(
-    `<h2>The bus grows!</h2><p>${s.coins} coins. What will it be?</p><div class="ups">${all.map((u) => `<button data-up="${u}"><canvas data-u="${u}"></canvas><div><b>${UPS[u][0]}</b><span>${UPS[u][1]}</span></div></button>`).join("")}</div>`,
+    `<h2>${back ? "Something goes back" : "The bus grows!"}</h2><p>${back ? "It was only borrowed. What can you do without?" : `${s.coins} coins. What will it be?`}</p><div class="ups">${all.map((u) => `<button data-up="${u}"><canvas data-u="${u}"></canvas><div><b>${UPS[u][0]}</b><span>${back ? LOSE[u] : UPS[u][1]}</span></div></button>`).join("")}</div>`,
   );
   for (const c of $("card").querySelectorAll<HTMLCanvasElement>("canvas")) picture(c, c.dataset.u as Grow);
   for (const b of $("card").querySelectorAll<HTMLElement>("[data-up]"))
@@ -612,9 +693,9 @@ const grow = () => {
       if (mode !== "grow") return;
       const log: Happening[] = [];
       R.choose(s, b.dataset.up as Grow, log);
-      play("grow");
+      play(back ? "gone" : "grow");
       grownAt = time;
-      pop(s.x, s.y - 50, UPS[b.dataset.up as Grow][0] + "!", C.gold, 24);
+      pop(s.x, s.y - 50, back ? "Thank you!" : UPS[b.dataset.up as Grow][0] + "!", C.gold, 24);
       drive();
       fly = 1;
     };
@@ -657,7 +738,7 @@ const finish = () => {
   } else {
     const n = out.length;
     card(
-      `<h2>The last lamp is on</h2><p>${n === 1 ? "One of them has" : `${n} of them have`} to walk home. ${some(["Look at the map first: who goes the same way?", "An empty seat on a long way is a seat wasted.", "Going back for one person costs more than waiting for two on the way.", "The nearest one is not always the next one."])}</p><button class="go" id="ag">Try the day again</button><div class="two"><button id="lv">Days</button></div>`,
+      `<h2>The last lamp is on</h2><p>${n === 1 ? "One of them has" : `${n} of them have`} to walk home. ${some(day.lost ?? ["Look at the map first: who goes the same way?", "An empty seat on a long way is a seat wasted.", "Going back for one person costs more than waiting for two on the way.", "The nearest one is not always the next one."])}</p><button class="go" id="ag">Try the day again</button><div class="two"><button id="lv">Days</button></div>`,
     );
   }
   $("ag").onclick = () => go(day.id);

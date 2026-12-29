@@ -206,6 +206,9 @@ export interface Plan {
   dashes: [number, number, number, number][];
   lamps: [number, number][];
   stalls: [number, number][];
+  /** Castle wall, and the low gates in it with how wide they are. */
+  walls: [number, number][];
+  gates: [number, number, number][];
   w: number;
   h: number;
 }
@@ -219,7 +222,7 @@ export const planOf = (day: Day): Plan => {
     w = t[0].length,
     h = t.length,
     used = new Set<number>(),
-    p: Plan = { houses: [], trees: [], dashes: [], lamps: [], stalls: [], w: w * L, h: h * L },
+    p: Plan = { houses: [], trees: [], dashes: [], lamps: [], stalls: [], walls: [], gates: [], w: w * L, h: h * L },
     all = R.stops(day),
     free = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && t[y][x] === "#" && !used.has(y * w + x),
     house = (x: number, y: number, a: number, b: number, place?: string) => {
@@ -252,6 +255,8 @@ export const planOf = (day: Day): Plan => {
           });
         }
       if (c === "m") p.stalls.push([x, y]);
+      if (c === "w") p.walls.push([x, y]);
+      if (c === "n" && t[y][x - 1] !== "n") p.gates.push([x, y, t[y].slice(x).match(/^n+/)![0].length]);
       if (!free(x, y)) continue;
       /* two cells wide where there is room, and not deeper than two */
       let a = 1,
@@ -267,7 +272,7 @@ export const planOf = (day: Day): Plan => {
   const road = (x: number, y: number) => R.isRoad(t[y]?.[x]);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      if (!road(x, y)) continue;
+      if (!road(x, y) || t[y][x] === "s") continue;
       /* the line in the middle of a street that is two cells wide */
       if (road(x + 1, y) && !road(x - 1, y) && !road(x + 2, y))
         p.dashes.push([(x + 1) * L, y * L + 12, (x + 1) * L, y * L + 40]);
@@ -356,7 +361,17 @@ const ground = (g: G, day: Day, see: See) => {
   for (let y = 0; y < m.length; y++)
     for (let x = 0; x < w; x++) {
       const c = m[y][x];
-      if (road(x, y) || !see((x + 0.5) * L, (y + 0.5) * L, 50)) continue;
+      if (!see((x + 0.5) * L, (y + 0.5) * L, 50)) continue;
+      if (c === "s") {
+        g.fillStyle = "#ecd7a2";
+        g.fillRect(x * L - 0.5, y * L - 0.5, L + 1, L + 1);
+        for (let i = 0; i < 5; i++) {
+          oval(g, (x + spot(x * 9 + i, y)) * L, (y + spot(y * 7 + i, x)) * L, 2.2 + spot(i, x) * 2, 1.6);
+          g.fillStyle = i % 2 ? "#d9bf84" : "#f8ebc6";
+          g.fill();
+        }
+      }
+      if (road(x, y)) continue;
       g.fillStyle = c === "T" ? C.grass : c === "~" ? C.water : c === "=" ? "#a89a88" : C.walk;
       /* round corners where the streets meet */
       const r = [
@@ -432,6 +447,206 @@ export const field = (g: G, s: R.Stop, t: number, on: boolean) => {
   g.stroke();
   g.setLineDash([]);
   g.restore();
+};
+
+/* ---------- a castle wall, a low gate, a ferry ---------- */
+const STONE = "#cfc4b4",
+  STONED = "#a99c8c";
+export const wall = (g: G, x: number, y: number) => {
+  const l = x * L,
+    t = y * L;
+  g.fillStyle = STONE;
+  g.fillRect(l - 0.5, t - 8, L + 1, 44);
+  g.fillStyle = STONED;
+  g.fillRect(l - 0.5, t + 34, L + 1, 24);
+  for (const [a, b, w] of [
+    [4, 39, 15],
+    [28, 46, 17],
+    [44, 38, 11],
+    [10, 50, 12],
+  ])
+    line(g, [l + a, t + b, l + a + w, t + b], "rgba(35,18,59,.25)", 2);
+  line(g, [l, t - 8, l + L, t - 8], C.ink, 2.6);
+  line(g, [l, t + 58, l + L, t + 58], C.ink, 2.6);
+  for (let i = 0; i < 3; i++) {
+    box(g, l + 3 + i * 20, t + 24, 13, 14, 2);
+    done(g, "#e2d9ca", 2.2);
+  }
+};
+/** How low it is hangs in front of it. no: an upper deck is on the bus. */
+export const gate = (g: G, x: number, y: number, n: number, no: boolean, t: number, big = 1) => {
+  const l = x * L,
+    w = n * L,
+    a = y * L;
+  g.fillStyle = "rgba(35,18,59,.35)";
+  g.fillRect(l, a + 34, w, 18);
+  box(g, l - 6, a - 12, w + 12, 44, 4);
+  done(g, STONE, 2.6);
+  for (let i = 0; i < 2 * n; i++) {
+    box(g, l + 7 + i * 30, a + 14, 16, 14, 2);
+    done(g, "#e2d9ca", 2.2);
+  }
+  const s = no ? Math.sin(t * 7) * 2 : 0;
+  for (const q of [0.18, 0.82]) line(g, [l + w * q, a + 30, l + w * q, a + 40 + s], C.ink, 2.4);
+  box(g, l + 6, a + 38 + s, w - 12, 11, 4);
+  done(g, "#fff", 2.4);
+  for (let i = 0; i < w / 20 - 1; i++) {
+    poly(g, [
+      l + 12 + i * 20,
+      a + 48 + s,
+      l + 18 + i * 20,
+      a + 39 + s,
+      l + 26 + i * 20,
+      a + 39 + s,
+      l + 20 + i * 20,
+      a + 48 + s,
+    ]);
+    g.fillStyle = "#ff5c49";
+    g.fill();
+  }
+  /* the sign: a bus with an upper deck, crossed out */
+  const cx = l + w / 2,
+    cy = a - 4;
+  g.save();
+  g.translate(cx, cy);
+  g.scale(big, big);
+  oval(g, 0, 0, 17);
+  done(g, "#fff", 2.4);
+  oval(g, 0, 0, 14);
+  g.strokeStyle = "#e23f4e";
+  g.lineWidth = 4;
+  g.stroke();
+  box(g, -8, -8, 16, 7, 2);
+  done(g, C.bus, 1.4);
+  box(g, -8, -1, 16, 8, 2);
+  done(g, C.bus, 1.4);
+  line(g, [-9, 9, 9, -9], "#e23f4e", 3.6);
+  g.restore();
+};
+/** The deck shows how long a bus may be. */
+export const boat = (g: G, f: R.Ferry, k: number, t: number) => {
+  const [x, y] = R.deck(f, k),
+    l = x * L,
+    a = y * L,
+    w = f.w * L,
+    h = f.h * L,
+    tall = h > w;
+  g.save();
+  g.translate(0, Math.sin(t * 1.7) * 1.2);
+  box(g, l + 5, a + 9, w - 6, h, 16);
+  g.fillStyle = "rgba(35,18,59,.25)";
+  g.fill();
+  box(g, l + 1, a + 1, w - 2, h - 2, 14);
+  done(g, "#fff6df", 3);
+  box(g, l + 8, a + 6, w - 16, h - 12, 5);
+  done(g, "#c98d52", 2);
+  g.save();
+  g.clip();
+  for (let i = 14; i < (tall ? h : w); i += 14)
+    line(g, tall ? [l, a + i, l + w, a + i] : [l + i, a, l + i, a + h], "rgba(35,18,59,.16)", 1.6);
+  g.restore();
+  /* as long as this, and no longer */
+  g.setLineDash([7, 6]);
+  const n = 1 + f.wagons,
+    part = 50;
+  for (let i = 0; i < n; i++) {
+    const q = (i - (n - 1) / 2) * part;
+    if (tall) box(g, l + w / 2 - 15, a + h / 2 + q - part / 2 + 3, 30, part - 6, 6);
+    else box(g, l + w / 2 + q - part / 2 + 3, a + h / 2 - 15, part - 6, 30, 6);
+    g.strokeStyle = "rgba(255,255,255,.85)";
+    g.lineWidth = 2.6;
+    g.stroke();
+  }
+  g.setLineDash([]);
+  for (const [i, j] of [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+  ]) {
+    oval(g, l + 5 + i * (w - 10), a + 20 + j * (h - 40), 5, 7);
+    done(g, "#ff5c49", 2);
+    oval(g, l + 5 + i * (w - 10), a + 20 + j * (h - 40), 1.6, 2.6);
+    done(g, "#fff", 0);
+  }
+  g.restore();
+};
+/** Where the ferry lands: poles and a sign, also when it is away. */
+export const landing = (g: G, f: R.Ferry, e: number, t: number) => {
+  const [x, y] = f.ends[e];
+  for (const [i, j] of f.h > f.w
+    ? [
+        [0, e ? f.h : 0],
+        [f.w, e ? f.h : 0],
+      ]
+    : [
+        [e ? f.w : 0, 0],
+        [e ? f.w : 0, f.h],
+      ]) {
+    line(g, [(x + i) * L, (y + j) * L, (x + i) * L, (y + j) * L - 20], C.ink, 9);
+    line(g, [(x + i) * L, (y + j) * L, (x + i) * L, (y + j) * L - 20], "#9c6a4a", 5);
+    oval(g, (x + i) * L, (y + j) * L - 23 + Math.sin(t * 2 + i) * 0.4, 5);
+    done(g, C.gold, 2);
+  }
+};
+const wave = (g: G, x: number, y: number, s: number, c: string) => {
+  g.beginPath();
+  for (const q of [-4, 2.5]) {
+    g.moveTo(x - 8 * s, y + q * s);
+    g.quadraticCurveTo(x - 4 * s, y + (q - 5) * s, x, y + q * s);
+    g.quadraticCurveTo(x + 4 * s, y + (q + 5) * s, x + 8 * s, y + q * s);
+  }
+  g.strokeStyle = c;
+  g.lineWidth = 2.6 * s;
+  g.lineCap = "round";
+  g.stroke();
+};
+/** The sea comes from both sides. At either end a clock shows how long it stays as it is. */
+const tide = (g: G, h: R.Hole, t: number, now: number, l: number, r: number, a: number, b: number, k: number) => {
+  const tall = b - a > r - l,
+    half = (tall ? r - l : b - a) / 2;
+  if (k) {
+    const w = half * (h.is === "shut" ? 1 : k * 0.55);
+    g.fillStyle = C.water;
+    for (const e of [0, 1]) {
+      const x = tall && e ? r - w : l,
+        y = !tall && e ? b - w : a;
+      g.globalAlpha = 0.88;
+      g.fillRect(x, y, tall ? w : r - l, tall ? b - a : w);
+      g.globalAlpha = 1;
+      if (h.is === "soon") {
+        const q = tall ? (e ? x : x + w) : e ? y : y + w;
+        line(g, tall ? [q, a, q, b] : [l, q, r, q], "#fff", 3);
+      }
+    }
+    if (h.is === "shut")
+      for (let i = 0; i < 6; i++) {
+        const q = Math.sin(t * 1.5 + i * 2) * 6,
+          x = l + (r - l) * (0.2 + spot(i, 4) * 0.5) + q,
+          y = a + (b - a) * ((i + 0.5) / 6);
+        line(g, [x, y, x + 20, y], "rgba(255,255,255,.55)", 2.6);
+      }
+  }
+  const left = Math.max(0, h.next - now + (h.is === "open" ? R.SOON : 0)),
+    all = h.is === "shut" ? h.shut.long : h.shut.every ? h.shut.every - h.shut.long : h.shut.from,
+    wet = h.is === "shut";
+  if (left > 999) return;
+  for (const e of [0, 1]) {
+    const x = tall ? r + 26 : e ? r + 14 : l - 14,
+      y = tall ? (e ? b - 22 : a + 34) : a - 20;
+    line(g, [x, y + 22, x, y + 8], C.ink, 5);
+    oval(g, x, y - 8, 19);
+    done(g, "#fff", 2.6);
+    g.beginPath();
+    g.moveTo(x, y - 8);
+    g.arc(x, y - 8, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, left / all));
+    g.closePath();
+    g.fillStyle = wet ? "#9fd2f5" : h.is === "soon" ? "#ff8a70" : "#f3dc9c";
+    g.fill();
+    if (wet) wave(g, x, y - 7, 1, "#1f6fb0");
+    else words(g, `${Math.ceil(left)}`, x, y - 2, 17, C.ink, 0);
+    if (wet) words(g, `${Math.ceil(left)}`, x, y + 16, 14, "#fff", 4);
+  }
 };
 
 /* ---------- things that stand ---------- */
@@ -588,6 +803,40 @@ export const person = (g: G, who: Who, to: string, x: number, y: number, t: numb
     one(0, 3, 0.82, "#ffa0b8", 4);
     return;
   }
+  if (who === "bride") {
+    one(0, 0, 1.12, "#fff", 0);
+    const up = Math.abs(Math.sin(t * 6 + x)) * 4 * hop;
+    poly(g, [x - 4, y - 11 - up, x + 4, y - 11 - up, x + 14, y + 1 - up, x - 14, y + 1 - up]);
+    done(g, "#fff", 2);
+    line(g, [x - 6, y - 4 - up, x - 8, y - up], "#d9cfe6", 1.6);
+    line(g, [x + 6, y - 4 - up, x + 8, y - up], "#d9cfe6", 1.6);
+    poly(g, [
+      x - 8,
+      y - 27 - up,
+      x,
+      y - 33 - up,
+      x + 8,
+      y - 27 - up,
+      x + 12,
+      y - 12 - up,
+      x + 7,
+      y - 21 - up,
+      x - 7,
+      y - 21 - up,
+      x - 12,
+      y - 12 - up,
+    ]);
+    done(g, "rgba(255,255,255,.78)", 1.6);
+    for (const [a, b, c] of [
+      [-3, -11, "#f061ae"],
+      [2, -12, C.gold],
+      [0, -8, "#e23f4e"],
+    ] as [number, number, string][]) {
+      oval(g, x + a, y + b - up, 2.7);
+      done(g, c, 1);
+    }
+    return;
+  }
   one(
     0,
     0,
@@ -665,6 +914,18 @@ export const bubble = (g: G, p: Person, x: number, y: number, s: number, t: numb
     g.fill();
   }
   sign(g, p.to, 0, -23, 10.5, 1.8);
+  /* what they want to see on the way, or where they go on to afterwards */
+  p.via.forEach((v, i) => {
+    const q = (i - (p.via.length - 1) / 2) * 25;
+    glasses(g, v, q, -49);
+  });
+  if (p.then) {
+    box(g, 15, -34, 27, 22, 9);
+    done(g, "#fff", 2.2);
+    poly(g, [12, -27, 18, -23, 12, -19]);
+    done(g, C.ink, 0);
+    sign(g, p.then.to, 30, -23, 8, 1.4);
+  }
   const n = R.SIZE[p.who];
   if (n > 1) {
     oval(g, 12, -33, 7.5);
@@ -672,6 +933,19 @@ export const bubble = (g: G, p: Person, x: number, y: number, s: number, t: numb
     words(g, `${n}`, 12, -28.8, 12, "#fff", 0);
   }
   g.restore();
+};
+
+/** A place as somebody sees it who only wants to look. */
+export const glasses = (g: G, id: string, x: number, y: number, s = 1) => {
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  box(g, -5, -14, 10, 6, 2);
+  done(g, C.ink, 0);
+  box(g, -12, -10, 24, 20, 5);
+  done(g, C.ink, 0);
+  g.restore();
+  sign(g, id, x, y, 8 * s, 1.6 * s);
 };
 
 /* ---------- the bus: slices on top of each other ---------- */
@@ -924,6 +1198,7 @@ export const hole = (g: G, h: R.Hole, t: number, day: Day, now: number, twice = 
     }
     return;
   }
+  if (h.shut.what === "tide") return tide(g, h, t, now, l, r, a, b, k);
   if (h.is === "open") return;
   /* ducks and parades walk along the shut cells, there and back */
   const across = r - l >= b - a,
@@ -952,6 +1227,13 @@ export const hole = (g: G, h: R.Hole, t: number, day: Day, now: number, twice = 
     }
   }
 };
+/** A small ball, for the line of the day. */
+export const ball = (g: G, x: number, y: number, r: number, whistle = false) => {
+  oval(g, x, y, r);
+  done(g, whistle ? C.gold : "#fff", 2);
+  oval(g, x, y, r * 0.4);
+  done(g, C.ink, 0);
+};
 /** On the map: who will cross here, long before they do. */
 export const warning = (g: G, h: R.Hole, big: number) => {
   const c = h.shut.cells,
@@ -962,7 +1244,8 @@ export const warning = (g: G, h: R.Hole, big: number) => {
   g.scale(big, big);
   poly(g, [0, -19, 19, 13, -19, 13]);
   done(g, C.gold, 3);
-  if (h.shut.what === "ducks") duck(g, -2, 11, 0.8, 0);
+  if (h.shut.what === "tide") wave(g, 0, 5, 1, "#1f6fb0");
+  else if (h.shut.what === "ducks") duck(g, -2, 11, 0.8, 0);
   else if (h.shut.what === "train") {
     box(g, -7, -5, 14, 13, 3);
     done(g, "#3aa79f", 2);

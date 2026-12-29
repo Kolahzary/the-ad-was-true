@@ -26,7 +26,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/keep-them-warm.jpg" width="150" alt=""> | [Keep them warm](games/keep-them-warm) | A family, a cold house full of holes and not enough of anything. Everything has more than one use, 30 nights |
 | <img src="site/pictures/the-last-train.jpg" width="150" alt=""> | [The last train](games/the-last-train) | A train cut open like a doll's house, a horde behind it and too few hands. Who does what until the sea? 24 journeys, and from the thirteenth on it goes back for those who wait by the line |
 | <img src="site/pictures/spell-your-way-out.jpg" width="150" alt=""> | [Spell your way out](games/spell-your-way-out) | Swipe letters into a word, and that is what he uses. The wrong words are the best ones. 25 scenes |
-| <img src="site/pictures/the-bus-that-grows.jpg" width="150" alt=""> | [The bus that grows](games/the-bus-that-grows) | Three seats, a town full of people, and every fare makes the bus longer. Who comes first? 20 days |
+| <img src="site/pictures/the-bus-that-grows.jpg" width="150" alt=""> | [The bus that grows](games/the-bus-that-grows) | Three seats, a town full of people, and every fare makes the bus longer. Who comes first? 32 days, and on the last twelve people have plans of their own, the sea takes the road away, and not every bus fits through every gate |
 | <img src="site/pictures/one-week-at-the-court.jpg" width="150" alt=""> | [One week at the court](games/one-week-at-the-court) | What do you wear, what do you say, how deep do you bow? Somebody always knows. One week, nine ends |
 | <img src="site/pictures/slide-the-glass.jpg" width="150" alt=""> | [Slide the glass](games/slide-the-glass) | Push a glass down the bar. Two equal ones that touch become a better drink. 30 bars, and one evening that never ends |
 | <img src="site/pictures/the-winter-clearing.jpg" width="150" alt=""> | [The winter clearing](games/the-winter-clearing) | Chop, carry, sell, and push the forest back until there is a village. Mind the bears at night. Ten maps, and on the later ones not everything is worth its price |
@@ -259,8 +259,9 @@ Bugs and ideas for later are in the issues.
 - **Spell your way out:** plays every word that the letters of a scene can make, in every state the scene can be in: no word may
   break anything or lose him the way out, the thought in the bubble must always lead on, and every way out is known.
   `node test.mjs table` in its folder prints all words.
-- **The bus that grows:** simulated drivers steer through all 20 days with a loose hand. One who thinks ahead brings everybody
+- **The bus that grows:** simulated drivers steer through all 32 days with a loose hand. One who thinks ahead brings everybody
   home before dark, one who always takes the nearest person must fail on the later days, and nobody may get stuck.
+  On the last twelve days filling the bus first, one ride after the other and driving anywhere must fail as well.
 - **One week at the court:** walks through every way a week can go. Each end can be reached, every choice that matters has a
   clue before it, and whoever chooses blindly nearly never gets to the chair next to the throne.
 - **Slide the glass:** simulated players with a slightly shaky hand play every bar. One who thinks about the next push serves
