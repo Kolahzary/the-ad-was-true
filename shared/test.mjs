@@ -253,6 +253,127 @@ for (const [src, want] of [
   ok(failed && full.army === '{"lv":2}', "a full storage loses what was there", JSON.stringify(full));
 }
 
+/* ---------- played in two places ---------- */
+{
+  const { both, collect, weave } = await import("./progress.js"),
+    is = (key, a, b, want) => {
+      const got = JSON.parse(both({ [key]: JSON.stringify(a) }, { [key]: JSON.stringify(b) })[key]);
+      for (const [k, v] of Object.entries(want))
+        ok(
+          JSON.stringify(got[k]) === JSON.stringify(v),
+          key,
+          k,
+          "is",
+          JSON.stringify(got[k]),
+          "not",
+          JSON.stringify(v),
+        );
+      ok(Object.keys(collect({ [key]: JSON.stringify(got) })).length === 1, key, "can't be read any more", got);
+    },
+    today = (day, row, more) => ({ done: {}, today: { day, row, ...more } });
+  /* every game: the best of a save and itself is itself, and a new player's empty save takes nothing away */
+  const all = collect(
+    Object.fromEntries(
+      Object.entries(JSON.parse(read("shared/saves.json")).saves).map(([k, v]) => [
+        k,
+        typeof v === "string" ? v : JSON.stringify(v),
+      ]),
+    ),
+  );
+  ok(JSON.stringify(both(all, all)) === JSON.stringify(all), "the best of twice the same is different");
+  for (const [k, v] of Object.entries(all)) {
+    const save = JSON.parse(v);
+    if (!save.done) continue;
+    for (const [a, b] of [
+      [v, '{"done":{}}'],
+      ['{"done":{}}', v],
+    ]) {
+      const got = JSON.parse(both({ [k]: a }, { [k]: b })[k]);
+      for (const part of Object.keys(save))
+        ok(JSON.stringify(got[part]) === JSON.stringify(save[part]), k, "lost", part, got[part]);
+    }
+  }
+  is("savedog", { done: { a: 3, b: 1 } }, { done: { b: 2, c: 1 } }, { done: { b: 2, c: 1, a: 3 } });
+  is(
+    "savedog",
+    { done: {}, day: { n: 3, stars: 1, run: 1 } },
+    { done: {}, day: { n: 4, stars: 1, run: 1 } },
+    { day: { n: 4, stars: 1, run: 1 } },
+  );
+  is(
+    "army",
+    { lv: 6, perks: { squad: 2 }, best: 5 },
+    { lv: 4, perks: { medic: 9 }, best: 8 },
+    { lv: 6, perks: { squad: 2 }, best: 8 },
+  );
+  is("holdpath", { stars: { snow: 1 }, map: 1 }, { stars: { snow: 3 }, map: 0 }, { stars: { snow: 3 }, map: 1 });
+  is(
+    "numtower",
+    { done: {}, day: "2026-12-20", dayStars: 3 },
+    { done: {}, day: "2026-12-21", dayStars: 1 },
+    { day: "2026-12-21", dayStars: 1 },
+  );
+  /* more coins and slices, but less time */
+  is("hotel", { done: {}, best: { mon: 20 } }, { done: {}, best: { mon: 30 } }, { best: { mon: 30 } });
+  is("bar", { done: {}, best: 12 }, { done: {}, best: 9 }, { best: 12 });
+  is(
+    "glade",
+    { done: {}, best: { a: 301, b: 90 } },
+    { done: {}, best: { a: 200, b: 99 } },
+    { best: { a: 200, b: 90 } },
+  );
+  is("digger", { done: {}, best: { a: 58 } }, { done: {}, best: { a: 70 } }, { best: { a: 58 } });
+  is(
+    "fins",
+    { done: {}, best: { a: { n: 90, run: [1] } } },
+    { done: {}, best: { a: { n: 80, run: [2] } } },
+    { best: { a: { n: 80, run: [2] } } },
+  );
+  /* what was bought never costs more than what the nights brought */
+  is(
+    "hotel",
+    { done: {}, best: {}, builds: ["sofa"], know: ["a"] },
+    { done: {}, best: {}, builds: ["lamp", "bath"], know: ["b"] },
+    { builds: ["lamp", "bath"], know: ["a", "b"] },
+  );
+  is("cakes", today(9, 2, { used: 3 }), today(8, 7, { used: 1 }), { today: { day: 9, row: 2, used: 3 } });
+  is("court", { done: {}, week: null }, { done: {}, week: { seed: 7, did: ["+"] } }, { week: { seed: 7, did: ["+"] } });
+  is("news", { note: 1, games: ["a"] }, { note: 3, games: ["b"] }, { note: 3, games: ["a", "b"] });
+  ok(both({ picnicBest: "7" }, { picnicBest: "9" }).picnicBest === "9", "fewer slices");
+  ok(both({ lastGame: '{"game":"a"}' }, { lastGame: '{"game":"b"}' }).lastGame === '{"game":"a"}', "another last game");
+  const wave = (n) => all.picnicRun.replace('"wave":5', `"wave":${n}`);
+  for (const [a, b] of [
+    [3, 8],
+    [8, 3],
+  ])
+    ok(both({ picnicRun: wave(a) }, { picnicRun: wave(b) }).picnicRun === wave(8), "the shorter picnic");
+  /* a game nobody here knows yet */
+  is("tomorrow", { done: { a: 1 }, x: 1 }, { done: { a: 2 }, y: 2 }, { done: { a: 2 }, x: 1, y: 2 });
+
+  is(
+    "tomorrow",
+    { done: 3, known: 1, best: "x" },
+    { done: { a: 2 }, known: ["b"], best: 4 },
+    { done: 3, known: 1, best: "x" },
+  );
+
+  /* since the last time both had the same: changed or deleted on one side only */
+  const lv = (n) => `{"lv":${n},"perks":{}}`,
+    w = (...a) => JSON.stringify(weave(...a));
+  ok(
+    w({ army: lv(9) }, { army: lv(1) }, { army: lv(9) }) === `${JSON.stringify({ army: lv(1) })}`,
+    "starting over does not last",
+  );
+  ok(w({ army: lv(1) }, { army: lv(1) }, { army: lv(2) }) === JSON.stringify({ army: lv(2) }), "news from there");
+  ok(w({ picnicRun: wave(5) }, {}, { picnicRun: wave(5) }) === "{}", "a picnic that is over comes back");
+  ok(w({ picnicRun: wave(5) }, { picnicRun: wave(5) }, {}) === "{}", "a picnic that ended there goes on here");
+  ok(
+    w({}, { army: lv(2) }, { army: lv(3) }).includes('\\"lv\\":3'),
+    "both new",
+    w({}, { army: lv(2) }, { army: lv(3) }),
+  );
+}
+
 /* ---------- carry on with the game played last ---------- */
 for (const g of GAMES) ok(all(g).includes("between.played("), g, "does not say that a level starts");
 {

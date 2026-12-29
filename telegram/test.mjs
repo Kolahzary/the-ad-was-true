@@ -5,6 +5,8 @@ import { createContext, runInContext } from "node:vm";
 import { tiles } from "../tools/lib.mjs";
 import { setup } from "./setup.mjs";
 import worker, { rows, secretOf } from "./worker.ts";
+import { cloud } from "../shared/cloud.js";
+import { pack } from "../shared/progress.js";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 let bad = 0;
@@ -304,6 +306,183 @@ for (const [what, o] of [
   const link = (g) => open("", { hash: HASH, proxy: true, search: `?tgWebAppStartParam=${g}` });
   check(link("pull-the-pin").sent.join() === "goes to pull-the-pin", "the link opens", link("pull-the-pin").sent);
   for (const g of ["nowhere", "", "https://example.com", "../x"]) check(!has(link(g), "goes"), "the link", g, "goes");
+  check(link("progress").sent.join() === `goes ${SITE}settings.html#code`, "with a code to", link("progress").sent);
+}
+
+/* ---------- saved in the player's Telegram account ---------- */
+{
+  /** Telegram's side, with its limits. say: what it answers instead, to try what goes wrong. */
+  const account = () => {
+    const kept = new Map(),
+      t = { kept, asked: 0, wrote: 0, say: () => undefined };
+    t.does = (method, p) => {
+      t.asked++;
+      const other = t.say(method, p);
+      if (other) return other;
+      if (method === "getStorageValues")
+        return { result: Object.fromEntries(p.keys.map((k) => [k, kept.get(k) ?? ""])) };
+      if (method === "getStorageKeys") return { result: [...kept.keys()] };
+      if (method === "deleteStorageValues") p.keys.forEach((k) => kept.delete(k));
+      else if (method === "saveStorageValue") {
+        if (!/^[\w-]{1,128}$/.test(p.key)) return { error: "KEY_INVALID" };
+        if (p.value.length > 4096) return { error: "VALUE_INVALID" };
+        (t.wrote++, kept.set(p.key, p.value));
+      } else return { error: "METHOD_INVALID" };
+      return { result: true };
+    };
+    return t;
+  };
+  const phone = (t, saves = {}, free = () => true) => {
+    const store = Object.defineProperties(
+        { ...saves },
+        {
+          setItem: { value: (k, v) => (store[k] = `${v}`) },
+          removeItem: { value: (k) => delete store[k] },
+        },
+      ),
+      c = cloud(
+        (type, { req_id, method, params }) => {
+          check(type === "web_app_invoke_custom_method", "sends", type);
+          const a = t.does(method, params);
+          if (a !== "nothing") setTimeout(() => c.heard({ req_id, ...a }));
+        },
+        store,
+        free,
+        50,
+      );
+    return {
+      store,
+      ...c,
+      fails: () =>
+        c.sync().then(
+          () => false,
+          () => true,
+        ),
+    };
+  };
+  const dog = (done) => JSON.stringify({ done, seen: true }),
+    stars = (p) => JSON.stringify(JSON.parse(p.store.savedog ?? "{}").done);
+  {
+    const t = account(),
+      a = phone(t, { savedog: dog({ x: 2 }), mute: "1" });
+    check(a.behind() && (await a.sync()) === false && !a.behind(), "the first time");
+    check(!JSON.stringify([...t.kept]).includes("mute") && t.kept.size === 2, "keeps", [...t.kept.keys()]);
+    const wrote = t.wrote;
+    check((await a.sync()) === false && t.wrote === wrote, "writes the same again");
+    /* a new phone */
+    const b = phone(t, { mute: "0" });
+    check((await b.sync()) === true && stars(b) === '{"x":2}' && b.store.mute === "0", "a new phone has", b.store);
+    /* one after the other, and then both without the other knowing */
+    b.store.savedog = dog({ x: 3 });
+    await b.sync();
+    check((await a.sync()) === true && stars(a) === '{"x":3}', "the first phone has", stars(a));
+    a.store.savedog = dog({ x: 3, y: 1 });
+    b.store.savedog = dog({ x: 3, z: 2 });
+    b.store.army = '{"lv":4}';
+    await a.sync();
+    await b.sync();
+    await a.sync();
+    for (const p of [a, b])
+      check(Object.keys(JSON.parse(p.store.savedog).done).sort().join() === "x,y,z" && p.store.army, "lost", p.store);
+    check(t.kept.size === 2, "leaves old parts behind", [...t.kept.keys()]);
+    /* starting over in Army and gates is meant */
+    a.store.army = '{"lv":1}';
+    await a.sync();
+    await b.sync();
+    check(b.store.army === '{"lv":1}', "starting over does not last", b.store.army);
+    /* asked while it is busy: once more afterwards, for what was won in between, and not once for everybody who asked */
+    const before = t.asked,
+      first = a.sync();
+    a.store.savedog = dog({ w: 3 });
+    await Promise.all([first, a.sync(), a.sync(), a.sync()]);
+    check(!a.behind() && t.asked - before <= 10, "busy, and then", a.behind(), t.asked - before);
+    await b.sync();
+    check(stars(b) === '{"w":3}', "won while it was busy", stars(b));
+  }
+  {
+    /* a player with far more than fits in one part */
+    const t = account(),
+      long = Object.fromEntries(
+        Array.from({ length: 900 }, (_, i) => [
+          `l${i}`,
+          { n: (i * 7919) % 9973, run: [i, (i * 31) % 997, (i * 17) % 1009] },
+        ]),
+      ),
+      a = phone(t, { fins: JSON.stringify({ done: {}, best: long }) }),
+      b = phone(t);
+    await a.sync();
+    check(t.kept.size > 2, "it was meant to be long");
+    await b.sync();
+    check(b.store.fins === a.store.fins, "a long save comes back different");
+    /* and back to a short one */
+    a.store.fins = '{"done":{"a1":3}}';
+    await a.sync();
+    check(t.kept.size === 2, "leaves parts of the long one", t.kept.size);
+  }
+  /* a game is running: what is new must wait, or the game writes over it. The account stays as it is too */
+  {
+    const t = account();
+    await phone(t, { savedog: dog({ x: 3 }) }).sync();
+    let free = false;
+    const p = phone(t, { savedog: dog({ y: 1 }) }, () => free),
+      wrote = t.wrote;
+    check((await p.sync()) === false && stars(p) === '{"y":1}' && t.wrote === wrote, "changes a running game");
+    free = true;
+    check((await p.sync()) === true && stars(p) === '{"x":3,"y":1}', "and later", stars(p));
+  }
+  /* whatever Telegram does, nothing here is lost */
+  for (const [what, say] of [
+    ["an old Telegram", () => "nothing"],
+    ["no internet", () => ({ error: "NETWORK" })],
+    ["full", (m) => m === "saveStorageValue" && { error: "QUOTA" }],
+    ["full at the end", (m, p) => m === "saveStorageValue" && p.key === "save" && { error: "QUOTA" }],
+    ["strange", () => ({ result: null })],
+  ]) {
+    const t = account();
+    await phone(t, { savedog: dog({ x: 3 }) }).sync();
+    const kept = t.kept.get("save");
+    t.say = say;
+    const p = phone(t, { savedog: dog({ y: 1 }) });
+    await p.fails();
+    check(JSON.parse(p.store.savedog).done.y === 1, what, "loses what was here", stars(p));
+    check(t.kept.get("save") === kept, what, "breaks what was there");
+    t.say = () => undefined;
+    await p.sync();
+    check(stars(p) === '{"x":3,"y":1}' && !p.behind(), what, "and afterwards", stars(p));
+  }
+  /* a part is gone, or somebody emptied it: this device still has everything */
+  for (const gone of ["part", "all"]) {
+    const t = account(),
+      p = phone(t, { savedog: dog({ x: 3 }) });
+    await p.sync();
+    for (const k of [...t.kept.keys()]) if (gone === "all" || k !== "save") t.kept.delete(k);
+    check((await p.sync()) === false && stars(p) === '{"x":3}', gone, "gone, and here too", stars(p));
+    const b = phone(t);
+    await b.sync();
+    check(stars(b) === '{"x":3}', gone, "gone, and not written again", stars(b));
+  }
+  /* written by a newer version of the games: left alone */
+  for (const code of [
+    (await pack({ savedog: dog({ x: 3 }) })).replace("ADTRUE1", "ADTRUE2"),
+    await pack({ army: '{"lv":"new"}' }),
+  ]) {
+    const t = account(),
+      p = phone(t, { savedog: dog({ y: 1 }) });
+    t.kept.set("save", '{"id":"zz","n":1}').set("zz-0", code);
+    check(
+      (await p.fails()) && t.kept.get("zz-0") === code && stars(p) === '{"y":1}' && !t.wrote,
+      "touches a newer save",
+    );
+  }
+  /* parts without an end from a window closed long ago, but not those that are just being written */
+  {
+    const t = account(),
+      old = `${(Date.now() - 2 * 864e5).toString(36)}_x-0`,
+      now = `${Date.now().toString(36)}_x-0`;
+    t.kept.set(old, "x").set(now, "x");
+    await phone(t, { savedog: dog({ x: 1 }) }).sync();
+    check(!t.kept.has(old) && t.kept.has(now), "old parts", [...t.kept.keys()]);
+  }
 }
 
 console.log(

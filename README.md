@@ -118,7 +118,9 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
   does not answer, so nobody can get stuck on an old version. To take it away again, publish a `sw.js` that deletes the cache and
   unregisters itself; only deleting the file leaves it in people's browsers.
 - **Moving progress:** Settings turns everything saved into a code, and back (`shared/progress.js`). A new game's save has to be
-  described there under `SHAPES`: what a code brings is checked before a game sees it. Android's own backup is on for the app
+  described there under `SHAPES`: what a code brings is checked before a game sees it. Whoever played in two places keeps the better
+  result for every level (`better` there). By itself, `best` counts as better when it is higher; if it is a time, add the game to `LESS`.
+  Inside Telegram everything saved is also kept in the player's Telegram account (`shared/cloud.js`). Android's own backup is on for the app
   too, but nobody has tried to restore from it yet.
 - **Camera cutout:** keep buttons below `env(safe-area-inset-top)`.
 - **Signing:** `pnpm app` uses the local Android test key, fine for trying it out. Releases use another key, see below. An app

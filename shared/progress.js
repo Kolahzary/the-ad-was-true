@@ -177,6 +177,68 @@ export const replace = (store, saves) => {
   return before;
 };
 
+/* somebody played in two places. Results count per level, the higher one; in these it is a time or a number of trips, the lower one */
+const LESS = ["glade", "digger", "fins"],
+  later = (a, b, ...by) => {
+    for (const k of by) if ((a[k] ?? 0) !== (b[k] ?? 0)) return (a[k] ?? 0) > (b[k] ?? 0) ? a : b;
+    return a;
+  },
+  every = (a, b, pick) =>
+    Object.fromEntries(
+      Object.keys({ ...b, ...a }).map((k) => [
+        k,
+        a[k] === undefined ? b[k] : b[k] === undefined ? a[k] : pick(a[k], b[k], k),
+      ]),
+    ),
+  more = (a, b) => (b > a ? b : a);
+const better = (key, a, b) => {
+  if (num(a) && num(b)) return more(a, b);
+  if (!plain(a) || !plain(b) || key === "lastGame") return a;
+  /* a level and what was bought on the way there belong together */
+  if (key === "army") return { ...later(a, b, "lv"), best: Math.max(a.best ?? 0, b.best ?? 0) };
+  if (key === "picnicRun") return later(a, b, "wave");
+  const out = every(a, b, (x, y) => x ?? y);
+  for (const k of Object.keys(out)) {
+    const x = a[k],
+      y = b[k];
+    /* a newer game may mean something else by the same name */
+    if (x == null || y == null || plain(x) !== plain(y) || Array.isArray(x) !== Array.isArray(y)) continue;
+    if (["done", "stars", "finds", "whole", "pearl"].includes(k) && plain(x)) out[k] = every(x, y, more);
+    else if (k === "best" && plain(x))
+      out[k] = every(x, y, (p, q) =>
+        (q.n ?? q) < (p.n ?? p) === LESS.includes(key) && (q.n ?? q) !== (p.n ?? p) ? q : p,
+      );
+    else if (["best", "night", "long", "note"].includes(k)) out[k] = more(x, y);
+    else if (["known", "know", "games"].includes(k) && Array.isArray(x)) out[k] = [...new Set([...x, ...y])];
+    /* paid with what the hotel earned: both lists together could cost more than that */
+    else if (k === "builds") out[k] = y.length > x.length ? y : x;
+    else if (k === "runs") out[k] = every(x, y, (p, q) => later(p, q, "wave"));
+    else if (["tries", "as", "left"].includes(k)) out[k] = { ...y, ...x };
+    else if (k === "today") out[k] = later(x, y, "day", "row", "stars");
+    else if (k === "strange" || (k === "day" && plain(x) && "n" in x)) out[k] = later(x, y, "n", "run", "stars");
+    else if (k === "seen") out[k] = x || y;
+  }
+  /* Number tower: a day and its stars */
+  if (typeof a.dayStars === "number" && typeof b.dayStars === "number") {
+    const { day, dayStars } = a.day === b.day ? later(a, b, "dayStars") : later(a, b, "day");
+    Object.assign(out, { day, dayStars });
+  }
+  return out;
+};
+/** The best of both. Where neither is better, what is in mine. */
+export const both = (mine, other) =>
+  every(mine, other, (a, b, k) => (a === b ? a : JSON.stringify(better(k, JSON.parse(a), JSON.parse(b)))));
+/** Two devices that had the same once: what only one of them changed or deleted since is taken from that one. */
+export const weave = (once, mine, other) => {
+  const out = {};
+  for (const k of Object.keys({ ...other, ...mine })) {
+    const v =
+      mine[k] === once[k] ? other[k] : other[k] === once[k] ? mine[k] : both({ [k]: mine[k] }, { [k]: other[k] })[k];
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+};
+
 /** In a few words. */
 export const describe = (saves) => {
   const read = (k) => JSON.parse(saves[k] ?? "null"),

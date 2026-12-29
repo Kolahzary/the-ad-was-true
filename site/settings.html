@@ -206,6 +206,20 @@
         gap: 10px;
         margin-top: 14px;
       }
+      #ask #both {
+        min-height: 56px;
+        margin-top: 14px;
+      }
+      #tg .do {
+        display: grid;
+        place-items: center;
+        text-decoration: none;
+      }
+      #tg small {
+        display: block;
+        margin-top: 8px;
+        text-align: center;
+      }
       #ask .do {
         flex: 1;
         border: 4px solid var(--ink);
@@ -248,12 +262,18 @@
         <div class="box" id="list"></div>
       </div>
       <h2>Move your progress</h2>
-      <p>
+      <p id="where">
         Your stars and levels stay on this device. To take them to another phone, or from the website to the app, copy
         them here as a code and load the code there.
       </p>
       <button class="do" id="copy">Copy my progress</button>
       <textarea id="mine" class="part" aria-label="Your code" readonly hidden></textarea>
+      <div id="tg" class="part">
+        <a class="do quiet" href="https://t.me/theadwastruebot?startapp=progress" target="_blank" rel="noopener"
+          >Play in Telegram</a
+        >
+        <small>Copies your progress and opens the games in Telegram. Paste it there.</small>
+      </div>
       <div class="part">
         <textarea
           id="code"
@@ -276,6 +296,7 @@
       >
         <b id="askT"></b>
         <span id="askD"></span>
+        <button class="do" id="both">Keep the best of both</button>
         <div class="two"><button class="do quiet" id="no">Cancel</button><button class="do" id="yes"></button></div>
       </div>
       <button class="do quiet part" id="undo" hidden>Undo loading</button>
@@ -399,10 +420,12 @@
         tell("");
         const here = describe(collect(localStorage)),
           some = here !== "nothing yet";
-        $("askT").textContent = some ? "Replace the progress on this device?" : "Load this progress?";
+        $("askT").textContent = some ? "There is progress on this device too" : "Load this progress?";
         $("askD").textContent =
           `In the code${found.at ? ` (${day(found.at)})` : ""}: ${describe(found.saves)}.` +
-          (some ? `\nOn this device: ${here}.\nWhat is on this device will be gone.` : "");
+          (some ? `\nOn this device: ${here}.\nReplace deletes what is on this device.` : "");
+        $("both").hidden = !some;
+        $("yes").classList.toggle("quiet", some);
         $("yes").textContent = some ? "Replace" : "Load";
         $("ask").hidden = false;
         $("ask").scrollIntoView({ block: "center" });
@@ -412,9 +435,9 @@
         settle();
         tell("Nothing was changed.");
       };
-      $("yes").onclick = () => {
+      const load = (saves) => {
         try {
-          before = replace(localStorage, found.saves);
+          before = replace(localStorage, saves);
         } catch {
           settle();
           return tell("This device could not save it. Nothing was changed.");
@@ -423,12 +446,45 @@
         $("code").value = "";
         $("undo").hidden = false;
         tell("Loaded. Every game knows it from now on.");
+        prepare();
       };
+      $("yes").onclick = () => load(found.saves);
+      $("both").onclick = () => load(both(collect(localStorage), found.saves));
       $("undo").onclick = () => {
         replace(localStorage, before);
         $("undo").hidden = true;
         tell("Your earlier progress is back.");
+        prepare();
       };
+      /* a browser copies only while it handles the tap, so the code has to be there before. Nothing to take along: just open it */
+      let ready = "";
+      const prepare = async () => {
+        const saves = collect(localStorage);
+        ready = window.CompressionStream && describe(saves) !== "nothing yet" ? await pack(saves) : "";
+      };
+      $("tg").hidden = !!between.telegram;
+      if (!between.telegram) prepare();
+      $("tg").querySelector("a").onclick = (e) => {
+        if (!ready) return;
+        const box = $("mine");
+        box.value = ready;
+        box.hidden = false;
+        box.select();
+        if (document.execCommand("copy")) return tell("Copied. Paste it in Telegram.");
+        /* the next tap opens it */
+        ready = "";
+        e.preventDefault();
+        tell("Copy the text in the box, then tap Play in Telegram again.");
+      };
+      if (between.telegram && location.hash === "#code") {
+        tell("Paste your progress in the box and load it.");
+        $("code").scrollIntoView({ block: "center" });
+      }
+      /* says so only once it has worked */
+      addEventListener("cloud", () => {
+        $("where").textContent =
+          "Your stars and levels are saved in your Telegram account, and are there on your other devices too. To take them to the website or the app, or from there to here, use a code.";
+      });
       /* only the app has versions to choose from */
       if (location.host === "appassets.androidplatform.net") {
         $("versions").hidden = false;

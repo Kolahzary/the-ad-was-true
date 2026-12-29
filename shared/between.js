@@ -167,6 +167,7 @@ addEventListener("click", (e) => {
       }
     };
   if (mine && inside()) {
+    between.telegram = true;
     const send = (eventType, eventData = "") => {
         if (window.TelegramWebviewProxy) TelegramWebviewProxy.postEvent(eventType, JSON.stringify(eventData));
         else window.parent.postMessage(JSON.stringify({ eventType, eventData }), "*");
@@ -177,7 +178,9 @@ addEventListener("click", (e) => {
       /* t.me/<bot>?startapp=pull-the-pin opens the start page and says which game was meant */
       meant = start && new URLSearchParams(location.search).get("tgWebAppStartParam"),
       tile =
-        meant && [...document.querySelectorAll("a.game")].find((a) => a.getAttribute("href") === `${meant}/index.html`);
+        meant && [...document.querySelectorAll("a.game")].find((a) => a.getAttribute("href") === `${meant}/index.html`),
+      /* ?startapp=progress comes from the settings page of the website or the app, with a code to paste */
+      to = meant === "progress" ? new URL("settings.html#code", root).href : tile?.href;
     const hello = () => {
       send("web_app_ready");
       send("web_app_expand");
@@ -202,6 +205,23 @@ addEventListener("click", (e) => {
         }
         dispatchEvent(new Event("resize"));
       };
+    /* what is saved here is also kept in the player's Telegram account, see cloud.js. A game reads its save once, when it opens:
+       later than that, news from another device has to wait until the next page */
+    let saving = null,
+      touched = false,
+      failed = 0;
+    const game = here.includes("/"),
+      keepUp = () =>
+        saving
+          ?.sync()
+          .then((changed) => {
+            failed = 0;
+            if (changed && game) location.reload();
+            else if (changed && start) dispatchEvent(new Event("pageshow"));
+            dispatchEvent(new Event("cloud"));
+          })
+          /* an old Telegram, no internet, or a save from a newer version: it stays on this device as before */
+          .catch(() => failed++);
     const receiveEvent = (type, data) => {
       if (type === "back_button_pressed") {
         /* as the app does it: the game first, then the start page */
@@ -211,7 +231,10 @@ addEventListener("click", (e) => {
         if (data?.is_visible) delete document.hidden;
         else Object.defineProperty(document, "hidden", { configurable: true, value: true });
         document.dispatchEvent(new Event("visibilitychange"));
-      } else if (type in covered && JSON.stringify(covered[type]) !== JSON.stringify(data)) {
+        /* the window may be closed next */
+        if (!data?.is_visible) keepUp();
+      } else if (type === "custom_method_invoked") saving?.heard(data);
+      else if (type in covered && JSON.stringify(covered[type]) !== JSON.stringify(data)) {
         covered[type] = data;
         room();
       }
@@ -235,8 +258,20 @@ addEventListener("click", (e) => {
       e.preventDefault();
       send("web_app_open_link", { url: a.href });
     });
-    if (tile) location.replace(tile.href);
-    else hello();
+    if (to) location.replace(to);
+    else {
+      hello();
+      addEventListener("pointerdown", () => (touched = true), { capture: true, once: true });
+      import(new URL("cloud.js", mine).href)
+        .then(({ cloud }) => {
+          saving = cloud(send, localStorage, () => !game || !touched);
+          keepUp();
+          setInterval(() => {
+            if (failed < 5 && saving.behind()) keepUp();
+          }, 10000);
+        })
+        .catch(() => {});
+    }
     addEventListener("pageshow", (e) => {
       if (e.persisted) hello();
     });

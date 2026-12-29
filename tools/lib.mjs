@@ -87,7 +87,7 @@ export const game = async (name, licences = "") => {
   put(name, page);
 };
 
-/** Empties dist and fills dist/lib: Three.js, shared/between.js, the fonts and all licence texts. */
+/** Empties dist and fills dist/lib: Three.js, what the pages share, the fonts and all licence texts. */
 export const lib = () => {
   const L = join(DIST, "lib");
   rmSync(DIST, { recursive: true, force: true });
@@ -95,7 +95,8 @@ export const lib = () => {
   if (JSON.parse(readFileSync(pkg("three", "package.json"))).version !== "0.160.0")
     throw new Error("the games need Three.js 0.160.0, later versions have no three.min.js");
   cpSync(pkg("three", "build/three.min.js"), join(L, "three.min.js"));
-  cpSync(join(ROOT, "shared/between.js"), join(L, "between.js"));
+  /* the last two only for Telegram, between.js asks for them there */
+  for (const f of ["between.js", "cloud.js", "progress.js"]) cpSync(join(ROOT, "shared", f), join(L, f));
   let css = "";
   for (const [family, [id, ...weights]] of Object.entries(FONTS))
     for (const w of weights) {

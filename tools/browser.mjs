@@ -289,11 +289,37 @@ const move = async (page, check, look) => {
   check((await now()) === before, "the code brought back", await now(), "not", before, await says());
   await page.click("#undo");
   check((await now()) === little, "undo gave", await now());
+  /* the best of both: the code has more in army, and now this device has more in another game */
   await page.evaluate((c) => {
+    localStorage.gears = '{"done":{"wind":1,"hill":3}}';
     document.getElementById("code").value = c;
   }, code);
   await page.click("#load");
+  await page.click("#both");
+  const got = await page.evaluate(() => [JSON.parse(localStorage.army).lv, JSON.parse(localStorage.gears).done]);
+  check(got[0] === 6 && got[1].wind === 3 && got[1].hill === 3, "the best of both is", JSON.stringify(got));
+  await page.click("#load");
+  await page.waitForFunction(() => document.getElementById("say").textContent.includes("Paste"));
+  await page.fill("#code", code);
+  await page.click("#load");
   await page.click("#yes");
+  check((await now()) === before, "replaced by", await now());
+  /* on to Telegram: one tap copies and opens it. Telegram itself is not asked here */
+  await page.evaluate(() => {
+    window.went = [];
+    addEventListener("click", (e) => {
+      const a = e.target.closest("#tg a");
+      if (a)
+        went.push([a.href, e.defaultPrevented, getSelection().toString() || document.getElementById("mine").value]);
+      if (a) e.preventDefault();
+    });
+  });
+  await page.click("#tg a");
+  const [[to, held, copied]] = await page.evaluate(() => went);
+  check(to === "https://t.me/theadwastruebot?startapp=progress" && !held, "Play in Telegram goes to", to, held);
+  check(copied === (await page.inputValue("#mine")) && copied.startsWith("ADTRUE1-"), "copied", copied.slice(0, 20));
+  check((await says()).startsWith("Copied"), "says", await says());
+  await look("to telegram");
 };
 
 /** Where the page sends tries, see tries/. Only there, and only what is written on the card. */
@@ -731,8 +757,33 @@ const badges = (game) => async (page, check, look) => {
 const inTelegram = async (page, check, look) => {
   await page.addInitScript(() => {
     window.sent = [];
-    window.TelegramWebviewProxy = { postEvent: (type, data) => sent.push([type, JSON.parse(data)]) };
+    window.TelegramWebviewProxy = {
+      postEvent: (type, data) => {
+        const d = JSON.parse(data);
+        sent.push([type, d]);
+        if (type === "web_app_invoke_custom_method")
+          account(d.method, d.params).then((result) =>
+            Telegram.WebView.receiveEvent("custom_method_invoked", { req_id: d.req_id, result }),
+          );
+      },
+    };
   });
+  /* the storage in the player's account. It outlives the phone */
+  const cloud = new Map();
+  await page.exposeFunction("account", (method, { keys, key, value }) => {
+    if (method === "getStorageValues") return Object.fromEntries(keys.map((k) => [k, cloud.get(k) ?? ""]));
+    if (method === "getStorageKeys") return [...cloud.keys()];
+    if (method === "deleteStorageValues") keys.forEach((k) => cloud.delete(k));
+    else cloud.set(key, value);
+    return true;
+  });
+  const until = async (what, f) => {
+    for (let i = 0; i < 60; i++) {
+      if (await f()) return;
+      await page.waitForTimeout(100);
+    }
+    check(false, what);
+  };
   const tell = (type, data = null) => page.evaluate(([t, d]) => Telegram.WebView.receiveEvent(t, d), [type, data]),
     told = (type) => page.evaluate((t) => sent.findLast(([type]) => type === t)?.[1], type),
     game = `${origin}${SITE}pull-the-pin/index.html`;
@@ -763,6 +814,35 @@ const inTelegram = async (page, check, look) => {
     !!(await told("web_app_open_link"))?.url && page.url().endsWith("credits.html"),
     "another website opens inside",
   );
+  /* saved in the account: won something, window made small, and a new phone has it */
+  await page.evaluate(() => {
+    localStorage.pullpin = '{"done":{"the-door":3},"seen":true}';
+  });
+  await tell("visibility_changed", { is_visible: false });
+  /* this device notes it only after the account has it */
+  await until("the account does not get it", () =>
+    page.evaluate(() => /the-door\W+3/.test(localStorage["cloud-once"])),
+  );
+  const newPhone = () => page.evaluate(() => localStorage.clear());
+  await newPhone();
+  await page.goto(home);
+  await until("a new phone knows nothing on the start page", async () =>
+    (await page.locator("#pin").textContent()).startsWith("3 of"),
+  );
+  await newPhone();
+  await page.goto(game);
+  await until("a new phone knows nothing in the game", () =>
+    page.evaluate(() => document.getElementById("total")?.textContent.startsWith("3 of")).catch(() => false),
+  );
+  /* with a code from the website */
+  await page.goto(`${origin}${SITE}?tgWebAppStartParam=progress#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
+  await page.waitForURL(/settings\.html#code$/);
+  await until("Settings does not say where it is saved", async () =>
+    (await page.locator("#where").textContent()).includes("Telegram account"),
+  );
+  check(!(await page.isVisible("#tg")), "offers to go to Telegram from there");
+  check((await page.locator("#say").textContent()).startsWith("Paste"), "does not say what to do with the code");
+  await look("settings");
 };
 
 /* ---------- all of it, a few at a time ---------- */

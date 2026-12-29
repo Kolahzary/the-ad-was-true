@@ -7,10 +7,13 @@ People open the games inside Telegram, from the bot. A small Cloudflare Worker a
   `https://t.me/<bot>?start=pull-the-pin` opens the bot, with a picture of that game and a button to play it.
 - The list comes from the website (`previews/games.json`, made by `tools/site.mjs`), so a new game is in the bot about 15 minutes after it is
   on the website, without a new `deploy`.
-- **It keeps nothing.** No table, no logs, no names. Telegram and Cloudflare see what they always see: who writes, and what.
+- **The Worker keeps nothing.** No table, no logs, no names. Telegram and Cloudflare see what they always see: who writes, and what.
 - Only Telegram can talk to the Worker: every call has to show a secret made from the bot's token.
-- How far somebody got stays on their device, as on the website. Telegram has its own storage: it doesn't know what was played in the
-  browser or the app. The settings page moves it over with a code.
+- How far somebody got is saved on their device, and also in their own Telegram account (`shared/cloud.js`), in the storage that Telegram gives
+  every bot for every player. So it is there on their other devices. We never see it. An old Telegram without this storage keeps it on the device only.
+- What was played in the browser or in the app comes over with a code: "Play in Telegram" in the settings there copies it and opens
+  `https://t.me/<bot>?startapp=progress`, which is the settings page with the box to paste it in. "Keep the best of both" takes the better result
+  for every level.
 
 What the pages do inside Telegram is at the end of `shared/between.js`: a drag in a game doesn't close the window, Telegram's Back button works like
 the phone's in our app, games pause when the window is made small, and links to other websites open in the browser. Everywhere else it does nothing.
@@ -71,6 +74,9 @@ Only a real phone shows these. Best on Android and on an iPhone:
 5. Sound: on after the first tap, gone when the window is made small, back when it is opened again.
 6. Win a level, close the window, close Telegram completely, open it again: are the stars still there? Look once more a week later.
 7. Open the link from step 5 in a chat with somebody. Does it go straight into the game?
+8. Open the bot on a second device with the same account, or in Telegram on a computer. After a moment, are the same stars there? Win something
+   there, close it, and look on the first one.
+9. On the website, in Settings, tap Play in Telegram. Does Telegram open its settings page, and does pasting the code work?
 
 ## Later
 
