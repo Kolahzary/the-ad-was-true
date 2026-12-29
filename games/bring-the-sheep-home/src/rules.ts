@@ -2,8 +2,9 @@
 export const W = 9,
   H = 12,
   FLOCK = 12;
-/** g: a gate. f: falls shut behind the first who goes through. w: a rotten fence, only for the ram. */
-export type Kind = "g" | "f" | "w";
+/** g: a gate. f: falls shut behind the first who goes through. w: a rotten fence, only for the ram.
+ * p, q: two gates on one rope, two of each: when one opens, the other falls shut. */
+export type Kind = "g" | "f" | "w" | "p" | "q";
 export interface Gate {
   x: number;
   y: number;
@@ -347,10 +348,23 @@ export const tick = (f: Field, s: State, note: (n: Note) => void = () => {}, fas
 };
 export const canTap = (f: Field, s: State, i: number) =>
   !s.caught && !s.home && f.gates[i].kind !== "w" && s.open[i] === 0;
+/** The gate at the other end of the rope, or -1. */
+export const partner = (f: Field, i: number) =>
+  f.gates[i].kind === "p" || f.gates[i].kind === "q"
+    ? f.gates.findIndex((g, k) => k !== i && g.kind === f.gates[i].kind)
+    : -1;
+/** Opens a gate, and says which one the rope has shut, or -1. */
+export const swing = (f: Field, s: State, i: number) => {
+  const k = partner(f, i),
+    was = k >= 0 && s.open[k] === 1;
+  s.open[i] = 1;
+  if (was) s.open[k] = 0;
+  return was ? k : -1;
+};
 /** Opens a gate and waits until nobody runs any more. */
 export const tap = (f: Field, s: State, i: number, fast?: number) => {
   const n = copy(s);
-  n.open[i] = 1;
+  swing(f, n, i);
   let k = 0;
   while (tick(f, n, undefined, fast)) if (++k > 6000) break;
   settle(f, n);
@@ -379,6 +393,7 @@ export interface Found {
   stuck: number;
 }
 export const solve = (f: Field, most = 4000, check = false, from = begin(f)): Found => {
+  if (f.gates.some((g) => g.kind === "p" || g.kind === "q")) return search(f, most, check, from);
   const seen = new Map<string, { win: number[] | null; luck: number }>();
   let close = false,
     stuck = 0;
@@ -410,4 +425,43 @@ export const solve = (f: Field, most = 4000, check = false, from = begin(f)): Fo
   };
   const r = go(from);
   return { best: r.win, luck: r.luck, states: seen.size, close, stuck };
+};
+/** With a rope one can come back to where one was, so here everything is looked at in the order of its distance. */
+const search = (f: Field, most: number, check: boolean, from: State): Found => {
+  const name = (s: State) => `${key(s)}|${s.hens.join()}|${s.bones.join()}`,
+    all = [{ s: from, by: -1, i: -1, to: [] as number[] }],
+    at = new Map([[name(from), 0]]);
+  let close = false,
+    home = -1;
+  for (let n = 0; n < all.length && all.length <= most; n++) {
+    const { s, to } = all[n];
+    if (s.home || s.caught) continue;
+    f.gates.forEach((_, i) => {
+      if (!canTap(f, s, i)) return;
+      const t = tap(f, s, i),
+        k = name(t);
+      if (check && f.foxes.length && !close && (name(tap(f, s, i, 9)) !== k || name(tap(f, s, i, 11)) !== k))
+        close = true;
+      let m = at.get(k);
+      if (m === undefined) {
+        at.set(k, (m = all.length));
+        all.push({ s: t, by: n, i, to: [] });
+        if (t.home && home < 0) home = m;
+      }
+      to.push(m);
+    });
+  }
+  let best: number[] | null = null;
+  if (home >= 0) for (best = []; all[home].by >= 0; home = all[home].by) best.unshift(all[home].i);
+  /* somebody who taps anything, three times as often as needed */
+  let luck: number[] = all.map((q) => (q.s.home ? 1 : 0));
+  for (let n = best ? best.length * 3 : 0; n > 0; n--)
+    luck = all.map((q, i) => (q.to.length ? q.to.reduce((a, m) => a + luck[m], 0) / q.to.length : luck[i]));
+  return {
+    best,
+    luck: luck[0],
+    states: all.length,
+    close,
+    stuck: all.filter((q) => !q.to.length && !q.s.home && !q.s.caught).length,
+  };
 };

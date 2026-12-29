@@ -1,6 +1,6 @@
 // The meadow from above, and everybody in it.
 import { C, box, curve, done, line, oval, poly, spot, type G } from "./brush.ts";
-import { BARN, beastAt, flockAt, H, W, type Beast, type Field, type Gate, type State } from "./rules.ts";
+import { BARN, beastAt, flockAt, H, partner, W, type Beast, type Field, type Gate, type State } from "./rules.ts";
 export const U = 40,
   BARNS = 62;
 /** Upright the barn is at the foot; on a wide screen the land lies on its side and the barn is on the right. */
@@ -209,6 +209,26 @@ const den = (g: G, x: number, y: number) => {
 
 /* ---------- gates ---------- */
 export const gatePoint = (q: Gate): [number, number] => P(q.x + (q.d ? 0.5 : 1), q.y + (q.d ? 1 : 0.5));
+/** The rope from one gate to the other. The ring on it slides to the gate that is open. */
+const rope = (g: G, a: Gate, b: Gate, to: number) => {
+  const [x, y] = gatePoint(a),
+    [u, v] = gatePoint(b),
+    sag = 10 + Math.hypot(u - x, v - y) * 0.07,
+    at = (k: number): [number, number] => [x + (u - x) * k, y - 9 + (v - y) * k + Math.sin(k * Math.PI) * sag],
+    l = Array.from({ length: 21 }, (_, i) => at(i / 20)).flat(),
+    c = a.kind === "p" ? ["#bfe0ff", "#1f5fa6"] : ["#ffd0e2", "#a02a5c"];
+  line(g, l, C.ink, 5.4);
+  line(g, l, c[0], 2.8);
+  for (let i = 1; i < 20; i++) {
+    const [p, q] = at(i / 20);
+    line(g, [p - 1.3, q + 1.3, p + 1.3, q - 1.3], c[1], 1.3);
+  }
+  const [p, q] = at(0.5 + to * 0.27);
+  oval(g, p, q, 5.6);
+  done(g, C.gold, 2.2);
+  oval(g, p, q, 2);
+  done(g, c[1], 0);
+};
 /** swing: 0 shut, 1 open. */
 export const gate = (g: G, q: Gate, open: number, swing: number, time: number, can: boolean, near: boolean) => {
   const [x, y] = gatePoint(q),
@@ -227,8 +247,8 @@ export const gate = (g: G, q: Gate, open: number, swing: number, time: number, c
       box(g, a - 3.5, b - 9, 7, 14, 2);
       done(g, c, 2);
     },
-    wood = q.kind === "f" ? "#d6def0" : q.kind === "w" ? "#a58f78" : "#f2a84a",
-    dark = q.kind === "f" ? "#8a94a8" : q.kind === "w" ? "#84705c" : "#b3642c",
+    wood = { g: "#f2a84a", f: "#d6def0", w: "#a58f78", p: "#4fa3ee", q: "#f06a9b" }[q.kind],
+    dark = { g: "#b3642c", f: "#8a94a8", w: "#84705c", p: "#1f5fa6", q: "#a02a5c" }[q.kind],
     s = q.kind === "w" ? 0 : swing;
   if (q.kind === "w") {
     /* a rotten fence, or what is left of it */
@@ -607,7 +627,9 @@ export const scene = (g: G, o: Scene, dt: number) => {
     l.push({ x: a, y: b, draw: () => (g.save(), g.translate(a, b), bone(g), g.restore()) });
   });
   f.gates.forEach((q, i) => {
-    const [a, b] = gatePoint(q);
+    const [a, b] = gatePoint(q),
+      k = partner(f, i);
+    if (k > i) rope(g, q, f.gates[k], o.swing[k] - o.swing[i]);
     l.push({
       x: a,
       y: b - (o.swing[i] > 0.5 ? 14 : 0),

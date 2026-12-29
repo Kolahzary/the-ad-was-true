@@ -102,11 +102,31 @@ const W = R.W,
   is(after(f, 1, 0).home, true, "and comes home behind the others");
 }
 
+{
+  /* two gates on one rope, one above and one below the herd */
+  const f = plain({
+      sheep: W * 5 + 4,
+      clover: [[W + 1, 2]],
+      gates: [
+        { x: 4, y: 3, d: 1, kind: "p" },
+        { x: 4, y: 7, d: 1, kind: "p" },
+      ],
+    }),
+    s = after(f, 0);
+  is([s.open, herd(s)], [[1, 0], W + 1], "a gate on a rope opens like any other");
+  const t = R.tap(f, s, 1);
+  is([t.open, t.home], [[0, 1], false], "when one opens, the other falls shut");
+  is(R.canTap(f, t, 0), true, "and can be opened again");
+  is(R.tap(f, t, 0).open, [1, 0], "as often as one likes");
+  is(R.solve(f).best, [1], "straight to the barn");
+  is(R.solve(f, 4000, false, s).best, null, "once up there, no way home");
+}
+
 /* ---------- the fields ---------- */
 const all = CHAPTERS.flatMap((c) => c.fields),
   luck = [];
-if (all.length !== 30 || new Set(all.map((x) => x.name)).size !== 30 || new Set(all.map((x) => x.id)).size !== 30)
-  no("thirty fields with thirty names");
+if (all.length !== 45 || new Set(all.map((x) => x.name)).size !== 45 || new Set(all.map((x) => x.id)).size !== 45)
+  no("forty-five fields with forty-five names");
 const look = (code, name, most) => {
   const f = unpack(code);
   if (pack(f) !== code) no(name, "is written in another way than it is read");
@@ -126,6 +146,40 @@ const look = (code, name, most) => {
   if (!t.home) no(name, "the way that was found doesn't lead home");
   return { f, q };
 };
+const roped = (f) => f.gates.some((g) => g.kind === "p" || g.kind === "q"),
+  /* what the first six chapters kept apart */
+  STRANGE = [
+    (f) => f.dogs.length > 0,
+    (f) => f.ram !== undefined,
+    (f) => f.gates.some((g) => g.kind === "f"),
+    (f) => f.black !== undefined,
+    (f) => f.hens.length > 0,
+  ],
+  /** How often somebody gets home who opens any gate, but none that gets somebody caught at once. */
+  careful = (f, taps) => {
+    const all = new Map(),
+      look = (s) => {
+        const k = `${R.key(s)}|${s.hens}|${s.bones}`;
+        let o = all.get(k);
+        if (!o) {
+          all.set(k, (o = { home: s.home, to: [], v: +s.home }));
+          if (!s.home)
+            f.gates.forEach((_, i) => {
+              if (!R.canTap(f, s, i)) return;
+              const t = R.tap(f, s, i);
+              if (!t.caught) o.to.push(look(t));
+            });
+        }
+        return o;
+      },
+      first = look(R.begin(f));
+    for (let n = 0; n < taps; n++) {
+      const l = [...all.values()],
+        v = l.map((o) => (o.to.length ? o.to.reduce((a, q) => a + q.v, 0) / o.to.length : o.v));
+      l.forEach((o, i) => (o.v = v[i]));
+    }
+    return first.v;
+  };
 CHAPTERS.forEach((c, n) =>
   c.fields.forEach((x) => {
     const r = look(x.code, x.name, 0.6);
@@ -140,9 +194,22 @@ CHAPTERS.forEach((c, n) =>
         f.ram !== undefined,
         f.gates.some((g) => g.kind === "f"),
         f.black !== undefined,
+        roped(f),
+        !roped(f) && STRANGE.filter((q) => q(f)).length > 1,
+        roped(f) && STRANGE.some((q) => q(f)),
       ][n]
     )
       no(x.name, "has nothing of what its chapter is about");
+    if (n > 5) {
+      /* the later ones: being careful for one gate is not enough, and no rope is there for show */
+      const c = careful(f, r.q.best.length * 3);
+      if (c > 0.5) no(x.name, "is won by whoever only never lets anybody be caught at once", c);
+      if (f.gates.length > 9) no(x.name, "has more gates than there are number keys");
+      for (const k of ["p", "q"]) {
+        const l = f.gates.filter((g) => g.kind === k).length;
+        if (l !== 0 && l !== 2) no(x.name, "has a rope with", l, "ends");
+      }
+    }
   }),
 );
 /* the field of the ad: two gates that go wrong at once */
@@ -159,7 +226,7 @@ DAYS.forEach((d, i) => {
   if (!q.best || q.best.length < 4 || q.luck > 0.3 || q.close) no("day", i, q.best?.length, q.luck, q.close);
 });
 console.log(
-  `30 fields work out; who taps without thinking gets home ${luck.join(" ")} times in a hundred; ${DAYS.length} fields of the day`,
+  `${all.length} fields work out; who taps without thinking gets home ${luck.join(" ")} times in a hundred; ${DAYS.length} fields of the day`,
 );
 if (bad) {
   console.error(`${bad} problems`);

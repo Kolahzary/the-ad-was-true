@@ -14,6 +14,8 @@ interface Save {
   today: { day: number; row: number };
 }
 const fields = CHAPTERS.flatMap((c) => c.fields),
+  /** So many there were at first. */
+  OLD = 30,
   adField: Ground = { id: "ad", name: "", code: AD };
 let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   now: Ground = fields[0],
@@ -108,7 +110,11 @@ const buttons = () => {
   ($("back") as HTMLButtonElement).disabled = !past.length || s.home;
   $("back").classList.toggle("on", !!s.caught || (!running && !s.home && stuck()));
 };
-const stuck = () => f.gates.every((_, i) => !R.canTap(f, s, i));
+const roped = (i: number) => R.partner(f, i) >= 0;
+/** Nothing left to open. Two gates on a rope can always be tapped: there it counts whether that still helps anybody. */
+const stuck = () =>
+  !f.gates.some((_, i) => !roped(i) && R.canTap(f, s, i)) &&
+  (!f.gates.some((_, i) => roped(i)) || (!s.caught && !R.solve(f, 9000, false, R.copy(s)).best));
 
 /* ---------- an evening ---------- */
 const set = (x: Ground) => {
@@ -147,10 +153,11 @@ const start = (id: string) => {
 const open = (i: number) => {
   if (!R.canTap(f, s, i)) return play("no");
   past.push(R.copy(s));
-  s.open[i] = 1;
+  const other = R.swing(f, s, i);
   running = true;
   hint = null;
   play("open");
+  if (other >= 0) play("shut");
   say("");
   buttons();
 };
@@ -193,6 +200,7 @@ const TOLD: Record<string, string> = {
   hens: "Three hens. A fox that comes in here doesn't come out so soon.",
   bone: "A bone. For the dog it is as good as a fox, if it is nearer.",
   f: "The grey gate falls shut behind the first who goes through. The herd counts as one.",
+  p: "Two gates on one rope: when one opens, the other falls shut. As often as you like.",
   w: "An old rotten fence. You can't open it, but the ram can.",
   held: "The dog watches the fox, and the fox behaves.",
   coop: "The fox is in the hen house, and the hens are very angry.",
@@ -233,7 +241,12 @@ const rested = () => {
       ][past.length % 2],
     );
   } else if (s.home) won();
-  else if (stuck()) say("All gates are open, and nobody runs any more. Take a few back?");
+  else if (stuck())
+    say(
+      f.gates.some((_, i) => roped(i))
+        ? "Only the rope is left, and it doesn't help anybody any more. Take a few back?"
+        : "All gates are open, and nobody runs any more. Take a few back?",
+    );
   else if (next >= 0) {
     const i = next;
     next = -1;
@@ -292,6 +305,7 @@ const pause = () => {
     ...(f.dogs.length ? [f.bones.length ? "dog" : "dogOnly"] : []),
     ...(f.ram === undefined ? [] : ["ram"]),
     ...(f.gates.some((q) => q.kind === "f") ? ["f"] : []),
+    ...(f.gates.some((_, i) => roped(i)) ? ["p"] : []),
   ];
   card(
     `<h2>${now.name}</h2><ul>${l.map((k) => `<li>${TOLD[k]}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">All fields</button><button data-all>All games</button></div>`,
@@ -309,6 +323,9 @@ const menu = () => {
     to = fields.find((x, i) => !save.done[x.id] && isOpen(i)) ?? fields.find((x) => save.done[x.id] !== 2) ?? fields[0],
     q = dayNow();
   $("total").innerHTML = `<b>${n}</b> of ${fields.length} fields`;
+  /* somebody who had finished the first thirty */
+  if (fields.slice(0, OLD).every((x) => save.done[x.id]) && n === OLD)
+    $("total").insertAdjacentHTML("afterbegin", `${fields.length - OLD} new fields are waiting!<br>`);
   $("go").textContent = !n ? "Play" : n === fields.length ? "Once more" : `Field ${fields.indexOf(to) + 1}`;
   $("go").onclick = () => start(to.id);
   $("day").textContent =
@@ -442,7 +459,8 @@ cv.addEventListener("click", (e) => {
     if (k === "sheep" || k === "black") play("baa");
     return;
   }
-  if (i >= 0) say(s.open[i] === 2 ? "This one has fallen shut, and stays shut." : "This one is open already.");
+  if (i >= 0 && s.open[i] === 1 && roped(i)) say("This one falls shut when you open the other one on its rope.");
+  else if (i >= 0) say(s.open[i] === 2 ? "This one has fallen shut, and stays shut." : "This one is open already.");
 });
 $("home").onclick = pause;
 $("hint").onclick = help;

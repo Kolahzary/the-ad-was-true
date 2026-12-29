@@ -183,6 +183,12 @@ export const judge = (f: Field, luck: number, long: number): Found | null => {
     same(without(f, { gates: f.gates.map((g) => (g.kind === "f" ? { ...g, kind: "g" } : g)) }))
   )
     return null;
+  for (const k of ["p", "q"])
+    if (
+      f.gates.some((g) => g.kind === k) &&
+      same(without(f, { gates: f.gates.map((g) => (g.kind === k ? { ...g, kind: "g" } : g)) }))
+    )
+      return null;
   /* the greenest patches may lie, but the grass has to matter somewhere */
   if (f.clover.length > 1 && same(without(f, { clover: f.clover.filter((q) => q[0] === f.black) }))) return null;
   return solve(f, 4000, true).close ? null : s;

@@ -1,4 +1,4 @@
-// The thirty fields and the ones of the day. Found with a search: in each of them everything matters.
+// The fields and the ones of the day. Found with a search: in each of them everything matters.
 export interface Ground {
   id: string;
   name: string;
@@ -135,6 +135,86 @@ export const CHAPTERS: { title: string; blurb: string; first: string; fields: Gr
         id: "f5",
         name: "Everybody Home",
         code: "006360926298032823652568087a789a0a9c.05g0ng11g1jg1ng1vF2dG2hG.2x0g.1016..0c...1m.1m3281",
+      },
+    ],
+  },
+  {
+    title: "One rope, two gates",
+    blurb: "When one gate opens, the other one on its rope falls shut. As often as you like.",
+    first: "Two gates on one rope: when one opens, the other falls shut. That can be a good thing.",
+    fields: [
+      { id: "g1", name: "The Blue Rope", code: "004440940456549c065c.0lg0sP0xP1vg2mg.2y12.22......0f1" },
+      { id: "g2", name: "Hens First", code: "00920229229525494599092c299c.0dG0gG16P1jg1lg20G25P.2w1k.1o.04.....0w1" },
+      { id: "g3", name: "There and Back", code: "0092023832953598083a389a0a9c.0eP0tg17G1yP2aG2gG.2x04.25.11.....0w1" },
+      {
+        id: "g4",
+        name: "Between Two Foxes",
+        code: "00920294043734595499073c399c.0bG0sG0uG0xP1bg1jG1tp.2t1o.0m1a..1c....041",
+      },
+      {
+        id: "g5",
+        name: "The Other Door",
+        code: "0063609703272367072c276c679c.0mG1ag1ep1jG1lG1pG2ap.2s0y.10.....0b.2g32c1",
+      },
+    ],
+  },
+  {
+    title: "Who shuts the gate?",
+    blurb: "Not only the sheep go through the gates that fall. Everybody meets everybody here.",
+    first: "A grey gate falls shut behind anybody: behind a fox as well.",
+    fields: [
+      { id: "h1", name: "After You", code: "00636093033a3397377c779c0a3c.0jG0pG12f1nG1qG22g2aG.2s15.1j.0g.....2d1" },
+      {
+        id: "h2",
+        name: "Thank You, Ram",
+        code: "004340930345439605494699094c499c.0cg0nG0pG0ug11W1gF22G27G.2t0s.0f....2o..1x1",
+      },
+      {
+        id: "h3",
+        name: "Last One Shuts It",
+        code: "00636093036563950568659c083c386c.0eg0jG0pF11G1ng1sG2eg.2t0g.26.....0y.0y3",
+      },
+      {
+        id: "h4",
+        name: "Splinters and Wool",
+        code: "00444074709404676499073c376c699c.0lg0xG1ew1jG1mG22g27G2kg.2v1p.2a....0a.2p.2p3",
+      },
+      {
+        id: "h5",
+        name: "Everybody Helps",
+        code: "003430747094042c245954975799299c.0kg0og0vF0zW1dg1sg26G2jg.2t1l.1r.0e...0a..0g1",
+      },
+    ],
+  },
+  {
+    title: "The last evening",
+    blurb: "Ropes, rams, foxes, and one black sheep that wants it the other way round.",
+    first: "Take your time. The sun waits for you.",
+    fields: [
+      {
+        id: "i1",
+        name: "Hold the Door",
+        code: "004540656095054945797599095c599c.0eg0lg11G16W18G1lp27P2mg.2u1s.0m....2o..1p1",
+      },
+      {
+        id: "i2",
+        name: "The Last Grating",
+        code: "00646094042a2466649a266a0a9c.0eg0uG1ag1cP1wg21f2gP.2s1u.1p.1i.....0g1",
+      },
+      {
+        id: "i3",
+        name: "Blue and Pink",
+        code: "005450935395045755990759092c299c.0pG0tG16G1dq1kP27P2jq.2s0f.1o2n.0x.1t....1b1",
+      },
+      {
+        id: "i4",
+        name: "Nearly Everybody",
+        code: "00444064609504676597073c377a779c3a7c.0lg0tG17G1np1mG1pG22g2eP.2v0d.241g.0a.0p...2g.2g31b1",
+      },
+      {
+        id: "i5",
+        name: "Straw for Everybody",
+        code: "0052507570950255053a356a659a0a9c.0bG0vq0xg11G15Q1wg22p2dP.2x1s.0n1v.1y.02...0t.0t30p1",
       },
     ],
   },
