@@ -166,6 +166,26 @@ for (const s of [null, "", "x", [], [9], [3, 0, 1], [1, 7, 0], [2, 0, 1, 0, -4],
         }
   ok(stops > 500, "the lesson never stops anybody", stops);
 }
+/* the tip of 2-5 goes with what is faster there: change for every small piece, or stay as you are */
+{
+  const t = tracks.find((q) => q.id === "b5"),
+    segs = R.layOut(t.pieces),
+    small = [...new Set(t.pieces.filter((p) => p.n === 6).map((p) => p.k))],
+    secs = (bag, blind) => R.runAlone(segs, { bag, late: GOOD, blind }).secs,
+    rows = R.bagsOf(t.shelf)
+      .filter((b) => b.includes("fins") && b.includes("shoes"))
+      .map((b) => [b.join(), secs(b), ...small.map((k) => secs(b, [k]))]);
+  ok(small.join() === "river,ice,mud", "2-5 has other small pieces", small.join());
+  const worth =
+    rows.every(([, all, river]) => all < river - 3) &&
+    rows.every(([, all, , ...rest]) => rest.every((s) => all <= s + 0.01));
+  ok(
+    worth === /^even a small puddle/i.test(t.text),
+    "the tip of 2-5 is wrong",
+    t.text,
+    rows.map((r) => r.map((v) => (v.toFixed ? v.toFixed(1) : v)).join(" ")).join(" | "),
+  );
+}
 /* a new track every day */
 const seen = new Set();
 for (let d = 20815; d < 20845; d++) {

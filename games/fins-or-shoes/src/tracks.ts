@@ -113,7 +113,7 @@ export const chapters: { title: string; blurb: string; levels: Track[] }[] = [
         "otto greta",
         {
           shelf: [...TOOLS],
-          text: "Not every puddle is worth taking your shoes off.",
+          text: "Even a small puddle is worth a change, if you are quick on the stripes.",
         },
       ),
       T(
