@@ -100,7 +100,6 @@ const share = async (request: Request, env: Env) => {
   if (!user) return reply(403);
   const g = (await games(env.SITE)).find((g) => g.game === game);
   if (!g) return reply(404);
-  const picture = `${env.SITE}previews/${g.game}.jpg`;
   try {
     const made = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/savePreparedInlineMessage`, {
         method: "POST",
@@ -109,13 +108,19 @@ const share = async (request: Request, env: Env) => {
         body: JSON.stringify({
           user_id: user,
           result: {
-            type: "photo",
+            /* a photo's card is shown and then not sent, so this is a text with the page's picture above it, like after /start <game> */
+            type: "article",
             id: g.game,
-            photo_url: picture,
-            thumbnail_url: picture,
-            photo_width: 1200,
-            photo_height: 630,
-            caption: `${g.title}\n${g.text}`,
+            title: g.title,
+            input_message_content: {
+              /* the preview already says what the game is */
+              message_text: g.title,
+              link_preview_options: {
+                url: `${env.SITE}${g.game}/index.html`,
+                prefer_large_media: true,
+                show_above_text: true,
+              },
+            },
             reply_markup: { inline_keyboard: [[{ text: "Play", url: linkTo(env.BOT, g.game) }]] },
           },
           allow_user_chats: true,

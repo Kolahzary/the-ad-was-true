@@ -274,8 +274,11 @@ check(!/console\.|\.put\(|D1|KV/.test(read("worker.ts")), "the Worker writes som
     );
     const { result } = sent;
     check(result.reply_markup.inline_keyboard[0][0].url === `https://t.me/${BOT}?startapp=${g.game}`, "Play goes to");
-    check(existsSync(new URL(`../site/${result.photo_url.slice(SITE.length)}`, import.meta.url)), result.photo_url);
-    check(result.caption.length <= 1024 && result.caption.startsWith(g.title), "says", result.caption);
+    const { message_text: words, link_preview_options: above } = result.input_message_content;
+    check(result.type === "article" && result.title === g.title, "Telegram shows a photo's card but doesn't send it");
+    check(above.url === `${SITE}${g.game}/index.html` && above.prefer_large_media, "the picture of", above.url);
+    check(existsSync(new URL(`../site/previews/${g.game}.jpg`, import.meta.url)), "no picture for", g.game);
+    check(words === g.title, "says", words);
     check(!JSON.stringify(sent).includes("Ann"), "a name is in the card");
   }
   for (const [what, body] of [

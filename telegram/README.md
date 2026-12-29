@@ -87,7 +87,8 @@ Only a real phone shows these. Best on Android and on an iPhone:
 7. Open the link from step 6 in a chat with somebody. Does it go straight into the game?
 8. Open the bot on a second device with the same account, or in Telegram on a computer. After a moment, are the same stars there? Win something
    there, close it, and look on the first one.
-9. On the start page, tap Share this game and choose Saved Messages. Is it a card with a picture, and does Play open the game?
+9. On the start page, tap Share this game and choose Saved Messages. Is it a card with a picture, **without a red mark**, and does Play open the game?
+   Telegram says "Sent message" even when it wasn't, so look into the chat.
 10. Add to home screen: does the icon open the games?
 11. On the website, in Settings, tap Play in Telegram. Does Telegram open its settings page, and does pasting the code work?
 
