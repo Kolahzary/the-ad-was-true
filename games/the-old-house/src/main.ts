@@ -1,12 +1,15 @@
 // The secret of the old house: look around, listen, put the one next to the other, and say what happened.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
-import { ABOUT, CASES, LETTER, NAME, NOTHING } from "./cases.ts";
+import { CASES, LETTER, LETTERS } from "./cases.ts";
 import { daily } from "./daily.ts";
 import * as L from "./logic.ts";
+import { ending2 } from "./more-rooms.ts";
+import { ABOUT, NAME, NOTHING } from "./names.ts";
 import { figure, TALL, type Figure, type Mood } from "./people.ts";
-import { ending, RH, ROOM, RW } from "./rooms.ts";
+import { ending, place, RH, RW } from "./rooms.ts";
+import { LETTER2 } from "./second.ts";
 import { mumble, play, wake } from "./sound.ts";
-import { ART, cobweb, icon } from "./things.ts";
+import { art, cobweb, icon } from "./things.ts";
 
 type Mode = "menu" | "ad" | "turn" | "play" | "pause" | "notes" | "answer" | "end";
 interface Save {
@@ -39,6 +42,8 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   page = 0,
   adT = 0,
   adStep = -1,
+  /** Which of the two letters the house shows. */
+  shown = 0,
   v = { x: 0, y: 0, k: 1, w: 1, h: 1, dpr: 1 };
 const runs = new Map<string, Run>(),
   cv = $("cv") as HTMLCanvasElement,
@@ -46,6 +51,13 @@ const runs = new Map<string, Run>(),
   bits = makeBits(),
   store = () => keep("attic", JSON.stringify(save)),
   ids = CASES.map((q) => q.id),
+  /** The rooms of a letter, and the letter that a room belongs to. */
+  rooms = (n: number) => LETTERS[n].map((q) => q.id),
+  letterOf = (id: string) => (id[0] === "b" ? 1 : 0),
+  lastOf = (n: number) => LETTERS[n][LETTERS[n].length - 1].id,
+  solved = (n: number) => rooms(n).filter((id) => save.done[id]).length,
+  over = (n: number) => !!save.done[lastOf(n)],
+  isLast = (id: string) => id === lastOf(0) || id === lastOf(1),
   dayNow = () => {
     const q = new Date();
     return Math.floor(Date.UTC(q.getFullYear(), q.getMonth(), q.getDate()) / 864e5);
@@ -61,6 +73,13 @@ const runs = new Map<string, Run>(),
     dining: "The dining room",
     attic: "The attic door",
     store: "The store room",
+    bath: "The bathroom",
+    workshop: "Linus's workshop",
+    winter: "The garden",
+    dressing: "The dressing room",
+    glass: "The glass house",
+    cellar: "The cellar",
+    round: "The attic",
   },
   thing = (id: string) => c.things.find((t) => t.id === id)!,
   artOf = (id: string) => thing(id).art ?? id,
@@ -142,7 +161,7 @@ const tell = (id: string, name: string, words: string, more = "") => {
   e.scrollTop = 0;
   /* long words in a small box: smaller, but never too small to read */
   e.className = "";
-  for (const how of ["less", "least"]) if (e.scrollHeight > e.clientHeight + 1) e.className = how;
+  for (const how of ["less", "least", "least bare"]) if (e.scrollHeight > e.clientHeight + 1) e.className = how;
 };
 const bag = () => {
   const l = c.things.filter((t) => run.known.has(t.id));
@@ -166,7 +185,7 @@ const start = (id: string, fresh = false) => {
     old && !fresh && !old.known.has("over")
       ? old
       : {
-          known: new Set(c.id === "a8" ? CASES.flatMap((q) => (q.keep ? [q.keep.id] : [])) : []),
+          known: new Set(isLast(c.id) ? LETTERS[letterOf(c.id)].flatMap((q) => (q.keep ? [q.keep.id] : [])) : []),
           wrong: 0,
           picked: {},
         };
@@ -183,11 +202,25 @@ const start = (id: string, fresh = false) => {
   only("hud", "panel");
   $("card").innerHTML = "";
   $("name").textContent = c.title;
-  $("sub").textContent = isToday() ? "One of them is wrong" : `Room ${ids.indexOf(c.id) + 1} of ${ids.length}`;
-  bag();
-  tell("", PLACE[c.room], esc(c.intro), id === "a1" ? "Tap things, and tap people." : "");
+  const l = rooms(letterOf(c.id)),
+    n = l.indexOf(c.id) + 1;
+  $("sub").textContent = isToday() ? "One of them is wrong" : `Room ${n} of ${l.length}`;
+  /* first the room for the words, then the words */
   size();
-  between.played(isToday() ? "The case of the day" : `Room ${ids.indexOf(c.id) + 1}, ${c.title}`);
+  bag();
+  tell(
+    "",
+    PLACE[c.room],
+    esc(c.intro),
+    id === "a1"
+      ? "Tap things, and tap people."
+      : id === "b1"
+        ? "New: drag a thing onto whoever isn't honest, and they say what they really know."
+        : "",
+  );
+  between.played(
+    isToday() ? "The case of the day" : `${letterOf(c.id) ? "Second letter, room" : "Room"} ${n}, ${c.title}`,
+  );
 };
 const learn = (k: string) => {
   const is = !run.known.has(k);
@@ -332,9 +365,9 @@ const answer = (told = "", from = "") => {
   const now = c.gaps.find((q) => q.id === gap) ?? c.gaps.find((q) => !run.picked[q.id]) ?? c.gaps[0];
   gap = now.id;
   const line = esc(c.line).replace(
-      /\{(\w+)\}/g,
-      (_, id: string) =>
-        `<button class="gap${id === gap ? " on" : ""}${run.picked[id] ? "" : " open"}" data-gap="${id}">${nameOf(id) ? esc(nameOf(id)!) : "…"}</button>`,
+      /\{(\w+)\}([,.]?)/g,
+      (_, id: string, dot: string) =>
+        `<span><button class="gap${id === gap ? " on" : ""}${run.picked[id] ? "" : " open"}" data-gap="${id}">${nameOf(id) ? esc(nameOf(id)!) : "…"}</button>${dot}</span>`,
     ),
     face = (id: string) => (FACES.has(id) ? img("@" + id) : ""),
     full = c.gaps.every((q) => run.picked[q.id]);
@@ -353,18 +386,20 @@ const answer = (told = "", from = "") => {
   $("ok").onclick = check;
 };
 const check = () => {
-  const a = run.picked,
-    w = L.against(c, run.known, a);
+  const a = run.picked;
+  if (L.twice(c, a)) return answer("The same thing can't be there twice.");
+  const w = L.against(c, run.known, a);
   if (w) {
     run.wrong++;
     play("no");
     return answer("That can't be. " + w.why, w.from.includes(":") ? "@" + w.from.split(":")[0] : artOf(w.from));
   }
-  const n = L.left(c, run.known).length;
+  const n = L.left(c, run.known).length,
+    to = L.todo(c, run.known);
   if (n > 1) {
     play("hm");
     return answer(
-      `It could be. But ${n - 1} other ${n === 2 ? "answer fits" : "answers fit"} as well with what you know. ${L.todo(c, run.known).length ? "There is still something to find out." : ""}`,
+      `It could be. But ${n - 1} other ${n === 2 ? "answer fits" : "answers fit"} as well with what you know. ${!to.length ? "" : to[0].includes(">") ? "Somebody here isn't quite honest. Show them the thing that doesn't go with it." : "There is still something to find out."}`,
     );
   }
   won();
@@ -381,11 +416,12 @@ const won = () => {
   mode = "end";
   page = 0;
   held = "";
-  for (const p of c.people) mood[p.who] = { mood: p.who === c.answer.who ? "caught" : "glad", till: time + 1e9 };
-  if (c.id === "a7") for (const p of c.people) mood[p.who] = { mood: "caught", till: time + 1e9 };
+  for (const p of c.people)
+    mood[p.who] = { mood: Object.values(c.answer).includes(p.who) ? "caught" : "glad", till: time + 1e9 };
+  if (c.id === "a7" || c.id === "b9") for (const p of c.people) mood[p.who] = { mood: "caught", till: time + 1e9 };
   only("hud");
   size();
-  if (c.id === "a8") play("creak");
+  if (isLast(c.id)) play("creak");
   for (let i = 0; i < 3; i++)
     bits.burst(
       v.x + (0.2 + i * 0.3) * RW * v.k,
@@ -403,16 +439,16 @@ const won = () => {
 /** What happened, page by page. */
 const leaf = () => {
   const text = c.end[page],
-    last = page >= c.end.length - (c.id === "a8" ? 1 : 0),
+    end = isLast(c.id),
+    last = page >= c.end.length - (end ? 1 : 0),
     n = save.done[c.id],
-    i = ids.indexOf(c.id),
-    to = isToday()
-      ? null
-      : (ids.slice(i + 1).find((id) => !save.done[id] && isOpen(ids.indexOf(id))) ??
-        ids.find((id) => !save.done[id] && isOpen(ids.indexOf(id))) ??
-        null),
+    mine = rooms(letterOf(c.id)),
+    free = (id: string) => !save.done[id] && isOpen(id),
+    to = isToday() ? null : (mine.slice(mine.indexOf(c.id) + 1).find(free) ?? mine.find(free) ?? null),
+    /* the first story is over: there is another letter */
+    more = last && c.id === lastOf(0) && !over(1),
     head =
-      last && c.id === "a8"
+      last && end
         ? "The end"
         : !text
           ? c.keep
@@ -420,12 +456,14 @@ const leaf = () => {
             : "Done for today"
           : page
             ? "And then"
-            : c.id === "a8"
-              ? "The attic door"
+            : end
+              ? letterOf(c.id)
+                ? "It was Mina!"
+                : "The attic door"
               : "Solved!";
-  if (c.id === "a8" && page === 1) play("waltz");
+  if (end && page === 1) play("waltz");
   card(
-    `<h2>${head}</h2>${text ? `<p>${esc(text)}</p>` : ""}${last && isToday() ? `<p>${save.today.row > 1 ? `<b>${save.today.row} days in a row.</b> ` : ""}There's a new case tomorrow.</p>` : ""}${last && c.keep ? `<p class="told good">${img(c.keep.id)}<span><b>${esc(c.keep.name)}.</b> ${esc(c.keep.look)}</span></p>` : ""}${last && !isToday() ? `<p class="n">${n === 2 ? '<s class="star on"></s> Solved with the first answer.' : '<s class="star"></s> The star is for the first answer.'}</p>` : ""}<div class="ends"><button class="go" id="nx">${last ? (to ? "The next room" : "The house") : "Go on"}</button>${last ? `<div class="two"><button id="ag">Again</button>${to ? '<button id="mn">The house</button>' : ""}</div>` : ""}</div>`,
+    `<h2>${head}</h2>${text ? `<p>${esc(text)}</p>` : ""}${last && isToday() ? `<p>${save.today.row > 1 ? `<b>${save.today.row} days in a row.</b> ` : ""}There's a new case tomorrow.</p>` : ""}${last && c.keep ? `<p class="told good">${img(c.keep.id)}<span><b>${esc(c.keep.name)}.</b> ${esc(c.keep.look)}</span></p>` : ""}${last && !isToday() ? `<p class="n">${n === 2 ? '<s class="star on"></s> Solved with the first answer.' : '<s class="star"></s> The star is for the first answer.'}</p>` : ""}<div class="ends"><button class="go" id="nx">${last ? (to ? "The next room" : more ? "A second letter!" : "The house") : "Go on"}</button>${last ? `<div class="two"><button id="ag">Again</button>${to || more ? '<button id="mn">The house</button>' : ""}</div>` : ""}</div>`,
     "low",
   );
   $("nx").onclick = () => {
@@ -434,97 +472,124 @@ const leaf = () => {
       play("page");
       leaf();
     } else if (to) start(to);
-    else menu();
+    else if (more) second();
+    else menu(isToday() ? undefined : letterOf(c.id));
   };
   if (last) $("ag").onclick = () => start(c.id, true);
-  if (last && to) $("mn").onclick = menu;
+  if (last && (to || more)) $("mn").onclick = () => menu(letterOf(c.id));
 };
 const pause = () => {
   if (mode !== "play") return;
   mode = "pause";
   card(
-    `<h2>Pause</h2><ul><li>Tap what looks odd. It goes into your bag.</li><li>Tap people to hear them, and tap again for more.</li><li>Drag a thing from the bag onto somebody to ask about it. ${c.one ? "" : "One of them isn't quite honest."}</li><li>When only one answer is left, say what happened.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="mn">The house</button><button data-all>All games</button></div>`,
+    `<h2>Pause</h2><ul><li>Tap what looks odd. It goes into your bag.</li><li>Tap people to hear them, and tap again for more.</li><li>Drag a thing from the bag onto somebody to ask about it. ${c.one ? "" : letterOf(c.id) ? "Whoever isn't quite honest then says what they really know." : "One of them isn't quite honest."}</li><li>When only one answer is left, say what happened.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="mn">The house</button><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(c.id, true);
-  $("mn").onclick = menu;
+  $("mn").onclick = () => menu(isToday() ? undefined : letterOf(c.id));
 };
 
 /* ---------- the house ---------- */
-/** One room ahead of the finished ones is open, and the attic at the very end. */
-const isOpen = (i: number) => {
-  const n = ids.filter((id) => save.done[id]).length;
-  return ids[i] === "a8" ? n >= 7 : i <= n + 1;
+/** One room ahead of the finished ones is open, and the last one at the very end. The second letter comes after the first. */
+const isOpen = (id: string) => {
+  const l = letterOf(id),
+    n = solved(l);
+  if (l && !over(0)) return false;
+  return isLast(id) ? n >= rooms(l).length - 1 : rooms(l).indexOf(id) <= n + 1;
 };
 const HOURS = [
-  "It's ten o'clock",
-  "It's eleven o'clock",
-  "It's twelve o'clock",
-  "It's one o'clock",
-  "It's two o'clock",
-  "It's three o'clock",
-  "It's four o'clock",
-  "It's half past five",
+  ["ten", "eleven", "twelve", "one", "two", "three", "four"],
+  ["nine", "ten", "eleven", "twelve", "one", "two", "three", "four", "five"],
 ];
+const hour = (l: number) => {
+  const n = solved(l);
+  if (over(l)) return l ? "The bus has left, and nobody was in it." : "The taxi has left, and nobody was in it.";
+  return `It's ${HOURS[l][n] ? HOURS[l][n] + " o'clock" : "half past five"}. ${l ? "The bus goes at six." : "The taxi comes at six."}`;
+};
+/** The house from the roof down to the garden, and which rooms are as wide as the house. */
+const FLOORS = [
+    ["a8", "a6", "a7", "a5", "a3", "a2", "a1", "a4"],
+    ["b10", "b6", "b1", "b5", "b2", "b9", "b3", "b7", "b4", "b8"],
+  ],
+  WIDE = ["a8", "a4", "b10", "b8"];
 const shots = new Map<string, string>();
-const shot = (room: string) => {
-  let p = shots.get(room);
+const shot = (x: L.Case) => {
+  let p = shots.get(x.id);
   if (!p) {
     const e = document.createElement("canvas"),
-      wide = room === "attic" || room === "garden";
+      wide = WIDE.includes(x.id);
     e.width = wide ? 540 : 300;
     e.height = wide ? 190 : 176;
     const q = e.getContext("2d")!,
       k = wide ? 1.5 : 0.84;
     q.scale(k, k);
     q.translate(0, wide ? -58 : -8);
-    ROOM[room](q, 1);
-    for (const t of CASES.find((x) => x.room === room)!.things)
+    place(x.room)(q, 1);
+    for (const t of x.things)
       if (!t.in && t.x > 0) {
         q.save();
         q.translate(t.x, t.y);
-        ART[t.art ?? t.id][2](q, 1);
+        art(t.art ?? t.id)[2](q, 1);
         q.restore();
       }
-    shots.set(room, (p = e.toDataURL("image/jpeg", 0.8)));
+    shots.set(x.id, (p = e.toDataURL("image/jpeg", 0.8)));
   }
   return p;
 };
-const menu = () => {
+const menu = (letter = over(0) ? 1 : 0) => {
   mode = "menu";
   drag = null;
+  shown = letter;
   only("menu");
   $("card").innerHTML = "";
-  const n = ids.filter((id) => save.done[id]).length,
-    to = ids.find((id, i) => !save.done[id] && isOpen(i)) ?? ids.find((id) => save.done[id] !== 2) ?? ids[0],
+  const l = rooms(letter),
+    n = solved(letter),
+    all = n === l.length,
+    to = l.find((id) => !save.done[id] && isOpen(id)) ?? l.find((id) => save.done[id] !== 2) ?? l[0],
     q = dayNow();
-  $("total").innerHTML = `<b>${n}</b> of ${ids.length} rooms`;
-  $("hour").textContent =
-    n === ids.length ? "The taxi has left, and nobody was in it." : `${HOURS[Math.min(n, 7)]}. The taxi comes at six.`;
-  $("go").textContent = n === ids.length ? "Once more" : n ? `Room ${ids.indexOf(to) + 1}` : "Play";
-  $("go").onclick = () => start(to);
+  $("total").innerHTML = `<b>${ids.filter((id) => save.done[id]).length}</b> of ${ids.length} rooms`;
+  $("hour").textContent = hour(letter);
+  $("go").textContent = all ? "Once more" : n ? `Room ${l.indexOf(to) + 1}` : letter ? "The second letter" : "Play";
+  $("go").onclick = () => (letter && !n ? second() : start(to));
+  $("letters").innerHTML = LETTERS.map(
+    (x, i) =>
+      `<button data-letter="${i}"${i === letter ? ' class="on" aria-current="true"' : ""}${i && !over(0) ? " disabled" : ""}><b>${i ? "Second letter" : "First letter"}</b><i>${i && !over(0) ? "When the taxi has left" : `${solved(i)} of ${x.length}`}</i></button>`,
+  ).join("");
   $("day").textContent =
     save.today.day === q
       ? `Solved. ${save.today.row > 1 ? `${save.today.row} days in a row` : "A new one tomorrow"}`
       : save.today.day === q - 1 && save.today.row
         ? `${save.today.row} ${save.today.row > 1 ? "days" : "day"} in a row. Go on?`
         : "Somebody took something. Who?";
-  $("house").innerHTML = ["a8", "a6", "a7", "a5", "a3", "a2", "a1", "a4"]
+  $("house").innerHTML = FLOORS[letter]
     .map((id) => {
-      const i = ids.indexOf(id),
+      const i = l.indexOf(id),
         d = save.done[id] || 0,
-        x = CASES[i],
-        ok = isOpen(i);
-      return `<button data-id="${id}" class="${x.room}${id === to ? " next" : ""}${d ? " full" : ""}"${ok ? "" : " disabled"} style="background-image:url(${shot(x.room)})" aria-label="Room ${i + 1}, ${PLACE[x.room]}: ${esc(x.title)}${d ? ", solved" : ""}${d === 2 ? ", with the first answer" : ""}"><b>${i + 1}</b><span>${ok ? esc(x.title) : id === "a8" ? "Last of all" : "Later"}</span>${d ? `<s class="star${d === 2 ? " on" : ""}"></s>` : ""}</button>`;
+        x = CASES[ids.indexOf(id)],
+        ok = isOpen(id),
+        how = isLast(id) ? "attic" : WIDE.includes(id) ? "garden" : "";
+      return `<button data-id="${id}" class="${how}${id === to ? " next" : ""}${d ? " full" : ""}"${ok ? "" : " disabled"} style="background-image:url(${shot(x)})" aria-label="Room ${i + 1}, ${PLACE[x.room]}: ${esc(x.title)}${d ? ", solved" : ""}${d === 2 ? ", with the first answer" : ""}"><b>${i + 1}</b><span>${ok ? esc(x.title) : isLast(id) ? "Last of all" : "Later"}</span>${d ? `<s class="star${d === 2 ? " on" : ""}"></s>` : ""}</button>`;
     })
     .join("");
 };
 const letter = () => {
+  /* who Anton is, only the second letter may say */
+  const l = (Object.keys(ABOUT) as L.Who[]).filter((w) => shown || w !== "anton");
   card(
-    `<h2>The letter</h2><p class="letter">${LETTER}</p><ul class="notes">${(Object.keys(ABOUT) as L.Who[]).map((w) => `<li>${img("@" + w)}<span><b>${NAME[w]}.</b> ${ABOUT[w]}</span></li>`).join("")}</ul><button class="go" id="on">Good</button>`,
+    `<h2>The ${shown ? "second " : ""}letter</h2><p class="letter">${shown ? LETTER2 : LETTER}</p><ul class="notes">${l.map((w) => `<li>${img("@" + w)}<span><b>${NAME[w]}.</b> ${ABOUT[w]}</span></li>`).join("")}</ul><button class="go" id="on">Good</button>`,
     "tall",
   );
   $("on").onclick = () => show("card", false);
+};
+/** A new letter has come. */
+const second = () => {
+  menu(1);
+  play("page");
+  card(
+    `<h2>A second letter!</h2><p class="letter">${LETTER2}</p><button class="go" id="st">Play</button><div class="two"><button id="lv">The house</button></div>`,
+  );
+  $("st").onclick = () => start(rooms(1)[0]);
+  $("lv").onclick = () => show("card", false);
 };
 
 /* ---------- the fake ad ---------- */
@@ -551,7 +616,7 @@ const yourTurn = () => {
     `<h2>Your turn</h2><p>No spoons here. Look around, listen, and find out what is really going on in this house.</p><p class="letter">${LETTER}</p><button class="go" id="st">Play</button><div class="two"><button id="lv">The house</button></div>`,
   );
   $("st").onclick = () => start(ids[0]);
-  $("lv").onclick = menu;
+  $("lv").onclick = () => menu();
 };
 
 /* ---------- input ---------- */
@@ -570,7 +635,7 @@ const thingAt = (x: number, y: number) => {
     d = 1.25;
   for (const t of L.visible(c, run.known)) {
     if (t.x < 0) continue;
-    const [w, h] = ART[t.art ?? t.id],
+    const [w, h] = art(t.art ?? t.id),
       e = Math.max(Math.abs(a - t.x) / Math.max(24, w / 2 + 3), Math.abs(b - t.y) / Math.max(24, h / 2 + 3));
     /* small things lie on top of big ones */
     if (e < 1 && e * 0.5 + (w * h) / 40000 < d) ((d = e * 0.5 + (w * h) / 40000), (best = t.id));
@@ -642,6 +707,13 @@ $("house").onclick = (e) => {
   const b = (e.target as HTMLElement).closest("button");
   if (b?.dataset.id) start(b.dataset.id);
 };
+$("letters").onclick = (e) => {
+  const b = (e.target as HTMLElement).closest("button");
+  if (b?.dataset.letter) {
+    play("page");
+    menu(+b.dataset.letter);
+  }
+};
 $("today").onclick = () => start("today");
 $("watch").onclick = startAd;
 $("read").onclick = letter;
@@ -656,7 +728,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === "h") hint();
   else if (e.key === "n") openNotes();
   else if (e.key === "a") answer();
-  else if (/^[1-6]$/.test(e.key) && c.people[+e.key - 1]) {
+  else if (/^[1-7]$/.test(e.key) && c.people[+e.key - 1]) {
     const w = c.people[+e.key - 1].who;
     if (held) ask(held, w);
     else talk(w);
@@ -702,19 +774,19 @@ const bubble = (x: number, y: number, t: string, on = false) => {
   g.fillText(t, x, y - 5 + b);
 };
 const room = () => {
-  if (mode === "end" && c.id === "a8") return ending(g, page, still ? 1 : time);
-  ROOM[c.room](g, still ? 1 : time);
+  if (mode === "end" && isLast(c.id)) return (letterOf(c.id) ? ending2 : ending)(g, page, still ? 1 : time);
+  place(c.room)(g, still ? 1 : time);
   const l = L.visible(c, run.known).filter((t) => t.x > 0),
     put = (t: L.Thing) => {
       g.save();
       g.translate(t.x, t.y);
-      ART[t.art ?? t.id][2](g, still ? 1 : time);
+      art(t.art ?? t.id)[2](g, still ? 1 : time);
       if (c.one && t.no && t.id !== "sign") cobweb(g, 20);
       g.restore();
       /* what nobody has looked at yet glitters a little */
       if (run.known.has(t.id) || mode === "end") return;
       const k = still ? 0.7 : Math.max(0, Math.sin(time * 1.6 + t.x)),
-        [w, h] = ART[t.art ?? t.id],
+        [w, h] = art(t.art ?? t.id),
         a = t.x + Math.min(w / 2 - 4, 26),
         b = t.y - Math.min(h / 2 - 4, 22),
         r = 7 * k;
@@ -762,11 +834,11 @@ const room = () => {
   }
 };
 const adPicture = () => {
-  ROOM.attic(g, time);
+  place("attic")(g, time);
   g.save();
   const jolt = adT % 3 < 0.4 && !still ? Math.sin(time * 60) * 2 : 0;
   g.translate(190 + jolt, 92);
-  ART.keyhole[2](g, time);
+  art("keyhole")[2](g, time);
   g.restore();
   mood.mina = { mood: adT > 8 ? "sad" : "caught", till: time + 1 };
   person("mina", 80, 286);
@@ -784,7 +856,7 @@ const adPicture = () => {
     g.save();
     g.translate(x, y);
     g.scale(k, k);
-    ART.spoon[2](g, time);
+    art("spoon")[2](g, time);
     g.restore();
   };
   const round = (from: number, k: number) => {
@@ -871,7 +943,7 @@ Object.assign(window, {
   goBack: () => {
     if (mode === "play") pause();
     else if (mode === "pause" || mode === "notes" || mode === "answer") resume();
-    else if (mode === "end" || mode === "turn") menu();
+    else if (mode === "end" || mode === "turn") menu(isToday() ? undefined : letterOf(c.id));
     else if (mode === "menu" && !$("card").hidden) show("card", false);
     else return false;
     return true;

@@ -5,7 +5,7 @@
     <title>The secret of the old house</title>
     <meta
       name="description"
-      content="The secret of the old house really plays like the mystery that the fake mobile ads promise. Look around in eight rooms, listen to an odd family, put what you found next to what they say, and work out what really happened before the taxi comes. Always exactly one answer, no guessing, no clock, and a new case every day. It opens with a parody ad that is only about spoons."
+      content="The secret of the old house really plays like the mystery that the fake mobile ads promise. Look around in eighteen rooms, listen to an odd family, put what you found next to what they say, and work out what really happened before the taxi comes. Then a second letter arrives. Always exactly one answer, no guessing, no clock, and a new case every day. It opens with a parody ad that is only about spoons."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -371,7 +371,12 @@
         font-weight: 800;
         margin: 4px 0 8px;
       }
+      /* a comma stays with its word */
+      #card .line span {
+        white-space: nowrap;
+      }
       .gap {
+        white-space: normal;
         min-width: 58px;
         min-height: 44px;
         padding: 0 10px;
@@ -488,6 +493,10 @@
         width: 38px;
         height: 38px;
       }
+      /* what wasn't true is still in the notes */
+      #talk.bare s {
+        display: none;
+      }
       #talk.least #more {
         margin: 0;
       }
@@ -562,6 +571,8 @@
       }
       #card {
         position: fixed;
+        /* above the house, where the letters are read */
+        z-index: 1;
         left: 50%;
         top: calc(12px + var(--sat));
         translate: -50% 0;
@@ -794,6 +805,41 @@
         color: #ffe9b0;
         font-weight: 800;
       }
+      #letters {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 18px;
+      }
+      #letters button {
+        min-height: 52px;
+        padding: 4px 6px 7px;
+        border-radius: 14px;
+        background: #d9cfe4;
+        box-shadow: inset 0 -4px #a99bbd;
+        line-height: 1.12;
+      }
+      #letters .on {
+        background: var(--cream);
+        box-shadow:
+          inset 0 -4px #d9c79d,
+          0 0 0 3px var(--gold);
+      }
+      #letters button:disabled {
+        cursor: default;
+        background: #9a8db0;
+        box-shadow: none;
+      }
+      #letters b,
+      #letters i {
+        display: block;
+        font-style: normal;
+        font-weight: 800;
+        font-size: 14px;
+      }
+      #letters b {
+        font-size: 17px;
+      }
       #house {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -943,7 +989,7 @@
   <body>
     <canvas
       id="cv"
-      aria-label="A room of the old house, with things and people. Tap a thing to look closer, tap somebody to listen. With keys: L looks at the next thing, 1 to 6 talk to somebody, N shows your notes, A gives the answer, H helps."
+      aria-label="A room of the old house, with things and people. Tap a thing to look closer, tap somebody to listen. With keys: L looks at the next thing, 1 to 7 talk to somebody, N shows your notes, A gives the answer, H helps."
     ></canvas>
     <div id="hud" hidden>
       <button id="home" aria-label="Pause">
@@ -1002,6 +1048,7 @@
         <p id="hour"></p>
         <button class="go" id="go">Play</button>
         <button id="today"><span>Case of the day</span><b id="day"></b></button>
+        <div id="letters"></div>
         <div id="house"></div>
         <button id="read">The letter, and who is who</button><br />
         <button id="watch">Watch the fake ad again</button>

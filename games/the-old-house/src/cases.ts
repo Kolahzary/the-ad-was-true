@@ -1,34 +1,11 @@
 // The house on the hill, room by room: what there is to see, what they say, and what really happened.
 import type { Case, Kept, Who } from "./logic.ts";
-export const NAME: Record<Who, string> = {
-  mina: "Grandma Mina",
-  barn: "Barnaby",
-  cora: "Coralie",
-  linus: "Linus",
-  pip: "Pip",
-  tilda: "Tilda",
-};
-export const ABOUT: Record<Who, string> = {
-  mina: "It's her house. She thinks she has begun to forget things.",
-  barn: "Mina's son. Cooks, sings and is very tall.",
-  cora: "Barnaby's wife. Plays the piano, and everything else too.",
-  linus: "Mina's nephew. Collects clocks and loses pencils.",
-  pip: "Nine years old, and always where nobody looks.",
-  tilda: "Mina's best friend. Knits, and hears more than she says.",
-};
-/** When somebody has nothing to say about a thing. */
-export const NOTHING: Record<Who, string[]> = {
-  mina: ["I don't remember anything about that. That's just it.", "Oh, is that ours? How nice."],
-  barn: ["Can you eat it? No? Then I don't know it.", "Not my department. Ask me about soup."],
-  cora: ["Darling, I'm an artist. I don't look at such things.", "No idea. But what a lovely colour!"],
-  linus: ["Interesting. But I can't tell you anything about it.", "Hm. Hm! No."],
-  pip: ["Wasn't me. This time.", "Can I have it?"],
-  tilda: ["I haven't got my good glasses on, dear.", "Don't ask me. I'm counting stitches."],
-};
+import { NAME } from "./names.ts";
+import { SECOND } from "./second.ts";
 const who = (...l: Who[]) => ({ id: "who", options: l.map((id) => ({ id, name: NAME[id] })) });
 export const LETTER =
   "Dear detective, things disappear in our house, and Grandma believes that she is losing her head. At six a taxi comes to take her away for good. Please find out what is really going on here. Quickly!";
-export const CASES: Case[] = [
+export const FIRST: Case[] = [
   {
     id: "a1",
     room: "kitchen",
@@ -938,8 +915,8 @@ export const CASES: Case[] = [
     ],
   },
 ];
-/** What the seven rooms before bring along to the attic. */
-export const KEPT: Kept[] = CASES.flatMap((c) => (c.keep ? [c.keep] : []));
-/** The last case has all of it on the table from the beginning. */
-const last = CASES[CASES.length - 1];
-last.things.push(...KEPT.map((k) => ({ ...k, x: -99, y: -99 })));
+/** What the rooms before bring along to the last one of their letter. It's on the table from the beginning. */
+export const kept = (letter: Case[]): Kept[] => letter.flatMap((c) => (c.keep ? [c.keep] : []));
+export const LETTERS = [FIRST, SECOND];
+for (const l of LETTERS) l[l.length - 1].things.push(...kept(l).map((k) => ({ ...k, x: -99, y: -99 })));
+export const CASES: Case[] = LETTERS.flat();

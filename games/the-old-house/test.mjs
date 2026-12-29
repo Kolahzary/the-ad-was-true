@@ -1,7 +1,11 @@
 // Every case has exactly one answer, everything that is needed can be found, every wrong answer is explained, and the cases of a year.
-import { ABOUT, CASES, KEPT, NAME, NOTHING } from "./src/cases.ts";
+import { CASES, FIRST, LETTERS, kept } from "./src/cases.ts";
+import { ABOUT, NAME, NOTHING } from "./src/names.ts";
+import { SECOND } from "./src/second.ts";
 import { against, all, answers, left, matches, same, todo } from "./src/logic.ts";
 import { daily } from "./src/daily.ts";
+import { place } from "./src/rooms.ts";
+import { art } from "./src/things.ts";
 
 let bad = 0;
 const ok = (yes, ...what) => {
@@ -30,12 +34,17 @@ const check = (c, tag) => {
   ok(known.size === k.size, tag, "not everything can be found", known.size, k.size);
 };
 const long = (t, n, ...what) => ok(t.length <= n, "too long", t.length, ...what, t);
-ok(CASES.length === 8 && KEPT.length === 7, "eight rooms");
+ok(FIRST.length === 8 && kept(FIRST).length === 7, "eight rooms");
+ok(SECOND.length === 10 && kept(SECOND).length === 9, "ten more rooms");
+/* what somebody has solved stays solved: the ids and their order never change */
+ok(CASES.map((c) => c.id).join() === "a1,a2,a3,a4,a5,a6,a7,a8,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10", "ids");
 for (const c of CASES) {
   check(c, c.id);
   const ids = c.things.map((t) => t.id);
   ok(new Set(ids).size === ids.length, c.id, "names twice");
+  ok(place(c.room), c.id, "no such room", c.room);
   for (const t of c.things) {
+    ok(art(t.art ?? t.id), c.id, t.id, "has no picture");
     ok(!t.in || ids.includes(t.in), c.id, t.id, "lies in nothing");
     ok(!t.no === !t.why, c.id, t.id, "no reason");
     long(t.look, 172, c.id, t.id);
@@ -47,9 +56,16 @@ for (const c of CASES) {
       /* what is true fits the answer */
       ok(!matches(s.no, c.answer), c.id, p.who, "speaks against the answer");
       long(s.text, 118, c.id, p.who);
+      if (s.then) long(s.then, 118, c.id, p.who, "then");
+      /* what somebody says after being caught is true, and has a reason */
+      if (s.now) ok(s.lie && s.now.why && !matches(s.now.no, c.answer), c.id, p.who, "now");
+      for (const k of [...(s.with ?? []), ...(s.now?.with ?? [])])
+        ok(all(c).has(k), c.id, p.who, "goes with nothing", k);
     }
+  for (const t of c.things) for (const k of t.with ?? []) ok(all(c).has(k), c.id, t.id, "goes with nothing", k);
   /* in the first seven rooms exactly one isn't honest, and that thing shows it */
-  if (c.keep) ok(c.people.flatMap((p) => p.says).filter((s) => s.lie).length === 1, c.id, "how many lies");
+  if (c.keep && FIRST.includes(c))
+    ok(c.people.flatMap((p) => p.says).filter((s) => s.lie).length === 1, c.id, "how many lies");
   for (const [k, t] of Object.entries(c.asks)) {
     const [a, b] = k.split(">");
     ok(ids.includes(a) && c.people.some((p) => p.who === b), c.id, "asks for nothing", k);
@@ -69,13 +85,29 @@ for (const c of CASES) {
     left(c, talk).length,
   );
 }
-/* the last case needs something from every other room */
-const last = CASES[7];
-for (const q of KEPT) {
-  const k = all(last);
-  k.delete(q.id);
-  ok(left(last, k).length > 1, "the attic can be solved without", q.id);
+/* the last case of a letter needs something from every other room of it */
+for (const l of LETTERS)
+  for (const q of kept(l)) {
+    const last = l[l.length - 1],
+      k = all(last);
+    k.delete(q.id);
+    ok(left(last, k).length > 1, last.id, "can be solved without", q.id);
+  }
+/* the second letter: whoever is caught says something that is needed, and whoever lies isn't always the one who did it */
+let innocent = 0;
+for (const c of SECOND.slice(0, 9)) {
+  const lies = c.people.flatMap((p) => p.says.filter((s) => s.lie).map((s) => ({ who: p.who, ...s })));
+  ok(lies.length, c.id, "nobody to catch");
+  for (const s of lies) {
+    const k = all(c);
+    k.delete(`${s.lie}>${s.who}`);
+    ok(left(c, k).length > 1, c.id, "can be solved without catching", s.who);
+    if (!Object.values(c.answer).includes(s.who)) innocent++;
+  }
+  /* an answer by chance is hardly ever right */
+  ok(answers(c).length >= 12, c.id, "too few answers");
 }
+ok(innocent > 8, "whoever lies did it", innocent);
 for (const w of Object.keys(NAME)) ok(NOTHING[w].length > 1 && ABOUT[w], w);
 /* the cases of a year */
 const seen = new Set();
@@ -97,7 +129,7 @@ for (let d = 20815; d < 20815 + 366; d++) {
 }
 ok(seen.size > 340, "days alike", seen.size);
 console.log(
-  `8 cases with one answer each, the last one needs all seven others; ${seen.size} different cases in 366 days`,
+  `${CASES.length} cases with one answer each, the last one of a letter needs all the others; ${seen.size} different cases in 366 days`,
 );
 if (bad) {
   console.log(bad, "problems");

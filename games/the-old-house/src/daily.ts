@@ -1,5 +1,5 @@
 // The case of the day: something is gone, five people say something, and only the one who did it says something wrong.
-import { NAME } from "./cases.ts";
+import { NAME } from "./names.ts";
 import { all, left, matches, same, type Answer, type Case, type Pattern, type Who } from "./logic.ts";
 const random = (seed: number) => {
   let a = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b);
@@ -10,7 +10,7 @@ const random = (seed: number) => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 };
-const EVERYBODY = Object.keys(NAME) as Who[],
+const EVERYBODY: Who[] = ["mina", "barn", "cora", "linus", "pip", "tilda"],
   GONE = [
     "the biscuit tin",
     "the silver spoon",

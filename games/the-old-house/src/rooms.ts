@@ -1,6 +1,7 @@
 // The rooms of the house, 360 wide and 300 high, without the things that count.
 import { C, box, curve, done, line, oval, poly, spot, type G } from "./brush.ts";
 import { ART, horse } from "./things.ts";
+import { MORE_ROOMS } from "./more-rooms.ts";
 import { figure } from "./people.ts";
 export const RW = 360,
   RH = 300,
@@ -420,6 +421,9 @@ export const ROOM: Record<string, (g: G, time: number) => void> = {
     }
   },
 };
+/** A room from one of the two letters. */
+export const place = (id: string) => ROOM[id] ?? MORE_ROOMS[id];
+export { floor, pane, plank, rug, wall };
 /** The end: what stands in front of what. */
 export const ending = (g: G, page: number, t: number) => {
   if (page === 2) {

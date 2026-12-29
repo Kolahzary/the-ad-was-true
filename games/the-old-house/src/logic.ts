@@ -1,5 +1,5 @@
 // What a case is, and what follows from what. No pictures in here.
-export type Who = "mina" | "barn" | "cora" | "linus" | "pip" | "tilda";
+export type Who = "mina" | "barn" | "cora" | "linus" | "pip" | "tilda" | "anton";
 /** An answer: for every gap in the sentence one of its options. */
 export type Answer = Record<string, string>;
 /** Answers that can't be: everything that is named in here has to match. */
@@ -9,6 +9,8 @@ export interface Clue {
   no?: Pattern[];
   /** Said to somebody who gives an answer that it rules out. */
   why?: string;
+  /** It only means something together with these. */
+  with?: string[];
 }
 export interface Thing extends Clue {
   id: string;
@@ -27,6 +29,8 @@ export interface Say extends Clue {
   lie?: string;
   /** What is said then. */
   then?: string;
+  /** What follows from that: whoever is caught says what they really know. */
+  now?: Clue;
 }
 export interface Person {
   who: Who;
@@ -58,6 +62,8 @@ export interface Case {
   /** What happened, page by page. */
   end: string[];
   keep?: Kept;
+  /** Every option fits into only one of the gaps. */
+  apart?: boolean;
   /** In the cases of the day exactly one says something wrong: the one who did it. */
   one?: boolean;
 }
@@ -66,15 +72,27 @@ export type Known = ReadonlySet<string>;
 export const matches = (no: Pattern[] | undefined, a: Answer) =>
   !!no?.some((p) => Object.entries(p).every(([k, l]) => l.includes(a[k])));
 export const answers = (c: Case): Answer[] =>
-  c.gaps.reduce<Answer[]>((l, g) => l.flatMap((a) => g.options.map((o) => ({ ...a, [g.id]: o.id }))), [{}]);
+  c.gaps
+    .reduce<Answer[]>((l, g) => l.flatMap((a) => g.options.map((o) => ({ ...a, [g.id]: o.id }))), [{}])
+    .filter((a) => !twice(c, a));
+/** The same option in two gaps, where that can't be. */
+export const twice = (c: Case, a: Answer) => {
+  const l = Object.values(a).filter(Boolean);
+  return !!c.apart && new Set(l).size < l.length;
+};
+/** Does this clue speak against the answer, with what is known? */
+const speaks = (q: Clue | undefined, known: Known, a: Answer) =>
+  !!q && matches(q.no, a) && (q.with ?? []).every((k) => known.has(k));
 /** All clues that somebody has, with the words that speak against an answer. */
 export const against = (c: Case, known: Known, a: Answer): { from: string; why: string } | null => {
-  for (const t of c.things) if (known.has(t.id) && matches(t.no, a)) return { from: t.id, why: t.why! };
+  for (const t of c.things) if (known.has(t.id) && speaks(t, known, a)) return { from: t.id, why: t.why! };
   const name = (w: string) => c.gaps[0].options.find((o) => o.id === w)?.name ?? w;
   for (const p of c.people)
     for (const [i, s] of p.says.entries()) {
       if (!known.has(`${p.who}:${i}`)) continue;
-      const wrong = matches(s.no, a);
+      const wrong = speaks(s, known, a);
+      if (s.lie && known.has(`${s.lie}>${p.who}`) && speaks(s.now, known, a))
+        return { from: `${p.who}:${i}`, why: s.now!.why! };
       if (c.one) {
         if (p.who === a.who && !wrong)
           return {

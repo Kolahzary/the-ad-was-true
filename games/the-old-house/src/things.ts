@@ -1,6 +1,7 @@
 // Everything there is to find. Each is drawn around its middle, in the size it has in the room.
+import { MORE } from "./more-things.ts";
 import { C, box, curve, done, line, oval, poly, spot, words, type G } from "./brush.ts";
-type Art = [w: number, h: number, draw: (g: G, time: number) => void];
+export type Art = [w: number, h: number, draw: (g: G, time: number) => void];
 const WOOD = "#a9703f",
   WOODD = "#7a4a2a";
 const cobweb = (g: G, r: number) => {
@@ -1062,10 +1063,12 @@ export const ART: Record<string, Art> = {
     },
   ],
 };
-export { cobweb, horse, merry };
+export { at, bubble, cobweb, cog, horse, merry, paper, script };
+/** A thing from one of the two letters. */
+export const art = (id: string): Art => ART[id] ?? MORE[id];
 /** As an icon in a square. */
 export const icon = (g: G, id: string, size: number, time = 1) => {
-  const [w, h, draw] = ART[id],
+  const [w, h, draw] = art(id),
     k = Math.min((size * 0.92) / w, (size * 0.92) / h, size / 34);
   g.save();
   g.translate(size / 2, size / 2);
