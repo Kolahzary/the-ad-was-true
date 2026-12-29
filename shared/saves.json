@@ -135,7 +135,8 @@
       "pearl": { "a1": 1, "a3": 1 },
       "seen": true,
       "today": { "day": 20815, "row": 2 }
-    }
+    },
+    "barber": { "done": { "a1": 3, "a2": 2, "a3": 1, "a4": 2 }, "seen": true }
   },
   "keys": {
     "army-and-gates": "army",
@@ -171,7 +172,8 @@
     "the-old-house": "attic",
     "bring-the-sheep-home": "sheep",
     "evolution-run": "evorun",
-    "small-fish-big-sea": "fish"
+    "small-fish-big-sea": "fish",
+    "the-barber": "barber"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -207,6 +209,7 @@
     "att": "3 of 18 rooms",
     "shp": "4 of 45 fields",
     "evo": "5 of 81 stars",
-    "fsh": "4 of 25 seas"
+    "fsh": "4 of 25 seas",
+    "brb": "8 of 48 stars"
   }
 }

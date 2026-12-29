@@ -100,6 +100,7 @@ const SHAPES = {
   sheep: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   evorun: like(stars, ["done"]),
   fish: like({ ...stars, whole: each(num), pearl: each(num), today: like({ day: num, row: num }, ["day"]) }, ["done"]),
+  barber: like(stars, ["done"]),
   picnicRun: picnic((v) => list(tower)(v) && v.length === 11),
   picnicTables: like({ done: each(num), best: each(num), at: text, runs: each(picnic(list(tower))) }, []),
   picnicBest: num,

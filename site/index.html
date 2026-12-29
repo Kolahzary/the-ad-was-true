@@ -351,10 +351,11 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="28" hidden>
+      <aside id="note" data-note="29" hidden>
         <p>
-          <strong>New:</strong> Save the dog: did a win feel like cheating? Show us how you did it, with "Send us this
-          try" on the card after the level. And twelve more places in Under the sand.
+          <strong>New:</strong> The barber who listens. Sixteen customers who tell you half of what they want, and hair
+          that doesn't grow back. And twelve more rooms in Something is wrong here, twelve more things in The mending
+          shop.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -821,6 +822,20 @@
               <b id="fsh"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="the-barber/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/the-barber.jpg"
+                alt="Scissors cut the fringe of somebody in front of a mirror, who looks worried"
+              />
+            </div>
+            <div class="txt">
+              <h2>The barber who listens</h2>
+              <p>Hair that is off is off. So find out first what they need.</p>
+              <b id="brb"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -917,6 +932,7 @@
         set("evo", sum(read("evorun")) ? `${sum(read("evorun"))} of 81 stars` : "");
         const fish = Object.keys(read("fish")?.done ?? {}).length;
         set("fsh", fish ? `${fish} of 25 seas` : "");
+        set("brb", sum(read("barber")) ? `${sum(read("barber"))} of 48 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

@@ -182,6 +182,12 @@ importers:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/the-barber:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/the-bus-that-grows:
     devDependencies:
       esbuild:
