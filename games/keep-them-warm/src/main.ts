@@ -315,13 +315,13 @@ const outside = (dt: number, kind: string) => {
 let drift = 0,
   fall = 0;
 /** Wind or snow that comes in through a hole. */
-const inside = (n: number, e: Effect, power: number) => {
+const inside = (n: number, e: Effect, power: number, pot: boolean) => {
   const y = Y(n);
   g.save();
   g.lineCap = "round";
   if (e.at === "roof") {
     const from = A.roofAt(y),
-      to = y + H - 9,
+      to = y + H - (pot ? 26 : 9),
       many = e.by === -3 ? 13 : 4;
     g.fillStyle = "#fff";
     for (let i = 0; i < many; i++) {
@@ -381,6 +381,7 @@ const board = (n: number, warm: number, then: number | null, line: number) => {
   A.line(g, [x + 3, y + 9, x + 7, y + 13, x + 3, y + 17], "#fff", 2.4);
   A.words(g, DEG(then), x + 29, y + 20, 21, then <= line ? "#ffb3a8" : then > warm ? "#ffe07a" : "#cfe6ff", 0);
 };
+let catAt: number = AT.cat;
 const draw = (dt: number) => {
   time += dt;
   shake = Math.max(0, shake - dt * 30);
@@ -432,7 +433,6 @@ const draw = (dt: number) => {
       }
     }
     if (p.roof && r.on.roof && r.on.roof !== "pot") A.roofCover(g, y, r.on.roof);
-    if (r.on.roof === "pot") A.pot(g, y, 0);
     /* the cold creeps in from the corners */
     const frost = clamp((3.5 - warmth(i)) / 4, 0, 1);
     if (frost > 0) {
@@ -454,7 +454,9 @@ const draw = (dt: number) => {
       g.restore();
     }
   }
-  /* whoever is home */
+  /* whoever is home. The cat makes room for the pot and goes to the other side */
+  const away = rooms.some((p, i) => p.stove && v.rooms[i].on.roof === "pot");
+  catAt = mix(catAt, away ? 76 : AT.cat, Math.min(1, dt * 9));
   for (let i = 0; i < n; i++) {
     const r = v.rooms[i];
     if (now?.walk && t < lead) continue;
@@ -467,7 +469,7 @@ const draw = (dt: number) => {
           : feels({ ...r, warm: Math.round(warmth(i)) });
     A.family(g, Y(i), r.who, feel, r.wrapped, time);
     if (r.who.includes("k") && level.rooms[i].stove)
-      A.cat(g, AT.stove - 36, Y(i) + H - 9, feel === "warm" || feel === "fine", time);
+      A.cat(g, catAt, Y(i) + H - 9, feel === "warm" || feel === "fine", time);
   }
   if (now?.walk && t < lead) {
     /* down or up the ladder, one little crowd */
@@ -479,11 +481,14 @@ const draw = (dt: number) => {
     A.family(g, y, w.who, "fine", w.wrapped, time, x, 0.9);
     if (there.who) A.family(g, Y(1 - w.from), there.who, feels(there), there.wrapped, time);
   }
+  /* in front of them all, or nobody would see it */
+  for (let i = 0; i < n; i++) if (v.rooms[i].on.roof === "pot") A.pot(g, Y(i));
   /* what comes in, and what it costs */
   const strong = now ? clamp(1.6 - Math.abs(t - lead - 0.4) * 1.6, 0.25, 1) : 1;
   if (!s.done || now)
     for (const e of log)
-      if (e.what === "hole" && (e.at === "roof" || v.rooms[e.room].open[e.at as "left"])) inside(e.room, e, strong);
+      if (e.what === "hole" && (e.at === "roof" || v.rooms[e.room].open[e.at as "left"]))
+        inside(e.room, e, strong, v.rooms[e.room].on.roof === "pot");
   for (let i = 0; i < n; i++) {
     const r = s.rooms[i],
       line = R.line(r),
@@ -1034,6 +1039,12 @@ const poke = (x: number, y: number) => {
     if (n === 1) all.push([n, "hatch"]);
     if (s.rooms[n].who) all.push([n, "people"]);
   });
+  /* taking it back costs an hour, so a tap on the pot itself only says how */
+  const [hx, hy] = inHouse(x, y);
+  if (s.rooms.some((r, n) => r.on.roof === "pot" && Math.hypot(hx - A.POT[0], hy - Y(n) - A.POT[1]) < 20)) {
+    tip("The pot waits for snow. Tap the hole in the roof to take it back.");
+    return;
+  }
   const hit = nearest(x, y, all, 40);
   if (!hit) return;
   const [n, at] = hit,

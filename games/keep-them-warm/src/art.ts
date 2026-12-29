@@ -8,7 +8,7 @@ export const W = 340,
   B = 314,
   ROOF = 74;
 /** Where things are in a room, from the left. */
-export const AT = { left: 61, hatch: 101, people: 146, roof: 192, axe: 190, stove: 227, right: 279 } as const;
+export const AT = { left: 61, hatch: 101, people: 146, roof: 192, axe: 190, cat: 191, stove: 227, right: 279 } as const;
 export const C = {
   ink: "#23123b",
   gold: "#ffc928",
@@ -405,7 +405,9 @@ export const doorHole = (g: G, x: number, y: number, open: boolean, side: number
     thing(g, "log", x + 6, y + H - 26, 0.9);
   } else if (on) cover(g, x, t + h / 2 - 2, h - 8, on);
 };
-export const pot = (g: G, y: number, full: number) => thing(g, full > 0.6 ? "tea" : "pot", AT.roof, y + H - 20, 0.85);
+/** The pot stands right under the hole. */
+export const POT = [AT.roof + 4, H - 19] as const;
+export const pot = (g: G, y: number) => thing(g, "pot", POT[0], y + POT[1], 0.9);
 /** The stove, with what still burns in it. */
 export const stove = (g: G, y: number, lit: boolean, fuel: number, time: number, top: number) => {
   const x = AT.stove,
