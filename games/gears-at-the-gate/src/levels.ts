@@ -183,15 +183,15 @@ const second: Level[] = [
     rows: map(`
       . . . . . . . . .
        . . . . . . . .
-      . 1 . . . . . 2 .
+      . 1 . . . . . . .
        . . . . . . . .
-      . . . . . . . . .
+      . . . . . . . 2 .
        . . . . . . . .
       . . . . c . . . .
        . . . . . . . .`),
     ends: [
       { name: "door", way: 1, heavy: 3 },
-      { name: "bow", way: -1 },
+      { name: "bow", way: 1 },
     ],
     box: { small: 6, big: 2 },
     foes: [
@@ -202,7 +202,7 @@ const second: Level[] = [
       ["raider", 19],
     ],
     few: 6,
-    key: "s7,5 s6,4 b8,2 b2,2 s12,2 s14,2",
+    key: "b10,4 s8,2 s6,2 b2,2 s14,4",
   },
   {
     id: "giant",

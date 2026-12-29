@@ -7,7 +7,7 @@ import { allOf, fits, RADIUS, run, type Board, type Gear, type Kind, type Run } 
 import { groups, place, scene, sign, type Box } from "./scene";
 import { air, play, wake } from "./sound";
 import { arrow, axle, LOOKS, wheel, type Look } from "./wheel";
-import { NAME, running, trouble, whyLost } from "./words";
+import { farmersIn, NAME, running, trouble, whyLost } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "build" | "fight" | "over" | "pause" | "ad";
@@ -265,6 +265,7 @@ const over = () => {
   }
   const whole = f.hearts === HEARTS,
     few = most <= level.few,
+    inside = farmersIn(level),
     n = 1 + +whole + +few,
     { gate, ground } = place(view);
   for (let i = 0; i < 4; i++)
@@ -286,7 +287,7 @@ const over = () => {
     to = levels[i + 1];
   after = () => {
     card(
-      `<div class="st big">${starRow(n)}</div><h2>The gate holds!</h2><ul><li>${whole ? "Nobody touched the gate." : `The gate was hit ${HEARTS - f.hearts} ${HEARTS - f.hearts === 1 ? "time" : "times"}. The second star is for none.`}</li><li>${few ? `${most} gears, and ${level.few} were allowed for the third star.` : `${most} gears. The third star is for ${level.few} or fewer.`}</li></ul>${to ? "" : "<p>That was the last one. They went home, and they have started to build a machine of their own.</p>"}<button class="go" id="nx">${to ? "Next" : "Levels"}</button><div class="two"><button id="ag">Again</button>${to ? `<button id="lv">Levels</button>` : ""}</div>`,
+      `<div class="st big">${starRow(n)}</div><h2>The gate holds!</h2><ul>${inside ? `<li>${inside}</li>` : ""}<li>${whole ? "Nobody touched the gate." : `The gate was hit ${HEARTS - f.hearts} ${HEARTS - f.hearts === 1 ? "time" : "times"}. The second star is for none.`}</li><li>${few ? `${most} gears, and ${level.few} were allowed for the third star.` : `${most} gears. The third star is for ${level.few} or fewer.`}</li></ul>${to ? "" : "<p>That was the last one. They went home, and they have started to build a machine of their own.</p>"}<button class="go" id="nx">${to ? "Next" : "Levels"}</button><div class="two"><button id="ag">Again</button>${to ? `<button id="lv">Levels</button>` : ""}</div>`,
       true,
     );
     $("nx").onclick = () => (to ? start(to.id) : menu());

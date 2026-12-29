@@ -49,3 +49,8 @@ export const whyLost = (b: Board, r: Run, f: Pick<Fight, "why" | "all">): string
     };
   return at ? kills[at.kind] : "";
 };
+/** On the card after a win: who got in, "" where nobody wanted to. */
+export const farmersIn = (l: Pick<Level, "foes">): string => {
+  const n = l.foes.filter((q) => q[0] === "farmer").length;
+  return ["", "The farmer is inside.", "Both farmers are inside.", "All three farmers are inside."][n] ?? "";
+};

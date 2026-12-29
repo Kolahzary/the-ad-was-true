@@ -2,8 +2,8 @@
 // `node test.mjs table` prints every level.
 import { begin, FOES, HEARTS, STEP, step } from "./src/fight.ts";
 import { boardOf, chapters, gearsOf, levels } from "./src/levels.ts";
-import { allOf, board, fits, run } from "./src/rules.ts";
-import { running, whyLost } from "./src/words.ts";
+import { allOf, board, fits, ROW, run } from "./src/rules.ts";
+import { farmersIn, running, whyLost } from "./src/words.ts";
 import { always, fight, lazy, machines } from "./solver.mjs";
 
 let bad = 0;
@@ -182,6 +182,40 @@ for (const l of levels) {
     f.hearts,
   );
 }
+/* no level is won by the machines of another one. Only 1-1 and 1-2 are the same board, and there the direction is the point */
+{
+  const still = levels.filter((l) => !l.then),
+    name = (b, m) =>
+      m.map((q) => `${q.kind[0]}${Math.round(b.pegs[q.at].x - 1)},${Math.round((b.pegs[q.at].y - 1) / ROW)}`).join(" ");
+  for (const l of still) {
+    const all = machines(l).map((m) => name(boardOf(l), m));
+    for (const o of still) {
+      if (o === l || [l.id, o.id].sort().join() === "left,wind") continue;
+      const b = boardOf(o),
+        has = Object.values(o.box).reduce((x, y) => x + y, 0),
+        won = all.filter((key) => {
+          const m = gearsOf(b, key);
+          return (
+            m.length === key.split(" ").length &&
+            m.length <= has &&
+            m.every((g) => m.filter((q) => q.kind === g.kind).length <= b.box[g.kind]) &&
+            m.every((g, i) =>
+              fits(
+                b,
+                allOf(
+                  b,
+                  m.filter((_, k) => k !== i),
+                ),
+                g,
+              ),
+            ) &&
+            fight(o, [[0, run(b, m).drive]]).over === "won"
+          );
+        }).length;
+      ok(won <= all.length / 10, `${won} of ${all.length} machines of`, l.id, "also win", o.id);
+    }
+  }
+}
 /* what is said fits what turns, also after a change in the fight */
 {
   const l = levels.at(-1),
@@ -198,6 +232,10 @@ for (const l of levels) {
     /^Stuck!/.test(says(gearsOf(b, "s7,5 s6,6 s6,4 s5,5"))),
     "three in a ring:",
     says(gearsOf(b, "s7,5 s6,6 s6,4 s5,5")),
+  );
+  ok(
+    levels.every((l) => /farmer/.test(farmersIn(l)) === l.foes.some((q) => q[0] === "farmer")),
+    "who came in isn't said",
   );
   const calm = { speed: [], stuck: [], heavy: [], ends: [], drive: [] };
   for (const l of levels) {
