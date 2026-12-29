@@ -411,6 +411,46 @@ const oldCard = async (page, check) => {
   check(!back.length, "the card of a lost house after Back,", back.join(", "), "s after losing");
 };
 
+/** Under the sand: the row of faces, before and after somebody has a job. Nothing may stick out of a face. */
+const faces = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}under-the-sand/index.html`);
+  await page.waitForSelector("#skip:visible");
+  await page.click("#skip");
+  for (const map of [0, 4]) {
+    const seen = await page.evaluate((map) => {
+      const l = [],
+        out = () => {
+          for (const b of document.querySelectorAll("#crew button")) {
+            const a = b.getBoundingClientRect();
+            for (const c of b.querySelectorAll("canvas")) {
+              const q = c.getBoundingClientRect();
+              if (!q.width) continue;
+              if (q.left < a.left - 4 || q.right > a.right + 4 || q.top < a.top - 4 || q.bottom > a.bottom + 4)
+                l.push(`${Math.round(q.width)}x${Math.round(q.height)}`);
+            }
+          }
+          return [...document.querySelectorAll("#crew button canvas")].filter((c) => c.getClientRects().length).length;
+        };
+      sand.start(sand.maps[map].id);
+      const men = sand.world.men.filter((m) => m.folk.good !== "sniff");
+      for (const m of men) Object.assign(m, { state: "up", job: null });
+      sand.tick(0.02);
+      const none = out();
+      men[0].job = "dig";
+      sand.tick(0.02);
+      return { men: men.length, none, one: out(), big: l.join(", ") };
+    }, map);
+    await look(`map ${map + 1}`);
+    check(!seen.big, "a picture sticks out of a face on map", map + 1, seen.big);
+    check(
+      seen.none === seen.men && seen.one === seen.men + 1,
+      "pictures of jobs on map",
+      map + 1,
+      JSON.stringify(seen),
+    );
+  }
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -423,6 +463,7 @@ for (const size of SIZES) {
   }
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "send a try", size, false, sendTry, toWorker) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
+  if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (!only.length)
     for (const [name, data] of [
       ["start first", {}],

@@ -139,6 +139,8 @@ const crew = () => {
       [a, c] = b.querySelectorAll("canvas"),
       bored = !!m.job && !(m.goal && m.busy);
     face(a, m.folk.name, 40, bored);
+    /* no job yet: no picture of one. A canvas nobody has drawn on would be a big yellow box */
+    c.hidden = !m.job;
     if (m.job) icon(c, m.job, 27);
     b.classList.toggle("bored", bored);
     b.setAttribute(
