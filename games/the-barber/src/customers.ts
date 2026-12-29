@@ -598,7 +598,7 @@ const ravi: Customer = {
   name: "Ravi",
   look: { skin: 3, hair: "#1f1618", coat: "#f0ead8", moustache: false },
   hair: curls({ fringe: 4, left: 3.4, right: 3.4 }),
-  says: "When I come on, everybody must see my eyes. In the second act nobody may know me. And I can't go to the barber in between!",
+  says: "When I come on, everybody must see my eyes. In act two nobody may know me. And I can't go to the barber in between!",
   things: [
     {
       icon: "paper",
@@ -664,10 +664,16 @@ const josef: Customer = {
         "Kings don't wear ties.",
       ],
     },
+    {
+      icon: "photo",
+      name: "Our wedding",
+      say: "My wife had just given me the tie. The beard wasn't in front of it yet!",
+      photo: { hair: dry({ fringe: 1.4, left: 1.8, right: 1.8, beard: 0.6 }) },
+    },
   ],
   asks: [
     ["All of it? Are you sure?", "Yes! No. Wait. Is it that time of the year again?"],
-    ["Can you take the tie off?", "This tie? Never. My wife gave it to me."],
+    ["Can you take the tie off?", "This tie? Never. I have worn it since the wedding."],
     ["What kind of soup is it?", "Pea. It used to be."],
   ],
   scenes: [

@@ -171,6 +171,18 @@ for (const l of levels) {
   ok(!lazy.length, l.id, "a lazy way wins:", lazy.join(", "));
   ok(chance < (l.id === "a1" ? 0.25 : 0.12), l.id, "by chance", chance);
 }
+/* ---------- what matters under the hair can be seen before the first cut ---------- */
+{
+  const p = levels.find((l) => l.id === "c4").people[0],
+    ends = (g) => {
+      const h = R.grow(g);
+      return R.JAW + Math.max(...R.of(h, "beard").map((l) => R.seen(h.kind, l.long, false))) * R.F;
+    },
+    /* the tie in draw.ts: from 289 to 311 */
+    shown = p.things.some((t) => t.photo && !t.photo.look && ends(t.photo.hair) < 285);
+  ok(p.look.tie && ends(p.hair) > 311, "Josef's beard isn't in front of his tie any more");
+  ok(shown, "nobody can see where Josef's tie ends");
+}
 /* ---------- the obvious way, that forgets something ---------- */
 /** Zones, where they are cut as one sees it, and whether the hair is wet then. */
 const TRAPS = {
