@@ -81,7 +81,7 @@ if (!share && (!what || what === "count" || what === "days")) {
 const tmp = `node_modules/.cache/dog-${process.pid}.mjs`;
 await build({
   stdin: {
-    contents: `export { Sim, playOut } from "./src/rules"; export { follower, linkOf, readTry } from "./src/try"; export { randomLines, smallArches, smallRoofs, tinyCircles } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`,
+    contents: `export { Sim, playOut } from "./src/rules"; export { follower, linkOf, readTry } from "./src/try"; export { randomLines, rootedArches, smallArches, smallRoofs, tinyCircles } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`,
     resolveDir: ".",
   },
   nodePaths: ["node_modules"],
@@ -99,6 +99,7 @@ const {
   dressed,
   page,
   randomLines,
+  rootedArches,
   smallArches,
   smallRoofs,
   tinyCircles,
@@ -135,6 +136,15 @@ const ASKS_MORE = Object.fromEntries(
     [id === "holes-below" ? 12 : 6, 3, 3],
   ]),
 );
+/* Small shapes that people sent as tries, and that won until these levels were changed (issue 194). They must lose, and so must nearly all of
+ * 60 small arches drawn on into the ground. */
+const SENT = {
+  stilts:
+    "0.18824.14863.18265.15480.17862.16458.17931.19797.18510.21540.19796.22157.20924.21838.21582.21328.22181.20435.22593.19116.22367.17309.21327.14948",
+  "long-leg":
+    "0.20404.15289.20826.17777.20777.19775.20365.20775.19364.22178.18912.22604.18461.22604.17401.21796.15782.19946.14457.17862.13838.16160.14319.14672.15880.13481.17224.13311.17695.14162",
+  "both-sides": "0.22377.8101.22377.10504.20718.11163.18147.11312.17588.10504.17499.9739.18687.6272.19393.6570",
+};
 const lazily = (level, list) =>
   list.filter((strokes) => playOut({ ...level, solution: { strokes } }).outcome?.won).length;
 /** [the first 12 circles, all 60, the small roofs] */
@@ -463,6 +473,20 @@ for (const [i, id] of ids.entries()) {
   if (mostArches !== undefined) {
     const arches = lazily(level, smallArches(level, 30));
     check(arches <= mostArches, id.padEnd(20), `small arches ${arches} of 30, at most ${mostArches}`);
+  }
+  if (SENT[id]) {
+    const t = readTry(`dog=${id}&lines=${SENT[id]}&end=9000&stars=3&tries=1&hint=0&cheap=1&rules=${marks[id]}`, levels),
+      sim = new Sim(level),
+      loop = new Loop(sim, follower(sim, t));
+    for (let i = 0; i < 9000 && !sim.finished; i++) loop.advance(1 / 60);
+    const rooted = lazily(level, rootedArches(level, 60)),
+      arches = lazily(level, smallArches(level, 30));
+    check(
+      sim.outcome?.won === false && rooted <= 2 && arches <= 1,
+      id.padEnd(20),
+      `the small shape somebody sent: ${sim.outcome?.won ? "WINS" : "loses"}`,
+      `| arches into the ground ${rooted} of 60, at most 2 | small arches ${arches} of 30, at most 1`,
+    );
   }
 }
 process.exit(bad ? 1 : 0);

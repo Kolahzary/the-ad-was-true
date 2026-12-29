@@ -170,3 +170,42 @@ export const smallArches = (level: Level, n: number): Lazy[][] => {
     ),
   );
 };
+/** The same, but drawn on into what he stands on, straight or curled under him, and from low over his head to twice as high. The game cuts the
+ * ink off at the ground, so the feet stand exactly on it. */
+export const rootedArches = (level: Level, n: number): Lazy[][] => {
+  const roll = dice(`root ${level.id}`),
+    between = (a: number, b: number) => a + (b - a) * roll();
+  return Array.from({ length: n }, (_, i) =>
+    tillEmpty(
+      level,
+      level.dogs.map(({ x, y }, k) => {
+        const left = between(19, 44),
+          right = between(19, 44),
+          high = between(21, 56),
+          /* a round roof, or nearly a box */
+          square = i % 2 ? 1 : 0.45,
+          deep = [between(20, 36), between(20, 36)],
+          curl = [0, 1].map(() => (roll() < 0.4 ? between(8, 30) : 0)),
+          rough = between(0, 2),
+          [u, v] = [between(0, 6.28), between(0, 6.28)],
+          roof = Array.from({ length: 17 }, (_, j) => {
+            const a = (Math.PI * j) / 16,
+              c = Math.cos(a),
+              s = Math.sin(a) ** square;
+            return [
+              x - (c > 0 ? left : right) * Math.sign(c) * Math.abs(c) ** square + rough * Math.sin(3 * a + u),
+              y + high * s + rough * Math.sin(4 * a + v),
+            ];
+          }),
+          points = [
+            [x - left + curl[0], y - deep[0]],
+            [x - left, y - Math.min(18, deep[0] - 2)],
+            ...roof,
+            [x + right, y - Math.min(18, deep[1] - 2)],
+            [x + right - curl[1], y - deep[1]],
+          ].map(([a, b]) => [Math.min(394, Math.max(8, a)), Math.max(36, b)]);
+        return { delay: k ? 0.4 : 0, points: roll() < 0.5 ? points : points.reverse() };
+      }),
+    ),
+  );
+};
