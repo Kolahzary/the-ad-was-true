@@ -151,6 +151,43 @@ export const ART: Record<string, string[]> = {
     "..kCCCCCCCCCk...",
     "...kkkkkkkkk....",
   ],
+  /* the small one: a nightshirt, wet hair over the face, mud on the feet */
+  small0: [
+    "................",
+    "................",
+    "................",
+    ".....kkkkk......",
+    "....kddddddk....",
+    "...kddddddddk...",
+    "...kdddsddsdk...",
+    "...kdddwddwdk...",
+    "...kddsssssdk...",
+    "....kdskkskk....",
+    "....kwwwwwk.....",
+    "...kwwwwwwwk....",
+    "...kswwwwwsk....",
+    "...kcwwwwwck....",
+    "....kNkkkNk.....",
+    "....kk...kk.....",
+  ],
+  small1: [
+    "................",
+    "................",
+    ".....kkkkk......",
+    "....kddddddk....",
+    "...kddddddddk...",
+    "...kdddsddsdk...",
+    "...kdddwddwdk...",
+    "...kddsssssdk...",
+    "....kdskkskk....",
+    "....kwwwwwk.....",
+    "..kkwwwwwwwkk...",
+    "..kswwwwwwwsk...",
+    "...kwwwwwwwk....",
+    "...kcwwwwwck....",
+    "...kNNkkkkNNk...",
+    "...kkk....kkk...",
+  ],
   lumi: [
     "................",
     "................",
@@ -350,6 +387,12 @@ export const ART: Record<string, string[]> = {
     "........yyyyyy..",
   ],
 };
+/** Other leaves for other times of the year. */
+const LEAF: Record<string, Record<string, string>> = {
+  autumn: { g: "#eba03c", G: "#b9602c" },
+  bare: { g: "#a8714e", G: "#74493a" },
+  snow: { g: "#f4f9ff", G: "#8fa9c6", w: "#ffffff" },
+};
 const cache = new Map<string, HTMLCanvasElement>();
 /** The picture as a small canvas, `tint` for another look: "hollow" is without colour and without eyes, "twin" has no face. */
 export const sprite = (name: string, tint = "") => {
@@ -375,6 +418,7 @@ export const sprite = (name: string, tint = "") => {
                 : "yYrRpbB".includes(q)
                   ? "#a5a0c0"
                   : "#8e89aa";
+      else if (LEAF[tint]) col = LEAF[tint][q] ?? col;
       else if (tint === "twin")
         col =
           {

@@ -17,7 +17,7 @@ import {
 import { draw, type Scene } from "./scene";
 import { air, play, wake } from "./sound";
 import { sprite } from "./sprites";
-import { BACK, CAN, NAME, THE_END, WHISPER, chapters, leftText } from "./story";
+import { BACK, CAN, NAME, THE_END, THE_LAST, WHISPER, chapters, leftText } from "./story";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "pause" | "caught" | "morning";
@@ -58,6 +58,10 @@ let level: Level = levels[0],
   won = 0,
   adT = 0,
   adN = 0;
+/** So many nights there were at first. */
+const OLD = 24;
+/** How wrong the picture and the tune are, chapter by chapter. A year later it begins quietly again. */
+const ODD = [0, 1, 2, 3, 4, 5, 2, 3, 4];
 const store = () => keep("grass", JSON.stringify(save)),
   calm = () => save.calm || still,
   STEP = 0.15;
@@ -174,7 +178,7 @@ const start = (id: string) => {
   spoke = 0;
   armed = target = endAt = -1;
   won = 0;
-  air.wrong = level.chapter;
+  air.wrong = ODD[level.chapter];
   mode = "play";
   only("hud", "panel");
   $("name").textContent = level.name;
@@ -210,7 +214,11 @@ const act = (v: Move) => {
       say(`${NAME[m.n.with[i]]} is gone. Something walked over it.`);
     }
   });
-  if (v.do === "put" && level.chapter < 4 && !past.some((q) => q.help[v.who] !== -1)) {
+  /* who comes back has taken the first word */
+  if (haunt && level.chapter > 5 && past.length === 1) {
+    say(level.before);
+    spoke = past.length;
+  } else if (v.do === "put" && level.chapter < 4 && !past.some((q) => q.help[v.who] !== -1)) {
     say(CAN[m.n.with[v.who]]);
     spoke = past.length;
   } else if (past.length > spoke + 9 && !s.end) {
@@ -247,6 +255,7 @@ const WHY: Record<string, string> = {
   twin: "You met yourself. When you go left it goes right, up and down are the same.",
   still: "You looked away. It only moves behind your back.",
   hollow: "It is slow, but it always knows where you are. One step for two of yours.",
+  small: "It took your hand. It goes where you were three turns ago, so don't stay, and don't turn round into it.",
 };
 const caught = () => {
   mode = "caught";
@@ -283,8 +292,10 @@ const morning = () => {
   }
   store();
   play(all ? "won" : "half");
-  const whole = count() === levels.length,
-    text = all ? (whole && !next ? THE_END : level.after) : leftText(lost);
+  /* the first story ends with its last night, the second one with the very last */
+  const whole = (l: Level[]) => l.every((q) => save.done[q.id] === 2),
+    ends = next ? i === OLD - 1 && whole(levels.slice(0, OLD)) : whole(levels),
+    text = all ? (ends ? (next ? THE_END : THE_LAST) : level.after) : leftText(lost);
   card(
     `<div class="moon">${m.n.with.map((h, k) => `<img alt="${NAME[h]}${s.help[k] === -1 ? "" : ", left behind"}" class="${s.help[k] === -1 ? "" : "gone"}" src="${face(h)}">`).join("")}</div><h2>${all ? (m.n.with.length ? "Everybody is home" : "Home") : "You are home"}</h2><p>${text}</p>${extra}${all ? "" : `<p>${before === 2 ? "But you know that there is a way." : levels[i + LATER] ? "There is a way to bring everybody home." : "Go back for it. There is a way."}</p>`}${next ? `<button class="go" id="nx">Next night</button>` : ""}<div class="two"><button id="ag">${all ? "Again" : "Go back out"}</button><button id="lv">Nights</button></div>`,
     true,
@@ -301,6 +312,9 @@ const paint = () => {
     next =
       levels.find((l, i) => !save.done[l.id] && isOpen(i)) ?? levels.find((l) => save.done[l.id] !== 2) ?? levels[0];
   $("total").innerHTML = `<b>${n}</b> of ${levels.length} nights`;
+  /* somebody who had come to the end of the first story */
+  if (levels.slice(0, OLD).every((l) => save.done[l.id]) && !levels.slice(OLD).some((l) => save.done[l.id]))
+    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new nights are waiting!<br>`);
   $("go").textContent = levels.some((l) => save.done[l.id]) ? `Night ${levels.indexOf(next) + 1}` : "Play";
   $("go").onclick = () => start(next.id);
   $("chapters").innerHTML = chapters
@@ -356,6 +370,7 @@ const SHORT: Record<Helper, string> = {
     twin: "The other one mirrors you: left is right.",
     still: "The ones that stand move behind your back.",
     hollow: "The slow one takes one step for two of yours.",
+    small: "The small one goes where you were three turns ago. It is heavy enough for a stone.",
   };
 const pause = () => {
   if (mode !== "play") return;
@@ -656,7 +671,7 @@ const tick = (dt: number) => {
   slipT -= dt;
   if (slipT < 0) {
     slip = slip ? 0 : level.chapter ? Math.floor(time * 100) : 0;
-    slipT = slip ? 0.09 : 9 - level.chapter * 1.3 + (Math.floor(time * 10) % 5);
+    slipT = slip ? 0.09 : 9 - ODD[level.chapter] * 1.3 + (Math.floor(time * 10) % 5);
   }
   draw(g, view, scene());
 };

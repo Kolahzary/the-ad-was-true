@@ -14,8 +14,11 @@ export interface Night {
 }
 /** Lumi gives light, Dob is heavy, Skree sings, Wim swims. */
 export type Helper = "lumi" | "dob" | "skree" | "wim";
-/** shade: comes when it sees you. twin: does what you do, like in a mirror. still: moves when you don't look. hollow: comes slowly, always. */
-export type Foe = "shade" | "twin" | "still" | "hollow";
+/** shade: comes when it sees you. twin: does what you do, like in a mirror. still: moves when you don't look. hollow: comes slowly, always.
+ *  small: goes where you were three turns ago. */
+export type Foe = "shade" | "twin" | "still" | "hollow" | "small";
+/** So many turns the small one is behind you. */
+export const BEHIND = 3;
 export interface Strange {
   kind: Foe;
   at: [number, number];
@@ -32,6 +35,8 @@ export interface State {
   mind: number[];
   /** Hollows take every second turn. */
   odd: number;
+  /** Where you were one, two and three turns ago. Only kept while a small one is out there. */
+  trail: number[];
   end: "" | "caught" | "home";
 }
 export type Move =
@@ -76,6 +81,7 @@ export const begin = (m: Map): State => {
     foes: m.n.strange.map((s) => at(s.at)),
     mind: m.n.strange.map(() => -1),
     odd: 0,
+    trail: m.n.strange.some((s) => s.kind === "small") ? Array(BEHIND).fill(at(m.n.you)) : [],
     end: "",
   };
 };
@@ -192,6 +198,10 @@ const night = (m: Map, s: State, went: number) => {
         dy = Math.floor(at / m.w) - Math.floor(s.you / m.w),
         seen = [dy < 0, dx > 0, dy > 0, dx < 0][s.face];
       if (!seen) to = toward(m, at, s.you, ok);
+    } else if (kind === "small") {
+      /* in your footsteps, or the shortest way back to them. What is in its way there stops it */
+      const n = toward(m, at, s.trail[BEHIND - 1], ok);
+      if (ok(n)) to = n;
     } else if (!s.odd) to = toward(m, at, s.you, ok);
     s.foes[i] = to;
     if (to === s.you) {
@@ -214,6 +224,7 @@ export const after = (m: Map, s0: State, v: Move): State | null => {
       foes: s0.foes.slice(),
       mind: s0.mind.slice(),
       odd: s0.odd,
+      trail: s0.trail.length ? [s0.you, ...s0.trail.slice(0, -1)] : s0.trail,
       end: "",
     },
     open = gateOpen(m, s);
@@ -264,6 +275,8 @@ export const keyOf = (m: Map, s: State) => {
   for (const h of s.help) k = k * b + h + 2;
   for (const f of s.foes) k = k * b + f;
   for (let i = 0; i < s.mind.length; i++) if (m.n.strange[i].kind === "shade") k = k * b + s.mind[i] + 1;
+  /* every footstep is beside the one before, or the same */
+  s.trail.forEach((c, i) => (k = k * 5 + m.next[i ? s.trail[i - 1] : s.you].indexOf(c) + 1));
   return (k * 4 + s.face) * 2 + s.odd;
 };
 /** Which numbers were there already. Much quicker than a Set. */

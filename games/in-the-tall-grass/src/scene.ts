@@ -20,7 +20,13 @@ export const MOOD: [string, string, string, string, string][] = [
   ["#a7bfc9", "#92adba", "#7a96a6", "#4577b8", "rgba(24,14,84,.42)"],
   ["#b9b0c9", "#a59bb9", "#8d82a5", "#5a63ae", "rgba(28,10,74,.44)"],
   ["#c9a9b5", "#b793a1", "#9f7989", "#7a4f9a", "rgba(36,6,60,.46)"],
+  /* a year later: autumn, late autumn, snow */
+  ["#e2d08c", "#d3be78", "#b79f5c", "#5f93b8", "rgba(40,20,74,.34)"],
+  ["#d6bb9c", "#c7a988", "#a3805f", "#56809f", "rgba(30,14,68,.36)"],
+  ["#f2f6fb", "#e2eaf4", "#b7c6da", "#5577ad", "rgba(28,26,92,.42)"],
 ];
+/** What trees and grass look like in a chapter. */
+const LEAVES = ["", "", "", "", "", "", "autumn", "bare", "snow"];
 export const rnd = (a: number, b: number) => {
   const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return v - Math.floor(v);
@@ -101,13 +107,22 @@ const place = (g: G, v: View, x: number, y: number) => {
 };
 const square = (g: G, mood: number, x: number, y: number, c: string) => {
   ground(g, mood, x, y);
-  if (c === "#") g.drawImage(sprite("tree"), 0, 0);
+  if (c === "#") g.drawImage(sprite("tree", LEAVES[mood]), 0, 0);
 };
 const shadow = (g: G, mood: number, a: number, outside: boolean) => {
   g.globalAlpha = a;
   dot(g, MOOD[mood][4], 0, 0, 16, 16);
   if (outside) dot(g, "rgba(16,10,40,.42)", 0, 0, 16, 16);
   g.globalAlpha = 1;
+};
+/** One foot, with the toes to where it went. */
+const foot = (g: G, x: number, y: number, d: number, mood: number) => {
+  const c = mood > 7 ? "#5a6f9c" : "#4a2a1e",
+    tall = d === 0 || d === 2;
+  dot(g, c, x, y, tall ? 3 : 5, tall ? 5 : 3);
+  if (d === 0) (dot(g, c, x, y - 2), dot(g, c, x + 2, y - 2));
+  else if (d === 2) (dot(g, c, x, y + 6), dot(g, c, x + 2, y + 6));
+  else (dot(g, c, d === 3 ? x - 2 : x + 6, y), dot(g, c, d === 3 ? x - 2 : x + 6, y + 2));
 };
 const FACE = ["up", "side", "down", "side"];
 export const draw = (g: G, v: View, q: Scene) => {
@@ -134,6 +149,39 @@ export const draw = (g: G, v: View, q: Scene) => {
         g.drawImage(sprite(down ? "sunk" : "stone"), 0, 0);
       }
     }
+  /* your last footsteps, while somebody goes in them */
+  if (!s.end)
+    [1, 0].forEach((i) => {
+      const c = s.trail[i];
+      if (c === undefined || c === s.you || "~H".includes(m.cell[c]) || (i && c === s.trail[0])) return;
+      const n = i ? s.trail[0] : s.you,
+        d = m.next[c].indexOf(n);
+      at(c % W, Math.floor(c / W));
+      g.globalAlpha = i ? 0.75 : 1;
+      if (d === 0 || d === 2)
+        for (const [u, w] of d
+          ? [
+              [4, 3],
+              [9, 8],
+            ]
+          : [
+              [4, 8],
+              [9, 3],
+            ])
+          foot(g, u, w, d, mood);
+      else
+        for (const [u, w] of d === 3
+          ? [
+              [8, 4],
+              [3, 9],
+            ]
+          : [
+              [3, 4],
+              [8, 9],
+            ])
+          foot(g, u, w, d, mood);
+      g.globalAlpha = 1;
+    });
   /* where the tall ones look */
   if (!s.end)
     s.foes.forEach((f, i) => {
@@ -189,11 +237,11 @@ export const draw = (g: G, v: View, q: Scene) => {
         put(y - 0.35, () => {
           const sway = q.calm ? 0 : Math.round(Math.sin(time * 1.4 + x * 1.3 + y) * 0.7);
           at(x, y);
-          g.drawImage(sprite("grass0"), 0, 0, 16, 9, sway, 0, 16, 9);
+          g.drawImage(sprite("grass0", LEAVES[mood]), 0, 0, 16, 9, sway, 0, 16, 9);
         });
         put(y + 0.24, () => {
           at(x, y);
-          g.drawImage(sprite("grass0"), 0, 9, 16, 7, 0, 9, 16, 7);
+          g.drawImage(sprite("grass0", LEAVES[mood]), 0, 9, 16, 7, 0, 9, 16, 7);
         });
       }
     }
@@ -238,7 +286,8 @@ export const draw = (g: G, v: View, q: Scene) => {
         const dx = (f % W) - (s.you % W),
           dy = Math.floor(f / W) - Math.floor(s.you / W);
         name = [dy < 0, dx > 0, dy > 0, dx < 0][s.face] || frozen ? "still" : "still1";
-      } else if (kind === "hollow") {
+      } else if (kind === "small") name = step ? "small1" : "small0";
+      else if (kind === "hollow") {
         name = q.hollow[i];
         tint = "hollow";
       }

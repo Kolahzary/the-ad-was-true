@@ -1,4 +1,4 @@
-// Six chapters with four nights each, and what the text box says. It starts like a cute old game.
+// Nine chapters with four nights each, and what the text box says. It starts like a cute old game.
 import type { Helper } from "./rules.ts";
 
 export const NAME: Record<Helper, string> = { lumi: "Lumi", dob: "Dob", skree: "Skree", wim: "Wim" };
@@ -170,10 +170,91 @@ export const chapters: Chapter[] = [
       },
     ],
   },
+  {
+    title: "One spoon left",
+    blurb: "A year later. Everybody has a chair now, and one spoon is still lying there.",
+    nights: [
+      {
+        name: "Small feet",
+        before: "Somebody small goes where you went, three turns behind you. Don't stay, and don't turn round.",
+        after: "There is mud on the stairs again. This time you don't wipe it away.",
+      },
+      {
+        name: "Heavier than it looks",
+        before: "A stone, a gate, and you have brought nobody. That is not quite true.",
+        after: "Mother asks who held the gate for you. Nobody, you say. Under the stairs nobody giggles.",
+      },
+      {
+        name: "Dob comes too",
+        before: "Dob can hold the gate, or Dob can come with you. For both it takes one more.",
+        after: "Dob snores. Under the table something small snores, too.",
+      },
+      {
+        name: "No time to hide",
+        before: "In the grass one waits until they have gone. Tonight you can't wait.",
+        after: "You put a bowl of soup outside the door. In the morning it is empty, and washed.",
+      },
+    ],
+  },
+  {
+    title: "They walk in their sleep",
+    blurb: "By day they sit at your table. At night they forget.",
+    nights: [
+      {
+        name: "A song for the stone",
+        before: "The tall one goes to where Skree sings. So it matters where Skree sings.",
+        after: "The tall one is back in bed. Its feet stick out at the end. They always did.",
+      },
+      {
+        name: "Wait for me",
+        before: "The one from the mirror can't move in the light. You can.",
+        after: "It brushes its hair beside you. Tonight it is a little ahead.",
+      },
+      {
+        name: "Which one do you watch?",
+        before: "One stops when you look at it. The other one doesn't care.",
+        after: "They went back hand in hand. Nobody had asked them to.",
+      },
+      {
+        name: "Three on one path",
+        before: "The tall one looks for you. The other one is you, nearly. They must not mix that up.",
+        after: "Mother tucks in everybody. It takes until midnight.",
+      },
+    ],
+  },
+  {
+    title: "The first snow",
+    blurb: "In the snow one can see whose feet they are. They are yours, only smaller.",
+    nights: [
+      {
+        name: "Before the ice comes",
+        before: "Wim carries whoever steps on it. Whoever.",
+        after: "Four wet feet in the hall. And two small ones.",
+      },
+      {
+        name: "Look back once",
+        before: "One stops when you look at it. One comes when you stop. You can't do both.",
+        after: "You left the door open a little. It was only a little cold.",
+      },
+      {
+        name: "Second verse",
+        before: "The tall one likes the song. The small one knows the words.",
+        after: "Skree sings the one from when you were small. Under the table somebody hums along.",
+      },
+      {
+        name: "Come in",
+        before: "The last spoon is on the table. One more has to come in tonight.",
+        after: "It is warm. Everybody is here.",
+      },
+    ],
+  },
 ];
 /** When the whole game is done with everybody home. */
 export const THE_END =
   "They come out of the grass, one after another: the tall ones, the one with your cap, the one that stood. In the sun they are quite small. Mother puts five more spoons on the table.";
+/** And when the second story is done as well. */
+export const THE_LAST =
+  "This time you stand still. You leave the door open and wait. Somebody small comes in, with snow on the feet, and takes your hand. Then it sits down in front of the last spoon. It is your old place. Nobody says a word. Mother shuts the door.";
 export const leftText = (l: Helper[]) => {
   const n = l.map((h) => NAME[h]),
     who = n.length < 2 ? n[0] : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`;
@@ -216,6 +297,24 @@ export const WHISPER: string[][] = [
     "It says your name. It says it nicely.",
     "They are not angry. That is the worst part.",
     "Look at their hands. They still hold them like yours.",
+  ],
+  [
+    "Small steps behind you. Exactly as many as yours.",
+    "You hop. A little later something hops.",
+    "The leaves lie still. Only where you walked they don't.",
+    "Somebody counts with you: one, two, three.",
+  ],
+  [
+    "They snore while they walk.",
+    "It wears a blanket. It is your blanket.",
+    "One must not wake them, Mother says. Or was it the other way round?",
+    "Its eyes are shut. It knows the way all the same.",
+  ],
+  [
+    "Two rows of feet in the snow. One of them is yours.",
+    "The snow makes everything quiet. Almost everything.",
+    "It has cold hands. You remember having them.",
+    "The lamp at home is on. The door is open a little.",
   ],
 ];
 export const BACK = [

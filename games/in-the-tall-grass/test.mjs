@@ -1,8 +1,25 @@
 // Tries everything: every night can be done with everybody home, also when somebody comes back, and nobody comes along for nothing.
+import { fork } from "node:child_process";
+import { availableParallelism } from "node:os";
 import { nights } from "./src/nights.ts";
 import { after, allHome, begin, gateOpen, lit, mapOf, moves, sees, solve } from "./src/rules.ts";
 import { chapters } from "./src/story.ts";
 
+// node test.mjs   shares the nights out over at most 4 processes, or as many as SHARES says
+const [share, shares] = process.argv.slice(2).map(Number);
+if (!shares) {
+  const n = +process.env.SHARES || Math.max(1, Math.min(4, availableParallelism() >> 1)),
+    all = await Promise.all(
+      Array.from(
+        { length: n },
+        (_, i) =>
+          new Promise((done) => fork(import.meta.filename, [String(i), String(n)]).on("exit", (c) => done(c ?? 1))),
+      ),
+    );
+  if (all.some((c) => c)) process.exit(1);
+  console.log(`all good: ${nights.length} nights`);
+  process.exit(0);
+}
 let bad = 0;
 const ok = (yes, ...what) => {
     if (yes) return;
@@ -65,6 +82,22 @@ const ok = (yes, ...what) => {
   const at = [];
   for (let i = 0; i < 4; i++) at.push((s = after(m, s, wait)).foes[0]);
   ok(at.join() === "6,5,5,4", "it isn't slow", at.join());
+  /* the small one: in your footsteps, three turns behind, also over a stone */
+  m = tiny(["@......", "......."], [{ kind: "small", at: [0, 1] }]);
+  s = begin(m);
+  const steps = [];
+  for (let i = 0; i < 6; i++) steps.push((s = after(m, s, go(1))).foes[0]);
+  ok(steps.join() === "0,0,0,1,2,3", "it isn't in your footsteps", steps.join());
+  ok(after(m, after(m, after(m, s, wait), wait), wait).end === "caught", "one can stand still before it");
+  m = tiny(["..o...G", "@......", "......."], [{ kind: "small", at: [0, 2] }]);
+  s = begin(m);
+  for (const d of [0, 1, 1, 1, 1, 1]) s = after(m, s, go(d));
+  ok(s.foes[0] === 2 && gateOpen(m, s), "it is too light for a stone", s.foes[0]);
+  /* Dob is in its way, too */
+  m = tiny(["@......"], [{ kind: "small", at: [6, 0] }], ["dob"]);
+  s = after(m, begin(m), { do: "put", who: 0, dir: 1 });
+  for (let i = 0; i < 9; i++) s = after(m, s, wait);
+  ok(s.foes[0] === 6 && !s.end, "it walks through Dob", s.foes[0]);
   /* stones, gates, water */
   m = tiny(["o@G.", "~~~~"], [], ["dob", "wim"]);
   s = begin(m);
@@ -79,6 +112,39 @@ const ok = (yes, ...what) => {
 }
 
 /* ---------- the nights ---------- */
+/** How many of 200 careless players bring everybody home: any step that isn't caught at once, or, with the chance `run`, one that is nearer to the house. */
+const lazy = (m, seed, run) => {
+  let won = 0;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff,
+    far = (s) => {
+      const d = Array(m.cell.length).fill(99),
+        l = [m.cell.indexOf("H")];
+      d[l[0]] = 0;
+      for (const c of l)
+        for (const n of m.next[c])
+          if (n >= 0 && d[n] === 99 && !"#G".includes(m.cell[n]) && (m.cell[n] !== "~" || s.help.includes(n))) {
+            d[n] = d[c] + 1;
+            l.push(n);
+          }
+      return d;
+    };
+  for (let g = 0; g < 200; g++) {
+    let s = begin(m);
+    for (let k = 0; k < 100 && !s.end; k++) {
+      const all = moves(m, s).flatMap((v) => after(m, s, v) ?? []),
+        safe = all.filter((n) => n.end !== "caught");
+      let l = safe.length ? safe : all;
+      if (rnd() < run) {
+        const d = far(s),
+          best = Math.min(...l.map((n) => d[n.you]));
+        l = l.filter((n) => d[n.you] === best);
+      }
+      s = l[Math.floor(rnd() * l.length)];
+    }
+    if (allHome(s)) won++;
+  }
+  return won;
+};
 const ways = [];
 ok(
   nights.length === chapters.length * 4 && chapters.every((c) => c.nights.length === 4),
@@ -88,6 +154,7 @@ ok(
 ok(new Set(nights.map((n) => n.id)).size === nights.length, "the same name twice");
 ok(new Set(nights.map((n) => n.rows.join())).size === nights.length, "the same map twice");
 for (const [i, q] of nights.entries()) {
+  if (i % shares !== share) continue;
   const m = mapOf({ ...q, name: "" }),
     a = solve(m, 900000);
   ok(
@@ -97,7 +164,7 @@ for (const [i, q] of nights.entries()) {
   );
   ok(a.all && allHome(walk(m, a.all)), q.id, "not everybody gets home");
   if (!a.all) continue;
-  ways.push(`${a.all.length}${a.any.length < a.all.length ? `(${a.any.length})` : ""}`);
+  ways.push(`${i + 1}: ${a.all.length}${a.any.length < a.all.length ? `(${a.any.length})` : ""}`);
   /* there is time to look: nothing catches you in the first step, whatever you do */
   ok(
     moves(m, begin(m)).every((v) => after(m, begin(m), v)?.end !== "caught"),
@@ -118,6 +185,13 @@ for (const [i, q] of nights.entries()) {
     const e = solve(mapOf({ ...q, name: "", strange: q.strange.filter((_, j) => j !== +k) }), 400000);
     ok(!e.all || e.all.length < a.all.length, q.id, "nobody has to fear", q.strange[k].kind);
   }
+  /* a year later: nobody gets everybody home by wandering about, or by running home, with or without a few steps aside */
+  if (i >= 24)
+    for (const run of [0, 0.65, 1]) {
+      const n = lazy(m, i + 1, run);
+      /* the first one only shows what the small one does */
+      ok(n <= (i === 24 ? 40 : 12), q.id, "won by", run ? "running" : "wandering", n, "of 200");
+    }
   /* who was left behind two nights before stands there too */
   if (i >= 2 && nights[i - 2].with.length && q.id !== "f4") {
     ok(q.ghost, q.id, "has no place for who comes back");
@@ -127,6 +201,4 @@ for (const [i, q] of nights.entries()) {
   }
 }
 if (bad) process.exit(1);
-console.log(
-  `all good: ${nights.length} nights, steps with everybody (and the short way that leaves somebody): ${ways.join(", ")}`,
-);
+console.log(`steps with everybody (and the short way that leaves somebody): ${ways.join(", ")}`);
