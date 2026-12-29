@@ -17,11 +17,12 @@ import * as A from "./art";
 import { cast, icon } from "./figures";
 import { water } from "./places";
 import { begin, goal, perform, starsFor } from "./play";
+import { react, REACTIONS } from "./reactions";
 import { chapters, levels } from "./scenes";
 import type { Scene } from "./scenes";
 import { mood, play, pluck, wake } from "./sound";
 import type { Script, Stage } from "./stage";
-import { fits, makes, OTHER, THINGS } from "./things";
+import { fits, makes, THINGS } from "./things";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "list";
@@ -171,7 +172,7 @@ const paint = (bad = false) => {
     (tapped
       ? `<button class="del" aria-label="Take the last letter back"><svg viewBox="0 0 24 24"><path d="M8 5h13v14H8l-6-7zM12 9l5 6m0-6-5 6"/></svg></button>`
       : "") +
-    (path.length ? path.map((i) => scene.letters[i]) : film && THINGS[last] ? [...last] : [])
+    (path.length ? path.map((i) => scene.letters[i]) : film && (THINGS[last] || REACTIONS[last]) ? [...last] : [])
       .map((c) => `<b>${c}</b>`)
       .join("") +
     (tapped && path.length > 1
@@ -259,14 +260,21 @@ const spell = (w: string) => {
     }
     return;
   }
-  /* no such thing */
+  if (REACTIONS[w]) {
+    /* a word, but no thing: it doesn't count, and he shows what he makes of it */
+    drop();
+    const times = spelled.get(w) ?? 0;
+    spelled.set(w, times + 1);
+    film = react(S, w, times);
+    paint();
+    return;
+  }
+  /* no such word */
   const [q, x] = [w, S.hero.pose];
   play("nope");
   S.hero.pose = "shrug";
   S.hero.mood = "sly";
-  const lines = OTHER.has(w)
-    ? [`“${q}” is a word, but he can't hold it.`, `“${q}”. True. But not a thing.`, `“${q}”? Nothing appears.`]
-    : [`“${q}”? Never heard of it.`, `“${q}”. He looks it up. Nothing.`, `A “${q}”? What would that be?`];
+  const lines = [`“${q}”? Never heard of it.`, `“${q}”. He looks it up. Nothing.`, `A “${q}”? What would that be?`];
   say(lines[(tries + q.length) % 3], 2.4);
   film = (function* (): Script {
     let t = 0;
@@ -326,6 +334,7 @@ const after = () => {
     tries = 0;
     if (!solved()) help = 0;
   } else if (THINGS[last] && last) tries++;
+  else if (REACTIONS[last]) tries += 0.5;
   paint();
   if (S.out) {
     outAt = 0;
@@ -344,6 +353,8 @@ const after = () => {
   nudge();
 };
 let marks = 0;
+/** How often he has reacted to a word in this scene. */
+const spelled = new Map<string, number>();
 
 /* ---------- what the scripts ask for: sounds and sparks ---------- */
 let floats: { x: number; y: number; t: number; what: string; c: string; size: number }[] = [];
@@ -353,7 +364,8 @@ const float = (what: string, x: number, y: number, c = "#fff", n = 1, s = 20) =>
 };
 const cue = (what: string, x = S.hero.x, y = S.hero.y - 60) => {
   play(what);
-  if (what === "puff") bits.burst(x, y, 9, ["#fff", "#e6dcff"], 80, 0, 7, 0.4);
+  if (what === "dots") float("…", x, y - 6, "#fff", 1, 30);
+  else if (what === "puff") bits.burst(x, y, 9, ["#fff", "#e6dcff"], 80, 0, 7, 0.4);
   else if (what === "get") bits.burst(x, y, 9, [C.gold, "#fff"], 130, 120, 3.4, 0.5, 1);
   else if (what === "huh") float("!", x, y - 8, C.gold, 1, 34);
   else if (what === "bite") bits.burst(x, y, 6, [C.woodL, C.cream], 90, 400, 2.6, 0.5);
@@ -432,6 +444,17 @@ const draw = (dt: number) => {
         x = spot(i, 4) * 400 - 10;
       A.line(g, [x, y, x - 5, y + 17], "rgba(190,225,255,.75)", 2.4);
     }
+  /* a word about heat or darkness */
+  for (const [k, c] of [
+    [(S.v.glow ?? 0) * 0.28, "#ff8c32"],
+    [(S.v.dim ?? 0) * 0.62, "#0c0828"],
+  ] as [number, string][])
+    if (k) {
+      g.globalAlpha = k;
+      g.fillStyle = c;
+      g.fillRect(-400, -600, 1200, 1400);
+      g.globalAlpha = 1;
+    }
   for (const b of [S.hero, ...Object.values(S.others)])
     if (b.mood === "asleep" && !b.hide)
       for (let i = 0; i < 2; i++) {
@@ -489,6 +512,7 @@ const setUp = (q: Scene) => {
   film = null;
   queue = last = "";
   tries = help = marks = 0;
+  spelled.clear();
   idle = 0;
   outAt = -1;
   floats = [];

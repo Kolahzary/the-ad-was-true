@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { levels, chapters } from "./src/scenes.ts";
 import { begin, goal, perform, starsFor } from "./src/play.ts";
-import { fits, makes, OTHER, THINGS } from "./src/things.ts";
+import { AGAIN, react, REACTIONS } from "./src/reactions.ts";
+import { fits, makes, THINGS } from "./src/things.ts";
 import { LOOKS } from "./src/art.ts";
 const DT = 1 / 30;
 let longest = [0, ""];
@@ -54,8 +55,31 @@ const flags = (S) =>
     .filter((k) => S.did[k])
     .sort()
     .join("+");
+/** All that a reaction must leave as it is: who and what is there, where, and what has been done. */
+const photo = (S) => {
+  const { cue: _, text: _t, textT: _s, shake: _h, ...all } = S;
+  return JSON.stringify(all, (k, v) => (k === "t" ? undefined : v));
+};
+/** He reacts to a word that is no thing: short, with a line that fits, and then the scene is as it was. */
+const reacts = (scene, S, word, times) => {
+  const was = photo(S),
+    name = `${scene.id} ${word}`;
+  let sec = 0,
+    moved = false;
+  S.text = "";
+  for (const s = react(S, word, times); !s.next(DT).done; sec += DT) {
+    moved ||= photo(S) !== was;
+    assert(sec < 2.4, `${name}: he takes too long over it`);
+    assert(Math.abs(S.hero.x) < 400 && Number.isFinite(S.hero.y + (S.hero.rot ?? 0)), `${name}: nowhere`);
+  }
+  assert(S.text.length > 2 && S.text.length < 62, `${name}: no line, or a long one: ${S.text}`);
+  assert(moved && sec > 0.9, `${name}: nothing to see`);
+  assert.equal(photo(S), was, `${name}: something is different afterwards`);
+  return S.text;
+};
 let states = 0,
-  plays = 0;
+  plays = 0,
+  reactions = 0;
 for (const scene of levels) {
   const all = makes(scene.letters);
   assert(all.length >= 4, `${scene.id} has only ${all.length} things`);
@@ -70,6 +94,14 @@ for (const scene of levels) {
     const key = todo.shift(),
       order = seen.get(key);
     states++;
+    {
+      const S = begin(scene);
+      for (const w of order) for (const _ of steps(scene, S, w));
+      for (const w of Object.keys(REACTIONS).filter((w) => fits(w, scene.letters))) {
+        assert.equal(reacts(scene, S, w, 0), REACTIONS[w].say);
+        reactions++;
+      }
+    }
     for (const w of Object.keys(THINGS).filter((w) => fits(w, scene.letters))) {
       const { S, sec, said } = run(scene, order, w);
       plays++;
@@ -140,11 +172,32 @@ for (const [w, t] of Object.entries(THINGS)) {
   assert(levels.some((s) => fits(w, s.letters)) || t.same, `${w} is never used`);
   assert(!t.same || THINGS[t.same], w);
 }
-for (const w of OTHER) assert(/^[A-Z]+$/.test(w), w);
+/* words that are no things: they never count, and each has an answer of its own */
+for (const [w, { sort, say }] of Object.entries(REACTIONS)) {
+  assert(/^[A-Z]+$/.test(w) && !THINGS[w], `${w} is a thing, or no word`);
+  assert(!levels.some((s) => makes(s.letters).includes(w) || s.words[w]), `${w} counts`);
+  const S = begin(levels[0]),
+    lines = [0, 1, 2, 3, 4, 5].map((n) => reacts(levels[0], S, w, n));
+  assert.equal(new Set(lines).size, 5, `${w} says the same too soon`);
+  assert(
+    lines.slice(1).every((t) => t.includes(w)),
+    `${w}: the line is about something else`,
+  );
+  assert(AGAIN[sort].length >= 4 && say, `${w}: no kind`);
+}
+assert.equal(new Set(Object.values(REACTIONS).map((r) => r.say)).size, Object.keys(REACTIONS).length, "a line twice");
+for (const w of "TONE SIGN PILE BEG DIE DAD REAL FAR PAIN PINT PIT RENT TIP TIRE KISS SAD TRIP HEAT".split(" "))
+  assert(REACTIONS[w], `he has never heard of ${w}`);
+/* the stars were collected with these counts */
+assert.deepEqual(
+  levels.map((s) => makes(s.letters).length),
+  [4, 5, 7, 10, 8, 18, 9, 6, 4, 7, 11, 10, 10, 8, 22, 18, 13, 30, 7, 7, 9, 7, 6, 21, 4],
+  "there are more or fewer things on a card than before",
+);
 assert(chapters.length === 5 && levels.length === 25 && new Set(levels.map((s) => s.id)).size === 25);
 assert(starsFor(1, 4) === 1 && starsFor(2, 4) === 2 && starsFor(4, 4) === 3 && starsFor(15, 30) === 2);
 if (process.argv[2] === "table")
   for (const [a, b, s, o] of words) console.log(a.padEnd(10), b.padEnd(9), s.toFixed(1), o ? "OUT" : "");
 console.log(
-  `ok: 25 scenes, ${states} states, ${plays} words played, the longest takes ${longest[0].toFixed(1)} s (${longest[1]})`,
+  `ok: 25 scenes, ${states} states, ${plays} words played, ${reactions} reactions, the longest takes ${longest[0].toFixed(1)} s (${longest[1]})`,
 );
