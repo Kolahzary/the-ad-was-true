@@ -1,5 +1,6 @@
 // The things in a room. Each knows how it is when it is right, how it can be wrong, and how to see the difference.
 import { C, box, curve, done, line, mix, oval, poly, rod, spot, words, type G } from "./brush.ts";
+import { AGING } from "./aging.ts";
 import { LOOKS, SKIN, head } from "./people.ts";
 
 export type Box = [number, number, number, number];
@@ -97,7 +98,7 @@ const flame = (g: G, x: number, y: number, t: number, lean = 0, k = 1) => {
   curve(g, "M0 -13C3 -7 4 -5 3 -2C2 0 -2 0 -3 -2C-4 -5 -2 -7 0 -13Z", 0, 0, "#fff3b0", 0);
   g.restore();
 };
-const flowers = (g: G, c: string) => {
+const flowers = (g: G, c: string, lost = 0) => {
   for (const [x, y, a] of [
     [-13, -28, -0.4],
     [0, -36, 0],
@@ -106,6 +107,8 @@ const flowers = (g: G, c: string) => {
     line(g, [0, 0, x * 0.5, y * 0.55, x, y], "#3f8a4c", 3.4);
     curve(g, "M0 0C-8 -2 -9 -9 -3 -11C-1 -8 0 -5 0 0Z", x * 0.5, y * 0.5, "#5fb06a", 1.6);
     for (let i = 0; i < 6; i++) {
+      /* petals fall: first half of them, then all */
+      if (lost > 1 || (lost && i % 2)) continue;
       const b = i * 1.047 + a;
       oval(g, x + Math.cos(b) * 6, y + Math.sin(b) * 6, 4.6);
       done(g, c, 1.6);
@@ -246,7 +249,8 @@ export const KINDS: Record<string, Kind> = {
           oval(g, 16, -26, 16);
           g.fillStyle = "#222a5c";
           g.fill();
-          curve(g, "M16 -42A16 16 0 1 1 5 -14.500A17 17 0 0 0 16 -42Z", 0, 0, "#fff2b8", 0);
+          if (st.full) (oval(g, 16, -26, 16), done(g, "#fff2b8", 0));
+          else curve(g, "M16 -42A16 16 0 1 1 5 -14.500A17 17 0 0 0 16 -42Z", 0, 0, "#fff2b8", 0);
           if (st.star)
             curve(
               g,
@@ -750,7 +754,7 @@ export const KINDS: Record<string, Kind> = {
       g.clip();
       /* the ship: a chimney with smoke and a flag at the back */
       g.save();
-      g.translate(0, 12);
+      g.translate(st.ship ?? 0, 12);
       const w = st.wind;
       for (let i = 0; i < 4; i++) {
         oval(g, 3 + smoke * i * 9, -32 - i * 3, 4 + i * 1.7);
@@ -885,7 +889,7 @@ export const KINDS: Record<string, Kind> = {
       g.save();
       g.translate(0, -112);
       g.scale(0.84, 0.84);
-      head(g, st.who, { signs: [0, 0, 0, 0, 0, 0], mood: "down", time: t });
+      head(g, st.who, { signs: [0, 0, 0, 0, 0, 0], mood: "down", time: t, beard: st.beard });
       g.restore();
       for (const s of [-1, 1]) {
         curve(g, `M${s * 30} -72C${s * 48} -62 ${s * 46} -44 ${s * 26} -38`, 0, 0, null, 18);
@@ -1019,6 +1023,7 @@ export const KINDS: Record<string, Kind> = {
         g.save();
         g.translate(0, -36);
         g.rotate((i - 3) * 0.33 + w);
+        if (st.size) g.scale(st.size, st.size);
         if (st.n) curve(g, "M0 0C-12 -16 -12 -42 0 -64C12 -42 12 -16 0 0Z", 0, 0, i % 2 ? "#4fa85a" : "#3f8f52", 2.4);
         else
           (line(g, [0, 0, 0, -48], "#3f8a4c", 4), oval(g, 0, -54, 11, 13), done(g, i % 2 ? "#5fb86a" : "#46a05a", 2.4));
@@ -1156,9 +1161,12 @@ export const KINDS: Record<string, Kind> = {
         const y = i === 1 ? -46 : -46;
         oval(g, x, y, 9, 3.4);
         done(g, C.gold, 2.4);
-        box(g, x - 4.5, y - 22, 9, 21, 2);
+        /* how much of it is left, and whether it burns */
+        const h = 21 * (st.h ?? 1);
+        box(g, x - 4.5, y - 1 - h, 9, h, 2);
         done(g, "#fff6ea", 2.4);
-        flame(g, x, y - 23, t, st.lean === i + 1 ? 1.75 : 0, 0.92);
+        if (st.out) line(g, [x, y - 1 - h, x + 1, y - 6 - h], C.ink, 2.4);
+        else flame(g, x, y - 2 - h, t, st.lean === i + 1 ? 1.75 : 0, 0.92);
       });
     },
     wrongs: {
@@ -1182,9 +1190,13 @@ export const KINDS: Record<string, Kind> = {
         g.translate(0, -36);
         g.scale(1, -1);
         flowers(g, st.f);
-      } else flowers(g, st.f);
+      } else flowers(g, st.f, st.lost);
       g.restore();
       vaseBody(g, st.c);
+      for (let i = 0; i < (st.lost ?? 0) * 3; i++) {
+        oval(g, [-22, 20, -15, 24, 16, -25][i], [0, 1, 3, 4, -2, 5][i], 5, 3, i);
+        done(g, st.f, 1.6);
+      }
     },
     wrongs: {
       flip: {
@@ -1732,6 +1744,8 @@ export const KINDS: Record<string, Kind> = {
     wrongs: {},
     check: () => [],
   },
+  /* what only goes one way, for the pictures with some time between them */
+  ...AGING,
 };
 const hands = (g: G, time: number, k: number) => {
   const m = ((time % 60) / 60) * Math.PI * 2,

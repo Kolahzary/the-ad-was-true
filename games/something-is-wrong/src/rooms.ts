@@ -17,7 +17,7 @@ export const rng = (seed: number): Rng => {
 };
 /** One place in a room: what may stand there, where, how big, and how often something does. */
 type Slot = [kinds: string, x: number, y: number, s?: number, often?: number];
-interface Plan {
+export interface Plan {
   name: string;
   light: number;
   slots: Slot[];
@@ -165,9 +165,8 @@ export const houseOf = (r: Rng): House => {
     day: 2 + Math.floor(r() * 26),
   };
 };
-export const build = (kind: string, house: House, r: Rng): Room => {
-  const plan = PLANS[kind],
-    room: Room = { kind, name: plan.name, light: plan.light, paint: Math.floor(r() * 5), house, things: [] };
+export const build = (kind: string, house: House, r: Rng, plan = PLANS[kind]): Room => {
+  const room: Room = { kind, name: plan.name, light: plan.light, paint: Math.floor(r() * 5), house, things: [] };
   for (const [kinds, x, y, s = 1, often = 1] of plan.slots) {
     const q = r(),
       all = kinds.split(" "),
@@ -408,6 +407,10 @@ export const hardOf = (id: string) => {
 export interface Picture {
   rooms: Room[];
   wrong: Found[];
+  /** Only for places that are seen more than once: what stands on the buttons, how long it was, and which came first. */
+  tabs?: string[];
+  span?: string;
+  order?: number[];
 }
 const overlap = (a: Box, b: Box) =>
   Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]) > 14 &&

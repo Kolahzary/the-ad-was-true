@@ -33,7 +33,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/the-little-hotel.jpg" width="150" alt=""> | [The little hotel](games/the-little-hotel) | You are the night porter, alone, with two hands. Towels, tea, a trumpet and a flood, and at last everybody sleeps. 18 nights, and from the eighth on a guest book: who gets which room? |
 | <img src="site/pictures/whole-cakes-only.jpg" width="150" alt=""> | [Whole cakes only](games/whole-cakes-only) | Put plates of mixed cake next to each other, and equal slices find each other. 36 days, and a new counter every morning |
 | <img src="site/pictures/the-plague-doctor.jpg" width="150" alt=""> | [The plague doctor](games/the-plague-doctor) | Look at the sick, find the page in the book, brew two herbs, and keep the rats out of the houses. Four towns and any number of strange ones |
-| <img src="site/pictures/something-is-wrong.jpg" width="150" alt=""> | [Something is wrong here](games/something-is-wrong) | One thing in the room can't be. No clock: look until you see it. Then three at a time, a whole house that has to agree, and rooms in which perhaps nothing is wrong |
+| <img src="site/pictures/something-is-wrong.jpg" width="150" alt=""> | [Something is wrong here](games/something-is-wrong) | One thing in the room can't be. No clock: look until you see it. Then three at a time, a whole house that has to agree, and rooms in which perhaps nothing is wrong. 48 rooms, and in the last twelve one sees the same place again some time later: much has changed, and one thing can't have |
 | <img src="site/pictures/fins-or-shoes.jpg" width="150" alt=""> | [Fins or shoes?](games/fins-or-shoes) | A race through rivers, cliffs and ice. Pack three of five things and change at the right moment. 24 tracks and a new one every morning, against others who run the same race every time |
 | <img src="site/pictures/under-the-sand.jpg" width="150" alt=""> | [Under the sand](games/under-the-sand) | Run over the sand and dig out saws, trunks and people. Give everybody a job, and find the last one before the storm. 22 places and a new one every morning |
 | <img src="site/pictures/everything-fits.jpg" width="150" alt=""> | [Everything fits in this flat](games/everything-fits) | Drag rooms and furniture into a home until no square is free, and make everybody who moves in happy. Thirty homes in six houses and a new one every morning |
@@ -274,7 +274,9 @@ Bugs and ideas for later are in the issues.
 - **The plague doctor:** simulated doctors work in every town. One who looks first and plans the days saves everybody, one who
   guesses loses many, and one who gives any cup to anybody loses the town.
 - **Something is wrong here:** makes thousands of rooms. Rules that only look at the finished room must find exactly
-  the mistakes that were put in, nothing in a normal room, and every mistake must be big enough for a finger.
+  the mistakes that were put in, nothing in a normal room, and every mistake must be big enough for a finger. Of the places that
+  are seen again some time later at least four things must have changed, and where nobody says which picture came first, all things but
+  the wrong one must agree on one order.
 - **Fins or shoes?:** simulated runners try every bag on every track. Good hands win everywhere, very good ones with more than
   one bag wherever there is a choice, slow thumbs always get to the end, and a run that was kept runs exactly the same way again.
 - **Under the sand:** simulated players find everybody in all 22 places and on 30 days before the storm. From the third

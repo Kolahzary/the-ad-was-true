@@ -1,7 +1,11 @@
 // A whole room on the canvas: wall, floor, light, and everything in it.
-import { C, box, curve, done, line, oval, spot, type G } from "./brush.ts";
+import { C, box, curve, done, line, oval, poly, spot, type G } from "./brush.ts";
 import { FLOOR, H, W } from "./rooms.ts";
 import { KINDS, type Room } from "./things.ts";
+
+export const OUTSIDE = ["yard", "beach", "decade"];
+/** The two rooms that are seen twice look like two of the others. */
+const LIKE: Record<string, string> = { party: "dining", evening: "study" };
 
 const WALLS: Record<string, [string, string][]> = {
   living: [
@@ -45,9 +49,74 @@ const WALLS: Record<string, [string, string][]> = {
     ["#94bcb4", "#8ab2aa"],
   ],
 };
+/** Outside: the sky, and grass with a fence or sand with the sea. */
+const outside = (g: G, room: Room) => {
+  const beach = room.kind === "beach",
+    grey = room.house.weather === "rain",
+    sky = g.createLinearGradient(0, 0, 0, FLOOR);
+  sky.addColorStop(0, grey ? "#8fa0b8" : "#6fb4ee");
+  sky.addColorStop(1, grey ? "#d0d8e2" : "#d8f0ff");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, FLOOR);
+  for (const [x, y, s] of [
+    [92, 66, 1],
+    [226, 40, 0.7],
+    [330, 104, 0.8],
+  ])
+    curve(
+      g,
+      `M${x - 34 * s} ${y}C${x - 36 * s} ${y - 20 * s} ${x - 14 * s} ${y - 24 * s} ${x - 6 * s} ${y - 14 * s}C${x + 4 * s} ${y - 28 * s} ${x + 34 * s} ${y - 20 * s} ${x + 30 * s} ${y}Z`,
+      0,
+      0,
+      grey ? "#b8c2d0" : "#fff",
+      0,
+    );
+  if (beach) {
+    box(g, -5, 196, W + 10, 100, 0);
+    done(g, "#3f8fc0", 2.6);
+    for (let i = 0; i < 9; i++) {
+      const x = 12 + spot(i, 3) * 320,
+        y = 212 + spot(i, 4) * 60;
+      line(g, [x, y, x + 20, y], "#8cc8e8", 3);
+    }
+    curve(
+      g,
+      "M-5 284Q20 274 45 284T95 284T145 284T195 284T245 284T295 284T345 284T395 284V490H-5Z",
+      0,
+      0,
+      "#f4dca0",
+      0,
+    );
+    curve(g, "M-5 284Q20 274 45 284T95 284T145 284T195 284T245 284T295 284T345 284T395 284", 0, 0, null, 6, "#fff");
+    for (let i = 0; i < 60; i++) {
+      oval(g, spot(i, 5) * W, 300 + spot(i, 6) * 176, 1.8);
+      g.fillStyle = "#d9b872";
+      g.fill();
+    }
+    return;
+  }
+  curve(g, "M-5 250C60 214 130 226 190 246C250 220 320 226 370 252V340H-5Z", 0, 0, "#9ad08a", 0);
+  for (let x = 4; x < W; x += 30) {
+    poly(g, [x, 316, x, 262, x + 9, 252, x + 18, 262, x + 18, 316]);
+    done(g, "#fff6ea", 2.2);
+  }
+  for (const y of [272, 296]) {
+    box(g, -5, y, W + 10, 8, 0);
+    done(g, "#f4e6cc", 2.2);
+  }
+  g.fillStyle = "#7fc46a";
+  g.fillRect(0, 312, W, H - 312);
+  line(g, [-5, 312, W + 5, 312], C.ink, 2.4);
+  for (let i = 0; i < 46; i++) {
+    const x = spot(i, 7) * W,
+      y = 326 + spot(i, 8) * 146;
+    line(g, [x - 4, y - 7, x, y, x + 4, y - 8], "#5da64e", 2.4);
+  }
+};
 /** What never moves: drawn once. */
 export const shell = (g: G, room: Room) => {
-  const [a, b] = WALLS[room.kind][room.paint % 3];
+  if (OUTSIDE.includes(room.kind)) return outside(g, room);
+  const [a, b] = WALLS[LIKE[room.kind] ?? room.kind][room.paint % 3];
   g.fillStyle = a;
   g.fillRect(0, 0, W, FLOOR);
   g.fillStyle = b;
@@ -80,7 +149,7 @@ export const shell = (g: G, room: Room) => {
       }
     }
   }
-  if (["living", "study", "garden", "dining"].includes(room.kind)) {
+  if (["living", "study", "garden", "dining", "party", "evening"].includes(room.kind)) {
     oval(g, 190, 420, 168, 50);
     g.fillStyle = ["#7a5a8c", "#8c4f52", "#4f6f8c"][room.paint % 3];
     g.fill();

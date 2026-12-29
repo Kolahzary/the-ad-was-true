@@ -14,8 +14,9 @@ import {
   still,
 } from "../../../shared/kit";
 import { C, line } from "./brush";
-import { paint, shell } from "./draw";
+import { OUTSIDE, paint, shell } from "./draw";
 import { chapters, levels, nightOf, pictureOf, starsFor, todayOf, wrongTaps, type Level } from "./levels";
+import { areaOf, fineOf } from "./later";
 import { FLOOR, H, W, boxOf, corner, make, type Found, type Picture } from "./rooms";
 import { play, wake } from "./sound";
 import { KINDS, type Box } from "./things";
@@ -154,7 +155,7 @@ const draw = (dt: number) => {
   g.setTransform(K * dpr, 0, 0, K * dpr, OX * dpr, OY * dpr);
   paint(g, room, still ? 1.2 : time);
   /* in the last chapter the light goes out for a moment, now and then */
-  if (level.open && mode === "play" && !still) {
+  if (level.open && mode === "play" && !still && !OUTSIDE.includes(room.kind)) {
     const u = (time * 0.05) % 1;
     if (u > 0.985) {
       g.fillStyle = `rgba(16,8,34,${0.32 * Math.abs(Math.sin(u * 900))})`;
@@ -220,11 +221,12 @@ const count = () => {
     ? pic.rooms
         .map(
           (r, i) =>
-            `<button data-r="${i}" class="${i === at ? "on" : ""}" aria-label="${r.name}"${i === at ? ' aria-current="true"' : ""}>${ICON[r.kind]}</button>`,
+            `<button data-r="${i}" class="${i === at ? "on" : ""}" aria-label="${r.name}${pic.tabs ? `, ${pic.tabs[i]}` : ""}"${i === at ? ' aria-current="true"' : ""}>${pic.tabs ? `${level.rooms.length > 1 ? ICON[r.kind] : ""}<span>${pic.tabs[i]}</span>` : ICON[r.kind]}</button>`,
         )
         .join("")
     : "";
   show("rooms", many);
+  $("bar").classList.toggle("times", !!pic.tabs);
   show("done", !!level.open);
   $("bar").classList.toggle("tight", many && !!level.open);
   $("done").textContent = found.length ? "That is all" : "All is well";
@@ -239,6 +241,8 @@ const icon = (d: string) => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`,
     bathroom: icon("M3 12h18v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM6 12V6a2 2 0 0 1 4 0M7 19v2M17 19v2"),
     dining: icon("M6 3v7M4 3v4a2 2 0 0 0 4 0V3M6 10v11M17 21V3c-3 1-4 5-4 9h4"),
     study: icon("M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"),
+    party: icon("M6 3v7M4 3v4a2 2 0 0 0 4 0V3M6 10v11M17 21V3c-3 1-4 5-4 9h4"),
+    evening: icon("M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"),
     garden: icon("M7 14h10l-1 7H8zM12 14V5M12 9C8 9 6 7 6 4c4 0 6 2 6 5zM12 11c4 0 6-2 6-5-4 0-6 2-6 5z"),
   };
 
@@ -249,9 +253,11 @@ const only = (...on: string[]) => {
 };
 const goRoom = (i: number) => {
   if (i === at || i < 0 || i >= pic.rooms.length) return;
+  /* the same place at another time: no dark in between, or nobody could see what has changed */
+  const same = pic.rooms[at].kind === pic.rooms[i].kind;
   at = i;
-  dark = still ? 0 : 1;
-  play("walk");
+  dark = still || same ? 0 : 1;
+  play(same ? "turn" : "walk");
   count();
 };
 const fresh = (p: Picture) => {
@@ -275,7 +281,9 @@ const tell = () =>
       : level.open
         ? "How many are wrong? Perhaps none."
         : again
-          ? "The room has changed. Something else is wrong now."
+          ? level.time
+            ? "Other pictures. Something else is wrong now."
+            : "The room has changed. Something else is wrong now."
           : pic.wrong.length > 1
             ? `${["", "", "Two", "Three", "Four"][pic.wrong.length]} things are wrong.`
             : "One thing is wrong.",
@@ -317,6 +325,9 @@ const menu = () => {
   mode = "menu";
   only("menu");
   list.paint(level === TODAY || level === NIGHT ? null : level.id);
+  /* somebody who had finished it all */
+  if (chapters.slice(0, 4).every((c) => c.levels.every((l) => save.done[l.id])) && !save.done.e1)
+    $("total").insertAdjacentHTML("beforeend", "<br />Twelve new rooms: the same place, some time later!");
   const t = save.today,
     d = dateNow();
   $("today").querySelector("b")!.textContent =
@@ -367,9 +378,10 @@ const won = () => {
   store();
   play("won");
   const empty = !pic.wrong.length,
-    end = !next && level !== TODAY;
+    end = !next && level !== TODAY,
+    house = level.id === "d8";
   card(
-    `<div class="st big">${starRow(got)}</div><h2>${end ? "Good night" : empty ? "All is well" : "That was it"}</h2>${empty ? `<p>${end ? "Nothing is wrong in the whole house. You looked into every room, and you dared to say it." : "Nothing was wrong here. You looked, and you dared to say it."}</p>` : ""}${whys()}${more}${got < 3 ? "<p>Every wrong tap and every hint costs a star.</p>" : ""}${next && level !== TODAY ? `<button class="go" id="nx">Next room</button>` : ""}<div class="two"><button id="ag">${got < 3 ? "Another try" : "Look again"}</button><button id="lv">Rooms</button></div>`,
+    `<div class="st big">${starRow(got)}</div><h2>${house ? "Good night" : end ? "Time is in order again" : empty ? "All is well" : "That was it"}</h2>${empty ? `<p>${house ? "Nothing is wrong in the whole house. You looked into every room, and you dared to say it." : "Nothing was wrong here. You looked, and you dared to say it."}</p>` : ""}${whys()}${more}${got < 3 ? "<p>Every wrong tap and every hint costs a star.</p>" : ""}${next && level !== TODAY ? `<button class="go" id="nx">Next room</button>` : ""}<div class="two"><button id="ag">${got < 3 ? "Another try" : "Look again"}</button><button id="lv">Rooms</button></div>`,
   );
   if (next && level !== TODAY) $("nx").onclick = () => start(next.id);
   $("ag").onclick = () => start(level.id);
@@ -445,10 +457,16 @@ const tap = (x: number, y: number) => {
     return say("You have found that one already.");
   crosses.push({ x, y, t: 0, room: at });
   /* what is on top there */
-  const t = [...pic.rooms[at].things]
+  const out = OUTSIDE.includes(pic.rooms[at].kind),
+    t = [...pic.rooms[at].things]
       .reverse()
-      .find((q) => KINDS[q.k].name && q.k !== "ghost" && q.k !== "prints" && inside(boxOf(q), x, y)),
-    name = t ? KINDS[t.k].name : y > FLOOR ? "the floor" : "the wall";
+      .find(
+        (q) =>
+          KINDS[q.k].name && q.k !== "ghost" && q.k !== "prints" && inside(level.time ? areaOf(q) : boxOf(q), x, y),
+      ),
+    name = t ? KINDS[t.k].name : y > FLOOR ? (out ? "the ground" : "the floor") : out ? "the sky" : "the wall",
+    fine = t && level.time ? fineOf(pic, at, pic.rooms[at].things.indexOf(t)) : null;
+  if (fine) return slip(fine);
   slip(`${name[0].toUpperCase()}${name.slice(1)} ${/(s|candles)$/.test(name) && t?.k !== "sea" ? "are" : "is"} fine.`);
 };
 /** "That is all" */
@@ -476,7 +494,7 @@ const pause = () => {
   if (mode !== "play" || endAt >= 0) return;
   mode = "pause";
   card(
-    `<h2>${level.name}</h2><p>${level.open ? "Nobody tells you how many things are wrong. Tap what can't be, and when you are sure that this is all, press the button." : `Tap what can't be. ${pic.wrong.length === 1 ? "One thing is" : `${pic.wrong.length} things are`} wrong.`}</p><p>It is never about taste. It breaks a rule that everybody knows, and you can see it in the picture.${pic.rooms.length > 1 ? " The rooms belong to one house: the clocks, the sky, the date, the people and the cats have to agree." : ""}</p><p>Three wrong taps, and ${level === NIGHT ? "the night is over" : "something else is wrong"}.</p><button class="go" id="on">Go on</button><div class="two"><button id="lv">Rooms</button><button data-all>${CHEVRON}All games</button></div>`,
+    `<h2>${level.name}</h2><p>${level.open ? "Nobody tells you how many things are wrong. Tap what can't be, and when you are sure that this is all, press the button." : `Tap what can't be. ${pic.wrong.length === 1 ? "One thing is" : `${pic.wrong.length} things are`} wrong.`}</p><p>It is never about taste. It breaks a rule that everybody knows, and you can see it in the picture.${level.time ? (level.time.span === "years" ? " In ten years a lot is bought, built and painted. But nobody gets younger." : " Nobody has bought, built or mended anything in between, and things wear out, they don't get new again.") : pic.rooms.length > 1 ? " The rooms belong to one house: the clocks, the sky, the date, the people and the cats have to agree." : ""}</p><p>Three wrong taps, and ${level === NIGHT ? "the night is over" : "something else is wrong"}.</p><button class="go" id="on">Go on</button><div class="two"><button id="lv">Rooms</button><button data-all>${CHEVRON}All games</button></div>`,
   );
   $("on").onclick = resume;
   $("lv").onclick = menu;

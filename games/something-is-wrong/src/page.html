@@ -5,7 +5,7 @@
     <title>Something is wrong here</title>
     <meta
       name="description"
-      content="Something is wrong here really plays like the fake mobile ads that ask what is wrong in a picture. Eight kinds of rooms, one thing that can't be, and no clock: look until you see it. Then three at a time, a whole house that has to agree with itself, and rooms in which perhaps nothing is wrong. Two new rooms every morning. It opens with a parody ad that taps the wrong thing."
+      content="Something is wrong here really plays like the fake mobile ads that ask what is wrong in a picture. Eight kinds of rooms, one thing that can't be, and no clock: look until you see it. Then three at a time, a whole house that has to agree with itself, rooms in which perhaps nothing is wrong, and places that are seen again some time later. Two new rooms every morning. It opens with a parody ad that taps the wrong thing."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -249,6 +249,36 @@
         background: #8edcb4;
         box-shadow: inset 0 -4px #4b9c7d;
         line-height: 1.1;
+      }
+      #rooms span {
+        font-size: 15px;
+        line-height: 1.05;
+        white-space: nowrap;
+      }
+      /* the same place at several times */
+      .times #rooms {
+        flex: none;
+      }
+      .times #rooms button {
+        width: auto;
+        min-width: 48px;
+        padding: 0 10px 3px;
+      }
+      .times #rooms svg {
+        width: 20px;
+        height: 20px;
+        margin: 2px 0 -2px;
+      }
+      .times #rooms button:has(svg) {
+        padding: 0 6px 3px;
+      }
+      .times #hint span {
+        display: none;
+      }
+      .times #hint {
+        width: 46px;
+        padding: 0 0 3px;
+        justify-content: center;
       }
       .tight #hint span {
         display: none;

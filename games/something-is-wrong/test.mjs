@@ -1,7 +1,8 @@
 // Makes thousands of rooms. Rules that only look at the finished room must find exactly what was put in, and nothing in a normal one.
 const R = await import("./src/rooms.ts"),
   V = await import("./src/levels.ts"),
-  T = await import("./src/things.ts");
+  T = await import("./src/things.ts"),
+  P = await import("./src/later.ts");
 let bad = 0;
 const ok = (c, ...t) => {
   if (c) return;
@@ -40,7 +41,8 @@ for (const l of V.levels)
     look(p, `${l.id} ${again}`);
     if (!again) ok(ids(p).join() === [...l.wrongs].sort().join(), "not what the level says", l.id, ids(p));
     else if (!l.open) ok(p.wrong.length === l.wrongs.length, "another number after three wrong taps", l.id, again);
-    ok(ids({ wrong: R.check(p.rooms) }).join() === ids(p).join(), "found something else", l.id);
+    const seen = l.time ? P.findAll(p.rooms, { places: l.rooms, ...l.time }) : R.check(p.rooms);
+    ok(ids({ wrong: seen }).join() === ids(p).join(), "found something else", l.id);
   }
 ok(!all.some((id) => !met.has(id)), "never happens", all.filter((id) => !met.has(id)).join());
 /* losing a room changes it */
@@ -64,6 +66,44 @@ for (const l of V.levels)
       );
       ok(n.length > 1, "one clock can't be wrong", l.id);
     }
+/* the same place some time later */
+const SPANS = ["minute", "hour", "night", "years", ""],
+  spots = new Set();
+let pairs = 0;
+for (const place of Object.keys(P.PLACES))
+  for (const span of SPANS)
+    for (const times of [2, 3]) {
+      /* the garden is only seen after ten years, and only the garden */
+      if ((place === "decade") !== (span === "years") || (span === "years" && times > 2)) continue;
+      if (["yard", "beach"].includes(place) && span === "night") continue;
+      const spec = { places: [place], span, times };
+      for (const id of ["", ...P.canBe(spec)])
+        for (let s = 1; s <= 25; s++, pairs++) {
+          const p = P.make(spec, id ? [id] : [], s);
+          ok(p, "can't be made", place, span, times, id, s);
+          if (!p) continue;
+          look(p, `${place} ${span} ${times} ${id} ${s}`);
+          if (id) spots.add(id);
+          /* most of what has changed is fine: who taps every difference is mostly wrong */
+          const news = p.rooms[0].things.filter((t, j) =>
+            p.rooms.some((q) => JSON.stringify([q.things[j].x, q.things[j].st]) !== JSON.stringify([t.x, t.st])),
+          );
+          ok(news.length >= 4, "too little has changed", place, span, times, id, s, news.length);
+          /* nobody says which came first, but there is only one way to put them in order */
+          if (!span) {
+            const f = P.first(p.rooms);
+            ok(f && f.order.join() === p.order.join(), "the order can't be told", place, times, id, s);
+            ok(f.liars.length === (id ? 1 : 0), "more than one thing lies", place, times, id, s);
+          }
+          /* one tap, one answer: every thing that is fine says why when it is tapped */
+          for (let i = 0; i < p.rooms.length; i++)
+            p.rooms[i].things.forEach((t, j) => {
+              const said = P.fineOf(p, i, j);
+              ok(!said || (said.length > 10 && said.length < 80), "a strange excuse", t.k, said);
+            });
+        }
+    }
+ok(spots.size > 30, "too few kinds of mistakes in time", spots.size);
 /* no text about a thing that has no name */
 for (const [k, q] of Object.entries(T.KINDS)) ok(q.name, "has no name", k);
 /* the day and the night */
@@ -91,6 +131,6 @@ ok(
 console.log(
   bad
     ? `${bad} failures`
-    : `all good: ${normal} normal rooms with nothing wrong, ${all.length} kinds of mistakes, each found by its rule, ${V.levels.length} levels`,
+    : `all good: ${normal} normal rooms with nothing wrong, ${all.length} kinds of mistakes, each found by its rule, ${pairs} places seen again with ${spots.size} more kinds, ${V.levels.length} levels`,
 );
 process.exit(bad ? 1 : 0);

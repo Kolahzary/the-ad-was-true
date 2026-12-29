@@ -73,10 +73,12 @@ export interface Shown {
   signs: number[];
   mood: Mood;
   time: number;
+  /** Somebody who had none has a long beard now. */
+  beard?: boolean;
 }
 const NONE = [0, 0, 0, 0, 0, 0];
 /** Both colours as #rrggbb, so that a mix can be mixed again. */
-const blend = (a: string, b: string, t: number) =>
+export const blend = (a: string, b: string, t: number) =>
   `#${[1, 3, 5]
     .map((i) =>
       Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t)
@@ -197,8 +199,8 @@ const hairFront = (g: G, l: Look) => {
       );
 };
 /** The head around 0,0. */
-export const head = (g: G, who: number, { signs, mood, time }: Shown) => {
-  const l = LOOKS[who],
+export const head = (g: G, who: number, { signs, mood, time, beard }: Shown) => {
+  const l: Look = beard ? { ...LOOKS[who], beard: 2 } : LOOKS[who],
     base = SKIN[l.skin],
     skin = signs[0] === 1 ? blend(base, "#ff6a4a", 0.34) : signs[0] === 2 ? blend(base, "#8fc6ff", 0.42) : base,
     blink = mood !== "sleep" && (time * 0.3 + who * 0.37) % 1 > 0.965;

@@ -1,5 +1,6 @@
-// The rooms of the four chapters, the picture of the day and the long night.
+// The rooms of the six chapters, the picture of the day and the long night.
 import { PLANS, canBe, hardOf, make, rng, type Picture } from "./rooms.ts";
+import * as later from "./later.ts";
 import type { Rng } from "./things.ts";
 
 export interface Level {
@@ -11,6 +12,8 @@ export interface Level {
   /** The number is not told: the player says when that is all. */
   open?: boolean;
   text?: string;
+  /** The same place more than once, with some time in between. `rooms` are then the places. */
+  time?: { span: later.Span; times: number };
 }
 const L = (id: string, name: string, rooms: string, wrongs: string, more: Partial<Level> = {}): Level => ({
   id,
@@ -88,6 +91,76 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     ],
   },
 ];
+const T = (
+  id: string,
+  name: string,
+  rooms: string,
+  span: later.Span,
+  wrongs: string,
+  more: Partial<Level> = {},
+  times = 2,
+) => L(id, name, rooms, wrongs, { time: { span, times }, ...more });
+chapters.push(
+  {
+    title: "Some time later",
+    blurb: "The same place twice. Much has changed, and most of that is fine. What can't have happened?",
+    levels: [
+      T("e1", "After the party", "party", "hour", "jug.back", {
+        text: "The same room, an hour later. A lot has changed. One thing can't have.",
+      }),
+      T("e2", "The first warm day", "yard", "hour", "nest.back"),
+      T("e3", "Wait a minute", "party", "minute", "candles.fast", {
+        text: "Only one minute has gone by. What was too fast?",
+      }),
+      T("e4", "By the sea", "beach", "hour", "ice.must", {
+        text: "It can also be wrong that something has not changed.",
+      }),
+      T("e5", "Ten years", "decade", "years", "kid.young snowman.same", {
+        text: "Ten years later. Two things are wrong.",
+      }),
+      T(
+        "e6",
+        "A long evening",
+        "evening",
+        "hour",
+        "apple.back person.beard sea.sail",
+        {
+          text: "Three pictures, an hour apart. Three things are wrong.",
+        },
+        3,
+      ),
+    ],
+  },
+  {
+    title: "Which came first?",
+    blurb: "Nobody says any more which picture is the older one. The things in it know, but one of them is wrong.",
+    levels: [
+      T("f1", "No date on it", "party", "", "candles.back", {
+        text: "Which picture came first? The things in it tell you. One doesn't fit.",
+      }),
+      T("f2", "Sun and sea", "beach", "", "sunny.back"),
+      T("f3", "The next morning", "party evening", "night", "cake.back letter.back sea.sail", {
+        text: "Two rooms, at night and in the morning. Three things are wrong.",
+      }),
+      T("f4", "Sixty seconds", "yard", "minute", "snail.far", {
+        open: true,
+        text: "One minute later. How many things are wrong? Perhaps none.",
+      }),
+      T("f5", "An hour to read", "evening", "hour", "", { open: true }),
+      T(
+        "f6",
+        "Three pictures",
+        "yard",
+        "",
+        "tree.back",
+        {
+          text: "Three pictures, all mixed up. Put them in order. One thing doesn't fit.",
+        },
+        3,
+      ),
+    ],
+  },
+);
 export const levels = chapters.flatMap((c) => c.levels);
 const cache = new Map<string, Picture>();
 /** Some mistakes for these rooms, of the hardness that is asked for. */
@@ -105,12 +178,33 @@ const some = (rooms: string[], n: number, low: number, high: number, seed: numbe
     if (p) return p;
   }
 };
+/** The same for places that are seen more than once. */
+const someLater = (l: Level, n: number, seed: number, not: string[]): Picture => {
+  const r = rng(seed),
+    spec = { places: l.rooms, ...l.time! };
+  for (let t = 0; ; t++) {
+    const all = later.canBe(spec).filter((id) => t > 60 || !not.includes(id)),
+      own: string[] = [];
+    while (own.length < n && all.length) own.push(all.splice(Math.floor(r() * all.length), 1)[0]);
+    const p = own.length === n && later.make(spec, own, Math.floor(r() * 1e9));
+    if (p) return p;
+  }
+};
 const text = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1000003, 7);
 /** The same picture for everybody. `again`: how often the player lost it. */
 export const pictureOf = (l: Level, again = 0): Picture => {
   const key = `${l.id}.${again}`;
   let p = cache.get(key) ?? null;
-  if (!p && !again) for (let s = text(l.id); !p; s++) p = make(l.rooms, l.wrongs, s);
+  if (!p && !again)
+    for (let s = text(l.id); !p; s++)
+      p = l.time ? later.make({ places: l.rooms, ...l.time }, l.wrongs, s) : make(l.rooms, l.wrongs, s);
+  if (!p && l.time)
+    p = someLater(
+      l,
+      l.open ? Math.floor(rng(text(key))() * 4) : l.wrongs.length,
+      text(key),
+      l.wrongs.length === 1 ? pictureOf(l, again - 1).wrong.map((w) => w.id) : [],
+    );
   if (!p) {
     const r = rng(text(key)),
       h = l.wrongs.map(hardOf),
