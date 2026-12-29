@@ -64,7 +64,7 @@ export const setup = async (what, at, token, fetch = globalThis.fetch) => {
     failed && `In the last hour Telegram could not reach the Worker: ${hook.last_error_message}`,
     me.has_main_web_app
       ? `A link that opens one game: https://t.me/${me.username}?startapp=pull-the-pin`
-      : "Links that open one game don't work yet: the Main App is missing, see README.md, step 5.",
+      : "Links that open one game don't work yet: the Main App is missing, see README.md, step 6.",
   ].filter(Boolean);
 };
 

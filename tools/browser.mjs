@@ -753,6 +753,7 @@ const badges = (game) => async (page, check, look) => {
   await look("badges");
 };
 
+const cards = "https://the-ad-was-true-bot.sasuke.workers.dev/share";
 /** Opened by the bot in telegram/: a link to one game, Telegram's own Back button, its window made small, and a link to another website. */
 const inTelegram = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -807,6 +808,17 @@ const inTelegram = async (page, check, look) => {
   await page.waitForURL(home);
   check((await told("web_app_setup_back_button")).is_visible === false, "Back does not leave from the start page");
   check(await page.isVisible("#last"), "the start page does not offer to carry on");
+  /* sent to somebody as a card that the bot makes, and an icon on the phone */
+  check(!(await page.isVisible("#icon")), "offers an icon before Telegram says that it can");
+  await tell("home_screen_checked", { status: "missed" });
+  await look("more");
+  await page.route(cards, (r) => r.fulfill({ json: { id: "card1" }, headers: { "access-control-allow-origin": "*" } }));
+  await page.click("#share");
+  await until("no card to share", async () => (await told("web_app_send_prepared_message"))?.id === "card1");
+  await page.click("#icon");
+  check((await page.evaluate(() => sent.at(-1)[0])) === "web_app_add_to_home_screen", "asks for no icon");
+  await tell("home_screen_added");
+  check(!(await page.isVisible("#icon")), "still offers the icon");
   await page.click("footer a[href='credits.html']");
   await page.waitForSelector("details");
   await page.click("a[href^='https://github.com']");
@@ -834,6 +846,9 @@ const inTelegram = async (page, check, look) => {
   await until("a new phone knows nothing in the game", () =>
     page.evaluate(() => document.getElementById("total")?.textContent.startsWith("3 of")).catch(() => false),
   );
+  /* another game each time */
+  await page.goto(`${origin}${SITE}?tgWebAppStartParam=surprise`);
+  await page.waitForURL(/the-ad-was-true\/[a-z-]+\/index\.html$/);
   /* with a code from the website */
   await page.goto(`${origin}${SITE}?tgWebAppStartParam=progress#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
   await page.waitForURL(/settings\.html#code$/);
@@ -858,7 +873,8 @@ for (const size of SIZES) {
   }
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "send a try", size, false, sendTry, toWorker) });
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
-  if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram) });
+  if (games.includes("pull-the-pin"))
+    jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (games.includes("number-tower") && size === SIZES[0])
@@ -882,6 +898,7 @@ for (const size of SIZES) {
             await page.reload();
             await look("page");
             check((await page.locator("ul a.game").count()) === ALL.length, "does not list every game");
+            check(!(await page.isVisible("#more")), "has the buttons that only work inside Telegram");
             check(
               await page.evaluate(() =>
                 [...document.images].every((i) => !i.currentSrc || (i.complete && i.naturalWidth)),

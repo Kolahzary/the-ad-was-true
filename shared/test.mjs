@@ -148,6 +148,7 @@ for (const [src, want] of [
   const load = [],
     w = {
       URL,
+      URLSearchParams,
       innerWidth: 360,
       innerHeight: 640,
       localStorage: {},

@@ -2,13 +2,19 @@
 
 People open the games inside Telegram, from the bot. A small Cloudflare Worker answers it, on the free plan.
 
-- `/start` shows what this is, with a button that opens the start page. `/games` lists every game, and a tap opens it.
+- `/start` shows what this is, with a button that opens the start page. `/games` asks what kind (`/puzzles`, `/action` and so on), then lists
+  those games, and a tap opens one. "Surprise me" opens another game each time. The kinds are `data-kind` on the tiles in `site/index.html`.
 - `https://t.me/<bot>?startapp=pull-the-pin` opens one game directly. The word is the game's folder in `games/`.
   `https://t.me/<bot>?start=pull-the-pin` opens the bot, with a picture of that game and a button to play it.
 - The list comes from the website (`previews/games.json`, made by `tools/site.mjs`), so a new game is in the bot about 15 minutes after it is
   on the website, without a new `deploy`.
 - **The Worker keeps nothing.** No table, no logs, no names. Telegram and Cloudflare see what they always see: who writes, and what.
-- Only Telegram can talk to the Worker: every call has to show a secret made from the bot's token.
+- **Share this game**, on the start page inside Telegram: the page asks the Worker for a card with the picture and a Play button (`POST /share`), and
+  the player chooses who gets it. The Worker sees the player's number for that moment and only which game it is, not who it goes to. If there is no card,
+  Telegram's plain sharing with a link opens instead.
+- **Add to home screen**, next to it, shows up only where Telegram says that it can. The icon is the bot's photo.
+- Only Telegram can talk to the Worker: a message has to show a secret made from the bot's token, and a page has to show what Telegram signed for the
+  player, not older than a day.
 - How far somebody got is saved on their device, and also in their own Telegram account (`shared/cloud.js`), in the storage that Telegram gives
   every bot for every player. So it is there on their other devices. We never see it. An old Telegram without this storage keeps it on the device only.
 - What was played in the browser or in the app comes over with a code: "Play in Telegram" in the settings there copies it and opens
@@ -53,7 +59,9 @@ node setup.mjs on https://the-ad-was-true-bot.<you>.workers.dev
 This sets the webhook, the menu with the commands, the description and the Play button next to the text field, and keeps the bot out of groups, where
 its buttons don't work.
 
-**5. For the links that open one game:** in @BotFather, `/mybots`, choose the bot, **Bot Settings**, **Configure Mini App**, **Enable Mini App**, and send
+**5. Give it a face.** In @BotFather, `/setuserpic`, choose the bot, and send `photo.png` from this folder as a photo.
+
+**6. For the links that open one game:** in @BotFather, `/mybots`, choose the bot, **Bot Settings**, **Configure Mini App**, **Enable Mini App**, and send
 `https://kolahzary.github.io/the-ad-was-true/`. Leave full screen off. Telegram moves these menus now and then: it is the bot's "Main App". Then
 
 ```bash
@@ -73,15 +81,17 @@ Only a real phone shows these. Best on Android and on an iPhone:
 4. Is anything hidden, at the top or behind the bar at the bottom? Turn the phone to dark mode too: the games must look the same.
 5. Sound: on after the first tap, gone when the window is made small, back when it is opened again.
 6. Win a level, close the window, close Telegram completely, open it again: are the stars still there? Look once more a week later.
-7. Open the link from step 5 in a chat with somebody. Does it go straight into the game?
+7. Open the link from step 6 in a chat with somebody. Does it go straight into the game?
 8. Open the bot on a second device with the same account, or in Telegram on a computer. After a moment, are the same stars there? Win something
    there, close it, and look on the first one.
-9. On the website, in Settings, tap Play in Telegram. Does Telegram open its settings page, and does pasting the code work?
+9. On the start page, tap Share this game and choose Saved Messages. Is it a card with a picture, and does Play open the game?
+10. Add to home screen: does the icon open the games?
+11. On the website, in Settings, tap Play in Telegram. Does Telegram open its settings page, and does pasting the code work?
 
 ## Later
 
 - **After a change in this folder:** `deploy` again. A new game needs nothing.
-- **To switch it off:** `node setup.mjs off`. The bot stays, but answers nobody. `on` brings it back. The links from step 5 only stop when you also
+- **To switch it off:** `node setup.mjs off`. The bot stays, but answers nobody. `on` brings it back. The links from step 6 only stop when you also
   disable the Mini App in @BotFather. To take the Worker away: `wrangler delete`. To take the bot away for good: `/deletebot` in @BotFather.
 - **If somebody else may have the token:** `/revoke` in @BotFather makes a new one. Then do steps 3 and 4 again.
 - **It does not answer:** `node setup.mjs look` says what Telegram got from the Worker. `403` means that the tokens in steps 3 and 4 are not the same.

@@ -2,6 +2,10 @@
 declare const between: {
   /** Only there, and only when the bot opened the page. */
   telegram?: true;
+  /** Lets the player choose somebody to send this game to. */
+  share?(game: string, title: string): void;
+  /** Asks for an icon on the phone's home screen. Only there while it is possible. */
+  icon?(): void;
   dots(): number;
   news(games: string[], note: number): { games: string[]; note: boolean };
   opened(game: string): void;

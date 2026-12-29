@@ -1,6 +1,6 @@
 // The bot without Telegram and without Cloudflare: who may talk to it, what it says, how it is connected, and that the pages do
 // nothing outside Telegram. tools/browser.mjs opens the pages as Telegram does.
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 import { tiles } from "../tools/lib.mjs";
 import { setup } from "./setup.mjs";
@@ -45,7 +45,8 @@ globalThis.fetch = async (url) => {
   asked.push(`${url}`);
   return website();
 };
-const post = (body, head = {}, env = { BOT_TOKEN: TOKEN, SITE }) =>
+const BOT = /"BOT": "([^"]+)"/.exec(read("wrangler.jsonc"))[1],
+  post = (body, head = {}, env = { BOT_TOKEN: TOKEN, SITE, BOT }) =>
     worker.fetch(
       new Request("https://bot.test/", {
         method: "POST",
@@ -86,7 +87,10 @@ check(!asked.length, "asked the website for somebody who is not Telegram");
 
 /** Every button opens a page of the website inside Telegram. */
 const buttons = (a) => a.reply_markup.inline_keyboard.flat(),
-  opens = (a) => buttons(a).map((b) => b.web_app.url);
+  opens = (a) =>
+    buttons(a)
+      .filter((b) => b.web_app)
+      .map((b) => b.web_app.url);
 {
   const a = await says("/start");
   check(a.method === "sendMessage" && a.chat_id === 7 && a.text.includes("/games"), "/start says", a);
@@ -96,26 +100,49 @@ const buttons = (a) => a.reply_markup.inline_keyboard.flat(),
   check(!a.text.includes("Ann"), "the bot uses people's names");
 }
 {
-  const a = await says("/games");
-  check(opens(a).join() === list.map((g) => `${SITE}${g.game}/index.html`).join(), "/games opens", opens(a));
-  check(
-    buttons(a)
-      .map((b) => b.text)
-      .join() === list.map((g) => g.title).join(),
-    "/games has other names",
-  );
-  check(
-    a.reply_markup.inline_keyboard.every((r) => r.length === 1 || r.every((b) => b.text.length <= 18)),
-    "cut off",
-  );
+  /* first what kind, then the games of that kind */
+  const a = await says("/games"),
+    kinds = [...a.text.matchAll(/^\/(\w+)$/gm)].map((m) => m[1]);
+  check(kinds.length > 2 && kinds.length < 8 && a.text.length < 700, "/games says", a.text);
+  check(!["start", "games", "help"].some((k) => kinds.includes(k)), "a kind has the name of a command", kinds);
+  check(opens(a).join() === `${SITE}?tgWebAppStartParam=surprise,${SITE}`, "/games opens", opens(a));
   check(asked.at(-1) === `${SITE}previews/games.json`, "the list comes from", asked.at(-1));
-  /* Telegram takes 100 buttons under a message */
-  check(buttons(a).length <= 100, "more games than Telegram takes buttons");
+  const found = [];
+  for (const k of kinds) {
+    const some = await says(`/${k}`);
+    check(
+      some.reply_markup.inline_keyboard.length <= 12,
+      k,
+      "is a long list",
+      some.reply_markup.inline_keyboard.length,
+    );
+    check(
+      some.reply_markup.inline_keyboard.every((r) => r.length === 1 || r.every((b) => b.text.length <= 18)),
+      "cut off",
+    );
+    check(JSON.stringify(await says(`/${k.toUpperCase()}@some_bot`)) === JSON.stringify(some), k, "written otherwise");
+    found.push(...buttons(some).map((b) => [b.text, b.web_app.url].join(" ")));
+  }
+  check(
+    found.sort().join() ===
+      list
+        .map((g) => `${g.title} ${SITE}${g.game}/index.html`)
+        .sort()
+        .join(),
+    "a game is missing or twice",
+    found.length,
+  );
+  /* the website may still have the list without kinds */
+  website = () => Response.json(list.map(({ kind, ...g }) => g));
+  check(opens(await says("/games")).length === list.length, "a list without kinds");
+  website = () => Response.json(list);
   check(rows([]).length === 0, "no games, but a row");
 }
 for (const g of list) {
   const a = await says(`/start ${g.game}`);
   check(a.text === `${g.title}\n${g.text}` && opens(a)[0] === `${SITE}${g.game}/index.html`, "the link to", g.game, a);
+  const to = new URL(buttons(a).find((b) => b.text === "Share").url).searchParams;
+  check(to.get("url") === `https://t.me/${BOT}?startapp=${g.game}` && to.get("text") === g.title, "shares", `${to}`);
 }
 for (const [what, w] of [
   ["down", () => Promise.reject(new Error("down"))],
@@ -151,6 +178,103 @@ for (const body of [
   check(r.status === 200 && !(await r.text()), "answers to", JSON.stringify(body), r.status);
 }
 check(!/console\.|\.put\(|D1|KV/.test(read("worker.ts")), "the Worker writes something down");
+
+/* ---------- a card to share ---------- */
+{
+  const enc = (s) => new TextEncoder().encode(s),
+    hmac = async (key, s) =>
+      new Uint8Array(
+        await crypto.subtle.sign(
+          "HMAC",
+          await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]),
+          enc(s),
+        ),
+      ),
+    /** What Telegram gives a page, signed as its documentation says. */
+    signed = async (over = {}, token = TOKEN) => {
+      const all = {
+          query_id: "AAH",
+          user: '{"id":77,"first_name":"Ann & Bo=b","language_code":"en"}',
+          auth_date: `${Math.floor(Date.now() / 1000)}`,
+          signature: "x_-",
+          ...over,
+        },
+        lines = Object.entries(all)
+          .map(([k, v]) => `${k}=${v}`)
+          .sort()
+          .join("\n"),
+        hash = Buffer.from(await hmac(await hmac(enc("WebAppData"), token), lines)).toString("hex");
+      return `${new URLSearchParams({ ...all, hash })}`;
+    },
+    good = await signed();
+  let calls = [],
+    telegram = () => Response.json({ ok: true, result: { id: "card1", expiration_date: 1 } });
+  const before = globalThis.fetch;
+  globalThis.fetch = async (url, o) => {
+    if (!`${url}`.startsWith("https://api.telegram.org/")) return before(url);
+    calls.push([`${url}`, JSON.parse(o.body)]);
+    return telegram();
+  };
+  const ask = async (body, env = { BOT_TOKEN: TOKEN, SITE, BOT }) => {
+    calls = [];
+    const r = await worker.fetch(
+        new Request("https://bot.test/share", {
+          method: "POST",
+          body: typeof body === "string" ? body : JSON.stringify(body),
+        }),
+        env,
+      ),
+      text = await r.text();
+    check(r.headers.get("access-control-allow-origin") === new URL(SITE).origin, "the page can't read", r.status);
+    check(!text.includes(TOKEN.slice(7)), "shows the token");
+    return [r.status, text];
+  };
+  for (const g of list) {
+    const [status, text] = await ask({ data: good, game: g.game }),
+      [url, sent] = calls[0] ?? [];
+    check(status === 200 && text === '{"id":"card1"}', "a card of", g.game, status, text);
+    check(
+      url === `https://api.telegram.org/bot${TOKEN}/savePreparedInlineMessage` && sent.user_id === 77,
+      "asks",
+      sent,
+    );
+    const { result } = sent;
+    check(result.reply_markup.inline_keyboard[0][0].url === `https://t.me/${BOT}?startapp=${g.game}`, "Play goes to");
+    check(existsSync(new URL(`../site/${result.photo_url.slice(SITE.length)}`, import.meta.url)), result.photo_url);
+    check(result.caption.length <= 1024 && result.caption.startsWith(g.title), "says", result.caption);
+    check(!JSON.stringify(sent).includes("Ann"), "a name is in the card");
+  }
+  for (const [what, body] of [
+    ["nothing", ""],
+    ["no JSON", "{"],
+    ["null", "null"],
+    ["no data", { game: "save-the-dog" }],
+    ["data that is no text", { data: 7, game: "save-the-dog" }],
+    ["another person", { data: good.replace("77", "78"), game: "save-the-dog" }],
+    ["another bot", { data: await signed({}, `1${TOKEN}`), game: "save-the-dog" }],
+    ["no signature", { data: good.replace(/&hash=.*/, ""), game: "save-the-dog" }],
+    [
+      "yesterday's",
+      { data: await signed({ auth_date: `${Math.floor(Date.now() / 1000) - 90000}` }), game: "save-the-dog" },
+    ],
+    ["no date", { data: await signed({ auth_date: "x" }), game: "save-the-dog" }],
+    ["nobody", { data: await signed({ user: "{}" }), game: "save-the-dog" }],
+    ["far too much", { data: `${good}&x=${"x".repeat(10000)}`, game: "save-the-dog" }],
+  ]) {
+    const [status] = await ask(body);
+    check(status === 403 && !calls.length, "makes a card for", what, status);
+  }
+  for (const game of ["nowhere", "../x", 7, undefined])
+    check((await ask({ data: good, game }))[0] === 404 && !calls.length, "makes a card of", game);
+  check((await ask({ data: good, game: "save-the-dog" }, { SITE, BOT }))[0] === 503, "without a token");
+  for (telegram of [
+    () => Response.json({ ok: false, description: "Bad Request" }),
+    () => new Response("<html>"),
+    () => Promise.reject(new Error(`fetch failed https://api.telegram.org/bot${TOKEN}/`)),
+  ])
+    check((await ask({ data: good, game: "save-the-dog" }))[0] === 502, "Telegram makes no card, and");
+  globalThis.fetch = before;
+}
 
 /* ---------- connecting it ---------- */
 {
@@ -277,7 +401,11 @@ for (const [what, o] of [
     has(start, 'web_app_setup_swipe_behavior {"allow_vertical_swipe":true}'),
     "the start page can't be swiped away",
   );
-  check(JSON.stringify(start.kept) === '{"telegram":"1"}', "keeps more than that it is Telegram", start.kept);
+  check(
+    JSON.stringify(start.kept) === '{"telegram":"9.6","telegramData":"user=x"}',
+    "until the window closes it keeps",
+    start.kept,
+  );
   const game = open("pull-the-pin/index.html", { proxy: true, kept: start.kept });
   check(has(game, 'web_app_setup_back_button {"is_visible":true}'), "a game has no Back");
   check(has(game, 'web_app_setup_swipe_behavior {"allow_vertical_swipe":false}'), "a drag closes the window");
@@ -306,6 +434,50 @@ for (const [what, o] of [
   const link = (g) => open("", { hash: HASH, proxy: true, search: `?tgWebAppStartParam=${g}` });
   check(link("pull-the-pin").sent.join() === "goes to pull-the-pin", "the link opens", link("pull-the-pin").sent);
   for (const g of ["nowhere", "", "https://example.com", "../x"]) check(!has(link(g), "goes"), "the link", g, "goes");
+  for (let i = 0; i < 20; i++)
+    check(/^goes to [a-z-]+$/.test(link("surprise").sent.join()), "the surprise is", link("surprise").sent);
+  /* an icon on the phone: offered only where Telegram can, and not again after it was asked for */
+  for (const [status, before, after] of [
+    ["missed", true, true],
+    ["unknown", true, false],
+    ["added", false, false],
+    ["unsupported", false, false],
+  ]) {
+    const p = open("", { hash: HASH, proxy: true });
+    check(has(p, "web_app_check_home_screen"), "doesn't ask for the icon");
+    p.tell("home_screen_checked", { status });
+    check(!!p.w.between.icon === before, "the icon when it is", status);
+    p.w.between.icon?.();
+    check(has(p, "web_app_add_to_home_screen") === before && !!p.w.between.icon === after, status, "and then");
+    p.tell("home_screen_added", null);
+    check(!p.w.between.icon, "offers an icon that is there");
+  }
+  /* a card, and a plain link where that doesn't work */
+  const card = async (version, answer) => {
+      const p = open("", { hash: HASH.replace("9.6", version), proxy: true });
+      p.asked = [];
+      p.w.AbortSignal = AbortSignal;
+      p.w.fetch = async (url, o) => (p.asked.push([url, JSON.parse(o.body)]), answer());
+      await p.w.between.share("save-the-dog", "Save the dog");
+      return p;
+    },
+    plain =
+      'web_app_open_tg_link {"path_full":"/share/url?url=https%3A%2F%2Ft.me%2Ftheadwastruebot%3Fstartapp%3Dsave-the-dog&text=Save%20the%20dog"}';
+  check(plain.includes(encodeURIComponent(`https://t.me/${BOT}?`)), "the page has another bot");
+  const ok = await card("8.0", () => Response.json({ id: "card1" }));
+  check(has(ok, 'web_app_send_prepared_message {"id":"card1"}') && !has(ok, "web_app_open_tg_link"), "card", ok.sent);
+  check(ok.asked[0][0].endsWith("/share") && ok.asked[0][1].data === "user=x", "asks the bot", ok.asked);
+  ok.tell("prepared_message_failed", { error: "USER_DECLINED" });
+  check(!has(ok, "web_app_open_tg_link"), "asks again after a no");
+  ok.tell("prepared_message_failed", { error: "MESSAGE_EXPIRED" });
+  check(ok.sent.at(-1) === plain, "after a card that failed", ok.sent.at(-1));
+  for (const [version, answer] of [
+    ["7.10", () => Response.json({ id: "card1" })],
+    ["9.6", () => Response.json({}, { status: 403 })],
+    ["9.6", () => Promise.reject(new Error("no internet"))],
+    ["9.6", () => new Response("<html>")],
+  ])
+    check((await card(version, answer)).sent.at(-1) === plain, "without a card, version", version);
   check(link("progress").sent.join() === `goes ${SITE}settings.html#code`, "with a code to", link("progress").sent);
 }
 

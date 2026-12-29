@@ -19,9 +19,9 @@ const FONTS = {
 export const tiles = () =>
   [
     ...readFileSync(join(ROOT, "site/index.html"), "utf8").matchAll(
-      /<a class="game" href="([^"/]+)\/index\.html"[\s\S]*?<h2>([^<]+)<\/h2>\s*<p>([^<]+)<\/p>/g,
+      /<a class="game" href="([^"/]+)\/index\.html"\s+data-kind="([a-z]+)"[\s\S]*?<h2>([^<]+)<\/h2>\s*<p>([^<]+)<\/p>/g,
     ),
-  ].map(([, game, title, text]) => ({ game, title, text: text.trim().replace(/\s+/g, " ") }));
+  ].map(([, game, kind, title, text]) => ({ game, kind, title, text: text.trim().replace(/\s+/g, " ") }));
 
 /** What WhatsApp, Slack and others show under a link. They only take whole addresses; the pages themselves never load these. */
 const SITE = "https://kolahzary.github.io/the-ad-was-true/";

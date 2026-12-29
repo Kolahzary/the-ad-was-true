@@ -157,11 +157,16 @@ addEventListener("click", (e) => {
     inside = () => {
       /* the apps have their own way to talk to the page, Telegram in a browser shows it in a frame. Neither: an address somebody copied */
       if (!window.TelegramWebviewProxy && window.parent === window) return false;
-      const opened = /[#&?]tgWebAppVersion=/.test(location.hash);
+      const told = new URLSearchParams(location.hash.slice(1)),
+        opened = told.has("tgWebAppVersion");
       try {
-        /* only the first page is told, the others remember it until the window closes */
-        if (opened) sessionStorage.telegram = "1";
-        return opened || sessionStorage.telegram === "1";
+        /* only the first page is told, the others remember it until the window closes. The data says who opened it, signed by
+           Telegram: the bot wants to see that before it makes a card to share */
+        if (opened) {
+          sessionStorage.telegram = told.get("tgWebAppVersion");
+          sessionStorage.telegramData = told.get("tgWebAppData") ?? "";
+        }
+        return opened || !!sessionStorage.telegram;
       } catch {
         return opened;
       }
@@ -177,8 +182,11 @@ addEventListener("click", (e) => {
       start = here === "" || here === "index.html",
       /* t.me/<bot>?startapp=pull-the-pin opens the start page and says which game was meant */
       meant = start && new URLSearchParams(location.search).get("tgWebAppStartParam"),
+      tiles = start ? [...document.querySelectorAll("a.game")] : [],
       tile =
-        meant && [...document.querySelectorAll("a.game")].find((a) => a.getAttribute("href") === `${meant}/index.html`),
+        meant === "surprise"
+          ? tiles[Math.floor(Math.random() * tiles.length)]
+          : meant && tiles.find((a) => a.getAttribute("href") === `${meant}/index.html`),
       /* ?startapp=progress comes from the settings page of the website or the app, with a code to paste */
       to = meant === "progress" ? new URL("settings.html#code", root).href : tile?.href;
     const hello = () => {
@@ -222,6 +230,52 @@ addEventListener("click", (e) => {
           })
           /* an old Telegram, no internet, or a save from a newer version: it stays on this device as before */
           .catch(() => failed++);
+    /* a card with a picture and a Play button, for somebody the player chooses. The bot makes it, see share() in telegram/worker.ts.
+       If that doesn't work, or Telegram is too old to know such cards: a plain link */
+    let sharing = "";
+    const link = () => {
+      const { game, title } = sharing,
+        to = `https://t.me/theadwastruebot?startapp=${game}`;
+      send("web_app_open_tg_link", {
+        path_full: `/share/url?url=${encodeURIComponent(to)}&text=${encodeURIComponent(title)}`,
+      });
+    };
+    between.share = async (game, title) => {
+      sharing = { game, title };
+      try {
+        if (!(parseFloat(sessionStorage.telegram) >= 8)) throw new Error("no cards yet");
+        const made = await fetch("https://the-ad-was-true-bot.sasuke.workers.dev/share", {
+          method: "POST",
+          body: JSON.stringify({ data: sessionStorage.telegramData, game }),
+          signal: AbortSignal.timeout(6000),
+        });
+        if (!made.ok) throw new Error("no card");
+        send("web_app_send_prepared_message", { id: (await made.json()).id });
+      } catch {
+        link();
+      }
+    };
+    /* an icon next to the other apps. Telegram says whether it can, and some can't say whether there is one already */
+    const icon = (status) => {
+      let asked = false;
+      try {
+        asked = !!localStorage["icon-asked"];
+      } catch {
+        /* private mode */
+      }
+      if (status === "missed" || (status === "unknown" && !asked))
+        between.icon = () => {
+          try {
+            localStorage["icon-asked"] = "1";
+          } catch {
+            /* private mode */
+          }
+          send("web_app_add_to_home_screen");
+          if (status === "unknown") icon("added");
+        };
+      else delete between.icon;
+      dispatchEvent(new Event("icon"));
+    };
     const receiveEvent = (type, data) => {
       if (type === "back_button_pressed") {
         /* as the app does it: the game first, then the start page */
@@ -234,6 +288,10 @@ addEventListener("click", (e) => {
         /* the window may be closed next */
         if (!data?.is_visible) keepUp();
       } else if (type === "custom_method_invoked") saving?.heard(data);
+      else if (type === "prepared_message_failed") {
+        if (data?.error !== "USER_DECLINED" && sharing) link();
+      } else if (type === "home_screen_checked") icon(data?.status);
+      else if (type === "home_screen_added") icon("added");
       else if (type in covered && JSON.stringify(covered[type]) !== JSON.stringify(data)) {
         covered[type] = data;
         room();
@@ -261,6 +319,7 @@ addEventListener("click", (e) => {
     if (to) location.replace(to);
     else {
       hello();
+      if (start) send("web_app_check_home_screen");
       addEventListener("pointerdown", () => (touched = true), { capture: true, once: true });
       import(new URL("cloud.js", mine).href)
         .then(({ cloud }) => {
