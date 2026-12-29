@@ -74,6 +74,24 @@ const waxNote = (f: Facts) =>
   f.letter === "test"
     ? "Fresh sealing wax on the Queen's own sleeve. She writes a letter and tells nobody."
     : "Fresh sealing wax on the Duke's sleeve. He writes letters at night.";
+/** Whoever was in the laundry on Tuesday hears something new on Wednesday, and it says the same. */
+const waxAgain = (f: Facts): Line[] =>
+  f.letter === "test"
+    ? [
+        l("tilda", "That purple sleeve again, with fresh wax on it. A second night of it.", "sly", "wax test"),
+        l("tilda", "She asked me if I ever open what I find in a pocket. I said no. She seemed quite pleased."),
+      ]
+    : [
+        l("tilda", "That grey velvet sleeve again, with fresh wax on it. A second night of it.", "sly", "wax real"),
+        l(
+          "tilda",
+          "I asked him who he writes to. “My aunt”, he said. Twenty years I've washed for him. He has no aunt.",
+        ),
+      ];
+const waxNoteAgain = (f: Facts) =>
+  f.letter === "test"
+    ? "Wax on the Queen's sleeve again. She was pleased that Tilda never opens what she finds."
+    : "Wax on the Duke's sleeve again. He writes to his aunt, he says. He has no aunt.";
 const candles: Line[] = [
   l("", "The account book lies open. One line is longer than the others.", "calm", "book"),
   l("", "“Candles for the Duke's tower: 400 a month.” You know that tower. It is always dark."),
@@ -106,6 +124,67 @@ const toastNote = (f: Facts) =>
     : f.toast === "cook"
       ? "The Queen sits in the kitchen at night. It bothers her that nobody thanks the people there."
       : "The Queen winds up her father's broken clock every evening. She misses him.";
+/** The rooms that tell what the Queen would like to hear, in the order of the week. */
+const FOND = ["2.stables", "3.garden", "5.kitchen", "6.kitchen"];
+/** What somebody hears there who knows it already: two lines, and what goes into the notebook. */
+const FONDER: Record<string, Record<Toast, [Line, Line, string]>> = {
+  "3.garden": {
+    dog: [
+      l("fennel", "She walked the dog all round my roses last night and told him everything. He said “Woof”."),
+      l("fennel", "She laughed so much that she had to sit down. No speech has ever managed that.", "glad"),
+      "The Queen told her dog everything last night, out by the roses. He makes her laugh. Speeches don't.",
+    ],
+    cook: [
+      l("fennel", "There was a light in the kitchen last night. It was her, peeling a potato. Badly."),
+      l("fennel", "“Somebody does this every day”, she said, “and I never once said thank you.”", "sad"),
+      "The Queen peeled a potato in the kitchen at night. She never thanked the people there, and she knows it.",
+    ],
+    father: [
+      l("fennel", "At seven she stood at the window with that clock. It struck four, and she nodded."),
+      l("fennel", "“He was so proud of it”, she said. I don't think she was talking to me.", "sad"),
+      "At seven the Queen stood at the window with the clock and talked about her father.",
+    ],
+  },
+  "5.kitchen": {
+    dog: [
+      l("marta", "She came down to order a sausage for the dog. Her own supper she forgot.", "laugh"),
+      l("marta", "The speeches for tomorrow lie on her desk. She hasn't opened a single one."),
+      "The Queen orders the dog's sausage herself. The speeches for Sunday she hasn't even opened.",
+    ],
+    cook: [
+      l("marta", "She sat on my potato box again last night. I pretended to be asleep.", "sly"),
+      l("marta", "She folded my apron and whispered “thank you”. She thinks nobody heard it.", "sad"),
+      "The Queen whispered a thank-you in the kitchen last night. She thinks nobody heard it.",
+    ],
+    father: [
+      l("marta", "That clock stopped last night. Nobody in the house dared to breathe until it went again.", "shock"),
+      l("marta", "Somebody offered to have it mended. “My father has mended it”, she said, and that was that."),
+      "Nobody else may mend the Queen's clock. Her father has mended it, and that's that.",
+    ],
+  },
+  "6.kitchen": {
+    dog: [
+      l("marta", "The dog gets a plate of his own at the high table tonight. Her orders.", "laugh"),
+      l("marta", "“Then there's at least one guest who won't make a speech”, she said."),
+      "The dog has a plate at the high table tonight: the one guest who won't make a speech.",
+    ],
+    cook: [
+      l("marta", "She was here at five this morning and asked for all our names. All of them.", "shock"),
+      l("marta", "“Somebody ought to say that out loud for once”, she said. Then they called her away."),
+      "The Queen asked for the names of everybody in the kitchen. Somebody ought to thank them out loud, she says.",
+    ],
+    father: [
+      l("marta", "The clock stands on the high table tonight. In the old King's place.", "sad"),
+      l("marta", "Sixty guests, and she says it's one too few."),
+      "Her father's clock stands in his place at the table tonight. Sixty guests, and one too few, says the Queen.",
+    ],
+  },
+};
+const knows = (s: State, room: string) => been(s, ...FOND.slice(0, FOND.indexOf(room))),
+  fond = (room: string, who: "marta" | "fennel"): Pick<Look, "says" | "note"> => ({
+    says: (f, s) => (knows(s, room) ? (FONDER[room][f.toast].slice(0, 2) as Line[]) : toast(f, who)),
+    note: (f, s) => (knows(s, room) ? FONDER[room][f.toast][2] : toastNote(f)),
+  });
 export const LOOKS: Record<string, Look> = {
   /* Monday */
   "0.gallery": {
@@ -257,8 +336,8 @@ export const LOOKS: Record<string, Look> = {
   },
   "2.laundry": {
     door: "Tilda has a sleeve and a question.",
-    says: wax,
-    note: waxNote,
+    says: (f, s) => (been(s, "1.laundry") ? waxAgain(f) : wax(f)),
+    note: (f, s) => (been(s, "1.laundry") ? waxNoteAgain(f) : waxNote(f)),
   },
   "2.kitchen": {
     door: "Marta argues with a bill as long as she is.",
@@ -310,8 +389,7 @@ export const LOOKS: Record<string, Look> = {
   },
   "3.garden": {
     door: "Fennel saw the Queen last night and wants to tell.",
-    says: (f) => toast(f, "fennel"),
-    note: toastNote,
+    ...fond("3.garden", "fennel"),
   },
   "3.stables": {
     door: "Forty pairs of boots, and you can see through them.",
@@ -480,8 +558,7 @@ export const LOOKS: Record<string, Look> = {
   },
   "5.kitchen": {
     door: "Marta writes the menu and hums something sad.",
-    says: (f) => toast(f, "marta"),
-    note: toastNote,
+    ...fond("5.kitchen", "marta"),
   },
   /* Sunday */
   "6.gallery": {
@@ -506,8 +583,7 @@ export const LOOKS: Record<string, Look> = {
   },
   "6.kitchen": {
     door: "Nobody has time in here. Marta has time for you.",
-    says: (f) => toast(f, "marta"),
-    note: toastNote,
+    ...fond("6.kitchen", "marta"),
   },
 };
 
@@ -1394,7 +1470,7 @@ export const beats: Beat[] = [
               ]
             : [l("queen", "Very nice. To that. Is there any more roast?", "calm")],
       })),
-    clues: ["2.stables", "3.garden", "5.kitchen", "6.kitchen"],
+    clues: FOND,
     same: true,
     missed: ({ f }) => toastNote(f),
   },

@@ -258,6 +258,49 @@ for (const f of facts.slice(0, 80))
           o.text.length,
         );
   }
+/* whoever comes back with a clue hears it in other words: nothing is said or written down twice in a week, and it still says the same */
+{
+  let back = 0;
+  const told = (c, f, s) => LOOKS[c].says(f, s).map((l) => l.t);
+  for (const f of facts.slice(0, 40))
+    for (let i = 0; i < 40; i++) {
+      /* two rooms a day, and all the rest of the week in between */
+      const seen = [];
+      for (const b of B.filter((b) => b.kind === "rooms"))
+        for (let n = 0; n < b.visits; n++) seen.push(any(b.rooms.map((q) => `${b.day}.${q}`).filter((q) => !seen.includes(q)))); // prettier-ignore
+      const said = new Map(),
+        notes = new Set();
+      seen.forEach((c, n) => {
+        const s = state(f, { seen: seen.slice(0, n) }),
+          whole = state(f, { seen });
+        for (const t of told(c, f, s)) {
+          ok(!said.has(t), c, "says what was said in", said.get(t), t);
+          said.set(t, c);
+          ok(t.length > 2 && t.length < 150, "a line", t);
+        }
+        ok(!notes.has(LOOKS[c].note(f, whole)), c, "is in the notebook twice", LOOKS[c].note(f, whole));
+        notes.add(LOOKS[c].note(f, whole));
+        for (const [k, rooms] of [
+          ["letter", ["1.laundry", "2.laundry"]],
+          ["toast", ["2.stables", "3.garden", "5.kitchen", "6.kitchen"]],
+        ]) {
+          // prettier-ignore
+          if (!rooms.includes(c) || !rooms.some((r) => s.seen.includes(r))) continue;
+          back++;
+          for (const v of values(k).filter((v) => v !== f[k])) {
+            ok(
+              LOOKS[c].note({ ...f, [k]: v }, whole) !== LOOKS[c].note(f, whole),
+              c,
+              "no longer says anything about",
+              k,
+            );
+            ok(told(c, { ...f, [k]: v }, s).join() !== told(c, f, s).join(), c, "no longer tells anything about", k);
+          }
+        }
+      });
+    }
+  ok(back > 300, "nobody ever comes back", back);
+}
 if (bad) process.exit(1);
 console.log(
   `one-week-at-the-court ok: ${choices.length} choices, ${rooms.length} rooms to look into, ${IDS.length} ends. Blind to the throne: ${over(3, null).seat * 2}%, looking around: ${Math.round(sharp.seat + sharp.inn)}%`,
