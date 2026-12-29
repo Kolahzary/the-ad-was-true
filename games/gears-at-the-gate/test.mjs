@@ -3,6 +3,7 @@
 import { begin, FOES, HEARTS, STEP, step } from "./src/fight.ts";
 import { boardOf, chapters, gearsOf, levels } from "./src/levels.ts";
 import { allOf, board, fits, run } from "./src/rules.ts";
+import { running, whyLost } from "./src/words.ts";
 import { always, fight, lazy, machines } from "./solver.mjs";
 
 let bad = 0;
@@ -180,6 +181,33 @@ for (const l of levels) {
     f.why,
     f.hearts,
   );
+}
+/* what is said fits what turns, also after a change in the fight */
+{
+  const l = levels.at(-1),
+    b = boardOf(l),
+    all = gearsOf(b, l.then[1]),
+    says = (m) => running(l, b, run(b, m)),
+    r = run(b, all);
+  ok(says(all) === "It runs! And you can still move gears.", "a machine that turns everything:", says(all));
+  const without = running(l, b, { ...r, ends: ["still", "good", "good"] });
+  ok(/nothing moves the hammer\..*still move gears/.test(without), "a hammer without a gear:", without);
+  const wrong = says(gearsOf(b, l.key));
+  ok(/the bow turns the wrong way\..*still move gears/.test(wrong), "a bow that turns the wrong way:", wrong);
+  ok(
+    /^Stuck!/.test(says(gearsOf(b, "s7,5 s6,6 s6,4 s5,5"))),
+    "three in a ring:",
+    says(gearsOf(b, "s7,5 s6,6 s6,4 s5,5")),
+  );
+  const calm = { speed: [], stuck: [], heavy: [], ends: [], drive: [] };
+  for (const l of levels) {
+    const b = boardOf(l);
+    if (b.ends.some((e) => e.name === "bow")) continue;
+    for (const kind of new Set(l.foes.map((q) => q[0]))) {
+      const w = whyLost(b, calm, { why: "gate", all: [{ kind, x: 0, hp: 1, gone: -1, in: false, wait: 0 }] });
+      ok(!/arrow|bow/i.test(w), l.id, "speaks of arrows without a bow:", w);
+    }
+  }
 }
 ok(STEP === 1 / 60, "the clock");
 if (bad) process.exit(1);

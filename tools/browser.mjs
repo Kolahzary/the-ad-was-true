@@ -699,6 +699,31 @@ const changedLevel = async (page, check, look) => {
   check((await both()) === "0,1,0", "the next time the badges are", await both());
 };
 
+/** The gears at the gate: gears dragged from the box onto the board, named as in its levels. */
+const lay = async (page, key) => {
+  for (const q of await page.evaluate((k) => gears.spots(k), key)) {
+    const s = await page.locator(`#slots [data-kind=${q.kind}]`).boundingBox();
+    await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(q.x, q.y, { steps: 3 });
+    await page.mouse.up();
+  }
+};
+/** A gear put on the board in the middle of the fight: what is said has to fit what turns then. */
+const inTheFight = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
+  await page.click("#skip");
+  await page.evaluate(() => gears.start("both"));
+  const says = () => page.locator("#say").textContent();
+  await lay(page, "s7,5 s6,4 b8,2 s12,2 s14,2");
+  await page.click("#lever");
+  check((await says()).includes("nothing moves the hammer"), "a hammer without a gear, and it says", await says());
+  await lay(page, "b2,2");
+  check(await page.evaluate(() => gears.mode === "fight" && gears.run.ends[0] === "good"), "the hammer doesn't turn");
+  check((await says()) === "It runs!", "the hammer turns, and it still says", await says());
+  await look("changed");
+};
+
 /** Somebody who has done every level, and two have changed since: those two say so, where one can see it. */
 const badges = (game) => async (page, check, look) => {
   const { save } = LEVELS[game],
@@ -875,6 +900,7 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
   if (games.includes("pull-the-pin"))
     jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
+  if (games.includes("gears-at-the-gate")) jobs.push({ run: (b) => visit(b, "in the fight", size, false, inTheFight) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (games.includes("number-tower") && size === SIZES[0])

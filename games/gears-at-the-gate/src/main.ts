@@ -1,12 +1,13 @@
 // The gears at the gate: the board, the hand of the player, the lever, the cards and the list of levels.
 import { $, fonts, frames, keep, levelList, makeBits, saved, show, starRow, type Chapter } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
-import { begin, FOES, HEARTS, STEP, step, type Device, type Fight, type Foe } from "./fight";
+import { begin, FOES, HEARTS, STEP, step, type Device, type Fight } from "./fight";
 import { boardOf, chapters, gearsOf, levels, type Level } from "./levels";
 import { allOf, fits, RADIUS, run, type Board, type Gear, type Kind, type Run } from "./rules";
 import { groups, place, scene, sign, type Box } from "./scene";
 import { air, play, wake } from "./sound";
 import { arrow, axle, LOOKS, wheel, type Look } from "./wheel";
+import { NAME, running, trouble, whyLost } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "build" | "fight" | "over" | "pause" | "ad";
@@ -174,22 +175,6 @@ const snap = (h: Held) => {
   });
   return at;
 };
-const NAME: Record<Device, string> = { bow: "bow", hammer: "hammer", door: "door" };
-/** What is wrong with the machine, "" if it runs. */
-const trouble = () => {
-  if (r.stuck.length) {
-    const two = b.cranks.length > 1 && r.stuck.includes(0) && r.stuck.includes(1);
-    return two
-      ? "Stuck! The two of them turn against each other."
-      : r.stuck.length === 3
-        ? "Stuck! Three in a ring: each one wants to turn the other two."
-        : `Stuck! ${r.stuck.length} gears in a ring, and it doesn't work out.`;
-  }
-  const h = r.heavy[0];
-  if (h !== undefined)
-    return `The ${NAME[b.ends[h].name]} is too heavy. It needs ×${b.ends[h].heavy}: a big gear on its axle.`;
-  return "";
-};
 
 /* ---------- the fight ---------- */
 const start = (id: string) => {
@@ -231,7 +216,7 @@ const pull = () => {
   if (mode !== "build") return;
   drop();
   play("lever");
-  const no = trouble();
+  const no = trouble(b, r);
   if (no || r.drive.every((v) => !v)) {
     crunch = 0;
     if (r.stuck.length || r.heavy.length) play("crunch");
@@ -252,31 +237,8 @@ const pull = () => {
   tip = null;
   away = [];
   show("fast", true);
-  const idle = r.ends.findIndex((e, i) => e === "still" || (e === "wrong" && b.ends[i].name === "bow"));
-  say(
-    idle >= 0
-      ? `It runs! But nothing moves the ${NAME[b.ends[idle].name]}.`
-      : level.then
-        ? "It runs! And you can still move gears."
-        : "It runs!",
-  );
+  say(running(level, b, r));
   tray();
-};
-const KILLS: Record<Foe, string> = {
-  runner: "The runners were too many for it. Something has to be quicker: a small gear on the axle.",
-  raider: "The raiders were too many for it. The bow has to be wound, and quickly enough.",
-  shield: "Arrows bounce off the shields. They need the hammer with ×3, so a big gear on its axle.",
-  giant: "A giant needs a blow of ×9, or twelve arrows.",
-  farmer: "",
-};
-const whyLost = () => {
-  if (f.why === "farmer")
-    return "The farmers stood in front of a shut door until the horde was there. It has to go up, and soon enough.";
-  if (f.why === "in")
-    return "The door stood open, and in they went. It has to go down again, or nobody may get that far.";
-  const at = f.all.filter((w) => w.gone < 0 && w.kind !== "farmer").sort((p, q) => p.x - q.x)[0],
-    no = trouble();
-  return no ? "The machine stood still in the end." : at ? KILLS[at.kind] : "";
 };
 const over = () => {
   drop();
@@ -290,7 +252,7 @@ const over = () => {
   if (!won) {
     after = () => {
       card(
-        `<h2>${f.why === "gate" ? "They broke the gate" : f.why === "in" ? "They are inside" : "The poor farmers"}</h2><p>${whyLost()}</p><button class="go" id="ag">Change the machine</button><div class="two"><button id="lv">Levels</button></div>`,
+        `<h2>${f.why === "gate" ? "They broke the gate" : f.why === "in" ? "They are inside" : "The poor farmers"}</h2><p>${whyLost(b, r, f)}</p><button class="go" id="ag">Change the machine</button><div class="two"><button id="lv">Levels</button></div>`,
         true,
       );
       $("ag").onclick = () => {
@@ -400,13 +362,16 @@ const lay = () => {
   away = [];
   count();
   tray();
+  changed();
+};
+/** After a change in the fight the sentence has to fit what turns now. */
+const changed = () => {
   if (mode !== "fight") return;
-  const no = trouble();
-  if (no) {
+  if (trouble(b, r)) {
     crunch = 0;
     play("crunch");
-    say(no);
   }
+  say(running(level, b, r));
 };
 /** Lets go without putting it down. */
 const drop = () => {
@@ -988,8 +953,10 @@ const wander = (dx: number, dy: number) => {
 addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "Escape") {
-    if (held) drop();
-    else if (canMove()) pause();
+    if (held) {
+      drop();
+      changed();
+    } else if (canMove()) pause();
     else if (mode === "pause") resume();
     else if (mode === "over") menu();
     return;
@@ -1015,6 +982,7 @@ addEventListener("keydown", (e) => {
     mine.pop();
     count();
     tray();
+    changed();
   } else if (e.key === "p") pull();
   else if (e.key === "h") hint();
   else return;

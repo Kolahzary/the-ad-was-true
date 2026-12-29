@@ -1,0 +1,51 @@
+// What the game says about a machine and about a lost fight. No page in here.
+import type { Device, Fight, Foe } from "./fight.ts";
+import type { Level } from "./levels.ts";
+import type { Board, Run } from "./rules.ts";
+export const NAME: Record<Device, string> = { bow: "bow", hammer: "hammer", door: "door" };
+/** What is wrong with the machine, "" if it runs. */
+export const trouble = (b: Board, r: Run): string => {
+  if (r.stuck.length) {
+    const two = b.cranks.length > 1 && r.stuck.includes(0) && r.stuck.includes(1);
+    return two
+      ? "Stuck! The two of them turn against each other."
+      : r.stuck.length === 3
+        ? "Stuck! Three in a ring: each one wants to turn the other two."
+        : `Stuck! ${r.stuck.length} gears in a ring, and it doesn't work out.`;
+  }
+  const h = r.heavy[0];
+  if (h !== undefined)
+    return `The ${NAME[b.ends[h].name]} is too heavy. It needs ×${b.ends[h].heavy}: a big gear on its axle.`;
+  return "";
+};
+/** In the fight, after the lever and after every change: what turns now, and that gears can be moved where that is needed. */
+export const running = (l: Pick<Level, "then">, b: Board, r: Run): string => {
+  const no = trouble(b, r);
+  if (no) return no;
+  const move = l.then ? " You can still move gears." : "",
+    wrong = b.ends.findIndex((e, i) => r.ends[i] === "wrong" && e.name === "bow"),
+    still = r.ends.indexOf("still");
+  if (r.drive.every((v) => !v) && wrong < 0) return `The crank turns, and nothing else does.${move}`;
+  if (still >= 0) return `It runs! But nothing moves the ${NAME[b.ends[still].name]}.${move}`;
+  if (wrong >= 0) return `It runs! But the bow turns the wrong way.${move}`;
+  return l.then ? "It runs! And you can still move gears." : "It runs!";
+};
+/** Why they got through, for the card after a lost fight. */
+export const whyLost = (b: Board, r: Run, f: Pick<Fight, "why" | "all">): string => {
+  if (f.why === "farmer")
+    return "The farmers stood in front of a shut door until the horde was there. It has to go up, and soon enough.";
+  if (f.why === "in")
+    return "The door stood open, and in they went. It has to go down again, or nobody may get that far.";
+  if (trouble(b, r)) return "The machine stood still in the end.";
+  const at = f.all.filter((w) => w.gone < 0 && w.kind !== "farmer").sort((p, q) => p.x - q.x)[0],
+    /* nobody asks about arrows where there is no bow */
+    bow = b.ends.some((e) => e.name === "bow"),
+    kills: Record<Foe, string> = {
+      runner: "The runners were too many for it. Something has to be quicker: a small gear on the axle.",
+      raider: "The raiders were too many for it. The bow has to be wound, and quickly enough.",
+      shield: `${bow ? "Arrows bounce off the shields." : "The shields were too strong for it."} They need the hammer with ×3, so a big gear on its axle.`,
+      giant: bow ? "A giant needs a blow of ×9, or twelve arrows." : "A giant needs a blow of ×9.",
+      farmer: "",
+    };
+  return at ? kills[at.kind] : "";
+};
