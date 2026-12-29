@@ -19,6 +19,14 @@ export interface Sign {
   price: number;
   /** Some signs want planks, not coins. */
   planks?: number;
+  /** Or something else that has to be carried there. */
+  goods?: [Good, number];
+  /** Another picture than the usual one for land. */
+  icon?: "bridge" | "road";
+  /** Clears the road. Until then nobody comes by. */
+  road?: boolean;
+  /** The other sign of a pair: whoever pays for one can't have the other any more. */
+  or?: string;
   /** One of these: land, a building with somebody in it, a tool, a fence, or the end. */
   land?: string;
   build?: Kind;
@@ -37,6 +45,8 @@ export interface Chart {
   signs: Sign[];
   /** Seconds for three stars and for two. */
   par: [number, number];
+  /** What to think about, for somebody who was slower than that. */
+  tip?: string;
 }
 export const DT = 1 / 30;
 export const DAY = 70,
@@ -236,11 +246,20 @@ export const openAt = (w: World, x: number, y: number) => {
   const c = w.land[y]?.[x];
   return c === "a" || c === "=" || (!!c && w.s.done.some((d) => w.c.signs.find((q) => q.id === d)?.land === c));
 };
-/** Signs that stand there now. */
+/** What has to be brought to a sign. Null: coins. */
+export const asks = (q: Sign): [Good, number] | null => q.goods ?? (q.planks ? ["plank", q.planks] : null);
+/** The other one of a pair was taken. */
+export const gone = (w: World, q: Sign) => !!q.or && w.s.done.includes(q.or);
+/** Signs that stand there now. One of a pair is as good as the other for whatever comes after it. */
 export const signsNow = (w: World) =>
   w.c.signs.filter((q) => {
     const [x, y] = w.spots[q.id];
-    return !w.s.done.includes(q.id) && openAt(w, x, y) && (!q.after || [...q.after].every((a) => w.s.done.includes(a)));
+    return (
+      !w.s.done.includes(q.id) &&
+      !gone(w, q) &&
+      openAt(w, x, y) &&
+      (!q.after || [...q.after].every((a) => w.s.done.includes(a) || w.c.signs.some((o) => o.id === a && gone(w, o))))
+    );
   });
 const build = (w: World) => {
   const { s } = w;
@@ -279,6 +298,17 @@ const apply = (w: World, q: Sign) => {
   }
   if (q.fence) for (const d of s.dens) if (d.sign === q.id) d.shut = true;
   build(w);
+};
+/** What was already paid for the other one of a pair comes back. */
+const giveBack = (w: World, q: Sign) => {
+  const o = w.c.signs.find((o) => o.id === q.or),
+    n = (o && w.s.paid[o.id]) ?? 0;
+  if (!o || !n) return;
+  const want = asks(o),
+    [x, y] = w.spots[o.id];
+  delete w.s.paid[o.id];
+  if (want) for (let i = 0; i < n; i++) drop(w.s, want[0], x + 0.5, y + 0.5);
+  else w.s.coins += n;
 };
 export interface Kept {
   t: number;
@@ -351,7 +381,7 @@ export const begin = (c: Chart, seed = 1, kept?: Kept): World => {
   if (kept) {
     for (const id of kept.done) {
       const q = c.signs.find((q) => q.id === id);
-      if (q && !q.last && !s.done.includes(id)) apply(W, q);
+      if (q && !q.last && !s.done.includes(id) && !gone(W, q)) apply(W, q);
     }
     Object.assign(s, {
       t: kept.t,
@@ -611,15 +641,16 @@ const hero = (w: World, ix: number, iy: number) => {
   for (const q of signsNow(w)) {
     if (!onSign(w, q.id, m.x, m.y)) continue;
     const paid = s.paid[q.id] ?? 0;
-    if (q.planks) {
-      const i = m.load.lastIndexOf("plank");
+    const want = asks(q);
+    if (want) {
+      const i = m.load.lastIndexOf(want[0]);
       if (i < 0) continue;
       m.load.splice(i, 1);
       s.paid[q.id] = paid + 1;
       m.act = 0.08;
       s.events.push({
         is: "move",
-        good: "plank",
+        good: want[0],
         from: [m.x, m.y - 0.8],
         to: [w.spots[q.id][0] + 0.5, w.spots[q.id][1] + 0.5],
       });
@@ -631,8 +662,9 @@ const hero = (w: World, ix: number, iy: number) => {
       m.act = 0.034;
     }
     s.events.push({ is: "pay", sign: q.id });
-    if (s.paid[q.id] >= (q.planks ?? q.price)) {
+    if (s.paid[q.id] >= (want?.[1] ?? q.price)) {
       apply(w, q);
+      giveBack(w, q);
       m.act = 0.5;
       s.events.push({ is: "done", sign: q.id });
       if (q.last) {
@@ -684,6 +716,7 @@ const trade = (w: World) => {
     shop = shopOf(s),
     there = near(shop, s.hero.x, s.hero.y) || s.helpers.some((q) => q.role === "seller" && q.busy);
   for (const g of GOODS) if (shop.has[g] > 0 && !s.seen.includes(g)) s.seen.push(g);
+  if (snowedIn(w)) return;
   for (let i = 0; i < SEATS; i++) {
     const g = s.guests[i];
     if (!g) {
@@ -730,6 +763,8 @@ const trade = (w: World) => {
     }
   }
 };
+/** Snow lies on the road, and nobody comes. */
+export const snowedIn = (w: World) => w.c.signs.some((q) => q.road && !w.s.done.includes(q.id));
 export const seatAt = (shop: House, i: number): [number, number] => [shop.x + 0.5 + i, shop.y - 0.55];
 
 /* ---------- helpers ---------- */
@@ -780,6 +815,12 @@ const helpers = (w: World) => {
       if (q.role === "cutter") {
         const t = s.trees[q.tree];
         if (!t || t.t) {
+          /* nothing stands there: no need to look for a way */
+          if (!s.trees.some((t) => !t.t && openAt(w, t.x, t.y))) {
+            q.path = [];
+            q.tree = -1;
+            continue;
+          }
           q.path = way(w, q.x, q.y, (c) => {
             const i = s.trees.findIndex(
               (t, i) =>
@@ -1077,6 +1118,6 @@ export const starsFor = (c: Chart, t: number) => (Math.floor(t) <= c.par[0] ? 3 
 /** The village at the end of the day. */
 export const finished = (c: Chart): World => {
   const w = begin(c);
-  for (const q of c.signs) apply(w, q);
+  for (const q of c.signs) if (!gone(w, q)) apply(w, q);
   return w;
 };

@@ -29,7 +29,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/the-bus-that-grows.jpg" width="150" alt=""> | [The bus that grows](games/the-bus-that-grows) | Three seats, a town full of people, and every fare makes the bus longer. Who comes first? 20 days |
 | <img src="site/pictures/one-week-at-the-court.jpg" width="150" alt=""> | [One week at the court](games/one-week-at-the-court) | What do you wear, what do you say, how deep do you bow? Somebody always knows. One week, nine ends |
 | <img src="site/pictures/slide-the-glass.jpg" width="150" alt=""> | [Slide the glass](games/slide-the-glass) | Push a glass down the bar. Two equal ones that touch become a better drink. 30 bars, and one evening that never ends |
-| <img src="site/pictures/the-winter-clearing.jpg" width="150" alt=""> | [The winter clearing](games/the-winter-clearing) | Chop, carry, sell, and push the forest back until there is a village. Mind the bears at night |
+| <img src="site/pictures/the-winter-clearing.jpg" width="150" alt=""> | [The winter clearing](games/the-winter-clearing) | Chop, carry, sell, and push the forest back until there is a village. Mind the bears at night. Ten maps, and on the later ones not everything is worth its price |
 | <img src="site/pictures/the-little-hotel.jpg" width="150" alt=""> | [The little hotel](games/the-little-hotel) | You are the night porter, alone, with two hands. Towels, tea, a trumpet and a flood, and at last everybody sleeps. 18 nights, and from the eighth on a guest book: who gets which room? |
 | <img src="site/pictures/whole-cakes-only.jpg" width="150" alt=""> | [Whole cakes only](games/whole-cakes-only) | Put plates of mixed cake next to each other, and equal slices find each other. 36 days, and a new counter every morning |
 | <img src="site/pictures/the-plague-doctor.jpg" width="150" alt=""> | [The plague doctor](games/the-plague-doctor) | Look at the sick, find the page in the book, brew two herbs, and keep the rats out of the houses. Four towns and any number of strange ones |
@@ -262,6 +262,7 @@ Bugs and ideas for later are in the issues.
   everybody nearly always, one who just pushes nearly never does, and the same push always slides the same way.
 - **The winter clearing:** simulated players walk, chop, sell and pay their way through every map. Every order of paying gets
   there in the end, a good one is clearly faster, and no bear can stop anybody for good.
+  On the six later maps a calm one with a plan gets three stars, one who pays for the cheapest or the nearest sign does not.
 - **The little hotel:** simulated porters work every night of the week. One who takes two things at once and looks at who has
   waited longest gets everybody to sleep, one who runs for one thing after another loses guests on the later nights.
   In the eleven nights with the guest book, one who keeps the right rooms for those who come later gets three stars, one who

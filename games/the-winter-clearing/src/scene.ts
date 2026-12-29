@@ -66,14 +66,16 @@ const landAt = (w: R.World, x: number, y: number) => {
   if (X === x && Y === y) return c;
   return c === "=" || c === "~" ? c : "#";
 };
+const over = (q: R.Sign) => !!q.planks || q.name.includes("bridge");
 /** Water under land that is not there yet: a bridge, or ice. */
 const wet = (w: R.World, x: number, y: number) => {
   const q = w.c.signs.find((q) => q.land === w.land[y]?.[x]);
-  return !!q && (!!q.planks || q.name.includes("ice"));
+  return !!q && (over(q) || q.name.includes("ice"));
 };
 const night = document.createElement("canvas");
 
 const ground = (g: G, w: R.World, v: View, x0: number, y0: number, x1: number, y1: number, t: number) => {
+  const buried = R.snowedIn(w);
   g.fillStyle = C.snow;
   g.fillRect(x0 * U, y0 * U, (x1 - x0) * U, (y1 - y0) * U);
   for (let y = y0; y < y1; y++)
@@ -81,7 +83,18 @@ const ground = (g: G, w: R.World, v: View, x0: number, y0: number, x1: number, y
       const c = landAt(w, x, y),
         X = x * U,
         Y = y * U;
-      if (c === "=") {
+      if (c === "=" && buried) {
+        /* heaps of snow where the road is */
+        const d = spot(x * 5 + 1, y * 9 + 2);
+        g.fillStyle = d > 0.5 ? "#dfe6fa" : "#e6ecfb";
+        g.fillRect(X, Y, U + 0.6, U + 0.6);
+        oval(g, X + 20 + (d - 0.5) * 14, Y + 22, 21 + d * 7, 12 + d * 5);
+        g.fillStyle = C.snowL;
+        g.fill();
+        oval(g, X + 20 + (d - 0.5) * 14, Y + 30, 17 + d * 6, 5);
+        g.fillStyle = C.snowD;
+        g.fill();
+      } else if (c === "=") {
         g.fillStyle = "#dcd3df";
         g.fillRect(X, Y, U + 0.6, U + 0.6);
         if (landAt(w, x, y - 1) !== "=") {
@@ -134,9 +147,10 @@ const ground = (g: G, w: R.World, v: View, x0: number, y0: number, x1: number, y
       }
     }
 };
-const bridge = (w: R.World, land: string) => w.c.signs.some((q) => q.land === land && q.planks);
+const bridge = (w: R.World, land: string) => w.c.signs.some((q) => q.land === land && over(q));
 
-const iconOf = (q: R.Sign): A.Icon => (q.last ? "last" : q.fence ? "fence" : (q.tool ?? q.build ?? "land"));
+export const iconOf = (q: R.Sign): A.Icon =>
+  q.icon ? q.icon : q.last ? "last" : q.fence ? "fence" : (q.tool ?? q.build ?? "land");
 
 export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: G) => void) => {
   const { s } = w,
@@ -186,18 +200,22 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
       g.stroke();
       g.setLineDash([]);
     }
-  if (!m.empty)
+  /* what nobody needed is not in the picture at the end */
+  if (!m.empty && !(s.over && w.c.tip))
     for (const q of R.signsNow(w)) {
       const [x, y] = w.spots[q.id],
         paid = s.paid[q.id] ?? 0,
-        all = q.planks ?? q.price,
+        want = R.asks(q),
+        or = q.or && w.c.signs.find((o) => o.id === q.or),
+        all = want?.[1] ?? q.price,
         b = Math.min(1, m.born[q.id] === undefined ? 1 : (t - m.born[q.id]) * 3);
       A.sign(g, (x + 0.5) * U, (y + 0.5) * U, {
         icon: iconOf(q),
         left: all - paid,
-        planks: !!q.planks,
+        good: want?.[0] ?? null,
+        or: or ? iconOf(or) : undefined,
         part: paid / all,
-        can: q.planks ? s.hero.load.includes("plank") : s.coins >= all - paid,
+        can: want ? s.hero.load.includes(want[0]) : s.coins >= all - paid,
         time: t,
         pop: Math.max(0.01, b < 1 ? b * (1.6 - 0.6 * b) : 1),
       });

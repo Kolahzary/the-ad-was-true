@@ -9,6 +9,12 @@ export interface Head {
   fire: boolean;
   /** How full the back should be before they go. */
   full: number;
+  /** Takes the nearest sign there is money for, whatever it is. */
+  nearest?: boolean;
+  /** Lays everything down before the night and runs at the bears. */
+  hunt?: boolean;
+  /** Fetches or makes what a sign wants, and doesn't only bring it when it happens to be there. */
+  aims?: boolean;
 }
 export const good = (plan?: string): Head => ({ plan, slow: 0.3, fire: true, full: 0.9 });
 export const poor: Head = { slow: 1.1, fire: false, full: 0.5 };
@@ -32,20 +38,41 @@ export const player = (head: Head) => {
   const toHouse = (w: R.World, q: R.House, until: Job["until"]) =>
     go(w, q.id, (x, y) => R.near(q, x, y) && Math.abs(x - q.mx) < 1, until);
   const chop = (w: R.World, want: number) =>
+    w.s.trees.some((t) => !t.t && R.openAt(w, t.x, t.y))
+      ? go(
+          w,
+          "chop",
+          (x, y) =>
+            w.s.trees.some((t) => !t.t && R.openAt(w, t.x, t.y) && Math.hypot(t.x + 0.5 - x, t.y + 0.5 - y) < 1.25),
+          (w) =>
+            w.s.hero.load.length >= want ||
+            (!w.s.trees.some(
+              (t) => !t.t && R.openAt(w, t.x, t.y) && Math.hypot(t.x + 0.5 - w.s.hero.x, t.y + 0.5 - w.s.hero.y) < 1.3,
+            ) &&
+              !w.s.things.some((t) => Math.hypot(t.x - w.s.hero.x, t.y - w.s.hero.y) < 1.15)),
+        )
+      : null;
+  const ice = (w: R.World, want: number) =>
     go(
       w,
-      "chop",
-      (x, y) => w.s.trees.some((t) => !t.t && R.openAt(w, t.x, t.y) && Math.hypot(t.x + 0.5 - x, t.y + 0.5 - y) < 1.25),
-      (w) =>
-        w.s.hero.load.length >= want ||
-        (!w.s.trees.some(
-          (t) => !t.t && R.openAt(w, t.x, t.y) && Math.hypot(t.x + 0.5 - w.s.hero.x, t.y + 0.5 - w.s.hero.y) < 1.3,
-        ) &&
-          !w.s.things.some((t) => Math.hypot(t.x - w.s.hero.x, t.y - w.s.hero.y) < 1.15)),
+      "fish",
+      (x, y) => w.s.holes.some((o) => R.openAt(w, o.x, o.y) && Math.hypot(o.x + 0.5 - x, o.y + 0.5 - y) < 1.3),
+      (w) => w.s.hero.load.length >= want,
     );
   const goal = (w: R.World) => {
-    const now = R.signsNow(w),
-      left = (q: R.Sign) => (q.planks ? 0 : q.price - (w.s.paid[q.id] ?? 0));
+    /* nobody can bring planks before there is a saw */
+    const has = (g: R.Good) =>
+        g === "log" ||
+        w.s.houses.some((o) => R.gives(o) === g) ||
+        (g === "fish" && w.s.holes.some((o) => R.openAt(w, o.x, o.y))),
+      all = R.signsNow(w),
+      now = head.aims ? all.filter((q) => !R.asks(q) || has(R.asks(q)![0])) : all,
+      left = (q: R.Sign) => (R.asks(q) ? 0 : q.price - (w.s.paid[q.id] ?? 0));
+    if (head.nearest) {
+      const far = (q: R.Sign) => Math.hypot(w.spots[q.id][0] - w.s.hero.x, w.spots[q.id][1] - w.s.hero.y),
+        can = now.filter((q) => (R.asks(q) ? w.s.hero.load.includes(R.asks(q)![0]) : w.s.coins >= left(q)));
+      if (can.length) return can.sort((a, b) => far(a) - far(b))[0];
+    }
     if (head.plan) {
       for (const id of head.plan) {
         const q = now.find((q) => q.id === id);
@@ -62,7 +89,15 @@ export const player = (head: Head) => {
       q = goal(w),
       has = (g: R.Good) => h.load.filter((k) => k === g).length;
     /* chase the bear away with empty hands */
-    const bear = s.bears.find((b) => b.mood !== "home" && Math.hypot(b.x - h.x, b.y - h.y) < 7);
+    const bear = s.bears
+      .filter((b) => b.mood !== "home" && Math.hypot(b.x - h.x, b.y - h.y) < (head.hunt ? 40 : 7))
+      .sort((a, b) => (head.hunt ? Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y) : 0))[0];
+    if (head.hunt && h.load.length && (bear || (s.t % R.ROUND > R.DAY && R.isNight(s.t + 5)))) {
+      const j = s.dens.some((d) => !d.shut && R.openAt(w, d.x, d.y))
+        ? toHouse(w, shop, (w) => !w.s.hero.load.some((g) => R.takes(shop, g)))
+        : null;
+      if (j) return j;
+    }
     if (bear && !h.load.length)
       return go(
         w,
@@ -70,15 +105,22 @@ export const player = (head: Head) => {
         (x, y) => Math.hypot(x - bear.x, y - bear.y) < 1.2,
         (w) => !w.s.bears.includes(bear) || bear.mood === "home" || w.s.hero.load.length > 0,
       );
-    if (q?.planks) {
-      const miss = q.planks - (s.paid[q.id] ?? 0);
-      if (has("plank") >= Math.min(miss, room * 0.4))
+    const want = q ? R.asks(q) : null;
+    if (q && want) {
+      const miss = want[1] - (s.paid[q.id] ?? 0);
+      if (has(want[0]) >= Math.min(miss, room * 0.4))
         return go(
           w,
           "sign",
           (x, y) => R.onSign(w, q.id, x, y),
-          (w) => !w.s.hero.load.includes("plank") || w.s.done.includes(q.id),
+          (w) => !w.s.hero.load.includes(want[0]) || w.s.done.includes(q.id),
         );
+      if (head.aims && h.load.length < room) {
+        const o = s.houses.find((o) => R.gives(o) === want[0] && o.out >= Math.min(3, miss));
+        if (o) return toHouse(w, o, (w) => !o.out || w.s.hero.load.length >= R.cap(w));
+        if (want[0] === "log") return chop(w, room);
+        if (want[0] === "fish") return ice(w, room);
+      }
     } else if (q) {
       const miss = q.price - (s.paid[q.id] ?? 0);
       const j =
@@ -113,7 +155,7 @@ export const player = (head: Head) => {
         if (o.kind === "fire") continue;
         const n = h.load.filter((g) => R.takes(o, g)).length;
         if (!n) continue;
-        if (q?.planks && o.kind === "shop" && has("plank") > h.load.length / 2) continue;
+        if (want && o.kind === "shop" && has(want[0]) > h.load.length / 2) continue;
         const m = R.MAKES[o.kind],
           fits = m ? Math.min(n, 12 - o.has[m.from]) : n,
           v = m
@@ -133,6 +175,9 @@ export const player = (head: Head) => {
         }
       }
       if (best) return best;
+      /* nobody takes it now: to the counter, until something is sold */
+      if (head.aims && h.load.length >= room)
+        return toHouse(w, shop, (w) => w.s.hero.load.some((g) => R.takes(shop, g)) || w.s.hero.load.length < room);
     }
     /* something ready to be fetched, or a tree, or a hole in the ice */
     let best: Job | null = null,
@@ -151,13 +196,7 @@ export const player = (head: Head) => {
     }
     const wood = (free * 2.6) / (free * 0.5 + 5);
     if (wood > top) best = chop(w, Math.ceil(room * head.full)) ?? best;
-    if (!best && s.holes.some((o) => R.openAt(w, o.x, o.y)))
-      best = go(
-        w,
-        "fish",
-        (x, y) => s.holes.some((o) => R.openAt(w, o.x, o.y) && Math.hypot(o.x + 0.5 - x, o.y + 0.5 - y) < 1.3),
-        (w) => w.s.hero.load.length >= room * head.full,
-      );
+    if (!best && s.holes.some((o) => R.openAt(w, o.x, o.y))) best = ice(w, room * head.full);
     if (!best && h.load.length) best = toHouse(w, shop, () => true);
     return best;
   };

@@ -1,6 +1,7 @@
 // Simulated players walk through every map, and the rules one by one.
 import { faults } from "./src/check.ts";
 import { maps, stage } from "./src/maps.ts";
+import { more } from "./src/more.ts";
 import { good, play, poor } from "./src/players.ts";
 import * as R from "./src/rules.ts";
 let bad = 0;
@@ -22,7 +23,14 @@ const run = (w, s, x = 0, y = 0) => {
 
 /* ---------- the maps are drawn right ---------- */
 for (const c of [...maps, stage]) for (const f of faults(c)) ok(false, c.id, f);
-ok(maps.length === 4 && new Set(maps.map((m) => m.id)).size === 4, "four maps");
+const old = maps.slice(0, 4);
+ok(maps.length === 10 && new Set(maps.map((m) => m.id)).size === 10, "ten maps");
+ok(old.map((m) => m.id).join() === "first,stream,road,deep", "the first four maps are not where they were");
+ok(
+  old.every((m) => !m.tip && !m.signs.some((q) => q.or || q.goods || q.road)),
+  "an old map has a new rule",
+);
+ok(more.every((m) => m.tip) && maps.slice(4).every((m, i) => m === more[i]), "the new maps come last");
 
 /* ---------- the rules ---------- */
 {
@@ -87,6 +95,54 @@ const bearDay = (load, fire) => {
   );
 }
 
+/* ---------- signs in pairs, signs that want goods, and snow on the road ---------- */
+{
+  const c = more.find((m) => m.id === "three"),
+    w = R.begin(c, 1),
+    { s } = w,
+    on = (id) => {
+      const [x, y] = w.spots[id];
+      Object.assign(s.hero, { x: x + 0.5, y: y + 0.5, load: [] });
+    },
+    there = (id) => R.signsNow(w).some((q) => q.id === id);
+  ok(there("6") && there("8"), "a pair doesn't stand there");
+  s.coins = 20;
+  on("6");
+  run(w, 3);
+  ok(s.paid["6"] === 20 && !s.coins, "a pair takes no money", s.paid);
+  s.coins = 120;
+  on("8");
+  run(w, 6);
+  ok(s.done.join("") === "8" && !there("6"), "both of a pair can be had", s.done);
+  ok(s.coins === 50, "the money for the other sign is gone", s.coins);
+  const k = JSON.parse(JSON.stringify(R.keep(w)));
+  ok(!R.signsNow(R.begin(c, 1, k)).some((q) => q.id === "6"), "the other sign is back after a break");
+  ok(R.begin(c, 1, { ...k, done: ["8", "6"] }).s.done.join("") === "8", "a save can have both of a pair");
+}
+{
+  const w = R.begin(
+      more.find((m) => m.id === "snowed"),
+      1,
+    ),
+    { s } = w,
+    shop = R.shopOf(s);
+  Object.assign(s.hero, { x: shop.mx, y: shop.my, load: Array(8).fill("log") });
+  run(w, 30);
+  ok(R.snowedIn(w) && !s.guests.some(Boolean) && !s.earned, "somebody comes through the snow");
+  const [x, y] = w.spots["2"];
+  Object.assign(s.hero, { x: x + 0.5, y: y + 0.5, load: Array(8).fill("log") });
+  run(w, 3);
+  Object.assign(s.hero, { load: Array(8).fill("log") });
+  run(w, 3);
+  ok(s.done.join("") === "2" && s.paid["2"] === 12, "a sign doesn't take logs right", s.done, s.paid);
+  const [X, Y] = w.spots["1"];
+  Object.assign(s.hero, { x: X + 0.5, y: Y + 0.5, load: Array(16).fill("plank") });
+  run(w, 4);
+  Object.assign(s.hero, { x: shop.mx, y: shop.my, load: [] });
+  run(w, 30);
+  ok(!R.snowedIn(w) && s.earned > 0, "nobody comes on the free road", s.done, s.earned);
+}
+
 /* ---------- the forest never shuts anybody in ---------- */
 {
   /** Walks to the counter by the free cells. False: there is no way, or he doesn't get there. */
@@ -112,7 +168,8 @@ const bearDay = (load, fire) => {
     let tried = 0,
       shut = 0,
       after = 0;
-    const base = R.begin(c, 1);
+    const base = R.begin(c, 1),
+      few = base.s.trees.filter((t) => R.openAt(base, t.x, t.y)).length < 4;
     for (const [n, t] of base.s.trees.entries()) {
       if (!R.openAt(base, t.x, t.y)) continue;
       for (const [x, y] of [
@@ -135,7 +192,7 @@ const bearDay = (load, fire) => {
         if (!home(v)) after++;
       }
     }
-    ok(tried > 5, c.id, "nobody walks into the forest", tried);
+    ok(tried > (c.tip ? 0 : 5) || few, c.id, "nobody walks into the forest", tried);
     ok(!shut, c.id, "shuts in", shut, "of", tried, "with a full back");
     ok(!after, c.id, "shuts in", after, "of", tried, "after a break");
   }
@@ -145,8 +202,10 @@ const bearDay = (load, fire) => {
 for (const c of maps) {
   const w = play(c, good(), 5, 200),
     k = JSON.parse(JSON.stringify(R.keep(w))),
-    v = R.begin(c, 1, k);
-  ok(JSON.stringify(R.keep(v)) === JSON.stringify(k), c.id, "is not the same after a break");
+    v = R.begin(c, 1, k),
+    /* the goods people know, in any order */
+    same = (k) => JSON.stringify({ ...k, seen: [...k.seen].sort() });
+  ok(same(R.keep(v)) === same(k), c.id, "is not the same after a break");
   ok(v.s.helpers.length === w.s.helpers.length && v.s.houses.length === w.s.houses.length, c.id, "lost somebody");
   const odd = R.begin(c, 1, { ...k, done: [...k.done, "?", "L"], load: ["gold", "log"] });
   ok(!odd.s.over && odd.s.hero.load.length === 1, c.id, "takes anything from a save");
@@ -161,7 +220,7 @@ const PLANS = {
   road: ["2I1M4K5E736B8LG9CA", "8236IMCEA5GBLK7941"],
 };
 const words = [];
-for (const c of maps) {
+for (const c of old) {
   const time = (h, seeds) => {
     const all = seeds.map((i) => {
       const w = play(c, h, i, 3600);
@@ -180,6 +239,49 @@ for (const c of maps) {
   ok(b < c.par[1] && b > c.par[0] * 0.85, c.id, "two stars are too far, or three come by themselves", mmss(b));
   ok(d > a * 1.15, c.id, "the plan doesn't matter", mmss(a), mmss(d));
   words.push(`${c.id} ${mmss(a)} to ${mmss(Math.max(d, e))}`);
+}
+/** On the later maps the order matters. A calm person with a plan gets three stars, whoever pays for what is cheapest or nearest doesn't. */
+const LATER = {
+  /* the plan, and the same with the other sign of the pair */
+  three: ["2815L", "2615L"],
+  river: ["126E8L"],
+  hands: ["21536L"],
+  snowed: ["342518L"],
+  ice: ["613274L", "513274L"],
+  trades: ["1362EG7L", "13652EG8L"],
+};
+for (const c of more) {
+  const calm = { aims: true, slow: 1, full: 0.8 },
+    seeds = [11, 12, 13, 14, 15, 16],
+    time = (h) => {
+      const all = seeds.map((i) => {
+        const w = play(c, h, i, 2400);
+        ok(w.s.over, c.id, "can't be finished", h.plan ?? "", "seed", i, w.s.done.join(""));
+        for (const q of c.signs) if (q.or) ok(!w.s.done.includes(q.id) || !w.s.done.includes(q.or), c.id, "has both");
+        return w.s.t;
+      });
+      return (
+        all
+          .sort((a, b) => a - b)
+          .slice(1, -1)
+          .reduce((a, b) => a + b, 0) /
+        (all.length - 2)
+      );
+    },
+    [plan, twin] = LATER[c.id],
+    a = time({ ...good(plan), ...calm }),
+    b = time({ ...good(), ...calm }),
+    d = time({ ...good(), ...calm, nearest: true }),
+    e = time({ ...good([...c.signs.find((q) => q.last).after].join("") + "L"), ...calm }),
+    all = [...c.signs].reverse().map((q) => q.id);
+  ok(a < c.par[0], c.id, "three stars are out of reach for a calm person", mmss(a), mmss(c.par[0]));
+  ok(b > c.par[0] * 1.03, c.id, "the cheapest sign is always right", mmss(b), mmss(c.par[0]));
+  ok(d > c.par[0] * 1.03, c.id, "the nearest sign is always right", mmss(d), mmss(c.par[0]));
+  ok(e > a * 1.05, c.id, "nothing is worth its price but what the lantern asks for", mmss(e), mmss(a));
+  if (twin) ok(time({ ...good(twin), ...calm }) > a * 1.1, c.id, "it doesn't matter which of the pair one takes");
+  /* any order gets there, also the oddest one */
+  ok(play(c, { ...good(all.join("")), aims: true }, 3, 3600).s.over, c.id, "gets stuck when paid for backwards");
+  words.push(`${c.id} ${mmss(a)} to ${mmss(Math.max(b, d, e))}`);
 }
 {
   const a = play(maps[1], good(), 9, 150),

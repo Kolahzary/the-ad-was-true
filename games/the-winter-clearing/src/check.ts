@@ -40,6 +40,7 @@ export const faults = (c: R.Chart): string[] => {
     }
     put(at[0], at[1], "sign " + q.id);
     const land = w.land[at[1]][at[0]];
+    if (q.land === land) out.push(`sign ${q.id} stands on the land it opens`);
     if (q.build) house(R.houseAt(q.id, q.build, at[0], at[1]), land);
     if (q.after && [...q.after].some((a) => !c.signs.some((o) => o.id === a)))
       out.push(`sign ${q.id} waits for nothing`);
@@ -66,9 +67,23 @@ export const faults = (c: R.Chart): string[] => {
   }
   for (const k of Object.keys(w.spots)) if (!c.signs.some((q) => q.id === k)) out.push(`nobody knows sign ${k}`);
   if (out.length) return out;
-  /* with everything built and all trees standing, one can still get everywhere */
-  for (const q of c.signs) w.s.done.push(q.id);
-  for (const q of c.signs) if (q.build) w.s.houses.push(R.houseAt(q.id, q.build, ...w.spots[q.id]));
+  /* whichever of a pair one takes: with everything built and all trees standing, one can still get everywhere */
+  const pairs = c.signs.filter((q) => q.or && q.id < q.or);
+  for (const q of c.signs)
+    if (q.or && c.signs.find((o) => o.id === q.or)?.or !== q.id) out.push(`sign ${q.id} is half a pair`);
+  for (let n = 0; n < 1 << pairs.length; n++) {
+    const not = pairs.map((q, i) => ((n >> i) & 1 ? q.id : q.or!));
+    out.push(...reached(c, not).map((f) => (not.length ? `${f}, without ${not.join("")}` : f)));
+  }
+  return out;
+};
+const reached = (c: R.Chart, not: string[]): string[] => {
+  const out: string[] = [],
+    w = R.begin(c, 1),
+    all = c.signs.filter((q) => !not.includes(q.id));
+  for (const q of all) w.s.done.push(q.id);
+  for (const q of all) if (q.build) w.s.houses.push(R.houseAt(q.id, q.build, ...w.spots[q.id]));
+  const open = (x: number, y: number) => R.openAt(w, x, y);
   w.solid.fill(1);
   for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) if (R.openAt(w, x, y)) w.solid[y * w.w + x] = 0;
   for (const q of w.s.houses)
@@ -77,13 +92,35 @@ export const faults = (c: R.Chart): string[] => {
   const reach = (x: number, y: number) =>
     R.cellOf(w, x, y) === R.cellOf(w, w.s.hero.x, w.s.hero.y) ||
     R.way(w, w.s.hero.x, w.s.hero.y, (c) => c === R.cellOf(w, x, y)).length > 0;
-  for (const q of c.signs) if (!reach(w.spots[q.id][0], w.spots[q.id][1])) out.push(`no way to sign ${q.id}`);
-  for (const q of w.s.houses) if (!reach(q.mx - 0.01, q.my)) out.push(`no way to ${q.kind} ${q.id}`);
-  for (const q of w.s.dens) if (!reach(q.x, q.y)) out.push(`no way from the den at ${q.x},${q.y}`);
+  for (const q of all)
+    if (open(...w.spots[q.id]) && !reach(w.spots[q.id][0], w.spots[q.id][1])) out.push(`no way to sign ${q.id}`);
+  for (const q of w.s.houses)
+    if (open(Math.floor(q.mx), Math.floor(q.my)) && !reach(q.mx - 0.01, q.my)) out.push(`no way to ${q.kind} ${q.id}`);
+  for (const q of w.s.dens) if (open(q.x, q.y) && !reach(q.x, q.y)) out.push(`no way from the den at ${q.x},${q.y}`);
+  /* on the later maps no tree hides what a sign costs */
+  if (c.tip)
+    for (const q of c.signs) {
+      const [x, y] = w.spots[q.id],
+        under = w.land[y + 1][x];
+      if (
+        w.s.trees.some((t) => t.x === x && t.y === y + 1) ||
+        under === "#" ||
+        !(
+          under === "~" ||
+          under === w.land[y][x] ||
+          /bridge|ice/i.test(c.signs.find((o) => o.land === under)?.name ?? "")
+        )
+      )
+        out.push(`something hides sign ${q.id}`);
+    }
+  const last = all.find((q) => q.last)!;
+  for (const q of all)
+    if ((q === last || last.after?.includes(q.id)) && !open(...w.spots[q.id])) out.push(`nobody ever gets to ${q.id}`);
   /* behind other trees is fine */
   for (const q of w.s.trees) w.solid[q.y * w.w + q.x] = 0;
   for (const q of w.s.trees)
     if (
+      open(q.x, q.y) &&
       ![
         [1, 0],
         [-1, 0],

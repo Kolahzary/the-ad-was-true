@@ -710,13 +710,32 @@ export const den = (g: G, x: number, y: number, night: number, t: number) => {
 };
 
 /* ---------- signs in the snow ---------- */
-export type Icon = Kind | "land" | "basket" | "axe" | "boots" | "fence" | "last";
+export type Icon = Kind | "land" | "basket" | "axe" | "boots" | "fence" | "last" | "bridge" | "road";
 export const icon = (g: G, k: Icon, x: number, y: number) => {
   g.save();
   g.translate(x, y);
   if (k === "land") {
     pine(g, 2, -6, 12, 0.5);
     pine(g, 0, 7, 13, 0.42);
+  } else if (k === "bridge") {
+    box(g, -15, -11, 30, 21, 3);
+    done(g, C.water, 2.2);
+    for (let i = 0; i < 4; i++) {
+      box(g, -6.5, -13 + i * 6.4, 13, 5.6, 1.5);
+      done(g, C.plank, 1.6);
+    }
+  } else if (k === "road") {
+    box(g, -15, -4, 30, 13, 3);
+    done(g, "#dcd3df", 2.2);
+    line(g, [-10, 5, 12, 5], "#b3a5bd", 2);
+    for (const [q, r] of [
+      [-8, 7],
+      [7, 8],
+      [0, 6],
+    ]) {
+      oval(g, q, -5, r, 5);
+      done(g, C.snow, 2);
+    }
   } else if (k === "axe") {
     g.rotate(0.4);
     axe(g, -2, 1);
@@ -771,7 +790,18 @@ export const sign = (
   g: G,
   x: number,
   y: number,
-  o: { icon: Icon; left: number; planks: boolean; part: number; can: boolean; time: number; pop: number },
+  o: {
+    icon: Icon;
+    left: number;
+    /** What it wants, when it doesn't want coins. */
+    good: Good | null;
+    part: number;
+    can: boolean;
+    time: number;
+    pop: number;
+    /** The other sign of a pair. */
+    or?: Icon;
+  },
 ) => {
   g.save();
   g.translate(x, y);
@@ -795,8 +825,19 @@ export const sign = (
   g.stroke();
   g.setLineDash([]);
   icon(g, o.icon, 0, -6);
-  if (o.planks) good(g, "plank", -10, 15, 0.5);
+  if (o.good) good(g, o.good, -10, 15, o.good === "chair" ? 0.7 : 0.55);
   else coin(g, -12, 15, 5.5);
   words(g, `${o.left}`, 6, 21, 17, "#fff", 4.5);
+  if (o.or) {
+    /* a small flag: this one, or that one */
+    box(g, -23, -44, 46, 24, 8);
+    done(g, "#ffd9e2", 2.2);
+    words(g, "or", -10, -27, 14, C.ink, 0);
+    g.save();
+    g.translate(11, -32);
+    g.scale(0.52, 0.52);
+    icon(g, o.or, 0, 0);
+    g.restore();
+  }
   g.restore();
 };
