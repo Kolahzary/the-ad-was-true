@@ -97,7 +97,13 @@ const look = (dt: number) => {
   const n = s.wagons.length - 1,
     q = level.line[s.next],
     back = s.on || s.gap < 9 ? 66 : 20,
-    front = s.tree > 0 || (q?.what === "horde" && q.at - s.x < R.SEES - 3) ? 96 : 4,
+    front =
+      s.tree > 0 ||
+      (q?.what === "horde" && q.at - s.x < R.SEES - 3) ||
+      s.waits.length ||
+      (q?.what === "waits" && q.at - s.x < 6)
+        ? 96
+        : 4,
     wide = Math.min(innerWidth, 900),
     to = Math.min(wide / (n * STEP + NOSE + back + front), (room * 0.74) / 215, 1.5),
     ox = (innerWidth - to * (n * STEP + NOSE + back + front)) / 2 + to * (n * STEP + back),
@@ -151,6 +157,7 @@ const tips: Record<string, string> = {
   bridge: "The bridge is too weak for this train. Nobody at the fire until you are over.",
   tree: "A tree! Everybody at the engine helps to clear it.",
 };
+const is = (ids: string[]) => (ids.length > 1 ? "are" : "is");
 let warned = new Set<string>();
 const tell = (log: Happening[]) => {
   for (const e of log) {
@@ -216,6 +223,27 @@ const tell = (log: Happening[]) => {
             5,
           );
       }
+    } else if (e.what === "aboard") {
+      play("gift");
+      const q = level.line.find((q) => q.what === "waits" && q.ids.includes(e.id));
+      seen[e.id] = { x: q ? spotOf(q.at, 0) : 0, y: 0 };
+      const weak = R.under(level, s, "bridge");
+      tip(
+        `${name(e.id)} is on board, and tired. ${
+          s.waits.length
+            ? `Not yet! ${and(s.waits)} still ${s.waits.length > 1 ? "want" : "wants"} to jump on.`
+            : weak && s.wagons.length - 1 > weak.holds
+              ? "But slowly, you are still on the bridge!"
+              : "Back to the fire!"
+        }`,
+        3.5,
+      );
+      cards();
+    } else if (e.what === "missed") {
+      play("hungry");
+      const where = nextStation();
+      told.push(`${where ? `Before ${where}` : "On the last stretch"}: the train was too fast for ${name(e.id)}.`);
+      tip(`Too fast! ${name(e.id)} could not jump on, and has to walk.`, 5);
     } else if (e.what === "station") {
       play("brake");
       play("whistle");
@@ -326,15 +354,19 @@ const cards = () => {
 
 /* ---------- drawing: the land ---------- */
 interface Land {
+  kind: "city" | "hills" | "snow" | "sea";
   sky: [number[], number[], number[]];
   far: string;
   near: string;
   ground: string;
   edge: string;
   spots: string;
+  /** No stars. */
+  day?: boolean;
 }
 const LANDS: Land[] = [
   {
+    kind: "city",
     sky: [
       [30, 24, 78],
       [92, 60, 130],
@@ -347,6 +379,7 @@ const LANDS: Land[] = [
     spots: "#6a5896",
   },
   {
+    kind: "hills",
     sky: [
       [24, 34, 88],
       [66, 80, 150],
@@ -359,6 +392,7 @@ const LANDS: Land[] = [
     spots: "#43704f",
   },
   {
+    kind: "snow",
     sky: [
       [34, 48, 104],
       [96, 124, 190],
@@ -371,6 +405,7 @@ const LANDS: Land[] = [
     spots: "#c3d1ef",
   },
   {
+    kind: "sea",
     sky: [
       [44, 40, 104],
       [150, 90, 150],
@@ -382,7 +417,64 @@ const LANDS: Land[] = [
     edge: "#ead9a0",
     spots: "#b59d66",
   },
+  /* back along the line: the coast in the morning, the low land, the mountain, and the city on the last evening */
+  {
+    kind: "sea",
+    sky: [
+      [70, 130, 200],
+      [140, 190, 230],
+      [255, 226, 186],
+    ],
+    far: "#4a9fd0",
+    near: "#8aa86a",
+    ground: "#dcc48a",
+    edge: "#f6e8b6",
+    spots: "#c8ad74",
+    day: true,
+  },
+  {
+    kind: "hills",
+    sky: [
+      [44, 66, 110],
+      [110, 140, 160],
+      [230, 200, 150],
+    ],
+    far: "#5a7f8c",
+    near: "#4f8078",
+    ground: "#5e8a5e",
+    edge: "#a6c47a",
+    spots: "#507a56",
+    day: true,
+  },
+  {
+    kind: "snow",
+    sky: [
+      [18, 24, 66],
+      [46, 62, 120],
+      [130, 150, 200],
+    ],
+    far: "#55689e",
+    near: "#7f92c4",
+    ground: "#c9d6f0",
+    edge: "#ffffff",
+    spots: "#aebfe2",
+  },
+  {
+    kind: "city",
+    sky: [
+      [40, 18, 60],
+      [130, 44, 90],
+      [244, 120, 80],
+    ],
+    far: "#4a2050",
+    near: "#5c2f5c",
+    ground: "#6a4468",
+    edge: "#946a8a",
+    spots: "#7a5276",
+  },
 ];
+/** The very last journey goes down to the sea again. */
+const landOf = () => LANDS[level.id === "all" ? 3 : chapter()];
 const MORNING = [
   [104, 170, 232],
   [176, 212, 240],
@@ -394,17 +486,17 @@ const hills = (x: number, a: number, b: number, off: number) =>
 const land = () => {
   const w = innerWidth,
     h = innerHeight,
-    l = LANDS[chapter()],
+    l = landOf(),
     way = s.x * FAST,
     sky = g.createLinearGradient(0, 0, 0, GY);
   /* the last journey ends in the morning */
-  const dawn = level.id === "sea" ? clamp((s.x / level.long - 0.6) / 0.38, 0, 1) : 0;
+  const dawn = toSea() ? clamp((s.x / level.long - 0.6) / 0.38, 0, 1) : 0;
   l.sky.forEach((c, i) =>
     sky.addColorStop([0, 0.6, 1][i], rgb(c.map((v, k) => Math.round(mix(v, MORNING[i][k], dawn))))),
   );
   g.fillStyle = sky;
   g.fillRect(0, 0, w, h);
-  g.fillStyle = `rgba(255,255,255,${0.75 * (1 - dawn)})`;
+  g.fillStyle = `rgba(255,255,255,${l.day ? 0 : 0.75 * (1 - dawn)})`;
   for (let i = 0; i < 46; i++) {
     const r = 0.7 + spot(i, 3);
     g.fillRect(spot(i, 1) * w, spot(i, 2) * GY * 0.6, r * 1.4, r * 1.4);
@@ -413,7 +505,7 @@ const land = () => {
   const m = clamp(s.x / level.long, 0, 1),
     mx = w * mix(0.82, 0.62, m),
     my = mix(strip + 128, strip + 175, m);
-  g.fillStyle = chapter() === 3 && m > 0.75 ? "#ffd98a" : "#fff3cf";
+  g.fillStyle = l.kind === "sea" && m > 0.75 ? "#ffd98a" : "#fff3cf";
   g.beginPath();
   g.arc(mx, my, 23 + dawn * 7, 0, 7);
   g.fill();
@@ -421,13 +513,13 @@ const land = () => {
   g.fillStyle = l.far;
   g.beginPath();
   g.moveTo(0, GY);
-  if (chapter() === 3) {
+  if (l.kind === "sea") {
     g.rect(0, GY - 62, w, 80);
     g.fill();
     g.fillStyle = "rgba(255,240,200,.5)";
     for (let i = 0; i < 16; i++)
       g.fillRect(mx - 34 + spot(i, 7) * 60 + Math.sin(time + i) * 5, GY - 58 + i * 3.6, 16, 1.8);
-  } else if (chapter() === 0) {
+  } else if (l.kind === "city") {
     for (let i = Math.floor((way * 0.05) / 46) - 1; i < (way * 0.05 + w) / 46 + 1; i++) {
       const bh = 40 + spot(i, 9) * 95;
       g.rect(i * 46 - way * 0.05, GY - 40 - bh, 38 + spot(i, 8) * 12, bh + 60);
@@ -451,6 +543,8 @@ const land = () => {
   g.fill();
   return l;
 };
+/** The two journeys that end at the sea, in the morning. */
+const toSea = () => level.id === "sea" || level.id === "all";
 /** Where something on the line is now, seen from the train. */
 const onLine = (at: number) => NOSE + (at - s.x) * FAST;
 const ground = (l: Land) => {
@@ -558,6 +652,37 @@ const places = () => {
     A.words(g, q.name, x - 110, -213, 26, C.ink, 0);
   }
 };
+/** Where somebody who waits stands: a little apart, so that one sees how many there are. */
+const spotOf = (at: number, i: number) => onLine(at) + 70 + i * 34;
+const waiting = () => {
+  for (const [n, q] of level.line.entries()) {
+    if (q.what !== "waits") continue;
+    const there = n < s.next ? q.ids.filter((id) => s.waits.includes(id) || missed(id, n)) : q.ids;
+    if (there.length)
+      A.words(g, and(there), spotOf(q.at, (there.length - 1) / 2), -66, Math.max(15, 13 / S), "#fff", 4);
+    there.forEach((id, i) => {
+      const x = spotOf(q.at, i);
+      if (x < -OX / S - 60 || x > (innerWidth - OX) / S + 60) return;
+      /* a lamp on the ground, so that they are seen in the dark */
+      g.fillStyle = "rgba(255,201,40,.2)";
+      g.beginPath();
+      g.arc(x, -18, 40, 0, 7);
+      g.fill();
+      A.person(
+        g,
+        id,
+        x,
+        0,
+        n < s.next && !s.waits.length ? "stand" : "cheer",
+        held ? 0.4 : time + i,
+        x > 0 ? -1 : 1,
+        0.4,
+      );
+    });
+  }
+};
+/** Too fast for this one, just now. */
+const missed = (id: string, n: number) => s.left.includes(id) && level.line[n].at > s.x - 14;
 /** Rock above and behind, while the line is in the hill. */
 const rock = (front: boolean) => {
   for (const q of level.line) {
@@ -603,7 +728,7 @@ const rock = (front: boolean) => {
   }
 };
 const snowfall = (dt: number) => {
-  const on = R.under(level, s, "snow") || (chapter() === 2 && !R.under(level, s, "tunnel"));
+  const on = R.under(level, s, "snow") || (landOf().kind === "snow" && !R.under(level, s, "tunnel"));
   if (!on) return;
   drift += dt * (0.12 + s.speed * 0.3) * (held ? 0 : 1);
   const hard = !!R.under(level, s, "snow");
@@ -627,6 +752,8 @@ const AHEAD = 60,
     return { x, wide, me: x + wide * 0.27, k: (wide * 0.73 - 14) / AHEAD };
   };
 const signOf = (q: Thing): A.Sign => q.what;
+/** A small number beside a sign: how many zombies, or how many people if there are more than one. */
+const count = (q: Thing) => (q.what === "horde" ? q.n : q.what === "waits" && q.ids.length > 1 ? q.ids.length : 0);
 const drawLine = () => {
   const { x, wide, me, k } = LINE(),
     y = strip + 42;
@@ -649,22 +776,31 @@ const drawLine = () => {
       end = "long" in q ? at + q.long * k : at;
     if (end < me - 14 || at > x + wide + 20) continue;
     if (level.line.indexOf(q) < s.next && !("long" in q) && !(q.what === "horde" && s.horde)) continue;
+    if (q.what === "waits" && level.line.indexOf(q) < s.next && !s.waits.length) continue;
     const soon = q.at - s.x < 7 && q.at > s.x && !held;
     if ("long" in q)
       A.line(
         g,
         [Math.max(at, x), y, end, y],
-        q.what === "bridge" ? C.woodL : q.what === "snow" ? "#fff" : q.what === "hill" ? "#c9a06a" : "#9a8fb4",
+        q.what === "waits"
+          ? "#7fd36a"
+          : q.what === "bridge"
+            ? C.woodL
+            : q.what === "snow"
+              ? "#fff"
+              : q.what === "hill"
+                ? "#c9a06a"
+                : "#9a8fb4",
         7,
       );
     const sx = "long" in q && at < me ? me + 26 : at;
     A.sign(g, signOf(q), sx, y - 20, soon && !still ? 1 + 0.16 * Math.sin(time * 11) : 1);
-    if (q.what === "horde")
-      A.words(g, `${level.line.indexOf(q) === s.next && s.horde ? s.horde : q.n}`, sx + 13, y - 6, 15, "#fff", 4);
+    if (count(q))
+      A.words(g, `${level.line.indexOf(q) === s.next && s.horde ? s.horde : count(q)}`, sx + 13, y - 6, 15, "#fff", 4);
     A.line(g, [at, y - 5, at, y + 4], "#fff", 2.4);
   }
   const end = me + (level.long - s.x) * k;
-  if (end < x + wide + 20) A.sign(g, level.id === "sea" ? "sea" : "goal", end, y - 18, 1);
+  if (end < x + wide + 20) A.sign(g, toSea() ? "sea" : "goal", end, y - 18, 1);
   /* the horde behind, and us */
   const hx = Math.max(x + 14, me - 17 - s.gap * ((me - x - 34) / R.FAR));
   for (let i = 0; i < 3; i++)
@@ -923,6 +1059,7 @@ const draw = (dt: number) => {
   ground(l);
   places();
   train(moving);
+  waiting();
   dead(moving);
   bits.draw(g, moving);
   rock(true);
@@ -999,6 +1136,10 @@ const NEW: Record<string, [(q: Brush) => void, string]> = {
     },
     "You can leave the last wagon behind, with everything that hangs on it. The rooms are gone then. Get your people out first.",
   ],
+  waits: [
+    big("waits", 1.9),
+    "Somebody waits by the line. They can only jump on while the train is slow: nobody at the fire until they are on board. Then quickly back to it, because the horde behind doesn't wait.",
+  ],
   snow: [big("snow"), "In deep snow the fire eats twice as much coal. The orange line shows how far your coal lasts."],
 };
 
@@ -1043,7 +1184,10 @@ const go = (id: string) => {
   between.played(`${label(id)} ${l.name}`);
   cards();
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
-  if (!fresh.length) return;
+  if (!fresh.length) {
+    if (l.tip) tip(l.tip, 7);
+    return;
+  }
   mode = "info";
   const c = $("card");
   c.innerHTML = `<h2>Something new</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${NEW[k][1]}</p></div>`).join("")}<button class="go" id="ok">Got it</button>`;
@@ -1054,6 +1198,7 @@ const go = (id: string) => {
     show("card", false);
     mode = "play";
     if (l === levels[0]) tip("Drag Ida to the engine.", 8);
+    else if (l.tip) tip(l.tip, 7);
     cards();
   };
   show("card", true);
@@ -1085,7 +1230,12 @@ const menu = () => {
   mood.speed = 0.5;
   show("menu", true);
   list.paint();
+  /* somebody who had come to the sea before there was a way back */
+  if (levels.slice(0, OLD).every((l) => save.done[l.id]) && !levels.slice(OLD).some((l) => save.done[l.id]))
+    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new journeys are waiting!<br>`);
 };
+/** So many journeys there were at first. */
+const OLD = 12;
 const GIFT = (q: Gift): [string, string, (b: Brush) => void] => {
   if (q.give === "coal") return [`${q.n} coal`, "For the fire.", (b) => A.sign(b, "coal", 29, 28, 2)];
   if (q.give === "food")
@@ -1103,7 +1253,7 @@ const GIFT = (q: Gift): [string, string, (b: Brush) => void] => {
     };
     return [
       "Another wagon",
-      `With ${says[q.rooms[1]]} and ${says[q.rooms[0]]}. ${s.wagons.length > 2 ? "So long a train is slower." : "It goes to the end of the train."}`,
+      `With ${q.rooms[0] !== q.rooms[1] ? `${says[q.rooms[1]]} and ${says[q.rooms[0]]}` : q.rooms[0] === "beds" ? "twice as many beds" : "two gardens that grow food"}. ${s.wagons.length > 2 ? "So long a train is slower." : "It goes to the end of the train."}`,
       (b) => {
         A.sign(b, q.rooms[0], 17, 28, 1.25);
         A.sign(b, q.rooms[1], 43, 30, 1.2);
@@ -1133,7 +1283,7 @@ const follows = (after: number) => {
     where = rest[i];
   return {
     way,
-    to: where?.what === "station" ? where.name : level.id === "sea" ? "the sea" : "the end",
+    to: where?.what === "station" ? where.name : toSea() ? "the sea" : "the end",
     far: Math.round((where?.at ?? level.long) - s.x),
   };
 };
@@ -1170,8 +1320,8 @@ const arrive = () => {
   c.querySelectorAll<HTMLCanvasElement>(".way canvas").forEach((b, i) =>
     icon(b, 30, 28, (p) => {
       const k = way[i];
-      A.sign(p, signOf(k), k.what === "horde" ? 12 : 15, 14, 0.98);
-      if (k.what === "horde") A.words(p, `${k.n}`, 21, 25, 14, "#fff", 4);
+      A.sign(p, signOf(k), count(k) ? 12 : 15, 14, 0.98);
+      if (count(k)) A.words(p, `${count(k)}`, 21, 25, 14, "#fff", 4);
     }),
   );
   show("card", true);
@@ -1198,7 +1348,7 @@ const finish = () => {
     const n = R.stars(s);
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     store();
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${following ? "You made it" : "The sea!"}</h2><p>${n === 3 ? `Everybody is here, and the whole train.${following ? "" : " Take your shoes off."}` : s.left.length ? `${and(s.left)} ${s.left.length > 1 ? "have" : "has"} to walk the rest.` : "Everybody is here, but the train is shorter now."}</p>${log}${following ? `<button class="go" id="nx">Next journey</button>` : ""}<div class="two"><button id="ag">Again</button>${mark && n < 3 ? `<button id="bk">Back to ${mark.name}</button>` : ""}<button id="lv">Journeys</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${toSea() ? "The sea!" : "You made it"}</h2><p>${n === 3 ? `Everybody is here, and the whole train.${toSea() ? `${following ? "" : " Nobody is left out there."} Take your shoes off.` : ""}` : s.left.length ? `${and(s.left)} ${s.left.length > 1 ? "have" : "has"} to walk the rest.` : "Everybody is here, but the train is shorter now."}</p>${toSea() && following ? "<p>But not everybody got a seat. Some still stand along the line, and the engine is warm.</p>" : ""}${log}${following ? `<button class="go" id="nx">${toSea() ? "Go back for them" : "Next journey"}</button>` : ""}<div class="two"><button id="ag">Again</button>${mark && n < 3 ? `<button id="bk">Back to ${mark.name}</button>` : ""}<button id="lv">Journeys</button></div>`;
     if (following) $("nx").onclick = () => go(following.id);
   } else
     c.innerHTML = `<h2>They got the train</h2><p>Everybody had to run for it, ${Math.max(1, Math.round((s.x / level.long) * 100))} percent of the way.</p>${log}${mark ? `<button class="go" id="bk">Back to ${mark.name}</button>` : `<button class="go" id="ag">Try again</button>`}<div class="two">${mark ? `<button id="ag">Start over</button>` : ""}<button id="lv">Journeys</button></div>`;
@@ -1418,6 +1568,7 @@ const SAYS: Record<Thing["what"], string> = {
   hill: "A hill. Two at the fire, or the train nearly stops.",
   snow: "Deep snow. The fire takes twice as much coal.",
   bridge: "An old bridge. It holds two wagons. A longer train must go slowly: nobody at the fire.",
+  waits: "Somebody waits there. Nobody at the fire until they have jumped on.",
   tree: "A tree on the line. Everybody at the engine helps to clear it.",
   station: "A station. You are safe there, and may take one thing along.",
 };
@@ -1513,9 +1664,18 @@ const warn = () => {
   for (const [i, q] of level.line.entries()) {
     const sec = (q.at - s.x) / Math.max(0.3, s.speed),
       key = `${i}`;
-    if (sec < 0 || sec > 6 || warned.has(key)) continue;
+    /* for somebody who waits a slow train is needed only there, so that one comes late */
+    if (sec < 0 || sec > (q.what === "waits" ? 2 : 6) || warned.has(key)) continue;
     if (q.what === "tunnel" && s.people.some((p) => R.kind(s, p) === "gun")) tip(tips.tunnel, 5);
     else if (q.what === "bridge" && s.wagons.length - 1 > q.holds) tip(tips.bridge, 6);
+    else if (
+      q.what === "waits" &&
+      s.speed > R.SLOW &&
+      s.people.some((p) => R.kind(s, p) === "engine") &&
+      /* a tree stops the train there anyway */
+      !level.line.some((o) => o.what === "tree" && o.at > q.at && o.at < q.at + q.long)
+    )
+      tip(`${and(q.ids)} ${is(q.ids)} waiting there! Nobody at the fire now, or the train is too fast.`, 6);
     else continue;
     warned.add(key);
     play("bell");

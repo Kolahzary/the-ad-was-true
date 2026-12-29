@@ -700,6 +700,7 @@ export type Sign =
   | "bridge"
   | "tree"
   | "station"
+  | "waits"
   | "sea"
   | "goal"
   | "coal"
@@ -764,6 +765,17 @@ export const sign = (g: G, k: Sign, x: number, y: number, s = 1) => {
       oval(g, a, b, 5.4);
       done(g, "#5da24f", 1.8);
     }
+  }
+  if (k === "waits") {
+    /* somebody with one arm up */
+    limb(g, [-2.6, 5, -2.6, 10], "#5b3a7c", 2.6);
+    limb(g, [2.6, 5, 2.6, 10], "#5b3a7c", 2.6);
+    limb(g, [4, -1, 9, -9], "#e0609a", 2.4);
+    limb(g, [-4, -1, -7, 4], "#e0609a", 2.4);
+    box(g, -5, -3, 10, 9, 3.5);
+    done(g, "#e0609a", 1.8);
+    oval(g, 0, -7.4, 4.8);
+    done(g, "#f3c19b", 1.8);
   }
   if (k === "station") {
     box(g, -10, -4, 20, 13, 2);

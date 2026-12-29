@@ -39,7 +39,10 @@ export const plan = (j: Journey, s: State, style: Style): [string, number, numbe
       return !!q && style.looks && (q.at - s.x) / speed < sec;
     },
     weak = j.line.find((q) => q.what === "bridge" && q.at + q.long > s.x && s.wagons.length - 1 > q.holds),
-    crawl = style.looks && !!weak && (weak.at - s.x) / speed < 5,
+    calls = j.line.find((q) => q.what === "waits" && q.at + q.long > s.x && (q.at > s.x || s.waits.length)),
+    /* a tree holds the train long enough for anybody */
+    waits = !!calls && s.tree <= 0 && (calls.at - s.x) / speed < 2 + style.slow,
+    crawl = style.looks && ((!!weak && (weak.at - s.x) / speed < 5) || waits),
     dark = soon("tunnel", 4),
     horde = soon("horde", 16) || s.horde > 0;
   /* out of a wagon that breaks, and off with it */
@@ -155,6 +158,23 @@ export const random = (j: Journey, seed: number) => {
       if (s.people.length && s.wagons[w])
         R.send(s, s.people[Math.floor(d() * s.people.length)].id, w, Math.floor(d() * s.wagons[w].rooms.length));
     }
+  }
+  return s;
+};
+/** Gives everybody one room when they come aboard, and never touches them again. */
+export const fixed = (j: Journey, order: Kind[], picks: number[]) => {
+  const s = R.start(j),
+    done = new Set<string>();
+  let n = 0;
+  for (let i = 0; i < 20000 && !s.over; i++) {
+    if (s.station) R.choose(s, picks[n++]);
+    const p = i % 15 ? undefined : s.people.find((p) => !done.has(p.id));
+    if (p) {
+      const to = rooms(s, order[done.size % order.length])[0];
+      done.add(p.id);
+      if (to) R.send(s, p.id, ...to);
+    }
+    R.step(j, s, 0.1);
   }
   return s;
 };
