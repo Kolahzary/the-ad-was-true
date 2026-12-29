@@ -14,7 +14,9 @@ export const W = 360,
   GX = W / CELL + 1,
   GY = H / CELL + 1,
   /** Half a drop. */
-  DROP = 4;
+  DROP = 4,
+  /** Up to this depth drops still get through with ease. */
+  TIGHT = -3.5;
 const DEEP = 12,
   REACH = 15,
   FALL = 0.13,
@@ -44,7 +46,7 @@ export interface Level {
   id: string;
   name: string;
   tip?: string;
-  /** Said when the water stands still and nobody has won: why, if it is not just that there is more to dig. */
+  /** Said when the water stands still and nobody has won: that stone is in the way where there is lava, else why water does not climb. */
   stuck?: string;
   /** What the hint says next to its line, where the line alone does not explain it. */
   say?: string;
@@ -116,7 +118,12 @@ const at = (field: Float32Array, x: number, y: number) => {
 
 export const WATER = 0,
   LAVA = 1;
-const MOST = 700;
+const MOST = 700,
+  /** Half as thick as a strip of earth that holds water back is drawn at least, and the two rings around a corner of the grid that find it. */
+  CLOD = 7,
+  RINGS = [9, 12].map((r) =>
+    Array.from({ length: 16 }, (_, i): P => [r * Math.cos((i * Math.PI) / 8), r * Math.sin((i * Math.PI) / 8)]),
+  );
 
 export class Dig {
   level: Level;
@@ -126,6 +133,8 @@ export class Dig {
   crust = new Float32Array(GX * GY).fill(-DEEP);
   /** The deepest of the three: what drops bump into. */
   solid = new Float32Array(GX * GY);
+  /** Where water has squeezed through a strip that is too narrow for it: only the drawing and the advice need to know. */
+  washed = new Uint8Array(GX * GY);
   /** The drops. */
   n = 0;
   x = new Float32Array(MOST);
@@ -233,6 +242,7 @@ export class Dig {
     y = Math.min(y, H - R - 10);
     this.nodes(x, y, R + DEEP, (k, d) => {
       const left = d - R;
+      this.washed[k] = 0;
       if (left < this.earth[k]) {
         if (this.earth[k] > 0 && left < 0 && this.rock[k] < 0) some = true;
         this.earth[k] = Math.max(-DEEP, left);
@@ -247,6 +257,108 @@ export class Dig {
   }
   solidAt(x: number, y: number) {
     return at(this.solid, x, y);
+  }
+  /** The earth and the stone made of lava as they should be drawn, in a part of the world (left, top, right, bottom).
+      Drops need room, so they stop at a strip nobody would see, or in a gap that is too narrow. There the drawing gets
+      a thick bit of earth: what looks open is open. */
+  shown(part = [0, 0, W, H]) {
+    const { solid, earth, rock, crust } = this,
+      seen = { earth: earth.slice(), crust: crust.slice() },
+      i0 = Math.max(0, Math.ceil(part[0] / CELL)),
+      i1 = Math.min(GX - 1, Math.floor(part[2] / CELL)),
+      j0 = Math.max(0, Math.ceil(part[1] / CELL)),
+      j1 = Math.min(GY - 1, Math.floor(part[3] / CELL));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const k = j * GX + i;
+        if (solid[k] <= TIGHT || solid[k] > CLOD - 2 || rock[k] > 0) continue;
+        const around = [-1, 0, 1].flatMap((b) => [-1, 0, 1].map((a) => [a, b]));
+        /* water has already found its way through here */
+        if (around.some(([a, b]) => this.washed[k + b * GX + a] && solid[k + b * GX + a] > solid[k] - 1.5)) continue;
+        if (!RINGS.some((ring) => this.parts(i, j, ring))) continue;
+        const thick = crust[k] > earth[k] ? seen.crust : seen.earth;
+        for (const [a, b] of around)
+          if (i + a >= 0 && i + a < GX && j + b >= 0 && j + b < GY) {
+            const n = k + b * GX + a;
+            thick[n] = Math.max(thick[n], CLOD - Math.hypot(a, b) * CELL);
+          }
+      }
+    return seen;
+  }
+  /** Is this corner of the grid all that keeps two places with room for drops apart? Looks once around it, and then for a way past it nearby. */
+  private parts(i: number, j: number, ring: P[]) {
+    const { solid } = this,
+      room = ring.map(([dx, dy]) => at(solid, i * CELL + dx, j * CELL + dy) <= TIGHT),
+      starts = room.flatMap((yes, n) => (yes && !room[(n + ring.length - 1) % ring.length] ? [n] : []));
+    if (starts.length < 2) return false;
+    /* the corners around: which have room, and can one get from the first side to all others? */
+    const free = (a: number, b: number) =>
+        Math.abs(a - i) <= 5 &&
+        Math.abs(b - j) <= 5 &&
+        a >= 0 &&
+        b >= 0 &&
+        a < GX &&
+        b < GY &&
+        solid[b * GX + a] <= TIGHT,
+      near = (n: number) => {
+        /* the roomiest corner next to a place on the ring */
+        const [x, y] = [i + ring[n][0] / CELL, j + ring[n][1] / CELL].map(Math.floor);
+        return [
+          [x, y],
+          [x + 1, y],
+          [x, y + 1],
+          [x + 1, y + 1],
+        ].filter(([a, b]) => free(a, b));
+      },
+      next = near(starts[0]),
+      seen = new Set(next.map(([a, b]) => b * GX + a));
+    for (let q = next.pop(); q; q = next.pop())
+      for (const [a, b] of [
+        [q[0] - 1, q[1]],
+        [q[0] + 1, q[1]],
+        [q[0], q[1] - 1],
+        [q[0], q[1] + 1],
+      ])
+        if (free(a, b) && !seen.has(b * GX + a)) {
+          seen.add(b * GX + a);
+          next.push([a, b]);
+        }
+    return starts.slice(1).some((n) => near(n).length > 0 && !near(n).some(([a, b]) => seen.has(b * GX + a)));
+  }
+  /** What is between the water and a fish that still needs some: nothing, stone made of lava, or earth. */
+  between(): "nothing" | "stone" | "earth" {
+    const { solid, earth, rock, crust, x, y } = this,
+      from: number[] = [];
+    for (let i = 0; i < this.n; i++)
+      if (this.kind[i] === WATER && ![...this.level.fish, ...(this.level.empty ?? [])].some((q) => this.isIn(q, i)))
+        from.push(Math.round(y[i] / CELL) * GX + Math.round(x[i] / CELL));
+    const dry = this.level.fish.filter((_, j) => this.got[j] < this.need[0]);
+    if (!from.length || !dry.length) return "nothing";
+    const reach = (open: (k: number) => boolean) => {
+      const seen = new Uint8Array(GX * GY),
+        next = from.filter((k) => open(k));
+      for (const k of next) seen[k] = 1;
+      for (let k = next.pop(); k !== undefined; k = next.pop())
+        for (const n of [k % GX ? k - 1 : -1, k % GX < GX - 1 ? k + 1 : -1, k - GX, k + GX])
+          if (n >= 0 && n < seen.length && !seen[n] && open(n)) {
+            seen[n] = 1;
+            next.push(n);
+          }
+      return dry.every((f) => seen[Math.round((f.y - 10) / CELL) * GX + Math.round(f.x / CELL)]);
+    };
+    if (reach((k) => solid[k] <= TIGHT || !!this.washed[k])) return "nothing";
+    /* open but for the stone, or shut by it for good */
+    if (reach((k) => Math.max(earth[k], rock[k]) <= TIGHT) || !reach((k) => Math.max(rock[k], crust[k]) <= TIGHT))
+      return "stone";
+    return "earth";
+  }
+  /** What to say when the water stands still and nobody has won. */
+  advice() {
+    const why = this.between(),
+      { stuck, lava } = this.level;
+    if (why === "earth") return "There is still earth between the water and the fish. Dig on.";
+    /* with lava, a level's own words are about stone, and without it about how water climbs */
+    return ((why === "stone") === !!lava && stuck) || "There is still water up there. Dig on, or start over.";
   }
 
   step() {
@@ -367,6 +479,22 @@ export class Dig {
     }
     x[i] = clamp(x[i], DROP, W - DROP);
     y[i] = clamp(y[i], DROP, H - DROP);
+    if (this.kind[i] === WATER) this.wash(x[i], y[i]);
+  }
+  /** A drop that stands as high as the strip itself has squeezed into it. */
+  private wash(x: number, y: number) {
+    const here = at(this.solid, x, y);
+    if (here <= TIGHT) return;
+    const k = Math.floor(y / CELL) * GX + Math.floor(x / CELL);
+    let some = false;
+    for (const n of [k, k + 1, k + GX, k + GX + 1])
+      if (!this.washed[n] && this.solid[n] > TIGHT && this.solid[n] < here + 1) {
+        this.washed[n] = 1;
+        some = true;
+      }
+    if (!some) return;
+    this.nodes(x, y, CELL, () => {});
+    this.dug++;
   }
   /** Water and lava that touch become stone, one drop each. */
   private meet() {

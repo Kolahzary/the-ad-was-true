@@ -39,8 +39,6 @@ let game: Dig,
   left = 0,
   shake = 0,
   bored = 0,
-  /** Water and lava have met. */
-  stony = false,
   shownStars = -1;
 const store = () => keep("digfish", JSON.stringify(save));
 const bits = makeBits();
@@ -118,7 +116,7 @@ const ground = () => {
   paintedAt = time;
   const q = fresh ? paper(front) : front.getContext("2d")!;
   /* only the part that changed, with room for the lines around it */
-  const edge = 14,
+  const edge = 24,
     [a0, b0, a1, b1] = game.where,
     part = fresh ? [0, 0, W, H] : [a0 - edge, b0 - edge, a1 + edge, b1 + edge],
     near = [part[0] - 10, part[1] - 10, part[2] + 10, part[3] + 10];
@@ -168,8 +166,9 @@ const ground = () => {
       q.lineWidth = w;
       q.stroke(o.edge);
     };
-  const earth = outline(game.earth, 0, near),
-    crust = outline(game.crust, 0, near),
+  const seen = game.shown(near),
+    earth = outline(seen.earth, 0, near),
+    crust = outline(seen.crust, 0, near),
     rock = outline(game.rock, 0, near);
   fill(earth, texture, true);
   line(earth, 2.6);
@@ -505,7 +504,6 @@ const happen = () => {
   danger.fill = clamp(Math.min(...game.got) / game.need[2], 0, 1);
   for (const e of game.events) {
     if (e.what === "steam") {
-      stony = true;
       bits.burst(e.x, e.y - 4, 3, ["#ffffffd0", "#e8e4f5c0"], 50, -90, 5, 0.9);
       play("steam");
     }
@@ -688,7 +686,6 @@ const reset = (l: Level) => {
   game = new Dig(l);
   hinted = false;
   hintT = -1;
-  stony = false;
   finger = tunnel = handAt = null;
   overAt = left = shake = bored = tipT = 0;
   shownStars = -1;
@@ -952,7 +949,7 @@ const tick = (dt: number) => {
     }
     /* the water stands still somewhere, and nobody digs */
     if (game.begun && game.quiet > 7 && !game.outcome && !tipT) {
-      tip((stony || !level.lava ? level.stuck : null) ?? "There is still water up there. Dig on, or start over.", 6);
+      tip(game.advice(), 6);
       game.quiet = 0;
     }
     if (tipT > 0 && (tipT = Math.max(0, tipT - dt)) === 0) $("tip").textContent = "";

@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { availableParallelism } from "node:os";
 import { chapters, levels } from "./src/levels.ts";
 import { MORE, PLAYERS, playOut } from "./src/players.ts";
-import { Dig, H, LAVA, W, WATER } from "./src/rules.ts";
+import { CELL, Dig, GX, GY, H, LAVA, TIGHT, W, WATER } from "./src/rules.ts";
 process.chdir(import.meta.dirname);
 const [, , share, of] = process.argv;
 /* the first three chapters are as they were when people collected their stars there */
@@ -204,6 +204,93 @@ const shaft = (g, x, from, to) => {
   const a = playOut(levels[7], PLAYERS.good, 3),
     b = playOut(levels[7], PLAYERS.good, 3);
   ok(a.t === b.t && a.x.join() === b.x.join(), "the same dig gives another result");
+}
+
+/* ---------- what looks open is open, and what is said is true ---------- */
+{
+  /* is there a way from one place to another over corners of the grid that are all lower than this? */
+  const way = (field, a, b, most) => {
+    const [from, to] = [a, b].map(([x, y]) => Math.round(y / CELL) * GX + Math.round(x / CELL)),
+      seen = new Uint8Array(GX * GY),
+      next = field[from] <= most ? [from] : [];
+    seen[from] = 1;
+    for (let k = next.pop(); k !== undefined; k = next.pop()) {
+      if (k === to) return true;
+      for (const n of [k - 1, k + 1, k - GX, k + GX])
+        if (n >= 0 && n < seen.length && !seen[n] && field[n] <= most) {
+          seen[n] = 1;
+          next.push(n);
+        }
+    }
+    return false;
+  };
+  const round = (q) => q.map((v) => Math.round(v / CELL) * CELL);
+  let places = 0,
+    lies = 0,
+    hidden = 0;
+  /* a tunnel that ends beside a bowl, on both sides of every bowl, from touching it to well away */
+  for (const l of levels) {
+    const g = new Dig(l),
+      fresh = [g.earth.slice(), g.solid.slice()];
+    for (const f of l.fish)
+      for (const side of [-1, 1])
+        for (let up = -24; up <= 16; up += 5)
+          for (let off = 0; off <= 28; off += 4) {
+            const x = f.x + side * (f.w / 2 + 9 + off),
+              y = f.y + up;
+            g.earth.set(fresh[0]);
+            g.solid.set(fresh[1]);
+            if (x < 26 || x > W - 26) continue;
+            for (let d = 0; d <= 60; d += 4) g.dig(x, y + d);
+            const seen = g.shown([Math.min(x, f.x) - 40, y - 60, Math.max(x, f.x) + 40, y + 60]),
+              looks = g.solid.map((_, k) => Math.max(seen.earth[k], seen.crust[k], g.rock[k])),
+              /* the corner of the grid with the most room in the tunnel */
+              ends = [
+                [-2, -1, 0, 1, 2]
+                  .map((d) => [x + d * CELL, y + 10])
+                  .reduce((m, q) => (g.solidAt(...round(q)) < g.solidAt(...round(m)) ? q : m)),
+                [f.x, f.y - 10],
+              ];
+            if (g.solidAt(...ends[0]) > TIGHT || g.solidAt(...ends[1]) > TIGHT) continue;
+            places++;
+            const open = way(g.solid, ...ends, TIGHT);
+            if (!open && way(looks, ...ends, -0.01)) lies++;
+            if (open && !way(looks, ...ends, -0.01)) hidden++;
+          }
+  }
+  ok(places > 2000 && !lies, "places that look open and are shut:", lies, "of", places);
+  ok(!hidden, "places that are open and look shut:", hidden, "of", places);
+
+  const line = (g, n) => {
+      for (let i = 0; i + 3 < n.length; i += 2) {
+        const [x, y, u, v] = n.slice(i, i + 4),
+          steps = Math.ceil(Math.hypot(u - x, v - y) / 4);
+        for (let k = 0; k <= steps; k++) g.dig(x + ((u - x) * k) / steps, y + ((v - y) * k) / steps);
+      }
+    },
+    said = (id, ...todo) => {
+      const g = new Dig(levels.find((l) => l.id === id));
+      for (const n of todo)
+        if (Array.isArray(n)) line(g, n);
+        else run(g, n);
+      ok(!g.outcome, id, "is over before anything is said", JSON.stringify(g.outcome));
+      return g.advice();
+    };
+  /* the lava lies still in its bowl or both ponds are one, and only the last bit of earth beside a bowl is missing */
+  for (const [id, ...todo] of [
+    ["after-you", [174, 236, 174, 330], 5, [251, 340, 288, 430], [174, 116, 174, 216], 8],
+    ["fill-it-with-fire", [202, 160, 198, 262], 6, [274, 280, 262, 430], [90, 110, 140, 262], 8],
+    ["a-push", [134, 350, 146, 380, 168, 394, 194, 380, 200, 340], [90, 114, 90, 312], 8],
+  ]) {
+    const text = said(id, ...todo);
+    ok(/earth/.test(text) && !/start over|more water/i.test(text), id, "only earth is missing, and it says", text);
+  }
+  /* and where the level's own words are true, they are still said */
+  ok(
+    /more water/.test(said("a-push", WRONG["a-push"]["without a push"][0], 8)),
+    "a push is missing, and it doesn't say so",
+  );
+  ok(/Start over/.test(said("after-you", [174, 116, 174, 212], 8)), "stone has shut the way, and it doesn't say so");
 }
 
 /* ---------- the levels ---------- */
