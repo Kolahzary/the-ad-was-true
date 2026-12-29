@@ -727,6 +727,66 @@ export const doorDown = (g: G, k: "A" | "B" | "C" | "=", x: number, y: number) =
   g.fillStyle = C.ink;
   g.fill();
 };
+/** The marks of the sliding doors: a star and a moon, unlike those of the keys. */
+export const SLIDE = { "1": ["#37d6c4", "#137f86"], "2": ["#c58bff", "#7440b8"] } as const;
+const sign = (g: G, k: "1" | "2", x: number, y: number, r: number, c = "#fff") => {
+  if (k === "1") return star(g, x, y, r * 1.2, c);
+  g.beginPath();
+  g.arc(x, y, r, 0.9, 5.4);
+  g.quadraticCurveTo(x - r * 0.75, y, x + r * 0.62, y + r * 0.78);
+  g.closePath();
+  g.lineJoin = "round";
+  done(g, c, 2);
+};
+/** The mat of a sliding door. `down` from 0 to 1: how much somebody stands on it. */
+export const mat = (g: G, k: "1" | "2", x: number, y: number, down: number) => {
+  const [c, d] = SLIDE[k],
+    h = 4 * (1 - down);
+  y += 2;
+  g.fillStyle = "rgba(20,8,45,.25)";
+  box(g, x - 25, y - 20, 50, 45, 7);
+  g.fill();
+  box(g, x - 25, y - 23, 50, 45, 7);
+  done(g, d);
+  box(g, x - 25, y - 23 - h, 50, 45, 7);
+  done(g, c);
+  box(g, x - 20, y - 18 - h, 40, 35, 4);
+  g.strokeStyle = down > 0.5 ? "#fff" : d;
+  g.lineWidth = 2.4;
+  g.setLineDash([5, 4]);
+  g.stroke();
+  g.setLineDash([]);
+  sign(g, k, x, y - h, 10, down > 0.5 ? "#fff6b0" : "#fff");
+};
+/** Sliding doors of glass. `open` from 0 to 1: how far the two halves are in the wall. */
+export const slideAcross = (g: G, k: "1" | "2", x: number, y: number, open: number) => {
+  const [c, d] = SLIDE[k],
+    w = 28 * (1 - open * 0.78);
+  g.fillStyle = d;
+  g.fillRect(x - 28, y + 1, 56, 4);
+  for (const s of [-1, 1]) {
+    const a = s < 0 ? x - 28 : x + 28 - w;
+    box(g, a, y - HIGH - 5, w, HIGH + 10, 2);
+    done(g, "rgba(190,240,255,.88)", 2.2);
+    box(g, a, y - HIGH - 7, w, 8, 2);
+    done(g, c, 2.2);
+  }
+  if (open < 0.5) sign(g, k, x, y - 4, 7);
+};
+export const slideDown = (g: G, k: "1" | "2", x: number, y: number, open: number) => {
+  const [c, d] = SLIDE[k],
+    h = 27 * (1 - open * 0.78);
+  y -= HIGH + 2;
+  g.fillStyle = d;
+  g.fillRect(x - 3, y - 25 + HIGH, 6, 56);
+  box(g, x - 6, y - 26, 12, h, 2);
+  done(g, c, 2.2);
+  box(g, x - 6, y + 28 - h, 12, h, 2);
+  done(g, c, 2.2);
+  box(g, x - 6, y + 28, 12, HIGH, 2);
+  done(g, "rgba(190,240,255,.88)", 2.2);
+  if (open < 0.5) sign(g, k, x, y + 1, 7.5);
+};
 /** Where a step ends in somebody's teeth. */
 export const bite = (g: G, x: number, y: number, time: number) => {
   const k = 1 + Math.sin(time * 6) * 0.05;

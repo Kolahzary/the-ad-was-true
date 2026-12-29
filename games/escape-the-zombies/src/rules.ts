@@ -12,6 +12,8 @@ export interface Level {
   fresh?: string[];
   tip?: string;
 }
+/** A sliding door and its mats have the same mark. */
+export type Mark = "1" | "2";
 export interface Zombie {
   at: number;
   /** Two squares for every step of the player instead of one. */
@@ -55,6 +57,9 @@ export interface Floor {
   desks: Set<number>;
   /** Edges nobody ever gets through. */
   walls: Set<number>;
+  /** Sliding doors, edge to mark, and the squares with the mats that hold them open. */
+  slides: Map<number, Mark>;
+  mats: Map<number, Mark>;
   start: State;
 }
 const DX = [1, 0, -1, 0],
@@ -69,8 +74,11 @@ export const next = (f: Floor, i: number, d: number) => {
   return x < 0 || y < 0 || x >= f.w || y >= f.h ? -1 : y * f.w + x;
 };
 const ITEM: Record<string, Item> = { a: "a", b: "b", c: "c", m: "mop", o: "clock" };
+/** Somebody or something that stands on a mat with mark 1 when the floor begins. */
+const ON: Record<string, string> = { Z: "z", R: "r", S: "s", T: "t", F: "f", H: "#" };
 /** @ the player, E the way out, z a zombie, r a runner, s and t the same but asleep, f the friend,
-    a b c keys, m a mop, o a clock, # a cabinet, O a hole, X a desk. On the edges: - and | walls, A B C locked doors, = planks. */
+    a b c keys, m a mop, o a clock, # a cabinet, O a hole, X a desk, 1 2 mats, Z R S T F H like z r s t f # but on a mat 1.
+    On the edges: - and | walls, A B C locked doors, = planks, 1 2 sliding doors. */
 export const read = (map: string[]): Floor => {
   const w = (map[0].length - 1) / 2,
     h = (map.length - 1) / 2,
@@ -88,11 +96,14 @@ export const read = (map: string[]): Floor => {
       steps: 0,
       over: null,
     },
-    f: Floor = { w, h, exit: -1, desks: new Set(), walls: new Set(), start: s };
+    f: Floor = { w, h, exit: -1, desks: new Set(), walls: new Set(), slides: new Map(), mats: new Map(), start: s };
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const i = y * w + x,
-        c = map[y * 2 + 1][x * 2 + 1] ?? " ";
+        sign = map[y * 2 + 1][x * 2 + 1] ?? " ",
+        c = ON[sign] ?? sign;
+      if (ON[sign]) f.mats.set(i, "1");
+      if (c === "1" || c === "2") f.mats.set(i, c);
       if (c === "@") s.me = i;
       if (c === "E") f.exit = i;
       if ("zrst".includes(c)) s.zombies.push({ at: i, fast: c === "r" || c === "t", awake: c === "z" || c === "r" });
@@ -107,6 +118,7 @@ export const read = (map: string[]): Floor => {
       ] as [number, string][]) {
         if (q === "|" || q === "-") f.walls.add(e);
         if (q === "A" || q === "B" || q === "C" || q === "=") s.shut.set(e, q);
+        if (q === "1" || q === "2") f.slides.set(e, q);
       }
     }
   return f;
@@ -121,10 +133,25 @@ export const copy = (s: State): State => ({
   shut: new Map(s.shut),
   clock: s.clock && { ...s.clock },
 });
+/** Does somebody or something stand on square i? */
+export const heavy = (s: State, i: number) =>
+  s.me === i || s.friend === i || s.boxes.has(i) || s.zombies.some((z) => z.at === i);
+/** Is the sliding door on edge e open? Every mat with its mark must be held down. It never shuts between two who walk together. */
+export const slid = (f: Floor, s: State, e: number) => {
+  const mark = f.slides.get(e);
+  if (!mark) return true;
+  if (s.joined) {
+    const i = e >> 1,
+      j = e % 2 ? i + f.w : i + 1;
+    if ((s.me === i && s.friend === j) || (s.me === j && s.friend === i)) return true;
+  }
+  for (const [i, m] of f.mats) if (m === mark && !heavy(s, i)) return false;
+  return true;
+};
 /** Is there nothing between square i and the one on side d? */
 export const free = (f: Floor, s: State, i: number, d: number) => {
   const e = edge(f, i, d);
-  return next(f, i, d) >= 0 && !f.walls.has(e) && !s.shut.has(e);
+  return next(f, i, d) >= 0 && !f.walls.has(e) && !s.shut.has(e) && (!f.slides.size || slid(f, s, e));
 };
 /** Two hands with a friend, one alone. */
 export const hands = (s: State) => (s.joined ? 2 : 1);
@@ -155,7 +182,7 @@ export const step = (f: Floor, old: State, move: Move, log?: Happening[]): State
   } else if (move !== WAIT) {
     const to = next(f, from, move),
       e = edge(f, from, move);
-    if (to < 0 || f.walls.has(e) || f.desks.has(to)) return null;
+    if (to < 0 || f.walls.has(e) || f.desks.has(to) || (f.slides.size && !slid(f, s, e))) return null;
     const lock = s.shut.get(e);
     if (lock) {
       const k = s.hand.indexOf(lock === "=" ? "mop" : (lock.toLowerCase() as Item));

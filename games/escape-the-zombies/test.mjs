@@ -119,6 +119,34 @@ const after = (map, ...moves) => {
   ok(bitten.over === "friend", "nobody bites Tim", bitten.over);
 }
 
+{
+  /* a sliding door: 1 on an edge is the door, 1 on a square its mat, and Z R S T F H stand on such a mat */
+  ok(
+    after(["+-+-+-+-+", "|@ 11  E|", "+-+-+-+-+"], RIGHT, RIGHT).possible,
+    "it does not open for who stands on its mat",
+  );
+  ok(!after(["+-+-+-+-+-+", "|@1  1   E|", "+-+-+-+-+-+"], RIGHT).possible, "a sliding door opens for nobody");
+  ok(after(["+-+-+-+-+-+", "|@1  S   E|", "+-+-+-+-+-+"], RIGHT).possible, "somebody asleep is too light for the mat");
+  ok(after(["+-+-+-+-+-+", "|@1  Z|  E|", "+-+-+-+-+-+"], RIGHT).possible, "a zombie is too light for the mat");
+  ok(after(["+-+-+-+-+-+", "|@1  H   E|", "+-+-+-+-+-+"], RIGHT).possible, "a cabinet is too light for the mat");
+  ok(!after(["+-+-+-+-+-+", "|@1  H 1 E|", "+-+-+-+-+-+"], RIGHT).possible, "one of two mats is enough");
+  ok(!after(["+-+-+-+-+-+", "|@2  H 2 E|", "+-+-+-+-+-+"], RIGHT).possible, "the wrong mat opens a door");
+  ok(
+    after(["+-+-+-+-+-+", "|@1  z|1 E|", "+-+-+-+-+-+"], WAIT).zombies[0].at === 1,
+    "he does not come up to a shut door",
+  );
+  ok(
+    after(["+-+-+-+-+-+", "|@1  z|1 E|", "+-+-+-+-+-+"], WAIT, WAIT, WAIT).over === null,
+    "he comes through a shut door",
+  );
+  ok(after(["+-+-+-+-+-+", "|@1z   H E|", "+-+-+-+-+-+"], WAIT).over === "bitten", "an open door is not open for him");
+  /* alone it shuts behind the one who leaves the mat, with Tim behind her it stays open, for him too */
+  const two = ["+-+-+-+-+-+-+", "|f @ 1  1  E|", "+-+-+-+-+-+-+"],
+    one = two.map((l) => l.replace("f", " "));
+  ok(!after(one, RIGHT, RIGHT, RIGHT).possible, "the door stays open without anybody");
+  ok(after(two, WAIT, RIGHT, RIGHT, RIGHT, RIGHT).over === "out", "the door shuts between her and Tim");
+}
+
 /* ---------- the floors ---------- */
 const deep = (f) => {
   for (const k of [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14]) {
@@ -130,7 +158,7 @@ const deep = (f) => {
 };
 const table = process.argv[2] === "table";
 ok(new Set(levels.map((l) => l.id)).size === levels.length, "two floors with one id");
-ok(levels.length === 30 && chapters.every((c) => c.levels.length === 5), "30 floors, five in a chapter");
+ok(levels.length === 45 && chapters.every((c) => c.levels.length === 5), "45 floors, five in a chapter");
 const met = new Set();
 for (const [n, l] of levels.entries()) {
   const w = l.map[0].length;
@@ -141,15 +169,16 @@ for (const [n, l] of levels.entries()) {
   for (const k of l.fresh ?? []) met.add(k);
   const text = l.map.join("").replace(/[+|-]/g, " "),
     need = {
-      zombie: /[zrst]/,
+      zombie: /[zrstZRST]/,
       key: /[abc]/,
       mop: /[m=]/,
-      cabinet: /#/,
+      cabinet: /[#H]/,
       hole: /O/,
-      runner: /[rt]/,
-      sleeper: /[st]/,
+      runner: /[rtRT]/,
+      sleeper: /[stST]/,
       clock: /o/,
-      tim: /f/,
+      tim: /[fF]/,
+      mat: /[12ZRSTFH]/,
     };
   for (const [k, r] of Object.entries(need))
     ok(!r.test(text) || met.has(k), l.id, "shows", k, "without a word about it");
@@ -172,14 +201,26 @@ for (const [n, l] of levels.entries()) {
   l.map.forEach((r, y) => {
     if (y % 2)
       for (let x = 1; x < w; x += 2)
-        if ("zrst#Oambcof".includes(r[x])) {
-          const less = l.map.map((o, i) => (i === y ? o.slice(0, x) + " " + o.slice(x + 1) : o)),
+        if ("zrst#OambcofZRSTFH".includes(r[x])) {
+          const bare = "ZRSTFH".includes(r[x]) ? "1" : " ",
+            less = l.map.map((o, i) => (i === y ? o.slice(0, x) + bare + o.slice(x + 1) : o)),
             g = R.read(less),
             v = R.solve(g, g.start, 120000);
           if (v && v.length === way.length && !(v.length < 9)) idle.push(r[x]);
         }
   });
   ok(!idle.length, l.id, "does not need", idle.join(" "));
+  /* a sliding door that is always shut or always open would make another floor of it */
+  if (f.slides.size) {
+    const wall = R.solve(
+        { ...f, slides: new Map(), walls: new Set([...f.walls, ...f.slides.keys()]) },
+        f.start,
+        120000,
+      ),
+      gone = R.solve({ ...f, slides: new Map() }, f.start, 120000);
+    ok(!wall || !gone, l.id, "can do without its sliding door");
+    ok(gone?.length !== way.length, l.id, "is the same with the sliding door open");
+  }
   let lucky = 0;
   const TRIES = 200;
   for (let i = 0; i < TRIES; i++) if (wanders(f, dice(i + 7), way.length * 3)) lucky++;

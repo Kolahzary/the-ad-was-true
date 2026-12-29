@@ -679,5 +679,326 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
       ),
     ],
   },
+  {
+    title: "Automatic doors",
+    blurb: "Open as long as somebody stands on the mat. Anybody.",
+    levels: [
+      L(
+        "doorman",
+        "Doorman",
+        15,
+        `
++-+-+-+-+-+
+| |       |
++ + + + + +
+|@1     | |
++-+ + + + +
+|    1    |
++ + + + + +
+|       |z|
++ + + + + +
+|      E  |
++-+-+-+-+-+`,
+        { fresh: ["mat"], tip: "He comes to you. Let him." },
+      ),
+      L(
+        "dead-weight",
+        "Dead weight",
+        18,
+        `
++-+-+-+-+-+
+|         |
++ + + + + +
+|1 #      |
++ + + + + +
+|         |
++ + + + + +
+|         |
++ + + + + +
+|@       z|
++ + +-+ + +
+|   1E|   |
++-+-+-+-+-+`,
+      ),
+      L(
+        "let-him-sleep",
+        "Let him sleep",
+        15,
+        `
++-+-+-+-+-+
+|   1E    |
++ +-+-+-+-+
+| |       |
++ + + + + +
+|   |     |
++ + + + + +
+|         |
++ + + + + +
+|  @   S  |
++ +-+ + + +
+|        r|
++-+-+-+-+-+`,
+        { tip: "He holds the door for you, as long as he sleeps." },
+      ),
+      L(
+        "good-morning",
+        "Good morning",
+        20,
+        `
++-+-+-+-+-+
+|@  1    E|
++ +-+ + + +
+|  1|     |
++ + +-+ + +
+|     |   |
++ + + + + +
+|     |   |
++ + + + + +
+|     |   |
++ + + + + +
+|   |  s  |
++ + + + + +
+|   |     |
++-+-+-+-+-+`,
+      ),
+      L(
+        "come-along",
+        "Come along",
+        27,
+        `
++-+-+-+-+-+-+
+|    E|     |
++ + +-+ + + +
+|   |  1|@  |
++ + + + +1+-+
+|           |
++ +-+ + + + +
+|          z|
++ + + + + + +
+|2  |       |
++ + +-+ + + +
+|   2       |
++-+-+-+-+-+-+`,
+        { tip: "Two doors, two marks, and only one of him." },
+      ),
+    ],
+  },
+  {
+    title: "Strange company",
+    blurb: "The clock, the holes, the jogger and Tim: now they meet.",
+    levels: [
+      L(
+        "bodyguard",
+        "Bodyguard",
+        20,
+        `
++-+-+-+-+-+
+|E s      |
++-+ + + + +
+|   |  r  |
++ + + + + +
+|         |
++ + + + + +
+|         |
++ + +-+-+ +
+|@    |   |
++ + + +-+ +
+|         |
++-+-+-+-+-+`,
+      ),
+      L(
+        "look-up",
+        "Rise and fall",
+        19,
+        `
++-+-+-+-+-+
+|         |
++ + + + + +
+|    s    |
++ + + + + +
+|E   O    |
++ + + + + +
+|z  |    o|
++ + +-+ + +
+|@  |     |
++ + + + + +
+|         |
++-+-+-+-+-+`,
+      ),
+      L(
+        "two-in-a-row",
+        "Two in a row",
+        18,
+        `
++-+-+-+-+-+
+|    f    |
++ + + + + +
+|        r|
++ + + + +-+
+|         |
++ + +-+-+ +
+|     |   |
++ + + + + +
+|    E    |
++ + + +-+ +
+|         |
++ + + + + +
+|    @    |
++-+-+-+-+-+`,
+      ),
+      L(
+        "one-cabinet",
+        "One cabinet",
+        22,
+        `
++-+-+-+-+-+
+|  O     @|
++ +-+ + + +
+| | |  #  |
++-+ + + + +
+|    1    |
++ + +-+1+-+
+|         |
++ + + + + +
+|        z|
++ + + +-+ +
+|         |
++ + + + + +
+|      E  |
++-+-+-+-+-+`,
+        { tip: "A hole and a mat, but only one cabinet." },
+      ),
+      L(
+        "eight-steps",
+        "Eight steps",
+        18,
+        `
++-+-+-+-+-+-+
+|  o        |
++ + + + + + +
+|           |
++ +-+ + + + +
+|           |
++ + +-+-+-+-+
+|   1    E  |
++ + + + + + +
+|@  |1      |
++ + + + + + +
+|   |      z|
++-+-+-+-+-+-+`,
+      ),
+    ],
+  },
+  {
+    title: "The last night",
+    blurb: "Everybody is here, and nobody wants you to leave.",
+    levels: [
+      L(
+        "the-right-one",
+        "The right one",
+        25,
+        `
++-+-+-+-+-+-+
+|       |   |
++ + + + +-+ +
+|        z| |
++ + + + + + +
+|    @    |E|
++ + + +-+ + +
+|r  |  1  | |
++ + +-+ +1+ +
+|       |   |
++ + + + + + +
+|    m  |   |
++-+-+-+-+-+-+`,
+        { tip: "One mop, two of them. Which one do you still need?" },
+      ),
+      L(
+        "four-hands",
+        "Four hands",
+        28,
+        `
++-+-+-+-+-+-+
+|  E       @|
++ + + + + + +
+|      z    |
++-+-+ + + + +
+|           |
++ + + + +B+ +
+|     |   | |
++ + + +A+ +-+
+|b   f a|   |
++ + + +-+ + +
+|     |     |
++-+-+-+-+-+-+`,
+        { tip: "Tim carries one thing, you carry another." },
+      ),
+      L(
+        "hold-the-door",
+        "Hold the door",
+        20,
+        `
++-+-+-+-+-+
+|         |
++ + + +-+ +
+|   |     |
++ + + + + +
+|         |
++ + + + + +
+|  1   @  |
++-+ + + + +
+| |  f    |
++ +1+ + + +
+|  z|     |
++ + + + + +
+|E  |     |
++-+-+-+-+-+`,
+      ),
+      L(
+        "full-house",
+        "Full house",
+        22,
+        `
++-+-+-+-+-+-+
+|      z    |
++ + + + + + +
+|    E      |
++ + + + + + +
+|        z  |
++-+-+ + + + +
+|   |     | |
++ + + + + + +
+| |  @      |
++ + +-+ + + +
+|   1 |     |
++ + + + + + +
+|      1   r|
++-+-+-+-+-+-+`,
+      ),
+      L(
+        "lights-out",
+        "Lights out",
+        38,
+        `
++-+-+-+-+-+-+
+|           |
++ + + + + + +
+|           |
++-+ + + + + +
+| 11 f|o    |
++-+ + + + + +
+|       |   |
++ + + + + + +
+|E|         |
++-+ + +-+-+ +
+|     |    @|
++ + + +-+ + +
+|    r z    |
++ + + + + + +
+|           |
++-+-+-+-+-+-+`,
+      ),
+    ],
+  },
 ];
 export const levels = chapters.flatMap((c) => c.levels);

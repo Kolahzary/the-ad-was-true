@@ -32,11 +32,13 @@ const alone = (s: State) => {
   c.clock = null;
   return c;
 };
+/** Alone in the building nobody holds a sliding door: he hopes they are open. */
+const open = (f: Floor): Floor => (f.slides.size ? { ...f, slides: new Map() } : f);
 /** Walks the shortest way as if he were alone in the building, and stands aside only for an open mouth. */
 export const hurries = (f: Floor) => {
   let s = f.start;
   for (let i = 0; i < 90; i++) {
-    const w = R.solve(f, alone(s), 20000);
+    const w = R.solve(open(f), alone(s), 20000);
     if (!w?.length) return false;
     const alive = (m: Move) => {
         const q = R.step(f, s, m);
@@ -56,7 +58,7 @@ export const plans = (f: Floor, k: number, random: () => number) => {
       const c = alone(s),
         id = R.key(c);
       let d = far.get(id);
-      if (d === undefined) far.set(id, (d = R.solve(f, c, 4000)?.length ?? 99));
+      if (d === undefined) far.set(id, (d = R.solve(open(f), c, 4000)?.length ?? 99));
       return d;
     },
     been = new Map<string, number>();

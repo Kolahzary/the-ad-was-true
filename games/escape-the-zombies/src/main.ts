@@ -38,6 +38,8 @@ let level: Level = levels[0],
   thinking: ReturnType<typeof R.search> | null = null,
   /** Where a step gets him bitten: right, down, left, up, and staying. */
   bites: boolean[] = [],
+  /** How far each sliding door is open, by its edge, and how deep each mat is pressed, by its square. */
+  doors = new Map<number, number>(),
   /** Squares he still walks to after one tap. */
   route: number[] = [],
   time = 0,
@@ -69,6 +71,9 @@ const THEME: A.Theme[] = [
   { floor: ["#8fb57c", "#87ad74"], line: "#789d66", top: "#fff0d0", face: "#d8b27a", faceD: "#ab8653", out: "#12241f" },
   { floor: ["#c78fa8", "#bf87a0"], line: "#ab748d", top: "#e9f0ff", face: "#a7b6e0", faceD: "#7c8bb8", out: "#2a1230" },
   { floor: ["#7f98cf", "#7790c7"], line: "#6a82b8", top: "#ffeab8", face: "#e0b45f", faceD: "#b48a3f", out: "#101a3c" },
+  { floor: ["#d9c9a8", "#d1c09e"], line: "#bcaa86", top: "#e4f4f4", face: "#8fb8c4", faceD: "#64909f", out: "#152a38" },
+  { floor: ["#a89bb8", "#a092b0"], line: "#8c7e9e", top: "#ffdcc4", face: "#e08f7a", faceD: "#b26656", out: "#231630" },
+  { floor: ["#6d7fa8", "#6577a0"], line: "#586a92", top: "#ffe08a", face: "#d98f4a", faceD: "#a86730", out: "#0b1230" },
 ];
 const theme = () =>
   THEME[
@@ -220,6 +225,8 @@ const act = (m: Move): boolean => {
     };
   if (m < 4 && m % 2 === 0) side = m ? -1 : 1;
   if (was.me !== s.me) play("step");
+  if ([...floor.slides.keys()].some((e) => R.slid(floor, was, e) !== R.slid(floor, s, e)))
+    n.then.push([STEP + 0.04, () => play("slide")]);
   for (const e of log) {
     const [x, y] = "at" in e ? [X(e.at), Y(e.at)] : [0, 0];
     if (e.what === "take")
@@ -331,7 +338,13 @@ const no = (m: Move) => {
   if (m < 4 && m % 2 === 0) side = m ? -1 : 1;
   if (to < 0) return;
   const lock = s.shut.get(R.edge(floor, s.me, m));
-  if (lock)
+  if (!R.slid(floor, s, R.edge(floor, s.me, m)))
+    tip(
+      [...floor.mats.values()].filter((k) => k === floor.slides.get(R.edge(floor, s.me, m))).length > 1
+        ? "It opens while somebody stands on every mat with its mark."
+        : "It is open as long as somebody stands on its mat. Anybody.",
+    );
+  else if (lock)
     tip(
       lock === "="
         ? "Nailed shut. One good swing with a mop would do."
@@ -424,6 +437,9 @@ const wallsOfRow = (y: number) => {
     } else if (y > 0 && y < h) {
       const k = s.shut.get(((y - 1) * w + x) * 2 + 1);
       if (k) A.doorAcross(g, k, x * Q + Q / 2, y * Q);
+      const e = ((y - 1) * w + x) * 2 + 1,
+        q = floor.slides.get(e);
+      if (q) A.slideAcross(g, q, x * Q + Q / 2, y * Q, doors.get(e) ?? 0);
     }
   }
   if (y < h)
@@ -454,10 +470,23 @@ const wallsOfRow = (y: number) => {
     for (let x = 1; x < w; x++) {
       const k = s.shut.get((y * w + x - 1) * 2);
       if (k) A.doorDown(g, k, x * Q, y * Q + Q / 2);
+      const e = (y * w + x - 1) * 2,
+        q = floor.slides.get(e);
+      if (q) A.slideDown(g, q, x * Q, y * Q + Q / 2, doors.get(e) ?? 0);
     }
+};
+/** The sliding doors follow what stands on the mats. Whoever walks through is through before they shut. */
+const slide = (dt: number) => {
+  const was = now && now.t < STEP + 0.04 ? past[past.length - 1] : undefined;
+  for (const e of floor.slides.keys()) {
+    const to = R.slid(floor, s, e) || (was && R.slid(floor, was, e)) ? 1 : 0,
+      at = doors.get(e) ?? to;
+    doors.set(e, at + clamp(to - at, -dt * 7, dt * 7));
+  }
 };
 const draw = (dt: number) => {
   time += dt;
+  slide(dt);
   shake = Math.max(0, shake - dt * 34);
   const jx = still ? 0 : (Math.random() - 0.5) * shake,
     jy = still ? 0 : (Math.random() - 0.5) * shake;
@@ -468,6 +497,7 @@ const draw = (dt: number) => {
     lost = !!s.over && s.over !== "out" && (!now || t > now.long - 0.05),
     won = s.over === "out" && !now;
   /* flat things first */
+  for (const [i, k] of floor.mats) A.mat(g, k, ...spots(i), R.heavy(s, i) ? 1 : 0);
   for (const i of s.holes) A.hole(g, ...spots(i));
   for (const i of filled()) A.plugged(g, ...spots(i));
   if (now?.box?.plug && now.t < STEP) A.hole(g, ...spots(now.box.p[1]));
@@ -799,6 +829,14 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
     (q) => A.thing(q, "clock", 32, 33, 1.4),
     `An alarm clock. Tap your hand below to wind it up and leave it. For ${R.RING} steps they want nothing else.`,
   ],
+  mat: [
+    (q) => {
+      q.scale(0.62, 0.62);
+      A.mat(q, "1", 32, 72, 0);
+      A.slideAcross(q, "1", 66, 30, 0);
+    },
+    "A sliding door and its mat. The door is open as long as somebody stands on the mat. Anybody: you, a cabinet, or one of them.",
+  ],
   tim: [
     (q) => A.tim(q, 32, 60, 0.95, { time: 1, look: "scared" }),
     "Tim, the trainee. Walk up to him and he follows you, one step behind. The door stays shut without him.",
@@ -816,6 +854,7 @@ const reset = (l: Level) => {
   route = [];
   thinking = null;
   finger = null;
+  doors.clear();
   hinted = false;
   overAt = -1;
   shake = bored = tipT = 0;
@@ -861,6 +900,8 @@ const go = (id: string) => {
 const again = () => {
   if (mode === "play" || mode === "over" || mode === "pause") go(level.id);
 };
+/** How many floors there were before the sliding doors came. */
+const OLD = 30;
 const list = levelList(
   chaptersOf(chapters),
   Object.fromEntries(levels.map((l) => [l.id, l])),
@@ -879,6 +920,24 @@ const menu = () => {
   mood.ring = false;
   show("menu", true);
   list.paint();
+  /* whoever had finished finds more */
+  if (levels.every((l, i) => i < OLD === !!save.done[l.id]))
+    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new floors are waiting!<br>`);
+};
+/** Did the one who bit come through a sliding door with his last steps? */
+const slipped = () => {
+  const was = past[past.length - 1],
+    meal = s.over === "friend" ? s.friend : s.me,
+    k = s.zombies.findIndex((z) => z.at === meal);
+  if (!was || k < 0) return false;
+  let i = was.zombies[k].at;
+  for (let n = s.zombies[k].fast ? 2 : 1; n > 0 && i !== meal; n--) {
+    const d = R.wants(floor, i, meal).find((d) => R.free(floor, s, i, d) || floor.slides.has(R.edge(floor, i, d)));
+    if (d === undefined) return false;
+    if (floor.slides.has(R.edge(floor, i, d))) return true;
+    i = R.next(floor, i, d);
+  }
+  return false;
 };
 const over = () => {
   const c = $("card");
@@ -893,7 +952,7 @@ const over = () => {
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${next ? "Out of there" : "You left the building"}</h2><p>${s.steps} steps. ${s.steps <= level.par ? "Nobody does it much faster." : `Three stars take ${level.par} or fewer.`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next floor</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Floors</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);
   } else {
-    c.innerHTML = `<h2>${s.over === "friend" ? "They got Tim" : "Bitten"}</h2><p>${s.over === "friend" ? "He walks one step behind you. Keep them away from him too." : "That last step was one too many. Take it back and look where he will go."}</p><button class="go" id="bk">One step back</button><div class="two"><button id="ag">Start over</button><button id="lv">Floors</button></div>`;
+    c.innerHTML = `<h2>${s.over === "friend" ? "They got Tim" : "Bitten"}</h2><p>${slipped() ? "The sliding door was open, and an open door is open for them too." : s.over === "friend" ? "He walks one step behind you. Keep them away from him too." : "That last step was one too many. Take it back and look where he will go."}</p><button class="go" id="bk">One step back</button><div class="two"><button id="ag">Start over</button><button id="lv">Floors</button></div>`;
     $("bk").onclick = back;
   }
   $("ag").onclick = again;

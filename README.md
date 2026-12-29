@@ -22,7 +22,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/freezing-town.jpg" width="150" alt=""> | [Freezing town](games/freezing-town) | Keep a big fire burning and get everyone home before the storm, 12 nights and endless new ones |
 | <img src="site/pictures/king-on-the-wall.jpg" width="150" alt=""> | [King on the wall](games/king-on-the-wall) | Tower defence in three lanes: aim the king, buy archers, forks and a catapult in the middle of the fight, 15 levels |
 | <img src="site/pictures/dig-to-the-fish.jpg" width="150" alt=""> | [Dig to the fish](games/dig-to-the-fish) | Dig tunnels with your finger: real water has to reach the fish before the lava does, 27 levels |
-| <img src="site/pictures/escape-the-zombies.jpg" width="150" alt=""> | [Escape the zombies](games/escape-the-zombies) | Out of an office building room by room, with one free hand. The zombies move only when you do, 30 floors |
+| <img src="site/pictures/escape-the-zombies.jpg" width="150" alt=""> | [Escape the zombies](games/escape-the-zombies) | Out of an office building room by room, with one free hand. The zombies move only when you do. 45 floors, and from the thirty-first on there are doors that stay open as long as somebody stands on the mat, even a zombie |
 | <img src="site/pictures/keep-them-warm.jpg" width="150" alt=""> | [Keep them warm](games/keep-them-warm) | A family, a cold house full of holes and not enough of anything. Everything has more than one use, 30 nights |
 | <img src="site/pictures/the-last-train.jpg" width="150" alt=""> | [The last train](games/the-last-train) | A train cut open like a doll's house, a horde behind it and too few hands. Who does what until the sea? 12 journeys |
 | <img src="site/pictures/spell-your-way-out.jpg" width="150" alt=""> | [Spell your way out](games/spell-your-way-out) | Swipe letters into a word, and that is what he uses. The wrong words are the best ones. 25 scenes |
@@ -242,9 +242,9 @@ Bugs and ideas for later are in the issues.
   straight line or scribbling must not. From the fourth chapter on also with a thick finger and with a pause before every line, and
   neither digging everything away, nor always the same way, nor the wrong way that looks right may win.
   `node test.mjs table` in its folder prints how often each kind of player wins.
-- **Escape the zombies:** checks how zombies walk, what one hand can carry and what stops whom, finds the shortest way out of all 30
-  floors, and makes sure that nothing on a floor is there for show, that every new thing is explained first, and that neither running
-  straight for the stairs nor wandering about gets you out. `node test.mjs table` in its folder prints all floors.
+- **Escape the zombies:** checks how zombies walk, what one hand can carry and what stops whom, finds the shortest way out of all 45
+  floors, and makes sure that nothing on a floor is there for show, that every sliding door matters, that every new thing is explained
+  first, and that neither running straight for the stairs nor wandering about gets you out. `node test.mjs table` in its folder prints all floors.
 - **Keep them warm:** checks what wind, storm, snow and frost do to every hole, finds the warmest way through all 30 nights, and makes
   sure that everything on the shelf is needed, that every new thing is explained first, and that neither doing whatever helps right now
   nor trying things at random gets three stars. `node test.mjs table` in its folder prints all nights.

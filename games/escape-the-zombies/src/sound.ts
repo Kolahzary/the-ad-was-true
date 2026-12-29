@@ -38,6 +38,11 @@ const SOUND: Record<string, () => void> = {
     tone(420, 0.06, "square", 0.08, 700, 0.07);
     hiss(0.18, 0.16, 700, 1, 1600, 0.12);
   },
+  slide: () => {
+    if (!once("slide", 120)) return;
+    hiss(0.2, 0.14, 1200, 1.1, 2600);
+    tone(660, 0.07, "sine", 0.1, 880, 0.05);
+  },
   smash: () => {
     hiss(0.16, 0.5, 900, 0.8, 300);
     tone(190, 0.14, "square", 0.14, 70);
