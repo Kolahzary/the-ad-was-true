@@ -1,0 +1,83 @@
+# The Telegram bot
+
+People open the games inside Telegram, from the bot. A small Cloudflare Worker answers it, on the free plan.
+
+- `/start` says in two sentences what this is, with a button that opens the start page. `/games` lists every game, and a tap opens it.
+- `https://t.me/<bot>?startapp=pull-the-pin` opens one game directly. The word is the game's folder in `games/`.
+  `https://t.me/<bot>?start=pull-the-pin` opens the bot, with a picture of that game and a button to play it.
+- The list comes from the website (`previews/games.json`, made by `tools/site.mjs`), so a new game is in the bot about 15 minutes after it is
+  on the website, without a new `deploy`.
+- **It keeps nothing.** No table, no logs, no names. Telegram and Cloudflare see what they always see: who writes, and what.
+- Only Telegram can talk to the Worker: every call has to show a secret made from the bot's token.
+- How far somebody got stays on their device, as on the website. Telegram has its own storage: it doesn't know what was played in the
+  browser or the app. The settings page moves it over with a code.
+
+What the pages do inside Telegram is at the end of `shared/between.js`: a drag in a game doesn't close the window, Telegram's Back button works like
+the phone's in our app, games pause when the window is made small, and links to other websites open in the browser. Everywhere else it does nothing.
+
+## Put it online, once
+
+The website has to be published with the Telegram part in it first. You need a Cloudflare account, and Telegram on your phone.
+
+**1. Make the bot.** In Telegram, open [@BotFather](https://t.me/BotFather) (with the blue check mark) and send `/newbot`. It asks for a name, which
+people see and you can change later, and for a username, which has to end in `bot` and can't be changed easily. It answers with a **token**, like
+`123456:ABC...`. Whoever has it owns the bot: don't send it to anybody, and don't put it into a file.
+
+**2. Put the Worker online.** In this folder:
+
+```bash
+pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 login
+```
+
+```bash
+pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 deploy
+```
+
+It prints an address like `https://the-ad-was-true-bot.<you>.workers.dev`. Copy it.
+
+**3. Give it the token.** This asks for it. Paste it and press Enter:
+
+```bash
+pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 secret put BOT_TOKEN
+```
+
+**4. Connect the two.** With the address from step 2. It asks for the token once more, without showing it:
+
+```bash
+node setup.mjs on https://the-ad-was-true-bot.<you>.workers.dev
+```
+
+This sets the webhook, the menu with the commands, the description and the Play button next to the text field, and keeps the bot out of groups, where
+its buttons don't work.
+
+**5. For the links that open one game:** in @BotFather, `/mybots`, choose the bot, **Bot Settings**, **Configure Mini App**, **Enable Mini App**, and send
+`https://kolahzary.github.io/the-ad-was-true/`. Leave full screen off. Telegram moves these menus now and then: it is the bot's "Main App". Then
+
+```bash
+node setup.mjs look
+```
+
+says whether everything is connected, and gives a link to try.
+
+## Try it on a phone
+
+Only a real phone shows these. Best on Android and on an iPhone:
+
+1. Send `/start` and `/games`. Do both answer within a second or two, and does every button open?
+2. In Save the dog, draw a long line downwards. In Army and gates, drag. The window must not move or close.
+3. In a level, tap Telegram's Back (on Android also the phone's own): the game's pause or menu comes up. In some games a second Back goes on
+   playing, and All games on the card leads out. On the start page Back closes the window.
+4. Is anything hidden, at the top or behind the bar at the bottom? Turn the phone to dark mode too: the games must look the same.
+5. Sound: on after the first tap, gone when the window is made small, back when it is opened again.
+6. Win a level, close the window, close Telegram completely, open it again: are the stars still there? Look once more a week later.
+7. Open the link from step 5 in a chat with somebody. Does it go straight into the game?
+
+## Later
+
+- **After a change in this folder:** `deploy` again. A new game needs nothing.
+- **To switch it off:** `node setup.mjs off`. The bot stays, but answers nobody. `on` brings it back. The links from step 5 only stop when you also
+  disable the Mini App in @BotFather. To take the Worker away: `wrangler delete`. To take the bot away for good: `/deletebot` in @BotFather.
+- **If somebody else may have the token:** `/revoke` in @BotFather makes a new one. Then do steps 3 and 4 again.
+- **It does not answer:** `node setup.mjs look` says what Telegram got from the Worker. `403` means that the tokens in steps 3 and 4 are not the same.
+- `node telegram/test.mjs` tests it without Telegram and without Cloudflare, and is part of `pnpm test`. `pnpm browser` opens the pages as
+  Telegram does.

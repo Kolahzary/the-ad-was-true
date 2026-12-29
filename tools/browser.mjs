@@ -727,6 +727,44 @@ const badges = (game) => async (page, check, look) => {
   await look("badges");
 };
 
+/** Opened by the bot in telegram/: a link to one game, Telegram's own Back button, its window made small, and a link to another website. */
+const inTelegram = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.sent = [];
+    window.TelegramWebviewProxy = { postEvent: (type, data) => sent.push([type, JSON.parse(data)]) };
+  });
+  const tell = (type, data = null) => page.evaluate(([t, d]) => Telegram.WebView.receiveEvent(t, d), [type, data]),
+    told = (type) => page.evaluate((t) => sent.findLast(([type]) => type === t)?.[1], type),
+    game = `${origin}${SITE}pull-the-pin/index.html`;
+  await page.goto(`${origin}${SITE}?tgWebAppStartParam=pull-the-pin#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
+  await page.waitForURL(game);
+  await page.waitForSelector("#skip:visible");
+  check((await told("web_app_setup_swipe_behavior")).allow_vertical_swipe === false, "a drag closes the window");
+  check((await told("web_app_setup_back_button")).is_visible, "a game has no Back button");
+  await page.click("#skip");
+  await play(page, "pull-the-pin");
+  await tell("visibility_changed", { is_visible: false });
+  check(await page.evaluate(() => document.hidden), "goes on while the window is small");
+  await tell("visibility_changed", { is_visible: true });
+  check(!(await page.evaluate(() => document.hidden)), "does not go on afterwards");
+  await tell("safe_area_changed", { top: 40, bottom: 20 });
+  check((await page.evaluate(() => pin.view().OY)) >= 102, "the game is under Telegram's buttons");
+  await look("covered");
+  await tell("back_button_pressed");
+  check(page.url() === game && (await page.evaluate(() => pin.mode)) === "menu", "Back does not go to the menu first");
+  await tell("back_button_pressed");
+  await page.waitForURL(home);
+  check((await told("web_app_setup_back_button")).is_visible === false, "Back does not leave from the start page");
+  check(await page.isVisible("#last"), "the start page does not offer to carry on");
+  await page.click("footer a[href='credits.html']");
+  await page.waitForSelector("details");
+  await page.click("a[href^='https://github.com']");
+  check(
+    !!(await told("web_app_open_link"))?.url && page.url().endsWith("credits.html"),
+    "another website opens inside",
+  );
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -740,6 +778,7 @@ for (const size of SIZES) {
   }
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "send a try", size, false, sendTry, toWorker) });
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
+  if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (games.includes("number-tower") && size === SIZES[0])

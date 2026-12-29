@@ -1,0 +1,10 @@
+{
+  "name": "the-ad-was-true-bot",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // no logs: what people write to the bot is nobody's business
+  "observability": { "enabled": false },
+  "vars": { "SITE": "https://kolahzary.github.io/the-ad-was-true/" },
+}

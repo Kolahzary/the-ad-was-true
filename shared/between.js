@@ -149,3 +149,96 @@ addEventListener("click", (e) => {
       worker.register(new URL("../sw.js", mine), { updateViaCache: "none" }).catch(() => {});
     });
 }
+/* Inside Telegram, opened by the bot in telegram/: the window there closes when a finger moves down, has its own Back button, and
+   tells the page itself when nobody looks. Anywhere else this does nothing, also not in the browser inside Telegram.
+   The messages are in https://core.telegram.org/api/web-events, so nothing has to be loaded from there */
+{
+  const mine = document.currentScript?.src,
+    inside = () => {
+      /* the apps have their own way to talk to the page, Telegram in a browser shows it in a frame. Neither: an address somebody copied */
+      if (!window.TelegramWebviewProxy && window.parent === window) return false;
+      const opened = /[#&?]tgWebAppVersion=/.test(location.hash);
+      try {
+        /* only the first page is told, the others remember it until the window closes */
+        if (opened) sessionStorage.telegram = "1";
+        return opened || sessionStorage.telegram === "1";
+      } catch {
+        return opened;
+      }
+    };
+  if (mine && inside()) {
+    const send = (eventType, eventData = "") => {
+        if (window.TelegramWebviewProxy) TelegramWebviewProxy.postEvent(eventType, JSON.stringify(eventData));
+        else window.parent.postMessage(JSON.stringify({ eventType, eventData }), "*");
+      },
+      root = new URL("../", mine),
+      here = location.pathname.slice(root.pathname.length),
+      start = here === "" || here === "index.html",
+      /* t.me/<bot>?startapp=pull-the-pin opens the start page and says which game was meant */
+      meant = start && new URLSearchParams(location.search).get("tgWebAppStartParam"),
+      tile =
+        meant && [...document.querySelectorAll("a.game")].find((a) => a.getAttribute("href") === `${meant}/index.html`);
+    const hello = () => {
+      send("web_app_ready");
+      send("web_app_expand");
+      /* a game needs every finger, and a list may close the usual way */
+      send("web_app_setup_swipe_behavior", { allow_vertical_swipe: !here.includes("/") });
+      /* on the start page Back leaves, as everywhere in Telegram */
+      send("web_app_setup_back_button", { is_visible: !start });
+      send("web_app_request_safe_area");
+      send("web_app_request_content_safe_area");
+    };
+    /* what Telegram's own buttons cover on a full screen. The pages know these two from phones with a notch */
+    const covered = { safe_area_changed: {}, content_safe_area_changed: {} },
+      room = () => {
+        for (const [name, side] of [
+          ["--sat", "top"],
+          ["--sab", "bottom"],
+        ]) {
+          const px = Object.values(covered).reduce((sum, c) => sum + (Number(c?.[side]) || 0), 0),
+            { style } = document.documentElement;
+          if (px > 0) style.setProperty(name, `${px}px`);
+          else style.removeProperty(name);
+        }
+        dispatchEvent(new Event("resize"));
+      };
+    const receiveEvent = (type, data) => {
+      if (type === "back_button_pressed") {
+        /* as the app does it: the game first, then the start page */
+        if (!window.goBack?.()) location.href = new URL("index.html", root).href;
+      } else if (type === "visibility_changed") {
+        /* a window made small is still there for the browser, so it says nothing. The games pause when the page is hidden */
+        if (data?.is_visible) delete document.hidden;
+        else Object.defineProperty(document, "hidden", { configurable: true, value: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      } else if (type in covered && JSON.stringify(covered[type]) !== JSON.stringify(data)) {
+        covered[type] = data;
+        room();
+      }
+    };
+    /* one name for Android, one for the others */
+    window.Telegram = { WebView: { receiveEvent } };
+    window.TelegramGameProxy = { receiveEvent };
+    addEventListener("message", (e) => {
+      if (window.parent === window || e.source !== window.parent) return;
+      try {
+        const { eventType, eventData } = JSON.parse(e.data);
+        receiveEvent(eventType, eventData);
+      } catch {
+        /* not for us */
+      }
+    });
+    /* another website would open in this window, with no way back */
+    addEventListener("click", (e) => {
+      const a = e.target.closest?.("a[href]");
+      if (!a || a.origin === location.origin || !/^https?:$/.test(a.protocol)) return;
+      e.preventDefault();
+      send("web_app_open_link", { url: a.href });
+    });
+    if (tile) location.replace(tile.href);
+    else hello();
+    addEventListener("pageshow", (e) => {
+      if (e.persisted) hello();
+    });
+  }
+}

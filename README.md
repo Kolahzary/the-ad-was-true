@@ -77,6 +77,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `shared/between.js` | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets |
 | `tools/android/` | The app: one full-screen WebView around `dist/` |
 | `tries/` | The Cloudflare Worker that takes the tries people send |
+| `telegram/` | The Telegram bot: a Cloudflare Worker that answers it. What the pages do inside Telegram is at the end of `shared/between.js` |
 
 The code is formatted with Prettier: `pnpm format` before a commit. `git config blame.ignoreRevsFile .git-blame-ignore-revs` hides that
 large change from `git blame`.
