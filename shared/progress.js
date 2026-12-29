@@ -101,6 +101,7 @@ const SHAPES = {
   evorun: like(stars, ["done"]),
   fish: like({ ...stars, whole: each(num), pearl: each(num), today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   barber: like(stars, ["done"]),
+  gears: like(stars, ["done"]),
   picnicRun: picnic((v) => list(tower)(v) && v.length === 11),
   picnicTables: like(
     { done: each(num), best: each(num), as: each(text), at: text, runs: each(picnic(list(tower))) },

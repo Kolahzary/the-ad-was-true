@@ -90,6 +90,12 @@ importers:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/gears-at-the-gate:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/hold-the-path:
     devDependencies:
       esbuild:

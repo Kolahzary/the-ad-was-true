@@ -20,6 +20,7 @@ export const LEVELS = {
   "evolution-run": { save: "evorun", from: "levels.ts", but: ["hint", "world"] },
   "fins-or-shoes": { save: "fins", from: "tracks.ts", list: (m) => m.tracks, but: ["text"] },
   "freezing-town": { save: "freezetown", from: "levels.ts", but: ["tip", "fresh", "stars"] },
+  "gears-at-the-gate": { save: "gears", from: "levels.ts", but: ["say", "few", "key", "then"] },
   "hold-the-path": { save: "holdpath", from: "maps.ts", list: (m) => m.MAPS, but: ["hint", "theme", "par"] },
   "in-the-tall-grass": { save: "grass", from: "nights.ts", list: (m) => m.nights },
   "keep-them-warm": { save: "warm", from: "levels.ts", but: ["tip", "fresh", "stars"] },

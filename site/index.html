@@ -351,10 +351,11 @@
           <b></b></div
       ></a>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="30" hidden>
+      <aside id="note" data-note="31" hidden>
         <p>
-          <strong>New:</strong> The barber who listens. Twenty-eight customers who tell you half of what they want, and
-          hair that doesn't grow back. And in Save the dog 26 levels have changed: the ones you had done say "Updated".
+          <strong>New:</strong> The gears at the gate. Put gears on the pegs, pull the lever, and see if your machine
+          holds off the horde. And in The bus that grows and The barber who listens there are twelve more days and
+          customers each.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -835,6 +836,20 @@
               <b id="brb"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="gears-at-the-gate/index.html"
+            ><div class="pic">
+              <img
+                src="pictures/gears-at-the-gate.jpg"
+                alt="Yellow and blue gears on a wooden board, and above it a gate with a hammer and a horde in front of it"
+              />
+            </div>
+            <div class="txt">
+              <h2>The gears at the gate</h2>
+              <p>What touches, turns. Build it before the horde is there, and mind three in a ring.</p>
+              <b id="grt"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -932,6 +947,7 @@
         const fish = Object.keys(read("fish")?.done ?? {}).length;
         set("fsh", fish ? `${fish} of 25 seas` : "");
         set("brb", sum(read("barber")) ? `${sum(read("barber"))} of 84 stars` : "");
+        set("grt", sum(read("gears")) ? `${sum(read("gears"))} of 45 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

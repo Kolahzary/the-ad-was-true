@@ -136,7 +136,8 @@
       "seen": true,
       "today": { "day": 20815, "row": 2 }
     },
-    "barber": { "done": { "a1": 3, "a2": 2, "a3": 1, "a4": 2 }, "seen": true }
+    "barber": { "done": { "a1": 3, "a2": 2, "a3": 1, "a4": 2 }, "seen": true },
+    "gears": { "done": { "wind": 3, "left": 2, "rust": 1 }, "seen": true }
   },
   "keys": {
     "army-and-gates": "army",
@@ -173,7 +174,8 @@
     "bring-the-sheep-home": "sheep",
     "evolution-run": "evorun",
     "small-fish-big-sea": "fish",
-    "the-barber": "barber"
+    "the-barber": "barber",
+    "gears-at-the-gate": "gears"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -210,6 +212,7 @@
     "shp": "4 of 45 fields",
     "evo": "5 of 81 stars",
     "fsh": "4 of 25 seas",
-    "brb": "8 of 84 stars"
+    "brb": "8 of 84 stars",
+    "grt": "6 of 45 stars"
   }
 }

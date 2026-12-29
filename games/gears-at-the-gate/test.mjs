@@ -1,0 +1,186 @@
+// Checks how gears turn, wins every level the way the bulb says, and counts what somebody gets who doesn't think.
+// `node test.mjs table` prints every level.
+import { begin, FOES, HEARTS, STEP, step } from "./src/fight.ts";
+import { boardOf, chapters, gearsOf, levels } from "./src/levels.ts";
+import { allOf, board, fits, run } from "./src/rules.ts";
+import { always, fight, lazy, machines } from "./solver.mjs";
+
+let bad = 0;
+const ok = (yes, ...what) => {
+    if (yes) return;
+    bad++;
+    console.error("BAD", ...what);
+  },
+  table = process.argv[2] === "table",
+  near = (a, b) => Math.abs(a - b) < 1e-6;
+let seed = 7;
+const random = () => {
+  seed = (seed * 1103515245 + 12345) % 2147483648;
+  return seed / 2147483648;
+};
+
+/* how gears turn */
+{
+  const b = board(
+      [".........", "........", ".........", ".c....1.", ".........", "........", "........."],
+      [{ name: "bow" }],
+      { small: 9, big: 3, double: 2 },
+    ),
+    of = (key) => run(b, gearsOf(b, key));
+  ok(near(of("s5,3").speed[1], -1), "two small gears turn against each other");
+  ok(near(of("b7,3").speed[1], -1 / 3), "a big gear is three times slower");
+  ok(near(of("b7,3 s11,3").speed[2], 1), "what is in between doesn't matter for the speed");
+  ok(near(of("d7,3 b11,3").speed[2], 1 / 9), "in by the big one, out by the little one: nine times slower");
+  ok(near(of("b7,3 d11,3").speed[2], 1), "in by the little one: as quick as the crank");
+  ok(near(of("b7,3 d11,3 s15,3").speed[3], -3), "and out by the big one: three times as quick");
+  ok(of("s5,3 s4,2").stuck.length === 3, "three in a ring get stuck");
+  ok(of("s5,3 s6,2 s6,4").stuck.length === 0, "a fork doesn't");
+  ok(of("s5,3 s6,2 s5,1 s3,1 s2,2").stuck.length === 0, "six in a ring turn");
+  ok(
+    !fits(b, allOf(b, gearsOf(b, "b7,3")), { kind: "small", at: gearsOf(b, "s9,3")[0].at }),
+    "no gear on top of another",
+  );
+  ok(!fits(b, allOf(b, []), gearsOf(b, "b2,0")[0] ?? { kind: "big", at: 0 }), "a big gear stays on the board");
+  const two = board([".........", ".c....k."], [], { small: 9 }),
+    row = run(two, gearsOf(two, "s5,1 s7,1 s9,1 s11,1"));
+  ok(!row.stuck.length, "two cranks can help each other");
+  const odd = board([".........", ".c...k.."], [], { small: 9 });
+  ok(run(odd, gearsOf(odd, "s5,1 s7,1 s9,1")).stuck.length > 0, "two cranks against each other get stuck");
+}
+/* what happens in front of the gate */
+{
+  const alone = (kind, device, speed, x = 6) => {
+    const f = begin([[kind, x]], [device]);
+    let n = 0;
+    while (!f.over && f.t < 60)
+      for (const e of step(f, [device], [speed])) n += e.what === "arrow" || e.what === "blow" ? 1 : 0;
+    return { ...f, n };
+  };
+  ok(
+    alone("raider", "bow", 1).n === FOES.raider.hp && alone("raider", "bow", 1).over === "won",
+    "two arrows for a raider",
+  );
+  ok(alone("shield", "bow", 3).over === "lost", "arrows bounce off a shield");
+  ok(alone("shield", "hammer", 1).over === "lost", "a quick hammer is too weak for a shield");
+  ok(alone("shield", "hammer", 1 / 3).hearts === HEARTS, "a slow one breaks it in time");
+  ok(
+    alone("giant", "hammer", 1 / 3).over === "lost" && alone("giant", "hammer", 1 / 9).over === "won",
+    "a giant needs nine",
+  );
+  const door = (speed) => {
+    const f = begin(
+      [
+        ["farmer", 3],
+        ["raider", 14],
+      ],
+      ["door"],
+    );
+    while (!f.over && f.t < 60) step(f, ["door"], [f.t < 8 ? speed : speed && -speed]);
+    return f;
+  };
+  ok(door(0).why === "farmer", "a shut door keeps the farmers out");
+  ok(door(1 / 3).why === "gate", "a door that shuts again keeps the raiders out for a while");
+}
+
+ok(levels.length === 15 && chapters.every((c) => c.levels.length === 5), "three chapters with five levels");
+ok(new Set(levels.map((l) => l.id)).size === 15 && new Set(levels.map((l) => l.name)).size === 15, "all different");
+const HAND = 3.5;
+for (const l of levels) {
+  const b = boardOf(l),
+    first = gearsOf(b, l.key),
+    second = l.then ? gearsOf(b, l.then[1]) : null,
+    a = run(b, first);
+  ok(l.key.split(" ").length === first.length, l.id, "the key names a peg that isn't there");
+  for (const m of second ? [first, second] : [first]) {
+    ok(
+      m.every((g, i) =>
+        fits(
+          b,
+          allOf(
+            b,
+            m.filter((_, k) => k !== i),
+          ),
+          g,
+        ),
+      ),
+      l.id,
+      "the key doesn't fit on the board",
+    );
+    for (const k of ["small", "big", "double"])
+      ok(m.filter((g) => g.kind === k).length <= b.box[k], l.id, "the key needs more gears than there are", k);
+    ok(!run(b, m).stuck.length && !run(b, m).heavy.length, l.id, "the key is stuck");
+  }
+  let many = 0;
+  if (!second) {
+    const f = fight(l, [[0, a.drive]]);
+    ok(f.over === "won" && f.hearts === HEARTS, l.id, "the bulb doesn't win", f.over, f.why, f.hearts);
+    ok(first.length <= l.few, l.id, "the bulb needs too many gears for the third star", first.length, l.few);
+    const all = machines(l);
+    many = all.length;
+    ok(many > 1, l.id, "only one machine works");
+    ok(Math.min(...all.map((m) => m.length)) <= l.few, l.id, "nobody can get the third star");
+    /* a slow start costs nothing: the horde waits for the lever. But the machine may stand still once for a moment */
+    const g = fight(l, [
+      [0, a.drive],
+      [4, a.drive.map(() => 0)],
+      [5, a.drive],
+    ]);
+    ok(g.over === "won", l.id, "one second of standing still loses it");
+  } else {
+    const z = run(b, second),
+      moved = second.filter((g) => !first.some((q) => q.at === g.at && q.kind === g.kind)).length,
+      still = a.drive.map(() => 0),
+      change = (at, each) =>
+        fight(l, [
+          [0, a.drive],
+          [at, still],
+          [at + moved * each, z.drive],
+        ]);
+    ok(fight(l, [[0, a.drive]]).over === "lost", l.id, "it doesn't have to be changed");
+    ok(fight(l, [[0, z.drive]]).over === "lost", l.id, "the second machine wins alone");
+    const at = l.then[0];
+    ok(change(at, 1.5).hearts === HEARTS && change(at, HAND).over === "won", l.id, "a slow hand loses it");
+    let wide = 0;
+    for (let t = 1; t < 40; t++) wide += change(t, HAND).over === "won";
+    ok(wide >= 5, l.id, "there is no time to change it", wide);
+    ok(!always(l), l.id, "it can be won without a change", always(l));
+  }
+  const anywhere = lazy(l, { touch: false }, 400, random),
+    chain = lazy(l, { touch: true }, 400, random),
+    lucky = lazy(l, { touch: true, stop: true }, 400, random);
+  ok(anywhere.won < 0.05, l.id, "gears anywhere win", anywhere.won);
+  ok(chain.won < 0.1, l.id, "all gears in a row win", chain.won);
+  ok(lucky.won < 0.13, l.id, "luck wins", lucky.won);
+  /* the same machine, the same end, whatever else the computer does */
+  ok(near(fight(l, [[0, a.drive]]).t, fight(l, [[0, a.drive]]).t), l.id, "not the same twice");
+  if (table)
+    console.log(
+      l.id.padEnd(8),
+      `${many || "-"} machines`.padEnd(14),
+      `anywhere ${(anywhere.won * 100).toFixed(1)}%`.padEnd(15),
+      `chain ${(chain.won * 100).toFixed(1)}%, stuck ${(chain.stuck * 100).toFixed(0)}%`.padEnd(25),
+      `until it wins ${(lucky.won * 100).toFixed(1)}%`,
+    );
+}
+/* the last one with nine gears: two of them move */
+{
+  const l = levels.at(-1),
+    b = boardOf(l),
+    one = run(b, gearsOf(b, "s7,5 s6,4 s4,4 b2,2 s6,2 s8,2 s10,2 b14,2 s3,5")),
+    two = run(b, gearsOf(b, "s6,6 s4,6 s4,4 b2,2 s6,2 s8,2 s10,2 b14,2 s3,5")),
+    f = fight(l, [
+      [0, one.drive],
+      [9, one.drive.map(() => 0)],
+      [14, two.drive],
+    ]);
+  ok(
+    l.few === 9 && f.over === "won" && f.hearts === HEARTS,
+    "the third star of the last level",
+    f.over,
+    f.why,
+    f.hearts,
+  );
+}
+ok(STEP === 1 / 60, "the clock");
+if (bad) process.exit(1);
+console.log("The gears at the gate: 15 levels");
