@@ -2,22 +2,32 @@ Small games that really play like the misleading mobile game ads, all in one And
 Number tower, Hold the path, Save the dog, Save the king, Freezing town, King on the wall, Dig to the fish, Escape the zombies, Keep them warm,
 The last train, Spell your way out, The bus that grows, One week at the court, Slide the glass, The winter clearing, The little hotel, Whole cakes only, The plague doctor, Something is wrong here, Fins or shoes?, Under the sand, Everything fits in this flat, Something is wrong in the tall grass, The mending shop, Three tools, one house, The sushi belt, Drive the digger, The secret of the old house, Bring the sheep home, Evolution run and Small fish, big sea. Plus Picnic Panic, which is not from an ad: we made it up.
 
+**New in 1.12:** 59 new levels in six games. They come after the old ones, and your stars stay.
+
+- Pull the pin: 15 more levels, with a tub that runs over, a flooded room and a goblin who holds a door open.
+- Dig to the fish: 12 more levels, with water that climbs and lava that helps.
+- The little hotel: eleven more nights, with a guest book that tells you who is coming.
+- The secret of the old house: a second letter with ten more rooms. Every morning something turns up that nobody has
+  brought.
+- The winter clearing: six more maps, in which it matters what you pay for first. Trees no longer grow back around you and
+  shut you in.
+- Hold the path: five more islands, one with a bridge the orcs are building and one with forts on wheels.
+
+Also better:
+
+- A speed button: 2x in King on the wall, 2x and 3x in Picnic Panic.
+- Save the dog: a tiny circle around him no longer wins the later levels.
+- Dig to the fish: a thin strip of earth that holds the water back is easy to see now.
+- The last train: whoever is in bed before a weak bridge stays there until it is over.
+- One week at the court: the last card says "You had it in your notebook" only when you did.
+
 **New in 1.11:** two new games, so there are thirty-four now.
 
 - Evolution run: run through time, from caveman to robot and back. Every obstacle wants one age, so always forward is
   wrong.
 - Small fish, big sea: eat who is smaller, hide from the one with teeth, and grow until you eat who chased you.
 
-**New in 1.10:** eight new games.
-
-- Something to think about: Everything fits in this flat, The mending shop, Three tools, one house, The secret of the old
-  house and Bring the sheep home.
-- Something to watch closely: Something is wrong in the tall grass.
-- Something to keep running: The sushi belt and Drive the digger.
-- Fins or shoes?: changing too early no longer gets you stuck on the first track.
-- Pull the pin: after a win, or when a level is too hard, you can send us your try if you like.
-
-Versions 1.7 to 1.10 get the new games by themselves. If you have 1.7, install this version over it once: then the progress
+Versions 1.7 to 1.11 get the new games by themselves. If you have 1.7, install this version over it once: then the progress
 code in Settings works, and the text follows your phone's text size.
 
 **Works offline.** Everything is inside the app. No ads, no tracking. It goes online for one thing: when there is a new
