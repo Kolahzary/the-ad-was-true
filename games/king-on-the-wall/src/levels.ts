@@ -55,7 +55,7 @@ export const levels: Level[] = [
     purse: 80,
     lanes: [0, 1, 2],
     has: "f",
-    tough: 1.84,
+    tough: 1.92,
     waves: ["1t12", "1s 1t12@0.5", "0t15 2r12@2", "2s 2t15@0.5 0r12@4", "0s 0t12@0.5 1t15@3 2r12@5"],
   },
   {
@@ -92,7 +92,7 @@ export const levels: Level[] = [
     purse: 85,
     lanes: [0, 1, 2],
     has: "fbm",
-    tough: 1.35,
+    tough: 1.5,
     waves: ["1c4", "0t15 2c4@3", "1c6 0r15@3", "2s 2c6@0.5 1t12@4", "0c8 1t15@2 2r15@5", "1c8 0p1@3 2t18@3"],
   },
   {
@@ -102,7 +102,7 @@ export const levels: Level[] = [
     purse: 100,
     lanes: [0, 1, 2],
     has: "fbsm",
-    tough: 1.85,
+    tough: 1.75,
     waves: ["0t18", "1t24 2r12@3", "0s 0t18@0.5 2t18@3", "1c8 0r18@2 2p1@4", "2s 2c8@0.5 1t24@3", "0t24 1p2@2 2c8@4"],
   },
   {
@@ -129,7 +129,7 @@ export const levels: Level[] = [
     purse: 100,
     lanes: [0, 1, 2],
     has: "fbsm",
-    tough: 1.55,
+    tough: 1.68,
     boss: 1.4,
     waves: ["0t12 2t10@7", "1c8 2r18@3", "0p1 2s@1 2t18@1.5", "1p2 0c6@3 2g@5", "1B 0t15@5 2t15@9"],
   },
@@ -174,7 +174,7 @@ export const levels: Level[] = [
     purse: 105,
     lanes: [0, 1, 2],
     has: "fbsm",
-    tough: 2.2,
+    tough: 2.1,
     waves: [
       "1t18 1h2@2",
       "0t18 0h2@1 2r18@3",
@@ -191,7 +191,7 @@ export const levels: Level[] = [
     purse: 110,
     lanes: [0, 1, 2],
     has: "fbsm",
-    tough: 1.47,
+    tough: 1.42,
     waves: [
       "0t18 1r18@2 2t18@4",
       "1s 1c8@0.5 0h4@4",

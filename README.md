@@ -241,6 +241,7 @@ Bugs and ideas for later are in the issues.
   It also checks that the bell button is right about who still gets home. `node test.mjs table` in its folder prints who wins how often.
 - **King on the wall:** checks the rules one by one, and lets simulated players play every level: good and casual ones must win,
   random ones much less, and once the first levels are past, only aiming, only buying or only archers must lose.
+  Only the king's bow and the spoon, and always the nearest one, must not get three stars, but for two levels.
   `node test.mjs table` in its folder prints how often each kind of player wins, `node test.mjs sweep` does the same with tougher and weaker levels.
 - **Dig to the fish:** checks that water runs down, finds its level and can't pass rock, that lava melts its way down and turns to stone
   in water, and lets simulated players dig every level: who follows a good way must win, also slowly and with a shaky finger, a

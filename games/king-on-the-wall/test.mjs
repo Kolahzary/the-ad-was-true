@@ -58,6 +58,24 @@ const wins = (l, who, n, tries = 0) => {
   }
   return w;
 };
+const lazy = (l, seed) => {
+  const g = new Siege(l, seed * 13),
+    rnd = random(seed * 7 + 3);
+  let wait = 0.8;
+  while (!g.outcome && g.t < 600) {
+    wait -= DT;
+    if (wait <= 0) {
+      wait = 2 * (0.7 + rnd() * 0.6);
+      const p = ["bow", "spoon"].find((p) => g.price(p)),
+        f = g.foes.filter((f) => f.kind !== "carrot").sort((a, b) => a.y - b.y)[0];
+      if (p && g.price(p) <= g.purse) g.buy(p);
+      if (f) g.point(f.x, f.y);
+    }
+    g.step();
+    g.events.length = 0;
+  }
+  return g.outcome?.stars ?? 0;
+};
 if (how === "table") {
   levels.forEach((l, n) => {
     if (n % of !== +share) return;
@@ -278,6 +296,14 @@ levels.forEach((l, n) => {
   need("aims", 0, n ? 2 : 9);
   if (late) need("archers", 0, 3);
   if (late && got.good + got.casual <= got.poor * 2) fail(`${n + 1} ${l.id}: playing well hardly matters`, got);
+  /* the lazy way: only the king's bow, then only the spoon, and always the nearest one. On these two levels it is still good */
+  if (l.has.includes("b")) {
+    let three = 0;
+    for (let i = 1; i <= N; i++) if (lazy(l, i) === 3) three++;
+    got.lazy = three;
+    if (three > N / 3 && !["cabbage", "twins"].includes(l.id))
+      fail(`${n + 1} ${l.id}: only the bow and the spoon gets three stars in ${three} of ${N}`);
+  }
   let hp = 0;
   for (let s = 1; s < 5; s++)
     play(l, "casual", s, 0, (g) => {
