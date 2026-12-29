@@ -101,7 +101,7 @@ const SHAPES = {
   evorun: like(stars, ["done"]),
   fish: like({ ...stars, whole: each(num), pearl: each(num), today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   barber: like(stars, ["done"]),
-  gears: like(stars, ["done"]),
+  gears: like({ ...stars, left: each(text) }, ["done"]),
   buckets: like(stars, ["done"]),
   boss: like(stars, ["done"]),
   judge: like(stars, ["done"]),

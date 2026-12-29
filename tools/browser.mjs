@@ -954,6 +954,40 @@ const inTheFight = async (page, check, look) => {
   check((await says()) === "It runs!", "the hammer turns, and it still says", await says());
   await look("changed");
 };
+/** Half a machine: there again after the list of levels, after a reload, and after a fight in which it was changed. */
+const halfMachine = async (page, check) => {
+  await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
+  await page.click("#skip");
+  const start = (id) => page.evaluate((i) => gears.start(i), id),
+    has = () => page.evaluate(() => gears.mine.length),
+    levels = async () => {
+      await page.click("#home");
+      await page.click("#lv");
+      await page.waitForSelector("#menu:visible");
+    };
+  await start("wind");
+  await lay(page, "s5,3 s7,3");
+  check((await has()) === 2, "two gears on the board are", await has());
+  await levels();
+  await start("both");
+  check((await has()) === 0, "another level begins with", await has(), "gears");
+  await lay(page, "s7,5 s6,4 b8,2 s12,2 s14,2");
+  await page.click("#lever");
+  await lay(page, "b2,2");
+  check((await page.evaluate(() => gears.mode)) === "fight" && (await has()) === 6, "no gear put down in the fight");
+  await page.reload();
+  await page.waitForSelector("#menu:visible");
+  await start("both");
+  check((await has()) === 5, "after a fight that was left there are", await has(), "gears and not 5");
+  await start("wind");
+  check((await has()) === 2, "after a reload there are", await has(), "gears and not 2");
+  await page.click("#home");
+  await page.click("#ag");
+  check((await has()) === 0, "Empty the board leaves", await has());
+  await levels();
+  await start("wind");
+  check((await has()) === 0, "an emptied board comes back with", await has());
+};
 
 /** Freezing town: somebody who had finished it finds more nights and keeps the endless ones. A tap lights a small fire, and only the one that was meant. */
 const smallFires = async (page, check, look) => {
@@ -1661,7 +1695,11 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
   if (games.includes("pull-the-pin"))
     jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
-  if (games.includes("gears-at-the-gate")) jobs.push({ run: (b) => visit(b, "in the fight", size, false, inTheFight) });
+  if (games.includes("gears-at-the-gate"))
+    jobs.push(
+      { run: (b) => visit(b, "in the fight", size, false, inTheFight) },
+      { run: (b) => visit(b, "half a machine", size, false, halfMachine) },
+    );
   if (games.includes("freezing-town")) jobs.push({ run: (b) => visit(b, "small fires", size, false, smallFires) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("fins-or-shoes")) jobs.push({ run: (b) => visit(b, "swap stalls", size, false, swapStalls) });

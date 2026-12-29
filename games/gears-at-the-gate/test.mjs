@@ -1,7 +1,7 @@
 // Checks how gears turn, wins every level the way the bulb says, and counts what somebody gets who doesn't think.
 // `node test.mjs table` prints every level.
 import { begin, FOES, HEARTS, STEP, step } from "./src/fight.ts";
-import { boardOf, chapters, gearsOf, levels } from "./src/levels.ts";
+import { boardOf, chapters, gearsOf, keyOf, levels, sitting } from "./src/levels.ts";
 import { allOf, board, fits, ROW, run } from "./src/rules.ts";
 import { farmersIn, running, whyLost } from "./src/words.ts";
 import { always, fight, lazy, machines } from "./solver.mjs";
@@ -181,6 +181,17 @@ for (const l of levels) {
     f.why,
     f.hearts,
   );
+}
+/* a machine that was left in the middle comes back, and one that doesn't fit is no trouble */
+for (const l of levels) {
+  const b = boardOf(l);
+  for (const key of [l.key, l.then?.[1] ?? "", l.key.split(" ").slice(0, 2).join(" "), ""]) {
+    ok(keyOf(b, sitting(b, key)) === key, l.id, "saved", key, "and got", keyOf(b, sitting(b, key)));
+    ok(key.length < 100, l.id, "too long for a progress code");
+  }
+  const twice = l.key.split(" ")[0];
+  for (const odd of [`${twice} ${twice}`, "d0,0", "nonsense", 7, null, {}, Array(30).fill(l.key).join(" ")])
+    ok(!sitting(b, odd).length, l.id, "opens", odd);
 }
 /* no level is won by the machines of another one. Only 1-1 and 1-2 are the same board, and there the direction is the point */
 {

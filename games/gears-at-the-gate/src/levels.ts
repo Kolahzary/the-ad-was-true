@@ -1,6 +1,6 @@
 // The fifteen levels: three chapters with five each.
 import type { Device, Foe } from "./fight.ts";
-import { board, ROW, type Board, type Gear, type Kind } from "./rules.ts";
+import { allOf, board, fits, ROW, type Board, type Gear, type Kind } from "./rules.ts";
 export interface Level {
   id: string;
   name: string;
@@ -416,3 +416,17 @@ export const gearsOf = (b: Board, key: string): Gear[] =>
     const at = b.pegs.findIndex((p) => Math.abs(p.x - 1 - +m[2]) < 0.1 && Math.abs(p.y - 1 - +m[3] * ROW) < 0.1);
     return at < 0 ? [] : [{ kind: ({ s: "small", b: "big", d: "double" } as const)[m[1] as "s" | "b" | "d"], at }];
   });
+/** And back again. */
+export const keyOf = (b: Board, gears: Gear[]): string =>
+  gears.map((q) => `${q.kind[0]}${Math.round(b.pegs[q.at].x - 1)},${Math.round((b.pegs[q.at].y - 1) / ROW)}`).join(" ");
+/** A machine that was saved, or nothing if it no longer fits: the level may have changed since, or somebody else wrote into the save. */
+export const sitting = (b: Board, key: unknown): Gear[] => {
+  if (typeof key !== "string") return [];
+  const all = gearsOf(b, key);
+  return all.every(
+    (q, i) =>
+      all.slice(0, i).filter((o) => o.kind === q.kind).length < b.box[q.kind] && fits(b, allOf(b, all.slice(0, i)), q),
+  )
+    ? all
+    : [];
+};

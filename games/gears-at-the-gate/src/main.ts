@@ -2,7 +2,7 @@
 import { $, fonts, frames, keep, levelList, makeBits, saved, show, starRow, type Chapter } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { begin, FOES, HEARTS, STEP, step, type Device, type Fight } from "./fight";
-import { boardOf, chapters, gearsOf, levels, type Level } from "./levels";
+import { boardOf, chapters, gearsOf, keyOf, levels, sitting, type Level } from "./levels";
 import { allOf, fits, RADIUS, run, type Board, type Gear, type Kind, type Run } from "./rules";
 import { groups, place, scene, sign, type Box } from "./scene";
 import { air, play, wake } from "./sound";
@@ -16,6 +16,8 @@ interface Save {
   done: Record<string, number>;
   seen: boolean;
   as?: Record<string, string>;
+  /** The machine that was left on the board of a level, as in levels.ts. */
+  left?: Record<string, string>;
 }
 interface Held {
   /** The finger, -1 for the keys. */
@@ -63,6 +65,15 @@ let save: Save = { done: {}, seen: false },
   adStep = 0,
   finger: [number, number] | null = null;
 const store = () => keep("gears", JSON.stringify(save)),
+  /** Remembers what stands on the board. In a fight that is the machine from before the lever. */
+  remember = () => {
+    if (mode !== "build") return;
+    const key = keyOf(b, mine);
+    if (key === (save.left?.[level.id] ?? "")) return;
+    save.left = { ...save.left, [level.id]: key };
+    if (!key) delete save.left[level.id];
+    store();
+  },
   bits = makeBits();
 
 /* ---------- the screen ---------- */
@@ -177,16 +188,17 @@ const snap = (h: Held) => {
 };
 
 /* ---------- the fight ---------- */
-const start = (id: string) => {
+const start = (id: string, empty = false) => {
   level = levels.find((l) => l.id === id) ?? levels[0];
   b = boardOf(level);
   devices = b.ends.map((e) => e.name);
-  mine = [];
+  mine = empty ? [] : sitting(b, save.left?.[level.id] ?? "");
   first = [];
   theta = 0;
   $("name").textContent = `${list.label(level.id)} ${level.name}`;
   between.played(level.name);
   build();
+  remember();
 };
 /** Before the lever: the horde waits, and everything can be moved. */
 const build = (keepSaying = false) => {
@@ -363,6 +375,7 @@ const lay = () => {
   away = [];
   count();
   tray();
+  remember();
   changed();
 };
 /** After a change in the fight the sentence has to fit what turns now. */
@@ -380,6 +393,7 @@ const drop = () => {
   held = null;
   count();
   tray();
+  remember();
 };
 const canMove = () => mode === "build" || mode === "fight";
 const take = (kind: Kind, id: number, x: number, y: number, lift: number): Held => {
@@ -536,7 +550,7 @@ const pause = () => {
     `<h2>${level.name}</h2><ul><li>What touches, turns, and always the other way round.</li><li>A small gear on an axle is quick, a big one is three times slower and three times as strong.</li>${has("bow") ? "<li>The bow: one arrow for every turn. A raider takes two, a shield none, a giant twelve.</li>" : ""}${has("hammer") ? "<li>The hammer: ×1 for a raider, ×3 for a shield, ×9 for a giant.</li>" : ""}${has("door") ? "<li>The door: up to the right, down to the left. Who stands before an open one gets in.</li>" : ""}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Empty the board</button><button id="lv">Levels</button><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
-  $("ag").onclick = () => start(level.id);
+  $("ag").onclick = () => start(level.id, true);
   $("lv").onclick = () => menu();
 };
 const resume = () => {
@@ -983,6 +997,7 @@ addEventListener("keydown", (e) => {
     mine.pop();
     count();
     tray();
+    remember();
     changed();
   } else if (e.key === "p") pull();
   else if (e.key === "h") hint();
@@ -1033,6 +1048,7 @@ Object.assign(window, {
 save = saved("gears", save);
 /* a save that somebody else wrote into */
 if (!save.done || typeof save.done !== "object") save.done = {};
+if (!save.left || typeof save.left !== "object") delete save.left;
 fonts().then(() => {
   if (save.seen) menu();
   else startAd();
