@@ -42,7 +42,7 @@ let day: Day = days[0],
   /** Chosen with a tap or a key instead of a finger. */
   pick = -1,
   aim = -1,
-  guess: { key: string; steps: Step[]; full: boolean; done: boolean } | null = null,
+  guess: { key: string; steps: Step[]; full: boolean; done: boolean; gone: number } | null = null,
   adT = 0,
   finger: [number, number, number] | null = null;
 const store = () => keep("cakes", JSON.stringify(save));
@@ -55,10 +55,12 @@ const dateNow = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 
 interface Shown {
   cells: (Plate | null)[];
   covers: number[];
+  under: Record<number, Plate>;
   cats: Record<number, number>;
+  mice: Record<number, { k: number; n: number }>;
   done: boolean[];
 }
-let shown: Shown = { cells: [], covers: [], cats: {}, done: [] },
+let shown: Shown = { cells: [], covers: [], under: {}, cats: {}, mice: {}, done: [] },
   acts: Step[] = [],
   now: { s: Step; t: number; long: number } | null = null,
   flying: {
@@ -66,12 +68,16 @@ let shown: Shown = { cells: [], covers: [], cats: {}, done: [] },
     from: [number, number];
     to: [number, number];
     cell: number;
+    /** Into the mouth of a mouse, not onto a plate. */
+    bite?: boolean;
     t: number;
     wait: number;
     i: number;
   }[] = [],
   parcels: { x: number; y: number; t: number; order: number; what: Plate }[] = [],
-  gone: { x: number; y: number; t: number; is: "open" | "cat" }[] = [],
+  gone: { x: number; y: number; t: number; is: "open" | "cat" | "mouse"; k?: number }[] = [],
+  /** Mice with a full mouth: for how long already. */
+  munch: Record<number, number> = {},
   floats: { x: number; y: number; t: number; w: string; c: string; s: number }[] = [],
   pops: Record<number, number> = {},
   notePop: Record<number, number> = {},
@@ -81,7 +87,8 @@ const sync = () => {
   acts = [];
   now = null;
   flying = [];
-  shown = { cells: S.cells.map((p) => p && [...p]), covers: [...S.covers], cats: { ...S.cats }, done: [...S.done] };
+  const c = R.copy(S);
+  shown = { cells: c.cells, covers: c.covers, under: c.under, cats: c.cats, mice: c.mice, done: c.done };
 };
 
 /* ---------- the screen ---------- */
@@ -222,8 +229,29 @@ const enter = (s: Step) => {
   } else if (s.is === "open") {
     const [x, y] = xy(s.at);
     shown.covers = shown.covers.filter((q) => q !== s.at);
+    if (shown.under[s.at]) {
+      shown.cells[s.at] = shown.under[s.at];
+      delete shown.under[s.at];
+      pops[s.at] = 0;
+      now.long = 0.3;
+    }
     gone.push({ x, y, t: 0, is: "open" });
     play("open");
+  } else if (s.is === "eat") {
+    const p = shown.cells[s.from],
+      m = shown.mice[s.at];
+    flying.push({ k: s.k, from: seatOf(s.from, s.k, -1), to: xy(s.at), cell: s.at, bite: true, t: 0, wait: 0, i: 0 });
+    if (p) {
+      p[s.k]--;
+      if (!R.total(p)) shown.cells[s.from] = null;
+    }
+    if (m) m.n--;
+    now.long = 0.2;
+  } else if (s.is === "mouse") {
+    const [x, y] = xy(s.at);
+    gone.push({ x, y, t: 0, is: "mouse", k: shown.mice[s.at]?.k ?? 0 });
+    delete shown.mice[s.at];
+    play("full");
   } else {
     const [x, y] = xy(s.at);
     gone.push({ x, y, t: 0, is: "cat" });
@@ -234,7 +262,10 @@ const enter = (s: Step) => {
 const act = (dt: number) => {
   for (const f of flying) {
     f.t += dt;
-    if (f.t >= f.wait + 0.25) {
+    if (f.t >= f.wait + 0.25 && f.bite) {
+      munch[f.cell] = 0;
+      play("nibble");
+    } else if (f.t >= f.wait + 0.25) {
       const p = (shown.cells[f.cell] ??= Array(R.KINDS).fill(0));
       p[f.k]++;
       pops[f.cell] = 0;
@@ -281,7 +312,13 @@ const look = (h: number, at: number) => {
   if (guess?.key !== key) {
     const c = R.copy(S),
       steps = R.put(day, c, h, at)!;
-    guess = { key, steps, full: c.over === "full", done: c.over === "done" };
+    guess = {
+      key,
+      steps,
+      full: c.over === "full",
+      done: c.over === "done",
+      gone: c.over === "gone" ? R.gone(day, c) : -1,
+    };
     play("over");
   }
   return guess;
@@ -318,6 +355,24 @@ const arrow = (q: G, a: [number, number], b: [number, number], c: string, n: num
   words(q, `${n}`, 0, 5.5, 15, C.ink, 0);
   q.restore();
 };
+/** What a mouse is going to take. */
+const bite = (a: [number, number], b: [number, number], k: number) => {
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+    [u, v] = [(b[0] - a[0]) / d, (b[1] - a[1]) / d],
+    p = [a[0] + u * K * 0.3, a[1] + v * K * 0.3, a[0] + u * K * 0.62, a[1] + v * K * 0.62];
+  g.setLineDash([1, 9]);
+  line(g, p, C.ink, 8);
+  line(g, p, "#fff", 4.5);
+  g.setLineDash([]);
+  g.save();
+  g.translate(p[2], p[3]);
+  oval(g, 0, 0, 12);
+  done(g, "#fffdf4", 2.2);
+  g.translate(-8.5, 0);
+  g.scale(0.5, 0.5);
+  A.slice(g, k);
+  g.restore();
+};
 const preview = () => {
   const h = drag?.far ? drag.h : pick;
   if (h < 0 || aim < 0 || busy()) return;
@@ -342,7 +397,7 @@ const preview = () => {
         ox = (Math.abs(b[1] - a[1]) / d) * side,
         oy = (Math.abs(b[0] - a[0]) / d) * side;
       arrow(g, [a[0] + ox, a[1] + oy], [b[0] + ox, b[1] + oy], A.CAKES[s.k].c[0], s.n);
-    }
+    } else if (s.is === "eat") bite(xy(s.from), xy(s.at), s.k);
   for (const s of q.steps)
     if (s.is === "sell") {
       const [a, b] = xy(s.at),
@@ -353,6 +408,16 @@ const preview = () => {
       A.parcel(g, 0);
       g.restore();
     }
+  if (q.gone >= 0)
+    words(
+      g,
+      `Too little ${A.CAKES[q.gone].name} left!`,
+      clamp(x, flat ? 340 : 120, innerWidth - 120),
+      y - K * 0.5,
+      20,
+      "#ff8a78",
+      6,
+    );
   if (q.full) words(g, "Counter full!", clamp(x, 80, innerWidth - 80), y - K * 0.5, 20, "#ff8a78", 6);
 };
 const draw = (dt: number) => {
@@ -386,7 +451,17 @@ const draw = (dt: number) => {
     g.save();
     g.translate(x, y);
     g.scale(s, s);
-    A.cover(g);
+    A.cover(g, shown.under[i]);
+    g.restore();
+  }
+  for (const [i, m] of Object.entries(shown.mice)) {
+    const [x, y] = xy(+i),
+      t = munch[+i];
+    if (t !== undefined && (munch[+i] += dt * 2) > 1) delete munch[+i];
+    g.save();
+    g.translate(x, y);
+    g.scale(s, s);
+    A.mouse(g, time + +i, m.k, m.n, 0, munch[+i] ?? 0);
     g.restore();
   }
   for (const [i, n] of Object.entries(shown.cats)) {
@@ -403,6 +478,7 @@ const draw = (dt: number) => {
     g.translate(q.x, q.y);
     g.scale(s, s);
     if (q.is === "cat") A.cat(g, time, 0, clamp(q.t * 1.8, 0, 1));
+    else if (q.is === "mouse") A.mouse(g, time, q.k ?? 0, 0, clamp(q.t * 1.8, 0, 1));
     else {
       g.translate(0, -q.t * 90);
       g.globalAlpha = clamp(1 - q.t * 1.8, 0, 1);
@@ -521,6 +597,7 @@ const setUp = (d: Day) => {
   floats = [];
   pops = {};
   notePop = {};
+  munch = {};
   hop = [0, -0.3, -0.6];
   bits.clear();
   sync();
@@ -593,8 +670,9 @@ const finish = () => {
     if (next && !isToday()) $("nx").onclick = () => start(next.id);
   } else {
     play("lost");
+    const k = R.gone(day, S);
     card(
-      `<h2>The counter is full</h2><p>No place for the next plate. You can take plates back, as many as you like, and put them somewhere else.</p><button class="go" id="un">Take one back</button><div class="two"><button id="ag">Start over</button><button id="lv">Days</button></div>`,
+      `<h2>${S.over === "gone" ? `Too little ${A.CAKES[k].name}` : "The counter is full"}</h2><p>${S.over === "gone" ? `Nobody bakes ${A.CAKES[k].name} today, and what is left is not enough for the guests who want it.` : "No place for the next plate."} You can take plates back, as many as you like, and put them somewhere else.</p><button class="go" id="un">Take one back</button><div class="two"><button id="ag">Start over</button><button id="lv">Days</button></div>`,
     );
     $("un").onclick = () => {
       wake();
@@ -612,7 +690,7 @@ const pause = () => {
   drag = null;
   const has = (is: string) => day.orders.some((o) => o.is === is);
   card(
-    `<h2>${day.name}</h2><p>Every slice goes to the touching plate where most of its kind are. With equal numbers it comes to the plate you put down. A plate holds six slices.</p>${has("small") ? "<p><b>Four slices on a note:</b> exactly four of a kind, alone on a plate.</p>" : ""}${has("half") ? "<p><b>Two kinds on a note:</b> six slices of these two, at least two of each.</p>" : ""}<button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Days</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${day.name}</h2><div class="rules"><p>Every slice goes to the touching plate where most of its kind are. With equal numbers it comes to the plate you put down. A plate holds six slices.</p>${has("small") ? "<p><b>Four slices on a note:</b> exactly four of a kind, alone on a plate.</p>" : ""}${has("half") ? "<p><b>Two kinds on a note:</b> six slices of these two, at least two of each.</p>" : ""}${day.mice ? "<p><b>A mouse:</b> after every plate it takes one slice of its cake from each plate next to it. The number says how many until it goes.</p>" : ""}${Object.keys(R.begin(day).under).length ? "<p><b>Cake under glass:</b> it comes out when a cake is sold right next to it.</p>" : ""}</div><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Days</button></div><div class="two"><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(day.id);

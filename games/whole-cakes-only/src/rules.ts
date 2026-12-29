@@ -10,7 +10,7 @@ export interface Day {
   id: string;
   name: string;
   text?: string;
-  /** Rows of the counter: . free, space nothing, c a glass cover, 1-9 the cat, who stays for that many plates. */
+  /** Rows of the counter: . free, space nothing, c a glass cover, 1-9 the cat, who stays for that many plates, m a mouse. */
   rows: string[];
   orders: Order[];
   /** Kinds in the shop, and the number that makes the plates. */
@@ -18,8 +18,10 @@ export interface Day {
   seed: number;
   /** How mixed the plates are, 0 to 1. */
   mixed: number;
-  /** Plates already on the counter: place, then the slices. */
+  /** Plates already on the counter: place, then the slices. Under a cover it can be seen, and waits until the glass opens. */
   there?: [number, Plate][];
+  /** The mice: place, the kind they like, and how many slices they eat before they go. */
+  mice?: [number, number, number][];
   /** Plates for three and for two stars. */
   par: [number, number];
 }
@@ -28,12 +30,17 @@ export type Step =
   | { is: "move"; k: number; n: number; from: number; to: number; over: number }
   | { is: "sell"; at: number; what: Plate; order: number }
   | { is: "open"; at: number }
-  | { is: "cat"; at: number };
+  | { is: "cat"; at: number }
+  | { is: "eat"; k: number; from: number; at: number }
+  | { is: "mouse"; at: number };
 export interface State {
   cells: (Plate | null)[];
   /** Glass covers, and for how many plates the cat still sits there. */
   covers: number[];
   cats: Record<number, number>;
+  /** Plates under a cover, and the mice: what they like, and how many slices they still want. */
+  under: Record<number, Plate>;
+  mice: Record<number, { k: number; n: number }>;
   hand: Plate[];
   /** Plates put down so far, and made so far. */
   used: number;
@@ -41,7 +48,7 @@ export interface State {
   /** Which orders are done. */
   done: boolean[];
   sold: number;
-  over: "" | "done" | "full";
+  over: "" | "done" | "full" | "gone";
 }
 export const total = (p: Plate) => p.reduce((a, b) => a + b, 0);
 export const wide = (d: Day) => Math.max(...d.rows.map((r) => r.length));
@@ -105,6 +112,8 @@ export const begin = (d: Day): State => {
       cells: Array(n).fill(null),
       covers: [],
       cats: {},
+      under: {},
+      mice: {},
       hand: [],
       used: 0,
       made: 0,
@@ -117,7 +126,10 @@ export const begin = (d: Day): State => {
     if (c === "c") s.covers.push(i);
     else if (c > "0" && c <= "9") s.cats[i] = +c;
   }
-  for (const [i, p] of d.there ?? []) s.cells[i] = [...p];
+  for (const [i, p] of d.there ?? [])
+    if (s.covers.includes(i)) s.under[i] = [...p];
+    else s.cells[i] = [...p];
+  for (const [i, k, m] of d.mice ?? []) s.mice[i] = { k, n: m };
   while (s.hand.length < HAND) s.hand.push(plateOf(d, s.made++));
   return s;
 };
@@ -126,11 +138,13 @@ export const copy = (s: State): State => ({
   cells: s.cells.map((p) => p && [...p]),
   covers: [...s.covers],
   cats: { ...s.cats },
+  under: Object.fromEntries(Object.entries(s.under).map(([i, p]) => [i, [...p]])),
+  mice: Object.fromEntries(Object.entries(s.mice).map(([i, m]) => [i, { ...m }])),
   hand: s.hand.map((p) => [...p]),
   done: [...s.done],
 });
 export const isFree = (d: Day, s: State, i: number) =>
-  i >= 0 && isPlace(d, i) && !s.cells[i] && !s.covers.includes(i) && !(i in s.cats);
+  i >= 0 && isPlace(d, i) && !s.cells[i] && !s.covers.includes(i) && !(i in s.cats) && !(i in s.mice);
 export const places = (d: Day, s: State) => s.cells.map((_, i) => i).filter((i) => isFree(d, s, i));
 export const fits = (o: Order, p: Plate) => {
   const n = total(p);
@@ -138,6 +152,30 @@ export const fits = (o: Order, p: Plate) => {
   if (o.is === "any") return p.includes(FULL);
   if (o.is === "small") return p[o.k] === 4 && n === 4;
   return p[o.k] + p[o.l] === FULL && p[o.k] > 1 && p[o.l] > 1;
+};
+/** A kind that nobody bakes any more, and of which too little is left for the guests. -1 if there is none. */
+export const gone = (d: Day, s: State): number => {
+  for (let k = 0; k < KINDS; k++) {
+    if (d.kinds.includes(k) || !d.there?.some(([, p]) => p[k])) continue;
+    const need = d.orders.reduce(
+      (a, o, j) =>
+        a +
+        (s.done[j] || o.is === "any"
+          ? 0
+          : o.is === "half"
+            ? o.k === k || o.l === k
+              ? 2
+              : 0
+            : o.k === k
+              ? o.is === "whole"
+                ? FULL
+                : 4
+              : 0),
+      0,
+    );
+    if (need && [...s.cells, ...Object.values(s.under)].reduce((a, p) => a + (p?.[k] ?? 0), 0) < need) return k;
+  }
+  return -1;
 };
 /** Put a plate of the hand down. Every slice goes to the touching plate where most of its kind are,
     with equal numbers to the plate that is being looked at. Whatever has changed looks around again. */
@@ -162,52 +200,79 @@ export const put = (d: Day, s: State, h: number, at: number): Step[] | null => {
       if (s.covers.includes(q)) {
         s.covers.splice(s.covers.indexOf(q), 1);
         steps.push({ is: "open", at: q });
+        /* what was under the glass takes part from now on */
+        if (s.under[q]) {
+          s.cells[q] = s.under[q];
+          delete s.under[q];
+          look.push(q);
+        }
       }
     return true;
   };
-  while (look.length) {
-    const c = look.shift()!;
-    if (!s.cells[c]) continue;
-    if (sell(c)) continue;
-    for (let again = true; again && s.cells[c];) {
-      again = false;
-      const near = around(d, c).filter((i) => s.cells[i]),
-        /* the kind of which there is most goes first */
-        kinds = s.cells[c]!.map((n, k) => ({ k, n: n ? n + near.reduce((a, i) => a + s.cells[i]![k], 0) : 0 }))
-          .filter((q) => q.n)
-          .sort((a, b) => b.n - a.n || a.k - b.k);
-      for (const { k } of kinds) {
-        const all = [c, ...near].filter((i) => s.cells[i] && s.cells[i]![k]);
-        if (all.length < 2 || !all.includes(c)) continue;
-        const n = (i: number) => s.cells[i]![k],
-          goals = [...all].sort((a, b) => n(b) - n(a));
-        for (const to of goals) {
-          let moved = false;
-          for (const from of [...goals].reverse()) {
-            if (from === to || !s.cells[from]) continue;
-            const m = Math.min(FULL - total(s.cells[to]!), n(from));
-            /* only when the slices are more together afterwards */
-            if (m <= 0 || m <= n(from) - n(to)) continue;
-            s.cells[from]![k] -= m;
-            s.cells[to]![k] += m;
-            steps.push({ is: "move", k, n: m, from, to, over: c });
-            if (!total(s.cells[from]!)) s.cells[from] = null;
-            else if (from !== c && !look.includes(from)) look.push(from);
-            moved = true;
+  const settle = () => {
+    while (look.length) {
+      const c = look.shift()!;
+      if (!s.cells[c]) continue;
+      if (sell(c)) continue;
+      for (let again = true; again && s.cells[c];) {
+        again = false;
+        const near = around(d, c).filter((i) => s.cells[i]),
+          /* the kind of which there is most goes first */
+          kinds = s.cells[c]!.map((n, k) => ({ k, n: n ? n + near.reduce((a, i) => a + s.cells[i]![k], 0) : 0 }))
+            .filter((q) => q.n)
+            .sort((a, b) => b.n - a.n || a.k - b.k);
+        for (const { k } of kinds) {
+          const all = [c, ...near].filter((i) => s.cells[i] && s.cells[i]![k]);
+          if (all.length < 2 || !all.includes(c)) continue;
+          const n = (i: number) => s.cells[i]![k],
+            goals = [...all].sort((a, b) => n(b) - n(a));
+          for (const to of goals) {
+            let moved = false;
+            for (const from of [...goals].reverse()) {
+              if (from === to || !s.cells[from]) continue;
+              const m = Math.min(FULL - total(s.cells[to]!), n(from));
+              /* only when the slices are more together afterwards */
+              if (m <= 0 || m <= n(from) - n(to)) continue;
+              s.cells[from]![k] -= m;
+              s.cells[to]![k] += m;
+              steps.push({ is: "move", k, n: m, from, to, over: c });
+              if (!total(s.cells[from]!)) s.cells[from] = null;
+              else if (from !== c && !look.includes(from)) look.push(from);
+              moved = true;
+            }
+            if (moved) {
+              if (to !== c && !look.includes(to)) look.push(to);
+              sell(to);
+              again = true;
+              break;
+            }
           }
-          if (moved) {
-            if (to !== c && !look.includes(to)) look.push(to);
-            sell(to);
-            again = true;
-            break;
-          }
+          if (again) break;
         }
-        if (again) break;
       }
+      /* what is left may be just what somebody wants */
+      sell(c);
     }
-    /* what is left may be just what somebody wants */
-    sell(c);
+  };
+  settle();
+  /* every mouse takes one slice of what it likes from each plate that touches it */
+  for (const i of Object.keys(s.mice).map(Number)) {
+    const m = s.mice[i];
+    for (const q of around(d, i)) {
+      const p = s.cells[q];
+      if (!p?.[m.k] || !m.n) continue;
+      p[m.k]--;
+      m.n--;
+      steps.push({ is: "eat", k: m.k, from: q, at: i });
+      if (!total(p)) s.cells[q] = null;
+      else look.push(q);
+    }
+    if (!m.n) {
+      delete s.mice[i];
+      steps.push({ is: "mouse", at: i });
+    }
   }
+  settle();
   /* the cat gets up when it likes */
   for (const i of Object.keys(s.cats).map(Number))
     if (--s.cats[i] <= 0) {
@@ -216,6 +281,7 @@ export const put = (d: Day, s: State, h: number, at: number): Step[] | null => {
     }
   while (s.hand.length < HAND) s.hand.push(plateOf(d, s.made++));
   if (s.done.every(Boolean)) s.over = "done";
+  else if (gone(d, s) >= 0) s.over = "gone";
   else if (!places(d, s).length) s.over = "full";
   return steps;
 };

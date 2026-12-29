@@ -7,10 +7,19 @@ const rng = (seed: number) => () =>
 /** How good a counter looks: free places, slices that are together, and what the guests still want. */
 export const value = (d: Day, s: State) => {
   if (s.over === "done") return 1000 - s.used;
-  if (s.over === "full") return -500;
+  if (s.over) return -500;
   let v = s.done.filter(Boolean).length * 26 + s.sold * 4;
   const free = R.places(d, s).length;
   v += free * 5 - (free < 3 ? (3 - free) * 14 : 0);
+  /* what a mouse will take: good when nobody wants it, bad when somebody does */
+  for (const [i, m] of Object.entries(s.mice)) {
+    const need = d.orders.reduce(
+        (a, o, j) => a + (s.done[j] || o.is === "any" ? 0 : o.k === m.k || (o.is === "half" && o.l === m.k) ? 1 : 0),
+        0,
+      ),
+      near = R.around(d, +i).reduce((a, q) => a + (s.cells[q]?.[m.k] ?? 0), 0);
+    v += near * (need ? -1.6 : 1.2) - m.n * (need ? 0.4 : 1.4);
+  }
   s.cells.forEach((p, i) => {
     if (!p) return;
     const n = R.total(p),
@@ -23,6 +32,8 @@ export const value = (d: Day, s: State) => {
         v += n * 1.7 + 2.4;
     /* room to breathe around */
     v += R.around(d, i).filter((q) => R.isFree(d, s, q)).length * 0.3;
+    /* and close to a glass with something under it */
+    v += R.around(d, i).filter((q) => s.under[q]).length * Math.max(...p) * 0.5;
   });
   return v;
 };

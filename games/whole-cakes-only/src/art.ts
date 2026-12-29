@@ -166,13 +166,25 @@ const lace = (g: G, on: boolean) => {
   g.stroke();
   g.setLineDash([]);
 };
-export const cover = (g: G) => {
+export const cover = (g: G, p?: Plate) => {
+  if (p) return dome(g, p);
   oval(g, 0, 26, 38, 11);
   done(g, "#e8c98a", 2.2);
   curve(g, "M-33 25V0C-33 -40 33 -40 33 0V25Q0 36 -33 25Z", 0, 0, "rgba(214,240,250,.72)", 2.4);
   oval(g, 0, -34, 5.5);
   done(g, C.gold, 2);
   curve(g, "M-24 12V0C-24 -14 -17 -20 -10 -23", 0, 0, null, 4, "rgba(255,255,255,.9)");
+};
+/** The glass with something under it, seen from above, so that one can count the slices. */
+const dome = (g: G, p: Plate) => {
+  dish(g);
+  cakes(g, p);
+  oval(g, 0, 0, R + 3);
+  done(g, "rgba(205,236,250,.3)", 2.6);
+  curve(g, "M-32 -8C-29 -22 -20 -30 -8 -33", 0, 0, null, 5, "rgba(255,255,255,.95)");
+  curve(g, "M31 13C28 21 23 27 17 30", 0, 0, null, 3.4, "rgba(255,255,255,.8)");
+  oval(g, 0, 0, 7);
+  done(g, C.gold, 2.2);
 };
 export const cat = (g: G, time: number, n: number, up = 0) => {
   const b = Math.sin(time * 1.8) * 1.2;
@@ -198,6 +210,65 @@ export const cat = (g: G, time: number, n: number, up = 0) => {
   if (n) {
     oval(g, 24, -24, 13);
     done(g, C.gold, 2.4);
+    words(g, `${n}`, 24, -17.5, 19, C.ink, 0);
+  }
+  g.restore();
+};
+/** A mouse with a slice on its mind: k is what it likes, n how many it still wants. up: on its way out. munch: 1 is a full mouth. */
+export const mouse = (g: G, time: number, k: number, n: number, up = 0, munch = 0) => {
+  const b = Math.sin(time * 3.1 + k) * 0.8,
+    c = Math.sin(munch * Math.PI * 3) * 3;
+  g.save();
+  g.translate(-up * 46, up * 14);
+  g.globalAlpha = 1 - up;
+  oval(g, -2, 27, 30, 8);
+  g.fillStyle = "rgba(70,30,40,.22)";
+  g.fill();
+  /* the tail, the body, the ears, the head */
+  curve(g, "M14 22C34 30 42 14 33 6", 0, 0, null, 7);
+  curve(g, "M14 22C34 30 42 14 33 6", 0, 0, null, 3, "#f2a3a8");
+  curve(g, `M-24 28C-27 ${2 - b} -12 ${-6 - b} -2 ${-6 - b}C12 ${-6 - b} 24 6 20 28Z`, 0, 0, "#b98f74", 2.4);
+  curve(g, "M-14 28C-16 14 -8 8 -2 8C6 8 12 14 10 28Z", 0, 0, "#f0dcc6", 0);
+  for (const x of [-20, 14]) {
+    oval(g, x, -22 - b, 11);
+    done(g, "#b98f74", 2.4);
+    oval(g, x, -21 - b, 6.4);
+    g.fillStyle = "#f2a3a8";
+    g.fill();
+  }
+  oval(g, -3, -9 - b, 17.5, 14.5 + c * 0.3);
+  done(g, "#cda488", 2.4);
+  for (const x of [-10, 4]) {
+    oval(g, x, -12 - b, 2.6, 3);
+    g.fillStyle = C.ink;
+    g.fill();
+    oval(g, x - 0.8, -13 - b, 0.9);
+    g.fillStyle = "#fff";
+    g.fill();
+  }
+  oval(g, -3, -5 - b, 3, 2.3);
+  done(g, "#f2718c", 1.3);
+  for (const [x, y] of [
+    [-15, -5],
+    [-15, -1],
+    [9, -5],
+    [9, -1],
+  ])
+    line(g, [x, y - b, x + (x < 0 ? -9 : 9), y - b + (y < -3 ? -1.5 : 1.5)], C.ink, 1.1);
+  oval(g, -3, 0.5 - b, 2.4 + Math.abs(c) * 0.7, 1.2 + Math.abs(c) * 0.7);
+  g.fillStyle = C.ink;
+  g.fill();
+  /* what it likes, on a sign that it holds up */
+  if (n) {
+    box(g, -39, 3, 32, 33, 6);
+    done(g, "#fffdf4", 2.2);
+    g.save();
+    g.translate(-36, 19.5);
+    g.scale(0.82, 0.82);
+    slice(g, k);
+    g.restore();
+    oval(g, 24, -24, 13);
+    done(g, "#fff", 2.4);
     words(g, `${n}`, 24, -17.5, 19, C.ink, 0);
   }
   g.restore();

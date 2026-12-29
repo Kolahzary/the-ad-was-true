@@ -5,7 +5,7 @@
     <title>Whole cakes only</title>
     <meta
       name="description"
-      content="Whole cakes only really plays like the fake mobile ads: put plates of mixed cake on a small counter, equal slices find each other, and a whole cake leaves the shop. You see where every slice will go before you let go. 36 days with glass covers and a sleeping cat, and a new counter every morning. It opens with a parody ad that puts everything in the wrong place."
+      content="Whole cakes only really plays like the fake mobile ads: put plates of mixed cake on a small counter, equal slices find each other, and a whole cake leaves the shop. You see where every slice will go before you let go. 51 days with glass covers, a sleeping cat and hungry mice, and a new counter every morning. It opens with a parody ad that puts everything in the wrong place."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -246,6 +246,35 @@
           transform: translateY(-60px);
           opacity: 0;
         }
+      }
+      @media (max-height: 700px) {
+        #card .rules p {
+          margin: 6px 0 9px;
+          font-size: 15px;
+          line-height: 1.25;
+        }
+      }
+      .flat #card .rules {
+        margin-bottom: 9px;
+      }
+      /* sideways the rules stand next to each other */
+      .flat #card:has(.rules) {
+        top: calc(8px + var(--sat));
+        width: min(calc(100% - 24px), 620px);
+        max-height: calc(100% - 16px - var(--sat));
+        padding: 12px 16px 14px;
+      }
+      .flat #card .rules {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 18px;
+        text-align: left;
+      }
+      .flat #card .rules p {
+        margin: 5px 0 0;
+        font-size: 15px;
+        line-height: 1.2;
+        text-wrap: wrap;
       }
       #card h2 {
         font-size: 28px;
