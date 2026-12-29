@@ -603,7 +603,10 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
     },
     "This lava melts its way down as soon as you start to dig. The water has to be there first. Rock stops it.",
   ],
-  stone: [(q) => pool(q, C.crust, "#8d7b98"), "Water and lava make stone. A little pond on top puts the fire out."],
+  stone: [
+    (q) => pool(q, C.crust, "#8d7b98"),
+    "Water on lava makes a lid of stone. Below it, the lava still melts its way down.",
+  ],
   climb: [
     (q) => {
       q.fillStyle = "#96562f";

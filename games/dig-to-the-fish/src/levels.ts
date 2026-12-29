@@ -83,7 +83,7 @@ export const levels: Level[] = [
   },
   {
     id: "put-it-out",
-    name: "Put it out",
+    name: "A lid of stone",
     fresh: ["stone"],
     water: [{ box: [18, 54, 130, 60, 24] }, { box: [226, 56, 84, 44, 18] }],
     lava: [{ box: [226, 190, 78, 36, 16] }],
@@ -91,7 +91,7 @@ export const levels: Level[] = [
     heat: 18,
     fish: [{ x: 262, y: 430, w: 104, h: 66 }],
     stars: [0.3, 0.45, 0.63],
-    way: [dig([266, 92, 266, 196]), dig([60, 104, 34, 200, 40, 300, 120, 370, 250, 418])],
+    way: [dig([60, 104, 34, 200, 40, 300, 120, 370, 250, 418])],
   },
   {
     id: "from-both-sides",
@@ -187,7 +187,7 @@ export const levels: Level[] = [
     heat: 26,
     fish: [{ x: 196, y: 440, w: 104, h: 64 }],
     stars: [0.28, 0.42, 0.61],
-    way: [dig([290, 80, 286, 156]), dig([60, 114, 40, 230, 50, 330, 186, 428])],
+    way: [dig([60, 114, 40, 230, 50, 330, 186, 428])],
   },
   {
     id: "under-the-wall",

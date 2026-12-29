@@ -299,9 +299,31 @@ ok(
   createHash("sha256")
     .update(JSON.stringify(levels.slice(0, OLD)))
     .digest("hex")
-    .slice(0, 16) === "bcd0bd7070250d44",
+    .slice(0, 16) === "1e7b8bfbde2c60b9",
   "one of the first 15 levels has changed",
 );
+/* the little pond on top makes a lid of stone and saves nobody: the lava melts on below it. So no hint opens it */
+for (const [id, small] of [
+  [
+    "put-it-out",
+    [
+      [266, 92],
+      [266, 196],
+    ],
+  ],
+  [
+    "the-ad",
+    [
+      [290, 80],
+      [286, 156],
+    ],
+  ],
+]) {
+  const l = levels.find((l) => l.id === id),
+    o = playOut(l, () => ({ strokes: [{ p: small }], speed: 260, late: 1, shaky: 0 }), 1, 25).outcome;
+  ok(o && !o.won && o.cause === "lava", id, "the little pond alone", JSON.stringify(o));
+  ok(l.way.length === 1, id, "the hint shows more than the pond that helps");
+}
 for (const id of Object.keys(WRONG))
   ok(
     levels.some((l) => l.id === id),
