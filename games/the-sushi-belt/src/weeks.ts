@@ -188,11 +188,11 @@ export const WEEKS: { title: string; blurb: string; evenings: Told[] }[] = [
       {
         name: "The wedding",
         before: "The polite ones, the small ones and the one with the tail.",
-        after: "The cake came round on the belt. It took up both trays.",
+        after: "The cake came round on the belt. It took up all three trays.",
       },
       {
         name: "The power cut",
-        before: "Only candles tonight. The cat sees everything all the same.",
+        before: "Only candles tonight. The child has brought a torch.",
         after: "The light is back. Everybody would have liked it to stay dark.",
       },
       {
