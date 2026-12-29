@@ -154,6 +154,31 @@ export type Kind =
   | "jars"
   | "plant"
   | "table";
+/** The one that falls through floors: a grand piano with its lid open. */
+export const grand = (g: G, time = 0, shaken = 0) => {
+  g.save();
+  g.rotate(Math.sin(time * 34) * 0.05 * shaken);
+  for (const x of [-27, 4, 28]) (rod(g, [x, -20, x, -3], "#4a3350", 5), oval(g, x, -2, 3), done(g, C.gold, 1.8));
+  curve(g, "M-20 -40L16 -72C30 -66 38 -54 36 -40Z", 0, 0, "#5b3d63", 2.8);
+  line(g, [4, -40, 13, -62], C.gold, 3);
+  curve(g, "M-37 -40H36C40 -34 39 -26 35 -20H-37Z", 0, 0, "#3a2745", 2.8);
+  line(g, [-18, -34, 31, -34], "#8a6796", 2.6);
+  box(g, -43, -31, 23, 8, 2);
+  done(g, "#fff", 2.2);
+  for (let i = 0; i < 4; i++) line(g, [-39 + i * 5, -30, -39 + i * 5, -27], C.ink, 2);
+  curve(g, "M4 -24C2 -29 8 -31 9 -27C10 -31 16 -29 14 -24L9 -19Z", 0, 0, C.gold, 1.6);
+  g.restore();
+};
+/** A note that flies out of it. */
+export const note = (g: G, x: number, y: number, k: number, c: string) => {
+  g.save();
+  g.translate(x, y);
+  g.scale(k, k);
+  rod(g, [4, 0, 4, -15, 11, -12], c, 2);
+  oval(g, 0, 0, 5, 3.8, -0.3);
+  done(g, c, 2);
+  g.restore();
+};
 const table = (g: G, w: number, h: number, c = "#b9743f") => {
   for (const s of [-1, 1]) rod(g, [s * (w / 2 - 5), -h, s * (w / 2 - 4), 0], c, 4);
   box(g, -w / 2, -h - 5, w, 8, 3);

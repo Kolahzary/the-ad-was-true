@@ -62,7 +62,17 @@ export const LEVELS = {
   "the-plague-doctor": { save: "doctor", from: "towns.ts", list: (m) => m.TOWNS, but: ["text", "par"] },
   "the-sushi-belt": { save: "belt", from: "evenings.ts", list: (m) => m.nights, but: ["before", "after", "cast"] },
   "the-winter-clearing": { save: "glade", from: "maps.ts", list: (m) => m.maps, but: ["text", "tip", "par"] },
-  "three-tools": { save: "house", from: "houses.ts", list: (m) => m.houses, but: ["before", "after", "least"] },
+  "three-tools": {
+    save: "house",
+    from: "houses.ts",
+    /* a house without a piano and without snow says nothing about them, as before there were any */
+    list: (m) =>
+      m.houses.map(({ plan: { piano, snow, ...plan }, ...h }) => ({
+        ...h,
+        plan: { ...plan, ...(piano < 0 ? {} : { piano }), ...(snow.includes(true) ? { snow } : {}) },
+      })),
+    but: ["before", "after", "least"],
+  },
   "under-the-sand": { save: "sand", from: "maps.ts", list: (m) => m.maps, but: ["text", "left"] },
   "whole-cakes-only": { save: "cakes", from: "days.ts", list: (m) => m.days, but: ["text", "par"] },
 };

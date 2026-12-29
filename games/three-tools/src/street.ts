@@ -192,9 +192,103 @@ export const STREETS: { title: string; blurb: string; homes: Told[] }[] = [
       },
     ],
   },
+  {
+    title: "Grand Street",
+    blurb:
+      "A grand piano falls through a hole in its floor and puts out what it lands on. Nobody could carry it down anyway.",
+    homes: [
+      {
+        name: "The piano teacher",
+        before: "Three fires! And please be careful with the piano. Oh well.",
+        after: "She teaches the drums now. They are already downstairs.",
+      },
+      {
+        name: "The two tenors",
+        before: "We were singing. The candles leaned in to listen.",
+        after: "The piano plays only one note now. They sing that note.",
+      },
+      {
+        name: "The young composer",
+        before: "The floor has given way! And right at the bottom sleeps my little one!",
+        after: "She has written a lullaby for a blanket and one piano.",
+      },
+      {
+        name: "Hotel Allegro",
+        before: "The heater is stuck, and I have lost my pliers.",
+        after: "The heater is flat now, and so is the piano. B flat.",
+      },
+      {
+        name: "The page turner",
+        before: "I only turn the pages. I don't know how one turns the fire off.",
+        after: "He asks if you could do it once more, he had missed a page.",
+      },
+    ],
+  },
+  {
+    title: "Frosty Lane",
+    blurb: "Snow on every roof. Smoke or fire right under the roof melts it, once, and the water comes in.",
+    homes: [
+      {
+        name: "The snowman's house",
+        before: "It is cold outside and far too warm inside!",
+        after: "The snowman looks a little thinner, but he is smiling.",
+      },
+      {
+        name: "The skaters",
+        before: "Our bucket? We gave it to the snowman, for a hat.",
+        after: "They skate in the living room now. It froze overnight.",
+      },
+      {
+        name: "Granny Frost",
+        before: "My reading lamp is plugged in, right under the roof. Is that bad?",
+        after: "She has knitted scarves for you: one for each tool.",
+      },
+      {
+        name: "The sleigh driver",
+        before: "The little one sleeps downstairs. The snow lies upstairs. Let it stay like that!",
+        after: "He took you home by sleigh. You didn't have to hold anything.",
+      },
+      {
+        name: "Bob on holiday",
+        before: "Hello! Bob's cousin here! I have a bucket too! Is that snow up there?",
+        after: "He has sent Bob a postcard. It is still wet.",
+      },
+    ],
+  },
+  {
+    title: "The Last Round",
+    blurb: "Pianos, snow, cats and Bob. The butler has put on a clean shirt.",
+    homes: [
+      {
+        name: "The jazz cat",
+        before: "She sleeps under the piano. She thinks nothing ever falls down.",
+        after: "She sits at the top now and looks at every piano very sternly.",
+      },
+      {
+        name: "The deaf old dog",
+        before: "He sleeps through everything. Only music wakes him.",
+        after: "He has asked for the piano piece again. With his tail.",
+      },
+      {
+        name: "The winter cat",
+        before: "Cat, candle, snow. One of the three has to give in.",
+        after: "The snow gave in. The cat says that she had planned it that way.",
+      },
+      {
+        name: "The bell tower",
+        before: "It is a long way down for a piano. We had always wondered.",
+        after: "It is exactly three floors. They have measured it now, with a piano.",
+      },
+      {
+        name: "The opera house",
+        before: "The curtain rises in one minute! And the little prince is asleep in the cellar!",
+        after: "They clapped for eleven minutes. The baby slept, and you took a bow.",
+      },
+    ],
+  },
 ];
 export const THE_END =
-  "At the door stand all the people from six streets, with cake, a new tailcoat and Bob with a bucket. The butler puts down his three tools. Then the bell rings.";
+  "At the door stand all the people from nine streets, with cake, a snowman and Bob with a bucket. The butler puts down his three tools and sits down at the last piano that is still upstairs. Then the bell rings.";
 /** For the house of the day. */
 export const DAILY: Told[] = [
   {

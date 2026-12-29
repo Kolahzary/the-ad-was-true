@@ -9,7 +9,7 @@ import * as R from "./rules";
 import { play, wake, type Sound } from "./sound";
 import { tool as drawTool } from "./things";
 import { todayOf } from "./today";
-import { CAN, LOST, NAMES, would } from "./words";
+import { CAN, LOST, NAMES, PIANO, SNOW, would } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ahead" | "rest" | "ad" | "over" | "pause";
@@ -147,6 +147,8 @@ const FIRST: Record<string, string> = {
   d1: "Throw the bone, and the dog runs there and pulls out the plug.",
   e1: "That's the neighbour. His number says when he throws his water.",
   f1: "Smoke, water or a dog, and the cat jumps up one floor, onto the candle.",
+  g1: "The piano falls through a hole in its floor, and puts out what it lands on.",
+  h1: "Smoke or fire under the roof melts the snow: one lot of water comes in.",
 };
 const start = (id: string) => {
   wake();
@@ -197,7 +199,8 @@ const listen = (l: R.Event[], w: R.Way | null) => {
     else if (e.kind === "dog") play("bark");
     else if (e.kind === "cat") play("meow");
     else if (e.kind === "throw") play("pour");
-    else if (e.kind === "fall") play("drip");
+    else if (e.kind === "piano") play("piano");
+    else if (e.kind === "fall" || e.kind === "melt") play("drip");
     else if (e.kind === "spread" || e.kind === "spark" || e.kind === "candle") play("fire");
   }
 };
@@ -239,7 +242,12 @@ const landed = () => {
     say("That's it. The rest happens by itself.");
     return;
   }
-  if (!f.lost && !$("say").textContent) say("Nothing gets worse now. But it isn't over yet.");
+  if (!f.lost && !$("say").textContent)
+    say(
+      f.all[f.all.length - 1]?.smoke.includes(true)
+        ? "Nothing gets worse now. But the smoke still has to get out."
+        : "Nothing gets worse now. But it isn't over yet.",
+    );
   if (!$("say").textContent) say("Which tool, and where?");
 };
 const next = () => {
@@ -479,7 +487,7 @@ const pause = () => {
   drop();
   mode = "pause";
   card(
-    `<h2>${home.name}</h2><ul>${p.tools.map((t) => `<li><img alt="" src="${iconOf(t.kind)}">${CAN[t.kind]}</li>`).join("")}<li>Water falls one floor with every hand, smoke climbs one, and fire grows. Four big steps, and a room is lost.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">The street</button><button data-all>All games</button></div>`,
+    `<h2>${home.name}</h2><ul>${p.tools.map((t) => `<li><img alt="" src="${iconOf(t.kind)}">${CAN[t.kind]}</li>`).join("")}<li>Water falls one floor with every hand, smoke climbs one, and fire grows. Four big steps, and a room is lost.</li>${p.piano < 0 ? "" : `<li>${PIANO}</li>`}${p.snow.includes(true) ? `<li>${SNOW}</li>` : ""}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">The street</button><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(home.id);
@@ -770,7 +778,7 @@ const tick = (dt: number) => {
     mood = why === "zap" ? "zap" : "worried";
   }
   g.setTransform(screen_.dpr, 0, 0, screen_.dpr, 0, 0);
-  garden(g, screen_.w, screen_.h, v.y + (p.h * 100 + 5) * v.k, time);
+  garden(g, screen_.w, screen_.h, v.y + (p.h * 100 + 5) * v.k, time, p.snow.includes(true));
   house(
     g,
     {

@@ -79,6 +79,12 @@ const SOUND = {
     tone(900, 0.07, "sine", 0.1, 1500);
     tone(1100, 0.07, "sine", 0.08, 1700, 0.12);
   },
+  piano: () => {
+    for (const [i, n] of [33, 40, 44, 45, 51, 58, 63].entries())
+      tone(midi(n), 1.1, "triangle", 0.16, undefined, 0.3 + i * 0.012);
+    tone(90, 0.3, "square", 0.2, 40, 0.3);
+    hiss(0.25, 0.4, 400, 0.8, 150, 0.3);
+  },
   back: () => run([72, 67], 0.05, 0.08, 0.08, "triangle"),
   zap: () => {
     for (let i = 0; i < 7; i++)

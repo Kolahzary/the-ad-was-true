@@ -1,5 +1,6 @@
 // The rules of the house. Nothing happens by chance and nothing by the clock: the house takes one step after every hand of the player.
 // Water falls one floor a step where there is a hole, smoke climbs one floor, fire grows and climbs when it is big.
+// A grand piano falls like water and puts out what it lands on. Snow on the roof melts when it gets warm below.
 export type Tool = "bucket" | "wrench" | "blanket" | "hammer" | "pliers" | "bone";
 /** What a tool does in a room. */
 export type Way =
@@ -25,11 +26,16 @@ export interface Plan {
   baby: number;
   dog: number;
   cat: number;
+  /** A grand piano, -1 for none. */
+  piano: number;
+  /** Snow on the roof above a room of the top floor. */
+  snow: boolean[];
   /** The neighbour throws water into a room, after so many steps. */
   neighbour: { room: number; at: number }[];
   tools: { kind: Tool; uses: number; full?: boolean }[];
 }
-export type Why = "burnt" | "flood" | "zap" | "smokebaby" | "wetbaby" | "firebaby" | "dogbaby" | "catbaby";
+export type Why =
+  "burnt" | "flood" | "zap" | "smokebaby" | "wetbaby" | "firebaby" | "dogbaby" | "catbaby" | "pianobaby";
 export interface State {
   t: number;
   fire: number[];
@@ -49,6 +55,8 @@ export interface State {
   awake: number;
   /** -1: away over the roof. */
   cat: number;
+  piano: number;
+  snow: boolean[];
   bone: number;
   uses: number[];
   full: boolean[];
@@ -62,7 +70,21 @@ export interface Hand {
 }
 /** What there was to see in a step. */
 export type Event = {
-  kind: "fall" | "climb" | "hiss" | "spread" | "spark" | "gone" | "throw" | "dog" | "cat" | "plug" | "candle" | "grow";
+  kind:
+    | "fall"
+    | "climb"
+    | "hiss"
+    | "spread"
+    | "spark"
+    | "gone"
+    | "throw"
+    | "dog"
+    | "cat"
+    | "plug"
+    | "candle"
+    | "grow"
+    | "piano"
+    | "melt";
   room: number;
   to?: number;
 };
@@ -82,6 +104,8 @@ export const begin = (p: Plan): State => ({
   dog: p.dog,
   awake: 0,
   cat: p.cat,
+  piano: p.piano,
+  snow: p.snow.slice(),
   bone: -1,
   uses: p.tools.map((t) => t.uses),
   full: p.tools.map((t) => !!t.full),
@@ -99,6 +123,7 @@ export const copy = (s: State): State => ({
   hole: s.hole.slice(),
   candle: s.candle.slice(),
   window: s.window.slice(),
+  snow: s.snow.slice(),
   uses: s.uses.slice(),
   full: s.full.slice(),
 });
@@ -110,7 +135,7 @@ const lose = (s: State, room: number, why: Why) => {
   s.lost ??= { room, why };
 };
 /** Everything that happens at once when water meets fire, a cable or somebody asleep. */
-const react = (p: Plan, s: State, out: Event[]) => {
+const react = (p: Plan, s: State, out: Event[], loud = -1) => {
   for (let again = true; again;) {
     again = false;
     s.fire.forEach((f, r) => {
@@ -127,15 +152,19 @@ const react = (p: Plan, s: State, out: Event[]) => {
         out.push({ kind: "gone", room: r });
       }
     });
-    if (s.dog >= 0 && !s.awake && (s.smoke[s.dog] || s.water[s.dog] || s.fire[s.dog])) {
+    if (s.dog >= 0 && !s.awake && (s.smoke[s.dog] || s.water[s.dog] || s.fire[s.dog] || s.dog === loud)) {
       const to = nextDoor(p, s.dog);
       if (to >= 0 && !s.fire[to]) {
         run(s, to, out);
         again = true;
       }
     }
-    if (s.cat >= 0 && (s.smoke[s.cat] || s.water[s.cat] || s.fire[s.cat] || (s.awake && s.dog === s.cat))) {
+    if (
+      s.cat >= 0 &&
+      (s.smoke[s.cat] || s.water[s.cat] || s.fire[s.cat] || (s.awake && s.dog === s.cat) || s.cat === loud)
+    ) {
       const to = above(p, s.cat);
+      if (s.cat === loud) loud = -1;
       out.push({ kind: "cat", room: s.cat, to });
       s.cat = Math.max(-1, to);
       if (to >= 0 && s.candle[to]) {
@@ -148,7 +177,8 @@ const react = (p: Plan, s: State, out: Event[]) => {
   }
   const b = p.baby;
   if (b >= 0) {
-    if (s.fire[b]) lose(s, b, "firebaby");
+    if (s.piano === b) lose(s, b, "pianobaby");
+    else if (s.fire[b]) lose(s, b, "firebaby");
     else if (s.water[b]) lose(s, b, "wetbaby");
     else if (s.smoke[b]) lose(s, b, "smokebaby");
     else if (s.awake && s.dog === b) lose(s, b, "dogbaby");
@@ -212,14 +242,30 @@ export const use = (p: Plan, s: State, tool: number, r: number, out: Event[] = [
   react(p, s, out);
   return way;
 };
+/** Warm air under the roof: the snow comes in as one lot of water. */
+const thaw = (s: State, r: number, water: number[], out: Event[]) => {
+  if (!s.snow[r]) return;
+  s.snow[r] = false;
+  water[r]++;
+  out.push({ kind: "melt", room: r });
+};
 /** One step of the house. */
 export const step = (p: Plan, s: State, out: Event[] = []) => {
   if (s.lost) return s;
   const n = p.w * p.h,
     water = Array<number>(n).fill(0),
-    smoke = Array<boolean>(n).fill(false),
-    fire = s.fire.slice();
+    smoke = Array<boolean>(n).fill(false);
+  let loud = -1;
   s.t++;
+  /* the piano comes first: what it lands on is out before it can grow */
+  if (s.piano >= 0 && s.hole[s.piano] && below(p, s.piano) >= 0) {
+    loud = below(p, s.piano);
+    out.push({ kind: "piano", room: s.piano, to: loud });
+    s.piano = loud;
+    s.fire[loud] = 0;
+    s.live[loud] = "";
+  }
+  const fire = s.fire.slice();
   for (let r = 0; r < n; r++) {
     /* water */
     const d = below(p, r);
@@ -233,8 +279,10 @@ export const step = (p: Plan, s: State, out: Event[] = []) => {
     /* smoke goes up through the hole of the room above, and out of the roof */
     if (s.smoke[r]) {
       const u = above(p, r);
-      if (u < 0) out.push({ kind: "gone", room: r });
-      else if (s.hole[u]) {
+      if (u < 0) {
+        out.push({ kind: "gone", room: r });
+        thaw(s, r, water, out);
+      } else if (s.hole[u]) {
         smoke[u] = true;
         out.push({ kind: "climb", room: r, to: u });
       } else smoke[r] = true;
@@ -244,6 +292,7 @@ export const step = (p: Plan, s: State, out: Event[] = []) => {
       fire[r]++;
       out.push({ kind: "grow", room: r });
       const u = above(p, r);
+      if (u < 0) thaw(s, r, water, out);
       if (s.fire[r] === 3 && u >= 0 && s.hole[u] && !fire[u]) {
         fire[u] = 1;
         out.push({ kind: "spread", room: r, to: u });
@@ -261,7 +310,7 @@ export const step = (p: Plan, s: State, out: Event[] = []) => {
   s.water = water;
   s.smoke = smoke;
   s.fire = fire;
-  react(p, s, out);
+  react(p, s, out, loud);
   for (let r = 0; r < n; r++) if (s.drain[r]) s.water[r] = 0;
   for (let r = 0; r < n; r++) {
     if (s.fire[r] > 4) lose(s, r, "burnt");
@@ -284,10 +333,11 @@ const key = (p: Plan, s: State) => {
         (s.hole[r] ? 2048 : 0) +
         (s.window[r] ? 4096 : 0) +
         (s.pipe[r] ? 8192 : 0) +
-        (s.candle[r] ? 16384 : 0),
+        (s.candle[r] ? 16384 : 0) +
+        (s.snow[r] ? 32768 : 0),
     );
   }
-  k += String.fromCharCode(s.dog + 1, s.awake, s.cat + 1);
+  k += String.fromCharCode(s.dog + 1, s.awake, s.cat + 1, s.piano + 1);
   for (let i = 0; i < s.uses.length; i++) k += String.fromCharCode(s.uses[i] * 2 + (s.full[i] ? 1 : 0));
   for (const v of p.neighbour) k += String.fromCharCode(Math.max(0, v.at - s.t));
   return k;

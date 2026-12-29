@@ -18,6 +18,9 @@ export const CAN: Record<Tool, string> = {
   pliers: "The pliers cut a cable, or open a pipe so that water comes. Once.",
   bone: "The dog runs to the bone, wherever it is, and there he pulls out the plug. Once.",
 };
+export const PIANO =
+  "The piano falls one floor with every hand where there is a hole. It puts out fires without smoke, flattens plugs, and wakes cats and dogs.";
+export const SNOW = "Smoke or fire under the roof melts the snow up there, once: one lot of water.";
 /** What would happen if the tool were used here. */
 export const would = (p: Plan, s: State, tool: number, r: number): string => {
   const way = wayOf(p, s, tool, r),
@@ -41,11 +44,13 @@ export const would = (p: Plan, s: State, tool: number, r: number): string => {
     case "smother":
       return "Smother the fire, without any smoke.";
     case "cover":
-      return "Cover the hole. Nothing gets through any more.";
+      return s.piano === r
+        ? "Cover the hole. Then the piano stays up here."
+        : "Cover the hole. Nothing gets through any more.";
     case "window":
       return "Break the window, and the smoke goes out.";
     case "hole":
-      return "Knock a hole into this floor.";
+      return s.piano === r ? "Knock a hole into this floor. The piano falls down." : "Knock a hole into this floor.";
     case "cable":
       return "Cut the cable.";
     case "pipe":
@@ -82,5 +87,6 @@ export const LOST: Record<Why, [string, string]> = {
   wetbaby: ["Waaah!", "The baby got a bath. The baby had not asked for a bath."],
   firebaby: ["Waaah!", "Fire at the baby's cot! The butler carried it out in time, but this house is lost."],
   dogbaby: ["Waaah!", "The dog has licked the baby's face. It was lovely. It was also loud."],
+  pianobaby: ["Waaah!", "The piano has landed next to the cot. All eighty-eight keys at once."],
   catbaby: ["Waaah!", "The cat landed in the cot. Both are screaming."],
 };

@@ -12,7 +12,7 @@ export interface Wish {
   bag: Tool[];
   must: Tool[];
   /** What the street is about. */
-  about: ("baby" | "dog" | "cat" | "neighbour" | "live" | "hot")[];
+  about: ("baby" | "dog" | "cat" | "neighbour" | "live" | "hot" | "piano" | "snow")[];
   /** At most so many things that go wrong at the beginning. */
   trouble: number;
   least: number;
@@ -39,6 +39,8 @@ const blank = (q: Wish, r: () => number): Plan => {
     water: Array(n).fill(0),
     smoke: no(),
     window: no().map(() => r() < 0.6),
+    piano: -1,
+    snow: no(),
     baby: -1,
     dog: -1,
     cat: -1,
@@ -59,6 +61,7 @@ export const sound = (q: Wish, p: Plan) => {
   const n = p.w * p.h,
     has = (a: Wish["about"][0]) => q.about.includes(a);
   if (has("baby") !== p.baby >= 0 || has("dog") !== p.dog >= 0 || has("cat") !== p.cat >= 0) return false;
+  if (has("piano") !== p.piano >= 0 || p.snow.some((x, i) => x !== (has("snow") && i < p.w))) return false;
   if (p.neighbour.length > (has("neighbour") ? 2 : 0) || (has("neighbour") && !p.neighbour.length)) return false;
   if (!has("hot") && p.live.includes("hot")) return false;
   if (!has("live") && !has("hot") && p.live.some(Boolean)) return false;
@@ -83,6 +86,12 @@ export const sound = (q: Wish, p: Plan) => {
   if (p.baby >= 0 && (p.baby === p.dog || p.baby === p.cat || p.pipe[p.baby] || p.live[p.baby])) return false;
   if (p.dog >= 0 && (p.dog === p.cat || p.live[p.dog] || p.pipe[p.dog])) return false;
   if (p.cat >= 0 && (p.cat < p.w || p.pipe[p.cat])) return false;
+  /* the piano stands alone, high up, and may hang over a hole already */
+  if (p.piano >= 0) {
+    const i = p.piano;
+    if (i >= n - p.w || [p.baby, p.dog, p.cat].includes(i) || p.pipe[i] || p.live[i] || p.candle[i]) return false;
+    if (p.fire[i] || p.water[i] || p.smoke[i]) return false;
+  }
   for (const v of p.neighbour) if ((v.room % p.w && v.room % p.w !== p.w - 1) || v.at < 1 || v.at > 5) return false;
   return new Set(p.neighbour.map((v) => v.at)).size === p.neighbour.length;
 };
@@ -97,7 +106,7 @@ export const change = (q: Wish, o: Plan, r: () => number): Plan => {
       [l[a], l[b]] = [l[b], l[a]];
     };
   for (let k = r() < 0.4 ? 2 : 1; k > 0; k--) {
-    const m = Math.floor(r() * 18),
+    const m = Math.floor(r() * (p.piano < 0 ? 18 : 20)),
       a = any();
     if (m < 2) {
       if (a < n - p.w) p.hole[a] = !p.hole[a];
@@ -123,7 +132,8 @@ export const change = (q: Wish, o: Plan, r: () => number): Plan => {
       if (r() < 0.25) p.neighbour.push({ room: a, at: 1 + Math.floor(r() * 4) });
       else if (r() < 0.2) p.neighbour.pop();
       else for (const v of p.neighbour) r() < 0.5 ? (v.room = any()) : (v.at = 1 + Math.floor(r() * 4));
-    } else if (m === 17) {
+    } else if (m > 17) p.piano = Math.floor(r() * (n - p.w));
+    else if (m === 17) {
       const t = p.tools[Math.floor(r() * 3)],
         rest = q.bag.filter((b) => !p.tools.some((x) => x.kind === b));
       if (t.kind === "bucket" && r() < 0.5) t.full = !t.full;
@@ -148,6 +158,8 @@ export const invent = (q: Wish, r: () => number): Plan | null => {
     if (q.about.includes("dog")) c.dog = any();
     if (q.about.includes("cat")) ((c.cat = any()), (c.candle = c.candle.map((_, k) => k === c.cat - c.w)));
     if (q.about.includes("neighbour")) c.neighbour = [{ room: any(), at: 1 + Math.floor(r() * 4) }];
+    if (q.about.includes("piano")) c.piano = Math.floor(r() * (n - c.w));
+    if (q.about.includes("snow")) c.snow = c.snow.map((_, k) => k < c.w);
     if (q.about.includes("live")) c.live[any()] = "on";
     if (q.about.includes("hot")) c.live[any()] = "hot";
     c.fire[any()] = 1;
@@ -218,6 +230,8 @@ export const judge = (q: Wish, p: Plan): Judged | null => {
   };
   if (p.baby >= 0) v += 2 * other({ baby: -1 });
   if (p.cat >= 0) v += 2 * other({ cat: -1, candle: p.candle.map(() => false) });
+  if (p.piano >= 0) v += 2 * other({ piano: -1 });
+  if (p.snow.some(Boolean)) v += 2 * other({ snow: p.snow.map(() => false) });
   if (p.neighbour.length) v += 2 * other({ neighbour: [] });
   if (p.live.some(Boolean)) v += 2 * other({ live: p.live.map(() => "" as const) });
   let t = begin(p);
@@ -230,7 +244,7 @@ export const judge = (q: Wish, p: Plan): Judged | null => {
     if (h.way) kinds.add(h.way);
     for (const e of out)
       if (
-        ["hiss", "plug", "candle", "cat", "throw", "spread"].includes(e.kind) &&
+        ["hiss", "plug", "candle", "cat", "throw", "spread", "piano", "melt"].includes(e.kind) &&
         !(h.way === "pour" && e.kind === "hiss")
       )
         kinds.add(e.kind);

@@ -13,7 +13,7 @@ export const chapters = STREETS.map((s, c) => ({
   title: s.title,
   blurb: s.blurb,
   houses: s.homes.map((h, i): Home => {
-    const id = "abcdef"[c] + (i + 1),
+    const id = "abcdefghi"[c] + (i + 1),
       [code, least] = CODES[c][i];
     return { ...h, id, least, plan: unpack(code, id, h.name) };
   }),

@@ -38,13 +38,15 @@ const WALLS = ["#f3d9b0", "#cfe3d2", "#e9cfe0", "#cddcf0", "#f5c9b4", "#e6dfa8",
 export const furnish = (p: Plan): T.Kind[][] => {
   const n = p.w * p.h,
     seed = [...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7),
-    count = { plain: seed % 8, wet: seed % 4, hot: seed % 3, on: seed % 3 };
+    count = { plain: seed % 8, wet: seed % 4, hot: seed % 3, on: seed % 3 },
+    /* in the streets with a grand piano that falls, no other one stands around */
+    plain = p.piano < 0 && !p.snow.includes(true) ? PLAIN : PLAIN.filter((k) => k !== "piano");
   return Array.from({ length: n }, (_, r) => {
     const l: T.Kind[] = [];
     if (r === p.baby) return ["cot"];
     if (p.pipe[r]) l.push(WET[count.wet++ % 4]);
     if (p.live[r]) l.push(p.live[r] === "hot" ? HOT[count.hot++ % 3] : ON[count.on++ % 3]);
-    if (!l.length && r !== p.dog && r !== p.cat) l.push(PLAIN[count.plain++ % 8]);
+    if (!l.length && r !== p.dog && r !== p.cat) l.push(plain[count.plain++ % plain.length]);
     return l;
   });
 };
@@ -150,6 +152,29 @@ const stand = (g: G, p: Plan, s: State, W: number) => {
     for (let x = -1; x < w / 16 + 1; x++)
       curve(g, "M0 0Q8 9 16 0", x * 16 + (y % 2) * 8, -26 + y * 11, null, 1.8, "rgba(31,22,48,.32)");
   g.restore();
+  /* thick snow over the rooms of the top floor where it has not melted yet */
+  s.snow.forEach((on, c) => {
+    if (!on || s.snow[c - 1]) return;
+    let end = c;
+    while (s.snow[end + 1]) end++;
+    const l = c ? c * W : -17,
+      r = end < p.w - 1 ? (end + 1) * W : w + 17,
+      up = (x: number) => (x < w * 0.13 ? mix(-9, -40, Math.max(0, (x + 17) / (w * 0.13 + 17))) : -40),
+      top = (x: number) => (x > w * 0.87 ? up(w - x) : up(x));
+    g.beginPath();
+    g.moveTo(l, top(l));
+    for (const x of [w * 0.13, w * 0.87]) if (x > l && x < r) g.lineTo(x, top(x));
+    g.lineTo(r, top(r));
+    g.lineTo(r, -5);
+    const k = Math.max(3, Math.round((r - l) / 22));
+    for (let i = 0; i < k; i++) {
+      const x = r - ((i + 1) * (r - l)) / k;
+      g.quadraticCurveTo(x + (r - l) / k / 2, 5 + 9 * spot(i, c + 3), x, -5);
+    }
+    g.closePath();
+    done(g, "#fff", 3);
+    line(g, [l + 12, -9, r - 14, -9], "#cfe4f4", 4);
+  });
   box(g, -4, -4, w + 8, h + 13, 3);
   done(g, "#7a4b34", 3.4);
   for (let r = 0; r < p.w * p.h; r++) {
@@ -260,7 +285,7 @@ let still: HTMLCanvasElement | null = null,
   stillKey = "";
 /** The picture of everything that stands still, made again only if something has changed. */
 const standing = (p: Plan, s: State, v: View, dpr: number) => {
-  const key = [p.id, p.w, p.h, v.k, v.W, dpr, s.hole, s.window, s.live, s.drain, s.candle, s.pipe].join("|"),
+  const key = [p.id, p.w, p.h, v.k, v.W, dpr, s.hole, s.window, s.live, s.drain, s.candle, s.pipe, s.snow].join("|"),
     pad = 34;
   if (!still || key !== stillKey) {
     stillKey = key;
@@ -316,6 +341,7 @@ const SIGN: Record<Why, (g: G) => void> = {
   firebaby: (g) => baby(g),
   dogbaby: (g) => baby(g),
   catbaby: (g) => baby(g),
+  pianobaby: (g) => baby(g),
 };
 const baby = (g: G) => {
   oval(g, 0, 0, 7.5, 7);
@@ -552,6 +578,43 @@ export const house = (g: G, q: Shown, v: View, dpr: number) => {
       g.restore();
     }
   }
+  if (b.piano >= 0) {
+    const fell = seen.find((o) => o.kind === "piano"),
+      falls = fell && u < 1,
+      X = (r: number) => (r % p.w) * W + Math.min(hx - 6, W - 42 * small),
+      Y = (r: number) => Math.floor(r / p.w) * H + H - 9,
+      t = falls ? Math.min(1, u / 0.6) : 1,
+      hangs = !falls && b.hole[b.piano] && u >= 1;
+    g.save();
+    g.translate(X(b.piano), falls ? mix(Y(a.piano), Y(b.piano), t * t) : Y(b.piano) + (hangs ? 7 : 0));
+    if (falls && t < 1) g.rotate(Math.sin(t * Math.PI) * 0.2);
+    if (hangs) g.rotate(0.1 + Math.sin(time * 3) * 0.02);
+    g.scale(small, small);
+    T.grand(g, time, falls && t === 1 ? 1 - u : 0);
+    g.restore();
+    if (falls && t === 1) {
+      const k = (u - 0.6) / 0.4;
+      for (let i = 0; i < 6; i++) {
+        const x = X(b.piano) + (i - 2.5) * 17 * (0.6 + k);
+        g.save();
+        g.globalAlpha = 1 - k * 0.8;
+        T.note(g, x, Y(b.piano) - 34 - k * (26 + 22 * spot(i, 4)), 0.9, ["#ffd23f", "#f28aa0", "#59b7ee"][i % 3]);
+        g.globalAlpha = 0.7 * (1 - k);
+        oval(g, X(b.piano) + (i - 2.5) * 20 * (0.7 + k), Y(b.piano) - 4, 9 + k * 6, 6);
+        done(g, "#e6ddcf", 0);
+        g.restore();
+      }
+    }
+  }
+  /* the snow comes in as water */
+  for (const o of seen)
+    if (o.kind === "melt" && u < 1)
+      for (let i = 0; i < 16; i++) {
+        const t = u * 1.6 - i * 0.04;
+        if (t < 0 || t > 1) continue;
+        oval(g, o.room * W + W * (0.15 + 0.7 * spot(i, 8)), t * t * (H - 14), 3.2, 4.6);
+        done(g, i % 3 ? "#59b7ee" : "#fff", 1.3);
+      }
   for (const o of p.neighbour) {
     const [c, f] = at(p, o.room),
       left = c === 0,
@@ -599,6 +662,8 @@ export const house = (g: G, q: Shown, v: View, dpr: number) => {
     for (let r = 0; r < n; r++) {
       const [c, f] = at(p, r),
         x = c * W + hx;
+      if (b.piano === r && b.hole[r]) arrow(g, x - 22, (f + 1) * H + 2, false, C.gold, time);
+      if (b.snow[r] && (b.smoke[r] || b.fire[r])) arrow(g, c * W + W * 0.2, 7, false, "#fff", time);
       if (b.water[r] && b.hole[r]) arrow(g, x, (f + 1) * H + 2, false, "#59b7ee", time);
       if (b.smoke[r] && f && b.hole[r - p.w]) arrow(g, x, f * H + 6, true, "#d8d3e4", time);
       if (b.fire[r] === 3 && f && b.hole[r - p.w]) arrow(g, x, f * H + 6, true, "#ff9326", time);
@@ -631,8 +696,8 @@ export const house = (g: G, q: Shown, v: View, dpr: number) => {
   g.restore();
 };
 /** The garden around it. */
-export const garden = (g: G, w: number, h: number, ground: number, time: number) => {
-  g.fillStyle = "#9ad8f0";
+export const garden = (g: G, w: number, h: number, ground: number, time: number, winter = false) => {
+  g.fillStyle = winter ? "#b9d3e6" : "#9ad8f0";
   g.fillRect(0, 0, w, h);
   for (let i = 0; i < 4; i++) {
     const x = ((spot(i, 1) * (w + 160) + time * 4) % (w + 160)) - 80,
@@ -644,10 +709,18 @@ export const garden = (g: G, w: number, h: number, ground: number, time: number)
     ])
       (oval(g, x + a, y + b, r), done(g, "#fff", 0));
   }
-  g.fillStyle = "#6cc05c";
+  g.fillStyle = winter ? "#e3eef6" : "#6cc05c";
   g.fillRect(0, ground, w, h - ground);
-  g.fillStyle = "#7fd06e";
+  g.fillStyle = winter ? "#fff" : "#7fd06e";
   for (let i = 0; i < w / 34 + 1; i++) (oval(g, i * 34, ground + 1, 21, 7), g.fill());
+  if (winter) {
+    for (let i = 0; i < w / 12; i++) {
+      const t = (time * (0.05 + 0.04 * spot(i, 12)) + spot(i, 11)) % 1;
+      oval(g, spot(i, 10) * w + Math.sin(time * 0.7 + i) * 9, t * h, 1.6 + 1.6 * spot(i, 13));
+      done(g, "#fff", 0);
+    }
+    return;
+  }
   for (let i = 0; i < w / 30; i++) {
     const x = spot(i, 6) * w,
       y = ground + 14 + spot(i, 7) * Math.max(10, h - ground - 24);

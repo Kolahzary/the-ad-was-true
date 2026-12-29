@@ -1,4 +1,5 @@
 // Saves every house, tries what happens without each of the tools, and lets somebody play who just does something. And the houses of a year of mornings.
+import { FACES } from "../../tools/faces.mjs";
 import { mirror, pack, unpack } from "./src/code.ts";
 import { CODES, DAYS } from "./src/codes.ts";
 import { chapters, houses } from "./src/houses.ts";
@@ -44,10 +45,10 @@ const look = (h, id = h.id) => {
 };
 
 ok(
-  houses.length === 30 &&
-    new Set(houses.map((h) => h.id)).size === 30 &&
-    new Set(houses.map((h) => h.name)).size === 30,
-  "thirty houses, all different",
+  houses.length === 45 &&
+    new Set(houses.map((h) => h.id)).size === 45 &&
+    new Set(houses.map((h) => h.name)).size === 45,
+  "forty-five houses, all different",
 );
 ok(
   chapters.every((c) => c.houses.length === 5),
@@ -87,6 +88,13 @@ for (const h of DAILY)
 for (const t of [...Object.values(CAN), ...Object.values(LOST).map((l) => l[1])])
   ok(t.length <= 110, "too much text", t);
 
+/* whoever saved the first thirty houses is not told that they have changed */
+{
+  const { now, changed } = JSON.parse(await FACES("three-tools"));
+  ok(!changed.length, "houses that say Updated", changed);
+  ok(Object.keys(now).length === 45 && new Set(Object.values(now)).size === 45, "every house has a word of its own");
+}
+
 /* the short lines say everything about a house, also in a mirror */
 for (const [c] of [...CODES.flat(), ...DAYS]) {
   const p = unpack(c, "x", "");
@@ -107,6 +115,60 @@ for (const [c] of [...CODES.flat(), ...DAYS]) {
   const t = begin(p);
   use(p, t, 2, 2);
   ok(t.fire[2] === 0 && !t.smoke[2] && !t.uses[2], "a blanket makes no smoke");
+}
+/* the piano: it falls floor by floor, puts out what it lands on, and frightens whoever sleeps there */
+{
+  const p = unpack("2wlh.0000005f10e000c200.---0.", "t", "");
+  let s = begin(p);
+  ok(p.piano === 0 && s.piano === 0 && step(p, begin(p)).piano === 0, "the piano stays where there is no hole");
+  s = act(p, s, { tool: 2, room: 0, way: "hole" });
+  ok(s.piano === 2 && !s.fire[2] && !s.smoke[2], "it puts the fire out, without smoke", s.piano, s.fire);
+  ok(act(p, s, { tool: 1, room: 2, way: "cover" }).piano === 2, "a blanket over the hole holds it");
+  s = step(p, s);
+  ok(s.piano === 4, "and on through the next hole");
+  ok(step(p, s).piano === 4, "and there it stays");
+  const at = (who) =>
+    step({ ...p, ...who }, begin({ ...p, ...who, hole: [true, ...p.hole.slice(1)], fire: p.fire.map(() => 0) }));
+  ok(at({ baby: 2 }).lost?.why === "pianobaby", "the baby wakes up");
+  ok(at({ cat: 2 }).cat === 0, "the cat jumps");
+  const d = at({ dog: 2, live: ["", "", "", "on", "", ""] });
+  ok(d.dog === 3 && !d.live[3], "the dog runs next door and pulls out the plug");
+  ok(!at({ live: ["", "", "on", "", "", ""] }).live[2], "what is plugged in there is flat");
+}
+/* the snow: smoke that leaves through the roof, or a fire below it, brings in one lot of water, once */
+{
+  const p = { ...unpack("2wlh.0000000000000000c0.---.", "t", ""), snow: [true, true, false, false, false, false] },
+    from = (o) => ({ ...begin(p), ...o });
+  let s = step(p, from({ smoke: [true, false, false, false, false, false] }));
+  ok(s.water[0] === 1 && !s.snow[0] && s.snow[1] && !s.smoke[0], "smoke melts it", s.water, s.snow);
+  s = step(p, { ...s, smoke: [true, false, false, false, false, false] });
+  ok(s.water[0] === 1, "only once");
+  ok(step(p, from({ smoke: [false, false, true, false, false, false] })).snow[0], "smoke further down does nothing");
+  s = step(p, from({ fire: [1, 0, 0, 0, 0, 0] }));
+  ok(!s.fire[0] && s.smoke[0] && !s.snow[0], "a small fire under the roof puts itself out");
+  ok(
+    unpack(pack({ ...p, piano: 3 }), "t", "").snow[1] && unpack(pack({ ...p, piano: 3 }), "t", "").piano === 3,
+    "both are in the short line",
+  );
+}
+/* in the new streets the piano and the snow are not only there to be looked at */
+for (const h of houses.slice(30)) {
+  const p = h.plan,
+    without = (o) => solve({ ...p, ...o }, undefined, h.least, 200000);
+  for (const [on, o, what] of [
+    [p.piano >= 0, { piano: -1 }, "piano"],
+    [p.snow.includes(true), { snow: p.snow.map(() => false) }, "snow"],
+  ]) {
+    if (!on) continue;
+    const a = without(o);
+    ok(
+      !a || a.way.length !== h.least || a.ways !== solve(p, undefined, h.least, 200000).ways,
+      h.id,
+      "the",
+      what,
+      "makes no difference",
+    );
+  }
 }
 /* whatever somebody does: the numbers stay sensible, and the same hand always does the same */
 const r = random(5);
@@ -132,7 +194,7 @@ for (const h of houses)
 const first = Math.floor(Date.UTC(2026, 11, 28) / 864e5);
 for (let d = first; d < first + 365; d++) look(todayOf(d), `day ${d}`);
 console.log(
-  `30 houses with ${houses.map((h) => h.least).join(" ")} hands, by chance at most ${Math.max(...chance)}; ${DAYS.length} houses for the mornings, and each in a mirror`,
+  `45 houses with ${houses.map((h) => h.least).join(" ")} hands, by chance at most ${Math.max(...chance)}; ${DAYS.length} houses for the mornings, and each in a mirror`,
 );
 if (bad) {
   console.error(`${bad} problems`);

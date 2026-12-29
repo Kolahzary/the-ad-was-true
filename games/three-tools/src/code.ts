@@ -2,7 +2,7 @@
 import type { Plan, Tool } from "./rules.ts";
 const LETTER: Record<string, Tool> = { b: "bucket", w: "wrench", l: "blanket", h: "hammer", p: "pliers", d: "bone" };
 /** One letter for a room: every two things that can be there together have a bit each. */
-const BITS = ["hole", "leak", "pipe", "drain", "candle", "smoke", "window"] as const;
+const BITS = ["hole", "leak", "pipe", "drain", "candle", "smoke", "window", "snow"] as const;
 export const pack = (p: Plan) => {
   const n = p.w * p.h,
     room = (r: number) => {
@@ -18,7 +18,7 @@ export const pack = (p: Plan) => {
       })
       .join("")}`,
     Array.from({ length: n }, (_, r) => room(r)).join(""),
-    [p.baby, p.dog, p.cat].map((r) => (r < 0 ? "-" : r.toString(36))).join(""),
+    [p.baby, p.dog, p.cat, ...(p.piano < 0 ? [] : [p.piano])].map((r) => (r < 0 ? "-" : r.toString(36))).join(""),
     p.neighbour.map((v) => v.room.toString(36) + v.at).join(""),
   ].join(".");
 };
@@ -41,12 +41,14 @@ export const unpack = (code: string, id: string, name: string): Plan => {
     candle: bit("candle"),
     smoke: bit("smoke"),
     window: bit("window"),
+    snow: bit("snow"),
     live: v.map((x) => (["", "on", "hot"] as const)[x % 3]),
     fire: f.map((x) => (x < 5 ? x : 0)),
     water: f.map((x) => (x > 4 ? x - 4 : 0)),
     baby: whom[0],
     dog: whom[1],
     cat: whom[2],
+    piano: whom[3] ?? -1,
     neighbour: Array.from({ length: nb.length / 2 }, (_, i) => ({ room: parseInt(nb[i * 2], 36), at: +nb[i * 2 + 1] })),
     tools: [...a.slice(1)].map((c) => ({
       kind: LETTER[c.toLowerCase()],
@@ -65,6 +67,7 @@ export const mirror = (p: Plan): Plan => {
     baby: m(p.baby),
     dog: m(p.dog),
     cat: m(p.cat),
+    piano: m(p.piano),
     neighbour: p.neighbour.map((v) => ({ ...v, room: m(v.room) })),
   };
 };
