@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { levels, chapters } from "./src/scenes.ts";
 import { begin, goal, perform, starsFor } from "./src/play.ts";
-import { AGAIN, react, REACTIONS } from "./src/reactions.ts";
+import { AGAIN, never, react, REACTIONS } from "./src/reactions.ts";
 import { fits, makes, THINGS } from "./src/things.ts";
 import { LOOKS } from "./src/art.ts";
 const DT = 1 / 30;
@@ -188,6 +188,19 @@ for (const [w, { sort, say }] of Object.entries(REACTIONS)) {
 assert.equal(new Set(Object.values(REACTIONS).map((r) => r.say)).size, Object.keys(REACTIONS).length, "a line twice");
 for (const w of "TONE SIGN PILE BEG DIE DAD REAL FAR PAIN PINT PIT RENT TIP TIRE KISS SAD TRIP HEAT".split(" "))
   assert(REACTIONS[w], `he has never heard of ${w}`);
+/* words that don't exist: ten in a row, and every one gets an answer */
+{
+  const odd = ["SEK", "ADL", "SYK", "KES", "EKS", "YEK", "KYS", "UPQ", "QUA", "IQ"],
+    lines = odd.map(never);
+  for (const [i, w] of odd.entries()) {
+    assert(lines[i]?.includes(`“${w}”`), `${w}: no answer`);
+    assert(!/^A “[AEIOU]|^An “[^AEIOU]/.test(lines[i]), lines[i]);
+    assert(
+      !i || lines[i].replace(w, "") !== lines[i - 1].replace(odd[i - 1], ""),
+      `${w}: the same answer twice in a row`,
+    );
+  }
+}
 /* the stars were collected with these counts */
 assert.deepEqual(
   levels.map((s) => makes(s.letters).length),

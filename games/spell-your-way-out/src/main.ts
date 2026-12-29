@@ -18,7 +18,7 @@ import * as A from "./art";
 import { cast, icon } from "./figures";
 import { water } from "./places";
 import { begin, goal, perform, starsFor } from "./play";
-import { react, REACTIONS } from "./reactions";
+import { never, react, REACTIONS } from "./reactions";
 import { chapters, levels } from "./scenes";
 import type { Scene } from "./scenes";
 import { mood, play, pluck, wake } from "./sound";
@@ -271,12 +271,11 @@ const spell = (w: string) => {
     return;
   }
   /* no such word */
-  const [q, x] = [w, S.hero.pose];
+  const x = S.hero.pose;
   play("nope");
   S.hero.pose = "shrug";
   S.hero.mood = "sly";
-  const lines = [`“${q}”? Never heard of it.`, `“${q}”. He looks it up. Nothing.`, `A “${q}”? What would that be?`];
-  say(lines[(tries + q.length) % 3], 2.4);
+  say(never(w), 2.4);
   film = (function* (): Script {
     let t = 0;
     while (t < 0.7) t += yield;

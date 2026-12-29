@@ -559,6 +559,12 @@ for (const [sort, rows] of Object.entries(WORDS))
     REACTIONS[word] = { sort: sort as Sort, move, say: say.join(" ") };
   }
 
+const NEVER = ["“Q”? Never heard of it.", "“Q”. He looks it up. Nothing.", "A “Q”? What would that be?"];
+let nevers = 0;
+/** What he says to a word that doesn't exist: always something, and never the same twice in a row. */
+export const never = (word: string) =>
+  NEVER[nevers++ % NEVER.length].replace(/^A(?= )/, /^[AEIOU]/.test(word) ? "An" : "A").replace("Q", () => word);
+
 /** He reacts to a word. `times` is how often this word has been spelled here before. Nothing on the stage is different afterwards. */
 export function* react(S: Stage, word: string, times = 0): Script {
   const { sort, move, say } = REACTIONS[word],
