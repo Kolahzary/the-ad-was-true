@@ -270,16 +270,17 @@ const settled = () => {
           : "Which row next?",
     );
 };
-const back = () => {
+const plates = (n: number) => (n === 1 ? "One plate" : `${n} plates`);
+const back = (n = 1) => {
   if ((mode !== "play" && mode !== "over") || !past.length) return;
   pending = null;
   /* a tap on Back while the belt turns takes that plate back as well */
-  set(past.pop()!);
+  set(past.splice(-n)[0]);
   wentBack = true;
   mode = "play";
   only("hud", "panel");
   play("back");
-  say("One plate back.");
+  say(n > 1 ? `${plates(n)} back. From here it can still work out.` : "One plate back.");
   buttons();
 };
 const card = (html: string, low = false) => {
@@ -314,11 +315,14 @@ const lost = () => {
   play("lost");
   wait = 0.9;
   pending = () => {
+    const n = R.wrongFor(e, past),
+      /* with the very first plate: then a new start is the same, and nothing was taken back */
+      all = n === past.length;
     card(
-      `<h2>${empty ? "The kitchen is empty" : "The belt is full"}</h2><p>${empty ? `No plate is left to send, and ${waiting()}.` : "Every tray is taken, and nobody wants what is on them. Now it goes round and round."}</p><button class="go" id="bk">One plate back</button><div class="two"><button id="ag">Start again</button><button id="lv">The weeks</button></div>`,
+      `<h2>${empty ? "The kitchen is empty" : "The belt is full"}</h2><p>${empty ? `No plate is left to send, and ${waiting()}.` : "Every tray is taken, and nobody wants what is on them. Now it goes round and round."}</p>${n > 1 ? `<p>${all ? "It could no longer work out after the very first plate." : `${plates(n)} ago it could still work out.`}</p>` : ""}<button class="go" id="${all ? "ag" : "bk"}">${all ? "Start again" : `${plates(n)} back`}</button><div class="two">${all ? "" : `<button id="ag">Start again</button>`}<button id="lv">The weeks</button></div>`,
       true,
     );
-    $("bk").onclick = back;
+    if (!all) $("bk").onclick = () => back(n);
     $("ag").onclick = () => start(night.id);
     $("lv").onclick = menu;
   };
@@ -361,7 +365,10 @@ const hint = () => {
   if (mode !== "play" || moving()) return;
   const w = R.wayFrom(e, s);
   if (!w) {
-    say("It can't work out from here. Take a plate or two back.");
+    const n = R.wrongFor(e, past);
+    say(
+      `It can't work out from here. Take ${n === 1 ? "one plate" : n === past.length ? `all ${n} plates` : `${n} plates`} back.`,
+    );
     play("no");
     return;
   }

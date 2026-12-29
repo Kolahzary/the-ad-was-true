@@ -173,10 +173,9 @@ const key = (e: Evening, s: State) => {
   }
   return k;
 };
-/** A way to the end from here, or null when there is none. */
-export const wayFrom = (e: Evening, from: State): number[] | null => {
-  const dead = new Set<string>(),
-    way: number[] = [],
+/** A way to the end from here, or null when there is none. dead: what is known already to lead nowhere. */
+export const wayFrom = (e: Evening, from: State, dead = new Set<string>()): number[] | null => {
+  const way: number[] = [],
     go = (s: State): boolean => {
       if (won(e, s)) return true;
       const k = key(e, s);
@@ -194,6 +193,12 @@ export const wayFrom = (e: Evening, from: State): number[] | null => {
       return false;
     };
   return go(from) ? way : null;
+};
+/** How many plates have to be taken back until it can work out again. past: all states before this one, the oldest first. */
+export const wrongFor = (e: Evening, past: State[]): number => {
+  const dead = new Set<string>();
+  for (let n = 1; n < past.length; n++) if (wayFrom(e, past[past.length - n], dead)) return n;
+  return past.length;
 };
 export interface Found {
   way: number[];

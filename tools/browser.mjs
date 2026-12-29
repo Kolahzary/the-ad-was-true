@@ -699,6 +699,45 @@ const changedLevel = async (page, check, look) => {
   check((await both()) === "0,1,0", "the next time the badges are", await both());
 };
 
+/** The sushi belt: after a loss, one tap leads back to where it can still work out, and the bulb says how many plates that is. */
+const stepsBack = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-sushi-belt/index.html`);
+  await page.click("#skip");
+  /* rows until the belt is full, as somebody taps who doesn't think ahead */
+  const tap = (row) =>
+      page.evaluate((r) => {
+        belt.tap(r - 1);
+        for (let i = 0; belt.busy && i < 200; i++) belt.tick(0.2, false);
+      }, row),
+    lose = async (id, rows) => {
+      await page.evaluate((i) => belt.start(i), id);
+      for (const r of rows) await tap(r);
+    },
+    works = () => page.evaluate(() => !!belt.way()),
+    said = () => page.locator("#say").textContent();
+  for (const [id, rows, n] of [
+    ["i3", [3, 4, 1, 2, 1, 3, 1, 2, 4, 2, 3], "all"],
+    ["i3", [1, 1, 2, 3, 2, 2, 3, 3, 1, 4, 4], 4],
+  ]) {
+    await lose(id, rows.slice(0, -1));
+    check(!(await works()), id, "can still work out before the last plate");
+    await page.click("#hint");
+    const want = n === "all" ? `all ${rows.length - 1} plates` : `${n - 1} plates`;
+    check((await said()).includes(`Take ${want} back`), "the bulb says", await said(), "and not", want);
+    await tap(rows.at(-1));
+    await page.waitForSelector("#card .go:visible");
+    await look(`lost ${n}`);
+    const text = await page.locator("#card .go").textContent();
+    check(text === (n === "all" ? "Start again" : `${n} plates back`), "the card offers", text);
+    await page.click("#card .go");
+    check(await works(), "one tap on the card, and it still can't work out");
+    check(
+      (await page.evaluate(() => belt.s.gone.reduce((a, b) => a + b, 0))) === (n === "all" ? 0 : rows.length - n),
+      "went back too far, or not far enough",
+    );
+  }
+};
+
 /** The gears at the gate: gears dragged from the box onto the board, named as in its levels. */
 const lay = async (page, key) => {
   for (const q of await page.evaluate((k) => gears.spots(k), key)) {
@@ -901,6 +940,7 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin"))
     jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
   if (games.includes("gears-at-the-gate")) jobs.push({ run: (b) => visit(b, "in the fight", size, false, inTheFight) });
+  if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (games.includes("number-tower") && size === SIZES[0])

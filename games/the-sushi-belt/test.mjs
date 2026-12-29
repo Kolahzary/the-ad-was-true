@@ -3,7 +3,21 @@ import { pack, swap, unpack } from "./src/code.ts";
 import { CODES, DAYS } from "./src/codes.ts";
 import { nights, todayOf } from "./src/evenings.ts";
 import { luck } from "./src/make.ts";
-import { begin, full, isFish, isRed, lost, put, ROUND, sits, solve, total, wayFrom, won } from "./src/rules.ts";
+import {
+  begin,
+  full,
+  isFish,
+  isRed,
+  lost,
+  put,
+  ROUND,
+  sits,
+  solve,
+  total,
+  wayFrom,
+  won,
+  wrongFor,
+} from "./src/rules.ts";
 import { DAILY } from "./src/weeks.ts";
 
 let bad = 0;
@@ -205,6 +219,27 @@ for (const n of nights)
       s = q;
     }
   }
+/* after a loss: so many plates back, and it works out again. One less, and it doesn't */
+for (const n of nights) {
+  const e = n.e;
+  let many = 0;
+  for (let g = 0; g < 12; g++) {
+    const past = [];
+    let s = begin(e);
+    while (!won(e, s) && !lost(e, s)) {
+      const q = put(e, s, Math.floor(r() * e.rows.length));
+      if (!q) continue;
+      past.push(s);
+      s = q;
+    }
+    if (won(e, s)) continue;
+    const k = wrongFor(e, past);
+    many += k > 1;
+    ok(k >= 1 && wayFrom(e, past[past.length - k]), n.id, k, "plates back, and it still can't work out");
+    ok(k === 1 || !wayFrom(e, past[past.length - k + 1]), n.id, "fewer plates than", k, "are enough");
+  }
+  if (nights.indexOf(n) >= 30) ok(many, n.id, "one plate back is always enough");
+}
 /* the short lines say everything, and the mornings of a year and a half */
 for (const c of [...CODES.flat(), ...DAYS]) ok(pack(unpack(c)) === c, c, "the short line is not the same evening");
 ok(new Set([...CODES.flat(), ...DAYS]).size === 45 + DAYS.length, "the same evening twice");
