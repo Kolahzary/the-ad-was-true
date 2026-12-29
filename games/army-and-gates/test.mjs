@@ -7,9 +7,11 @@ process.chdir(import.meta.dirname);
 const PLAYERS = ["poor", "casual", "good"],
   LEVELS = 14,
   /* far out, where the levels go on for ever */
-  FAR = [15, 18, 22, 26, 28, 33, 36, 40, 45, 50, 55, 60],
+  FAR = [15, 18, 22, 25, 26, 28, 33, 36, 40, 45, 50, 55, 60],
   /* past the measured ones: these three were walls once */
   BEYOND = [62, 65, 72],
+  /* here one still chooses perks, and crowds already grow with the squad */
+  choiceOf = (perk) => (perk === "nade" ? [14, 17, 20, 23, 26, 27] : [16, 20, 27]),
   STILL = { left: () => -2.7, middle: () => 0, right: () => 2.7, "left and right": (t) => 2.5 * Math.sin(t * 0.8) },
   [what, count = "40", only] = process.argv.slice(2);
 
@@ -31,13 +33,13 @@ Object.assign(globalThis, { window: globalThis, army });
 await import("./bot.js");
 
 /* every level with the perks a player would have by then: the same players every time */
-const player = (lv, i) => {
+const player = (lv, i, without) => {
   let q = lv * 100003 + i * 7 + 13;
   const rnd = () => (q = (q * 48271) % 2147483647) / 2147483647,
     perks = {};
   for (let k = 0; k < 5; k++) rnd();
   for (let j = 1; j < lv; j++) {
-    const open = army.PERKS.filter((p) => (perks[p.id] || 0) < p.max),
+    const open = army.PERKS.filter((p) => p.id !== without && (perks[p.id] || 0) < p.max),
       p = open[(rnd() * open.length) | 0];
     if (p) perks[p.id] = (perks[p.id] || 0) + 1;
   }
@@ -72,7 +74,22 @@ const rate = (lv, kind, n) => {
   }
   return { share: wins / n, guns };
 };
-if (only) {
+/* the same squads without a perk, and with all of it for nothing: [won, middle of the survivors] of each */
+const gift = (lv, { id, max }, n) =>
+  [0, max].map((g) => {
+    const left = [];
+    for (let i = 0; i < n; i++) {
+      const { perks, luck } = player(lv, i, id),
+        r = BOT("good", lv, { ...perks, [id]: g }, luck);
+      if (r.over === "win") left.push(r.n);
+    }
+    return [left.length, left.sort((a, b) => a - b)[left.length >> 1] ?? 1];
+  });
+if (what === "perk") {
+  const perk = PERKS.find((p) => p.id === only);
+  process.send(choiceOf(only).map((lv) => gift(lv, perk, +count)));
+  process.disconnect();
+} else if (only) {
   process.send([
     +only,
     PLAYERS.map((k) => rate(+only, k, +count)),
@@ -83,14 +100,18 @@ if (only) {
   const levels = Array.from({ length: LEVELS }, (_, i) => i + 1),
     rows = {},
     still = {},
-    left = [...BEYOND, ...FAR, ...levels].reverse(),
+    gifts = {},
+    left = [...BEYOND, ...FAR, ...levels, ...(what === "table" ? [] : PERKS.map((p) => p.id))].reverse(),
+    gifted = (job) => typeof job === "string",
     n = (lv) => (what === "table" ? count : lv > LEVELS ? "16" : "40");
   await Promise.all(
     Array.from({ length: 4 }, async () => {
       for (let lv; (lv = left.shift());)
         await new Promise((done, fail) =>
-          fork("test.mjs", ["one", n(lv), String(lv)])
-            .on("message", ([l, r, blind]) => {
+          fork("test.mjs", gifted(lv) ? ["perk", "8", lv] : ["one", n(lv), String(lv)])
+            .on("message", (m) => {
+              if (gifted(lv)) return (gifts[lv] = m);
+              const [l, r, blind] = m;
               rows[l] = r;
               still[l] = blind;
             })
@@ -255,6 +276,15 @@ if (only) {
         rows[lv][2].share >= 0.75,
         `level ${lv} is no wall: a good player wins ${Math.round(rows[lv][2].share * 100)}%`,
       );
+    /* a perk is a reward, so nobody may be worse off with it */
+    for (const { id, name, max } of PERKS) {
+      const [without, all] = [0, 1].map((k) => gifts[id].reduce((s, g) => s + g[k][0], 0)),
+        more = Math.exp(gifts[id].reduce((s, [a, b]) => s + Math.log(b[1] / a[1]), 0) / gifts[id].length);
+      check(
+        all >= without - 1 && more > (id === "nade" ? 1 : 0.85),
+        `${name}: ${max} of them for nothing win ${all} instead of ${without} of ${8 * gifts[id].length}, survivors x${more.toFixed(2)}`,
+      );
+    }
     const far = [0, 2].map((i) => FAR.reduce((s, lv) => s + rows[lv][i].share, 0) / FAR.length);
     check(far[0] < far[1] - 0.15, `far out a poor player wins ${far[0].toFixed(2)}, a good one ${far[1].toFixed(2)}`);
     console.log("army-and-gates:", bad ? "FAILED" : "the guns and levels are right");

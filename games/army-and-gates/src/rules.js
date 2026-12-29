@@ -23,7 +23,8 @@ const TUNE = {
   late: 0.7,
   far: 1.45,
   ray: 2,
-  bang: 0.6,
+  bang: 0.2,
+  bangs: 0.6,
 };
 /* G.w is how good the gun is, 0 to 4, and WEAPON what the levels expect from it. From 3 on the player has picked a kind
    (G.kind, 3 minigun or 4 laser), and 4 is the same kind with a star.
@@ -89,13 +90,15 @@ const startW = (lv) => Math.min(2, ((lv - 1) / 4) | 0);
 const EASE = { 1: 0.6, 5: 0.95, 6: 0.85, 7: 0.75, 8: 0.85, 9: 0.72, 10: 0.95 };
 // prettier-ignore
 [
-  0.85, 0.74, 1, 0.7, 1, 1.4, 0.78, 2, 1.7, 2.8,
-  0.7, 1.08, 0.77, 1, 1.15, 4.5, 1, 3.8, 1.4, 2.8,
+  1.08, 0.77, 1.25, 0.84, 1.26, 1.61, 1.22, 2.2, 1.87, 2.94,
+  1.1, 1.73, 1.28, 1.55, 2, 4.8, 1.62, 3.8, 1.4, 2.8,
   1.22, 1.3, 1.08, 1.28, 2.3, 1.4, 1, 0.85, 1, 0.78,
   1.36, 1.2, 1.7, 1.7, 2.8, 1.12, 0.85, 1.12, 2.8, 1.2,
   1.7, 1, 1, 0.84, 1.26, 1.2, 1.2, 0.85, 0.92, 1.6,
 ].forEach((v, i) => (EASE[i + 11] = v));
-const lvSeed = (lv) => lv * 7919 + 13;
+/* the first bridge of level 25 was either far too easy or a wall, whatever its strength */
+const OTHER = { 25: 5 };
+const lvSeed = (lv) => lv * 7919 + 13 + (OTHER[lv] || 0) * 1000003;
 /* Build a level around "par": the squad a sensible player would have at each point. */
 const makeLevel = (lv) => {
   seed = lvSeed(lv);
@@ -321,12 +324,19 @@ const spawnHorde = (h, y) => {
 };
 /* Up to level 10 a level is what it is. After that perks and gates multiply each other, and nothing planned is a match for
    it, so from there a crowd, and a gate that wants to be shot, is as tough for the squad as it was planned to be for the
-   expected one. Never weaker than planned. Laser and grenades hit many at once, and that counts too. */
+   expected one. Never weaker than planned. Laser and grenades hit many at once, and that counts too. For grenades only a
+   little, or whoever takes them is worse off than without. From level 28 on everybody has every perk, so there it is no choice
+   any more and only says how tough those levels are. */
 const fire = () => G.n * DPS * power(0.6) * (1 + 0.25 * P("sharp")),
   asMuch = (have, plan) => (G.lv > 10 ? Math.max(1, have / plan) : 1),
   grown = (h, row) => ({
     ...h,
-    hp: h.hp * asMuch(fire() * (gunNow() == 4 ? TUNE.ray : 1) * (1 + TUNE.bang * P("nade")), row.fire),
+    hp:
+      h.hp *
+      asMuch(
+        fire() * (gunNow() == 4 ? TUNE.ray : 1) * (1 + (G.lv > 27 ? TUNE.bangs : TUNE.bang) * P("nade")),
+        row.fire,
+      ),
     pow: Math.round((h.pow * asMuch(G.n, row.men)) / (G.lv > 10 ? 1 - 0.2 * P("medic") : 1)),
   });
 /* a missed gun is not lost for good: a smaller crate with one stands behind the next row, sized to the squad that has to open it */
