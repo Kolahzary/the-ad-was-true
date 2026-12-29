@@ -19,7 +19,7 @@ export const SPEED = [1, 4.3, 4.2, 4.05, 3.9, 3.8, 3.7];
 export const NEED = [0, 6, 12, 22, 36, 60, 999];
 const WORTH = [1, 2, 4, 7, 12, 20, 30];
 export const HEARTS = 3;
-export type Kind = "bug" | "fish" | "spike" | "hunter" | "shark" | "jelly" | "urchin";
+export type Kind = "bug" | "fish" | "spike" | "hunter" | "shark" | "jelly" | "urchin" | "turtle";
 export interface Fish {
   kind: Kind;
   size: number;
@@ -68,6 +68,8 @@ export interface Sea {
   tight: boolean;
   /** How often somebody has bitten you. */
   bites: number;
+  /** The turtle you are under. */
+  under: Fish | null;
 }
 export type Note = {
   t: "eat" | "grow" | "bite" | "sting" | "pearl" | "seen" | "wake" | "won" | "lost" | "net" | "tired" | "tight";
@@ -109,6 +111,7 @@ export const begin = (plan: Plan, seed = 7, hearts = HEARTS): Sea => {
     over: "",
     tight: false,
     bites: 0,
+    under: null,
   };
   const at = (c: string): [number, number] | null => {
     for (let j = 0; j < s.h; j++) {
@@ -151,7 +154,9 @@ export const begin = (plan: Plan, seed = 7, hearts = HEARTS): Sea => {
       else if (c === "j") add("jelly", 9, x, y);
       else if (c === "x") add("urchin", 9, x, y);
       else if (c === "Z") add("shark", 6, x, y, { mood: "sleep" });
-      else if (c >= "A" && c <= "D") {
+      else if (c === "T" || c === "U") {
+        add("turtle", 9, x, y, { ends: [[x, y], at(c.toLowerCase()) ?? [x, y]], leg: 1, wait: 1 });
+      } else if (c >= "A" && c <= "D") {
         const to = at(c.toLowerCase());
         /* somebody as wide as two tiles stands on the line between them */
         add("hunter", plan.hunters[c], x, y, { boss: c === "A", ends: [[x, y], to ?? [x, y]], leg: 1 });
@@ -317,6 +322,8 @@ export const netAt = (s: Sea, n: [number, number, number, number, number]) => {
   return n[0] + (n[1] - n[0]) * (k * k * (3 - 2 * k));
 };
 const SEE = 5.6;
+/** So close to her middle you are under the turtle. */
+export const SHELL = 1.05;
 /** One step of time. dx, dy: where the finger pulls, not longer than 1. */
 export const step = (s: Sea, dx: number, dy: number, dt: number, note: (n: Note) => void = () => {}) => {
   if (s.over) return;
@@ -330,14 +337,21 @@ export const step = (s: Sea, dx: number, dy: number, dt: number, note: (n: Note)
   let cx = 0,
     cy = 0;
   const c = FLOW[cell(s, s.x, s.y)];
-  if (c) {
+  const lift = s.size <= 3 ? s.fish.find((f) => f.kind === "turtle" && Math.hypot(f.x - s.x, f.y - s.y) < SHELL) : null;
+  s.under = lift ?? null;
+  if (lift) {
+    /* she takes you along, also against the stream, and whoever rests ends up in the middle */
+    const k = want > 0.08 ? 0 : 1.6;
+    cx = lift.vx + (lift.x - s.x) * k;
+    cy = lift.vy + (lift.y - s.y) * k;
+  } else if (c) {
     const k = s.size <= 2 ? 5.2 : s.size === 3 ? 3 : 1.4;
     cx = c[0] * k;
     cy = c[1] * k;
   }
   [s.x, s.y] = swim(s, s.x, s.y, s.x + (s.vx + cx) * dt, s.y + (s.vy + cy) * dt, r);
   if (want > 0.08) s.a = turn(s.a, Math.atan2(dy, dx), dt * 12);
-  s.hidden = cell(s, s.x, s.y) === "k" && s.size <= 3;
+  s.hidden = (cell(s, s.x, s.y) === "k" && s.size <= 3) || !!lift;
   s.noise = Math.hypot(s.vx, s.vy) / top;
   const hurt = (f: Fish | null, t: "bite" | "sting" | "net") => {
     if (s.safe > 0) return;
@@ -367,6 +381,7 @@ export const step = (s: Sea, dx: number, dy: number, dt: number, note: (n: Note)
     }
     live(s, f, dt, note);
     if (s.over) return;
+    if (f.kind === "turtle") continue;
     /* who touches whom */
     const d = Math.hypot(f.x - s.x, f.y - s.y),
       q = f.kind === "bug" ? 0.35 : f.kind === "jelly" ? 0.5 : f.kind === "urchin" ? 0.45 : R[f.size];
@@ -391,7 +406,13 @@ export const step = (s: Sea, dx: number, dy: number, dt: number, note: (n: Note)
         note({ t: "won", x: f.x, y: f.y, n: 0, who: f });
         return;
       }
-    } else if ((f.kind === "hunter" || f.kind === "shark") && f.size > s.size && f.mood !== "bleh" && d < q + r * 0.5)
+    } else if (
+      (f.kind === "hunter" || f.kind === "shark") &&
+      f.size > s.size &&
+      f.mood !== "bleh" &&
+      !s.under &&
+      d < q + r * 0.5
+    )
       hurt(f, "bite");
     else if ((f.kind === "jelly" || f.kind === "urchin") && d < q + r * 0.7) hurt(f, "sting");
     else if (f.kind === "spike" && d < q + r * 0.6 && Math.cos(Math.atan2(s.y - f.y, s.x - f.x) - f.a) > 0.1)
@@ -423,6 +444,8 @@ const room = (s: Sea) => {
     d = flow(s, f.ends[0][0], f.ends[0][1], r);
   return Math.hypot(x - s.x, y - s.y) < 0.45 && !sticks(s, x, y, r) && !!down(s, d, x, y);
 };
+/** The turtle fits through a gap of two tiles. */
+const WIDE = 0.85;
 const go = (s: Sea, f: Fish, x: number, y: number, v: number, dt: number, quick = 5) => {
   const a = Math.atan2(y - f.y, x - f.x),
     d = Math.hypot(y - f.y, x - f.x),
@@ -436,7 +459,7 @@ const go = (s: Sea, f: Fish, x: number, y: number, v: number, dt: number, quick 
     f.y,
     f.x + f.vx * dt,
     f.y + f.vy * dt,
-    f.kind === "bug" ? 0.2 : Math.max(0.2, R[f.size] - 0.03),
+    f.kind === "bug" ? 0.2 : f.kind === "turtle" ? WIDE : Math.max(0.2, R[f.size] - 0.03),
   );
   f.x = u;
   f.y = w;
@@ -449,6 +472,15 @@ const live = (s: Sea, f: Fish, dt: number, note: (n: Note) => void) => {
   if (f.kind === "bug") {
     f.x = f.hx + Math.sin(s.time * 0.9 + f.n) * 0.22;
     f.y = f.hy + Math.cos(s.time * 0.7 + f.n * 2) * 0.22;
+    return;
+  }
+  if (f.kind === "turtle") {
+    /* from one end to the other, with a rest at both */
+    const e = f.ends[f.leg];
+    if (f.wait <= 0 && Math.hypot(e[0] - f.x, e[1] - f.y) < 0.4) ((f.leg = 1 - f.leg), (f.wait = 1.8));
+    if ((f.wait -= dt) > 0) return void go(s, f, f.x, f.y, 0, dt, 3);
+    const to = down(s, flow(s, f.ends[f.leg][0], f.ends[f.leg][1], WIDE), f.x, f.y);
+    if (to) go(s, f, to[0], to[1], 1.7, dt, 3);
     return;
   }
   if (f.kind === "jelly") {

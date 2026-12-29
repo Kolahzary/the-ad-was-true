@@ -231,6 +231,54 @@ export const pearl = (g: G, r: number, t: number) => {
   curve(g, "M0 -8Q1 -1 8 0Q1 1 0 8Q-1 1 -8 0Q-1 -1 0 -8Z", 9, -8, "#fff", 0);
   g.globalAlpha = 1;
 };
+/** An old turtle from above, looking to the right, 50 for a tile. */
+export const turtle = (g: G, t: number, swim: number) => {
+  const skin = "#a9cf6a",
+    k = Math.sin(t * 2.6) * 0.42 * swim;
+  for (const q of [-1, 1]) {
+    g.save();
+    g.scale(1, q);
+    g.save();
+    g.translate(30, 34);
+    g.rotate(0.5 + k);
+    curve(g, "M-14 -8Q2 28 -20 52Q-34 56 -36 44Q-40 16 -34 -4Z", 0, 0, skin, 4);
+    g.restore();
+    g.save();
+    g.translate(-46, 28);
+    g.rotate(0.35 - k * 0.7);
+    curve(g, "M12 -8Q8 16 -14 24Q-26 22 -22 12Q-16 -4 -4 -12Z", 0, 0, skin, 4);
+    g.restore();
+    g.restore();
+  }
+  curve(g, "M-58 -7Q-74 -3 -80 0Q-74 3 -58 7Z", 0, 0, skin, 4);
+  curve(g, "M50 -15Q74 -24 90 -14Q100 0 90 14Q74 24 50 15Z", 0, 0, skin, 4);
+  /* her glasses */
+  line(g, [82, -8, 82, 8], C.ink, 3);
+  for (const y of [-11, 11]) {
+    oval(g, 82, y, 8.5);
+    done(g, "#fff", 3.4);
+    oval(g, 85, y, 4);
+    done(g, C.ink, 0);
+  }
+  oval(g, 0, 0, 64, 51);
+  done(g, "#c98a4a", 4.5);
+  oval(g, 0, 0, 53, 41);
+  done(g, "#8f5f3a", 0);
+  /* the plates of the shell */
+  for (const [x, y, w, h] of [
+    [0, 0, 17, 14],
+    [33, 0, 12, 12],
+    [-33, 0, 12, 12],
+    [17, -25, 14, 9],
+    [-17, -25, 14, 9],
+    [17, 25, 14, 9],
+    [-17, 25, 14, 9],
+  ]) {
+    poly(g, [x - w, y, x - w * 0.5, y - h, x + w * 0.5, y - h, x + w, y, x + w * 0.5, y + h, x - w * 0.5, y + h]);
+    done(g, "#e0b06a", 0);
+  }
+  curve(g, "M-40 -30Q-10 -46 26 -40", 0, 0, null, 5, "rgba(255,255,255,.45)");
+};
 
 /* ---------- the place ---------- */
 /** What doesn't move, drawn once: u pixels for every tile. */
@@ -517,7 +565,7 @@ export const sea = (g: G, o: Shot) => {
     pearl(g, 9, t);
     g.restore();
   }
-  const l = s.fish.filter((f) => f.mood !== "gone" && near(f)).sort((a, b) => b.size - a.size);
+  const l = s.fish.filter((f) => f.mood !== "gone" && f.kind !== "turtle" && near(f)).sort((a, b) => b.size - a.size);
   for (const f of l) {
     g.save();
     g.translate(f.x * u, f.y * u);
@@ -640,6 +688,23 @@ export const sea = (g: G, o: Shot) => {
       g.globalAlpha = 1;
     }
   }
+  for (const f of s.fish)
+    if (f.kind === "turtle" && near(f)) {
+      g.save();
+      g.translate(f.x * u, f.y * u);
+      if (s.size <= 3) {
+        /* room for you under there */
+        oval(g, 0, 0, u * 1.75);
+        g.fillStyle = "rgba(190,255,170,.2)";
+        g.fill();
+      }
+      g.rotate(f.a);
+      g.scale(u / 50, u / 50);
+      if (s.under === f) g.globalAlpha = 0.5;
+      turtle(g, t, Math.min(1, 0.25 + Math.hypot(f.vx, f.vy)));
+      g.restore();
+      g.globalAlpha = 1;
+    }
   kelp(g, s, u, t, near);
   for (const n of o.nets) net(g, n.x, n.top, n.foot, u, t, s.size > 2);
   g.restore();

@@ -4,6 +4,25 @@ import { daily } from "./src/daily.ts";
 import { DAYS } from "./src/days.ts";
 import { CHAPTERS } from "./src/seas.ts";
 import * as S from "./src/sea.ts";
+import { play, think, WAYS } from "./thinker.mjs";
+import { fork } from "node:child_process";
+import { availableParallelism } from "node:os";
+// node test.mjs   shares the seas out over at most 4 processes, or as many as SHARES says
+const [share, shares] = process.argv.slice(2).map(Number);
+if (!shares) {
+  const n = +process.env.SHARES || Math.max(1, Math.min(4, availableParallelism() >> 1)),
+    codes = await Promise.all(
+      Array.from(
+        { length: n },
+        (_, i) =>
+          new Promise((done) => fork(import.meta.filename, [String(i), String(n)]).on("exit", (c) => done(c ?? 1))),
+      ),
+    );
+  process.exit(codes.some((c) => c !== 0) ? 1 : 0);
+}
+let turn = 0;
+/** Is this one ours? */
+const mine = () => turn++ % shares === share;
 let bad = 0;
 const no = (...a) => (bad++, console.error("  ", ...a)),
   is = (a, b, what) => a !== b && no(what, "is", a, "not", b),
@@ -114,6 +133,29 @@ const no = (...a) => (bad++, console.error("  ", ...a)),
   s.safe = 0;
   is(pull(s, 1, 0, 1.5).includes("net"), true, "big ones don't");
 }
+{
+  /* the turtle: under her nobody sees you, and she takes you along, even against the stream */
+  const map = ["............", "............", "T....B.b...t", "............", "............"],
+    s = tank(map, { hunters: { A: 5, B: 4 } });
+  s.x = 0.7;
+  s.y = 2.6;
+  s.safe = 0;
+  is(pull(s, 0, 0, 7).filter((t) => t !== "tired").length, 0, "nobody sees you under the turtle");
+  is(s.x > 9, true, "she takes you along");
+  const b = big(tank(map, { hunters: { A: 5, B: 5 } }), 4);
+  b.x = 0.7;
+  b.y = 2.6;
+  b.safe = 0;
+  is(pull(b, 0, 0, 5).includes("bitehunter"), true, "size 4 is too big for that");
+  for (const under of [true, false]) {
+    const u = tank(["<<<<<<<<<<<<", "<<<<<<<<<<<<", "T<<<<<<<<<<t", "<<<<<<<<<<<<", "<<<<<<<<<<<<"]);
+    if (!under) u.fish = u.fish.filter((f) => f.kind !== "turtle");
+    u.x = 0.6;
+    u.y = 2.5;
+    pull(u, 0, 0, 5);
+    is(u.x > 5, under, "against the stream");
+  }
+}
 
 /* ---------- the seas ---------- */
 const swim = (p, seed, care, pearl, slow, most = 170) => {
@@ -125,30 +167,34 @@ const swim = (p, seed, care, pearl, slow, most = 170) => {
     }
     return s;
   },
-  shape = (p) => {
+  shape = (p, wide = 16) => {
     const all = p.map.join("");
-    if (p.map.some((r) => r.length !== 16)) no(p.name, "is not 16 wide");
-    if (/[^#k<>^v@*0-5fjxZA-Da-d.]/.test(all)) no(p.name, "has a strange letter");
+    if (p.map.some((r) => r.length !== wide)) no(p.name, "is not", wide, "wide");
+    if (/[^#k<>^v@*0-5fjxZA-Da-dTtUu.]/.test(all)) no(p.name, "has a strange letter");
     for (const c of ["@", "*"]) is(all.split(c).length, 2, `${p.name}: number of ${c}`);
+    for (const c of "TU") is(all.includes(c), all.includes(c.toLowerCase()), `${p.name}: both ends for ${c}`);
     for (const c of Object.keys(p.hunters))
       if (!all.includes(c) || !all.includes(c.toLowerCase())) no(p.name, "has no round for", c);
     /* there is enough to eat without counting on shrimp that come back */
     const worth = { 0: 1, 1: 2, 2: 4, 3: 7, 4: 12, 5: 20, f: 4 };
-    const food = [...all].reduce((n, c) => n + (worth[c] ?? 0), 0),
+    const teeth = Object.values(p.hunters).filter((n) => n < p.hunters.A),
+      food = [...all].reduce((n, c) => n + (worth[c] ?? 0), 0) + teeth.reduce((n, k) => n + worth[k], 0),
       need = S.NEED.slice(1, p.hunters.A + 1).reduce((a, b) => a + b, 0);
     if (food < need * 1.08) no(p.name, "has food for", food, "of", need);
   },
-  seas = CHAPTERS.flatMap((c) => c.seas),
+  every = CHAPTERS.flatMap((c) => c.seas),
+  seas = every.slice(0, 15),
   told = [];
-is(seas.length, 15, "seas");
-is(new Set(seas.map((p) => p.id)).size, 15, "ids");
+is(every.length, 25, "seas");
+is(new Set(every.map((p) => p.id)).size, 25, "ids");
 for (const p of seas) {
   shape(p);
+  if (!mine()) continue;
   /* somebody whose hand is a quarter of a second late */
   let won = 0;
   for (let i = 0; i < 6; i++) won += swim(p, 20 + i, 1, 0, 0.25).over === "won";
   if (won < 3) no(p.name, "is won only", won, "times of 6 by somebody slow");
-  told.push(won);
+  told.push(`${p.id} ${won}`);
   /* all three stars, in one go or in several */
   let whole = false,
     pearl = false;
@@ -161,16 +207,73 @@ for (const p of seas) {
   if (!whole) no(p.name, "is never won without a bite");
   if (!pearl) no(p.name, "is never won with the pearl");
 }
+/* the later ones: somebody who hides wins, somebody who only swims at the nearest food mostly doesn't */
+const blind = () => {
+    let t = 0,
+      g = null;
+    const q = [];
+    return (s) => {
+      if ((t -= 1 / 30) <= 0 || !g || g.mood === "gone") {
+        t = 0.3;
+        const from = S.flow(s, s.x, s.y, S.R[s.size]),
+          way = (f) => {
+            const n = from[Math.round(f.y * 2) * (s.w * 2 + 1) + Math.round(f.x * 2)];
+            return n < 0 ? 1e9 : f.boss ? -1 : n;
+          };
+        g = s.fish
+          .filter((f) => f.mood !== "gone" && S.can(s, f) && way(f) < 1e9)
+          .reduce((a, f) => (!a || way(f) < way(a) ? f : a), null);
+      }
+      let d = [0, 0];
+      if (g) {
+        const near = Math.hypot(g.x - s.x, g.y - s.y) < 2.5 && S.sees(s, s.x, s.y, g.x, g.y),
+          to = near ? [g.x, g.y] : (S.down(s, S.flow(s, g.x, g.y, S.R[s.size]), s.x, s.y) ?? [s.x, s.y]),
+          l = Math.hypot(to[0] - s.x, to[1] - s.y) || 1;
+        d = [(to[0] - s.x) / l, (to[1] - s.y) / l];
+      }
+      q.push(d);
+      return q.length > 7 ? q.shift() : [0, 0];
+    };
+  },
+  hid = [];
+for (const p of every.slice(15)) {
+  shape(p, p.map[0].length);
+  if (!mine()) continue;
+  let won = 0,
+    whole = false,
+    pearl = false,
+    l = 0;
+  for (let i = 0; i < 18 && !(i > 5 && whole && pearl); i++) {
+    const s = play(
+      p,
+      20 + i * 13,
+      think(0.25, { way: WAYS[p.id], nohide: i % 3 === 2, nopearl: whole && !pearl ? false : i % 4 === 3 }),
+    );
+    if (s.over !== "won") continue;
+    if (i < 6) won++;
+    whole ||= !s.bites;
+    pearl ||= s.pearl.got;
+  }
+  if (won < 4) no(p.name, "is won only", won, "times of 6 by somebody who hides");
+  if (!whole) no(p.name, "is never won without a bite");
+  if (!pearl) no(p.name, "is never won with the pearl");
+  for (let i = 0; i < 12; i++) l += play(p, 7 + i * 13, blind()).over === "won";
+  if (l > 3) no(p.name, "is won", l, "times of 12 by somebody who never looks");
+  if (play(p, 5, () => [0, 0]).over === "won") no(p.name, "is won by doing nothing");
+  hid.push(`${p.id} ${won} and ${l}`);
+}
+console.log(`later seas, somebody who hides (of 6) and who never looks (of 12): ${hid.join(", ")}`);
 /* and the seas of the day */
 if (new Set(DAYS).size !== DAYS.length || DAYS.length < 366) no("days", DAYS.length);
 for (const d of DAYS) shape(daily(d));
 let days = 0;
 for (let i = 3; i < DAYS.length; i += 40) {
+  if (!mine()) continue;
   const p = daily(DAYS[i]);
   let won = 0;
   for (let k = 0; k < 6 && won < 2; k++) won += swim(p, 7 + k, 1, 0, 0.12).over === "won";
   if (won < 2) no("day", DAYS[i], "is too hard");
   days++;
 }
-console.log(`15 seas: somebody slow wins ${told.join(" ")} times of 6; ${DAYS.length} seas of the day, ${days} swum`);
+console.log(`somebody slow (of 6): ${told.join(", ")}; ${days} seas of the day swum`);
 if (bad) process.exit(1);

@@ -913,7 +913,7 @@
         set("shp", sheep ? `${sheep} of 30 fields` : "");
         set("evo", sum(read("evorun")) ? `${sum(read("evorun"))} of 45 stars` : "");
         const fish = Object.keys(read("fish")?.done ?? {}).length;
-        set("fsh", fish ? `${fish} of 15 seas` : "");
+        set("fsh", fish ? `${fish} of 25 seas` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

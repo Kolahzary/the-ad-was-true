@@ -16,7 +16,9 @@ interface Save {
   seen: boolean;
   today: { day: number; row: number };
 }
-const seas = CHAPTERS.flatMap((c) => c.seas);
+const seas = CHAPTERS.flatMap((c) => c.seas),
+  /** Those that came later. */
+  later = seas.slice(15);
 let save: Save = { done: {}, whole: {}, pearl: {}, seen: false, today: { day: 0, row: 0 } },
   now: S.Plan = seas[0],
   s = S.begin(now),
@@ -162,6 +164,8 @@ const note = (n: S.Note) => {
     grown = 1;
     if (mode === "play") {
       pop(n.x, n.y, n.n > foeSize() ? "The biggest!" : "Bigger!");
+      if (n.n === 4 && n.n <= foeSize() && later.includes(now) && /[kTU]/.test(now.map.join("")))
+        say("Too big to hide in there now. Behind a rock still works.", 5);
       if (n.n === foeSize() + 1) say(`Now you are bigger than ${now.foe}. Lunch time!`, 5);
     }
   }
@@ -257,6 +261,10 @@ const ended = () => {
 const TOLD: [string, (p: S.Plan) => boolean][] = [
   ["Eat who is smaller than you: they have a light around them. Only those with teeth bite.", () => true],
   ["Who hunts you gives up when they can't see you, or after a few seconds.", () => true],
+  [
+    "Nobody sees you under the turtle, up to middle size. Let go, and she takes you along.",
+    (p) => p.map.some((r) => /[TU]/.test(r)),
+  ],
   ["Kelp hides you, up to middle size.", (p) => p.map.some((r) => r.includes("k"))],
   ["The stream carries small ones away.", (p) => p.map.some((r) => /[<>^v]/.test(r))],
   ["Jellyfish sting, always.", (p) => p.map.some((r) => r.includes("j"))],
@@ -297,7 +305,9 @@ const menu = () => {
   const n = seas.filter((x) => save.done[x.id]).length,
     to = seas.find((x, i) => !save.done[x.id] && isOpen(i)) ?? seas.find((x) => save.done[x.id] < 3) ?? seas[0],
     q = dayNow();
-  $("total").innerHTML = `<b>${n}</b> of ${seas.length} seas`;
+  const fresh = n >= 15 && later.every((x) => !save.done[x.id]);
+  $("total").innerHTML =
+    `<b>${n}</b> of ${seas.length} seas${fresh ? `<br><b>${later.length} new seas are waiting!</b>` : ""}`;
   $("go").textContent = !n ? "Play" : n === seas.length ? "Once more" : `Sea ${seas.indexOf(to) + 1}`;
   $("go").onclick = () => start(to.id);
   $("day").textContent =
