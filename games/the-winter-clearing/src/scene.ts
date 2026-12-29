@@ -30,6 +30,8 @@ export interface Memo {
   prints: { x: number; y: number; t: number }[];
   /** Nobody is there: this morning. */
   empty?: boolean;
+  /** The sign that opens the forest he stands at. */
+  call?: string;
 }
 export const memo = (): Memo => ({
   fresh: [],
@@ -44,17 +46,18 @@ export const memo = (): Memo => ({
   glow: 0,
   prints: [],
 });
+/** Four trees, and the same four in forest that is still closed. */
 const sheets: { k: number; pines: HTMLCanvasElement[] } = { k: 0, pines: [] };
 const pines = (k: number) => {
   if (sheets.k === k) return sheets.pines;
   sheets.k = k;
-  sheets.pines = [0, 1, 2, 3].map((v) => {
+  sheets.pines = [0, 1, 2, 3, 4, 5, 6, 7].map((v) => {
     const c = document.createElement("canvas");
     c.width = Math.ceil(48 * k);
     c.height = Math.ceil(74 * k);
     const g = c.getContext("2d")!;
     g.scale(k, k);
-    A.pine(g, v, 24, 66);
+    A.pine(g, v % 4, 24, 66, 1, v > 3);
     return c;
   });
   return sheets.pines;
@@ -65,12 +68,6 @@ const landAt = (w: R.World, x: number, y: number) => {
     c = w.land[Y][X];
   if (X === x && Y === y) return c;
   return c === "=" || c === "~" ? c : "#";
-};
-const over = (q: R.Sign) => !!q.planks || q.name.includes("bridge");
-/** Water under land that is not there yet: a bridge, or ice. */
-const wet = (w: R.World, x: number, y: number) => {
-  const q = w.c.signs.find((q) => q.land === w.land[y]?.[x]);
-  return !!q && (over(q) || q.name.includes("ice"));
 };
 const night = document.createElement("canvas");
 
@@ -108,7 +105,7 @@ const ground = (g: G, w: R.World, v: View, x0: number, y0: number, x1: number, y
           oval(g, X + spot(x * 7 + i, y) * U, Y + spot(x * 3 + i, y + 5) * U, 2.4, 1.5);
           g.fill();
         }
-      } else if (c === "~" || (c !== "#" && c !== "a" && !R.openAt(w, x, y) && wet(w, x, y))) {
+      } else if (c === "~" || (c !== "#" && c !== "a" && !R.openAt(w, x, y) && R.wet(w, x, y))) {
         g.fillStyle = C.water;
         g.fillRect(X, Y, U + 0.6, U + 0.6);
         g.strokeStyle = "rgba(255,255,255,.4)";
@@ -121,7 +118,7 @@ const ground = (g: G, w: R.World, v: View, x0: number, y0: number, x1: number, y
         g.stroke();
       } else {
         const d = spot(x * 13, y * 7);
-        if (c !== "#" && R.openAt(w, x, y) && wet(w, x, y)) {
+        if (c !== "#" && R.openAt(w, x, y) && R.wet(w, x, y)) {
           if (bridge(w, c)) {
             g.fillStyle = C.woodD;
             g.fillRect(X, Y, U + 0.6, U + 0.6);
@@ -147,7 +144,7 @@ const ground = (g: G, w: R.World, v: View, x0: number, y0: number, x1: number, y
       }
     }
 };
-const bridge = (w: R.World, land: string) => w.c.signs.some((q) => q.land === land && over(q));
+const bridge = (w: R.World, land: string) => w.c.signs.some((q) => q.land === land && R.spans(q));
 
 export const iconOf = (q: R.Sign): A.Icon =>
   q.icon ? q.icon : q.last ? "last" : q.fence ? "fence" : (q.tool ?? q.build ?? "land");
@@ -192,11 +189,13 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
       q.kind !== "seller"
     ) {
       box(g, (q.mx - q.mw) * U + 2, (q.my - 0.45) * U, q.mw * 2 * U - 4, 0.9 * U, 12);
-      g.fillStyle = "rgba(255,255,255,.75)";
+      /* a whole line around it: he stands right */
+      const on = !m.empty && R.near(q, s.hero.x, s.hero.y);
+      g.fillStyle = on ? "rgba(255,240,190,.9)" : "rgba(255,255,255,.75)";
       g.fill();
-      g.setLineDash([6, 6]);
-      g.strokeStyle = "rgba(120,110,170,.55)";
-      g.lineWidth = 2;
+      if (!on) g.setLineDash([6, 6]);
+      g.strokeStyle = on ? C.goldD : "rgba(120,110,170,.55)";
+      g.lineWidth = on ? 3.4 : 2;
       g.stroke();
       g.setLineDash([]);
     }
@@ -217,14 +216,16 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
         part: paid / all,
         can: want ? s.hero.load.includes(want[0]) : s.coins >= all - paid,
         time: t,
+        on: R.onSign(w, q.id, s.hero.x, s.hero.y),
+        call: m.call === q.id,
         pop: Math.max(0.01, b < 1 ? b * (1.6 - 0.6 * b) : 1),
       });
     }
   /* everything that stands, from the back to the front */
   const all: [number, () => void][] = [],
     ps = pines(K / U),
-    tree = (x: number, y: number, k = 1, turn = 0) => {
-      const n = Math.floor(spot(x * 5 + 2, y * 3 + 1) * 4),
+    tree = (x: number, y: number, shut: boolean, k = 1, turn = 0) => {
+      const n = Math.floor(spot(x * 5 + 2, y * 3 + 1) * 4) + (shut ? 4 : 0),
         px = (x + 0.5 + (spot(x, y * 2) - 0.5) * 0.24) * U,
         py = (y + 0.82) * U;
       if (turn || k !== 1) {
@@ -242,16 +243,16 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
       if (c === "=" || c === "~") continue;
       const inside = x >= 0 && y >= 0 && x < w.w && y < w.h;
       if (c === "#" || !inside || !R.openAt(w, x, y)) {
-        if (inside && c !== "#" && wet(w, x, y)) continue;
-        all.push([y + 0.8, () => tree(x, y)]);
+        if (inside && c !== "#" && R.wet(w, x, y)) continue;
+        all.push([y + 0.8, () => tree(x, y, true)]);
         continue;
       }
       /* land that was opened just now */
       const f = m.fresh.find((f) => f.land === c);
-      if (f && !wet(w, x, y)) {
+      if (f && !R.wet(w, x, y)) {
         const u = (f.t - Math.hypot(x - f.x, y - f.y) * 0.09) / 0.45;
         if (u < 1 && !s.trees.some((q) => q.x === x && q.y === y))
-          all.push([y + 0.8, () => tree(x, y, u < 0 ? 1 : 1 - u * u, u < 0 ? 0 : u * 1.3 * (x < f.x ? -1 : 1))]);
+          all.push([y + 0.8, () => tree(x, y, true, u < 0 ? 1 : 1 - u * u, u < 0 ? 0 : u * 1.3 * (x < f.x ? -1 : 1))]);
       }
     }
   s.trees.forEach((q, i) => {
@@ -263,7 +264,7 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
         else {
           A.shade(g, (q.x + 0.55) * U, (q.y + 0.8) * U, 17, 6);
           const k = m.shake[i] ?? 0;
-          tree(q.x, q.y, 1, k ? Math.sin(k * 40) * k * 0.3 : 0);
+          tree(q.x, q.y, false, 1, k ? Math.sin(k * 40) * k * 0.3 : 0);
         }
       },
     ]);

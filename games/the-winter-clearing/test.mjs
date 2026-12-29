@@ -143,6 +143,64 @@ const bearDay = (load, fire) => {
   ok(!R.snowedIn(w) && s.earned > 0, "nobody comes on the free road", s.done, s.earned);
 }
 
+/* ---------- closed forest says that it is closed ---------- */
+for (const c of maps) {
+  const w = R.begin(c, 1),
+    { hero, trees } = w.s,
+    wood = (x, y) => {
+      const l = w.land[y]?.[x] ?? "#";
+      return !"=~".includes(l) && !R.openAt(w, x, y) && !R.wet(w, x, y);
+    },
+    /** Every free place where only closed forest is next to him, pressed against it. */
+    look = () => {
+      const lands = new Set();
+      let silent = 0,
+        wrong = 0;
+      for (let y = 0; y < w.h; y++)
+        for (let x = 0; x < w.w; x++) {
+          if (w.solid[y * w.w + x]) continue;
+          for (const [i, j] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ]) {
+            Object.assign(hero, { x: x + 0.5 + i * 0.22, y: y + 0.5 + j * 0.22 });
+            const tree = trees.some(
+                (t) => R.openAt(w, t.x, t.y) && Math.hypot(t.x + 0.5 - hero.x, t.y + 0.5 - hero.y) < 1.32,
+              ),
+              l = R.shutAt(w);
+            if (tree && l) wrong++;
+            if (!tree && wood(x + i, y + j)) {
+              if (!l) silent++;
+              else lands.add(l);
+            }
+          }
+        }
+      return { lands, silent, wrong };
+    },
+    first = look();
+  ok(!first.silent, c.id, "closed forest says nothing at", first.silent, "places");
+  ok(!first.wrong, c.id, "says a tree can't be chopped that can", first.wrong);
+  ok(first.lands.has("#"), c.id, "has no forest that stays");
+  for (const l of first.lands) {
+    const { word, sign } = R.whyShut(w, l),
+      q = c.signs.find((q) => q.land === l);
+    ok(word.length > 20 && word.length < 90, c.id, "has no words for", l, word);
+    ok(!sign === !R.signsNow(w).includes(q), c.id, "points to a sign that isn't there", l);
+    ok(!sign || word.includes(sign.name), c.id, "doesn't name the sign", l);
+  }
+  /* once it is paid for, it is no closed forest any more */
+  const all = R.finished(c);
+  w.s.done.push(...all.s.done);
+  const after = look();
+  ok(
+    [...after.lands].every((l) => l === "#" || R.whyShut(w, l).sign === null),
+    c.id,
+    "still asks for a paid sign",
+  );
+}
+
 /* ---------- the forest never shuts anybody in ---------- */
 {
   /** Walks to the counter by the free cells. False: there is no way, or he doesn't get there. */

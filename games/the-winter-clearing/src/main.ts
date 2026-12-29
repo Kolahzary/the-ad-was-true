@@ -26,6 +26,9 @@ let W: R.World = R.begin(maps[0]),
   acc = 0,
   since = 0,
   hint = "",
+  /** The closed forest he stands at, and for how long. */
+  shut = "",
+  shutT = 0,
   /** The clock waits for the first step, also after a break. */
   going = false,
   /** The finger: where it came down, and where it is. */
@@ -92,6 +95,8 @@ const setUp = (w: R.World) => {
   keys.clear();
   acc = 0;
   endT = 0;
+  shut = "";
+  shutT = 0;
   going = false;
   morning = null;
   wipe = wipeTo = 0;
@@ -539,6 +544,22 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* ---------- a word at the right moment ---------- */
+/** Standing at forest that can't be chopped: why not, and the sign that opens it. */
+const closed = () => (shut && shutT >= 0.7 ? R.whyShut(W, shut) : null);
+/** He came to chop: no full back, nothing to pay or to sell, and he goes nowhere. */
+const atForest = (dt: number) => {
+  const { s } = W,
+    h = s.hero,
+    busy =
+      h.load.length >= R.cap(W) ||
+      h.dizzy > 0 ||
+      Math.hypot(h.vx, h.vy) > 0.6 ||
+      s.houses.some((q) => R.near(q, h.x, h.y)) ||
+      R.signsNow(W).some((q) => R.onSign(W, q.id, h.x, h.y)),
+    at = mode === "play" && going && !busy ? R.shutAt(W) : "";
+  shutT = at && at === shut ? shutT + dt : 0;
+  shut = at;
+};
 const say = (): string => {
   if (mode !== "play") return "";
   const { s } = W,
@@ -550,6 +571,7 @@ const say = (): string => {
       return "Stand still on the glowing sign to pay for it.";
     if (h.load.length >= room) return "Your back is full. Carry it to the counter at the road.";
     if (R.near(R.shopOf(s), h.x, h.y) && (h.load.length || s.plate)) return "Stand still, and people buy.";
+    if (closed()) return closed()!.word;
     if (s.t < 45) return h.load.length ? "Fill your back." : "Drag to walk. Next to a tree you chop by yourself.";
     return "";
   }
@@ -559,7 +581,7 @@ const say = (): string => {
     if (want && !h.load.includes(want))
       return want === "plank" ? "This sign wants planks. The saw makes them." : "This sign wants logs, not coins.";
     if (R.snowedIn(W) && R.near(R.shopOf(s), h.x, h.y)) return "Nobody comes while the snow lies on the road.";
-    return "";
+    return closed()?.word ?? "";
   }
   const u = s.t % R.ROUND,
     wild = s.dens.some((d) => !d.shut && R.openAt(W, d.x, d.y));
@@ -571,7 +593,7 @@ const say = (): string => {
     return h.load.length
       ? "The bear wants what is on your back. Into the light!"
       : "Empty hands? Run at the bear and it runs away.";
-  return "";
+  return closed()?.word ?? "";
 };
 
 /* ---------- drawing ---------- */
@@ -715,7 +737,17 @@ const paint = () => {
           Math.hypot(W.spots[a.id][0] - s.hero.x, W.spots[a.id][1] - s.hero.y) -
           Math.hypot(W.spots[b.id][0] - s.hero.x, W.spots[b.id][1] - s.hero.y),
       )[0];
-    if (can) edge(W.spots[can.id][0] + 0.5, W.spots[can.id][1] + 0.5, C.cream, (x, y) => A.coin(g, x, y, 8));
+    const call = M.call && W.c.signs.find((q) => q.id === M.call);
+    if (call)
+      edge(W.spots[call.id][0] + 0.5, W.spots[call.id][1] + 0.5, C.cream, (x, y) => {
+        g.save();
+        g.translate(x, y);
+        g.scale(0.62, 0.62);
+        A.icon(g, iconOf(call), 0, 0);
+        g.restore();
+      });
+    if (can && can !== call)
+      edge(W.spots[can.id][0] + 0.5, W.spots[can.id][1] + 0.5, C.cream, (x, y) => A.coin(g, x, y, 8));
   }
   const st = mode === "ad" && adT > 0.6 && adT < 50 ? { x: V.w / 2, y: V.h * 0.8, dx: 34, dy: 0 } : stick;
   if (st && (mode === "play" || mode === "ad")) {
@@ -853,7 +885,10 @@ const tick = (dt: number) => {
   }
   air.on = mode !== "pause" && !document.hidden;
   air.night = mode === "menu" ? 0 : R.nightOf(W.s.t);
+  if (mode !== "pause") atForest(dt);
   hint = say();
+  /* it only blinks while the words are there */
+  M.call = hint && hint === closed()?.word ? closed()!.sign?.id : undefined;
   const e = $("say");
   if (e.textContent !== hint) e.textContent = hint;
   cv.style.visibility = mode === "menu" ? "hidden" : "";

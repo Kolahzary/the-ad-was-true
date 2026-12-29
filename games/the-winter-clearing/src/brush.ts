@@ -18,6 +18,11 @@ export const C = {
   pine: "#1f6b5c",
   pineD: "#154c48",
   pineL: "#2f8a70",
+  /* forest that nobody can chop yet */
+  farD: "#86a3c4",
+  far: "#9ab5d2",
+  farW: "#9a93b5",
+  farI: "#6b72a3",
   fire: "#ff8a2a",
 };
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -33,11 +38,11 @@ export const box = (g: G, x: number, y: number, w: number, h: number, r: number 
   g.beginPath();
   g.roundRect(x, y, w, h, r);
 };
-export const done = (g: G, fill: string | CanvasGradient, w = 2.4) => {
+export const done = (g: G, fill: string | CanvasGradient, w = 2.4, ink: string = C.ink) => {
   g.fillStyle = fill;
   g.fill();
   if (!w) return;
-  g.strokeStyle = C.ink;
+  g.strokeStyle = ink;
   g.lineWidth = w;
   g.lineJoin = "round";
   g.stroke();

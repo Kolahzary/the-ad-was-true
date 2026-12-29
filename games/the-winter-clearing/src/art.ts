@@ -83,12 +83,14 @@ export const coin = (g: G, x: number, y: number, r = 7) => {
 
 /* ---------- trees ---------- */
 /** v: 0 to 3, the shape. */
-export const pine = (g: G, v: number, x = 0, y = 0, k = 1) => {
+/** A tree. `shut`: one that can't be chopped, pale and far away under its snow. */
+export const pine = (g: G, v: number, x = 0, y = 0, k = 1, shut = false) => {
+  const [dark, light, wood, ink] = shut ? [C.farD, C.far, C.farW, C.farI] : [C.pine, C.pineL, C.woodD, C.ink];
   g.save();
   g.translate(x, y);
   g.scale(k * (v & 1 ? -1 : 1), k);
   box(g, -4, -11, 8, 12, 2);
-  done(g, C.woodD, 2.2);
+  done(g, wood, 2.2, ink);
   const n = v > 1 ? 3 : 4,
     top = v > 1 ? 50 : 60;
   for (let i = 0; i < n; i++) {
@@ -101,7 +103,7 @@ export const pine = (g: G, v: number, x = 0, y = 0, k = 1) => {
     g.quadraticCurveTo(w * 0.5, b + 5, 0, b + 3.4);
     g.quadraticCurveTo(-w * 0.5, b + 5, -w, b);
     g.quadraticCurveTo(-w * 0.35, b - 9, 0, t);
-    done(g, i % 2 ? C.pineL : C.pine, 2.4);
+    done(g, i % 2 ? light : dark, 2.4, ink);
     /* snow on the left, where the wind comes from */
     g.beginPath();
     g.moveTo(0, t + 1.5);
@@ -801,11 +803,15 @@ export const sign = (
     pop: number;
     /** The other sign of a pair. */
     or?: Icon;
+    /** He stands right to pay. */
+    on?: boolean;
+    /** Somebody asked for what this one opens. */
+    call?: boolean;
   },
 ) => {
   g.save();
   g.translate(x, y);
-  const b = (o.can ? 1 + Math.sin(o.time * 5) * 0.035 : 1) * o.pop;
+  const b = (o.call ? 1.08 + Math.sin(o.time * 9) * 0.1 : o.can ? 1 + Math.sin(o.time * 5) * 0.035 : 1) * o.pop;
   g.scale(b, b);
   const r = 23;
   box(g, -r, -r, r * 2, r * 2, 9);
@@ -818,9 +824,9 @@ export const sign = (
     g.fillRect(-r, r - r * 2 * o.part, r * 2, r * 2 * o.part);
     g.restore();
   }
-  g.setLineDash([7, 5]);
-  g.strokeStyle = o.can ? C.goldD : "#7d74a8";
-  g.lineWidth = 2.8;
+  if (!o.on) g.setLineDash([7, 5]);
+  g.strokeStyle = o.can || o.call ? C.goldD : "#7d74a8";
+  g.lineWidth = o.on || o.call ? 4 : 2.8;
   box(g, -r, -r, r * 2, r * 2, 9);
   g.stroke();
   g.setLineDash([]);

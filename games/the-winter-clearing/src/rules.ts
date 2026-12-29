@@ -246,6 +246,13 @@ export const openAt = (w: World, x: number, y: number) => {
   const c = w.land[y]?.[x];
   return c === "a" || c === "=" || (!!c && w.s.done.some((d) => w.c.signs.find((q) => q.id === d)?.land === c));
 };
+/** A sign for a way over water. */
+export const spans = (q: Sign) => !!q.planks || q.name.includes("bridge");
+/** Water under land that is not there yet: a bridge, or ice. */
+export const wet = (w: World, x: number, y: number) => {
+  const q = w.c.signs.find((q) => q.land === w.land[y]?.[x]);
+  return !!q && (spans(q) || q.name.includes("ice"));
+};
 /** What has to be brought to a sign. Null: coins. */
 export const asks = (q: Sign): [Good, number] | null => q.goods ?? (q.planks ? ["plank", q.planks] : null);
 /** The other one of a pair was taken. */
@@ -454,7 +461,9 @@ export const solidAt = (w: World, x: number, y: number) => {
     Y = Math.floor(y);
   return X < 0 || Y < 0 || X >= w.w || Y >= w.h || w.solid[Y * w.w + X] === 1;
 };
-const BODY = 0.27;
+const BODY = 0.27,
+  /** How far from a tree one can chop it. */
+  ARM = 1.32;
 const hitsWall = (w: World, x: number, y: number) =>
   solidAt(w, x - BODY, y - BODY) ||
   solidAt(w, x + BODY, y - BODY) ||
@@ -559,6 +568,37 @@ const known = (s: State): Good[] => GOODS.filter((g) => s.seen.includes(g));
 const drop = (s: State, good: Good, x: number, y: number) =>
   s.things.push({ id: s.next++, good, x: x + (rnd(s) - 0.5) * 1.1, y: y + (rnd(s) - 0.5) * 0.9, t: 0 });
 
+/** The forest he stands at and can't chop, when there is no tree in reach that he can: its land, "#" when it stays for ever. */
+export const shutAt = (w: World): string => {
+  const { hero: h, trees } = w.s;
+  if (trees.some((t) => openAt(w, t.x, t.y) && Math.hypot(t.x + 0.5 - h.x, t.y + 0.5 - h.y) < ARM)) return "";
+  let out = "";
+  for (const [i, j] of [
+    [0.55, 0],
+    [-0.55, 0],
+    [0, 0.55],
+    [0, -0.55],
+  ]) {
+    const x = Math.floor(h.x + i),
+      y = Math.floor(h.y + j),
+      c = w.land[y]?.[x] ?? "#";
+    if ("=~".includes(c) || openAt(w, x, y) || wet(w, x, y)) continue;
+    /* forest that can be had is the better answer */
+    if (!out || out === "#") out = c;
+  }
+  return out;
+};
+/** The sign that opens this land. Null: nothing will. */
+export const opens = (w: World, land: string) => w.c.signs.find((q) => q.land === land && !gone(w, q)) ?? null;
+
+/** What he is told there, and the sign that opens it if it stands there already. */
+export const whyShut = (w: World, land: string): { word: string; sign: Sign | null } => {
+  const q = opens(w, land);
+  if (!q) return { word: "Nobody chops here. This forest stays.", sign: null };
+  if (!signsNow(w).includes(q)) return { word: "This forest isn't yours yet. Its sign comes later.", sign: null };
+  return { word: `This forest isn't yours yet. The sign “${q.name}” opens it.`, sign: q };
+};
+
 /* ---------- one step ---------- */
 const hero = (w: World, ix: number, iy: number) => {
   const { s } = w,
@@ -580,7 +620,7 @@ const hero = (w: World, ix: number, iy: number) => {
   m.swing = Math.max(0, m.swing - DT);
   if (m.swing <= 0 && m.dizzy <= 0 && m.load.length < cap(w)) {
     let best = -1,
-      d = 1.32;
+      d = ARM;
     s.trees.forEach((t, i) => {
       const q = Math.hypot(t.x + 0.5 - m.x, t.y + 0.5 - m.y);
       if (!t.t && q < d && openAt(w, t.x, t.y)) [best, d] = [i, q];
