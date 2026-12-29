@@ -5,6 +5,7 @@
 //   casual   takes any plate and the bottle there is least of, squashes a bug now and then
 //   thumb    one ketchup, nothing else ever, and two taps a second
 //   idle     one ketchup and watching
+//   single   one ketchup on one plate (o.plate), every coin makes it better, never a tap
 //   random   taps anywhere on the screen
 //   ketchup, popcorn, slushie, mustard    good, but with this one bottle only
 const KINDS = {
@@ -14,6 +15,7 @@ const KINDS = {
   casual: { taps: 0.9 },
   thumb: { taps: 2, one: 1 },
   idle: { taps: 0, one: 1 },
+  single: { taps: 0, single: "ketchup" },
   random: { taps: 0, any: 1 },
   ketchup: { taps: 1.5, plan: 1, moves: 1, only: "ketchup" },
   popcorn: { taps: 1.5, plan: 1, moves: 1, only: "popcorn" },
@@ -60,7 +62,7 @@ export const player = (rules, kind, table, seed, o = {}) => {
         shell = (b.armor || 0) * Math.pow(tough, p.tune("armor"));
       for (const l of on) {
         let dealt = 0;
-        const out = b.fly ? null : p.WAYS[0].out,
+        const out = b.fly ? null : p.WAYS[lines.indexOf(l)].out,
           parts = out
             ? [
                 [l, 1],
@@ -170,7 +172,12 @@ export const player = (rules, kind, table, seed, o = {}) => {
         t = K.one && l.find((q) => q.id == "thumb");
       p.take((t || l[0]).id);
     }
-    if (K.one) {
+    if (K.single) {
+      if (i % 30 == 0) {
+        if (G.tw[o.plate]) p.upgrade(o.plate);
+        else if (!G.tw.some((t) => t && !p.T.set) && p.open(K.single)) p.build(K.single, o.plate);
+      }
+    } else if (K.one) {
       if (!G.started)
         p.build(
           "ketchup",

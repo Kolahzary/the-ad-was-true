@@ -45,6 +45,17 @@ if (what === "table-of") {
     ]),
   );
   process.disconnect();
+} else if (what === "one-bottle") {
+  /* one ketchup with all the money on every plate in turn: how often that wins */
+  picnic.setTable(count);
+  process.send(
+    picnic.PLATES.map(
+      (_, plate) =>
+        Array.from({ length: EACH }, (_, i) => player(picnic, "single", count, i + 1, { plate })).filter((r) => r.win)
+          .length / EACH,
+    ),
+  );
+  process.disconnect();
 } else if (only) {
   process.send(Array.from({ length: +count }, (_, i) => BOT(only, i + 1)));
   process.disconnect();
@@ -242,15 +253,21 @@ if (what === "table-of") {
     check(mixed.done["a-table-from-later"] === 2 && mixed.color === "red", "what a newer version saved stays");
     picnic.setTable("cake");
 
-    const seen = {};
-    const queue = [...MORE];
+    const seen = {},
+      alone = {};
+    const queue = MORE.flatMap((t) => [
+      ["table-of", t],
+      ["one-bottle", t],
+    ]);
     await Promise.all(
       [0, 1, 2, 3].map(async () => {
-        for (let t; (t = queue.shift());)
+        for (let job; (job = queue.shift());)
           await new Promise((done, fail) =>
-            fork("test.mjs", ["table-of", t])
-              .on("message", (m) => (seen[t] = Object.fromEntries(m)))
-              .on("exit", (c) => (c ? fail(new Error(`${t} crashed`)) : done())),
+            fork("test.mjs", job)
+              .on("message", (m) =>
+                job[0] === "one-bottle" ? (alone[job[1]] = m) : (seen[job[1]] = Object.fromEntries(m)),
+              )
+              .on("exit", (c) => (c ? fail(new Error(`${job[1]} crashed`)) : done())),
           );
       }),
     );
@@ -268,6 +285,10 @@ if (what === "table-of") {
       check(full(t, "good") > 0, `${t}: three stars are possible`);
       check(won(t, "idle") === 0 && won(t, "random") <= 0.35, `${t}: watching and tapping anywhere don't win`);
       check(won(t, "thumb") <= 0.4 && full(t, "thumb") <= 0.1, `${t}: nor does one ketchup and a quick thumb`);
+      check(
+        Math.max(...alone[t]) <= 0.1,
+        `${t}: nor all the money in one ketchup, on no plate: ${alone[t].map(pc).join(" ")}`,
+      );
       check(Math.min(...single) < kept2(t, "good") - 1.5, `${t}: it matters which bottle`);
     }
     check(kept2("sides", "still") < kept2("sides", "good") - 1, "sides: who moves the bottles keeps more cake");
