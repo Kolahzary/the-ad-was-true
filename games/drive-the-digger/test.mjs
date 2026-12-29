@@ -1,5 +1,6 @@
 // Simulated drivers go down every mine, each with another idea of what to buy first. All of them have to reach the door in time enough,
 // nobody may get stuck, and the rules hold: what breaks what, the lamp, the crusher, water and gravel. And the mines of a year.
+import { readFileSync } from "node:fs";
 import { drive } from "./src/bot.ts";
 import { DAYS } from "./src/days.ts";
 import { dig } from "./src/ground.ts";
@@ -54,6 +55,20 @@ const lines = (n, k) => Array(n).fill(k);
       go(m, s, 0, 1, 400);
       ok(s.y > 22 === motor >= need, "kind", kind, "motor", motor, "gets to", s.y);
     }
+  /* a wider blade has more to break with the same motor. The shop says so before anybody pays */
+  const deep = [0, 1, 2, 3].map((blade) => {
+    const m = small([...lines(8, R.AIR), ...lines(60, R.SOIL)]),
+      s = at(m, 16, { have: { blade, bed: 3, motor: 0 } });
+    go(m, s, 0, 1, 300);
+    return s.y;
+  });
+  ok(
+    deep.every((y, i) => !i || y < deep[i - 1]),
+    "a wider blade is slower",
+    deep.join(),
+  );
+  const shop = readFileSync(new URL("src/page.html", import.meta.url), "utf8").split('id="shop"')[1];
+  ok(/>Blade<\/span><em>wider, slower</.test(shop), "the shop doesn't say what the blade does");
   /* the load: not more than the bed, the best stays, the crusher pays for it */
   const m = small([...lines(6, R.GOLD), ...lines(30, R.SOIL)]),
     s = R.begin(m);

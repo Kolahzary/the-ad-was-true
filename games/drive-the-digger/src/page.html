@@ -254,7 +254,7 @@
         pointer-events: none;
       }
       .flat #say {
-        max-width: min(calc(100% - 290px), 420px);
+        max-width: min(calc(100% - 316px), 420px);
       }
       #say.yard {
         top: calc(var(--yard) + var(--sat));
@@ -303,6 +303,13 @@
       #shop span {
         font-size: 15.5px;
       }
+      #shop em {
+        font-size: 14px;
+        font-style: normal;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+      }
       #shop b {
         font:
           400 18px/1 "Luckiest Guy",
@@ -336,7 +343,7 @@
         left: auto;
         right: 8px;
         bottom: 8px;
-        width: 128px;
+        width: 146px;
         margin: 0;
         padding: 0;
         grid-template-columns: 1fr;
@@ -348,7 +355,7 @@
         border-radius: 14px;
       }
       .flat #shop svg {
-        grid-row: span 3;
+        grid-row: span 4;
         width: 38px;
       }
       #deep {
@@ -818,17 +825,17 @@
     <div id="shop" hidden>
       <button id="b-blade">
         <svg viewBox="0 0 44 34"><path d="M6 5q-4 12 0 24h7q-3-12 0-24zM13 12h13v10H13M26 8h12v18H26z" /></svg>
-        <span>Blade</span><i class="lv" id="l-blade"><u></u></i><b id="p-blade"></b>
+        <span>Blade</span><em>wider, slower</em><i class="lv" id="l-blade"><u></u></i><b id="p-blade"></b>
       </button>
       <button id="b-bed">
         <svg viewBox="0 0 44 34"><path d="M8 14q4-9 14-8 10-1 14 8M3 14h38l-5 14H8zM15 14l2 14M29 14l-2 14" /></svg>
-        <span>Bed</span><i class="lv" id="l-bed"><u></u></i><b id="p-bed"></b>
+        <span>Bed</span><em>holds more</em><i class="lv" id="l-bed"><u></u></i><b id="p-bed"></b>
       </button>
       <button id="b-motor">
         <svg viewBox="0 0 44 34">
           <path d="M9 12h22v16H9zM13 12V6h14v6M31 17h7v8h-7M9 17H4v7h5M16 17v6M20 17v6M24 17v6" />
         </svg>
-        <span>Motor</span><i class="lv" id="l-motor"><u></u></i><b id="p-motor"></b>
+        <span>Motor</span><em>stronger</em><i class="lv" id="l-motor"><u></u></i><b id="p-motor"></b>
       </button>
     </div>
     <div id="ad" hidden>
