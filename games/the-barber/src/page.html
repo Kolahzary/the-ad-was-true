@@ -5,7 +5,7 @@
     <title>The barber who listens</title>
     <meta
       name="description"
-      content="The barber who listens is the real game behind the makeover ads: look, ask, and only then pick up the scissors, because hair that is off is off. Wet hair hangs lower, curls jump up, and most people need it for another day than today. Nobody comes in ugly. Sixteen customers, and hot tea for whoever thinks first. It opens with a parody ad that cuts first."
+      content="The barber who listens is the real game behind the makeover ads: look, ask, and only then pick up the scissors, because hair that is off is off. Wet hair hangs lower, curls jump up, and most people need it for another day than today. Nobody comes in ugly. Twenty-eight customers, and hot tea for whoever thinks first. It opens with a parody ad that cuts first."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -281,6 +281,12 @@
         text-align: center;
         text-wrap: balance;
         pointer-events: none;
+      }
+      /* not over whoever waits on the bench */
+      #new.up {
+        position: fixed;
+        top: calc(66px + var(--sat));
+        bottom: auto;
       }
       .flat #new {
         position: static;
@@ -673,7 +679,7 @@
   <body>
     <canvas
       id="cv"
-      aria-label="The mirror. Draw a line across the hair to cut it, or choose the place with the arrow keys and press Enter. W is water and dryer, C combs."
+      aria-label="The mirror. Draw a line across the hair to cut it, or choose the place with the arrow keys and press Enter. W is water and dryer, C combs, B lets whoever waits on the bench sit down."
     ></canvas>
     <div id="hud" hidden>
       <button id="home" aria-label="Pause">

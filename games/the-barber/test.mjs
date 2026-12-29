@@ -1,6 +1,6 @@
 // Every customer can be made happy, also with a finger that isn't exact, and not by somebody who doesn't look.
 const R = await import("./src/rules.ts"),
-  { chapters, levels, starsFor } = await import("./src/customers.ts");
+  { chapters, levels, starsFor, seat, filmOf } = await import("./src/customers.ts");
 let bad = 0;
 const told = new Set(),
   ok = (c, ...t) => {
@@ -48,37 +48,47 @@ for (const kind of ["straight", "curly"])
 }
 
 /* ---------- every customer ---------- */
+/** Everybody who comes in a level, before anything is done. On a second visit it is the head from the first. */
+const open = (l) => ({ l, heads: [], fell: l.people.map(() => []), asked: l.people.map(() => 0) }),
+  sit = (t, i) => (t.heads[i] = seat(t.l, i, t.heads));
 /** What is wrong at the end, or "". */
-const judge = (p, h, fell) => {
-  for (const s of p.scenes)
-    for (const w of s.wishes) {
-      const t = w(R.onDay(h, s.day), fell);
-      if (t) return t;
-      ok(t === null, p.name, "a loss without a reason");
-    }
+const judge = (t) => {
+  t.l.people.forEach((_, i) => t.heads[i] ?? sit(t, i));
+  for (const { bad, s, who } of filmOf(t.l, t.heads, t.fell, t.asked)) {
+    ok(bad !== "", t.l.id, t.l.people[who].name, s.when, "a loss without a reason");
+    if (bad !== null) return bad || "?";
+  }
   return "";
 };
 /** Follows the light bulb, missing by up to `off` points. */
-const follow = (p, off, comb) => {
-  const h = R.grow(p.hair),
-    fell = [];
+const follow = (l, off) => {
+  const t = open(l);
   let n = 0;
-  for (; n < 12; n++) {
-    const s = R.nextStep(h, p.goal),
-      e = () => (rnd() * 2 - 1) * off;
-    if (s.do === "done") break;
-    ok(s.do !== "gone", p.name, "the hint gives up on its own way");
-    if (s.do === "gone") break;
-    if (s.do === "wet") h.wet = true;
-    if (s.do === "comb") ok(comb && !R.comb(h, s.zone, s.way), p.name, "the comb");
-    if (s.do === "cut") {
-      const [a, b, c, d] = s.line,
-        k = R.snip(h, [a + e(), b + e(), c + e(), d + e()]);
-      ok(off || k.hits.length > 0, p.name, "the hint cuts nothing");
-      fell.push(...R.cut(h, k));
+  l.people.forEach((p, i) => {
+    const h = sit(t, i);
+    for (let k = 0; k < 12; k++) {
+      const s = R.nextStep(h, p.goal, t.fell[i], t.asked[i]),
+        e = () => (rnd() * 2 - 1) * off;
+      if (s.do === "done") return;
+      ok(s.do !== "gone", l.id, p.name, "the hint gives up on its own way");
+      if (s.do === "gone") return;
+      n++;
+      if (s.do === "ask") {
+        t.asked[i]++;
+        ok(t.asked[i] <= p.asks.length, l.id, p.name, "not so many questions");
+      }
+      if (s.do === "wet") h.wet = !h.wet;
+      if (s.do === "comb") ok(l.comb && !R.comb(h, s.zone, s.way), l.id, p.name, "the comb");
+      if (s.do === "cut") {
+        const [a, b, c, d] = s.line,
+          q = R.snip(h, [a + e(), b + e(), c + e(), d + e()]);
+        ok(off || q.hits.length > 0, l.id, p.name, "the hint cuts nothing");
+        t.fell[i].push(...R.cut(h, q));
+      }
     }
-  }
-  return { n, bad: judge(p, h, fell), h, fell };
+    ok(false, l.id, p.name, "the hint never ends");
+  });
+  return { n, bad: judge(t) };
 };
 const rate = (n, f) => Array.from({ length: n }, f).filter(Boolean).length / n;
 const table = process.argv[2] === "table";
@@ -109,50 +119,46 @@ const LAZY = {
 /** Where that is the answer. */
 const FINE = { a1: ["above the eyes", "above the eyes, wet"], a4: ["above the eyes, wet"] };
 for (const l of levels) {
-  let moves = 0;
-  const lose = Object.fromEntries(Object.keys(LAZY).map((k) => [k, 0]));
-  const odds = [];
   for (const p of l.people) {
-    ok(p.says && p.think && p.scenes.length, p.name, "says nothing");
-    const s = follow(p, 0, l.comb);
-    moves += s.n;
-    ok(!s.bad, l.id, p.name, "the way of the light bulb:", s.bad);
-    const loose = rate(300, () => !follow(p, 8, l.comb).bad);
-    ok(loose === 1, l.id, p.name, "a finger that misses by 8 points wins only", loose);
-    for (const [k, f] of Object.entries(LAZY)) {
-      const h = R.grow(p.hair),
-        fell = [];
-      f(h, fell);
-      if (!judge(p, h, fell)) lose[k]++;
-    }
-    /* somebody who takes the scissors to any part, anywhere, sometimes after some water */
-    odds.push(
-      rate(3000, () => {
-        const h = R.grow(p.hair),
-          fell = [],
-          n = 1 + Math.floor(rnd() * 3);
-        for (let i = 0; i < n; i++) {
-          if (rnd() < 0.4) h.wet = !h.wet;
-          if (l.comb && h.wet && rnd() < 0.25)
-            R.comb(
-              h,
-              ["fringe", "left", "right"][Math.floor(rnd() * 3)],
-              ["left", "right", "back"][Math.floor(rnd() * 3)],
-            );
-          else across(h, fell, 0.6 + rnd() * 6, [R.ZONES[Math.floor(rnd() * 4)]], h.wet);
-        }
-        return !judge(p, h, fell);
-      }),
-    );
+    ok(p.says && p.think && (p.scenes.length || l.bench), p.name, "says nothing");
+    ok(p.things.length <= 3, p.name, "the shelf is too short");
   }
-  const chance = odds.reduce((a, b) => a * b, 1),
-    lazy = Object.entries(lose)
-      .filter(([k, v]) => v === l.people.length && !FINE[l.id]?.includes(k))
-      .map(([k]) => k);
+  const s = follow(l, 0),
+    moves = s.n;
+  ok(!s.bad, l.id, "the way of the light bulb:", s.bad);
+  const loose = rate(300, () => !follow(l, 8).bad);
+  ok(loose === 1, l.id, "a finger that misses by 8 points wins only", loose);
+  const lazy = Object.entries(LAZY)
+    .filter(([k, f]) => {
+      const t = open(l);
+      l.people.forEach((_, i) => f(sit(t, i), t.fell[i]));
+      return !judge(t) && !FINE[l.id]?.includes(k);
+    })
+    .map(([k]) => k);
+  /* somebody who takes the scissors to any part, anywhere, sometimes after some water */
+  const chance = rate(3000, () => {
+    const t = open(l);
+    l.people.forEach((p, i) => {
+      const h = sit(t, i),
+        n = 1 + Math.floor(rnd() * 3);
+      t.asked[i] = Math.floor(rnd() * 2);
+      for (let k = 0; k < n; k++) {
+        if (rnd() < 0.4) h.wet = !h.wet;
+        if (l.comb && h.wet && rnd() < 0.25)
+          R.comb(
+            h,
+            ["fringe", "left", "right"][Math.floor(rnd() * 3)],
+            ["left", "right", "back"][Math.floor(rnd() * 3)],
+          );
+        else across(h, t.fell[i], 0.6 + rnd() * 6, [R.ZONES[Math.floor(rnd() * 4)]], h.wet);
+      }
+    });
+    return !judge(t);
+  });
   if (table)
     console.log(
       l.id,
-      l.name.padEnd(26),
+      l.name.padEnd(30),
       "moves",
       moves,
       "tea",
@@ -204,32 +210,112 @@ const TRAPS = {
   ],
 };
 for (const [id, cuts] of Object.entries(TRAPS)) {
-  const p = levels.find((l) => l.id === id).people[0],
-    h = R.grow(p.hair),
-    fell = [];
+  const t = open(levels.find((l) => l.id === id)),
+    h = sit(t, 0);
   for (const [zones, v, wet] of cuts) {
     h.wet = false;
-    across(h, fell, v, zones, wet);
+    across(h, t.fell[0], v, zones, wet);
   }
-  const why = judge(p, h, fell);
+  const why = judge(t);
   ok(why, id, "the obvious way wins");
   if (table) console.log(id, why);
 }
+/* ---------- the same for the later ones, where one also combs, asks, and has two in the shop ---------- */
 {
-  /* the feast, as if it stayed dry */
-  const [runa, noor, josef] = levels.at(-1).people;
-  for (const [p, z, v] of [
-    [runa, ["fringe"], 2.4],
-    [noor, ["left", "right"], 6.8],
-    [josef, ["beard"], 1.8],
-  ]) {
-    const h = R.grow(p.hair),
-      fell = [];
-    across(h, fell, v, z);
-    ok(judge(p, h, fell), "c6", p.name, "forgets the rain and wins");
+  const SIDES = ["left", "right"],
+    /** v: where one cuts, as one sees it. */
+    cut = (zones, v, wet) => (t, i) => {
+      t.heads[i].wet = !!wet;
+      across(t.heads[i], t.fell[i], v, zones, wet);
+    },
+    comb = (z, way) => (t, i) => {
+      t.heads[i].wet = true;
+      R.comb(t.heads[i], z, way);
+    },
+    ask = (t, i) => t.asked[i]++,
+    wrong = {
+      "d1 all of it with the comb": [[comb("left", "back"), comb("fringe", "right")]],
+      "d1 all of it with the scissors": [[cut(["fringe"], 2.2), cut(["left"], 2.6)]],
+      "d2 leaves it, it is shorter than in the photo": [[]],
+      "d2 half of what the photo shows": [[cut(SIDES, 3.3, true)]],
+      "d3 half of the fringe, with a step": [
+        [(t) => t.fell[0].push(...R.cut(t.heads[0], R.snip(t.heads[0], [R.MID, 130, 232, 130])))],
+      ],
+      "d3 level": [[cut(["fringe"], 1.6)]],
+      "d4 doesn't ask": [[]],
+      "d4 asks and cuts": [[ask, ask, cut(SIDES, 1.6)]],
+      "d5 thinks that it grows": [[cut(["fringe"], 1), cut(SIDES, 4)]],
+      "d6 a long one from each side": [[cut(SIDES, 4)]],
+      "d6 the fringe for the short ones": [[cut(["left"], 4), cut(["fringe"], 0.5)]],
+      "e1 at the same place while hers is wet": [[cut(SIDES, 4.2)], [cut(["fringe"], 1.6, true)]],
+      "e1 only the first": [[cut(SIDES, 4.2)], []],
+      "e2 both sides the same": [[cut(SIDES, 2.8)]],
+      "e2 the rain on both sides": [[cut(SIDES, 1.8)]],
+      "e2 one side only": [[cut(["left"], 2.8)]],
+      "e3 the wrong one": [[], [cut(SIDES, 2.3)]],
+      "e3 a little": [[cut(SIDES, 4)], []],
+      "e4 nine weeks forgotten": [[cut(["fringe"], 4.8, true), cut(SIDES, 9, true)]],
+      "e4 three fingers less, as one sees it": [[cut(["fringe"], 0.8, true), cut(SIDES, 3, true)]],
+      "e5 scissors for the ears": [[cut(SIDES, 5.8)], [cut(SIDES, 2.6), cut(["fringe"], 2.3)]],
+      "e5 the prince a bit too short": [
+        [cut(SIDES, 4.6)],
+        [cut(["fringe"], 2.3), comb("left", "back"), comb("right", "back")],
+      ],
+      "e5 the fringe very short": [
+        [cut(SIDES, 5.8)],
+        [cut(["fringe"], 1.4), comb("left", "back"), comb("right", "back")],
+      ],
+      "e6 him like her": [
+        [cut(SIDES, 3.4), cut(["fringe"], 1.5)],
+        [cut(["fringe"], 3, true), cut(SIDES, 6.8, true)],
+      ],
+      "e6 her as the photo looks, but wet": [
+        [cut(SIDES, 2.2), cut(["beard"], 1.3), comb("fringe", "left")],
+        [cut(["fringe"], 1.5, true), cut(SIDES, 3.4, true)],
+      ],
+    };
+  for (const [name, people] of Object.entries(wrong)) {
+    const t = open(levels.find((l) => l.id === name.slice(0, 2)));
+    people.forEach((all, i) => {
+      sit(t, i);
+      for (const f of all) f(t, i);
+    });
+    const why = judge(t);
+    ok(why, name, "wins");
+    if (table) console.log(name, "->", why);
+  }
+  /* what isn't the light bulb's way and still right */
+  const right = {
+    "d6 the other way round": [[cut(["right"], 4), cut(["left"], 6), cut(["left"], 4)]],
+    "e5 the fringe combed, not cut": [
+      [cut(SIDES, 5.8)],
+      [comb("left", "back"), comb("right", "back"), comb("fringe", "right")],
+    ],
+    "e3 a little off Ole too": [[cut(SIDES, 2)], [cut(SIDES, 5.6)]],
+  };
+  for (const [name, people] of Object.entries(right)) {
+    const t = open(levels.find((l) => l.id === name.slice(0, 2)));
+    people.forEach((all, i) => {
+      sit(t, i);
+      for (const f of all) f(t, i);
+    });
+    ok(!judge(t), name, "loses:", judge(t));
   }
 }
-ok(new Set(levels.map((l) => l.id)).size === levels.length && chapters.length === 3, "the names of the levels");
+{
+  /* the feast, as if it stayed dry */
+  const l = levels.find((q) => q.id === "c6");
+  [
+    [["fringe"], 2.4],
+    [["left", "right"], 6.8],
+    [["beard"], 1.8],
+  ].forEach(([z, v], i) => {
+    const t = open({ ...l, people: [l.people[i]] });
+    across(sit(t, 0), t.fell[0], v, z);
+    ok(judge(t), "c6", l.people[i].name, "forgets the rain and wins");
+  });
+}
+ok(new Set(levels.map((l) => l.id)).size === levels.length && chapters.length === 5, "the names of the levels");
 ok(starsFor(3, 3, 0) === 3 && starsFor(3, 3, 1) === 2 && starsFor(5, 3, 0) === 2 && starsFor(9, 3, 1) === 1, "stars");
 if (bad) {
   console.log(`${bad} wrong`);

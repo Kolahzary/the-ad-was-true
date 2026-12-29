@@ -1,18 +1,27 @@
 // Who sits down, what they say, what they don't say, and the day it is for.
 import {
+  alike,
+  cutsOf,
+  differ,
   ears,
   ends,
   even,
   eyeShut,
   eyes,
+  grow,
   keeps,
   of,
+  on,
+  onDay,
   parted,
   pieces,
   seen,
+  smooth,
   type Day,
   type Goal,
   type Grown,
+  type Head,
+  type Piece,
   type Way,
   type Wish,
   type Zone,
@@ -34,7 +43,11 @@ export type Place =
   | "kitchen"
   | "stage"
   | "fountain"
-  | "feast";
+  | "feast"
+  | "roof"
+  | "studio"
+  | "ferry"
+  | "ice";
 export interface Scene {
   place: Place;
   /** When and where, over the picture. */
@@ -45,6 +58,8 @@ export interface Scene {
   glad: string;
   /** With the hat on. */
   hat?: boolean;
+  /** The first two are in the picture, side by side. */
+  both?: boolean;
 }
 export interface Thing {
   icon: string;
@@ -52,14 +67,26 @@ export interface Thing {
   /** What they say when you look at it. */
   say: string;
   /** A picture of somebody: the hair as one sees it, in fingers. */
-  photo?: { look?: Look; hair: Grown; way?: Partial<Record<Zone, Way>>; hat?: boolean; stone?: boolean; wind?: number };
+  photo?: {
+    look?: Look;
+    hair: Grown;
+    way?: Partial<Record<Zone, Way>>;
+    hat?: boolean;
+    stone?: boolean;
+    wind?: number;
+    wet?: boolean;
+  };
   /** Something to read. */
   paper?: string[];
+  /** It blows, once from the left and once from the right. */
+  fan?: boolean;
 }
 export interface Customer {
   name: string;
   look: Look;
   hair: Grown;
+  /** How it is combed when they come in. */
+  way?: Partial<Record<Zone, Way>>;
   says: string;
   things: Thing[];
   asks: [string, string][];
@@ -77,7 +104,21 @@ export interface Level {
   /** So many moves long the tea is hot. */
   tea: number;
   comb?: boolean;
+  /** Both are in the shop, and they change places as often as you like. */
+  bench?: boolean;
+  /** It is the same head every time, so many fingers longer. */
+  back?: number;
 }
+/** The hair of somebody who sits down. heads: what became of those before. */
+export const seat = (l: Level, i: number, heads: Head[]): Head => {
+  const p = l.people[i],
+    h = l.back && i ? onDay(heads[i - 1], { grown: l.back }) : grow(p.hair);
+  h.wet = false;
+  Object.assign(h.way, p.way);
+  /* what is there now is what it may be compared with */
+  for (const k of h.locks) k.was = k.long;
+  return h;
+};
 
 /** Straight hair as one sees it, dry. */
 const dry = (h: Omit<Grown, "kind">): Grown => ({
@@ -778,6 +819,772 @@ const josef2: Customer = {
   think: "It will rain all day. A wet beard hangs a finger lower.",
 };
 
+/* ---------- what lasts, and what doesn't ---------- */
+const emil: Customer = {
+  name: "Emil",
+  look: { skin: 2, hair: "#5b3a22", coat: "#e06a4a", stud: true },
+  hair: dry({ fringe: 3.6, left: 5.4, right: 5.4 }),
+  says: "I have a star in my ear! Tonight everybody has to see it. And on Sunday Grandma mustn't!",
+  things: [
+    {
+      icon: "box",
+      name: "A little box",
+      say: "The star is in my left ear, there, under the hair. Only that one. Friday was my brave day.",
+    },
+    {
+      icon: "paper",
+      name: "From Grandma",
+      say: "She sees everything. But she doesn't look under hair.",
+      paper: ["Dear Emil,", "lunch is on SUNDAY.", "First the bath,", "then the soup.", "And I want to see your eyes!"],
+    },
+  ],
+  asks: [
+    ["Can't you take it out on Sunday?", "Not for six weeks, they said. Or it grows shut."],
+    ["Can you comb your own hair?", "Me? I only wash it. Then it does what it wants."],
+  ],
+  scenes: [
+    {
+      place: "party",
+      when: "Tonight",
+      day: {},
+      wishes: [
+        (h) =>
+          h.way.left !== "back" && of(h, "left").some((l) => seen(h.kind, l.long, h.wet) > 3)
+            ? "Nobody saw my star! It was under my hair all evening."
+            : null,
+        eyes("They saw my star. But I didn't see them, with all that in my eyes."),
+      ],
+      glad: '"Is that a STAR?" they all said. Yes. It is a star.',
+    },
+    {
+      place: "kitchen",
+      when: "On Sunday, after the bath",
+      day: { washed: true },
+      wishes: [
+        ends(
+          ["left"],
+          4.2,
+          99,
+          '"What is that in your ear?" said Grandma. Hair that is off can\'t come back down.',
+          "",
+        ),
+        ends(["right"], 4.2, 99, '"Why is it short on one side?" said Grandma. And then she looked very closely.', ""),
+        eyes('The bath took out what you had combed. "I can\'t see your eyes," said Grandma, and lifted all my hair.'),
+        ends(["fringe"], 0.9, 9, '"Who took your fringe?" said Grandma. And then she looked very closely.', ""),
+      ],
+      glad: '"What nice hair you have," said Grandma. She got me more soup.',
+    },
+  ],
+  goal: { fringe: 3.1, comb: { left: "back" } },
+  think:
+    "A bath undoes what the comb did, but not what the scissors did. Which of the two is for his ear, and which for his eyes?",
+};
+const carla: Customer = {
+  name: "Carla",
+  look: { skin: 2, hair: "#6b2f2a", coat: "#3f8f7a", lashes: true },
+  hair: curls({ fringe: 1.4, left: 5, right: 5 }),
+  says: "This is the best haircut I ever had. Exactly the same again, please!",
+  things: [
+    {
+      icon: "photo",
+      name: "The holiday photo",
+      say: "Me, on the second day. The other twelve looked the same.",
+      photo: { hair: { kind: "curly", fringe: 2.8, left: 6.6, right: 6.6 }, wet: true },
+    },
+    { icon: "shoes", name: "New shoes", say: "For the ball on Saturday. Indoors! I have had enough weather." },
+  ],
+  asks: [
+    [
+      "Isn't it shorter than that already?",
+      "No, no, it has grown a lot since then! It only looks shorter. Why does it look shorter?",
+    ],
+    ["Where was that?", "In the mountains. Or behind them. We never saw them."],
+  ],
+  scenes: [
+    {
+      place: "party",
+      when: "On Saturday, at the ball",
+      day: {},
+      wishes: [
+        ends(
+          SIDES,
+          2.5,
+          4.1,
+          "In the photo it was soaked. Now it is dry and jumps up. It is much shorter than it was then!",
+          "That isn't my haircut. In the photo it was raining, and wet curls hang twice as low!",
+        ),
+        keeps(["fringe"], "The fringe is still the one from the holiday! Or it was."),
+      ],
+      glad: "That's it, that's the one! It only looked different in the rain.",
+    },
+  ],
+  goal: { left: 6.6, right: 6.6 },
+  think: "It is raining in her photo. Wet her hair too, and then compare.",
+};
+const vera: Customer = {
+  name: "Vera",
+  look: { skin: 1, hair: "#5d6a8c", coat: "#2c3a6b", old: true, bare: true },
+  hair: dry({ fringe: 4.2, left: 4.6, right: 4.6 }),
+  says: "The comet comes tonight! My right eye must be free, with the eyebrow. And nobody may see my left eyebrow.",
+  things: [
+    {
+      icon: "candle",
+      name: "A candle",
+      say: "I fell asleep over my star maps. That was my left eyebrow. It will grow again.",
+    },
+    {
+      icon: "paper",
+      name: "Her notebook",
+      say: "It only comes every seventy-six years. I can't come back for the next one.",
+      paper: [
+        "The comet: 21:14",
+        "Right eye: telescope.",
+        "The ring goes round the",
+        "eye and the eyebrow.",
+        "Left eye: shut.",
+      ],
+    },
+    {
+      icon: "stairs",
+      name: "A drawing",
+      say: "My nephew drew my last haircut. It had a step in it. He gave me a banister. No steps, please!",
+    },
+  ],
+  asks: [
+    ["Your left eye will be covered too.", "That one is shut anyway. One eye for the stars, one for sleeping."],
+    ["Shall I comb it to one side?", "The roof is open at night, and it is damp. It never stays."],
+  ],
+  scenes: [
+    {
+      place: "roof",
+      when: "Tonight, 21:14, on the roof",
+      day: {},
+      wishes: [
+        (h) =>
+          of(h, "fringe").some((l) => l.x >= 20 && seen(h.kind, l.long, h.wet) > 1.9)
+            ? "There was hair in the telescope. I have discovered a new black comet. It is my fringe."
+            : null,
+        (h) =>
+          of(h, "fringe").some((l) => l.x <= -20 && seen(h.kind, l.long, h.wet) < 2.2)
+            ? '"What happened to your eyebrow?" they all asked. Nobody looked at the comet.'
+            : null,
+        smooth("I saw the comet. And everybody saw the step in my hair. My nephew is drawing it again."),
+        keeps(SIDES, "I saw the comet. But why are the sides shorter? They were never in the way."),
+      ],
+      glad: "It has two tails! And everybody asks who does my hair. It goes down like a comet, they say.",
+    },
+  ],
+  goal: { slope: [3.6, 0.8] },
+  think: "Long on the left, short on the right, and no step between them. That is one line, but not a level one.",
+};
+const olsen2: Customer = {
+  name: "Mr. Olsen",
+  look: olsen.look,
+  hair: dry({ fringe: 3.6, left: 2.3, right: 2.3 }),
+  way: { fringe: "right" },
+  says: "As always, please.",
+  things: [
+    { icon: "bowler", name: "His hat", say: "A good hat." },
+    olsen.things[1],
+    { icon: "cake", name: "A cake", say: "Hm? Oh, that. It is far too big for one." },
+  ],
+  asks: [
+    ["Weren't you here yesterday?", "Was I? Hm. Yes. So I was."],
+    ["How is your wife?", "She is with our daughter. Until Sunday. It is very quiet at home. The clock is loud."],
+    ["Shall we eat some of that cake?", "Well. If you have the time. I have brought two forks. By chance."],
+  ],
+  scenes: [
+    {
+      place: "home",
+      when: "At home",
+      day: {},
+      wishes: [
+        keeps(["fringe", "left", "right"], "Hm. It was as always when I came in. Now it isn't.", 0.3),
+        parted("Hm. It was as always when I came in. Now it hangs in my face."),
+        (_, __, all) =>
+          all.asked < 2 ? "Hm. That was quick. Then I went home and ate the cake. The clock was very loud." : null,
+      ],
+      glad: "As always. Thank you. I'll come again tomorrow, if it has grown.",
+    },
+  ],
+  goal: { ask: 2 },
+  think: "Compare him with his photo. There is nothing to cut. So why has he come, with a cake for two?",
+};
+const mila: Customer = {
+  name: "Mila",
+  look: { skin: 0, hair: "#4a2c2a", coat: "#f2b632", lashes: true, freckles: true },
+  hair: dry({ fringe: 3.8, left: 8.2, right: 8.2 }),
+  says: "In three weeks I'm ten! Then I want to look like me again. Like in the photo.",
+  things: [
+    {
+      icon: "photo",
+      name: "A photo",
+      say: "That's me, before I was ill.",
+      photo: { hair: dry({ fringe: 2, left: 5, right: 5 }) },
+    },
+    {
+      icon: "parcel",
+      name: "A parcel",
+      say: "It came in this, with the post! All of it. Somebody had two long plaits and gave them away.",
+    },
+    {
+      icon: "paper",
+      name: "An invitation",
+      say: "You can come too! The lights go out for the candles.",
+      paper: ["Mila is TEN!", "The party is", "in three weeks,", "in the evening."],
+    },
+  ],
+  asks: [
+    ["Does it grow?", "This one? No! It's a wig. My own is coming too, underneath. It is this long already: hardly."],
+    ["May I make it wet?", "Yes, it's real hair. It just isn't mine. Well, now it is."],
+  ],
+  scenes: [
+    {
+      place: "party",
+      when: "Three weeks later, at her party",
+      day: {},
+      wishes: [
+        ends(
+          SIDES,
+          4.4,
+          5.75,
+          "It's a finger too short! Did you think it grows? It's a wig, silly.",
+          "It is longer than in the photo. Grandpa asked who I am.",
+        ),
+        ends(
+          ["fringe"],
+          1.4,
+          2.7,
+          "The fringe is too short! Did you think it grows? It's a wig, silly.",
+          "I can't see my candles!",
+        ),
+      ],
+      glad: '"There she is," said Grandpa. And I blew them all out at once.',
+    },
+  ],
+  goal: { fringe: 3, left: 6, right: 6 },
+  think: "It came with the post. What comes in a parcel doesn't grow. So it has to be like the photo today already.",
+};
+const yusuf: Customer = {
+  name: "Yusuf",
+  look: { skin: 3, hair: "#2a2226", coat: "#5f86c9", moustache: true },
+  hair: dry({ fringe: 1.7, left: 8, right: 8 }),
+  says: "I make my brushes from my own hair. One long and two short ones, please! And at the end both sides the same.",
+  things: [
+    {
+      icon: "paper",
+      name: "His list",
+      say: "I take the hair as it falls. I can't cut. That is why I paint.",
+      paper: [
+        "For my brushes, as it falls:",
+        "1 long piece, 4 fingers",
+        "2 short pieces, 2 fingers",
+        "Both sides the same length!",
+      ],
+    },
+    { icon: "brushes", name: "The old brushes", say: "They have painted eleven thousand clouds. Now they are tired." },
+  ],
+  asks: [
+    ["Can't you cut a long one in two?", "Me? With scissors? Look at my moustache. No. As it falls!"],
+    ["May I take it from the fringe?", "There isn't enough of it. The sides are long, take it there."],
+  ],
+  scenes: [
+    {
+      place: "studio",
+      when: "In the afternoon, at his easel",
+      day: {},
+      wishes: [
+        (_, fell) => {
+          const all = [...cutsOf(fell, "left"), ...cutsOf(fell, "right")],
+            long = all.filter((v) => v >= 3.4).length,
+            short = all.filter((v) => v >= 1.2 && v <= 2.85).length;
+          return long < 1
+            ? "I have no long brush! How do I paint the sky without a long brush?"
+            : short < 2
+              ? long > 1
+                ? "Two long ones? One long and two short, it says. And I can't cut them!"
+                : "I need two short ones too, two fingers each. How do I paint the small clouds?"
+              : null;
+        },
+        even("Three fine brushes. But one side is longer than the other. Now my head paints a slope."),
+        ends(SIDES, 2.4, 99, "Three fine brushes. But that was more hair than I wanted to give.", ""),
+        keeps(["fringe"], "Three fine brushes. But the fringe? I had nothing planned for that."),
+      ],
+      glad: "One for the sky and two for the clouds! And nobody sees where they came from.",
+    },
+  ],
+  goal: {
+    cuts: [
+      ["left", 5],
+      ["right", 7],
+      ["right", 5],
+    ],
+    over: (fell) => cutsOf(fell, "left").some((v) => v < 3.4) || cutsOf(fell, "right").some((v) => v > 2.85),
+  },
+  think:
+    "One side gives the long piece. The other side gives the two short ones, one after the other. How long are both sides then?",
+};
+
+/* ---------- more than one ---------- */
+const TOMORROW: Thing = {
+  icon: "paper",
+  name: "From the school",
+  say: "We always stand next to each other.",
+  paper: ["The class photo", "TOMORROW at ten,", "indoors, in the gym.", "Please smile!"],
+};
+const mia: Customer = {
+  name: "Mia",
+  look: { skin: 0, hair: "#8a4b2a", coat: "#58a6d8", lashes: true, freckles: true },
+  hair: dry({ fringe: 2.2, left: 6.8, right: 6.8 }),
+  says: "We are best friends. In the class photo we want to look the same, Juna and I!",
+  things: [
+    TOMORROW,
+    {
+      icon: "bands",
+      name: "Two bracelets",
+      say: "One is hers. We made them the same, so that you can't tell them apart.",
+    },
+  ],
+  asks: [
+    ["Who shall look like whom?", "Hm. I like her sides. She likes my fringe."],
+    ["Do you do everything together?", "Everything. Only maths she does alone."],
+  ],
+  scenes: [
+    {
+      place: "school",
+      when: "The next morning, in the gym",
+      day: {},
+      both: true,
+      wishes: [
+        on(0, ends(SIDES, 2.8, 99, "Mia's sides are shorter than anybody wanted. Mum has already phoned.", "")),
+        on(1, ends(SIDES, 2.8, 99, "Juna's sides are shorter than anybody wanted. Dry curls jump up to half!", "")),
+        on(0, ends(["fringe"], 0.8, 9, "Where is Mia's fringe? That was the best thing about her.", "")),
+        on(1, ends(["fringe"], 0.8, 9, "Where is Juna's fringe? Dry curls jump up to half!", "")),
+        alike(["fringe"], '"Left: Mia. Right: Juna," said the photographer. The fringes aren\'t the same!'),
+        alike(SIDES, '"Left: Mia. Right: Juna," said the photographer. The sides aren\'t the same!'),
+      ],
+      glad: '"Which of you is Mia?" said the photographer. "Both!" we said.',
+    },
+  ],
+  goal: { left: 5.2, right: 5.2 },
+  think: "Hair doesn't get longer. So for every part, whoever has less of it shows how long it will be for both.",
+};
+const juna: Customer = {
+  name: "Juna",
+  look: { skin: 3, hair: "#241a1c", coat: "#58a6d8", lashes: true },
+  hair: curls({ fringe: 3.6, left: 4.2, right: 4.2 }),
+  says: "The same as Mia, please. She'll be the same as me.",
+  things: [TOMORROW, { icon: "bands", name: "Two bracelets", say: "This one is mine. Or this one." }],
+  asks: [["What if it rains?", "In the gym? Then we have a new gym to pay for."]],
+  scenes: [],
+  goal: { fringe: 4.4 },
+  think: "Her sides are the shorter ones, so they stay. Her fringe has to look like Mia's when it is dry.",
+};
+const ines: Customer = {
+  name: "Captain Ines",
+  look: { skin: 2, hair: "#3a2a2a", coat: "#23406b", lashes: true },
+  hair: dry({ fringe: 1.5, left: 7.4, right: 7.4 }),
+  says: "I take the ferry over and back again, and I have to see where I'm going. But leave me as much hair as you can!",
+  things: [
+    {
+      icon: "photo",
+      name: "A postcard",
+      say: "Me, on the way out. On the way back I look the other way. The wind doesn't.",
+      photo: { hair: dry({ fringe: 1.5, left: 7.4, right: 7.4 }), wind: 0.5 },
+    },
+    {
+      icon: "paper",
+      name: "Her timetable",
+      say: "Every day of the year. The ferry is never late. The weather isn't, either.",
+      paper: ["The ferry, tomorrow", "Out at 9: wind, dry.", "Back at 4: the same wind,", "and pouring rain."],
+    },
+    { icon: "fan", name: "Your fan", say: "It turns round and round. Tap it and see.", fan: true },
+  ],
+  asks: [
+    ["Can I tie it back?", "I tried a ribbon. It is in Norway now."],
+    ["Do both sides have to be the same?", "On a ship? Nothing is the same on both sides."],
+  ],
+  scenes: [
+    {
+      place: "ferry",
+      when: "At nine, on the way out",
+      day: { wind: 1 },
+      wishes: [
+        ends(
+          ["left"],
+          2.4,
+          3.35,
+          "I see everything. But on the side of the morning you could have left me more. It was dry!",
+          "The wind blew it right into my eyes. We were in the harbour, and then we were in the fish shop.",
+        ),
+        keeps(["fringe"], "I see everything. But the fringe never did any harm."),
+      ],
+      glad: "Out of the harbour, past the buoy, and nobody got wet. Not yet.",
+    },
+    {
+      place: "ferry",
+      when: "At four, on the way back",
+      day: { wind: -1, wet: true },
+      wishes: [
+        ends(
+          ["right"],
+          2.2,
+          3.2,
+          "I see everything. But that side could have been longer. I did ask!",
+          "Now the wind comes from the other side, and wet hair is a finger longer. I've taken us to the wrong island.",
+        ),
+      ],
+      glad: "Home, on time, in the rain, and with more hair than the last captain.",
+    },
+  ],
+  goal: { left: 3.8, right: 2.8 },
+  think:
+    "On the way out the wind blows one side into her face, and it is dry. On the way back it is the other side, and that one is wet.",
+};
+const BROTHER: Look = { skin: 1, hair: "#b5622c", coat: "#4f9a57", freckles: true };
+const CAKE: Thing = {
+  icon: "glasses",
+  name: "Grandma's glasses",
+  say: "They are very old. She only sees that hair is different when it is three fingers or more.",
+};
+const max: Customer = {
+  name: "Max",
+  look: BROTHER,
+  hair: dry({ fringe: 1.8, left: 6.2, right: 6.2 }),
+  says: "Grandma always mixes us up, and then Ole gets my cake. Make us different! But I'm the long one.",
+  things: [
+    CAKE,
+    { icon: "ball", name: "A football", say: "I'm in goal. Ole isn't. He just stands there and says poems." },
+  ],
+  asks: [
+    ["Why do you want to be the long one?", "Because Ole wants to be the long one."],
+    ["Would short be so bad?", "Hm. In goal it would be quite good. Don't tell Ole."],
+  ],
+  scenes: [
+    {
+      place: "home",
+      when: "On Sunday, at Grandma's",
+      day: {},
+      both: true,
+      wishes: [
+        on(0, ends(SIDES, 1, 99, "Max has no hair left! Grandma gave him a hat instead of cake.", "")),
+        differ(SIDES, 3, '"One for Max," said Grandma, and gave it to Ole. "And one for Max." To Ole.'),
+      ],
+      glad: '"One for Max, one for Ole," said Grandma. "You look so different! I never noticed."',
+    },
+  ],
+  goal: { left: 3.3, right: 3.3 },
+  think: "Both want to be the long one. Ask both why. One of them has a reason.",
+};
+const ole: Customer = {
+  name: "Ole",
+  look: { ...BROTHER, coat: "#c2a03a" },
+  hair: dry({ fringe: 1.8, left: 6.4, right: 6.4 }),
+  says: "Make us different, yes! But I'm the long one. Max can be the short one.",
+  things: [
+    CAKE,
+    {
+      icon: "paper",
+      name: "Something to learn",
+      say: "Act three is where I turn round. Then they all scream.",
+      paper: ["OLE is the elf.", "Nobody may see his ears", "before act three!"],
+    },
+  ],
+  asks: [
+    [
+      "Why do you want to be the long one?",
+      "I'm the elf! And my ears are quite normal. If they see them they know it.",
+    ],
+    ["When is the play?", "Tonight! And on Sunday we go to Grandma."],
+  ],
+  scenes: [
+    {
+      place: "stage",
+      when: "Tonight, in act one",
+      day: {},
+      wishes: [
+        (h) =>
+          h.way.left === "back" || h.way.right === "back" || SIDES.some((z) => of(h, z).some((l) => l.long < 5.2))
+            ? '"That elf has ears like me!" a boy shouted, in act one.'
+            : null,
+      ],
+      glad: "Nobody knew before act three. Then they all screamed.",
+    },
+  ],
+  goal: {},
+  think: "He needs his hair tonight. So he isn't the one who gets shorter.",
+};
+const solveig: Customer = {
+  name: "Solveig",
+  look: { skin: 0, hair: "#c98a3c", coat: "#d9483d", lashes: true, freckles: true },
+  hair: curls({ fringe: 2.4, left: 5, right: 5 }),
+  says: "Nine weeks on the ice, counting seals, and no barber anywhere! It has to be right for all of them.",
+  things: [
+    {
+      icon: "paper",
+      name: "Rules for the ice",
+      say: "The last page is about bears. I skipped it.",
+      paper: [
+        "On the ice",
+        "First day: 40 below zero.",
+        "Cover your ears!",
+        "Hood: it only shuts if no",
+        "hair is longer than 4½.",
+      ],
+    },
+    {
+      icon: "calendar",
+      name: "A calendar",
+      say: "Nine weeks. Three of these, that's what the barber before you said. Three of what?",
+    },
+    {
+      icon: "seal",
+      name: "A seal",
+      say: "A wooden one, for practice. One. You see, it works. But I need my eyes for it.",
+    },
+  ],
+  asks: [
+    [
+      "How fast does it grow?",
+      "A finger in three weeks, like everybody's. A long one. But I only ever see half of it, with these curls.",
+    ],
+    ["Does it get wet there?", "Wet? It is all ice. The driest place in the world."],
+  ],
+  scenes: [
+    {
+      place: "ice",
+      when: "The first day",
+      day: {},
+      wishes: [
+        ends(
+          SIDES,
+          2.35,
+          99,
+          "40 below zero, and my ears are outside! I count with one hand and hold my ears with the other.",
+          "",
+        ),
+        ends(["fringe"], 0.3, 9, "My forehead is blue. Really blue.", ""),
+      ],
+      glad: "Warm ears! Two hundred and six seals, and one that was a stone.",
+    },
+    {
+      place: "ice",
+      when: "Nine weeks later, the last day",
+      day: { grown: 3 },
+      wishes: [
+        eyes("It has grown into my eyes. Seven thousand seals. Or one, very often."),
+        ends(SIDES, 0, 4.62, "", "Nine weeks! The hood doesn't shut any more, and there is snow in it."),
+      ],
+      glad: "Nine thousand, four hundred and twelve seals. I know them all by name.",
+    },
+  ],
+  goal: { fringe: 1.8, left: 5.5, right: 5.5 },
+  think:
+    "It grows three fingers in nine weeks. Wet, that's three fingers longer. But dry curls show only half of that, so one and a half.",
+};
+const ROLES: Thing = {
+  icon: "paper",
+  name: "The programme",
+  say: "Three parts in six weeks. I come to you twice. For the witch there is no time.",
+  paper: [
+    "TONIGHT: the prince.",
+    "His hair ends at the chin.",
+    "IN 3 WEEKS: the monk.",
+    "Ears free, eyes free.",
+    "IN 6 WEEKS: the witch.",
+    "Very long hair, 7 fingers!",
+    "Nobody sees her eyes.",
+  ],
+};
+const FILIPPA: Look = { skin: 1, hair: "#30202c", coat: "#8a4fae", lashes: true };
+const filippa: Customer = {
+  name: "Filippa",
+  look: FILIPPA,
+  hair: dry({ fringe: 2.2, left: 9, right: 9 }),
+  says: "Tonight I'm the prince! His hair ends at the chin. And look at the programme before you start, please.",
+  things: [ROLES, { icon: "crown", name: "A crown", say: "Paper. But the king and I are the only ones who know." }],
+  asks: [
+    ["Where does a chin begin?", "At five, I'd say, and it ends at six. The first row isn't that exact."],
+    ["Is there no wig for the witch?", "There was one. The goat ate it."],
+  ],
+  scenes: [
+    {
+      place: "stage",
+      when: "Tonight: the prince",
+      day: {},
+      wishes: [
+        ends(
+          SIDES,
+          4.4,
+          6.55,
+          '"Is that the prince or the baby?" somebody asked. It should end at the chin.',
+          '"What a lovely princess!" somebody said. It should end at the chin.',
+        ),
+        eyes("The prince fell off his horse. He couldn't see it."),
+      ],
+      glad: "They threw flowers at the prince. And one shoe.",
+    },
+  ],
+  goal: { left: 6.8, right: 6.8 },
+  think: "It may be anywhere at her chin tonight. But in six weeks it has to be very long. So how much do you leave?",
+};
+const filippa2: Customer = {
+  name: "Filippa",
+  look: FILIPPA,
+  hair: filippa.hair,
+  says: "Three weeks! It is all still from you, only longer. Tonight I'm the monk. Then we travel, and I can't come again.",
+  things: [
+    ROLES,
+    { icon: "candle", name: "A candle", say: "The monk carries it. I burnt the prince with it, by mistake." },
+  ],
+  asks: [
+    ["Does the monk have short hair?", "It only says ears free. He could have it anywhere."],
+    ["What does the witch look like?", "Nobody knows! All one sees is hair. Down to here, and over the eyes."],
+  ],
+  scenes: [
+    {
+      place: "church",
+      when: "Tonight: the monk",
+      day: {},
+      wishes: [
+        ears('"Brother, can you hear me?" said the abbot. Ears free, it says.'),
+        eyes('"Brother, can you see me?" said the abbot. Eyes free, it says.'),
+      ],
+      glad: "I carried the candle through the whole church, and nothing burnt.",
+    },
+    {
+      place: "stage",
+      when: "Three weeks later: the witch",
+      day: { grown: 1 },
+      wishes: [
+        ends(
+          SIDES,
+          6.7,
+          99,
+          "\"That's no witch, that's the monk!\" they shouted. It should be 7 fingers long. What is off is off.",
+          "",
+        ),
+        (h) =>
+          eyeShut(h, -1) && eyeShut(h, 1)
+            ? null
+            : '"I know those eyes, that\'s the prince!" somebody shouted. The fringe was too short.',
+      ],
+      glad: "They were so afraid that they forgot to clap. Then they clapped until the goat came.",
+    },
+  ],
+  goal: { fringe: 3.25, comb: { left: "back", right: "back" } },
+  think:
+    "Ears can be free without scissors. And the fringe: out of her eyes tonight, and in front of them a finger later.",
+};
+const DAD: Look = { skin: 1, hair: "#8d8792", coat: "#4a5a3c", old: true },
+  MUM: Look = { skin: 1, hair: "#b9b3c4", coat: "#a8456a", old: true, lashes: true },
+  TABLE: Thing = {
+    icon: "paper",
+    name: "A card",
+    say: "The same table. They have kept it.",
+    paper: ["Thirty years!", "TONIGHT at eight.", "A table for two,", "by the window."],
+  };
+const dad: Customer = {
+  name: "Your father",
+  look: DAD,
+  hair: { ...dry({ fringe: 3.6, left: 5, right: 5 }), beard: 5.8 },
+  says: "I never asked anybody anything. Now I'm asking you. Make me look like on our wedding day! Don't tell your mother.",
+  things: [
+    TABLE,
+    {
+      icon: "photo",
+      name: "In his pocket",
+      say: "Of me? No, I don't have one of me. That's her. That's all I ever needed.",
+      photo: { look: { ...MUM, hair: "#7a3a24", old: false }, hair: curls({ fringe: 1.5, left: 3.4, right: 3.4 }) },
+    },
+  ],
+  asks: [
+    ["What did you look like?", "How should I know? I was looking at her."],
+    ["Who would know?", "Your mother. But I can't ask her, can I?"],
+    ["Why did you never ask anybody?", "They told me anyway. You only have to be slow enough."],
+  ],
+  scenes: [
+    {
+      place: "party",
+      when: "Tonight at eight, by the window",
+      day: {},
+      both: true,
+      wishes: [
+        on(
+          0,
+          ends(
+            ["beard"],
+            0.6,
+            2.1,
+            '"You had a beard," said your mother. "A small one. Where is it?"',
+            '"Are you in there?" said your mother. The beard was much shorter then.',
+          ),
+        ),
+        on(
+          0,
+          ends(
+            SIDES,
+            1.4,
+            3,
+            '"Were your ears always so big?" said your mother. "I remember more hair."',
+            '"I could see your ears then," said your mother.',
+          ),
+        ),
+        on(0, parted('"It lay to one side," said your mother. "Such a nice wave."')),
+        on(
+          1,
+          ends(
+            ["fringe"],
+            0.8,
+            2.3,
+            '"You had curls on your forehead," said your father.',
+            '"I could see your eyes then," said your father. "All day."',
+          ),
+        ),
+        on(
+          1,
+          ends(
+            SIDES,
+            2.6,
+            4.2,
+            '"It was longer," said your father. "It jumps up when it dries. I remember that."',
+            '"It was shorter," said your father. "I know the picture by heart."',
+          ),
+        ),
+      ],
+      glad: 'They looked at each other and said nothing at all. Then both said: "Who told you?"',
+    },
+  ],
+  goal: { left: 3.2, right: 3.2, beard: 2.3, comb: { fringe: "left" } },
+  think: "He only has a picture of her. Who has one of him? She is waiting on the bench.",
+};
+const mum: Customer = {
+  name: "Your mother",
+  look: MUM,
+  hair: curls({ fringe: 3.2, left: 5.4, right: 5.4 }),
+  says: "Tonight I want to look like on our wedding day. Don't tell your father! I've only got a picture of him.",
+  things: [
+    TABLE,
+    {
+      icon: "photo",
+      name: "In her purse",
+      say: "Look at him. He combed that for an hour. He thinks I don't know.",
+      photo: {
+        look: { ...DAD, hair: "#4a3424", old: false },
+        hair: { ...dry({ fringe: 3.6, left: 2.2, right: 2.2 }), beard: 2.3 },
+        way: { fringe: "left" },
+      },
+    },
+  ],
+  asks: [
+    ["What did you look like?", "Young! Ask your father. No, don't."],
+    ["He says he never asks.", "He asked once. It was raining, and I said yes."],
+  ],
+  scenes: [],
+  goal: { fringe: 3, left: 6.8, right: 6.8 },
+  think: "She only has a picture of him. He has the one of her, in his pocket.",
+};
+
 export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
   {
     title: "Just a little off",
@@ -851,8 +1658,73 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
       },
     ],
   },
+  {
+    title: "What stays, and what doesn't",
+    blurb: "The comb, the rain, the calendar: not all of them do what you think.",
+    levels: [
+      { id: "d1", name: "Not on Sunday", people: [emil], tea: 5, comb: true },
+      { id: "d2", name: "The holiday photo", people: [carla], tea: 4, comb: true },
+      {
+        id: "d3",
+        name: "The comet",
+        text: "The comb stays in the drawer today. But who says that a line has to be level?",
+        people: [vera],
+        tea: 3,
+      },
+      { id: "d4", name: "Wednesday", people: [olsen2], tea: 4, comb: true },
+      { id: "d5", name: "Ten years old", people: [mila], tea: 5, comb: true },
+      { id: "d6", name: "Three brushes", people: [yusuf], tea: 5, comb: true },
+    ],
+  },
+  {
+    title: "More than one",
+    blurb: "Two heads, two ways, two visits. Only all of it together is right.",
+    levels: [
+      {
+        id: "e1",
+        name: "Best friends",
+        text: "Tap whoever is waiting, and they change places. As often as you like, it costs nothing.",
+        people: [mia, juna],
+        tea: 6,
+        comb: true,
+        bench: true,
+      },
+      { id: "e2", name: "There and back", people: [ines], tea: 4, comb: true },
+      { id: "e3", name: "One for Max, one for Ole", people: [max, ole], tea: 5, comb: true, bench: true },
+      { id: "e4", name: "Nine weeks of ice", people: [solveig], tea: 6, comb: true },
+      {
+        id: "e5",
+        name: "The prince, the monk, the witch",
+        text: "She comes twice. What you leave today is what you find in three weeks.",
+        people: [filippa, filippa2],
+        tea: 8,
+        comb: true,
+        back: 1,
+      },
+      { id: "e6", name: "A table by the window", people: [dad, mum], tea: 11, comb: true, bench: true },
+    ],
+  },
 ];
 export const levels: Level[] = chapters.flatMap((c) => c.levels);
 /** Three stars while the tea is hot, two while it is warm. A hint costs one. */
 export const starsFor = (spent: number, tea: number, hints: number) =>
   Math.max(1, (spent <= tea ? 3 : spent <= tea + 3 ? 2 : 1) - (hints ? 1 : 0));
+/** One picture at the end: whose, which, and what is wrong in it. */
+export interface Shot {
+  who: number;
+  s: Scene;
+  bad: string | null;
+}
+/** What becomes of it, of everybody or of only one. asked: how many questions each was asked. */
+export const filmOf = (l: Level, heads: Head[], fell: Piece[][], asked: number[], only?: number): Shot[] =>
+  l.people.flatMap((p, who) =>
+    only !== undefined && only !== who
+      ? []
+      : p.scenes.map((s) => {
+          const day = heads.map((h) => onDay(h, s.day)),
+            all = { heads: day, fell, asked: asked[who] };
+          let bad: string | null = null;
+          for (const w of s.wishes) bad ??= w(day[who], fell[who], all);
+          return { who, s, bad };
+        }),
+  );

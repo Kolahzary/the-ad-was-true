@@ -1,5 +1,5 @@
 // The people in the mirror, and their hair, lock by lock.
-import { C, box, curve, done, line, oval, spot, type G } from "./brush.ts";
+import { C, box, curve, done, line, oval, poly, spot, type G } from "./brush.ts";
 import { AT, F, MID, TOP, eyeShut, of, point, seen, type Head, type Lock, type Zone } from "./rules.ts";
 
 export interface Look {
@@ -14,6 +14,10 @@ export interface Look {
   moustache?: boolean;
   /** Earrings that hang below the ears. */
   rings?: boolean;
+  /** A golden star in the left ear. */
+  stud?: boolean;
+  /** No eyebrow on the left. */
+  bare?: boolean;
   tie?: string;
   chain?: boolean;
   parrot?: boolean;
@@ -72,7 +76,7 @@ const lead = (l: Lock): Pt[] => {
   });
 };
 /** A straight lock as a shape: blunt where it was cut, thin where nobody ever did. */
-const ribbon = (p: Path2D, t: Pt[], w: number, blunt: boolean, more = 0) => {
+const ribbon = (p: Path2D, t: Pt[], w: number, blunt: boolean, more = 0, lean = 0) => {
   const L: Pt[] = [],
     R: Pt[] = [],
     n = t.length - 1;
@@ -84,9 +88,11 @@ const ribbon = (p: Path2D, t: Pt[], w: number, blunt: boolean, more = 0) => {
       half = (blunt ? w : w * Math.min(1, 0.3 + left * 0.75)) / 2 + more,
       nx = (-(by - ay) / d) * half,
       ny = ((bx - ax) / d) * half,
-      e = i === n ? more : 0;
-    L.push([x + nx + ((bx - ax) / d) * e, y + ny + ((by - ay) / d) * e]);
-    R.push([x - nx + ((bx - ax) / d) * e, y - ny + ((by - ay) / d) * e]);
+      e = i === n ? more : 0,
+      /* the end follows the line of the scissors */
+      f = i === n && blunt ? lean : 0;
+    L.push([x + nx + ((bx - ax) / d) * e, y + ny + ((by - ay) / d) * e + nx * f]);
+    R.push([x - nx + ((bx - ax) / d) * e, y - ny + ((by - ay) / d) * e - nx * f]);
   });
   [...L, ...R.reverse()].forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
   p.closePath();
@@ -160,8 +166,8 @@ const strands = (g: G, h: Head, locks: Lock[], tint: string, o: Shown, cap: bool
   const ts = locks.map((l) => (cap ? [...lead(l), ...trail(h, l, o)] : trail(h, l, o)));
   locks.forEach((l, i) => {
     const wide = WIDE[l.zone] * (1 - 0.2 * w);
-    ribbon(edge, ts[i], wide, l.cut, 2.6);
-    ribbon(shades[Math.abs(Math.round(l.x)) % 3], ts[i], wide, l.cut);
+    ribbon(edge, ts[i], wide, l.cut, 2.6, l.lean);
+    ribbon(shades[Math.abs(Math.round(l.x)) % 3], ts[i], wide, l.cut, 0, l.lean);
   });
   g.fillStyle = C.ink;
   g.fill(edge);
@@ -329,6 +335,16 @@ export const person = (g: G, p: Person) => {
     g.strokeStyle = dark;
     g.lineWidth = 2;
     g.stroke();
+    if (look.stud && s < 0) {
+      const p: number[] = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2,
+          r = i % 2 ? 4 : 9;
+        p.push(MID - 65 + Math.cos(a) * r, 205 + Math.sin(a) * r);
+      }
+      poly(g, p);
+      done(g, "#ffd23d", 2.2);
+    }
     if (look.rings) {
       line(g, [MID + s * 65, 206, MID + s * 65, 213], C.ink, 2);
       oval(g, MID + s * 65, 221, 7.5);
@@ -397,6 +413,7 @@ export const person = (g: G, p: Person) => {
   };
   for (const s of [-1, 1]) {
     eye(s, false);
+    if (look.bare && s < 0) continue;
     const up = p.mood === "shock" ? -6 : p.mood === "oops" ? 3 : 0;
     g.beginPath();
     g.moveTo(MID + s * 14, 153 + up + (p.mood === "oops" ? -5 : 0));

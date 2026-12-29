@@ -13,6 +13,8 @@ export interface Lock {
   /** The same when the customer came in. */
   was: number;
   cut: boolean;
+  /** How the end slopes after a cut that wasn't level. Only for the picture. */
+  lean?: number;
 }
 export interface Head {
   kind: Kind;
@@ -98,6 +100,8 @@ export interface Snip {
   hits: { lock: Lock; at: number }[];
   /** The longest piece that falls, in fingers. */
   off: number;
+  /** How steep the line is, down to the right. */
+  lean: number;
 }
 type Line = [number, number, number, number];
 /** A line that is nearly level becomes level, and a little longer at both ends than the finger drew it. */
@@ -154,6 +158,7 @@ export const snip = (h: Head, line: Line): Snip => {
   return {
     hits,
     off: hits.reduce((a, q) => Math.max(a, q.lock.long - real(h.kind, q.at, h.wet)), 0),
+    lean: Math.max(-1.5, Math.min(1.5, (y2 - y1) / Math.max(1, x2 - x1))),
   };
 };
 /** Pieces that fell: from where, and how long each was. */
@@ -174,6 +179,7 @@ export const cut = (h: Head, s: Snip): Piece[] => {
       off = lock.long - long;
     lock.long = long;
     lock.cut = true;
+    lock.lean = s.lean;
     return { zone: lock.zone, x: lock.x, long: off };
   });
   for (const z of ZONES) if (h.way[z] !== "down" && !holds(h, z)) h.way[z] = "down";
@@ -199,20 +205,30 @@ export interface Day {
   /** Fingers that it has grown until then: one in three weeks. */
   grown?: number;
   wind?: -1 | 1;
+  /** Washed and dry again: what the comb did is gone. */
+  washed?: boolean;
 }
 /** The same hair on that day. A comb holds until water, wind, or some weeks later. */
 export const onDay = (h: Head, d: Day): Head => {
   const q = copy(h);
   q.wet = !!d.wet;
   if (d.grown) for (const l of q.locks) l.long += d.grown;
-  if (d.wet || d.grown || d.wind || h.kind === "curly")
+  if (d.wet || d.grown || d.wind || d.washed || h.kind === "curly")
     q.way = { fringe: "down", left: "down", right: "down", beard: "down" };
   return q;
 };
 
 /* ---------- what a customer wants ---------- */
+/** Everybody who came, for wishes about more than one head. */
+export interface All {
+  /** Their hair on that day. */
+  heads: Head[];
+  fell: Piece[][];
+  /** How many questions this one was asked. */
+  asked: number;
+}
 /** Says what is wrong, or nothing. h: the hair on that day. */
-export type Wish = (h: Head, fell: Piece[]) => string | null;
+export type Wish = (h: Head, fell: Piece[], all: All) => string | null;
 const tips = (h: Head, z: Zone) => of(h, z).map((l) => seen(h.kind, l.long, h.wet));
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 /** Where a zone ends, between two places in the face. */
@@ -265,6 +281,37 @@ export const parted =
   (h) =>
     h.way.fringe === "left" || h.way.fringe === "right" ? null : why;
 
+/** The wish of somebody else in the picture. */
+export const on =
+  (who: number, w: Wish): Wish =>
+  (_, __, all) =>
+    w(all.heads[who], all.fell[who], all);
+/** How far the first two are apart, in what one sees. */
+const apart = (all: All, z: Zone) => Math.abs(mean(tips(all.heads[0], z)) - mean(tips(all.heads[1], z)));
+/** The first two look the same there. */
+export const alike =
+  (zones: Zone[], why: string): Wish =>
+  (_, __, all) =>
+    zones.some((z) => apart(all, z) > 0.8) ? why : null;
+/** The first two are at least so many fingers apart there. */
+export const differ =
+  (zones: Zone[], least: number, why: string): Wish =>
+  (_, __, all) =>
+    zones.some((z) => apart(all, z) < least) ? why : null;
+/** No steps between one lock and the next. */
+export const smooth =
+  (why: string): Wish =>
+  (h) => {
+    const t = tips(h, "fringe");
+    return t.some((v, i) => i && Math.abs(v - t[i - 1]) > 0.9) ? why : null;
+  };
+/** How long the pieces are that fell from one zone, one after the other. */
+export const cutsOf = (fell: Piece[], z: Zone) => {
+  const mine = fell.filter((p) => p.zone === z),
+    inner = Math.min(...mine.map((p) => Math.abs(p.x)));
+  return mine.filter((p) => Math.abs(p.x) === inner && p.long > 0.3).map((p) => p.long);
+};
+
 /* ---------- a way that works, for the light bulb and the test ---------- */
 export interface Goal {
   /** True lengths. What isn't named stays. */
@@ -275,11 +322,20 @@ export interface Goal {
   /** Only this part of the fringe, from and to. */
   part?: [number, number];
   comb?: Partial<Record<Zone, Way>>;
+  /** A fringe that isn't level: what one sees of it, dry, at the outer lock on the left and on the right. */
+  slope?: [number, number];
+  /** Cuts that have to come one after the other, instead of the lengths above. */
+  cuts?: [Zone, number][];
+  /** So many questions belong to it. */
+  ask?: number;
+  /** It can't be done any more, for a reason that the lengths don't show. */
+  over?: (fell: Piece[]) => boolean;
 }
 export type Step =
   | { do: "wet" }
   | { do: "cut"; line: Line; zone: Zone }
   | { do: "comb"; zone: Zone; way: Way }
+  | { do: "ask" }
   | { do: "done" }
   | { do: "gone" };
 const SPAN: Record<Zone, [number, number]> = {
@@ -288,23 +344,35 @@ const SPAN: Record<Zone, [number, number]> = {
   right: [50, 104],
   beard: [-42, 42],
 };
-export const nextStep = (h: Head, g: Goal): Step => {
-  const inPart = (l: Lock) => l.zone !== "fringe" || !g.part || (l.x >= g.part[0] && l.x <= g.part[1]);
+export const nextStep = (h: Head, g: Goal, fell: Piece[] = [], asked = 0): Step => {
+  const inPart = (l: Lock) => l.zone !== "fringe" || !g.part || (l.x >= g.part[0] && l.x <= g.part[1]),
+    lean = (x: number) => g.slope![0] + ((g.slope![1] - g.slope![0]) * (x + 44)) / 88,
+    all: [Zone, number][] = g.cuts ?? ZONES.flatMap((z) => (g[z] === undefined ? [] : [[z, g[z]!]])),
+    last = (z: Zone) => all.filter((q) => q[0] === z).at(-1)?.[1];
+  if (g.over?.(fell)) return { do: "gone" };
   for (const z of ZONES) {
-    const want = g[z];
+    const want = last(z);
     /* a zone that has to stay must still be as long as it was; next to a part a finger may slip */
     if (
       of(h, z).some(
         (l) =>
-          l.long < (want !== undefined && inPart(l) ? Math.min(l.was, want) - 0.7 : l.was - 0.5) &&
+          l.long <
+            (z === "fringe" && g.slope
+              ? Math.min(l.was, real(h.kind, lean(l.x), false)) - 1.1
+              : want !== undefined && inPart(l)
+                ? Math.min(l.was, want) - 0.7
+                : l.was - 0.5) &&
           !(z === "fringe" && g.part && !inPart(l) && Math.min(...g.part.map((q) => Math.abs(q - l.x))) < 18),
       )
     )
       return { do: "gone" };
   }
-  for (const z of ZONES) {
-    const want = g[z];
-    if (want === undefined || !of(h, z).some((l) => inPart(l) && l.long > want + 0.55)) continue;
+  if (g.slope && of(h, "fringe").some((l) => l.long > real(h.kind, lean(l.x), false) + 0.55)) {
+    if (h.wet) return { do: "wet" };
+    return { do: "cut", line: [MID - 52, TOP + lean(-52) * F, MID + 52, TOP + lean(52) * F], zone: "fringe" };
+  }
+  for (const [z, want] of all) {
+    if (!of(h, z).some((l) => inPart(l) && l.long > want + 0.55)) continue;
     if (h.kind === "curly" && !h.wet) return { do: "wet" };
     const y = (z === "beard" ? JAW : TOP) + seen(h.kind, want, h.wet) * F,
       [a, b] = z === "fringe" && g.part ? [g.part[0] - 4, g.part[1] + 4] : SPAN[z];
@@ -313,5 +381,6 @@ export const nextStep = (h: Head, g: Goal): Step => {
   for (const [z, way] of Object.entries(g.comb ?? {}) as [Zone, Way][])
     if (h.way[z] !== way && !(z === "fringe" && way !== "back" && /left|right/.test(h.way[z])))
       return h.wet ? { do: "comb", zone: z, way } : { do: "wet" };
+  if (g.ask && asked < g.ask) return { do: "ask" };
   return { do: "done" };
 };

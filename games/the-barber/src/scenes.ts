@@ -1,8 +1,8 @@
 // The shop with its mirror, the things on the shelf, and the places where people go afterwards.
 import { C, box, curve, done, line, oval, poly, rod, spot, words, type G } from "./brush.ts";
 import type { Place, Thing } from "./customers.ts";
-import { blend, person } from "./draw.ts";
-import { F, TOP, grow } from "./rules.ts";
+import { blend, person, type Look } from "./draw.ts";
+import { F, TOP, grow, type Head } from "./rules.ts";
 export const W = 360,
   H = 440,
   /** The glass. */
@@ -277,6 +277,114 @@ export const thing = (g: G, t: Thing, x: number, y = 414) => {
       done(g, "#8fbf4a", 3);
       line(g, [12, -22, 26, -44], "#aab4c4", 5);
       break;
+    case "candle":
+      curve(g, "M-20 -4Q0 8 20 -4L16 2Q0 8 -16 2Z", 0, 0, "#c9a227", 2.6);
+      box(g, -7, -32, 14, 30, 3);
+      done(g, "#fff6df", 2.6);
+      curve(g, "M0 -52C9 -42 7 -34 0 -33C-7 -34 -8 -42 0 -52Z", 0, 0, "#ff9d2e", 2.4);
+      break;
+    case "stairs":
+      card(50, 48);
+      line(g, [-18, -34, -4, -34, -4, -24, 6, -24, 6, -14, 18, -14], "#7a4b2c", 4);
+      line(g, [-18, -42, 18, -24], "#e2483d", 2.6);
+      break;
+    case "cake":
+      oval(g, 0, 0, 31, 5);
+      done(g, "#fff", 2.6);
+      curve(g, "M-24 -24V-2Q0 6 24 -2V-24Z", 0, 0, "#c98a4c", 2.8);
+      curve(g, "M-24 -24Q0 -36 24 -24V-15Q18 -8 12 -15Q6 -8 0 -14Q-6 -8 -12 -15Q-18 -8 -24 -15Z", 0, 0, "#ffd9e2", 2.8);
+      oval(g, 0, -33, 5);
+      done(g, "#d8323f", 2.4);
+      break;
+    case "parcel":
+      box(g, -26, -34, 52, 36, 3);
+      done(g, "#c99a62", 2.8);
+      line(g, [0, -34, 0, 2], "#d8323f", 5);
+      line(g, [-25, -17, 25, -17], "#d8323f", 5);
+      curve(g, "M0 -34C-16 -50 -20 -34 0 -34C20 -34 16 -50 0 -34Z", 0, 0, "#e85d75", 2.4);
+      break;
+    case "brushes":
+      for (const [a, c] of [
+        [-0.35, "#e2483d"],
+        [0, "#4aa3c9"],
+        [0.35, "#f0b93a"],
+      ] as const) {
+        g.save();
+        g.rotate(a);
+        rod(g, [0, -8, 0, -38], "#d79a5c", 4);
+        curve(g, "M-5 -38C-7 -46 -2 -50 0 -56C2 -50 7 -46 5 -38Z", 0, 0, c, 2.2);
+        g.restore();
+      }
+      curve(g, "M-15 -22H15L12 3H-12Z", 0, 0, "#a9d3cf", 2.8);
+      break;
+    case "bands":
+      for (const s of [-1, 1]) {
+        oval(g, s * 15, -16, 15, 12);
+        g.strokeStyle = C.ink;
+        g.lineWidth = 9;
+        g.stroke();
+        g.strokeStyle = "#e85d75";
+        g.lineWidth = 5;
+        g.stroke();
+        g.setLineDash([5, 5]);
+        g.strokeStyle = "#ffd23d";
+        g.stroke();
+        g.setLineDash([]);
+      }
+      break;
+    case "fan":
+      curve(g, "M-16 2Q0 -6 16 2Z", 0, 0, "#7a8aa0", 2.6);
+      line(g, [0, -2, 0, -14], C.ink, 6);
+      oval(g, 0, -30, 20);
+      done(g, "#e8f2f7", 3);
+      for (let i = 0; i < 3; i++) {
+        oval(g, Math.cos(i * 2.09) * 8, -30 + Math.sin(i * 2.09) * 8, 8, 5, i * 2.09);
+        done(g, "#4aa3c9", 2);
+      }
+      oval(g, 0, -30, 3.4);
+      done(g, "#ffd23d", 2);
+      break;
+    case "glasses":
+      for (const s of [-1, 1]) {
+        oval(g, s * 15, -14, 12);
+        done(g, "#dff2fa", 3.6);
+        line(g, [s * 27, -16, s * 33, -24], C.ink, 3.4);
+      }
+      line(g, [-3, -16, 3, -16], C.ink, 3.4);
+      break;
+    case "ball":
+      oval(g, 0, -20, 21);
+      done(g, "#fff", 3);
+      poly(g, [0, -29, 8, -22, 5, -13, -5, -13, -8, -22]);
+      done(g, C.ink, 0);
+      for (let i = 0; i < 5; i++) {
+        const a = -1.57 + i * 1.257;
+        line(g, [Math.cos(a) * 9, -20 + Math.sin(a) * 9, Math.cos(a) * 19, -20 + Math.sin(a) * 19], C.ink, 2.4);
+      }
+      break;
+    case "calendar":
+      card(46, 46);
+      box(g, -23, -46, 46, 12, 3);
+      done(g, "#e2483d", 2.6);
+      for (let i = 0; i < 12; i++) {
+        box(g, -18 + (i % 4) * 10, -29 + Math.floor(i / 4) * 9, 6, 5, 1);
+        done(g, "#9aa3b5", 0);
+      }
+      break;
+    case "seal":
+      curve(g, "M-28 0C-24 -14 -8 -14 2 -26C6 -40 26 -38 24 -24C24 -14 22 0 14 1Z", 0, 0, "#b9885a", 2.8);
+      curve(g, "M-28 0C-36 -10 -34 -12 -26 -8Z", 0, 0, "#b9885a", 2.4);
+      oval(g, 16, -28, 2.4);
+      done(g, C.ink, 0);
+      line(g, [22, -22, 30, -24], C.ink, 1.6);
+      break;
+    case "crown":
+      curve(g, "M-24 0L-28 -32L-13 -18L0 -40L13 -18L28 -32L24 0Z", 0, 0, "#ffc928", 3);
+      for (const x of [-12, 0, 12]) {
+        oval(g, x, -7, 3.4);
+        done(g, x ? "#58c4ea" : "#e2483d", 1.8);
+      }
+      break;
     case "shoes":
       for (const s of [0, 1]) curve(g, "M-28 0V-20H-12C-8 -10 6 -10 12 -2V2H-28Z", s * 20 - 2, -s * 5, "#c2354f", 2.8);
       break;
@@ -291,15 +399,57 @@ export const portrait = (g: G, t: Thing, x: number, y: number, w: number, h: num
   g.beginPath();
   g.rect(x, y, w, h);
   g.clip();
-  fill(g, p.stone ? ["#a9d9f0", "#dff2ea"] : ["#ffe6b8", "#f7c98a"], x, y, w, h);
+  fill(g, p.stone ? ["#a9d9f0", "#dff2ea"] : p.wet ? ["#5f7790", "#93a9b8"] : ["#ffe6b8", "#f7c98a"], x, y, w, h);
   const k = Math.max(w / 250, h / 330);
   g.translate(x + w / 2 - 180 * k, y + h / 2 - 190 * k);
   g.scale(k, k);
   const head = grow(p.hair);
   Object.assign(head.way, p.way);
   for (const l of head.locks) l.cut = true;
-  person(g, { look, h: head, wet: 0, mood: "calm", time: 0, hat: p.hat, stone: p.stone, blow: p.wind });
+  head.wet = !!p.wet;
+  person(g, { look, h: head, wet: p.wet ? 1 : 0, mood: "calm", time: 0, hat: p.hat, stone: p.stone, blow: p.wind });
+  if (p.wet) rain(g, 0.3, 70);
   g.restore();
+};
+/** Whoever waits on the bench, small and round, with the hair as it is now. */
+export const waiting = (g: G, look: Look, h: Head, x: number, y: number, r: number, time: number) => {
+  g.save();
+  oval(g, x, y, r + 3);
+  done(g, C.gold, 3);
+  oval(g, x, y, r);
+  g.save();
+  g.clip();
+  fill(g, ["#ffe6b8", "#f7c98a"], x - r, y - r, 2 * r, 2 * r);
+  const k = (2 * r) / 262;
+  g.translate(x - 180 * k, y - 168 * k);
+  g.scale(k, k);
+  person(g, { look, h, wet: h.wet ? 1 : 0, mood: "calm", time });
+  g.restore();
+  oval(g, x, y, r);
+  g.strokeStyle = C.ink;
+  g.lineWidth = 2.6;
+  g.stroke();
+  /* two arrows: they change places */
+  for (const s of [-1, 1]) {
+    const q = [x - s * 9, y - r + s * 4, x + s * 9, y - r + s * 4],
+      tip = [x + s * 4, y - r + s * 4 - 5, x + s * 9, y - r + s * 4, x + s * 4, y - r + s * 4 + 5];
+    for (const [c, w] of [
+      [C.ink, 6],
+      ["#fff", 2.6],
+    ] as const) {
+      line(g, q, c, w);
+      line(g, tip, c, w);
+    }
+  }
+  g.restore();
+};
+/** The fan blows through the shop. */
+export const breeze = (g: G, to: number, time: number) => {
+  for (let i = 0; i < 7; i++) {
+    const u = (spot(i, 1) + time * 1.3) % 1.2,
+      x = to > 0 ? u * 420 - 60 : 420 - u * 420;
+    line(g, [x, 30 + i * 46, x + 38 * to, 33 + i * 46], "rgba(255,255,255,.75)", 3);
+  }
 };
 /** A thing held up to be looked at: a photo or something to read. */
 export const show = (g: G, t: Thing, u: number) => {
@@ -380,7 +530,8 @@ const bunting = (g: G, y: number) => {
     done(g, ["#ffc928", "#e85d75", "#58c4ea", "#7ccf6a"][i % 4], 2.2);
   }
 };
-export const place = (g: G, w: Place, time: number) => {
+/** wet, blow: the weather, where it isn't always the same. */
+export const place = (g: G, w: Place, time: number, wet = false, blow = 0) => {
   switch (w) {
     case "home":
       fill(g, "#f0cf9c");
@@ -516,6 +667,86 @@ export const place = (g: G, w: Place, time: number) => {
       done(g, "#8a8f9c", 3);
       bunting(g, 14);
       break;
+    case "roof":
+      fill(g, ["#141a4a", "#4a3f86"]);
+      for (let i = 0; i < 34; i++) {
+        g.globalAlpha = 0.6 + 0.4 * Math.sin(time * 2 + i * 1.7);
+        flake(g, spot(i, 1) * W, spot(i, 2) * 330, 1 + spot(i, 3) * 1.6);
+      }
+      g.globalAlpha = 1;
+      for (const [x, c] of [
+        [-16, "rgba(255,226,138,.55)"],
+        [14, "rgba(190,230,255,.55)"],
+      ] as const)
+        curve(g, `M0 0Q-60 ${x} -150 ${x * 2.4}Q-60 ${x + 16} 0 6Z`, 324, 62, c, 0);
+      oval(g, 324, 65, 9);
+      done(g, "#fff6c8", 2.4);
+      poly(g, [-10, 400, 180, 340, 370, 400, 370, 450, -10, 450]);
+      done(g, "#7a3f4a", 3);
+      break;
+    case "studio":
+      fill(g, "#e6dcc8");
+      box(g, 14, 40, 88, 116, 3);
+      done(g, "#fff", 4);
+      box(g, 20, 46, 76, 104, 1);
+      done(g, "#9fdcf5", 0);
+      for (const [x, y] of [
+        [44, 74],
+        [70, 104],
+        [40, 128],
+      ])
+        curve(g, "M-16 6C-22 -4 -8 -10 -4 -6C2 -14 16 -8 12 0C20 2 16 8 10 7Z", x, y, "#fff", 0);
+      box(g, 270, 60, 70, 56, 3);
+      done(g, "#f7c98a", 4);
+      curve(g, "M272 112Q296 84 312 100T338 94V114H272Z", 0, 0, "#7cbf6a", 0);
+      for (let i = 0; i < 9; i++) flake(g, spot(i, 6) * W, 200 + spot(i, 7) * 160, 3);
+      box(g, -6, 380, W + 12, 70, 0);
+      done(g, "#b9783f", 3);
+      break;
+    case "ferry": {
+      fill(g, wet ? ["#5b6d84", "#9fb0bd"] : ["#9fdcf5", "#eaf7f4"]);
+      const y = Math.sin(time * 2) * 4;
+      curve(g, "M-10 262Q60 226 120 256T250 250T370 262V340H-10Z", 0, y / 2, wet ? "#5d7a72" : "#7cbf8a", 2.6);
+      curve(g, "M-10 322Q30 310 70 322T150 322T230 322T310 322T390 322V450H-10Z", 0, y, wet ? "#3f6078" : "#3f9ac0", 3);
+      for (let i = 0; i < 6; i++) {
+        const u = ((spot(i, 1) + time * 0.9) % 1.3) * 460 - 60,
+          x = blow < 0 ? W - u : u;
+        line(g, [x, 36 + i * 46, x + (blow < 0 ? -34 : 34), 39 + i * 46], "rgba(255,255,255,.7)", 3);
+      }
+      rod(g, [-4, 392, 364, 392], "#fff", 7);
+      for (let x = 20; x < 360; x += 40) rod(g, [x, 392, x, 446], "#fff", 4);
+      break;
+    }
+    case "ice":
+      fill(g, ["#26406e", "#a9d6e8"]);
+      for (let i = 0; i < 3; i++) {
+        g.globalAlpha = 0.35;
+        curve(
+          g,
+          "M-20 60Q60 10 140 60T300 50T400 40V96Q300 110 220 100T60 110T-20 110Z",
+          0,
+          i * 26 + Math.sin(time + i) * 6,
+          ["#7df0b4", "#8fd4f2", "#c9a2f0"][i],
+          0,
+        );
+      }
+      g.globalAlpha = 1;
+      curve(g, "M-10 280L40 236L84 272L130 246L190 282L250 240L300 270L370 244V450H-10Z", 0, 0, "#e8f5fb", 3);
+      for (const [x, y, s] of [
+        [48, 330, 1],
+        [312, 322, 1],
+        [276, 362, 1.2],
+        [92, 372, 1.2],
+      ]) {
+        g.save();
+        g.translate(x, y);
+        g.scale(s, s);
+        curve(g, "M-26 6C-22 -8 -6 -6 4 -14C8 -26 24 -24 22 -12C22 -4 18 6 10 7Z", 0, 0, "#7f8da0", 2.6);
+        oval(g, 14, -15, 2);
+        done(g, C.ink, 0);
+        g.restore();
+      }
+      break;
   }
 };
 /** What is in front of them there. */
@@ -557,6 +788,21 @@ export const before = (g: G, w: Place, time: number, wet: boolean) => {
   if (w === "rain") {
     rain(g, time, 90);
     crowd(g);
+  }
+  if (w === "ferry" && wet) rain(g, time, 80);
+  if (w === "roof") {
+    /* the telescope points at the comet, from her right eye */
+    rod(g, [213, 178, 292, 98], "#d9a23c", 17);
+    rod(g, [278, 112, 308, 82], "#f0c75a", 23);
+    rod(g, [240, 446, 250, 142], "#7a4b2c", 5);
+  }
+  if (w === "studio") {
+    rod(g, [262, 444, 300, 250, 340, 444], "#a86a3c", 6);
+    box(g, 254, 286, 100, 92, 2);
+    done(g, "#fff", 3);
+    box(g, 260, 292, 88, 80, 1);
+    done(g, "#8fd4f2", 0);
+    curve(g, "M-16 6C-22 -4 -8 -10 -4 -6C2 -14 16 -8 12 0C20 2 16 8 10 7Z", 296, 326, "#fff", 0);
   }
   if (w === "fountain" || w === "feast")
     rain(g, time, w === "feast" ? 70 : 54, w === "feast" ? undefined : "rgba(120,200,240,.9)");

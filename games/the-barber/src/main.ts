@@ -14,7 +14,17 @@ import {
   still,
 } from "../../../shared/kit";
 import { C, line as stroke, words, type G } from "./brush";
-import { chapters, levels, starsFor, type Customer, type Level, type Scene, type Thing } from "./customers";
+import {
+  chapters,
+  filmOf,
+  levels,
+  seat,
+  starsFor,
+  type Customer,
+  type Level,
+  type Shot,
+  type Thing,
+} from "./customers";
 import { fallOf, falling, person, trail, type Fall, type Mood } from "./draw";
 import {
   F,
@@ -70,17 +80,27 @@ let save: Save = { done: {}, seen: false },
   tip: Step | null = null,
   mood: Mood = "calm",
   moodT = 0,
-  film: { who: number; s: Scene; bad: string | null }[] = [],
+  film: Shot[] = [],
+  /** Who has been in the chair, when two are in the shop. */
+  sat = new Set<number>(),
+  /** The fan: how long it still blows, and to which side. */
+  gust = 0,
+  gustTo: 1 | -1 = -1,
   shot = 0,
   shotT = 0,
   told = false,
   adT = 0,
   finger: [number, number, number] | null = null,
   keys: { zone: number; v: number } | null = null;
+/** So many chapters there were at first. */
+const OLD = 3;
 const bits = makeBits();
 const store = () => keep("barber", JSON.stringify(save));
 const who = (): Customer => level.people[at];
 const head = () => heads[at];
+/** Who is waiting on the bench, or -1. */
+const waits = () => (level.bench ? 1 - at : -1),
+  BENCH = [303, 292, 36] as const;
 /** The things on the shelf stand here. */
 const SPOTS = [58, 146, 232];
 
@@ -117,7 +137,13 @@ const size = () => {
   backOf = "";
 };
 const outside = () =>
-  level.id === "c2" ? "wind" : ["a2", "b4"].includes(level.id) ? "snow" : level.id === "c6" ? "rain" : "sun";
+  ["c2", "e2"].includes(level.id)
+    ? "wind"
+    : ["a2", "b4", "e4"].includes(level.id)
+      ? "snow"
+      : level.id === "c6"
+        ? "rain"
+        : "sun";
 /** The scissors, open or shut, at the end of the line. */
 const blades = (q: G, x: number, y: number, turn: number, open: number) => {
   q.save();
@@ -208,6 +234,8 @@ const hand = () => {
   g.stroke(p);
   g.restore();
 };
+/** So long the fan blows. */
+const GUST = 2.4;
 /** Only every now and then, and never while somebody cuts. */
 const blink = () => !still && !drag && time % 4.3 < 0.13;
 const filmed = () => mode === "film" || (mode === "over" && film.length > 0);
@@ -225,17 +253,24 @@ const draw = (dt: number) => {
       p = level.people[w],
       h = onDay(heads[w], s.day),
       u = clamp(shotT / 0.45, 0, 1);
-    V.place(g, s.place, time);
-    person(g, {
-      look: p.look,
-      h,
+    V.place(g, s.place, time, s.day.wet, s.day.wind);
+    const seen = {
       wet: s.day.wet ? 1 : 0,
-      mood: !told ? "calm" : bad ? (/Ow|Mum|cold|freez/.test(bad) ? "shock" : "oops") : "glad",
+      mood: (!told ? "calm" : bad ? (/Ow|Mum|cold|freez/.test(bad) ? "shock" : "oops") : "glad") as Mood,
       time,
       blow: s.day.wind ? s.day.wind * 0.5 : 0,
       hat: s.hat,
-      eye: [0, 0],
-    });
+    };
+    if (s.both)
+      for (const i of [0, 1]) {
+        g.save();
+        g.translate(i ? 146 : -26, 118);
+        g.scale(0.66, 0.66);
+        person(g, { look: level.people[i].look, h: onDay(heads[i], s.day), ...seen, eye: [i ? -0.5 : 0.5, 0] });
+        g.restore();
+        words(g, level.people[i].name, i ? 265 : 93, 126, 17, "#fff", 5);
+      }
+    else person(g, { look: p.look, h, ...seen, eye: [0, 0] });
     V.before(g, s.place, time, !!s.day.wet);
     bits.draw(g, dt);
     /* where and when */
@@ -273,9 +308,28 @@ const draw = (dt: number) => {
   const aim: [number, number] | undefined = drag
     ? [clamp((drag.line[2] - 180) / 120, -1, 1), clamp((drag.line[3] - 175) / 120, -1, 1)]
     : undefined;
-  person(g, { look: p.look, h: head(), wet, mood, time, eye: aim, cape: true, blink: blink() });
+  if (gust > 0) {
+    const blow = gustTo * 0.5 * clamp(gust * 3, 0, 1) * clamp((GUST - gust) * 4, 0, 1),
+      q = onDay(head(), { wind: gustTo, wet: head().wet });
+    person(g, { look: p.look, h: q, wet, mood, time, eye: aim, cape: true, blow });
+    V.breeze(g, gustTo, time);
+  } else person(g, { look: p.look, h: head(), wet, mood, time, eye: aim, cape: true, blink: blink() });
   g.restore();
   V.glass(g);
+  if (waits() >= 0 && mode !== "ad") {
+    const o = level.people[waits()],
+      [bx, by, r] = BENCH;
+    V.waiting(g, o.look, heads[waits()], bx, by, r, time);
+    words(
+      g,
+      o.name.replace("Your ", "").replace(/^./, (q) => q.toUpperCase()),
+      bx,
+      by + r + 9,
+      15,
+      "#fff",
+      5,
+    );
+  }
   for (const f of falls) {
     f.at += dt;
     falling(g, f);
@@ -348,7 +402,11 @@ const say = (s: string, own = false) => {
 const count = () => {
   const left = level.tea - spent;
   $("name").textContent =
-    level.people.length > 1 ? `${who().name}, ${at + 1} of ${level.people.length}` : `${who().name}`;
+    level.people.length < 2 || level.bench
+      ? who().name
+      : level.back
+        ? `${who().name}, ${at ? "3 weeks later" : "today"}`
+        : `${who().name}, ${at + 1} of ${level.people.length}`;
   $("sub").textContent =
     left > 0
       ? `Tea hot for ${left} ${left === 1 ? "move" : "moves"}`
@@ -366,12 +424,15 @@ const count = () => {
   show("ask", who().asks.length > 0);
   $("water").classList.toggle("dry", h.wet);
   $("water").querySelector("span")!.textContent = h.wet ? "Dry" : "Wet";
-  $("done").querySelector("span")!.textContent = at < level.people.length - 1 ? "Next" : "Done";
-  for (const id of ["water", "comb", "done"]) $(id).classList.remove("glow");
+  $("done").querySelector("span")!.textContent = coming() >= 0 ? "Next" : "Done";
+  for (const id of ["water", "comb", "ask", "done"]) $(id).classList.remove("glow");
   if (tip?.do === "wet") $("water").classList.add("glow");
   if (tip?.do === "comb" && tool !== "comb") $("comb").classList.add("glow");
+  if (tip?.do === "ask") $("ask").classList.add("glow");
   if (tip?.do === "done") $("done").classList.add("glow");
 };
+/** Who sits down next, or -1 when everybody was in the chair. */
+const coming = () => (level.bench ? (sat.has(1 - at) ? -1 : 1 - at) : at < level.people.length - 1 ? at + 1 : -1);
 /** Something was done that takes a moment. */
 const moved = () => {
   spent++;
@@ -478,9 +539,15 @@ const look = (t: Thing) => {
   play("look");
   say(t.say);
   show("new", false);
+  if (t.fan && gust <= 0) {
+    gustTo = gustTo > 0 ? -1 : 1;
+    gust = GUST;
+    play("fan");
+  }
   if (t.photo || t.paper) held = { t: t.photo && !t.photo.look ? own(t) : t, u: 0 };
 };
-const keyOf = (q: string) => `${level.id}.${at}.${q}`;
+const keyOf = (q: string, i = at) => `${level.id}.${i}.${q}`,
+  askedOf = (p: Customer, i: number) => p.asks.filter(([q]) => known.has(keyOf(q, i))).length;
 const askCard = () => {
   if (!free()) return;
   wake();
@@ -521,7 +588,7 @@ const hint = () => {
     say(p.think, true);
     return;
   }
-  tip = nextStep(head(), p.goal);
+  tip = nextStep(head(), p.goal, fell[at], askedOf(p, at));
   if (tip.do === "comb") tool = "comb";
   if (tip.do === "cut") tool = "scissors";
   count();
@@ -530,6 +597,7 @@ const hint = () => {
       wet: "Take the water now.",
       cut: "Cut along the golden line.",
       comb: "Take the comb, and pull where the arrow goes.",
+      ask: "Leave the scissors. Ask something.",
       done: "That is it. Don't touch it any more.",
       gone: "Too much is gone, and it doesn't grow back today. Start again, behind the pause button.",
     }[tip.do],
@@ -541,30 +609,42 @@ const finish = () => {
   if (!free()) return;
   wake();
   tip = keys = null;
-  if (at < level.people.length - 1) {
-    at++;
-    wet = wetV = 0;
-    falls = [];
-    tool = "scissors";
-    play("bell");
-    count();
-    say(who().says);
-    return;
-  }
-  film = level.people.flatMap((p, w) =>
-    p.scenes.map((s) => {
-      const h = onDay(heads[w], s.day);
-      let bad: string | null = null;
-      for (const q of s.wishes) bad ??= q(h, fell[w]);
-      return { who: w, s, bad };
-    }),
-  );
+  if (coming() >= 0 && !level.back) return chair(coming());
+  film = filmOf(level, heads, fell, level.people.map(askedOf), level.back ? at : undefined);
   mode = "film";
   shot = -1;
   show("bar", false);
   nextShot();
 };
+/** Somebody sits down. */
+const chair = (i: number) => {
+  at = i;
+  sat.add(i);
+  wet = heads[i].wet ? 1 : 0;
+  wetV = gust = 0;
+  falls = [];
+  tip = keys = null;
+  tool = "scissors";
+  play("bell");
+  count();
+  say(who().says);
+};
+/** The two in the shop change places. */
+const swap = () => {
+  if (!free() || waits() < 0) return;
+  show("new", false);
+  chair(waits());
+};
 const nextShot = () => {
+  if (shot === film.length - 1) {
+    /* and some weeks later the same head is back */
+    heads[at + 1] = seat(level, at + 1, heads);
+    film = [];
+    bits.clear();
+    mode = "play";
+    show("bar", true);
+    return chair(at + 1);
+  }
   shot++;
   shotT = still ? 0.45 : 0;
   told = false;
@@ -582,7 +662,7 @@ const filmTick = (dt: number) => {
     if (bad) return over(false);
     play("glad");
     bits.burst(180, 120, 16, ["#fff2b8", C.gold, "#ff9db0"], 170, 120, 5, 1, 3);
-    if (shot === film.length - 1) over(true);
+    if (shot === film.length - 1 && !(level.back && coming() >= 0)) over(true);
   }
   if (told && shotT > 4.6 && mode === "film") nextShot();
 };
@@ -619,7 +699,9 @@ const only = (...on: string[]) => {
 const sit = (l: Level) => {
   level = l;
   at = spent = hints = wet = wetV = busy = 0;
-  heads = l.people.map((p) => grow(p.hair));
+  heads = l.people.map((p, i) => (l.back && i ? grow(p.hair) : seat(l, i, [])));
+  sat = new Set([0]);
+  gust = 0;
   fell = l.people.map(() => []);
   falls = [];
   film = [];
@@ -645,6 +727,7 @@ const start = (id: string, again = false) => {
   say(who().says);
   show("new", !!l.text && !again);
   $("new").textContent = l.text ?? "";
+  $("new").classList.toggle("up", !!l.bench);
   between.played(`${list.label(id)} ${l.name}`);
 };
 const list = levelList(
@@ -659,6 +742,12 @@ const menu = () => {
   mode = "menu";
   only("menu");
   list.paint(level.id);
+  const fresh = chapters.slice(OLD).flatMap((c) => c.levels);
+  if (
+    chapters.slice(0, OLD).every((c) => c.levels.every((l) => save.done[l.id])) &&
+    !fresh.some((l) => save.done[l.id])
+  )
+    $("total").insertAdjacentHTML("beforeend", "<br />The bell again: twelve more customers!");
 };
 const card = (html: string) => {
   const c = $("card");
@@ -672,7 +761,7 @@ const pause = () => {
   if (mode !== "play") return;
   mode = "pause";
   card(
-    `<h2>${level.name}</h2><p>Find out what they really need, and which day it is for. Hair that is off is off.</p><ul><li>Wet hair hangs one finger lower. Curls are twice as long when they are wet.</li><li>It grows one finger in three weeks.</li>${level.comb ? "<li>A comb needs wet, straight hair. It holds until water or wind.</li>" : ""}<li>The numbers on the mirror are fingers.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">Customers</button></div><div class="two"><button data-all>${CHEVRON}All games</button></div>`,
+    `<h2>${level.name}</h2><p>Find out what they really need, and which day it is for. Hair that is off is off.</p><ul><li>Wet hair hangs one finger lower. Curls are twice as long when they are wet.</li><li>It grows one finger in three weeks.</li>${level.comb ? "<li>A comb needs wet, straight hair. It holds until water or wind.</li>" : ""}<li>The numbers on the mirror are fingers.</li>${level.bench ? "<li>Tap whoever is waiting, and they change places.</li>" : ""}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">Customers</button></div><div class="two"><button data-all>${CHEVRON}All games</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(level.id, true);
@@ -781,6 +870,7 @@ const tap = (x: number, y: number) => {
     if (who().things[i]) return look(who().things[i]);
     if (x > 285) return say(`${$("sub").textContent}. Hot tea is worth three stars.`, true);
   }
+  if (waits() >= 0 && Math.hypot(x - BENCH[0], y - BENCH[1]) < BENCH[2] + 12) return swap();
   say(who().says);
 };
 cv.addEventListener("pointerup", (e) => {
@@ -797,6 +887,7 @@ cv.addEventListener("pointerup", (e) => {
     if (Math.hypot(x - d.line[0], y - d.line[1]) <= 14) tap(x, y);
     return;
   }
+  gust = 0;
   show("new", false);
   if (tool === "scissors") scissors(d.line);
   else combing(d.line);
@@ -851,6 +942,7 @@ addEventListener("keydown", (e) => {
   if (mode !== "play") return;
   if (e.key === "h") hint();
   else if (e.key === "w") water();
+  else if (e.key === "b") swap();
   else if (e.key === "c" && keys && level.comb) {
     const z = KEYS[keys.zone],
       ways: Way[] = z === "fringe" ? ["down", "left", "back", "right"] : ["down", "back"],
@@ -894,6 +986,7 @@ const tick = (dt: number) => {
   if (mode === "ad") adTick(dt);
   if (mode === "film") filmTick(dt);
   else if (mode === "over" && film.length) shotT += dt;
+  if (gust > 0) gust -= dt;
   if (moodT > 0 && (moodT -= dt) <= 0) mood = "calm";
   /* water runs in, and curls jump when they dry */
   if (heads.length) {
@@ -943,7 +1036,7 @@ Object.assign(window, {
       return free();
     },
     get step() {
-      return nextStep(head(), who().goal);
+      return nextStep(head(), who().goal, fell[at], askedOf(who(), at));
     },
     get film() {
       return film.map((f) => f.bad);
@@ -953,6 +1046,7 @@ Object.assign(window, {
     menu,
     tick,
     spots: SPOTS,
+    bench: BENCH,
     /** A place in the picture, on the screen. */
     xy: (x: number, y: number) => [OX + x * K, OY + y * K],
   },
