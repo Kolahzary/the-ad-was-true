@@ -31,14 +31,6 @@
       "kind": "water"
     }
   ],
-  "forbidden": [
-    {
-      "x": 0,
-      "y": 74,
-      "w": 54,
-      "h": 130
-    }
-  ],
   "props": [
     {
       "id": "crate",

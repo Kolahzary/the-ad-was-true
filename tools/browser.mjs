@@ -573,13 +573,13 @@ const sendLine = async (page, check, look) => {
   });
   await page.goto(`${origin}${SITE}save-the-dog/index.html`);
   await page.click("#skip");
-  await page.evaluate(() => dogs.go("moat"));
+  await page.evaluate(() => dogs.go("first-shield"));
   const arch = async () => {
     const at = await page.evaluate(() => {
       const { OX, OY, S, roof } = dogs.view();
       return Array.from({ length: 24 }, (_, i) => {
         const a = Math.PI * (1.2 - (1.32 * i) / 23);
-        return [OX + (213 + 27 * Math.cos(a)) * S, OY + (roof - (100 + 34 * Math.sin(a))) * S];
+        return [OX + (201 + 27 * Math.cos(a)) * S, OY + (roof - (90 + 34 * Math.sin(a))) * S];
       });
     });
     await page.mouse.move(...at[0]);

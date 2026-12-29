@@ -141,3 +141,32 @@ export const smallRoofs = (level: Level): Lazy[][] =>
       ),
     ),
   );
+/** Small arches that hug every dog, as a finger draws them: one foot close by, the other a bit further out, neat or shaky, from
+ * the left or from the right. The feet end just above what he stands on. */
+export const smallArches = (level: Level, n: number): Lazy[][] => {
+  const roll = dice(`arch ${level.id}`),
+    between = (a: number, b: number) => a + (b - a) * roll();
+  return Array.from({ length: n }, () =>
+    tillEmpty(
+      level,
+      level.dogs.map(({ x, y }, k) => {
+        const left = between(20, 46),
+          right = between(20, 46),
+          foot = [between(-14, -4), between(-14, -4)],
+          high = between(26, 52),
+          rough = between(0, 2.5),
+          [u, v] = [between(0, 6.28), between(0, 6.28)],
+          points = Array.from({ length: 17 }, (_, i) => {
+            const a = (Math.PI * i) / 16,
+              c = Math.cos(a),
+              s = Math.sin(a);
+            return [
+              Math.min(394, Math.max(8, x - (c > 0 ? left : right) * c + rough * Math.sin(3 * a + u))),
+              Math.max(36, y + foot[c > 0 ? 0 : 1] * (1 - s) + high * s + rough * Math.sin(4 * a + v)),
+            ];
+          });
+        return { delay: k ? 0.4 : 0, points: roll() < 0.5 ? points : points.reverse() };
+      }),
+    ),
+  );
+};

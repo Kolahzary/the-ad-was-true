@@ -81,7 +81,7 @@ if (!share && (!what || what === "count" || what === "days")) {
 const tmp = `node_modules/.cache/dog-${process.pid}.mjs`;
 await build({
   stdin: {
-    contents: `export { Sim, playOut } from "./src/rules"; export { follower, linkOf, readTry } from "./src/try"; export { randomLines, smallRoofs, tinyCircles } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`,
+    contents: `export { Sim, playOut } from "./src/rules"; export { follower, linkOf, readTry } from "./src/try"; export { randomLines, smallArches, smallRoofs, tinyCircles } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`,
     resolveDir: ".",
   },
   nodePaths: ["node_modules"],
@@ -99,6 +99,7 @@ const {
   dressed,
   page,
   randomLines,
+  smallArches,
   smallRoofs,
   tinyCircles,
   fallen,
@@ -120,7 +121,20 @@ const LAZY = (chapter) => (chapter <= 3 ? [CIRCLES, 12] : chapter <= 6 ? [24, 12
 /* the pages of the day are for everybody, so a little more than in the last chapters */
 const DAY = [6, 4];
 /* here a snug line really is the answer: it hangs over his head and rests on him, because nothing holds on the ice */
-const CLEVER = { staple: [4, 4] };
+const CLEVER = {
+  staple: [4, 4],
+  /* and here any ink beside him turns him round, which is what he needs: he still has to walk all the way home */
+  "wrong-way": [20, 8],
+};
+/* These early levels ask for something else than a roof right over him: a wide one, a lid, two plugs. So a small shape must not do it either,
+ * and that includes arches with one foot further out than the other. [circles of 60, small roofs of 12, small arches of 30] at most. */
+const ASKS_MORE = Object.fromEntries(
+  ["lid", "across-the-water", "holes-below", "moat", "two-cliffs", "two-caves", "campfire"].map((id) => [
+    id,
+    /* on the thin pillar a closed circle that sits on his head is an answer too */
+    [id === "holes-below" ? 12 : 6, 3, 3],
+  ]),
+);
 const lazily = (level, list) =>
   list.filter((strokes) => playOut({ ...level, solution: { strokes } }).outcome?.won).length;
 /** [the first 12 circles, all 60, the small roofs] */
@@ -305,6 +319,17 @@ if (share === "0") {
   );
   const ad = drawn(levels[ids[0]], [AD_LINE], RATES[60]);
   check(ad.reason?.startsWith("The bees got"), "fake ad:", ad.reason ?? "SURVIVED");
+  /* where there is a kennel, sitting safe in a circle until the time is up is not enough */
+  const sat = tinyCircles(levels.gap, SOME).map((strokes) => playOut({ ...levels.gap, solution: { strokes } })),
+    late = sat.filter((s) => s.outcome?.reason === "Dog did not get home.").length;
+  check(
+    late > 0 && sat.every((s) => !s.outcome?.won),
+    "safe on the way, but not home:",
+    late,
+    "of",
+    SOME,
+    "lose for it",
+  );
   /* with several pups, the one drawn as hurt is the one the rules name */
   let losses = 0,
     wrong = 0;
@@ -424,7 +449,7 @@ for (const [i, id] of ids.entries()) {
   const chapter = chapters.findIndex((c) => c.levels.includes(id)) + 1,
     [some, circles, roofs] = lazyOf(level, !!only),
     [wasSome, wasCircles, wasRoofs] = lazy[id],
-    [mostCircles, mostRoofs] = CLEVER[id] ?? LAZY(chapter);
+    [mostCircles, mostRoofs, mostArches] = CLEVER[id] ?? ASKS_MORE[id] ?? LAZY(chapter);
   check(
     Math.abs(some - wasSome) <= SLACK &&
       Math.abs((circles ?? wasCircles) - wasCircles) <= SLACK &&
@@ -435,5 +460,9 @@ for (const [i, id] of ids.entries()) {
     `tiny circles ${wasCircles} of ${CIRCLES}, at most ${mostCircles} | small roofs ${wasRoofs} of 12, at most ${mostRoofs}`,
     `| again ${some} of ${SOME} circles, counted before ${wasSome}, and ${roofs} roofs`,
   );
+  if (mostArches !== undefined) {
+    const arches = lazily(level, smallArches(level, 30));
+    check(arches <= mostArches, id.padEnd(20), `small arches ${arches} of 30, at most ${mostArches}`);
+  }
 }
 process.exit(bad ? 1 : 0);

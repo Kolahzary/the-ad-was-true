@@ -1026,7 +1026,7 @@ export class DogSim {
     this.stopAllLoops();
   }
 
-  private lose(reason: string) {
+  protected lose(reason: string) {
     if (this.finished) return;
     for (const dog of this.dogs) this.setMood(dog, "ko");
     this.emit({ type: "haptic", name: "failure" });

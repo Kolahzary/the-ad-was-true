@@ -804,7 +804,13 @@ const draw = (dt: number) => {
   if (end) trail(end.way, end.bee ? beeY : Y, overAt / 0.9);
   for (const d of sim.dogs) {
     const q = up(d.position),
-      m: Mood = o?.won ? "happy" : o && d === hit ? "ko" : sim.released ? "scared" : "calm";
+      m: Mood = o?.won
+        ? "happy"
+        : o && d === hit && !o.reason.endsWith("get home.")
+          ? "ko"
+          : sim.released
+            ? "scared"
+            : "calm";
     dog(
       q.x,
       q.y,
@@ -1117,6 +1123,11 @@ const why = (reason: string): [string, string] => {
         (shutOut
           ? "The roof held at first, then they pushed it aside. Give it wide feet or something to lean on."
           : "They found a gap. Close every side, down to the ground."),
+    ];
+  if (reason.includes("did not get home"))
+    return [
+      `${He} did not get home`,
+      "Keeping him safe is not enough here. He has to be in his kennel before the time is up.",
     ];
   if (reason.includes("fell out"))
     return [`${He} fell off the page`, "Something pushed him over the edge. Leave him room, or hold him in."];

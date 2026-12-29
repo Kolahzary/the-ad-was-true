@@ -225,7 +225,8 @@ Bugs and ideas for later are in the issues.
   levels must also win with a line that is a few points off, and every page of the day must have a line that wins. The lazy
   way has a limit too: 60 tiny circles around the dog and 12 small roofs are tried on every level. In chapters 1 to 3 they
   may win, in 4 to 6 at most 24 of the 60 circles, in 7 to 11 at most 12 circles and 8 roofs, and from chapter 12 on at
-  most 3 and 3 (pages of the day: 6 and 4). The counts are in `lazy.json`; exceptions have a name and a reason in the test.
+  most 3 and 3 (pages of the day: 6 and 4). Seven early levels that ask for more than a snug roof (`ASKS_MORE` in the test) allow 6 circles (one of them 12),
+  3 roofs and 3 of 30 small arches. Where there is a kennel, he only wins by getting home before the time is up. The counts are in `lazy.json`; exceptions have a name and a reason in the test.
   `node games/save-the-dog/test.mjs the-lot` recounts all 500 of one level. After a change to the rules or levels,
   `node test.mjs count` in its folder counts them all again, and `node test.mjs days` finds new pages of the day (half an
   hour). Needs Planck 1.5.1 too.

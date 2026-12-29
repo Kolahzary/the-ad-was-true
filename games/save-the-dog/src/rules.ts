@@ -30,6 +30,7 @@ import {
   type StrokeTransform,
 } from "../../../vendor/actual-gameplay/sim/savedog/level";
 import { Cat, prepare, type Stroke } from "../../../vendor/actual-gameplay/sim/savedog/stroke";
+import { fallen } from "./hurt";
 
 /** Moving air in a box. `push` is how much faster things get in a second (gravity is 1470); `on` and `off` make it blow in gusts, `bees` is the push on a bee. */
 export interface FanSpec {
@@ -332,6 +333,12 @@ export class Sim extends DogSim {
     this.emit({ type: "sound", name: "home" });
     this.emit({ type: "fx", name: "home", ...w.dog.position });
     if (this.dogs.length === 0) this.win();
+  }
+  /** Where there is a kennel he has to be in it when the time is up. Sitting safe on the way is not enough. */
+  protected override win() {
+    if (!this.walkers.length) return super.win();
+    const { id } = fallen(this.walkers.map((w) => w.dog));
+    this.lose(`${id[0].toUpperCase()}${id.slice(1)} did not get home.`);
   }
 
   private timed() {

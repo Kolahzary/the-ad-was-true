@@ -1,0 +1,205 @@
+{
+  "id": "two-caves",
+  "name": "Two caves",
+  "hint": "Each cave has one open side. Two L's.",
+  "inkBudget": 375,
+  "stars": [304, 370],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 34,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 34,
+      "y": 34,
+      "w": 30,
+      "h": 10,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 64,
+      "y": 34,
+      "w": 28,
+      "h": 40,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 92,
+      "y": 34,
+      "w": 24,
+      "h": 10,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 116,
+      "y": 34,
+      "w": 170,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 286,
+      "y": 34,
+      "w": 24,
+      "h": 10,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 310,
+      "y": 34,
+      "w": 28,
+      "h": 40,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 338,
+      "y": 34,
+      "w": 30,
+      "h": 10,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 368,
+      "y": 34,
+      "w": 34,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 20,
+      "y": 160,
+      "w": 100,
+      "h": 20,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 20,
+      "y": 74,
+      "w": 14,
+      "h": 86,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 282,
+      "y": 160,
+      "w": 100,
+      "h": 20,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 368,
+      "y": 74,
+      "w": 14,
+      "h": 86,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 34,
+      "y": 44,
+      "w": 30,
+      "h": 28,
+      "kind": "water"
+    },
+    {
+      "x": 92,
+      "y": 44,
+      "w": 24,
+      "h": 28,
+      "kind": "water"
+    },
+    {
+      "x": 286,
+      "y": 44,
+      "w": 24,
+      "h": 28,
+      "kind": "water"
+    },
+    {
+      "x": 338,
+      "y": 44,
+      "w": 30,
+      "h": 28,
+      "kind": "water"
+    }
+  ],
+  "decor": [
+    {
+      "sprite": "torch_on_a",
+      "x": 44,
+      "y": 130,
+      "w": 16,
+      "h": 26
+    },
+    {
+      "sprite": "torch_on_b",
+      "x": 358,
+      "y": 130,
+      "w": 16,
+      "h": 26
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 78,
+      "y": 92
+    },
+    {
+      "id": "pup",
+      "x": 324,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 201,
+      "y": 660,
+      "count": 8,
+      "delay": 1
+    },
+    {
+      "x": 201,
+      "y": 300,
+      "count": 8,
+      "delay": 2.2
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [127, 172],
+          [127, 80],
+          [167, 80]
+        ]
+      },
+      {
+        "delay": 0.3,
+        "points": [
+          [275, 172],
+          [275, 80],
+          [235, 80]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

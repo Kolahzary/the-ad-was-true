@@ -1,0 +1,70 @@
+{
+  "id": "across-the-water",
+  "name": "Across the water",
+  "hint": "One foot beside him, one on the far bank. The water takes anything that lands in it.",
+  "inkBudget": 350,
+  "stars": [285, 347],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 222,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 352,
+      "y": 34,
+      "w": 50,
+      "h": 96,
+      "skin": "grass"
+    }
+  ],
+  "killers": [
+    {
+      "x": 222,
+      "y": 34,
+      "w": 130,
+      "h": 38,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 206,
+      "y": 92
+    }
+  ],
+  "hives": [
+    {
+      "x": 40,
+      "y": 660,
+      "count": 8,
+      "interval": 0.15,
+      "delay": 0.9
+    },
+    {
+      "x": 362,
+      "y": 660,
+      "count": 8,
+      "interval": 0.15,
+      "delay": 0.9
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [160, 78],
+          [172, 126],
+          [200, 142],
+          [366, 134]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

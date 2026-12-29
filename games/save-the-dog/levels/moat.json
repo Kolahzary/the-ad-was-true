@@ -1,0 +1,102 @@
+{
+  "id": "moat",
+  "name": "Moat",
+  "hint": "Three stones in the moat. He has one. The roof stands on the other two.",
+  "inkBudget": 335,
+  "stars": [270, 329],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 402,
+      "h": 20,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 199,
+      "y": 54,
+      "w": 32,
+      "h": 30,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 151,
+      "y": 54,
+      "w": 24,
+      "h": 30,
+      "skin": "stone"
+    },
+    {
+      "type": "rect",
+      "x": 333,
+      "y": 54,
+      "w": 24,
+      "h": 30,
+      "skin": "stone"
+    }
+  ],
+  "killers": [
+    {
+      "x": 0,
+      "y": 54,
+      "w": 151,
+      "h": 28,
+      "kind": "water"
+    },
+    {
+      "x": 175,
+      "y": 54,
+      "w": 24,
+      "h": 28,
+      "kind": "water"
+    },
+    {
+      "x": 231,
+      "y": 54,
+      "w": 102,
+      "h": 28,
+      "kind": "water"
+    },
+    {
+      "x": 357,
+      "y": 54,
+      "w": 45,
+      "h": 28,
+      "kind": "water"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 221,
+      "y": 102
+    }
+  ],
+  "hives": [
+    {
+      "x": 201,
+      "y": 660,
+      "count": 12,
+      "delay": 1
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [163, 88],
+          [166, 116],
+          [188, 134],
+          [256, 140],
+          [322, 134],
+          [342, 116],
+          [345, 88]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

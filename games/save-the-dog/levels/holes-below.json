@@ -1,0 +1,82 @@
+{
+  "id": "holes-below",
+  "name": "Holes below",
+  "hint": "Two holes, far apart. Nothing from the sky today.",
+  "inkBudget": 260,
+  "stars": [207, 252],
+  "statics": [
+    {
+      "type": "rect",
+      "x": 0,
+      "y": 34,
+      "w": 60,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 96,
+      "y": 34,
+      "w": 210,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 342,
+      "y": 34,
+      "w": 60,
+      "h": 40,
+      "skin": "grass"
+    },
+    {
+      "type": "rect",
+      "x": 190,
+      "y": 74,
+      "w": 22,
+      "h": 56,
+      "skin": "stone"
+    }
+  ],
+  "dogs": [
+    {
+      "id": "dog",
+      "x": 201,
+      "y": 148
+    }
+  ],
+  "hives": [
+    {
+      "x": 78,
+      "y": 50,
+      "count": 7,
+      "interval": 0.2,
+      "delay": 2.4
+    },
+    {
+      "x": 324,
+      "y": 50,
+      "count": 7,
+      "interval": 0.2,
+      "delay": 2.4
+    }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [33, 80],
+          [123, 80]
+        ]
+      },
+      {
+        "delay": 0.3,
+        "points": [
+          [279, 80],
+          [369, 80]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}
