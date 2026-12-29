@@ -241,7 +241,13 @@ const plank = (p: number[][], icy: boolean) => {
     c.save();
     c.translate(ax, Y(ay));
     c.rotate(a);
-    if (icy) {
+    if (icy && Math.abs(by - ay) > 2 * Math.abs(bx - ax)) {
+      /* on a wall icicles would stick out sideways and look like spikes, so there is only smooth ice, half on each side of the line */
+      rr(0, -3.5, long, 7, 2);
+      paint("#c9f1ff", 2.5);
+      c.fillStyle = "#fff";
+      c.fillRect(2, -2, long - 4, 3);
+    } else if (icy) {
       c.beginPath();
       c.moveTo(0, 0);
       c.lineTo(long, 0);
