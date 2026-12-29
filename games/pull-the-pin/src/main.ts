@@ -1,4 +1,4 @@
-// Pull the pin: drawing, sound and menus. The rules and the levels are in vendor/actual-gameplay.
+// Pull the pin: drawing, sound and menus. The rules and the first levels are in vendor/actual-gameplay, ice is in ice.ts.
 import {
   BLAST_RADIUS,
   BOMB_SIZE,
@@ -7,14 +7,12 @@ import {
   KNOB_OFFSET,
   LIQUID_RADIUS,
   PIN_THICKNESS,
-  PinSim,
   doorRect,
   segmentQuad,
   type Cracked,
   type HeroMind,
   type Particle,
   type Pin,
-  type PinLevel,
   type Rect,
 } from "../../../vendor/actual-gameplay/sim/pinpull";
 import { STEP, position, tagOf } from "../../../vendor/actual-gameplay/sim/sk";
@@ -38,12 +36,13 @@ import {
 } from "../../../shared/kit";
 import { follow, packed, readTry, stepOf, wordsOf, type Try } from "./try";
 import { wayFrom } from "./ways";
+import { IceSim, MELT, type Ice, type IceLevel } from "./ice";
 import { sendCard } from "../../../shared/send";
 import data from "./levels.gen.json";
 
 const { chapters, levels, odds, rules, marks, sendTo, sends } = data as unknown as {
   chapters: Chapter[];
-  levels: Record<string, PinLevel>;
+  levels: Record<string, IceLevel>;
   odds: Record<string, { win: number; detail: string }>;
   /** The mark for the rules a try is made with, see build.mjs: of the first six chapters, and of each later level. */
   rules: string;
@@ -53,7 +52,9 @@ const { chapters, levels, odds, rules, marks, sendTo, sends } = data as unknown 
   sends: number;
 };
 const rulesOf = (id: string) => marks[id] ?? rules;
-const ORDER = chapters.flatMap((c) => c.levels);
+const ORDER = chapters.flatMap((c) => c.levels),
+  /** So many chapters there were before the ice. */
+  OLD = 9;
 const C = {
   night: "#141a3c",
   room: "#432a63",
@@ -80,8 +81,8 @@ interface Save {
   seen: boolean;
 }
 let save: Save = { done: {}, last: ORDER[0], seen: false };
-let sim: PinSim,
-  level: PinLevel,
+let sim: IceSim,
+  level: IceLevel,
   mode: "menu" | "play" | "ad" | "show" | "over" = "menu";
 let time = 0,
   hinted = 0,
@@ -464,6 +465,9 @@ const eyes = (x: number, y: number, gap: number, mood: string, look = 0) => {
       g.beginPath();
       g.arc(ex, y + 1, 3.4, Math.PI, 0);
       g.stroke();
+    } else if (mood === "cold") {
+      oval(ex, y, 4.4, 4.9, "#fff", false);
+      oval(ex + look * 1.5, y + 0.5, 1.6, 1.8, C.ink, false);
     } else {
       oval(ex, y, 3.7, 4.5, "#fff", false);
       const shut = (time + ((gap * 7) % 3)) % 3.6 < 0.12;
@@ -716,6 +720,54 @@ const crackedWall = (c: Cracked) => {
   }
   g.stroke();
 };
+/* a block of ice: you see through it, and it gets smaller and drips while it melts */
+const iceDraw = (ice: Ice) => {
+  const m = ice.since === null ? 0 : clamp((sim.elapsed - ice.since) / MELT, 0, 1),
+    f = flip(ice.spec),
+    q = still || !m ? 0 : Math.sin(time * 40) * 0.6,
+    b = { x: f.x + m * 3 + q, y: f.y + m * 6, w: f.w - m * 6, h: f.h - m * 6 };
+  if (ice.held && ice.spec.holds) {
+    const at = position(ice.held);
+    /* he can't blink in there */
+    if (ice.spec.holds === "hero") hero(at.x, Y(at.y - HERO_RADIUS), 1, false, "cold", false);
+    else gem(at.x, Y(at.y), 0);
+  }
+  g.save();
+  rr(g, b.x, b.y, b.w, b.h, 5 + m * 5);
+  const fill = g.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+  fill.addColorStop(0, ice.held ? "rgba(205,243,255,.62)" : "rgba(214,246,255,.95)");
+  fill.addColorStop(1, ice.held ? "rgba(110,200,245,.55)" : "rgba(120,205,248,.92)");
+  g.fillStyle = fill;
+  g.fill();
+  g.clip();
+  /* light runs across it at a slant, always in the same places */
+  g.strokeStyle = "rgba(255,255,255,.75)";
+  for (let i = 0, x = b.x - b.h; x < b.x + b.w; x += 26, i++) {
+    g.lineWidth = i % 2 ? 3 : 7;
+    g.beginPath();
+    g.moveTo(x + 8 * spot(i, f.x), b.y + b.h);
+    g.lineTo(x + 8 * spot(i, f.x) + b.h, b.y);
+    g.stroke();
+  }
+  g.restore();
+  rr(g, b.x, b.y, b.w, b.h, 5 + m * 5);
+  g.strokeStyle = "#2b6fa8";
+  g.lineWidth = 2.5;
+  g.stroke();
+  /* snow on top */
+  if (m < 0.35) {
+    g.beginPath();
+    g.moveTo(b.x + 2, b.y + 1);
+    for (let x = b.x + 2; x < b.x + b.w - 3; x += 9)
+      g.quadraticCurveTo(x + 4.5, b.y + 4 + 6 * spot(x, f.y), Math.min(x + 9, b.x + b.w - 2), b.y + 1);
+    g.lineTo(b.x + b.w - 2, b.y - 2);
+    g.lineTo(b.x + 2, b.y - 2);
+    g.closePath();
+    g.fillStyle = `rgba(255,255,255,${1 - m / 0.35})`;
+    g.fill();
+  }
+  if (m && Math.random() < 0.3) burst(b.x + Math.random() * b.w, ice.spec.y + 2, 1, ["#aaecff"], 30, 300, 2.6, 0.5);
+};
 const pinDraw = (p: Pin, rope: string | null, hot: boolean) => {
   const c = p.center,
     w = p.spec.w,
@@ -824,6 +876,7 @@ const FX: Record<string, (x: number, y: number, n?: number) => void> = {
   win: (x, y) => {
     for (let i = 0; i < 4; i++) burst(x, y + 30, 22, [C.gold, C.gem, "#36d6c3", "#fff", C.red], 330, 420, 4, 1.3, 2);
   },
+  thaw: (x, y) => burst(x, y, 14, ["#fff", "#cdf3ff", "#8fdcff"], 150, 420, 3.4, 0.6),
   walk: (x, y) => burst(x, y, 4, ["#c9b7e6"], 40, -30, 2.5, 0.3),
   thud: (x, y) => {
     burst(x, y, 8, ["#e9dcf5", C.stone], 90, 60, 3.5, 0.4);
@@ -893,6 +946,9 @@ const draw = (dt: number) => {
   }
   for (const d of sim.doors) {
     const b = flip(doorRect(d));
+    /* one that slides down goes into the floor, not out of the picture */
+    b.h = Math.min(b.h, Y(68) - b.y);
+    if (b.h <= 0) continue;
     rr(g, b.x, b.y, b.w, b.h, 3);
     g.fillStyle = "#a8642e";
     g.fill();
@@ -904,6 +960,7 @@ const draw = (dt: number) => {
       b.h > b.w ? g.fillRect(b.x + 1, b.y + b.h * t, b.w - 2, 5) : g.fillRect(b.x + b.w * t, b.y + 1, 5, b.h - 2);
   }
   for (const c of sim.cracked) if (!c.gone) crackedWall(c);
+  for (const i of sim.ice) if (!i.gone) iceDraw(i);
   /* a plate can stand on a pin: without the pin there is no plate */
   const plates = sim.plates.filter(
     ({ spec }) =>
@@ -1143,13 +1200,14 @@ const load = (id: string) => {
   noWay = false;
   $("again").classList.remove("now");
   shake = 0;
-  sim = new PinSim(level, cue);
+  sim = new IceSim(level, cue);
   const high = [
     ...(level.walls ?? []),
     ...(level.cracked ?? []),
     ...(level.doors ?? []),
     ...(level.pools ?? []),
     ...(level.vents ?? []),
+    ...(level.ice ?? []),
   ].map((q) => q.y + q.h);
   for (const p of sim.pins) high.push(p.knob.y + 16);
   for (const b of sim.boulders) high.push(position(b.body).y + b.radius);
@@ -1197,6 +1255,10 @@ const menu = () => {
   show("ad", false);
   show("menu", true);
   list.paint();
+  /* whoever had finished the game sees that there is more */
+  const fresh = chapters.slice(OLD).flatMap((c) => c.levels);
+  if (chapters.slice(0, OLD).every((c) => c.levels.every((id) => save.done[id])) && !fresh.some((id) => save.done[id]))
+    $("total").insertAdjacentHTML("afterbegin", `${fresh.length} new levels are waiting, and it is cold in there!<br>`);
 };
 const list = levelList(chapters, levels, () => save.done, pct, go),
   { label } = list;

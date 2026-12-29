@@ -1,0 +1,113 @@
+{
+  "id": "thaw",
+  "name": "Just a little warm",
+  "hint": "Fire turns ice into water. And water puts out fire.",
+  "parPins": 1,
+  "winWhen": "treasureReachesHero",
+  "walls": [
+    {
+      "x": 128,
+      "y": 200,
+      "w": 14,
+      "h": 40
+    },
+    {
+      "x": 168,
+      "y": 200,
+      "w": 14,
+      "h": 40
+    },
+    {
+      "x": 182,
+      "y": 200,
+      "w": 14,
+      "h": 90
+    },
+    {
+      "x": 244,
+      "y": 200,
+      "w": 14,
+      "h": 90
+    },
+    {
+      "x": 276,
+      "y": 200,
+      "w": 14,
+      "h": 40
+    },
+    {
+      "x": 330,
+      "y": 200,
+      "w": 14,
+      "h": 40
+    }
+  ],
+  "ice": [
+    {
+      "x": 150,
+      "y": 68,
+      "w": 66,
+      "h": 30
+    }
+  ],
+  "pins": [
+    {
+      "id": "p1",
+      "x": 142,
+      "y": 200,
+      "w": 26,
+      "side": "left"
+    },
+    {
+      "id": "p2",
+      "x": 196,
+      "y": 200,
+      "w": 48,
+      "side": "right"
+    },
+    {
+      "id": "p3",
+      "x": 290,
+      "y": 200,
+      "w": 40,
+      "side": "right"
+    }
+  ],
+  "pools": [
+    {
+      "liquid": "lava",
+      "x": 144,
+      "y": 214,
+      "w": 22,
+      "h": 40,
+      "count": 6
+    },
+    {
+      "liquid": "lava",
+      "x": 198,
+      "y": 214,
+      "w": 44,
+      "h": 90,
+      "count": 76
+    },
+    {
+      "liquid": "lava",
+      "x": 292,
+      "y": 214,
+      "w": 36,
+      "h": 40,
+      "count": 14
+    }
+  ],
+  "actors": {
+    "hero": {
+      "x": 70,
+      "y": 84
+    },
+    "treasure": {
+      "x": 310,
+      "y": 79
+    }
+  },
+  "solution": ["p1"]
+}

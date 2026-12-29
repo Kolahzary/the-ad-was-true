@@ -16,5 +16,23 @@
     "title": "The big machines",
     "blurb": "One pull, and a lot happens. Look before it does.",
     "levels": ["shield", "floor", "open-shut", "domino", "finale"]
+  },
+  {
+    "id": "10",
+    "title": "Ice",
+    "blurb": "Fire melts it. And then it is water.",
+    "levels": ["thaw", "no-water", "pillar", "out-of-the-way", "powder"]
+  },
+  {
+    "id": "11",
+    "title": "Asleep in there",
+    "blurb": "Nothing gets at whoever is frozen. So what should happen before he wakes?",
+    "levels": ["too-much", "alarm", "two", "rock-over", "no-air"]
+  },
+  {
+    "id": "12",
+    "title": "The cold machines",
+    "blurb": "All of it together, and ice in between.",
+    "levels": ["wet", "plate-stays", "not-there", "wall", "bridge"]
   }
 ]

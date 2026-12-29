@@ -1,0 +1,100 @@
+{
+  "id": "no-water",
+  "name": "Not a drop of water",
+  "hint": "There is no water in here. Or is there?",
+  "parPins": 2,
+  "winWhen": "treasureReachesHero",
+  "walls": [
+    {
+      "x": 136,
+      "y": 190,
+      "w": 14,
+      "h": 140
+    },
+    {
+      "x": 190,
+      "y": 190,
+      "w": 14,
+      "h": 140
+    },
+    {
+      "x": 190,
+      "y": 230,
+      "w": 14,
+      "h": 60
+    },
+    {
+      "x": 248,
+      "y": 230,
+      "w": 14,
+      "h": 60
+    }
+  ],
+  "ice": [
+    {
+      "x": 150,
+      "y": 190,
+      "w": 40,
+      "h": 34
+    }
+  ],
+  "pins": [
+    {
+      "id": "p1",
+      "x": 150,
+      "y": 270,
+      "w": 40,
+      "side": "left"
+    },
+    {
+      "id": "p2",
+      "x": 204,
+      "y": 230,
+      "w": 44,
+      "side": "right"
+    },
+    {
+      "id": "p3",
+      "x": 80,
+      "y": 82,
+      "w": 40,
+      "side": "right",
+      "angle": 90
+    }
+  ],
+  "pools": [
+    {
+      "liquid": "lava",
+      "x": 152,
+      "y": 284,
+      "w": 36,
+      "h": 60,
+      "count": 6
+    },
+    {
+      "liquid": "lava",
+      "x": 206,
+      "y": 244,
+      "w": 40,
+      "h": 60,
+      "count": 24
+    }
+  ],
+  "actors": {
+    "hero": {
+      "x": 66,
+      "y": 84
+    },
+    "treasure": {
+      "x": 335,
+      "y": 79
+    },
+    "foes": [
+      {
+        "x": 200,
+        "y": 84
+      }
+    ]
+  },
+  "solution": ["p1", "p3"]
+}

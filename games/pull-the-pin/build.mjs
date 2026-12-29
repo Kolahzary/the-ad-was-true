@@ -20,7 +20,7 @@ const planck = json("node_modules/planck/package.json").version,
     .sort()
     .filter((f) => /^(clock|sk|pinpull.*)\.ts$/.test(f))
     .map((f) => `${V}/sim/${f}`),
-  mark = (what) => markOf(what, planck, sim);
+  mark = (what, more = []) => markOf(what, planck, [...sim, ...more]);
 write(
   "src/levels.gen.json",
   JSON.stringify({
@@ -29,7 +29,9 @@ write(
     odds: { ...json(`${V}/odds.json`), ...json("levels/odds.json") },
     /* one mark for all the levels that are not ours, and one for each of ours: a new level leaves the others as they are */
     rules: mark(theirs),
-    marks: Object.fromEntries(Object.entries(ours).map(([id, level]) => [id, mark(level)])),
+    marks: Object.fromEntries(
+      Object.entries(ours).map(([id, level]) => [id, mark(level, level.ice ? ["src/ice.ts"] : [])]),
+    ),
     sendTo,
     sends: sends("pull-the-pin"),
   }),

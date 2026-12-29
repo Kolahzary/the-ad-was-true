@@ -58,5 +58,65 @@
   "finale": {
     "win": 0.041667,
     "detail": "1 of 18 pull orders win"
+  },
+  "thaw": {
+    "win": 0.333333,
+    "detail": "1 of 5 pull orders win"
+  },
+  "no-water": {
+    "win": 0.166667,
+    "detail": "1 of 4 pull orders win"
+  },
+  "pillar": {
+    "win": 0.208333,
+    "detail": "3 of 14 pull orders win"
+  },
+  "out-of-the-way": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "powder": {
+    "win": 0.333333,
+    "detail": "1 of 5 pull orders win"
+  },
+  "too-much": {
+    "win": 0.125,
+    "detail": "3 of 11 pull orders win"
+  },
+  "alarm": {
+    "win": 0.333333,
+    "detail": "1 of 4 pull orders win"
+  },
+  "two": {
+    "win": 0.083333,
+    "detail": "1 of 9 pull orders win"
+  },
+  "rock-over": {
+    "win": 0.125,
+    "detail": "3 of 15 pull orders win"
+  },
+  "no-air": {
+    "win": 0.041667,
+    "detail": "1 of 16 pull orders win"
+  },
+  "wet": {
+    "win": 0.083333,
+    "detail": "1 of 15 pull orders win"
+  },
+  "plate-stays": {
+    "win": 0.166667,
+    "detail": "2 of 21 pull orders win"
+  },
+  "not-there": {
+    "win": 0.041667,
+    "detail": "1 of 17 pull orders win"
+  },
+  "wall": {
+    "win": 0.041667,
+    "detail": "1 of 7 pull orders win"
+  },
+  "bridge": {
+    "win": 0.083333,
+    "detail": "1 of 8 pull orders win"
   }
 }

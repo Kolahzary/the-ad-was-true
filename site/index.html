@@ -380,7 +380,7 @@
             </div>
             <div class="txt">
               <h2>Pull the pin</h2>
-              <p>Water, lava, goblins and one right order. 45 levels.</p>
+              <p>Water, lava, goblins and one right order. 60 levels, some of them frozen.</p>
               <b id="pin"></b></div
           ></a>
         </li>
@@ -882,7 +882,7 @@
           won = sum(tables) + (best ? (best >= 9 ? 3 : best >= 5 ? 2 : 1) : 0);
         set("picnic", picnic?.wave ? `Wave ${picnic.wave} is waiting` : won ? `${won} of 24 stars` : "");
         set("army", army?.lv > 1 ? `You are on level ${army.lv}` : "");
-        set("pin", sum(pin) ? `${sum(pin)} of 135 stars` : "");
+        set("pin", sum(pin) ? `${sum(pin)} of 180 stars` : "");
         set("tower", sum(tower) ? `${sum(tower)} of 96 stars` : "");
         set("path", path ? `${path} of 30 stars` : "");
         const dog = read("savedog");

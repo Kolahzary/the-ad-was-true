@@ -24,7 +24,7 @@ if (process.argv.length === 2) {
 }
 await build({
   stdin: {
-    contents: `export * from "../../vendor/actual-gameplay/sim/pinpull"; export * from "./src/try"; export * from "./src/ways";`,
+    contents: `export { moves, playOut as plain } from "../../vendor/actual-gameplay/sim/pinpull"; export { IceSim as PinSim, playIce as playOut } from "./src/ice"; export * from "./src/try"; export * from "./src/ways";`,
     resolveDir: ".",
   },
   nodePaths: ["node_modules"],
@@ -33,7 +33,7 @@ await build({
   platform: "node",
   outfile: `node_modules/.cache/sim-${process.pid}.mjs`,
 });
-const { PinSim, playOut, moves, follow, linkOf, readTry, stepOf, wayFrom, waysOf } = await import(
+const { PinSim, playOut, plain, moves, follow, linkOf, readTry, stepOf, wayFrom, waysOf } = await import(
   `./node_modules/.cache/sim-${process.pid}.mjs`
 );
 rmSync(`node_modules/.cache/sim-${process.pid}.mjs`);
@@ -43,6 +43,10 @@ const { chapters, levels, odds, rules, marks } = JSON.parse(readFileSync("src/le
 // node test.mjs the-works  one level by name, odds always recounted
 const name = levels[process.argv[2]] ? process.argv[2] : null,
   only = name ? [] : process.argv.slice(2).map(Number);
+const plainEnd = (level) => {
+  const { outcome, seconds } = plain(level, level.solution);
+  return { outcome, seconds };
+};
 let bad = 0,
   i = 0;
 /** Pulls these pins, one every 1.6 seconds, between two steps as a finger does. What the game would write down. */
@@ -82,11 +86,11 @@ const sameAgain = (id, pins) => {
   return stepOf(sim) === t.end && JSON.stringify(sim.outcome) === JSON.stringify(made.sim.outcome);
 };
 if (!name && !(only[0] > 0)) {
-  /* people have stars at the first 30 levels, and have sent tries at them: same levels, same order, same rules */
+  /* people have stars at the first 45 levels, and have sent tries at them: same levels, same order, same rules */
   const all = chapters.flatMap((c) => c.levels),
-    order = createHash("sha256").update(all.slice(0, 30).join()).digest("hex").slice(0, 12);
-  if (rules !== "87eff58" || order !== "c8c829c2eda4")
-    (bad++, console.log("BAD  the first 30 levels or the rules are not what they were:", rules, order));
+    order = createHash("sha256").update(all.slice(0, 45).join()).digest("hex").slice(0, 12);
+  if (rules !== "87eff58" || order !== "2d7a4c35059b")
+    (bad++, console.log("BAD  the first 45 levels or the rules are not what they were:", rules, order));
   if (new Set(all).size !== all.length || all.length !== Object.keys(levels).length || all.some((id) => !odds[id]))
     (bad++, console.log("BAD  a level is missing in a chapter, or there twice, or has no odds"));
   /* anybody can write a link: only a try that is possible is played */
@@ -110,6 +114,43 @@ if (!name && !(only[0] > 0)) {
   };
   for (const [what, hash] of Object.entries(wrong))
     if (hash === good || readTry(hash, levels)) (bad++, console.log("BAD  a link with", what, "is played"));
+  /* ice: a drop of fire melts it a moment later, a blast does if it is in reach, and whoever is in it is not there until then */
+  const base = { id: "ice", name: "", hint: "", parPins: 1, winWhen: "treasureReachesHero", solution: ["p1"] },
+    pin = { id: "p1", x: 100, y: 200, w: 40, side: "left" },
+    actors = { hero: { x: 120, y: 100 }, treasure: { x: 330, y: 87 }, foes: [] },
+    walls = [
+      { x: 86, y: 200, w: 14, h: 60 },
+      { x: 140, y: 200, w: 14, h: 60 },
+    ],
+    block = { x: 90, y: 68, w: 60, h: 60, holds: "hero" };
+  const melted = (more) => {
+    const sim = new PinSim({ ...base, pins: [pin], walls, actors, ice: [block], ...more });
+    let there = !!sim.hero;
+    sim.replay(["p1"]);
+    while (!sim.finished && sim.elapsed < 12 && !sim.ice[0].gone)
+      (sim.frame(), (there ||= !!sim.hero && !sim.ice[0].gone));
+    const { since, gone } = sim.ice[0];
+    return { gone, after: gone ? sim.elapsed - since : null, there, back: !!sim.hero };
+  };
+  const fire = { pools: [{ liquid: "lava", x: 102, y: 214, w: 36, h: 30, count: 6 }] },
+    water = { pools: [{ liquid: "water", x: 102, y: 214, w: 36, h: 30, count: 6 }] },
+    /* the fire falls on a crate, this far to the right of the ice */
+    crate = (far) => ({
+      pins: [{ ...pin, x: 150 + far - 20 }],
+      walls: walls.map((w) => ({ ...w, x: w.x + 50 + far - 20 })),
+      pools: [{ liquid: "lava", x: 152 + far - 20, y: 214, w: 36, h: 30, count: 6 }],
+      bombs: [{ x: 150 + far, y: 80 }],
+    });
+  for (const [what, more, want] of [
+    ["fire on ice", fire, true],
+    ["water on ice", water, false],
+    ["a blast next to ice", crate(50), true],
+    ["a blast far from ice", crate(130), false],
+  ]) {
+    const { gone, after, there, back } = melted(more);
+    if (gone !== want || back !== want || there || (want && Math.abs(after - 1.5) > 0.1))
+      (bad++, console.log("BAD ", what, { gone, after, there, back }));
+  }
 }
 for (const [id, level] of Object.entries(levels)) {
   if (name && id !== name) continue;
@@ -154,8 +195,17 @@ for (const [id, level] of Object.entries(levels)) {
       ways.slice(1).every((w) => playOut(level, w).outcome?.won && playOut(level, w, 120, 1.5).outcome?.won);
   /* the solution, then what is left, so that it always ends */
   const again = sameAgain(id, [...new Set([...level.solution, ...moves(level)])]);
+  /* without ice in it, a level is what it was before there was ice */
+  const { outcome, seconds } = playOut(level, level.solution),
+    asBefore = !!level.ice || JSON.stringify([outcome, seconds]) === JSON.stringify(Object.values(plainEnd(level)));
   const ok =
-    again && known && o?.won && o.stars === 3 && slow?.won && (p === null || Math.abs(p - odds[id].win) < 1e-4);
+    asBefore &&
+    again &&
+    known &&
+    o?.won &&
+    o.stars === 3 &&
+    slow?.won &&
+    (p === null || Math.abs(p - odds[id].win) < 1e-4);
   if (!ok) bad++;
   console.log(
     ok ? "ok  " : "BAD ",
@@ -168,6 +218,7 @@ for (const [id, level] of Object.entries(levels)) {
     again ? "the same" : "DIFFERENT",
     "| ways",
     known ? ways.length : "WRONG",
+    ...(asBefore ? [] : ["| NOT AS WITHOUT ICE"]),
     "| odds",
     p === null ? "not recounted" : p.toFixed(4),
     "claimed",
