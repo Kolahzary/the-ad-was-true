@@ -6,7 +6,8 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { availableParallelism } from "node:os";
 import { chapters, levels } from "./src/levels.ts";
-import { MORE, PLAYERS, playOut } from "./src/players.ts";
+import { SPEED, Tunnel } from "./src/finger.ts";
+import { MORE, PLAYERS, playOut, playQuick } from "./src/players.ts";
 import { CELL, Dig, GX, GY, H, LAVA, TIGHT, W, WATER } from "./src/rules.ts";
 process.chdir(import.meta.dirname);
 const [, , share, of] = process.argv;
@@ -97,6 +98,11 @@ if (of !== undefined) {
         }
       }
       row[name] = [won / seeds.length, stars / Math.max(1, won)];
+    }
+    /* a finger that is two and three times as quick as the tunnel */
+    for (const speed of [1000, 1500]) {
+      const all = [1, 2].map((k) => playQuick(l, speed, k).outcome).filter((o) => o?.won);
+      row[`quick ${speed}`] = [all.length / 2, all.reduce((sum, o) => sum + o.stars, 0) / Math.max(1, all.length)];
     }
     console.log(JSON.stringify([i, l.id, row]));
   }
@@ -343,6 +349,71 @@ for (const l of levels) {
     ok(f.x - f.w / 2 >= 22 && f.x + f.w / 2 <= W - 22 && f.y + f.h <= H - 16, l.id, "a bowl sticks out");
 }
 
+/* ---------- the finger ---------- */
+{
+  const tunnel = new Tunnel(),
+    places = [],
+    earth = { dig: (...p) => (places.push(p), true), solidAt: () => 0 },
+    second = (n) => {
+      for (let i = 0; i < n * 60; i++) tunnel.dig(earth, 1 / 60);
+    },
+    near = (x, y) => Math.min(...places.map((p) => Math.hypot(p[0] - x, p[1] - y)));
+  /* down, right and up again, all before the first picture, and the finger is gone */
+  tunnel.start([50, 50]);
+  for (const p of [
+    [50, 250],
+    [250, 250],
+    [250, 50],
+  ])
+    tunnel.move(p);
+  tunnel.lift();
+  tunnel.move([300, 300]);
+  second(0.5);
+  ok(
+    places.length && Math.abs(places.at(-1)[0] - (50 + SPEED / 2 - 200)) < 9,
+    "the tunnel has its own speed",
+    tunnel.at,
+  );
+  second(1);
+  for (let d = 0; d <= 200; d += 4)
+    ok(
+      near(50, 50 + d) < 4 && near(50 + d, 250) < 4 && near(250, 250 - d) < 4,
+      "the tunnel leaves out a part of the line",
+      d,
+    );
+  ok(near(50, 50) < 0.01 && near(250, 50) < 0.01, "the tunnel does not reach both ends of the line");
+  ok(
+    places.every(([x, y]) => Math.min(Math.abs(x - 50), Math.abs(y - 250), Math.abs(x - 250)) < 0.01),
+    "the tunnel cuts a corner",
+  );
+  ok(tunnel.at === null, "the tunnel goes on after the end of the line");
+  /* a second line waits for the first, and nothing is dug between the two */
+  places.length = 0;
+  tunnel.start([50, 50]);
+  tunnel.move([50, 150]);
+  tunnel.lift();
+  tunnel.start([200, 50]);
+  tunnel.move([200, 150]);
+  second(1);
+  ok(near(50, 150) < 0.01 && near(200, 50) < 0.01 && near(200, 150) < 0.01, "the second line is not dug");
+  ok(near(125, 100) > 70, "the tunnel jumps from line to line through the earth");
+  /* the finger is still there: it goes on from the same place */
+  tunnel.move([200, 200]);
+  second(1);
+  ok(near(200, 200) < 0.01, "a finger that waits can not go on");
+  /* a line that was not meant ends at once, the one before it does not */
+  places.length = 0;
+  tunnel.stop();
+  tunnel.start([50, 50]);
+  tunnel.move([50, 150]);
+  tunnel.lift();
+  tunnel.start([200, 50]);
+  tunnel.move([200, 150]);
+  tunnel.cancel();
+  second(1);
+  ok(near(50, 150) < 0.01 && near(200, 50) > 100, "a line that was taken back is dug, or the one before it is not");
+}
+
 /* ---------- the players ---------- */
 const parts = Math.max(1, Math.min(8, availableParallelism() >> 1)),
   rows = [];
@@ -380,6 +451,11 @@ for (const [i, id, r] of rows) {
   ok(r.idle[0] === 0, id, "watching wins");
   /* the first of each kind may be simple, everywhere else a straight line has to go wrong */
   if (![0, 5].includes(i)) ok(r.straight[0] <= 0.25, id, "a straight line wins", r.straight);
+  /* the tunnel grows faster than a careful finger moves, so lava comes faster too: two stars are fair */
+  for (const speed of [1000, 1500]) {
+    const [won, stars] = r[`quick ${speed}`];
+    ok(won === 1 && stars >= 2, id, `a finger at ${speed} points a second does not win`, won, stars);
+  }
   if (i < OLD) continue;
   ok(r.sloppy[0] === 1, id, "a thick finger does not win", r.sloppy);
   ok(r.thinker[0] === 1, id, "who stops to think does not win", r.thinker);

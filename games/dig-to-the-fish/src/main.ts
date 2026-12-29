@@ -15,6 +15,7 @@ import {
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { clamp } from "../../../shared/maths.ts";
 import { C, spot, fish, grass, hand, mix, outline, sky, soil, star, stone, wish, type Mood, type Outline } from "./art";
+import { Tunnel } from "./finger";
 import { chapters, levels } from "./levels";
 import { CELL, DT, Dig, GRASS, GX, GY, H, LAVA, W, type Cause, type Level, type P } from "./rules";
 import { danger, play, wake } from "./sound";
@@ -111,7 +112,7 @@ const inScreen = (q: CanvasRenderingContext2D, f: () => void) => {
 /** Everything solid. Only painted again when the earth has changed: at once under a finger, a little later when lava melts it. */
 let paintedAt = 0;
 const ground = () => {
-  if (painted === game.dug || (painted >= 0 && !tunnel && time > paintedAt && time - paintedAt < 0.06)) return;
+  if (painted === game.dug || (painted >= 0 && !tunnel.at && time > paintedAt && time - paintedAt < 0.06)) return;
   const fresh = painted < 0;
   painted = game.dug;
   paintedAt = time;
@@ -379,9 +380,8 @@ const marks = (stars: boolean) => {
     });
   });
 };
-let finger: P | null = null,
-  tunnel: P | null = null,
-  handAt: P | null = null,
+const tunnel = new Tunnel();
+let handAt: P | null = null,
   handAlpha = 1;
 const draw = (dt: number) => {
   time += dt;
@@ -415,12 +415,23 @@ const draw = (dt: number) => {
   });
   if (hintT >= 0) hintLine();
   bits.draw(g, dt);
-  if (finger && mode === "play") {
+  if (tunnel.at && mode === "play") {
     g.strokeStyle = "rgba(255,255,255,.85)";
     g.lineWidth = 3;
     g.beginPath();
-    g.arc(...(tunnel ?? finger), 17, 0, 7);
+    g.arc(...tunnel.at, 17, 0, 7);
     g.stroke();
+    /* the finger was quicker: dots show what will still be dug */
+    if (tunnel.rest.reduce((sum, line) => sum + long(line), 0) > 24) {
+      g.save();
+      g.lineCap = g.lineJoin = "round";
+      g.setLineDash([1, 9]);
+      g.lineWidth = 4;
+      g.beginPath();
+      for (const line of tunnel.rest) line.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
+      g.stroke();
+      g.restore();
+    }
   }
   if (handAt) hand(g, handAt[0], handAt[1], 1, handAlpha);
 };
@@ -436,7 +447,7 @@ const along = (p: P[], far: number): { at: P; done: boolean } => {
   }
   return { at: p[p.length - 1], done: true };
 };
-const long = (p: P[]) => p.slice(1).reduce((s, b, i) => s + Math.hypot(b[0] - p[i][0], b[1] - p[i][1]), 0);
+const long = (p: readonly P[]) => p.slice(1).reduce((s, b, i) => s + Math.hypot(b[0] - p[i][0], b[1] - p[i][1]), 0);
 const hintLine = () => {
   g.save();
   g.lineCap = "round";
@@ -526,6 +537,7 @@ const happen = () => {
 const ended = () => {
   const o = game.outcome!,
     f = game.level.fish[o.fish];
+  tunnel.stop();
   if (o.won) {
     play("win");
     for (const q of game.level.fish)
@@ -536,25 +548,12 @@ const ended = () => {
     bits.burst(f.x, f.y + f.h * 0.6, 30, [C.lava, C.lavaL, "#5b4a63"], 190, 260, 4, 0.9);
   } else play("dry");
 };
-/** The finger leads, the tunnel follows as fast as earth can be moved. */
-const SPEED = 520;
-const digTo = (to: P, dt: number) => {
-  tunnel ??= to;
-  let go = SPEED * dt,
-    some = false,
-    hard = false;
-  for (;;) {
-    const d = Math.hypot(to[0] - tunnel[0], to[1] - tunnel[1]),
-      k = Math.min(4, d, go);
-    if (d > 0.01) tunnel = [tunnel[0] + ((to[0] - tunnel[0]) / d) * k, tunnel[1] + ((to[1] - tunnel[1]) / d) * k];
-    if (game.dig(...tunnel)) some = true;
-    else if (game.solidAt(...tunnel) > 2) hard = true;
-    go -= 4;
-    if (go <= 0 || d <= 4) break;
-  }
+const digOn = (dt: number) => {
+  const { some, hard } = tunnel.dig(game, dt),
+    at = tunnel.at;
   if (some) {
     play("dig");
-    if (Math.random() < 0.6) bits.burst(tunnel[0], tunnel[1], 2, ["#a9683a", "#7a4230", "#c9a386"], 90, 420, 3, 0.45);
+    if (at && Math.random() < 0.6) bits.burst(...at, 2, ["#a9683a", "#7a4230", "#c9a386"], 90, 420, 3, 0.45);
   } else if (hard) {
     play("rock");
     if (level === levels[1]) tip("Rock can't be dug. Go around it.", 2);
@@ -690,7 +689,8 @@ const reset = (l: Level) => {
   game = new Dig(l);
   hinted = false;
   hintT = -1;
-  finger = tunnel = handAt = null;
+  tunnel.stop();
+  handAt = null;
   overAt = left = shake = bored = tipT = 0;
   shownStars = -1;
   painted = -1;
@@ -784,7 +784,7 @@ const over = () => {
 const pause = () => {
   if (mode !== "play" || game.outcome) return;
   mode = "pause";
-  finger = tunnel = null;
+  tunnel.cancel();
   const c = $("card");
   c.innerHTML = `<h2>Paused</h2><p>Nothing flows and nothing melts until you are back.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Levels</button></div><div class="two"><button data-all>All games</button></div>`;
   $("on").onclick = () => {
@@ -850,8 +850,11 @@ const adStep = (dt: number) => {
             : adT < 4.8
               ? ease(bend, end, (adT - 4.1) / 0.6)
               : ease(end, rest, (adT - 5) / 0.6);
-  if (adT > 3.45 && adT < 4.8) digTo(handAt, dt);
-  else tunnel = null;
+  if (adT > 3.45 && adT < 4.8) {
+    if (tunnel.at) tunnel.move(handAt);
+    else tunnel.start(handAt);
+    digOn(dt);
+  } else tunnel.stop();
   $("cap").textContent = game.outcome
     ? "The water was right there"
     : adT < 1.4
@@ -883,8 +886,7 @@ cv.addEventListener("pointerdown", (e) => {
   wake();
   if (mode !== "play" || pointer >= 0) return;
   pointer = e.pointerId;
-  finger = world(e);
-  tunnel = null;
+  if (!game.outcome) tunnel.start(world(e));
   bored = 0;
   if (hintT < 0) handAt = null;
   try {
@@ -894,14 +896,18 @@ cv.addEventListener("pointerdown", (e) => {
   }
 });
 cv.addEventListener("pointermove", (e) => {
-  if (e.pointerId === pointer) finger = world(e);
+  if (e.pointerId !== pointer) return;
+  /* a quick finger has been in more places than one since the last picture */
+  const all = e.getCoalescedEvents?.() ?? [];
+  for (const q of all.length ? all : [e]) tunnel.move(world(q));
 });
 const lift = (e: PointerEvent) => {
   if (e.pointerId !== pointer) return;
-  /* a quick flick can end before the tunnel has caught up */
-  if (mode === "play" && finger && e.type === "pointerup") digTo(world(e), 0.12);
+  if (e.type === "pointerup") {
+    tunnel.move(world(e));
+    tunnel.lift();
+  } else tunnel.cancel();
   pointer = -1;
-  finger = tunnel = null;
 };
 cv.addEventListener("pointerup", lift);
 cv.addEventListener("pointercancel", lift);
@@ -936,7 +942,7 @@ document.addEventListener("visibilitychange", () => {
 const tick = (dt: number) => {
   const runs = mode === "play" || mode === "ad" || mode === "over";
   if (mode === "ad") adStep(dt);
-  if (mode === "play" && finger && !game.outcome) digTo(finger, dt);
+  if (mode === "play" && tunnel.at && !game.outcome) digOn(dt);
   if (runs) {
     const before = !!game.outcome;
     for (left += dt / DT; left >= 1; left--) game.step();
@@ -950,7 +956,7 @@ const tick = (dt: number) => {
     if (level === levels[0] && !save.done[level.id] && hintT < 0) {
       bored += dt;
       const q = (bored - 1) % 2.6;
-      handAt = !finger && !game.outcome && game.got[0] === 0 && bored > 1 ? along(level.way[0].p, q * 190).at : null;
+      handAt = !tunnel.at && !game.outcome && game.got[0] === 0 && bored > 1 ? along(level.way[0].p, q * 190).at : null;
       handAlpha = clamp((2.4 - q) * 3, 0, 1);
     }
     /* the water stands still somewhere, and nobody digs */
@@ -999,7 +1005,7 @@ Object.assign(window, {
     menu,
     tick,
     hint,
-    digTo,
+    tunnel,
     levels,
     view: () => ({ S, OX, OY }),
   },

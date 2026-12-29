@@ -1,4 +1,5 @@
 // Simulated players. They dig like people do: along a line, not quite straight, at a finger's speed.
+import { Tunnel } from "./finger.ts";
 import { DT, Dig, H, W, type Fish, type Level, type P, type Stroke } from "./rules.ts";
 
 export type Player = (
@@ -139,5 +140,45 @@ export const playOut = (level: Level, who: Player, seed: number, most = 60) => {
     g.step();
     g.events.length = 0;
   }
+  return g;
+};
+/** Draws the good way with a quick finger, which is seen 60 times a second. It digs through the same code as the page. */
+export const playQuick = (level: Level, speed: number, seed: number) => {
+  let s = seed * 7919 + 17;
+  const chance = () => {
+      s = (s * 48271) % 2147483647;
+      return s / 2147483647;
+    },
+    g = new Dig(level),
+    tunnel = new Tunnel(),
+    pass = (seconds: number) => {
+      for (let t = 0; t < seconds && !g.outcome; t += DT) {
+        if (tunnel.at) tunnel.dig(g, DT);
+        g.step();
+        g.events.length = 0;
+      }
+    };
+  pass(1.2);
+  for (const q of level.way) {
+    pass(q.wait ?? 0);
+    const line = q.p.map(([x, y]): P => [x + (chance() - 0.5) * 10, y + (chance() - 0.5) * 10]);
+    tunnel.start(line[0]);
+    /* the finger is somewhere between two points when it is seen */
+    let go = speed * DT * chance();
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]],
+        d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (; go < d; go += speed * DT) {
+        tunnel.move([a[0] + ((b[0] - a[0]) / d) * go, a[1] + ((b[1] - a[1]) / d) * go]);
+        pass(DT);
+      }
+      go -= d;
+    }
+    tunnel.move(line[line.length - 1]);
+    tunnel.lift();
+    while (tunnel.at && !g.outcome) pass(DT);
+    pass(0.35);
+  }
+  while (!g.outcome && g.t < 30 && (level.lava || g.quiet < 9)) pass(0.25);
   return g;
 };
