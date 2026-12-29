@@ -24,7 +24,7 @@ if (process.argv.length === 2) {
 }
 await build({
   stdin: {
-    contents: `export * from "../../vendor/actual-gameplay/sim/pinpull"; export * from "./src/try";`,
+    contents: `export * from "../../vendor/actual-gameplay/sim/pinpull"; export * from "./src/try"; export * from "./src/ways";`,
     resolveDir: ".",
   },
   nodePaths: ["node_modules"],
@@ -33,7 +33,7 @@ await build({
   platform: "node",
   outfile: `node_modules/.cache/sim-${process.pid}.mjs`,
 });
-const { PinSim, playOut, moves, follow, linkOf, readTry, stepOf } = await import(
+const { PinSim, playOut, moves, follow, linkOf, readTry, stepOf, wayFrom, waysOf } = await import(
   `./node_modules/.cache/sim-${process.pid}.mjs`
 );
 rmSync(`node_modules/.cache/sim-${process.pid}.mjs`);
@@ -145,9 +145,17 @@ for (const [id, level] of Object.entries(levels)) {
   };
   if (name || all.length <= 4) walk([]);
   else p = null;
+  /* what the light bulb knows: every order it goes by wins, and together they are all the orders that do */
+  const ways = waysOf(level),
+    chance = (way) => way.reduce((c, _, k) => c / (all.length - k), 1),
+    known =
+      Math.abs(ways.reduce((a, w) => a + chance(w), 0) - odds[id].win) < 1e-4 &&
+      ways.every((w) => w.every((_, k) => wayFrom(level, w.slice(0, k + 1)))) &&
+      ways.slice(1).every((w) => playOut(level, w).outcome?.won && playOut(level, w, 120, 1.5).outcome?.won);
   /* the solution, then what is left, so that it always ends */
   const again = sameAgain(id, [...new Set([...level.solution, ...moves(level)])]);
-  const ok = again && o?.won && o.stars === 3 && slow?.won && (p === null || Math.abs(p - odds[id].win) < 1e-4);
+  const ok =
+    again && known && o?.won && o.stars === 3 && slow?.won && (p === null || Math.abs(p - odds[id].win) < 1e-4);
   if (!ok) bad++;
   console.log(
     ok ? "ok  " : "BAD ",
@@ -158,6 +166,8 @@ for (const [id, level] of Object.entries(levels)) {
     slow?.won ?? false,
     "| sent",
     again ? "the same" : "DIFFERENT",
+    "| ways",
+    known ? ways.length : "WRONG",
     "| odds",
     p === null ? "not recounted" : p.toFixed(4),
     "claimed",

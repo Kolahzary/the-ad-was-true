@@ -37,6 +37,7 @@ import {
   type Chapter,
 } from "../../../shared/kit";
 import { follow, packed, readTry, stepOf, wordsOf, type Try } from "./try";
+import { wayFrom } from "./ways";
 import { sendCard } from "../../../shared/send";
 import data from "./levels.gen.json";
 
@@ -88,7 +89,8 @@ let time = 0,
   shake = 0,
   overAt = 0,
   adT = 0,
-  melt = 0;
+  melt = 0,
+  noWay = false;
 /* this try: the pulls so far, and which one it is at this level since the last win */
 let pulls: Try["pulls"] = [],
   tried = { id: "", n: 0 },
@@ -960,7 +962,7 @@ const draw = (dt: number) => {
       g.stroke();
     }
   });
-  const sol = level.solution ?? [],
+  const sol = wayFrom(level, sim.pulled) ?? [],
     showHint = hintAge > 0;
   for (const p of sim.pins)
     if (!p.gone) pinDraw(p, p.group ? ROPE[groups.indexOf(p.group) % 4] : null, !p.pulled && mode === "play");
@@ -1138,6 +1140,8 @@ const load = (id: string) => {
   pulls = [];
   hinted = 0;
   hintAge = 0;
+  noWay = false;
+  $("again").classList.remove("now");
   shake = 0;
   sim = new PinSim(level, cue);
   const high = [
@@ -1287,19 +1291,29 @@ const fromLink = () => {
   return !!t;
 };
 addEventListener("hashchange", fromLink);
+const NO_WAY = "He cannot get there now. Restart and try another pin",
+  /** Nothing moves any more, and no order that begins with these pulls gets him there. */
+  stuck = () => {
+    if (!pulls.length || sim.finished || sim.dying || sim.winLatchedAt !== null) return false;
+    const way = wayFrom(level, sim.pulled),
+      since = (stepOf(sim) - pulls[pulls.length - 1].at) * STEP;
+    if ((way && sim.pulled.length < way.length) || since < 2) return false;
+    /* some liquid never lies quite still. After the right pulls that may be what he waits for */
+    return sim["calmFrames"] > 60 || (!way && since > 8 && !sim.heroWalking);
+  };
 const hint = () => {
   if (mode !== "play") return;
-  const sol = level.solution ?? [],
-    tied = (id: string) => sim.pins.find((p) => p.id === id)!.group ?? id;
-  /* a hint only helps from here if every pull so far was on the right path */
-  const on = sim.pulled.every((id, i) => sol[i] && tied(id) === tied(sol[i]));
-  if (!on || sim.pulled.length >= sol.length) {
-    $("tip").textContent = on
-      ? "All the right pins are out. Wait for it"
-      : "That pull was a wrong turn. Restart for a hint";
+  const way = wayFrom(level, sim.pulled);
+  /* a hint only helps from here if there is still a way */
+  if (stuck() || sim.winLatchedAt !== null || (way && sim.pulled.length >= way.length)) {
+    $("tip").textContent = stuck() ? NO_WAY : "All the right pins are out. Wait for it";
     return;
   }
-  hinted = Math.min(sol.length, Math.max(hinted, sim.pulled.length) + 1);
+  if (!way) {
+    $("tip").textContent = "That pull was a wrong turn. Restart for a hint";
+    return;
+  }
+  hinted = Math.min(way.length, Math.max(hinted, sim.pulled.length) + 1);
   hintAge = 5;
   $("tip").textContent = "Ringed pins are the right order. Hints cost one star";
 };
@@ -1401,6 +1415,12 @@ const tick = (dt: number) => {
       else sim.frame();
       acc -= STEP;
     }
+  }
+  /* he would stand there for ever: say so, and show the way out */
+  if (mode === "play" && !noWay && stuck()) {
+    noWay = true;
+    $("tip").textContent = NO_WAY;
+    $("again").classList.add("now");
   }
   if (mode === "play" && sim.outcome) {
     overAt += dt;

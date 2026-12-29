@@ -371,6 +371,49 @@ const sendTry = async (page, check, look) => {
   await look("send-stuck");
 };
 
+/** Pull the pin: the light bulb goes along with another order that wins too, and restart blinks once nothing can get him there. */
+const wayOut = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}pull-the-pin/index.html`);
+  await page.click("#skip");
+  await page.click("#st");
+  const open = (id) => page.evaluate((id) => pin.go(id), id),
+    tap = async (id) =>
+      page.keyboard.press(
+        await page.evaluate((id) => `${pin.sim.pins.filter((p) => !p.pulled).findIndex((p) => p.id === id) + 1}`, id),
+      ),
+    /* the clock of the game is turned by hand */
+    wait = (s) =>
+      page.evaluate((s) => {
+        for (; s > 0 && pin.mode === "play"; s -= 0.1) pin.tick(0.1);
+      }, s),
+    tip = () => page.locator("#tip").textContent(),
+    blinks = () => page.locator("#again.now").count();
+  for (const [id, way] of [
+    ["two-birds", ["p1", "p3", "p2"]],
+    ["the-works", ["p2", "a1", "p4", "p3"]],
+  ]) {
+    await open(id);
+    for (const p of way.slice(0, -1)) {
+      await tap(p);
+      await wait(5);
+    }
+    check(!(await blinks()), id, "says it is over when it is not");
+    await page.click("#hint");
+    check((await tip()).includes("Ringed"), id, "calls a good pull wrong:", await tip());
+    await look(id);
+    await tap(way.at(-1));
+    await wait(15);
+    check(await page.evaluate(() => pin.sim.outcome?.won), id, "is not won in the other order");
+  }
+  await open("doorstop");
+  await tap("p3");
+  await wait(4);
+  check(await blinks(), "nothing says that he is stuck for good:", await tip());
+  await look("stuck");
+  await page.click("#again");
+  check(!(await blinks()), "restart still blinks after a restart");
+};
+
 /** Three tools: the card of a lost house waits a moment. Whoever goes back or skips the ad by then must not see it any more. */
 const oldCard = async (page, check) => {
   await page.goto(`${origin}${SITE}three-tools/index.html`);
@@ -600,6 +643,7 @@ for (const size of SIZES) {
     );
   }
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "send a try", size, false, sendTry, toWorker) });
+  if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (games.includes("number-tower") && size === SIZES[0])
