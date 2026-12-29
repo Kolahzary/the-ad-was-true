@@ -82,9 +82,9 @@ for (const g of GAMES) {
   /* a pause card that stays in the page has buttons with the same names as the card at the end, and gets their taps */
   if (all(g).includes('$("end").innerHTML'))
     ok(all(g).includes('$("card").innerHTML = ""'), g, "leaves the buttons of the pause card in the page");
-  /* in the menu and on the pause card; four games have no pause, one has no menu */
+  /* in the menu and on the pause card; four games have no pause */
   const n = all(g).split("data-all").length - 1,
-    want = ["pull-the-pin", "number-tower", "save-the-dog", "evolution-run", "picnic-panic"].includes(g) ? 1 : 2;
+    want = ["pull-the-pin", "number-tower", "save-the-dog", "evolution-run"].includes(g) ? 1 : 2;
   ok(n === want, g, "has", n, "All games buttons, not", want);
 }
 {
@@ -218,12 +218,17 @@ for (const [src, want] of [
     ["pullpin", '{"done":{},"last":"<img src=x>"}'],
     ["picnicRun", '{"wave":3}'],
     ["picnicRun", all.picnicRun.replace("popcorn", "cheese")],
+    ["picnicTables", '{"done":{},"runs":{"fork":{"wave":3}}}'],
+    ["picnicTables", `{"done":{},"runs":{"fork":${all.picnicRun.replace("popcorn", "cheese")}}}`],
     ["lastGame", '{"game":"../../x"}'],
     ["mute", "1"],
     ["a b", "1"],
     ["dig", '{"x":"<b>"}'],
   ])
     await wrong(await pack({ [k]: v }), "can't read");
+  /* the other tables of Picnic Panic have fewer plates */
+  const tables = `{"done":{"fork":2},"best":{"fork":7},"at":"door","runs":{"door":${all.picnicRun.replace(", null, null, null]", "]").replace(",null,null,null]", "]")}}}`;
+  ok((await says(await pack({ picnicTables: tables }))) === "fine", "refuses a picnic on another table");
   /* a game that this version does not have yet */
   ok((await says(await pack({ tomorrow: '{"done":{"a":3}}' }))) === "fine", "refuses a newer game");
 
@@ -363,6 +368,10 @@ const start = (stored) => {
     "army-and-gates/index.html | pictures/army-and-gates.jpg | Army and gates | You have just started",
   );
   is(on("picnic-panic"), "picnic-panic/index.html | pictures/picnic-panic.jpg | Picnic Panic | Wave 5 is waiting");
+  const picnic = (more) => on("picnic-panic", "", { picnicBest: "7", ...more })?.split(" | ")[3];
+  is(picnic({}), "2 of 24 stars");
+  is(picnic({ picnicTables: '{"done":{"fork":3},"runs":{},"at":"wasps"}' }), "5 of 24 stars");
+  is(picnic({ picnicTables: '{"done":{"fork":3},"runs":{"wasps":{"wave":4}},"at":"wasps"}' }), "Wave 4 is waiting");
 }
 
 /* ---------- what is new ---------- */

@@ -832,7 +832,7 @@
             </div>
             <div class="txt">
               <h2>Picnic Panic</h2>
-              <p>Put ketchup, popcorn and slushies in the way of the ants. Save the cake.</p>
+              <p>Put ketchup, popcorn and slushies in the way of the ants, and save the cake on eight tables.</p>
               <b id="picnic"></b></div
           ></a>
         </li>
@@ -863,7 +863,10 @@
           tower = read("numtower"),
           path = Object.values(read("holdpath")?.stars ?? {}).reduce((a, b) => a + b, 0),
           sum = (save) => Object.values(save?.done ?? {}).reduce((a, b) => a + b, 0);
-        set("picnic", run?.wave ? `Wave ${run.wave} is waiting` : best ? `Best: ${best} of 10 slices saved` : "");
+        const tables = read("picnicTables"),
+          picnic = tables?.runs?.[tables.at] ?? run,
+          won = sum(tables) + (best ? (best >= 9 ? 3 : best >= 5 ? 2 : 1) : 0);
+        set("picnic", picnic?.wave ? `Wave ${picnic.wave} is waiting` : won ? `${won} of 24 stars` : "");
         set("army", army?.lv > 1 ? `You are on level ${army.lv}` : "");
         set("pin", sum(pin) ? `${sum(pin)} of 135 stars` : "");
         set("tower", sum(tower) ? `${sum(tower)} of 96 stars` : "");

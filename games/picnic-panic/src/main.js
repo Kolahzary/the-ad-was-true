@@ -1,9 +1,9 @@
 // The game on screen: the bar at the top, cards, controls and the loop.
 import { $ } from "../../../shared/kit";
 import { hyp } from "../../../shared/maths.ts";
-import { kept } from "../../../shared/saved.ts";
+import { keep, kept } from "../../../shared/saved.ts";
 import { Clock, showSpeed } from "../../../shared/speed.ts";
-import { OX, OY, S, draw, dropAt, el, fit, hand, nearPlate, onTower, slice, sodaCan, tower } from "./draw.js";
+import { OX, OY, S, draw, dropAt, el, fit, hand, map, nearPlate, onTower, slice, sodaCan, tower } from "./draw.js";
 import { FX, age, countCoins, cv, say, ui, word } from "./effects.js";
 import {
   BUGS,
@@ -11,25 +11,35 @@ import {
   KEYS,
   LAST,
   PLATES,
+  T,
+  TABLES,
   TOWERS,
   TUNE,
   WAVES,
   build,
+  first,
+  from,
   fx,
   goOn,
   moveTo,
   newGame,
   offer,
   open,
+  price,
   sell,
   setFx,
+  setTable,
   soda,
   squash,
+  starsFor,
   startWave,
   step,
+  tablesKept,
   take,
+  tune,
   upCost,
   upgrade,
+  waveOf,
   worth,
 } from "./rules.js";
 import { tone, wake } from "./sound.js";
@@ -39,7 +49,7 @@ const COIN =
   '<svg viewBox="0 0 22 22"><circle cx="11" cy="11" r="10" fill="#d98a0b"/><circle cx="11" cy="10" r="8.500" fill="#ffc935"/></svg>';
 $("cards").innerHTML = KEYS.map(
   (k) =>
-    `<button class="card" data-k="${k}" aria-label="${TOWERS[k].name}, ${TOWERS[k].cost} coins"><canvas width="140" height="140"></canvas><span>${TOWERS[k].name}</span><b></b></button>`,
+    `<button class="card" data-k="${k}" aria-label="${TOWERS[k].name}"><canvas width="140" height="140"></canvas><span>${TOWERS[k].name}</span><b></b></button>`,
 ).join("");
 const cards = [...document.querySelectorAll(".card")];
 const icon = (el2, kind) => {
@@ -104,26 +114,27 @@ const hud = () => {
     const k = KEYS[i],
       o = open(k);
     cls(e, "lock", !o);
-    cls(e, "poor", o && G.coins < TOWERS[k].cost);
+    cls(e, "poor", o && G.coins < price(k));
     cls(e, "on", ui.pick == k);
-    set(e.lastChild, "html", o ? COIN + TOWERS[k].cost : "Wave " + TOWERS[k].from);
+    set(e.lastChild, "html", o ? COIN + price(k) : from(k) > LAST ? "None" : "Wave " + from(k));
   });
   const s = $("soda");
   cls(s, "full", G.soda >= 100);
   set(s.firstElementChild, "height", G.soda + "%");
   set($("sodaN"), "text", G.soda >= 100 ? "Blast!" : Math.floor(G.soda) + "%");
-  const nx = !G.active && G.started && !G.over && !G.hold && G.wave > 1;
+  const nx = !G.active && (G.started || !!T.set) && !G.over && !G.hold && (G.wave > 1 || !first());
   set($("next"), "hidden", !nx);
-  if (nx) set($("next"), "text", `Next wave +${Math.max(0, Math.ceil(G.cd)) * 2}`);
+  if (nx) set($("next"), "text", G.wave > 1 ? `Next wave +${Math.max(0, Math.ceil(G.cd)) * 2}` : "Let them come");
   const d = ui.drag;
   cls($("tray"), "sell", !!(d && d.moved && d.from != null));
   if (d && d.from != null && G.tw[d.from]) set($("sell"), "text", `Drop here to sell for ${worth(G.tw[d.from])}`);
   let tip = "";
-  if (!G.started) tip = ui.pick ? "Now tap a plate" : "Drag the ketchup onto a plate";
+  if (!G.started)
+    tip = ui.pick ? "Now tap a plate" : first() ? "Drag the ketchup onto a plate" : ui.drag ? "" : (ui.tip?.s ?? "");
   else if (ui.pick) tip = "Now tap a plate";
   else if (ui.tip) tip = ui.tip.s;
   else if (G.wave == 1 && G.active && !ui.firstSquash && G.wt > 4) tip = "Tap the ants to squash them";
-  else if (G.wave > 1 && !G.upgraded && G.tw.some((t) => t && G.coins >= upCost(t)))
+  else if (first() && G.wave > 1 && !G.upgraded && G.tw.some((t) => t && G.coins >= upCost(t)))
     tip = "Tap a bottle to level it up";
   set($("tip"), "text", ui.banner || ui.modal ? "" : tip);
 };
@@ -146,7 +157,7 @@ const perkModal = (list) => {
       list
         .map(
           (p) =>
-            `<button class="perk" id="perk-${p.id}"><canvas width="128" height="128"></canvas><span><b>${p.name}</b><span>${p.text}</span></span></button>`,
+            `<button class="perk" id="perk-${p.id}"><canvas width="128" height="128"></canvas><span><b>${p.name}</b><span>${p.id == "thumb" && tune("heavy") < 2 ? "Squashing is half as strong again, and wider." : p.text}</span></span></button>`,
         )
         .join(""),
     "perk",
@@ -164,43 +175,123 @@ const perkModal = (list) => {
 };
 const star = (on) =>
   `<svg viewBox="0 0 48 48"><path d="m24 4 6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 19l14-2z" fill="${on ? "#ffc935" : "#e8d7b6"}" stroke="#3b1d0f" stroke-width="3" stroke-linejoin="round"/></svg>`;
+/** Why it was lost: who took the most, and what stops them. */
+const why = () => {
+  const [who, n] = Object.entries(G.by).sort((a, b) => b[1] - a[1])[0] ?? [];
+  if (!who || first()) return "";
+  const s = n == 1 ? "a slice" : `${n} slices`;
+  return ` ${
+    {
+      ant: `The ants took ${s}: popcorn bursts on crowds.`,
+      runner: `The red runners took ${s}: a slushie slows them down.`,
+      beetle: `The beetles took ${s}: mustard goes through a shell, and so does a slushie.`,
+      wasp: `The wasps took ${s}: only ketchup and mustard reach them.`,
+      stag: `Big Stag took ${s}: mustard goes through his shell.`,
+      raccoon: `Rocco took ${s}: he has no shell, so ketchup hurts him, and a full soda.`,
+    }[who]
+  }`;
+};
 const endModal = (win) => {
   if (!G.over) return;
   const s = G.slices,
-    n = win ? (s >= 9 ? 3 : s >= 5 ? 2 : 1) : 0;
+    n = win ? starsFor(s) : 0,
+    /* the next table that is not won yet */
+    next = win && TABLES[TABLES.indexOf(T) + 1],
+    main = !win ? `Retry wave ${G.wave} with +${40 * G.wave} coins` : next ? `Next table: ${next.name}` : "All tables";
   modal(
-    `<h2>${win ? (s == 10 ? "Not a crumb lost!" : "The cake is safe!") : "They ate the cake!"}</h2>${win ? `<div class="stars">${[0, 1, 2].map((i) => star(i < n)).join("")}</div>` : `<p>You reached wave ${G.wave}.</p>`}
+    `<h2>${win ? (s == 10 ? "Not a crumb lost!" : "The cake is safe!") : "They ate the cake!"}</h2>${win ? `<div class="stars">${[0, 1, 2].map((i) => star(i < n)).join("")}</div>` : `<p>You reached wave ${G.wave}.${why()}</p>`}
   <div class="nums"><div><b>${G.kills}</b>bugs beaten</div><div><b>${G.saved}</b>slices saved</div><div><b>${win ? s : G.wave - 1}</b>${win ? "slices left" : "waves cleared"}</div></div>
-  <button class="go" id="eMain">${win ? "Keep going, endless" : `Retry wave ${G.wave} with +${40 * G.wave} coins`}</button><button class="go alt" id="eNew">Play again</button>`,
+  <button class="go" id="eMain">${main}</button>${win && first() ? '<button class="go alt" id="eOn">Keep going, endless</button>' : ""}<button class="go alt" id="eNew">Play again</button>${next || !win ? '<button class="go alt" id="eAll">All tables</button>' : ""}`,
     "end",
   );
   $("eMain").onclick = () => {
-    if (win) {
+    if (win && !next) return tablesModal();
+    if (win) sit(next.id);
+    else {
+      fresh({ ...G.check, coins: G.check.coins + 40 * G.wave });
+      close();
+    }
+  };
+  if ($("eOn"))
+    $("eOn").onclick = () => {
       goOn();
       clock.set(1);
       fx("reset");
-    } else fresh({ ...G.check, coins: G.check.coins + 40 * G.wave });
-    close();
-  };
+      close();
+    };
+  if ($("eAll")) $("eAll").onclick = () => tablesModal();
   $("eNew").onclick = () => {
     fresh();
     close();
   };
 };
-const pause = (h = "Paused", p = "The ants will wait.") => {
+const pause = (h = "Paused", p = T.say ? `${T.name}. ${T.say}.` : "The ants will wait.") => {
   if (ui.modal || G.over || G.hold) return;
   modal(
-    `<h2>${h}</h2><p>${p}</p><button class="go" id="pGo">Resume</button><button class="go alt" id="pNew">Start over</button><button class="go alt" data-all>All games</button>`,
+    `<h2>${h}</h2><p>${p}</p><button class="go" id="pGo">Resume</button><button class="go alt" id="pNew">Start over</button><button class="go alt" id="pTables">Other tables</button><button class="go alt" data-all>All games</button>`,
     "pause",
   );
   $("pGo").onclick = () => {
-    between.played();
+    between.played(first() ? "" : T.name);
     close();
   };
+  $("pTables").onclick = () => tablesModal();
   $("pNew").onclick = () => {
     fresh();
     close();
   };
+};
+/* ---------- the tables ---------- */
+const slicesOn = (t) => (t == TABLES[0] ? +kept("picnicBest") || 0 : tablesKept().best[t.id] || 0);
+const waits = (id) => {
+  let r = null;
+  try {
+    r = id == TABLES[0].id ? JSON.parse(kept("picnicRun") || "null") : tablesKept().runs[id];
+  } catch {}
+  const t = TABLES.find((t) => t.id == id);
+  return r?.wave > 1 && r.tw?.length == t.plates.length ? r : null;
+};
+/** Sit down at a table, and go on with the picnic that waits there. */
+const sit = (id) => {
+  setTable(id);
+  fit();
+  const r = waits(id);
+  fresh(r);
+  close();
+  keep("picnicTables", JSON.stringify({ ...tablesKept(), at: id }));
+  between.played(first() ? "" : T.name);
+  say(r ? `Wave ${r.wave} is next` : (T.say ?? ""), r ? 3 : 7);
+};
+const tablesModal = (h = "Which table?", p = "") => {
+  const at = T.id,
+    /* a table is open when the one before it was won */
+    on = TABLES.map((t, i) => !i || slicesOn(TABLES[i - 1]) > 0 || slicesOn(t) > 0 || !!waits(t.id));
+  modal(
+    `<h2>${h}</h2>${p && `<p>${p}</p>`}<div class="tables">${TABLES.map((t, i) => {
+      const n = slicesOn(t),
+        r = waits(t.id);
+      return `<button class="table" id="t-${t.id}"${on[i] ? "" : " disabled"}><canvas width="260" height="200"></canvas><b>${t.name}</b><span>${
+        r
+          ? `Wave ${r.wave} is waiting`
+          : n
+            ? `<i aria-label="${starsFor(n)} of 3 stars">${[0, 1, 2].map((k) => star(k < starsFor(n))).join("")}</i>`
+            : on[i]
+              ? "New"
+              : "Locked"
+      }</span></button>`;
+    }).join(
+      "",
+    )}</div>${G.over ? "" : `<button class="go" id="tBack">Back to the picnic</button>`}<button class="go alt" data-all>All games</button>`,
+    "tables",
+  );
+  $("modal").firstElementChild.scrollTop = $("modal").scrollTop = 0;
+  TABLES.forEach((t) => {
+    const e = $("t-" + t.id),
+      c = e.querySelector("canvas");
+    map(c.getContext("2d"), t, c.width, c.height);
+    e.onclick = () => sit(t.id);
+  });
+  if ($("tBack")) $("tBack").onclick = close;
 };
 
 /* ---------- input ---------- */
@@ -255,7 +346,7 @@ const drop = (type, k) => {
   if (!t) {
     ok = build(type, k);
     if (!ok) {
-      word(PLATES[k][0], PLATES[k][1] - 30, "Need " + TOWERS[type].cost, "#ffb3a8", 18, 0.7);
+      word(PLATES[k][0], PLATES[k][1] - 30, "Need " + price(type), "#ffb3a8", 18, 0.7);
       tone(160, 0.14, "square", 0.1, 120);
     }
   } else if (t.type == type) ok = upgrade(k);
@@ -366,16 +457,23 @@ const frame = (now) => {
   requestAnimationFrame(frame);
 };
 const start = () => {
-  let r = null;
-  try {
-    r = JSON.parse(kept("picnicRun") || "null");
-  } catch {}
-  if (!(r?.wave > 1 && r.tw?.length == PLATES.length)) r = null;
+  /* the table that was played last, if a picnic waits there */
+  const at = [tablesKept().at, TABLES[0].id].find((id) => TABLES.some((t) => t.id == id) && waits(id));
+  setTable(at ?? TABLES[0].id);
+  const r = at && waits(at);
   fresh(r);
   fit();
-  if (r) pause("Welcome back", `Wave ${r.wave} is next.`);
+  if (r) pause("Welcome back", `${first() ? "" : `${T.name}. `}Wave ${r.wave} is next.`);
+  else if (slicesOn(TABLES[0])) {
+    const none = TABLES.slice(1).every((t) => !slicesOn(t));
+    tablesModal(
+      none ? `${COUNT[TABLES.length - 1]} new tables!` : "Which table?",
+      none ? "Every one has a trail of its own." : "",
+    );
+  }
   requestAnimationFrame(frame);
 };
+const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
 /* Back button of the Android app: true if the game used it */
 window.goBack = () => {
   if (ui.modal) return false;
@@ -399,10 +497,21 @@ window.picnic = {
   newGame,
   goOn,
   upCost,
+  waveOf,
   TOWERS,
+  TABLES,
   BUGS,
-  WAVES,
-  PLATES,
+  setTable,
+  sit,
+  get T() {
+    return T;
+  },
+  get WAVES() {
+    return WAVES;
+  },
+  get PLATES() {
+    return PLATES;
+  },
   ui,
   clock,
   FX,

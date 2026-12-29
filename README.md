@@ -46,7 +46,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/bring-the-sheep-home.jpg" width="150" alt=""> | [Bring the sheep home](games/bring-the-sheep-home) | Tap a gate and it opens, and then everybody does what they always do: the sheep run to the barn or to the greenest clover, the fox to whoever is nearest, the dog to the fox, the ram through the rotten fence, and the black sheep never where the others go. So the puzzle is the order. No clock and no luck, taking a gate back is free, 45 fields and a new one every day. From the thirty-first on, some gates hang on one rope: when one opens, the other falls shut |
 | <img src="site/pictures/evolution-run.jpg" width="150" alt=""> | [Evolution run](games/evolution-run) | A runner through time, from caveman to robot and back. Every obstacle wants one age, so always forward is wrong. 27 levels in five worlds with a boss in each, and from the sixteenth on the road forks: which side, and who do you want to be there? |
 | <img src="site/pictures/small-fish-big-sea.jpg" width="150" alt=""> | [Small fish, big sea](games/small-fish-big-sea) | Hold and drag, and the small pink fish swims. Eat who is smaller, and get out of sight of the one with teeth: behind a rock, through a gap that is too narrow for them, or into the kelp. You grow, and in the end you eat who chased you. Twenty-five seas with streams, nets, jellyfish, thorns, somebody who sleeps and an old turtle who takes you along, a pearl in each, and a new sea every day. No other players, and the game says so |
-| <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake |
+| <img src="site/pictures/picnic-panic.jpg" width="150" alt=""> | [Picnic Panic](games/picnic-panic) | Not from an ad, we made it up. Tower defence: keep the ants off the cake. Eight tables: trails that fork, cross themselves or come from both sides, a back door for thieves, and wasps for lunch |
 
 ## Run it
 
@@ -308,7 +308,8 @@ Bugs and ideas for later are in the issues.
   prints who wins how often, with which gun.
 - **Picnic Panic:** checks the rules and the saved picnic, and lets simulated players (`bot.js`) play all eight waves: a good one
   must get through every wave, a casual one nearly always, one who taps anywhere much less, and one who only watches never. `node test.mjs table` in its folder
-  prints how far each kind of player gets.
+  prints how far each kind of player gets. On the seven other tables (`players.js`) whoever looks at the trail wins, one ketchup and a
+  quick thumb mostly doesn't, one kind of bottle does worse than a mix, and where the ants change sides it pays to move the bottles.
 
 ## Next
 

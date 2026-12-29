@@ -1,6 +1,6 @@
 // The rules without a screen, and simulated players (bot.js) who have eight waves to get through.
 // node test.mjs              the checks
-// node test.mjs table [n]    how far each player gets in n picnics, for balancing. TUNE='{"grow":1.6}' tries other numbers
+// node test.mjs table [n]    how far each player gets in n picnics on the first table, for balancing. TUNE='{"grow":1.6}' tries other numbers
 import { fork } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { Clock } from "../../shared/speed.ts";
@@ -21,12 +21,31 @@ const { G: _, ...rules } = await import("./src/rules.js"),
     ui: {},
   };
 globalThis.picnic = picnic;
+/* what changes with the table */
+for (const k of ["PLATES", "WAVES", "WAYS", "AIR", "LAST", "T"]) {
+  delete picnic[k];
+  Object.defineProperty(picnic, k, { get: () => live[k] });
+}
 await import("./bot.js");
+const { player } = await import("./players.js");
 const { BOT } = globalThis;
 Object.assign(picnic.TUNE, JSON.parse(process.env.TUNE ?? "{}"));
 
+/* who plays on the tables after the first one, and in how many picnics */
+const OTHERS = ["good", "casual", "thumb", "idle", "random", "ketchup", "popcorn", "slushie", "mustard"],
+  EACH = 12,
+  MORE = picnic.TABLES.slice(1).map((t) => t.id);
+
 /* the same picnics every time, each player in a process of their own */
-if (only) {
+if (what === "table-of") {
+  process.send(
+    OTHERS.concat(count === "sides" ? "still" : []).map((k) => [
+      k,
+      Array.from({ length: EACH }, (_, i) => player(picnic, k, count, i + 1)),
+    ]),
+  );
+  process.disconnect();
+} else if (only) {
   process.send(Array.from({ length: +count }, (_, i) => BOT(only, i + 1)));
   process.disconnect();
 } else {
@@ -146,6 +165,112 @@ if (only) {
       Math.abs(at[0].secs / at[1].secs - 2) < 0.03 && Math.abs(at[0].secs / at[2].secs - 3) < 0.05,
       `and take a half and a third of the time: ${at.map((a) => a.secs.toFixed(0)).join(", ")} seconds`,
     );
+
+    /* ---------- the other tables ---------- */
+    const { TABLES } = picnic;
+    check(new Set(TABLES.map((t) => t.id)).size === 8 && TABLES[0].id === "cake", "eight tables, the first one first");
+    for (const t of TABLES) {
+      picnic.setTable(t.id);
+      const paths = [...picnic.WAYS.flatMap((w) => [w.in, w.out]), ...picnic.AIR].filter(Boolean),
+        honey = picnic.WAYS.flatMap((w) => [w.in, w.out]).filter(Boolean),
+        /* a plate is an oval, 29 by 20, and a trail 25 to each side */
+        free = t.plates.every(([x, y]) =>
+          honey.every((w) => w.p.every(([a, b]) => Math.hypot((a - x) / (29 + 21), (b - y) / (20 + 21)) > 1)),
+        ),
+        inside = t.plates.every(([x, y]) => x >= 30 && x <= 390 && y >= 115 && y <= 600),
+        apart = t.plates.every(([x, y], i) => t.plates.every(([a, b], k) => i === k || Math.hypot(a - x, b - y) > 60)),
+        near = t.plates.every(([x, y]) => paths.some((w) => w.p.some(([a, b]) => Math.hypot(a - x, b - y) < 98)));
+      check(free && inside && apart && near, `${t.name}: plates lie beside the trail, on the cloth, and see something`);
+      check(
+        t.waves.every((w) =>
+          w.every(
+            ([who, , , , way]) => way === undefined || way === "turns" || (picnic.BUGS[who].fly ? t.air : t.ways)[way],
+          ),
+        ),
+        `${t.name}: everybody has a way`,
+      );
+    }
+    /* on a table with a back door nobody turns round */
+    picnic.setTable("door");
+    picnic.newGame(null, 1);
+    G().coins = 50;
+    picnic.build("ketchup", 7);
+    let turned = false;
+    for (let i = 0; i < 60 * 90 && !G().over; i++) {
+      picnic.step(1 / 60);
+      turned ||= G().bugs.some((b) => b.dir < 0);
+    }
+    check(
+      !turned && G().lost > 0 && G().by.ant > 0,
+      "who has a slice leaves by the back door, and one sees who it was",
+    );
+    /* a picnic on another table is kept beside the first one */
+    const before = stored.picnicRun;
+    picnic.setTable("sides");
+    picnic.newGame(null, 3);
+    check(towers().filter(Boolean).length === 2, "two bottles stand there from the start");
+    picnic.moveTo(4, 0);
+    G().coins = 3000;
+    for (const i of [1, 2, 3]) (picnic.build("ketchup", i), picnic.upgrade(i));
+    for (let i = 0; i < 60 * 200 && G().wave < 3; i++) {
+      if (G().hold) picnic.take(picnic.offer()[0].id);
+      picnic.step(1 / 60);
+    }
+    const there = JSON.parse(stored.picnicTables).runs.sides,
+      wasThere = [G().wave, G().coins, G().lost, towers()];
+    picnic.newGame(there, 2);
+    check(
+      there.wave === 3 && same([G().wave, G().coins, G().lost, towers()], wasThere) && stored.picnicRun === before,
+      "a picnic on another table is saved, and the one on the first table stays",
+    );
+    /* and won: stars are kept, the best ones too */
+    const win = (lost) => {
+      picnic.newGame({ ...there, wave: picnic.LAST, lost }, 2);
+      picnic.startWave();
+      G().q = [];
+      picnic.step(1 / 60);
+      return JSON.parse(stored.picnicTables);
+    };
+    check(
+      G().over !== "win" && win(1).done.sides === 3 && win(6).done.sides === 3,
+      "a worse picnic takes no stars away",
+    );
+    check(!("sides" in win(6).runs) && win(0).best.sides === 10, "a won one doesn't wait any more");
+    stored.picnicTables = '{"done":{"a-table-from-later":2},"color":"red"}';
+    win(3);
+    const mixed = JSON.parse(stored.picnicTables);
+    check(mixed.done["a-table-from-later"] === 2 && mixed.color === "red", "what a newer version saved stays");
+    picnic.setTable("cake");
+
+    const seen = {};
+    const queue = [...MORE];
+    await Promise.all(
+      [0, 1, 2, 3].map(async () => {
+        for (let t; (t = queue.shift());)
+          await new Promise((done, fail) =>
+            fork("test.mjs", ["table-of", t])
+              .on("message", (m) => (seen[t] = Object.fromEntries(m)))
+              .on("exit", (c) => (c ? fail(new Error(`${t} crashed`)) : done())),
+          );
+      }),
+    );
+    const won = (t, k) => seen[t][k].filter((r) => r.win).length / EACH,
+      full = (t, k) => seen[t][k].filter((r) => r.win && r.slices >= 9).length / EACH,
+      kept2 = (t, k) => seen[t][k].reduce((a, r) => a + (r.win ? r.slices : 0), 0) / EACH;
+    for (const t of MORE) {
+      const single = ["ketchup", "popcorn", "slushie", "mustard"].map((k) => kept2(t, k));
+      console.log(
+        `    ${t.padEnd(8)} ${Object.keys(seen[t])
+          .map((k) => `${k} ${pc(won(t, k))}`)
+          .join(", ")}`,
+      );
+      check(won(t, "good") >= 0.75 && won(t, "casual") > 0, `${t}: thinking wins, and any plate sometimes does`);
+      check(full(t, "good") > 0, `${t}: three stars are possible`);
+      check(won(t, "idle") === 0 && won(t, "random") <= 0.35, `${t}: watching and tapping anywhere don't win`);
+      check(won(t, "thumb") <= 0.4 && full(t, "thumb") <= 0.1, `${t}: nor does one ketchup and a quick thumb`);
+      check(Math.min(...single) < kept2(t, "good") - 1.5, `${t}: it matters which bottle`);
+    }
+    check(kept2("sides", "still") < kept2("sides", "good") - 1, "sides: who moves the bottles keeps more cake");
 
     /* ---------- the players ---------- */
     check(

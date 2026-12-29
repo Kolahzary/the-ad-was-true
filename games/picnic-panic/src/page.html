@@ -5,7 +5,7 @@
     <title>Picnic panic</title>
     <meta
       name="description"
-      content="Picnic panic is a short tower defence game in the style of a playable ad. Ants, beetles, wasps and a raccoon follow a honey trail across a blue gingham blanket to steal a cake, and the player drags ketchup, popcorn, slushie and mustard onto plates to stop them, levels them up, merges pairs and squashes bugs by tapping. Eight waves with a boss, then endless mode."
+      content="Picnic panic is a short tower defence game in the style of a playable ad. Ants, beetles, wasps and a raccoon follow a honey trail across a blue gingham blanket to steal a cake, and the player drags ketchup, popcorn, slushie and mustard onto plates to stop them, levels them up, merges pairs and squashes bugs by tapping. Eight waves with a boss, then endless mode, and seven more tables with trails of their own."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -454,6 +454,55 @@
       }
       .stars svg:nth-child(2) {
         margin-top: -8px;
+      }
+      .tables {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .table {
+        background: #fff !important;
+        border-radius: 16px !important;
+        padding: 6px 6px 9px !important;
+        box-shadow:
+          inset 0 -5px #ecdcc0,
+          0 0 0 3px #ecdcc0;
+      }
+      .table:hover,
+      .table:focus-visible {
+        box-shadow:
+          inset 0 -5px #ffc935,
+          0 0 0 3px #ffc935;
+      }
+      .table canvas {
+        display: block;
+        width: 100%;
+        border-radius: 11px;
+      }
+      .table b {
+        display: block;
+        font-size: 17px;
+        line-height: 1.1;
+        margin: 6px 0 2px;
+      }
+      .table span {
+        display: block;
+        font-size: 14px;
+        line-height: 1.2;
+        min-height: 20px;
+      }
+      .table svg {
+        width: 20px;
+        height: 20px;
+      }
+      .table:disabled {
+        opacity: 0.55;
+        box-shadow: 0 0 0 3px #ecdcc0;
+        cursor: default;
+      }
+      .table:disabled canvas {
+        filter: grayscale(1);
       }
       .nums {
         display: grid;

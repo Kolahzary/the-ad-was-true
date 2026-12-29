@@ -24,6 +24,17 @@ const stars = { done: each(num), tries: each(num), known: list(text), seen: yes 
   tower = (v) =>
     v === null ||
     (Array.isArray(v) && ["ketchup", "popcorn", "slushie", "mustard"].includes(v[0]) && [1, 2, 3, 4, 5].includes(v[1]));
+/* a picnic after its last finished wave, with what stands on the plates */
+const picnic = (tw) =>
+  like(
+    {
+      ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),
+      ...Object.fromEntries(["endless", "started", "upgraded", "merged"].map((k) => [k, yes])),
+      perks: each(num),
+      tw,
+    },
+    ["wave", "coins", "lost", "soda", "perks", "tw"],
+  );
 const week = (v) => v === null || like({ seed: num, did: list(text) }, ["seed", "did"])(v);
 /* a day in the winter clearing that isn't over: every house keeps what was brought and what is ready */
 const clearing = (v) =>
@@ -89,15 +100,8 @@ const SHAPES = {
   sheep: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   evorun: like(stars, ["done"]),
   fish: like({ ...stars, whole: each(num), pearl: each(num), today: like({ day: num, row: num }, ["day"]) }, ["done"]),
-  picnicRun: like(
-    {
-      ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),
-      ...Object.fromEntries(["endless", "started", "upgraded", "merged"].map((k) => [k, yes])),
-      perks: each(num),
-      tw: (v) => list(tower)(v) && v.length === 11,
-    },
-    ["wave", "coins", "lost", "soda", "perks", "tw"],
-  ),
+  picnicRun: picnic((v) => list(tower)(v) && v.length === 11),
+  picnicTables: like({ done: each(num), best: each(num), at: text, runs: each(picnic(list(tower))) }, []),
   picnicBest: num,
   lastGame: like({ game: (v) => /^[a-z-]{1,40}$/.test(v), at: text }, ["game"]),
   news: like({ note: num, games: list(text) }, []),

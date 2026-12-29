@@ -2,7 +2,8 @@
 import { $ } from "../../../shared/kit";
 import { TAU, clamp, hyp, lerp } from "../../../shared/maths.ts";
 import { c, cv, decals, flies, parts, rnd, ui } from "./effects.js";
-import { BUGS, CAKE, CORNERS, G, GROUND, H, MAXLV, PLATES, W, at, place, stat, upCost } from "./rules.js";
+import { AIR, BUGS, CAKE, G, H, MAXLV, PLATES, T, W, WAYS, first, place, stat, upCost, waveOf } from "./rules.js";
+import { at, round } from "./trails.js";
 
 /* ---------- drawing ---------- */
 /* the board in the window: its scale and place, and the sharpness of the screen */
@@ -288,8 +289,7 @@ const slice = (g, x, y, s = 1) => {
   el(g, 7, -11, 4, 3.6, "#e23a2e");
   g.restore();
 };
-const cake = (g, n) => {
-  const { x, y } = CAKE;
+const cake = (g, n, [x, y] = [CAKE.x, CAKE.y]) => {
   el(g, x + 4, y + 10, 62, 28, "rgba(30,50,90,.28)");
   el(g, x, y + 4, 60, 27, "#c9d4e2");
   el(g, x, y, 60, 27, "#fff");
@@ -689,6 +689,15 @@ const label = (g, s, x, y, size, col, a = "center") => {
   g.fillText(s, x, y);
 };
 
+/* drops of honey beside the first trail */
+const DROPS = [
+  [30, 137, 7],
+  [386, 170, 9],
+  [388, 440, 7],
+  [33, 300, 8],
+  [320, 592, 6],
+  [200, 268, 6],
+];
 const paintBg = () => {
   bg = document.createElement("canvas");
   bg.width = cv.width;
@@ -835,47 +844,81 @@ const paintBg = () => {
     "#e23a2e",
     6,
   );
-  for (const s of [0, 1]) {
-    el(g, 486 + s * 50, 560, 22, 18, sh);
-    el(g, 484 + s * 50, 552, 22, 18, INK);
-    el(g, 484 + s * 50, 552, 17, 13, "#2b6f8a");
-    el(g, 478 + s * 50, 547, 6, 3, "#9ad5e6", -0.5);
-  }
-  line(
-    g,
-    [
-      [504, 548],
-      [514, 548],
-    ],
-    INK,
-    6,
-  );
-  line(
-    g,
-    [
-      [463, 546],
-      [446, 520],
-    ],
-    INK,
-    5,
-  );
-  line(
-    g,
-    [
-      [556, 546],
-      [574, 520],
-    ],
-    INK,
-    5,
-  );
-  // honey jar and trail
-  const tr = (w, col, dy = 0) =>
+  /* the glasses lie where some tables have their back door */
+  if (!WAYS[0].out) {
+    for (const s of [0, 1]) {
+      el(g, 486 + s * 50, 560, 22, 18, sh);
+      el(g, 484 + s * 50, 552, 22, 18, INK);
+      el(g, 484 + s * 50, 552, 17, 13, "#2b6f8a");
+      el(g, 478 + s * 50, 547, 6, 3, "#9ad5e6", -0.5);
+    }
     line(
       g,
-      CORNERS.map(([x, y]) => [x, y + dy]),
-      col,
-      w,
+      [
+        [504, 548],
+        [514, 548],
+      ],
+      INK,
+      6,
     );
+    line(
+      g,
+      [
+        [463, 546],
+        [446, 520],
+      ],
+      INK,
+      5,
+    );
+    line(
+      g,
+      [
+        [556, 546],
+        [574, 520],
+      ],
+      INK,
+      5,
+    );
+  }
+  // the way out through the back door: crumbs, no honey
+  for (const w of new Set(
+    WAYS.map((w) => w.out)
+      .filter(Boolean)
+      .map((o) => JSON.stringify(o.line)),
+  )) {
+    const pts = JSON.parse(w);
+    line(g, pts, "rgba(24,54,100,.2)", 46);
+    line(g, pts, "#dfe7ef", 40);
+    g.save();
+    g.setLineDash([2, 17]);
+    line(g, pts, "#c98544", 7);
+    g.lineDashOffset = 8;
+    line(
+      g,
+      pts.map(([x, y]) => [x + 7, y + 8]),
+      "#e0a868",
+      5,
+    );
+    g.restore();
+  }
+  /* wasps fly where nothing leads them, so on the other tables their line is drawn */
+  if (!first())
+    for (const p of AIR) {
+      g.save();
+      g.setLineDash([3, 15]);
+      line(g, p.p, "rgba(59,29,15,.5)", 6);
+      line(g, p.p, "#ffd84a", 3.5);
+      g.restore();
+    }
+  // honey jars and trails
+  const tr = (w, col, dy = 0) => {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.lineCap = g.lineJoin = "round";
+    g.beginPath();
+    for (const { in: t } of WAYS) t.line.forEach(([x, y], i) => (i ? g.lineTo(x, y + dy) : g.moveTo(x, y + dy)));
+    g.stroke();
+  };
   tr(52, "rgba(24,54,100,.22)", 7);
   tr(50, "#b8660a", 2);
   tr(45, "#f0a01c");
@@ -885,26 +928,26 @@ const paintBg = () => {
   g.lineDashOffset = 10;
   tr(5, "rgba(255,240,180,.85)", -12);
   g.restore();
-  for (const [x, y, rr2] of [
-    [30, 137, 7],
-    [386, 170, 9],
-    [388, 440, 7],
-    [33, 300, 8],
-    [320, 592, 6],
-    [200, 268, 6],
-  ]) {
+  for (const [x, y, rr2] of first() ? DROPS : []) {
     el(g, x, y + 2, rr2, rr2 * 0.8, "#b8660a");
     el(g, x, y, rr2, rr2 * 0.8, "#f0a01c");
     el(g, x - 2, y - 2, rr2 * 0.35, rr2 * 0.25, "#fff0b4");
   }
-  el(g, -104, 126, 62, 22, sh);
-  rr(g, -160, 66, 96, 76, 20, "#c9760c");
-  rr(g, -156, 70, 88, 66, 18, "#f5ab26");
-  rr(g, -150, 74, 60, 12, 6, "rgba(255,255,255,.55)");
-  rr(g, -136, 82, 42, 42, 8, "#fff5df");
-  el(g, -115, 103, 12, 9, "#f0a01c");
-  rr(g, -72, 60, 20, 88, 8, "#e23a2e");
-  rr(g, -68, 64, 5, 80, 3, "#ff8d80");
+  for (const k of new Set(WAYS.map((w) => w.in.line[0].join()))) {
+    const [x, y] = k.split(",").map(Number);
+    g.save();
+    g.translate(x < W / 2 ? 0 : W, y - 105);
+    if (x > W / 2) g.scale(-1, 1);
+    el(g, -104, 126, 62, 22, sh);
+    rr(g, -160, 66, 96, 76, 20, "#c9760c");
+    rr(g, -156, 70, 88, 66, 18, "#f5ab26");
+    rr(g, -150, 74, 60, 12, 6, "rgba(255,255,255,.55)");
+    rr(g, -136, 82, 42, 42, 8, "#fff5df");
+    el(g, -115, 103, 12, 9, "#f0a01c");
+    rr(g, -72, 60, 20, 88, 8, "#e23a2e");
+    rr(g, -68, 64, 5, 80, 3, "#ff8d80");
+    g.restore();
+  }
   for (const [x, y] of PLATES) {
     el(g, x + 3, y + 8, 30, 20, "rgba(24,54,100,.28)");
     el(g, x, y + 4, 29, 19.5, "#c3cfde");
@@ -915,6 +958,80 @@ const paintBg = () => {
     g.beginPath();
     g.ellipse(x, y + 1, 25, 16.2, 0, 0, TAU);
     g.stroke();
+  }
+};
+/** Who comes next, and where: a little board at the start of every trail and of every line of wasps. */
+const nextOnes = () => {
+  const o = [];
+  for (const air of [0, 1])
+    (air ? AIR : WAYS).forEach((w, i, all) => {
+      const at = air ? (T.airSigns?.[i] ?? [372, 118]) : w.sign,
+        who = [];
+      for (const [type, n, , , way] of waveOf(G.wave)) {
+        if (!!BUGS[type].fly != !!air) continue;
+        /* the two trails of a fork begin as one and have one sign */
+        const one = !air && !all.every((v) => v.sign),
+          k = way == "turns" ? (one ? n : Math.ceil((n - i) / all.length)) : (way || 0) == i ? n : 0;
+        if (k) who.push([type, k]);
+      }
+      if (at && who.length) o.push({ at, who });
+    });
+  return o;
+};
+/** A small picture of a table, for the card on which one chooses. */
+const map = (g, t, w, h) => {
+  const k = h / 590;
+  g.save();
+  g.scale(k, k);
+  g.translate((w / k - W) / 2, -62);
+  g.fillStyle = "#f4f9fd";
+  g.fillRect(-400, 0, 1300, 800);
+  g.fillStyle = "rgba(54,136,206,.42)";
+  for (let x = -390; x < 900; x += 80) g.fillRect(x, 0, 40, 800);
+  for (let y = 0; y < 800; y += 80) g.fillRect(-400, y, 1300, 40);
+  for (const v of t.ways) if (v.out) line(g, round(v.out, 38), "#fff", 44);
+  for (const v of t.ways) if (v.out) line(g, round(v.out, 38), "#c98544", 12);
+  for (const v of t.ways) line(g, round(v.in, 38), "#b8660a", 56);
+  for (const v of t.ways) line(g, round(v.in, 38), "#f9b935", 40);
+  if (t.id != "cake") for (const a of t.air) (g.setLineDash([4, 34]), line(g, a, INK, 14), g.setLineDash([]));
+  for (const [x, y] of t.plates) (el(g, x, y, 27, 19, "#9fb0c4"), el(g, x, y - 3, 25, 17, "#fff"));
+  g.translate(...t.cake);
+  g.scale(1.25, 1.25);
+  g.translate(-t.cake[0], -t.cake[1]);
+  cake(g, 10, t.cake);
+  g.restore();
+};
+const signs = (g) => {
+  for (const { at: a, who } of nextOnes()) {
+    const h = who.length * 27 + 8,
+      [x, y] = [a[0], a[1] + Math.sin(ui.t * 3) * 1.5];
+    rr(g, x - 38, y - h / 2 + 4, 76, h, 10, "rgba(24,54,100,.28)");
+    rr(g, x - 38, y - h / 2, 76, h, 10, INK);
+    rr(g, x - 35, y - h / 2 + 3, 70, h - 6, 8, "#d99a58");
+    who.forEach(([type, n], i) => {
+      const yy = y - h / 2 + 17.5 + i * 27,
+        k = BUGS[type].boss ? 0.36 : type == "beetle" ? 0.7 : 0.82;
+      g.save();
+      g.translate(x - 17, yy + (type == "raccoon" ? 9 : BUGS[type].fly ? 13 * k : 0));
+      g.scale(k, k);
+      bug(g, {
+        type,
+        k: BUGS[type],
+        x: 0,
+        y: 0,
+        a: 0,
+        ph: 0,
+        sp: 0,
+        hp: 1,
+        max: 1,
+        chill: 0,
+        stun: 0,
+        burn: 0,
+        hit: 0,
+      });
+      g.restore();
+      label(g, n + "", x + 15, yy, 18, "#fff");
+    });
   }
 };
 const splatShape = (g, d) => {
@@ -993,7 +1110,7 @@ const draw = (dt) => {
     else if (d.y < 630) rg(t, d.x, d.y);
   } else if (ui.hover >= 0 && G.tw[ui.hover]) rg(G.tw[ui.hover], G.tw[ui.hover].x, G.tw[ui.hover].y);
   cake(g, G.over == "lose" ? 0 : G.slices);
-  if (!G.started)
+  if (!G.started && first())
     for (let i = 0; i < 4; i++) {
       const s = Math.sin(ui.t * 2.2 + i * 1.7),
         b = {
@@ -1002,7 +1119,7 @@ const draw = (dt) => {
           sp: 56,
           d: 92 - i * 24 + s * 9,
           dir: s > -2 ? 1 : -1,
-          path: GROUND,
+          path: WAYS[0].in,
           lane: ((i % 2) - 0.5) * 14,
           ph: i,
           hp: 1,
@@ -1016,6 +1133,7 @@ const draw = (dt) => {
       G.t = ui.t;
       bug(g, b);
     }
+  if (!first() && !G.active && !G.over) signs(g);
   const bs = [...G.bugs].sort((a, b) => a.y - b.y);
   for (const b of bs) if (!b.k.fly && !b.k.boss) bug(g, b);
   if (ui.blastV) {
@@ -1023,15 +1141,17 @@ const draw = (dt) => {
     for (let i = 0; i < 16; i++) {
       const f = v.f + i * 0.012;
       if (f < 0 || f > 1) continue;
-      const [x, y] = at(GROUND, f * GROUND.len);
-      el(
-        g,
-        x + rnd(-14, 14),
-        y + rnd(-14, 14),
-        rnd(9, 22) * (1 - i / 22),
-        rnd(8, 18) * (1 - i / 22),
-        ["#fff", "#ffe3c4", "#e89a5c"][i % 3],
-      );
+      for (const { in: t } of WAYS) {
+        const [x, y] = at(t, f * t.len);
+        el(
+          g,
+          x + rnd(-14, 14),
+          y + rnd(-14, 14),
+          rnd(9, 22) * (1 - i / 22),
+          rnd(8, 18) * (1 - i / 22),
+          ["#fff", "#ffe3c4", "#e89a5c"][i % 3],
+        );
+      }
     }
   }
   const ord = [...G.tw.filter(Boolean), ...bs.filter((b) => b.k.boss)].sort((a, b) => a.y - b.y);
@@ -1201,7 +1321,7 @@ const draw = (dt) => {
     g.restore();
   }
   if (!ui.modal && !d) {
-    if (!G.started && !ui.pick) {
+    if (!G.started && !ui.pick && first()) {
       const k = (ui.t * 0.55) % 1,
         e = clamp((k - 0.15) / 0.55, 0, 1),
         m = e * e * (3 - 2 * e),
@@ -1217,7 +1337,7 @@ const draw = (dt) => {
         g.globalAlpha = 1;
       }
       hand(g, x + 4, y - 6, p);
-    } else if (G.started && !G.upgraded && !G.over) {
+    } else if (first() && G.started && !G.upgraded && !G.over) {
       const t = G.tw.find((t) => t && G.coins >= upCost(t));
       if (t && G.wave > 1) hand(g, t.x + 6, t.y - 22, Math.sin(ui.t * 6) > 0 ? 1 : 0);
     }
@@ -1244,4 +1364,4 @@ const fit = () => {
   paintBg();
 };
 
-export { OX, OY, S, draw, dropAt, el, fit, hand, nearPlate, onTower, slice, sodaCan, tower };
+export { OX, OY, S, draw, dropAt, el, fit, hand, map, nearPlate, onTower, slice, sodaCan, tower };

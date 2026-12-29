@@ -3,7 +3,7 @@ import { $, once, still } from "../../../shared/kit";
 import { TAU } from "../../../shared/maths.ts";
 import { keep, kept } from "../../../shared/saved.ts";
 import { endModal, perkModal } from "./main.js";
-import { CAKE, G, LAST, MAXLV, TOWERS, W, setFx, upCost, worth } from "./rules.js";
+import { CAKE, G, LAST, MAXLV, T, TOWERS, W, WAVES, first, setFx, upCost, worth } from "./rules.js";
 import { hiss, tone } from "./sound.js";
 
 /* ---------- view state ---------- */
@@ -118,7 +118,7 @@ const FX = {
     puff(t.x, t.y, 12, "#fff", { v: 130, r: 5, g: 0, T: 0.35 });
     tone(260, 0.14, "triangle", 0.35, 520);
     hiss(0.08, 0.2, 900);
-    if (G.wave == 1 && !G.active) say("Here they come!", 1.6);
+    if (G.wave == 1 && !G.active && first()) say("Here they come!", 1.6);
   },
   level(t) {
     ring(t.x, t.y - 14, 46, "#ffe27a", 0.4, 8);
@@ -143,8 +143,9 @@ const FX = {
     word(330, 600, "+" + b, "#ffd84a", 24);
   },
   wave(n) {
-    between.played();
-    ui.banner = { s: n == LAST ? "Rocco is coming!" : "Wave " + n, t: 0, T: 1.6 };
+    between.played(first() ? "" : T.name);
+    const rocco = n == LAST && WAVES[n - 1].some(([who]) => who == "raccoon");
+    ui.banner = { s: rocco ? "Rocco is coming!" : "Wave " + n, t: 0, T: 1.6 };
     tone(392, 0.16, "square", 0.12);
     tone(523, 0.16, "square", 0.12, 523, 0.14);
     tone(659, 0.3, "square", 0.12, 659, 0.28);
@@ -294,7 +295,7 @@ const FX = {
     setTimeout(() => perkModal(list), 650);
   },
   win() {
-    keep("picnicBest", Math.max(kept("picnicBest") || 0, G.slices) + "");
+    if (first()) keep("picnicBest", Math.max(kept("picnicBest") || 0, G.slices) + "");
     [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, 0.24, "triangle", 0.28, f, i * 0.12));
     for (let i = 0; i < 8; i++)
       setTimeout(

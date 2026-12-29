@@ -1,90 +1,29 @@
 // The rules: the board, the numbers and the picnic itself. No drawing in here.
 import { TAU, clamp, hyp, lerp } from "../../../shared/maths.ts";
-import { forget, keep } from "../../../shared/saved.ts";
+import { forget, keep, saved } from "../../../shared/saved.ts";
+import { TABLES } from "./tables.js";
+import { at, makePath, round } from "./trails.js";
 
 /* ---------- board ---------- */
 const W = 420,
   H = 780;
-const CAKE = { x: 118, y: 552 };
-const PLATES = [
-  [115, 170],
-  [190, 170],
-  [265, 170],
-  [135, 300],
-  [212, 300],
-  [289, 300],
-  [72, 430],
-  [147, 430],
-  [222, 430],
-  [295, 430],
-  [255, 494],
-];
-const makePath = (pts) => {
-  // sampled every 2 units
-  const o = [];
-  let [x0, y0] = pts[0],
-    left = 0;
-  for (const [x, y] of pts.slice(1)) {
-    const L = hyp(x - x0, y - y0);
-    for (let s = left; s < L; s += 2) {
-      o.push([lerp(x0, x, s / L), lerp(y0, y, s / L)]);
-      left = s + 2 - L;
-    }
-    x0 = x;
-    y0 = y;
-  }
-  return { p: o, len: (o.length - 1) * 2 };
+/* the table of this picnic, see tables.js. The names below change with it */
+let T, PLATES, CAKE, WAVES, LAST, WAYS, AIR;
+const trail = (pts) => {
+  const line = round(pts, 38);
+  return { line, ...makePath(line) };
 };
-const round = (pts, r) => {
-  const o = [pts[0]];
-  for (let i = 1; i < pts.length - 1; i++) {
-    const [ax, ay] = pts[i - 1],
-      [bx, by] = pts[i],
-      [cx, cy] = pts[i + 1],
-      l1 = hyp(ax - bx, ay - by),
-      l2 = hyp(cx - bx, cy - by);
-    const p = [bx + ((ax - bx) / l1) * r, by + ((ay - by) / l1) * r],
-      q = [bx + ((cx - bx) / l2) * r, by + ((cy - by) / l2) * r];
-    for (let k = 0; k <= 10; k++) {
-      const t = k / 10,
-        u = 1 - t;
-      o.push([u * u * p[0] + 2 * u * t * bx + t * t * q[0], u * u * p[1] + 2 * u * t * by + t * t * q[1]]);
-    }
-  }
-  o.push(pts.at(-1));
-  return o;
+const setTable = (id) => {
+  T = TABLES.find((t) => t.id == id) ?? TABLES[0];
+  PLATES = T.plates;
+  CAKE = { x: T.cake[0], y: T.cake[1] };
+  WAVES = T.waves;
+  LAST = WAVES.length;
+  WAYS = T.ways.map((w) => ({ in: trail(w.in), out: w.out && trail(w.out), sign: w.sign }));
+  AIR = T.air.map(makePath);
 };
-const CORNERS = round(
-  [
-    [-56, 105],
-    [352, 105],
-    [352, 235],
-    [66, 235],
-    [66, 365],
-    [352, 365],
-    [352, 555],
-    [172, 555],
-  ],
-  38,
-);
-const GROUND = makePath(CORNERS);
-const AIR = makePath(
-  [...Array(41)].map((_, i) => {
-    const t = i / 40,
-      u = 1 - t;
-    return [
-      u * u * u * 480 + 3 * u * u * t * 120 + 3 * u * t * t * 420 + t * t * t * 140,
-      u * u * u * 70 + 3 * u * u * t * 130 + 3 * u * t * t * 330 + t * t * t * 520,
-    ];
-  }),
-);
-const at = (path, d) => {
-  const i = clamp(d / 2, 0, path.p.length - 1.001),
-    k = i | 0,
-    a = path.p[k],
-    b = path.p[k + 1];
-  return [lerp(a[0], b[0], i - k), lerp(a[1], b[1], i - k), Math.atan2(b[1] - a[1], b[0] - a[0])];
-};
+setTable(TABLES[0].id);
+const first = () => T == TABLES[0];
 
 /* ---------- numbers ---------- */
 const TOWERS = {
@@ -94,8 +33,7 @@ const TOWERS = {
   mustard: { name: "Mustard", cost: 110, from: 4, range: 165, rate: 0.62, dmg: 34, col: "#ffc81f" },
 };
 const KEYS = Object.keys(TOWERS),
-  MAXLV = 5,
-  LAST = 8;
+  MAXLV = 5;
 const BUGS = {
   ant: { hp: 22, sp: 56, pay: 4, soda: 1.6, r: 11 },
   runner: { hp: 17, sp: 104, pay: 4, soda: 1.8, r: 10 },
@@ -104,45 +42,6 @@ const BUGS = {
   stag: { hp: 300, sp: 30, pay: 80, soda: 25, r: 28, armor: 8, boss: 1, grab: 2 },
   raccoon: { hp: 410, sp: 25, pay: 200, soda: 0, r: 34, boss: 1, grab: 4 },
 };
-const WAVES = [
-  [["ant", 9, 0.85, 0]],
-  [
-    ["ant", 14, 0.55, 0],
-    ["runner", 5, 0.6, 6],
-  ],
-  [
-    ["ant", 16, 0.42, 0],
-    ["beetle", 3, 1.8, 3],
-    ["runner", 6, 0.4, 10],
-  ],
-  [
-    ["wasp", 5, 1.1, 0],
-    ["runner", 12, 0.4, 4],
-    ["ant", 16, 0.35, 8],
-  ],
-  [
-    ["ant", 34, 0.26, 0],
-    ["beetle", 6, 1.2, 4],
-  ],
-  [
-    ["runner", 18, 0.3, 0],
-    ["wasp", 10, 0.6, 4],
-    ["ant", 26, 0.25, 8],
-    ["beetle", 4, 1, 10],
-  ],
-  [
-    ["beetle", 9, 0.9, 0],
-    ["ant", 36, 0.22, 3],
-    ["stag", 1, 1, 9],
-  ],
-  [
-    ["ant", 34, 0.24, 0],
-    ["runner", 16, 0.3, 5],
-    ["raccoon", 1, 1, 7],
-    ["wasp", 12, 0.6, 12],
-    ["beetle", 6, 1, 14],
-  ],
-];
 const waveOf = (n) => {
   if (n <= LAST) return WAVES[n - 1];
   const k = n - LAST,
@@ -157,8 +56,10 @@ const waveOf = (n) => {
   return w;
 };
 /* grow: how much tougher bugs get per wave. thumb: how much of that a squash keeps up with. test.mjs table shows what a change does */
-const TUNE = { grow: 1.7, late: 1.3, pay: 1, thumb: 0.85, soda: 0.7 };
-const hpOf = (n) => Math.pow(TUNE.grow, Math.min(n, LAST) - 1) * Math.pow(TUNE.late, Math.max(0, n - LAST));
+const TUNE = { hp: 1, grow: 1.7, late: 1.3, pay: 1, thumb: 0.85, heavy: 4, armor: 0, soda: 0.7 };
+const tune = (k) => T.tune?.[k] ?? TUNE[k];
+const hpOf = (n) =>
+  tune("hp") * Math.pow(tune("grow"), Math.min(n, LAST) - 1) * Math.pow(tune("late"), Math.max(0, n - LAST));
 const PERKS = [
   { id: "double", icon: "ketchup", name: "Double squirt", text: "Ketchup also hits a second bug.", max: 1 },
   {
@@ -209,11 +110,14 @@ const setFx = (f) => {
 const fresh = () => ({
   t: 0,
   wave: 1,
-  coins: 110,
+  coins: T.coins,
   slices: 10,
   lost: 0,
   bugs: [],
-  tw: PLATES.map(() => null),
+  tw: PLATES.map((_, i) => {
+    const b = T.set?.find((b) => b[2] == i);
+    return b ? mk(b[0], b[1], i) : null;
+  }),
   shots: [],
   q: [],
   wt: 0,
@@ -226,6 +130,8 @@ const fresh = () => ({
   perks: {},
   kills: 0,
   saved: 0,
+  /* who got away with how many slices since the last wave was saved */
+  by: {},
   endless: false,
   over: null,
   hold: false,
@@ -254,8 +160,28 @@ const checkpoint = () => {
 };
 /* the last finished wave is kept, so leaving the page does not lose the picnic */
 const keepRun = () => {
-  if (G.check?.wave > 1 && G.over != "win") keep("picnicRun", JSON.stringify(G.check));
+  const going = G.check?.wave > 1 && G.over != "win";
+  if (!first()) {
+    const s = tablesKept();
+    if (going) s.runs[T.id] = G.check;
+    else delete s.runs[T.id];
+    keep("picnicTables", JSON.stringify(s));
+  } else if (going) keep("picnicRun", JSON.stringify(G.check));
   else forget("picnicRun");
+};
+/** What was won and begun on the other tables: stars, slices left, picnics that wait. */
+const tablesKept = () => {
+  const s = saved("picnicTables", {});
+  return { ...s, done: { ...s.done }, best: { ...s.best }, runs: { ...s.runs } };
+};
+/** Stars for the slices that are left. */
+const starsFor = (slices) => (slices >= 9 ? 3 : slices >= 5 ? 2 : 1);
+const keepWin = () => {
+  if (first()) return;
+  const s = tablesKept();
+  s.best[T.id] = Math.max(s.best[T.id] || 0, G.slices);
+  s.done[T.id] = starsFor(s.best[T.id]);
+  keep("picnicTables", JSON.stringify(s));
 };
 const newGame = (d, s) => {
   seed = s ?? (Math.random() * 1e9) | 0;
@@ -295,18 +221,24 @@ const stat = (t) => {
     slow: (b.slow || 0) * Math.pow(0.92, k),
   };
 };
-const upCost = (t) => TOWERS[t.type].cost * Math.pow(2, t.lv - 1),
-  worth = (t) => Math.round(TOWERS[t.type].cost * Math.pow(2, t.lv - 1) * 0.7);
-const open = (type) => G.wave >= TOWERS[type].from;
+const upCost = (t) => price(t.type) * Math.pow(2, t.lv - 1),
+  worth = (t) => Math.round(price(t.type) * Math.pow(2, t.lv - 1) * 0.7);
+/* on some tables a bottle has another price */
+const price = (type) => T.price?.[type] ?? TOWERS[type].cost;
+const from = (type) => T.from?.[type] ?? TOWERS[type].from;
+const open = (type) => G.wave >= from(type);
+/* the first bottle starts the picnic. The other tables leave a moment to put more than one */
+const begin = (cd) => {
+  if (G.started) return;
+  G.started = true;
+  G.cd = first() ? cd : 10;
+};
 const build = (type, i) => {
-  const c = TOWERS[type].cost;
+  const c = price(type);
   if (G.tw[i] || G.coins < c || !open(type)) return false;
   G.coins -= c;
   G.tw[i] = mk(type, 1, i);
-  if (!G.started) {
-    G.started = true;
-    G.cd = 0.9;
-  }
+  begin(0.9);
   fx("build", G.tw[i]);
   return true;
 };
@@ -327,6 +259,7 @@ const upgrade = (i) => {
 };
 const moveTo = (a, b) => {
   if (a == b) return;
+  begin(0.9);
   const s = G.tw[a],
     t = G.tw[b];
   if (t && t.type == s.type && t.lv == s.lv && t.lv < MAXLV) {
@@ -364,11 +297,16 @@ const startWave = () => {
     fx("early", b);
   }
   G.q = [];
-  for (const [type, n, gap, t0] of waveOf(G.wave))
-    for (let i = 0; i < n; i++) G.q.push({ type, t: t0 + i * gap + R() * gap * 0.3 });
+  for (const [type, n, gap, t0, way] of waveOf(G.wave))
+    for (let i = 0; i < n; i++)
+      G.q.push({
+        type,
+        t: t0 + i * gap + R() * gap * 0.3,
+        way: way == "turns" ? i % (BUGS[type].fly ? AIR : WAYS).length : way || 0,
+      });
   G.q.sort((a, b) => a.t - b.t);
   G.total = G.q.length;
-  G.active = true;
+  G.active = G.started = true;
   G.wt = 0;
   fx("wave", G.wave);
 };
@@ -380,6 +318,7 @@ const endWave = () => {
   if (G.wave == LAST && !G.endless) {
     G.over = "win";
     keepRun();
+    keepWin();
     fx("win");
     return;
   }
@@ -389,7 +328,7 @@ const endWave = () => {
     G.hold = true;
     fx("perks", offer());
   } else checkpoint();
-  const n = KEYS.find((k) => TOWERS[k].from == G.wave);
+  const n = KEYS.find((k) => from(k) == G.wave);
   if (n) fx("unlock", n);
 };
 const offer = () => {
@@ -426,7 +365,7 @@ const place = (b) => {
   b.x = x - Math.sin(a) * b.lane;
   b.y = y + Math.cos(a) * b.lane;
 };
-const spawn = (type) => {
+const spawn = (type, way = 0) => {
   const k = BUGS[type],
     h = k.hp * hpOf(G.wave);
   const b = {
@@ -435,9 +374,13 @@ const spawn = (type) => {
     k,
     hp: h,
     max: h,
+    armor: (k.armor || 0) * Math.pow(h / k.hp, tune("armor")),
     d: 0,
     dir: 1,
-    path: k.fly ? AIR : GROUND,
+    path: k.fly ? AIR[way] : WAYS[way].in,
+    out: k.fly ? null : WAYS[way].out,
+    /* on the way out through the back door */
+    leaving: 0,
     lane: k.boss ? 0 : (R() - 0.5) * 20,
     sp: k.sp * (0.93 + R() * 0.14),
     chill: 0,
@@ -456,14 +399,14 @@ const spawn = (type) => {
 const hurt = (b, d, pierce) => {
   if (b.hp <= 0) return;
   if (b.chill > 0 && P("freeze")) d *= 1.4;
-  if (!pierce && b.k.armor) d = Math.max(d * 0.3, d - b.k.armor);
+  if (!pierce && b.armor) d = Math.max(d * 0.3, d - b.armor);
   b.hp -= d;
   b.hit = 0.1;
   fx("hit", b, d);
   if (b.hp <= 0) die(b);
 };
 const die = (b) => {
-  const c = Math.max(1, Math.round(b.k.pay * TUNE.pay * (1 + 0.3 * P("tips"))));
+  const c = Math.max(1, Math.round(b.k.pay * tune("pay") * (1 + 0.3 * P("tips"))));
   G.coins += c;
   G.kills++;
   G.soda = Math.min(100, G.soda + b.k.soda * (1 + 0.6 * P("fizz")));
@@ -485,7 +428,11 @@ const target = (t, r, not, ground) => {
     s = -1;
   for (const b of G.bugs) {
     if (b.hp <= 0 || b == not || (ground && b.k.fly) || !inR(t, b, r)) continue;
-    const v = b.carry ? 1e5 - b.d : b.dir < 0 ? 0 : (b.d / b.path.len) * 1e3;
+    const v = b.carry
+      ? 1e5 - (b.leaving ? b.path.len - b.d : b.d)
+      : b.dir < 0 || b.leaving
+        ? 0
+        : (b.d / b.path.len) * 1e3;
     if (v > s) {
       s = v;
       best = b;
@@ -592,7 +539,7 @@ const squash = (x, y) => {
   G.thumbCd = 0.14;
   const p = P("thumb"),
     r = 26 + 12 * p,
-    d = 9 * Math.pow(hpOf(G.wave), TUNE.thumb) * Math.pow(4, p);
+    d = 9 * Math.pow(hpOf(G.wave), tune("thumb")) * Math.pow(tune("heavy"), p);
   let n = 0;
   for (const b of G.bugs)
     if (b.hp > 0 && hyp(b.x - x, b.y - y) < r + b.k.r * 0.4) {
@@ -615,7 +562,10 @@ const step = (dt) => {
   G.thumbCd -= dt;
   if (G.active) {
     G.wt += dt;
-    while (G.q.length && G.q[0].t <= G.wt) spawn(G.q.shift().type);
+    while (G.q.length && G.q[0].t <= G.wt) {
+      const q = G.q.shift();
+      spawn(q.type, q.way);
+    }
   } else if (G.started) {
     G.cd -= dt;
     if (G.cd <= 0) startWave();
@@ -623,11 +573,11 @@ const step = (dt) => {
   if (G.blast) {
     const f = (G.blast.f -= dt * 0.95);
     for (const b of G.bugs)
-      if (b.hp > 0 && !G.blast.hit.has(b) && b.d / b.path.len >= f) {
+      if (b.hp > 0 && !G.blast.hit.has(b) && (b.leaving || b.d / b.path.len >= f)) {
         G.blast.hit.add(b);
-        if (b.dir > 0) b.push = b.k.boss ? 50 : 130;
+        if (b.dir > 0 && !b.leaving) b.push = b.k.boss ? 50 : 130;
         b.stun = b.k.boss ? 0.6 : 1.1;
-        hurt(b, 62 * Math.pow(hpOf(G.wave), TUNE.soda) * (b.carry && !b.k.boss ? 2 : 1), 1);
+        hurt(b, 62 * Math.pow(hpOf(G.wave), tune("soda")) * (b.carry && !b.k.boss ? 2 : 1), 1);
       }
     if (f <= 0) G.blast = null;
   }
@@ -649,19 +599,26 @@ const step = (dt) => {
       b.d = Math.max(0, b.d - m);
     }
     if (b.stun > 0) b.stun -= dt;
-    else b.d += b.sp * (b.chill > 0 ? b.slow : 1) * (b.dir < 0 ? 1.12 : 1) * b.dir * dt;
-    if (b.dir > 0 && b.d >= b.path.len) {
-      b.d = b.path.len;
-      b.dir = -1;
+    else b.d += b.sp * (b.chill > 0 ? b.slow : 1) * (b.dir < 0 || b.leaving ? 1.12 : 1) * b.dir * dt;
+    if (b.dir > 0 && !b.leaving && b.d >= b.path.len) {
+      if (b.out) {
+        b.path = b.out;
+        b.d = 0;
+        b.leaving = 1;
+      } else {
+        b.d = b.path.len;
+        b.dir = -1;
+      }
       const n = Math.min(b.k.grab || 1, G.slices);
       G.slices -= n;
       b.carry = n;
       if (n) fx("steal", b);
-    } else if (b.dir < 0 && b.d <= 0) {
+    } else if (b.leaving ? b.d >= b.path.len : b.dir < 0 && b.d <= 0) {
       b.hp = 0;
       b.gone = 1;
       if (b.carry) {
         G.lost += b.carry;
+        G.by[b.type] = (G.by[b.type] || 0) + b.carry;
         fx("lost", b);
       }
       if (G.lost >= 10) {
@@ -720,39 +677,50 @@ const step = (dt) => {
 };
 
 export {
+  AIR,
   BUGS,
   CAKE,
-  CORNERS,
   G,
-  GROUND,
   H,
   KEYS,
   LAST,
   MAXLV,
   PERKS,
   PLATES,
+  T,
+  TABLES,
   TOWERS,
   TUNE,
   W,
   WAVES,
+  WAYS,
   at,
   build,
+  first,
+  from,
   fx,
   goOn,
+  hpOf,
   moveTo,
   newGame,
   offer,
   open,
   place,
+  price,
   sell,
   setFx,
+  setTable,
   soda,
   squash,
+  starsFor,
   startWave,
   stat,
   step,
+  tablesKept,
   take,
+  tune,
   upCost,
   upgrade,
+  waveOf,
   worth,
 };
