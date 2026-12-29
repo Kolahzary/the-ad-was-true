@@ -1,7 +1,7 @@
 // The work with windows: coloured panes over each other, until the light is right.
 import { ease, type Area, type Bench, type Hooks } from "./bench.ts";
-import { C, box as rect, done, line, words, type G } from "./brush.ts";
-import { light, right, turned, under, type Spot, type Window } from "./glass.ts";
+import { C, box as rect, done, line, oval, words, type G } from "./brush.ts";
+import { light, right, turned, under, type Pane, type Spot, type Window } from "./glass.ts";
 import { LIGHT, signs } from "./tools.ts";
 
 const TAU = Math.PI * 2;
@@ -67,6 +67,18 @@ export const window_ = (g: G, q: Window, spots: (Spot | null)[], small = false) 
   g.lineWidth = small ? 0.05 : 0.025;
   for (const [x, y] of openOf(q)) g.strokeRect(x, y, 1, 1);
   if (!small) for (const [x, y] of openOf(q)) signs(g, l[y * q.w + x], x + 0.5, y + 0.5, 0.86);
+  /* a stone with glass all around it */
+  for (const c of q.shut) {
+    const x = c % q.w,
+      y = Math.floor(c / q.w);
+    if (!x || !y || x === q.w - 1 || y === q.h - 1) continue;
+    rect(g, x - 0.04, y - 0.04, 1.08, 1.08, 0.12);
+    done(g, "#8a5a36", small ? 0.12 : 0.05);
+    oval(g, x + 0.5, y + 0.5, 0.36);
+    done(g, "#d9cbb8", small ? 0.1 : 0.05);
+    oval(g, x + 0.5, y + 0.5, 0.14);
+    done(g, C.gold, small ? 0.08 : 0.04);
+  }
   spots.forEach((s, i) => {
     if (!s) return;
     const p = around(
@@ -273,8 +285,32 @@ export const makePane = (q: Window, on: Hooks): Bench & { spots: () => (Spot | n
     ghost = null;
     check();
   };
+  /** How often the one has to turn to look like the other, -1 if it never does. */
+  const like = (a: Pane, b: Pane) => {
+      const l = turned(b.cells, 0).join();
+      return [0, 1, 2, 3].findIndex((t) => turned(a.cells, t).join() === l);
+    },
+    same = (a: Pane, b: Pane) => like(a, b) >= 0,
+    swap = (i: number, j: number) => {
+      const a = q.key[i]!,
+        b = q.key[j]!,
+        t = like(q.panes[i], q.panes[j]);
+      q.key[i] = { ...b, turn: (b.turn + t) % 4 };
+      q.key[j] = { ...a, turn: (a.turn + 4 - t) % 4 };
+    };
   /** A pane that is not where it belongs, the wrong ones in the window first. */
   const wrong = () => {
+    /* two equal panes may have changed places */
+    q.panes.forEach((a, i) => {
+      const s = spots[i],
+        cells = s && under(q, i, s)!.join(),
+        j = s
+          ? q.panes.findIndex(
+              (b, k) => k !== i && b.colour === a.colour && q.key[k] && under(q, k, q.key[k]!)!.join() === cells,
+            )
+          : -1;
+      if (j >= 0 && same(a, q.panes[j])) swap(i, j);
+    });
     const l = q.key.map((k, i) => ({ k, i })),
       off = ({ k, i }: { k: Spot | null; i: number }) => {
         const s = spots[i];

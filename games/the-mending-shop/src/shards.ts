@@ -7,6 +7,8 @@ export interface Shard {
   at: P;
   /** Who it touches, and the crack between them. */
   next: { who: number; crack: P[] }[];
+  /** Where it broke, for a piece whose neighbours are not here but which must not look different. */
+  rim?: P[][];
   /** How large a circle fits into it. */
   thumb: number;
   /** Which thing it is from: 0, or 1 for the second thing in the same box. */

@@ -52,7 +52,7 @@ export const light = (q: Window, spots: (Spot | null)[]) => {
 export const right = (q: Window, spots: (Spot | null)[]) =>
   light(q, spots).every((c, i) => c === q.want[i]) && spots.filter((s) => !s).length <= (q.spare ? 1 : 0);
 /** All ways to get the light, at most `most`: with every pane, or with all but one if there is one too many. */
-export const ways = (q: Window, most = 2): (Spot | null)[][] => {
+export const ways = (q: Window, most = 2, patience = 300000): (Spot | null)[][] => {
   const out: (Spot | null)[][] = [],
     seen = new Set<string>(),
     n = q.panes.length,
@@ -76,7 +76,7 @@ export const ways = (q: Window, most = 2): (Spot | null)[][] => {
     lit = q.want.map(() => 0);
   let steps = 0;
   const go = (k: number, left: number) => {
-    if (out.length >= most || steps++ > 300000) return;
+    if (out.length >= most || steps++ > patience) return;
     if (k === n) {
       if (left || !lit.every((c, i) => c === q.want[i])) return;
       const id = q.panes
@@ -121,6 +121,10 @@ export interface GlassPlan {
   mixed: number;
   turns?: boolean;
   spare?: boolean;
+  /** Made in another way: two layers, so that no square has one plain colour, or panes that all have the same shape. */
+  how?: "double" | "same";
+  /** Or a picture: the light of every square. */
+  picture?: number[];
 }
 export const makeWindow = (p: GlassPlan, seed: number): Window => {
   const shut = p.shut ?? [],
@@ -179,4 +183,99 @@ export const makeWindow = (p: GlassPlan, seed: number): Window => {
     return q;
   }
   throw new Error("no window");
+};
+
+/** Cuts a surface into connected parts of `low` to `high` squares. */
+const parts = (cells: number[], w: number, low: number, high: number, r: () => number): number[][] | null => {
+  const left = new Set(cells),
+    out: number[][] = [];
+  while (left.size) {
+    const beside = (c: number) =>
+        [c % w ? c - 1 : -1, (c + 1) % w ? c + 1 : -1, c - w, c + w].filter((n) => left.has(n)),
+      /* the loneliest square first, so that nothing is left over */
+      first = [...left].sort((a, b) => beside(a).length - beside(b).length || a - b)[0],
+      l = [first],
+      size = low + Math.floor(r() * (high - low + 1));
+    left.delete(first);
+    while (l.length < size) {
+      const next = l.flatMap(beside);
+      if (!next.length) break;
+      const c = next[Math.floor(r() * next.length)];
+      l.push(c);
+      left.delete(c);
+    }
+    if (l.length < low) return null;
+    out.push(l);
+  }
+  return out;
+};
+/**
+ * The windows of the last chapters. There is no search in here: a seed gives its window at once or none at all. The
+ * seeds were looked for beforehand, and the test proves that there is one way.
+ */
+export const makeLight = (p: GlassPlan, seed: number): Window | null => {
+  const r = random(seed * 7919 + 13),
+    int = (n: number) => Math.floor(r() * n),
+    shut = p.shut ?? [],
+    open = Array.from({ length: p.w * p.h }, (_, i) => i).filter((c) => !shut.includes(c)),
+    /* squares and colour */
+    put: { l: number[]; c: 1 | 2 | 4 }[] = [],
+    free = (l: number[], c: number) => !put.some((q) => q.c === c && q.l.some((n) => l.includes(n)));
+  if (p.picture) {
+    for (const c of [1, 2, 4] as const) {
+      const l = parts(
+        open.filter((n) => p.picture![n] & c),
+        p.w,
+        2,
+        6,
+        r,
+      );
+      if (!l) return null;
+      put.push(...l.map((q) => ({ l: q, c })));
+    }
+  } else if (p.how === "double") {
+    for (let layer = 0; layer < 2; layer++) {
+      const l = parts(open, p.w, 3, 5, r);
+      if (!l) return null;
+      for (const q of l) {
+        const c = ([1, 2, 4] as const).filter((k) => free(q, k));
+        if (!c.length) return null;
+        put.push({ l: q, c: c[int(c.length)] });
+      }
+    }
+  } else {
+    const cells: [number, number][] = [[2, 2]];
+    while (cells.length < 4) {
+      const [x, y] = cells[int(cells.length)],
+        d = int(4),
+        n: [number, number] = [x + [0, 1, 0, -1][d], y + [-1, 0, 1, 0][d]];
+      if (!cells.some((c) => c[0] === n[0] && c[1] === n[1])) cells.push(n);
+    }
+    for (let i = 0; i < p.panes; i++) {
+      const c = ([1, 2, 4] as const)[i % 3],
+        q = turned(cells, int(4)),
+        x = int(p.w),
+        y = int(p.h),
+        l = q.map(([a, b]) => (a + x < p.w && b + y < p.h ? (b + y) * p.w + a + x : -1));
+      if (l.some((n) => !open.includes(n)) || !free(l, c)) return null;
+      put.push({ l, c });
+    }
+  }
+  if (put.length !== p.panes) return null;
+  const want = Array.from({ length: p.w * p.h }, () => 0);
+  for (const q of put) for (const n of q.l) want[n] |= q.c;
+  if (open.filter((n) => !want[n]).length > open.length * 0.2 && !p.picture) return null;
+  if (want.filter((c) => c > 2 && c !== 4).length < p.mixed) return null;
+  for (let i = put.length - 1; i > 0; i--) {
+    const j = int(i + 1);
+    [put[i], put[j]] = [put[j], put[i]];
+  }
+  const key: Spot[] = [],
+    panes = put.map(({ l, c }): Pane => {
+      const at = l.map((n): [number, number] => [n % p.w, Math.floor(n / p.w)]),
+        t = int(4);
+      key.push({ x: Math.min(...at.map((q) => q[0])), y: Math.min(...at.map((q) => q[1])), turn: (4 - t) % 4 });
+      return { cells: turned(at, t), colour: c };
+    });
+  return { w: p.w, h: p.h, shut, want, panes, turns: true, spare: false, key };
 };

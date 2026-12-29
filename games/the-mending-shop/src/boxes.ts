@@ -1,8 +1,8 @@
 // Turns a job into what lies on the table: the pieces, the panes or the wheels. The same number always gives the same box.
-import { makeWindow, type Window } from "./glass.ts";
+import { makeLight, makeWindow, type Window } from "./glass.ts";
 import { random, smash, type Shard } from "./shards.ts";
 import type { Dish, Job } from "./things.ts";
-import { makeMachine, type Machine } from "./wheels.ts";
+import { makeMachine, makeRiddle, type Machine } from "./wheels.ts";
 
 export type Box =
   | {
@@ -27,7 +27,9 @@ const dishBox = (d: Dish, seed: number): Box => {
     /* one piece out of something else */
     const other = smash(d.spare.shape, d.n, seed + 900, leastThumb(d.n), 1);
     spare = shards.length;
-    shards.push({ ...other[Math.floor(random(seed)() * other.length)], next: [] });
+    const s = other[Math.floor(random(seed)() * other.length)];
+    shards.push({ ...s, next: [] });
+    if (d.spare.paint === d.paint) shards[spare].rim = s.next.map((o) => o.crack);
   }
   const r = random(seed + 77);
   let turns = shards.map(() => (d.turns ? Math.floor(r() * 4) : 0));
@@ -39,5 +41,5 @@ export const boxOf = (job: Job, seed: number): Box =>
   job.kind === "dish"
     ? dishBox(job, seed)
     : job.kind === "glass"
-      ? { kind: "glass", window: makeWindow(job, seed) }
-      : { kind: "engine", machine: makeMachine(job, seed) };
+      ? { kind: "glass", window: job.how || job.picture ? makeLight(job, seed)! : makeWindow(job, seed) }
+      : { kind: "engine", machine: job.traps ? makeRiddle(job, seed)! : makeMachine(job, seed) };

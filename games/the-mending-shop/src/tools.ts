@@ -105,7 +105,10 @@ export type Gadget =
   | "cuckoo"
   | "fan"
   | "coffee"
-  | "organ";
+  | "organ"
+  | "well"
+  | "bridge"
+  | "half";
 /** On top of the case: what one sees from outside. x is the middle, y the upper edge, one is one unit. */
 export const hat = (g: G, k: Gadget, x: number, y: number, w: number, d: string) => {
   const l = 0.05;
@@ -186,6 +189,25 @@ export const hat = (g: G, k: Gadget, x: number, y: number, w: number, d: string)
       for (const u of [-0.4, -0.13, 0.13, 0.4]) {
         oval(g, u, -0.52, 0.14, 0.1, 0.4);
         done(g, "#7a4b2a", l * 0.8);
+      }
+      break;
+    case "well":
+      for (const s of [-1, 1]) {
+        box(g, s * 0.62 - 0.07, -0.36, 0.14, 0.4, 0.02);
+        done(g, "#a8703a", l);
+      }
+      poly(g, [-1.05, -0.3, 0, -0.66, 1.05, -0.3]);
+      done(g, "#c8553d", l);
+      break;
+    case "bridge":
+    case "half":
+      for (const s of [-1, 1]) {
+        box(g, s * w * 0.36 - 0.24, -0.42, 0.48, 0.46, 0.03);
+        done(g, "#d9cbb8", l);
+        poly(g, [s * w * 0.36 - 0.32, -0.4, s * w * 0.36, -0.64, s * w * 0.36 + 0.32, -0.4]);
+        done(g, "#4a7cc0", l);
+        line(g, [s * w * 0.36 - s * 0.24, -0.02, s * 0.3, -0.42], C.ink, 0.15);
+        line(g, [s * w * 0.36 - s * 0.24, -0.02, s * 0.3, -0.42], "#c98a52", 0.07);
       }
       break;
     case "organ":
@@ -373,6 +395,47 @@ export const prop = (g: G, k: Gadget, turn: number, time: number, on: boolean) =
       oval(g, 0, 0, 0.1);
       done(g, "#f2c14a", l);
       break;
+    case "well": {
+      /* the crank winds the rope: the bucket comes up one way and sinks the other */
+      const u = (((-turn * 0.11) % 1) + 1) % 1;
+      g.save();
+      oval(g, 0, 0, 0.52);
+      done(g, "#4b4560", 0.05);
+      g.clip();
+      box(g, -0.6, 0.3, 1.2, 0.4, 0);
+      done(g, "#4a90d8", 0.03);
+      g.translate(0, 0.62 - u * 0.95);
+      line(g, [0, -1.4, 0, -0.16], C.ink, 0.07);
+      line(g, [0, -1.4, 0, -0.16], "#f2d27a", 0.035);
+      curve(g, "M-0.19 0A0.19 0.2 0 0 1 0.19 0", 0, 0, null, 0.04);
+      poly(g, [-0.21, 0, 0.21, 0, 0.16, 0.3, -0.16, 0.3]);
+      done(g, "#c98a52", 0.04);
+      line(g, [-0.19, 0.1, 0.19, 0.1], "#8f9bb0", 0.05);
+      g.restore();
+      break;
+    }
+    case "bridge":
+    case "half": {
+      /* one half of a bridge that goes up and comes down */
+      const s = k === "bridge" ? 1 : -1,
+        a = on ? 0.5 - Math.cos(turn * 0.7) * 0.5 : 0;
+      g.save();
+      oval(g, 0, 0, 0.52);
+      done(g, "#ffe0a0", 0.05);
+      g.clip();
+      box(g, -0.6, 0.2, 1.2, 0.5, 0);
+      done(g, "#4a90d8", 0.03);
+      g.scale(s, 1);
+      box(g, -0.6, -0.12, 0.34, 0.7, 0.02);
+      done(g, "#d9cbb8", 0.04);
+      g.translate(-0.26, 0.02);
+      g.rotate(-1.15 * (1 - a));
+      box(g, 0, -0.06, 0.68, 0.13, 0.03);
+      done(g, "#c98a52", 0.04);
+      for (const x of [0.2, 0.42]) line(g, [x, -0.05, x, 0.06], C.ink, 0.02);
+      g.restore();
+      break;
+    }
     case "organ":
       g.save();
       g.rotate(turn);

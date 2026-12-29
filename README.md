@@ -38,7 +38,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/under-the-sand.jpg" width="150" alt=""> | [Under the sand](games/under-the-sand) | Run over the sand and dig out saws, trunks and people. Give everybody a job, and find the last one before the storm. 22 places and a new one every morning |
 | <img src="site/pictures/everything-fits.jpg" width="150" alt=""> | [Everything fits in this flat](games/everything-fits) | Drag rooms and furniture into a home until no square is free, and make everybody who moves in happy. Thirty homes in six houses and a new one every morning |
 | <img src="site/pictures/in-the-tall-grass.jpg" width="150" alt=""> | [Something is wrong in the tall grass](games/in-the-tall-grass) | A cute old creature game, and something in it is not right. Walk home at night, step by step, with four small creatures that help, and leave nobody behind. Thirty-six nights, and from the twenty-fifth on somebody small walks in your footsteps |
-| <img src="site/pictures/the-mending-shop.jpg" width="150" alt=""> | [The mending shop](games/the-mending-shop) | People bring broken things. Join the pieces of dishes until the cracks click and shine golden, lay coloured glass until the light is right, put wheels into small machines until they run. Thirty-six things and a new one every day |
+| <img src="site/pictures/the-mending-shop.jpg" width="150" alt=""> | [The mending shop](games/the-mending-shop) | People bring broken things. Join the pieces of dishes until the cracks click and shine golden, lay coloured glass until the light is right, put wheels into small machines until they run. Forty-eight things and a new one every day |
 | <img src="site/pictures/three-tools.jpg" width="150" alt=""> | [Three tools, one house](games/three-tools) | A bucket, a wrench and a bone, and a house in trouble. Fire grows, water falls, smoke climbs towards the baby, the dog pulls out plugs and the neighbour helps. The house only moves when you do something. Thirty houses and a new one every day |
 | <img src="site/pictures/the-sushi-belt.jpg" width="150" alt=""> | [The sushi belt](games/the-sushi-belt) | A tap sends a plate round the belt, and somebody eats it, or nobody does. Polite guests wait for their turn, children take everything red, twins want the same twice, and the cat takes fish. No clock, taking a plate back is free. Thirty evenings and a new one every day |
 | <img src="site/pictures/drive-the-digger.jpg" width="150" alt=""> | [Drive the digger](games/drive-the-digger) | Hold and drag, and the digger drives that way. Dig, fill the bed, bring it to the crusher and buy a better blade, bed or motor. The lamp only burns so long, clay and rock want a stronger motor, gravel slides, and water needs a way made of what you have dug up. Twelve mines with a door at the bottom, and a new one every day |
@@ -285,7 +285,9 @@ Bugs and ideas for later are in the issues.
 - **Something is wrong in the tall grass:** every night can be done with everybody home, also when somebody who was left behind
   comes back in it. No night is possible without the creatures, and leaving one behind is always the shorter way.
 - **The mending shop:** every broken piece belongs somewhere and is large enough for a finger, every window and every
-  machine has exactly one way, and the same for the things of two years of mornings.
+  machine has exactly one way, and the same for the things of two years of mornings. In the machines with an arrow, somebody
+  who always takes the next wheel that turns is wrong more than twice on the average, and without the arrow there would be
+  more than one way.
 - **Three tools, one house:** every house can be saved, with the number of hands it says; none can be saved without all three tools (but
   the first), and hardly ever by chance; the same rules give the same end every time; and a year of mornings.
 - **The sushi belt:** every evening can be served to the last plate; who only looks at the next plate gets through less and less
@@ -309,7 +311,7 @@ Bugs and ideas for later are in the issues.
 - **Picnic Panic:** checks the rules and the saved picnic, and lets simulated players (`bot.js`) play all eight waves: a good one
   must get through every wave, a casual one nearly always, one who taps anywhere much less, and one who only watches never. `node test.mjs table` in its folder
   prints how far each kind of player gets. On the seven other tables (`players.js`) whoever looks at the trail wins, one ketchup and a
-  quick thumb mostly doesn't, one kind of bottle does worse than a mix, and where the ants change sides it pays to move the bottles.
+  quick thumb mostly doesn't, the wrong bottle alone does worse than a mix, and where the ants change sides it pays to move the bottles.
 
 ## Next
 

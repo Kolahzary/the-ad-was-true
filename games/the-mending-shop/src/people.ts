@@ -51,8 +51,14 @@ export const LOOKS = {
   berta: { skin: 1, hair: R, cut: 3, hat: "top", coat: "#6a4a7c", over: "#ffc928", lashes: true },
   hask: { skin: 0, hair: B, cut: 5, hat: "", coat: "#b8a27a", over: "#fff", beard: 2 },
   mira: { skin: 4, hair: W, cut: 2, hat: "scarf", coat: "#c8553d", over: "#ffd24a", lashes: true },
+  /* from the other bank of the river */
+  noor: { skin: 3, hair: K, cut: 2, hat: "beret", coat: "#2f8f8a", over: "#ff9a5c", lashes: true },
+  jost: { skin: 0, hair: B, cut: 1, hat: "straw", coat: "#b8553a", over: "#8fc4e8", beard: 1 },
+  pelle: { skin: 1, hair: R, cut: 1, hat: "hood", coat: "#4f9a57", small: true },
+  edda: { skin: 2, hair: W, cut: 3, hat: "cap", coat: "#3a5f9a", over: "#ffc928", glasses: true, lashes: true },
 } satisfies Record<string, Look>;
 export type Who = keyof typeof LOOKS;
+export const FAR_BANK: Who[] = ["noor", "jost", "pelle", "edda"];
 export type Mood = "sad" | "calm" | "glad";
 export interface Shown {
   mood: Mood;

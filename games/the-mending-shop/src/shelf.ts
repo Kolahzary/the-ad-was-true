@@ -5,7 +5,7 @@ import { looksOf, mended } from "./dish.ts";
 import { machine, settle } from "./engine.ts";
 import { window_ } from "./pane.ts";
 import { dish } from "./paint.ts";
-import { LOOKS, face, type Who } from "./people.ts";
+import { FAR_BANK, LOOKS, face, type Who } from "./people.ts";
 import type { Job } from "./things.ts";
 import { TINT, wheel } from "./tools.ts";
 import { run, teethOf } from "./wheels.ts";
@@ -92,7 +92,8 @@ export const mini = (g: G, job: Job, b: Box, s: number) => {
   }
   g.restore();
 };
-const PEOPLE = Object.keys(LOOKS) as Who[];
+/** The village. Those from the other bank come later. */
+const PEOPLE = (Object.keys(LOOKS) as Who[]).filter((w) => !FAR_BANK.includes(w));
 /** Twelve o'clock on the square. */
 export const noon = (g: G, w: number, h: number, t: number, window: Extract<Box, { kind: "glass" }>["window"]) => {
   const k = Math.min(w / 360, h / 600, 1.7),

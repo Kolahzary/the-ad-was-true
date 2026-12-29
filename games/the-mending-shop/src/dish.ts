@@ -58,6 +58,7 @@ const cut = (shards: Shard[], looks: Look[], k: number): Pic[] => {
     g.strokeStyle = "#f3ddbd";
     g.lineWidth = 0.1;
     for (const o of q.next) g.stroke(path(o.crack, false));
+    for (const o of q.rim ?? []) g.stroke(path(o, false));
     g.restore();
     g.strokeStyle = C.ink;
     g.lineJoin = "round";

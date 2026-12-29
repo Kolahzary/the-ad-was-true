@@ -541,6 +541,10 @@ const PAINT = {
     ink(g, "#fff8ee", 0.034);
     curve(g, "M0 0.28C-0.44 -0.04 -0.26 -0.32 0 -0.12C0.26 -0.32 0.44 -0.04 0 0.28Z", 0, 0, "#e5484d", 0.03);
   },
+  /** Nothing at all: white glaze. */
+  plain: (g: G) => {
+    all(g, "#fbf4e6");
+  },
   /** The dial of a large clock, with the day and the night on it. */
   dial: (g: G) => {
     all(g, "#fff3d6");

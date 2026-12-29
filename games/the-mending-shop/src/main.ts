@@ -9,8 +9,9 @@ import { makeEngine } from "./engine";
 import { makePane } from "./pane";
 import { face, type Mood, type Who } from "./people";
 import { mini, noon, table } from "./shelf";
+import { MEET, river } from "./river";
 import { play, wake } from "./sound";
-import { chapters, things, THE_END, type Thing } from "./things";
+import { BRIDGE_END, chapters, things, THE_END, type Thing } from "./things";
 import { todayOf } from "./today";
 
 /* ---------- state ---------- */
@@ -44,7 +45,10 @@ const store = () => keep("mend", JSON.stringify(save)),
     const d = new Date();
     return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
   },
-  isToday = () => thing.id === "today";
+  isToday = () => thing.id === "today",
+  /** After the heart of the clock, and after the bridge, the whole village looks on. */
+  scene = () => (thing.id === "f6" ? "clock" : thing.id === "h6" ? "bridge" : ""),
+  first = things.findIndex((t) => t.id === "g1");
 
 /* ---------- the screen ---------- */
 const cv = $("cv") as HTMLCanvasElement,
@@ -119,6 +123,16 @@ const FIRST: Record<string, string> = {
   c3: "One wheel too many. It may stay on the table.",
   d1: "Two broken things in one box.",
   d5: "Two things have to turn here, the drum and the fan.",
+  g1: "Nothing is painted on it. Only the cracks tell what belongs together.",
+  g2: "The last wheel has to turn the way its arrow shows.",
+  g3: "Every square needs two panes. Which two colours make this one?",
+  g4: "They look alike. But a crack only clicks with its own.",
+  g5: "Wheels that touch turn against each other. Count them.",
+  g6: "The glass has to go around the stone.",
+  h1: "One piece is from another plate. The cracks know which.",
+  h2: "Three wheels in a ring block each other.",
+  h5: "All panes have the same shape. Only the colours differ.",
+  h6: "There are two arrows. The halves turn against each other.",
 };
 const start = (id: string) => {
   wake();
@@ -167,7 +181,7 @@ const thanks = () => {
     next = things.slice(i + 1).find((t) => !save.done[t.id]) ?? things[i + 1],
     c = chapters.find((q) => q.things.includes(thing)),
     whole = !!c?.end && before < things.filter((t) => save.done[t.id]).length && c.things.every((t) => save.done[t.id]);
-  if (!isToday() && !next) return bigClock();
+  if (scene()) return bigScene();
   card(
     `<img class="who" alt="" src="${portrait(thing.who, "glad")}"><h2>Mended!</h2><p>${thing.after}</p>${more}<button class="go" id="nx">${isToday() ? "Back to the shop" : whole ? "Close the shop for today" : "Next, please"}</button><div class="two"><button id="ag">Again</button>${isToday() ? "" : `<button id="lv">The shelf</button>`}</div>`,
     true,
@@ -187,7 +201,7 @@ const evening = (text: string, next: string) => {
   $("nx").onclick = () => start(next);
   $("lv").onclick = menu;
 };
-const bigClock = () => {
+const bigScene = () => {
   mode = "noon";
   ended = 0;
   only();
@@ -195,11 +209,14 @@ const bigClock = () => {
 };
 const theEnd = () => {
   mode = "over";
-  const all = things.every((t) => save.done[t.id]);
+  const clock = scene() === "clock",
+    all = things.slice(0, clock ? first : things.length).every((t) => save.done[t.id]),
+    more = clock && !save.done.g1;
   card(
-    `<h2>Twelve o'clock</h2><p>${THE_END}</p>${all ? "" : "<p>On the shelf there is still something to mend.</p>"}<button class="go" id="lv">The shelf</button><div class="two"><button id="ag">Again</button></div>`,
+    `<h2>${clock ? "Twelve o'clock" : "In the middle"}</h2><p>${clock ? THE_END : BRIDGE_END}</p>${all ? "" : "<p>On the shelf there is still something to mend.</p>"}${more ? `<button class="go" id="nx">Somebody is at the door</button><div class="two"><button id="lv">The shelf</button>` : `<button class="go" id="lv">The shelf</button><div class="two">`}<button id="ag">Again</button></div>`,
     true,
   );
+  if (more) $("nx").onclick = () => start("g1");
   $("lv").onclick = menu;
   $("ag").onclick = () => start(thing.id);
 };
@@ -225,7 +242,8 @@ const menu = () => {
     next = things.find((t, i) => !save.done[t.id] && isOpen(i)) ?? things[0],
     d = dayNow(),
     did = save.today.day === d;
-  $("total").innerHTML = `<b>${n}</b> of ${things.length} things`;
+  $("total").innerHTML =
+    `<b>${n}</b> of ${things.length} things${things.every((t, i) => !!save.done[t.id] === i < first) ? `<br><b>Somebody from the other bank is at the door, with ${things.length - first} new things!</b>` : ""}`;
   $("go").textContent = !n ? "Open the shop" : n === things.length ? "Mend again" : "Next, please";
   $("go").onclick = () => start(next.id);
   $("day").textContent = did
@@ -273,6 +291,12 @@ const pause = () => {
   mode = "pause";
   const j = thing.job,
     l = [...HOW[j.kind]];
+  if (j.kind === "engine" && j.traps)
+    l.push(
+      "The arrow shows which way the last wheel has to turn.",
+      "Wheels that touch turn against each other. One more between them, and it goes the other way.",
+      "No wheel may stay on the table.",
+    );
   if (j.kind === "dish" ? j.turns : j.kind === "glass" && j.turns) l.push("A tap turns.");
   if (j.spare) l.push("One is too many. It stays on the table.");
   card(
@@ -481,8 +505,19 @@ const tick = (dt: number) => {
   time += dt;
   if (mode === "menu") return;
   g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-  if (mode === "noon" || (mode === "over" && thing === things[things.length - 1] && ended > 0 && save.done[thing.id])) {
+  if (mode === "noon" || (mode === "over" && scene() && ended > 0 && save.done[thing.id])) {
     ended += dt;
+    if (scene() === "bridge") {
+      river(g, view.w, view.h, ended);
+      if (mode === "noon") {
+        if (ended >= MEET && ended - dt < MEET) {
+          play("click");
+          play("won");
+        }
+        if (ended > 10.5) theEnd();
+      }
+      return;
+    }
     noon(g, view.w, view.h, ended, large());
     if (mode === "noon") {
       const s = Math.floor((ended - 0.4) / 1.5);
@@ -516,7 +551,7 @@ let struck = -1,
   glass: Window | null = null;
 /** The large window of the clock. */
 const large = () => {
-  const t = things[things.length - 3],
+  const t = things.find((q) => q.id === "f4")!,
     b = glass ? null : boxOf(t.job, t.seed);
   if (b?.kind === "glass") glass = b.window;
   return glass!;

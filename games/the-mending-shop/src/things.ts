@@ -41,7 +41,7 @@ export interface Thing {
 export interface Chapter {
   title: string;
   blurb: string;
-  /** What happens when all six are mended. */
+  /** What happens in the evening when all six are mended. */
   end: string;
   things: Thing[];
 }
@@ -63,6 +63,26 @@ const glass = (w: number, h: number, panes: number, colours: number, mixed: numb
   mixed,
   ...o,
 });
+/** A machine with arrows: so many wheels between the crank and the end, so many loose ones, so many pins that only look right. */
+const riddle = (what: Gadget, chain: number, loose: number, traps: number, o: Partial<Engine> = {}): Engine => ({
+  kind: "engine",
+  what,
+  w: 4.5,
+  h: 4.9,
+  chain,
+  loose,
+  empty: 0,
+  traps,
+  ...o,
+});
+/** Sun and sail, the boat, and the water: the light of every square. */
+const BOAT = [
+  [1, 1, 0, 2, 0],
+  [1, 3, 2, 2, 0],
+  [0, 2, 2, 2, 2],
+  [4, 6, 6, 6, 4],
+  [4, 5, 5, 4, 4],
+].flat();
 const engine = (what: Gadget, chain: number, loose: number, empty: number, o: Partial<Engine> = {}): Engine => ({
   kind: "engine",
   what,
@@ -440,8 +460,132 @@ export const chapters: Chapter[] = [
       },
     ],
   },
+  {
+    title: "The other bank",
+    blurb: "The clock was heard over the river, too. Nobody has crossed it for forty years. Until today: by boat.",
+    end: "Edda, who keeps the bridge, stays for tea. “It went up on the evening when two women argued about a wheel,” she says. “It has never come down again.” Mira looks into her cup for a long time.",
+    things: [
+      {
+        id: "g1",
+        name: "The white plate",
+        who: "noor",
+        seed: 5,
+        before: "There was never anything on it. Now one can't even see which way up it goes.",
+        after: "White, with a little gold. Over there they will think that we have become rich.",
+        job: dish("plate", "plain", 6, { turns: true }),
+      },
+      {
+        id: "g2",
+        name: "The clock that runs back",
+        who: "jost",
+        seed: 3057116,
+        before: "It runs backwards. Every evening it is this morning again, and I miss the ferry. My own ferry!",
+        after: "Forwards! So that is what they call tomorrow. I had heard of it.",
+        job: riddle("clock", 3, 3, 3),
+      },
+      {
+        id: "g3",
+        name: "The double window",
+        who: "noor",
+        seed: 13468,
+        before: "Two layers of glass, against the wind from the river. Everywhere one colour lies over another.",
+        after: "The wind stays outside, and the green comes in. I never wanted more from a window.",
+        job: glass(3, 4, 6, 3, 12, { turns: true, how: "double" }),
+      },
+      {
+        id: "g4",
+        name: "Two cups, one picture",
+        who: "pelle",
+        seed: 9,
+        before: "My sister has the same cup as I do. They fell together. Now we don't know who drinks from which.",
+        after: "This one is mine. I can tell by the gold. Hers has gold, too? Then that one is mine.",
+        job: dish("cup", "garland", 4, { turns: true, too: { shape: "cup", paint: "garland", n: 4 } }),
+      },
+      {
+        id: "g5",
+        name: "The well",
+        who: "edda",
+        seed: 3430968,
+        before: "Whoever turns the crank sends the bucket down. We have been thirsty since Tuesday.",
+        after: "Up it comes! Cold, and with a frog in it. He may stay. He was there first.",
+        job: riddle("well", 4, 4, 4),
+      },
+      {
+        id: "g6",
+        name: "The window around the stone",
+        who: "anselm",
+        seed: 1145,
+        before: "The mason left a stone in the middle and said: it has to be so. The glass must go around it.",
+        after: "Now the stone looks as if it had been waiting for all that colour. The mason was right, I'm afraid.",
+        job: glass(5, 5, 7, 3, 7, { turns: true, shut: [0, 4, 12, 20, 24] }),
+      },
+    ],
+  },
+  {
+    title: "Two halves",
+    blurb: "Carts wait on both banks. Whatever is broken has to be whole on the day when the bridge comes down.",
+    end: "",
+    things: [
+      {
+        id: "h1",
+        name: "One of twelve",
+        who: "odile",
+        seed: 35,
+        before: "Twelve plates, all with the same fish, and I dropped two. Of the other one only this bit is left.",
+        after: "Eleven. We'll lay the table for twelve and say that I'm not hungry.",
+        job: dish("plate", "sea", 7, { turns: true, spare: { shape: "plate", paint: "sea" } }),
+      },
+      {
+        id: "h2",
+        name: "The backward horses",
+        who: "berta",
+        seed: 1510135,
+        before: "It looks clever, but twelve children and one mayor feel very unwell. Forwards, please!",
+        after: "Forwards! The horses look relieved. So does the mayor.",
+        job: riddle("carousel", 5, 4, 4, { w: 4.6, h: 5 }),
+      },
+      {
+        id: "h3",
+        name: "The boat in the glass",
+        who: "tamo",
+        seed: 13653,
+        before: "My boat, for the inn on the other bank. So that they know who it is that comes too late.",
+        after: "Look, there is even some sun in the sail. In the evening it really is like that.",
+        job: glass(5, 5, 7, 3, 4, { turns: true, picture: BOAT }),
+      },
+      {
+        id: "h4",
+        name: "Coffee for two banks",
+        who: "violet",
+        seed: 31,
+        before: "My white jug and the white bowl, for the day of the bridge. I was looking forward to it. So I ran.",
+        after: "We'll pour the first coffee in the middle of the bridge. Bring a cup, dear. Any cup.",
+        job: dish("jug", "plain", 5, { turns: true, too: { shape: "bowl", paint: "plain", n: 4 } }),
+      },
+      {
+        id: "h5",
+        name: "Six equal panes",
+        who: "ines",
+        seed: 3186578,
+        before: "The class has cut six panes, all alike. That was easy, they say. Now put them in, they say.",
+        after: "They have learned that easy to cut is not easy to lay. So have I.",
+        job: glass(4, 4, 6, 3, 6, { turns: true, how: "same" }),
+      },
+      {
+        id: "h6",
+        name: "The bridge",
+        who: "edda",
+        seed: 9115443,
+        before: "Two halves and one crank. They have to turn against each other, or nobody ever meets in the middle.",
+        after: "",
+        job: riddle("bridge", 4, 4, 4, { w: 5, h: 5.3, also: "half", second: 1 }),
+      },
+    ],
+  },
 ];
 export const things = chapters.flatMap((c) => c.things);
+export const BRIDGE_END =
+  "The two halves come down and meet in the middle, with a small click. From one side comes Violet, from the other comes Edda, and both have brought coffee. Mira has painted a word on the railing, in gold: mended.";
 export const THE_END =
   "The large clock of Fennel Hill strikes twelve. The coloured light falls onto the square, and out of the little door come figures, one after another: a baker, a postman, a captain, a girl with a cup. The last one has your face. She made it before you could walk.";
 /** What people say with a thing of the day. */

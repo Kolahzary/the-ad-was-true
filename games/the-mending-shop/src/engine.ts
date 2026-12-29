@@ -1,8 +1,8 @@
 // The work with small machines: wheels on pins, and the moment when everything starts to turn.
 import { type Area, type Bench, type Hooks } from "./bench.ts";
-import { C, box as rect, done, line, oval, type G } from "./brush.ts";
+import { C, box as rect, done, line, oval, poly, type G } from "./brush.ts";
 import { hat, mesh, prop, TINT, wheel, type Gadget } from "./tools.ts";
-import { U, far, fits, meets, run, teethOf, works, type Machine } from "./wheels.ts";
+import { U, far, fits, good, meets, run, teethOf, works, type Machine } from "./wheels.ts";
 
 const CASE: Record<Gadget, [string, string]> = {
   clock: ["#8fd0c0", "#5a9f90"],
@@ -17,6 +17,9 @@ const CASE: Record<Gadget, [string, string]> = {
   fan: ["#b8c8f0", "#7a8fc8"],
   coffee: ["#e89a7a", "#b05f40"],
   organ: ["#d0a8e0", "#9068a8"],
+  well: ["#c4d8a0", "#7f9a5a"],
+  bridge: ["#a8cfe0", "#5f8fb0"],
+  half: ["#a8cfe0", "#5f8fb0"],
 };
 /** The case with everything in it, from 0, 0. `turn`: how far every pin has turned. */
 export const machine = (
@@ -85,8 +88,37 @@ export const machine = (
     g.translate(m.pins[e].x, m.pins[e].y);
     g.scale(0.98, 0.98);
     prop(g, k ? also! : what, turn[e], time, !!speed?.[e]);
+    if (m.way) arrow(g, m.way[k], speed?.[e] ? (good(m, speed, k) ? "#7fe08a" : "#ff5a4e") : "#fff");
     g.restore();
   });
+};
+/** Which way the wheel under it has to turn. */
+const arrow = (g: G, way: number, c: string) => {
+  const r = 0.66,
+    a = -Math.PI / 2 - way * 1.15,
+    b = -Math.PI / 2 + way * 0.95,
+    tip = b + way * 0.42,
+    head = [
+      Math.cos(b) * (r - 0.2),
+      Math.sin(b) * (r - 0.2),
+      Math.cos(tip) * r,
+      Math.sin(tip) * r,
+      Math.cos(b) * (r + 0.2),
+      Math.sin(b) * (r + 0.2),
+    ];
+  g.lineCap = "round";
+  g.beginPath();
+  g.arc(0, 0, r, a, b, way < 0);
+  g.strokeStyle = C.ink;
+  g.lineWidth = 0.21;
+  g.stroke();
+  poly(g, head);
+  done(g, c, 0.1);
+  g.beginPath();
+  g.arc(0, 0, r, a, b, way < 0);
+  g.strokeStyle = c;
+  g.lineWidth = 0.11;
+  g.stroke();
 };
 /** All wheels as they stand when the crank stands at `start`. */
 export const settle = (m: Machine, teeth: number[], turn: number[], start: number) => {
@@ -201,7 +233,20 @@ export const makeEngine = (
     if (works(m, at)) {
       end = 0;
       on.done();
-    } else if (at.every((p) => p >= 0) && !m.spare) on.say("All wheels are in, but not everything turns yet.");
+      return;
+    }
+    if (m.way) {
+      const v = run(m, teethOf(m, at));
+      if (!v) return on.say("Stuck! These wheels want to turn both ways at once.");
+      if (m.ends.some((e, k) => v[e] && !good(m, v, k)))
+        return on.say(
+          m.ends.length > 1
+            ? "It runs, but not the way both arrows show."
+            : "It runs, but backwards. Look at the arrow.",
+        );
+      if (m.ends.every((_, k) => good(m, v, k))) return on.say("The right way! But no wheel may stay on the table.");
+    }
+    if (at.every((p) => p >= 0) && !m.spare) on.say("All wheels are in, but not everything turns yet.");
   };
   const put = (i: number, pin: number) => {
     if (pin >= 0) {
