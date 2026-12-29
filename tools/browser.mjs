@@ -371,6 +371,46 @@ const sendTry = async (page, check, look) => {
   await look("send-stuck");
 };
 
+/** Three tools: the card of a lost house waits a moment. Whoever goes back or skips the ad by then must not see it any more. */
+const oldCard = async (page, check) => {
+  await page.goto(`${origin}${SITE}three-tools/index.html`);
+  await page.waitForSelector("#skip:visible");
+  /* the clock of the game is turned by hand, so every moment is tried in no time */
+  const { ad, back } = await page.evaluate(() => {
+    const el = (id) => document.getElementById(id),
+      card = () => el("card").getClientRects().length > 0,
+      wait = (t) => {
+        for (; t > 0; t -= 0.1) house.tick(Math.min(t, 0.1));
+      },
+      ad = [],
+      back = [];
+    for (let t = 0.2; t < 11; t += 0.2) {
+      house.menu();
+      el("watch").click();
+      wait(t);
+      el("skip").click();
+      wait(4);
+      if (!el("st") || !card()) ad.push(t.toFixed(1));
+    }
+    /* the house with the wet cable: some first hand loses it at once */
+    const { R, houses } = house,
+      h = houses.find((h) => R.hands(h.plan, R.begin(h.plan)).some((x) => R.act(h.plan, R.begin(h.plan), x).lost)),
+      bad = R.hands(h.plan, R.begin(h.plan)).find((x) => R.act(h.plan, R.begin(h.plan), x).lost);
+    for (let t = 0; t < 1.25; t += 0.1) {
+      house.start(h.id);
+      house.doit(bad);
+      while (house.busy) house.tick(0.05);
+      wait(t);
+      el("back").click();
+      wait(4);
+      if (house.mode !== "play" || house.s.lost || card()) back.push(t.toFixed(1));
+    }
+    return { ad, back };
+  });
+  check(!ad.length, "another card than Your turn after skipping the ad at", ad.join(", "), "s");
+  check(!back.length, "the card of a lost house after Back,", back.join(", "), "s after losing");
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -382,6 +422,7 @@ for (const size of SIZES) {
     );
   }
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "send a try", size, false, sendTry, toWorker) });
+  if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (!only.length)
     for (const [name, data] of [
       ["start first", {}],

@@ -164,6 +164,7 @@ const start = (id: string) => {
   drag = null;
   finger = null;
   bits.clear();
+  pending = null;
   mode = "play";
   only("hud", "panel");
   $("name").textContent = home.name;
@@ -284,6 +285,8 @@ const stopFilm = () => {
 const back = () => {
   if (mode === "ahead") return stopFilm();
   if (!["play", "over"].includes(mode) || !past.length || u < 1) return;
+  /* the card of the lost house may still be on its way */
+  pending = null;
   const q = past.pop()!;
   a = s = q.s;
   butlerAt = q.butler;
@@ -543,6 +546,9 @@ const yourTurn = () => {
   save.seen = true;
   store();
   mode = "over";
+  /* skipped in the middle of a hand: the house of the ad is not lost, it is over */
+  pending = null;
+  u = 1;
   finger = null;
   only();
   card(
