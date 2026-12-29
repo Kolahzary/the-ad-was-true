@@ -13,7 +13,9 @@ export const AIR = 0,
   WATER = 9,
   FILL = 10,
   DOOR = 11,
-  FIND = 12;
+  FIND = 12,
+  /** A lantern somebody has left: it fills the lamp, once. */
+  LIGHT = 13;
 /** Which motor it takes, how long one cell lasts, what one load of it is worth. */
 export const KIND: { hard: number; hp: number; worth: number }[] = [
   { hard: 0, hp: 0, worth: 0 },
@@ -29,7 +31,10 @@ export const KIND: { hard: number; hp: number; worth: number }[] = [
   { hard: 0, hp: 0, worth: 0 },
   { hard: 0, hp: 0, worth: 0 },
   { hard: 1, hp: 3, worth: 0 },
+  { hard: 1, hp: 0.5, worth: 0 },
 ];
+/** The edge of the mine, where nothing is to be seen that could break. */
+const EDGE = 98;
 /** The things to buy, level 0 to 3. */
 export const BLADE = [5, 7, 9, 11],
   BED = [80, 150, 260, 420],
@@ -50,6 +55,8 @@ export interface Mine {
   price: Record<Part, number[]>;
   /** Seconds under the ground for the star. */
   par: number;
+  /** Slides along grey stone at any angle. In the first twelve mines the digger gets caught on it when it is pushed there. */
+  smooth?: boolean;
 }
 export interface State {
   cells: Uint8Array;
@@ -115,6 +122,8 @@ export type Event =
   | { kind: "dark" }
   | { kind: "home" }
   | { kind: "find" }
+  /** A lantern, and how full the lamp was before, 0 to 1. */
+  | { kind: "light"; had: number }
   | { kind: "done" }
   | { kind: "slide"; x: number; y: number };
 /** The cheapest thing on the bed. */
@@ -123,7 +132,11 @@ const cheapest = (s: State) => {
   for (let i = 1; i < KIND.length; i++) if (s.load[i] && (k < 0 || KIND[i].worth < KIND[k].worth)) k = i;
   return k;
 };
-const take = (s: State, what: number) => {
+const take = (m: Mine, s: State, what: number) => {
+  if (what === LIGHT) {
+    s.lamp = m.lamp;
+    return;
+  }
   if (what === FIND) {
     s.find = 1;
     return;
@@ -224,11 +237,18 @@ const move = (m: Mine, s: State, far: number, dt: number, out?: Event[]) => {
     my = Math.sin(s.a) * far;
   /* water: what is on the bed makes a way */
   const soft: number[] = [];
-  let wall = 0;
+  let wall = 0,
+    /* away from what is in the way */
+    nx = 0,
+    ny = 0;
   const look = (x: number, y: number) => {
     soft.length = 0;
-    wall = 0;
-    if (x < BODY || x > W - BODY || y < BODY || y > m.h - BODY) wall = STONE;
+    wall = nx = ny = 0;
+    if (x < BODY || x > W - BODY || y < BODY || y > m.h - BODY) {
+      wall = EDGE;
+      nx = x < BODY ? 1 : x > W - BODY ? -1 : 0;
+      ny = y < BODY ? 1 : y > m.h - BODY ? -1 : 0;
+    }
     touch(s, x, y, m.h, (i) => {
       const k = s.cells[i];
       if (k === AIR || k === FILL) return;
@@ -254,7 +274,11 @@ const move = (m: Mine, s: State, far: number, dt: number, out?: Event[]) => {
         /* the blade scrapes along it, only the body is stopped */
         const ex = (i % W) + 0.5 - x,
           ey = Math.floor(i / W) + 0.5 - y;
-        if (ex * ex + ey * ey < BODY * BODY) wall = k;
+        if (ex * ex + ey * ey < BODY * BODY) {
+          wall = k;
+          nx -= ex;
+          ny -= ey;
+        }
         return;
       }
       soft.push(i);
@@ -276,7 +300,8 @@ const move = (m: Mine, s: State, far: number, dt: number, out?: Event[]) => {
       }
       s.cells[i] = AIR;
       s.hurt[i] = 0;
-      take(s, k);
+      if (k === LIGHT) out?.push({ kind: "light", had: s.lamp / m.lamp });
+      take(m, s, k);
       out?.push({ kind: "break", x: i % W, y: Math.floor(i / W), what: k });
       if (k === FIND) out?.push({ kind: "find" });
     }
@@ -286,12 +311,23 @@ const move = (m: Mine, s: State, far: number, dt: number, out?: Event[]) => {
     s.x += mx;
     s.y += my;
   } else if (wall) {
-    const w = wall;
+    const w = wall,
+      n = Math.hypot(nx, ny),
+      into = n ? (mx * nx + my * ny) / n : 0;
+    let tx = 0,
+      ty = 0;
+    if (m.smooth && into < 0) {
+      tx = mx + ((0.04 - into) * nx) / n;
+      ty = my + ((0.04 - into) * ny) / n;
+    }
     /* along the wall */
-    if (Math.abs(mx) > 0.01 && free(s.x + mx, s.y)) s.x += mx;
+    if ((tx || ty) && Math.hypot(mx, my) + into > 0.01 && free(s.x + tx, s.y + ty)) {
+      s.x += tx;
+      s.y += ty;
+    } else if (Math.abs(mx) > 0.01 && free(s.x + mx, s.y)) s.x += mx;
     else if (Math.abs(my) > 0.01 && free(s.x, s.y + my)) s.y += my;
     else s.v *= 0.5;
-    if (w === CLAY || w === ROCK || w === WATER) out?.push({ kind: "hard", what: w });
+    if (w === CLAY || w === ROCK || w === STONE || w === WATER) out?.push({ kind: "hard", what: w });
   }
   if ((s.mode as string) === "done") out?.push({ kind: "done" });
 };

@@ -1,13 +1,36 @@
 // Simulated drivers go down every mine, each with another idea of what to buy first. All of them have to reach the door in time enough,
 // nobody may get stuck, and the rules hold: what breaks what, the lamp, the crusher, water and gravel. And the mines of a year.
+import { fork } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { drive } from "./src/bot.ts";
+import { follow, MINE } from "./plans.mjs";
 import { DAYS } from "./src/days.ts";
+import { DEEPER } from "./src/deeper.ts";
 import { dig } from "./src/ground.ts";
 import { PLANS } from "./src/mines.ts";
 import * as R from "./src/rules.ts";
 import { findOf, planOf, todayOf } from "./src/today.ts";
+import { CHAPTERS, TOLD } from "./src/words.ts";
 
+// node test.mjs   shares the mines out over at most 4 processes, or as many as SHARES says
+const [share, shares] = process.argv.slice(2).map(Number);
+if (!shares) {
+  const n = +process.env.SHARES || Math.max(1, Math.min(4, availableParallelism() >> 1)),
+    all = await Promise.all(
+      Array.from(
+        { length: n },
+        (_, i) =>
+          new Promise((done) => fork(import.meta.filename, [String(i), String(n)]).on("exit", (c) => done(c ?? 1))),
+      ),
+    );
+  if (all.some((c) => c)) process.exit(1);
+  console.log(
+    `12 mines, every one with three ways to spend the money and its find brought home; 12 more, each won by a plan and by somebody without one; ${DAYS.length} mines of the day`,
+  );
+  process.exit(0);
+}
+const mine = (i) => i % shares === share;
 let bad = 0;
 const ok = (yes, ...what) => {
   if (yes) return;
@@ -135,10 +158,46 @@ const lines = (n, k) => Array(n).fill(k);
   ok(z.cells.filter((c) => c === R.GRAVEL).length === n, "gravel is lost");
   ok(!z.cells.subarray(R.YARD * R.W, (R.YARD + 6) * R.W).includes(R.GRAVEL), "gravel hangs in the air");
 }
-/* ---------- the twelve mines ---------- */
-ok(PLANS.length === 12 && new Set(PLANS.map((p) => p.id)).size === 12, "twelve mines");
+{
+  /* a lantern: a full lamp, once, and it isn't a load. The page hears how full the lamp was before */
+  const m = small([...lines(8, R.AIR), ...lines(12, R.SOIL)]);
+  m.cells[(R.YARD + 12) * R.W + 18] = R.LIGHT;
+  const s = at(m, 16, { lamp: 9 }),
+    l = [];
+  go(m, s, 0, 1, 200, l);
+  const lit = l.filter((e) => e.kind === "light");
+  ok(lit.length === 1 && lit[0].had < 0.3 && lit[0].had > 0.1, "lantern", lit);
+  ok(s.lamp > 25 && !s.cells.includes(R.LIGHT) && !s.load[R.LIGHT], "the lantern fills the lamp", s.lamp);
+}
+{
+  /* along a wall of grey stone, pushed against it at a slant: only the mines from the thirteenth on let the digger slide */
+  const run = (smooth) => {
+    const m = small(lines(60, R.AIR), { smooth });
+    for (let y = R.YARD; y < m.h; y++) m.cells.fill(R.STONE, y * R.W, y * R.W + 10);
+    const s = at(m, 16, { x: 13 }),
+      l = [];
+    go(m, s, -1, 1, 200, l);
+    ok(
+      l.some((e) => e.kind === "hard" && e.what === R.STONE),
+      "grey stone says nothing",
+    );
+    return s.y;
+  };
+  ok(run(true) > 30, "caught on the stone", run(true));
+  /* the edge of the mine has nothing to say */
+  const m = small(lines(20, R.AIR)),
+    l = [];
+  go(m, at(m, 20), -1, 0, 300, l);
+  ok(!l.some((e) => e.kind === "hard"), "the edge talks");
+}
+/* ---------- the first twelve mines ---------- */
+ok(PLANS.length === 24 && new Set(PLANS.map((p) => p.id)).size === 24, "twenty-four mines");
+ok(CHAPTERS.flatMap((c) => c.ids).join() === PLANS.map((p) => p.id).join(), "chapters");
+ok(PLANS.every((p) => TOLD[p.id]) && new Set(PLANS.map((p) => TOLD[p.id].find)).size === 24, "a find of its own");
+ok(PLANS.slice(0, 12).every((p) => !p.smooth && !p.lights) && DEEPER.every((p) => p.smooth), "the old ones stay");
 const times = [];
-for (const p of PLANS) {
+for (const [i, p] of PLANS.slice(0, 12).entries()) {
+  if (!mine(i)) continue;
   const m = dig(p);
   ok(m.cells.filter((c) => c === R.FIND).length === 1, p.id, "one find");
   ok(
@@ -163,6 +222,41 @@ for (const p of PLANS) {
   /* it doesn't work without buying anything */
   if (p.id !== "a1") ok(!drive(dig(p), { order: [], care: 1.3 }, 120).done, p.id, "works without buying");
 }
+/* ---------- the twelve behind the big door ---------- */
+const planned = [];
+for (const [i, p] of DEEPER.entries()) {
+  if (!mine(i)) continue;
+  const m = dig(p);
+  ok(m.cells.filter((c) => c === R.FIND).length === 1, p.id, "one find");
+  ok(m.cells.filter((c) => c === R.LIGHT).length === (p.lights?.length ?? 0), p.id, "lanterns");
+  /* a plan that a person has made, steered well and badly */
+  for (const off of [0, 0.25]) {
+    const r = follow(m, MINE[p.id], off);
+    ok(r.done && r.s.time < p.par, p.id, "the plan, off by", off, r.s.time, "star", p.par, r.missing.join());
+    if (!off) planned.push(Math.round(r.s.time));
+  }
+  /* and somebody who has no plan, only an order for the shop */
+  const l = [
+    ["motor", "bed", "motor", "motor", "bed"],
+    ["bed", "motor", "motor", "bed", "motor"],
+  ].map((order) => drive(m, { order, care: 1.3, wise: true }, 260));
+  const best = Math.min(...l.map((r) => (r.done ? r.time : 999)), planned.at(-1));
+  ok(
+    l.some((r) => r.done),
+    p.id,
+    "nobody gets through without a plan",
+  );
+  ok(p.par > best * 1.3 && p.par < best * 2.8 + 15, p.id, "the time for the star", p.par, best);
+  ok(!drive(m, { order: [], care: 1.3, wise: true }, 120).done, p.id, "works without buying");
+}
+{
+  /* behind bars: the same time under the ground brings much more with a blade */
+  const m = dig(DEEPER.find((p) => p.id === "f1")),
+    first = "18,24 24,24 12,24 home ",
+    then = "12,38 hold-0.3,1,6 hold-0.3,-1,6 home",
+    [without, blade] = [first + then, first + "+blade " + then].map((w) => follow(m, w).s);
+  ok(blade.money + 180 > without.money * 1.4, "the blade doesn't pay", blade.money + 180, without.money);
+}
 /* ---------- the mines of the day ---------- */
 ok(DAYS.length >= 200 && new Set(DAYS.map((d) => d[0])).size === DAYS.length, "days", DAYS.length);
 for (let d = 20815; d < 20815 + 366; d++) {
@@ -172,12 +266,11 @@ for (let d = 20815; d < 20815 + 366; d++) {
   ok(findOf(d) >= 0 && findOf(d) < 12, "find of the day");
 }
 for (let i = 3; i < DAYS.length; i += 70) {
+  if (!mine((i - 3) / 70)) continue;
   const r = drive(dig(planOf(DAYS[i][0])), { order: ORDERS.blade, care: 1.3 }, 400);
   ok(r.done, "mine of the day", DAYS[i][0]);
 }
-console.log(
-  `12 mines, every one with three ways to spend the money and its find brought home; a good driver needs ${times.join(" ")} s; ${DAYS.length} mines of the day`,
-);
+console.log(`share ${share}: a good driver needs ${times.join(" ")} s, a plan ${planned.join(" ")} s`);
 if (bad) {
   console.log(bad, "problems");
   process.exit(1);

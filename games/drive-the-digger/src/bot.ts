@@ -10,6 +10,7 @@ import {
   FIND,
   HOME,
   KIND,
+  LIGHT,
   loaded,
   MOTOR,
   step,
@@ -25,8 +26,10 @@ import {
 const SIDE = [1, -1, 0, 0, 1, -1, 1, -1],
   OFF = [1, -1, W, -W, W + 1, W - 1, 1 - W, -W - 1],
   FAR = [1, 1, 1, 1, 1.42, 1.42, 1.42, 1.42];
+const HEAP_KEY = new Float64Array(99999),
+  HEAP_CELL = new Int32Array(99999);
 /** Seconds to every cell, from where the digger stands, for its middle. */
-const reach = (m: Mine, s: State, from: [number, number], money: boolean) => {
+export const reach = (m: Mine, s: State, from: [number, number]) => {
   const n = W * m.h,
     d = new Float64Array(n).fill(Infinity),
     prev = new Int32Array(n).fill(-1),
@@ -40,63 +43,50 @@ const reach = (m: Mine, s: State, from: [number, number], money: boolean) => {
   const block = KIND.map((k, i) =>
     i === WATER ? (cheap > 40 ? 0.02 : Infinity) : i === STONE || k.hard > hard ? Infinity : 0,
   );
-  for (let y = 0; y < m.h; y++)
-    for (let x = 0; x < W; x++) {
-      let c = 1 / speed;
-      if (x < 2 || x > W - 3 || y < 2) c = Infinity;
-      else
-        for (let yy = y - 2; yy <= Math.min(m.h - 1, y + 2) && c < 1e9; yy++)
-          for (let xx = x - 2; xx <= x + 2; xx++) {
-            if (Math.abs(xx - x) + Math.abs(yy - y) > 3) continue;
-            c += block[s.cells[yy * W + xx]];
-          }
-      if (c < 1e9) {
-        const k = s.cells[y * W + x];
-        if (k !== AIR && k !== FILL && k !== WATER) c += (KIND[k].hp / 10 / power) * 2 * half;
-      }
-      cost[y * W + x] = c;
-    }
+  cost.fill(1 / speed);
+  for (let i = 0; i < n; i++) {
+    const b = block[s.cells[i]];
+    if (!b) continue;
+    /* everywhere the body would touch it */
+    const x = i % W,
+      y = Math.floor(i / W);
+    for (let yy = Math.max(0, y - 2); yy <= Math.min(m.h - 1, y + 2); yy++)
+      for (let xx = Math.max(0, x - 2); xx <= Math.min(W - 1, x + 2); xx++)
+        if (Math.abs(xx - x) + Math.abs(yy - y) <= 3) cost[yy * W + xx] += b;
+  }
+  for (let i = 0; i < n; i++) {
+    const x = i % W,
+      k = s.cells[i];
+    if (x < 2 || x > W - 3 || i < 2 * W) cost[i] = Infinity;
+    else if (cost[i] < 1e9 && k !== AIR && k !== FILL && k !== WATER) cost[i] += (KIND[k].hp / 10 / power) * 2 * half;
+  }
   const start = Math.floor(from[1]) * W + Math.floor(from[0]),
     /* a heap: the seconds, and the cells that belong to them */
-    key: number[] = [0],
-    cell: number[] = [start];
+    key = HEAP_KEY,
+    cell = HEAP_CELL;
+  let size = 1;
+  key[0] = 0;
+  cell[0] = start;
   d[start] = 0;
-  const swap = (a: number, b: number) => {
-      const k = key[a],
-        c = cell[a];
-      key[a] = key[b];
-      cell[a] = cell[b];
-      key[b] = k;
-      cell[b] = c;
-    },
-    up = (i: number) => {
-      while (i) {
-        const p = (i - 1) >> 1;
-        if (key[p] <= key[i]) break;
-        swap(p, i);
-        i = p;
-      }
-    },
-    down = () => {
-      let i = 0;
-      for (;;) {
-        let q = 2 * i + 1;
-        if (q >= key.length) break;
-        if (q + 1 < key.length && key[q + 1] < key[q]) q++;
-        if (key[i] <= key[q]) break;
-        swap(q, i);
-        i = q;
-      }
-    };
-  while (key.length) {
+  while (size) {
     const t = key[0],
       i = cell[0],
-      k = key.pop()!,
-      c = cell.pop()!;
-    if (key.length) {
-      key[0] = k;
-      cell[0] = c;
-      down();
+      k = key[--size],
+      c = cell[size];
+    if (size) {
+      /* the last one goes in at the top and sinks */
+      let p = 0;
+      for (;;) {
+        let q = 2 * p + 1;
+        if (q >= size) break;
+        if (q + 1 < size && key[q + 1] < key[q]) q++;
+        if (k <= key[q]) break;
+        key[p] = key[q];
+        cell[p] = cell[q];
+        p = q;
+      }
+      key[p] = k;
+      cell[p] = c;
     }
     if (t > d[i]) continue;
     const x = i % W;
@@ -107,9 +97,17 @@ const reach = (m: Mine, s: State, from: [number, number], money: boolean) => {
       if (q < d[j]) {
         d[j] = q;
         prev[j] = i;
-        key.push(q);
-        cell.push(j);
-        up(key.length - 1);
+        /* a new one comes in at the bottom and climbs */
+        let e = size++;
+        while (e) {
+          const p = (e - 1) >> 1;
+          if (key[p] <= q) break;
+          key[e] = key[p];
+          cell[e] = cell[p];
+          e = p;
+        }
+        key[e] = q;
+        cell[e] = j;
       }
     }
   }
@@ -132,6 +130,8 @@ export interface Way {
   care: number;
   /** Also brings the find home. */
   find?: boolean;
+  /** Knows how far the blade reaches, and that a lantern fills the lamp. Without it: the driver that the first twelve mines were made with. */
+  wise?: boolean;
   /** Somebody else holds the wheel and the purse: the real page, for example. */
   on?: { s: State; go: (dx: number, dy: number) => void; buy: (p: Part) => boolean };
 }
@@ -145,7 +145,10 @@ export const drive = (m: Mine, w: Way, most = 900): Run => {
     care = w.care,
     way: number[] = [],
     plan = 0,
-    goal = "";
+    goal = "",
+    last = -1;
+  /* places where nothing more can be got */
+  const empty = new Set<number>();
   const path = (prev: Int32Array, to: number) => {
     const l: number[] = [];
     for (let i = to; i >= 0; i = prev[i]) l.push(i);
@@ -182,8 +185,8 @@ export const drive = (m: Mine, w: Way, most = 900): Run => {
     }
     if (plan-- <= 0) {
       plan = 45;
-      const a = reach(m, s, [s.x, s.y], true);
-      home = reach(m, s, HOME, true).d;
+      const a = reach(m, s, [s.x, s.y]);
+      home = reach(m, s, HOME).d;
       const here = Math.floor(s.y) * W + Math.floor(s.x),
         back = home[here];
       /* the door, when it can be reached with this lamp */
@@ -193,11 +196,29 @@ export const drive = (m: Mine, w: Way, most = 900): Run => {
         if (s.cells[(m.h - 3) * W + x] === DOOR && a.d[i] < (door < 0 ? Infinity : a.d[door])) door = i;
       }
       const left = s.lamp;
+      /* the best lantern: on the way to the door, or when the lamp is half empty */
+      let light = -1;
+      if (w.wise && s.mode === "down") {
+        const full = loaded(s) >= BED[s.have.bed] * 0.8;
+        for (let i = YARD * W; i < s.cells.length; i++) {
+          if (s.cells[i] !== LIGHT || !(a.d[i] * care + 0.3 < left) || a.d[i] > (light < 0 ? Infinity : a.d[light]))
+            continue;
+          const on = reach(m, s, [(i % W) + 0.5, Math.floor(i / W) + 0.5]).d;
+          if (
+            (door >= 0 && on[door] * care * 1.15 < m.lamp && (!w.find || s.find === 2)) ||
+            (!full && left < m.lamp * 0.6 && home[i] * care * 1.25 + 3 < m.lamp)
+          )
+            light = i;
+        }
+      }
       if (door >= 0 && a.d[door] * care * 1.15 < left && (!w.find || s.find === 2)) {
         goal = "door";
         way = path(a.prev, door);
         /* and through it */
         for (let k = 1; k < 4; k++) way.push(way[way.length - 1] + W);
+      } else if (light >= 0) {
+        goal = "light";
+        way = path(a.prev, light);
       } else if (s.mode === "down" && (back * care * 1.25 + 1.5 > left || loaded(s) >= BED[s.have.bed] * 0.97)) {
         goal = "home";
         const h = Math.floor(HOME[1]) * W + Math.floor(HOME[0]);
@@ -206,15 +227,19 @@ export const drive = (m: Mine, w: Way, most = 900): Run => {
         /* the place that gives the most for the time: what lies around it, by the way there and home */
         let best = -1,
           bv = -1;
-        const room = BED[s.have.bed] - loaded(s);
+        const room = BED[s.have.bed] - loaded(s),
+          wide = w.wise ? Math.ceil(BLADE[s.have.blade] / 2) - 1 : 3;
+        if (goal === "dig" && Math.hypot((last % W) + 0.5 - s.x, Math.floor(last / W) + 0.5 - s.y) < 1.2)
+          empty.add(last);
         for (let y = YARD + 1; y < m.h - 4; y += 2)
           for (let x = 2; x < W - 2; x += 2) {
             const i = y * W + x,
               t = a.d[i];
+            if (w.wise && empty.has(i)) continue;
             if (!(t < 1e9) || (t + home[i] * 1.25) * care + 1 > left) continue;
             let v = 0;
-            for (let yy = y - 3; yy <= y + 3; yy++)
-              for (let xx = x - 3; xx <= x + 3; xx++)
+            for (let yy = y - wide; yy <= y + wide; yy++)
+              for (let xx = x - wide; xx <= x + wide; xx++)
                 if (xx >= 0 && xx < W && yy < m.h) {
                   const k = s.cells[yy * W + xx];
                   if (KIND[k].hard <= MOTOR[s.have.motor]) v += KIND[k].worth;
@@ -232,6 +257,7 @@ export const drive = (m: Mine, w: Way, most = 900): Run => {
           way = path(a.prev, Math.floor(HOME[1]) * W + Math.floor(HOME[0]));
         } else {
           goal = "dig";
+          last = best;
           way = path(a.prev, best);
         }
       }

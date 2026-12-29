@@ -1,4 +1,5 @@
 // The mines. Every one asks another question.
+import { DEEPER } from "./deeper.ts";
 import type { Plan } from "./ground.ts";
 export const PLANS: Plan[] = [
   /* only soil and copper: dig, fill the bed, come home, buy */
@@ -367,4 +368,5 @@ export const PLANS: Plan[] = [
     find: [31, 150],
     par: 365,
   },
+  ...DEEPER,
 ];

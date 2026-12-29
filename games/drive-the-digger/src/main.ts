@@ -15,7 +15,8 @@ import { PLANS } from "./mines.ts";
 import * as R from "./rules.ts";
 import { play, wake } from "./sound.ts";
 import { findOf, todayOf } from "./today.ts";
-import { CHAPTERS, THE_END, TOLD } from "./words.ts";
+import { DEEPER } from "./deeper.ts";
+import { CHAPTERS, THE_END, THE_VERY_END, TOLD } from "./words.ts";
 
 type Mode = "menu" | "ad" | "turn" | "play" | "pause" | "over";
 interface Save {
@@ -41,6 +42,10 @@ let save: Save = { done: {}, finds: {}, best: {}, seen: false, today: { day: 0, 
   turning = 0,
   shake = 0,
   ended = 0,
+  /* how long grey stone has been in the way, and where */
+  caught = 0,
+  cx = 0,
+  cy = 0,
   full = false,
   low = false,
   sayT = 0,
@@ -140,6 +145,7 @@ const hud = () => {
     }
   $("me").style.top = `${(s.y / m.h) * 100}%`;
   show("it", s.find === 0);
+  for (const e of $("deep").querySelectorAll("b")) e.hidden = s.cells[Number(e.dataset.i)] !== R.LIGHT;
 };
 
 /* ---------- a mine ---------- */
@@ -150,11 +156,19 @@ const open = (p: Plan) => {
   ground = newGround(m, v.px);
   bits.clear();
   floats = [];
-  owed = busy = door = shake = ended = 0;
+  owed = busy = door = shake = ended = caught = 0;
   full = low = false;
   stick = null;
   const i = m.cells.indexOf(R.FIND);
   $("it").style.top = `${(Math.floor(i / R.W) / m.h) * 100}%`;
+  for (const e of $("deep").querySelectorAll("b")) e.remove();
+  m.cells.forEach((k, j) => {
+    if (k !== R.LIGHT) return;
+    const e = document.createElement("b");
+    e.dataset.i = String(j);
+    e.style.top = `${(Math.floor(j / R.W) / m.h) * 100}%`;
+    $("deep").prepend(e);
+  });
   look(1);
 };
 const start = (id: string) => {
@@ -218,6 +232,15 @@ const happened = (l: R.Event[]) => {
           if (mode === "play" && sayT < 1) say("Nothing on the bed that makes a way. Dig some soil first.", 2.5);
           break;
         }
+        if (e.what === R.STONE) {
+          /* one slides along it all the time: only who really stands still is told */
+          if (Math.hypot(s.x - cx, s.y - cy) > 0.7) {
+            [cx, cy] = [s.x, s.y];
+            caught = 0;
+          }
+          caught += 1 / 60;
+          if (caught < 0.8 || mode !== "play") break;
+        }
         shake = 0.12;
         play("hard", 170);
         if (mode === "play" && !still)
@@ -233,9 +256,21 @@ const happened = (l: R.Event[]) => {
           );
         if (mode === "play" && sayT < 1)
           say(
-            e.what === R.CLAY ? "Purple clay: the second motor breaks it." : "Blue rock: it takes the third motor.",
+            e.what === R.CLAY
+              ? "Purple clay: the second motor breaks it."
+              : e.what === R.ROCK
+                ? "Blue rock: it takes the third motor."
+                : "Grey stone: nothing breaks it. Go around it.",
             2.5,
           );
+        break;
+      case "light":
+        low = false;
+        play("light", 200);
+        bits.burst(s.x * u, s.y * u, 20, ["#fff3b0", "#ffd94d", "#fff"], 150, 120, u * 0.3, 0.8, 1);
+        if (mode !== "play") break;
+        if (e.had > 0.7) say("The lamp was still nearly full. That lantern would have been worth more later.", 4);
+        else float(s.x, s.y - 3, "Full lamp!", "#fff3b0");
         break;
       case "find": {
         const home = s.find === 2;
@@ -291,10 +326,12 @@ const won = () => {
     if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
     more = `<p>${save.today.row > 1 ? `<b>${save.today.row} days in a row.</b> ` : ""}A new mine is waiting tomorrow.</p>`;
   } else {
-    const all = PLANS.every((p) => save.done[p.id]);
+    const first = PLANS.length - DEEPER.length,
+      done = (n: number) => PLANS.slice(0, n).every((p) => save.done[p.id]),
+      was = [done(first), done(PLANS.length)];
     save.done[plan.id] = Math.max(save.done[plan.id] || 0, quick ? 2 : 1);
     save.best[plan.id] = Math.min(save.best[plan.id] || t, t);
-    more = `<p>${TOLD[plan.id].behind}</p>${!all && PLANS.every((p) => save.done[p.id]) ? `<p><b>${THE_END}</b></p>` : ""}`;
+    more = `<p>${TOLD[plan.id].behind}</p>${!was[1] && done(PLANS.length) ? `<p><b>${THE_VERY_END}</b></p>` : !was[0] && done(first) ? `<p><b>${THE_END}</b> And behind the big door it goes on.</p>` : ""}`;
   }
   store();
   const i = PLANS.indexOf(plan),
@@ -374,6 +411,8 @@ const menu = () => {
       PLANS[0],
     q = dayNow();
   $("total").innerHTML = `<b>${n}</b> of ${PLANS.length * 3} stars`;
+  if (PLANS.every((p) => DEEPER.includes(p) !== !!save.done[p.id]))
+    $("total").insertAdjacentHTML("beforeend", "<br />Behind the big door: twelve new mines!");
   $("go").textContent = Object.keys(save.done).length ? `Play mine ${PLANS.indexOf(to) + 1}` : "Play";
   $("go").onclick = () => start(to.id);
   $("day").textContent =
@@ -566,6 +605,8 @@ const tick = (dt: number, seen = true) => {
       sold = 0;
     }
     if (mode === "play") hud();
+    /* the heart of the hill, for whoever stops to listen */
+    if (mode === "play" && plan.id === "h3" && s.mode === "down" && s.v < 0.5) play("tick", 800);
     if (mode === "ad" && adT > 18.5) yourTurn();
     if (ended) {
       ended -= dt;

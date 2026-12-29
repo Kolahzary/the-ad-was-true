@@ -14,6 +14,7 @@ import {
   GOLD,
   GRAVEL,
   HOME,
+  LIGHT,
   loaded,
   ROCK,
   SOIL,
@@ -168,7 +169,7 @@ const paint = (q: Ground, s: State, cx: number, cy: number, ch: Chunk) => {
         }
         continue;
       }
-      const base = k === COPPER || k === GOLD || k === GEM || k === FIND ? SOIL : k,
+      const base = k === COPPER || k === GOLD || k === GEM || k === FIND || k === LIGHT ? SOIL : k,
         [top, side] = LOOK[base];
       g.fillStyle = tone(top, Math.floor(h * 5) - 2);
       g.fillRect(X, Y, p, p);
@@ -227,7 +228,21 @@ export const FINDS = [
   "star",
   "robot",
 ] as const;
-export type FindKind = (typeof FINDS)[number];
+/** And behind the big door, not among the finds of the day. */
+export type FindKind =
+  | (typeof FINDS)[number]
+  | "helmet"
+  | "umbrella"
+  | "candle"
+  | "cage"
+  | "bell"
+  | "thimble"
+  | "snail"
+  | "onion"
+  | "wool"
+  | "duck"
+  | "shield"
+  | "heart";
 /** About 40 wide, the middle at 0, 0. */
 export const findArt = (g: G, k: FindKind) => {
   switch (k) {
@@ -319,7 +334,103 @@ export const findArt = (g: G, k: FindKind) => {
       for (const x of [-6, 6]) (oval(g, x, 0, 3.4), done(g, "#4fe0c8", 2));
       line(g, [-6, 9, 6, 9], C.ink, 2.6);
       break;
+    case "helmet":
+      curve(g, "M-17 6C-17 -18 17 -18 17 6Z", 0, 0, "#ffc928", 3);
+      box(g, -20, 5, 40, 7, 3);
+      done(g, "#e0a02a", 2.8);
+      oval(g, 0, -6, 6);
+      done(g, "#fff3b0", 2.6);
+      break;
+    case "umbrella":
+      line(g, [0, -10, 0, 14], C.ink, 3.4);
+      curve(g, "M0 13C0 20 9 20 9 13", 0, 0, null, 3.4);
+      curve(g, "M-20 1C-18 -22 18 -22 20 1C15 -4 11 -4 7 1C3 -4 -3 -4 -7 1C-11 -4 -15 -4 -20 1Z", 0, 0, "#e5383f", 3);
+      break;
+    case "candle":
+      box(g, -6, -6, 12, 19, 2);
+      done(g, "#fff6e0", 2.8);
+      curve(g, "M0 -20C6 -13 5 -8 0 -8C-5 -8 -6 -13 0 -20Z", 0, 0, "#ff8a2b", 2.4);
+      box(g, -14, 12, 28, 6, 3);
+      done(g, "#59b7ee", 2.8);
+      break;
+    case "cage":
+      curve(g, "M-14 15V-3C-14 -20 14 -20 14 -3V15Z", 0, 0, "#fff3d6", 3);
+      for (const x of [-7, 0, 7]) line(g, [x, -13, x, 14], "#c9781f", 2.4);
+      box(g, -17, 12, 34, 6, 2);
+      done(g, "#c9781f", 2.8);
+      oval(g, 0, -18, 3);
+      done(g, "#ffc928", 2.2);
+      break;
+    case "bell":
+      oval(g, 0, 14, 4.5);
+      done(g, "#8a5a36", 2.4);
+      curve(g, "M-18 12C-11 7 -13 -16 0 -16C13 -16 11 7 18 12Z", 0, 0, "#ffc928", 3);
+      oval(g, 0, -17, 3);
+      done(g, "#ffc928", 2.4);
+      break;
+    case "thimble":
+      curve(g, "M-14 15L-9 -11C-7 -18 7 -18 9 -11L14 15Z", 0, 0, "#c3cddb", 3);
+      for (const [x, y] of [
+        [-4, -8],
+        [4, -8],
+        [-6, 0],
+        [1, 0],
+        [7, 0],
+      ])
+        (oval(g, x, y, 1.6), done(g, "#6a7890", 0));
+      line(g, [-12, 8, 12, 8], C.ink, 2.4);
+      break;
+    case "snail":
+      curve(g, "M-19 14C-18 7 -8 9 8 9C12 9 12 -2 15 -4C21 -4 20 14 13 15H-16Z", 0, 0, "#f5c08a", 3);
+      line(g, [14, -4, 12, -13], C.ink, 2.4);
+      line(g, [18, -4, 20, -12], C.ink, 2.4);
+      oval(g, -3, -1, 12);
+      done(g, "#a8577e", 3);
+      curve(g, "M4 -1C4 -8 -9 -8 -9 0C-9 6 1 6 0 0", 0, 0, null, 2.6);
+      break;
+    case "onion":
+      curve(g, "M0 -19C2 -10 17 -8 17 4C17 13 8 17 0 17C-8 17 -17 13 -17 4C-17 -8 -2 -10 0 -19Z", 0, 0, "#d8894a", 3);
+      curve(g, "M-2 -8C-10 -2 -10 10 -3 15", 0, 0, null, 2);
+      curve(g, "M2 -8C10 -2 10 10 3 15", 0, 0, null, 2);
+      break;
+    case "wool":
+      oval(g, 0, 0, 15);
+      done(g, "#e5688f", 3);
+      curve(g, "M-13 -5C-4 -9 6 -6 13 4", 0, 0, null, 2);
+      curve(g, "M-14 3C-6 -3 4 1 8 12", 0, 0, null, 2);
+      curve(g, "M-4 -14C2 -8 10 -8 14 -3", 0, 0, null, 2);
+      curve(g, "M9 12C14 18 18 12 21 17", 0, 0, null, 2.6);
+      break;
+    case "duck":
+      curve(g, "M-19 -1C-14 3 -8 1 -4 0C-7 -16 14 -18 13 -4C19 4 14 15 0 15C-13 15 -19 8 -19 -1Z", 0, 0, "#ffd94d", 3);
+      curve(g, "M12 -8L21 -5L12 -2Z", 0, 0, "#ff8a2b", 2.4);
+      oval(g, 6, -8, 1.8);
+      done(g, C.ink, 0);
+      break;
+    case "shield":
+      curve(g, "M-15 -15C-6 -12 6 -12 15 -15C17 2 12 13 0 19C-12 13 -17 2 -15 -15Z", 0, 0, "#59b7ee", 3);
+      curve(g, "M-4 -12H4V-2H12V5H4V14L0 16L-4 14V5H-13V-2H-4Z", 0, 0, "#fff3d6", 0);
+      break;
+    case "heart":
+      curve(g, "M0 18C-22 4 -21 -15 -9 -15C-3 -15 0 -11 0 -8C0 -11 3 -15 9 -15C21 -15 22 4 0 18Z", 0, 0, "#e5383f", 3);
+      oval(g, 0, 0, 5);
+      done(g, "#ffc928", 2.4);
+      line(g, [0, -2, 0, 2], C.ink, 2);
+      break;
   }
+};
+/** A lantern, about 40 high, the middle at 0, 0. */
+const lantern = (g: G, time: number) => {
+  oval(g, 0, 2, 27 + Math.sin(time * 5) * 2);
+  done(g, "rgba(255,226,122,.35)", 0);
+  curve(g, "M-9 -13C-9 -25 9 -25 9 -13", 0, 0, null, 3);
+  box(g, -11, -15, 22, 6, 2);
+  done(g, "#c9781f", 2.6);
+  box(g, -9, -9, 18, 20, 3);
+  done(g, "#fff3b0", 2.6);
+  curve(g, "M0 -6C6 1 5 8 0 8C-5 8 -6 1 0 -6Z", 0, 0, "#ff8a2b", 0);
+  box(g, -12, 11, 24, 6, 2);
+  done(g, "#c9781f", 2.6);
 };
 /** The digger, looking to the right, 1 is one cell. */
 export const digger = (g: G, s: State, time: number, turning: number, wobble: number) => {
@@ -518,6 +629,10 @@ export const scene = (g: G, q: Ground, z: Shown, v: View) => {
     const i = s.cells.indexOf(FIND);
     if (i >= 0) at((i % W) + 0.5, Math.floor(i / W) + 0.5, () => findArt(g, z.find), u * 0.09);
   }
+  const lights: [number, number][] = [];
+  for (let i = Math.max(YARD, Math.floor(v.y - 12)) * W; i < Math.min(m.h, v.y + (v.h * v.dpr) / p + 12) * W; i++)
+    if (s.cells[i] === LIGHT) lights.push([(i % W) + 0.5, Math.floor(i / W) + 0.5]);
+  for (const [x, y] of lights) at(x, y, () => lantern(g, z.time + x), u * 0.09);
   at(s.x, s.y, () => {
     g.rotate(s.a);
     digger(g, s, z.time, z.turning, Math.min(1, s.v / 8));
@@ -559,12 +674,14 @@ export const scene = (g: G, q: Ground, z: Shown, v: View) => {
     d.fillStyle = o;
     d.fillRect(0, 0, w, h);
   }
-  const [ax, ay] = toScreen(v, dx, m.h - 1),
-    o = d.createRadialGradient(ax / k, ay / k, 0, ax / k, ay / k, (11 * u) / k);
-  o.addColorStop(0, "rgba(0,0,0,.8)");
-  o.addColorStop(1, "rgba(0,0,0,0)");
-  d.fillStyle = o;
-  d.fillRect(0, 0, w, h);
+  for (const [x, y] of [[dx, m.h - 1], ...lights]) {
+    const [ax, ay] = toScreen(v, x, y),
+      o = d.createRadialGradient(ax / k, ay / k, 0, ax / k, ay / k, (11 * u) / k);
+    o.addColorStop(0, "rgba(0,0,0,.8)");
+    o.addColorStop(1, "rgba(0,0,0,0)");
+    d.fillStyle = o;
+    d.fillRect(0, 0, w, h);
+  }
   g.imageSmoothingEnabled = true;
   g.drawImage(dark, 0, 0, w * k, h * k);
   /* what is worth something blinks in the dark */

@@ -8,6 +8,7 @@ import {
   GEM,
   GOLD,
   GRAVEL,
+  LIGHT,
   ROCK,
   SOIL,
   STONE,
@@ -49,6 +50,9 @@ export interface Plan {
   bits?: [string, number, number, number, number][];
   door: number;
   find: [number, number];
+  /** Lanterns, each in a little soil. */
+  lights?: [number, number][];
+  smooth?: boolean;
   price?: Partial<Mine["price"]>;
   par: number;
 }
@@ -112,7 +116,20 @@ export const dig = (p: Plan): Mine => {
     for (let x = -1; x <= 1; x++)
       if (cells[(p.find[1] + y) * W + p.find[0] + x] !== undefined) set(p.find[0] + x, p.find[1] + y, SOIL);
   set(p.find[0], p.find[1], FIND);
+  for (const [lx, ly] of p.lights ?? []) {
+    for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) set(lx + x, ly + y, SOIL);
+    set(lx, ly, LIGHT);
+  }
   for (let x = 0; x < W; x++) for (let y = p.h - 3; y < p.h; y++) set(x, y, STONE);
   for (let x = -4; x <= 4; x++) for (let y = p.h - 3; y < p.h; y++) set(p.door + x, y, DOOR);
-  return { id: p.id, name: p.name, h: p.h, lamp: p.lamp, cells, price: { ...PRICE, ...p.price }, par: p.par };
+  return {
+    id: p.id,
+    name: p.name,
+    h: p.h,
+    lamp: p.lamp,
+    cells,
+    price: { ...PRICE, ...p.price },
+    par: p.par,
+    smooth: p.smooth,
+  };
 };

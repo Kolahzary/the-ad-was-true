@@ -60,6 +60,8 @@ const SOUND = {
   dark: () => run([60, 57, 52, 45], 0.14, 0.3, 0.1, "triangle"),
   find: () => run([72, 76, 79, 84], 0.09, 0.26, 0.1, "triangle"),
   won: () => run([55, 62, 67, 71, 74, 79, 83], 0.08, 0.32, 0.1, "square"),
+  light: () => run([72, 79, 84, 88], 0.05, 0.22, 0.08, "triangle"),
+  tick: () => tone(1500, 0.03, "square", 0.05, 900),
   full: () => run([74, 69], 0.07, 0.1, 0.06, "triangle"),
 };
 export type Sound = keyof typeof SOUND;
