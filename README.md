@@ -318,8 +318,8 @@ Bugs and ideas for later are in the issues.
   8 points, not by somebody who cuts without looking, and hardly ever by chance. Whoever believes the obvious (copies the photo, cuts
   what is in the way today, forgets the rain, thinks that a wig grows) loses, and every loss says why.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
-  levels: good ones must win more often than poor ones, and no level may be a wall. `node test.mjs table` in its folder
-  prints who wins how often, with which gun.
+  levels: good ones must win more often than poor ones, and no level may be a wall. On twelve levels up to 60 a finger that never
+  looks must lose at least two of three. `node test.mjs table` in its folder prints who wins how often, with which gun.
 - **Picnic Panic:** checks the rules and the saved picnic, and lets simulated players (`bot.js`) play all eight waves: a good one
   must get through every wave, a casual one nearly always, one who taps anywhere much less, and one who only watches never. `node test.mjs table` in its folder
   prints how far each kind of player gets. On the seven other tables (`players.js`) whoever looks at the trail wins, one ketchup and a

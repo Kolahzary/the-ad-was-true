@@ -21,6 +21,9 @@ const TUNE = {
   warm: 2.6,
   cool: 2,
   late: 0.7,
+  far: 1.45,
+  ray: 2,
+  bang: 0.6,
 };
 /* G.w is how good the gun is, 0 to 4, and WEAPON what the levels expect from it. From 3 on the player has picked a kind
    (G.kind, 3 minigun or 4 laser), and 4 is the same kind with a star.
@@ -80,8 +83,18 @@ const P = (id) => G.perks[id] || 0;
 /* the starting squad grows with the level, perk or not */
 const startN = (lv) => 6 + Math.min(24, Math.round((lv - 1) * 1.6));
 const startW = (lv) => Math.min(2, ((lv - 1) / 4) | 0);
-/* levels that turned out much harder than their neighbours */
+/* levels that turned out much harder or easier than their neighbours. 11 to 60 are measured: a good player should win and a
+   finger that never moves should not. Each line is ten levels.
+   After 60 nothing is measured, and a level that is too easy is better than one nobody gets through */
 const EASE = { 1: 0.6, 5: 0.95, 6: 0.85, 7: 0.75, 8: 0.85, 9: 0.72, 10: 0.95 };
+// prettier-ignore
+[
+  0.85, 0.74, 1, 0.7, 1, 1.4, 0.78, 2, 1.7, 2.8,
+  0.7, 1.08, 0.77, 1, 1.15, 4.5, 1, 3.8, 1.4, 2.8,
+  1.22, 1.3, 1.08, 1.28, 2.3, 1.4, 1, 0.85, 1, 0.78,
+  1.36, 1.2, 1.7, 1.7, 2.8, 1.12, 0.85, 1.12, 2.8, 1.2,
+  1.7, 1, 1, 0.84, 1.26, 1.2, 1.2, 0.85, 0.92, 1.6,
+].forEach((v, i) => (EASE[i + 11] = v));
 const lvSeed = (lv) => lv * 7919 + 13;
 /* Build a level around "par": the squad a sensible player would have at each point. */
 const makeLevel = (lv) => {
@@ -95,7 +108,7 @@ const makeLevel = (lv) => {
   }
   const par = { p: startN(lv) + Math.min(10, (lv - 1) * 0.8), w: startW(lv) },
     md = 1 + 0.13 * (lv - 1),
-    hard = (0.7 + TUNE.step * Math.min(lv, 10) + 0.1 * Math.max(0, lv - 10)) * (EASE[lv] || 1),
+    hard = (lv > 10 ? TUNE.far : 0.7 + TUNE.step * lv) * (EASE[lv] || (lv > 60 ? 0.7 : 1)),
     rows = [];
   const pd = () => par.p * DPS * WEAPON[par.w] * md;
   const horde = (total, power, x0, x1, kind = 0) => {
@@ -105,7 +118,7 @@ const makeLevel = (lv) => {
   let y = 30,
     bad = 0;
   [...plan].forEach((c, i) => {
-    const row = { y, c, items: [] },
+    const row = { y, c, items: [], men: par.p, fire: pd() },
       side = R() < 0.5 ? -1 : 1,
       add = (o) => row.items.push(o),
       lane = (s) => (s < 0 ? [-RW + 0.35, -0.35] : [0.35, RW - 0.35]);
@@ -306,6 +319,16 @@ const spawnHorde = (h, y) => {
     });
   }
 };
+/* Up to level 10 a level is what it is. After that perks and gates multiply each other, and nothing planned is a match for
+   it, so from there a crowd, and a gate that wants to be shot, is as tough for the squad as it was planned to be for the
+   expected one. Never weaker than planned. Laser and grenades hit many at once, and that counts too. */
+const fire = () => G.n * DPS * power(0.6) * (1 + 0.25 * P("sharp")),
+  asMuch = (have, plan) => (G.lv > 10 ? Math.max(1, have / plan) : 1),
+  grown = (h, row) => ({
+    ...h,
+    hp: h.hp * asMuch(fire() * (gunNow() == 4 ? TUNE.ray : 1) * (1 + TUNE.bang * P("nade")), row.fire),
+    pow: Math.round((h.pow * asMuch(G.n, row.men)) / (G.lv > 10 ? 1 - 0.2 * P("medic") : 1)),
+  });
 /* a missed gun is not lost for good: a smaller crate with one stands behind the next row, sized to the squad that has to open it */
 const again = () => {
   const hp = Math.ceil(
@@ -339,10 +362,11 @@ const step = (dt) => {
     const row = G.rows.shift(),
       y = row.y - G.d;
     for (const it of row.items) {
-      if (it.k == "horde") spawnHorde(it, y);
+      if (it.k == "horde") spawnHorde(grown(it, row), y);
       else {
         const e = { ...it, y: y + (it.dy || 0), id: ++G.uid, x: it.x || 0, acc: 0 };
         if (e.k == "crate") e.max = e.hp;
+        if (e.shoot) e.cost *= asMuch(fire(), row.fire);
         G.ents.push(e);
         fx("spawn", e);
       }

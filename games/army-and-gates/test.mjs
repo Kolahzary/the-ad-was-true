@@ -6,6 +6,11 @@ import * as rules from "./src/rules.js";
 process.chdir(import.meta.dirname);
 const PLAYERS = ["poor", "casual", "good"],
   LEVELS = 14,
+  /* far out, where the levels go on for ever */
+  FAR = [15, 18, 22, 26, 28, 33, 36, 40, 45, 50, 55, 60],
+  /* past the measured ones: these three were walls once */
+  BEYOND = [62, 65, 72],
+  STILL = { left: () => -2.7, middle: () => 0, right: () => 2.7, "left and right": (t) => 2.5 * Math.sin(t * 0.8) },
   [what, count = "40", only] = process.argv.slice(2);
 
 /* the players in bot.js expect to be in the page, next to the game */
@@ -26,21 +31,38 @@ Object.assign(globalThis, { window: globalThis, army });
 await import("./bot.js");
 
 /* every level with the perks a player would have by then: the same players every time */
-const rate = (lv, kind, n) => {
-  let q,
-    wins = 0;
-  const guns = {},
-    rnd = () => (q = (q * 48271) % 2147483647) / 2147483647;
+const player = (lv, i) => {
+  let q = lv * 100003 + i * 7 + 13;
+  const rnd = () => (q = (q * 48271) % 2147483647) / 2147483647,
+    perks = {};
+  for (let k = 0; k < 5; k++) rnd();
+  for (let j = 1; j < lv; j++) {
+    const open = army.PERKS.filter((p) => (perks[p.id] || 0) < p.max),
+      p = open[(rnd() * open.length) | 0];
+    if (p) perks[p.id] = (perks[p.id] || 0) + 1;
+  }
+  return { perks, luck: ((rnd() * 1e9) | 0) + 1 };
+};
+/* a finger that looks at nothing */
+const blind = (lv, x, n) => {
+  let wins = 0;
   for (let i = 0; i < n; i++) {
-    q = lv * 100003 + i * 7 + 13;
-    for (let k = 0; k < 5; k++) rnd();
-    const perks = {};
-    for (let j = 1; j < lv; j++) {
-      const open = army.PERKS.filter((p) => (perks[p.id] || 0) < p.max),
-        p = open[(rnd() * open.length) | 0];
-      if (p) perks[p.id] = (perks[p.id] || 0) + 1;
+    army.newRun(lv, player(lv, i).perks);
+    const G = army.G;
+    for (let k = 0; k < 60 * 200 && !G.over; k++) {
+      if (k % 6 === 0) G.tx = x(G.t) + Math.sin(i * 37 + k) * 0.1;
+      army.step(1 / 60);
     }
-    const r = BOT(kind, lv, perks, ((rnd() * 1e9) | 0) + 1),
+    if (G.over === "win") wins++;
+  }
+  return wins / n;
+};
+const rate = (lv, kind, n) => {
+  let wins = 0;
+  const guns = {};
+  for (let i = 0; i < n; i++) {
+    const { perks, luck } = player(lv, i),
+      r = BOT(kind, lv, perks, luck),
       g = (guns[r.w + 1 + (r.kind ? ["m", "l"][r.kind - 3] : "")] ??= [0, 0]);
     g[1]++;
     if (r.over === "win") {
@@ -51,27 +73,33 @@ const rate = (lv, kind, n) => {
   return { share: wins / n, guns };
 };
 if (only) {
-  process.send([+only, PLAYERS.map((k) => rate(+only, k, +count))]);
+  process.send([
+    +only,
+    PLAYERS.map((k) => rate(+only, k, +count)),
+    FAR.includes(+only) ? Object.values(STILL).map((x) => blind(+only, x, +count)) : null,
+  ]);
   process.disconnect();
 } else {
   const levels = Array.from({ length: LEVELS }, (_, i) => i + 1),
     rows = {},
-    left = [...levels].reverse(),
-    n = what === "table" ? count : "40";
+    still = {},
+    left = [...BEYOND, ...FAR, ...levels].reverse(),
+    n = (lv) => (what === "table" ? count : lv > LEVELS ? "16" : "40");
   await Promise.all(
     Array.from({ length: 4 }, async () => {
       for (let lv; (lv = left.shift());)
         await new Promise((done, fail) =>
-          fork("test.mjs", ["one", n, String(lv)])
-            .on("message", ([l, r]) => {
+          fork("test.mjs", ["one", n(lv), String(lv)])
+            .on("message", ([l, r, blind]) => {
               rows[l] = r;
+              still[l] = blind;
             })
             .on("exit", (c) => (c ? fail(new Error(`level ${lv} crashed`)) : done())),
         );
     }),
   );
   if (what === "table")
-    for (const lv of levels)
+    for (const lv of [...levels, ...FAR])
       console.log(
         String(lv).padStart(2),
         PLAYERS.map(
@@ -80,6 +108,9 @@ if (only) {
               .map(([g, [a, b]]) => `${g}: ${a}/${b}`)
               .join(", ")}`,
         ).join("  |  "),
+        still[lv]
+          ? ` |  never looks: ${Object.keys(STILL).map((k, i) => `${k} ${Math.round(still[lv][i] * 100)}%`)}`
+          : "",
       );
   else {
     let bad = 0;
@@ -210,6 +241,22 @@ if (only) {
       armed.every((a) => a > 0.75),
       `who ends with the minigun wins ${Math.round(armed[0] * 100)}%, with the laser ${Math.round(armed[1] * 100)}%`,
     );
+    for (const lv of FAR) {
+      const [poor, , good] = rows[lv].map((r) => r.share),
+        most = Math.max(...still[lv]),
+        pc = (v) => Math.round(v * 100) + "%";
+      check(
+        most <= 1 / 3 && good >= 0.75,
+        `level ${lv}: a good player wins ${pc(good)}, a poor one ${pc(poor)}, a finger that looks at nothing at most ${pc(most)}`,
+      );
+    }
+    for (const lv of BEYOND)
+      check(
+        rows[lv][2].share >= 0.75,
+        `level ${lv} is no wall: a good player wins ${Math.round(rows[lv][2].share * 100)}%`,
+      );
+    const far = [0, 2].map((i) => FAR.reduce((s, lv) => s + rows[lv][i].share, 0) / FAR.length);
+    check(far[0] < far[1] - 0.15, `far out a poor player wins ${far[0].toFixed(2)}, a good one ${far[1].toFixed(2)}`);
     console.log("army-and-gates:", bad ? "FAILED" : "the guns and levels are right");
     process.exitCode = bad ? 1 : 0;
   }
