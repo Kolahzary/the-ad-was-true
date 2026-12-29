@@ -234,9 +234,8 @@ const tap = (id: string) => {
     float("Wet paint", H.X(shut.x), H.Y(shut.floor) - 50, "#fff", 16);
     return;
   }
-  const same = S.plan.filter((q) => q === id).length;
-  /* once more on the same room: no, not there. Towels and the like can be taken twice. */
-  if (same && (id.startsWith("room") || id === "dirty" || id === "fuse" || id === "desk" || same > 1)) {
+  /* once more on the same room: no, not there. Towels and the like can be taken twice, with the tray three times. */
+  if (R.enough(S, id)) {
     S.plan = S.plan.filter((q, i) => q !== id || (i === 0 && S.porter.busy > 0));
     play("put");
     return;

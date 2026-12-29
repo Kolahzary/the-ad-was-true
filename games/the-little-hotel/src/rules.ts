@@ -320,6 +320,11 @@ export const go = (s: State, id: string, later = false) => {
   if (s.there === id && s.plan[0] === id) s.there = "";
   return true;
 };
+/** Told so often to go there: does one more tap mean "no, not there"? As many towels as hands, but a room only once. */
+export const enough = (s: State, id: string) => {
+  const n = s.plan.filter((q) => q === id).length;
+  return n >= (["sheets", "towel", "tea", "milk"].includes(id) ? room4(s) : id === "mop" ? 2 : 1);
+};
 /* ---------- rooms ---------- */
 /** Whom one hears in room n: next door, above and below. */
 export const neighbours = (s: State, n: number) =>
@@ -415,6 +420,11 @@ const back = (s: State, at: "tea" | "milk", id: string) => {
   s.events.push({ is: "put", item: at, spot: id });
   return busy(s, 0.28, "take");
 };
+/** Does the guest of this room want it? */
+const wanted = (s: State, id: string, item: Item) => {
+  const g = id.startsWith("room") ? s.guests[s.rooms[+id.slice(4)]?.guest] : null;
+  return !!g?.wishes.some((w) => WEARS[w.need] === item);
+};
 /** One thing at a time. False: there is nothing (more) to do here. */
 const act = (s: State, id: string, first: boolean): boolean => {
   const h = s.porter.hold,
@@ -467,8 +477,10 @@ const act = (s: State, id: string, first: boolean): boolean => {
       s.events.push({ is: "cook", spot: id });
       return busy(s, 0.35, "cook");
     }
-    /* whoever has nothing else to do waits for it */
-    return p.left !== null && !s.dark && s.plan.length < 2 && room ? busy(s, 0.1, "wait") : false;
+    /* whoever has nothing else to do waits for it, and whoever goes to a room next where they want it */
+    return p.left !== null && !s.dark && room && (s.plan.length < 2 || (!h.includes(at) && wanted(s, s.plan[1], at)))
+      ? busy(s, 0.1, "wait")
+      : false;
   }
   if (id === "fuse") {
     if (!s.dark) return false;
@@ -509,6 +521,8 @@ const act = (s: State, id: string, first: boolean): boolean => {
     }
     return false;
   }
+  /* faster than the guest: he waits at the door with the case */
+  if (g?.is === "up" && h.some((q) => wanted(s, id, q))) return busy(s, 0.1, "wait");
   if (g) return false;
   if (r.wet && h.includes("mop")) {
     r.wet = 0;

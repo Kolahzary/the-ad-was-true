@@ -150,6 +150,52 @@ const work = (n, s, taps, sec = 60, room = 0) => {
   ok(s.over === "lost" && s.left === R.LOST && R.starsFor(s) === 0, "nobody leaves", s.over, s.left);
   ok(e.filter((q) => q.is === "forgot").length >= 6, "leaves at the first mistake");
 }
+/* ---------- taps as fast as one likes ---------- */
+/** One guest in this room, and these taps at once. */
+const quick = (who, need, room, taps, builds, sec = 30) => {
+  const n = night([guest(who, [need]), guest("tourist", [], { at: 400 })]),
+    s = R.begin(n, builds);
+  s.asks = 0;
+  R.give(s, room);
+  R.step(s, n);
+  if (need[0] !== "case") work(n, s, [], 10);
+  return { s, e: work(n, s, taps, sec) };
+};
+for (const builds of [[], ["shoes"], ["shoes", "kettle", "trolley"], all])
+  for (const room of [0, 1, 2, 3]) {
+    /* the porter is upstairs before the guest, and waits there with the case */
+    const c = quick("tourist", ["case", 0], room, ["desk", "room" + room], builds);
+    ok(
+      c.e.some((q) => q.is === "serve" && q.need === "case") && !c.s.porter.hold.length && !c.s.plan.length,
+      "keeps the case in his hand",
+      room,
+      builds.join(),
+    );
+    /* and he doesn't go up without the milk or the tea */
+    for (const need of ["milk", "tea"]) {
+      const m = quick("family", [need, 0], room, [need, "room" + room], builds);
+      ok(
+        m.e.some((q) => q.is === "serve" && q.need === need) && !m.s.porter.hold.length,
+        "goes up without the " + need,
+        room,
+        builds.join(),
+      );
+    }
+  }
+{
+  /* he waits only for those who want it: everybody else comes first */
+  const q = quick("tourist", ["towel", 0], 0, ["tea", "room1"], [], 3);
+  ok(!q.s.plan.includes("tea") && !q.s.porter.hold.length, "waits at the stove for nobody");
+  /* one tap for every hand, and one more takes them back */
+  const taps = (builds, id) => {
+    const s = R.begin(night([guest("tourist", [], { at: 400 })]), builds);
+    let n = 0;
+    while (!R.enough(s, id) && n < 9) (R.go(s, id, true), n++);
+    return n;
+  };
+  ok(taps([], "towel") === 2 && taps(["trolley"], "towel") === 3, "as many towels as hands");
+  ok(taps(["trolley"], "room1") === 1 && taps([], "desk") === 1 && taps([], "dirty") === 1, "twice to the same room");
+}
 /* ---------- the week ---------- */
 for (const n of NIGHTS)
   for (const attic of [false, true]) {
