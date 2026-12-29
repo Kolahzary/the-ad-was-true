@@ -2,7 +2,7 @@
 
 People open the games inside Telegram, from the bot. A small Cloudflare Worker answers it, on the free plan.
 
-- `/start` says in two sentences what this is, with a button that opens the start page. `/games` lists every game, and a tap opens it.
+- `/start` shows what this is, with a button that opens the start page. `/games` lists every game, and a tap opens it.
 - `https://t.me/<bot>?startapp=pull-the-pin` opens one game directly. The word is the game's folder in `games/`.
   `https://t.me/<bot>?start=pull-the-pin` opens the bot, with a picture of that game and a button to play it.
 - The list comes from the website (`previews/games.json`, made by `tools/site.mjs`), so a new game is in the bot about 15 minutes after it is

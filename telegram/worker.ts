@@ -79,7 +79,8 @@ const answer = async (text: string, site: string) => {
     if (g)
       return say(`${g.title}\n${g.text}`, [[open("Play", g.game)], [open("All games")]], `${site}${g.game}/index.html`);
     return say(
-      "You know the ads. These are the games from them, for real.\n\nOpen them all below, or send /games to pick one here.",
+      /* the picture above it already says what this is */
+      "Open them all below, or send /games to pick one here.",
       [[open("Play")]],
       site,
     );
