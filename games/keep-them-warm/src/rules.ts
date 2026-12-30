@@ -19,6 +19,14 @@ export interface Plan {
   who?: string;
   warm: number;
 }
+/** A neighbour who comes to a door of the lowest room, at an hour that is known from the start, with one thing. */
+export interface Knock {
+  hour: number;
+  at: "left" | "right";
+  who: Neighbour;
+  brings: Item;
+}
+export type Neighbour = "miller" | "baker" | "twins" | "smith" | "aunt" | "postman";
 export interface Level {
   id: string;
   name: string;
@@ -26,6 +34,7 @@ export interface Level {
   rooms: Plan[];
   sky: string;
   items: Partial<Record<Item, number>>;
+  knocks?: Knock[];
   /** Degrees in the morning for two and for three stars. */
   stars: [number, number];
   tip?: string;
@@ -63,10 +72,26 @@ export type Act =
   | { do: "move"; room: number };
 /** Something that changed the temperature or the house during the hour, for the drawing. */
 export interface Effect {
-  what: "night" | "hole" | "fire" | "tea" | "rise" | "blown" | "torn" | "burst" | "burnt" | "full" | "lit" | "chop";
+  what:
+    | "night"
+    | "hole"
+    | "fire"
+    | "tea"
+    | "rise"
+    | "blown"
+    | "torn"
+    | "burst"
+    | "burnt"
+    | "full"
+    | "lit"
+    | "chop"
+    | "came"
+    | "went";
   room: number;
   at?: Spot;
   by?: number;
+  /** Who came in, or went home again. */
+  knock?: Knock;
 }
 
 export const FIRE = 3,
@@ -201,11 +226,25 @@ const apply = (l: Pick<Level, "rooms">, s: State, a: Act, log?: Effect[]): boole
   r.wrapped = false;
   return true;
 };
+/** All a night needs to go on. */
+type Night = Pick<Level, "rooms" | "sky" | "knocks">;
 /** One hour of weather. Changes the state. */
-const pass = (l: Pick<Level, "rooms" | "sky">, s: State, log?: Effect[]) => {
+const pass = (l: Night, s: State, log?: Effect[]) => {
   const sky = (l.sky[s.hour] ?? ".") as Sky,
     from = sky === "l" || sky === "L" ? "left" : sky === "r" || sky === "R" ? "right" : "",
-    storm = sky === "L" || sky === "R";
+    storm = sky === "L" || sky === "R",
+    low = s.rooms.length - 1;
+  /* whoever knocks comes in first, and leaves the door open for the weather of this hour */
+  for (const k of l.knocks ?? []) {
+    if (k.hour !== s.hour) continue;
+    const r = s.rooms[low],
+      free = !r.on[k.at];
+    if (free) {
+      r.open[k.at] = true;
+      give(s, k.brings);
+    }
+    log?.push({ what: free ? "came" : "went", room: low, at: k.at, knock: k });
+  }
   for (let n = 0; n < s.rooms.length; n++) {
     const r = s.rooms[n],
       p = l.rooms[n],
@@ -277,7 +316,7 @@ const pass = (l: Pick<Level, "rooms" | "sky">, s: State, log?: Effect[]) => {
 };
 /** Where it gets too cold for the people in a room. */
 export const line = (r: Room) => (r.wrapped ? -BEAR : 0);
-export const step = (l: Pick<Level, "rooms" | "sky">, s: State, a: Act, log?: Effect[]): State | null => {
+export const step = (l: Night, s: State, a: Act, log?: Effect[]): State | null => {
   if (s.done) return null;
   const q = copy(s);
   if (!apply(l, q, a, log)) return null;
@@ -291,7 +330,7 @@ export const doing = (l: Pick<Level, "rooms">, s: State, a: Act): State => {
   return q;
 };
 /** What the coming hour does to every place if nothing is done. */
-export const ahead = (l: Pick<Level, "rooms" | "sky">, s: State): Effect[] => {
+export const ahead = (l: Night, s: State): Effect[] => {
   const log: Effect[] = [];
   if (!s.done) pass(l, copy(s), log);
   return log;
@@ -314,7 +353,7 @@ interface Node {
   from: Node | null;
 }
 /** The best end from here: hour by hour, always keeping the warmest house of every kind. */
-export const search = (l: Pick<Level, "rooms" | "sky">, from: State, most = 400000) => {
+export const search = (l: Night, from: State, most = 400000) => {
   let now: Node[] = [{ s: from, a: null, from: null }],
     next = new Map<string, Node[]>(),
     i = 0,
@@ -363,14 +402,14 @@ export const search = (l: Pick<Level, "rooms" | "sky">, from: State, most = 4000
     },
   };
 };
-export const solve = (l: Pick<Level, "rooms" | "sky">, s: State, most?: number) => {
+export const solve = (l: Night, s: State, most?: number) => {
   const q = search(l, s, most);
   let way: Act[] | null | "more" = "more";
   while (way === "more") way = q.run(1000);
   return { way, seen: q.seen };
 };
 /** How it ends after these moves, or null if one of them can't be done. */
-export const after = (l: Pick<Level, "rooms" | "sky">, s: State, way: Act[]) => {
+export const after = (l: Night, s: State, way: Act[]) => {
   let q: State | null = s;
   for (const a of way) if (q) q = step(l, q, a);
   return q;

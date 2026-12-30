@@ -819,6 +819,103 @@ const tornBook = async (page, check, look) => {
   await look("a lost town");
 };
 
+/** Keep them warm: more nights after the old ones, a neighbour comes in through a free door and not past a chair, and a phone on its side has room. */
+const neighbours = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}keep-them-warm/index.html`);
+  await page.waitForFunction(() => window.warm?.mode);
+  const open = async (stars) => {
+      await page.evaluate((n) => {
+        const done = Object.fromEntries(warm.levels.slice(0, 30).map((l) => [l.id, n])),
+          known = "night window stove wind take roof blanket pot storm door hatch two axe frost".split(" ");
+        localStorage.setItem("warm", JSON.stringify({ done, known, seen: true }));
+      }, stars);
+      await page.reload();
+      await page.waitForFunction(() => window.warm?.mode === "menu");
+    },
+    text = (id) => page.textContent(`#${id}`),
+    tap = async (item, at) => {
+      await page.click(`#shelf [data-item="${item}"]`);
+      const [x, y] = await page.evaluate((q) => warm.at(warm.state.rooms.length - 1, q), at);
+      await page.mouse.click(x, y);
+    },
+    state = () =>
+      page.evaluate(() => {
+        for (let i = 0; i < 40; i++) warm.tick(0.1);
+        const s = warm.state;
+        return `${s.hour} ${s.rooms.map((r) => r.warm)} ${s.rooms.at(-1).open.right} ${JSON.stringify(s.items)}`;
+      }),
+    same = async (want, say) => {
+      const got = await state();
+      check(got === want, say, got, "not", want);
+    };
+  await open(2);
+  check((await text("total")) === "15 new nights are waiting!60 of 135 stars", "the menu says", await text("total"));
+  await look("new nights");
+  await page.click("#go");
+  check((await text("name")).startsWith("7-1"), "the next night isn't the first new one:", await text("name"));
+  check((await text("card")).includes("The neighbours come"), "nobody says what a knock is");
+  await page.click("#ok");
+  await page.click("#wait");
+  await page.click("#wait");
+  await same('2 2 false {"match":1,"plank":1}', "before the knock");
+  await look("a knock");
+  await tap("plank", "stove");
+  check((await text("tip")).startsWith("The miller brought a log"), "a guest isn't greeted:", await text("tip"));
+  await same('3 3 true {"log":1}', "the miller came in");
+  /* the same with something in front of the door */
+  await page.evaluate(() => warm.back());
+  await tap("plank", "right");
+  check((await text("tip")).startsWith("Nobody opens the door"), "a guest who can't get in:", await text("tip"));
+  await same('3 1 false {"match":1}', "nobody gets past a plank");
+  /* nobody opened for the only match: the card after the loss says so */
+  await page.evaluate(() => {
+    const put = (item, at) => ({ do: "put", item, room: 0, at });
+    warm.go("no-match");
+    for (const a of [put("blanket", "left"), put("plank", "right")]) warm.act(a);
+    while (!warm.state.done) warm.act({ do: "wait" });
+    for (let i = 0; i < 60 && warm.mode === "play"; i++) warm.tick(0.1);
+  });
+  check(
+    (await text("card")).includes("The postman knocked at 12 o'clock with a match, and nobody opened."),
+    "the card after a loss says",
+    await text("card"),
+  );
+  await look("nobody opened");
+  /* the hours say who comes */
+  await page.evaluate(() => warm.go("whole-street"));
+  await page.click("#hours div:nth-child(6)");
+  check(
+    (await text("tip")).includes("the smith comes to the right door with a plank"),
+    "2 o'clock:",
+    await text("tip"),
+  );
+  await look("four neighbours");
+  /* on its side: the house beside the rest, every place as wide as a thumb and nothing over it */
+  const size = page.viewportSize();
+  for (const [width, height] of [
+    [740, 360],
+    [568, 320],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const got = await page.evaluate(() => {
+      window.dispatchEvent(new Event("resize"));
+      const box = (id) => document.getElementById(id).getBoundingClientRect(),
+        low = warm.at(1, "left"),
+        up = warm.at(0, "people"),
+        edge = Math.min(...["hud", "hours", "bar"].map((id) => box(id).left));
+      return {
+        room: low[1] - up[1],
+        beside: warm.at(1, "right")[0] + 20 < edge,
+        apart: box("hours").bottom < box("bar").top && box("hud").bottom <= box("hours").top + 1,
+        inside: box("bar").bottom <= innerHeight && up[1] > 0 && low[1] < innerHeight,
+      };
+    });
+    check(got.room > 85 && got.beside && got.apart && got.inside, `at ${width}x${height}`, JSON.stringify(got));
+    if (width === 740) await look("on its side");
+  }
+  await page.setViewportSize(size);
+};
+
 /** Number tower: somebody who had finished it sees that there is more, snowmen melt on the screen too, and a closed wall is called a wall. */
 const snowmen = async (page, check, look) => {
   await page.goto(`${origin}${SITE}number-tower/index.html`);
@@ -1834,6 +1931,7 @@ for (const size of SIZES) {
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });
+  if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "neighbours", size, false, neighbours) });
   if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "snowmen", size, false, snowmen) });
 
   if (games.includes("save-the-dog"))

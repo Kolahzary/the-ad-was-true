@@ -16,8 +16,9 @@ import {
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { chapters, levels } from "./levels";
+import { answers } from "./players";
 import * as R from "./rules";
-import type { Act, Effect, Item, Level, Spot, State } from "./rules";
+import type { Act, Effect, Item, Knock, Level, Neighbour, Spot, State } from "./rules";
 import { mood, play, wake } from "./sound";
 
 /* ---------- state ---------- */
@@ -61,6 +62,21 @@ const PAPER: A.Paper[] = [
   { wall: "#a87f9c", pattern: "#9f7593", low: "#875e7c", floor: "#b67f50" },
   { wall: "#7f9f78", pattern: "#77966f", low: "#61805a", floor: "#b5814f" },
 ];
+/** The chapters in which somebody knocks: below, and upstairs. */
+const LATER: [A.Paper, A.Paper][] = [
+  [
+    { wall: "#c08b8f", pattern: "#b78286", low: "#9c686d", floor: "#c08a5c" },
+    { wall: "#7f98c4", pattern: "#768fbc", low: "#5f77a6", floor: "#c98d52" },
+  ],
+  [
+    { wall: "#5f97a8", pattern: "#578ea0", low: "#437585", floor: "#c98d52" },
+    { wall: "#bb9a63", pattern: "#b2915a", low: "#977846", floor: "#a8744a" },
+  ],
+  [
+    { wall: "#9a7fb5", pattern: "#9177ad", low: "#775d94", floor: "#c08a5c" },
+    { wall: "#74a58c", pattern: "#6b9c83", low: "#558069", floor: "#b5814f" },
+  ],
+];
 const chapter = () =>
   Math.max(
     0,
@@ -81,12 +97,15 @@ const size = () => {
   const css = getComputedStyle(document.documentElement),
     px = (n: string) => parseFloat(css.getPropertyValue(n)) || 0,
     ad = mode === "ad",
-    top = px("--sat") + (ad ? 150 : 112),
-    room = innerHeight - top - px("--sab") - (ad ? 60 : 146),
+    /* a phone that lies on its side: the house at the left, everything else in a column at the right */
+    side = !ad && matchMedia("(orientation: landscape) and (max-height: 500px)").matches,
+    top = px("--sat") + (ad ? 150 : side ? 4 : level.knocks ? 134 : 112),
+    room = innerHeight - top - px("--sab") - (ad ? 60 : side ? 4 : 146),
+    wide = innerWidth - (side ? clamp(innerWidth * 0.42, 268, 330) + 10 : 0),
     n = level.rooms.length,
     tall = ROOF + 28 + H * n + 16;
-  S = Math.min(innerWidth / W, room / tall, 1.7);
-  OX = (innerWidth - W * S) / 2;
+  S = Math.min(wide / W, room / tall, 1.7);
+  OX = (wide - W * S) / 2;
   OY = top + Math.max(0, (room - tall * S) * 0.62) + (ROOF + 28) * S;
 };
 /** The top of a room. */
@@ -185,6 +204,11 @@ const act = (a: Act): boolean => {
   else if (a.do === "shut") play("shut");
   else if (a.do === "move") play("walk");
   n.then.push([lead + 0.1, () => play("hour")]);
+  for (const e of log) {
+    if (e.what !== "came" && e.what !== "went") continue;
+    n.long = Math.max(n.long, lead + 1.7);
+    n.then.push([lead * 0.5, () => play(e.what === "came" ? "came" : "knock")]);
+  }
   if (mood.wind > 0.5) n.then.push([lead + 0.15, () => play("gust")]);
   for (const e of log) {
     if (!["blown", "torn", "burst", "full", "burnt"].includes(e.what)) continue;
@@ -217,7 +241,10 @@ const act = (a: Act): boolean => {
   look();
   hud();
   const told = log.find((e) => e.what === "blown" || e.what === "torn" || e.what === "burst");
-  if (told && !s.done && mode === "play")
+  const guest = log.filter((e) => e.knock);
+  met = [...met.filter((e) => e.knock!.hour < s.hour - 1), ...guest];
+  if (guest.length && !s.done && mode === "play") tip(guest.map(greet).join(" "), 5);
+  else if (told && !s.done && mode === "play")
     tip(
       told.what === "blown"
         ? "The wind blew the fire out."
@@ -245,6 +272,84 @@ const back = () => {
   play("back");
   look();
   hud();
+};
+
+/* ---------- whoever knocks ---------- */
+const NEIGHBOUR: Record<Neighbour, string> = {
+  miller: "The miller",
+  smith: "The smith",
+  baker: "The baker",
+  postman: "The postman",
+  aunt: "Aunt Olga",
+  twins: "The twins",
+};
+const BRINGS: Record<Item, string> = {
+  plank: "a plank",
+  log: "a log",
+  chair: "a chair",
+  table: "a table",
+  blanket: "a blanket",
+  pot: "a pot",
+  tea: "soup, frozen in the pot",
+  match: "a match",
+};
+const oClock = (i: number) => ((5 + 12 - level.sky.length + i) % 12) + 1,
+  many = (k: Knock) => k.who === "twins",
+  /** Which door, if there are two. */
+  door = (k: Knock) => {
+    const low = level.rooms[level.rooms.length - 1];
+    return low.left === "d" && low.right === "d" ? `the ${k.at} door` : "the door";
+  },
+  greet = (e: Effect) => {
+    const k = e.knock!;
+    return e.what === "came"
+      ? `${NEIGHBOUR[k.who]} brought ${BRINGS[k.brings]}. Now ${door(k)} stands open.`
+      : `Nobody opens ${door(k)}. ${NEIGHBOUR[k.who]} ${many(k) ? "go" : "goes"} home again.`;
+  };
+/** Who has knocked so far, and whether they came in. */
+let met: Effect[] = [];
+/** After a loss: the knock with the wrong answer, if that is why nobody could get through the night any more. */
+const blame = () => {
+  for (const e of met) {
+    const k = e.knock!,
+      came = e.what === "came";
+    if (k.hour >= s.hour || answers(level, k, came) > 0 || answers(level, k, !came) <= 0) continue;
+    const who = NEIGHBOUR[k.who];
+    return came
+      ? `${who} came in at ${oClock(k.hour)} o'clock with ${BRINGS[k.brings]}, and so did the cold. It wasn't worth it.`
+      : `${who} knocked at ${oClock(k.hour)} o'clock with ${BRINGS[k.brings]}, and nobody opened.`;
+  }
+  return "";
+};
+/** Who still comes to a door, the next one first. */
+const expected = (at: "left" | "right", hour: number) =>
+  (level.knocks ?? []).filter((k) => k.at === at && k.hour >= hour).sort((a, b) => a.hour - b.hour)[0];
+const visitors = (v: State, hour: number, lead: number) => {
+  const n = level.rooms.length - 1,
+    y = Y(n);
+  for (const at of ["left", "right"] as const) {
+    const k = expected(at, hour);
+    if (!k) continue;
+    const side = at === "left" ? -1 : 1,
+      x = AT[at],
+      here = k.hour === hour,
+      came = now?.log.find((e) => e.knock === k)?.what;
+    if (here && now && now.t > lead * 0.5) {
+      const t = now.t - lead * 0.5;
+      if (came === "came") {
+        /* a step inside, and the thing goes to the shelf */
+        const q = clamp(t / 0.4, 0, 1),
+          go = clamp((t - 0.75) / 0.6, 0, 1);
+        A.neighbour(g, k.who, x - side * 13 * q, y + H - 8, time, go ? undefined : k.brings, 1.18);
+        if (go > 0 && go < 1)
+          A.thing(g, k.brings, mix(x - side * 13, W / 2, go), mix(y + H - 30, y + H + 60, go * go), 1);
+      } else A.says(g, x, y + 22, side, "Another time!");
+      continue;
+    }
+    if (here && v.rooms[n].open[at] && !v.rooms[n].on[at]) A.neighbour(g, k.who, x, y + H - 9, time, k.brings, 0.98);
+    if (here && !now) A.says(g, x, y + 22 - Math.abs(Math.sin(time * 5)) * 2, side, "Knock!");
+    else A.note(g, x, y, `${oClock(k.hour)}`, k.brings, 0, time);
+  }
 };
 
 /* ---------- drawing ---------- */
@@ -400,8 +505,9 @@ const draw = (dt: number) => {
   g.setTransform(S * dpr, 0, 0, S * dpr, (OX + jx) * dpr, (OY + jy) * dpr);
   const rooms = level.rooms,
     n = rooms.length,
-    paper = PAPER[chapter() % PAPER.length],
-    paper2 = PAPER[(chapter() + 3) % PAPER.length];
+    late = LATER[chapter() - PAPER.length],
+    paper = late?.[0] ?? PAPER[chapter() % PAPER.length],
+    paper2 = late?.[1] ?? PAPER[(chapter() + 3) % PAPER.length];
   A.chimney(g, 0);
   for (let i = 0; i < n; i++) A.room(g, Y(i), i === n - 1 ? paper : paper2, i === 0, chapter(), rooms[i].axe);
   A.roof(g, 0, !!rooms[0].roof);
@@ -414,7 +520,10 @@ const draw = (dt: number) => {
     for (const at of ["left", "right"] as const) {
       const side = at === "left" ? -1 : 1;
       if (p[at] === "w") A.windowHole(g, AT[at], y, r.on[at]);
-      else if (p[at] && p[at] !== ".") A.doorHole(g, AT[at], y, r.open[at], side, r.on[at], time);
+      else if (p[at] && p[at] !== ".") {
+        const comes = now && t > lead * 0.5 && log.some((e) => e.what === "came" && e.room === i && e.at === at);
+        A.doorHole(g, AT[at], y, r.open[at] || !!comes, side, r.on[at], time);
+      }
     }
     if (i === 1) A.hatch(g, y, r.on.hatch);
     if (p.axe) A.axe(g, y, now?.a.do === "put" && now.a.at === "axe" && t < 0.4 ? Math.sin(t * 24) * 0.8 : 0);
@@ -483,6 +592,7 @@ const draw = (dt: number) => {
   }
   /* in front of them all, or nobody would see it */
   for (let i = 0; i < n; i++) if (v.rooms[i].on.roof === "pot") A.pot(g, Y(i));
+  if (level.knocks) visitors(v, hour, lead);
   /* what comes in, and what it costs */
   const strong = now ? clamp(1.6 - Math.abs(t - lead - 0.4) * 1.6, 0.25, 1) : 1;
   if (!s.done || now)
@@ -691,23 +801,51 @@ const hud = () => {
             `<button data-item="${i}" class="${held === i ? "on" : ""} ${hi === i ? "now" : ""}" aria-label="${NAME[i]}, ${s.items[i]}"><canvas></canvas>${s.items[i]! > 1 ? `<b>${s.items[i]}</b>` : ""}</button>`,
         )
         .join("")
-    : "<p>Nothing left. But you can take things down again.</p>";
+    : `<p>${s.hour < (level.knocks?.[0].hour ?? 0) ? "Nothing at all. But the neighbours are coming." : "Nothing left. But you can take things down again."}</p>`;
   $("shelf")
     .querySelectorAll("canvas")
     .forEach((c, i) => icon(c, 44, (q) => A.thing(q, have[i], 22, 23, 0.95)));
 };
 const hours = () => {
-  const n = level.sky.length;
+  const n = level.sky.length,
+    row = level.knocks ?? [];
   $("hours").innerHTML =
-    [...level.sky].map((_, i) => `<div><canvas></canvas><b>${((5 + 12 - n + i) % 12) + 1}</b></div>`).join("") +
+    [...level.sky].map((_, i) => `<div><canvas></canvas><b>${oClock(i)}</b></div>`).join("") +
     `<div class="sun"><canvas></canvas><b>6</b></div>`;
   $("hours")
     .querySelectorAll("canvas")
     .forEach((c, i) => icon(c, 26, (q) => A.sky(q, level.sky[i] ?? "sun", 13, 13)));
+  $("hours").classList.toggle("knocks", !!row.length);
+  if (row.length)
+    [...$("hours").children].forEach((d, i) => {
+      const who = row.filter((k) => k.hour === i),
+        c = document.createElement("canvas");
+      c.className = "who";
+      d.append(c);
+      icon(c, 26, (q) => {
+        if (!who.length) return;
+        q.fillStyle = "#fff6df";
+        q.beginPath();
+        q.roundRect(0, 2, 26, 22, 5);
+        q.fill();
+        who.forEach((k, j) => A.thing(q, k.brings, who.length > 1 ? 7 + j * 12 : 13, 14, who.length > 1 ? 0.36 : 0.52));
+      });
+    });
 };
 $("hours").onclick = (e) => {
   const i = [...$("hours").children].indexOf((e.target as HTMLElement).closest("div")!);
-  if (i >= 0 && mode === "play") tip(SKY[level.sky[i]] ?? "Morning. Everybody has to be above 0° until then.", 6);
+  if (i < 0 || mode !== "play") return;
+  const who = (level.knocks ?? []).filter((k) => k.hour === i);
+  tip(
+    [
+      ...who.map(
+        (k) =>
+          `${oClock(i)} o'clock: ${NEIGHBOUR[k.who].replace("The", "the")} ${many(k) ? "come" : "comes"} to ${door(k)} with ${BRINGS[k.brings]}.`,
+      ),
+      SKY[level.sky[i]] ?? "Morning. Everybody has to be above 0° until then.",
+    ].join(" "),
+    who.length ? 9 : 6,
+  );
 };
 const choose = (h: Item | number | null) => {
   held = h;
@@ -812,6 +950,13 @@ const NEW: Record<string, [(q: Q) => void, string]> = {
     },
     "A table closes a window or a door. Or take it to the axe, and it becomes two planks.",
   ],
+  knock: [
+    (q) => {
+      q.translate(32, 60);
+      A.neighbour(q, "miller", 0, 0, 1, "log", 0.95);
+    },
+    "The neighbours come when the slip over the door says so. If nothing stands in front of it, they come in, put down what they bring, and leave the door open.",
+  ],
   frost: [
     (q) => A.sky(q, "f", 32, 32),
     "Bitter frost: that hour takes 2° instead of 1, however well you closed everything.",
@@ -834,6 +979,7 @@ const reset = (l: Level) => {
   hover = null;
   hinted = false;
   overAt = -1;
+  met = [];
   shake = bored = tipT = gone = 0;
   shelf = "";
   bits.clear();
@@ -887,6 +1033,8 @@ const list = levelList(
   (id) => go(id),
   { word: "Night" },
 );
+/** The nights before anybody knocked. */
+const OLD = 30;
 const menu = () => {
   /* leaving before the card is up must not lose the win */
   if (mode === "play" && R.won(s)) over();
@@ -897,6 +1045,9 @@ const menu = () => {
   mood.fire = false;
   show("menu", true);
   list.paint();
+  /* who had seen the end of the winter should see that it goes on */
+  if (levels.slice(0, OLD).every((l) => save.done[l.id]) && !levels.slice(OLD).some((l) => save.done[l.id]))
+    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new nights are waiting!<br>`);
   tellUpdated(save, $("chapters"));
 };
 const over = () => {
@@ -913,8 +1064,9 @@ const over = () => {
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${following ? "Good morning" : "The winter is over"}</h2><p>${DEG(warm)} at sunrise. ${warm >= level.stars[1] ? "Warmer than that is hardly possible." : `Three stars take ${DEG(level.stars[1])}.`}${hinted ? " The hint cost a star." : ""}</p>${following ? `<button class="go" id="nx">Next night</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Nights</button></div>`;
     if (following) $("nx").onclick = () => go(following.id);
   } else {
-    const left = level.sky.length - s.hour;
-    c.innerHTML = `<h2>Too cold</h2><p>They went over to the neighbours, ${left ? `${left} ${left > 1 ? "hours" : "hour"} before sunrise` : "just before sunrise"}. Go back and do something else with that hour.</p><button class="go" id="bk">One hour back</button><div class="two"><button id="ag">Start over</button><button id="lv">Nights</button></div>`;
+    const left = level.sky.length - s.hour,
+      why = blame();
+    c.innerHTML = `<h2>Too cold</h2><p>They went over to the neighbours, ${left ? `${left} ${left > 1 ? "hours" : "hour"} before sunrise` : "just before sunrise"}. ${why || "Go back and do something else with that hour."}</p><button class="go" id="bk">One hour back</button><div class="two"><button id="ag">Start over</button><button id="lv">Nights</button></div>`;
     $("bk").onclick = back;
   }
   $("ag").onclick = again;
@@ -1075,7 +1227,15 @@ const poke = (x: number, y: number) => {
   }
   if (at !== "roof" && at !== "hatch" && level.rooms[n][at] !== "w") {
     if (r.open[at]) act({ do: "shut", room: n, at });
-    else tip("The door is shut. A storm pushes it open if nothing stands against it.");
+    else {
+      const k = n === level.rooms.length - 1 && expected(at as "left" | "right", s.hour);
+      tip(
+        k
+          ? `${oClock(k.hour)} o'clock: ${NEIGHBOUR[k.who].replace("The", "the")} ${many(k) ? "come" : "comes"} with ${BRINGS[k.brings]}, if nothing stands in front of the door.`
+          : "The door is shut. A storm pushes it open if nothing stands against it.",
+        k ? 6 : 3,
+      );
+    }
     return;
   }
   tip(

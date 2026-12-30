@@ -5,7 +5,7 @@
     <title>Keep them warm</title>
     <meta
       name="description"
-      content="Keep them warm really plays like the fake mobile ads: a family in a cold, broken house, a few planks, a blanket and some wood. Everything has more than one use, everything takes an hour, and the weather of the whole night is known. It opens with a parody ad that burns the plank before it closes the window, then hands over the whole winter."
+      content="Keep them warm really plays like the fake mobile ads: a family in a cold, broken house, a few planks, a blanket and some wood. Everything has more than one use, everything takes an hour, and the weather of the whole night is known. Later the neighbours knock, each with one thing, and a chair against the door keeps out the storm and the help. It opens with a parody ad that burns the plank before it closes the window, then hands over the whole winter."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -336,6 +336,58 @@
         pointer-events: none;
         width: max-content;
         transition: opacity 0.25s;
+      }
+      #hours .who {
+        margin-top: -3px;
+      }
+      /* the row is taller when somebody comes */
+      .knocks ~ #tip {
+        top: calc(143px + var(--sat));
+      }
+      /* a phone that lies on its side: the house gets the whole height, the rest stands in a column beside it */
+      @media (orientation: landscape) and (max-height: 500px) {
+        #hud,
+        #hours,
+        #bar {
+          left: auto;
+          right: 6px;
+          width: clamp(268px, 42vw, 330px);
+          margin: 0;
+          padding: 0;
+        }
+        #hud {
+          gap: 4px;
+        }
+        #tip {
+          left: auto;
+          right: 6px;
+          translate: none;
+          width: clamp(268px, 42vw, 330px);
+          max-width: none;
+          padding: 5px 8px 6px;
+        }
+      }
+      /* narrow and lying on its side: starting over is in the pause card too */
+      @media (orientation: landscape) and (max-height: 500px) and (max-width: 640px) {
+        #hud #again {
+          display: none;
+        }
+        #hud div span {
+          font-size: 14px;
+          gap: 3px;
+        }
+        #hours {
+          top: calc(52px + var(--sat));
+        }
+        #tip,
+        .knocks ~ #tip {
+          top: calc(131px + var(--sat));
+        }
+        #shelf {
+          padding: 4px 4px 7px;
+          min-height: 69px;
+          margin-bottom: 5px;
+        }
       }
       #tip:empty {
         opacity: 0;

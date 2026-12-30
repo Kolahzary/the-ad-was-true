@@ -60,6 +60,17 @@ const SOUND: Record<string, () => void> = {
     tone(110, 0.14, "square", 0.16, 60);
     hiss(0.09, 0.4, 500, 0.8, 200);
   },
+  knock: () => {
+    for (const q of [0, 0.16, 0.32]) {
+      tone(190, 0.06, "square", 0.16, 110, q);
+      hiss(0.03, 0.3, 900, 1.2, 500, q);
+    }
+  },
+  came: () => {
+    for (const q of [0, 0.14]) tone(190, 0.06, "square", 0.16, 110, q);
+    hiss(0.3, 0.22, 500, 0.9, 1400, 0.3);
+    [67, 72, 76].forEach((n, i) => tone(midi(n), 0.2, "triangle", 0.16, midi(n), 0.55 + i * 0.08));
+  },
   hour: () => {
     tone(1300, 0.03, "square", 0.05, 1000);
     tone(1000, 0.03, "square", 0.05, 800, 0.16);

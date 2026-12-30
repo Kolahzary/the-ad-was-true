@@ -1,5 +1,5 @@
 // Everything that is drawn, in code, on a canvas. A room is 340 wide and 135 high. Nothing here knows the rules.
-import type { Item } from "./rules";
+import type { Item, Neighbour } from "./rules";
 type G = CanvasRenderingContext2D;
 export const W = 340,
   H = 135,
@@ -700,6 +700,119 @@ export const family = (
       oval(g, x + (i ? 9 : -12) + q * 9, f - 40 - q * 14, 3 + q * 5);
       g.fill();
     }
+};
+/** Who knocks: dressed for the snow, with the thing in both hands. x is the middle, y the floor. */
+const COATS: Record<Neighbour, { coat: string; skin: string; hat: string; beard?: string; tall?: number }> = {
+  miller: { coat: "#d8d2c0", skin: "#f3c19b", hat: "#f7f3e6", beard: "#e8e6f2" },
+  smith: { coat: "#5b4a6e", skin: "#d99a70", hat: "#c4602c", beard: "#6b4128", tall: 1.05 },
+  baker: { coat: "#e98f8f", skin: "#f7c39c", hat: "#ffffff" },
+  postman: { coat: "#3f77c9", skin: "#e2a878", hat: "#2c4f8f" },
+  aunt: { coat: "#3aa779", skin: "#f3b58a", hat: "#ffc928" },
+  twins: { coat: "#e98f3e", skin: "#f3c19b", hat: "#3aa79f", tall: 0.74 },
+};
+const one = (g: G, who: Neighbour, t: number, i: number) => {
+  const c = COATS[who];
+  for (const s of [-1, 1]) limb(g, [s * 4.5, -10, s * 4.5, -3], "#4a4164", 5.5);
+  box(g, -11, -33, 22, 25, 8);
+  done(g, i ? "#8a62b8" : c.coat);
+  if (who === "postman") line(g, [-9, -31, 8, -12], "#ffd98a", 3);
+  if (who === "smith") {
+    box(g, -7, -27, 14, 19, 3);
+    done(g, "#a3714c", 1.8);
+  }
+  /* snow on the shoulders */
+  g.fillStyle = "#fff";
+  for (const s of [-1, 1]) {
+    oval(g, s * 8.4, -32, 4, 1.9);
+    g.fill();
+  }
+  oval(g, 0, -42, 10.8, 10.6);
+  done(g, c.skin);
+  if (c.beard) {
+    g.beginPath();
+    g.moveTo(-10.4, -39);
+    g.quadraticCurveTo(-9, -26, 0, -25.5);
+    g.quadraticCurveTo(9, -26, 10.4, -39);
+    g.quadraticCurveTo(5, -34.5, 0, -36);
+    g.quadraticCurveTo(-5, -34.5, -10.4, -39);
+    done(g, c.beard, 1.8);
+  }
+  if (who === "aunt") {
+    g.beginPath();
+    g.arc(0, -43, 12, Math.PI * 0.86, Math.PI * 0.14);
+    g.quadraticCurveTo(0, -52, -11, -38);
+    done(g, c.hat, 2);
+    oval(g, 0, -29.5, 3.4, 2.6);
+    done(g, c.hat, 1.8);
+  } else if (who === "baker") {
+    box(g, -9, -56, 18, 10, 4);
+    done(g, c.hat, 2);
+    for (const s of [-6, 0, 6]) {
+      oval(g, s, -58, 5.4, 5);
+      done(g, c.hat, 1.6);
+    }
+    box(g, -8, -54, 16, 6, 1);
+    g.fillStyle = c.hat;
+    g.fill();
+  } else {
+    g.beginPath();
+    g.arc(0, -45, 11, Math.PI, 0);
+    g.closePath();
+    done(g, i ? "#e4574f" : c.hat, 2);
+    if (who === "postman") {
+      box(g, -13, -47, 26, 4.5, 2);
+      done(g, "#23407a", 1.6);
+      oval(g, 0, -51, 2.4);
+      done(g, C.gold, 1.4);
+    } else {
+      box(g, -11.6, -47.5, 23.2, 5, 2.4);
+      done(g, "#fff0c9", 1.8);
+    }
+  }
+  face(g, -40, "fine", t, 4 + i, 4.4);
+};
+export const neighbour = (g: G, who: Neighbour, x: number, y: number, t: number, brings?: Item, k = 1) => {
+  const c = COATS[who],
+    size = k * (c.tall ?? 1);
+  g.save();
+  g.translate(x, y);
+  g.scale(size, size);
+  if (who === "twins")
+    for (const s of [0, 1]) {
+      g.save();
+      g.translate(s ? 11 : -11, 0);
+      one(g, who, t, s);
+      g.restore();
+    }
+  else one(g, who, t, 0);
+  if (brings) thing(g, brings, 0, -19, 0.82 / (c.tall ?? 1));
+  g.restore();
+};
+/** A slip of paper over a door: when somebody comes, and with what. */
+export const note = (g: G, x: number, y: number, hour: string, brings: Item, soon: number, time: number) => {
+  g.save();
+  g.translate(x, y + 20);
+  g.rotate(soon ? Math.sin(time * 16) * 0.07 : -0.03);
+  box(g, -29, -13, 58, 27, 4);
+  done(g, soon ? "#ffe07a" : "#fff6df", 2.2);
+  thing(g, brings, -11, 1, 0.62);
+  words(g, hour, 16, 7, 19, C.ink, 0);
+  oval(g, 0, -13, 2.6);
+  done(g, C.red, 1.6);
+  g.restore();
+};
+/** What somebody says at the door. side: where the wall is, so that it stays in the picture. */
+export const says = (g: G, x: number, y: number, side: number, t: string) => {
+  g.font = "800 15px 'Baloo 2'";
+  const w = g.measureText(t).width + 16,
+    a = side < 0 ? x - 30 : x + 30 - w;
+  poly(g, [x - 6, y + 10, x + 6, y + 10, x, y + 20]);
+  done(g, "#fff");
+  box(g, a, y - 12, w, 24, 9);
+  done(g, "#fff");
+  g.fillStyle = "#fff";
+  g.fillRect(x - 5, y + 8, 10, 4);
+  words(g, t, a + w / 2, y + 5.5, 15, C.ink, 0);
 };
 export const hand = (g: G, x: number, y: number, press: number) => {
   g.save();

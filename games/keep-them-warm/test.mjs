@@ -126,16 +126,62 @@ same(warm(house({ ...cold, warm: 11 }, "...", fuel), put("log", "stove")), [R.TO
   const both = play(l, put("blanket", "people", 0), move(0));
   assert(both.rooms[1].wrapped, "the blanket comes along");
 }
+/* somebody knocks */
+{
+  const knock = (hour, brings, at = "right") => ({ hour, at, who: "miller", brings }),
+    l = { ...house({ right: "d", who, warm: 9 }, "....", { chair: 1 }), knocks: [knock(1, "log")] },
+    s = play(l, wait, wait);
+  same(
+    [s.rooms[0].warm, s.rooms[0].open.right, s.items],
+    [6, true, { chair: 1, log: 1 }],
+    "the door stays open behind them",
+  );
+  same(play(l, wait, wait, shut("right")).rooms[0].warm, 5);
+  const no = play(l, put("chair", "right"), wait);
+  same([no.rooms[0].warm, no.rooms[0].open.right, no.items], [7, false, {}], "nobody gets past a chair");
+  same(
+    play(l, put("chair", "right"), take("right")).items,
+    { chair: 1, log: 1 },
+    "taken away in the hour itself is early enough",
+  );
+  same(play(l, wait, put("chair", "right")).items, {}, "and so is putting it there");
+  same(play(l, wait, wait, wait).items.log, 1, "they come once");
+  const wind = { ...house({ ...cold, right: "d" }, "..R..", { log: 1, match: 1 }), knocks: [knock(2, "plank")] },
+    out = play(wind, put("log", "stove"), wait, wait);
+  same([out.rooms[0].lit, out.items.plank], [false, 1], "the wind comes in with them");
+  const two = {
+    ...house({ who: "g", warm: 9 }, "...", {}, { left: "d", right: "d", who: "mk", warm: 9 }),
+    knocks: [knock(0, "tea", "left"), knock(0, "table")],
+  };
+  same(play(two, wait).items, { tea: 1, table: 1 }, "two at once, and always downstairs");
+  same(play(two, wait).rooms[1].open, { left: true, right: true });
+  same(
+    R.ahead(two, R.start(two))
+      .filter((e) => e.what === "came")
+      .map((e) => [e.room, e.at]),
+    [
+      [1, "left"],
+      [1, "right"],
+    ],
+  );
+}
 /* the search finds the best end: compared with trying everything in small houses */
 {
   const d = P.dice(3);
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 90; i++) {
     const n = (k) => Math.floor(d() * k),
       l = house(
         { left: ".w"[n(2)], right: ".wd"[n(3)], roof: !n(2), stove: true, axe: !n(2), who, warm: 3 + n(5) },
         Array.from({ length: 5 }, () => ".lrsLRf"[n(7)]).join(""),
         Object.fromEntries(["plank", "log", "blanket", "pot", "table", "match"].filter(() => n(2)).map((k) => [k, 1])),
       );
+    if (i >= 60 && l.rooms[0].right === "d")
+      l.knocks = [0, 1].slice(n(2)).map(() => ({
+        hour: n(5),
+        at: "right",
+        who: "miller",
+        brings: ["log", "match", "plank", "tea", "blanket"][n(5)],
+      }));
     let best = -99;
     const all = (s) => {
       if (s.done) {
@@ -158,7 +204,11 @@ const ok = (yes, ...say) => {
   bad++;
   console.log("BAD", ...say);
 };
-ok(chapters.length === 6 && chapters.every((c) => c.levels.length === 5), "not six chapters of five nights");
+ok(chapters.length === 9 && chapters.every((c) => c.levels.length === 5), "not nine chapters of five nights");
+/** The first thirty, from before anybody knocked. */
+const OLD = 30;
+/** Who had better stay outside: "night.thing". Everybody else has to be let in for three stars. */
+const NOT_NOW = ["not-now.log", "both-at-once.plank", "second-knock.blanket"];
 ok(new Set(levels.map((l) => l.id)).size === levels.length, "two nights with the same id");
 const cards = [...readFileSync("src/main.ts", "utf8").matchAll(/^ {2}(\w+): \[\s*\(q\)/gm)].map((m) => m[1]),
   known = new Set();
@@ -177,6 +227,7 @@ const needs = (l) => {
   if (l.items.blanket) all.push("blanket");
   if (l.items.pot) all.push("pot");
   if (l.rooms.length > 1) all.push("two", "hatch");
+  if (l.knocks) all.push("knock");
   return all;
 };
 for (const [n, l] of levels.entries()) {
@@ -204,6 +255,30 @@ for (const [n, l] of levels.entries()) {
     const less = { ...l, items: { ...l.items, [i]: l.items[i] - 1 } },
       q = R.solve(less, R.start(less)).way;
     ok(!q || R.coldest(R.after(less, R.start(less), q)) < best, l.id, "does not need every", i);
+  }
+  /* a knock is worth thinking about: the wrong answer costs two degrees or more, and what is brought is used */
+  ok(!l.knocks === n < OLD, l.id, "has a knock in an old night, or none in a new one");
+  for (const k of l.knocks ?? []) {
+    const low = l.rooms.at(-1),
+      but = (q) => ({ ...l, knocks: l.knocks.map((o) => (o === k ? q : o)) }),
+      end = (q) => {
+        const { way } = R.solve(q, R.start(q));
+        return way ? R.coldest(R.after(q, R.start(q), way)) : -99;
+      };
+    ok(low[k.at] === "d" && k.hour < l.sky.length, l.id, "has a knock where no door is");
+    const let_ = P.answers(l, k, true),
+      shut_ = P.answers(l, k, false),
+      not = NOT_NOW.includes(`${l.id}.${k.brings}`);
+    ok(
+      not ? shut_ === best && let_ <= best - 2 : let_ === best && shut_ <= best - 2,
+      l.id,
+      k.brings,
+      "let in",
+      let_,
+      "or not",
+      shut_,
+    );
+    ok(not || end(but({ ...k, brings: "nothing" })) < best, l.id, "does not need the", k.brings, "that is brought");
   }
   const w = P.wanders(l, 300),
     [one, two] = [1, 2].map((deep) => {
