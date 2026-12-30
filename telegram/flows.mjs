@@ -411,6 +411,51 @@ export const flows = {
     await s.page.click("#bug");
     await until(t, "Settings opens no chat", () => s.links.at(-1)?.endsWith("?start=bug"));
   },
+  /** News: the switch in Settings or in the chat, new levels on the website, the bot writes, and a tap opens the game. */
+  news: async (t) => {
+    const [ann, bob] = ["Ann", "Bob"].map((n) => t.tg.person(n)),
+      phone = await ann.phone(t.phones, t.size),
+      kept = (who) => t.tg.table.all(`SELECT games FROM news WHERE who = ${who.id}`)[0]?.games,
+      noon = Date.parse("2027-02-01T12:00:00Z"),
+      game = await phone.window(`${SITE}pull-the-pin/index.html`);
+    await win(t, game);
+    await game.close();
+    const w = await phone.window(`${SITE}settings.html`);
+    await w.page.waitForSelector("#write:visible");
+    await w.page.locator("#letters").scrollIntoViewIfNeeded();
+    t.check(!(await w.page.isChecked("#write")) && !kept(ann), "it is on before anybody asked");
+    await w.page.click("#write");
+    await until(t, "Settings switches nothing on", () => kept(ann) === '["pull-the-pin"]');
+    await t.look(w, "on");
+    await w.close();
+    /* in the chat, by somebody who has played too. The page then says which games */
+    const his = await bob.phone(t.phones, t.size),
+      first = await his.window(`${SITE}pull-the-pin/index.html`);
+    await win(t, first);
+    await first.close();
+    await his.link("https://t.me/theadwastruebot?start=news");
+    await his.tap("Yes, please!");
+    t.check(kept(bob) === "[]", "yes in the chat leaves", kept(bob));
+    await his.tap("Play");
+    await until(t, "the page doesn't say what Bob plays", () => kept(bob) === '["pull-the-pin"]');
+    /* the website of a week ago had one level less */
+    await t.tg.quarter(noon);
+    t.tg.table.db.exec(
+      "UPDATE rounds SET news = '[1]', levels = json_remove(levels, '$.pull-the-pin.' || (SELECT key FROM json_each(levels, '$.pull-the-pin') LIMIT 1))",
+    );
+    await t.tg.quarter(noon + 8 * 86400e3);
+    for (const p of [ann, bob])
+      t.check(p.said() === "There is something new!\n\nPull the pin: 1 new level", "the bot writes", p.said());
+    const open = await phone.tap("Pull the pin");
+    await open.page.waitForFunction(() => window.pin);
+    t.check(new URL(open.page.url()).pathname.endsWith("/pull-the-pin/index.html"), "a tap opens", open.page.url());
+    await open.close();
+    const off = await phone.window(`${SITE}settings.html`);
+    await off.page.waitForSelector("#write:visible");
+    await until(t, "Settings doesn't know that it is on", () => off.page.isChecked("#write"));
+    await off.page.click("#write");
+    await until(t, "off leaves an entry", () => !kept(ann));
+  },
   /** 8. Sharing: the card, and the plain link when there is none. */
   sharing: async (t) => {
     const ann = t.tg.person(),
