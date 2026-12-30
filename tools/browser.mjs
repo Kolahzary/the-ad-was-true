@@ -1339,6 +1339,54 @@ const noGuess = async (page, check, look) => {
   await look("proved");
 };
 
+/** The magician's rings: a bead knocks and it says why, a turn is taken back, and with the rabbit's way everything comes off. */
+const ringsApart = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}magicians-rings/index.html`);
+  await page.click("#skip");
+  await page.click("#lv");
+  /* with a finger along the ring, from a notch where no other ring is near */
+  const drag = async (ring, by) => {
+    const way = await page.evaluate(
+      ([ring, by]) => {
+        const at = rings.show.t.cross.flatMap((c) => (c.i === ring ? [c.pi] : c.j === ring ? [c.pj] : [])),
+          far = (m) => Math.min(...at.map((q) => Math.min((m - q + 24) % 24, (q - m + 24) % 24))),
+          from = [...Array(24).keys()].sort((a, b) => far(b) - far(a))[0],
+          n = Math.max(6, Math.abs(by) * 3);
+        return Array.from({ length: n + 1 }, (_, k) => rings.on(ring, from + (by * k) / n));
+      },
+      [ring, by],
+    );
+    await page.mouse.move(...way[0]);
+    await page.mouse.down();
+    for (const p of way.slice(1)) await page.mouse.move(...p);
+    await page.mouse.up();
+  };
+  await page.evaluate(() => rings.start("parcel"));
+  await page.waitForSelector("#cv:visible");
+  await drag(0, 3);
+  let now = await page.evaluate(() => [rings.turns, rings.said]);
+  check(now[0] === 0 && now[1].startsWith("Knock!"), "a bead in the way, and it says", ...now);
+  await look("a knock");
+  await drag(0, -2);
+  now = await page.evaluate(() => [rings.turns, `${rings.s}`]);
+  check(now[0] === 1, "one ring turned, turns", ...now);
+  await page.click("#back");
+  now = await page.evaluate(() => [rings.turns, `${rings.s}` === `${rings.show.t.start}`]);
+  check(now[0] === 0 && now[1], "a turn back", ...now);
+  for (let k = 0; k < 30; k++) {
+    const to = await page.evaluate(() => {
+      const w = rings.mode === "play" && rings.way()?.turns[0];
+      return w ? [w.ring, rings.leg(w.ring, w.to)] : null;
+    });
+    if (!to) break;
+    await drag(...to);
+  }
+  await page.waitForSelector("#nx:visible");
+  now = await page.evaluate(() => rings.save.done.parcel);
+  check(now === 3, "apart in the fewest turns, stars", now);
+  await look("apart");
+};
+
 /** From nobody to boss: two days in a row. The night takes a second tap, what one has is still there in the morning, and it can be taken back. */
 const overnight = async (page, check, look) => {
   await page.goto(`${origin}${SITE}from-nobody-to-boss/index.html`);
@@ -1570,6 +1618,7 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "no shoes", size, false, noShoes) });
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "overnight", size, false, overnight) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
+  if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });
   if (games.includes("judge-under-the-tree")) jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });

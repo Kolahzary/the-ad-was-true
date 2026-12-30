@@ -138,6 +138,12 @@ importers:
         specifier: ^0.25.0
         version: 0.25.12
 
+  games/magicians-rings:
+    devDependencies:
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+
   games/number-tower:
     devDependencies:
       esbuild:
