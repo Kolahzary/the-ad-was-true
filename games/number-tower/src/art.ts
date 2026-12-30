@@ -589,20 +589,64 @@ const boss = ({ mood, face }: Look) => {
   eyes(face * 1.5, -38 + st, 6, mood, face);
   mouth(face * 1.5, -29 + st, mood, 6.5);
 };
+const snowman = ({ mood, face }: Look) => {
+  const g = pen.g,
+    st = Math.sin(pen.time * 2.4) * 0.7;
+  oval(0, -1.5, 21, 4, "#9fd4f5");
+  for (const s of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(s * 13, -22 + st);
+    g.lineTo(s * 22, -30 + st);
+    g.moveTo(s * 18, -26.5 + st);
+    g.lineTo(s * 23, -25 + st);
+    g.strokeStyle = C.ink;
+    g.lineWidth = 3;
+    g.stroke();
+  }
+  oval(0, -13, 17, 13, "#f4fbff");
+  oval(0, -33 + st, 12.5, 11, "#ffffff");
+  eyes(face * 1.5, -35.5 + st, 4.6, mood, face);
+  mouth(face * 1.5, -26.5 + st, mood, 4.5);
+  poly([
+    [face * 1.5, -33 + st],
+    [face * 12, -30.5 + st],
+    [face * 1.5, -29.5 + st],
+  ]);
+  paint("#ff8a2b", 1.8);
+  rr(-13, -44 + st, 26, 4, 2);
+  paint("#3a4a86");
+  rr(-8.5, -54 + st, 17, 11, 2);
+  paint("#3a4a86");
+};
+const puddle = () => {
+  oval(0, -3, 20, 4.5, "#9fd4f5");
+  oval(-5, -4, 7, 1.5, "#e6f6ff", false);
+  poly([
+    [6, -4],
+    [17, -8],
+    [8, -1],
+  ]);
+  paint("#ff8a2b", 1.8);
+};
 /** Who stands there: the bigger the number, the bigger the enemy. */
 const who = (t: Thing): [(l: Look) => void, number] =>
   t.kind === "boss"
     ? [boss, 59]
     : t.kind === "grower"
       ? [shroom, 41]
-      : "n" in t && t.n <= 4
-        ? [slime, 27]
-        : "n" in t && t.n <= 12
-          ? [goblin, 40]
-          : "n" in t && t.n <= 35
-            ? [bones, 44]
-            : [ogre, 51];
-export const fights = (t: Thing) => t.kind === "enemy" || t.kind === "boss" || t.kind === "grower";
+      : t.kind === "melter"
+        ? t.n > 0
+          ? [snowman, 55]
+          : [puddle, 13]
+        : "n" in t && t.n <= 4
+          ? [slime, 27]
+          : "n" in t && t.n <= 12
+            ? [goblin, 40]
+            : "n" in t && t.n <= 35
+              ? [bones, 44]
+              : [ogre, 51];
+export const fights = (t: Thing) =>
+  t.kind === "enemy" || t.kind === "boss" || t.kind === "grower" || t.kind === "melter";
 const TALL: Partial<Record<Thing["kind"], number>> = { plus: 38, times: 39, minus: 29, halve: 30, mirror: 40, key: 25 };
 /** How high the thing is, so its number can sit on top. */
 export const tall = (t: Thing) => (fights(t) ? who(t)[1] : TALL[t.kind]!);

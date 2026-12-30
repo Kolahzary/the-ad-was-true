@@ -94,9 +94,10 @@ export const options = (level: TowerLevel, state: TowerState): number[] => {
   return out;
 };
 
-/// The number of a fight thing right now. A grower adds `grow` for every room entered so far.
+/// The number of a fight thing right now. A grower adds `grow` for every room entered so far, a melter loses `melt`.
 export const thingValue = (thing: Thing, turn: number): number => {
   if (thing.kind === "grower") return thing.n + thing.grow * turn;
+  if (thing.kind === "melter") return Math.max(0, thing.n - thing.melt * turn);
   if (thing.kind === "enemy" || thing.kind === "boss" || thing.kind === "plus" || thing.kind === "minus") return thing.n;
   return 0;
 };
@@ -146,7 +147,7 @@ export function execute(
     const t = things[i] as Thing;
     if (i === 1 && probe) probe.second[room] = 1;
     switch (t.kind) {
-      case "enemy": case "boss": case "grower": {
+      case "enemy": case "boss": case "grower": case "melter": {
         const n = thingValue(t, turn);
         const boss = t.kind === "boss";
         if (p > n) {

@@ -4,6 +4,8 @@ export type Thing =
   | { kind: "enemy"; n: number }
   | { kind: "boss"; n: number }
   | { kind: "grower"; n: number; grow: number }
+  /// Ours: a snowman, who loses `melt` for every room entered so far and ends as a puddle.
+  | { kind: "melter"; n: number; melt: number }
   | { kind: "plus"; n: number }
   | { kind: "times"; k: number }
   | { kind: "minus"; n: number }
@@ -13,7 +15,7 @@ export type Thing =
 
 export type ThingKind = Thing["kind"];
 
-export const THING_KINDS: readonly ThingKind[] = ["enemy", "boss", "grower", "plus", "times", "minus", "halve", "mirror", "key"];
+export const THING_KINDS: readonly ThingKind[] = ["enemy", "boss", "grower", "melter", "plus", "times", "minus", "halve", "mirror", "key"];
 
 export interface Room {
   /// One or two things, resolved left to right.
@@ -68,7 +70,7 @@ export const piecesOf = (level: TowerLevel): Piece[] => {
     if (room.max !== undefined) seen.add("limit");
     if (room.locked) seen.add("lock");
   }
-  const order: Piece[] = ["enemy", "grower", "plus", "times", "minus", "halve", "mirror", "key", "limit", "lock"];
+  const order: Piece[] = ["enemy", "grower", "melter", "plus", "times", "minus", "halve", "mirror", "key", "limit", "lock"];
   return order.filter((p) => seen.has(p));
 };
 
@@ -112,6 +114,7 @@ export function validateLevel(input: unknown, campaign = false): TowerLevel {
       switch (t.kind) {
         case "enemy": case "boss": case "plus": case "minus": need("n", 1); break;
         case "grower": need("n", 1); need("grow", 1); break;
+        case "melter": need("n", 1); need("melt", 1); break;
         case "times": case "halve": need("k", 2); break;
         default: break;
       }

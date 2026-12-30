@@ -10,7 +10,7 @@ export type Explained = ThingKind | "limit" | "lock" | "wall" | "entry";
 /// Every piece, in the order its line is shown: how to move first, then what fights, then what
 /// changes a number, then the rules of the house.
 export const EXPLAINED: readonly Explained[] = [
-  "entry", "enemy", "boss", "plus", "times", "minus", "halve", "mirror", "key", "lock", "limit", "grower", "wall",
+  "entry", "enemy", "boss", "plus", "times", "minus", "halve", "mirror", "key", "lock", "limit", "grower", "melter", "wall",
 ];
 
 export const EXPLAINERS: Record<Explained, string> = {
@@ -26,6 +26,7 @@ export const EXPLAINERS: Record<Explained, string> = {
   lock: "A locked room needs a key.",
   limit: "A weak floor holds its number. Anything bigger falls through.",
   grower: "A green rival grows by its green badge each time you enter any room.",
+  melter: "A snowman loses the number on his blue badge each time you enter any room.",
   wall: "A wall with no gap is solid. Find another way round.",
 };
 

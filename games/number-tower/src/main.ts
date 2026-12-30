@@ -59,6 +59,9 @@ const { chapters, levels, odds } = data as unknown as {
 };
 const ORDER = chapters.flatMap((c) => c.levels);
 
+/* somebody who had done all of these sees that there are more */
+const OLD = 32;
+
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "info";
 interface Save {
@@ -101,7 +104,7 @@ let gone = new Set<string>(),
   laugh = false;
 const bits = makeBits();
 let pops: { x: number; y: number; s: string; c: string; t: number }[] = [],
-  flung: { th: Thing; x: number; y: number; t: number }[] = [];
+  flung: { th: Thing; k: number; x: number; y: number; t: number }[] = [];
 const store = () => keep("numtower", JSON.stringify(save));
 const pct = (p: number) => {
   const v = p * 100;
@@ -227,6 +230,11 @@ const linked = (a: number, b: number) =>
   (Math.abs(a - b) === level.w || (Math.abs(a - b) === 1 && row(a) === row(b))) &&
   !level.walls.some(([p, q]) => (p === a && q === b) || (p === b && q === a));
 const near = (i: number) => [i - 1, i + 1, i - level.w, i + level.w].filter((j) => linked(i, j));
+/** A cleared room right beside this one, with a closed wall or floor in between. */
+const walledOff = (i: number) =>
+  [i - 1, i + 1, i - level.w, i + level.w].some(
+    (j) => hist.includes(j) && (Math.abs(i - j) === level.w || row(i) === row(j)) && !linked(i, j),
+  );
 /** The way from where he stands to a room, through rooms he has cleared. */
 const route = (from: number | null, to: number): P[] => {
   if (asAd()) return [from === null ? home : stand(from), stand(to)];
@@ -374,6 +382,15 @@ const paintFront = () => {
         y = base - (r + 1) * cellH,
         open = k === 0 ? asAd() : k < level.w && linked(i - 1, i);
       bricks(c, left + k * cellW - 4, y - 4, WALL, open ? cellH - door : cellH + 4);
+      /* a wooden beam over every doorway: a closed wall has none, and that is easy to miss on a small phone */
+      if (open && k > 0) {
+        rr(left + k * cellW - 11, y + cellH - door - 7, 22, 7, 2, c);
+        c.fillStyle = "#c98a4b";
+        c.fill();
+        c.strokeStyle = C.ink;
+        c.lineWidth = 2;
+        c.stroke();
+      }
     }
   bricks(c, left - 8, top - 6, wide + 16, 10);
   for (let x = left - 8, n = 0; x < left + wide; x += 18, n++) if (n % 2 === 0) bricks(c, x, top - 15, 14, 10);
@@ -437,19 +454,28 @@ const nameOf = (t: Thing) =>
           ? `÷${t.k}`
           : "";
 /** The moment something lands: the blow, the pick-up, the crack. */
+/** What stands there now: a snowman gets smaller with his number, down to a puddle. */
+const asNow = (t: Thing, v: number): Thing => (t.kind === "melter" ? { ...t, n: v } : t),
+  sizeNow = (t: Thing, v: number) => (t.kind === "melter" && v > 0 ? 0.62 + 0.38 * Math.min(1, v / t.n) : 1);
 const land = (b: Beat) => {
   const n = b.thing ?? 0,
     t = level.rooms[b.room]!.things[n],
     s = stand(b.room),
     x = b.thing === undefined ? s.x : slot(b.room, n),
     y = s.y - 20;
-  if (b.kind === "fight") {
+  if (b.kind === "fight" && !b.n) {
+    /* he walks through what is left of a snowman */
+    play("drain");
+    gone.add(b.room + ":" + n);
+    burst(x, s.y - 4, 14, ["#9fd4f5", "#fff"], 130, 300, 3, 0.5, 1);
+    pops.push({ x, y: y - 14, s: "+0", c: C.sky, t: 0 });
+  } else if (b.kind === "fight") {
     play("hit");
     shake = t.kind === "boss" ? 1.4 : 0.8;
     burst(x - 8, y, 14, ["#fff", C.gold, C.red], 190, 200, 3.5, 0.5, 1);
     if (b.won) {
       gone.add(b.room + ":" + n);
-      flung.push({ th: t, x, y: s.y, t: 0 });
+      flung.push({ th: asNow(t, b.n!), k: sizeNow(t, b.n!), x, y: s.y, t: 0 });
       bump = 1;
       pops.push({ x, y: y - 14, s: `+${b.n}`, c: C.sky, t: 0 });
     } else laugh = true;
@@ -531,7 +557,9 @@ const tryRoom = (i: number, from?: P) => {
         ? "Locked. He needs a key first."
         : level.entries.some((e) => !hist.includes(e)) && !hist.length
           ? "He starts in a ground floor room."
-          : "No way in from here yet. Clear a room next to it.",
+          : walledOff(i)
+            ? "There is a wall in between. Find another way in."
+            : "No way in from here yet. Clear a room next to it.",
     );
     return false;
   }
@@ -652,9 +680,10 @@ const draw = (dt: number) => {
       y = base - (row(i) + 1) * cellH,
       been = hist.includes(i) && !(i === hist[hist.length - 1] && (busy || (over && !won))),
       open = ok.includes(i);
-    g.fillStyle = !room ? C.stoneD : been ? "#d9a65f" : open || i === hist[hist.length - 1] ? "#7a66a6" : "#4d4173";
-    g.fillRect(x, y, cellW + 0.6, cellH + 0.6);
+    /* no room at all: one looks through the tower */
     if (!room) return;
+    g.fillStyle = been ? "#d9a65f" : open || i === hist[hist.length - 1] ? "#7a66a6" : "#4d4173";
+    g.fillRect(x, y, cellW + 0.6, cellH + 0.6);
     g.save();
     g.beginPath();
     g.rect(x, y, cellW, cellH);
@@ -725,23 +754,25 @@ const draw = (dt: number) => {
         fighting = b?.kind === "fight" && here && b.thing === n,
         v = fighting ? b!.n! : thingValue(th, st.turn),
         danger = v >= p,
-        k = th.kind === "boss" ? Math.min(F * 1.08, (cellH - 32) / 60) : F,
+        k = th.kind === "boss" ? Math.min(F * 1.08, (cellH - 32) / 60) : F * sizeNow(th, v),
+        now = asNow(th, v),
         used = hist.includes(i);
       const mood: Mood = fights(th) ? (here && laugh ? "grin" : danger ? "grin" : "scared") : "",
         jump = here && laugh && fights(th) ? -Math.abs(Math.sin(time * 9)) * 6 : 0;
       if (used && !fights(th)) g.globalAlpha = 0.45;
-      thing(th, tx + (fighting && !fired ? Math.sin(t * 40) * 1.5 : 0), ty + jump, k, mood);
+      thing(now, tx + (fighting && !fired ? Math.sin(t * 40) * 1.5 : 0), ty + jump, k, mood);
       g.globalAlpha = 1;
       if (used && !fights(th)) return;
-      const ny = ty - tall(th) * k - 5 + jump,
+      const ny = ty - tall(now) * k - 5 + jump,
         sz = (String(v).length > 2 && room.things.length > 1 ? 16 : 18) * Math.min(F, 1.25);
       if (fights(th)) figure(String(v), tx, ny, sz, danger ? C.bad : "#fff");
       else if (nameOf(th))
         figure(nameOf(th), tx, ny, sz, th.kind === "minus" || th.kind === "halve" ? "#ffb25e" : C.good);
-      if (th.kind === "grower") {
-        const gy = ty - 26 * k;
+      if (th.kind === "grower" || (th.kind === "melter" && v > 0)) {
+        const grows = th.kind === "grower",
+          gy = ty - (grows ? 26 * k : 13 * k);
         rr(tx - 13, gy - 8, 26, 16, 5);
-        g.fillStyle = "#1f6b12";
+        g.fillStyle = grows ? "#1f6b12" : "#1c56a8";
         g.fill();
         g.strokeStyle = C.ink;
         g.lineWidth = 1.8;
@@ -749,7 +780,7 @@ const draw = (dt: number) => {
         g.fillStyle = "#fff";
         g.font = "800 14px 'Baloo 2',sans-serif";
         g.textAlign = "center";
-        g.fillText(`+${th.grow}`, tx, gy + 5);
+        g.fillText(grows ? `+${th.grow}` : `-${th.melt}`, tx, gy + 5);
       }
     });
     if (room.max !== undefined && !hist.includes(i)) {
@@ -792,7 +823,7 @@ const draw = (dt: number) => {
     f.t += dt * 2;
     if (f.t < 1) {
       g.globalAlpha = 1 - f.t * f.t;
-      thing(f.th, f.x + f.t * 34, f.y - Math.sin(f.t * 2.6) * 26, F * (1 - f.t * 0.3), "ko", -1, f.t * 2.4);
+      thing(f.th, f.x + f.t * 34, f.y - Math.sin(f.t * 2.6) * 26, F * f.k * (1 - f.t * 0.3), "ko", -1, f.t * 2.4);
       g.globalAlpha = 1;
     }
   }
@@ -875,6 +906,10 @@ const NEW: Record<string, [Thing | string, string]> = {
     { kind: "grower", n: 5, grow: 2 },
     "Mushrooms grow. The green sign says how much they gain every time he enters a room.",
   ],
+  melter: [
+    { kind: "melter", n: 9, melt: 3 },
+    "Snowmen melt. The blue sign says how much they lose every time he enters a room. In the end there is only a puddle.",
+  ],
 };
 const partsOf = (l: TowerLevel) => {
   const s = new Set<string>();
@@ -895,7 +930,7 @@ const icon = (c: HTMLCanvasElement, what: Thing | string) => {
   pen.g.scale(2.5, 2.5);
   pen.g.lineCap = "round";
   if (typeof what !== "string") {
-    thing(what, 32, 53, 1.05);
+    thing(what, 32, what.kind === "melter" ? 56 : 53, what.kind === "melter" ? 0.88 : 1.05);
   } else if (what === "17") {
     thing({ kind: "enemy", n: 12 }, 32, 58, 0.85, "grin");
     figure("17", 32, 21, 19, C.bad);
@@ -987,6 +1022,8 @@ const menu = () => {
   show("ad", false);
   show("menu", true);
   list.paint();
+  if (ORDER.every((q, i) => !!save.done[q] === i < OLD))
+    $("total").insertAdjacentHTML("afterbegin", `${ORDER.length - OLD} new towers are waiting!<br>`);
   tellUpdated(save, $("chapters"));
   const n = save.day === date() ? save.dayStars : 0;
   $("dayn").textContent = n ? `${n} of 3 stars` : "New every day";
@@ -1006,6 +1043,20 @@ const LOST: Record<string, string> = {
   drain: "Nothing left of him",
   halve: "Nothing left of him",
   stuck: "Nowhere left to go",
+};
+/** What a snowman had to do with it: he was the one, or he gave too little against the one behind him. */
+const snowSays = () => {
+  const last = hist[hist.length - 1],
+    things = level.rooms[last]!.things,
+    snow = things.findIndex((t) => t.kind === "melter");
+  if (lossCause !== "fight" || snow < 0) return "";
+  const blow = enter(level, st, last).events.pop(),
+    by = blow?.kind === "fight" ? blow.thing : -1,
+    v = thingValue(things[snow], st.turn),
+    then = thingValue(things[snow], st.turn + 1);
+  if (by === snow) return ` One room later the snowman is ${then ? `only ${then}` : "a puddle"}.`;
+  if (by > snow) return v ? ` The snowman only gave him ${v}.` : " Nothing was left of the snowman.";
+  return "";
 };
 const over = () => {
   const o = sim.outcome!,
@@ -1029,7 +1080,7 @@ const over = () => {
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && !today && !next ? "You finished the ad" : "The cat is free"}</h2><p>He ended on ${end}. ${end >= best ? "No order does better." : `The best order reaches ${best}.`}${hinted ? " The hint cost a star." : ""} Picking rooms at random wins this tower ${pct(oddsNow())} of the time.</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
     if (next) $("nx").onclick = () => go(next);
   } else {
-    c.innerHTML = `<h2>${LOST[lossCause] ?? "He lost"}</h2><p>${o.reason}</p><button class="go" id="ub">Take it back</button><div class="two"><button id="ag">Start over</button><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<h2>${LOST[lossCause] ?? "He lost"}</h2><p>${o.reason}${snowSays()}</p><button class="go" id="ub">Take it back</button><div class="two"><button id="ag">Start over</button><button id="lv">Levels</button></div>`;
     $("ub").onclick = undo;
   }
   $("ag").onclick = () => {

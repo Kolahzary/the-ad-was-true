@@ -100,6 +100,7 @@ const placeholder = (kind: ThingKind): Thing => {
     case "enemy": return { kind, n: 0 };
     case "boss": return { kind, n: BOSS_SENTINEL };
     case "grower": return { kind, n: 0, grow: 1 };
+    case "melter": return { kind, n: 0, melt: 1 };
     case "plus": return { kind, n: 0 };
     case "minus": return { kind, n: 0 };
     case "times": return { kind, k: 2 };

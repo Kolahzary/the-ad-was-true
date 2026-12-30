@@ -1,0 +1,24 @@
+{
+  "id": "cold-feet",
+  "name": "Cold feet",
+  "hint": "The snowman stands on a wooden floor that holds 13.",
+  "start": 3,
+  "w": 3,
+  "h": 3,
+  "rooms": [
+    { "things": [{ "kind": "minus", "n": 2 }] },
+    { "things": [{ "kind": "enemy", "n": 2 }] },
+    { "things": [{ "kind": "enemy", "n": 3 }] },
+    { "things": [{ "kind": "plus", "n": 6 }] },
+    { "things": [{ "kind": "melter", "n": 20, "melt": 4 }], "max": 13 },
+    { "things": [{ "kind": "key" }] },
+    { "things": [{ "kind": "times", "k": 2 }] },
+    { "things": [{ "kind": "boss", "n": 53 }] },
+    { "things": [{ "kind": "enemy", "n": 16 }] }
+  ],
+  "walls": [],
+  "entries": [0, 1, 2],
+  "solution": [0, 3, 1, 4, 2, 5, 8, 6, 7],
+  "best": 125,
+  "seed": 0
+}

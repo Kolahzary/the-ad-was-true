@@ -5,7 +5,7 @@ Our own code is MIT (`LICENSE`). It stands on other people's open source work:
 | Used in | What | From | Licence |
 | --- | --- | --- | --- |
 | Pull the pin | Rules, physics set-up, the first 30 levels, their hints and counted odds (`vendor/actual-gameplay/`) | [BaesTheorem/actual-gameplay](https://github.com/BaesTheorem/actual-gameplay) at `43d499d`, © 2026 Alex Hedtke | MIT, `vendor/actual-gameplay/LICENSE` |
-| Number tower | Rules, 32 levels, solver, counted odds and the daily tower (`vendor/actual-gameplay/`: `sim/tower*`, `tower-levels/`, `tower-odds.json`) | The same project and commit | MIT, the same file |
+| Number tower | Rules (the snowmen in them are ours), the first 32 towers, solver, counted odds and the daily tower (`vendor/actual-gameplay/`: `sim/tower*`, `tower-levels/`, `tower-odds.json`) | The same project and commit | MIT, the same file |
 | Save the dog | Rules, the first 30 levels and their hints, with the changes below (`vendor/actual-gameplay/`: `sim/savedog*`, `dog-levels/`) | The same project and commit | MIT, the same file |
 | Pull the pin, Save the dog | 2D physics | [Planck.js](https://github.com/piqnt/planck.js) 1.5.1, © Erin Catto, Ali Shakiba | MIT |
 | Army and gates, Hold the path, King on the wall, Evolution run | 3D drawing | [Three.js](https://github.com/mrdoob/three.js) r160, © 2010-2023 three.js authors | MIT |

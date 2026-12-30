@@ -713,7 +713,9 @@ const signs = async (page, check) => {
           count++;
           for (const b of texts)
             if (/\d/.test(b.s) && a !== b && a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1)
-              covered.push(`${n < 32 ? `tower ${n + 1}` : `day ${n - 32}`}: ${a.s} over ${b.s}`);
+              covered.push(
+                `${n < tower.ORDER.length ? `tower ${n + 1}` : `day ${n - tower.ORDER.length}`}: ${a.s} over ${b.s}`,
+              );
         }
       });
       delete c.fillText;
@@ -723,6 +725,58 @@ const signs = async (page, check) => {
     check(count > 60, "found only", count, "signs");
     check(!covered.length, `at ${width}x${height}`, covered.length, "signs cover a number:", covered.join(", "));
   }
+};
+
+/** Number tower: somebody who had finished it sees that there is more, snowmen melt on the screen too, and a closed wall is called a wall. */
+const snowmen = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}number-tower/index.html`);
+  await page.waitForFunction(() => window.tower?.mode);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(tower.ORDER.slice(0, 32).map((id) => [id, 3]));
+    const known = "red walk wall times minus halve mirror key lock limit grower".split(" ");
+    localStorage.setItem("numtower", JSON.stringify({ done, seen: true, known, day: "", dayStars: 0 }));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.tower?.mode === "menu");
+  const total = await page.textContent("#total"),
+    go = await page.textContent("#go");
+  check(total === "15 new towers are waiting!96 of 141 stars" && go === "Play 5-1", "the menu says", total, go);
+  await look("new towers");
+  const tap = async (i) => {
+      const s = await page.evaluate((n) => tower.spot(n), i);
+      await page.mouse.click(s.x + 9, s.y + 7);
+      await page.evaluate(() => {
+        for (let n = 0; n < 300 && (tower.sim.busy || n < 2); n++) tower.tick(0.05);
+      });
+    },
+    card = (text) =>
+      page
+        .waitForFunction((t) => document.getElementById("card").textContent.includes(t), text)
+        .then(
+          () => true,
+          () => false,
+        );
+  await page.click("#go");
+  check(await card("Snowmen melt"), "the first snowman isn't explained");
+  await page.click("#ok");
+  /* one room too soon, back, and then the right way */
+  await tap(1);
+  await tap(0);
+  await page.evaluate(() => tower.undo());
+  await page.evaluate(() => tower.undo());
+  for (const i of await page.evaluate(() => tower.level.solution)) await tap(i);
+  check(await card("No order does better"), "5-1 is not won by its own best order");
+  check((await page.evaluate(() => tower.save.done["first-snow"])) === 3, "5-1 has no stars");
+  /* one room too many, and the snowman before the boss has hardly anything left */
+  await page.evaluate(() => tower.go("snowy-guard"));
+  for (const i of [1, 0, 2, 4, 5, 3, 6, 7]) await tap(i);
+  check(await card("The snowman only gave him 8"), "a snowman who came too late isn't blamed");
+  await look("melted");
+  /* a closed floor between the room he stands in and the one above */
+  await page.evaluate(() => tower.go("take-your-time"));
+  for (const i of [0, 2, 4]) await tap(i);
+  const [tip, been] = await page.evaluate(() => [document.getElementById("tip").textContent, tower.hist.join()]);
+  check(tip.includes("There is a wall in between") && been === "0,2", "at a closed floor it says", tip, been);
 };
 
 /** Save the dog: draw an arch around him with a finger, say that it felt like cheating, send it, and watch exactly that. */
@@ -1627,6 +1681,7 @@ for (const size of SIZES) {
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
+  if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "snowmen", size, false, snowmen) });
 
   if (games.includes("save-the-dog"))
     jobs.push(

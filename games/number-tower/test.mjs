@@ -45,8 +45,8 @@ const recount = (l) => {
         won = false;
       for (const t of r.things) {
         if (dead) break;
-        if (t.kind === "enemy" || t.kind === "boss" || t.kind === "grower") {
-          const v = t.n + (t.grow ?? 0) * been.length;
+        if (t.kind === "enemy" || t.kind === "boss" || t.kind === "grower" || t.kind === "melter") {
+          const v = Math.max(0, t.n + ((t.grow ?? 0) - (t.melt ?? 0)) * been.length);
           if (m <= v) dead = true;
           else {
             m += v;
@@ -120,6 +120,75 @@ if (ids.length !== Object.keys(levels).length) {
 for (const id of ids) {
   T.validateLevel(levels[id], true);
   check(id, levels[id], odds[id]);
+}
+
+/* Lazy players in our own towers. They all look one room ahead and never walk into a loss they can see. Each plays twice: taking the boss as
+   soon as he can be beaten, and leaving him for the end. */
+const chaptersIn = (file) => JSON.parse(readFileSync(file, "utf8")).flatMap((c) => c.levels),
+  theirs = chaptersIn("../../vendor/actual-gameplay/tower-levels/chapters.json"),
+  ours = chaptersIn("levels/chapters.json");
+if (ids.join() !== [...theirs, ...ours].join()) {
+  bad++;
+  console.log("BAD  the old towers come first, in their old order");
+}
+const FIGHTS = ["enemy", "grower", "melter", "boss"],
+  small = ({ fight, gains }) => (gains ? 1e4 - fight : -1);
+const lazy = {
+  smallest: small,
+  biggest: ({ fight, gains }) => (gains ? 1e4 : 0) + fight,
+  highest: ({ now }) => now,
+  lowest: ({ i }) => -i,
+  "lowest right": ({ i, w }) => -Math.floor(i / w) * 10 + (i % w),
+  up: ({ i }) => i,
+  "snowman first": (o) => (o.snow ? 1e5 : 0) + small(o),
+  "snowman last": (o) => (o.snow ? -1e5 : 0) + small(o),
+  "mushroom first": (o) => (o.shroom ? 1e5 : 0) + small(o),
+  "gifts first": (o) => (o.gains && o.fight < 0 ? 1e5 : 0) + small(o),
+};
+const lazyStars = (l, like, bossSoon) => {
+  let st = T.startState(l);
+  for (;;) {
+    const all = T.options(l, st).map((i) => {
+        const r = T.enter(l, st, i, false),
+          things = l.rooms[i].things,
+          foe = things.find((t) => FIGHTS.includes(t.kind)),
+          has = (k) => things.some((t) => t.kind === k),
+          now = r.state?.power ?? -1;
+        return {
+          i,
+          r,
+          now,
+          w: l.w,
+          gains: now >= st.power,
+          fight: foe ? T.thingValue(foe, st.turn) : -1,
+          snow: has("melter"),
+          shroom: has("grower"),
+          boss: has("boss"),
+        };
+      }),
+      safe = all.filter((o) => o.r.result !== "loss"),
+      open = safe.length ? safe : all,
+      rest = open.filter((o) => !o.boss),
+      can = bossSoon ? open.find((o) => o.r.result === "win") : undefined,
+      pick = can ?? (rest.length ? rest : open).reduce((a, o) => (like(o) > like(a) ? o : a));
+    if (pick.r.result === "win") return T.starsFor(pick.r.final, l.best);
+    if (pick.r.result === "loss") return 0;
+    st = pick.r.state;
+  }
+};
+/* the first one shows what a snowman is, and in the other one the boss is easy and the best number is not */
+const EASY = { "first-snow": 3, "whats-the-hurry": 1 };
+for (const id of ours)
+  for (const [name, like] of Object.entries(lazy))
+    for (const soon of [true, false])
+      if (lazyStars(levels[id], like, soon) > (EASY[id] ?? 0)) {
+        bad++;
+        console.log("BAD ", id, "is won lazily:", name, soon ? "" : "and the boss last");
+      }
+const snow = { kind: "melter", n: 10, melt: 3 };
+if ([0, 1, 2, 3, 4, 9].map((turn) => T.thingValue(snow, turn)).join() !== "10,7,4,1,0,0") {
+  bad++;
+  console.log("BAD  a snowman melts the wrong way");
 }
 for (let i = 0; i < 366; i++) {
   const d = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10),

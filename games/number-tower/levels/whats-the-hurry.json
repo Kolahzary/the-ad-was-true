@@ -1,0 +1,29 @@
+{
+  "id": "whats-the-hurry",
+  "name": "What's the hurry?",
+  "hint": "This boss is easy. The best number is not.",
+  "start": 7,
+  "w": 3,
+  "h": 3,
+  "rooms": [
+    { "things": [{ "kind": "enemy", "n": 6 }] },
+    { "things": [{ "kind": "plus", "n": 3 }] },
+    { "things": [{ "kind": "halve", "k": 2 }] },
+    { "things": [{ "kind": "enemy", "n": 5 }] },
+    { "things": [{ "kind": "enemy", "n": 7 }] },
+    { "things": [{ "kind": "melter", "n": 24, "melt": 4 }] },
+    {
+      "things": [
+        { "kind": "times", "k": 2 },
+        { "kind": "grower", "n": 7, "grow": 3 }
+      ]
+    },
+    { "things": [{ "kind": "boss", "n": 37 }] },
+    { "things": [{ "kind": "mirror" }] }
+  ],
+  "walls": [],
+  "entries": [0, 1, 2],
+  "solution": [1, 4, 3, 2, 5, 8, 0, 6, 7],
+  "best": 259,
+  "seed": 0
+}

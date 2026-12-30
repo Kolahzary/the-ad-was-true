@@ -1,0 +1,26 @@
+{
+  "id": "one-after-the-other",
+  "name": "One after the other",
+  "hint": "Three snowmen, and no time to stand around.",
+  "start": 5,
+  "w": 2,
+  "h": 4,
+  "rooms": [
+    { "things": [{ "kind": "enemy", "n": 5 }] },
+    { "things": [{ "kind": "plus", "n": 3 }] },
+    { "things": [{ "kind": "melter", "n": 14, "melt": 5 }] },
+    { "things": [{ "kind": "enemy", "n": 4 }] },
+    { "things": [{ "kind": "plus", "n": 3 }] },
+    { "things": [{ "kind": "melter", "n": 34, "melt": 6 }] },
+    { "things": [{ "kind": "melter", "n": 71, "melt": 9 }] },
+    { "things": [{ "kind": "boss", "n": 55 }] }
+  ],
+  "walls": [
+    [2, 4],
+    [5, 7]
+  ],
+  "entries": [0, 1],
+  "solution": [1, 0, 3, 5, 4, 6, 2, 7],
+  "best": 117,
+  "seed": 0
+}

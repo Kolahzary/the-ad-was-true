@@ -1,0 +1,21 @@
+{
+  "id": "first-snow",
+  "name": "First snow",
+  "hint": "Too strong for him now. But the sun is out.",
+  "start": 4,
+  "w": 2,
+  "h": 3,
+  "rooms": [
+    { "things": [{ "kind": "enemy", "n": 4 }] },
+    { "things": [{ "kind": "plus", "n": 3 }] },
+    { "things": [{ "kind": "melter", "n": 16, "melt": 3 }] },
+    { "things": [{ "kind": "enemy", "n": 4 }] },
+    { "things": [{ "kind": "plus", "n": 2 }] },
+    { "things": [{ "kind": "boss", "n": 24 }] }
+  ],
+  "walls": [],
+  "entries": [0, 1],
+  "solution": [1, 0, 2, 3, 4, 5],
+  "best": 51,
+  "seed": 0
+}

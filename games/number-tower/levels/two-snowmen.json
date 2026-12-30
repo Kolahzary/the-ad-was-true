@@ -1,0 +1,24 @@
+{
+  "id": "two-snowmen",
+  "name": "Two snowmen",
+  "hint": "One loses 8 with every room, the other one only 1.",
+  "start": 6,
+  "w": 3,
+  "h": 3,
+  "rooms": [
+    { "things": [{ "kind": "enemy", "n": 5 }] },
+    { "things": [{ "kind": "plus", "n": 4 }] },
+    { "things": [{ "kind": "enemy", "n": 5 }] },
+    { "things": [{ "kind": "melter", "n": 33, "melt": 8 }] },
+    { "things": [{ "kind": "enemy", "n": 11 }] },
+    { "things": [{ "kind": "melter", "n": 17, "melt": 1 }] },
+    { "things": [{ "kind": "enemy", "n": 24 }] },
+    { "things": [{ "kind": "boss", "n": 152 }] },
+    { "things": [{ "kind": "times", "k": 2 }] }
+  ],
+  "walls": [[1, 4]],
+  "entries": [0, 1, 2],
+  "solution": [0, 2, 5, 3, 1, 4, 6, 8, 7],
+  "best": 310,
+  "seed": 0
+}

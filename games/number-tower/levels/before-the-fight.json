@@ -1,0 +1,28 @@
+{
+  "id": "before-the-fight",
+  "name": "Before the fight",
+  "hint": "A potion, and a snowman right behind it.",
+  "start": 7,
+  "w": 2,
+  "h": 4,
+  "rooms": [
+    { "things": [{ "kind": "plus", "n": 5 }] },
+    { "things": [{ "kind": "enemy", "n": 3 }] },
+    { "things": [{ "kind": "enemy", "n": 3 }] },
+    { "things": [{ "kind": "enemy", "n": 4 }] },
+    {
+      "things": [
+        { "kind": "times", "k": 2 },
+        { "kind": "melter", "n": 54, "melt": 6 }
+      ]
+    },
+    { "things": [{ "kind": "plus", "n": 8 }] },
+    { "things": [{ "kind": "enemy", "n": 17 }] },
+    { "things": [{ "kind": "boss", "n": 99 }] }
+  ],
+  "walls": [[3, 5]],
+  "entries": [0, 1],
+  "solution": [0, 2, 3, 4, 1, 5, 6, 7],
+  "best": 201,
+  "seed": 0
+}

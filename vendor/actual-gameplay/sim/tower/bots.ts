@@ -24,7 +24,7 @@ export type RoomClass = "enemy" | "curse" | "mirror" | "times" | "good";
 /// has minus or halve and no enemy; then mirror, then times; a room with only plus and key is good.
 export const classOf = (room: Room): RoomClass => {
   const kinds = room.things.map((t) => t.kind);
-  if (kinds.some((k) => k === "enemy" || k === "grower" || k === "boss")) return "enemy";
+  if (kinds.some((k) => k === "enemy" || k === "grower" || k === "melter" || k === "boss")) return "enemy";
   if (kinds.some((k) => k === "minus" || k === "halve")) return "curse";
   if (kinds.includes("mirror")) return "mirror";
   if (kinds.includes("times")) return "times";
@@ -34,7 +34,7 @@ export const classOf = (room: Room): RoomClass => {
 /// The number of the first thing in the room that fights, as it stands this turn.
 const fightNumber = (room: Room, turn: number): number => {
   for (const t of room.things) {
-    if (t.kind === "enemy" || t.kind === "grower" || t.kind === "boss") return thingValue(t, turn);
+    if (t.kind === "enemy" || t.kind === "grower" || t.kind === "melter" || t.kind === "boss") return thingValue(t, turn);
   }
   return Infinity;
 };

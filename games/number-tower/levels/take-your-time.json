@@ -1,0 +1,23 @@
+{
+  "id": "take-your-time",
+  "name": "Take your time",
+  "hint": "Nobody walks into spikes for fun.",
+  "start": 5,
+  "w": 2,
+  "h": 4,
+  "rooms": [
+    { "things": [{ "kind": "enemy", "n": 2 }] },
+    { "things": [{ "kind": "minus", "n": 2 }] },
+    { "things": [{ "kind": "minus", "n": 2 }] },
+    { "things": [{ "kind": "enemy", "n": 2 }] },
+    { "things": [{ "kind": "melter", "n": 25, "melt": 3 }] },
+    { "things": [{ "kind": "enemy", "n": 6 }] },
+    { "things": [{ "kind": "boss", "n": 60 }] },
+    { "things": [{ "kind": "times", "k": 3 }] }
+  ],
+  "walls": [[2, 4]],
+  "entries": [0, 1],
+  "solution": [0, 1, 3, 5, 2, 4, 7, 6],
+  "best": 123,
+  "seed": 0
+}

@@ -1,0 +1,31 @@
+[
+  {
+    "id": "5",
+    "title": "They melt",
+    "blurb": "Snowmen. Too strong now, worth nothing later. When do you go there?",
+    "levels": [
+      "first-snow",
+      "before-he-is-gone",
+      "cold-feet",
+      "take-your-time",
+      "snowy-guard",
+      "up-and-down",
+      "two-snowmen",
+      "the-other-way-round"
+    ]
+  },
+  {
+    "id": "6",
+    "title": "The top floors",
+    "blurb": "Gaps, crowded rooms and a lot of snow. Look before he walks.",
+    "levels": [
+      "whats-the-hurry",
+      "one-after-the-other",
+      "mind-the-gap",
+      "before-the-fight",
+      "roommates",
+      "too-heavy",
+      "avalanche"
+    ]
+  }
+]

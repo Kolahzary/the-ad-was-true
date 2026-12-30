@@ -1,0 +1,23 @@
+{
+  "id": "the-other-way-round",
+  "name": "The other way round",
+  "hint": "The mirror is worth a lot today, or nothing at all.",
+  "start": 7,
+  "w": 2,
+  "h": 4,
+  "rooms": [
+    { "things": [{ "kind": "enemy", "n": 2 }] },
+    { "things": [{ "kind": "enemy", "n": 7 }] },
+    { "things": [{ "kind": "melter", "n": 11, "melt": 3 }] },
+    { "things": [{ "kind": "enemy", "n": 2 }] },
+    { "things": [{ "kind": "mirror" }] },
+    { "things": [{ "kind": "enemy", "n": 14 }] },
+    { "things": [{ "kind": "plus", "n": 9 }] },
+    { "things": [{ "kind": "boss", "n": 111 }] }
+  ],
+  "walls": [],
+  "entries": [0, 1],
+  "solution": [0, 2, 3, 4, 1, 5, 6, 7],
+  "best": 232,
+  "seed": 0
+}

@@ -1,0 +1,23 @@
+{
+  "id": "too-heavy",
+  "name": "Too heavy",
+  "hint": "The floor under the key holds 5. He is 7 already.",
+  "start": 7,
+  "w": 2,
+  "h": 4,
+  "rooms": [
+    { "things": [{ "kind": "plus", "n": 3 }] },
+    { "things": [{ "kind": "enemy", "n": 3 }] },
+    { "things": [{ "kind": "enemy", "n": 4 }] },
+    { "things": [{ "kind": "plus", "n": 5 }] },
+    { "things": [{ "kind": "enemy", "n": 3 }] },
+    { "things": [{ "kind": "mirror" }] },
+    { "things": [{ "kind": "boss", "n": 6 }], "locked": true },
+    { "things": [{ "kind": "key" }], "max": 5 }
+  ],
+  "walls": [],
+  "entries": [0, 1],
+  "solution": [0, 1, 2, 4, 5, 7, 3, 6],
+  "best": 13,
+  "seed": 0
+}

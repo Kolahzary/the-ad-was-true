@@ -1,0 +1,28 @@
+{
+  "id": "snowy-guard",
+  "name": "Guard duty",
+  "hint": "A snowman guards the boss, and he counts as well.",
+  "start": 5,
+  "w": 2,
+  "h": 4,
+  "rooms": [
+    { "things": [{ "kind": "enemy", "n": 5 }] },
+    { "things": [{ "kind": "enemy", "n": 4 }] },
+    { "things": [{ "kind": "enemy", "n": 4 }] },
+    { "things": [{ "kind": "plus", "n": 4 }] },
+    { "things": [{ "kind": "plus", "n": 8 }] },
+    { "things": [{ "kind": "enemy", "n": 9 }] },
+    { "things": [{ "kind": "times", "k": 2 }] },
+    {
+      "things": [
+        { "kind": "melter", "n": 71, "melt": 9 },
+        { "kind": "boss", "n": 86 }
+      ]
+    }
+  ],
+  "walls": [],
+  "entries": [0, 1],
+  "solution": [1, 0, 2, 4, 5, 6, 7],
+  "best": 173,
+  "seed": 0
+}
