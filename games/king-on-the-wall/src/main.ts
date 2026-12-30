@@ -368,6 +368,8 @@ const hud = (dt: number) => {
             ? g.level.tip
             : "",
   );
+  /* where nobody is for hire the ground below the wall is empty, so the tip stands there and not on the signs it talks about */
+  $("tip").style.top = g.level.shut?.length === 3 ? `${Math.round(W.screen(0, -2.3, 0)[1])}px` : "";
   /* what comes next, above each lane */
   const next = g.wave < 0 || g.rest < 4.5 ? g.next : null;
   const up = g.signs.length ? 3.9 : 5.6;

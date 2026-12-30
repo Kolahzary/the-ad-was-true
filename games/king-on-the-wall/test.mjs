@@ -341,6 +341,28 @@ if (+share === 0) {
     if (print(a) !== print(b)) fail("the same game played twice ends differently");
   }
 }
+/** Turns the signs once at the start and leaves them: which ones is a number, one bit each. Then the bow, a mended wall, and always the
+ *  nearest one, quick and exact or slow and beside it. */
+const leftAlone = (l, seed, which, [eye, off]) => {
+  const g = new Siege(l, seed * 13),
+    rnd = random(seed * 7 + 3);
+  g.signs.forEach((_, n) => (which >> n) & 1 && g.turn(n));
+  let wait = 0.8;
+  while (!g.outcome && g.t < 600) {
+    wait -= DT;
+    if (wait <= 0) {
+      wait = eye * (0.7 + rnd() * 0.6);
+      const p = ["bow", "spoon"].find((p) => g.price(p)),
+        f = g.foes.filter((f) => f.kind !== "carrot").sort((a, b) => a.y - b.y)[0];
+      if (g.wall < 60 && g.price("mend") && g.price("mend") <= g.purse) g.buy("mend");
+      if (p && g.price(p) <= g.purse) g.buy(p);
+      if (f) g.point(f.x + (rnd() - 0.5) * 2 * off, f.y + (rnd() - 0.5) * 2 * off);
+    }
+    g.step();
+    g.events.length = 0;
+  }
+  return !!g.outcome?.won;
+};
 /** The levels with signposts and beans. The two who do as the tip says win; whoever leaves the signs alone, turns them all on for good or
  *  turns them every few seconds doesn't, nor who buys nearly only forks against beans or taps anywhere. All look a little less often
  *  than on the old levels, tap a moment late and a little beside it. On the first one the sign may stay turned: it teaches it. In "read" any
@@ -371,6 +393,29 @@ const later = (l, n) => {
     need("never", two("never", all), 0, 6);
     if (l.id !== "way") need("always", two("always", one), 0, 17);
     if (l.id !== "way") need("swing", two("swing", h.lanes), 0, l.id === "read" ? 16 : 12);
+  }
+  /* the last level asks again and again who belongs where; in the others one way of turning them may do now and then, best in "read" */
+  if (l.signs && l.id !== "way") {
+    let most = 0;
+    for (let which = 1; which < 1 << l.signs.length; which++) {
+      let w = 0;
+      for (let i = 1; i <= 3 * N; i++)
+        if (
+          leftAlone(
+            l,
+            i,
+            which,
+            [
+              [0.8, 0],
+              [1.4, 0.4],
+              [2.6, 0.8],
+            ][i % 3],
+          )
+        )
+          w++;
+      most = Math.max(most, w);
+    }
+    need("signs turned once", most, 0, l.id === "reader" ? 6 : l.id === "read" ? 21 : 15);
   }
   if (l.id === "gold") need("no gold", count("good", { ...h, gold: false }), 0, 3);
   if (["beans", "salad", "over", "purse"].includes(l.id)) need("only forks", count("good", { ...h, forks: 9 }), 0, 4);

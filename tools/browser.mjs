@@ -873,6 +873,25 @@ const signpost = async (page, check, look) => {
   await page.mouse.click(sign[0] + 9, sign[1] - 9);
   check((await turns()) === 1, "a tap on the sign turned it", await turns(), "times");
   await look("signpost");
+  /* the tip at the start stands beside the signs and the first bubbles, not on them */
+  for (const id of ["door", "chain", "reader"]) {
+    const under = await page.evaluate(async (id) => {
+      wall.play(wall.levels.findIndex((l) => l.id === id));
+      await new Promise((ok) => setTimeout(ok, 300));
+      const box = (e) => e.getBoundingClientRect(),
+        t = box(document.getElementById("tip")),
+        on = (x, y) => x > t.left - 10 && x < t.right + 10 && y > t.top - 10 && y < t.bottom + 10,
+        squares = ["bow", "mend"].map((p) => wall.W.screen(...wall.W.SPOT[p], 0)),
+        names = wall.g.signs.map((s) => wall.W.screen(...wall.W.signSpot(s), 1.1));
+      const bubbles = [0, 1, 2]
+        .map((l) => document.getElementById("w" + l))
+        .filter((e) => !e.hidden)
+        .map((e) => [box(e).left + box(e).width / 2, box(e).bottom]);
+      return !t.width || [...squares, ...names, ...bubbles].some((q) => on(...q));
+    }, id);
+    check(!under, "the tip covers a sign, a bubble or a square, or isn't there, in", id);
+  }
+  await look("tip below the wall");
 };
 /** From nobody to boss: who learns before they work has no shoes for the dance, and the card says so. One step back is free. */
 const noShoes = async (page, check, look) => {
