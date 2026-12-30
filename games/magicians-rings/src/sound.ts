@@ -51,6 +51,7 @@ const SOUND = {
   },
   nail: () => tone(240, 0.12, "square", 0.05, 200),
   off: () => {},
+  silk: () => hiss(0.32, 0.1, 2600, 1.2),
   won: () => [72, 76, 79, 84, 88].forEach((n, i) => bell(n, i * 0.1)),
   back: () => run([72, 67], 0.05, 0.08, 0.08, "triangle"),
   hint: () => run([76, 81], 0.07, 0.2, 0.09, "triangle"),

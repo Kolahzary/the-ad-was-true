@@ -38,8 +38,14 @@ const mod = (a) => ((a % R.N) + R.N) % R.N,
       return !t.rings[c.i].gaps.includes(mod(c.pi - s[c.i])) && !t.rings[c.j].gaps.includes(mod(c.pj - s[c.j]));
     });
 
+/** The ring on the same ribbon, if both are still there, and which way it goes. */
+const slowMate = (t, s, i) => {
+  const q = t.ties?.find((c) => c.i === i || c.j === i),
+    o = q && (q.i === i ? q.j : q.i);
+  return q && s[o] !== R.GONE ? [o, q.way] : null;
+};
 /** The fewest turns, counted without any of the clever parts: from every position that k turns can reach, every ring is turned as far as it
-    goes, wherever that leads, also through positions that were known before. */
+    goes, wherever that leads, also through positions that were known before. Two rings on a ribbon are one: when one is off, the other goes on. */
 const slowLeast = (t) => {
   const n = t.rings.length,
     off = (s) => {
@@ -57,15 +63,18 @@ const slowLeast = (t) => {
     const next = [];
     for (const from of level)
       for (let i = 0; i < n; i++) {
-        if (t.rings[i].nail) continue;
-        const here = new Set([`${from}`]),
+        const q = t.ties?.find((c) => c.i === i || c.j === i),
+          hand = q ? [q.i, q.j] : [i],
+          here = new Set([`${from}`]),
           pile = [from];
         while (pile.length) {
-          const s = pile.pop();
-          if (s[i] === R.GONE) continue;
+          const s = pile.pop(),
+            left = hand.filter((k) => s[k] !== R.GONE);
+          if (!left.length || left.some((k) => t.rings[k].nail)) continue;
           for (const by of [1, R.N - 1]) {
             const q = s.slice();
-            q[i] = (q[i] + by) % R.N;
+            q[left[0]] = (q[left[0]] + by) % R.N;
+            if (left.length > 1) q[left[1]] = mod(q[left[1]] + by * slowMate(t, s, left[0])[1]);
             if (!slowFits(t, q)) continue;
             off(q);
             const key = `${q}`;
@@ -117,7 +126,7 @@ const solved = (name, t, least) => {
   ok(slow === least, name, "counted slowly, the least is", slow, "not", least);
   let s = t.start.slice();
   for (const q of w.turns) {
-    ok(!t.rings[q.ring].nail, name, "turns the iron ring");
+    ok(!R.stuck(T, s, q.ring), name, "turns a ring that can't turn");
     for (let guard = 0; s.join() !== q.to.join(); guard++) {
       const leg = R.legOf(T, s, q.ring, q.to);
       if (!leg || guard > 9) {
@@ -125,7 +134,13 @@ const solved = (name, t, least) => {
         break;
       }
       for (let k = 0; k < Math.abs(leg); k++) {
-        ok(R.nudge(T, s, q.ring, leg > 0 ? 1 : -1), name, "a step that doesn't go");
+        /* whichever of two on a ribbon is in the hand, it comes to the same */
+        const m = slowMate(t, s, q.ring),
+          other = s.slice(),
+          by = leg > 0 ? 1 : -1;
+        if (m) R.nudge(T, other, m[0], by * m[1]);
+        ok(R.nudge(T, s, q.ring, by), name, "a step that doesn't go");
+        ok(!m || `${other}` === `${s}`, name, "the other ring on the ribbon does it differently");
         ok(slowFits(t, s), name, "stands where it can't");
         for (let i = 0; i < T.n; i++) ok(s[i] === R.GONE || slowHeld(t, s, i), name, "nothing holds ring", i);
       }
@@ -142,10 +157,11 @@ const reach = (T, s, i, memo) => {
   const seen = new Map([[`${s}`, s]]),
     pile = [s];
   while (pile.length) {
-    const q = pile.pop();
+    const q = pile.pop(),
+      me = q[i] === R.GONE && T.mate[i] >= 0 ? T.mate[i] : i;
     for (const by of [1, -1]) {
       const n = q.slice();
-      if (!R.nudge(T, n, i, by) || seen.has(`${n}`)) continue;
+      if (!R.nudge(T, n, me, by) || seen.has(`${n}`)) continue;
       seen.set(`${n}`, n);
       pile.push(n);
     }
@@ -175,7 +191,7 @@ const LAZY = {
   "in turn": (T, s, can, memo, k) => {
     const i = can[k % can.length],
       q = s.slice();
-    for (let n = 0; n < R.N && gone(q) === gone(s); n++) if (!R.nudge(T, q, i, 1)) break;
+    for (let n = 0; n < R.N && gone(q) === gone(s); n++) if (!R.nudge(T, q, s[i] === R.GONE ? T.mate[i] : i, 1)) break;
     return [i, q];
   },
 };
@@ -188,7 +204,10 @@ const share = (T, start, how, within, n) => {
       last = -1,
       turns = 0;
     for (let guard = 0; guard < within * 3 && turns < within && gone(s) < T.n; guard++) {
-      const left = [...s.keys()].filter((i) => s[i] !== R.GONE && !T.nail[i]),
+      /* one hand for each ribbon, and not the rings that can't turn */
+      const left = [...s.keys()].filter(
+          (i) => R.handOf(T, i) === i && [i, T.mate[i]].some((k) => k >= 0 && s[k] !== R.GONE && !R.stuck(T, s, k)),
+        ),
         other = left.filter((i) => i !== last),
         p = LAZY[how](T, s, other.length ? other : left, memo, guard);
       if (!p || `${p[1]}` === `${s}`) continue;
@@ -200,8 +219,10 @@ const share = (T, start, how, within, n) => {
   return won / n;
 };
 
+/** These two only show what a ribbon does. */
+const SHOWN = ["silk", "mirror"];
 const rows = [];
-ok(chapters.length === 4 && shows.length === 18, "acts and tangles", chapters.length, shows.length);
+ok(chapters.length === 7 && shows.length === 33, "acts and tangles", chapters.length, shows.length);
 ok(new Set(shows.map((x) => x.id)).size === shows.length, "two with the same id");
 for (const [n, x] of shows.entries()) {
   const { T, w } = solved(x.id, x.t, x.least),
@@ -212,14 +233,14 @@ for (const [n, x] of shows.entries()) {
   ok(R.starsFor(x.least, three, true) === 2 && R.starsFor(x.least, two + 1, false) === 1, x.id, "fewer stars");
   const lazy = Object.fromEntries(Object.keys(LAZY).map((k) => [k, share(T, x.t.start, k, three, 100)]));
   /* the first five only show how it goes, and so does the first one with a nail */
-  if (n > 4 && x.id !== "nail") {
+  if (n > 4 && x.id !== "nail" && !SHOWN.includes(x.id)) {
     ok(lazy.random <= 0.1, x.id, "three stars at random", lazy.random);
     ok(lazy.greedy <= 0.2, x.id, "three stars by opening as many places as one can", lazy.greedy);
   }
   if (x.least > 1) ok(lazy["in turn"] === 0, x.id, "three stars by turning one after the other");
   /* somebody has to be taken up again, that is the game */
-  const again = w.turns.length - new Set(w.turns.map((q) => q.ring)).size;
-  if (n > 4) ok(again > 0, x.id, "every ring is turned only once");
+  const again = w.turns.length - new Set(w.turns.map((q) => R.handOf(T, q.ring))).size;
+  if (n > 4 && !SHOWN.includes(x.id)) ok(again > 0, x.id, "every ring is turned only once");
   /* whatever is special about a tangle has to matter */
   if (x.t.rings.some((r) => r.beads.length)) {
     const bare = { ...x.t, rings: x.t.rings.map((r) => ({ ...r, beads: [] })) },
@@ -230,10 +251,21 @@ for (const [n, x] of shows.entries()) {
     const loose = { ...x.t, rings: x.t.rings.map((r) => ({ ...r, nail: false })) };
     ok(R.solve(R.tableOf(loose), x.t.start).turns.length <= x.least, x.id, "is easier with nails");
   }
+  /* the same rings without the ribbons are another tangle, and one of a shorter way */
+  if (n > 17) ok(x.t.ties?.length, x.id, "has no ribbon");
+  else ok(!x.t.ties, x.id, "is an old one and has a ribbon");
+  if (x.t.ties) {
+    const loose = { ...x.t, ties: undefined };
+    ok(R.solve(R.tableOf(loose), x.t.start).turns.length < x.least, x.id, "is the same without a ribbon");
+  }
   rows.push([
     `${n + 1}`.padStart(2),
     x.id.padEnd(9),
     `${x.t.rings.length} rings${x.t.rings.some((r) => r.nail) ? ", one of iron" : ""}`.padEnd(21),
+    (x.t.ties ?? [])
+      .map((q) => "rbgyp"[q.i] + (q.way > 0 ? "=" : "x") + "rbgyp"[q.j])
+      .join(" ")
+      .padEnd(8),
     `${x.least} turns, `,
     w.turns
       .map((q) => "rbgyp"[q.ring])
@@ -242,6 +274,23 @@ for (const [n, x] of shows.entries()) {
     `${w.seen} positions`.padEnd(15),
     ...Object.entries(lazy).map(([k, v]) => `${k} ${Math.round(v * 100)}%`.padEnd(13)),
   ]);
+}
+
+/* the ribbon that ties a ring to iron, and the one that falls: each has to be there somewhere */
+{
+  const T = (id) => {
+    const x = shows.find((q) => q.id === id);
+    return [R.tableOf(x.t), x.t.start.slice(), x];
+  };
+  for (const id of ["anchor", "leash"]) {
+    const [t, s] = T(id);
+    ok(R.stuck(t, s, 0) && !R.nudge(t, s, 0, 1) && !t.nail[0], id, "red can turn");
+    s[3] = R.GONE;
+    ok(!R.stuck(t, s, 0), id, "red can't turn without the iron ring");
+  }
+  const [t, s, x] = T("snip"),
+    last = R.solve(t, s).turns.at(-1);
+  ok(last.ring === 0 && x.t.ties[0].i === 0, "snip", "red isn't turned alone at the end");
 }
 
 /* ---------- the days ---------- */

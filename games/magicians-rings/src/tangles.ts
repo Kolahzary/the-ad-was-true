@@ -175,9 +175,147 @@ export const ACTS: { title: string; blurb: string; tangles: (Told & { id: string
       },
     ],
   },
+  {
+    title: "5. The silk ribbon",
+    blurb: "The interval. Somebody has tidied up the box and tied two rings together, so that they don't get lost.",
+    tangles: [
+      {
+        id: "silk",
+        name: "Tied together",
+        say: "New: a silk ribbon. Turn one of the two, and the other one turns too.",
+        after: "“Practical,” says Mr Pomeroy. “I only need one hand now.” The other one holds a sandwich.",
+        least: 2,
+        code: "197 120 120 - 8|233 253 100 - 23|100 217 100 - 10/110011/0+1",
+      },
+      {
+        id: "ride",
+        name: "Along for the ride",
+        say: "The blue bead wants past green. Red comes along, like it or not.",
+        after: "Red has not done anything, and it was a great help.",
+        least: 3,
+        code: "120 205 120 - 4|205 120 120 3 8|205 290 120 - 22/100100/0+1",
+      },
+      {
+        id: "fro",
+        name: "To and fro",
+        say: "What is good for the one is bad for the other. So one after the other.",
+        after: "To, fro, and to again. The rabbit has watched it like a tennis match.",
+        least: 5,
+        code: "174 212 100 14 14|100 116 100 - 4|221 100 100 4 3/101110/0+1",
+      },
+      {
+        id: "snip",
+        name: "Cut loose",
+        say: "When one of the two is off, the ribbon falls. Who will be alone then?",
+        after: "Mr Pomeroy winds the ribbon round his hat. It suits him, says nobody.",
+        least: 5,
+        code: "188 364 120 9 10|100 100 100 - 12|169 219 120 6 14|304 275 120 - 21/10011101/0+1",
+      },
+      {
+        id: "anchor",
+        name: "The anchor",
+        say: "Red is tied to the iron ring. As long as that one hangs there, red can't turn.",
+        after: "First the iron, then the rest. The nails are back in the hat.",
+        least: 5,
+        code: "193 396 120 - 14|120 340 120 8 16|149 120 120 9 19|263 105 100 - 10 n/011001/0+3",
+      },
+    ],
+  },
+  {
+    title: "6. The wrong way round",
+    blurb: "This ribbon is crossed. Mr Pomeroy did that on purpose, he says, and not because he was in a hurry.",
+    tangles: [
+      {
+        id: "mirror",
+        name: "In the mirror",
+        say: "New: a crossed ribbon. Turn one to the left, and the other one goes to the right.",
+        after: "Mr Pomeroy bows to the left, the mirror to the right. They bump heads.",
+        least: 2,
+        code: "147 212 100 - 17|212 147 100 - 14|100 100 100 - 18/001100/0-1",
+      },
+      {
+        id: "meet",
+        name: "They meet in the middle",
+        say: "Two gaps that come towards each other. Is there room for the bead?",
+        after: "They met, they said good evening, and off they went.",
+        least: 3,
+        code: "90 113 90 - 14|177 90 90 3 3|177 180 90 4 16/010011/0-1",
+      },
+      {
+        id: "tango",
+        name: "A tango",
+        say: "Red and blue dance, one to the left, one to the right. Green had better keep away.",
+        after: "The drummer has found a rose somewhere. He holds it between his teeth.",
+        least: 6,
+        code: "236 236 120 7 1|267 120 120 22 12|120 205 120 - 23/100110/0-1",
+      },
+      {
+        id: "chain",
+        name: "One pull",
+        say: "Everything here waits for one single gap. Whose is it?",
+        after: "One pull, and all four came down. For a moment Mr Pomeroy believed in magic.",
+        least: 5,
+        code: "100 174 100 21 9|257 388 100 - 12|212 221 100 2 11|197 100 100 - 7 n/11111001/0-1",
+      },
+      {
+        id: "smoke",
+        name: "Smoke and mirrors",
+        say: "Green goes first. Then yellow wants past both of them, but not at the same time.",
+        after: "There was no smoke. Somebody in the kitchen saw to it.",
+        least: 6,
+        code: "260 212 90 18 12|120 270 120 18 14|120 407 100 - 12|207 120 120 12 18/10010110/0-1",
+      },
+    ],
+  },
+  {
+    title: "7. Everything is tied",
+    blurb: "The last box. Every ring in it hangs on a ribbon, and Mr Pomeroy can't find the scissors.",
+    tangles: [
+      {
+        id: "pairs",
+        name: "Two and two",
+        say: "Two ribbons, so only two things can turn. It sounds easy.",
+        after: "Four rings and two moves of the wrist. The first row wants to see it slowly.",
+        least: 3,
+        code: "120 120 120 - 1|242 377 100 - 21|222 93 90 - 4|242 239 120 9 8/00111100/0+1 2+3",
+      },
+      {
+        id: "odd",
+        name: "The odd pair",
+        say: "One ribbon is crossed and one isn't. Look twice before you pull.",
+        after: "One pair marches, the other one dances. It is nearly the same.",
+        least: 5,
+        code: "100 100 100 - 20|241 100 100 8 4|312 371 100 - 8|328 250 100 21 14/101110/0-1 2+3",
+      },
+      {
+        id: "leash",
+        name: "On a short leash",
+        say: "Red is tied to iron, and iron is held by blue. So where does it begin?",
+        after: "Red ran round in a circle for joy. It is a ring, it can't do anything else.",
+        least: 5,
+        code: "205 120 120 12 17|205 240 120 - 23|290 205 120 - 2|120 387 120 - 18 n/10011001/0-3 1+2",
+      },
+      {
+        id: "five",
+        name: "Five of them",
+        say: "Five rings, two ribbons, one nail. Whatever comes off early makes room.",
+        after: "The stagehands count along. At five, one of them faints.",
+        least: 6,
+        code: "231 417 100 22 1|187 150 100 7 5|231 317 100 - 12|328 391 100 - 13|100 100 100 - 21 n/0110100101/0-1 2+3",
+      },
+      {
+        id: "bow",
+        name: "The last bow",
+        say: "All that there is in the box. Nobody goes home before it is done.",
+        after: "Five rings, two ribbons, and not one knot.",
+        least: 8,
+        code: "100 404 100 3 22|261 257 100 9 21|307 338 100 - 23|187 354 100 - 23|240 100 100 - 2 n/1101001010/0-1 2+3",
+      },
+    ],
+  },
 ];
 export const THE_END =
-  "Mr Pomeroy steps into the light, lifts four single rings and says: “And now I shall join them together!” The rabbit gets its coat.";
+  "Mr Pomeroy steps into the light, lifts five single rings and says: “And now I shall join them together!” The rabbit gets its coat.";
 /** One for each day of the week, Thursday first: that is how the days are counted. */
 export const DAILY: Omit<Told, "least">[] = [
   {

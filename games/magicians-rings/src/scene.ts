@@ -1,6 +1,6 @@
 // The stage: rings with gaps and beads, the curtain, the magician with his wand, and the rabbit. All drawn here, on a canvas.
 import { TAU, clamp } from "../../../shared/kit";
-import { GONE, N, type Cross, type Tangle } from "./rules";
+import { GONE, N, type Cross, type Tangle, type Tie } from "./rules";
 export type G = CanvasRenderingContext2D;
 export const INK = "#1b1430";
 export interface Paint {
@@ -155,6 +155,180 @@ const nailsAt = (t: Tangle, i: number) => {
   return [one, two];
 };
 
+/* ---------- the silk ribbon ---------- */
+const SILK = { c: "#ff8fd0", dark: "#c9428f", light: "#ffd9ef" },
+  /* the one that is crossed, and turns the other ring the other way */
+  CROSSED = { c: "#fff6e6", dark: "#b99a72", light: "#ffffff" };
+/** Where a ribbon goes round its two rings, in notches of the wall: far from the places where rings cross, and near each other. */
+const known = new WeakMap<Tie, [number, number]>();
+const loops = (t: Tangle, q: Tie): [number, number] => {
+  const had = known.get(q);
+  if (had) return had;
+  const at = (i: number, m: number): [number, number] => {
+      const r = t.rings[i],
+        w = (m / N) * TAU;
+      return [r.x + Math.cos(w) * r.r, r.y + Math.sin(w) * r.r];
+    },
+    /* how much is in the way at a point: other rings, places, nails */
+    busy = (i: number, m: number) => {
+      const [x, y] = at(i, m),
+        r = t.rings[i],
+        far = (q: number) => Math.min((q + t.start[i] - m + 2 * N) % N, (m - q - t.start[i] + 2 * N) % N);
+      return (
+        /* not on a bead or a gap when it begins */
+        [...r.gaps, ...r.beads].reduce((a, q) => a + Math.max(0, 2 - far(q)) * (r.nail ? 6 : 1.5), 0) +
+        t.cross.reduce((a, c) => a + Math.max(0, 0.42 - Math.hypot(c.x - x, c.y - y)) * 30, 0) +
+        t.rings.reduce(
+          (a, o, k) => a + (k === i ? 0 : Math.max(0, 0.2 - Math.abs(Math.hypot(o.x - x, o.y - y) - o.r)) * 12),
+          0,
+        )
+      );
+    };
+  let best = 1e9,
+    out: [number, number] = [0, 0];
+  for (let a = 0; a < N; a++)
+    for (let b = 0; b < N; b++) {
+      const [x, y] = at(q.i, a),
+        [u, w] = at(q.j, b),
+        long = Math.hypot(u - x, w - y);
+      let cost = busy(q.i, a) + busy(q.j, b) + long + Math.max(0, (q.way > 0 ? 0.5 : 0.62) - long) * 20;
+      for (let k = 1; k < 8; k++) {
+        const px = x + ((u - x) * k) / 8,
+          py = y + ((w - y) * k) / 8;
+        for (const c of t.cross) cost += Math.max(0, 0.26 - Math.hypot(c.x - px, c.y - py)) * 8;
+      }
+      if (cost < best) {
+        best = cost;
+        out = [a, b];
+      }
+    }
+  known.set(q, out);
+  return out;
+};
+/** The two strands between the rings: side by side, or crossed. They run when the rings turn. */
+const ribbon = (g: G, v: View, s: Shown, q: Tie, fall = 0) => {
+  const l = loops(s.t, q),
+    p = q.way > 0 ? SILK : CROSSED,
+    ends = [q.i, q.j].map((i, n) => {
+      const r = s.t.rings[i],
+        [cx, cy] = spot(v, r.x, r.y),
+        w = angle(v, l[n]);
+      return { x: cx + Math.cos(w) * r.r * v.k, y: cy + Math.sin(w) * r.r * v.k };
+    }),
+    [a, b] = ends,
+    d = Math.hypot(b.x - a.x, b.y - a.y) || 1,
+    nx = -(b.y - a.y) / d,
+    ny = (b.x - a.x) / d,
+    off = clamp(v.k * 0.085, 5, 9),
+    wide = clamp(v.k * 0.062, 4, 6.5),
+    /* a long one is crossed more than once, always so that it ends the other way round */
+    twists = 1 + 2 * Math.max(0, Math.round((d / (v.k * 0.5) - 1) / 2)),
+    run = fall ? 0 : ((s.at[q.i] % 1) + 1) % 1;
+  g.save();
+  g.globalAlpha *= 1 - fall;
+  g.translate(0, fall * fall * v.k * 2.4);
+  for (const k of [1, -1]) {
+    const path = () => {
+      g.beginPath();
+      g.moveTo(a.x + nx * off * k, a.y + ny * off * k);
+      if (q.way > 0) g.lineTo(b.x + nx * off * k, b.y + ny * off * k);
+      else
+        for (let m = 1; m <= 24; m++) {
+          const e = Math.cos((m / 24) * Math.PI * twists) * off * k;
+          g.lineTo(a.x + ((b.x - a.x) * m) / 24 + nx * e, a.y + ((b.y - a.y) * m) / 24 + ny * e);
+        }
+    };
+    g.lineCap = "round";
+    for (const [c, w] of [
+      [INK, wide + 3.4],
+      [p.c, wide],
+    ] as const) {
+      path();
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.stroke();
+    }
+    path();
+    g.lineCap = "butt";
+    g.setLineDash([4, 8]);
+    g.lineDashOffset = -k * run * 12;
+    g.strokeStyle = p.dark;
+    g.lineWidth = wide * 0.8;
+    g.stroke();
+    g.setLineDash([]);
+  }
+  g.restore();
+};
+/** The silk goes once round a ring. */
+const loopAt = (g: G, v: View, s: Shown, q: Tie, n: 0 | 1) => {
+  const i = n ? q.j : q.i,
+    r = s.t.rings[i],
+    [x, y] = spot(v, r.x, r.y),
+    w = angle(v, loops(s.t, q)[n]),
+    p = q.way > 0 ? SILK : CROSSED,
+    half = 0.105 / r.r,
+    R = r.r * v.k;
+  g.lineCap = "butt";
+  for (const [c, wide, more] of [
+    [INK, 9.6, 1.8 / R],
+    [p.c, 6, 0],
+  ] as const) {
+    g.beginPath();
+    g.arc(x, y, R, w - half - more, w + half + more);
+    g.strokeStyle = c;
+    g.lineWidth = thick(v.k) + wide;
+    g.stroke();
+  }
+  for (const k of [-0.42, 0.42]) {
+    const m = w + half * k,
+      t = thick(v.k) / 2 + 3;
+    g.beginPath();
+    g.moveTo(x + Math.cos(m - 0.02) * (R - t), y + Math.sin(m - 0.02) * (R - t));
+    g.lineTo(x + Math.cos(m + 0.02) * (R + t), y + Math.sin(m + 0.02) * (R + t));
+    g.strokeStyle = p.dark;
+    g.lineWidth = 1.8;
+    g.stroke();
+  }
+};
+/** Which way a ring on a ribbon goes: a small bent arrow beside it, on the side where the ribbon isn't. */
+const arrow = (g: G, v: View, s: Shown, i: number, way: number) => {
+  const q = s.t.ties!.find((c) => c.i === i || c.j === i)!,
+    r = s.t.rings[i],
+    [x, y] = spot(v, r.x, r.y),
+    mine = q.i === i ? 0 : 1,
+    l = loops(s.t, q),
+    o = s.t.rings[mine ? q.i : q.j],
+    to = (l[1 - mine] / N) * TAU,
+    w = angle(v, l[mine]),
+    out = r.r * v.k + thick(v.k) / 2 + 13,
+    ox = x + Math.cos(w) * out,
+    /* outside if the ribbon goes through the inside, but not beyond the edge of the screen */
+    outside =
+      Math.hypot(o.x + Math.cos(to) * o.r - r.x, o.y + Math.sin(to) * o.r - r.y) < r.r &&
+      (v.flat || (ox > 24 && ox < v.x * 2 - 24)),
+    R = outside ? out : 2 * r.r * v.k - out,
+    long = (0.36 * r.r * v.k) / R,
+    tip = w + way * long,
+    hx = x + Math.cos(tip) * R,
+    hy = y + Math.sin(tip) * R,
+    dir = tip + (way * TAU) / 4;
+  g.lineCap = g.lineJoin = "round";
+  for (const [c, b] of [
+    [INK, 8.5],
+    ["#fff", 4.4],
+  ] as const) {
+    g.beginPath();
+    g.arc(x, y, R, w - way * long, tip, way < 0);
+    for (const e of [2.5, -2.5]) {
+      g.moveTo(hx, hy);
+      g.lineTo(hx + Math.cos(dir + e) * 10, hy + Math.sin(dir + e) * 10);
+    }
+    g.strokeStyle = c;
+    g.lineWidth = b;
+    g.stroke();
+  }
+};
+
 /** A ring that comes off flies to the wand. */
 export interface Fly {
   i: number;
@@ -181,6 +355,10 @@ export interface Shown {
   knock: { x: number; y: number; t: number } | null;
   /** Turn this ring until its gap is there. */
   tip: { ring: number; to: number } | null;
+  /** Ribbons that have just come loose, and how long ago. */
+  loose: { q: Tie; t: number }[];
+  /** Which way the ring in the hand goes, 1 or -1. */
+  way: number;
   time: number;
   mood: "calm" | "glad" | "sorry";
 }
@@ -235,9 +413,14 @@ export const tangle = (g: G, v: View, s: Shown) => {
       g.stroke();
     });
   }
+  const tied = (s.t.ties ?? []).filter((q) => s.at[q.i] !== GONE && s.at[q.j] !== GONE),
+    held = s.held >= 0 && s.at[s.held] !== GONE ? tied.find((q) => q.i === s.held || q.j === s.held) : undefined;
   if (s.held >= 0 && s.at[s.held] !== GONE) glow(g, v, s, s.held, "rgba(255,255,255,.38)", 14);
+  if (held) glow(g, v, s, held.i === s.held ? held.j : held.i, "rgba(255,190,230,.34)", 12);
   if (s.tip && s.at[s.tip.ring] !== GONE)
     glow(g, v, s, s.tip.ring, `rgba(255,240,150,${0.45 + 0.25 * Math.sin(s.time * 6)})`, 16);
+  for (const f of s.loose) ribbon(g, v, s, f.q, clamp(f.t / 0.8, 0, 1));
+  for (const q of tied) ribbon(g, v, s, q);
   for (const i of there) ringAt(g, v, s, i, s.at[i]);
   /* where two cross, the one on top is drawn once more, with a little shadow below it */
   for (const c of s.t.cross) {
@@ -272,7 +455,12 @@ export const tangle = (g: G, v: View, s: Shown) => {
     ringAt(g, v, s, c.top, s.at[c.top]);
     g.restore();
   }
+  for (const q of tied) for (const n of [0, 1] as const) loopAt(g, v, s, q, n);
   for (const i of there) beadsAt(g, v, s, i, s.at[i]);
+  if (held && !s.t.rings[held.i].nail && !s.t.rings[held.j].nail) {
+    arrow(g, v, s, s.held, s.way);
+    arrow(g, v, s, held.i === s.held ? held.j : held.i, s.way * held.way);
+  }
   for (const m of s.marks) {
     const [x, y] = spot(v, m.c.x, m.c.y),
       r = v.k * (m.open ? 0.2 : 0.2 + 0.02 * Math.sin(s.time * 8));

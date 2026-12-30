@@ -1763,6 +1763,48 @@ const ringsApart = async (page, check, look) => {
   now = await page.evaluate(() => rings.save.done.parcel);
   check(now === 3, "apart in the fewest turns, stars", now);
   await look("apart");
+  /* a ribbon: both turn, a ring tied to iron doesn't, and when one of two is off the other one goes on alone */
+  const solve = async () => {
+    for (let k = 0; k < 40; k++) {
+      const to = await page.evaluate(() => {
+        const w = rings.mode === "play" && rings.way()?.turns[0];
+        return w ? [w.ring, rings.leg(w.ring, w.to)] : null;
+      });
+      if (!to) break;
+      await drag(...to);
+    }
+    await page.waitForSelector("#nx:visible");
+  };
+  await page.evaluate(() => rings.start("mirror"));
+  await drag(0, -2);
+  now = await page.evaluate(() => [rings.turns, ...rings.s.map((a, i) => (a - rings.show.t.start[i] + 24) % 24)]);
+  check(`${now}` === "1,22,2,0", "a crossed ribbon turns the other ring the other way", ...now);
+  await drag(1, -2);
+  now = await page.evaluate(() => [rings.turns, `${rings.s}` === `${rings.show.t.start}`]);
+  check(now[0] === 0 && now[1], "back again with the other ring of the two", ...now);
+  await page.evaluate(() => rings.start("anchor"));
+  await drag(0, 3);
+  now = await page.evaluate(() => [rings.turns, rings.said]);
+  check(now[0] === 0 && now[1].includes("tied to the iron ring"), "tied to iron, and it says", ...now);
+  await look("tied to iron");
+  await solve();
+  now = await page.evaluate(() => rings.save.done.anchor);
+  check(now === 3, "the anchor in the fewest turns, stars", now);
+  /* the tangle of the day belongs to the day on which it was begun */
+  await page.evaluate(() => {
+    rings.start("today");
+    const Day = Date;
+    window.day = Math.floor(Date.UTC(new Day().getFullYear(), new Day().getMonth(), new Day().getDate()) / 864e5);
+    window.Date = class extends Day {
+      constructor(...a) {
+        if (a.length) super(...a);
+        else super(Day.now() + 864e5);
+      }
+    };
+  });
+  await solve();
+  now = await page.evaluate(() => [rings.save.today.day - window.day, rings.save.today.row]);
+  check(now[0] === 0, "won after midnight, it counts for the day before", ...now);
 };
 
 /** From nobody to boss: two days in a row. The night takes a second tap, what one has is still there in the morning, and it can be taken back. */

@@ -19,7 +19,7 @@ import {
 } from "./scene";
 import { AD, chapters, shows, THE_END, todayOf, type Show } from "./shows";
 import { chime, play, wake } from "./sound";
-import { bumped, fallen, holding, turnsOf } from "./words";
+import { bumped, fallen, holding, notYet, tiedTo, turnsOf } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "pause";
@@ -46,6 +46,11 @@ interface Drag {
   sum: number;
   from: number;
   moved: boolean;
+  /** The other ring on the ribbon, or -1, and where it stands. Not cut off at a whole round, like `from`. */
+  mate: number;
+  along: number;
+  /** Something was said since the ring was taken. */
+  said: boolean;
   /** Where it already knocked, so that it is said once. */
   hit: string;
 }
@@ -59,6 +64,8 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   off: number[] = [],
   flies: Fly[] = [],
   shake: number[] = [],
+  loose: Shown["loose"] = [],
+  way = 1,
   drag: Drag | null = null,
   touched = -1,
   marks: Mark[] = [],
@@ -74,7 +81,9 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   adT = 0,
   adStep = -1,
   finger: [number, number] | null = null,
-  key = 0;
+  key = 0,
+  /** The day whose tangle is on the stage. It stays that day, also when it is done after midnight. */
+  day = 0;
 const store = () => keep("rings", JSON.stringify(save)),
   bits = makeBits(),
   dayNow = () => {
@@ -167,13 +176,15 @@ const open = (x: Show) => {
 const set = (x: number[]) => {
   s = x;
   flies = [];
+  loose = [];
   tip = knock = null;
   touched = -1;
   marks = [];
 };
 const start = (id: string) => {
   wake();
-  open(id === "today" ? todayOf(dayNow()) : shows.find((x) => x.id === id)!);
+  day = dayNow();
+  open(id === "today" ? todayOf(day) : shows.find((x) => x.id === id)!);
   mode = "play";
   only("hud", "panel");
   $("name").textContent = now.name;
@@ -217,37 +228,67 @@ const gone = (l: number[], from: number[]) => {
   mood = "glad";
   moodT = 1.2;
 };
+/** Was the ribbon loose before these rings came off? */
+const freed = (c: R.Tie, l: number[]) => [c.i, c.j].some((i) => s[i] === R.GONE && !l.includes(i));
 const bump = (b: R.Bump, i: number) => {
   play("knock");
   knock = { x: b.c.x, y: b.c.y, t: 0 };
-  const other = b.c.i === i ? b.c.j : b.c.i;
+  const me = b.c.i === i || b.c.j === i ? i : R.mateOf(table, s, i),
+    other = b.c.i === me ? b.c.j : b.c.i;
   shake[other] = 1;
-  if (mode === "play") say(bumped(now.t, i, b));
+  if (drag) drag.said = true;
+  if (mode === "play") say(bumped(now.t, table, i, b));
 };
 /** One step of the ring in the hand. False if it can't, or if it has come off. */
 const step = (i: number, by: 1 | -1): boolean => {
   const q = R.nudge(table, s, i, by);
   if (!q) return false;
+  way = by;
   play("tick");
   tip = null;
   if (q.length) {
     const from = look.slice();
     from[i] = s[i] === R.GONE ? look[i] : s[i];
     gone(q, from);
-    if (mode === "play") say(fallen(now.t, q, s));
+    /* a ribbon is loose as soon as one of its rings is off; both at once, or one after the other */
+    const fell = (now.t.ties ?? []).filter((c) => (q.includes(c.i) || q.includes(c.j)) && !freed(c, q));
+    for (const c of fell) loose.push({ q: c, t: 0 });
+    if (fell.length) play("silk");
+    if (drag) drag.said = true;
+    if (mode === "play") say(fallen(now.t, q, s, fell.length > 0));
   }
   see(i);
   return s[i] !== R.GONE;
 };
+/** Two rings on one ribbon are one turn. */
 const begin = (i: number) => {
-  if (past.at(-1)?.ring !== i) past.push({ ring: i, s: s.slice(), off: off.slice() });
+  const was = past.at(-1)?.ring ?? -1;
+  if (was < 0 || R.handOf(table, was) !== R.handOf(table, i)) past.push({ ring: i, s: s.slice(), off: off.slice() });
+};
+/** The turn has opened a place, but the ring there is still held by others: that is worth a word. */
+const opened = (p: Past): string => {
+  const mine = R.handOf(table, p.ring);
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === R.GONE || p.off.length !== off.length) continue;
+    const before = R.holders(table, p.s, i),
+      after = R.holders(table, s, i);
+    if (before.some((c) => !after.includes(c) && [c.i, c.j].some((k) => R.handOf(table, k) === mine)))
+      return notYet(
+        now.t,
+        i,
+        after.map((c) => c.top),
+      );
+  }
+  return "";
 };
 /** The ring is let go: back where it began is no turn. */
-const end = () => {
+const end = (said: boolean) => {
   const p = past.at(-1);
-  if (p && p.s.every((a, i) => a === s[i])) past.pop();
+  const back = !p || p.s.every((a, i) => a === s[i]);
+  if (p && back) past.pop();
   if (mode !== "play") return;
   count();
+  if (!said) say((!back && p && opened(p)) || now.say);
   if (s.every((a) => a === R.GONE)) won();
 };
 const undo = () => {
@@ -291,7 +332,7 @@ const won = () => {
   wait = still ? 0.6 : 1.5;
   let more = "";
   if (isToday()) {
-    const q = dayNow();
+    const q = day;
     if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
     more = save.today.row > 1 ? ` ${save.today.row} days in a row.` : " Tomorrow there is another one.";
   } else {
@@ -327,11 +368,14 @@ const hint = () => {
   const w = R.solve(table, s, past.at(-1)?.ring ?? -1);
   if (!w?.turns.length) return;
   const q = w.turns[0];
+  const mate = R.mateOf(table, s, q.ring);
   tip = { ring: q.ring, to: s[q.ring] + R.legOf(table, s, q.ring, q.to) };
   helped = true;
   see(-1);
   play("hint");
-  say(`The ${paintOf(now.t, q.ring).name} ring, until its gap is there. (With help: two stars.)`);
+  say(
+    `The ${paintOf(now.t, q.ring).name} ring, until its gap is there.${mate < 0 ? "" : ` The ${paintOf(now.t, mate).name} one comes along.`} (With help: two stars.)`,
+  );
   count();
 };
 
@@ -380,7 +424,7 @@ const pause = () => {
     nails = now.t.rings.some((r) => r.nail),
     [three, two] = R.parOf(now.least);
   card(
-    `<h2>${now.name}</h2><ul><li><b>A ring comes off</b> when at every place where another one lies on top of it there is a gap. Its own or the other's, but all at the same time.</li>${beads ? "<li><b>A bead</b> gets past another ring only at that ring's gap.</li>" : ""}${nails ? "<li><b>The iron ring</b> is nailed to the wall. It can't turn, but it comes off like the others.</li>" : ""}<li><b>Touch a ring</b> to see what lies on it. The same ring again is still the same turn, and back is free.</li><li><b>Three stars</b> up to ${turnsOf(three)}, two up to ${two}.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">The acts</button><button data-all>All games</button></div>`,
+    `<h2>${now.name}</h2><ul><li><b>A ring comes off</b> when at every place where another one lies on top of it there is a gap. Its own or the other's, but all at the same time.</li>${beads ? "<li><b>A bead</b> gets past another ring only at that ring's gap.</li>" : ""}${nails ? "<li><b>The iron ring</b> is nailed to the wall. It can't turn, but it comes off like the others.</li>" : ""}${now.t.ties ? `<li><b>A ribbon</b> ties two rings together. Turn one, and the other turns too${now.t.ties.some((q) => q.way < 0) ? ", the other way round if the ribbon is crossed" : ""}. When one of them is off, the ribbon falls. The two count as one ring.</li>` : ""}<li><b>Touch a ring</b> to see what lies on it. The same ring again is still the same turn, and back is free.</li><li><b>Three stars</b> up to ${turnsOf(three)}, two up to ${two}.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">The acts</button><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(now.id);
@@ -421,10 +465,22 @@ const take = (x: number, y: number, id: number) => {
     sum: 0,
     from: 0,
     moved: false,
+    mate: -1,
+    along: 0,
+    said: false,
     hit: "",
   };
   tip = null;
   see(i);
+};
+/** Somebody pulls at a ring that can't turn. */
+const stays = (i: number) => {
+  play("nail");
+  shake[i] = 0.6;
+  if (mode === "play")
+    say(
+      now.t.rings[i].nail ? "Nailed to the wall. The iron ring can't turn." : tiedTo(now.t, i, R.mateOf(table, s, i)),
+    );
 };
 /** The finger has moved a little: now it is clear which of two rings it follows. */
 const choose = (d: Drag, x: number, y: number) => {
@@ -432,7 +488,7 @@ const choose = (d: Drag, x: number, y: number) => {
   let best = 1e9;
   for (const i of d.maybe) {
     const [far, w] = away(i, d.x, d.y),
-      cost = far + 34 * (1 - Math.abs(Math.sin(m - w))) + (now.t.rings[i].nail ? 14 : 0);
+      cost = far + 34 * (1 - Math.abs(Math.sin(m - w))) + (R.stuck(table, s, i) ? 14 : 0);
     if (cost < best) {
       best = cost;
       d.ring = i;
@@ -442,12 +498,11 @@ const choose = (d: Drag, x: number, y: number) => {
   d.w = away(d.ring, d.x, d.y)[1];
   d.from = s[d.ring];
   look[d.ring] = near(look[d.ring], s[d.ring]);
+  d.mate = R.mateOf(table, s, d.ring);
+  if (d.mate >= 0) look[d.mate] = d.along = s[d.mate];
   see(d.ring);
-  if (now.t.rings[d.ring].nail) {
-    play("nail");
-    shake[d.ring] = 0.6;
-    if (mode === "play") say("Nailed to the wall. The iron ring can't turn.");
-  } else begin(d.ring);
+  if (R.stuck(table, s, d.ring)) stays(d.ring);
+  else begin(d.ring);
 };
 const pull = (x: number, y: number) => {
   const d = drag;
@@ -457,7 +512,7 @@ const pull = (x: number, y: number) => {
     choose(d, x, y);
   }
   const i = d.ring;
-  if (now.t.rings[i].nail) return;
+  if (R.stuck(table, s, i)) return;
   const r = now.t.rings[i],
     [cx, cy] = spot(v, r.x, r.y);
   /* close to the middle the angle jumps */
@@ -473,18 +528,21 @@ const pull = (x: number, y: number) => {
     const by = d.sum > 0 ? 1 : -1;
     if (!step(i, by)) break;
     at += by;
+    if (d.mate >= 0) d.along += by * table.way[i];
+    /* one of the two is off: the ribbon has fallen, and this one goes on alone */
+    if (d.mate >= 0 && s[d.mate] === R.GONE) d.mate = -1;
     d.sum -= by;
     d.hit = "";
   }
   d.from = at;
   if (s[i] === R.GONE) {
     drag = null;
-    end();
+    end(true);
     return;
   }
   /* something in the way: the ring gives a little, and that is all */
   const by = d.sum > 0 ? 1 : -1,
-    b = d.sum ? R.bumps(table, s, i, mod(s[i] + by)) : [];
+    b = d.sum ? R.bumps(table, s, i, by) : [];
   if (b.length) {
     const most = 0.3;
     if (Math.abs(d.sum) > most) {
@@ -496,16 +554,22 @@ const pull = (x: number, y: number) => {
     }
   }
   look[i] = at + d.sum;
+  if (d.mate >= 0) look[d.mate] = d.along + d.sum * table.way[i];
+};
+/** What there is to say about a ring that is only touched. */
+const told = (i: number) => {
+  const m = R.mateOf(table, s, i);
+  return `${holding(now.t, s, i, marks)}${m < 0 ? "" : ` ${tiedTo(now.t, now.t.rings[i].nail ? m : i, now.t.rings[i].nail ? i : m)}`}`;
 };
 const letGo = () => {
   const d = drag;
   if (!d) return;
   drag = null;
   if (!d.moved) {
-    if (mode === "play") say(holding(now.t, s, d.ring, marks));
+    if (mode === "play") say(told(d.ring));
     return;
   }
-  if (!now.t.rings[d.ring].nail) end();
+  if (!R.stuck(table, s, d.ring)) end(d.said);
 };
 cv.addEventListener("pointerdown", (q) => {
   wake();
@@ -568,18 +632,23 @@ addEventListener("keydown", (q) => {
     if (i < s.length && s[i] !== R.GONE) {
       key = i;
       see(i);
-      say(holding(now.t, s, i, marks));
+      say(told(i));
     }
   } else if (by) {
-    if (s[key] === R.GONE) key = s.findIndex((a, i) => a !== R.GONE && !now.t.rings[i].nail);
-    if (key < 0 || now.t.rings[key].nail) return;
+    if (s[key] === R.GONE) key = s.findIndex((a, i) => a !== R.GONE && !R.stuck(table, s, i));
+    if (key < 0) return;
+    if (R.stuck(table, s, key)) {
+      stays(key);
+      return;
+    }
     begin(key);
     const was = s[key],
-      b = R.bumps(table, s, key, mod(was + by));
+      b = R.bumps(table, s, key, by),
+      n = off.length;
     look[key] = near(look[key], was);
     if (b.length) bump(b[0], key);
     else step(key, by);
-    end();
+    end(b.length > 0 || n !== off.length);
   } else if (q.key === "z" || q.key === "Backspace") undo();
   else if (q.key === "h") hint();
   else return;
@@ -668,13 +737,15 @@ const tick = (dt: number, seen = true) => {
     if (knock) knock.t += dt;
     for (const f of flies) f.t += still ? 9 : dt;
     flies = flies.filter((f) => f.t < 0.85);
+    for (const f of loose) f.t += still ? 9 : dt;
+    loose = loose.filter((f) => f.t < 0.8);
     if (moodT > 0) {
       moodT -= dt;
       if (moodT <= 0) mood = "calm";
     }
     look = look.map((a, i) => {
       if (s[i] === R.GONE) return R.GONE;
-      if (drag?.ring === i && drag.moved) return a;
+      if (drag?.moved && (drag.ring === i || drag.mate === i)) return a;
       const to = s[i],
         from = near(a, to),
         next = from + (to - from) * Math.min(1, dt * 18);
@@ -703,6 +774,8 @@ const tick = (dt: number, seen = true) => {
     marks,
     knock,
     tip,
+    loose,
+    way,
     time: still ? 1 : time,
     mood,
   };
