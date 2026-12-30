@@ -347,9 +347,10 @@ Bugs and ideas for later are in the issues.
 - **The judge under the old tree:** solves every case for everybody who can have done it, whatever the tests show, and checks that a
   verdict without proof is never right. People who try things from left to right, by the biggest split or at random fail in most cases, and whatever is special
   about a case (rain, the coat, a heavy smith, the lies) has to matter. `node test.mjs table` in its folder prints all cases.
-- **The magician's rings:** solves every tangle and all 364 days again and counts the fewest turns, checks each step with a second, slower
-  version of the rules, and lets people play who turn at random, one ring after the other, or whatever opens the most places: from the sixth
-  tangle on they hardly ever get three stars. The beads have to matter. `node test.mjs table` in its folder prints all tangles.
+- **The magician's rings:** solves every tangle and all 364 days again and counts the fewest turns twice, the second time with a slow and
+  simple version of the rules that also checks each step, and lets people play who turn at random, one ring after the other, or whatever
+  opens the most places: from the sixth tangle on they hardly ever get three stars, except in the one that shows the iron ring. The beads
+  have to matter. `node test.mjs table` in its folder prints all tangles.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. On twelve levels up to 60 a finger that never
   looks must lose at least two of three. `node test.mjs table` in its folder prints who wins how often, with which gun.

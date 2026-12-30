@@ -38,6 +38,51 @@ const mod = (a) => ((a % R.N) + R.N) % R.N,
       return !t.rings[c.i].gaps.includes(mod(c.pi - s[c.i])) && !t.rings[c.j].gaps.includes(mod(c.pj - s[c.j]));
     });
 
+/** The fewest turns, counted without any of the clever parts: from every position that k turns can reach, every ring is turned as far as it
+    goes, wherever that leads, also through positions that were known before. */
+const slowLeast = (t) => {
+  const n = t.rings.length,
+    off = (s) => {
+      for (let i = 0; i < n; i++)
+        if (s[i] !== R.GONE && !slowHeld(t, s, i)) {
+          s[i] = R.GONE;
+          i = -1;
+        }
+      return s;
+    },
+    known = new Set([`${off(t.start.slice())}`]);
+  let level = [off(t.start.slice())];
+  for (let turns = 0; level.length; turns++) {
+    if (level.some((s) => gone(s) === n)) return turns;
+    const next = [];
+    for (const from of level)
+      for (let i = 0; i < n; i++) {
+        if (t.rings[i].nail) continue;
+        const here = new Set([`${from}`]),
+          pile = [from];
+        while (pile.length) {
+          const s = pile.pop();
+          if (s[i] === R.GONE) continue;
+          for (const by of [1, R.N - 1]) {
+            const q = s.slice();
+            q[i] = (q[i] + by) % R.N;
+            if (!slowFits(t, q)) continue;
+            off(q);
+            const key = `${q}`;
+            if (here.has(key)) continue;
+            here.add(key);
+            pile.push(q);
+            if (known.has(key)) continue;
+            known.add(key);
+            next.push(q);
+          }
+        }
+      }
+    level = next;
+  }
+  return -1;
+};
+
 /** Whether a tangle can be drawn and touched: the places lie on notches, apart from each other, and it isn't too wide. */
 const drawn = (name, t) => {
   ok(R.pack(R.unpack(R.pack(t))) === R.pack(t), name, "comes back different");
@@ -68,6 +113,8 @@ const solved = (name, t, least) => {
   ok(w, name, "can't be solved");
   if (!w) return { T, w: { turns: [], seen: 0 } };
   ok(w.turns.length === least, name, "least is", w.turns.length, "not", least);
+  const slow = slowLeast(t);
+  ok(slow === least, name, "counted slowly, the least is", slow, "not", least);
   let s = t.start.slice();
   for (const q of w.turns) {
     ok(!t.rings[q.ring].nail, name, "turns the iron ring");

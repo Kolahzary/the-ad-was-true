@@ -183,14 +183,16 @@ export interface Way {
   seen: number;
 }
 /** The fewest turns until everything is off. A turn is one ring, as far as one likes; `last` is the ring that is still in the hand and
-    costs nothing. Null if there is no way, or none within `most` positions. */
-export const solve = (t: Table, start: number[], last = -1, most = 2e6): Way | null => {
+    costs nothing. Null if there is no way. */
+export const solve = (t: Table, start: number[], last = -1): Way | null => {
   const n = t.n,
     W = Array.from({ length: n }, (_, i) => 25 ** (n - 1 - i)),
     size = 25 ** n,
     all = size - 1, // every ring at 24
     from = new Map<number, number>(),
-    seen = new Uint8Array(size),
+    /* one bit for "seen", and one for each ring whose turn has already gone through here */
+    been = new Uint8Array(size),
+    SEEN = 128,
     s = new Uint8Array(n),
     read = (k: number) => {
       for (let i = 0; i < n; i++) s[i] = Math.floor(k / W[i]) % 25;
@@ -204,19 +206,14 @@ export const solve = (t: Table, start: number[], last = -1, most = 2e6): Way | n
   const s0 = start.slice();
   drop(t, s0);
   s.set(s0);
-  let level = [code()];
-  const first = level[0];
-  seen[first] = 1;
-  const push = (k: number, by: number, out: number[], pile: number[]) => {
-    if (seen[k]) return;
-    seen[k] = 1;
-    count++;
-    from.set(k, by);
-    out.push(k);
-    pile.push(k);
-  };
-  /** Everything that one turn of ring i reaches from k. */
+  const first = code();
+  been[first] = SEEN;
+  /** Everything that one turn of ring i reaches from k0. It also goes on through positions that were known before: only a turn of the
+      same ring that came through here has already been everywhere this one can go. */
   const turn = (k0: number, i: number, out: number[]) => {
+    const bit = 1 << i;
+    if (been[k0] & bit) return;
+    been[k0] |= bit;
     const pile = [k0];
     while (pile.length) {
       const k = pile.pop()!;
@@ -227,20 +224,27 @@ export const solve = (t: Table, start: number[], last = -1, most = 2e6): Way | n
         const b = (a + d) % N;
         if (!fits(t, s, i, b)) continue;
         s[i] = b;
-        /* only this ring and the ones it touches can have come free */
         const q = drop(t, s).length ? code() : k + (b - a) * W[i];
-        push(q, k0 * n + i, out, pile);
         read(k);
+        if (been[q] & bit) continue;
+        been[q] |= bit;
+        pile.push(q);
+        if (been[q] & SEEN) continue;
+        been[q] |= SEEN;
+        count++;
+        from.set(q, k0 * n + i);
+        out.push(q);
       }
     }
   };
-  if (last >= 0) {
+  let level = [first];
+  if (last >= 0 && !t.nail[last]) {
     const free: number[] = [];
     turn(first, last, free);
     level = level.concat(free);
   }
   while (level.length) {
-    if (seen[all]) {
+    if (been[all]) {
       const turns: Turn[] = [];
       for (let k = all; k !== first;) {
         const f = from.get(k)!;
@@ -250,7 +254,6 @@ export const solve = (t: Table, start: number[], last = -1, most = 2e6): Way | n
       }
       return { turns, seen: count };
     }
-    if (count > most) return null;
     const next: number[] = [];
     for (const k of level) for (let i = 0; i < n; i++) if (!t.nail[i]) turn(k, i, next);
     level = next;
