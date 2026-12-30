@@ -149,6 +149,7 @@ What is kept online, where, for how long, and how to put it online is in [device
 - It happens on every page that opens, within a minute after something was saved, and when the page is put away. A game that somebody is playing doesn't
   change under their hands. One that lies open in another tab starts again when something newer has come in.
 - In Telegram the link code is kept in the player's account, under `_link`. The name begins with `_` for a reason, see `cloud.js`.
+  When the copy was deleted elsewhere, the first page that hears of it takes the dead code out of the account, but never a newer one. No answer is not the same as deleted.
 - In the app no page can go online. They ask the app (`/app/step`), and `Step.java` asks the Worker. Only an app that was installed with an address in it can do that; older ones show nothing of it.
 - Never change how the code turns into the key, the number and the secret: devices that are linked already could not find each other any more.
 - `devices/address.txt` says where the Worker is, and `tools/android/res/values/values.xml` says the same for the app. While it is empty, Settings shows nothing of all this.

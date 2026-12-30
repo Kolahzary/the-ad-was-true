@@ -387,7 +387,9 @@ addEventListener("click", (e) => {
         import(new URL("devices.js", mine).href)
           .then(({ asks, begun, devices }) => {
             if (!asks || kept) return;
-            const all = devices(localStorage, asks, game ? between.reader(begun) : null);
+            const all = devices(localStorage, asks, game ? between.reader(begun) : null, (code) =>
+              between.account?.forget(code).catch(() => {}),
+            );
             if (follow !== undefined) all.follow(follow);
             if (!all.linked()) return;
             kept = all;

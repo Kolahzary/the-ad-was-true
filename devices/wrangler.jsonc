@@ -10,7 +10,7 @@
   "vars": { "SITE": "https://kolahzary.github.io" },
   // kept in the European Union. The id comes from `wrangler d1 create devices --jurisdiction eu`, it is not a secret
   "d1_databases": [
-    { "binding": "DB", "database_name": "devices", "database_id": "00000000-0000-0000-0000-000000000000" },
+    { "binding": "DB", "database_name": "devices", "database_id": "4cf665bb-9f8a-46f0-a7f7-f7d73be41bc9" },
   ],
   "ratelimits": [
     { "name": "LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },

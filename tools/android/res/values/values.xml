@@ -3,7 +3,7 @@
   <string name="app_name">The ad was true</string>
   <string name="releases">https://api.github.com/repos/Kolahzary/the-ad-was-true/releases?per_page=100</string>
   <!-- where linked devices meet, the same as in devices/address.txt: shared/test.mjs checks it -->
-  <string name="devices" translatable="false"></string>
+  <string name="devices" translatable="false">https://the-ad-was-true-devices.sasuke.workers.dev</string>
   <color name="sun">#FFC928</color>
   <style name="Game" parent="@android:style/Theme.Material.Light.NoActionBar">
     <item name="android:windowBackground">@color/sun</item>

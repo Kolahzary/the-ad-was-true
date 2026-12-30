@@ -84,14 +84,19 @@ export const cloud = (send, store, game = null, patience = 15000) => {
     }
   };
 
+  /* one after the other: a new link must not go away with the dead one that is just being taken out */
+  let turn = Promise.resolve();
+  const inTurn = (f) => (turn = turn.catch(() => {}).then(f)),
+    link = async () => (await values([LINK]))[LINK],
+    noLink = () => call("deleteStorageValues", { keys: [LINK] });
+
   return {
     heard,
     /** The link code that this player's devices share, or "". See devices.js. */
-    link: async () => (await values([LINK]))[LINK],
-    keepLink: async (code) => {
-      if (code) await call("saveStorageValue", { key: LINK, value: code });
-      else await call("deleteStorageValues", { keys: [LINK] });
-    },
+    link,
+    keepLink: (code) => inTurn(() => (code ? call("saveStorageValue", { key: LINK, value: code }) : noLink())),
+    /** The copy for this code was deleted: it goes out of the account, unless another phone has put a new one there. */
+    forget: (code) => inTurn(async () => (await link()) === code && (await noLink())),
     ...step({ once, agree: (saves) => store.setItem(ONCE, JSON.stringify(saves)), read, write }, store, game),
   };
 };

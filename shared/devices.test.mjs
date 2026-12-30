@@ -27,7 +27,7 @@ export const testDevices = async (ok) => {
       const w = await make(),
         sent = [],
         net = { down: false, before: null, after: null };
-      const device = (saves = {}, game = null) => {
+      const device = (saves = {}, game = null, dead) => {
         const store = storage({ ...saves });
         /* as asker() does it, without a browser */
         const ask = async (q) => {
@@ -39,7 +39,7 @@ export const testDevices = async (ok) => {
           if (r.error) throw new Error(r.error);
           return r;
         };
-        return { store, ...devices(store, ask, game) };
+        return { store, ...devices(store, ask, game, dead) };
       };
       return { w, net, sent, device };
     };
@@ -300,6 +300,24 @@ export const testDevices = async (ok) => {
   }
 
   /* ---------- the link in the Telegram account ---------- */
+  {
+    /* whoever keeps the link somewhere else hears that it is dead: not without internet, and not for one's own stopping */
+    const { net, device } = await world(),
+      heard = [],
+      a = device({ army: lv(5) }, null, (c) => heard.push(c)),
+      b = device({}, null, (c) => heard.push(c)),
+      code = await a.begin();
+    b.follow(code);
+    await b.sync();
+    net.down = true;
+    await says(b.sync);
+    net.down = false;
+    ok(!heard.length && b.linked(), "without internet the link counts as dead", heard);
+    await a.end();
+    ok(!heard.length, "hears of its own stopping", heard);
+    await says(b.sync);
+    ok(heard.join() === code && !b.linked(), "nobody hears that the link is dead", heard);
+  }
   {
     const { device } = await world(),
       a = device({ army: lv(5) }),

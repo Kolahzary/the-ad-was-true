@@ -2446,6 +2446,65 @@ const inStepInTelegram = async (page, check, look) => {
   await page.evaluate((c) => (localStorage["in-step"] = JSON.stringify({ code: c, v: 1, saves: {} })), code);
   await page.goto(home);
   await soon(page, check, "the other phone goes on", async () => !(await linked()));
+
+  /* the copy is deleted elsewhere, on the website: the account must not hold on to a link that leads nowhere */
+  const again = async (what) => {
+      await page.goto(settings);
+      await page.waitForFunction(() => window.between?.account);
+      await page.click("#begin");
+      await said(page, "Linked");
+      const now = await page.inputValue("#link");
+      check((await linked()) && (await page.isVisible("#linkBox")), what, "it says Linked, and is not");
+      check(account.get("_link") === now && w.rows("entries").length === 1, what, "the account has another link");
+      return now;
+    },
+    deleted = () => w.db.exec("DELETE FROM entries");
+  deleted();
+  const first = await again("stopped before:");
+  deleted();
+  await page.goto(home);
+  await soon(page, check, "a dead link stays in the account", async () => !account.has("_link") && !(await linked()));
+  const second = await again("deleted elsewhere:");
+  check(second !== first, "the dead link is used again");
+  await page.goto(settings);
+  await page.waitForSelector("#linked:visible");
+  check(account.get("_link") === second, "the new link does not last");
+
+  /* Settings opened first, and somebody is quicker than the account */
+  deleted();
+  await newPhone();
+  await page.goto(settings);
+  await page.waitForFunction(() => window.between?.account);
+  await page.evaluate(() => document.getElementById("begin").click());
+  await said(page, "Linked");
+  const third = await page.inputValue("#link");
+  check((await linked()) && third !== second, "it says Linked with a dead link");
+  await page.waitForTimeout(500);
+  check(account.get("_link") === third, "the new link went away with the dead one", account.get("_link"));
+
+  /* another phone has a new link already: hearing that the old one is dead leaves the new one alone */
+  await page.evaluate((c) => (localStorage["in-step"] = JSON.stringify({ code: c, v: 1, saves: {} })), second);
+  await page.goto(home);
+  await soon(page, check, "the new link is not taken from the account", () =>
+    page.evaluate((c) => JSON.parse(localStorage["in-step"]).code === c, third),
+  );
+  check(account.get("_link") === third, "a dead link takes the new one along");
+
+  /* no internet is not the same as deleted: nothing is thrown away, and nothing is promised */
+  const away = (r) => r.fulfill({ headers: { "access-control-allow-origin": origin }, json: { error: "x" } });
+  await page.context().route(TOGETHER, away);
+  await newPhone();
+  await page.goto(settings);
+  await page.waitForFunction(() => window.between?.account);
+  await page.evaluate(() => document.getElementById("begin").click());
+  await said(page, "The copy online can't be reached");
+  await page.goto(home);
+  await page.waitForTimeout(500);
+  check(account.get("_link") === third, "without internet the link goes out of the account");
+  await page.context().unroute(TOGETHER, away);
+  await page.goto(settings);
+  await page.waitForSelector("#linked:visible");
+  check((await page.inputValue("#link")) === third, "afterwards it has another link");
 };
 
 /* ---------- all of it, a few at a time ---------- */

@@ -112,8 +112,8 @@ export const asks =
   AT && globalThis.location ? asker(AT, location.host === "appassets.androidplatform.net" ? "/app/step" : "") : null;
 
 const failed = (what, more) => Object.assign(new Error(what), more);
-/** store: localStorage. ask: from asker(). game: see step.js. */
-export const devices = (store, ask, game = null) => {
+/** store: localStorage. ask: from asker(). game: see step.js. dead: hears the code of a link whose copy was deleted elsewhere. */
+export const devices = (store, ask, game = null, dead = () => {}) => {
   const state = () => {
     try {
       const s = JSON.parse(store[LINK] ?? "null");
@@ -228,6 +228,7 @@ export const devices = (store, ask, game = null) => {
         if (e.gone && state()?.code === code) {
           stop();
           store.setItem(ENDED, "1");
+          dead(code);
         }
         throw e;
       }),

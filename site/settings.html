@@ -343,7 +343,8 @@
           <p>
             Until you link a device, nothing. Then one copy of your progress, locked on your device before it leaves.
             The key is made from the link code, which we never get, so we can't read it. With it we keep a number for it
-            and the day of the last change. No name, no address, no list of who plays.
+            and the day of the last change. No name, no address, no list of who plays. Cloudflare, where the copy is
+            kept, sees the internet address of whoever asks, as every website does. We don't keep it.
           </p>
           <p>
             The copy is kept in the European Union, at Cloudflare. "Stop everywhere" deletes it at once, and it goes by
@@ -571,16 +572,19 @@
       };
       /* ---------- linked devices ---------- */
       const can = asks && window.crypto?.subtle && window.CompressionStream && window.DecompressionStream,
-        sync = can ? devices(localStorage, asks) : null;
+        /* a link that leads nowhere goes out of the account too. No answer from there: the next page tries it again */
+        forget = (code) => between.account?.forget(code).catch(() => {}),
+        sync = can ? devices(localStorage, asks, null, forget) : null;
       /* in Telegram the link is kept in the account, for all its devices there. No account, no link: it would not last */
-      const inAccount = async (code) => {
-        if (!between.telegram) return;
-        try {
-          await between.account.keepLink(code);
-        } catch {
-          throw new Error("Telegram can't keep the link now. Try again later, or update Telegram.");
-        }
-      };
+      const askAccount = async (f) => {
+          if (!between.telegram) return "";
+          try {
+            return await f(between.account);
+          } catch {
+            throw new Error("Telegram can't keep the link now. Try again later, or update Telegram.");
+          }
+        },
+        inAccount = (code) => askAccount((a) => a.keepLink(code));
       let trouble = "";
       const notLinked = $("where").textContent;
       const drawLink = () => {
@@ -652,13 +656,18 @@
         slowly("Linking", async () => {
           settle();
           /* linked on another phone with this account, and this one hasn't heard of it yet: a second link would tear them apart */
-          const known = between.telegram ? await between.account?.link().catch(() => "") : "";
-          if (known) {
-            sync.follow(known);
-            await sync.sync().catch(() => {});
-            showLink();
-            return "Linked, as in Telegram on your other device.";
-          }
+          let known = await askAccount((a) => a.link());
+          for (let dead = ""; known && known !== dead;)
+            try {
+              await sync.join(known);
+              showLink();
+              return "Linked, as in Telegram on your other device.";
+            } catch (e) {
+              if (!e.gone) throw e;
+              /* its copy was deleted: a new link then, unless another phone has just made one */
+              dead = known;
+              known = await askAccount((a) => a.link());
+            }
           const code = await sync.begin();
           try {
             await inAccount(code);
@@ -744,8 +753,9 @@
             yes: () =>
               slowly("Deleting", async () => {
                 settle();
+                const { code } = sync.linked();
                 await sync.end();
-                await inAccount("").catch(() => {});
+                await forget(code);
                 return "The copy online is deleted. This device goes on by itself.";
               }),
           });

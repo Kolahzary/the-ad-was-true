@@ -1178,6 +1178,35 @@ for (const [what, o] of [
     await a.sync();
     check(t.kept.size === 2, "leaves parts of the long one", t.kept.size);
   }
+  /* the link of devices.js: a dead one goes out of the account, and never takes a newer one along */
+  {
+    const t = account(),
+      a = phone(t),
+      b = phone(t),
+      at = () => t.kept.get("_link") ?? "";
+    await a.keepLink("one");
+    check((await b.link()) === "one", "the other phone has the link", await b.link());
+    await b.forget("two");
+    check(at() === "one", "forgets a link that is another one");
+    await b.forget("one");
+    check(!t.kept.has("_link") && (await a.link()) === "", "keeps a dead link", at());
+    await b.forget("one");
+    check(at() === "", "forgets it twice");
+    /* a new link while the dead one is being taken out */
+    await a.keepLink("old");
+    await Promise.all([a.forget("old"), a.keepLink("new")]);
+    check(at() === "new", "the new link went away with the dead one", at());
+    /* no answer: it stays, and the next thing still gets its turn */
+    t.say = () => ({ error: "x" });
+    const failed = await a.forget("new").then(
+      () => false,
+      () => true,
+    );
+    t.say = () => undefined;
+    check(failed && at() === "new", "without an answer", at());
+    await a.keepLink("");
+    check(!t.kept.has("_link"), "stuck after an error");
+  }
   /* a game is running: what is new must wait, or the game writes over it. The account stays as it is too */
   {
     const t = account();
