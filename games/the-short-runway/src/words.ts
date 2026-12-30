@@ -1,5 +1,5 @@
 // Why it went wrong, in a sentence or two. Only what the flight itself shows.
-import { STALL, type Flight, type Plane } from "./rules.ts";
+import { LONG, STALL, swing, type Flight, type Plane } from "./rules.ts";
 const n = (v: number) => `${Math.round(v)}`;
 export const TITLE: Record<string, string> = {
   hit: "That was solid",
@@ -11,7 +11,16 @@ export const TITLE: Record<string, string> = {
   geese: "Honk!",
   gone: "And away",
 };
+/** Whether it came down, or up against something, behind the last runway. */
+export const beyond = (p: Plane, f: Flight) =>
+  p.on < 0 && f.runways.every((r) => p.x + LONG > r.to + swing(r.sway, p.t));
 export const whyLost = (p: Plane, f: Flight): string => {
+  if (beyond(p, f) && p.over !== "gone") {
+    const last = Math.max(...f.runways.map((r) => r.from));
+    return p.touch && p.touch.x > last - 60
+      ? "The wheels touched the runway, but you hopped over its end. Touch down earlier, and hold for a moment just before the ground."
+      : "The runway was already behind you: you came too high, or too late. Let go earlier, and be low before it begins.";
+  }
   const slow = p.v < STALL * 1.3,
     dry = f.petrol > 0 && p.petrol <= 0,
     r = p.on >= 0 ? f.runways[p.on] : null;
@@ -31,7 +40,7 @@ export const whyLost = (p: Plane, f: Flight): string => {
     case "geese":
       return "You flew into the geese. They are fine, and very angry.";
     case "gone":
-      return "You flew over the runway and on. The hens are still waving.";
+      return "You flew over the runway and on. Let go earlier, and be low before it begins. The hens are still waving.";
     case "water":
       return p.stalled || slow
         ? `Too slow: below ${STALL} the nose falls by itself.`

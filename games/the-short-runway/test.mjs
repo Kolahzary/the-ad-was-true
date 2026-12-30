@@ -3,7 +3,7 @@
 import { down, fly, follow, HABITS, next } from "./player.mjs";
 import { chapters, levels } from "./src/levels.ts";
 import { begin, groundAt, HARD, lawn, short, STALL, starsFor, STEP, step, swing } from "./src/rules.ts";
-import { RULES, TITLE, whyLost } from "./src/words.ts";
+import { beyond, RULES, TITLE, whyLost } from "./src/words.ts";
 
 let bad = 0;
 const ok = (yes, ...what) => {
@@ -124,6 +124,30 @@ const free = {
     "one ring taken, one missed",
     r.p.got,
     r.p.missed,
+  );
+}
+
+/* ---------- over the whole runway: the card says that it was behind them ---------- */
+for (const f of levels) {
+  const said = new Set();
+  let over = 0;
+  for (const high of [25, 40, 60, 90])
+    for (let seed = 1; seed <= 12; seed++) {
+      const line = [...f.tip, ...down(f.runways[f.pick ?? 0], 0, 0).slice(1)],
+        ru = f.runways[f.pick ?? 0],
+        /* the way of the tip, but the last part too high, and down only behind the end */
+        late = line.map(([x, h]) => (x > ru.from - 260 ? [x, Math.max(h, ru.h) + high] : [x, h])),
+        p = fly(f, follow(() => [...late.filter(([x]) => x <= ru.to), [ru.to + 1, ru.h + high], [ru.to + 200, ru.h - 90]], { seed })); // prettier-ignore
+      if (p.over === "landed" || p.touch || !beyond(p, f)) continue;
+      over++;
+      said.add(whyLost(p, f));
+    }
+  ok(over > 0, f.id, "nobody flew over the whole runway");
+  ok(
+    [...said].every((t) => /runway was already behind you|over the runway and on/.test(t)),
+    f.id,
+    "says",
+    [...said],
   );
 }
 
