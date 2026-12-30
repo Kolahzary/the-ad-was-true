@@ -13,7 +13,7 @@ if (lib === undefined) {
   mkdirSync("node_modules/.cache", { recursive: true });
   await build({
     stdin: {
-      contents: `export * from "./src/rules"; export * from "./src/levels"; export * from "./src/players"; export * from "./src/words";`,
+      contents: `export * from "./src/rules"; export * from "./src/levels"; export * from "./src/players"; export * from "./src/scouts"; export * from "./src/words";`,
       resolveDir: ".",
     },
     bundle: true,
@@ -32,7 +32,7 @@ if (lib === undefined) {
     );
   if (faults.length) console.log(faults.join("\n"));
   console.log(
-    failed ? "freezing-town: FAILED" : "freezing-town: 12 nights are right, and looking after people wins them",
+    failed ? "freezing-town: FAILED" : "freezing-town: 24 nights are right, and looking after people wins them",
   );
   process.exit(failed ? 1 : 0);
 }
@@ -56,7 +56,15 @@ const K = await import(lib),
     turn,
     random,
     morning,
-  } = K;
+    why,
+    scoutNight,
+    LOGS,
+    BURN,
+    EMBERS,
+    OLD,
+  } = K,
+  first = levels.slice(0, OLD),
+  later = levels.slice(OLD);
 let bad = 0;
 const say = (n, t) => console.log(String(n).padStart(2, "0") + " " + t),
   fail = (n, ...t) => {
@@ -258,6 +266,111 @@ const rules = [
     },
   ],
   [
+    "a small fire thaws who lies next to it, and they stay until they are warm enough to walk",
+    (n) => {
+      const l = plain({
+          heat: 90,
+          wood: 60,
+          cold: 33,
+          fires: [{ x: 360, y: 285 }],
+          strays: [{ at: 2, x: 372, y: 300 }],
+        }),
+        warm = (g) => g.heat < 80 && g.feed(),
+        g = run(new Town(l), 3, warm),
+        p = g.people[4],
+        had = g.stock.wood;
+      ok(n, g.alive === 5 && p.state === "frozen" && p.coming, "somebody lies in the snow", g.people.length);
+      ok(n, g.light(0) && g.stock.wood === had - LOGS && !g.light(0), "three logs, and it takes no more yet", g.stock);
+      run(g, 4, warm);
+      const x = p.x;
+      ok(n, p.state === "rest" && p.x === x && p.warm < 0.7, "thawed, and still at the small fire", p.state, p.warm);
+      run(g, 14, warm);
+      ok(n, !p.coming && p.state === "rest" && Math.hypot(p.x - FIRE.x, p.y - FIRE.y) < 130, "home", p.x, p.y, p.state);
+      const o = run(new Town(l), 3, warm);
+      run(o, 20, warm);
+      ok(n, o.people[4].state === "lost" && o.lostFar === 1, "nobody came and nothing burned", o.people[4].state);
+      const f = new Town(l);
+      f.light(0);
+      run(f, BURN - EMBERS - 1, warm);
+      ok(n, !f.light(0), "still burning well");
+      run(f, 2, warm);
+      ok(n, f.light(0) && f.fires[0].left > BURN, "one can add before it is out", f.fires[0].left);
+    },
+  ],
+  [
+    "whoever comes on foot needs a light in a storm, and none on a calm night",
+    (n) => {
+      const night = (cold, lit) => {
+        const g = new Town(
+          plain({
+            heat: 90,
+            wood: 90,
+            cold,
+            fires: [{ x: 360, y: 285 }],
+            walkers: [{ at: 1, n: 3, x: 440, y: 280, warm: 0.6 }],
+          }),
+        );
+        return run(g, 20, () => {
+          if (g.heat < 85) g.feed();
+          if (lit) g.light(0);
+        });
+      };
+      const there = (g) => g.people.slice(4).filter((p) => p.state === "rest" && !p.coming).length;
+      ok(n, night(12, false).people.length === 7 && there(night(12, false)) === 3, "calm", there(night(12, false)));
+      ok(n, there(night(38, false)) === 0 && there(night(38, true)) === 3, "storm", there(night(38, true)));
+    },
+  ],
+  [
+    "a night that gets colder, and one that gets milder",
+    (n) => {
+      const l = plain({ cold: 10, colder: 20, dawn: 100 }),
+        m = plain({ cold: 30, colder: -20, dawn: 100 });
+      ok(n, coldAt(l, 0) === 10 && near(coldAt(l, 50), 20) && near(coldAt(l, 100), 30), "colder", coldAt(l, 50));
+      ok(n, coldAt(m, 0) === 30 && near(coldAt(m, 50), 20) && near(coldAt(m, 100), 10), "milder", coldAt(m, 50));
+    },
+  ],
+  [
+    "the card after a loss says what happened, and only what can still be done",
+    (n) => {
+      const lose = (l, each) => {
+        const g = run(new Town(l), 400, each);
+        ok(n, g.outcome && !g.outcome.won, l.id, "should be lost", g.outcome);
+        return why(g);
+      };
+      const all = plain({
+          people: 12,
+          need: 11,
+          wood: 30,
+          heat: 60,
+          storms: [{ at: 20, len: 40, cold: 42 }],
+          houses: 1,
+        }),
+        some = (g) => g.heat < 45 && g.feed();
+      ok(n, /Build houses/.test(lose(all, some)), "a free place", lose(all, some));
+      const built = (g) => {
+        g.build(0);
+        some(g);
+      };
+      ok(n, /All houses stand/.test(lose(all, built)), "all houses stand", lose(all, built));
+      const broke = lose({ ...all, wood: 10, heat: 60 }, (g) => (g.build(0), g.heat < 30 && g.feed()));
+      ok(n, /nothing left to burn/.test(broke), "all the wood in a house", broke);
+      const at = (id) => levels.find((l) => l.id === id),
+        feed = (g) => g.heat < 80 && g.feed();
+      ok(n, /in the snow/.test(lose({ ...at("somebody-out-there"), wood: 99 }, feed)), "nobody fetched them");
+      ok(n, /on their way/.test(lose({ ...at("on-foot"), wood: 99 }, feed)), "no light on the road");
+      const gate = lose({ ...at("gate-in-the-storm"), wood: 99 }, (g) => (feed(g), g.gate && g.answer(true)));
+      ok(n, /at the gate/.test(gate), "no light at the gate", gate);
+      const habit = (id) => why(playNight(at(id), "careful", 1));
+      ok(n, /every little wind/.test(habit("little-winds")), "rang for every wind", habit("little-winds"));
+      ok(n, /when it is milder/.test(habit("milder")), "sent them too early", habit("milder"));
+      for (const l of levels) {
+        const said = l.tip?.match(/([A-Z][a-z]+) people must see the sun/)?.[1].toLowerCase();
+        if (said)
+          ok(n, "zero one two three four five six seven eight nine ten".split(" ")[l.need] === said, l.id, l.tip);
+      }
+    },
+  ],
+  [
     "every trip takes a tree",
     (n) => {
       const g = new Town(plain({ trees: 3, wood: 60, heat: 90, dawn: 200 }));
@@ -293,7 +406,8 @@ const rules = [
               until = g.time + 14,
               heat = g.heat;
             ok(n, o.out === said.length && o.lost === said.filter(([, w]) => w <= 0).length, "counts", o);
-            if (off === -K.RING) ok(n, o.lost === 0, l.id, "the bell in the forecast comes too late", s, o);
+            if (off === -K.RING && !l.nobell)
+              ok(n, o.lost === 0, l.id, "the bell in the forecast comes too late", s, o);
             g.bell();
             while (!g.outcome && g.time < until) {
               g.heat = heat;
@@ -364,21 +478,25 @@ const rules = [
           [l.stoves, "stove"],
           [l.bigger, "furnace"],
           [l.trees, "trees"],
+          [l.strays, "stray"],
+          [l.fires, "fire"],
+          [l.walkers, "walk"],
+          [l.nobell, "nobell"],
         ])
           ok(n, !has || known.has(name), l.id, "uses", name);
         ids.add(l.id);
       });
       ok(
         n,
-        ids.size === 12 && chapters.length === 3 && chapters.every((c) => c.levels.length === 4),
-        "12 nights in 3 chapters",
+        ids.size === 24 && chapters.length === 6 && chapters.every((c) => c.levels.length === 4) && OLD === 12,
+        "24 nights in 6 chapters",
       );
     },
   ],
 ];
 const sound = (n, l) => {
   // a night that makes sense, whoever wrote it
-  const all = l.people + (l.guests ?? []).reduce((a, g) => a + g.n, 0);
+  const all = [...(l.guests ?? []), ...(l.walkers ?? [])].reduce((a, g) => a + g.n, l.people) + (l.strays ?? []).length;
   ok(n, l.dawn >= 60 && l.dawn <= 185, l.id, "takes", l.dawn, "s");
   ok(
     n,
@@ -404,6 +522,9 @@ const sound = (n, l) => {
     ),
   );
   for (const g of l.guests ?? []) ok(n, g.at + 15 < l.dawn, l.id, "late guests");
+  /* a finger has to be able to choose between a small fire and whoever lies next to it */
+  for (const f of l.fires ?? [])
+    for (const q of l.strays ?? []) ok(n, Math.hypot(f.x - q.x, (f.y - q.y) * 0.8) >= 32, l.id, "too close", f, q);
 };
 const same = (n, l) => {
   // the same night and taps end the same, however the picture is drawn
@@ -441,6 +562,18 @@ const same = (n, l) => {
     );
   }
 };
+const scouts = (l, kind, runs) => {
+  let won = 0,
+    stars = 0;
+  for (let i = 1; i <= runs; i++) {
+    const g = scoutNight(new Town(l, i), kind, i);
+    if (g.outcome.won) {
+      won++;
+      stars += g.stars;
+    }
+  }
+  return { won: won / runs, stars: stars / runs };
+};
 const wins = (l, kind, runs, lag) => {
   let won = 0,
     stars = 0;
@@ -464,6 +597,12 @@ if (only === "table") {
           const w = wins(l, k, 40);
           return `${k} ${String(Math.round(w.won * 100)).padStart(3)}% ${w.stars.toFixed(1)}`.padEnd(18);
         })
+        .join("") +
+      (later.includes(l) ? ["scout", "tired", "nofire", "nohelp", "ringer"] : [])
+        .map((k) => {
+          const w = scouts(l, k, 40);
+          return `${k} ${String(Math.round(w.won * 100)).padStart(3)}% ${w.stars.toFixed(1)}`.padEnd(18);
+        })
         .join("");
   levels.forEach((l) => tasks.push((n) => say(n, row(l))));
   for (const q of [1, 2, 3, 5, 8, 12, 20, 35, 50, 80]) tasks.push((n) => say(n, row(night(q))));
@@ -475,7 +614,7 @@ if (only === "table") {
       if (bad > was) say(n, "    in: " + what);
     }
   });
-  levels.forEach((l, i) =>
+  first.forEach((l, i) =>
     tasks.push((n) => {
       sound(n, l);
       same(n, l);
@@ -506,9 +645,33 @@ if (only === "table") {
         ok(n, wins(l, "alone", 3).won === 0, l.id, "nobody let in should not be enough");
     }),
   );
+  /* the later nights: whoever looks at what is going on wins them, also with a slow hand; no habit does */
+  later.forEach((l) =>
+    tasks.push((n) => {
+      sound(n, l);
+      same(n, l);
+      const good = scouts(l, "scout", 12),
+        tired = scouts(l, "tired", 12),
+        bad4 = Object.fromEntries(["stoker", "greedy", "random"].map((k) => [k, wins(l, k, 12).won]));
+      ok(n, good.won >= 0.8 && good.stars >= 2.2, l.id, "a good look should win", good);
+      ok(n, tired.won >= 0.6, l.id, "a slow one too, more often than not", tired);
+      ok(n, wins(l, "idle", 2).won === 0, l.id, "doing nothing should lose");
+      for (const [k, w] of Object.entries(bad4)) ok(n, w <= 0.4, l.id, k, "should lose", w);
+      /* what a night is about has to matter */
+      if (l.fires) {
+        const dark = scouts(l, "nofire", 12);
+        ok(n, dark.stars <= good.stars - 0.9, l.id, "without the small fires it should be much worse", dark, good);
+      }
+      if (l.nobell) {
+        const old = wins(l, "careful", 12);
+        ok(n, old.won <= 0.35, l.id, "the old habit with the bell should not do", old);
+      }
+      if (l.strays && !l.fires) ok(n, scouts(l, "nohelp", 6).won === 0, l.id, "somebody has to fetch them");
+    }),
+  );
   /* one mistake costs people, but not the night: the bell four seconds late */
   tasks.push((n) => {
-    const list = levels.map((l) => [wins(l, "late", 6), wins(l, "careful", 6)]),
+    const list = first.map((l) => [wins(l, "late", 6), wins(l, "careful", 6)]),
       sum = (k, i) => list.reduce((a, x) => a + x[i][k], 0) / list.length;
     ok(n, sum("won", 0) >= 0.55, "a late bell should usually be forgiven", sum("won", 0));
     ok(n, sum("stars", 0) < sum("stars", 1) - 0.1, "but it should cost stars", sum("stars", 0), sum("stars", 1));
@@ -537,7 +700,7 @@ if (only === "table") {
       worst,
     );
   });
-  levels.slice(6).forEach((l) =>
+  first.slice(6).forEach((l) =>
     tasks.push((n) => {
       const w = wins(l, "late", 16);
       ok(n, w.stars <= 2.8, l.id, "a late bell should still cost stars in the later nights", w);

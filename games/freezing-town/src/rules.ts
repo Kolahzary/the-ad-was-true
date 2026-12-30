@@ -83,6 +83,17 @@ export interface Level {
   stoves?: boolean;
   bigger?: number;
   /** trips the forest is good for */ trees?: number;
+  /** places out in the snow where a small fire can burn */ fires?: P[];
+  /** people who lie in the snow, frozen, from that second on */ strays?: { at: number; x: number; y: number }[];
+  /** people who come on foot, straight to the fire */ walkers?: {
+    at: number;
+    n: number;
+    x: number;
+    y: number;
+    warm: number;
+  }[];
+  /** degrees it is colder at dawn than at the start, a little more every second */ colder?: number;
+  /** the sky shows no bells: whether to ring is up to the player */ nobell?: boolean;
   /** What the card before the night explains. */ fresh?: string[];
   tip?: string;
 }
@@ -102,6 +113,11 @@ export interface Person {
   face: number;
   moving: boolean;
   /** froze away from home */ outside: boolean;
+  /** found in the snow or still walking here, and not at the fire yet */ coming: boolean;
+}
+/** A place for a small fire, and the seconds it still burns. */
+export interface Small extends P {
+  left: number;
 }
 export type Happening =
   | { e: "fed"; what: Job }
@@ -123,6 +139,9 @@ export type Happening =
   | { e: "warn"; cold: number }
   | { e: "storm"; on: boolean }
   | { e: "bare" }
+  | { e: "lit"; at: P }
+  | { e: "stray"; at: P }
+  | { e: "walk"; n: number; at: P }
   | { e: "end"; won: boolean };
 
 export const HEAT: Record<Job, number> = { wood: 11, coal: 26 },
@@ -142,7 +161,12 @@ export const RAMP = 3,
   /** warmth left at the fire that still counts as a close call */ CLOSE = 0.2,
   /** seconds before a storm when even those furthest out still have time to walk home */ RING = 6,
   STOVE = 66,
-  CAP = 100;
+  CAP = 100,
+  /** a small fire: the logs it takes, the seconds they burn, when it takes more, how far it warms */ LOGS = 3,
+  BURN = 18,
+  EMBERS = 6,
+  GLOW = 76,
+  /** warm enough to leave a small fire and walk on */ ONWARD = 0.7;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const far = (a: P, b: P) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
 export const random = (seed: number) => () => {
@@ -153,10 +177,11 @@ export const random = (seed: number) => () => {
 };
 /** Degrees below zero at a moment of the night. */
 export const coldAt = (l: Level, t: number) => {
-  let c = l.cold;
+  const calm = l.colder ? l.cold + l.colder * clamp(t / l.dawn, 0, 1) : l.cold;
+  let c = calm;
   for (const s of l.storms) {
     const k = clamp((t - s.at) / RAMP, 0, 1) * clamp((s.at + s.len - t) / RAMP, 0, 1);
-    c = Math.max(c, l.cold + (s.cold - l.cold) * k);
+    c = Math.max(c, calm + (s.cold - calm) * k);
   }
   return c;
 };
@@ -175,6 +200,7 @@ export class Town {
   home = false;
   people: Person[] = [];
   pads: Pad[] = [];
+  fires: Small[] = [];
   events: Happening[] = [];
   gate: { n: number; left: number; warm: number } | null = null;
   trees: number;
@@ -182,6 +208,8 @@ export class Town {
   outcome: { won: boolean; saved: number; ice: number } | null = null;
   lostOut = 0;
   lostHome = 0;
+  /** and whoever lay in the snow or was on the way here */ lostFar = 0;
+  /** seconds with nothing left to burn */ dry = 0;
   sent = 0;
   private spare = 0;
   private rnd: () => number;
@@ -204,6 +232,14 @@ export class Town {
       if (level.mine) this.pads.push({ kind: "stove", at: "coal", ...STOVES.coal, level: 0, max: 1 });
     }
     if (level.bigger) this.pads.push({ kind: "furnace", ...FURNACE, level: 0, max: level.bigger });
+    this.fires = (level.fires ?? []).map((p) => ({ ...p, left: 0 }));
+    for (const s of level.strays ?? []) if (s.at <= 0) this.lie(s);
+  }
+  /** Somebody lies in the snow, frozen. */
+  private lie(at: P) {
+    const p = this.add(at, 0);
+    p.state = "frozen";
+    p.outside = p.coming = true;
   }
   private add(p: P, warm: number): Person {
     const q: Person = {
@@ -221,6 +257,7 @@ export class Town {
       face: 1,
       moving: false,
       outside: false,
+      coming: false,
     };
     this.people.push(q);
     return q;
@@ -249,10 +286,12 @@ export class Town {
   get alive() {
     return this.people.filter((p) => p.state !== "lost").length;
   }
-  /** People who can still knock at the gate, or stand there now. */
+  /** People who can still knock at the gate, or stand there now, or will lie in the snow or come on foot. */
   get coming() {
     let n = this.gate?.n ?? 0;
     for (const g of this.level.guests ?? []) if (this.ticks < Math.round(g.at * HZ)) n += g.n;
+    for (const g of this.level.walkers ?? []) if (this.ticks < Math.round(g.at * HZ)) n += g.n;
+    for (const s of this.level.strays ?? []) if (this.ticks < Math.round(s.at * HZ)) n++;
     return n;
   }
   get stars() {
@@ -287,8 +326,15 @@ export class Town {
     const c = this.cold;
     return (
       far(p, FIRE) <= this.radius ||
-      this.pads.some((q) => q.kind === "stove" && q.level > 0 && far(p, q) <= STOVE * squeeze(c))
+      this.pads.some((q) => q.kind === "stove" && q.level > 0 && far(p, q) <= STOVE * squeeze(c)) ||
+      !!this.litAt(p)
     );
+  }
+  /** The small fire that warms this place now, or in so many seconds if nobody adds a log. */
+  litAt(p: P, later = 0) {
+    if (!this.fires.length) return undefined;
+    const r = GLOW * squeeze(later ? coldAt(this.level, this.time + later) : this.cold);
+    return this.fires.find((q) => q.left > later && far(p, q) <= r);
   }
 
   /** Out in the cold, and the bell would call them home (or they are already on their way). */
@@ -308,11 +354,17 @@ export class Town {
         d = Math.sqrt(dx * dx + dy * dy),
         c = coldAt(this.level, t);
       if (d <= 57) break;
+      const lit = !!this.litAt({ x, y }, t - this.time);
+      if (lit && w < ONWARD && d > reach(this.heat, c)) {
+        w += 0.14 * step;
+        continue;
+      }
       const go = Math.min(d, SPEED * wade(c) * slow * step);
       x += (dx / d) * go;
       y += (dy / d) * go;
       const warm =
         d <= reach(this.heat, c) ||
+        lit ||
         this.pads.some((q) => q.kind === "stove" && q.level > 0 && far({ x, y }, q) <= STOVE * squeeze(c));
       w = warm ? Math.min(1, w + 0.14 * step) : w - chill(c) * step;
       if (w <= 0) return 0;
@@ -373,6 +425,15 @@ export class Town {
     this.events.push({ e: "built", kind: p.kind, at: { x: p.x, y: p.y } });
     return true;
   }
+  /** A few logs on a small fire out in the snow. */
+  light(i: number) {
+    const f = this.fires[i];
+    if (this.outcome || !f || f.left > EMBERS || this.stock.wood < LOGS) return false;
+    this.stock.wood -= LOGS;
+    f.left += BURN;
+    this.events.push({ e: "lit", at: { x: f.x, y: f.y } });
+    return true;
+  }
   /** Someone from the fire goes out and carries a frozen person home. */
   help(id: number) {
     const who = this.people[id];
@@ -380,7 +441,7 @@ export class Town {
     let best: Person | null = null,
       d = 1e9;
     for (const p of this.people)
-      if (p.state === "rest" && p.warm > 0.4) {
+      if (p.state === "rest" && p.warm > 0.4 && !p.coming) {
         const q = far(p, who) - p.warm * 60 + (p.job ? 25 : 0);
         if (q < d) {
           d = q;
@@ -404,7 +465,8 @@ export class Town {
       this.events.push({ e: "went", asked: true });
       return true;
     }
-    for (let i = 0; i < g.n; i++) this.add({ x: GATE.x - 10 - (i % 3) * 13, y: GATE.y - 5 + (i % 2) * 11 }, g.warm);
+    for (let i = 0; i < g.n; i++)
+      this.add({ x: GATE.x - 10 - (i % 3) * 13, y: GATE.y - 5 + (i % 2) * 11 }, g.warm).coming = this.fires.length > 0;
     this.events.push({ e: "came", n: g.n });
     return true;
   }
@@ -475,6 +537,7 @@ export class Town {
       c = this.cold,
       pace = SPEED * wade(c),
       was = this.heat;
+    if (!this.fuel) this.dry += DT;
     this.heat = Math.max(0, this.heat - (0.5 + 0.016 * this.heat) * hunger(c) * DT);
     if (was > 0 && this.heat <= 0) this.events.push({ e: "firedead" });
     for (const s of L.storms) {
@@ -489,6 +552,22 @@ export class Town {
         this.gate = { n: g.n, left: WAIT, warm: g.warm };
         this.events.push({ e: "knock", n: g.n });
       }
+    for (const s of L.strays ?? [])
+      if (this.ticks === Math.round(s.at * HZ)) {
+        this.lie(s);
+        this.events.push({ e: "stray", at: { x: s.x, y: s.y } });
+      }
+    for (const g of L.walkers ?? [])
+      if (this.ticks === Math.round(g.at * HZ)) {
+        const dx = FIRE.x - g.x,
+          dy = FIRE.y - g.y,
+          d = Math.sqrt(dx * dx + dy * dy);
+        /* one behind the other */
+        for (let i = 0; i < g.n; i++)
+          this.add({ x: g.x - (dx / d) * 13 * i, y: g.y - (dy / d) * 13 * i }, g.warm).coming = true;
+        this.events.push({ e: "walk", n: g.n, at: { x: g.x, y: g.y } });
+      }
+    for (const f of this.fires) f.left = Math.max(0, f.left - DT);
     if (this.gate && (this.gate.left -= DT) <= 0) {
       this.sent += this.gate.n;
       this.gate = null;
@@ -513,7 +592,7 @@ export class Town {
         }
       } else if (mine.length < this.crew[j]) {
         let best: Person | null = null;
-        for (const p of fit) if (!p.job && p.state === "rest" && (!best || p.warm > best.warm)) best = p;
+        for (const p of fit) if (!p.job && p.state === "rest" && !p.coming && (!best || p.warm > best.warm)) best = p;
         if (best) best.job = j;
       }
     }
@@ -540,6 +619,7 @@ export class Town {
           p.warm = 0.35;
           p.t = 0;
           p.spot = p.house = -1;
+          if (this.fires.length && far(p, FIRE) > this.radius) p.coming = true;
           if (who) {
             who.state = "back";
             who.with = -1;
@@ -557,7 +637,8 @@ export class Town {
           who.with = -1;
         }
         p.with = -1;
-        if (p.outside) this.lostOut++;
+        if (p.coming) this.lostFar++;
+        else if (p.outside) this.lostOut++;
         else this.lostHome++;
         this.events.push({ e: "lost", id: p.id });
       }
@@ -582,11 +663,28 @@ export class Town {
       this.events.push({ e: "froze", id: p.id });
       return;
     }
+    if (p.coming && far(p, FIRE) <= Math.max(60, this.radius - 6)) p.coming = false;
+    /* on the way home they stay at a small fire until they are warm enough */
+    if (
+      this.fires.length &&
+      (p.coming || p.state === "back") &&
+      p.warm < ONWARD &&
+      far(p, FIRE) > this.radius &&
+      this.litAt(p)
+    ) {
+      p.moving = false;
+      return;
+    }
     const site = p.job ? SITE[p.job] : null;
     if (p.state === "rest") {
       if (p.job && !this.home && p.warm >= READY && !(p.job === "wood" && this.trees <= 0)) {
         p.state = "out";
         p.spot = p.house = -1;
+        return;
+      }
+      if (p.coming) {
+        /* straight to the big fire, a bed can wait */
+        this.go(p, FIRE, pace, 48);
         return;
       }
       if ((p.spot < 0 && p.house < 0) || (!this.fine(p) && this.ticks % 20 === p.id % 20)) this.settle(p);

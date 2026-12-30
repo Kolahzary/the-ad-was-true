@@ -52,14 +52,21 @@ const wanted = (g: Town) => {
   return Math.min(g.cap - 14, (r / squeeze(cold) - 32) / 1.05 + 6);
 };
 /** Can someone get there and back before turning blue? */
-const safe = (g: Town, j: Job) => {
+export const safe = (g: Town, j: Job) => {
   const d =
       Math.sqrt((SITE[j].x - FIRE.x) * (SITE[j].x - FIRE.x) + (SITE[j].y - FIRE.y) * (SITE[j].y - FIRE.y)) -
       Math.min(g.radius, 80),
     c = g.level.cold;
   return chill(c) * ((d * (g.stoveAt(j) ? 1.3 : 2)) / (SPEED * wade(c)) + (g.stoveAt(j) ? 0 : WORK[j])) < 0.8;
 };
-const careful = (g: Town, kind: Kind, rnd: () => number, again: string, lag: number): string => {
+export const careful = (
+  g: Town,
+  kind: Kind,
+  rnd: () => number,
+  again: string,
+  lag: number,
+  own?: { home: boolean; coal: boolean; keep: number },
+): string => {
   const slow = kind === "slow";
   if (slow && !again && rnd() < 0.12) return "";
   if (g.gate) {
@@ -68,7 +75,7 @@ const careful = (g: Town, kind: Kind, rnd: () => number, again: string, lag: num
   }
   const next = g.next,
     lead = kind === "late" ? -lag : slow ? 7 : 5,
-    danger = !!next && next.in < lead && next.left > 4,
+    danger = own ? own.home : !!next && next.in < lead && next.left > 4,
     L = g.level;
   if (danger !== g.home) {
     g.bell();
@@ -83,11 +90,12 @@ const careful = (g: Town, kind: Kind, rnd: () => number, again: string, lag: num
     return "feed";
   }
   const ice = g.people.find((p) => p.state === "frozen" && p.with < 0 && !g.warmAt(p));
-  if (ice && (g.cold < 28 || ice.warm < -0.5 || Math.abs(ice.y - FIRE.y) < 110) && g.help(ice.id)) return "help";
+  if (ice && !own && (g.cold < 28 || ice.warm < -0.5 || Math.abs(ice.y - FIRE.y) < 110) && g.help(ice.id))
+    return "help";
   const fit = g.people.filter((p) => p.state !== "lost" && p.state !== "frozen").length,
     last = L.dawn - g.time < 22,
     out = last ? 0 : Math.max(1, fit - 1),
-    coal = !L.mine || !safe(g, "coal") ? 0 : g.trees <= 0 ? out : Math.floor(out * 0.45),
+    coal = !L.mine || !(own ? own.coal : safe(g, "coal")) ? 0 : g.trees <= 0 ? out : Math.floor(out * 0.45),
     wood = g.trees <= 0 ? 0 : out - coal;
   if (!danger) {
     for (const [j, n] of [
@@ -108,7 +116,7 @@ const careful = (g: Town, kind: Kind, rnd: () => number, again: string, lag: num
     roof = g.people.filter((p) => p.state !== "lost").length > fits + beds,
     burn = next ? (1.9 * hunger(next.cold) * Math.min(next.left, next.len)) / HEAT.wood : 3,
     income = next && !g.home ? Math.max(0, next.in - 12) * (g.crew.wood * 0.08 + g.crew.coal * 0.13) : 0,
-    spare = g.stock.wood + g.stock.coal * 2.3 - Math.max(2, burn - income);
+    spare = g.stock.wood + g.stock.coal * 2.3 - Math.max(2, burn - income) - (own?.keep ?? 0);
   const order = roof ? ["house", "furnace", "stove"] : ["stove", "furnace", "house"];
   if (last || kind === "nobuild") return "";
   for (const i of g.pads

@@ -19,7 +19,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/hold-the-path.jpg" width="150" alt=""> | [Hold the path](games/hold-the-path) | Run around the battle, collect coins, pay for buildings, push the orcs back, 10 islands |
 | <img src="site/pictures/save-the-dog.jpg" width="150" alt=""> | [Save the dog](games/save-the-dog) | Draw a line that falls and keeps the bees off him, 155 levels and a new page every day |
 | <img src="site/pictures/save-the-king.jpg" width="150" alt=""> | [Save the king](games/save-the-king) | Match-3 where the colour you match decides what happens to the king, 40 levels. In the last fifteen nothing moves until you do, and the dangers get in each other's way: deep water puts out the fire, and a fire keeps him warm |
-| <img src="site/pictures/freezing-town.jpg" width="150" alt=""> | [Freezing town](games/freezing-town) | Keep a big fire burning and get everyone home before the storm, 12 nights and endless new ones |
+| <img src="site/pictures/freezing-town.jpg" width="150" alt=""> | [Freezing town](games/freezing-town) | Keep a big fire burning and get everyone home before the storm, 24 nights and endless new ones. In the last twelve there are small fires to light far out in the snow, for whoever lies there or comes on foot, and nights on which the bell is a bad idea |
 | <img src="site/pictures/king-on-the-wall.jpg" width="150" alt=""> | [King on the wall](games/king-on-the-wall) | Tower defence in three lanes: aim the king, buy archers, forks and a catapult in the middle of the fight, 30 levels. In the last fifteen there are signposts to turn, so you decide who comes down which road, and beans that jump over your forks |
 | <img src="site/pictures/dig-to-the-fish.jpg" width="150" alt=""> | [Dig to the fish](games/dig-to-the-fish) | Dig tunnels with your finger: real water has to reach the fish before the lava does, 27 levels |
 | <img src="site/pictures/escape-the-zombies.jpg" width="150" alt=""> | [Escape the zombies](games/escape-the-zombies) | Out of an office building room by room, with one free hand. The zombies move only when you do. 45 floors, and from the thirty-first on there are doors that stay open as long as somebody stands on the mat, even a zombie |
@@ -247,7 +247,8 @@ Bugs and ideas for later are in the issues.
   `node test.mjs table` in its folder prints how often each kind of player wins, for balancing.
 - **Freezing town:** checks the rules one by one, and lets simulated players play every night and some made-up ones: careful
   ones must win, careless ones must mostly lose, and a bell that is a few seconds late must be forgiven when chapter 2 starts.
-  It also checks that the bell button is right about who still gets home. `node test.mjs table` in its folder prints who wins how often.
+  In the later nights somebody who also lights the small fires has to win, and the old habits must not be enough. It also checks that
+  the bell button is right about who still gets home, and that the card after a loss says what happened. `node test.mjs table` in its folder prints who wins how often.
 - **King on the wall:** checks the rules one by one, and lets simulated players play every level: good and casual ones must win,
   random ones much less, and once the first levels are past, only aiming, only buying or only archers must lose.
   Only the king's bow and the spoon, and always the nearest one, must not get three stars, but for two levels.

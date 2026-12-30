@@ -818,6 +818,78 @@ const inTheFight = async (page, check, look) => {
   await look("changed");
 };
 
+/** Freezing town: somebody who had finished it finds more nights and keeps the endless ones. A tap lights a small fire, and only the one that was meant. */
+const smallFires = async (page, check, look) => {
+  await page.addInitScript(() => {
+    const ids =
+      "first-night read-the-sky frozen-stiff knock-knock four-walls black-gold warm-hands bigger-fire last-trees the-long-one full-house the-big-one";
+    if (!localStorage.getItem("freezetown"))
+      localStorage.setItem(
+        "freezetown",
+        JSON.stringify({
+          done: Object.fromEntries(ids.split(" ").map((i) => [i, 2])),
+          night: 3,
+          known: [],
+          seen: true,
+        }),
+      );
+  });
+  await page.goto(`${origin}${SITE}freezing-town/index.html`);
+  await page.waitForSelector("#total:visible");
+  const total = await page.locator("#total").textContent();
+  check(total.includes("12 new nights are waiting!") && total.includes("24 of 72"), "the old save says", total);
+  check((await page.locator("#go").textContent()) === "Play 4-1", "Play doesn't go on with 4-1");
+  check((await page.locator("#more").textContent()) === "Play night 15", "the endless nights begin somewhere else");
+  check(await page.isEnabled("#more"), "the endless nights are closed again");
+  await look("new nights");
+  await page.evaluate(() => town.go(town.levels.find((l) => l.id === "three-logs")));
+  await page.click("#ok");
+  const to = (sec) =>
+      page.evaluate((sec) => {
+        while (town.game.time < sec && !town.game.outcome) {
+          if (town.game.heat < 80) town.game.feed();
+          town.game.advance(1 / 30);
+        }
+        town.tick(1 / 30);
+      }, sec),
+    tap = async (p, up) => {
+      const q = await page.evaluate((p) => town.onScreen(p), p);
+      await page.mouse.click(q.x, q.y - up);
+    },
+    now = () =>
+      page.evaluate(() => ({
+        lit: town.game.fires.map((f) => f.left > 0),
+        ice: town.game.people.filter((p) => p.state === "frozen").map((p) => [p.x, p.y, p.with]),
+        wood: town.game.stock.wood,
+      }));
+  await to(21);
+  /* the bell moves, and page.click would wait until it stops while the night goes on */
+  const bell = await page.locator("#bell").boundingBox();
+  await page.mouse.click(bell.x + bell.width / 2, bell.y + bell.height / 2);
+  await to(34.5);
+  const was = await now();
+  check(was.ice.length === 1 && was.ice[0][2] < 0, "nobody lies in the snow", JSON.stringify(was));
+  await look("in the snow");
+  const fires = await page.evaluate(() => town.game.fires.map((f) => ({ x: f.x, y: f.y })));
+  await tap(fires[0], 6);
+  const lit = await now();
+  check(lit.lit[0] && !lit.lit[1] && lit.wood === was.wood - 3, "a tap on the stones", JSON.stringify(lit));
+  check(lit.ice[0][2] < 0, "and somebody went out into the storm as well");
+  await to(39);
+  check((await now()).ice.length === 0, "the small fire thaws nobody");
+  await look("small fire");
+  /* the next ones get no light, and nobody goes to fetch them */
+  await page.evaluate(() => town.go({ ...town.levels.find((l) => l.id === "on-foot"), fresh: [], wood: 90 }));
+  await to(200);
+  await page.evaluate(() => {
+    for (let i = 0; i < 90; i++) town.tick(1 / 30);
+  });
+  await page.waitForSelector("#ag:visible");
+  const says = await page.locator("#card").textContent();
+  check(says.includes("They froze on their way to you"), "no light on the road, and it says", says);
+  await look("no light");
+};
+
 /** Bucket brigade: a finger that slides to the barrel and stays there loses, and the card says why. */
 const tooLong = async (page, check, look) => {
   await page.goto(`${origin}${SITE}bucket-brigade/index.html`);
@@ -1220,6 +1292,7 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin"))
     jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
   if (games.includes("gears-at-the-gate")) jobs.push({ run: (b) => visit(b, "in the fight", size, false, inTheFight) });
+  if (games.includes("freezing-town")) jobs.push({ run: (b) => visit(b, "small fires", size, false, smallFires) });
   if (games.includes("bucket-brigade")) {
     jobs.push({ run: (b) => visit(b, "too long", size, false, tooLong) });
     jobs.push({ run: (b) => visit(b, "too early", size, false, tooEarly) });

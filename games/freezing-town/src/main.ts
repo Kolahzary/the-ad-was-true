@@ -1,7 +1,11 @@
 // Freezing town: drawing and menus. The rules are in rules.ts, the nights in levels.ts, sounds in sound.ts.
 import {
+  BURN,
   COAL,
+  EMBERS,
   FIRE,
+  GLOW,
+  LOGS,
   HOUSES,
   FROZEN,
   GATE,
@@ -22,13 +26,14 @@ import {
   type P,
   type Person,
 } from "./rules";
-import { chapters, levels, night } from "./levels";
+import { OLD as FIRST, chapters, levels, night } from "./levels";
 import { silly, turn } from "./players";
 import {
   C,
   SIGN,
   TAU,
   at,
+  campfire,
   clamp,
   figure,
   flames,
@@ -51,7 +56,7 @@ import {
   stump,
 } from "./art";
 import { play, snd, wake, weather } from "./sound";
-import { many, morning } from "./words";
+import { many, morning, why } from "./words";
 import { $, chaptersOf, fonts, frames, keep, levelList, saved, starRow, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 
@@ -182,6 +187,10 @@ const size = () => {
         Math.hypot(x - WOOD.x, y - WOOD.y) < 74 ||
         Math.hypot(x - COAL.x, y - COAL.y + 10) < 82 ||
         (level.guests && Math.abs(y - GATE.y) < 40 && x < 110) ||
+        [...(level.fires ?? []), ...(level.strays ?? [])].some(
+          (q) => Math.abs(x - q.x) < 34 && y > q.y - 24 && y < q.y + 56,
+        ) ||
+        (level.walkers ?? []).some((q) => far(x, y, q, FIRE) < 30) ||
         far(x, y, WOOD, FIRE) < 28 ||
         far(x, y, COAL, FIRE) < 28 ||
         (x > 150 && x < 260 && y > 90 && y < 200)
@@ -346,6 +355,10 @@ const paintBack = (dawn: boolean) => {
   path({ x: WOOD.x + 6, y: WOOD.y + 6 }, -8);
   if (level.mine) path({ x: COAL.x - 4, y: COAL.y + 6 }, 8);
   if (level.guests) path({ x: -40, y: GATE.y }, 0);
+  for (const q of new Set((level.walkers ?? []).map((q) => q.x))) {
+    const from = level.walkers!.find((w) => w.x === q)!;
+    path({ x: from.x + (from.x - FIRE.x) * 0.3, y: from.y + (from.y - FIRE.y) * 0.3 }, 0);
+  }
   /* a day-lit copy has warm snow */
   if (dawn) {
     g.globalCompositeOperation = "multiply";
@@ -554,6 +567,18 @@ const happen = () => {
         stormEnd = game.time;
         if (game.home) once("over", "The storm is over. Ring again and they go back to work.", 6);
       }
+    } else if (e.e === "lit") {
+      play("fed");
+      burst(onScreen({ x: e.at.x, y: e.at.y - 6 }), 12, ["#ffd23c", "#ff7a1c", "#fff0a3"], 120, -40, 2.4, 0.6);
+      say(`-${LOGS}`, { x: e.at.x, y: e.at.y - 34 }, "#ffd79a");
+    } else if (e.e === "stray") {
+      play("stray");
+      say("Help!", { x: e.at.x, y: e.at.y - 56 }, "#bfeaff");
+    } else if (e.e === "walk") {
+      play("came");
+      const right = e.at.x > FIRE.x;
+      say("Hello?", { x: e.at.x, y: e.at.y - 56 }, "#ffe27a");
+      tip(`${many(e.n, "person comes", "people come")} on foot, from the ${right ? "right" : "left"}.`, 4);
     } else if (e.e === "bare") tip("That was the last tree. Only coal is left now.", 5);
     else if (e.e === "end") {
       play(e.won ? "win" : "lose");
@@ -588,7 +613,8 @@ const glow = (g: CanvasRenderingContext2D, x: number, y: number, r: number, stop
   g.fillRect(-r, -r, r * 2, r * 2);
   g.restore();
 };
-const lampOf = (p: Person) => p.state !== "rest" && p.state !== "frozen" && p.state !== "lost";
+const lampOf = (p: Person) =>
+  (p.state !== "rest" || (p.coming && p.moving)) && p.state !== "frozen" && p.state !== "lost";
 const indoors = (p: Person) =>
   p.state === "rest" && p.house >= 0 && Math.hypot(p.x - game.pads[p.house].x, p.y - game.pads[p.house].y) < 6;
 const windAt = () => 0.12 + storm * 0.9;
@@ -604,7 +630,9 @@ const scene = (dt: number) => {
     cold = game.cold,
     k = S;
   const deep = Math.max(1, ...L.storms.map((s) => s.cold)) - L.cold;
-  storm += ((won ? 0 : clamp((cold - L.cold) / Math.max(12, deep), 0, 1)) - storm) * Math.min(1, dt * 3);
+  /* a night without storms looks as cold as it is */
+  const rough = L.storms.length ? (cold - L.cold) / Math.max(12, deep) : (cold - 14) / 18;
+  storm += ((won ? 0 : clamp(rough, 0, 1)) - storm) * Math.min(1, dt * 3);
   hot += (game.heat - hot) * Math.min(1, dt * 5);
   melt += (Math.max(game.radius, 0) - melt) * Math.min(1, dt * (game.radius > melt ? 1.4 : 0.5));
   fed = Math.max(0, fed - dt * 2.5);
@@ -703,6 +731,14 @@ const scene = (dt: number) => {
     g.stroke();
     g.setLineDash([]);
   });
+  for (const f of game.fires) {
+    if (f.left <= 0) continue;
+    glow(g, X(f.x), Y(f.y), GLOW * squeeze(cold) * k, [
+      [0, "rgba(122,88,64,.8)"],
+      [0.6, "rgba(150,122,104,.6)"],
+      [1, "rgba(190,190,215,0)"],
+    ]);
+  }
   /* everything that stands, from the back to the front */
   const all: { y: number; f: () => void }[] = [],
     left = L.trees === undefined ? 1 : Math.max(0, game.trees) / L.trees;
@@ -759,6 +795,9 @@ const scene = (dt: number) => {
           : stove(X(p.x), Y(p.y) + 3 * k, k * 0.95 * pop, snow),
     });
   });
+  game.fires.forEach((f, i) =>
+    all.push({ y: f.y, f: () => campfire(X(f.x), Y(f.y), k * 0.95, clamp(f.left / 8, 0, 1), i * 5) }),
+  );
   all.push({
     y: FIRE.y + 6,
     f: () => {
@@ -884,6 +923,9 @@ const scene = (dt: number) => {
         0.8,
       );
     }
+  for (const f of game.fires)
+    if (f.left > 0)
+      glow(s, X(f.x), Y(f.y), GLOW * squeeze(cold) * 1.15 * k * flick * Math.min(1, 0.55 + f.left / 9), soft);
   for (const q of OLD)
     if (hot > q.on || won)
       glow(
@@ -955,6 +997,14 @@ const scene = (dt: number) => {
         g.lineWidth = 1.8 * k;
         g.beginPath();
         g.ellipse(X(p.x), Y(p.y), r, r * K, 0, 0, TAU);
+        g.stroke();
+      }
+    for (const f of game.fires)
+      if (f.left > 0) {
+        const r = GLOW * squeeze(cold) * k;
+        g.lineWidth = 1.8 * k;
+        g.beginPath();
+        g.ellipse(X(f.x), Y(f.y), r, r * K, 0, 0, TAU);
         g.stroke();
       }
     g.setLineDash([]);
@@ -1119,6 +1169,38 @@ const signs = () => {
       g.fillText(String(cost), 8, 6.3);
     });
   });
+  for (const f of game.fires) {
+    const x = X(f.x),
+      y = Y(f.y),
+      can = game.stock.wood >= LOGS && !o;
+    if (f.left > 0) {
+      /* how long it still burns; it blinks as soon as it takes more */
+      const r = 9 * z,
+        cy = y - 38 * k,
+        low = f.left <= EMBERS;
+      oval(x, cy, r + 2, r + 2, C.ink);
+      g.beginPath();
+      g.moveTo(x, cy);
+      g.arc(x, cy, r, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(f.left / BURN, 0, 1));
+      g.closePath();
+      g.fillStyle = low && Math.sin(time * 12) > 0 ? "#fff" : "#ff9a2e";
+      g.fill();
+      if (!low) continue;
+    }
+    const up = f.left > 0 ? 50 * k : 12 * k;
+    at(x, y - up, z, () => {
+      rr(-20, -17, 40, 18, 9);
+      g.globalAlpha = can ? 1 : 0.86;
+      paint(can ? C.gold : "#8c9cc4", 1.8);
+      g.globalAlpha = 1;
+      log(-8, -7.5, 14, 2.9, -0.3);
+      g.fillStyle = C.ink;
+      g.font = `400 14px "Luckiest Guy","Arial Black",sans-serif`;
+      g.textAlign = "center";
+      g.textBaseline = "alphabetic";
+      g.fillText(String(LOGS), 8, -2.6);
+    });
+  }
   for (const p of game.people) {
     if (p.state === "lost" || indoors(p)) continue;
     const x = X(p.x),
@@ -1237,7 +1319,21 @@ const forecast = () => {
     g.textBaseline = "alphabetic";
     g.fillText(`-${s.cold}°`, m, y + 13);
   }
-  for (const s of L.storms) {
+  for (const q of L.walkers ?? []) {
+    /* who comes on foot, and when */
+    const m = px(q.at) + 1,
+      cy = y + h - 11;
+    g.globalAlpha = t > q.at + 6 ? 0.35 : 1;
+    oval(m, cy, 9.5, 9.5, "#ffe9b0", 1.6);
+    g.save();
+    g.beginPath();
+    g.arc(m, cy, 8.6, 0, TAU);
+    g.clip();
+    at(m, cy + 15, 0.62, () => person(0, 0, 1, { coat: q.x > FIRE.x ? 6 : 8, seed: q.at }));
+    g.restore();
+    g.globalAlpha = 1;
+  }
+  for (const s of L.nobell ? [] : L.storms) {
     const m = px(s.at - RING),
       gone = t > s.at;
     g.globalAlpha = gone ? 0.35 : 1;
@@ -1323,8 +1419,10 @@ const panel = () => {
     bell = $("bell"),
     soon = !!next && next.in < WARN && next.left > 4,
     crew = g.crew.wood + g.crew.coal,
-    ring = playing && !g.outcome && soon && !g.home && (crew > 0 || g.away.length > 0);
-  const { out, close, lost } = ring || g.home ? g.odds : { out: 0, close: 0, lost: 0 },
+    /* where the sky has no bells the button doesn't ask for it either, it only says how things are */
+    alone = !!level.nobell && playing && !g.outcome && !g.home && g.away.length > 0,
+    ring = !level.nobell && playing && !g.outcome && soon && !g.home && (crew > 0 || g.away.length > 0);
+  const { out, close, lost } = ring || alone || g.home ? g.odds : { out: 0, close: 0, lost: 0 },
     ice = g.people.filter((p) => p.state === "frozen" && p.with < 0 && !g.warmAt(p)).length,
     calm = !next || next.in >= 14;
   let mood = "",
@@ -1336,10 +1434,19 @@ const panel = () => {
         : `${ice} frozen. Tap ${ice === 1 ? "to help" : "them"}!`
       : out
         ? `${out} coming home...`
-        : calm
-          ? "All in. Back to work?"
-          : "All in. Stay warm";
-  else if (ring) {
+        : level.nobell
+          ? "All in. Send them out?"
+          : calm
+            ? "All in. Back to work?"
+            : "All in. Stay warm";
+  else if (alone) {
+    mood = lost ? "bad" : close ? "close" : "";
+    word1 = lost
+      ? `${lost} of ${out} too far out`
+      : close
+        ? `${out} out, ${close} may freeze`
+        : `${out} out, all get home`;
+  } else if (ring) {
     mood = lost ? "bad" : close ? "close" : "fine";
     word1 = lost
       ? `Ring! ${lost} too far out`
@@ -1351,7 +1458,10 @@ const panel = () => {
   }
   bell.classList.toggle("home", g.home);
   for (const m of ["fine", "close", "bad"]) bell.classList.toggle(m, mood === m);
-  bell.classList.toggle("now", ring || (playing && !g.outcome && g.home && !ice && calm && g.time > stormEnd + 1));
+  bell.classList.toggle(
+    "now",
+    ring || (playing && !g.outcome && g.home && !ice && calm && !level.nobell && g.time > stormEnd + 1),
+  );
   text(bell.querySelector("span")!, word1);
   const s = Math.floor(g.time);
   if (s === lastSecond) return;
@@ -1435,6 +1545,19 @@ cv.addEventListener("pointerdown", (e) => {
   const ice = game.people
     .filter((p) => p.state === "frozen" && p.with < 0)
     .sort((a, b) => near(a, 22) - near(b, 22))[0];
+  const small = game.fires.map((f, i) => ({ i, f, d: near(f, 12) })).sort((a, b) => a.d - b.d)[0];
+  if (small && small.d < reachPx * 1.3 && !(ice && near(ice, 22) < small.d)) {
+    if (!game.light(small.i)) {
+      play("no");
+      tip(
+        small.f.left > EMBERS
+          ? "It burns well. More would be wasted."
+          : `A small fire takes ${LOGS} wood. You have ${game.stock.wood}.`,
+        2.5,
+      );
+    }
+    return;
+  }
   if (ice && near(ice, 22) < reachPx * 1.45) {
     if (!game.help(ice.id)) {
       play("no");
@@ -1553,6 +1676,31 @@ const NEW: Record<string, [() => void, string]> = {
     () => at(32, 58, 1.15, () => stove(0, 0, 1, 0)),
     "A small stove next to the work. People get warm there without walking home.",
   ],
+  stray: [
+    () => {
+      person(32, 58, 1.2, { coat: 5, ice: 1 });
+      figure("!", 53, 24, 24, "#ff5a4a");
+    },
+    "Sometimes somebody lies out in the snow. Tap them, and one of you carries them to the fire. In a storm neither of the two gets back.",
+  ],
+  fire: [
+    () => campfire(32, 50, 1.5, 1, 1),
+    `A ring of stones: tap it, and ${LOGS} wood burn there for ${BURN} seconds, in a storm too. Whoever lies near it thaws, gets warm, and walks home.`,
+  ],
+  walk: [
+    () => {
+      person(22, 57, 1.15, { coat: 6, warm: 0.6, lamp: true, walk: true });
+      person(46, 57, 1.15, { coat: 8, warm: 0.6, walk: true });
+    },
+    "Some come on foot, straight to the big fire. The small figure in the sky line shows when. In a storm they need a fire on their way: they stay there until they are warm.",
+  ],
+  nobell: [
+    () => {
+      at(32, 32, 1.9, bellSign);
+      figure("?", 50, 28, 26, "#fff");
+    },
+    "Tonight the sky shows no bells. A short wind can be stood, a long storm can't. You decide whether to ring, and the button says who still gets home.",
+  ],
   furnace: [
     () => at(32, 59, 0.5, () => furnace(0, 0, 1, 70, 2, 0)),
     "A bigger furnace gets more heat out of every log. The sign is behind it.",
@@ -1597,7 +1745,7 @@ const go = (l: Level, n = 0) => {
   show("hud", true);
   stage(true);
   $("panel").classList.remove("demo");
-  const name = n ? `Night ${levels.length + n}: ${l.name}` : `${label(l.id)} ${l.name}`;
+  const name = n ? `Night ${FIRST + n}: ${l.name}` : `${label(l.id)} ${l.name}`;
   $("name").textContent = name;
   between.played(name);
   size();
@@ -1646,17 +1794,25 @@ const menu = () => {
   stage(false);
   show("menu", true);
   const all = levels.every((l) => save.done[l.id]),
-    n = levels.length + save.night;
+    first = levels.slice(0, FIRST).every((l) => save.done[l.id]),
+    n = FIRST + save.night;
   list.paint();
   tellUpdated(save, $("chapters"));
-  if (save.night > 1) $("total").insertAdjacentHTML("beforeend", `, <b>${n - 1}</b> nights survived`);
+  if (save.night > 1)
+    $("total").insertAdjacentHTML(
+      "beforeend",
+      `, <b>${save.night - 1}</b> endless ${save.night === 2 ? "one" : "ones"} survived`,
+    );
+  /* somebody who had finished the game before there were more */
+  if (first && !levels.slice(FIRST).some((l) => save.done[l.id]))
+    $("total").insertAdjacentHTML("afterbegin", `${levels.length - FIRST} new nights are waiting!<br>`);
   if (all) {
     $("go").textContent = `Play night ${n}`;
     $("go").onclick = () => goNight(save.night);
   }
   const m = $("more") as HTMLButtonElement;
-  m.disabled = !all;
-  m.textContent = all ? `Play night ${n}` : `Opens after night ${label(levels[levels.length - 1].id)}`;
+  m.disabled = !first;
+  m.textContent = first ? `Play night ${n}` : `Opens after night ${label(levels[FIRST - 1].id)}`;
   m.onclick = () => goNight(save.night);
 };
 const over = () => {
@@ -1677,23 +1833,11 @@ const over = () => {
     }
     store();
     const sent = game.sent ? ` ${many(game.sent, "stranger was", "strangers were")} left outside the gate.` : "";
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You outlasted the ad" : "The sun is up"}</h2><p>${morning(o.saved, lost, o.ice)}${sent} ${n === 3 ? "" : `Three stars take ${level.stars[0]} people.`}</p><button class="go" id="nx">${last ? "More nights" : "Next night"}</button><div class="two2"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "Nobody stays outside" : level === levels[FIRST - 1] ? "You outlasted the ad" : "The sun is up"}</h2><p>${morning(o.saved, lost, o.ice)}${sent} ${n === 3 ? "" : `Three stars take ${level.stars[0]} people.`}</p><button class="go" id="nx">${last ? "More nights" : "Next night"}</button><div class="two2"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
     $("nx").onclick = () =>
       endless ? goNight(endless + 1) : next ? go(levels[levels.indexOf(level) + 1]) : goNight(save.night);
   } else {
-    const dead = game.heat <= 0,
-      fuel = game.stock.wood + game.stock.coal,
-      why =
-        dead && fuel > 0
-          ? `The fire went out with ${fuel} ${game.stock.coal ? "wood and coal" : "wood"} lying next to it. Tap Feed.`
-          : dead
-            ? "The fire went out and there was nothing left to burn. Send more people out while it is calm."
-            : game.lostOut > game.lostHome
-              ? "Most of them were caught outside. Ring the bell before the storm gets there."
-              : level.houses
-                ? "The warm circle was too small for everyone. Build houses, or feed the fire before the storm."
-                : "The warm circle was too small for everyone. Feed the fire just before the storm.";
-    c.innerHTML = `<h2>Frozen solid</h2><p>${why} You had to save ${level.need}.</p><button class="go" id="ag">Try again</button><div class="two2"><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<h2>Frozen solid</h2><p>${why(game)} You had to save ${level.need}.</p><button class="go" id="ag">Try again</button><div class="two2"><button id="lv">Levels</button></div>`;
   }
   c.classList.add("low");
   $("ag").onclick = again;

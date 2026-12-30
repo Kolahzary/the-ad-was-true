@@ -689,6 +689,39 @@ export const stove = (x: number, y: number, k: number, snow: number) =>
       snow * 3,
     );
   });
+/** A ring of stones out in the snow. burn 0: nothing in it, 1: three fresh logs. */
+export const campfire = (x: number, y: number, k: number, burn: number, seed: number) =>
+  at(x, y, k, () => {
+    const stones = (from: number, to: number) => {
+      for (let i = from; i < to; i++) {
+        const a = (i / 9) * TAU - 0.2;
+        oval(
+          Math.cos(a) * 17,
+          Math.sin(a) * 8.5,
+          5 + spot(i, seed) * 1.4,
+          4 + spot(i, seed + 1),
+          i % 2 ? "#8f98b8" : "#a9b2cf",
+          1.6,
+        );
+      }
+    };
+    oval(0, 1, 21, 10, "rgba(20,25,70,.3)");
+    stones(5, 9);
+    oval(0, 0, 13, 6, burn > 0 ? "#5a3a34" : "#5b6180");
+    if (burn > 0) {
+      log(-3, 0, 20, 3, 0.35);
+      log(3, 0, 20, 3, -0.4);
+      flames(
+        [-6, 0, 6].map((q, i) => ({
+          x: q,
+          y: 2,
+          h: (i === 1 ? 24 : 15) * (0.5 + 0.5 * Math.min(1, burn)),
+          seed: seed + i,
+        })),
+      );
+    }
+    stones(0, 5);
+  });
 export const pine = (k: number, snow: number, seed: number) => {
   const g = pen.g;
   oval(0, 0, 17 * k, 5.5 * k, "rgba(20,25,70,.25)");

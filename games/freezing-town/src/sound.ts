@@ -100,6 +100,7 @@ const SOUND: Record<string, () => void> = {
   thawed: () => run([76, 80, 83, 88], 0.06, 0.16, 0.14, "sine"),
   help: () => run([67, 74], 0.08, 0.12, 0.16),
   lost: () => run([64, 60, 55], 0.2, 0.36, 0.16),
+  stray: () => run([79, 76, 79, 76], 0.13, 0.12, 0.14, "sine"),
   knock: () => {
     for (const w of [0, 0.17, 0.34]) {
       tone(170, 0.07, "triangle", 0.4, 90, w);
