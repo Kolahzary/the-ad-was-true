@@ -14,7 +14,7 @@
   },
   // kept in the European Union. The id comes from `wrangler d1 create results --jurisdiction eu`, it is not a secret
   "d1_databases": [
-    { "binding": "DB", "database_name": "results", "database_id": "00000000-0000-0000-0000-000000000000" },
+    { "binding": "DB", "database_name": "results", "database_id": "d16a6ee9-ad34-49ee-a746-926ffdedb31b" },
   ],
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } }],
 }

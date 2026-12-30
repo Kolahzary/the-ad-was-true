@@ -40,7 +40,8 @@ the website and looks again after an hour, so new levels need nothing here.
 ## Put it online, once
 
 Needs a Cloudflare account. In this folder. The second line makes the database: put the `database_id` it prints into `wrangler.jsonc`. The third makes the
-table, and doing it again changes nothing. **The website has to have `lib/levels.json` first**, so publish once before:
+table, and doing it again changes nothing. The Worker takes nothing before the website
+has `lib/levels.json`. That comes with the same publishing as the address, and until then the pages keep what they have to say:
 
 ```bash
 pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 login
