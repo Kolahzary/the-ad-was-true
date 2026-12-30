@@ -1,4 +1,4 @@
-// Six houses with five homes each. Every house brings one new thing to think about.
+// Nine houses with five homes each. Every house brings one new thing to think about.
 import type { Plan } from "./make.ts";
 
 export interface House {
@@ -6,6 +6,7 @@ export interface House {
   name: string;
   /** What is new here, said once. */
   text: string;
+  /** For the program that makes homes, also those of the day. */
   homes: Plan[];
 }
 /** Who lives in what kind of room. */
@@ -264,5 +265,24 @@ export const houses: House[] = [
         most: 6,
       },
     ],
+  },
+  /* The homes on two floors are picked by hand in homes.ts, so there is no plan for them. */
+  {
+    id: "g",
+    name: "Stair Street 9",
+    text: "Two floors now. The stairs are at the same place in both, and need a hall or a living room at each end.",
+    homes: [],
+  },
+  {
+    id: "h",
+    name: "Thin Ceilings 4",
+    text: "One hears everything from above. Think of who lives over whom.",
+    homes: [],
+  },
+  {
+    id: "i",
+    name: "The old brewery",
+    text: "Lofts full of furniture, and flats around a yard. The last ones take everything you know.",
+    homes: [],
   },
 ];

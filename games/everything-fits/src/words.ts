@@ -1,5 +1,5 @@
 // What the people say, and the names of the rooms.
-import type { Flat, Kind, Wish } from "./rules.ts";
+import { WALK, type Flat, type Kind, type Wish } from "./rules.ts";
 
 export const NAME: Record<Kind, string> = {
   hall: "hall",
@@ -42,6 +42,20 @@ export const sayWish = (f: Flat, w: Wish): string => {
     thing = `The ${NAME[p.kind]}`,
     room = p.who ? "My room" : thing;
   switch (w.is) {
+    case "up":
+      return p.who ? "Upstairs, please. I like to look over the roofs." : `${thing} belongs upstairs.`;
+    case "down":
+      return p.who === "Rosa"
+        ? "My knees don't like stairs. Downstairs, please."
+        : p.who
+          ? "When I come home I don't want to climb stairs. Downstairs, please."
+          : `${thing} is too heavy for the stairs.`;
+    case "over":
+      return p.who ? `Over ${of(f, w.b)} it is warm. I want to live above it.` : `${thing} belongs over ${of(f, w.b)}.`;
+    case "clear":
+      return p.who
+        ? `One hears everything from above. Not ${of(f, w.b)} over my head!`
+        : `Nobody wants ${of(f, w.b)} over ${of(f, w.a)}.`;
     case "pipe":
       return `${thing} needs a tap in the floor.`;
     case "window":
@@ -66,6 +80,14 @@ export const lostText = (f: Flat, on: Int8Array, l: number[]): string => {
     first = f.pieces[on[f.door >> 2]];
   if (l.length === f.pieces.length) return `The front door opens into the ${NAME[first.kind]}. It needs ${room}.`;
   const p = f.pieces[l[0]];
+  /* the stairs, when they end in a cupboard */
+  const i = f.stairs?.findIndex((c) => !WALK.includes(f.pieces[on[c]].kind)) ?? -1;
+  if (i >= 0) {
+    const end = f.pieces[on[f.stairs![i]]],
+      name = end.who && end.kind !== "music" ? `${end.who}'s room` : `the ${NAME[end.kind]}`;
+    return `${i ? "Downstairs" : "Upstairs"} the stairs end ${room === "the carpet" ? "at" : "in"} ${name}. They need ${room}, on both floors.`;
+  }
+  if (p.kind === "rug" && f.stairs) return "Every carpet has to begin at the door or at the stairs.";
   if (p.kind === "rug") return "The carpet has to begin at the door.";
   if (p.kind === "hall" || p.kind === "living")
     return `Nobody can get into the ${NAME[p.kind]}: it needs another hall or living room beside it.`;

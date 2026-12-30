@@ -1,7 +1,7 @@
 // The house on its lawn, the pieces, the people who move in.
 import { COLOR, U, around, badge, faceAt, isRoom, person, piece } from "./art.ts";
 import { C, box, curve, done, line, mix, oval, spot as rnd, type G } from "./brush.ts";
-import { STEP, WALK, beside, cover, type Flat, type Shape, type Spot } from "./rules.ts";
+import { STEP, WALK, beside, cover, deep, type Flat, type Shape, type Spot } from "./rules.ts";
 
 export interface Shown {
   /** The middle on the screen, the size, and the angle. */
@@ -104,10 +104,12 @@ export const wayTo = (f: Flat, on: Int8Array, doors: Door[], to: number): number
       for (let q = came.get(c)!; q >= 0; q = came.get(q)!) out.unshift(q);
       return out;
     }
-    for (let s = 0; s < 4; s++) {
-      const k = beside(f, c, s);
+    for (let s = 0; s < 5; s++) {
+      /* and up or down the stairs */
+      const up = f.stairs?.indexOf(c) ?? -1,
+        k = s < 4 ? beside(f, c, s) : up < 0 ? -1 : f.stairs![1 - up];
       if (k < 0 || came.has(k) || on[k] < 0) continue;
-      if (on[k] !== on[c] && !through.has(`${c}-${k}`)) continue;
+      if (s < 4 && on[k] !== on[c] && !through.has(`${c}-${k}`)) continue;
       came.set(k, c);
       list.push(k);
     }
@@ -143,6 +145,18 @@ export interface Scene {
   walkers: { who: string; way: number[]; wait: number }[];
   tray: [number, number, number, number] | null;
 }
+/** Light at the top, dark at the bottom. */
+const STEPS = ["#cb9a52", "#ddb06b", "#ecc688", "#f7d9a6", "#ffe9c4"];
+/** The stairs from above: up from downstairs, down from upstairs. */
+export const steps = (g: G, x: number, y: number, up: boolean) => {
+  box(g, x - 15, y - 17, 30, 34, 4);
+  done(g, "#b8743c", 2.6);
+  for (let i = 0; i < 5; i++) {
+    const w = 25 - (up ? i : 4 - i) * 2.4;
+    box(g, x - w / 2, y + 9 - i * 6.1, w, 5.4, 1.5);
+    done(g, STEPS[up ? i : 4 - i], 1.5);
+  }
+};
 const car = (g: G, y: number, c: string) => {
   box(g, -34, y, 20, 34, 6);
   done(g, c, 2.4);
@@ -264,6 +278,35 @@ export const draw = (g: G, v: View, S: Scene) => {
   g.strokeStyle = C.ink;
   g.lineWidth = 2.6;
   g.stroke(inn);
+  /* which floor is which, never smaller than one can read */
+  if (f.stairs) {
+    const e = Math.max(1, 0.92 / k),
+      names = ["Upstairs", "Downstairs"];
+    g.save();
+    g.translate(W / 2, (deep(f) / f.w - 0.5) * U);
+    g.scale(e, e);
+    g.font = `800 12px "Baloo 2", Nunito, system-ui, sans-serif`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    const wide = names.map((t) => g.measureText(t).width + 22),
+      free = Math.max(4, Math.min(40, W / e - wide[0] - wide[1] - 16));
+    let x = -(wide[0] + free + wide[1]) / 2;
+    names.forEach((t, i) => {
+      const s = i * 2 - 1;
+      box(g, x, -8.5, wide[i], 17, 8.5);
+      g.fillStyle = "rgba(43,26,63,.78)";
+      g.fill();
+      g.fillStyle = "#fff6df";
+      g.fillText(t, x + wide[i] / 2 + 5, 1);
+      g.beginPath();
+      g.moveTo(x + 6, -s * 2.5);
+      g.lineTo(x + 14, -s * 2.5);
+      g.lineTo(x + 10, s * 4);
+      g.fill();
+      x += wide[i] + free;
+    });
+    g.restore();
+  }
   /* the front door with a few stones in front */
   const d = edge(f, f.door);
   g.save();
@@ -370,6 +413,7 @@ export const draw = (g: G, v: View, S: Scene) => {
         drop(g, x + U / 2, y + U / 2, 1);
       }
     }
+  f.stairs?.forEach((c, i) => steps(g, ((c % f.w) + 0.5) * U, (Math.floor(c / f.w) + 0.5) * U, i === 1));
   if (S.ghost) {
     const p = around(S.ghost, 3, 4);
     g.fillStyle = "rgba(255,201,40,.45)";
@@ -400,8 +444,11 @@ export const draw = (g: G, v: View, S: Scene) => {
       if (S.party < q.wait || n < 0) continue;
       const [x1, y1] = at(q.way[a]),
         [x2, y2] = at(q.way[b]),
-        there = u >= n;
-      person(g, q.who, mix(x1, x2, t), mix(y1, y2, t), there ? time * 1.2 : u * 5, there ? 1 : 0, 0.92);
+        there = u >= n,
+        /* on the stairs somebody gets small and comes out again on the other floor */
+        climb = f.stairs?.includes(q.way[a]) && f.stairs.includes(q.way[b]) && a !== b;
+      if (climb) person(g, q.who, t < 0.5 ? x1 : x2, t < 0.5 ? y1 : y2, u * 5, 0, 0.92 * Math.abs(1 - 2 * t));
+      else person(g, q.who, mix(x1, x2, t), mix(y1, y2, t), there ? time * 1.2 : u * 5, there ? 1 : 0, 0.92);
     }
   g.restore();
   if (S.held >= 0) show(S.held);

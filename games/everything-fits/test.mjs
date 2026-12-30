@@ -2,7 +2,8 @@
 import { faceAt, isRoom } from "./src/art.ts";
 import { homes } from "./src/homes.ts";
 import { houses } from "./src/plans.ts";
-import { WALK, beside, cellsOf, cover, granted, lost, solve, solved, turned } from "./src/rules.ts";
+import { WALK, above, beside, cellsOf, cover, deep, granted, isUp, lost, solve, solved, turned } from "./src/rules.ts";
+import { doorsOf, wayTo } from "./src/scene.ts";
 import { seeds } from "./src/seeds.ts";
 import { todayOf } from "./src/today.ts";
 import { lostText, sayWish } from "./src/words.ts";
@@ -56,10 +57,15 @@ for (const f of homes)
     );
   }
 
-/* the thirty homes */
-ok(homes.length === houses.reduce((a, h) => a + h.homes.length, 0), "homes are missing", homes.length);
+/* nine houses with five homes each. The ones of the first six have a plan */
+ok(homes.length === houses.length * 5 && homes.length === 45, "homes are missing", homes.length);
+homes.forEach((f, i) =>
+  ok(f.id === `${houses[Math.floor(i / 5)].id}${(i % 5) + 1}`, f.id, "stands in the wrong place"),
+);
+for (const h of houses) ok(h.homes.length === (h.id < "g" ? 5 : 0), h.id, "has other plans");
 const seen = new Set(),
   ways = [];
+let stuck = 0;
 for (const f of homes) {
   look(f);
   const all = solve(f, 9);
@@ -67,12 +73,47 @@ for (const f of homes) {
   ok(JSON.stringify(all) === JSON.stringify(f.keys), f.id, "there are other ways", all.length, f.keys.length);
   ok(f.id[0] < "b" || all.length === 1 || f.id === "b1", f.id, "too many ways", all.length);
   /* a wish that somebody has must matter, from the third house on */
-  if ("cdef".includes(f.id[0]))
+  if (f.id[0] > "b" && f.id !== "g1")
     ok(solve({ ...f, wishes: f.wishes.filter((w) => w.is === "pipe") }, 2).length > 1, f.id, "nobody's wish matters");
   const k = f.rows.join() + JSON.stringify(f.pieces.map((p) => p.shape));
   ok(!seen.has(k), f.id, "came before");
   seen.add(k);
 }
+/* two floors: a free row between them, stairs at the same place in both, and everybody finds the way to their room */
+const tall = homes.filter((f) => f.stairs);
+ok(tall.length === 15 && tall.every((f) => f.id[0] > "f"), "other homes have stairs", tall.length);
+for (const f of tall) {
+  const [a, b] = f.stairs,
+    d = deep(f),
+    row = d / f.w - 1;
+  ok(open(f, a) && open(f, b) && isUp(f, a) && !isUp(f, b), f.id, "stairs that lead nowhere");
+  ok(Number.isInteger(row) && f.rows[row] === "#".repeat(f.w), f.id, "the floors touch each other");
+  ok(!isUp(f, f.door >> 2), f.id, "the front door is upstairs");
+  const on = cover(f, f.keys[0]),
+    doors = doorsOf(f, on);
+  f.pieces.forEach((p, i) => {
+    /* over somebody's head, looked at square by square */
+    f.pieces.forEach((_, k) => {
+      let hit = false;
+      for (let c = 0; c + d < on.length; c++) hit ||= on[c] === i && on[c + d] === k;
+      ok(hit === above(f, on, i, k), f.id, "who lives over whom", i, k);
+    });
+    if (isRoom(p.kind)) ok(wayTo(f, on, doors, i).length, f.id, "nobody finds the way to", p.kind);
+  });
+  /* stairs that end in a bathroom are no way up, and the game says so */
+  const way = solve(f, 4000, true, { n: 0, most: 400000 }).find((k) => {
+    const o = cover(f, k);
+    return WALK.includes(f.pieces[o[f.door >> 2]].kind) && f.stairs.some((c) => !WALK.includes(f.pieces[o[c]].kind));
+  });
+  if (way) {
+    const o = cover(f, way),
+      l = lost(f, o);
+    ok(l.length && !solved(f, way), f.id, "one can walk through a wall");
+    ok(/stairs end/.test(lostText(f, o, l)), f.id, "no words for the stairs", lostText(f, o, l));
+    stuck++;
+  }
+}
+ok(stuck > 5, "too few stairs that end in a wrong room", stuck);
 /* a room that is cut off is found, and there are words for it */
 {
   const f = homes[3],

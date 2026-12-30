@@ -47,7 +47,11 @@ const bits = makeBits();
 /** Days since the first of January 1970, where the player is. */
 const dateNow = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const houseOf = (h: Flat) => houses.find((q) => q.id === h.id[0])!,
-  nameOf = (h: Flat) => (h.id === "today" ? "Today's home" : houseOf(h).name);
+  nameOf = (h: Flat) => (h.id === "today" ? "Today's home" : houseOf(h).name),
+  /** The five homes in a house. */
+  homesIn = (id: string) => homes.filter((h) => h.id[0] === id);
+/** So many homes there were before the ones on two floors. */
+const OLD = 30;
 
 /* ---------- the screen ---------- */
 const cv = $("cv") as HTMLCanvasElement,
@@ -194,10 +198,20 @@ const icon: Record<string, (g: G) => void> = {
       done(g, "#4a4060", 1.8);
     }
   },
+  /* a house with two floors, and an arrow to one of them */
+  up: (g) => storey(g, -1),
+  down: (g) => storey(g, 1),
   no(g) {
     line(g, [-11, 11, 11, -11], "#fff6df", 7);
     line(g, [-11, 11, 11, -11], "#e5484d", 3.6);
   },
+};
+const storey = (g: G, s: number) => {
+  curve(g, "M-9 11V-3L1 -11L11 -3V11Z", 0, 0, "#fff6df", 2.4);
+  box(g, -7.5, s < 0 ? -3 : 4.6, 17, 6, 1);
+  done(g, "#ffc928", 0);
+  line(g, [-9, 4, 11, 4], C.ink, 2.2);
+  curve(g, s < 0 ? "M-13 6V-6M-17 -1L-13 -7L-9 -1" : "M-13 -7V5M-17 0L-13 6L-9 0", 0, 0, null, 2.8, "#e5484d");
 };
 /** Somebody, or a thing, small. */
 const small = (g: G, i: number) => {
@@ -218,6 +232,27 @@ const chip = (w: Wish) => {
   c.height = 108;
   const q = c.getContext("2d")!;
   q.scale(3, 3);
+  if (w.is === "over" || w.is === "clear") {
+    /* two floors: who is meant to be above is drawn above */
+    const put = (i: number, x: number, up: boolean) => {
+      q.save();
+      q.translate(x, up ? 11.5 : 25.5);
+      q.scale(0.72, 0.72);
+      if (f.pieces[i].who) q.translate(0, 2);
+      small(q, i);
+      q.restore();
+    };
+    line(q, [2, 18.5, 26, 18.5], C.ink, 2.2);
+    line(q, [26, 18.5, 50, 18.5], C.ink, 2.2);
+    put(w.a, 14, w.is === "over");
+    put(w.b, 38, w.is === "clear");
+    if (w.is === "clear") {
+      q.translate(38, 11.5);
+      q.scale(0.8, 0.8);
+      icon.no(q);
+    }
+    return c.toDataURL();
+  }
   q.save();
   q.translate(14.5, f.pieces[w.a].who ? 20 : 18);
   small(q, w.a);
@@ -447,6 +482,7 @@ const won = () => {
         more = l.filter(
           (c) =>
             c !== last &&
+            !f.stairs?.includes(c) &&
             (Math.abs(c - last) === f.w ||
               (Math.abs(c - last) === 1 && Math.floor(c / f.w) === Math.floor(last / f.w))),
         );
@@ -483,7 +519,7 @@ const ended = () => {
     next = h >= 0 ? (homes.slice(h + 1).find((q) => !save.done[q.id]) ?? homes.find((q) => !save.done[q.id])) : null,
     n = total(),
     house = houses.find((q) => q.id === f.id[0]),
-    full = f.id !== "today" && house && house.homes.every((_, i) => save.done[`${house.id}${i + 1}`]),
+    full = f.id !== "today" && house && homesIn(house.id).every((q) => save.done[q.id]),
     who = and([...new Set(walkers.map((w) => w.who))]);
   card(
     `<h2>${n === homes.length && f.id !== "today" ? "The whole street is lit" : full ? "The house is full" : "Welcome home"}</h2><p>${who} ${walkers.length > 1 ? "live" : "lives"} here now.</p>${f.id === "today" ? `<p>${save.today.row > 1 ? `${save.today.row} days in a row.` : "A new home is waiting tomorrow."}</p>` : full && next ? `<p>All five windows of ${house.name} are lit.</p>` : ""}${next ? `<button class="go" id="nx">${next.id[0] === f.id[0] ? "Next floor" : "Next house"}</button>` : `<button class="go" id="lv">The street</button>`}<div class="two"><button id="ag">Again</button>${next ? `<button id="lv">The street</button>` : ""}</div>`,
@@ -496,8 +532,8 @@ const ended = () => {
 /** A house opens when three homes of the one before are lit. */
 const isOpen = (k: number) =>
   k === 0 ||
-  houses[k].homes.some((_, i) => save.done[`${houses[k].id}${i + 1}`]) ||
-  houses[k - 1].homes.filter((_, i) => save.done[`${houses[k - 1].id}${i + 1}`]).length >= 3;
+  homesIn(houses[k].id).some((h) => save.done[h.id]) ||
+  homesIn(houses[k - 1].id).filter((h) => save.done[h.id]).length >= 3;
 const ROOF = [
   `<path d="M2 40 50 6l98 0 50 34z"/>`,
   `<path d="M2 40 28 8h144l26 32z"/>`,
@@ -505,6 +541,9 @@ const ROOF = [
   `<path d="M2 40Q14 6 100 6t98 34z"/>`,
   `<path d="M2 40 100 4l98 36z"/>`,
   `<path d="M2 40V26h60L86 6h28l24 20h60v14z"/>`,
+  `<path d="M2 40V28h36V18h36V6h52v12h36v10h36v12z"/>`,
+  `<path d="M2 40 18 14h164l16 26z"/>`,
+  `<path d="M2 40 48 10v18L94 10v18l46-18v18l22-10V2h20v24l16 14z"/>`,
 ];
 const menu = () => {
   mode = "menu";
@@ -514,6 +553,8 @@ const menu = () => {
     d = dateNow(),
     t = save.today;
   $("total").innerHTML = `<b>${n}</b> of ${homes.length} homes`;
+  if (homes.every((h, i) => !!save.done[h.id] === i < OLD))
+    $("total").insertAdjacentHTML("afterbegin", `${homes.length - OLD} new homes are waiting!<br>`);
   $("go").textContent = n ? (next ? "Go on" : "Play again") : "Play";
   $("go").onclick = () => start((next ?? homes[0]).id);
   $("today").querySelector("b")!.textContent =
@@ -525,10 +566,11 @@ const menu = () => {
   $("street").innerHTML = houses
     .map((h, k) => {
       const o = isOpen(k);
-      return `<section class="h${k}${o ? "" : " shut"}"><svg class="roof" viewBox="0 0 200 42" preserveAspectRatio="none">${ROOF[k]}</svg><div><h2>${h.name}</h2><p>${o ? h.text : "Opens when three homes next door are lit."}</p><div class="win">${h.homes
-        .map((_, i) => {
-          const id = `${h.id}${i + 1}`,
-            lit = save.done[id];
+      return `<section class="h${k}${o ? "" : " shut"}"><svg class="roof" viewBox="0 0 200 42" preserveAspectRatio="none">${ROOF[k]}</svg><div><h2>${h.name}</h2><p>${o ? h.text : "Opens when three homes next door are lit."}</p><div class="win">${homesIn(
+        h.id,
+      )
+        .map(({ id }, i) => {
+          const lit = save.done[id];
           return `<button data-h="${id}" class="${lit ? "lit" : ""}${next?.id === id ? " next" : ""}"${o ? "" : " disabled"} aria-label="${h.name}, home ${i + 1}${lit ? ", lit" : ""}">${i + 1}</button>`;
         })
         .join("")}</div></div></section>`;
@@ -550,7 +592,7 @@ const pause = () => {
   mode = "pause";
   const room = isRoom(f.pieces[0].kind);
   card(
-    `<h2>${nameOf(f)}</h2><p>${room ? "Every square has to be filled, the front door opens into a hall or a living room, and from there one can walk to every room." : "Every square has to be filled. The carpet is the way: it begins at the door, and everything touches it."}</p>${wishList()}<button class="go" id="on">Go on</button><div class="two"><button id="ag">Empty it</button><button id="lv">The street</button><button data-all>All games</button></div>`,
+    `<h2>${nameOf(f)}</h2><p>${room ? `Every square has to be filled, the front door opens into a hall or a living room, and from there one can walk to every room.${f.stairs ? " The stairs need one of them at each end." : ""}` : `Every square has to be filled. The carpet is the way: it begins at the door, and everything touches it.${f.stairs ? " Upstairs it begins at the stairs." : ""}`}</p>${wishList()}<button class="go" id="on">Go on</button><div class="two"><button id="ag">Empty it</button><button id="lv">The street</button><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(f.id);

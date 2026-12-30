@@ -30,8 +30,10 @@ export interface Piece {
   who?: string;
 }
 export type Wish =
-  /** A window, the sun (south, at the bottom), quiet (not at the street, on the left), the pipe. */
-  { is: "window" | "sun" | "quiet" | "pipe" | "street"; a: number } | { is: "near" | "far"; a: number; b: number };
+  /** A window, the sun (south, at the bottom), quiet (not at the street, on the left), the pipe, and which floor. */
+  | { is: "window" | "sun" | "quiet" | "pipe" | "street" | "up" | "down"; a: number }
+  /** Beside each other, or with a over the head of b, on two floors. */
+  | { is: "near" | "far" | "over" | "clear"; a: number; b: number };
 export interface Flat {
   id: string;
   w: number;
@@ -41,6 +43,8 @@ export interface Flat {
   /** Sides of cells with a window: cell * 4 + side (0 up, 1 right, 2 down, 3 left). */
   windows: number[];
   door: number;
+  /** Two floors in one picture, the upper one above, a free row between them. The stairs lie at the same place in both: upstairs, downstairs. */
+  stairs?: [number, number];
   pieces: Piece[];
   wishes: Wish[];
 }
@@ -99,6 +103,16 @@ export const touches = (f: Flat, on: Int8Array, a: number, b: number) => {
       }
   return false;
 };
+/** How far down the same place of the lower floor is. */
+export const deep = (f: Flat) => (f.stairs ? f.stairs[1] - f.stairs[0] : 0);
+/** Is this square upstairs? */
+export const isUp = (f: Flat, c: number) => !!f.stairs && c < deep(f);
+/** Does a lie over the head of b, if only with one corner? */
+export const above = (f: Flat, on: Int8Array, a: number, b: number) => {
+  const d = deep(f);
+  for (let c = 0; d && c + d < on.length; c++) if (on[c] === a && on[c + d] === b) return true;
+  return false;
+};
 const some = (on: Int8Array, a: number, f: (c: number) => boolean) => {
   for (let c = 0; c < on.length; c++) if (on[c] === a && f(c)) return true;
   return false;
@@ -107,6 +121,10 @@ const some = (on: Int8Array, a: number, f: (c: number) => boolean) => {
 export const granted = (f: Flat, on: Int8Array, w: Wish): boolean => {
   if (w.is === "near") return touches(f, on, w.a, w.b);
   if (w.is === "far") return !touches(f, on, w.a, w.b);
+  if (w.is === "over") return above(f, on, w.a, w.b);
+  if (w.is === "clear") return !above(f, on, w.b, w.a);
+  if (w.is === "up") return some(on, w.a, (c) => isUp(f, c));
+  if (w.is === "down") return !some(on, w.a, (c) => isUp(f, c));
   if (w.is === "pipe") return some(on, w.a, (c) => f.rows[Math.floor(c / f.w)][c % f.w] === "P");
   const sides = f.windows.filter((q) => on[q >> 2] === w.a).map((q) => q & 3);
   if (w.is === "window") return sides.length > 0;
@@ -114,7 +132,10 @@ export const granted = (f: Flat, on: Int8Array, w: Wish): boolean => {
   if (w.is === "street") return sides.includes(3);
   return !some(on, w.a, (c) => c % f.w === 0 || beside(f, c, 3) < 0);
 };
-/** Rooms that one can't walk to: from the front door through halls and living rooms. */
+/** Do the stairs join these two? */
+const climbs = (f: Flat, on: Int8Array, a: number, b: number) =>
+  !!f.stairs && f.stairs.some((c, i) => on[c] === a && on[f.stairs![1 - i]] === b);
+/** Rooms that one can't walk to: from the front door through halls and living rooms, and up the stairs. */
 export const lost = (f: Flat, on: Int8Array): number[] => {
   const first = on[f.door >> 2],
     n = f.pieces.length,
@@ -124,7 +145,7 @@ export const lost = (f: Flat, on: Int8Array): number[] => {
     seen.add(first);
     for (const a of list)
       for (let b = 0; b < n; b++)
-        if (!seen.has(b) && WALK.includes(f.pieces[b].kind) && touches(f, on, a, b)) {
+        if (!seen.has(b) && WALK.includes(f.pieces[b].kind) && (touches(f, on, a, b) || climbs(f, on, a, b))) {
           seen.add(b);
           list.push(b);
         }

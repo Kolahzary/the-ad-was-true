@@ -526,7 +526,7 @@ const whoseRoom = async (page, check, look) => {
   await page.goto(`${origin}${SITE}everything-fits/index.html`);
   await page.waitForSelector("#skip:visible");
   await page.click("#skip");
-  for (const id of ["c3", "c5", "f3", "f5", "today"]) {
+  for (const id of ["c3", "c5", "f3", "f5", "h5", "i5", "today"]) {
     const seen = await page.evaluate((id) => {
       const COLOR = {
           Rosa: [255, 159, 182],
@@ -574,6 +574,89 @@ const whoseRoom = async (page, check, look) => {
     check(id === "today" || seen.who > 2, "nobody lives in home", id);
     check(!seen.bad, "whose room is it in home", id, seen.bad);
   }
+};
+
+/** Everything fits in this flat: somebody who had lit the whole street finds more homes. Stairs that end in a bedroom say so, a finger fills
+ * both floors, and everybody finds the way up. */
+const twoFloors = async (page, check, look) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("flat"))
+      localStorage.setItem(
+        "flat",
+        JSON.stringify({
+          done: Object.fromEntries([..."abcdef"].flatMap((h) => [1, 2, 3, 4, 5].map((n) => [h + n, 1]))),
+          seen: true,
+          today: { day: 0, row: 0 },
+        }),
+      );
+  });
+  await page.goto(`${origin}${SITE}everything-fits/index.html`);
+  await page.waitForSelector("#go:visible");
+  const total = await page.locator("#total").textContent();
+  check(total.includes("15 new homes are waiting!") && total.includes("30 of 45"), "the old save says", total);
+  await look("new homes");
+  await page.click("#go");
+  await page.waitForSelector("#cv:visible");
+  check((await page.evaluate(() => flat.f.id)) === "g1", "Go on doesn't lead to the first new home");
+  const settle = () =>
+      page.evaluate(() => {
+        for (let i = 0; i < 40; i++) flat.tick(1 / 20);
+      }),
+    /* a tap turns a piece, and a finger pulls it to its place by its first square */
+    bring = async (i) => {
+      const grip = () =>
+        page.evaluate((i) => {
+          let l = flat.f.pieces[i].shape;
+          for (let n = 0; n < flat.turns[i] % 4; n++) {
+            const h = Math.max(...l.map((q) => q[1]));
+            l = l.map(([x, y]) => [h - y, x]);
+          }
+          const [x, y, k] = flat.at(i),
+            to = flat.f.keys[0][i],
+            [X, Y, K] = flat.at(i, to),
+            dx = l[0][0] + 0.5 - (Math.max(...l.map((q) => q[0])) + 1) / 2,
+            dy = l[0][1] + 0.5 - (Math.max(...l.map((q) => q[1])) + 1) / 2;
+          return { x: x + dx * k, y: y + dy * k, X: X + dx * K, Y: Y + dy * K, right: flat.turns[i] % 4 === to.turn };
+        }, i);
+      let a = await grip();
+      for (let n = 0; n < 3 && !a.right; n++) {
+        await page.mouse.click(a.x, a.y);
+        await settle();
+        a = await grip();
+      }
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(a.x, a.y - 14, { steps: 2 });
+      await page.mouse.move(a.X + 4, a.Y - 4, { steps: 4 });
+      await page.mouse.up();
+      await settle();
+    };
+  await settle();
+  await look("two floors");
+  const n = await page.evaluate(() => flat.f.pieces.length);
+  for (let i = 0; i < n; i++) {
+    await bring(i);
+    check(await page.evaluate((i) => !!flat.spots[i], i), "a finger can't bring piece", i);
+  }
+  check((await page.evaluate(() => flat.save.done.g1)) === 1, "both floors are full, and the home isn't lit");
+  await settle();
+  await look("everybody upstairs");
+  /* the hall and the bedroom upstairs, the wrong way round: the bedroom lies on the stairs */
+  const says = await page.evaluate(() => {
+    flat.start("g1");
+    const put = (l) => l.forEach(([i, turn, x, y]) => flat.trial(i, { turn, x, y }));
+    put([
+      [0, 0, 0, 0],
+      [2, 0, 1, 0],
+      [1, 2, 1, 3],
+      [3, 0, 0, 4],
+      [4, 1, 0, 3],
+    ]);
+    return [flat.said, flat.save.done.g1, flat.mode];
+  });
+  check(says[0].includes("the stairs end in the bedroom") && says[2] === "play", "a bedroom on the stairs:", ...says);
+  await settle();
+  await look("bedroom on the stairs");
 };
 
 /** Number tower: the sign of a wooden floor never lies over a number, in all towers and in 60 days of new ones, on any screen. */
@@ -1492,6 +1575,7 @@ for (const size of SIZES) {
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
+  if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
 

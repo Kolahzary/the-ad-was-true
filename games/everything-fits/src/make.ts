@@ -275,7 +275,7 @@ export const make = (p: Plan, luck: Luck, id = ""): Made | null => {
             if (b !== a && says(is, q.kind, o.kind) && (b > a || !says(is, o.kind, q.kind))) could.push({ is, a, b });
           });
         else if (is === "window" && p.window && LIGHT.includes(q.kind)) continue;
-        else if (is === "pipe") continue;
+        else if (is === "pipe" || is === "over" || is === "clear") continue;
         else if (ALONE[q.kind] ? ALONE[q.kind]!.includes(is) : is !== "quiet" || q.kind !== "music")
           could.push({ is, a });
       }
