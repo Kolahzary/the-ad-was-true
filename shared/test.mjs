@@ -402,6 +402,24 @@ for (const [src, want] of [
   );
 }
 
+/* ---------- linked devices ---------- */
+await (await import("../devices/test.mjs")).testWorker(ok);
+await (await import("./devices.test.mjs")).testDevices(ok);
+{
+  /* the link for another device as a QR code. This one was read with another program, together with 200 others */
+  const { qr } = await import("./qr.js"),
+    { createHash } = await import("node:crypto"),
+    m = qr("https://kolahzary.github.io/the-ad-was-true/settings.html#ADLINK1-0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV"),
+    sum = createHash("sha256")
+      .update(m.map((r) => r.join("")).join())
+      .digest("hex")
+      .slice(0, 16);
+  /* the app asks the same address as the pages, and nothing else */
+  const [, app] = read("tools/android/res/values/values.xml").match(/name="devices"[^>]*>([^<]*)</) ?? [];
+  ok(app === read("devices/address.txt").trim(), "the app and devices/address.txt say", app);
+  ok(m.length === 37 && sum === "2c9b9cf58a90c7cb", "the QR code has changed", sum);
+}
+
 /* ---------- carry on with the game played last ---------- */
 for (const g of GAMES) ok(all(g).includes("between.played("), g, "does not say that a level starts");
 {

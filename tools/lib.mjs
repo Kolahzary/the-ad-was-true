@@ -2,6 +2,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { withAddress } from "./devices.mjs";
 import { FACES } from "./faces.mjs";
 export const ROOT = join(import.meta.dirname, ".."),
   DIST = join(ROOT, "dist");
@@ -97,8 +98,9 @@ export const lib = () => {
   if (JSON.parse(readFileSync(pkg("three", "package.json"))).version !== "0.160.0")
     throw new Error("the games need Three.js 0.160.0, later versions have no three.min.js");
   cpSync(pkg("three", "build/three.min.js"), join(L, "three.min.js"));
-  /* the last two only for Telegram, between.js asks for them there */
-  for (const f of ["between.js", "cloud.js", "progress.js"]) cpSync(join(ROOT, "shared", f), join(L, f));
+  /* all but the first only inside Telegram and on linked devices, between.js asks for them there */
+  for (const f of ["between.js", "cloud.js", "devices.js", "progress.js", "step.js"])
+    writeFileSync(join(L, f), withAddress(f));
   let css = "";
   for (const [family, [id, ...weights]] of Object.entries(FONTS))
     for (const w of weights) {

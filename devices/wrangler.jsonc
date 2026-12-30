@@ -1,0 +1,21 @@
+{
+  "name": "the-ad-was-true-devices",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // no logs: they would have people's addresses in them
+  "observability": { "enabled": false },
+  // the only website whose pages may ask
+  "vars": { "SITE": "https://kolahzary.github.io" },
+  // kept in the European Union. The id comes from `wrangler d1 create devices --jurisdiction eu`, it is not a secret
+  "d1_databases": [
+    { "binding": "DB", "database_name": "devices", "database_id": "00000000-0000-0000-0000-000000000000" },
+  ],
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },
+    { "name": "NEW", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } },
+  ],
+  // what nobody used for a year goes, once a day
+  "triggers": { "crons": ["23 3 * * *"] },
+}

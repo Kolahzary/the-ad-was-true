@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "paths": { "planck": ["./games/pull-the-pin/node_modules/planck"] }
   },
-  "include": ["games/*/src/*.ts", "shared/*.ts", "tries/*.ts", "telegram/*.ts"]
+  "include": ["games/*/src/*.ts", "shared/*.ts", "tries/*.ts", "telegram/*.ts", "devices/*.ts"]
 }

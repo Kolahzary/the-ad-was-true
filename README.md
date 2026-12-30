@@ -84,6 +84,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `shared/between.js`                    | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets                                                                                    |
 | `tools/android/`                       | The app: one full-screen WebView around `dist/`                                                                                                                                                                     |
 | `tries/`                               | The Cloudflare Worker that takes the tries people send                                                                                                                                                              |
+| `devices/` | The Cloudflare Worker through which linked devices share their progress. The pages' part is `shared/devices.js` and `shared/step.js` |
 | `telegram/`                            | The Telegram bot: a Cloudflare Worker that answers it. What the pages do inside Telegram is at the end of `shared/between.js`                                                                                       |
 
 The code is formatted with Prettier: `pnpm format` before a commit. `git config blame.ignoreRevsFile .git-blame-ignore-revs` hides that
@@ -95,8 +96,9 @@ Panic opens with a short fake ad that goes wrong, then the player gets the same 
 ## Android app
 
 `pnpm app` needs the Android SDK (build tools 36.0.0, platform 36) and a JDK, no Gradle. The app is a little over 1 MB and works
-offline. It uses the internet for one thing: getting other versions of the games, see below. The games themselves can't
-load or send anything over the web (WebRTC is the one thing Android offers no switch for; no game uses it).
+offline. It uses the internet for two things: getting other versions of the games, see below, and, once somebody has linked devices, their
+locked progress (`Step.java`, only that one address). The games themselves can't load or send anything over the web (WebRTC is the one thing
+Android offers no switch for; no game uses it).
 
 - **Adding a game:** put it in `games/`, add a tile to `site/index.html` (`data-kind`: where the Telegram bot lists it), make its picture for shared
   links with `node tools/previews.mjs` (after a build), give the page a `window.goBack()`, load
@@ -133,6 +135,23 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
 - **Signing:** `pnpm app` uses the local Android test key, fine for trying it out. Releases use another key, see below. An app
   signed with one key can't update an app signed with another: "Moving a phone to the release key" below is the way around
   it. Uninstalling first also works, but deletes the progress.
+
+## Devices in step
+
+"Keep my devices in step" in Settings links the app, the website and Telegram, so the progress is the same on all of them. No account: the first
+device makes a link code, the others take it, pasted or as a QR code (that one opens the website). Until somebody links something, nothing leaves the device.
+What is kept online, where, for how long, and how to put it online is in [devices](devices).
+
+- `shared/devices.js` makes the code, and from it the key that locks the progress (AES-GCM), the number of the entry and the secret that opens it.
+  The Worker never gets the code or the key. The text that is locked is the same as in "Move your progress", and is checked in the same way when it comes back.
+- `shared/step.js` brings both sides together with `weave()`: the better result for every level, and what only one side has changed or deleted since is
+  taken from that side. `shared/cloud.js` uses it too, for the Telegram account. Every write names the version it builds on, so two devices can't overwrite each other.
+- It happens on every page that opens, within a minute after something was saved, and when the page is put away. A game that somebody is playing doesn't
+  change under their hands. One that lies open in another tab starts again when something newer has come in.
+- In Telegram the link code is kept in the player's account, under `_link`. The name begins with `_` for a reason, see `cloud.js`.
+- In the app no page can go online. They ask the app (`/app/step`), and `Step.java` asks the Worker. Only an app that was installed with an address in it can do that; older ones show nothing of it.
+- Never change how the code turns into the key, the number and the secret: devices that are linked already could not find each other any more.
+- `devices/address.txt` says where the Worker is, and `tools/android/res/values/values.xml` says the same for the app. While it is empty, Settings shows nothing of all this.
 
 ## Tries people send
 
@@ -226,6 +245,9 @@ Bugs and ideas for later are in the issues.
   `SIZES=800x1180` looks at another screen.
 - **Between the games** (`shared/test.mjs`): every game has its way back to the start page, and the "Carry on" card there shows
   the right game, or nothing on a first visit. Muting one game mutes all, also after going back to a version up to 1.7, where each had its own switch.
+- **Devices in step** (part of `shared/test.mjs`): the Worker with a real table, and two and three devices with it: at the same time, without
+  internet, with a lost answer, with a wrong code, with an older version, and stopped or deleted elsewhere. `pnpm browser` links two browsers and
+  the app's pages, and Telegram on two phones.
 - **Pull the pin:** plays every level's solution and recounts the odds shown in the game. Levels with five pulls are
   recounted by name: `node games/pull-the-pin/test.mjs the-works`. Keep Planck at exactly 1.5.1, the levels depend on it.
   It also writes a try at every level as a link, reads it back and checks that it plays out the same, and that a link with nonsense in it is refused.

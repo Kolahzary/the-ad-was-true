@@ -228,6 +228,46 @@
       .part {
         margin-top: 28px;
       }
+      .gap {
+        margin-top: 12px;
+      }
+      #linkBox {
+        padding: 16px;
+      }
+      #linkBox > * {
+        display: block;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+      }
+      #linkBox svg {
+        display: block;
+        width: min(100%, 260px);
+        margin: 0 auto 12px;
+        background: #fff;
+      }
+      #linkBox #link {
+        height: 76px;
+        margin-bottom: 12px;
+        padding: 10px;
+        border: 4px solid var(--ink);
+        text-align: center;
+      }
+      #linkBox .do {
+        border: 4px solid var(--ink);
+        padding: 8px 16px;
+      }
+      details {
+        margin-top: 16px;
+      }
+      summary {
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+        text-decoration: underline;
+        font-weight: 800;
+        cursor: pointer;
+      }
       .back {
         display: inline-flex;
         align-items: center;
@@ -260,6 +300,60 @@
           show in an older one.
         </p>
         <div class="box" id="list"></div>
+      </div>
+      <div id="step" hidden>
+        <h2>Keep my devices in step</h2>
+        <div id="alone">
+          <p id="about">
+            The same progress in the app, on the website and in Telegram, all by itself. Link your devices once. You
+            need no account.
+          </p>
+          <button class="do" id="begin">Link my devices</button>
+          <div class="part">
+            <p>Another device is linked already? It shows you a code, under "Link another device".</p>
+            <textarea
+              id="other"
+              aria-label="A link code from another device"
+              placeholder="Paste a link code from another device"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+            ></textarea>
+            <button class="do quiet" id="join">Link this device</button>
+          </div>
+        </div>
+        <div id="linked" hidden>
+          <p id="state"></p>
+          <button class="do" id="show">Link another device</button>
+          <div class="box gap" id="linkBox" hidden>
+            <p>
+              On the other device, open Settings in the app or in Telegram and paste this code. For the website, point
+              the other phone's camera at the picture.
+            </p>
+            <div id="qr"></div>
+            <textarea id="link" aria-label="Your link code" readonly></textarea>
+            <button class="do" id="copyLink">Copy the code</button>
+            <p class="gap">Only for your own devices: whoever has this code can see and change your progress.</p>
+          </div>
+          <button class="do quiet gap" id="stop">Stop on this device</button>
+          <button class="do quiet gap" id="end">Stop everywhere and delete the copy</button>
+        </div>
+        <details>
+          <summary>What is kept online?</summary>
+          <p>
+            Until you link a device, nothing. Then one copy of your progress, locked on your device before it leaves.
+            The key is made from the link code, which we never get, so we can't read it. With it we keep a number for it
+            and the day of the last change. No name, no address, no list of who plays.
+          </p>
+          <p>
+            The copy is kept in the European Union, at Cloudflare. "Stop everywhere" deletes it at once, and it goes by
+            itself when nothing has changed for a year. Cloudflare's own backups still have it for up to 7 days after
+            that, locked as well.
+          </p>
+          <p id="inTelegram" hidden>
+            In Telegram, the link code is kept in your Telegram account, so that it works on all your devices there.
+          </p>
+        </details>
       </div>
       <h2>Move your progress</h2>
       <p id="where">
@@ -374,15 +468,28 @@
       $("auto").onchange = (e) =>
         act("auto", e.target.checked ? "1" : "0", e.target.checked ? "Looking for a newer version" : "");
       /* ---------- progress as a code ---------- */
-      let found = null,
+      let answer = null,
         before = null;
       const tell = (t) => {
           $("say").textContent = t;
         },
         /* a code and an answer to it belong together */
         settle = () => {
-          found = null;
+          answer = null;
           $("ask").hidden = true;
+        },
+        /* what: { title, text, yes, both }, the last two are what happens. The box goes where the question came from */
+        question = (after, { title, text, label, yes, both, no = "Nothing was changed." }) => {
+          answer = { yes, both, no };
+          $("askT").textContent = title;
+          $("askD").textContent = text;
+          $("both").hidden = !both;
+          $("yes").classList.toggle("quiet", !!both);
+          $("yes").textContent = label;
+          after.after($("ask"));
+          $("ask").hidden = false;
+          $("ask").scrollIntoView({ block: "center" });
+          $("ask").focus();
         };
       const able = () => {
         if (window.CompressionStream && window.DecompressionStream) return true;
@@ -412,6 +519,9 @@
       $("load").onclick = async () => {
         settle();
         if (!able()) return;
+        /* the two kinds of codes are easy to mix up */
+        if (sync && /ADLINK/i.test($("code").value)) return void joinWith($("code").value, $("code").parentElement);
+        let found;
         try {
           found = await unpack($("code").value);
         } catch (e) {
@@ -419,21 +529,22 @@
         }
         tell("");
         const here = describe(collect(localStorage)),
-          some = here !== "nothing yet";
-        $("askT").textContent = some ? "There is progress on this device too" : "Load this progress?";
-        $("askD").textContent =
-          `In the code${found.at ? ` (${day(found.at)})` : ""}: ${describe(found.saves)}.` +
-          (some ? `\nOn this device: ${here}.\nReplace deletes what is on this device.` : "");
-        $("both").hidden = !some;
-        $("yes").classList.toggle("quiet", some);
-        $("yes").textContent = some ? "Replace" : "Load";
-        $("ask").hidden = false;
-        $("ask").scrollIntoView({ block: "center" });
-        $("ask").focus();
+          some = here !== "nothing yet",
+          everywhere = sync?.linked() ? "this device and on the devices linked with it" : "this device";
+        question($("load").parentElement, {
+          title: some ? "There is progress on this device too" : "Load this progress?",
+          text:
+            `In the code${found.at ? ` (${day(found.at)})` : ""}: ${describe(found.saves)}.` +
+            (some ? `\nOn this device: ${here}.\nReplace deletes what is on ${everywhere}.` : ""),
+          label: some ? "Replace" : "Load",
+          yes: () => load(found.saves),
+          both: some && (() => load(both(collect(localStorage), found.saves))),
+        });
       };
       $("no").onclick = () => {
+        const { no } = answer;
         settle();
-        tell("Nothing was changed.");
+        tell(no);
       };
       const load = (saves) => {
         try {
@@ -447,15 +558,226 @@
         $("undo").hidden = false;
         tell("Loaded. Every game knows it from now on.");
         prepare();
+        keepUp();
       };
-      $("yes").onclick = () => load(found.saves);
-      $("both").onclick = () => load(both(collect(localStorage), found.saves));
+      $("yes").onclick = () => answer.yes();
+      $("both").onclick = () => answer.both();
       $("undo").onclick = () => {
         replace(localStorage, before);
         $("undo").hidden = true;
         tell("Your earlier progress is back.");
         prepare();
+        keepUp();
       };
+      /* ---------- linked devices ---------- */
+      const can = asks && window.crypto?.subtle && window.CompressionStream && window.DecompressionStream,
+        sync = can ? devices(localStorage, asks) : null;
+      /* in Telegram the link is kept in the account, for all its devices there. No account, no link: it would not last */
+      const inAccount = async (code) => {
+        if (!between.telegram) return;
+        try {
+          await between.account.keepLink(code);
+        } catch {
+          throw new Error("Telegram can't keep the link now. Try again later, or update Telegram.");
+        }
+      };
+      let trouble = "";
+      const notLinked = $("where").textContent;
+      const drawLink = () => {
+        $("step").hidden = !sync;
+        if (!sync) return;
+        const now = sync.linked();
+        if (!between.telegram)
+          $("where").textContent = now
+            ? "Your linked devices need no code. With this one you take your stars and levels along once, without linking."
+            : notLinked;
+        $("alone").hidden = !!now;
+        $("linked").hidden = !now;
+        $("inTelegram").hidden = !between.telegram;
+        if (!now) {
+          $("linkBox").hidden = true;
+          if (sync.ended())
+            $("about").textContent =
+              "This device is no longer linked: the copy online was deleted, on another device or because nothing had changed for a year. Your progress here is as it was. You can link your devices again.";
+          return;
+        }
+        const at = now.at && new Date(now.at),
+          time = at && at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
+          today = at && at.toDateString() === new Date().toDateString();
+        $("state").textContent =
+          (at
+            ? `This device is linked. Last in step ${today ? "today" : day(at)} at ${time}.`
+            : "This device is linked.") + (trouble ? ` ${trouble}` : "");
+        if ($("link").value !== now.code) {
+          $("link").value = now.code;
+          const m = qr(`https://kolahzary.github.io/the-ad-was-true/settings.html#${now.code}`),
+            w = m.length + 8;
+          $("qr").innerHTML =
+            `<svg viewBox="0 0 ${w} ${w}" role="img" aria-label="The link as a QR code" shape-rendering="crispEdges"><path d="${m
+              .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x + 4} ${y + 4}h1v1h-1z` : "")))
+              .join("")}"/></svg>`;
+        }
+      };
+      const keepUp = async () => {
+        if (!sync?.linked()) return;
+        try {
+          if (await sync.sync()) prepare();
+          trouble = "";
+        } catch (e) {
+          trouble = e.gone ? "" : e.message;
+        }
+        drawLink();
+      };
+      /* one thing at a time: a second tap waits for nobody */
+      let linking = false;
+      const slowly = async (say, f) => {
+        if (linking) return;
+        linking = true;
+        tell(say);
+        try {
+          tell(await f());
+        } catch (e) {
+          tell(e.message);
+        }
+        linking = false;
+        drawLink();
+        prepare();
+      };
+      const showLink = () => {
+        drawLink();
+        $("linkBox").hidden = false;
+        $("linkBox").scrollIntoView({ block: "start" });
+      };
+      $("begin").onclick = () =>
+        slowly("Linking", async () => {
+          settle();
+          /* linked on another phone with this account, and this one hasn't heard of it yet: a second link would tear them apart */
+          const known = between.telegram ? await between.account?.link().catch(() => "") : "";
+          if (known) {
+            sync.follow(known);
+            await sync.sync().catch(() => {});
+            showLink();
+            return "Linked, as in Telegram on your other device.";
+          }
+          const code = await sync.begin();
+          try {
+            await inAccount(code);
+          } catch (e) {
+            await sync.end().catch(() => sync.stop());
+            throw e;
+          }
+          showLink();
+          return "Linked. Now take the code to your other device.";
+        });
+      const joinWith = (text, after) => {
+        let code;
+        try {
+          code = readLink(text);
+        } catch (e) {
+          return tell(e.message);
+        }
+        if (sync.linked()?.code === code) return tell("This device already has this link.");
+        if (sync.linked()) return tell("This device has another link. Stop that one first.");
+        tell("");
+        question(after, {
+          title: "Link this device?",
+          text: "From then on it has the same progress as your other devices, for every level the best of both. Only take a code that is your own.",
+          label: "Link",
+          yes: () =>
+            slowly("Linking", async () => {
+              settle();
+              await sync.join(code);
+              try {
+                await inAccount(code);
+              } catch (e) {
+                sync.stop();
+                throw e;
+              }
+              $("other").value = $("code").value = "";
+              return "Linked. This device now has the same progress as the others.";
+            }),
+        });
+      };
+      if (sync) {
+        $("join").onclick = () => {
+          settle();
+          joinWith($("other").value, $("join").parentElement);
+        };
+        $("other").oninput = settle;
+        $("show").onclick = () => {
+          if ($("linkBox").hidden) showLink();
+          else $("linkBox").hidden = true;
+        };
+        $("copyLink").onclick = async () => {
+          $("link").select();
+          let done = false;
+          try {
+            await navigator.clipboard.writeText($("link").value);
+            done = true;
+          } catch {
+            done = document.execCommand("copy");
+          }
+          tell(done ? "Copied. Paste it in Settings on your other device." : "Copy the text in the box.");
+        };
+        $("stop").onclick = () =>
+          question($("stop"), {
+            title: between.telegram ? "Stop in Telegram?" : "Stop on this device?",
+            text: "It keeps its progress, but hears nothing more from your other devices. They stay linked.",
+            label: "Stop",
+            no: "Still linked.",
+            yes: () =>
+              slowly("Stopping", async () => {
+                settle();
+                /* what was won last still goes to the others */
+                if (sync.behind()) await sync.sync().catch(() => {});
+                await inAccount("");
+                sync.stop();
+                return "Stopped. This device goes on by itself.";
+              }),
+          });
+        $("end").onclick = () =>
+          question($("end"), {
+            title: "Stop everywhere?",
+            text: "This deletes the copy online. Every device keeps the progress it has now, and goes on by itself.",
+            label: "Delete the copy",
+            no: "Still linked.",
+            yes: () =>
+              slowly("Deleting", async () => {
+                settle();
+                await sync.end();
+                await inAccount("").catch(() => {});
+                return "The copy online is deleted. This device goes on by itself.";
+              }),
+          });
+        drawLink();
+        if (sync.ended()) sync.seen();
+        /* a link that somebody opened, from the picture. The code doesn't stay in the address */
+        const opened = () => {
+          if (!/ADLINK/i.test(location.hash)) return;
+          const code = location.hash.slice(1);
+          history.replaceState(null, "", location.pathname);
+          if (!sync.linked()) $("other").value = code;
+          joinWith(code, sync.linked() ? $("linked") : $("join").parentElement);
+        };
+        opened();
+        addEventListener("hashchange", opened);
+        if (between.telegram) {
+          const known = () =>
+            between.account
+              .link()
+              .then((code) => sync.follow(code))
+              .catch(() => {})
+              .then(() => {
+                drawLink();
+                keepUp();
+              });
+          if (between.account) known();
+          else addEventListener("account", known, { once: true });
+        } else keepUp();
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) keepUp();
+        });
+      }
       /* a browser copies only while it handles the tap, so the code has to be there before. Nothing to take along: just open it */
       let ready = "";
       const prepare = async () => {

@@ -1,6 +1,7 @@
 // Starts a fresh dist/: shared files, licences, start page and its pictures. The games add themselves after this.
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { withAddress } from "./devices.mjs";
 import { DIST, ROOT, lib, put, tiles } from "./lib.mjs";
 lib();
 for (const d of ["pictures", "previews"]) cpSync(join(ROOT, "site", d), join(DIST, d), { recursive: true });
@@ -10,7 +11,13 @@ writeFileSync(join(DIST, "previews/games.json"), JSON.stringify(tiles()));
 writeFileSync(
   join(DIST, "settings.html"),
   readFileSync(join(ROOT, "site/settings.html"), "utf8").replace("/*PROGRESS*/", () =>
-    readFileSync(join(ROOT, "shared/progress.js"), "utf8").replace(/^export /gm, ""),
+    ["progress.js", "step.js", "devices.js", "qr.js"]
+      .map((f) =>
+        withAddress(f)
+          .replace(/^(import|export) .*from ".*";$/gm, "")
+          .replace(/^export /gm, ""),
+      )
+      .join("\n"),
   ),
 );
 put("", readFileSync(join(ROOT, "site/index.html"), "utf8"));

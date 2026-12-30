@@ -156,6 +156,17 @@ addEventListener("click", (e) => {
       worker.register(new URL("../sw.js", mine), { updateViaCache: "none" }).catch(() => {});
     });
 }
+{
+  /* A game reads its save once, when it opens: once somebody plays, news from another device has to wait until the next page. Unless
+     nothing is won here yet and there is something: to them the game looks as if everything was lost. See step.js */
+  let touched = false;
+  for (const how of ["pointerdown", "keydown"])
+    addEventListener(how, () => (touched = true), { capture: true, once: true });
+  between.reader = (begun) => ({
+    mayChange: (here, want) => !touched || (!begun(here, between.reads) && begun(want, between.reads)),
+    afresh: between.afresh,
+  });
+}
 /* Inside Telegram, opened by the bot in telegram/: the window there closes when a finger moves down, has its own Back button, and
    tells the page itself when nobody looks. Anywhere else this does nothing, also not in the browser inside Telegram.
    The messages are in https://core.telegram.org/api/web-events, so nothing has to be loaded from there */
@@ -220,11 +231,8 @@ addEventListener("click", (e) => {
         }
         dispatchEvent(new Event("resize"));
       };
-    /* what is saved here is also kept in the player's Telegram account, see cloud.js. A game reads its save once, when it opens:
-       once somebody plays, news from another device has to wait until the next page. Unless nothing is won here yet and there is
-       something there: to them the game looks as if everything was lost */
+    /* what is saved here is also kept in the player's Telegram account, see cloud.js */
     let saving = null,
-      touched = false,
       failed = 0;
     const game = here.includes("/"),
       keepUp = () =>
@@ -292,7 +300,7 @@ addEventListener("click", (e) => {
         if (data?.is_visible) delete document.hidden;
         else Object.defineProperty(document, "hidden", { configurable: true, value: true });
         document.dispatchEvent(new Event("visibilitychange"));
-        /* the window may be closed next */
+        /* the window may be closed next. The linked devices hear about it by the event above */
         if (!data?.is_visible) keepUp();
       } else if (type === "custom_method_invoked") saving?.heard(data);
       else if (type === "prepared_message_failed") {
@@ -327,12 +335,12 @@ addEventListener("click", (e) => {
     else {
       hello();
       if (start) send("web_app_check_home_screen");
-      for (const how of ["pointerdown", "keydown"])
-        addEventListener(how, () => (touched = true), { capture: true, once: true });
       import(new URL("cloud.js", mine).href)
         .then(({ cloud, begun }) => {
-          const mayChange = (here, want) => !touched || (!begun(here, between.reads) && begun(want, between.reads));
-          saving = cloud(send, localStorage, game ? { mayChange, afresh: between.afresh } : null);
+          saving = cloud(send, localStorage, game ? between.reader(begun) : null);
+          /* the devices this player has linked, see below. Kept in the account, so it holds for Telegram on all their devices */
+          between.account = saving;
+          dispatchEvent(new Event("account"));
           keepUp();
           setInterval(() => {
             if (failed < 5 && saving.behind()) keepUp();
@@ -342,6 +350,75 @@ addEventListener("click", (e) => {
     }
     addEventListener("pageshow", (e) => {
       if (e.persisted) hello();
+    });
+  }
+}
+/* Devices that somebody has linked in Settings have the same progress, see devices.js. Without a link nothing of it is even loaded.
+   The settings do this themselves: in the app they may be newer than this file */
+{
+  const mine = document.currentScript?.src,
+    root = mine && new URL("../", mine),
+    here = root ? location.pathname.slice(root.pathname.length) : "",
+    game = here.includes("/"),
+    linked = () => {
+      try {
+        return !!localStorage["in-step"];
+      } catch {
+        return false;
+      }
+    };
+  if (mine && here !== "settings.html") {
+    let kept = null,
+      last = 0,
+      failed = 0;
+    const PAUSE = 60000,
+      keepUp = () => {
+        last = Date.now();
+        kept
+          ?.sync()
+          .then((changed) => {
+            failed = 0;
+            if (changed && !game) dispatchEvent(new Event("pageshow"));
+          })
+          /* no internet, stopped on another device, or a save from a newer version: this device goes on with its own */
+          .catch(() => failed++);
+      },
+      begin = (follow) =>
+        import(new URL("devices.js", mine).href)
+          .then(({ asks, begun, devices }) => {
+            if (!asks || kept) return;
+            const all = devices(localStorage, asks, game ? between.reader(begun) : null);
+            if (follow !== undefined) all.follow(follow);
+            if (!all.linked()) return;
+            kept = all;
+            keepUp();
+            setInterval(() => {
+              if (failed < 5 && Date.now() - last > PAUSE && kept.behind()) keepUp();
+            }, 10000);
+          })
+          .catch(() => {});
+    if (between.telegram)
+      /* there the account knows best whether this player has linked anything. No answer: as it was */
+      addEventListener(
+        "account",
+        () =>
+          between.account.link().then(
+            (code) => (code || linked()) && begin(code),
+            () => linked() && begin(),
+          ),
+        { once: true },
+      );
+    else if (linked()) begin();
+    /* put away: the last thing that was won goes out. Taken out again: perhaps somebody played elsewhere */
+    document.addEventListener?.("visibilitychange", () => {
+      if (document.hidden ? kept?.behind() : Date.now() - last > PAUSE) keepUp();
+    });
+    addEventListener("pageshow", (e) => {
+      if (e.persisted) keepUp();
+    });
+    /* A game that lies open in another tab still has the old save. It must not put it over what has just come in from elsewhere */
+    addEventListener("storage", (e) => {
+      if (game && linked() && between.reads.has(e.key)) between.afresh();
     });
   }
 }

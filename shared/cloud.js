@@ -2,22 +2,21 @@
 // for every player. So it is there on their other devices, and nothing of it comes to us. Loaded by between.js, and only there.
 // https://core.telegram.org/bots/webapps#cloudstorage: a value has at most 4096 characters, so the code from progress.js is cut into
 // parts. Each time they get new names, and "save" says last which ones count: closing the window halfway breaks nothing.
-import { begun, collect, pack, unpack, weave } from "./progress.js";
+import { begun, pack, unpack } from "./progress.js";
+import { step } from "./step.js";
 export { begun };
 
 const HEAD = "save",
   PART = 4000,
   DAY = 864e5,
   /* what this device and the account last had in common. With a dash, so collect() and the codes leave it out */
-  ONCE = "cloud-once";
-const names = ({ id, n }) => Array.from({ length: n }, (_, i) => `${id}-${i}`),
-  same = (a, b) => {
-    const k = Object.keys({ ...a, ...b });
-    return k.every((x) => a[x] === b[x]);
-  };
+  ONCE = "cloud-once",
+  /* The link code of devices.js. The sweeping in write(), also in older versions of this file, takes the start of a name for a time
+     and deletes what is old: before this _ there is nothing, so it stays */
+  LINK = "_link";
+const names = ({ id, n }) => Array.from({ length: n }, (_, i) => `${id}-${i}`);
 
-/** send: gives Telegram a message. game: only in a game, which reads its save once, when it opens.
-    { mayChange(here, want), afresh() }: may it start again now, and do it. */
+/** send: gives Telegram a message. game: see step.js. */
 export const cloud = (send, store, game = null, patience = 15000) => {
   const waiting = new Map();
   let count = 0;
@@ -85,46 +84,14 @@ export const cloud = (send, store, game = null, patience = 15000) => {
     }
   };
 
-  let busy = null,
-    next = null,
-    over = false;
-  const run = async () => {
-    /* this page is about to go, and what it knows is old */
-    if (over) return true;
-    const there = await read(),
-      here = collect(store),
-      want = there ? weave(once(), here, there.saves) : here,
-      changed = !same(want, here);
-    if (changed) {
-      if (game && !game.mayChange(here, want)) return false;
-      for (const k of Object.keys(here)) if (!(k in want)) store.removeItem(k);
-      for (const [k, v] of Object.entries(want)) if (here[k] !== v) store.setItem(k, v);
-      /* The game still has the old save in its memory. Until a page has read the new one, the account doesn't change and nothing
-         counts as "both had this": should the old one be saved once more, it can't look like the newer one */
-      if (game) {
-        over = true;
-        game.afresh();
-        return true;
-      }
-    }
-    if (there ? !same(want, there.saves) : Object.keys(want).length) await write(want, there);
-    store.setItem(ONCE, JSON.stringify(want));
-    return changed;
-  };
   return {
     heard,
-    /** Brings both to the same. True if something here has changed. */
-    sync: () => {
-      if (!busy) return (busy = run().finally(() => (busy = null)));
-      /* the one that is running may have looked before the last thing was saved: once more after it, however many ask */
-      return (next ??= busy
-        .catch(() => {})
-        .then(() => {
-          next = null;
-          return (busy = run().finally(() => (busy = null)));
-        }));
+    /** The link code that this player's devices share, or "". See devices.js. */
+    link: async () => (await values([LINK]))[LINK],
+    keepLink: async (code) => {
+      if (code) await call("saveStorageValue", { key: LINK, value: code });
+      else await call("deleteStorageValues", { keys: [LINK] });
     },
-    /** Something was saved here that the account doesn't have yet. */
-    behind: () => !same(once(), collect(store)),
+    ...step({ once, agree: (saves) => store.setItem(ONCE, JSON.stringify(saves)), read, write }, store, game),
   };
 };

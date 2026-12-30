@@ -13,6 +13,7 @@ import { availableParallelism } from "node:os";
 import { extname, join } from "node:path";
 import { LEVELS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
+import { make } from "../devices/here.mjs";
 import { pack, unpack } from "../shared/progress.js";
 
 const SIZES = (process.env.SIZES ?? "360x640 412x915").split(" ").map((s) => s.split("x").map(Number));
@@ -2186,6 +2187,267 @@ const lateAccount = async (page, check) => {
   }
 };
 
+/* ---------- linked devices ---------- */
+/* the Worker runs right here, with an empty table for every visit. Until it is online the pages don't know an address: they get this one */
+const TOGETHER = "https://devices.test/",
+  toDevices = (r) => r.url() === TOGETHER;
+const together = async () => {
+  const w = await make({ site: origin }),
+    asked = [];
+  return {
+    w,
+    asked,
+    /** A context whose pages know the Worker. app: as in the Android app, where the app itself asks it. */
+    join: async (context) => {
+      const known = (f) =>
+        readFileSync(join(DIST, f), "utf8").replace(
+          /const AT = "[^"]*"/,
+          () => `const AT = "${TOGETHER.slice(0, -1)}"`,
+        );
+      await context.route(/\/lib\/devices\.js$/, (r) =>
+        r.fulfill({ contentType: "text/javascript", body: known("lib/devices.js") }),
+      );
+      await context.route(/\/settings\.html$/, (r) =>
+        r.fulfill({ contentType: "text/html", body: known("settings.html") }),
+      );
+      await context.route(TOGETHER, async (r) => {
+        const body = r.request().postData();
+        asked.push(JSON.parse(body).do);
+        const a = await w.ask(body, { origin });
+        await r.fulfill({ status: a.status, headers: Object.fromEntries(a.headers), body: await a.text() });
+      });
+      const answered = async (r) => {
+        const { pathname, searchParams } = new URL(r.request().url()),
+          file = pathname.slice(1);
+        if (file === "app/step") {
+          asked.push("app");
+          return r.fulfill({
+            contentType: "application/json",
+            body: await (await w.ask(searchParams.get("v"))).text(),
+          });
+        }
+        if (file.startsWith("app/"))
+          return r.fulfill({ json: { built: "1.18", playing: "1.18", auto: true, list: [] } });
+        const body = /^(settings\.html|lib\/devices\.js)$/.test(file) ? known(file) : readFileSync(join(DIST, file));
+        await r.fulfill({
+          contentType: TYPES[extname(file)],
+          body,
+          headers: { "content-security-policy": "connect-src 'self'" },
+        });
+      };
+      await context.route(`${APP}**`, answered);
+    },
+  };
+};
+const APP = "https://appassets.androidplatform.net/";
+const stars = (page, game = "pullpin") =>
+  page.evaluate((g) => JSON.stringify(JSON.parse(localStorage[g] ?? "null")?.done ?? null), game);
+/** Something that comes true soon, or a complaint. */
+const soon = async (page, check, what, f) => {
+  for (let i = 0; i < 80; i++) {
+    if (await f().catch(() => false)) return;
+    await page.waitForTimeout(100);
+  }
+  check(false, what);
+};
+const said = (page, text) =>
+  page.waitForFunction((t) => document.getElementById("say").textContent.startsWith(t), text, { timeout: 9000 });
+
+/** Two browsers and the app: linked with the code, played here and there, a game open in another tab, and stopped everywhere. */
+const inStep = async (page, check, look) => {
+  const { w, asked, join: known } = await together(),
+    here = page.context(),
+    there = await here.browser().newContext({ viewport: page.viewportSize(), isMobile: true, serviceWorkers: "block" });
+  await known(here);
+  await known(there);
+  const other = await there.newPage(),
+    settings = `${origin}${SITE}settings.html`,
+    game = `${origin}${SITE}pull-the-pin/index.html`,
+    broken = (e) => check(false, "page error on the other device:", e.message);
+  other.on("pageerror", broken);
+  other.setDefaultTimeout(20000);
+  try {
+    await page.goto(home);
+    await page.evaluate(() => (localStorage.pullpin = '{"done":{"the-door":3},"seen":true}'));
+    await page.goto(settings);
+    await page.waitForSelector("#begin:visible");
+    await look("alone");
+    await page.click("summary");
+    await look("what is kept");
+    check(!asked.length, "asks the Worker before anybody has linked anything:", asked.join());
+    await page.click("#begin");
+    await said(page, "Linked");
+    const code = await page.inputValue("#link");
+    check(/^ADLINK1(-\w{4}){7}$/.test(code), "the link code is", code);
+    check(await page.isVisible("#qr svg"), "no picture for a camera");
+    await page.locator("#linkBox").scrollIntoViewIfNeeded();
+    await look("link code");
+
+    /* the other one has something of its own, and opens the link from the picture */
+    await other.goto(home);
+    await other.evaluate(() => {
+      localStorage.pullpin = '{"done":{"the-door":1,"the-floor":2},"seen":true}';
+      localStorage.kingwall = '{"done":{"greens":3}}';
+    });
+    await other.goto(`${settings}#${code}`);
+    await other.waitForSelector("#ask:visible");
+    check(!other.url().includes("ADLINK"), "the code stays in the address");
+    check((await stars(other)) === '{"the-door":1,"the-floor":2}', "linked before a yes");
+    await other.click("#no");
+    check(!(await other.evaluate(() => localStorage["in-step"])), "linked after a no");
+    await other.click("#join");
+    await other.click("#yes");
+    await said(other, "Linked");
+    check((await stars(other)) === '{"the-door":3,"the-floor":2}', "the other one has", await stars(other));
+
+    /* here it arrives on the start page, and a game that lies open in another tab starts again with it */
+    const tab = await here.newPage();
+    await tab.goto(game);
+    await tab.waitForFunction(() => window.pin);
+    await soon(tab, check, "a game does not get the news when it opens", async () =>
+      tab.evaluate(() => pin.save.done["the-floor"] === 2),
+    );
+    await other.evaluate(
+      () => (localStorage.pullpin = '{"done":{"the-door":3,"the-floor":2,"the-dam":1},"seen":true}'),
+    );
+    await other.goto(home);
+    await soon(other, check, "a win is not sent from the start page", () =>
+      other.evaluate(() => /the-dam/.test(JSON.parse(localStorage["in-step"]).saves.pullpin)),
+    );
+    await page.goto(home);
+    await soon(page, check, "the start page does not show the news", async () =>
+      (await page.locator("#pin").textContent()).startsWith("6 of"),
+    );
+    await soon(tab, check, "a game in another tab keeps its old save", () =>
+      tab.evaluate(() => pin.save.done["the-dam"] === 1),
+    );
+    await tab.close();
+
+    /* in a game: a win goes out when the window is put away */
+    await page.goto(game);
+    await page.waitForFunction(() => window.pin);
+    await page.mouse.click(5, 5);
+    await page.evaluate(() => {
+      localStorage.pullpin = '{"done":{"the-door":3,"the-floor":3,"the-dam":1},"seen":true}';
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await soon(page, check, "a win does not go out when the window is put away", () =>
+      page.evaluate(() => /the-floor\W+3/.test(JSON.parse(localStorage["in-step"]).saves.pullpin)),
+    );
+
+    /* the app: the code pasted, also into the box for the other kind of code */
+    const app = await there.newPage();
+    app.on("pageerror", broken);
+    app.on("console", (m) => m.type() === "error" && check(false, "the app says", m.text()));
+    await app.goto(`${APP}settings.html`);
+    await app.waitForSelector("#begin:visible");
+    await app.fill("#code", ` ${code.toLowerCase()} `);
+    await app.click("#load");
+    await app.waitForSelector("#ask:visible");
+    await app.click("#yes");
+    await said(app, "Linked");
+    check((await stars(app)) === '{"the-door":3,"the-floor":3,"the-dam":1}', "the app has", await stars(app));
+    await app.evaluate(() => (localStorage.fins = '{"done":{"a1":3}}'));
+    await app.goto(`${APP}index.html`);
+    await soon(app, check, "the app does not send a win", () =>
+      app.evaluate(() => /a1/.test(JSON.parse(localStorage["in-step"]).saves.fins)),
+    );
+    check(asked.filter((a) => a === "app").length >= 3, "the app went online by itself:", asked.join());
+
+    /* one stops, and later everything */
+    await page.goto(settings);
+    await page.waitForSelector("#linked:visible");
+    await soon(page, check, "Settings does not say when", async () =>
+      (await page.locator("#state").textContent()).includes("Last in step today"),
+    );
+    check((await stars(page, "fins")) === '{"a1":3}', "from the app came", await stars(page, "fins"));
+    await look("linked");
+    await app.goto(`${APP}settings.html`);
+    await app.click("#stop");
+    await app.click("#yes");
+    await said(app, "Stopped");
+    check(w.rows("entries").length === 1, "stopping one device deletes the copy");
+    await page.click("#end");
+    await look("stop everywhere");
+    await page.click("#yes");
+    await said(page, "The copy online is deleted");
+    check(!w.rows("entries").length, "the copy is still there");
+    await other.evaluate(() => (localStorage.kingwall = '{"done":{"greens":2}}'));
+    await other.goto(settings);
+    await soon(other, check, "the other one does not hear that it is over", async () =>
+      (await other.locator("#about").textContent()).includes("no longer linked"),
+    );
+    check((await stars(other)) !== "null" && !w.rows("entries").length, "it brings the copy back, or lost something");
+  } finally {
+    await there.close();
+  }
+};
+
+/** In Telegram the link lies in the account: linked once, another phone with the same account has it too, and stopping counts for both. */
+const inStepInTelegram = async (page, check, look) => {
+  const { w, join: known } = await together(),
+    account = new Map();
+  await known(page.context());
+  await page.exposeFunction("account", (method, { keys, key, value }) => {
+    if (method === "getStorageValues") return Object.fromEntries(keys.map((k) => [k, account.get(k) ?? ""]));
+    if (method === "getStorageKeys") return [...account.keys()];
+    if (method === "deleteStorageValues") keys.forEach((k) => account.delete(k));
+    else account.set(key, value);
+    return true;
+  });
+  await page.addInitScript(() => {
+    window.TelegramWebviewProxy = {
+      postEvent: (type, data) => {
+        const d = JSON.parse(data);
+        if (type === "web_app_invoke_custom_method")
+          account(d.method, d.params).then((result) =>
+            Telegram.WebView.receiveEvent("custom_method_invoked", { req_id: d.req_id, result }),
+          );
+      },
+    };
+  });
+  const settings = `${origin}${SITE}settings.html`,
+    linked = () => page.evaluate(() => !!localStorage["in-step"]),
+    newPhone = () => page.evaluate(() => localStorage.clear());
+  await page.goto(`${settings}#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
+  await page.evaluate(() => (localStorage.pullpin = '{"done":{"the-door":3},"seen":true}'));
+  await page.waitForFunction(() => window.between?.account);
+  await page.click("#begin");
+  await said(page, "Linked");
+  const code = await page.inputValue("#link");
+  check(account.get("_link") === code, "the account has the link", account.get("_link"));
+  await look("telegram linked");
+  /* the sweeping after a save, long after: the link stays */
+  await page.evaluate(() => (localStorage.pullpin = '{"done":{"the-door":3,"the-floor":2},"seen":true}'));
+  await page.goto(home);
+  await soon(page, check, "a win is not sent", () =>
+    page.evaluate(() => /the-floor/.test(localStorage["cloud-once"] + "") && /the-floor/.test(localStorage["in-step"])),
+  );
+  check(account.get("_link") === code, "saving sweeps the link away");
+  /* a new phone on which somebody is quicker than the account: no second link */
+  await newPhone();
+  await page.goto(settings);
+  await page.waitForFunction(() => window.between?.account);
+  await page.evaluate(() => document.getElementById("begin").click());
+  await said(page, "Linked");
+  check(account.get("_link") === code && w.rows("entries").length === 1, "a second link in the same account");
+  /* a new phone, straight into a game */
+  await newPhone();
+  await page.goto(`${origin}${SITE}pull-the-pin/index.html`);
+  await soon(page, check, "a new phone with the same account is not linked", linked);
+  await page.goto(settings);
+  await page.waitForSelector("#linked:visible");
+  await page.click("#stop");
+  await page.click("#yes");
+  await said(page, "Stopped");
+  check(!account.has("_link") && w.rows("entries").length === 1, "stopping in Telegram leaves", account.get("_link"));
+  /* the other phone still thinks that it is linked */
+  await page.evaluate((c) => (localStorage["in-step"] = JSON.stringify({ code: c, v: 1, saves: {} })), code);
+  await page.goto(home);
+  await soon(page, check, "the other phone goes on", async () => !(await linked()));
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -2201,6 +2463,11 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
   if (games.includes("pull-the-pin"))
     jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
+  if (games.includes("pull-the-pin"))
+    jobs.push(
+      { run: (b) => visit(b, "in step", size, false, inStep, toDevices) },
+      { run: (b) => visit(b, "in step in Telegram", size, false, inStepInTelegram, toDevices) },
+    );
   if (games.includes("pull-the-pin") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "late account", size, false, lateAccount) });
   if (games.includes("gears-at-the-gate"))
