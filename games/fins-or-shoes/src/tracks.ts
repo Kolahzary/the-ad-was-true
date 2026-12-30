@@ -2,13 +2,16 @@
 import { HANDS } from "./hands.ts";
 import { TOOLS, type Kind, type Part, type Piece, type Rival, type Tool, type Track } from "./rules.ts";
 
-/** "road 20 river 14 [pick: cliff 6 road 20 / river 26] ice 8" */
+/** "road 20 river 14 [pick: cliff 6 road 20 / river 26] ice 8", and "road 12 <pick" is a road with a stall at its end */
 export const way = (s: string): Piece[] => {
   const out: Piece[] = [],
     parts = (q: string): Part[] => {
       const w = q.trim().split(/\s+/),
         l: Part[] = [];
-      for (let i = 0; i < w.length; i += 2) l.push({ k: w[i] as Kind, n: +w[i + 1] });
+      for (let i = 0; i < w.length; i += 2) {
+        l.push({ k: w[i] as Kind, n: +w[i + 1] });
+        if (w[i + 2]?.[0] === "<") l[l.length - 1].stall = w[i++ + 2].slice(1) as Tool;
+      }
       return l;
     };
   for (const m of s.matchAll(/\[(\w+):([^/\]]+)\/([^\]]+)\]|([^[\]]+)/g))
@@ -226,6 +229,138 @@ export const chapters: { title: string; blurb: string; levels: Track[] }[] = [
         "road 20 river 25 cliff 8 [umbrella: lift 7 gap 34 / ice 31] down 36 mud 17 [pick: cliff 7 wind 34 / river 36] ice 22 gap 22 road 25",
         "count greta",
         { shelf: [...TOOLS] },
+      ),
+    ],
+  },
+  {
+    title: "Swap stalls",
+    blurb:
+      "At a stall you leave what is in your hand, and get what hangs there. If you have one already, you run past.",
+    levels: [
+      T(
+        "e1",
+        "The first stall",
+        "road 22 down 38 road 18 <pick cliff 12 road 20 gap 20 cliff 11 road 18",
+        "otto wilma",
+        {
+          bag: ["shoes", "umbrella", "tray"],
+          text: "What you hold at the stall stays there, and you get the pick. What don't you need any more?",
+        },
+      ),
+      T(
+        "e2",
+        "Water later",
+        "road 18 cliff 10 ice 24 cliff 8 road 16 <fins river 28 mud 18 road 16 river 26 road 18",
+        "greta frog",
+        {
+          shelf: [...TOOLS],
+          text: "The stall has fins. Do you need any before that?",
+        },
+      ),
+      T(
+        "e3",
+        "Something to pay with",
+        "river 26 mud 16 road 16 <tray down 40 ice 20 road 14 <umbrella gap 22 wind 28 gap 20 road 16",
+        "pim frog",
+        {
+          shelf: [...TOOLS],
+          text: "Two stalls. What will you leave there?",
+        },
+      ),
+      T(
+        "e4",
+        "Up and away",
+        "road 18 river 28 mud 16 road 14 <umbrella road 12 [umbrella: lift 7 gap 34 / cliff 8 road 26] ice 22 cliff 8 road 18",
+        "frog otto",
+        {
+          shelf: [...TOOLS],
+        },
+      ),
+      T(
+        "e5",
+        "A bad bargain",
+        "river 24 cliff 9 gap 22 road 14 <tray river 26 cliff 8 gap 20 down 26 road 17",
+        "count greta",
+        {
+          shelf: [...TOOLS],
+          text: "Everything is still needed here. What can you do without?",
+        },
+      ),
+      T(
+        "e6",
+        "The pawnshop",
+        "down 34 road 14 <fins river 26 mud 16 road 14 <tray down 38 ice 24 road 18",
+        "otto pim",
+        {
+          shelf: [...TOOLS],
+          fits: 2,
+          text: "A small bag today: only two things fit.",
+        },
+      ),
+    ],
+  },
+  {
+    title: "The long way round",
+    blurb: "Small bags, stolen shoes, and signs that nobody should follow.",
+    levels: [
+      T(
+        "f1",
+        "Who took the shoes?",
+        "road 24 river 22 road 20 cliff 8 road 20 gap 20 road 18 down 30 road 20",
+        "wilma pim",
+        {
+          shelf: TOOLS.slice(1),
+          text: "The shoes are gone. What else is good on a road?",
+        },
+      ),
+      T(
+        "f2",
+        "Mountain or sea",
+        "road 20 [pick: cliff 9 ice 26 gap 18 ice 24 wind 24 / river 30 mud 24 river 32 road 18] road 20",
+        "greta frog",
+        {
+          shelf: [...TOOLS],
+          text: "One sign, and two very long ways. Pack for one of them.",
+        },
+      ),
+      T(
+        "f3",
+        "Three stalls",
+        "cliff 5 road 14 <umbrella gap 22 wind 22 road 14 <tray down 36 ice 18 road 14 <pick cliff 9 road 18",
+        "greta otto",
+        {
+          shelf: [...TOOLS],
+          fits: 2,
+          text: "Two things fit, and there are three stalls.",
+        },
+      ),
+      T(
+        "f4",
+        "Not this time",
+        "road 18 [umbrella: lift 7 wind 34 / mud 34] river 22 wind 28 [umbrella: lift 7 mud 12 road 14 / road 28] cliff 8 down 30 road 16",
+        "count wilma",
+        {
+          shelf: [...TOOLS],
+          text: "Not every sign shows a good way. Look where it leads.",
+        },
+      ),
+      T(
+        "f5",
+        "Puddles and stalls",
+        "road 14 river 8 mud 8 road 11 <tray down 14 ice 9 road 10 <pick cliff 6 road 12 gap 9 cliff 5 ice 9 river 9 road 14",
+        "otto frog",
+        {
+          shelf: [...TOOLS],
+        },
+      ),
+      T(
+        "f6",
+        "Around the world",
+        "road 18 river 24 road 12 <pick road 12 [pick: cliff 8 ice 24 gap 18 wind 28 / river 26 mud 22 road 26] road 14 <tray down 40 ice 20 cliff 7 gap 18 road 22",
+        "count greta",
+        {
+          shelf: [...TOOLS],
+        },
       ),
     ],
   },

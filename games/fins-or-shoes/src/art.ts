@@ -764,6 +764,49 @@ export const fork = (g: G, x: number, y: number, t: Tool, up: boolean, on: boole
   curve(g, up ? "M-6 3L0 -5L6 3M0 -5V7" : "M-6 -3L0 5L6 -3M0 5V-7", 0, 0, null, 4, "#fff");
   g.restore();
 };
+/** An awning with stripes, its middle on top at 0,0. */
+const awning = (g: G, w: number, h: number, edge: number) => {
+  for (let i = 0; i < 4; i++) {
+    const a = -w / 2 + (i * w) / 4;
+    curve(g, `M${a} 0H${a + w / 4}V${h}Q${a + w / 8} ${h * 1.45} ${a} ${h}Z`, 0, 0, i % 2 ? "#fff" : "#e5484d", edge);
+  }
+};
+/** A stall beside the road: what hangs there is yours, for what is in your hand. */
+export const stall = (g: G, x: number, y: number, t: Tool, on: boolean, time: number) => {
+  g.save();
+  g.translate(x, y);
+  for (const q of [-33, 33]) rod(g, [q, 4, q, -86], C.wood, 5);
+  box(g, -31, -84, 62, 62, 2);
+  g.fillStyle = on ? "#fff3a8" : "#5b3a52";
+  g.fill();
+  box(g, -38, -24, 76, 27, 4);
+  done(g, C.woodL, 2.8);
+  /* two arrows: this for that */
+  curve(g, "M-14 -14H12M6 -19L12 -14L6 -9", 0, 0, null, 3.4);
+  curve(g, "M14 -5H-12M-6 -10L-12 -5L-6 0", 0, 0, null, 3.4);
+  g.save();
+  g.translate(0, -50 + (on ? Math.sin(time * 9) * 3 : 0));
+  g.scale(0.72, 0.72);
+  thing(g, t);
+  g.restore();
+  g.translate(0, -100);
+  awning(g, 84, 20, 2.8);
+  g.restore();
+};
+/** The same, small: for the map and the row at the top. About 30 wide and 34 high, around 0,0. */
+export const booth = (g: G, t: Tool) => {
+  box(g, -14, -12, 28, 28, 5);
+  done(g, C.gold, 2.2);
+  g.save();
+  g.translate(0, 4);
+  g.scale(0.34, 0.34);
+  thing(g, t);
+  g.restore();
+  g.save();
+  g.translate(0, -17);
+  awning(g, 32, 6, 1.8);
+  g.restore();
+};
 /** Water that throws people from the tunnel up to the road. */
 export const geyser = (g: G, x: number, low: number, high: number, time: number) => {
   poly(g, [x - 17, low, x + 17, low, x + 13, high + 6, x - 13, high + 6]);

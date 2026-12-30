@@ -30,6 +30,8 @@ export const LEAN: Record<Kind, [number, number]> = {
 export interface Part {
   k: Kind;
   n: number;
+  /** A stall stands at the end of it: what is in the hand stays there, and this comes into the bag instead. Whoever has one already runs past. */
+  stall?: Tool;
 }
 export interface Fork {
   /** Whoever holds this at the sign goes the other way. */
@@ -55,6 +57,8 @@ export interface Track {
   bag?: Tool[];
   /** What there is to choose from. */
   shelf?: Tool[];
+  /** How many of them fit into the bag, if not three. */
+  fits?: number;
   text?: string;
 }
 /** A piece of the way, with its place in the world. */
@@ -73,6 +77,7 @@ export interface Seg {
   next: number;
   /** At the end of this piece: whoever holds the tool goes to `to`. */
   fork?: { tool: Tool; to: number };
+  stall?: Tool;
   /** 0 on the main way, 1 on the other one. */
   way: number;
   /** In a tunnel under the main way. */
@@ -102,6 +107,7 @@ export const layOut = (pieces: Piece[]): Seg[] => {
       p1: 0,
       next: END,
       way,
+      ...(q.stall && { stall: q.stall }),
     };
     segs.push(s);
     return s;
@@ -213,6 +219,8 @@ export interface Runner {
   /** Metres into the piece. */
   at: number;
   tool: Tool;
+  /** What it has with it. Only a stall changes that. */
+  bag: Tool[];
   /** Chosen on the stripes: in the hand as soon as the edge comes. */
   next: Tool | null;
   change: number;
@@ -224,11 +232,14 @@ export interface Runner {
   done: number;
   way: number[];
   good: number;
+  /** What it left at the last stall, in which step, and at the end of which piece. */
+  left?: { t: Tool; now: number; seg: number };
 }
-export const newRunner = (tool: Tool): Runner => ({
+export const newRunner = (tool: Tool, bag: readonly Tool[] = [tool]): Runner => ({
   seg: 0,
   at: 0,
   tool,
+  bag: [...bag],
   next: null,
   change: 0,
   boost: 0,
@@ -280,6 +291,11 @@ export const step = (segs: Seg[], r: Runner, now: number): Event => {
     r.tool = r.next;
     r.next = null;
   }
+  if (s.stall && !r.bag.includes(s.stall)) {
+    r.left = { t: r.tool, now, seg: r.seg };
+    r.bag[r.bag.indexOf(r.tool)] = s.stall;
+    r.tool = s.stall;
+  }
   const to = s.fork && s.fork.tool === r.tool ? s.fork.to : s.next,
     k = segs[to].k,
     old = s.fork && s.fork.tool === from ? segs[s.fork.to].k : segs[s.next].k;
@@ -325,9 +341,94 @@ export interface Hands {
   bag: Tool[];
   late: number[];
   blind?: Kind[];
+  /** Leaves at a stall whatever is in the hand just then, without a thought. */
+  careless?: boolean;
 }
+/** The best way from piece i to the end with this bag, stalls and all: seconds, the next piece, and what is in the hand at the edge. */
+export interface Step {
+  secs: number;
+  to: number;
+  hold: Tool;
+}
+export const planStalls = (segs: Seg[], careless = false) => {
+  const known = new Map<string, Step>(),
+    from = (i: number, bag: readonly Tool[]): Step => {
+      if (i === END) return { secs: 0, to: END, hold: bag[0] };
+      const id = `${i} ${[...bag].sort().join()}`,
+        old = known.get(id);
+      if (old) return old;
+      const s = segs[i],
+        own = best(s.k, bag),
+        run = s.n / SPEED[s.k][own];
+      let out: Step = { secs: 1e9, to: END, hold: own };
+      if (s.next === END) out = { secs: run, to: END, hold: own };
+      else
+        for (const hold of bag) {
+          const swap = s.stall && !bag.includes(s.stall);
+          if (swap && careless && hold !== own) continue;
+          const now = swap ? bag.map((t) => (t === hold ? s.stall! : t)) : bag,
+            hand = swap ? s.stall! : hold,
+            to = s.fork && s.fork.tool === hand ? s.fork.to : s.next,
+            /* with the wrong thing in the hand behind the edge one stumbles */
+            wrong = best(segs[to].k, now) === hand ? 0 : 0.35,
+            secs = run + wrong + from(to, now).secs;
+          if (secs < out.secs - 1e-9) out = { secs, to, hold };
+        }
+      known.set(id, out);
+      return out;
+    };
+  return from;
+};
+/** Like hands below, for a track with stalls. */
+const handsAtStalls = (segs: Seg[], h: Hands) => {
+  const plan = planStalls(segs, h.careless);
+  let n = 0,
+    planned = -1,
+    due = -1,
+    want: Tool | null = null;
+  return (r: Runner, now: number): Tool | null => {
+    if (r.done >= 0) return null;
+    const s = segs[r.seg];
+    if (planned !== r.seg) {
+      planned = r.seg;
+      n++;
+      /* the stall put something into the hand that is wrong here */
+      const own = best(s.k, r.bag);
+      if (!want && SPEED[s.k][own] > SPEED[s.k][r.tool] * 1.05 && r.left && now - r.left.now < 3) {
+        want = own;
+        due = now + 12;
+      }
+    }
+    const late = h.late[n % h.late.length];
+    if (want && now >= due) {
+      const t = want;
+      want = null;
+      if (t !== r.tool && r.bag.includes(t)) return t;
+    }
+    if (s.next === END || want) return null;
+    const q = plan(r.seg, r.bag),
+      k = segs[q.to].k,
+      left = ((s.n - r.at) / speedOf(segs, r)) * HZ,
+      held = r.next ?? r.tool,
+      swap = s.stall && !r.bag.includes(s.stall),
+      /* it matters what is in the hand at the edge, not only behind it */
+      must = swap || q.to !== s.next || s.fork?.tool === held;
+    if (q.hold === held || (swap && h.careless)) return null;
+    if (!must && SPEED[k][q.hold] <= SPEED[k][held] * 1.05) return null;
+    if (left <= Math.max(1, -late * HZ) + 1) {
+      due = now + Math.max(0, left + (must ? Math.min(late * HZ, -3) : late * HZ));
+      want = q.hold;
+      if (now >= due) {
+        want = null;
+        return q.hold;
+      }
+    }
+    return null;
+  };
+};
 /** Decides in every step whether to tap, and what. Knows the track, but has its own hands. */
 export const hands = (segs: Seg[], h: Hands) => {
+  if (segs.some((s) => s.stall)) return handsAtStalls(segs, h);
   const { other } = plan(segs, h.bag, h.blind);
   let n = 0,
     /* when the thing for the piece it stands on is due */
@@ -372,7 +473,7 @@ export const hands = (segs: Seg[], h: Hands) => {
 export const firstOf = (segs: Seg[], bag: readonly Tool[]) => best(segs[0].k, bag);
 /** A whole race of one alone. */
 export const runAlone = (segs: Seg[], h: Hands) => {
-  const r = newRunner(firstOf(segs, h.bag)),
+  const r = newRunner(firstOf(segs, h.bag), h.bag),
     brain = hands(segs, h);
   let now = 0;
   while (r.done < 0 && now < 60 * 240) {
@@ -383,8 +484,12 @@ export const runAlone = (segs: Seg[], h: Hands) => {
   }
   return { r, secs: r.done / HZ };
 };
-export const bagsOf = (shelf: readonly Tool[]) => {
+export const bagsOf = (shelf: readonly Tool[], fits = 3) => {
   const out: Tool[][] = [];
+  if (fits < 3) {
+    for (let a = 0; a < shelf.length; a++) for (let b = a + 1; b < shelf.length; b++) out.push([shelf[a], shelf[b]]);
+    return out;
+  }
   for (let a = 0; a < shelf.length; a++)
     for (let b = a + 1; b < shelf.length; b++)
       for (let c = b + 1; c < shelf.length; c++) out.push([shelf[a], shelf[b], shelf[c]]);

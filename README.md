@@ -34,7 +34,7 @@ Small browser games that really play like the misleading mobile game ads.
 | <img src="site/pictures/whole-cakes-only.jpg" width="150" alt=""> | [Whole cakes only](games/whole-cakes-only) | Put plates of mixed cake next to each other, and equal slices find each other. 51 days, and a new counter every morning. In the last fifteen a mouse takes its favourite slice from every plate next to it, and there is cake under the glass |
 | <img src="site/pictures/the-plague-doctor.jpg" width="150" alt=""> | [The plague doctor](games/the-plague-doctor) | Look at the sick, find the page in the book, brew two herbs, and keep the rats out of the houses. Four towns and any number of strange ones |
 | <img src="site/pictures/something-is-wrong.jpg" width="150" alt=""> | [Something is wrong here](games/something-is-wrong) | One thing in the room can't be. No clock: look until you see it. Then three at a time, a whole house that has to agree, and rooms in which perhaps nothing is wrong. 48 rooms, and in the last twelve one sees the same place again some time later: much has changed, and one thing can't have |
-| <img src="site/pictures/fins-or-shoes.jpg" width="150" alt=""> | [Fins or shoes?](games/fins-or-shoes) | A race through rivers, cliffs and ice. Pack three of five things and change at the right moment. 24 tracks and a new one every morning, against others who run the same race every time |
+| <img src="site/pictures/fins-or-shoes.jpg" width="150" alt=""> | [Fins or shoes?](games/fins-or-shoes) | A race through rivers, cliffs and ice. Pack three of five things and change at the right moment. 36 tracks and a new one every morning, against others who run the same race every time. On the last twelve there are stalls where you leave one thing and get another, small bags, and signs that nobody should follow |
 | <img src="site/pictures/under-the-sand.jpg" width="150" alt=""> | [Under the sand](games/under-the-sand) | Run over the sand and dig out saws, trunks and people. Give everybody a job, and find the last one before the storm. 22 places and a new one every morning |
 | <img src="site/pictures/everything-fits.jpg" width="150" alt=""> | [Everything fits in this flat](games/everything-fits) | Drag rooms and furniture into a home until no square is free, and make everybody who moves in happy. Thirty homes in six houses and a new one every morning |
 | <img src="site/pictures/in-the-tall-grass.jpg" width="150" alt=""> | [Something is wrong in the tall grass](games/in-the-tall-grass) | A cute old creature game, and something in it is not right. Walk home at night, step by step, with four small creatures that help, and leave nobody behind. Thirty-six nights, and from the twenty-fifth on somebody small walks in your footsteps |
@@ -297,7 +297,9 @@ Bugs and ideas for later are in the issues.
   are seen again some time later at least four things must have changed, and where nobody says which picture came first, all things but
   the wrong one must agree on one order.
 - **Fins or shoes?:** simulated runners try every bag on every track. Good hands win everywhere, very good ones with more than
-  one bag wherever there is a choice, slow thumbs always get to the end, and a run that was kept runs exactly the same way again.
+  one bag wherever there is a choice, slow thumbs always get to the end, and a run that was kept runs exactly the same way again. On tracks
+  with a swap stall it has to matter what one leaves there, never tapping or tapping everything in turn never wins from chapter 2
+  on, and after a lost race the card names what cost the most time.
 - **Under the sand:** simulated players find everybody in all 22 places and on 30 days before the storm. From the third
   place on nobody can do it alone, and somebody who thinks ahead is quicker than somebody who gives everybody one job. In the
   last twelve the job with the star never gets three stars, and whatever is built first, there is enough for the rest.

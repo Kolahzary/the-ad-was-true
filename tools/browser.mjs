@@ -987,6 +987,92 @@ const moreBars = async (page, check, look) => {
   }
 };
 
+/** Fins or shoes?: somebody who had finished it finds more tracks. The tray stays at the first stall and the pick comes along, a small
+ * bag holds two things, a stall that takes the wrong thing is named after the race, and on a low screen the button covers nothing. */
+const swapStalls = async (page, check, look) => {
+  await page.addInitScript(() => {
+    /* time only goes on when the visit says so */
+    window.requestAnimationFrame = () => 1;
+    const done = Object.fromEntries([..."abcd"].flatMap((c) => [1, 2, 3, 4, 5, 6].map((i) => [c + i, 2])));
+    if (!localStorage.getItem("fins"))
+      localStorage.setItem("fins", JSON.stringify({ done, seen: true, best: {}, today: { day: 0, stars: 0, row: 0 } }));
+  });
+  await page.goto(`${origin}${SITE}fins-or-shoes/index.html`);
+  await page.waitForSelector("#go:visible");
+  const total = await page.locator("#total").textContent();
+  check(total.includes("12 new tracks are waiting!") && total.includes("48 of 108"), "the old save says", total);
+  check((await page.locator("#go").textContent()) === "Play 5-1", "Play doesn't go on with 5-1");
+  await look("new tracks");
+  /* goes on until the stripes at the end of the next piece, or until the card is there */
+  const on = () =>
+      page.evaluate(() => {
+        const from = fins.race.now ? fins.race.me.seg : -1;
+        for (let i = 0; i < 9000 && fins.mode !== "over"; i++) {
+          fins.tick(1 / 60);
+          const { me, segs } = fins.race,
+            s = segs[me.seg];
+          if (fins.mode === "play" && me.seg !== from && s.next >= 0 && s.n - me.at < Math.min(2, s.n * 0.4)) return;
+        }
+      }),
+    tap = (t) => page.tap(`#things [data-t=${t}]`),
+    bag = () => page.evaluate(() => fins.race.me.bag.join());
+  await page.click("#go");
+  await page.click("#off");
+  for (const t of ["tray", "shoes", "tray"]) {
+    await on();
+    await tap(t);
+  }
+  check((await page.locator("#things .stays").getAttribute("data-t")) === "tray", "nothing says what stays there");
+  await look("stall");
+  await on();
+  check((await bag()) === "shoes,umbrella,pick", "after the stall the bag is", await bag());
+  check((await page.locator("#things [data-t=pick]").count()) === 1, "no button for the pick");
+  for (const t of ["shoes", "umbrella", "pick", "shoes"]) {
+    await tap(t);
+    await on();
+  }
+  await page.waitForSelector("#nx:visible");
+  check((await page.evaluate(() => fins.save.done.e1)) === 3, "5-1 isn't won");
+  /* two things in the bag. The shoes stay at the first stall, and that was wrong */
+  await page.evaluate(() => fins.start("e6"));
+  check((await page.locator("#off").textContent()) === "Pack 2 more", "the small bag wants more");
+  for (const t of ["fins", "shoes", "tray"]) await page.click(`#shelf [data-t=${t}]`);
+  check((await page.evaluate(() => fins.bag.join())) === "shoes,tray", "the small bag holds more than two");
+  await page.click("#off");
+  await on();
+  await tap("shoes");
+  for (let i = 0; i < 12 && (await page.evaluate(() => fins.mode)) !== "over"; i++) {
+    await on();
+    if ((await page.evaluate(() => fins.mode)) === "over") break;
+    /* always the right thing for the next piece, and no thought for the stall */
+    const t = await page.evaluate(() => {
+      const { me, segs } = fins.race,
+        best = { road: "shoes", down: "tray", ice: "tray", river: "fins", mud: "fins" }[segs[segs[me.seg].next].k];
+      return segs[me.seg].stall && !me.bag.includes(segs[me.seg].stall) ? "shoes" : best;
+    });
+    if ((await bag()).includes(t)) await tap(t);
+  }
+  const says = await page.locator("#card").textContent();
+  check(says.includes("the better thing to leave at the stall"), "after the wrong swap the card says", says);
+  await look("wrong swap");
+  /* all five things can be seen before one packs, also with the bars of a browser around the page */
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width, height: 560 });
+  const covered = await page.evaluate(() =>
+    fins.tracks
+      .map((t) => t.id)
+      .filter((id) => {
+        fins.start(id);
+        const { top } = document.getElementById("off").getBoundingClientRect();
+        return [...document.querySelectorAll("#shelf button")].some((b) => b.getBoundingClientRect().bottom > top);
+      })
+      .join(" "),
+  );
+  check(!covered, "the button covers things on", covered);
+  await look("low screen");
+  await page.setViewportSize({ width, height });
+};
+
 /** Bucket brigade: a finger that slides to the barrel and stays there loses, and the card says why. */
 const tooLong = async (page, check, look) => {
   await page.goto(`${origin}${SITE}bucket-brigade/index.html`);
@@ -1391,6 +1477,7 @@ for (const size of SIZES) {
   if (games.includes("gears-at-the-gate")) jobs.push({ run: (b) => visit(b, "in the fight", size, false, inTheFight) });
   if (games.includes("freezing-town")) jobs.push({ run: (b) => visit(b, "small fires", size, false, smallFires) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
+  if (games.includes("fins-or-shoes")) jobs.push({ run: (b) => visit(b, "swap stalls", size, false, swapStalls) });
   if (games.includes("bucket-brigade")) {
     jobs.push({ run: (b) => visit(b, "too long", size, false, tooLong) });
     jobs.push({ run: (b) => visit(b, "too early", size, false, tooEarly) });

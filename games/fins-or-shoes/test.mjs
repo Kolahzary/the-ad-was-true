@@ -2,7 +2,8 @@
 const R = await import("./src/rules.ts"),
   { chapters, tracks, WHO } = await import("./src/tracks.ts"),
   { todayOf } = await import("./src/today.ts"),
-  Q = await import("./src/race.ts");
+  Q = await import("./src/race.ts"),
+  { why, lost } = await import("./src/why.ts");
 let bad = 0;
 const ok = (c, ...t) => {
   if (c) return;
@@ -53,7 +54,7 @@ for (const t of R.TOOLS) {
 let races = 0;
 const look = (t, text = t.id) => {
   const segs = R.layOut(t.pieces),
-    bags = t.bag ? [t.bag] : t.shelf.length > 3 ? R.bagsOf(t.shelf) : [t.shelf],
+    bags = t.bag ? [t.bag] : t.shelf.length > 3 ? R.bagsOf(t.shelf, t.fits) : [t.shelf],
     time = (bag, late) => {
       races++;
       const q = R.runAlone(segs, { bag, late });
@@ -99,11 +100,11 @@ const look = (t, text = t.id) => {
   return { segs, bags };
 };
 for (const t of tracks) look(t);
-ok(tracks.length === 24 && chapters.length === 4, "tracks are missing");
+ok(tracks.length === 36 && chapters.length === 6, "tracks are missing");
 /* the bag matters: no three things win everywhere */
 {
   const won = new Map();
-  for (const t of tracks.filter((q) => q.shelf?.length === 5)) {
+  for (const t of tracks.filter((q) => q.shelf?.length === 5 && !q.fits)) {
     const segs = R.layOut(t.pieces),
       l = R.bagsOf(R.TOOLS)
         .map((b) => ({ b: b.join(), s: R.runAlone(segs, { bag: b, late: GOOD }).secs }))
@@ -113,8 +114,8 @@ ok(tracks.length === 24 && chapters.length === 4, "tracks are missing");
   ok(won.size >= 4 && Math.max(...won.values()) < 9, "one bag is right everywhere", [...won].join(" "));
 }
 /* whoever runs against the ghost sees the very same run again, and the others always run alike */
-for (const t of [tracks[3], tracks[9], tracks[14], tracks[23]]) {
-  const bag = t.bag ?? ["shoes", "fins", "umbrella"],
+for (const t of [tracks[3], tracks[9], tracks[14], tracks[23], tracks[24], tracks[26], tracks[29], tracks[35]]) {
+  const bag = t.bag ?? ["shoes", "fins", "umbrella"].slice(0, t.fits),
     race = (old) => {
       const q = Q.newRace(t, bag, old),
         brain = R.hands(q.segs, { bag, late: [0.4, -0.2, 0.1] });
@@ -138,6 +139,107 @@ for (const t of [tracks[3], tracks[9], tracks[14], tracks[23]]) {
 }
 for (const s of [null, "", "x", [], [9], [3, 0, 1], [1, 7, 0], [2, 0, 1, 0, -4], [2, 0, 1, 0, 1.5], { a: 1 }])
   ok(Q.read(s) === null, "reads nonsense", JSON.stringify(s));
+/* a stall: what is in the hand stays there, and what hangs there comes along. Whoever has one already runs past */
+{
+  const segs = R.layOut([
+      { k: "road", n: 20, stall: "pick" },
+      { k: "cliff", n: 8 },
+      { k: "road", n: 10 },
+    ]),
+    run = (bag, first, t) => {
+      const r = R.newRunner(first, bag);
+      for (let now = 0; r.done < 0 && now < 9999; now++) {
+        if (t && !r.seg && r.at > 18 && !r.next) R.tap(segs, r, t);
+        R.step(segs, r, now);
+        if (r.seg === 1) break;
+      }
+      return `${r.bag.join()} ${r.tool} ${r.left?.t ?? "-"}`;
+    },
+    is = (got, want) => ok(got === want, "at the stall:", got, "instead of", want);
+  is(run(["shoes", "tray"], "shoes", "tray"), "shoes,pick pick tray");
+  is(run(["shoes", "tray"], "shoes"), "pick,tray pick shoes");
+  is(run(["shoes", "pick"], "shoes"), "shoes,pick shoes -");
+  is(run(["shoes", "pick"], "shoes", "pick"), "shoes,pick pick -");
+}
+/* the tracks with stalls: one has to think about what to leave there, and before that about what to pack */
+let better = 0;
+const stalls = tracks.filter((t) => t.pieces.some((p) => p.stall));
+for (const t of stalls) {
+  const segs = R.layOut(t.pieces),
+    bags = t.bag ? [t.bag] : R.bagsOf(t.shelf, t.fits),
+    first = Math.min(...t.rivals.map((r) => R.runAlone(segs, r).secs)),
+    secs = (bag, careless, late = GREAT) => R.runAlone(segs, { bag, late, careless }).secs,
+    rows = bags.map((b) => ({ b, s: secs(b) })).sort((a, b) => a.s - b.s),
+    { b, s } = rows[0];
+  ok(secs(b, true) > s + 1, t.id, "it doesn't matter what one leaves at the stall", secs(b, true), s);
+  ok(secs(b, true, GOOD) > first, t.id, "is won without a thought at the stall");
+  /* who packs as if there were no stall */
+  const plain = R.layOut(t.pieces.map((p) => (p.k ? { k: p.k, n: p.n } : p))),
+    [q] = bags.map((b) => ({ b, s: R.runAlone(plain, { bag: b, late: GREAT }).secs })).sort((x, y) => x.s - y.s);
+  if (secs(q.b) > s + 1) better++;
+}
+ok(stalls.length === 9 && better >= 4, "the stalls don't change what one packs", stalls.length, better);
+/* the lazy ways: never a tap, and everything in turn. After the first chapter neither may win, with any bag */
+for (const t of tracks.slice(6))
+  for (const bag of t.bag ? [t.bag] : R.bagsOf(t.shelf, t.fits))
+    for (const every of [0, 12, 30, 60]) {
+      const q = Q.newRace(t, bag);
+      for (let i = 0; q.me.done < 0 && i < 9000; i++) {
+        if (every && i % every === 0) Q.take(q, q.me.bag[(i / every) % q.me.bag.length]);
+        Q.forward(q);
+      }
+      ok(
+        Q.place(q) > 1,
+        t.id,
+        "is won by",
+        every ? `tapping all in turn, every ${every}` : "doing nothing",
+        bag.join(),
+      );
+    }
+/* after a race that is lost the card says what cost the most */
+{
+  const race = (id, bag, late, careless) => {
+      const t = tracks.find((q) => q.id === id),
+        q = Q.newRace(t, bag),
+        brain = R.hands(q.segs, { bag, late, careless });
+      for (let i = 0; q.me.done < 0 && i < 9000; i++) {
+        const w = brain(q.me, q.now);
+        if (w) Q.take(q, w);
+        Q.forward(q);
+      }
+      return q;
+    },
+    says = (q, w) => ok(w.test(why(q)), q.track.id, "says", why(q));
+  says(race("e6", ["shoes", "tray"], GREAT, true), /better thing to leave at the stall/);
+  says(race("e6", ["shoes", "tray"], SLOW), /wrong thing in your hand/);
+  says(race("e2", ["fins", "pick", "umbrella"], GREAT), /Another bag/);
+  says(race("b3", ["shoes", "umbrella", "tray"], GREAT), /Another bag/);
+  /* into the mud above the second chimney of 6-4, umbrella still in the hand */
+  const q = Q.newRace(
+      tracks.find((t) => t.id === "f4"),
+      ["shoes", "pick", "umbrella"],
+    ),
+    brain = R.hands(q.segs, { bag: q.bag, late: GREAT }),
+    second = q.segs.filter((s) => s.fork)[1].i;
+  for (let i = 0; q.me.done < 0 && i < 9000; i++) {
+    const w = brain(q.me, q.now);
+    if (w && q.me.seg !== second) Q.take(q, w);
+    Q.forward(q);
+  }
+  says(q, /way of the sign was the slower one/);
+  /* whoever does all right lost nothing worth a word */
+  for (const t of tracks) {
+    const bags = t.bag ? [t.bag] : R.bagsOf(t.shelf, t.fits),
+      from = R.planStalls(R.layOut(t.pieces)),
+      bag = bags.sort((a, b) => from(0, a).secs - from(0, b).secs)[0];
+    ok(
+      lost(race(t.id, bag, GREAT))[0].secs < 1,
+      t.id,
+      "blames somebody who did all right",
+      why(race(t.id, bag, GREAT)),
+    );
+  }
+}
 /* the lesson on the first track stops time until the right thing is tapped: whatever somebody has in the hand, and whenever they changed, that tap must help */
 {
   const t = tracks[0];

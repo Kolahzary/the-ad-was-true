@@ -21,6 +21,7 @@ import { END, HZ, SPEED, UP, onStripes, progress, type Kind, type Piece, type To
 import { air, enter, good, play, wake } from "./sound";
 import { todayOf } from "./today";
 import { chapters, tracks, way } from "./tracks";
+import { why } from "./why";
 import { dipOf, scene, spotOf, type Air, type Eye } from "./view";
 
 /* ---------- state ---------- */
@@ -60,7 +61,7 @@ const ME = 14,
   FACES: Record<string, number> = { Otto: 21, Wilma: 3, Quentin: 16, Pim: 7, Greta: 23, "The Count": 27 };
 const airOf = (): Air => {
   const i = isToday() ? dateNow() % 4 : chapters.findIndex((c) => c.levels.includes(track));
-  return (["village", "mountain", "canyon", "storm"] as const)[Math.max(0, i)];
+  return (["village", "mountain", "canyon", "storm", "fair", "coast"] as const)[Math.max(0, i)];
 };
 const secs = (n: number) => `${(n / HZ).toFixed(1)} s`;
 
@@ -106,13 +107,15 @@ interface Next {
   k: Kind;
   tool?: Tool;
   other?: Kind;
+  /** A stall at the end of it. */
+  stall?: Tool;
 }
 const ahead = (): Next[] => {
   const out: Next[] = [];
   let i = race.me.seg;
   while (i !== END && out.length < 4) {
     const s = race.segs[i];
-    out.push({ k: s.k });
+    out.push({ k: s.k, stall: s.stall });
     if (s.fork && s.next !== END) {
       const a = race.segs[s.fork.to];
       out.push({ k: race.segs[s.next].k, tool: s.fork.tool, other: a.k });
@@ -155,6 +158,13 @@ const top = () => {
     g.restore();
     if (i < l.length - 1) curve(g, "M-3 -5L3 0L-3 5", x + 29, y, null, 3, "#fff");
   });
+  l.forEach((n, i) => {
+    if (!n.stall || i === l.length - 1) return;
+    g.save();
+    g.translate(x0 + 52 + i * 56, y + 26);
+    A.booth(g, n.stall);
+    g.restore();
+  });
   /* how far everybody is */
   const a = 66,
     b = (flat ? W : innerWidth) - 66,
@@ -177,7 +187,7 @@ const top = () => {
 
 /* ---------- the things under the finger ---------- */
 const buttons = () => {
-  $("things").innerHTML = bag
+  $("things").innerHTML = race.me.bag
     .map((t, i) => `<button data-t="${t}" aria-label="${NAME[t]}, key ${i + 1}"><canvas></canvas></button>`)
     .join("");
   for (const b of $("things").querySelectorAll("button"))
@@ -189,7 +199,14 @@ const hold = () => {
   for (const b of $("things").querySelectorAll("button")) {
     b.classList.toggle("on", b.dataset.t === now);
     b.setAttribute("aria-pressed", `${b.dataset.t === now}`);
+    /* a stall is next: this one will stay there */
+    b.classList.toggle("stays", b.dataset.t === now && atStall());
   }
+};
+/** A stall stands at the end of this piece, with something that isn't in the bag. */
+const atStall = () => {
+  const { stall } = race.segs[race.me.seg];
+  return !!stall && race.me.done < 0 && !race.me.bag.includes(stall);
 };
 const float = (w: string, c = "#fff") => floats.push({ t: 0, w, c, x: W * 0.3 + 20, y: H * 0.62 - 96 });
 const use = (t: Tool) => {
@@ -258,17 +275,20 @@ const start = (id: string) => {
     track.bag ??
     (track.shelf!.length <= 3
       ? [...track.shelf!]
-      : old?.length === 3 && old.every((t) => track.shelf!.includes(t))
+      : old?.length === fits() && old.every((t) => track.shelf!.includes(t))
         ? old
         : []);
   packing();
 };
+/** How many things go into the bag. */
+const fits = () => track.bag?.length ?? track.fits ?? 3;
 /** The whole track, and what goes into the bag. */
 const packing = () => {
   mode = "bag";
   only("pack");
   $("tname").textContent = isToday() ? track.name : `${list.label(track.id)} ${track.name}`;
-  $("ttext").textContent = track.text ?? (track.bag ? "" : "Three things fit into the bag.");
+  $("ttext").textContent =
+    track.text ?? (track.bag ? "" : `${fits() === 2 ? "Two" : "Three"} things fit into the bag.`);
   $("who").innerHTML = track.rivals
     .map((r) => `<span><canvas data-w="${FACES[r.name] ?? 1}"></canvas>${r.name}</span>`)
     .join("");
@@ -309,7 +329,17 @@ const packing = () => {
       ),
     );
   }
+  /* things that can't be chosen don't look like buttons */
+  $("shelf").classList.toggle("given", !!track.bag);
   packed();
+  tight();
+};
+/** All things small and in one row if two rows don't fit above the button. */
+const tight = () => {
+  const p = $("pack"),
+    s = $("shelf");
+  s.classList.remove("row");
+  if (p.scrollHeight > p.clientHeight + 1) s.classList.add("row");
 };
 const packed = () => {
   for (const b of $("shelf").querySelectorAll("button")) {
@@ -317,7 +347,7 @@ const packed = () => {
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", `${on}`);
   }
-  const need = track.bag?.length ?? 3,
+  const need = fits(),
     go = $("off") as HTMLButtonElement;
   go.disabled = bag.length !== need;
   go.textContent = go.disabled ? `Pack ${need - bag.length} more` : "Start";
@@ -327,9 +357,9 @@ $("shelf").onclick = (e) => {
   if (!t || track.bag) return;
   wake();
   play("tap");
-  /* a fourth one takes the place of the first */
+  /* one too many takes the place of the first */
   if (bag.includes(t)) bag = bag.filter((q) => q !== t);
-  else bag = [...bag, t].slice(-3);
+  else bag = [...bag, t].slice(-fits());
   packed();
 };
 /** All pieces in a row, as wide as they are long; at a sign both ways, one above the other. */
@@ -338,13 +368,14 @@ const map = () => {
     w = Math.min(innerWidth - 24, 536),
     chip = (n: number) => clamp(n * 0.95 + 8, 26, 54);
   type Chip = { w: number; p: Piece };
-  const rows: Chip[][] = [[]];
+  const BOOTH = 34,
+    rows: Chip[][] = [[]];
   let x = 0;
   for (const p of track.pieces) {
     const long =
       "tool" in p
         ? 34 + Math.max(...[p.main, p.other].map((l) => l.reduce((a, q) => a + chip(q.n) + 3, 0)))
-        : chip(p.n) + 5;
+        : chip(p.n) + 5 + (p.stall ? BOOTH : 0);
     if (x + long > w - 4) {
       rows.push([]);
       x = 0;
@@ -376,8 +407,16 @@ const map = () => {
           q.stroke();
         };
       for (const c of r) {
-        if (!("tool" in c.p)) one(c.p.k, u, c.w - 5, mid);
-        else {
+        if (!("tool" in c.p)) {
+          const { stall } = c.p;
+          one(c.p.k, u, c.w - 5 - (stall ? BOOTH : 0), mid);
+          if (stall) {
+            q.save();
+            q.translate(u + c.w - 5 - BOOTH / 2 + 2, mid);
+            A.booth(q, stall);
+            q.restore();
+          }
+        } else {
           const up = UP.includes(c.p.tool);
           box(q, u, mid - 38, c.w - 4, 76, 12);
           q.fillStyle = "rgba(255,255,255,.35)";
@@ -424,11 +463,15 @@ const list = levelList(
   (id) => start(id),
   { word: "Track" },
 );
+/** So many there were before the stalls came. */
+const OLD = 24;
 const menu = () => {
   mode = "menu";
   only("menu");
   list.paint(isToday() ? null : track.id);
   tellUpdated(save, $("chapters"));
+  if (save.done.d6 && !save.done.e1)
+    $("total").insertAdjacentHTML("afterbegin", `${tracks.length - OLD} new tracks are waiting!<br>`);
   const t = save.today,
     d = dateNow();
   $("today").querySelector("b")!.textContent =
@@ -481,7 +524,7 @@ const finish = () => {
       )
       .join(
         "",
-      )}</ol><p>${race.me.good} good ${race.me.good === 1 ? "change" : "changes"}.${old ? (mine < old ? ` ${secs(old - mine)} faster than your best.` : ` Your best: ${secs(old)}.`) : ""}</p>${next && got > 1 && !isToday() ? `<button class="go" id="nx">Next track</button>` : `<button class="go" id="ag">Again</button>`}<div class="two">${next && got > 1 && !isToday() ? `<button id="ag">Again</button>` : ""}${ask ? `<button id="ob">Other bag</button>` : ""}<button id="lv">Tracks</button></div>`,
+      )}</ol><p>${race.me.good} good ${race.me.good === 1 ? "change" : "changes"}.${old ? (mine < old ? ` ${secs(old - mine)} faster than your best.` : ` Your best: ${secs(old)}.`) : ""}${n > 1 ? ` ${why(race)}` : next || isToday() ? "" : " That was the last track. Tomorrow morning there is a new one."}</p>${next && got > 1 && !isToday() ? `<button class="go" id="nx">Next track</button>` : `<button class="go" id="ag">Again</button>`}<div class="two">${next && got > 1 && !isToday() ? `<button id="ag">Again</button>` : ""}${ask ? `<button id="ob">Other bag</button>` : ""}<button id="lv">Tracks</button></div>`,
     "res",
   );
   for (const c of $("card").querySelectorAll("canvas"))
@@ -497,7 +540,7 @@ const pause = () => {
   before = mode;
   mode = "pause";
   card(
-    `<h2>${track.name}</h2><p>You run by yourself. Tap the thing you want to use next. On the striped ground, just before the edge, a change costs nothing and gives you a push. Anywhere else you stumble.</p><p>At a sign with a picture: whoever holds that thing goes the other way.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">From the start</button><button id="lv">Tracks</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${track.name}</h2><p>You run by yourself. Tap the thing you want to use next. On the striped ground, just before the edge, a change costs nothing and gives you a push. Anywhere else you stumble.</p><p>At a sign with a picture: whoever holds that thing goes the other way.</p>${race.segs.some((s) => s.stall) ? "<p>At a stall: what is in your hand stays there, and you get what hangs there. If you have one already, you run past.</p>" : ""}<button class="go" id="on">Go on</button><div class="two"><button id="ag">From the start</button><button id="lv">Tracks</button></div><div class="two"><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = off;
@@ -578,13 +621,21 @@ const run = () => {
   const was = race.me.seg,
     e = forward(race);
   if (race.me.seg !== was) {
+    const { left } = race.me;
+    if (left?.seg === was) {
+      buttons();
+      if (mode === "play") {
+        play("swap");
+        float(`${NAME[race.me.tool]} for ${NAME[left.t].toLowerCase()}!`, "#fff");
+      }
+    }
     enter(race.segs[race.me.seg].k, race.me.tool);
     hold();
     slapped();
   }
   if (e === "good" && mode === "play") {
     good(race.me.row);
-    float(race.me.row > 1 ? `Now! x${race.me.row}` : "Now!", C.gold);
+    if (race.me.left?.seg !== was) float(race.me.row > 1 ? `Now! x${race.me.row}` : "Now!", C.gold);
     bits.burst(W * 0.3, H * 0.62 - 20, 14, [C.gold, "#fff", "#ff8a3c"], 170, 260, 5, 0.55, 1);
   }
   if (e === "end") {
@@ -644,6 +695,7 @@ const draw = (dt: number) => {
     air: mode === "ad" ? "village" : airOf(),
     hot,
     tool: race.me.next ?? race.me.tool,
+    left: race.me.left,
   });
   bits.draw(g, dt);
   for (const f of floats) {
@@ -739,7 +791,8 @@ addEventListener("keydown", (e) => {
   }
   if (mode !== "play" && mode !== "ready") return;
   const el = (e.target as HTMLElement).closest?.("#things button") as HTMLElement | null;
-  if (bag["123".indexOf(e.key)] && e.key) use(bag["123".indexOf(e.key)]);
+  const things = race.me.bag;
+  if (things["123".indexOf(e.key)] && e.key) use(things["123".indexOf(e.key)]);
   else if (el && (e.key === "Enter" || e.key === " ")) {
     e.preventDefault();
     use(el.dataset.t as Tool);
@@ -759,7 +812,10 @@ $("watch").onclick = () => {
 };
 addEventListener("resize", () => {
   size();
-  if (mode === "bag") map();
+  if (mode === "bag") {
+    map();
+    tight();
+  }
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pause();

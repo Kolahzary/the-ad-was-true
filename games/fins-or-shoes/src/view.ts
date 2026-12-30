@@ -4,7 +4,7 @@ import { C, box, curve, done, line, mix, oval, poly, rod, spot, type G } from ".
 import type { Mood } from "./people.ts";
 import { END, SPEED, STRIPES, UP, type Runner, type Seg, type Tool } from "./rules.ts";
 
-export type Air = "village" | "mountain" | "canyon" | "storm";
+export type Air = "village" | "mountain" | "canyon" | "storm" | "fair" | "coast";
 /** What the eye sees of a runner. */
 export interface Eye {
   who: number;
@@ -44,6 +44,8 @@ const SKY: Record<Air, [string, string, string, string, string]> = {
   village: ["#8fd6ff", "#e6f8ff", "#a8dba0", "#8ccb84", "#fff"],
   mountain: ["#7db8ea", "#e4f2ff", "#c4d4ec", "#a6bbdc", "#fff"],
   canyon: ["#ffc27a", "#fff0cf", "#e6a272", "#cf7f5c", "#fff3df"],
+  fair: ["#ffb3a1", "#fff1c9", "#c9a5cf", "#a985ba", "#fff6ea"],
+  coast: ["#5cc9d6", "#eafbe6", "#8fc7b4", "#5fa99b", "#fff"],
   storm: ["#5d6fae", "#d9b8d8", "#8d86b8", "#6f6aa0", "#cfc6e6"],
 };
 export interface Camera {
@@ -60,6 +62,8 @@ export interface Scene {
   hot: number;
   /** What the player holds. */
   tool: Tool;
+  /** What the player left at the last stall, and at the end of which piece. */
+  left?: { t: Tool; seg: number };
 }
 export const back = (g: G, W: number, H: number, s: { air: Air; cam: Camera; time: number }) => {
   const [a, b, c, d, cloud] = SKY[s.air],
@@ -155,9 +159,19 @@ export const scene = (g: G, W: number, H: number, M: number, s: Scene) => {
   for (const q of other) A.ground(g, q, p);
   /* the stripes, and the signs */
   const under = Math.min(STRIPES, 99);
+  for (const q of seen) if (q.next !== END) A.stripes(g, q, Math.min(under, q.n * 0.6), { ...p }, s.hot === q.i);
   for (const q of seen)
-    if (q.next !== END && q.k !== "gap" && q.k !== "lift")
-      A.stripes(g, q, Math.min(under, q.n * 0.6), { ...p }, s.hot === q.i);
+    if (q.stall) {
+      const here = s.left?.seg === q.i;
+      A.stall(
+        g,
+        p.X(q.x1 - Math.min(STRIPES, q.n * 0.6) * 0.5),
+        p.Y(q.y1) - A.BAND,
+        here ? s.left!.t : q.stall,
+        s.hot === q.i,
+        s.time,
+      );
+    }
   for (const q of seen)
     if (q.fork) {
       const x = p.X(q.x1 - Math.min(STRIPES, q.n * 0.6) * 0.5),

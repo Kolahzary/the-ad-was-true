@@ -5,7 +5,7 @@
     <title>Fins or shoes?</title>
     <meta
       name="description"
-      content="Fins or shoes? really plays like the fake mobile ads in which a runner changes shoes in the middle of the race. Pack three of five things, tap the right one on the stripes just before the edge, and overtake the others. 24 tracks over rivers, cliffs and ice, your own best run as a ghost, and a new track every morning. It opens with a parody ad that takes the fins on the road."
+      content="Fins or shoes? really plays like the fake mobile ads in which a runner changes shoes in the middle of the race. Pack three of five things, tap the right one on the stripes just before the edge, and overtake the others. 36 tracks over rivers, cliffs and ice, with stalls where you swap one thing for another, your own best run as a ghost, and a new track every morning. It opens with a parody ad that takes the fins on the road."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -212,6 +212,24 @@
         background: var(--gold);
         box-shadow: inset 0 -7px var(--goldd);
       }
+      #things button {
+        position: relative;
+      }
+      #things button.stays::after {
+        content: "stays here";
+        position: absolute;
+        top: -7px;
+        left: 50%;
+        translate: -50% 0;
+        padding: 0 8px;
+        border-radius: 9px;
+        background: #e5484d;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 800;
+        line-height: 20px;
+        white-space: nowrap;
+      }
       #things canvas,
       #pack canvas,
       #card canvas {
@@ -315,6 +333,40 @@
       #shelf b {
         font-size: 15px;
         line-height: 1.1;
+      }
+      #shelf.given button {
+        background: rgba(255, 255, 255, 0.16);
+        box-shadow: none;
+        color: #fff;
+        cursor: default;
+      }
+      /* a low screen: all of them in one row, so that the button covers none */
+      #shelf.row {
+        flex-wrap: nowrap;
+        gap: 5px;
+      }
+      #shelf.row button {
+        flex: 1 1 0;
+        width: auto;
+        padding: 5px 0 9px;
+        border-radius: 13px;
+      }
+      #shelf.row b {
+        font-size: 13px;
+      }
+      #shelf.row canvas {
+        zoom: 0.62;
+      }
+      @media (max-width: 345px) {
+        #shelf.row button {
+          border-radius: 10px;
+        }
+        #shelf.row b {
+          font-size: 12px;
+        }
+        #shelf.row canvas {
+          zoom: 0.52;
+        }
       }
       #pack .go {
         color: var(--ink);

@@ -49,6 +49,7 @@ export interface Race {
   segs: Seg[];
   bag: Tool[];
   first: Tool;
+  /** What the runner has with it now is in me.bag: a stall may have changed it. */
   me: Runner;
   others: Runner[];
   ghost: Runner | null;
@@ -67,9 +68,9 @@ export const newRace = (track: Track, bag: Tool[], old: Kept | null = null): Rac
     segs,
     bag,
     first,
-    me: newRunner(first),
-    others: track.rivals.map((r) => newRunner(firstOf(segs, r.bag))),
-    ghost: old && newRunner(old.first),
+    me: newRunner(first, bag),
+    others: track.rivals.map((r) => newRunner(firstOf(segs, r.bag), r.bag)),
+    ghost: old && newRunner(old.first, old.bag),
     now: 0,
     taps: [],
     slapped: -1,
@@ -94,7 +95,7 @@ const slap = (q: Race) => {
   });
 };
 export const take = (q: Race, t: Tool): Tapped => {
-  if (!q.bag.includes(t)) return "";
+  if (!q.me.bag.includes(t)) return "";
   const was = q.me.tool,
     r = tap(q.segs, q.me, t);
   if (r === "same" || !r) return r;
@@ -131,5 +132,5 @@ export const place = (q: Race) => {
   return 1 + q.others.filter((o) => a(o) > a(q.me)).length;
 };
 /** What would be fastest where the runner is now, out of the bag. */
-export const right = (q: Race) => best(q.segs[q.me.seg].k, q.bag);
+export const right = (q: Race) => best(q.segs[q.me.seg].k, q.me.bag);
 export { HZ, SPEED };
