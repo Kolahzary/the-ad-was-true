@@ -1,4 +1,5 @@
 // Shared by every build: where pages go, and the files they would otherwise fetch from the internet.
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
@@ -23,6 +24,21 @@ export const tiles = () =>
       /<a class="game" href="([^"/]+)\/index\.html"\s+data-kind="([a-z]+)"[\s\S]*?<h2>([^<]+)<\/h2>\s*<p>([^<]+)<\/p>/g,
     ),
   ].map(([, game, kind, title, text]) => ({ game, kind, title, text: text.trim().replace(/\s+/g, " ") }));
+
+/** What every preview picture shows, as a short word: the tile's name, sentence and picture. The start page's has the first nine pictures. */
+export const madeFrom = () => {
+  const all = tiles(),
+    short = (...parts) => {
+      const h = createHash("sha256");
+      for (const p of parts) h.update(p).update("\0");
+      return h.digest("hex").slice(0, 12);
+    },
+    picture = (t) => readFileSync(join(ROOT, "site/pictures", `${t.game}.jpg`));
+  return Object.fromEntries([
+    ["start", short(...all.slice(0, 9).map(picture))],
+    ...all.map((t) => [t.game, short(t.title, t.text, picture(t))]),
+  ]);
+};
 
 /** What WhatsApp, Slack and others show under a link. They only take whole addresses; the pages themselves never load these. */
 const SITE = "https://kolahzary.github.io/the-ad-was-true/";

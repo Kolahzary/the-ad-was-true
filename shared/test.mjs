@@ -148,7 +148,8 @@ for (const g of GAMES) {
 
 /* ---------- the picture under a shared link ---------- */
 {
-  const { tiles } = await import("../tools/lib.mjs"),
+  const { madeFrom, tiles } = await import("../tools/lib.mjs"),
+    made = JSON.parse(readFileSync(join(ROOT, "tools/previews-made.json"), "utf8")),
     size = (f) => {
       /* width and height are in the frame header of a JPEG */
       const b = readFileSync(join(ROOT, f));
@@ -160,6 +161,8 @@ for (const g of GAMES) {
     /* WhatsApp leaves out pictures over 300 KB */
     ok(w === 1200 && h === 630 && bytes < 300000, name, "has a preview of", w, h, bytes);
   }
+  for (const [name, is] of Object.entries(madeFrom()))
+    ok(made[name] === is, name, "has a preview with older words or an older picture: node tools/previews.mjs");
   ok(
     tiles().length === GAMES.length && tiles().every((t) => t.title && t.text),
     "a tile without a title or text",

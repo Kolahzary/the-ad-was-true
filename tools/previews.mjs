@@ -1,11 +1,12 @@
 // The pictures that WhatsApp, Slack and others show under a link: site/previews/<game>.jpg and start.jpg, 1200x630.
 // Made from the tiles on the start page. Run it after adding a game or changing a tile, and commit the result:
 //   pnpm build && node tools/previews.mjs
-import { mkdirSync } from "node:fs";
+// previews-made.json says what they were made from, so shared/test.mjs notices when a tile has changed since.
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
-import { DIST, ROOT, tiles } from "./lib.mjs";
+import { DIST, ROOT, madeFrom, tiles } from "./lib.mjs";
 
 const out = join(ROOT, "site/previews"),
   all = tiles(),
@@ -52,4 +53,5 @@ await make(
     .join("")}</main>`,
 );
 await browser.close();
+writeFileSync(join(import.meta.dirname, "previews-made.json"), `${JSON.stringify(madeFrom(), null, 2)}\n`);
 console.log(`${all.length + 1} previews`);
