@@ -65,7 +65,8 @@ export const put = (name, html) => {
   console.log(name || "start page", Math.round(page.length / 1024) + " KB");
 };
 
-/** Builds a game: src/main and all it needs go as one script into its src/page.html. `licences` is for a page that shows some. */
+/** Builds a game: src/main and all it needs go as one script into its src/page.html, and the styles that most games share
+    (shared/page.css) go where a page has SHARED in its own. `licences` is for a page that shows some. */
 export const game = async (name, licences = "") => {
   const dir = join(ROOT, "games", name),
     /* every game brings its own esbuild */
@@ -82,6 +83,7 @@ export const game = async (name, licences = "") => {
     legalComments: "none",
   });
   const page = readFileSync(join(dir, "src/page.html"), "utf8")
+    .replace("/*SHARED*/", () => readFileSync(join(ROOT, "shared/page.css"), "utf8"))
     .replace("/*LICENCES*/", () => esc(licences))
     .replace("/*SCRIPT*/", () => out.outputFiles[0].text.replaceAll("</script", "<\\/script"));
   put(name, page);
