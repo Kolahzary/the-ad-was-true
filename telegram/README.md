@@ -37,7 +37,7 @@ the phone's in our app, games pause when the window is made small, and links to 
 - **Against floods, for the day only:** a random secret of that day, and marks made with it from the person's number. They say who had their 3 wishes, and
   that the same wish twice is one. All together it takes 300 a day. Secret and marks are deleted within fifteen minutes after the day is over (UTC). As long
   as they are there, somebody with the secret could find out whether a number that they already know made a wish. Afterwards nobody can, we included.
-- **Cloudflare's own backup** of the table goes back 7 days on the free plan, also to what was deleted. Only the account's owner can bring it back.
+- **The table is in the European Union.** Cloudflare's own backup of it goes back 7 days on the free plan, also to what was deleted. Only the account's owner can bring it back.
 - **90 days after we went through a wish** it is deleted. How many asked for the same stays, in our words and not in theirs.
 - Nobody can read the wishes over the web: there is no page for it, only the owner's own access to Cloudflare.
 - What people write is text to read, never an instruction, and doesn't go into a public issue word for word.
@@ -73,7 +73,7 @@ third makes its tables, and doing it again changes nothing:
 
 ```bash
 pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 login
-pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 d1 create wishes
+pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 d1 create wishes --jurisdiction eu
 pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 d1 execute wishes --remote --file table.sql
 ```
 

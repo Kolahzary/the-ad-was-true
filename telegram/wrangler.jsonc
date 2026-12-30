@@ -11,9 +11,9 @@
     "BOT": "theadwastruebot",
     "HERE": "https://the-ad-was-true-bot.sasuke.workers.dev/",
   },
-  // what people wish for. The id comes from `wrangler d1 create wishes`, it is not a secret. Until it stands here, `deploy` fails
+  // what people wish for. Kept in the European Union. The id comes from `wrangler d1 create`, it is not a secret
   "d1_databases": [
-    { "binding": "WISHES", "database_name": "wishes", "database_id": "00000000-0000-0000-0000-000000000000" },
+    { "binding": "WISHES", "database_name": "wishes", "database_id": "ef2b5e9d-ee79-4b25-b2dd-7b7feadf468d" },
   ],
   // the bot looks after its own menu and connection
   "triggers": { "crons": ["*/15 * * * *"] },

@@ -251,7 +251,7 @@ const seenLike = ({ name, seen }: Known, env: Env) => {
 /* ---------- wishes ---------- */
 /* Whoever wishes for something has read one of these first. */
 const KEPT =
-    "We who make these games read the wishes. We keep the day and your wish, not your name, your number or this chat. Against floods there is also a mark for you, for a day.",
+    "We who make these games read the wishes. We keep the day and your wish, not your name, your number or this chat. Against floods there is also a mark for you: deleted after the day, and gone from backups a week later.",
   KEPT_SHORT = "We read it and keep the day and your words, not your name.",
   /* the answer to this one is a wish: Telegram sends the question along with it */
   ASK = "Which game would you like?",
