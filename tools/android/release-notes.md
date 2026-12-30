@@ -2,27 +2,32 @@ Small games that really play like the misleading mobile game ads, all in one And
 Number tower, Hold the path, Save the dog, Save the king, Freezing town, King on the wall, Dig to the fish, Escape the zombies, Keep them warm,
 The last train, Spell your way out, The bus that grows, One week at the court, Slide the glass, The winter clearing, The little hotel, Whole cakes only, The plague doctor, Something is wrong here, Fins or shoes?, Under the sand, Everything fits in this flat, Something is wrong in the tall grass, The mending shop, Three tools, one house, The sushi belt, Drive the digger, The secret of the old house, Bring the sheep home, Evolution run, Small fish, big sea, The barber who listens, The gears at the gate, Bucket brigade and From nobody to boss. Plus Picnic Panic, which is not from an ad: we made it up.
 
-**New in 1.15:** a new game, The barber who listens. Sixteen customers tell you half of what they want, and hair doesn't grow back.
+**New in 1.16:** three new games.
 
-Save the dog: in levels with a kennel he now has to get home. Sitting safe until the time is up is not enough any more, so
-the red boxes around him are gone there. And a small arch hardly wins the early levels now. If you had done one of the 26 levels
-that changed, it says "Updated". Your stars stay.
+- The gears at the gate: one crank, a handful of gears, and a horde on its way. Fifteen levels.
+- Bucket brigade: one squad with hoses, small flames in the hundreds, and three places to be at once. Fifteen evenings.
+- From nobody to boss: one day on a hill, every step costs an hour, and there is a chair at the top. Fifteen days.
 
-More to play:
+New levels in ten games:
 
-- Picnic Panic: seven more tables, each with a trail of its own.
-- The mending shop: twelve more things, some with an arrow that says which way a wheel has to turn.
-- Something is wrong here: twelve more rooms that you see twice, some time apart. One thing can't have happened.
+- Pull the pin freezes over: fifteen levels with ice.
+- Save the king: fifteen levels in which nothing moves until you do.
+- King on the wall: fifteen levels with signposts and jumping beans.
+- Spell your way out: fifteen more scenes, and he has an answer to every word.
+- The sushi belt, Whole cakes only, and Three tools, one house: fifteen more in each.
+- Drive the digger, The bus that grows, and The barber who listens: twelve more in each.
 
 Also better:
 
-- Pull the pin: the light bulb no longer calls a good pull wrong, and restart blinks when he can't get there any more.
-- Under the sand: in Two valleys the wood is enough for both ladders.
+- A level that changed since you did it says "Updated", now in nearly all games. Your stars stay.
+- Army and gates: after level 10 one has to look at the bridge again. A finger that never moves mostly loses.
+- King on the wall: archers and forks are worth their money.
+- Save the dog: a small shape right around him no longer wins three late levels.
+- Everything fits in this flat: a face on every room shows who lives there.
+- Dig to the fish: a quick finger gets the tunnel it drew.
+- Settings: a progress code can now keep the best of both, and "Play in Telegram" takes your progress there.
 
-**New in 1.14:** "Send us this try" in Save the dog and in the newest levels of Pull the pin, with a box for "This felt like
-cheating", and twelve more places in Under the sand.
-
-Versions 1.7 to 1.14 get the new games by themselves. If you have 1.7, install this version over it once: then the progress
+Versions 1.7 to 1.15 get the new games by themselves. If you have 1.7, install this version over it once: then the progress
 code in Settings works, and the text follows your phone's text size.
 
 **Works offline.** Everything is inside the app. No ads, no tracking. It goes online for one thing: when there is a new
