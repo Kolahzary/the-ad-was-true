@@ -214,6 +214,12 @@ const night = (m: Map, s: State, went: number) => {
   }
   /* a gate that shuts pushes nobody: whoever stands in it keeps it open for himself */
 };
+/** Is there a tall one that Skree's song has reached, or nobody it could reach? */
+export const heard = (m: Map, s: State) => {
+  const song = who(m, s, "skree"),
+    tall = m.n.strange.flatMap((q, i) => (q.kind === "shade" ? [i] : []));
+  return song < 0 || !tall.length || tall.some((i) => s.mind[i] === song);
+};
 /** The state after a move, or null if that can't be done. */
 export const after = (m: Map, s0: State, v: Move): State | null => {
   if (s0.end) return null;

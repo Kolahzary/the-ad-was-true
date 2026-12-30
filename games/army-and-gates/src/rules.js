@@ -248,7 +248,8 @@ const newRun = (lv, perks = {}, ad, tries = 0, br = null) => {
     hot: 0,
     late: 0,
   };
-  if (br) Object.assign(G, { br, n: br.n, w: br.w || 0, bossDone: true, side: 0, sq: 1, lean: 0, walked: [] });
+  if (br)
+    Object.assign(G, { br, n: br.n, w: br.w || 0, bossDone: true, side: 0, sq: 1, lean: 0, red: null, walked: [] });
   G.kind = save.kind || (G.w > 3 ? 4 : 3);
   shape();
   fx("reset");
@@ -295,6 +296,8 @@ const apply = (g) => {
   if (g.op == "-") to = n - g.v;
   if (g.op == "x") to = n * g.v;
   if (g.op == "/") to = Math.ceil(n / g.v);
+  /* what a gate took that one could have run past */
+  if (G.br && g.shoot && g.v < 0 && G.L.pairs[G.walked.length]) G.red = { red: -g.v, took: Math.min(n, -g.v) };
   fx("gate", g, to - n);
   if (to >= n) setN(to);
   else lose(n - to, "gate");
@@ -339,8 +342,9 @@ const spawnCrowd = (h, y) => {
 };
 /* between the railing and the edge there is just room for the squad, so it closes up. Nobody shoots or walks through a railing */
 const RAIL = 1.3 / 1.62,
-  /* how things stand after a part of the bridge, and which side it was: 0 left, 1 right */
-  mark = () => ({ n: G.n, w: G.w, ...(G.on && { side: G.on > 0 ? 1 : 0 }) }),
+  /* how things stand after a part of the bridge, and which side it was: 0 left, 1 right (where two things want the fire: 0 both, 1 only the
+     gate). red: a gate one walked into while it still said minus so many, and took: how many it got */
+  mark = () => ({ n: G.n, w: G.w, ...(G.on && { side: G.on > 0 ? 1 : 0 }), ...G.red }),
   /* where two things want the fire at once: as long as the crowd or crate stands, is the squad in front of it? If not, the
      gate alone is what was chosen */
   leans = (dt) => {
@@ -360,6 +364,7 @@ const RAIL = 1.3 / 1.62,
     if (G.d > G.L.ends[G.walked.length]) {
       G.walked.push(mark());
       G.on = G.lean = 0;
+      G.red = null;
     }
     G.sq += clamp((G.side ? RAIL : 1) - G.sq, -2 * dt, 2 * dt);
     if (!G.side) return;

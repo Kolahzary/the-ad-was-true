@@ -2,8 +2,9 @@
 import { parts, walk } from "./src/bridges.js";
 import * as rules from "./src/rules.js";
 
-/** way: 0 left or 1 right for every part (both at once: 0 the other thing first, 1 only the gate). */
-export const cross = (b, way, { shaky = 0.4, slow = 0.1, seed = 1, blind } = {}) => {
+/** way: 0 left or 1 right for every part (both at once: 0 the other thing first, 1 only the gate). into: the part whose gate one walks into,
+    red or not. */
+export const cross = (b, way, { shaky = 0.4, slow = 0.1, seed = 1, blind, into } = {}) => {
   let q = seed * 7919 + 1,
     next = 0;
   const rnd = () => (q = (q * 48271) % 2147483647) / 2147483647,
@@ -26,7 +27,7 @@ export const cross = (b, way, { shaky = 0.4, slow = 0.1, seed = 1, blind } = {})
         const gate = near.find((e) => e.shoot),
           crate = near.find((e) => e.k === "crate");
         x = way[i] ? -1.8 : (mid ?? crate?.x ?? -1.8);
-        if (gate && gate.y < 4) x = gate.v > 0 ? -1.8 : 1.8;
+        if (gate && gate.y < 4) x = gate.v > 0 || into === i ? -1.8 : 1.8;
       } else if (p?.sides.length > 1) x = way[i] ? 1.8 : -1.8;
       else if (saw) x = Math.sin((G.t + saw.y / 6.5) * saw.sp + saw.ph) > 0 ? -1.9 : 1.9;
       G.tx = x + (rnd() - 0.5) * 2 * shaky;

@@ -103,6 +103,33 @@ const W = R.W,
 }
 
 {
+  /* the grey gate counts the herd as one, and stays up until its last sheep is through: "somebody quick can slip in with them" */
+  const f = plain({
+      black: W + 6,
+      gates: [
+        { x: 4, y: 3, d: 1, kind: "f" },
+        { x: 4, y: 7, d: 1, kind: "g" },
+      ],
+      clover: [[W * 5 + 4, 0]],
+    }),
+    s = after(f, 1);
+  is(after(f, 1, 0).home, true, "the black sheep slips through with the herd");
+  is(s.open[0], 0, "the grey gate is still shut before that");
+  /* alone it goes first, and then the gate is down for the others */
+  const t = after(
+    {
+      ...f,
+      sheep: W * 5 + 4,
+      clover: [
+        [W * 5 + 1, 0],
+        [W * 5 + 4, 9],
+      ],
+    },
+    0,
+  );
+  is(t.open[0], 2, "behind the black sheep alone it falls");
+}
+{
   /* two gates on one rope, one above and one below the herd */
   const f = plain({
       sheep: W * 5 + 4,

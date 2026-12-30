@@ -184,7 +184,7 @@ const hint = () => {
       [
         "Grab the BLUE ones. They move you FORWARD in time.",
         "Too far now! ORANGE ones take you BACK.",
-        "Look at the arrow over your head: blue or orange?",
+        "Look at the arrow behind you: blue or orange?",
         "You've got it. One more!",
       ][run.next] ?? ""
     );
@@ -543,6 +543,8 @@ Object.assign(window, {
     startAd,
     levels,
     stats: world.stats,
+    shown: world.shown,
+    /** Draws once without moving on. */ look: (dt = 0) => world.draw(run, dt, mood(), facing()),
     /** Plays on for so many seconds at once. */ step: (secs: number, dt = 1 / 60) => {
       for (let i = 0; i < secs * 60; i++) {
         tick(dt);

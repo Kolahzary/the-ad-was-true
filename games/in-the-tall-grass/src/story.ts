@@ -3,9 +3,9 @@ import type { Helper } from "./rules.ts";
 
 export const NAME: Record<Helper, string> = { lumi: "Lumi", dob: "Dob", skree: "Skree", wim: "Wim" };
 export const CAN: Record<Helper, string> = {
-  lumi: "Lumi shines when you put it down. Nobody from out there walks in the light.",
+  lumi: "Lumi shines when you put it down. Nobody walks in the light, but whoever stands right beside you still reaches you.",
   dob: "Dob is heavy. It holds a stone down, and it is in everybody's way.",
-  skree: "Skree sings when you put it down. The tall ones go to it and listen.",
+  skree: "Skree sings when you put it down. The tall ones who can see it go to it and listen.",
   wim: "Put Wim into the water, and you can walk over it.",
 };
 export interface Chapter {
@@ -72,7 +72,7 @@ export const chapters: Chapter[] = [
     nights: [
       {
         name: "Skree sings",
-        before: "You found SKREE! When it sings, the tall ones come and listen. They only listen.",
+        before: "You found SKREE! When it sings, the tall ones who can see it come and listen. They only listen.",
         after: "Skree hums in its sleep. From outside, somebody hums the second voice.",
       },
       {
@@ -202,7 +202,7 @@ export const chapters: Chapter[] = [
     nights: [
       {
         name: "A song for the stone",
-        before: "The tall one goes to where Skree sings. So it matters where Skree sings.",
+        before: "The tall one goes to where Skree sings, if it can see the place. So it matters where.",
         after: "The tall one is back in bed. Its feet stick out at the end. They always did.",
       },
       {

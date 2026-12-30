@@ -7,6 +7,8 @@ import {
   allHome,
   begin,
   gateOpen,
+  heard,
+  lit,
   mapOf,
   solve,
   type Helper,
@@ -215,9 +217,14 @@ const act = (v: Move) => {
       say(`${NAME[m.n.with[i]]} is gone. Something walked over it.`);
     }
   });
+  /* it sings, and nobody comes: not the song counts, but whether they can see who sings */
+  const deaf = v.do === "put" && m.n.with[v.who] === "skree" && !s.end && !heard(m, s);
   /* who comes back has taken the first word */
   if (haunt && level.chapter > 5 && past.length === 1) {
     say(level.before);
+    spoke = past.length;
+  } else if (deaf) {
+    say("Skree sings, but no tall one can see it here. They come only when they see it.");
     spoke = past.length;
   } else if (v.do === "put" && level.chapter < 4 && !past.some((q) => q.help[v.who] !== -1)) {
     say(CAN[m.n.with[v.who]]);
@@ -265,7 +272,7 @@ const caught = () => {
   const i = s.foes.indexOf(s.you),
     kind = m.n.strange[i]?.kind ?? "shade";
   card(
-    `<h2>It has you</h2><p>${WHY[kind]}</p><button class="go" id="bk">One step back</button><div class="two"><button id="ag">The whole night again</button><button id="lv">Nights</button></div>`,
+    `<h2>It has you</h2><p>${WHY[kind]}${lit(m, s, s.you) ? " The light doesn't help against somebody right beside you." : ""}</p><button class="go" id="bk">One step back</button><div class="two"><button id="ag">The whole night again</button><button id="lv">Nights</button></div>`,
     true,
   );
   $("bk").onclick = undo;
@@ -366,9 +373,9 @@ const card = (html: string, low = false) => {
 };
 /** The rules of a night in few words, for the pause card. */
 const SHORT: Record<Helper, string> = {
-    lumi: "Nobody walks in its light.",
+    lumi: "Nobody walks in its light. Whoever stands right beside you still reaches you.",
     dob: "Heavy, and in everybody's way.",
-    skree: "The tall ones go to it and listen.",
+    skree: "The tall ones go to it when they can see it, and listen.",
     wim: "Carries you over water.",
   },
   KIND: Record<string, string> = {

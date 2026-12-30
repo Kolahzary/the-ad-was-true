@@ -1,6 +1,6 @@
 // The bridges with a railing on screen: the list, the map of a bridge, the sign before a railing and the card at the end.
 import { $, keep, saved } from "../../../shared/kit";
-import { costly, parts } from "./bridges.js";
+import { cost, parts } from "./bridges.js";
 import { BRIDGES, CHAPTERS } from "./levels.js";
 import { close, gunIcon, modal, play, star } from "./main.js";
 import { G, mark, newRun, save } from "./rules.js";
@@ -48,7 +48,8 @@ const map = (b, trail = [], bad = null) =>
     .map((p, i) => {
       const at = trail[i],
         lane = (k) => (p.pair ? chip(p.pair[k]) : row(p.sides[k])),
-        on = (k) => (at && (at.side === k || (p.pair && at.side === 0)) ? " on" : ""),
+        /* where two things want the fire, side 1 is only the gate, and the gate stands on the left */
+        on = (k) => (at && (p.pair ? !k || at.side === 0 : at.side === k) ? " on" : ""),
         body =
           p.sides.length > 1
             ? `<span class="a${on(0)}">${lane(0)}</span><span class="b${on(1)}">${lane(1)}</span>`
@@ -105,7 +106,8 @@ const crossed = () => {
     stars = G.over === "win" ? b.need.filter((k) => n >= k).length : 0,
     was = won.done[b.id] ?? 0,
     trail = G.walked.length < b.way.length ? [...G.walked, mark()] : G.walked,
-    bad = costly(b, G.walked, mark()),
+    most = cost(b, G.walked, mark()),
+    bad = most ? most.part : null,
     pair = bad !== null && parts(b)[bad].pair,
     fell = !n && trail.length - 1 !== bad;
   if (!stars) between.lost();
@@ -115,11 +117,13 @@ const crossed = () => {
   }
   const why =
       bad !== null
-        ? pair
-          ? trail[bad].side
-            ? "At the marked place it was worth doing both, the gate last."
-            : "At the marked place the gate alone would have brought you more."
-          : `The marked side cost you the most${fell ? ", though you only felt it later" : ""}.`
+        ? most.red
+          ? `The gate was still at \u2212${most.red}, and you walked into it. Walk past it: then it takes nobody.`
+          : pair
+            ? trail[bad].side
+              ? "At the marked place it was worth doing both, the gate last."
+              : "At the marked place the gate alone would have brought you more."
+            : `The marked side cost you the most${fell ? ", though you only felt it later" : ""}.`
         : stars === 3
           ? "Nobody could have chosen better."
           : "You chose every side well. The rest is shooting: stand right in front of it, and early.",

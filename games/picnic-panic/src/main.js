@@ -30,6 +30,7 @@ import {
   setFx,
   setTable,
   soda,
+  onBug,
   squash,
   starsFor,
   startWave,
@@ -328,8 +329,12 @@ cv.addEventListener("pointerdown", (e) => {
     ui.pick = null;
   }
   if (i >= 0 && G.tw[i]) {
-    const t = G.tw[i];
+    const t = G.tw[i],
+      /* the bug before the bottle. The bottle can still be dragged */
+      bug = onBug(x, y, PLATES[i][0], PLATES[i][1] - 5);
+    if (bug) squash(x, y);
     ui.drag = {
+      bug,
       type: t.type,
       lv: t.lv,
       from: i,
@@ -375,7 +380,7 @@ addEventListener("pointerup", (e) => {
   if (ui.modal || G.over) return;
   if (d.from != null) {
     if (!G.tw[d.from]) return;
-    if (!d.moved) upgrade(d.from);
+    if (!d.moved) d.bug || upgrade(d.from);
     else if (d.y > 638) sell(d.from);
     else if (k >= 0) moveTo(d.from, k);
   } else if (!d.moved) ui.pick = ui.pick == d.type ? null : d.type;
@@ -485,6 +490,8 @@ window.goBack = () => {
   return !!ui.modal;
 };
 window.picnic = {
+  /** Where on the screen a place of the table is. */
+  at: (x, y) => [x * S + OX, y * S + OY],
   TUNE,
   get G() {
     return G;

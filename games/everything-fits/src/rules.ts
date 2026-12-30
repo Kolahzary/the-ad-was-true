@@ -117,6 +117,8 @@ const some = (on: Int8Array, a: number, f: (c: number) => boolean) => {
   for (let c = 0; c < on.length; c++) if (on[c] === a && f(c)) return true;
   return false;
 };
+/** Too loud for whoever wants it quiet: the row of squares beside the street. A wall further in is quiet, also where the house has a step. */
+export const isLoud = (f: Flat, c: number) => c % f.w === 0;
 /** Is this wish true? Only asked when the piece lies there. */
 export const granted = (f: Flat, on: Int8Array, w: Wish): boolean => {
   if (w.is === "near") return touches(f, on, w.a, w.b);
@@ -130,7 +132,7 @@ export const granted = (f: Flat, on: Int8Array, w: Wish): boolean => {
   if (w.is === "window") return sides.length > 0;
   if (w.is === "sun") return sides.includes(2);
   if (w.is === "street") return sides.includes(3);
-  return !some(on, w.a, (c) => c % f.w === 0 || beside(f, c, 3) < 0);
+  return !some(on, w.a, (c) => isLoud(f, c));
 };
 /** Do the stairs join these two? */
 const climbs = (f: Flat, on: Int8Array, a: number, b: number) =>

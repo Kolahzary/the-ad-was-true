@@ -266,7 +266,7 @@ export const STREETS: { title: string; blurb: string; homes: Told[] }[] = [
       },
       {
         name: "The deaf old dog",
-        before: "He sleeps through everything. Only music wakes him.",
+        before: "He sleeps through everything. Only smoke and wet paws wake him.",
         after: "He has asked for the piano piece again. With his tail.",
       },
       {

@@ -1,6 +1,6 @@
 // The twelve bridges with a railing: can they be won, does thinking pay, and is the endless road still the same?
 import { createHash } from "node:crypto";
-import { FIRE, best, costly, parts, ways } from "./src/bridges.js";
+import { FIRE, best, cost, costly, parts, ways } from "./src/bridges.js";
 import { BRIDGES, CHAPTERS } from "./src/levels.js";
 import { makeLevel } from "./src/rules.js";
 import { BLIND, LAZY, cross, lazily } from "./walker.mjs";
@@ -82,6 +82,15 @@ for (const b of BRIDGES.filter((q) => !ONLY || ONLY.includes(q.id))) {
     console.log(
       `     ${b.id.padEnd(8)} best ${way.join("")} ${steady.map((r) => r.n)} late ${late.map((r) => r.n)} need ${b.need} | all ways ${share(one).toFixed(2)} ${share(two).toFixed(2)} ${share(three).toFixed(2)} | at most ${most} tries | swinging ${lucky.length}/24 | ${steady[0].t.toFixed(0)} s`,
     );
+}
+/* whoever shoots the crowd away and then walks into the gate while it is still red hears that, and not that every side was right */
+if (!ONLY) {
+  const b = BRIDGES.find((q) => q.id === "both"),
+    [way] = best(parts(b), { n: b.n, w: 0 }),
+    r = cross(b, way, { into: 4 }),
+    most = cost(b, r.walked, r.end);
+  check(most?.part === 4 && most.red > 20, `walking into the red gate of ${b.name}: the card would say`, most, r);
+  check(cost(b, ...((r) => [r.walked, r.end])(cross(b, way))) === null, `the best way over ${b.name} gets a reproach`);
 }
 check(FIRE.length === 3, "a gun without a number");
 console.log("bridges with a railing:", failed ? "FAILED" : `all ${BRIDGES.length} can be won, and only by choosing`);

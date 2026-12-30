@@ -134,6 +134,9 @@ export const nextDoor = (p: Plan, r: number) => (p.w < 2 ? -1 : r % p.w === p.w 
 const lose = (s: State, room: number, why: Why) => {
   s.lost ??= { room, why };
 };
+/** The dog has noticed something and wants to go, but next door it burns, or there is no next door. */
+export const trapped = (p: Plan, s: State) =>
+  s.dog >= 0 && !s.awake && (s.smoke[s.dog] || s.water[s.dog] > 0 || s.fire[s.dog] > 0);
 /** Everything that happens at once when water meets fire, a cable or somebody asleep. */
 const react = (p: Plan, s: State, out: Event[], loud = -1) => {
   for (let again = true; again;) {

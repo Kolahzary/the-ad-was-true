@@ -1,6 +1,6 @@
 // The house from the side: what stands still is drawn once, fire, water, smoke and everybody who moves on top of it.
 import { C, box, curve, done, line, mix, oval, poly, rod, spot, words, type G } from "./brush.ts";
-import { future, type Event, type Plan, type State, type Why } from "./rules.ts";
+import { future, trapped, type Event, type Plan, type State, type Why } from "./rules.ts";
 import * as T from "./things.ts";
 
 export const H = 100,
@@ -568,7 +568,7 @@ export const house = (g: G, q: Shown, v: View, dpr: number) => {
     g.save();
     g.translate(mix(x, X, e), mix(y, Y, e));
     g.scale((X > x && run ? -1 : 1) * small, small);
-    T.dog(g, run ? "run" : b.awake ? "sit" : "sleep", time);
+    T.dog(g, run ? "run" : b.awake || trapped(p, b) ? "sit" : "sleep", time);
     g.restore();
     if (b.bone >= 0 && !run) {
       g.save();

@@ -9,7 +9,6 @@ import {
   box,
   coinSprite,
   copy,
-  cueSprites,
   egg,
   forgetWords,
   gate,
@@ -24,6 +23,8 @@ import {
   rod,
   shadow,
   sideSprite,
+  signs,
+  throughSprite,
   snowball,
   type Hero,
 } from "./models";
@@ -103,7 +104,7 @@ export const init = (cv: HTMLCanvasElement) => {
     scene.add(h.g);
   }
   me = heroes[0];
-  cues = cueSprites();
+  cues = signs();
   sides = [-1, 1].map(sideSprite);
   for (const c of [...cues, ...sides]) scene.add(c);
   glow = new T.Mesh(
@@ -513,7 +514,7 @@ export const load = (course: Course, w: World) => {
     }
     s.items.forEach((t, j) => {
       const th: Thing = { t, k, j, o: new T.Group(), gone: false };
-      if (t.kind === "time") th.o.add(coinSprite(t.d > 0));
+      if (t.kind === "time") th.o.add(coinSprite(t.d > 0), throughSprite(t.d > 0));
       else if (t.kind === "heart") th.o.add(heartSprite());
       else if (t.kind === "slide") th.o.add(gate(2.7));
       else if (t.kind === "gates" || t.kind === "flip") {
@@ -656,7 +657,9 @@ const moveThings = (run: Run, dt: number) => {
     o.position.z = -t.z;
     if (t.kind === "time" || t.kind === "heart") {
       o.position.x = t.x;
-      o.children[0].position.y = 0.95 + Math.sin(clock * 5 + t.z) * 0.1;
+      for (const c of o.children) c.position.y = 0.95 + Math.sin(clock * 5 + t.z) * 0.1;
+      /* what lies in the own lane shines through the runner */
+      if (t.kind === "time") o.children[1].visible = h.k === run.next && far > 0 && Math.abs(t.x - run.x) < 1.2;
       o.scale.setScalar(clamp(1 + far / 2, 0.001, 1));
     } else if (t.kind === "slide") {
       o.position.x = slideX(t, h.gone ? t.z : Math.min(run.z, t.z));
@@ -903,7 +906,7 @@ const moveMe = (run: Run, dt: number, mood: Mood) => {
   });
   cues.forEach((c, i) => {
     c.visible = show && !over && i - 1 === want && g.visible;
-    c.position.set(run.x, 3.4 + g.position.y + (want ? Math.sin(clock * 9) * 0.12 * want : 0), -run.z);
+    c.position.set(run.x, 0.06, -run.z + 1.75 - (want ? Math.sin(clock * 9) * 0.12 * want : 0));
   });
   glow.visible = show;
   glow.material.color.set(over ? "#3ddc5a" : want > 0 ? BLUE : want < 0 ? ORANGE : "#3ddc5a");
@@ -967,6 +970,32 @@ export const draw = (run: Run, dt: number, mood: Mood, facing: boolean) => {
   ren.render(scene, cam);
 };
 let lastHz = 0;
+/** How much of a coin can be seen in the last picture, from 0 to 1: the picture with it and without it are compared. */
+export const shown = (item: Item) => {
+  const o = things.find((h) => h.t === item)!.o,
+    gl = ren.getContext(),
+    W = gl.drawingBufferWidth,
+    H = gl.drawingBufferHeight,
+    at = o.children[0].getWorldPosition(new T.Vector3()),
+    r = ((0.5 / at.distanceTo(cam.position)) * H) / 2 / Math.tan((cam.fov * Math.PI) / 360),
+    p = at.project(cam),
+    side = Math.ceil(r * 2.4),
+    left = Math.round(((p.x + 1) * W - side) / 2),
+    low = Math.round(((p.y + 1) * H - side) / 2),
+    shot = (visible: boolean) => {
+      const l = new Uint8Array(side * side * 4);
+      o.visible = visible;
+      ren.render(scene, cam);
+      gl.readPixels(left, low, side, side, gl.RGBA, gl.UNSIGNED_BYTE, l);
+      return l;
+    },
+    a = shot(false),
+    b = shot(true);
+  let n = 0;
+  for (let i = 0; i < a.length; i += 4)
+    if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 45) n++;
+  return Math.min(1, n / (Math.PI * r * r));
+};
 export const stats = () => ({ calls: ren.info.render.calls, triangles: ren.info.render.triangles });
 /** Paint the gates again, now in our own font. */
 export const words = forgetWords;

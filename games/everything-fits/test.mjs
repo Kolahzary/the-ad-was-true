@@ -2,7 +2,21 @@
 import { faceAt, isRoom } from "./src/art.ts";
 import { homes } from "./src/homes.ts";
 import { houses } from "./src/plans.ts";
-import { WALK, above, beside, cellsOf, cover, deep, granted, isUp, lost, solve, solved, turned } from "./src/rules.ts";
+import {
+  WALK,
+  above,
+  beside,
+  cellsOf,
+  cover,
+  deep,
+  granted,
+  isLoud,
+  isUp,
+  lost,
+  solve,
+  solved,
+  turned,
+} from "./src/rules.ts";
 import { doorsOf, wayTo } from "./src/scene.ts";
 import { seeds } from "./src/seeds.ts";
 import { todayOf } from "./src/today.ts";
@@ -45,6 +59,22 @@ const ok = (yes, ...what) => {
       ok(WALK.includes(f.pieces[on[f.door >> 2]].kind), f.id, "the door opens into a cupboard");
     }
   };
+
+/* "right beside the street" is the first row of squares and nothing else. A house with a step has walls on the left that are quiet, and a game
+   that spoke of walls led nowhere there */
+{
+  let steps = 0;
+  for (const f of homes)
+    for (const w of f.wishes.filter((q) => q.is === "quiet")) {
+      ok(!/wall/.test(sayWish(f, w)), f.id, "speaks of walls", sayWish(f, w));
+      for (const k of f.keys) {
+        const mine = [...cover(f, k).entries()].filter(([, i]) => i === w.a).map(([c]) => c);
+        ok(!mine.some((c) => isLoud(f, c)), f.id, "a loud square in the way that is right");
+        steps += mine.some((c) => !open(f, beside(f, c, 3)));
+      }
+    }
+  ok(steps, "no home left with a quiet wall on the left: this test tests nothing");
+}
 
 /* turning four times changes nothing */
 for (const f of homes)

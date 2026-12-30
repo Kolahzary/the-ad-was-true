@@ -65,7 +65,7 @@ export const sayWish = (f: Flat, w: Wish): string => {
         ? "I want a window to the sun, at the bottom."
         : `${thing} belongs at a window to the sun, at the bottom.`;
     case "quiet":
-      return "The street is loud. No wall of mine on the left, please.";
+      return "The street is loud. Nothing of mine in the row of squares right beside it, please.";
     case "street":
       return "I want a window to the street, on the left.";
     case "near":

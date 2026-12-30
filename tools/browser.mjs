@@ -1354,6 +1354,48 @@ const railings = async (page, check, look) => {
     "the start page says",
     await page.locator("#army").textContent(),
   );
+  /* two things at once: the map marks where one stood, and a gate one walked into while it was red is named */
+  const both = async (step) => {
+    await page.evaluate(() => {
+      const done = Object.fromEntries("behind order asmany crate feed minus".split(" ").map((id) => [id, 3]));
+      localStorage.bridges = JSON.stringify({ done });
+      localStorage.army = '{"lv":6,"perks":{},"best":5,"tries":1}';
+    });
+    await page.goto(`${origin}${SITE}army-and-gates/index.html`);
+    await page.click("#bridges");
+    await page.click('[data-b="6"]');
+    await page.click("#walk");
+    await page.evaluate((step) => {
+      const { G } = army;
+      for (let i = 0; i < 60 * 90 && !G.over; i++) {
+        const part = G.walked.length,
+          foes = G.en.some((e) => !e.dead && e.y < 26 && e.y > -1),
+          crate = G.ents.some((e) => e.k === "crate" && !e.used && e.y > 0);
+        /* the best way over it, or always at the gate. In the end over to the gate while it is still red */
+        G.tx = part === 3 ? 1.8 : part % 2 || part === 2 || step === "gate" || !(foes || crate) ? -1.8 : 1.8;
+        army.step(1 / 60);
+      }
+    }, step);
+    await page.waitForSelector("#again:visible");
+    await look(`both ${step}`);
+    return page.evaluate(() => ({
+      says: document.getElementById("modal").textContent,
+      /* from the start to the door: which of the two is marked */
+      on: [...document.querySelectorAll("#modal .map li")]
+        .reverse()
+        .map((li) => [...li.querySelectorAll(".on")].map((e) => e.className[0]).join("")),
+      cost: [...document.querySelectorAll("#modal .map li")].reverse().findIndex((li) => li.matches(".cost")),
+    }));
+  };
+  const gate = await both("gate");
+  check(gate.on[0] === "a", "only the gate on the left, and the map marks", JSON.stringify(gate));
+  const red = await both("both");
+  check(red.on[0] === "ab" && red.on[4] === "ab", "both one after the other, and the map marks", JSON.stringify(red));
+  check(
+    /The gate was still at \u2212\d+/.test(red.says) && red.cost === 4,
+    "after the red gate the card says",
+    JSON.stringify(red),
+  );
 };
 const moreBars = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -2947,6 +2989,164 @@ const told = (game) => async (page, check) => {
   check(new Set(w.rows().map((r) => `${r.game}/${r.level}`)).size === 1, "arrives as", kinds().join());
 };
 
+/** Evolution run: whoever stays in a lane sees the coins that lie in it, for long enough to get out of the way. */
+const ownLane = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    /* a quarter of the dots is enough to count with, and a lot faster without a graphics card */
+    Object.defineProperty(window, "devicePixelRatio", { value: 1 });
+    localStorage.setItem("evorun", JSON.stringify({ seen: true }));
+  });
+  await page.goto(`${origin}${SITE}evolution-run/index.html`);
+  await page.waitForFunction(() => window.evo?.mode === "menu");
+  const hidden = [];
+  let coins = 0;
+  for (const level of [18, 26]) {
+    const seen = await page.evaluate((level) => {
+      evo.play(level);
+      evo.still();
+      /* until the camera is behind him */
+      evo.look(1);
+      const { run } = evo,
+        found = [];
+      run.course.stretches.slice(0, 5).forEach((s, k) => {
+        /* the first two coins of a part that lie in the middle lane, with nothing but road before them */
+        for (const t of s.items.filter((q) => q.kind === "time" && Math.abs(q.x) < 0.6).slice(0, 2)) {
+          const from = k ? run.course.stretches[k - 1].z : 0;
+          let secs = 0,
+            all = 0;
+          for (const far of [12, 9, 6, 3]) {
+            if (t.z - far <= from + 5) continue;
+            all += 3 / run.course.speed;
+            Object.assign(run, { x: 0, z: t.z - far, next: k, item: s.items.findIndex((q) => q.z > t.z - far) });
+            evo.look();
+            if (evo.shown(t) >= 0.5) secs += 3 / run.course.speed;
+          }
+          if (all) found.push([k, Math.round(t.z), +secs.toFixed(2), +all.toFixed(2)]);
+        }
+      });
+      return found;
+    }, level);
+    coins += seen.length;
+    hidden.push(...seen.filter((q) => q[2] < q[3]).map((q) => `${level + 1}: ${q.join(" ")}`));
+    await look(`level ${level + 1}`);
+  }
+  check(
+    coins > 12 && !hidden.length,
+    `${hidden.length} of ${coins} coins straight ahead can't be seen all the time (part, place, seconds seen, seconds in all):`,
+    hidden.join(", "),
+  );
+};
+
+/** Picnic Panic: a tap on a bug over a bottle is for the bug, a tap on the bottle alone makes it better, and it can always be dragged. */
+const bugFirst = async (page, check, look) => {
+  await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+  await page.goto(`${origin}${SITE}picnic-panic/index.html`);
+  await page.waitForFunction(() => window.picnic);
+  if (await page.locator("#pGo").isVisible()) await page.click("#pGo");
+  const begin = (gap) =>
+      page.evaluate((gap) => {
+        picnic.newGame();
+        const { G } = picnic;
+        G.coins = 500;
+        picnic.build("ketchup", 3);
+        picnic.startWave();
+        for (let i = 0; i < 400 && !G.bugs.length; i++) picnic.step(0.05);
+        G.coins = 500;
+        G.thumbCd = 0;
+        const [x, y] = picnic.PLATES[3],
+          b = G.bugs[0];
+        G.bugs.splice(1);
+        Object.assign(b, { x: x + gap, y: y - 22, hp: 900, max: 900 });
+        return picnic.at(x + (gap < 60 ? gap : 0), y - (gap < 60 ? 22 : 5));
+      }, gap),
+    now = () =>
+      page.evaluate(() => {
+        const { G } = picnic;
+        return { lv: G.tw.map((t) => t?.lv ?? 0).join(""), coins: G.coins, hit: G.bugs[0].hp < 900 };
+      });
+  await page.touchscreen.tap(...(await begin(14)));
+  await page.evaluate(() => picnic.draw(0));
+  await look("on a bug");
+  let q = await now();
+  check(q.hit && q.coins === 500 && /^0*10*$/.test(q.lv), "a tap on a bug over a bottle:", JSON.stringify(q));
+  await page.touchscreen.tap(...(await begin(200)));
+  q = await now();
+  check(!q.hit && q.coins < 500 && q.lv.includes("2"), "a tap on a bottle alone:", JSON.stringify(q));
+  /* dragged away from under the bug */
+  const from = await begin(14),
+    to = await page.evaluate(() => picnic.at(...picnic.PLATES[picnic.G.tw.indexOf(null)]));
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 4 });
+  await page.mouse.move(...to, { steps: 4 });
+  await page.mouse.up();
+  q = await now();
+  check(
+    q.lv.replaceAll("0", "") === "1" && q.lv[3] === "0",
+    "a bottle dragged away from under a bug:",
+    JSON.stringify(q),
+  );
+};
+
+/** Bring the sheep home: gates tapped while everybody runs open one after the other, and the black sheep can be seen slipping through. */
+const tapAhead = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    localStorage.setItem("sheep", JSON.stringify({ done: { a1: 2 }, seen: true, today: { day: 0, row: 0 } }));
+  });
+  await page.goto(`${origin}${SITE}bring-the-sheep-home/index.html`);
+  await page.waitForSelector("#today:visible");
+  const start = (id) => page.evaluate((id) => (herd.start(id), herd.tick(0.02)), id),
+    tap = async (...gates) => {
+      for (const i of gates) await page.touchscreen.tap(...(await page.evaluate((i) => herd.gate(i), i)));
+      return page.evaluate(() => (herd.tick(0.02), herd.queue.join()));
+    },
+    said = () => page.locator("#say").textContent();
+  await start("b3");
+  check((await tap(2, 3, 4, 6)) === "3,4,6", "three gates tapped during one run, and these wait:", await tap());
+  check((await said()).includes("One after the other"), "a waiting gate says", await said());
+  await look("three wait");
+  check((await tap(4)) === "3,6", "a second tap doesn't take a gate back, these wait:", await tap());
+  await page.click("#back");
+  const now = await page.evaluate(() => [herd.queue.length, herd.s.open.some(Boolean), herd.running]);
+  check(now.join() === "0,false,false", "one step back leaves", now.join());
+  await tap(2, 3, 4);
+  await start("b3");
+  check((await tap()) === "", "starting again leaves gates waiting");
+  await tap(2);
+  await page.keyboard.press("4");
+  check((await tap()) === "3", "the key 4 lets another gate wait:", await tap());
+  await tap(4, 6);
+  const home = await page.evaluate(() => {
+    for (let n = 0; n < 400 && herd.mode === "play"; n++) herd.tick(0.05);
+    return [herd.s.home, herd.s.open.map((q, i) => (q ? i : "")).join("")];
+  });
+  check(home[0], "tapped ahead in the right order, and nobody is home. Open:", home[1]);
+  /* the black sheep and the herd have to get through the same grey gate */
+  await start("f4");
+  check((await said()).includes("slip in with them"), "before field 29 it says", await said());
+  const seen = await page.evaluate(() => {
+    const tap = (i) => {
+      const [clientX, clientY] = herd.gate(i);
+      document.getElementById("cv").dispatchEvent(new MouseEvent("click", { clientX, clientY }));
+    };
+    while (herd.f.gates[herd.best()[0]].kind !== "f") {
+      tap(herd.best()[0]);
+      for (let n = 0; n < 900 && herd.running; n++) herd.tick(0.1);
+    }
+    const last = herd.best()[0];
+    tap(last);
+    /* until the black sheep is in the open gate, or past it */
+    const black = herd.s.beasts.find((b) => b.who === "black"),
+      from = black.at;
+    for (let n = 0; n < 900 && herd.running && black.at === from; n++) herd.tick(0.02);
+    return [herd.s.open[last], herd.f.gates[last].kind];
+  });
+  check(seen.join() === "1,f", "while the black sheep slips through, the grey gate is", seen.join());
+  await look("slips through");
+};
+
 /* ---------- the place of the day, begun before midnight and won after it ---------- */
 /** How each game is won here: with the rules' own words where that is quick, without waiting for the pictures. */
 const DAILY = {
@@ -3156,6 +3356,9 @@ for (const size of SIZES) {
   }
   if (games.includes("one-week-at-the-court"))
     jobs.push({ run: (b) => visit(b, "across the river", size, false, acrossTheRiver) });
+  if (games.includes("evolution-run")) jobs.push({ run: (b) => visit(b, "own lane", size, false, ownLane) });
+  if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
+  if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });

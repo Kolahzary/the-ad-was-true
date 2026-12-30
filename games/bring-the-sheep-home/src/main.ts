@@ -28,8 +28,8 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   time = 0,
   running = false,
   owed = 0,
-  /** A gate that was tapped while everybody was still running. */
-  next = -1,
+  /** Gates that were tapped while everybody was still running, in that order. They open one after the other. */
+  queue: number[] = [],
   helped = false,
   /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
   day = 0,
@@ -111,6 +111,15 @@ const buttons = () => {
   $("back").classList.toggle("on", !!s.caught || (!running && !s.home && stuck()));
 };
 const roped = (i: number) => R.partner(f, i) >= 0;
+/** A gate waits for its turn while everybody runs. A second tap takes it back. */
+const later = (i: number) => {
+  if (queue.includes(i)) queue = queue.filter((k) => k !== i);
+  /* one on a rope that is open now can be tapped again when the other one has had its turn */
+  else if (R.canTap(f, s, i) || (roped(i) && queue.includes(R.partner(f, i)))) queue.push(i);
+  else return;
+  play("tap");
+  say(queue.length ? "One after the other. Tap a waiting gate again to take it back." : "");
+};
 /** Nothing left to open. Two gates on a rope can always be tapped: there it counts whether that still helps anybody. */
 const stuck = () =>
   !f.gates.some((_, i) => !roped(i) && R.canTap(f, s, i)) &&
@@ -124,7 +133,7 @@ const set = (x: Ground) => {
   past = [];
   running = false;
   owed = 0;
-  next = -1;
+  queue = [];
   helped = false;
   hint = null;
   swing = f.gates.map(() => 0);
@@ -146,7 +155,15 @@ const start = (id: string) => {
     c = CHAPTERS.find((x) => x.fields.includes(now));
   $("name").textContent = now.name;
   $("sub").textContent = isToday() ? "The same for everybody" : `Field ${i + 1} of ${fields.length}`;
-  say(c && c.fields[0] === now ? c.first : "Who runs where? Tap somebody to find out.");
+  /* where the black sheep has to slip through a grey gate, or may have to */
+  const slip = id === "f4" || (isToday() && f.black !== undefined && f.gates.some((q) => q.kind === "f"));
+  say(
+    slip
+      ? "The grey gate stays up until the last of the herd is through. Somebody quick can slip in with them."
+      : c && c.fields[0] === now
+        ? c.first
+        : "Who runs where? Tap somebody to find out.",
+  );
   size();
   buttons();
   between.played(isToday() ? now.name : `Field ${i + 1}, ${now.name}`, now.id);
@@ -166,7 +183,7 @@ const back = () => {
   if (mode !== "play" || !past.length || s.home) return;
   s = past.pop()!;
   running = false;
-  next = -1;
+  queue = [];
   helped = true;
   hint = null;
   face.clear();
@@ -200,7 +217,7 @@ const TOLD: Record<string, string> = {
   ram: "The ram wants to run through the old fence. It is rotten, and he knows.",
   hens: "Three hens. A fox that comes in here doesn't come out so soon.",
   bone: "A bone. For the dog it is as good as a fox, if it is nearer.",
-  f: "The grey gate falls shut behind the first who goes through. The herd counts as one.",
+  f: "The grey gate falls shut behind the first who goes through. The herd counts as one, and somebody quick can slip through among them.",
   p: "Two gates on one rope: when one opens, the other falls shut. As often as you like.",
   w: "An old rotten fence. You can't open it, but the ram can.",
   held: "The dog watches the fox, and the fox behaves.",
@@ -234,7 +251,7 @@ const rested = () => {
   running = false;
   if (mode !== "play") return;
   if (s.caught) {
-    next = -1;
+    queue = [];
     say(
       [
         "Oh. The fox has a sheep, and neither knows what to do now. Take the gate back?",
@@ -242,18 +259,24 @@ const rested = () => {
       ][past.length % 2],
     );
   } else if (s.home) won();
-  else if (stuck())
+  else {
+    /* whoever has tapped ahead gets just that, in that order */
+    while (queue.length) {
+      const i = queue.shift()!;
+      if (R.canTap(f, s, i)) return open(i);
+    }
+    tired();
+  }
+  buttons();
+};
+/** Everybody stands still, and it may be that nothing helps any more. */
+const tired = () => {
+  if (stuck())
     say(
       f.gates.some((_, i) => roped(i))
         ? "Only the rope is left, and it doesn't help anybody any more. Take a few back?"
         : "All gates are open, and nobody runs any more. Take a few back?",
     );
-  else if (next >= 0) {
-    const i = next;
-    next = -1;
-    if (R.canTap(f, s, i)) return open(i);
-  }
-  buttons();
 };
 const won = () => {
   mode = "over";
@@ -449,14 +472,8 @@ cv.addEventListener("click", (e) => {
   const [k, near] = who(e.clientX, e.clientY),
     i = gateBy(e.clientX, e.clientY, k && near < 20 ? near : 0);
   if (i >= 0 && f.gates[i].kind === "w" && !s.open[i]) return say(TOLD.w);
-  if (i >= 0 && R.canTap(f, s, i)) {
-    if (running) {
-      next = i;
-      return;
-    }
-    return open(i);
-  }
-  if (running) return;
+  if (running) return i >= 0 && !s.caught ? later(i) : undefined;
+  if (i >= 0 && R.canTap(f, s, i)) return open(i);
   if (s.caught) return say("Take that gate back first.");
   if (k) {
     say(TOLD[k]);
@@ -489,7 +506,7 @@ addEventListener("keydown", (e) => {
     /* the gates from top to bottom, without the rotten fence */
     const i = f.gates.map((q, k) => [q, k] as const).filter(([q]) => q.kind !== "w")[+e.key - 1]?.[1];
     if (i === undefined) return;
-    if (running) next = i;
+    if (running) later(i);
     else open(i);
   } else return;
   e.preventDefault();
@@ -556,7 +573,7 @@ const tick = (dt: number, seen = true) => {
       swing,
       face,
       can: (i) => mode === "play" && !s.caught && R.canTap(f, s, i),
-      near: next,
+      queue,
       shut,
       running,
       since,
@@ -601,6 +618,9 @@ Object.assign(window, {
     },
     get running() {
       return running;
+    },
+    get queue() {
+      return queue;
     },
     get view() {
       return v;

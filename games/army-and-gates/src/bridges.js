@@ -143,9 +143,10 @@ export const lay = (b, { RW, speed, unit }) => {
   return { rows, rails, ends, pairs, len: y, par: b.need[2], boss: { hp: 1 }, speed };
 };
 
-/** What happened, for the card at the end. walked: { n, w, side } after every part that was crossed; now: the same where it ended.
-    Returns the railing or pair of gates that cost the most, as the number of its part, or null if every side was the right one. */
-export const costly = (b, walked, now) => {
+/** What happened, for the card at the end. walked: { n, w, side, red, took } after every part that was crossed; now: the same where it ended.
+    Returns what cost the most, or null if every side was the right one: the number of its part, and red, if that was a gate one walked into
+    while it was still red. */
+export const cost = (b, walked, now) => {
   const ps = parts(b);
   let at = { n: b.n, w: b.w ?? 0 },
     most = null;
@@ -155,7 +156,13 @@ export const costly = (b, walked, now) => {
       const [mine, other] = [here.side, 1 - here.side].map((k) => best(ps, walk(at, p.sides[k]), i + 1)[1].n);
       if (other > mine * 1.04 && (!most || other - mine > most.lost)) most = { part: i, lost: other - mine };
     }
+    if (here.red) {
+      const [is, was] = [here.n, here.n + here.took].map((n) => best(ps, { n, w: here.w }, i + 1)[1].n);
+      if (was > is * 1.04 && (!most || was - is > most.lost)) most = { part: i, lost: was - is, red: here.red };
+    }
     at = here;
   });
-  return most && most.part;
+  return most;
 };
+/** Only the number of the part. */
+export const costly = (...all) => cost(...all)?.part ?? null;

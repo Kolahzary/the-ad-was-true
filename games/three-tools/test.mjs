@@ -4,7 +4,7 @@ import { mirror, pack, unpack } from "./src/code.ts";
 import { CODES, DAYS } from "./src/codes.ts";
 import { chapters, houses } from "./src/houses.ts";
 import { luck, random } from "./src/make.ts";
-import { act, begin, future, hands, solve, step, use } from "./src/rules.ts";
+import { act, begin, future, hands, solve, step, trapped, use } from "./src/rules.ts";
 import { DAILY } from "./src/street.ts";
 import { todayOf } from "./src/today.ts";
 import { CAN, LOST, would } from "./src/words.ts";
@@ -190,6 +190,28 @@ for (const h of houses)
       s = q;
     }
   }
+/* the old dog who is said to wake up for smoke and wet paws: for the piano he never does, whatever somebody tries */
+{
+  const { plan, before } = houses.find((h) => h.name === "The deaf old dog"),
+    why = { smoke: 0, wet: 0, music: 0 };
+  let stuck = 0;
+  for (let g = 0; g < 1500; g++) {
+    let s = begin(plan);
+    for (let k = 0; k < 14 && !s.lost; k++) {
+      const l = hands(plan, s),
+        x = l[Math.floor(r() * l.length)],
+        q = act(plan, s, x);
+      if (q.awake && !s.awake && !q.lost && x.way !== "bone") {
+        const quiet = act({ ...plan, piano: -1 }, { ...s, piano: -1 }, x);
+        why[!quiet.awake ? "music" : quiet.water[s.dog] ? "wet" : "smoke"]++;
+      }
+      if (trapped(plan, q)) stuck++;
+      s = q;
+    }
+  }
+  ok(!/music/i.test(before) === !why.music, "house 42 says", before, "and he wakes up for", why);
+  ok(stuck > 100, "nobody ever sees him awake with the fire next door", stuck);
+}
 /* the mornings */
 const first = Math.floor(Date.UTC(2026, 11, 28) / 864e5);
 for (let d = first; d < first + 365; d++) look(todayOf(d), `day ${d}`);

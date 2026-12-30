@@ -1,5 +1,5 @@
 // Everything you see in 3D, built from simple shapes. bake() melts a figure into at most three meshes: colour, glow and the ink line.
-import { BLUE, COLORS, GREEN, NAMES, ORANGE, coin, icon, side, tick, type World } from "./art";
+import { BLUE, COLORS, GREEN, NAMES, ORANGE, coin, icon, side, sign, tick, type World } from "./art";
 import type { Age } from "./sim";
 export const T = (window as any).THREE;
 const INK = "#1b2340",
@@ -197,11 +197,36 @@ export const sprite = (key: string, size: number, paint: (g: CanvasRenderingCont
   return s;
 };
 export const coinSprite = (forward: boolean) => sprite("coin" + forward, 1.15, (g) => coin(g, forward, 64, 64, 62));
-export const cueSprites = () => [
-  sprite("cue-1", 0.8, (g) => coin(g, false, 64, 64, 62)),
-  sprite("cue0", 0.8, (g) => tick(g, 64, 64, 62)),
-  sprite("cue1", 0.8, (g) => coin(g, true, 64, 64, 62)),
-];
+/** The same coin once more, only where something stands in front of it. */
+export const throughSprite = (forward: boolean) => {
+  const s = coinSprite(forward),
+    key = "through" + forward;
+  if (!sprites.has(key)) {
+    const m = s.material.clone();
+    m.depthFunc = T.GreaterDepth;
+    m.depthWrite = false;
+    m.opacity = 0.8;
+    sprites.set(key, m);
+  }
+  s.material = sprites.get(key);
+  s.renderOrder = 5;
+  return s;
+};
+/** Lying on the road, long enough to look right from behind. */
+export const signs = () =>
+  [-1, 0, 1].map((way) => {
+    const m = new T.Mesh(
+      new T.PlaneGeometry(1.15, 2),
+      new T.MeshBasicMaterial({
+        map: picture("sign" + way, 128, 128, (g) => sign(g, way, 64, 64, 62)),
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
+    m.rotation.x = -Math.PI / 2;
+    return m;
+  });
 export const heartSprite = () =>
   sprite("heart", 1.2, (g) => {
     g.lineJoin = "round";

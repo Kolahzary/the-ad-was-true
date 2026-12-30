@@ -225,6 +225,40 @@ export const side = (g: CanvasRenderingContext2D, to: number, x: number, y: numb
   g.fill();
   g.restore();
 };
+/** What to look for, painted on the road behind the runner: forward (1), back (-1), or just right (0). Never like a coin. */
+export const sign = (g: CanvasRenderingContext2D, way: number, x: number, y: number, r: number) => {
+  g.save();
+  g.translate(x, y);
+  g.scale(r / 50, (r / 50) * (way < 0 ? -1 : 1));
+  g.lineJoin = g.lineCap = "round";
+  g.beginPath();
+  for (const [px, py] of way
+    ? [
+        [0, -42],
+        [40, 2],
+        [17, 2],
+        [17, 42],
+        [-17, 42],
+        [-17, 2],
+        [-40, 2],
+      ]
+    : [
+        [-40, 6],
+        [-26, -8],
+        [-10, 8],
+        [26, -30],
+        [40, -16],
+        [-10, 36],
+      ])
+    g.lineTo(px, py);
+  g.closePath();
+  g.lineWidth = 13;
+  g.strokeStyle = INK;
+  g.stroke();
+  g.fillStyle = way > 0 ? BLUE : way < 0 ? ORANGE : GREEN;
+  g.fill();
+  g.restore();
+};
 const url = (size: number, f: (g: CanvasRenderingContext2D, r: number) => void) => {
   const c = document.createElement("canvas");
   c.width = c.height = size;

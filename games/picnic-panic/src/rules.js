@@ -536,6 +536,12 @@ const fire = (t) => {
   t.rec = 1;
   t.cd = 1 / s.rate;
 };
+/** Is a bug meant by a tap here, and not the bottle whose middle is at (a, b)? It is under the finger, or nearer to it than the bottle. */
+const onBug = (x, y, a, b) =>
+  G.bugs.some((q) => {
+    const d = hyp(q.x - x, q.y - y);
+    return q.hp > 0 && (d < q.k.r + 6 || (d < 26 + q.k.r * 0.4 && d < hyp(a - x, b - y)));
+  });
 const squash = (x, y) => {
   if (G.thumbCd > 0) return 0;
   G.thumbCd = 0.14;
@@ -713,6 +719,7 @@ export {
   setFx,
   setTable,
   soda,
+  onBug,
   squash,
   starsFor,
   startWave,

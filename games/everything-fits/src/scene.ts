@@ -1,7 +1,7 @@
 // The house on its lawn, the pieces, the people who move in.
 import { COLOR, U, around, badge, faceAt, isRoom, person, piece } from "./art.ts";
 import { C, box, curve, done, line, mix, oval, spot as rnd, type G } from "./brush.ts";
-import { STEP, WALK, beside, cover, deep, type Flat, type Shape, type Spot } from "./rules.ts";
+import { STEP, WALK, beside, cover, deep, isLoud, type Flat, type Shape, type Spot } from "./rules.ts";
 
 export interface Shown {
   /** The middle on the screen, the size, and the angle. */
@@ -140,6 +140,8 @@ export interface Scene {
   /** Seconds since the last piece fitted. */
   party: number;
   bad: number[];
+  /** Shows which squares are too loud for whoever wants it quiet. */
+  loud: boolean;
   time: number;
   doors: Door[];
   walkers: { who: string; way: number[]; wait: number }[];
@@ -414,6 +416,24 @@ export const draw = (g: G, v: View, S: Scene) => {
       }
     }
   f.stairs?.forEach((c, i) => steps(g, ((c % f.w) + 0.5) * U, (Math.floor(c / f.w) + 0.5) * U, i === 1));
+  if (S.loud)
+    for (const [x, y] of all) {
+      if (!isLoud(f, y * f.w + x)) continue;
+      box(g, x * U + 2.5, y * U + 2.5, U - 5, U - 5, 6);
+      g.fillStyle = "rgba(229,72,77,.5)";
+      g.fill();
+      g.strokeStyle = "#e5484d";
+      g.lineWidth = 3;
+      g.stroke();
+      /* noise */
+      for (const r of [6, 12, 18]) {
+        g.beginPath();
+        g.arc(x * U + 11, (y + 0.5) * U, r, -0.8, 0.8);
+        g.lineWidth = 3;
+        g.strokeStyle = "#fff";
+        g.stroke();
+      }
+    }
   if (S.ghost) {
     const p = around(S.ghost, 3, 4);
     g.fillStyle = "rgba(255,201,40,.45)";

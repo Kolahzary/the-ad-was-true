@@ -2,7 +2,7 @@
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { nights } from "./src/nights.ts";
-import { after, allHome, begin, gateOpen, lit, mapOf, moves, sees, solve } from "./src/rules.ts";
+import { after, allHome, begin, gateOpen, heard, lit, mapOf, moves, sees, solve } from "./src/rules.ts";
 import { chapters } from "./src/story.ts";
 
 // node test.mjs   shares the nights out over at most 4 processes, or as many as SHARES says
@@ -53,6 +53,19 @@ const ok = (yes, ...what) => {
   m = tiny(["@,.."], [{ kind: "shade", at: [2, 0] }]);
   s = after(m, begin(m), go(1));
   ok(s.end === "caught", "hidden right under its nose");
+  /* Skree calls whoever can see it, and the box says so when nobody does */
+  m = tiny(["@.,..", "....."], [{ kind: "shade", at: [4, 0] }], ["skree"]);
+  s = after(m, begin(m), { do: "put", who: 0, dir: 1 });
+  ok(s.foes[0] === 4 && !heard(m, s), "it comes to a song it can't see", s.foes[0]);
+  m = tiny(["@....", "....."], [{ kind: "shade", at: [4, 0] }], ["skree"]);
+  s = after(m, begin(m), { do: "put", who: 0, dir: 1 });
+  ok(s.foes[0] === 3 && heard(m, s), "it doesn't come to a song it sees", s.foes[0]);
+  /* the light keeps it out, but not from whoever stands right beside it */
+  m = tiny(["...@.."], [{ kind: "shade", at: [5, 0] }], ["lumi"]);
+  s = after(m, begin(m), { do: "put", who: 0, dir: 3 });
+  ok(s.foes[0] === 5 && !s.end, "it walks into the light", s.foes[0]);
+  s = after(m, s, go(1));
+  ok(s.end === "caught" && lit(m, s, s.you), "the light protects whoever stands right beside it", s.end);
   /* light holds it, and keeps it out */
   m = tiny(["@....."], [{ kind: "shade", at: [5, 0] }], ["lumi"]);
   s = after(m, begin(m), { do: "put", who: 0, dir: 1 });

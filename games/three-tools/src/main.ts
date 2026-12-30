@@ -248,6 +248,8 @@ const landed = () => {
         ? "Nothing gets worse now. But the smoke still has to get out."
         : "Nothing gets worse now. But it isn't over yet.",
     );
+  if (!$("say").textContent && R.trapped(p, s) && !R.trapped(p, a) && s.fire[R.nextDoor(p, s.dog)])
+    say("The dog is awake. But he doesn't run into the fire next door.");
   if (!$("say").textContent) say("Which tool, and where?");
 };
 const next = () => {

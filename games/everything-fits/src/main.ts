@@ -169,6 +169,7 @@ const scene = (): Scene => ({
   night,
   party,
   bad,
+  loud: f.wishes[told]?.is === "quiet",
   time: still ? 1 : time,
   doors,
   walkers,

@@ -229,16 +229,16 @@ const rope = (g: G, a: Gate, b: Gate, to: number) => {
   oval(g, p, q, 2);
   done(g, c[1], 0);
 };
-/** swing: 0 shut, 1 open. */
-export const gate = (g: G, q: Gate, open: number, swing: number, time: number, can: boolean, near: boolean) => {
+/** swing: 0 shut, 1 open. turn: it waits, and this is its number in the row. */
+export const gate = (g: G, q: Gate, open: number, swing: number, time: number, can: boolean, turn: number) => {
   const [x, y] = gatePoint(q),
     flat = view.side ? !q.d : !!q.d;
   g.save();
   g.translate(x, y);
   g.scale(1.14, 1.14);
-  if (can) {
-    g.globalAlpha = near ? 0.9 : 0.5 + Math.sin(time * 3 + x) * 0.14;
-    oval(g, 0, 0, near ? 21 : 18);
+  if (can || turn) {
+    g.globalAlpha = turn ? 0.9 : 0.5 + Math.sin(time * 3 + x) * 0.14;
+    oval(g, 0, 0, turn ? 21 : 18);
     g.fillStyle = "#fff6b0";
     g.fill();
     g.globalAlpha = 1;
@@ -322,6 +322,15 @@ export const gate = (g: G, q: Gate, open: number, swing: number, time: number, c
     done(g, "#e5484d", 2.2);
     line(g, [-3, -3, 3, 3], "#fff", 2.6);
     line(g, [3, -3, -3, 3], "#fff", 2.6);
+  }
+  if (turn) {
+    oval(g, 0, 0, 9.5);
+    done(g, "#fff", 2.4);
+    g.fillStyle = C.ink;
+    g.font = '800 13px "Baloo 2", Nunito, sans-serif';
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(String(turn), 0, 1);
   }
   g.restore();
 };
@@ -556,7 +565,8 @@ export interface Scene {
   /** Which way everybody looks: the herd first, then the others. */
   face: Map<string, number>;
   can: (i: number) => boolean;
-  near: number;
+  /** The gates that wait for their turn. */
+  queue: number[];
   /** 0 open, 1 shut: the barn door in the evening. */
   shut: number;
   running: boolean;
@@ -633,7 +643,7 @@ export const scene = (g: G, o: Scene, dt: number) => {
     l.push({
       x: a,
       y: b - (o.swing[i] > 0.5 ? 14 : 0),
-      draw: () => gate(g, q, s.open[i], o.swing[i], time, !o.running && o.can(i), o.near === i),
+      draw: () => gate(g, q, s.open[i], o.swing[i], time, !o.running && o.can(i), o.queue.indexOf(i) + 1),
     });
   });
   const home = s.home,
@@ -680,7 +690,14 @@ export const scene = (g: G, o: Scene, dt: number) => {
       k = { run, time: time + i, mood };
     if (b.who === "black") {
       if (s.caught?.sheep === 99) return;
-      return put(b.at === BARN ? x - 0.7 : x, y, 0.95, `b${i}`, () => sheep(g, k, true));
+      /* in the middle of the herd it runs in front, or nobody would see it slip through a gate */
+      const among =
+        b.to >= 0 &&
+        s.back.some((_, j) => {
+          const [u, w] = flockAt(f, s, j);
+          return Math.hypot(u - x, w - y) < 1.3;
+        });
+      return put(b.at === BARN ? x - 0.7 : x, y, 0.95, `b${i}`, () => sheep(g, k, true), among ? 40 : 0);
     }
     if (b.done === "hens") return;
     const off = b.done === "held" ? (b.who === "dog" ? 0.42 : -0.34) : 0;
