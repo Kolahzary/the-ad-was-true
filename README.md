@@ -162,6 +162,7 @@ What is kept online, where, for how long, and how to put it online is in [device
 The games tell us which levels people begin, lose and solve, with how many stars and on which try. "Help us make the levels better" in Settings switches it off, and then not one
 request goes out. What is sent and kept, how to delete it, how to put it online and how to look at it is in [results](results).
 
+- Pull the pin and Save the dog also say how a level was played, with `between.way(id, text)`: a few of each level are kept.
 - On by default is one line, `ON_BY_DEFAULT` in `shared/between.js`.
 - `shared/results.js` remembers what was told already and what still has to go out. It is sent when a page opens or is put away, and dropped after three days.
 - `between.played(where, id)` says that a try at a level begins, `between.tried(id)` the same for a restart, and `between.lost()` that it is lost. Solved levels come out of

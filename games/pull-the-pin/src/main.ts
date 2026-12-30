@@ -1275,6 +1275,7 @@ const over = () => {
     id = level.id,
     c = $("card");
   mode = "over";
+  between.way?.(id, packed(thisTry()));
   const i = ORDER.indexOf(id),
     next = ORDER[i + 1];
   if (o.won) {
@@ -1311,18 +1312,20 @@ const STUCK = 3,
   sendable = () =>
     sendTo && sent !== pulls && chapters.slice(0, sends).some((c) => c.levels.includes(level.id)) ? SEND : "";
 let sent: Try["pulls"] | null = null;
+/** What was just played. */
+const thisTry = (): Try => ({
+  level: level.id,
+  pulls,
+  end: stepOf(sim),
+  stars: sim.outcome?.won ? sim.outcome.stars : 0,
+  tries: tried.n,
+  hints: hinted,
+  rules: rulesOf(level.id),
+});
 const send = () => {
   const o = sim.outcome!,
     id = level.id,
-    t: Try = {
-      level: id,
-      pulls,
-      end: stepOf(sim),
-      stars: o.won ? o.stars : 0,
-      tries: tried.n,
-      hints: hinted,
-      rules: rulesOf(id),
-    },
+    t = thisTry(),
     words = wordsOf(t, level, `${label(id)} ${level.name}`, o.won ? "" : why(o.reason)),
     mine = pulls;
   sendCard({ to: sendTo, words: () => words, packed: () => packed(t), sent: () => (sent = mine), back: over });

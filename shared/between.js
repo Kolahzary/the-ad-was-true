@@ -587,6 +587,8 @@ addEventListener("click", (e) => {
     if (between.level) between.level.lost = true;
     hear("lost");
   };
+  /** Pull the pin and Save the dog: how it was played, solved or lost. */
+  between.way = (id, text) => hear("way", game, id, text);
   /** saved.ts, just before it saves: solved levels are in there. */
   between.saving = (key, will) => {
     if (tells()) hear("saving", key, localStorage[key], will);

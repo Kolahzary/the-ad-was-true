@@ -24,6 +24,22 @@ CREATE TABLE IF NOT EXISTS results (
   PRIMARY KEY (who, game, level, version, what, try)
 ) WITHOUT ROWID;
 
+-- How levels of Pull the pin and Save the dog were played. A few of each level, for each number of stars and lost ones.
+CREATE TABLE IF NOT EXISTS ways (
+  game TEXT NOT NULL,
+  level TEXT NOT NULL,
+  version TEXT NOT NULL,
+  -- 1 to 3, or 0 if it was lost
+  stars INTEGER NOT NULL,
+  -- the same number as above
+  who TEXT NOT NULL,
+  -- as try.ts of the game writes it: which pins or lines and when, how it ended, tries and hints
+  way TEXT NOT NULL,
+  -- a device gives one of each. It also counts quickly how many there are
+  PRIMARY KEY (game, level, version, stars, who)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS ways_who ON ways (who);
+
 -- How many came on a day, from everybody. Only against floods, and deleted when the day is over.
 CREATE TABLE IF NOT EXISTS days (
   day TEXT PRIMARY KEY,

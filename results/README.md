@@ -17,12 +17,17 @@ linked devices, the tries or the bot: a table, a number and an address of its ow
   number for its version: there it is the day of the build.
 - **The random number** has 128 bits. The device makes it when there is something to send for the first time, only for this, so that we see which results belong together. It is never the
   Telegram id, and never comes from a link code. It stays on this device: progress codes, linked devices and the Telegram account don't get it.
-- **Not sent:** a name, an address, the kind of device, what somebody did in a level, levels of the day, endless ones, and "One week at the court".
+- **In Pull the pin and Save the dog also how it was played**, solved or lost: the same text as in "Send us this try" (`packed` in `src/try.ts` of the
+  game), so which pins or lines and when, how it ended, tries and hints. With the same random number. A device sends the first one it loses at each level, and the first
+  one for each number of stars. The service in [tries](../tries) knows nothing of it, and stays without numbers.
+- **Not sent:** a name, an address, the kind of device, what somebody did in a level of the other games, levels of the day, endless ones, and "One week at the court".
   Whoever only plays solved levels again, without more stars, sends nothing.
 
 ## What is kept
 
 - What is sent, with the time in place of the seconds. The same result counts once, however often it arrives.
+- Of how a level was played, ten for each number of stars and ten that were lost, for each version of the level. When a level has them, no more are kept.
+  They have no time.
 - How many results came on a day, against floods. Deleted with the first result of the next day (UTC).
 - Logs are off. Cloudflare itself sees the address of whoever sends something, as every host does. The Worker uses it for a moment, to slow
   down whoever sends too much.
@@ -34,7 +39,7 @@ linked devices, the tries or the bot: a table, a number and an address of its ow
 
 ## Limits
 
-30 letters a minute from one address, 200 results in one, 25,000 results a day from everybody, and nothing new once the table has 300 MB (the free plan
+30 letters a minute from one address, 200 results or 8 ways to play a level in one, 25,000 of both a day from everybody, and nothing new once the table has 300 MB (the free plan
 ends at 500; `show.mjs` says so). From a browser only pages of our own website may ask, and the app, which is no website. That keeps other websites out, but not somebody who writes a program: a few made-up
 results are possible, so a number that looks strange may be one. Only levels that exist are taken: the Worker reads them from `lib/levels.json` on
 the website and looks again after an hour, so new levels need nothing here.
@@ -67,9 +72,17 @@ node results/show.mjs /tmp/results.json number-tower    # only this game
 For each level: how many tried and solved it, how many of those with all stars, the middle number of tries, and where most people stop. Then which
 games the same people play, how many devices there were in the last 7 days by place and version, who came back, and what people played last. Below 30 people it says "too few to say". Whoever switched it off is missing. Delete the file afterwards.
 
+How levels of Pull the pin and Save the dog were played, each with a link to watch it (after a `pnpm build`). It says when somebody found another way than ours:
+
+```bash
+pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 d1 execute results --remote --json --command "SELECT * FROM ways" > /tmp/ways.json
+node results/ways.mjs /tmp/ways.json              # everything
+node results/ways.mjs /tmp/ways.json the-door     # only this level
+```
+
 ## Later
 
-- **After a change in this folder:** `deploy` again.
+- **After a change in this folder:** `deploy` again. If `table.sql` has a new table, make it first with the third line above: it changes nothing that is there.
 - **To take it away:** empty `address.txt` and publish. Then nothing is sent any more, but nobody can delete either: so delete everything too, with
   `wrangler d1 delete results`, and the Worker with `wrangler delete`.
 - **To try it here:** `d1 execute results --local --file table.sql`, then `dev --var SITE:http://127.0.0.1:8930`, and build with `RESULTS_AT=http://127.0.0.1:8787`.

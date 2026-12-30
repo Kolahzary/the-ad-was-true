@@ -15,6 +15,7 @@ const WHERE = ["telegram", "2026-12-30", ""],
   LEVELS = {
     pins: { save: "pins", changed: ["old"], levels: [["one", "v1"], ["two", "v2"], ["old", "v3"], ["was", "v4"]] },
     path: { save: "path", changed: [], levels: [["snow", "s1"]] },
+    "pull-the-pin": { save: "pullpin", changed: [], levels: [["door", "d1"], ["dam", "d2"]] },
     "picnic-panic": { save: "picnicTables", changed: [], levels: [["cake", "c1"], ["fork", "f1"]] },
   };
 
@@ -237,6 +238,77 @@ export const testResults = async (ok) => {
     await p.begin();
     ok(number() && number() !== mine, "the same number after deleting");
     is(kinds().slice(1), ["pins/one had 1 0", "pins/two had 3 0"], "a new yes after deleting");
+  }
+
+  /* ---------- how a level was played: one that was lost and one for each number of stars ---------- */
+  {
+    const { w, sent, net, page } = await world(),
+      store = storage(),
+      way = (id, stars, tries = 1) => `try=${id}&pulls=a.12&end=90&stars=${stars}&tries=${tries}&hints=0&rules=0123abc`,
+      kept = () => w.rows("ways").map((r) => `${r.level} ${r.stars}`).sort(); // prettier-ignore
+    let p = page(store);
+    p.way("pull-the-pin", "door", way("door", 3));
+    p.tried("pull-the-pin", "door");
+    p.way("pull-the-pin", "dam", way("dam", 3));
+    p.way("pins", "one", way("door", 3));
+    ok(!JSON.parse(store["level-results-kept"]).w.length, "tells of another level than the one that is played");
+    p.way("pull-the-pin", "door", way("door", 0));
+    p.tried("pull-the-pin", "door");
+    p.way("pull-the-pin", "door", way("door", 0, 2));
+    p.way("pull-the-pin", "door", way("door", 2, 2));
+    /* no internet: it waits, also on the next page */
+    net.down = true;
+    await p.flush();
+    net.down = false;
+    p = page(store);
+    p.tried("pull-the-pin", "door");
+    p.way("pull-the-pin", "door", way("door", 2, 3));
+    p.way("pull-the-pin", "door", way("door", 3, 3));
+    await p.flush();
+    is(kept(), ["door 0", "door 2", "door 3"], "played five times");
+    is([...w.rows("ways")].map((r) => /tries=(\d+)/.exec(r.way)[1]).sort(), ["1", "2", "3"], "the first of each");
+    ok(w.rows("ways")[0].who === w.rows()[0].who, "another number than the results", w.rows("ways"));
+    const n = sent.length;
+    p.way("pull-the-pin", "door", way("door", 3, 4));
+    await p.flush();
+    ok(sent.length === n, "sends the same stars again", sent.slice(n));
+    /* a level that has changed is another one */
+    const s = JSON.parse(store["level-results-kept"]);
+    s.t["pull-the-pin/door"][0] = "d0";
+    store.setItem("level-results-kept", JSON.stringify(s));
+    p.tried("pull-the-pin", "door");
+    p.way("pull-the-pin", "door", way("door", 3, 5));
+    ok(JSON.parse(store["level-results-kept"]).w.length === 1, "a changed level says nothing new");
+    /* off: nothing, not even what waits. And all of it can be deleted */
+    store.setItem(SAID, "no");
+    const m = sent.length;
+    p.way("pull-the-pin", "door", way("door", 1, 6));
+    await p.flush();
+    ok(sent.length === m, "switched off it sends how a level was played", sent.slice(m));
+    await p.forget();
+    ok(!w.rows("ways").length, "after deleting there is", kept());
+    /* many: eight in one go */
+    store.setItem(SAID, "yes");
+    const many = Array.from({ length: 20 }, (_, i) => [net.at, "pull-the-pin", "dam", "d2", way("dam", 3, i + 1)]);
+    store.setItem("level-results-kept", JSON.stringify({ who: "e".repeat(32), t: {}, q: [], w: many, had: 1 }));
+    sent.length = 0;
+    await page(store).flush();
+    is(
+      sent.map((q) => q.all.length),
+      [8, 8, 4],
+      "twenty at once",
+    );
+    /* somebody who comes from the version before, which knew nothing of it */
+    store.setItem("level-results-kept", JSON.stringify({ who: "f".repeat(32), t: { "pull-the-pin/door": ["d1", 3, 3, 0] }, q: [], had: 1 })); // prettier-ignore
+    const old = page(store);
+    old.tried("pull-the-pin", "door");
+    old.way("pull-the-pin", "door", way("door", 3, 4));
+    await old.flush();
+    ok(
+      w.rows("ways").some((r) => r.who === "f".repeat(32)),
+      "nothing from somebody who was there before",
+      kept(),
+    );
   }
 
   /* ---------- a level that changed, a lot at once, a broken storage ---------- */
