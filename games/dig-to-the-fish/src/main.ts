@@ -1060,9 +1060,9 @@ const tick = (dt: number) => {
       handAlpha = clamp((2.4 - q) * 3, 0, 1);
     }
     /* the water stands still somewhere, and nobody digs */
-    if (game.begun && game.quiet > 7 && !game.outcome && !tipT) {
+    if (game.stands() && !tipT) {
       tip(game.advice(), 6);
-      game.quiet = 0;
+      game.quiet = game.slow = 0;
     }
     if (tipT > 0 && (tipT = Math.max(0, tipT - dt)) === 0) $("tip").textContent = "";
     if (game.outcome && (overAt += dt) > (game.outcome.won ? 1.7 : 1.8)) {

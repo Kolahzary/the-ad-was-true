@@ -174,6 +174,10 @@ export class Dig {
   where = [0, 0, W, H];
   /** Seconds without a drop arriving or a finger digging. */
   quiet = 0;
+  /** For so long hardly more than a drip has reached the fish, and nobody has dug. */
+  slow = 0;
+  private since = 0;
+  private had = 0;
   private dry = 0;
   private most = 0;
   private high: number[];
@@ -280,7 +284,7 @@ export class Dig {
     });
     this.dug++;
     if (some) {
-      this.quiet = 0;
+      this.quiet = this.slow = 0;
       this.begun = true;
     }
     return some;
@@ -381,6 +385,12 @@ export class Dig {
     this.dug++;
     this.events.push({ what: "door", x, y, n: i });
   }
+  /** A duck whose door is open and whose bowl is so full of water that it runs over as soon as somebody digs beside it. -1: none. */
+  brim() {
+    return (this.level.ducks ?? []).findIndex(
+      (d, i) => this.open[i] >= 0 && !this.hot[i] && this.held[i] >= (d.w * d.h) / FULL,
+    );
+  }
   /** The duck that let lava out, if one has. */
   freed() {
     return this.open.findIndex((t, i) => t >= 0 && this.hot[i]);
@@ -456,6 +466,14 @@ export class Dig {
       return "stone";
     return "earth";
   }
+  /** Is it time to say something? The water stands still, or it only drips past a bowl that is full. */
+  stands() {
+    return (
+      this.begun &&
+      !this.outcome &&
+      (this.quiet > 7 || (this.slow > 4 && this.brim() >= 0 && this.between() === "nothing"))
+    );
+  }
   /** What to say when the water stands still and nobody has won. */
   advice() {
     const why = this.between(),
@@ -470,6 +488,12 @@ export class Dig {
         const who = name(left[0]);
         return `${who[0].toUpperCase()}${who.slice(1)} doesn't float high enough yet, so its door is shut.`;
       }
+    }
+    /* the bowl behind an open door is where the water is */
+    const full = this.brim();
+    if (full >= 0 && why === "nothing") {
+      const who = name(full);
+      return `${who[0].toUpperCase()}${who.slice(1)}'s bowl is full to the top. Dig on from there.`;
     }
     if (why === "earth") return "There is still earth between the water and the fish. Dig on.";
     /* with lava, a level's own words are about stone, and without it about how water climbs */
@@ -680,6 +704,12 @@ export class Dig {
       this.quiet = 0;
       if (!this.outcome) this.events.push({ what: "splash", x: 0, y: 0, n: got.findIndex((v, j) => v > this.got[j]) });
     } else this.quiet += DT;
+    /* a few drops a second are no stream */
+    if (this.t - this.since >= 1) {
+      this.slow = sum - this.had < this.need[0] * fish.length * 0.08 ? this.slow + this.t - this.since : 0;
+      this.had = sum;
+      this.since = this.t;
+    }
     const before = this.stars;
     this.got = got;
     this.level.ducks?.forEach((d, i) => {

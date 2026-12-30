@@ -604,4 +604,55 @@ console.log(
     ? "dig-to-the-fish: FAILED"
     : `dig-to-the-fish: water, lava, ducks and all ${levels.length} levels are right and fair`,
 );
+/* the obvious way: a hole from the pond into the duck's bowl, a look at the door, a hole through the door to the fish. Most of the water is in
+   the bowl then. The game soon says so, and whoever digs on from there wins */
+for (const [id, duck] of [
+  ["the-duck", 0],
+  ["small-drinker", 1],
+  ["which-duck", 0],
+])
+  for (const pause of [1, 3, 5]) {
+    const l = levels.find((q) => q.id === id),
+      d = l.ducks[duck],
+      [x, y, w, h] = l.water[0].box,
+      over = (to) => [Math.max(x + 14, Math.min(x + w - 14, to)), y + h / 2],
+      [a, top, b] = l.ducks[duck].door.bar,
+      door = (a + b) / 2,
+      side = Math.sign(door - d.x),
+      holes = [
+        [over(d.x), [d.x, d.y - 8]],
+        [over(door), [door, top - 26], [door, top + 20], [l.fish[0].x, l.fish[0].y - 10]],
+        [
+          [d.x + side * (d.w / 2 - 6), d.y - 8],
+          [d.x + side * (d.w / 2 + 26), d.y + 4],
+          [door, top - 26],
+        ],
+      ],
+      g = new Dig(l),
+      play = (secs, until) => {
+        const from = g.t;
+        while (g.t - from < secs && !g.outcome && !until?.()) g.step();
+        return g.t - from;
+      },
+      hole = (p) => {
+        for (let i = 1; i < p.length; i++) {
+          const n = Math.ceil(Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) / 5);
+          for (let k = 0; k <= n; k++) {
+            g.dig(p[i - 1][0] + ((p[i][0] - p[i - 1][0]) * k) / n, p[i - 1][1] + ((p[i][1] - p[i - 1][1]) * k) / n);
+            g.step();
+          }
+        }
+      };
+    play(0.5);
+    hole(holes[0]);
+    play(pause);
+    hole(holes[1]);
+    const late = play(40, () => g.stands());
+    ok(late < 12, id, "says nothing for", late.toFixed(0), "s, after a look of", pause);
+    ok(/duck's bowl is full to the top\. Dig on from there/.test(g.advice()), id, "says", g.advice());
+    hole(holes[2]);
+    play(40);
+    ok(g.outcome?.won && g.outcome.stars === 3, id, "from the full bowl it ends with", g.outcome);
+  }
+
 process.exit(bad ? 1 : 0);
