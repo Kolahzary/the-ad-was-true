@@ -9,7 +9,7 @@ export interface Guest extends Pt {
   side: "l" | "r" | "t";
   /** What they want, one after the other. Then the next guest takes the place. */
   want: number[];
-  /** In the long evening: for how many pushes each of them waits before they go home. */
+  /** Whoever is in a hurry: for how many pushes each of them waits before they go home. */
   wait?: number[];
 }
 export interface Spot extends Pt {
@@ -87,7 +87,20 @@ export interface State {
 }
 /** Kinds of drinks: 1 to 7. How big they are. */
 export const KINDS = 7;
-export const R = [0, 7, 8.4, 9.8, 11.2, 12.8, 14.4, 16.5];
+/** A cherry: the glass that touches it becomes the next drink, and the cherry is gone. */
+export const CHERRY = 8;
+export const R = [0, 7, 8.4, 9.8, 11.2, 12.8, 14.4, 16.5, 5.6];
+/** One of the two is a cherry and the other a drink that can still become better. */
+const sweet = (a: number, c: number) => (a === CHERRY) !== (c === CHERRY) && Math.min(a, c) < KINDS;
+/** The glass takes the cherry along: how fast it goes on. */
+const take = (q: Glass, cherry: Pick<Glass, "vx" | "vy">) => {
+  const m = R[q.k] ** 2,
+    n = R[CHERRY] ** 2;
+  q.vx = (q.vx * m + cherry.vx * n) / (m + n);
+  q.vy = (q.vy * m + cherry.vy * n) / (m + n);
+  q.k++;
+  q.moved = true;
+};
 export const DT = 1 / 120;
 export const FAST = 190;
 const DRAG = 62,
@@ -237,7 +250,8 @@ export const step = (b: Bar, s: State) => {
     const how = slide(b, s, g, lean, s.events);
     if (!how) continue;
     gone.add(g);
-    s.broken++;
+    /* a cherry doesn't break */
+    if (g.k !== CHERRY) s.broken++;
     s.events.push({
       is: "break",
       x: g.x,
@@ -263,6 +277,19 @@ export const step = (b: Bar, s: State) => {
       if (Math.abs(dx) > far || Math.abs(dy) > far) continue;
       const d = Math.hypot(dx, dy) || 1e-6;
       if (d >= far) continue;
+      if (sweet(a.k, c.k)) {
+        const [q, cherry] = a.k === CHERRY ? [c, a] : [a, c];
+        s.row++;
+        s.bestRow = Math.max(s.bestRow, s.row);
+        const from: [number, number] = [q.id, cherry.id];
+        take(q, cherry);
+        q.id = ++s.ids;
+        s.events.push({ is: "merge", x: q.x, y: q.y, k: q.k, row: s.row, from, id: q.id });
+        G.splice(a.k === CHERRY ? i : j, 1);
+        /* look at everything next to it again */
+        i = -1;
+        break;
+      }
       if (a.k === c.k && a.k < KINDS) {
         s.row++;
         s.bestRow = Math.max(s.bestRow, s.row);
@@ -343,16 +370,23 @@ export const line = (b: Bar, s: State, a: number, p: number) => {
       vy: Math.cos(a) * v,
     },
     pts: Pt[] = [{ x: g.x, y: g.y }],
-    lean = leanOf(b, s.pushed);
+    lean = leanOf(b, s.pushed),
+    eaten = new Set<Glass>();
   for (let i = 0; i < 1500; i++) {
     const how = slide(b, null, g, lean, null);
     if (i % 3 === 0) pts.push({ x: g.x, y: g.y });
     if (how) return { pts: [...pts, { x: g.x, y: g.y }], k: g.k, end: how, hit: null };
-    const hit = s.glasses.find((q) => Math.hypot(q.x - g.x, q.y - g.y) < R[q.k] + R[g.k]);
-    if (hit) return { pts: [...pts, { x: g.x, y: g.y }], k: g.k, end: "hit" as const, hit };
+    const hit = s.glasses.find((q) => !eaten.has(q) && Math.hypot(q.x - g.x, q.y - g.y) < R[q.k] + R[g.k]);
+    if (hit?.k === CHERRY && sweet(g.k, CHERRY)) {
+      /* it takes the cherry along and goes on */
+      take(g, hit);
+      eaten.add(hit);
+    } else if (hit) return { pts: [...pts, { x: g.x, y: g.y }], k: g.k, end: "hit" as const, hit };
     if (!g.vx && !g.vy) break;
   }
   return { pts: [...pts, { x: g.x, y: g.y }], k: g.k, end: "" as const, hit: null };
 };
 export const starsFor = (b: Bar, s: State) =>
-  s.over !== "done" ? 0 : 1 + (s.broken === 0 ? 1 : 0) + (b.glasses.length - s.pushed >= b.spare ? 1 : 0);
+  s.over !== "done"
+    ? 0
+    : 1 + (s.broken + s.left === 0 ? 1 : 0) + (s.left === 0 && b.glasses.length - s.pushed >= b.spare ? 1 : 0);

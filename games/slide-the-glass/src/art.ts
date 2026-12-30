@@ -1,7 +1,7 @@
 // The drinks, the guests, the cat and the bar itself. One unit is one unit of the bar.
 import { C, box, curve, done, line, oval, poly, spot } from "./brush.ts";
 import type { G } from "./brush.ts";
-import { CAT, R, handOf } from "./rules.ts";
+import { CAT, CHERRY, R, handOf } from "./rules.ts";
 import type { Bar, Guest } from "./rules.ts";
 /* ---------- drinks: seen from above, a little from the front ---------- */
 interface Drink {
@@ -19,9 +19,35 @@ export const DRINKS: Drink[] = [
   { name: "Milkshake", c: ["#ffe6f3", "#ff8fc4", "#ffd0e6"], tall: 1.25 },
   { name: "Sundae", c: ["#eee4ff", "#8a5ad8", "#c3a4f5"], tall: 1.2 },
   { name: "The house special", c: ["#fff0c8", "#ff9a2e", "#ffd07a"], tall: 1.3 },
+  { name: "Cherry", c: ["#ffd9df", "#e2233b", "#ff8d9b"], tall: 0.4 },
 ];
+/** Red and round, with a stem and a leaf, and larger than it rolls: it must not be overlooked. */
+const cherry = (g: G, x: number, y: number, t: number, q: number) => {
+  g.save();
+  g.translate(x, y);
+  g.scale(q, q);
+  oval(g, 0.6, 1.6, 7.4, 5.4);
+  done(g, "rgba(35,18,59,.28)", 0);
+  curve(g, "M0 -7Q1 -14 6 -16", 0, 0, null, 3);
+  curve(g, "M0 -7Q1 -14 6 -16", 0, 0, null, 1.4, "#8bbf4a");
+  curve(g, "M5 -16C7 -21 13 -21 16 -17C13 -13 8 -13 5 -16Z", 0, 0, "#6fce5b", 1.1);
+  oval(g, 0, -2.6, 7);
+  done(g, "#e2233b", 1.3);
+  curve(g, "M-2.500 -8Q0 -6.500 2.500 -8", 0, 0, null, 1.1, "#8c1c3a");
+  oval(g, -2.6, -4.6, 2.1, 1.5);
+  done(g, "#ffd3da", 0);
+  /* a spark now and then */
+  const u = (t * 0.6 + x * 0.013) % 1;
+  if (t && u < 0.3) {
+    const l = Math.sin((u / 0.3) * Math.PI) * 3.4;
+    line(g, [4 - l, -6, 4 + l, -6], "#fff", 1);
+    line(g, [4, -6 - l, 4, -6 + l], "#fff", 1);
+  }
+  g.restore();
+};
 /** k: which one. The point is the middle of its foot. pop: a little larger. */
 export const drink = (g: G, k: number, x: number, y: number, t = 0, pop = 1, r = R[k]) => {
+  if (k === CHERRY) return cherry(g, x, y, t, (pop * r) / R[CHERRY]);
   const d = DRINKS[k],
     [glass, juice, light] = d.c,
     h = r * d.tall;

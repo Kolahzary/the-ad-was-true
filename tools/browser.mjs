@@ -890,6 +890,103 @@ const smallFires = async (page, check, look) => {
   await look("no light");
 };
 
+/** Slide the glass: somebody who had finished it finds more bars. A cherry makes a glass better, a loss says who still waits, and the best long evening stays however one leaves. */
+const moreBars = async (page, check, look) => {
+  await page.addInitScript(() => {
+    const ids =
+      "first two sides four three puddle cloth both slick stripes cat shaker corner gate twocats hatch bend back wide zigzag lean sway swaycat swell storm party shake crowd wedding last";
+    if (!localStorage.getItem("bar"))
+      localStorage.setItem(
+        "bar",
+        JSON.stringify({ done: Object.fromEntries(ids.split(" ").map((i) => [i, 2])), seen: true, best: 0 }),
+      );
+  });
+  await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
+  await page.waitForSelector("#go:visible");
+  const total = await page.locator("#total").textContent();
+  check(total.includes("15 new bars are waiting!") && total.includes("60 of 135"), "the old save says", total);
+  check((await page.locator("#go").textContent()) === "Play 7-1", "Play doesn't go on with 7-1");
+  await look("new bars");
+  await page.click("#go");
+  const settle = () =>
+      page.evaluate(() => {
+        for (let i = 0; i < 400 && bar.busy; i++) bar.tick(1 / 30);
+      }),
+    /* a finger that pulls back and lets go */
+    push = async (a, p) => {
+      const [d, w, h] = await page.evaluate((p) => [p * bar.full() + 10, innerWidth, innerHeight], p),
+        x = w / 2,
+        y = h * 0.6;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - Math.sin(a) * d, y + Math.cos(a) * d, { steps: 4 });
+      await page.mouse.up();
+      await settle();
+    },
+    card = async () => {
+      await page.evaluate(() => {
+        for (let i = 0; i < 70; i++) bar.tick(1 / 30);
+      });
+      await page.waitForSelector("#ag:visible");
+      return page.locator("#card").textContent();
+    };
+  await push(0, 0.8);
+  check((await page.evaluate(() => bar.state.got[0])) === 1, "a cherry on the lemonade serves nobody");
+  await look("cherry");
+  await push(-0.33, 0.62);
+  await push(-0.329, 0.6);
+  check((await card()).includes("Nothing broken"), "7-1 isn't won");
+  await page.click("#nx");
+  /* all of them softly to the front: nothing breaks, and nobody has a drink */
+  for (let i = 0; i < 9 && !(await page.evaluate(() => bar.state.over)); i++) await push(0, 0.2);
+  const says = await card();
+  check(/guest .* is still waiting for/.test(says), "after a loss it says", says);
+  await look("still waiting");
+  await page.click("#lv");
+  /* the long evening: two served, and then each way out */
+  const best = () => page.evaluate(() => JSON.parse(localStorage.bar).best),
+    serve = async (n) => {
+      await page.waitForSelector("#long:visible");
+      await page.click("#long");
+      await page.evaluate((n) => {
+        for (let i = 0; i < n; i++) {
+          const s = bar.state,
+            { guests } = bar.bar,
+            [x, y] = [guests[0].x, guests[0].y - 13];
+          s.glasses.push({ id: ++s.ids, k: guests[0].want[s.got[0]], x, y, vx: 0, vy: 1 });
+          s.moving = true;
+          for (let k = 0; k < 90; k++) bar.tick(1 / 30);
+        }
+      }, n);
+    };
+  const out = {
+    "Start over": async () => {
+      await page.click("#home");
+      await page.click("#ag");
+      await page.click("#home");
+      await page.click("#lv");
+    },
+    Bars: async () => {
+      await page.click("#home");
+      await page.click("#lv");
+    },
+    "a reload": () => page.reload(),
+    "All games": async () => {
+      await page.click("#home");
+      await page.click("#card [data-all]");
+      await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
+    },
+  };
+  let n = 0;
+  for (const [way, leave] of Object.entries(out)) {
+    await serve(++n);
+    await leave();
+    check((await best()) === n, `${way} forgets the best evening`, await best(), "instead of", n);
+    await page.waitForSelector("#long:visible");
+    check((await page.locator("#long").textContent()).includes(`Best: ${n} served`), `the start page after ${way}`);
+  }
+};
+
 /** Bucket brigade: a finger that slides to the barrel and stays there loses, and the card says why. */
 const tooLong = async (page, check, look) => {
   await page.goto(`${origin}${SITE}bucket-brigade/index.html`);
@@ -1293,6 +1390,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
   if (games.includes("gears-at-the-gate")) jobs.push({ run: (b) => visit(b, "in the fight", size, false, inTheFight) });
   if (games.includes("freezing-town")) jobs.push({ run: (b) => visit(b, "small fires", size, false, smallFires) });
+  if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("bucket-brigade")) {
     jobs.push({ run: (b) => visit(b, "too long", size, false, tooLong) });
     jobs.push({ run: (b) => visit(b, "too early", size, false, tooEarly) });

@@ -1,5 +1,5 @@
 // Simulated players. One thinks about what a push will do and has a slightly shaky hand, one just pushes.
-import { R, begin, copy, handOf, leanOf, line, push, settle, wantOf } from "./rules.ts";
+import { CHERRY, R, begin, copy, handOf, leanOf, line, push, settle, wantOf } from "./rules.ts";
 import type { Bar, State } from "./rules.ts";
 /** How good things stand for somebody who has to serve everybody. */
 export const worth = (b: Bar, s: State) => {
@@ -16,6 +16,12 @@ export const worth = (b: Bar, s: State) => {
   for (let i = 0; i < G.length; i++) {
     const g = G[i];
     v -= 5;
+    /* a cherry is worth most on the biggest one that is still too small */
+    if (g.k === CHERRY) {
+      v += 2.5 ** (top - 2) * 7;
+      for (const q of G) if (q.k < top) v += 2.5 ** (q.k - 1) * 3 * (1 - Math.hypot(q.x - g.x, q.y - g.y) / 260);
+      continue;
+    }
     /* a drink that nobody will ever want is only in the way */
     if (g.k > top) v -= 60;
     else v += 2.5 ** (g.k - 1) * 9;

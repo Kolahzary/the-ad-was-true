@@ -1,4 +1,6 @@
 // Simulated players in every bar, and the rules one by one.
+import { fork } from "node:child_process";
+import { availableParallelism } from "node:os";
 import { chapters, levels } from "./src/bars.ts";
 import { evening } from "./src/evening.ts";
 import { careful, dice, orders, play, straightAt, think } from "./src/hands.ts";
@@ -11,6 +13,44 @@ const ok = (c, ...t) => {
   }
 };
 const RUNS = 4;
+// node test.mjs   shares the bars out over at most 4 processes, or as many as SHARES says; the sums over all bars are looked at here
+const [share, shares] = process.argv.slice(2).map(Number);
+if (!shares) {
+  const n = +process.env.SHARES || Math.max(1, Math.min(4, availableParallelism() >> 1)),
+    sum = { all: 0, three: 0, lazy: 0, lazyBars: 0, bars: 0, good: 0, blind: 0, evenings: 0 },
+    codes = await Promise.all(
+      Array.from(
+        { length: n },
+        (_, i) =>
+          new Promise((done) =>
+            fork(import.meta.filename, [String(i), String(n)])
+              .on("message", (part) => {
+                for (const k in sum) sum[k] += part[k];
+              })
+              .on("exit", (c) => done(c ?? 1)),
+          ),
+      ),
+    ),
+    games = levels.length * RUNS;
+  ok(sum.bars === levels.length && sum.evenings === 3, "not every bar was played", sum);
+  ok(sum.all / games > 0.85, "a careful hand fails too often", sum.all, "of", games);
+  ok(
+    sum.three / games > 0.4 && sum.three / games < 0.98,
+    "three stars are too rare or too cheap",
+    sum.three,
+    "of",
+    games,
+  );
+  ok(sum.good > sum.blind * 3 && sum.good > 40, "a careful hand isn't better in the long evening", sum.good, sum.blind);
+  if (bad || codes.some((c) => c)) process.exit(1);
+  console.log(
+    `slide-the-glass ok: ${levels.length} bars, a careful hand serves everybody in ${Math.round((sum.all / games) * 100)}% (three stars ${Math.round((sum.three / games) * 100)}%), always straight at a guest ${Math.round((sum.lazy / sum.lazyBars / 20) * 100)}% from chapter 3 on, long evening ${Math.round(sum.good / 3)} guests, blind ${Math.round(sum.blind / 3)}`,
+  );
+  process.exit(0);
+}
+let turn = 0;
+/** Is this one ours? */
+const mine = () => turn++ % shares === share;
 
 /* ---------- the rules ---------- */
 const plain = {
@@ -88,6 +128,39 @@ const plain = {
       after({ ...plain, lean: [-20] }, [0, 0.6]).glasses[0].x < 48,
     "the boat doesn't lean",
   );
+  /* the cherry: what touches it becomes better, pushed or lying there, and it doesn't break */
+  const C = R.CHERRY,
+    on = after({ ...plain, there: [[50, 120, 2]], glasses: [C] }, [0, 0.8]),
+    over = after({ ...plain, there: [[50, 90, C]] }, [0, 0.6]),
+    cherries = after({ ...plain, there: [[50, 90, C]], glasses: [C, 1] }, [0, 0.8]),
+    gone = after({ ...plain, glasses: [C, 1] }, [0, 1]),
+    best = after(
+      { ...plain, there: [[50, 120, 7]], guests: [{ x: 50, y: 200, side: "t", want: [1] }], glasses: [C] },
+      [0, 0.8],
+    );
+  ok(on.glasses.length === 1 && on.glasses[0].k === 3, "a cherry on a lemonade", on.glasses);
+  ok(over.glasses.length === 1 && over.glasses[0].k === 2 && over.glasses[0].y > 90, "over a cherry", over.glasses);
+  ok(
+    cherries.glasses.length === 2 && cherries.glasses.every((q) => q.k === C),
+    "two cherries become something",
+    cherries.glasses,
+  );
+  ok(gone.broken === 0 && !gone.glasses.length && !gone.over, "a cherry breaks", gone);
+  ok(best.glasses.length === 2, "a cherry on the best drink there is", best.glasses);
+  const more = {
+      ...plain,
+      there: [
+        [50, 60, C],
+        [50, 90, C],
+      ],
+    },
+    l = R.line(more, R.begin(more), 0, 0.7),
+    t = after(more, [0, 0.7]).glasses[0];
+  ok(l.k === 3 && t.k === 3 && Math.abs(l.pts.at(-1).y - t.y) < 1, "the thin line stops at a cherry", l.k, t);
+  /* somebody who has gone home is no star */
+  const late = { ...plain, guests: [{ x: 0, y: 150, side: "l", want: [5], wait: [2] }], spare: 1 },
+    home = after(late, [0.6, 0.4], [0.7, 0.3]);
+  ok(home.over === "done" && home.left === 1 && R.starsFor(late, home) === 1, "stars for a thirsty guest", home);
   const thirsty = { ...plain, guests: [{ x: 50, y: 200, side: "t", want: [1] }] };
   ok(
     [0.78, 0.8, 0.82].some((p) => after(thirsty, [0, p]).over === "done"),
@@ -120,13 +193,18 @@ for (const b of levels) {
 }
 
 /* ---------- every bar ---------- */
-ok(new Set(levels.map((l) => l.id)).size === 30 && chapters.length === 6, "30 bars in 6 chapters");
+ok(new Set(levels.map((l) => l.id)).size === 45 && chapters.length === 9, "45 bars in 9 chapters");
 let all = 0,
-  three = 0;
+  three = 0,
+  bars = 0;
 for (const b of levels) {
+  if (!mine()) continue;
+  bars++;
   const top = Math.max(...b.guests.flatMap((g) => g.want)),
     need = b.guests.flatMap((g) => g.want).reduce((a, k) => a + 2 ** (k - 1), 0),
-    have = b.glasses.reduce((a, k) => a + 2 ** (k - 1), 0) + (b.there ?? []).reduce((a, t) => a + 2 ** (t[2] - 1), 0);
+    pushed = [...b.glasses, ...(b.there ?? []).map((t) => t[2])],
+    /* a cherry is worth at least one water */
+    have = pushed.reduce((a, k) => a + (k === R.CHERRY ? 1 : 2 ** (k - 1)), 0);
   ok(have >= need && top <= R.KINDS, b.id, "can't be done with these glasses");
   ok(R.inside(b.shape, b.start.x, b.start.y), b.id, "starts beside the bar");
   for (const g of b.guests) {
@@ -139,7 +217,7 @@ for (const b of levels) {
   let won = 0;
   for (let i = 0; i < RUNS; i++) {
     const { s } = play(b, R.begin(b), careful, dice(i * 101 + 3));
-    if (s.over === "done") won++;
+    if (s.over === "done" && !s.left) won++;
     if (R.starsFor(b, s) === 3) three++;
   }
   all += won;
@@ -148,21 +226,17 @@ for (const b of levels) {
   for (let i = 0; i < 60; i++) if (play(b, R.begin(b), null, dice(i * 13 + 1)).s.over === "done") luck++;
   ok(luck <= 21, b.id, "is won by pushing anyhow", luck, "of 60");
 }
-const n = levels.length * RUNS;
-ok(all / n > 0.85, "a careful hand fails too often", all, "of", n);
-ok(three / n > 0.4 && three / n < 0.98, "three stars are too rare or too cheap", three, "of", n);
-
 /* ---------- always straight at a guest, without a look at the glass: no way through the later bars ---------- */
 const GAMES = 20,
   /* of 20 games with the best order of guests: how many may serve everybody, how many may get three stars */
-  most = { 3: [14, 5], 4: [10, 3], 5: [10, 2], 6: [10, 2] },
-  /* the bar that shows the cat for the first time */
-  first = ["cat"];
+  most = { 3: [14, 5], 4: [10, 3], 5: [10, 2], 6: [10, 2], 7: [10, 2], 8: [10, 3], 9: [10, 2] },
+  /* the bars that show the cat and the cherry for the first time */
+  first = ["cat", "cherry"];
 let lazy = 0,
   lazyBars = 0;
-for (const [c, { levels: bars }] of chapters.entries())
-  for (const b of bars) {
-    if (!most[c + 1] || first.includes(b.id)) continue;
+for (const [c, { levels: row }] of chapters.entries())
+  for (const b of row) {
+    if (!most[c + 1] || first.includes(b.id) || !mine()) continue;
     let won = 0,
       stars = 0;
     for (const order of orders(b.guests.length))
@@ -178,10 +252,49 @@ for (const [c, { levels: bars }] of chapters.entries())
     lazyBars++;
   }
 
+/* ---------- the later bars: two more habits that must not be enough ---------- */
+const start = ({ start: { x, y } }, q) => [Math.atan2(q.x - x, q.y - y), Math.hypot(q.x - x, q.y - y)];
+for (const b of chapters.slice(6).flatMap((c) => c.levels)) {
+  if (first.includes(b.id) || !mine()) continue;
+  /* always at the nearest glass that would become a better one, whatever comes of it */
+  let twin = 0,
+    same = 0;
+  for (let i = 0; i < GAMES; i++) {
+    const r = dice(i * 7 + 2),
+      s = R.begin(b);
+    while (!s.over) {
+      const k = b.glasses[s.pushed],
+        fits = s.glasses.filter((q) => (q.k === R.CHERRY || k === R.CHERRY ? q.k !== k : q.k === k)),
+        near = fits.map((q) => start(b, q)).sort((x, y) => x[1] - y[1])[0],
+        [a, d] = near ?? start(b, { x: b.start.x, y: 150 });
+      R.push(b, s, a + (r() - 0.5) * 0.05, Math.sqrt(2 * 62 * (d + 8)) / R.FAST);
+      R.settle(b, s);
+    }
+    if (s.over === "done" && !s.left) twin++;
+  }
+  ok(twin <= 6, b.id, "is won by always pushing at the nearest equal one", twin, "of", GAMES);
+  /* one push, again and again */
+  for (let i = 0; i < 100; i++) {
+    const r = dice(i * 17 + 5),
+      a = (r() * 2 - 1) * 0.8,
+      p = 0.4 + r() * 0.6,
+      s = R.begin(b);
+    while (!s.over) {
+      R.push(b, s, a + (r() - 0.5) * 0.05, p + (r() - 0.5) * 0.03);
+      R.settle(b, s);
+    }
+    if (s.over === "done" && !s.left) same++;
+  }
+  ok(same <= 10, b.id, "is won by the same push again and again", same, "of 100");
+}
+
 /* ---------- the long evening ---------- */
 let good = 0,
-  blind = 0;
+  blind = 0,
+  evenings = 0;
 for (let i = 1; i < 4; i++) {
+  if (!mine()) continue;
+  evenings++;
   const b = evening(i),
     s = R.begin(b),
     t = R.begin(b),
@@ -198,8 +311,6 @@ for (let i = 1; i < 4; i++) {
   good += R.servedOf(s);
   blind += R.servedOf(t);
 }
-ok(good > blind * 3 && good > 40, "a careful hand isn't better in the long evening", good, blind);
-if (bad) process.exit(1);
-console.log(
-  `slide-the-glass ok: ${levels.length} bars, a careful hand serves everybody in ${Math.round((all / n) * 100)}% (three stars ${Math.round((three / n) * 100)}%), always straight at a guest ${Math.round((lazy / lazyBars / GAMES) * 100)}% from chapter 3 on, long evening ${Math.round(good / 3)} guests, blind ${Math.round(blind / 3)}`,
-);
+process.send({ all, three, lazy, lazyBars, bars, good, blind, evenings });
+process.disconnect();
+if (bad) process.exitCode = 1;
