@@ -591,7 +591,10 @@
             </div>
             <div class="txt">
               <h2>One week at the court</h2>
-              <p>The Queen is in a bad mood. What do you wear, and how deep do you bow? Somebody knows.</p>
+              <p>
+                The Queen is in a bad mood. How deep do you bow? Somebody knows. And across the river, one of four
+                always lies.
+              </p>
               <b id="end"></b></div
           ></a>
         </li>
@@ -997,7 +1000,7 @@
         set("van", sum(read("bus")) ? `${sum(read("bus"))} of 96 stars` : "");
         set(
           "end",
-          Object.keys(read("court")?.done ?? {}).length ? `${Object.keys(read("court").done).length} of 9 ends` : "",
+          Object.keys(read("court")?.done ?? {}).length ? `${Object.keys(read("court").done).length} of 18 ends` : "",
         );
         set("gls", sum(read("bar")) ? `${sum(read("bar"))} of 135 stars` : "");
         set("gld", sum(read("glade")) ? `${sum(read("glade"))} of 30 stars` : "");

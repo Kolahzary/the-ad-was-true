@@ -1,14 +1,17 @@
 // One week at the court: the pages, the stage and the notebook. The rules are in week.ts, the words in story.ts.
+// The week across the river is played on the same pages: abroad.ts and river.ts.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still } from "../../../shared/kit";
+import { SAYS, SERVANTS, drawAbroad, finishFar, proved } from "./abroad";
 import { CUTS, HAIR, SKIN, bustOf } from "./people";
 import type { Look } from "./people";
 import { coatIcon } from "./places";
+import { FAR_ENDS, FAR_LOOKS, farBeats, farLesson, farNotes } from "./river";
 import { air, play, talk, wake } from "./sound";
 import { WIDE, actors, scenery } from "./stage";
 import type { Actor, Picture } from "./stage";
 import { DAYS, ENDS, LOOKS, NAMES, ROOMS, beats, lesson } from "./story";
 import * as W from "./week";
-import type { Choice, Colour, EndId, Line, Mood, Place, Room, State, Who } from "./week";
+import type { Beat, Choice, Colour, EndId, Line, Mood, Place, Room, State, Who } from "./week";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "ad" | "look" | "talk" | "rooms" | "choice" | "end" | "book";
@@ -18,8 +21,58 @@ interface Save {
   seen: boolean;
   look: Look;
   /** The week that is on: what is true in it, and every move so far. */
-  week: { seed: number; did: string[] } | null;
+  week: Week | null;
 }
+interface Week {
+  seed: number;
+  did: string[];
+  /** 1: the week is spent across the river. */
+  far?: number;
+}
+
+/* ---------- the two courts ---------- */
+type Known = Exclude<Who, "" | "you">;
+interface Court {
+  beats: Beat[];
+  /** The three who count, and where in the state their trust stands. */
+  three: [Known, "q" | "g" | "d"][];
+  begin: (seed: number) => State;
+  finish: (s: State) => EndId;
+  lesson: (b: Choice, s: State) => { how: "notebook" | "missed" | "told" | "guess"; t: string };
+  look: (key: string) => { door: string; says: (s: State) => Line[]; note: (s: State) => string };
+}
+const HOME: Court = {
+    beats,
+    three: [
+      ["queen", "q"],
+      ["general", "g"],
+      ["duke", "d"],
+    ],
+    begin: (seed) => W.begin(W.draw(seed)),
+    finish: W.finish,
+    lesson,
+    look: (k) => ({
+      door: LOOKS[k].door,
+      says: (s) => LOOKS[k].says(s.f, s),
+      note: (s) => LOOKS[k].note(s.f, s),
+    }),
+  },
+  AWAY: Court = {
+    beats: farBeats,
+    three: [
+      ["linus", "q"],
+      ["hedwig", "g"],
+      ["pike", "d"],
+    ],
+    begin: (seed) => ({ ...W.begin(W.draw(seed)), a: drawAbroad(seed), coat: "blue" }),
+    finish: finishFar,
+    lesson: farLesson,
+    look: (k) => FAR_LOOKS[k],
+  };
+const ALL_ENDS = { ...ENDS, ...FAR_ENDS };
+/** Where the week that is on is spent. */
+let court = HOME;
+const again = (c: Court, seed: number, did: string[], upTo = 9) => W.again(c.beats, seed, did, upTo, c.begin(seed));
 let save: Save = { done: {}, seen: false, look: { skin: 1, hair: 1, cut: 2 }, week: null };
 let S: State = W.begin(W.draw(1)),
   mode: Mode = "menu",
@@ -53,7 +106,7 @@ const pic: Picture = {
   sash: "red",
   look: save.look,
 };
-const beat = () => beats[S.at];
+const beat = () => court.beats[S.at];
 
 /* ---------- the stage ---------- */
 const cv = $("cv") as HTMLCanvasElement,
@@ -102,7 +155,7 @@ const wallOf = () => {
   scenery(q, pic.place);
 };
 const FEEL = (n: number, who: Who): Mood =>
-  who === "duke"
+  who === "duke" || who === "pike"
     ? n < -1
       ? "rage"
       : n < 0
@@ -119,14 +172,9 @@ const FEEL = (n: number, who: Who): Mood =>
           : n < 5
             ? "glad"
             : "laugh";
-const THREE = [
-  ["queen", "q"],
-  ["general", "g"],
-  ["duke", "d"],
-] as const;
 /** Whoever has met you is shown at the top, with the face they make when they think of you. */
 const met = () =>
-  THREE.filter((_, i) => (beat()?.day ?? 6) > i || (i === 0 && S.log.length > 0) || (i === 1 && S.g !== 0));
+  court.three.filter((_, i) => (beat()?.day ?? 6) > i || (i === 0 && S.log.length > 0) || (i === 1 && S.g !== 0));
 const draw = () => {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, innerWidth, innerHeight);
@@ -148,7 +196,14 @@ const small = (c: HTMLCanvasElement, who: Who, mood: Mood, w = 44) => {
   c.width = c.height = w * 2.5;
   const q = c.getContext("2d")!;
   q.setTransform(2.5, 0, 0, 2.5, 0, 0);
-  bustOf(q, who, w / 2, w * 0.6, w / 108, { mood, t: 0.4, talk: 0, sash: S.f.sash, coat: S.coat, look: save.look });
+  bustOf(q, who, w / 2, w * (who === "linus" ? 0.44 : 0.6), w / 108, {
+    mood,
+    t: 0.4,
+    talk: 0,
+    sash: S.f.sash,
+    coat: S.coat,
+    look: save.look,
+  });
 };
 let facesNow = "";
 const faces = () => {
@@ -165,7 +220,7 @@ const faces = () => {
   on.forEach(([w, k], i) => small($("faces").children[i] as HTMLCanvasElement, w, FEEL(S[k], w)));
 };
 const THINKS = (n: number, who: Who) =>
-  who === "duke"
+  who === "duke" || who === "pike"
     ? n < 0
       ? "doesn't trust you"
       : n < 2
@@ -181,7 +236,11 @@ const THINKS = (n: number, who: Who) =>
             ? "likes you"
             : who === "queen"
               ? "would share her last biscuit with you"
-              : "would march through any puddle for you";
+              : who === "linus"
+                ? "would let you hold the crown"
+                : who === "hedwig"
+                  ? "would let you read chapter nine"
+                  : "would march through any puddle for you";
 
 /* ---------- talking ---------- */
 const only = (...on: string[]) => {
@@ -206,7 +265,7 @@ const speak = (l: Line) => {
     if (a) a.mood = l.mood ?? a.mood;
     else {
       if (pic.cast.length > 2) pic.cast.shift();
-      pic.cast.push({ who: l.who, mood: l.mood ?? (l.who === "duke" ? "sly" : "calm") });
+      pic.cast.push({ who: l.who, mood: l.mood ?? (l.who === "duke" || l.who === "pike" ? "sly" : "calm") });
     }
   }
 };
@@ -250,6 +309,17 @@ const WAITING: Record<string, Who[]> = {
   notes: ["queen", "duke"],
   toast: ["queen", "general"],
 };
+const WAITING_FAR: Record<string, Who[]> = {
+  greet: ["linus"],
+  gift: ["linus", "hedwig"],
+  game: ["linus"],
+  purse: ["linus", "pike", "hedwig"],
+  ear: ["linus", "hedwig"],
+  bridge: ["linus", "hedwig"],
+  why: ["linus"],
+  plan: ["linus", "hedwig"],
+  wish: ["linus", "hedwig"],
+};
 const clean = () => {
   pic.cast = [];
   pic.show = "";
@@ -260,13 +330,13 @@ const clean = () => {
 
 /* ---------- the week goes on ---------- */
 const did = (m: string) => {
-  const n = W.move(beats, S, m)!;
+  const n = W.move(court.beats, S, m)!;
   save.week!.did.push(m);
   S = n;
   store();
 };
 const step = () => {
-  if (S.end || S.at >= beats.length) return theEnd();
+  if (S.end || S.at >= court.beats.length) return theEnd();
   const b = beat();
   asking = false;
   hud();
@@ -288,11 +358,11 @@ const step = () => {
     );
   }
   asking = true;
-  pic.back = b.place === "throne" && b.day === 0;
+  pic.back = (b.place === "throne" && b.day === 0) || b.id === "greet";
   /* whoever is waiting for an answer is there from the start */
-  pic.cast = (WAITING[b.id] ?? []).map((who) => ({
+  pic.cast = ((S.a ? WAITING_FAR : WAITING)[b.id] ?? []).map((who) => ({
     who,
-    mood: who === "duke" ? "sly" : FEEL(who === "queen" ? S.q : S.g, who),
+    mood: who === "duke" || who === "pike" ? "sly" : FEEL(S[court.three.find(([w]) => w === who)?.[1] ?? "q"], who),
   }));
   if (b.id === "coat" || b.id === "coat2") {
     pic.cast = [{ who: "you", mood: b.day ? "calm" : "shock" }];
@@ -325,13 +395,13 @@ const corridor = () => {
   pic.place = "corridor";
   pic.cast = [{ who: "you", mood: "calm" }];
   $("chips").innerHTML = "";
-  const n = W.left(beats, S);
+  const n = W.left(court.beats, S);
   $("panel").className = "rooms";
   $("panel").innerHTML =
     `<p>${n === b.visits ? esc(b.lines[0].t) : "There's time for one more room."}</p><div class="grid">${b.rooms
       .map((r) => {
         const was = W.been(S, `${b.day}.${r}`);
-        return `<button data-room="${r}"${was ? " disabled" : ""}><b>${ROOMS[r]}</b><span>${was ? "You were here." : esc(LOOKS[`${b.day}.${r}`].door)}</span></button>`;
+        return `<button data-room="${r}"${was ? " disabled" : ""}><b>${ROOMS[r]}</b><span>${was ? "You were here." : esc(court.look(`${b.day}.${r}`).door)}</span></button>`;
       })
       .join("")}</div>`;
   $("panel").scrollTop = 0;
@@ -340,14 +410,14 @@ const corridor = () => {
 };
 const enter = (r: Room) => {
   const b = beat(),
-    look = LOOKS[`${b.day}.${r}`],
+    look = court.look(`${b.day}.${r}`),
     was = S;
   play("door");
   did(r);
   clean();
   asking = false;
   say(
-    look.says(was.f, was),
+    look.says(was),
     () => {
       const n = $("book");
       n.classList.remove("up");
@@ -364,15 +434,20 @@ const options = (b: Choice) => {
   mode = "choice";
   asking = false;
   const all = b.options(S),
-    coats = all.every((o) => o.coat);
-  $("panel").className = coats ? "coats" : "choice";
+    coats = all.every((o) => o.coat),
+    one = (id: string) => SERVANTS.find((w) => w === id),
+    /* one of the four: their faces, two and two, so that all of it fits on a small phone */
+    four = all.some((o) => one(o.id));
+  $("panel").className = coats ? "coats" : four ? "choice four" : "choice";
   $("panel").innerHTML = `${plate(line!)}<div class="${coats ? "grid" : "list"}">${all
     .map(
       (o) =>
-        `<button data-pick="${o.id}">${coats ? `<canvas data-coat="${o.coat}"></canvas>` : ""}<span>${esc(o.text)}</span></button>`,
+        `<button data-pick="${o.id}">${coats ? `<canvas data-coat="${o.coat}"></canvas>` : one(o.id) ? `<canvas data-face="${o.id}"></canvas>` : ""}<span>${esc(one(o.id) ? NAMES[one(o.id)!].split(",")[0] : o.text)}</span></button>`,
     )
     .join("")}</div>`;
-  for (const c of $("panel").querySelectorAll<HTMLCanvasElement>("canvas")) {
+  for (const c of $("panel").querySelectorAll<HTMLCanvasElement>("[data-face]"))
+    small(c, c.dataset.face as Who, "calm");
+  for (const c of $("panel").querySelectorAll<HTMLCanvasElement>("[data-coat]")) {
     c.width = c.height = 140;
     const q = c.getContext("2d")!;
     q.setTransform(0.86, 0, 0, 0.86, 70, 68);
@@ -397,9 +472,10 @@ const pick = (id: string) => {
   } else if (b.then) clean();
   pic.show = "";
   if (b.id === "bow") bowTo = id === "floor" ? 1 : id === "bow" ? 0.45 : 0.12;
+  if (b.id === "greet") bowTo = id === "king" ? 1 : id === "mid" ? 0.45 : 0.05;
   /* the faces change at once, before anybody says a word */
   for (const a of pic.cast) {
-    const k = THREE.find(([w]) => w === a.who)?.[1],
+    const k = court.three.find(([w]) => w === a.who)?.[1],
       n = k ? S[k] - was[k] : 0;
     if (n) a.mood = n > 0 ? "glad" : "cross";
   }
@@ -415,15 +491,23 @@ const pick = (id: string) => {
     b.then && !o.says[0].who ? "corridor" : (b.then ?? b.place),
   );
 };
+const CALLED: Partial<Record<Who, string>> = {
+  queen: "The Queen",
+  general: "The General",
+  duke: "The Duke",
+  linus: "The King",
+  hedwig: "Aunt Hedwig",
+  pike: "The Baron",
+};
 /** What changed, said in words: nobody should have to guess it from a face. */
 const react = (was: State) => {
   let sum = 0;
-  for (const [w, k] of THREE) {
+  for (const [w, k] of court.three) {
     const n = S[k] - was[k];
     if (!n) continue;
-    if (w !== "duke") sum += n;
+    if (k !== "d") sum += n;
     chip(
-      `<canvas data-w="${w}" data-n="${n}"></canvas>${NAMES[w].split(" ")[0] === "Queen" ? "The Queen" : w === "duke" ? "The Duke" : "The General"} trusts you ${Math.abs(n) > 1 ? "much " : ""}${n > 0 ? "more" : "less"}`,
+      `<canvas data-w="${w}" data-n="${n}"></canvas>${CALLED[w]} trusts you ${Math.abs(n) > 1 ? "much " : ""}${n > 0 ? "more" : "less"}`,
       n > 0 ? "up" : "down",
     );
   }
@@ -441,10 +525,10 @@ const chip = (html: string, c = "") => {
 };
 
 /* ---------- the notebook ---------- */
-const heard = () => S.at > beats.findIndex((b) => b.id === "secret");
+const heard = () => !S.a && S.at > beats.findIndex((b) => b.id === "secret");
 const notes = () => {
   const by: Record<number, string[]> = {};
-  for (const r of S.seen) (by[+r[0]] ??= []).push(LOOKS[r].note(S.f, S));
+  for (const r of S.seen) (by[+r[0]] ??= []).push(court.look(r).note(S));
   if (heard()) (by[0] ??= []).push("The Queen calls the General a kettle. “That stays between us two”, she said.");
   if (W.has(S, "lie"))
     (by[1] ??= []).push("You told the General that the Queen couldn't do without him. She never said that.");
@@ -452,6 +536,30 @@ const notes = () => {
     (by[2] ??= []).push("In the letter: “Sunday, at the toast. Twelve men. Wait until the light goes out.”");
   if (W.has(S, "pretend")) (by[5] ??= []).push("The Duke believes that you will put out the big candle at the toast.");
   return Object.entries(by).sort((a, b) => +b[0] - +a[0]);
+};
+/** Across the river it matters who said it: the notes stand below whoever said them, and what has come out is ticked off. */
+const TICK =
+    '<svg class="yes" viewBox="0 0 24 24" role="img" aria-label="It was true"><path d="m4 13 5 5L20 6"/></svg>',
+  CROSS =
+    '<svg class="no" viewBox="0 0 24 24" role="img" aria-label="It was not true"><path d="m5 5 14 14M19 5 5 19"/></svg>';
+const sayings = () => {
+  const row = (k: string) => {
+      const p = proved(S, k);
+      return `<li>${p === null ? "" : p ? TICK : CROSS}<b>${DAYS[+k[0]]}.</b> ${esc(court.look(k).note(S))}</li>`;
+    },
+    of = (w: Who) => S.seen.filter((k) => SAYS[k][0] === w);
+  return (
+    `<ul class="notes">${farNotes(S)
+      .map(([, t]) => `<li>${esc(t)}</li>`)
+      .join("")}</ul>` +
+    SERVANTS.filter((w) => of(w).length)
+      .map(
+        (w) =>
+          `<h3 class="said"><canvas data-s="${w}"></canvas>${NAMES[w]}</h3><ul class="notes">${of(w).map(row).join("")}</ul>`,
+      ) // prettier-ignore
+      .join("") +
+    (of("").length ? `<h3>With your own eyes</h3><ul class="notes">${of("").map(row).join("")}</ul>` : "")
+  );
 };
 const book = () => {
   if (!["talk", "rooms", "choice"].includes(mode)) return;
@@ -468,13 +576,18 @@ const book = () => {
           .join("")}</ul>`
       : ""
   }${
-    all.length
-      ? all
-          .map(([d, l]) => `<h3>${DAYS[+d]}</h3><ul class="notes">${l.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`)
-          .join("")
-      : "<p>Still empty. Look around in the morning: whatever you see or hear is written down here.</p>"
+    S.a
+      ? sayings()
+      : all.length
+        ? all
+            .map(
+              ([d, l]) => `<h3>${DAYS[+d]}</h3><ul class="notes">${l.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`,
+            )
+            .join("")
+        : "<p>Still empty. Look around in the morning: whatever you see or hear is written down here.</p>"
   }<button class="go" id="shut">Go on</button><div class="two"><button id="lv">The start page</button><button data-all>All games</button></div>`;
   met().forEach(([w, k], i) => small(c.querySelectorAll("canvas")[i], w, FEEL(S[k], w)));
+  for (const q of c.querySelectorAll<HTMLCanvasElement>("[data-s]")) small(q, q.dataset.s as Who, "calm", 36);
   $("shut").onclick = shut;
   $("lv").onclick = menu;
   show("card", true);
@@ -490,22 +603,25 @@ const shut = () => {
 
 /* ---------- how it ends ---------- */
 const scenePic = (id: EndId): Partial<Picture> => ({
-  place: ENDS[id].place,
-  cast: ENDS[id].cast.map(([who, mood]) => ({ who, mood }) as Actor),
+  place: ALL_ENDS[id].place,
+  cast: ALL_ENDS[id].cast.map(([who, mood]) => ({ who, mood }) as Actor),
   dog: id === "reader" || id === "seat",
   seat: id === "seat",
   show: "",
   says: "",
   back: false,
 });
+/** The last week that went wrong, and the day on which it did. */
+let retry: { day: number; go: () => void } | null = null;
 const theEnd = () => {
-  const id = W.finish(S),
-    e = ENDS[id],
+  const id = court.finish(S),
+    e = ALL_ENDS[id],
     w = W.worst(S),
     first = !save.done[id];
   save.done[id] = e.stars;
   const seed = save.week!.seed,
-    moves = save.week!.did;
+    moves = save.week!.did,
+    here = court;
   save.week = null;
   store();
   mode = "end";
@@ -517,14 +633,14 @@ const theEnd = () => {
   let why = "",
     to = -1;
   if (w) {
-    const b = beats.find((b) => b.id === w.id) as Choice,
+    const b = here.beats.find((b) => b.id === w.id) as Choice,
       /* the answers as they were on that day */
-      at = W.again(beats, seed, moves, b.day)!,
+      at = again(here, seed, moves, b.day)!,
       then = whenAsked(b, moves, seed),
       o = b.options(then).find((o) => o.id === w.pick)?.text ?? w.pick,
-      { how, t } = lesson(b, then);
-    to = at.s.at < beats.length ? b.day : -1;
-    why = `<div class="why"><h3>${e.stars === 3 ? "What could have gone better" : "What cost you the most"}</h3><p><b>${DAYS[b.day]}:</b> ${esc(o)}</p><p><b>${{ told: "You could have known:", notebook: "You had it in your notebook:", missed: "The clue you walked past:" }[how]}</b> ${esc(t)}</p></div>`;
+      { how, t } = here.lesson(b, then);
+    to = at.s.at < here.beats.length ? b.day : -1;
+    why = `<div class="why"><h3>${e.stars === 3 ? "What could have gone better" : "What cost you the most"}</h3><p><b>${DAYS[b.day]}, you chose:</b> ${esc(o)}</p><p><b>${{ told: "You could have known:", notebook: "You had it in your notebook:", missed: "The clue you walked past:", guess: "Nobody could be sure of it. This is how it was:" }[how]}</b> ${esc(t)}</p></div>`;
   }
   tall = true;
   size();
@@ -532,9 +648,11 @@ const theEnd = () => {
   $("panel").innerHTML =
     `<div class="st">${starRow(e.stars)}</div><h2>${e.name}</h2><p>${esc(e.t)}</p>${why}<button class="go" id="new">A new week</button><div class="two">${to >= 0 && e.stars < 3 ? `<button id="re">Back to ${DAYS[to]}</button>` : ""}<button id="lv">All ends${first ? " (1 new)" : ""}</button></div>`;
   $("panel").scrollTop = 0;
-  $("new").onclick = () => fresh();
+  $("new").onclick = () => fresh(here);
   $("lv").onclick = menu;
-  if (to >= 0 && e.stars < 3) $("re").onclick = () => backTo(seed, moves, to);
+  /* the way back stays open as long as this page does, also after a look at all the ends */
+  retry = to >= 0 && e.stars < 3 ? { day: to, go: () => start(seed, moves, to, here) } : null;
+  if (retry) $("re").onclick = retry.go;
   $("day").textContent = "The end";
   $("book").hidden = true;
   play(e.stars > 1 ? "good" : "bad");
@@ -545,8 +663,8 @@ const theEnd = () => {
 /** The week as it was when this was asked. */
 const whenAsked = (b: Choice, moves: string[], seed: number): W.State => {
   for (let n = moves.length; n >= 0; n--) {
-    const r = W.again(beats, seed, moves.slice(0, n));
-    if (r && beats[r.s.at]?.id === b.id && !r.s.end) return r.s;
+    const r = again(court, seed, moves.slice(0, n));
+    if (r && court.beats[r.s.at]?.id === b.id && !r.s.end) return r.s;
   }
   return S;
 };
@@ -568,17 +686,19 @@ const begin = () => {
   size();
   step();
 };
-const start = (seed: number, moves: string[], upTo = 9) => {
+const start = (seed: number, moves: string[], upTo = 9, where = HOME) => {
   wake();
-  const r = W.again(beats, seed, moves, upTo) ?? { s: W.begin(W.draw(seed)), did: [] };
+  court = where;
+  const r = again(court, seed, moves, upTo) ?? { s: court.begin(seed), did: [] };
   S = r.s;
-  save.week = { seed, did: r.did };
+  retry = null;
+  save.week = court === AWAY ? { seed, did: r.did, far: 1 } : { seed, did: r.did };
   store();
   begin();
 };
-const backTo = (seed: number, moves: string[], d: number) => start(seed, moves, d);
-const fresh = (seed = 1 + Math.floor(Math.random() * 1e9)) => start(seed, []);
-const goOn = () => (save.week ? start(save.week.seed, save.week.did) : fresh());
+const fresh = (where = HOME, seed = 1 + Math.floor(Math.random() * 1e9)) => start(seed, [], 9, where);
+const courtOf = (w: Week) => (w.far ? AWAY : HOME);
+const goOn = () => (save.week ? start(save.week.seed, save.week.did, 9, courtOf(save.week)) : fresh());
 /** The mirror: who are you? */
 const mirror = (after: () => void) => {
   mode = "look";
@@ -626,30 +746,82 @@ const mirror = (after: () => void) => {
   };
   paint();
 };
-const IDS = Object.keys(ENDS) as EndId[];
+const NEAR_IDS = Object.keys(ENDS) as EndId[],
+  FAR_IDS = Object.keys(FAR_ENDS) as EndId[];
 const menu = () => {
   mode = "menu";
   only("menu");
   $("banner").hidden = true;
   $("chips").innerHTML = "";
-  const n = IDS.filter((i) => save.done[i]).length,
-    w = save.week && W.again(beats, save.week.seed, save.week.did);
-  if (save.week && !w) save.week = null;
-  $("total").innerHTML = `<b>${n}</b> of ${IDS.length} ends`;
-  $("go").textContent = w
-    ? `Go on, ${DAYS[beats[Math.min(w.s.at, beats.length - 1)].day]}`
-    : n
-      ? "A new week"
-      : "Begin the week";
-  $("go").onclick = () => (w ? goOn() : n ? fresh() : mirror(() => fresh()));
-  show("other", !!w);
-  $("ends").innerHTML = IDS.map((i) => {
-    const e = ENDS[i],
-      got = !!save.done[i];
-    return `<li class="${got ? "" : "no"}"><canvas data-e="${i}"></canvas><b>${got ? e.name : "?"}</b><span class="st" role="img" aria-label="${e.stars} ${e.stars > 1 ? "stars" : "star"}">${starRow(e.stars)}</span></li>`;
-  }).join("");
-  for (const c of $("ends").querySelectorAll<HTMLCanvasElement>("canvas"))
-    picture(c, c.dataset.e as EndId, !!save.done[c.dataset.e!]);
+  const got = (ids: EndId[]) => ids.filter((i) => save.done[i]).length,
+    near = got(NEAR_IDS),
+    far = got(FAR_IDS),
+    /* the river is for whoever has been through a week here */
+    open = near > 0 || far > 0,
+    on = save.week && again(courtOf(save.week), save.week.seed, save.week.did),
+    here = save.week && courtOf(save.week);
+  if (save.week && !on) save.week = null;
+  $("total").innerHTML = `<b>${near + far}</b> of ${NEAR_IDS.length + FAR_IDS.length} ends`;
+  /* first what is on, then what is new, then once more */
+  const news = open && !far,
+    main: [string, () => void] = on
+      ? [`Go on, ${DAYS[here!.beats[Math.min(on.s.at, here!.beats.length - 1)].day]}`, goOn]
+      : news
+        ? ["New: a week across the river", () => fresh(AWAY)]
+        : near
+          ? ["A new week at the court", () => fresh()]
+          : ["Begin the week", () => mirror(() => fresh())];
+  $("go").textContent = main[0];
+  $("go").onclick = main[1];
+  const plain = (id: string, text: string, f: () => void) => {
+    show(id, !!text);
+    $(id).textContent = text;
+    $(id).onclick = () => {
+      wake();
+      f();
+    };
+  };
+  const back = !on && retry;
+  plain("re2", back ? `Back to ${DAYS[back.day]}` : "", () => back && back.go());
+  plain(
+    "other",
+    on
+      ? here === AWAY
+        ? "Leave this week, begin one at the court"
+        : "Leave this week, begin a new one"
+      : news
+        ? "A new week at the court"
+        : "",
+    () => fresh(),
+  );
+  plain(
+    "far",
+    open && (on || far)
+      ? !on
+        ? "A new week across the river"
+        : here === AWAY
+          ? "Leave this week, begin a new one"
+          : `${far ? "Leave" : "New: leave"} this week, cross the river`
+      : "",
+    () => fresh(AWAY),
+  );
+  $("farText").textContent = open
+    ? "A king who is nine, his aunt, and four servants who know everything. One of the four always lies."
+    : "This opens when you have lived through one week at the court.";
+  for (const [el, ids] of [
+    ["ends", NEAR_IDS],
+    ["ends2", FAR_IDS],
+  ] as const) {
+    $(el).innerHTML = ids
+      .map((i) => {
+        const e = ALL_ENDS[i],
+          done = !!save.done[i];
+        return `<li class="${done ? "" : "no"}"><canvas data-e="${i}"></canvas><b>${done ? e.name : "?"}</b><span class="st" role="img" aria-label="${e.stars} ${e.stars > 1 ? "stars" : "star"}">${starRow(e.stars)}</span></li>`;
+      })
+      .join("");
+    for (const c of $(el).querySelectorAll<HTMLCanvasElement>("canvas"))
+      picture(c, c.dataset.e as EndId, !!save.done[c.dataset.e!]);
+  }
 };
 const picture = (c: HTMLCanvasElement, id: EndId, got: boolean) => {
   c.width = 260;
@@ -658,7 +830,7 @@ const picture = (c: HTMLCanvasElement, id: EndId, got: boolean) => {
     k = 260 / WIDE;
   if (!got) return;
   q.setTransform(k, 0, 0, k, 0, 190);
-  scenery(q, ENDS[id].place);
+  scenery(q, ALL_ENDS[id].place);
   actors(q, { ...pic, ...scenePic(id), coat: "blue", look: save.look } as Picture, 0.4, true);
 };
 
@@ -797,7 +969,6 @@ button("faces", book);
 button("skip", yourTurn);
 button("watch", startAd);
 button("me2", () => mirror(menu));
-button("other", () => fresh());
 addEventListener("resize", size);
 
 /* ---------- loop ---------- */
@@ -866,11 +1037,15 @@ Object.assign(window, {
     },
     start,
     fresh,
+    river: (seed: number, moves: string[] = [], upTo = 9) => start(seed, moves, upTo, AWAY),
     menu,
     mirror,
     tick,
-    beats,
+    get beats() {
+      return court.beats;
+    },
     week: W,
+    says: SAYS,
   },
 });
 boot();

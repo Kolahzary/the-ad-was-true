@@ -289,6 +289,28 @@
         height: 62px;
         flex: none;
       }
+      .four .list {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .four .list button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 56px;
+        padding: 4px 10px 7px;
+      }
+      .four .list button:last-child {
+        grid-column: 1/-1;
+        min-height: 48px;
+        padding-left: 15px;
+      }
+      .four canvas {
+        width: 44px;
+        height: 44px;
+        flex: none;
+        border-radius: 12px;
+      }
       .mirror h1 {
         text-align: center;
         font-size: 26px;
@@ -504,6 +526,31 @@
         border-bottom: 2px dotted #cdb47e;
         line-height: 1.25;
       }
+      .said {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .said canvas {
+        width: 36px;
+        height: 36px;
+        flex: none;
+      }
+      .notes svg {
+        width: 19px;
+        height: 19px;
+        margin: 0 5px -4px 0;
+        fill: none;
+        stroke-width: 4.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .notes .yes {
+        stroke: #2f8a3e;
+      }
+      .notes .no {
+        stroke: #d3263a;
+      }
       .notes + .go,
       .who + .go {
         margin-top: 14px;
@@ -694,7 +741,7 @@
       #menu .go {
         color: var(--ink);
       }
-      #ends {
+      .ends {
         list-style: none;
         margin: 10px 0 0;
         padding: 0;
@@ -702,7 +749,7 @@
         grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
         gap: 10px;
       }
-      #ends li {
+      .ends li {
         border-radius: 16px;
         background: var(--cream);
         color: var(--ink);
@@ -711,34 +758,34 @@
         text-align: center;
         padding-bottom: 12px;
       }
-      #ends canvas {
+      .ends canvas {
         display: block;
         width: 100%;
         aspect-ratio: 26/19;
       }
-      #ends b {
+      .ends b {
         display: block;
         font-size: 16px;
         font-weight: 800;
         line-height: 1.15;
         padding: 6px 6px 4px;
       }
-      #ends .no {
+      .ends .no {
         background: #2b1f52;
         color: #b7a7e0;
         box-shadow: none;
       }
-      #ends .no canvas {
+      .ends .no canvas {
         display: none;
       }
-      #ends .no b {
+      .ends .no b {
         font-size: 44px;
         padding: 22px 0 14px;
       }
-      #ends .no .st svg.on {
+      .ends .no .st svg.on {
         fill: #8f7cd0;
       }
-      #ends .no .st svg {
+      .ends .no .st svg {
         fill: #40326f;
       }
       #menu > div > h2 {
@@ -831,11 +878,16 @@
           <p id="total"></p>
         </header>
         <button class="go" id="go">Begin the week</button>
-        <button class="plain" id="other">Leave this week, begin a new one</button>
+        <button class="plain" id="re2" hidden></button>
+        <button class="plain" id="other" hidden></button>
+        <button class="plain" id="far" hidden></button>
         <button class="plain" id="me2">Who you are</button>
-        <h2>How it can end</h2>
+        <h2>How it can end at the court</h2>
         <p>Every week something else is true. What people like, what they hide, and who took the seal.</p>
-        <ul id="ends"></ul>
+        <ul class="ends" id="ends"></ul>
+        <h2>How it can end across the river</h2>
+        <p id="farText"></p>
+        <ul class="ends" id="ends2"></ul>
         <button id="watch">Watch the fake ad again</button>
       </div>
     </div>

@@ -51,7 +51,7 @@ interface Features {
   shade: string;
 }
 /** talk: 0 to 1, how far the mouth is open for a word. */
-const face = (g: G, mood: Mood, t: number, talk: number, o: Features) => {
+export const face = (g: G, mood: Mood, t: number, talk: number, o: Features) => {
   const f = FACES[mood],
     gap = o.gap ?? 14,
     blink = (t * 0.31 + gap * 0.17) % 1 > 0.965 ? 0.1 : 1;
@@ -126,7 +126,7 @@ const face = (g: G, mood: Mood, t: number, talk: number, o: Features) => {
 };
 
 /* ---------- parts ---------- */
-const bust = (g: G, w: number, c: string, neck = 13, h = 104) =>
+export const bust = (g: G, w: number, c: string, neck = 13, h = 104) =>
   curve(
     g,
     `M${-w} 6C${-w - 5} ${-h * 0.62} ${-w * 0.86} ${-h * 0.82} ${-neck} ${-h}H${neck}C${w * 0.86} ${-h * 0.82} ${w + 5} ${-h * 0.62} ${w} 6Z`,
@@ -135,16 +135,16 @@ const bust = (g: G, w: number, c: string, neck = 13, h = 104) =>
     c,
     3,
   );
-const neck = (g: G, c: string, w = 13) => (box(g, -w, -122, w * 2, 26, 4), done(g, c, 2.6));
-const head = (g: G, c: string, rx = 34, ry = 39) => (oval(g, 0, 0, rx, ry), done(g, c, 3));
-const ears = (g: G, c: string, x = 34) => {
+export const neck = (g: G, c: string, w = 13) => (box(g, -w, -122, w * 2, 26, 4), done(g, c, 2.6));
+export const head = (g: G, c: string, rx = 34, ry = 39) => (oval(g, 0, 0, rx, ry), done(g, c, 3));
+export const ears = (g: G, c: string, x = 34) => {
   for (const s of [-1, 1]) (oval(g, s * x, 3, 6, 9), done(g, c, 2.6));
 };
-const arms = (g: G, w: number, c: string) => {
+export const arms = (g: G, w: number, c: string) => {
   /* the lines where the arms are */
   for (const s of [-1, 1]) line(g, [s * (w - 17), 4, s * (w - 20), -44], c, 2.6);
 };
-const hand = (g: G, x: number, y: number, c: string, r = 9) => (oval(g, x, y, r, r * 0.9), done(g, c, 2.6));
+export const hand = (g: G, x: number, y: number, c: string, r = 9) => (oval(g, x, y, r, r * 0.9), done(g, c, 2.6));
 
 export interface Pose {
   mood: Mood;
@@ -156,7 +156,7 @@ export interface Pose {
   look?: Look;
 }
 /* ---------- everybody ---------- */
-const HY = -146;
+export const HY = -146;
 const queen = (g: G, p: Pose) => {
   const skin = "#ffd9c2";
   /* hair behind: a tower */
@@ -583,7 +583,8 @@ export const back = (g: G, x: number, y: number, bow: number, p: Pose) => {
       (oval(g, spot(i, 1) * 50 - 25, spot(i, 2) * 54 - 28, 6), done(g, "rgba(0,0,0,.14)", 0));
   g.restore();
 };
-const DRAW: Partial<Record<Who, (g: G, p: Pose) => void>> = {
+/** The people across the river are in folk.ts and are added from there. */
+export const DRAW: Partial<Record<Who, (g: G, p: Pose) => void>> = {
   queen,
   general,
   duke,

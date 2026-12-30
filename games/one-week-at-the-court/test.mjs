@@ -1,6 +1,21 @@
 // Walks through every way a week can go, and checks that nothing in it is a guess.
 import * as W from "./src/week.ts";
 import { ENDS, LOOKS, ROOMS, beats as B, lesson } from "./src/story.ts";
+import {
+  ABOUT,
+  SAYS,
+  SERVANTS,
+  TOPICS,
+  bridged,
+  claim,
+  could,
+  drawAbroad,
+  finishFar,
+  proved,
+  worlds,
+} from "./src/abroad.ts";
+import { FAR_ENDS, FAR_LOOKS, farBeats as F, farLesson, farNotes, sure } from "./src/river.ts";
+import * as far from "./far.mjs";
 import { attentive, ends, over, wise } from "./walk.mjs";
 let bad = 0;
 const ok = (c, ...t) => {
@@ -301,7 +316,187 @@ for (const f of facts.slice(0, 80))
     }
   ok(back > 300, "nobody ever comes back", back);
 }
+/* ========== the week across the river ========== */
+const river = { believer: 0, thinker: 0, planner: 0 };
+{
+  const G = F.filter((b) => b.kind === "choice"),
+    all = Array.from({ length: 300 }, (_, i) => drawAbroad(i * 7919 + 1)),
+    where = F.filter((b) => b.kind === "rooms").flatMap((b) => b.rooms.map((r) => `${b.day}.${r}`));
+  /* ---------- what is true, and who lies ---------- */
+  for (const a of all) {
+    ok(a.liar !== a.next, "the same liar twice", a);
+    ok(a.slip !== a.is.plan, "the Baron says something wrong about himself", a);
+    for (const t of Object.keys(TOPICS))
+      ok(a.is[t] !== a.lie[t] && TOPICS[t].includes(a.lie[t]), "a lie that is true", t, a);
+  }
+  for (const t of Object.keys(TOPICS))
+    ok(new Set(all.map((a) => a.is[t])).size === TOPICS[t].length, t, "is not always drawn");
+  ok(new Set(all.map((a) => a.liar + a.next)).size === 12, "not everybody lies");
+  ok(
+    where.every((k) => SAYS[k] && FAR_LOOKS[k]) && Object.keys(SAYS).every((k) => where.includes(k)),
+    "rooms and words don't match",
+  );
+  /* one always lies, the others never do, and nothing but the thing itself is different */
+  for (const a of all)
+    for (const k of where) {
+      const [who, t] = SAYS[k],
+        lies = who === (+k[0] < 3 ? a.liar : a.next);
+      ok((claim(a, k) === a.is[t]) !== lies, k, "is not said as it should be");
+      const b = {
+          ...a,
+          is: { ...a.is, [t]: claim(a, k) },
+          liar: SERVANTS.find((s) => s !== who),
+          next: SERVANTS.findLast((s) => s !== who),
+        },
+        told = (a) => JSON.stringify([FAR_LOOKS[k].says({ a }), FAR_LOOKS[k].note({ a })]);
+      ok(told(a) === told(b), k, "sounds different from a liar");
+      for (const v of TOPICS[t])
+        if (v !== a.is[t])
+          ok(
+            told({ ...b, is: { ...b.is, [t]: v } }) !== told(b) || v === claim(a, k),
+            k,
+            "says the same whatever is true",
+          );
+    }
+  /* ---------- the choices ---------- */
+  for (const b of G) {
+    ok(b.clues.length, b.id, "has no clue");
+    for (const c of b.clues)
+      ok(SAYS[c] ? +c[0] <= b.day : F.some((q) => q.id === c), b.id, "has a clue that is nowhere", c);
+    for (const a of all.slice(0, 60))
+      for (const flags of [[], ["fooled"], ["fooled", "signed"], ["traitor"], ["slip", "fooled"]]) {
+        const s = { ...far.setOut(3), a, flags, q: 9, g: 9 },
+          o = b.options(s),
+          t = ABOUT[b.id];
+        ok(new Set(o.map((q) => q.id)).size === o.length && o.length > 1, b.id, "has the same answer twice");
+        for (const q of o) {
+          ok(q.text.length < 62 && q.says.length, b.id, q.id, "says nothing or too much", q.text.length);
+          for (const l of [...q.says, ...b.ask(s)])
+            ok(l.t.length > 2 && l.t.length < 150 && !/undefined|\[object/.test(l.t), "a line", l.t);
+        }
+        if (t) {
+          const top = o.filter((q) => W.worth(q) === Math.max(...o.map(W.worth)));
+          ok(
+            top.length === 1 && top[0].id === a.is[t],
+            b.id,
+            "is best with",
+            top.map((q) => q.id),
+            "and true is",
+            a.is[t],
+          );
+        }
+        ok(b.id === "wish" || b.missed(s).length > 20, b.id, "has nothing to say at the end");
+      }
+  }
+  for (const b of F.filter((b) => b.kind === "scene"))
+    for (const a of all.slice(0, 40))
+      for (const flags of [[], ["fooled"], ["fooled", "signed"]])
+        for (const l of b.lines({ ...far.setOut(3), a, flags }))
+          ok(l.t.length > 2 && l.t.length < 150 && !/undefined/.test(l.t), "a line", l.t);
+  for (const [k, q] of Object.entries(FAR_LOOKS)) {
+    ok(q.door.length < 58, k, "is described at too much length");
+    for (const a of all.slice(0, 40))
+      for (const l of q.says({ a })) ok(l.t.length > 2 && l.t.length < 150, "a line", l.t.length, l.t);
+  }
+  /* ---------- whole weeks ---------- */
+  const seen = {},
+    cards = {};
+  for (let i = 0; i < 900; i++) {
+    const seed = i * 7919 + 1,
+      { s, did, end } = far.week(seed, [far.blind, far.believer, far.thinker][i % 3]);
+    seen[end] = (seen[end] ?? 0) + 1;
+    ok(FAR_ENDS[end], "no such end", end);
+    ok(did.every((m) => /^[a-z0-9+]{1,12}$/.test(m)) && did.length < 60, "a move that can't be saved", did);
+    ok(
+      JSON.stringify(W.again(F, seed, did, 9, far.setOut(seed)).s) === JSON.stringify(s),
+      "a saved week goes on differently",
+      i,
+    );
+    ok(FAR_ENDS[end].stars < 3 || bridged(s), "three stars without the bridge", end);
+    ok(FAR_ENDS[end].stars > 2 || W.worst(s), "a bad end and nobody's fault", i, end);
+    ok(
+      farNotes(s).every(([, t]) => t.length < 130),
+      "a long note",
+    );
+    /* the truth always fits to what one knows, and a tick never says something wrong */
+    let now = far.setOut(seed);
+    for (let n = 0; n <= did.length; n++) {
+      if (n) now = W.move(F, now, did[n - 1]);
+      const at = now,
+        b = F[at.at],
+        a = at.a;
+      ok(
+        worlds(at, true).some((w) => w.liar === a.liar) && worlds(at, false).some((w) => w.liar === a.next),
+        "the liar can't be who it is",
+        i,
+        n,
+      );
+      for (const k of at.seen) ok(proved(at, k) !== !(claim(a, k) === a.is[SAYS[k][1]]), "a wrong tick", k, i);
+      if (b?.kind !== "choice" || at.end) continue;
+      if (ABOUT[b.id]) ok(could(at, ABOUT[b.id]).includes(a.is[ABOUT[b.id]]), "the truth is ruled out", b.id, i);
+      if (did[n] === undefined || b.id === "wish") continue;
+      const l = farLesson(b, at);
+      cards[l.how] = (cards[l.how] ?? 0) + 1;
+      ok(l.t.length > 20 && l.t.length < 330 && !/undefined/.test(l.t), "a lesson of", l.t.length, l.t);
+      ok(
+        (l.how === "notebook") === (b.clues.some((c) => SAYS[c]) && sure(b, at)),
+        "the card is wrong about the notebook",
+        b.id,
+        i,
+      );
+    }
+    const w = W.worst(s);
+    if (!w) continue;
+    const day = F.find((b) => b.id === w.id).day,
+      q = W.again(F, seed, did, day, far.setOut(seed));
+    ok(q && F[q.s.at].day === day && q.did.length < did.length && !q.s.end, "can't go back to the morning", i, w.id);
+  }
+  for (let i = 0; i < 600; i++) seen[far.week(i, far.blind).end] ??= 1;
+  ok(
+    Object.keys(FAR_ENDS).every((e) => seen[e] || e === "bridge" || e === "stay"),
+    "an end nobody gets to",
+    seen,
+  );
+  ok(cards.notebook > 300 && cards.missed > 300 && cards.guess > 50, "the cards", cards);
+  /* two who say the same can't both be lying, and one who was caught is good for the opposite */
+  {
+    const a = {
+        ...all[0],
+        is: { ...all[0].is, greet: "boy", game: "hard" },
+        lie: { ...all[0].lie, greet: "king", game: "let" },
+        liar: "olga",
+      },
+      s = { ...far.setOut(3), a };
+    ok(could({ ...s, seen: ["0.nursery", "0.lamps"] }, "greet").length === 2, "one against one proves nothing");
+    const known = { ...s, a: { ...a, liar: "dot" }, seen: ["0.nursery", "0.lamps"] };
+    ok(`${could(known, "greet")}` === "boy", "two who agree are right");
+    const caught = { ...s, seen: ["0.nursery", "1.nursery"], log: [{ id: "greet", pick: "king", lost: 2 }] };
+    ok(
+      proved(caught, "0.nursery") === false && proved(caught, "1.nursery") === null,
+      "only what has come out is ticked off",
+    );
+    ok(`${could(caught, "game")}` === "hard" && worlds(caught, true).length === 1, "a liar is as good as a friend");
+  }
+  /* ---------- does it pay to think? ---------- */
+  const three = (n, p) => { const e = far.many(n, p); return (e.stay ?? 0) + (e.bridge ?? 0); }; // prettier-ignore
+  for (const [n, p] of Object.entries({
+    blind: far.blind,
+    first: far.place(0),
+    second: far.place(1),
+    third: far.place(2),
+    last: far.place(-1),
+    careful: far.careful,
+  }))
+    ok(three(700, p) < 1.5, "without thinking to the bridge:", n, three(700, p));
+  river.believer = three(700, far.believer);
+  river.thinker = three(500, far.thinker);
+  river.planner = three(60, far.planner);
+  ok(river.believer < 12, "believing everybody is enough", river);
+  ok(river.thinker > 35, "thinking is not enough", river);
+  ok(river.planner > 85, "even whoever thinks about where to go doesn't get there", river);
+  ok(finishFar({ ...far.setOut(1), q: 9, g: 9, flags: ["fooled"] }) === "frogs", "half a treaty");
+}
 if (bad) process.exit(1);
 console.log(
-  `one-week-at-the-court ok: ${choices.length} choices, ${rooms.length} rooms to look into, ${IDS.length} ends. Blind to the throne: ${over(3, null).seat * 2}%, looking around: ${Math.round(sharp.seat + sharp.inn)}%`,
+  `one-week-at-the-court ok: ${choices.length} choices, ${rooms.length} rooms to look into, ${IDS.length} ends. Blind to the throne: ${over(3, null).seat * 2}%, looking around: ${Math.round(sharp.seat + sharp.inn)}%. Across the river: believing everybody ${Math.round(river.believer)}%, thinking ${Math.round(river.thinker)}%, also about where to go ${Math.round(river.planner)}%`,
 );

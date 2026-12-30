@@ -6,7 +6,7 @@ import type {
   Choice,
   Colour,
   Door,
-  EndId,
+  NearEnd,
   Facts,
   Line,
   Mood,
@@ -20,6 +20,13 @@ const l = (who: Who, t: string, mood?: Mood, show?: string): Line => ({ who, t, 
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 export const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const NAMES: Record<Exclude<Who, "" | "you">, string> = {
+  linus: "King Linus the Ninth",
+  hedwig: "Aunt Hedwig",
+  pike: "Baron Pike",
+  olga: "Olga, the nurse",
+  silas: "Silas, the coachman",
+  wick: "Wick, the lamplighter",
+  dot: "Dot, the baker",
   queen: "Queen Ottoline",
   general: "General Brack",
   duke: "Duke Sanderling",
@@ -31,6 +38,11 @@ export const NAMES: Record<Exclude<Who, "" | "you">, string> = {
   dog: "Lord Biscuit",
 };
 export const ROOMS: Record<Room, string> = {
+  nursery: "The nursery",
+  coach: "The coach house",
+  lamps: "The lamp room",
+  bakery: "The bakery",
+  study: "The empty study",
   gallery: "The gallery",
   laundry: "The laundry",
   kitchen: "The kitchen",
@@ -1615,7 +1627,7 @@ export const lesson = (b: Choice, s: State): { how: "notebook" | "missed" | "tol
 };
 
 /* ---------- how it ends ---------- */
-export const ENDS: Record<EndId, { name: string; stars: number; place: Place; cast: [Who, Mood][]; t: string }> = {
+export const ENDS: Record<NearEnd, { name: string; stars: number; place: Place; cast: [Who, Mood][]; t: string }> = {
   scullery: {
     name: "Back in the kitchen",
     stars: 1,

@@ -1,13 +1,47 @@
-// How a week goes: what is true in it, who trusts whom, and what every choice does. The words are in story.ts. No page needed.
+// How a week goes: what is true in it, who trusts whom, and what every choice does. The words are in story.ts.
+// The week across the river goes the same way: what is true there is in abroad.ts, its words are in river.ts. No page needed.
+import type { Abroad } from "./abroad.ts";
 export type Colour = "red" | "blue" | "green" | "yellow";
 export type Battle = "bridge" | "hill" | "puddle";
 export type Door = "kitchen" | "roses" | "chapel";
 export type Toast = "dog" | "cook" | "father";
-export type Room = "gallery" | "laundry" | "kitchen" | "garden" | "stables";
-export type Who = "queen" | "general" | "duke" | "marta" | "tilda" | "jory" | "fennel" | "pim" | "dog" | "you" | "";
+export type Room =
+  "gallery" | "laundry" | "kitchen" | "garden" | "stables" | "nursery" | "coach" | "lamps" | "bakery" | "study";
+/** The four across the river who know everything, and one of them lies. */
+export type Servant = "olga" | "silas" | "wick" | "dot";
+export type Who =
+  | "queen"
+  | "general"
+  | "duke"
+  | "marta"
+  | "tilda"
+  | "jory"
+  | "fennel"
+  | "pim"
+  | "dog"
+  | "linus"
+  | "hedwig"
+  | "pike"
+  | Servant
+  | "you"
+  | "";
 export type Mood = "calm" | "glad" | "laugh" | "cross" | "rage" | "shock" | "sly" | "sad" | "tired";
-export type Place = Room | "throne" | "salon" | "council" | "hall" | "corridor" | "dungeon" | "border";
-export type EndId = "scullery" | "goats" | "dungeon" | "duke" | "spoons" | "captain" | "reader" | "inn" | "seat";
+export type Place =
+  | Room
+  | "throne"
+  | "salon"
+  | "council"
+  | "hall"
+  | "corridor"
+  | "dungeon"
+  | "border"
+  | "pier"
+  | "little"
+  | "school"
+  | "reeds";
+export type NearEnd = "scullery" | "goats" | "dungeon" | "duke" | "spoons" | "captain" | "reader" | "inn" | "seat";
+export type FarEnd = "crow" | "lines" | "barrel" | "toll" | "tuesday" | "teacher" | "frogs" | "stay" | "bridge";
+export type EndId = NearEnd | FarEnd;
 export const COLOURS: Colour[] = ["red", "blue", "green", "yellow"];
 /** What is true this week. It is drawn anew every time, so nobody can know it from the week before. */
 export interface Facts {
@@ -53,6 +87,8 @@ export interface Option extends Effect {
 }
 export interface State {
   f: Facts;
+  /** What is true across the river, if the week is spent there. Then q is the King, g his aunt and d the Baron. */
+  a?: Abroad;
   /** The beat that is on now, from 0. */
   at: number;
   q: number;
@@ -73,6 +109,7 @@ export interface Rooms {
   visits: number;
   lines: Line[];
   rooms: Room[];
+  when?: (s: State) => boolean;
 }
 export interface Scene {
   kind: "scene";
@@ -165,13 +202,14 @@ export const worth = (o: Effect) =>
       ? -4
       : (o.q ?? 0) +
         (o.g ?? 0) +
-        (o.flag === "foiled" || o.flag === "believed" || o.flag === "pretend" ? 2 : 0) -
+        (o.flag === "foiled" || o.flag === "believed" || o.flag === "pretend" ? 2 : 0) +
+        (o.flag === "fooled" || o.flag === "signed" ? 6 : o.flag === "slip" ? 1 : 0) -
         (o.flag === "lie" || o.flag === "mocked" ? 2 : o.flag === "traitor" ? 6 : 0);
 const skip = (beats: Beat[], s: State): State => {
   let at = s.at;
   while (at < beats.length) {
     const b = beats[at];
-    if (b.kind === "rooms" || !b.when || b.when(s)) break;
+    if (!b.when || b.when(s)) break;
     at++;
   }
   return at === s.at ? s : { ...s, at };
@@ -206,8 +244,8 @@ export const choose = (beats: Beat[], s: State, id: string): State => {
     coat: o.coat ?? s.coat,
     end: o.end ?? "",
   };
-  if (!n.end && n.q <= FLOOR) n.end = "scullery";
-  if (!n.end && n.g <= FLOOR) n.end = "goats";
+  if (!n.end && n.q <= FLOOR) n.end = s.a ? "crow" : "scullery";
+  if (!n.end && n.g <= FLOOR) n.end = s.a ? "lines" : "goats";
   return n.end ? n : skip(beats, { ...n, at: n.at + 1 });
 };
 /** What the Queen thinks on Sunday night, and what it brings. Nothing here is luck. */
@@ -285,8 +323,14 @@ export const move = (beats: Beat[], s: State, m: string): State | null => {
   return n === s ? null : n;
 };
 /** Plays the moves again, all or up to a day. Null if they don't fit, because the story has changed since. */
-export const again = (beats: Beat[], seed: number, did: string[], day = 9): { s: State; did: string[] } | null => {
-  let s = begin(draw(seed));
+export const again = (
+  beats: Beat[],
+  seed: number,
+  did: string[],
+  day = 9,
+  first = begin(draw(seed)),
+): { s: State; did: string[] } | null => {
+  let s = first;
   const kept: string[] = [];
   for (const m of did) {
     if (s.at >= beats.length || beats[s.at].day >= day) break;

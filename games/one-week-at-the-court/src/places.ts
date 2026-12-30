@@ -3,20 +3,20 @@ import { C, box, curve, done, line, oval, poly, spot, words } from "./brush.ts";
 import type { G } from "./brush.ts";
 import { DYE, bustOf } from "./people.ts";
 import type { Colour, Place } from "./week.ts";
-const L = -400,
+export const L = -400,
   R = 760,
   TOP = -900;
-const flat = (g: G, x: number, y: number, w: number, h: number, c: string | CanvasGradient) => {
+export const flat = (g: G, x: number, y: number, w: number, h: number, c: string | CanvasGradient) => {
   g.fillStyle = c;
   g.fillRect(x, y, w, h);
 };
-const glow = (g: G, x: number, y: number, r: number, c: string) => {
+export const glow = (g: G, x: number, y: number, r: number, c: string) => {
   const q = g.createRadialGradient(x, y, 0, x, y, r);
   q.addColorStop(0, c);
   q.addColorStop(1, "rgba(255,255,255,0)");
   flat(g, x - r, y - r, r * 2, r * 2, q);
 };
-const wall = (g: G, a: string, b: string, floor: string, edge: string, dado = 0) => {
+export const wall = (g: G, a: string, b: string, floor: string, edge: string, dado = 0) => {
   const q = g.createLinearGradient(0, -420, 0, -60);
   q.addColorStop(0, a);
   q.addColorStop(1, b);
@@ -28,10 +28,10 @@ const wall = (g: G, a: string, b: string, floor: string, edge: string, dado = 0)
   flat(g, L, -60, R - L, 400, floor);
   line(g, [L, -60, R, -60], C.ink, 2.6);
 };
-const boards = (g: G, c: string) => {
+export const boards = (g: G, c: string) => {
   for (let i = -10; i < 24; i++) line(g, [180 + (i - 6.5) * 34, -60, 180 + (i - 6.5) * 90, 160], c, 2);
 };
-const tiles = (g: G, c: string) => {
+export const tiles = (g: G, c: string) => {
   for (let r = 0; r < 5; r++) {
     const y0 = -60 + r * r * 6 + r * 14,
       y1 = -60 + (r + 1) * (r + 1) * 6 + (r + 1) * 14;
@@ -45,13 +45,13 @@ const tiles = (g: G, c: string) => {
     }
   }
 };
-const frame = (g: G, x: number, y: number, w: number, h: number, fill = "#4a3a63") => {
+export const frame = (g: G, x: number, y: number, w: number, h: number, fill = "#4a3a63") => {
   box(g, x - w / 2 - 6, y - h / 2 - 6, w + 12, h + 12, 4);
   done(g, C.gold, 2.6);
   box(g, x - w / 2, y - h / 2, w, h, 2);
   done(g, fill, 2.2);
 };
-const windowAt = (g: G, x: number, y: number, w = 64, h = 120, sky = "#bfe6ff") => {
+export const windowAt = (g: G, x: number, y: number, w = 64, h = 120, sky = "#bfe6ff") => {
   curve(g, `M${-w / 2} ${h / 2}V${-h / 2 + 20}Q0 ${-h / 2 - 24} ${w / 2} ${-h / 2 + 20}V${h / 2}Z`, x, y, sky, 3);
   line(g, [x, y - h / 2 - 2, x, y + h / 2], C.ink, 2.6);
   line(g, [x - w / 2, y, x + w / 2, y], C.ink, 2.6);
@@ -63,14 +63,14 @@ const curtain = (g: G, x: number, c: string, d: string, s = 1) => {
     curve(g, `M${s * i * 16} -900V-46Q${s * (i * 16 + 8)} -38 ${s * (i + 1) * 16} -46V-900Z`, x, 0, i % 2 ? d : c, 2.2);
   }
 };
-const candle = (g: G, x: number, y: number, h = 22, lit = true) => {
+export const candle = (g: G, x: number, y: number, h = 22, lit = true) => {
   box(g, x - 4, y - h, 8, h, 1);
   done(g, C.white, 2);
   if (!lit) return;
   glow(g, x, y - h - 8, 40, "rgba(255,214,110,.5)");
   curve(g, "M0 0C-6 -6 -1 -10 0 -17C2 -10 6 -6 0 0Z", x, y - h, "#ffb02e", 1.8);
 };
-const bush = (g: G, x: number, y: number, r: number, c: string, roses = "") => {
+export const bush = (g: G, x: number, y: number, r: number, c: string, roses = "") => {
   for (let i = 0; i < 5; i++) {
     oval(g, x + (i - 2) * r * 0.55, y - r * (0.5 + 0.5 * Math.sin((i / 4) * Math.PI)), r * 0.66);
     done(g, c, 2.6);
@@ -82,8 +82,15 @@ const bush = (g: G, x: number, y: number, r: number, c: string, roses = "") => {
       done(g, roses, 2);
     }
 };
+/** The rooms, tables and things across the river. They are in lands.ts and are added from there. */
+export const MORE: {
+  place: Partial<Record<Place, (g: G) => void>>;
+  board: Partial<Record<Place, (g: G, t: number) => void>>;
+  thing: Record<string, (g: G, x: string, t: number) => void>;
+} = { place: {}, board: {}, thing: {} };
 /** The colours of the paintings, so that every wall looks different. */
 export const place = (g: G, w: Place) => {
+  if (MORE.place[w]) return MORE.place[w]!(g);
   if (w === "throne") {
     wall(g, "#5b2f86", "#8a4fb0", "#d9c3e8", "#4a2670", 40);
     tiles(g, "#bfa2d6");
@@ -358,7 +365,7 @@ export const goat = (g: G, x: number, y: number, k: number, s: number) => {
 };
 
 /* ---------- things to look at: about 170 wide, the middle is 0,0 ---------- */
-const wood = (g: G) => {
+export const wood = (g: G) => {
   box(g, -84, -84, 168, 168, 16);
   done(g, C.cream, 3.4);
 };
@@ -428,6 +435,7 @@ const battle = (g: G, w: string) => {
 /** Something large on the screen. `what` has a second word for how it is this week. */
 export const thing = (g: G, name: string, t: number) => {
   const [w, x] = name.split(" ");
+  if (MORE.thing[w]) return MORE.thing[w](g, x, t);
   if (w === "portrait" || w === "portraits") {
     const one = (px: number, py: number, k: number, c: Colour | null) => {
       g.save();
@@ -691,6 +699,7 @@ export const seat = (g: G, x: number, y: number) => {
 };
 /** A long table at the lower edge, with what is on it. */
 export const board = (g: G, w: Place, t: number) => {
+  if (MORE.board[w]) return MORE.board[w]!(g, t);
   if (w === "salon") {
     box(g, -60, -34, 480, 70, 6);
     done(g, C.white, 3);

@@ -1808,6 +1808,88 @@ const ringsApart = async (page, check, look) => {
   check(now[0] === 0, "won after midnight, it counts for the day before", ...now);
 };
 
+/** One week at the court: the week across the river, from an old save to the bridge, and a way back after a lost one. */
+const acrossTheRiver = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}one-week-at-the-court/index.html`);
+  await page.waitForFunction(() => window.court?.mode);
+  await page.evaluate(() => {
+    const old = { done: { spoons: 2 }, seen: true, look: { skin: 1, hair: 1, cut: 2 }, week: null };
+    localStorage.setItem("court", JSON.stringify(old));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.court?.mode === "menu");
+  const text = (id) => page.textContent(`#${id}`),
+    /* taps on until a choice (or the end) comes, and always takes the best answer. `other`: another answer for one of them */
+    on = async (until, other = {}) => {
+      for (let n = 0; n < 220; n++) {
+        const to = await page.evaluate((other) => {
+          court.tick(0.5);
+          const b = court.beat;
+          if (court.mode === "talk") return ["#on"];
+          if (court.mode === "rooms")
+            return [`[data-room="${b.rooms.findLast((r) => !court.state.seen.includes(`${b.day}.${r}`))}"]`, b.id];
+          if (court.mode !== "choice") return null;
+          const o = b.options(court.state),
+            best = o.reduce((x, y) => (court.week.worth(y) > court.week.worth(x) ? y : x)).id;
+          return [`[data-pick="${other[b.id] ?? best}"]`, b.id];
+        }, other);
+        if (!to || to[1] === until) return;
+        await page.click(to[0]);
+      }
+    };
+  check((await text("total")) === "1 of 18 ends", "the menu says", await text("total"));
+  check((await text("go")).startsWith("New: "), "whoever has played before doesn't see that there is more");
+  await look("a new week");
+  await page.click("#go");
+  await on("who");
+  await look("which of the four");
+  await on("thu");
+  await page.click("#book");
+  const ticks = await page.evaluate(() => {
+    const a = court.state.a,
+      no = [...document.querySelectorAll("#card .no")].length,
+      heard = court.state.seen.filter((k) => court.says[k][0]),
+      lies = heard.filter((k) => court.says[k][0] === a.liar).length;
+    return [no === lies, document.querySelectorAll("#card .yes").length + no === heard.length];
+  });
+  check(ticks[0] && ticks[1], "the notebook ticks off the wrong things", ...ticks);
+  await look("notebook");
+  /* closed in the middle of it: it goes on there, and across the river */
+  const before = await page.evaluate(() => JSON.stringify(court.state));
+  await page.reload();
+  await page.waitForFunction(() => window.court?.mode === "menu");
+  check((await text("go")) === "Go on, Thursday", "after a reload the button says", await text("go"));
+  await page.click("#go");
+  check((await page.evaluate(() => JSON.stringify(court.state))) === before, "the week goes on differently");
+  await on("");
+  let now = await page.evaluate(() => court.save.done);
+  check(now.bridge === 3 && now.spoons === 2, "with the best answers it ends with", JSON.stringify(now));
+  await look("the bridge");
+  /* lost by a wrong name: the card says who it was, and the way back is also there after a look at the ends */
+  await page.click("#new");
+  const liar = await page.evaluate(() => court.state.a.next);
+  await on("", { tell: "mid" });
+  now = await text("panel");
+  check(/Saturday, you chose:/.test(now), "the card says", now);
+  check(now.toLowerCase().includes(`it was ${liar}`), "the card doesn't say who it was:", now);
+  await look("lost");
+  await page.click("#lv");
+  check((await text("re2")) === "Back to Saturday", "no way back in the menu:", await text("re2"));
+  await page.click("#re2");
+  now = await page.evaluate(() => [court.beat.day, !!court.state.a, court.mode]);
+  check(now[0] === 5 && now[1], "back on Saturday is", ...now);
+  /* the old week is still the old one */
+  await page.evaluate(() => {
+    const week = { seed: 7, did: ["+", "gallery", "kitchen"] };
+    localStorage.setItem("court", JSON.stringify({ ...court.save, week }));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.court?.mode === "menu");
+  await page.click("#go");
+  now = await page.evaluate(() => [court.beat.id, !!court.state.a]);
+  check(now[0] === "coat" && !now[1], "a week from before goes on at", ...now);
+};
+
 /** From nobody to boss: two days in a row. The night takes a second tap, what one has is still there in the morning, and it can be taken back. */
 const overnight = async (page, check, look) => {
   await page.goto(`${origin}${SITE}from-nobody-to-boss/index.html`);
@@ -2142,6 +2224,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
     jobs.push({ run: (b) => visit(b, "hand to hand", size, false, handToHand) });
   }
+  if (games.includes("one-week-at-the-court"))
+    jobs.push({ run: (b) => visit(b, "across the river", size, false, acrossTheRiver) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });

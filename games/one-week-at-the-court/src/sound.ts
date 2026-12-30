@@ -45,6 +45,13 @@ const { wake, tone, hiss, run } = makeSound({
 export { wake };
 const PITCH: Partial<Record<Who, [number, OscillatorType]>> = {
   queen: [330, "triangle"],
+  linus: [470, "triangle"],
+  hedwig: [300, "square"],
+  pike: [120, "sawtooth"],
+  olga: [215, "triangle"],
+  silas: [140, "square"],
+  wick: [185, "triangle"],
+  dot: [370, "square"],
   general: [120, "sawtooth"],
   duke: [205, "sine"],
   marta: [240, "triangle"],

@@ -3,6 +3,8 @@ import type { G } from "./brush.ts";
 import { back, dog, person } from "./people.ts";
 import type { Look } from "./people.ts";
 import { board, place, seat, thing } from "./places.ts";
+import "./folk.ts";
+import "./lands.ts";
 import type { Colour, Mood, Place, Who } from "./week.ts";
 export interface Actor {
   who: Who;
