@@ -25,7 +25,7 @@ CREATE INDEX IF NOT EXISTS notes_who ON notes (who, day);
 CREATE INDEX IF NOT EXISTS notes_day ON notes (day);
 
 -- What a note is made of: words, and Telegram's name for a picture, a video or a voice message, never the file itself.
--- Without a note: somebody has sent it and not said yet what it is. That goes after a day.
+-- Without a note: somebody has sent it and not said yet what it is.
 CREATE TABLE IF NOT EXISTS parts (
   id INTEGER PRIMARY KEY,
   day TEXT NOT NULL,
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS parts (
 CREATE INDEX IF NOT EXISTS parts_bunch ON parts (who, bunch);
 CREATE INDEX IF NOT EXISTS parts_note ON parts (note);
 
--- What the bot has just asked somebody, so that it understands the answer. Goes after a day.
+-- What the bot has just asked somebody, so that it understands the answer. It counts for a day.
 CREATE TABLE IF NOT EXISTS talks (
   who INTEGER PRIMARY KEY,
   -- seconds since 1970

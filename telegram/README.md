@@ -44,7 +44,7 @@ the phone's in our app, games pause when the window is made small, and links to 
 
 - **Of a wish or a report:** the day, the person's number at Telegram so that we can write back, the game, the words, and for a report the level, the place
   and the version. No name. Of a picture, a video or a voice message only the name that Telegram gives the file: the file itself stays there.
-- **Until somebody says what it is**, a message waits in `parts` for a day. "Neither" and "No" delete it at once.
+- **Until somebody says what it is**, a message waits in `parts`. "Neither" and "No" delete it at once.
 - **How much:** 3 wishes and 10 reports a day from one person, 300 a day from everybody together.
 - **The table is in the European Union.** Cloudflare's own backup of it goes back 7 days on the free plan.
 - Nothing is deleted by itself. Somebody asks us to: `forget`, below, takes all we have from that person.

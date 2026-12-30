@@ -319,6 +319,7 @@ for (const [code, want] of [
 await world("the days after", async (tg, ann) => {
   const { db } = tg.table;
   await ann.write("one that nobody decides about");
+  const asked = ann.last();
   await ann.write("/wish owls");
   await ann.tap("Yes, please!");
   await ann.write("/bug frozen");
@@ -326,8 +327,11 @@ await world("the days after", async (tg, ann) => {
   db.exec("UPDATE talks SET at = at - 8 * 86400");
   await tg.quarter();
   same(tg, "after 200 days", "new | owls", "bug | frozen");
-  check(tg.table.all("SELECT * FROM parts").length === 2, "something that was never noted stays");
-  check(!tg.table.all("SELECT * FROM talks").length, "an old question stays");
+  check(tg.table.all("SELECT * FROM parts").length === 3, "something is deleted by itself");
+  await ann.write("hello again");
+  check(/^What is it\?|^I don't know/.test(ann.said()), "an old question still counts", ann.said());
+  await ann.press(asked.reply_markup.inline_keyboard.flat()[0], asked);
+  same(tg, "a late yes", "new | owls", "bug | frozen", "new | one that nobody decides about");
 });
 await world("everybody together", async (tg, ann) => {
   tg.table.db.exec(

@@ -200,7 +200,7 @@ export const notes = (db: Table | undefined, who: number) => {
           const { mine, everybody } = count.results[0] as Record<"mine" | "everybody", number>;
           if (mine >= most) return { is: "enough" };
           if (everybody >= ALL) return { is: "full" };
-          /* somebody else's tap was quicker, or what was sent has gone after a day */
+          /* somebody else's tap was quicker, or the person has said "Neither" */
           const other = await same.first<{ id: number }>();
           return other ? { is: "noted", id: other.id } : { is: "gone" };
         },
@@ -340,12 +340,4 @@ export const forget = async (db: Table, id: number) => {
     db.prepare("DELETE FROM notes WHERE id = ?1 OR who = (SELECT who FROM notes WHERE id = ?1) RETURNING id").bind(id),
   ]);
   return gone.results.length;
-};
-
-/** What nobody has said anything about goes after a day. Notes stay. */
-export const tidy = async (db: Table) => {
-  await db.batch([
-    db.prepare("DELETE FROM parts WHERE note IS NULL AND day < ?1").bind(dayOf(Date.now() - 86400000)),
-    db.prepare("DELETE FROM talks WHERE at < ?1").bind(now() - BACK),
-  ]);
 };

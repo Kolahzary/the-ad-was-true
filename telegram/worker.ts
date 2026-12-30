@@ -2,7 +2,7 @@
 // to put it online. What it says is in chat.ts, what it notes in notes.ts, how it understands voice messages in voice.ts.
 import { answer, games, linkTo, tapped, type Answer, type Env, type Message } from "./chat.ts";
 import { caller, parts, repair, status } from "./connect.ts";
-import { notes, tidy, works } from "./notes.ts";
+import { notes, works } from "./notes.ts";
 import { owner } from "./owner.ts";
 import { bytes, hex, hmac, same } from "./sums.ts";
 import { hear } from "./voice.ts";
@@ -167,10 +167,7 @@ export default {
     return speak(await answer(message, env, message.from.id, listen), message);
   },
   async scheduled(_: unknown, env: Env) {
-    /* one that fails doesn't stop the other. Both are tried again in fifteen minutes */
-    await Promise.allSettled([
-      env.BOT_TOKEN && repair(env.BOT_TOKEN, await mine(env), fetch),
-      env.WISHES && tidy(env.WISHES),
-    ]);
+    /* one that fails is tried again in fifteen minutes */
+    if (env.BOT_TOKEN) await repair(env.BOT_TOKEN, await mine(env), fetch).catch(() => {});
   },
 };
