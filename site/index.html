@@ -380,12 +380,11 @@
         <button id="icon">Add to home screen</button>
       </div>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="33" hidden>
+      <aside id="note" data-note="34" hidden>
         <p>
           <strong>New:</strong> fifteen more evenings in The sushi belt, with a parrot and people who wait for a stool.
-          And two new games. The gears at the gate: put gears on the pegs, pull the lever, and see if your machine holds
-          off the horde. Bucket brigade: the street burns, somebody sleeps in the barrel, and you can only be in one
-          place.
+          And three new games: The gears at the gate, Bucket brigade, and From nobody to boss: one day on a hill, two
+          empty hands, and a chair at the top that is still free.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -894,6 +893,20 @@
               <b id="bkt"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="from-nobody-to-boss/index.html" data-kind="puzzles"
+            ><div class="pic">
+              <img
+                src="pictures/from-nobody-to-boss.jpg"
+                alt="A hill with three terraces and small houses, a road that winds up to a big house with red towers, and somebody with Level 1 over their head at the bottom"
+              />
+            </div>
+            <div class="txt">
+              <h2>From nobody to boss</h2>
+              <p>One day, one hill, two empty hands. What do you do on the way?</p>
+              <b id="nob"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -992,6 +1005,8 @@
         set("fsh", fish ? `${fish} of 25 seas` : "");
         set("brb", sum(read("barber")) ? `${sum(read("barber"))} of 84 stars` : "");
         set("grt", sum(read("gears")) ? `${sum(read("gears"))} of 45 stars` : "");
+        const boss = Object.keys(read("boss")?.done ?? {}).length;
+        set("nob", boss ? `${boss} of 15 days` : "");
         set("bkt", sum(read("buckets")) ? `${sum(read("buckets"))} of 45 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),

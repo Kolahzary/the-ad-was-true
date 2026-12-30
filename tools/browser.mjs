@@ -848,6 +848,34 @@ const tooLong = async (page, check, look) => {
   await look("too long");
 };
 
+/** From nobody to boss: who learns before they work has no shoes for the dance, and the card says so. One step back is free. */
+const noShoes = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}from-nobody-to-boss/index.html`);
+  await page.click("#skip");
+  await page.evaluate(() => boss.start("a2"));
+  const at = (id) => page.evaluate((id) => boss.day.town.deals.findIndex((d) => d?.id === id), id),
+    go = async (id) => {
+      const [x, y] = await page.evaluate((i) => boss.middle(i), await at(id));
+      await page.mouse.click(x, y);
+      check(await page.locator("#do").isEnabled(), "one can't go to", id);
+      await page.click("#do");
+      await page.evaluate(() => {
+        while (boss.busy) boss.tick(0.1);
+      });
+    };
+  await go("crates");
+  await look("a place");
+  await go("school");
+  await go("lady");
+  await page.waitForSelector("#bk:visible");
+  const says = await page.locator("#card").textContent();
+  check(says.includes("For the dance you need shoes"), "no shoes, and it says", says);
+  await look("no shoes");
+  await page.click("#bk");
+  const now = await page.evaluate(() => ({ mode: boss.mode, level: boss.s.level, heart: boss.s.heart }));
+  check(now.mode === "play" && now.level === 3 && !now.heart, "one step back is", JSON.stringify(now));
+};
+
 /** Somebody who has done every level, and two have changed since: those two say so, where one can see it. */
 const badges = (game) => async (page, check, look) => {
   const { save } = LEVELS[game],
@@ -1026,6 +1054,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
   if (games.includes("gears-at-the-gate")) jobs.push({ run: (b) => visit(b, "in the fight", size, false, inTheFight) });
   if (games.includes("bucket-brigade")) jobs.push({ run: (b) => visit(b, "too long", size, false, tooLong) });
+  if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "no shoes", size, false, noShoes) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
