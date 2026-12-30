@@ -88,6 +88,17 @@ await world("several pictures at once", async (tg, ann) => {
   /* one that comes late belongs to the same wish */
   await ann.send("photo", { together: "9" });
   same(tg, "a late one", "new | [photo] all three | [photo] | [photo] | [photo]");
+  /* we see them in the order they were sent, whichever came first */
+  tg.table.db.exec("UPDATE parts SET id = 100 - id");
+  const r = await worker.fetch(
+    new Request(`${HERE}look`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${LOOK}` },
+      body: '{"do":"list"}',
+    }),
+    tg.env,
+  );
+  check((await r.json()).notes[0].parts[0].words === "all three", "the order of the pictures");
 });
 await world("a few words and links", async (tg, ann) => {
   await ann.write("/wish");
@@ -457,7 +468,8 @@ await world("looking and telling", async (tg, ann) => {
     check(!/Your wish is here/.test(bob.said()) && /Your wish/.test(cleo.said()), "Bob said No need", bob.said());
     /* never twice, also when two of us send at the same moment */
     for (const p of [ann, cleo]) await p.write("/start more-the-old-house");
-    await Promise.all([1, 2, 3].map(() => us("tell", "7,8", "the-old-house", "Both at once.", "--send")));
+    const both = JSON.stringify({ do: "tell", ids: [7, 8], text: "Both at once.", send: true });
+    await Promise.all([1, 2, 3].map(() => look(LOOK, both)));
     check(ann.chat.filter((m) => m.text === "Both at once.").length === 1, "three of us at once send more than one");
     tg.table.db.exec("DELETE FROM notes WHERE id > 6");
     was = before();
