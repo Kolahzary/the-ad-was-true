@@ -5,10 +5,10 @@ import { createContext, runInContext } from "node:vm";
 import { tiles } from "../tools/lib.mjs";
 import { parts, status } from "./connect.ts";
 import { online } from "./online.mjs";
-import { HERE, internet, refusal, table, telegram } from "./pretend.mjs";
+import { HERE, internet, refusal, telegram } from "./pretend.mjs";
 import { setup } from "./setup.mjs";
-import worker, { rows, secretOf } from "./worker.ts";
-import { clean, note, tidy } from "./wishes.ts";
+import { rows } from "./chat.ts";
+import worker, { secretOf } from "./worker.ts";
 import { cloud } from "../shared/cloud.js";
 import { collect, pack } from "../shared/progress.js";
 
@@ -102,7 +102,7 @@ const buttons = (a) => a.reply_markup.inline_keyboard.flat(),
       .map((b) => b.web_app.url);
 {
   const a = await says("/start");
-  check(a.method === "sendMessage" && a.chat_id === 7 && a.text.includes("/games"), "/start says", a);
+  check(a.method === "sendMessage" && a.chat_id === 7 && /Open them all/.test(a.text), "/start says", a);
   check(opens(a).join() === SITE && !asked.length, "/start opens", opens(a));
   check(JSON.stringify(await says("/start@some_bot")) === JSON.stringify(a), "/start with the bot's name is different");
   check(JSON.stringify(await says("/start nowhere")) === JSON.stringify(a), "a link to a game that is gone");
@@ -111,10 +111,10 @@ const buttons = (a) => a.reply_markup.inline_keyboard.flat(),
 {
   /* first what kind, then the games of that kind */
   const a = await says("/games"),
-    kinds = [...a.text.matchAll(/^\/(\w+)$/gm)].map((m) => m[1]);
-  check(kinds.length > 2 && kinds.length < 8 && a.text.length < 700, "/games says", a.text);
+    kinds = buttons(a).flatMap((b) => /^list:(\w+)$/.exec(b.callback_data)?.[1] ?? []);
+  check(kinds.length > 2 && kinds.length < 8 && a.text.length < 900, "/games says", a.text);
   check(
-    !["start", "games", "progress", "app", "help", "ads", "wish"].some((k) => kinds.includes(k)),
+    !["start", "games", "progress", "app", "help", "ads", "wish", "bug"].some((k) => kinds.includes(k)),
     "a kind has the name of a command",
     kinds,
   );
@@ -278,7 +278,7 @@ for (const [what, w] of [
 website = () => Response.json(list);
 for (const text of ["hello", "/help", "/", "<b>x</b>", "/start\n\n", "x ".repeat(2048)]) {
   const a = await says(text);
-  check(opens(a).length === 1 && a.text.includes("/games") && a.text.length < 300, "to", text.slice(0, 20), "says", a);
+  check(a.text.length < 300 && buttons(a).length && !/\/[a-z]/.test(a.text), "to", text.slice(0, 20), "says", a);
 }
 /* nothing to say, but Telegram must not send it again */
 for (const body of [
@@ -298,308 +298,11 @@ for (const body of [
   const r = await post(body);
   check(r.status === 200 && !(await r.text()), "answers to", JSON.stringify(body), r.status);
 }
-/* only wishes.ts writes, and only wishes */
-for (const f of ["worker.ts", "connect.ts", "sums.ts"])
+/* only notes.ts writes, and only in its own table */
+for (const f of ["worker.ts", "connect.ts", "sums.ts", "chat.ts", "voice.ts", "owner.ts", "names.ts"])
   check(!/console\.|\.put\(|D1|KV|\.prepare\(|\.batch\(/.test(read(f)), f, "writes something down");
-check(!/console\.|fetch\(/.test(read("wishes.ts")), "a wish goes somewhere else");
+check(!/console\.|fetch\(/.test(read("notes.ts")), "a note goes somewhere else");
 check(/"observability": \{ "enabled": false \}/.test(read("wrangler.jsonc")), "logs are on");
-
-/* ---------- wishes ---------- */
-{
-  const PERSON = 7012345678,
-    taken = [],
-    before = globalThis.fetch;
-  let WISHES = table();
-  globalThis.fetch = async (url, o) => {
-    if (!`${url}`.startsWith("https://api.telegram.org/")) return before(url);
-    taken.push([`${url}`.split("/").at(-1), JSON.parse(o.body)]);
-    return Response.json({ ok: true, result: true });
-  };
-  const env = () => ({ BOT_TOKEN: TOKEN, SITE, BOT, WISHES }),
-    from = (id) => ({ id, is_bot: false, first_name: "Ann", username: "ann_b" }),
-    chat = (id) => ({ id, type: "private", first_name: "Ann" }),
-    json = async (r) => JSON.parse((await r.text()) || "null"),
-    /** Somebody writes, perhaps as the answer to a message of the bot. */
-    write = async (text, { to, id = PERSON } = {}) =>
-      json(
-        await post(
-          {
-            message: {
-              message_id: 41,
-              from: from(id),
-              chat: chat(id),
-              text,
-              ...(to && { reply_to_message: { message_id: 40, from: { id: 1, is_bot: true }, text: to.text } }),
-            },
-          },
-          {},
-          env(),
-        ),
-      ),
-    /** Somebody taps: what the message with the button answers is `about`. */
-    tap = async (data, { about, id = PERSON, type = "private", message } = {}) =>
-      json(
-        await post(
-          {
-            callback_query: {
-              id: "tap1",
-              from: from(id),
-              data,
-              message: message ?? {
-                message_id: 42,
-                from: { id: 1, is_bot: true },
-                chat: { ...chat(id), type },
-                text: "x",
-                ...(about && { reply_to_message: { message_id: 41, from: from(id), text: about } }),
-              },
-            },
-          },
-          {},
-          env(),
-        ),
-      ),
-    data = (a) =>
-      buttons(a)
-        .map((b) => b.callback_data)
-        .filter(Boolean),
-    wishes = () => WISHES.all("SELECT kind, wish FROM wishes ORDER BY id").map((w) => `${w.kind} ${w.wish}`),
-    tells = (a) => /not your name/.test(a.text) && /the day and your (wish|words)/.test(a.text);
-
-  /* the way to it, from everywhere */
-  for (const text of ["/start", "/games", "/ads", "/help", "Homescapes"])
-    check(data(await write(text)).join() === "wish", "no wish under", text);
-  const choice = await write("/wish");
-  check(tells(choice) && data(choice).join() === "levels,new", "/wish says", choice);
-  check(JSON.stringify(await write("/Wish@some_bot")) === JSON.stringify(choice), "/wish written otherwise");
-  let a = await tap("wish");
-  check(a.method === "sendMessage" && a.text === choice.text && !("message_id" in a), "the button gives", a);
-  check(taken.at(-1)?.join() === ["answerCallbackQuery", { callback_query_id: "tap1" }].join(), "the button waits on");
-
-  /* more levels: only taps */
-  a = await tap("levels");
-  check(a.method === "editMessageText" && a.message_id === 42 && a.chat_id === PERSON && tells(a), "the kinds", a);
-  const found = [];
-  for (const k of data(a)) {
-    const some = await tap(k);
-    check(tells(some) && some.reply_markup.inline_keyboard.length <= 13, k, "gives", some);
-    check(data(some).at(-1) === "levels", k, "has no way back");
-    found.push(...data(some).slice(0, -1));
-    check(
-      some.reply_markup.inline_keyboard.every((r) => r.length === 1 || r.every((b) => b.text.length <= 18)),
-      k,
-      "is cut off",
-    );
-  }
-  check(
-    found.sort().join() ===
-      list
-        .map((g) => `more:${g.game}`)
-        .sort()
-        .join(),
-    "a game is missing or twice",
-  );
-  check(
-    [...found, ...data(a)].every((d) => Buffer.byteLength(d) <= 64),
-    "too long for a button",
-  );
-  check(!wishes().length, "noted before the last tap");
-  a = await tap("more:pull-the-pin");
-  check(a.method === "editMessageText" && /^Noted, thank you: more levels for Pull the pin/.test(a.text), "noted", a);
-  /* a second tap, or Telegram sending it again: thank you, but one wish */
-  await Promise.all([tap("more:pull-the-pin"), tap("more:pull-the-pin")]);
-  check(wishes().join() === "more pull-the-pin", "kept", wishes());
-
-  /* a new game: the answer to the question */
-  const question = await tap("new");
-  check(question.method === "sendMessage" && question.reply_markup.force_reply && tells(question), "asks", question);
-  a = await write("  A game\nwith\t<b>trains</b>\u202e\u0000 ", { to: question });
-  check(a.method === "sendMessage" && a.text.startsWith("Noted") && !a.parse_mode, "noted", a);
-  check(wishes().at(-1) === "new A game with <b>trains</b>", "kept", wishes());
-  /* a command stays a command, and the progress code is no wish */
-  check((await write("/games", { to: question })).text.startsWith("What would you like"), "a command as an answer");
-  check((await write("aB3-_".repeat(60), { to: question })).text.startsWith("That is your progress"), "a code");
-  /* the same words of somebody else, not of the bot, are no question */
-  const quoted = await json(
-    await post(
-      {
-        message: {
-          message_id: 1,
-          from: from(PERSON),
-          chat: chat(PERSON),
-          text: "flying",
-          reply_to_message: { from: from(PERSON), text: question.text },
-        },
-      },
-      {},
-      env(),
-    ),
-  );
-  check(quoted.text.startsWith("I don't know"), "noted without the question", quoted);
-  check(wishes().length === 2, "kept", wishes());
-
-  /* a name we have a game for gets the game first. Nothing is noted */
-  for (const [text, game, words] of [
-    ["Homescapes", JSON.parse(read("ads.json")).find((x) => x.name === "Homescapes").game, "Ads for Homescapes"],
-    ["save the dog", "save-the-dog", "We have that one already"],
-  ])
-    for (const got of [await write(text, { to: question }), await write(`/wish ${text}`)]) {
-      check(opens(got).includes(`${SITE}${game}/index.html`) && got.text.startsWith(words), text, "gives", got);
-      check(tells(got) && /something else\?/.test(got.text) && data(got).join() === "note", text, "asks", got.text);
-      check(got.reply_parameters?.message_id === 41, text, "forgets the words", got);
-    }
-  check(wishes().length === 2, "noted a name that we have");
-  a = await tap("note", { about: "/wish Homescapes but with cats" });
-  check(a.method === "editMessageText" && wishes().at(-1) === "new Homescapes but with cats", "kept", wishes());
-
-  /* three a day, and what was not noted leaves the button there */
-  for (const got of [
-    await tap("more:save-the-dog"),
-    await tap("note", { about: "more" }),
-    await write("one more", { to: question }),
-  ])
-    check(got.method === "sendMessage" && /three wishes/.test(got.text), "a fourth wish", got);
-  check((await tap("more:pull-the-pin")).text.startsWith("Noted"), "the same again, after three");
-  check(wishes().length === 3, "kept a fourth", wishes());
-  check((await tap("more:save-the-dog", { id: 8 })).text.startsWith("Noted"), "somebody else, after my three");
-
-  /* what the bot doesn't know: it offers, and only a tap notes it */
-  WISHES = table();
-  for (const text of ["hello", "/wish hello"]) {
-    a = await write(text);
-    check(tells(a) && /note (it|this) as a wish/.test(a.text) && data(a).join() === "note", text, "says", a);
-    check(a.reply_parameters?.message_id === 41 && a.reply_parameters.allow_sending_without_reply, text, "forgets");
-  }
-  check(!wishes().length && !WISHES.all("SELECT * FROM marks").length, "noted by itself");
-  await tap("note", { about: "hello" });
-  check(wishes().join() === "new hello", "kept", wishes());
-  /* no words, too many, or the message is gone */
-  for (const text of ["\u{1f600}", "...", "x".repeat(301), "aB3-_".repeat(60)]) {
-    a = await tap("note", { about: text });
-    check(a.method === "sendMessage" && data(a).join() === "new", text.slice(0, 9), "is noted", a);
-  }
-  for (const text of ["\u{1f600}", "x ".repeat(400)])
-    check(!data(await write(text)).includes("note"), text.slice(0, 9), "is offered");
-  check(/up to 300/.test((await write("x ".repeat(400), { to: question })).text), "too long, as an answer");
-  check((await tap("note")).reply_markup.force_reply, "without the words it doesn't ask again");
-  a = await tap("note", { message: { message_id: 42, date: 0, chat: chat(PERSON) } });
-  check(a.reply_markup.force_reply, "a message too old for Telegram", a);
-  check(wishes().length === 1, "kept", wishes());
-  await tap("note", { about: "\u{1f600}".repeat(299) + "x" });
-  check(wishes().length === 2, "300 characters are too long");
-  for (const [text, right] of [
-    ["a\r\n\u2028b\u0007c", "a b c"],
-    ["\ud800x\u200f\u2066y\ufeff", "xy"],
-    ["\u0645\u06cc\u200c\u062e", "\u0645\u06cc\u200c\u062e"],
-    ["e\u0301", "\u00e9"],
-  ])
-    check(clean(text) === right, JSON.stringify(text), "becomes", JSON.stringify(clean(text)));
-
-  /* a button that is gone, a strange one, and other places */
-  check(/not there any more/.test((await tap("more:nowhere")).text), "a game that is gone");
-  check(
-    data(await tap("kind:nowhere")).every((d) => d.startsWith("kind:")),
-    "a kind that is gone",
-  );
-  for (const got of [
-    await tap("strange"),
-    await tap(""),
-    await tap(7),
-    await tap("more:pull-the-pin", { type: "group" }),
-    await tap("more:pull-the-pin", { message: {} }),
-    await tap("more:pull-the-pin", { id: "7" }),
-  ])
-    check(got === null, "answers to a strange tap", got);
-  check(wishes().length === 2, "kept", wishes());
-  website = () => Promise.reject(new Error("down"));
-  for (const d of ["levels", "kind:puzzles", "more:pull-the-pin"])
-    check(/not answering/.test((await tap(d)).text), d, "while the website is down");
-  website = () => Response.json(list.map(({ kind, ...g }) => g));
-  check(data(await tap("levels")).length === list.length, "a list without kinds");
-  website = () => Response.json(list);
-  check(
-    (await post({ callback_query: {} }, { "x-telegram-bot-api-secret-token": "x" }, env())).status === 403,
-    "a tap",
-  );
-
-  /* what is kept: nothing about the person */
-  {
-    const names = WISHES.all("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name),
-      all = JSON.stringify(names.map((n) => WISHES.all(`SELECT * FROM ${n}`)));
-    check(names.sort().join() === "counts,days,marks,wishes", "the tables", names);
-    check(!all.includes(`${PERSON}`) && !/ann|tap1/i.test(all), "a person is in the table");
-    check(
-      Object.keys(WISHES.all("SELECT * FROM wishes")[0]).join() === "id,day,kind,wish,seen,topic" &&
-        WISHES.all("SELECT * FROM wishes").every((w) => /^\d{4}-\d\d-\d\d$/.test(w.day) && !w.seen && !w.topic),
-      "a wish has more than its day, kind and words",
-    );
-    check(/^[0-9a-f]{64}$/.test(WISHES.all("SELECT secret FROM days")[0].secret), "the secret of the day");
-  }
-
-  /* everybody together: 300 a day, also when they all come at once */
-  WISHES = table();
-  const many = await Promise.all(Array.from({ length: 310 }, (_, i) => note(WISHES, i + 1, "new", `wish ${i}`)));
-  check(many.filter((n) => n === "noted").length === 300 && many.at(-1) === "full", "takes", many.length);
-  check(wishes().length === 300 && WISHES.all("SELECT * FROM marks").length === 300, "kept", wishes().length);
-  check(/notebook is full/.test((await write("trains", { to: question })).text), "a full day says nothing");
-  WISHES = table();
-  const mine = await Promise.all(Array.from({ length: 9 }, (_, i) => note(WISHES, 5, "new", `wish ${i}`)));
-  check(mine.filter((n) => n === "noted").length === 3 && wishes().length === 3, "nine at once", mine);
-
-  /* the next day: secret and marks go, with a new secret there are new marks */
-  const person = () => WISHES.all("SELECT DISTINCT person FROM marks").map((m) => m.person),
-    [old] = person();
-  await tidy(WISHES);
-  check(person().join() === old, "tidied away today's marks");
-  WISHES.db.exec("UPDATE marks SET day = '2020-01-01'; UPDATE days SET day = '2020-01-01'");
-  await worker.scheduled({}, { SITE, BOT, WISHES });
-  check(!person().length && !WISHES.all("SELECT * FROM days").length, "yesterday's marks stay");
-  check((await note(WISHES, 5, "new", "wish 1")) === "noted" && person()[0] !== old, "the mark is the same every day");
-  check(wishes().length === 4, "wishes that nobody went through are gone", wishes());
-
-  /* 90 days after we went through them only a count is left */
-  const ago = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
-  WISHES = table();
-  const put = WISHES.db.prepare("INSERT INTO wishes (day, kind, wish, seen, topic) VALUES (?, ?, ?, ?, ?)");
-  for (const [kind, wish, seen, topic] of [
-    ["more", "pull-the-pin", ago(91), null],
-    ["more", "pull-the-pin", ago(200), null],
-    ["more", "save-the-dog", ago(89), null],
-    ["new", "choo choo", ago(91), "trains"],
-    ["new", "my secret", ago(91), null],
-    ["new", "very old, nobody read it", null, null],
-  ])
-    put.run(ago(300), kind, wish, seen, topic);
-  await tidy(WISHES);
-  await tidy(WISHES);
-  put.run(ago(300), "new", "tschu tschu", ago(91), "trains");
-  await tidy(WISHES);
-  check(wishes().join() === "more save-the-dog,new very old, nobody read it", "left", wishes());
-  check(
-    WISHES.all("SELECT * FROM counts ORDER BY kind, topic")
-      .map((c) => `${c.kind} ${c.topic} ${c.n}`)
-      .join() === "more pull-the-pin 2,new something else 1,new trains 2",
-    "the counts",
-    WISHES.all("SELECT * FROM counts"),
-  );
-
-  /* no table, an empty database, one that is down: it says so, and everything else works */
-  const broken = () => {
-      throw new Error("over the limit");
-    },
-    empty = table();
-  empty.db.exec("DROP TABLE marks");
-  for (WISHES of [undefined, empty, { prepare: broken, batch: broken }]) {
-    a = await tap("more:pull-the-pin");
-    check(a.method === "sendMessage" && /can't note wishes just now/.test(a.text), "a table that is down", a);
-    a = await write("trains", { to: question });
-    check(/can't note/.test(a.text) && data(a).join() === "note" && a.reply_parameters, "has to be written twice", a);
-    for (const text of ["/start", "/games", "/wish", "Homescapes", "hello"])
-      check(!/can't note/.test((await write(text)).text), text, "without a table");
-    await worker.scheduled({}, { SITE, BOT, WISHES });
-  }
-  check(empty.all("SELECT * FROM wishes").length === 0, "a wish without its mark");
-  globalThis.fetch = before;
-}
 
 /* ---------- a card to share ---------- */
 {
@@ -803,7 +506,7 @@ check(/"observability": \{ "enabled": false \}/.test(read("wrangler.jsonc")), "l
     call = async (method, q) => (await tg.asked(method, q)).json(),
     says = async (method, q) => (await call(method, q)).description ?? "fine";
   await ann.write("/wish");
-  await ann.press(ann.buttons().find((b) => b.text === "More levels"));
+  await ann.tap("More levels for a game");
   check(!tg.problems.length && ann.last().edited, "a tap on More levels:", tg.problems);
   const m = ann.last();
   for (const [what, words, method, q] of [

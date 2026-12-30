@@ -1,32 +1,59 @@
--- What people wish for. No name, no number, no chat.
-CREATE TABLE IF NOT EXISTS wishes (
+-- What people tell the bot: wishes and reports. See "What is kept" in README.md.
+CREATE TABLE IF NOT EXISTS notes (
   id INTEGER PRIMARY KEY,
   day TEXT NOT NULL,
-  -- more: more levels, and wish is the game's folder. new: a new game, and wish is what somebody wrote
-  kind TEXT NOT NULL CHECK (kind IN ('more', 'new')),
-  wish TEXT NOT NULL CHECK (length(wish) BETWEEN 1 AND 300),
-  -- filled in by us: the day we went through it, and what it counts as, in our own words
+  -- more: more levels for a game. new: a new game. bug: something is broken
+  kind TEXT NOT NULL CHECK (kind IN ('more', 'new', 'bug')),
+  -- the person's number at Telegram, to write back. Empty for wishes from before 2027
+  who INTEGER,
+  -- the game's folder. Empty for a new game, and for a report that was not begun in a game
+  game TEXT,
+  -- of a report that was begun in a game: the level, w for website, t for Telegram or a for app, and the version
+  level TEXT,
+  place TEXT,
+  version TEXT,
+  -- 1: "No need", this one gets no message
+  quiet INTEGER NOT NULL DEFAULT 0,
+  -- filled in by us: the day we went through it, what it is about in our own words, and the day the person was told
   seen TEXT,
-  topic TEXT
+  topic TEXT,
+  told TEXT
 );
-CREATE INDEX IF NOT EXISTS wishes_seen ON wishes (seen);
+CREATE INDEX IF NOT EXISTS notes_who ON notes (who, day);
+CREATE INDEX IF NOT EXISTS notes_day ON notes (day);
 
--- What stays of the wishes that are deleted.
-CREATE TABLE IF NOT EXISTS counts (
-  kind TEXT NOT NULL,
-  topic TEXT NOT NULL,
-  n INTEGER NOT NULL,
-  PRIMARY KEY (kind, topic)
-) WITHOUT ROWID;
-
--- Only against floods, and deleted when the day is over: a random secret for the day, and marks that are made with it.
-CREATE TABLE IF NOT EXISTS days (
-  day TEXT PRIMARY KEY,
-  secret TEXT NOT NULL
-) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS marks (
-  person TEXT NOT NULL,
-  wish TEXT NOT NULL,
+-- What a note is made of: words, and Telegram's name for a picture, a video or a voice message, never the file itself.
+-- Without a note: somebody has sent it and not said yet what it is. That goes after a day.
+CREATE TABLE IF NOT EXISTS parts (
+  id INTEGER PRIMARY KEY,
   day TEXT NOT NULL,
-  PRIMARY KEY (person, wish)
-) WITHOUT ROWID;
+  who INTEGER,
+  -- the number of the message, and what belongs together: several pictures sent at once
+  message INTEGER,
+  bunch TEXT NOT NULL,
+  -- text, photo, video, file or voice
+  what TEXT NOT NULL,
+  words TEXT NOT NULL DEFAULT '',
+  file TEXT,
+  note INTEGER,
+  UNIQUE (who, message)
+);
+CREATE INDEX IF NOT EXISTS parts_bunch ON parts (who, bunch);
+CREATE INDEX IF NOT EXISTS parts_note ON parts (note);
+
+-- What the bot has just asked somebody, so that it understands the answer. Goes after a day.
+CREATE TABLE IF NOT EXISTS talks (
+  who INTEGER PRIMARY KEY,
+  -- seconds since 1970
+  at INTEGER NOT NULL,
+  -- new or bug: it waits for the first message. add: more may follow for the note in about
+  what TEXT NOT NULL,
+  about TEXT NOT NULL DEFAULT ''
+);
+
+-- Whoever tapped "Stop" or has blocked the bot. The bot never writes to them first.
+CREATE TABLE IF NOT EXISTS silent (
+  who INTEGER PRIMARY KEY,
+  day TEXT NOT NULL,
+  why TEXT NOT NULL
+);

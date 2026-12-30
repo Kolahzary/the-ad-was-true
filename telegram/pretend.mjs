@@ -21,7 +21,9 @@ export const SITE = setting("SITE"),
 /* ---------- what Telegram refuses ---------- */
 class Refused extends Error {
   constructor(words, code = 400) {
-    super(`${{ 400: "Bad Request", 403: "Forbidden", 404: "Not Found" }[code]}${words ? `: ${words}` : ""}`);
+    super(
+      `${{ 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 429: "Too Many Requests" }[code]}${words ? `: ${words}` : ""}`,
+    );
     this.code = code;
   }
 }
@@ -107,6 +109,11 @@ export const refusal = (q, where) => {
 const world = new Map(),
   outside = globalThis.fetch;
 export const internet = async (url, o) => {
+  const [, whose, path] = /^https:\/\/api\.telegram\.org\/file\/bot([^/]+)\/(.+)$/.exec(`${url}`) ?? [];
+  if (whose) {
+    const kept = [...(world.get(whose)?.sent.values() ?? [])].find((f) => f.path === path);
+    return kept ? new Response(kept.body) : new Response(null, { status: 404 });
+  }
   const [, token, method] = /^https:\/\/api\.telegram\.org\/bot([^/]+)\/(\w+)$/.exec(`${url}`) ?? [];
   if (token) {
     const tg = world.get(token);
@@ -166,6 +173,7 @@ const SINCE = {
   web_app_open_link: 0,
   web_app_open_tg_link: 0,
 };
+const FILES = { photo: "jpg", video: "mp4", animation: "mp4", document: "png", voice: "oga", sticker: "webp" };
 let count = 0;
 export const telegram = ({ files, limits = {} }) => {
   const token = `${123456 + ++count}:${"aB3-_".repeat(7)}`,
@@ -173,6 +181,8 @@ export const telegram = ({ files, limits = {} }) => {
     people = new Map(),
     cards = new Map(),
     taps = new Map(),
+    /* what people have sent: pictures, videos, voice messages */
+    sent = new Map(),
     set = {},
     WISHES = table(),
     env = { BOT_TOKEN: token, SITE, BOT, HERE, WISHES, ...limits };
@@ -215,6 +225,18 @@ export const telegram = ({ files, limits = {} }) => {
           "message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message",
         );
       return Object.assign(m, { text, reply_markup: q.reply_markup, above: q.link_preview_options?.url, edited: true });
+    },
+    sendChatAction: (q) => {
+      personOf(q.chat_id);
+      if (!/^(typing|upload_photo|record_voice)$/.test(q.action))
+        throw new Refused("wrong parameter action in request");
+      return true;
+    },
+    getFile: ({ file_id: id }) => {
+      const f = sent.get(id);
+      if (!f) throw new Refused("wrong file_id or the file is temporarily unavailable");
+      if (f.body.length > 20 * 1024 * 1024) throw new Refused("file is too big");
+      return { file_id: id, file_size: f.body.length, file_path: f.path };
     },
     answerCallbackQuery: (q) => {
       const tap = taps.get(q.callback_query_id);
@@ -352,6 +374,35 @@ export const telegram = ({ files, limits = {} }) => {
         chat.push(m);
         await update({ message: seen(m) });
         return me.said();
+      },
+      /** A picture and so on: photo, video, animation, document, voice, sticker. body: what is in the file. together: the same for several that are
+          sent at once. */
+      send: async (what, { words = "", body = `a ${what}`, together, seconds = 5, bytes: size_, mime } = {}) => {
+        const file_id = `${what}_${++number}`,
+          file = { file_id, file_unique_id: `u${number}`, file_size: size_ ?? body.length };
+        sent.set(file_id, { body: new TextEncoder().encode(body), path: `${what}s/file_${number}.${FILES[what]}` });
+        if (/video|animation|voice/.test(what)) file.duration = seconds;
+        if (what === "document") file.mime_type = mime ?? "image/png";
+        const m = {
+          message_id: ++number,
+          bot: false,
+          more: {
+            [what]: what === "photo" ? [{ ...file, file_id: "small", file_size: 9 }, file] : file,
+            /* a GIF comes as both */
+            ...(what === "animation" ? { document: { ...file, mime_type: "video/mp4" } } : {}),
+            ...(words ? { caption: words } : {}),
+            ...(together ? { media_group_id: together } : {}),
+          },
+        };
+        chat.push(m);
+        await update({ message: seen(m) });
+        return me.said();
+      },
+      /** A tap on a button by its words. */
+      tap: (words) => {
+        const b = me.buttons().find((b) => b.text === words);
+        if (!b?.callback_data) throw new Error(`no button "${words}" under: ${me.said()}`);
+        return me.press(b);
       },
       /** A tap on a button that is no link. The bot has to take the waiting sign off it, once. */
       press: async (button, m = last()) => {
@@ -566,12 +617,29 @@ export const telegram = ({ files, limits = {} }) => {
     problems,
     files,
     cards,
+    sent,
+    methods: METHODS,
+    /** What a method of Telegram throws. */
+    refused: (words, code) => new Refused(words, code),
+    everybody: () => [...people.values()],
     set,
     /** What was opened, to close it at the end. */
     phones: [],
     person,
     dress,
-    wishes: () => WISHES.all("SELECT kind, wish FROM wishes ORDER BY id").map((w) => ({ ...w })),
+    /** What is noted, one line each: the kind, the game, and what people wrote or sent. */
+    notes: () =>
+      WISHES.all("SELECT id, kind, game FROM notes ORDER BY id").map((n) =>
+        [
+          n.kind,
+          n.game,
+          ...WISHES.all(`SELECT what, words FROM parts WHERE note = ${n.id} ORDER BY message, id`).map((p) =>
+            [p.what !== "text" && `[${p.what}]`, p.words].filter(Boolean).join(" "),
+          ),
+        ]
+          .filter(Boolean)
+          .join(" | "),
+      ),
     table: WISHES,
     /** The cron job of the Worker. */
     quarter: () => worker.scheduled({}, env),

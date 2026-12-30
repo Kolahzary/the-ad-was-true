@@ -32,14 +32,17 @@ export const caller =
 const COMMANDS = [
     { command: "games", description: "Pick a game" },
     { command: "ads", description: "You saw an ad? Find a game like it" },
-    { command: "wish", description: "Wish for a new game or more levels" },
+    { command: "wish", description: "Show me an ad you'd love to play, or ask for more levels" },
+    { command: "bug", description: "Something is broken? Tell me" },
     { command: "progress", description: "Bring your stars from the app or the website" },
     { command: "app", description: "The app for Android" },
     { command: "start", description: "What this is" },
   ],
   /** What Telegram sends on: what people write, and taps on buttons that are not links. */
   UPDATES = ["message", "callback_query"],
-  ABOUT = "You know the ads. These are the games from them, for real.",
+  /* also what we keep: it stands here once, and not in every answer */
+  ABOUT =
+    "You know the ads. These are the games from them, for real.\n\nSend me an ad you'd love to play: a picture, a video or its name. I keep your message, so that I can write to you when the game is there.",
   SHORT = "The games from the ads, for real.",
   lines = (all: unknown) =>
     Array.isArray(all) ? all.map((c) => `${c?.command} ${c?.description}`).join("\n") : "nothing";
