@@ -421,6 +421,90 @@
         background: #fff6b8;
         box-shadow: 0 0 0 3px var(--gold);
       }
+      /* a page with a piece torn off */
+      #book em {
+        width: 24px;
+        height: 24px;
+        border-radius: 3px 8px 2px 9px;
+        background: #fffbea;
+        border: 2px dashed #a5672c;
+        font:
+          800 16px/19px "Baloo 2",
+          sans-serif;
+        text-align: center;
+      }
+      #herbs .ask::after {
+        content: "?";
+        position: absolute;
+        right: -3px;
+        top: -6px;
+        width: 19px;
+        height: 19px;
+        border-radius: 50%;
+        background: var(--gold);
+        border: 2px solid var(--ink);
+        font:
+          800 14px/15px "Baloo 2",
+          sans-serif;
+      }
+      .tight #book {
+        gap: 3px 5px;
+      }
+      .tight #book button {
+        min-height: 40px;
+        padding-top: 0;
+        padding-bottom: 0;
+      }
+      .tight #book b {
+        line-height: 14px;
+      }
+      .tight #book span img,
+      .tight #book em {
+        width: 21px;
+        height: 21px;
+        line-height: 16px;
+      }
+      .tight #herbs button {
+        height: 42px;
+      }
+      .tight #herbs img {
+        width: 32px;
+        height: 32px;
+      }
+      .tight #say {
+        font-size: 14px;
+        line-height: 1.15;
+        padding: 2px 8px 3px;
+        margin-bottom: 4px;
+      }
+      .tight #who em {
+        display: inline;
+        margin-left: 5px;
+      }
+      .tight #parts img {
+        width: 32px;
+        height: 32px;
+      }
+      .tight #parts button {
+        height: 46px;
+      }
+      .tighter #who {
+        margin-top: 3px;
+        padding: 2px 9px 3px;
+        font-size: 14px;
+      }
+      .tighter #parts span {
+        margin-top: -5px;
+      }
+      .tightest #who {
+        display: none;
+      }
+      .flat.tighter #book button {
+        min-height: 36px;
+      }
+      .flat.tighter #say {
+        margin-bottom: 3px;
+      }
       #herbs,
       #garden {
         display: grid;

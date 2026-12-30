@@ -41,6 +41,8 @@ export interface Town {
   herbs: number;
   grows: number;
   seed: number;
+  /** Pages with a piece torn off: which illness, and the one herb that can still be read. */
+  torn?: [number, number][];
   /** People that may be lost for three and for two stars; with more than the third, nobody is left to go on. */
   par: [number, number, number];
 }
@@ -56,6 +58,8 @@ export interface Patient {
   /** Had the right cup tonight; had a wrong one. */
   well: boolean;
   wrong: number[][];
+  /** The cup that helped. */
+  right?: number[];
   /** Has had a cup tonight, right or wrong. */
   cup: boolean;
 }
@@ -73,8 +77,10 @@ export interface State {
   hands: number;
   beds: number;
   gifts: Gift[];
+  /** Who isn't here any more, but what helped them and what didn't is written down. Only where a page is torn. */
+  old?: Patient[];
   /** What happened at dawn, for the picture. */
-  dawn: { home: number[]; cart: number[]; worse: number[] };
+  dawn: { home: number[]; cart: number[]; worse: number[]; /** Houses that got rats from outside. */ came?: number[] };
   won: boolean;
 }
 export const luck = (seed: number, i: number) => {
@@ -148,17 +154,43 @@ export const begin = (t: Town, people: number, book: Illness[]): State => {
   arrive(t, s, book);
   return s;
 };
-export const copy = (s: State): State => JSON.parse(JSON.stringify(s));
-/** The illnesses of this town that fit everything that was seen, and every cup that didn't help. */
-export const possible = (t: Town, s: State, p: Patient, book: Illness[]) =>
-  t.ills
-    .filter(([, from]) => from <= s.night)
-    .map(([i]) => i)
-    .filter(
-      (i) =>
-        book[i].signs.every((n, part) => !p.seen[part] || n === book[p.ill].signs[part]) &&
-        !p.wrong.some((cup) => book[i].needs.every((h) => cup.includes(h))),
+export const copy = <T>(s: T): T => JSON.parse(JSON.stringify(s));
+/** The pages of the book tonight. */
+export const pages = (t: Town, s: State) => t.ills.filter(([, from]) => from <= s.night).map(([i]) => i);
+type Needs = Record<number, number[]>;
+const helps = (needs: number[], cup: number[]) => needs.every((h) => cup.includes(h));
+/** Does this page fit the patient, if the pages say what is in "needs"? */
+export const fits = (p: Patient, i: number, book: Illness[], needs: number[]) =>
+  book[i].signs.every((n, part) => !p.seen[part] || n === book[p.ill].signs[part]) &&
+  !p.wrong.some((cup) => helps(needs, cup)) &&
+  (!p.right || helps(needs, p.right));
+/** Every way in which the torn pages could go on: no two pages have the same two herbs, and all that was tried has to fit. */
+export const readings = (t: Town, s: State, book: Illness[]): Needs[] => {
+  const on = pages(t, s),
+    torn = (t.torn ?? []).filter(([i]) => on.includes(i));
+  let all: Needs[] = [{}];
+  for (const i of on) if (!torn.some(([q]) => q === i)) all[0][i] = book[i].needs;
+  for (const [i, h] of torn)
+    all = all.flatMap((n) =>
+      HERBS.map((_, k) => k)
+        .filter((k) => k !== h && !Object.values(n).some((q) => q.includes(k) && q.includes(h)))
+        .map((k) => ({ ...n, [i]: [h, k] })),
     );
+  if (!torn.length) return all;
+  const known = [...s.patients, ...(s.old ?? [])];
+  return all.filter((n) => known.every((p) => on.some((i) => fits(p, i, book, n[i]))));
+};
+/** The illnesses of this town that fit everything that was seen, and every cup that didn't help. */
+export const possible = (t: Town, s: State, p: Patient, book: Illness[], all = readings(t, s, book)) =>
+  pages(t, s).filter((i) => all.some((n) => fits(p, i, book, n[i])));
+/** The herbs that a torn page may still need beside the one that can be read. */
+export const missing = (t: Town, s: State, i: number, book: Illness[], all = readings(t, s, book)) => {
+  const h = (t.torn ?? []).find(([q]) => q === i)?.[1];
+  /* a page that isn't in the book yet has nothing to find out */
+  return h === undefined || !pages(t, s).includes(i)
+    ? []
+    : HERBS.map((_, k) => k).filter((k) => k !== h && all.some((n) => n[i].includes(k)));
+};
 export const look = (s: State, p: Patient, part: number) => {
   if (s.now !== "night" || p.seen[part] || p.well || s.candle < LOOK) return false;
   s.candle -= LOOK;
@@ -187,14 +219,17 @@ export const give = (s: State, p: Patient, cup: number[], book: Illness[]) => {
   for (const h of cup) s.herbs[h]--;
   p.cup = true;
   if (p.bad > 0) p.bed = true;
-  if (book[p.ill].needs.every((h) => cup.includes(h))) p.well = true;
-  else p.wrong.push([...cup]);
+  if (book[p.ill].needs.every((h) => cup.includes(h))) {
+    p.well = true;
+    p.right = [...cup];
+  } else p.wrong.push([...cup]);
   return true;
 };
 /** The night is over: who had the right cup goes home, all others get worse. */
 export const dawn = (t: Town, s: State, people: Person[]) => {
   s.dawn = { home: [], cart: [], worse: [] };
   s.patients = s.patients.filter((p) => {
+    if (t.torn && (p.well || p.bad > 0)) (s.old ??= []).push(copy(p));
     if (p.well) {
       s.fate[p.who] = "safe";
       s.dawn.home.push(p.who);
@@ -216,7 +251,10 @@ export const dawn = (t: Town, s: State, people: Person[]) => {
   /* the rats have been on their way too */
   for (const [, to] of spread(t, s)) s.rats.push(to);
   s.night++;
-  for (const [n, h] of t.later ?? []) if (n === s.night && !s.rats.includes(h) && !s.shut.includes(h)) s.rats.push(h);
+  s.dawn.came = (t.later ?? [])
+    .filter(([n, h]) => n === s.night && !s.rats.includes(h) && !s.shut.includes(h))
+    .map(([, h]) => h);
+  s.rats.push(...s.dawn.came);
   const lost = s.fate.filter((f) => f === "gone").length;
   if (lost > t.par[2]) {
     s.now = "end";
@@ -260,6 +298,16 @@ export const evening = (t: Town, s: State, book: Illness[]) => {
     s.won = true;
   }
 };
+/** Why somebody who needed help tonight didn't get it, once the night is over. */
+export type Why = "cup" | "bed" | "candle" | "none";
+export const whyLost = (s: State, p: Patient): Why =>
+  p.cup ? "cup" : p.bad > 0 && !p.bed && freeBeds(s) < 1 ? "bed" : s.candle < BREW ? "candle" : "none";
 export const lost = (s: State) => s.fate.filter((f) => f === "gone").length;
+/** For one more star: the mornings worth going back to, from how many had left on each. On the last one with few enough the next ones are
+    often past help already, so it is the two before that. */
+export const worth = (left: number[], most: number) => {
+  const last = left.map((n) => n <= most).lastIndexOf(true);
+  return last < 0 ? [] : [...new Set([Math.max(0, last - 2), Math.max(0, last - 1)])];
+};
 export const starsFor = (t: Town, s: State) =>
   s.now !== "end" || !s.won ? 0 : lost(s) <= t.par[0] ? 3 : lost(s) <= t.par[1] ? 2 : 1;

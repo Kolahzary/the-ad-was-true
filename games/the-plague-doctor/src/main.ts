@@ -7,7 +7,7 @@ import * as R from "./rules";
 import type { Patient, State, Town } from "./rules";
 import * as V from "./scenes";
 import { air, play, wake } from "./sound";
-import { BOOK, PEOPLE, TOWNS, strange } from "./towns";
+import { BOOK, FIRST, PEOPLE, TOWNS, strange } from "./towns";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "ad" | "night" | "dawn" | "day" | "end" | "pause";
@@ -40,6 +40,10 @@ let save: Save = { done: {}, seen: false, strange: { won: 0, n: 1 }, game: null 
   flashT = 0,
   picked = -1,
   sure = false,
+  /** Tapped while somebody was still drinking: the next one. */
+  then = -1,
+  /** Why the cart had to come: one word for everybody who was taken away. */
+  whys: R.Why[] = [],
   sceneT = 0;
 const bits = makeBits();
 const store = () => {
@@ -53,7 +57,10 @@ const does = (a: string, on = S) => {
     p = on.patients.find((q) => q.who === +x);
   if (w === "look" && p) return R.look(on, p, +y);
   if (w === "give" && p) return R.give(on, p, [...(y ?? "")].map(Number), BOOK);
-  if (w === "dawn" && on.now === "night") return (R.dawn(town, on, PEOPLE), true);
+  if (w === "dawn" && on.now === "night") {
+    if (on === S) whys.push(...on.patients.filter((q) => q.bad > 0 && !q.well).map((q) => R.whyLost(on, q)));
+    return (R.dawn(town, on, PEOPLE), true);
+  }
   if (w === "close") return R.close(on, +x);
   if (w === "pick") return R.pick(on, +x);
   if (w === "evening" && on.now === "day") return (R.evening(town, on, BOOK), true);
@@ -68,7 +75,15 @@ const act = (a: string) => {
 const replay = (list: string[]) => {
   S = R.begin(town, PEOPLE.length, BOOK);
   did = [];
+  whys = [];
   for (const a of list) if (does(a)) did.push(a);
+};
+
+/** What it was like after the first n things. */
+const stateAt = (n: number) => {
+  const s = R.begin(town, PEOPLE.length, BOOK);
+  for (const a of did.slice(0, n)) does(a, s);
+  return s;
 };
 
 /* ---------- the screen ---------- */
@@ -115,6 +130,15 @@ const size = () => {
   if (mode === "day" || (mode === "pause" && was === "day")) placeDay();
 };
 const placeNight = () => {
+  /* many pages on a small screen: everything a little lower, so that no word is covered */
+  const small = document.body.classList,
+    room = () => $("desk").getBoundingClientRect().top - $("top").getBoundingClientRect().bottom,
+    more = () => (flat ? $("desk").scrollHeight - $("desk").clientHeight : 0);
+  small.remove("tight", "tighter", "tightest");
+  if (flat ? more() > 0 : room() < 172) small.add("tight");
+  if (flat ? more() > 0 : room() < 160) small.add("tighter");
+  /* then the hint takes the place of what the patient says: the sign stays marked */
+  if (!flat && room() < 120 && $("say").textContent) small.add("tightest");
   const top = $("top").getBoundingClientRect().bottom,
     desk = $("desk").getBoundingClientRect(),
     right = flat ? desk.left : W,
@@ -123,7 +147,7 @@ const placeNight = () => {
   px = right / 2;
   pk = clamp((high - 4) / 246, 0.5, 1.5);
   py = bottom + 14 * pk;
-  const dx = Math.min(right / 2 - 34, 108 * pk + 46),
+  const dx = Math.min(right / 2 - 40, 108 * pk + 46),
     step = Math.min((high - 4) / 3, 96);
   SPOTS.forEach(([side, row], i) => {
     const b = $("parts").children[i] as HTMLElement;
@@ -166,8 +190,17 @@ const lower = (n: number) => PEOPLE[n].name,
 const open = () => S.patients.filter((p) => !p.cup && !p.well);
 const list = (names: string[]) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+/** The herb that can still be read on a torn page. */
+const tornHerb = (i: number) => town.torn!.find(([q]) => q === i)![1];
+const either = (herbs: number[]) => {
+  const n = herbs.map((h) => I.HERB_NAMES[h].toLowerCase());
+  return n.length < 2 ? n.join("") : `${n.slice(0, -1).join(", ")} or ${n.at(-1)}`;
+};
+/** The page that was tapped last. */
+let asked = -1;
 const choose = (w: number) => {
   who = w;
+  asked = -1;
   cup = [];
   sure = false;
   paintNight();
@@ -214,12 +247,16 @@ const paintNight = () => {
     $("who").innerHTML = S.patients.length
       ? "<b>Everybody had a cup.</b><em>Let the night end.</em>"
       : "<b>Nobody is ill tonight.</b><em>Sleep well.</em>";
-  const fit = p ? R.possible(town, S, p, BOOK) : [];
+  const all = R.readings(town, S, BOOK),
+    fit = p ? R.possible(town, S, p, BOOK, all) : [];
   $("book").innerHTML = town.ills
     .filter(([, from]) => from <= S.night)
     .map(([i, from]) => {
       const q = BOOK[i],
         ok = fit.includes(i),
+        open = R.missing(town, S, i, BOOK, all),
+        /* a torn page shows what can still be read, and what was found out */
+        needs = open.length > 1 ? [tornHerb(i), -1] : q.needs,
         signs = q.signs
           .map((n, part) => {
             if (!n) return "";
@@ -233,13 +270,17 @@ const paintNight = () => {
         .filter(Boolean)
         .join(
           ", ",
-        )}. Helps: ${q.needs.map((h) => I.HERB_NAMES[h]).join(" and ")}${q.hard ? ". Needs a bed" : ""}"><b>${q.name}${from === S.night && from > 0 ? " <mark>new</mark>" : ""}</b><span>${signs}<i></i>${q.needs.map(herbImg).join("")}${q.hard ? `<u>${img("bed", I.bed)}</u>` : ""}</span></button>`;
+        )}. Helps: ${open.length > 1 ? `${I.HERB_NAMES[needs[0]]} and one that is torn off: ${either(open)}` : q.needs.map((h) => I.HERB_NAMES[h]).join(" and ")}${q.hard ? ". Needs a bed" : ""}"><b>${q.name}${from === S.night && from > 0 ? " <mark>new</mark>" : ""}</b><span>${signs}<i></i>${needs.map((h) => (h < 0 ? `<em>?</em>` : herbImg(h))).join("")}${q.hard ? `<u>${img("bed", I.bed)}</u>` : ""}</span></button>`;
     })
     .join("");
   $("book").classList.toggle("many", town.ills.filter(([, f]) => f <= S.night).length > 6);
+  /* the page this is about: the only one that fits, or the one whose herb is in the cup */
+  const about = fit.length === 1 ? fit[0] : (fit.find((i) => asked === i) ?? -1),
+    maybe = about < 0 ? [] : R.missing(town, S, about, BOOK, all),
+    ask = maybe.length > 1 ? maybe : [];
   $("herbs").innerHTML = R.HERBS.map(
     (_, h) =>
-      `<button data-h="${h}" class="${cup.includes(h) ? "on" : ""}" ${S.herbs[h] ? "" : "disabled"} aria-pressed="${cup.includes(h)}" aria-label="${I.HERB_NAMES[h]}, ${S.herbs[h]} left">${herbImg(h)}<b>${S.herbs[h]}</b></button>`,
+      `<button data-h="${h}" class="${cup.includes(h) ? "on" : ""}${ask.includes(h) ? " ask" : ""}" ${S.herbs[h] ? "" : "disabled"} aria-pressed="${cup.includes(h)}" aria-label="${I.HERB_NAMES[h]}, ${S.herbs[h]} left">${herbImg(h)}<b>${S.herbs[h]}</b></button>`,
   ).join("");
   const why = p ? R.whyNot(S, p, cup) : "end",
     give = $("give") as HTMLButtonElement;
@@ -254,14 +295,20 @@ const paintNight = () => {
   }
   show("moon", !!p && S.candle >= R.BREW);
   $("moon").classList.toggle("on", sure);
-  $("say").textContent = hint(p, fit);
+  $("say").textContent = hint(p, fit, about, ask);
   placeNight();
 };
 /** Only in the first town, and only until it is clear. */
-const hint = (p: Patient | undefined, fit: number[]) => {
+const hint = (p: Patient | undefined, fit: number[], about: number, ask: number[]) => {
   if (sure)
     return `${open().length === 1 ? "One is" : `${open().length} are`} still without a cup. Tap the moon again to end the night.`;
   if (!p || serving) return "";
+  if (ask.length) {
+    const Herb = I.HERB_NAMES[tornHerb(about)];
+    if (ask.length < 3) return `${Herb} and ${either(ask)}: one cup can hold all three.`;
+    if (town.id !== "hill" || S.night) return `${Herb} and ${either(ask)}. A cup has room for two of them.`;
+    return `Torn off! ${Herb}, and what else? No two pages have the same two herbs, so it is ${either(ask)}. Try two in one cup.`;
+  }
   if (town.id === "mill" && S.night < 2) {
     if (S.night && p.seen.filter(Boolean).length > 1) return "";
     if (cup.length && !R.whyNot(S, p, cup)) return S.night ? "" : "Now give the cup.";
@@ -347,7 +394,18 @@ const dawn = () => {
       `${faces(worse, "ill")}<b>${worse.length === 1 ? Name(worse[0]) : `${Name(worse[0])}${worse.length > 2 ? `, ${worse.slice(1, -1).map(lower).join(", ")}` : ""} and ${lower(worse.at(-1)!)}`}</b> ${worse.length > 1 ? "feel" : "feels"} worse and ${worse.length > 1 ? "need" : "needs"} a bed tonight, or the cart comes.`,
     );
   if (cart.length) lines.push(`${faces(cart, "sad")}The cart takes <b>${list(cart.map(lower))}</b> to the next town.`);
+  /* what was found out about the torn pages tonight */
+  const before = stateAt(marks().at(-2) ?? 0);
+  for (const [i] of town.torn ?? [])
+    if (R.missing(town, S, i, BOOK).length === 1 && R.missing(town, before, i, BOOK).length > 1)
+      lines.push(
+        `<i>★</i> You write it into the book: <b>${BOOK[i].name}</b> needs ${BOOK[i].needs.map((h) => I.HERB_NAMES[h].toLowerCase()).join(" and ")}.`,
+      );
   if (!lines.length) lines.push("A quiet night. Nobody came.");
+  if (S.dawn.came?.length)
+    lines.push(
+      `New rats have come from outside. They live in the house of <b>${S.dawn.came.map((h) => lower(town.houses[h].who[0])).join("</b> and of <b>")}</b> now.`,
+    );
   card(
     `<h2>Morning</h2>${lines.map((l) => `<p>${l}</p>`).join("")}<button class="go" id="mp">Go through the town</button>`,
     true,
@@ -366,6 +424,21 @@ const toDay = () => {
   pages("hud", "plan", "houses");
   $("houses").innerHTML = town.houses.map((_, i) => `<button data-n="${i}"></button>`).join("");
   paintDay();
+};
+/** Whoever lives here and does something for the doctor once they are well. */
+const HELPS: Record<string, string> = {
+  candle: "brings candle ends",
+  hands: "helps by day",
+  herbs: "brings herbs",
+  bed: "builds a bed",
+  cat: "lends a cat",
+};
+const helper = (h: number) => {
+  const all = town.houses[h].who,
+    w = all.find((q) => PEOPLE[q].gift && S.fate[q] !== "safe" && S.fate[q] !== "gone");
+  if (w === undefined) return "";
+  const rest = all.filter((q) => q !== w).map(lower);
+  return `${Name(w)} (${HELPS[PEOPLE[w].gift]} once well)${rest.length ? `${rest.length > 1 ? `, ${rest.slice(0, -1).join(", ")}` : ""} and ${rest.at(-1)}` : ""}`;
 };
 const paintDay = () => {
   $("name").textContent = town.name;
@@ -410,7 +483,8 @@ const paintDay = () => {
     town.id === "mill" && S.night === 1
       ? "Rats bring the illness. The arrows show where they go tonight. Tap a house to close its holes, or pick herbs."
       : h >= 0
-        ? `${Name(town.houses[h].who[0])}${town.houses[h].who.length > 1 ? ` and ${list(town.houses[h].who.slice(1).map(lower))}`.replace(" and the", town.houses[h].who.length > 2 ? ", the" : " and the") : ""}`
+        ? helper(h) ||
+          `${Name(town.houses[h].who[0])}${town.houses[h].who.length > 1 ? ` and ${list(town.houses[h].who.slice(1).map(lower))}`.replace(" and the", town.houses[h].who.length > 2 ? ", the" : " and the") : ""}`
         : "";
   placeDay();
 };
@@ -453,7 +527,7 @@ const end = () => {
       next = TOWNS[i + 1];
     const early = S.night < town.nights ? "No rats, nobody ill. " : "The ship with the doctors from the city is here. ";
     card(
-      `${town.id === "strange" ? "" : `<div class="st big">${starRow(got)}</div>`}<h2>${gone ? "The town is through" : "The whole town is well"}</h2><p>${early}${gone ? `${gone === 1 ? "One had" : `${gone} had`} to leave for the next town.${got && town.id !== "strange" ? ` For ${got === 2 ? "three" : "two"} stars ${got === 2 ? "nobody has to" : `at most ${town.par[1]} may`}.` : ""}` : "Nobody had to leave."}</p><button class="go" id="nx">${next ? "Next town" : "A strange town"}</button><div class="two"><button id="ag">${gone ? "Again" : "Play again"}</button><button id="lv">Towns</button></div>${gone ? backs() : ""}`,
+      `${town.id === "strange" ? "" : `<div class="st big">${starRow(got)}</div>`}<h2>${gone ? "The town is through" : "The whole town is well"}</h2><p>${early}${gone ? `${gone === 1 ? "One had" : `${gone} had`} to leave for the next town.${got && town.id !== "strange" ? ` For ${got === 2 ? "three" : "two"} stars ${got === 2 ? "nobody has to" : `at most ${town.par[1]} may`}.` : ""} Why: ${because()}.` : "Nobody had to leave."}</p><button class="go" id="nx">${next ? "Next town" : "A strange town"}</button><div class="two"><button id="ag">${gone ? "Again" : "Play again"}</button><button id="lv">Towns</button></div>${gone ? backs(false, got < 3 && town.id !== "strange" ? town.par[got === 2 ? 0 : 1] : -1) : ""}`,
       true,
     );
     $("nx").onclick = () => (next ? start(next.id) : start("strange"));
@@ -461,7 +535,7 @@ const end = () => {
     play("lost");
     keepGame();
     card(
-      `<h2>Too many had to leave</h2><p>${gone} people are in the next town now, and the houses are empty. It began earlier than tonight. Go back and do it differently.</p>${backs(true)}<div class="two"><button id="ag">From the first night</button><button id="lv">Towns</button></div>`,
+      `<h2>Too many had to leave</h2><p>${gone} people are in the next town now: ${because()}. It began earlier than tonight. Go back and do it differently.</p>${backs(true)}<div class="two"><button id="ag">From the first night</button><button id="lv">Towns</button></div>`,
       true,
     );
   }
@@ -474,12 +548,32 @@ const keepGame = () => {
   save.game = { town: town.id, n: no, did };
   keep("doctor", JSON.stringify(save));
 };
-const backs = (big = false) => {
+const LOST: Record<R.Why, [string, string]> = {
+  cup: ["had a cup that didn't help", "had cups that didn't help"],
+  bed: ["found no bed", "found no bed"],
+  candle: ["came when the candle was out", "came when the candle was out"],
+  none: ["got no cup", "got no cup"],
+};
+/** Of those who had to leave: how many for which reason, the last night of each. */
+const because = () => {
+  const n = (Object.keys(LOST) as R.Why[]).map((k) => [k, whys.filter((w) => w === k).length] as const),
+    said = n.filter(([, c]) => c).sort((a, b) => b[1] - a[1]);
+  return said.map(([k, c]) => `${c} ${LOST[k][c > 1 ? 1 : 0]}`).join(", ");
+};
+const backs = (big = false, most = -1) => {
   /* the last days and nights, not the one that has just begun */
   const all = marks()
       .map((m) => ({ m, day: did[m - 1] === "dawn", n: did.slice(0, m).filter((a) => a === "dawn").length + 1 }))
       .filter((q) => q.day && q.n <= town.nights),
-    two = all.filter((q) => q.m < did.length).slice(-2);
+    old = all.filter((q) => q.m < did.length),
+    good =
+      most < 0
+        ? []
+        : R.worth(
+            old.map((q) => R.lost(stateAt(q.m))),
+            most,
+          ),
+    two = good.length ? good.map((k) => old[k]) : old.slice(-2);
   const html = two.map(
     (q, i) =>
       `<button data-back="${q.m}" class="${big && i === two.length - 1 ? "go" : ""}">Back to the morning of day ${q.n}</button>`,
@@ -558,9 +652,15 @@ const menu = () => {
   $("total").innerHTML = `<b>${got}</b> of ${TOWNS.length * 3} stars`;
   $("go").textContent = G ? "Go on" : got ? "Next town" : "Play";
   $("go").onclick = () => start(G ? G.town : next.id);
-  $("where").textContent = G
-    ? `${name(G.town)[0].toUpperCase()}${name(G.town).slice(1)}, day ${Math.min(nightOf(G.did), 9)}`
-    : "";
+  /* whoever was through before there were more sees that there are */
+  const fresh = TOWNS.slice(FIRST),
+    more = TOWNS.slice(0, FIRST).every((t) => save.done[t.id]) && !fresh.some((t) => save.done[t.id]);
+  $("where").textContent = [
+    G ? `${name(G.town)[0].toUpperCase()}${name(G.town).slice(1)}, day ${Math.min(nightOf(G.did), 9)}` : "",
+    more ? `${fresh.length} new towns are waiting!` : "",
+  ]
+    .filter(Boolean)
+    .join(". ");
   $("towns").innerHTML =
     TOWNS.map((t, i) => {
       const shut = i > 0 && !save.done[TOWNS[i - 1].id] && !save.done[t.id];
@@ -608,11 +708,17 @@ const wire = (id: string, f: (b: HTMLElement) => void) => {
     f(b);
   });
 };
-wire("row", (b) => !serving && choose(+b.dataset.w!));
+wire("row", (b) => {
+  if (serving) then = +b.dataset.w!;
+  else choose(+b.dataset.w!);
+});
 wire("book", (b) => {
   const p = patient();
   if (!p || serving) return;
-  const needs = BOOK[+b.dataset.i!].needs,
+  asked = +b.dataset.i!;
+  const open = R.missing(town, S, asked, BOOK),
+    /* with two herbs left both of them go in, with more one has to choose */
+    needs = open.length > 2 ? [tornHerb(asked)] : open.length > 1 ? [tornHerb(asked), ...open] : BOOK[asked].needs,
     both = [...new Set([...cup, ...needs])];
   /* the same page again empties the cup, a second page joins if there is room */
   cup = needs.every((h) => cup.includes(h)) ? [] : both.length <= R.CUP ? both : [...needs];
@@ -760,7 +866,8 @@ const tickNight = (dt: number) => {
   if (serving.t > (serving.good ? 1.9 : 2.2)) {
     serving = null;
     const o = open();
-    choose((o.find((p) => p.bad) ?? o[0])?.who ?? -1);
+    choose((o.find((p) => p.who === then) ?? o.find((p) => p.bad) ?? o[0])?.who ?? -1);
+    then = -1;
   }
 };
 const drawAd = (dt: number) => {

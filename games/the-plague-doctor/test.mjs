@@ -1,6 +1,6 @@
 // Simulated doctors work in every town: one who looks and plans saves everybody, one who guesses loses many.
 const R = await import("./src/rules.ts"),
-  { BOOK, PEOPLE, TOWNS, strange } = await import("./src/towns.ts"),
+  { BOOK, FIRST, PEOPLE, TOWNS, strange } = await import("./src/towns.ts"),
   { LOOKS } = await import("./src/people.ts"),
   P = await import("./src/players.ts");
 let bad = 0;
@@ -90,6 +90,76 @@ const small = {
   ok(s.now === "end" && s.won && R.starsFor(small, s) === 3, "the early end");
 }
 
+/* ---------- the torn page ---------- */
+{
+  /* sage and ?: not mint, that is marsh fever */
+  const t = {
+      ...small,
+      ills: [
+        [12, 0],
+        [4, 0],
+        [1, 0],
+      ],
+      torn: [[12, 0]],
+      houses: [{ x: 0, y: 0, who: [0, 1, 3] }],
+      roads: [],
+      candle: 9,
+      herbs: 9,
+    },
+    open = (s) => R.missing(t, s, 12, BOOK).join(""),
+    sick = (who) => ({
+      who,
+      ill: 12,
+      bad: 0,
+      seen: BOOK[12].signs.map(() => true),
+      bed: false,
+      well: false,
+      wrong: [],
+      cup: false,
+    });
+  const s = begin(t);
+  s.patients = [sick(0), sick(1)];
+  ok(open(s) === "2345", "no two pages have the same herbs", open(s));
+  ok(
+    R.give(s, s.patients[0], [0, 2, 3], BOOK) && !s.patients[0].well && open(s) === "45",
+    "what didn't help is ruled out at once",
+  );
+  R.give(s, s.patients[1], [0, 1, 4], BOOK);
+  ok(s.patients[1].well && open(s) === "4", "what helped is known", open(s));
+  R.dawn(t, s, PEOPLE);
+  ok(s.fate[1] === "safe" && open(s) === "4", "and still known in the morning", open(s));
+  ok(
+    !R.missing(
+      {
+        ...t,
+        ills: [
+          [1, 0],
+          [12, 2],
+        ],
+      },
+      begin({
+        ...t,
+        ills: [
+          [1, 0],
+          [12, 2],
+        ],
+      }),
+      12,
+      BOOK,
+    ).length,
+    "a page that comes later",
+  );
+  const u = begin(t);
+  u.patients = [sick(0)];
+  R.give(u, u.patients[0], [0, 2, 4], BOOK);
+  ok(open(u) === "24", "a cup with two guesses that helps leaves both", open(u));
+  /* not looked at everything: it could have been another page */
+  const v = begin(t);
+  v.patients = [{ ...sick(0), ill: 1, seen: [true, false, false, false, false, false] }];
+  R.give(v, v.patients[0], [0, 2, 3], BOOK);
+  ok(open(v) === "2345", "a cup for somebody who may have something else says nothing about the page", open(v));
+}
+
 /* ---------- the towns ---------- */
 const all = [...TOWNS, ...Array.from({ length: 40 }, (_, i) => strange(i + 1))],
   rates = [];
@@ -109,7 +179,9 @@ for (const t of all) {
   );
   ok(t.ills.filter(([, f]) => f === 0).length >= 3, t.id, "a choice on the first night");
   const c = P.play(t, P.careful());
-  ok(c.won && R.lost(c) <= (t.id === "strange" ? 3 : 1), t.id, t.seed, "careful loses", R.lost(c));
+  /* the first towns and the strange ones; the later ones ask for a plan of the days, and that is counted below */
+  const late = TOWNS.indexOf(t) >= FIRST;
+  ok(c.won && R.lost(c) <= (late ? t.par[2] : t.id === "strange" ? 3 : 1), t.id, t.seed, "careful loses", R.lost(c));
   const hasty = [],
     any = [];
   for (let i = 1; i <= 20; i++) {
@@ -118,7 +190,7 @@ for (const t of all) {
   }
   const mean = hasty.reduce((a, s) => a + (s.won ? R.lost(s) : t.par[2] + 1), 0) / hasty.length;
   rates.push([t.id, mean, R.lost(c)]);
-  if (t !== TOWNS[0]) {
+  if (t !== TOWNS[0] && !late) {
     ok(mean > R.lost(c) + 0.7, t.id, t.seed, "guessing is as good as looking", mean);
     ok(any.filter((s) => s.won).length < 5, t.id, t.seed, "any cup will do");
   }
@@ -126,6 +198,70 @@ for (const t of all) {
 for (const t of TOWNS) {
   const s = P.play(t, P.thorough());
   ok(s.won && !R.lost(s) && R.starsFor(t, s) === 3, t.id, "three stars out of reach", R.lost(s));
+}
+/* the towns with a torn book: no habit saves everybody, and whatever the torn pages say, somebody who thinks can */
+for (const t of TOWNS.slice(FIRST)) {
+  const whole = (s) => s.won && !R.lost(s),
+    lazy = [
+      ...(t === TOWNS[FIRST] ? [] : Object.keys(P.HABITS)).map((h) => [h, P.habit(h)]),
+      ["the same cup for all who begin alike", P.alike()],
+      ["never looks", P.blind()],
+    ];
+  for (const [name, head] of lazy) ok(!whole(P.play(t, head)), t.id, "is saved whole by one who", name);
+  let guess = 0;
+  for (let i = 1; i <= 40; i++) guess += whole(P.play(t, P.hasty(i, 1)));
+  ok(t === TOWNS[FIRST] || guess <= 12, t.id, "guessing saves everybody too often", guess);
+  if (!t.torn) continue;
+  const s = R.begin(t, PEOPLE.length, BOOK),
+    needs = BOOK.map((b) => b.needs);
+  s.night = t.nights;
+  s.patients = [];
+  const all = R.readings(t, s, BOOK);
+  for (const [i, h] of t.torn) {
+    ok(BOOK[i].needs.includes(h) && t.ills.some(([q]) => q === i), t.id, BOOK[i].name, "is torn, but not like that");
+    ok(R.missing(t, s, i, BOOK, all).length > 1, t.id, BOOK[i].name, "is torn, but there is nothing to find out");
+  }
+  for (const n of all) {
+    for (const [i] of t.torn) BOOK[i].needs = n[i];
+    ok(
+      whole(P.play(t, P.careful())) || whole(P.play(t, P.thorough())),
+      t.id,
+      "can't be saved whole if the pages say",
+      JSON.stringify(t.torn.map(([i]) => n[i])),
+    );
+    needs.forEach((q, i) => (BOOK[i].needs = q));
+  }
+}
+/* a town won with too few stars: one of the mornings on the card still leads to one more */
+{
+  let tried = 0,
+    dead = 0;
+  for (const t of TOWNS.slice(1))
+    for (let seed = 1, n = 0; seed < 40 && n < 2; seed++) {
+      const mornings = [],
+        head = P.hasty(seed, 2),
+        s = P.play(t, { night: head.night, day: (a, q) => (mornings.push(R.copy(q)), head.day(a, q)) }),
+        got = R.starsFor(t, s);
+      if (!s.won || got > 2) continue;
+      n++;
+      tried++;
+      const go = (from) => {
+        const c = R.copy(from),
+          best = P.thorough();
+        while (c.now !== "end")
+          if (c.now === "night") {
+            best.night(t, c);
+            R.dawn(t, c, PEOPLE);
+          } else {
+            best.day(t, c);
+            R.evening(t, c, BOOK);
+          }
+        return R.starsFor(t, c) > got;
+      };
+      const back = R.worth(mornings.map(R.lost), t.par[got === 2 ? 0 : 1]);
+      if (!back.some((k) => go(mornings[k]))) dead++;
+    }
+  ok(tried > 20 && dead <= 1, "going back leads nowhere", dead, "of", tried);
 }
 ok(JSON.stringify(strange(7)) === JSON.stringify(strange(7)), "a strange town changes");
 

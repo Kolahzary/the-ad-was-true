@@ -14,8 +14,7 @@ const parts = [0, 1, 2, 3, 4, 5],
   };
 const need = (t: Town, s: State, i: number) => BOOK[i].needs;
 /** The place that tells most: where the illnesses that are left differ most. */
-const wise = (t: Town, s: State, p: Patient) => {
-  const left = R.possible(t, s, p, BOOK);
+const wise = (p: Patient, left: number[]) => {
   let best = -1,
     low = left.length;
   for (const q of parts)
@@ -29,21 +28,55 @@ const wise = (t: Town, s: State, p: Patient) => {
     }
   return best;
 };
-const union = (ills: number[]) => [...new Set(ills.flatMap((i) => BOOK[i].needs))];
+/** All pairs of herbs that could be the right ones for this patient. */
+const pairs = (t: Town, s: State, p: Patient, all: ReturnType<typeof R.readings>) => {
+  const out = new Map<string, number[]>();
+  for (const n of all)
+    for (const i of R.pages(t, s)) if (R.fits(p, i, BOOK, n[i])) out.set([...n[i]].sort().join(""), n[i]);
+  return [...out.values()];
+};
+/** The cup that covers most of these pairs, from what is there; more of what one has plenty of. */
+const tries = (s: State, all: number[][]) => {
+  let best: number[] = [],
+    top = 0;
+  const h = R.HERBS.map((_, i) => i).filter((i) => s.herbs[i] > 0);
+  for (const a of h)
+    for (const b of h)
+      for (const c of h) {
+        if (!(a < b && b < c)) continue;
+        const v =
+          all.filter((q) => q.every((k) => [a, b, c].includes(k))).length +
+          (s.herbs[a] + s.herbs[b] + s.herbs[c]) / 100;
+        if (v > top) {
+          top = v;
+          best = [a, b, c];
+        }
+      }
+  return top >= 1 ? best : [];
+};
 const has = (s: State, cup: number[]) => cup.every((h) => s.herbs[h] > 0);
 /** Looks until it is sure, the worst first; one cup for two illnesses if the candle is short. */
 export const careful = (): Head => ({
   night: (t, s) => {
     for (let round = 0; round < 40; round++) {
+      const book = R.readings(t, s, BOOK),
+        fit = new Map(s.patients.map((p) => [p, R.possible(t, s, p, BOOK, book)]));
       const wait = s.patients
         .filter((p) => !p.cup && !p.well)
         .filter((p) => !(p.bad > 0 && !p.bed && R.freeBeds(s) < 1))
-        .sort((a, b) => b.bad - a.bad || R.possible(t, s, a, BOOK).length - R.possible(t, s, b, BOOK).length);
+        .sort((a, b) => b.bad - a.bad || fit.get(a)!.length - fit.get(b)!.length);
       if (!wait.length) return;
       let did = false;
+      const test: Patient[] = [];
       for (const p of wait) {
-        const left = R.possible(t, s, p, BOOK),
-          cup = union(left);
+        const left = fit.get(p)!,
+          all = pairs(t, s, p, book),
+          cup = [...new Set(all.flat())];
+        if (left.length === 1 && cup.length > R.CUP) {
+          /* a torn page: try what could be missing */
+          test.push(p);
+          continue;
+        }
         if (left.length === 1 || cup.length <= R.CUP) {
           if (has(s, cup) && !R.whyNot(s, p, cup)) {
             R.give(s, p, cup, BOOK);
@@ -54,12 +87,22 @@ export const careful = (): Head => ({
         }
         /* keep one for the cup */
         if (s.candle < 2) continue;
-        const q = wise(t, s, p);
+        const q = wise(p, left);
         if (q >= 0 && R.look(s, p, q)) {
           did = true;
           break;
         }
       }
+      /* what may go wrong is tried last, and with those who can still be ill for a night */
+      if (!did)
+        for (const p of test.sort((a, b) => a.bad - b.bad)) {
+          const cup = tries(s, pairs(t, s, p, book));
+          if (cup.length && !R.whyNot(s, p, cup)) {
+            R.give(s, p, cup, BOOK);
+            did = true;
+            break;
+          }
+        }
       if (!did) return;
     }
   },
@@ -100,8 +143,9 @@ export const careful = (): Head => ({
         n = R.falls(t, s).length + s.patients.length,
         about = t.ills.filter(([, f]) => f <= s.night);
       for (const [i] of about) for (const h of BOOK[i].needs) want[h] += n / about.length;
+      const book = R.readings(t, s, BOOK);
       for (const p of s.patients) {
-        const l = R.possible(t, s, p, BOOK);
+        const l = R.possible(t, s, p, BOOK, book);
         for (const i of l) for (const h of BOOK[i].needs) want[h] += 1 / l.length;
       }
       const h = want.map((w, i) => w * 1.4 - s.herbs[i]).reduce((a, v, i, all) => (v > all[a] ? i : a), 0);
@@ -213,3 +257,52 @@ export const thorough = (): Head => {
     },
   };
 };
+
+/* ---------- doctors with a habit: a careful night, but every day the same ---------- */
+const least = (s: State) => s.herbs.indexOf(Math.min(...s.herbs)),
+  well = (t: Town, s: State, h: number) => t.houses[h].who.filter((w) => s.fate[w] === "ok").length;
+const garden = (s: State) => {
+  while (s.hands > 0 && R.pick(s, least(s)));
+};
+export const HABITS: Record<string, Head["day"]> = {
+  "rests all day": () => {},
+  "only picks herbs": (_t, s) => garden(s),
+  "always drives rats out": (t, s) => {
+    for (const h of [...s.rats].sort((a, b) => well(t, s, b) - well(t, s, a))) R.close(s, h);
+    garden(s);
+  },
+  "always closes where the arrows point": (t, s) => {
+    for (const [, to] of R.spread(t, s)) R.close(s, to);
+    garden(s);
+  },
+  "closes one house and picks": (t, s) => {
+    const first = R.spread(t, s)[0];
+    if (first) R.close(s, first[1]);
+    garden(s);
+  },
+};
+export const habit = (name: string): Head => ({ night: careful().night, day: HABITS[name] });
+/** The herbs of a page, as far as the book of this town knows them. */
+const read = (t: Town, s: State, i: number) => R.readings(t, s, BOOK)[0]?.[i] ?? BOOK[i].needs;
+/** Looks at one, and gives the same cup to everybody who begins alike. */
+export const alike = (): Head => ({
+  day: careful().day,
+  night: (t, s) => {
+    const known: Record<string, number[]> = {};
+    for (const p of [...s.patients]) {
+      const first = p.seen.map((v, i) => (v ? `${i}${BOOK[p.ill].signs[i]}` : "")).join("");
+      if (!known[first]) {
+        for (const q of parts) if (R.possible(t, s, p, BOOK).length > 1) R.look(s, p, q);
+        known[first] = read(t, s, R.possible(t, s, p, BOOK)[0]);
+      }
+      R.give(s, p, known[first], BOOK);
+    }
+  },
+});
+/** Never looks: the newest page that fits. */
+export const blind = (): Head => ({
+  day: careful().day,
+  night: (t, s) => {
+    for (const p of [...s.patients]) R.give(s, p, read(t, s, R.possible(t, s, p, BOOK).at(-1)!), BOOK);
+  },
+});

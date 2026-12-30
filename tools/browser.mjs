@@ -727,6 +727,98 @@ const signs = async (page, check) => {
   }
 };
 
+/** The plague doctor: more towns after the old ones, a page with a piece torn off, no word covered when the book is full, and why people had to leave. */
+const tornBook = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-plague-doctor/index.html`);
+  await page.waitForFunction(() => window.doctor?.mode);
+  const open = async (more) => {
+      await page.evaluate((m) => {
+        const done = { mill: 3, market: 3, harbour: 2, castle: 3 };
+        localStorage.setItem("doctor", JSON.stringify({ done, seen: true, ...m }));
+      }, more);
+      await page.reload();
+      await page.waitForFunction(() => window.doctor?.mode === "menu");
+    },
+    text = (id) => page.textContent(`#${id}`);
+  await open({});
+  const total = await text("total"),
+    more = await text("where");
+  check(total === "11 of 51 stars" && more === "13 new towns are waiting!", "the menu says", total, more);
+  await look("new towns");
+  await page.click("#go");
+  check((await page.evaluate(() => doctor.town.id)) === "hill", "the next town isn't the first new one");
+  /* whoever has the page with the piece torn off: look until only that page is left */
+  const who = await page.evaluate(() => doctor.state.patients.find((p) => p.ill === 8).who);
+  await page.click(`#row [data-w="${who}"]`);
+  for (let i = 1; i <= 6 && !(await page.$("#book .it")); i++) {
+    const b = page.locator(`#parts button:nth-child(${i})`);
+    if (await b.isEnabled()) await b.click();
+  }
+  check((await text("say")).startsWith("Torn off! Elderberry"), "the torn page isn't explained:", await text("say"));
+  const marked = () =>
+    page.evaluate(() => [...document.querySelectorAll("#herbs .ask")].map((b) => b.dataset.h).join());
+  check((await marked()) === "0,2,3", "marked are the herbs", await marked());
+  await page.click("#book .it");
+  check((await page.locator("#herbs .on").count()) === 1, "a torn page puts more than one herb into the cup");
+  await look("torn page");
+  await page.click('#herbs [data-h="0"]');
+  await page.click('#herbs [data-h="3"]');
+  await page.click("#give");
+  await page.waitForFunction(() => !doctor.busy);
+  await page.evaluate(() => {
+    for (let i = 0; i < 80 && doctor.busy; i++) doctor.tick(0.1);
+  });
+  /* a wrong cup, but now it is known */
+  while ((await page.evaluate(() => doctor.mode)) === "night") {
+    if (await page.evaluate(() => !!document.getElementById("give").dataset.end)) await page.click("#give");
+    else for (let i = 0; i < 2; i++) await page.click("#moon");
+  }
+  check(
+    (await text("card")).includes("Attic itch needs marigold and elderberry"),
+    "the morning says",
+    await text("card"),
+  );
+  /* eight pages, and everybody says something: every word can still be read */
+  for (const [town, nights] of [
+    ["castle", 3],
+    ["home", 2],
+  ]) {
+    await open({ game: { town, n: 0, did: Array(nights).fill(["dawn", "evening"]).flat() } });
+    await page.click("#go");
+    const ill = await page.evaluate(() => doctor.state.patients.map((p) => p.who));
+    check(ill.length > 1 && (await page.locator("#book button").count()) === 8, town, "has too little to look at");
+    for (const w of ill) {
+      await page.evaluate((q) => doctor.choose(q), w);
+      const covered = await page.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect(),
+          top = box(document.getElementById("top")).bottom,
+          desk = box(document.getElementById("desk")),
+          low = document.body.classList.contains("flat") ? innerHeight : desk.top;
+        return [...document.querySelectorAll("#parts button")]
+          .filter((b, i, all) => {
+            const word = box(b.querySelector("span")),
+              under = all[i + 2] && box(all[i + 2].querySelector("img")).top;
+            return (
+              word.left < 0 ||
+              word.right > innerWidth ||
+              word.bottom > low + 2 ||
+              word.bottom > under + 3 ||
+              box(b.querySelector("img")).top < top - 3
+            );
+          })
+          .map((b) => b.textContent);
+      });
+      check(!covered.length, town, "covers the words", covered.join());
+    }
+    await look(`eight pages in ${town}`);
+  }
+  /* nobody gets a cup: the card says so */
+  await open({ game: { town: "nobed", n: 0, did: Array(5).fill(["dawn", "evening"]).flat() } });
+  await page.click("#go");
+  check(/\d+ got no cup|\d+ found no bed/.test(await text("card")), "a lost town isn't explained:", await text("card"));
+  await look("a lost town");
+};
+
 /** Number tower: somebody who had finished it sees that there is more, snowmen melt on the screen too, and a closed wall is called a wall. */
 const snowmen = async (page, check, look) => {
   await page.goto(`${origin}${SITE}number-tower/index.html`);
@@ -1741,6 +1833,7 @@ for (const size of SIZES) {
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
+  if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });
   if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "snowmen", size, false, snowmen) });
 
   if (games.includes("save-the-dog"))
