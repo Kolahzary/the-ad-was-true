@@ -338,7 +338,7 @@ export const telegram = ({ files, limits = {} }) => {
     }
   };
 
-  const person = (name = "Ann", { blocked = false } = {}) => {
+  const person = (name = "Ann", { blocked = false, stranger = false } = {}) => {
     const id = 7000000000 + ++number,
       from = { id, is_bot: false, first_name: name, username: `${name.toLowerCase()}_x`, language_code: "en" },
       chat = [],
@@ -419,7 +419,12 @@ export const telegram = ({ files, limits = {} }) => {
       signed: async ({ old = 0, start = "" } = {}) => {
         const all = {
             query_id: "AAH",
-            user: JSON.stringify({ id, first_name: name, language_code: "en", allows_write_to_pm: true }),
+            user: JSON.stringify({
+              id,
+              first_name: name,
+              language_code: "en",
+              ...(stranger ? {} : { allows_write_to_pm: true }),
+            }),
             auth_date: `${Math.floor(Date.now() / 1000) - old}`,
             ...(start ? { start_param: start } : {}),
           },
@@ -487,6 +492,7 @@ export const telegram = ({ files, limits = {} }) => {
           if (p.mood === "slow") await new Promise((ok) => setTimeout(ok, 1500));
           return tell("custom_method_invoked", { req_id, ...storage(p, method, params) });
         },
+        web_app_request_write_access: () => tell("write_access_requested", { status: "allowed" }),
         web_app_close: () => win.close(),
       },
       win = {

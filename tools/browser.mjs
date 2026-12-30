@@ -170,6 +170,26 @@ const play = async (page, game) => {
   await page.evaluate(() => document.getElementById("ok")?.click());
   await page.waitForTimeout(500);
 };
+/** The way to tell us that something is broken: on the pause card or at the end of the list, with the game in it. See shared/ask.js. */
+const asks = async (page, game, check) => {
+  /* the list is a page of its own there */
+  const apart = game === "evolution-run" && (await page.isVisible("#list"));
+  if (apart) await page.click("#list");
+  await soon(page, check, "there is no way to say that something is broken", () =>
+    page.evaluate(
+      (game) =>
+        [...document.querySelectorAll('a[href*="start=bug-"]')].some(
+          (a) =>
+            a.offsetParent && a.offsetHeight >= 44 && new RegExp(`start=bug-${game}_[\\w-]*_w\\d{8}$`).test(a.href),
+        ),
+      game,
+    ),
+  );
+  /* wishes for more levels stand at the end of the list, only in games that have levels */
+  if (await page.locator("#chapters:visible").count())
+    check(await page.isVisible(`a[href$="start=more-${game}"]`), "the list has no wish for more levels");
+  if (apart) await page.click("#back");
+};
 /** All games is in the menu or on the pause card, wherever Back leads. Then the start page has to know this game. */
 const leave = async (page, game, check, look) => {
   for (let i = 0; i < 2 && !(await page.locator("[data-all]:visible").count()); i++) {
@@ -177,6 +197,7 @@ const leave = async (page, game, check, look) => {
     await page.waitForTimeout(600);
   }
   await look("back");
+  await asks(page, game, check);
   const before = await page.evaluate(() => JSON.stringify({ ...localStorage }));
   await page.locator("[data-all]:visible").first().click();
   await page.waitForURL(home);

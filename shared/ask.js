@@ -1,0 +1,146 @@
+// "More levels, please!" and "Something is broken?", in every game. between.js loads it, and a game needs nothing for it but what all have:
+//   - its card is #card or #modal, and the pause card has a button with data-all: the way to tell us what is broken stands next to it
+//   - its list of levels is #menu, or #levels: the wish stands at its end, above the button for the fake ad
+//   - whoever has won the last level, or all of them, finds the wish on the card as well
+// Both lead to the bot in Telegram. Opened there, the wish needs one tap and no chat.
+const BOT = "https://t.me/theadwastruebot",
+  /** For how many levels of each game somebody has wished already. With a dash: it stays on this device, see collect() in progress.js. */
+  KEPT = "more-levels";
+const STYLE = `
+.ask{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:46px;padding:4px 8px;border:0;
+  border-radius:14px;font:inherit;font-weight:800;font-size:15px;line-height:1.15;text-align:center;text-decoration:none;
+  color:var(--ink,#22123a);background:#eeddb2;box-shadow:inset 0 -4px #d3bd86;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ask:focus-visible{outline:4px solid #ff7a3d;outline-offset:2px}
+.ask:disabled{opacity:1;cursor:default}
+.ask-in{flex:1}
+.ask-row{width:100%;margin-top:10px}
+.ask-as,.ask-as:visited{color:var(--ink,#22123a)}
+.ask-as{display:grid;place-items:center;box-sizing:border-box;text-align:center;text-decoration:none}
+.ask-big{margin-bottom:10px;font-size:20px}
+.ask-end{display:flex;gap:10px;max-width:420px;margin:22px auto 0}`;
+
+/** store: localStorage. levels(): dist/lib/levels.json. built: the day of the build. */
+export const asks = (between, game, store, levels, built) => {
+  const kept = () => {
+      try {
+        const v = JSON.parse(store.getItem(KEPT));
+        return v && typeof v === "object" ? v : {};
+      } catch {
+        return {};
+      }
+    },
+    make = (tag, cls, words) => {
+      const b = document.createElement(tag);
+      b.className = cls;
+      b.textContent = words;
+      return b;
+    },
+    /* the phone asks which app should open it, or shows Telegram's page. In Telegram between.js opens the chat */
+    link = (cls, words, start) => {
+      const a = make("a", cls, words);
+      a.href = `${BOT}?start=${start()}`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      /* as it is when somebody taps */
+      a.addEventListener("click", () => (a.href = `${BOT}?start=${start()}`), true);
+      return a;
+    };
+  let all = null;
+  const mine = () => all?.[game],
+    many = () => mine()?.levels.length ?? 0,
+    wished = () => many() > 0 && kept()[game] === many(),
+    done = () => {
+      try {
+        const s = JSON.parse(store.getItem(mine().save)) ?? {};
+        return s.done ?? s.stars ?? {};
+      } catch {
+        return {};
+      }
+    };
+  /** bug-<game>_<level>_<place><day of the build>: what a link to the bot may hold, 64 letters, figures, _ and -. */
+  const where = () => {
+    const level = `${between.level?.id ?? ""}`.replace(/[^\w-]/g, "").replaceAll("_", "-"),
+      place = between.telegram ? "t" : location.host === "appassets.androidplatform.net" ? "a" : "w",
+      end = `${place}${built.replace(/\D/g, "")}`;
+    return `bug-${game}_${level.slice(0, 64 - 6 - game.length - end.length)}_${end}`;
+  };
+  /* cards with a look of their own: like the button next to it */
+  const like = (b, cls) => (b?.classList.contains("alt") ? `ask-as ${b.className}` : `ask ${cls}`);
+  const bug = (cls) => link(cls, "Something is broken?", where);
+  const more = (cls) => {
+    const words = "More levels, please!";
+    if (!between.wish) return link(cls, words, () => `more-${game}`);
+    const b = make("button", cls, wished() ? "More levels: noted!" : words);
+    b.disabled = wished();
+    b.onclick = async () => {
+      b.disabled = true;
+      b.textContent = "One moment";
+      const is = await between.wish(game);
+      b.textContent =
+        {
+          noted: "Noted! I'll write to you.",
+          enough: "Three wishes today. More tomorrow!",
+        }[is] ?? "That didn't work. Once more?";
+      b.disabled = is === "noted" || is === "enough";
+      if (is === "noted")
+        try {
+          store.setItem(KEPT, JSON.stringify({ ...kept(), [game]: many() }));
+        } catch {
+          /* private mode */
+        }
+    };
+    return b;
+  };
+
+  /** What a card gets. It is written anew each time, so this looks each time. */
+  const card = (c) => {
+    if (c.querySelector(".ask, .ask-as") || !c.querySelector("button")) return;
+    const to = c.querySelector("[data-all]"),
+      row = to?.closest(".two, .two2");
+    if (to) {
+      /* a start card is no pause: some games have their list there */
+      if (c.querySelector("h1")) {
+        if (many()) (row ?? to).after(more(like(to, "ask-row")));
+        return;
+      }
+      if (row?.children.length === 1) row.append(bug(like(to, "ask-in")));
+      else (row ?? to).after(bug(like(to, "ask-row")));
+      return;
+    }
+    const { id, lost } = between.level ?? {};
+    if (id === undefined || lost || !mine() || wished()) return;
+    const won = done(),
+      order = mine().levels.map(([k]) => k);
+    if (!won[id] || !(id === order.at(-1) || order.every((k) => won[k]))) return;
+    /* a card in the middle of the level: whoever plays the last one once more */
+    if (!between.level.touched) return;
+    const rows = c.querySelectorAll(".two, .two2, .go"),
+      big = c.querySelector(".go:not(.alt)");
+    if (!rows.length) return;
+    /* nothing comes next: then this is the big button */
+    if (big) rows[rows.length - 1].after(more(like(c.querySelector(".alt"), "ask-row")));
+    else rows[0].before(more("go ask-as ask-big"));
+  };
+  return {
+    begin: async () => {
+      const style = document.createElement("style");
+      style.textContent = STYLE;
+      document.head.append(style);
+      const cards = ["card", "modal"].map((id) => document.getElementById(id)).filter(Boolean),
+        look = () => cards.forEach(card);
+      new MutationObserver(look).observe(document.body, { childList: true, subtree: true });
+      look();
+      all = await levels();
+      const list = document.getElementById("levels") ?? document.querySelector("#menu > div"),
+        ad = list?.querySelector("#watch");
+      if (list) {
+        /* some games have no pause card: there this is the only place to say it */
+        const end = make("div", "ask-end", "");
+        end.append(...(many() ? [more("ask ask-in")] : []), bug("ask ask-in"));
+        if (ad) ad.before(end);
+        else list.append(end);
+      }
+      look();
+    },
+  };
+};

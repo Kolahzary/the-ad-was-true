@@ -9,4 +9,4 @@ export const withAddress = (file) =>
   readFileSync(join(ROOT, "shared", file), "utf8")
     .replace("/*DEVICES_AT*/", () => devicesAt)
     .replace("/*RESULTS_AT*/", () => resultsAt)
-    .replace("/*BUILT*/", () => new Date().toISOString().slice(0, 10));
+    .replaceAll("/*BUILT*/", () => new Date().toISOString().slice(0, 10));

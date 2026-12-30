@@ -272,6 +272,28 @@ addEventListener("click", (e) => {
         link();
       }
     };
+    /** More levels for a game, please. Says what came of it: noted, enough for today, or anything else when it didn't work. */
+    between.wish = async (game) => {
+      const { telegramData: data, telegram: version } = sessionStorage;
+      try {
+        const got = await fetch("https://the-ad-was-true-bot.sasuke.workers.dev/wish", {
+            method: "POST",
+            body: JSON.stringify({ data, game }),
+            signal: AbortSignal.timeout(8000),
+          }),
+          { is } = await got.json();
+        /* whoever came by a link to a game has never written to the bot: then Telegram asks them whether it may write */
+        if (
+          is === "noted" &&
+          parseFloat(version) >= 6.9 &&
+          !/"allows_write_to_pm":true/.test(new URLSearchParams(data).get("user"))
+        )
+          send("web_app_request_write_access");
+        return is;
+      } catch {
+        return "down";
+      }
+    };
     /* an icon next to the other apps. Telegram says whether it can, and some can't say whether there is one already */
     const icon = (status) => {
       let asked = false;
@@ -331,7 +353,9 @@ addEventListener("click", (e) => {
       const a = e.target.closest?.("a[href]");
       if (!a || a.origin === location.origin || !/^https?:$/.test(a.protocol)) return;
       e.preventDefault();
-      send("web_app_open_link", { url: a.href });
+      /* a chat opens in Telegram itself */
+      if (a.host === "t.me") send("web_app_open_tg_link", { path_full: a.pathname + a.search });
+      else send("web_app_open_link", { url: a.href });
     });
     if (to) location.replace(to);
     else {
@@ -497,9 +521,16 @@ addEventListener("click", (e) => {
       }
     };
   /** Another try at a level begins. Only levels that everybody has: what is new every day, and endless ones, don't count. */
-  between.tried = (id) => id !== undefined && hear("tried", game, id);
+  between.tried = (id) => {
+    if (id === undefined) return;
+    between.level = { id, lost: false, touched: false };
+    hear("tried", game, id);
+  };
   /** The try that began last is lost. */
-  between.lost = () => hear("lost");
+  between.lost = () => {
+    if (between.level) between.level.lost = true;
+    hear("lost");
+  };
   /** saved.ts, just before it saves: solved levels are in there. */
   between.saving = (key, will) => {
     if (tells()) hear("saving", key, localStorage[key], will);
@@ -537,5 +568,30 @@ addEventListener("click", (e) => {
     /* put away, also in Telegram. Some browsers only say the second one */
     document.addEventListener?.("visibilitychange", () => document.hidden && away());
     addEventListener("pagehide", away);
+  }
+}
+/* A wish for more levels, and the way to tell us that something is broken, see ask.js. Only in games */
+{
+  const mine = document.currentScript?.src,
+    root = mine && new URL("../", mine);
+  if (root && location.pathname.slice(root.pathname.length).includes("/")) {
+    /* somebody has done something in this level */
+    for (const how of ["pointerdown", "keydown"])
+      addEventListener(how, () => between.level && (between.level.touched = true), { capture: true });
+    const begin = () =>
+      import(new URL("ask.js", mine).href)
+        .then(({ asks }) =>
+          asks(
+            between,
+            location.pathname.split("/").at(-2),
+            localStorage,
+            () => fetch(new URL("levels.json", mine)).then((r) => r.json()),
+            "/*BUILT*/",
+          ).begin(),
+        )
+        /* without it a game is as before */
+        .catch(() => {});
+    if (document.readyState === "loading") addEventListener("DOMContentLoaded", begin);
+    else begin();
   }
 }

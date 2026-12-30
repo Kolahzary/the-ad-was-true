@@ -81,7 +81,7 @@ export const flows = {
       phone = await ann.phone(t.phones, t.size),
       list = tiles();
     await ann.write("/games");
-    const kinds = [...ann.said().matchAll(/^\/(\w+)$/gm)].map((m) => m[1]);
+    const kinds = ann.buttons().flatMap((b) => /^list:(\w+)$/.exec(b.callback_data)?.[1] ?? []);
     t.check(kinds.length > 2, "/games names no kinds:", ann.said());
     const surprise = await phone.tap("Surprise me");
     await until(t, "Surprise me opens no game", () =>
@@ -269,32 +269,104 @@ export const flows = {
     await until(t, "the website doesn't hear that it is over", () => site.evaluate(() => !localStorage["in-step"]));
     await web.close();
   },
-  /** 7. Wishes: more levels, a new game, a word nobody knows, and the fourth of a day. */
+  /** 7. Wishes in the chat: a picture, more levels, and the way there from the start page. */
   "a wish": async (t) => {
     const ann = t.tg.person(),
       phone = await ann.phone(t.phones, t.size),
-      { game, title, kind } = tiles().find((g) => g.game === "dig-to-the-fish");
+      { title, kind } = tiles().find((g) => g.game === "dig-to-the-fish");
+    let w = await phone.window();
+    await w.page.locator("#missing").scrollIntoViewIfNeeded();
+    await t.look(w, "missing");
+    await w.page.click("#missing a");
+    await until(t, "Show us the ad opens no chat", () => w.links.length === 1);
+    await phone.link(w.links[0]);
+    t.check(ann.said().startsWith("Show me the ad!"), "Show us the ad gives", ann.said());
+    await ann.send("video", { words: "this looks fun" });
+    await phone.tap("Yes, please!");
+    t.check(ann.said().startsWith("Noted!"), "a video gives", ann.said());
+    w = await phone.tap("Play something now");
+    t.check(!!w, "Play something now opens nothing");
     await ann.write("/wish");
-    await phone.tap("More levels");
+    await phone.tap("More levels for a game");
     await phone.tap(kind[0].toUpperCase() + kind.slice(1));
     await phone.tap(title);
-    t.check(ann.said().startsWith("Noted"), "a wish for more levels gives", ann.said());
-    await ann.write("/wish");
-    await phone.tap("A new game");
-    await ann.write("one where I tidy up a lighthouse");
-    t.check(ann.said().startsWith("Noted"), "a wish for a new game gives", ann.said());
-    await ann.write("blorptide saga");
-    await phone.tap("Note it as a wish");
-    t.check(ann.said().startsWith("Noted"), "an unknown word gives", ann.said());
-    await ann.write("/wish a game with owls and lanterns");
-    await phone.tap("Note it as a wish");
-    t.check(/three wishes/.test(ann.said()), "the fourth wish of a day gives", ann.said());
-    const all = t.tg.wishes().map((w) => `${w.kind} ${w.wish}`);
+    t.check(ann.said().startsWith("Noted: more levels"), "a wish for more levels gives", ann.said());
+    const all = t.tg.notes().join("; ");
+    t.check(all === "new | [video] this looks fun; more | dig-to-the-fish", "noted are", all);
+  },
+  /** Whoever wins the last level wishes for more with one tap, and isn't asked again. */
+  "more levels": async (t) => {
+    const ann = t.tg.person(),
+      phone = await ann.phone(t.phones, t.size),
+      wish = "#card .ask-big";
+    let w = await phone.window(`${SITE}pull-the-pin/index.html`);
+    await win(t, w);
+    await w.page.waitForSelector("#card:visible");
+    t.check(!(await w.page.locator(wish).count()), "after the first level it asks for more");
+    const last = await w.page.evaluate(() => pin.ORDER.at(-1).id ?? pin.ORDER.at(-1));
+    await win(t, w, last);
+    await w.page.waitForSelector(`${wish}:visible`);
+    await t.look(w, "last");
+    await w.page.click(wish);
+    await until(t, "the wish is not noted", async () => /^Noted!/.test(await w.page.textContent(wish)));
+    await t.look(w, "noted");
+    t.check(t.tg.notes().join() === "more | pull-the-pin", "noted are", t.tg.notes());
+    /* the bot was opened by hand, so it may write already */
+    t.check(!w.asked("web_app_request_write_access"), "asks for what it has");
+    await win(t, w, last);
+    await w.page.waitForSelector("#card:visible");
+    t.check(!(await w.page.locator(wish).count()), "asks again after a wish");
+    await w.close();
+    /* somebody who came by a link: the bot may not write to them yet. And without the bot it says so */
+    const bob = t.tg.person("Bob", { stranger: true });
+    w = await (await bob.phone(t.phones, t.size)).window(`${SITE}save-the-dog/index.html`);
+    const list = "#menu .ask-end button";
+    await w.page.waitForSelector("#skip:visible");
+    await w.page.click("#skip");
+    await w.page.evaluate(() => window.goBack());
+    await w.page.waitForSelector(list);
+    const { BOT_TOKEN: token } = t.tg.env;
+    delete t.tg.env.BOT_TOKEN;
+    await w.page.click(list);
+    await until(t, "without the bot it says nothing", async () => /didn't work/.test(await w.page.textContent(list)));
+    t.tg.env.BOT_TOKEN = token;
+    await w.page.click(list);
+    await until(t, "the second time doesn't work", async () => /^Noted!/.test(await w.page.textContent(list)));
+    await t.look(w, "list");
+    t.check(w.asked("web_app_request_write_access") !== undefined, "doesn't ask whether the bot may write");
+    t.check(t.tg.notes().at(-1) === "more | save-the-dog", "noted are", t.tg.notes());
+  },
+  /** Something is broken in a game: from the pause card into the chat, with the place, and back. */
+  "a report": async (t) => {
+    const ann = t.tg.person(),
+      phone = await ann.phone(t.phones, t.size),
+      w = await phone.window(`${SITE}dig-to-the-fish/index.html`);
+    await w.page.waitForSelector("#skip:visible");
+    await w.page.click("#skip");
+    await until(t, "Dig to the fish has no pause", async () => {
+      await w.page.evaluate(() => [...document.querySelectorAll(".go")].find((b) => b.offsetParent)?.click());
+      await w.page.evaluate(() => between.level && !document.querySelector("#card .ask") && window.goBack());
+      return w.page.isVisible("#card .ask");
+    });
+    await w.page.waitForTimeout(400);
+    await t.look(w, "pause");
+    await w.page.click("#card .ask");
+    await until(t, "Something is broken opens no chat", () => w.links.length === 1);
+    await phone.link(w.links[0]);
+    t.check(ann.said().startsWith("What went wrong in Dig to the fish?"), "the chat says", ann.said(), w.links[0]);
+    await ann.send("photo");
+    t.check(ann.said().startsWith("Thank you!"), "a screenshot gives", ann.said());
+    const [n] = t.tg.table.all("SELECT game, level, place, version FROM notes");
     t.check(
-      all.join("|") === `more ${game}|new one where I tidy up a lighthouse|new blorptide saga`,
-      "noted are",
-      all.join("|"),
+      n?.game === "dig-to-the-fish" && n.level === "first-dig" && n.place === "t" && /^20\d{6}$/.test(n.version),
+      "it was",
+      n,
     );
+    const s = await phone.window(`${SITE}settings.html`);
+    await s.page.locator("#bug").scrollIntoViewIfNeeded();
+    await t.look(s, "settings");
+    await s.page.click("#bug");
+    await until(t, "Settings opens no chat", () => s.links.at(-1)?.endsWith("?start=bug"));
   },
   /** 8. Sharing: the card, and the plain link when there is none. */
   sharing: async (t) => {

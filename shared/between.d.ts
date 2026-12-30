@@ -15,6 +15,10 @@ declare const between: {
   home(): void;
   /** id: the level, when this is a new try at it. */
   played(at?: string, id?: string | number): void;
+  /** The level that began last, for ask.js. touched: somebody has done something in it. */
+  level?: { id: string | number; lost: boolean; touched: boolean };
+  /** In Telegram: a wish for more levels, see ask.js. */
+  wish?(game: string): Promise<string>;
   /** Another try at a level begins, without the start of a level. */
   tried(id: string | number): void;
   /** The try that began last is lost. */

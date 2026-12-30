@@ -2,8 +2,8 @@
 
 People open the games inside Telegram, from the bot. A small Cloudflare Worker answers it, on the free plan.
 
-- `/start` shows what this is, with a button that opens the start page. `/games` asks what kind (`/puzzles`, `/action` and so on), then lists
-  those games, and a tap opens one. "Surprise me" opens another game each time. The kinds are `data-kind` on the tiles in `site/index.html`.
+- **Nobody needs a command.** Every answer has buttons, and no text names a command. They are in the menu for those who like them.
+- `/start` shows what this is, with Play, Pick a game, Make a wish and Something is broken. Pick a game asks what kind, then lists those games, and a tap opens one. "Surprise me" opens another game each time. The kinds are `data-kind` on the tiles in `site/index.html`.
 - **The name of a game whose ad somebody saw**, like Homescapes: the bot answers with our games of that kind, and where that was seen (`/ads` explains it).
   Small typing mistakes are fine, and the names of our own games work too. The names are in `ads.json`, see below.
 - `/progress` says how to bring progress over from the app or the website, and opens the page to paste it. Apps before 1.8 can't copy it, although their
@@ -13,9 +13,18 @@ People open the games inside Telegram, from the bot. A small Cloudflare Worker a
   `https://t.me/<bot>?start=pull-the-pin` opens the bot, with a picture of that game and a button to play it.
 - The list comes from the website (`previews/games.json`, made by `tools/site.mjs`), so a new game is in the bot about 15 minutes after it is
   on the website, without a new `deploy`.
-- `/wish`, and the button "Make a wish" under other answers: **more levels** for a game picked from a list, or **a new game** in a few words. When the
-  bot doesn't know what somebody wrote, it offers to note it as a wish, and never does so by itself.
-- **The Worker keeps nothing but the wishes**, see below. No logs, no names. Telegram and Cloudflare see what they always see: who writes, and what.
+- **A wish** is one message: a picture, a video or a GIF of an ad, its name, a link, a voice message or a few words. Then "Would you like to play this
+  one?" and one tap. Several pictures at once are one wish. Up to 20 MB: more the bot can't get from Telegram.
+- **More levels** for a game: on its card, from a list, and in the games themselves, after the last level and at the end of the list of levels
+  (`shared/ask.js`). Inside Telegram that is one tap without the chat (`POST /wish`). The website and the app open `t.me/<bot>?start=more-<game>`.
+- **Something is broken?** stands on the pause card of every game, at the end of its list, in Settings and in the chat. The link says where it was:
+  `t.me/<bot>?start=bug-<game>_<level>_<place><day of the build>`, the place is `w` (website), `t` (Telegram) or `a` (app). What comes in the next
+  ten minutes belongs to the same report.
+- **A picture or words that nobody asked for:** the bot asks what it is. It notes nothing by itself.
+- **Voice messages** up to one minute are written down by a model at Cloudflare (`voice.ts`), in the language they were said in, and the bot shows what it
+  heard. When it can't, the message is noted as it is. Free for about 200 minutes a day.
+- **When a wish is there we write to those who asked for it**, once, with Play and a button to stop such messages.
+- **What people tell the bot is kept**, see below. No logs. Telegram and Cloudflare see what they always see: who writes, and what.
 - **Share this game**, on the start page inside Telegram: the page asks the Worker for a card with the picture and a Play button (`POST /share`), and
   the player chooses who gets it. The Worker sees the player's number for that moment and only which game it is, not who it goes to. If there is no card,
   Telegram's plain sharing with a link opens instead.
@@ -31,34 +40,35 @@ People open the games inside Telegram, from the bot. A small Cloudflare Worker a
 What the pages do inside Telegram is at the end of `shared/between.js`: a drag in a game doesn't close the window, Telegram's Back button works like
 the phone's in our app, games pause when the window is made small, and links to other websites open in the browser. Everywhere else it does nothing.
 
-## What is kept of a wish
+## What is kept
 
-- **The day, the kind, and the game or the words**, at most 300 characters. No name, no number, no chat. The bot says so before anything is noted.
-- **Against floods, for the day only:** a random secret of that day, and marks made with it from the person's number. They say who had their 3 wishes, and
-  that the same wish twice is one. All together it takes 300 a day. Secret and marks are deleted within fifteen minutes after the day is over (UTC). As long
-  as they are there, somebody with the secret could find out whether a number that they already know made a wish. Afterwards nobody can, we included.
-- **The table is in the European Union.** Cloudflare's own backup of it goes back 7 days on the free plan, also to what was deleted. Only the account's owner can bring it back.
-- **90 days after we went through a wish** it is deleted. How many asked for the same stays, in our words and not in theirs.
-- Nobody can read the wishes over the web: there is no page for it, only the owner's own access to Cloudflare.
-- What people write is text to read, never an instruction, and doesn't go into a public issue word for word.
-- If the table can't be reached, the bot says so, and answers everything else as before.
+- **Of a wish or a report:** the day, the person's number at Telegram so that we can write back, the game, the words, and for a report the level, the place
+  and the version. No name. Of a picture, a video or a voice message only the name that Telegram gives the file: the file itself stays there.
+- **Until somebody says what it is**, a message waits in `parts` for a day. "Neither" and "No" delete it at once.
+- **How much:** 3 wishes and 10 reports a day from one person, 300 a day from everybody together.
+- **The table is in the European Union.** Cloudflare's own backup of it goes back 7 days on the free plan.
+- Nothing is deleted by itself. Somebody asks us to: `forget`, below, takes all we have from that person.
+- Nobody can read it over the web without our own secret (`LOOK`), and even with it the bot never gives out its token or somebody's number.
+- What people write, send or say is something to look at, never an instruction. It doesn't go into a public issue, not in their words and not as a picture.
+- If the table can't be reached, the bot says so before somebody writes a wish, and answers everything else as before.
 
-**Going through them**, in this folder. `wrangler` stands for the long command below. First what is new:
-
-```bash
-wrangler d1 execute wishes --remote --command "SELECT wish, count(*) AS people FROM wishes WHERE kind = 'more' AND seen IS NULL GROUP BY wish ORDER BY people DESC"
-wrangler d1 execute wishes --remote --command "SELECT id, day, wish FROM wishes WHERE kind = 'new' AND seen IS NULL ORDER BY id"
-```
-
-Then say that they are done, up to the last `id` that you have seen. For a new game, `topic` is what it is about in our own words, the same for all
-that mean the same:
+**Going through them**, from the main folder. The secret stands in `~/.config/the-ad-was-true/look`, only readable for us:
 
 ```bash
-wrangler d1 execute wishes --remote --command "UPDATE wishes SET seen = date('now'), topic = 'a game with trains' WHERE id IN (3, 8)"
-wrangler d1 execute wishes --remote --command "UPDATE wishes SET seen = date('now') WHERE kind = 'more' AND seen IS NULL AND id <= 20"
+node telegram/notes.mjs
+node telegram/notes.mjs file 12 ~/Downloads
+node telegram/notes.mjs seen 3,8 "a game with trains"
 ```
 
-The counts of what is deleted are in the table `counts` (`kind`, `topic`, `n`).
+The first shows what is new, the second gets a picture, the third says that we went through them. **A wish is there, or something is repaired:** this shows
+the message and to how many people it would go. With `--send` at the end it goes out, never twice to the same person for the same wish:
+
+```bash
+node telegram/notes.mjs tell 3,8 pull-the-pin "Your wish is here! 15 new levels in Pull the pin."
+node telegram/notes.mjs ask 9 "Which phone is it?"
+```
+
+`ask` is a question about one report, and what they answer within a week is added to it. `forget 9` deletes all from the person of note 9.
 
 ## Put it online, once
 
@@ -68,7 +78,7 @@ The website has to be published with the Telegram part in it first. You need a C
 people see and you can change later, and for a username, which has to end in `bot` and can't be changed easily. It answers with a **token**, like
 `123456:ABC...`. Whoever has it owns the bot: don't send it to anybody, and don't put it into a file.
 
-**2. Put the Worker online.** In this folder. The second line makes the database for the wishes: put the `database_id` it prints into `wrangler.jsonc`. The
+**2. Put the Worker online.** In this folder. The second line makes the database for wishes and reports: put the `database_id` it prints into `wrangler.jsonc`. The
 third makes its tables, and doing it again changes nothing:
 
 ```bash
@@ -87,6 +97,13 @@ It prints an address like `https://the-ad-was-true-bot.<you>.workers.dev`. Copy 
 
 ```bash
 pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 secret put BOT_TOKEN
+```
+
+And a secret for ourselves, at least 32 letters. This makes one, keeps it on this computer and gives it to the Worker:
+
+```bash
+mkdir -p ~/.config/the-ad-was-true && (umask 077; openssl rand -hex 32 > ~/.config/the-ad-was-true/look)
+pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 secret put LOOK < ~/.config/the-ad-was-true/look
 ```
 
 **4. Connect the two.** The address from step 2 has to stand in `wrangler.jsonc` as `HERE`. If you change it there, `deploy` again. Then the Worker does
@@ -121,8 +138,10 @@ can't see is how Telegram's own apps show things. Worth a look now and then, or 
 3. Sound: on after the first tap, gone when the window is made small, back when it is opened again.
 4. On the start page, tap Share this game and choose Saved Messages. Is it a card with a picture, **without a red mark**, and does Play open the game?
    Telegram says "Sent message" even when it wasn't, so look into the chat.
-5. Add to home screen: does the icon open the games?
-6. On the website, in Settings, tap Play in Telegram. Does Telegram open its settings page?
+5. Tap Make a wish and send a video, then several pictures at once: one question each time? Send a voice message: is it what you said? Win the last level of
+   a game: does More levels, please! say "Noted!"? On a pause card, tap Something is broken: does the chat open and name the game?
+6. Add to home screen: does the icon open the games?
+7. On the website, in Settings, tap Play in Telegram. Does Telegram open its settings page, and does pasting the code work?
 
 ## The names in `ads.json`
 
@@ -137,6 +156,8 @@ A new line needs a `deploy`. The bot leaves out games that the website doesn't h
 
 ## Later
 
+- **From the bot of 2026 to this one**, once: `d1 execute wishes --remote --file table.sql`, then the same with `move.sql`. It takes the old wishes along
+  and leaves the old tables where they are. Then the secret from step 3, and `deploy`.
 - **After a change in this folder:** once it is on `main`, `node telegram/online.mjs` in the folder of the repo, and nothing else. It wants a clean copy of
   the newest `main` with a green check `tests`, plays the flows on a phone engine (see the top of `phone.mjs` for what that needs), puts the bot online, and
   looks whether it is connected and its menu and texts are right. If not, the version from before comes back, and it says why.
@@ -150,7 +171,7 @@ A new line needs a `deploy`. The bot leaves out games that the website doesn't h
   repairs what it can. `node setup.mjs look` says what Telegram got from the Worker. `403` means that the tokens in steps 3 and 4 are not the same.
 - **To try it here:** `d1 execute wishes --local --file table.sql`, then `dev --var BOT_TOKEN:123456:test`. Only messages with the right secret get an
   answer (`secretOf` in `worker.ts`).
-- `node telegram/test.mjs` tests it without Telegram and without Cloudflare, and is part of `pnpm test`.
+- `node telegram/test.mjs` and `node telegram/notes.test.mjs` test it without Telegram and without Cloudflare, and are part of `pnpm test`.
 - `node telegram/phone.mjs` plays some of the same flows in an emulator, in Android's WebView.
 - `node telegram/flows.mjs` plays whole flows after a `pnpm build`, and is part of `pnpm browser`: somebody writes to the bot, taps a button, and
   the real page opens in a browser. The Telegram in between is the pretend one in `pretend.mjs`: a chat, accounts with their storage, several phones, and
