@@ -578,7 +578,8 @@ export const telegram = ({ files, limits = {} }) => {
       const page = await context.newPage(),
         win = await dress(page, p, { version, icon, gone: (q) => open.delete(q) });
       open.add(win);
-      page.setDefaultTimeout(20000);
+      /* an emulator (phone.mjs) draws without a graphics chip: there a game takes a while to start */
+      page.setDefaultTimeout(browser.engine ? 60000 : 20000);
       page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
       const url = new URL(address);
       if (start) url.searchParams.set("tgWebAppStartParam", start);
