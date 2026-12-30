@@ -24,87 +24,10 @@ import {
   walk,
 } from "./stage.ts";
 import type { Script, Stage } from "./stage.ts";
-type Do = (S: Stage) => Script;
-export interface Scene {
-  id: string;
-  name: string;
-  letters: string;
-  /** Told when the scene begins. */
-  intro: string;
-  start: (S: Stage) => void;
-  /** After every word that didn't get him out: what stays. */
-  rest?: (S: Stage) => void;
-  back: (g: G, S: Stage, t: number) => void;
-  front?: (g: G, S: Stage, t: number) => void;
-  words: Record<string, Do>;
-  /** What he thinks when he is stuck, and which word would help now. */
-  stuck: (S: Stage) => [string, string];
-  /** Words that get him out, each in its order. The test tries them. */
-  ways: string[][];
-}
-const other = (look: string, x: number, more: Partial<Body> = {}): Body => ({
-  look,
-  x,
-  y: FLOOR,
-  face: -1,
-  pose: "stand",
-  mood: "fine",
-  t: 0,
-  ...more,
-});
-const sleeper = (x: number, face = -1) => other("guard", x, { pose: "sleep", mood: "asleep", face });
-function* off(S: Stage, x = 420): Script {
-  mood(S.hero, "happy");
-  yield* walk(S.hero, x, 130);
-  S.hero.hide = true;
-  S.out = true;
-}
-/** Through a door in the wall. */
-function* through(S: Stage, x: number): Script {
-  mood(S.hero, "happy");
-  yield* walk(S.hero, x, 110);
-  S.cue("shut");
-  yield* to(S.hero, { size: 0.86 }, 0.25);
-  S.hero.hide = true;
-  S.hero.size = 1;
-  yield* wait(0.3);
-  S.out = true;
-}
-function* creep(S: Stage, x: number): Script {
-  mood(S.hero, "sly");
-  yield* walk(S.hero, x, 62, "sneak");
-  mood(S.hero, "sly", "stand");
-}
-const open = (S: Stage, sec = 0.6) => to(S.v, { door: 1 }, sec);
-/** Usual, but with other words. */
-const says = (word: string, line: string): Do =>
-  function* (S) {
-    const s = usual(S, word),
-      was = S.say.bind(S);
-    S.say = (t, n) => was(t === "" ? t : line, n);
-    yield* s;
-    S.say = was;
-  };
-const lamp = (g: G, x: number, y: number) => {
-  line(g, [x, y - 400, x, y], C.ink, 2.4);
-  poly(g, [x - 16, y + 16, x - 8, y, x + 8, y, x + 16, y + 16]);
-  done(g, C.gold);
-  g.fillStyle = "rgba(255,224,122,.12)";
-  g.beginPath();
-  g.moveTo(x - 16, y + 16);
-  g.lineTo(x - 90, 250);
-  g.lineTo(x + 90, 250);
-  g.lineTo(x + 16, y + 16);
-  g.fill();
-};
-const stool = (g: G, x: number, h = 20) => {
-  for (const q of [-10, 10]) rod(g, [x + q * 0.7, 250 - h, x + q, 249], C.wood, 3);
-  box(g, x - 15, 250 - h - 3, 30, 6, 2);
-  done(g, C.wood);
-};
-const crack = (g: G, x: number, y: number) =>
-  line(g, [x, y, x + 7, y + 9, x + 3, y + 17, x + 12, y + 28], "rgba(35,18,59,.35)", 2.4);
-
+import { other, sleeper, off, through, creep, open, says, lamp, stool, crack, rowsOff, inCanoe, sea } from "./moves.ts";
+import type { Scene } from "./moves.ts";
+import { more } from "./back.ts";
+export type { Scene } from "./moves.ts";
 /* ---------- 1 the cell ---------- */
 const keys: Scene = {
   id: "cell",
@@ -1889,16 +1812,6 @@ const painter: Scene = {
   ],
 };
 /* ---------- 19 the dry harbour ---------- */
-function* rowsOff(S: Stage): Script {
-  mood(S.hero, "happy", "row");
-  S.cue("row");
-  yield* to(S.hero, { x: 440 }, 2.4, drop);
-  S.hero.hide = true;
-  S.out = true;
-}
-const inCanoe = (g: G, S: Stage, t: number) => {
-  if (S.v.boat && !S.hero.hide) P.boat(g, S.hero.x, S.hero.y - 4, t);
-};
 function* boards(S: Stage): Script {
   const p = S.props.find((q) => q.what === "CANOE");
   yield* walk(S.hero, 100);
@@ -2005,11 +1918,6 @@ const canoe: Scene = {
   ],
 };
 /* ---------- 20 the shark ---------- */
-const sea = (g: G, t: number, a = "#6fb6ea", b = "#ffe9c0") => {
-  P.sky(g, a, b, 220);
-  P.clouds(g, t, 100, "rgba(255,255,255,.85)", 7);
-  P.water(g, 214, t * 0.7, "#5ab4f0", false);
-};
 const fin = (g: G, x: number, y: number, face: number) => {
   g.save();
   g.translate(x, y);
@@ -2566,6 +2474,8 @@ const home: Scene = {
   name: "Home",
   letters: "KEYS",
   intro: "His own front door! He feels in his pockets. Oh no.",
+  won: "He's home!",
+  done: "Shoes off, kettle on. The hat goes back tomorrow.",
   start: (S) => {
     S.hero.x = 92;
   },
@@ -2639,5 +2549,6 @@ export const chapters: { title: string; blurb: string; levels: Scene[] }[] = [
   },
   { title: "Gone", blurb: "As far away as possible.", levels: [feather, kitens, painter, canoe, shark] },
   { title: "The sea", blurb: "Home is behind it, somewhere.", levels: [anchor, island, spade, planet, home] },
+  ...more,
 ];
 export const levels = chapters.flatMap((c) => c.levels);

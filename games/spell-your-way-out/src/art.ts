@@ -92,7 +92,7 @@ export const words = (g: G, t: string, x: number, y: number, size: number, fill 
 export interface Look {
   shirt: string;
   stripes?: string;
-  hat?: "cap" | "cook" | "pirate" | "beret" | "veil" | "bun" | "old" | "dark" | "band" | "helmet";
+  hat?: "cap" | "cook" | "pirate" | "beret" | "veil" | "bun" | "old" | "dark" | "band" | "helmet" | "his" | "bobble";
   hatC?: string;
   beard?: string;
   tash?: string;
@@ -101,9 +101,13 @@ export interface Look {
   size?: number;
   shades?: boolean;
   patch?: boolean;
+  skin?: string;
 }
 export const LOOKS: Record<string, Look> = {
   hero: { shirt: "#ff9d3c", stripes: "#fff4e2" },
+  /** With the hat that isn't his, and with the one that is. */
+  hatted: { shirt: "#ff9d3c", stripes: "#fff4e2", hat: "his" },
+  own: { shirt: "#ff9d3c", stripes: "#fff4e2", hat: "bobble" },
   guard: { shirt: "#4b62b4", hat: "cap", hatC: "#34478f", tash: "#6b4128", wide: 1.5 },
   cook: { shirt: "#ffffff", hat: "cook", tash: "#c2602c", wide: 1.6 },
   man: { shirt: "#7fa35c", tash: "#23123b" },
@@ -116,6 +120,17 @@ export const LOOKS: Record<string, Look> = {
   pirate: { shirt: "#c93a35", stripes: "#fff4e2", hat: "pirate", beard: "#2b2440", patch: true },
   painter: { shirt: "#5aa0e8", hat: "beret", hatC: "#c93a35", tash: "#23123b" },
   sumo: { shirt: "#f3c19b", hat: "bun", wide: 2.9 },
+  seasick: { shirt: "#3f6f9c", hat: "band", hatC: "#23123b", beard: "#d8d4e4", wide: 1.4, skin: "#a9c97a" },
+  ferryman: { shirt: "#3f6f9c", hat: "band", hatC: "#23123b", beard: "#d8d4e4", wide: 1.4 },
+  keeper: { shirt: "#e8b23a", hat: "band", hatC: "#c93a35", beard: "#e6e4ef", wide: 1.3 },
+  troll: { shirt: "#7a5a3c", skin: "#9ac46a", beard: "#5f8f45", wide: 2.6, size: 1.2 },
+  aunt: { shirt: "#d86a9a", hat: "bun", skirt: "#d86a9a", wide: 1.5 },
+  woman: { shirt: "#4fa39a", hat: "bun", skirt: "#4fa39a" },
+  piper: { shirt: "#c93a35", hat: "beret", hatC: "#4c8f45", tash: "#c2602c", skirt: "#4c8f45" },
+  /** He has the bobble hat. That is where it went. */
+  director: { shirt: "#3b3553", hat: "bobble", tash: "#e6e4ef", wide: 1.9 },
+  boss: { shirt: "#3b3553", hat: "his", tash: "#e6e4ef", wide: 1.9 },
+  bare: { shirt: "#3b3553", tash: "#e6e4ef", wide: 1.9 },
   singer: { shirt: "#c04a8a", hat: "helmet", skirt: "#c04a8a", wide: 1.7 },
 };
 export type Pose =
@@ -203,6 +218,15 @@ const mouth = (g: G, mood: Mood, y: number, t: number) => {
     done(g, "#8f2b3a", 1.2);
   } else line(g, [x - 2.6, y + 0.6, x, y + 1.6, x + 2.8, y + 0.4], C.ink, 1.8);
 };
+/** His own hat. */
+export const bobble = (g: G) => {
+  curve(g, "M-13 -5C-15 -24 15 -24 13 -5Z", 0, 0, "#ff9d3c");
+  line(g, [-9, -13, 9, -13], C.cream, 3.4);
+  box(g, -15, -9, 30, 6, 3);
+  done(g, C.cream, 2.2);
+  oval(g, 0, -21, 5);
+  done(g, C.cream, 2.2);
+};
 export const head = (g: G, l: Look, mood: Mood, t: number, nose = 0, tint?: string) => {
   if (l.hat === "bun") {
     oval(g, 0, -15, 5, 4);
@@ -212,7 +236,7 @@ export const head = (g: G, l: Look, mood: Mood, t: number, nose = 0, tint?: stri
     curve(g, "M-4 -16C-20 -12 -22 14 -20 30L-4 26Z", 0, 0, "#ffffffcc", 1.8);
   }
   oval(g, 0, 0, 13.5, 13);
-  done(g, tint ?? C.skin, 2.8);
+  done(g, tint ?? l.skin ?? C.skin, 2.8);
   if (l.beard) curve(g, "M-9 4C-8 18 12 19 13 3C8 8 -4 8 -9 4Z", 0, 0, l.beard, 1.6);
   eyes(g, mood, t, -1);
   if (l.shades) {
@@ -264,6 +288,14 @@ export const head = (g: G, l: Look, mood: Mood, t: number, nose = 0, tint?: stri
     words(g, "x", 0, -11, 13, "#fff", 0);
   }
   if (l.hat === "beret") curve(g, "M-15 -8C-17 -19 14 -22 15 -10C8 -8 -8 -6 -15 -8Z", 0, 0, l.hatC!, 2.2);
+  if (l.hat === "his") {
+    box(g, -10.5, -33, 21, 21, [3, 3, 0, 0]);
+    done(g, "#3a3152");
+    line(g, [-10, -17, 10, -17], C.red, 4);
+    box(g, -19, -13.5, 38, 6, 3);
+    done(g, "#3a3152");
+  }
+  if (l.hat === "bobble") bobble(g);
   if (l.hat === "band") line(g, [-12, -5, 0, -8, 12, -5], l.hatC!, 4);
   if (l.hat === "helmet") {
     curve(g, "M-13 -5C-13 -20 13 -20 13 -5Z", 0, 0, "#e8c24a", 2.2);

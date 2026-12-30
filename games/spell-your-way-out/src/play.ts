@@ -1,7 +1,7 @@
 // One scene being played: which word does what. The page and the tests both use this.
 import { home, Stage, usual, wait } from "./stage.ts";
 import type { Cue, Script } from "./stage.ts";
-import { makes, THINGS } from "./things.ts";
+import { fits, makes, THINGS } from "./things.ts";
 import type { Kind } from "./things.ts";
 import type { Scene } from "./scenes.ts";
 export const begin = (scene: Scene, cue?: Cue) => {
@@ -9,6 +9,9 @@ export const begin = (scene: Scene, cue?: Cue) => {
   scene.start(S);
   return S;
 };
+/** The letters he can spell with now. In some scenes the last one has to be found first. */
+export const now = (scene: Scene, S: Stage) =>
+  scene.late && !S.did.letter ? scene.letters.slice(0, -1) : scene.letters;
 /** The whole little film for a word. Afterwards all is as before, except for what stays. */
 export function* perform(scene: Scene, S: Stage, word: string, at: { x: number; y: number; face: number }): Script {
   const own = scene.words[word] ?? scene.words[THINGS[word].same ?? ""];
@@ -45,6 +48,8 @@ export const goal = (
   const w = makes(scene.letters)
     .filter((w) => !knows(w))
     .sort((a, b) => a.length - b.length)[0];
+  /* it needs the letter he doesn't have yet */
+  if (w && !fits(w, now(scene, S))) return scene.stuck(S);
   return w ? [`There is more in these letters. ${CLUES[THINGS[w].kind]}. ${w.length} letters.`, w] : null;
 };
 export const total = (scene: Scene) => makes(scene.letters).length;

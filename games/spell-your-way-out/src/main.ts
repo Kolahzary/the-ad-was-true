@@ -17,7 +17,7 @@ import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { cast, icon } from "./figures";
 import { water } from "./places";
-import { begin, goal, perform, starsFor } from "./play";
+import { begin, goal, now, perform, starsFor } from "./play";
 import { never, react, REACTIONS } from "./reactions";
 import { chapters, levels } from "./scenes";
 import type { Scene } from "./scenes";
@@ -44,6 +44,8 @@ let scene: Scene = levels[0],
   path: number[] = [],
   swiping = false,
   at: [number, number] | null = null,
+  /** How near the finger came to each letter of a swipe. */
+  near = new Map<number, number>(),
   /** Where each letter sits on the wheel. */
   order: number[] = [],
   time = 0,
@@ -60,6 +62,10 @@ const store = () => keep("spell", JSON.stringify(save));
 const bits = makeBits();
 const { C, mix, spot } = A;
 const all = () => makes(scene.letters);
+/** The letters that are there. A missing one comes last, so the places of the others stay the same. */
+const have = () => now(scene, S);
+/** How many scenes there were before he had to go back. */
+const OLD = 25;
 const one = (w: string) => THINGS[w].same ?? w;
 const knows = (w: string) => save.known.includes(`${scene.id}.${one(w)}`);
 const found = () => all().filter(knows).length;
@@ -190,6 +196,13 @@ const paint = (bad = false) => {
     const i = +b.dataset.i!;
     b.classList.toggle("on", path.includes(i));
     b.classList.toggle("lit", lit().includes(i));
+    const none = i >= have().length;
+    if (b.classList.contains("none") !== none) {
+      b.classList.toggle("none", none);
+      b.classList.toggle("new", !none);
+      b.textContent = none ? "?" : scene.letters[i];
+      b.setAttribute("aria-label", none ? "Missing letter" : scene.letters[i]);
+    }
   }
 };
 const count = (up = false) => {
@@ -239,7 +252,7 @@ const spell = (w: string) => {
   idle = 0;
   last = w;
   thinking = false;
-  if (THINGS[w] && fits(w, scene.letters)) {
+  if (THINGS[w] && fits(w, have())) {
     drop();
     film = perform(scene, S, w, { x: S.hero.x, y: S.hero.y, face: S.hero.face });
     S.text = "";
@@ -558,6 +571,9 @@ const menu = () => {
   S.text = "";
   caption();
   list.paint(scene.id);
+  const more = levels.slice(OLD);
+  if (save.done[levels[OLD - 1].id] && !more.some((q) => save.done[q.id]))
+    $("total").insertAdjacentHTML("afterbegin", `${more.length} new scenes are waiting!<br>`);
   tellUpdated(save, $("chapters"));
 };
 const win = () => {
@@ -620,7 +636,7 @@ const finish = () => {
     half = Math.ceil(m / 2);
   S.text = "";
   caption();
-  c.innerHTML = `<div class="st big">${starRow(got)}</div><h2>${next ? "He's out!" : "He's home!"}</h2><p>${next ? "" : "Shoes off, kettle on. The hat goes back tomorrow. "}${n === m ? "And you found every single thing." : `You found ${n} of ${m} things. ${n < half ? `With ${half} it's two stars, with all of them three.` : "With all of them it's three stars."}`}</p>${things()}${next ? `<button class="go" id="nx">Next scene</button>` : ""}<div class="two"><button id="ag">${n === m ? "Again" : "Find the rest"}</button><button id="lv">Scenes</button></div>`;
+  c.innerHTML = `<div class="st big">${starRow(got)}</div><h2>${scene.won ?? "He's out!"}</h2><p>${scene.done ? `${scene.done} ` : ""}${n === m ? "And you found every single thing." : `You found ${n} of ${m} things. ${n < half ? `With ${half} it's two stars, with all of them three.` : "With all of them it's three stars."}`}</p>${things()}${next ? `<button class="go" id="nx">Next scene</button>` : ""}<div class="two"><button id="ag">${n === m ? "Again" : "Find the rest"}</button><button id="lv">Scenes</button></div>`;
   fill();
   if (next) $("nx").onclick = () => go(next.id);
   $("ag").onclick = () => go(scene.id);
@@ -709,10 +725,11 @@ const yourTurn = () => {
 };
 
 /* ---------- input ---------- */
-const letterAt = (x: number, y: number, far: number): number => {
+/** The nearest letter, or -1. `any`: also the empty place. */
+const letterAt = (x: number, y: number, far: number, any = false): number => {
   let best = -1,
     d = far;
-  for (let i = 0; i < scene.letters.length; i++) {
+  for (let i = 0; i < (any ? scene.letters : have()).length; i++) {
     const [a, b] = spotOf(i),
       q = Math.hypot(x - a, y - b);
     if (q < d) [d, best] = [q, i];
@@ -729,32 +746,61 @@ const add = (i: number) => {
 $("wheel").addEventListener("pointerdown", (e) => {
   wake();
   if (!playing() || down) return;
-  const i = letterAt(e.clientX, e.clientY, 40);
+  const i = letterAt(e.clientX, e.clientY, 40, true);
   if (i < 0) return;
   e.preventDefault();
+  if (i >= have().length) {
+    missing();
+    return;
+  }
   down = { id: e.pointerId, first: i, moved: false };
   at = [e.clientX, e.clientY];
   idle = 0;
 });
 addEventListener("pointermove", (e) => {
   if (!down || e.pointerId !== down.id || !playing()) return;
-  at = [e.clientX, e.clientY];
-  const i = letterAt(e.clientX, e.clientY, 29);
+  const [ax, ay] = at ?? [e.clientX, e.clientY],
+    n = Math.ceil(Math.hypot(e.clientX - ax, e.clientY - ay) / 8) || 1;
+  /* a quick finger is seen only now and then: nothing on its way gets lost */
+  for (let k = 1; k <= n; k++) moved(mix(ax, e.clientX, k / n), mix(ay, e.clientY, k / n));
+});
+const moved = (x: number, y: number) => {
+  if (!down) return;
+  at = [x, y];
+  /* seven letters are so close that the way from one to the next but one brushes the one between */
+  const i = letterAt(x, y, scene.letters.length > 6 ? 21 : 29);
   if (!down.moved) {
     const [a, b] = spotOf(down.first);
-    if (Math.hypot(e.clientX - a, e.clientY - b) < 34 && (i < 0 || i === down.first)) return;
+    if (Math.hypot(x - a, y - b) < 34 && (i < 0 || i === down.first)) return;
     /* now it is a swipe: it starts a new word */
     down.moved = true;
     swiping = true;
     path = [];
+    near.clear();
     add(down.first);
   }
   if (i < 0) return;
   if (i === path[path.length - 2]) {
     path.pop();
     paint();
-  } else if (!path.includes(i)) add(i);
-});
+  } else if (!path.includes(i)) {
+    near.delete(i);
+    add(i);
+  }
+  const [a, b] = spotOf(i);
+  near.set(i, Math.min(near.get(i) ?? 99, Math.hypot(x - a, y - b)));
+};
+/** The letters a swipe means. When they make no word, but do without the one or two that it only brushed, those are left out. */
+const meant = (): number[] => {
+  const text = (p: number[]) => p.map((i) => scene.letters[i]).join(""),
+    real = (p: number[]) => p.length > 1 && !!(THINGS[text(p)] ?? REACTIONS[text(p)]);
+  if (real(path)) return path;
+  const brushed = path.slice(1, -1).filter((i) => (near.get(i) ?? 0) > 9),
+    less = [...brushed.map((i) => [i]), ...brushed.flatMap((i, k) => brushed.slice(k + 1).map((j) => [i, j]))]
+      .map((out) => path.filter((i) => !out.includes(i)))
+      .find(real);
+  return less ?? path;
+};
 addEventListener("pointerup", (e) => {
   if (!down || e.pointerId !== down.id) return;
   const d = down;
@@ -763,6 +809,7 @@ addEventListener("pointerup", (e) => {
   if (!playing()) return;
   if (d.moved) {
     swiping = false;
+    path = meant();
     submit();
   } else tap(d.first);
 });
@@ -770,6 +817,11 @@ addEventListener("pointercancel", () => {
   if (down) drop();
   down = null;
 });
+/** Somebody taps on the empty place. */
+const missing = () => {
+  play("no");
+  if (!film) say(scene.late!, 4, true);
+};
 /** One letter after the other, for whoever doesn't like to swipe. */
 const tap = (i: number) => {
   swiping = false;
@@ -781,7 +833,7 @@ const tap = (i: number) => {
 $("wheel").addEventListener("click", (e) => {
   /* from the keyboard or a screen reader: no pointer was there before */
   const b = (e.target as HTMLElement).closest<HTMLElement>("[data-i]");
-  if (b && !e.detail && playing()) tap(+b.dataset.i!);
+  if (b && !e.detail && playing()) +b.dataset.i! < have().length ? tap(+b.dataset.i!) : missing();
 });
 $("word").addEventListener("click", (e) => {
   const b = (e.target as HTMLElement).closest("button");
@@ -805,7 +857,7 @@ addEventListener("keydown", (e) => {
   if (!playing()) return;
   if (/^[a-z]$/i.test(k)) {
     wake();
-    const i = [...scene.letters].findIndex((c, n) => c === k.toUpperCase() && !path.includes(n));
+    const i = [...have()].findIndex((c, n) => c === k.toUpperCase() && !path.includes(n));
     if (i >= 0) {
       /* Enter shall take the word now, and not press the button that was used last */
       (document.activeElement as HTMLElement | null)?.blur();
@@ -851,7 +903,10 @@ const tick = (dt: number) => {
     const n = (queue || path.length) && mode === "play" ? 4 : 1,
       /* the film in the ad is a bit faster */
       step = Math.min(dt, 0.05) * (mode === "ad" ? 1.4 : 1);
+    const had = have();
     for (let i = 0; i < n && film; i++) if (film.next(step).done) after();
+    /* the missing letter is on the wheel as soon as he has it */
+    if (have() !== had) paint();
   }
   if (S.text && S.textT > 0 && mode !== "list" && (S.textT -= dt) <= 0 && !film) S.text = "";
   if (!S.text) thinking = false;

@@ -84,6 +84,14 @@ const SOUND: Record<string, () => void> = {
     hiss(0.08, 0.2, 400, 1, 200);
   },
   dig: () => hiss(0.13, 0.4, 800, 0.8, 300),
+  bell: () => {
+    for (const [f, w] of [
+      [659, 0],
+      [523, 0.45],
+      [659, 0.9],
+    ])
+      for (const q of [1, 2.4]) tone(f * q, 0.7, "sine", 0.18 / q, f * q * 0.995, w);
+  },
   drip: () => tone(900, 0.09, "sine", 0.2, 1500),
   grow: () => tone(120, 0.6, "sawtooth", 0.1, 480),
   shrink: () => tone(480, 0.4, "sawtooth", 0.08, 140),

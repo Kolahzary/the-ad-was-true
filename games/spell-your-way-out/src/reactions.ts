@@ -329,7 +329,46 @@ TAP knock Tap, tap, tap. Nobody's home.
 TEE lean Golf! He swings. The ball is missing.
 TRACE down He looks closely. Not a trace of anything.
 TRIP trip Whoops! Who put the floor there?
-WILL cheer Where there's a will… and he has one.`,
+WILL cheer Where there's a will… and he has one.
+BLAME shake It wasn't him. It was the hat.
+BLARE bang TARAAA! And silence again.
+BLEAT sing Baaa. A sheep would believe him.
+CITE think He quotes somebody. He forgot who.
+CLEAN nod He wipes the dust off his knees.
+CUT still Cut! … Was that good?
+DAB reach Dab, dab. The spot stays.
+ENLIST cheer Join up? They'd make him stand in rows.
+HEAL nod Time heals everything. Slowly.
+HOST bow He plays the host. The guests are late.
+KNELT down He knelt. His knees didn't like it.
+LASH angry He lashes out. The air ducks.
+LEAK cry Something leaks. Drip.
+LEND shake Lend it? He'd never see it again.
+LENT sad He lent it to somebody. Gone for ever.
+LOSE cry He loses. To whom? Himself.
+MOAN sad Ohhh. That helped a little.
+MOW lean He mows. Something's missing: the grass.
+OPT think He has to choose. He chooses neither.
+OWN grab Mine! What is?
+PANIC run PANIC! … Good. That's done.
+POINT reach He points. There's nothing to see.
+PREP nod Well prepared is half the job.
+PRISE grab He prises it open. There's no it.
+RAMBLE run He rambles on. And on. And on.
+RANT angry And ANOTHER thing!
+RISE up Rise and shine! He does one of them.
+RUIN sad One word, and everything's ruined.
+RUN run Run! Where to? Just run!
+SHONE cheer He shone. Only for a moment.
+SHOT faint He's hit! No. It was only a word.
+SHOVE grab He shoves. The air gives in.
+SLIP trip Whoops! He slips on nothing at all.
+SOLVE think Solved! What was the question?
+SWAM lean He swam, on dry land. Without style.
+TALK listen He talks to himself. Good company.
+TURN spin He turns. And turns back.
+WASH reach Behind the ears as well.
+WON cheer He won! Against nobody.`,
   feels: `
 ACNE sad A pimple. Today of all days.
 AIL ill Something ails him. It has passed.
@@ -364,7 +403,18 @@ RIPE shrug Not ripe yet. Give him a week.
 SAD cry A sad moment. And over.
 SKIN look All skin. Comes in one size.
 TAME nod He's quite tame. He doesn't bite.
-TIRE sleep Words can tire a man out.`,
+TIRE sleep Words can tire a man out.
+ABLE nod He is able to do anything. Nearly.
+BAD ill Not good. Not good at all.
+BALD down He counts his hairs. Still three.
+BARE cold Rather cold, without a coat.
+BLANK still Nothing. His head is empty.
+BLEAK dark Dark, cold, and it's Monday.
+CURT shake Short answers only. No.
+DRAB sad Grey on grey. Only his shirt isn't.
+LOST look Lost? He's exactly here.
+WAN pale He looks a bit pale today.
+WORN sleep Worn out. Five minutes, please.`,
   where: `
 ACRE look An acre of land. He looks for the end of it.
 AFTER late And after that? We'll see.
@@ -401,7 +451,18 @@ REEF still A reef. Careful with the ship.
 RIDGE up A ridge. That would be a climb.
 SITE sit A good site for a rest.
 THERE look There! … No. There?
-TIER up One tier higher? He's fine here.`,
+TIER up One tier higher? He's fine here.
+BANK sneak A bank! No. Not that again.
+DEN sneak An animal's den. He asks nobody in.
+HOT hot Hot! He blows on his fingers.
+HOVEL shrug A very small house. It has a door, though.
+INLET look A small bay. Good for hiding a boat.
+ISLE look A very small island. Room for one.
+LAB still A lab. Don't touch anything.
+LAKE look A lake would be nice now.
+PATIO sit Sun, a chair, a cold drink. In his head.
+SPIRE up The tip of a tower. His neck hurts.
+TOP cheer On top of the world! It's flat here.`,
   little: `
 AM wait I am… what?
 AMEN beg Amen. That was short.
@@ -431,7 +492,14 @@ TO wait To… to whom?
 UM think Um…
 UP up Up! Nice view.
 US meet Us. That sounds nice.
-WAS shrug It was what it was.`,
+WAS shrug It was what it was.
+ALL look All? All of it? All.
+INTO wait Into… into what?
+NOW late Now! Or now. Or… now.
+SHE look She? Who is she?
+THEN wait And then? And then?
+THOSE reach Those? No, those. Over there.
+WE meet We! There's more than one of us.`,
   people: `
 CON meet A con man? Not him. It was the wrong hat.
 DAD meet Dad? Is that you?
@@ -450,7 +518,11 @@ PRO bow A real pro. He takes a bow.
 REP shake A salesman? He isn't buying anything.
 SIR meet “Yes, sir!”
 SON meet “My son!” Somebody must feel meant.
-UMP still The umpire says: out! If only.`,
+UMP still The umpire says: out! If only.
+CLAN love All his cousins at once. Very loud.
+COP still A policeman? Everybody look normal.
+LEO meet Leo? Is that you, Leo?
+MASON knock A mason builds walls. He's against walls.`,
   talk: `
 AD think An ad. He doesn't believe a word of it.
 AID cheer First aid! He only knows the second.
@@ -506,7 +578,38 @@ TENS look Tens! He runs out of fingers.
 ONES look Ones. They stand around alone.
 TIP nod A tip: look twice before you take a hat.
 TOES down Ten toes. All there.
-TONE sing He finds the tone. Nearly.`,
+TONE sing He finds the tone. Nearly.
+ANKLE ouch His ankle. He turned it once.
+ANKLET look A chain for the foot. Very elegant.
+BALE grab A bale of hay. His back says no.
+BALM love Balm for the soul. And for the lips.
+BAN shake Forbidden! He'd like to know what.
+BEAM up A beam of light. Not on him, please.
+BLADE still Sharp! He keeps his fingers in.
+CAIRN down A small heap of stones. Somebody was here.
+COT sleep A very small bed. His feet hang out.
+DELL look A small valley. It rhymes with well.
+END bow The end? Not yet.
+ICON still He holds still like a holy picture.
+IOTA down Not one iota. That's very little.
+LANCE run Like a knight! Without the horse.
+LAW nod The law is the law. Alas.
+LINT look Fluff from his pocket. Eight years old.
+MARE run Clip, clop. A horse without a rider.
+NIT ouch A nit. That itches just to read it.
+OAT shrug One oat. Now for the other thousand.
+OPTIC look Something about eyes. He blinks.
+PEP hop Full of pep! For a second.
+PERIL still Danger! Somewhere. Probably.
+PILES reach Piles and piles. Of nothing.
+RUT run Always the same way. Round and round.
+SLIT look A narrow slit. He peeps through it.
+SOLE down The sole of his foot. It has a hole.
+STILE hop Over the stile! There is none.
+TIC shake His eye twitches. It's nothing.
+TOPIC think Change the topic, please.
+TUNIC bow Like an old Roman. All he needs is a sandal.
+UNIT nod One unit. Of him.`,
 };
 /** Said when the same word comes again. */
 export const AGAIN: Record<Sort, string[]> = {

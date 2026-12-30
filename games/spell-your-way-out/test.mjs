@@ -1,7 +1,7 @@
 // Plays every word in every state a scene can be in, without a page.
 import assert from "node:assert/strict";
 import { levels, chapters } from "./src/scenes.ts";
-import { begin, goal, perform, starsFor } from "./src/play.ts";
+import { begin, goal, now, perform, starsFor } from "./src/play.ts";
 import { AGAIN, never, react, REACTIONS } from "./src/reactions.ts";
 import { fits, makes, THINGS } from "./src/things.ts";
 import { LOOKS } from "./src/art.ts";
@@ -44,6 +44,7 @@ function* steps(scene, S, word) {
       !S.hero.hold && !S.hero.wear && !S.hero.hide && !S.others.guest,
       `${scene.id} ${word}: something is left over`,
     );
+    assert.equal(S.hero.look, begin(scene).hero.look, `${scene.id} ${word}: he looks different`);
     assert(
       S.props.every((p) => p.keep),
       `${scene.id} ${word}: things are left over`,
@@ -93,16 +94,18 @@ for (const scene of levels) {
   while (todo.length) {
     const key = todo.shift(),
       order = seen.get(key);
+    let letters = "";
     states++;
     {
       const S = begin(scene);
       for (const w of order) for (const _ of steps(scene, S, w));
-      for (const w of Object.keys(REACTIONS).filter((w) => fits(w, scene.letters))) {
+      letters = now(scene, S);
+      for (const w of Object.keys(REACTIONS).filter((w) => fits(w, letters))) {
         assert.equal(reacts(scene, S, w, 0), REACTIONS[w].say);
         reactions++;
       }
     }
-    for (const w of Object.keys(THINGS).filter((w) => fits(w, scene.letters))) {
+    for (const w of Object.keys(THINGS).filter((w) => fits(w, letters))) {
       const { S, sec, said } = run(scene, order, w);
       plays++;
       assert(said.length || S.out, `${scene.id} ${w}: nobody says anything`);
@@ -121,7 +124,7 @@ for (const scene of levels) {
       assert(i < 4, `${scene.id}: the thoughts lead nowhere from ${key || "the beginning"}`);
       const S = path.length ? run(scene, path.slice(0, -1), path.at(-1)).S : begin(scene),
         [line, word] = scene.stuck(S);
-      assert(line.length < 82 && THINGS[word] && fits(word, scene.letters), `${scene.id}: bad thought`);
+      assert(line.length < 82 && THINGS[word] && fits(word, now(scene, S)), `${scene.id}: bad thought`);
       path.push(word);
       at = after.get(`${at}>${word}`);
     }
@@ -141,6 +144,21 @@ for (const scene of levels) {
     const S = begin(scene),
       none = () => false;
     assert.deepEqual(goal(scene, S, false, none), scene.stuck(S), `${scene.id}: no help with the way out`);
+    /* a letter is missing: whatever needs it leads to the letter first, and with the letter all is as everywhere */
+    if (scene.late) {
+      assert(scene.late.length < 72, `${scene.id}: long line about the letter`);
+      const first = scene.stuck(S),
+        need = all.filter((w) => !fits(w, now(scene, S)));
+      assert(need.length && fits(first[1], now(scene, S)), `${scene.id}: the letter is good for nothing`);
+      for (const w of need)
+        assert.deepEqual(
+          goal(scene, S, true, (q) => q !== w),
+          first,
+          `${scene.id}: ${w} too soon`,
+        );
+      for (const _ of steps(scene, S, first[1]));
+      assert.equal(now(scene, S), scene.letters, `${scene.id}: the letter doesn't come`);
+    } else assert.equal(now(scene, S), scene.letters);
     for (const w of all) {
       const [line, to] = goal(scene, S, true, (q) => q !== w);
       assert.equal(to, w, `${scene.id}: only ${w} is missing, and the hint is about ${to}`);
@@ -203,14 +221,23 @@ for (const w of "TONE SIGN PILE BEG DIE DAD REAL FAR PAIN PINT PIT RENT TIP TIRE
 }
 /* the stars were collected with these counts */
 assert.deepEqual(
-  levels.map((s) => makes(s.letters).length),
+  levels.slice(0, 25).map((s) => makes(s.letters).length),
   [4, 5, 7, 10, 8, 18, 9, 6, 4, 7, 11, 10, 10, 8, 22, 18, 13, 30, 7, 7, 9, 7, 6, 21, 4],
   "there are more or fewer things on a card than before",
 );
-assert(chapters.length === 5 && levels.length === 25 && new Set(levels.map((s) => s.id)).size === 25);
+assert.deepEqual(
+  levels.slice(25).map((s) => makes(s.letters).length),
+  [13, 13, 9, 9, 9, 18, 17, 7, 7, 7, 5, 7, 14, 8, 14],
+  "there are more or fewer things on a new card than before",
+);
+assert(chapters.length === 8 && levels.length === 40 && new Set(levels.map((s) => s.id)).size === 40);
+assert.deepEqual(
+  levels.filter((s) => s.late).map((s) => s.letters.at(-1)),
+  ["W", "B", "H"],
+);
 assert(starsFor(1, 4) === 1 && starsFor(2, 4) === 2 && starsFor(4, 4) === 3 && starsFor(15, 30) === 2);
 if (process.argv[2] === "table")
   for (const [a, b, s, o] of words) console.log(a.padEnd(10), b.padEnd(9), s.toFixed(1), o ? "OUT" : "");
 console.log(
-  `ok: 25 scenes, ${states} states, ${plays} words played, ${reactions} reactions, the longest takes ${longest[0].toFixed(1)} s (${longest[1]})`,
+  `ok: ${levels.length} scenes, ${states} states, ${plays} words played, ${reactions} reactions, the longest takes ${longest[0].toFixed(1)} s (${longest[1]})`,
 );

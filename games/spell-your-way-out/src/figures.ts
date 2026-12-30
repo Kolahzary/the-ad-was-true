@@ -24,6 +24,9 @@ const WORN: Record<string, [number, number, number, number]> = {
   TIE: [1, 27, 0.6, 0],
   BEAK: [9, 5, 0.8, 0],
   MASK: [3, 0, 0.72, 0],
+  BEARD: [3, 12, 0.82, 0],
+  CROWN: [0, -17, 0.9, 0],
+  SHAWL: [0, 20, 0.85, 0],
 };
 export const person = (g: G, b: Body, t: number) => {
   if (b.hide) return;
@@ -75,6 +78,13 @@ const ACTS: Record<string, [A.Pose, A.Mood, string?]> = {
   KNIT: ["carry", "fine"],
   SIT: ["sit", "sly"],
   STINK: ["shrug", "sly"],
+  SILENT: ["sneak", "sly"],
+  LISTEN: ["reach", "wow"],
+  DANCE: ["hop", "happy"],
+  ACTION: ["fall", "sing"],
+  ROW: ["row", "fine"],
+  LOVE: ["stand", "love"],
+  HONEST: ["kneel", "sad"],
 };
 export const icon = (g: G, w: string, t = 1) => {
   const d = THINGS[w],
@@ -111,6 +121,15 @@ export const icon = (g: G, w: string, t = 1) => {
       CARPET: 0.65,
       BRIDGE: 0.52,
       BED: 0.7,
+      PIANO: 0.66,
+      WHALE: 0.46,
+      SNOWMAN: 0.62,
+      TABLE: 0.66,
+      TANK: 0.6,
+      BEAR: 0.62,
+      COW: 0.64,
+      SWAN: 0.72,
+      SEAL: 0.8,
     },
     tall: Record<string, number> = {
       LADDER: 38,
@@ -136,8 +155,19 @@ export const icon = (g: G, w: string, t = 1) => {
       RAM: 18,
       HARE: 18,
       OWL: 12,
+      PIANO: 15,
+      WHALE: 12,
+      SNOWMAN: 19,
+      TABLE: 12,
+      TANK: 12,
+      BEAR: 13,
+      COW: 13,
+      SWAN: 16,
+      SEAL: 13,
+      SOW: 13,
+      HEN: 14,
     },
-    y = tall[w] ?? (d.kind === "beast" && !["WASP", "GNAT", "BAT"].includes(w) ? 13 : 0),
+    y = tall[w] ?? (d.kind === "beast" && !["WASP", "GNAT", "BAT", "CROW"].includes(w) ? 13 : 0),
     s = k[w] ?? (y > 20 ? 0.75 : 0.86);
   thing(g, w, 0, y * (k[w] ? 1 : s), t, s);
 };

@@ -1078,6 +1078,487 @@ Object.assign(THINGS, {
   KEG: undefined,
 });
 delete (THINGS as Record<string, unknown>).KEG;
+/* ---------- since he has to go back ---------- */
+const shoe = (g: G, c: string) => {
+  curve(g, "M-18 -10H-6C-4 -2 4 0 14 2C20 4 20 11 18 12H-18Z", 0, 0, c);
+  line(g, [-18, 13, 18, 13], C.ink, 4);
+};
+/** Paper with something on it. */
+const sheet = (g: G, c = C.cream) => {
+  box(g, -15, -19, 30, 38, 2);
+  done(g, c);
+};
+Object.assign(THINGS, {
+  LENS: T("look", "Now everything is big. Also his thumb.", (g) => {
+    rod(g, [7, 8, 18, 20], C.wood, 4.4);
+    oval(g, -3, -3, 14);
+    done(g, "#d6f1ffcc", 3.4);
+    line(g, [-10, -5, -4, -11], "#fff", 3);
+  }),
+  LIST: T("look", "Milk, bread, eggs. Nothing about hats.", (g) => {
+    sheet(g);
+    for (const y of [-11, -3, 5, 13]) {
+      line(g, [-10, y, -8, y + 2, -5, y - 3], C.greenD, 2);
+      line(g, [-1, y, 10, y], C.ink, 2);
+    }
+  }),
+  TILE: T("drop", "Ow! From the roof. He'll fix it one day.", (g) => {
+    curve(g, "M-16 -14H16V8C16 18 -16 18 -16 8Z", 0, 0, C.redD);
+    line(g, [-10, -7, 10, -7], "#ffb39a", 2.4);
+  }),
+  TINSEL: T("look", "Very festive. Very late.", (g, t) => {
+    for (let i = 0; i < 13; i++) {
+      const x = -24 + i * 4,
+        y = Math.sin(i * 0.8) * 7;
+      line(g, [x - 3, y - 6, x + 3, y + 6], i % 2 ? "#ffe27a" : C.gold, 3);
+      line(g, [x + 3, y - 6, x - 3, y + 6], Math.sin(t * 5 + i * 2) > 0.5 ? "#fff" : "#d98a0b", 2.4);
+    }
+  }),
+  SILENT: act("Shh. Not a sound."),
+  LISTEN: act("He listens. A clock. A tap. A neighbour."),
+  TONIC: T("food", "Bitter. It must be healthy.", (g) => {
+    box(g, -5, -20, 10, 10, 2);
+    done(g, C.woodL);
+    box(g, -11, -11, 22, 30, 5);
+    done(g, "#7cc9a0");
+    box(g, -11, -3, 22, 13, 0);
+    done(g, C.cream, 2);
+    line(g, [0, 0, 0, 7], C.red, 3);
+    line(g, [-3.5, 3.5, 3.5, 3.5], C.red, 3);
+  }),
+  COIN: T("look", "Heads. He wins against himself.", (g) => {
+    round(g, C.gold);
+    oval(g, 0, 0, 12);
+    done(g, "#ffde70", 1.8);
+    words(g, "1", 0, 7, 19, C.ink, 0);
+  }),
+  NOTICE: T("look", "“It is forbidden to read this.” Too late.", (g) => {
+    sheet(g, "#fff");
+    words(g, "!", 0, 4, 24, C.red, 0);
+    line(g, [-9, 10, 9, 10], C.ink, 2);
+    line(g, [-9, 14, 5, 14], C.ink, 2);
+    oval(g, 0, -17, 2.6);
+    done(g, C.blue, 1.4);
+  }),
+  CANDLE: T("look", "Romantic. He's alone, though.", (g, t) => {
+    box(g, -7, -8, 14, 27, 2);
+    done(g, C.cream);
+    line(g, [0, -8, 0, -12], C.ink, 2);
+    curve(g, "M0 0C-8 -6 -3 -12 0 -18C4 -12 8 -6 0 0Z", Math.sin(t * 7), -11, C.gold, 2);
+  }),
+  DANCE: act("One, two, cha-cha-cha."),
+  LACE: T("look", "Finest lace. Grandmother would nod.", (g) => {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      oval(g, Math.cos(a) * 14, Math.sin(a) * 14, 6);
+      done(g, "#fff", 1.8);
+    }
+    oval(g, 0, 0, 13);
+    done(g, "#fff", 1.6);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      oval(g, Math.cos(a) * 7, Math.sin(a) * 7, 2);
+      done(g, C.pink, 1);
+    }
+  }),
+  BEARD: T("wear", "Ten years older. Twenty years wiser.", (g) => {
+    curve(g, "M-15 -14C-14 -6 -6 -6 0 -7C6 -6 14 -6 15 -14C20 4 10 20 0 20C-10 20 -20 4 -15 -14Z", 0, 0, "#8a5a3c");
+    curve(g, "M0 -7C-5 -13 -11 -9 -13 -5C-8 -3 -3 -3 0 -6C3 -3 8 -3 13 -5C11 -9 5 -13 0 -7Z", 0, 0, "#6b4128", 2);
+    for (const x of [-7, 0, 7]) line(g, [x, 3, x * 0.8, 12], "#6b4128", 2);
+  }),
+  BEAR: T("beast", "A bear! It only wants to know the way.", (g, t) => {
+    for (const x of [9, 30]) {
+      oval(g, x, -46, 7);
+      done(g, "#8a5a3c");
+      oval(g, x, -46, 3);
+      done(g, "#d9ab82", 0);
+    }
+    critter(g, { c: "#8a5a3c", w: 24, h: 18, legs: 9 }, t);
+    oval(g, 32, -30, 8, 6.5);
+    done(g, "#d9ab82", 2);
+    oval(g, 37, -33, 3, 2.4);
+    done(g, C.ink, 0);
+  }),
+  BREAD: T("food", "Fresh bread. The best smell there is.", (g) => {
+    curve(g, "M-20 12V-4C-26 -16 -8 -18 0 -16C8 -18 26 -16 20 -4V12Z", 0, 0, C.woodL);
+    for (const x of [-10, 0, 10]) line(g, [x - 3, -10, x + 3, -3], C.woodD, 2.4);
+  }),
+  BEAD: T("look", "One bead. The rest of the necklace is missing.", (g) => {
+    oval(g, 0, 0, 11);
+    done(g, "#7f6ae0");
+    oval(g, 0, 0, 3);
+    done(g, C.ink, 0);
+    line(g, [-7, -4, -4, -7], "#fff", 3);
+  }),
+  BAR: T("food", "Chocolate, in shiny paper.", (g) => {
+    box(g, -11, -20, 22, 38, 3);
+    done(g, "#7a4a2e");
+    for (const y of [-13, -6]) line(g, [-8, y, 8, y], "#5a3420", 2);
+    line(g, [0, -18, 0, 0], "#5a3420", 2);
+    box(g, -13, 0, 26, 20, 2);
+    done(g, "#e2e8f4");
+    line(g, [-8, 6, 2, 6], C.red, 4);
+  }),
+  MARBLE: T("look", "Click. He used to be good at this.", (g) => {
+    oval(g, 0, 0, 13);
+    done(g, "#bfe8ff");
+    curve(g, "M-7 6C-8 -4 4 -9 8 -4C6 2 0 9 -7 6Z", 0, 0, "#ff7a3d", 1.6);
+    line(g, [-7, -5, -4, -8], "#fff", 3);
+  }),
+  AMBER: T("look", "Very old, and somebody is still inside.", (g) => {
+    curve(g, "M-14 4C-18 -10 -4 -18 8 -14C20 -10 18 8 8 13C-2 17 -11 14 -14 4Z", 0, 0, "#ffb02e");
+    oval(g, 1, 0, 4, 2.6);
+    done(g, C.ink, 0);
+    for (const q of [-4, 0, 4]) line(g, [q, -4, q + 1, 4], C.ink, 1.4);
+    line(g, [-8, -5, -3, -10], "#fff3c0", 3);
+  }),
+  LAMB: T("beast", "Baa. It follows nobody in particular.", (g, t) => {
+    critter(g, { c: "#fff", w: 14, h: 11, ear: "round", nose: C.pink }, t);
+    for (const [x, y] of [
+      [-10, -20],
+      [-2, -23],
+      [5, -20],
+    ])
+      (oval(g, x, y, 5), done(g, "#fff", 1.6));
+  }),
+  PIANO: T("big", "It needs tuning. After that landing, anyway.", (g) => {
+    box(g, -28, -44, 56, 44, 3);
+    done(g, "#3a2c55");
+    box(g, -32, -23, 64, 9, 2);
+    done(g, "#fff");
+    for (let i = -3; i < 4; i++) line(g, [i * 8, -22, i * 8, -17], C.ink, 3.4);
+    box(g, -12, -40, 24, 13, 1);
+    done(g, C.cream, 1.8);
+    for (const x of [-24, 24]) line(g, [x, -14, x, 0], C.ink, 4);
+  }),
+  CAPTION: T("look", "“Man reads caption.”", (g) => {
+    box(g, -24, -9, 48, 20, 4);
+    done(g, C.ink);
+    line(g, [-17, -2, 17, -2], "#fff", 3);
+    line(g, [-11, 5, 11, 5], "#fff", 3);
+  }),
+  COAT: T("look", "A warm one. It isn't his either.", (g) => {
+    curve(g, "M-8 -20H8L20 -8L16 4L11 0V20H-11V0L-16 4L-20 -8Z", 0, 0, "#5f7fb4");
+    line(g, [0, -18, 0, 19], C.ink, 2);
+    for (const y of [-6, 2, 10]) (oval(g, 4, y, 1.8), done(g, C.gold, 1));
+  }),
+  POT: T("noise", "Bong. A deep one.", (g) => {
+    line(g, [-22, -3, 22, -3], C.ink, 6);
+    curve(g, "M-16 -9H16V8C16 17 -16 17 -16 8Z", 0, 0, "#5f8fb4");
+    box(g, -18, -13, 36, 6, 3);
+    done(g, "#7fb0d4");
+    oval(g, 0, -16, 3.4);
+    done(g, C.ink, 0);
+  }),
+  ACTION: act("And… cut! He was very convincing."),
+  CURTAIN: T("look", "He looks behind it. More wall.", (g) => {
+    rod(g, [-22, -20, 22, -20], C.gold, 3);
+    curve(g, "M-19 -18H19V18C12 14 8 20 3 17C-3 14 -8 21 -19 17Z", 0, 0, C.redD);
+    for (const x of [-9, 0, 9]) line(g, [x, -16, x, 13], "#8f2320", 2.4);
+  }),
+  URN: T("look", "Very old. He puts it down very slowly.", (g) => {
+    curve(g, "M-9 -18H9L6 -11C20 -4 12 12 6 14L8 19H-8L-6 14C-12 12 -20 -4 -6 -11Z", 0, 0, "#d0683c");
+    line(g, [-13, -1, 13, -1], C.ink, 2.4);
+    line(g, [-12, 4, 12, 4], C.gold, 2.4);
+  }),
+  NUT: T("food", "Crack. It was worth the wait.", (g) => {
+    curve(g, "M0 -15C14 -12 16 6 0 16C-16 6 -14 -12 0 -15Z", 0, 0, C.wood);
+    line(g, [0, -13, 0, 14], C.woodD, 2.4);
+    line(g, [-7, -5, -4, 5], C.woodD, 2);
+    line(g, [7, -5, 4, 5], C.woodD, 2);
+  }),
+  TUNA: T("food", "He finds a fork in his pocket. Lucky.", (g) => {
+    curve(g, "M-26 -9L-15 0L-26 9C-24 3 -24 -3 -26 -9Z", 0, 0, "#54719c");
+    oval(g, 2, 0, 19, 10);
+    done(g, "#7f9cc8");
+    line(g, [10, -6, 8, 6], C.ink, 2);
+    oval(g, 14, -2, 1.8);
+    done(g, C.ink, 0);
+  }),
+  AUNT: guest("aunt", "“Have you eaten? You look thin.”"),
+  SLIPPER: T("look", "Warm feet. One of them.", (g) => {
+    curve(g, "M-20 11C-22 0 -16 -3 -8 -2C0 -14 16 -8 20 4C21 9 20 11 18 11Z", 0, 0, C.pink);
+    line(g, [-20, 12, 19, 12], C.ink, 4);
+    oval(g, 6, -6, 5);
+    done(g, "#fff", 1.8);
+  }),
+  PLIERS: T("look", "They would pull anything out of anything.", (g) => {
+    line(g, [-3, 0, -12, 20], C.ink, 8);
+    line(g, [3, 0, 12, 20], C.ink, 8);
+    line(g, [-3, 0, -12, 20], C.red, 4.6);
+    line(g, [3, 0, 12, 20], C.red, 4.6);
+    curve(g, "M-4 2C-14 -8 -8 -18 -1 -20V-6Z", 0, 0, C.ironL);
+    curve(g, "M4 2C14 -8 8 -18 1 -20V-6Z", 0, 0, C.ironL);
+    oval(g, 0, 0, 3.4);
+    done(g, C.iron, 1.8);
+  }),
+  PIPE: T("look", "It only makes soap bubbles.", (g, t) => {
+    rod(g, [-20, -6, 6, 6], C.woodD, 3.6);
+    curve(g, "M2 -4H18C19 8 14 14 9 13C3 12 2 4 2 -4Z", 0, 0, C.wood);
+    for (const q of [0, 0.5]) {
+      const k = (t * 0.5 + q) % 1;
+      oval(g, 11 + Math.sin(k * 7) * 4, -7 - k * 18, 2 + k * 3);
+      done(g, "#d6f1ff", 1.4);
+    }
+  }),
+  PIPER: guest("piper", "He pays the piper. With a nod."),
+  WHALE: T("big", "It fills the room, and the mood.", (g, t) => {
+    curve(
+      g,
+      "M-44 -20C-50 -32 -60 -30 -58 -40C-50 -40 -46 -36 -42 -30C-40 -38 -34 -42 -28 -40C-28 -32 -34 -26 -38 -20Z",
+      0,
+      0,
+      "#4f7fc0",
+    );
+    curve(
+      g,
+      "M-44 -22C-30 -20 -20 -46 10 -46C36 -46 46 -26 44 -10C43 0 30 0 10 0C-20 0 -38 -8 -44 -22Z",
+      0,
+      0,
+      "#5a8fd4",
+    );
+    curve(g, "M44 -12C30 -6 10 -8 -6 -2C10 1 43 2 44 -12Z", 0, 0, "#dbeafc", 2);
+    oval(g, 28, -20, 2.4);
+    done(g, C.ink, 0);
+    for (const q of [-1, 1]) line(g, [14, -47, 14 + q * 3, -56, 14 + q * (9 + Math.sin(t * 6)), -58], "#8fd4ff", 3.4);
+  }),
+  SEAL: T("beast", "Arf! It claps. For him?", (g, t) => {
+    curve(g, "M-24 0C-30 -4 -32 -8 -28 -10C-14 -8 0 -12 4 -24C6 -34 20 -34 22 -25C24 -10 14 0 6 0Z", 0, 0, "#8f9cb8");
+    line(g, [6, -6, 14 + Math.sin(t * 12) * 3, 0], C.ink, 5);
+    oval(g, 22, -26, 2.6);
+    done(g, C.ink, 0);
+    oval(g, 14, -28, 1.8);
+    done(g, C.ink, 0);
+    line(g, [19, -23, 28, -22], C.ink, 1.4);
+  }),
+  SHAWL: T("wear", "Grandmother's. It smells of soup.", (g) => {
+    curve(g, "M-20 -8C-8 -14 8 -14 20 -8C16 4 8 10 0 18C-8 10 -16 4 -20 -8Z", 0, 0, "#b06ac4");
+    for (const q of [-12, -6, 0, 6, 12]) line(g, [q, 9 - Math.abs(q) * 0.7, q, 18 - Math.abs(q) * 0.7], C.gold, 2.4);
+    line(g, [-13, -4, 0, 5, 13, -4], "#fff", 2.4);
+  }),
+  LEASH: T("look", "He calls. No dog comes.", (g) => {
+    curve(g, "M-18 -12C-24 -20 -10 -24 -10 -14C-10 0 10 -14 10 4", 0, 0, null, 7);
+    curve(g, "M-18 -12C-24 -20 -10 -24 -10 -14C-10 0 10 -14 10 4", 0, 0, null, 3.6, C.red);
+    oval(g, 10, 12, 8);
+    g.strokeStyle = C.ink;
+    g.lineWidth = 5;
+    g.stroke();
+  }),
+  SALE: T("look", "Half price. Everything must go. So must he.", (g) => {
+    rod(g, [0, 0, 0, 20], C.woodL, 3);
+    box(g, -23, -20, 46, 24, 5);
+    done(g, C.red);
+    words(g, "SALE", 0, -2, 17, "#fff", 0);
+  }),
+  SNOW: T("look", "One snowball. Nobody to throw it at.", (g) => {
+    round(g, "#fff");
+    for (const [x, y] of [
+      [-7, -6],
+      [5, -9],
+      [2, 4],
+      [-6, 7],
+    ])
+      (oval(g, x, y, 1.8), done(g, "#c8dcf4", 0));
+  }),
+  SNOWMAN: T("big", "He's cold, but he smiles.", (g) => {
+    oval(g, 0, -17, 19, 17);
+    done(g, "#fff");
+    oval(g, 0, -46, 14, 13);
+    done(g, "#fff");
+    for (const x of [-4, 6]) (oval(g, x, -49, 2), done(g, C.ink, 0));
+    poly(g, [2, -46, 16, -43, 2, -41]);
+    done(g, "#ff8a3a", 1.8);
+    for (const y of [-24, -16]) (oval(g, 2, y, 2), done(g, C.ink, 0));
+    line(g, [-16, -24, -28, -34], C.woodD, 3.4);
+    line(g, [16, -24, 28, -32], C.woodD, 3.4);
+  }),
+  SWAN: T("beast", "It doesn't look at him. It never would.", (g, t) => {
+    const s = Math.sin(t * 9) * 3;
+    line(g, [-3, -6, -3 + s, 0], C.ink, 3.4);
+    line(g, [4, -6, 4 - s, 0], C.ink, 3.4);
+    curve(g, "M-24 -20C-14 -20 -8 -26 2 -22C10 -20 12 -8 0 -5C-14 -3 -22 -8 -24 -20Z", 0, 0, "#fff");
+    curve(g, "M6 -16C16 -20 4 -34 14 -40", 0, 0, null, 8);
+    curve(g, "M6 -16C16 -20 4 -34 14 -40", 0, 0, null, 4.4, "#fff");
+    oval(g, 16, -40, 5.4);
+    done(g, "#fff", 2);
+    poly(g, [20, -42, 28, -38, 20, -36]);
+    done(g, "#ff8a3a", 1.6);
+    oval(g, 17, -41, 1.3);
+    done(g, C.ink, 0);
+  }),
+  WOMAN: guest("woman", "“Are you allowed to be here?”"),
+  SOW: T("beast", "Mother of eleven. She has no time.", (g, t) =>
+    critter(
+      g,
+      { c: "#eda0b4", w: 23, h: 15, ear: "point", tail: "M0 0C-8 -4 -4 -10 -2 -5C0 0 -8 2 -9 -3", nose: "#ffc3da" },
+      t,
+    ),
+  ),
+  CROWN: T("wear", "It suits him better than it should.", (g) => {
+    poly(g, [-16, 10, -18, -10, -8, -1, 0, -14, 8, -1, 18, -10, 16, 10]);
+    done(g, C.gold);
+    for (const [x, c] of [
+      [-9, C.red],
+      [0, C.blue],
+      [9, C.red],
+    ] as const)
+      (oval(g, x, 5, 2.4), done(g, c, 1.2));
+  }),
+  CROW: T("beast", "Caw. It knows something.", (g, t) => {
+    const s = Math.sin(t * 10) * 4;
+    curve(g, `M-20 -2C-10 -12 4 -14 12 -8C16 0 8 10 -4 8L-22 8Z`, 0, 0, "#3a3458");
+    curve(g, `M-8 -4C-2 ${-14 - s * 2} -14 ${-20 - s * 2} -20 ${-16 - s * 2}C-20 -8 -14 -2 -8 0Z`, 0, 0, "#564e7c", 2);
+    poly(g, [12, -7, 23, -3, 12, 0]);
+    done(g, "#f0a83a", 1.8);
+    oval(g, 8, -6, 1.8);
+    done(g, "#fff", 0);
+  }),
+  COW: T("beast", "Moo. She means it.", (g, t) => {
+    critter(g, { c: "#fff", w: 24, h: 15, ear: "point", tail: "M0 0C-6 4 -4 10 -7 14", nose: C.pink, legs: 9 }, t);
+    oval(g, -8, -24, 7, 5, 0.3);
+    done(g, C.ink, 0);
+    oval(g, 6, -16, 5, 4);
+    done(g, C.ink, 0);
+  }),
+  ROW: act("He rows. The floor doesn't move."),
+  SHOVEL: T("look", "He leans on it. That looks like work.", (g) => {
+    g.rotate(0.35);
+    rod(g, [0, -22, 0, 6], C.wood, 4);
+    rod(g, [-6, -23, 6, -23], C.wood, 4);
+    curve(g, "M-9 3H9V15C9 22 -9 22 -9 15Z", 0, 0, C.ironL);
+  }),
+  HOLE: T("look", "A hole. Careful, don't drop it.", (g) => {
+    oval(g, 0, 0, 20, 17);
+    done(g, "#160b28", 3);
+    curve(g, "M-14 -6C-8 -14 6 -15 13 -8", 0, 0, null, 2, "#5a4a80");
+  }),
+  SHOE: T("look", "One shoe. Not his size.", (g) => shoe(g, "#8a5a3c")),
+  LOVE: act("He thinks of somebody. He won't say who."),
+  HOSE: T("look", "Drip. Somebody turned the water off.", (g) => {
+    for (const r of [17, 11, 5]) {
+      oval(g, -3, 0, r);
+      g.strokeStyle = C.ink;
+      g.lineWidth = 6;
+      g.stroke();
+      g.strokeStyle = C.green;
+      g.lineWidth = 3;
+      g.stroke();
+    }
+    rod(g, [12, 9, 24, 13], C.gold, 4);
+  }),
+  HOE: T("look", "For the garden he will have one day.", (g) => {
+    rod(g, [-12, 20, 8, -18], C.wood, 4);
+    poly(g, [4, -22, 22, -15, 19, -8, 6, -14]);
+    done(g, C.ironL);
+  }),
+  VOLE: T("beast", "Like a mouse, but it reads more.", (g, t) =>
+    critter(g, { c: "#a07a58", w: 12, h: 9, ear: "round", tail: "M0 0C-6 2 -8 4 -10 3", nose: C.pink, legs: 4 }, t),
+  ),
+  BLANKET: T("look", "Warm. He only closes his eyes for a second.", (g) => {
+    curve(g, "M-22 -10C-10 -16 10 -6 22 -12V12C10 18 -10 8 -22 14Z", 0, 0, "#e4574f");
+    for (const x of [-12, 0, 12]) line(g, [x, -11, x, 12], "#ffb39a", 3);
+    line(g, [-21, 1, 21, 1], "#ffb39a", 3);
+  }),
+  TABLE: T("big", "Set for one.", (g) => {
+    for (const x of [-24, 24]) line(g, [x, -26, x, 0], C.ink, 5);
+    box(g, -32, -32, 64, 8, 3);
+    done(g, C.wood);
+    oval(g, 0, -34, 11, 3.4);
+    done(g, "#fff", 2);
+  }),
+  TANK: T("big", "Nobody has seen a tank here. Understood?", (g) => {
+    rod(g, [10, -30, 42, -34], "#6a8a5a", 5);
+    box(g, -14, -38, 28, 17, 6);
+    done(g, "#7fa36a");
+    box(g, -32, -23, 62, 13, 4);
+    done(g, "#6a8a5a");
+    box(g, -34, -13, 66, 13, 7);
+    done(g, "#4c4a68");
+    for (let i = -2; i < 3; i++) (oval(g, i * 12 - 1, -6.5, 4), done(g, C.ironL, 1.6));
+  }),
+  BEAN: T("food", "One bean. It'll be heard later.", (g) => {
+    curve(g, "M-13 -6C-10 -16 4 -12 5 -4C6 0 12 0 13 5C12 15 -4 14 -10 6C-14 2 -14 -2 -13 -6Z", 0, 0, "#c9543c");
+    line(g, [-8, -6, -4, -9], "#ffb39a", 3);
+  }),
+  KALE: T("food", "Healthy. He chews. And chews.", (g) => {
+    rod(g, [0, 18, 0, -8], "#a9d47a", 3.4);
+    for (const [x, y, r] of [
+      [-10, -2, 9],
+      [10, -4, 9],
+      [-7, -12, 8],
+      [8, -13, 8],
+      [0, -17, 8],
+    ])
+      (oval(g, x, y, r), done(g, C.greenD, 1.8));
+  }),
+  BELT: T("look", "Two holes further than last year.", (g) => {
+    curve(g, "M-24 -4C-12 4 10 4 22 -4V5C10 13 -12 13 -24 5Z", 0, 0, C.woodD);
+    box(g, 6, -4, 13, 14, 2);
+    done(g, C.gold);
+    for (const x of [-16, -8, 0]) (oval(g, x, 5, 1.4), done(g, C.ink, 0));
+  }),
+  LADLE: T("look", "Good for soup, bad for everything else.", (g) => {
+    rod(g, [16, -20, -2, 8], C.ironL, 3.6);
+    curve(g, "M-19 6H3C3 20 -19 20 -19 6Z", 0, 0, C.ironL);
+  }),
+  BELL: T("noise", "DING DONG!", (g, t) => {
+    g.rotate(Math.sin(t * 9) * 0.16);
+    oval(g, 0, 14, 4.4);
+    done(g, C.woodD);
+    curve(g, "M-17 12C-10 6 -13 -16 0 -17C13 -16 10 6 17 12Z", 0, 0, C.gold);
+    oval(g, 0, -19, 3.4);
+    done(g, C.gold, 2);
+  }),
+  LABEL: T("look", "“Made with love.” And in a hurry.", (g) => {
+    g.rotate(-0.2);
+    poly(g, [-22, 0, -13, -11, 22, -11, 22, 11, -13, 11]);
+    done(g, C.cream);
+    oval(g, -13, 0, 2.8);
+    done(g, "#fff", 1.6);
+    line(g, [-5, -3, 16, -3], C.ink, 2.4);
+    line(g, [-5, 4, 9, 4], C.ink, 2.4);
+  }),
+  BALL: T("look", "Boing. Once upon a time he was a goalkeeper.", (g) => {
+    oval(g, 0, 0, 15);
+    done(g, "#fff");
+    poly(g, [0, -6, 6, -1, 4, 6, -4, 6, -6, -1]);
+    done(g, C.ink, 0);
+    for (const a of [-1.57, -0.3, 0.95, 2.2, 3.45])
+      line(g, [Math.cos(a) * 6, Math.sin(a) * 6, Math.cos(a) * 14, Math.sin(a) * 14], C.ink, 2);
+  }),
+  HONEST: act("Yes, he ate the last biscuit. It feels better."),
+  HEN: T("beast", "Cluck. She was here first.", (g, t) => {
+    const s = Math.sin(t * 14) * 3;
+    line(g, [-3, -6, -3 + s, 0], "#d98a0b", 3);
+    line(g, [4, -6, 4 - s, 0], "#d98a0b", 3);
+    curve(
+      g,
+      "M-19 -24C-12 -16 -4 -20 4 -26C12 -32 18 -24 14 -14C10 -3 -8 -3 -14 -9C-18 -13 -20 -18 -19 -24Z",
+      0,
+      0,
+      "#fff",
+    );
+    curve(g, "M6 -28C4 -35 10 -35 10 -31C12 -36 17 -33 14 -28Z", 0, 0, C.red, 1.8);
+    poly(g, [16, -24, 23, -21, 16, -18]);
+    done(g, C.gold, 1.6);
+    oval(g, 11, -23, 1.6);
+    done(g, C.ink, 0);
+  }),
+});
+Object.assign(THINGS, {
+  LINES: also("LINE"),
+  TILES: also("TILE"),
+  LISTS: also("LIST"),
+  LIPS: also("LIP"),
+  PIPES: also("PIPE"),
+  WHALES: also("WHALE"),
+  SEALS: also("SEAL"),
+  HOLES: also("HOLE"),
+  HOES: also("HOE"),
+  SHOES: also("SHOE"),
+  VOLES: also("VOLE"),
+  HENS: also("HEN"),
+});
 export { THINGS };
 /** Whether the word can be spelled, every letter used once. */
 export const fits = (word: string, letters: string) => {

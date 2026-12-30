@@ -53,7 +53,10 @@ export function* wait(sec: number): Script {
 type Num<T> = { [K in keyof T as T[K] extends number | undefined ? K : never]?: number };
 /** Moves numbers of something to other numbers. */
 export function* to<T extends object>(o: T, end: Num<T>, sec: number, ease: (k: number) => number = soft): Script {
-  const from = Object.fromEntries(Object.keys(end).map((k) => [k, (o as Record<string, number>)[k] ?? 0]));
+  /* whoever has no size yet is as big as everybody */
+  const from = Object.fromEntries(
+    Object.keys(end).map((k) => [k, (o as Record<string, number>)[k] ?? (k === "size" ? 1 : 0)]),
+  );
   for (let t = 0; t < sec;) {
     t += yield;
     const k = ease(Math.min(1, t / sec));
@@ -246,11 +249,11 @@ export function* usual(S: Stage, word: string): Script {
     }
     case "beast": {
       const p = let_go(S, { flip: d < 0 }),
-        air = ["WASP", "BAT", "GNAT", "BIRD", "OWL"].includes(word);
+        air = ["WASP", "BAT", "GNAT", "BIRD", "OWL", "CROW"].includes(word);
       yield* arc(p, h.x + d * 44, air ? h.y - 78 : h.y, 14, 0.35);
       S.cue("beast");
       S.say(t.say);
-      mood(h, ["PUMA", "ADDER", "SHARK", "WASP"].includes(word) ? "wow" : "fine", "stand");
+      mood(h, ["PUMA", "ADDER", "SHARK", "WASP", "BEAR"].includes(word) ? "wow" : "fine", "stand");
       if (word === "WASP") {
         /* it goes for him first */
         mood(h, "wow", "up");
@@ -287,7 +290,7 @@ export function* usual(S: Stage, word: string): Script {
       return;
     }
     case "noise": {
-      S.cue(word === "HORN" ? "horn" : "clank", h.x, h.y - 40);
+      S.cue(word === "HORN" ? "horn" : word === "BELL" ? "bell" : "clank", h.x, h.y - 40);
       S.shake = 5;
       S.say(t.say);
       mood(h, "wow", "carry");
@@ -298,6 +301,9 @@ export function* usual(S: Stage, word: string): Script {
     case "wear": {
       h.hold = undefined;
       h.wear = word;
+      /* one thing on his head at a time */
+      const look = h.look;
+      if (look === "hatted" && !["BEARD", "SHAWL", "MASK", "BEAK", "TIE", "APRON"].includes(word)) h.look = "hero";
       mood(h, "happy", "stand");
       S.cue("pop", h.x, h.y - 70);
       S.say(t.say);
@@ -307,6 +313,7 @@ export function* usual(S: Stage, word: string): Script {
       h.face = d;
       yield* wait(0.7);
       h.wear = undefined;
+      h.look = look;
       return;
     }
     case "big": {
@@ -346,6 +353,7 @@ export function* usual(S: Stage, word: string): Script {
 function* acts(S: Stage, word: string): Script {
   const h = S.hero,
     d = h.face,
+    look = h.look,
     say = () => S.say(THINGS[word].say),
     guard = S.others.guard ?? S.others.cook;
   switch (word) {
@@ -532,7 +540,7 @@ function* acts(S: Stage, word: string): Script {
       S.cue("pop", h.x, h.y - 40);
       say();
       yield* wait(1.8);
-      h.look = "hero";
+      h.look = look;
       S.cue("pop", h.x, h.y - 40);
       return;
     case "TAN":
@@ -608,8 +616,69 @@ function* acts(S: Stage, word: string): Script {
       h.look = "sumo";
       mood(h, "wow", "shrug");
       yield* wait(1.6);
-      h.look = "hero";
+      h.look = look;
       S.cue("shrink");
+      return;
+    case "SILENT": {
+      const { x } = h;
+      mood(h, "sly");
+      say();
+      yield* walk(h, x + d * 34, 62, "sneak");
+      yield* walk(h, x, 62, "sneak");
+      h.face = d;
+      return;
+    }
+    case "LISTEN":
+      mood(h, "wow", "stand");
+      say();
+      yield* to(h, { rot: 0.24 * d }, 0.3);
+      S.cue("tick");
+      yield* wait(1);
+      S.cue("drip", h.x + d * 60, h.y - 60);
+      yield* wait(0.8);
+      yield* to(h, { rot: 0 }, 0.2);
+      return;
+    case "DANCE":
+      mood(h, "happy", "hop");
+      say();
+      S.cue("yay");
+      for (let i = 0; i < 6; i++) {
+        h.face = i % 2 ? d : -d;
+        h.pose = i % 2 ? "up" : "hop";
+        yield* wait(0.3);
+      }
+      h.face = d;
+      return;
+    case "ACTION":
+      say();
+      S.cue("clank", h.x, h.y - 60);
+      for (const [p, m] of [
+        ["fall", "sing"],
+        ["kneel", "love"],
+        ["up", "angry"],
+      ] as [Pose, Mood][]) {
+        mood(h, m, p);
+        yield* wait(0.5);
+      }
+      mood(h, "happy", "shrug");
+      yield* wait(0.5);
+      return;
+    case "ROW":
+      mood(h, "fine", "row");
+      say();
+      S.cue("row");
+      yield* wait(1.9);
+      return;
+    case "LOVE":
+      mood(h, "love", "stand");
+      say();
+      S.cue("love", h.x, h.y - 80);
+      yield* wait(2);
+      return;
+    case "HONEST":
+      mood(h, "sad", "kneel");
+      say();
+      yield* wait(2);
       return;
     case "GRIN":
     default:

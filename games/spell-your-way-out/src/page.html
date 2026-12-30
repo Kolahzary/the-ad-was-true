@@ -5,7 +5,7 @@
     <title>Spell your way out</title>
     <meta
       name="description"
-      content="Spell your way out really plays like the fake mobile ads: swipe letters into a word, and the thing appears in the little man's hands. He uses it, whatever it is. 25 scenes from a cell to his own front door, where nearly every word does something, and the wrong ones are the best. It opens with a parody ad that needs a ROPE and spells OPERA."
+      content="Spell your way out really plays like the fake mobile ads: swipe letters into a word, and the thing appears in the little man's hands. He uses it, whatever it is. 40 scenes, from a cell to his own front door and back again with the wrong hat, where nearly every word does something, and the wrong ones are the best. It opens with a parody ad that needs a ROPE and spells OPERA."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -300,6 +300,26 @@
       #wheel button.lit {
         outline: 5px solid #7fd0ff;
         outline-offset: 0;
+      }
+      #wheel button.none {
+        background: #2b1f52;
+        color: #b7a7e0;
+        box-shadow: none;
+        border: 3px dashed #8f7fd0;
+        padding-top: 0;
+      }
+      #wheel button.new {
+        animation: here 0.7s;
+      }
+      @keyframes here {
+        0% {
+          transform: scale(0.2);
+          background: var(--gold);
+        }
+        55% {
+          transform: scale(1.35);
+          background: var(--gold);
+        }
       }
       #desk .side {
         position: absolute;
@@ -602,6 +622,7 @@
         #card {
           animation: none;
         }
+        #wheel button.new,
         #word b,
         #hud .count.up {
           animation: none;
