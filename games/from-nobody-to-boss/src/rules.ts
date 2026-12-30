@@ -43,11 +43,15 @@ export interface Town {
   /** The first and the last hour. */
   dawn: number;
   dusk: number;
+  /** How often you go to bed before it counts: 1 is today and tomorrow. */
+  nights?: number;
   coins: number;
   /** Somebody else with plans: where from, and what they want, in that order. */
   rival?: { at: number; wants: number[] };
 }
 export interface State {
+  /** 0 is the first day. */
+  day: number;
   t: number;
   at: number;
   coins: number;
@@ -67,7 +71,10 @@ export interface State {
   busy: number;
 }
 export const TOP = 8;
+/** Not a place: going to bed, wherever you are. */
+export const SLEEP = 9;
 export const begin = (w: Town): State => ({
+  day: 0,
   t: w.dawn,
   at: w.start,
   coins: w.coins,
@@ -130,6 +137,21 @@ const pass = (w: Town, s: State, n: number) => {
 export const later = (w: Town, s: State, n: number): State => {
   const q = { ...s };
   pass(w, q, n);
+  return q;
+};
+/** What you wear and whom you have helped is still there in the morning, so nobody does that twice. */
+export const once = (d: Deal | null) => !!d && (!!d.dress || !!d.friend || !!d.heart || d.id === "top");
+export const canSleep = (w: Town, s: State) => s.day < (w.nights ?? 0) && !((s.done | s.gone) & (1 << TOP));
+/** The next morning: you wake up where you were, with all you have, and every place is open again. */
+export const sleep = (w: Town, s: State): State => {
+  const q = later(w, s, Math.max(0, w.dusk - s.t));
+  w.deals.forEach((d, i) => {
+    if (!once(d)) q.done &= ~(1 << i);
+  });
+  q.gone &= 1 << TOP;
+  q.t = w.dawn;
+  q.day++;
+  q.next = q.busy = 0;
   return q;
 };
 export type No =
@@ -201,21 +223,26 @@ export const isBoss = (s: State) => !!(s.done & (1 << TOP));
 export const moves = (w: Town, s: State) => {
   const l: number[] = [];
   if (!isBoss(s)) for (let i = 0; i < 9; i++) if (!trip(w, s, i).no) l.push(i);
+  if (canSleep(w, s)) l.push(SLEEP);
   return l;
 };
+/** The day after one of these moves. */
+export const step = (w: Town, s: State, i: number) => (i === SLEEP ? sleep(w, s) : trip(w, s, i).s);
+/** Hours since the first morning of all, nights too. */
+export const clock = (s: State) => s.day * 24 + s.t;
 const key = (s: State) =>
-  `${s.t},${s.at},${s.coins},${s.level},${s.held.slice().sort()},${s.shoes},${s.coat},${s.friend},${s.heart},${s.done},${s.gone},${s.rat},${s.next},${s.busy}`;
+  `${s.day},${s.t},${s.at},${s.coins},${s.level},${s.held.slice().sort()},${s.shoes},${s.coat},${s.friend},${s.heart},${s.done},${s.gone},${s.rat},${s.next},${s.busy}`;
 /** The way up that is done first, with the good deed if it has to be. Null: there is none. */
 export const solve = (w: Town, from: State, heart: boolean): { way: number[]; t: number } | null => {
   const memo = new Map<string, { way: number[]; t: number } | null>(),
     go = (s: State): { way: number[]; t: number } | null => {
-      if (isBoss(s)) return s.heart || !heart ? { way: [], t: s.t } : null;
+      if (isBoss(s)) return s.heart || !heart ? { way: [], t: clock(s) } : null;
       const k = key(s),
         old = memo.get(k);
       if (old !== undefined) return old;
       let best: { way: number[]; t: number } | null = null;
       for (const i of moves(w, s)) {
-        const r = go(trip(w, s, i).s);
+        const r = go(step(w, s, i));
         if (r && (!best || r.t < best.t || (r.t === best.t && r.way.length + 1 < best.way.length)))
           best = { way: [i, ...r.way], t: r.t };
       }

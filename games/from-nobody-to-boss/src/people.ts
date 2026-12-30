@@ -172,7 +172,7 @@ export const FRIEND: Look = { hair: "#2f7d57", cut: "cap", shirt: "#ff9d5c", ski
 /** A thing to carry, about 24 across, the middle at 0, 0. */
 export const thing = (
   g: G,
-  k: Thing | "coin" | "level" | "coat" | "shoes" | "heart" | "friend" | "rival" | "water" | "hand",
+  k: Thing | "coin" | "level" | "coat" | "shoes" | "heart" | "friend" | "rival" | "water" | "hand" | "moon",
 ) => {
   switch (k) {
     case "letter":
@@ -246,6 +246,9 @@ export const thing = (
       break;
     case "water":
       curve(g, "M0 -10C7 -1 8 2 7 5C5 11 -5 11 -7 5C-8 2 -7 -1 0 -10Z", 0, 0, "#59b7ee", 2);
+      break;
+    case "moon":
+      curve(g, "M4 -10A10.500 10.500 0 1 0 10 5A8.500 8.500 0 0 1 4 -10Z", 0, 0, "#ffe07a", 2);
       break;
     case "hand":
       curve(

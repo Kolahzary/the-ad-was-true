@@ -1,5 +1,5 @@
 // What the places are called, and what you think afterwards.
-import { TOP, trip, walk, type Deal, type No, type State, type Thing, type Town, type Trip } from "./rules.ts";
+import { SLEEP, TOP, trip, walk, type Deal, type No, type State, type Thing, type Town, type Trip } from "./rules.ts";
 export const PLACES: Record<string, { name: string; todo: string; told: string }> = {
   crates: {
     name: "The market",
@@ -52,6 +52,28 @@ export const PLACES: Record<string, { name: string; todo: string; told: string }
   piano: { name: "The piano", todo: "Carry it upstairs", told: "Two people, one piano, five floors. Never again." },
   top: { name: "The big house", todo: "Go in", told: "" },
 };
+/** On the second day. */
+export const AGAIN: Record<string, string> = {
+  crates: "Forty crates again. They are the same crates. You are not the same any more.",
+  dishes: "The same plates. Somebody has eaten from them again.",
+  school: "Today you learned what comes after a million.",
+  library: "The second part. The gardener did it.",
+  dance: "They have kept the dance floor free for you.",
+  post: "Another letter. It says: “And one more thing.”",
+  sailor: "He reads it, and he has something in his eye. Salt, he says.",
+  baker: "Another loaf. You still must not eat it.",
+  florist: "Eleven tulips, and one for free. Every day.",
+  singer: "“AGAIN?” Two windows and a glass are broken now.",
+  magician: "The rabbit looks out. It nods at you.",
+  band: "Today you came in at the right place. They were a little sad about it.",
+  chimney: "It was clean for one day. So were you.",
+  pigs: "The pigs were glad to see you. That is the problem.",
+  bath: "The same bath, with new water. Mostly.",
+  dinner: "This time you knew the fork. Everybody else looked at you.",
+  newspaper: "You are on page two today.",
+  chess: "You lost in eleven moves. Yesterday it was nine.",
+  piano: "Down again. They want it in the other room.",
+};
 export const THINGS: Record<Thing, string> = {
   letter: "the letter",
   bread: "the loaf",
@@ -81,12 +103,19 @@ export const journey = (d: Deal, r: Trip): string => {
   if (d.t) l.push(`${d.t} there`);
   return l.length ? `${list(l)}.`.replace(/^./, (c) => c.toUpperCase()) : "No time at all.";
 };
+/** Going to bed, here and now. */
+export const bed = (w: Town, s: State): string => {
+  const left = w.dusk - s.t;
+  return `${left ? `There ${left === 1 ? "is an hour" : `are ${hours(left)}`} of sun left.` : "The sun is down."} You wake up here, with all you have.`;
+};
 /** Why not. */
 export const wont = (w: Town, i: number, no: No): string => {
   const d = w.deals[i]!;
   switch (no) {
     case "done":
-      return "You have been there today.";
+      return w.nights && (d.dress || d.friend || d.heart)
+        ? "That is done. Once was enough."
+        : "You have been there today.";
     case "gone":
       return i === 8 ? "Victor is sitting in the chair." : "Victor was here first.";
     case "late":
@@ -117,15 +146,16 @@ export const wont = (w: Town, i: number, no: No): string => {
 export const lossOf = (w: Town, s: State, went: number[]): [string, string] => {
   const top = w.deals[TOP]!,
     need = top.lv ?? 0;
-  if (s.gone & (1 << TOP))
+  /* he sits there, or he will before you can be up there */
+  if (s.gone & (1 << TOP) || trip(w, s, TOP).no === "gone")
     return [
       "Victor is the boss",
       "He got to the big house before you. The less you leave for him on the way, the sooner he is up there.",
     ];
   let at = w.start,
     steps = 0;
-  for (const i of went) ((steps += walk(w, at, i)), (at = i));
-  const on = `You walked for ${steps} of the ${w.dusk - w.dawn} hours.`;
+  for (const i of went) if (i !== SLEEP) ((steps += walk(w, at, i)), (at = i));
+  const on = `You walked for ${steps} of the ${(w.dusk - w.dawn) * (1 + (w.nights ?? 0))} hours.`;
   if (s.level >= need) {
     if (top.wear && s.coat !== "clean")
       return [

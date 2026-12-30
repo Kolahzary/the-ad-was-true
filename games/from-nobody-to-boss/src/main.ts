@@ -7,7 +7,7 @@ import * as R from "./rules";
 import { layout, middle, paint, placeAt, planOf, type Shown, type View, type Walker } from "./scene";
 import { play, wake, type Sound } from "./sound";
 import { AD, chapters, days, THE_END, type Day } from "./towns";
-import { about, journey, lossOf, PLACES, wont } from "./words";
+import { about, AGAIN, bed, journey, lossOf, PLACES, wont } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "pause";
@@ -24,6 +24,8 @@ interface Hour {
   gone: number;
   work: boolean;
   long: number;
+  /** Fast asleep. */
+  bed?: boolean;
 }
 let save: Save = { done: {}, seen: false },
   day: Day = days[0],
@@ -38,6 +40,8 @@ let save: Save = { done: {}, seen: false },
   mood: Shown["mood"] = "look",
   film: Hour[] = [],
   filmU = 0,
+  /** The night, and how much of it is still there in the morning. */
+  dim = 0,
   to: R.State | null = null,
   /** What comes when the last hour is over. */
   after: (() => void) | null = null,
@@ -107,9 +111,17 @@ const strip = () => {
   $("strip").innerHTML =
     `<div><i>Level</i><b>${s.level}<small> of ${w.deals[R.TOP]!.lv}</small></b></div><div><i>Coins</i><b>${icon("coin")}${s.coins}</b></div><div><i>${n > 1 ? "Four hands" : "Hands"}</i><b>${has}</b></div><div class="${s.heart ? "" : "no"}"><i>Heart</i><b>${icon("heart")}</b></div>`;
   ($("back") as HTMLButtonElement).disabled = !past.length;
-  const r = pick < 0 ? null : R.trip(w, s, pick);
-  ($("do") as HTMLButtonElement).disabled = !r || !!r.no;
-  $("do").textContent = r && !r.no ? "Go!" : "Go";
+  const r = pick < 0 || pick === R.SLEEP ? null : R.trip(w, s, pick),
+    bed = mode === "play" && R.canSleep(w, s) && (pick < 0 || pick === R.SLEEP) && !busy();
+  ($("do") as HTMLButtonElement).disabled = !bed && (!r || !!r.no);
+  $("do").innerHTML = bed ? `${icon("moon")}${pick < 0 ? "Sleep" : "Good night!"}` : r && !r.no ? "Go!" : "Go";
+  $("do").classList.toggle("bed", bed);
+  /* nothing else is left today */
+  $("do").classList.toggle("now", bed && R.moves(w, s).length === 1);
+  const n1 = days.indexOf(day) + 1;
+  $("sub").textContent = w.nights
+    ? `${n1} of ${days.length}, day ${s.day + 1} of ${w.nights + 1}`
+    : `Day ${n1} of ${days.length}`;
 };
 const busy = () => film.length > 0 || !!to;
 
@@ -126,12 +138,12 @@ const start = (id: string) => {
   to = after = pending = null;
   pick = tip = -1;
   mood = "look";
+  dim = 0;
   finger = null;
   bits.clear();
   mode = "play";
   only("hud", "panel");
   $("name").textContent = day.name;
-  $("sub").textContent = `Day ${days.indexOf(day) + 1} of ${days.length}`;
   say("", day.before, id === "a1" ? "Tap a place to see what it is." : "");
   strip();
   size();
@@ -155,8 +167,53 @@ const hoursOf = (i: number, r: R.Trip): Hour[] => {
   for (let k = 0; k < d.t; k++) one(here(i), true, 0.5);
   return l;
 };
+/** The rest of the evening, and the night. */
+const nightOf = (): Hour[] => {
+  const l: Hour[] = [];
+  let q = s;
+  const one = (long: number, bed: boolean) => {
+    const n = q.t < w.dusk ? R.later(w, q, 1) : q;
+    l.push({
+      me: here(s.at),
+      rat: w.rival ? { a: q.rat, b: n.rat, u: 0 } : null,
+      t: q.t,
+      gone: q.gone,
+      work: false,
+      long,
+      bed,
+    });
+    q = n;
+  };
+  while (q.t < w.dusk) one(0.2, false);
+  one(1.5, true);
+  return l;
+};
+const goodNight = () => {
+  if (mode !== "play" || busy() || !R.canSleep(w, s)) return;
+  past.push(s);
+  pick = tip = -1;
+  film = still ? [] : nightOf();
+  filmU = 0;
+  to = R.sleep(w, s);
+  went.push(R.SLEEP);
+  after = () => {
+    play("morning");
+    say(
+      "Good morning!",
+      s.day === w.nights && s.day > 1
+        ? "This is the last day. Every place is open again."
+        : "You are where you were, and every place is open again.",
+    );
+    if (s.gone & (1 << R.TOP) || !R.moves(w, s).length) lost();
+    strip();
+  };
+  say("Good night!", "");
+  strip();
+  play("night");
+};
 const act = (i: number) => {
   if (mode !== "play" || busy()) return;
+  if (i === R.SLEEP) return goodNight();
   const r = R.trip(w, s, i);
   if (r.no) {
     play("no");
@@ -187,7 +244,7 @@ const arrived = (i: number) => {
   else if (d.coins) bits.burst(x, y, 10, ["#ffc928", "#ffe88a"], 150, 420, 4, 0.7);
   say(
     PLACES[d.id].name,
-    PLACES[d.id].told,
+    (went.indexOf(i) < went.length - 1 && AGAIN[d.id]) || PLACES[d.id].told,
     old.coat === "clean" && s.coat === "dirty" ? "The good coat is dirty now." : "",
   );
   if (s.gone & (1 << R.TOP) || !R.moves(w, s).length) lost();
@@ -200,6 +257,7 @@ const back = () => {
   went.pop();
   pick = tip = -1;
   mood = "look";
+  dim = 0;
   mode = "play";
   only("hud", "panel");
   play("back");
@@ -269,20 +327,31 @@ const hint = () => {
   choose(a.way[0]);
   tip = a.way[0];
 };
+/** What sleep is good for. */
+const TOMORROW: R.No[] = ["done", "gone", "late", "shut"];
 const choose = (i: number) => {
   pick = i;
   tip = -1;
+  if (i === R.SLEEP) {
+    say("Sleep right here", bed(w, s));
+    strip();
+    return;
+  }
   const d = w.deals[i]!,
     { r } = planOf(w, s, i);
   say(
     PLACES[d.id].name,
     i === R.TOP ? "The old boss gives you the chair." : about(d),
-    r.no ? wont(w, i, r.no) : journey(d, r),
+    r.no
+      ? `${wont(w, i, r.no)}${TOMORROW.includes(r.no) && R.canSleep(w, s) && !R.once(d) ? " Tomorrow is another day." : ""}`
+      : journey(d, r),
   );
   strip();
 };
 
 /* ---------- the list ---------- */
+/** So many there were at first. */
+const OLD = 15;
 /** Two days ahead of the won ones are open. */
 const isOpen = (i: number) => i <= days.filter((d) => save.done[d.id]).length + 2;
 const menu = () => {
@@ -294,7 +363,9 @@ const menu = () => {
   const n = days.filter((d) => save.done[d.id]).length,
     hearts = days.filter((d) => save.done[d.id] === 2).length,
     next = days.find((d, i) => !save.done[d.id] && isOpen(i)) ?? days.find((d) => save.done[d.id] !== 2) ?? days[0];
-  $("total").innerHTML = `<b>${n}</b> of ${days.length} days`;
+  const fresh = days.slice(0, OLD).every((d) => save.done[d.id]) && !days.slice(OLD).some((d) => save.done[d.id]);
+  $("total").innerHTML =
+    `${fresh ? `<b>${days.length - OLD} new days are waiting!</b><br>` : ""}<b>${n}</b> of ${days.length} days`;
   show("hearts", hearts > 0);
   $("hearts").innerHTML = `${icon("heart")}${hearts} with a heart`;
   $("go").textContent = !n ? "Get up" : n === days.length ? "Once more" : "Next day";
@@ -316,9 +387,17 @@ const menu = () => {
 const rules = () => {
   const d = w.deals.filter((x) => !!x),
     l: [Parameters<typeof icon>[0], string][] = [
-      ["level", `Be level ${w.deals[R.TOP]!.lv} at the big house before the sun is down, at ${w.dusk}.`],
+      [
+        "level",
+        `Be level ${w.deals[R.TOP]!.lv} at the big house before the sun is down${w.nights ? ` on the ${w.nights > 1 ? "third" : "second"} day` : ""}, at ${w.dusk}.`,
+      ],
       ["shoes", "One place further is one hour. Every place works once a day."],
     ];
+  if (w.nights)
+    l.push([
+      "moon",
+      "You sleep where you are. What you have stays yours, and in the morning every place is open again.",
+    ]);
   if (d.some((x) => x.give))
     l.push([
       "letter",
@@ -328,7 +407,13 @@ const rules = () => {
     ]);
   if (d.some((x) => x.hands) && d.some((x) => x.give)) l.push(["hand", "Places with a hand need both of yours free."]);
   if (d.some((x) => x.dress === "coat")) l.push(["coat", "Places with a brown splash ruin a good coat."]);
-  if (w.rival) l.push(["rival", "Victor goes where his numbers say. If you were there first, he goes on to the next."]);
+  if (w.rival)
+    l.push([
+      "rival",
+      w.nights
+        ? "Victor goes where his numbers say, every day the same. He wakes up where he fell asleep."
+        : "Victor goes where his numbers say. If you were there first, he goes on to the next.",
+    ]);
   l.push(["heart", "Somebody needs help. It brings you a heart and costs time."]);
   return l.map(([k, t]) => `<li>${icon(k)}<span>${t}</span></li>`).join("");
 };
@@ -363,6 +448,7 @@ const startAd = () => {
   to = after = pending = null;
   pick = tip = -1;
   mood = "look";
+  dim = 0;
   mode = "ad";
   only("ad");
   size();
@@ -447,6 +533,7 @@ cv.addEventListener("click", (e) => {
 $("do").onclick = () => {
   wake();
   if (pick >= 0) act(pick);
+  else if (mode === "play" && !busy() && R.canSleep(w, s)) (play("tap"), choose(R.SLEEP));
 };
 $("back").onclick = () => {
   wake();
@@ -479,7 +566,7 @@ addEventListener("keydown", (e) => {
   }
   if (mode !== "play" || busy()) return;
   if (e.key.startsWith("Arrow")) {
-    const on = days.length ? w.deals.map((d, i) => (d ? i : -1)).filter((i) => i >= 0) : [],
+    const on = [...w.deals.keys(), R.SLEEP].filter((i) => (i === R.SLEEP ? R.canSleep(w, s) : w.deals[i])),
       n = on.indexOf(pick),
       up = e.key === "ArrowRight" || e.key === "ArrowUp";
     choose(on[n < 0 ? (up ? 0 : on.length - 1) : (n + (up ? 1 : on.length - 1)) % on.length]);
@@ -536,9 +623,11 @@ const tick = (dt: number) => {
       f();
     }
   }
+  dim = film[0]?.bed ? Math.min(1, Math.max(0, filmU) * 2.2) : film.length ? 0 : Math.max(0, dim - dt * 1.6);
   const h = film[0],
     u = h ? Math.min(1, filmU) : 0,
     q: R.State = h ? { ...s, gone: h.gone } : s,
+    abed = pick === R.SLEEP && mode === "play" && !h,
     o: Shown = {
       w,
       s: q,
@@ -546,8 +635,10 @@ const tick = (dt: number) => {
       me: h ? { ...h.me, u } : here(s.at),
       rat: w.rival ? (h ? { ...h.rat!, u } : here(s.rat)) : null,
       mood,
-      pick: mode === "play" && !h ? pick : -1,
-      plan: null,
+      pick: mode === "play" && !h && !abed ? pick : -1,
+      plan: abed ? { walk: 0, wait: w.dusk - s.t, work: 0 } : null,
+      dim,
+      asleep: !!h?.bed,
       tip: mode === "play" ? tip : -1,
       work: !!h?.work,
       signs: mode !== "over" || !R.isBoss(s),

@@ -95,6 +95,9 @@ export interface Shown {
   pick: number;
   plan: { walk: number; wait: number; work: number } | null;
   tip: number;
+  /** How far into the night: 0 is day, 1 is dark. */
+  dim: number;
+  asleep: boolean;
   /** Busy at a place. */
   work: boolean;
   signs: boolean;
@@ -173,7 +176,7 @@ const day = (g: G, o: Shown, v: View) => {
     if (t % 3 === 0 && t < o.w.dusk - 0.5 && t > o.w.dawn + 0.5) words(g, `${t}`, at(t), y + 21, 14, C.ink, 0);
   }
   words(g, `${o.w.dawn}`, x, y + 21, 14, C.ink, 0);
-  words(g, `${o.w.dusk}`, x + w, y + 21, 14, "#a8242a", 0);
+  words(g, `${o.w.dusk}`, x + w, y + 21, 14, o.s.day < (o.w.nights ?? 0) ? C.ink : "#a8242a", 0);
   oval(g, x + w, y, 9);
   done(g, "#4a3a8f", 2.2);
   curve(g, "M2 -5A5.500 5.500 0 1 0 5 3A5 5 0 0 1 2 -5Z", x + w, y, "#fff3d6", 0);
@@ -477,6 +480,13 @@ const walkers = (g: G, o: Shown, v: View) => {
       thing(g, "heart");
       g.restore();
     }
+    if (o.asleep)
+      for (let n = 0; n < 3; n++) {
+        const u = (o.time * 0.7 + n / 3) % 1;
+        g.globalAlpha = Math.sin(u * Math.PI);
+        words(g, "z", x + 30 + u * 14 + Math.sin(u * 7) * 3, y - 52 - u * 30, 15 + u * 9, "#fff", 4);
+        g.globalAlpha = 1;
+      }
     words(g, `Level ${o.s.level}`, x, y - 54, 15, "#fff", 4.5);
   }
 };
@@ -513,16 +523,20 @@ export const paint = (g: G, wide: number, high: number, o: Shown, v: View) => {
     sky(e, wide, high, o);
     town(e, o, v, wide, high);
   });
+  if (o.dim) {
+    g.fillStyle = `rgba(24,16,66,${o.dim * 0.72})`;
+    g.fillRect(0, 0, wide, high);
+  }
   g.save();
   g.translate(v.x, v.y);
   g.scale(v.k, v.k);
   walkers(g, o, v);
   g.restore();
-  if (dark) {
+  if (dark && !o.dim) {
     g.fillStyle = `rgba(44,26,96,${dark * 0.3})`;
     g.fillRect(0, 0, wide, high);
   }
-  if (o.signs)
+  if (o.signs && !o.dim)
     layer(
       g,
       "signs",

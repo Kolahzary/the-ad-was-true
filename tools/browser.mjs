@@ -921,6 +921,50 @@ const noShoes = async (page, check, look) => {
   check(now.mode === "play" && now.level === 3 && !now.heart, "one step back is", JSON.stringify(now));
 };
 
+/** From nobody to boss: two days in a row. The night takes a second tap, what one has is still there in the morning, and it can be taken back. */
+const overnight = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}from-nobody-to-boss/index.html`);
+  await page.click("#skip");
+  await page.evaluate(() => boss.start("f1"));
+  const state = () =>
+      page.evaluate(() => {
+        while (boss.busy) boss.tick(0.1);
+        const { day, t, at, level, heart } = boss.s;
+        return { day, t, at, level, heart, mode: boss.mode };
+      }),
+    go = async (id) => {
+      const [x, y] = await page.evaluate((id) => boss.middle(boss.day.town.deals.findIndex((d) => d?.id === id)), id);
+      await page.mouse.click(x, y);
+      check(await page.locator("#do").isEnabled(), "one can't go to", id);
+      await page.click("#do");
+      return state();
+    };
+  await go("lady");
+  const evening = await go("library");
+  await page.click("#do");
+  await look("to bed");
+  check((await state()).day === 0, "one tap is enough to sleep");
+  await page.click("#do");
+  const morning = await state();
+  check(
+    morning.day === 1 && morning.t === 6 && morning.at === evening.at && morning.level === 3 && morning.heart,
+    "in the morning it is",
+    JSON.stringify(morning),
+  );
+  await look("morning");
+  await page.click("#back");
+  check((await state()).t === evening.t, "the night can't be taken back");
+  await page.click("#do");
+  await page.click("#do");
+  await state();
+  await go("crates");
+  await go("school");
+  await go("top");
+  await page.waitForSelector("#nx:visible");
+  check((await page.locator("#card h2").textContent()).includes("heart"), "two days don't make a boss");
+  await look("a boss after two days");
+};
+
 /** Somebody who has done every level, and two have changed since: those two say so, where one can see it. */
 const badges = (game) => async (page, check, look) => {
   const { save } = LEVELS[game],
@@ -1100,6 +1144,7 @@ for (const size of SIZES) {
   if (games.includes("gears-at-the-gate")) jobs.push({ run: (b) => visit(b, "in the fight", size, false, inTheFight) });
   if (games.includes("bucket-brigade")) jobs.push({ run: (b) => visit(b, "too long", size, false, tooLong) });
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "no shoes", size, false, noShoes) });
+  if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "overnight", size, false, overnight) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
