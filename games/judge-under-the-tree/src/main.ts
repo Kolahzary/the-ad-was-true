@@ -19,9 +19,27 @@ import type { Mood } from "./people";
 import * as R from "./rules";
 import { layout, paint, personAt, type Film, type View } from "./scene";
 import { play, wake, type Sound } from "./sound";
-import { sign, tool, type Tool } from "./things";
+import { equal, sign, tool, type Tool } from "./things";
 import { VILLAGE } from "./village";
-import { about, alsoOf, both, clash, count, nameOf, NOT_NOW, says, seen, shortOf, testOf, whyGone } from "./words";
+import {
+  about,
+  aboutWhom,
+  alsoOf,
+  both,
+  clash,
+  count,
+  didIt,
+  linkOf,
+  nameOf,
+  NOT_NOW,
+  says,
+  seen,
+  shortOf,
+  testOf,
+  two,
+  whyGone,
+  cap,
+} from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "pause";
@@ -40,6 +58,7 @@ let save: Save = { done: {}, seen: false },
   test = -1,
   a = 0,
   b = 0,
+  /** Whom one has chosen. From hand to hand: the first and the second, as in World. */
   pick = 0,
   bench = 0,
   tip = -1,
@@ -71,6 +90,8 @@ let v: View = layout({ x: 0, y: 60, w: 300, h: 300 }, 2);
 let high = 0;
 /** Where everybody is going to stand: above the card, once there is one. */
 let to = v;
+/** In how many rows they stand. It stays so in a case, whatever the box says. */
+let rows = 0;
 const size = (slide = false) => {
   const css = getComputedStyle(document.documentElement),
     px = (n: string) => parseFloat(css.getPropertyValue(n)) || 0;
@@ -94,13 +115,16 @@ const size = (slide = false) => {
   to = layout(
     { x: flat ? 0 : (view.w - wide) / 2, y: top, w: wide, h: view.h - top - low - px("--sab") },
     c.who.length,
+    mode === "play" || mode === "pause" ? rows : 0,
   );
+  if (mode === "play") rows = to.rows;
   if (!slide || to.spots.length !== v.spots.length) v = to;
 };
 const glide = (a: View, b: View, u: number): View => {
   const m = (x: number, y: number) => x + (y - x) * u;
   return {
     area: b.area,
+    rows: b.rows,
     k: m(a.k, b.k),
     spots: b.spots.map(([x, y], i) => [m(a.spots[i][0], x), m(a.spots[i][1], y)]),
     stump: { x: m(a.stump.x, b.stump.x), y: m(a.stump.y, b.stump.y), k: m(a.stump.k, b.stump.k) },
@@ -133,7 +157,27 @@ const outIcon = (t: number, out: string) => {
     .map((x) => icon(`${q.trait ?? "word"} ${x}`, (e) => sign(e, q.trait ?? "word", x)))
     .join("");
 };
-const isGroup = (t: number) => t >= 0 && (c.tests[t].k === "walk" || c.tests[t].k === "saw");
+/** What one knows about the two, on cards behind the tests. They cost nothing. */
+const links = () => c.hand?.links ?? [];
+const linkAt = (t: number) => links()[t - c.tests.length];
+const linkIcon = (l: R.Link) =>
+  icon(`link ${l.trait} ${l.same}`, (e) => {
+    e.save();
+    e.translate(-6, 0);
+    e.scale(0.8, 0.8);
+    sign(
+      e,
+      l.trait,
+      { home: "hill", shoes: "small", hat: "hat", hair: "red", voice: "high", size: "tall" }[l.trait as string]!,
+    );
+    e.restore();
+    equal(e, l.same);
+  });
+const tends = () => {
+  const i = c.tends ? c.who.indexOf(c.tends) : -1;
+  return (m: number) => i >= 0 && ((R.folk(m) >> i) & 1) === 1;
+};
+const isGroup = (t: number) => t >= 0 && t < c.tests.length && (c.tests[t].k === "walk" || c.tests[t].k === "saw");
 const left = () => c.tries - s.log.length;
 const busy = () => !!film || !!after;
 let said = "";
@@ -141,19 +185,34 @@ const say = (html: string, list = false) => {
   if (said === html) return;
   $("say").innerHTML = said = html;
   $("say").classList.toggle("list", list);
+  $("say").classList.toggle("long", list && !!c.hand);
 };
+const known = () => {
+  const l = links();
+  return l.length ? `<em>${l.length > 1 ? `${l.map((x) => linkOf(x)[0]).join(", ")}.` : linkOf(l[0])[1]}</em>` : "";
+};
+const liars = () =>
+  c.lies === "one"
+    ? "Exactly one of them lies."
+    : c.lies === "first"
+      ? `Whoever ${c.hand!.verbs[0]} lies, all the others don't.`
+      : c.hand
+        ? "Both of the two lie, all the others don't."
+        : "Whoever did it lies, the others don't.";
 /** What stands in the box when nothing is chosen: the case, or what everybody says. */
 const plain = () => {
   if (c.says) {
     const l = c.who
       .map((_, i) => (c.says![i] ? `<i><b>${nameOf(c, i)}:</b> ${says(c, i, c.says![i]!)}</i>` : ""))
       .join("");
+    say(`${l}<em>${liars()}</em>`, true);
+  } else if (c.tries && !left())
     say(
-      `${l}<em>${c.lies === "one" ? "Exactly one of them lies." : "Whoever did it lies, the others don't."}</em>`,
-      true,
+      c.hand
+        ? `<span>No tries left. Tap who ${c.hand.verbs[0]}, and then who ${c.hand.verbs[1]}.</span>${known()}`
+        : `<span>No tries left. Tap whoever it was.</span>`,
     );
-  } else if (c.tries && !left()) say(`<span>No tries left. Tap whoever it was.</span>`);
-  else say(`<span>${c.before}</span>`);
+  else say(`<span>${c.before}</span>${known()}`);
 };
 const strip = () => {
   $("tests").innerHTML = c.tests
@@ -161,36 +220,47 @@ const strip = () => {
       const no = R.wont(c, s, t),
         l = s.log.filter((x) => x.t === t).pop(),
         [name] = testOf(c, t);
-      return `<button data-t="${t}" aria-label="${name}${l ? `: ${shortOf(c, t, l.out)}` : ""}" class="${t === test ? "on" : ""} ${l ? "done" : no && no !== "tries" ? "gone" : no ? "off" : ""}${tip === t ? " tip" : ""}">${l ? outIcon(t, l.out) : toolIcon(t)}<span>${name}${l ? `<b>${shortOf(c, t, l.out)}</b>` : ""}</span></button>`;
+      return `<button data-t="${t}" aria-label="${name}${l ? `: ${shortOf(c, t, l.out)}` : ""}" class="${t === test ? "on" : ""} ${l ? "done" : no && no !== "tries" ? "gone" : no ? "off" : ""}${tip === t ? " tip" : ""}">${l ? outIcon(t, l.out) : toolIcon(t)}${c.hand && c.tests[t].k !== "word" ? `<u class="n${c.tests[t].on ?? 2}">${c.tests[t].on ?? 2}</u>` : ""}<span>${name}${l ? `<b>${shortOf(c, t, l.out)}</b>` : ""}</span></button>`;
     })
     .join("");
-  $("tests").dataset.n = `${c.tests.length}`;
-  show("tests", c.tests.length > 0);
+  links().forEach((l, i) => {
+    const t = c.tests.length + i;
+    $("tests").insertAdjacentHTML(
+      "beforeend",
+      `<button data-t="${t}" class="link${t === test ? " on" : ""}">${linkIcon(l)}<span>${linkOf(l)[0]}</span></button>`,
+    );
+  });
+  $("tests").dataset.n = `${c.tests.length + links().length}`;
+  show("tests", c.tests.length + links().length > 0);
   $("tries").innerHTML = `<i>Tries</i><b>${left()}</b>`;
   $("tries").className = left() ? "" : "no";
   const n = R.bits(pick).length,
-    need = c.pair ? 2 : 1,
+    need = c.pair || c.hand ? 2 : 1,
     main = $("do") as HTMLButtonElement,
     sit = $("sit") as HTMLButtonElement,
     one = n === 1 ? R.bits(pick)[0] : -1;
   sit.disabled = busy() || !n;
-  sit.textContent = n && !(pick & ~bench) ? "Stand up" : "Sit down";
+  sit.textContent = n && !(R.folk(pick) & ~bench) ? "Stand up" : "Sit down";
   main.classList.toggle("blame", test < 0);
   if (test >= 0) {
     const q = c.tests[test];
-    main.disabled = busy() || !!R.wont(c, s, test) || (q.k === "walk" && !a) || (q.k === "saw" && (!a || !b));
+    main.disabled = !q || busy() || !!R.wont(c, s, test) || (q.k === "walk" && !a) || (q.k === "saw" && (!a || !b));
     main.textContent = "Try it";
   } else {
     main.disabled = busy() || n !== need;
-    main.textContent = c.pair
-      ? "It was these two!"
-      : one >= 0
-        ? c.who[one] === "you"
-          ? "It was me!"
-          : c.say
-            ? c.say.replace("NAME", nameOf(c, one))
-            : `It was ${nameOf(c, one)}!`
-        : "Who was it?";
+    main.textContent = c.hand
+      ? n === 2
+        ? `${two(c, pick).join(", then ")}!`
+        : `Who ${c.hand.verbs[R.part(pick, 1) ? 1 : 0]}?`
+      : c.pair
+        ? "It was these two!"
+        : one >= 0
+          ? c.who[one] === "you"
+            ? "It was me!"
+            : c.say
+              ? c.say.replace("NAME", nameOf(c, one))
+              : `It was ${nameOf(c, one)}!`
+          : "Who was it?";
   }
   /* a longer text pushes the people up a little */
   const tall = $("panel").offsetHeight;
@@ -220,6 +290,7 @@ const begin = () => {
   only("hud", "panel");
   $("say").style.minHeight = "";
   high = 1e9;
+  rows = 0;
   plain();
   strip();
   /* the box keeps this height, so that nothing jumps */
@@ -236,7 +307,7 @@ const start = (id: string) => {
   $("name").textContent = c.name;
   begin();
   /* where people talk, the box is full of that: what happened comes first, on a card */
-  if (c.says) intro();
+  if (c.says || c === cases[OLD]) intro();
   between.played(`${list.label(id)}, ${c.name}`);
 };
 const card = (html: string, low = false) => {
@@ -249,7 +320,10 @@ const card = (html: string, low = false) => {
 };
 const intro = () => {
   mode = "pause";
-  card(`<h2>${c.name}</h2><p>${c.before}</p><button class="go" id="on">I'm listening</button>`, true);
+  card(
+    `<h2>${c.name}</h2><p>${c.before}</p>${c.says ? "" : `<p class="n">First tap who took it, then who hid it. The 1 or 2 on a test says whom it is about, and the blue card what the two have in common.</p>`}<button class="go" id="on">${c.says ? "I'm listening" : "All right"}</button>`,
+    true,
+  );
   $("on").onclick = resume;
 };
 const chooseTest = (t: number) => {
@@ -263,6 +337,13 @@ const chooseTest = (t: number) => {
     return;
   }
   test = t;
+  const link = linkAt(t);
+  if (link) {
+    say(`<b>${linkOf(link)[0]}</b><span>${linkOf(link)[1]}</span><em>This is sure, and looking costs no try.</em>`);
+    strip();
+    return;
+  }
+  const also = !R.wont(c, s, t) ? [alsoOf(c, t), aboutWhom(c, t)].filter(Boolean).join(" ") : "";
   const [name, what] = testOf(c, t),
     no = R.wont(c, s, t),
     l = s.log.filter((x) => x.t === t),
@@ -279,7 +360,7 @@ const chooseTest = (t: number) => {
     say(`<b>${name}</b><span>${told}</span>${no ? "" : `<em>${what}</em>`}`);
   } else
     say(
-      `<b>${name}</b><span>${l.length ? seen(c, t, l[0].out) : gone ? `${NOT_NOW[no]}${whyGone(c, s, t)}` : what}</span>${!l.length && !gone && alsoOf(c, t) ? `<em>${alsoOf(c, t)}</em>` : ""}`,
+      `<b>${name}</b><span>${l.length ? seen(c, t, l[0].out) : gone ? `${NOT_NOW[no]}${whyGone(c, s, t)}` : what}</span>${!l.length && !gone && (also || alsoOf(c, t)) ? `<em>${also || alsoOf(c, t)}</em>` : ""}`,
     );
   strip();
 };
@@ -297,11 +378,20 @@ const choosePerson = (i: number) => {
     return;
   }
   test = -1;
-  if (c.pair) {
+  if (c.hand) {
+    const x = R.part(pick, 1),
+      y = R.part(pick, 2),
+      set = (p: number, q: number) => (pick = p | (q ? R.handed(0, R.bits(q)[0]) & ~1 : 0));
+    if (x === m) set(0, y);
+    else if (y === m) set(x, 0);
+    else if (!x) set(m, y);
+    else if (!y) set(x, m);
+    else set(m, 0);
+  } else if (c.pair) {
     pick ^= m;
     if (R.bits(pick).length > 2) pick = m;
   } else pick = pick === m ? 0 : m;
-  if (pick) {
+  if (c.hand ? R.folk(pick) & m : pick) {
     const q = c.says?.[i];
     say(
       `<b>${c.who[i] === "you" ? "You" : nameOf(c, i)}, ${VILLAGE[c.who[i]].job}</b><span>${about(c, i)}</span>${q ? `<em>“${says(c, i, q)}”</em>` : ""}`,
@@ -314,9 +404,9 @@ const NOISE = (t: number): Sound => {
   return ["hands", "smell", "voice", "walk", "saw"].includes(k) ? (k as Sound) : "other";
 };
 const tryIt = () => {
-  if (mode !== "play" || busy() || test < 0 || R.wont(c, s, test)) return;
+  if (mode !== "play" || busy() || !c.tests[test] || R.wont(c, s, test)) return;
   const t = test,
-    n = R.tryIt(c, s, t, a, b, turn, sol, c.tends ? 1 << c.who.indexOf(c.tends) : 0),
+    n = R.tryIt(c, s, t, a, b, turn, sol, tends()),
     l = n.log[n.log.length - 1];
   film = { t, a, b, out: l.out, u: 0 };
   say(`<b>${testOf(c, t)[0]}</b><span>…</span>`);
@@ -326,7 +416,7 @@ const tryIt = () => {
     const rain = left() && c.tests.some((q, i) => q.until === s.log.length && !s.log.some((x) => x.t === i)),
       late = c.tests.find((q, i) => q.until === s.log.length && !s.log.some((x) => x.t === i));
     say(
-      `<b>${testOf(c, t)[0]}</b><span>${seen(c, t, l.out)}</span><em>${rain ? (late!.until === 1 ? "And now it rains. The prints are gone." : "And the child goes to bed.") : left() ? `${count(left())} left.` : "That was the last try. Who was it?"}</em>`,
+      `<b>${testOf(c, t)[0]}</b><span>${seen(c, t, l.out)}</span><em>${rain ? (late!.until === 1 ? "And now it rains. The prints are gone." : "And the child goes to bed.") : left() ? `${count(left())} left.` : c.hand ? "That was the last try. Who were the two?" : "That was the last try. Who was it?"}</em>`,
     );
     play("seen");
     strip();
@@ -335,8 +425,8 @@ const tryIt = () => {
   play(NOISE(t));
 };
 const blame = () => {
-  if (mode !== "play" || busy() || R.bits(pick).length !== (c.pair ? 2 : 1)) return;
-  const r = R.verdict(c, s, pick, turn, sol.all, c.tends ? 1 << c.who.indexOf(c.tends) : 0),
+  if (mode !== "play" || busy() || R.bits(pick).length !== (c.pair || c.hand ? 2 : 1)) return;
+  const r = R.verdict(c, s, pick, turn, sol.all, tends()),
     open = R.guilty(sol.all, s.open);
   blamed = pick;
   right = r.right;
@@ -344,7 +434,7 @@ const blame = () => {
   pick = 0;
   test = tip = -1;
   strip();
-  say(`<b>${both(c, blamed)}?</b><span>…</span>`);
+  say(`<b>${c.hand ? two(c, blamed).join(", then ") : both(c, blamed)}?</b><span>…</span>`);
   play("drum");
   after = () => {
     did = r.did;
@@ -353,8 +443,9 @@ const blame = () => {
   };
   wait = still ? 0 : 0.8;
 };
-const itWas = (m: number) => (c.say && !c.pair ? c.say.replace("NAME", both(c, m)) : `It was ${named(m)}!`);
-const named = (m: number) => (c.who[R.bits(m)[0]] === "you" ? "you" : both(c, m));
+const itWas = (m: number) =>
+  c.hand ? `${didIt(c, m, true)}!` : c.say && !c.pair ? c.say.replace("NAME", both(c, m)) : `It was ${named(m)}!`;
+const named = (m: number) => (c.hand ? two(c, m).join(" → ") : c.who[R.bits(m)[0]] === "you" ? "you" : both(c, m));
 const lost = (was: boolean, open: number[]) => {
   wrong++;
   play("lost");
@@ -398,7 +489,7 @@ const won = () => {
     next = cases.slice(i + 1).find((x) => !save.done[x.id]) ?? cases[i + 1];
   after = () => {
     card(
-      `<div class="st big">${starRow(stars)}</div><h2>${c.who[R.bits(did)[0]] === "you" ? "It was you!" : c.pair ? "It was them!" : itWas(did)}</h2><p>${told()}</p>${stars < 3 ? `<p class="n">${wrong ? `${wrong === 1 ? "One wrong verdict" : `${wrong} wrong verdicts`}${helped ? " and a hint" : ""}` : "A hint"} on the way. At the first go it is three stars.</p>` : ""}${next ? "" : `<p>${cases.every((x) => save.done[x.id]) ? "That was the last case. The village has a judge, and the judge has a village." : "That was the last case. Some others are still waiting."}</p>`}<button class="go" id="nx">${next ? "Next case" : "All cases"}</button><div class="two"><button id="ag">Again</button>${next ? `<button id="lv">All cases</button>` : ""}</div>`,
+      `<div class="st big">${starRow(stars)}</div><h2>${c.who[R.bits(did)[0]] === "you" ? "It was you!" : c.pair || c.hand ? "It was them!" : itWas(did)}</h2><p>${told()}</p>${stars < 3 ? `<p class="n">${wrong ? `${wrong === 1 ? "One wrong verdict" : `${wrong} wrong verdicts`}${helped ? " and a hint" : ""}` : "A hint"} on the way. At the first go it is three stars.</p>` : ""}${next ? "" : `<p>${cases.every((x) => save.done[x.id]) ? "That was the last case. The village has a judge, and the judge has a village." : "That was the last case. Some others are still waiting."}</p>`}<button class="go" id="nx">${next ? "Next case" : "All cases"}</button><div class="two"><button id="ag">Again</button>${next ? `<button id="lv">All cases</button>` : ""}</div>`,
       true,
     );
     $("nx").onclick = () => (next ? start(next.id) : menu());
@@ -409,6 +500,10 @@ const won = () => {
   wait = still ? 0 : 1.7;
 };
 const told = () => {
+  if (c.hand) {
+    const [x, y] = two(c, did);
+    return c.after.replace("NAME", cap(x)).replace("OTHER", y);
+  }
   const n = c.who[R.bits(did)[0]] === "you" ? "You" : both(c, did),
     t = c.after.replace("NAME", n);
   return n === "You" ? t.replace("You was", "You were") : t;
@@ -420,7 +515,9 @@ const hint = () => {
     play("hint");
     quiet();
     plain();
-    say(`<span>You know enough! It can only be one ${c.pair ? "pair" : "of them"}: look at everybody again.</span>`);
+    say(
+      `<span>You know enough! It can only be one ${c.pair || c.hand ? "pair" : "of them"}: look at everybody again.</span>`,
+    );
     strip();
     return;
   }
@@ -458,13 +555,16 @@ const hint = () => {
 const bend = () => {
   if (mode !== "play" || busy() || !pick) return;
   play("bench");
-  bench = pick & ~bench ? bench | pick : bench & ~pick;
+  const m = R.folk(pick);
+  bench = m & ~bench ? bench | m : bench & ~m;
   pick = 0;
   plain();
   strip();
 };
 
 /* ---------- the list ---------- */
+/** So many cases there were at first. */
+const OLD = 21;
 const list = levelList(
   chaptersOf(chapters.map((x) => ({ ...x, levels: x.cases }))),
   Object.fromEntries(cases.map((x) => [x.id, x])),
@@ -481,6 +581,9 @@ const menu = () => {
   mode = "menu";
   only("menu");
   list.paint(from);
+  /* who had solved all there were sees that there is more */
+  if (cases.slice(0, OLD).every((x) => save.done[x.id]) && !cases.slice(OLD).some((x) => save.done[x.id]))
+    $("total").insertAdjacentHTML("afterbegin", `${cases.length - OLD} new cases are waiting!<br>`);
   tellUpdated(save, $("chapters"));
 };
 const rules = () => {
@@ -490,8 +593,13 @@ const rules = () => {
     "“Sit down” sends somebody to the bench. That is only a note for yourself.",
   ];
   if (c.pair) l.push("Two people did it together.");
+  if (c.hand)
+    l.push(
+      `Two people: one ${c.hand.verbs[0]}, the other ${c.hand.verbs[1]}. Tap them in this order. The 1 or 2 on a test says whom it is about.`,
+    );
   if (c.lies === "one") l.push("Exactly one of them lies. That needn't be the one who did it.");
-  if (c.lies === "did") l.push("Whoever did it lies. All the others tell the truth.");
+  if (c.lies === "did" && !c.hand) l.push("Whoever did it lies. All the others tell the truth.");
+  if (c.hand && c.lies && c.lies !== "one") l.push(liars());
   return l.map((t) => `<li>${t}</li>`).join("");
 };
 const pause = () => {
@@ -615,9 +723,9 @@ addEventListener("keydown", (e) => {
   if (mode !== "play" || busy()) return;
   const n = +e.key;
   if (n >= 1 && n <= c.who.length) choosePerson(n - 1);
-  else if (e.key.startsWith("Arrow") && c.tests.length) {
+  else if (e.key.startsWith("Arrow") && c.tests.length + links().length) {
     const up = e.key === "ArrowRight" || e.key === "ArrowDown",
-      l = c.tests.length;
+      l = c.tests.length + links().length;
     chooseTest(test < 0 ? (up ? 0 : l - 1) : (test + (up ? 1 : l - 1)) % l);
   } else if (e.key === "s") bend();
   else if (e.key === "h") hint();
@@ -625,15 +733,19 @@ addEventListener("keydown", (e) => {
   e.preventDefault();
 });
 addEventListener("resize", () => {
+  rows = 0;
   if (mode !== "menu") size();
 });
 
 /* ---------- a picture ---------- */
 const mood = (i: number): Mood => {
-  if (mode === "over" && !did && (blamed >> i) & 1) return "worried";
+  if (mode === "over" && !did && (R.folk(blamed) >> i) & 1) return "worried";
   if (!did) return film ? "worried" : "calm";
-  if ((did >> i) & 1) return mode === "ad" ? "glad" : "caught";
-  return right || !((blamed >> i) & 1) ? "glad" : "worried";
+  const it = (R.folk(did) >> i) & 1;
+  /* about whose something is: whoever gets it back is glad, and the other one who wanted it isn't */
+  if (c.say && mode !== "ad") return it ? "glad" : c.who.length === 2 || (blamed >> i) & 1 ? "worried" : "calm";
+  if (it) return mode === "ad" ? "glad" : "caught";
+  return right || !((R.folk(blamed) >> i) & 1) ? "glad" : "worried";
 };
 const tick = (dt: number) => {
   time += dt;

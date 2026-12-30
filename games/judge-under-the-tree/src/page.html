@@ -5,7 +5,7 @@
     <title>The judge under the old tree</title>
     <meta
       name="description"
-      content="The judge under the old tree really plays like the ads in which you decide who is guilty: somebody took the bell, everybody looks innocent, and you may try only two things. Choose the clever test, look closely, and prove it. A guess is always wrong. 21 cases, no clock, nothing to buy. It opens with a parody ad that judges by faces."
+      content="The judge under the old tree really plays like the ads in which you decide who is guilty: somebody took the bell, everybody looks innocent, and you may try only two things. Choose the clever test, look closely, and prove it. A guess is always wrong. 36 cases, no clock, nothing to buy. It opens with a parody ad that judges by faces."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -181,6 +181,35 @@
       #tests img + img {
         margin-left: -12px;
       }
+      #tests button {
+        position: relative;
+      }
+      #tests u {
+        position: absolute;
+        left: 22px;
+        bottom: 2px;
+        width: 17px;
+        height: 17px;
+        border: 2px solid var(--ink);
+        border-radius: 50%;
+        background: #ffd23f;
+        font-size: 13px;
+        line-height: 17px;
+        text-align: center;
+        text-decoration: none;
+      }
+      #tests .n2 {
+        background: #9fd8f5;
+      }
+      #tests u + span {
+        padding-left: 4px;
+      }
+      #tests button.link {
+        background: #d9ecfb;
+      }
+      #tests button.link.on {
+        background: #9fd8f5;
+      }
       #tests span {
         flex: 1;
       }
@@ -262,6 +291,20 @@
       .flat #say {
         min-height: 72px;
       }
+      .flat #say.long {
+        font-size: 12px;
+        line-height: 1.1;
+        padding: 2px 7px;
+        gap: 0 7px;
+      }
+      .flat #tests u {
+        left: 13px;
+        bottom: 1px;
+        width: 14px;
+        height: 14px;
+        font-size: 11px;
+        line-height: 14px;
+      }
       .flat #hud b {
         font-size: 14px;
       }
@@ -274,6 +317,20 @@
         left: var(--left);
         max-width: none;
         margin: 0;
+      }
+      @media (max-width: 340px) {
+        #tests button {
+          gap: 2px;
+          padding-right: 2px;
+          font-size: 13px;
+        }
+        #tests img {
+          width: 28px;
+          height: 28px;
+        }
+        #tests u {
+          left: 18px;
+        }
       }
       @media (min-height: 760px) and (orientation: portrait) {
         #say {
@@ -314,6 +371,9 @@
       #card.low {
         top: auto;
         bottom: calc(12px + var(--sab));
+      }
+      #card h2 {
+        text-wrap: balance;
       }
       #card .n {
         font-size: 15px;
@@ -370,6 +430,9 @@
       }
       .flat #card p {
         margin: 5px 0 8px;
+      }
+      .flat #card.low p {
+        margin: 3px 0 5px;
       }
       .flat #card .go {
         min-height: 46px;

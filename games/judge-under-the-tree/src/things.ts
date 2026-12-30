@@ -327,3 +327,14 @@ export const sign = (g: G, trait: string, v: string) => {
       done(g, C.ink, 0);
   }
 };
+/** The same, or not: beside a sign. */
+export const equal = (g: G, same: boolean) => {
+  for (const [w, c] of [
+    [7.5, C.ink],
+    [3.6, same ? "#7fe07a" : "#ffb09a"],
+  ] as [number, string][]) {
+    line(g, [7, 5, 17, 5], c, w);
+    line(g, [7, 12, 17, 12], c, w);
+    if (!same) line(g, [8, 16, 16, 1], c, w);
+  }
+};

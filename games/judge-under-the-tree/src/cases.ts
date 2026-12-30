@@ -1,5 +1,5 @@
 // The cases, in order. Who did it is not written anywhere: see tryIt() in rules.ts.
-import type { Case, Say, Test } from "./rules.ts";
+import type { Case, Link, Say, Test } from "./rules.ts";
 import type { Id, Trait } from "./village.ts";
 
 /** What lies on the stump. */
@@ -9,7 +9,7 @@ export interface Told extends Case {
   prop: Prop;
   /** What happened, in two sentences. */
   before: string;
-  /** What came of it. NAME: who it was. */
+  /** What came of it. NAME: who it was. OTHER: the second one, if it went from hand to hand. */
   after: string;
   /** What the button says, NAME: whom one has chosen. */
   say?: string;
@@ -27,7 +27,14 @@ const T = (...l: (Trait | [Trait, number])[]): Test[] =>
   was = (...who: Id[]): Say => ({ who }),
   not = (...who: Id[]): Say => ({ who, not: true }),
   like = (t: Trait, v: string): Say => ({ like: [t, v] }),
-  un = (t: Trait, v: string): Say => ({ like: [t, v], not: true });
+  un = (t: Trait, v: string): Say => ({ like: [t, v], not: true }),
+  /** From hand to hand: tests of the first one, and of the second. */
+  by = (on: 1 | 2, ...l: Trait[]): Test[] => l.map((trait) => ({ k: "trait", trait, on })),
+  took = (q: Say): Say => ({ ...q, on: 1 }),
+  hid = (q: Say): Say => ({ ...q, on: 2 }),
+  same = (...l: Trait[]): Link[] => l.map((trait) => ({ trait, same: true })),
+  other = (...l: Trait[]): Link[] => l.map((trait) => ({ trait, same: false })),
+  hand = (links: Link[], second = "hid it"): Case["hand"] => ({ links, verbs: ["took it", second] });
 
 const first: Told[] = [
   {
@@ -307,6 +314,219 @@ const feast: Told[] = [
     after: "NAME was tired from the feast. The robe has pockets for the feet now.",
   },
 ];
+const hands: Told[] = [
+  {
+    id: "hand",
+    name: "From hand to hand",
+    prop: "bell",
+    who: ["greta", "mira", "otto", "lena"],
+    hand: hand(same("home")),
+    tests: [...by(1, "hat", "voice"), ...by(2, "smell")],
+    tries: 2,
+    before: "One took the bell and gave it to a neighbour, who hid it in the barn. Find them both!",
+    after: "NAME took the bell, and OTHER hid it under the hay. The cow found it.",
+  },
+  {
+    id: "onehat",
+    name: "Only one hat",
+    prop: "spoon",
+    who: ["fina", "bruno", "mira", "lena"],
+    hand: hand(other("hat")),
+    tests: [...by(1, "hair", "shoes"), ...by(2, "hat", "hands")],
+    tries: 2,
+    before: "One took the big spoon, and another hid it. The owl counted: two people, and only one hat.",
+    after: "NAME took the spoon, and OTHER planted it. No spoon tree has come up yet.",
+  },
+  {
+    id: "alike",
+    name: "Two of a colour",
+    prop: "drum",
+    who: ["tilda", "zeno", "pip", "bruno", "lena", "mira"],
+    hand: hand(same("hair")),
+    tests: [...by(1, "shoes", "hair"), ...by(2, "size", "hat")],
+    tries: 2,
+    before: "One took the drum, and another hid it. The two have hair of the same colour.",
+    after: "NAME took the drum, and OTHER sat on it until everybody was awake.",
+  },
+  {
+    id: "lemon",
+    name: "A good neighbour",
+    prop: "jug",
+    who: ["otto", "lena", "zeno", "fina", "greta", "tilda"],
+    hand: hand(same("home")),
+    tests: [...by(1, "smell", "hat"), ...by(2, "hat", "hands")],
+    tries: 2,
+    before: "One took the lemonade over to a neighbour, who hid it in the barn. Six people, and two tries.",
+    after: "NAME took the jug, and OTHER hid it. The cow drank it, but that is another case.",
+  },
+  {
+    id: "purse",
+    name: "Water comes last",
+    prop: "coins",
+    who: ["zeno", "bruno", "greta", "otto", "lena", "hugo"],
+    hand: hand(other("shoes")),
+    tests: [...by(1, "hair", "home"), ...by(2, "hands", "hair", "smell")],
+    tries: 3,
+    before: "One took the village money, and another hid it. Water washes a lot away, as you know.",
+    after: "NAME took the money, and OTHER dug it in. They wanted to know if it grows.",
+  },
+];
+const trace: Told[] = [
+  {
+    id: "nobody",
+    name: "Nobody saw it",
+    prop: "pie",
+    who: ["mira", "otto", "greta", "zeno", "lena", "pip"],
+    hand: hand(same("shoes", "hat")),
+    tests: by(2, "size", "hair", "smell", "hands"),
+    tries: 2,
+    before: "Nobody saw who took the pie. All that you can find comes from the one who hid it.",
+    after: "NAME took the pie, and OTHER hid it so well that only the plums are left.",
+  },
+  {
+    id: "eater",
+    name: "Who ate it?",
+    prop: "cake",
+    who: ["mira", "fina", "hugo", "bruno", "lena", "otto"],
+    hand: hand(same("hair"), "ate it"),
+    tests: [saw, ...by(1, "home", "size"), ...by(2, "shoes")],
+    tries: 2,
+    before: "One took the cake, but another ate it, all of it. Only who ate it is heavier on the see-saw.",
+    after: "NAME took the cake, and OTHER ate it, to keep it safe.",
+  },
+  {
+    id: "hem",
+    name: "The coat again",
+    prop: "flag",
+    who: ["greta", "bruno", "otto", "hugo", "lena"],
+    hand: hand(same("shoes")),
+    hidden: { who: "hugo", trait: "shoes", may: ["big", "small"] },
+    tests: [...by(1, "hair", "home"), ...by(2, "hands", "hat")],
+    tries: 3,
+    before: "One took the flag, another hid it. And Hugo wears the long coat again: which shoes are under it?",
+    after: "NAME took the flag, and OTHER made a tent of it. There is room for two.",
+  },
+  {
+    id: "gander",
+    name: "The goose goes round",
+    prop: "goose",
+    who: ["pip", "lena", "bruno", "greta", "hugo", "fina"],
+    hand: hand(same("size"), "has it"),
+    tests: [walk, ...by(1, "size", "smell", "home")],
+    tries: 3,
+    before: "One took the goose, and another has it under the clothes now. It honks only where it is now.",
+    after: "NAME took the goose, and OTHER got it as a present. The goose wasn't asked.",
+    call: { walk: ["The house", "Tap everybody who has to go behind the house. Then rattle the corn and listen."] },
+  },
+  {
+    id: "crumbs",
+    name: "Eight, and one see-saw",
+    prop: "cake",
+    who: ["lena", "zeno", "mira", "fina", "greta", "otto", "tilda", "bruno"],
+    hand: hand(same("voice", "hair"), "ate it"),
+    tests: [saw],
+    tries: 2,
+    before: "One took the cake, another ate it. Eight people, two of them to find, and only the see-saw.",
+    after: "NAME took the cake, and OTHER ate it. They sing together, too.",
+  },
+];
+const know: Told[] = [
+  {
+    id: "thief",
+    name: "Only listen again",
+    prop: "pot",
+    who: ["pip", "hugo", "mira", "lena", "otto"],
+    hand: hand(same("hat")),
+    lies: "first",
+    says: [
+      took(was("otto", "mira")),
+      hid(un("hands", "soot")),
+      hid(un("shoes", "big")),
+      took(like("hair", "dark")),
+      took(like("shoes", "small")),
+    ],
+    tests: [],
+    tries: 0,
+    before: "Whoever took the soup lies. All the others tell the truth, even the one who hid it.",
+    after: "NAME took the soup, and OTHER hid it in a hat. It wasn't a good hat for that.",
+  },
+  {
+    id: "twolie",
+    name: "Two who lie",
+    prop: "drum",
+    who: ["mira", "bruno", "tilda", "pip", "hugo", "zeno"],
+    hand: hand(other("size")),
+    lies: "did",
+    says: [
+      took(like("size", "tall")),
+      took(not("bruno")),
+      hid(like("hands", "clean")),
+      hid(un("home", "wood")),
+      took(like("shoes", "small")),
+      hid(was("pip")),
+    ],
+    tests: [...by(1, "hat", "voice"), ...by(2, "hair", "size")],
+    tries: 1,
+    before: "One took the drum, another hid it, and both of them lie. The other four tell the truth.",
+    after: "NAME took the drum, and OTHER filled it with apples. It sounds better now.",
+  },
+  {
+    id: "full",
+    name: "A lie and a full belly",
+    prop: "cake",
+    who: ["greta", "mira", "pip", "bruno", "fina", "hugo"],
+    hand: hand(other("voice"), "ate it"),
+    lies: "first",
+    says: [
+      took(like("hat", "no hat")),
+      took(was("hugo")),
+      hid(un("hair", "dark")),
+      hid(like("size", "short")),
+      took(not("greta")),
+      took(was("mira", "pip")),
+    ],
+    tests: [saw, ...by(1, "home"), ...by(2, "hair")],
+    tries: 1,
+    before: "Whoever took the cake lies. Whoever ate it is too full for that, and tells the truth like all the others.",
+    after: "NAME took the cake, and OTHER ate it. Then they both had to lie down.",
+  },
+  {
+    id: "ear",
+    name: "Whom do you ask about?",
+    prop: "jug",
+    who: ["fina", "bruno", "greta", "pip", "lena"],
+    hand: hand(same("shoes")),
+    lies: "one",
+    says: [took(like("size", "short")), hid(not("bruno")), hid(was("pip", "fina")), took(like("hat", "hat")), null],
+    tests: [...by(1, "smell"), ...by(2, "home"), word(0), word(2), word(3)],
+    tries: 2,
+    before: "One took the jug, another hid it, and exactly one of all five lies. That may be anybody.",
+    after: "NAME took the jug, and OTHER hid it. The frogs would like it back.",
+  },
+  {
+    id: "pillow",
+    name: "Under your pillow",
+    prop: "bell",
+    who: ["tilda", "pip", "hugo", "you", "mira", "zeno", "bruno"],
+    hand: hand(same("hat")),
+    lies: "did",
+    says: [
+      took(like("hat", "no hat")),
+      took(not("pip")),
+      took(like("shoes", "small")),
+      null,
+      hid(like("size", "tall")),
+      took(like("hands", "soot")),
+      hid(un("shoes", "big")),
+    ],
+    tests: [...by(1, "shoes", "hair"), ...by(2, "smell", "home")],
+    tries: 2,
+    before:
+      "One took the bell, another hid it, under YOUR pillow! Both of them lie, but for you: you say nothing, and remember nothing.",
+    tends: "you",
+    after: "NAME took the bell, and OTHER hid it. Under a pillow it rings only in dreams.",
+  },
+];
 export const chapters: { title: string; blurb: string; cases: Told[] }[] = [
   { title: "One good question", blurb: "Look at the people first. Which test can tell them apart?", cases: first },
   {
@@ -317,5 +537,12 @@ export const chapters: { title: string; blurb: string; cases: Told[] }[] = [
   { title: "Everybody up!", blurb: "Now you say who sits where, and who goes behind the house.", cases: up },
   { title: "Somebody lies", blurb: "They all say something. Listen first, then try.", cases: lies },
   { title: "The big feast", blurb: "Everything together. And then somebody points at you.", cases: feast },
+  {
+    title: "From hand to hand",
+    blurb: "One took it, another hid it. What you find out about the one also says something about the other.",
+    cases: hands,
+  },
+  { title: "Only half a trace", blurb: "Sometimes only one of the two has left anything behind.", cases: trace },
+  { title: "Two who know", blurb: "Everybody talks again, and now two of them know more than they say.", cases: know },
 ];
 export const cases = chapters.flatMap((c) => c.cases);

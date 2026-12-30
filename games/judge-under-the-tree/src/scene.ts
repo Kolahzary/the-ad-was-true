@@ -2,7 +2,7 @@
 import { C, box, curve, done, line, mix, oval, poly, spot, words, type G } from "./brush.ts";
 import type { Told } from "./cases.ts";
 import { TALL, heightOf, person, type Mood } from "./people.ts";
-import { bits, traitOf } from "./rules.ts";
+import { bits, folk, part, traitOf } from "./rules.ts";
 import { prop, sign, tool, type Tool } from "./things.ts";
 import type { Trait, Traits } from "./village.ts";
 import { TRAITS, VILLAGE } from "./village.ts";
@@ -15,6 +15,8 @@ export interface Box {
 }
 export interface View {
   area: Box;
+  /** In how many rows they stand. */
+  rows: number;
   k: number;
   /** The feet of everybody. */
   spots: [number, number][];
@@ -22,11 +24,11 @@ export interface View {
 }
 /** Room for a name under the feet. */
 const NAME = 17;
-export const layout = (area: Box, n: number): View => {
+export const layout = (area: Box, n: number, keep = 0): View => {
   const least = Math.min(130, Math.max(74, area.h * 0.27)),
     low = area.h - least;
   let best = { k: 0, rows: 1 };
-  for (const rows of [1, 2]) {
+  for (const rows of keep ? [keep] : [1, 2]) {
     if (rows > 1 && n < 4) break;
     const k = Math.min(area.w / Math.ceil(n / rows) / 46, (low / rows - NAME) / (TALL + 22), 2.1);
     if (k > best.k * 1.08) best = { k, rows };
@@ -47,6 +49,7 @@ export const layout = (area: Box, n: number): View => {
   }
   return {
     area,
+    rows,
     k,
     spots,
     stump: { x: area.x + area.w / 2, y: area.y + top * 0.56, k: Math.min(2, top / 62, area.w / 170) },
@@ -82,7 +85,7 @@ export interface Shown {
   mood: (i: number) => Mood;
   /** Bits of those who sit on the bench. */
   bench: number;
-  /** Bits of those one has chosen. */
+  /** Those one has chosen, as in World. */
   pick: number;
   /** The test one looks at, -1 if none. */
   test: number;
@@ -90,7 +93,7 @@ export interface Shown {
   a: number;
   b: number;
   film: Film | null;
-  /** Bits of those who did it, once it is known. */
+  /** Those who did it, as in World, once it is known. */
   did: number;
   /** No signs over the heads. */
   quiet?: boolean;
@@ -292,17 +295,23 @@ export const paint = (g: G, w: number, h: number, o: Shown, v: View) => {
   g.scale(k * 0.86, k * 0.86);
   prop(g, o.c.prop);
   g.restore();
-  const q = o.test >= 0 ? o.c.tests[o.test] : null;
+  const link = o.c.hand?.links[o.test - o.c.tests.length],
+    q = link ? { k: "trait" as const, trait: link.trait } : o.test >= 0 ? o.c.tests[o.test] : null,
+    chosen = folk(o.pick),
+    guilty = folk(o.did),
+    /* from hand to hand: who is the first and who the second */
+    number = (i: number) =>
+      o.c.hand && !q ? ([1, 2] as const).find((on) => (part(o.did || o.pick, on) >> i) & 1) : undefined;
   o.c.who.forEach((id, i) => {
     const [px, py] = v.spots[i],
       t = traitsOf(o.c, i),
       sits = ((o.bench >> i) & 1) === 1,
-      on = ((o.pick >> i) & 1) === 1,
+      on = ((chosen >> i) & 1) === 1,
       away = o.film && o.c.tests[o.film.t].k === "walk" && (o.film.a >> i) & 1,
       hidden = o.c.hidden?.who === id;
-    if (on || (o.did >> i) & 1) {
+    if (on || (guilty >> i) & 1) {
       oval(g, px, py + v.k, 25 * v.k, 8 * v.k);
-      done(g, o.did ? "#ffb0a0" : "#ffd23f", 2.4);
+      done(g, o.did && (o.quiet || !o.c.say) ? "#ffb0a0" : "#ffd23f", 2.4);
     }
     g.save();
     g.translate(px, py);
@@ -325,7 +334,7 @@ export const paint = (g: G, w: number, h: number, o: Shown, v: View) => {
         time: o.time,
         cover: hidden,
         belly:
-          !!((o.did >> i) & 1) &&
+          !!((part(o.did, o.c.hand ? 2 : undefined) >> i) & 1) &&
           ["cake", "goose"].includes(o.c.prop) &&
           o.c.tests.some((z) => z.k === "saw" || z.k === "walk"),
       });
@@ -335,11 +344,13 @@ export const paint = (g: G, w: number, h: number, o: Shown, v: View) => {
     const by = py - (heightOf(t) + (t.hat === "hat" ? 13 : 3)) * v.k - 17,
       bk = Math.min(1.15, Math.max(0.86, v.k * 0.72));
     if (o.film || away || o.quiet) return;
-    if (q?.k === "trait")
+    const nr = number(i);
+    if (nr) bubble(g, px, by, bk, nr === 1 ? "#ffd23f" : "#9fd8f5", () => words(g, `${nr}`, 0, 9, 25, C.ink, 0));
+    else if (q?.k === "trait")
       bubble(g, px, by, bk, "#fff", () =>
         sign(g, q.trait!, hidden && q.trait === o.c.hidden!.trait ? "?" : t[q.trait!]),
       );
-    else if (q?.k === "word" && q.of === i) bubble(g, px, by, bk, "#fff", () => sign(g, "word", "?"));
+    else if (q?.k === "word" && "of" in q && q.of === i) bubble(g, px, by, bk, "#fff", () => sign(g, "word", "?"));
     else if (q?.k === "walk" && (o.a >> i) & 1)
       bubble(g, px, by, bk, "#fff", () => (g.scale(0.8, 0.8), tool(g, "walk")));
     else if (q?.k === "saw") {

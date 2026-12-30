@@ -3,7 +3,7 @@ import { FACES } from "../../tools/faces.mjs";
 import { cases, chapters } from "./src/cases.ts";
 import * as R from "./src/rules.ts";
 import { TRAITS, VILLAGE } from "./src/village.ts";
-import { SHORT, about, alsoOf, clash, says, seen, shortOf, testOf, whyGone } from "./src/words.ts";
+import { SHORT, about, aboutWhom, alsoOf, clash, linkOf, says, seen, shortOf, testOf, whyGone } from "./src/words.ts";
 
 let bad = 0;
 const ok = (yes, ...what) => {
@@ -85,12 +85,16 @@ for (const c of cases) {
       const did = R.guilty(sol.all, s.open)[0];
       ends.add(did);
       ok(R.verdict(c, s, did).right && !clash(c, s, did), c.id, "the proved one isn't right", did);
-      for (let i = 0; i < n; i++) {
-        const o = c.pair ? 0 : 1 << i;
-        if (!o || o === did) continue;
+      const others = [];
+      for (let i = 0; i < n; i++)
+        if (c.hand) for (let j = 0; j < n; j++) i !== j && others.push(R.handed(i, j));
+        else if (!c.pair) others.push(1 << i);
+      for (const o of others) {
+        if (o === did) continue;
         const v = R.verdict(c, s, o);
         ok(!v.right && v.did === did, c.id, "somebody else is right too");
-        ok(clash(c, s, o).length > 10, c.id, "no reason why not", c.who[i]);
+        ok(clash(c, s, o).length > 10, c.id, "no reason why not", o);
+        ok(!/undefined|NaN|(?<!^)\bYou\b/.test(c.hand ? clash(c, s, o) : ""), c.id, "a strange reason", clash(c, s, o));
       }
       return;
     }
@@ -146,6 +150,23 @@ for (const c of cases) {
       "you say something",
     );
   }
+  if (c.hand) {
+    /* what one knows about the two is needed, each of it, and it is said */
+    for (const l of c.hand.links) {
+      const o = { ...c, hand: { ...c.hand, links: c.hand.links.filter((x) => x !== l) } };
+      ok(!R.solver(o).fine(R.begin(o)) || !c.tries, c.id, "goes without knowing", l.trait);
+      if (!c.tries) ok(R.worldsOf(o).length > 1, c.id, "goes without knowing", l.trait);
+      ok(linkOf(l)?.[0].length <= 17 && linkOf(l)[1].length <= 60, c.id, "no words for", l.trait, l.same);
+    }
+    ok(c.after.includes("OTHER"), c.id, "doesn't say who else");
+    ok(
+      c.tests.every((q) => q.k !== "trait" || q.on),
+      c.id,
+      "a test of nobody",
+    );
+
+    c.tests.forEach((q, t) => q.k === "word" || ok(aboutWhom(c, t).length < 40, c.id, "whom is it about?"));
+  }
   for (const q of c.tests)
     if (q.until) {
       /* the rules look at the case itself, so it is changed for a moment */
@@ -175,7 +196,7 @@ for (const c of cases) {
       "the coat doesn't matter",
     );
   }
-  if (["coins", "jug", "feast", "both"].includes(c.id)) {
+  if (["coins", "jug", "feast", "both", "purse"].includes(c.id)) {
     const was = { ...R.SPOILS };
     for (const k of Object.keys(R.SPOILS)) delete R.SPOILS[k];
     const free = R.solver(c),
@@ -200,7 +221,8 @@ for (const c of cases) {
   });
   c.who.forEach((_, i) => {
     ok(!about(c, i).includes("undefined"), c.id, "somebody is undefined");
-    if (c.says?.[i]) ok(says(c, i, c.says[i]).length < 34, c.id, "says too much", says(c, i, c.says[i]));
+    if (c.says?.[i])
+      ok(says(c, i, c.says[i]).length < (c.hand ? 42 : 34), c.id, "says too much", says(c, i, c.says[i]));
   });
   ok(c.says || n <= 8, c.id, "too many people");
   rows.push([
@@ -225,6 +247,15 @@ ok(
   "the biggest split first is enough",
   near.map((x) => x.toFixed(2)).join(" "),
 );
+/* the first ones are still the same, in the same order */
+ok(
+  cases
+    .slice(0, 21)
+    .map((c) => c.id)
+    .join() ===
+    "goose,pie,bell,drum,coins,flag,coat,jug,cake,honk,eight,heavy,geese,listen,door,one,ask,feast,both,last,you",
+  "the old cases have moved",
+);
 /* everybody looks different from everybody else */
 const people = Object.entries(VILLAGE);
 people.forEach(([id, v], i) => {
@@ -238,7 +269,7 @@ people.forEach(([id, v], i) => {
     );
 });
 for (const t of Object.keys(TRAITS)) for (const v of TRAITS[t]) ok(SHORT[`${t} ${v}`], "no short word for", t, v);
-ok(new Set(cases.map((c) => c.id)).size === cases.length && cases.length === 21, "ids or count", cases.length);
+ok(new Set(cases.map((c) => c.id)).size === cases.length && cases.length === 36, "ids or count", cases.length);
 ok(
   chapters.every((c) => c.cases.length > 2),
   "a chapter is short",

@@ -1637,6 +1637,86 @@ const noGuess = async (page, check, look) => {
   await look("proved");
 };
 
+/** The judge under the old tree: more cases after the old ones, two people in the right order, and people who stay in their row. */
+const handToHand = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}judge-under-the-tree/index.html`);
+  await page.waitForFunction(() => window.judge?.mode);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(judge.cases.slice(0, 21).map((c) => [c.id, 2]));
+    localStorage.setItem("judge", JSON.stringify({ done, seen: true }));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.judge?.mode === "menu");
+  const text = (id) => page.textContent(`#${id}`),
+    tap = async (name) => page.mouse.click(...(await page.evaluate((n) => judge.spot(judge.c.who.indexOf(n)), name))),
+    done = () =>
+      page.evaluate(() => {
+        while (judge.busy) judge.tick(0.1);
+      });
+  check((await text("total")) === "15 new cases are waiting!42 of 108 stars", "the menu says", await text("total"));
+  await look("new cases");
+  await page.click("#go");
+  check((await text("card")).includes("First tap who took it"), "nobody says how two are named");
+  await look("two of them");
+  await page.click("#on");
+  /* what the two have in common costs nothing */
+  await page.click("#tests .link");
+  check((await text("say")).includes("The two live in the same place."), "the blue card says", await text("say"));
+  check(await page.isDisabled("#do"), "the blue card can be tried");
+  await page.click('#tests [data-t="1"]');
+  await page.click("#do");
+  await done();
+  /* two who can't have been it, and why */
+  await tap("greta");
+  await tap("mira");
+  check((await text("do")) === "Greta, then Mira!", "the button says", await text("do"));
+  await page.click("#do");
+  await done();
+  check((await text("card")).includes("That doesn't fit Greta and Mira."), "the card says", await text("card"));
+  await look("not these two");
+  await page.click("#ag");
+  /* the right way, with what the page itself knows, first the wrong way round */
+  for (const swap of [true, false]) {
+    await page.click('#tests [data-t="1"]');
+    await page.click("#do");
+    await done();
+    const deep = await page.evaluate(() => judge.s.log[0].out === "deep");
+    await page.click(`#tests [data-t="${deep ? 2 : 0}"]`);
+    await page.click("#do");
+    await done();
+    const two = await page.evaluate(() => {
+      const [did] = judge.open();
+      return [1, 2].map((on) => judge.c.who[judge.R.bits(judge.R.part(did, on))[0]]);
+    });
+    for (const n of swap ? [two[1], two[0]] : two) await tap(n);
+    await page.click("#do");
+    await done();
+    if (swap) {
+      check(
+        (await text("card")).includes("it would have been"),
+        "the wrong way round, and it says",
+        await text("card"),
+      );
+      await page.click("#ag");
+    }
+  }
+  await page.waitForSelector("#nx:visible");
+  check((await page.evaluate(() => judge.save.done.hand)) === 1, "two wrong verdicts, stars");
+  await look("both found");
+  /* eight people at a feast: no test moves anybody to the other row */
+  await page.evaluate(() => judge.start("feast"));
+  const spots = () => page.evaluate(() => judge.c.who.map((_, i) => judge.spot(i))),
+    before = await spots();
+  for (let t = 0; t < 5; t++) {
+    await page.click(`#tests [data-t="${t}"]`);
+    await page.evaluate(() => {
+      for (let i = 0; i < 30; i++) judge.tick(0.1);
+    });
+    const far = Math.max(...(await spots()).map(([x, y], i) => Math.hypot(x - before[i][0], y - before[i][1])));
+    check(far < 40, "at the feast somebody walks", Math.round(far), "for test", t);
+  }
+};
+
 /** The magician's rings: a bead knocks and it says why, a turn is taken back, and with the rabbit's way everything comes off. */
 const ringsApart = async (page, check, look) => {
   await page.goto(`${origin}${SITE}magicians-rings/index.html`);
@@ -1922,7 +2002,10 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "overnight", size, false, overnight) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
   if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });
-  if (games.includes("judge-under-the-tree")) jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
+  if (games.includes("judge-under-the-tree")) {
+    jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
+    jobs.push({ run: (b) => visit(b, "hand to hand", size, false, handToHand) });
+  }
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });

@@ -1,6 +1,18 @@
 // Everything that is said about people, tests and what came out.
 import type { Told } from "./cases.ts";
-import { bits, isTrue, outcome, traitOf, worldsOf, type Say, type State } from "./rules.ts";
+import {
+  bits,
+  isTrue,
+  outcome,
+  part,
+  spoils,
+  traitOf,
+  unlinked,
+  worldsOf,
+  type Link,
+  type Say,
+  type State,
+} from "./rules.ts";
 import { VILLAGE, type Trait } from "./village.ts";
 
 /** What stands on the card, and what it does. */
@@ -16,18 +28,50 @@ export const TESTS: Record<Trait | "walk" | "saw", [string, string]> = {
   walk: ["Behind the house", "Tap everybody who has to go behind the house. Then rattle the corn and listen."],
   saw: ["The see-saw", "Tap people: once for the left side, twice for the right side."],
 };
+/** From hand to hand: what is found where it was hidden comes from the second one. */
+const THERE: Partial<Record<Trait, [string, string]>> = {
+  size: ["Barn door", "Somebody held on to the barn door. How high up is the mark?"],
+  shoes: ["Prints in the hay", "Somebody walked through the hay. Big shoes or small ones?"],
+  hat: ["The owl", "The owl in the barn saw somebody come in. With a hat?"],
+  home: ["Nan's sister", "She sits near the barn and saw which way somebody ran home."],
+  smell: ["The dog", "The dog sniffs in the barn and looks for the same smell."],
+};
+const HERE: Partial<Record<Trait, [string, string]>> = {
+  hair: ["Hair at the door", "There is a hair at the door. Dark, red or white?"],
+  smell: ["Dog at the door", "The dog sniffs at the door and looks for the same smell."],
+};
+/** What the two have both, or what is different about them: on the card, and in a sentence. */
+const LINKS: Partial<Record<string, [string, string]>> = {
+  "home true": ["Same home", "The two live in the same place."],
+  "shoes true": ["Same shoes", "The two wear the same kind of shoes."],
+  "shoes false": ["Different shoes", "One of the two has big shoes, the other small ones."],
+  "hat true": ["Both or no hat", "The two both wear a hat, or neither does."],
+  "hat false": ["Only one hat", "One of the two wears a hat, the other doesn't."],
+  "hair true": ["Same hair", "The two have hair of the same colour."],
+  "size true": ["Same height", "The two are both tall, or both short."],
+  "size false": ["Tall and short", "One of the two is tall, the other is short."],
+  "voice true": ["Same voice", "The two both have a deep voice, or both a high one."],
+  "voice false": ["Different voices", "One of the two has a deep voice, the other a high one."],
+};
+export const linkOf = (l: Link) => LINKS[`${l.trait} ${l.same}`]!;
 export const nameOf = (c: Told, i: number) => VILLAGE[c.who[i]].name;
 export const testOf = (c: Told, t: number): [string, string] => {
   const q = c.tests[t];
   if (q.k === "word")
     return [`Did ${nameOf(c, q.of!)} lie?`, `You ask around whether ${nameOf(c, q.of!)} told the truth.`];
   const k = q.k === "trait" ? q.trait! : q.k;
-  return c.call?.[k] ?? TESTS[k];
+  return c.call?.[k] ?? (q.on && q.trait && (q.on === 2 ? THERE : HERE)[q.trait]) ?? TESTS[k];
+};
+/** From hand to hand: whom of the two it is about. */
+export const aboutWhom = (c: Told, t: number) => {
+  if (!c.hand) return "";
+  const on = c.tests[t].on ?? 2;
+  return c.tests[t].k === "word" ? "" : `This is about who ${c.hand.verbs[on - 1]}.`;
 };
 /** What else happens. */
 export const alsoOf = (c: Told, t: number) => {
   const q = c.tests[t],
-    has = (x: Trait) => c.tests.some((o) => o.trait === x);
+    has = (x: Trait) => c.tests.some((o) => o.trait === x && spoils(q, o));
   if (q.until === 1) return "It rains after your first try. Then the prints are gone.";
   if (q.until) return `After ${q.until} tries the child goes to bed.`;
   if (q.trait === "hands") {
@@ -157,6 +201,7 @@ export const about = (c: Told, i: number) => {
   const l = new Set<Trait>();
   for (const q of c.tests) if (q.trait) l.add(q.trait);
   for (const s of c.says ?? []) if (s?.like) l.add(s.like[0]);
+  for (const k of c.hand?.links ?? []) l.add(k.trait);
   const text = [...l]
     .map((t) =>
       c.hidden?.who === c.who[i] && c.hidden.trait === t
@@ -168,8 +213,19 @@ export const about = (c: Told, i: number) => {
   const all = [text, heavy].filter(Boolean).join(", ");
   return all && `${all[0].toUpperCase()}${all.slice(1)}.`;
 };
+const DIDNT: Record<string, string> = { "took it": "take it", "hid it": "hide it", "ate it": "eat it" };
 /** What somebody says, in a few words. */
 export const says = (c: Told, i: number, s: Say) => {
+  if (c.hand && s.on) {
+    const verb = c.hand.verbs[s.on - 1];
+    if (s.like) {
+      const [t, v] = s.like,
+        w = LIKE[`${t} ${v}`].replace(" on the hands", "");
+      return `${s.not ? "Nobody" : "Somebody"} ${t === "size" || t === "home" ? w : v === "no hat" ? "without a hat" : `with ${w}`} ${verb}.`;
+    }
+    const l = s.who!.map((id) => (id === c.who[i] ? "I" : VILLAGE[id].name));
+    return s.not ? `${l.join(" and ")} didn't ${DIDNT[verb]}!` : `${l.join(" or ")} ${verb}.`;
+  }
   if (s.like) {
     const [t, v] = s.like,
       w = LIKE[`${t} ${v}`],
@@ -183,8 +239,58 @@ export const both = (c: Told, m: number) =>
   bits(m)
     .map((i) => nameOf(c, i))
     .join(" and ");
+/** From hand to hand: the first one and the second. */
+export const two = (c: Told, did: number) =>
+  ([1, 2] as const).map((on) => {
+    const i = bits(part(did, on))[0];
+    return c.who[i] === "you" ? "you" : nameOf(c, i);
+  });
+export const cap = (t: string) => `${t[0].toUpperCase()}${t.slice(1)}`;
+export const didIt = (c: Told, did: number, first = false) => {
+  const [x, y] = two(c, did),
+    [p, q] = c.hand!.verbs;
+  return `${first ? cap(x) : x} ${p}, and ${y} ${q}`;
+};
+const clashHand = (c: Told, s: State, did: number): string => {
+  const all = worldsOf(c),
+    mine = all.filter((w) => w.did === did),
+    names = two(c, did);
+  if (!mine.length) {
+    const l = (c.hidden?.may ?? [undefined]).map((hid) => unlinked(c, { did, hid, lie: 0 }));
+    if (l.every(Boolean)) return `${linkOf(l[0]!)[1]} That doesn't fit ${names[0]} and ${names[1]}.`;
+    const lie = c.who.map((_, i) => i).filter((i) => !isTrue(c, i, did)),
+      if_ = `If ${didIt(c, did)}, `;
+    if (c.lies === "one")
+      return lie.length
+        ? `${if_}more than one would have lied: ${lie.map((k) => nameOf(c, k)).join(" and ")}.`
+        : `${if_}nobody would have lied at all.`;
+    const must = bits(c.lies === "first" ? part(did, 1) : c.lies === "second" ? part(did, 2) : part(did)),
+      extra = lie.find((k) => !must.includes(k));
+    if (extra !== undefined) return `${if_}${nameOf(c, extra)} would have lied too. But the others tell the truth.`;
+    return `${if_}what ${nameOf(c, must.find((k) => !lie.includes(k) && c.says![k]) ?? must[0])} says would be true. But that has to be a lie.`;
+  }
+  /* one after the other, and together where a hidden thing matters */
+  let left = mine;
+  for (const l of s.log) {
+    const now = left.filter((w) => outcome(c, w, l.t, l.a, l.b) === l.out);
+    if (now.length) {
+      left = now;
+      continue;
+    }
+    const q = c.tests[l.t],
+      said = shortOf(c, l.t, l.out),
+      n = names[(q.on ?? 2) - 1];
+    if (q.k === "trait")
+      return `“${testOf(c, l.t)[0]}” showed: ${said}. If ${n} ${c.hand!.verbs[q.on! - 1]}, it would have been: ${shortOf(c, l.t, outcome(c, left[0], l.t))}.`;
+    if (q.k === "word") return `You asked about ${nameOf(c, q.of!)}: ${said}. That doesn't fit ${names.join(" and ")}.`;
+    if (q.k === "walk") return `Think of where it honked, and where ${n} stood.`;
+    return `Think of the see-saw, and where ${n} sat.`;
+  }
+  return "";
+};
 /** Why it can't have been these, "" if it can. */
 export const clash = (c: Told, s: State, did: number): string => {
+  if (c.hand) return clashHand(c, s, did);
   const all = worldsOf(c),
     n = both(c, did),
     mine = all.filter((w) => w.did === did);
