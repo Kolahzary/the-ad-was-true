@@ -109,7 +109,7 @@ const start = (id: string, tip = false) => {
   $("name").textContent = `${list.label(l.id)} ${l.name}`;
   $("tank").classList.toggle("none", !l.petrol);
   say(tip ? l.key : l.say, 1e9);
-  between.played(`${list.label(l.id)} ${l.name}`);
+  between.played(`${list.label(l.id)} ${l.name}`, l.id);
   size();
   hud();
 };
@@ -207,6 +207,7 @@ const over = () => {
   show("say", false);
   if (p.over !== "landed") {
     losses++;
+    between.lost();
     wait = 1.1;
     after = () => {
       card(
