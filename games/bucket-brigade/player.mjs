@@ -1,5 +1,5 @@
 // Simulated players for test.mjs. A player says where the finger is, thirty times a second.
-import { begin, COLS, due, middle, near, REACH, SIDE, step } from "./src/rules.ts";
+import { begin, COLS, due, middle, near, REACH, SIDE, staff, step } from "./src/rules.ts";
 const BARREL = 1.4,
   BUCKETS = 8.6,
   BESIDE = 6.6,
@@ -44,7 +44,8 @@ export const HANDS = [
 ];
 /**
  * Somebody with a plan like "k12 b0 then k": first buckets until they are 12, then the barrel until 0 drops are
- * missing. "w4": on the street until a stove is 4 steps away, "n7": until a blue flame is 7 steps away. After that whatever is behind "then", in this order.
+ * missing. "w4": on the street until a stove is 4 steps away, "n7": until a blue flame is 7 steps away, "t30": until 30 seconds are over.
+ * "s2": in front of the stove in column 2 until it is out. After that whatever is behind "then", in this order.
  * back: goes to the street when something is so many seconds from the house, until: and stays until it is clear for so long.
  */
 export const plan = (say, back, until, hand = HANDS[0]) => {
@@ -58,7 +59,9 @@ export const plan = (say, back, until, hand = HANDS[0]) => {
     m = { next: 0, at: 5, on: false, i: 0, of: -1, ...hand };
   return (f, l) => {
     const d = danger(f, l),
-      barrel = l.barrels?.[f.barrel];
+      there = l.barrels?.[f.barrel],
+      /* nobody waits at a pump that wants more than they are */
+      barrel = there?.who === "pump" && !staff(f, there) ? undefined : there;
     m.on = m.on ? d <= until : d < back;
     for (; m.i < steps.length; m.i++) {
       const [w, n] = steps[m.i];
@@ -69,10 +72,13 @@ export const plan = (say, back, until, hand = HANDS[0]) => {
       }
       if (w === "w" && f.bigs[0]?.z > n) break;
       if (w === "n" && !f.cols.some((c) => c.some((q) => q.max > 1 && q.z < n))) break;
+      if (w === "t" && f.t < n) break;
+      if (w === "s" && f.bigs.some((q) => n >= q.col && n < q.col + q.wide)) break;
       m.of = -1;
     }
-    const w = steps[m.i]?.[0];
-    if (m.on || w === "w" || w === "n") return sweep(f, l, m);
+    const [w, n] = steps[m.i] ?? [];
+    if (w === "s" && !(m.on && d < 1.5)) return middle(n) + Math.sin(f.t * 7.3) * m.sloppy;
+    if (m.on || "wnts".includes(w ?? " ")) return sweep(f, l, m);
     const to = w ?? rest.find((q) => (q === "b" ? barrel : coming(f, l, 4)));
     return to === "b" ? BARREL : to === "k" ? (empty(f, l) ? BESIDE : BUCKETS) : sweep(f, l, m);
   };

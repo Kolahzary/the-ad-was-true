@@ -282,6 +282,75 @@ const makeBack = (l: Level) => {
 };
 const SIDEWAY = 2.5;
 
+/* ---------- the pump on wheels ---------- */
+/** About 60 wide with its wheels at 0, 0. n people are at the handles, and they pump as soon as everybody is there. */
+const pump = (g: G, t: number, n = 0, places = 0, runs = false) => {
+  const a = runs ? Math.sin(t * 9) * 0.2 : 0.16;
+  const crew = (behind: boolean) => {
+    for (let i = 0; i < Math.min(places, 14); i++) {
+      const side = i % 2 ? 1 : -1,
+        row = i >> 1,
+        far = row % 2 === 0;
+      if (far !== behind) continue;
+      const x = side * (22 + Math.floor(row / 2) * 9 + (far ? 4 : 0)),
+        y = far ? -7 : 3;
+      if (i < n)
+        g.drawImage(
+          PEOPLE[(i * 3 + 1) % PEOPLE.length][0],
+          x - 9,
+          y - 26 + (runs ? Math.sin(t * 9) * side * 2.4 : 0),
+          18,
+          26.5,
+        );
+      else {
+        /* a free place */
+        oval(g, x, y - 1, 6.5, 2.6);
+        done(g, "rgba(255,243,214,.55)", 1.2, "rgba(42,24,54,.7)");
+      }
+    }
+  };
+  crew(true);
+  for (const q of [-1, 1]) {
+    oval(g, q * 12, -7, 8, 8);
+    done(g, "#8a5a34", 2.2);
+    oval(g, q * 12, -7, 2.4, 2.4);
+    done(g, "#ffc928", 1.4);
+    for (let i = 0; i < 4; i++) {
+      const w = (i * Math.PI) / 4;
+      stroke(
+        g,
+        [q * 12 + Math.cos(w) * 6.6, -7 + Math.sin(w) * 6.6, q * 12 - Math.cos(w) * 6.6, -7 - Math.sin(w) * 6.6],
+        INK,
+        1,
+      );
+    }
+  }
+  box(g, -19, -27, 38, 17, 4);
+  done(g, "#d23f3a", 2.2);
+  box(g, -19, -16, 38, 4, 1);
+  done(g, "#ffc928", 1.4);
+  /* a kettle of copper, and the beam on top of it */
+  g.beginPath();
+  g.moveTo(-8, -27);
+  g.bezierCurveTo(-11, -44, 11, -44, 8, -27);
+  g.closePath();
+  done(g, "#e09a4a", 2.2);
+  stroke(g, [-3.5, -36, -4.5, -30], "rgba(255,255,255,.7)", 2);
+  g.save();
+  g.translate(0, -42);
+  g.rotate(a);
+  stroke(g, [-29, 0, 29, 0], INK, 5.4);
+  stroke(g, [-29, 0, 29, 0], "#a86f3f", 2.8);
+  for (const q of [-1, 1]) {
+    stroke(g, [q * 29, -5, q * 29, 6], INK, 5);
+    stroke(g, [q * 29, -5, q * 29, 6], "#ffc928", 2.4);
+  }
+  oval(g, 0, 0, 3.4, 3.4);
+  done(g, "#ffc928", 1.6);
+  g.restore();
+  crew(false);
+};
+
 /* ---------- who helps ---------- */
 /** All about 40 wide with their feet at 0, 0. */
 export const helper = (g: G, who: Who, t: number, asleep = false) => {
@@ -294,7 +363,12 @@ export const helper = (g: G, who: Who, t: number, asleep = false) => {
         done(g, INK, 0);
       }
   };
-  if (who === "elephant") {
+  if (who === "pump") {
+    g.save();
+    g.scale(0.72, 0.72);
+    pump(g, t, 0, 0, !asleep);
+    g.restore();
+  } else if (who === "elephant") {
     const s = Math.sin(t * 2) * 1.5;
     for (const x of [-11, 9]) {
       box(g, x - 4, -12, 9, 12, 2);
@@ -433,6 +507,30 @@ const glass = (g: G, f: Fire, l: Level, v: Look, i: number) => {
     h = u * GLASS.tall,
     full = i === f.barrel ? f.fill / b.need : 0,
     top = y - h * (0.1 + 0.84 * full);
+  if (b.who === "pump") {
+    const on = i === f.barrel ? Math.floor(f.fill + 1e-9) : 0,
+      k = u / 24;
+    oval(g, x, y, u * 1.5, u * 0.36);
+    done(g, "rgba(30,15,40,.3)", 0);
+    g.save();
+    g.translate(x, y);
+    g.scale(k, k);
+    pump(g, v.t, on, b.need);
+    g.restore();
+    /* what it wants and what it gives */
+    const left = b.need - on,
+      more = left > 9 ? u * 0.26 : 0;
+    box(g, x - u * 1.15 - more, y - u * 3.75, u * 2.3 + more * 2, u * 1.1, u * 0.28);
+    done(g, "#fff3d6", 2);
+    words(g, `${left}`, x - u * 0.66 - more * 0.7, y - u * 2.92, u * 0.86, INK, 0);
+    const px = x - u * 0.12 + more * 0.6;
+    oval(g, px, y - u * 3.42, u * 0.17);
+    done(g, INK, 0);
+    box(g, px - u * 0.24, y - u * 3.22, u * 0.48, u * 0.36, u * 0.14);
+    done(g, INK, 0);
+    words(g, `×${b.times ?? 2}`, x + u * 0.65 + more * 0.8, y - u * 2.92, u * 0.86, "#2f7fc8", 0);
+    return;
+  }
   oval(g, x, y + u * 0.1, w * 0.66, w * 0.2);
   done(g, "rgba(30,15,40,.3)", 0);
   /* a foot of brass */
@@ -599,8 +697,8 @@ const jets = (g: G, f: Fire, l: Level, v: Look) => {
     lines: number[][] = [];
   for (let i = 0; i < n; i++) {
     const x = f.x + spread(i, f.squad);
-    /* at the buckets they have their hands full */
-    if (x > RIGHT) continue;
+    /* at the buckets they have their hands full, and at the pump they would only make it wet */
+    if (x > RIGHT || (x < LEFT && l.barrels?.[f.barrel]?.who === "pump")) continue;
     const back = depth(i, f.squad),
       [ax, ay, u] = at(x, back),
       [tx, tz, up] = target(f, l, x),
@@ -745,9 +843,22 @@ export const drawScene = (g: G, f: Fire, l: Level, v: Look, dt: number, mist: nu
   }
   if (!v.ready && !f.over) jets(g, f, l, v);
   /* the helpers who stay */
-  const stays = (["elephant", "smith"] as const).filter((w) => f.helpers[w] !== undefined);
-  stays.forEach((w, i) => {
-    const [x, y, u] = at(0.7 + i * 1.5, 1.6 - i * 0.7);
+  const stays = (["elephant", "smith", "pump"] as const).filter((w) => f.helpers[w] !== undefined);
+  stays.forEach((w, k) => {
+    const i = f.helpers.pump !== undefined && w === "smith" ? 1 : k,
+      [x, y, u] = at(0.7 + i * 1.5, 1.6 - i * 0.7);
+    if (w === "pump") {
+      /* it rolls to the side, and there they pump */
+      const k = Math.min(1, v.up * 1.4),
+        [px, py, pu] = at(1.3 - 0.7 * k, 5.4 - 2.7 * k),
+        n = l.barrels!.find((b) => b.who === w)!.need;
+      g.save();
+      g.translate(px, py);
+      g.scale(pu / 29, pu / 29);
+      pump(g, v.t, n, n, true);
+      g.restore();
+      return;
+    }
     g.save();
     g.translate(x, y);
     g.scale(u / 21, u / 21);

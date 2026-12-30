@@ -88,6 +88,25 @@ const base = { id: "t", name: "", say: "", squad: 10, pace: 1, from: 6, rows: [[
   ok(half(4) < half(16) && placeOf(1) === "barrel" && placeOf(5) === "street" && placeOf(9) === "buckets", "places");
 }
 
+{
+  const l = { ...base, from: 60, squad: 9, barrels: [{ who: "pump", need: 6, times: 3 }] },
+    f = wait(l, 1.3, 3).f;
+  ok(f.squad === 3 && strength(f) === 9 && f.paid?.join() === "9,3", "six stay at the pump", f.squad, strength(f));
+  const few = wait({ ...l, squad: 6 }, 1.3, 3).f;
+  ok(few.squad === 6 && !few.fill, "somebody has to be left for a hose", few.squad);
+  const g = begin(l);
+  for (let i = 0; i < 40; i++) {
+    g.to = i < 18 ? 1.3 : 5;
+    step(g, l);
+  }
+  ok(
+    g.squad + Math.floor(g.fill + 1e-9) === 9 && g.squad > 3,
+    "nobody gets lost on the way to the pump",
+    g.squad,
+    g.fill,
+  );
+}
+
 /* ---------- the evenings ---------- */
 /** The tip of every evening as a plan, see player.mjs, and for how many of the 12 hands and tempers it has to do. */
 const WAYS = {
@@ -106,11 +125,23 @@ const WAYS = {
   twice: ["k12 then k", 5],
   gusts: ["k9 b0 then k", 10],
   last: ["k17 b0 k30 b10 w5 b0", 9],
+  pump: ["k18 b0", 10],
+  goldpump: ["k22 b0", 8],
+  pause: ["b0 k24", 10],
+  triple: ["k28 b0", 9],
+  shield: ["k14", 9],
+  toomany: ["k24", 9],
+  pair: ["k13 s1 s6", 9],
+  clouds: ["k8 b20 n6 b0 b20 n6 b0", 9],
+  quick: ["k14", 8],
+  alone: ["b0 b0 b20 w5 b0", 10],
+  icewall: ["k20 b0 b20 w5 b0", 9],
+  final: ["k22 b0 b0 k14", 7],
 };
 /* the first three are there to look around */
 const EASY = 3;
 ok(new Set(levels.map((l) => l.id)).size === levels.length, "an id twice");
-ok(levels.length === 15 && chapters.length === 3, "there are not fifteen evenings");
+ok(levels.length === 27 && chapters.length === 6, "there are not twenty-seven evenings");
 levels.forEach((l, i) => {
   const [way, want] = WAYS[l.id],
     won = (p, l) => play(l, p).over === "won";
@@ -177,6 +208,12 @@ levels.forEach((l, i) => {
   ok(past.includes("down the alley"), "nobody looks into the alley:", past);
   const alone = said(plan("", 0, 0));
   ok(alone.includes("can't hold it"), "always on the street:", alone);
+  const p = levels.find((q) => q.id === "pump"),
+    early = whyLost(play(p, plan("k9 b0", 1.5, 3)), p);
+  ok(early.includes("came too early: you were nine"), "too early at the pump:", early);
+  const c = levels.find((q) => q.id === "clouds"),
+    dry = whyLost(play(c, plan("b0", 1.5, 3)), c);
+  ok(dry.includes("rained on only"), "the cloud came out for nothing:", dry);
 }
 if (bad) process.exit(1);
 console.log("bucket-brigade: every evening is won by its tip, and by no habit");

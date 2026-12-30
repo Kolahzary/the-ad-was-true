@@ -18,14 +18,19 @@ export const WIDE = 10,
   EVERY = 0.5,
   SLIDE = 3.4,
   ROOF = 10,
-  PACE = 11;
+  PACE = 11,
+  /** So many get on the pump in a second. */
+  HOP = 6;
 export type Place = "barrel" | "street" | "buckets";
-export type Who = "smith" | "elephant" | "snow" | "cloud";
+export type Who = "smith" | "elephant" | "snow" | "cloud" | "pump";
 export interface Barrel {
   who: Who;
+  /** Drops of water, and for the pump: how many villagers stay at its handles. */
   need: number;
   /** Runs out by itself, so many drops a second. */
   leak?: number;
+  /** Only the pump: the water of the others gets so many times stronger. */
+  times?: number;
 }
 /** Rows of the street, the nearest first. "#" a flame, "o" a blue one that takes three, "." nothing. [how often, the row] */
 export type Rows = [number, string][];
@@ -55,8 +60,10 @@ export interface Level {
   buckets?: string;
   /** A second street, four wide, with a pace of its own. */
   side?: { rows: Rows; pace: number; from: number };
-  /** What to say when it was lost and nothing else fits. */
+  /** The tip. */
   key?: string;
+  /** The penguin is meant for the beginning. */
+  early?: boolean;
 }
 export interface Flame {
   z: number;
@@ -81,9 +88,13 @@ export interface Fire {
   power: number;
   cols: Flame[][];
   bigs: Walker[];
-  /** Which barrel, and what is in it. */
+  /** Which barrel, and what is in it. At the pump: how many are at the handles already. */
   barrel: number;
   fill: number;
+  /** How many they were when the last of them stayed at the pump, and how many went on. */
+  paid: [number, number] | null;
+  /** How many flames each cloud has put out. */
+  rained: number[];
   /** Buckets that have come down. */
   taken: number;
   roof: number;
@@ -104,6 +115,7 @@ export type Event =
   | { what: "through"; col: number }
   | { what: "bucket"; n: number; sign: string }
   | { what: "helper"; who: Who }
+  | { what: "hop" }
   | { what: "big"; z: number; col: number; gift: number }
   | { what: "wave" };
 export const placeOf = (x: number): Place => (x < LEFT ? "barrel" : x < RIGHT ? "street" : "buckets");
@@ -146,6 +158,8 @@ export const begin = (l: Level): Fire => {
     bigs,
     barrel: 0,
     fill: 0,
+    paid: null,
+    rained: [],
     taken: 0,
     roof: ROOF,
     alley: 0,
@@ -176,6 +190,8 @@ export const spread = (i: number, n: number) => (n < 2 ? 0 : (((i * 0.618034 + 0
 export const due = (i: number) => 2 + i * EVERY;
 /** How strong one hose is now. */
 export const strength = (f: Fire) => HOSE * f.power * (f.helpers.smith !== undefined ? 2 : 1);
+/** Whether they are enough for the free handles of the pump. */
+export const staff = (f: Pick<Fire, "squad" | "fill">, b: Barrel) => f.squad > b.need - Math.floor(f.fill + 1e-9);
 /** What the water of column c hits first. */
 const first = (f: Fire, c: number): Flame | Walker | null => {
   const a = f.cols[c][0],
@@ -224,16 +240,33 @@ export const step = (f: Fire, l: Level): Event[] => {
   /* the barrel */
   const b = l.barrels?.[f.barrel];
   if (b) {
-    f.fill = Math.max(0, f.fill + into - (into ? 0 : (b.leak ?? 0) * STEP));
+    if (b.who === "pump") {
+      /* people instead of water, and one of them has to be left for a hose */
+      if (at === "barrel" && staff(f, b)) {
+        const n = Math.floor(f.fill + 1e-9);
+        f.fill = Math.min(b.need, f.fill + HOP * STEP);
+        for (let i = Math.floor(f.fill + 1e-9) - n; i > 0; i--) {
+          f.squad--;
+          ev.push({ what: "hop" });
+        }
+      }
+    } else f.fill = Math.max(0, f.fill + into - (into ? 0 : (b.leak ?? 0) * STEP));
     if (f.fill >= b.need) {
       f.barrel++;
       f.fill = 0;
       f.helpers[b.who] = f.t;
       ev.push({ what: "helper", who: b.who });
+      if (b.who === "pump") {
+        f.power *= b.times ?? 2;
+        f.paid = [f.squad + b.need, f.squad];
+      }
       if (b.who === "snow") f.frozen = f.t + 8;
-      if (b.who === "cloud")
+      if (b.who === "cloud") {
+        const before = ev.length;
         for (let c = 0; c < f.cols.length; c++)
           while (f.cols[c][0]?.z <= REACH) ev.push({ what: "out", col: c, z: f.cols[c].shift()!.z });
+        f.rained.push(ev.length - before);
+      }
     }
   }
   /* the elephant: every five seconds a trunk full over the whole street */

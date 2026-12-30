@@ -847,6 +847,51 @@ const tooLong = async (page, check, look) => {
   check(says.includes("The barrel could wait"), "too long at the barrel, and it says", says);
   await look("too long");
 };
+/** Bucket brigade: a finger that goes to the pump at once. Nobody gets on with too few, and too early is said after the loss. */
+const tooEarly = async (page, check, look) => {
+  /* somebody who had finished the first fifteen */
+  await page.addInitScript(() => {
+    const ids =
+      "street buckets smith stove three elephant penguin leak cloud greedy holes alley twice gusts last".split(" ");
+    if (!localStorage.getItem("buckets"))
+      localStorage.setItem("buckets", JSON.stringify({ done: Object.fromEntries(ids.map((i) => [i, 2])), seen: true }));
+  });
+  await page.goto(`${origin}${SITE}bucket-brigade/index.html`);
+  await page.waitForSelector("#total:visible");
+  const total = await page.locator("#total").textContent();
+  check(total.includes("12 new evenings are waiting!") && total.includes("30 of 81"), "the old save says", total);
+  check((await page.locator("#go").textContent()) === "Play 4-1", "Play doesn't go on with 4-1");
+  await look("new evenings");
+  await page.click("#go");
+  const to = (x) => page.evaluate((x) => brigade.at(x), x),
+    run = (sec) =>
+      page.evaluate((n) => {
+        for (let i = 0; i < n && brigade.mode === "run"; i++) brigade.tick(0.1);
+      }, sec * 10);
+  await page.mouse.move(...(await to(5)));
+  await page.mouse.down();
+  await page.mouse.move(...(await to(1.3)), { steps: 4 });
+  await run(2);
+  check(await page.evaluate(() => brigade.fire.squad === 5), "somebody got on the pump with too few");
+  check((await page.locator("#say").textContent()).includes("You are only five"), "too few, and nobody says so");
+  await look("too few");
+  await page.mouse.move(...(await to(8.7)), { steps: 4 });
+  await page.evaluate(() => {
+    for (let i = 0; i < 400 && brigade.fire.squad < 9; i++) brigade.tick(0.1);
+  });
+  await page.mouse.move(...(await to(1.3)), { steps: 4 });
+  await run(3);
+  const now = await page.evaluate(() => ({ squad: brigade.fire.squad, power: brigade.fire.power }));
+  check(now.squad === 2 && now.power === 2, "seven of nine at the handles, and", JSON.stringify(now));
+  await look("at the pump");
+  await page.mouse.move(...(await to(5)), { steps: 4 });
+  await run(200);
+  await page.mouse.up();
+  await page.waitForSelector("#ag:visible");
+  const says = await page.locator("#card").textContent();
+  check(says.includes("The pump came too early: you were nine"), "too early at the pump, and it says", says);
+  await look("too early");
+};
 
 /** King on the wall: a tap on a signpost turns it, a shot at somebody who walks past it doesn't. */
 const signpost = async (page, check, look) => {
@@ -1175,7 +1220,10 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin"))
     jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
   if (games.includes("gears-at-the-gate")) jobs.push({ run: (b) => visit(b, "in the fight", size, false, inTheFight) });
-  if (games.includes("bucket-brigade")) jobs.push({ run: (b) => visit(b, "too long", size, false, tooLong) });
+  if (games.includes("bucket-brigade")) {
+    jobs.push({ run: (b) => visit(b, "too long", size, false, tooLong) });
+    jobs.push({ run: (b) => visit(b, "too early", size, false, tooEarly) });
+  }
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "no shoes", size, false, noShoes) });
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "overnight", size, false, overnight) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });

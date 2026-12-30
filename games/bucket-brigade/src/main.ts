@@ -21,6 +21,7 @@ import {
   placeOf,
   REACH,
   ROOF,
+  staff,
   starsFor,
   STEP,
   step,
@@ -31,7 +32,7 @@ import {
 } from "./rules";
 import { at, barrelAt, drawScene, eye, newLook, picture, sizeScene, under, type Look } from "./scene";
 import { air, play, wake, water } from "./sound";
-import { DOES, NAME, whyLost } from "./words";
+import { does, NAME, number, whyLost } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "ready" | "run" | "over" | "pause" | "ad";
@@ -55,10 +56,14 @@ let save: Save = { done: {}, seen: false },
   losses = 0,
   finger = -1,
   keys = 0,
+  /** At the pump with too few. */
+  short = false,
   after: (() => void) | null = null,
   wait = 0,
   adT = 0,
   drawn = "";
+/** So many there were at first. */
+const OLD = 15;
 const store = () => keep("buckets", JSON.stringify(save)),
   bits = makeBits();
 
@@ -128,6 +133,7 @@ const reset = () => {
   after = null;
   finger = -1;
   keys = 0;
+  short = false;
   air.run = false;
   air.water = 0;
 };
@@ -172,7 +178,17 @@ const shown = (e: Event) => {
       play("rain");
     }
     play("helper");
-    say(`${NAME[e.who]}: ${DOES[e.who]}!`, 2.6);
+    say(
+      e.who === "pump"
+        ? `${number(f.paid![0] - f.paid![1])} stay at the pump, ${number(f.paid![1])} go on: water ×${level.barrels![f.barrel - 1].times ?? 2}!`.replace(
+            /^./,
+            (c) => c.toUpperCase(),
+          )
+        : `${NAME[e.who]}: ${does(level.barrels![f.barrel - 1])}!`,
+      2.6,
+    );
+  } else if (e.what === "hop") {
+    play("bucket");
   } else if (e.what === "wave") {
     look.wave = 0;
     play("wave");
@@ -199,6 +215,15 @@ const runOn = (dt: number) => {
     }
   }
   air.water = placeOf(f.x) === "buckets" ? 0 : Math.min(1, 0.3 + (f.squad * strength(f)) / 160);
+  /* nothing happens at the pump: say why, once per visit */
+  const b = level.barrels?.[f.barrel],
+    few = b?.who === "pump" && placeOf(f.x) === "barrel" && !staff(f, b);
+  if (few && !short)
+    say(
+      `${number(b.need).replace(/^./, (c) => c.toUpperCase())} have to stay here, and one has to hold a hose. You are only ${number(f.squad)}.`,
+      3,
+    );
+  short = few;
   hud();
   if (f.over) over();
 };
@@ -235,7 +260,7 @@ const over = () => {
   const lost = ROOF - f.roof;
   after = () => {
     card(
-      `<div class="st big">${starRow(n)}</div><h2>${to ? "The fire is out!" : "Good night!"}</h2><p>${lost ? `${lost} ${lost === 1 ? "flame" : "flames"} got to the roof. ${n < 2 ? "Up to five are two stars, none is three." : "Three stars are for none."}` : "Not one spark on the roof."}${to ? "" : " The street is dark, and everybody goes to bed. The penguin wants to go back into the barrel."}</p>${to ? `<button class="go" id="nx">Next</button>` : `<button class="go" id="lv">Levels</button>`}<div class="two"><button id="ag">Again</button>${to ? `<button id="lv">Levels</button>` : ""}</div>`,
+      `<div class="st big">${starRow(n)}</div><h2>${to ? "The fire is out!" : "Good night!"}</h2><p>${lost ? `${lost} ${lost === 1 ? "flame" : "flames"} got to the roof. ${n < 2 ? "Up to five are two stars, none is three." : "Three stars are for none."}` : "Not one spark on the roof."}${to ? "" : ` The street is dark, and everybody goes to bed. ${f.helpers.elephant === undefined ? "The elephant has slept through all of it." : "The elephant wants to go back into the barrel."}`}</p>${to ? `<button class="go" id="nx">Next</button>` : `<button class="go" id="lv">Levels</button>`}<div class="two"><button id="ag">Again</button>${to ? `<button id="lv">Levels</button>` : ""}</div>`,
       true,
     );
     if (to) $("nx").onclick = () => start(to.id);
@@ -279,9 +304,8 @@ addEventListener("pointercancel", up);
 
 /* ---------- pause and hint ---------- */
 const RULES = () => {
-  const who = (level.barrels ?? []).map((b) => b.who),
-    has = [...new Set(who)];
-  return `<ul><li>The water hits what is right in front of each hose, and only as far as the white line.</li>${level.buckets ? `<li>A bucket brings one more villager${level.buckets.includes("x") ? ", a red one sends three home" : ""}${level.buckets.includes("2") ? ", the golden one doubles them" : ""}.</li>` : ""}${has.map((w) => `<li><img alt="" src="${picture(w)}"><span><b>${NAME[w]}:</b> ${DOES[w]}.</span></li>`).join("")}${level.bigs ? "<li>A stove may not get to the house at all.</li>" : ""}<li>The roof takes nine flames. Three stars are for none.</li></ul>`;
+  const has = (level.barrels ?? []).filter((b, i, all) => all.findIndex((q) => q.who === b.who) === i);
+  return `<ul>${has.length > 2 ? "" : "<li>The water hits what is right in front of each hose, and only as far as the white line.</li>"}${level.buckets ? `<li>A bucket brings one more villager${level.buckets.includes("x") ? ", a red one sends three home" : ""}${level.buckets.includes("2") ? ", the golden one doubles them" : ""}.</li>` : ""}${has.map((b) => `<li><img alt="" src="${picture(b.who)}"><span><b>${NAME[b.who]}:</b> ${does(b)}.</span></li>`).join("")}${level.bigs ? "<li>A stove may not get to the house at all.</li>" : ""}<li>The roof takes nine flames. Three stars are for none.</li></ul>`;
 };
 const pause = (tip = false) => {
   if (!playing()) return;
@@ -321,6 +345,9 @@ const menu = () => {
   air.water = 0;
   only("menu");
   list.paint();
+  /* somebody who had finished the first fifteen */
+  if (levels.slice(0, OLD).every((l) => save.done[l.id]) && levels.slice(OLD).every((l) => !save.done[l.id]))
+    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new evenings are waiting!<br>`);
   const next = levels.find((l) => !save.done[l.id]);
   if (next) document.querySelector(`#chapters [data-id="${next.id}"]`)?.classList.add("next");
   tellUpdated(save, $("chapters"));
