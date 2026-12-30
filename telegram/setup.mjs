@@ -5,7 +5,7 @@
 // Asks for the bot's token without showing it. It goes to Telegram and nowhere else, and is not kept.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { caller, parts } from "./connect.ts";
+import { caller, parts, put } from "./connect.ts";
 import { secretOf } from "./worker.ts";
 
 const site = () => /"SITE": "([^"]+)"/.exec(readFileSync(new URL("wrangler.jsonc", import.meta.url), "utf8"))[1];
@@ -26,8 +26,7 @@ export const setup = async (what, at, token, fetch = globalThis.fetch) => {
   if (what === "on") {
     if (!/^https:\/\/[^/\s]+\/?$/.test(at ?? ""))
       throw new Error("Give the Worker's address, like https://name.workers.dev");
-    for (const { set, want } of parts(site(), at.replace(/\/?$/, "/"), await secretOf(token)))
-      await call(set, set === "setWebhook" ? { ...want, drop_pending_updates: true } : want);
+    for (const part of parts(site(), at.replace(/\/?$/, "/"), await secretOf(token))) await put(token, part, fetch);
   }
   const me = await call("getMe"),
     hook = await call("getWebhookInfo"),

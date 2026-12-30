@@ -1,5 +1,5 @@
 // How the bot has to be set up at Telegram. The Worker looks after it by itself, setup.mjs does it by hand.
-type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 type Now = Record<string, unknown>;
 interface Part {
   get: string;
@@ -81,44 +81,69 @@ export const parts = (site: string, here: string, secret: string): Part[] => [
     get: "getWebhookInfo",
     set: "setWebhook",
     want: { url: here, secret_token: secret, allowed_updates: ["message"] },
-    /* 403 is our own answer to a wrong secret: the token has changed since */
+    /* 403 is our own answer to a wrong secret: the token has changed since. And the Worker's number may have changed, see put() */
     right: (now) =>
       now.url === here &&
       String(now.allowed_updates) === "message" &&
-      !(lately(now) && /\b403\b/.test(String(now.last_error_message))),
+      !(lately(now) && /\b403\b|resolve host|connect/i.test(String(now.last_error_message))),
   },
 ];
+
+/** Sets one part. Telegram sometimes can't find the Worker's address by its name: then it gets the number that the name stands for. */
+export const put = async (token: string, { set, want }: Pick<Part, "set" | "want">, fetch: Fetch) => {
+  const call = caller(token, fetch);
+  try {
+    await call(set, want);
+  } catch (e) {
+    if (set !== "setWebhook" || !/resolve host/i.test((e as Error).message)) throw e;
+    const { hostname } = new URL(String(want.url));
+    let found: { Answer?: { type: number; data: string }[] };
+    try {
+      found = await (
+        await fetch(`https://dns.google/resolve?name=${hostname}&type=A`, { signal: AbortSignal.timeout(10000) })
+      ).json();
+    } catch {
+      throw e;
+    }
+    const ip = found.Answer?.find((a) => a.type === 1)?.data;
+    if (!ip) throw e;
+    await call(set, { ...want, ip_address: ip });
+  }
+};
 
 /** Looks at every part and sets only what is wrong. One that fails doesn't keep the others from being looked at. */
 export const repair = async (token: string, all: Part[], fetch: Fetch) => {
   const call = caller(token, fetch),
-    done: string[] = [];
-  for (const { get, set, want, right } of all)
+    out: { set: string; ok: boolean; did: boolean; now: Now; problem: string }[] = [];
+  for (const part of all) {
+    const one = { set: part.set, ok: false, did: false, now: {} as Now, problem: "" };
+    out.push(one);
     try {
-      if (right(await call(get))) continue;
-      await call(set, want);
-      done.push(set);
-    } catch {
+      one.now = await call(part.get);
+      one.ok = part.right(one.now);
+      if (one.ok) continue;
+      await put(token, part, fetch);
+      one.ok = one.did = true;
+    } catch (e) {
       /* it is tried again next time */
+      one.problem = (e as Error).message.replaceAll(token, "");
     }
-  return done;
+  }
+  return out;
 };
 
-/** For the status page: what anybody may know. */
+/** For the status page: what anybody may know. Looking also repairs, so the page can say why something can't be repaired. */
 export const status = async (token: string | undefined, all: Part[], fetch: Fetch) => {
   if (!token) return { connected: false, menu: false, waiting: 0, problem: "The Worker has no token." };
-  try {
-    const call = caller(token, fetch),
-      now = await Promise.all(all.map(({ get }) => call(get))),
-      ok = all.map(({ right }, i) => right(now[i])),
-      hook = now[all.findIndex((p) => p.set === "setWebhook")];
-    return {
-      connected: ok[all.findIndex((p) => p.set === "setWebhook")],
-      menu: all.every((p, i) => ok[i] || p.set === "setWebhook"),
-      waiting: Number(hook.pending_update_count ?? 0),
-      problem: lately(hook) ? `In the last hour: ${String(hook.last_error_message).replaceAll(token, "")}` : "",
-    };
-  } catch (e) {
-    return { connected: false, menu: false, waiting: 0, problem: (e as Error).message.replaceAll(token, "") };
-  }
+  const found = await repair(token, all, fetch),
+    hook = found.find((f) => f.set === "setWebhook")!,
+    refused = found.map((f) => f.problem).filter(Boolean);
+  return {
+    connected: hook.ok,
+    menu: found.every((f) => f.ok || f === hook),
+    waiting: Number(hook.now.pending_update_count ?? 0),
+    problem:
+      refused.join(" ") ||
+      (lately(hook.now) ? `In the last hour: ${String(hook.now.last_error_message).replaceAll(token, "")}` : ""),
+  };
 };

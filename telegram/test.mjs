@@ -465,8 +465,18 @@ check(!/console\.|\.put\(|D1|KV/.test(read("worker.ts")), "the Worker writes som
     });
   let has = fresh(),
     refuse = "",
+    /* Telegram can't find the Worker by its name */
+    lost = false,
+    number = {
+      Status: 0,
+      Answer: [
+        { type: 5, data: "x.test." },
+        { type: 1, data: "192.0.2.7" },
+      ],
+    },
     sets = [];
-  globalThis.fetch = async (url, { body }) => {
+  globalThis.fetch = async (url, { body } = {}) => {
+    if (url === `https://dns.google/resolve?name=${new URL(HERE).hostname}&type=A`) return Response.json(number);
     const method = url.split("/").at(-1),
       told = JSON.parse(body);
     check(url === `https://api.telegram.org/bot${TOKEN}/${method}`, "calls", url);
@@ -480,6 +490,12 @@ check(!/console\.|\.put\(|D1|KV/.test(read("worker.ts")), "the Worker writes som
     if (method === "setMySettings") has.getMe = told;
     if (method === "setChatMenuButton") has.getChatMenuButton = told.menu_button;
     if (method === "setWebhook") {
+      if (lost && !told.ip_address)
+        return Response.json({
+          ok: false,
+          description: "Bad Request: bad webhook: Failed to resolve host: Temporary failure",
+        });
+      check(!told.ip_address || (lost && told.ip_address === "192.0.2.7"), "the number", told.ip_address);
       check(told.secret_token === secret, "the wrong secret");
       check(!told.drop_pending_updates, "throws away what people wrote in the meantime");
       has.getWebhookInfo = { url: told.url, allowed_updates: told.allowed_updates, pending_update_count: 0 };
@@ -493,30 +509,47 @@ check(!/console\.|\.put\(|D1|KV/.test(read("worker.ts")), "the Worker writes som
     },
     all = parts(SITE, HERE, secret),
     look = () => status(TOKEN, all, globalThis.fetch);
-  check((await look()).connected === false && (await look()).menu === false, "a new bot looks connected");
   check((await run()).split(",").length === 6, "sets", sets);
   check((await run()) === "", "sets again what is right", sets);
   let is = await look();
   check(is.connected && is.menu && is.waiting === 0 && !is.problem, "the status is", is);
   has.getMyCommands = has.getMyCommands.slice(1);
-  check(!(await look()).menu && (await run()) === "setMyCommands", "a missing command", sets);
+  check((await run()) === "setMyCommands", "a missing command", sets);
   has.getWebhookInfo.url = "";
-  check(!(await look()).connected && (await run()) === "setWebhook", "a lost connection", sets);
-  /* an error at Telegram is told, but only a wrong secret can be put right from here */
+  check((await run()) === "setWebhook", "a lost connection", sets);
+  /* an old error at Telegram is told for an hour. A wrong secret or address can be put right from here, a slow Worker can't */
   const now = Math.floor(Date.now() / 1000),
     error = (message, date) =>
       Object.assign(has.getWebhookInfo, { last_error_message: message, last_error_date: date });
-  error("Wrong response from the webhook: 403 Forbidden", now - 60);
-  check((await look()).problem.includes("403") && (await run()) === "setWebhook", "a wrong secret", sets);
-  error("Connection timed out", now - 60);
+  for (const e of ["Wrong response from the webhook: 403 Forbidden", "Failed to resolve host", "Connection refused"]) {
+    error(e, now - 60);
+    check((await run()) === "setWebhook", e, sets);
+  }
+  error("Read timeout expired", now - 60);
   is = await look();
-  check(is.connected && is.problem.includes("timed out") && (await run()) === "", "a slow Worker", is, sets);
+  check(is.connected && is.problem.includes("timeout") && (await run()) === "", "a slow Worker", is, sets);
   error("Wrong response from the webhook: 403 Forbidden", now - 7200);
   check((await look()).connected && !(await look()).problem && (await run()) === "", "an old error", sets);
+  /* Telegram can't find the address: it gets the number, by hand too. Without a number the page says why */
+  lost = true;
+  has = fresh();
+  /* first by its name, then by its number */
+  check((await run()).endsWith("setWebhook,setWebhook") && sets.length === 7, "a name that Telegram can't find", sets);
+  check((await look()).connected && (await run()) === "", "connected by its number", sets);
+  has = fresh();
+  await setup("on", HERE, TOKEN);
+  check(has.getWebhookInfo.url === HERE, "by hand, a name that Telegram can't find");
+  number = { Status: 2 };
+  has = fresh();
+  is = await look();
+  check(!is.connected && is.menu && is.problem.includes("resolve host"), "no number", is);
+  lost = false;
   /* one that fails doesn't stop the rest */
   has = fresh();
   refuse = "setMyDescription";
   check((await run()).split(",").length === 5 && sets.includes("setWebhook"), "one is refused", sets);
+  is = await look();
+  check(is.connected && !is.menu && is.problem.includes("setMyDescription"), "refused, and the page says", is);
   for (refuse of ["down", "getMe", "getWebhookInfo"]) {
     is = JSON.stringify(await look());
     await run();

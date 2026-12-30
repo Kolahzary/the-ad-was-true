@@ -115,6 +115,7 @@ A new line needs a `deploy`. The bot leaves out games that the website doesn't h
   `node setup.mjs off`. The bot stays, but answers nobody. Step 3 brings it back. The links from step 6 only stop when you also
   disable the Mini App in @BotFather. To take the Worker away: `wrangler delete`. To take the bot away for good: `/deletebot` in @BotFather.
 - **If somebody else may have the token:** `/revoke` in @BotFather makes a new one. Then do step 3 again.
-- **It does not answer:** `/status` at the Worker's address says whether it is connected, without anything secret. `node setup.mjs look` says what Telegram got from the Worker. `403` means that the tokens in steps 3 and 4 are not the same.
+- **It does not answer:** `/status` at the Worker's address says whether it is connected and what is wrong, without anything secret. Opening it also
+  repairs what it can. `node setup.mjs look` says what Telegram got from the Worker. `403` means that the tokens in steps 3 and 4 are not the same.
 - `node telegram/test.mjs` tests it without Telegram and without Cloudflare, and is part of `pnpm test`. `pnpm browser` opens the pages as
   Telegram does.
