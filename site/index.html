@@ -380,11 +380,12 @@
         <button id="icon">Add to home screen</button>
       </div>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="32" hidden>
+      <aside id="note" data-note="33" hidden>
         <p>
           <strong>New:</strong> fifteen more evenings in The sushi belt, with a parrot and people who wait for a stool.
-          And a new game, The gears at the gate: put gears on the pegs, pull the lever, and see if your machine holds
-          off the horde.
+          And two new games. The gears at the gate: put gears on the pegs, pull the lever, and see if your machine holds
+          off the horde. Bucket brigade: the street burns, somebody sleeps in the barrel, and you can only be in one
+          place.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -879,6 +880,20 @@
               <b id="grt"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="bucket-brigade/index.html" data-kind="action"
+            ><div class="pic">
+              <img
+                src="pictures/bucket-brigade.jpg"
+                alt="Villagers with yellow helmets and hoses at the end of a street full of small angry flames, a sleeping elephant in a glass barrel on the left and buckets in a channel on the right"
+              />
+            </div>
+            <div class="txt">
+              <h2>Bucket brigade</h2>
+              <p>The street, the buckets, the barrel. You can only be in one of them.</p>
+              <b id="bkt"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -977,6 +992,7 @@
         set("fsh", fish ? `${fish} of 25 seas` : "");
         set("brb", sum(read("barber")) ? `${sum(read("barber"))} of 84 stars` : "");
         set("grt", sum(read("gears")) ? `${sum(read("gears"))} of 45 stars` : "");
+        set("bkt", sum(read("buckets")) ? `${sum(read("buckets"))} of 45 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),

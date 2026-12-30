@@ -12,6 +12,7 @@ const GAMES = join(import.meta.dirname, "../games"),
  *  `rules`: a rule that changed how some levels are won, without a change in the levels: which ones, and a word for the rule.
  *  Not here: Army and gates (one long bridge) and One week at the court (endings). */
 export const LEVELS = {
+  "bucket-brigade": { save: "buckets", from: "levels.ts", but: ["say", "key"] },
   "bring-the-sheep-home": { save: "sheep", from: "fields.ts", list: (m) => m.CHAPTERS.flatMap((c) => c.fields) },
   "dig-to-the-fish": { save: "digfish", from: "levels.ts", but: ["tip", "stuck", "say", "fresh", "stars", "way"] },
   "drive-the-digger": { save: "digger", from: "mines.ts", list: (m) => m.PLANS, but: ["par"] },

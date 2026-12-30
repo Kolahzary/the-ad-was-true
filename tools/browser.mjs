@@ -818,6 +818,36 @@ const inTheFight = async (page, check, look) => {
   await look("changed");
 };
 
+/** Bucket brigade: a finger that slides to the barrel and stays there loses, and the card says why. */
+const tooLong = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}bucket-brigade/index.html`);
+  await page.click("#skip");
+  await page.evaluate(() => brigade.start("greedy"));
+  const to = (x) => page.evaluate((x) => brigade.at(x), x);
+  await page.mouse.move(...(await to(5)));
+  await page.mouse.down();
+  await page.mouse.move(...(await to(1.3)), { steps: 4 });
+  check(await page.evaluate(() => brigade.mode === "run"), "a touch doesn't begin the evening");
+  /* time goes by quicker for this one */
+  await page.evaluate(() => {
+    for (let i = 0; i < 60; i++) brigade.tick(0.1);
+  });
+  const now = await page.evaluate(() => ({
+    at: brigade.placeOf(brigade.fire.x),
+    out: "smith" in brigade.fire.helpers,
+  }));
+  check(now.at === "barrel" && now.out, "the finger is at the barrel, and", JSON.stringify(now));
+  await look("at the barrel");
+  await page.evaluate(() => {
+    for (let i = 0; i < 900 && brigade.mode === "run"; i++) brigade.tick(0.1);
+  });
+  await page.mouse.up();
+  await page.waitForSelector("#ag:visible");
+  const says = await page.locator("#card").textContent();
+  check(says.includes("The barrel could wait"), "too long at the barrel, and it says", says);
+  await look("too long");
+};
+
 /** Somebody who has done every level, and two have changed since: those two say so, where one can see it. */
 const badges = (game) => async (page, check, look) => {
   const { save } = LEVELS[game],
@@ -995,6 +1025,7 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin"))
     jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
   if (games.includes("gears-at-the-gate")) jobs.push({ run: (b) => visit(b, "in the fight", size, false, inTheFight) });
+  if (games.includes("bucket-brigade")) jobs.push({ run: (b) => visit(b, "too long", size, false, tooLong) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
