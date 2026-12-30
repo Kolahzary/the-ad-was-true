@@ -2868,7 +2868,15 @@ const howItWent = async (page, check, look) => {
     row.games,
   );
   for (const q of came)
-    check(Object.keys(q).join() === "do,who,all" && q.all.every((a) => a.length === 10), "sends", JSON.stringify(q));
+    check(
+      Object.keys(q).join() === "do,who,all" && q.all.every((a) => a.length === (q.do === "ways" ? 4 : 10)),
+      "sends",
+      JSON.stringify(q),
+    );
+  /* and how it was played: as "Send us this try" would send it */
+  await soon(page, check, "how it was played does not arrive", async () => w.rows("ways").length === 1);
+  const [played] = w.rows("ways");
+  check(/^try=the-door&pulls=\w+\.\d+&end=/.test(played?.way), "it was played", JSON.stringify(played));
 
   /* off: not one request, also after a reload, in another game and with new stars. What was sent can still be deleted */
   await page.goto(settings);
@@ -2894,7 +2902,7 @@ const howItWent = async (page, check, look) => {
   await page.click("#forget");
   await page.click("#yes");
   await said(page, "Deleted");
-  check(!w.rows().length, "after deleting there is", w.rows().length);
+  check(!w.rows().length && !w.rows("ways").length, "after deleting there is", w.rows().length);
   await is("[false,false,true,false]", "after deleting the switch is");
   check((await stars(page, "kingwall")).includes("greens"), "deleting takes the progress along");
   came.length = n;
@@ -2951,6 +2959,9 @@ const howItWentInTheApp = async (page, check, look) => {
     "played at",
     w.rows()[0],
   );
+  /* how it was played goes out right after the results */
+  const ways = () => came.filter((q) => q.do === "ways").length;
+  await soon(page, check, "how it was played is not told", async () => ways() === 1);
   const n = came.length;
   await page.goto(`${APP}index.html`);
   await page.goto(settings);

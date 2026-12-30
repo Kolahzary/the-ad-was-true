@@ -19,6 +19,8 @@ declare const between: {
   tried(id: string | number): void;
   /** The try that began last is lost. */
   lost(): void;
+  /** How it was played, as in try.ts of the game, when it is decided. Not there in older versions. */
+  way?(id: string, text: string): void;
   /** Before something is saved, see shared/results.js. Not there in older versions. */
   saving?(key: string, will: string): void;
   /** How levels went, unless somebody switched that off. Not there in older versions. */

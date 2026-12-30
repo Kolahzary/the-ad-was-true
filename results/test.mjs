@@ -1,8 +1,11 @@
 // The Worker with a real SQLite table, without Cloudflare: what it takes and refuses, that nothing counts twice, that it keeps no more
 // than README.md says, and that it deletes and never gives anything out. Part of shared/test.mjs, with what the pages do (shared/results.test.mjs).
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { make } from "./here.mjs";
 import { show } from "./show.mjs";
+import { ways } from "./ways.mjs";
+import { allLevels } from "../tools/results.mjs";
 
 const W = ["web", "2026-12-30", ""],
   read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"),
@@ -192,6 +195,79 @@ export const testWorker = async (check) => {
       }),
       r = await down.ask({ do: "add", who, all: [one] });
     check(r.status === 503 && !(await r.text()).includes("limit"), "a broken table gives", r.status);
+  }
+  /* ---------- how a level was played: only what a game writes, a few of each, and deleted with the rest ---------- */
+  {
+    /* the levels as the games have them come from a build. A fresh copy of the repo has none yet */
+    for (const game of ["pull-the-pin", "save-the-dog"]) {
+      const cwd = new URL(`../games/${game}`, import.meta.url).pathname;
+      if (!existsSync(`${cwd}/src/levels.gen.json`))
+        execFileSync(process.execPath, ["build.mjs"], { cwd, env: { ...process.env, PWD: cwd } });
+    }
+    const versions = await allLevels(),
+      real = JSON.stringify(versions),
+      v = (game, id) => versions[game].levels.find(([k]) => k === id)[1],
+      gen = JSON.parse(read("../games/pull-the-pin/src/levels.gen.json")).levels["the-door"],
+      ours = gen.solution.map((id, i) => `${id}.${i * 200 + 12}`).join("_"),
+      door = (stars, pulls = ours, tries = 1) =>
+        `try=the-door&pulls=${pulls}&end=900&stars=${stars}&tries=${tries}&hints=0&rules=0123abc`,
+      dog = `dog=first-line&lines=0.100.200.110.210_60.5.5.6.6&end=700&stars=2&tries=3&hint=0&cheap=0&rules=0123abc`,
+      pin = (text) => ["pull-the-pin", "the-door", v("pull-the-pin", "the-door"), text],
+      w = await make({ levels: real }),
+      send = async (all, from = who) => (await w.ask({ do: "ways", who: from, all })).status,
+      kept = () => w.rows("ways").map((r) => `${r.level} ${r.stars}`);
+    const [firstDog] = versions["save-the-dog"].levels[0],
+      aDog = ["save-the-dog", firstDog, v("save-the-dog", firstDog), dog.replace("first-line", firstDog)];
+    check((await send([pin(door(3)), pin(door(0)), aDog])) === 200 && kept().length === 3, "of three ways", kept());
+    check(
+      Object.keys(w.rows("ways")[0]).join() === "game,level,version,stars,who,way" && !w.rows().length,
+      "keeps",
+      w.rows("ways"),
+    );
+    await send([pin(door(3)), pin(door(3, "b.1"))]);
+    check(kept().length === 3, "one device gives the same stars twice", kept());
+    for (const [what, all] of [
+      ["another game", [["king-on-the-wall", "greens", "x", door(3)]]],
+      ["another level", [["pull-the-pin", "the-floor", v("pull-the-pin", "the-floor"), door(3)]]],
+      ["four stars", [pin(door(4))]],
+      ["no pins", [pin(door(3, ""))]],
+      ["words", [pin(`${door(3)}&say=hello`)]],
+      ["words in a pin", [pin(door(3, "hello world.1"))]],
+      ["something long", [pin(door(3, Array(400).fill("a.12345678").join("_")))]],
+      ["a line of one number", [[...aDog.slice(0, 3), aDog[3].replace("0.100.200.110.210", "0.1")]]],
+      ["a dog in Pull the pin", [pin(aDog[3])]],
+      ["nine at once", Array(9).fill(pin(door(3)))],
+      ["something else", [[...pin(door(3)), 1]]],
+      ["nothing", []],
+    ])
+      check((await send(all, other)) === 400, "takes", what);
+    check((await send([["pull-the-pin", "the-door", "old", door(3)]], other)) === 200, "an older level is a fault");
+    check(kept().length === 3, "takes something strange", kept());
+    /* what a pattern has to look at for long, it must not */
+    const began = performance.now();
+    await send([pin(door(3, `${"a.1_".repeat(990)}!`))], other);
+    await send([[...aDog.slice(0, 3), `dog=${firstDog}&lines=${"1.1.1_".repeat(660)}!`]], other);
+    check(performance.now() - began < 500, "looks at a strange way for", performance.now() - began);
+
+    /* ten of each are enough. The others still get in */
+    for (let i = 0; i < 14; i++) await send([pin(door(1)), pin(door(3))], `${i}`.padStart(32, "c"));
+    check(kept().filter((k) => k === "the-door 1").length === 10, "of 14 with one star it keeps", kept());
+    check(kept().filter((k) => k === "the-door 3").length === 10, "of 15 with three stars it keeps", kept());
+    check((await send([pin(door(2))], other)) === 200 && kept().includes("the-door 2"), "is full for two stars too");
+
+    const text = (await ways(w.rows("ways"), versions)).join("\n");
+    check(text.includes("(the-door)") && text.includes(", our way, tries 1  https://"), "ways.mjs says", text);
+    check(!text.includes("made them up"), "ways.mjs doubts a real one", text);
+    const [strange] = w.rows("ways").filter((r) => r.level === "the-door");
+    const doubt = (await ways([{ ...strange, way: door(3, "nopin.5") }], versions)).join("\n");
+    check(doubt.includes("1 could not be played") && !doubt.includes("https"), "ways.mjs believes", doubt);
+    await w.ask({ do: "delete", who });
+    check(!w.rows("ways").some((r) => r.who === who) && kept().length === 20, "deleting leaves", kept().length);
+
+    const today = await make({ levels: real });
+    today.db.exec(`INSERT INTO days VALUES ('${new Date().toISOString().slice(0, 10)}', 25000)`);
+    const no = await today.ask({ do: "ways", who, all: [pin(door(3))] });
+    check(no.status === 507 && !today.rows("ways").length, "a full day takes ways", no.status);
   }
   /* results stay, however old they are. Only the counts of earlier days go */
   {

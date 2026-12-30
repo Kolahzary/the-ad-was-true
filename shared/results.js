@@ -1,15 +1,18 @@
 // How a level went, told to us unless somebody has switched that off, see results/README.md. While it is off between.js doesn't even load
 // this: nothing is remembered and nothing leaves the device. No page needed.
 //   "level-results"       "yes" or "no", from the switch in Settings. Not there: nobody has touched it, and the default in between.js counts
-//   "level-results-kept"  { who, t, q, had }: the random number, what was told about each level, what still has to go out,
-//                         and whether the stars that were there before were told
+//   "level-results-kept"  { who, t, q, w, had }: the random number, what was told about each level, what still has to go out (results,
+//                         and how two of the games were played), and whether the stars that were there before were told
 // Both names have a dash, so collect() in progress.js leaves them out: codes, linked devices and the Telegram account never get them.
 export const SAID = "level-results";
 const KEPT = "level-results-kept",
   /** What did not get through by then is dropped. */
   PATIENCE = 3 * 864e5,
   /** Results in one go. */
-  MOST = 200;
+  MOST = 200,
+  /** Ways to play a level in one go, and how long one may be. */
+  WAYS = 8,
+  LONGEST = 4000;
 
 /** 128 random bits, made when something is sent for the first time. Only for this, from nothing that is known about the player. */
 const newNumber = () =>
@@ -45,10 +48,10 @@ export const results = (store, levels, ask, where, on, now = Date.now) => {
     versions[game] = new Map(g.levels);
     gameOf[g.save] = game;
   }
-  const kept = () => ({ t: {}, q: [], had: 0, ...read(store[KEPT]) }),
+  const kept = () => ({ t: {}, q: [], w: [], had: 0, ...read(store[KEPT]) }),
     keep = (s) => store.setItem(KEPT, JSON.stringify(s));
-  /* [version, tries, stars, the last try that was lost] */
-  const about = (s, game, id) => (s.t[`${game}/${id}`] ??= ["", 0, 0, 0]),
+  /* [version, tries, stars, the last try that was lost, which ways were told: 1 lost, 2 one star, 4 two, 8 three] */
+  const about = (s, game, id) => (s.t[`${game}/${id}`] ??= ["", 0, 0, 0, 0]),
     tell = (s, game, id, what, stars, n) =>
       s.q.push([now(), game, id, versions[game].get(id), what, stars, n, ...where]);
   const saves = (game) => [levels[game].save, ...(game === "picnic-panic" ? ["picnicBest"] : [])],
@@ -56,30 +59,37 @@ export const results = (store, levels, ask, where, on, now = Date.now) => {
   let at = null,
     busy = null;
 
-  const flush = async () => {
+  /** The first of what waits in one of the lists, q or w. Gives back whether more of it can go now. */
+  const send = async (list, most, make) => {
     const s = kept();
-    if (!on() || !s.q.length) return;
-    const fresh = s.q.filter(([t]) => now() - t < PATIENCE),
-      part = fresh.slice(0, MOST);
-    if (fresh.length < s.q.length) keep({ ...s, q: fresh });
-    if (!part.length) return;
-    if (!s.who) keep({ ...s, q: fresh, who: (s.who = newNumber()) });
+    if (!on() || !s[list].length) return false;
+    const fresh = s[list].filter(([t]) => now() - t < PATIENCE),
+      part = fresh.slice(0, most);
+    if (fresh.length < s[list].length) keep({ ...s, [list]: fresh });
+    if (!part.length) return false;
+    if (!s.who) keep({ ...s, [list]: fresh, who: (s.who = newNumber()) });
     let r;
     try {
-      r = await ask({
-        do: "add",
-        who: s.who,
-        all: part.map(([t, ...rest]) => [Math.max(0, Math.round((now() - t) / 1000)), ...rest]),
-      });
+      r = await ask(make(s.who, part));
     } catch {
       /* no internet: the next time. Should it have arrived all the same, the Worker knows it already */
-      return;
+      return false;
     }
     /* what it can't use now it can't use later either. Too many at once, or a bad moment: later */
-    if (!r.ok && ![400, 413].includes(r.status)) return;
+    if (!r.ok && ![400, 413].includes(r.status)) return false;
     const gone = new Set(part.map((q) => JSON.stringify(q))),
       then = kept();
-    if (then.who === s.who) keep({ ...then, q: then.q.filter((q) => !gone.has(JSON.stringify(q))) });
+    if (then.who === s.who) keep({ ...then, [list]: then[list].filter((q) => !gone.has(JSON.stringify(q))) });
+    return fresh.length > most;
+  };
+  const flush = async () => {
+    await send("q", MOST, (who, part) => ({
+      do: "add",
+      who,
+      all: part.map(([t, ...rest]) => [Math.max(0, Math.round((now() - t) / 1000)), ...rest]),
+    }));
+    const ways = () => send("w", WAYS, (who, part) => ({ do: "ways", who, all: part.map(([, ...rest]) => rest) }));
+    while (await ways());
   };
   /** The stars that are there already, at the first time. */
   const before = () => {
@@ -107,7 +117,7 @@ export const results = (store, levels, ask, where, on, now = Date.now) => {
     begin: () => {
       /* what was still waiting when it was switched off is not sent. The stars won since then are */
       const s = kept();
-      keep({ ...s, t: s.who ? s.t : {}, q: [], had: 0 });
+      keep({ ...s, t: s.who ? s.t : {}, q: [], w: [], had: 0 });
       store.setItem(SAID, "yes");
       before();
       return api.flush();
@@ -133,6 +143,7 @@ export const results = (store, levels, ask, where, on, now = Date.now) => {
       const a = about(s, ...at),
         v = versions[game].get(at[1]);
       /* never solved, and now it is another level */
+      if (a[0] !== v) a[4] = 0;
       if (a[0] !== v && !a[2]) a.splice(0, 4, v, 0, 0, 0);
       a[0] = v;
       a[1]++;
@@ -147,6 +158,17 @@ export const results = (store, levels, ask, where, on, now = Date.now) => {
       if (a[2] || done(...at) || a[3] === a[1]) return;
       a[3] = a[1];
       tell(s, ...at, "lost", 0, a[1]);
+      keep(s);
+    },
+    /** How the level that began last was played: one that was lost, and one for each number of stars. More from the same device says little. */
+    way: (game, id, text) => {
+      const s = kept(),
+        stars = Number(/&stars=([0-3])&/.exec(text)?.[1] ?? NaN);
+      if (!on() || at?.[0] !== game || at[1] !== `${id}` || !(stars >= 0) || text.length > LONGEST) return;
+      const a = about(s, ...at);
+      if (a[4] & (1 << stars)) return;
+      a[4] |= 1 << stars;
+      s.w.push([now(), ...at, versions[game].get(at[1]), text]);
       keep(s);
     },
     /** A game is saving: levels solved for the first time in it, or with more stars than ever. */

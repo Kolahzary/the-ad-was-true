@@ -1171,6 +1171,7 @@ const over = () => {
     day = today,
     next = day === null ? ORDER[ORDER.indexOf(q) + 1] : undefined;
   mode = "over";
+  if (day === null) between.way?.(q, packed(thisTry()));
   hushed();
   if (o.won) {
     const n = Math.max(1, o.stars - (hinted ? 1 : 0)),
