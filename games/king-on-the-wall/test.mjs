@@ -62,14 +62,14 @@ const wins = (l, who, n, tries = 0) => {
   }
   return w;
 };
-const lazy = (l, seed) => {
+const lazy = (l, seed, eye = 2) => {
   const g = new Siege(l, seed * 13),
     rnd = random(seed * 7 + 3);
   let wait = 0.8;
   while (!g.outcome && g.t < 600) {
     wait -= DT;
     if (wait <= 0) {
-      wait = 2 * (0.7 + rnd() * 0.6);
+      wait = eye * (0.7 + rnd() * 0.6);
       const p = ["bow", "spoon"].find((p) => g.price(p)),
         f = g.foes.filter((f) => f.kind !== "carrot").sort((a, b) => a.y - b.y)[0];
       if (p && g.price(p) <= g.purse) g.buy(p);
@@ -374,6 +374,12 @@ const later = (l, n) => {
   }
   if (l.id === "gold") need("no gold", count("good", { ...h, gold: false }), 0, 3);
   if (["beans", "salad", "over", "purse"].includes(l.id)) need("only forks", count("good", { ...h, forks: 9 }), 0, 4);
+  /* only the bow, then only the spoon, and always the nearest one, by somebody quick and somebody slow: hardly ever two stars */
+  if (l.shut?.length !== 3) {
+    let two = 0;
+    for (let i = 1; i <= N; i++) for (const eye of [0.8, 2]) if (lazy(l, i, eye) >= 2) two++;
+    need("only bow and spoon", two, 0, 3);
+  }
   const poor = wins(l, "poor", N);
   need("poor", poor, 0, 10);
   need("idle", wins(l, "idle", 1), 0, 0);
