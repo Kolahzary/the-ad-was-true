@@ -908,6 +908,8 @@ const moreBars = async (page, check, look) => {
   check((await page.locator("#go").textContent()) === "Play 7-1", "Play doesn't go on with 7-1");
   await look("new bars");
   await page.click("#go");
+  /* the bar is there one frame after the tap: on a busy computer the first push would hit nothing */
+  await page.waitForSelector("#cv:visible");
   const settle = () =>
       page.evaluate(() => {
         for (let i = 0; i < 400 && bar.busy; i++) bar.tick(1 / 30);
