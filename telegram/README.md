@@ -4,6 +4,8 @@ People open the games inside Telegram, from the bot. A small Cloudflare Worker a
 
 - `/start` shows what this is, with a button that opens the start page. `/games` asks what kind (`/puzzles`, `/action` and so on), then lists
   those games, and a tap opens one. "Surprise me" opens another game each time. The kinds are `data-kind` on the tiles in `site/index.html`.
+- **The name of a game whose ad somebody saw**, like Homescapes: the bot answers with our games of that kind, and where that was seen (`/ads` explains it).
+  Small typing mistakes are fine, and the names of our own games work too. The names are in `ads.json`, see below.
 - `/progress` says how to bring progress over from the app or the website, and opens the page to paste it. Apps before 1.8 can't copy it, although their
   Settings say "Newest" (that is about the games): they need the newest app first, installed over the old one. A code sent to the bot gets the same button.
 - `/app` leads to the newest release. No older ones: Android doesn't install them over a newer app, and uninstalling deletes the progress.
@@ -91,6 +93,17 @@ Only a real phone shows these. Best on Android and on an iPhone:
    Telegram says "Sent message" even when it wasn't, so look into the chat.
 10. Add to home screen: does the icon open the games?
 11. On the website, in Settings, tap Play in Telegram. Does Telegram open its settings page, and does pasting the code work?
+
+## The names in `ads.json`
+
+They only say that an ad for a game showed something like one of ours. So:
+
+- No line without a public source that names the game **and** says what its ad showed: a review, a ruling, an article. `seen` is the month of that source.
+- Neutral words only. The bot says what was seen, never what to think of it, and that our games have nothing to do with the makers.
+- Names and links, no logos, pictures or films from the ads. The names stay here: not in our games, their titles or the app.
+- Is a line wrong, or should a name go? [Open an issue](https://github.com/Kolahzary/the-ad-was-true/issues), it is quickly taken out.
+
+A new line needs a `deploy`. The bot leaves out games that the website doesn't have.
 
 ## Later
 

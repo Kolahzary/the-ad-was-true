@@ -148,6 +148,81 @@ for (const g of list) {
   const to = new URL(buttons(a).find((b) => b.text === "Share").url).searchParams;
   check(to.get("url") === `https://t.me/${BOT}?startapp=${g.game}` && to.get("text") === g.title, "shares", `${to}`);
 }
+/* the name of a game whose ad somebody saw */
+{
+  const ads = JSON.parse(read("ads.json")),
+    names = [...new Set(ads.map((a) => a.name))],
+    to = async (text) => {
+      const a = await says(text);
+      return a.text.startsWith("Ads for ") ? /^Ads for (.+?) have shown/.exec(a.text)[1] : a.text.split("\n")[0];
+    };
+  for (const a of ads) {
+    const what = `${a.name}, ${a.game}`;
+    check(Object.keys(a).join() === "name,game,seen,source", what, "has", Object.keys(a));
+    check(
+      list.some((g) => g.game === a.game),
+      what,
+      "is no game of ours",
+    );
+    check(/^20[12]\d-(0[1-9]|1[0-2])$/.test(a.seen) && a.seen <= new Date().toISOString().slice(0, 7), what, a.seen);
+    check(/^https:\/\/[^\s?#]+$/.test(a.source), what, "comes from", a.source);
+  }
+  check(new Set(ads.map((a) => `${a.name} ${a.game}`)).size === ads.length, "a line is there twice");
+  for (const name of names) {
+    const mine = ads.filter((a) => a.name === name),
+      a = await says(name);
+    for (const text of [name, name.toUpperCase(), name.split(":")[0], `the ad of ${name}!`, name.replaceAll(" ", "")])
+      check((await to(text)) === name, text, "gives", await to(text));
+    check(opens(a).join() === mine.map((m) => `${SITE}${m.game}/index.html`).join(), name, "opens", opens(a));
+    for (const m of mine)
+      check(
+        buttons(a).some((b) => b.url === m.source),
+        name,
+        "doesn't show the source",
+      );
+    const order = buttons(a).map((b) => b.url ?? b.web_app.url);
+    check(
+      mine.every((m) => order[order.indexOf(`${SITE}${m.game}/index.html`) + 1] === m.source),
+      name,
+      "has a source at the wrong game",
+    );
+    check(
+      a.reply_markup.inline_keyboard.every((r) => !r[1] || r[0].web_app),
+      name,
+      "starts a row with a source",
+    );
+    /* it speaks about somebody's game: only what was seen, and that ours is not theirs */
+    check(!/fake|scam|stol|mislead|lie/i.test(a.text) && a.text.includes("nothing to do with"), name, "says", a.text);
+  }
+  for (const g of list) check((await to(g.title)) === g.title, g.title, "gives", await to(g.title));
+  for (const [text, name] of [
+    ["homescape", "Homescapes"],
+    ["Home scapes", "Homescapes"],
+    ["gold & goblins", "Gold and Goblins"],
+    ["kings choice", "King's Choice"],
+    ["whiteout", "Whiteout Survival"],
+    ["White out survival game", "Whiteout Survival"],
+    ["what is the game in the fishdom ad?", "Fishdom"],
+    ["save teh dog", "Save the dog"],
+  ])
+    check((await to(text)) === name, text, "gives", await to(text));
+  /* rather nothing than a wrong name */
+  for (const text of [
+    "candy crush",
+    "king",
+    "merge",
+    "home",
+    "last day on earth",
+    "survival",
+    "game of thrones",
+    "ad",
+    "ok",
+  ])
+    check((await to(text)).startsWith("I don't know"), text, "gives", await to(text));
+  website = () => Promise.reject(new Error("down"));
+  check(opens(await says("Homescapes")).join() === SITE, "a name while the website is down");
+  website = () => Response.json(list);
+}
 /* bringing progress along, and the app that older ones need for it */
 {
   const p = await says("/progress"),
@@ -191,7 +266,7 @@ for (const [what, w] of [
 website = () => Response.json(list);
 for (const text of ["hello", "/help", "/", "<b>x</b>", "/start\n\n", "x ".repeat(2048)]) {
   const a = await says(text);
-  check(opens(a).length === 1 && a.text.includes("/games") && a.text.length < 200, "to", text.slice(0, 20), "says", a);
+  check(opens(a).length === 1 && a.text.includes("/games") && a.text.length < 300, "to", text.slice(0, 20), "says", a);
 }
 /* nothing to say, but Telegram must not send it again */
 for (const body of [
@@ -351,7 +426,7 @@ check(!/console\.|\.put\(|D1|KV/.test(read("worker.ts")), "the Worker writes som
   check(done.setMySettings.can_join_groups === false, "can be added to groups, where the buttons don't work");
   check(done.setChatMenuButton.menu_button.web_app.url === SITE, "the button next to the text field");
   for (const { command } of done.setMyCommands.commands)
-    check(!(await says(`/${command}`)).text.startsWith("I only know"), command, "is in the menu and does nothing");
+    check(!(await says(`/${command}`)).text.startsWith("I don't know"), command, "is in the menu and does nothing");
   check(said.includes("t.me/some_bot?startapp=pull-the-pin"), "on says", said);
   main = false;
   ({ said, done } = await run("look"));

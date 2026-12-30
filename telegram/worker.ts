@@ -1,6 +1,8 @@
 // Answers what people write to the Telegram bot. A Cloudflare Worker that keeps nothing, see README.md in this folder.
 //   POST /        one message, sent on by Telegram. The answer to Telegram is what the bot says, so nothing is sent from here
 //   POST /share   { data, game } from a page inside Telegram: makes a card of that game, which the player then sends to somebody
+import ads from "./ads.json" with { type: "json" };
+
 export interface Env {
   /** The bot's token from @BotFather. Without one the bot is deaf. */
   BOT_TOKEN?: string;
@@ -83,6 +85,55 @@ export const rows = (buttons: Button[]) => {
   return out;
 };
 
+/** "King's Choice!" and "kings choice" are the same: small letters and figures, with one space between words. */
+const plain = (s: string) =>
+    s
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[\u0300-\u036f'’®™]/g, "")
+      .replaceAll("&", " and ")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim(),
+  /** How many letters are wrong, missing or too many. */
+  slips = (a: string, b: string) => {
+    let row = [...Array(b.length + 1).keys()];
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++)
+        next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[b.length];
+  };
+/** The name that somebody means, or nothing. Rather nothing than a wrong one: it says something about somebody's game. */
+export const meant = (text: string, names: string[]) => {
+  const said = plain(text),
+    /* "whiteout survival game" */
+    tight = said.replace(/ (game|ad|ads|app)$/, "").replaceAll(" ", "");
+  if (said.length < 3 || said.length > 100) return;
+  /* what stands before the colon is a name too: Z Route: Redemption */
+  const all = names.flatMap((name) => [...new Set([name, name.split(":")[0]])].map((n) => ({ name, n: plain(n) }))),
+    only = (some: typeof all) => {
+      const found = [...new Set(some.map((s) => s.name))];
+      return found.length === 1 ? found[0] : undefined;
+    },
+    /* "the ad for homescapes": the longest name in it */
+    inside = all.filter(({ n }) => ` ${said} `.includes(` ${n} `)).sort((a, b) => b.n.length - a.n.length);
+  return (
+    all.find(({ n }) => n.replaceAll(" ", "") === tight)?.name ??
+    inside[0]?.name ??
+    (tight.length >= 5 ? only(all.filter(({ n }) => n.replaceAll(" ", "").startsWith(tight))) : undefined) ??
+    only(
+      all.filter(({ n }) => {
+        const right = n.replaceAll(" ", "");
+        return slips(tight, right) <= (right.length >= 10 ? 2 : right.length >= 6 ? 1 : 0);
+      }),
+    )
+  );
+};
+const month = (seen: string) =>
+  new Date(`${seen}-01T00:00:00Z`).toLocaleDateString("en", { month: "short", year: "numeric", timeZone: "UTC" });
+
 const linkTo = (bot: string, game: string) => `https://t.me/${bot}?startapp=${game}`;
 /** A card with the picture, a word about the game and a Play button. The player chooses who gets it, the bot only learns which game. */
 const share = async (request: Request, env: Env) => {
@@ -150,27 +201,28 @@ const answer = async (text: string, { SITE: site, BOT: bot }: Env) => {
         : { is_disabled: true },
     }),
     [, command, what] = /^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?/i.exec(text) ?? [];
+  const pickOne = (g: Game) =>
+    say(
+      `${g.title}\n${g.text}`,
+      [
+        [open("Play", g.game)],
+        [
+          {
+            text: "Share",
+            url: `https://t.me/share/url?url=${encodeURIComponent(linkTo(bot, g.game))}&text=${encodeURIComponent(g.title)}`,
+          },
+          open("All games"),
+        ],
+      ],
+      `${site}${g.game}/index.html`,
+    );
   if (command === "start") {
     /* t.me/<bot>?start=pull-the-pin */
     const g = what && (await games(site)).find((g) => g.game === what);
-    if (g)
-      return say(
-        `${g.title}\n${g.text}`,
-        [
-          [open("Play", g.game)],
-          [
-            {
-              text: "Share",
-              url: `https://t.me/share/url?url=${encodeURIComponent(linkTo(bot, g.game))}&text=${encodeURIComponent(g.title)}`,
-            },
-            open("All games"),
-          ],
-        ],
-        `${site}${g.game}/index.html`,
-      );
+    if (g) return pickOne(g);
     return say(
       /* the picture above it already says what this is */
-      "Open them all below, or send /games to pick one here.",
+      "Open them all below, or send /games to pick one here.\n\nYou saw an ad? Send me the name of its game.",
       [[open("Play")]],
       site,
     );
@@ -207,6 +259,34 @@ There is no app for the iPhone, but all the games open right here.`,
   /* the code itself, sent to the bot. A long one arrives in pieces */
   if (/ADTRUE\d+-/.test(text) || /^[\w-]{200,}\.?$/.test(text.trim()))
     return say("That is your progress. I can't load it from a message: tap the button and paste it there.", [[paste]]);
+  if (command === "ads")
+    return say(
+      "Send me the name of a game whose ad you saw, like Homescapes or Gold and Goblins. I look for a game of ours that you can really play like that.",
+      [[open("All games")]],
+    );
+  /* no command: the name of a game, somebody else's or one of ours */
+  if (!text.startsWith("/")) {
+    const list = await games(site),
+      own = meant(
+        text,
+        list.map((g) => g.title),
+      ),
+      name = own ?? meant(text, [...new Set(ads.map((a) => a.name))]);
+    if (own) return pickOne(list.find((g) => g.title === own)!);
+    const seen = ads.flatMap((a) => {
+      const g = a.name === name && list.find((g) => g.game === a.game);
+      return g ? [{ ...a, title: g.title }] : [];
+    });
+    if (seen.length)
+      return say(
+        seen.length > 1
+          ? `Ads for ${name} have shown games like these.\n\nThese are our own games. They have nothing to do with the makers of ${name}.`
+          : `Ads for ${name} have shown a game like this one.\n\nThis is our own game. It has nothing to do with the makers of ${name}.`,
+        /* each game with its source, never the source of another one next to it */
+        seen.flatMap((a) => rows([open(a.title, a.game), { text: `Source, ${month(a.seen)}`, url: a.source }])),
+      );
+    if (name) return say("The list is not answering just now. All the games are here:", [[open("All games")]]);
+  }
   /* too many for one list: first what kind. The kinds come with the games, so a new one needs nothing here */
   const list = command ? await games(site) : [],
     pick = (some: Game[]) => say("Pick a game, it opens right here.", rows(some.map((g) => open(g.title, g.game))));
@@ -226,7 +306,7 @@ There is no app for the iPhone, but all the games open right here.`,
   const some = list.filter((g) => g.kind && g.kind === command?.toLowerCase());
   if (some.length) return pick(some);
   return say(
-    "I only know these:\n\n/games to pick a game\n/progress to bring your stars from the app or the website\n/app for the Android app",
+    "I don't know that one yet. Send me the name of a game whose ad you saw, or one of these:\n\n/games to pick a game\n/progress to bring your stars from the app or the website\n/app for the Android app",
     [[open("All games")]],
   );
 };
