@@ -55,13 +55,15 @@ It prints an address like `https://the-ad-was-true-bot.<you>.workers.dev`. Copy 
 pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 secret put BOT_TOKEN
 ```
 
-**4. Connect the two.** With the address from step 2. It asks for the token once more, without showing it:
+**4. Connect the two.** The address from step 2 has to stand in `wrangler.jsonc` as `HERE`. If you change it there, `deploy` again. Then the Worker does
+the rest by itself within fifteen minutes, and `https://the-ad-was-true-bot.<you>.workers.dev/status` says `"connected":true`. Don't want to wait?
+This does the same at once. It asks for the token once more, without showing it:
 
 ```bash
 node setup.mjs on https://the-ad-was-true-bot.<you>.workers.dev
 ```
 
-This sets the webhook, the menu with the commands, the description and the Play button next to the text field, and keeps the bot out of groups, where
+Both set the webhook, the menu with the commands, the description and the Play button next to the text field, and keep the bot out of groups, where
 its buttons don't work.
 
 **5. Give it a face.** In @BotFather, `/setuserpic`, choose the bot, and send `photo.png` from this folder as a photo.
@@ -107,11 +109,12 @@ A new line needs a `deploy`. The bot leaves out games that the website doesn't h
 
 ## Later
 
-- **After a change in this folder:** `deploy` again. After a change of the commands in `setup.mjs` also step 4: until then a new command works, but the
-  menu doesn't show it. A new game needs nothing.
-- **To switch it off:** `node setup.mjs off`. The bot stays, but answers nobody. `on` brings it back. The links from step 6 only stop when you also
+- **After a change in this folder:** `deploy` again. The Worker looks every fifteen minutes whether the menu, the texts and the connection are as
+  `connect.ts` says, and puts right what isn't. A new game needs nothing.
+- **To switch it off:** take the token away from the Worker with `wrangler secret delete BOT_TOKEN`, or it switches itself on again. Then
+  `node setup.mjs off`. The bot stays, but answers nobody. Step 3 brings it back. The links from step 6 only stop when you also
   disable the Mini App in @BotFather. To take the Worker away: `wrangler delete`. To take the bot away for good: `/deletebot` in @BotFather.
-- **If somebody else may have the token:** `/revoke` in @BotFather makes a new one. Then do steps 3 and 4 again.
-- **It does not answer:** `node setup.mjs look` says what Telegram got from the Worker. `403` means that the tokens in steps 3 and 4 are not the same.
+- **If somebody else may have the token:** `/revoke` in @BotFather makes a new one. Then do step 3 again.
+- **It does not answer:** `/status` at the Worker's address says whether it is connected, without anything secret. `node setup.mjs look` says what Telegram got from the Worker. `403` means that the tokens in steps 3 and 4 are not the same.
 - `node telegram/test.mjs` tests it without Telegram and without Cloudflare, and is part of `pnpm test`. `pnpm browser` opens the pages as
   Telegram does.

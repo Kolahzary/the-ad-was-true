@@ -1,10 +1,11 @@
-// Connects the bot in Telegram with the Worker, or takes it off again. See README.md in this folder.
+// Connects the bot in Telegram with the Worker by hand, or takes it off again. The Worker does it by itself too. See README.md in this folder.
 //   node telegram/setup.mjs on https://<the Worker's address>
 //   node telegram/setup.mjs look
 //   node telegram/setup.mjs off
 // Asks for the bot's token without showing it. It goes to Telegram and nowhere else, and is not kept.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { caller, parts } from "./connect.ts";
 import { secretOf } from "./worker.ts";
 
 const site = () => /"SITE": "([^"]+)"/.exec(readFileSync(new URL("wrangler.jsonc", import.meta.url), "utf8"))[1];
@@ -13,50 +14,20 @@ const site = () => /"SITE": "([^"]+)"/.exec(readFileSync(new URL("wrangler.jsonc
 export const setup = async (what, at, token, fetch = globalThis.fetch) => {
   /* checked first, because an address that can't be read ends up in error messages */
   if (!/^\d+:[\w-]{30,}$/.test(token)) throw new Error("That is not a token. @BotFather gives it, like 123456:ABC...");
-  const call = async (method, body = {}) => {
-    let answer;
-    try {
-      answer = await (
-        await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        })
-      ).json();
-    } catch {
-      throw new Error(`Telegram did not answer to ${method}.`);
-    }
-    if (!answer.ok) throw new Error(`Telegram refuses ${method}: ${answer.description}`);
-    return answer.result;
-  };
+  const call = caller(token, fetch);
   if (what === "off") {
     await call("deleteWebhook", { drop_pending_updates: true });
     await call("setChatMenuButton", { menu_button: { type: "commands" } });
-    return ["The bot is off: it answers nobody, and the button next to the text field no longer opens the games."];
+    return [
+      "The bot is off: it answers nobody, and the button next to the text field no longer opens the games.",
+      "The Worker switches it on again within fifteen minutes, unless you take its token away: see README.md, Later.",
+    ];
   }
   if (what === "on") {
     if (!/^https:\/\/[^/\s]+\/?$/.test(at ?? ""))
       throw new Error("Give the Worker's address, like https://name.workers.dev");
-    await call("setMyCommands", {
-      commands: [
-        { command: "games", description: "Pick a game" },
-        { command: "ads", description: "You saw an ad? Find a game like it" },
-        { command: "progress", description: "Bring your stars from the app or the website" },
-        { command: "app", description: "The app for Android" },
-        { command: "start", description: "What this is" },
-      ],
-    });
-    await call("setMyDescription", { description: "You know the ads. These are the games from them, for real." });
-    await call("setMyShortDescription", { short_description: "The games from the ads, for real." });
-    /* the buttons only work in a chat with the bot itself */
-    await call("setMySettings", { can_join_groups: false });
-    await call("setChatMenuButton", { menu_button: { type: "web_app", text: "Play", web_app: { url: site() } } });
-    await call("setWebhook", {
-      url: at.replace(/\/?$/, "/"),
-      secret_token: await secretOf(token),
-      allowed_updates: ["message"],
-      drop_pending_updates: true,
-    });
+    for (const { set, want } of parts(site(), at.replace(/\/?$/, "/"), await secretOf(token)))
+      await call(set, set === "setWebhook" ? { ...want, drop_pending_updates: true } : want);
   }
   const me = await call("getMe"),
     hook = await call("getWebhookInfo"),

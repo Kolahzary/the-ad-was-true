@@ -2,7 +2,10 @@
 //   POST /        one message, sent on by Telegram. The answer to Telegram is what the bot says, so nothing is sent from here
 //   POST /share   { data, game } from a page inside Telegram: makes a card of that game, which the player then sends to somebody
 import ads from "./ads.json" with { type: "json" };
+import { parts, repair, status } from "./connect.ts";
 
+//   GET  /status  whether Telegram and the Worker are connected, without anything secret
+// Every fifteen minutes it looks whether the bot is set up at Telegram as connect.ts says, and puts right what isn't.
 export interface Env {
   /** The bot's token from @BotFather. Without one the bot is deaf. */
   BOT_TOKEN?: string;
@@ -10,6 +13,8 @@ export interface Env {
   SITE: string;
   /** The bot's username, for links to it. */
   BOT: string;
+  /** The Worker's own address, with a slash at the end. */
+  HERE: string;
 }
 export interface Game {
   game: string;
@@ -311,11 +316,19 @@ There is no app for the iPhone, but all the games open right here.`,
   );
 };
 
-const done = (status = 200) => new Response(null, { status });
+const done = (status = 200) => new Response(null, { status }),
+  mine = async (env: Env) => parts(env.SITE, env.HERE, env.BOT_TOKEN ? await secretOf(env.BOT_TOKEN) : "");
+/* anybody can open the status page, so Telegram is asked once a minute at most */
+let last: { at: number; is: ReturnType<typeof status> } | undefined;
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (request.method === "POST" && pathname === "/share") return share(request, env);
+    if (request.method === "GET" && pathname === "/status") {
+      if (!last || Date.now() - last.at > 60000)
+        last = { at: Date.now(), is: status(env.BOT_TOKEN, await mine(env), fetch) };
+      return Response.json(await last.is);
+    }
     if (request.method !== "POST" || pathname !== "/") return done(404);
     if (!(await fromTelegram(request, env))) return done(403);
     /* what we don't understand is fine too: otherwise Telegram sends it again and again */
@@ -332,5 +345,8 @@ export default {
       chat_id: message.chat.id,
       ...(await answer(message.text, env)),
     });
+  },
+  async scheduled(_: unknown, env: Env) {
+    if (env.BOT_TOKEN) await repair(env.BOT_TOKEN, await mine(env), fetch);
   },
 };

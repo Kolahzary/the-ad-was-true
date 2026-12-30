@@ -6,5 +6,11 @@
   "preview_urls": false,
   // no logs: what people write to the bot is nobody's business
   "observability": { "enabled": false },
-  "vars": { "SITE": "https://kolahzary.github.io/the-ad-was-true/", "BOT": "theadwastruebot" },
+  "vars": {
+    "SITE": "https://kolahzary.github.io/the-ad-was-true/",
+    "BOT": "theadwastruebot",
+    "HERE": "https://the-ad-was-true-bot.sasuke.workers.dev/",
+  },
+  // the bot looks after its own menu and connection
+  "triggers": { "crons": ["*/15 * * * *"] },
 }

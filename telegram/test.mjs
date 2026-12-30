@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 import { tiles } from "../tools/lib.mjs";
+import { parts, status } from "./connect.ts";
 import { setup } from "./setup.mjs";
 import worker, { rows, secretOf } from "./worker.ts";
 import { cloud } from "../shared/cloud.js";
@@ -446,6 +447,97 @@ check(!/console\.|\.put\(|D1|KV/.test(read("worker.ts")), "the Worker writes som
     );
   for (refuse of ["setWebhook", "down"])
     check(/refuses|not answer/.test((await run("on", "https://w.test")).said), refuse);
+}
+
+/* ---------- the Worker connects itself ---------- */
+{
+  const HERE = JSON.parse(/"HERE": ("[^"]+")/.exec(read("wrangler.jsonc"))[1]),
+    env = { BOT_TOKEN: TOKEN, SITE, BOT, HERE },
+    before = globalThis.fetch,
+    /* a small Telegram that keeps what it is told */
+    fresh = () => ({
+      getMyCommands: [],
+      getMyDescription: {},
+      getMyShortDescription: {},
+      getMe: {},
+      getChatMenuButton: {},
+      getWebhookInfo: {},
+    });
+  let has = fresh(),
+    refuse = "",
+    sets = [];
+  globalThis.fetch = async (url, { body }) => {
+    const method = url.split("/").at(-1),
+      told = JSON.parse(body);
+    check(url === `https://api.telegram.org/bot${TOKEN}/${method}`, "calls", url);
+    if (refuse === "down") throw new Error(`fetch failed ${url}`);
+    if (method === refuse) return Response.json({ ok: false, description: `Bad Request ${TOKEN}` });
+    if (method.startsWith("get")) return Response.json({ ok: true, result: has[method] });
+    sets.push(method);
+    if (method === "setMyCommands") has.getMyCommands = told.commands;
+    if (method === "setMyDescription") has.getMyDescription = told;
+    if (method === "setMyShortDescription") has.getMyShortDescription = told;
+    if (method === "setMySettings") has.getMe = told;
+    if (method === "setChatMenuButton") has.getChatMenuButton = told.menu_button;
+    if (method === "setWebhook") {
+      check(told.secret_token === secret, "the wrong secret");
+      check(!told.drop_pending_updates, "throws away what people wrote in the meantime");
+      has.getWebhookInfo = { url: told.url, allowed_updates: told.allowed_updates, pending_update_count: 0 };
+    }
+    return Response.json({ ok: true, result: true });
+  };
+  const run = async (e = env) => {
+      sets = [];
+      await worker.scheduled({}, e);
+      return sets.join();
+    },
+    all = parts(SITE, HERE, secret),
+    look = () => status(TOKEN, all, globalThis.fetch);
+  check((await look()).connected === false && (await look()).menu === false, "a new bot looks connected");
+  check((await run()).split(",").length === 6, "sets", sets);
+  check((await run()) === "", "sets again what is right", sets);
+  let is = await look();
+  check(is.connected && is.menu && is.waiting === 0 && !is.problem, "the status is", is);
+  has.getMyCommands = has.getMyCommands.slice(1);
+  check(!(await look()).menu && (await run()) === "setMyCommands", "a missing command", sets);
+  has.getWebhookInfo.url = "";
+  check(!(await look()).connected && (await run()) === "setWebhook", "a lost connection", sets);
+  /* an error at Telegram is told, but only a wrong secret can be put right from here */
+  const now = Math.floor(Date.now() / 1000),
+    error = (message, date) =>
+      Object.assign(has.getWebhookInfo, { last_error_message: message, last_error_date: date });
+  error("Wrong response from the webhook: 403 Forbidden", now - 60);
+  check((await look()).problem.includes("403") && (await run()) === "setWebhook", "a wrong secret", sets);
+  error("Connection timed out", now - 60);
+  is = await look();
+  check(is.connected && is.problem.includes("timed out") && (await run()) === "", "a slow Worker", is, sets);
+  error("Wrong response from the webhook: 403 Forbidden", now - 7200);
+  check((await look()).connected && !(await look()).problem && (await run()) === "", "an old error", sets);
+  /* one that fails doesn't stop the rest */
+  has = fresh();
+  refuse = "setMyDescription";
+  check((await run()).split(",").length === 5 && sets.includes("setWebhook"), "one is refused", sets);
+  for (refuse of ["down", "getMe", "getWebhookInfo"]) {
+    is = JSON.stringify(await look());
+    await run();
+    check(!is.includes(TOKEN) && !is.includes(TOKEN.slice(7)) && /refuses|not answer/.test(is), refuse, "tells", is);
+  }
+  refuse = "";
+  await run();
+  check((await run({ ...env, BOT_TOKEN: undefined })) === "", "without a token");
+  check(/no token/.test((await status(undefined, all, globalThis.fetch)).problem), "the status without a token");
+  /* the page: nothing secret, and Telegram isn't asked for everybody who opens it */
+  let asks = 0;
+  const telegram = globalThis.fetch;
+  globalThis.fetch = (...a) => (asks++, telegram(...a));
+  const open = () => worker.fetch(new Request(`${HERE}status`), env),
+    page = await (await open()).text();
+  await Promise.all([open(), open(), open()]);
+  check(asks === 6, "Telegram was asked", asks);
+  check(JSON.parse(page).connected && !page.includes(secret) && !page.includes(TOKEN.slice(7)), "the page says", page);
+  check(/"crons": \["\*\/15 /.test(read("wrangler.jsonc")), "nothing starts it");
+  check(read("../shared/between.js").includes(`${HERE}share`), "the pages use another address");
+  globalThis.fetch = before;
 }
 
 /* ---------- the pages ---------- */
