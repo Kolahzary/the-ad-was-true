@@ -185,10 +185,30 @@ export const testDevices = async (ok) => {
       again = 0;
     const b = device({ army: lv(3) }, { mayChange: () => may, afresh: () => again++ });
     await b.join(code);
-    ok(!("pullpin" in b.store) && !again && b.behind(), "changes a game that is being played");
+    ok(!("pullpin" in b.store) && !again, "changes a game that is being played");
+    /* but what is won in it goes out, whatever the others did meanwhile. It is not sent twice */
+    ok(!b.behind() && (await a.sync()) && a.store.army === lv(3), "a game that is being played sends nothing", {
+      ...a.store,
+    });
+    a.store.fins = done({ q: 1 });
+    await a.sync();
+    b.store.army = lv(4);
+    ok(b.behind() && !(await b.sync()) && !b.behind(), "and the next win waits");
+    ok(!("fins" in b.store) && !("pullpin" in b.store) && !again, "and then it changes the game", { ...b.store });
+    await a.sync();
+    ok(a.store.army === lv(4) && has(a, "fins") === '{"q":1}' && has(a, "pullpin") === '{"x":1}', "the others have", {
+      ...a.store,
+    });
+    /* something that ends in this game stays ended: no old copy brings it back */
+    b.store.picnicRun = '{"wave":3}';
+    await b.sync();
+    delete b.store.picnicRun;
+    await b.sync();
+    await a.sync();
+    ok(!("picnicRun" in a.store) && !("picnicRun" in b.store), "a run that is over comes back", { ...a.store });
     may = true;
     ok(await b.sync(), "says that nothing changed");
-    ok(has(b, "pullpin") === '{"x":1}' && again === 1, "the game does not start again", again);
+    ok(has(b, "pullpin") === '{"x":1}' && has(b, "fins") && again === 1, "the game does not start again", again);
     /* the page is about to go: nothing more happens on it */
     ok(b.behind(), "counts as agreed before a page has read it");
   }

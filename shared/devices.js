@@ -153,8 +153,10 @@ export const devices = (store, ask, game = null, dead = () => {}) => {
     },
     place = {
       once: () => state()?.saves ?? {},
-      agree: (saves) => {
-        if (state()?.code === code) keep({ code, v, saves, at: Date.now() });
+      /* part: this device doesn't have all of the newer version, so it must be read once more: the old number stays */
+      agree: (saves, part) => {
+        const s = state();
+        if (s?.code === code) keep(part ? { ...s, saves } : { code, v, saves, at: Date.now() });
       },
       read: async () => {
         const s = state();

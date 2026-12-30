@@ -1207,7 +1207,7 @@ for (const [what, o] of [
     await a.keepLink("");
     check(!t.kept.has("_link"), "stuck after an error");
   }
-  /* a game is running: what is new must wait, or the game writes over it. The account stays as it is too */
+  /* a game is running: what is new must wait, or the game writes over it. What was won in it goes to the account all the same, once */
   {
     const t = account();
     await phone(t, { savedog: dog({ x: 3 }) }).sync();
@@ -1215,7 +1215,12 @@ for (const [what, o] of [
       again = 0;
     const p = phone(t, { savedog: dog({ y: 1 }) }, { mayChange: () => free, afresh: () => again++ }),
       wrote = t.wrote;
-    check((await p.sync()) === false && stars(p) === '{"y":1}' && t.wrote === wrote, "changes a running game");
+    check((await p.sync()) === false && stars(p) === '{"y":1}' && !again, "changes a running game");
+    const b = phone(t),
+      once = t.wrote;
+    await b.sync();
+    check(once > wrote && stars(b) === '{"x":3,"y":1}', "a running game keeps its win to itself", stars(b));
+    check((await p.sync()) === false && t.wrote === once, "and writes it again and again");
     free = true;
     check((await p.sync()) === true && stars(p) === '{"x":3,"y":1}' && again === 1, "and later", stars(p), again);
   }

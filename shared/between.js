@@ -372,6 +372,8 @@ addEventListener("click", (e) => {
       last = 0,
       failed = 0;
     const PAUSE = 60000,
+      /* leaving and coming back is often told twice */
+      BLINK = 2000,
       keepUp = () => {
         last = Date.now();
         kept
@@ -413,7 +415,7 @@ addEventListener("click", (e) => {
     else if (linked()) begin();
     /* put away: the last thing that was won goes out. Taken out again: perhaps somebody played elsewhere */
     document.addEventListener?.("visibilitychange", () => {
-      if (document.hidden ? kept?.behind() : Date.now() - last > PAUSE) keepUp();
+      if (document.hidden ? kept?.behind() : Date.now() - last > BLINK) keepUp();
     });
     addEventListener("pageshow", (e) => {
       if (e.persisted) keepUp();

@@ -2406,7 +2406,14 @@ const inStep = async (page, check, look) => {
     /* in a game: a win goes out when the window is put away */
     await page.goto(game);
     await page.waitForFunction(() => window.pin);
+    await soon(page, check, "the game was not in step", () => page.evaluate(() => pin.save.done["the-dam"] === 1));
     await page.mouse.click(5, 5);
+    /* meanwhile somebody plays elsewhere: the open game doesn't change, and its win goes out all the same */
+    await other.evaluate(() => (localStorage.sheep = '{"done":{"b2":2}}'));
+    await other.goto(home);
+    await soon(other, check, "the other one does not send its win", () =>
+      other.evaluate(() => /b2/.test(JSON.parse(localStorage["in-step"]).saves.sheep)),
+    );
     await page.evaluate(() => {
       localStorage.pullpin = '{"done":{"the-door":3,"the-floor":3,"the-dam":1},"seen":true}';
       Object.defineProperty(document, "hidden", { configurable: true, value: true });
@@ -2414,6 +2421,13 @@ const inStep = async (page, check, look) => {
     });
     await soon(page, check, "a win does not go out when the window is put away", () =>
       page.evaluate(() => /the-floor\W+3/.test(JSON.parse(localStorage["in-step"]).saves.pullpin)),
+    );
+    check((await stars(page, "sheep")) === "null", "a game that is being played changes");
+    /* a window that was open all the time has it as soon as somebody comes back to it */
+    await other.waitForTimeout(2100);
+    await other.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await soon(other, check, "a window that was left open does not get the win", async () =>
+      (await stars(other)).includes('"the-floor":3'),
     );
 
     /* the app: the code pasted, also into the box for the other kind of code */
