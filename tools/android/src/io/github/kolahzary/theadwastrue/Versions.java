@@ -63,6 +63,9 @@ final class Versions {
     turn();
   }
 
+  /** The version of the app itself. */
+  String built() { return built; }
+
   boolean auto() { return saved.getBoolean("auto", true); }
 
   /** The file from the chosen version, or null: then the one inside the app is used. */

@@ -129,6 +129,14 @@ export const testWorker = async (check) => {
     const r = await w.ask(good);
     check(r.headers.get("access-control-allow-origin") === "https://site.test", "lets another website read it");
     check((await r.text()) === '{"taken":1}', "says more than it has to");
+    w.db.exec("DELETE FROM results");
+    /* the app is no website, so it names none. It can only speak for itself */
+    const inApp = [...one.slice(0, 7), "app", "1.19", "1.18"],
+      from = (all) => w.ask({ do: "add", who, all }, { origin: null });
+    check((await from([inApp, one])).status === 403, "takes something from the website without its name");
+    check((await from([inApp])).status === 200 && w.rows().length === 1, "takes nothing from the app", w.rows());
+    check((await w.ask({ do: "delete", who }, { origin: null })).status === 200, "the app can't delete");
+    check(!w.rows().length, "after deleting from the app there is", w.rows());
   }
   /* new levels need nothing here */
   {

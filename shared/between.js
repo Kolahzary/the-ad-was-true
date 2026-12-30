@@ -440,11 +440,16 @@ addEventListener("click", (e) => {
     AT = "/*RESULTS_AT*/",
     /* the day of the build */
     BUILT = "/*BUILT*/",
-    /* in the app no page can go online. And a copy of the website on somebody's own computer has nothing to tell the real address */
+    inApp = location.host === "appassets.androidplatform.net",
+    /* in the app no page can go online: the app does it for them, and says in the browser's name that it can, with its version. Older ones
+       can't, also when they have newer games */
+    app = (inApp && / the-ad-was-true\/([\d.]+)$/.exec(navigator.userAgent)?.[1]) || "",
+    /* a copy of the website on somebody's own computer has nothing to tell the real address */
     can =
       !!mine &&
-      location.host !== "appassets.androidplatform.net" &&
-      (/^http:\/\/127\.0\.0\.1:/.test(AT) || (/^https:/.test(AT) && location.protocol === "https:")),
+      (inApp
+        ? !!app && !!AT
+        : /^http:\/\/127\.0\.0\.1:/.test(AT) || (/^https:/.test(AT) && location.protocol === "https:")),
     game = location.pathname?.split("/").at(-2),
     on = () => {
       if (!can) return false;
@@ -458,16 +463,27 @@ addEventListener("click", (e) => {
     },
     /* a browser that a program drives says so. Those are our own tests, and they are no players. The switch shows what it would be */
     tells = () => !globalThis.navigator?.webdriver && on(),
-    ask = (q) =>
-      fetch(`${AT}/`, {
-        method: "POST",
-        body: JSON.stringify(q),
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        /* also when the page is just being left */
-        keepalive: true,
-        signal: AbortSignal.timeout(15000),
-      });
+    ask = async (q) => {
+      if (!app)
+        return fetch(`${AT}/`, {
+          method: "POST",
+          body: JSON.stringify(q),
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+          /* also when the page is just being left */
+          keepalive: true,
+          signal: AbortSignal.timeout(15000),
+        });
+      const r = await fetch(`/app/results?v=${encodeURIComponent(JSON.stringify(q))}`),
+        { error, status = 0 } = await r.json();
+      return { ok: r.ok && !error, status };
+    },
+    /** Which games these are. The app has a number for them, and it can have newer ones than its own. */
+    version = async () => {
+      if (!app) return [between.telegram ? "telegram" : "web", BUILT, ""];
+      const { playing } = await (await fetch("/app/state")).json();
+      return ["app", playing, app];
+    };
   let all = null,
     loading = null,
     early = [];
@@ -475,9 +491,10 @@ addEventListener("click", (e) => {
       (loading ??= Promise.all([
         import(new URL("results.js", mine).href),
         fetch(new URL("levels.json", mine)).then((r) => r.json()),
+        version(),
       ])
-        .then(([{ results }, levels]) => {
-          all = results(localStorage, levels, ask, [between.telegram ? "telegram" : "web", BUILT, ""], tells);
+        .then(([{ results }, levels, where]) => {
+          all = results(localStorage, levels, ask, where, tells);
           for (const [what, ...rest] of early) all[what](...rest);
           early = [];
           return all;

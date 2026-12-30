@@ -152,7 +152,8 @@ export default {
     /* only on this computer there is no https */
     if (url.protocol === "http:" && url.hostname !== "127.0.0.1") return say(403, { error: "Only with https." });
     if (request.method !== "POST" || url.pathname !== "/") return say(404, { error: "Nothing here." });
-    if (from !== env.SITE) return say(403, { error: "Not from here." });
+    /* a browser always says which website asks. The app is no website and says nothing */
+    if (from !== null && from !== env.SITE) return say(403, { error: "Not from here." });
     try {
       /* the address is only used to slow down whoever asks too much. It is not kept */
       if (!(await env.LIMIT.limit({ key: `${request.headers.get("cf-connecting-ip")}` })).success)
@@ -160,6 +161,8 @@ export default {
       if (!(Number(request.headers.get("content-length") ?? NaN) <= LONGEST)) return say(413, { error: "Too long." });
       const q = understood(await request.text());
       if (!q) return say(400, { error: "Not understood." });
+      if (from === null && q.do === "add" && !q.all.every(([, , , , , , , place]) => place === "app"))
+        return say(403, { error: "Not from here." });
       if (q.do === "delete") {
         await env.DB.prepare("DELETE FROM results WHERE who = ?1").bind(q.who).run();
         return say(200, { deleted: true });

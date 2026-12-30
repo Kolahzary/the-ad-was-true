@@ -451,8 +451,10 @@ await (await import("./results.test.mjs")).testResults(ok);
       .digest("hex")
       .slice(0, 16);
   /* the app asks the same address as the pages, and nothing else */
-  const [, app] = read("tools/android/res/values/values.xml").match(/name="devices"[^>]*>([^<]*)</) ?? [];
-  ok(app === read("devices/address.txt").trim(), "the app and devices/address.txt say", app);
+  for (const what of ["devices", "results"]) {
+    const [, app] = read("tools/android/res/values/values.xml").match(new RegExp(`name="${what}"[^>]*>([^<]*)<`)) ?? [];
+    ok(app === read(`${what}/address.txt`).trim(), `the app and ${what}/address.txt say`, app);
+  }
   ok(m.length === 37 && sum === "2c9b9cf58a90c7cb", "the QR code has changed", sum);
 }
 

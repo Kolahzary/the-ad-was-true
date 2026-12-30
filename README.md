@@ -168,7 +168,9 @@ request goes out. What is sent and kept, how to delete it, how to put it online 
   the save by themselves (`shared/saved.ts`). **A new game with levels needs these calls**, `shared/test.mjs` checks them. Give no id for levels of the day, endless ones, or when a kept level goes on.
 - `tools/results.mjs` writes all levels with their version to `lib/levels.json`. The version is the one behind the "Updated" badge.
 - The names in the storage have a dash, so codes, linked devices and the Telegram account never get them. Keep it that way.
-- `results/address.txt` says where the Worker is. While it is empty, Settings shows nothing of all this. The app never does.
+- `results/address.txt` says where the Worker is. While it is empty, Settings shows nothing of all this. `tools/android/res/values/values.xml` says the same for the app: no page can go online there,
+  so they ask the app (`/app/results`), and `Step.java` asks the Worker. The app adds ` the-ad-was-true/1.18` to the browser's name, so its pages know that it
+  can. Older ones can't, also when they have newer games: they show no switch and send nothing.
 
 ## Tries people send
 
