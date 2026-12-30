@@ -113,24 +113,16 @@ says whether everything is connected, and gives a link to try.
 
 ## Try it on a phone
 
-Only a real phone shows these. Best on Android and on an iPhone:
+Nobody has to do this for a normal `deploy`: `online.mjs` plays the flows of `flows.mjs`, three of them in a phone's own web engine. What a machine
+can't see is how Telegram's own apps show things. Worth a look now and then, or when the pages do something new inside Telegram:
 
-1. Send `/start` and `/games`. Do both answer within a second or two, and does every button open?
-2. In Save the dog, draw a long line downwards. In Army and gates, drag. The window must not move or close.
-3. In a level, tap Telegram's Back (on Android also the phone's own): the game's pause or menu comes up. In some games a second Back goes on
-   playing, and All games on the card leads out. On the start page Back closes the window.
-4. Is anything hidden, at the top or behind the bar at the bottom? Turn the phone to dark mode too: the games must look the same.
-5. Sound: on after the first tap, gone when the window is made small, back when it is opened again.
-6. Win a level, close the window, close Telegram completely, open it again: are the stars still there? Look once more a week later.
-7. Open the link from step 6 in a chat with somebody. Does it go straight into the game?
-8. Open the bot on a second device with the same account, or in Telegram on a computer. After a moment, are the same stars there? Win something
-   there, close it, and look on the first one.
-9. On the start page, tap Share this game and choose Saved Messages. Is it a card with a picture, **without a red mark**, and does Play open the game?
+1. In Save the dog, draw a long line downwards. The window must not move or close.
+2. Is anything hidden, at the top or behind the bar at the bottom? Turn the phone to dark mode too: the games must look the same.
+3. Sound: on after the first tap, gone when the window is made small, back when it is opened again.
+4. On the start page, tap Share this game and choose Saved Messages. Is it a card with a picture, **without a red mark**, and does Play open the game?
    Telegram says "Sent message" even when it wasn't, so look into the chat.
-10. Send `/wish`. Take More levels, a kind and a game: does it say "Noted"? Then take A new game and write a few words. Then send a word that the bot
-    doesn't know and tap "Note it as a wish".
-11. Add to home screen: does the icon open the games?
-12. On the website, in Settings, tap Play in Telegram. Does Telegram open its settings page, and does pasting the code work?
+5. Add to home screen: does the icon open the games?
+6. On the website, in Settings, tap Play in Telegram. Does Telegram open its settings page?
 
 ## The names in `ads.json`
 
@@ -145,7 +137,10 @@ A new line needs a `deploy`. The bot leaves out games that the website doesn't h
 
 ## Later
 
-- **After a change in this folder:** `deploy` again. The Worker looks every fifteen minutes whether the menu, the texts and the connection are as
+- **After a change in this folder:** once it is on `main`, `node telegram/online.mjs` in the folder of the repo, and nothing else. It wants a clean copy of
+  the newest `main` with a green check `tests`, plays the flows on a phone engine (see the top of `phone.mjs` for what that needs), puts the bot online, and
+  looks whether it is connected and its menu and texts are right. If not, the version from before comes back, and it says why.
+  `node telegram/online.mjs try` stops before anything goes online. A new column or table comes before it, by hand, with step 2. The Worker looks every fifteen minutes whether the menu, the texts and the connection are as
   `connect.ts` says, and puts right what isn't. A new game needs nothing.
 - **To switch it off:** take the token away from the Worker with `wrangler secret delete BOT_TOKEN`, or it switches itself on again. Then
   `node setup.mjs off`. The bot stays, but answers nobody. Step 3 brings it back. The links from step 6 only stop when you also
@@ -156,6 +151,7 @@ A new line needs a `deploy`. The bot leaves out games that the website doesn't h
 - **To try it here:** `d1 execute wishes --local --file table.sql`, then `dev --var BOT_TOKEN:123456:test`. Only messages with the right secret get an
   answer (`secretOf` in `worker.ts`).
 - `node telegram/test.mjs` tests it without Telegram and without Cloudflare, and is part of `pnpm test`.
+- `node telegram/phone.mjs` plays some of the same flows in an emulator, in Android's WebView.
 - `node telegram/flows.mjs` plays whole flows after a `pnpm build`, and is part of `pnpm browser`: somebody writes to the bot, taps a button, and
   the real page opens in a browser. The Telegram in between is the pretend one in `pretend.mjs`: a chat, accounts with their storage, several phones, and
   a window with Back. It refuses what Telegram refuses. When the real one refuses something that got through there, add the rule there first.

@@ -53,7 +53,7 @@ export const flows = {
   /** 1. Somebody new, up to the star that is still there the next day. */
   "a new player": async (t) => {
     const ann = t.tg.person(),
-      phone = await ann.phone(t.browser, t.size);
+      phone = await ann.phone(t.phones, t.size);
     await phone.link(`https://t.me/${BOT}?start`);
     t.check(ann.said() && !ann.said().includes("Ann"), "the first words are", ann.said());
     let w = await phone.tap("Play");
@@ -71,14 +71,14 @@ export const flows = {
     t.check(await w.page.isVisible("#last"), "the start page doesn't offer to carry on");
     await w.close();
     /* a new phone with the same account */
-    const other = await ann.phone(t.browser, t.size);
+    const other = await ann.phone(t.phones, t.size);
     w = await other.window();
     await until(t, "a new phone doesn't have the star", async () => (await stars(w)) === won);
   },
   /** 2. The lists, the surprise, and the name from an ad. */
   "the lists": async (t) => {
     const ann = t.tg.person(),
-      phone = await ann.phone(t.browser, t.size),
+      phone = await ann.phone(t.phones, t.size),
       list = tiles();
     await ann.write("/games");
     const kinds = [...ann.said().matchAll(/^\/(\w+)$/gm)].map((m) => m[1]);
@@ -107,7 +107,7 @@ export const flows = {
   /** 3. Links that somebody was sent. */
   links: async (t) => {
     const ann = t.tg.person(),
-      phone = await ann.phone(t.browser, t.size),
+      phone = await ann.phone(t.phones, t.size),
       w = await phone.link(`https://t.me/${BOT}?startapp=save-the-dog`);
     await until(t, "a link to a game doesn't open it", () => w.page.url().includes("/save-the-dog/"));
     await w.page.waitForSelector("#skip:visible");
@@ -147,7 +147,7 @@ export const flows = {
     t.check(code.startsWith("ADTRUE"), "the code is", code.slice(0, 20));
     for (const before of [false, true]) {
       const ann = t.tg.person(),
-        phone = await ann.phone(t.browser, t.size);
+        phone = await ann.phone(t.phones, t.size);
       if (before) {
         const w = await phone.window(`${SITE}pull-the-pin/index.html`);
         await w.page.waitForSelector("#skip:visible");
@@ -172,7 +172,7 @@ export const flows = {
         w.page.evaluate(() => pin.save.done["the-floor"] === 2 && pin.save.done["the-door"] === 3),
       );
       await w.close();
-      const other = await ann.phone(t.browser, t.size);
+      const other = await ann.phone(t.phones, t.size);
       w = await other.window();
       await until(t, "the account doesn't have the progress", async () => (await stars(w)).includes("the-floor"));
       await other.close();
@@ -182,7 +182,7 @@ export const flows = {
   /** 5. Progress from an old app that can't copy it: first the new app, then the code. */
   "progress from an old app": async (t) => {
     const ann = t.tg.person(),
-      phone = await ann.phone(t.browser, t.size);
+      phone = await ann.phone(t.phones, t.size);
     await ann.write("/progress");
     const names = ann.buttons().map((b) => b.text);
     t.check(
@@ -204,7 +204,7 @@ export const flows = {
         });
       },
       ann = t.tg.person(),
-      phone = await ann.phone(t.browser, t.size),
+      phone = await ann.phone(t.phones, t.size),
       web = await t.browser.newContext({ viewport: t.size, serviceWorkers: "block" });
     t.tg.files = toDevices;
     await devices(phone.context);
@@ -233,12 +233,19 @@ export const flows = {
     await site.goto(SITE);
     const game = await phone.window(`${SITE}pull-the-pin/index.html`);
     await win(t, game, "the-floor");
-    await game.close();
-    await site.waitForTimeout(2100);
-    await site.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await until(t, "the website doesn't hear of a win in Telegram", async () =>
-      (await stars(here)).includes("the-floor"),
+    /* the window is put away, and somebody goes to the website */
+    await game.small();
+    await until(
+      t,
+      "the website doesn't hear of a win in Telegram",
+      async () => {
+        await site.waitForTimeout(2100);
+        await site.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+        return (await stars(here)).includes("the-floor");
+      },
+      5,
     );
+    await game.close();
     /* and the other way round, while the game is open in Telegram */
     const open = await phone.window(`${SITE}pull-the-pin/index.html`);
     await open.page.waitForFunction(() => window.pin);
@@ -265,7 +272,7 @@ export const flows = {
   /** 7. Wishes: more levels, a new game, a word nobody knows, and the fourth of a day. */
   "a wish": async (t) => {
     const ann = t.tg.person(),
-      phone = await ann.phone(t.browser, t.size),
+      phone = await ann.phone(t.phones, t.size),
       { game, title, kind } = tiles().find((g) => g.game === "dig-to-the-fish");
     await ann.write("/wish");
     await phone.tap("More levels");
@@ -293,7 +300,7 @@ export const flows = {
   sharing: async (t) => {
     const ann = t.tg.person(),
       open = async (how) => {
-        const phone = await ann.phone(t.browser, { ...t.size, ...how }),
+        const phone = await ann.phone(t.phones, { ...t.size, ...how }),
           w = await phone.window();
         await w.page.evaluate(() => (localStorage.lastGame = '{"game":"pull-the-pin","at":""}'));
         await w.page.reload();
@@ -326,7 +333,7 @@ export const flows = {
       ["added", false],
       ["unsupported", false],
     ]) {
-      const phone = await ann.phone(t.browser, { ...t.size, icon }),
+      const phone = await ann.phone(t.phones, { ...t.size, icon }),
         w = await phone.window();
       await w.page.evaluate(() => (localStorage.lastGame = '{"game":"pull-the-pin","at":""}'));
       await w.page.reload();
@@ -348,7 +355,7 @@ export const flows = {
   "a bad account": async (t) => {
     for (const mood of ["slow", "full", "silent"]) {
       const ann = t.tg.person(),
-        phone = await ann.phone(t.browser, t.size);
+        phone = await ann.phone(t.phones, t.size);
       ann.mood = mood;
       let w = await phone.window(`${SITE}pull-the-pin/index.html`);
       await win(t, w);
@@ -367,7 +374,7 @@ export const flows = {
 /** 11. Every game once in the window: a long drag doesn't close it, and Back leads out. */
 const inWindow = (games) => async (t) => {
   const ann = t.tg.person(),
-    phone = await ann.phone(t.browser, t.size);
+    phone = await ann.phone(t.phones, t.size);
   for (const g of games) {
     const w = await phone.link(`https://t.me/${BOT}?startapp=${g}`);
     if (!(await until(t, `${g} doesn't open`, () => w.page.url().includes(`/${g}/`)))) continue;
@@ -401,14 +408,14 @@ const TYPES = {
   svg: "image/svg+xml",
   webmanifest: "application/manifest+json",
 };
-/** One flow on one screen. Gives back what is wrong. */
-export const flow = async (browser, name, [width, height], pictures) => {
+/** One flow on one screen. Gives back what is wrong. phones: the browser on the phones, if it is another one, see phone.mjs. */
+export const flow = async (browser, name, [width, height], pictures, phones = browser) => {
   const tg = telegram({ files }),
     wrong = [],
-    before = new Set(browser.contexts()),
     t = {
       tg,
       browser,
+      phones,
       size: { width, height },
       check: (yes, ...words) => {
         if (!yes) wrong.push(words.map((w) => (typeof w === "string" ? w : JSON.stringify(w))).join(" "));
@@ -433,7 +440,7 @@ export const flow = async (browser, name, [width, height], pictures) => {
         .join("\n"),
     );
   }
-  for (const c of browser.contexts()) if (!before.has(c) && c.tg === tg) await c.close();
+  for (const c of tg.phones) await c.close().catch(() => {});
   tg.end();
   return [...wrong, ...new Set(tg.problems)];
 };

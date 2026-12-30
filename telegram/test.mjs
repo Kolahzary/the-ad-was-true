@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 import { tiles } from "../tools/lib.mjs";
 import { parts, status } from "./connect.ts";
+import { online } from "./online.mjs";
 import { HERE, internet, refusal, table, telegram } from "./pretend.mjs";
 import { setup } from "./setup.mjs";
 import worker, { rows, secretOf } from "./worker.ts";
@@ -698,6 +699,71 @@ check(/"observability": \{ "enabled": false \}/.test(read("wrangler.jsonc")), "l
   ])
     check((await ask({ data: good, game: "save-the-dog" }))[0] === 502, "Telegram makes no card, and");
   globalThis.fetch = before;
+}
+
+/* ---------- the way online ---------- */
+{
+  const fine = { connected: true, menu: true, waiting: 0, problem: "" },
+    /** A world in which everything is right, but for what is given. */
+    go = async (how = {}, only = false) => {
+      let now = "old";
+      const did = [],
+        said = [],
+        w = {
+          git: (what) => (what === "status" ? (how.changes ?? "") : what === "rev-parse" ? "abcdef1234" : ""),
+          run: (...a) => did.push(a.join(" ")),
+          wrangler: (what, ...a) => {
+            if (what === "deployments")
+              return `\n${JSON.stringify({ versions: [{ version_id: now, percentage: 100 }] })}\n`;
+            did.push([what, ...a].join(" "));
+            now = what === "deploy" ? "new" : a[0];
+            return "";
+          },
+          json: async (url) =>
+            url.includes("check-runs")
+              ? { check_runs: [{ conclusion: how.tests ?? "success" }] }
+              : ((now === "new" ? how.status : how.after) ?? fine),
+          phone: async () => (did.push("phone"), how.phone ?? []),
+          wait: async () => {},
+          say: (t) => said.push(t),
+          ...how.w,
+        };
+      const ok = await online(w, { only });
+      return { ok, now, did: did.join("|"), said: said.join(" ") };
+    };
+  const all = await go();
+  check(all.ok && all.now === "new" && !all.did.includes("rollback"), "all is fine, and", all);
+  check(/build.*test\.mjs.*phone.*deploy/.test(all.did), "the order is", all.did);
+  const dry = await go({}, true);
+  check(dry.ok && dry.now === "old" && dry.did.includes("phone") && !dry.did.includes("deploy"), "a try", dry);
+  for (const [what, how] of [
+    ["changes that are not committed", { changes: " M telegram/worker.ts" }],
+    ["another commit than main", { w: { git: (what, which) => (what === "rev-parse" ? which : "") } }],
+    ["red tests", { tests: "failure" }],
+    ["tests that still run", { tests: null, w: { json: async () => ({ check_runs: [{ conclusion: null }] }) } }],
+    ["no tests at all", { w: { json: async () => ({ check_runs: [] }) } }],
+    ["a flow that breaks on the phone", { phone: ["a new player: the star is gone"] }],
+    ["no phone", { w: { phone: async () => Promise.reject(new Error("The emulator doesn't start")) } }],
+  ]) {
+    const r = await go(how);
+    check(!r.ok && r.now === "old" && !r.did.includes("deploy") && r.said.startsWith("Nothing went"), what, "and", r);
+  }
+  for (const [what, status, words] of [
+    ["not connected", { ...fine, connected: false }, "not connected"],
+    ["a wrong menu", { ...fine, menu: false }, "menu"],
+    ["a problem", { ...fine, problem: "Telegram refuses setMyCommands: x" }, "refuses setMyCommands"],
+  ]) {
+    const r = await go({ status });
+    check(
+      !r.ok && r.now === "old" && /deploy.*rollback old --yes/.test(r.did),
+      what,
+      "doesn't bring the old one back",
+      r,
+    );
+    check(r.said.includes(words) && r.said.includes("back and fine"), what, "says", r.said);
+  }
+  const both = await go({ status: { ...fine, connected: false }, after: { ...fine, connected: false } });
+  check(!both.ok && both.said.includes("still not fine"), "both are broken, and it says", both.said);
 }
 
 /* ---------- the pretend Telegram is as strict as the real one ---------- */

@@ -114,8 +114,9 @@ export const internet = async (url, o) => {
     return tg.asked(method, JSON.parse(o?.body || "{}"));
   }
   if (`${url}`.startsWith(SITE)) {
-    const [tg] = world.values(),
-      body = tg?.files(`${url}`.slice(SITE.length));
+    /* the Worker doesn't say for whom it asks. Some of these Telegrams have no website, and the others all have the same */
+    let body = null;
+    for (const tg of world.values()) body ??= tg.files(`${url}`.slice(SITE.length));
     return body ? new Response(body) : new Response(null, { status: 404 });
   }
   return outside(url, o);
@@ -493,6 +494,7 @@ export const telegram = ({ files, limits = {} }) => {
         ...more,
       }),
       open = new Set();
+    tg.phones.push(context);
     /* nothing gets out: the website from here, the bot's Worker from here, and everything else is a problem */
     await context.route("**/*", async (r) => {
       const url = r.request().url();
@@ -565,6 +567,8 @@ export const telegram = ({ files, limits = {} }) => {
     files,
     cards,
     set,
+    /** What was opened, to close it at the end. */
+    phones: [],
     person,
     dress,
     wishes: () => WISHES.all("SELECT kind, wish FROM wishes ORDER BY id").map((w) => ({ ...w })),
