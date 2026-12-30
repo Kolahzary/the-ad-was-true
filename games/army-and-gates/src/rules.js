@@ -1,5 +1,6 @@
 // The rules: the run over the bridge, the levels, the guns and the perks. No drawing in here.
 import { TAU, clamp, hyp, lerp } from "../../../shared/maths.ts";
+import { RANGE, lay } from "./bridges.js";
 
 /* ================= rules (no drawing in here) =================
    x: across the bridge, -RW..RW. y: distance ahead of the squad. */
@@ -210,9 +211,14 @@ const makeLevel = (lv) => {
     par: par.p,
   };
 };
+/* The bridges with a railing (bridges.js) use the same road. What one soldier with a rifle does to a thing on the way there is
+   one unit of it, measured: the crowds come running, the gates and crates don't. */
+const UNIT = { gate: 4.4, crate: 3.8, lane: 3.1, wide: 3.1 },
+  bridge = (b) =>
+    lay(b, { RW, speed: SPEED, unit: Object.fromEntries(Object.entries(UNIT).map(([k, v]) => [k, v * DPS])) });
 const helpN = (lv, tries) => Math.min(5, tries) * Math.ceil(startN(lv) * 0.25);
-const newRun = (lv, perks = {}, ad, tries = 0) => {
-  const L = ad || makeLevel(lv);
+const newRun = (lv, perks = {}, ad, tries = 0, br = null) => {
+  const L = br ? bridge(br) : ad || makeLevel(lv);
   seed = lvSeed(lv) ^ 0x55aa;
   G = {
     lv,
@@ -242,6 +248,7 @@ const newRun = (lv, perks = {}, ad, tries = 0) => {
     hot: 0,
     late: 0,
   };
+  if (br) Object.assign(G, { br, n: br.n, w: br.w || 0, bossDone: true, side: 0, sq: 1, lean: 0, walked: [] });
   G.kind = save.kind || (G.w > 3 ? 4 : 3);
   shape();
   fx("reset");
@@ -319,9 +326,46 @@ const spawnHorde = (h, y) => {
       ph: R() * TAU,
       off: (R() - 0.5) * 2,
       sp: (h.kind ? 1.5 : 2.2) + R() * 0.5,
+      ...(h.all && { side: h.side, of: G.uid0 }),
     });
   }
 };
+/* on a bridge with a railing a crowd carries its number, and waits until the shots reach it */
+const spawnCrowd = (h, y) => {
+  const e = { k: "crowd", id: (G.uid0 = ++G.uid), x: (h.x0 + h.x1) / 2, y, v: h.all, side: h.side };
+  G.ents.push(e);
+  fx("spawn", e);
+  spawnHorde(h, y);
+};
+/* between the railing and the edge there is just room for the squad, so it closes up. Nobody shoots or walks through a railing */
+const RAIL = 1.3 / 1.62,
+  /* how things stand after a part of the bridge, and which side it was: 0 left, 1 right */
+  mark = () => ({ n: G.n, w: G.w, ...(G.on && { side: G.on > 0 ? 1 : 0 }) }),
+  /* where two things want the fire at once: as long as the crowd or crate stands, is the squad in front of it? If not, the
+     gate alone is what was chosen */
+  leans = (dt) => {
+    if (!G.L.pairs[G.walked.length]) return;
+    if (G.ents.some((e) => e.y > 0 && e.y < RANGE && (e.k == "crate" ? !e.used : e.k == "crowd" && e.v > 0)))
+      G.lean += G.x > 0 ? dt : -dt;
+    G.on = G.lean > 0 ? -1 : 1;
+  },
+  aisle = (dt) => {
+    const rail = G.L.rails.find(([a, b]) => G.d > a - 1.2 && G.d < b);
+    if (rail && !G.side) {
+      G.side = G.on = G.x >= 0 ? 1 : -1;
+      fx("rail", G.side);
+    }
+    if (!rail) G.side = 0;
+    leans(dt);
+    if (G.d > G.L.ends[G.walked.length]) {
+      G.walked.push(mark());
+      G.on = G.lean = 0;
+    }
+    G.sq += clamp((G.side ? RAIL : 1) - G.sq, -2 * dt, 2 * dt);
+    if (!G.side) return;
+    const half = 0.28 + G.c * Math.sqrt(G.vis) * RAIL;
+    G.tx = G.side * clamp(G.tx * G.side, 0.2 + half, RW - 0.1 - half);
+  };
 /* Up to level 10 a level is what it is. After that perks and gates multiply each other, and nothing planned is a match for
    it, so from there a crowd, and a gate that wants to be shot, is as tough for the squad as it was planned to be for the
    expected one. Never weaker than planned. Laser and grenades hit many at once, and that counts too. For grenades only a
@@ -367,12 +411,14 @@ const step = (dt) => {
   G.d += run * dt;
   const lim = RW - Math.min(G.r, 1.5) * 0.75 - 0.15;
   G.tx = clamp(G.tx, -lim, lim);
+  if (G.br) aisle(dt);
   G.x += clamp(G.tx - G.x, -15 * dt, 15 * dt);
-  while (G.rows.length && G.rows[0].y - G.d < 46) {
+  while (G.rows.length && G.rows[0].y - G.d < (G.br ? 66 : 46)) {
     const row = G.rows.shift(),
       y = row.y - G.d;
     for (const it of row.items) {
-      if (it.k == "horde") spawnHorde(grown(it, row), y);
+      if (it.all) spawnCrowd(it, y);
+      else if (it.k == "horde") spawnHorde(grown(it, row), y);
       else {
         const e = { ...it, y: y + (it.dy || 0), id: ++G.uid, x: it.x || 0, acc: 0 };
         if (e.k == "crate") e.max = e.hp;
@@ -401,9 +447,17 @@ const step = (dt) => {
   while (G.acc >= 1) {
     G.acc--;
     const f = FORM[(R() * G.vis) | 0] || FORM[0];
-    G.bul.push({ x: G.x + f[0] * G.c, y: f[1] * G.c + 0.4, d: dmg / B, ray: gunNow() == 4 ? [] : null });
+    G.bul.push({ x: G.x + f[0] * G.c * (G.sq || 1), y: f[1] * G.c + 0.4, d: dmg / B, ray: gunNow() == 4 ? [] : null });
     fx("shot");
   }
+  if (G.br)
+    for (const c of G.ents)
+      if (c.k == "crowd") {
+        const mine = G.en.filter((e) => e.of == c.id && !e.dead);
+        c.v = mine.reduce((s, e) => s + e.pow, 0);
+        if (mine.length) c.y = Math.min(...mine.map((e) => e.y));
+        else c.y = -99;
+      }
   const crack = 1 + 0.4 * P("crack"),
     en = G.en,
     born = [];
@@ -485,7 +539,7 @@ const step = (dt) => {
     G.ents.push(e);
     fx("spawn", e);
   }
-  G.bul = G.bul.filter((b) => b.d > 0 && b.y < 34);
+  G.bul = G.bul.filter((b) => b.d > 0 && b.y < (G.br ? Math.min(RANGE, G.L.len - G.d) : 34));
   if (P("nade") && !G.ad) {
     G.nade -= dt;
     if (G.nade <= 0) {
@@ -504,8 +558,15 @@ const step = (dt) => {
   for (const e of en) {
     if (e.dead) continue;
     e.hit -= dt;
-    e.y -= (run + e.sp) * dt;
-    if (e.y < (e.kind ? 26 : 17) && e.y > 0) {
+    e.y -= (run + (G.br && e.y > RANGE ? 0 : e.sp)) * dt;
+    if (e.side) {
+      /* on the other side of the railing they run past */
+      if (G.side && G.side != e.side) {
+        if (e.y < -6) e.dead = 1;
+        continue;
+      }
+      if (e.y < RANGE && G.side) e.x += clamp(G.x + e.off * G.r * 0.7 - e.x, -3.4 * dt, 3.4 * dt);
+    } else if (e.y < (e.kind ? 26 : 17) && e.y > 0) {
       const tx = G.x + e.off * G.r * 0.7;
       e.x += clamp(tx - e.x, -3.4 * dt, 3.4 * dt);
     }
@@ -525,7 +586,10 @@ const step = (dt) => {
     g.y -= run * dt;
     if (g.k == "gate" && !g.used && g.y <= 0.2) {
       g.used = 1;
-      if ((G.x >= 0 ? 1 : -1) == g.s) apply(g);
+      if ((G.x >= 0 ? 1 : -1) == g.s) {
+        if (G.br) G.on = g.s;
+        apply(g);
+      }
     }
     if (g.k == "pick" && !g.used && g.y <= 0.2) {
       g.used = 1;
@@ -539,11 +603,19 @@ const step = (dt) => {
       g.used = 1;
       fx("crash", g);
       lose(G.n * 0.3, "crate", g.x);
-      if (g.gun && G.w < 4) again();
+      if (g.gun && G.w < 4 && !G.br) again();
     }
     if (g.k == "crate" && !g.used && g.y <= -1) {
       g.used = 1;
-      if (g.gun && G.w < 4) again();
+      if (g.gun && G.w < 4 && !G.br) again();
+    }
+    if (g.k == "door" && g.y <= G.r + 0.9) {
+      G.over = G.n >= g.need ? "win" : "lose";
+      G.run = 0;
+      G.bul = [];
+      fx("door", g, G.over == "win");
+      fx("over");
+      return;
     }
     if (g.k == "saw") {
       g.x = Math.sin(G.t * g.sp + g.ph) * (RW - 0.9);
@@ -624,4 +696,4 @@ const step = (dt) => {
   }
 };
 
-export { FORM, G, GUNS, PERKS, RW, SHOWN, TUNE, gunNow, helpN, makeLevel, newRun, save, setFx, setSave, step };
+export { FORM, G, GUNS, PERKS, RW, SHOWN, TUNE, gunNow, helpN, makeLevel, mark, newRun, save, setFx, setSave, step };

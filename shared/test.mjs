@@ -334,6 +334,7 @@ for (const [src, want] of [
     { lv: 4, perks: { medic: 9 }, best: 8 },
     { lv: 6, perks: { squad: 2 }, best: 8 },
   );
+  is("bridges", { done: { behind: 1, order: 3 } }, { done: { behind: 2 } }, { done: { behind: 2, order: 3 } });
   is("holdpath", { stars: { snow: 1 }, map: 1 }, { stars: { snow: 3 }, map: 0 }, { stars: { snow: 3 }, map: 1 });
   is(
     "numtower",

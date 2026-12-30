@@ -1,6 +1,7 @@
 // The game on screen: the bar at the top, cards, the fake ad, controls and the loop.
 import { $, fonts, keep, saved } from "../../../shared/kit";
 import { clamp, lerp } from "../../../shared/maths.ts";
+import { cross, door, hang, rest, sign, toList } from "./crossing.js";
 import { m4, render } from "./draw.js";
 import { FX, gun, gunName, proj } from "./effects.js";
 import { G, PERKS, RW, TUNE, helpN, makeLevel, newRun, save, setFx, setSave, step } from "./rules.js";
@@ -36,7 +37,8 @@ const hud = () => {
   const B = G.boss,
     u = $("bar").querySelector("u");
   $("bar").classList.toggle("boss", !!B);
-  set($("lvN"), "text", B ? "Boss" : "Level " + G.lv);
+  set($("lvN"), "text", B ? "Boss" : G.br ? "Door: " + G.br.need[0] : "Level " + G.lv);
+  sign();
   const gw = gun(),
     lr = $("lvR"),
     gk = gw + G.w * 9;
@@ -52,7 +54,7 @@ const hud = () => {
   } else lr.classList.remove("full");
   set(u, "width", (B ? clamp(B.hp / B.max, 0, 1) * 100 : clamp(G.d / G.L.len, 0, 1) * 100).toFixed(1) + "%");
   let tip = V.tip && V.tip.t > 0 && !G.over ? V.tip.s : "";
-  if (!tip && !G.over && G.lv == 1 && !G.boss && V.mode == "play") {
+  if (!tip && !G.over && !G.br && G.lv == 1 && !G.boss && V.mode == "play") {
     if (G.d < 24) tip = "Slide to move. They shoot by themselves";
     else {
       const e = G.ents.find((e) => !e.used && e.y > 4 && (e.shoot || e.k == "crate"));
@@ -131,7 +133,8 @@ const winModal = () => {
                 `<button class="perk" id="p-${p.id}"><svg viewBox="0 0 56 56"><path d="${ICON[p.id]}" fill="#fff" fill-rule="evenodd"/></svg><span><b>${p.name}</b><span>${p.text}</span></span></button>`,
             )
             .join("")
-        : '<button class="go" id="nx">Next level</button>'),
+        : '<button class="go" id="nx">Next level</button>') +
+      (G.lv == 3 ? '<p class="also">New in the menu: bridges with a railing.</p>' : ""),
     1,
   );
   list.forEach((p) => ($("p-" + p.id).onclick = () => next(p.id)));
@@ -165,13 +168,20 @@ const reset0 = (e) => {
 const pause = () => {
   if (V.mode != "play" || G.over) return;
   V.mode = "paused";
-  modal(
-    `<h2>Paused</h2><button class="go" id="go">Keep going</button><button class="go alt" id="re">Restart level ${G.lv}</button>${save.lv > 1 ? '<button class="go alt" id="zero">Start over from level 1</button>' : ""}<button class="go alt" id="wa">Watch the fake ad</button><button class="go alt" data-all>All games</button>`,
-  );
-  $("go").onclick = () => {
+  const go = () => {
     V.mode = "play";
     close();
   };
+  if (G.br) {
+    rest();
+    $("go").onclick = go;
+    return;
+  }
+  modal(
+    `<h2>Paused</h2><button class="go" id="go">Keep going</button><button class="go alt" id="re">Restart level ${G.lv}</button>${door()}${save.lv > 1 ? '<button class="go alt" id="zero">Start over from level 1</button>' : ""}<button class="go alt" id="wa">Watch the fake ad</button><button class="go alt" data-all>All games</button>`,
+  );
+  $("go").onclick = go;
+  hang();
   $("re").onclick = play;
   if ($("zero")) $("zero").onclick = reset0;
   $("wa").onclick = () => {
@@ -235,9 +245,10 @@ const yourTurn = () => {
   $("ad").hidden = true;
   const c = save.lv > 1;
   modal(
-    `<h2>${c ? "Welcome back" : "Your turn"}</h2><p>${c ? "Your squad is waiting on level " + save.lv + "." : "You know this ad. This time it is the actual game: same bridge, same gates, and you are the one playing."}</p><button class="go" id="pl">${c ? "Continue" : "Play it for real"}</button>${c ? '<button class="go alt" id="zero">Start over from level 1</button>' : ""}<button class="go alt" data-all>All games</button>`,
+    `<h2>${c ? "Welcome back" : "Your turn"}</h2><p>${c ? "Your squad is waiting on level " + save.lv + "." : "You know this ad. This time it is the actual game: same bridge, same gates, and you are the one playing."}</p><button class="go" id="pl">${c ? "Continue" : "Play it for real"}</button>${door()}${c ? '<button class="go alt" id="zero">Start over from level 1</button>' : ""}<button class="go alt" data-all>All games</button>`,
   );
   $("pl").onclick = play;
+  hang();
   if ($("zero")) $("zero").onclick = reset0;
 };
 $("skip").onclick = () => {
@@ -378,13 +389,15 @@ window.army = {
   hud,
   startAd,
   RW,
+  cross,
 };
 /* Back button of the Android app: true if the game used it */
 window.goBack = () => {
+  if (toList()) return true;
   if (V.mode != "play" || G.over) return false;
   pause();
   return true;
 };
 start({});
 
-export { gunIcon, loseModal, store, winModal, yourTurn };
+export { close, gunIcon, loseModal, modal, play, star, store, winModal, yourTurn };

@@ -96,10 +96,10 @@ const render = (dt) => {
   /* squad eases into formation; new soldiers pop up from the middle */
   for (let i = V.vis; i < G.vis; i++) V.born[i] = t + Math.min(0.35, (i - V.vis) * 0.006);
   V.vis = G.vis;
-  if (G.over != "lose")
+  if (G.over != "lose" || (G.br && G.n))
     for (let i = 0; i < G.vis; i++) {
       const f = FORM[i],
-        x = G.x + f[0] * G.c + (G.tx - G.x) * 0.05,
+        x = G.x + f[0] * G.c * (G.sq || 1) + (G.tx - G.x) * 0.05,
         y = f[1] * G.c,
         p = t * 13 + i * 1.7,
         b = clamp((t - (V.born[i] ?? -9)) * 4, still ? 1 : 0.01, 1);
@@ -262,7 +262,7 @@ const render = (dt) => {
       o.pane.material.uniforms.uK.value = on ? 0.35 : 0;
     }
     if (e.k == "crate") {
-      retext(o.lab, "" + Math.max(0, Math.ceil(e.hp)));
+      retext(o.lab, "" + Math.max(0, Math.ceil(e.hp / (e.unit || 1))));
       o.scale.set(1 + o.k * 0.06, 1 - o.k * 0.05, 1);
       o.crack.material.opacity = clamp((1 - e.hp / e.max) * 1.3 - 0.1, 0, 0.85);
       o.top.position.y = 2.4 + Math.sin(t * 4) * 0.1;
@@ -273,6 +273,18 @@ const render = (dt) => {
         flat(1, e.x, 2.4 + Math.sin(t * 4) * 0.1, e.y + 0.8, t * 0.6, 3, 3, LOOK[n].c, 0.5, 0, 0.3);
         flat(0, e.x, 2.4, e.y + 0.7, 0, 2.6, 2.6, "#ffffff", 0.55, 0, 0.2);
       }
+    }
+    if (e.k == "crowd") {
+      o.visible = e.v > 0 && !G.over;
+      retext(o.lab, "" + e.v);
+    }
+    if (e.k == "door") {
+      /* it swings open for enough people, and only shivers for too few */
+      const u = G.over == "win" ? Math.min(1, (o.open = (o.open || 0) + dt * 1.6)) : 0;
+      o.leaves.forEach(
+        (l, i) => (l.rotation.y = (i ? -1 : 1) * back(u) * 1.75 + (still ? 0 : Math.sin(t * 60) * 0.012 * o.k)),
+      );
+      o.lab.visible = !u;
     }
     if (e.k == "saw") {
       o.position.x = e.x;
@@ -369,6 +381,13 @@ const render = (dt) => {
   let r = 0;
   for (let z = -2; z < 33; z++)
     for (const s of [-1, 1]) if (r < 72) place(I.rail, r++, s * (RW + 0.2), 0, z * 3.5 - (G.d % 3.5), 0, 0, 0, 1);
+  /* the railing in the middle */
+  let mid = 0;
+  for (const [a, b] of (G.br && G.L.rails) || [])
+    for (let y = a; y <= b && mid < 40; y += 1.75)
+      if (y - G.d > -8 && y - G.d < 75) place(I.mid, mid++, 0, 0, y - G.d, 0, 0, 0, 1);
+  I.mid.count = I.midS.count = mid;
+  if (mid) I.mid.instanceMatrix.needsUpdate = true;
   I.rail.count = I.railS.count = r;
   I.rail.instanceMatrix.needsUpdate = true;
   for (const m of isles) {

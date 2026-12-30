@@ -61,6 +61,8 @@ const clearing = (v) =>
 const visit = (v) => v === null || like({ town: text, n: num, did: list(text) }, ["town", "did"])(v);
 const SHAPES = {
   army: like({ lv: (v) => num(v) && v >= 1, perks: each(num), best: num, tries: num }, ["lv"]),
+  /* its bridges with a railing: whoever starts the endless road over keeps them */
+  bridges: like(stars, ["done"]),
   pullpin: like({ ...stars, last: text }, ["done"]),
   numtower: like({ ...stars, day: text, dayStars: num }, ["done"]),
   holdpath: like({ stars: each(num), tries: each(num), map: num, as: each(text) }, ["stars"]),

@@ -82,6 +82,8 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
     page = await context.newPage();
   page.setDefaultTimeout(40000);
   /* fewer frames than a phone, or the test spends all its time drawing. The games have to cope with that anyway */
+  /* few: true for a 3D game, or the time between two frames. With many clicks on cards 300 ms is not enough on two slow processors: frames
+     pile up, and a click waits for all of them */
   await page.addInitScript(
     (pause) => {
       let n = 0;
@@ -99,7 +101,7 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
       };
       window.cancelAnimationFrame = (i) => clearTimeout(waiting.get(i));
     },
-    few ? 300 : 50,
+    few === true ? 300 : few || 50,
   );
   page.on("pageerror", (e) => say("page error:", e.message));
   page.on("console", (m) => {
@@ -1274,6 +1276,84 @@ const smallFires = async (page, check, look) => {
 };
 
 /** Slide the glass: somebody who had finished it finds more bars. A cherry makes a glass better, a loss says who still waits, and the best long evening stays however one leaves. */
+/** Army and gates, its bridges with a railing: somebody on level 6 finds them, loses one, wins it, and the endless road stays. */
+const railings = async (page, check, look) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("army")) localStorage.setItem("army", '{"lv":6,"perks":{"squad":2},"best":5,"tries":1}');
+  });
+  await page.goto(`${origin}${SITE}army-and-gates/index.html`);
+  await page.waitForSelector("#bridges:visible");
+  check((await page.locator("#modal .go").first().textContent()) === "Continue", "the first button isn't Continue");
+  check(
+    (await page.locator("#bridges").textContent()).includes("New: twelve bridges"),
+    "nothing says that there is more",
+  );
+  await look("title");
+  await page.click("#bridges");
+  check((await page.locator("[data-b]:enabled").count()) === 2, "not two bridges are open");
+  await look("list");
+  /* from the start to the door, always on the sides that are asked for */
+  const walk = async (sides) => {
+    await page.evaluate((sides) => {
+      const { G } = army;
+      for (let i = 0; i < 60 * 90 && !G.over; i++) {
+        G.tx = sides[G.walked.length] ? 1.8 : -1.8;
+        army.step(1 / 60);
+      }
+    }, sides);
+    await page.waitForSelector("#again:visible");
+    return page.locator("#modal").textContent();
+  };
+  await page.click('[data-b="0"]');
+  check((await page.locator(".map li").count()) === 3, "the map doesn't show three railings");
+  await look("map");
+  check(await page.evaluate(() => window.goBack()), "Back on the card before a bridge leaves the game");
+  await page.click('[data-b="0"]');
+  await page.click("#walk");
+  await page.waitForSelector("#sign:visible");
+  await look("sign");
+  await page.evaluate(() => window.goBack());
+  await page.waitForSelector("#re:visible");
+  check((await page.locator(".map li").count()) === 3, "no map while it is paused");
+  await look("paused");
+  await page.click("#go");
+  const lost = await walk([0, 0, 0]);
+  check(lost.includes("The door opens for") || lost.includes("the door opens for"), "after a loss it says", lost);
+  check((await page.locator(".map .cost").count()) === 1, "nothing is marked after a loss");
+  await look("lost");
+  await page.click("#again");
+  const won = await walk([1, 1, 0]);
+  check(
+    won.includes("The door is open") && won.includes("Nobody could have chosen better"),
+    "after the best way it says",
+    won,
+  );
+  await look("won");
+  await page.click("#on");
+  check((await page.locator("#modal h2").textContent()) === "Before or after", "Next bridge isn't the second one");
+  await page.click("#more");
+  check((await page.locator("#bridgeSum").textContent()) === "3 of 36 stars", "the list has other stars");
+  /* starting the endless road over takes nothing away here, and nothing of the bridges is in its save */
+  check(
+    (await page.evaluate(() => localStorage.army)) === '{"lv":6,"perks":{"squad":2},"best":5,"tries":1}',
+    "a bridge changed the endless road",
+  );
+  await page.reload();
+  await page.click("#zero");
+  await page.click("#zero");
+  await page.waitForTimeout(400);
+  const kept = await page.evaluate(() => [
+    JSON.parse(localStorage.bridges).done.behind,
+    JSON.parse(localStorage.army).lv,
+  ]);
+  check(kept.join() === "3,1", "after starting over there is", kept.join());
+  await page.goto(`${origin}${SITE}index.html`);
+  check(
+    (await page.locator("#army").textContent()).trim() === "You are on level 1, 3 of 36 stars",
+    "the start page says",
+    await page.locator("#army").textContent(),
+  );
+};
 const moreBars = async (page, check, look) => {
   await page.addInitScript(() => {
     const ids =
@@ -2536,6 +2616,8 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "two belts", size, false, twoBelts) },
     );
   if (games.includes("freezing-town")) jobs.push({ run: (b) => visit(b, "small fires", size, false, smallFires) });
+  if (games.includes("army-and-gates"))
+    jobs.push({ few: true, run: (b) => visit(b, "railings", size, 1500, railings) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("fins-or-shoes")) jobs.push({ run: (b) => visit(b, "swap stalls", size, false, swapStalls) });
   if (games.includes("bucket-brigade")) {

@@ -1,6 +1,7 @@
 // What happens on screen and in the loudspeaker when something happens in the rules.
 import { $, once, still } from "../../../shared/kit";
 import { TAU, clamp, hyp, midi } from "../../../shared/maths.ts";
+import { crossed } from "./crossing.js";
 import { gunIcon, loseModal, store, winModal, yourTurn } from "./main.js";
 import { G, GUNS, RW, SHOWN, gunNow, save } from "./rules.js";
 import { HOW, LOOK, T, TIER, V, bossG, cam, drop, hotC, make, teles, told, weather } from "./scene.js";
@@ -469,6 +470,20 @@ const FX = {
     hiss(0.3, 0.5, 200, 0.6, 60);
     tone(90, 0.35, "sine", 0.5, 35);
   },
+  /* the railing begins: from here on it is this side */
+  rail() {
+    tone(420, 0.07, "square", 0.08, 300);
+    hiss(0.05, 0.16, 2600, 2, 1400);
+  },
+  door(g, ok) {
+    const o = V.obj.get(g.id);
+    if (o) o.k = 1;
+    shake(ok ? 0.3 : 0.18);
+    tone(ok ? 90 : 130, 0.35, "sine", 0.5, 40);
+    hiss(0.25, 0.4, 260, 0.6, 80);
+    if (ok) bits(0, g.y, 1.6, 40, CONF, 7, 0.14, 4);
+    else pop(`${g.need} wanted`, 0, g.y, 4.6, "bad", 34);
+  },
   bossDie(o) {
     for (let i = 0; i < 6; i++)
       setTimeout(() => {
@@ -491,10 +506,10 @@ const FX = {
       [0, 4, 7, 12, 7, 12, 16].forEach((n, i) =>
         tone(midi(64 + n), 0.22, "triangle", 0.26, midi(64 + n), 0.5 + i * 0.11),
       );
-      setTimeout(winModal, 1900);
+      setTimeout(G.br ? crossed : winModal, 1900);
     } else {
       [0, -2, -5, -9].forEach((n, i) => tone(midi(60 + n), 0.3, "triangle", 0.26, midi(59 + n), i * 0.18));
-      setTimeout(loseModal, 1100);
+      setTimeout(G.br ? crossed : loseModal, 1100);
     }
   },
 };

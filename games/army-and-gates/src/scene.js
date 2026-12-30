@@ -906,6 +906,25 @@ const init3 = () => {
     72,
   );
   I.railS.geometry.setAttribute("inst", new T.InstancedBufferAttribute(new Float32Array(288), 4));
+  /* the railing down the middle of some bridges */
+  I.mid = inst(
+    mesh([
+      [rb(0.3, 0.26, 1.78, 0.06), "#ffc41c", 0, 0.12, 0],
+      [cyl, "#fffaf0", 0, 0.5, 0, 0.09, 0.7, 0.09],
+      [ball, "#ff6a4d", 0, 0.92, 0, 0.16],
+      [cyl, "#fffaf0", 0, 0.62, 0, 0.06, 1.78, 0.06, H],
+    ]),
+    M.lam,
+    40,
+    0,
+  );
+  const midS = mesh([[box, "#000000", 0, 0.35, 0, 0.26, 0.7, 1.75]]);
+  I.midS = new T.InstancedMesh(midS, M.shadeS, 40);
+  I.midS.instanceMatrix = I.mid.instanceMatrix;
+  I.midS.frustumCulled = false;
+  I.midS.renderOrder = -2;
+  I.midS.count = 0;
+  scene.add(I.midS);
   I.railS.instanceMatrix = I.rail.instanceMatrix;
   I.railS.frustumCulled = false;
   I.railS.renderOrder = -2;
@@ -1280,6 +1299,27 @@ const init3 = () => {
       uniforms: { ...U, uC: { value: new T.Vector3() }, uK: { value: 0 }, uS: { value: 1 } },
     });
   M.men = soldier;
+  /* the heavy door at the end of a bridge with a railing: two posts, a beam, and two leaves that turn around their outer edge */
+  M.doorway = mesh([
+    ...two((s) => [
+      [rb(0.9, 4.1, 0.9, 0.1), "#c9694a", s * (RW + 0.35), 1.95, 0],
+      [rb(1.15, 0.4, 1.15, 0.08), "#fffaf0", s * (RW + 0.35), 4.1, 0],
+      [ball, "#ffc41c", s * (RW + 0.35), 4.6, 0, 0.34],
+    ]),
+  ]);
+  M.leaves = [1, -1].map((s) =>
+    mesh([
+      ...[0, 1, 2, 3].map((i) => [
+        rb(0.84, 3.3, 0.34, 0.05),
+        i % 2 ? "#8d5a2c" : "#a56a36",
+        s * (0.46 + i * 0.86),
+        1.7,
+        0,
+      ]),
+      ...[0.6, 2.8].map((y) => [rb(3.4, 0.34, 0.46, 0.05), "#56637a", s * 1.76, y, 0]),
+      ...[0.6, 2.8].flatMap((y) => [0.5, 1.75, 3].map((x) => [dot, "#ffc41c", s * x, y, 0.25, 0.09])),
+    ]),
+  );
   /* one hidden copy of everything that appears later, so nothing stutters the first time */
   V.fly.length = 0;
   const warm = new T.Group();
@@ -1372,7 +1412,7 @@ const make = (e) => {
     shadeOf(M.crateS, o);
     o.crack = new T.Mesh(M.crack.g || (M.crack.g = new T.PlaneGeometry(1.4, 1.4)), M.crack.clone());
     o.crack.position.set(0, 0.8, 0.69);
-    o.lab = plate("" + e.hp, 2);
+    o.lab = plate("" + Math.ceil(e.hp / (e.unit || 1)), 2);
     o.lab.position.set(0, 0.84, 0.76);
     o.add(o.crack, o.lab);
     if (o.gun) {
@@ -1391,6 +1431,26 @@ const make = (e) => {
     o.top.position.y = 2.3;
     o.add(o.top);
     o.position.x = e.x;
+  }
+  if (e.k == "crowd") {
+    o.lab = plate("" + e.v, 3.4);
+    o.lab.position.set(0, 2.1, 0);
+    o.add(o.lab);
+    o.position.x = e.x;
+  }
+  if (e.k == "door") {
+    o.add(new T.Mesh(M.doorway, M.lam));
+    shadeOf(M.doorway, o);
+    o.leaves = M.leaves.map((g, i) => {
+      const l = new T.Mesh(g, M.lam);
+      l.position.x = (i ? 1 : -1) * (RW - 0.05);
+      shadeOf(g, l);
+      o.add(l);
+      return l;
+    });
+    o.lab = plate("" + e.need, 5.2);
+    o.lab.position.set(0, 2.0, 0.4);
+    o.add(o.lab);
   }
   if (e.k == "pick") {
     const c = PICK[e.kind];
