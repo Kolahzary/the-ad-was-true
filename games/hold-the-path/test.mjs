@@ -13,6 +13,20 @@ if (process.argv[2] === undefined) {
       .join() === "snow 2 8 300,meadow 3 11 390,desert 3 12 450,swamp 3 13 460,lava 3 15 550",
     "the first five islands have changed",
   );
+  /* whoever only looks pays nothing: at the start and after a knock-out he stands beside the castle, off every pad */
+  for (let m = 0; m < S.MAPS.length; m++) {
+    const g = new S.Sim(m),
+      off = (when) => {
+        const { x, y } = g.hero;
+        for (const s of g.sites) ok(Math.hypot(s.x - x, s.y - y) > 2, `${S.MAPS[m].id}: ${when} he stands on a pad`);
+        ok(Math.abs(x - g.base.x) > 2.2, `${S.MAPS[m].id}: ${when} he stands behind the castle`);
+      };
+    off("at the start");
+    g.hero.y += 9;
+    g.hurt(g.hero, 1e5);
+    while (g.heroDown || g.hero.dead) g.step();
+    off("after a knock-out");
+  }
   for (let m = 0; m < S.MAPS.length; m++) {
     const g = new S.Sim(m),
       id = S.MAPS[m].id;

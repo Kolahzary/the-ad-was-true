@@ -703,6 +703,8 @@ export const toss = (x: number, y: number, x2: number, y2: number) => {
 export const shake = (v: number) => {
   if (!still) view.shake = Math.max(view.shake, v);
 };
+/** For the test: is somebody behind the castle? */
+export const inside = () => ({ cam, castle: lev.castle });
 export const screen = (x: number, y: number, h = 0): [number, number] => {
   v3.set(x, h, -y).project(cam);
   return [((v3.x + 1) / 2) * view.w, ((1 - v3.y) / 2) * view.h];

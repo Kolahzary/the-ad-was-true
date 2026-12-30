@@ -437,6 +437,7 @@ export class Sim {
       r: 0.36,
     });
     this.toWorld(this.hero);
+    if (!ad) this.atHome();
     this.hero.px = this.hero.x;
     this.hero.py = this.hero.y;
     /* gold that lies about from the start, on our side of the river */
@@ -625,6 +626,19 @@ export class Sim {
       fy: y,
       heap,
     });
+  }
+  /** Beside the castle: behind it nobody would see whom they steer. On the side towards the middle, or on the other one if a pad is there:
+      nobody pays without having gone somewhere. */
+  atHome() {
+    const { x, y } = this.base,
+      side = x > 0 ? -1 : 1,
+      room = (q: number) => Math.min(2.4, ...this.sites.map((s) => Math.hypot(s.x - q, s.y - y - 0.3))),
+      [best] = [3, 3.3]
+        .flatMap((d) => [x + side * d, x - side * d])
+        .filter((q) => Math.abs(q) < LIMX - 0.5)
+        .sort((a, b) => room(b) - room(a));
+    this.hero.x = best;
+    this.hero.y = y + 0.3;
   }
   hurt(u: Unit, d: number, by = "") {
     if (u.dead) return;
@@ -913,9 +927,9 @@ export class Sim {
         this.heroDown = 0;
         h.dead = false;
         h.hp = h.max;
-        const p = at(this.path, this.base.s + 1.6);
-        h.x = h.px = p.x;
-        h.y = h.py = p.y;
+        this.atHome();
+        h.px = h.x;
+        h.py = h.y;
         this.heroCalm = 9;
         this.emit("heroUp");
       } else return;

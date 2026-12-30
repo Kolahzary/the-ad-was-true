@@ -14,7 +14,9 @@ let g: Sim,
   endT = 0,
   news = { s: "", t: 0, bad: false },
   heldCoins = 0,
-  learnt = 0;
+  learnt = 0,
+  /** Somebody has found out how to run. */
+  ran = false;
 const save: { stars: Record<string, number>; tries: Record<string, number>; map: number } = saved("holdpath", {
   stars: {},
   tries: {},
@@ -228,6 +230,7 @@ addEventListener("pointermove", (e) => {
   }
   const k = Math.max(1, d / R);
   g.move = d < 7 ? { x: 0, y: 0 } : { x: dx / k / R, y: -dy / k / R };
+  if (d > 20) ran = true;
   knob.style.transform = `translate(${dx / k}px,${dy / k}px)`;
 });
 for (const n of ["pointerup", "pointercancel"])
@@ -264,6 +267,7 @@ const steer = () => {
   const x = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0),
     y = (keys.arrowup || keys.w ? 1 : 0) - (keys.arrowdown || keys.s ? 1 : 0);
   g.move = { x, y };
+  if (x || y) ran = true;
 };
 addEventListener("contextmenu", (e) => e.preventDefault());
 
@@ -287,7 +291,8 @@ const hint = () => {
     return `<b>${INFO[near.type].name}${near.level ? ` ${near.level + 1}` : ""}</b> · ${INFO[near.type].does[near.level]}${n > 0 ? `<br>${n} more coin${n === 1 ? "" : "s"} to go` : ""}`;
   }
   if (g.map === 0 && !save.stars.snow) {
-    if (g.t < 5 && !learnt) return "Drag anywhere to run";
+    /* tapping a pad does nothing: it stays until somebody has pulled */
+    if (!ran && !learnt) return "Drag anywhere to run";
     if (!learnt) return "Stand on a blue pad to pay for it";
     if (learnt === 1 && g.purse < 40) return "Pick up the coins that orcs drop";
     if (learnt < 4)

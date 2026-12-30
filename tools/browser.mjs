@@ -3113,6 +3113,83 @@ const signPrices = async (page, check, look) => {
   await page.waitForTimeout(400);
   await look("first map");
 };
+/** Hold the path: whom one steers can be seen at the start and after a knock-out, and the word about dragging stays until somebody drags. */
+const whoAmI = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}hold-the-path/index.html`);
+  await page.waitForFunction(() => window.hold?.mode === "ad" || window.hold?.mode === "menu", null, {
+    timeout: 60000,
+  });
+  const hidden = () =>
+    page.evaluate(() => {
+      const { g, W } = hold,
+        { x, y } = g.hero,
+        ray = new THREE.Raycaster(),
+        bad = [];
+      for (const [dx, h] of [
+        [0, 0.15],
+        [-0.3, 0.6],
+        [0.3, 0.6],
+        [0, 1.2],
+      ]) {
+        // prettier-ignore
+        const { cam, castle } = W.inside(),
+          p = new THREE.Vector3(x + dx, h, -y);
+        ray.far = p.distanceTo(cam.position);
+        ray.set(cam.position, p.sub(cam.position).normalize());
+        castle.updateMatrixWorld();
+        if (ray.intersectObject(castle).length) bad.push(`castle at ${h}`);
+        const [a, b] = W.screen(x + dx, y, h);
+        if (a < 0 || a > innerWidth || b < 0 || b > innerHeight) bad.push("outside");
+        const top = document.elementsFromPoint(a, b).find((e) => e.closest("button, #tip, #news"));
+        if (top && (top.id !== "tip" || top.textContent)) bad.push(`behind ${top.id}`);
+      }
+      return bad.join();
+    });
+  for (let i = 0; i < 10; i++) {
+    await page.evaluate((i) => {
+      hold.play(i);
+      hold.skipIntro();
+      /* the camera is there at once */
+      hold.W.view.x = hold.g.hero.x * 0.75;
+      hold.W.view.y = Math.max(4.5, hold.g.hero.y + 2.2);
+    }, i);
+    await page.waitForTimeout(250);
+    check(!(await hidden()), "island", i + 1, "begins with the figure hidden:", await hidden());
+    if (!i) await look("start");
+    await page.evaluate(() => {
+      const { g } = hold;
+      g.hero.x = 0;
+      g.hero.y = 12;
+      g.hurt(g.hero, 1e4);
+      for (let t = 0; t < 5; t += 1 / 60) g.step(1 / 60);
+    });
+    await page.waitForTimeout(900);
+    check(!(await page.evaluate(() => hold.g.heroDown)), "he does not come back");
+    check(!(await hidden()), "island", i + 1, "after a knock-out the figure is hidden:", await hidden());
+  }
+  /* the first island: taps on a pad change nothing, a pull does */
+  await page.evaluate(() => (hold.play(0), hold.skipIntro()));
+  const says = () => page.evaluate(() => document.body.innerText);
+  await page.waitForTimeout(300);
+  for (let i = 0; i < 5; i++) {
+    const [x, y] = await page.evaluate(() => {
+      const s = hold.g.sites.find((s) => s.open);
+      return hold.W.screen(s.x, s.y, 0);
+    });
+    await page.mouse.click(x, y);
+  }
+  await page.evaluate(() => (hold.g.t = 30));
+  await page.waitForTimeout(3000);
+  check((await says()).includes("Drag anywhere to run"), "after taps on a pad nothing says how to run");
+  const { width, height } = page.viewportSize();
+  await page.mouse.move(width / 2, height / 2);
+  await page.mouse.down();
+  await page.mouse.move(width / 2 + 60, height / 2, { steps: 4 });
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  check(!(await says()).includes("Drag anywhere to run"), "it still says how to run");
+};
 /** Evolution run: whoever stays in a lane sees the coins that lie in it, for long enough to get out of the way. */
 const ownLane = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -3492,6 +3569,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "across the river", size, false, acrossTheRiver) });
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
+  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, whoAmI) });
   if (games.includes("evolution-run")) jobs.push({ run: (b) => visit(b, "own lane", size, false, ownLane) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
