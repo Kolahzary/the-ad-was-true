@@ -3,7 +3,7 @@
 
 export type Colour = "blue" | "yellow" | "red" | "green" | "purple";
 export type Danger = "fire" | "water" | "frost" | "roof";
-export type Cause = Danger | "dragon" | "pinned";
+export type Cause = Danger | "dragon" | "pinned" | "bomb";
 export const W = 7,
   H = 6,
   N = W * H,
@@ -17,13 +17,24 @@ export interface Goal {
   n: number;
   /** A big lock: three pieces do not move it, only four or more at once, or a barrel. */ big?: boolean;
   /** A key in a block of ice: no piece thaws it, only the fire, while it is past the half. */ melt?: boolean;
+  /** Things of his that have to fall out of the board at the bottom. No colour counts for this. */ drop?: boolean;
+  /** A wall in the door: only a bomb that falls out at the bottom moves it. */ blow?: boolean;
+}
+/** Something that lies among the pieces and falls with them: a thing of his (which one, 0 to 2), or a bomb. Or a stone, which only lies there. */
+export interface Thing {
+  kind: "thing" | "bomb" | "stone";
+  x: number;
+  y: number;
+  look?: number;
+  /** It comes in at the top as soon as another one is out. */ later?: boolean;
 }
 /**
  * How the dangers get in each other's way, always from the half on:
  * drown: deep water puts out the fire. warm: a near fire thaws him. chill: hard frost freezes the leak.
  * tub: he floats, so water and ceiling together may not fill the room. dark: the fire is the only light on the board.
+ * wet: deep water puts out a bomb that falls into it.
  */
-export type Tie = "drown" | "warm" | "chill" | "tub" | "dark";
+export type Tie = "drown" | "warm" | "chill" | "tub" | "dark" | "wet";
 export interface Level {
   id: string;
   name: string;
@@ -38,18 +49,20 @@ export interface Level {
   ties?: Tie[];
   /** Matches that help nobody before the dragon by the door is awake. */ dragon?: number;
   /** The lock hangs on the chain of the ceiling: every match of keys lets it down by this much. */ chain?: number;
+  /** What lies among the pieces at the start. */ things?: Thing[];
   /** What the card before the level explains. */ fresh?: string[];
   tip?: string;
   /** A fixed first board, a row per string: b y r g p. */ board?: string[];
 }
-/** plain: a normal piece. barrel: from four in a row. jester: from five. stone: in the way until something next to it goes. */
-export type Kind = "plain" | "barrel" | "jester" | "stone";
+/** plain: a normal piece. barrel: from four in a row. jester: from five. stone: in the way until something next to it goes. thing and bomb: fall out at the bottom. */
+export type Kind = "plain" | "barrel" | "jester" | "stone" | "thing" | "bomb";
 export interface Piece {
   id: number;
   c: Colour | null;
   kind: Kind;
   ice: boolean;
   /** rows it falls in this phase */ drop: number;
+  /** which of his things it is */ look?: number;
 }
 /** Swap two neighbours, or tap a barrel (a and b the same). */
 export interface Move {
@@ -81,6 +94,8 @@ export type Happening =
   | { e: "stir"; n: number }
   | { e: "tight" }
   | { e: "melt" }
+  | { e: "saved"; at: number; look: number }
+  | { e: "bomb"; at: number; how: "boom" | "wet" | "wall" }
   | { e: "end"; won: boolean };
 
 /** How long each phase takes, in ticks. The dangers do not wait for the board. */
@@ -108,7 +123,8 @@ export const HALF = 0.5,
   DROWN = 0.3,
   WARM = 0.15,
   MELT = 3,
-  BIG = 5;
+  BIG = 5,
+  /** What a bomb in the wall does to the ceiling. */ BLAST = 0.5;
 export interface Now {
   danger: Partial<Record<Danger, number>>;
   away: Partial<Record<Danger, number>>;
@@ -144,7 +160,7 @@ export const work = (l: Level, s: Now, c: Colour, power: number, tell: (e: Happe
     more("fire", power * FAN);
   }
   const g = l.goals[s.step];
-  if (g?.c !== c || g.melt) return;
+  if (g?.c !== c || g.melt || g.drop || g.blow) return;
   if (g.big && power < BIG) {
     tell({ e: "tight" });
     return;
@@ -254,6 +270,7 @@ const lines = (cells: (Piece | null)[], i: number) => {
   while (d < H - 1 && cells[(d + 1) * W + x]?.c === c) d++;
   return r - l > 1 || d - u > 1;
 };
+export const falls = (p: Piece | null) => p?.kind === "thing" || p?.kind === "bomb";
 const loose = (p: Piece | null) => !!p && !p.ice && p.kind !== "stone";
 /** Every move that does something. */
 export const movesOf = (cells: (Piece | null)[]): Move[] => {
@@ -267,7 +284,7 @@ export const movesOf = (cells: (Piece | null)[]): Move[] => {
       if (j >= N || (j === i + 1 && j % W === 0) || !loose(cells[j])) continue;
       const q = cells[j]!;
       if (p.kind === "jester" || q.kind === "jester") {
-        out.push({ a: i, b: j });
+        if (!falls(p) && !falls(q)) out.push({ a: i, b: j });
         continue;
       }
       if (p.c === q.c) continue;
@@ -281,6 +298,13 @@ export const movesOf = (cells: (Piece | null)[]): Move[] => {
   return out;
 };
 
+/** Lets everything fall as far as it can. */
+const sink = (c: (Piece | null)[]) => {
+  const out: (Piece | null)[] = c.map(() => null);
+  for (let x = 0; x < W; x++)
+    for (let y = H - 1, to = H - 1; y >= 0; y--) if (c[y * W + x]) out[to-- * W + x] = c[y * W + x];
+  return out;
+};
 interface Wave {
   gone: Set<number>;
   shares: { c: Colour; cells: number[]; power: number }[];
@@ -332,7 +356,7 @@ const waveOf = (
       for (let u = Math.max(0, x - 1); u <= Math.min(W - 1, x + 1); u++) {
         const j = v * W + u,
           q = cells[j];
-        if (!q || gone.has(j) || q.kind === "jester") continue;
+        if (!q || gone.has(j) || q.kind === "jester" || falls(q)) continue;
         hit(j);
         took.push(j);
       }
@@ -357,6 +381,9 @@ export class Rescue {
     Record<Danger, number>
   > = {};
   stirred = 0;
+  /** Things that fell out before the door asked for them. */ early = 0;
+  private waiting: Thing[] = [];
+  private coming: Thing[] = [];
   private due = false;
   moves = 0;
   made = 0;
@@ -381,6 +408,9 @@ export class Rescue {
     if (level.board && board === 0) this.cells = level.board.flatMap((r) => [...r].map((l) => this.piece(LETTER[l])));
     else {
       this.cells = Array.from({ length: N }, () => this.piece(this.draw()));
+      for (const t of level.things ?? []) if (t.later) this.waiting.push(t);
+      for (const t of level.things ?? [])
+        if (!t.later) this.cells[t.y * W + t.x] = { ...this.piece(null, t.kind), look: t.look ?? 0 };
       this.arrange();
     }
     this.events = [];
@@ -421,7 +451,8 @@ export class Rescue {
       this.want = [this.cells[a].id, this.cells[b].id];
       return true;
     }
-    if (!loose(this.cells[a]) || !loose(this.cells[b])) {
+    const [p, q] = [this.cells[a], this.cells[b]];
+    if (!loose(p) || !loose(q) || (falls(p) && q.kind === "jester") || (falls(q) && p.kind === "jester")) {
       this.events.push({ e: "no" });
       return false;
     }
@@ -460,12 +491,62 @@ export class Rescue {
     for (const s of this.look(m).shares) out[s.c] = (out[s.c] ?? 0) + s.power;
     return out;
   }
-  /** Would the dragon sleep on? Yes, if one of the colours has something to do. */
-  quiet(w: Pick<Wave, "shares">) {
-    const g = this.goal;
+  /** Where everything lies after a move, as far as one can know: what falls in from the top stays empty. */
+  foresee(m: Move) {
+    const c = [...this.cells];
+    if (m.a !== m.b) [c[m.a], c[m.b]] = [c[m.b], c[m.a]];
+    return this.settle(c, this.look(m));
+  }
+  private settle(c: (Piece | null)[], w: Wave) {
+    const out: Piece[] = [];
+    for (let n = 0; n < 12; n++) {
+      const gone = new Set(w.gone);
+      for (const i of w.gone) for (const j of around(i)) if (c[j]?.kind === "stone") gone.add(j);
+      c = c.map((p, i) => (gone.has(i) ? null : p));
+      for (const q of w.made) c[q.at] = { id: -1, c: q.c, kind: q.kind, ice: false, drop: 0 };
+      c = sink(c);
+      const g = groupsOf(c);
+      if (g.length) {
+        w = waveOf(c, g, []);
+        continue;
+      }
+      const low = c.map((_, i) => i).filter((i) => i >= N - W && falls(c[i]));
+      if (!low.length) break;
+      low.forEach((i) => out.push(c[i]!));
+      w = { gone: new Set(low), shares: [], made: [], bursts: [] };
+    }
+    return { cells: c, out };
+  }
+  /** How many rows this move brings each thing down. A thing that falls out has come down all the way and one more. */
+  falling(m: Move, kind: "thing" | "bomb") {
+    const { cells, out } = this.foresee(m);
+    let rows = 0;
+    this.cells.forEach((p, i) => {
+      if (p.kind !== kind) return;
+      const y = (i / W) | 0,
+        to = cells.findIndex((q) => q?.id === p.id);
+      rows += (to < 0 ? H : (to / W) | 0) - y;
+    });
+    return { rows, out: out.filter((p) => p.kind === kind).length };
+  }
+  /** What a bomb does if it falls out now. */
+  get fuse(): "boom" | "wet" | "wall" {
+    return this.goal?.blow ? "wall" : this.level.ties?.includes("wet") && this.danger.water! >= HALF ? "wet" : "boom";
+  }
+  /** Would the dragon sleep on? Yes, if one of the colours has something to do, or if what the door asks for comes down. */
+  quiet(w: Pick<Wave, "shares" | "gone">, m?: Move) {
+    const g = this.goal,
+      kind = g?.drop ? "thing" : g?.blow ? "bomb" : null,
+      under = (p: Piece, i: number) => {
+        if (p.kind !== kind) return false;
+        const at = m && m.a === i ? m.b : m && m.b === i ? m.a : i;
+        return at > i + 1 || [...w.gone].some((j) => j > at && j % W === at % W);
+      };
+    if (kind && this.cells.some(under)) return true;
     return w.shares.some(
       ({ c, power }) =>
-        (g?.c === c && !g.melt && !(g.big && power < BIG)) || DANGERS.some((d) => CURE[d] === c && this.danger[d]! > 0),
+        (g?.c === c && !g.melt && !g.drop && !g.blow && !(g.big && power < BIG)) ||
+        DANGERS.some((d) => CURE[d] === c && this.danger[d]! > 0),
     );
   }
   get lit() {
@@ -483,7 +564,7 @@ export class Rescue {
         .map((d) => CURE[d])
         .filter(has),
     );
-    if (this.goal && has(this.goal.c)) s.add(this.goal.c);
+    if (this.goal && !this.goal.drop && !this.goal.blow && has(this.goal.c)) s.add(this.goal.c);
     return s.size || !this.goal ? [...s] : this.level.colours;
   }
 
@@ -687,6 +768,7 @@ export class Rescue {
   }
   /** Is there a move with a colour that helps now? Stops at the first one, because this runs often. */
   useful() {
+    if (this.level.things) return this.usefulBelow();
     const need = this.needs(),
       c = this.cells,
       lit = this.lit,
@@ -710,6 +792,23 @@ export class Rescue {
       }
     }
     return false;
+  }
+  /** The same with things on the board: also one that brings down what the door asks for, and none that ends in a bang. */
+  private usefulBelow(any = false) {
+    const need = this.needs(),
+      lit = this.lit,
+      near = DANGERS.some((d) => (this.danger[d] ?? 0) >= 0.6 && this.level.colours.includes(CURE[d])),
+      g = this.goal,
+      wish = near ? null : g?.drop ? "thing" : g?.blow ? "bomb" : null,
+      /* what lies in the dark cannot be asked for */
+      want = wish && this.cells.some((p, i) => p.kind === wish && i % W < lit) ? wish : null,
+      all = any || (wish && !want);
+    return movesOf(this.cells).some((m) => {
+      if (m.a % W >= lit || m.b % W >= lit) return false;
+      if (!all && !(want ? this.falling(m, want).rows > 0 : this.look(m).shares.some((q) => need.includes(q.c))))
+        return false;
+      return this.fuse !== "boom" || !this.falling(m, "bomb").out;
+    });
   }
   /** Let two pieces trade places so that a useful move appears, if one trade is enough. */
   private nudge() {
@@ -736,13 +835,15 @@ export class Rescue {
     const free = this.cells.map((_, i) => i).filter((i) => this.cells[i].kind === "plain");
     for (let n = 0; ; n++) {
       if (n > 0 && n % 200 === 0)
-        for (const i of n > 600 ? this.cells.keys() : free) this.cells[i] = this.piece(this.draw());
+        for (const i of n > 600 ? this.cells.keys() : free)
+          if (!falls(this.cells[i])) this.cells[i] = this.piece(this.draw());
       const c = this.mix(free.map((i) => this.cells[i].c));
       free.forEach((i, k) => {
         this.cells[i].c = c[k];
       });
       if (n > 100) for (const p of this.cells) p.ice = false;
-      if (!groupsOf(this.cells).length && this.useful()) return;
+      if (!groupsOf(this.cells).length && (this.useful() || (n > 300 && this.level.things && this.usefulBelow(true))))
+        return;
     }
   }
   private next() {
@@ -768,6 +869,7 @@ export class Rescue {
         this.pop(waveOf(this.cells, g, []));
         return;
       }
+      if (this.land()) return;
       if (this.due && !this.outcome) this.near();
       if (!this.outcome && !this.useful()) {
         if (this.nudge()) this.go("nudge");
@@ -778,6 +880,47 @@ export class Rescue {
         }
       } else this.rest();
     } else this.rest();
+  }
+  /** What has reached the bottom falls out. */
+  private land() {
+    if (!this.level.things || this.outcome) return false;
+    const low = this.cells.map((_, i) => i).filter((i) => i >= N - W && falls(this.cells[i])),
+      gone = new Set<number>();
+    for (const i of low) {
+      const p = this.cells[i];
+      if (p.kind === "thing") {
+        this.events.push({ e: "saved", at: i, look: p.look ?? 0 });
+        this.early++;
+        const next = this.waiting.shift();
+        if (next) {
+          this.coming.push(next);
+          if (!falls(this.cells[next.x])) gone.add(next.x);
+        }
+      } else {
+        const how = this.fuse;
+        this.events.push({ e: "bomb", at: i, how });
+        if (how === "boom") {
+          this.end({ won: false, cause: "bomb" });
+          this.rest();
+          return true;
+        }
+        if (how === "wall") {
+          if (this.danger.roof !== undefined) this.danger.roof = Math.min(1, this.danger.roof + BLAST);
+          forward(this.level, this, 1, (e) => this.events.push(e));
+        }
+      }
+      gone.add(i);
+    }
+    while (this.early && this.goal?.drop) {
+      this.early--;
+      forward(this.level, this, 1, (e) => this.events.push(e));
+    }
+    if (!this.goal) this.end({ won: true });
+    if (!gone.size) return false;
+    this.wave++;
+    this.popping = { gone, shares: [], made: [], bursts: [] };
+    this.go("pop");
+    return true;
   }
   private rest() {
     this.go("idle");
@@ -826,8 +969,10 @@ export class Rescue {
         to--;
       }
       for (let y = to; y >= 0; y--) {
-        fresh.push(y * W + x);
-        const p = this.piece(this.draw());
+        const t = y === 0 && this.coming.find((q) => q.x === x);
+        if (t) this.coming.splice(this.coming.indexOf(t), 1);
+        else fresh.push(y * W + x);
+        const p = t ? { ...this.piece(null, t.kind), look: t.look ?? 0 } : this.piece(this.draw());
         p.drop = to + 1;
         left[y * W + x] = p;
       }
@@ -842,6 +987,9 @@ export class Rescue {
     const falling = groupsOf(this.cells.map((p, i) => (fresh.includes(i) ? null : p))).length,
       c = fresh.map((i) => this.cells[i].c),
       need = this.needs();
+    /* bad luck never sets off a bomb: only what one could see coming does */
+    const risky = !!this.level.things?.some((t) => t.kind === "bomb"),
+      bangs = risky ? this.bangs(fresh) : 0;
     let best = -1e9,
       keep = c;
     const put = (v: (Colour | null)[]) =>
@@ -856,7 +1004,7 @@ export class Rescue {
       put(v);
       const lucky = Math.max(0, groupsOf(this.cells).length - falling),
         s = this.coloursOf(movesOf(this.cells)),
-        score = need.filter((q) => s.has(q)).length - lucky * 10;
+        score = need.filter((q) => s.has(q)).length - lucky * 10 - (risky && this.bangs() > bangs ? 100 : 0);
       if (score > best) {
         best = score;
         keep = [...v];
@@ -864,5 +1012,10 @@ export class Rescue {
       if (score === need.length) break;
     }
     put(keep);
+  }
+  /** How many bombs would fall out now, if nothing more came from the top. */
+  private bangs(without: number[] = []) {
+    const c = this.cells.map((p, i) => (without.includes(i) ? null : p));
+    return this.settle(c, waveOf(c, groupsOf(c), [])).out.filter((p) => p.kind === "bomb").length;
   }
 }

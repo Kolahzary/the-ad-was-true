@@ -13,11 +13,13 @@ import {
   type Cause,
   type Colour,
   type Danger,
+  type Goal,
   type Level,
   type Move,
   type Now,
   type Phase,
   type Tie,
+  falls,
 } from "./rules";
 import { BOARDS, chapters, levels } from "./levels";
 import { advice } from "./players";
@@ -46,6 +48,7 @@ import {
   rr,
   spikes,
   spot,
+  thing,
   tub,
   wall,
   type Mood,
@@ -92,6 +95,8 @@ let game: Rescue,
   shake = 0,
   harm = 0,
   picked = -1;
+/** Which of his things he has back. */
+let got: number[] = [];
 let shown: Partial<Record<Danger, number>> = {},
   flare = 0,
   doorShut = 1,
@@ -223,6 +228,11 @@ const SOUND: Record<string, () => void> = {
   roar: () => {
     tone(110, 0.9, "sawtooth", 0.2, 46);
     hiss(0.9, 0.5, 700, 0.6, 180);
+  },
+  saved: () => run([72, 79, 84, 91], 0.06, 0.2, 0.22),
+  boom: () => {
+    hiss(0.9, 0.8, 240, 0.5, 60);
+    tone(80, 0.8, "sine", 0.7, 26);
   },
   melt: () => run([91, 86], 0.09, 0.14, 0.12, "sine"),
   win: () => run([67, 72, 76, 79, 76, 79, 84], 0.09, 0.26, 0.26),
@@ -485,6 +495,28 @@ const happen = () => {
       play("melt");
       const p = inScene(iceX(), ground - 20 * iceK());
       burst(p.x, p.y, 6, [C.ice, "#fff"], 90, 420, 3, 0.5);
+    } else if (e.e === "saved") {
+      const p = cellAt(e.at),
+        k = inScene(KX, ground - tall() * 0.9);
+      got.push(e.look);
+      play("saved");
+      burst(p.x, p.y, 16, [C.gold, "#fff"], 190, 120, 4, 0.7, 1);
+      burst(k.x, k.y, 12, [C.gold, "#fff"], 150, 60, 3.6, 0.6, 1);
+      say(["My crown!", "My slipper!", "My bear!"][e.look], inScene(KX, ground - tall() * 1.05), C.goldL);
+    } else if (e.e === "bomb") {
+      const p = cellAt(e.at);
+      if (e.how === "wet") {
+        play("sizzle");
+        burst(p.x, p.y, 14, ["#dfe6f2", "#9fb4cc"], 90, -60, 5, 0.9);
+        say("Pffft.", { x: p.x, y: p.y - bd.c * 0.6 }, "#d8f1ff");
+      } else {
+        play("boom");
+        flare = 1;
+        const q = e.how === "wall" ? inScene(DOOR, ground - 40 * kk) : p;
+        shake = 1.6;
+        burst(q.x, q.y, 34, ["#ff7a1c", "#ffe27a", "#6d6880", "#fff"], 330, 380, 5, 0.9, 2);
+        say("BOOM!", { x: q.x, y: q.y - 20 }, "#ffd9a0");
+      }
     } else if (e.e === "stir") {
       const n = level.dragon!;
       play(e.n >= n ? "roar" : "stir");
@@ -511,8 +543,10 @@ const happen = () => {
           (e.c === "red" && game.danger.fire !== undefined && !(level.still && fireHelps())) ||
           (e.c === "blue" && game.danger.water !== undefined),
         cures = DANGERS.some((d) => CURE[d] === e.c && game.danger[d] !== undefined),
-        stepC = game.goal?.c === e.c && !game.goal.melt,
-        goal = stepC || (game.step > 0 && game.left === (game.goal?.n ?? 0) && level.goals[game.step - 1].c === e.c);
+        colour = (q?: Goal | null) => q?.c === e.c && !q.melt && !q.drop && !q.blow,
+        goal =
+          colour(game.goal) ||
+          (game.step > 0 && game.left === (game.goal?.n ?? 0) && colour(level.goals[game.step - 1]));
       if (goal && level.chain && e.c === "yellow") say("Clank!", inScene(DOOR, ground - 60 * kk), "#d7d2e6");
       e.cells.forEach((i, n) => {
         const p = cellAt(i);
@@ -575,8 +609,13 @@ const happen = () => {
       say({ fire: "Fire is out!", water: "Dry feet!", frost: "Warm again!", roof: "All the way up!" }[e.d], p, "#fff");
     } else if (e.e === "goal") {
       play("goal");
-      const { c, melt } = level.goals[e.step - 1];
-      say(melt ? "The key is free!" : GOALWORD[c], inScene(DOOR, ground - 74 * kk), C.goldL);
+      const { c, melt, drop, blow } = level.goals[e.step - 1];
+      if (!blow)
+        say(
+          drop ? "That's all of it!" : melt ? "The key is free!" : GOALWORD[c],
+          inScene(DOOR, ground - 74 * kk),
+          C.goldL,
+        );
     } else if (e.e === "end") {
       endT = 0;
       if (!e.won) $("tip").textContent = "";
@@ -614,6 +653,17 @@ const tip = (t: string, sec = 4) => {
 
 /* ---------- the rescue scene ---------- */
 const flakes = Array.from({ length: 26 }, (_, i) => [spot(i, 3), spot(i, 8), 0.5 + spot(i, 5)]);
+/** The next of his things to come down: the lowest one on the board. */
+const nextThing = () => {
+  let low = -1;
+  if (game.goal?.drop)
+    game.cells.forEach((p, i) => {
+      if (p.kind === "thing") low = i;
+    });
+  return low < 0 ? -1 : (game.cells[low].look ?? 0);
+};
+/** Does the roof still wait for the bang of the wall? */
+const wallAhead = () => level.goals.some((q, i) => q.blow && i >= game.step);
 const scene = (dt: number) => {
   const g = pen.g,
     time = pen.time,
@@ -688,7 +738,22 @@ const scene = (dt: number) => {
     bump = 1 + Math.max(0, Math.sin(time * 4)) * 0.03;
   if (now) {
     const part = 1 - game.left / now.n;
-    if (now.c === "yellow" || now.melt) {
+    if (now.blow) {
+      /* bricked up, with a crack where a bomb would do it */
+      g.save();
+      rr(dx - dw / 2 - 7, dy - 7, dw + 14, dh + 8, 6);
+      g.clip();
+      wall(g, dx - dw / 2 - 8, dy - 8, dw + 16, dh + 10, ["#c4604a", "#7d3427", "#d97f68"], kk * 0.5);
+      g.restore();
+      rr(dx - dw / 2 - 7, dy - 7, dw + 14, dh + 8, 6);
+      g.strokeStyle = C.ink;
+      g.lineWidth = 3;
+      g.stroke();
+      piece(dx, dy + dh * 0.5, 0.62 * kk * bump, null, "bomb");
+    } else if (now.drop) {
+      /* nothing holds the door: he does not want to go yet */
+      oval(dx + dw * 0.32, dy + dh * 0.55, 3 * kk, 3 * kk, C.gold);
+    } else if (now.c === "yellow" || now.melt) {
       for (const s of [-1, 1])
         for (const [w, c] of [
           [7, C.ink],
@@ -934,12 +999,31 @@ const scene = (dt: number) => {
       mood: lost ? (lost === "fire" || lost === "dragon" ? "scared" : "ko") : mood,
       walk: away > 0,
       look: !won && on("fire") && d("fire") > 0.4 ? -1 : 0,
-      soot: lost === "fire" || lost === "dragon",
+      soot: lost === "fire" || lost === "dragon" || lost === "bomb",
+      bare: !!level.things?.some((q) => q.kind === "thing" && !q.look) && !got.includes(0),
       cold: d("frost"),
       shake: lost || still ? 0 : on("frost") && d("frost") > 0.5 ? 0.9 : 0,
     });
+  /* what he has back lies beside him, and he thinks of the next thing */
+  if (level.things && !out1 && lost !== "roof") {
+    [...new Set(got.filter((q) => q))].forEach((q, i) =>
+      thing(kx + (won ? -1 : 1) * (27 + i * 24) * kk * 0.9, ground - 12 * kk * 0.8, 0.8 * kk, q),
+    );
+    const next = nextThing();
+    if (next >= 0 && !o) {
+      const bx = kx + 50 * kk,
+        by = Math.max(24 * kk, ground - h * 0.98);
+      for (const [q, w, z] of [
+        [23, 0.72, 2.2],
+        [31, 0.84, 3.4],
+      ])
+        oval(kx + q * kk, ground - h * w, z * kk, z * kk, "#fff");
+      oval(bx, by, 19 * kk, 17 * kk, "#fff");
+      thing(bx, by, 0.72 * kk, next);
+    }
+  }
   if (tubbed && away < 0.1 && !out1) tub(kx, ky + 3, kk);
-  if ((lost === "fire" || lost === "dragon") && Math.random() < dt * 14) {
+  if ((lost === "fire" || lost === "dragon" || lost === "bomb") && Math.random() < dt * 14) {
     const p = inScene(kx + (Math.random() - 0.5) * 30, ground - h);
     bits.push({ x: p.x, y: p.y, vx: 0, vy: -50, g: -20, r: 9, c: "rgba(70,60,80,.55)", t: 0, life: 1.2, shape: 0 });
   }
@@ -1210,7 +1294,8 @@ const plan = () => {
     /* the half, where one danger starts to work on another */
     const marks =
       (q[0] === "fire" && (has("warm") || level.goals.some((p, i) => p.melt && i >= game.step))) ||
-      (q[0] === "water" && has("drown")) ||
+      (q[0] === "water" && (has("drown") || has("wet"))) ||
+      (q[0] === "roof" && wallAhead()) ||
       (q[0] === "frost" && has("chill"));
     if (marks) {
       const mx = bx + bw * HALF;
@@ -1253,6 +1338,8 @@ const plan = () => {
         gx += 16;
       }
       if (q.melt) iceKey(gx, y2 + h / 2 + 13, 0.6);
+      else if (q.drop) piece(gx, y2 + h / 2, i ? 0.52 : 0.7, null, "thing", false, 0, i ? 0 : Math.max(0, nextThing()));
+      else if (q.blow) piece(gx, y2 + h / 2, i ? 0.52 : 0.7, null, "bomb");
       else piece(gx, y2 + h / 2, i ? 0.55 : 0.74, q.c);
       g.fillStyle = C.ink;
       g.font = `400 ${i ? 17 : 21}px "Luckiest Guy","Arial Black",sans-serif`;
@@ -1292,6 +1379,33 @@ const board = () => {
   g.beginPath();
   g.rect(bd.x - 4, bd.y - 4, c * W + 8, c * H + 8);
   g.clip();
+  /* the way down for everything that falls out at the bottom */
+  if (level.things && ph === "idle" && !game.outcome) {
+    const beat = still ? 0.5 : 0.5 + Math.sin(pen.time * 4) * 0.5;
+    game.cells.forEach((p, i) => {
+      if (!falls(p)) return;
+      const x = bd.x + (i % W) * c,
+        y = bd.y + (Math.floor(i / W) + 1) * c,
+        good =
+          p.kind === "thing" ||
+          game.fuse === "wet" ||
+          (game.fuse === "wall" && (game.danger.roof ?? 0) + (coming.roof ?? 0) < HALF),
+        /* down to the next thing below it, or all the way */
+        under = game.cells.findIndex((q, j) => j > i && (j - i) % W === 0 && falls(q)),
+        end = bd.y + (under < 0 ? H : Math.floor(under / W)) * c;
+      if (p.kind === "thing" && !game.goal?.drop) return;
+      g.fillStyle = good ? `rgba(255,214,92,${0.26 + beat * 0.1})` : `rgba(255,66,58,${0.26 + beat * 0.12})`;
+      if (end > y) g.fillRect(x + 1, y, c - 2, end - y);
+      if (under >= 0) return;
+      g.fillStyle = good ? C.gold : "#ff4a3d";
+      poly([
+        [x + c * 0.22, end - 4],
+        [x + c * 0.78, end - 4],
+        [x + c * 0.5, end + 3],
+      ]);
+      g.fill();
+    });
+  }
   /* no planning while the clock stands still */
   if (mode !== "pause" || level.still)
     game.cells.forEach((p, i) => {
@@ -1304,7 +1418,8 @@ const board = () => {
         x = q.x + (x - q.x) * e;
         y = q.y + (y - q.y) * e;
       }
-      if (ph === "pop" && game.popping?.gone.has(i))
+      if (ph === "pop" && falls(p) && game.popping?.gone.has(i)) y += k * k * c * 1.1;
+      else if (ph === "pop" && game.popping?.gone.has(i))
         s = k < 0.25 ? 1 + k * 0.7 : Math.max(0, 1.17 * (1 - (k - 0.25) / 0.75));
       if (ph === "fall" && p.drop) y -= p.drop * c * (1 - bounce(k));
       if (ph === "mix" || (ph === "nudge" && (i === a || i === b))) {
@@ -1322,7 +1437,7 @@ const board = () => {
         }
         s *= 1.08;
       }
-      if (s > 0.02) piece(x, y, u * 0.94 * s, p.c, p.kind, p.ice, turn);
+      if (s > 0.02) piece(x, y, u * 0.94 * s, p.c, p.kind, p.ice, turn, p.look);
     });
   if (has("dark")) {
     seen += ((game.outcome ? W : game.lit) - seen) * 0.14;
@@ -1551,6 +1666,51 @@ const NEW: Record<string, [Icon, string]> = {
     },
     "The key is in a block of ice. No match gets it out, only the fire: while that is past the white line, every move thaws it a bit.",
   ],
+  thing: [
+    () => {
+      piece(32, 18, 0.75, null, "thing");
+      for (const q of [16, 32, 48]) piece(q, 47, 0.42, q === 32 ? "green" : "blue");
+      poly([
+        [25, 56],
+        [39, 56],
+        [32, 63],
+      ]);
+      paint(C.gold, 2);
+    },
+    "He won't leave without his crown, and it lies among the pieces. Match what is under it, until it falls out at the bottom.",
+  ],
+  count: [
+    () => {
+      spikes(12, 4, 60, 11);
+      piece(32, 40, 0.9, "purple");
+      pen.g.strokeStyle = "#e0435f";
+      pen.g.lineWidth = 6;
+      pen.g.beginPath();
+      pen.g.moveTo(14, 58);
+      pen.g.lineTo(50, 22);
+      pen.g.stroke();
+    },
+    "There is no purple here. Nothing holds the ceiling, so there is only time for a few moves.",
+  ],
+  bomb: [
+    () => piece(32, 32, 1.35, null, "bomb"),
+    "This must not fall out at the bottom. Match something under it, and it comes down. A barrel or the jester next to it won't set it off.",
+  ],
+  wall: [
+    () => {
+      wall(pen.g, 4, 4, 56, 56, ["#c4604a", "#7d3427", "#d97f68"], 0.7);
+      piece(32, 32, 0.95, null, "bomb");
+    },
+    "The door is bricked up. This time let the bomb fall out. But the bang brings the ceiling down by half, so there has to be room above the white line.",
+  ],
+  wet: [
+    () => {
+      piece(32, 24, 0.95, null, "bomb");
+      pen.g.fillStyle = "rgba(42,165,247,.8)";
+      pen.g.fillRect(0, 34, 64, 30);
+    },
+    "Deep water puts out a bomb. While the water is past the white line, bombs may fall out at the bottom.",
+  ],
   five: [
     () => {
       (["blue", "yellow", "red", "green", "purple"] as Colour[]).forEach((c, i) =>
@@ -1581,6 +1741,7 @@ const reset = (l: Level, n: number) => {
   bits = [];
   flying = [];
   words = [];
+  got = [];
   shake = flare = overAt = endT = 0;
   doorShut = 1;
   lastSecond = -1;
@@ -1657,9 +1818,20 @@ const menu = () => {
   $("tip").textContent = "";
   show("menu", true);
   list.paint();
-  const [old, late] = [levels.filter((l) => !l.still), levels.filter((l) => l.still)];
-  if (old.every((l) => save.done[l.id]) && !late.some((l) => save.done[l.id]))
-    $("total").insertAdjacentHTML("beforeend", "<br />Three more cellars: fifteen new levels, and no clock!");
+  const [old, late, bags] = [
+      levels.filter((l) => !l.still),
+      levels.filter((l) => l.still && !l.things),
+      levels.filter((l) => l.things),
+    ],
+    all = (q: Level[]) => q.every((l) => save.done[l.id]),
+    none = (q: Level[]) => !q.some((l) => save.done[l.id]);
+  if (all(old) && none([...late, ...bags]))
+    $("total").insertAdjacentHTML("beforeend", "<br />Six more cellars: thirty levels, and no clock!");
+  else if (all(old) && all(late) && none(bags))
+    $("total").insertAdjacentHTML(
+      "beforeend",
+      "<br />Three more cellars: fifteen new levels, and he won't leave without his crown!",
+    );
   tellUpdated(save, $("chapters"));
 };
 const LOST: Record<Cause, [string, string]> = {
@@ -1671,6 +1843,7 @@ const LOST: Record<Cause, [string, string]> = {
     "Good morning, dragon",
     "Three times you matched a colour that nobody needed. While a bar is empty, its colour is only noise.",
   ],
+  bomb: ["Boom", "The bomb fell out at the bottom. Match beside it, not under it."],
   pinned: [
     "No room for a crown",
     "The water lifted him into the spikes. Green lets it drain, purple pushes the ceiling up, and both make room.",
@@ -1678,17 +1851,23 @@ const LOST: Record<Cause, [string, string]> = {
 };
 /** Why it was lost where the usual colour isn't there. */
 const why = (c: Cause) =>
-  c === "fire" && has("drown") && !level.colours.includes("blue")
-    ? "The fire reached him, and there is no blue here. Water past the white line puts it out."
-    : c === "frost" && has("warm")
-      ? "The frost closed over him, and there is no red here. A fire past the white line warms him."
-      : c === "water" && has("chill")
-        ? "The water rose over his crown. The leak is only frozen while the frost is past the white line."
-        : c === "pinned" && !level.colours.includes("green")
-          ? "The water lifted him into the spikes. The leak is only frozen while the frost is past the white line, and purple pushes the ceiling up."
-          : c === "roof" && level.chain
-            ? "Every match of keys let the ceiling down. Purple pushes it up, and four keys at once pull no harder than three."
-            : LOST[c][1];
+  c === "bomb" && has("wet")
+    ? "The bomb fell out at the bottom, and the water was not past the white line."
+    : c === "roof" && game.step > 0 && level.goals[game.step - 1].blow && game.left === game.goal?.n
+      ? "The bang brought the ceiling down by half, and there was no room for that. Purple first, then the bomb."
+      : c === "roof" && !level.colours.includes("purple")
+        ? "The ceiling came all the way down. Without purple only the number of moves counts, so three at once under his things."
+        : c === "fire" && has("drown") && !level.colours.includes("blue")
+          ? "The fire reached him, and there is no blue here. Water past the white line puts it out."
+          : c === "frost" && has("warm")
+            ? "The frost closed over him, and there is no red here. A fire past the white line warms him."
+            : c === "water" && has("chill")
+              ? "The water rose over his crown. The leak is only frozen while the frost is past the white line."
+              : c === "pinned" && !level.colours.includes("green")
+                ? "The water lifted him into the spikes. The leak is only frozen while the frost is past the white line, and purple pushes the ceiling up."
+                : c === "roof" && level.chain
+                  ? "Every match of keys let the ceiling down. Purple pushes it up, and four keys at once pull no harder than three."
+                  : LOST[c][1];
 const over = () => {
   const o = game.outcome!,
     c = $("card");
@@ -1713,7 +1892,13 @@ const over = () => {
             ? " All that blue made the flood rise faster."
             : "",
       left = game.goal
-        ? ` ${game.goal.melt ? "The block of ice" : { yellow: "The lock", blue: "The burning door", green: "The bridge", red: "The frozen door", purple: "The gate" }[game.goal.c]} still needed ${Math.ceil(game.left)}.`
+        ? game.goal.drop
+          ? ` ${Math.ceil(game.left) === 1 ? "One of his things was" : `${Math.ceil(game.left)} of his things were`} still up there.`
+          : game.goal.blow
+            ? o.cause === "bomb"
+              ? ""
+              : " The wall was still standing."
+            : ` ${game.goal.melt ? "The block of ice" : { yellow: "The lock", blue: "The burning door", green: "The bridge", red: "The frozen door", purple: "The gate" }[game.goal.c]} still needed ${Math.ceil(game.left)}.`
         : "";
     c.innerHTML = `<h2>${t}</h2><p>${why(o.cause!)}${own}${left}</p><button class="go" id="ag">Try again</button><div class="two"><button id="lv">Levels</button></div>`;
   }
@@ -1838,7 +2023,13 @@ const act = (a: number, b: number) => {
   const p = game.cells[a],
     q = game.cells[b];
   if (game.phase === "idle" && !game.swap(a, b))
-    tip(p.ice || q.ice ? "Frozen. Match it, or match next to it." : "A stone. Match next to it to break it.");
+    tip(
+      falls(p) || falls(q)
+        ? "The jester only goes with colours."
+        : p.ice || q.ice
+          ? "Frozen. Match it, or match next to it."
+          : "A stone. Match next to it to break it.",
+    );
   else if (game.phase !== "idle") game.swap(a, b);
 };
 cv.addEventListener("pointerdown", (e) => {

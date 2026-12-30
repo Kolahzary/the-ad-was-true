@@ -250,11 +250,106 @@ const shapes: Record<Colour, () => void> = {
     g.stroke();
   },
 };
-export const piece = (x: number, y: number, k: number, c: Colour | null, kind: Kind = "plain", ice = false, turn = 0) =>
+/** His things: 0 the crown, 1 a slipper, 2 the bear. */
+const things: (() => void)[] = [
+  () => crown(-1, 9, 1.12),
+  () => {
+    const g = pen.g;
+    g.beginPath();
+    g.moveTo(-18, 4);
+    g.quadraticCurveTo(-19, 13, -11, 13);
+    g.lineTo(13, 13);
+    g.quadraticCurveTo(20, 13, 19, 5);
+    g.quadraticCurveTo(17, -5, 5, -6);
+    g.quadraticCurveTo(0, 3, -18, 4);
+    g.closePath();
+    paint("#e0435f", 2.4);
+    g.beginPath();
+    g.moveTo(-18, 9);
+    g.lineTo(18.5, 9);
+    g.strokeStyle = "#fff3d6";
+    g.lineWidth = 3;
+    g.stroke();
+    oval(9, -7, 6.5, 6, "#fff3d6");
+  },
+  () => {
+    const g = pen.g;
+    for (const q of [-1, 1]) {
+      oval(q * 10, -11, 5, 5, "#b9763a");
+      oval(q * 10, 12, 5.5, 5, "#b9763a");
+    }
+    oval(0, 8, 10.5, 9.5, "#b9763a");
+    oval(0, -5, 12.5, 11, "#c98747");
+    oval(0, 0, 5.6, 4.4, "#f3d6a6", false);
+    oval(0, -2, 2.2, 1.6, C.ink, false);
+    for (const q of [-1, 1]) oval(q * 5, -7, 1.7, 2, C.ink, false);
+    g.strokeStyle = C.ink;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(-2.5, 2);
+    g.quadraticCurveTo(0, 4, 2.5, 2);
+    g.stroke();
+  },
+];
+export const thing = (x: number, y: number, k: number, look: number) => at(x, y, k, things[look] ?? things[0]);
+const bomb = () => {
+  const g = pen.g,
+    t = pen.time * 9;
+  g.strokeStyle = C.ink;
+  g.lineWidth = 6;
+  g.beginPath();
+  g.moveTo(6, -9);
+  g.quadraticCurveTo(9, -19, 16, -15);
+  g.stroke();
+  g.strokeStyle = "#e9c98a";
+  g.lineWidth = 2.8;
+  g.stroke();
+  oval(-2, 3, 14.5, 14.5, "#2b2838");
+  at(6, -8, 1, () => {
+    g.rotate(0.6);
+    rr(-5, -3, 10, 6, 2);
+    paint("#6d6880", 2);
+  });
+  g.fillStyle = "rgba(255,255,255,.75)";
+  g.beginPath();
+  g.ellipse(-7, -3, 4, 2.6, -0.7, 0, TAU);
+  g.fill();
+  for (const [c, q] of [
+    ["#ff7a1c", 7],
+    ["#ffe27a", 4],
+  ] as [string, number][]) {
+    g.fillStyle = c;
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU + t * 0.1,
+        l = i % 2 ? q * 0.45 : q * (1 + Math.sin(t + i) * 0.15);
+      g.lineTo(16 + Math.cos(a) * l, -15 + Math.sin(a) * l);
+    }
+    g.fill();
+  }
+};
+export const piece = (
+  x: number,
+  y: number,
+  k: number,
+  c: Colour | null,
+  kind: Kind = "plain",
+  ice = false,
+  turn = 0,
+  look = 0,
+) =>
   at(x, y, k, () => {
     const g = pen.g;
     if (turn) g.rotate(turn);
-    if (kind === "stone") {
+    if (kind === "thing") {
+      rr(-20.5, -20.5, 41, 41, 9);
+      paint("#fff6df", 2.4);
+      at(0, 1, 0.98, things[look] ?? things[0]);
+    } else if (kind === "bomb") {
+      rr(-20.5, -20.5, 41, 41, 9);
+      paint("#ff9b8a", 2.4);
+      bomb();
+    } else if (kind === "stone") {
       poly([
         [-15, 15],
         [-19, 2],

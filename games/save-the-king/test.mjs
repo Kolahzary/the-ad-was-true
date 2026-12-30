@@ -31,7 +31,7 @@ if (lib === undefined) {
         .join("\n"),
     );
   if (faults.length) console.log(faults.join("\n"));
-  console.log(failed ? "save-the-king: FAILED" : "save-the-king: 40 levels are right, and the right colour wins them");
+  console.log(failed ? "save-the-king: FAILED" : "save-the-king: 55 levels are right, and the right colour wins them");
   process.exit(failed ? 1 : 0);
 }
 const K = await import(lib),
@@ -54,6 +54,7 @@ const matched = (c) => {
   return s;
 };
 const colours = (g) => g.cells.map((p) => p.c);
+const lies = (p) => p.kind === "thing" || p.kind === "bomb";
 /** All swaps that make a match or use a jester, and all barrels, by trying each one. */
 const tryAll = (g) => {
   const out = new Set(),
@@ -64,6 +65,8 @@ const tryAll = (g) => {
       if (j >= N || (j === i + 1 && i % W === W - 1) || stuck(p) || stuck(g.cells[j])) continue;
       const c = colours(g);
       [c[i], c[j]] = [c[j], c[i]];
+      /* the jester only goes with colours */
+      if ((p.kind === "jester" && lies(g.cells[j])) || (g.cells[j].kind === "jester" && lies(p))) continue;
       if (p.kind === "jester" || g.cells[j].kind === "jester" || matched(c).size) out.add(i + "," + j);
     }
   });
@@ -117,11 +120,14 @@ const guard = (n, name) => {
           moves = tryAll(g),
           mine = new Set(movesOf(g.cells).map((m) => m.a + "," + m.b));
         if (set.size) fail(n, name, "came to rest with a match on the board");
+        if (g.cells.some((p, i) => i >= N - W && lies(p)) && !g.outcome)
+          fail(n, name, "something lies at the bottom and did not fall out");
         if (!same(moves, mine)) fail(n, name, "the list of moves is wrong", [...moves], [...mine]);
         if (!moves.size) fail(n, name, "no move left");
         if ((was?.phase === "fall" || e.e !== "ready") && !g.outcome) {
           const h = helped(g, moves);
-          if (!wanted(g).some((c) => h.has(c))) fail(n, name, "no move that helps");
+          /* something to bring down helps as well, whatever the colour */
+          if (!g.level.things && !wanted(g).some((c) => h.has(c))) fail(n, name, "no move that helps");
         }
       }
       if (e.e === "pop" && e.power <= 0) fail(n, name, "a match worth nothing");
@@ -299,9 +305,11 @@ if (+share === 0) {
     for (const d of Object.keys(l.dangers)) {
       if (!told.has(CURE[d])) fail(0, l.id, d, "was never explained");
       const other = { fire: "drown", frost: "warm", water: "chill" }[d];
-      if (!l.colours.includes(CURE[d]) && !l.ties?.includes(other)) fail(0, l.id, d, "cannot be stopped");
+      if (!l.colours.includes(CURE[d]) && !l.ties?.includes(other) && !l.fresh?.includes("count"))
+        fail(0, l.id, d, "cannot be stopped");
     }
-    for (const g of l.goals) if (!g.melt && !l.colours.includes(g.c)) fail(0, l.id, "goal without its colour");
+    for (const g of l.goals)
+      if (!g.melt && !g.drop && !g.blow && !l.colours.includes(g.c)) fail(0, l.id, "goal without its colour");
     for (const t of l.ties ?? []) if (!told.has(t)) fail(0, l.id, t, "was never explained");
     for (const [has, word] of [
       [l.still, "still"],
@@ -309,14 +317,26 @@ if (+share === 0) {
       [l.chain, "chain"],
       [l.goals.some((g) => g.big), "big"],
       [l.goals.some((g) => g.melt), "melt"],
+      [l.things?.some((t) => t.kind === "thing"), "thing"],
+      [l.things?.some((t) => t.kind === "bomb"), "bomb"],
+      [l.goals.some((g) => g.blow), "wall"],
     ])
       if (has && !told.has(word)) fail(0, l.id, word, "was never explained");
+    const bags = l.things?.filter((t) => t.kind === "thing").length ?? 0,
+      asked = l.goals.reduce((a, g) => a + (g.drop ? g.n : 0), 0);
+    if (bags !== asked) fail(0, l.id, "asks for", asked, "things and has", bags);
+    if (
+      new Set((l.things ?? []).filter((t) => !t.later).map((t) => t.y * W + t.x)).size !==
+      (l.things ?? []).filter((t) => !t.later).length
+    )
+      fail(0, l.id, "two things in one place");
     if (l.icy && !told.has("ice")) fail(0, l.id, "ice");
     if (l.stony && !told.has("stone")) fail(0, l.id, "stone");
     if (l.dangers.fire && l.dangers.water && !told.has("spill")) fail(0, l.id, "spill");
   }
-  if (levels.length !== 40 || new Set(levels.map((l) => l.id)).size !== 40) fail(0, "levels", levels.length);
+  if (levels.length !== 55 || new Set(levels.map((l) => l.id)).size !== 55) fail(0, "levels", levels.length);
   if (levels.some((l, i) => !!l.still !== i > 24)) fail(0, "the first 25 levels have a clock, the others do not");
+  if (levels.some((l, i) => !!l.things !== i > 39)) fail(0, "only the last 15 levels have something among the pieces");
 
   /* the levels without a clock */
   const S = (extra, rows = {}) => {
@@ -399,6 +419,61 @@ if (+share === 0) {
     g.swap(2, 3);
     rest(g);
     if (g.outcome?.cause !== "dragon") fail(0, "the third time the dragon is awake");
+  }
+  /* what lies among the pieces: here a thing or a bomb stands on the first match of three */
+  const fallen = (kind, y, extra = {}) => {
+    const g = S({
+      things: [{ kind, x: 0, y: 0 }],
+      dangers: { roof: { from: 0.2, rate: 0 }, water: { from: 0.2, rate: 0 } },
+      ...extra,
+    });
+    g.cells.forEach((p, i) => {
+      if (p.kind === kind) g.cells[i] = { ...g.cells[N - 1], id: 900 + i };
+    });
+    g.cells = base
+      .flatMap((r, i) => [...(i === 5 ? "bbgbygy" : r)])
+      .map((c, i) => ({
+        id: i + 1,
+        c: { b: "blue", y: "yellow", r: "red", g: "green" }[c],
+        kind: "plain",
+        ice: false,
+        drop: 0,
+      }));
+    g.cells[y * W] = { id: 500, c: null, kind, ice: false, drop: 0, look: 0 };
+    const m = { a: 37, b: 38 },
+      told = g.falling(m, kind);
+    g.do(m);
+    const ev = rest(g);
+    return { g, ev, told };
+  };
+  {
+    const bring = {
+      goals: [
+        { c: "yellow", n: 1, drop: true },
+        { c: "yellow", n: 9 },
+      ],
+    };
+    const a = fallen("thing", 4, bring);
+    if (a.told.out !== 1 || a.g.step !== 1 || !a.ev.some((e) => e.e === "saved"))
+      fail(0, "a thing must fall out at the bottom", a.told);
+    const b = fallen("thing", 2, bring);
+    if (b.told.out || b.told.rows < 1 || b.g.step !== 0 || b.g.cells.findIndex((p) => p.id === 500) < 3 * W)
+      fail(0, "a thing must fall with the pieces", b.told);
+    if (fallen("bomb", 4).g.outcome?.cause !== "bomb") fail(0, "a bomb at the bottom must go off");
+    if (fallen("bomb", 2).g.outcome) fail(0, "a bomb higher up must not go off");
+    const deep = (from) => fallen("bomb", 4, { ties: ["wet"], dangers: { water: { from, rate: 0 } } }).g.outcome;
+    /* the match is blue and brings a little water along */
+    if (deep(HALF) || deep(HALF - 0.06)?.cause !== "bomb") fail(0, "deep water puts out a bomb");
+    const wall = (from) =>
+      fallen("bomb", 4, {
+        goals: [
+          { c: "yellow", n: 1, blow: true },
+          { c: "yellow", n: 9 },
+        ],
+        dangers: { roof: { from, rate: 0 } },
+      }).g;
+    if (wall(0.3).step !== 1 || !near(wall(0.3).danger.roof, 0.8)) fail(0, "the wall", wall(0.3).danger);
+    if (wall(0.5).outcome?.cause !== "roof") fail(0, "the bang needs room under the ceiling");
   }
   for (const [f, lit] of [
     [0, 3],
@@ -502,6 +577,27 @@ levels.forEach((l, n) => {
   if (l.stars[0] >= l.stars[1] || stars < 0.2 || stars > 0.9) fail(n, l.id, "stars", stars);
   through(name(l, n));
 });
+/** How many bombs fell out although the move before it did not say so. */
+const luck = (l) => {
+  let n = 0;
+  for (let k = 0; k < 12; k++) {
+    const g = new Rescue(l, k % BOARDS),
+      rnd = K.random(k + 91);
+    while (!g.outcome && g.moves < 60) {
+      while (g.phase !== "idle" && !g.outcome) g.tick();
+      const safe = movesOf(g.cells).filter((m) => !g.falling(m, "bomb").out || g.fuse !== "boom");
+      if (!safe.length) break;
+      const m = safe[(rnd() * safe.length) | 0],
+        told = g.falling(m, "bomb").out;
+      g.do(m);
+      do g.tick();
+      while (g.phase !== "idle" && !g.outcome);
+      g.tick();
+      if (g.outcome?.cause === "bomb" && !told) n++;
+    }
+  }
+  return n;
+};
 /* The levels without a clock: looking wins and being quick does not, and one has to understand how the dangers get in each other's way. */
 levels.forEach((l, n) => {
   if (n % of !== +share || !l.still) return;
@@ -510,6 +606,7 @@ levels.forEach((l, n) => {
     matches = games(l, "matches", 1.5, each, (i) => (i < 6 ? guard(n, `${l.id} matches ${i}`) : undefined)),
     door = games(l, "door", 1.5, each),
     naive = games(l, "naive", 1.5, each),
+    above = l.things ? games(l, "above", 1.5, each) : [],
     good = games(l, "colours", 5, each, (i) => (i < 6 ? guard(n, `${l.id} colours ${i}`) : undefined)),
     master = games(l, "master", 1.2, 1, (i) => guard(n, `${l.id} master ${i}`)),
     count = good
@@ -517,19 +614,22 @@ levels.forEach((l, n) => {
       .map((g) => g.moves)
       .sort((a, b) => a - b),
     stars = good.filter((g) => g.outcome?.won && g.stars === 3).length / good.length,
-    tied = l.ties?.some((t) => t !== "dark");
+    tied = l.ties?.some((t) => t !== "dark"),
+    byLuck = l.things ? luck(l) : 0;
   if (n === 25)
     say(24.5, "without a clock".padEnd(24) + "swipe match  door | naive | right colour | sees all | moves | 3 stars");
   say(
     n,
     l.id.padEnd(24) +
       [swipes, matches, door].map((g) => pct(rate(g))).join(" ") +
-      ` | ${pct(rate(naive))} |        ${pct(rate(good))} |    ${pct(rate(master))} | ${String(count[count.length >> 1]).padStart(5)} | ${pct(stars)}`,
+      ` | ${l.things ? pct(rate(above)) + " " : ""}${pct(rate(naive))} |        ${pct(rate(good))} |    ${pct(rate(master))} | ${String(count[count.length >> 1]).padStart(5)} | ${pct(stars)}`,
   );
   if ([...swipes, ...matches, ...door, ...naive, ...good, ...master].some((g) => !g.outcome))
     fail(n, l.id, "never ends");
   if (rate(master) < 1) fail(n, l.id, "a player who sees everything must win every first board");
   if (rate(good) < 0.7) fail(n, l.id, "the sensible player wins too seldom");
+  if (l.things && rate(good) - rate(above) < 0.15) fail(n, l.id, "it does not matter where things lie", rate(above));
+  if (byLuck) fail(n, l.id, "a bomb fell out that nobody could see coming", byLuck);
   if (rate(swipes) > 0.5 || rate(matches) > 0.5 || rate(door) > 0.6) fail(n, l.id, "wins without looking");
   if (tied && rate(good) - rate(naive) < 0.1) fail(n, l.id, "nobody has to understand the rule");
   if (l.stars[0] >= l.stars[1] || stars < 0.2 || stars > 0.9) fail(n, l.id, "stars", stars);

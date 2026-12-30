@@ -632,6 +632,66 @@ const ducks = async (page, check, look) => {
   check(lost.includes("The violet duck let the lava out"), "the wrong duck, and the card says", lost);
   await look("the wrong duck");
 };
+/** Save the king: somebody who had finished it finds more levels. A finger brings the crown down and it lands on his head, and a bomb at
+ * the bottom ends the level and says why. */
+const luggage = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}save-the-king/index.html`);
+  await page.waitForFunction(() => window.king);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(king.levels.slice(0, 40).map((l) => [l.id, 3]));
+    localStorage.saveking = JSON.stringify({ done, tries: {}, known: ["still"], seen: true });
+  });
+  await page.reload();
+  await page.waitForSelector("#go:visible");
+  const said = `${await page.locator("#total").textContent()} ${await page.locator("#go").textContent()}`;
+  check(
+    said.includes("120 of 165") && said.includes("9-1") && said.includes("fifteen new levels"),
+    "the old save says",
+    said,
+  );
+  await look("more levels");
+  await page.click("#go");
+  await look("the crown on a card");
+  await page.click("#ok");
+  /* one move by finger, chosen by what it does to the thing or the bomb */
+  const move = async (kind) => {
+    const m = await page.evaluate((k) => {
+      for (let i = 0; i < 400 && king.game.phase !== "idle"; i++) king.tick(1 / 60);
+      if (king.game.outcome || king.mode !== "play") return null;
+      const g = king.game,
+        all = [];
+      for (let a = 0; a < 42; a++)
+        for (const b of [a + 1, a + 7]) {
+          if (b > 41 || (b === a + 1 && b % 7 === 0) || !Object.keys(g.preview({ a, b })).length) continue;
+          if (g.cells[a].kind === "jester" || g.cells[b].kind === "jester") continue;
+          all.push({ a, b, rows: g.falling({ a, b }, k).rows });
+        }
+      all.sort((p, q) => q.rows - p.rows);
+      return all[0] && { from: king.spot(all[0].a), to: king.spot(all[0].b) };
+    }, kind);
+    if (!m) return false;
+    await page.mouse.move(m.from.x, m.from.y);
+    await page.mouse.down();
+    await page.mouse.move(m.to.x, m.to.y, { steps: 4 });
+    await page.mouse.up();
+    await page.evaluate(() => {
+      for (let i = 0; i < 400; i++) king.tick(1 / 60);
+    });
+    return true;
+  };
+  for (let i = 0; i < 12 && (await page.evaluate(() => king.game.step)) === 0; i++) if (!(await move("thing"))) break;
+  check((await page.evaluate(() => king.game.step)) === 1, "the crown does not come down");
+  await look("the crown is back");
+  await page.evaluate(() => {
+    king.save.known.push("bomb");
+    king.go("mind-the-bomb");
+  });
+  for (let i = 0; i < 12 && (await move("bomb")); i++);
+  await page.waitForSelector("#card:visible");
+  const lost = await page.locator("#card").textContent();
+  check(lost.includes("The bomb fell out at the bottom"), "the card after the bomb says", lost);
+  await look("the bomb");
+};
 /** Everything fits in this flat: somebody who had lit the whole street finds more homes. Stairs that end in a bedroom say so, a finger fills
  * both floors, and everybody finds the way up. */
 const twoFloors = async (page, check, look) => {
@@ -3370,6 +3430,7 @@ for (const size of SIZES) {
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
+  if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });

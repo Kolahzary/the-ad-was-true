@@ -4,6 +4,7 @@ import {
   DANGERS,
   H,
   HALF,
+  BLAST,
   RELIEF,
   Rescue,
   SPILL,
@@ -11,6 +12,7 @@ import {
   W,
   caught,
   come,
+  litOf,
   movesOf,
   random,
   work,
@@ -69,7 +71,7 @@ const ahead = (l: Level, s: Now) => {
   return { n: AHEAD, spare, thawed };
 };
 /** In a still level: what the move does, and how long he lives after it. `knows` false: somebody who has not seen how the dangers get in each other's way. */
-const stillScore = (g: Rescue, m: Move, knows: boolean) => {
+const stillScore = (g: Rescue, m: Move, knows: boolean, below = true) => {
   const l = knows ? g.level : { ...g.level, ties: [] },
     w = g.look(m),
     now: Now = { danger: { ...g.danger }, away: { ...g.away }, step: g.step, left: g.left, moves: g.moves + 1 },
@@ -77,8 +79,42 @@ const stillScore = (g: Rescue, m: Move, knows: boolean) => {
     before = todo(now);
   for (const { c, power } of w.shares) work(l, now, c, power, nothing);
   if (now.step >= l.goals.length) return 1000;
-  let s = (before - todo(now)) / 3 + w.made.length * 1.5 - (m.a === m.b ? 1.5 : 0);
-  if (l.dragon && !g.quiet(w)) s -= g.stirred + 1 >= l.dragon ? 1000 : 3 + g.stirred * 3;
+  let fell = 0;
+  if (l.things && below) {
+    const t = g.falling(m, "thing"),
+      b = g.falling(m, "bomb"),
+      wall = l.goals[now.step]?.blow,
+      wet = l.ties?.includes("wet") && now.danger.water! >= HALF;
+    if (b.out && !wet && !wall) return -900;
+    fell += t.rows * 0.75 + t.out * 0.5;
+    if (l.goals[now.step]?.drop) {
+      now.left -= t.out;
+      if (now.left <= 0) {
+        now.step++;
+        now.left = l.goals[now.step]?.n ?? 0;
+      }
+      if (now.step >= l.goals.length) return 1000;
+    }
+    if (wall && b.out) {
+      if (now.danger.roof !== undefined) now.danger.roof = Math.min(1, now.danger.roof + BLAST);
+      now.step++;
+      now.left = l.goals[now.step]?.n ?? 0;
+      if ((now.danger.roof ?? 0) >= 1) return -900;
+      if (now.step >= l.goals.length) return 1000;
+      fell += 3;
+    } else if (wall) fell += b.rows * 0.75;
+    else if (b.out) fell += 1.5;
+    else if (!wet && !l.goals.some((q, i) => q.blow && i >= now.step))
+      fell -= b.rows * (l.ties?.includes("wet") ? 0.3 : 0.9);
+    else if (wet) fell += b.rows * 0.3;
+  }
+  /* what he wants lies in the dark: then a bigger fire is worth something */
+  if (l.ties?.includes("dark") && l.goals[now.step]?.drop) {
+    const x = Math.min(...g.cells.map((p, i) => (p.kind === "thing" ? i % W : W)));
+    fell -= Math.max(0, x + 1 - litOf(l, now.danger.fire)) * 0.6;
+  }
+  let s = fell + (before - todo(now)) / 3 + w.made.length * 1.5 - (m.a === m.b ? 1.5 : 0);
+  if (l.dragon && !g.quiet(w, m)) s -= g.stirred + 1 >= l.dragon ? 1000 : (l.things ? 6 : 3) + g.stirred * 3;
   /* a fire that is good for something is no worry before it is close */
   const wanted = !!l.goals[now.step]?.melt || !!l.ties?.some((t) => t === "warm" || t === "dark");
   for (const d of DANGERS) if (d !== "fire" || !wanted) s -= (now.danger[d] ?? 0) * 0.6;
@@ -87,8 +123,8 @@ const stillScore = (g: Rescue, m: Move, knows: boolean) => {
   const { n, spare, thawed } = ahead(l, now);
   return s + spare * 0.5 + thawed * 1.5 - (n === 0 ? 500 : 16 / n ** 2);
 };
-export const score = (g: Rescue, m: Move, knows = true) => {
-  if (g.level.still) return stillScore(g, m, knows);
+export const score = (g: Rescue, m: Move, knows = true, below = true) => {
+  if (g.level.still) return stillScore(g, m, knows, below);
   let s = 0;
   for (const [c, n] of Object.entries(g.preview(m)) as [Colour, number][])
     s +=
@@ -106,11 +142,11 @@ export const visible = (g: Rescue) => {
   return lit < W ? all.filter((m) => m.a % W < lit && m.b % W < lit) : all;
 };
 /** The best move on the board now. */
-export const advice = (g: Rescue, seen = visible(g), knows = true): Move | null => {
+export const advice = (g: Rescue, seen = visible(g), knows = true, below = true): Move | null => {
   let best: Move | null = null,
     top = -1e9;
   for (const m of seen) {
-    const s = score(g, m, knows);
+    const s = score(g, m, knows, below);
     if (s > top) {
       top = s;
       best = m;
@@ -125,9 +161,10 @@ export const advice = (g: Rescue, seen = visible(g), knows = true): Move | null 
  * colours: sees part of the moves, and takes the one whose colour helps most.
  * naive: the same, but has not understood how the dangers of the late levels get in each other's way.
  * door: only ever the colour of the door, and any match if there is none.
+ * above: looks at the colours like the others, but not at where things lie on the board.
  * master: like colours, but sees every move.
  */
-export type Skill = "swipes" | "matches" | "colours" | "naive" | "door" | "master";
+export type Skill = "swipes" | "matches" | "colours" | "naive" | "door" | "above" | "master";
 /** Plays one game to the end. `pace` is the seconds between the board coming to rest and the next move. */
 export const playGame = (
   level: Level,
@@ -150,7 +187,9 @@ export const playGame = (
       const a = (rnd() * W * H) | 0,
         right = rnd() < 0.5,
         b = right ? a + 1 : a + W;
-      if (right ? a % W < W - 1 : b < W * H) g.swap(a, b);
+      /* a thing in the way can leave only a barrel to tap */
+      if (level.things && g.cells[a].kind === "barrel") g.tap(a);
+      else if (right ? a % W < W - 1 : b < W * H) g.swap(a, b);
       continue;
     }
     const all = movesOf(g.cells);
@@ -160,15 +199,16 @@ export const playGame = (
     }
     if (skill === "door") {
       const c = g.goal!.c,
-        worthIt = all.filter((m) => g.preview(m)[c]);
+        kind = g.goal!.drop ? "thing" : g.goal!.blow ? "bomb" : null,
+        worthIt = all.filter((m) => (kind ? g.falling(m, kind).rows > 0 : g.preview(m)[c]));
       g.do((worthIt.length ? worthIt : all)[(rnd() * (worthIt.length || all.length)) | 0]);
       continue;
     }
     const lit = level.still ? visible(g) : all,
       seen = skill === "master" ? lit : lit.filter(() => rnd() < 0.6),
-      m = advice(g, seen, skill !== "naive");
+      m = advice(g, seen, skill !== "naive", skill !== "above");
     /* without a clock nobody wakes a dragon because of a match overlooked: look again */
-    if (m && level.dragon && skill !== "master" && !g.quiet(g.look(m)) && lit.some((q) => g.quiet(g.look(q)))) {
+    if (m && level.dragon && skill !== "master" && !g.quiet(g.look(m), m) && lit.some((q) => g.quiet(g.look(q), q))) {
       wait = 30;
       continue;
     }
