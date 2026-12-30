@@ -57,7 +57,7 @@ export const owner = async (request: Request, env: Env): Promise<Response> => {
       text,
       asking
         ? [[{ text: "Stop these messages", callback_data: "stop" }]]
-        : [[open("Play", g?.game)], [{ text: "Stop these messages", callback_data: "stop" }]],
+        : [[open("Play", g?.game), { text: "Stop these messages", callback_data: "stop" }]],
       g && !asking ? `${env.SITE}${g.game}/index.html` : "",
     ),
     all = await waiting(db, ids, 500);

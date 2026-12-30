@@ -17,6 +17,7 @@ const STYLE = `
 .ask-as,.ask-as:visited{color:var(--ink,#22123a)}
 .ask-as{display:grid;place-items:center;box-sizing:border-box;text-align:center;text-decoration:none}
 .ask-big{margin-bottom:10px;font-size:20px}
+.ask-as:disabled{opacity:1;filter:none;color:var(--ink,#22123a);cursor:default}
 .ask-end{display:flex;gap:10px;max-width:420px;margin:22px auto 0}`;
 
 /** store: localStorage. levels(): dist/lib/levels.json. built: the day of the build. */
