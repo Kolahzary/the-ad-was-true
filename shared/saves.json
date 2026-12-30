@@ -139,7 +139,8 @@
     "barber": { "done": { "a1": 3, "a2": 2, "a3": 1, "a4": 2 }, "seen": true },
     "gears": { "done": { "wind": 3, "left": 2, "rust": 1 }, "seen": true },
     "buckets": { "done": { "street": 3, "buckets": 3, "smith": 2, "stove": 1 }, "seen": true },
-    "boss": { "done": { "a1": 2, "a2": 1, "a3": 2 }, "seen": true }
+    "boss": { "done": { "a1": 2, "a2": 1, "a3": 2 }, "seen": true },
+    "judge": { "done": { "goose": 3, "pie": 2, "bell": 1 }, "seen": true }
   },
   "keys": {
     "army-and-gates": "army",
@@ -179,7 +180,8 @@
     "the-barber": "barber",
     "gears-at-the-gate": "gears",
     "bucket-brigade": "buckets",
-    "from-nobody-to-boss": "boss"
+    "from-nobody-to-boss": "boss",
+    "judge-under-the-tree": "judge"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -219,6 +221,7 @@
     "brb": "8 of 84 stars",
     "grt": "6 of 45 stars",
     "bkt": "9 of 45 stars",
-    "nob": "3 of 27 days"
+    "nob": "3 of 27 days",
+    "jdg": "6 of 63 stars"
   }
 }

@@ -25,6 +25,12 @@ export const LEVELS = {
   "gears-at-the-gate": { save: "gears", from: "levels.ts", but: ["say", "few", "key", "then"] },
   "hold-the-path": { save: "holdpath", from: "maps.ts", list: (m) => m.MAPS, but: ["hint", "theme", "par"] },
   "in-the-tall-grass": { save: "grass", from: "nights.ts", list: (m) => m.nights },
+  "judge-under-the-tree": {
+    save: "judge",
+    from: "cases.ts",
+    list: (m) => m.cases,
+    but: ["name", "before", "after", "say", "call", "prop", "tends"],
+  },
   "keep-them-warm": { save: "warm", from: "levels.ts", but: ["tip", "fresh", "stars"] },
   "king-on-the-wall": { save: "kingwall", from: "levels.ts", but: ["tip", "habit"] },
   "number-tower": { save: "numtower", dirs: [`${THEIRS}/tower-levels`], but: ["hint", "solution", "stars"] },

@@ -380,10 +380,10 @@
         <button id="icon">Add to home screen</button>
       </div>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="35" hidden>
+      <aside id="note" data-note="36" hidden>
         <p>
-          <strong>New:</strong> three games, The gears at the gate, Bucket brigade and From nobody to boss. And new
-          levels in ten others: signposts for King on the wall, ice for Pull the pin, a parrot for The sushi belt.
+          <strong>New:</strong> a game, The judge under the old tree: somebody took the bell, you may try two things,
+          and a guess is always wrong. And twelve more days for From nobody to boss, always two in a row.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -906,6 +906,20 @@
               <b id="nob"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="judge-under-the-tree/index.html" data-kind="puzzles"
+            ><div class="pic">
+              <img
+                src="pictures/judge-under-the-tree.jpg"
+                alt="A big old tree in a village with a pile of coins on a stump, and under it five people in a row: one with black hands, two with white ones, one with cheese and one with a fish in the pocket"
+              />
+            </div>
+            <div class="txt">
+              <h2>The judge under the old tree</h2>
+              <p>Somebody took the bell. One clever test, and no guessing.</p>
+              <b id="jdg"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -1006,6 +1020,7 @@
         set("grt", sum(read("gears")) ? `${sum(read("gears"))} of 45 stars` : "");
         const boss = Object.keys(read("boss")?.done ?? {}).length;
         set("nob", boss ? `${boss} of 27 days` : "");
+        set("jdg", sum(read("judge")) ? `${sum(read("judge"))} of 63 stars` : "");
         set("bkt", sum(read("buckets")) ? `${sum(read("buckets"))} of 45 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),

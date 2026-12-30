@@ -921,6 +921,39 @@ const noShoes = async (page, check, look) => {
   check(now.mode === "play" && now.level === 3 && !now.heart, "one step back is", JSON.stringify(now));
 };
 
+/** The judge under the old tree: a guess is wrong, whoever one takes, and the right test proves it. */
+const noGuess = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}judge-under-the-tree/index.html`);
+  await page.click("#skip");
+  await page.click("#st");
+  const tap = async (i) => page.mouse.click(...(await page.evaluate((i) => judge.spot(i), i))),
+    done = () =>
+      page.evaluate(() => {
+        while (judge.busy) judge.tick(0.1);
+      });
+  for (const i of [0, 1]) {
+    await tap(i);
+    await page.click("#do");
+    await done();
+    const says = await page.locator("#card").textContent();
+    check(says.includes("A guess is always wrong"), "a guess, and it says", says);
+    if (!i) await look("a guess");
+    await page.click("#ag");
+  }
+  await page.click('#tests [data-t="1"]');
+  await look("a test");
+  await page.click("#do");
+  await done();
+  const [did] = await page.evaluate(() => judge.open());
+  await tap(did - 1);
+  await page.click("#do");
+  await done();
+  await page.waitForSelector("#nx:visible");
+  const now = await page.evaluate(() => judge.save.done.goose);
+  check(now === 1, "proved after two guesses, stars", now);
+  await look("proved");
+};
+
 /** From nobody to boss: two days in a row. The night takes a second tap, what one has is still there in the morning, and it can be taken back. */
 const overnight = async (page, check, look) => {
   await page.goto(`${origin}${SITE}from-nobody-to-boss/index.html`);
@@ -1146,6 +1179,7 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "no shoes", size, false, noShoes) });
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "overnight", size, false, overnight) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
+  if (games.includes("judge-under-the-tree")) jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });

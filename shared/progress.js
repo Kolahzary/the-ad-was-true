@@ -104,6 +104,7 @@ const SHAPES = {
   gears: like(stars, ["done"]),
   buckets: like(stars, ["done"]),
   boss: like(stars, ["done"]),
+  judge: like(stars, ["done"]),
   picnicRun: picnic((v) => list(tower)(v) && v.length === 11),
   picnicTables: like(
     { done: each(num), best: each(num), as: each(text), at: text, runs: each(picnic(list(tower))) },
