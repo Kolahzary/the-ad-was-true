@@ -1,10 +1,10 @@
 // The bot without Telegram and without Cloudflare: who may talk to it, what it says, how it is connected, and that the pages do
 // nothing outside Telegram. tools/browser.mjs opens the pages as Telegram does.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { createContext, runInContext } from "node:vm";
 import { tiles } from "../tools/lib.mjs";
 import { parts, status } from "./connect.ts";
+import { HERE, internet, refusal, table, telegram } from "./pretend.mjs";
 import { setup } from "./setup.mjs";
 import worker, { rows, secretOf } from "./worker.ts";
 import { clean, note, tidy } from "./wishes.ts";
@@ -49,15 +49,20 @@ globalThis.fetch = async (url) => {
   return website();
 };
 const BOT = /"BOT": "([^"]+)"/.exec(read("wrangler.jsonc"))[1],
-  post = (body, head = {}, env = { BOT_TOKEN: TOKEN, SITE, BOT }) =>
-    worker.fetch(
-      new Request("https://bot.test/", {
-        method: "POST",
-        body: typeof body === "string" ? body : JSON.stringify(body),
-        headers: { "x-telegram-bot-api-secret-token": secret, ...head },
-      }),
-      env,
-    ),
+  post = async (body, head = {}, env = { BOT_TOKEN: TOKEN, SITE, BOT }) => {
+    const r = await worker.fetch(
+        new Request("https://bot.test/", {
+          method: "POST",
+          body: typeof body === "string" ? body : JSON.stringify(body),
+          headers: { "x-telegram-bot-api-secret-token": secret, ...head },
+        }),
+        env,
+      ),
+      said = JSON.parse((r.ok && (await r.clone().text())) || "null"),
+      no = said && refusal(said);
+    check(!no, "Telegram refuses this answer:", no, said?.text);
+    return r;
+  },
   message = (text, chat = {}) => ({
     update_id: 1,
     message: { message_id: 1, from: { id: 7, first_name: "Ann" }, chat: { id: 7, type: "private", ...chat }, text },
@@ -301,33 +306,6 @@ check(/"observability": \{ "enabled": false \}/.test(read("wrangler.jsonc")), "l
 /* ---------- wishes ---------- */
 {
   const PERSON = 7012345678,
-    /** Cloudflare's table, as far as the Worker uses it. */
-    table = () => {
-      const db = new DatabaseSync(":memory:"),
-        statement = (sql, values = []) => ({
-          bind: (...v) => statement(sql, v),
-          first: async () => db.prepare(sql).get(...values) ?? null,
-          now: () => ({ results: db.prepare(sql).all(...values) }),
-        });
-      db.exec(read("table.sql"));
-      db.exec(read("table.sql"));
-      return {
-        db,
-        prepare: (sql) => statement(sql),
-        batch: async (all) => {
-          db.exec("BEGIN");
-          try {
-            const out = all.map((s) => s.now());
-            db.exec("COMMIT");
-            return out;
-          } catch (e) {
-            db.exec("ROLLBACK");
-            throw e;
-          }
-        },
-        all: (sql) => db.prepare(sql).all(),
-      };
-    },
     taken = [],
     before = globalThis.fetch;
   let WISHES = table();
@@ -719,6 +697,87 @@ check(/"observability": \{ "enabled": false \}/.test(read("wrangler.jsonc")), "l
     () => Promise.reject(new Error(`fetch failed https://api.telegram.org/bot${TOKEN}/`)),
   ])
     check((await ask({ data: good, game: "save-the-dog" }))[0] === 502, "Telegram makes no card, and");
+  globalThis.fetch = before;
+}
+
+/* ---------- the pretend Telegram is as strict as the real one ---------- */
+{
+  const buttons = (...all) => ({ text: "x", reply_markup: { inline_keyboard: [all] } }),
+    open = { text: "Play", web_app: { url: SITE } };
+  for (const [what, words, q, where] of [
+    ["no words", "message text is empty", { text: " \n" }],
+    ["too many words", "message is too long", { text: "x".repeat(4097) }],
+    ["a tag that isn't closed", "can't parse entities", { text: "<b>x", parse_mode: "HTML" }],
+    ["a tag it doesn't know", "can't parse entities", { text: "<h1>x</h1>", parse_mode: "HTML" }],
+    ["65 bytes in a button", "BUTTON_DATA_INVALID", buttons({ text: "a", callback_data: "é".repeat(33) })],
+    [
+      "a page without https",
+      "Only HTTPS links are allowed",
+      buttons({ text: "a", web_app: { url: "http://a.test/" } }),
+    ],
+    ["a link that is none", "Wrong HTTP URL", buttons({ text: "a", url: "a b" })],
+    ["a button without words", "button text must be non-empty", buttons({ text: " ", callback_data: "a" })],
+    ["a button that does nothing", "Text buttons are unallowed", buttons({ text: "a" })],
+    ["a button that does two things", "Text buttons are unallowed", buttons({ ...open, callback_data: "a" })],
+    ["nine buttons in a row", "BUTTON_ROW_TOO_LONG", buttons(...Array(9).fill(open))],
+    ["a page from a card somebody was sent", "BUTTON_TYPE_INVALID", buttons(open), "inline"],
+  ])
+    check(refusal(q, where)?.includes(words), "Telegram takes", what, refusal(q, where));
+  check(
+    !refusal({ text: "x".repeat(4096), ...buttons(open, { text: "a", callback_data: "x".repeat(64) }) }),
+    "too strict",
+  );
+  check(!refusal({ text: "<b>x</b> & <i>y</i>", parse_mode: "HTML" }), "too strict with tags");
+
+  const before = globalThis.fetch;
+  globalThis.fetch = internet;
+  const tg = telegram({ files: () => JSON.stringify(list) }),
+    ann = tg.person(),
+    bob = tg.person("Bob"),
+    call = async (method, q) => (await tg.asked(method, q)).json(),
+    says = async (method, q) => (await call(method, q)).description ?? "fine";
+  await ann.write("/wish");
+  await ann.press(ann.buttons().find((b) => b.text === "More levels"));
+  check(!tg.problems.length && ann.last().edited, "a tap on More levels:", tg.problems);
+  const m = ann.last();
+  for (const [what, words, method, q] of [
+    [
+      "the same words again",
+      "message is not modified",
+      "editMessageText",
+      { chat_id: ann.id, message_id: m.message_id, text: m.text, reply_markup: m.reply_markup },
+    ],
+    [
+      "a message of somebody else",
+      "message to edit not found",
+      "editMessageText",
+      { chat_id: bob.id, message_id: m.message_id, text: "x" },
+    ],
+    [
+      "what Ann wrote",
+      "message can't be edited",
+      "editMessageText",
+      { chat_id: ann.id, message_id: ann.chat[0].message_id, text: "x" },
+    ],
+    ["nobody", "chat not found", "sendMessage", { chat_id: 5, text: "x" }],
+    ["a tap that is no tap", "query is too old", "answerCallbackQuery", { callback_query_id: "x" }],
+    ["a method that isn't there", "Not Found", "sendMesage", {}],
+  ])
+    check((await says(method, q)).includes(words), "Telegram takes", what, await says(method, q));
+  bob.blocked = true;
+  check(
+    (await says("sendMessage", { chat_id: bob.id, text: "x" })) === "Forbidden: bot was blocked by the user",
+    "blocked",
+  );
+  tg.problems.length = 0;
+  /* a bot that says nothing to a tap: the button goes on waiting */
+  await ann.press({ text: "A tap", callback_data: "nothing" });
+  check(!tg.problems.length, "every tap has an answer", tg.problems);
+  /* the Worker sets everything up at this Telegram by itself, and is then content */
+  await tg.quarter();
+  const is = await status(tg.token, parts(SITE, HERE, await secretOf(tg.token)), globalThis.fetch);
+  check(is.connected && is.menu && !is.problem && tg.set.menu.text === "Play", "sets up", is, tg.problems);
+  tg.end();
   globalThis.fetch = before;
 }
 

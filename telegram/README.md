@@ -155,5 +155,8 @@ A new line needs a `deploy`. The bot leaves out games that the website doesn't h
   repairs what it can. `node setup.mjs look` says what Telegram got from the Worker. `403` means that the tokens in steps 3 and 4 are not the same.
 - **To try it here:** `d1 execute wishes --local --file table.sql`, then `dev --var BOT_TOKEN:123456:test`. Only messages with the right secret get an
   answer (`secretOf` in `worker.ts`).
-- `node telegram/test.mjs` tests it without Telegram and without Cloudflare, and is part of `pnpm test`. `pnpm browser` opens the pages as
-  Telegram does.
+- `node telegram/test.mjs` tests it without Telegram and without Cloudflare, and is part of `pnpm test`.
+- `node telegram/flows.mjs` plays whole flows after a `pnpm build`, and is part of `pnpm browser`: somebody writes to the bot, taps a button, and
+  the real page opens in a browser. The Telegram in between is the pretend one in `pretend.mjs`: a chat, accounts with their storage, several phones, and
+  a window with Back. It refuses what Telegram refuses. When the real one refuses something that got through there, add the rule there first.
+  `node telegram/flows.mjs links` runs one of them, and `PICTURES=out/look` keeps pictures.

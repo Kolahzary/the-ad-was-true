@@ -13,6 +13,8 @@ import { availableParallelism } from "node:os";
 import { extname, join } from "node:path";
 import { LEVELS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
+import { flow, flows } from "../telegram/flows.mjs";
+import { telegram } from "../telegram/pretend.mjs";
 import { make } from "../devices/here.mjs";
 import { make as takesResults } from "../results/here.mjs";
 import { pack, unpack } from "../shared/progress.js";
@@ -2232,30 +2234,19 @@ const badges = (game) => async (page, check, look) => {
 };
 
 const cards = "https://the-ad-was-true-bot.sasuke.workers.dev/share";
+/** This page is open in the pretend Telegram, for somebody with an account of their own. */
+const pretend = telegram({ files: () => null }),
+  inAccount = async (page, how) => {
+    const p = pretend.person(),
+      w = await pretend.dress(page, p, how);
+    return { p, w, account: p.account };
+  };
 /** Opened by the bot in telegram/: a link to one game, Telegram's own Back button, its window made small, and a link to another website. */
 const inTelegram = async (page, check, look) => {
-  await page.addInitScript(() => {
-    window.sent = [];
-    window.TelegramWebviewProxy = {
-      postEvent: (type, data) => {
-        const d = JSON.parse(data);
-        sent.push([type, d]);
-        if (type === "web_app_invoke_custom_method")
-          account(d.method, d.params).then((result) =>
-            Telegram.WebView.receiveEvent("custom_method_invoked", { req_id: d.req_id, result }),
-          );
-      },
-    };
-  });
-  /* the storage in the player's account. It outlives the phone */
-  const cloud = new Map();
-  await page.exposeFunction("account", (method, { keys, key, value }) => {
-    if (method === "getStorageValues") return Object.fromEntries(keys.map((k) => [k, cloud.get(k) ?? ""]));
-    if (method === "getStorageKeys") return [...cloud.keys()];
-    if (method === "deleteStorageValues") keys.forEach((k) => cloud.delete(k));
-    else cloud.set(key, value);
-    return true;
-  });
+  /* the account outlives the phone */
+  const { w: tg, p } = await inAccount(page, { icon: null });
+  pretend.cards.set("card1", { who: p.id });
+
   const until = async (what, f) => {
     for (let i = 0; i < 60; i++) {
       if (await f()) return;
@@ -2263,8 +2254,8 @@ const inTelegram = async (page, check, look) => {
     }
     check(false, what);
   };
-  const tell = (type, data = null) => page.evaluate(([t, d]) => Telegram.WebView.receiveEvent(t, d), [type, data]),
-    told = (type) => page.evaluate((t) => sent.findLast(([type]) => type === t)?.[1], type),
+  const { tell } = tg,
+    told = async (type) => tg.asked(type),
     game = `${origin}${SITE}pull-the-pin/index.html`;
   await page.goto(`${origin}${SITE}?tgWebAppStartParam=pull-the-pin#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
   await page.waitForURL(game);
@@ -2294,7 +2285,7 @@ const inTelegram = async (page, check, look) => {
   await page.click("#share");
   await until("no card to share", async () => (await told("web_app_send_prepared_message"))?.id === "card1");
   await page.click("#icon");
-  check((await page.evaluate(() => sent.at(-1)[0])) === "web_app_add_to_home_screen", "asks for no icon");
+  check(tg.events.at(-1).type === "web_app_add_to_home_screen", "asks for no icon");
   await tell("home_screen_added");
   check(!(await page.isVisible("#icon")), "still offers the icon");
   await page.click("footer a[href='credits.html']");
@@ -2341,41 +2332,25 @@ const inTelegram = async (page, check, look) => {
 /** In Telegram, the account has more than this device and answers late. Whenever somebody taps, and whatever is saved in that moment,
     they get what is in the account, and it stays there. */
 const lateAccount = async (page, check) => {
-  const cloud = new Map(),
+  const { p, account: cloud } = await inAccount(page),
     game = `${origin}${SITE}pull-the-pin/index.html`,
     more = '{"done":{"the-door":3,"the-floor":2,"the-dam":3},"seen":true}',
     less = '{"done":{"the-door":1},"seen":true}',
     /* what happens while the game waits for the account */
     ready = () => page.waitForSelector("#skip:visible, [data-all]:visible");
-  let early = false,
-    silent = true;
-  await page.exposeFunction("account", async (method, { keys, key, value }) => {
-    /* while the next try is prepared, nothing may arrive */
-    if (silent) return new Promise(() => {});
-    if (method === "getStorageValues") {
-      /* the first question of every page */
-      if (page.url() === game && keys[0] === "save") await ready().catch(() => {});
-      if (early) {
-        early = false;
-        await page.click("#skip");
-      }
-      return Object.fromEntries(keys.map((k) => [k, cloud.get(k) ?? ""]));
+  let early = false;
+  p.mood = "silent";
+  p.before = async (method, { keys }) => {
+    /* the question for what is saved, not the one for the link of the devices, which is asked at the same time */
+    if (p.mood === "silent" || method !== "getStorageValues" || keys[0] !== "save" || page.url() !== game) return;
+    await ready().catch(() => {});
+    if (early) {
+      early = false;
+      await page.click("#skip");
     }
-    if (method === "getStorageKeys") return [...cloud.keys()];
-    if (method === "deleteStorageValues") keys.forEach((k) => cloud.delete(k));
-    else cloud.set(key, value);
-    return true;
-  });
+  };
+
   await page.addInitScript(() => {
-    window.TelegramWebviewProxy = {
-      postEvent: (type, data) => {
-        const d = JSON.parse(data);
-        if (type === "web_app_invoke_custom_method")
-          account(d.method, d.params).then((result) =>
-            Telegram.WebView.receiveEvent("custom_method_invoked", { req_id: d.req_id, result }),
-          );
-      },
-    };
     /* the worst moment for a tap: everything has just arrived, and the page has not started again yet */
     const { setItem } = Storage.prototype;
     Storage.prototype.setItem = function (k, v) {
@@ -2390,7 +2365,7 @@ const lateAccount = async (page, check) => {
     };
   });
   const has = (text) => Object.keys(JSON.parse(text ?? "{}").done ?? {}).length,
-    inAccount = async () => {
+    inThere = async () => {
       const { id, n } = JSON.parse(cloud.get("save"));
       return has((await unpack(Array.from({ length: n }, (_, i) => cloud.get(`${id}-${i}`)).join(""))).saves.pullpin);
     },
@@ -2402,7 +2377,8 @@ const lateAccount = async (page, check) => {
     ["Skip ad as it arrives", null, "late"],
     ["a level started as it arrives", less, "late"],
   ]) {
-    silent = true;
+    /* while the next try is prepared, nothing may arrive */
+    p.mood = "silent";
     cloud.clear();
     cloud.set("save", '{"id":"a_1","n":1}').set("a_1-0", await pack({ pullpin: more }));
     await page.goto(`${origin}${SITE}credits.html`);
@@ -2416,7 +2392,7 @@ const lateAccount = async (page, check) => {
       [here, when === "late"],
     );
     early = when === "early";
-    silent = false;
+    p.mood = "ok";
     await page.goto(game);
     await three().catch(() => check(false, what, "and the game does not show what is in the account"));
     check(!early && (when === "early" || (await page.evaluate(() => !!sessionStorage.tapped))), what, "did not happen");
@@ -2425,7 +2401,7 @@ const lateAccount = async (page, check) => {
       .waitForFunction(() => /the-dam/.test(localStorage["cloud-once"]), null, { timeout: 9000 })
       .catch(() => {});
     check(has(await page.evaluate(() => localStorage.pullpin)) === 3, what, "and this device has lost it");
-    check((await inAccount()) === 3, what, "and the account has lost it");
+    check((await inThere()) === 3, what, "and the account has lost it");
   }
 };
 
@@ -2643,26 +2619,9 @@ const inStep = async (page, check, look) => {
 /** In Telegram the link lies in the account: linked once, another phone with the same account has it too, and stopping counts for both. */
 const inStepInTelegram = async (page, check, look) => {
   const { w, join: known } = await together(),
-    account = new Map();
+    { account } = await inAccount(page);
   await known(page.context());
-  await page.exposeFunction("account", (method, { keys, key, value }) => {
-    if (method === "getStorageValues") return Object.fromEntries(keys.map((k) => [k, account.get(k) ?? ""]));
-    if (method === "getStorageKeys") return [...account.keys()];
-    if (method === "deleteStorageValues") keys.forEach((k) => account.delete(k));
-    else account.set(key, value);
-    return true;
-  });
-  await page.addInitScript(() => {
-    window.TelegramWebviewProxy = {
-      postEvent: (type, data) => {
-        const d = JSON.parse(data);
-        if (type === "web_app_invoke_custom_method")
-          account(d.method, d.params).then((result) =>
-            Telegram.WebView.receiveEvent("custom_method_invoked", { req_id: d.req_id, result }),
-          );
-      },
-    };
-  });
+
   const settings = `${origin}${SITE}settings.html`,
     linked = () => page.evaluate(() => !!localStorage["in-step"]),
     newPhone = () => page.evaluate(() => localStorage.clear());
@@ -2954,25 +2913,8 @@ const nobodyPlays = async (page, check) => {
 };
 const howItWentInTelegram = async (page, check) => {
   const { w, came, kinds } = await telling(page.context()),
-    account = new Map();
-  await page.addInitScript(() => {
-    window.TelegramWebviewProxy = {
-      postEvent: (type, data) => {
-        const d = JSON.parse(data);
-        if (type === "web_app_invoke_custom_method")
-          account(d.method, d.params).then((result) =>
-            Telegram.WebView.receiveEvent("custom_method_invoked", { req_id: d.req_id, result }),
-          );
-      },
-    };
-  });
-  await page.exposeFunction("account", (method, { keys, key, value }) => {
-    if (method === "getStorageValues") return Object.fromEntries(keys.map((k) => [k, account.get(k) ?? ""]));
-    if (method === "getStorageKeys") return [...account.keys()];
-    if (method === "deleteStorageValues") keys.forEach((k) => account.delete(k));
-    else account.set(key, value);
-    return true;
-  });
+    { account } = await inAccount(page);
+
   const data = "user%3D4711777%26hash%3Dabc";
   await page.goto(`${origin}${SITE}index.html#tgWebAppData=${data}&tgWebAppVersion=9.6`);
   await page.goto(`${origin}${SITE}settings.html`);
@@ -3375,6 +3317,16 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "how it went in Telegram", size, false, howItWentInTelegram, toResults) },
       { run: (b) => visit(b, "nobody plays", size, false, nobodyPlays, toResults) },
     );
+  /* whole flows, from the chat with the bot into the games and back */
+  if (games.includes("pull-the-pin"))
+    for (const name of Object.keys(flows))
+      if (!flows[name].once || size === SIZES[0])
+        jobs.push({
+          run: async (b) => {
+            for (const words of await flow(b, name, size, pictures))
+              bad.push(`Telegram, ${name} ${size.join("x")}: ${words}`);
+          },
+        });
   if (games.includes("pull-the-pin") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "late account", size, false, lateAccount) });
   if (games.includes("gears-at-the-gate"))
@@ -3543,6 +3495,7 @@ const heavy = jobs.filter((j) => j.few),
 const some = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
 await Promise.all([...Array(some).fill(heavy), ...Array(some + 1).fill(light)].map(work));
 server.close();
+for (const words of new Set(pretend.problems)) bad.push(`in Telegram: ${words}`);
 if (bad.length) {
   console.log(bad.map((b) => `BAD ${b}`).join("\n"));
   process.exit(1);
