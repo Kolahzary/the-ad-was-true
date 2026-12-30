@@ -371,13 +371,16 @@ addEventListener("click", (e) => {
     };
   if (mine && here !== "settings.html") {
     let kept = null,
-      last = 0,
+      last = [0, 0],
       failed = 0;
-    const PAUSE = 60000,
+    /* both: the clock may be set back, and the other one may stand still while the phone sleeps */
+    const times = () => [Date.now(), performance.now()],
+      since = () => Math.max(...times().map((t, i) => t - last[i])),
+      PAUSE = 60000,
       /* leaving and coming back is often told twice */
       BLINK = 2000,
       keepUp = () => {
-        last = Date.now();
+        last = times();
         kept
           ?.sync()
           .then((changed) => {
@@ -399,7 +402,7 @@ addEventListener("click", (e) => {
             kept = all;
             keepUp();
             setInterval(() => {
-              if (failed < 5 && Date.now() - last > PAUSE && kept.behind()) keepUp();
+              if (failed < 5 && since() > PAUSE && kept.behind()) keepUp();
             }, 10000);
           })
           .catch(() => {});
@@ -417,7 +420,7 @@ addEventListener("click", (e) => {
     else if (linked()) begin();
     /* put away: the last thing that was won goes out. Taken out again: perhaps somebody played elsewhere */
     document.addEventListener?.("visibilitychange", () => {
-      if (document.hidden ? kept?.behind() : Date.now() - last > BLINK) keepUp();
+      if (document.hidden ? kept?.behind() : since() > BLINK) keepUp();
     });
     addEventListener("pageshow", (e) => {
       if (e.persisted) keepUp();

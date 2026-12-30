@@ -2563,7 +2563,12 @@ const inStep = async (page, check, look) => {
     check((await stars(page, "sheep")) === "null", "a game that is being played changes");
     /* a window that was open all the time has it as soon as somebody comes back to it */
     await other.waitForTimeout(2100);
-    await other.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    /* also when the clock was set back by a second in the meantime */
+    await other.evaluate(() => {
+      const { now } = Date;
+      Date.now = () => now() - 1000;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
     await soon(other, check, "a window that was left open does not get the win", async () =>
       (await stars(other)).includes('"the-floor":3'),
     );
