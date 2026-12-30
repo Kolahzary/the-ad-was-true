@@ -87,6 +87,12 @@ export const LEVELS = {
       })),
     but: ["before", "after", "least"],
   },
+  "two-down-the-slide": {
+    save: "twoslide",
+    from: "slides.ts",
+    list: (m) => m.slides,
+    but: ["name", "text", "place", "star", "cuts", "gold"],
+  },
   "under-the-sand": { save: "sand", from: "maps.ts", list: (m) => m.maps, but: ["text", "left"] },
   "whole-cakes-only": { save: "cakes", from: "days.ts", list: (m) => m.days, but: ["text", "par"] },
 };

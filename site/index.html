@@ -418,10 +418,10 @@
         <button id="icon">Add to home screen</button>
       </div>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="45" hidden>
+      <aside id="note" data-note="46" hidden>
         <p>
-          <strong>New:</strong> a game, The long net: swim a net round the fish, feed a crowd that has not eaten, and
-          open the gates that stay shut in the ad.
+          <strong>New:</strong> two games. The long net: swim a net round the fish and feed a crowd that has not eaten.
+          Two down the slide: a water slide race for two people on one phone.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -1045,6 +1045,20 @@
               <b id="lnt"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="two-down-the-slide/index.html" data-kind="action"
+            ><div class="pic">
+              <img
+                src="pictures/two-down-the-slide.jpg"
+                alt="An old lady and an old man in swim rings race down a water slide high above the sea"
+              />
+            </div>
+            <div class="txt">
+              <h2>Two down the slide</h2>
+              <p>A race for two on one phone. Bump, jump, and land further down.</p>
+              <b id="sld"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -1168,6 +1182,7 @@
         const sheep = Object.keys(read("sheep")?.done ?? {}).length;
         set("shp", sheep ? t("{n} of {all} fields", { n: sheep, all: 45 }) : "");
         set("evo", sum(read("evorun")) ? t("{n} of {all} stars", { n: sum(read("evorun")), all: 81 }) : "");
+        set("sld", sum(read("twoslide")) ? t("{n} of {all} stars", { n: sum(read("twoslide")), all: 30 }) : "");
         const fish = Object.keys(read("fish")?.done ?? {}).length;
         set("fsh", fish ? t("{n} of {all} seas", { n: fish, all: 25 }) : "");
         set("brb", sum(read("barber")) ? t("{n} of {all} stars", { n: sum(read("barber")), all: 84 }) : "");

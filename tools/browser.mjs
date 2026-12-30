@@ -681,6 +681,58 @@ const adAfterHome = async (page, check, look) => {
   await look("the ad after a home");
 };
 
+/** Two down the slide: it waits for two fingers, each moves only its own ring, and the one opposite sits the other way round. */
+const twoFingers = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}two-down-the-slide/index.html`);
+  await page.click("#skip");
+  await page.click("#pick2");
+  await page.click("#go");
+  const { width, height } = page.viewportSize(),
+    client = await page.context().newCDPSession(page),
+    a = { x: width / 2, y: height * 0.82, id: 1 },
+    b = { x: width / 2, y: height * 0.18, id: 2 },
+    touch = (type, touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints }),
+    now = () => page.evaluate(() => ({ mode: slide2.mode, to: slide2.g.riders.map((r) => r.to) }));
+  await look("ready");
+  await touch("touchStart", [a]);
+  await page.waitForTimeout(400);
+  check((await now()).mode === "ready", "one finger is enough for a race of two");
+  await touch("touchStart", [a, b]);
+  await page.waitForFunction(() => slide2.mode === "count");
+  await page.evaluate(() => {
+    while (slide2.mode === "count") slide2.run(0.5);
+  });
+  const before = await now();
+  /* a finger counts from the next frame on, and on a busy computer that takes a while */
+  const moved = (i) =>
+    page
+      .waitForFunction(([i, from]) => Math.abs(slide2.g.riders[i].to - from) > 0.2, [i, before.to[i]])
+      .catch(() => {});
+  await touch("touchMove", [a, { ...b, x: b.x + 30 }]);
+  await moved(1);
+  const one = await now();
+  check(one.to[0] === before.to[0], "the finger at the top moves the ring at the bottom");
+  /* to the right on the glass is to the left for somebody who sits opposite */
+  check(one.to[1] < before.to[1] - 0.2, "the finger at the top moves its ring by", one.to[1] - before.to[1]);
+  await touch("touchMove", [
+    { ...a, x: a.x + 30 },
+    { ...b, x: b.x + 30 },
+  ]);
+  await moved(0);
+  const both = await now();
+  check(both.to[0] > before.to[0] + 0.2, "the finger at the bottom moves its ring by", both.to[0] - before.to[0]);
+  await look("race");
+  await touch("touchEnd", []);
+  await page.evaluate(() => {
+    slide2.bots();
+    for (let i = 0; i < 20 && slide2.mode === "race"; i++) slide2.run(5);
+  });
+  await page.waitForSelector("#after:visible");
+  const wins = await page.evaluate(() => JSON.parse(localStorage.twoslide).wins);
+  check(wins[0] + wins[1] === 1, "races won after one race:", wins);
+  await look("end");
+};
+
 /** Everything fits in this flat: a face says whose room it is, while it waits, when it is turned and when it lies in the house. */
 const whoseRoom = async (page, check, look) => {
   await page.goto(`${origin}${SITE}everything-fits/index.html`);
@@ -5837,6 +5889,13 @@ const JUST_WON = {
       it.tick(0.05);
     },
   ],
+  "two-down-the-slide": [
+    "slide2",
+    (it) => {
+      it.bots();
+      for (let n = 0; n < 9000 && it.g.riders[0].mode !== "done"; n++) it.tick(0.05, true);
+    },
+  ],
   "whole-cakes-only": ["cakes", (it) => (it.state.over = "done")],
 };
 const goneBeforeTheCard = (game) => async (page, check, look) => {
@@ -6693,6 +6752,8 @@ for (const size of SIZES) {
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (games.includes("everything-fits"))
     jobs.push({ run: (b) => visit(b, "ad after a home", size, false, adAfterHome) });
+  if (games.includes("two-down-the-slide"))
+    jobs.push({ few: true, run: (b) => visit(b, "two fingers", size, true, twoFingers) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });

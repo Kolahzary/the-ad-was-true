@@ -217,7 +217,7 @@ export const lib = () => {
       readFileSync(join(planck.slice(0, planck.lastIndexOf("planck/") + 7), "LICENSE.txt"), "utf8"),
     ],
     [
-      "Three.js: 3D drawing of Army and gates, Hold the path, King on the wall, Evolution run, One more soldier, Mind the gap and The long net",
+      "Three.js: 3D drawing of Army and gates, Hold the path, King on the wall, Evolution run, One more soldier, Mind the gap, The long net and Two down the slide",
       readFileSync(pkg("three", "LICENSE"), "utf8"),
     ],
     ...[...Object.entries(FONTS), ...[PERSIAN.titles, PERSIAN.text].map(([f, id]) => [f, [id]])].map(([f, [id]]) => [

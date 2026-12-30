@@ -150,6 +150,13 @@
       "done": { "first": 3, "rope": 2 },
       "seen": true,
       "now": { "id": "hands", "t": 41, "cash": 62, "fish": 88, "soup": 0, "own": ["net"] }
+    },
+    "twoslide": {
+      "done": { "garden": 3, "screw": 1 },
+      "best": { "garden": 31.4, "screw": 44.2 },
+      "wins": [4, 2],
+      "two": false,
+      "seen": true
     }
   },
   "keys": {
@@ -197,7 +204,8 @@
     "one-more-soldier": "squad",
     "mind-the-gap": "gap",
     "after-the-rain": "rain",
-    "the-long-net": "longnet"
+    "the-long-net": "longnet",
+    "two-down-the-slide": "twoslide"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -233,6 +241,7 @@
     "att": "3 of 18 rooms",
     "shp": "4 of 45 fields",
     "evo": "5 of 81 stars",
+    "sld": "4 of 30 stars",
     "fsh": "4 of 25 seas",
     "brb": "8 of 84 stars",
     "grt": "6 of 90 stars",

@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Two down the slide</title>
+    <meta
+      name="description"
+      content="A water slide race for two on one phone, one finger each. Bump the other off, or leave the slide yourself and land further down. Nobody online, nobody made up."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&display=swap"
+    />
+    <style>
+      :root {
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        color-scheme: light;
+        --ink: #1b2340;
+        --gold: #ffc928;
+        --goldd: #d98a0b;
+        --cream: #fff3d6;
+        --soft: #d5f0ff;
+      }
+      /*SHARED*/
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #1c8fc9;
+        color: var(--ink);
+        font:
+          600 16px/1.35 "Baloo 2",
+          system-ui,
+          sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .half {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        text-align: center;
+        color: #fff;
+      }
+      .duo #h0 {
+        top: 50%;
+      }
+      .duo #h1 {
+        bottom: 50%;
+        transform: rotate(180deg);
+      }
+      @media (orientation: landscape) {
+        .duo #h0 {
+          top: 0;
+          right: 50%;
+        }
+        .duo #h1 {
+          bottom: 0;
+          left: 50%;
+          transform: none;
+        }
+      }
+      .rank {
+        position: absolute;
+        left: 12px;
+        bottom: calc(10px + var(--sab));
+        font:
+          400 30px/1 "Luckiest Guy",
+          sans-serif;
+        -webkit-text-stroke: 6px var(--ink);
+        paint-order: stroke fill;
+      }
+      .rank.first {
+        color: var(--gold);
+      }
+      .say {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        top: 24%;
+        margin: 0;
+        font:
+          400 30px/1.05 "Luckiest Guy",
+          sans-serif;
+        -webkit-text-stroke: 7px var(--ink);
+        paint-order: stroke fill;
+      }
+      .say.good {
+        color: #8dff8a;
+      }
+      .say.bad {
+        color: #ffb3bd;
+      }
+      .say.big {
+        font-size: 52px;
+      }
+      .say.on {
+        animation: pop 0.25s;
+      }
+      @keyframes pop {
+        from {
+          transform: scale(1.5);
+          opacity: 0;
+        }
+      }
+      .gain {
+        position: absolute;
+        left: 76px;
+        right: 12px;
+        bottom: calc(60px + var(--sab));
+        margin: 0;
+        font:
+          400 26px/1 "Luckiest Guy",
+          sans-serif;
+        color: #8dff8a;
+        -webkit-text-stroke: 6px var(--ink);
+        paint-order: stroke fill;
+      }
+      .gain.bad {
+        color: #ffb3bd;
+      }
+      .how:empty {
+        display: none;
+      }
+      .hint {
+        text-wrap: balance;
+        position: absolute;
+        left: 76px;
+        right: 12px;
+        bottom: calc(10px + var(--sab));
+        margin: 0;
+        font-weight: 800;
+        text-shadow:
+          0 0 4px var(--ink),
+          0 0 4px var(--ink),
+          0 1px 6px var(--ink);
+      }
+      .ready {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        top: calc(64px + var(--sat));
+        max-width: 420px;
+        margin: auto;
+        background: rgba(27, 35, 64, 0.82);
+        border-radius: 20px;
+        padding: 14px 16px;
+      }
+      /* in half a screen it stands next to the line in the middle, so the two in their rings stay in the picture */
+      .duo .ready {
+        top: 28px;
+        padding: 9px 12px;
+      }
+      .duo .ready h2 {
+        font-size: 21px;
+      }
+      .duo .ready p {
+        margin: 2px 0;
+        line-height: 1.25;
+      }
+      .ready p {
+        margin: 6px 0;
+      }
+      .touch {
+        font-weight: 800;
+        color: var(--gold);
+      }
+      .touch.ok {
+        color: #8dff8a;
+      }
+      #bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: calc(6px + var(--sat));
+        height: 44px;
+        pointer-events: none;
+      }
+      .duo #bar {
+        top: 50%;
+        margin-top: -22px;
+      }
+      #line {
+        position: absolute;
+        left: 24px;
+        right: 76px;
+        top: 17px;
+        height: 10px;
+        border-radius: 5px;
+        background: var(--ink);
+        box-shadow: 0 0 0 3px #fff;
+      }
+      #line i {
+        position: absolute;
+        top: 50%;
+        width: 22px;
+        height: 22px;
+        margin: -11px;
+        border-radius: 50%;
+        border: 3px solid #fff;
+        background: #ff8a1f;
+      }
+      /* one a little higher than the other, so both are seen when they are side by side */
+      #line #dot0 {
+        top: 0;
+      }
+      #line #dot1 {
+        top: 100%;
+        background: #2f8bff;
+      }
+      #pause {
+        position: absolute;
+        right: 10px;
+        top: 0;
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        background: var(--cream);
+        pointer-events: auto;
+      }
+      #pause svg {
+        width: 22px;
+        height: 22px;
+        display: block;
+        margin: auto;
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 4;
+        stroke-linecap: round;
+      }
+      #after {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        padding: 0 12px;
+      }
+      #after button {
+        width: auto;
+        flex: 1;
+        max-width: 180px;
+      }
+      #card {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: rgba(10, 16, 40, 0.5);
+        text-align: center;
+      }
+      #card > div {
+        width: min(340px, 92vw);
+        background: var(--cream);
+        border-radius: 24px;
+        padding: 20px;
+      }
+      #cardS:empty {
+        display: none;
+      }
+      #cardS {
+        display: flex;
+        justify-content: center;
+      }
+      #cardS svg {
+        width: 54px;
+        height: 54px;
+        fill: #dcc996;
+        stroke: var(--ink);
+        stroke-width: 1.6;
+        stroke-linejoin: round;
+      }
+      #cardS svg.on {
+        fill: #ff9d0b;
+      }
+      #cardB button {
+        width: 100%;
+        min-height: 46px;
+        margin-top: 8px;
+        font-weight: 800;
+      }
+      #menu {
+        background: linear-gradient(rgba(16, 28, 74, 0.35), rgba(16, 28, 74, 0.72) 45%);
+      }
+      #menu h1 {
+        font-size: clamp(34px, 11vw, 52px);
+        color: #fff;
+        -webkit-text-stroke: 8px var(--ink);
+        paint-order: stroke fill;
+      }
+      #pick {
+        display: flex;
+        gap: 6px;
+        padding: 5px;
+        margin-bottom: 12px;
+        border-radius: 18px;
+        background: var(--ink);
+      }
+      #pick button {
+        flex: 1;
+        min-height: 46px;
+        border-radius: 14px;
+        color: #fff;
+        font-weight: 800;
+        font-size: 17px;
+      }
+      #pick [aria-pressed="true"] {
+        background: var(--cream);
+        color: var(--ink);
+      }
+      #slides {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+        gap: 12px;
+        margin-top: 18px;
+      }
+      #slides button {
+        position: relative;
+        padding: 8px 6px 9px;
+        border-radius: 18px;
+        border: 3px solid var(--ink);
+        color: #fff;
+        font-weight: 800;
+        line-height: 1.15;
+      }
+      #slides button > svg {
+        display: block;
+        width: 100%;
+        height: 72px;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #slides button > span {
+        display: block;
+        text-shadow:
+          0 0 3px var(--ink),
+          0 0 3px var(--ink),
+          0 0 5px var(--ink);
+      }
+      #slides .st {
+        margin-top: 2px;
+      }
+      #slides .st svg {
+        fill: rgba(27, 35, 64, 0.55);
+      }
+      #slides .st svg.on {
+        fill: var(--gold);
+        stroke: var(--ink);
+        stroke-width: 1.5;
+      }
+      #ad #toast {
+        position: absolute;
+        left: 50%;
+        bottom: calc(34px + var(--sab));
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: 90vw;
+        padding: 8px 18px;
+        border-radius: 99px;
+        background: rgba(20, 12, 45, 0.85);
+        color: #fff;
+        font-weight: 800;
+      }
+      #ad #toast:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="cv"
+      aria-label="The slide. Drag to steer, or use the arrow keys, and A and D for the second player."
+    ></canvas>
+    <div class="half" id="h0" hidden>
+      <b class="rank"></b>
+      <p class="say" role="status"></p>
+      <p class="gain"></p>
+      <p class="hint"></p>
+      <div class="ready">
+        <h2 class="title"></h2>
+        <p class="text"></p>
+        <p class="how"></p>
+        <p class="touch"></p>
+      </div>
+    </div>
+    <div class="half" id="h1" hidden>
+      <b class="rank"></b>
+      <p class="say" role="status"></p>
+      <p class="gain"></p>
+      <p class="hint"></p>
+      <div class="ready">
+        <h2 class="title"></h2>
+        <p class="text"></p>
+        <p class="how"></p>
+        <p class="touch"></p>
+      </div>
+    </div>
+    <div id="bar" hidden>
+      <div id="line"><i id="dot0"></i><i id="dot1"></i></div>
+      <button id="pause" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+    </div>
+    <div id="after" hidden>
+      <button class="go" id="next">Next</button><button class="go" id="again">Again</button
+      ><button class="go" id="list">Slides</button>
+    </div>
+    <div id="ad" hidden>
+      <p>Ad (a fake one)</p>
+      <button id="skip">Skip ad</button>
+      <h2 id="cap"></h2>
+      <div id="toast" role="status"></div>
+    </div>
+    <div id="card" role="dialog" aria-labelledby="cardT" hidden>
+      <div>
+        <div id="cardS"></div>
+        <h2 id="cardT"></h2>
+        <p id="cardP"></p>
+        <div id="cardB"></div>
+      </div>
+    </div>
+    <div id="menu" hidden>
+      <div>
+        <header>
+          <button class="all" data-all>
+            <svg viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7" /></svg>All games
+          </button>
+          <button class="snd" aria-label="Turn sound off">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9h4l5-5v16l-5-5H4z" />
+              <path class="w" d="M17 9q3 3 0 6" />
+              <path class="x" d="m17 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <h1>Two down the slide</h1>
+          <p id="total"></p>
+        </header>
+        <div id="pick">
+          <button id="pick2">Two players</button>
+          <button id="pick1">Alone</button>
+        </div>
+        <button class="go" id="go">Play</button>
+        <div id="slides"></div>
+        <button id="watch">Watch the ad again</button>
+      </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script src="../../shared/between.js"></script>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>

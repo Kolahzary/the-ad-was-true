@@ -130,6 +130,7 @@ const SHAPES = {
     },
     ["done"],
   ),
+  twoslide: like({ ...stars, best: each(num), wins: list(num), two: yes }, ["done"]),
   picnicRun: picnic((v) => list(tower)(v) && v.length === 11),
   picnicTables: like(
     { done: each(num), best: each(num), as: each(text), at: text, runs: each(picnic(list(tower))) },
@@ -206,7 +207,7 @@ export const replace = (store, saves) => {
 };
 
 /* somebody played in two places. Results count per level, the higher one; in these it is a time or a number of trips, the lower one */
-const LESS = ["glade", "digger", "fins"],
+const LESS = ["glade", "digger", "fins", "twoslide"],
   later = (a, b, ...by) => {
     for (const k of by) if ((a[k] ?? 0) !== (b[k] ?? 0)) return (a[k] ?? 0) > (b[k] ?? 0) ? a : b;
     return a;

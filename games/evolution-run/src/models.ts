@@ -1,215 +1,44 @@
-// Everything you see in 3D, built from simple shapes. bake() melts a figure into at most three meshes: colour, glow and the ink line.
+// Everything you see in 3D.
 import { t } from "../../../shared/texts";
 import { BLUE, COLORS, GREEN, NAMES, ORANGE, SHOUT, coin, icon, side, sign, type World } from "./art";
 import type { Age } from "./sim";
-export const T = (window as any).THREE;
-const INK = "#1b2340",
-  GINGER = "#f0702a",
+import {
+  INK,
+  T,
+  bare,
+  ball,
+  box,
+  copy,
+  egg,
+  forget,
+  geo,
+  hoop,
+  picture,
+  pill,
+  rod,
+  shadow,
+  sprite,
+} from "../../../shared/solid.ts";
+export { T, ball, box, copy, egg, hoop, pill, rod, shadow } from "../../../shared/solid.ts";
+const GINGER = "#f0702a",
   SKIN = "#ffc793";
-
-/* ---------- shapes ---------- */
-const geos = new Map<string, any>(),
-  geo = (k: string, make: () => any) => {
-    if (!geos.has(k)) geos.set(k, make());
-    return geos.get(k);
-  };
-const add = (to: any, g: any, color: string, x: number, y: number, z: number, glow: boolean) => {
-  const m = new T.Mesh(g);
-  m.position.set(x, y, z);
-  m.userData = { color, glow };
-  to.add(m);
-  return m;
-};
-export const box = (to: any, w: number, h: number, d: number, color: string, x = 0, y = 0, z = 0, glow = false) =>
-  add(
-    to,
-    geo(`b${w},${h},${d}`, () => new T.BoxGeometry(w, h, d)),
-    color,
-    x,
-    y,
-    z,
-    glow,
-  );
-export const ball = (to: any, r: number, color: string, x = 0, y = 0, z = 0, glow = false) =>
-  add(
-    to,
-    geo("s" + r, () => new T.SphereGeometry(r, 14, 10)),
-    color,
-    x,
-    y,
-    z,
-    glow,
-  );
-/** A ball squashed to the given size on each axis. */
-export const egg = (to: any, w: number, h: number, d: number, color: string, x = 0, y = 0, z = 0, glow = false) => {
-  const m = ball(to, 0.5, color, x, y, z, glow);
-  m.scale.set(w, h, d);
-  return m;
-};
-export const rod = (to: any, r: number, h: number, color: string, x = 0, y = 0, z = 0, top = r, glow = false) =>
-  add(
-    to,
-    geo(`c${r},${top},${h}`, () => new T.CylinderGeometry(top, r, h, 12)),
-    color,
-    x,
-    y,
-    z,
-    glow,
-  );
-export const pill = (to: any, r: number, h: number, color: string, x = 0, y = 0, z = 0) =>
-  add(
-    to,
-    geo(`p${r},${h}`, () => new T.CapsuleGeometry(r, h, 5, 12)),
-    color,
-    x,
-    y,
-    z,
-    false,
-  );
-export const hoop = (
-  to: any,
-  r: number,
-  w: number,
-  color: string,
-  x = 0,
-  y = 0,
-  z = 0,
-  arc = Math.PI * 2,
-  glow = false,
-) =>
-  add(
-    to,
-    geo(`t${r},${w},${arc}`, () => new T.TorusGeometry(r, w, 8, 28, arc)),
-    color,
-    x,
-    y,
-    z,
-    glow,
-  );
-
-/* ---------- melting them together ---------- */
-let mats: any[] | null = null;
-const materials = () => {
-  if (!mats) {
-    const ramp = new T.DataTexture(new Uint8Array([140, 205, 255]), 3, 1, T.RedFormat);
-    ramp.needsUpdate = true;
-    mats = [
-      new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp }),
-      new T.MeshBasicMaterial({ vertexColors: true }),
-      new T.MeshBasicMaterial({ color: INK, side: T.BackSide }),
-    ];
-  }
-  return mats;
-};
-export const bake = (root: any, line = 0.045) => {
-  root.updateMatrixWorld(true);
-  const home = root.matrixWorld.clone().invert(),
-    sets = [0, 1, 2].map(() => ({ p: [] as number[], n: [] as number[], c: [] as number[] })),
-    v = new T.Vector3(),
-    nm = new T.Matrix3();
-  root.traverse((m: any) => {
-    if (!m.isMesh) return;
-    const g = (m.geometry.userData.flat ??= m.geometry.index ? m.geometry.toNonIndexed() : m.geometry),
-      M = home.clone().multiply(m.matrixWorld),
-      P = g.attributes.position,
-      N = g.attributes.normal,
-      c = new T.Color(m.userData.color),
-      into = sets[m.userData.glow ? 1 : 0];
-    if (!g.boundingBox) g.computeBoundingBox();
-    const s = g.boundingBox.getSize(new T.Vector3()),
-      sc = new T.Vector3().setFromMatrixScale(M),
-      grow = [
-        1 + (2 * line) / Math.max(0.1, s.x * sc.x),
-        1 + (2 * line) / Math.max(0.1, s.y * sc.y),
-        1 + (2 * line) / Math.max(0.1, s.z * sc.z),
-      ];
-    nm.getNormalMatrix(M);
-    for (let i = 0; i < P.count; i++) {
-      v.fromBufferAttribute(P, i).applyMatrix4(M);
-      into.p.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
-      into.n.push(v.x, v.y, v.z);
-      into.c.push(c.r, c.g, c.b);
-      if (line && !m.userData.bare) {
-        v.set(P.getX(i) * grow[0], P.getY(i) * grow[1], P.getZ(i) * grow[2]).applyMatrix4(M);
-        sets[2].p.push(v.x, v.y, v.z);
-      }
-    }
-  });
-  const out = new T.Group();
-  out.position.copy(root.position);
-  out.rotation.copy(root.rotation);
-  out.scale.copy(root.scale);
-  sets.forEach((s, k) => {
-    if (!s.p.length) return;
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(s.p, 3));
-    if (k < 2) {
-      g.setAttribute("normal", new T.Float32BufferAttribute(s.n, 3));
-      g.setAttribute("color", new T.Float32BufferAttribute(s.c, 3));
-    }
-    out.add(new T.Mesh(g, materials()[k]));
-  });
-  return out;
-};
-const protos = new Map<string, any>();
-/** A copy of a figure that is built only once. */
-export const copy = (key: string, make: (g: any) => void, line?: number) => {
-  if (!protos.has(key)) {
-    const g = new T.Group();
-    make(g);
-    protos.set(key, bake(g, line));
-  }
-  return protos.get(key).clone();
-};
-const bare = (m: any) => {
-  m.userData.bare = true;
-  return m;
-};
-
-/* ---------- pictures ---------- */
-const textures = new Map<string, any>();
-export const picture = (key: string, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void) => {
-  if (!textures.has(key)) {
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    paint(c.getContext("2d")!);
-    const t = new T.CanvasTexture(c);
-    t.colorSpace = T.SRGBColorSpace;
-    t.anisotropy = 4;
-    textures.set(key, t);
-  }
-  return textures.get(key);
-};
 /** Pictures with words in them are painted again once our font has arrived. */
-export const forgetWords = () => {
-  for (const k of [...textures.keys()]) if (k.startsWith("gate")) textures.delete(k);
-};
-const sprites = new Map<string, any>();
-export const sprite = (key: string, size: number, paint: (g: CanvasRenderingContext2D) => void) => {
-  if (!sprites.has(key))
-    sprites.set(
-      key,
-      new T.SpriteMaterial({ map: picture(key, 128, 128, paint), fog: false, transparent: true, alphaTest: 0.05 }),
-    );
-  const s = new T.Sprite(sprites.get(key));
-  s.scale.set(size, size, 1);
-  return s;
-};
+export const forgetWords = () => forget("gate");
+
 export const coinSprite = (forward: boolean) => sprite("coin" + forward, 1.15, (g) => coin(g, forward, 64, 64, 62));
+const through = new Map<string, any>();
 /** The same coin once more, only where something stands in front of it. */
 export const throughSprite = (forward: boolean) => {
   const s = coinSprite(forward),
     key = "through" + forward;
-  if (!sprites.has(key)) {
+  if (!through.has(key)) {
     const m = s.material.clone();
     m.depthFunc = T.GreaterDepth;
     m.depthWrite = false;
     m.opacity = 0.8;
-    sprites.set(key, m);
+    through.set(key, m);
   }
-  s.material = sprites.get(key);
+  s.material = through.get(key);
   s.renderOrder = 5;
   return s;
 };
@@ -336,17 +165,6 @@ export const gate = (width: number) => {
 };
 
 /* ---------- Og, in five ages ---------- */
-export const shadow = (r: number) => {
-  const m = new T.Mesh(
-    geo("shade", () => new T.CircleGeometry(1, 24)),
-    (shade ??= new T.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.28, depthWrite: false })),
-  );
-  m.rotation.x = -Math.PI / 2;
-  m.scale.setScalar(r);
-  m.position.y = 0.04;
-  return m;
-};
-let shade: any;
 const face = (h: any, y: number, brow = true) => {
   for (const x of [-0.17, 0.17]) {
     bare(egg(h, 0.15, 0.21, 0.09, INK, x, y, -0.47));
