@@ -188,7 +188,7 @@ const after = async (env: Env, who: number, noted: Noted, kind: "wish" | "bug", 
     stopped ? `${thanks} You asked me not to write to you, so I won't.` : `${thanks} I'll write to you when ${when}.`,
     [
       [
-        open(kind === "wish" ? "Play something now" : "Play"),
+        open(kind === "wish" ? "Play a game" : "Play"),
         stopped
           ? { text: "Write to me again", callback_data: "wake" }
           : { text: "No need", callback_data: `hush:${noted.id}` },

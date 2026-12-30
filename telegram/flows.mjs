@@ -284,8 +284,8 @@ export const flows = {
     await ann.send("video", { words: "this looks fun" });
     await phone.tap("Yes, please!");
     t.check(ann.said().startsWith("Noted!"), "a video gives", ann.said());
-    w = await phone.tap("Play something now");
-    t.check(!!w, "Play something now opens nothing");
+    w = await phone.tap("Play a game");
+    t.check(!!w, "Play a game opens nothing");
     await ann.write("/wish");
     await phone.tap("More levels for a game");
     await phone.tap(kind[0].toUpperCase() + kind.slice(1));

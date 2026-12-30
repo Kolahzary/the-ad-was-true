@@ -50,7 +50,7 @@ await world("a picture as a wish", async (tg, ann) => {
   same(tg, "before the tap");
   await ann.tap("Yes, please!");
   check(ann.last().edited && /^Noted! I'll write to you/.test(ann.said()), "a wish gives", ann.said());
-  check(has(ann, "Play something now", "No need"), "under it", ann.buttons());
+  check(has(ann, "Play a game", "No need"), "under it", ann.buttons());
   same(tg, "a picture", "new | [photo] this one please");
   const [row] = tg.table.all("SELECT * FROM notes"),
     [part] = tg.table.all("SELECT * FROM parts");
@@ -471,7 +471,7 @@ await world("looking and telling", async (tg, ann) => {
     check(/To 3 people\. Nothing is sent yet/.test(out) && before() === was, "only shown", out);
     out = await us(...tell, "--send");
     check(/sent 2, blocked 1, left 0/.test(out), "sent", out);
-    check(ann.said().startsWith("Your wish is here!") && has(ann, "Play", "Stop these messages"), "Ann", ann.said());
+    check(ann.said().startsWith("Your wish is here!") && has(ann, "Play", "Stop messages"), "Ann", ann.said());
     check(ann.last().above === `${SITE}pull-the-pin/index.html`, "the picture", ann.last().above);
     check(!/Your wish is here/.test(bob.said()) && /Your wish/.test(cleo.said()), "Bob said No need", bob.said());
     /* never twice, also when two of us send at the same moment */
@@ -489,7 +489,7 @@ await world("looking and telling", async (tg, ann) => {
     /* Stop, and back again */
     tg.table.db.exec("UPDATE notes SET told = NULL");
     ann.chat.push(ann.chat.findLast((m) => /^Your wish/.test(m.text)));
-    await ann.tap("Stop these messages");
+    await ann.tap("Stop messages");
     out = await us("tell", "5", "pull-the-pin", "Here it is.");
     check(/To 0 people/.test(out), "after Stop", out);
     await ann.write("/bug again");
