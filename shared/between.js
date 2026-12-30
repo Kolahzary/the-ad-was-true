@@ -453,6 +453,8 @@ addEventListener("click", (e) => {
         return false;
       }
     },
+    /* a browser that a program drives says so. Those are our own tests, and they are no players. The switch shows what it would be */
+    tells = () => !globalThis.navigator?.webdriver && on(),
     ask = (q) =>
       fetch(`${AT}/`, {
         method: "POST",
@@ -472,7 +474,7 @@ addEventListener("click", (e) => {
         fetch(new URL("levels.json", mine)).then((r) => r.json()),
       ])
         .then(([{ results }, levels]) => {
-          all = results(localStorage, levels, ask, [between.telegram ? "telegram" : "web", BUILT, ""], on);
+          all = results(localStorage, levels, ask, [between.telegram ? "telegram" : "web", BUILT, ""], tells);
           for (const [what, ...rest] of early) all[what](...rest);
           early = [];
           return all;
@@ -483,7 +485,7 @@ addEventListener("click", (e) => {
         })),
     /* a game never waits for this, and never hears of a mistake in it */
     hear = (...what) => {
-      if (!on()) return;
+      if (!tells()) return;
       try {
         if (all) all[what[0]](...what.slice(1));
         else early.push(what);
@@ -497,7 +499,7 @@ addEventListener("click", (e) => {
   between.lost = () => hear("lost");
   /** saved.ts, just before it saves: solved levels are in there. */
   between.saving = (key, will) => {
-    if (on()) hear("saving", key, localStorage[key], will);
+    if (tells()) hear("saving", key, localStorage[key], will);
   };
   between.results = {
     /** Whether this page can tell us anything at all. If not, Settings shows nothing of it. */
@@ -524,7 +526,7 @@ addEventListener("click", (e) => {
   };
   if (can) {
     /* what the last page could not send any more, or sent without hearing the answer */
-    if (on())
+    if (tells())
       load()
         .then(() => all.flush())
         .catch(() => {});

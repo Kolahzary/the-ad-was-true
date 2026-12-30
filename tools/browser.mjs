@@ -2676,7 +2676,10 @@ const inStepInTelegram = async (page, check, look) => {
 /* here too the Worker runs right here, but behind a real address: what a page sends while it is being left, Playwright does not see */
 const listening = new Set(),
   toResults = (r) => listening.has(new URL(r.url()).origin);
-const telling = async (context) => {
+/* person: a page sends nothing in a browser that a program drives, like this one, unless the browser hides it */
+const telling = async (context, person = true) => {
+  if (person)
+    await context.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
   const w = await takesResults({ site: origin, levels: readFileSync(join(DIST, "lib/levels.json"), "utf8") }),
     came = [],
     site = http.createServer(async (req, res) => {
@@ -2843,6 +2846,21 @@ const howItWent = async (page, check, look) => {
   await app.close();
 };
 /** In Telegram: nothing while it is off, the account never gets the number, and it goes out when the window is put away. */
+/** Our own browsers are no players: nothing goes out and nothing is remembered, with the switch on. */
+const nobodyPlays = async (page, check) => {
+  const { came } = await telling(page.context(), false);
+  await page.goto(home);
+  await page.evaluate(() => (localStorage.kingwall = '{"done":{"greens":3}}'));
+  await page.goto(home);
+  await firstPins(page);
+  await page.goto(home);
+  await page.goto(`${origin}${SITE}settings.html`);
+  await page.waitForSelector("#help:visible");
+  check(await page.isChecked("#results"), "the switch is off");
+  await page.waitForTimeout(500);
+  check(!came.length, "a program that plays sends", JSON.stringify(came));
+  check(await page.evaluate(() => !localStorage["level-results-kept"]), "a program that plays is remembered");
+};
 const howItWentInTelegram = async (page, check) => {
   const { w, came, kinds } = await telling(page.context()),
     account = new Map();
@@ -3104,7 +3122,10 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin"))
     jobs.push({ run: (b) => visit(b, "how it went", size, false, howItWent, toResults) });
   if (games.includes("pull-the-pin") && size === SIZES[0])
-    jobs.push({ run: (b) => visit(b, "how it went in Telegram", size, false, howItWentInTelegram, toResults) });
+    jobs.push(
+      { run: (b) => visit(b, "how it went in Telegram", size, false, howItWentInTelegram, toResults) },
+      { run: (b) => visit(b, "nobody plays", size, false, nobodyPlays, toResults) },
+    );
   if (games.includes("pull-the-pin") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "late account", size, false, lateAccount) });
   if (games.includes("gears-at-the-gate"))

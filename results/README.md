@@ -9,6 +9,8 @@ linked devices, the tries or the bot: a table, a number and an address of its ow
 - **Switched on by default**, for as long as only a few people play who know each other. It is one line: `ON_BY_DEFAULT` in `shared/between.js`. Whoever has touched
   the switch keeps what they chose, also after an update and also when that line changes.
 - **Switched off:** nothing. The pages don't even load the code for it, and remember nothing.
+- **A browser that a program drives** (`navigator.webdriver`, as Playwright's): nothing either, whatever the switch says. Those are our own tests on the live website, no players.
+  To see whether results arrive, a script has to hide it, see `telling` in `tools/browser.mjs`, and to delete afterwards what it sent.
 - **For each result:** a random number of this device, how many seconds ago it was, the game, the level, the version of the level, what happened
   (`begun`, `lost`, `solved`, or `had` for stars that were there before), the stars, which try it was, where it was played (`web`, `telegram` or
   `app`), and the version of the games. In the app also the version of the app, because an older app can have newer games. The website has no
