@@ -426,6 +426,7 @@ await (await import("./devices.test.mjs")).testDevices(ok);
 /* ---------- how levels went ---------- */
 await (await import("../results/test.mjs")).testWorker(ok);
 await (await import("./results.test.mjs")).testResults(ok);
+await (await import("./letters.test.mjs")).testLetters(ok);
 {
   const { TOP, allLevels } = await import("../tools/results.mjs"),
     levels = await allLevels();

@@ -69,7 +69,10 @@ const origin = `http://127.0.0.1:${server.address().port}`,
 const launch = (args) => chromium.launch({ args }).catch(() => chromium.launch({ args, channel: "chrome" }));
 const bad = [];
 
-const none = () => false;
+const none = () => false,
+  /** The bot, asked whether it writes when there is something new. Only pages inside the pretend Telegram may do that. */
+  NEWS = "https://the-ad-was-true-bot.sasuke.workers.dev/news",
+  dressed = new WeakSet();
 /** One visitor with their own storage. go(page, check, look) does the visit. may(request): it may leave the website. */
 const visit = async (browser, name, [width, height], few, go, may = none) => {
   const start = performance.now(),
@@ -108,13 +111,15 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
   );
   page.on("pageerror", (e) => say("page error:", e.message));
   page.on("console", (m) => {
-    if (m.type() === "error" && !(may !== none && m.text().includes("ERR_FAILED"))) say("console:", m.text());
+    if (m.type() === "error" && m.location().url !== NEWS && !(may !== none && m.text().includes("ERR_FAILED")))
+      say("console:", m.text());
   });
   page.on("response", (r) => {
-    if (r.status() >= 400) say("missing file:", r.url());
+    if (r.status() >= 400 && r.url() !== NEWS) say("missing file:", r.url());
   });
   page.on("request", (r) => {
-    if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && !may(r)) say("loads from elsewhere:", r.url());
+    if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && !may(r))
+      if (r.url() !== NEWS || !dressed.has(context)) say("loads from elsewhere:", r.url());
   });
   const check = (yes, ...t) => {
     if (!yes) say(...t);
@@ -2549,9 +2554,97 @@ const cards = "https://the-ad-was-true-bot.sasuke.workers.dev/share";
 const pretend = telegram({ files: () => null }),
   inAccount = async (page, how) => {
     const p = pretend.person(),
-      w = await pretend.dress(page, p, how);
-    return { p, w, account: p.account };
+      w = await pretend.dress(page, p, how),
+      bot = { on: false, status: 200, asked: [] };
+    dressed.add(page.context());
+    await page.context().route(NEWS, (r) => {
+      if (!bot.status) return r.abort();
+      const { data, ...what } = JSON.parse(r.request().postData());
+      bot.asked.push(what);
+      if (what.do !== "is" && bot.status === 200) bot.on = what.do === "on";
+      return r.fulfill({
+        status: bot.status,
+        headers: { "access-control-allow-origin": origin },
+        json: bot.status === 200 ? { on: bot.on } : {},
+      });
+    });
+    return { p, w, account: p.account, bot };
   };
+/** Settings, inside Telegram: the bot writes when there is something new, only for whoever switches it on and says yes in Telegram. What the bot
+ *  says counts, also when it was told in the chat to stop. Outside Telegram there is a link to it. */
+const newsSwitch = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}settings.html`);
+  await page.waitForSelector("#lettersOut:visible");
+  check(await page.locator("#lettersIn").isHidden(), "a switch where nobody can write");
+  check((await page.getAttribute("#lettersOut a", "href")) === "https://t.me/theadwastruebot?start=news", "the link");
+  await page.locator("#letters").scrollIntoViewIfNeeded();
+  await look("website");
+
+  const { w: tg, bot } = await inAccount(page);
+  await page.evaluate((s) => Object.assign(localStorage, s), { pullpin: '{"done":{"the-door":3}}' });
+  await page.goto(`${origin}${SITE}index.html#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
+  await page.waitForTimeout(500);
+  check(!bot.asked.length, "asks the bot although it is off");
+  await page.goto(`${origin}${SITE}settings.html`);
+  await page.waitForSelector("#lettersIn:visible");
+  check(!(await page.isChecked("#write")), "it is on without a word from the player");
+  await page.locator("#letters").scrollIntoViewIfNeeded();
+  await look("off");
+  const say = (words) => page.waitForFunction((w) => document.getElementById("say").textContent.startsWith(w), words);
+  await page.click("#write");
+  for (let i = 0; i < 60 && !tg.events.some((e) => e.type === "web_app_request_write_access"); i++)
+    await page.waitForTimeout(50);
+  check(bot.asked.every((q) => q.do === "is") || bot.on, "the bot is told before Telegram has asked");
+  await tg.tell("write_access_requested", { status: "allowed" });
+  await say("On.");
+  check(JSON.stringify(bot.asked.at(-1)) === '{"do":"on","games":["pull-the-pin"]}', "it says", bot.asked.at(-1));
+  await look("on");
+  /* the next window: once, with the games begun since */
+  bot.asked = [];
+  await page.evaluate(() => {
+    sessionStorage.removeItem("lettersLooked");
+    localStorage.digfish = '{"done":{"first-dig":3}}';
+  });
+  await page.goto(home);
+  for (let i = 0; i < 60 && !bot.asked.length; i++) await page.waitForTimeout(100);
+  check(bot.asked[0]?.do === "is" && bot.asked[0].games.join() === "dig-to-the-fish,pull-the-pin", "later it says", JSON.stringify(bot.asked)); // prettier-ignore
+  await page.goto(`${origin}${SITE}pull-the-pin/index.html`);
+  await page.waitForTimeout(500);
+  check(bot.asked.length === 1, "asks the bot on every page");
+  /* no internet: it stays on */
+  await page.goto(`${origin}${SITE}settings.html`);
+  await page.waitForSelector("#write:checked");
+  bot.status = 0;
+  await page.click("#write");
+  await say("That did not work");
+  check(await page.isChecked("#write"), "without internet it says that it is off");
+  /* the window was open for too long */
+  bot.status = 403;
+  await page.click("#write");
+  await say("Close the games in Telegram");
+  check(await page.isChecked("#write"), "with an old window it says that it is off");
+  bot.status = 200;
+  await page.click("#write");
+  await say("Off.");
+  check(!bot.on && !(await page.isChecked("#write")), "it can't be switched off");
+  /* told in the chat to write, on another device: the bot knows */
+  bot.on = true;
+  await page.reload();
+  await page.waitForSelector("#write:checked");
+  /* switched on in the chat, on a phone that knows nothing of it. The button there opens the start page */
+  await page.evaluate(() => (localStorage.removeItem("news-letters"), sessionStorage.removeItem("lettersLooked")));
+  bot.asked = [];
+  await page.goto(`${origin}${SITE}?tgWebAppStartParam=news#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
+  for (let i = 0; i < 60 && bot.asked.length < 2; i++) await page.waitForTimeout(100);
+  check(bot.asked[0]?.games.length === 0 && bot.asked[1]?.games.length === 2, "after a yes in the chat it says", JSON.stringify(bot.asked)); // prettier-ignore
+  check(await page.locator("a.game").first().isVisible(), "the button in the chat doesn't open the start page");
+  await page.goto(`${origin}${SITE}settings.html`);
+  /* a bot that can't do this yet */
+  bot.status = 503;
+  await page.reload();
+  await page.waitForTimeout(700);
+  check(await page.locator("#letters").isHidden(), "a switch that can do nothing");
+};
 /** Opened by the bot in telegram/: a link to one game, Telegram's own Back button, its window made small, and a link to another website. */
 const inTelegram = async (page, check, look) => {
   /* the account outlives the phone */
@@ -3884,8 +3977,10 @@ for (const size of SIZES) {
   }
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "send a try", size, false, sendTry, toWorker) });
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
-  if (games.includes("pull-the-pin"))
+  if (games.includes("pull-the-pin")) {
+    jobs.push({ run: (b) => visit(b, "news switch", size, false, newsSwitch, (r) => r.url() === NEWS) });
     jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
+  }
   if (games.includes("pull-the-pin"))
     jobs.push(
       { run: (b) => visit(b, "in step", size, false, inStep, toDevices) },

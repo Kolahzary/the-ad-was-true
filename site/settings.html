@@ -217,6 +217,7 @@
         margin-top: 14px;
       }
       #bug,
+      #lettersOut .do,
       #tg .do {
         display: grid;
         place-items: center;
@@ -397,6 +398,32 @@
       <a class="do quiet" id="bug" href="https://t.me/theadwastruebot?start=bug" target="_blank" rel="noopener"
         >Tell us what is broken</a
       >
+      <!-- the bot writes, so outside Telegram this is only the way to it -->
+      <div id="letters" hidden>
+        <h2>News</h2>
+        <div class="box" id="lettersIn" hidden>
+          <label
+            ><span
+              ><b>Write to me when there is something new</b
+              ><small>New levels in games you play, and new games. One message a week at most.</small></span
+            ><input type="checkbox" role="switch" id="write"
+          /></label>
+        </div>
+        <div id="lettersOut" hidden>
+          <p>Our Telegram bot can write to you when there are new levels or games. One message a week at most.</p>
+          <a class="do quiet" href="https://t.me/theadwastruebot?start=news" target="_blank" rel="noopener"
+            >Get news in Telegram</a
+          >
+        </div>
+        <details>
+          <summary>What is kept for this?</summary>
+          <p>
+            Your Telegram number and which games you play, so that the bot can write to you about them. No name, no
+            stars, no levels. It is kept in the European Union, at Cloudflare. Switch it off here or in the chat, and it
+            is deleted at once.
+          </p>
+        </details>
+      </div>
       <h2>Move your progress</h2>
       <p id="where">
         Your progress is saved on this device. To take it to another phone, or from the website to the app, copy it here
@@ -907,6 +934,42 @@
             }),
         });
       drawHelp();
+      /* ---------- a message when there is something new ---------- */
+      if (!between.telegram) $("letters").hidden = $("lettersOut").hidden = false;
+      else
+        /* what the bot says counts: it may have been switched off in the chat. No answer: no switch */
+        between
+          .letters?.()
+          .then(async (all) => {
+            $("write").checked = await all.look();
+            $("letters").hidden = $("lettersIn").hidden = false;
+            $("write").onchange = async (e) => {
+              const box = e.target,
+                on = box.checked;
+              settle();
+              tell("");
+              box.disabled = true;
+              try {
+                box.checked = on ? await all.begin() : await all.stop();
+                tell(
+                  !on
+                    ? "Off. The bot has deleted what it kept for this."
+                    : box.checked
+                      ? "On. The bot writes when there is something new."
+                      : "Still off. Telegram asks whether the bot may write to you, and it needs a yes.",
+                );
+              } catch (e) {
+                box.checked = !on;
+                tell(
+                  e.name === "Old"
+                    ? "Close the games in Telegram and open them again, then it works."
+                    : "That did not work now. Is there internet? Try again later.",
+                );
+              }
+              box.disabled = false;
+            };
+          })
+          .catch(() => {});
       /* only the app has versions to choose from */
       if (location.host === "appassets.androidplatform.net") {
         $("versions").hidden = false;

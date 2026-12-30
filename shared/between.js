@@ -294,6 +294,44 @@ addEventListener("click", (e) => {
         return "down";
       }
     };
+    /* the bot writes when there is something new, for whoever switches it on in Settings, see letters.js. Settings asks for this, and a page of
+       somebody who has it on, once in a window: so the bot hears of a game they have begun since */
+    let mayWrite = null;
+    between.letters = () =>
+      import(new URL("letters.js", mine).href).then(({ letters }) =>
+        letters(
+          localStorage,
+          (what) =>
+            fetch("https://the-ad-was-true-bot.sasuke.workers.dev/news", {
+              method: "POST",
+              body: JSON.stringify({ data: sessionStorage.telegramData, ...what }),
+              signal: AbortSignal.timeout(8000),
+            }),
+          () => fetch(new URL("levels.json", mine)).then((r) => r.json()),
+          () =>
+            new Promise((yes, no) => {
+              /* an older one would say nothing at all */
+              if (!(parseFloat(sessionStorage.telegram) >= 6.9)) return no(new Error("Telegram is too old"));
+              mayWrite = yes;
+              send("web_app_request_write_access");
+            }),
+        ),
+      );
+    try {
+      /* ?startapp=news comes from the chat, right after somebody switched it on there */
+      if (
+        meant === "news" ||
+        (localStorage["news-letters"] && !sessionStorage.lettersLooked && here !== "settings.html")
+      ) {
+        sessionStorage.lettersLooked = "1";
+        between
+          .letters()
+          .then((l) => l.look())
+          .catch(() => {});
+      }
+    } catch {
+      /* private mode */
+    }
     /* an icon next to the other apps. Telegram says whether it can, and some can't say whether there is one already */
     const icon = (status) => {
       let asked = false;
@@ -329,7 +367,8 @@ addEventListener("click", (e) => {
       } else if (type === "custom_method_invoked") saving?.heard(data);
       else if (type === "prepared_message_failed") {
         if (data?.error !== "USER_DECLINED" && sharing) link();
-      } else if (type === "home_screen_checked") icon(data?.status);
+      } else if (type === "write_access_requested") mayWrite?.(data?.status === "allowed");
+      else if (type === "home_screen_checked") icon(data?.status);
       else if (type === "home_screen_added") icon("added");
       else if (type in covered && JSON.stringify(covered[type]) !== JSON.stringify(data)) {
         covered[type] = data;

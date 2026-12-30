@@ -170,6 +170,14 @@ request goes out. What is sent and kept, how to delete it, how to put it online 
 - The names in the storage have a dash, so codes, linked devices and the Telegram account never get them. Keep it that way.
 - `results/address.txt` says where the Worker is. While it is empty, Settings shows nothing of all this. The app never does.
 
+## News
+
+"Write to me when there is something new" in Settings, only inside Telegram, and off until somebody switches it on. The bot then writes at most once a week which games
+have new or changed levels. It keeps the Telegram number and which games somebody plays, and shares nothing with the results above: no number, no request, no table.
+
+- `shared/letters.js` is the switch. It asks in Telegram whether the bot may write, and follows what the bot says, because "Stop" in the chat switches it off too. While it is on, one page in every window tells the bot which games were begun since.
+- `shared/fresh.js` is for the bot: what is new in `lib/levels.json`, the list of all levels that is on the website, since the bot wrote last. So nobody writes down by hand what is new, and nothing is told before it can be played.
+
 ## Tries people send
 
 In Pull the pin and Save the dog: after a win, and after losing a level three times, the card has "Send us this try", at the levels the Worker

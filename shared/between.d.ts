@@ -6,6 +6,8 @@ declare const between: {
   share?(game: string, title: string): void;
   /** Asks for an icon on the phone's home screen. Only there while it is possible. */
   icon?(): void;
+  /** "Write to me when there is something new", see shared/letters.js. Only inside Telegram. */
+  letters?(): Promise<{ look(): Promise<boolean>; begin(): Promise<boolean>; stop(): Promise<boolean> }>;
   dots(): number;
   news(games: string[], note: number): { games: string[]; note: boolean };
   opened(game: string): void;
