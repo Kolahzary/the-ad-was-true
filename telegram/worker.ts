@@ -1,8 +1,10 @@
-// Answers what people write to the Telegram bot. A Cloudflare Worker that keeps nothing, see README.md in this folder.
-//   POST /        one message, sent on by Telegram. The answer to Telegram is what the bot says, so nothing is sent from here
+// Answers what people write to the Telegram bot. A Cloudflare Worker that keeps nothing but wishes, see README.md in this folder.
+//   POST /        one message or one tap, sent on by Telegram. The answer to Telegram is what the bot says
 //   POST /share   { data, game } from a page inside Telegram: makes a card of that game, which the player then sends to somebody
 import ads from "./ads.json" with { type: "json" };
-import { parts, repair, status } from "./connect.ts";
+import { caller, parts, repair, status } from "./connect.ts";
+import { bytes, hex, hmac } from "./sums.ts";
+import { clean, fits, LONGEST, note, tidy, type Kind, type Table } from "./wishes.ts";
 
 //   GET  /status  whether Telegram and the Worker are connected, without anything secret
 // Every fifteen minutes it looks whether the bot is set up at Telegram as connect.ts says, and puts right what isn't.
@@ -15,6 +17,8 @@ export interface Env {
   BOT: string;
   /** The Worker's own address, with a slash at the end. */
   HERE: string;
+  /** Where wishes are noted. Without it the bot says that it can't. */
+  WISHES?: Table;
 }
 export interface Game {
   game: string;
@@ -23,19 +27,9 @@ export interface Game {
   title: string;
   text: string;
 }
-type Button = { text: string } & ({ web_app: { url: string } } | { url: string });
+type Button = { text: string } & ({ web_app: { url: string } } | { url: string } | { callback_data: string });
 
-const bytes = (s: string) => new TextEncoder().encode(s),
-  hmac = async (key: Uint8Array<ArrayBuffer>, text: string) =>
-    new Uint8Array(
-      await crypto.subtle.sign(
-        "HMAC",
-        await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]),
-        bytes(text),
-      ),
-    ),
-  hex = (sum: Uint8Array) => [...sum].map((b) => b.toString(16).padStart(2, "0")).join(""),
-  /* every letter is compared, so the time it takes says nothing about how many were right */
+const /* every letter is compared, so the time it takes says nothing about how many were right */
   same = (given: string, right: string) => {
     let wrong = given.length ^ right.length;
     for (let i = 0; i < right.length; i++) wrong |= right.charCodeAt(i) ^ given.charCodeAt(i);
@@ -192,7 +186,8 @@ const share = async (request: Request, env: Env) => {
   }
 };
 
-const answer = async (text: string, { SITE: site, BOT: bot }: Env) => {
+/** What the bot can say: words with buttons under them. */
+const talk = ({ SITE: site, BOT: bot }: Env) => {
   const open = (words: string, game = "") => ({
       text: words,
       web_app: { url: game ? `${site}${game}/index.html` : site },
@@ -204,8 +199,7 @@ const answer = async (text: string, { SITE: site, BOT: bot }: Env) => {
       link_preview_options: picture
         ? { url: picture, prefer_large_media: true, show_above_text: true }
         : { is_disabled: true },
-    }),
-    [, command, what] = /^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?/i.exec(text) ?? [];
+    });
   const pickOne = (g: Game) =>
     say(
       `${g.title}\n${g.text}`,
@@ -221,6 +215,152 @@ const answer = async (text: string, { SITE: site, BOT: bot }: Env) => {
       ],
       `${site}${g.game}/index.html`,
     );
+  return { open, say, pickOne };
+};
+/** The progress code, sent to the bot. A long one arrives in pieces. */
+const isCode = (text: string) => /ADTRUE\d+-/.test(text) || /^[\w-]{200,}\.?$/.test(text.trim());
+
+/** What somebody's words are the name of: a game of ours, or somebody else's with an ad that looked like ours. */
+const known = (text: string, list: Game[]) => {
+  const own = meant(
+      text,
+      list.map((g) => g.title),
+    ),
+    name = own ?? meant(text, [...new Set(ads.map((a) => a.name))]);
+  return {
+    own: own && list.find((g) => g.title === own),
+    name,
+    seen: ads.flatMap((a) => {
+      const g = a.name === name && list.find((g) => g.game === a.game);
+      return g ? [{ ...a, title: g.title }] : [];
+    }),
+  };
+};
+type Known = ReturnType<typeof known>;
+const seenLike = ({ name, seen }: Known, env: Env) => {
+  const { open, say } = talk(env);
+  return say(
+    seen.length > 1
+      ? `Ads for ${name} have shown games like these.\n\nThese are our own games. They have nothing to do with the makers of ${name}.`
+      : `Ads for ${name} have shown a game like this one.\n\nThis is our own game. It has nothing to do with the makers of ${name}.`,
+    /* each game with its source, never the source of another one next to it */
+    seen.flatMap((a) => rows([open(a.title, a.game), { text: `Source, ${month(a.seen)}`, url: a.source }])),
+  );
+};
+
+/* ---------- wishes ---------- */
+/* Whoever wishes for something has read one of these first. */
+const KEPT =
+    "We who make these games read the wishes. We keep the day and your wish, not your name, your number or this chat. Against floods there is also a mark for you, for a day.",
+  KEPT_SHORT = "We read it and keep the day and your words, not your name.",
+  /* the answer to this one is a wish: Telegram sends the question along with it */
+  ASK = "Which game would you like?",
+  WISH: Button = { text: "Make a wish", callback_data: "wish" },
+  NOT_NOW = "The list of games is not answering just now. Please try again later.";
+const ask = () => ({
+  text: `${ASK} Write its name if you saw it in an ad, or say in a few words what one does in it.\n\n${KEPT}`,
+  reply_markup: { force_reply: true, input_field_placeholder: "A new game" },
+});
+const choices = (env: Env) =>
+  talk(env).say(`What do you wish for?\n\n${KEPT}`, [
+    [
+      { text: "More levels", callback_data: "levels" },
+      { text: "A new game", callback_data: "new" },
+    ],
+  ]);
+/** Notes it and says so. Only a wish that is noted takes the place of the question, so that one can try again with the others. */
+const keep = async (env: Env, who: number, kind: Kind, wish: string, title = "") => {
+  const { open, say } = talk(env),
+    noted = await note(env.WISHES, who, kind, wish);
+  return {
+    noted: noted === "noted",
+    ...say(
+      {
+        noted: `Noted, thank you${title && `: more levels for ${title}`}. We can't make everything, but we do read it.`,
+        enough: "You had three wishes today, that is all I can take. Come back tomorrow for more.",
+        full: "So many wishes today that my notebook is full. Please try again tomorrow.",
+        down: "I can't note wishes just now. Please try again later.",
+      }[noted],
+      [[open("All games")]],
+    ),
+  };
+};
+const tooLong = (env: Env) =>
+  talk(env).say(
+    `I can only note up to ${LONGEST} characters, and there have to be words in it. Please try once more.`,
+    [[{ text: "Try again", callback_data: "new" }]],
+  );
+/** Somebody wrote a wish: the answer to the bot's question, or after /wish. */
+const wished = async (text: string, env: Env, who: number, told: boolean) => {
+  const wish = clean(text);
+  if (!fits(wish)) return tooLong(env);
+  const { say, pickOne } = talk(env),
+    found = known(wish, await games(env.SITE)),
+    /* the wish itself is in the message that this one answers */
+    other = (words: string): Button[] => [{ text: words, callback_data: "note" }];
+  if (found.own || found.seen.length) {
+    const have = found.own ? pickOne(found.own) : seenLike(found, env);
+    return {
+      ...have,
+      text: `${found.own ? "We have that one already.\n\n" : ""}${have.text}\n\nOr did you mean something else? ${KEPT_SHORT}`,
+      reply_markup: { inline_keyboard: [...have.reply_markup.inline_keyboard, other("Something else: note my wish")] },
+    };
+  }
+  if (told) {
+    const { noted, ...said } = await keep(env, who, "new", wish);
+    /* nobody should have to write it twice */
+    if (!noted) said.reply_markup.inline_keyboard.unshift(other("Try again"));
+    return said;
+  }
+  return say(`Shall I note this as a wish for a new game? ${KEPT_SHORT}`, [other("Note it as a wish")]);
+};
+/** Somebody tapped a button that is not a link. edit: whether the answer takes the place of the message with the button. */
+const tapped = async (data: string, env: Env, who: number, words: string) => {
+  const { say } = talk(env),
+    [what, which = ""] = data.split(":"),
+    put = (body: object, edit = true) => ({ edit, body });
+  if (what === "wish") return put(choices(env), false);
+  if (what === "new") return put(ask(), false);
+  if (what === "levels" || what === "kind" || what === "more") {
+    const list = await games(env.SITE),
+      back: Button[] = [{ text: "Back", callback_data: "levels" }],
+      kinds = [...new Set(list.map((g) => g.kind ?? ""))],
+      pick = (some: Game[], more: Button[][] = []) =>
+        say(`Which game should get more levels?\n\n${KEPT}`, [
+          ...rows(some.map((g) => ({ text: g.title, callback_data: `more:${g.game}` }))),
+          ...more,
+        ]);
+    if (!list.length) return put(say(NOT_NOW, []), false);
+    if (what === "more") {
+      const g = list.find((g) => g.game === which);
+      if (!g) return put(say("That game is not there any more.", [back]), false);
+      const { noted, ...said } = await keep(env, who, "more", g.game, g.title);
+      return put(said, noted);
+    }
+    const some = list.filter((g) => g.kind === which);
+    if (what === "kind" && some.length) return put(pick(some, [back]));
+    if (kinds.includes("")) return put(pick(list));
+    return put(
+      say(
+        `Which kind of game should get more levels?\n\n${KEPT}`,
+        rows(kinds.map((k) => ({ text: k[0].toUpperCase() + k.slice(1), callback_data: `kind:${k}` }))),
+      ),
+    );
+  }
+  if (what === "note") {
+    const wish = clean(words.replace(/^\/wish(@\w+)?(?=\s|$)/i, ""));
+    /* the message with the wish is deleted, or too old for Telegram */
+    if (!wish) return put(ask(), false);
+    if (!fits(wish) || isCode(wish)) return put(tooLong(env), false);
+    const { noted, ...said } = await keep(env, who, "new", wish);
+    return put(said, noted);
+  }
+};
+
+const answer = async (text: string, env: Env, who: number, wishing: boolean) => {
+  const { SITE: site } = env,
+    { open, say, pickOne } = talk(env),
+    [, command, what] = /^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?/i.exec(text) ?? [];
   if (command === "start") {
     /* t.me/<bot>?start=pull-the-pin */
     const g = what && (await games(site)).find((g) => g.game === what);
@@ -228,7 +368,7 @@ const answer = async (text: string, { SITE: site, BOT: bot }: Env) => {
     return say(
       /* the picture above it already says what this is */
       "Open them all below, or send /games to pick one here.\n\nYou saw an ad? Send me the name of its game.",
-      [[open("Play")]],
+      [[open("Play")], [WISH]],
       site,
     );
   }
@@ -261,36 +401,34 @@ You have the app already? Install the new one over it and your progress stays. D
 There is no app for the iPhone, but all the games open right here.`,
       [[newest], [open("Play here")]],
     );
-  /* the code itself, sent to the bot. A long one arrives in pieces */
-  if (/ADTRUE\d+-/.test(text) || /^[\w-]{200,}\.?$/.test(text.trim()))
+  if (isCode(text))
     return say("That is your progress. I can't load it from a message: tap the button and paste it there.", [[paste]]);
   if (command === "ads")
     return say(
       "Send me the name of a game whose ad you saw, like Homescapes or Gold and Goblins. I look for a game of ours that you can really play like that.",
-      [[open("All games")]],
+      [[open("All games")], [WISH]],
     );
+  if (command?.toLowerCase() === "wish") {
+    const words = text.replace(/^\S+/, "").trim();
+    return words ? wished(words, env, who, false) : choices(env);
+  }
+  if (wishing && !text.startsWith("/")) return wished(text, env, who, true);
   /* no command: the name of a game, somebody else's or one of ours */
   if (!text.startsWith("/")) {
-    const list = await games(site),
-      own = meant(
-        text,
-        list.map((g) => g.title),
-      ),
-      name = own ?? meant(text, [...new Set(ads.map((a) => a.name))]);
-    if (own) return pickOne(list.find((g) => g.title === own)!);
-    const seen = ads.flatMap((a) => {
-      const g = a.name === name && list.find((g) => g.game === a.game);
-      return g ? [{ ...a, title: g.title }] : [];
-    });
-    if (seen.length)
+    const found = known(text, await games(site));
+    if (found.own) return pickOne(found.own);
+    if (found.seen.length) {
+      const said = seenLike(found, env);
+      said.reply_markup.inline_keyboard.push([WISH]);
+      return said;
+    }
+    if (found.name) return say("The list is not answering just now. All the games are here:", [[open("All games")]]);
+    /* never noted by itself: only with a tap */
+    if (fits(clean(text)))
       return say(
-        seen.length > 1
-          ? `Ads for ${name} have shown games like these.\n\nThese are our own games. They have nothing to do with the makers of ${name}.`
-          : `Ads for ${name} have shown a game like this one.\n\nThis is our own game. It has nothing to do with the makers of ${name}.`,
-        /* each game with its source, never the source of another one next to it */
-        seen.flatMap((a) => rows([open(a.title, a.game), { text: `Source, ${month(a.seen)}`, url: a.source }])),
+        `I don't know that one. Shall I note it as a wish? ${KEPT_SHORT}\n\nOr take one of these:\n/games to pick a game\n/progress to bring your stars\n/app for the Android app`,
+        [[{ text: "Note it as a wish", callback_data: "note" }], [open("All games")]],
       );
-    if (name) return say("The list is not answering just now. All the games are here:", [[open("All games")]]);
   }
   /* too many for one list: first what kind. The kinds come with the games, so a new one needs nothing here */
   const list = command ? await games(site) : [],
@@ -306,22 +444,36 @@ There is no app for the iPhone, but all the games open right here.`,
     return say(`What would you like? Tap one:\n\n${about.join("\n\n")}`, [
       /* the start page picks one, another each time */
       [{ text: "Surprise me", web_app: { url: `${site}?tgWebAppStartParam=surprise` } }, open("All games")],
+      [WISH],
     ]);
   }
   const some = list.filter((g) => g.kind && g.kind === command?.toLowerCase());
   if (some.length) return pick(some);
   return say(
-    "I don't know that one yet. Send me the name of a game whose ad you saw, or one of these:\n\n/games to pick a game\n/progress to bring your stars from the app or the website\n/app for the Android app",
-    [[open("All games")]],
+    "I don't know that one yet. Send me the name of a game whose ad you saw, or one of these:\n\n/games to pick a game\n/progress to bring your stars from the app or the website\n/app for the Android app\n/wish for a new game or more levels",
+    [[open("All games")], [WISH]],
   );
 };
 
+interface Message {
+  message_id?: unknown;
+  text?: unknown;
+  from?: { id?: unknown; is_bot?: unknown };
+  chat?: { id?: unknown; type?: unknown };
+  reply_to_message?: Message;
+}
+interface Tap {
+  id?: unknown;
+  data?: unknown;
+  from?: { id?: unknown };
+  message?: Message;
+}
 const done = (status = 200) => new Response(null, { status }),
   mine = async (env: Env) => parts(env.SITE, env.HERE, env.BOT_TOKEN ? await secretOf(env.BOT_TOKEN) : "");
 /* anybody can open the status page, so Telegram is asked once a minute at most */
 let last: { at: number; is: ReturnType<typeof status> } | undefined;
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, later?: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (request.method === "POST" && pathname === "/share") return share(request, env);
     if (request.method === "GET" && pathname === "/status") {
@@ -332,21 +484,52 @@ export default {
     if (request.method !== "POST" || pathname !== "/") return done(404);
     if (!(await fromTelegram(request, env))) return done(403);
     /* what we don't understand is fine too: otherwise Telegram sends it again and again */
-    let message: { text?: unknown; chat?: { id?: unknown; type?: unknown } } | undefined;
+    let update: { message?: Message; callback_query?: Tap } | null;
     try {
-      message = ((await request.json()) as { message?: typeof message } | null)?.message;
+      update = (await request.json()) as typeof update;
     } catch {
       return done();
     }
+    const tap = update?.callback_query,
+      message = tap ? tap.message : update?.message,
+      chat = message?.chat,
+      reply = message?.reply_to_message;
     /* a button that opens a page inside Telegram only works in a chat with the bot itself */
-    if (typeof message?.text !== "string" || message.chat?.type !== "private") return done();
+    if (!message || chat?.type !== "private") return done();
+    if (tap) {
+      /* takes the waiting sign off the button. Whether it arrives changes nothing */
+      if (typeof tap.id === "string" && env.BOT_TOKEN) {
+        const off = caller(env.BOT_TOKEN, fetch)("answerCallbackQuery", { callback_query_id: tap.id }).catch(() => {});
+        later?.waitUntil(off);
+      }
+      if (typeof tap.data !== "string" || typeof tap.from?.id !== "number") return done();
+      const did = await tapped(tap.data, env, tap.from.id, typeof reply?.text === "string" ? reply.text : "");
+      if (!did) return done();
+      return Response.json({
+        method: did.edit ? "editMessageText" : "sendMessage",
+        chat_id: chat.id,
+        ...(did.edit ? { message_id: message.message_id } : {}),
+        ...did.body,
+      });
+    }
+    if (typeof message.text !== "string") return done();
+    const wishing =
+        reply?.from?.is_bot === true && typeof reply.text === "string" && reply.text.startsWith(ASK) && !!message.from,
+      said = await answer(message.text, env, Number(message.from?.id ?? 0), wishing),
+      /* "note it" finds the words in the message that this one answers */
+      about = JSON.stringify(said.reply_markup).includes('"callback_data":"note"');
     return Response.json({
       method: "sendMessage",
-      chat_id: message.chat.id,
-      ...(await answer(message.text, env)),
+      chat_id: chat.id,
+      ...(about ? { reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } } : {}),
+      ...said,
     });
   },
   async scheduled(_: unknown, env: Env) {
-    if (env.BOT_TOKEN) await repair(env.BOT_TOKEN, await mine(env), fetch);
+    /* one that fails doesn't stop the other. Both are tried again in fifteen minutes */
+    await Promise.allSettled([
+      env.BOT_TOKEN && repair(env.BOT_TOKEN, await mine(env), fetch),
+      env.WISHES && tidy(env.WISHES),
+    ]);
   },
 };

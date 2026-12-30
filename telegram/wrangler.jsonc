@@ -11,6 +11,10 @@
     "BOT": "theadwastruebot",
     "HERE": "https://the-ad-was-true-bot.sasuke.workers.dev/",
   },
+  // what people wish for. The id comes from `wrangler d1 create wishes`, it is not a secret. Until it stands here, `deploy` fails
+  "d1_databases": [
+    { "binding": "WISHES", "database_name": "wishes", "database_id": "00000000-0000-0000-0000-000000000000" },
+  ],
   // the bot looks after its own menu and connection
   "triggers": { "crons": ["*/15 * * * *"] },
 }

@@ -32,10 +32,13 @@ export const caller =
 const COMMANDS = [
     { command: "games", description: "Pick a game" },
     { command: "ads", description: "You saw an ad? Find a game like it" },
+    { command: "wish", description: "Wish for a new game or more levels" },
     { command: "progress", description: "Bring your stars from the app or the website" },
     { command: "app", description: "The app for Android" },
     { command: "start", description: "What this is" },
   ],
+  /** What Telegram sends on: what people write, and taps on buttons that are not links. */
+  UPDATES = ["message", "callback_query"],
   ABOUT = "You know the ads. These are the games from them, for real.",
   SHORT = "The games from the ads, for real.",
   lines = (all: unknown) =>
@@ -80,11 +83,11 @@ export const parts = (site: string, here: string, secret: string): Part[] => [
   {
     get: "getWebhookInfo",
     set: "setWebhook",
-    want: { url: here, secret_token: secret, allowed_updates: ["message"] },
+    want: { url: here, secret_token: secret, allowed_updates: UPDATES },
     /* 403 is our own answer to a wrong secret: the token has changed since. And the Worker's number may have changed, see put() */
     right: (now) =>
       now.url === here &&
-      String(now.allowed_updates) === "message" &&
+      [...((now.allowed_updates as string[] | undefined) ?? [])].sort().join() === [...UPDATES].sort().join() &&
       !(lately(now) && /\b403\b|resolve host|connect/i.test(String(now.last_error_message))),
   },
 ];
