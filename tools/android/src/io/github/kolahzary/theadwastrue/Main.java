@@ -53,6 +53,7 @@ public class Main extends Activity {
     s.setTextZoom(textZoom(getResources().getConfiguration()));
     s.setUseWideViewPort(true); // or a page can't choose its scale: on tablets shared/between.js draws everything larger
     s.setSupportZoom(false);
+    s.setUserAgentString(s.getUserAgentString() + " the-ad-was-true/" + versions.built()); // only our own pages see it: they can use app/results
     s.setBlockNetworkLoads(true); // only Versions.java and Step.java go online, never a page
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -90,6 +91,7 @@ public class Main extends Activity {
     String f = p.substring(1) + (p.endsWith("/") ? "index.html" : "");
     if (HOST.equals(u.getHost())) {
       if (f.equals("app/step")) return ok("application/json", new Step(getString(R.string.devices), String.valueOf(u.getQueryParameter("v"))));
+      if (f.equals("app/results")) return ok("application/json", new Step(getString(R.string.results), String.valueOf(u.getQueryParameter("v"))));
       if (f.startsWith("app/")) return ok("application/json", new ByteArrayInputStream(versions.answer(f.substring(4), String.valueOf(u.getQueryParameter("v"))).getBytes(StandardCharsets.UTF_8)));
       try {
         /* the settings always come from the app itself, so there is a way back from every version */

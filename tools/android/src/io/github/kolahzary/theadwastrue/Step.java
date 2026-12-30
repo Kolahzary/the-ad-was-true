@@ -9,8 +9,9 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Linked devices have the same progress, see shared/devices.js. No page can go online, so this asks for them: only this one address, and
- * only when a page says so. What goes there was locked by the page before, and the answer goes back as it is.
+ * No page can go online, so this asks for them, only at the two addresses in res/values/values.xml, and only when a page says so:
+ * for linked devices, see shared/devices.js (what goes there was locked by the page before), and for how a level went, see
+ * results/README.md. The answer goes back as it is.
  */
 final class Step extends InputStream {
   /** A bit more than an entry may have, see devices/worker.ts. */
@@ -20,7 +21,7 @@ final class Step extends InputStream {
   private final String to, what;
   private InputStream answer;
 
-  /** to: the address in res/values/values.xml, the same as in devices/address.txt. Empty: there is none yet. */
+  /** to: the address in res/values/values.xml, the same as in devices/address.txt or results/address.txt. Empty: there is none yet. */
   Step(String to, String what) { this.to = to; this.what = what; }
 
   /** Asked only when the page reads the answer: that happens in the background, so no other file has to wait for the network. */
@@ -43,7 +44,8 @@ final class Step extends InputStream {
       byte[] out = what.getBytes(StandardCharsets.UTF_8);
       c.setFixedLengthStreamingMode(out.length);
       c.getOutputStream().write(out);
-      if (c.getResponseCode() != 200) return NONE;
+      int status = c.getResponseCode();
+      if (status != 200) return "{\"error\":\"no answer\",\"status\":" + status + "}";
       ByteArrayOutputStream all = new ByteArrayOutputStream(); byte[] b = new byte[1 << 14];
       try (InputStream in = c.getInputStream()) { for (int n; (n = in.read(b)) > 0; ) { if (all.size() + n > MOST) return NONE; all.write(b, 0, n); } }
       return all.toString("UTF-8");

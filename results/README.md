@@ -35,7 +35,7 @@ linked devices, the tries or the bot: a table, a number and an address of its ow
 ## Limits
 
 30 letters a minute from one address, 200 results in one, 25,000 results a day from everybody, and nothing new once the table has 300 MB (the free plan
-ends at 500; `show.mjs` says so). From a browser only pages of our own website may ask. That keeps other websites out, but not somebody who writes a program: a few made-up
+ends at 500; `show.mjs` says so). From a browser only pages of our own website may ask, and the app, which is no website. That keeps other websites out, but not somebody who writes a program: a few made-up
 results are possible, so a number that looks strange may be one. Only levels that exist are taken: the Worker reads them from `lib/levels.json` on
 the website and looks again after an hour, so new levels need nothing here.
 
@@ -53,7 +53,8 @@ pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 deploy
 ```
 
 Put the address that the last one prints, without a slash at the end, into `address.txt`. From the next publishing on, Settings
-has the switch, on the website and in Telegram. While the file is empty, nothing of all this is to be seen. In the app no page can go online: it shows no switch and sends nothing.
+has the switch, on the website and in Telegram. While the file is empty, nothing of all this is to be seen. The app has the address in
+`tools/android/res/values/values.xml`, and only an app that was installed with it can send something. Older ones show no switch and send nothing, also when they have newer games.
 
 ## Look at it
 

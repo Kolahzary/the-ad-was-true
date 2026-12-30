@@ -3171,6 +3171,38 @@ const telling = async (context, person = true) => {
   return {
     w,
     came,
+    /** The app: it answers its pages itself, and asks for them. version: of the app, or none for one that can't do that. games: it plays these. */
+    app: async (version, games = "1.18") => {
+      if (version)
+        await context.addInitScript((v) => {
+          const name = `${navigator.userAgent} the-ad-was-true/${v}`;
+          Object.defineProperty(Navigator.prototype, "userAgent", { get: () => name });
+        }, version);
+      const wrong = [];
+      await context.route(`${APP}**`, async (r) => {
+        const { pathname, searchParams } = new URL(r.request().url()),
+          file = pathname.slice(1);
+        if (file === "app/results" && version) {
+          const q = searchParams.get("v"),
+            a = await w.ask(q, { origin: null });
+          came.push(JSON.parse(q));
+          return r.fulfill({
+            contentType: "application/json",
+            body: a.status === 200 ? await a.text() : JSON.stringify({ error: "no answer", status: a.status }),
+          });
+        }
+        if (file === "app/results") wrong.push(file);
+        if (file.startsWith("app/"))
+          return r.fulfill({ json: { built: version || "1.17", playing: games, auto: true, list: [] } });
+        if (file === "lib/between.js") return r.fallback();
+        return r.fulfill({
+          contentType: TYPES[extname(file)],
+          body: readFileSync(join(DIST, file)),
+          headers: { "content-security-policy": "connect-src 'self'" },
+        });
+      });
+      return wrong;
+    },
     kinds: () =>
       w
         .rows()
@@ -3179,8 +3211,8 @@ const telling = async (context, person = true) => {
   };
 };
 /** Wins the first level of Pull the pin with the keyboard. */
-const firstPins = async (page) => {
-  await page.goto(`${origin}${SITE}pull-the-pin/index.html`);
+const firstPins = async (page, at = `${origin}${SITE}`) => {
+  await page.goto(`${at}pull-the-pin/index.html`);
   await page.waitForFunction(() => window.pin);
   if (await page.isVisible("#skip")) await page.click("#skip");
   else await page.evaluate(() => document.querySelector("#chapters button").click());
@@ -3192,7 +3224,7 @@ const firstPins = async (page) => {
 };
 /** The switch: on by itself, a level won, off, everything deleted, on again. */
 const howItWent = async (page, check, look) => {
-  const { w, came, kinds } = await telling(page.context()),
+  const { w, came, kinds, app: inOldApp } = await telling(page.context()),
     settings = `${origin}${SITE}settings.html`,
     state = async () => {
       await page.waitForSelector("#help:visible");
@@ -3293,20 +3325,73 @@ const howItWent = async (page, check, look) => {
   check(!w.rows().length, "deleting while it is on leaves", w.rows().length);
   await is("[false,false,true,false]", "deleted while it was on, the switch is");
 
-  /* the app can't go online: it has no switch and sends nothing */
+  /* the app as it was can't go online, also when it has the new games: it has no switch and sends nothing */
   const app = await page.context().newPage(),
     before = came.length;
-  await page.context().route(`${APP}**`, (r) => {
-    const file = new URL(r.request().url()).pathname.slice(1);
-    if (file.startsWith("app/")) return r.fulfill({ json: { built: "1.18", playing: "1.18", auto: true, list: [] } });
-    if (file === "lib/between.js") return r.fallback();
-    return r.fulfill({ contentType: TYPES[extname(file)], body: readFileSync(join(DIST, file)) });
-  });
+  const wrong = await inOldApp();
   await app.goto(`${APP}settings.html`);
   await app.waitForSelector("#versions:visible");
   check(!(await app.isVisible("#help")), "the switch is in the app");
-  check(came.length === before, "the app sends something");
+  await app.evaluate(() => (localStorage.kingwall = '{"done":{"greens":3}}'));
+  await firstPins(app, APP);
+  await app.goto(`${APP}index.html`);
+  await app.waitForTimeout(300);
+  check(came.length === before && !wrong.length, "the app sends something");
+  check(await app.evaluate(() => !localStorage["level-results-kept"]), "the app remembers something");
   await app.close();
+};
+/** The app after an update from one without the switch: it is on, the stars are still there and arrive once. Then a level, off, and all deleted. */
+const howItWentInTheApp = async (page, check, look) => {
+  const { w, came, kinds, app } = await telling(page.context()),
+    settings = `${APP}settings.html`;
+  await app("1.18", "1.19");
+  /* the pages before the update did not know of any of this */
+  await page.goto(`${APP}lib/levels.json`);
+  await page.evaluate(() => (localStorage.kingwall = '{"done":{"greens":3,"radish":2}}'));
+  await page.goto(`${APP}index.html`);
+  await soon(page, check, "the old stars don't arrive", async () => kinds().length === 2);
+  check(kinds().join() === "king-on-the-wall/greens had 3 0,king-on-the-wall/radish had 2 0", "arrives as", kinds());
+  await firstPins(page, APP);
+  await page.goto(`${APP}index.html`);
+  await soon(page, check, "a level played is not told", async () => kinds().length === 4);
+  check(
+    w.rows().every((r) => r.place === "app" && r.games === "1.19" && r.app === "1.18"),
+    "played at",
+    w.rows()[0],
+  );
+  const n = came.length;
+  await page.goto(`${APP}index.html`);
+  await page.goto(settings);
+  await page.waitForSelector("#help:visible");
+  await page.waitForTimeout(300);
+  check(came.length === n, "the same once more:", JSON.stringify(came.slice(n)));
+  check(await page.isChecked("#results"), "after the update the switch is off");
+  check(
+    (await stars(page, "kingwall")) === '{"greens":3,"radish":2}',
+    "the progress is",
+    await stars(page, "kingwall"),
+  );
+  await page.click("#help summary");
+  await page.locator("#help").evaluate((e) => e.scrollIntoView());
+  await look("on");
+  /* no internet: nothing is deleted, and it says so */
+  const shut = (r) => r.fulfill({ json: { error: "no answer" } });
+  await page.context().route(/app\/results/, shut);
+  await page.click("#forget");
+  await page.click("#yes");
+  await said(page, "That did not work");
+  check(w.rows().length === 4, "without internet there is", w.rows().length);
+  await page.context().unroute(/app\/results/, shut);
+  await page.click("#forget");
+  await page.click("#yes");
+  await said(page, "Deleted");
+  check(!w.rows().length, "after deleting there is", w.rows().length);
+  check(!(await page.isChecked("#results")), "after deleting it is on");
+  const after = came.length;
+  await firstPins(page, APP);
+  await page.goto(settings);
+  await page.waitForTimeout(300);
+  check(came.length === after, "sends something while it is off", JSON.stringify(came.slice(after)));
 };
 /** In Telegram: nothing while it is off, the account never gets the number, and it goes out when the window is put away. */
 /** Our own browsers are no players: nothing goes out and nothing is remembered, with the switch on. */
@@ -3988,6 +4073,9 @@ for (const size of SIZES) {
     );
   if (games.includes("pull-the-pin"))
     jobs.push({ run: (b) => visit(b, "how it went", size, false, howItWent, toResults) });
+  jobs.push({
+    run: (b) => visit(b, "how it went in the app", size, false, howItWentInTheApp, (r) => r.url().startsWith(APP)),
+  });
   if (games.includes("pull-the-pin") && size === SIZES[0])
     jobs.push(
       { run: (b) => visit(b, "how it went in Telegram", size, false, howItWentInTelegram, toResults) },
