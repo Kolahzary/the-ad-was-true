@@ -3,13 +3,13 @@
     "name": "Call Me Emperor",
     "game": "one-week-at-the-court",
     "seen": "2020-03",
-    "source": "https://apps.apple.com/tw/app/id1372629721"
+    "source": "https://apps.apple.com/tw/app/id1372629721?see-all=reviews"
   },
   {
     "name": "Clockmaker",
     "game": "the-mending-shop",
     "seen": "2022-03",
-    "source": "https://apps.apple.com/us/app/id929195587"
+    "source": "https://apps.apple.com/us/app/id929195587?see-all=reviews"
   },
   {
     "name": "Dark War: Survival",
@@ -21,7 +21,19 @@
     "name": "Evertale",
     "game": "in-the-tall-grass",
     "seen": "2022-05",
-    "source": "https://apps.apple.com/ca/app/id1263365153"
+    "source": "https://apps.apple.com/ca/app/id1263365153?see-all=reviews"
+  },
+  {
+    "name": "Evony",
+    "game": "pull-the-pin",
+    "seen": "2023-11",
+    "source": "https://apps.apple.com/us/app/id1098157959?see-all=reviews"
+  },
+  {
+    "name": "Evony",
+    "game": "army-and-gates",
+    "seen": "2024-04",
+    "source": "https://www.asa.org.uk/rulings/top-games-inc-a23-1213924-top-games-inc.html"
   },
   {
     "name": "Farm Heroes Saga",
@@ -33,25 +45,31 @@
     "name": "Fishdom",
     "game": "small-fish-big-sea",
     "seen": "2022-05",
-    "source": "https://apps.apple.com/ro/app/id664575829"
+    "source": "https://apps.apple.com/ro/app/id664575829?see-all=reviews"
+  },
+  {
+    "name": "Fishdom",
+    "game": "pull-the-pin",
+    "seen": "2020-03",
+    "source": "https://apps.apple.com/ca/app/id664575829?see-all=reviews"
   },
   {
     "name": "Foodstars",
     "game": "the-little-hotel",
     "seen": "2026-12",
-    "source": "https://apps.apple.com/se/app/id6753862216"
+    "source": "https://apps.apple.com/se/app/id6753862216?see-all=reviews"
   },
   {
     "name": "Game of Sultans",
     "game": "one-week-at-the-court",
     "seen": "2020-02",
-    "source": "https://apps.apple.com/ca/app/id1372638631"
+    "source": "https://apps.apple.com/ca/app/id1372638631?see-all=reviews"
   },
   {
     "name": "Gardenscapes",
     "game": "three-tools",
     "seen": "2019-06",
-    "source": "https://apps.apple.com/ca/app/id1105855019"
+    "source": "https://apps.apple.com/ca/app/id1105855019?see-all=reviews"
   },
   {
     "name": "Gold and Goblins",
@@ -66,22 +84,40 @@
     "source": "https://appreview.jp/app/43362311fd0e41cbf93094e876ecfd67"
   },
   {
+    "name": "Gossip Harbor",
+    "game": "keep-them-warm",
+    "seen": "2026-09",
+    "source": "https://apps.apple.com/us/app/id1623318294?see-all=reviews"
+  },
+  {
+    "name": "Hero Wars",
+    "game": "pull-the-pin",
+    "seen": "2021-06",
+    "source": "https://boards.straightdope.com/t/smartphone-games-actual-game-completely-different-from-ad/943509"
+  },
+  {
+    "name": "Hero Wars",
+    "game": "number-tower",
+    "seen": "2021-06",
+    "source": "https://boards.straightdope.com/t/smartphone-games-actual-game-completely-different-from-ad/943509"
+  },
+  {
     "name": "Homescapes",
     "game": "three-tools",
     "seen": "2019-03",
-    "source": "https://apps.apple.com/ca/app/id1195621598"
+    "source": "https://apps.apple.com/ca/app/id1195621598?see-all=reviews"
   },
   {
     "name": "Homescapes",
     "game": "keep-them-warm",
     "seen": "2022-12",
-    "source": "https://apps.apple.com/gb/app/id1195621598"
+    "source": "https://apps.apple.com/gb/app/id1195621598?see-all=reviews"
   },
   {
     "name": "Hotel Legacy",
     "game": "the-little-hotel",
     "seen": "2026-07",
-    "source": "https://apps.apple.com/us/app/id6752886832"
+    "source": "https://apps.apple.com/us/app/id6752886832?see-all=reviews"
   },
   {
     "name": "Idle Zombie Miner",
@@ -93,7 +129,7 @@
     "name": "King's Choice",
     "game": "one-week-at-the-court",
     "seen": "2022-03",
-    "source": "https://apps.apple.com/fi/app/id1545893395"
+    "source": "https://apps.apple.com/fi/app/id1545893395?see-all=reviews"
   },
   {
     "name": "Kingshot",
@@ -105,85 +141,121 @@
     "name": "Klondike Adventures",
     "game": "bring-the-sheep-home",
     "seen": "2020-04",
-    "source": "https://apps.apple.com/se/app/id1127240206"
+    "source": "https://apps.apple.com/se/app/id1127240206?see-all=reviews"
   },
   {
     "name": "Last Asylum: Plague",
     "game": "the-plague-doctor",
     "seen": "2026-10",
-    "source": "https://apps.apple.com/us/app/id6756989323"
+    "source": "https://apps.apple.com/us/app/id6756989323?see-all=reviews"
+  },
+  {
+    "name": "Last War: Survival",
+    "game": "army-and-gates",
+    "seen": "2024-02",
+    "source": "https://apps.apple.com/ie/app/id6448786147?see-all=reviews"
+  },
+  {
+    "name": "Last Z: Survival Shooter",
+    "game": "army-and-gates",
+    "seen": "2025-05",
+    "source": "https://apps.apple.com/ca/app/id6503272652?see-all=reviews"
+  },
+  {
+    "name": "Matchington Mansion",
+    "game": "three-tools",
+    "seen": "2019-04",
+    "source": "https://apps.apple.com/ca/app/id1216575026?see-all=reviews"
   },
   {
     "name": "Merge Cooking",
     "game": "whole-cakes-only",
     "seen": "2025-11",
-    "source": "https://apps.apple.com/ch/app/id1643509748"
+    "source": "https://apps.apple.com/ch/app/id1643509748?see-all=reviews"
   },
   {
     "name": "Merge Home Master",
     "game": "everything-fits",
     "seen": "2025-08",
-    "source": "https://apps.apple.com/kr/app/id1577373562"
+    "source": "https://apps.apple.com/kr/app/id1577373562?see-all=reviews"
   },
   {
     "name": "Merge Mansion",
     "game": "the-old-house",
     "seen": "2022-07",
-    "source": "https://apps.apple.com/dk/app/id1484442152"
+    "source": "https://apps.apple.com/dk/app/id1484442152?see-all=reviews"
   },
   {
     "name": "Mystery Town",
     "game": "the-old-house",
     "seen": "2026-11",
-    "source": "https://apps.apple.com/no/app/id6503603603"
+    "source": "https://apps.apple.com/no/app/id6503603603?see-all=reviews"
+  },
+  {
+    "name": "Mystery Town",
+    "game": "slide-the-glass",
+    "seen": "2026-09",
+    "source": "https://apps.apple.com/gb/app/id6503603603?see-all=reviews"
   },
   {
     "name": "Paranoize",
     "game": "something-is-wrong",
     "seen": "2026-08",
-    "source": "https://apps.apple.com/kr/app/id6639605332"
+    "source": "https://apps.apple.com/kr/app/id6639605332?see-all=reviews"
   },
   {
     "name": "Pocket Champs",
     "game": "fins-or-shoes",
     "seen": "2024-02",
-    "source": "https://apps.apple.com/us/app/id1542776143"
+    "source": "https://apps.apple.com/us/app/id1542776143?see-all=reviews"
   },
   {
     "name": "Project Makeover",
     "game": "the-barber",
     "seen": "2021-09",
-    "source": "https://apps.apple.com/ie/app/id1483058899"
+    "source": "https://apps.apple.com/ie/app/id1483058899?see-all=reviews"
   },
   {
     "name": "Puzzles & Survival",
     "game": "escape-the-zombies",
     "seen": "2020-10",
-    "source": "https://apps.apple.com/gb/app/id1517980891"
+    "source": "https://apps.apple.com/gb/app/id1517980891?see-all=reviews"
+  },
+  {
+    "name": "Royal Match",
+    "game": "save-the-king",
+    "seen": "2024-03",
+    "source": "https://www.resetera.com/threads/827880/"
   },
   {
     "name": "Tasty Travels",
     "game": "slide-the-glass",
     "seen": "2026-02",
-    "source": "https://apps.apple.com/gb/app/id6471045672"
+    "source": "https://apps.apple.com/gb/app/id6471045672?see-all=reviews"
   },
   {
     "name": "Tasty Travels",
     "game": "the-sushi-belt",
     "seen": "2026-12",
-    "source": "https://apps.apple.com/my/app/id6471045672"
+    "source": "https://apps.apple.com/my/app/id6471045672?see-all=reviews"
   },
   {
     "name": "Tiles Survive",
     "game": "under-the-sand",
     "seen": "2025-12",
-    "source": "https://apps.apple.com/gb/app/id6738109752"
+    "source": "https://apps.apple.com/gb/app/id6738109752?see-all=reviews"
+  },
+  {
+    "name": "Top War",
+    "game": "army-and-gates",
+    "seen": "2024-06",
+    "source": "https://apps.apple.com/us/app/id1479198816?see-all=reviews"
   },
   {
     "name": "Truck Star",
     "game": "the-bus-that-grows",
     "seen": "2026-04",
-    "source": "https://apps.apple.com/gb/app/id6476976929"
+    "source": "https://apps.apple.com/gb/app/id6476976929?see-all=reviews"
   },
   {
     "name": "Whiteout Survival",
@@ -195,6 +267,12 @@
     "name": "Words Story",
     "game": "spell-your-way-out",
     "seen": "2019-06",
-    "source": "https://apps.apple.com/us/app/id1438250448"
+    "source": "https://apps.apple.com/us/app/id1438250448?see-all=reviews"
+  },
+  {
+    "name": "Z Route: Redemption",
+    "game": "army-and-gates",
+    "seen": "2026-05",
+    "source": "https://apps.apple.com/ca/app/id6762268182?see-all=reviews"
   }
 ]

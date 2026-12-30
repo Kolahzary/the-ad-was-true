@@ -165,7 +165,7 @@ for (const g of list) {
       "is no game of ours",
     );
     check(/^20[12]\d-(0[1-9]|1[0-2])$/.test(a.seen) && a.seen <= new Date().toISOString().slice(0, 7), what, a.seen);
-    check(/^https:\/\/[^\s?#]+$/.test(a.source), what, "comes from", a.source);
+    check(/^https:\/\/[^\s?#]+(\?see-all=reviews)?$/.test(a.source), what, "comes from", a.source);
   }
   check(new Set(ads.map((a) => `${a.name} ${a.game}`)).size === ads.length, "a line is there twice");
   for (const name of names) {
@@ -204,6 +204,9 @@ for (const g of list) {
     ["White out survival game", "Whiteout Survival"],
     ["what is the game in the fishdom ad?", "Fishdom"],
     ["save teh dog", "Save the dog"],
+    ["z route", "Z Route: Redemption"],
+    ["zroute", "Z Route: Redemption"],
+    ["last war", "Last War: Survival"],
   ])
     check((await to(text)) === name, text, "gives", await to(text));
   /* rather nothing than a wrong name */
