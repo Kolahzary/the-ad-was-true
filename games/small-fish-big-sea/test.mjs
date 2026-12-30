@@ -157,6 +157,28 @@ const no = (...a) => (bad++, console.error("  ", ...a)),
   }
 }
 
+{
+  /* two turtles meet again and again, however long their ways are */
+  const p = CHAPTERS.flatMap((c) => c.seas).filter((q) => q.map.join("").includes("U"));
+  is(p.map((q) => q.id).join(), "d5", "the seas with two turtles");
+  const s = S.begin(p[0], 1),
+    two = s.fish.filter((f) => f.kind === "turtle");
+  let last = 0,
+    longest = 0;
+  s.safe = 1e9;
+  while (s.time < 300 && !s.over) {
+    s.safe = 1e9;
+    S.step(s, 0, 0, 1 / 30);
+    if (Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y) <= 3) last = s.time;
+    longest = Math.max(longest, s.time - last);
+  }
+  is(
+    s.time >= 300 && longest <= 20,
+    true,
+    `the two turtles are apart for ${longest.toFixed(1)} s, after ${s.time.toFixed(0)} s`,
+  );
+}
+
 /* ---------- the seas ---------- */
 const swim = (p, seed, care, pearl, slow, most = 170) => {
     const s = S.begin(p, seed),

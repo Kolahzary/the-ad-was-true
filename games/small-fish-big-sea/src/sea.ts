@@ -478,6 +478,8 @@ const live = (s: Sea, f: Fish, dt: number, note: (n: Note) => void) => {
     /* from one end to the other, with a rest at both */
     const e = f.ends[f.leg];
     if (f.wait <= 0 && Math.hypot(e[0] - f.x, e[1] - f.y) < 0.4) ((f.leg = 1 - f.leg), (f.wait = 1.8));
+    /* where two of them meet, the one that is there first waits for the other */
+    if (!f.leg && f.wait > 0 && s.fish.some((q) => q !== f && q.kind === "turtle" && q.leg)) f.wait = 1.8;
     if ((f.wait -= dt) > 0) return void go(s, f, f.x, f.y, 0, dt, 3);
     const to = down(s, flow(s, f.ends[f.leg][0], f.ends[f.leg][1], WIDE), f.x, f.y);
     if (to) go(s, f, to[0], to[1], 1.7, dt, 3);
