@@ -1,5 +1,6 @@
 // What the bot says to what people write, send and tap. What it notes is in notes.ts. Nobody needs a command: every answer has buttons.
 import { known, type Known } from "./names.ts";
+import { askNews, news, saysNews } from "./news.ts";
 import {
   clean,
   fits,
@@ -447,8 +448,11 @@ export const tapped = async (data: string, env: Env, who: number): Promise<Answe
     await book.hush(Number(which));
     return { body: say("Fine, I won't write about this one. It is noted all the same.", [[open("Play")]]), edit: true };
   }
+  if (what === "news") {
+    return { body: saysNews(env, await news(env, who, which === "on" ? "on" : "off")), edit: true };
+  }
   if (what === "stop") {
-    await book.silent(true);
+    await Promise.all([book.silent(true), news(env, who, "off")]);
     return {
       body: say("I won't write to you by myself any more. You can still write to me.", [
         [{ text: "Write to me again", callback_data: "wake" }],
@@ -504,6 +508,7 @@ export const answer = async (
       if (what === "wish") {
         return { body: (await book.asks("new")) ? ask(env) : isDown(env) };
       }
+      if (what === "news") return { body: askNews(env) };
       if (what === "bug" || what?.startsWith("bug-")) {
         const at = whereOf(what.slice(4)),
           of = list.find((g) => g.game === at.game);

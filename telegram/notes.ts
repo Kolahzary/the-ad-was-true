@@ -274,7 +274,9 @@ export const notes = (db: Table | undefined, who: number) => {
 export const works = (db: Table | undefined) =>
   db
     ? soon(async () => {
-        await db.batch(["notes", "parts", "talks", "silent"].map((t) => db.prepare(`SELECT 1 FROM ${t} LIMIT 1`)));
+        await db.batch(
+          ["notes", "parts", "talks", "silent", "news", "rounds"].map((t) => db.prepare(`SELECT 1 FROM ${t} LIMIT 1`)),
+        );
         return true;
       }, false)
     : Promise.resolve(false);
@@ -334,9 +336,10 @@ export const told = async (db: Table, ids: number[], who: number, yes = true) =>
 export const blocked = (db: Table, who: number) => notes(db, who).silent(true, "blocked");
 /** For whoever asks us to: all that we have from the person of this note. */
 export const forget = async (db: Table, id: number) => {
-  const [, , gone] = await db.batch([
+  const [, , , gone] = await db.batch([
     db.prepare("DELETE FROM parts WHERE note = ?1 OR who = (SELECT who FROM notes WHERE id = ?1)").bind(id),
     db.prepare("DELETE FROM talks WHERE who = (SELECT who FROM notes WHERE id = ?1)").bind(id),
+    db.prepare("DELETE FROM news WHERE who = (SELECT who FROM notes WHERE id = ?1)").bind(id),
     db.prepare("DELETE FROM notes WHERE id = ?1 OR who = (SELECT who FROM notes WHERE id = ?1) RETURNING id").bind(id),
   ]);
   return gone.results.length;

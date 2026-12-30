@@ -2,6 +2,7 @@
 // Whoever asks has to show our own secret (LOOK). It gives out only files of notes, and never the bot's token or somebody's number.
 import { games, talk, type Env } from "./chat.ts";
 import { caller } from "./connect.ts";
+import { look } from "./news.ts";
 import { blocked, fileOf, forget, list, mark, notes, told, waiting } from "./notes.ts";
 import { same } from "./sums.ts";
 import { load } from "./voice.ts";
@@ -33,6 +34,7 @@ export const owner = async (request: Request, env: Env): Promise<Response> => {
   const ids = Array.isArray(q.ids) ? q.ids.filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 500) : [],
     text = typeof q.text === "string" ? q.text.trim() : "";
   if (q.do === "list") return Response.json({ notes: await list(db, !q.all) });
+  if (q.do === "news") return Response.json(await look(env, q.send === true));
   if (!ids.length) return no(400, "Which ones?");
   if (q.do === "seen") {
     await mark(db, ids, typeof q.topic === "string" ? q.topic : null);

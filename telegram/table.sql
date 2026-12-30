@@ -59,3 +59,26 @@ CREATE TABLE IF NOT EXISTS silent (
   day TEXT NOT NULL,
   why TEXT NOT NULL
 );
+
+-- Who wants to hear about new levels and games. Nothing else is kept of them, and nothing here leads to the results of the levels.
+CREATE TABLE IF NOT EXISTS news (
+  who INTEGER PRIMARY KEY,
+  day TEXT NOT NULL,
+  -- the games they play, as JSON. []: not known
+  games TEXT NOT NULL DEFAULT '[]',
+  -- the last one of rounds that they got
+  round INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS news_round ON news (round);
+
+-- What was new, at most once a week.
+CREATE TABLE IF NOT EXISTS rounds (
+  id INTEGER PRIMARY KEY,
+  -- seconds since 1970
+  at INTEGER NOT NULL,
+  -- waits: for the owner, only the very first. going: it is being sent. done
+  state TEXT NOT NULL,
+  -- all levels that there were, for the next time, and what was new. See shared/fresh.js
+  levels TEXT NOT NULL,
+  news TEXT NOT NULL
+);

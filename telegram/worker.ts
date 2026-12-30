@@ -2,6 +2,7 @@
 // to put it online. What it says is in chat.ts, what it notes in notes.ts, how it understands voice messages in voice.ts.
 import { answer, games, linkTo, tapped, type Answer, type Env, type Message } from "./chat.ts";
 import { caller, parts, repair, status } from "./connect.ts";
+import { news, round } from "./news.ts";
 import { notes, works } from "./notes.ts";
 import { owner } from "./owner.ts";
 import { bytes, hex, hmac, same } from "./sums.ts";
@@ -36,20 +37,26 @@ const playerOf = async (data: string, token: string) => {
   }
 };
 
-/** What a page inside Telegram sends: who has it open, and which game it is about. */
-const fromPage = async (request: Request, env: Env) => {
+/** What a page inside Telegram sends, and who has it open. */
+const asked = async (request: Request, env: Env) => {
   const reply = (status: number, body: object = {}) =>
     Response.json(body, { status, headers: { "access-control-allow-origin": new URL(env.SITE).origin } });
   if (!env.BOT_TOKEN) return { no: reply(503) };
-  let data: unknown, game: unknown;
+  let q = null as { data?: unknown; game?: unknown; games?: unknown; do?: unknown } | null;
   try {
     const text = await request.text();
-    if (text.length < 10000) ({ data, game } = JSON.parse(text) as { data?: unknown; game?: unknown });
+    if (text.length < 10000) q = JSON.parse(text) as typeof q;
   } catch {
     /* the same as nothing */
   }
-  const user = typeof data === "string" && (await playerOf(data, env.BOT_TOKEN));
-  if (!user) return { no: reply(403) };
+  const user = typeof q?.data === "string" && (await playerOf(q.data, env.BOT_TOKEN));
+  return user ? { q: q!, user, reply } : { no: reply(403) };
+};
+/** The same when it is about one game. */
+const fromPage = async (request: Request, env: Env) => {
+  const { no, q, user, reply } = await asked(request, env);
+  if (no) return { no };
+  const { game } = q;
   const g = (await games(env.SITE)).find((g) => g.game === game);
   return g ? { g, user, reply } : { no: reply(404) };
 };
@@ -59,6 +66,14 @@ const wish = async (request: Request, env: Env) => {
   if (no) return no;
   const { is } = await notes(env.WISHES, user).note("more", "", { game: g.game });
   return reply(is === "down" ? 503 : 200, { is });
+};
+/** The switch in Settings: news about the games, please. */
+const switched = async (request: Request, env: Env) => {
+  const { no, q, user, reply } = await asked(request, env);
+  if (no) return no;
+  if (q.do !== "on" && q.do !== "off" && q.do !== "is") return reply(400);
+  const on = await news(env, user, q.do, q.games);
+  return on === undefined ? reply(503) : reply(200, { on });
 };
 /** A card with the picture, a word about the game and a Play button. The player chooses who gets it, the bot only learns which game. */
 const share = async (request: Request, env: Env) => {
@@ -120,6 +135,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (request.method === "POST" && pathname === "/share") return share(request, env);
     if (request.method === "POST" && pathname === "/wish") return wish(request, env);
+    if (request.method === "POST" && pathname === "/news") return switched(request, env);
     if (pathname === "/look") return owner(request, env);
     if (request.method === "GET" && pathname === "/status") {
       if (!last || Date.now() - last.at > 60000)
@@ -166,8 +182,9 @@ export default {
     };
     return speak(await answer(message, env, message.from.id, listen), message);
   },
-  async scheduled(_: unknown, env: Env) {
-    /* one that fails is tried again in fifteen minutes */
+  async scheduled(when: { scheduledTime?: number } | undefined, env: Env) {
+    /* one that fails doesn't stop the other. Both are tried again in fifteen minutes */
     if (env.BOT_TOKEN) await repair(env.BOT_TOKEN, await mine(env), fetch).catch(() => {});
+    await round(env, when?.scheduledTime ?? Date.now()).catch(() => {});
   },
 };

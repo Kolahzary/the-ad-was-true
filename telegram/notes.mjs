@@ -4,6 +4,7 @@
 //   node telegram/notes.mjs seen 3,8 "a game with trains"      we went through them, and what they are about in our own words
 //   node telegram/notes.mjs tell 3,8 pull-the-pin "Your wish is here! 15 new levels in Pull the pin."
 //   node telegram/notes.mjs ask 9 "Which phone is it?"         a question about a report. The answer is added to it
+//   node telegram/notes.mjs news                               what the bot writes next to those who want news. The first one waits for --send
 //   node telegram/notes.mjs forget 9                           all from the person of note 9, when they ask for it
 // tell and ask only show the message and to how many people it would go. With --send at the end it goes out.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -44,6 +45,9 @@ try {
       for (const p of n.parts) console.log(`   ${p.file ? `[${p.what} ${p.id}] ` : ""}${p.words}`);
     }
     if (!notes.length) console.log("Nothing new.");
+  } else if (what === "news") {
+    const { state, people, message } = await json({ do: "news", send });
+    console.log(`${state}, ${people} people\n\n${message?.text ?? "Nothing new yet."}`);
   } else if (what === "file") {
     const r = await ask({ do: "file", ids });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).problem);

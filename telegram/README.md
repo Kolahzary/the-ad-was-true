@@ -24,6 +24,9 @@ People open the games inside Telegram, from the bot. A small Cloudflare Worker a
 - **Voice messages** up to one minute are written down by a model at Cloudflare (`voice.ts`), in the language they were said in, and the bot shows what it
   heard. When it can't, the message is noted as it is. Free for about 200 minutes a day.
 - **When a wish is there we write to those who asked for it**, once, with Play and a button to stop such messages.
+- **Something new?** Whoever switches it on in Settings or in the chat (`t.me/<bot>?start=news`) gets one message a week at most: new levels in the games
+  they play, and new games (`news.ts`). The bot compares the website's `lib/levels.json` with the one it wrote about last (`shared/fresh.js`), so nobody
+  writes news by hand, and it only tells what is online. It writes between 8 and 18 o'clock (UTC), to 12 people every fifteen minutes.
 - **What people tell the bot is kept**, see below. No logs. Telegram and Cloudflare see what they always see: who writes, and what.
 - **Share this game**, on the start page inside Telegram: the page asks the Worker for a card with the picture and a Play button (`POST /share`), and
   the player chooses who gets it. The Worker sees the player's number for that moment and only which game it is, not who it goes to. If there is no card,
@@ -44,6 +47,8 @@ the phone's in our app, games pause when the window is made small, and links to 
 
 - **Of a wish or a report:** the day, the person's number at Telegram so that we can write back, the game, the words, and for a report the level, the place
   and the version. No name. Of a picture, a video or a voice message only the name that Telegram gives the file: the file itself stays there.
+- **Of somebody who wants news:** the day, their number at Telegram, and which games they have begun. No stars, no levels. It has nothing to do with the
+  results in `results/` and shares no number with them. Switching it off, "No more news", "Stop messages" or blocking the bot deletes it at once.
 - **Until somebody says what it is**, a message waits in `parts`. "Neither" and "No" delete it at once.
 - **How much:** 3 wishes and 10 reports a day from one person, 300 a day from everybody together.
 - **The table is in the European Union.** Cloudflare's own backup of it goes back 7 days on the free plan.
@@ -69,6 +74,13 @@ node telegram/notes.mjs ask 9 "Which phone is it?"
 ```
 
 `ask` is a question about one report, and what they answer within a week is added to it. `forget 9` deletes all from the person of note 9.
+
+**News** goes out by itself, only the very first one waits for the owner. The first line shows it, the second lets it go:
+
+```bash
+node telegram/notes.mjs news
+node telegram/notes.mjs news --send
+```
 
 ## Put it online, once
 
@@ -172,7 +184,7 @@ A new line needs a `deploy`. The bot leaves out games that the website doesn't h
   repairs what it can. `node setup.mjs look` says what Telegram got from the Worker. `403` means that the tokens in steps 3 and 4 are not the same.
 - **To try it here:** `d1 execute wishes --local --file table.sql`, then `dev --var BOT_TOKEN:123456:test`. Only messages with the right secret get an
   answer (`secretOf` in `worker.ts`).
-- `node telegram/test.mjs` and `node telegram/notes.test.mjs` test it without Telegram and without Cloudflare, and are part of `pnpm test`.
+- `node telegram/test.mjs`, `notes.test.mjs` and `news.test.mjs` test it without Telegram and without Cloudflare, and are part of `pnpm test`.
 - `node telegram/phone.mjs` plays some of the same flows in an emulator, in Android's WebView.
 - `node telegram/flows.mjs` plays whole flows after a `pnpm build`, and is part of `pnpm browser`: somebody writes to the bot, taps a button, and
   the real page opens in a browser. The Telegram in between is the pretend one in `pretend.mjs`: a chat, accounts with their storage, several phones, and

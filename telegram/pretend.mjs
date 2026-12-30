@@ -649,7 +649,7 @@ export const telegram = ({ files, limits = {} }) => {
       ),
     table: WISHES,
     /** The cron job of the Worker. */
-    quarter: () => worker.scheduled({}, env),
+    quarter: (at = Date.now()) => worker.scheduled({ scheduledTime: at }, env),
     asked: async (method, q) => {
       try {
         return Response.json({ ok: true, result: ask(method, q) });
