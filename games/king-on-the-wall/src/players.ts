@@ -44,6 +44,8 @@ export interface Habit {
   lanes?: number[];
   /** what belongs in which lane, one text of letters for each, as in the level's tip. Whatever is named nowhere may go anywhere */
   sort?: [string, string, string];
+  /** what they build in which lane, a for archers and f for forks: hardly ever anything else there */
+  build?: [string, string, string];
   /** how much they like forks, 1 is as always */ forks?: number;
   /** false: they let the gold carrots run */ gold?: boolean;
 }
@@ -130,7 +132,9 @@ const force = (g: Siege, l: number) => 25 + g.archers[l] * 40 + g.guards[l] * 34
 export const act = (g: Siege, who: Who, rnd: () => number, habit: Habit = {}) => {
   if (g.signs.length && who !== "idle" && who !== "buys" && who !== "aims")
     signs(g, who === "poor" || who === "still" ? { sign: "any" } : habit, who !== "casual", rnd);
-  const like = (l: number) => habit.lanes?.[g.flipped ? 2 - l : l] ?? 1;
+  const own = (l: number) => (g.flipped ? 2 - l : l),
+    like = (l: number) => habit.lanes?.[own(l)] ?? 1,
+    fits = (p: Pad, l: number) => (habit.build && !habit.build[own(l)].includes(p[0]) ? 0.1 : 1);
   const lanes = [0, 1, 2],
     buys = PADS.filter((p) => g.price(p));
   /* buying */
@@ -151,6 +155,7 @@ export const act = (g: Siege, who: Who, rnd: () => number, habit: Habit = {}) =>
           PLAN[p[0] as "a" | "f"][k] *
           (1 + Math.min(3, danger(g, l) / force(g, l)) * PLAN.need) *
           like(l) *
+          fits(p, l) *
           (p[0] === "f" ? (habit.forks ?? 1) : 1)
         );
       };

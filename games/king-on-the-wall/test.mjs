@@ -80,6 +80,44 @@ const lazy = (l, seed, eye = 2) => {
   }
   return g.outcome?.stars ?? 0;
 };
+/** Always the cheapest thing, whatever it is, and always the nearest one: by somebody quick, somebody slow, and somebody slow who taps beside it */
+const cheapest = (l, seed, [eye, off]) => {
+  const g = new Siege(l, seed * 13),
+    rnd = random(seed * 7 + 3);
+  let wait = 0.8;
+  while (!g.outcome && g.t < 600) {
+    wait -= DT;
+    if (wait <= 0) {
+      wait = eye * (0.7 + rnd() * 0.6);
+      const p = PADS.filter((p) => p !== "mend" && g.price(p)).sort((a, b) => g.price(a) - g.price(b))[0],
+        f = g.foes.filter((f) => f.kind !== "carrot").sort((a, b) => a.y - b.y)[0];
+      if (g.wall < 60 && g.price("mend") && g.price("mend") <= g.purse) g.buy("mend");
+      if (p && g.price(p) <= g.purse) g.buy(p);
+      if (f) g.point(f.x + (rnd() - 0.5) * 2 * off, f.y + (rnd() - 0.5) * 2 * off);
+    }
+    g.step();
+    g.events.length = 0;
+  }
+  return g.outcome?.stars ?? 0;
+};
+/** Buys what is on a list, one after the other, and aims at the lane in danger. The lanes are those of the level's text */
+const listed = (l, seed, list) => {
+  const g = new Siege(l, seed * 13),
+    rnd = random(seed * 7 + 3),
+    todo = list.split(" ").map((p) => (g.flipped && /\d/.test(p) ? p[0] + (2 - +p[1]) : p));
+  let wait = 0.8;
+  while (!g.outcome && g.t < 600) {
+    wait -= DT;
+    if (wait <= 0) {
+      wait = 1.2 * (0.7 + rnd() * 0.6);
+      while (todo.length && g.price(todo[0]) <= g.purse) g.buy(todo.shift());
+      act(g, "aims", rnd);
+    }
+    g.step();
+    g.events.length = 0;
+  }
+  return !!g.outcome?.won;
+};
 if (how === "table") {
   levels.forEach((l, n) => {
     if (n % of !== +share) return;
@@ -424,6 +462,35 @@ const later = (l, n) => {
     let two = 0;
     for (let i = 1; i <= N; i++) for (const eye of [0.8, 2]) if (lazy(l, i, eye) >= 2) two++;
     need("only bow and spoon", two, 0, 3);
+    let three = 0;
+    for (let i = 1; i <= 2 * N; i++)
+      if (
+        cheapest(
+          l,
+          i,
+          [
+            [1, 0],
+            [2, 0],
+            [3, 1],
+          ][i % 3],
+        ) === 3
+      )
+        three++;
+    need("always the cheapest", three, 0, l.id === "purse" ? 3 : 6);
+  }
+  /* one purse: beans come in one lane only, and it matters who stands where */
+  if (l.id === "purse") {
+    if (l.waves.some((w) => /[12]b/.test(w)) || l.waves.some((w) => /0[^b]/.test(w)))
+      fail(l.id, "beans and only beans belong in the one lane");
+    const list = (name, text, lo, hi) => {
+      let w = 0;
+      for (let i = 1; i <= N; i++) if (listed(l, i, text)) w++;
+      need(name, w, lo, hi);
+    };
+    list("the lanes first", "a0 f1 f2 bow bow spoon a0 f1 f2", 9, N);
+    list("the king first", "bow bow bow spoon a0 f1 f2", 9, N);
+    list("the wrong helpers", "bow bow bow spoon f0 a1 a2 f0", 0, 3);
+    list("nothing in the lanes", "bow bow bow spoon spoon", 0, 3);
   }
   const poor = wins(l, "poor", N);
   need("poor", poor, 0, 10);
