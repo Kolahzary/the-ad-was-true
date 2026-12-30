@@ -929,6 +929,7 @@ Object.assign(window, {
       return save;
     },
     view: V,
+    draw,
     memo: () => M,
     start,
     menu,

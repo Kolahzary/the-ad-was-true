@@ -788,31 +788,38 @@ export const icon = (g: G, k: Icon, x: number, y: number) => {
   }
   g.restore();
 };
-export const sign = (
-  g: G,
-  x: number,
-  y: number,
-  o: {
-    icon: Icon;
-    left: number;
-    /** What it wants, when it doesn't want coins. */
-    good: Good | null;
-    part: number;
-    can: boolean;
-    time: number;
-    pop: number;
-    /** The other sign of a pair. */
-    or?: Icon;
-    /** He stands right to pay. */
-    on?: boolean;
-    /** Somebody asked for what this one opens. */
-    call?: boolean;
-  },
-) => {
+export interface SignLook {
+  icon: Icon;
+  left: number;
+  /** What it wants, when it doesn't want coins. */
+  good: Good | null;
+  part: number;
+  can: boolean;
+  time: number;
+  pop: number;
+  /** The other sign of a pair. */
+  or?: Icon;
+  /** He stands right to pay. */
+  on?: boolean;
+  /** Somebody asked for what this one opens. */
+  call?: boolean;
+}
+const beat = (o: SignLook) =>
+  (o.call ? 1.08 + Math.sin(o.time * 9) * 0.1 : o.can ? 1 + Math.sin(o.time * 5) * 0.035 : 1) * o.pop;
+/** What a sign costs. Drawn by itself, later than the sign: a tree in front of it must not cover it. */
+export const price = (g: G, x: number, y: number, o: SignLook) => {
   g.save();
   g.translate(x, y);
-  const b = (o.call ? 1.08 + Math.sin(o.time * 9) * 0.1 : o.can ? 1 + Math.sin(o.time * 5) * 0.035 : 1) * o.pop;
-  g.scale(b, b);
+  g.scale(beat(o), beat(o));
+  if (o.good) good(g, o.good, -10, 15, o.good === "chair" ? 0.7 : 0.55);
+  else coin(g, -12, 15, 5.5);
+  words(g, `${o.left}`, 6, 21, 17, "#fff", 4.5);
+  g.restore();
+};
+export const sign = (g: G, x: number, y: number, o: SignLook) => {
+  g.save();
+  g.translate(x, y);
+  g.scale(beat(o), beat(o));
   const r = 23;
   box(g, -r, -r, r * 2, r * 2, 9);
   g.fillStyle = o.can ? "rgba(255,226,120,.95)" : "rgba(255,250,235,.86)";
@@ -831,9 +838,6 @@ export const sign = (
   g.stroke();
   g.setLineDash([]);
   icon(g, o.icon, 0, -6);
-  if (o.good) good(g, o.good, -10, 15, o.good === "chair" ? 0.7 : 0.55);
-  else coin(g, -12, 15, 5.5);
-  words(g, `${o.left}`, 6, 21, 17, "#fff", 4.5);
   if (o.or) {
     /* a small flag: this one, or that one */
     box(g, -23, -44, 46, 24, 8);

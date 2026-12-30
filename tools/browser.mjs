@@ -3045,6 +3045,74 @@ const told = (game) => async (page, check) => {
   check(new Set(w.rows().map((r) => `${r.game}/${r.level}`)).size === 1, "arrives as", kinds().join());
 };
 
+/** The winter clearing: the price of every sign can be read when the sign turns up, no tree stands before it. On all maps, both signs of a pair. */
+const signPrices = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-winter-clearing/index.html`);
+  await page.waitForFunction(() => window.glade?.draw);
+  const seen = await page.evaluate(() => {
+    const { rules: R, draw, maps, memo } = glade,
+      out = { signs: 0, bad: [] },
+      g = document.createElement("canvas").getContext("2d");
+    g.canvas.width = g.canvas.height = 400;
+    let ops = [];
+    /* what is written and which pictures are put over it, in the order in which it happens */
+    const { drawImage, fillText } = g,
+      note = (what, x0, y0, x1, y1, text) => {
+        const m = g.getTransform(),
+          a = m.transformPoint({ x: x0, y: y0 }),
+          b = m.transformPoint({ x: x1, y: y1 });
+        ops.push({ what, text, x0: a.x, y0: a.y, x1: b.x, y1: b.y });
+      };
+    g.drawImage = (i, x, y, w, h) => {
+      if (h) note("picture", x, y, x + w, y + h);
+      drawImage.call(g, i, x, y, w ?? i.width, h ?? i.height);
+    };
+    g.fillText = (t, x, y) => {
+      const w = g.measureText(t).width / 2;
+      note("text", x - w, y - 11, x + w, y, `${t}`);
+      fillText.call(g, t, x, y);
+    };
+    for (const c of maps) {
+      const told = new Set();
+      for (const turn of [0, 1]) {
+        const done = [];
+        for (;;) {
+          const w = R.begin(c, 1, { ...R.keep(R.begin(c, 1)), done }),
+            now = R.signsNow(w);
+          for (const q of now) {
+            if (told.has(q.id)) continue;
+            told.add(q.id);
+            const [x, y] = w.spots[q.id],
+              price = `${R.asks(q)?.[1] ?? q.price}`;
+            ops = [];
+            draw(
+              g,
+              w,
+              { x: x + 0.5, y: y + 0.5, k: 44, w: 400, h: 400, dpr: 1 },
+              { ...memo(), fresh: [], born: {}, prints: [] },
+              1,
+            );
+            const at = ops.findIndex((o) => o.what === "text" && o.text === price && Math.abs((o.x0 + o.x1) / 2 - 200) < 40 && Math.abs(o.y1 - 200) < 40), // prettier-ignore
+              p = ops[at],
+              over = p && ops.slice(at).some((o) => o.what === "picture" && o.x0 + 8 < p.x1 && o.x1 - 8 > p.x0 && o.y0 + 4 < p.y1 && o.y1 > p.y0); // prettier-ignore
+            out.signs++;
+            if (!p || over) out.bad.push(`${c.name}: ${q.name}${p ? "" : " has no price"}`);
+          }
+          /* of a pair one the first time, the other the second time */
+          const next = now.find((q) => !q.last && (!q.or || q.id < q.or === !turn)) ?? now.find((q) => !q.last);
+          if (!next) break;
+          done.push(next.id);
+        }
+      }
+    }
+    return out;
+  });
+  check(seen.signs > 100, "only", seen.signs, "signs were looked at");
+  check(!seen.bad.length, seen.bad.length, "of", seen.signs, "prices are behind a tree:", seen.bad.join(", "));
+  await page.evaluate(() => (document.getElementById("skip")?.click(), glade.start("first")));
+  await page.waitForTimeout(400);
+  await look("first map");
+};
 /** Evolution run: whoever stays in a lane sees the coins that lie in it, for long enough to get out of the way. */
 const ownLane = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -3422,6 +3490,8 @@ for (const size of SIZES) {
   }
   if (games.includes("one-week-at-the-court"))
     jobs.push({ run: (b) => visit(b, "across the river", size, false, acrossTheRiver) });
+  if (games.includes("the-winter-clearing"))
+    jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
   if (games.includes("evolution-run")) jobs.push({ run: (b) => visit(b, "own lane", size, false, ownLane) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });

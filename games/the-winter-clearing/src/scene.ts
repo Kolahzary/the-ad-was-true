@@ -199,6 +199,7 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
       g.stroke();
       g.setLineDash([]);
     }
+  const all: [number, () => void][] = [];
   /* what nobody needed is not in the picture at the end */
   if (!m.empty && !(s.over && w.c.tip))
     for (const q of R.signsNow(w)) {
@@ -206,24 +207,26 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
         paid = s.paid[q.id] ?? 0,
         want = R.asks(q),
         or = q.or && w.c.signs.find((o) => o.id === q.or),
-        all = want?.[1] ?? q.price,
+        full = want?.[1] ?? q.price,
         b = Math.min(1, m.born[q.id] === undefined ? 1 : (t - m.born[q.id]) * 3);
-      A.sign(g, (x + 0.5) * U, (y + 0.5) * U, {
+      const look: A.SignLook = {
         icon: iconOf(q),
-        left: all - paid,
+        left: full - paid,
         good: want?.[0] ?? null,
         or: or ? iconOf(or) : undefined,
-        part: paid / all,
-        can: want ? s.hero.load.includes(want[0]) : s.coins >= all - paid,
+        part: paid / full,
+        can: want ? s.hero.load.includes(want[0]) : s.coins >= full - paid,
         time: t,
         on: R.onSign(w, q.id, s.hero.x, s.hero.y),
         call: m.call === q.id,
         pop: Math.max(0.01, b < 1 ? b * (1.6 - 0.6 * b) : 1),
-      });
+      };
+      A.sign(g, (x + 0.5) * U, (y + 0.5) * U, look);
+      /* right after the trees in the row in front of it */
+      all.push([y + 1.81, () => A.price(g, (x + 0.5) * U, (y + 0.5) * U, look)]);
     }
   /* everything that stands, from the back to the front */
-  const all: [number, () => void][] = [],
-    ps = pines(K / U),
+  const ps = pines(K / U),
     tree = (x: number, y: number, shut: boolean, k = 1, turn = 0) => {
       const n = Math.floor(spot(x * 5 + 2, y * 3 + 1) * 4) + (shut ? 4 : 0),
         px = (x + 0.5 + (spot(x, y * 2) - 0.5) * 0.24) * U,
