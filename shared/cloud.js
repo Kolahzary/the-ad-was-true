@@ -2,7 +2,8 @@
 // for every player. So it is there on their other devices, and nothing of it comes to us. Loaded by between.js, and only there.
 // https://core.telegram.org/bots/webapps#cloudstorage: a value has at most 4096 characters, so the code from progress.js is cut into
 // parts. Each time they get new names, and "save" says last which ones count: closing the window halfway breaks nothing.
-import { collect, pack, unpack, weave } from "./progress.js";
+import { begun, collect, pack, unpack, weave } from "./progress.js";
+export { begun };
 
 const HEAD = "save",
   PART = 4000,
@@ -15,8 +16,9 @@ const names = ({ id, n }) => Array.from({ length: n }, (_, i) => `${id}-${i}`),
     return k.every((x) => a[x] === b[x]);
   };
 
-/** send: gives Telegram a message. mayChange: may what is saved here change now, or would a game write over it? */
-export const cloud = (send, store, mayChange, patience = 15000) => {
+/** send: gives Telegram a message. game: only in a game, which reads its save once, when it opens.
+    { mayChange(here, want), afresh() }: may it start again now, and do it. */
+export const cloud = (send, store, game = null, patience = 15000) => {
   const waiting = new Map();
   let count = 0;
   const call = (method, params) =>
@@ -84,17 +86,26 @@ export const cloud = (send, store, mayChange, patience = 15000) => {
   };
 
   let busy = null,
-    next = null;
+    next = null,
+    over = false;
   const run = async () => {
+    /* this page is about to go, and what it knows is old */
+    if (over) return true;
     const there = await read(),
       here = collect(store),
-      want = there ? weave(once(), here, there.saves) : here;
-    let changed = false;
-    if (!same(want, here)) {
-      if (!mayChange()) return false;
+      want = there ? weave(once(), here, there.saves) : here,
+      changed = !same(want, here);
+    if (changed) {
+      if (game && !game.mayChange(here, want)) return false;
       for (const k of Object.keys(here)) if (!(k in want)) store.removeItem(k);
       for (const [k, v] of Object.entries(want)) if (here[k] !== v) store.setItem(k, v);
-      changed = true;
+      /* The game still has the old save in its memory. Until a page has read the new one, the account doesn't change and nothing
+         counts as "both had this": should the old one be saved once more, it can't look like the newer one */
+      if (game) {
+        over = true;
+        game.afresh();
+        return true;
+      }
     }
     if (there ? !same(want, there.saves) : Object.keys(want).length) await write(want, there);
     store.setItem(ONCE, JSON.stringify(want));

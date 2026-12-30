@@ -118,7 +118,8 @@ load or send anything over the web (WebRTC is the one thing Android offers no sw
   `devicePixelRatio` for a canvas, or it gets blurry there.
 - **Back button:** the app calls `goBack()`. It returns `true` if the game used it (paused, or went to its own menu),
   otherwise the app goes to the start page, and from there out.
-- **Saving:** games save in `localStorage`, all under one address, so each needs its own key names.
+- **Saving:** games save in `localStorage`, all under one address, so each needs its own key names. They read and write only through
+  `shared/saved.ts`: a page that was open while something newer arrived must not save over it.
 - **Website without internet:** after one visit the browser has a copy of everything (`site/sw.js`, its list of files is made by
   `tools/offline.mjs` at the end of the build). With internet every page still comes from the website, the copy is only used when that
   does not answer, so nobody can get stuck on an old version. To take it away again, publish a `sw.js` that deletes the cache and

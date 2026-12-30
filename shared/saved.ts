@@ -1,5 +1,8 @@
 // Saving in the browser. A private window may refuse it: then the game goes on without. No page needed, so rules can use it too.
+// Every game saves and reads only through this file: a page whose save is older than what is there now must not write over it.
+const page = typeof between === "undefined" ? null : between;
 export const keep = (key: string, value: string) => {
+  if (page?.old) return;
   try {
     localStorage[key] = value;
   } catch {
@@ -7,6 +10,7 @@ export const keep = (key: string, value: string) => {
   }
 };
 export const kept = (key: string): string | undefined => {
+  page?.reads?.add(key);
   try {
     return localStorage[key];
   } catch {
@@ -14,6 +18,7 @@ export const kept = (key: string): string | undefined => {
   }
 };
 export const forget = (key: string) => {
+  if (page?.old) return;
   try {
     localStorage.removeItem(key);
   } catch {

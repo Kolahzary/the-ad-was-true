@@ -272,7 +272,7 @@ for (const [src, want] of [
 
 /* ---------- played in two places ---------- */
 {
-  const { both, collect, weave } = await import("./progress.js"),
+  const { begun, both, collect, weave } = await import("./progress.js"),
     is = (key, a, b, want) => {
       const got = JSON.parse(both({ [key]: JSON.stringify(a) }, { [key]: JSON.stringify(b) })[key]);
       for (const [k, v] of Object.entries(want))
@@ -298,6 +298,17 @@ for (const [src, want] of [
     ),
   );
   ok(JSON.stringify(both(all, all)) === JSON.stringify(all), "the best of twice the same is different");
+  /* something is won in every save of a game here, and in none of a new player's */
+  for (const k of Object.keys(all))
+    ok(begun(all, [k]) === !["news", "lastGame"].includes(k), k, "counts as", begun(all, [k]) ? "begun" : "empty");
+  for (const v of [
+    '{"done":{},"seen":true,"tries":{"a":4}}',
+    '{"stars":{},"map":0}',
+    '{"lv":1,"tries":2}',
+    "0",
+    "null",
+  ])
+    ok(!begun({ a: v }, ["a", "b"]), v, "counts as begun");
   for (const [k, v] of Object.entries(all)) {
     const save = JSON.parse(v);
     if (!save.done) continue;

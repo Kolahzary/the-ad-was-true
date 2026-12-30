@@ -15,4 +15,8 @@ declare const between: {
   home(): void;
   played(at?: string): void;
   last(): { game: string; at: string } | null;
+  /** What is saved is newer than what this page knows: it saves nothing any more. */
+  old?: boolean;
+  /** The names under which this game keeps its saves. Not there in older versions. */
+  reads?: Set<string>;
 };

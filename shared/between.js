@@ -107,6 +107,13 @@
       const n = news();
       if (n) store({ ...n, note: Math.max(note, n.note || 0) });
     },
+    /** What is saved has changed behind this game's back: it starts again and saves nothing any more, see saved.ts. */
+    afresh: () => {
+      between.old = true;
+      location.reload();
+    },
+    /** The names under which this game keeps its saves, see saved.ts. */
+    reads: new Set(),
     /** The game played last, { game, at }, or null. */
     last: () => {
       try {
@@ -132,7 +139,7 @@
     left = saved();
   });
   addEventListener("pageshow", (e) => {
-    if (e.persisted && window.goBack && saved() !== left) location.reload();
+    if (e.persisted && window.goBack && saved() !== left) between.afresh();
   });
 }
 /* any button with data-all, also on cards that are written later */
@@ -214,7 +221,8 @@ addEventListener("click", (e) => {
         dispatchEvent(new Event("resize"));
       };
     /* what is saved here is also kept in the player's Telegram account, see cloud.js. A game reads its save once, when it opens:
-       later than that, news from another device has to wait until the next page */
+       once somebody plays, news from another device has to wait until the next page. Unless nothing is won here yet and there is
+       something there: to them the game looks as if everything was lost */
     let saving = null,
       touched = false,
       failed = 0;
@@ -224,8 +232,7 @@ addEventListener("click", (e) => {
           ?.sync()
           .then((changed) => {
             failed = 0;
-            if (changed && game) location.reload();
-            else if (changed && start) dispatchEvent(new Event("pageshow"));
+            if (changed && start) dispatchEvent(new Event("pageshow"));
             dispatchEvent(new Event("cloud"));
           })
           /* an old Telegram, no internet, or a save from a newer version: it stays on this device as before */
@@ -320,10 +327,12 @@ addEventListener("click", (e) => {
     else {
       hello();
       if (start) send("web_app_check_home_screen");
-      addEventListener("pointerdown", () => (touched = true), { capture: true, once: true });
+      for (const how of ["pointerdown", "keydown"])
+        addEventListener(how, () => (touched = true), { capture: true, once: true });
       import(new URL("cloud.js", mine).href)
-        .then(({ cloud }) => {
-          saving = cloud(send, localStorage, () => !game || !touched);
+        .then(({ cloud, begun }) => {
+          const mayChange = (here, want) => !touched || (!begun(here, between.reads) && begun(want, between.reads));
+          saving = cloud(send, localStorage, game ? { mayChange, afresh: between.afresh } : null);
           keepUp();
           setInterval(() => {
             if (failed < 5 && saving.behind()) keepUp();

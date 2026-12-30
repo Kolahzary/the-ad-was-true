@@ -13,6 +13,7 @@ import { availableParallelism } from "node:os";
 import { extname, join } from "node:path";
 import { LEVELS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
+import { pack, unpack } from "../shared/progress.js";
 
 const SIZES = (process.env.SIZES ?? "360x640 412x915").split(" ").map((s) => s.split("x").map(Number));
 const ALL = readdirSync(join(ROOT, "games")),
@@ -2012,6 +2013,97 @@ const inTelegram = async (page, check, look) => {
   await look("settings");
 };
 
+/** In Telegram, the account has more than this device and answers late. Whenever somebody taps, and whatever is saved in that moment,
+    they get what is in the account, and it stays there. */
+const lateAccount = async (page, check) => {
+  const cloud = new Map(),
+    game = `${origin}${SITE}pull-the-pin/index.html`,
+    more = '{"done":{"the-door":3,"the-floor":2,"the-dam":3},"seen":true}',
+    less = '{"done":{"the-door":1},"seen":true}',
+    /* what happens while the game waits for the account */
+    ready = () => page.waitForSelector("#skip:visible, [data-all]:visible");
+  let early = false,
+    silent = true;
+  await page.exposeFunction("account", async (method, { keys, key, value }) => {
+    /* while the next try is prepared, nothing may arrive */
+    if (silent) return new Promise(() => {});
+    if (method === "getStorageValues") {
+      /* the first question of every page */
+      if (page.url() === game && keys[0] === "save") await ready().catch(() => {});
+      if (early) {
+        early = false;
+        await page.click("#skip");
+      }
+      return Object.fromEntries(keys.map((k) => [k, cloud.get(k) ?? ""]));
+    }
+    if (method === "getStorageKeys") return [...cloud.keys()];
+    if (method === "deleteStorageValues") keys.forEach((k) => cloud.delete(k));
+    else cloud.set(key, value);
+    return true;
+  });
+  await page.addInitScript(() => {
+    window.TelegramWebviewProxy = {
+      postEvent: (type, data) => {
+        const d = JSON.parse(data);
+        if (type === "web_app_invoke_custom_method")
+          account(d.method, d.params).then((result) =>
+            Telegram.WebView.receiveEvent("custom_method_invoked", { req_id: d.req_id, result }),
+          );
+      },
+    };
+    /* the worst moment for a tap: everything has just arrived, and the page has not started again yet */
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (k, v) {
+      setItem.call(this, k, v);
+      if (k !== "pullpin" || !sessionStorage.tapThen) return;
+      delete sessionStorage.tapThen;
+      Promise.resolve().then(() => {
+        if (document.getElementById("skip").offsetParent) document.getElementById("skip").click();
+        else pin.go(pin.ORDER[0]);
+        sessionStorage.tapped = "1";
+      });
+    };
+  });
+  const has = (text) => Object.keys(JSON.parse(text ?? "{}").done ?? {}).length,
+    inAccount = async () => {
+      const { id, n } = JSON.parse(cloud.get("save"));
+      return has((await unpack(Array.from({ length: n }, (_, i) => cloud.get(`${id}-${i}`)).join(""))).saves.pullpin);
+    },
+    three = () =>
+      page.waitForFunction(() => Object.keys(window.pin?.save.done ?? {}).length === 3, null, { timeout: 9000 });
+  await page.goto(`${origin}${SITE}credits.html#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
+  for (const [what, here, when] of [
+    ["Skip ad before it arrives", null, "early"],
+    ["Skip ad as it arrives", null, "late"],
+    ["a level started as it arrives", less, "late"],
+  ]) {
+    silent = true;
+    cloud.clear();
+    cloud.set("save", '{"id":"a_1","n":1}').set("a_1-0", await pack({ pullpin: more }));
+    await page.goto(`${origin}${SITE}credits.html`);
+    await page.evaluate(
+      ([here, late]) => {
+        localStorage.clear();
+        delete sessionStorage.tapped;
+        if (here) Object.assign(localStorage, { pullpin: here, "cloud-once": JSON.stringify({ pullpin: here }) });
+        if (late) sessionStorage.tapThen = "1";
+      },
+      [here, when === "late"],
+    );
+    early = when === "early";
+    silent = false;
+    await page.goto(game);
+    await three().catch(() => check(false, what, "and the game does not show what is in the account"));
+    check(!early && (when === "early" || (await page.evaluate(() => !!sessionStorage.tapped))), what, "did not happen");
+    await page.goto(home);
+    await page
+      .waitForFunction(() => /the-dam/.test(localStorage["cloud-once"]), null, { timeout: 9000 })
+      .catch(() => {});
+    check(has(await page.evaluate(() => localStorage.pullpin)) === 3, what, "and this device has lost it");
+    check((await inAccount()) === 3, what, "and the account has lost it");
+  }
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -2027,6 +2119,8 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
   if (games.includes("pull-the-pin"))
     jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
+  if (games.includes("pull-the-pin") && size === SIZES[0])
+    jobs.push({ run: (b) => visit(b, "late account", size, false, lateAccount) });
   if (games.includes("gears-at-the-gate"))
     jobs.push(
       { run: (b) => visit(b, "in the fight", size, false, inTheFight) },

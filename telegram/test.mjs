@@ -7,7 +7,7 @@ import { parts, status } from "./connect.ts";
 import { setup } from "./setup.mjs";
 import worker, { rows, secretOf } from "./worker.ts";
 import { cloud } from "../shared/cloud.js";
-import { pack } from "../shared/progress.js";
+import { collect, pack } from "../shared/progress.js";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 let bad = 0;
@@ -744,7 +744,8 @@ for (const [what, o] of [
     };
     return t;
   };
-  const phone = (t, saves = {}, free = () => true) => {
+  /** game: in a game, see cloud.js. Otherwise the start page */
+  const phone = (t, saves = {}, game = null) => {
     const store = Object.defineProperties(
         { ...saves },
         {
@@ -759,7 +760,7 @@ for (const [what, o] of [
           if (a !== "nothing") setTimeout(() => c.heard({ req_id, ...a }));
         },
         store,
-        free,
+        game,
         50,
       );
     return {
@@ -772,6 +773,14 @@ for (const [what, o] of [
         ),
     };
   };
+  const all = collect(
+    Object.fromEntries(
+      Object.entries(JSON.parse(read("../shared/saves.json")).saves).map(([k, v]) => [
+        k,
+        typeof v === "string" ? v : JSON.stringify(v),
+      ]),
+    ),
+  );
   const dog = (done) => JSON.stringify({ done, seen: true }),
     stars = (p) => JSON.stringify(JSON.parse(p.store.savedog ?? "{}").done);
   {
@@ -835,12 +844,52 @@ for (const [what, o] of [
   {
     const t = account();
     await phone(t, { savedog: dog({ x: 3 }) }).sync();
-    let free = false;
-    const p = phone(t, { savedog: dog({ y: 1 }) }, () => free),
+    let free = false,
+      again = 0;
+    const p = phone(t, { savedog: dog({ y: 1 }) }, { mayChange: () => free, afresh: () => again++ }),
       wrote = t.wrote;
     check((await p.sync()) === false && stars(p) === '{"y":1}' && t.wrote === wrote, "changes a running game");
     free = true;
-    check((await p.sync()) === true && stars(p) === '{"x":3,"y":1}', "and later", stars(p));
+    check((await p.sync()) === true && stars(p) === '{"x":3,"y":1}' && again === 1, "and later", stars(p), again);
+  }
+  /* The game starts again to read what has arrived, but its old save is written once more just before, by a tap in the last moment.
+     old: what the game knew. mine: what it writes. last: what this device and the account had in common */
+  for (const [what, old, mine, last] of [
+    ["a new device, Skip ad", undefined, dog({}), {}],
+    ["an older save", dog({ x: 1 }), dog({ x: 1 }), { savedog: dog({ x: 1 }) }],
+    ["an older save, a level won", dog({ x: 1 }), dog({ x: 1, z: 2 }), { savedog: dog({ x: 1 }) }],
+  ]) {
+    const t = account();
+    await phone(t, { savedog: dog({ x: 3, y: 2 }) }).sync();
+    const p = phone(
+        t,
+        { ...(old && { savedog: old }), "cloud-once": JSON.stringify(last) },
+        { mayChange: () => true, afresh: () => (p.store.savedog = mine) },
+      ),
+      wrote = t.wrote;
+    await p.sync();
+    await p.sync();
+    check(t.wrote === wrote, what, "changes the account from a page that knows only the old save");
+    /* the next page, and another device */
+    await phone(t, p.store).sync();
+    const b = phone(t);
+    await b.sync();
+    const has = JSON.parse(stars(b));
+    check(has.x === 3 && has.y === 2 && (!mine.includes("z") || has.z === 2), what, "and the account has", stars(b));
+  }
+  /* starting again must come to an end */
+  {
+    const t = account();
+    await phone(t, all).sync();
+    let store = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.replace(/:\d/, ":1")])),
+      times = 0;
+    for (let go = true; go && times < 9;) {
+      go = false;
+      const p = phone(t, store, { mayChange: () => true, afresh: () => ((go = true), times++) });
+      await p.sync();
+      store = p.store;
+    }
+    check(times === 1, "a game starts again", times, "times");
   }
   /* whatever Telegram does, nothing here is lost */
   for (const [what, say] of [

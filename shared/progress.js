@@ -243,6 +243,18 @@ export const weave = (once, mine, other) => {
   return out;
 };
 
+/** Is something won or reached in one of these saves? Having seen the ad or tried a level is not enough. */
+export const begun = (saves, keys) =>
+  [...keys].some((k) => {
+    const s = JSON.parse(saves[k] ?? "null");
+    return (
+      s > 0 ||
+      s?.lv > 1 ||
+      s?.wave > 0 ||
+      [s?.done, s?.stars, s?.runs].some((a) => plain(a) && Object.keys(a).length > 0)
+    );
+  });
+
 /** In a few words. */
 export const describe = (saves) => {
   const read = (k) => JSON.parse(saves[k] ?? "null"),
