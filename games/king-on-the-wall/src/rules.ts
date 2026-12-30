@@ -19,7 +19,8 @@ export const random = (seed: number) => () => {
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v),
   dist = (x: number, y: number) => Math.sqrt(x * x + y * y);
 
-export type Kind = "turnip" | "radish" | "cabbage" | "onion" | "shallot" | "chilli" | "potato" | "carrot" | "boss";
+export type Kind =
+  "turnip" | "radish" | "cabbage" | "onion" | "shallot" | "chilli" | "potato" | "carrot" | "boss" | "bean";
 /** r: half its width. push: how hard it pushes a stone. armour: taken off every hit. every: seconds between hits. */
 export interface Info {
   hp: number;
@@ -40,6 +41,7 @@ export const KIND: Record<Kind, Info> = {
   chilli: { hp: 18, speed: 1.5, dmg: 12, every: 1, pay: 5, r: 0.26, push: 0.7, armour: 0 },
   potato: { hp: 170, speed: 0.5, dmg: 11, every: 1.4, pay: 18, r: 0.62, push: 3.5, armour: 1 },
   carrot: { hp: 55, speed: 2.1, dmg: 0, every: 1, pay: 35, r: 0.3, push: 0, armour: 0 },
+  bean: { hp: 15, speed: 1.15, dmg: 3, every: 0.9, pay: 3, r: 0.24, push: 0, armour: 0 },
   boss: { hp: 900, speed: 0.34, dmg: 22, every: 1.6, pay: 100, r: 1.05, push: 7, armour: 1 },
 };
 export const LETTER: Record<string, Kind | "stone"> = {
@@ -51,6 +53,7 @@ export const LETTER: Record<string, Kind | "stone"> = {
   p: "potato",
   g: "carrot",
   B: "boss",
+  b: "bean",
   s: "stone",
 };
 
@@ -100,6 +103,17 @@ export interface Foe {
   busy: "" | "fight" | "push";
   back: number;
   call: number;
+  /** on the way to the next lane: where across it wants to be */ to: number | null;
+  /** a bean in the air: how much of the jump is left, 1 to 0 */ air: number;
+}
+/** A signpost beside a lane. Whoever can read goes at y where it points: to `to` when it is on, to `off` when it is not. That may be
+ *  the same lane, then they walk straight on. */
+export interface Sign {
+  from: number;
+  to: number;
+  off: number;
+  y: number;
+  on: boolean;
 }
 export interface Stone {
   id: number;
@@ -160,11 +174,14 @@ export type Event =
   | { e: "boom"; x: number; y: number }
   | { e: "gone"; x: number; y: number }
   | { e: "call"; x: number; y: number }
+  | { e: "turn"; n: number; on: boolean }
+  | { e: "jump"; x: number; y: number }
   | { e: "over"; won: boolean };
 
 export class Siege {
   tick = 0;
   purse: number;
+  /** how much of their usual strength the vegetables have, after some defeats */ readonly tired: number;
   wall = 100;
   foes: Foe[] = [];
   stones: Stone[] = [];
@@ -176,6 +193,11 @@ export class Siege {
   bow = 0;
   spoon = 0;
   mends = 0;
+  signs: Sign[] = [];
+  turns = 0;
+  /** what the wall suffered from: who, and in which lane. And how many forks a chilli has hit */
+  harm: { by: Kind | "stone"; lane: number; dmg: number }[] = [];
+  blown = 0;
   outcome: { won: boolean; stars: number } | null = null;
   /** where the king aims: a place in a lane, or one vegetable or stone he keeps following */
   aim = { lane: 1, y: 6, foe: 0, stone: 0 };
@@ -187,6 +209,7 @@ export class Siege {
   readonly waves: { at: number; lane: number; kind: Kind | "stone"; n: number }[][];
   kills = 0;
   earned = 0;
+  /** left and right have swapped sides */ readonly flipped: boolean;
   private rnd: () => number;
   private ids = 1;
   private bowWait: number[][] = [[], [], []];
@@ -198,8 +221,10 @@ export class Siege {
     tries = 0,
   ) {
     this.rnd = random(seed * 7919 + 13);
-    this.purse = level.purse + Math.min(6, tries) * 15;
-    const flip = !level.fixed && this.rnd() < 0.5;
+    /* every defeat helps a little: coins, or where nobody is for hire, weaker vegetables */
+    this.purse = level.purse + (level.shut?.length === 3 ? 0 : Math.min(6, tries) * 15);
+    this.tired = level.shut?.length === 3 ? 1 - Math.min(6, tries) * 0.05 : 1;
+    const flip = (this.flipped = !level.fixed && this.rnd() < 0.5);
     this.waves = level.waves.map((w) =>
       w.split(" ").map((g) => {
         const m = /^([012])([a-zB])(\d*)(?:@([\d.]+))?$/.exec(g);
@@ -207,8 +232,16 @@ export class Siege {
         return { lane: flip ? 2 - +m[1] : +m[1], kind: LETTER[m[2]], n: +(m[3] || 1), at: +(m[4] ?? 0) };
       }),
     );
+    const side = (l: number) => (flip ? 2 - l : l);
+    this.signs = (level.signs ?? []).map(([from, to, y, off = from]) => ({
+      from: side(from),
+      to: side(to),
+      off: side(off),
+      y,
+      on: false,
+    }));
     this.rest = level.first ?? 5;
-    for (const p of level.gift ?? []) this.give(p);
+    for (const p of level.gift ?? []) this.give(flip && /\d/.test(p) ? ((p[0] + (2 - +p[1])) as Pad) : p);
   }
   get t() {
     return this.tick * DT;
@@ -231,13 +264,32 @@ export class Siege {
           this.aim.foe = f.id;
         }
       }
+    for (const f of this.foes)
+      if (f.to !== null) {
+        const d = dist(f.x - x, f.y - y) - KIND[f.kind].r * 0.7;
+        if (d < best) {
+          best = d;
+          this.aim.lane = f.lane;
+          this.aim.foe = f.id;
+        }
+      }
     for (const s of this.stones)
       if (s.lane === lane && Math.abs(s.y - y) < 0.55 && Math.abs(s.y - y) < best) {
         this.aim.foe = 0;
         this.aim.stone = s.id;
       }
   }
+  /** Turns a signpost. */
+  turn(n: number) {
+    const s = this.signs[n];
+    if (!s || this.outcome) return false;
+    s.on = !s.on;
+    this.turns++;
+    this.events.push({ e: "turn", n, on: s.on });
+    return true;
+  }
   has(p: Pad) {
+    if (/\d/.test(p) && this.level.shut?.includes(this.flipped ? 2 - +p[1] : +p[1])) return false;
     return p[0] === "a" || this.level.has.includes(p[0]);
   }
   /** How far something is built up. */
@@ -319,6 +371,9 @@ export class Siege {
   }
 
   /* ---------- hits ---------- */
+  private worth(n: number) {
+    return Math.round(n * (this.level.pay ?? 1));
+  }
   private pay(n: number) {
     this.purse += n;
     this.earned += n;
@@ -332,7 +387,7 @@ export class Siege {
   private die(f: Foe, paid: boolean) {
     f.hp = 0;
     const k = KIND[f.kind],
-      pay = paid ? k.pay : 0;
+      pay = paid ? (f.kind === "carrot" ? k.pay : this.worth(k.pay)) : 0;
     this.kills++;
     if (pay) this.pay(pay);
     this.events.push({ e: "die", kind: f.kind, x: f.x, y: f.y, pay, hp: paid });
@@ -347,16 +402,19 @@ export class Siege {
     s.hp -= dmg;
     s.hit = 0.12;
     if (s.hp <= 0) {
-      this.pay(15);
-      this.events.push({ e: "smash", x: LANES[s.lane], y: s.y, pay: 15 });
+      this.pay(this.worth(15));
+      this.events.push({ e: "smash", x: LANES[s.lane], y: s.y, pay: this.worth(15) });
     }
   }
-  private hurtWall(d: number, x: number) {
+  private hurtWall(d: number, x: number, by: Kind | "stone", lane: number) {
+    const h = this.harm.find((q) => q.by === by && q.lane === lane);
+    if (h) h.dmg += d;
+    else this.harm.push({ by, lane, dmg: d });
     this.wall = Math.max(0, this.wall - d);
     this.events.push({ e: "wall", dmg: d, x });
   }
   private foe(kind: Kind, lane: number, x: number, y: number) {
-    const hp = KIND[kind].hp * (kind === "boss" ? (this.level.boss ?? 1) : this.level.tough);
+    const hp = KIND[kind].hp * (kind === "boss" ? (this.level.boss ?? 1) : this.level.tough) * this.tired;
     this.foes.push({
       id: this.ids++,
       kind,
@@ -371,6 +429,8 @@ export class Siege {
       busy: "",
       back: 0,
       call: 5,
+      to: null,
+      air: 0,
     });
   }
 
@@ -479,7 +539,7 @@ export class Siege {
       let down = 0,
         up = 0;
       for (const f of this.foes) {
-        if (f.lane !== s.lane || f.y < s.y || f.kind === "carrot") {
+        if (f.lane !== s.lane || f.y < s.y || f.kind === "carrot" || f.kind === "bean" || f.to !== null) {
           continue;
         }
         const far = f.y - s.y - 0.55 - KIND[f.kind].r;
@@ -490,7 +550,9 @@ export class Siege {
       const up2 = above[s.lane];
       if (up2 && up2.y - s.y < 1.15) down += up2.push;
       above[s.lane] = s;
-      const front = this.foes.some((f) => f.lane === s.lane && f.y < s.y && f.y < HOME + 1.4);
+      const front = this.foes.some(
+        (f) => f.lane === s.lane && f.y < s.y && f.y < HOME + 1.4 && f.kind !== "bean" && f.to === null,
+      );
       for (const f of this.forks)
         if (f.lane === s.lane && f.y < s.y && s.y - f.y < 1.15 && !front) {
           up += 1.3 + 0.35 * this.guards[s.lane];
@@ -512,11 +574,11 @@ export class Siege {
       }
       if (s.y >= TOP && s.v < 0) {
         s.hp = 0;
-        this.pay(30);
-        this.events.push({ e: "pushed", x: LANES[s.lane], y: s.y, pay: 30 });
+        this.pay(this.worth(30));
+        this.events.push({ e: "pushed", x: LANES[s.lane], y: s.y, pay: this.worth(30) });
       } else if (s.y <= 1) {
         s.hp = 0;
-        this.hurtWall(CRASH, LANES[s.lane]);
+        this.hurtWall(CRASH, LANES[s.lane], "stone", s.lane);
         this.events.push({ e: "crash", x: LANES[s.lane], y: 0.6 });
         for (const f of this.forks) if (f.lane === s.lane) f.hp -= 30;
       }
@@ -531,6 +593,8 @@ export class Siege {
       f.hit -= DT;
       f.wait -= DT;
       if (f.busy === "fight") f.busy = "";
+      if (this.signs.length && this.cross(f)) continue;
+      if (f.kind === "bean" && this.hop(f)) continue;
       if (f.kind === "carrot") {
         if (f.back === 0) {
           f.y -= k.speed * DT;
@@ -579,9 +643,10 @@ export class Siege {
         if (f.call <= 0 && f.y < FAR - 2) {
           f.call = 9;
           this.events.push({ e: "call", x: f.x, y: f.y });
-          for (const l of this.level.lanes)
+          for (const l of this.level.lanes.map((n) => (this.flipped ? 2 - n : n)).sort())
             if (l !== f.lane)
-              for (let c = 0; c < 3; c++) this.foe("radish", l, LANES[l] + COLS[c], FAR + (c % 2) * 0.4);
+              for (let c = 0; c < 3; c++)
+                this.foe(this.level.calls ?? "radish", l, LANES[l] + COLS[c], FAR + (c % 2) * 0.4);
         }
       }
     }
@@ -599,14 +664,59 @@ export class Siege {
       if (!s) g.busy = "";
     }
   }
+  /** Past a sign they go where it points. */
+  private cross(f: Foe) {
+    if (f.to === null) {
+      if (f.kind === "boss" && !this.level.reads) return false;
+      const s = f.back
+          ? undefined
+          : this.signs.find((q) => q.from === f.lane && f.y > q.y && f.y - KIND[f.kind].speed * DT <= q.y),
+        to = s ? (s.on ? s.to : s.off) : f.lane;
+      if (to === f.lane) return false;
+      f.to = LANES[to] + (f.x - LANES[f.lane]);
+      f.lane = to;
+      f.busy = "";
+      if (this.aim.foe === f.id) this.aim.lane = to;
+    }
+    /* they hurry across, so going round is hardly longer */
+    const v = (0.8 + KIND[f.kind].speed) * DT,
+      d = f.to - f.x;
+    f.x += clamp(d, -v, v);
+    f.y -= KIND[f.kind].speed * 0.5 * DT;
+    for (const s of this.stones)
+      if (s.lane === f.lane && f.py >= s.y) f.y = Math.max(f.y, Math.min(f.py, s.y + 0.55 + KIND[f.kind].r));
+    if (Math.abs(d) <= v) {
+      f.x = f.to;
+      f.to = null;
+    }
+    return true;
+  }
+  /** A bean jumps over the first fork or stone in its way, and lands behind it. Whoever pushes the stone is jumped over first. */
+  private hop(f: Foe) {
+    if (f.air <= 0) {
+      const near = (y: number, d: number) => f.y > y && f.y - y < d,
+        queue = this.foes.some((o) => o.lane === f.lane && o.busy === "push" && near(o.y, 0.9));
+      if (
+        !this.stones.some((s) => s.lane === f.lane && near(s.y, queue ? 2.9 : 1)) &&
+        !this.forks.some((g) => g.lane === f.lane && near(g.y, 0.75))
+      )
+        return false;
+      f.air = 1;
+      this.events.push({ e: "jump", x: f.x, y: f.y });
+    }
+    f.busy = "";
+    f.air = Math.max(0, f.air - DT / 0.75);
+    f.y = Math.max(0.25 + KIND.bean.r, f.y - 2.5 * DT);
+    return true;
+  }
   private fighting() {
     for (const f of this.foes) {
-      if (f.hp <= 0 || f.kind === "carrot") continue;
+      if (f.hp <= 0 || f.kind === "carrot" || f.air > 0 || f.to !== null) continue;
       const k = KIND[f.kind];
       let g: Fork | null = null,
         best = 9;
       for (const o of this.forks)
-        if (o.lane === f.lane && o.hp > 0) {
+        if (o.lane === f.lane && o.hp > 0 && f.kind !== "bean") {
           const dy = f.y - o.y,
             d = Math.abs(o.x - f.x);
           if (dy > -0.3 && dy < 0.45 + k.r && d < best) {
@@ -622,9 +732,10 @@ export class Siege {
         for (const o of this.forks)
           if (o.lane === f.lane && Math.abs(o.y - f.y) < 1.6) {
             o.hp -= 45;
+            this.blown++;
             o.hit = 0.15;
           }
-        if (!g || wall) this.hurtWall(k.dmg, f.x);
+        if (!g || wall) this.hurtWall(k.dmg, f.x, f.kind, f.lane);
         this.die(f, false);
         continue;
       }
@@ -633,14 +744,14 @@ export class Siege {
       if (g) {
         g.hp -= k.dmg;
         g.hit = 0.12;
-      } else this.hurtWall(k.dmg, f.x);
+      } else this.hurtWall(k.dmg, f.x, f.kind, f.lane);
     }
     for (const g of this.forks) {
       if (g.hp <= 0) continue;
       let t: Foe | null = null,
         best = 1.5;
       for (const f of this.foes)
-        if (f.lane === g.lane && f.hp > 0 && f.kind !== "carrot") {
+        if (f.lane === g.lane && f.hp > 0 && f.kind !== "carrot" && f.kind !== "bean") {
           const d = dist(f.x - g.x, f.y - g.y) - KIND[f.kind].r;
           if (d < best) {
             best = d;

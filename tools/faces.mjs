@@ -26,7 +26,7 @@ export const LEVELS = {
   "hold-the-path": { save: "holdpath", from: "maps.ts", list: (m) => m.MAPS, but: ["hint", "theme", "par"] },
   "in-the-tall-grass": { save: "grass", from: "nights.ts", list: (m) => m.nights },
   "keep-them-warm": { save: "warm", from: "levels.ts", but: ["tip", "fresh", "stars"] },
-  "king-on-the-wall": { save: "kingwall", from: "levels.ts", but: ["tip"] },
+  "king-on-the-wall": { save: "kingwall", from: "levels.ts", but: ["tip", "habit"] },
   "number-tower": { save: "numtower", dirs: [`${THEIRS}/tower-levels`], but: ["hint", "solution", "stars"] },
   "picnic-panic": { save: "picnicTables", from: "tables.js", list: (m) => m.TABLES, but: ["say", "airSigns"] },
   "pull-the-pin": { save: "pullpin", dirs: [`${THEIRS}/levels`, "levels"], but: ["hint", "solution", "stars"] },

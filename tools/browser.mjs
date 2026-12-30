@@ -848,6 +848,32 @@ const tooLong = async (page, check, look) => {
   await look("too long");
 };
 
+/** King on the wall: a tap on a signpost turns it, a shot at somebody who walks past it doesn't. */
+const signpost = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}king-on-the-wall/index.html`);
+  await page.waitForFunction(() => window.wall?.levels);
+  /* somebody walks in the lane beside the sign, a little above it, and the rest of the game waits */
+  const { sign, foe } = await page.evaluate(() => {
+    wall.play(wall.levels.findIndex((l) => l.id === "way"));
+    const { g, W } = wall,
+      s = g.signs[0],
+      near = () => g.foes.find((f) => f.lane === s.from && f.y < s.y + 1.2 && f.y > s.y + 0.3);
+    while (!near() && g.t < 60) g.step();
+    const f = near();
+    g.foes = [f];
+    f.x = W.signSpot(s)[0] + (f.x < W.signSpot(s)[0] ? -0.75 : 0.75);
+    g.step = () => {};
+    return { sign: W.screen(...W.signSpot(s), 1.1), foe: W.screen(f.x, f.y, 0.4) };
+  });
+  const turns = () => page.evaluate(() => wall.g.turns),
+    apart = Math.hypot(sign[0] - foe[0], sign[1] - foe[1]);
+  check(apart > 17 && Math.abs(sign[0] - foe[0]) < 31 && Math.abs(sign[1] - foe[1]) < 36, "not beside the sign", apart);
+  await page.mouse.click(...foe);
+  check((await turns()) === 0, "a shot turned the sign");
+  await page.mouse.click(sign[0] + 9, sign[1] - 9);
+  check((await turns()) === 1, "a tap on the sign turned it", await turns(), "times");
+  await look("signpost");
+};
 /** From nobody to boss: who learns before they work has no shoes for the dance, and the card says so. One step back is free. */
 const noShoes = async (page, check, look) => {
   await page.goto(`${origin}${SITE}from-nobody-to-boss/index.html`);
@@ -1055,6 +1081,7 @@ for (const size of SIZES) {
   if (games.includes("gears-at-the-gate")) jobs.push({ run: (b) => visit(b, "in the fight", size, false, inTheFight) });
   if (games.includes("bucket-brigade")) jobs.push({ run: (b) => visit(b, "too long", size, false, tooLong) });
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "no shoes", size, false, noShoes) });
+  if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });

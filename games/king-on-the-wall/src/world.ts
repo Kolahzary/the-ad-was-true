@@ -1,6 +1,6 @@
 // The garden, the wall and everyone on it, in 3D. It only reads the game, it never changes it.
 import { clamp, still, TAU } from "../../../shared/kit";
-import { FAR, KIND, LANES, PADS, type Kind, type Pad, type Siege } from "./rules";
+import { FAR, KIND, LANES, PADS, type Foe, type Kind, type Pad, type Siege, type Sign } from "./rules";
 import * as A from "./art";
 const T: any = (window as any).THREE,
   lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -57,6 +57,45 @@ export const THEMES: Theme[] = [
     sun: "#cfd8ff",
     light: 0.8,
   },
+  {
+    sky: "#ffd3e6",
+    grass: "#a8d878",
+    grass2: "#94c966",
+    path: "#e8c79a",
+    path2: "#d3ab7a",
+    yard: "#e2d2c4",
+    yard2: "#cdb9a8",
+    tree: "#f08ab4",
+    tree2: "#ffb3d0",
+    sun: "#fff2e0",
+    light: 1,
+  },
+  {
+    sky: "#bfe9e4",
+    grass: "#5fb98a",
+    grass2: "#52a87b",
+    path: "#e9d9a6",
+    path2: "#d2bd84",
+    yard: "#cfd6cf",
+    yard2: "#b5c0b8",
+    tree: "#2f8f86",
+    tree2: "#48aa98",
+    sun: "#fffbe0",
+    light: 1,
+  },
+  {
+    sky: "#c86a5e",
+    grass: "#8a8a4e",
+    grass2: "#7b7a44",
+    path: "#c08a6a",
+    path2: "#a87256",
+    yard: "#c9ac9c",
+    yard2: "#b09182",
+    tree: "#8c3f4a",
+    tree2: "#b0564f",
+    sun: "#ffc999",
+    light: 0.92,
+  },
 ];
 /** Where the squares lie, in field coordinates, and how big they are. */
 export const PADW = 2.3,
@@ -85,6 +124,7 @@ let ren: any,
   spoon: any,
   mark: any,
   stage: any;
+let posts: { g: any; board: any; at: number }[] = [];
 const inst: Record<string, any> = {},
   pads = {} as Record<Pad, any>;
 export const view = { w: 1, h: 1, ratio: 1, t: 0, shake: 0, wave: 0 };
@@ -252,6 +292,32 @@ export const ground = (px: number, py: number) => {
   const k = -cam.position.y / v3.y;
   return { x: cam.position.x + v3.x * k, y: -(cam.position.z + v3.z * k) };
 };
+/** Where a signpost stands: in the hedge, on the side it points to. */
+const signX = (s: Sign) => (LANES[s.from] + LANES[s.to]) / 2;
+/** Which signpost is under a finger, in pixels, because it stands up from the ground. */
+export const signAt = (signs: Sign[], px: number, py: number, foes: Foe[]) => {
+  let n = -1,
+    best = 1,
+    far = 0;
+  signs.forEach((s, i) => {
+    const [x, y] = screen(signX(s), s.y, 1.1),
+      d = Math.max(Math.abs(px - x) / 31, Math.abs(py - y) / 36);
+    if (d < best) {
+      best = d;
+      n = i;
+      far = Math.hypot(px - x, py - y);
+    }
+  });
+  /* right on the board it is always the sign. Beside it, a shot at somebody who walks past must not turn it */
+  if (n < 0 || far < 17) return n;
+  return foes.some((f) => {
+    const [x, y] = screen(f.x, f.y, 0.4);
+    return Math.hypot(px - x, py - y) < far;
+  })
+    ? -1
+    : n;
+};
+export const signSpot = (s: Sign): [number, number] => [signX(s), s.y];
 export const padAt = (x: number, y: number): Pad | null => {
   if (y > -1.1) return null;
   let b: Pad | null = null,
@@ -266,8 +332,13 @@ export const padAt = (x: number, y: number): Pad | null => {
   return b;
 };
 
+/** Which way the board of a signpost is turned: across to the next lane, or down the own one. */
+const points = (s: Sign) => {
+  const d = (s.on ? s.to : s.off) - s.from;
+  return d > 0 ? 0 : d < 0 ? Math.PI : s.to > s.from ? -Math.PI / 2 : (3 * Math.PI) / 2;
+};
 /* ---------- the garden ---------- */
-export const load = (theme: number) => {
+export const load = (theme: number, signs: Sign[] = []) => {
   const th = THEMES[theme];
   if (group) {
     scene.remove(group);
@@ -337,6 +408,25 @@ export const load = (theme: number) => {
     }
     g.globalAlpha = 1;
   }
+  /* the way across at a signpost */
+  for (const s of signs)
+    for (const to of [s.to, s.off]) {
+      if (to === s.from) continue;
+      const a = LANES[s.from],
+        b = LANES[to];
+      for (const [w, colour] of [
+        [0.86, th.path2],
+        [0.72, th.path],
+      ] as const) {
+        g.strokeStyle = colour;
+        g.lineCap = "butt";
+        g.lineWidth = w * 2 * S;
+        g.beginPath();
+        g.moveTo(px(a), py(s.y));
+        g.lineTo(px(b), py(s.y - 0.8));
+        g.stroke();
+      }
+    }
   /* the yard behind the wall, in cobbles */
   g.fillStyle = th.yard2;
   g.fillRect(0, py(0), c.width, 13 * S);
@@ -387,18 +477,36 @@ export const load = (theme: number) => {
       y = r() * 27 + 0.8;
     trees.push([side * (5.9 + r() * 11), y, 0.85 + r() * 0.7, r() * TAU]);
   }
+  const gap = (x: number, y: number, d: number) =>
+    signs.some((s) =>
+      [s.to, s.off].some((to) => Math.abs((LANES[s.from] + LANES[to]) / 2 - x) < 0.5 && Math.abs(s.y - 0.4 - y) < d),
+    );
   for (const x of [-1.6, 1.6])
-    for (let y = 2.4; y < 24; y += 3.1)
-      bushes.push([x + (r() - 0.5) * 0.08, y + r() * 0.5, 0.5 + r() * 0.12, r() * 0.8 - 0.4]);
+    for (let y = 2.4; y < 24; y += 3.1) {
+      const b = [x + (r() - 0.5) * 0.08, y + r() * 0.5, 0.5 + r() * 0.12, r() * 0.8 - 0.4];
+      if (!gap(x, b[1], 1.2)) bushes.push(b);
+    }
   for (let i = 0; i < 26; i++)
     bushes.push([(i % 2 ? 1 : -1) * (5.1 + r() * 0.4), 0.8 + i * 0.9, 0.7 + r() * 0.4, r() * TAU]);
   many(A.tree(th.tree, th.tree2), trees);
   many(A.bush(th.tree, th.tree2), bushes, 0.025);
   many(
     A.fence(),
-    [-1.6, 1.6].flatMap((x) => [3.95, 7.05, 10.15, 13.25, 16.35].map((y) => [x, y, 0.75, 0])),
+    [-1.6, 1.6].flatMap((x) =>
+      [3.95, 7.05, 10.15, 13.25, 16.35].filter((y) => !gap(x, y, 1.35)).map((y) => [x, y, 0.75, 0]),
+    ),
     0.02,
   );
+  posts = signs.map((s) => {
+    const g = solid(A.POST),
+      board = solid(A.BOARD, 0.03);
+    board.position.y = 1.36;
+    g.add(board);
+    g.position.set(signX(s), 0, -s.y);
+    g.scale.setScalar(1.15);
+    group.add(g);
+    return { g, board, at: points(s) };
+  });
   group.add(solid(A.wall(-34, 34)));
   for (const x of [-4.95, 4.95]) {
     const p = solid(A.post(x < 0 ? A.PLUM : "#e33b52"));
@@ -602,6 +710,7 @@ const JUICE: Record<Kind, string[]> = {
   potato: ["#c68b4c", "#f3dba5"],
   carrot: ["#ffc21c", "#fff3b0"],
   boss: ["#ff8a1c", "#ffd23a", "#fff3a0"],
+  bean: ["#8ee04a", "#5fb52f"],
 };
 export const juice = (k: Kind) => JUICE[k];
 
@@ -624,10 +733,13 @@ export const draw = (g: Siege, dt: number, alpha: number, on: { mark: boolean; p
             ? 6
             : f.kind === "boss"
               ? 4.5
-              : 11,
+              : f.kind === "bean"
+                ? 14
+                : 11,
       p = t * fast + f.id * 1.7,
       go = f.busy !== "fight" && !(f.back > 0.01),
       hop = lost || go ? Math.abs(Math.sin(p)) * (f.kind === "boss" ? 0.12 : 0.13) * (lost ? 2 : 1) : 0,
+      leap = f.air > 0 ? Math.sin((1 - f.air) * Math.PI) * 1.35 : 0,
       hitting = f.busy === "fight" ? Math.max(0, (f.wait / k.every - 0.65) * 2.8) : 0;
     /* they lean back a little, so that you see their faces from above */ const tilt = (shot.P - 0.55) * 0.75,
       lean = f.busy === "push" ? 0.2 : hitting * 0.6 - tilt,
@@ -636,7 +748,7 @@ export const draw = (g: Siege, dt: number, alpha: number, on: { mark: boolean; p
     put(
       inst[f.kind],
       x,
-      hop + Math.max(0, -lean) * k.r * 0.6,
+      leap + hop + Math.max(0, -lean) * k.r * 0.6,
       y - hitting * 0.12,
       f.back < 0 ? tilt : lean,
       f.back < 0 ? Math.PI : Math.sin(p) * 0.1,
@@ -684,6 +796,38 @@ export const draw = (g: Siege, dt: number, alpha: number, on: { mark: boolean; p
       }
     }
   }
+  g.signs.forEach((s, n) => {
+    const p = posts[n];
+    if (!p) return;
+    p.at += (points(s) - p.at) * Math.min(1, dt * 14);
+    p.board.rotation.y = p.at;
+    p.board.position.y = 1.36 + (on.mark ? Math.sin(t * 4 + n) * 0.04 : 0);
+    sh(signX(s), s.y, 0.45);
+    if (!on.mark) return;
+    /* small arrows on the ground: this is where they go now */
+    const to = s.on ? s.to : s.off,
+      a = LANES[s.from],
+      b = LANES[to];
+    for (let i = 0; i < 3; i++) {
+      const o = (t * 0.45 + i / 3) % 1,
+        big = 0.62 * Math.sin(o * Math.PI);
+      if (to === s.from) put(inst.chev, a, 0.07, s.y + 0.9 - o * 2.6, 0, 0, 0, big, 1, big, col.set("#fff4d0"));
+      else
+        put(
+          inst.chev,
+          lerp(a, b, 0.12 + o * 0.76),
+          0.07,
+          s.y - 0.1 - o * 0.6,
+          0,
+          b > a ? Math.PI / 2 : -Math.PI / 2,
+          0,
+          big,
+          1,
+          big,
+          col.set("#ffe14a"),
+        );
+    }
+  });
   for (const f of g.forks) {
     const y = lerp(f.py, f.y, alpha),
       move = Math.abs(f.y - f.py) > 0.002,

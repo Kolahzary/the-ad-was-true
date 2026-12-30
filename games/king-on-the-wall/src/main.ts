@@ -188,9 +188,17 @@ const happen = (e: Event) => {
     tune(big ? [43, 42, 41, 36] : [55, 55, 62], big ? 0.2 : 0.1, "sawtooth", 0.09);
   } else if (e.e === "gone") {
     if (mode === "play") say("The gold carrot got away", 1.8);
+  } else if (e.e === "turn") {
+    const s = g.signs[e.n],
+      [x, y] = W.signSpot(s);
+    W.spray(x, y, 1.4, 8, ["#fff6e4", "#ffc42e"], 2.5, 0.07);
+    tune(e.on ? [64, 71] : [71, 64], 0.06, "square", 0.08);
+    tone(240, 0.09, "sawtooth", 0.08, 130);
+  } else if (e.e === "jump") {
+    if (once("jump", 80)) tone(330, 0.13, "sine", 0.12, 760);
   } else if (e.e === "call") {
     tone(180, 0.35, "sawtooth", 0.13, 95);
-    pop("Radishes!", e.x, e.y, 2.6);
+    pop(g.level.calls === "bean" ? "Beans!" : "Radishes!", e.x, e.y, 2.6);
   } else if (e.e === "forkdie") {
     W.spray(e.x, e.y, 0.5, 10, ["#fff", "#7b3fc4"], 3.5);
     if (once("fd", 150)) tone(300, 0.18, "triangle", 0.12, 110);
@@ -212,7 +220,12 @@ cv.addEventListener("pointerdown", (e) => {
   wake();
   if (mode !== "play" || g.outcome) return;
   const p = W.ground(e.clientX, e.clientY),
+    sign = W.signAt(g.signs, e.clientX, e.clientY, g.foes),
     pad = W.padAt(p.x, p.y);
+  if (sign >= 0) {
+    g.turn(sign);
+    return;
+  }
   if (pad) {
     if (g.buy(pad) && coach === 0) coach = 1;
     return;
@@ -258,6 +271,7 @@ addEventListener("keydown", (e) => {
   if (mode !== "play") return;
   wake();
   if (k === "f") hurry();
+  else if (k !== "" && "rty".includes(k)) g.turn("rty".indexOf(k));
   else if (KEYS[k]) {
     if (g.buy(KEYS[k]) && coach === 0) coach = 1;
   } else if ("123".includes(k)) {
@@ -299,12 +313,14 @@ const ICON: Record<Kind | "stone", string> = {
   potato: "#b57a3d",
   carrot: "#ffc21c",
   boss: "#ff8a1c",
+  bean: "#8ee04a",
   stone: "#9aa3b5",
 };
 const badge = (k: Kind | "stone") =>
   k === "stone"
     ? `<svg viewBox="0 0 20 20"><rect x="2" y="4" width="16" height="13" rx="2" fill="#9aa3b5" stroke="#2a1631" stroke-width="2"/></svg>`
-    : `<svg viewBox="0 0 20 20"><path d="M10 6C5 5 5 1 6 1c3 0 4 2 4 5 0-3 2-5 5-5 1 0 0 4-5 5z" fill="#2e8a35"/>${k === "chilli" || k === "carrot" ? `<path d="M5 6h10l-5 13z"` : `<circle cx="10" cy="12" r="${k === "radish" ? 5.5 : 7}"`} fill="${ICON[k]}" stroke="#2a1631" stroke-width="2" stroke-linejoin="round"/></svg>`;
+    : `<svg viewBox="0 0 20 20"><path d="M10 6C5 5 5 1 6 1c3 0 4 2 4 5 0-3 2-5 5-5 1 0 0 4-5 5z" fill="#2e8a35"/>${k === "bean" ? `<path d="M7 5c5-1 8 3 7 7-1 5-6 8-8 6 2-2 3-4 2-6S5 7 7 5z"` : k === "chilli" || k === "carrot" ? `<path d="M5 6h10l-5 13z"` : `<circle cx="10" cy="12" r="${k === "radish" ? 5.5 : 7}"`} fill="${ICON[k]}" stroke="#2a1631" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const FIRST_SIGN = "way";
 const hud = (dt: number) => {
   const on = mode === "play" || mode === "pause";
   show("hud", on);
@@ -354,13 +370,14 @@ const hud = (dt: number) => {
   );
   /* what comes next, above each lane */
   const next = g.wave < 0 || g.rest < 4.5 ? g.next : null;
+  const up = g.signs.length ? 3.9 : 5.6;
   for (const l of [0, 1, 2]) {
     const list = mode === "play" && next && !g.outcome ? next.filter((q) => q.lane === l) : [],
       e = $("w" + l);
     show("w" + l, !!list.length);
     if (!list.length) continue;
     html("w" + l, list.map((q) => `<span>${badge(q.kind)}${q.n > 1 ? q.n : ""}</span>`).join(""));
-    const [x, y] = W.screen(LANES[l], FAR - 5.6);
+    const [x, y] = W.screen(LANES[l], FAR - up);
     e.style.left = clamp(x, 38, innerWidth - 38) + "px";
     e.style.top = Math.round(y) + "px";
   }
@@ -372,7 +389,19 @@ const hud = (dt: number) => {
           ? [g.foes[0].x, g.foes[0].y]
           : null
       : null;
-  hand(point ? { x: point[0], y: point[1], tap: performance.now() % 900 < 300 } : null);
+  /* the first signpost: the hand shows it as soon as somebody comes who should go the other way */
+  const sign = g.signs[0];
+  if (
+    mode === "play" &&
+    g.level.id === FIRST_SIGN &&
+    !save.done[FIRST_SIGN] &&
+    !g.turns &&
+    !g.outcome &&
+    (g.foes.some((f) => f.lane === sign.from && f.y > sign.y) || g.next?.some((q) => q.lane === sign.from))
+  ) {
+    const [x, y] = W.signSpot(sign);
+    hand({ x, y: y + 0.9, tap: performance.now() % 900 < 300 });
+  } else hand(point ? { x: point[0], y: point[1], tap: performance.now() % 900 < 300 } : null);
 };
 const hand = (h: { x: number; y: number; tap: boolean } | null) => {
   show("hand", !!h);
@@ -414,6 +443,8 @@ const soundB = () => `<button class="go alt snd" id="sound"></button>`,
     };
     paint();
   };
+/** How many levels there were before the signposts came. */
+const OLD = 15;
 const theme = (i: number) => (i / 5) | 0;
 const menu = () => {
   /* leaving before the card is up must not lose the win */ if (mode === "play" && g.outcome?.won) finish();
@@ -422,13 +453,15 @@ const menu = () => {
   show("hand", false);
   mood.play = false;
   const n = total(),
+    /* whoever had finished finds more */
+    fresh = levels.every((l, k) => k < OLD === !!save.done[l.id]),
     i = levels.findIndex((l, k) => open(k) && !save.done[l.id]),
     go = i < 0 ? levels.length - 1 : i;
   g = new Siege(levels[go]);
   g.archers = [2, 1, 3];
-  W.load(theme(go));
+  W.load(theme(go), g.signs);
   card(
-    `<h1>King on the wall</h1><p>${n ? `${n} of ${levels.length * 3} stars` : "You know this ad. This time you can buy the archers."}</p><button class="go" id="go">${n ? `Play level ${go + 1}` : "Play it for real"}</button><div class="levels">${levels.map((l, k) => `<button data-n="${k}" class="${k === go ? "now" : ""}" ${open(k) ? "" : "disabled"} aria-label="Level ${k + 1}, ${l.name}, ${save.done[l.id] ?? 0} of 3 stars"><b>${k + 1}</b><em>${stars(save.done[l.id] ?? 0)}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div><button id="watch">Watch the fake ad again</button>`,
+    `<h1>King on the wall</h1><p>${n ? `${fresh ? `${levels.length - OLD} new levels are waiting!<br>` : ""}${n} of ${levels.length * 3} stars` : "You know this ad. This time you can buy the archers."}</p><button class="go" id="go">${n ? `Play level ${go + 1}` : "Play it for real"}</button><div class="levels">${levels.map((l, k) => `<button data-n="${k}" class="${k === go ? "now" : ""}" ${open(k) ? "" : "disabled"} aria-label="Level ${k + 1}, ${l.name}, ${save.done[l.id] ?? 0} of 3 stars"><b>${k + 1}</b><em>${stars(save.done[l.id] ?? 0)}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div><button id="watch">Watch the fake ad again</button>`,
     { go: () => play(go), watch: ad },
   );
   tellUpdated(save, document.querySelector(".levels")!, (_, i) => levels[i].id);
@@ -448,7 +481,7 @@ const play = (i: number) => {
   at = i;
   const l = levels[i];
   g = new Siege(l, (Date.now() % 100000) + 1, save.tries[l.id] ?? 0);
-  W.load(theme(i));
+  W.load(theme(i), g.signs);
   mode = "play";
   clock.set(1);
   clock.left = 0;
@@ -474,15 +507,43 @@ const resume = () => {
   mode = "play";
   mood.play = true;
 };
+/** A lane that nobody came down: the signpost sends them all away. */
+const empty = (i: number) => !g.harm.some((h) => h.lane === i);
+/** On the later levels: what got to the wall, and where it should have gone. */
+const told = () => {
+  if (!g.signs.length && !g.harm.some((h) => h.by === "bean")) return "";
+  const worst = [...g.harm].sort((a, b) => b.dmg - a.dmg)[0],
+    can = (l: number) => g.signs.some((s) => s.from === l || s.to === l || s.off === l);
+  if (g.signs.length && !g.turns) return "You never turned the signpost. Tap it, and they go the other way.";
+  if (!worst) return "";
+  const forks = g.level.shut && !g.archers[worst.lane],
+    bows = g.level.shut && !g.guards[worst.lane];
+  if (worst.by === "bean")
+    return !g.archers[worst.lane]
+      ? g.signs.length && can(worst.lane)
+        ? "The beans jumped over the forks. Send them where the archers are."
+        : "Beans jump over forks. That lane needs archers."
+      : "Beans jump over everything. The king's bolts and archers stop them.";
+  if (worst.by === "stone" && can(worst.lane))
+    return "Stones can't read, but whoever pushes them can. Send the pushers the other way.";
+  if (g.blown > 3 && forks) return "The chillies blew up your forks. Send them the other way.";
+  if (bows && (worst.by === "cabbage" || worst.by === "potato") && can(worst.lane))
+    return `The ${worst.by === "cabbage" ? "cabbages" : "potatoes"} came where only archers stand. Forks hold them off.`;
+  return "";
+};
 /** Says what would have helped, from what was missing. */
 const advice = () => {
   const l = g.level,
-    none = LANES.findIndex((_, i) => !g.archers[i] && !g.guards[i]);
+    none = LANES.findIndex(
+      (_, i) => !g.archers[i] && !g.guards[i] && g.has(`a${i}` as Pad) && (!g.signs.length || !empty(i)),
+    ),
+    more = told();
+  if (more) return more;
   return g.purse > 90
     ? `You had ${g.purse} coins left. Spend them earlier.`
     : none >= 0
       ? `The ${["left", "middle", "right"][none]} lane had nobody in it.`
-      : l.has.includes("f") && g.guards.every((n) => !n)
+      : l.has.includes("f") && g.guards.every((n) => !n) && !l.shut
         ? "Forks hold them off while the archers shoot."
         : l.has.includes("b") && !g.bow
           ? "The king's bow helps in every lane."
@@ -509,7 +570,7 @@ const finish = () => {
     const n = (save.tries[id] = Math.min(6, (save.tries[id] ?? 0) + 1));
     store();
     card(
-      `<h2>Just like in the ad</h2><p>They got over the wall in wave ${g.wave + 1} of ${g.waves.length}. ${advice()}</p><p>You start with ${n * 15} extra coins next time.</p><button class="go" id="re">Try again</button><button class="go alt" id="all">All levels</button>`,
+      `<h2>Just like in the ad</h2><p>They got over the wall in wave ${g.wave + 1} of ${g.waves.length}. ${advice()}</p><p>${g.level.shut?.length === 3 ? "They are getting tired: each of them is a little weaker next time." : `You start with ${n * 15} extra coins next time.`}</p><button class="go" id="re">Try again</button><button class="go alt" id="all">All levels</button>`,
       { re: () => play(at), all: menu },
     );
   }
@@ -601,6 +662,7 @@ document.addEventListener("visibilitychange", () => {
     return save;
   },
   W,
+  levels,
   clock,
   play,
   menu,
