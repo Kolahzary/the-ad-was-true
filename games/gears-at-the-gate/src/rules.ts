@@ -31,6 +31,8 @@ export interface Board {
   /** One, or two: the second one is turned the other way round. */
   cranks: Gear[];
   rusty: Gear[];
+  /** Two rusty wheels with a belt around them: the pegs they sit on. */
+  belts: [number, number][];
   ends: End[];
   box: Record<Kind, number>;
 }
@@ -50,7 +52,8 @@ export const meet = (a: Kind, b: Kind, d: number): [number, number] | null => {
 export const clash = (a: Kind, b: Kind, d: number) => d < RADIUS[a] + RADIUS[b] - 0.01 && !meet(a, b, d);
 
 /** The map: two characters for a peg, every second row half a step to the right.
-    . peg, # stone, c C crank small or big, k K the second crank, s S rusty gear small or big, 1 to 4 an end, _ no peg. */
+    . peg, # stone, c C crank small or big, k K the second crank, s S rusty gear small or big, 1 to 4 an end, _ no peg.
+    a A the two wheels of a belt, small or big, b B those of a second belt. */
 export const board = (
   rows: string[],
   ends: { name: Device; kind?: Kind; way?: number; heavy?: number }[],
@@ -64,24 +67,38 @@ export const board = (
     gaps: [],
     cranks: [],
     rusty: [],
+    belts: [],
     ends: [],
     box: { small: 0, big: 0, double: 0, ...box },
   };
+  const round: number[][] = [[], []];
   rows.forEach((r, j) =>
     [...r].forEach((c, i) => {
       const p = { x: 1 + i * 2 + (j % 2), y: 1 + j * ROW };
       if (c === "#") b.stones.push(p);
       if (c === "_") b.gaps.push(p);
-      if (!".cCkKsSD1234".includes(c)) return;
+      if (!".cCkKsSDaAbB1234".includes(c)) return;
       const at = b.pegs.push(p) - 1;
       if ("cC".includes(c)) b.cranks[0] = { kind: c === "c" ? "small" : "big", at };
       if ("kK".includes(c)) b.cranks[1] = { kind: c === "k" ? "small" : "big", at };
       if (c === "s" || c === "S" || c === "D")
         b.rusty.push({ kind: c === "s" ? "small" : c === "S" ? "big" : "double", at });
+      const belt = "ab".indexOf(c.toLowerCase());
+      if (belt >= 0) {
+        b.rusty.push({ kind: c < "a" ? "big" : "small", at });
+        round[belt].push(at);
+      }
       if (c >= "1" && c <= "4") b.ends[+c - 1] = { way: 0, heavy: 0, ...ends[+c - 1], at };
     }),
   );
+  for (const [p, q] of round) if (q !== undefined) b.belts.push([p, q]);
   return b;
+};
+/** How much faster one gear turns another, below zero for the other way round, 0 if it doesn't. A belt turns both its wheels alike. */
+export const drives = (b: Board, from: Gear, to: Gear) => {
+  if (b.belts.some((l) => l.includes(from.at) && l.includes(to.at))) return 1;
+  const m = meet(from.kind, to.kind, far(b.pegs[from.at], b.pegs[to.at]));
+  return m ? -m[0] / m[1] : 0;
 };
 
 /** Everything that sits on the board. */
@@ -126,9 +143,9 @@ export const run = (b: Board, mine: Gear[]): Run => {
   for (const i of list)
     for (let k = 0; k < all.length; k++) {
       if (k === i || k === from[i]) continue;
-      const m = meet(all[i].kind, all[k].kind, far(b.pegs[all[i].at], b.pegs[all[k].at]));
+      const m = drives(b, all[i], all[k]);
       if (!m) continue;
-      const v = (-speed[i] * m[0]) / m[1];
+      const v = speed[i] * m;
       if (!speed[k]) {
         speed[k] = v;
         from[k] = i;

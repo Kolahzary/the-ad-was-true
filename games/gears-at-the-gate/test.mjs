@@ -3,9 +3,12 @@
 import { begin, FOES, HEARTS, STEP, step } from "./src/fight.ts";
 import { boardOf, chapters, gearsOf, keyOf, levels, sitting } from "./src/levels.ts";
 import { allOf, board, fits, ROW, run } from "./src/rules.ts";
-import { farmersIn, running, whyLost } from "./src/words.ts";
-import { always, fight, lazy, machines } from "./solver.mjs";
+import { farmersIn, running, trouble, waiting, whyLost } from "./src/words.ts";
+import { always, fight, lazy, machines as search } from "./solver.mjs";
 
+/* looked for once for every level, and asked for more often */
+const known = new Map(),
+  machines = (l) => known.get(l) ?? known.set(l, search(l)).get(l);
 let bad = 0;
 const ok = (yes, ...what) => {
     if (yes) return;
@@ -42,6 +45,22 @@ const random = () => {
     "no gear on top of another",
   );
   ok(!fits(b, allOf(b, []), gearsOf(b, "b2,0")[0] ?? { kind: "big", at: 0 }), "a big gear stays on the board");
+  const strap = board([".........", ".c.a.a..", "........."], [], { small: 9 }),
+    turns = run(strap, gearsOf(strap, "s5,1 s13,1"));
+  ok(
+    strap.belts.length === 1 && near(turns.speed[1], 1) && near(turns.speed[2], 1),
+    "a belt turns both its wheels alike",
+  );
+  ok(near(turns.speed[4], -1), "and drives on from the far one");
+  const far = board([".........", "........", "........", ".c.a.A..", ".........", "........", "........."], [], {
+    small: 9,
+  });
+  ok(
+    near(run(far, gearsOf(far, "s5,3 s15,3")).speed[4], -3),
+    "in by the small one, out by the big one: three times as quick",
+  );
+  const round = run(strap, gearsOf(strap, "s5,1 s8,2 s10,2"));
+  ok(round.stuck.length > 0 && /^Stuck! The belt/.test(trouble(strap, round)), "a ring with a belt in it");
   const two = board([".........", ".c....k."], [], { small: 9 }),
     row = run(two, gearsOf(two, "s5,1 s7,1 s9,1 s11,1"));
   ok(!row.stuck.length, "two cranks can help each other");
@@ -83,16 +102,25 @@ const random = () => {
   ok(door(1 / 3).why === "gate", "a door that shuts again keeps the raiders out for a while");
 }
 
-ok(levels.length === 15 && chapters.every((c) => c.levels.length === 5), "three chapters with five levels");
-ok(new Set(levels.map((l) => l.id)).size === 15 && new Set(levels.map((l) => l.name)).size === 15, "all different");
+ok(levels.length === 30 && chapters.every((c) => c.levels.length === 5), "six chapters with five levels");
+ok(new Set(levels.map((l) => l.id)).size === 30 && new Set(levels.map((l) => l.name)).size === 30, "all different");
+/* saves know the levels by their ids, and the list by their order: new ones only come after the old ones */
+const OLD = "wind left rust hard both hole farmers giant quick nine uncle swap men shut last".split(" ");
+ok(
+  OLD.every((id, i) => levels[i].id === id),
+  "the first fifteen levels are the old ones",
+);
 const HAND = 3.5;
 for (const l of levels) {
   const b = boardOf(l),
     first = gearsOf(b, l.key),
-    second = l.then ? gearsOf(b, l.then[1]) : null,
+    /* every machine after the first one, and from when on */
+    parts = [l.then, l.later].filter(Boolean).map(([t, key]) => [t, gearsOf(b, key)]),
+    second = parts[0]?.[1],
     a = run(b, first);
-  ok(l.key.split(" ").length === first.length, l.id, "the key names a peg that isn't there");
-  for (const m of second ? [first, second] : [first]) {
+  for (const key of [l.key, l.then?.[1], l.later?.[1]].filter(Boolean))
+    ok(key.split(" ").length === gearsOf(b, key).length, l.id, "the key names a peg that isn't there");
+  for (const m of [first, ...parts.map((q) => q[1])]) {
     ok(
       m.every((g, i) =>
         fits(
@@ -128,23 +156,50 @@ for (const l of levels) {
     ]);
     ok(g.over === "won", l.id, "one second of standing still loses it");
   } else {
-    const z = run(b, second),
-      moved = second.filter((g) => !first.some((q) => q.at === g.at && q.kind === g.kind)).length,
+    /* from one machine to the next: every gear that is new takes a while, or one that only goes away */
+    const all = [first, ...parts.map((q) => q[1])],
+      drives = all.map((m) => run(b, m).drive),
       still = a.drive.map(() => 0),
+      other = (m, o) => m.filter((g) => !o.some((q) => q.at === g.at && q.kind === g.kind)).length,
+      hands = all.slice(1).map((m, i) => Math.max(other(m, all[i]), other(all[i], m))),
+      at = parts.map((q) => q[0]),
       change = (at, each) =>
         fight(l, [
           [0, a.drive],
-          [at, still],
-          [at + moved * each, z.drive],
+          ...at.flatMap((t, i) => [
+            [t, still],
+            [t + hands[i] * each, drives[i + 1]],
+          ]),
         ]);
-    ok(fight(l, [[0, a.drive]]).over === "lost", l.id, "it doesn't have to be changed");
-    ok(fight(l, [[0, z.drive]]).over === "lost", l.id, "the second machine wins alone");
-    const at = l.then[0];
-    ok(change(at, 1.5).hearts === HEARTS && change(at, HAND).over === "won", l.id, "a slow hand loses it");
-    let wide = 0;
-    for (let t = 1; t < 40; t++) wide += change(t, HAND).over === "won";
-    ok(wide >= 5, l.id, "there is no time to change it", wide);
-    ok(!always(l), l.id, "it can be won without a change", always(l));
+    drives.forEach((d, i) => ok(fight(l, [[0, d]]).over !== "won", l.id, "wins without a change: machine", i + 1));
+    const best = Math.max(...[1.5, 2.5].map((each) => (change(at, each).over === "won" ? change(at, each).hearts : 0)));
+    ok(best === HEARTS && change(at, HAND).over === "won", l.id, "a slow hand loses it", best);
+    /* the old last level: see below */
+    ok(
+      l.id === "last" || Math.max(...all.map((m) => m.length)) <= l.few,
+      l.id,
+      "the bulb needs too many gears for the third star",
+    );
+    at.forEach((_, i) => {
+      let wide = 0;
+      for (let t = 1; t < 60; t++) {
+        const now = at.with(i, t);
+        if ((now[i - 1] ?? 0) < t && t < (now[i + 1] ?? 99)) wide += change(now, HAND).over === "won";
+      }
+      ok(wide >= 5, l.id, "there is no time for change", i + 1, wide);
+    });
+    /* whoever follows the bulb a little early or late, with a quick hand or a slow one, never loses */
+    if (!OLD.includes(l.id))
+      for (const t of [-2, -1, 0, 1, 2, 3])
+        for (const each of [0.5, 1, 1.7, 2.6, HAND]) {
+          const f = change(
+            at.map((x) => x + t),
+            each,
+          );
+          ok(f.over === "won", l.id, "the bulb's way is lost, changed", t, "s off, with", each, "s a gear:", f.why);
+        }
+    if (OLD.includes(l.id)) ok(!always(l), l.id, "it can be won without a change", always(l));
+    else ok(!machines(l).length, l.id, "a machine wins without a change");
   }
   const anywhere = lazy(l, { touch: false }, 400, random),
     chain = lazy(l, { touch: true }, 400, random),
@@ -163,9 +218,9 @@ for (const l of levels) {
       `until it wins ${(lucky.won * 100).toFixed(1)}%`,
     );
 }
-/* the last one with nine gears: two of them move */
+/* the last one of the third chapter with nine gears: two of them move */
 {
-  const l = levels.at(-1),
+  const l = levels.find((q) => q.id === "last"),
     b = boardOf(l),
     one = run(b, gearsOf(b, "s7,5 s6,4 s4,4 b2,2 s6,2 s8,2 s10,2 b14,2 s3,5")),
     two = run(b, gearsOf(b, "s6,6 s4,6 s4,4 b2,2 s6,2 s8,2 s10,2 b14,2 s3,5")),
@@ -185,7 +240,7 @@ for (const l of levels) {
 /* a machine that was left in the middle comes back, and one that doesn't fit is no trouble */
 for (const l of levels) {
   const b = boardOf(l);
-  for (const key of [l.key, l.then?.[1] ?? "", l.key.split(" ").slice(0, 2).join(" "), ""]) {
+  for (const key of [l.key, l.then?.[1] ?? "", l.later?.[1] ?? "", l.key.split(" ").slice(0, 2).join(" "), ""]) {
     ok(keyOf(b, sitting(b, key)) === key, l.id, "saved", key, "and got", keyOf(b, sitting(b, key)));
     ok(key.length < 100, l.id, "too long for a progress code");
   }
@@ -229,7 +284,7 @@ for (const l of levels) {
 }
 /* what is said fits what turns, also after a change in the fight */
 {
-  const l = levels.at(-1),
+  const l = levels.find((q) => q.id === "last"),
     b = boardOf(l),
     all = gearsOf(b, l.then[1]),
     says = (m) => running(l, b, run(b, m)),
@@ -260,4 +315,4 @@ for (const l of levels) {
 }
 ok(STEP === 1 / 60, "the clock");
 if (bad) process.exit(1);
-console.log("The gears at the gate: 15 levels");
+console.log("The gears at the gate: 30 levels");

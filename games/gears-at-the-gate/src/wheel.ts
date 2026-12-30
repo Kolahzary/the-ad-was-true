@@ -113,3 +113,35 @@ export const arrow = (g: CanvasRenderingContext2D, r: number, way: number, colou
   g.fill();
   g.restore();
 };
+/** A belt from 0,0 to the right, around a drum on each axle. run is how far its drums have turned, in radians. */
+export const belt = (g: CanvasRenderingContext2D, long: number, run: number, bad: boolean) => {
+  const r = 0.5;
+  for (const x of [0, long]) {
+    g.beginPath();
+    g.arc(x, 0, r, 0, TAU);
+    g.fillStyle = "#6e4326";
+    g.fill();
+  }
+  g.beginPath();
+  g.arc(0, 0, r, TAU / 4, (TAU * 3) / 4);
+  g.arc(long, 0, r, -TAU / 4, TAU / 4);
+  g.closePath();
+  g.lineWidth = 0.34;
+  g.strokeStyle = "#2b1a12";
+  g.stroke();
+  g.lineWidth = 0.2;
+  g.strokeStyle = bad ? "#ff8d7a" : "#f0c27a";
+  g.stroke();
+  /* the seams run along, so that one sees which way it goes */
+  g.setLineDash([0.16, 0.62]);
+  g.lineDashOffset = -run * r;
+  g.strokeStyle = "#8a5212";
+  g.stroke();
+  g.setLineDash([]);
+  for (const x of [0, long]) {
+    g.save();
+    g.translate(x, 0);
+    axle(g);
+    g.restore();
+  }
+};

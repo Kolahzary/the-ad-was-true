@@ -954,6 +954,27 @@ const inTheFight = async (page, check, look) => {
   check((await says()) === "It runs!", "the hammer turns, and it still says", await says());
   await look("changed");
 };
+/** Somebody who had done the first fifteen levels sees that there are more, and a belt drives what hangs on its far wheel. */
+const twoBelts = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
+  await page.click("#skip");
+  await page.evaluate(() => {
+    const done = Object.fromEntries(gears.levels.slice(0, 15).map((l) => [l.id, 2]));
+    localStorage.gears = JSON.stringify({ done, seen: true });
+  });
+  await page.reload();
+  await page.waitForSelector("#menu:visible");
+  const total = await page.locator("#total").textContent();
+  check(/^15 new levels are waiting!.*30 of 90/.test(total), "the list says", total);
+  await page.click("#go");
+  check((await page.evaluate(() => gears.level.id)) === "belt", "Play doesn't go to the first new level");
+  await page.evaluate(() => gears.start("belts"));
+  await lay(page, "s4,6 s6,6");
+  await page.click("#lever");
+  const ends = () => page.evaluate(() => gears.run.ends.join());
+  check((await ends()) === "good,still", "the left belt drives", await ends());
+  await look("belts");
+};
 /** Half a machine: there again after the list of levels, after a reload, and after a fight in which it was changed. */
 const halfMachine = async (page, check) => {
   await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
@@ -1699,6 +1720,7 @@ for (const size of SIZES) {
     jobs.push(
       { run: (b) => visit(b, "in the fight", size, false, inTheFight) },
       { run: (b) => visit(b, "half a machine", size, false, halfMachine) },
+      { run: (b) => visit(b, "two belts", size, false, twoBelts) },
     );
   if (games.includes("freezing-town")) jobs.push({ run: (b) => visit(b, "small fires", size, false, smallFires) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });

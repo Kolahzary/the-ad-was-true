@@ -22,7 +22,7 @@ export const LEVELS = {
   "fins-or-shoes": { save: "fins", from: "tracks.ts", list: (m) => m.tracks, but: ["text"] },
   "freezing-town": { save: "freezetown", from: "levels.ts", but: ["tip", "fresh", "stars"] },
   "from-nobody-to-boss": { save: "boss", from: "towns.ts", list: (m) => m.days, but: ["before", "after"] },
-  "gears-at-the-gate": { save: "gears", from: "levels.ts", but: ["say", "few", "key", "then"] },
+  "gears-at-the-gate": { save: "gears", from: "levels.ts", but: ["say", "few", "key", "then", "later"] },
   "hold-the-path": { save: "holdpath", from: "maps.ts", list: (m) => m.MAPS, but: ["hint", "theme", "par"] },
   "in-the-tall-grass": { save: "grass", from: "nights.ts", list: (m) => m.nights },
   "judge-under-the-tree": {

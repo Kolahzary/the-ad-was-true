@@ -2,7 +2,7 @@
 // A machine in which each gear is needed is a way from a crank to every end, laid over each other.
 import { begin, step } from "./src/fight.ts";
 import { boardOf } from "./src/levels.ts";
-import { allOf, clash, far, fits, meet, run } from "./src/rules.ts";
+import { allOf, clash, drives, far, fits, meet, run } from "./src/rules.ts";
 const KINDS = ["small", "big", "double"],
   REACH = [1, 3, 3];
 /** Plays a fight with a list of [from which second on, how fast every device turns]. */
@@ -21,8 +21,8 @@ export const survey = (l) => {
     /* whom every gear drives, and how much faster */
     meets = all.map((p) =>
       all.flatMap((q, i) => {
-        const m = p.at !== q.at && meet(p.kind, q.kind, dist(p, q));
-        return m ? [[i, -m[0] / m[1]]] : [];
+        const m = p.at !== q.at && drives(b, p, q);
+        return m ? [[i, m]] : [];
       }),
     ),
     bad = all.map((p) =>
@@ -41,7 +41,7 @@ export const survey = (l) => {
   return { b, n, all, meets, bad, fixed, may, ends };
 };
 /** All ways from the cranks to the end with number k, as [speed, gears]. */
-const waysTo = (s, k) => {
+export const waysTo = (s, k) => {
   const { b, n, meets, bad, fixed, may } = s,
     goal = b.ends[k],
     out = [],
@@ -56,6 +56,7 @@ const waysTo = (s, k) => {
     let reach = 6;
     KINDS.forEach((kind, i) => (reach += (b.box[kind] - used[i]) * 2 * REACH[i]));
     for (const x of fixed.slice(1)) reach += 2 * REACH[Math.floor(x / n)];
+    for (const [p, q] of b.belts) reach += far(b.pegs[p], b.pegs[q]);
     if (far(b.pegs[g % n], b.pegs[goal.at]) > reach) return;
     for (const [c, ratio] of meets[g]) {
       const mine = !fixed.includes(c),

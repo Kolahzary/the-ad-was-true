@@ -6,12 +6,17 @@ export const NAME: Record<Device, string> = { bow: "bow", hammer: "hammer", door
 /** What is wrong with the machine, "" if it runs. */
 export const trouble = (b: Board, r: Run): string => {
   if (r.stuck.length) {
-    const two = b.cranks.length > 1 && r.stuck.includes(0) && r.stuck.includes(1);
+    const two = b.cranks.length > 1 && r.stuck.includes(0) && r.stuck.includes(1),
+      belt = b.belts.some((l) =>
+        l.every((at) => r.stuck.includes(b.cranks.length + b.rusty.findIndex((q) => q.at === at))),
+      );
     return two
       ? "Stuck! The two of them turn against each other."
-      : r.stuck.length === 3
-        ? "Stuck! Three in a ring: each one wants to turn the other two."
-        : `Stuck! ${r.stuck.length} gears in a ring, and it doesn't work out.`;
+      : belt
+        ? "Stuck! The belt turns both its wheels the same way, and your gears don't."
+        : r.stuck.length === 3
+          ? "Stuck! Three in a ring: each one wants to turn the other two."
+          : `Stuck! ${r.stuck.length} gears in a ring, and it doesn't work out.`;
   }
   const h = r.heavy[0];
   if (h !== undefined)
@@ -40,11 +45,16 @@ export const whyLost = (b: Board, r: Run, f: Pick<Fight, "why" | "all">): string
   const at = f.all.filter((w) => w.gone < 0 && w.kind !== "farmer").sort((p, q) => p.x - q.x)[0],
     /* nobody asks about arrows where there is no bow */
     bow = b.ends.some((e) => e.name === "bow"),
+    hammer = b.ends.some((e) => e.name === "hammer"),
     kills: Record<Foe, string> = {
       runner: "The runners were too many for it. Something has to be quicker: a small gear on the axle.",
       raider: "The raiders were too many for it. The bow has to be wound, and quickly enough.",
       shield: `${bow ? "Arrows bounce off the shields." : "The shields were too strong for it."} They need the hammer with ×3, so a big gear on its axle.`,
-      giant: bow ? "A giant needs a blow of ×9, or twelve arrows." : "A giant needs a blow of ×9.",
+      giant: !hammer
+        ? "A giant takes twelve arrows, and there are more of them. The bow has to be quicker."
+        : bow
+          ? "A giant needs a blow of ×9, or twelve arrows."
+          : "A giant needs a blow of ×9.",
       farmer: "",
     };
   return at ? kills[at.kind] : "";
@@ -52,5 +62,25 @@ export const whyLost = (b: Board, r: Run, f: Pick<Fight, "why" | "all">): string
 /** On the card after a win: who got in, "" where nobody wanted to. */
 export const farmersIn = (l: Pick<Level, "foes">): string => {
   const n = l.foes.filter((q) => q[0] === "farmer").length;
-  return ["", "The farmer is inside.", "Both farmers are inside.", "All three farmers are inside."][n] ?? "";
+  return (
+    [
+      "",
+      "The farmer is inside.",
+      "Both farmers are inside.",
+      "All three farmers are inside.",
+      "All four farmers are inside.",
+    ][n] ?? ""
+  );
+};
+/** When nobody is left but the farmers, and the door doesn't move: what they wait for. */
+export const waiting = (b: Board, r: Run, f: Pick<Fight, "all" | "at">): string => {
+  const door = b.ends.findIndex((e) => e.name === "door"),
+    left = f.all.filter((w) => w.gone < 0);
+  return door >= 0 &&
+    left.length &&
+    left.every((w) => w.kind === "farmer" && w.x < 2) &&
+    f.at[door] < 0.6 &&
+    r.drive[door] <= 0
+    ? "Only the farmers are left, and they stand in front of a shut door. It has to go up."
+    : "";
 };

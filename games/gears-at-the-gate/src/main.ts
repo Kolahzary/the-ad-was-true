@@ -6,8 +6,8 @@ import { boardOf, chapters, gearsOf, keyOf, levels, sitting, type Level } from "
 import { allOf, fits, RADIUS, run, type Board, type Gear, type Kind, type Run } from "./rules";
 import { groups, place, scene, sign, type Box } from "./scene";
 import { air, play, wake } from "./sound";
-import { arrow, axle, LOOKS, wheel, type Look } from "./wheel";
-import { farmersIn, NAME, running, trouble, whyLost } from "./words";
+import { arrow, axle, belt, LOOKS, wheel, type Look } from "./wheel";
+import { farmersIn, NAME, running, trouble, waiting, whyLost } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "build" | "fight" | "over" | "pause" | "ad";
@@ -359,6 +359,10 @@ const fightOn = (dt: number) => {
     }
   }
   if (f.over) over();
+  else if (!held) {
+    const w = waiting(b, r, f);
+    if (w) say(w);
+  }
 };
 const short = (n: number) => (n < 0.2 ? "⅑" : n < 0.9 ? "⅓" : `${Math.round(n)}`);
 
@@ -481,8 +485,8 @@ const hint = () => {
   if (!canMove()) return;
   drop();
   play("hint");
-  const then = level.then && mode === "fight" && f.t > level.then[0] - 4,
-    key = gearsOf(b, then ? level.then![1] : level.key),
+  const now = [level.later, level.then].find((q) => q && mode === "fight" && f.t > q[0] - 4),
+    key = gearsOf(b, now ? now[1] : level.key),
     more = mine.filter((q) => !key.some((k) => same(k, q))),
     next = key.find((k) => !mine.some((q) => same(k, q)));
   tip = null;
@@ -508,10 +512,15 @@ const hint = () => {
         ? "Good to begin with. Pull, and ask me again in the middle of the fight."
         : "This one is ready. Pull the lever!",
     );
-  else say("Leave it as it is now.");
+  else
+    say(
+      level.later && now !== level.later ? "Leave it for a while, and ask me again later." : "Leave it as it is now.",
+    );
 };
 
 /* ---------- the list ---------- */
+/** So many levels there were in the beginning. */
+const OLD = 15;
 const table = Object.fromEntries(levels.map((l) => [l.id, { name: l.name }])),
   list = levelList(
     chapters.map((c, i): Chapter => ({
@@ -535,6 +544,9 @@ const menu = () => {
   air.fight = false;
   only("menu");
   list.paint();
+  /* somebody who had done them all before there were more */
+  if (levels.slice(0, OLD).every((l) => save.done[l.id]) && !levels.slice(OLD).some((l) => save.done[l.id]))
+    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new levels are waiting!<br>`);
   const next = levels.find((l) => !save.done[l.id]);
   if (next) document.querySelector(`#chapters [data-id="${next.id}"]`)?.classList.add("next");
   tellUpdated(save, $("chapters"));
@@ -547,7 +559,7 @@ const pause = () => {
   show("fast", false);
   const has = (d: Device) => devices.includes(d);
   card(
-    `<h2>${level.name}</h2><ul><li>What touches, turns, and always the other way round.</li><li>A small gear on an axle is quick, a big one is three times slower and three times as strong.</li>${has("bow") ? "<li>The bow: one arrow for every turn. A raider takes two, a shield none, a giant twelve.</li>" : ""}${has("hammer") ? "<li>The hammer: ×1 for a raider, ×3 for a shield, ×9 for a giant.</li>" : ""}${has("door") ? "<li>The door: up to the right, down to the left. Who stands before an open one gets in.</li>" : ""}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Empty the board</button><button id="lv">Levels</button><button data-all>All games</button></div>`,
+    `<h2>${level.name}</h2><ul><li>What touches, turns, and always the other way round.</li><li>A small gear on an axle is quick, a big one is three times slower and three times as strong.</li>${b.belts.length ? "<li>A belt: both of its wheels turn the same way, and equally fast.</li>" : ""}${has("bow") ? "<li>The bow: one arrow for every turn. A raider takes two, a shield none, a giant twelve.</li>" : ""}${has("hammer") ? "<li>The hammer: ×1 for a raider, ×3 for a shield, ×9 for a giant.</li>" : ""}${has("door") ? "<li>The door: up to the right, down to the left. Who stands before an open one gets in.</li>" : ""}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Empty the board</button><button id="lv">Levels</button><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(level.id, true);
@@ -694,10 +706,11 @@ const board_ = () => {
     g.fill();
   }
   g.restore();
-  /* a rope from every plate down to its axle */
-  b.ends.forEach((e) => {
+  /* a rope from every plate down to its axle, a slanting one if the plate had to make room */
+  const hang = plateX();
+  b.ends.forEach((e, k) => {
     g.beginPath();
-    g.moveTo(X(e.at), oy - 4);
+    g.moveTo(Math.max(hang[k] - plateW() / 2 + 8, Math.min(hang[k] + plateW() / 2 - 8, X(e.at))), oy - 4);
     g.lineTo(X(e.at), Y(e.at));
     g.lineWidth = 3;
     g.setLineDash([5, 4]);
@@ -801,6 +814,15 @@ const board_ = () => {
     }
     g.restore();
   }
+  b.belts.forEach(([p, q]) => {
+    const k = all.findIndex((o) => o.at === p);
+    g.save();
+    g.translate(X(p), Y(p));
+    g.rotate(Math.atan2(Y(q) - Y(p), X(q) - X(p)));
+    g.scale(u, u);
+    belt(g, Math.hypot(X(q) - X(p), Y(q) - Y(p)) / u, theta * (r.speed[k] ?? 0), r.stuck.includes(k));
+    g.restore();
+  });
   if (tip) {
     g.save();
     g.translate(X(tip.at), Y(tip.at));
@@ -811,10 +833,23 @@ const board_ = () => {
   }
   plates();
 };
+const plateW = () => Math.min(110, (b.w * u) / b.ends.length - 4);
+/** The middle of every plate: above its axle, or as near to it as the edge and the other plates let it. */
+const plateX = () => {
+  const wide = plateW(),
+    x = b.ends.map((e) => Math.max(ox + wide / 2, Math.min(ox + b.w * u - wide / 2, X(e.at)))),
+    order = x.map((_, i) => i).sort((p, q) => X(b.ends[p].at) - X(b.ends[q].at));
+  for (let i = order.length - 2; i >= 0; i--) x[order[i]] = Math.min(x[order[i]], x[order[i + 1]] - wide - 3);
+  /* and back again, if that went over the left edge */
+  for (let i = 0; i < order.length; i++)
+    x[order[i]] = Math.max(x[order[i]], i ? x[order[i - 1]] + wide + 3 : ox + wide / 2);
+  return x;
+};
 const plates = () => {
-  const wide = Math.min(110, (b.w * u) / b.ends.length - 4);
+  const wide = plateW(),
+    at = plateX();
   b.ends.forEach((e, k) => {
-    const x = Math.max(ox + wide / 2, Math.min(ox + b.w * u - wide / 2, X(e.at))),
+    const x = at[k],
       y = oy - PLATE / 2 - 2,
       s = r.ends[k],
       i = allOf(b, here()).findIndex((q) => q.at === e.at),
