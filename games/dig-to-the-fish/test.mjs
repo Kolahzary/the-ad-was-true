@@ -2,9 +2,9 @@
 // way wins, also slowly and with a shaky finger, and who digs without looking does not.
 // node test.mjs          everything, shared out over half the cores
 // node test.mjs table    how often each kind of player wins each level, for balancing
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { availableParallelism } from "node:os";
+import { begin, parts, through } from "../../tools/parts.mjs";
 import { chapters, levels } from "./src/levels.ts";
 import { SPEED, Tunnel } from "./src/finger.ts";
 import { MORE, PLAYERS, playOut, playQuick } from "./src/players.ts";
@@ -75,6 +75,7 @@ const tempting = (id) =>
 
 if (of !== undefined) {
   /* one part of the levels: how often does each player win? */
+  begin(levels.map((l) => l.id).filter((_, i) => i % +of === +share));
   for (const [i, l] of levels.entries()) {
     if (i % +of !== +share) continue;
     const row = {};
@@ -105,6 +106,7 @@ if (of !== undefined) {
       row[`quick ${speed}`] = [all.length / 2, all.reduce((sum, o) => sum + o.stars, 0) / Math.max(1, all.length)];
     }
     console.log(JSON.stringify([i, l.id, row]));
+    through(l.id);
   }
   process.exit(0);
 }
@@ -415,34 +417,9 @@ for (const l of levels) {
 }
 
 /* ---------- the players ---------- */
-const parts = Math.max(1, Math.min(8, availableParallelism() >> 1)),
-  rows = [];
-const codes = await Promise.all(
-  Array.from(
-    { length: parts },
-    (_, i) =>
-      new Promise((done) => {
-        let text = "";
-        const p = spawn(process.execPath, ["test.mjs", String(i), String(parts)], {
-          stdio: ["ignore", "pipe", "inherit"],
-          timeout: 480000,
-        });
-        p.stdout.on("data", (b) => {
-          text += b;
-        });
-        p.on("close", (c) => {
-          rows.push(...text.split("\n").filter(Boolean).map(JSON.parse));
-          done(c);
-        });
-      }),
-  ),
-);
-ok(
-  codes.every((c) => c === 0) && rows.length === levels.length,
-  "the players did not finish",
-  codes.join(),
-  rows.length,
-);
+const all = await parts(Math.max(1, Math.min(8, availableParallelism() >> 1))),
+  rows = all.rows.map(JSON.parse);
+ok(!all.failed && rows.length === levels.length, "the players did not finish", rows.length, ...all.faults);
 rows.sort((a, b) => a[0] - b[0]);
 for (const [i, id, r] of rows) {
   ok(r.good[0] === 1 && r.good[1] >= 2.6, id, "a good player wins", r.good);

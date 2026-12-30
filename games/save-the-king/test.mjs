@@ -2,15 +2,14 @@
 // node test.mjs          everything, shared out over half the cores
 // node test.mjs table    how often each kind of player wins each level, for balancing
 import { build } from "esbuild";
-import { spawn } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { availableParallelism } from "node:os";
+import { begin, parts, through } from "../../tools/parts.mjs";
 process.chdir(import.meta.dirname);
 const [, , share, of, lib] = process.argv;
 if (lib === undefined) {
   const file = `./node_modules/.cache/king-${process.pid}.mjs`,
-    n = Math.max(1, Math.min(8, availableParallelism() >> 1)),
-    rows = [];
+    n = Math.max(1, Math.min(8, availableParallelism() >> 1));
   mkdirSync("node_modules/.cache", { recursive: true });
   await build({
     stdin: {
@@ -22,28 +21,8 @@ if (lib === undefined) {
     platform: "node",
     outfile: file,
   });
-  const codes = await Promise.all(
-    Array.from(
-      { length: n },
-      (_, i) =>
-        new Promise((done) => {
-          let text = "";
-          const p = spawn(process.execPath, ["test.mjs", String(i), String(n), file, share ?? ""], {
-            stdio: ["ignore", "pipe", "inherit"],
-            timeout: 240000,
-          });
-          p.stdout.on("data", (b) => {
-            text += b;
-          });
-          p.on("close", (c) => {
-            rows.push(...text.split("\n").filter(Boolean));
-            done(c);
-          });
-        }),
-    ),
-  );
+  const { rows, faults, failed } = await parts(n, [file, share ?? ""]);
   rmSync(file);
-  const failed = codes.some((c) => c !== 0);
   if (failed || share === "table")
     console.log(
       rows
@@ -51,6 +30,7 @@ if (lib === undefined) {
         .map((r) => r.slice(3))
         .join("\n"),
     );
+  if (faults.length) console.log(faults.join("\n"));
   console.log(failed ? "save-the-king: FAILED" : "save-the-king: 40 levels are right, and the right colour wins them");
   process.exit(failed ? 1 : 0);
 }
@@ -182,6 +162,8 @@ const print = (g) =>
     g.moves,
   ]);
 
+const name = (l, n) => `${n} ${l.id}`;
+begin(levels.map(name).filter((_, n) => n % of === +share));
 if (+share === 0) {
   /* small boards with a known answer */
   const L = (board, extra = {}) => ({
@@ -518,6 +500,7 @@ levels.forEach((l, n) => {
   if (n > 0 && rate(swipes) > (at ? 0.25 : 0.5)) fail(n, l.id, "random swipes win too often");
   if (at > 0 && n % 5 > 0 && rate(good) - rate(matches) < 0.2) fail(n, l.id, "the right colour does not matter enough");
   if (l.stars[0] >= l.stars[1] || stars < 0.2 || stars > 0.9) fail(n, l.id, "stars", stars);
+  through(name(l, n));
 });
 /* The levels without a clock: looking wins and being quick does not, and one has to understand how the dangers get in each other's way. */
 levels.forEach((l, n) => {
@@ -550,5 +533,6 @@ levels.forEach((l, n) => {
   if (rate(swipes) > 0.5 || rate(matches) > 0.5 || rate(door) > 0.6) fail(n, l.id, "wins without looking");
   if (tied && rate(good) - rate(naive) < 0.1) fail(n, l.id, "nobody has to understand the rule");
   if (l.stars[0] >= l.stars[1] || stars < 0.2 || stars > 0.9) fail(n, l.id, "stars", stars);
+  through(name(l, n));
 });
 process.exit(bad ? 1 : 0);

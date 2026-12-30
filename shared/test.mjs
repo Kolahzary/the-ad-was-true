@@ -3,7 +3,21 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { FACES, LEVELS, faceOf } from "../tools/faces.mjs";
+import { begin, parts, through } from "../tools/parts.mjs";
 import { Clock } from "./speed.ts";
+/* the three parts of the test about slow computers further down: one hangs, one is ended by somebody, one is slow but goes on */
+if (process.argv[4] === "part") {
+  const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  const part = process.argv[2];
+  begin([`${part} first`, `${part} second`]);
+  if (part === "2") wait(6000);
+  through(`${part} first`);
+  if (part === "0") wait(600000);
+  if (part === "1") process.kill(process.pid, "SIGKILL");
+  wait(6000);
+  console.log("slow, and through");
+  process.exit(0);
+}
 const ROOT = join(import.meta.dirname, ".."),
   read = (f) => readFileSync(join(ROOT, f), "utf8"),
   code = read("shared/between.js");
@@ -14,6 +28,8 @@ const ok = (yes, ...t) => {
     console.log("BAD", ...t.map((x) => (typeof x === "string" ? x : JSON.stringify(x))));
   }
 };
+/* ---------- a test shared out over several processes: runs along with everything else here, and is looked at in the end ---------- */
+const slow = parts(3, ["part"], { file: import.meta.filename, quiet: 10 });
 /* ---------- the speed button ---------- */
 {
   const said = [],
@@ -724,6 +740,13 @@ for (const [what, more, persisted, game, want] of [
   console.log(`levels that say "Updated" to those who did them before 1.15: ${told.join(", ") || "none"}`);
 }
 
+{
+  const { rows, faults, failed } = await slow;
+  ok(rows.join() === "slow, and through", "a part that is only slow has to go on to its end", rows);
+  ok(failed && faults.length === 2, "a part that hangs and one that was ended both fail the test", faults);
+  ok(/part 1 of 3 was stopped.*Missing: 0 second$/.test(faults[0]), "doesn't say which part hangs", faults);
+  ok(/part 2 of 3 was ended by SIGKILL.*Missing: 1 second$/.test(faults[1]), "doesn't say who was ended", faults);
+}
 if (bad) process.exit(1);
 console.log(
   `between the games: ${GAMES.length} games have a way back, the start page knows the last one, and one sound switch does for all`,

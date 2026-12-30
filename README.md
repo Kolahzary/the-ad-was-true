@@ -75,6 +75,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `site/` | Start page that lists the games and how far you got, and the credits page. Also the app's first screen. `previews/` are the pictures under shared links, `screenshots/` those in this file |
 | `vendor/` | Other people's code with its licence. The few changes are listed in `CREDITS.md` |
 | `tools/lib.mjs` | `game("name")` in a `build.mjs` builds a game into one page. Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet |
+| `tools/parts.mjs` | Shares a slow test out over several processes. A part is only stopped when it finishes nothing for six minutes, and the test names it and what is missing |
 | `shared/kit.ts` | Code the games have in common: saving, sound and music, the level list, particles. `saved.ts` and `maths.ts` next to it work without a page, for the rules, and so does `speed.ts`, the clock behind a speed button |
 | `shared/page.css` | The look most games share: buttons, card, menu, the fake ad, sound switch. The build puts it into each page that has `/*SHARED*/` at the top of its styles. What a page says itself comes after it and wins |
 | `shared/updated.ts`, `tools/faces.mjs` | "Updated" on the tile of a level that plays differently since somebody did it, until they win it again |

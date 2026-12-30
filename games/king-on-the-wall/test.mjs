@@ -3,41 +3,21 @@
 // node test.mjs table    how often each kind of player wins each level, for balancing
 // node test.mjs sweep    the same with everything a little weaker and tougher
 import { build } from "esbuild";
-import { spawn } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { availableParallelism } from "node:os";
+import { begin, parts, through } from "../../tools/parts.mjs";
 process.chdir(import.meta.dirname);
 const [, , share, of, lib, how] = process.argv,
   WHO = ["good", "casual", "poor", "aims", "buys", "archers", "still", "idle"];
 if (lib === undefined) {
   const file = `./node_modules/.cache/wall-${process.pid}.mjs`,
-    n = Math.max(1, Math.min(4, availableParallelism() >> 1)),
-    rows = [];
+    n = Math.max(1, Math.min(4, availableParallelism() >> 1));
   mkdirSync("node_modules/.cache", { recursive: true });
   await build({ entryPoints: ["src/all.ts"], bundle: true, format: "esm", platform: "node", outfile: file });
-  const codes = await Promise.all(
-    Array.from(
-      { length: n },
-      (_, i) =>
-        new Promise((done) => {
-          let text = "";
-          const p = spawn(process.execPath, ["test.mjs", String(i), String(n), file, share ?? ""], {
-            stdio: ["ignore", "pipe", "inherit"],
-            timeout: 240000,
-          });
-          p.stdout.on("data", (b) => {
-            text += b;
-          });
-          p.on("close", (c) => {
-            rows.push(...text.split("\n").filter(Boolean));
-            done(c);
-          });
-        }),
-    ),
-  );
+  const { rows, faults, failed } = await parts(n, [file, share ?? ""]);
   rmSync(file);
-  const failed = codes.some((c) => c !== 0);
   if (failed || share) console.log(rows.sort().join("\n"));
+  if (faults.length) console.log(faults.join("\n"));
   console.log(
     failed
       ? "king-on-the-wall: FAILED"
@@ -161,6 +141,8 @@ if (how === "sweep") {
   process.exit(0);
 }
 
+const name = (l, n) => `${n + 1} ${l.id}`;
+begin(levels.map(name).filter((_, n) => n % of === +share));
 if (+share === 0) {
   /* the levels: every wave can be read, everything new is explained first, and nothing is asked that cannot be bought */
   if (levels.length !== 30 || new Set(levels.map((l) => l.id)).size !== 30) fail("levels", levels.length);
@@ -518,7 +500,10 @@ const later = (l, n) => {
 /* ---------- simulated players. The numbers leave room: `table` shows the real rates, well inside them ---------- */
 levels.forEach((l, n) => {
   if (n % of !== +share) return;
-  if (n >= 15) return later(l, n);
+  if (n >= 15) {
+    later(l, n);
+    return through(name(l, n));
+  }
   const N = 12,
     late = n >= 3,
     got = {};
@@ -556,5 +541,6 @@ levels.forEach((l, n) => {
     });
   if (hp) fail(l.id, "impossible numbers", hp);
   console.log(`${String(n + 1).padStart(2, "0")} ${l.id} ${JSON.stringify(got)}`);
+  through(name(l, n));
 });
 process.exit(bad ? 1 : 0);

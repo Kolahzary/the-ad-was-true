@@ -2,15 +2,14 @@
 // node test.mjs          everything, on up to four cores
 // node test.mjs table    how often each kind of player wins each night, for balancing
 import { build } from "esbuild";
-import { spawn } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { availableParallelism } from "node:os";
+import { begin, parts, through } from "../../tools/parts.mjs";
 process.chdir(import.meta.dirname);
 const [, , share, of, lib, only] = process.argv;
 if (lib === undefined) {
   const file = `./node_modules/.cache/town-${process.pid}.mjs`,
-    n = Math.max(1, Math.min(4, availableParallelism() >> 1)),
-    rows = [];
+    n = Math.max(1, Math.min(4, availableParallelism() >> 1));
   mkdirSync("node_modules/.cache", { recursive: true });
   await build({
     stdin: {
@@ -22,28 +21,8 @@ if (lib === undefined) {
     platform: "node",
     outfile: file,
   });
-  const codes = await Promise.all(
-    Array.from(
-      { length: n },
-      (_, i) =>
-        new Promise((done) => {
-          let text = "";
-          const p = spawn(process.execPath, ["test.mjs", String(i), String(n), file, share ?? ""], {
-            stdio: ["ignore", "pipe", "inherit"],
-            timeout: 240000,
-          });
-          p.stdout.on("data", (b) => {
-            text += b;
-          });
-          p.on("close", (c) => {
-            rows.push(...text.split("\n").filter(Boolean));
-            done(c);
-          });
-        }),
-    ),
-  );
+  const { rows, faults, failed } = await parts(n, [file, share ?? ""]);
   rmSync(file);
-  const failed = codes.some((c) => c !== 0);
   if (failed || share === "table")
     console.log(
       rows
@@ -51,6 +30,7 @@ if (lib === undefined) {
         .map((r) => r.slice(3))
         .join("\n"),
     );
+  if (faults.length) console.log(faults.join("\n"));
   console.log(
     failed ? "freezing-town: FAILED" : "freezing-town: 12 nights are right, and looking after people wins them",
   );
@@ -591,7 +571,11 @@ if (only === "table") {
       );
     });
 }
+const name = (i) => `task ${i + 1}`;
+begin(tasks.map((_, i) => name(i)).filter((_, i) => i % +of === +share));
 tasks.forEach((f, i) => {
-  if (i % +of === +share) f(i + 1);
+  if (i % +of !== +share) return;
+  f(i + 1);
+  through(name(i));
 });
 process.exit(bad ? 1 : 0);
