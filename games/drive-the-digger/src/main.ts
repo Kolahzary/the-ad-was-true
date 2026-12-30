@@ -1,3 +1,4 @@
+import { dayNow, wonDay } from "../../../shared/day";
 import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import {
@@ -53,6 +54,8 @@ let save: Save = { done: {}, finds: {}, best: {}, seen: false, today: { day: 0, 
   stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null,
   adT = 0,
   adStep = -1,
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0,
   floats: { x: number; y: number; t: number; text: string; c: string }[] = [];
 const g = ($("cv") as HTMLCanvasElement).getContext("2d")!,
   cv = g.canvas,
@@ -60,12 +63,8 @@ const g = ($("cv") as HTMLCanvasElement).getContext("2d")!,
   bits = makeBits(),
   keys = new Set<string>(),
   store = () => keep("digger", JSON.stringify(save)),
-  dayNow = () => {
-    const q = new Date();
-    return Math.floor(Date.UTC(q.getFullYear(), q.getMonth(), q.getDate()) / 864e5);
-  },
   isToday = () => plan.id === "today",
-  findHere = (): FindKind => (isToday() ? FINDS[findOf(dayNow())] : TOLD[plan.id].find),
+  findHere = (): FindKind => (isToday() ? FINDS[findOf(day)] : TOLD[plan.id].find),
   clock = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`,
   NAME: Record<R.Part, string> = { blade: "Blade", bed: "Bed", motor: "Motor" },
   DUST: Record<number, string[]> = {
@@ -174,7 +173,8 @@ const open = (p: Plan) => {
 };
 const start = (id: string) => {
   wake();
-  open(id === "today" ? todayOf(dayNow()) : PLANS.find((p) => p.id === id)!);
+  if (mode === "menu" || !day) day = dayNow();
+  open(id === "today" ? todayOf(day) : PLANS.find((p) => p.id === id)!);
   mode = "play";
   only("hud", "deep");
   $("card").innerHTML = "";
@@ -323,8 +323,7 @@ const won = () => {
     t = Math.ceil(s.time);
   let more = "";
   if (isToday()) {
-    const q = dayNow();
-    if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
+    wonDay(save.today, day);
     more = `<p>${save.today.row > 1 ? `<b>${save.today.row} days in a row.</b> ` : ""}A new mine is waiting tomorrow.</p>`;
   } else {
     const first = PLANS.length - DEEPER.length,

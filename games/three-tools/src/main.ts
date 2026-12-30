@@ -1,4 +1,5 @@
 // Three tools, one house: the hand of the player, the steps of the house, the cards and the street.
+import { dayNow, wonDay } from "../../../shared/day";
 import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { curve, type G } from "./brush";
@@ -50,16 +51,14 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   /** When something new is explained, -1 for never. */
   tellAt = -1,
   hands = 0,
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0,
   tip: { tool: number; room: number } | null = null,
   adT = 0,
   adStep = 0,
   finger: [number, number, number] | null = null;
 const store = () => keep("house", JSON.stringify(save)),
   bits = makeBits(),
-  dayNow = () => {
-    const d = new Date();
-    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-  },
   isToday = () => home.id === "today";
 
 /* ---------- the screen ---------- */
@@ -152,7 +151,8 @@ const FIRST: Record<string, string> = {
 };
 const start = (id: string) => {
   wake();
-  home = id === "today" ? todayOf(dayNow()) : houses.find((h) => h.id === id)!;
+  if (mode === "menu" || !day) day = dayNow();
+  home = id === "today" ? todayOf(day) : houses.find((h) => h.id === id)!;
   p = home.plan;
   a = s = R.begin(p);
   events = [];
@@ -352,8 +352,7 @@ const safe = () => {
   const best = hands <= least();
   let more = "";
   if (isToday()) {
-    const d = dayNow();
-    if (save.today.day !== d) save.today = { day: d, row: save.today.day === d - 1 ? save.today.row + 1 : 1 };
+    wonDay(save.today, day);
     more = save.today.row > 1 ? `${save.today.row} days in a row.` : "Tomorrow there is another one.";
   } else {
     save.done[home.id] = Math.max(save.done[home.id] || 0, best ? 2 : 1);

@@ -771,6 +771,46 @@ for (const [what, more, persisted, game, want] of [
   ok(n === want, "page brought back,", what, "reloads", n);
 }
 
+/* ---------- the place of the day, and the row of days ---------- */
+{
+  const { dayNow, wonDay } = await import("./day.ts"),
+    now = dayNow(),
+    d = new Date(),
+    after = (day, row, won) => {
+      const t = { day, row, stars: 2 };
+      return `${wonDay(t, won)} ${t.day - now} ${t.row} ${t.stars}`;
+    };
+  ok(
+    new Date(now * 864e5)
+      .toISOString()
+      .startsWith([d.getFullYear(), `${d.getMonth() + 1}`.padStart(2, 0), `${d.getDate()}`.padStart(2, 0)].join("-")),
+    "today is",
+    now,
+  );
+  for (const [what, is, want] of [
+    ["the day after", after(now - 1, 4, now), "first 0 5 2"],
+    ["the same day again", after(now, 4, now), "again 0 4 2"],
+    ["after a day without", after(now - 2, 4, now), "first 0 1 2"],
+    ["the very first", after(0, 0, now), "first 0 1 2"],
+    ["yesterday's, won after midnight", after(now - 2, 4, now - 1), "first -1 5 2"],
+    ["yesterday's, when today is done already", after(now, 4, now - 1), "late 0 4 2"],
+    ["after a clock that was wrong", after(now + 300, 9, now), "first 0 1 2"],
+  ])
+    ok(is === want, what, is, "not", want);
+  /* whoever asks the clock at the moment of the win gives yesterday's place to today */
+  for (const g of readdirSync(new URL("../games", import.meta.url))) {
+    const file = new URL(`../games/${g}/src/main.ts`, import.meta.url);
+    if (!existsSync(file)) continue;
+    const code = readFileSync(file, "utf8");
+    ok(
+      !/save\.today = \{ day: (?!0)/.test(code),
+      g,
+      "notes the day of a win by itself, without wonDay() of shared/day.ts",
+    );
+    ok(!/wonDay\([^)]*dayNow/.test(code), g, "asks for the day when it is won, not when it is opened");
+  }
+}
+
 /* ---------- "Updated" on a level that plays differently since somebody did it ---------- */
 {
   globalThis.FACES = { now: { a: "1", b: "2", c: "3" }, changed: ["a"] };

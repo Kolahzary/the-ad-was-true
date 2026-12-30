@@ -13,6 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { dayNow, wonDay } from "../../../shared/day";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, box, curve, done, line, oval, words, type G } from "./brush";
@@ -44,6 +45,8 @@ let track: Track = tracks[0],
   rest = 0,
   count = 0,
   overAt = -1,
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0,
   eyes: Eye[] = [],
   cam = { x: 0, y: 0 },
   /** Time stands still until the finger did it: only on the very first track. */
@@ -55,12 +58,10 @@ let track: Track = tracks[0],
 const store = () => keep("fins", JSON.stringify(save));
 const bits = makeBits();
 const isToday = () => track.id === "today";
-/** Days since the first of January 1970, where the player is. */
-const dateNow = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const ME = 14,
   FACES: Record<string, number> = { Otto: 21, Wilma: 3, Quentin: 16, Pim: 7, Greta: 23, "The Count": 27 };
 const airOf = (): Air => {
-  const i = isToday() ? dateNow() % 4 : chapters.findIndex((c) => c.levels.includes(track));
+  const i = isToday() ? day % 4 : chapters.findIndex((c) => c.levels.includes(track));
   return (["village", "mountain", "canyon", "storm", "fair", "coast"] as const)[Math.max(0, i)];
 };
 const secs = (n: number) => `${(n / HZ).toFixed(1)} s`;
@@ -266,10 +267,11 @@ const placed = (b: Tool[], old = true) => {
   bits.clear();
 };
 /** Runs of the day are only good on that day. */
-const key = () => (isToday() ? `t${dateNow()}` : track.id);
+const key = () => (isToday() ? `t${day}` : track.id);
 const start = (id: string) => {
   wake();
-  track = id === "today" ? todayOf(dateNow()) : tracks.find((t) => t.id === id)!;
+  if (mode === "menu" || !day) day = dayNow();
+  track = id === "today" ? todayOf(day) : tracks.find((t) => t.id === id)!;
   const old = read(save.best[key()]?.run)?.bag;
   bag =
     track.bag ??
@@ -473,7 +475,7 @@ const menu = () => {
   if (save.done.d6 && !save.done.e1)
     $("total").insertAdjacentHTML("afterbegin", `${tracks.length - OLD} new tracks are waiting!<br>`);
   const t = save.today,
-    d = dateNow();
+    d = dayNow();
   $("today").querySelector("b")!.textContent =
     t.day === d
       ? `${["", "Third", "Second", "Won"][t.stars] ?? "Won"}${save.best[`t${d}`] ? ` in ${secs(save.best[`t${d}`].n)}` : ""}${t.row > 1 ? `, ${t.row} days in a row` : ""}`
@@ -499,12 +501,11 @@ const finish = () => {
     next = tracks[tracks.indexOf(track) + 1];
   if (!old || mine < old) save.best[k] = { n: mine, run: write({ bag, first: race.first, taps: race.taps }) };
   if (isToday()) {
-    const d = dateNow(),
-      t = save.today;
-    /* yesterday's runs are of no use any more */
-    for (const q of Object.keys(save.best)) if (/^t\d/.test(q) && q !== k) delete save.best[q];
-    if (t.day === d) t.stars = Math.max(t.stars, got);
-    else save.today = { day: d, stars: got, row: t.day === d - 1 ? t.row + 1 : 1 };
+    const t = save.today,
+      is = wonDay(t, day);
+    if (is !== "late") t.stars = is === "again" ? Math.max(t.stars, got) : got;
+    /* runs of the days before are of no use any more */
+    for (const q of Object.keys(save.best)) if (/^t\d/.test(q) && q !== `t${t.day}`) delete save.best[q];
   } else {
     save.done[track.id] = Math.max(save.done[track.id] ?? 0, got);
     markWon(save, track.id);

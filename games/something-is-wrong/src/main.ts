@@ -1,4 +1,5 @@
 // Something is wrong here: the rooms on the screen, the finger, and the menus. What is wrong and why is in rooms.ts.
+import { dayNow, wonDay } from "../../../shared/day";
 import {
   $,
   chaptersOf,
@@ -53,6 +54,8 @@ let level: Level = levels[0],
   /** How often this room was lost: every time something else is wrong. */
   again = 0,
   at = 0,
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0,
   found: { f: Found; t: number }[] = [],
   slips = 0,
   hints = 0,
@@ -69,8 +72,6 @@ let level: Level = levels[0],
   adT = 0;
 const store = () => keep("wrong", JSON.stringify(save));
 const bits = makeBits();
-/** Days since the first of January 1970, where the player is. */
-const dateNow = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const left = () => pic.wrong.filter((f) => !found.some((q) => q.f === f));
 
 /* ---------- the screen ---------- */
@@ -292,7 +293,7 @@ const tell = () =>
 const begin = () => {
   mode = "play";
   slips = 0;
-  fresh(level === TODAY ? todayOf(dateNow() * 10 + again).pic : pictureOf(level, again));
+  fresh(level === TODAY ? todayOf(day * 10 + again).pic : pictureOf(level, again));
   only("hud", "panel");
   size();
   count();
@@ -300,6 +301,7 @@ const begin = () => {
 };
 const start = (id: string) => {
   wake();
+  if (mode === "menu" || !day) day = dayNow();
   again = 0;
   night = { seed: 1 + Math.floor(Math.random() * 1e6), n: 0 };
   level = id === "today" ? TODAY : id === "night" ? NIGHT : levels.find((l) => l.id === id)!;
@@ -331,7 +333,7 @@ const menu = () => {
   if (chapters.slice(0, 4).every((c) => c.levels.every((l) => save.done[l.id])) && !save.done.e1)
     $("total").insertAdjacentHTML("beforeend", "<br />Twelve new rooms: the same place, some time later!");
   const t = save.today,
-    d = dateNow();
+    d = dayNow();
   $("today").querySelector("b")!.textContent =
     t.day === d
       ? `Done with ${t.stars} ${t.stars === 1 ? "star" : "stars"}${t.row > 1 ? `, ${t.row} days in a row` : ""}`
@@ -371,10 +373,9 @@ const won = () => {
     next = levels[levels.indexOf(level) + 1];
   let more = "";
   if (level === TODAY) {
-    const d = dateNow(),
-      t = save.today;
-    if (t.day === d) t.stars = Math.max(t.stars, got);
-    else save.today = { day: d, stars: got, row: t.day === d - 1 ? t.row + 1 : 1 };
+    const t = save.today,
+      is = wonDay(t, day);
+    if (is !== "late") t.stars = is === "again" ? Math.max(t.stars, got) : got;
     if (save.today.row > 1) more = `<p>${save.today.row} days in a row.</p>`;
   } else {
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, got);

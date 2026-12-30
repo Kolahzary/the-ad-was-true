@@ -1,4 +1,5 @@
 // Under the sand: the finger, the camera, who does what, the storm and the menus. The rules are in rules.ts, the maps in maps.ts.
+import { dayNow, wonDay } from "../../../shared/day";
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
@@ -38,13 +39,14 @@ let W: R.World = R.begin(maps[0]),
   queue: string[] = [],
   told = "",
   /** Until when the page says how a rock moves. */
-  pushT = 0;
+  pushT = 0,
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0;
 let flies: { good: R.Good; x: number; y: number; to: [number, number]; you: boolean; t: number }[] = [],
   floats: { x: number; y: number; t: number; w: string; c: string; s: number }[] = [];
 const bits = makeBits();
 const store = () => keep("sand", JSON.stringify(save));
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-const dateNow = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const isToday = () => W.c.id === "today";
 const NAME: Record<R.Job, string> = { dig: "Dig", chop: "Chop", carry: "Carry", saw: "Saw", build: "Build" };
 const GOOD: Record<string, string> = {
@@ -261,7 +263,8 @@ const setUp = (w: R.World) => {
 };
 const start = (id: string) => {
   wake();
-  setUp(R.begin(id === "today" ? todayOf(dateNow()) : maps.find((m) => m.id === id)!));
+  if (mode === "menu" || !day) day = dayNow();
+  setUp(R.begin(id === "today" ? todayOf(day) : maps.find((m) => m.id === id)!));
   mode = "play";
   between.played(W.c.name, W.c.id);
   only("hud", "crew");
@@ -371,10 +374,9 @@ const over = () => {
     const left = Math.floor(W.c.time - W.t),
       n = R.starsFor(W.c, left);
     if (isToday()) {
-      const d = dateNow(),
-        t = save.today;
-      if (t.day === d) t.stars = Math.max(t.stars, n);
-      else save.today = { day: d, stars: n, row: t.day === d - 1 ? t.row + 1 : 1 };
+      const t = save.today,
+        is = wonDay(t, day);
+      if (is !== "late") t.stars = is === "again" ? Math.max(t.stars, n) : n;
     } else {
       save.done[W.c.id] = Math.max(save.done[W.c.id] ?? 0, n);
       markWon(save, W.c.id);
@@ -423,7 +425,7 @@ const menu = () => {
   const got = maps.reduce((a, m) => a + Math.min(3, save.done[m.id] ?? 0), 0),
     now = maps.find((m, i) => open(i) && !save.done[m.id]) ?? maps.find((m) => (save.done[m.id] ?? 0) < 3) ?? maps[0],
     t = save.today,
-    d = dateNow();
+    d = dayNow();
   $("total").innerHTML = `<b>${got}</b> of ${maps.length * 3} stars`;
   /* somebody who had found everybody before there were more places */
   if (maps.slice(0, OLD).every((m) => save.done[m.id]) && !maps.slice(OLD).some((m) => save.done[m.id]))

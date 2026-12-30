@@ -1,4 +1,5 @@
 // The sushi belt: a tap sends a plate onto the belt. Here are the steps between two taps, the cards and the weeks.
+import { dayNow, wonDay } from "../../../shared/day";
 import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { bar, kitchenFor, layout, rowAt, rowUnder, seatOf, track, whoOf, type Shown, type View } from "./bar";
@@ -47,6 +48,8 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   mood: Shown["mood"] = "calm",
   tip = -1,
   wentBack = false,
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0,
   wait = 0,
   pending: (() => void) | null = null,
   adT = 0,
@@ -56,10 +59,6 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   who = whoOf(e, "a1");
 const store = () => keep("belt", JSON.stringify(save)),
   bits = makeBits(),
-  dayNow = () => {
-    const q = new Date();
-    return Math.floor(Date.UTC(q.getFullYear(), q.getMonth(), q.getDate()) / 864e5);
-  },
   isToday = () => night.id === "today",
   moving = () => steps.length > 0 || flies.length > 0;
 
@@ -139,8 +138,9 @@ const RULE: Record<R.Kind, string> = {
 };
 const start = (id: string) => {
   wake();
-  night = id === "today" ? todayOf(dayNow()) : nights.find((n) => n.id === id)!;
-  open(night.e, id === "today" ? `day${dayNow()}` : id);
+  if (mode === "menu" || !day) day = dayNow();
+  night = id === "today" ? todayOf(day) : nights.find((n) => n.id === id)!;
+  open(night.e, id === "today" ? `day${day}` : id);
   mode = "play";
   only("hud", "panel");
   $("name").textContent = night.name;
@@ -339,8 +339,7 @@ const won = () => {
   }
   let more = wentBack ? "" : " And you never had to take a plate back!";
   if (isToday()) {
-    const q = dayNow();
-    if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
+    wonDay(save.today, day);
     more += save.today.row > 1 ? ` ${save.today.row} days in a row.` : " Tomorrow there is another one.";
   } else {
     save.done[night.id] = Math.max(save.done[night.id] || 0, wentBack ? 1 : 2);

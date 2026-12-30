@@ -1,4 +1,5 @@
 // The magician's rings: a finger turns a ring, a bead knocks, a ring comes off. Here are the finger, the cards and the acts.
+import { dayNow, wonDay } from "../../../shared/day";
 import { $, TAU, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as R from "./rules";
@@ -82,14 +83,10 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   adStep = -1,
   finger: [number, number] | null = null,
   key = 0,
-  /** The day whose tangle is on the stage. It stays that day, also when it is done after midnight. */
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
   day = 0;
 const store = () => keep("rings", JSON.stringify(save)),
   bits = makeBits(),
-  dayNow = () => {
-    const q = new Date();
-    return Math.floor(Date.UTC(q.getFullYear(), q.getMonth(), q.getDate()) / 864e5);
-  },
   isToday = () => now.id === "today",
   mod = (a: number) => ((a % R.N) + R.N) % R.N;
 
@@ -183,7 +180,7 @@ const set = (x: number[]) => {
 };
 const start = (id: string) => {
   wake();
-  day = dayNow();
+  if (mode === "menu" || !day) day = dayNow();
   open(id === "today" ? todayOf(day) : shows.find((x) => x.id === id)!);
   mode = "play";
   only("hud", "panel");
@@ -332,8 +329,7 @@ const won = () => {
   wait = still ? 0.6 : 1.5;
   let more = "";
   if (isToday()) {
-    const q = day;
-    if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
+    wonDay(save.today, day);
     more = save.today.row > 1 ? ` ${save.today.row} days in a row.` : " Tomorrow there is another one.";
   } else {
     save.done[now.id] = Math.max(save.done[now.id] || 0, got);

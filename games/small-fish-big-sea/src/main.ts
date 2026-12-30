@@ -1,4 +1,5 @@
 // Small fish, big sea: eat who is smaller, get away from who is bigger, until it is the other way round.
+import { dayNow, wonDay } from "../../../shared/day";
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { daily } from "./daily.ts";
@@ -34,6 +35,8 @@ let save: Save = { done: {}, whole: {}, pearl: {}, seen: false, today: { day: 0,
   jolt = 0,
   after = 0,
   told = 0,
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0,
   rocks: HTMLCanvasElement | null = null,
   scale = 40,
   drag: { id: number; ox: number; oy: number; x: number; y: number } | null = null,
@@ -48,10 +51,6 @@ const keys = new Set<string>(),
   g = cv.getContext("2d")!,
   bits = makeBits(),
   store = () => keep("fish", JSON.stringify(save)),
-  dayNow = () => {
-    const q = new Date();
-    return Math.floor(Date.UTC(q.getFullYear(), q.getMonth(), q.getDate()) / 864e5);
-  },
   isToday = () => now.id === "today",
   isOpen = (i: number) => i <= seas.filter((x) => save.done[x.id]).length + 2,
   foeSize = () => now.hunters.A;
@@ -133,11 +132,10 @@ const set = (p: S.Plan, hearts = S.HEARTS) => {
 };
 const start = (id: string) => {
   wake();
+  if (mode === "menu" || !day) day = dayNow();
   if (id !== now.id) falls = 0;
   set(
-    id === "today"
-      ? daily(DAYS[((dayNow() % DAYS.length) + DAYS.length) % DAYS.length])
-      : seas.find((x) => x.id === id)!,
+    id === "today" ? daily(DAYS[((day % DAYS.length) + DAYS.length) % DAYS.length]) : seas.find((x) => x.id === id)!,
     falls > 1 ? S.HEARTS + 2 : S.HEARTS,
   );
   mode = "play";
@@ -235,8 +233,7 @@ const ended = () => {
     id = now.id;
   let more = "";
   if (isToday()) {
-    const q = dayNow();
-    if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
+    wonDay(save.today, day);
     more = save.today.row > 1 ? `${save.today.row} days in a row.` : "Tomorrow there is another sea.";
   } else {
     if (whole) save.whole[id] = 1;

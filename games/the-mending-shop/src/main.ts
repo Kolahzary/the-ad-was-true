@@ -1,4 +1,5 @@
 // The mending shop: who is at the door, what lies on the table, and the shelf. The three kinds of work are in dish.ts, pane.ts and engine.ts.
+import { dayNow, wonDay } from "../../../shared/day";
 import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import type { Bench, Hooks } from "./bench";
@@ -37,15 +38,13 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   adStep = 0,
   finger: [number, number, number] | null = null,
   pointer = -1,
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0,
   /** What the keys hold. */
   key = -1,
   keyAt: [number, number] = [0, 0];
 const store = () => keep("mend", JSON.stringify(save)),
   bits = makeBits(),
-  dayNow = () => {
-    const d = new Date();
-    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-  },
   isToday = () => thing.id === "today",
   /** After the heart of the clock, and after the bridge, the whole village looks on. */
   scene = () => (thing.id === "f6" ? "clock" : thing.id === "h6" ? "bridge" : ""),
@@ -137,7 +136,8 @@ const FIRST: Record<string, string> = {
 };
 const start = (id: string) => {
   wake();
-  setup(id === "today" ? todayOf(dayNow()) : things.find((t) => t.id === id)!);
+  if (mode === "menu" || !day) day = dayNow();
+  setup(id === "today" ? todayOf(day) : things.find((t) => t.id === id)!);
   mode = "play";
   mood = "sad";
   finger = null;
@@ -173,8 +173,7 @@ const thanks = () => {
   const before = things.filter((t) => save.done[t.id]).length;
   let more = "";
   if (isToday()) {
-    const d = dayNow();
-    if (save.today.day !== d) save.today = { day: d, row: save.today.day === d - 1 ? save.today.row + 1 : 1 };
+    wonDay(save.today, day);
     more = `<p>${save.today.row > 1 ? `${save.today.row} days in a row. ` : ""}Tomorrow somebody else stands at the door.</p>`;
   } else {
     save.done[thing.id] = 1;

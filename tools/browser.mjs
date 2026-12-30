@@ -2929,6 +2929,156 @@ const told = (game) => async (page, check) => {
   check(new Set(w.rows().map((r) => `${r.game}/${r.level}`)).size === 1, "arrives as", kinds().join());
 };
 
+/* ---------- the place of the day, begun before midnight and won after it ---------- */
+/** How each game is won here: with the rules' own words where that is quick, without waiting for the pictures. */
+const DAILY = {
+  "bring-the-sheep-home": () => {
+    for (const i of herd.best()) {
+      const [clientX, clientY] = herd.gate(i);
+      document.getElementById("cv").dispatchEvent(new MouseEvent("click", { clientX, clientY }));
+      for (let n = 0; n < 900 && herd.running; n++) herd.tick(0.1);
+    }
+  },
+  "drive-the-digger": () => {
+    const s = digger.s,
+      door = s.cells.indexOf(11),
+      wide = s.cells.length / digger.m.h;
+    s.mode = "down";
+    s.cells.fill(0, 0, door - (door % wide));
+    s.x = (door % wide) + 1;
+    s.y = Math.floor(door / wide) - 2;
+    dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    for (let n = 0; n < 200 && s.mode !== "done"; n++) digger.tick(0.05);
+  },
+  "everything-fits": () => flat.f.keys[0].forEach((s, i) => flat.put(i, s)),
+  "fins-or-shoes": () => {
+    for (const b of document.querySelectorAll("#shelf button")) if (document.getElementById("off").disabled) b.click();
+    document.getElementById("off").click();
+    for (let n = 0; n < 900 && fins.mode !== "over"; n++) fins.tick(0.5);
+  },
+  "small-fish-big-sea": () => {
+    const s = reef.s,
+      boss = s.fish.find((f) => f.boss);
+    s.size = 6;
+    boss.x = s.x;
+    boss.y = s.y;
+    reef.pull = [0.01, 0];
+  },
+  "something-is-wrong": () => {
+    for (let n = 0; n < 20; n++) wrong.tick(0.1);
+    /* one wrong thing is enough here, the first that is in this room */
+    const f = wrong.pic.wrong.find((q) => q.at.some((p) => p.room === wrong.at)),
+      [x, y, w, h] = f.at.find((p) => p.room === wrong.at).box,
+      [a, b] = wrong.xy(x + w / 2, y + h / 2);
+    wrong.pic.wrong.splice(0, 99, f);
+    document.getElementById("cv").dispatchEvent(new PointerEvent("pointerdown", { clientX: a, clientY: b }));
+  },
+  "the-mending-shop": () => {
+    for (let n = 0; n < 400 && mend.mode === "play"; n++) {
+      const q = mend.bench.next();
+      if (q) {
+        for (let t = 0; t < Math.max(1, q.taps); t++) {
+          mend.bench.down(...q.from, false);
+          if (!q.taps) mend.bench.move(...q.to);
+          mend.bench.up(false);
+        }
+      }
+      mend.tick(0.3);
+    }
+  },
+  "the-old-house": () => {
+    const press = (id) => {
+      const [clientX, clientY] = attic.at(id);
+      document.getElementById("cv").dispatchEvent(new MouseEvent("click", { clientX, clientY }));
+      attic.tick(1);
+    };
+    for (let n = 0; n < 40 && attic.todo.length; n++) press(attic.todo[0].split(":")[0]);
+    document.getElementById("say").click();
+    for (const [gap, is] of Object.entries(attic.c.answer)) {
+      document.querySelector(`#card [data-gap="${gap}"]`).click();
+      document.querySelector(`#card [data-pick="${is}"]`).click();
+    }
+    document.getElementById("ok").click();
+  },
+  "the-sushi-belt": () => {
+    for (const r of belt.way()) {
+      belt.tap(r);
+      for (let n = 0; belt.busy && n < 300; n++) belt.tick(0.2, false);
+    }
+  },
+  "three-tools": () => {
+    for (const h of house.solve().way) {
+      house.doit(h);
+      for (let n = 0; house.busy && n < 100; n++) house.tick(0.1);
+    }
+  },
+  "under-the-sand": () => {
+    sand.world.over = "won";
+    sand.world.events.push({ is: "won" });
+    sand.walk(0, 1);
+  },
+  "whole-cakes-only": () => {
+    cakes.state.over = "done";
+  },
+};
+/** What each of them is called in the page. */
+const HANDLE = {
+  "bring-the-sheep-home": "herd",
+  "drive-the-digger": "digger",
+  "everything-fits": "flat",
+  "fins-or-shoes": "fins",
+  "small-fish-big-sea": "reef",
+  "something-is-wrong": "wrong",
+  "the-mending-shop": "mend",
+  "the-old-house": "attic",
+  "the-sushi-belt": "belt",
+  "three-tools": "house",
+  "under-the-sand": "sand",
+  "whole-cakes-only": "cakes",
+};
+/** Begun at 23:58 with a row of four days, won at 00:07: it counts for the day it belongs to, and the new day is still to be played. */
+const overMidnight = (game) => async (page, check, look) => {
+  const at = (h, m) => new Date(2027, 0, h > 12 ? 4 : 5, h, m),
+    day = Date.UTC(2027, 0, 4) / 864e5,
+    key = saves.keys[game];
+  await page.clock.setFixedTime(at(23, 58));
+  /* time in the game only goes on when the visit says so */
+  await page.addInitScript(
+    ([key, today]) => {
+      window.requestAnimationFrame = () => 1;
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ done: {}, seen: true, today }));
+    },
+    [key, { day: day - 1, row: 4, stars: 3, used: 30 }],
+  );
+  const win = async () => {
+    await page.evaluate(DAILY[game]);
+    await page.evaluate((name) => {
+      const it = window[name];
+      for (let n = 0; n < 80 && it.mode !== "menu"; n++) it.tick(0.1);
+    }, HANDLE[game]);
+    await look("won");
+    await page.evaluate((name) => window[name].menu(), HANDLE[game]);
+  };
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.waitForSelector("#today:visible");
+  const line = () => page.locator("#today").textContent(),
+    saved = () => page.evaluate((k) => JSON.parse(localStorage[k]).today, key);
+  check(/4 days in a row/.test(await line()), "before midnight the button says", await line());
+  await page.click("#today");
+  await page.clock.setFixedTime(at(0, 7));
+  await win();
+  const now = await saved();
+  check(now.day === day, "won after midnight, it counts for", now.day - day, "days later");
+  check(now.row === 5, "the row of 4 days is now", now.row);
+  check(/^\D*5 days in a row/.test(await line()), "after midnight the button says", await line());
+  await look("the new day");
+  /* and it can be, with another place */
+  await page.click("#today");
+  await win();
+  const then = await saved();
+  check(then.day === day + 1 && then.row === 6, "the new day, won as well, gives", JSON.stringify(then));
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -2975,6 +3125,8 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "no shoes", size, false, noShoes) });
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "overnight", size, false, overnight) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
+  for (const g of games)
+    if (DAILY[g]) jobs.push({ run: (b) => visit(b, `over midnight ${g}`, size, false, overMidnight(g)) });
   if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });
   if (games.includes("the-short-runway")) jobs.push({ run: (b) => visit(b, "short runway", size, false, shortRunway) });
   if (games.includes("judge-under-the-tree")) {

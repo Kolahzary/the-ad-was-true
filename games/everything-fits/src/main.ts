@@ -1,4 +1,5 @@
 // Everything fits in this flat: the pieces under the finger, the wishes, and the street. The rules are in rules.ts.
+import { dayNow, wonDay } from "../../../shared/day";
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { U, head, isRoom, piece, sign } from "./art";
@@ -38,14 +39,14 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   night = 0,
   time = 0,
   mode: Mode = "menu",
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0,
   adT = 0,
   adFinger: [number, number, number] | null = null,
   /** The piece that the keys move. */
   key = -1;
 const store = () => keep("flat", JSON.stringify(save));
 const bits = makeBits();
-/** Days since the first of January 1970, where the player is. */
-const dateNow = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 const houseOf = (h: Flat) => houses.find((q) => q.id === h.id[0])!,
   nameOf = (h: Flat) => (h.id === "today" ? "Today's home" : houseOf(h).name),
   /** The five homes in a house. */
@@ -332,7 +333,8 @@ const setup = (h: Home) => {
 };
 const start = (id: string) => {
   wake();
-  setup(id === "today" ? todayOf(dateNow()) : homes.find((h) => h.id === id)!);
+  if (mode === "menu" || !day) day = dayNow();
+  setup(id === "today" ? todayOf(day) : homes.find((h) => h.id === id)!);
   mode = "play";
   only("hud", "panel");
   $("name").textContent = nameOf(f);
@@ -492,11 +494,8 @@ const won = () => {
   });
   play("won");
   say(isRoom(f.pieces[0].kind) ? "It fits. The lights go on." : "It fits, and one can walk in.");
-  if (f.id === "today") {
-    const d = dateNow(),
-      t = save.today;
-    if (t.day !== d) save.today = { day: d, row: t.day === d - 1 ? t.row + 1 : 1 };
-  } else {
+  if (f.id === "today") wonDay(save.today, day);
+  else {
     save.done[f.id] = 1;
     markWon(save, f.id);
   }
@@ -550,7 +549,7 @@ const menu = () => {
   only("menu");
   const n = total(),
     next = homes.find((h, i) => !save.done[h.id] && isOpen(Math.floor(i / 5))),
-    d = dateNow(),
+    d = dayNow(),
     t = save.today;
   $("total").innerHTML = `<b>${n}</b> of ${homes.length} homes`;
   if (homes.every((h, i) => !!save.done[h.id] === i < OLD))

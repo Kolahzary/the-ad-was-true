@@ -1,4 +1,5 @@
 // Whole cakes only: the counter on the screen, dragging, the preview and the menus. The rules are in rules.ts.
+import { dayNow, wonDay } from "../../../shared/day";
 import {
   $,
   chaptersOf,
@@ -37,6 +38,8 @@ let day: Day = days[0],
   mode: Mode = "menu",
   time = 0,
   overAt = -1,
+  /** The day whose counter is open. It stays that day, also when it is won after midnight or tried again. */
+  date = 0,
   /** What is in the finger: which plate, where, and over which place. */
   drag: { h: number; x: number; y: number; id: number; far: boolean; sx: number; sy: number } | null = null,
   /** Chosen with a tap or a key instead of a finger. */
@@ -48,8 +51,6 @@ let day: Day = days[0],
 const store = () => keep("cakes", JSON.stringify(save));
 const bits = makeBits();
 const isToday = () => day.id === "today";
-/** Days since the first of January 1970, where the player is. */
-const dateNow = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
 
 /* ---------- what the eye sees: a little behind the rules ---------- */
 interface Shown {
@@ -605,8 +606,9 @@ const setUp = (d: Day) => {
 };
 const start = (id: string) => {
   wake();
+  if (mode === "menu" || !date) date = dayNow();
   mode = "play";
-  setUp(id === "today" ? todayOf(dateNow()) : days.find((l) => l.id === id)!);
+  setUp(id === "today" ? todayOf(date) : days.find((l) => l.id === id)!);
   only("hud", "undo");
   count();
   between.played(isToday() ? "Today's counter" : `${list.label(id)} ${day.name}`, day.id);
@@ -626,7 +628,7 @@ const menu = () => {
   list.paint(isToday() ? null : day.id);
   tellUpdated(save, $("chapters"));
   const t = save.today,
-    d = dateNow();
+    d = dayNow();
   $("today").querySelector("b")!.textContent =
     t.day === d
       ? `Done in ${t.used} plates${t.row > 1 ? `, ${t.row} days in a row` : ""}`
@@ -637,10 +639,9 @@ const menu = () => {
 const result = () => {
   if (S.over !== "done") return;
   if (isToday()) {
-    const d = dateNow(),
-      t = save.today;
-    if (t.day === d) t.used = Math.min(t.used, S.used);
-    else save.today = { day: d, used: S.used, row: t.day === d - 1 ? t.row + 1 : 1 };
+    const t = save.today,
+      is = wonDay(t, date);
+    if (is !== "late") t.used = is === "again" ? Math.min(t.used, S.used) : S.used;
   } else {
     save.done[day.id] = Math.max(save.done[day.id] ?? 0, R.starsFor(day, S));
     markWon(save, day.id);

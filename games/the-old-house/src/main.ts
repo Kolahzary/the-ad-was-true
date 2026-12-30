@@ -1,4 +1,5 @@
 // The secret of the old house: look around, listen, put the one next to the other, and say what happened.
+import { dayNow, wonDay } from "../../../shared/day";
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated, updated } from "../../../shared/updated";
 import { CASES, LETTER, LETTERS } from "./cases.ts";
@@ -38,6 +39,8 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   point: { x: number; y: number; till: number } | null = null,
   flies: { id: string; x: number; y: number; t: number }[] = [],
   tips = 0,
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0,
   asked = 0,
   gap = "",
   page = 0,
@@ -59,10 +62,6 @@ const runs = new Map<string, Run>(),
   solved = (n: number) => rooms(n).filter((id) => save.done[id]).length,
   over = (n: number) => !!save.done[lastOf(n)],
   isLast = (id: string) => id === lastOf(0) || id === lastOf(1),
-  dayNow = () => {
-    const q = new Date();
-    return Math.floor(Date.UTC(q.getFullYear(), q.getMonth(), q.getDate()) / 864e5);
-  },
   isToday = () => c.id === "today",
   PLACE: Record<string, string> = {
     kitchen: "The kitchen",
@@ -178,8 +177,9 @@ const bag = () => {
 /* ---------- a case ---------- */
 const start = (id: string, fresh = false) => {
   wake();
-  c = id === "today" ? daily(dayNow()) : CASES[ids.indexOf(id)];
-  const key = id === "today" ? id + dayNow() : id,
+  if (mode === "menu" || !day) day = dayNow();
+  c = id === "today" ? daily(day) : CASES[ids.indexOf(id)];
+  const key = id === "today" ? id + day : id,
     old = runs.get(key),
     goesOn = old && !fresh && !old.known.has("over");
   run = goesOn
@@ -411,8 +411,7 @@ const won = () => {
   run.known.add("over");
   play("won");
   if (isToday()) {
-    const q = dayNow();
-    if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
+    wonDay(save.today, day);
   } else {
     save.done[c.id] = Math.max(save.done[c.id] || 0, first ? 2 : 1);
     markWon(save, c.id);

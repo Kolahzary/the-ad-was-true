@@ -1,4 +1,5 @@
 // Bring the sheep home: open the gates one after the other, and everybody does what they always do.
+import { dayNow, wonDay } from "../../../shared/day";
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { barnAt, calm, flockPoint, gatePoint, ground, heart, high, P, scene, view, wide } from "./draw.ts";
@@ -30,6 +31,8 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   /** A gate that was tapped while everybody was still running. */
   next = -1,
   helped = false,
+  /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0,
   hint: { i: number; till: number } | null = null,
   swing: number[] = [],
   face = new Map<string, number>(),
@@ -47,15 +50,11 @@ const cv = $("cv") as HTMLCanvasElement,
   g = cv.getContext("2d")!,
   bits = makeBits(),
   store = () => keep("sheep", JSON.stringify(save)),
-  dayNow = () => {
-    const q = new Date();
-    return Math.floor(Date.UTC(q.getFullYear(), q.getMonth(), q.getDate()) / 864e5);
-  },
   isToday = () => now.id === "today",
   dayField = (): Ground => ({
     id: "today",
     name: "Field of the day",
-    code: DAYS[((dayNow() % DAYS.length) + DAYS.length) % DAYS.length],
+    code: DAYS[((day % DAYS.length) + DAYS.length) % DAYS.length],
   }),
   isOpen = (i: number) => i <= fields.filter((x) => save.done[x.id]).length + 2;
 
@@ -138,6 +137,7 @@ const set = (x: Ground) => {
 };
 const start = (id: string) => {
   wake();
+  if (mode === "menu" || !day) day = dayNow();
   set(id === "today" ? dayField() : fields.find((x) => x.id === id)!);
   mode = "play";
   only("hud", "panel");
@@ -261,8 +261,7 @@ const won = () => {
   const n = helped ? 1 : 2;
   let more = helped ? "" : "Without taking back one gate!";
   if (isToday()) {
-    const q = dayNow();
-    if (save.today.day !== q) save.today = { day: q, row: save.today.day === q - 1 ? save.today.row + 1 : 1 };
+    wonDay(save.today, day);
     more += save.today.row > 1 ? ` ${save.today.row} days in a row.` : " Tomorrow there is another one.";
   } else {
     save.done[now.id] = Math.max(save.done[now.id] || 0, n);
