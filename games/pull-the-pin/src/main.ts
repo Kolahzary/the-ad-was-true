@@ -1234,7 +1234,7 @@ const go = (id: string) => {
   show("hud", true);
   show("hint", true);
   $("name").textContent = `${label(id)} ${level.name}`;
-  between.played(`${label(id)} ${level.name}`);
+  between.played(`${label(id)} ${level.name}`, id);
   $("odd").textContent = `Guessing wins ${pct(id)}`;
   $("tip").textContent = cat4(level.hint ?? "");
 };
@@ -1279,8 +1279,10 @@ const over = () => {
     const all = ORDER.every((q) => save.done[q]);
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && !next ? "You finished the ad" : ["Got there", "Nicely done", "Perfect"][n - 1]}</h2><p>${hinted ? "The hint cost you one star. " : ""}Pulling pins at random wins this level ${pct(id)} of the time.</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>${sendable()}`;
     if (next) $("nx").onclick = () => go(next);
-  } else
+  } else {
+    between.lost();
     c.innerHTML = `<h2>${why(o.reason)}</h2><p>The right order exists. It takes ${level.parPins} ${level.parPins === 1 ? "pull" : "pulls"}.</p><button class="go" id="ag">Try again</button><div class="two"><button id="hn">Show me a pull</button><button id="lv">Levels</button></div>${tried.n >= STUCK ? sendable() : ""}`;
+  }
   $("ag").onclick = () => go(id);
   $("lv").onclick = menu;
   const h = document.getElementById("hn");

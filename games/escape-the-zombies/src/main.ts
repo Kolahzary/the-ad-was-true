@@ -876,7 +876,7 @@ const go = (id: string) => {
   show("hud", true);
   show("bar", true);
   $("name").textContent = `${label(id)} ${l.name}`;
-  between.played(`${label(id)} ${l.name}`);
+  between.played(`${label(id)} ${l.name}`, id);
   hud();
   mode = "play";
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
@@ -955,6 +955,7 @@ const over = () => {
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${next ? "Out of there" : "You left the building"}</h2><p>${s.steps} steps. ${s.steps <= level.par ? "Nobody does it much faster." : `Three stars take ${level.par} or fewer.`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next floor</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Floors</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);
   } else {
+    between.lost();
     c.innerHTML = `<h2>${s.over === "friend" ? "They got Tim" : "Bitten"}</h2><p>${slipped() ? "The sliding door was open, and an open door is open for them too." : s.over === "friend" ? "He walks one step behind you. Keep them away from him too." : "That last step was one too many. Take it back and look where he will go."}</p><button class="go" id="bk">One step back</button><div class="two"><button id="ag">Start over</button><button id="lv">Floors</button></div>`;
     $("bk").onclick = back;
   }

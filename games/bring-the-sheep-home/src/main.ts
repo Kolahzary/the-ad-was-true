@@ -149,7 +149,7 @@ const start = (id: string) => {
   say(c && c.fields[0] === now ? c.first : "Who runs where? Tap somebody to find out.");
   size();
   buttons();
-  between.played(isToday() ? now.name : `Field ${i + 1}, ${now.name}`);
+  between.played(isToday() ? now.name : `Field ${i + 1}, ${now.name}`, now.id);
 };
 const open = (i: number) => {
   if (!R.canTap(f, s, i)) return play("no");

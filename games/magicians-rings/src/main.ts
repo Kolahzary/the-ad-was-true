@@ -191,7 +191,7 @@ const start = (id: string) => {
   say(now.say);
   count();
   size();
-  between.played(isToday() ? "The tangle of the day" : `${shows.indexOf(now) + 1}, ${now.name}`);
+  between.played(isToday() ? "The tangle of the day" : `${shows.indexOf(now) + 1}, ${now.name}`, now.id);
 };
 /** The places where something lies on ring i: which are open, and which hold it. */
 const see = (i: number) => {

@@ -609,7 +609,7 @@ const start = (id: string) => {
   setUp(id === "today" ? todayOf(dateNow()) : days.find((l) => l.id === id)!);
   only("hud", "undo");
   count();
-  between.played(isToday() ? "Today's counter" : `${list.label(id)} ${day.name}`);
+  between.played(isToday() ? "Today's counter" : `${list.label(id)} ${day.name}`, day.id);
 };
 const list = levelList(
   chaptersOf(chapters),
@@ -670,6 +670,7 @@ const finish = () => {
     if (next && !isToday()) $("nx").onclick = () => start(next.id);
   } else {
     play("lost");
+    between.lost();
     const k = R.gone(day, S);
     card(
       `<h2>${S.over === "gone" ? `Too little ${A.CAKES[k].name}` : "The counter is full"}</h2><p>${S.over === "gone" ? `Nobody bakes ${A.CAKES[k].name} today, and what is left is not enough for the guests who want it.` : "No place for the next plate."} You can take plates back, as many as you like, and put them somewhere else.</p><button class="go" id="un">Take one back</button><div class="two"><button id="ag">Start over</button><button id="lv">Days</button></div>`,

@@ -143,7 +143,7 @@ const FX = {
     word(330, 600, "+" + b, "#ffd84a", 24);
   },
   wave(n) {
-    between.played(first() ? "" : T.name);
+    between.played(first() ? "" : T.name, n === 1 && !G.endless ? T.id : undefined);
     const rocco = n == LAST && WAVES[n - 1].some(([who]) => who == "raccoon");
     ui.banner = { s: rocco ? "Rocco is coming!" : "Wave " + n, t: 0, T: 1.6 };
     tone(392, 0.16, "square", 0.12);
@@ -310,6 +310,7 @@ const FX = {
     setTimeout(() => endModal(true), 1500);
   },
   lose() {
+    if (!G.endless) between.lost();
     [440, 392, 349, 262].forEach((f, i) => tone(f, 0.3, "triangle", 0.28, f * 0.97, i * 0.2));
     setTimeout(() => endModal(false), 1100);
   },

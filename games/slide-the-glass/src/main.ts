@@ -483,7 +483,7 @@ const start = (id: string) => {
     bar.hint ??
     (long() ? "The ring shows how long somebody waits. Three broken glasses or lost guests, and the bar closes." : "");
   count();
-  between.played(long() ? bar.name : `${label(id)} ${bar.name}`);
+  between.played(long() ? bar.name : `${label(id)} ${bar.name}`, bar.id);
 };
 /** The best long evening, kept at every glass: whoever leaves in the middle keeps it, too. */
 const best = () => {
@@ -579,6 +579,7 @@ const finish = () => {
     else $("lo").onclick = () => start("evening");
   } else {
     play("lost");
+    between.lost();
     card(
       `<h2>${S.over === "broken" ? "The bar is closed" : "No glasses left"}</h2><p>${why()}</p><button class="go" id="ag">Try again</button><div class="two"><button id="lv">Bars</button></div>`,
     );

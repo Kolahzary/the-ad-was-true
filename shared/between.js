@@ -81,8 +81,10 @@
     home: () => {
       location.href = "../index.html";
     },
-    /** A level starts, the fake ad doesn't count: the start page offers this game first. at: the level's name, if the save doesn't say enough. */
-    played: (at = "") => {
+    /** A level starts, the fake ad doesn't count: the start page offers this game first. at: the level's name, if the save doesn't say enough.
+        id: the level, when this is a new try at it, and not when somebody goes on where they were. See tried() below. */
+    played: (at = "", id) => {
+      between.tried(id);
       const game = location.pathname.split("/").at(-2);
       opened(game);
       try {
@@ -424,5 +426,111 @@ addEventListener("click", (e) => {
     addEventListener("storage", (e) => {
       if (game && linked() && between.reads.has(e.key)) between.afresh();
     });
+  }
+}
+/* The games tell us how a level went, unless somebody switches that off in Settings, see results.js and results/README.md. While it is off
+   nothing of it is even loaded, and nothing is remembered */
+{
+  /** For whoever has never touched the switch. What somebody chose stays as it is, whatever stands here. */
+  const ON_BY_DEFAULT = true;
+  const mine = document.currentScript?.src,
+    AT = "/*RESULTS_AT*/",
+    /* the day of the build */
+    BUILT = "/*BUILT*/",
+    /* in the app no page can go online. And a copy of the website on somebody's own computer has nothing to tell the real address */
+    can =
+      !!mine &&
+      location.host !== "appassets.androidplatform.net" &&
+      (/^http:\/\/127\.0\.0\.1:/.test(AT) || (/^https:/.test(AT) && location.protocol === "https:")),
+    game = location.pathname?.split("/").at(-2),
+    on = () => {
+      if (!can) return false;
+      try {
+        const v = localStorage["level-results"];
+        return v === "yes" || (v !== "no" && ON_BY_DEFAULT);
+      } catch {
+        /* a browser that keeps nothing could not keep a no either */
+        return false;
+      }
+    },
+    ask = (q) =>
+      fetch(`${AT}/`, {
+        method: "POST",
+        body: JSON.stringify(q),
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        /* also when the page is just being left */
+        keepalive: true,
+        signal: AbortSignal.timeout(15000),
+      });
+  let all = null,
+    loading = null,
+    early = [];
+  const load = () =>
+      (loading ??= Promise.all([
+        import(new URL("results.js", mine).href),
+        fetch(new URL("levels.json", mine)).then((r) => r.json()),
+      ])
+        .then(([{ results }, levels]) => {
+          all = results(localStorage, levels, ask, [between.telegram ? "telegram" : "web", BUILT, ""], on);
+          for (const [what, ...rest] of early) all[what](...rest);
+          early = [];
+          return all;
+        })
+        .catch((e) => {
+          loading = null;
+          throw e;
+        })),
+    /* a game never waits for this, and never hears of a mistake in it */
+    hear = (...what) => {
+      if (!on()) return;
+      try {
+        if (all) all[what[0]](...what.slice(1));
+        else early.push(what);
+      } catch {
+        /* a full storage */
+      }
+    };
+  /** Another try at a level begins. Only levels that everybody has: what is new every day, and endless ones, don't count. */
+  between.tried = (id) => id !== undefined && hear("tried", game, id);
+  /** The try that began last is lost. */
+  between.lost = () => hear("lost");
+  /** saved.ts, just before it saves: solved levels are in there. */
+  between.saving = (key, will) => {
+    if (on()) hear("saving", key, localStorage[key], will);
+  };
+  between.results = {
+    /** Whether this page can tell us anything at all. If not, Settings shows nothing of it. */
+    can,
+    on,
+    /** Whether something may be online that can be deleted. */
+    sent: () => {
+      try {
+        return !!JSON.parse(localStorage["level-results-kept"] ?? "null")?.who;
+      } catch {
+        return false;
+      }
+    },
+    /** The switch. Off counts at once, on only when it could begin: it throws if it can't. */
+    say: async (yes) => {
+      if (yes) (await load()).begin();
+      else localStorage["level-results"] = "no";
+    },
+    /** Switches it off and deletes what this device has sent. Throws if that can't be done now: then nothing more goes out, but it is still online. */
+    forget: async () => {
+      localStorage["level-results"] = "no";
+      await (await load()).forget();
+    },
+  };
+  if (can) {
+    /* what the last page could not send any more, or sent without hearing the answer */
+    if (on())
+      load()
+        .then(() => all.flush())
+        .catch(() => {});
+    const away = () => all?.flush();
+    /* put away, also in Telegram. Some browsers only say the second one */
+    document.addEventListener?.("visibilitychange", () => document.hidden && away());
+    addEventListener("pagehide", away);
   }
 }

@@ -209,6 +209,8 @@ const endModal = (win) => {
     if (win && !next) return tablesModal();
     if (win) sit(next.id);
     else {
+      /* the first wave says it by itself */
+      if (G.check.wave > 1) between.tried(T.id);
       fresh({ ...G.check, coins: G.check.coins + 40 * G.wave });
       close();
     }

@@ -418,7 +418,7 @@ const play = (m: number) => {
   $("ad").hidden = true;
   save.map = m;
   store();
-  between.played(MAPS[m].name);
+  between.played(MAPS[m].name, MAPS[m].id);
   g = new Sim(m, save.tries[MAPS[m].id] ?? 0, (Date.now() % 100000) | 1);
   W.load(g);
   mode = "play";
@@ -486,6 +486,7 @@ const finish = () => {
       { next: () => play(g.map + 1), re: () => play(g.map), maps: menu },
     );
   } else {
+    between.lost();
     save.tries[id] = Math.min(6, (save.tries[id] ?? 0) + 1);
     store();
     card(

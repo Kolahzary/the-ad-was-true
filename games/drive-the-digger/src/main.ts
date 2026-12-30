@@ -183,7 +183,7 @@ const start = (id: string) => {
   $("say").classList.add("yard");
   hud();
   say(isToday() ? "A new shaft, only for today. The door is at the bottom." : TOLD[id].before, 7);
-  between.played(isToday() ? "Mine of the day" : `${PLANS.indexOf(plan) + 1}, ${plan.name}`);
+  between.played(isToday() ? "Mine of the day" : `${PLANS.indexOf(plan) + 1}, ${plan.name}`, plan.id);
 };
 const float = (x: number, y: number, t: string, c = "#ffd94d") => floats.push({ x, y, t: 0, text: t, c });
 let sold = 0;

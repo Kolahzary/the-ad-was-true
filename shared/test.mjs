@@ -88,6 +88,19 @@ const open = (stored = {}, game = "x", [wide, high] = [360, 640]) => {
   return { w, view, between: w.between, stored, fire: (n, e) => (on[n] ?? []).forEach((f) => f(e)) };
 };
 
+/** Nobody can lose in these: they can only be solved, or left. */
+const NEVER_LOST = [
+  "bring-the-sheep-home",
+  "drive-the-digger",
+  "everything-fits",
+  "fins-or-shoes",
+  "magicians-rings",
+  "spell-your-way-out",
+  "the-mending-shop",
+  "the-old-house",
+  "the-winter-clearing",
+];
+
 /* ---------- the way back ---------- */
 for (const g of GAMES) {
   ok(page(g).includes('src="../../shared/between.js"'), g, "does not load between.js");
@@ -406,6 +419,28 @@ for (const [src, want] of [
 /* ---------- linked devices ---------- */
 await (await import("../devices/test.mjs")).testWorker(ok);
 await (await import("./devices.test.mjs")).testDevices(ok);
+
+/* ---------- how levels went ---------- */
+await (await import("../results/test.mjs")).testWorker(ok);
+await (await import("./results.test.mjs")).testResults(ok);
+{
+  const { TOP, allLevels } = await import("../tools/results.mjs"),
+    levels = await allLevels();
+  for (const g of GAMES.filter((g) => g !== "one-week-at-the-court")) {
+    ok(levels[g]?.levels.length > 7, g, "has no levels in tools/results.mjs");
+    const code = readdirSync(join(ROOT, "games", g, "src"))
+      .filter((f) => /\.(ts|js)$/.test(f))
+      .map((f) => read(`games/${g}/src/${f}`))
+      .join("\n");
+    ok(
+      /between\.tried\(|between\.played\([^;]*, [^;]*\b(id|q)\b[^;]*\);|between\.played\([^;]*, i\);/.test(code),
+      g,
+      "never says which level begins",
+    );
+    ok(code.includes("between.lost()") || NEVER_LOST.includes(g), g, "never says that a level is lost");
+  }
+  for (const g of Object.keys(TOP)) ok(levels[g], g, "in TOP is no game");
+}
 {
   /* the link for another device as a QR code. This one was read with another program, together with 200 others */
   const { qr } = await import("./qr.js"),

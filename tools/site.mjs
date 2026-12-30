@@ -3,7 +3,10 @@ import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { withAddress } from "./devices.mjs";
 import { DIST, ROOT, lib, put, tiles } from "./lib.mjs";
+import { allLevels } from "./results.mjs";
 lib();
+/* for how levels went, see results/README.md: asked for by the pages, and by the Worker that takes them */
+writeFileSync(join(DIST, "lib/levels.json"), JSON.stringify(await allLevels()));
 for (const d of ["pictures", "previews"]) cpSync(join(ROOT, "site", d), join(DIST, d), { recursive: true });
 /* the list for the bot, see telegram/. In this folder because neither the app nor the copy for offline takes it along */
 writeFileSync(join(DIST, "previews/games.json"), JSON.stringify(tiles()));

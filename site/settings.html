@@ -72,6 +72,12 @@
         background: none;
         border: 0;
       }
+      #helpCard {
+        display: block;
+      }
+      #helpCard p {
+        margin: 0;
+      }
       input {
         appearance: none;
         flex: none;
@@ -356,10 +362,36 @@
           </p>
         </details>
       </div>
+      <!-- every switch here is on its own: one never changes another -->
+      <div id="help" hidden>
+        <h2>How your levels go</h2>
+        <div class="box">
+          <label
+            ><span><b>Help us make the levels better</b></span
+            ><input type="checkbox" role="switch" id="results"
+          /></label>
+          <div id="helpCard">
+            <p id="helpOn">
+              <b>You're helping us make the levels better.</b> Your stars and tries show us which levels are too hard,
+              or too easy. Thank you!
+            </p>
+            <p id="helpOff" hidden>This is off, so we don't see your stars and tries.</p>
+          </div>
+        </div>
+        <details>
+          <summary>What is sent?</summary>
+          <p>
+            How your levels go: the level, your stars, your tries and when, and in Pull the pin and Save the dog how you
+            solved it. Also whether you play here, in Telegram or in the app, and a random number, so results from one
+            device stay together. No name, no account. It is kept in the European Union, at Cloudflare.
+          </p>
+        </details>
+        <button class="do quiet" id="forget" hidden>Delete what I sent</button>
+      </div>
       <h2>Move your progress</h2>
       <p id="where">
-        Your stars and levels stay on this device. To take them to another phone, or from the website to the app, copy
-        them here as a code and load the code there.
+        Your progress is saved on this device. To take it to another phone, or from the website to the app, copy it here
+        as a code and load the code there.
       </p>
       <button class="do" id="copy">Copy my progress</button>
       <textarea id="mine" class="part" aria-label="Your code" readonly hidden></textarea>
@@ -817,6 +849,52 @@
         $("where").textContent =
           "Your stars and levels are saved in your Telegram account, and are there on your other devices too. To take them to the website or the app, or from there to here, use a code.";
       });
+      /* ---------- how levels went ---------- */
+      const told = between.results,
+        drawHelp = () => {
+          $("help").hidden = !told?.can;
+          if (!told?.can) return;
+          const on = told.on();
+          $("results").checked = on;
+          $("helpOn").hidden = !on;
+          $("helpOff").hidden = on;
+          $("forget").hidden = !told.sent();
+        };
+      let asking = false;
+      const slowlyTold = async (say, f) => {
+        if (asking) return;
+        asking = true;
+        tell(say);
+        try {
+          tell(await f());
+        } catch {
+          tell("That did not work now. Is there internet? Try again later.");
+        }
+        asking = false;
+        drawHelp();
+      };
+      $("results").onchange = (e) => {
+        const on = e.target.checked;
+        settle();
+        slowlyTold("", async () => {
+          await told.say(on);
+          return on ? "Thank you! That helps." : "Off. Nothing is sent.";
+        });
+      };
+      $("forget").onclick = () =>
+        question($("forget"), {
+          title: "Delete what this device sent?",
+          text: "This deletes all of it at once, and switches it off. Your progress stays.",
+          label: "Delete it",
+          no: "Nothing was deleted.",
+          yes: () =>
+            slowlyTold("Deleting", async () => {
+              settle();
+              await told.forget();
+              return "Deleted, and switched off.";
+            }),
+        });
+      drawHelp();
       /* only the app has versions to choose from */
       if (location.host === "appassets.androidplatform.net") {
         $("versions").hidden = false;

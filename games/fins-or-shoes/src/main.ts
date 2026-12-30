@@ -449,7 +449,7 @@ const off = () => {
   buttons();
   head();
   say(track.text && !save.done[track.id] ? track.text : "");
-  between.played(isToday() ? track.name : `${list.label(track.id)} ${track.name}`);
+  between.played(isToday() ? track.name : `${list.label(track.id)} ${track.name}`, track.id);
 };
 const head = () => {
   const n = place(race);

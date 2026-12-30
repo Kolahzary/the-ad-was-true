@@ -147,7 +147,7 @@ const start = (id: string) => {
   say("", day.before, id === "a1" ? "Tap a place to see what it is." : "");
   strip();
   size();
-  between.played(`${days.indexOf(day) + 1}, ${day.name}`);
+  between.played(`${days.indexOf(day) + 1}, ${day.name}`, day.id);
 };
 const here = (i: number): Walker => ({ a: i, b: i, u: 0 });
 /** The hours between now and then, one by one. */
@@ -277,6 +277,7 @@ const lost = () => {
   mood = "sad";
   wait = still ? 0 : 1.5;
   play("lost");
+  between.lost();
   const [title, text] = lossOf(w, s, went);
   pending = () => {
     card(

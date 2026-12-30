@@ -148,7 +148,7 @@ const start = (id: string) => {
   say(FIRST[id] ?? night.before);
   buttons();
   size();
-  between.played(isToday() ? "The evening of the day" : `${nights.indexOf(night) + 1}, ${night.name}`);
+  between.played(isToday() ? "The evening of the day" : `${nights.indexOf(night) + 1}, ${night.name}`, night.id);
 };
 const open = (x: R.Evening, id: string) => {
   e = x;
@@ -313,6 +313,7 @@ const lost = () => {
   say("Nobody wants any of these.");
   mood = "sad";
   play("lost");
+  between.lost();
   wait = 0.9;
   pending = () => {
     const n = R.wrongFor(e, past),

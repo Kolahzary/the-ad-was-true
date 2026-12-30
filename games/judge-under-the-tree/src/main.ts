@@ -298,6 +298,10 @@ const begin = () => {
   high = $("panel").offsetHeight;
   size();
 };
+const again = () => {
+  between.tried(c.id);
+  begin();
+};
 const start = (id: string) => {
   wake();
   c = cases.find((x) => x.id === id)!;
@@ -308,7 +312,7 @@ const start = (id: string) => {
   begin();
   /* where people talk, the box is full of that: what happened comes first, on a card */
   if (c.says || c === cases[OLD]) intro();
-  between.played(`${list.label(id)}, ${c.name}`);
+  between.played(`${list.label(id)}, ${c.name}`, id);
 };
 const card = (html: string, low = false) => {
   const el = $("card");
@@ -449,6 +453,7 @@ const named = (m: number) => (c.hand ? two(c, m).join(" → ") : c.who[R.bits(m)
 const lost = (was: boolean, open: number[]) => {
   wrong++;
   play("lost");
+  between.lost();
   say(`<b>${itWas(did)}</b>`);
   const l = open.filter((m) => m !== blamed).map((m) => named(m)),
     or = l.length > 3 ? `${l.slice(0, 2).join(", ")} or ${l.length - 2} more` : l.join(" or "),
@@ -460,7 +465,7 @@ const lost = (was: boolean, open: number[]) => {
       `<h2>${itWas(did)}</h2>${text}<button class="go" id="ag">Try again</button><div class="two"><button id="lv">All cases</button></div>`,
       true,
     );
-    $("ag").onclick = begin;
+    $("ag").onclick = again;
     $("lv").onclick = menu;
     size(!still);
   };
@@ -609,7 +614,7 @@ const pause = () => {
     `<h2>${c.name}</h2><p>${c.before}</p><ul>${rules()}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">From the start</button><button id="lv">All cases</button><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
-  $("ag").onclick = begin;
+  $("ag").onclick = again;
   $("lv").onclick = menu;
 };
 const resume = () => {

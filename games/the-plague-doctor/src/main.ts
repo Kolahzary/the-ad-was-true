@@ -533,6 +533,7 @@ const end = () => {
     $("nx").onclick = () => (next ? start(next.id) : start("strange"));
   } else {
     play("lost");
+    between.lost();
     keepGame();
     card(
       `<h2>Too many had to leave</h2><p>${gone} people are in the next town now: ${because()}. It began earlier than tonight. Go back and do it differently.</p>${backs(true)}<div class="two"><button id="ag">From the first night</button><button id="lv">Towns</button></div>`,
@@ -605,8 +606,9 @@ const start = (id: string, fresh = false) => {
   const old = save.game;
   no = id === "strange" ? save.strange.n : 0;
   town = id === "strange" ? strange(no) : TOWNS.find((t) => t.id === id)!;
-  replay(!fresh && old && old.town === id && old.n === no ? old.did : []);
-  between.played(id === "strange" ? `Strange town ${no}` : town.name);
+  const goesOn = !fresh && old && old.town === id && old.n === no;
+  replay(goesOn ? old.did : []);
+  between.played(id === "strange" ? `Strange town ${no}` : town.name, goesOn ? undefined : town.id);
   if (S.now === "end" && !S.won) return end();
   resume();
 };

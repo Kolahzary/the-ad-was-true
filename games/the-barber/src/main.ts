@@ -677,6 +677,7 @@ const over = (good: boolean) => {
     store();
   }
   play(good ? "won" : "lost");
+  if (!good) between.lost();
   $("after").innerHTML = good
     ? `<div class="st">${starRow(got)}</div><div class="two">${next ? `<button class="go" id="nx">Next customer</button>` : `<button class="go" id="lv2">All done!</button>`}<button id="ag">Again</button><button id="lv">List</button></div>`
     : `<div class="two"><button class="go" id="ag">Another try</button><button id="lv">List</button></div>`;
@@ -730,7 +731,7 @@ const start = (id: string, again = false) => {
   show("new", !!l.text && !again);
   $("new").textContent = l.text ?? "";
   $("new").classList.toggle("up", !!l.bench);
-  between.played(`${list.label(id)} ${l.name}`);
+  between.played(`${list.label(id)} ${l.name}`, id);
 };
 const list = levelList(
   chaptersOf(chapters),

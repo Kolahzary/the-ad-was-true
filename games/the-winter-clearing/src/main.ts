@@ -146,7 +146,7 @@ const start = (id: string, kept?: R.Kept) => {
   }
   setUp(w ?? R.begin(c, 1 + Math.floor(Math.random() * 1e6)));
   mode = "play";
-  between.played(c.name);
+  between.played(c.name, w ? undefined : id);
   only("hud");
   if (!w) save.day = null;
   store();

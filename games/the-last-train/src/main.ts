@@ -1182,7 +1182,7 @@ const go = (id: string) => {
   for (const el of ["menu", "card", "ad"]) show(el, false);
   for (const el of ["hud", "bar"]) show(el, true);
   $("name").textContent = `${label(id)} ${l.name}`;
-  between.played(`${label(id)} ${l.name}`);
+  between.played(`${label(id)} ${l.name}`, id);
   cards();
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
   if (!fresh.length) {
@@ -1353,8 +1353,10 @@ const finish = () => {
     store();
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${toSea() ? "The sea!" : "You made it"}</h2><p>${n === 3 ? `Everybody is here, and the whole train.${toSea() ? `${following ? "" : " Nobody is left out there."} Take your shoes off.` : ""}` : s.left.length ? `${and(s.left)} ${s.left.length > 1 ? "have" : "has"} to walk the rest.` : "Everybody is here, but the train is shorter now."}</p>${toSea() && following ? "<p>But not everybody got a seat. Some still stand along the line, and the engine is warm.</p>" : ""}${log}${following ? `<button class="go" id="nx">${toSea() ? "Go back for them" : "Next journey"}</button>` : ""}<div class="two"><button id="ag">Again</button>${mark && n < 3 ? `<button id="bk">Back to ${mark.name}</button>` : ""}<button id="lv">Journeys</button></div>`;
     if (following) $("nx").onclick = () => go(following.id);
-  } else
+  } else {
+    between.lost();
     c.innerHTML = `<h2>They got the train</h2><p>Everybody had to run for it, ${Math.max(1, Math.round((s.x / level.long) * 100))} percent of the way.</p>${log}${mark ? `<button class="go" id="bk">Back to ${mark.name}</button>` : `<button class="go" id="ag">Try again</button>`}<div class="two">${mark ? `<button id="ag">Start over</button>` : ""}<button id="lv">Journeys</button></div>`;
+  }
   const b = document.getElementById("bk");
   if (b) b.onclick = back;
   $("ag").onclick = again;

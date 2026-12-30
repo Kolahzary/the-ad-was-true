@@ -3,6 +3,7 @@
 const page = typeof between === "undefined" ? null : between;
 export const keep = (key: string, value: string) => {
   if (page?.old) return;
+  page?.saving?.(key, value);
   try {
     localStorage[key] = value;
   } catch {

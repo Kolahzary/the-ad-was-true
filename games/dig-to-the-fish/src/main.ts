@@ -705,7 +705,7 @@ const go = (id: string) => {
   for (const el of ["menu", "card", "ad"]) show(el, false);
   show("hud", true);
   $("name").textContent = `${label(id)} ${l.name}`;
-  between.played(`${label(id)} ${l.name}`);
+  between.played(`${label(id)} ${l.name}`, id);
   hud();
   mode = "play";
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
@@ -773,6 +773,7 @@ const over = () => {
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You finished the ad" : three ? "Three happy fish" : many ? "Two happy fish" : "One happy fish"}</h2><p>${o.stars === 3 ? "Full to the top star." : `${three ? "The driest one got" : many ? "The drier one got" : "It got"} ${Math.min(...game.got)} drops. Three stars take ${game.need[2]}.`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);
   } else {
+    between.lost();
     const [t, why] = LOST[o.cause!];
     c.innerHTML = `<h2>${t}</h2><p>${why}${o.cause === "dry" ? ` ${many ? "Each fish needs" : "The fish needs"} ${game.need[0]} drops.` : ""}</p><button class="go" id="ag">Try again</button><div class="two"><button id="lv">Levels</button></div>`;
   }

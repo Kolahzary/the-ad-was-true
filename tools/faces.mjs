@@ -108,8 +108,7 @@ export const faceOf = ({ id, ...plays }, { but = [], rules = [] } = {}) =>
     .slice(0, 6);
 
 /** The word of every level of a game, or null for a game without. */
-export const facesOf = async (name) => {
-  const how = LEVELS[name];
+export const facesOf = async (name, how = LEVELS[name]) => {
   if (!how) return null;
   const dir = join(GAMES, name);
   if (how.dirs)

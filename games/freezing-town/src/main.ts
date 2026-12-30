@@ -1747,7 +1747,7 @@ const go = (l: Level, n = 0) => {
   $("panel").classList.remove("demo");
   const name = n ? `Night ${FIRST + n}: ${l.name}` : `${label(l.id)} ${l.name}`;
   $("name").textContent = name;
-  between.played(name);
+  between.played(name, n ? undefined : l.id);
   size();
   mode = "play";
   panel();
@@ -1837,6 +1837,7 @@ const over = () => {
     $("nx").onclick = () =>
       endless ? goNight(endless + 1) : next ? go(levels[levels.indexOf(level) + 1]) : goNight(save.night);
   } else {
+    between.lost();
     c.innerHTML = `<h2>Frozen solid</h2><p>${why(game)} You had to save ${level.need}.</p><button class="go" id="ag">Try again</button><div class="two2"><button id="lv">Levels</button></div>`;
   }
   c.classList.add("low");

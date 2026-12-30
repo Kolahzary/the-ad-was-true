@@ -210,7 +210,7 @@ const play = (i: number) => {
   store(save);
   start(course(i), i);
   snd.music(levels[i].world);
-  between.played("Level " + (i + 1));
+  between.played("Level " + (i + 1), i);
   $("readyT").textContent = "Level " + (i + 1);
   $("readyP").textContent = more(i)?.name ?? (levels[i].boss ? levels[i].world + ": boss!" : levels[i].world);
   $("readyH").textContent = more(i)?.hint ?? "";
@@ -385,7 +385,10 @@ const happened = (e: Event) => {
       store(save);
       snd.win();
       world.cheer(run);
-    } else if (!ad) snd.lose();
+    } else if (!ad) {
+      snd.lose();
+      between.lost();
+    }
     show("over");
     return;
   }

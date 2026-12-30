@@ -14,6 +14,7 @@ import { extname, join } from "node:path";
 import { LEVELS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
 import { make } from "../devices/here.mjs";
+import { make as takesResults } from "../results/here.mjs";
 import { pack, unpack } from "../shared/progress.js";
 
 const SIZES = (process.env.SIZES ?? "360x640 412x915").split(" ").map((s) => s.split("x").map(Number));
@@ -2671,6 +2672,263 @@ const inStepInTelegram = async (page, check, look) => {
   check((await page.inputValue("#link")) === third, "afterwards it has another link");
 };
 
+/* ---------- how levels went ---------- */
+/* here too the Worker runs right here, but behind a real address: what a page sends while it is being left, Playwright does not see */
+const listening = new Set(),
+  toResults = (r) => listening.has(new URL(r.url()).origin);
+const telling = async (context) => {
+  const w = await takesResults({ site: origin, levels: readFileSync(join(DIST, "lib/levels.json"), "utf8") }),
+    came = [],
+    site = http.createServer(async (req, res) => {
+      let body = "";
+      for await (const part of req) body += part;
+      came.push(JSON.parse(body));
+      const a = await w.ask(body, { origin: req.headers.origin ?? null });
+      res.writeHead(a.status, Object.fromEntries(a.headers)).end(await a.text());
+    });
+  await new Promise((ready) => site.listen(0, "127.0.0.1", ready));
+  const at = `http://127.0.0.1:${site.address().port}`;
+  listening.add(at);
+  context.on("close", () => {
+    site.closeAllConnections();
+    site.close();
+  });
+  await context.route(/\/lib\/between\.js$/, (r) =>
+    r.fulfill({
+      contentType: "text/javascript",
+      body: readFileSync(join(DIST, "lib/between.js"), "utf8").replace(
+        /AT = "[^"]*",(\s+\/\* the day of the build)/,
+        `AT = "${at}",$1`,
+      ),
+    }),
+  );
+  return {
+    w,
+    came,
+    kinds: () =>
+      w
+        .rows()
+        .map((q) => `${q.game}/${q.level} ${q.what} ${q.stars} ${q.try}`)
+        .sort(),
+  };
+};
+/** Wins the first level of Pull the pin with the keyboard. */
+const firstPins = async (page) => {
+  await page.goto(`${origin}${SITE}pull-the-pin/index.html`);
+  await page.waitForFunction(() => window.pin);
+  if (await page.isVisible("#skip")) await page.click("#skip");
+  else await page.evaluate(() => document.querySelector("#chapters button").click());
+  if (await page.isVisible("#st")) await page.click("#st");
+  await page.keyboard.press(
+    await page.evaluate(() => `${pin.sim.pins.findIndex((p) => p.id === pin.sim.level.solution[0]) + 1}`),
+  );
+  await page.waitForSelector("#nx:visible");
+};
+/** The switch: on by itself, a level won, off, everything deleted, on again. */
+const howItWent = async (page, check, look) => {
+  const { w, came, kinds } = await telling(page.context()),
+    settings = `${origin}${SITE}settings.html`,
+    state = async () => {
+      await page.waitForSelector("#help:visible");
+      return JSON.stringify([
+        await page.isChecked("#results"),
+        await page.isVisible("#helpOn"),
+        await page.isVisible("#helpOff"),
+        await page.isVisible("#forget"),
+      ]);
+    },
+    is = async (want, ...t) => check((await state()) === want, ...t, await state());
+  /* somebody new looks around: nothing to send, and no number yet */
+  await page.goto(home);
+  await page.goto(settings);
+  await is("[true,true,false,false]", "for somebody new the switch is");
+  check(!came.length, "sends something before anybody has played", JSON.stringify(came));
+
+  /* stars that are there already go out once */
+  await page.evaluate(() => (localStorage.kingwall = '{"done":{"greens":3,"radish":2,"forks":1}}'));
+  await page.evaluate(() => delete localStorage["level-results-kept"]);
+  await page.goto(home);
+  const old = ["greens had 3 0", "radish had 2 0", "forks had 1 0"].map((t) => `king-on-the-wall/${t}`).sort();
+  await soon(page, check, "the stars that are there don't arrive", async () => kinds().length === 3);
+  check(kinds().join() === old.join(), "of the old stars there is", kinds().join());
+  await page.goto(settings);
+  await page.locator("#help").scrollIntoViewIfNeeded();
+  await is("[true,true,false,true]", "after sending the switch is");
+  await page.click("#help summary");
+  await page.locator("#help").evaluate((e) => e.scrollIntoView());
+  await look("on");
+
+  /* a level, twice: what goes out when the game is left */
+  w.db.exec("DELETE FROM results");
+  came.length = 0;
+  await firstPins(page);
+  await page.click("#ag");
+  await page.goto(home);
+  await soon(page, check, "a level played is not told", async () => kinds().length === 2);
+  check(
+    /^pull-the-pin\/the-door begun 0 1,pull-the-pin\/the-door solved [123] 1$/.test(kinds().join()),
+    "a level played is",
+    kinds().join(),
+  );
+  const [row] = w.rows();
+  check(
+    row.place === "web" && /^\d{4}-\d\d-\d\d$/.test(row.games) && row.app === "",
+    "played at",
+    row.place,
+    row.games,
+  );
+  for (const q of came)
+    check(Object.keys(q).join() === "do,who,all" && q.all.every((a) => a.length === 10), "sends", JSON.stringify(q));
+
+  /* off: not one request, also after a reload, in another game and with new stars. What was sent can still be deleted */
+  await page.goto(settings);
+  await page.click("#results");
+  await said(page, "Off");
+  await is("[false,false,true,true]", "switched off it is");
+  await look("off");
+  const n = came.length,
+    silent = async (when) => {
+      await page.reload();
+      await firstPins(page);
+      await page.goto(home);
+      await page.goto(settings);
+      await page.waitForTimeout(300);
+      check(came.length === n, "sends something", when, JSON.stringify(came.slice(n)));
+    };
+  await silent("after it was switched off");
+  await page.click("#forget");
+  await page.waitForSelector("#ask:visible");
+  await look("delete");
+  await page.click("#no");
+  check(w.rows().length === 2, "deleted after a no");
+  await page.click("#forget");
+  await page.click("#yes");
+  await said(page, "Deleted");
+  check(!w.rows().length, "after deleting there is", w.rows().length);
+  await is("[false,false,true,false]", "after deleting the switch is");
+  check((await stars(page, "kingwall")).includes("greens"), "deleting takes the progress along");
+  came.length = n;
+  await silent("after deleting");
+
+  /* deleting straight away switches it off too. On again says so when it can't, and stays off */
+  const shut = (r) => r.abort("failed");
+  await page.context().route(/levels\.json$/, shut);
+  await page.click("#results");
+  await said(page, "That did not work");
+  await is("[false,false,true,false]", "without internet it is");
+  await page.context().unroute(/levels\.json$/, shut);
+  await page.click("#results");
+  await said(page, "Thank you");
+  await soon(page, check, "switched on it sends nothing", async () => kinds().length > 3);
+  await is("[true,true,false,true]", "switched on again it is");
+  await page.click("#forget");
+  await page.click("#yes");
+  await said(page, "Deleted");
+  check(!w.rows().length, "deleting while it is on leaves", w.rows().length);
+  await is("[false,false,true,false]", "deleted while it was on, the switch is");
+
+  /* the app can't go online: it has no switch and sends nothing */
+  const app = await page.context().newPage(),
+    before = came.length;
+  await page.context().route(`${APP}**`, (r) => {
+    const file = new URL(r.request().url()).pathname.slice(1);
+    if (file.startsWith("app/")) return r.fulfill({ json: { built: "1.18", playing: "1.18", auto: true, list: [] } });
+    if (file === "lib/between.js") return r.fallback();
+    return r.fulfill({ contentType: TYPES[extname(file)], body: readFileSync(join(DIST, file)) });
+  });
+  await app.goto(`${APP}settings.html`);
+  await app.waitForSelector("#versions:visible");
+  check(!(await app.isVisible("#help")), "the switch is in the app");
+  check(came.length === before, "the app sends something");
+  await app.close();
+};
+/** In Telegram: nothing while it is off, the account never gets the number, and it goes out when the window is put away. */
+const howItWentInTelegram = async (page, check) => {
+  const { w, came, kinds } = await telling(page.context()),
+    account = new Map();
+  await page.addInitScript(() => {
+    window.TelegramWebviewProxy = {
+      postEvent: (type, data) => {
+        const d = JSON.parse(data);
+        if (type === "web_app_invoke_custom_method")
+          account(d.method, d.params).then((result) =>
+            Telegram.WebView.receiveEvent("custom_method_invoked", { req_id: d.req_id, result }),
+          );
+      },
+    };
+  });
+  await page.exposeFunction("account", (method, { keys, key, value }) => {
+    if (method === "getStorageValues") return Object.fromEntries(keys.map((k) => [k, account.get(k) ?? ""]));
+    if (method === "getStorageKeys") return [...account.keys()];
+    if (method === "deleteStorageValues") keys.forEach((k) => account.delete(k));
+    else account.set(key, value);
+    return true;
+  });
+  const data = "user%3D4711777%26hash%3Dabc";
+  await page.goto(`${origin}${SITE}index.html#tgWebAppData=${data}&tgWebAppVersion=9.6`);
+  await page.goto(`${origin}${SITE}settings.html`);
+  await page.click("#results");
+  await said(page, "Off");
+  const n = came.length;
+  await firstPins(page);
+  await page.goto(home);
+  check(!n && !came.length, "sends something while it is off");
+  await page.goto(`${origin}${SITE}settings.html`);
+  await page.click("#results");
+  await said(page, "Thank you");
+  await soon(page, check, "switched on it sends nothing", async () => kinds().length === 1);
+  await page.goto(`${origin}${SITE}pull-the-pin/index.html`);
+  await page.waitForFunction(() => window.pin);
+  await page.evaluate(() => document.querySelectorAll("#chapters button")[1].click());
+  await page.waitForFunction(() => /the-floor/.test(localStorage["level-results-kept"]));
+  await page.evaluate(() => Telegram.WebView.receiveEvent("visibility_changed", { is_visible: false }));
+  await soon(page, check, "putting the window away sends nothing", async () => kinds().length === 2);
+  check(
+    w.rows().every((r) => r.place === "telegram"),
+    "played at",
+    w.rows()[0]?.place,
+  );
+  const { who } = w.rows()[0],
+    letters = JSON.stringify(came);
+  check(!letters.includes("4711777") && !letters.includes("hash"), "Telegram's data goes out", letters);
+  await soon(page, check, "the account has nothing", async () => account.has("save"));
+  const saves = await unpack(
+    [...account]
+      .filter(([k]) => k.startsWith(JSON.parse(account.get("save")).id))
+      .map(([, v]) => v)
+      .join(""),
+  );
+  check(!JSON.stringify([...account, saves]).includes(who), "the account has the number");
+};
+/** In every game: a level that begins, that is lost and that is won arrives as what it is. */
+const told = (game) => async (page, check) => {
+  const { w, kinds } = await telling(page.context()),
+    { save, levels } = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8"))[game];
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  /* not with a finger: on a slow computer the fake ad may be over before it gets there */
+  if (game !== "picnic-panic") await page.evaluate(() => document.getElementById("skip").click());
+  await play(page, game);
+  /* the endless road has no levels: here the first bridge */
+  if (game === "army-and-gates") await page.evaluate((id) => between.played("", id), levels[0][0]);
+  const waiting = () =>
+    page.evaluate(() => JSON.parse(localStorage["level-results-kept"] ?? '{"q":[]}').q.map((q) => q.slice(1, 7)));
+  await soon(page, check, "does not say which level begins", async () => (await waiting()).length > 0);
+  const [[, id, , what, , n]] = await waiting();
+  check(what === "begun" && n === 1 && levels.some(([k]) => k === id), "begins with", id, what, n);
+  check((await waiting()).length === 1, "one start is told as", JSON.stringify(await waiting()));
+  await page.evaluate(
+    ([key, id, slices]) => {
+      between.lost();
+      const text = slices ? "9" : JSON.stringify({ [key === "holdpath" ? "stars" : "done"]: { [id]: 1 } });
+      between.saving(slices ? "picnicBest" : key, text);
+    },
+    [save, id, game === "picnic-panic"],
+  );
+  await page.goto(home);
+  await soon(page, check, "does not send it when it is left", async () => kinds().length === 3);
+  check(new Set(w.rows().map((r) => `${r.game}/${r.level}`)).size === 1, "arrives as", kinds().join());
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -2681,6 +2939,8 @@ for (const size of SIZES) {
       { few, run: (b) => visit(b, `${g} again`, size, few, again(g)) },
     );
     if (LEVELS[g]) jobs.push({ few, run: (b) => visit(b, `${g} badges`, size, few, badges(g)) });
+    if (g !== "one-week-at-the-court" && size === SIZES[0])
+      jobs.push({ few, run: (b) => visit(b, `${g} told`, size, few, told(g), toResults) });
   }
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "send a try", size, false, sendTry, toWorker) });
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
@@ -2691,6 +2951,10 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "in step", size, false, inStep, toDevices) },
       { run: (b) => visit(b, "in step in Telegram", size, false, inStepInTelegram, toDevices) },
     );
+  if (games.includes("pull-the-pin"))
+    jobs.push({ run: (b) => visit(b, "how it went", size, false, howItWent, toResults) });
+  if (games.includes("pull-the-pin") && size === SIZES[0])
+    jobs.push({ run: (b) => visit(b, "how it went in Telegram", size, false, howItWentInTelegram, toResults) });
   if (games.includes("pull-the-pin") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "late account", size, false, lateAccount) });
   if (games.includes("gears-at-the-gate"))

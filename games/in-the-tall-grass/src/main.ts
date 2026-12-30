@@ -188,7 +188,7 @@ const start = (id: string) => {
   say(haunt ? `${NAME[haunt.who]} is back. It has no eyes now. It takes one step while you take two.` : level.before);
   bar();
   size();
-  between.played(`Night ${levels.indexOf(level) + 1}, ${level.name}`);
+  between.played(`Night ${levels.indexOf(level) + 1}, ${level.name}`, level.id);
 };
 const act = (v: Move) => {
   const n = after(m, s, v);
@@ -261,6 +261,7 @@ const WHY: Record<string, string> = {
 const caught = () => {
   mode = "caught";
   play("lost");
+  between.lost();
   const i = s.foes.indexOf(s.you),
     kind = m.n.strange[i]?.kind ?? "shade";
   card(

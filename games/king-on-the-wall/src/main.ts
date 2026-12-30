@@ -492,7 +492,7 @@ const play = (i: number) => {
   shownPurse = g.purse;
   mood.play = true;
   say(l.name, 2.6);
-  between.played(`Level ${i + 1}: ${l.name}`);
+  between.played(`Level ${i + 1}: ${l.name}`, l.id);
 };
 const pause = () => {
   if (mode !== "play" || g.outcome) return;
@@ -569,6 +569,7 @@ const finish = () => {
       { next: () => play(at + 1), re: () => play(at), all: menu },
     );
   } else {
+    between.lost();
     const n = (save.tries[id] = Math.min(6, (save.tries[id] ?? 0) + 1));
     store();
     card(

@@ -996,7 +996,7 @@ const go = (id: string) => {
   for (const el of ["menu", "card", "ad"]) show(el, false);
   for (const el of ["hud", "bar", "hours"]) show(el, true);
   $("name").textContent = `${label(id)} ${l.name}`;
-  between.played(`${label(id)} ${l.name}`);
+  between.played(`${label(id)} ${l.name}`, id);
   hud();
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
   if (!fresh.length) {
@@ -1064,6 +1064,7 @@ const over = () => {
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${following ? "Good morning" : "The winter is over"}</h2><p>${DEG(warm)} at sunrise. ${warm >= level.stars[1] ? "Warmer than that is hardly possible." : `Three stars take ${DEG(level.stars[1])}.`}${hinted ? " The hint cost a star." : ""}</p>${following ? `<button class="go" id="nx">Next night</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Nights</button></div>`;
     if (following) $("nx").onclick = () => go(following.id);
   } else {
+    between.lost();
     const left = level.sky.length - s.hour,
       why = blame();
     c.innerHTML = `<h2>Too cold</h2><p>They went over to the neighbours, ${left ? `${left} ${left > 1 ? "hours" : "hour"} before sunrise` : "just before sunrise"}. ${why || "Go back and do something else with that hour."}</p><button class="go" id="bk">One hour back</button><div class="two"><button id="ag">Start over</button><button id="lv">Nights</button></div>`;

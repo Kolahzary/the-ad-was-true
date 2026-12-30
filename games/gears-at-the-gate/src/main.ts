@@ -196,7 +196,7 @@ const start = (id: string, empty = false) => {
   first = [];
   theta = 0;
   $("name").textContent = `${list.label(level.id)} ${level.name}`;
-  between.played(level.name);
+  between.played(level.name, level.id);
   build();
   remember();
 };
@@ -221,6 +221,7 @@ const pull = () => {
   if (mode === "fight") {
     play("lever");
     mine = first.slice();
+    between.tried(level.id);
     build(true);
     say("Everybody back to where they were. Change what you like.");
     return;
@@ -262,6 +263,7 @@ const over = () => {
   play(won ? "won" : "lost");
   wait = won ? 1 : 0.9;
   if (!won) {
+    between.lost();
     after = () => {
       card(
         `<h2>${f.why === "gate" ? "They broke the gate" : f.why === "in" ? "They are inside" : "The poor farmers"}</h2><p>${whyLost(b, r, f)}</p><button class="go" id="ag">Change the machine</button><div class="two"><button id="lv">Levels</button></div>`,
@@ -269,6 +271,7 @@ const over = () => {
       );
       $("ag").onclick = () => {
         mine = first.slice();
+        between.tried(level.id);
         build();
       };
       $("lv").onclick = () => menu();

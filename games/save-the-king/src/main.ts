@@ -1607,7 +1607,7 @@ const go = (id: string) => {
   show("ad", false);
   show("hud", true);
   $("name").textContent = `${label(id)} ${l.name}`;
-  between.played(`${label(id)} ${l.name}`);
+  between.played(`${label(id)} ${l.name}`, id);
   hud();
   mode = "play";
   firstMove();
@@ -1703,6 +1703,7 @@ const over = () => {
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You finished the ad" : "The king is free"}</h2><p>${level.still ? `Out in ${moves(game.moves)}. ${game.stars === 3 ? "That is few enough for three stars." : `Three stars take ${level.stars[0]}.`}` : `Out in ${clock(game.seconds)}. ${game.stars === 3 ? "That is quick enough for three stars." : `Three stars take ${clock(level.stars[0])}.`}`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);
   } else {
+    between.lost();
     const t = LOST[o.cause!][0],
       own = level.still
         ? ""

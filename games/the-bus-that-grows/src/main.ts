@@ -609,7 +609,7 @@ const go = (id: string) => {
   setUp(levels.find((q) => q.id === id)!);
   mode = "plan";
   $("name").textContent = `${label(id)} ${day.name}`;
-  between.played(`${label(id)} ${day.name}`);
+  between.played(`${label(id)} ${day.name}`, id);
   $("tip").textContent = day.tip;
   $("drive").textContent = "Drive";
   only("hud", "plan");
@@ -736,6 +736,7 @@ const finish = () => {
     );
     if (next) $("nx").onclick = () => go(next.id);
   } else {
+    between.lost();
     const n = out.length;
     card(
       `<h2>The last lamp is on</h2><p>${n === 1 ? "One of them has" : `${n} of them have`} to walk home. ${some(day.lost ?? ["Look at the map first: who goes the same way?", "An empty seat on a long way is a seat wasted.", "Going back for one person costs more than waiting for two on the way.", "The nearest one is not always the next one."])}</p><button class="go" id="ag">Try the day again</button><div class="two"><button id="lv">Days</button></div>`,

@@ -120,7 +120,7 @@ const start = (id: string) => {
   $("name").textContent = `${list.label(level.id)} ${level.name}`;
   $("begin").textContent = "Touch and slide to begin";
   say(level.say, 1e9);
-  between.played(`${list.label(level.id)} ${level.name}`);
+  between.played(`${list.label(level.id)} ${level.name}`, level.id);
   size();
   hud();
 };
@@ -236,6 +236,7 @@ const over = () => {
   play(won ? "won" : "lost");
   wait = won ? 1.1 : 1.3;
   if (!won) {
+    between.lost();
     losses++;
     look.shake = still ? 0 : 10;
     after = () => {

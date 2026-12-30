@@ -88,7 +88,7 @@ const brief = (i) => {
 };
 const cross = (i) => {
   const b = BRIDGES[i];
-  between.played();
+  between.played("", b.id);
   close();
   $("ad").hidden = true;
   newRun(b.lv, {}, null, 0, b);
@@ -108,6 +108,7 @@ const crossed = () => {
     bad = costly(b, G.walked, mark()),
     pair = bad !== null && parts(b)[bad].pair,
     fell = !n && trail.length - 1 !== bad;
+  if (!stars) between.lost();
   if (stars > was) {
     won.done[b.id] = stars;
     keep("bridges", JSON.stringify(won));

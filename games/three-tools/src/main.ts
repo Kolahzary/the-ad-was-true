@@ -177,7 +177,7 @@ const start = (id: string) => {
   for (const b of $("tools").children) (b as HTMLElement).dataset.key = "";
   hand();
   size();
-  between.played(isToday() ? "The house of the day" : `${houses.indexOf(home) + 1}, ${home.name}`);
+  between.played(isToday() ? "The house of the day" : `${houses.indexOf(home) + 1}, ${home.name}`, home.id);
 };
 const NOISE: Record<R.Way, Sound> = {
   scoop: "scoop",
@@ -325,6 +325,7 @@ const lost = () => {
           ? "wet"
           : "worried";
   butlerAt = s.lost!.room;
+  between.lost();
   play(why === "zap" ? "zap" : why.endsWith("baby") ? "cry" : "lost");
   pause_ = 1.3;
   pending = () => {

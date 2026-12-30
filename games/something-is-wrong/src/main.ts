@@ -312,7 +312,7 @@ const start = (id: string) => {
     count();
     tell();
   } else begin();
-  between.played(level === TODAY || level === NIGHT ? level.name : `${list.label(id)} ${level.name}`);
+  between.played(level === TODAY || level === NIGHT ? level.name : `${list.label(id)} ${level.name}`, level.id);
 };
 const list = levelList(
   chaptersOf(chapters),
@@ -398,6 +398,7 @@ const lost = () => {
   endAt = time;
   hinted = null;
   play("lost");
+  between.lost();
   const miss = left();
   if (miss.length && !miss.some((f) => f.at.some((q) => q.room === at))) {
     at = miss[0].at[0].room;
@@ -423,6 +424,7 @@ const goOn = () => {
     return;
   }
   again++;
+  between.tried(level.id);
   begin();
 };
 const slip = (s: string) => {

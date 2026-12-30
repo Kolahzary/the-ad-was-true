@@ -180,15 +180,15 @@ const start = (id: string, fresh = false) => {
   wake();
   c = id === "today" ? daily(dayNow()) : CASES[ids.indexOf(id)];
   const key = id === "today" ? id + dayNow() : id,
-    old = runs.get(key);
-  run =
-    old && !fresh && !old.known.has("over")
-      ? old
-      : {
-          known: new Set(isLast(c.id) ? LETTERS[letterOf(c.id)].flatMap((q) => (q.keep ? [q.keep.id] : [])) : []),
-          wrong: 0,
-          picked: {},
-        };
+    old = runs.get(key),
+    goesOn = old && !fresh && !old.known.has("over");
+  run = goesOn
+    ? old
+    : {
+        known: new Set(isLast(c.id) ? LETTERS[letterOf(c.id)].flatMap((q) => (q.keep ? [q.keep.id] : [])) : []),
+        wrong: 0,
+        picked: {},
+      };
   runs.set(key, run);
   mode = "play";
   held = "";
@@ -220,6 +220,7 @@ const start = (id: string, fresh = false) => {
   );
   between.played(
     isToday() ? "The case of the day" : `${letterOf(c.id) ? "Second letter, room" : "Room"} ${n}, ${c.title}`,
+    goesOn ? undefined : c.id,
   );
 };
 const learn = (k: string) => {

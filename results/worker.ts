@@ -1,0 +1,173 @@
+// Takes how levels went, from everybody who has not switched it off, see README.md in this folder. A Cloudflare Worker with one table.
+// It takes results and deletes them. It never gives any out: they are read through the Cloudflare account, see show.mjs.
+//   POST /  { do: "add", who, all: [[seconds ago, game, level, version, what, stars, try, place, games, app], ...] }
+//           { do: "delete", who }
+//   They give { taken } and { deleted: true }, with 200. Anything else has { error }.
+
+interface Result {
+  results?: Record<string, unknown>[];
+  meta?: { size_after?: number };
+}
+interface Statement {
+  bind(...values: unknown[]): Statement;
+  run(): Promise<Result>;
+}
+export interface Env {
+  DB: {
+    prepare(sql: string): Statement;
+    /** All of them or none. */
+    batch(all: Statement[]): Promise<Result[]>;
+  };
+  LIMIT: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  /** Where our pages are. */
+  SITE: string;
+  /** The address of levels.json there. */
+  LEVELS: string;
+}
+
+/** Results in one go, as in shared/results.js. */
+const MOST = 200,
+  LONGEST = 40_000,
+  /** Results a day, from everybody together. The free plan writes 100 000 rows a day, for all Workers of the account. */
+  A_DAY = 25_000,
+  /** No new ones when the table is this large. The free plan ends at 500 MB. */
+  FULL = 300_000_000,
+  /** Devices drop what is older than three days. */
+  OLDEST = 4 * 86400,
+  /** Tries beyond this are all the same to us. */
+  TRIES = 999;
+const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
+const HEAD = {
+  "content-type": "application/json",
+  "strict-transport-security": "max-age=31536000",
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "x-robots-tag": "noindex",
+};
+
+type Row = [
+  ago: number,
+  game: string,
+  level: string,
+  version: string,
+  what: string,
+  stars: number,
+  attempt: number,
+  place: string,
+  games: string,
+  app: string,
+];
+type Asked = { do: "delete"; who: string } | { do: "add"; who: string; all: Row[] };
+const count = (v: unknown, most: number) => Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) <= most;
+const row = (r: unknown): r is Row => {
+  if (!Array.isArray(r) || r.length !== 10) return false;
+  const [ago, game, level, version, what, stars, attempt, place, games, app] = r;
+  return (
+    count(ago, OLDEST) &&
+    [game, level, version].every((t) => typeof t === "string" && t.length < 60) &&
+    ["web", "telegram", "app"].includes(place) &&
+    [games, app].every((t) => typeof t === "string" && /^[\d.-]{0,12}$/.test(t)) &&
+    games !== "" &&
+    (app !== "") === (place === "app") &&
+    count(stars, 3) &&
+    count(attempt, 1e9) &&
+    (what === "begun" || what === "lost"
+      ? stars === 0 && attempt > 0
+      : what === "solved"
+        ? stars > 0 && attempt > 0
+        : what === "had" && stars > 0 && attempt === 0)
+  );
+};
+/** What was asked, or null if it doesn't look exactly like something of ours. */
+const understood = (text: string): Asked | null => {
+  let q: { do?: unknown; who?: unknown; all?: unknown } | null;
+  try {
+    q = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!q || typeof q !== "object" || typeof q.who !== "string" || !/^[0-9a-f]{32}$/.test(q.who)) return null;
+  if (q.do === "delete") return { do: "delete", who: q.who };
+  if (q.do !== "add" || !Array.isArray(q.all) || !q.all.length || q.all.length > MOST || !q.all.every(row)) return null;
+  return { do: "add", who: q.who, all: q.all };
+};
+
+/* The levels there are. The website publishes them with every change, so new levels need nothing here. Nothing about a player is in
+   this question */
+let known: Set<string> | null = null,
+  asked = 0;
+const HOUR = 3600_000,
+  SOON = 300_000;
+const levels = async (address: string, all: Row[]): Promise<Row[]> => {
+  const good = () => all.filter(([, game, level, version]) => known!.has(`${game}/${level}/${version}`)),
+    since = Date.now() - asked;
+  if (known && (since < SOON || (since < HOUR && good().length === all.length))) return good();
+  try {
+    const r = await fetch(address, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error(`${r.status}`);
+    const list = (await r.json()) as Record<string, { levels: [string, string][] }>;
+    known = new Set(Object.entries(list).flatMap(([game, g]) => g.levels.map(([id, v]) => `${game}/${id}/${v}`)));
+    asked = Date.now();
+  } catch (e) {
+    /* the old list is better than none */
+    if (!known) throw e;
+  }
+  return good();
+};
+
+const add = async (who: string, all: Row[], { DB }: Env): Promise<[number, object]> => {
+  const { meta } = await DB.prepare("SELECT 1").run();
+  if ((meta?.size_after ?? 0) > FULL) return [507, { error: "Full." }];
+  const day = dayOf(Date.now());
+  /* counted first, and the count is asked inside the statement: many at the same time can't get past the limit */
+  const [today] = await DB.batch([
+    DB.prepare("INSERT INTO days (day, n) VALUES (?1, ?2) ON CONFLICT (day) DO UPDATE SET n = n + ?2 RETURNING n").bind(
+      day,
+      all.length,
+    ),
+    DB.prepare(
+      `INSERT INTO results (who, at, game, level, version, what, stars, try, place, games, app)
+        SELECT ?1, ?2 - json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'),
+          json_extract(value, '$[3]'), json_extract(value, '$[4]'), json_extract(value, '$[5]'), min(json_extract(value, '$[6]'), ${TRIES}),
+          json_extract(value, '$[7]'), json_extract(value, '$[8]'), json_extract(value, '$[9]')
+        FROM json_each(?3) WHERE (SELECT n FROM days WHERE day = ?4) <= ${A_DAY}
+        ON CONFLICT DO NOTHING`,
+    ).bind(who, Math.floor(Date.now() / 1000), JSON.stringify(all), day),
+    /* the counts of the days before are of no use any more */
+    DB.prepare("DELETE FROM days WHERE day < ?1").bind(day),
+  ]);
+  return (today.results?.[0]?.n as number) > A_DAY ? [507, { error: "Full for today." }] : [200, { taken: all.length }];
+};
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url),
+      from = request.headers.get("origin"),
+      say = (status: number, what: object) =>
+        new Response(JSON.stringify(what), {
+          status,
+          headers: { ...HEAD, "access-control-allow-origin": env.SITE, vary: "origin" },
+        });
+    /* only on this computer there is no https */
+    if (url.protocol === "http:" && url.hostname !== "127.0.0.1") return say(403, { error: "Only with https." });
+    if (request.method !== "POST" || url.pathname !== "/") return say(404, { error: "Nothing here." });
+    if (from !== env.SITE) return say(403, { error: "Not from here." });
+    try {
+      /* the address is only used to slow down whoever asks too much. It is not kept */
+      if (!(await env.LIMIT.limit({ key: `${request.headers.get("cf-connecting-ip")}` })).success)
+        return say(429, { error: "Too many at once." });
+      if (!(Number(request.headers.get("content-length") ?? NaN) <= LONGEST)) return say(413, { error: "Too long." });
+      const q = understood(await request.text());
+      if (!q) return say(400, { error: "Not understood." });
+      if (q.do === "delete") {
+        await env.DB.prepare("DELETE FROM results WHERE who = ?1").bind(q.who).run();
+        return say(200, { deleted: true });
+      }
+      const all = await levels(env.LEVELS, q.all);
+      return say(...(all.length ? await add(q.who, all, env) : ([200, { taken: 0 }] as [number, object])));
+    } catch {
+      return say(503, { error: "Try again later." });
+    }
+  },
+};

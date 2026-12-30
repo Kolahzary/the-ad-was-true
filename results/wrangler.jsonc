@@ -1,0 +1,20 @@
+{
+  "name": "the-ad-was-true-results",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // no logs: they would have people's addresses in them
+  "observability": { "enabled": false },
+  "vars": {
+    // the only website whose pages may ask
+    "SITE": "https://kolahzary.github.io",
+    // all levels there are, as the website publishes them
+    "LEVELS": "https://kolahzary.github.io/the-ad-was-true/lib/levels.json",
+  },
+  // kept in the European Union. The id comes from `wrangler d1 create results --jurisdiction eu`, it is not a secret
+  "d1_databases": [
+    { "binding": "DB", "database_name": "results", "database_id": "00000000-0000-0000-0000-000000000000" },
+  ],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } }],
+}

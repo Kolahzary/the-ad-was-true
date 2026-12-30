@@ -342,7 +342,7 @@ const start = (id: string) => {
   look();
   size();
   count();
-  between.played(f.id === "today" ? nameOf(f) : `${nameOf(f)}, home ${f.id[1]}`);
+  between.played(f.id === "today" ? nameOf(f) : `${nameOf(f)}, home ${f.id[1]}`, f.id);
 };
 const count = () => {
   const n = spots.filter((s) => !s).length,

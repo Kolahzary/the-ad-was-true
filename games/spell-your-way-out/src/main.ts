@@ -550,7 +550,7 @@ const go = (id: string) => {
   size();
   place();
   $("name").textContent = `${label(id)} ${scene.name}`;
-  between.played(`${label(id)} ${scene.name}`);
+  between.played(`${label(id)} ${scene.name}`, id);
   count();
   say(scene.intro, 60);
   paint();

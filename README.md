@@ -86,6 +86,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `tools/android/`                       | The app: one full-screen WebView around `dist/`                                                                                                                                                                     |
 | `tries/`                               | The Cloudflare Worker that takes the tries people send                                                                                                                                                              |
 | `devices/` | The Cloudflare Worker through which linked devices share their progress. The pages' part is `shared/devices.js` and `shared/step.js` |
+| `results/` | The Cloudflare Worker that takes how a level went. The pages' part is `shared/results.js` |
 | `telegram/`                            | The Telegram bot: a Cloudflare Worker that answers it. What the pages do inside Telegram is at the end of `shared/between.js`                                                                                       |
 
 The code is formatted with Prettier: `pnpm format` before a commit. `git config blame.ignoreRevsFile .git-blame-ignore-revs` hides that
@@ -140,7 +141,7 @@ Android offers no switch for; no game uses it).
 ## Devices in step
 
 "Keep my devices in step" in Settings links the app, the website and Telegram, so the progress is the same on all of them. No account: the first
-device makes a link code, the others take it, pasted or as a QR code (that one opens the website). Until somebody links something, nothing leaves the device.
+device makes a link code, the others take it, pasted or as a QR code (that one opens the website). Until somebody links something, no progress leaves the device.
 What is kept online, where, for how long, and how to put it online is in [devices](devices).
 
 - `shared/devices.js` makes the code, and from it the key that locks the progress (AES-GCM), the number of the entry and the secret that opens it.
@@ -154,6 +155,19 @@ What is kept online, where, for how long, and how to put it online is in [device
 - In the app no page can go online. They ask the app (`/app/step`), and `Step.java` asks the Worker. Only an app that was installed with an address in it can do that; older ones show nothing of it.
 - Never change how the code turns into the key, the number and the secret: devices that are linked already could not find each other any more.
 - `devices/address.txt` says where the Worker is, and `tools/android/res/values/values.xml` says the same for the app. While it is empty, Settings shows nothing of all this.
+
+## How a level went
+
+The games tell us which levels people begin, lose and solve, with how many stars and on which try. "Help us make the levels better" in Settings switches it off, and then not one
+request goes out. What is sent and kept, how to delete it, how to put it online and how to look at it is in [results](results).
+
+- On by default is one line, `ON_BY_DEFAULT` in `shared/between.js`.
+- `shared/results.js` remembers what was told already and what still has to go out. It is sent when a page opens or is put away, and dropped after three days.
+- `between.played(where, id)` says that a try at a level begins, `between.tried(id)` the same for a restart, and `between.lost()` that it is lost. Solved levels come out of
+  the save by themselves (`shared/saved.ts`). **A new game with levels needs these calls**, `shared/test.mjs` checks them. Give no id for levels of the day, endless ones, or when a kept level goes on.
+- `tools/results.mjs` writes all levels with their version to `lib/levels.json`. The version is the one behind the "Updated" badge.
+- The names in the storage have a dash, so codes, linked devices and the Telegram account never get them. Keep it that way.
+- `results/address.txt` says where the Worker is. While it is empty, Settings shows nothing of all this. The app never does.
 
 ## Tries people send
 
@@ -250,6 +264,9 @@ Bugs and ideas for later are in the issues.
 - **Devices in step** (part of `shared/test.mjs`): the Worker with a real table, and two and three devices with it: at the same time, without
   internet, with a lost answer, with a wrong code, with an older version, and stopped or deleted elsewhere. `pnpm browser` links two browsers and
   the app's pages, and Telegram on two phones.
+- **How a level went** (part of `shared/test.mjs`): the Worker with a real table and the pages' part with it: nothing while it is switched off, every win once, also with
+  a second tab, without internet and with a lost answer, and nothing left after deleting. `pnpm browser` switches it off, on and deletes on the website and in Telegram,
+  and begins, loses and wins a level in every game.
 - **Pull the pin:** plays every level's solution and recounts the odds shown in the game. Levels with five pulls are
   recounted by name: `node games/pull-the-pin/test.mjs the-works`. Keep Planck at exactly 1.5.1, the levels depend on it.
   It also writes a try at every level as a link, reads it back and checks that it plays out the same, and that a link with nonsense in it is refused.

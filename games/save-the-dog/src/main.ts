@@ -1040,7 +1040,7 @@ const go = (q: string, keep = false) => {
   show("hud", true);
   const name = today === null ? `${label(q)} ${level.name}` : level.name;
   $("name").textContent = name;
-  between.played(name);
+  between.played(name, today === null ? q : undefined);
   $("odd").textContent = won ? `Random lines win ${share(q, won)}` : `Random lines: ${share(q)} won`;
   tip0 = level.hint ?? "";
   say(tip0);
@@ -1203,6 +1203,7 @@ const over = () => {
     if (next) $("nx").onclick = () => go(next);
   } else {
     lastTry = { id: q, lines: sim.committed.map((l) => l.slice()) };
+    between.lost();
     const [t, p] = why(o.reason);
     c.innerHTML = `<h2>${t}</h2><p>${p}</p><button class="go" id="ag">Try again</button><div class="two">${hinted ? "" : `<button id="hn">Show me a line</button>`}<button id="lv">Levels</button></div>${tried.n >= STUCK ? sendable() : ""}`;
   }

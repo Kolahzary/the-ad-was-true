@@ -26,7 +26,7 @@ Also better:
 
 Versions 1.7 to 1.16 get the new games by themselves, but not the linking of devices.
 
-**Works offline.** Everything is inside the app. No ads, no tracking. It goes online for two things. When there is a new
+**Works offline.** Everything is inside the app. No ads. Your stars and tries help us make the levels better, you can switch that off in Settings. It goes online for two things. When there is a new
 version here, it gets the new games by itself: you can switch that off, or pick an older version, in Settings. And only if you link your
 devices, it keeps one locked copy of your progress online, which we can't read. "Stop everywhere and delete the copy" takes it away again.
 If you like, you can send us a try from Pull the pin or Save the dog: that opens a page in your browser, and nothing is sent before you tap Send.

@@ -263,7 +263,7 @@ const start = (id: string) => {
   wake();
   setUp(R.begin(id === "today" ? todayOf(dateNow()) : maps.find((m) => m.id === id)!));
   mode = "play";
-  between.played(W.c.name);
+  between.played(W.c.name, W.c.id);
   only("hud", "crew");
 };
 const seen = (x: number, y: number) => Math.abs(x - V.x) < V.w / 2 / V.k + 1 && Math.abs(y - V.y) < V.h / 2 / V.k + 1;
@@ -382,7 +382,10 @@ const over = () => {
     }
     store();
     play("won");
-  } else play("storm");
+  } else {
+    play("storm");
+    between.lost();
+  }
 };
 const endCard = () => {
   const won = W.over === "won",

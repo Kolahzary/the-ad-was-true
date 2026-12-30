@@ -993,6 +993,7 @@ const go = (q: string) => {
   id = q;
   today = "";
   begin(levels[q], `${label(q)} ${levels[q].name}`, odds[q]);
+  between.tried(q);
 };
 const date = () => {
   const d = new Date();
@@ -1008,6 +1009,7 @@ const goDay = () => {
 };
 const again = () => {
   if (mode !== "play" && mode !== "over") return;
+  if (!today) between.tried(id);
   replayTo([]);
   mode = "play";
   show("card", false);
@@ -1080,6 +1082,7 @@ const over = () => {
     c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && !today && !next ? "You finished the ad" : "The cat is free"}</h2><p>He ended on ${end}. ${end >= best ? "No order does better." : `The best order reaches ${best}.`}${hinted ? " The hint cost a star." : ""} Picking rooms at random wins this tower ${pct(oddsNow())} of the time.</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
     if (next) $("nx").onclick = () => go(next);
   } else {
+    between.lost();
     c.innerHTML = `<h2>${LOST[lossCause] ?? "He lost"}</h2><p>${o.reason}${snowSays()}</p><button class="go" id="ub">Take it back</button><div class="two"><button id="ag">Start over</button><button id="lv">Levels</button></div>`;
     $("ub").onclick = undo;
   }

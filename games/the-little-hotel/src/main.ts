@@ -384,7 +384,7 @@ const start = (id: string) => {
   setUp(id === "long" ? longNight(1 + Math.floor(Math.random() * 1e9)) : NIGHTS.find((n) => n.id === id)!, builds());
   only("hud");
   count();
-  between.played(night.name);
+  between.played(night.name, night.id);
   if (night.book) book();
 };
 /** A small picture of somebody, for the guest book. */
@@ -459,7 +459,10 @@ const result = () => {
     save.done[night.id] = Math.max(save.done[night.id] ?? 0, R.starsFor(S));
     markWon(save, night.id);
     save.best[night.id] = Math.max(save.best[night.id] ?? 0, S.coins);
-  } else if (S.over === "lost") save.tries[night.id] = (save.tries[night.id] ?? 0) + 1;
+  } else if (S.over === "lost") {
+    save.tries[night.id] = (save.tries[night.id] ?? 0) + 1;
+    between.lost();
+  }
   store();
 };
 const finish = () => {

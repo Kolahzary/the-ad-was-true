@@ -150,7 +150,7 @@ const start = (id: string) => {
   tellAt = FIRST[id] ? time + 5 : -1;
   size();
   play("bell");
-  between.played(isToday() ? "The thing of the day" : `${things.indexOf(thing) + 1}, ${thing.name}`);
+  between.played(isToday() ? "The thing of the day" : `${things.indexOf(thing) + 1}, ${thing.name}`, thing.id);
 };
 const card = (html: string, low = false) => {
   const c = $("card");

@@ -13,7 +13,22 @@ declare const between: {
   muted(): boolean;
   mute(on: boolean): void;
   home(): void;
-  played(at?: string): void;
+  /** id: the level, when this is a new try at it. */
+  played(at?: string, id?: string | number): void;
+  /** Another try at a level begins, without the start of a level. */
+  tried(id: string | number): void;
+  /** The try that began last is lost. */
+  lost(): void;
+  /** Before something is saved, see shared/results.js. Not there in older versions. */
+  saving?(key: string, will: string): void;
+  /** How levels went, unless somebody switched that off. Not there in older versions. */
+  results?: {
+    can: boolean;
+    on(): boolean;
+    sent(): boolean;
+    say(yes: boolean): Promise<void>;
+    forget(): Promise<void>;
+  };
   last(): { game: string; at: string } | null;
   /** What is saved is newer than what this page knows: it saves nothing any more. */
   old?: boolean;

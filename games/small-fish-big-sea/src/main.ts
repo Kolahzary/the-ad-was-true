@@ -148,7 +148,7 @@ const start = (id: string) => {
   size();
   hud();
   const i = seas.indexOf(now);
-  between.played(isToday() ? now.name : `Sea ${i + 1}, ${now.name}`);
+  between.played(isToday() ? now.name : `Sea ${i + 1}, ${now.name}`, now.id);
 };
 const at = (x: number, y: number): [number, number] => [(x - v.x) * v.u, (y - v.y) * v.u];
 const pop = (x: number, y: number, c: string) => pops.push({ x, y, t: 0, c });
@@ -219,6 +219,7 @@ const ended = () => {
   const i = seas.indexOf(now);
   show("say", false);
   if (s.over === "lost") {
+    between.lost();
     falls++;
     const far = foeSize() + 1 - s.size;
     card(
