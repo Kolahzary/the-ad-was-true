@@ -298,7 +298,7 @@ export const flows = {
   "more levels": async (t) => {
     const ann = t.tg.person(),
       phone = await ann.phone(t.phones, t.size),
-      wish = "#card .ask-big";
+      wish = "#card :is(.ask, .ask-as)";
     let w = await phone.window(`${SITE}pull-the-pin/index.html`);
     await win(t, w);
     await w.page.waitForSelector("#card:visible");
@@ -351,7 +351,7 @@ export const flows = {
     await w.page.waitForTimeout(400);
     await t.look(w, "pause");
     await w.page.click("#card .ask");
-    await until(t, "Something is broken opens no chat", () => w.links.length === 1);
+    await until(t, "Something is broken opens no chat", () => !!w.asked("web_app_open_tg_link"));
     await phone.link(w.links[0]);
     t.check(ann.said().startsWith("What went wrong in Dig to the fish?"), "the chat says", ann.said(), w.links[0]);
     await ann.send("photo");

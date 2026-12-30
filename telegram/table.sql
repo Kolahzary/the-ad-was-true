@@ -17,7 +17,9 @@ CREATE TABLE IF NOT EXISTS notes (
   -- filled in by us: the day we went through it, what it is about in our own words, and the day the person was told
   seen TEXT,
   topic TEXT,
-  told TEXT
+  told TEXT,
+  -- its number in the table from before 2027, see move.sql
+  old INTEGER UNIQUE
 );
 CREATE INDEX IF NOT EXISTS notes_who ON notes (who, day);
 CREATE INDEX IF NOT EXISTS notes_day ON notes (day);

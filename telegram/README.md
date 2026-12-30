@@ -157,7 +157,8 @@ A new line needs a `deploy`. The bot leaves out games that the website doesn't h
 ## Later
 
 - **From the bot of 2026 to this one**, once: `d1 execute wishes --remote --file table.sql`, then the same with `move.sql`. It takes the old wishes along
-  and leaves the old tables where they are. Then the secret from step 3, and `deploy`.
+  and leaves the old tables where they are, so the version from before can come back. Then the secret from step 3, `online.mjs` as in the next point, and
+  `move.sql` once more.
 - **After a change in this folder:** once it is on `main`, `node telegram/online.mjs` in the folder of the repo, and nothing else. It wants a clean copy of
   the newest `main` with a green check `tests`, plays the flows on a phone engine (see the top of `phone.mjs` for what that needs), puts the bot online, and
   looks whether it is connected and its menu and texts are right. If not, the version from before comes back, and it says why.

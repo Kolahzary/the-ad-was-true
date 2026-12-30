@@ -376,13 +376,17 @@ check(clean("  a\n\tb\u202e\u200b c\ud800 ") === "a b c", "clean", clean("  a\n\
     INSERT INTO wishes VALUES (1, '2026-12-30', 'more', 'save-the-king', '2026-12-31', NULL), (2, '2026-12-30', 'new', 'trains', NULL, NULL)`,
   );
   for (const f of ["table.sql", "move.sql", "table.sql", "move.sql"]) db.exec(read(f));
+  /* one in the new bot, and one more in the old one, which had the same number */
+  db.exec("INSERT INTO notes (day, kind, who, game) VALUES ('2026-12-31', 'more', 5, 'save-the-dog')");
+  db.exec("INSERT INTO wishes VALUES (3, '2026-12-31', 'new', 'owls', NULL, NULL)");
+  db.exec(read("move.sql"));
   const all = JSON.stringify([
     db.prepare("SELECT id, kind, game, who, seen FROM notes").all(),
     db.prepare("SELECT words, note FROM parts").all(),
   ]);
   check(
     all ===
-      '[[{"id":1,"kind":"more","game":"save-the-king","who":null,"seen":"2026-12-31"},{"id":2,"kind":"new","game":null,"who":null,"seen":null}],[{"words":"trains","note":2}]]',
+      '[[{"id":1,"kind":"more","game":"save-the-king","who":null,"seen":"2026-12-31"},{"id":2,"kind":"new","game":null,"who":null,"seen":null},{"id":3,"kind":"more","game":"save-the-dog","who":5,"seen":null},{"id":4,"kind":"new","game":null,"who":null,"seen":null}],[{"words":"trains","note":2},{"words":"owls","note":4}]]',
     "the old wishes",
     all,
   );
