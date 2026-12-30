@@ -22,7 +22,9 @@ const DEEP = 12,
   FALL = 0.13,
   FAST = 4.6,
   /** The space one drop takes in a full pool. */
-  ROOM = 47;
+  ROOM = 47,
+  /** The space it takes in a full bowl. */
+  FULL = 50;
 
 export type P = [number, number];
 /** Round: x, y, radius. Box: x, y, width, height, roundness. Bar: from, to, half its width. */
@@ -36,6 +38,12 @@ export interface Fish {
   y: number;
   w: number;
   h: number;
+}
+/** A bowl with a duck in it. When the duck floats high enough, on water or on lava, its door opens and stays open. */
+export interface Duck extends Fish {
+  door: { bar: [number, number, number, number, number] };
+  /** How full the bowl has to be, 0 to 1. */
+  up?: number;
 }
 export interface Stroke {
   p: P[];
@@ -57,6 +65,8 @@ export interface Level {
   caves?: Shape[];
   /** Bowls where nobody lives. Water that ends up in one is lost. */
   empty?: Fish[];
+  /** Bowls with a duck. What ends up in one is lost for the fish, but it opens a door. */
+  ducks?: Duck[];
   water: Shape[];
   lava?: Shape[];
   /** How fast lava melts its way down, in points per second. */
@@ -116,6 +126,8 @@ const at = (field: Float32Array, x: number, y: number) => {
   return (field[k] * (1 - u) + field[k + 1] * u) * (1 - v) + (field[k + GX] * (1 - u) + field[k + GX + 1] * u) * v;
 };
 
+/** What the ducks and their doors are called. */
+export const COLOURS = ["yellow", "violet"];
 export const WATER = 0,
   LAVA = 1;
 const MOST = 700,
@@ -150,9 +162,13 @@ export class Dig {
   /** Water in each bowl now, and what each star takes. */
   got: number[];
   need: [number, number, number];
+  /** For each duck: what is in its bowl, what it takes, and since when its door is open (-1: shut). */
+  held: number[];
+  lift: number[];
+  open: number[];
   outcome: Outcome | null = null;
   /** What happened, for whoever draws and plays sounds; they empty it. */
-  events: { what: "steam" | "splash" | "star" | "melt"; x: number; y: number; n?: number }[] = [];
+  events: { what: "steam" | "splash" | "star" | "melt" | "door"; x: number; y: number; n?: number }[] = [];
   /** Changes with every change of the earth, so the drawing knows when to look again, and where: left, top, right, bottom. */
   dug = 0;
   where = [0, 0, W, H];
@@ -160,6 +176,10 @@ export class Dig {
   quiet = 0;
   private dry = 0;
   private most = 0;
+  private high: number[];
+  /** Which doors have lava standing on them. */
+  private hot: boolean[];
+  private cells: Uint8Array | null = null;
   private stamp = new Int32Array(GX * GY);
   private px = new Float32Array(MOST);
   private py = new Float32Array(MOST);
@@ -171,10 +191,15 @@ export class Dig {
 
   constructor(level: Level) {
     this.level = level;
-    const bowls = [...level.fish, ...(level.empty ?? [])];
+    const ducks = level.ducks ?? [],
+      bowls = [...level.fish, ...(level.empty ?? []), ...ducks];
     const caves = [SKY, ...(level.caves ?? []), ...level.water, ...(level.lava ?? []), ...bowls.map(hollow)],
-      rocks = [...(level.rock ?? []), ...bowls.flatMap(bowl)],
+      rocks = [...(level.rock ?? []), ...bowls.flatMap(bowl), ...ducks.map((d) => d.door)],
       deep = (list: Shape[], x: number, y: number) => list.reduce((m, s) => Math.max(m, inside(s, x, y)), -DEEP);
+    this.held = ducks.map(() => 0);
+    this.high = ducks.map(() => 0);
+    this.lift = ducks.map((d) => Math.round(((d.up ?? 0.6) * d.w * d.h) / FULL));
+    this.open = ducks.map(() => -1);
     for (let j = 0; j < GY; j++)
       for (let i = 0; i < GX; i++) {
         const k = j * GX + i,
@@ -194,6 +219,11 @@ export class Dig {
     for (const s of level.water) fill(s, WATER);
     this.all = this.n;
     for (const s of level.lava ?? []) fill(s, LAVA);
+    this.hot = ducks.map(({ door: { bar } }) => {
+      let some = false;
+      for (let i = 0; i < this.n; i++) some ||= this.kind[i] === LAVA && inside({ bar }, this.x[i], this.y[i]) > -14;
+      return some;
+    });
     this.got = level.fish.map(() => 0);
     this.need = level.stars.map((p) => Math.round((p * this.all) / level.fish.length)) as [number, number, number];
   }
@@ -325,12 +355,79 @@ export class Dig {
         }
     return starts.slice(1).some((n) => near(n).length > 0 && !near(n).some(([a, b]) => seen.has(b * GX + a)));
   }
-  /** What is between the water and a fish that still needs some: nothing, stone made of lava, or earth. */
-  between(): "nothing" | "stone" | "earth" {
+  /** A duck is up: its door is gone for good. */
+  private unlock(i: number) {
+    const { rock = [], fish, empty = [], ducks = [] } = this.level,
+      { bar } = ducks[i].door,
+      [ax, ay, bx, by, r] = bar,
+      left = [
+        ...rock,
+        ...[...fish, ...empty, ...ducks].flatMap(bowl),
+        ...ducks.filter((_, j) => j !== i && this.open[j] < 0).map((d) => d.door),
+      ];
+    this.open[i] = this.t;
+    this.cells = null;
+    this.quiet = 0;
+    const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
+    this.nodes(x, y, Math.hypot(bx - ax, by - ay) / 2 + r + DEEP, (k) => {
+      const [u, v] = [(k % GX) * CELL, Math.floor(k / GX) * CELL];
+      this.rock[k] = clamp(
+        left.reduce((m, s) => Math.max(m, inside(s, u, v)), -DEEP),
+        -DEEP,
+        DEEP,
+      );
+      this.earth[k] = Math.min(this.earth[k], clamp(-inside({ bar: [ax, ay, bx, by, r + 10] }, u, v), -DEEP, DEEP));
+    });
+    this.dug++;
+    this.events.push({ what: "door", x, y, n: i });
+  }
+  /** The duck that let lava out, if one has. */
+  freed() {
+    return this.open.findIndex((t, i) => t >= 0 && this.hot[i]);
+  }
+  /** Is there still enough water and lava that could run into the bowl of this duck? */
+  private enough(i: number) {
+    const d = this.level.ducks![i],
+      others = [...this.level.fish, ...(this.level.empty ?? []), ...this.level.ducks!];
+    let k = this.held[i];
+    for (let n = 0; n < this.n; n++)
+      if (this.y[n] < d.y && !this.locked(n) && !others.some((q) => this.isIn(q, n))) k++;
+    return k >= this.lift[i];
+  }
+  /** Water that is not behind a door, and not lost in a bowl. */
+  private loose() {
+    const lost = [...(this.level.empty ?? []), ...(this.level.ducks ?? [])];
+    let k = 0;
+    for (let i = 0; i < this.n; i++)
+      if (this.kind[i] === WATER && !this.locked(i) && !lost.some((q) => this.isIn(q, i))) k++;
+    return k;
+  }
+  /** Is this drop shut in by rock and doors, whatever one digs? */
+  private locked(n: number) {
+    if (!this.cells) {
+      /* from the air above the grass, through everything that is not rock */
+      const { rock } = this,
+        seen = (this.cells = new Uint8Array(GX * GY)),
+        next = [0];
+      seen[0] = 1;
+      for (let k = next.pop(); k !== undefined; k = next.pop())
+        for (const m of [k % GX ? k - 1 : -1, k % GX < GX - 1 ? k + 1 : -1, k - GX, k + GX])
+          if (m >= 0 && m < seen.length && !seen[m] && rock[m] < 0) {
+            seen[m] = 1;
+            next.push(m);
+          }
+    }
+    return !this.cells[Math.round(this.y[n] / CELL) * GX + Math.round(this.x[n] / CELL)];
+  }
+  /** What is between the water and a fish that still needs some: nothing, a door, stone made of lava, or earth. */
+  between(): "nothing" | "door" | "stone" | "earth" {
     const { solid, earth, rock, crust, x, y } = this,
       from: number[] = [];
     for (let i = 0; i < this.n; i++)
-      if (this.kind[i] === WATER && ![...this.level.fish, ...(this.level.empty ?? [])].some((q) => this.isIn(q, i)))
+      if (
+        this.kind[i] === WATER &&
+        ![...this.level.fish, ...(this.level.empty ?? []), ...(this.level.ducks ?? [])].some((q) => this.isIn(q, i))
+      )
         from.push(Math.round(y[i] / CELL) * GX + Math.round(x[i] / CELL));
     const dry = this.level.fish.filter((_, j) => this.got[j] < this.need[0]);
     if (!from.length || !dry.length) return "nothing";
@@ -347,15 +444,33 @@ export class Dig {
       return dry.every((f) => seen[Math.round((f.y - 10) / CELL) * GX + Math.round(f.x / CELL)]);
     };
     if (reach((k) => solid[k] <= TIGHT || !!this.washed[k])) return "nothing";
+    /* a door that is shut stands there like rock, but it is no stone */
+    const doors = (this.level.ducks ?? []).filter((_, i) => this.open[i] < 0).map((d) => d.door),
+      door = (k: number) => doors.some((s) => inside(s, (k % GX) * CELL, Math.floor(k / GX) * CELL) > -CELL);
+    if (doors.length && reach((k) => solid[k] <= TIGHT || !!this.washed[k] || door(k))) return "door";
     /* open but for the stone, or shut by it for good */
-    if (reach((k) => Math.max(earth[k], rock[k]) <= TIGHT) || !reach((k) => Math.max(rock[k], crust[k]) <= TIGHT))
+    if (
+      reach((k) => Math.max(earth[k], rock[k]) <= TIGHT || door(k)) ||
+      !reach((k) => Math.max(rock[k], crust[k]) <= TIGHT || door(k))
+    )
       return "stone";
     return "earth";
   }
   /** What to say when the water stands still and nobody has won. */
   advice() {
     const why = this.between(),
-      { stuck, lava } = this.level;
+      { stuck, lava, ducks = [] } = this.level;
+    /* a door that is needed and shut: first of all, can anything still open it? */
+    const shut = ducks.flatMap((_, i) => (this.open[i] < 0 ? [i] : [])),
+      left = shut.filter((i) => this.enough(i)),
+      name = (i: number) => (ducks.length > 1 ? `the ${COLOURS[i]} duck` : "the duck");
+    if (shut.length && (why === "door" || this.loose() < this.need[0] * this.level.fish.length)) {
+      if (!left.length) return `Too little is left to lift ${name(shut[0])}, and the door stays shut. Start over.`;
+      if (why === "door") {
+        const who = name(left[0]);
+        return `${who[0].toUpperCase()}${who.slice(1)} doesn't float high enough yet, so its door is shut.`;
+      }
+    }
     if (why === "earth") return "There is still earth between the water and the fish. Dig on.";
     /* with lava, a level's own words are about stone, and without it about how water climbs */
     return ((why === "stone") === !!lava && stuck) || "There is still water up there. Dig on, or start over.";
@@ -551,7 +666,8 @@ export class Dig {
       }
       if (f >= 0) got[f]++;
       /* water that lies below every fish that still needs some will not come back up */
-      else if (this.level.empty?.some((q) => this.isIn(q, i))) continue;
+      else if (this.level.empty?.some((q) => this.isIn(q, i)) || this.level.ducks?.some((q) => this.isIn(q, i)))
+        continue;
       else if (
         fish.some((q, j) => this.got[j] < this.need[2] && this.y[i] < q.y + 6) ||
         Math.hypot(this.vx[i], this.vy[i]) > 1.2
@@ -566,6 +682,17 @@ export class Dig {
     } else this.quiet += DT;
     const before = this.stars;
     this.got = got;
+    this.level.ducks?.forEach((d, i) => {
+      let held = 0;
+      for (let k = 0; k < this.n; k++) if (this.isIn(d, k)) held++;
+      this.held[i] = held;
+      if (this.open[i] >= 0) return;
+      if (held > this.high[i]) {
+        this.high[i] = held;
+        this.quiet = 0;
+      }
+      if (held >= this.lift[i]) this.unlock(i);
+    });
     if (this.outcome) return;
     if (this.stars > before) this.events.push({ what: "star", x: 0, y: 0, n: this.stars });
     const stars = this.stars;

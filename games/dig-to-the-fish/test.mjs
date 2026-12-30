@@ -7,12 +7,14 @@ import { availableParallelism } from "node:os";
 import { begin, parts, through } from "../../tools/parts.mjs";
 import { chapters, levels } from "./src/levels.ts";
 import { SPEED, Tunnel } from "./src/finger.ts";
-import { MORE, PLAYERS, playOut, playQuick } from "./src/players.ts";
+import { DUCKS, MORE, PLAYERS, playOut, playQuick } from "./src/players.ts";
 import { CELL, Dig, GX, GY, H, LAVA, TIGHT, W, WATER } from "./src/rules.ts";
 process.chdir(import.meta.dirname);
 const [, , share, of] = process.argv;
 /* the first three chapters are as they were when people collected their stars there */
 const OLD = 15,
+  /* and so are the three after them. Then come the ducks */
+  DRY = 27,
   LAZY = ["down", "over", "edge", "clear"];
 let bad = 0;
 const ok = (yes, ...t) => {
@@ -59,13 +61,88 @@ const WRONG = {
       [110, 236, 110, 476],
     ],
   },
+  "the-duck": { "no duck": [[190, 112, 240, 300, 240, 428]] },
+  "small-change": { "the little pond for the fish": [[66, 180, 70, 300, 90, 420]] },
+  "small-drinker": {
+    "the big drinker": [
+      [130, 104, 120, 178],
+      [64, 180, 50, 200, 40, 260, 86, 300, 86, 350, 116, 428],
+    ],
+  },
+  "which-duck": { "the violet duck": [[130, 104, 118, 166]] },
+  "fire-floats": {
+    "water for the duck": [
+      [110, 106, 220, 214],
+      [200, 214, 130, 250, 98, 310, 104, 370, 150, 428],
+    ],
+  },
+  "no-duck-today": {
+    "fill the duck": [
+      [80, 100, 180, 60, 240, 104],
+      [326, 106, 336, 180, 256, 190, 256, 240, 276, 288],
+    ],
+  },
+  /* a number is a wait in seconds */
+  "be-ready": { "too late": [[66, 90, 66, 154], 1.5, [282, 214, 272, 280, 190, 296, 176, 340, 260, 428]] },
+  "down-and-up": {
+    "far too deep": [
+      [64, 180, 64, 270],
+      [90, 270, 120, 460, 170, 460, 170, 300, 214, 300, 226, 240, 260, 234],
+    ],
+  },
+  "one-by-one": {
+    "the big duck first": [
+      [170, 86, 190, 240],
+      [284, 196, 200, 238],
+      [146, 240, 96, 280, 96, 360, 140, 420, 220, 438],
+    ],
+  },
+  "upstairs-first": {
+    "the duck first": [
+      [100, 216, 92, 380, 170, 420],
+      [160, 110, 200, 120, 222, 150],
+      [160, 96, 230, 98, 292, 114],
+    ],
+    "all at once": [
+      [100, 216, 92, 380, 170, 420],
+      [160, 110, 222, 144, 270, 116, 296, 116],
+    ],
+  },
+  "the-rest": {
+    "no way out": [
+      [120, 120, 120, 200],
+      [110, 150, 40, 200, 40, 320, 110, 400, 226, 434],
+    ],
+  },
+  "fire-helps": {
+    "no hole": [
+      [78, 90, 78, 140],
+      [62, 138, 26, 144, 26, 280, 44, 330, 46, 370, 80, 420, 160, 430],
+    ],
+    "water for the big duck": [
+      [110, 90, 170, 160, 240, 246],
+      [200, 248, 170, 320, 46, 330, 46, 370, 80, 420, 160, 430],
+    ],
+  },
+  "all-the-ducks": {
+    "not ready": [[254, 94, 300, 118], [164, 92, 222, 96], 9, [98, 214, 90, 320, 130, 410, 180, 440]],
+  },
 };
 const tempting = (id) =>
   Object.fromEntries(
     Object.entries(WRONG[id] ?? {}).map(([name, lines]) => [
       `wrong: ${name}`,
       () => ({
-        strokes: lines.map((n) => ({ p: n.flatMap((x, i) => (i % 2 ? [] : [[x, n[i + 1]]])) })),
+        strokes: lines.flatMap((n, k) =>
+          Array.isArray(n)
+            ? [
+                {
+                  p: n.flatMap((x, i) => (i % 2 ? [] : [[x, n[i + 1]]])),
+                  ...(lines[k - 1] > 0 ? { wait: lines[k - 1] } : {}),
+                },
+              ]
+            : [],
+        ),
         speed: 260,
         late: 1.2,
         shaky: 5,
@@ -79,7 +156,9 @@ if (of !== undefined) {
   for (const [i, l] of levels.entries()) {
     if (i % +of !== +share) continue;
     const row = {};
-    for (const [name, player] of Object.entries(i < OLD ? PLAYERS : { ...PLAYERS, ...MORE, ...tempting(l.id) })) {
+    for (const [name, player] of Object.entries(
+      i < OLD ? PLAYERS : { ...PLAYERS, ...MORE, ...(i < DRY ? {} : DUCKS), ...tempting(l.id) },
+    )) {
       /* seeds 1 and 3: the two sides, and the two directions, of those who always do the same */
       const seeds =
         name === "idle"
@@ -209,6 +288,51 @@ const shaft = (g, x, from, to) => {
   ok(g.outcome?.cause === "dry", "an empty bowl gives its water back", JSON.stringify(g.outcome), g.got);
 }
 {
+  /* a duck on enough water, or on lava, opens its door for good, and only its own */
+  const pair = {
+      water: [{ box: [30, 60, 110, 50, 16] }],
+      lava: [{ box: [220, 60, 110, 50, 16] }],
+      rock: [{ bar: [-10, 330, 370, 330, 9] }],
+      ducks: [
+        { x: 85, y: 200, w: 60, h: 36, door: { bar: [60, 330, 110, 330, 8] } },
+        { x: 275, y: 200, w: 60, h: 36, door: { bar: [250, 330, 300, 330, 8] } },
+      ],
+    },
+    wide = {
+      ...pair,
+      rock: [
+        [-10, 51],
+        [119, 241],
+        [309, 370],
+      ].map(([a, b]) => ({ bar: [a, 330, b, 330, 9] })),
+    };
+  for (const [who, x] of [
+    [0, 85],
+    [1, 275],
+  ]) {
+    const g = new Dig(plain(wide)),
+      door = [who ? 275 : 85, 330];
+    run(g, 2);
+    g.dig(...door);
+    ok(g.solidAt(...door) > 4, "a shut door can be dug", who);
+    ok(g.lift[who] > 10 && g.held[who] === 0 && g.open.every((t) => t < 0), "a door is open before its duck floats");
+    shaft(g, x, 105, 190);
+    const heard = [];
+    run(g, 6, () => {
+      heard.push(...g.events.filter((e) => e.what === "door"));
+      g.events.length = 0;
+    });
+    ok(g.open[who] > 0 && g.open[1 - who] < 0, "the wrong door is open", who, g.open);
+    ok(g.solidAt(...door) < TIGHT, "the door is open and still in the way", g.solidAt(...door));
+    ok(heard.length === 1 && heard[0].n === who, "a door opens once", heard.length);
+  }
+  /* less than it takes: the duck stays down */
+  const g = new Dig(plain({ ...wide, water: [{ box: [60, 60, 40, 30, 10] }] }));
+  shaft(g, 85, 85, 190);
+  run(g, 5);
+  ok(g.held[0] > 3 && g.held[0] < g.lift[0] && g.open[0] < 0, "a duck floats on next to nothing", g.held, g.lift);
+}
+{
   const a = playOut(levels[7], PLAYERS.good, 3),
     b = playOut(levels[7], PLAYERS.good, 3);
   ok(a.t === b.t && a.x.join() === b.x.join(), "the same dig gives another result");
@@ -293,6 +417,19 @@ const shaft = (g, x, from, to) => {
     const text = said(id, ...todo);
     ok(/earth/.test(text) && !/start over|more water/i.test(text), id, "only earth is missing, and it says", text);
   }
+  /* a door is in the way: can its duck still be lifted, or is it time to start over? */
+  const again = said("small-change", [66, 180, 70, 300, 90, 420], 8);
+  ok(/lift the duck.*Start over/.test(again), "nothing can lift the duck any more, and it says", again);
+  const low = said("the-duck", [190, 112, 240, 300, 240, 428], 8);
+  ok(/float high enough/.test(low), "the door is all that is missing, and it says", low);
+  /* and who let the lava out */
+  const hot = playOut(
+      levels.find((l) => l.id === "which-duck"),
+      tempting("which-duck")["wrong: the violet duck"],
+      1,
+    ),
+    cool = playOut(levels[7], PLAYERS.idle, 1);
+  ok(hot.outcome?.cause === "lava" && hot.freed() === 1 && cool.freed() < 0, "the wrong duck let the lava out");
   /* and where the level's own words are true, they are still said */
   ok(
     /more water/.test(said("a-push", WRONG["a-push"]["without a push"][0], 8)),
@@ -309,6 +446,13 @@ ok(
     .digest("hex")
     .slice(0, 16) === "1e7b8bfbde2c60b9",
   "one of the first 15 levels has changed",
+);
+ok(
+  createHash("sha256")
+    .update(JSON.stringify(levels.slice(OLD, DRY)))
+    .digest("hex")
+    .slice(0, 16) === "c75adc150adb4b6f",
+  "one of the 12 levels after them has changed",
 );
 /* the little pond on top makes a lid of stone and saves nobody: the lava melts on below it. So no hint opens it */
 for (const [id, small] of [
@@ -347,7 +491,10 @@ for (const l of levels) {
   for (const f of l.fish) ok(g.need[2] * 50 <= f.w * f.h * 1.18, l.id, "the bowl is too small for", g.need[2]);
   ok(g.need[2] * l.fish.length < g.all * 0.95, l.id, "asks for", g.need[2], "of", g.all);
   ok(g.n < 600, l.id, "has too many drops for an old phone:", g.n);
-  for (const f of l.fish)
+  /* a duck has room to come up, and three stars are there also when every duck has had its share */
+  for (const [i, d] of (l.ducks ?? []).entries())
+    ok(g.lift[i] > 10 && g.lift[i] < ((d.w * d.h) / 50) * 0.9, l.id, "the line of a duck", g.lift[i]);
+  for (const f of [...l.fish, ...(l.ducks ?? [])])
     ok(f.x - f.w / 2 >= 22 && f.x + f.w / 2 <= W - 22 && f.y + f.h <= H - 16, l.id, "a bowl sticks out");
 }
 
@@ -439,6 +586,9 @@ for (const [i, id, r] of rows) {
   for (const name of LAZY)
     /* the one exception: led along the edge, the middle pond of the cork lets the lava out far away from the fish */
     if (id !== "the-cork" || name !== "edge") ok(r[name][0] === 0, id, `always the same wins: ${name}`, r[name]);
+  if (i >= DRY)
+    for (const name of Object.keys(DUCKS))
+      ok(r[name][0] === 0, id, `every duck, whatever its door does: ${name}`, r[name]);
   for (const [name, [won]] of Object.entries(r)) if (name.startsWith("wrong")) ok(won === 0, id, name, "wins");
 }
 if (share === "table" || bad)
@@ -450,6 +600,8 @@ if (share === "table" || bad)
         .join("  "),
     );
 console.log(
-  bad ? "dig-to-the-fish: FAILED" : `dig-to-the-fish: water, lava and all ${levels.length} levels are right and fair`,
+  bad
+    ? "dig-to-the-fish: FAILED"
+    : `dig-to-the-fish: water, lava, ducks and all ${levels.length} levels are right and fair`,
 );
 process.exit(bad ? 1 : 0);

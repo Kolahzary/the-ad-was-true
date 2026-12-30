@@ -40,6 +40,12 @@ const SOUND: Record<string, () => void> = {
   steam: () => {
     if (once("steam", 60)) hiss(0.35, 0.22, 4800, 0.8, 2200);
   },
+  /** A quack, and the door slides away. */
+  door: () => {
+    for (const at of [0, 0.13]) tone(560, 0.1, "sawtooth", 0.13, 330, at);
+    hiss(0.4, 0.2, 900, 1, 300);
+    run([72, 79], 0.09, 0.2, 0.18, "sine");
+  },
   star: () => run([79, 84, 91], 0.06, 0.18, 0.2, "sine"),
   win: () => run([67, 72, 76, 79, 84, 79, 88], 0.09, 0.26, 0.24),
   fried: () => {

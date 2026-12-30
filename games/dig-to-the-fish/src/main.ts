@@ -14,10 +14,28 @@ import {
 } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { clamp } from "../../../shared/maths.ts";
-import { C, spot, fish, grass, hand, mix, outline, sky, soil, star, stone, wish, type Mood, type Outline } from "./art";
+import {
+  C,
+  DUCK,
+  door,
+  duck,
+  spot,
+  fish,
+  grass,
+  hand,
+  mix,
+  outline,
+  sky,
+  soil,
+  star,
+  stone,
+  wish,
+  type Mood,
+  type Outline,
+} from "./art";
 import { Tunnel } from "./finger";
 import { chapters, levels } from "./levels";
-import { CELL, DT, Dig, GRASS, GX, GY, H, LAVA, W, type Cause, type Level, type P } from "./rules";
+import { CELL, COLOURS, DT, Dig, GRASS, GX, GY, H, LAVA, W, type Cause, type Level, type P } from "./rules";
 import { danger, play, wake } from "./sound";
 
 /* ---------- state ---------- */
@@ -346,6 +364,49 @@ const drawFish = (dt: number) => {
     fish(g, s.x, s.y, k, mood, time + i * 1.3, s.side, s.turn * s.side);
   });
 };
+/* where each duck sits, following slowly */
+const ride = [0, 1].map(() => ({ y: 0, side: 1 }));
+const drawDucks = (dt: number) => {
+  game.level.ducks?.forEach((d, i) => {
+    const s = ride[i],
+      k = Math.min(1, (d.w - 6) / 50),
+      up = game.open[i] >= 0,
+      floor = d.y + d.h - 8 * k,
+      stands = (n: number) => d.y + d.h - Math.min(d.h + 4, (n * SPACE) / d.w),
+      afloat = game.held[i] > 3,
+      ty = Math.min(floor, stands(game.held[i]) - 1);
+    /* how high the duck has to come */
+    const y = stands(game.lift[i]);
+    g.strokeStyle = DUCK[i].light;
+    g.lineWidth = 3;
+    g.globalAlpha = up ? 0.35 : 0.95;
+    g.setLineDash([6, 5]);
+    g.beginPath();
+    g.moveTo(d.x - d.w / 2 + 2, y);
+    g.lineTo(d.x + d.w / 2 - 2, y);
+    g.stroke();
+    g.setLineDash([]);
+    g.globalAlpha = 1;
+    s.y = s.y ? mix(s.y, ty, Math.min(1, dt * 7)) : ty;
+    const sway = afloat && !still ? Math.sin(time * 2.4 + i * 2) : 0;
+    duck(g, d.x + sway * Math.max(0, d.w / 2 - 25 * k) * 0.5, s.y + sway, k, i, i ? -1 : 1, sway * 0.07);
+  });
+};
+/** The bowls of the ducks have a rim in their colour, and so has the door. */
+const drawDoors = () => {
+  game.level.ducks?.forEach((d, i) => {
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.roundRect(d.x + side * (d.w / 2 + 4.5) - 5.5, d.y - 3, 11, 12, 4);
+      g.fillStyle = DUCK[i].body;
+      g.fill();
+      g.strokeStyle = C.ink;
+      g.lineWidth = 2.4;
+      g.stroke();
+    }
+    door(g, d.door.bar, i, game.open[i] < 0 ? 0 : still ? 1 : clamp((game.t - game.open[i]) * 2.5, 0, 1));
+  });
+};
 /** Which way the closest water is. */
 const nearest = (x: number) => {
   let best = 0,
@@ -395,6 +456,7 @@ const draw = (dt: number) => {
   liquid(0);
   liquid(LAVA);
   marks(false);
+  drawDucks(dt);
   drawFish(dt);
   /* the fish is in the water, not in front of it */
   if (water) {
@@ -410,6 +472,7 @@ const draw = (dt: number) => {
   g.drawImage(front, 0, 0);
   g.setTransform(S * dpr, 0, 0, S * dpr, (OX + jx) * dpr, (OY + jy) * dpr);
   marks(true);
+  drawDoors();
   game.level.fish.forEach((f, i) => {
     if (!game.outcome && game.got[i] < game.need[0] * 0.6) wish(g, swim[i].x + 22, f.y - 14, time + i);
   });
@@ -526,6 +589,13 @@ const happen = () => {
         bits.burst(f.x + (Math.random() - 0.5) * f.w * 0.5, surface(i), 1, [C.waterL], 60, 260, 2.4, 0.4);
       play("splash");
     }
+    if (e.what === "door") {
+      const i = e.n ?? 0,
+        d = game.level.ducks![i];
+      bits.burst(e.x, e.y, 14, [DUCK[i].body, DUCK[i].light, "#a9a4c4"], 120, 240, 3.6, 0.7);
+      bits.burst(d.x, d.y, 8, [DUCK[i].light, C.waterL], 90, 200, 3, 0.6);
+      if (mode === "play") play("door");
+    }
     if (e.what === "star") {
       const f = game.level.fish[0];
       bits.burst(f.x + f.w / 2, surface(0), 9, [C.gold, "#fff0a3"], 110, 160, 3.4, 0.7);
@@ -640,6 +710,26 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
     },
     "Water climbs. Under the wall and up again, as high as the pond still stands on the other side.",
   ],
+  duck: [
+    (q) => {
+      q.fillStyle = "#96562f";
+      q.fillRect(0, 0, 64, 64);
+      duck(q, 30, 34, 0.95, 0);
+      door(q, [14, 52, 50, 52, 6], 0, 0);
+    },
+    "A duck. When it floats up to the line, the door in its colour opens, and it stays open.",
+  ],
+  ducks: [
+    (q) => {
+      q.fillStyle = "#96562f";
+      q.fillRect(0, 0, 64, 64);
+      duck(q, 20, 26, 0.65, 0);
+      duck(q, 46, 26, 0.65, 1, -1);
+      door(q, [12, 45, 27, 45, 5], 0, 0);
+      door(q, [38, 45, 53, 45, 5], 1, 0);
+    },
+    "Two ducks. Yellow opens yellow, violet opens violet. The dots say it too. You may not need both.",
+  ],
   three: [
     (q) => {
       fish(q, 21, 17, 0.55, "dry", 1);
@@ -696,6 +786,7 @@ const reset = (l: Level) => {
   painted = -1;
   bits.clear();
   for (const s of swim) s.x = s.y = s.turn = 0;
+  for (const s of ride) s.y = 0;
   $("tip").textContent = "";
 };
 const go = (id: string) => {
@@ -774,8 +865,16 @@ const over = () => {
     if (next) $("nx").onclick = () => go(next.id);
   } else {
     between.lost();
-    const [t, why] = LOST[o.cause!];
-    c.innerHTML = `<h2>${t}</h2><p>${why}${o.cause === "dry" ? ` ${many ? "Each fish needs" : "The fish needs"} ${game.need[0]} drops.` : ""}</p><button class="go" id="ag">Try again</button><div class="two"><button id="lv">Levels</button></div>`;
+    const [t, why] = LOST[o.cause!],
+      out = o.cause === "lava" ? game.freed() : -1,
+      kept = o.cause === "dry" ? game.held.reduce((a, b) => a + b, 0) : 0,
+      because =
+        out >= 0
+          ? `The ${game.held.length > 1 ? `${COLOURS[out]} ` : ""}duck let the lava out.`
+          : kept > 9
+            ? `${why} ${game.held.length > 1 ? "The ducks have" : "The duck has"} ${kept} drops.`
+            : why;
+    c.innerHTML = `<h2>${t}</h2><p>${because}${o.cause === "dry" ? ` ${many ? "Each fish needs" : "The fish needs"} ${game.need[0]} drops.` : ""}</p><button class="go" id="ag">Try again</button><div class="two"><button id="lv">Levels</button></div>`;
   }
   $("ag").onclick = again;
   $("lv").onclick = menu;

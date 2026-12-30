@@ -101,6 +101,35 @@ export const MORE: Record<string, Player> = {
     };
   },
 };
+/** For the levels with ducks. */
+export const DUCKS: Record<string, Player> = {
+  /** Fills every duck from the closest pond, and digs on from it through its door to the closest fish. */
+  ducks: (l) => ({
+    strokes: (l.ducks ?? []).flatMap((d) => {
+      const near = (list: P[], [x, y]: P) =>
+          list.reduce((m, q) => (Math.hypot(q[0] - x, q[1] - y) < Math.hypot(m[0] - x, m[1] - y) ? q : m)),
+        [ax, ay, bx, by] = d.door.bar,
+        way: P = [(ax + bx) / 2, (ay + by) / 2],
+        pond = near(
+          l.water.map((_, i) => middle(l, i)),
+          [d.x, d.y],
+        ),
+        fish = near(
+          l.fish.map((f): P => [f.x, f.y - 8]),
+          way,
+        );
+      return [{ p: [pond, [d.x, d.y - 8]] as P[] }, { p: [[d.x, d.y - 12], way, fish] as P[] }];
+    }),
+    speed: 260,
+    late: 1.2,
+    shaky: 5,
+  }),
+  /** The same, and then straight from every pond to a fish. */
+  both: (l, chance) => {
+    const a = DUCKS.ducks(l, chance);
+    return { ...a, strokes: [...a.strokes, ...PLAYERS.straight(l, chance).strokes] };
+  },
+};
 /** Plays a level to its end. */
 export const playOut = (level: Level, who: Player, seed: number, most = 60) => {
   let s = seed * 7919 + 17;

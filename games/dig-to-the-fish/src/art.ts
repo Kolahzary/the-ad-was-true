@@ -406,6 +406,89 @@ export const fish = (g: G2, x: number, y: number, k: number, mood: Mood, time: n
       );
     }
 };
+/* ---------- the ducks and their doors ---------- */
+/** Yellow and violet, each with its light and dark side. */
+export const DUCK = [
+  { body: "#ffd52e", light: "#fff0a0", dark: "#e09a10" },
+  { body: "#a678ff", light: "#dcc8ff", dark: "#6f3fd0" },
+];
+/** One dot for the yellow duck and two for the violet one, so nobody has to tell the colours apart. */
+const dots = (g: G2, x: number, y: number, r: number, who: number) => {
+  for (let i = 0; i <= who; i++) oval(g, x + (i - who / 2) * r * 2.9, y, r, r, C.ink);
+};
+/** A rubber duck. (x, y) is where it sits on the water. */
+export const duck = (g: G2, x: number, y: number, k: number, who: number, side = 1, turn = 0) => {
+  const c = DUCK[who];
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  g.save();
+  g.scale(k * side, k);
+  g.lineJoin = "round";
+  g.strokeStyle = C.ink;
+  g.lineWidth = 2.6;
+  /* body with a tail */
+  const body = new Path2D("M-21-11Q-18 7-4 7 17 8 16-5 14-12 4-11-8-6-21-11Z");
+  g.fillStyle = c.body;
+  g.fill(body);
+  g.save();
+  g.clip(body);
+  oval(g, -2, 8, 20, 5, c.dark);
+  g.restore();
+  g.stroke(body);
+  /* head */
+  oval(g, 8, -17, 9.5, 9, c.body, 2.6);
+  oval(g, 5.5, -21, 3.6, 2.2, c.light, 0, -0.5);
+  /* beak */
+  g.beginPath();
+  g.moveTo(16, -19);
+  g.quadraticCurveTo(25, -18, 24, -14.5);
+  g.quadraticCurveTo(19, -12, 15, -13.5);
+  g.closePath();
+  g.fillStyle = "#ff8a1e";
+  g.fill();
+  g.stroke();
+  oval(g, 10.5, -18.5, 1.9, 2.3, C.ink);
+  oval(g, 11.1, -19.3, 0.7, 0.8, "#fff");
+  g.restore();
+  dots(g, -3 * k * side, -2.5 * k, 2.3 * k, who);
+  g.restore();
+};
+/** The door of a duck: a plate between two pieces of rock. `gone` goes from 0, shut, to 1, open. */
+export const door = (g: G2, bar: readonly number[], who: number, gone: number) => {
+  const [ax, ay, bx, by, r] = bar,
+    c = DUCK[who],
+    long = Math.hypot(bx - ax, by - ay),
+    /* it slides into the rock on both sides, and its ends stay to be seen */
+    half = mix(long / 2 + r, 5, gone);
+  g.save();
+  g.translate((ax + bx) / 2, (ay + by) / 2);
+  g.rotate(Math.atan2(by - ay, bx - ax));
+  for (const side of [-1, 1]) {
+    g.save();
+    g.scale(side, 1);
+    g.beginPath();
+    g.roundRect(long / 2 + r - half, -r - 1, half, 2 * r + 2, 3);
+    g.fillStyle = c.body;
+    g.fill();
+    g.save();
+    g.clip();
+    g.fillStyle = c.dark;
+    g.fillRect(0, r - 4, long, 6);
+    g.fillStyle = c.light;
+    g.fillRect(0, -r, long, 3.4);
+    g.restore();
+    g.strokeStyle = C.ink;
+    g.lineWidth = 2.6;
+    g.stroke();
+    g.restore();
+  }
+  if (gone < 0.4) {
+    g.rotate(-Math.atan2(by - ay, bx - ax));
+    dots(g, 0, 0, 2.6, who);
+  }
+  g.restore();
+};
 /** What it thinks of: a drop. */
 export const wish = (g: G2, x: number, y: number, time: number) => {
   const b = Math.sin(time * 3) * 1.5;

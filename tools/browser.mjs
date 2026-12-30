@@ -581,6 +581,55 @@ const whoseRoom = async (page, check, look) => {
   }
 };
 
+/** Dig to the fish: somebody who had finished it finds more levels. A finger fills the bowl of a duck, its door opens, and the wrong
+ * duck is named after a loss. */
+const ducks = async (page, check, look) => {
+  const old = JSON.parse(readFileSync(join(ROOT, "tools/faces-before.json"), "utf8"))["dig-to-the-fish"];
+  await page.addInitScript(
+    (ids) => {
+      if (!localStorage.getItem("digfish"))
+        localStorage.setItem(
+          "digfish",
+          JSON.stringify({ done: Object.fromEntries(ids.map((id) => [id, 3])), known: ["lava"], seen: true }),
+        );
+    },
+    Object.keys(old).slice(0, 27),
+  );
+  await page.goto(`${origin}${SITE}dig-to-the-fish/index.html`);
+  await page.waitForSelector("#go:visible");
+  const said = `${await page.locator("#total").textContent()} ${await page.locator("#go").textContent()}`;
+  check(said.includes("81 of 120") && said.includes("7-1"), "the old save says", said);
+  await look("more levels");
+  await page.click("#go");
+  await page.click("#ok");
+  const pass = (seconds) =>
+      page.evaluate((n) => {
+        for (let i = 0; i < n * 20 && digfish.mode === "play"; i++) digfish.tick(1 / 20);
+      }, seconds),
+    dig = async (...line) => {
+      const { S, OX, OY } = await page.evaluate(() => digfish.view()),
+        at = ([x, y]) => [OX + x * S, OY + y * S];
+      await page.mouse.move(...at(line[0]));
+      await page.mouse.down();
+      for (const p of line.slice(1)) await page.mouse.move(...at(p), { steps: 4 });
+      await page.mouse.up();
+      await pass(2);
+    };
+  await dig([92, 112], [92, 204]);
+  check(await page.evaluate(() => digfish.game.open[0] >= 0), "the duck floats, and its door is shut");
+  await look("an open door");
+  await dig([116, 204], [170, 220], [236, 300], [240, 428]);
+  await pass(20);
+  await page.waitForSelector("#nx:visible");
+  check((await page.evaluate(() => digfish.save.done["the-duck"])) > 0, "the first level with a duck is not kept");
+  await page.evaluate(() => digfish.go("which-duck"));
+  await dig([130, 104], [118, 166]);
+  await pass(20);
+  await page.waitForSelector("#card:visible");
+  const lost = await page.locator("#card").textContent();
+  check(lost.includes("The violet duck let the lava out"), "the wrong duck, and the card says", lost);
+  await look("the wrong duck");
+};
 /** Everything fits in this flat: somebody who had lit the whole street finds more homes. Stairs that end in a bedroom say so, a finger fills
  * both floors, and everybody finds the way up. */
 const twoFloors = async (page, check, look) => {
@@ -3364,6 +3413,7 @@ for (const size of SIZES) {
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
+  if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });
