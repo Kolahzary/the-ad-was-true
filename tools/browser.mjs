@@ -1538,6 +1538,76 @@ const swapStalls = async (page, check, look) => {
   await page.setViewportSize({ width, height });
 };
 
+/** The short runway: whoever lets go lands in the hay or worse and is told why, and a finger that follows the tip gets three stars. */
+const shortRunway = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-short-runway/index.html`);
+  await page.click("#skip");
+  await page.evaluate(() => runway.start("foot"));
+  await look("before the flight");
+  /* the clock belongs to the test, so that a slow computer flies the same way */
+  await page.evaluate(() => {
+    runway.clock.own = true;
+    window.on = (sec) => {
+      for (let i = 0; i < Math.round(sec / 0.025) && runway.mode === "run"; i++) runway.tick(0.025);
+      return { ...runway.plane, mode: runway.mode };
+    };
+  });
+  const { width, height } = page.viewportSize(),
+    down = () => page.mouse.down(),
+    up = () => page.mouse.up();
+  await page.mouse.move(width * 0.6, height * 0.55);
+  await down();
+  await up();
+  let now = await page.evaluate(() => on(30));
+  check(now.over && now.over !== "landed", "letting go lands the plane", now.over);
+  await page.evaluate(() => (runway.clock.own = false));
+  await page.waitForSelector("#ag:visible");
+  const says = await page.locator("#card").textContent();
+  check(/Too steep|Too slow|touched down|in the way/.test(says), "it says why", says);
+  await look("not landed");
+  /* the whole flight along the tip, the finger goes down and up at the right place */
+  await page.click("#ag");
+  await page.evaluate(() => (runway.clock.own = true));
+  await page.mouse.move(width * 0.6, height * 0.55);
+  await down();
+  let held = true;
+  for (let i = 0; i < 400; i++) {
+    const want = await page.evaluate(() => {
+      const p = on(0.05),
+        f = runway.flight,
+        r = f.runways[0],
+        line = [
+          ...f.tip,
+          [r.from - 20, r.h + 14],
+          [r.from + 10, r.h + 6],
+          [r.from + 40, r.h - 60],
+          [r.to + 900, r.h - 60],
+        ],
+        at = (x) => {
+          const k = Math.max(
+              1,
+              line.findIndex((q) => q[0] >= x),
+            ),
+            [a, b] = [line[k - 1], line[k]];
+          return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
+        },
+        x = p.x + p.v * 0.2,
+        slope = (at(x + 30) - at(x - 10)) / 40;
+      if (p.mode !== "run") return null;
+      return p.a - 0.03 < Math.atan(slope) + Math.max(-0.5, Math.min(0.5, (at(p.x + p.v * 0.1) - p.h) / 70));
+    });
+    if (want === null) break;
+    if (want !== held) await ((held = want) ? down() : up());
+  }
+  await up();
+  await page.evaluate(() => (runway.clock.own = false));
+  await page.waitForSelector("#nx:visible");
+  now = await page.evaluate(() => [runway.save.done.foot, runway.plane.over]);
+  check(now[0] === 3, "along the tip, stars", ...now);
+  await look("landed");
+  await page.click("#nx");
+  check(await page.evaluate(() => runway.flight.id === "late" && runway.mode === "ready"), "the next flight waits");
+};
 /** Bucket brigade: a finger that slides to the barrel and stays there loses, and the card says why. */
 const tooLong = async (page, check, look) => {
   await page.goto(`${origin}${SITE}bucket-brigade/index.html`);
@@ -2642,6 +2712,7 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "overnight", size, false, overnight) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
   if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });
+  if (games.includes("the-short-runway")) jobs.push({ run: (b) => visit(b, "short runway", size, false, shortRunway) });
   if (games.includes("judge-under-the-tree")) {
     jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
     jobs.push({ run: (b) => visit(b, "hand to hand", size, false, handToHand) });

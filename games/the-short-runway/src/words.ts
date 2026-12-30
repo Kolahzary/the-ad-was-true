@@ -1,0 +1,58 @@
+// Why it went wrong, in a sentence or two. Only what the flight itself shows.
+import { STALL, type Flight, type Plane } from "./rules.ts";
+const n = (v: number) => `${Math.round(v)}`;
+export const TITLE: Record<string, string> = {
+  hit: "That was solid",
+  water: "Wet feet",
+  nose: "Nose first",
+  past: "Into the hay",
+  bump: "Too hard",
+  storm: "Into the thunder",
+  geese: "Honk!",
+  gone: "And away",
+};
+export const whyLost = (p: Plane, f: Flight): string => {
+  const slow = p.v < STALL * 1.3,
+    dry = f.petrol > 0 && p.petrol <= 0,
+    r = p.on >= 0 ? f.runways[p.on] : null;
+  switch (p.over) {
+    case "past": {
+      const late = p.touch!.in > (r!.to - r!.from) * 0.3;
+      return p.touch!.v > 118
+        ? `You touched down at ${n(p.touch!.v)}. That needs a longer runway than this one. Come down earlier, and fly the last bit low and flat.`
+        : late
+          ? `${n(p.touch!.v)} was slow enough, but you touched down late: a good part of the runway was already behind you.`
+          : `You touched down at ${n(p.touch!.v)}, and there was a little too little runway for it. Flat over the ground the plane gets slower.`;
+    }
+    case "bump":
+      return "The wheels came down too hard. Hold for a moment just before the ground.";
+    case "storm":
+      return "The cloud is lower than it looks. Go down before it begins.";
+    case "geese":
+      return "You flew into the geese. They are fine, and very angry.";
+    case "gone":
+      return "You flew over the runway and on. The hens are still waving.";
+    case "water":
+      return p.stalled || slow
+        ? `Too slow: below ${STALL} the nose falls by itself.`
+        : dry
+          ? "The petrol was gone before the runway came."
+          : p.touch
+            ? "The ship was somewhere else when you got there."
+            : "Too low over the water. Coming up again takes longer than you think.";
+    default:
+      if (p.over === "hit" && f.blocks?.some((b) => b.sway && Math.abs(p.x - (b.from + b.to) / 2) < 60))
+        return "The bridge was in the way just then. Low and fast is earlier, high and slow is later.";
+      return p.stalled
+        ? `Too slow: below ${STALL} the nose falls by itself, and then nothing helps but height.`
+        : p.over === "nose"
+          ? dry
+            ? "The petrol was gone. Without it, only a shallow way down goes far."
+            : "Too steep, too low. A fast plane needs room to come up again."
+          : dry
+            ? "The petrol was gone, and what was in the way was higher than you."
+            : "There was something in the way. The map shows what comes next.";
+  }
+};
+export const RULES = (f: Flight) =>
+  `<ul><li>Hold: the nose goes up. Let go: it sinks.</li><li>Steep down makes fast, up makes slow. Below ${STALL} the nose falls by itself.</li>${f.petrol ? "<li>Petrol is only used while you climb or fly level.</li>" : "<li>The tank is empty. You can still pull the nose up.</li>"}<li>Stars: for landing, for all the rings, and for stopping before the white line.</li></ul>`;

@@ -380,10 +380,10 @@
         <button id="icon">Add to home screen</button>
       </div>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="38" hidden>
+      <aside id="note" data-note="39" hidden>
         <p>
-          <strong>New:</strong> the same progress on all your devices, without an account. Link them once in Settings.
-          And new levels in eleven games, with a second week for One week at the court.
+          <strong>New:</strong> a game, The short runway: hold to climb, let go to sink, and then stop before the hay.
+          And twelve bridges with a railing for Army and gates.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -937,6 +937,20 @@
               <b id="mrg"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="the-short-runway/index.html" data-kind="action"
+            ><div class="pic">
+              <img
+                src="pictures/the-short-runway.jpg"
+                alt="A small red and cream plane with a pilot in goggles flies through a golden ring, low over a green valley, towards a short runway with a yellow flag, hay and hens behind it"
+              />
+            </div>
+            <div class="txt">
+              <h2>The short runway</h2>
+              <p>Everybody can fly. Now stop before the hay.</p>
+              <b id="rwy"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -1043,6 +1057,7 @@
         set("nob", boss ? `${boss} of 27 days` : "");
         set("jdg", sum(read("judge")) ? `${sum(read("judge"))} of 108 stars` : "");
         set("mrg", sum(read("rings")) ? `${sum(read("rings"))} of 99 stars` : "");
+        set("rwy", sum(read("runway")) ? `${sum(read("runway"))} of 60 stars` : "");
         set("bkt", sum(read("buckets")) ? `${sum(read("buckets"))} of 81 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),

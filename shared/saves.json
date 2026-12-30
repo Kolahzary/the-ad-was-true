@@ -141,7 +141,8 @@
     "buckets": { "done": { "street": 3, "buckets": 3, "smith": 2, "stove": 1 }, "seen": true },
     "boss": { "done": { "a1": 2, "a2": 1, "a3": 2 }, "seen": true },
     "judge": { "done": { "goose": 3, "pie": 2, "bell": 1 }, "seen": true },
-    "rings": { "done": { "two": 3, "three": 2, "same": 3 }, "seen": true, "today": { "day": 20815, "row": 2 } }
+    "rings": { "done": { "two": 3, "three": 2, "same": 3 }, "seen": true, "today": { "day": 20815, "row": 2 } },
+    "runway": { "done": { "field": 3, "hill": 2, "bridge": 1 }, "seen": true }
   },
   "keys": {
     "army-and-gates": "army",
@@ -183,7 +184,8 @@
     "bucket-brigade": "buckets",
     "from-nobody-to-boss": "boss",
     "judge-under-the-tree": "judge",
-    "magicians-rings": "rings"
+    "magicians-rings": "rings",
+    "the-short-runway": "runway"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -225,6 +227,7 @@
     "bkt": "9 of 81 stars",
     "nob": "3 of 27 days",
     "jdg": "6 of 108 stars",
-    "mrg": "8 of 99 stars"
+    "mrg": "8 of 99 stars",
+    "rwy": "6 of 60 stars"
   }
 }
