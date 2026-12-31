@@ -149,6 +149,8 @@ const hud = () => {
 };
 
 /* ---------- a mine ---------- */
+/** The mark on the depth bar stands where the find lies now: when the lamp goes out it is somewhere else. */
+const mark = () => ($("it").style.top = `${(Math.floor(s.cells.indexOf(R.FIND) / R.W) / m.h) * 100}%`);
 const open = (p: Plan) => {
   plan = p;
   m = dig(p);
@@ -159,8 +161,7 @@ const open = (p: Plan) => {
   owed = busy = door = shake = ended = caught = 0;
   full = low = false;
   stick = null;
-  const i = m.cells.indexOf(R.FIND);
-  $("it").style.top = `${(Math.floor(i / R.W) / m.h) * 100}%`;
+  mark();
   for (const e of $("deep").querySelectorAll("b")) e.remove();
   m.cells.forEach((k, j) => {
     if (k !== R.LIGHT) return;
@@ -290,7 +291,13 @@ const happened = (l: R.Event[]) => {
       case "dark":
         play("dark", 500);
         stick = null;
-        say("The lamp is out! The winch pulls you up, but the load is gone.", 4.5);
+        say(
+          e.find
+            ? "The lamp is out! The winch pulls you up. The find stays here, where the light went out."
+            : "The lamp is out! The winch pulls you up, but the load is gone.",
+          e.find ? 6 : 4.5,
+        );
+        mark();
         break;
       case "home":
         full = low = false;
@@ -340,7 +347,7 @@ const won = () => {
     home = found || (!isToday() && save.finds[plan.id]);
   only("hud", "card");
   card(
-    `<h2>The door!</h2>${more}<ul class="got"><li class="yes">The door</li><li${quick ? ' class="yes"' : ""}>${clock(t)}, star up to ${clock(m.par)}</li><li${home ? ' class="yes"' : ""}>${home ? "The find is at home" : "A find is still down there"}</li></ul><button class="go" id="nx">${to ? "Next mine" : "The mines"}</button><div class="two"><button id="ag">Again</button>${to ? '<button id="mn">The mines</button>' : ""}</div>`,
+    `<h2>The door!</h2>${more}<ul class="got"><li class="yes">The door</li><li${quick ? ' class="yes"' : ""}>${clock(t)}, star up to ${clock(m.par)}</li><li${home ? ' class="yes"' : ""}>${home ? "The find is at home" : s.find === 1 ? "The find has to go up to the crusher first" : "A find is still down there"}</li></ul><button class="go" id="nx">${to ? "Next mine" : "The mines"}</button><div class="two"><button id="ag">Again</button>${to ? '<button id="mn">The mines</button>' : ""}</div>`,
   );
   $("nx").onclick = () => (to ? start(to.id) : menu());
   $("ag").onclick = () => start(plan.id);

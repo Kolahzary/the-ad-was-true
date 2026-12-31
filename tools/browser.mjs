@@ -4369,6 +4369,62 @@ const bulbWaits = async (page, check, look) => {
   }
 };
 
+/** Drive the digger: when the lamp goes out the find lies somewhere else, and the mark, the words and the card at the door know it. */
+const whereItLies = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    localStorage.digger = JSON.stringify({ done: {}, finds: {}, best: {}, seen: true });
+  });
+  await page.goto(`${origin}${SITE}drive-the-digger/index.html`);
+  await page.waitForFunction(() => window.digger?.mode === "menu");
+  /* on the bed or not, and then no light any more */
+  const dark = (id, find) =>
+      page.evaluate(
+        ([id, find]) => {
+          digger.start(id);
+          const { s, m } = digger,
+            wide = s.cells.length / m.h,
+            at = s.cells.indexOf(12);
+          if (find) s.cells[at] = 0;
+          Object.assign(s, { mode: "down", find, x: wide / 2, y: m.h * 0.3, lamp: 0.001 });
+          for (let i = 0; i < 20 && s.mode === "down"; i++) digger.tick(0.02);
+          const bar = document.getElementById("deep").getBoundingClientRect(),
+            it = document.getElementById("it");
+          return {
+            mode: s.mode,
+            seen: !it.hidden,
+            row: Math.round((parseFloat(it.style.top) / 100) * m.h),
+            lies: find ? Math.floor(s.y) : Math.floor(at / wide),
+            tall: bar.height > 0,
+            said: document.getElementById("say").textContent,
+          };
+        },
+        [id, find],
+      ),
+    ids = await page.evaluate(() => digger.plans.map((p) => p.id));
+  for (const id of ids) {
+    const q = await dark(id, 1);
+    check(q.mode === "dark" && q.seen && q.tall && q.row === q.lies, id, "the find lies elsewhere:", JSON.stringify(q));
+    check(q.said.includes("The find stays here"), id, "says", q.said);
+    if (id === ids[0] || id === ids[12]) await look(`${id}, dark`);
+  }
+  const q = await dark(ids[3], 0);
+  check(q.row === q.lies && q.said.includes("the load is gone"), "without the find on the bed:", JSON.stringify(q));
+  /* through the door with the find on the bed */
+  await page.evaluate((id) => {
+    digger.start(id);
+    digger.s.cells[digger.s.cells.indexOf(12)] = 0;
+    digger.s.find = 1;
+  }, ids[0]);
+  await page.evaluate(`(${DAILY["drive-the-digger"]})()`);
+  await page.evaluate(() => {
+    for (let i = 0; i < 200 && digger.mode === "play"; i++) digger.tick(0.05);
+  });
+  const said = await page.locator("#card .got").textContent();
+  check(said.includes("The find has to go up to the crusher first"), "the card at the door says", said);
+  await look("the door");
+};
+
 /** Bring the sheep home: gates tapped while everybody runs open one after the other, and the black sheep can be seen slipping through. */
 const tapAhead = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -5141,6 +5197,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "squashing on", size, false, squashingOn) });
+  if (games.includes("drive-the-digger"))
+    jobs.push({ run: (b) => visit(b, "where it lies", size, false, whereItLies) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });

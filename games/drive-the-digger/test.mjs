@@ -135,6 +135,10 @@ const lines = (n, k) => Array(n).fill(k);
   const l = [];
   go(m, d, 0, 0, 40, l);
   ok(d.mode === "dark" && R.loaded(d) === 0 && d.money === 7 && d.find === 0 && d.cells.includes(R.FIND), "dark");
+  ok(
+    l.some((e) => e.kind === "dark" && e.find),
+    "nobody says that the find stays there",
+  );
   go(m, d, 0, 1, 150, l);
   ok(l.some((e) => e.kind === "home") && d.lamp > 29, "wound up");
   /* water: only with a load */

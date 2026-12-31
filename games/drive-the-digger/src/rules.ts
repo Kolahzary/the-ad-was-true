@@ -119,7 +119,8 @@ export type Event =
   | { kind: "sell"; what: number }
   | { kind: "fill"; x: number; y: number }
   | { kind: "hard"; what: number }
-  | { kind: "dark" }
+  /** find: it was on the bed, and lies on the ground now. */
+  | { kind: "dark"; find: boolean }
   | { kind: "home" }
   | { kind: "find" }
   /** A lantern, and how full the lamp was before, 0 to 1. */
@@ -220,14 +221,15 @@ export const step = (m: Mine, s: State, dx: number, dy: number, out?: Event[]) =
       s.mode = "dark";
       s.wait = 2.2;
       s.load.fill(0);
-      if (s.find === 1) {
+      const find = s.find === 1;
+      if (find) {
         /* the find stays where it is dark: it lies on the ground again */
         s.find = 0;
         const i = Math.floor(s.y) * W + Math.floor(s.x);
         s.cells[i] = FIND;
         s.hurt[i] = 0;
       }
-      out?.push({ kind: "dark" });
+      out?.push({ kind: "dark", find });
     }
   }
 };
