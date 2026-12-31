@@ -19,7 +19,7 @@ import { flow, flows } from "../telegram/flows.mjs";
 import { telegram } from "../telegram/pretend.mjs";
 import { make } from "../devices/here.mjs";
 import { make as takesResults } from "../results/here.mjs";
-import { pack, unpack } from "../shared/progress.js";
+import { collect, pack, unpack } from "../shared/progress.js";
 
 const SIZES = (process.env.SIZES ?? "360x640 412x915").split(" ").map((s) => s.split("x").map(Number));
 const ALL = readdirSync(join(ROOT, "games")),
@@ -306,31 +306,29 @@ const again = (game) => async (page, check, look) => {
     );
 };
 
-/** Take the progress along as a code: copy it, start with nothing, load it, change your mind. */
+/** A progress code from earlier, in the box for linking: half of it, all of it, and changing your mind. */
 const move = async (page, check, look) => {
   const now = () => page.evaluate(() => JSON.stringify(Object.entries({ ...localStorage }).sort())),
     says = () => page.locator("#say").textContent();
   const before = await now();
-  await page.click("#copy");
-  await page.waitForFunction(() => document.getElementById("say").textContent);
-  const code = await page.inputValue("#mine");
+  const code = await pack(collect(await page.evaluate(() => ({ ...localStorage }))));
   await page.evaluate(() => {
     localStorage.army = '{"lv":2}';
     delete localStorage.kingwall;
   });
   const little = await now();
-  await page.fill("#code", code.slice(0, 60));
-  await page.click("#load");
+  await page.fill("#other", code.slice(0, 60));
+  await page.click("#join");
   await page.waitForFunction(() => document.getElementById("say").textContent.includes("missing"));
   check((await now()) === little, "half a code changed something");
-  await page.fill("#code", code);
-  await page.click("#load");
+  await page.fill("#other", code);
+  await page.click("#join");
   await page.waitForSelector("#ask:visible");
   await look("replace");
   check((await now()) === little, "replaced the progress before asking");
   await page.click("#no");
   check((await now()) === little, "replaced the progress after a no");
-  await page.click("#load");
+  await page.click("#join");
   await page.click("#yes");
   check((await now()) === before, "the code brought back", await now(), "not", before, await says());
   await page.click("#undo");
@@ -338,34 +336,18 @@ const move = async (page, check, look) => {
   /* the best of both: the code has more in army, and now this device has more in another game */
   await page.evaluate((c) => {
     localStorage.gears = '{"done":{"wind":1,"hill":3}}';
-    document.getElementById("code").value = c;
+    document.getElementById("other").value = c;
   }, code);
-  await page.click("#load");
+  await page.click("#join");
   await page.click("#both");
   const got = await page.evaluate(() => [JSON.parse(localStorage.army).lv, JSON.parse(localStorage.gears).done]);
   check(got[0] === 6 && got[1].wind === 3 && got[1].hill === 3, "the best of both is", JSON.stringify(got));
-  await page.click("#load");
+  await page.click("#join");
   await page.waitForFunction(() => document.getElementById("say").textContent.includes("Paste"));
-  await page.fill("#code", code);
-  await page.click("#load");
+  await page.fill("#other", code);
+  await page.click("#join");
   await page.click("#yes");
   check((await now()) === before, "replaced by", await now());
-  /* on to Telegram: one tap copies and opens it. Telegram itself is not asked here */
-  await page.evaluate(() => {
-    window.went = [];
-    addEventListener("click", (e) => {
-      const a = e.target.closest("#tg a");
-      if (a)
-        went.push([a.href, e.defaultPrevented, getSelection().toString() || document.getElementById("mine").value]);
-      if (a) e.preventDefault();
-    });
-  });
-  await page.click("#tg a");
-  const [[to, held, copied]] = await page.evaluate(() => went);
-  check(to === "https://t.me/theadwastruebot?startapp=progress" && !held, "Play in Telegram goes to", to, held);
-  check(copied === (await page.inputValue("#mine")) && copied.startsWith("ADTRUE1-"), "copied", copied.slice(0, 20));
-  check((await says()).startsWith("Copied"), "says", await says());
-  await look("to telegram");
 };
 
 /** Where the page sends tries, see tries/. Only there, and only what is written on the card. */
@@ -2738,11 +2720,11 @@ const inTelegram = async (page, check, look) => {
   /* with a code from the website */
   await page.goto(`${origin}${SITE}?tgWebAppStartParam=progress#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
   await page.waitForURL(/settings\.html#code$/);
-  await until("Settings does not say where it is saved", async () =>
-    (await page.locator("#where").textContent()).includes("Telegram account"),
+  await page.waitForSelector("#other:visible");
+  check(
+    await page.evaluate(() => document.getElementById("other").getBoundingClientRect().bottom <= innerHeight),
+    "the box for the code is not on the screen",
   );
-  check(!(await page.isVisible("#tg")), "offers to go to Telegram from there");
-  check((await page.locator("#say").textContent()).startsWith("Paste"), "does not say what to do with the code");
   await look("settings");
 };
 
@@ -2990,14 +2972,14 @@ const inStep = async (page, check, look) => {
       (await stars(other)).includes('"the-floor":3'),
     );
 
-    /* the app: the code pasted, also into the box for the other kind of code */
+    /* the app: the code pasted, with spaces and in small letters */
     const app = await there.newPage();
     app.on("pageerror", broken);
     app.on("console", (m) => m.type() === "error" && check(false, "the app says", m.text()));
     await app.goto(`${APP}settings.html`);
     await app.waitForSelector("#begin:visible");
-    await app.fill("#code", ` ${code.toLowerCase()} `);
-    await app.click("#load");
+    await app.fill("#other", ` ${code.toLowerCase()} `);
+    await app.click("#join");
     await app.waitForSelector("#ask:visible");
     await app.click("#yes");
     await said(app, "Linked");
@@ -4209,7 +4191,7 @@ for (const size of SIZES) {
               "a picture is broken",
             );
             await page.click("#settings");
-            await page.waitForSelector("#copy");
+            await page.waitForSelector("#begin:visible");
             await look("settings");
             if (name === "start again") await move(page, check, look);
             await page.click(".back");

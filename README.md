@@ -132,8 +132,9 @@ Android offers no switch for; no game uses it).
   `tools/offline.mjs` at the end of the build). With internet every page still comes from the website, the copy is only used when that
   does not answer, so nobody can get stuck on an old version. To take it away again, publish a `sw.js` that deletes the cache and
   unregisters itself; only deleting the file leaves it in people's browsers.
-- **Moving progress:** Settings turns everything saved into a code, and back (`shared/progress.js`). A new game's save has to be
-  described there under `SHAPES`: what a code brings is checked before a game sees it. Whoever played in two places keeps the better
+- **Progress from elsewhere:** `shared/progress.js` packs everything saved into one text, for linked devices and the Telegram account. Settings
+  showed it as a code up to 1.18 (`ADTRUE...`), and still loads one from the box of "Link this device". A new game's save has to be
+  described there under `SHAPES`: what comes in is checked before a game sees it. Whoever played in two places keeps the better
   result for every level (`better` there). By itself, `best` counts as better when it is higher; if it is a time, add the game to `LESS`.
   Inside Telegram everything saved is also kept in the player's Telegram account (`shared/cloud.js`). Android's own backup is on for the app
   too, but nobody has tried to restore from it yet.
@@ -149,7 +150,7 @@ device makes a link code, the others take it, pasted or as a QR code (that one o
 What is kept online, where, for how long, and how to put it online is in [devices](devices).
 
 - `shared/devices.js` makes the code, and from it the key that locks the progress (AES-GCM), the number of the entry and the secret that opens it.
-  The Worker never gets the code or the key. The text that is locked is the same as in "Move your progress", and is checked in the same way when it comes back.
+  The Worker never gets the code or the key. The text that is locked is made by `pack()` in `shared/progress.js`, and is checked in the same way when it comes back.
 - `shared/step.js` brings both sides together with `weave()`: the better result for every level, and what only one side has changed or deleted since is
   taken from that side. `shared/cloud.js` uses it too, for the Telegram account. Every write names the version it builds on, so two devices can't overwrite each other.
 - It happens on every page that opens, within a minute after something was saved, and when the page is put away. A game that somebody is playing doesn't

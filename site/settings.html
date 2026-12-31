@@ -221,16 +221,6 @@
       }
       #bug,
       #lettersOut .do,
-      #tg .do {
-        display: grid;
-        place-items: center;
-        text-decoration: none;
-      }
-      #tg small {
-        display: block;
-        margin-top: 8px;
-        text-align: center;
-      }
       #ask .do {
         flex: 1;
         border: 4px solid var(--ink);
@@ -338,6 +328,8 @@
             <button class="do quiet" id="join">Link this device</button>
           </div>
         </div>
+        <!-- where the box above has loaded an old progress code -->
+        <button class="do quiet part" id="undo" hidden>Undo loading</button>
         <div id="linked" hidden>
           <p id="state"></p>
           <button class="do" id="show">Link another device</button>
@@ -393,8 +385,8 @@
           <p>
             How your levels go: the level, your stars, also the ones you have already, your tries and when, and in Pull
             the pin and Save the dog also which pins you pulled and which lines you drew. Also whether you play on the
-            website, in Telegram or in the app, which version, and a random number, so results from one device stay
-            together. No name, no account. It is kept in the European Union, at Cloudflare.
+            website, in Telegram or in the app, which version, in which language, and a random number, so results from
+            one device stay together. No name, no account. It is kept in the European Union, at Cloudflare.
           </p>
         </details>
         <button class="do quiet" id="forget" hidden>Delete what I sent</button>
@@ -433,30 +425,6 @@
           </p>
         </details>
       </div>
-      <h2>Move your progress</h2>
-      <p id="where">
-        Your progress is saved on this device. To take it to another phone, or from the website to the app, copy it here
-        as a code and load the code there.
-      </p>
-      <button class="do" id="copy">Copy my progress</button>
-      <textarea id="mine" dir="ltr" class="part" aria-label="Your code" readonly hidden></textarea>
-      <div id="tg" class="part">
-        <a class="do quiet" href="https://t.me/theadwastruebot?startapp=progress" target="_blank" rel="noopener"
-          >Play in Telegram</a
-        >
-        <small>Copies your progress and opens the games in Telegram. Paste it there.</small>
-      </div>
-      <div class="part">
-        <textarea
-          id="code"
-          aria-label="A code from another device"
-          placeholder="Paste a code from another device"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-        ></textarea>
-        <button class="do quiet" id="load">Load this code</button>
-      </div>
       <div
         class="box part"
         id="ask"
@@ -471,7 +439,6 @@
         <button class="do" id="both">Keep the best of both</button>
         <div class="two"><button class="do quiet" id="no">Cancel</button><button class="do" id="yes"></button></div>
       </div>
-      <button class="do quiet part" id="undo" hidden>Undo loading</button>
       <p id="say" role="status"></p>
       <a class="back" href="index.html">Back to the games</a>
     </main>
@@ -569,7 +536,7 @@
       };
       $("auto").onchange = (e) =>
         act("auto", e.target.checked ? "1" : "0", e.target.checked ? t("Looking for a newer version") : "");
-      /* ---------- progress as a code ---------- */
+      /* ---------- questions, and a progress code from earlier ---------- */
       let answer = null,
         before = null;
       const tell = (t) => {
@@ -593,39 +560,11 @@
           $("ask").scrollIntoView({ block: "center" });
           $("ask").focus();
         };
-      const able = () => {
-        if (window.CompressionStream && window.DecompressionStream) return true;
-        tell(t("This browser is too old for this. Update it first."));
-        return false;
-      };
-      $("copy").onclick = async () => {
-        if (!able()) return;
-        const saves = collect(localStorage);
-        if (describe(saves) === t("nothing yet")) return tell(t("There is no progress to copy yet."));
-        const box = $("mine");
-        /* the code is shown too: not every browser lets a page copy */
-        const code = await pack(saves);
-        box.value = code;
-        box.hidden = false;
-        box.select();
-        let done = false;
-        try {
-          await navigator.clipboard.writeText(code);
-          done = true;
-        } catch {
-          done = document.execCommand("copy");
-        }
-        tell(t(done ? "Copied. Send it to yourself and load it on the other device." : "Copy the text in the box."));
-      };
-      $("code").oninput = settle;
-      $("load").onclick = async () => {
-        settle();
-        if (!able()) return;
-        /* the two kinds of codes are easy to mix up */
-        if (sync && /ADLINK/i.test($("code").value)) return void joinWith($("code").value, $("code").parentElement);
+      /* Settings made these codes up to 1.18, and somebody may still have one. It goes into the box for linking, and brings what it always did */
+      const loadCode = async (code, after) => {
         let found;
         try {
-          found = await unpack($("code").value);
+          found = await unpack(code);
         } catch (e) {
           return tell(e.message);
         }
@@ -633,18 +572,14 @@
         const here = describe(collect(localStorage)),
           some = here !== t("nothing yet"),
           what = describe(found.saves);
-        question($("load").parentElement, {
+        question(after, {
           title: t(some ? "There is progress on this device too" : "Load this progress?"),
           text:
             (found.at
               ? t("In the code ({day}): {what}.", { day: day(found.at), what })
               : t("In the code: {what}.", { what })) +
             (some
-              ? `\n${t("On this device: {what}.", { what: here })}\n${t(
-                  sync?.linked()
-                    ? "Replace deletes what is on this device and on the devices linked with it."
-                    : "Replace deletes what is on this device.",
-                )}`
+              ? `\n${t("On this device: {what}.", { what: here })}\n${t("Replace deletes what is on this device.")}`
               : ""),
           label: t(some ? "Replace" : "Load"),
           yes: () => load(found.saves),
@@ -664,10 +599,9 @@
           return tell(t("This device could not save it. Nothing was changed."));
         }
         settle();
-        $("code").value = "";
+        $("other").value = "";
         $("undo").hidden = false;
         tell(t("Loaded. Every game knows it from now on."));
-        prepare();
         keepUp();
       };
       $("yes").onclick = () => answer.yes();
@@ -676,7 +610,7 @@
         replace(localStorage, before);
         $("undo").hidden = true;
         tell(t("Your earlier progress is back."));
-        prepare();
+        /* linked in between: the others get it back too */
         keepUp();
       };
       /* ---------- linked devices ---------- */
@@ -695,17 +629,10 @@
         },
         inAccount = (code) => askAccount((a) => a.keepLink(code));
       let trouble = "";
-      const notLinked = $("where").textContent;
       const drawLink = () => {
         $("step").hidden = !sync;
         if (!sync) return;
         const now = sync.linked();
-        if (!between.telegram)
-          $("where").textContent = now
-            ? t(
-                "Your linked devices need no code. With this one you take your stars and levels along once, without linking.",
-              )
-            : notLinked;
         $("alone").hidden = !!now;
         $("linked").hidden = !now;
         $("inTelegram").hidden = !between.telegram;
@@ -740,7 +667,7 @@
       const keepUp = async () => {
         if (!sync?.linked()) return;
         try {
-          if (await sync.sync()) prepare();
+          await sync.sync();
           trouble = "";
         } catch (e) {
           trouble = e.gone ? "" : e.message;
@@ -760,7 +687,6 @@
         }
         linking = false;
         drawLink();
-        prepare();
       };
       const showLink = () => {
         drawLink();
@@ -819,7 +745,7 @@
                 sync.stop();
                 throw e;
               }
-              $("other").value = $("code").value = "";
+              $("other").value = "";
               return t("Linked. This device now has the same progress as the others.");
             }),
         });
@@ -827,7 +753,10 @@
       if (sync) {
         $("join").onclick = () => {
           settle();
-          joinWith($("other").value, $("join").parentElement);
+          const code = $("other").value,
+            after = $("join").parentElement;
+          if (/ADTRUE/i.test(code)) loadCode(code, after);
+          else joinWith(code, after);
         };
         $("other").oninput = settle;
         $("show").onclick = () => {
@@ -908,36 +837,9 @@
           if (!document.hidden) keepUp();
         });
       }
-      /* a browser copies only while it handles the tap, so the code has to be there before. Nothing to take along: just open it */
-      let ready = "";
-      const prepare = async () => {
-        const saves = collect(localStorage);
-        ready = window.CompressionStream && describe(saves) !== t("nothing yet") ? await pack(saves) : "";
-      };
-      $("tg").hidden = !!between.telegram;
-      if (!between.telegram) prepare();
-      $("tg").querySelector("a").onclick = (e) => {
-        if (!ready) return;
-        const box = $("mine");
-        box.value = ready;
-        box.hidden = false;
-        box.select();
-        if (document.execCommand("copy")) return tell(t("Copied. Paste it in Telegram."));
-        /* the next tap opens it */
-        ready = "";
-        e.preventDefault();
-        tell(t("Copy the text in the box, then tap Play in Telegram again."));
-      };
-      if (between.telegram && location.hash === "#code") {
-        tell(t("Paste your progress in the box and load it."));
-        $("code").scrollIntoView({ block: "center" });
-      }
-      /* says so only once it has worked */
-      addEventListener("cloud", () => {
-        $("where").textContent = t(
-          "Your stars and levels are saved in your Telegram account, and are there on your other devices too. To take them to the website or the app, or from there to here, use a code.",
-        );
-      });
+      /* links from the time of the progress codes: the bot has them too */
+      if (location.hash === "#code" && sync)
+        (sync.linked() ? $("linked") : $("other")).scrollIntoView({ block: "center" });
       /* ---------- how levels went ---------- */
       const told = between.results,
         drawHelp = () => {
