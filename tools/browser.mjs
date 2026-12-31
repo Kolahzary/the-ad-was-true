@@ -2967,6 +2967,10 @@ const inStepInTelegram = async (page, check, look) => {
   await newPhone();
   await page.goto(`${origin}${SITE}pull-the-pin/index.html`);
   await soon(page, check, "a new phone with the same account is not linked", linked);
+  /* it starts again with the stars from the account: going on before that would run into it */
+  await soon(page, check, "a new phone with the same account does not get the stars", () =>
+    page.evaluate(() => pin.save.done["the-floor"] === 2),
+  );
   await page.goto(settings);
   await page.waitForSelector("#linked:visible");
   await page.click("#stop");
