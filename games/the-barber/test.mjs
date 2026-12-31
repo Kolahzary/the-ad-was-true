@@ -47,6 +47,34 @@ for (const kind of ["straight", "curly"])
   ok(near(R.steady([10, 100, 110, 110])[1], 105), "nearly level is level");
 }
 
+/* ---------- what the scissors say is what counts ---------- */
+{
+  const lina = levels.find((l) => l.people[0].name === "Lina"),
+    said = {};
+  for (const wet of [false, true])
+    for (const inner of [-50, -58, -64])
+      for (let v = 1; v < 11; v += 0.02) {
+        const h = seat(lina, 0, []),
+          fell = [[]],
+          words = [];
+        h.wet = wet;
+        for (const side of [1, -1]) {
+          const s = R.snip(h, [R.MID - 104 * side, R.TOP + v * R.F, R.MID + inner * side, R.TOP + v * R.F]);
+          words.push(R.fingers(s.off));
+          fell[0].push(...R.cut(h, s));
+        }
+        const { bad } = filmOf(lina, [h], fell, [0])[0];
+        ok(words[0] === words[1], "the sides are not the same", words);
+        /* the letter wants 4, and her ears covered */
+        const n = parseFloat(words[0].replace("½", ".5"));
+        if (/finger/.test(words[0]) && n >= 1)
+          (said[n] ??= new Set()).add(/too short/.test(bad ?? "") ? "short" : "long");
+      }
+  for (const [n, l] of Object.entries(said))
+    ok([...l].join() === (n < 4 ? "short" : "long"), "Lina:", n, "fingers are", [...l].join(" and "));
+  ok(said[4] && said[3.5] && said[4.5], "nobody tried 4 fingers");
+}
+
 /* ---------- every customer ---------- */
 /** Everybody who comes in a level, before anything is done. On a second visit it is the head from the first. */
 const open = (l) => ({ l, heads: [], fell: l.people.map(() => []), asked: l.people.map(() => 0) }),

@@ -266,13 +266,24 @@ export const even =
   (why: string): Wish =>
   (h) =>
     Math.abs(mean(tips(h, "left")) - mean(tips(h, "right"))) > 0.8 ? why : null;
-/** Pieces of this length from both sides, each in one go. */
+/** What the scissors say about a piece, in halves. */
+export const fingers = (n: number) =>
+  n < 0.35
+    ? "hardly anything"
+    : n < 0.75
+      ? "half a finger"
+      : `${Math.round(n * 2) / 2} ${Math.round(n * 2) / 2 === 1 ? "finger" : "fingers"}`
+          .replace(".5", "½")
+          .replace("0½", "½");
+/** Pieces of this length from both sides, each in one go. What the scissors call 4 fingers is 4 fingers: they measure the longest lock and
+    round it to halves, and the others are up to a quarter shorter. */
 export const pieces =
   (long: number, why: string): Wish =>
   (_, fell) =>
-    (["left", "right"] as const).some(
-      (z) => new Set(fell.filter((p) => p.zone === z && p.long >= long).map((p) => p.x)).size < 5,
-    )
+    (["left", "right"] as const).some((z) => {
+      const all = fell.filter((p) => p.zone === z && p.long > long - 0.5);
+      return new Set(all.map((p) => p.x)).size < 5 || !all.some((p) => p.long >= long - 0.25);
+    })
       ? why
       : null;
 /** The fringe lies to one side. */

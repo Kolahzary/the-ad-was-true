@@ -35,6 +35,7 @@ import {
   TOP,
   comb,
   cut,
+  fingers,
   grow,
   has,
   nextStep,
@@ -169,14 +170,6 @@ const blades = (q: G, x: number, y: number, turn: number, open: number) => {
   }
   q.restore();
 };
-const fingers = (n: number) =>
-  n < 0.35
-    ? "hardly anything"
-    : n < 0.75
-      ? "half a finger"
-      : `${Math.round(n * 2) / 2} ${Math.round(n * 2) / 2 === 1 ? "finger" : "fingers"}`
-          .replace(".5", "½")
-          .replace("0½", "½");
 const cutLine = (l: Line, s: Snip | null, gold = false) => {
   const [x1, y1, x2, y2] = steady(l);
   if (s && s.hits.length) {
