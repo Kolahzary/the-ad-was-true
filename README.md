@@ -70,6 +70,8 @@ pnpm browser  # opens every game in a browser, after a build
 pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 ```
 
+`AGENTS.md` says how work on this repo goes, from an idea to the website, and what needs the owner's yes.
+
 ## Layout
 
 | Path                                   | What                                                                                                                                                                                                                |
@@ -84,6 +86,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `shared/updated.ts`, `tools/faces.mjs` | "Updated" on the tile of a level that plays differently since somebody did it, until they win it again                                                                                                              |
 | `shared/day.ts`                        | The place of the day. A game notes `dayNow()` when somebody opens it from the menu and gives that day to `wonDay` with the win: so it counts for its own day after midnight too, and the row of days goes on |
 | `shared/between.js`                    | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets                                                                                    |
+| `tools/play.mjs`                       | Plays a game with a finger, step by step, and keeps pictures: for looking at something without writing a test |
 | `tools/android/`                       | The app: one full-screen WebView around `dist/`                                                                                                                                                                     |
 | `tries/`                               | The Cloudflare Worker that takes the tries people send                                                                                                                                                              |
 | `devices/` | The Cloudflare Worker through which linked devices share their progress. The pages' part is `shared/devices.js` and `shared/step.js` |
@@ -197,10 +200,10 @@ rules have changed since. The code is `src/try.ts` in both games, and the card i
 1. In `tools/android/AndroidManifest.xml` raise `versionCode` by one and set `versionName`, for example to `1.5`.
    Update the "New in" lines in `tools/android/release-notes.md`, and the note for returning players in `site/index.html`
    (`id="note"`: new text, `data-note` one higher). This goes through a pull request, like every change.
-2. After the merge, tag that commit on `main` with the same version and push the tag:
+2. When it is on `main`, tag exactly that tested commit, also when `main` has moved on since, and push only this tag:
 
    ```bash
-   git switch main && git pull && git tag v1.5 && git push origin v1.5
+   git fetch && git tag v1.5 <commit> && git push origin v1.5
    ```
 
 `.github/workflows/release.yml` then tests and builds everything, signs the app and makes a GitHub Release with
@@ -260,13 +263,13 @@ Android 8 can't be moved, it doesn't know this kind of signature.
 Every push to `main` runs `.github/workflows/pages.yml`: it builds all games and publishes `dist/` to GitHub Pages. If exactly this commit
 has not passed the tests yet, it runs them first, and a failing one keeps the old site up.
 
-Changes reach `main` through a pull request, so `.github/workflows/tests.yml` tests them before they are published. Four machines
-share the work: the two slowest games have one each, a new game is tested with all the others by itself. The check `tests` is green when all four are.
+Changes reach `main` through a pull request, so `.github/workflows/tests.yml` tests them before they are published. Several machines
+share the work: the slowest games are apart, a new game is tested with all the others by itself. The check `tests` is green when all of them are.
 Bugs and ideas for later are in the issues.
 
 ## Tests
 
-- **In a browser** (`pnpm browser`, about half a minute): opens the start page and every game at 360x640 and 412x915, as a new
+- **In a browser** (`pnpm browser`, several minutes): opens the start page and every game at 360x640 and 412x915, as a new
   visitor and with everything version 1.7 had saved (`shared/saves.json`), starts a level, goes back and leaves. Any page error,
   missing file or file from another website fails it. It needs Chrome, or once
   `pnpm exec playwright-core install --only-shell chromium`. `PICTURES=out/look pnpm browser` keeps a picture of every step, and

@@ -2,6 +2,7 @@
 // Fails on any page error, on a missing file, and on anything loaded from another website.
 //   pnpm build && pnpm browser                 everything
 //   pnpm browser save-the-dog picnic-panic     only these games
+//   VISIT="small fires" pnpm browser freezing-town   only the visits with these words in their name. TIMES=1 shows the names
 //   PICTURES=out/look pnpm browser             also keeps a picture of every step
 //   SIZES=800x1180 pnpm browser                another screen, here a tablet
 // Uses the browser Playwright knows (pnpm exec playwright-core install --only-shell chromium), or else the Chrome on this computer.
@@ -82,7 +83,10 @@ const none = () => false,
   NEWS = "https://the-ad-was-true-bot.sasuke.workers.dev/news",
   dressed = new WeakSet();
 /** One visitor with their own storage. go(page, check, look) does the visit. may(request): it may leave the website. */
+const wanted = process.env.VISIT ?? "";
+let left = 0;
 const visit = async (browser, name, [width, height], few, go, may = none) => {
+  if (!name.includes(wanted)) return void left++;
   const start = performance.now(),
     who = `${name} ${width}x${height}`,
     say = (...t) => bad.push(`${who}: ${t.join(" ")}`);
@@ -4300,10 +4304,11 @@ const some = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
 await Promise.all([...Array(some).fill(heavy), ...Array(some + 1).fill(light)].map(work));
 server.close();
 for (const words of new Set(pretend.problems)) bad.push(`in Telegram: ${words}`);
+if (wanted && left === many) bad.push(`no visit has "${wanted}" in its name`);
 if (bad.length) {
   console.log(bad.map((b) => `BAD ${b}`).join("\n"));
   process.exit(1);
 }
 console.log(
-  `browser: ${many}${parts > 1 ? ` of ${jobs.length}` : ""} visits without an error, ${Math.round((performance.now() - began) / 1000)} s`,
+  `browser: ${many - left}${parts > 1 ? ` of ${jobs.length}` : ""} visits without an error, ${Math.round((performance.now() - began) / 1000)} s`,
 );

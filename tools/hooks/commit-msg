@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# The wording rule in AGENTS.md: no co-author or "made with" lines, and none of your own forbidden words, one per line in ~/.config/the-ad-was-true/words.
+# Switch it on once in every clone: git config core.hooksPath tools/hooks
+own=~/.config/the-ad-was-true/words
+lines='co-authored-by:|(generated|made|created) (with|by) .*(assistant|\bAI\b)'
+words=$( [ -f "$own" ] && grep -v '^[[:space:]]*$' "$own" | paste -sd '|' )
+stop() { echo "Commit refused: $1 breaks the wording rule in AGENTS.md." >&2; exit 1; }
+says() { grep -qiE "$1"; }
+message() { sed '/^# -* >8 -*/,$d' "$1" | grep -v '^#'; }
+message "$1" | says "$lines" && stop "the message"
+[ -n "$words" ] || { echo "Note: $own is missing or empty, so only the general wording was checked. See AGENTS.md." >&2; exit 0; }
+message "$1" | says "$words" && stop "the message"
+{ git var GIT_AUTHOR_IDENT; git var GIT_COMMITTER_IDENT; } | says "$words" && stop "the author"
+git branch --show-current | says "$words" && stop "the branch name"
+git diff --cached --name-only --diff-filter=ACMR | says "$words" && stop "a file name"
+git diff --cached -U0 --no-ext-diff --no-color | grep '^+' | grep -v '^+++' | says "$words" && stop "an added line"
+exit 0
