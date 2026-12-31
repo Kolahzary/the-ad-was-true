@@ -152,6 +152,26 @@ if (!name && !(only[0] > 0)) {
       (bad++, console.log("BAD ", what, { gone, after, there, back }));
   }
 }
+/* 1-5: water, then the floor, however long somebody waits in between. He walks over the floor meanwhile, and must fall with it */
+const [share, shares] = only.length ? only : [0, 1],
+  hangs = [];
+if (!name || name === "down-and-out") {
+  const level = levels["down-and-out"],
+    [water, floor] = level.solution;
+  for (let k = 0; k <= 84; k++) {
+    if (k % shares !== share) continue;
+    const pause = 0.8 + k * 0.05,
+      sim = new PinSim(level);
+    while (!sim.finished && sim.elapsed < pause + 10) {
+      if (!sim.pulled.length && sim.elapsed >= 1) sim.pull(water);
+      if (sim.pulled.length === 1 && sim.elapsed >= 1 + pause) sim.pull(floor);
+      sim.frame();
+    }
+    if (!sim.outcome?.won) hangs.push(pause.toFixed(2));
+  }
+  if (hangs.length)
+    (bad++, console.log("BAD  down-and-out is not won with these seconds between the pulls:", ...hangs));
+}
 for (const [id, level] of Object.entries(levels)) {
   if (name && id !== name) continue;
   if (only.length && i++ % only[1] !== only[0]) continue;

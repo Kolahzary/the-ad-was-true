@@ -7,7 +7,8 @@ import { readFileSync as read, readdirSync, writeFileSync as write } from "node:
 process.chdir(import.meta.dirname);
 const V = "../../vendor/actual-gameplay",
   json = (f) => JSON.parse(read(f, "utf8"));
-/* the first six chapters are Actual Gameplay's, the rest are ours */
+/* the first six chapters are Actual Gameplay's, the rest are ours. A level that is in both is a repaired one: ours counts, with
+   a mark of its own, so that the tries people sent at the others stay what they are */
 const from = (dir) =>
   Object.fromEntries(
     readdirSync(dir)

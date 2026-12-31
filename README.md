@@ -270,6 +270,7 @@ Bugs and ideas for later are in the issues.
   and begins, loses and wins a level in every game.
 - **Pull the pin:** plays every level's solution and recounts the odds shown in the game. Levels with five pulls are
   recounted by name: `node games/pull-the-pin/test.mjs the-works`. Keep Planck at exactly 1.5.1, the levels depend on it.
+  1-5 is won with every pause between its two pulls: he walks over the floor meanwhile, and no stub of stone may hold him when it goes.
   It also writes a try at every level as a link, reads it back and checks that it plays out the same, and that a link with nonsense in it is refused.
 - **Tries people send** (`tries/test.mjs`): the Worker takes only real tries, keeps nothing else, and shows them only with the password.
 - **Number tower:** plays every level and a year of daily towers, and recounts the best result and the odds with a second,
