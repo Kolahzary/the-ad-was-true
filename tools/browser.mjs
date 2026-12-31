@@ -3265,7 +3265,7 @@ const howItWent = async (page, check, look) => {
   );
   const [row] = w.rows();
   check(
-    row.place === "web" && /^\d{4}-\d\d-\d\d$/.test(row.games) && row.app === "",
+    row.place === "web" && /^\d{4}-\d\d-\d\d$/.test(row.games) && row.app === "" && row.lang === "en",
     "played at",
     row.place,
     row.games,
@@ -3351,14 +3351,14 @@ const howItWentInTheApp = async (page, check, look) => {
   /* the pages before the update did not know of any of this */
   await page.goto(`${APP}lib/levels.json`);
   await page.evaluate(() => (localStorage.kingwall = '{"done":{"greens":3,"radish":2}}'));
-  await page.goto(`${APP}index.html`);
+  await page.goto(`${APP}index.html?language=fa`);
   await soon(page, check, "the old stars don't arrive", async () => kinds().length === 2);
   check(kinds().join() === "king-on-the-wall/greens had 3 0,king-on-the-wall/radish had 2 0", "arrives as", kinds());
   await firstPins(page, APP);
   await page.goto(`${APP}index.html`);
   await soon(page, check, "a level played is not told", async () => kinds().length === 4);
   check(
-    w.rows().every((r) => r.place === "app" && r.games === "1.19" && r.app === "1.18"),
+    w.rows().every((r) => r.place === "app" && r.games === "1.19" && r.app === "1.18" && r.lang === "fa"),
     "played at",
     w.rows()[0],
   );

@@ -84,6 +84,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `shared/kit.ts`                        | Code the games have in common: saving, sound and music, the level list, particles. `saved.ts` and `maths.ts` next to it work without a page, for the rules, and so does `speed.ts`, the clock behind a speed button |
 | `shared/page.css`                      | The look most games share: buttons, card, menu, the fake ad, sound switch. The build puts it into each page that has `/*SHARED*/` at the top of its styles. What a page says itself comes after it and wins         |
 | `shared/updated.ts`, `tools/faces.mjs` | "Updated" on the tile of a level that plays differently since somebody did it, until they win it again                                                                                                              |
+| `shared/texts.ts`, `tools/texts.mjs`   | `t()` for every sentence a player reads, and what finds those sentences for the other languages. How to translate and how to write a game for it: [shared/texts](shared/texts) |
 | `shared/day.ts`                        | The place of the day. A game notes `dayNow()` when somebody opens it from the menu and gives that day to `wonDay` with the win: so it counts for its own day after midnight too, and the row of days goes on |
 | `shared/between.js`                    | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets                                                                                    |
 | `tools/play.mjs`                       | Plays a game with a finger, step by step, and keeps pictures: for looking at something without writing a test |
@@ -112,6 +113,7 @@ Android offers no switch for; no game uses it).
   pause card, call `between.played("name of the level")` when one starts, use `between.muted()` and
   `between.mute(on)` for the sound button, and name it in `tools/android/release-notes.md`. If it has levels, give it a line
   in `tools/faces.mjs`, call `markWon` with every win and `tellUpdated` when the list is drawn.
+- **Texts:** every sentence goes through `t()`, whole and with places for numbers, so that it can be translated later: [shared/texts](shared/texts).
 - **Versions:** the app looks at GitHub Releases at most every six hours. If there is a newer release it downloads its APK and
   plays the games in it from the next time the start page opens. The APK is not installed, and it is only used if it is
   signed with the same key as the app and says `shell` 1 in its manifest. Settings (from the start page) has the switch for

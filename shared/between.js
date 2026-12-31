@@ -683,11 +683,12 @@ addEventListener("click", (e) => {
         { error, status = 0 } = await r.json();
       return { ok: r.ok && !error, status };
     },
-    /** Which games these are. The app has a number for them, and it can have newer ones than its own. */
+    /** Which games these are, and in which language. The app has a number for them, and it can have newer ones than its own. */
     version = async () => {
-      if (!app) return [between.telegram ? "telegram" : "web", BUILT, ""];
+      const { now } = between.languages;
+      if (!app) return [between.telegram ? "telegram" : "web", BUILT, "", now];
       const { playing } = await (await fetch("/app/state")).json();
-      return ["app", playing, app];
+      return ["app", playing, app, now];
     };
   let all = null,
     loading = null,
