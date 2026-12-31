@@ -23,6 +23,9 @@ import {
 } from "./rules";
 import { BOARDS, chapters, levels } from "./levels";
 import { advice } from "./players";
+import { below } from "./below";
+import { digs } from "./dig-levels";
+import type { Dig, End } from "./dig";
 import {
   C,
   PIECE,
@@ -74,6 +77,7 @@ import { markWon, tellUpdated } from "../../../shared/updated";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "info" | "pause";
+const dug = digs.flatMap((c) => c.levels);
 interface P {
   x: number;
   y: number;
@@ -98,6 +102,8 @@ let game: Rescue,
   shake = 0,
   harm = 0,
   picked = -1;
+/** A level in which the danger runs through what one clears. It has rules and a picture of its own. */
+let dig: Dig | null = null;
 /** Which of his things he has back. */
 let got: number[] = [];
 let shown: Partial<Record<Danger, number>> = {},
@@ -268,6 +274,12 @@ const size = () => {
     top = px("--sat") + 56,
     h = innerHeight - top - 8 - px("--sab"),
     sh = level.still ? 78 : 40;
+  if (dig) {
+    bd = pit.place(w, top, h);
+    $("card").style.setProperty("--beside", `${(w - bd.c * W) / 2 - 20}px`);
+    tipAt(w / 2, bd.y + bd.c * H + 9, Math.min(w - 24, bd.c * W - 12));
+    return;
+  }
   if (w > h * 1.25) {
     const c = Math.floor(Math.min((h - 12) / H, (w * 0.5 - 24) / W, 92)),
       bw = c * W,
@@ -293,10 +305,13 @@ const size = () => {
   V = sc.h / S;
   ground = V - 18;
   kk = clamp((V - 44) / 108, 0.95, 2.5);
+  tipAt(sc.x + sc.w / 2, sc.y + 6, sc.w - 16);
+};
+const tipAt = (x: number, y: number, w: number) => {
   const tip = $("tip").style;
-  tip.left = sc.x + sc.w / 2 + "px";
-  tip.top = sc.y + 6 + "px";
-  tip.maxWidth = sc.w - 16 + "px";
+  tip.left = x + "px";
+  tip.top = y + "px";
+  tip.maxWidth = w + "px";
 };
 const tall = () => TALL * kk,
   cellAt = (i: number): P => ({ x: bd.x + ((i % W) + 0.5) * bd.c, y: bd.y + (Math.floor(i / W) + 0.5) * bd.c }),
@@ -340,6 +355,10 @@ const paintBack = () => {
   sky.addColorStop(1, "#8a2f78");
   c.fillStyle = sky;
   c.fillRect(0, 0, innerWidth, innerHeight);
+  if (dig) {
+    pit.back(c);
+    return;
+  }
   /* the cellar he is locked in */
   c.save();
   rr(sc.x, sc.y, sc.w, sc.h, 16, c);
@@ -1492,12 +1511,19 @@ const draw = (dt: number) => {
   g.drawImage(back!, 0, 0);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.lineCap = "round";
-  scene(dt);
-  needs();
-  board();
+  if (dig) {
+    g.save();
+    if (!still) g.translate((Math.random() - 0.5) * shake * 7, (Math.random() - 0.5) * shake * 7);
+    pit.draw(picked < 0 && down ? down.i : picked, ring);
+    g.restore();
+  } else {
+    scene(dt);
+    needs();
+    board();
+  }
   drawBits(dt);
   if (mode === "ad") hand(handAt.x, handAt.y, bd.c / 58, handPress);
-  else if (show1 && mode === "play" && game.phase === "idle" && !down) {
+  else if (show1 && mode === "play" && (dig ? pit.idle : game.phase === "idle") && !down) {
     const t = (pen.time * 0.8) % 1,
       p = cellAt(show1.a),
       q = cellAt(show1.b),
@@ -1505,6 +1531,16 @@ const draw = (dt: number) => {
     hand(p.x + (q.x - p.x) * e, p.y + (q.y - p.y) * e, bd.c / 58, t > 0.15 && t < 0.75 ? 1 : 0);
   }
 };
+
+const pit = below({
+  play,
+  burst,
+  still,
+  say: (w, p, c) => say(w, p, c),
+  shake: (k) => {
+    shake = Math.max(shake, k);
+  },
+});
 
 /* ---------- screens ---------- */
 type Icon = () => void;
@@ -1738,6 +1774,70 @@ const NEW: Record<string, [Icon, string]> = {
     },
     "All five colours at once, so matches are harder to find. The board still always has one that helps.",
   ],
+  hole: [
+    () => {
+      const g = pen.g;
+      for (const [x, y] of [
+        [12, 12],
+        [52, 12],
+        [12, 52],
+        [52, 52],
+      ])
+        piece(x, y, 0.72, x === y ? "yellow" : "green");
+      g.fillStyle = "#2f9dff";
+      g.fillRect(24, 0, 16, 64);
+      g.fillStyle = "#bfe9ff";
+      for (const y of [8, 30, 50]) g.fillRect(28 + (y % 7), y, 3, 9);
+    },
+    "What you match here is gone for good, and nothing falls after it. The water runs down through the holes.",
+  ],
+  wetkey: [
+    () => {
+      piece(32, 20, 0.85, "yellow");
+      flames([18, 32, 46].map((x, i) => ({ x, y: 62, h: 30, seed: i })));
+    },
+    "Lead the water onto the fire and the key is free. Lead it onto him and he goes under.",
+  ],
+  lower: [
+    () => {
+      pen.g.fillStyle = "#6d6685";
+      pen.g.fillRect(4, 2, 56, 12);
+      spikes(14, 4, 60, 14);
+      crown(32, 58, 1.1);
+    },
+    "The ceiling comes down a step with every move. The clock doesn't matter.",
+  ],
+  hotkey: [
+    () => {
+      iceKey(32, 60, 1.05);
+      pen.g.fillStyle = "#ff6a1c";
+      pen.g.fillRect(26, 0, 12, 20);
+    },
+    "This is lava. It thaws the key in the ice, and it is no bath for a king.",
+  ],
+  boards: [
+    () => {
+      const g = pen.g;
+      g.fillStyle = "#2f9dff";
+      g.fillRect(4, 10, 56, 30);
+      rr(3, 40, 58, 10, 3);
+      paint(C.wood, 2.4);
+      oval(32, 26, 11, 11, "#533a7c");
+      figure("3", 32, 31.5, 16, "#fff");
+    },
+    "Boards hold this tank shut for as many moves as it says. Then they break, and everything runs at once.",
+  ],
+  meet: [
+    () => {
+      const g = pen.g;
+      g.fillStyle = "#2f9dff";
+      g.fillRect(0, 21, 26, 24);
+      g.fillStyle = "#ff6a1c";
+      g.fillRect(38, 21, 26, 24);
+      piece(32, 33, 0.66, null, "stone");
+    },
+    "Where lava meets water, that spot turns to rock. Rock closes a way for good.",
+  ],
 };
 const icon = (c: HTMLCanvasElement, f: Icon) => {
   c.width = c.height = 160;
@@ -1749,6 +1849,7 @@ const icon = (c: HTMLCanvasElement, f: Icon) => {
   pen.g = g;
 };
 const reset = (l: Level, n: number) => {
+  dig = null;
   level = l;
   game = new Rescue(l, n);
   shown = { ...game.danger };
@@ -1774,13 +1875,31 @@ const firstMove = () => {
   if (level === levels[0] && !save.done[level.id])
     show1 = movesOf(game.cells).find((m) => game.preview(m).blue) ?? advice(game);
 };
+/** The start of a level under the board. */
+const goBelow = (l: Dig) => {
+  save.tries[l.id] = (save.tries[l.id] ?? 0) + 1;
+  store();
+  reset(levels[0], 0);
+  dig = l;
+  pit.begin(l);
+};
 const go = (id: string) => {
   wake();
+  const under = dug.find((q) => q.id === id);
+  if (under) {
+    goBelow(under);
+    enter(under);
+    return;
+  }
   const l = levels.find((q) => q.id === id)!,
     n = save.tries[id] ?? 0;
   save.tries[id] = n + 1;
   store();
   reset(l, n % BOARDS);
+  enter(l);
+};
+const enter = (l: { id: string; name: string; fresh?: string[]; tip?: string }) => {
+  const { id } = l;
   size();
   show("menu", false);
   show("card", false);
@@ -1791,7 +1910,9 @@ const go = (id: string) => {
   between.played(name, id);
   hud();
   mode = "play";
-  firstMove();
+  $("card").classList.remove("low");
+  if (!dig) firstMove();
+  else if (dig === dug[0] && !save.done[dig.id]) show1 = { a: dig.way[0][0], b: dig.way[0][1] };
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
   if (!fresh.length) {
     if (l.tip) tip(t(l.tip), 5);
@@ -1812,9 +1933,17 @@ const go = (id: string) => {
   $("ok").focus({ preventScroll: true });
 };
 const again = () => {
-  if (mode === "play" || mode === "over" || mode === "pause") go(level.id);
+  if (mode === "play" || mode === "over" || mode === "pause") go(dig?.id ?? level.id);
 };
 const hud = () => {
+  if (dig) {
+    const { left, made } = pit.pit;
+    if (made === lastSecond) return;
+    lastSecond = made;
+    $("time").textContent = t(left === 1 ? "{n} move left" : "{n} moves left", { n: left });
+    $("now").innerHTML = starRow(digStars(made + (pit.won ? 0 : 1)));
+    return;
+  }
   const s = level.still ? game.moves : Math.floor(game.seconds);
   if (s === lastSecond) return;
   lastSecond = s;
@@ -1822,10 +1951,12 @@ const hud = () => {
   $("now").innerHTML = starRow(Math.max(1, game.stars - (hinted ? 1 : 0)));
   if (mode === "play" && !level.still && worst() > 0.75) play("alarm");
 };
+const digStars = (made: number) =>
+  Math.max(1, (made <= dig!.stars[0] ? 3 : made <= dig!.stars[1] ? 2 : 1) - (hinted ? 1 : 0));
 const moves = (n: number) => t(n === 1 ? "{n} move" : "{n} moves", { n });
 const list = levelList(
-  chaptersOf(chapters),
-  Object.fromEntries(levels.map((l) => [l.id, l])),
+  [...chaptersOf(chapters), ...chaptersOf(digs).map((c) => ({ ...c, id: `d${c.id}` }))],
+  Object.fromEntries([...levels, ...dug].map((l) => [l.id, l])),
   () => save.done,
   null,
   (id) => go(id),
@@ -1833,11 +1964,12 @@ const list = levelList(
 const { label } = list;
 /** Leaving before the card is up must not lose the win. */
 const keepWin = () => {
-  if (mode === "play" && game.outcome?.won) over();
+  if (mode === "play" && (dig ? pit.won : game.outcome?.won)) over();
 };
 leaving(keepWin);
 const menu = () => {
   keepWin();
+  $("card").classList.remove("low");
   mode = "menu";
   for (const el of ["hud", "card", "ad"]) show(el, false);
   $("tip").textContent = "";
@@ -1848,14 +1980,19 @@ const menu = () => {
       levels.filter((l) => l.still && !l.things),
       levels.filter((l) => l.things),
     ],
-    all = (q: Level[]) => q.every((l) => save.done[l.id]),
-    none = (q: Level[]) => !q.some((l) => save.done[l.id]);
+    all = (q: { id: string }[]) => q.every((l) => save.done[l.id]),
+    none = (q: { id: string }[]) => !q.some((l) => save.done[l.id]);
   if (all(old) && none([...late, ...bags]))
     $("total").insertAdjacentHTML("beforeend", `<br />${t("Six more cellars: thirty levels, and no clock!")}`);
   else if (all(old) && all(late) && none(bags))
     $("total").insertAdjacentHTML(
       "beforeend",
       `<br />${t("Three more cellars: fifteen new levels, and he won't leave without his crown!")}`,
+    );
+  else if (all(levels) && none(dug))
+    $("total").insertAdjacentHTML(
+      "beforeend",
+      `<br />${t("Two more cellars: ten levels in which everything runs downhill!")}`,
     );
   tellUpdated(save, $("chapters"));
 };
@@ -1903,13 +2040,16 @@ const why = (c: Cause) =>
                     : LOST[c][1],
   );
 const over = () => {
+  if (dig) {
+    overBelow();
+    return;
+  }
   const o = game.outcome!,
     c = $("card");
   mode = "over";
-  const last = level === levels[levels.length - 1];
   if (o.won) {
     const n = Math.max(1, game.stars - (hinted ? 1 : 0)),
-      next = levels[levels.indexOf(level) + 1];
+      next = levels[levels.indexOf(level) + 1] ?? dug[0];
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     markWon(save, level.id);
     store();
@@ -1926,8 +2066,8 @@ const over = () => {
               : t("Three stars take {n}.", { n: clock(need) }),
           ];
     if (hinted) says.push(t("The hint cost a star."));
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(last ? "You finished the ad" : "The king is free")}</h2><p>${says.join(" ")}</p>${next ? `<button class="go" id="nx">${t("Next level")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Levels")}</button></div>`;
-    if (next) $("nx").onclick = () => go(next.id);
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t("The king is free")}</h2><p>${says.join(" ")}</p><button class="go" id="nx">${t("Next level")}</button><div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Levels")}</button></div>`;
+    $("nx").onclick = () => go(next.id);
   } else {
     between.lost();
     const what = LOST[o.cause!][0],
@@ -1954,8 +2094,46 @@ const over = () => {
   show("card", true);
   (document.getElementById("nx") ?? $("ag")).focus({ preventScroll: true });
 };
+/** What is said when it went wrong under the board, and a small picture of the way it took. */
+const LOSTBELOW: Record<Exclude<End, "won">, [string, string]> = {
+  water: ["In over his head", "The water found a way down to him. The white line shows how it ran."],
+  lava: ["Hotter than a bath", "The lava found a way down to him. The white line shows how it ran."],
+  late: ["A very flat king", "The ceiling comes down a step with every move, and there were no more moves."],
+  stuck: ["Nothing left to match", "What is gone here stays gone, and no three are left to bring together."],
+};
+const overBelow = () => {
+  const l = dig!,
+    { over: how, made } = pit.pit,
+    c = $("card");
+  mode = "over";
+  const next = dug[dug.indexOf(l) + 1];
+  if (how === "won") {
+    const n = digStars(made);
+    save.done[l.id] = Math.max(save.done[l.id] ?? 0, n);
+    markWon(save, l.id);
+    store();
+    const says = [
+      t(made === 1 ? "Out in {n} move." : "Out in {n} moves.", { n: made }),
+      made <= l.stars[0] ? t("That is few enough for three stars.") : t("Three stars take {n}.", { n: l.stars[0] }),
+    ];
+    if (hinted) says.push(t("The hint cost a star."));
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(next ? "The king is free" : "You finished the ad")}</h2><p>${says.join(" ")}</p>${next ? `<button class="go" id="nx">${t("Next level")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Levels")}</button></div>`;
+    if (next) $("nx").onclick = () => go(next.id);
+  } else {
+    between.lost();
+    /* the way it took stays in sight */
+    c.classList.add("low");
+    const [what, reason] = LOSTBELOW[how!];
+    c.innerHTML = `<h2>${t(what)}</h2><p>${t(reason)}</p><button class="go" id="ag">${t("Try again")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`;
+  }
+  $("ag").onclick = again;
+  $("lv").onclick = menu;
+  show("card", true);
+  (document.getElementById("nx") ?? $("ag")).focus({ preventScroll: true });
+};
+const ended = () => (dig ? !!pit.pit.over : !!game.outcome);
 const pause = () => {
-  if (mode !== "play" || game.outcome) return;
+  if (mode !== "play" || ended()) return;
   mode = "pause";
   down = null;
   const c = $("card");
@@ -1973,11 +2151,14 @@ const pause = () => {
 /** While the board is still moving, the hint waits for it. */
 let askedHint = false;
 const hint = () => {
-  if (mode !== "play" || game.outcome) return;
-  askedHint = game.phase !== "idle";
+  if (mode !== "play" || ended()) return;
+  askedHint = dig ? !pit.idle : game.phase !== "idle";
   if (askedHint) return;
-  const m = advice(game);
-  if (!m) return;
+  const m = dig ? pit.hint() : advice(game);
+  if (!m) {
+    if (dig) tip(t("From here I see no way out. Better start over."));
+    return;
+  }
   hinted = true;
   ring = m;
   ringT = 6;
@@ -2071,6 +2252,14 @@ const near = (a: number, b: number) =>
 const act = (a: number, b: number) => {
   ring = show1 = null;
   picked = -1;
+  if (dig) {
+    const no = pit.swap(a, b);
+    if (no) {
+      play("no");
+      tip(t(no === "rock" ? "Rock stays where it is." : "A hole stays empty. Two pieces can change places."));
+    }
+    return;
+  }
   const p = game.cells[a],
     q = game.cells[b];
   if (game.phase === "idle" && !game.swap(a, b))
@@ -2121,6 +2310,14 @@ cv.addEventListener("pointerup", (e) => {
   const { i } = down;
   down = null;
   if (mode !== "play" || cellOf(e) !== i) return;
+  if (dig) {
+    if (near(picked, i)) act(picked, i);
+    else if (!pit.tap(i)) {
+      picked = picked === i || !/[a-z]/.test(pit.pit.cells[i]) ? -1 : i;
+      play("pick");
+    }
+    return;
+  }
   const p = game.cells[i];
   if (near(picked, i)) {
     act(picked, i);
@@ -2169,7 +2366,15 @@ document.addEventListener("visibilitychange", () => {
 /* ---------- loop ---------- */
 const tick = (dt: number) => {
   if (mode === "ad") adStep(dt);
-  if (mode === "play" || mode === "ad" || mode === "over") {
+  if (dig && (mode === "play" || mode === "over")) {
+    pit.advance(dt);
+    if (mode === "play") hud();
+    if (askedHint && pit.idle) hint();
+    if (mode === "play" && pit.ended) {
+      $("tip").textContent = "";
+      over();
+    }
+  } else if (mode === "play" || mode === "ad" || mode === "over") {
     game.advance(dt);
     happen();
     if (mode === "play") hud();
@@ -2178,7 +2383,7 @@ const tick = (dt: number) => {
   if (mode === "play") {
     if (tipT > 0 && (tipT -= dt) <= 0) $("tip").textContent = "";
     if (ring && (ringT -= dt) <= 0) ring = null;
-    if (game.outcome && (overAt += dt) > (game.outcome.won ? 1.9 : 1.7)) {
+    if (!dig && game.outcome && (overAt += dt) > (game.outcome.won ? 1.9 : 1.7)) {
       overAt = 0;
       $("tip").textContent = "";
       over();
@@ -2201,7 +2406,7 @@ const start = async () => {
 Object.assign(window, {
   goBack: () => {
     if (mode === "menu" || mode === "ad") return false;
-    if (mode === "play" && !game.outcome) pause();
+    if (mode === "play" && !ended()) pause();
     else menu();
     return true;
   },
@@ -2227,6 +2432,8 @@ Object.assign(window, {
     pause,
     startAd,
     levels,
+    dug,
+    pit,
     spot: cellAt,
     view: () => ({ sc, bd, strip, V, kk }),
   },

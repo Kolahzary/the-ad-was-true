@@ -1,4 +1,4 @@
-// The levels, eleven chapters of five. Every number here was set with the simulated players in test.mjs: run `node test.mjs table`.
+// The levels, eleven chapters of five; the two after them, where everything runs down, are in dig-levels.ts. Every number here was set with the simulated players in test.mjs: run `node test.mjs table`.
 // From chapter 6 on (`still`) the rates are for each move and the stars count moves.
 import type { Goal, Level, Thing } from "./rules";
 const B = "blue",

@@ -913,6 +913,23 @@ const GAMES = {
       }
     });
     await see("every step of every way out");
+    /* the cellars under the board: their cards, each way to lose, and won */
+    for (const id of await page.evaluate(() => king.dug.map((l) => l.id))) {
+      await page.evaluate((id) => king.go(id), id);
+      if (await page.locator("#ok:visible").count()) {
+        await see(`${id}, new`);
+        await page.click("#ok");
+      }
+      await see(id);
+    }
+    for (const over of ["water", "lava", "late", "stuck", "won"]) {
+      await page.evaluate((over) => {
+        king.go("dig-last");
+        king.pit.pit.over = over;
+        king.over();
+      }, over);
+      await see(`under the board, ${over}`);
+    }
     /* every way to lose in every level, each advice looked at once; then the stars */
     const seen = new Set();
     for (const id of ids)

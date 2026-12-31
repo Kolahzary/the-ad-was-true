@@ -203,6 +203,20 @@
           0 10px 40px rgba(10, 5, 30, 0.55);
         animation: up 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
       }
+      #card.low {
+        top: auto;
+        bottom: calc(10px + var(--sab));
+      }
+      @media (orientation: landscape) {
+        #card.low {
+          left: auto;
+          right: 8px;
+          bottom: auto;
+          top: calc(66px + var(--sat));
+          translate: none;
+          width: min(400px, var(--beside));
+        }
+      }
       @keyframes up {
         from {
           transform: translateY(-60px);
@@ -388,6 +402,57 @@
       section p {
         margin: 3px 0 10px;
         color: var(--soft);
+      }
+      #chapters details {
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.09);
+      }
+      #chapters section {
+        margin-top: 10px;
+      }
+      #chapters details[open] {
+        padding-bottom: 12px;
+        margin: 14px 0;
+      }
+      #chapters details > :not(summary) {
+        margin-inline: 12px;
+      }
+      #chapters summary {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 50px;
+        padding: 4px 14px;
+        list-style: none;
+        cursor: pointer;
+      }
+      #chapters summary::-webkit-details-marker {
+        display: none;
+      }
+      #chapters summary h2 {
+        flex: 1;
+      }
+      #chapters summary span {
+        white-space: nowrap;
+        font-weight: 800;
+        color: var(--gold);
+      }
+      #chapters .shut summary,
+      #chapters .shut summary span {
+        color: var(--soft);
+      }
+      #chapters summary::after {
+        content: "";
+        width: 9px;
+        height: 9px;
+        margin: -5px 3px 0;
+        border: solid;
+        border-width: 0 3px 3px 0;
+        rotate: 45deg;
+      }
+      #chapters details[open] summary::after {
+        margin-top: 5px;
+        rotate: 225deg;
       }
       .tiles {
         display: grid;

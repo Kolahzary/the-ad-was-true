@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs && node test.mjs"
+    "test": "node build.mjs && node test.mjs && node dig.test.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
@@ -21,7 +21,14 @@
       "NEW",
       "LOST",
       "calls",
-      "NEEDED"
+      "NEEDED",
+      "LOSTBELOW"
+    ],
+    "dig-levels.ts": [
+      "name",
+      "tip",
+      "title",
+      "blurb"
     ]
   }
 }

@@ -755,7 +755,7 @@ const luggage = async (page, check, look) => {
   await page.waitForSelector("#go:visible");
   const said = `${await page.locator("#total").textContent()} ${await page.locator("#go").textContent()}`;
   check(
-    said.includes("120 of 165") && said.includes("9-1") && said.includes("fifteen new levels"),
+    said.includes("120 of 195") && said.includes("9-1") && said.includes("fifteen new levels"),
     "the old save says",
     said,
   );
@@ -801,6 +801,73 @@ const luggage = async (page, check, look) => {
   const lost = await page.locator("#card").textContent();
   check(lost.includes("The bomb fell out at the bottom"), "the card after the bomb says", lost);
   await look("the bomb");
+};
+/** Save the king: somebody who had finished all 55 finds the cellars where everything runs down. A finger leads the water onto the fire, and
+ * after a loss the way the lava took stays in sight above the card. */
+const downhill = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}save-the-king/index.html`);
+  await page.waitForFunction(() => window.king);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(king.levels.map((l) => [l.id, 3]));
+    localStorage.saveking = JSON.stringify({ done, tries: {}, known: ["still"], seen: true });
+  });
+  await page.reload();
+  await page.waitForSelector("#go:visible");
+  const said = `${await page.locator("#total").textContent()} ${await page.locator("#go").textContent()}`;
+  check(
+    said.includes("165 of 195") && said.includes("12-1") && said.includes("ten levels"),
+    "with all 55 levels it says",
+    said,
+  );
+  await look("two more cellars");
+  await page.click("#go");
+  await look("what is new");
+  await page.click("#ok");
+  const settle = () =>
+      page.evaluate(() => {
+        for (let i = 0; i < 160; i++) king.tick(1 / 60);
+      }),
+    moves = async (all) => {
+      for (const [a, b] of all) {
+        const [p, q] = await page.evaluate(([a, b]) => [king.spot(a), king.spot(b)], [a, b]);
+        await page.mouse.move(p.x, p.y);
+        await page.mouse.down();
+        await page.mouse.move(q.x, q.y, { steps: 4 });
+        await page.mouse.up();
+        await settle();
+      }
+      await settle();
+      await page.waitForSelector("#card:visible");
+      return page.locator("#card").textContent();
+    };
+  const won = await moves(await page.evaluate(() => king.dug[0].way));
+  check(won.includes("The king is free") && won.includes("three stars"), "the way out of 12-1 ends with", won);
+  check((await page.evaluate(() => JSON.parse(localStorage.saveking).done["dig-first"])) === 3, "12-1 isn't kept");
+  await page.evaluate(() => {
+    king.save.known.push("hotkey");
+    king.go("dig-hot");
+  });
+  const lost = await moves([
+    [2, 9],
+    [17, 24],
+  ]);
+  check(lost.includes("The lava found a way down to him"), "lava runs onto him, and the card says", lost);
+  await look("the way it took");
+  /* it slides in */
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .querySelector("#card")
+        .getAnimations()
+        .map((a) => a.finished),
+    ),
+  );
+  const over = await page.evaluate(() => {
+    const { top, left } = document.querySelector("#card").getBoundingClientRect(),
+      { x, y } = king.spot(41);
+    return top < y && left < x;
+  });
+  check(!over, "the card lies over the way the lava took");
 };
 /** Everything fits in this flat: somebody who had lit the whole street finds more homes. Stairs that end in a bedroom say so, a finger fills
  * both floors, and everybody finds the way up. */
@@ -4945,6 +5012,7 @@ for (const size of SIZES) {
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
+  if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "downhill", size, false, downhill) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
   if (size === SIZES[0])
     for (const [name, go] of spoken(games, origin + SITE)) jobs.push({ run: (b) => visit(b, name, size, false, go) });
