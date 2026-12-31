@@ -30,12 +30,17 @@ export const would = (p: Plan, s: State, tool: number, r: number): string => {
     case "scoop":
       return s.water[r] > 1 ? "Take up a bucket of water. Some stays." : "Take up the water here.";
     case "pour":
-      return s.live[r]
-        ? "Water on a cable? Rather not."
-        : f > 2
-          ? "A big fire: one bucket only makes it smaller."
-          : f
-            ? "Put the fire out. There will be smoke."
+      /* a fire takes all of the water, so nothing of it comes to the cable */
+      return f > 2
+        ? "A big fire: one bucket only makes it smaller."
+        : f
+          ? s.live[r] === "hot"
+            ? "Put the fire out. But this cable will spark again."
+            : s.live[r]
+              ? "Put the fire out. There will be smoke, and the cable stays."
+              : "Put the fire out. There will be smoke."
+          : s.live[r]
+            ? "Water on a cable? Rather not."
             : "Pour the water out here.";
     case "close":
       return "Close the pipe for good.";

@@ -4,7 +4,7 @@ import { mirror, pack, unpack } from "./src/code.ts";
 import { CODES, DAYS } from "./src/codes.ts";
 import { chapters, houses } from "./src/houses.ts";
 import { luck, random } from "./src/make.ts";
-import { act, begin, future, hands, solve, step, trapped, use } from "./src/rules.ts";
+import { act, begin, copy, future, hands, solve, step, trapped, use } from "./src/rules.ts";
 import { DAILY } from "./src/street.ts";
 import { todayOf } from "./src/today.ts";
 import { CAN, LOST, would } from "./src/words.ts";
@@ -37,7 +37,11 @@ const look = (h, id = h.id) => {
   let q = s;
   for (const x of a.way) {
     ok(!q.lost, id, "lost on the way");
-    if (x.tool >= 0) ok(would(p, q, x.tool, x.room).length > 8, id, "nothing to say");
+    if (x.tool >= 0) {
+      const line = would(p, q, x.tool, x.room);
+      ok(line.length > 8, id, "nothing to say");
+      ok(!/Rather not/.test(line), id, "the bulb shows the right hand and says", line);
+    }
     q = act(p, q, x);
   }
   ok(future(p, q).saved, id, "not saved in the end");
@@ -171,7 +175,8 @@ for (const h of houses.slice(30)) {
   }
 }
 /* whatever somebody does: the numbers stay sensible, and the same hand always does the same */
-const r = random(5);
+const r = random(5),
+  pours = { zap: 0, cable: 0, plain: 0 };
 for (const h of houses)
   for (let g = 0; g < 60; g++) {
     let s = begin(h.plan);
@@ -180,6 +185,16 @@ for (const h of houses)
         x = l[Math.floor(r() * l.length)],
         before = JSON.stringify(s),
         q = act(h.plan, s, x);
+      /* what the line says about water is what the water does */
+      if (x.way === "pour") {
+        const line = would(h.plan, s, x.tool, x.room),
+          wet = copy(s);
+        use(h.plan, wet, x.tool, x.room);
+        pours[wet.lost?.why === "zap" ? "zap" : s.live[x.room] ? "cable" : "plain"]++;
+        ok(/Rather not/.test(line) === (wet.lost?.why === "zap"), h.id, "says", line, "and then", wet.lost?.why);
+        ok(/Put the fire out/.test(line) === (s.fire[x.room] > 0 && !wet.fire[x.room]), h.id, "says", line);
+        ok(/cable/.test(line) || !wet.live[x.room] || wet.fire[x.room], h.id, "forgets the cable:", line);
+      }
       ok(before === JSON.stringify(s), h.id, "a hand changes the past");
       ok(same(q, act(h.plan, s, x)), h.id, "not always the same");
       ok(
@@ -190,6 +205,7 @@ for (const h of houses)
       s = q;
     }
   }
+ok(Math.min(...Object.values(pours)) > 20, "too few pours to know", pours);
 /* the old dog who is said to wake up for smoke and wet paws: for the piano he never does, whatever somebody tries */
 {
   const { plan, before } = houses.find((h) => h.name === "The deaf old dog"),
