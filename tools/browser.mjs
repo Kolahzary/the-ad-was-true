@@ -4625,6 +4625,41 @@ const nothingElse = async (page, check, look) => {
   }
 };
 
+/* ---------- the last train: back at a station ---------- */
+const backAtTheStation = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    localStorage.train ??= JSON.stringify({ done: {}, known: [], seen: true });
+  });
+  await page.goto(`${origin}${SITE}the-last-train/index.html`);
+  await page.waitForSelector("[data-all]:visible");
+  const arrive = () =>
+      page.evaluate(() => {
+        const l = train.levels.find((l) => l.line.some((q) => q.what === "station")),
+          i = l.line.findIndex((q) => q.what === "station");
+        train.go(l.id);
+        document.querySelector("#card:not([hidden]) .go")?.click();
+        Object.assign(train.state, { x: l.line[i].at - 3, next: i });
+        for (let n = 0; n < 900 && train.mode === "play"; n++) train.tick(0.05);
+      }),
+    now = () => page.evaluate(() => [train.mode, JSON.stringify(train.state)]);
+  for (const [how, press] of [
+    ["the back button", () => page.evaluate(() => window.goBack())],
+    ["Escape", () => page.keyboard.press("Escape")],
+  ]) {
+    await arrive();
+    const [mode, before] = await now();
+    check(mode === "station", "the train is not at a station but in", mode);
+    await press();
+    const [then, after] = await now();
+    check(then === "station" && after === before && (await page.isVisible("#card .gift")), how, "leads to", then);
+    if (how === "Escape") await look("at the station");
+    /* and it goes on from there */
+    await page.click("#card .gift");
+    check((await now())[0] === "play", "after", how, "the train does not go on");
+  }
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -4697,6 +4732,8 @@ for (const size of SIZES) {
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
   if (games.includes("something-is-wrong"))
     jobs.push({ run: (b) => visit(b, "nothing else was wrong", size, false, nothingElse) });
+  if (games.includes("the-last-train"))
+    jobs.push({ run: (b) => visit(b, "back at the station", size, false, backAtTheStation) });
   for (const g of games)
     if (JUST_WON[g]) jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, goneBeforeTheCard(g)) });
   for (const g of games)

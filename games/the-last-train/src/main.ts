@@ -1637,7 +1637,7 @@ addEventListener("keydown", (e) => {
   if (k === "escape") {
     if (held) choose(null);
     else if (mode === "play") pause();
-    else if (mode !== "ad") menu();
+    else if (mode !== "ad" && mode !== "station") menu();
   }
 });
 const button = (id: string, f: () => void) => {
@@ -1749,7 +1749,8 @@ Object.assign(window, {
   goBack: () => {
     if (mode === "menu" || mode === "ad") return false;
     if (mode === "play" && !s.over) pause();
-    else menu();
+    /* at a station one thing is to be chosen: going to the list would throw the journey away */
+    else if (mode !== "station") menu();
     return true;
   },
   train: {
