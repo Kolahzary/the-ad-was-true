@@ -11,5 +11,27 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "main.ts": [
+      "WHAT",
+      "SAY"
+    ],
+    "daily.ts": [
+      "name",
+      "hint"
+    ],
+    "../../vendor/actual-gameplay/dog-levels/*.json": [
+      "name",
+      "hint",
+      "title",
+      "blurb"
+    ],
+    "levels/*.json": [
+      "name",
+      "hint",
+      "title",
+      "blurb"
+    ]
   }
 }

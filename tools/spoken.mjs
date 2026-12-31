@@ -262,6 +262,68 @@ const GAMES = {
     });
     await see("a wrong turn");
   },
+  "save-the-dog": async (page, see) => {
+    for (const id of await page.evaluate(() => dogs.ORDER)) {
+      await page.evaluate((id) => dogs.go(id), id);
+      await see(id);
+    }
+    await page.evaluate(() => dogs.goDay());
+    await see("the page of the day");
+    const card = async (outcome, where, what) => {
+      await page.evaluate(
+        ([outcome, where]) => {
+          if (where) dogs.go(where);
+          else dogs.goDay();
+          dogs.sim.outcome = outcome;
+          for (let i = 0; i < 80 && dogs.mode === "play"; i++) dogs.tick(0.05);
+        },
+        [outcome, where],
+      );
+      await page.waitForSelector("#card #ag:visible");
+      await see(what);
+    };
+    for (const stars of [1, 2, 3]) await card({ won: true, stars, score: 300 }, "first-shield", `${stars} stars`);
+    await card({ won: true, stars: 3, score: 100 }, "", "the page of the day is won");
+    for (const reason of [
+      "The bees got him.",
+      "The bees got pup.",
+      "Pup did not get home.",
+      "Pup fell out of the world.",
+      "Pup went into the lava.",
+      "Pup went under.",
+      "Pup met the saw.",
+      "Pup landed on the spikes.",
+      "Pup got burned.",
+      "Flattened.",
+      "Too close to the blast.",
+    ])
+      await card({ won: false, reason }, "both-feet", reason);
+    await page.click("#hn");
+    await see("a hint");
+    /* now there are stars to get, and a day in a row */
+    await page.evaluate(() => {
+      dogs.save.done["first-shield"] = 1;
+      dogs.menu();
+    });
+    await see("the menu, one star");
+    /* somebody else's try, with everything there is to say about it */
+    for (const [stars, tries, hint, cheap] of [
+      [2, 1, true, true],
+      [0, 4, false, false],
+    ])
+      for (const won of [true, false]) {
+        await page.evaluate(
+          ([it, won]) => {
+            dogs.watch({ level: "first-shield", lines: [], end: 0, rules: "old", ...it });
+            dogs.sim.outcome = won ? { won, stars: 3, score: 100 } : { won, reason: "The bees got him." };
+            for (let i = 0; i < 80 && dogs.mode === "show"; i++) dogs.tick(0.05);
+          },
+          [{ stars, tries, hint, cheap }, won],
+        );
+        await page.waitForSelector("#card #me:visible");
+        await see(`somebody's try, ${tries} tries, ${won ? "won" : "lost"}`);
+      }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */

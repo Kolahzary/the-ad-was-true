@@ -42,7 +42,21 @@ import { follower, linkOf, packed, readTry, wordsOf, type Try } from "./try";
 import { sendCard } from "../../../shared/send";
 import { DAYS, dayNumber, dressed, pageOf } from "./daily";
 import counted from "./odds.json";
-import { $, fonts, frames, keep, leaving, levelList, saved, show, starRow, still } from "../../../shared/kit";
+import {
+  $,
+  figures,
+  fonts,
+  frames,
+  keep,
+  leaving,
+  levelList,
+  percent,
+  saved,
+  show,
+  starRow,
+  still,
+  t,
+} from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import data from "./levels.gen.json";
 
@@ -139,7 +153,7 @@ let bits: Bit[] = [],
 const store = () => keep("savedog", JSON.stringify(save));
 const share = (q: string, n = odds[q]) => {
   const p = (n / counted.of) * 100;
-  return n ? (p >= 10 ? Math.round(p) : p.toFixed(1)) + "%" : `0 in ${counted.of}`;
+  return n ? percent(p >= 10 ? Math.round(p) : p.toFixed(1)) : t("0 in {all}", { all: counted.of });
 };
 
 /* ---------- where everything is: the page is 402 points wide, and the rules count y upwards ---------- */
@@ -494,9 +508,9 @@ const paintBack = () => {
     c.textAlign = "center";
     c.lineWidth = 5;
     c.strokeStyle = C.paper;
-    c.strokeText("No ink here", mid, y + 19);
+    c.strokeText(t("No ink here"), mid, y + 19);
     c.fillStyle = "#c01f38";
-    c.fillText("No ink here", mid, y + 19);
+    c.fillText(t("No ink here"), mid, y + 19);
   }
   posts(sim, Y, low);
   c.restore();
@@ -921,7 +935,7 @@ const draw = (dt: number) => {
     if (n <= 3 && n > 0) {
       const k = 1 - (n - sim.timeLeft);
       g.globalAlpha = 0.25 + k * 0.6;
-      figure(String(n), 201, Y(roof - 150), 74 + k * 26, C.gold);
+      figure(figures(n), 201, Y(roof - 150), 74 + k * 26, C.gold);
       g.globalAlpha = 1;
       if (n !== lastCount) {
         lastCount = n;
@@ -970,15 +984,18 @@ const meter = () => {
   $("fast").hidden = !sim.released;
   $("hint").hidden = sim.released || mode === "show";
   $("worth").innerHTML = starRow(worth);
-  $("worth").setAttribute("aria-label", `${worth} stars with this much ink`);
+  $("worth").setAttribute(
+    "aria-label",
+    t(worth === 1 ? "{n} star with this much ink" : "{n} stars with this much ink", { n: worth }),
+  );
   $("pot").classList.toggle("dry", inkFlash > 0 || (left < 1 && !more));
-  $("clock").textContent = secs + "s";
+  $("clock").textContent = t("{n}s", { n: secs });
   $("clock").classList.toggle("run", sim.released);
 };
 
 /* ---------- screens ---------- */
-const say = (t: string, secs = 0) => {
-  $("tip").textContent = t;
+const say = (what: string, secs = 0) => {
+  $("tip").textContent = what;
   tipT = secs;
 };
 /** Only for people who use the keyboard: after a touch the ring around the button is just noise. */
@@ -1041,11 +1058,13 @@ const go = (q: string, keep = false) => {
   mode = "play";
   for (const s of ["menu", "card", "ad"]) show(s, false);
   show("hud", true);
-  const name = today === null ? `${label(q)} ${level.name}` : level.name;
+  const name = today === null ? `${figures(label(q))} ${t(level.name)}` : t(level.name);
   $("name").textContent = name;
   between.played(name, today === null ? q : undefined);
-  $("odd").textContent = won ? `Random lines win ${share(q, won)}` : `Random lines: ${share(q)} won`;
-  tip0 = level.hint ?? "";
+  $("odd").textContent = won
+    ? t("Random lines win {odds}", { odds: share(q, won) })
+    : t("Random lines: 0 in {all} won", { all: counted.of });
+  tip0 = t(level.hint ?? "");
   say(tip0);
 };
 const goDay = () => {
@@ -1060,7 +1079,7 @@ const hint = () => {
   if (mode !== "play" || sim.finished) return;
   hinted = true;
   if (!sim.frozen) again();
-  say("Trace the green line. A hint costs one star.");
+  say(t("Trace the green line. A hint costs one star."));
 };
 const list = levelList(
     chapters,
@@ -1091,12 +1110,12 @@ const menu = () => {
     run = d && d.n >= n - 1 ? d.run : 0,
     short = missing();
   $("day").innerHTML =
-    `<b>Page of the day</b><span>${d?.n === n ? `${d.stars} of 3 stars` : "New today"}${run > 1 ? `, ${run} days in a row` : ""}</span>`;
+    `<b>${t("Page of the day")}</b><span>${[d?.n === n ? t("{n} of 3 stars", { n: d.stars }) : t("New today"), ...(run > 1 ? [t("{n} days in a row", { n: run })] : [])].join(t(", "))}</span>`;
   $("day").onclick = goDay;
   show("short", !!short.length);
   if (short.length) {
     $("short").innerHTML =
-      `<b>Missing stars</b><span>${short.length} level${short.length > 1 ? "s" : ""}, next ${label(short[0])}</span>`;
+      `<b>${t("Missing stars")}</b><span>${t(short.length > 1 ? "{n} levels, next {level}" : "{n} level, next {level}", { n: short.length, level: label(short[0]) })}</span>`;
     $("short").onclick = () => go(short[0]);
   }
   /* back from a level: the menu opens where that level is */
@@ -1104,68 +1123,82 @@ const menu = () => {
   if (from && ORDER.indexOf(from) > 4)
     document.querySelector(`[data-id="${from}"]`)?.closest("section")?.scrollIntoView({ block: "center" });
 };
-/** Why it went wrong: what happened to him, then what to do about it. */
+/** What happened: to him, or to the pup. */
+const WHAT: Record<string, [string, string]> = {
+  bees: ["The bees got him", "The bees got the pup"],
+  home: ["He did not get home", "The pup did not get home"],
+  off: ["He fell off the page", "The pup fell off the page"],
+  walked: ["He walked in", "The pup walked in"],
+  lava: ["He fell in the lava", "The pup fell in the lava"],
+  water: ["He fell in the water", "The pup fell in the water"],
+  saw: ["He touched the saw", "The pup touched the saw"],
+  spikes: ["He fell on the spikes", "The pup fell on the spikes"],
+  fire: ["He got burned", "The pup got burned"],
+  floor: ["The floor is gone", "The floor is gone"],
+  squashed: ["Squashed", "Squashed"],
+  bomb: ["Too close to the bomb", "Too close to the bomb"],
+};
+/** Why it went wrong: what happened to him, in English because it also comes with a try that is sent to us, then what to do about it. */
 const why = (reason: string): [string, string] => {
-  const him = reason.includes("Pup") || reason.includes(" pup") ? "the pup" : "him",
-    He = him === "him" ? "He" : "The pup",
-    took: Record<string, string> = {
-      saw: "A saw cut your line, and a cut line is gone.",
-      water: "Your line fell in the water. It has to stand on solid ground.",
-      lava: "Your line fell in the lava. It has to stand on solid ground.",
-      fire: "Your line caught fire and burned away. Keep it off the flames.",
-    };
-  const walked = !!hit && sim.walkers.some((w) => w.dog === hit);
-  if (reason.startsWith("The bees") && blown)
-    return [
-      `The bees got ${him}`,
-      "The wind blew your line away. Lean it on something, or draw it where the wind carries it to him.",
-    ];
-  if (reason.startsWith("The bees") && walked && !shutOut && !took[lost])
-    return [`The bees got ${him}`, "They were quicker. Help him home sooner, or keep them out until he is there."];
-  if (reason.startsWith("The bees") && sim.gates.some((k) => k.open) && !took[lost])
-    return [
-      `The bees got ${him}`,
-      "The striped wall was gone and they came in there. Draw a new one before its ring runs out.",
-    ];
-  if (reason.startsWith("The bees"))
-    return [
-      `The bees got ${him}`,
-      took[lost] ??
-        (shutOut
-          ? "The roof held at first, then they pushed it aside. Give it wide feet or something to lean on."
-          : "They found a gap. Close every side, down to the ground."),
-    ];
+  const pup = reason.includes("Pup") || reason.includes(" pup"),
+    /* what took the line, if anything did */
+    took =
+      lost === "saw"
+        ? t("A saw cut your line, and a cut line is gone.")
+        : lost === "water"
+          ? t("Your line fell in the water. It has to stand on solid ground.")
+          : lost === "lava"
+            ? t("Your line fell in the lava. It has to stand on solid ground.")
+            : lost === "fire"
+              ? t("Your line caught fire and burned away. Keep it off the flames.")
+              : null,
+    say = (what: string, then: string): [string, string] => [WHAT[what][pup ? 1 : 0], then];
+  const walked = !!hit && sim.walkers.some((w) => w.dog === hit),
+    bees = reason.startsWith("The bees"),
+    lava = reason.includes("lava"),
+    water = reason.includes("went under"),
+    open = sim.gates.some((k) => k.open);
+  if (bees && blown)
+    return say(
+      "bees",
+      t("The wind blew your line away. Lean it on something, or draw it where the wind carries it to him."),
+    );
+  if (bees && walked && !shutOut && !took)
+    return say("bees", t("They were quicker. Help him home sooner, or keep them out until he is there."));
+  if (bees && open && !took)
+    return say("bees", t("The striped wall was gone and they came in there. Draw a new one before its ring runs out."));
+  if (bees)
+    return say(
+      "bees",
+      took ??
+        t(
+          shutOut
+            ? "The roof held at first, then they pushed it aside. Give it wide feet or something to lean on."
+            : "They found a gap. Close every side, down to the ground.",
+        ),
+    );
   if (reason.includes("did not get home"))
-    return [
-      `${He} did not get home`,
-      "Keeping him safe is not enough here. He has to be in his kennel before the time is up.",
-    ];
+    return say("home", t("Keeping him safe is not enough here. He has to be in his kennel before the time is up."));
   if (reason.includes("fell out"))
-    return [`${He} fell off the page`, "Something pushed him over the edge. Leave him room, or hold him in."];
-  if ((reason.includes("lava") || reason.includes("went under")) && walked)
-    return [`${He} walked in`, "He keeps going until something steep turns him round. Build a bridge, or a wall."];
-  if ((reason.includes("lava") || reason.includes("went under")) && sim.gates.some((k) => k.open))
-    return ["The floor is gone", "Striped floors do not last. Draw him a new one below it in time."];
-  if (reason.includes("lava") && sim.honey.length)
-    return [`${He} fell in the lava`, "Nothing caught him. Let your line touch the honey on both sides, below him."];
-  if (reason.includes("went under") && sim.planks.length)
-    return [
-      `${He} fell in the water`,
-      "The plank tipped or swung too far. Put the same ink on both sides of its middle.",
-    ];
-  if (reason.includes("lava"))
-    return [`${He} fell in the lava`, "He slid or was pushed in. Your line can hold him back."];
-  if (reason.includes("went under"))
-    return [`${He} fell in the water`, "He slid or was pushed in. Your line can hold him back."];
+    return say("off", t("Something pushed him over the edge. Leave him room, or hold him in."));
+  if ((lava || water) && walked)
+    return say("walked", t("He keeps going until something steep turns him round. Build a bridge, or a wall."));
+  if ((lava || water) && open)
+    return say("floor", t("Striped floors do not last. Draw him a new one below it in time."));
+  if (lava && sim.honey.length)
+    return say("lava", t("Nothing caught him. Let your line touch the honey on both sides, below him."));
+  if (water && sim.planks.length)
+    return say("water", t("The plank tipped or swung too far. Put the same ink on both sides of its middle."));
+  if (lava || water) return say(lava ? "lava" : "water", t("He slid or was pushed in. Your line can hold him back."));
   if (reason.includes("saw"))
-    return [`${He} touched the saw`, "Something pushed him into the blade. Keep your line from leaning on him."];
+    return say("saw", t("Something pushed him into the blade. Keep your line from leaning on him."));
   if (reason.includes("spikes"))
-    return [`${He} fell on the spikes`, "Something pushed him off. Keep your line from leaning on him."];
+    return say("spikes", t("Something pushed him off. Keep your line from leaning on him."));
   if (reason.includes("burned"))
-    return [`${He} got burned`, "Something pushed him into the fire. Keep your line from leaning on him."];
+    return say("fire", t("Something pushed him into the fire. Keep your line from leaning on him."));
   if (reason.startsWith("Flattened"))
-    return ["Squashed", took[lost] ?? "Something heavy landed on him. Your line has to catch it first."];
-  return ["Too close to the bomb", took[lost] ?? "Only ink or ground between him and the bomb stops the blast."];
+    return say("squashed", took ?? t("Something heavy landed on him. Your line has to catch it first."));
+  return say("bomb", took ?? t("Only ink or ground between him and the bomb stops the blast."));
 };
 const over = () => {
   const o = sim.outcome!,
@@ -1194,7 +1227,32 @@ const over = () => {
       left = day === null && n === 3 ? missing().filter((k) => k !== q) : [];
     const all = ORDER.every((k) => save.done[k]),
       spare = Math.round(o.score - level.stars[o.stars === 2 ? 0 : 1]);
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && first && day === null ? "You finished the ad" : ["He is safe", "Good dog", "Perfect line"][n - 1]}</h2><p>${hinted ? "The hint cost you one star." : o.stars < 3 ? `${Math.max(1, spare)} less ink would give ${o.stars === 2 ? "three" : "two"} stars.` : won ? `Out of ${counted.of} random lines, ${won} saved ${sim.dogs.length + sim.safe.length > 1 ? "them" : "him"}.` : `Not one of ${counted.of} random lines did it.`}${day === null ? "" : save.day!.run > 1 ? ` That is ${save.day!.run} days in a row.` : " Come back tomorrow for a new page."}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}${!next && left.length ? `<button class="go" id="ms">Get missing stars</button>` : ""}<div class="two"><button id="ag">${n < 3 ? "Try for 3 stars" : "Again"}</button><button id="lv">Levels</button></div>${sendable()}`;
+    const title =
+        all && first && day === null
+          ? t("You finished the ad")
+          : t(n === 1 ? "He is safe" : n === 2 ? "Good dog" : "Perfect line"),
+      many = sim.dogs.length + sim.safe.length > 1,
+      says = [
+        hinted
+          ? t("The hint cost you one star.")
+          : o.stars < 3
+            ? t(o.stars === 2 ? "{n} less ink would give three stars." : "{n} less ink would give two stars.", {
+                n: Math.max(1, spare),
+              })
+            : won
+              ? t(many ? "Out of {all} random lines, {n} saved them." : "Out of {all} random lines, {n} saved him.", {
+                  all: counted.of,
+                  n: won,
+                })
+              : t("Not one of {all} random lines did it.", { all: counted.of }),
+      ];
+    if (day !== null)
+      says.push(
+        save.day!.run > 1
+          ? t("That is {n} days in a row.", { n: save.day!.run })
+          : t("Come back tomorrow for a new page."),
+      );
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${title}</h2><p>${says.join(" ")}</p>${next ? `<button class="go" id="nx">${t("Next level")}</button>` : ""}${!next && left.length ? `<button class="go" id="ms">${t("Get missing stars")}</button>` : ""}<div class="two"><button id="ag">${t(n < 3 ? "Try for 3 stars" : "Again")}</button><button id="lv">${t("Levels")}</button></div>${sendable()}`;
     for (let i = 0; i < n; i++)
       setTimeout(
         () => {
@@ -1208,8 +1266,8 @@ const over = () => {
   } else {
     lastTry = { id: q, lines: sim.committed.map((l) => l.slice()) };
     between.lost();
-    const [t, p] = why(o.reason);
-    c.innerHTML = `<h2>${t}</h2><p>${p}</p><button class="go" id="ag">Try again</button><div class="two">${hinted ? "" : `<button id="hn">Show me a line</button>`}<button id="lv">Levels</button></div>${tried.n >= STUCK ? sendable() : ""}`;
+    const [what, then] = why(o.reason);
+    c.innerHTML = `<h2>${t(what)}</h2><p>${then}</p><button class="go" id="ag">${t("Try again")}</button><div class="two">${hinted ? "" : `<button id="hn">${t("Show me a line")}</button>`}<button id="lv">${t("Levels")}</button></div>${tried.n >= STUCK ? sendable() : ""}`;
   }
   $("ag").onclick = () => (o.won ? go(q) : again());
   $("lv").onclick = menu;
@@ -1231,7 +1289,7 @@ const STUCK = 3,
   /** A try that is sent, or can't be, has no button. The page of the day can't. */
   sendable = () =>
     sendTo && today === null && sent !== sim.drawn && chapters.slice(0, sends).some((c) => c.levels.includes(id))
-      ? `<button class="send" id="send">Send us this try</button>`
+      ? `<button class="send" id="send">${t("Send us this try")}</button>`
       : "";
 let sent: Sim["drawn"] | null = null;
 /** What was just played. */
@@ -1249,40 +1307,69 @@ const send = () => {
   const o = sim.outcome!,
     mine = sim.drawn,
     ink = sim.inkUsed,
-    t = thisTry();
+    it = thisTry();
   sendCard({
     to: sendTo,
-    words: () => wordsOf(t, level, `${label(id)} ${level.name}`, ink, o.won ? "" : why(o.reason)[0]),
-    packed: () => packed(t),
-    tick: o.won ? { label: "This felt like cheating", on: false, set: (on) => (t.cheap = on) } : undefined,
+    words: () => wordsOf(it, level, `${label(id)} ${level.name}`, ink, o.won ? "" : why(o.reason)[0]),
+    packed: () => packed(it),
+    tick: o.won ? { label: t("This felt like cheating"), on: false, set: (on) => (it.cheap = on) } : undefined,
     sent: () => (sent = mine),
     back: over,
   });
 };
 /** Plays a try again. It counts for nothing here. */
-const watch = (t: Try) => {
+const watch = (it: Try) => {
   settle();
   today = null;
   hinted = false;
-  shown = t;
-  load(t.level);
+  shown = it;
+  load(it.level);
   mode = "show";
   showT = 0;
   for (const s of ["menu", "card", "ad"]) show(s, false);
   show("hud", true);
-  $("name").textContent = `${label(t.level)} ${level.name}`;
-  $("odd").textContent = "Somebody's try";
-  say((tip0 = "You are watching how somebody else did it"));
+  $("name").textContent = `${figures(label(it.level))} ${t(level.name)}`;
+  $("odd").textContent = t("Somebody's try");
+  say((tip0 = t("You are watching how somebody else did it")));
 };
-const watched = (t: Try) => {
+const watched = (it: Try) => {
   const o = sim.outcome!,
-    same = (o.won ? o.stars : 0) === t.stars;
+    same = (o.won ? o.stars : 0) === it.stars,
+    values = { stars: o.won ? o.stars : 0, n: it.tries },
+    says = [
+      o.won
+        ? it.tries === 1
+          ? t(
+              it.hint
+                ? "{stars} of 3 stars, on the first try, with a hint."
+                : "{stars} of 3 stars, on the first try, without a hint.",
+              values,
+            )
+          : t(
+              it.hint
+                ? "{stars} of 3 stars, after {n} tries, with a hint."
+                : "{stars} of 3 stars, after {n} tries, without a hint.",
+              values,
+            )
+        : it.tries === 1
+          ? t(it.hint ? "On the first try, with a hint." : "On the first try, without a hint.")
+          : t(it.hint ? "After {n} tries, with a hint." : "After {n} tries, without a hint.", values),
+    ];
+  if (it.cheap) says.push(t("They say it felt like cheating."));
+  if (!same) {
+    says.push(
+      it.stars
+        ? t("For them it ended differently: he was safe, with {n} of 3 stars.", { n: it.stars })
+        : t("For them it ended differently: he was not safe."),
+    );
+    if (it.rules !== madeWith[it.level]) says.push(t("The game has changed since."));
+  }
   mode = "over";
   hushed();
   $("card").innerHTML =
-    `<h2>${o.won ? "He is safe" : why(o.reason)[0]}</h2><p>${o.won ? `${o.stars} of 3 stars, ` : ""}${t.tries === 1 ? "on the first try" : `after ${t.tries} tries`}, ${t.hint ? "with" : "without"} a hint.${t.cheap ? " They say it felt like cheating." : ""}${same ? "" : ` For them it ended differently: ${t.stars ? `he was safe, with ${t.stars} of 3 stars` : "he was not safe"}.${t.rules === madeWith[t.level] ? "" : " The game has changed since."}`}</p><button class="go" id="me">Play it yourself</button><div class="two"><button id="ag">Watch again</button><button id="lv">Levels</button></div>`;
-  $("me").onclick = () => go(t.level);
-  $("ag").onclick = () => watch(t);
+    `<h2>${o.won ? t("He is safe") : t(why(o.reason)[0])}</h2><p>${says.join(" ")}</p><button class="go" id="me">${t("Play it yourself")}</button><div class="two"><button id="ag">${t("Watch again")}</button><button id="lv">${t("Levels")}</button></div>`;
+  $("me").onclick = () => go(it.level);
+  $("ag").onclick = () => watch(it);
   $("lv").onclick = menu;
   show("card", true);
   focus("me");
@@ -1290,10 +1377,10 @@ const watched = (t: Try) => {
 /** The try in the address, once: after that the page is the game again. */
 const fromLink = () => {
   if (!location.hash.startsWith("#dog=")) return false;
-  const t = readTry(location.hash, levels);
+  const it = readTry(location.hash, levels);
   history.replaceState(null, "", location.pathname + location.search);
-  if (t) watch(t);
-  return !!t;
+  if (it) watch(it);
+  return !!it;
 };
 addEventListener("hashchange", fromLink);
 
@@ -1307,7 +1394,7 @@ const startAd = () => {
   adT = 0;
   for (const s of ["menu", "hud", "card"]) show(s, false);
   show("ad", true);
-  $("cap").textContent = "Only 1% can save the dog";
+  $("cap").textContent = t("Only 1% can save the dog");
 };
 const adStep = (dt: number) => {
   const was = adT;
@@ -1330,7 +1417,7 @@ const adStep = (dt: number) => {
   handPress = adT > t0 && adT < t1 ? 1 : 0;
   if (was < t0 && adT >= t0) {
     sim.begin(line[0]);
-    $("cap").textContent = "So easy! Just draw a roof";
+    $("cap").textContent = t("So easy! Just draw a roof");
   }
   if (sim.liveStroke.length) {
     const a = clamp((was - t0) / (t1 - t0), 0, 1),
@@ -1338,11 +1425,11 @@ const adStep = (dt: number) => {
     for (let i = 1; i <= 8; i++) sim.extend(track(line, a + ((b - a) * i) / 8));
     if (adT >= t1) {
       sim.end();
-      $("cap").textContent = "Perfect roof!";
+      $("cap").textContent = t("Perfect roof!");
     }
   }
-  if (was < 5.2 && adT >= 5.2) $("cap").textContent = "Wait. Where is the dog?";
-  if (sim.outcome) $("cap").textContent = "NOT THERE!";
+  if (was < 5.2 && adT >= 5.2) $("cap").textContent = t("Wait. Where is the dog?");
+  if (sim.outcome) $("cap").textContent = t("NOT THERE!");
   if ((sim.outcome && (overAt += dt) > 2) || adT > 16) yourTurn();
 };
 const yourTurn = () => {
@@ -1353,7 +1440,7 @@ const yourTurn = () => {
   show("ad", false);
   mode = "over";
   const c = $("card");
-  c.innerHTML = `<h2>Your turn</h2><p>This is the real game, not a video of one. Draw a line, it falls like a real thing, and it has to keep the bees off him for ten seconds.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Levels</button></div>`;
+  c.innerHTML = `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Draw a line, it falls like a real thing, and it has to keep the bees off him for ten seconds.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`;
   $("st").onclick = () => go(ORDER[0]);
   $("lv").onclick = menu;
   show("card", true);
@@ -1375,14 +1462,14 @@ const SAY: Record<string, string> = {
 const dry = () => {
   inkFlash = 1;
   play("empty");
-  say(sim.inkComing ? "Empty for now. More ink is on its way." : "The ink pot is empty.", 2.5);
+  say(t(sim.inkComing ? "Empty for now. More ink is on its way." : "The ink pot is empty."), 2.5);
 };
 /** Over the bar at the bottom a line can be thrown away: nothing is ever drawn there. */
 const aim = (e: PointerEvent) => {
   tossing = e.clientY > innerHeight - 50 && sim.liveStroke.length > 0;
   $("bot").classList.toggle("toss", tossing);
   $("bot").classList.toggle("drawing", finger !== null);
-  if (finger !== null) say(tossing ? "Let go to throw this line away" : "Slide down here to throw the line away");
+  if (finger !== null) say(t(tossing ? "Let go to throw this line away" : "Slide down here to throw the line away"));
 };
 const rest = () => {
   tossing = false;
@@ -1434,14 +1521,16 @@ const lift = (e: PointerEvent) => {
     if (f.kind !== "chips") {
       const no = f.kind === "reject",
         points = f.points.map(up);
-      marks.push({ points, label: no ? (SAY[f.reason] ?? f.reason) : "", at: no ? up(f.label) : points[0], t: 0 });
+      marks.push({ points, label: no ? t(SAY[f.reason] ?? f.reason) : "", at: no ? up(f.label) : points[0], t: 0 });
       if (no)
         say(
-          f.reason === "no ink here"
-            ? "Ink cannot go in the red box."
-            : f.reason === "blocked"
-              ? "That line was inside something. Draw in the open."
-              : "Not enough ink left for that.",
+          t(
+            f.reason === "no ink here"
+              ? "Ink cannot go in the red box."
+              : f.reason === "blocked"
+                ? "That line was inside something. Draw in the open."
+                : "Not enough ink left for that.",
+          ),
           3,
         );
     }
@@ -1542,7 +1631,7 @@ const tick = (dt: number) => {
     else if (overAt < 0.9 && hit && Math.hypot(hit.position.x - end.at.x, hit.position.y - end.at.y) < 20)
       loop.advance(dt * 0.18);
   }
-  if (sim.inkComing < coming && mode === "play" && finger === null) say("More ink!", 1.6);
+  if (sim.inkComing < coming && mode === "play" && finger === null) say(t("More ink!"), 1.6);
   remember();
   if (!before && sim.outcome && mode !== "ad") ended();
   if (sim.fans.length)
@@ -1626,6 +1715,8 @@ Object.assign(window, {
     menu,
     hint,
     startAd,
+    tick,
+    watch,
     link: () => linkOf(thisTry()),
     ORDER,
     levels,
