@@ -402,10 +402,10 @@
         <button id="icon">Add to home screen</button>
       </div>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="40" hidden>
+      <aside id="note" data-note="41" hidden>
         <p>
-          <strong>New:</strong> a game, The short runway: hold to climb, let go to sink, and then stop before the hay.
-          And forty more levels in Save the king, Dig to the fish and Army and gates.
+          <strong>New:</strong> a game, One more soldier: a horde on the road, a belt that brings soldiers, a hero in a
+          tank, and one finger for all of it.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -973,6 +973,20 @@
               <b id="rwy"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="one-more-soldier/index.html" data-kind="action"
+            ><div class="pic">
+              <img
+                src="pictures/one-more-soldier.jpg"
+                alt="A desert road from above: a squad in green shoots at a horde and a giant with a big gun, a hero swims in a tank on the left, green plates with +1 roll down a belt on the right"
+              />
+            </div>
+            <div class="txt">
+              <h2>One more soldier</h2>
+              <p>The belt, the tank, the horde. You can only be in one place.</p>
+              <b id="sqd"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -1085,6 +1099,7 @@
         set("jdg", sum(read("judge")) ? `${sum(read("judge"))} of 108 stars` : "");
         set("mrg", sum(read("rings")) ? `${sum(read("rings"))} of 99 stars` : "");
         set("rwy", sum(read("runway")) ? `${sum(read("runway"))} of 96 stars` : "");
+        set("sqd", sum(read("squad")) ? `${sum(read("squad"))} of 42 stars` : "");
         set("bkt", sum(read("buckets")) ? `${sum(read("buckets"))} of 81 stars` : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
