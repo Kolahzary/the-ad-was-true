@@ -8,6 +8,7 @@ import { chromium } from "playwright-core";
 import { make as makeDevices } from "../devices/here.mjs";
 import { collect, pack } from "../shared/progress.js";
 import { DIST, tiles } from "../tools/lib.mjs";
+import { turned, words } from "./languages.ts";
 import { BOT, SITE, telegram } from "./pretend.mjs";
 
 const DEVICES = "https://devices.test",
@@ -365,6 +366,35 @@ export const flows = {
     await t.look(w, "list");
     t.check(w.asked("web_app_request_write_access") !== undefined, "doesn't ask whether the bot may write");
     t.check(t.tg.notes().at(-1) === "more | save-the-dog", "noted are", t.tg.notes());
+  },
+  /** Chosen once in Settings: the start page, the games and the bot speak it from then on. */
+  "a language": async (t) => {
+    const ann = t.tg.person(),
+      phone = await ann.phone(t.phones, t.size);
+    await ann.write("/start");
+    t.check(ann.said() === words("en").start, "before that it says", ann.said());
+    for (const [l, name] of [
+      ["fa", "راه رو نگه دار"],
+      ["tr", "Pimi Çek"],
+      ["en", "Pull the pin"],
+    ]) {
+      let w = await phone.window(`${SITE}settings.html`);
+      await w.page.click(`#languages [lang=${l}]`);
+      await until(t, `Settings is not in ${l}`, () =>
+        w.page.evaluate((l) => document.documentElement.lang === l && document.readyState === "complete", l),
+      );
+      await until(t, `the bot doesn't hear of ${l}`, async () => {
+        await ann.write("/start");
+        return ann.said() === turned(words(l).start, l);
+      });
+      await w.close();
+      w = await phone.window();
+      await until(t, `the start page has no "${name}"`, async () =>
+        (await w.page.evaluate(() => document.body.innerText)).includes(name),
+      );
+      await t.look(w, `language-${l}`);
+      await w.close();
+    }
   },
   /** Something is broken in a game: from the pause card into the chat, with the place, and back. */
   "a report": async (t) => {

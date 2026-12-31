@@ -46,11 +46,11 @@ the phone's in our app, games pause when the window is made small, and links to 
 
 The bot speaks English, Turkish and Persian. Everything it says stands in `words/`, one file for each language with the same sentences in the same order, so
 somebody who doesn't write code can read and correct them. `languages.test.mjs` goes through the whole chat in each of them and finds what is missing, still
-in English or too long. Whether it sounds right, only somebody who speaks the language can say, and nothing goes live before they have.
+in English or too long. Whether it sounds right, only somebody who speaks the language can say. What players report is corrected.
 
 - **Who gets which:** what somebody chose in the Settings of the games counts, in Telegram too. Otherwise it is the language of their Telegram.
-- **`LANGS` in `wrangler.jsonc`** says which languages everybody gets: `"en"`, later `"en tr fa"`. A language that isn't there yet only shows for
-  somebody who opens `https://t.me/theadwastruebot?start=language-tr` or `...=language-fa`. `...=language-en` brings English back.
+- **`LANGS` in `wrangler.jsonc`** says which languages everybody gets. A language that isn't in it only shows for somebody who opens
+  `https://t.me/theadwastruebot?start=language-tr` or `...=language-fa`. `...=language-en` brings English back.
 - **Games** that are translated come first, the others have a small "EN". The names come from the website's list, `previews/games.json`.
 - **One more language:** a file in `words/`, its name in `languages.ts`, and in the test.
 

@@ -156,7 +156,7 @@
     NAMES = { en: "English", tr: "Türkçe", fa: "فارسی" },
     /** Shown to whoever has a phone in this language. The others are only for those who have chosen one: with ?language=tr behind the address
         of any page, and from then on in Settings. A language comes in here when somebody who speaks it has read everything. */
-    LIVE = ["en"],
+    LIVE = ["en", "tr", "fa"],
     /* the pages in each language, from the build */
     HAVE = {/*LANGUAGES*/};
   /** What somebody has chosen. It goes along with the progress, to linked devices too. */

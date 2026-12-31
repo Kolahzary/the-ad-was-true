@@ -185,7 +185,7 @@ export const telegram = ({ files, limits = {} }) => {
     sent = new Map(),
     set = {},
     WISHES = table(),
-    env = { BOT_TOKEN: token, SITE, BOT, HERE, WISHES, ...limits };
+    env = { BOT_TOKEN: token, SITE, BOT, HERE, WISHES, LANGS: setting("LANGS"), ...limits };
   let number = 0;
   const personOf = (id) => {
     const p = people.get(id);
