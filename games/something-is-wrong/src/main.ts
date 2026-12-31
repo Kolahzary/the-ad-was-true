@@ -417,7 +417,13 @@ const lost = () => {
     dark = still ? 0 : 1;
   }
   const here = miss.filter((f) => f.at.some((q) => q.room === at));
-  say(here.length ? here[0].why : "Nothing was wrong here. Nothing at all.");
+  say(
+    here.length
+      ? here[0].why
+      : pic.wrong.length
+        ? "You had found it all. Nothing else was wrong."
+        : "Nothing was wrong here. Nothing at all.",
+  );
   count();
   show("bar", false);
   show("next", true);

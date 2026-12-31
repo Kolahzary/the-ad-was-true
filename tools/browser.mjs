@@ -4575,6 +4575,56 @@ const goneBeforeTheCard = (game) => async (page, check, look) => {
   }
 };
 
+/* ---------- something is wrong here: all of it was found, and then somebody looks for more ---------- */
+const nothingElse = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    localStorage.wrong = JSON.stringify({ done: {}, seen: true });
+  });
+  await page.goto(`${origin}${SITE}something-is-wrong/index.html`);
+  await page.waitForSelector("[data-all]:visible");
+  /* a room where nobody says how many things are wrong, a room where nothing is, and the long night */
+  for (const [id, want] of [
+    ["d2", "You had found it all. Nothing else was wrong."],
+    ["d4", "Nothing was wrong here. Nothing at all."],
+    ["night", "You had found it all. Nothing else was wrong."],
+  ]) {
+    const [mode, said, found] = await page.evaluate((id) => {
+      const tap = (x, y) => {
+          const [clientX, clientY] = wrong.xy(x, y);
+          document.getElementById("cv").dispatchEvent(new PointerEvent("pointerdown", { clientX, clientY }));
+        },
+        wait = (n) => {
+          for (let i = 0; i < n * 10; i++) wrong.tick(0.1);
+        };
+      wrong.menu();
+      wrong.start(id);
+      wait(2);
+      /* in the long night the first room may be one where nothing is wrong */
+      for (let n = 0; id === "night" && n < 30 && !wrong.pic.wrong.length; n++) {
+        wrong.menu();
+        wrong.start(id);
+        wait(2);
+      }
+      const boxes = wrong.pic.wrong.flatMap((f) => f.at.filter((q) => q.room === wrong.at).map((q) => q.box)),
+        free = (x, y) => boxes.every(([a, b, w, h]) => x < a - 15 || x > a + w + 15 || y < b - 15 || y > b + h + 15),
+        spots = [];
+      for (let x = 20; x < 340; x += 30) for (let y = 20; y < 300; y += 30) if (free(x, y)) spots.push([x, y]);
+      let found = 0;
+      for (let n = 0; n < 9 && wrong.left.length; n++) {
+        const [x, y, w, h] = wrong.left[0].at.find((q) => q.room === wrong.at).box;
+        tap(x + w / 2, y + h / 2);
+        found++;
+      }
+      for (const [x, y] of spots.slice(0, 3)) tap(x, y);
+      wait(1.5);
+      return [wrong.mode, document.getElementById("say").textContent, found];
+    }, id);
+    check(mode === "shown" && said === want, id, "after", found, "found and three wrong taps:", mode, said);
+    await look(id);
+  }
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -4645,6 +4695,8 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss") || games.includes("judge-under-the-tree"))
     jobs.push({ run: (b) => visit(b, "back in the middle", size, false, backInTheMiddle) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
+  if (games.includes("something-is-wrong"))
+    jobs.push({ run: (b) => visit(b, "nothing else was wrong", size, false, nothingElse) });
   for (const g of games)
     if (JUST_WON[g]) jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, goneBeforeTheCard(g)) });
   for (const g of games)
