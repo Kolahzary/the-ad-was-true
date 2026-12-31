@@ -17,7 +17,7 @@ const RUNS = 4;
 const [share, shares] = process.argv.slice(2).map(Number);
 if (!shares) {
   const n = +process.env.SHARES || Math.max(1, Math.min(4, availableParallelism() >> 1)),
-    sum = { all: 0, three: 0, lazy: 0, lazyBars: 0, bars: 0, good: 0, blind: 0, evenings: 0 },
+    sum = { rows: 0, all: 0, three: 0, lazy: 0, lazyBars: 0, bars: 0, good: 0, blind: 0, evenings: 0 },
     codes = await Promise.all(
       Array.from(
         { length: n },
@@ -33,6 +33,7 @@ if (!shares) {
     ),
     games = levels.length * RUNS;
   ok(sum.bars === levels.length && sum.evenings === 3, "not every bar was played", sum);
+  ok(sum.rows > 200, "hardly any long rows on the full tables", sum.rows);
   ok(sum.all / games > 0.85, "a careful hand fails too often", sum.all, "of", games);
   ok(
     sum.three / games > 0.4 && sum.three / games < 0.98,
@@ -318,6 +319,32 @@ for (const b of chapters.slice(6).flatMap((c) => c.levels)) {
   ok(same <= 10, b.id, "is won by the same push again and again", same, "of 100");
 }
 
+/* ---------- full tables: a long row is a joy, not the end of the bar ---------- */
+let rows = 0;
+for (const b of chapters.slice(9).flatMap((c) => c.levels)) {
+  if (!mine()) continue;
+  const r = dice(9);
+  let shut = 0,
+    lost = 0;
+  for (let i = 0; i < 60; i++) {
+    const s = R.begin(b);
+    while (!s.over) {
+      /* hard at a glass that stands there, whatever comes of it */
+      const q = s.glasses[Math.floor(r() * s.glasses.length)] ?? { x: b.start.x, y: 150 },
+        was = s.broken;
+      s.bestRow = 0;
+      R.push(b, s, start(b, q)[0] + (r() - 0.5) * 0.1, 0.5 + r() * 0.5);
+      R.settle(b, s);
+      ok(s.broken - was <= R.MOST, b.id, "one push costs", s.broken - was, "glasses");
+      ok(s.pushed > 1 || s.over !== "broken", b.id, "is closed by the first push");
+      if (s.bestRow > 4) rows++;
+      if (s.bestRow > 4 && s.over === "broken" && !was) shut++;
+    }
+    if (s.over !== "done") lost++;
+  }
+  ok(!shut && lost >= 10, b.id, "careless pushes: closed by a row", shut, "lost", lost, "of 60");
+}
+
 /* ---------- the long evening ---------- */
 let good = 0,
   blind = 0,
@@ -341,6 +368,6 @@ for (let i = 1; i < 4; i++) {
   good += R.servedOf(s);
   blind += R.servedOf(t);
 }
-process.send({ all, three, lazy, lazyBars, bars, good, blind, evenings });
+process.send({ rows, all, three, lazy, lazyBars, bars, good, blind, evenings });
 process.disconnect();
 if (bad) process.exitCode = 1;

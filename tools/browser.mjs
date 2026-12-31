@@ -2033,6 +2033,62 @@ const fullTables = async (page, check, look) => {
   check((await page.evaluate(() => window.rings)) > 2, "a hard push into the full table, and hardly a ring goes out");
 };
 
+/** Slide the glass, full tables: one push that throws many down costs two at most, and the card after a loss knows a long row. */
+const onTheHouse = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    localStorage.setItem("bar", JSON.stringify({ done: {}, seen: true, best: 0 }));
+  });
+  await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
+  await page.waitForFunction(() => window.bar?.mode === "menu");
+  /* a first push that throws down three or more */
+  const fell = await page.evaluate(() => {
+    const { rules: R, levels } = bar,
+      b = levels.find((l) => l.id === "wall");
+    for (let a = -0.6; a < 0.6; a += 0.02)
+      for (let p = 0.6; p <= 1; p += 0.05) {
+        const s = R.begin(b);
+        R.push(b, s, a, p);
+        R.settle(b, s);
+        const n = s.events.filter((e) => e.is === "break" && e.k !== R.CHERRY).length;
+        if (n < 3) continue;
+        bar.start(b.id);
+        R.push(bar.bar, bar.state, a, p);
+        return n;
+      }
+  });
+  check(fell > 2, "no first push throws down three");
+  const free = await page.evaluate(() => {
+    let words = 0;
+    const { fillText } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...at) {
+      if (text === "on the house!") words++;
+      return fillText.call(this, text, ...at);
+    };
+    for (let i = 0; i < 2000 && words < 6; i++) bar.tick(1 / 60);
+    return words;
+  });
+  check(free, "nobody says that the third one is on the house");
+  await look("on the house");
+  const now = await page.evaluate(() => {
+    for (let i = 0; i < 2000 && bar.busy; i++) bar.tick(1 / 60);
+    return [bar.state.broken, bar.mode, document.querySelectorAll("#lives .off").length];
+  });
+  check(now.join() === "2,play,2", `after a push that threw down ${fell}:`, now.join());
+  await page.evaluate(() => goBack());
+  check((await page.locator("#card").textContent()).includes("never costs more than two"), "the pause doesn't say it");
+  await look("the pause");
+  await page.evaluate(() => {
+    goBack();
+    for (let n = 0; n < 40 && bar.mode === "play"; n++) {
+      bar.rules.push(bar.bar, bar.state, n * 0.13 - 0.5, 1);
+      for (let i = 0; i < 2000 && (bar.busy || (bar.state.over && bar.mode === "play")); i++) bar.tick(1 / 60);
+    }
+  });
+  check((await page.locator("#card h2").textContent()) === "The bar is closed", "careless pushes don't close it");
+  await look("closed");
+};
+
 /** Fins or shoes?: somebody who had finished it finds more tracks. The tray stays at the first stall and the pick comes along, a small
  * bag holds two things, a stall that takes the wrong thing is named after the race, and on a low screen the button covers nothing. */
 const swapStalls = async (page, check, look) => {
@@ -5587,6 +5643,7 @@ for (const size of SIZES) {
   if (games.includes("the-little-hotel")) jobs.push({ run: (b) => visit(b, "long night", size, false, longNight) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "full tables", size, false, fullTables) });
+  if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "on the house", size, false, onTheHouse) });
   if (games.includes("fins-or-shoes")) jobs.push({ run: (b) => visit(b, "swap stalls", size, false, swapStalls) });
   if (games.includes("bucket-brigade")) {
     jobs.push({ run: (b) => visit(b, "too long", size, false, tooLong) });

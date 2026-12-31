@@ -930,7 +930,7 @@ export const chapters: { title: string; blurb: string; levels: Bar[] }[] = [
           [33, 205, 1],
           [25, 64, 1],
         ],
-        spare: 3,
+        spare: 4,
         hint: "Small ones are wanted, too. Not everything has to grow.",
       },
       {
@@ -1001,7 +1001,7 @@ export const chapters: { title: string; blurb: string; levels: Bar[] }[] = [
         ...straight(130, 220),
         ring: true,
         guests: [wait(L(90, 3), 7), wait({ ...Rt(120, 3), x: 130 }, 12), { x: 65, y: 220, side: "t", want: [4] }],
-        glasses: n("11212111221212121"),
+        glasses: n("22111111222211"),
         there: [
           [37, 183, 3],
           [28, 135, 3],
@@ -1039,7 +1039,7 @@ export const chapters: { title: string; blurb: string; levels: Bar[] }[] = [
         ring: true,
         lean: [10, -10],
         guests: [L(130, 3), { x: 65, y: 220, side: "t", want: [4] }],
-        glasses: n("12112211112111222"),
+        glasses: n("1211221111211"),
         there: [
           [61, 127, 4],
           [38, 193, 3],

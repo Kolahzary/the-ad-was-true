@@ -63,13 +63,15 @@ let pops: Record<number, number> = {},
   floats: { x: number; y: number; t: number; w: string; c: string; s: number; row?: boolean }[] = [],
   /** The rings that go out from two big ones that met. */
   rings: { x: number; y: number; from: number; t: number }[] = [],
-  falls: { x: number; y: number; vx: number; vy: number; k: number; t: number; how: string }[] = [],
+  falls: { x: number; y: number; vx: number; vy: number; k: number; t: number; how: string; free: boolean }[] = [],
   takes: { guest: number; k: number; x: number; y: number; t: number }[] = [],
   feels: { f: Feel; t: number }[] = [],
   /** The best evening before this one. */
   bestWas = 0,
   /** Where the glasses fell in this round. */
   fell = { edge: 0, cat: 0, hole: 0 },
+  /** How many of them in a row of three or more. */
+  inRow = 0,
   cats: number[] = [],
   hits: number[] = [],
   trail: { x: number; y: number; t: number; r: number }[] = [],
@@ -165,13 +167,14 @@ const happen = (e: Event) => {
     play("lost");
     count();
   } else {
-    falls.push({ x: e.x, y: e.y, vx: e.vx, vy: e.vy, k: e.k, t: 0, how: e.how });
+    falls.push({ x: e.x, y: e.y, vx: e.vx, vy: e.vy, k: e.k, t: 0, how: e.how, free: e.free });
     if (e.how === "cat") {
       cats[e.cat ?? 0] = 1.5;
       play("meow");
     } else play("fall");
-    if (e.k === R.CHERRY) return;
+    if (e.k === R.CHERRY || e.free) return;
     fell[e.how]++;
+    if (S.row > 2) inRow++;
     feels = bar.guests.map((_, i) => (feels[i]?.f === "glad" ? feels[i] : { f: "shock", t: 1.2 }));
     count();
   }
@@ -182,7 +185,8 @@ const smash = (f: (typeof falls)[number]) => {
   play("smash");
   shake = 1;
   if (f.how !== "hole") bits.burst(f.x, -f.y, 18, ["#fff", "#dff4ff", A.DRINKS[f.k].c[1]], 90, 160, 2, 0.8, 2);
-  float("crash!", clamp(f.x, 14, 1e3), -f.y - 8, "#ff8a78", 11);
+  if (f.free) float("on the house!", clamp(f.x, 26, 1e3), -f.y + 9, "#ffe9b0", 9);
+  else float("crash!", clamp(f.x, 14, 1e3), -f.y - 8, "#ff8a78", 11);
 };
 const run = () => {
   R.step(bar, S);
@@ -527,6 +531,7 @@ const setUp = (b: Bar) => {
   cats = [];
   hits = [];
   fell = { edge: 0, cat: 0, hole: 0 };
+  inRow = 0;
   bits.clear();
   size();
 };
@@ -599,6 +604,8 @@ const why = () => {
     const gone = S.left ? "Two glasses on the floor, and one guest went home thirsty." : "Three glasses on the floor.";
     if (most === cat) return `${gone} The cat did most of it: a glass must not touch her.`;
     if (most === hole) return `${gone} Most went down the hatch: around it, not over it.`;
+    if (inRow * 2 > S.broken)
+      return `${gone} A long row shoves everything around: first look what stands near an edge without a rail.`;
     return `${gone} A softer push stops sooner: the thin line shows you where.`;
   }
   const i = bar.guests.findIndex((_, i) => R.wantOf(bar, S, i)),
@@ -654,7 +661,7 @@ const pause = () => {
   aim = down = guess = null;
   const top = Math.max(...bar.guests.flatMap((q) => q.want));
   card(
-    `<h2>${bar.name}</h2><p>${long() ? "A guest who waits too long goes home, and counts like a broken glass. After three the bar closes." : `${hurried() ? "The ring shows for how many pushes somebody waits. Whoever goes home counts like a broken glass. " : ""}Third star: nothing broken and ${bar.spare} ${bar.spare === 1 ? "glass" : "glasses"} left over.`}</p><ul class="chain">${Array.from({ length: Math.max(2, top) }, (_, i) => `<li><canvas data-k="${i + 1}"></canvas>${A.DRINKS[i + 1].name}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Bars</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${bar.name}</h2><p>${long() ? "A guest who waits too long goes home, and counts like a broken glass. After three the bar closes." : `${hurried() ? "The ring shows for how many pushes somebody waits. Whoever goes home counts like a broken glass. " : ""}Third star: nothing broken and ${bar.spare} ${bar.spare === 1 ? "glass" : "glasses"} left over.`}${bar.ring ? " However long the row, one push never costs more than two glasses." : ""}</p><ul class="chain">${Array.from({ length: Math.max(2, top) }, (_, i) => `<li><canvas data-k="${i + 1}"></canvas>${A.DRINKS[i + 1].name}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Bars</button></div><div class="two"><button data-all>All games</button></div>`,
   );
   for (const c of $("card").querySelectorAll<HTMLCanvasElement>("canvas")) {
     c.width = 140;

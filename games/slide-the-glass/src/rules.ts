@@ -69,12 +69,15 @@ export type Event =
       k: number;
       how: "edge" | "cat" | "hole";
       cat?: number;
+      /** On a full table, and two fell in this push already: this one costs nothing. */
+      free: boolean;
     };
 export interface State {
   t: number;
   glasses: Glass[];
   /** How many were pushed. */
   pushed: number;
+  /** How many glasses it has cost. */
   broken: number;
   /** For each place, how many guests are done, how many went home thirsty in all, and since which push the one there now waits. */
   got: number[];
@@ -83,6 +86,8 @@ export interface State {
   /** Merges in this push. */
   row: number;
   bestRow: number;
+  /** How many of them this push has cost. */
+  cost: number;
   moving: boolean;
   over: "" | "done" | "broken" | "empty";
   ids: number;
@@ -115,6 +120,8 @@ export const CAT = 11;
 /** The ring: from which drink on, how far it goes beyond the glass, and how hard it pushes. */
 export const RING = { from: 3, wide: 30, hard: 74 };
 export const LIVES = 3;
+/** On a full table one push costs at most so many glasses, however many a long row shoves over the edge. So no single push closes the bar. */
+export const MOST = 2;
 /** The place in front of a guest: whatever comes to rest or drifts slowly into it can be taken. */
 export const REACH = 24;
 export const SLOW = 34;
@@ -150,6 +157,7 @@ export const begin = (b: Bar): State => ({
   since: b.guests.map(() => 0),
   row: 0,
   bestRow: 0,
+  cost: 0,
   moving: false,
   over: "",
   ids: b.there?.length ?? 0,
@@ -176,6 +184,7 @@ export const push = (b: Bar, s: State, a: number, p: number) => {
   });
   s.pushed++;
   s.row = 0;
+  s.cost = 0;
   s.moving = true;
   return true;
 };
@@ -272,7 +281,11 @@ export const step = (b: Bar, s: State) => {
     if (!how) continue;
     gone.add(g);
     /* a cherry doesn't break */
-    if (g.k !== CHERRY) s.broken++;
+    const free = g.k !== CHERRY && !!b.ring && s.cost >= MOST;
+    if (g.k !== CHERRY && !free) {
+      s.broken++;
+      s.cost++;
+    }
     s.events.push({
       is: "break",
       x: g.x,
@@ -281,6 +294,7 @@ export const step = (b: Bar, s: State) => {
       vy: g.vy,
       k: g.k,
       how,
+      free,
       cat: how === "cat" ? b.cats!.findIndex(([x, y]) => Math.hypot(g.x - x, g.y - y) < CAT + R[g.k]) : undefined,
     });
   }
