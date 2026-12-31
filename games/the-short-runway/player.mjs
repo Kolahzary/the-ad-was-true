@@ -1,5 +1,5 @@
 // Simulated pilots. One flies the line of the tip with a slow and unsteady hand, the others have a habit and no plan.
-import { begin, groundAt, step, STEP, starsFor, swing } from "./src/rules.ts";
+import { begin, goal, groundAt, step, STEP, starsFor, swing } from "./src/rules.ts";
 
 const dice = (seed) => () => {
   seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -52,47 +52,90 @@ export const down = (r, from = 200, high = 60) => [
   [r.from + 40, r.h - 60],
   [r.to + 900, r.h - 60],
 ];
+/** The way of the tip for the leg one is on: down to the next stop, or from the last one on. */
+export const legs = (f, tip = f.tip) => {
+  /** The stops the tip uses, in order, and the end. */
+  const stops = (f.stops ?? f.runways.flatMap((r, i) => (r.stop === undefined ? [] : [i]))).map((i) => f.runways[i]),
+    ends = [...stops, goal(f)],
+    ways = ends.map((r, i) => tip.filter(([x]) => x < r.from && (!i || x > ends[i - 1].from)));
+  return (p) => {
+    const n = stops.filter((r) => p.had[f.runways.indexOf(r)]).length,
+      r = ends[n],
+      /* a ship that is a stop goes far: the hand follows it */
+      off = r.stop === undefined ? 0 : swing(r.sway, p.t),
+      line = [...ways[n].filter(([x]) => r.stop === undefined || x < r.from + off - 30), ...down({ ...r, from: r.from + off, to: r.to + off }, 0, 0).slice(1)]; // prettier-ignore
+    return n ? [[ends[n - 1].from - (ends[n - 1].sway?.[0] ?? 0), ends[n - 1].h + 8], ...line] : line;
+  };
+};
+/** What the hand does while the plane stands at a stop: wait for the moment of the tip, then hold until it flies. */
+export const starts = (f, hand, { hold = 0.25, wait = true } = {}) => {
+  let stood = 0,
+    go = 0;
+  return (p, i) => {
+    const fly = hand(p, i);
+    if (p.on < 0 || !p.had[p.on]) {
+      if (go > 0 && p.on < 0) {
+        go -= STEP;
+        return true;
+      }
+      stood = 0;
+      return fly;
+    }
+    stood += STEP;
+    const at = wait && f.runways[p.on].leave;
+    if (go > 0) return true;
+    if (stood < 0.5 || (at && Math.abs((p.t % at[1]) - at[0]) > 0.15)) return false;
+    go = hold;
+    return true;
+  };
+};
+/** Somebody who knows the tip, also between the stops. */
+export const tipped = (f, o = {}) => starts(f, follow(legs(f, o.tip), o));
 /** Flies to whatever comes next and looks two seconds ahead for hills, nothing more. */
 export const next = (f, o) =>
-  follow((p) => {
-    const i = f.rings.findIndex((r) => r.x > p.x + 2),
-      ru = f.runways.find((r) => r.to > p.x) ?? f.runways[f.runways.length - 1];
-    let line;
-    if (i >= 0) {
-      const r = f.rings[i];
-      line = [
-        [p.x, p.h],
-        [r.x, r.h - 8 + swing(r.sway, p.t)],
-        [r.x + 1, r.h - 8],
-      ];
-    } else {
-      const from = ru.from + swing(ru.sway, p.t);
-      line =
-        p.x < from
-          ? [
-              [p.x, p.h],
-              [from + 10, ru.h + 6],
-              [from + 40, ru.h - 60],
-              [ru.to + 900, ru.h - 60],
-            ]
-          : [
-              [p.x, ru.h - 60],
-              [ru.to + 900, ru.h - 60],
-            ];
-    }
-    /* a hill in the way */
-    const last = line[line.length - 1][1];
-    let need = -1e9;
-    if (i >= 0 || p.x < ru.from - 40)
-      for (let x = p.x; x < p.x + 190; x += 12)
-        if (i >= 0 || x < ru.from - 10) need = Math.max(need, groundAt(f.land, x) + 14);
-    if (need > p.h - 8 && need > last)
-      line = [
-        [p.x, need],
-        [p.x + 1e4, need],
-      ];
-    return line;
-  }, o);
+  starts(
+    f,
+    follow((p) => {
+      const ru = f.runways.find((r, k) => r.to > p.x && !p.had[k]) ?? f.runways[f.runways.length - 1],
+        i = f.rings.findIndex((r) => r.x > p.x + 2 && (ru.stop === undefined || r.x < ru.from));
+      let line;
+      if (i >= 0) {
+        const r = f.rings[i];
+        line = [
+          [p.x, p.h],
+          [r.x, r.h - 8 + swing(r.sway, p.t)],
+          [r.x + 1, r.h - 8],
+        ];
+      } else {
+        const from = ru.from + swing(ru.sway, p.t);
+        line =
+          p.x < from
+            ? [
+                [p.x, p.h],
+                [from + 10, ru.h + 6],
+                [from + 40, ru.h - 60],
+                [ru.to + 900, ru.h - 60],
+              ]
+            : [
+                [p.x, ru.h - 60],
+                [ru.to + 900, ru.h - 60],
+              ];
+      }
+      /* a hill in the way */
+      const last = line[line.length - 1][1];
+      let need = -1e9;
+      if (i >= 0 || p.x < ru.from - 40)
+        for (let x = p.x; x < p.x + 190; x += 12)
+          if (i >= 0 || x < ru.from - 10) need = Math.max(need, groundAt(f.land, x) + 14);
+      if (need > p.h - 8 && need > last)
+        line = [
+          [p.x, need],
+          [p.x + 1e4, need],
+        ];
+      return line;
+    }, o),
+    { wait: false },
+  );
 export const HABITS = {
   nothing: () => () => false,
   hold: () => () => true,

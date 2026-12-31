@@ -14,10 +14,10 @@ import {
 } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { chapters, levels } from "./levels";
-import { begin, short, starsFor, STEP, step, type Event, type Flight, type Plane } from "./rules";
+import { begin, canStart, short, starsFor, STEP, step, tank, type Event, type Flight, type Plane } from "./rules";
 import { aim, drawMap, drawScene, eye, newLook, X, Y, type Look } from "./scene";
 import { air, listen, play, wake } from "./sound";
-import { RULES, TITLE, whyLost } from "./words";
+import { RULES, title, whyLost } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "ready" | "run" | "over" | "pause" | "ad";
@@ -37,6 +37,8 @@ let save: Save = { done: {}, seen: false },
   told = 0,
   /** Lost in a row on this flight. */
   losses = 0,
+  /** The plane as it stood at the last stop, and its way until there: one may go on from here. */
+  kept: { p: Plane; trail: number[] } | null = null,
   finger = -1,
   key = false,
   after: (() => void) | null = null,
@@ -84,7 +86,7 @@ const hud = () => {
   $("v").textContent = `${v}`;
   $("speed").dataset.is = v < 72 ? "slow" : v < 112 ? "good" : v < 138 ? "fast" : "wild";
   $("needle").style.left = `${Math.min(100, Math.max(0, ((p.v - 40) / 160) * 100)).toFixed(1)}%`;
-  $("fuel").style.transform = `scaleX(${(flight.petrol ? p.petrol / flight.petrol : 0).toFixed(3)})`;
+  $("fuel").style.transform = `scaleX(${(tank(flight) ? p.petrol / tank(flight) : 0).toFixed(3)})`;
 };
 
 /* ---------- a flight ---------- */
@@ -102,16 +104,36 @@ const start = (id: string, tip = false) => {
   const l = levels.find((q) => q.id === id) ?? levels[0];
   if (l !== flight) losses = 0;
   flight = l;
+  kept = null;
   reset();
   look.tip = tip;
   mode = "ready";
   only("hud", "say", "begin");
   $("name").textContent = `${list.label(l.id)} ${l.name}`;
-  $("tank").classList.toggle("none", !l.petrol);
+  $("tank").classList.toggle("none", !tank(l));
   say(tip ? l.key : l.say, 1e9);
   between.played(`${list.label(l.id)} ${l.name}`, l.id);
   size();
   hud();
+};
+/** Stands at a stop with the post in: nothing hurries. */
+const standing = () => p.on >= 0 && !p.over && p.had[p.on] && p.v <= 0;
+/** Once more from the last stop, as everything was there. */
+const again = () => {
+  const { id, name } = flight,
+    k = kept!,
+    { tip } = look;
+  reset();
+  p = structuredClone(k.p);
+  look.trail = [...k.trail];
+  look.tip = tip;
+  only("hud", "say");
+  between.played(`${list.label(id)} ${name}`, id);
+  size();
+  hud();
+  mode = "run";
+  air.fly = true;
+  say("Hold when you want to start.", 4);
 };
 const go = () => {
   if (mode !== "ready") return;
@@ -145,6 +167,18 @@ const shown = (e: Event) => {
   } else if (e === "wheels") {
     puff(6, "#efe6d0");
     play("wheels");
+  } else if (e === "stop") {
+    look.load = look.t;
+    play("post");
+    say(
+      flight.runways[p.on].pump
+        ? "The tank is full. Hold when you want to start."
+        : "The post is in. Hold when you want to start.",
+      4,
+    );
+  } else if (e === "up") {
+    puff(5, "#efe6d0");
+    play("hop");
   } else if (e === "stall") play("stall");
   else if (e === "empty") {
     play("empty");
@@ -152,7 +186,7 @@ const shown = (e: Event) => {
     if (mode === "run") say("The petrol is gone.", 1.8);
   } else if (e !== "landed") {
     look.crash = 1;
-    look.shake = still ? 0 : e === "gone" ? 0 : 9;
+    look.shake = still || e === "gone" || e === "forgot" ? 0 : 9;
     if (e === "past") {
       play("hay");
       bits.burst(x + 14, y, 40, ["#eec14e", "#d9a62e", "#fff0a8"], 260, 420, 5, 1.1, 2);
@@ -165,7 +199,8 @@ const shown = (e: Event) => {
     } else if (e === "geese") {
       play("honk");
       bits.burst(x, y, 30, ["#fff", "#e3e6f0"], 200, 120, 4, 1.4, 2);
-    } else if (e !== "gone") {
+    } else if (e === "forgot") play("miss");
+    else if (e !== "gone") {
       play("crash");
       puff(10, "#cfc6b4", 9);
       bits.burst(x, y, 18, ["#e2364a", "#fff6df", "#7a4a36"], 240, 420, 4, 0.9, 2);
@@ -180,15 +215,22 @@ const fly = (dt: number) => {
     for (const e of step(p, flight)) shown(e);
     const q = look.trail;
     if (!q.length || p.x - q[q.length - 3] > 7) q.push(p.x, p.h, p.v);
+    if (p.v <= 0 && p.on >= 0 && p.had[p.on] && kept?.p.on !== p.on && canStart(p, flight))
+      kept = { p: structuredClone(p), trail: [...q] };
   }
   air.v = p.v;
-  air.burn = p.hold && p.petrol > 0 && p.on < 0;
+  air.burn = p.hold && p.petrol > 0 && (p.on < 0 || p.ready);
   if (p.over) air.fly = false;
 };
 const runOn = (dt: number) => {
   fly(dt);
   hud();
   if (p.over) over();
+};
+/** The last flight, and the one that used to be. */
+const END: Record<string, string> = {
+  light: "The keeper has read the letter twice. It is from his mother. You may keep the plane.",
+  round: "They heard the engine long before they saw you, and put the kettle on. Nobody flies back today.",
 };
 /** The map with the way flown, for a card. */
 const paper = () => {
@@ -211,11 +253,12 @@ const over = () => {
     wait = 1.1;
     after = () => {
       card(
-        `<h2>${TITLE[p.over!]}</h2><canvas id="way" height="118" aria-label="The map with your way on it"></canvas>${LEGEND}<p>${whyLost(p, flight)}</p>${losses > 1 ? `<p class="tip"><b>Tip:</b> ${flight.key}</p>` : ""}<button class="go" id="ag">Again</button><div class="two">${losses > 1 ? `<button id="tp">Show the tip on the map</button>` : ""}<button id="lv">Flights</button></div>`,
+        `<h2>${title(p, flight)}</h2><canvas id="way" height="118" aria-label="The map with your way on it"></canvas>${LEGEND}<p>${whyLost(p, flight)}</p>${losses > 1 ? `<p class="tip"><b>Tip:</b> ${flight.key}</p>` : ""}${kept ? `<button class="go" id="fs">On from the last stop</button><div class="two"><button id="ag">From the start</button>` : `<button class="go" id="ag">Again</button><div class="two">`}${losses > 1 ? `<button id="tp">Show the tip on the map</button>` : ""}<button id="lv">Flights</button></div>`,
       );
       look.tip = losses > 1;
       paper();
       $("ag").onclick = () => start(flight.id);
+      if (kept) $("fs").onclick = again;
       if (losses > 1) $("tp").onclick = () => start(flight.id, true);
       $("lv").onclick = menu;
     };
@@ -227,7 +270,8 @@ const over = () => {
   const n = starsFor(p, flight),
     i = levels.indexOf(flight),
     to = levels[i + 1],
-    rings = p.got.filter(Boolean).length;
+    rings = p.got.filter(Boolean).length,
+    end = END[flight.id];
   for (let k = 0; k < 4; k++)
     bits.burst(eye.w * (0.2 + k * 0.2), eye.h * 0.35, 14, ["#ffe36b", "#7fd0ff", "#fff", "#ff7a2b"], 180, 260, 4, 1, 1);
   save.done[flight.id] = Math.max(save.done[flight.id] || 0, n);
@@ -236,7 +280,7 @@ const over = () => {
   const line = short(p, flight);
   after = () => {
     card(
-      `<div class="st big">${starRow(n)}</div><h2>${to ? "Down, and in one piece!" : "The post is there!"}</h2><canvas id="way" height="118" aria-label="The map with your way on it"></canvas>${LEGEND}<ul class="ticks"><li class="on">Landed</li><li class="${rings === p.got.length ? "on" : ""}">Rings: ${rings} of ${p.got.length}</li><li class="${line ? "on" : ""}">${line ? "Stopped before the white line" : "Rolled over the white line"}</li></ul>${to ? `<button class="go" id="nx">Next</button>` : `<p>The keeper has read the letter twice. It is from his mother. You may keep the plane.</p><button class="go" id="lv">Flights</button>`}<div class="two"><button id="ag">Again</button>${to ? `<button id="lv">Flights</button>` : ""}</div>`,
+      `<div class="st big">${starRow(n)}</div><h2>${end ? "The post is there!" : "Down, and in one piece!"}</h2><canvas id="way" height="118" aria-label="The map with your way on it"></canvas>${LEGEND}<ul class="ticks"><li class="on">Landed</li><li class="${rings === p.got.length ? "on" : ""}">Rings: ${rings} of ${p.got.length}</li><li class="${line ? "on" : ""}">${line ? "Stopped before the white line" : "Rolled over the white line"}</li></ul>${end ? `<p>${end}</p>` : ""}${to ? `<button class="go" id="nx">Next</button>` : `<button class="go" id="lv">Flights</button>`}<div class="two"><button id="ag">Again</button>${to ? `<button id="lv">Flights</button>` : ""}</div>`,
     );
     paper();
     if (to) $("nx").onclick = () => start(to.id);
@@ -299,6 +343,11 @@ const pause = (tip = false) => {
 const resume = () => {
   wake();
   show("card", false);
+  if (standing() && was === "run") {
+    mode = "run";
+    air.fly = true;
+    return say("Hold when you want to start.", 4);
+  }
   show("begin", true);
   mode = "ready";
   if (was === "ready") return;

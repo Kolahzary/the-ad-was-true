@@ -1762,6 +1762,64 @@ const shortRunway = async (page, check, look) => {
   await page.click("#nx");
   check(await page.evaluate(() => runway.flight.id === "late" && runway.mode === "ready"), "the next flight waits");
 };
+/** The short runway: somebody who had finished it finds more flights. One stops on the way, may stand there as long as one likes, crashes after
+ * the start, reads why, and goes on from the stop with a full tank. */
+const postOnTheWay = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-short-runway/index.html`);
+  await page.waitForFunction(() => window.runway);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(runway.levels.slice(0, 20).map((l) => [l.id, 3]));
+    localStorage.runway = JSON.stringify({ done, seen: true });
+  });
+  await page.reload();
+  await page.waitForSelector("#go:visible");
+  const menu = await page.locator("#menu").textContent();
+  check(/6-1/.test(await page.locator("#go").textContent()) && menu.includes("60 of 96"), "more flights after the last one", menu.slice(0, 200)); // prettier-ignore
+  await page.click("#go");
+  check(await page.evaluate(() => runway.flight.id === "sack" && runway.mode === "ready"), "the first new flight");
+  const { width, height } = page.viewportSize(),
+    down = () => page.mouse.down(),
+    up = () => page.mouse.up();
+  await page.evaluate(() => {
+    runway.clock.own = true;
+    window.on = (sec, until) => {
+      for (let i = 0; i < Math.round(sec / 0.025) && runway.mode === "run" && !until?.(runway.plane); i++)
+        runway.tick(0.025);
+      return { ...runway.plane, mode: runway.mode };
+    };
+    /* low over the grass and onto the strip */
+    Object.assign(runway.plane, { x: 940, h: 12, v: 100, a: -0.08 });
+  });
+  await page.mouse.move(width * 0.6, height * 0.55);
+  await down();
+  await up();
+  let p = await page.evaluate(() => on(9));
+  check(p.had[0] && !p.over && p.v === 0 && p.petrol === 8, "it stands at the stop with a full tank", p);
+  await page.waitForFunction(() => document.getElementById("say").textContent.includes("The post is in"));
+  await look("the post is in");
+  const stood = p.x;
+  await page.click("#home");
+  await page.waitForSelector("#card:visible");
+  await page.click("#on");
+  check(await page.evaluate(() => runway.mode === "run" && on(1).v === 0), "after a pause it still stands");
+  /* a new touch starts it, but whoever lets go for good comes down again */
+  await down();
+  p = await page.evaluate(() => on(5, (q) => q.on < 0 && q.x > 1345));
+  await up();
+  check(p.on < 0 && p.h > 3, "a new touch, and it flies", p);
+  p = await page.evaluate(() => on(12));
+  check(p.over && p.over !== "landed" && p.x > stood + 60, "it comes down again", p.over, p.x);
+  await page.evaluate(() => (runway.clock.own = false));
+  await page.waitForSelector("#fs:visible");
+  const says = await page.locator("#card").textContent();
+  check(says.includes("Down again right after the start"), "it says why", says);
+  await look("down again too soon");
+  await page.evaluate(() => (runway.clock.own = true));
+  await page.click("#fs");
+  p = await page.evaluate(() => on(2));
+  check(p.x === stood && p.petrol === 8 && p.had[0] && !p.over && p.v === 0, "on from the stop", p);
+  await page.evaluate(() => runway.menu());
+};
 /** Bucket brigade: a finger that slides to the barrel and stays there loses, and the card says why. */
 const tooLong = async (page, check, look) => {
   await page.goto(`${origin}${SITE}bucket-brigade/index.html`);
@@ -3560,7 +3618,10 @@ for (const size of SIZES) {
   for (const g of games)
     if (DAILY[g]) jobs.push({ run: (b) => visit(b, `over midnight ${g}`, size, false, overMidnight(g)) });
   if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });
-  if (games.includes("the-short-runway")) jobs.push({ run: (b) => visit(b, "short runway", size, false, shortRunway) });
+  if (games.includes("the-short-runway")) {
+    jobs.push({ run: (b) => visit(b, "short runway", size, false, shortRunway) });
+    jobs.push({ run: (b) => visit(b, "post on the way", size, false, postOnTheWay) });
+  }
   if (games.includes("judge-under-the-tree")) {
     jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
     jobs.push({ run: (b) => visit(b, "hand to hand", size, false, handToHand) });

@@ -92,6 +92,10 @@ const SOUND = {
   honk: () => {
     for (let i = 0; i < 4; i++) tone(330 + (i % 2) * 70, 0.12, "sawtooth", 0.09, 290, i * 0.15);
   },
+  post: () => {
+    tone(150, 0.12, "sine", 0.26, 90);
+    run([72, 76, 79], 0.07, 0.2, 0.14);
+  },
   won: () => run([65, 69, 72, 77, 81, 84], 0.1, 0.3, 0.17),
 };
 export type Sound = keyof typeof SOUND;

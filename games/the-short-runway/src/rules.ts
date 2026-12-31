@@ -19,6 +19,8 @@ export const STEP = 1 / 120,
   SOFT = 26,
   HARD = 62,
   BRAKE = 52,
+  /** On the wheels: so fast through the air, and it flies. */
+  LIFT = 76,
   /** From the wheels to the top of the wing. */
   TALL = 17,
   /** Half of the plane, for what it can bump into. */
@@ -66,6 +68,12 @@ export interface Runway {
   line: number;
   /** A boat goes there and back. */
   sway?: [far: number, sec: number, from?: number];
+  /** A stop on the way: whoever stands still here gets the sack of post and so many seconds of petrol, and starts again. */
+  stop?: number;
+  /** Only petrol here, no post: one may fly past. */
+  pump?: boolean;
+  /** For the test: the tip starts when this many seconds of a round of so many have gone by. */
+  leave?: [at: number, round: number];
 }
 export type Sky = "morning" | "noon" | "grey" | "evening" | "snow";
 export interface Flight {
@@ -77,6 +85,8 @@ export interface Flight {
   tip: Pt[];
   /** Which runway the tip means, 0 if left out. */
   pick?: number;
+  /** Which stops the tip uses, all of them if left out. */
+  stops?: number[];
   /** The sky. */
   sky?: Sky;
   /** Where the plane is at the beginning. */
@@ -92,7 +102,7 @@ export interface Flight {
   rocks?: Rock[];
   airs?: Air[];
 }
-export type End = "landed" | "hit" | "water" | "nose" | "past" | "bump" | "storm" | "geese" | "gone";
+export type End = "landed" | "hit" | "water" | "nose" | "past" | "bump" | "storm" | "geese" | "gone" | "forgot";
 export interface Plane {
   t: number;
   x: number;
@@ -113,6 +123,10 @@ export interface Plane {
   over: End | null;
   /** Which runway, once it is on one. */
   on: number;
+  /** At which stops it has stood still. */
+  had: boolean[];
+  /** Stands or rolls at a stop with the post in, and whether the finger was up since: only a new touch starts the engine. */
+  ready: boolean;
 }
 export const swing = (s: [number, number, number?] | undefined, t: number) =>
   s ? s[0] * Math.sin((t / s[1] + (s[2] ?? 0)) * Math.PI * 2) : 0;
@@ -129,6 +143,18 @@ export const groundAt = (land: Pt[], x: number) => {
 };
 /** Before a runway in a field the grass is mown: touching down there is early, but fine. */
 export const lawn = (f: Flight, r: Runway) => (!r.sway && Math.abs(groundAt(f.land, r.from - 36) - r.h) < 3 ? 36 : 0);
+/** Nothing to roll on behind a stop on a cliff or a ship: there one can go over the edge. */
+export const edge = (f: Flight, r: Runway) => !!r.sway || groundAt(f.land, r.to + 25) < r.h - 25;
+/** The runway where the flight ends, as the tip means it. */
+export const goal = (f: Flight) =>
+  f.runways[f.pick ?? 0].stop === undefined
+    ? f.runways[f.pick ?? 0]
+    : f.runways[f.runways.findIndex((r) => r.stop === undefined)];
+/** How much the tank holds. */
+export const tank = (f: Flight) => Math.max(f.petrol, ...f.runways.map((r) => r.stop ?? 0));
+/** Where the post still waits. */
+export const waiting = (p: Plane, f: Flight) =>
+  f.runways.filter((r, i) => r.stop !== undefined && !r.pump && !p.had[i]).length;
 export const begin = (f: Flight): Plane => ({
   t: 0,
   x: 0,
@@ -145,8 +171,10 @@ export const begin = (f: Flight): Plane => ({
   touch: null,
   over: null,
   on: -1,
+  had: f.runways.map(() => false),
+  ready: false,
 });
-export type Event = "ring" | "miss" | "hop" | "wheels" | "stall" | "empty" | End;
+export type Event = "stop" | "up" | "ring" | "miss" | "hop" | "wheels" | "stall" | "empty" | End;
 export const step = (p: Plane, f: Flight): Event[] => {
   const out: Event[] = [];
   if (p.over) return out;
@@ -161,12 +189,45 @@ export const step = (p: Plane, f: Flight): Event[] => {
       off = swing(r.sway, p.t),
       was = swing(r.sway, p.t - STEP);
     p.rolling += STEP;
+    if (p.had[p.on]) {
+      /* the post is in: the engine pushes, and without the finger the brakes hold */
+      if (!p.hold) p.ready = true;
+      const pull = p.ready && p.hold && p.petrol > 0,
+        wind = (f.airs ?? []).reduce(
+          (m, w) => m + (p.x > w.from && p.x < w.to && p.h < (w.top ?? 1e9) ? (w.along ?? 0) : 0),
+          0,
+        );
+      if (pull) {
+        p.petrol = Math.max(0, p.petrol - STEP);
+        if (!p.petrol) out.push("empty");
+      }
+      p.v = Math.max(0, p.v + (pull ? PUSH - DRAG * p.v * p.v : -BRAKE) * STEP);
+      p.x += p.v * STEP + (off - was);
+      p.a += ((pull ? 0.06 : 0) - p.a) * STEP * 8;
+      p.h = r.h;
+      const over = p.x > r.to + off - (edge(f, r) ? 0 : LONG);
+      if (over && !edge(f, r)) return end("past");
+      if (over || (pull && p.v - wind >= LIFT)) {
+        p.on = -1;
+        p.v = Math.max(25, p.v - wind);
+        p.touch = null;
+        out.push("up");
+      }
+      return out;
+    }
     p.v = Math.max(0, p.v - BRAKE * STEP);
     p.x += p.v * STEP + (off - was);
     p.a += (0 - p.a) * STEP * 8;
     p.h = r.h;
     if (p.x + LONG > r.to + off) return end("past");
-    if (p.v <= 0) return end("landed");
+    if (p.v <= 0) {
+      if (r.stop === undefined) return end(waiting(p, f) ? "forgot" : "landed");
+      p.had[p.on] = true;
+      p.ready = false;
+      p.petrol = Math.max(p.petrol, r.stop);
+      p.touch = null;
+      out.push("stop");
+    }
     return out;
   }
   /* the engine only pulls the plane up: with the nose level or down it hums, and a shallow way down is a slow one */
@@ -246,11 +307,20 @@ export const step = (p: Plane, f: Flight): Event[] => {
       return out;
     }
   }
+  /* past a strip where the post still waits: this flight can't be won any more */
+  if (f.runways.some((r, i) => r.stop !== undefined && !r.pump && !p.had[i] && p.x > r.to + swing(r.sway, p.t) + 170))
+    return end("forgot");
   const g = groundAt(f.land, p.x + LONG * 0.6);
   if (f.sea !== undefined && f.sea > g && p.h < f.sea) return end("water");
   if (p.h < g) return end(up < -20 ? "nose" : "hit");
   if (p.x > f.land[f.land.length - 1][0]) return end("gone");
   return out;
+};
+/** Whether it can get off the ground again from where it stands at a stop: what is left of the strip has to be long enough. */
+export const canStart = (p: Plane, f: Flight) => {
+  const q = { ...structuredClone(p), hold: true, ready: true };
+  while (q.on >= 0 && !q.over && q.petrol > 0) step(q, f);
+  return q.on < 0;
 };
 /** Whether it stopped before the white line. */
 export const short = (p: Plane, f: Flight) => {

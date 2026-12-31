@@ -1,6 +1,8 @@
 // The picture: a valley from the side, and the map of the whole flight under it. Nothing here decides anything.
 import { still, TAU, clamp } from "../../../shared/kit";
 import {
+  edge,
+  goal,
   groundAt,
   lawn,
   STALL,
@@ -40,6 +42,8 @@ export interface Look {
   shake: number;
   /** Show the way of the tip on the map. */
   tip: boolean;
+  /** When the last sack got in. */
+  load: number;
   /** Where the last flight touched down or ended. */
   end: Pt | null;
 }
@@ -52,6 +56,7 @@ export const newLook = (): Look => ({
   puffs: [],
   shake: 0,
   tip: false,
+  load: -9,
   end: null,
 });
 export const X = (x: number) => (x - eye.x) * eye.s + eye.left,
@@ -333,6 +338,56 @@ const rock = (g: G, f: Flight) => {
     g.restore();
   }
 };
+/** Somebody at a stop: waves until the sack is in the plane. */
+const waiter = (g: G, x: number, y: number, s: number, t: number, had: boolean, coat: string) => {
+  const w = had ? 0 : Math.sin(t * 7) * 4 * s;
+  stroke(g, [x - 3 * s, y, x - 2 * s, y - 9 * s, x + 2 * s, y - 9 * s, x + 3 * s, y], INK, 4 * s);
+  poly(g, [x - 5.5 * s, y - 7 * s, x - 3.5 * s, y - 20 * s, x + 3.5 * s, y - 20 * s, x + 5.5 * s, y - 7 * s]);
+  done(g, coat, 2);
+  const arm = [x + 3 * s, y - 18 * s, x + 9 * s, y - (had ? 14 : 25) * s, x + 11 * s + w, y - (had ? 11 : 33) * s];
+  stroke(g, arm, INK, 5.4 * s);
+  stroke(g, arm, coat, 2.8 * s);
+  oval(g, x, y - 24.5 * s, 4.8 * s);
+  done(g, "#e9b48a", 2);
+  g.beginPath();
+  g.arc(x, y - 25.5 * s, 5 * s, Math.PI, TAU);
+  done(g, "#4a4058", 1.8);
+};
+const sack = (g: G, x: number, y: number, s: number) => {
+  g.beginPath();
+  g.moveTo(x - 3 * s, y - 12 * s);
+  g.quadraticCurveTo(x - 10 * s, y, x - 5 * s, y);
+  g.lineTo(x + 5 * s, y);
+  g.quadraticCurveTo(x + 10 * s, y, x + 3 * s, y - 12 * s);
+  g.closePath();
+  done(g, "#e0b060", 2);
+  stroke(g, [x - 4 * s, y - 12 * s, x + 4 * s, y - 12 * s], "#8a5a2a", 2.6);
+};
+/** What stands behind the strip of a stop: the pump, and whoever has the post. */
+const halt = (g: G, f: Flight, r: Runway, i: number, p: Plane, look: Look) => {
+  const off = swing(r.sway, p.t),
+    s = eye.s,
+    y = Y(r.h) + 1,
+    x = X(r.from + off + (r.to - r.from) * 0.5),
+    had = p.had[i];
+  if (x < -90 || x > eye.w + 90) return;
+  box(g, x - 34 * s, y - 25 * s, 13 * s, 25 * s, [4 * s, 4 * s, 0, 0]);
+  done(g, "#e2364a", 2.2);
+  box(g, x - 31.5 * s, y - 21 * s, 8 * s, 7 * s, 1.5);
+  done(g, had ? "#ffc928" : "#fff6df", 1.6);
+  stroke(g, [x - 21 * s, y - 18 * s, x - 16 * s, y - 13 * s, x - 17 * s, y - 6 * s], INK, 2.4);
+  if (r.pump) return;
+  waiter(g, x, y, s, look.t, had, ["#3f7fe0", "#2fa45a", "#8a5ac0"][Math.round(r.from) % 3]);
+  /* the sack jumps into the plane */
+  const k = had ? (look.t - look.load) / 0.5 : 0;
+  if (k < 1)
+    sack(
+      g,
+      x + 19 * s + (X(p.x) - x - 19 * s) * k,
+      y + (Y(p.h + 10) - y) * k - Math.sin(k * Math.PI) * 30 * s,
+      s * (1 - k * 0.4),
+    );
+};
 const runway = (g: G, f: Flight, r: Runway, look: Look, t: number) => {
   const off = swing(r.sway, t),
     a = X(r.from + off),
@@ -345,10 +400,18 @@ const runway = (g: G, f: Flight, r: Runway, look: Look, t: number) => {
     poly(g, [a - 14 * s, y + 5, b + 34 * s, y + 5, b + 14 * s, y + 34 * s, a + 2 * s, y + 34 * s]);
     done(g, "#d8483c", 2.6);
     stroke(g, [a - 8 * s, y + 13 * s, b + 27 * s, y + 13 * s], "#fff1d8", 3);
-    box(g, b + 6 * s, y - 26 * s, 20 * s, 32 * s, 3);
-    done(g, "#fff6df", 2.2);
-    box(g, b + 10 * s, y - 20 * s, 12 * s, 8 * s, 2);
-    done(g, "#8fd4f7", 1.6);
+    if (r.stop !== undefined) {
+      /* one starts over the bow of this one: only windows in its side */
+      for (let x = a + 24 * s; x < b - 10 * s; x += 30 * s) {
+        oval(g, x, y + 23 * s, 4.4 * s);
+        done(g, "#8fd4f7", 1.8);
+      }
+    } else {
+      box(g, b + 6 * s, y - 26 * s, 20 * s, 32 * s, 3);
+      done(g, "#fff6df", 2.2);
+      box(g, b + 10 * s, y - 20 * s, 12 * s, 8 * s, 2);
+      done(g, "#8fd4f7", 1.6);
+    }
   }
   const early = lawn(f, r) * s;
   if (early) stroke(g, [a - early, y + 1.5, a, y + 1.5], "#e9dfa2", 5);
@@ -356,6 +419,24 @@ const runway = (g: G, f: Flight, r: Runway, look: Look, t: number) => {
   done(g, r.sway ? "#8a7a86" : "#6b6478", 2.2);
   for (let x = r.from + off + 14; x < r.line + off - 18; x += 30)
     stroke(g, [X(x), y + 3 * s, X(x + 13), y + 3 * s], "#fff6df", 2.4);
+  if (r.stop !== undefined) {
+    /* no line and no hay: only where it ends */
+    for (let i = 0; i < 4; i++) {
+      box(g, b - (24 - i * 6) * s, y - 1, 6 * s, 8 * s, 0);
+      done(g, i % 2 ? "#e2364a" : "#fff", 0);
+    }
+    stroke(g, [b, y + 3 * s, b, y - 9 * s], INK, 5);
+    stroke(g, [b, y + 3 * s, b, y - 9 * s], "#e2364a", 2.4);
+    if (!edge(f, r)) {
+      stroke(g, [b + 6 * s, y + 3 * s, b + 22 * s, y + 3 * s], "#7a5a3a", 6 * s);
+    }
+    if (r.sway) return;
+    const w = Math.sin(look.t * 3) * 3;
+    stroke(g, [a - 6, y, a - 6, y - 30 * s], INK, 2.6);
+    poly(g, [a - 6, y - 31 * s, a + 14 * s, y - 28 * s + w, a + 14 * s, y - 23 * s + w, a - 6, y - 21 * s]);
+    done(g, "#ffc928", 1.8);
+    return;
+  }
   /* the white line, and what waits behind it */
   const l = X(r.line + off);
   box(g, l - 2.5, y - 2, 6, 10 * s, 1);
@@ -712,14 +793,24 @@ export const drawMap = (
     const hi = Math.max(m.y, my(b.high + off));
     g.fillRect(mx(b.from), hi, Math.max(3, (b.to - b.from) * k), Math.max(2.5, my(b.low + off) - hi));
   }
-  for (const r of f.runways) {
+  f.runways.forEach((r, i) => {
     const off = swing(r.sway, p.t);
     stroke(g, [mx(r.from + off), my(r.h) - 0.5, mx(r.to + off), my(r.h) - 0.5], INK, 5);
-    stroke(g, [mx(r.from + off), my(r.h) - 0.5, mx(r.line + off), my(r.h) - 0.5], "#fff", 2);
-  }
+    stroke(
+      g,
+      [mx(r.from + off), my(r.h) - 0.5, mx(r.line + off), my(r.h) - 0.5],
+      r.stop === undefined ? "#fff" : p.had[i] ? "#7be08a" : "#ffc928",
+      2,
+    );
+    if (r.stop !== undefined && !p.had[i] && !r.pump) {
+      const x = mx((r.from + r.to) / 2 + off);
+      oval(g, x, my(r.h) - 6, 3.2);
+      done(g, "#ffc928", 1.6);
+    }
+  });
   if (look.tip) {
     g.setLineDash([4, 4]);
-    const r = f.runways[f.pick ?? 0];
+    const r = goal(f);
     stroke(g, [...f.tip.flatMap(([x, h]) => [mx(x), my(h + 6)]), mx(r.from + 12), my(r.h + 4)], "#7a3fd0", 2.4);
     g.setLineDash([]);
   }
@@ -768,6 +859,7 @@ export const drawScene = (g: G, f: Flight, p: Plane, look: Look, dt: number, map
   land(g, f, look);
   barnBack(g, f);
   rock(g, f);
+  f.runways.forEach((r, i) => r.stop !== undefined && halt(g, f, r, i, p, look));
   for (const r of f.runways) runway(g, f, r, look, p.t);
   for (const b of f.blocks ?? []) if (b.kind !== "barn") block(g, f, b, look, p.t);
   f.rings.forEach((r, i) => ring(g, r, i, p, look, false));
@@ -785,7 +877,7 @@ export const drawScene = (g: G, f: Flight, p: Plane, look: Look, dt: number, map
     g.globalAlpha = 1;
   }
   look.puffs = look.puffs.filter((u) => u.t < 0.65);
-  const dead = !!p.over && p.over !== "landed" && p.over !== "gone",
+  const dead = !!p.over && p.over !== "landed" && p.over !== "gone" && p.over !== "forgot",
     wob = p.stalled ? Math.sin(look.t * 30) * 0.12 : 0;
   plane(g, X(p.x), Y(p.h), p.a + wob - look.spin, eye.s, look.t, p.hold && p.petrol > 0 && !dead, dead);
   f.rings.forEach((r, i) => ring(g, r, i, p, look, true));

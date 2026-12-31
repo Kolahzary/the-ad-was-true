@@ -1,9 +1,25 @@
 // Checks how the plane flies, lands every flight the way its tip shows, with a steady hand and with a slow one, and crashes with every habit.
 // `node test.mjs table` prints every flight.
-import { down, fly, follow, HABITS, next } from "./player.mjs";
+import { down, fly, follow, HABITS, legs, next, starts, tipped } from "./player.mjs";
 import { chapters, levels } from "./src/levels.ts";
-import { begin, groundAt, HARD, lawn, short, STALL, starsFor, STEP, step, swing } from "./src/rules.ts";
-import { beyond, RULES, TITLE, whyLost } from "./src/words.ts";
+import {
+  begin,
+  canStart,
+  edge,
+  goal,
+  groundAt,
+  HARD,
+  lawn,
+  LIFT,
+  short,
+  STALL,
+  starsFor,
+  STEP,
+  step,
+  swing,
+  tank,
+} from "./src/rules.ts";
+import { beyond, RULES, title, TITLE, whyLost } from "./src/words.ts";
 
 let bad = 0;
 const ok = (yes, ...what) => {
@@ -127,17 +143,81 @@ const free = {
   );
 }
 
+/* ---------- a stop on the way ---------- */
+{
+  const f = {
+      ...free,
+      start: { h: 8, v: 95 },
+      petrol: 1,
+      land: [
+        [0, 0],
+        [9000, 0],
+      ],
+      runways: [
+        { from: 30, to: 430, line: 430, h: 0, stop: 5 },
+        { from: 2000, to: 8000, line: 7900, h: 0 },
+      ],
+    },
+    land = (p) => p.a < -0.06,
+    stood = (g, sec = 8) => go(g, (p) => (p.on < 0 ? land(p) : false), sec).p;
+  const p = stood(f);
+  ok(p.had[0] && !p.over && p.v === 0 && p.petrol === 5 && tank(f) === 5, "it stands, with a full tank", p);
+  ok(stood(f, 60).x === p.x && !stood(f, 60).over, "and may stand as long as it likes");
+  /* the finger that held it over the grass doesn't start it again */
+  ok(go(f, (p) => p.on >= 0 || land(p), 12).p.v === 0, "only a new touch starts the engine");
+  const off = go(f, (p) => (p.on < 0 ? (p.had[0] ? p.a < 0.1 : land(p)) : p.had[0] && p.ready), 9);
+  ok(off.ev.includes("up") && off.p.h > 5 && off.p.petrol < 4, "a new touch does, and it flies", off.p);
+  const late = structuredClone(f);
+  late.runways[0].to = late.runways[0].line = p.x + 40;
+  const roll = go(late, (p) => (p.on < 0 ? land(p) : p.ready), 12).p;
+  ok(roll.over === "past" && /run-up/.test(whyLost(roll, late)) && title(roll, late) === "Over the end", "too late a stop leaves no room", roll.over); // prettier-ignore
+  ok(canStart(p, f) && !canStart(stood(late), late), "from the first one it can start again, from the second it can't");
+  /* over an edge it goes without the speed */
+  const cliff = { ...late, land: [[0, 0], [late.runways[0].to + 3, 0], [late.runways[0].to + 5, -400], [9000, -400]] }; // prettier-ignore
+  ok(edge(cliff, cliff.runways[0]) && !edge(late, late.runways[0]), "an edge is an edge");
+  const fall = go(cliff, (p) => (p.on < 0 ? !p.had[0] && land(p) : p.ready), 9.5);
+  ok(fall.ev.includes("up") && fall.p.h < -5, "over the edge it falls", fall.p.h);
+  ok(canStart(stood(cliff), cliff), "and there is always room to fall");
+  /* a wind from the front carries it at once */
+  const wind = { ...f, airs: [{ from: -500, to: 9000, along: -45, top: 120 }] },
+    run = (g) => {
+      let a = 0;
+      fly(g, (q) => (q.on < 0 ? land(q) : q.ready), (q, ev) => { if (ev.includes("stop")) a = q.x; if (ev.includes("up") && !(a < 0)) a -= q.x + 1e4; }); // prettier-ignore
+      return -a - 1e4;
+    };
+  ok(run(wind) < run(f) / 3 && run(f) > 40 && LIFT > STALL, "against the wind it needs less strip", run(wind), run(f));
+  const past = { ...f, start: { h: 60, v: 100 }, runways: [{ ...f.runways[0], from: 10, to: 60, line: 60 }, { from: 300, to: 8000, line: 7900, h: 0 }] }; // prettier-ignore
+  const none = go(past, land, 30).p;
+  ok(none.over === "forgot" && /sack/.test(whyLost(none, past)), "without the post it doesn't count", none.over);
+  /* whoever flies past the sack is told at once, and not at the end of a flight that can't be won any more */
+  const high = { ...past, start: { h: 400, v: 100 } },
+    over = go(high, () => false, 30).p;
+  ok(over.over === "forgot" && over.h > 20 && over.x < 260 && /past the strip/.test(whyLost(over, high)), "past it in the air", over.over, over.x); // prettier-ignore
+  const pump = { ...past, runways: [{ ...past.runways[0], pump: true }, past.runways[1]] };
+  ok(go(pump, land, 30).p.over === "landed", "a pump may be left out");
+}
+
 /* ---------- over the whole runway: the card says that it was behind them ---------- */
 for (const f of levels) {
   const said = new Set();
   let over = 0;
   for (const high of [25, 40, 60, 90])
     for (let seed = 1; seed <= 12; seed++) {
-      const line = [...f.tip, ...down(f.runways[f.pick ?? 0], 0, 0).slice(1)],
-        ru = f.runways[f.pick ?? 0],
+      const ru = goal(f),
+        way = legs(f),
+        stops = f.runways.filter((r) => r.stop !== undefined && !r.pump).length,
+        begun = stops ? Math.max(...f.runways.filter((r) => r !== ru).map((r) => r.from + (r.sway?.[0] ?? 0))) : -1,
+        line = [...f.tip.filter(([x]) => x > begun), ...down(ru, 0, 0).slice(1)],
         /* the way of the tip, but the last part too high, and down only behind the end */
         late = line.map(([x, h]) => (x > ru.from - 260 ? [x, Math.max(h, ru.h) + high] : [x, h])),
-        p = fly(f, follow(() => [...late.filter(([x]) => x <= ru.to), [ru.to + 1, ru.h + high], [ru.to + 200, ru.h - 90]], { seed })); // prettier-ignore
+        over1 = [...late.filter(([x]) => x <= ru.to), [ru.to + 1, ru.h + high], [ru.to + 200, ru.h - 90]],
+        p = fly(
+          f,
+          starts(
+            f,
+            follow((p) => (p.had.filter(Boolean).length < stops ? way(p) : over1), { seed }),
+          ),
+        );
       if (p.over === "landed" || p.touch || !beyond(p, f)) continue;
       over++;
       said.add(whyLost(p, f));
@@ -152,7 +232,7 @@ for (const f of levels) {
 }
 
 /* ---------- the flights ---------- */
-const lineOf = (f) => [...f.tip, ...down(f.runways[f.pick ?? 0], 0, 0).slice(1)],
+const lineOf = (f) => [...f.tip, ...down(goal(f), 0, 0).slice(1)],
   count = (f, hand, n) => {
     const c = [0, 0, 0, 0],
       ends = {};
@@ -160,7 +240,8 @@ const lineOf = (f) => [...f.tip, ...down(f.runways[f.pick ?? 0], 0, 0).slice(1)]
       const p = fly(f, hand(s));
       c[p.over === "landed" ? starsFor(p, f) : 0]++;
       ends[p.over] = (ends[p.over] ?? 0) + 1;
-      if (p.over !== "landed") {
+      /* over is null when somebody still stands at a stop after a minute and a half */
+      if (p.over && p.over !== "landed") {
         ok(
           TITLE[p.over] && whyLost(p, f).length > 20 && !/undefined|NaN/.test(whyLost(p, f)),
           f.id,
@@ -172,16 +253,15 @@ const lineOf = (f) => [...f.tip, ...down(f.runways[f.pick ?? 0], 0, 0).slice(1)]
     }
     return { all: n, land: (n - c[0]) / n, three: c[3] / n, c, ends };
   };
-ok(
-  new Set(levels.map((l) => l.id)).size === levels.length && levels.length === 20,
-  "twenty flights with their own ids",
-);
+ok(new Set(levels.map((l) => l.id)).size === levels.length && levels.length === 32, "32 flights with their own ids");
 ok(
   chapters.every((c) => c.levels.length === 4),
   "four in a chapter",
 );
 /** Flying straight from ring to ring and to the runway is enough only here. */
-const EASY = ["field", "hill", "bridge", "late", "balloon", "brake", "eagle", "light", "ferry"];
+const EASY = ["field", "hill", "bridge", "late", "balloon", "brake", "eagle", "light", "ferry"],
+  /** Here it lands, but not with all the stars. */
+  HALF = ["wall", "edge", "against", "both", "thrift"];
 let lazy = 0,
   tries = 0;
 for (const f of levels) {
@@ -193,19 +273,25 @@ for (const f of levels) {
     "the tip begins at the plane and goes on",
   );
   for (const r of f.runways) {
-    ok(r.from < r.line && r.line < r.to && r.to < last - 300, f.id, "a runway with a line on it");
+    ok(
+      r.from < r.line && (r.stop === undefined ? r.line < r.to : r.line === r.to) && r.to < last - 300,
+      f.id,
+      "a runway with a line on it",
+    );
     ok(r.sway || Math.abs(groundAt(f.land, (r.from + r.to) / 2) - r.h) < 1, f.id, "the runway lies on the ground");
   }
   for (const r of f.rings)
     ok(r.sway || r.h - (r.r ?? 26) > groundAt(f.land, r.x) - 8, f.id, "a ring in the ground", r.x);
-  const line = lineOf(f),
-    tip = count(f, (s) => follow(() => line, { seed: s }), 40),
-    slow = count(f, (s) => follow(() => line, { seed: s, late: 0.3, off: 10, rest: 0.18 }), 40),
+  for (const [x, h] of f.tip) ok(h >= groundAt(f.land, x) || h >= (f.sea ?? 1e9), f.id, "the tip goes underground", x);
+  const tip = count(f, (s) => tipped(f, { seed: s }), 40),
+    slow = count(f, (s) => tipped(f, { seed: s, late: 0.3, off: 10, rest: 0.18 }), 40),
     straight = count(f, (s) => next(f, { seed: s }), 30),
     random = count(f, HABITS.random, 60);
   ok(tip.land >= 0.85 && tip.three >= 0.6, f.id, "the tip works", tip.c, tip.ends);
   ok(slow.land >= 0.4, f.id, "a slow and shaky hand can do it", slow.c, slow.ends);
-  if (!EASY.includes(f.id)) ok(straight.land <= 0.15, f.id, "flying straight at things is not enough", straight.c);
+  if (HALF.includes(f.id)) ok(straight.three <= 0.2, f.id, "flying straight at things gets all the stars", straight.c);
+  else if (f.id !== "sack" && !EASY.includes(f.id))
+    ok(straight.land <= 0.15, f.id, "flying straight at things is not enough", straight.c);
   ok(random.land <= 0.06, f.id, "at random", random.c);
   for (const [name, hand] of Object.entries(HABITS)) {
     if (name === "random") continue;
@@ -254,6 +340,13 @@ ok(lazy <= tries * 0.02, "even tapping wins", lazy, "of", tries);
     ).land < 0.2,
     "wind: low all the way",
   );
+  /* where one may wait, one has to: starting at once is wrong */
+  for (const id of ["lock", "weather", "ride", "round"]) {
+    const f = on(id),
+      rush = count(f, (s) => starts(f, follow(legs(f), { seed: s }), { wait: false }), 20);
+    ok(rush.land <= 0.1, id, "starting at once wins", rush.c);
+  }
+  ok(tip(on("thrift"), { ...on("thrift"), airs: [] }).land < 0.2, "thrift: without the warm air");
   ok(tip(on("brake"), { ...on("brake"), airs: [] }).three < 0.2, "brake: without the wind");
   const s = begin(on("field"));
   s.on = 0;
