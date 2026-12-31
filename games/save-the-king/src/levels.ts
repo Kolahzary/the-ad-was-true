@@ -781,7 +781,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         dangers: { fire: { from: 0.3, rate: 0.055 }, roof: { from: 0.4, rate: 0.05 } },
         things: [bomb(3, 1), bomb(6, 0), his(1, 0, 0), his(5, 0, 2), later(3, 1)],
         stars: [14, 19],
-        tip: "One bomb is for the wall. The other one is not.",
+        tip: "The bomb in the middle is for the wall. The one on the right is not.",
       },
     ],
   },

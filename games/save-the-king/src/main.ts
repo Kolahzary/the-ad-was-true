@@ -1677,7 +1677,7 @@ const NEW: Record<string, [Icon, string]> = {
       ]);
       paint(C.gold, 2);
     },
-    "He won't leave without his crown, and it lies among the pieces. Match what is under it, until it falls out at the bottom.",
+    "He won't leave without his crown, and it lies among the pieces. Match what is under it, until it falls out at the bottom. You can also swap it sideways, if that makes a match.",
   ],
   count: [
     () => {
