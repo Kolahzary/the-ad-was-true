@@ -31,6 +31,14 @@ const stored = Object.fromEntries(
 );
 /* drawn with Three.js: without a graphics card that is slow, so these get very few frames */
 const slow = (g) => readFileSync(join(DIST, g, "index.html"), "utf8").includes("lib/three.min.js");
+/* PART=1/2 and PART=2/2 on two machines are together the same as without it: every other visit, of the heavy ones and of the light ones */
+const [part, parts] =
+  /^([1-9])\/([1-9])$/
+    .exec(process.env.PART ?? "1/1")
+    ?.slice(1)
+    .map(Number) ?? [];
+if (!(part <= parts)) throw new Error(`PART is something like 1/2, not ${process.env.PART}`);
+const mine = (list) => list.filter((_, i) => i % parts === part - 1);
 const pictures = process.env.PICTURES;
 if (pictures) mkdirSync(pictures, { recursive: true });
 
@@ -4285,9 +4293,9 @@ const work = async (list) => {
   await browser.close();
 };
 /* a browser draws everything in one process, so everyone who works here gets their own */
-const heavy = jobs.filter((j) => j.few),
-  light = jobs.filter((j) => !j.few),
-  many = jobs.length;
+const heavy = mine(jobs.filter((j) => j.few)),
+  light = mine(jobs.filter((j) => !j.few)),
+  many = heavy.length + light.length;
 const some = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
 await Promise.all([...Array(some).fill(heavy), ...Array(some + 1).fill(light)].map(work));
 server.close();
@@ -4296,4 +4304,6 @@ if (bad.length) {
   console.log(bad.map((b) => `BAD ${b}`).join("\n"));
   process.exit(1);
 }
-console.log(`browser: ${many} visits without an error, ${Math.round((performance.now() - began) / 1000)} s`);
+console.log(
+  `browser: ${many}${parts > 1 ? ` of ${jobs.length}` : ""} visits without an error, ${Math.round((performance.now() - began) / 1000)} s`,
+);
