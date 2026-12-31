@@ -1,4 +1,4 @@
-# Tests every game, checks the types and opens everything in a browser before a change reaches main. Four machines share the work:
+# Tests every game, checks the types and opens everything in a browser before a change reaches main. Five machines share the work:
 # together they do all that `pnpm test`, `pnpm types` and `pnpm browser` do. pages.yml uses this too, for a commit nobody has tested.
 name: Tests
 on:
@@ -27,13 +27,18 @@ jobs:
             run: |
               SHARES=$(nproc) pnpm --filter pull-the-pin run test
               node tries/test.mjs
+          # the four that take longest after them. A game named here has to be left out below
+          - name: four long games
+            run: pnpm -r --filter dig-to-the-fish --filter army-and-gates --filter king-on-the-wall --filter save-the-king run test
           # everything else, so a new game is in here by itself
           - name: all other games
             run: |
               pnpm format:check
               node shared/test.mjs
               node telegram/test.mjs
-              pnpm -r --filter './games/*' --filter '!save-the-dog' --filter '!pull-the-pin' run test
+              node telegram/notes.test.mjs
+              node telegram/news.test.mjs
+              pnpm -r --filter './games/*' --filter '!save-the-dog' --filter '!pull-the-pin' --filter '!dig-to-the-fish' --filter '!army-and-gates' --filter '!king-on-the-wall' --filter '!save-the-king' run test
           # uses the Chrome that is on GitHub's machines
           - name: browser
             run: |
