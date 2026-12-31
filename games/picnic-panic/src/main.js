@@ -264,6 +264,7 @@ const sit = (id) => {
   const r = waits(id);
   fresh(r);
   close();
+  if (G.hold) perkModal(G.treats);
   keep("picnicTables", JSON.stringify({ ...tablesKept(), at: id }));
   between.played(first() ? "" : T.name);
   say(r ? `Wave ${r.wave} is next` : (T.say ?? ""), r ? 3 : 7);
@@ -474,7 +475,8 @@ const start = () => {
   const r = at && waits(at);
   fresh(r);
   fit();
-  if (r) pause("Welcome back", `${first() ? "" : `${T.name}. `}Wave ${r.wave} is next.`);
+  if (G.hold) perkModal(G.treats);
+  else if (r) pause("Welcome back", `${first() ? "" : `${T.name}. `}Wave ${r.wave} is next.`);
   else if (slicesOn(TABLES[0])) {
     const none = TABLES.slice(1).every((t) => !slicesOn(t));
     tablesModal(

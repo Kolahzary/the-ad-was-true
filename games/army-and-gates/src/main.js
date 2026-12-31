@@ -84,6 +84,8 @@ const store = () => {
   keep("army", JSON.stringify(save));
 };
 const play = () => {
+  /* won, and left before a reward was taken: that comes first */
+  if (save.gifts) return pick(`<h2>${t("Level {n} clear", { n: save.lv - 1 })}</h2>`, save.lv - 1);
   between.played();
   close();
   $("ad").hidden = true;
@@ -112,22 +114,41 @@ const offer = () => {
   }
   return pool.slice(0, 3);
 };
+/** The level counts as soon as it is won, and what one may choose from is kept with it until somebody has chosen. */
+const keepWin = () => {
+  const gifts = offer().map((p) => p.id);
+  save.best = Math.max(save.best, G.lv);
+  save.lv = G.lv + 1;
+  save.tries = 0;
+  if (gifts.length) save.gifts = gifts;
+  else delete save.gifts;
+  store();
+};
 const winModal = () => {
   if (G.over != "win") return;
+  if (save.lv != G.lv + 1) keepWin();
   const r = G.n / G.L.par,
     s = r >= 1.5 ? 3 : r >= 0.6 ? 2 : 1,
-    list = offer(),
     end = G.lv == 10;
-  save.best = Math.max(save.best, G.lv);
-  const next = (id) => {
-    if (id) save.perks[id] = (save.perks[id] || 0) + 1;
-    save.lv = G.lv + 1;
-    save.tries = 0;
-    store();
-    play();
-  };
+  pick(
+    `<h2>${end ? t("You beat the ad!") : t("Level {n} clear", { n: G.lv })}</h2><div class="stars">${[0, 1, 2].map((i) => star(i < s)).join("")}</div><div class="big">${figures(G.n)}</div><p>${t(end ? "survivors. Nobody in the ads ever got this far. It goes on for ever from here." : "survivors")}</p>`,
+    G.lv,
+  );
+};
+/** The rewards after level lv, under what the card says above them. */
+const pick = (head, lv) => {
+  const gifts = Array.isArray(save.gifts) ? save.gifts : [],
+    list = PERKS.filter((p) => gifts.includes(p.id) && (save.perks[p.id] || 0) < p.max).sort(
+      (a, b) => gifts.indexOf(a.id) - gifts.indexOf(b.id),
+    ),
+    next = (id) => {
+      if (id) save.perks[id] = (save.perks[id] || 0) + 1;
+      delete save.gifts;
+      store();
+      play();
+    };
   modal(
-    `<h2>${end ? t("You beat the ad!") : t("Level {n} clear", { n: G.lv })}</h2><div class="stars">${[0, 1, 2].map((i) => star(i < s)).join("")}</div><div class="big">${figures(G.n)}</div><p>${t(end ? "survivors. Nobody in the ads ever got this far. It goes on for ever from here." : "survivors")}</p>` +
+    head +
       (list.length
         ? list
             .map(
@@ -136,7 +157,7 @@ const winModal = () => {
             )
             .join("")
         : `<button class="go" id="nx">${t("Next level")}</button>`) +
-      (G.lv == 3 ? `<p class="also">${t("New in the menu: bridges with a railing.")}</p>` : ""),
+      (lv == 3 ? `<p class="also">${t("New in the menu: bridges with a railing.")}</p>` : ""),
     1,
   );
   list.forEach((p) => ($("p-" + p.id).onclick = () => next(p.id)));
@@ -405,4 +426,4 @@ window.goBack = () => {
 };
 start({});
 
-export { close, gunIcon, loseModal, modal, play, star, store, winModal, yourTurn };
+export { close, gunIcon, keepWin, loseModal, modal, play, star, store, winModal, yourTurn };

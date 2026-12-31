@@ -2,7 +2,7 @@
 import { $, figures, once, still, t } from "../../../shared/kit";
 import { TAU, clamp, hyp, midi } from "../../../shared/maths.ts";
 import { crossed } from "./crossing.js";
-import { gunIcon, loseModal, store, winModal, yourTurn } from "./main.js";
+import { gunIcon, keepWin, loseModal, store, winModal, yourTurn } from "./main.js";
 import { G, GUNS, RW, SHOWN, gunNow, save } from "./rules.js";
 import { HOW, LOOK, T, TIER, TOLD, V, bossG, cam, drop, hotC, make, teles, told, weather } from "./scene.js";
 import { hiss, tone } from "./sound.js";
@@ -505,6 +505,7 @@ const FX = {
     }
     if (!G.br) between.feel?.(G.over == "win" ? "win" : "loss");
     if (G.over == "win") {
+      if (!G.br) keepWin();
       [0, 4, 7, 12, 7, 12, 16].forEach((n, i) =>
         tone(midi(64 + n), 0.22, "triangle", 0.26, midi(64 + n), 0.5 + i * 0.11),
       );

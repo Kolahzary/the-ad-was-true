@@ -5432,6 +5432,100 @@ const backAndTheCard = async (page, check, look) => {
   check(await page.isDisabled("#back"), "a day of one step can be fetched");
 };
 
+/** Army and gates, Picnic Panic: left on the card with the rewards, and the same choice is there again. One is given, and only once. */
+const rewardKept = (game) => async (page, check, look) => {
+  const army = game === "army-and-gates",
+    kept = () =>
+      page.evaluate((army) => {
+        const s = JSON.parse(localStorage[army ? "army" : "picnicRun"] ?? "{}");
+        return { at: s.lv ?? s.wave, coins: s.coins, perks: s.perks, open: s.gifts ?? s.treats };
+      }, army),
+    choice = () => page.locator("#modal .perk").evaluateAll((all) => all.map((b) => b.id.replace(/^p(erk)?-/, ""))),
+    sum = (perks) => Object.values(perks).reduce((a, b) => a + b, 0),
+    open = async () => {
+      await page.goto(`${origin}${SITE}${game}/index.html`);
+      await page.waitForSelector("#modal button:visible");
+      /* "Welcome back" */
+      if (await page.locator("#pl").isVisible()) await page.click("#pl");
+      await page.waitForSelector("#modal .perk:visible");
+    },
+    win = () =>
+      page.evaluate((isArmy) => {
+        if (isArmy) {
+          /* to the end of the bridge, and the boss falls over */
+          const { G } = army;
+          G.en = [];
+          G.ents = [];
+          G.d = G.L.len;
+          for (let i = 0; i < 3000 && !G.over; i++) {
+            if (G.boss) G.boss.hp = 0;
+            army.step(1 / 60);
+          }
+        } else {
+          /* the wave has come, and nobody is left of it */
+          picnic.startWave();
+          picnic.G.q = [];
+          picnic.G.bugs = [];
+          picnic.step(0.01);
+        }
+      }, army);
+  /* without a graphics card one picture of the bridge takes long, and nobody looks at them here */
+  if (army)
+    await page.addInitScript(() => {
+      window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 400);
+    });
+  await page.addInitScript(() => {
+    localStorage.army ??= '{"lv":3,"perks":{"squad":1},"best":2,"tries":1}';
+    localStorage.picnicRun ??= JSON.stringify({
+      ...{ wave: 5, coins: 872, lost: 2, soda: 40, kills: 60, saved: 1, perks: { thumb: 1 }, endless: false },
+      ...{ started: true, upgraded: true, merged: true, tw: [["ketchup", 3], ...Array(10).fill(null)] },
+    });
+  });
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.click(army ? "#pl" : "#pGo");
+  const before = await kept();
+  check(!before.open, "an old save has something to choose", before.open);
+  await win();
+  /* the very moment of the win counts already */
+  const at = await kept();
+  check(at.at === before.at + 1 && at.open?.length === 3, "won, and saved is", JSON.stringify(at));
+  await page.waitForSelector("#modal .perk:visible");
+  check((await choice()).join() === at.open.join(), "the card offers", (await choice()).join(), "not", at.open.join());
+  for (const again of army ? [1] : [1, 2]) {
+    await open();
+    check((await choice()).join() === at.open.join(), "coming back", again, "offers", (await choice()).join());
+    check(JSON.stringify(await kept()) === JSON.stringify(at), "coming back changes", JSON.stringify(await kept()));
+  }
+  await look("the same choice");
+  await page.locator("#modal .perk").nth(1).click();
+  const after = await kept();
+  check(
+    !after.open && after.at === at.at && after.coins === at.coins && sum(after.perks) === sum(before.perks) + 1,
+    "one taken, and saved is",
+    JSON.stringify(after),
+  );
+  check((after.perks[at.open[1]] ?? 0) === (before.perks[at.open[1]] ?? 0) + 1, "another one than", at.open[1]);
+  await page.reload();
+  await page.waitForSelector("#modal button:visible");
+  await page.click(army ? "#pl" : "#pGo");
+  check(!(await page.locator("#modal").isVisible()), "there is something to choose again");
+  check(JSON.stringify(await kept()) === JSON.stringify(after), "a reload changes", JSON.stringify(await kept()));
+};
+/** The same inside Telegram: the phone trembles once for a level won, not again when its card is there again. A wave of the picnic is no win yet. */
+const rewardFelt = (game) => async (page, check, look) => {
+  const { w: tg } = await inAccount(page, { icon: null });
+  await page.goto(`${origin}${SITE}index.html#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
+  await rewardKept(game)(page, check, look);
+  const felt = tg.events
+    .filter((e) => e.type === "web_app_trigger_haptic_feedback" && e.data.type === "notification")
+    .map((e) => e.data.notification_type);
+  check(
+    felt.join() === (game === "army-and-gates" ? "success" : ""),
+    "a win and its card twice feel like",
+    felt.join(),
+  );
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -5545,6 +5639,11 @@ for (const size of SIZES) {
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "squashing on", size, false, squashingOn) });
   if (games.includes("drive-the-digger"))
     jobs.push({ run: (b) => visit(b, "where it lies", size, false, whereItLies) });
+  for (const g of ["army-and-gates", "picnic-panic"])
+    if (games.includes(g)) jobs.push({ run: (b) => visit(b, `reward kept ${g}`, size, false, rewardKept(g)) });
+  for (const g of ["army-and-gates", "picnic-panic"])
+    if (games.includes(g) && size === SIZES[0])
+      jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, rewardFelt(g)) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });

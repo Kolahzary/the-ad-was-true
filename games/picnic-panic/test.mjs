@@ -146,6 +146,32 @@ if (what === "table-of") {
       "a picnic from version 1.7 goes on",
     );
 
+    /* ---------- left while the treats are on the table ---------- */
+    picnic.newGame({ ...kept, treats: undefined }, 3);
+    picnic.startWave();
+    for (let i = 0; i < 60 * 300 && !G().hold && !G().over; i++) picnic.step(1 / 60);
+    const table = JSON.parse(stored.picnicRun),
+      asked = () => G().treats.map((p) => p.id),
+      choice = asked(),
+      then = [G().wave, G().coins, G().lost, G().perks, towers()];
+    check(G().hold && choice.length > 0 && same(table.treats, choice), "the treats on the table are saved");
+    picnic.newGame(table, 9);
+    check(
+      G().hold && same(asked(), choice) && same([G().wave, G().coins, G().lost, G().perks, towers()], then),
+      "and come back with the wave that was won",
+    );
+    const had = G().perks[choice[0]] || 0;
+    picnic.take(choice[0]);
+    const taken = JSON.parse(stored.picnicRun);
+    check(
+      !taken.treats && taken.perks[choice[0]] === had + 1,
+      "one that was taken is saved, and nothing is left to choose",
+    );
+    picnic.newGame(taken, 9);
+    check(!G().hold && G().perks[choice[0]] === had + 1, "and isn't given twice");
+    picnic.newGame({ ...table, treats: ["cake", 7, null] }, 9);
+    check(!G().hold, "treats that don't exist are no trouble");
+
     /* ---------- a long picnic: every treat is taken ---------- */
     /* over(): the wave is over, everybody was squashed */
     const over = () => {

@@ -135,14 +135,17 @@ const fresh = () => ({
   by: {},
   endless: false,
   over: null,
+  /** A treat has to be chosen first, one of these. */
   hold: false,
+  treats: [],
   thumbCd: 0,
   upgraded: false,
   merged: false,
   check: null,
 });
 const P = (id) => G.perks[id] || 0;
-const checkpoint = () => {
+/** treats: what one may choose from before it goes on. */
+const checkpoint = (treats = []) => {
   G.check = {
     wave: G.wave,
     coins: G.coins,
@@ -156,7 +159,10 @@ const checkpoint = () => {
     upgraded: G.upgraded,
     merged: G.merged,
     tw: G.tw.map((t) => t && [t.type, t.lv]),
+    ...(treats.length ? { treats: treats.map((p) => p.id) } : {}),
   };
+  G.treats = treats;
+  G.hold = !!treats.length;
   keepRun();
 };
 /* the last finished wave is kept, so leaving the page does not lose the picnic */
@@ -188,6 +194,7 @@ const keepWin = () => {
 const newGame = (d, s) => {
   seed = s ?? (Math.random() * 1e9) | 0;
   G = fresh();
+  let treats = [];
   if (d?.wave) {
     Object.assign(G, {
       ...d,
@@ -197,8 +204,11 @@ const newGame = (d, s) => {
       cd: 12,
     });
     G.check = null;
+    /* left before a treat was chosen: the same ones again */
+    if (Array.isArray(d.treats))
+      treats = d.treats.map((id) => PERKS.find((p) => p.id == id)).filter((p) => p && P(p.id) < p.max);
   }
-  checkpoint();
+  checkpoint(treats);
   fx("reset");
 };
 const mk = (type, lv, i) => ({
@@ -328,10 +338,8 @@ const endWave = () => {
   G.cd = 12;
   /* in a long picnic all treats are taken one day: then it just goes on */
   const treats = G.wave % 2 == 0 ? offer() : [];
-  if (treats.length) {
-    G.hold = true;
-    fx("perks", treats);
-  } else checkpoint();
+  checkpoint(treats);
+  if (treats.length) fx("perks", treats);
   const n = KEYS.find((k) => from(k) == G.wave);
   if (n) fx("unlock", n);
 };
@@ -353,7 +361,6 @@ const take = (id) => {
     G.lost -= n;
     G.slices += n;
   }
-  G.hold = false;
   checkpoint();
 };
 const goOn = () => {

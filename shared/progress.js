@@ -35,6 +35,7 @@ const picnic = (tw) =>
       ...Object.fromEntries(["wave", "coins", "lost", "soda", "kills", "saved"].map((k) => [k, num])),
       ...Object.fromEntries(["endless", "started", "upgraded", "merged"].map((k) => [k, yes])),
       perks: each(num),
+      treats: list(text),
       tw,
     },
     ["wave", "coins", "lost", "soda", "perks", "tw"],
@@ -60,7 +61,7 @@ const visit = (v) => v === null || like({ town: text, n: num, did: list(text) },
 const beside = (what, one, whole) => (v) =>
   whole(v) && Object.entries(v).every(([k, x]) => !k.startsWith(`${what}-`) || (x !== null && one(x)));
 const SHAPES = {
-  army: like({ lv: (v) => num(v) && v >= 1, perks: each(num), best: num, tries: num }, ["lv"]),
+  army: like({ lv: (v) => num(v) && v >= 1, perks: each(num), gifts: list(text), best: num, tries: num }, ["lv"]),
   /* its bridges with a railing: whoever starts the endless road over keeps them */
   bridges: like(stars, ["done"]),
   pullpin: like({ ...stars, last: text }, ["done"]),
