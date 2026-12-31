@@ -56,8 +56,21 @@ import {
   stump,
 } from "./art";
 import { play, snd, wake, weather } from "./sound";
-import { many, morning, why } from "./words";
-import { $, chaptersOf, fonts, frames, keep, leaving, levelList, saved, starRow, still } from "../../../shared/kit";
+import { morning, why } from "./words";
+import {
+  $,
+  chaptersOf,
+  figures,
+  fonts,
+  frames,
+  keep,
+  leaving,
+  levelList,
+  saved,
+  starRow,
+  still,
+  t,
+} from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 
 /* ---------- state ---------- */
@@ -454,17 +467,17 @@ const say = (s: string, p: P, c = "#fff") => {
   words = words.filter((w) => Math.hypot(w.x - x, w.y - y) > 20);
   words.push({ s, x, y, c, t: 0 });
 };
-const tip = (t: string, sec = 4) => {
+const tip = (what: string, sec = 4) => {
   if (mode === "ad") return;
-  $("tip").textContent = t;
+  $("tip").textContent = what;
   tipT = sec;
 };
 /** A tip that is only useful the first time. */
-const once = (k: string, t: string, sec = 6) => {
+const once = (k: string, what: string, sec = 6) => {
   if (mode !== "play" || save.known.includes("t-" + k)) return;
   save.known.push("t-" + k);
   store();
-  tip(t, sec);
+  tip(what, sec);
 };
 
 /* ---------- what the rules report ---------- */
@@ -477,18 +490,18 @@ const happen = () => {
       helpedFeed = true;
     } else if (e.e === "full") {
       play("full");
-      tip("The fire is full. More would be wasted.", 2.5);
+      tip(t("The fire is full. More would be wasted."), 2.5);
     } else if (e.e === "empty") {
       play("no");
-      tip(level.mine ? "Nothing left to burn. Send people out." : "Nothing left to burn. Send people for wood.", 3);
+      tip(t(level.mine ? "Nothing left to burn. Send people out." : "Nothing left to burn. Send people for wood."), 3);
     } else if (e.e === "firedead") {
       play("dead");
       shake = 1;
-      say("The fire is out!", { x: FIRE.x, y: FIRE.y - 90 }, "#ff8a7a");
+      say(t("The fire is out!"), { x: FIRE.x, y: FIRE.y - 90 }, "#ff8a7a");
     } else if (e.e === "got") {
       play("got");
       say(
-        "+" + e.n,
+        figures(`+${e.n}`),
         { x: FIRE.x + (e.what === "wood" ? -46 : 50), y: FIRE.y - 6 },
         e.what === "wood" ? "#ffd79a" : "#c9c4ff",
       );
@@ -514,47 +527,50 @@ const happen = () => {
       const p = game.people[e.id];
       if (p.state !== "rest") {
         play("cold");
-        say("Brr!", { x: p.x, y: p.y - 50 }, "#a9dcff");
-        once("cold", "Too cold! They turn round before they freeze, if they can.");
+        say(t("Brr!"), { x: p.x, y: p.y - 50 }, "#a9dcff");
+        once("cold", t("Too cold! They turn round before they freeze, if they can."));
       }
     } else if (e.e === "froze") {
       const p = game.people[e.id];
       play("froze");
       shake = Math.max(shake, 0.5);
       burst(onScreen({ x: p.x, y: p.y - 18 }), 14, ["#fff", C.ice, "#8fd0ff"], 130, 300, 2.8, 0.6, 2);
-      say("Frozen!", { x: p.x, y: p.y - 56 }, "#bfeaff");
-      once("froze", "Someone froze! Tap them, and somebody will bring them to the fire.", 7);
+      say(t("Frozen!"), { x: p.x, y: p.y - 56 }, "#bfeaff");
+      once("froze", t("Someone froze! Tap them, and somebody will bring them to the fire."), 7);
     } else if (e.e === "thawed") {
       const p = game.people[e.id];
       play("thawed");
       burst(onScreen({ x: p.x, y: p.y - 16 }), 10, ["#bfeaff", "#fff", "#ffd23c"], 100, 260, 2.4, 0.5);
-      say("Thawed!", { x: p.x, y: p.y - 50 }, "#ffe27a");
+      say(t("Thawed!"), { x: p.x, y: p.y - 50 }, "#ffe27a");
     } else if (e.e === "help") {
       play("help");
-      say("On my way!", { x: game.people[e.id].x, y: game.people[e.id].y - 50 }, "#bff7a0");
+      say(t("On my way!"), { x: game.people[e.id].x, y: game.people[e.id].y - 50 }, "#bff7a0");
     } else if (e.e === "lost") {
       play("lost");
-      say("Too late", { x: game.people[e.id].x, y: game.people[e.id].y - 56 }, "#ff9a9a");
+      say(t("Too late"), { x: game.people[e.id].x, y: game.people[e.id].y - 56 }, "#ff9a9a");
     } else if (e.e === "built") {
       play("built");
       const i = game.pads.findIndex((p) => p.x === e.at.x && p.y === e.at.y);
       built[i] = 1;
       const at1 = e.kind === "furnace" ? FIRE : e.at;
       burst(onScreen({ x: at1.x, y: at1.y - 20 }), 22, [C.woodL, C.gold, "#fff"], 190, 380, 3.4, 0.8, 2);
-      say(e.kind === "furnace" ? "Bigger!" : "Built!", { x: at1.x, y: at1.y - 60 }, C.gold);
+      say(t(e.kind === "furnace" ? "Bigger!" : "Built!"), { x: at1.x, y: at1.y - 60 }, C.gold);
     } else if (e.e === "knock") {
       play("knock");
-      $("askp").textContent = `${many(e.n, "person is", "people are")} at the gate, half frozen.`;
-      $("yes").textContent = e.n === 1 ? "Let them in" : `Let all ${e.n} in`;
+      $("askp").textContent = t(
+        e.n === 1 ? "{n} person is at the gate, half frozen." : "{n} people are at the gate, half frozen.",
+        { n: e.n },
+      );
+      $("yes").textContent = e.n === 1 ? t("Let them in") : t("Let all {n} in", { n: e.n });
       if (mode !== "ad") show("ask", true);
     } else if (e.e === "came") {
       play("came");
       show("ask", false);
-      say(`+${many(e.n, "person", "people")}`, { x: GATE.x + 24, y: GATE.y - 60 }, "#bff7a0");
+      say(t(e.n === 1 ? "{n} person" : "{n} people", { n: `+${e.n}` }), { x: GATE.x + 24, y: GATE.y - 60 }, "#bff7a0");
     } else if (e.e === "went") {
       play("went");
       show("ask", false);
-      tip(e.asked ? "They walk on to the next town." : "Nobody opened. They walk on to the next town.", 3);
+      tip(t(e.asked ? "They walk on to the next town." : "Nobody opened. They walk on to the next town."), 3);
     } else if (e.e === "bell") {
       play(e.home ? "bellin" : "bellout");
       helpedBell = true;
@@ -565,21 +581,33 @@ const happen = () => {
         shake = Math.max(shake, 0.6);
       } else {
         stormEnd = game.time;
-        if (game.home) once("over", "The storm is over. Ring again and they go back to work.", 6);
+        if (game.home) once("over", t("The storm is over. Ring again and they go back to work."), 6);
       }
     } else if (e.e === "lit") {
       play("fed");
       burst(onScreen({ x: e.at.x, y: e.at.y - 6 }), 12, ["#ffd23c", "#ff7a1c", "#fff0a3"], 120, -40, 2.4, 0.6);
-      say(`-${LOGS}`, { x: e.at.x, y: e.at.y - 34 }, "#ffd79a");
+      say(figures(`-${LOGS}`), { x: e.at.x, y: e.at.y - 34 }, "#ffd79a");
     } else if (e.e === "stray") {
       play("stray");
-      say("Help!", { x: e.at.x, y: e.at.y - 56 }, "#bfeaff");
+      say(t("Help!"), { x: e.at.x, y: e.at.y - 56 }, "#bfeaff");
     } else if (e.e === "walk") {
       play("came");
       const right = e.at.x > FIRE.x;
-      say("Hello?", { x: e.at.x, y: e.at.y - 56 }, "#ffe27a");
-      tip(`${many(e.n, "person comes", "people come")} on foot, from the ${right ? "right" : "left"}.`, 4);
-    } else if (e.e === "bare") tip("That was the last tree. Only coal is left now.", 5);
+      say(t("Hello?"), { x: e.at.x, y: e.at.y - 56 }, "#ffe27a");
+      tip(
+        t(
+          right
+            ? e.n === 1
+              ? "{n} person comes on foot, from the right."
+              : "{n} people come on foot, from the right."
+            : e.n === 1
+              ? "{n} person comes on foot, from the left."
+              : "{n} people come on foot, from the left.",
+          { n: e.n },
+        ),
+        4,
+      );
+    } else if (e.e === "bare") tip(t("That was the last tree. Only coal is left now."), 5);
     else if (e.e === "end") {
       play(e.won ? "win" : "lose");
       $("tip").textContent = "";
@@ -1166,7 +1194,7 @@ const signs = () => {
       g.font = `400 14px "Luckiest Guy","Arial Black",sans-serif`;
       g.textAlign = "center";
       g.textBaseline = "alphabetic";
-      g.fillText(String(cost), 8, 6.3);
+      g.fillText(figures(cost), 8, 6.3);
     });
   });
   for (const f of game.fires) {
@@ -1198,7 +1226,7 @@ const signs = () => {
       g.font = `400 14px "Luckiest Guy","Arial Black",sans-serif`;
       g.textAlign = "center";
       g.textBaseline = "alphabetic";
-      g.fillText(String(LOGS), 8, -2.6);
+      g.fillText(figures(LOGS), 8, -2.6);
     });
   }
   for (const p of game.people) {
@@ -1317,7 +1345,7 @@ const forecast = () => {
     g.font = `800 12px "Baloo 2",system-ui,sans-serif`;
     g.textAlign = "center";
     g.textBaseline = "alphabetic";
-    g.fillText(`-${s.cold}°`, m, y + 13);
+    g.fillText(figures(`-${s.cold}°`), m, y + 13);
   }
   for (const q of L.walkers ?? []) {
     /* who comes on foot, and when */
@@ -1361,7 +1389,7 @@ const forecast = () => {
   g.fillStyle = "#ff9a2e";
   g.fillRect(mx - 1.2, y + 2, 2.4, h - 4);
   oval(mx, py(game.cold), 5, 5, "#ff9a2e", 1.8);
-  figure(`-${c}°`, x + T / 2, y + h / 2 + 7, 19, storm > 0.3 ? "#9fdcff" : "#fff");
+  figure(figures(`-${c}°`), x + T / 2, y + h / 2 + 7, 19, storm > 0.3 ? "#9fdcff" : "#fff");
 };
 const draw = (dt: number) => {
   pen.time += dt;
@@ -1397,9 +1425,9 @@ const panel = () => {
   for (const j of ["wood", "coal"] as Job[]) {
     const b = $(j),
       n = g.crew[j];
-    text(b.querySelector("span b")!, String(g.stock[j]));
-    text(b.querySelector("i span")!, String(n));
-    text(b.querySelector("i small")!, g.home ? "in" : "out");
+    text(b.querySelector("span b")!, figures(g.stock[j]));
+    text(b.querySelector("i span")!, figures(n));
+    text(b.querySelector("i small")!, t(g.home ? "in" : "out"));
     b.querySelector(".more")!.classList.toggle(
       "no",
       g.crew.wood + g.crew.coal >= g.people.filter((p) => p.state !== "lost" && p.state !== "frozen").length,
@@ -1426,35 +1454,29 @@ const panel = () => {
     ice = g.people.filter((p) => p.state === "frozen" && p.with < 0 && !g.warmAt(p)).length,
     calm = !next || next.in >= 14;
   let mood = "",
-    word1 = "Ring everyone home";
+    word1 = t("Ring everyone home");
   if (g.home)
     word1 = ice
       ? storm > 0.3
-        ? `${ice} frozen out there`
-        : `${ice} frozen. Tap ${ice === 1 ? "to help" : "them"}!`
+        ? t("{n} frozen out there", { n: ice })
+        : t(ice === 1 ? "{n} frozen. Tap to help!" : "{n} frozen. Tap them!", { n: ice })
       : out
-        ? `${out} coming home...`
-        : level.nobell
-          ? "All in. Send them out?"
-          : calm
-            ? "All in. Back to work?"
-            : "All in. Stay warm";
+        ? t("{n} coming home...", { n: out })
+        : t(level.nobell ? "All in. Send them out?" : calm ? "All in. Back to work?" : "All in. Stay warm");
   else if (alone) {
     mood = lost ? "bad" : close ? "close" : "";
     word1 = lost
-      ? `${lost} of ${out} too far out`
+      ? t("{lost} of {out} too far out", { lost, out })
       : close
-        ? `${out} out, ${close} may freeze`
-        : `${out} out, all get home`;
+        ? t("{out} out, {close} may freeze", { out, close })
+        : t("{out} out, all get home", { out });
   } else if (ring) {
     mood = lost ? "bad" : close ? "close" : "fine";
     word1 = lost
-      ? `Ring! ${lost} too far out`
+      ? t("Ring! {lost} too far out", { lost })
       : close
-        ? `Hurry! ${close} may freeze`
-        : out
-          ? "Ring now, all get home"
-          : "Ring to keep them in";
+        ? t("Hurry! {close} may freeze", { close })
+        : t(out ? "Ring now, all get home" : "Ring to keep them in");
   }
   bell.classList.toggle("home", g.home);
   for (const m of ["fine", "close", "bad"]) bell.classList.toggle(m, mood === m);
@@ -1469,13 +1491,17 @@ const panel = () => {
   const wEl = $("warn");
   let word = "";
   if (next && !g.outcome) {
-    if (next.in > 0 && next.in <= WARN) word = `Storm in ${Math.ceil(next.in)}`;
-    else if (next.in <= 0) word = `Storm: ${Math.ceil(next.left)} s left`;
+    if (next.in > 0 && next.in <= WARN) word = t("Storm in {n}", { n: Math.ceil(next.in) });
+    else if (next.in <= 0) word = t("Storm: {n} s left", { n: Math.ceil(next.left) });
   }
-  if (!word && !g.outcome && L_left() <= 12) word = `Dawn in ${Math.ceil(L_left())}`;
+  const dawn = !word && !g.outcome && L_left() <= 12;
+  if (dawn) word = t("Dawn in {n}", { n: Math.ceil(L_left()) });
   text(wEl, word);
-  wEl.classList.toggle("on", (!!next && next.in <= 0 && !!word) || word.startsWith("Dawn"));
-  text($("count"), `${many(g.alive, "person", "people")}, save ${level.need}`);
+  wEl.classList.toggle("on", (!!next && next.in <= 0 && !!word) || dawn);
+  text(
+    $("count"),
+    t(g.alive === 1 ? "{n} person, save {need}" : "{n} people, save {need}", { n: g.alive, need: level.need }),
+  );
   const stars = starRow(g.alive + g.coming >= level.stars[0] ? 3 : g.alive + g.coming >= level.stars[1] ? 2 : 1);
   if ($("now").innerHTML !== stars) $("now").innerHTML = stars;
 };
@@ -1514,7 +1540,7 @@ const send = (j: Job, by: 1 | -1) => {
   if (game.send(j, by)) play(by > 0 ? "tap" : "less");
   else {
     play("no");
-    if (by > 0) tip("Everyone already has a job.", 2.5);
+    if (by > 0) tip(t("Everyone already has a job."), 2.5);
   }
 };
 for (const j of ["wood", "coal"] as Job[]) {
@@ -1551,8 +1577,8 @@ cv.addEventListener("pointerdown", (e) => {
       play("no");
       tip(
         small.f.left > EMBERS
-          ? "It burns well. More would be wasted."
-          : `A small fire takes ${LOGS} wood. You have ${game.stock.wood}.`,
+          ? t("It burns well. More would be wasted.")
+          : t("A small fire takes {n} wood. You have {have}.", { n: LOGS, have: game.stock.wood }),
         2.5,
       );
     }
@@ -1561,7 +1587,7 @@ cv.addEventListener("pointerdown", (e) => {
   if (ice && near(ice, 22) < reachPx * 1.45) {
     if (!game.help(ice.id)) {
       play("no");
-      tip("Nobody warm enough is free to go.", 3);
+      tip(t("Nobody warm enough is free to go."), 3);
     }
     return;
   }
@@ -1573,7 +1599,7 @@ cv.addEventListener("pointerdown", (e) => {
     const p = game.pads[i];
     if (!game.build(i)) {
       play("no");
-      tip(`That takes ${game.cost(p)} wood. You have ${game.stock.wood}.`, 2.5);
+      tip(t("That takes {n} wood. You have {have}.", { n: game.cost(p), have: game.stock.wood }), 2.5);
     }
     return;
   }
@@ -1666,7 +1692,7 @@ const NEW: Record<string, [() => void, string]> = {
   ],
   house: [
     () => at(32, 56, 0.86, () => house(0, 0, 1, 3, 0.3, true)),
-    `Tap a sign to build there. A house keeps ${ROOM} people warm through a storm, even far from the fire.`,
+    "Tap a sign to build there. A house keeps {room} people warm through a storm, even far from the fire.",
   ],
   coal: [
     () => at(32, 33, 1.5, () => SIGN.coal()),
@@ -1685,7 +1711,7 @@ const NEW: Record<string, [() => void, string]> = {
   ],
   fire: [
     () => campfire(32, 50, 1.5, 1, 1),
-    `A ring of stones: tap it, and ${LOGS} wood burn there for ${BURN} seconds, in a storm too. Whoever lies near it thaws, gets warm, and walks home.`,
+    "A ring of stones: tap it, and {logs} wood burn there for {seconds} seconds, in a storm too. Whoever lies near it thaws, gets warm, and walks home.",
   ],
   walk: [
     () => {
@@ -1745,7 +1771,7 @@ const go = (l: Level, n = 0) => {
   show("hud", true);
   stage(true);
   $("panel").classList.remove("demo");
-  const name = n ? `Night ${FIRST + n}: ${l.name}` : `${label(l.id)} ${l.name}`;
+  const name = n ? t("Night {n}: {name}", { n: FIRST + n, name: t(l.name) }) : `${figures(label(l.id))} ${t(l.name)}`;
   $("name").textContent = name;
   between.played(name, n ? undefined : l.id);
   size();
@@ -1754,20 +1780,20 @@ const go = (l: Level, n = 0) => {
   snd.playing = true;
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
   if (!fresh.length) {
-    if (l.tip) tip(l.tip, 6);
+    if (l.tip) tip(t(l.tip), 6);
     return;
   }
   mode = "info";
   const c = $("card");
   c.classList.remove("low");
-  c.innerHTML = `<h2>${l === levels[0] ? "Keep them warm" : "Something new"}</h2>${fresh.map((k) => `<div class="new"><canvas width="160" height="160"></canvas><p>${NEW[k][1]}</p></div>`).join("")}<button class="go" id="ok">Got it</button>`;
+  c.innerHTML = `<h2>${t(l === levels[0] ? "Keep them warm" : "Something new")}</h2>${fresh.map((k) => `<div class="new"><canvas width="160" height="160"></canvas><p>${t(NEW[k][1], { room: ROOM, logs: LOGS, seconds: BURN })}</p></div>`).join("")}<button class="go" id="ok">${t("Got it")}</button>`;
   c.querySelectorAll("canvas").forEach((q, i) => iconOn(q, 64, NEW[fresh[i]][0]));
   $("ok").onclick = () => {
     save.known.push(...fresh);
     store();
     show("card", false);
     mode = "play";
-    if (l.tip) tip(l.tip, 6);
+    if (l.tip) tip(t(l.tip), 6);
   };
   show("card", true);
   $("ok").focus({ preventScroll: true });
@@ -1806,18 +1832,25 @@ const menu = () => {
   if (save.night > 1)
     $("total").insertAdjacentHTML(
       "beforeend",
-      `, <b>${save.night - 1}</b> endless ${save.night === 2 ? "one" : "ones"} survived`,
+      t(save.night === 2 ? ", <b>{n}</b> endless one survived" : ", <b>{n}</b> endless ones survived", {
+        n: save.night - 1,
+      }),
     );
   /* somebody who had finished the game before there were more */
   if (first && !levels.slice(FIRST).some((l) => save.done[l.id]))
-    $("total").insertAdjacentHTML("afterbegin", `${levels.length - FIRST} new nights are waiting!<br>`);
+    $("total").insertAdjacentHTML(
+      "afterbegin",
+      `${t("{n} new nights are waiting!", { n: levels.length - FIRST })}<br>`,
+    );
   if (all) {
-    $("go").textContent = `Play night ${n}`;
+    $("go").textContent = t("Play night {n}", { n });
     $("go").onclick = () => goNight(save.night);
   }
   const m = $("more") as HTMLButtonElement;
   m.disabled = !first;
-  m.textContent = first ? `Play night ${n}` : `Opens after night ${label(levels[FIRST - 1].id)}`;
+  m.textContent = first
+    ? t("Play night {n}", { n })
+    : t("Opens after night {level}", { level: label(levels[FIRST - 1].id) });
   m.onclick = () => goNight(save.night);
 };
 const over = () => {
@@ -1837,13 +1870,20 @@ const over = () => {
       markWon(save, level.id);
     }
     store();
-    const sent = game.sent ? ` ${many(game.sent, "stranger was", "strangers were")} left outside the gate.` : "";
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "Nobody stays outside" : level === levels[FIRST - 1] ? "You outlasted the ad" : "The sun is up"}</h2><p>${morning(o.saved, lost, o.ice)}${sent} ${n === 3 ? "" : `Three stars take ${level.stars[0]} people.`}</p><button class="go" id="nx">${last ? "More nights" : "Next night"}</button><div class="two2"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
+    const says = [morning(o.saved, lost, o.ice)];
+    if (game.sent)
+      says.push(
+        t(game.sent === 1 ? "{n} stranger was left outside the gate." : "{n} strangers were left outside the gate.", {
+          n: game.sent,
+        }),
+      );
+    if (n < 3) says.push(t("Three stars take {n} people.", { n: level.stars[0] }));
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(last ? "Nobody stays outside" : level === levels[FIRST - 1] ? "You outlasted the ad" : "The sun is up")}</h2><p>${says.join(" ")}</p><button class="go" id="nx">${t(last ? "More nights" : "Next night")}</button><div class="two2"><button id="ag">${t("Again")}</button><button id="lv">${t("Levels")}</button></div>`;
     $("nx").onclick = () =>
       endless ? goNight(endless + 1) : next ? go(levels[levels.indexOf(level) + 1]) : goNight(save.night);
   } else {
     between.lost();
-    c.innerHTML = `<h2>Frozen solid</h2><p>${why(game)} You had to save ${level.need}.</p><button class="go" id="ag">Try again</button><div class="two2"><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<h2>${t("Frozen solid")}</h2><p>${why(game)} ${t("You had to save {n}.", { n: level.need })}</p><button class="go" id="ag">${t("Try again")}</button><div class="two2"><button id="lv">${t("Levels")}</button></div>`;
   }
   c.classList.add("low");
   $("ag").onclick = again;
@@ -1856,7 +1896,7 @@ const pause = () => {
   mode = "pause";
   const c = $("card");
   c.classList.add("low");
-  c.innerHTML = `<h2>Paused</h2><p>The storm waits until you are back.</p><button class="go" id="on">Go on</button><div class="two2"><button id="ag">Start over</button><button id="lv">Levels</button></div><div class="two2"><button data-all>All games</button></div>`;
+  c.innerHTML = `<h2>${t("Paused")}</h2><p>${t("The storm waits until you are back.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two2"><button id="ag">${t("Start over")}</button><button id="lv">${t("Levels")}</button></div><div class="two2"><button data-all>${t("All games")}</button></div>`;
   $("on").onclick = () => {
     wake();
     show("card", false);
@@ -1880,29 +1920,31 @@ const startAd = () => {
   stage(true);
   show("notes", false);
   $("panel").classList.add("demo");
-  $("cap").textContent = "Only 1% keep this town warm";
+  $("cap").textContent = t("Only 1% keep this town warm");
   handX = 0;
   size();
 };
 const adStep = (dt: number) => {
-  const t = game.time,
+  const s = game.time,
     frozen = game.people.filter((p) => p.state === "frozen" || p.state === "lost").length,
     more = $("wood").querySelector(".more");
-  silly(game, t);
-  point(t < 8.4 ? $("feed") : t < 15 ? more : null, dt, t > 9.4 && t < 12.6 && Math.sin(pen.time * 16) > 0, 5);
+  silly(game, s);
+  point(s < 8.4 ? $("feed") : s < 15 ? more : null, dt, s > 9.4 && s < 12.6 && Math.sin(pen.time * 16) > 0, 5);
   text(
     $("cap"),
-    adDone
-      ? "The wood was right there"
-      : t < 4
-        ? "Only 1% keep this town warm"
-        : t < 8.6
-          ? "Yes! Feed the fire!"
-          : t < 13
-            ? "Wait. Not out there!"
-            : t < 19
-              ? "NO! There is a storm!"
-              : "Come baaaack!",
+    t(
+      adDone
+        ? "The wood was right there"
+        : s < 4
+          ? "Only 1% keep this town warm"
+          : s < 8.6
+            ? "Yes! Feed the fire!"
+            : s < 13
+              ? "Wait. Not out there!"
+              : s < 19
+                ? "NO! There is a storm!"
+                : "Come baaaack!",
+    ),
   );
   if (frozen === game.people.length || game.outcome) {
     adDone += dt;
@@ -1918,7 +1960,7 @@ const yourTurn = () => {
   mode = "over";
   overAt = 0;
   const c = $("card");
-  c.innerHTML = `<h2>Your turn</h2><p>This is the real game, not a video of one. Same town, same storm, same four people.</p><button class="go" id="st">Play it for real</button><div class="two2"><button id="lv">Levels</button></div>`;
+  c.innerHTML = `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Same town, same storm, same four people.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two2"><button id="lv">${t("Levels")}</button></div>`;
   $("st").onclick = () => go(levels[0]);
   $("lv").onclick = menu;
   show("card", true);
@@ -2022,6 +2064,12 @@ Object.assign(window, {
     spots: SPOTS,
     onScreen,
     turn,
+    /** For looking at what they say. */
+    NEW: Object.keys(NEW),
+    why,
+    panel,
+    over,
+    pause,
     RAMP,
     WAIT,
     FROZEN,

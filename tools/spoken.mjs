@@ -547,6 +547,219 @@ const GAMES = {
       await see(`the menu, ${n} done, ${days}`);
     }
   },
+  "freezing-town": async (page, see) => {
+    const ids = await page.evaluate(() => {
+      town.save.known = [];
+      return town.levels.map((l) => l.id);
+    });
+    for (const id of ids) {
+      await page.evaluate((id) => town.go(town.levels.find((l) => l.id === id)), id);
+      if (await page.locator("#ok:visible").count()) {
+        await see(`${id}, new`);
+        await page.click("#ok");
+      }
+      await see(id);
+    }
+    /* what is told when something happens, and what people call out: one thing after another */
+    const at = { x: 200, y: 200 },
+      east = { x: 390, y: 200 };
+    for (const [id, happened] of [
+      [ids[0], { e: "full" }],
+      [ids[0], { e: "empty" }],
+      ["coal", { e: "empty" }],
+      [ids[0], { e: "firedead" }],
+      [ids[0], { e: "got", what: "wood", n: 2 }],
+      [ids[0], { e: "cold", id: 0 }],
+      [ids[0], { e: "froze", id: 0 }],
+      [ids[0], { e: "thawed", id: 0 }],
+      [ids[0], { e: "help", id: 0 }],
+      [ids[0], { e: "lost", id: 0 }],
+      [ids[0], { e: "built", kind: "house", at }],
+      [ids[0], { e: "built", kind: "furnace", at }],
+      [ids[0], { e: "knock", n: 1 }],
+      [ids[0], { e: "knock", n: 3 }],
+      [ids[0], { e: "came", n: 1 }],
+      [ids[0], { e: "came", n: 3 }],
+      [ids[0], { e: "went", asked: true }],
+      [ids[0], { e: "went", asked: false }],
+      [ids[0], { e: "storm", on: false }],
+      [ids[0], { e: "lit", at }],
+      [ids[0], { e: "stray", at }],
+      [ids[0], { e: "walk", n: 1, at }],
+      [ids[0], { e: "walk", n: 3, at }],
+      [ids[0], { e: "walk", n: 1, at: east }],
+      [ids[0], { e: "walk", n: 3, at: east }],
+      [ids[0], { e: "bare" }],
+    ]) {
+      await page.evaluate(
+        ([id, happened]) => {
+          town.save.known = [...town.NEW];
+          town.go(town.levels.find((l) => l.id === id) ?? town.levels.find((l) => l.mine));
+          const g = town.game;
+          if (happened.e === "cold") g.people[0].state = "back";
+          if (happened.e === "storm") g.home = true;
+          g.events.push(happened);
+          town.tick(0.001);
+        },
+        [id, happened],
+      );
+      await see(JSON.stringify(happened));
+    }
+    /* what a finger is told on a small fire and on a sign */
+    await page.evaluate(() => {
+      const say = (l, p, wood, left) => {
+        town.go(l);
+        const g = town.game;
+        g.stock.wood = wood;
+        if (left) g.fires[0].left = left;
+        const { x, y } = town.onScreen(p(g));
+        document
+          .querySelector("#cv")
+          .dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y - 12, bubbles: true }));
+        return document.querySelector("#tip").textContent;
+      };
+      const small = town.levels.find((l) => l.fires),
+        sign = town.levels.find((l) => l.houses && !l.fires);
+      window.fingers = [
+        () => say(small, (g) => g.fires[0], 0, 0),
+        () => say(small, (g) => g.fires[0], 9, 20),
+        () => say(sign, (g) => g.pads[0], 0, 0),
+      ];
+    });
+    for (const i of [0, 1, 2]) {
+      if (!(await page.evaluate((i) => fingers[i](), i))) throw new Error(`finger ${i} is told nothing`);
+      await see(`a finger, ${i}`);
+    }
+    /* the bell's button in every state, and the line above it */
+    const bells = new Set(),
+      far = { in: 40, left: 60 },
+      soon = { in: 6, left: 26 },
+      here = { in: -5, left: 15 },
+      none = { out: 0, close: 0, lost: 0 },
+      fine = { out: 11, close: 0, lost: 0 },
+      close = { out: 11, close: 10, lost: 0 },
+      lost = { out: 11, close: 2, lost: 10 };
+    for (const nobell of [false, true])
+      for (const home of [false, true])
+        for (const next of [far, soon, here, null])
+          for (const odds of [none, fine, close, lost])
+            for (const ice of home ? [0, 1, 3] : [0]) {
+              const says = await page.evaluate(
+                ({ nobell, home, next, odds, ice }) => {
+                  town.save.known = [...town.NEW];
+                  town.go(town.levels.find((l) => !!l.nobell === nobell && l.people > 3));
+                  const g = town.game;
+                  g.home = home;
+                  for (const p of g.people.slice(0, ice)) Object.assign(p, { state: "frozen", x: -500, y: 900 });
+                  const is = (k, value) => Object.defineProperty(g, k, { value });
+                  is("next", next);
+                  is("odds", odds);
+                  is("away", Array(odds.out).fill(0));
+                  /* the line above is written once a second */
+                  is("time", 3);
+                  town.panel();
+                  return document.querySelector("#bell").textContent + document.querySelector("#warn").textContent;
+                },
+                { nobell, home, next, odds, ice },
+              );
+              if (bells.has(says)) continue;
+              bells.add(says);
+              await see(`the bell: ${JSON.stringify({ nobell, home, next, odds, ice })}`);
+            }
+    if (bells.size < 20) throw new Error(`the bell has only said ${bells.size} different things`);
+    await page.evaluate(() => {
+      town.go(town.levels[0]);
+      Object.defineProperty(town.game, "time", { value: town.levels[0].dawn - 5 });
+      Object.defineProperty(town.game, "alive", { value: 1 });
+      town.panel();
+    });
+    await see("nearly dawn, one left");
+    await page.evaluate(() => {
+      const l = town.levels[0],
+        [storm] = l.storms;
+      town.go(l);
+      const g = town.game;
+      Object.defineProperty(g, "time", { value: storm.at + storm.len / 2 });
+      g.home = true;
+      Object.assign(g.people[0], { state: "frozen", x: -500, y: 900 });
+      for (let i = 0; i < 40; i++) town.tick(0.05);
+    });
+    await see("somebody frozen, in the storm");
+    /* the cards: nights that were won, and every reason why one was lost */
+    for (const [id, saved, ice, sent] of [
+      [ids[0], 4, 0, 0],
+      [ids[0], 3, 3, 1],
+      [ids[0], 1, 0, 0],
+      [ids[11], 9, 1, 3],
+      [ids[ids.length - 1], 9, 4, 3],
+    ]) {
+      await page.evaluate(
+        ([id, saved, ice, sent]) => {
+          town.go(town.levels.find((l) => l.id === id));
+          Object.defineProperty(town.game, "stars", { value: saved === 4 ? 3 : 1 });
+          Object.assign(town.game, { sent, outcome: { won: true, saved, ice } });
+          town.over();
+        },
+        [id, saved, ice, sent],
+      );
+      await see(`${id}, ${saved} saved, ${ice} of them ice`);
+    }
+    const plain = { heat: 9, level: { houses: 0, storms: [1] }, pads: [], stock: { wood: 0, coal: 0 } },
+      reasons = [
+        { heat: 0, stock: { wood: 12, coal: 0 } },
+        { heat: 0, stock: { wood: 9, coal: 3 } },
+        { heat: 0 },
+        { lostFar: 2, level: { walkers: [1], storms: [1] } },
+        { lostFar: 2, level: { fires: [1], guests: [1], storms: [1] } },
+        { lostFar: 2, level: { fires: [1], strays: [1], storms: [1] } },
+        { lostFar: 2 },
+        { lostOut: 2, level: { fires: [1], storms: [] } },
+        { lostOut: 2, level: { colder: -1, storms: [1] } },
+        { lostOut: 2, level: { nobell: true, storms: [1] } },
+        { lostOut: 2 },
+        { dry: 20, level: { nobell: true, storms: [1] } },
+        { dry: 20, pads: [{ kind: "house", level: 1 }] },
+        { dry: 20 },
+        { pads: [{ kind: "house", level: 0 }] },
+        { level: { houses: 2, storms: [1] } },
+        {},
+      ];
+    for (const reason of reasons) {
+      await page.evaluate(
+        (g) => {
+          town.go(town.levels[0]);
+          Object.assign(town.game, { outcome: { won: false, saved: 0, ice: 0 } });
+          town.over();
+          const p = document.querySelector("#card p"),
+            was = town.why(town.game);
+          if (!p.textContent.startsWith(was)) throw new Error("the card doesn't give the reason");
+          p.textContent = p.textContent.replace(was, town.why(g));
+        },
+        { lostFar: 0, lostOut: 0, lostHome: 0, dry: 0, ...plain, ...reason },
+      );
+      await see(`lost: ${JSON.stringify(reason)}`);
+    }
+    /* the endless nights: the names of twelve in a row are all of them */
+    for (let n = 1; n <= 12; n++) {
+      await page.evaluate((n) => town.goNight(n), n);
+      await see(`endless night ${n}`);
+    }
+    for (const [solved, nights] of [
+      [12, 1],
+      [ids.length, 2],
+      [ids.length, 14],
+    ]) {
+      await page.evaluate(
+        ([solved, nights]) => {
+          town.save.done = Object.fromEntries(town.levels.slice(0, solved).map((l) => [l.id, 3]));
+          town.save.night = nights;
+          town.menu();
+        },
+        [solved, nights],
+      );
+      await see(`the menu, ${solved} nights done and ${nights} endless`);
+    }
+  },
   "keep-them-warm": async (page, see) => {
     const ids = await page.evaluate(() => {
       warm.save.known = [];
