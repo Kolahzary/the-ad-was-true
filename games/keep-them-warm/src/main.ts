@@ -3,6 +3,7 @@ import {
   $,
   chaptersOf,
   clamp,
+  figures,
   fonts,
   frames,
   keep,
@@ -13,6 +14,7 @@ import {
   show,
   starRow,
   still,
+  t,
 } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
@@ -247,13 +249,15 @@ const act = (a: Act): boolean => {
   if (guest.length && !s.done && mode === "play") tip(guest.map(greet).join(" "), 5);
   else if (told && !s.done && mode === "play")
     tip(
-      told.what === "blown"
-        ? "The wind blew the fire out."
-        : told.what === "burst"
-          ? "The storm pushed the door open."
-          : told.at === "roof"
-            ? "So much snow! The blanket came down."
-            : "The storm tore the blanket down.",
+      t(
+        told.what === "blown"
+          ? "The wind blew the fire out."
+          : told.what === "burst"
+            ? "The storm pushed the door open."
+            : told.at === "roof"
+              ? "So much snow! The blanket came down."
+              : "The storm tore the blanket down.",
+      ),
       4,
     );
   return true;
@@ -284,6 +288,15 @@ const NEIGHBOUR: Record<Neighbour, string> = {
   aunt: "Aunt Olga",
   twins: "The twins",
 };
+/** The same people in the middle of a sentence. */
+const GUEST: Record<Neighbour, string> = {
+  miller: "the miller",
+  smith: "the smith",
+  baker: "the baker",
+  postman: "the postman",
+  aunt: "Aunt Olga",
+  twins: "the twins",
+};
 const BRINGS: Record<Item, string> = {
   plank: "a plank",
   log: "a log",
@@ -299,13 +312,14 @@ const oClock = (i: number) => ((5 + 12 - level.sky.length + i) % 12) + 1,
   /** Which door, if there are two. */
   door = (k: Knock) => {
     const low = level.rooms[level.rooms.length - 1];
-    return low.left === "d" && low.right === "d" ? `the ${k.at} door` : "the door";
+    return t(low.left !== "d" || low.right !== "d" ? "the door" : k.at === "left" ? "the left door" : "the right door");
   },
   greet = (e: Effect) => {
-    const k = e.knock!;
+    const k = e.knock!,
+      says = { who: t(NEIGHBOUR[k.who]), what: t(BRINGS[k.brings]), door: door(k) };
     return e.what === "came"
-      ? `${NEIGHBOUR[k.who]} brought ${BRINGS[k.brings]}. Now ${door(k)} stands open.`
-      : `Nobody opens ${door(k)}. ${NEIGHBOUR[k.who]} ${many(k) ? "go" : "goes"} home again.`;
+      ? t("{who} brought {what}. Now {door} stands open.", says)
+      : t(many(k) ? "Nobody opens {door}. {who} go home again." : "Nobody opens {door}. {who} goes home again.", says);
   };
 /** Who has knocked so far, and whether they came in. */
 let met: Effect[] = [];
@@ -315,10 +329,12 @@ const blame = () => {
     const k = e.knock!,
       came = e.what === "came";
     if (k.hour >= s.hour || answers(level, k, came) > 0 || answers(level, k, !came) <= 0) continue;
-    const who = NEIGHBOUR[k.who];
-    return came
-      ? `${who} came in at ${oClock(k.hour)} o'clock with ${BRINGS[k.brings]}, and so did the cold. It wasn't worth it.`
-      : `${who} knocked at ${oClock(k.hour)} o'clock with ${BRINGS[k.brings]}, and nobody opened.`;
+    return t(
+      came
+        ? "{who} came in at {n} o'clock with {what}, and so did the cold. It wasn't worth it."
+        : "{who} knocked at {n} o'clock with {what}, and nobody opened.",
+      { who: t(NEIGHBOUR[k.who]), n: oClock(k.hour), what: t(BRINGS[k.brings]) },
+    );
   }
   return "";
 };
@@ -336,20 +352,20 @@ const visitors = (v: State, hour: number, lead: number) => {
       here = k.hour === hour,
       came = now?.log.find((e) => e.knock === k)?.what;
     if (here && now && now.t > lead * 0.5) {
-      const t = now.t - lead * 0.5;
+      const since = now.t - lead * 0.5;
       if (came === "came") {
         /* a step inside, and the thing goes to the shelf */
-        const q = clamp(t / 0.4, 0, 1),
-          go = clamp((t - 0.75) / 0.6, 0, 1);
+        const q = clamp(since / 0.4, 0, 1),
+          go = clamp((since - 0.75) / 0.6, 0, 1);
         A.neighbour(g, k.who, x - side * 13 * q, y + H - 8, time, go ? undefined : k.brings, 1.18);
         if (go > 0 && go < 1)
           A.thing(g, k.brings, mix(x - side * 13, W / 2, go), mix(y + H - 30, y + H + 60, go * go), 1);
-      } else A.says(g, x, y + 22, side, "Another time!");
+      } else A.says(g, x, y + 22, side, t("Another time!"));
       continue;
     }
     if (here && v.rooms[n].open[at] && !v.rooms[n].on[at]) A.neighbour(g, k.who, x, y + H - 9, time, k.brings, 0.98);
-    if (here && !now) A.says(g, x, y + 22 - Math.abs(Math.sin(time * 5)) * 2, side, "Knock!");
-    else A.note(g, x, y, `${oClock(k.hour)}`, k.brings, 0, time);
+    if (here && !now) A.says(g, x, y + 22 - Math.abs(Math.sin(time * 5)) * 2, side, t("Knock!"));
+    else A.note(g, x, y, figures(oClock(k.hour)), k.brings, 0, time);
   }
 };
 
@@ -462,8 +478,10 @@ const feels = (r: R.Room): A.Feel => {
   const over = r.warm - R.line(r);
   return over <= 0 ? "frozen" : over <= 2 ? "cold" : over <= 5 ? "fine" : "warm";
 };
-const DEG = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(n)}°`,
-  BY = (n: number) => `${n < 0 ? "−" : "+"}${Math.abs(n)}`;
+const DEG = (n: number) => figures(`${n < 0 ? "−" : ""}${Math.abs(n)}°`),
+  BY = (n: number) => figures(`${n < 0 ? "−" : "+"}${Math.abs(n)}`),
+  /** How long the stove still has something to burn. */
+  LEFT = (n: number) => t("{n} h", { n });
 /** The board with the degrees: now, and in an hour. */
 const board = (n: number, warm: number, then: number | null, line: number) => {
   const y = Y(n) + (n === 0 ? -20 : 9),
@@ -629,7 +647,7 @@ const draw = (dt: number) => {
         ty = Y(e.room) + (e.room === 0 ? 0 : 25);
       A.words(
         g,
-        e.at === "hatch" ? "↑ 1" : BY(e.by),
+        e.at === "hatch" ? `↑ ${figures(1)}` : BY(e.by),
         mix(bx, 146, q),
         mix(by, ty, q),
         19,
@@ -640,7 +658,7 @@ const draw = (dt: number) => {
     }
     if (!now)
       for (let i = 0; i < n; i++)
-        if (s.rooms[i].fuel) A.words(g, `${s.rooms[i].fuel} h`, AT.stove, Y(i) + H - 13, 14, "#fff", 4);
+        if (s.rooms[i].fuel) A.words(g, LEFT(s.rooms[i].fuel), AT.stove, Y(i) + H - 13, 14, "#fff", 4);
   }
   if (mode === "play" && !s.done && !now) glow();
   if (way.length && mode === "play" && !now && held === null) hintWay();
@@ -715,7 +733,7 @@ const hint = () => {
   finish();
   choose(null);
   thinking = R.search(level, s);
-  tip("Thinking…", 20);
+  tip(t("Thinking…"), 20);
 };
 const think = () => {
   if (!thinking) return;
@@ -726,20 +744,20 @@ const think = () => {
   thinking = null;
   if (w) {
     way = w;
-    if (!hinted) tip("Do what the hand shows. A hint costs one star.", 4);
+    if (!hinted) tip(t("Do what the hand shows. A hint costs one star."), 4);
     else tip("", 0);
     hinted = true;
     hud();
     return;
   }
   /* too late: that much is free */
-  tip("Nobody gets through the night from here. Go back an hour or two.", 5);
+  tip(t("Nobody gets through the night from here. Go back an hour or two."), 5);
   $("back").classList.add("now");
 };
 
 /* ---------- words and buttons ---------- */
-const tip = (t: string, sec = 3) => {
-  $("tip").textContent = t;
+const tip = (what: string, sec = 3) => {
+  $("tip").textContent = what;
   tipT = sec;
 };
 const NAME: Record<Item, string> = {
@@ -799,10 +817,10 @@ const hud = () => {
     ? have
         .map(
           (i) =>
-            `<button data-item="${i}" class="${held === i ? "on" : ""} ${hi === i ? "now" : ""}" aria-label="${NAME[i]}, ${s.items[i]}"><canvas></canvas>${s.items[i]! > 1 ? `<b>${s.items[i]}</b>` : ""}</button>`,
+            `<button data-item="${i}" class="${held === i ? "on" : ""} ${hi === i ? "now" : ""}" aria-label="${t("{what}, {n}", { what: t(NAME[i]), n: s.items[i]! })}"><canvas></canvas>${s.items[i]! > 1 ? `<b>${figures(s.items[i]!)}</b>` : ""}</button>`,
         )
         .join("")
-    : `<p>${s.hour < (level.knocks?.[0].hour ?? 0) ? "Nothing at all. But the neighbours are coming." : "Nothing left. But you can take things down again."}</p>`;
+    : `<p>${t(s.hour < (level.knocks?.[0].hour ?? 0) ? "Nothing at all. But the neighbours are coming." : "Nothing left. But you can take things down again.")}</p>`;
   $("shelf")
     .querySelectorAll("canvas")
     .forEach((c, i) => icon(c, 44, (q) => A.thing(q, have[i], 22, 23, 0.95)));
@@ -811,8 +829,8 @@ const hours = () => {
   const n = level.sky.length,
     row = level.knocks ?? [];
   $("hours").innerHTML =
-    [...level.sky].map((_, i) => `<div><canvas></canvas><b>${oClock(i)}</b></div>`).join("") +
-    `<div class="sun"><canvas></canvas><b>6</b></div>`;
+    [...level.sky].map((_, i) => `<div><canvas></canvas><b>${figures(oClock(i))}</b></div>`).join("") +
+    `<div class="sun"><canvas></canvas><b>${figures(6)}</b></div>`;
   $("hours")
     .querySelectorAll("canvas")
     .forEach((c, i) => icon(c, 26, (q) => A.sky(q, level.sky[i] ?? "sun", 13, 13)));
@@ -839,11 +857,15 @@ $("hours").onclick = (e) => {
   const who = (level.knocks ?? []).filter((k) => k.hour === i);
   tip(
     [
-      ...who.map(
-        (k) =>
-          `${oClock(i)} o'clock: ${NEIGHBOUR[k.who].replace("The", "the")} ${many(k) ? "come" : "comes"} to ${door(k)} with ${BRINGS[k.brings]}.`,
+      ...who.map((k) =>
+        t(
+          many(k)
+            ? "{n} o'clock: {who} come to {door} with {what}."
+            : "{n} o'clock: {who} comes to {door} with {what}.",
+          { n: oClock(i), who: t(GUEST[k.who]), door: door(k), what: t(BRINGS[k.brings]) },
+        ),
       ),
-      SKY[level.sky[i]] ?? "Morning. Everybody has to be above 0° until then.",
+      level.sky[i] ? t(SKY[level.sky[i]]) : t("Morning. Everybody has to be above 0° until then."),
     ].join(" "),
     who.length ? 9 : 6,
   );
@@ -853,15 +875,17 @@ const choose = (h: Item | number | null) => {
   hover = null;
   if (typeof h === "string") {
     play("pick");
-    tip(targets().length ? USE[h] : `${NAME[h]}: nothing to do with it right now.`, 5);
+    tip(targets().length ? t(USE[h]) : t("{what}: nothing to do with it right now.", { what: t(NAME[h]) }), 5);
   } else if (typeof h === "number") {
     play("pick");
     tip(
-      targets().length
-        ? s.rooms[h].wrapped
-          ? "Tap the other room to go there, or them again to take the blanket."
-          : "Tap the other room to go there."
-        : "The hatch is closed. They can't get through.",
+      t(
+        targets().length
+          ? s.rooms[h].wrapped
+            ? "Tap the other room to go there, or them again to take the blanket."
+            : "Tap the other room to go there."
+          : "The hatch is closed. They can't get through.",
+      ),
       5,
     );
   }
@@ -872,7 +896,7 @@ const NEW: Record<string, [(q: Q) => void, string]> = {
   night: [
     (q) => {
       A.sky(q, ".", 32, 24);
-      A.words(q, "−1°", 32, 56, 20, "#cfe6ff", 0);
+      A.words(q, DEG(-1), 32, 56, 20, "#cfe6ff", 0);
     },
     "The night takes 1° every hour. At 0° they have to leave. And everything you do takes an hour.",
   ],
@@ -905,7 +929,7 @@ const NEW: Record<string, [(q: Q) => void, string]> = {
   roof: [
     (q) => {
       A.sky(q, "s", 32, 22);
-      A.words(q, "−3°", 32, 56, 20, "#cfe6ff", 0);
+      A.words(q, DEG(-3), 32, 56, 20, "#cfe6ff", 0);
     },
     "A hole in the roof: 1° an hour, but 3° when it snows. A plank closes it.",
   ],
@@ -996,17 +1020,18 @@ const go = (id: string) => {
   reset(l);
   for (const el of ["menu", "card", "ad"]) show(el, false);
   for (const el of ["hud", "bar", "hours"]) show(el, true);
-  $("name").textContent = `${label(id)} ${l.name}`;
-  between.played(`${label(id)} ${l.name}`, id);
+  const name = `${figures(label(id))} ${t(l.name)}`;
+  $("name").textContent = name;
+  between.played(name, id);
   hud();
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
   if (!fresh.length) {
-    if (l.tip) tip(l.tip, 6);
+    if (l.tip) tip(t(l.tip), 6);
     return;
   }
   mode = "info";
   const c = $("card");
-  c.innerHTML = `<h2>Something new</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${NEW[k][1]}</p></div>`).join("")}<button class="go" id="ok">Got it</button>`;
+  c.innerHTML = `<h2>${t("Something new")}</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${t(NEW[k][1])}</p></div>`).join("")}<button class="go" id="ok">${t("Got it")}</button>`;
   c.querySelectorAll("canvas").forEach((q, i) =>
     icon(q, 64, (b) => {
       b.translate(-(shifted[fresh[i]] ?? 0), 0);
@@ -1018,7 +1043,7 @@ const go = (id: string) => {
     store();
     show("card", false);
     mode = "play";
-    if (l.tip) tip(l.tip, 6);
+    if (l.tip) tip(t(l.tip), 6);
   };
   show("card", true);
   $("ok").focus({ preventScroll: true });
@@ -1052,7 +1077,7 @@ const menu = () => {
   list.paint();
   /* who had seen the end of the winter should see that it goes on */
   if (levels.slice(0, OLD).every((l) => save.done[l.id]) && !levels.slice(OLD).some((l) => save.done[l.id]))
-    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new nights are waiting!<br>`);
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new nights are waiting!", { n: levels.length - OLD })}<br>`);
   tellUpdated(save, $("chapters"));
 };
 const over = () => {
@@ -1066,13 +1091,28 @@ const over = () => {
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     markWon(save, level.id);
     store();
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${following ? "Good morning" : "The winter is over"}</h2><p>${DEG(warm)} at sunrise. ${warm >= level.stars[1] ? "Warmer than that is hardly possible." : `Three stars take ${DEG(level.stars[1])}.`}${hinted ? " The hint cost a star." : ""}</p>${following ? `<button class="go" id="nx">Next night</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Nights</button></div>`;
+    const says = [
+      t("{warm} at sunrise.", { warm: DEG(warm) }),
+      warm >= level.stars[1]
+        ? t("Warmer than that is hardly possible.")
+        : t("Three stars take {n}.", { n: DEG(level.stars[1]) }),
+    ];
+    if (hinted) says.push(t("The hint cost a star."));
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(following ? "Good morning" : "The winter is over")}</h2><p>${says.join(" ")}</p>${following ? `<button class="go" id="nx">${t("Next night")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Nights")}</button></div>`;
     if (following) $("nx").onclick = () => go(following.id);
   } else {
     between.lost();
     const left = level.sky.length - s.hour,
-      why = blame();
-    c.innerHTML = `<h2>Too cold</h2><p>They went over to the neighbours, ${left ? `${left} ${left > 1 ? "hours" : "hour"} before sunrise` : "just before sunrise"}. ${why || "Go back and do something else with that hour."}</p><button class="go" id="bk">One hour back</button><div class="two"><button id="ag">Start over</button><button id="lv">Nights</button></div>`;
+      why = blame(),
+      gone = t(
+        left > 1
+          ? "They went over to the neighbours, {n} hours before sunrise."
+          : left
+            ? "They went over to the neighbours, {n} hour before sunrise."
+            : "They went over to the neighbours, just before sunrise.",
+        { n: left },
+      );
+    c.innerHTML = `<h2>${t("Too cold")}</h2><p>${gone} ${why || t("Go back and do something else with that hour.")}</p><button class="go" id="bk">${t("One hour back")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Nights")}</button></div>`;
     $("bk").onclick = back;
   }
   $("ag").onclick = again;
@@ -1086,7 +1126,7 @@ const pause = () => {
   mode = "pause";
   choose(null);
   const c = $("card");
-  c.innerHTML = `<h2>Paused</h2><p>The night waits for you. An hour only passes when you do something.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Nights</button></div><div class="two"><button data-all>All games</button></div>`;
+  c.innerHTML = `<h2>${t("Paused")}</h2><p>${t("The night waits for you. An hour only passes when you do something.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Nights")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`;
   $("on").onclick = () => {
     wake();
     show("card", false);
@@ -1107,11 +1147,13 @@ const AD: Level = {
   items: { plank: 1, log: 1, match: 2 },
   stars: [3, 6],
 };
-const AD_WAY: [Act, string][] = [
-  [{ do: "put", item: "log", room: 0, at: "stove" }, "The WINDOW first!"],
-  [{ do: "put", item: "plank", room: 0, at: "stove" }, "NOT THE PLANK!!"],
-  [{ do: "wait" }, "Do SOMETHING!"],
+const AD_WAY: Act[] = [
+  { do: "put", item: "log", room: 0, at: "stove" },
+  { do: "put", item: "plank", room: 0, at: "stove" },
+  { do: "wait" },
 ];
+/** What the picture shouts meanwhile. */
+const AD_SAYS = ["The WINDOW first!", "NOT THE PLANK!!", "Do SOMETHING!"];
 const startAd = () => {
   mode = "ad";
   reset(AD);
@@ -1119,7 +1161,7 @@ const startAd = () => {
   adStep = -1;
   for (const el of ["menu", "hud", "bar", "hours", "card"]) show(el, false);
   show("ad", true);
-  $("cap").textContent = "Only 1% get them through the night";
+  $("cap").textContent = t("Only 1% get them through the night");
 };
 const adTick = (dt: number) => {
   adT += dt;
@@ -1127,13 +1169,13 @@ const adTick = (dt: number) => {
     each = 2.5,
     i = Math.floor((adT - first) / each),
     k = (((adT - first) % each) + each) % each,
-    a = AD_WAY[i]?.[0],
+    a = AD_WAY[i],
     rest: [number, number] = [W / 2, H + 50];
   finger = [rest[0] + Math.sin(adT * 3) * 8, rest[1], 0];
   held = null;
   drag = null;
   if (a && i >= 0) {
-    $("cap").textContent = AD_WAY[i][1];
+    $("cap").textContent = t(AD_SAYS[i]);
     if (a.do === "put" && adStep < i) {
       const [x, y] = place(0, a.at),
         e = clamp(k / 0.9, 0, 1),
@@ -1148,7 +1190,7 @@ const adTick = (dt: number) => {
     }
   }
   if (s.done && !now) {
-    $("cap").textContent = "The plank was for the WINDOW";
+    $("cap").textContent = t("The plank was for the WINDOW");
     if ((overAt += dt) > 2.4) yourTurn();
   } else if (adT > 16) yourTurn();
 };
@@ -1161,7 +1203,7 @@ const yourTurn = () => {
   held = drag = null;
   mode = "over";
   const c = $("card");
-  c.innerHTML = `<h2>Your turn</h2><p>This is the real game, not a video of one. Tap a thing, then tap where it should go. Nothing happens until you do something, so take your time.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Nights</button></div>`;
+  c.innerHTML = `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Tap a thing, then tap where it should go. Nothing happens until you do something, so take your time.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Nights")}</button></div>`;
   $("st").onclick = () => go(levels[0].id);
   $("lv").onclick = menu;
   show("card", true);
@@ -1200,7 +1242,7 @@ const poke = (x: number, y: number) => {
   /* taking it back costs an hour, so a tap on the pot itself only says how */
   const [hx, hy] = inHouse(x, y);
   if (s.rooms.some((r, n) => r.on.roof === "pot" && Math.hypot(hx - A.POT[0], hy - Y(n) - A.POT[1]) < 20)) {
-    tip("The pot waits for snow. Tap the hole in the roof to take it back.");
+    tip(t("The pot waits for snow. Tap the hole in the roof to take it back."));
     return;
   }
   const hit = nearest(x, y, all, 40);
@@ -1210,21 +1252,19 @@ const poke = (x: number, y: number) => {
   if (at === "people") {
     if (level.rooms.length > 1) choose(n);
     else if (r.wrapped) act({ do: "take", room: n, at });
-    else tip(`They have to stay above ${DEG(R.line(r))}.`);
+    else tip(t("They have to stay above {n}.", { n: DEG(R.line(r)) }));
     return;
   }
   if (at === "stove") {
     tip(
       r.lit
-        ? `The fire burns for ${r.fuel} more ${r.fuel > 1 ? "hours" : "hour"}.`
-        : r.fuel
-          ? "The fire is out. A match lights it again."
-          : "Cold. Give it something to burn.",
+        ? t(r.fuel > 1 ? "The fire burns for {n} more hours." : "The fire burns for {n} more hour.", { n: r.fuel })
+        : t(r.fuel ? "The fire is out. A match lights it again." : "Cold. Give it something to burn."),
     );
     return;
   }
   if (at === "axe") {
-    tip("The axe makes two planks out of a table.");
+    tip(t("The axe makes two planks out of a table."));
     return;
   }
   if (r.on[at]) {
@@ -1237,19 +1277,26 @@ const poke = (x: number, y: number) => {
       const k = n === level.rooms.length - 1 && expected(at as "left" | "right", s.hour);
       tip(
         k
-          ? `${oClock(k.hour)} o'clock: ${NEIGHBOUR[k.who].replace("The", "the")} ${many(k) ? "come" : "comes"} with ${BRINGS[k.brings]}, if nothing stands in front of the door.`
-          : "The door is shut. A storm pushes it open if nothing stands against it.",
+          ? t(
+              many(k)
+                ? "{n} o'clock: {who} come with {what}, if nothing stands in front of the door."
+                : "{n} o'clock: {who} comes with {what}, if nothing stands in front of the door.",
+              { n: oClock(k.hour), who: t(GUEST[k.who]), what: t(BRINGS[k.brings]) },
+            )
+          : t("The door is shut. A storm pushes it open if nothing stands against it."),
         k ? 6 : 3,
       );
     }
     return;
   }
   tip(
-    at === "roof"
-      ? "A hole in the roof. A plank closes it. A blanket too, until it snows."
-      : at === "hatch"
-        ? "Warm air goes up here. A plank or a blanket closes it."
-        : "Broken. A plank or a blanket closes it.",
+    t(
+      at === "roof"
+        ? "A hole in the roof. A plank closes it. A blanket too, until it snows."
+        : at === "hatch"
+          ? "Warm air goes up here. A plank or a blanket closes it."
+          : "Broken. A plank or a blanket closes it.",
+    ),
   );
 };
 const playing = () => mode === "play" && !s.done;
@@ -1337,9 +1384,11 @@ $("shelf").addEventListener("click", (e) => {
     choose(held === i ? null : i);
     if (held === i)
       tip(
-        `${USE[i]} Press ${targets()
-          .map((_, n) => n + 1)
-          .join(" or ")}.`,
+        `${t(USE[i])} ${t("Press {keys}.", {
+          keys: targets()
+            .map((_, n) => figures(n + 1))
+            .join(` ${t("or")} `),
+        })}`,
         6,
       );
     (document.querySelector(`#shelf [data-item="${i}"]`) as HTMLElement | null)?.focus();
@@ -1402,7 +1451,7 @@ const tick = (dt: number) => {
       if (overAt > (s.frozen < 0 ? 1.1 : 0.7)) over();
     } else if ((bored += dt) > 45 && !way.length && past.length < 2) {
       bored = -60;
-      tip("Stuck? The light bulb shows a good way.", 5);
+      tip(t("Stuck? The light bulb shows a good way."), 5);
     }
   }
   cv.style.visibility = mode === "menu" ? "hidden" : "";
@@ -1442,8 +1491,15 @@ Object.assign(window, {
     act,
     back,
     hint,
+    pause,
     tick,
     levels,
+    /** For looking at what they say. */
+    choose,
+    poke,
+    over,
+    startAd,
+    NEW: Object.keys(NEW),
     /** Where a place is on the screen. */
     at: (n: number, at: Spot) => {
       const [x, y] = place(n, at);

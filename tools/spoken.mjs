@@ -365,6 +365,100 @@ const GAMES = {
     for (const by of ["bean", "stone", "cabbage", "potato"])
       await end(by, levels - 1, { turns: 1, harm: [{ lane: 1, by, dmg: 50 }] });
   },
+  "keep-them-warm": async (page, see) => {
+    const ids = await page.evaluate(() => {
+      warm.save.known = [];
+      return warm.levels.map((l) => l.id);
+    });
+    for (const id of ids) {
+      await page.evaluate((id) => warm.go(id), id);
+      if (await page.locator("#ok:visible").count()) {
+        await see(`${id}, new`);
+        await page.click("#ok");
+      }
+      await see(id);
+      /* what every hour, every thing and every place says, and whoever knocks. Tapping can cost an hour, so the night begins anew each time */
+      await page.evaluate((id) => {
+        const at = (n, spot) => warm.at(n, spot);
+        for (const hour of document.querySelectorAll("#hours div")) hour.click();
+        for (const item in warm.state.items) warm.choose(item);
+        warm.state.rooms.forEach((_, n) => {
+          for (const spot of ["left", "right", "roof", "stove", "hatch", "axe", "people"]) {
+            warm.go(id);
+            warm.poke(...at(n, spot));
+            warm.choose(null);
+          }
+        });
+        warm.go(id);
+        while (!warm.state.done) {
+          warm.act({ do: "wait" });
+          for (let i = 0; i < 4; i++) warm.tick(0.4);
+        }
+      }, id);
+      await see(`${id}, everything tapped`);
+    }
+    /* the longest things that are said, each one looked at */
+    for (const [id, hour] of [
+      ["wind", 0],
+      ["both-at-once", 0],
+      ["whole-street", 1],
+    ])
+      if (ids.includes(id)) {
+        await page.evaluate(
+          ([id, hour]) => {
+            warm.go(id);
+            document.querySelectorAll("#hours div")[hour].click();
+          },
+          [id, hour],
+        );
+        await see(`${id}, hour ${hour}`);
+      }
+    /* the cards after every night, lost by waiting; each advice is looked at once */
+    const seen = new Set();
+    for (const id of ids) {
+      const says = await page.evaluate((id) => {
+        warm.go(id);
+        while (!warm.state.done) warm.act({ do: "wait" });
+        warm.over();
+        return document.querySelector("#card").textContent.replace(/[\d۰-۹]+/g, "");
+      }, id);
+      if (seen.has(says)) continue;
+      seen.add(says);
+      await see(`${id}, after waiting`);
+    }
+    for (const [id, warmth] of [
+      [ids[0], 1],
+      [ids[0], 12],
+      [ids[ids.length - 1], 1],
+      [ids[ids.length - 1], 12],
+    ]) {
+      await page.evaluate(
+        ([id, warmth]) => {
+          warm.go(id);
+          Object.assign(warm.state, { done: true, frozen: -1 });
+          for (const r of warm.state.rooms) r.warm = warmth;
+          warm.over();
+        },
+        [id, warmth],
+      );
+      await see(`${id}, won with ${warmth}`);
+    }
+    /* a hint, in a night that can be won and in one that can't any more */
+    for (const lost of [false, true]) {
+      await page.evaluate((lost) => {
+        warm.go("wind");
+        if (lost) for (const r of warm.state.rooms) r.warm = 1;
+        warm.hint();
+        for (let i = 0; i < 400 && document.querySelector("#tip").textContent.includes("…"); i++) warm.tick(0.01);
+      }, lost);
+      await see(lost ? "no hint any more" : "a hint");
+    }
+    await page.evaluate(() => {
+      warm.save.done = Object.fromEntries(warm.levels.slice(0, 30).map((l) => [l.id, 3]));
+      warm.menu();
+    });
+    await see("the menu, the old nights done");
+  },
   "save-the-king": async (page, see) => {
     const ids = await page.evaluate(() => {
       king.save.known = [];
