@@ -15,7 +15,7 @@ export const en = {
   back: "Back",
   surprise: "Surprise me",
   source: (month: string) => `Source, ${month}`,
-  paste: "Paste my progress",
+  settings: "Open Settings",
   newest: "Get the newest app",
   yes: "Yes, please!",
   no: "No",
@@ -114,16 +114,13 @@ export const en = {
   notNow: "That doesn't work just now. Please try again later.",
 
   /* ---------- progress and the app ---------- */
-  isCode: "That is your progress. I can't load it from a message: tap the button and paste it there.",
-  progress: `Bring your stars from the app or the website.
+  isCode: "That is your code. I can't use it from a message: tap the button and paste it there.",
+  progress: `The same stars in the app, on the website and here. Link them once, then it goes by itself.
 
-First, open Settings in the app. Is there no "Copy my progress"? Then your app is too old: get the newest one below and install it over the old one. Your progress stays. Don't uninstall the old app, that deletes your progress.
-(An old app may say "Newest" there. That is only about the games.)
+Is there no "Link my devices" in the Settings of your app? Then it is too old: get the newest one below and install it over the old one. Your progress stays. Don't uninstall the old app, that deletes your progress.
 
-Then:
-1. In Settings, in the app or on the website, tap "Copy my progress".
-2. Come back here, tap "Paste my progress" below and paste it.
-3. Tap "Load this code". If it asks, take "Keep the best of both".`,
+1. In the app or on the website, open Settings and tap "Link my devices". Copy the code that comes up.
+2. Come back here and tap "Open Settings" below. Paste the code and tap "Link this device".`,
   app: `The app is for Android 8 or newer. No ads, and it works offline.
 
 1. Tap the button and download the file that ends in .apk.

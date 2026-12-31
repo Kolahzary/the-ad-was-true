@@ -242,7 +242,7 @@ for (const g of list) {
     newest = "https://github.com/Kolahzary/the-ad-was-true/releases/latest",
     settings = readFileSync(new URL("../site/settings.html", import.meta.url), "utf8");
   /* the words on the buttons have to be the ones that people see there */
-  for (const words of ["Copy my progress", "Load this code", "Keep the best of both"])
+  for (const words of ["Link my devices", "Link this device"])
     check(p.text.includes(`"${words}"`) && settings.includes(`>${words}<`), "the steps and the page differ in", words);
   check(opens(p).join() === `${SITE}?tgWebAppStartParam=progress`, "/progress opens", opens(p));
   for (const a of [p, app]) {
@@ -262,8 +262,15 @@ for (const g of list) {
     "which phones",
   );
   const code = await pack({ savedog: '{"done":{"x":3}}' });
-  for (const t of [code, `my games ${code}`, "aB3-_".repeat(60), `${"aB3-_".repeat(60)}.`])
-    check((await says(t)).text.startsWith("That is your progress") && opens(await says(t))[0] === opens(p)[0], "to", t);
+  for (const t of [
+    code,
+    `my games ${code}`,
+    `ADLINK1-${"AB12-".repeat(7)}`,
+    `adlink1-${"ab12-".repeat(7)}`,
+    "aB3-_".repeat(60),
+    `${"aB3-_".repeat(60)}.`,
+  ])
+    check((await says(t)).text.startsWith("That is your code") && opens(await says(t))[0] === opens(p)[0], "to", t);
 }
 for (const [what, w] of [
   ["down", () => Promise.reject(new Error("down"))],

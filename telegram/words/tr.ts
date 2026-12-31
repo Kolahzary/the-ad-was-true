@@ -15,7 +15,7 @@ export const tr: Words = {
   back: "Geri",
   surprise: "Şaşırt beni",
   source: (month) => `Kaynak, ${month}`,
-  paste: "İlerlememi yapıştır",
+  settings: "Ayarları aç",
   newest: "En yeni uygulamayı indir",
   yes: "Evet, lütfen!",
   no: "Hayır",
@@ -112,16 +112,13 @@ export const tr: Words = {
   notNow: "Bu şu anda olmuyor. Lütfen daha sonra yeniden dene.",
 
   /* ---------- progress and the app ---------- */
-  isCode: "Bu senin ilerleme kodun. Onu mesajdan yükleyemem: düğmeye dokun ve oraya yapıştır.",
-  progress: `Yıldızlarını uygulamadan ya da web sitesinden buraya taşı.
+  isCode: "Bu senin kodun. Onu mesajdan kullanamam: düğmeye dokun ve oraya yapıştır.",
+  progress: `Uygulamada, web sitesinde ve burada aynı yıldızlar. Bir kez bağla, gerisi kendiliğinden olur.
 
-Önce uygulamada Ayarlar'ı aç. "İlerlememi kopyala" yok mu? O zaman uygulaman eski: en yenisini aşağıdan indirip eskisinin üzerine kur. İlerlemen kaybolmaz. Eski uygulamayı silme, silersen ilerlemen de silinir.
-(Eski uygulamada "En yeni" yazabilir. O yalnızca oyunlar için.)
+Uygulamanın Ayarlar'ında "Cihazlarımı bağla" yok mu? O zaman uygulaman eski: en yenisini aşağıdan indirip eskisinin üzerine kur. İlerlemen kaybolmaz. Eski uygulamayı silme, silersen ilerlemen de silinir.
 
-Sonra:
-1. Uygulamada ya da web sitesinde Ayarlar'a gir ve "İlerlememi kopyala"ya dokun.
-2. Buraya dön, aşağıdaki "İlerlememi yapıştır" düğmesine dokun ve yapıştır.
-3. "Bu kodu yükle"ye dokun. Sorarsa "İkisinin de en iyisi kalsın"ı seç.`,
+1. Uygulamada ya da web sitesinde Ayarlar'ı aç ve "Cihazlarımı bağla"ya dokun. Çıkan kodu kopyala.
+2. Buraya dön ve aşağıdaki "Ayarları aç" düğmesine dokun. Kodu yapıştır ve "Bu cihazı bağla"ya dokun.`,
   app: `Uygulama Android 8 ve üstü için. Reklam yok, internetsiz de çalışır.
 
 1. Düğmeye dokun ve sonu .apk ile biten dosyayı indir.

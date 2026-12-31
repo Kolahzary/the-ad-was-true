@@ -159,8 +159,8 @@ export const flows = {
       await ann.write(code);
       t.check(/paste/i.test(ann.said()), "a code in the chat gives", ann.said());
       await ann.write("/progress");
-      let w = await phone.tap("Paste my progress");
-      await until(t, "Paste my progress doesn't open Settings", () => w.page.url().includes("settings.html"));
+      let w = await phone.tap("Open Settings");
+      await until(t, "the button doesn't open Settings", () => w.page.url().includes("settings.html"));
       await w.page.fill("#code", code);
       await w.page.click("#load");
       await w.page.waitForSelector("#both:visible, #yes:visible");
@@ -187,7 +187,7 @@ export const flows = {
     await ann.write("/progress");
     const names = ann.buttons().map((b) => b.text);
     t.check(
-      names.indexOf("Get the newest app") === 0 && names.includes("Paste my progress"),
+      names.indexOf("Get the newest app") === 0 && names.includes("Open Settings"),
       "/progress offers",
       names.join(),
     );

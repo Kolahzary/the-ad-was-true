@@ -91,7 +91,10 @@ for (const [l, w] of Object.entries(ALL)) {
   for (const k of new Set(list.map((g) => g.kind))) check(w.kinds[k], l, "has no word for the kind", k);
 }
 /* the bot names buttons of its own: they have to be called that. Those of the page come from its own files */
-check(fa.progress.includes(`«${fa.paste}»`) && tr.progress.includes(`"${tr.paste}"`), "progress names another button");
+check(
+  [en, tr, fa].every((w) => w.progress.includes(w.settings)),
+  "progress names another button",
+);
 
 /* ---------- who gets which ---------- */
 check(ours("tr-TR") === "tr" && ours("FA") === "fa" && !ours("tra") && !ours(undefined) && !ours("de"), "codes");

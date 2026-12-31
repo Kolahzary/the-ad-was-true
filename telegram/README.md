@@ -36,9 +36,8 @@ People open the games inside Telegram, from the bot. A small Cloudflare Worker a
   player, not older than a day.
 - How far somebody got is saved on their device, and also in their own Telegram account (`shared/cloud.js`), in the storage that Telegram gives
   every bot for every player. So it is there on their other devices. We never see it. An old Telegram without this storage keeps it on the device only.
-- What was played in the browser or in the app comes over with a code: "Play in Telegram" in the settings there copies it and opens
-  `https://t.me/<bot>?startapp=progress`, which is the settings page with the box to paste it in. "Keep the best of both" takes the better result
-  for every level.
+- What was played in the browser or in the app comes over by linking the devices, in Settings, see [devices](../devices). `https://t.me/<bot>?startapp=progress`
+  opens the settings page with the box for the code. A code that somebody sends to the bot is never noted: whoever has it has the progress.
 
 What the pages do inside Telegram is at the end of `shared/between.js`: a drag in a game doesn't close the window, Telegram's Back button works like
 the phone's in our app, games pause when the window is made small, and links to other websites open in the browser. Everywhere else it does nothing.

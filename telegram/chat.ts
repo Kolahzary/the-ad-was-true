@@ -162,8 +162,9 @@ const seenLike = ({ name, seen }: Known, env: Env) => {
     seen.flatMap((a) => rows([open(label(a), a.game), { text: w.source(month(a.seen, env.lang)), url: a.source }])),
   );
 };
-/** The progress code, sent to the bot. A long one arrives in pieces. */
-const isCode = (text: string) => /ADTRUE\d+-/.test(text) || /^[\w-]{200,}\.?$/.test(text.trim());
+/** A link code, or a progress code from before 2027, sent to the bot. Whoever has it has the progress: it is never noted. A long one arrives
+    in pieces. */
+const isCode = (text: string) => /AD(TRUE|LINK)\d+-/i.test(text) || /^[\w-]{200,}\.?$/.test(text.trim());
 
 /* ---------- wishes and reports ---------- */
 const ask = (env: Env) => {
@@ -483,7 +484,7 @@ export const answer = async (
     group = typeof m.media_group_id === "string" ? m.media_group_id : "",
     bunch = group ? `g${group}` : `m${m.message_id}`;
   /* the settings page with the box for the code. Telegram puts its own words behind a #, so the page is named in front of it */
-  const paste = { text: w.paste, web_app: { url: `${site}?tgWebAppStartParam=progress` } },
+  const paste = { text: w.settings, web_app: { url: `${site}?tgWebAppStartParam=progress` } },
     newest = { text: w.newest, url: "https://github.com/Kolahzary/the-ad-was-true/releases/latest" };
   if (text && isCode(text))
     return {

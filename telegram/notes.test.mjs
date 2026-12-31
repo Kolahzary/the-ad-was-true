@@ -30,7 +30,7 @@ const check = (yes, ...t) => {
     for (const m of tg.everybody().flatMap((p) => p.chat.filter((m) => m.bot))) {
       check(m.reply_markup?.inline_keyboard?.flat().length, name, "an answer without a button:", m.text);
       check(!/(^|\s)\/[a-z]/.test(m.text), name, "names a command:", m.text);
-      check(m.text.length < 700 || /Copy my progress/.test(m.text), name, "a long answer:", m.text);
+      check(m.text.length < 700 || /Link my devices/.test(m.text), name, "a long answer:", m.text);
     }
     tg.end();
   },
