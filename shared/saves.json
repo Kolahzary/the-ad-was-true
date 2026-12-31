@@ -145,7 +145,12 @@
     "runway": { "done": { "field": 3, "hill": 2, "bridge": 1 }, "seen": true },
     "squad": { "done": { "road": 3, "wood": 2 }, "seen": true },
     "gap": { "done": { "gap": 3, "twigs": 1 }, "seen": true },
-    "rain": { "done": { "three": 3, "next": 2 }, "seen": true, "today": { "day": 20815, "row": 2 } }
+    "rain": { "done": { "three": 3, "next": 2 }, "seen": true, "today": { "day": 20815, "row": 2 } },
+    "longnet": {
+      "done": { "first": 3, "rope": 2 },
+      "seen": true,
+      "now": { "id": "hands", "t": 41, "cash": 62, "fish": 88, "soup": 0, "own": ["net"] }
+    }
   },
   "keys": {
     "army-and-gates": "army",
@@ -191,7 +196,8 @@
     "the-short-runway": "runway",
     "one-more-soldier": "squad",
     "mind-the-gap": "gap",
-    "after-the-rain": "rain"
+    "after-the-rain": "rain",
+    "the-long-net": "longnet"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -237,6 +243,7 @@
     "rwy": "6 of 96 stars",
     "sqd": "5 of 78 stars",
     "gap": "4 of 78 stars",
-    "rin": "5 of 63 stars"
+    "rin": "5 of 63 stars",
+    "lnt": "5 of 36 stars"
   }
 }

@@ -1,0 +1,237 @@
+// The twelve days. Every day the camp has a little more, the river is a different one, and more people come.
+export type Thing = "net" | "mate" | "ice" | "kitchen" | "belt" | "cook" | "fins" | "fire" | "rope" | "grill";
+export type Light = "morning" | "noon" | "grey" | "evening" | "night" | "storm" | "feast";
+export interface Day {
+  id: string;
+  name: string;
+  tip: string;
+  /** What stands there in the morning, and what the signs sell today: what it costs in notes. */
+  has: Thing[];
+  signs: [Thing, number][];
+  /** How many are hungry for fish, and how many for soup. */
+  fish: number;
+  soup: number;
+  light: Light;
+  /** How many fish swim here. */
+  swim: number;
+  /** One of so many is red once the ice is open, 0 to 1. A red one is worth three. */
+  red: number;
+  /** x, z and radius. A net round a stone hangs on it. */
+  stones?: [number, number, number][];
+  /** Ice that drifts by, how many. It pushes. */
+  floes?: number;
+  seals?: number;
+  /** Seconds between one big shoal and the next. */
+  shoal?: number;
+  /** Metres per second towards the waterfall. */
+  stream?: number;
+  /** Seconds for three and for two stars. */
+  stars: [number, number];
+}
+export interface Chapter {
+  title: string;
+  blurb: string;
+  levels: Day[];
+}
+
+const river: Thing[] = ["net", "mate", "ice"],
+  kitchen: Thing[] = [...river, "kitchen"],
+  crew: Thing[] = [...kitchen, "belt", "cook"],
+  all: Thing[] = [...crew, "fins", "fire", "rope"];
+
+export const chapters: Chapter[] = [
+  {
+    title: "The river",
+    blurb: "One net, two posts, and a lot of hungry people behind the fence.",
+    levels: [
+      {
+        id: "first",
+        name: "The first net",
+        tip: "Swim round the fish with the net, and bring it to the other post.",
+        has: [],
+        signs: [],
+        fish: 40,
+        soup: 0,
+        light: "morning",
+        swim: 560,
+        red: 0,
+        stars: [45, 80],
+      },
+      {
+        id: "rope",
+        name: "More rope",
+        tip: "A longer net catches twice as much. The sign is beside the left post.",
+        has: [],
+        signs: [["net", 60]],
+        fish: 90,
+        soup: 0,
+        light: "noon",
+        swim: 560,
+        red: 0,
+        stars: [85, 140],
+      },
+      {
+        id: "hands",
+        name: "A pair of hands",
+        tip: "With a helper who carries, you can stay in the water.",
+        has: ["net"],
+        signs: [["mate", 90]],
+        fish: 130,
+        soup: 0,
+        light: "grey",
+        swim: 600,
+        red: 0,
+        shoal: 26,
+        stars: [80, 135],
+      },
+      {
+        id: "ice",
+        name: "Under the ice",
+        tip: "The red ones live under the ice. One of them is worth three.",
+        has: ["net", "mate"],
+        signs: [["ice", 150]],
+        fish: 165,
+        soup: 0,
+        light: "noon",
+        swim: 560,
+        red: 0.42,
+        stars: [90, 150],
+      },
+    ],
+  },
+  {
+    title: "The kitchen",
+    blurb: "Behind the gate stands a pot. Soup pays twice as much as fish.",
+    levels: [
+      {
+        id: "gate",
+        name: "Behind the gate",
+        tip: "Open the gate, light the fire, and bring fish to the pot.",
+        has: river,
+        signs: [["kitchen", 150]],
+        fish: 80,
+        soup: 30,
+        light: "morning",
+        swim: 760,
+        red: 0.25,
+        stars: [85, 140],
+      },
+      {
+        id: "stones",
+        name: "Stones",
+        tip: "A net round a stone hangs on it, and half of the fish get out.",
+        has: kitchen,
+        signs: [["belt", 120]],
+        fish: 110,
+        soup: 40,
+        light: "noon",
+        swim: 820,
+        red: 0.2,
+        stones: [
+          [-3.2, -6.7, 0.85],
+          [2.9, -5.2, 0.95],
+          [-6.9, -9.6, 0.8],
+          [6.5, -3.4, 0.9],
+        ],
+        stars: [135, 215],
+      },
+      {
+        id: "seal",
+        name: "The seal",
+        tip: "Leave the seal outside. In the net it eats a third of the fish.",
+        has: [...kitchen, "belt"],
+        signs: [["cook", 180]],
+        fish: 90,
+        soup: 70,
+        light: "evening",
+        swim: 820,
+        red: 0.25,
+        seals: 1,
+        stars: [125, 200],
+      },
+      {
+        id: "drift",
+        name: "Drift ice",
+        tip: "The ice comes down the river and pushes you and the net.",
+        has: crew,
+        signs: [["fins", 200]],
+        fish: 120,
+        soup: 70,
+        light: "grey",
+        swim: 820,
+        red: 0.3,
+        floes: 9,
+        stars: [120, 190],
+      },
+    ],
+  },
+  {
+    title: "The big fire",
+    blurb: "Longer nights, more people, and one gate that nobody has ever seen open.",
+    levels: [
+      {
+        id: "lantern",
+        name: "By lantern",
+        tip: "At night the fish follow your lantern. Take them along before you close the net.",
+        has: [...crew, "fins"],
+        signs: [["fire", 200]],
+        fish: 100,
+        soup: 100,
+        light: "night",
+        swim: 520,
+        red: 0.3,
+        stars: [135, 215],
+      },
+      {
+        id: "shoal",
+        name: "The great shoal",
+        tip: "The river is nearly empty. Wait for the big shoal, and be there in time.",
+        has: [...crew, "fins", "fire"],
+        signs: [["rope", 250]],
+        fish: 130,
+        soup: 90,
+        light: "morning",
+        swim: 170,
+        red: 0.15,
+        shoal: 17,
+        stars: [140, 230],
+      },
+      {
+        id: "storm",
+        name: "Storm",
+        tip: "The stream pulls everything to the waterfall. Start further up.",
+        has: all,
+        signs: [],
+        fish: 169,
+        soup: 110,
+        light: "storm",
+        swim: 820,
+        red: 0.3,
+        stream: 1.5,
+        seals: 1,
+        stars: [110, 180],
+      },
+      {
+        id: "last",
+        name: "The last gate",
+        tip: "In the ad this gate stays shut. Feed everybody, and then open it.",
+        has: all,
+        signs: [["grill", 500]],
+        fish: 150,
+        soup: 110,
+        light: "evening",
+        swim: 820,
+        red: 0.35,
+        stones: [
+          [-1.8, -6.2, 0.9],
+          [4.8, -10.5, 1.05],
+        ],
+        seals: 1,
+        stars: [180, 290],
+      },
+    ],
+  },
+];
+export const days: Day[] = chapters.flatMap((c) => c.levels);
+/** What the ad shows. Nobody can play it. */
+export const AD: Day = { ...days[0], id: "ad", light: "noon", fish: 169 };

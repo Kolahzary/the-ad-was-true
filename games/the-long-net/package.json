@@ -1,0 +1,25 @@
+{
+  "name": "the-long-net",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "days.ts": [
+      "name",
+      "tip",
+      "title",
+      "blurb"
+    ],
+    "main.ts": [
+      "AD_SAYS",
+      "ADVICE",
+      "BOUGHT"
+    ]
+  }
+}

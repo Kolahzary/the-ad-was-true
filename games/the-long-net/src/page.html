@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>The long net</title>
+    <meta
+      name="description"
+      content="The long net really plays like the fake mobile ads: a river full of fish, two posts, one long net, and a crowd of hungry people behind the fence. Swim round the fish, sell them, open the ice, cook soup, and open the gate that stays shut in the ad."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&display=swap"
+    />
+    <style>
+      /*SHARED*/
+      :root {
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        color-scheme: light;
+        --ink: #13293b;
+        --gold: #ffd23a;
+        --goldd: #dd9a12;
+        --cream: #f6fbff;
+        --soft: #c4dcec;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: linear-gradient(#2b6d86, #0f3850 62%, #0b2a3d) fixed;
+        color: var(--ink);
+        font:
+          600 16px/1.35 "Baloo 2",
+          system-ui,
+          sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+      }
+      #hud button {
+        background: #13293bcc;
+        box-shadow: none;
+      }
+      #hud svg {
+        stroke: #fff;
+      }
+      .pill {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 44px;
+        padding-inline: 10px 13px;
+        border-radius: 14px;
+        background: #13293bcc;
+        color: #fff;
+        font-size: 20px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      #hud .pill svg {
+        width: 25px;
+        height: 25px;
+        stroke: none;
+      }
+      #hud .st svg {
+        width: 18px;
+        height: 18px;
+        fill: #4c6678;
+      }
+      #hud .st svg.on {
+        fill: var(--gold);
+      }
+      #hud i {
+        flex: 1;
+      }
+      #left {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: calc(56px + var(--sat));
+        max-width: 640px;
+        margin: auto;
+        padding: 0 8px;
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        pointer-events: none;
+      }
+      #left .pill {
+        height: 36px;
+        font-size: 17px;
+      }
+      #left svg {
+        width: 25px;
+        height: 25px;
+      }
+      #loop {
+        position: fixed;
+        left: 50%;
+        top: calc(104px + var(--sat));
+        translate: -50% 0;
+        padding: 5px 16px 11px;
+        border-radius: 14px;
+        background: #13293bcc;
+        color: #fff;
+        font-size: 18px;
+        font-weight: 800;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      #rest {
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 6px;
+        background: var(--gold);
+        transform-origin: 0 0;
+      }
+      #note {
+        position: fixed;
+        left: 50%;
+        top: calc(162px + var(--sat));
+        translate: -50% 0;
+        width: min(calc(100% - 24px), 440px);
+        margin: 0;
+        color: #fff;
+        font:
+          400 25px/1.12 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+        text-align: center;
+        text-wrap: balance;
+        -webkit-text-stroke: 6px var(--ink);
+        paint-order: stroke fill;
+        pointer-events: none;
+        animation: pop 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+      }
+      @keyframes pop {
+        from {
+          scale: 0.6;
+          opacity: 0;
+        }
+      }
+      #hint {
+        position: fixed;
+        left: 50%;
+        bottom: calc(16px + var(--sab));
+        translate: -50% 0;
+        width: min(calc(100% - 24px), 420px);
+        margin: 0;
+        padding: 9px 14px 10px;
+        border-radius: 14px;
+        background: #13293bcc;
+        color: #fff;
+        font-size: 17px;
+        font-weight: 800;
+        line-height: 1.25;
+        text-align: center;
+        text-wrap: balance;
+        pointer-events: none;
+      }
+      #stick {
+        position: fixed;
+        width: 0;
+        height: 0;
+        pointer-events: none;
+      }
+      #stick::before,
+      #knob {
+        content: "";
+        position: absolute;
+        border-radius: 50%;
+      }
+      #stick::before {
+        inset: -58px;
+        border: 3px solid #ffffff8c;
+        background: #13293b2e;
+      }
+      #knob {
+        inset: -25px;
+        background: #ffffffd9;
+        box-shadow: inset 0 -5px #b9cddb;
+      }
+      #wait {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        margin: 0;
+        color: #fff;
+        font-size: 20px;
+        font-weight: 800;
+      }
+      #card .tip {
+        padding: 8px 12px;
+        border-radius: 14px;
+        background: #d9ecf8;
+      }
+      #card ul {
+        list-style: none;
+        margin: 0 0 14px;
+        padding: 0;
+        text-align: start;
+        font-size: 15px;
+        line-height: 1.25;
+      }
+      #card li {
+        padding: 3px 0;
+        padding-inline-start: 20px;
+        position: relative;
+      }
+      #card li::before {
+        content: "";
+        position: absolute;
+        inset-inline-start: 4px;
+        top: 10px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #2b6d86;
+      }
+      #card .two button {
+        background: #d9e8f2;
+        box-shadow: inset 0 -4px #b4cddd;
+      }
+      #card .all {
+        margin: 12px auto 0;
+      }
+      #card {
+        position: fixed;
+        left: 50%;
+        top: calc(66px + var(--sat));
+        translate: -50% 0;
+        width: min(calc(100% - 24px), 400px);
+        max-height: calc(100% - 78px - var(--sat));
+        overflow: auto;
+        background: var(--cream);
+        border-radius: 26px;
+        padding: 20px 18px 18px;
+        text-align: center;
+        box-shadow:
+          inset 0 -7px #cfe0ec,
+          0 10px 40px rgba(5, 20, 35, 0.55);
+        animation: up 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+      #menu h1 {
+        font-size: clamp(46px, 14vw, 72px);
+        color: var(--gold);
+        line-height: 0.9;
+      }
+      section {
+        margin-top: 28px;
+      }
+      section h2 {
+        font-size: 23px;
+      }
+      section p {
+        margin: 3px 0 10px;
+        color: var(--soft);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .tiles button {
+        border-radius: 14px;
+        background: var(--cream);
+        color: var(--ink);
+        box-shadow: inset 0 -5px #c3d8e6;
+        padding: 10px 0 13px;
+        text-align: center;
+      }
+      .tiles b {
+        display: block;
+        font:
+          400 21px/1.1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+      }
+      .tiles button:disabled {
+        background: #1d4c63;
+        color: #9cc3d8;
+        box-shadow: none;
+        cursor: default;
+      }
+      .tiles button:disabled .st svg {
+        fill: #39708a;
+      }
+      /* a wide, low screen */
+      @media (max-height: 480px) {
+        #left {
+          top: calc(6px + var(--sat));
+          padding-inline-end: 64px;
+        }
+        #left .pill {
+          height: 44px;
+        }
+        #loop {
+          top: calc(56px + var(--sat));
+        }
+        #note {
+          top: calc(104px + var(--sat));
+        }
+      }
+      /* a short screen: the buttons first, the rules below them */
+      @media (max-height: 560px) {
+        #card:not([hidden]) {
+          display: flex;
+          flex-direction: column;
+        }
+        #card > * {
+          flex: none;
+        }
+        #card ul {
+          order: 1;
+          margin: 14px 0 0;
+        }
+      }
+      @media (max-height: 420px) {
+        #card {
+          top: calc(8px + var(--sat));
+          max-height: calc(100% - 16px - var(--sat));
+          padding-top: 14px;
+        }
+        #card .tip {
+          order: 1;
+          margin: 14px 0 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #card,
+        #note {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="cv"
+      aria-label="A camp on a cliff above an icy river, from above. Two posts hold a long net, hungry people wait behind a counter. Drag anywhere to walk and swim."
+    ></canvas>
+    <div id="hud" hidden>
+      <button id="home" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+      <span class="pill" aria-label="Money"
+        ><svg viewBox="0 0 24 24">
+          <rect x="2" y="6" width="20" height="13" rx="2" fill="#45c753" />
+          <circle cx="12" cy="12.5" r="3.6" fill="#e9ffd9" /></svg
+        ><span id="cash">0</span></span
+      >
+      <i></i>
+      <span class="pill"><span id="time">0:00</span><span class="st" id="goal"></span></span>
+      <button class="snd" aria-label="Turn sound off">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9h4l5-5v16l-5-5H4z" />
+          <path class="w" d="M17 9q3 3 0 6" />
+          <path class="x" d="m17 9 5 6m0-6-5 6" />
+        </svg>
+      </button>
+    </div>
+    <div id="left" hidden>
+      <span class="pill" aria-label="Hungry for fish"
+        ><svg viewBox="0 0 24 24">
+          <path d="M2 12q6-8 13-3l5-3-1 6 1 6-5-3Q8 20 2 12z" fill="#bcd3e2" />
+          <circle cx="7" cy="11.200" r="1.300" fill="#13293b" /></svg
+        ><span id="nfish">0</span></span
+      >
+      <span class="pill" id="psoup" aria-label="Hungry for soup"
+        ><svg viewBox="0 0 24 24">
+          <path d="M2 11h20q-1 9-7 9H9q-6 0-7-9z" fill="#c98548" />
+          <path
+            d="M8 8q-2-2 0-4M13 8q-2-2 0-4"
+            fill="none"
+            stroke="#fff"
+            stroke-width="2"
+            stroke-linecap="round"
+          /></svg
+        ><span id="nsoup">0</span></span
+      >
+    </div>
+    <div id="loop" hidden><span id="inside"></span><span id="rest"></span></div>
+    <p id="wait" hidden>One moment</p>
+    <p id="note" role="status" hidden></p>
+    <p id="hint" role="status" hidden></p>
+    <div id="stick" hidden><span id="knob"></span></div>
+    <div id="ad" hidden>
+      <p>Ad (a fake one)</p>
+      <button id="skip">Skip ad</button>
+      <h2 id="cap"></h2>
+    </div>
+    <div id="card" role="dialog" hidden></div>
+    <div id="menu" hidden>
+      <div>
+        <header>
+          <button class="all" data-all>
+            <svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>All games
+          </button>
+          <h1>The long net</h1>
+          <button class="snd" aria-label="Turn sound off">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9h4l5-5v16l-5-5H4z" />
+              <path class="w" d="M17 9q3 3 0 6" />
+              <path class="x" d="m17 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <p id="total"></p>
+        </header>
+        <button class="go" id="go">Play</button>
+        <div id="chapters"></div>
+        <button id="watch">Watch the fake ad again</button>
+      </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script src="../../shared/between.js"></script>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>

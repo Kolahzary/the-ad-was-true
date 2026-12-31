@@ -8,7 +8,7 @@ Our own code is MIT (`LICENSE`). It stands on other people's open source work:
 | Number tower | Rules (the snowmen in them are ours), the first 32 towers, solver, counted odds and the daily tower (`vendor/actual-gameplay/`: `sim/tower*`, `tower-levels/`, `tower-odds.json`) | The same project and commit | MIT, the same file |
 | Save the dog | Rules, the first 30 levels and their hints, with the changes below (`vendor/actual-gameplay/`: `sim/savedog*`, `dog-levels/`) | The same project and commit | MIT, the same file |
 | Pull the pin, Save the dog | 2D physics | [Planck.js](https://github.com/piqnt/planck.js) 1.5.1, © Erin Catto, Ali Shakiba | MIT |
-| Army and gates, Hold the path, King on the wall, Evolution run, One more soldier, Mind the gap | 3D drawing | [Three.js](https://github.com/mrdoob/three.js) r160, © 2010-2023 three.js authors | MIT |
+| Army and gates, Hold the path, King on the wall, Evolution run, One more soldier, Mind the gap, The long net | 3D drawing | [Three.js](https://github.com/mrdoob/three.js) r160, © 2010-2023 three.js authors | MIT |
 | One more soldier, Mind the gap | The body under all figures: "Body Male - Realistic" from Human Base Meshes 1.4.1. Clothes, faces, weapons, colours and movement are ours, and the games have only the pictures rendered from it | [Blender Studio](https://www.blender.org/download/demo-files/), Dan Ulrich | CC0 |
 | All | Fonts: Luckiest Guy; Baloo 2, Bowlby One, Lilita One, Nunito; in Persian Lalezar and Vazirmatn | [Fontsource](https://fontsource.org) 6.0.0 copies of the Google Fonts | Apache 2.0; SIL OFL 1.1 |
 

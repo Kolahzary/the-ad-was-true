@@ -37,6 +37,7 @@ export const LEVELS = {
   "the-short-runway": { save: "runway", from: "levels.ts", but: ["say", "key", "tip", "pick", "stops", "sky"] },
   "after-the-rain": { save: "rain", from: "levels.ts", but: ["tip"] },
   "mind-the-gap": { save: "gap", from: "levels.ts", but: ["hint"] },
+  "the-long-net": { save: "longnet", from: "days.ts", list: (m) => m.days, but: ["name", "tip", "stars"] },
   "one-more-soldier": { save: "squad", from: "levels.ts", but: ["hint", "stars", "look"] },
   "number-tower": { save: "numtower", dirs: [`${THEIRS}/tower-levels`, "levels"], but: ["hint", "solution", "stars"] },
   "picnic-panic": { save: "picnicTables", from: "tables.js", list: (m) => m.TABLES, but: ["say", "airSigns"] },

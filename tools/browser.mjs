@@ -2291,6 +2291,96 @@ const shortRunway = async (page, check, look) => {
   await page.click("#nx");
   check(await page.evaluate(() => runway.flight.id === "late" && runway.mode === "ready"), "the next flight waits");
 };
+/** The long net: a finger swims the net round the fish, carries and sells them, and a day that was left in the middle goes on later. */
+const theLongNet = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-long-net/index.html`);
+  await page.click("#skip");
+  await page.click("#st");
+  await page.waitForFunction(() => longnet.mode === "run");
+  /* the clock belongs to the visit, so that a slow computer plays the same way */
+  await page.evaluate(() => (longnet.clock.own = true));
+  const { width, height } = page.viewportSize(),
+    x = width / 2,
+    y = height * 0.66,
+    on = (sec) =>
+      page.evaluate((sec) => {
+        for (let i = 0; i < Math.round(sec * 60) && longnet.mode === "run"; i++) longnet.tick(1 / 60);
+        const { camp, goal, mode } = longnet;
+        return { mode, x: camp.you.x, z: camp.you.z, net: camp.net.mode, hauls: camp.hauls, goal };
+      }, sec),
+    /* the camera looks from a corner */
+    drag = async (s, to) => {
+      const a = to[0] - s.x,
+        b = to[1] - s.z,
+        right = 0.8 * a + 0.6 * b,
+        up = (0.6 * a - 0.8 * b) * 0.783,
+        far = Math.hypot(right, up);
+      await page.mouse.move(x + (far > 0.25 ? (right / far) * 40 : 0), y - (far > 0.25 ? (up / far) * 40 : 0));
+    };
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  let s = await on(1.5);
+  check(s.net === "idle" && s.hauls === 0, "a finger that rests swims away");
+  const round = [
+    [-6.6, -4],
+    [-3, -6.4],
+    [1.4, -4.6],
+  ];
+  let leg = 0,
+    seen = false;
+  for (let i = 0; i < 900 && s.mode === "run"; i++) {
+    if (s.net !== "out") leg = 0;
+    else if (leg < 3 && Math.hypot(round[leg][0] - s.x, round[leg][1] - s.z) < 1) leg++;
+    const to = s.net === "out" && leg < 3 ? round[leg] : s.goal && [s.goal.x, s.goal.z];
+    if (to) await drag(s, to);
+    if (leg === 2 && !seen) {
+      seen = true;
+      await page.evaluate(() => {
+        for (let i = 0; i < 40; i++) longnet.draw(0.05, i === 39);
+      });
+      await look("round the fish");
+    }
+    s = await on(0.12);
+  }
+  await page.mouse.up();
+  check(s.mode === "over", "the finger can't feed everybody on the first day", s);
+  await page.evaluate(() => {
+    for (let i = 0; i < 40; i++) longnet.tick(0.1);
+  });
+  await page.waitForSelector("#nx:visible");
+  check((await page.evaluate(() => JSON.parse(localStorage.longnet).done.first)) > 0, "the first day is not won");
+  await look("everybody has eaten");
+  /* a day in the middle: what was sold, paid and bought is still there after the page was closed */
+  await page.evaluate(() => {
+    longnet.begin("gate", { id: "gate", t: 30, cash: 70, fish: 21, soup: 30, own: ["net", "mate", "ice", "kitchen"] });
+    for (let i = 0; i < 240; i++) longnet.tick(1 / 60);
+  });
+  await page.click("#home");
+  await page.reload();
+  await page.waitForSelector("#go:visible");
+  await page.click("#go");
+  await page.waitForFunction(() => longnet.mode === "run");
+  const kept = await page.evaluate(() => {
+    const { day, fish, cash, own, t } = longnet.camp;
+    return { id: day.id, fish: fish.left, cash: cash.n, own: [...own].join(), t };
+  });
+  check(
+    kept.id === "gate" && kept.fish <= 21 && kept.cash === 70 && kept.own === "net,mate,ice,kitchen" && kept.t >= 30,
+    "the day in the middle comes back as",
+    JSON.stringify(kept),
+  );
+  /* the numbers of the day are there at once, not only with the next picture */
+  const first = await page.evaluate(() => {
+    longnet.start("rope");
+    return ["nfish", "time", "hint"].map((id) => document.getElementById(id).textContent);
+  });
+  check(first[0] === "90" && first[1] === "0:00" && first[2], "a new day begins with", ...first);
+  await page.evaluate(() =>
+    longnet.begin("gate", { id: "gate", t: 30, cash: 70, fish: 21, soup: 30, own: ["net", "mate", "ice", "kitchen"] }),
+  );
+  await page.waitForTimeout(400);
+  await look("back in the kitchen");
+};
 /** One more soldier: a finger that trembles moves nobody, whoever stays at the belt is run over and told why, and with a plan the same finger wins. */
 const oneMoreSoldier = async (page, check, look) => {
   const { planner } = await import("../games/one-more-soldier/src/players.ts");
@@ -5519,6 +5609,14 @@ const JUST_WON = {
     0,
     20,
   ],
+  "the-long-net": [
+    "longnet",
+    async (it) => {
+      while (it.mode !== "run") await new Promise((later) => setTimeout(later, 20));
+      it.camp.won = true;
+      it.tick(0.05);
+    },
+  ],
   "whole-cakes-only": ["cakes", (it) => (it.state.over = "done")],
 };
 const goneBeforeTheCard = (game) => async (page, check, look) => {
@@ -6111,6 +6209,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "short runway", size, false, shortRunway) });
     jobs.push({ run: (b) => visit(b, "post on the way", size, false, postOnTheWay) });
   }
+  if (games.includes("the-long-net")) jobs.push({ run: (b) => visit(b, "the long net", size, false, theLongNet) });
   if (games.includes("one-more-soldier"))
     jobs.push(
       { few: true, run: (b) => visit(b, "three places", size, true, oneMoreSoldier) },
