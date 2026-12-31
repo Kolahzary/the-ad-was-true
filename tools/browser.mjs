@@ -4046,6 +4046,8 @@ const whoAmI = async (page, check, look) => {
       }
       return bad.join();
     });
+  /* the camera moves with the pictures: on a busy computer the next one can take longer than any fixed time */
+  const drawn = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
   for (let i = 0; i < 10; i++) {
     await page.evaluate((i) => {
       hold.play(i);
@@ -4055,7 +4057,9 @@ const whoAmI = async (page, check, look) => {
       hold.W.view.y = Math.max(4.5, hold.g.hero.y + 2.2);
     }, i);
     await page.waitForTimeout(250);
-    check(!(await hidden()), "island", i + 1, "begins with the figure hidden:", await hidden());
+    await drawn();
+    const first = await hidden();
+    check(!first, "island", i + 1, "begins with the figure hidden:", first);
     if (!i) await look("start");
     await page.evaluate(() => {
       const { g } = hold;
@@ -4066,7 +4070,9 @@ const whoAmI = async (page, check, look) => {
     });
     await page.waitForTimeout(900);
     check(!(await page.evaluate(() => hold.g.heroDown)), "he does not come back");
-    check(!(await hidden()), "island", i + 1, "after a knock-out the figure is hidden:", await hidden());
+    await drawn();
+    const back = await hidden();
+    check(!back, "island", i + 1, "after a knock-out the figure is hidden:", back);
   }
   /* the first island: taps on a pad change nothing, a pull does */
   await page.evaluate(() => (hold.play(0), hold.skipIntro()));
