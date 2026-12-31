@@ -427,6 +427,58 @@
         margin: 3px 0 10px;
         color: #d9d3ff;
       }
+      /* fifteen chapters: closed ones are a bar with the name, the stars and an arrow */
+      #chapters {
+        margin-top: 22px;
+      }
+      #chapters section {
+        margin-top: 8px;
+      }
+      #chapters details {
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.09);
+      }
+      #chapters details[open] {
+        padding-bottom: 12px;
+        margin: 14px 0;
+      }
+      #chapters details > :not(summary) {
+        margin-inline: 12px;
+      }
+      #chapters summary {
+        gap: 10px;
+        min-height: 50px;
+        padding: 4px 14px;
+        list-style: none;
+      }
+      #chapters summary::-webkit-details-marker {
+        display: none;
+      }
+      #chapters summary h2 {
+        flex: 1;
+      }
+      #chapters summary span {
+        white-space: nowrap;
+        font-weight: 800;
+        color: var(--gold);
+      }
+      #chapters .shut summary,
+      #chapters .shut summary span {
+        color: #a9a2dd;
+      }
+      #chapters summary::after {
+        content: "";
+        width: 9px;
+        height: 9px;
+        margin: -5px 3px 0;
+        border: solid;
+        border-width: 0 3px 3px 0;
+        rotate: 45deg;
+      }
+      #chapters details[open] summary::after {
+        margin-top: 5px;
+        rotate: 225deg;
+      }
       .tiles {
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));

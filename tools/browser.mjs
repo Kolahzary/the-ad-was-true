@@ -3966,6 +3966,49 @@ const ownLane = async (page, check, look) => {
   );
 };
 
+/** A list with so many chapters that it folds: name and stars stand apart, on a bar that one sees, and a tap opens it. */
+const foldedList = (game) => async (page, check, look) => {
+  for (const language of ["en", "tr", "fa"]) {
+    await page.goto(`${origin}${SITE}${game}/index.html?language=${language}`);
+    /* the first time there is the ad, and a level after it */
+    await page.waitForSelector("#skip:visible, #chapters:visible");
+    if (await page.locator("#skip").isVisible()) {
+      await page.click("#skip");
+      await page.click(".go:visible");
+      await page.evaluate(() => goBack());
+      if (!(await page.locator("#chapters").isVisible())) await page.evaluate(() => goBack());
+    }
+    await page.waitForSelector("#chapters summary:visible");
+    const bars = await page.evaluate(() => {
+      const round = (e) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        return r.getBoundingClientRect();
+      };
+      return [...document.querySelectorAll("#chapters summary")].map((bar) => {
+        const name = round(bar.querySelector("h2")),
+          stars = round(bar.querySelector("span"));
+        return {
+          says: bar.innerText.replace(/\s+/g, " "),
+          gap: Math.round(Math.max(stars.left - name.right, name.left - stars.right)),
+          lines: Math.round(stars.height / parseFloat(getComputedStyle(bar.querySelector("span")).fontSize) / 1.3),
+          high: bar.offsetHeight,
+          seen: getComputedStyle(bar.parentElement).backgroundColor !== "rgba(0, 0, 0, 0)",
+        };
+      });
+    });
+    check(bars.length > 12, language, "folds only", bars.length, "chapters");
+    for (const b of bars)
+      check(b.gap >= 8 && b.lines === 1 && b.high >= 44 && b.seen, language, "a folded chapter:", JSON.stringify(b));
+    await look(language);
+    const last = page.locator("#chapters details").last();
+    check(!(await last.locator(".tiles").isVisible()), language, "the last chapter is open already");
+    await last.locator("summary").click();
+    check(await last.locator(".tiles").isVisible(), language, "a tap doesn't open the last chapter");
+    await look(`${language}, open`);
+  }
+};
+
 /** Picnic Panic: a tap on a bug over a bottle is for the bug, a tap on the bottle alone makes it better, and it can always be dragged. */
 const bugFirst = async (page, check, look) => {
   await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
@@ -4442,6 +4485,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
   if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, whoAmI) });
   if (games.includes("evolution-run")) jobs.push({ run: (b) => visit(b, "own lane", size, false, ownLane) });
+  for (const g of ["save-the-dog", "pull-the-pin"].filter((g) => games.includes(g)))
+    jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
