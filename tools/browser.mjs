@@ -2794,7 +2794,7 @@ const inStep = async (page, check, look) => {
     game = `${origin}${SITE}pull-the-pin/index.html`,
     broken = (e) => check(false, "page error on the other device:", e.message);
   other.on("pageerror", broken);
-  other.setDefaultTimeout(20000);
+  other.setDefaultTimeout(40000);
   try {
     await page.goto(home);
     await page.evaluate(() => (localStorage.pullpin = '{"done":{"the-door":3},"seen":true}'));

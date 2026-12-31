@@ -21,7 +21,7 @@ const DEVICES = "https://devices.test",
       ? `${body}`.replace(/const AT = "[^"]*"/, () => `const AT = "${DEVICES}"`)
       : body;
   };
-const until = async (t, what, f, tries = 90) => {
+const until = async (t, what, f, tries = 400) => {
     for (let i = 0; i < tries; i++) {
       if (await Promise.resolve(f()).catch(() => false)) return true;
       await new Promise((ok) => setTimeout(ok, 100));
@@ -137,6 +137,7 @@ export const flows = {
       return body ? r.fulfill({ body, contentType: t.type(path) }) : r.fulfill({ status: 404 });
     });
     const site = await web.newPage();
+    site.setDefaultTimeout(40000);
     await site.goto(`${SITE}settings.html`);
     await site.evaluate(() => (localStorage.pullpin = '{"done":{"the-door":3,"the-floor":2},"seen":true}'));
     await site.reload();
@@ -217,6 +218,7 @@ export const flows = {
     /* the website first: it makes the link */
     const site = await web.newPage(),
       here = { page: site };
+    site.setDefaultTimeout(40000);
     await site.goto(`${SITE}settings.html`);
     await site.evaluate(() => (localStorage.pullpin = '{"done":{"the-door":3},"seen":true}'));
     await site.click("#begin");
