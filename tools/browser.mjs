@@ -2005,6 +2005,82 @@ const noShoes = async (page, check, look) => {
   check(now.mode === "play" && now.level === 3 && !now.heart, "one step back is", JSON.stringify(now));
 };
 
+/** The little hotel: a long night with a new best, and then each way out. */
+const longNight = async (page, check, look) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("hotel"))
+      localStorage.setItem(
+        "hotel",
+        JSON.stringify({ done: { sun: 1 }, best: {}, builds: [], tries: {}, know: [], seen: true, long: 0 }),
+      );
+  });
+  const url = `${origin}${SITE}the-little-hotel/index.html`;
+  await page.goto(url);
+  const best = () => page.evaluate(() => JSON.parse(localStorage.hotel).long),
+    /* n guests who had everything they wanted get up early, one after the other */
+    sleep = async (n) => {
+      await page.waitForSelector("#long:visible");
+      await page.click("#long");
+      const got = await page.evaluate((n) => {
+        const s = hotel.state,
+          r = s.rooms[0];
+        for (let i = 0; i < n; i++) {
+          const q = s.guests[i];
+          Object.assign(q, { is: "in", room: r.n, floor: r.floor, x: r.x, next: q.plan.needs.length, t: 999 });
+          q.wishes.length = 0;
+          r.guest = q.id;
+          hotel.tick(1 / 20);
+        }
+        return s.served;
+      }, n);
+      check(got === n, got, "happy guests instead of", n);
+    },
+    out = {
+      "Start over": async () => {
+        await page.click("#home");
+        await page.click("#ag");
+        await page.click("#home");
+        await page.click("#lv");
+      },
+      Nights: async () => {
+        await page.click("#home");
+        await page.click("#lv");
+      },
+      "a reload": () => page.reload(),
+      "All games": async () => {
+        await page.click("#home");
+        await page.click("#card [data-all]");
+        await page.goto(url);
+      },
+    };
+  let n = 0;
+  for (const [way, leave] of Object.entries(out)) {
+    await sleep(++n);
+    await leave();
+    check((await best()) === n, `${way} forgets the best long night`, await best(), "instead of", n);
+    await page.waitForSelector("#long:visible");
+    const says = await page.locator("#long").textContent();
+    check(says.includes(`Best: ${n} happy guests`), `after ${way} the tile says`, says);
+  }
+  /* to the end: the card still knows the best from before, and a worse night changes nothing */
+  for (const [guests, words] of [
+    [n + 1, `A new best. Before it was ${n}.`],
+    [1, `Your best long night: ${n + 1}.`],
+  ]) {
+    await sleep(guests);
+    await page.evaluate(() => {
+      hotel.state.over = "lost";
+      for (let i = 0; i < 60; i++) hotel.tick(1 / 20);
+    });
+    await page.waitForSelector("#card #lv:visible");
+    const says = await page.locator("#card").textContent();
+    check(says.includes(words), "at the end the card says", says);
+    check((await best()) === n + 1, "at the end the best is", await best());
+    if (guests > 1) await look("a new best");
+    await page.click("#lv");
+  }
+};
+
 /** Back, the pause button and Escape in the middle of a walk or a test: everything stands still, nothing is lost, and then it ends as it would have. */
 const backInTheMiddle = async (page, check, look) => {
   const middle = async (name, begin, state) => {
@@ -3723,6 +3799,7 @@ for (const size of SIZES) {
   if (games.includes("freezing-town")) jobs.push({ run: (b) => visit(b, "small fires", size, false, smallFires) });
   if (games.includes("army-and-gates"))
     jobs.push({ few: true, run: (b) => visit(b, "railings", size, 1500, railings) });
+  if (games.includes("the-little-hotel")) jobs.push({ run: (b) => visit(b, "long night", size, false, longNight) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("fins-or-shoes")) jobs.push({ run: (b) => visit(b, "swap stalls", size, false, swapStalls) });
   if (games.includes("bucket-brigade")) {

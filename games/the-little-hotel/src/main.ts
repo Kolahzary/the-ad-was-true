@@ -36,6 +36,8 @@ let night: Night = NIGHTS[0],
   cursor = "",
   adT = 0,
   adStep = 0,
+  /** The best long night before this one. */
+  longWas = 0,
   finger: [number, number, number] | null = null,
   floats: { x: number; y: number; t: number; w: string; c: string; s: number }[] = [],
   shake = 0;
@@ -49,6 +51,12 @@ const money = () => {
 };
 const stars = () => Object.values(save.done).reduce((a, b) => a + b, 0);
 const long = () => night.id === "long";
+/** The best long night, kept at every happy guest: whoever leaves in the middle keeps it, too. */
+const best = () => {
+  if (S.served <= save.long) return;
+  save.long = S.served;
+  store();
+};
 
 /* ---------- the screen ---------- */
 const cv = $("cv") as HTMLCanvasElement,
@@ -204,6 +212,7 @@ const run = () => {
   R.step(S, night);
   for (const e of S.events.splice(0)) happen(e);
   if (c !== S.coins || l !== S.left || a !== S.asks) count();
+  if (mode === "play" && long()) best();
 };
 /** A tap on the house. */
 const tap = (id: string) => {
@@ -382,6 +391,7 @@ const start = (id: string) => {
   if (save.know.includes("room")) learn("room2");
   mode = "play";
   setUp(id === "long" ? longNight(1 + Math.floor(Math.random() * 1e9)) : NIGHTS.find((n) => n.id === id)!, builds());
+  longWas = save.long;
   only("hud");
   count();
   between.played(night.name, night.id);
@@ -453,7 +463,7 @@ const menu = () => {
       : "How many before three walk out?";
 };
 const result = () => {
-  if (long()) save.long = Math.max(save.long, S.served);
+  if (long()) best();
   else if (S.over === "done") {
     delete save.tries[night.id];
     save.done[night.id] = Math.max(save.done[night.id] ?? 0, R.starsFor(S));
@@ -466,7 +476,7 @@ const result = () => {
   store();
 };
 const finish = () => {
-  const old = save.long,
+  const old = longWas,
     before = money();
   result();
   mode = "over";
@@ -538,10 +548,7 @@ const pause = () => {
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(night.id);
-  $("lv").onclick = () => {
-    if (long()) result();
-    menu();
-  };
+  $("lv").onclick = menu;
 };
 const resume = () => {
   wake();
