@@ -231,6 +231,51 @@ for (const f of levels) {
   );
 }
 
+/* ---------- over a strip where the post waits: the card says so, wherever the plane comes down behind it ---------- */
+for (const f of levels) {
+  const r = f.runways.find((q) => q.stop !== undefined && !q.pump),
+    said = {};
+  if (!r) continue;
+  for (const high of [15, 30, 50, 80])
+    for (let seed = 1; seed <= 12; seed++) {
+      const line = [
+          ...f.tip
+            .filter(([x]) => x < r.from - 30)
+            .map(([x, h]) => [x, x > r.from - 260 ? Math.max(h, r.h) + high : h]),
+          [r.from, r.h + high],
+          [r.to + (r.sway?.[0] ?? 0) + 1, r.h + high],
+          [r.to + (r.sway?.[0] ?? 0) + 60, r.h - 200],
+        ],
+        p = fly(
+          f,
+          starts(
+            f,
+            follow(() => line, { seed }),
+          ),
+        ),
+        behind = p.x > r.to + swing(r.sway, p.t);
+      if (p.on < 0 && !p.touch && behind && !p.had[f.runways.indexOf(r)]) said[whyLost(p, f)] = p.over;
+    }
+  ok(Object.keys(said).length === 1 && /past the strip/.test(Object.keys(said)[0]), f.id, "over the strip", said);
+}
+{
+  /* up against the bridge that opens, soon after a start: it's the bridge, not the fingers */
+  const f = levels.find((l) => l.id === "lock"),
+    b = f.blocks[0],
+    said = {};
+  let hit = 0;
+  for (let at = 0; at < b.sway[1]; at++)
+    for (let seed = 1; seed <= 5; seed++) {
+      const g = structuredClone(f);
+      g.runways[0].leave = [at, b.sway[1]];
+      const p = fly(g, tipped(g, { seed }));
+      if (p.over !== "hit" || p.h < groundAt(f.land, p.x + 7) || Math.abs(p.x - (b.from + b.to) / 2) > 60) continue;
+      hit++;
+      said[whyLost(p, f)] = 1;
+    }
+  ok(hit > 10 && Object.keys(said).every((t) => /The bridge was in the way/.test(t)), "at the bridge", hit, said);
+}
+
 /* ---------- the flights ---------- */
 const lineOf = (f) => [...f.tip, ...down(goal(f), 0, 0).slice(1)],
   count = (f, hand, n) => {

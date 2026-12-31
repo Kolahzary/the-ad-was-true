@@ -12,13 +12,25 @@ export const TITLE: Record<string, string> = {
   gone: "And away",
   forgot: "And the post?",
 };
+const PAST =
+  "You are past the strip, and the sack is still standing there. Go down earlier, touch down where the strip begins, and stop.";
 /** What the card is called. A stop has no hay at its end. */
 export const title = (p: Plane, f: Flight) =>
   p.over === "past" && f.runways[p.on]?.stop !== undefined ? "Over the end" : TITLE[p.over!];
 /** Whether it came down, or up against something, behind the last runway. */
 export const beyond = (p: Plane, f: Flight) =>
   p.on < 0 && f.runways.every((r) => p.x + LONG > r.to + swing(r.sway, p.t));
+/** The strip it flew over although the post still waits there, wherever it came down behind it. */
+export const passed = (p: Plane, f: Flight) =>
+  p.on < 0 && p.over !== "bump"
+    ? f.runways.find((r, i) => r.stop !== undefined && !r.pump && !p.had[i] && p.x + LONG > r.to + swing(r.sway, p.t))
+    : undefined;
 export const whyLost = (p: Plane, f: Flight): string => {
+  const strip = passed(p, f);
+  if (strip)
+    return p.touch && p.touch.x > strip.from - 60
+      ? "The wheels touched the strip, but you hopped over its end, and the sack is still standing there. Touch down earlier, and hold for a moment just before the ground."
+      : PAST;
   if (beyond(p, f) && p.over !== "gone") {
     const last = Math.max(...f.runways.map((r) => r.from));
     return p.touch && p.touch.x > last - 60
@@ -28,16 +40,16 @@ export const whyLost = (p: Plane, f: Flight): string => {
   const slow = p.v < STALL * 1.3,
     dry = tank(f) > 0 && p.petrol <= 0,
     r = p.on >= 0 ? f.runways[p.on] : null,
-    /* just off a stop, over flat ground */
+    /* just off a stop, over flat ground, and down on it: not up against a bridge */
     left =
       p.on < 0 &&
+      p.h < groundAt(f.land, p.x + LONG * 0.6) &&
       (p.over === "hit" || p.over === "nose") &&
       f.runways.some(
         (q, i) =>
           p.had[i] && !edge(f, q) && p.x > q.from && p.x < q.to + 450 && groundAt(f.land, p.x + LONG) < q.h + 12,
       );
-  if (p.over === "forgot")
-    return "You are past the strip, and the sack is still standing there. Go down earlier, touch down where the strip begins, and stop.";
+  if (p.over === "forgot") return PAST;
   if (p.over === "past" && r!.stop !== undefined && p.had[p.on])
     return "The strip ended before the plane was fast enough to fly. Stop earlier: what is left of the strip is your run-up.";
   if (left && !dry)
