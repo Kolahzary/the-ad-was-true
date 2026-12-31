@@ -224,16 +224,36 @@ export const flows = {
     await site.click("#begin");
     await until(t, "no link code", async () => (await site.inputValue("#link")).startsWith("ADLINK"));
     const code = await site.inputValue("#link");
-    let s = await phone.window(`${SITE}settings.html`);
-    await s.page.fill("#other", code);
-    await s.page.click("#join");
-    await s.page.click("#yes");
+    /* the account takes a moment to be there, and Settings says when it has kept the link. Closed before that, the next page would undo it */
+    const join = async (code) => {
+      const w = await phone.window(`${SITE}settings.html`);
+      await w.page.waitForFunction(() => between.account);
+      await w.page.fill("#other", code);
+      await w.page.click("#join");
+      await w.page.click("#yes");
+      await until(t, "it doesn't say that it is linked", async () => /^Linked/.test(await w.page.textContent("#say")));
+      return w;
+    };
+    let s = await join(code);
     await until(t, "Telegram doesn't get what the website has", async () => (await stars(s)).includes("the-door"));
     await t.look(s, "linked");
     await s.close();
+    /* The start page marks which games are new, and that goes out too. A game that hears of it starts again, so nobody plays before
+       both have the newest version */
+    const settled = (page, what) =>
+      until(t, `${what} is not in step`, () =>
+        page.evaluate((version) => {
+          const { v, saves } = JSON.parse(localStorage["in-step"]);
+          return (
+            v === version && /games/.test(saves.news) && ["news", "pullpin"].every((k) => saves[k] === localStorage[k])
+          );
+        }, w.rows("entries")[0].version),
+      );
     /* a win in Telegram, while the website lies open on the start page */
     await site.goto(SITE);
+    await settled(site, "the website");
     const game = await phone.window(`${SITE}pull-the-pin/index.html`);
+    await settled(game.page, "the game in Telegram");
     await win(t, game, "the-floor");
     /* the window is put away, and somebody goes to the website */
     await game.small();
@@ -250,6 +270,7 @@ export const flows = {
     await game.close();
     /* and the other way round, while the game is open in Telegram */
     const open = await phone.window(`${SITE}pull-the-pin/index.html`);
+    await settled(open.page, "the game that is opened again");
     await open.page.waitForFunction(() => window.pin);
     await site.evaluate(() => (localStorage.sheep = '{"done":{"b2":2}}'));
     await site.goto(SITE);
@@ -266,6 +287,9 @@ export const flows = {
     await s.page.click("#end");
     await s.page.click("#yes");
     await until(t, "the copy online stays", () => !w.rows("entries").length);
+    await until(t, "it doesn't say that the copy is deleted", async () =>
+      /deleted/.test(await s.page.textContent("#say")),
+    );
     t.check((await stars(s)).includes("the-door"), "stopping took the stars");
     await site.goto(`${SITE}settings.html`);
     await until(t, "the website doesn't hear that it is over", () => site.evaluate(() => !localStorage["in-step"]));
