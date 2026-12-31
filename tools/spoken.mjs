@@ -63,10 +63,11 @@ const GAMES = {
       localStorage.bridges = JSON.stringify({
         done: Object.fromEntries("behind order asmany crate feed minus".split(" ").map((id) => [id, 2])),
       });
-      army.save = { lv: 3, perks: {}, best: 3, tries: 0 };
+      localStorage.army = JSON.stringify({ lv: 3, perks: {}, best: 3, tries: 0 });
     });
     await page.reload();
-    await page.waitForSelector("#pl");
+    /* only this card has it. Without progress the whole ad would come first */
+    await page.waitForSelector("#zero");
     await see("welcome back");
     for (let i = 0; i < 3; i++) {
       /* three other things to choose each time */
