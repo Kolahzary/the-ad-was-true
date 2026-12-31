@@ -1984,6 +1984,86 @@ const noShoes = async (page, check, look) => {
   check(now.mode === "play" && now.level === 3 && !now.heart, "one step back is", JSON.stringify(now));
 };
 
+/** Back, the pause button and Escape in the middle of a walk or a test: everything stands still, nothing is lost, and then it ends as it would have. */
+const backInTheMiddle = async (page, check, look) => {
+  const middle = async (name, begin, state) => {
+    const it = (f) => page.evaluate(`(() => { const it = window.${name}; ${f} })()`),
+      now = () => it(`return JSON.stringify(${state})`),
+      end = () => it("for (let i = 0; i < 400 && it.busy; i++) it.tick(0.05); return it.busy");
+    /* how it ends when nobody presses anything */
+    await begin();
+    await end();
+    const whole = await now();
+    for (const [how, press] of [
+      ["back", () => page.evaluate(() => window.goBack())],
+      ["the pause button", () => page.click("#home")],
+      ["Escape", () => page.keyboard.press("Escape")],
+    ]) {
+      await begin();
+      await it("it.tick(0.2)");
+      check(await it("return it.busy"), name, "nothing moves before", how);
+      const before = await now();
+      await press();
+      check((await it("return it.mode")) === "pause", name, how, "in the middle leads to", await it("return it.mode"));
+      if ((await it("return it.mode")) !== "pause") continue;
+      check(await page.locator("#card #on").isVisible(), name, how, "shows no card");
+      if (how === "back") await look(`${name} back in the middle`);
+      await it("for (let i = 0; i < 200; i++) it.tick(0.05)");
+      check((await it("return it.busy")) && (await now()) === before, name, how, "does not stand still");
+      await page.click("#on");
+      check((await it("return it.mode")) === "play", name, "does not go on after", how);
+      check(!(await end()), name, "never ends after", how);
+      check((await now()) === whole, name, "after", how, "it ends with", await now(), "instead of", whole);
+      /* and a new start from the card leaves nothing behind */
+      await begin();
+      await it("it.tick(0.2)");
+      await press();
+      await page.click("#ag");
+      check(!(await it("return it.busy")) && (await it("return it.mode")) === "play", name, "a new start is not clean");
+    }
+  };
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    Math.random = () => 0.4;
+  });
+  if (games.includes("from-nobody-to-boss")) {
+    await page.goto(`${origin}${SITE}from-nobody-to-boss/index.html`);
+    await page.click("#skip");
+    const walk = async (id) => {
+      const [x, y] = await page.evaluate((id) => boss.middle(boss.day.town.deals.findIndex((d) => d?.id === id)), id);
+      await page.mouse.click(x, y);
+      await page.click("#do");
+    };
+    await middle("boss", async () => (await page.evaluate(() => boss.start("a2")), await walk("crates")), "it.s");
+    /* and at night */
+    await middle(
+      "boss",
+      async () => {
+        await page.evaluate(() => boss.start("f1"));
+        await walk("lady");
+        await page.evaluate(() => {
+          for (let i = 0; i < 400 && boss.busy; i++) boss.tick(0.05);
+        });
+        await page.click("#do");
+        await page.click("#do");
+      },
+      "it.s",
+    );
+  }
+  if (games.includes("judge-under-the-tree")) {
+    await page.goto(`${origin}${SITE}judge-under-the-tree/index.html`);
+    await page.click("#skip");
+    await middle(
+      "judge",
+      async () => {
+        await page.evaluate(() => judge.start("goose"));
+        await page.click('#tests [data-t="1"]');
+        await page.click("#do");
+      },
+      "[it.s, it.said]",
+    );
+  }
+};
 /** The judge under the old tree: a guess is wrong, whoever one takes, and the right test proves it. */
 const noGuess = async (page, check, look) => {
   await page.goto(`${origin}${SITE}judge-under-the-tree/index.html`);
@@ -3630,6 +3710,8 @@ for (const size of SIZES) {
   }
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "no shoes", size, false, noShoes) });
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "overnight", size, false, overnight) });
+  if (games.includes("from-nobody-to-boss") || games.includes("judge-under-the-tree"))
+    jobs.push({ run: (b) => visit(b, "back in the middle", size, false, backInTheMiddle) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
   for (const g of games)
     if (DAILY[g]) jobs.push({ run: (b) => visit(b, `over midnight ${g}`, size, false, overMidnight(g)) });

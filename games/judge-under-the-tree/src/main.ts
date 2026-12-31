@@ -607,8 +607,9 @@ const rules = () => {
   if (c.hand && c.lies && c.lies !== "one") l.push(liars());
   return l.map((t) => `<li>${t}</li>`).join("");
 };
+/** Also in the middle of a test: it stands still until one goes on. */
 const pause = () => {
-  if (mode !== "play" || busy()) return;
+  if (mode !== "play") return;
   mode = "pause";
   card(
     `<h2>${c.name}</h2><p>${c.before}</p><ul>${rules()}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">From the start</button><button id="lv">All cases</button><button data-all>All games</button></div>`,
@@ -676,7 +677,7 @@ const yourTurn = () => {
 cv.addEventListener("click", (e) => {
   wake();
   if (film) {
-    film.u = 1;
+    if (mode !== "pause") film.u = 1;
     return;
   }
   if (mode === "over" && after) {
@@ -753,10 +754,11 @@ const mood = (i: number): Mood => {
   return right || !((R.folk(blamed) >> i) & 1) ? "glad" : "worried";
 };
 const tick = (dt: number) => {
-  time += dt;
+  const stopped = mode === "pause" && busy();
+  if (!stopped) time += dt;
   if (mode === "menu") return;
   if (mode === "ad") adTick(dt);
-  if (film) {
+  if (film && !stopped) {
     film.u += still ? 1 : dt / 2.3;
     if (film.u >= 1) {
       film = null;
@@ -764,7 +766,7 @@ const tick = (dt: number) => {
       after = null;
       f?.();
     }
-  } else if (after) {
+  } else if (after && !stopped) {
     wait -= dt;
     if (wait <= 0) {
       const f = after;
@@ -803,9 +805,9 @@ const tick = (dt: number) => {
 };
 Object.assign(window, {
   goBack: () => {
-    if (mode === "play" && !busy()) pause();
+    if (mode === "play") pause();
     else if (mode === "pause") resume();
-    else if (mode === "over" || mode === "play") menu();
+    else if (mode === "over") menu();
     else return false;
     return true;
   },

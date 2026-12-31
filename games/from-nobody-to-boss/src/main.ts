@@ -418,8 +418,9 @@ const rules = () => {
   l.push(["heart", "Somebody needs help. It brings you a heart and costs time."]);
   return l.map(([k, t]) => `<li>${icon(k)}<span>${t}</span></li>`).join("");
 };
+/** Also in the middle of a walk or a night: it stands still until one goes on. */
 const pause = () => {
-  if (mode !== "play" || busy()) return;
+  if (mode !== "play") return;
   mode = "pause";
   card(
     `<h2>${day.name}</h2><ul>${rules()}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">A new morning</button><button id="lv">All days</button><button data-all>All games</button></div>`,
@@ -599,10 +600,11 @@ const fingerOn = (e: G) => {
   e.restore();
 };
 const tick = (dt: number) => {
-  time += dt;
+  const stopped = mode === "pause" && busy();
+  if (!stopped) time += dt;
   if (mode === "menu") return;
   if (mode === "ad") adTick(dt);
-  if (to) {
+  if (to && !stopped) {
     filmU += film.length ? dt / film[0].long : 1;
     while (film.length && filmU >= 1) {
       const h = film.shift()!;
@@ -656,9 +658,9 @@ const tick = (dt: number) => {
 };
 Object.assign(window, {
   goBack: () => {
-    if (mode === "play" && !busy()) pause();
+    if (mode === "play") pause();
     else if (mode === "pause") resume();
-    else if (mode === "over" || mode === "play") menu();
+    else if (mode === "over") menu();
     else return false;
     return true;
   },
