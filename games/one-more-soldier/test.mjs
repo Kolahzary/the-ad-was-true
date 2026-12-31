@@ -1,0 +1,287 @@
+// The rules one by one, a finger that trembles, old and broken saves, and simulated players on every road.
+// node test.mjs          everything
+// node test.mjs table    how the players do on every road, for finding hp and need in src/levels.ts
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { CUTS } from "./src/cuts.ts";
+import { hand, legs } from "./src/finger.ts";
+import { AD, chapters, levels } from "./src/levels.ts";
+import { LAZY, PLANS, planner, play } from "./src/players.ts";
+import * as R from "./src/rules.ts";
+let bad = 0;
+const ok = (c, ...t) => {
+  if (!c) {
+    bad++;
+    console.log("FAIL", ...t);
+  }
+};
+const on = (id) => levels.find((l) => l.id === id);
+
+/* ---------- the rules ---------- */
+const plain = {
+  ...on("road"),
+  squad: 10,
+  tanks: [],
+  horde: [
+    { rows: 1, hp: 1e6 },
+    { big: 1e9, boss: true },
+  ],
+  from: -30,
+};
+/** Goes on for so many seconds and gives back all that happened. */
+const go = (s, sec, x) => {
+  const all = [];
+  for (let i = 0; i < Math.round(sec * 60) && !s.over; i++) {
+    if (x !== undefined) s.to = x;
+    s.ev.length = 0;
+    R.step(s);
+    all.push(...s.ev);
+  }
+  return all;
+};
+const at = (l, x) => Object.assign(R.begin(l), { x, to: x }),
+  what = (ev, e) => ev.filter((q) => q.e === e);
+{
+  const l = { ...plain, plates: "1.5b", every: 1 };
+  ok([0, 1, 2, 3, 4].map((i) => R.plate(l, i)).join() === "1,0,5,-2,1", "plates");
+  ok(R.plate({ ...l, last: 2 }, 2) === 0, "a belt that is empty");
+  const s = at(l, R.BELTX);
+  go(s, 4.1);
+  ok(s.n === 10 + 1 + 5 - 2 && s.lost === 2, "what the belt brings", s.n);
+  const m = at(l, R.MID);
+  go(m, 4.1);
+  ok(m.n === 10 && m.passed === 4, "the plates go by without anybody there", m.n, m.passed);
+  const r = at({ ...l, plates: "i", squad: 3 }, R.BELTX);
+  go(r, 2);
+  ok(r.over === "lost" && r.why === "red" && /red plates/i.test(R.why(r)), "a red plate can take the last one");
+}
+{
+  const s = at({ ...plain, tanks: [{ need: 30, kind: "strong", more: 100 }] }, R.TANKX),
+    ev = go(s, 3);
+  ok(what(ev, "hero").length === 1 && s.power === 2 && s.n === 11, "a strong hero", s.power, s.n);
+  const m = at({ ...plain, plates: "1", every: 1, tanks: [{ need: 1, kind: "mechanic" }] }, R.TANKX);
+  go(m, 2);
+  ok(Math.abs(m.every - 0.55) < 1e-9, "the mechanic makes the belt faster", m.every);
+  const d = at({ ...plain, plates: "c", every: 1, tanks: [{ need: 1, kind: "medic" }] }, R.TANKX);
+  go(d, 2.5);
+  d.x = d.to = R.BELTX;
+  go(d, 0.6);
+  const low = d.n;
+  go(d, 6, R.MID);
+  ok(d.n > low && d.n <= 11, "the doctor brings back only who was lost", low, d.n);
+}
+{
+  /* a barrel takes everybody around it, but not those further away */
+  const l = {
+      ...plain,
+      from: -8,
+      horde: [
+        { rows: 5, hp: 500 },
+        { barrel: 50, at: 0.5, hp: 3 },
+        { rows: 5, hp: 500 },
+        { gap: 40 },
+        { big: 1e6, boss: true },
+      ],
+    },
+    s = at(l, 0.5),
+    all = () => s.cols.reduce((a, c) => a + c.length, 0),
+    before = all();
+  s.cols[5] = s.cols[5].filter((u) => u.z0 < s.barrels[0].z0);
+  s.cols[4] = s.cols[4].filter((u) => u.z0 < s.barrels[0].z0);
+  s.cols[6] = s.cols[6].filter((u) => u.z0 < s.barrels[0].z0);
+  const ev = go(s, 2);
+  ok(what(ev, "blast").length === 1 && !s.barrels.length, "the barrel goes up");
+  ok(all() < before * 0.7 && s.cols[0].length > 3 && s.cols[10].length > 3, "a barrel reaches", before, all());
+}
+{
+  const t = at({ ...plain, from: -8, tanks: [{ need: 1, kind: "thrower", more: 100 }] }, R.TANKX);
+  go(t, 1);
+  const ev = go(t, 6, R.MID);
+  ok(what(ev, "throw").length >= 2 && what(ev, "blast").length >= 2, "the thrower throws in the middle");
+  ok(!what(go(t, 5, R.BELTX), "throw").length, "and nowhere else");
+}
+{
+  const l = {
+      ...plain,
+      from: -9,
+      horde: [
+        { big: 40, at: -0.5, gun: "through", more: 60 },
+        { big: 40, at: 1.6, gun: "fan", more: 60 },
+        { gap: 60 },
+        { big: 1e6, boss: true },
+      ],
+    },
+    s = at(l, -0.5),
+    ev = go(s, 3);
+  ok(
+    s.gun === "through" && what(ev, "dropped").length === 1 && !s.bigs.some((b) => b.gun),
+    "only one of two guns",
+    s.gun,
+  );
+}
+{
+  const l = { ...plain, wood: 5, from: -11 },
+    s = at(l, R.MID),
+    ev = go(s, 4);
+  ok(what(ev, "wood").length && !what(ev, "hit").length, "shots stop at the barricade");
+  ok(
+    R.nearest(s) < R.WOOD - 0.5 && what(go(s, 2), "woodgone").length === 1,
+    "the horde stops too, and the wood breaks",
+  );
+  const far = (h) => {
+    const s = at({ ...plain, from: -12, horde: [{ gap: 1 }, ...h, { gap: 30 }, { big: 1e9, boss: true }] }, R.TANKX);
+    go(s, 2);
+    return s.adv;
+  };
+  ok(Math.abs(far([{ big: 1e6, drum: true }]) / far([]) - 3) < 0.05, "a drummer makes them faster");
+  const w = {
+    ...plain,
+    wind: [
+      [4, -0.2],
+      [4, 0.2],
+    ],
+  };
+  ok(R.windAt(w, 3) === -0.2 && R.windAt(w, 7) === 0.2 && Math.abs(R.windAt(w, 4.5)) < 0.01, "the wind turns");
+  ok(
+    R.starsOf({ over: "won", n: 5, l: { stars: [5, 9] } }) === 2 &&
+      R.starsOf({ over: "lost", n: 50, l: { stars: [5, 9] } }) === 0,
+    "stars",
+  );
+}
+{
+  /* everything is the same at every try */
+  const run = () => JSON.stringify(play(planner(), on("last")));
+  ok(run() === run(), "two runs with the same hand differ");
+}
+
+/* ---------- the finger ---------- */
+{
+  const per = 10.4 / 393;
+  for (const px of [1, 2, 3, 4])
+    for (const f of [(t) => Math.sin(t * 75), (t) => Math.sin(t * 38), (t) => (Math.sin(t * 5503) * 43758.5) % 1]) {
+      const s = at(plain, R.MID),
+        h = hand(),
+        walk = legs();
+      h.down(200);
+      let moved = 0,
+        steps = 0;
+      for (let i = 0; i < 180; i++) {
+        s.to += h.move(200 + f(i / 60) * px) * per;
+        const x = s.x;
+        R.step(s);
+        s.ev.length = 0;
+        moved += Math.abs(s.x - x);
+        steps += walk((s.x - x) * 60, 1 / 60) ? 1 : 0;
+      }
+      ok(
+        moved / per < 0.01 && !steps,
+        `a finger that trembles by ${px} moves them by`,
+        (moved / per).toFixed(1),
+        steps,
+      );
+    }
+  const h = hand();
+  h.down(100);
+  ok(h.move(103) === 0 && h.move(110) === 6 && h.move(108) === 0 && h.move(130) === 20, "the string");
+  for (const [a, b] of [
+    [R.TANKX, R.BELTX],
+    [R.BELTX, R.TANKX],
+  ]) {
+    const s = at(plain, a);
+    let t = 0;
+    while (Math.abs(s.x - b) > 0.05 && t < 200) {
+      go(s, 1 / 60, b);
+      t++;
+    }
+    ok(t < 45, "from one side to the other takes", t / 60);
+  }
+}
+
+/* ---------- saves ---------- */
+{
+  /* the page's own storage, as far as the save needs it */
+  globalThis.localStorage = {};
+  globalThis.between = { reads: new Set() };
+  const { loadSave } = await import("./src/save.ts");
+  for (const t of [undefined, "", "{", "null", "7", "[]", '{"done":[1]}', '{"done":{"road":9,"wood":"3"}}'])
+    ok(JSON.stringify(loadSave(t).done) === "{}" && loadSave(t).seen === false, "a broken save", t);
+  const s = loadSave('{"done":{"road":3,"later":1},"later":{"a":1}}');
+  ok(s.done.road === 3 && s.done.later === 1 && s.seen && s.later.a === 1, "what a newer version saved is lost", s);
+}
+
+/* ---------- pictures ---------- */
+{
+  const dir = join(import.meta.dirname, "pictures"),
+    files = readdirSync(dir);
+  ok(
+    Object.keys(CUTS).every((k) => files.includes(`${k}.webp`)) && files.includes("sand.webp"),
+    "a sheet is missing",
+    files,
+  );
+  ok(files.reduce((a, f) => a + statSync(join(dir, f)).size, 0) < 1.3e6, "the pictures are too heavy");
+  ok(
+    readFileSync(join(import.meta.dirname, "build.mjs"), "utf8").includes('"pictures"'),
+    "the pictures are not built in",
+  );
+}
+
+/* ---------- the roads ---------- */
+ok(levels.length >= 12 && new Set(levels.map((l) => l.id)).size === levels.length, "roads");
+ok(
+  chapters
+    .flatMap((c) => c.levels)
+    .map((l) => l?.id)
+    .join() === levels.map((l) => l.id).join(),
+  "a road is missing in the list, or in another order",
+);
+{
+  const s = play(() => R.TANKX, AD);
+  ok(s.over === "lost" && s.t > 6 && s.t < 12, "the fake ad ends after", s.t);
+}
+/** What a road is about: without an eye for it nearly every plan has to fail. */
+const ABOUT = { gold: 18, quick: 8, thrower: 4, red: 4, wind: 4, mechanic: 4, last: 4 },
+  BLIND = { gold: "gold", quick: "quick", thrower: "tank", red: "red", wind: "wind", mechanic: "tank", last: "red" };
+for (const l of levels) {
+  ok(l.hint.length > 20 && l.hint.length < 110 && l.stars[0] < l.stars[1], l.id, "hint or stars");
+  const side = l.id === "guns" ? -1 : 1,
+    plans = (how, more) =>
+      PLANS.map((p) => play(planner({ side, ...p, ...more }), l, how)).filter((s) => s.over === "won"),
+    good = plans(),
+    slow = plans({ late: 0.45, off: 0.3 }),
+    lazy = Object.entries(LAZY).filter(([, h]) => play(h, l).over !== "lost"),
+    blind = BLIND[l.id] ? plans({}, { blind: BLIND[l.id] }).length : null,
+    left = good.map((s) => s.n).sort((a, b) => a - b);
+  if (process.argv[2] === "table")
+    console.log(
+      l.id.padEnd(9),
+      `plans ${good.length} of ${PLANS.length}, slow ${slow.length}, left ${left[0]} to ${left.at(-1)}, stars at ${l.stars}, blind ${blind ?? "-"}`,
+    );
+  ok(good.length >= PLANS.length * 0.7, l.id, "is too hard: plans that win", good.length);
+  ok(slow.length >= PLANS.length * 0.5, l.id, "is too hard for a slow hand", slow.length);
+  ok(!lazy.length, l.id, "is won without a thought:", lazy.map((q) => q[0]).join());
+  ok(
+    good.some((s) => R.starsOf(s) >= 2),
+    l.id,
+    "nobody gets two stars",
+  );
+  ok(
+    plans({}, { full: 99 }).some((s) => R.starsOf(s) === 3),
+    l.id,
+    "nobody gets three stars",
+  );
+  if (blind !== null) ok(blind <= ABOUT[l.id], l.id, "its own idea doesn't matter, plans that win without:", blind);
+  for (const s of Object.values(LAZY).map((h) => play(h, l)))
+    ok(R.why(s).length > 30 && R.why(s).length < 190 && !/undefined|NaN/.test(R.why(s)), l.id, "says", R.why(s));
+}
+{
+  /* the wrong one of two guns */
+  const n = PLANS.map((p) => play(planner({ ...p, side: 1 }), on("guns"))).filter((s) => s.over === "won").length;
+  ok(n <= 4, "guns: it doesn't matter which one", n);
+}
+if (bad) {
+  console.error(`${bad} things are wrong`);
+  process.exit(1);
+}
+console.log(
+  `${levels.length} roads: ${PLANS.length} plans win them, ${Object.keys(LAZY).length} lazy players never do, and a finger that trembles moves nobody`,
+);

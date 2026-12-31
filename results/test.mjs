@@ -25,7 +25,7 @@ export const testWorker = async (check) => {
       add = async (all, from = who) => (await w.ask({ do: "add", who: from, all })).status;
     check((await add([one])) === 200, "refuses a result");
     const [row] = w.rows();
-    check(Object.keys(row).join() === "who,at,game,level,version,what,stars,try,place,games,app", "keeps", row);
+    check(Object.keys(row).join() === "who,at,game,level,version,what,stars,try,place,games,app,lang", "keeps", row);
     check(
       row.who === who && row.level === "one" && row.what === "solved" && row.stars === 2 && row.try === 4,
       "keeps",
@@ -68,6 +68,53 @@ export const testWorker = async (check) => {
     check((await w.ask({ do: "delete", who })).status === 200, "deleting twice is a fault");
     check(!read("worker.ts").match(/SELECT[^`"]*\bFROM results/), "the Worker reads results");
   }
+  /* the language: older versions don't say it, and a newer one next to them does */
+  {
+    const w = await make({ levels }),
+      r = await w.ask({
+        do: "add",
+        who,
+        all: [
+          [0, "town", "one", "w1", "begun", 0, 1, ...W, "fa"],
+          [0, "town", "one", "w1", "lost", 0, 1, ...W],
+        ],
+      });
+    check(r.status === 200, "refuses a language");
+    check(
+      w
+        .rows()
+        .map((r) => `${r.what} ${r.lang}`)
+        .sort()
+        .join() === "begun fa,lost ",
+      "the languages are",
+      w.rows(),
+    );
+    check(
+      show(
+        [
+          { ...w.rows()[0], lang: "tr" },
+          { ...w.rows()[0], who: other, lang: "tr" },
+          { ...w.rows()[0], who: "c", lang: "fa" },
+        ],
+        LEVELS,
+      ).includes("  languages: tr 2, fa 1"),
+      "shows no languages",
+    );
+    /* the table that is online gets the same column as a new one */
+    w.db.exec("ALTER TABLE results DROP COLUMN lang");
+    w.db.exec(read("language.sql"));
+    check(
+      w.rows().every((r) => r.lang === ""),
+      "an old table",
+      w.rows()[0],
+    );
+    await w.ask({ do: "add", who: other, all: [[...one, "tr"]] });
+    check(
+      w.rows().some((r) => r.lang === "tr"),
+      "an old table doesn't take the language",
+      w.rows(),
+    );
+  }
   /* nothing else gets in, and nothing at all comes out */
   {
     const w = await make({ levels }),
@@ -88,6 +135,11 @@ export const testWorker = async (check) => {
       { all: "x" },
       { all: [one, null] },
       { all: [[...one, "more"]] },
+      { all: [[...one, ""]] },
+      { all: [[...one, "FA"]] },
+      { all: [[...one, 7]] },
+      { all: [[...one, null]] },
+      { all: [[...one, "tr", "more"]] },
       { all: Array(201).fill(one) },
       but(0, -1),
       but(0, 1e9),
@@ -273,7 +325,7 @@ export const testWorker = async (check) => {
   {
     const w = await make({ levels });
     w.db.exec(
-      `INSERT INTO results VALUES ('old', ${now() - 900 * 86400}, 'pins', 'one', 'v1', 'begun', 0, 1, 'web', '2026-12-30', ''); INSERT INTO days VALUES ('2020-01-01', 1)`,
+      `INSERT INTO results VALUES ('old', ${now() - 900 * 86400}, 'pins', 'one', 'v1', 'begun', 0, 1, 'web', '2026-12-30', '', ''); INSERT INTO days VALUES ('2020-01-01', 1)`,
     );
     await w.ask({ do: "add", who, all: [one] });
     check(w.rows().length === 2 && w.rows("days").length === 1, "a day later there is", w.rows(), w.rows("days"));

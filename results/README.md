@@ -14,7 +14,7 @@ linked devices, the tries or the bot: a table, a number and an address of its ow
 - **For each result:** a random number of this device, how many seconds ago it was, the game, the level, the version of the level, what happened
   (`begun`, `lost`, `solved`, or `had` for stars that were there before), the stars, which try it was, where it was played (`web`, `telegram` or
   `app`), and the version of the games. In the app also the version of the app, because an older app can have newer games. The website has no
-  number for its version: there it is the day of the build.
+  number for its version: there it is the day of the build. And the language of the games: `en`, `tr` or `fa`.
 - **The random number** has 128 bits. The device makes it when there is something to send for the first time, only for this, so that we see which results belong together. It is never the
   Telegram id, and never comes from a link code. It stays on this device: progress codes, linked devices and the Telegram account don't get it.
 - **In Pull the pin and Save the dog also how it was played**, solved or lost: the same text as in "Send us this try" (`packed` in `src/try.ts` of the
@@ -70,7 +70,7 @@ node results/show.mjs /tmp/results.json number-tower    # only this game
 ```
 
 For each level: how many tried and solved it, how many of those with all stars, the middle number of tries, and where most people stop. Then which
-games the same people play, how many devices there were in the last 7 days by place and version, who came back, and what people played last. Below 30 people it says "too few to say". Whoever switched it off is missing. Delete the file afterwards.
+games the same people play, how many devices there were in the last 7 days by place, version and language, who came back, and what people played last. Below 30 people it says "too few to say". Whoever switched it off is missing. Delete the file afterwards.
 
 How levels of Pull the pin and Save the dog were played, each with a link to watch it (after a `pnpm build`). It says when somebody found another way than ours:
 
@@ -83,6 +83,8 @@ node results/ways.mjs /tmp/ways.json the-door     # only this level
 ## Later
 
 - **After a change in this folder:** `deploy` again. If `table.sql` has a new table, make it first with the third line above: it changes nothing that is there.
+- **A table from before 2027** needs `language.sql` once, before the Worker that knows languages: `d1 execute results --remote --file language.sql`. The
+  Worker comes before the pages that send it: what it doesn't understand the pages throw away.
 - **To take it away:** empty `address.txt` and publish. Then nothing is sent any more, but nobody can delete either: so delete everything too, with
   `wrangler d1 delete results`, and the Worker with `wrangler delete`.
 - **To try it here:** `d1 execute results --local --file table.sql`, then `dev --var SITE:http://127.0.0.1:8930`, and build with `RESULTS_AT=http://127.0.0.1:8787`.

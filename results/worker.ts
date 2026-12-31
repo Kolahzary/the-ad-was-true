@@ -1,6 +1,7 @@
 // Takes how levels went, from everybody who has not switched it off, see README.md in this folder. A Cloudflare Worker with one table.
 // It takes results and deletes them. It never gives any out: they are read through the Cloudflare account, see show.mjs.
-//   POST /  { do: "add", who, all: [[seconds ago, game, level, version, what, stars, try, place, games, app], ...] }
+//   POST /  { do: "add", who, all: [[seconds ago, game, level, version, what, stars, try, place, games, app, language], ...] }
+//               the language is missing in what older versions send
 //           { do: "ways", who, all: [[game, level, version, how it was played], ...] }
 //           { do: "delete", who }
 //   They give { taken } and { deleted: true }, with 200. Anything else has { error }.
@@ -63,6 +64,7 @@ type Row = [
   place: string,
   games: string,
   app: string,
+  lang?: string,
 ];
 type Way = [game: string, level: string, version: string, way: string];
 type Asked =
@@ -87,8 +89,8 @@ const way = (r: unknown): r is Way =>
   starsIn(r as Way) !== null;
 const count = (v: unknown, most: number) => Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) <= most;
 const row = (r: unknown): r is Row => {
-  if (!Array.isArray(r) || r.length !== 10) return false;
-  const [ago, game, level, version, what, stars, attempt, place, games, app] = r;
+  if (!Array.isArray(r) || r.length < 10 || r.length > 11) return false;
+  const [ago, game, level, version, what, stars, attempt, place, games, app, lang] = r;
   return (
     count(ago, OLDEST) &&
     [game, level, version].every((t) => typeof t === "string" && t.length < 60) &&
@@ -96,6 +98,7 @@ const row = (r: unknown): r is Row => {
     [games, app].every((t) => typeof t === "string" && /^[\d.-]{0,12}$/.test(t)) &&
     games !== "" &&
     (app !== "") === (place === "app") &&
+    (r.length === 10 || (typeof lang === "string" && /^[a-z]{2}$/.test(lang))) &&
     count(stars, 3) &&
     count(attempt, 1e9) &&
     (what === "begun" || what === "lost"
@@ -173,10 +176,11 @@ const write = async ({ DB }: Env, n: number, make: (day: string) => Statement[])
 const add = (who: string, all: Row[], env: Env) =>
   write(env, all.length, (day) => [
     env.DB.prepare(
-      `INSERT INTO results (who, at, game, level, version, what, stars, try, place, games, app)
+      `INSERT INTO results (who, at, game, level, version, what, stars, try, place, games, app, lang)
         SELECT ?1, ?2 - json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'),
           json_extract(value, '$[3]'), json_extract(value, '$[4]'), json_extract(value, '$[5]'), min(json_extract(value, '$[6]'), ${TRIES}),
-          json_extract(value, '$[7]'), json_extract(value, '$[8]'), json_extract(value, '$[9]')
+          json_extract(value, '$[7]'), json_extract(value, '$[8]'), json_extract(value, '$[9]'),
+          coalesce(json_extract(value, '$[10]'), '')
         FROM json_each(?3) WHERE (SELECT n FROM days WHERE day = ?4) <= ${A_DAY}
         ON CONFLICT DO NOTHING`,
     ).bind(who, Math.floor(Date.now() / 1000), JSON.stringify(all), day),
