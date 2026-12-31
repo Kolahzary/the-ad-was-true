@@ -41,28 +41,24 @@ const picnic = (tw) =>
   );
 const week = (v) => v === null || like({ seed: num, did: list(text) }, ["seed", "did"])(v);
 /* a day in the winter clearing that isn't over: every house keeps what was brought and what is ready */
-const clearing = (v) =>
-  v === null ||
-  like(
+const winter = like(
     {
-      map: text,
-      kept: like(
-        {
-          ...Object.fromEntries(["t", "seed", "coins", "plate", "earned", "lost", "boos"].map((k) => [k, num])),
-          paid: each(num),
-          done: list(text),
-          at: list(num),
-          load: list(text),
-          seen: list(text),
-          has: each((q) => Array.isArray(q) && q.length === 2 && list(num)(q[0]) && num(q[1])),
-        },
-        ["t", "seed", "coins", "paid", "done", "at", "load", "seen", "has"],
-      ),
+      ...Object.fromEntries(["t", "seed", "coins", "plate", "earned", "lost", "boos"].map((k) => [k, num])),
+      paid: each(num),
+      done: list(text),
+      at: list(num),
+      load: list(text),
+      seen: list(text),
+      has: each((q) => Array.isArray(q) && q.length === 2 && list(num)(q[0]) && num(q[1])),
     },
-    ["map", "kept"],
-  )(v);
+    ["t", "seed", "coins", "paid", "done", "at", "load", "seen", "has"],
+  ),
+  clearing = (v) => v === null || like({ map: text, kept: winter }, ["map", "kept"])(v);
 /* a town that the plague doctor is still in: everything done so far, as short words */
 const visit = (v) => v === null || like({ town: text, n: num, did: list(text) }, ["town", "did"])(v);
+/* the days on other maps and the doctor's other towns stand beside the last one, as "day-stream": unfinished.ts */
+const beside = (what, one, whole) => (v) =>
+  whole(v) && Object.entries(v).every(([k, x]) => !k.startsWith(`${what}-`) || (x !== null && one(x)));
 const SHAPES = {
   army: like({ lv: (v) => num(v) && v >= 1, perks: each(num), best: num, tries: num }, ["lv"]),
   /* its bridges with a railing: whoever starts the endless road over keeps them */
@@ -82,10 +78,10 @@ const SHAPES = {
   bus: like(stars, ["done"]),
   court: like({ ...stars, look: each(num), week }, ["done"]),
   bar: like({ ...stars, best: num }, ["done"]),
-  glade: like({ ...stars, best: each(num), day: clearing }, ["done"]),
+  glade: beside("day", winter, like({ ...stars, best: each(num), day: clearing }, ["done"])),
   hotel: like({ ...stars, best: each(num), builds: list(text), know: list(text), long: num }, ["done"]),
   cakes: like({ ...stars, today: like({ day: num, used: num, row: num }, ["day"]) }, ["done"]),
-  doctor: like({ ...stars, strange: like({ won: num, n: num }, ["n"]), game: visit }, ["done"]),
+  doctor: beside("game", visit, like({ ...stars, strange: like({ won: num, n: num }, ["n"]), game: visit }, ["done"])),
   wrong: like({ ...stars, today: like({ day: num, stars: num, row: num }, ["day"]), night: num }, ["done"]),
   fins: like(
     {

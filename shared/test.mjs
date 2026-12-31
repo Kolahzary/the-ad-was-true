@@ -286,6 +286,53 @@ for (const [src, want] of [
   ok(failed && full.army === '{"lv":2}', "a full storage loses what was there", JSON.stringify(full));
 }
 
+/* ---------- levels that aren't over, one for each ---------- */
+{
+  const { unfinished } = await import("./unfinished.ts"),
+    { collect } = await import("./progress.js"),
+    days = unfinished(
+      "day",
+      (d) => [d.map, d.kept],
+      (map, kept) => ({ map, kept }),
+      (id) => id !== "gone",
+    ),
+    at = (map, t) => ({ map, kept: { t } }),
+    s = { done: { a: 3 }, day: at("a", 1), "day-gone": { t: 9 }, days: 7 },
+    is = (what, day, others) => {
+      const got = Object.keys(s).filter((k) => k.startsWith("day-") && k !== "day-gone");
+      ok(JSON.stringify(s.day) === JSON.stringify(day) && got.join() === others, what, s);
+    };
+  days.hold(s, at("b", 2));
+  is("another level is begun", at("b", 2), "day-a");
+  ok(days.of(s, "a").kept.t === 1 && days.of(s, "b").kept.t === 2 && !days.of(s, "c"), "the days are", s);
+  days.hold(s, at("c", 3));
+  days.hold(s, at("a", 4));
+  is("the first one goes on", at("a", 4), "day-b,day-c");
+  ok(days.all(s).join() === "b,c,a", "in the order in which they were left:", days.all(s));
+  days.drop(s, "b");
+  is("one of the others is begun anew", at("a", 4), "day-c");
+  days.drop(s, "a");
+  is("the one in front is won", at("c", 3), "");
+  days.drop(s, "c");
+  is("all are won", null, "");
+  ok(s["day-gone"].t === 9 && s.days === 7 && s.done.a === 3, "touches what it doesn't know", s);
+  /* an older version went on with a day that stands beside as well: its own is the newer one */
+  Object.assign(s, { day: at("a", 8), "day-a": { t: 5 } });
+  ok(days.of(s, "a").kept.t === 8 && days.all(s).join() === "a", "the older day of two", s);
+
+  /* they go along to another device, and nothing broken comes in */
+  const saves = JSON.parse(read("shared/saves.json")).saves,
+    goes = (k, more) => k in collect({ [k]: JSON.stringify({ ...saves[k], ...more }) });
+  ok(goes("glade", { "day-road": saves.glade.day.kept }), "a day on another map stays behind");
+  ok(goes("doctor", { "game-mill": saves.doctor.game }), "another town stays behind");
+  for (const [k, more] of [
+    ["glade", { "day-road": { t: 3 } }],
+    ["glade", { "day-road": null }],
+    ["doctor", { "game-mill": { town: "mill", did: "dawn" } }],
+  ])
+    ok(!goes(k, more), "takes a broken one", more);
+}
+
 /* ---------- played in two places ---------- */
 {
   const { begun, both, collect, weave } = await import("./progress.js"),

@@ -1,5 +1,6 @@
 // The plague doctor: the night with the patients, the morning, the day on the map, and the menus. The rules are in rules.ts.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow } from "../../../shared/kit";
+import { unfinished } from "../../../shared/unfinished";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as I from "./icons";
 import * as P from "./people";
@@ -22,8 +23,15 @@ interface Save {
   seen: boolean;
   /** Strange towns helped, and the number of the next one. */
   strange: { won: number; n: number };
+  /** The town the doctor is in. Those in the middle of other towns stand beside it: shared/unfinished.ts. */
   game: Game | null;
 }
+const games = unfinished<Game>(
+  "game",
+  (q) => [q.town, q],
+  (_, q) => q as Game,
+  (id) => id === "strange" || TOWNS.some((t) => t.id === id),
+);
 let save: Save = { done: {}, seen: false, strange: { won: 0, n: 1 }, game: null },
   town: Town = TOWNS[0],
   no = 0,
@@ -47,7 +55,8 @@ let save: Save = { done: {}, seen: false, strange: { won: 0, n: 1 }, game: null 
   sceneT = 0;
 const bits = makeBits();
 const store = () => {
-  save.game = S.now === "end" || !did.length ? null : { town: town.id, n: no, did };
+  if (S.now === "end" || !did.length) games.drop(save, town.id);
+  else games.hold(save, { town: town.id, n: no, did });
   keep("doctor", JSON.stringify(save));
 };
 const patient = () => S.patients.find((p) => p.who === who);
@@ -546,7 +555,7 @@ const end = () => {
 };
 /** A lost town is kept, so that one can go back in it later too. */
 const keepGame = () => {
-  save.game = { town: town.id, n: no, did };
+  games.hold(save, { town: town.id, n: no, did });
   keep("doctor", JSON.stringify(save));
 };
 const LOST: Record<R.Why, [string, string]> = {
@@ -603,10 +612,10 @@ const resume = () => {
 };
 const start = (id: string, fresh = false) => {
   wake();
-  const old = save.game;
+  const old = games.of(save, id);
   no = id === "strange" ? save.strange.n : 0;
   town = id === "strange" ? strange(no) : TOWNS.find((t) => t.id === id)!;
-  const goesOn = !fresh && old && old.town === id && old.n === no;
+  const goesOn = !fresh && old && old.n === no;
   replay(goesOn ? old.did : []);
   between.played(id === "strange" ? `Strange town ${no}` : town.name, goesOn ? undefined : town.id);
   if (S.now === "end" && !S.won) return end();
@@ -650,7 +659,11 @@ const menu = () => {
     G = save.game,
     next = TOWNS.find((t) => !save.done[t.id]) ?? TOWNS[TOWNS.length - 1],
     name = (id: string) => (id === "strange" ? "the strange town" : TOWNS.find((t) => t.id === id)!.name),
-    nightOf = (d: string[]) => d.filter((a) => a === "dawn").length + 1;
+    dayOf = (q: Game) => Math.min(q.did.filter((a) => a === "dawn").length + 1, 9),
+    begun = (id: string) => {
+      const q = games.of(save, id);
+      return q ? ` <strong>Go on: day ${dayOf(q)}.</strong>` : "";
+    };
   $("total").innerHTML = `<b>${got}</b> of ${TOWNS.length * 3} stars`;
   $("go").textContent = G ? "Go on" : got ? "Next town" : "Play";
   $("go").onclick = () => start(G ? G.town : next.id);
@@ -658,7 +671,7 @@ const menu = () => {
   const fresh = TOWNS.slice(FIRST),
     more = TOWNS.slice(0, FIRST).every((t) => save.done[t.id]) && !fresh.some((t) => save.done[t.id]);
   $("where").textContent = [
-    G ? `${name(G.town)[0].toUpperCase()}${name(G.town).slice(1)}, day ${Math.min(nightOf(G.did), 9)}` : "",
+    G ? `${name(G.town)[0].toUpperCase()}${name(G.town).slice(1)}, day ${dayOf(G)}` : "",
     more ? `${fresh.length} new towns are waiting!` : "",
   ]
     .filter(Boolean)
@@ -666,9 +679,9 @@ const menu = () => {
   $("towns").innerHTML =
     TOWNS.map((t, i) => {
       const shut = i > 0 && !save.done[TOWNS[i - 1].id] && !save.done[t.id];
-      return `<button data-t="${t.id}" ${shut ? "disabled" : ""}><b>${t.name}</b><span>${t.text} ${t.nights} nights.</span><i class="st">${starRow(save.done[t.id] ?? 0)}</i></button>`;
+      return `<button data-t="${t.id}" ${shut ? "disabled" : ""}><b>${t.name}</b><span>${t.text} ${t.nights} nights.${begun(t.id)}</span><i class="st">${starRow(save.done[t.id] ?? 0)}</i></button>`;
     }).join("") +
-    `<button data-t="strange" class="more" ${save.done.market ? "" : "disabled"}><b>A strange town</b><span>${save.done.market ? (save.strange.won ? `You have helped ${save.strange.won} so far. Every one is different.` : "Always a new one, with other people, streets and pages.") : "Comes after the market town."}</span></button>`;
+    `<button data-t="strange" class="more" ${save.done.market ? "" : "disabled"}><b>A strange town</b><span>${save.done.market ? (save.strange.won ? `You have helped ${save.strange.won} so far. Every one is different.` : "Always a new one, with other people, streets and pages.") : "Comes after the market town."}${begun("strange")}</span></button>`;
   tellUpdated(save, $("towns"), (b) => b.dataset.t ?? "");
 };
 
@@ -689,7 +702,7 @@ const startAd = () => {
 };
 const yourTurn = () => {
   save.seen = true;
-  store();
+  keep("doctor", JSON.stringify(save));
   mode = "end";
   sceneT = 0;
   pages();
@@ -932,9 +945,18 @@ const tick = (dt: number) => {
 const tidy = (q: Save): Save => {
   const num = (v: unknown) => (Number.isFinite(v) && (v as number) > 0 ? Math.round(v as number) : 0),
     s = (q.strange && typeof q.strange === "object" ? q.strange : {}) as Save["strange"],
-    G = q.game;
+    begun = (v: unknown): Game | null => {
+      const G = v as Game | null;
+      return G &&
+        typeof G === "object" &&
+        Array.isArray(G.did) &&
+        G.did.every((a) => typeof a === "string") &&
+        (G.town === "strange" || TOWNS.some((t) => t.id === G.town))
+        ? { town: G.town, n: num(G.n), did: G.did }
+        : null;
+    };
   return {
-    ...q,
+    ...Object.fromEntries(Object.entries(q).filter(([k, v]) => !k.startsWith("game-") || begun(v))),
     done: Object.fromEntries(
       Object.entries(q.done && typeof q.done === "object" ? q.done : {})
         .filter(([k, v]) => TOWNS.some((t) => t.id === k) && num(v))
@@ -942,19 +964,13 @@ const tidy = (q: Save): Save => {
     ),
     seen: !!q.seen,
     strange: { won: num(s.won), n: Math.max(1, num(s.n)) },
-    game:
-      G &&
-      typeof G === "object" &&
-      Array.isArray(G.did) &&
-      G.did.every((a) => typeof a === "string") &&
-      (G.town === "strange" || TOWNS.some((t) => t.id === G.town))
-        ? { town: G.town, n: num(G.n), did: G.did }
-        : null,
+    game: begun(q.game),
   };
 };
 const boot = async () => {
   save = tidy(saved("doctor", save));
-  if (save.game?.town === "strange") save.strange.n = Math.max(1, save.game.n);
+  const odd = games.of(save, "strange");
+  if (odd) save.strange.n = Math.max(1, odd.n);
   $("parts").innerHTML = I.WORDS.map(() => "<button></button>").join("");
   [...$("parts").children].forEach((b, i) => ((b as HTMLElement).onclick = () => (wake(), look(i))));
   await fonts();

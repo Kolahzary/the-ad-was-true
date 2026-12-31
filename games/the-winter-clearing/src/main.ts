@@ -1,5 +1,6 @@
 // The winter clearing: the finger, the camera, the end of the day and the menus. The rules are in rules.ts, the maps in maps.ts.
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still } from "../../../shared/kit";
+import { unfinished } from "../../../shared/unfinished";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, box, done, line, mix, oval, words } from "./brush";
@@ -15,9 +16,19 @@ interface Save {
   done: Record<string, number>;
   best: Record<string, number>;
   seen: boolean;
-  /** The day that isn't over yet. */
-  day: { map: string; kept: R.Kept } | null;
+  /** The day that isn't over yet. Those on other maps stand beside it: shared/unfinished.ts. */
+  day: Day | null;
 }
+interface Day {
+  map: string;
+  kept: R.Kept;
+}
+const days = unfinished<Day>(
+  "day",
+  (d) => [d.map, d.kept],
+  (map, kept) => ({ map, kept: kept as R.Kept }),
+  (id) => maps.some((m) => m.id === id),
+);
 let save: Save = { done: {}, best: {}, seen: false, day: null };
 let W: R.World = R.begin(maps[0]),
   M: Memo = memo(),
@@ -135,9 +146,11 @@ const before = (c: R.Chart) => {
   $("on").onclick = resume;
   $("lv").onclick = menu;
 };
-const start = (id: string, kept?: R.Kept) => {
+/** Goes on with the day of this map, if there is one. */
+const start = (id: string, anew = false) => {
   wake();
-  const c = maps.find((m) => m.id === id)!;
+  const c = maps.find((m) => m.id === id)!,
+    kept = anew ? undefined : days.of(save, id)?.kept;
   let w: R.World | null = null;
   try {
     if (kept) w = R.begin(c, 1, kept);
@@ -148,14 +161,16 @@ const start = (id: string, kept?: R.Kept) => {
   mode = "play";
   between.played(c.name, w ? undefined : id);
   only("hud");
-  if (!w) save.day = null;
+  if (!w) days.drop(save, id);
   store();
   if (!w && c.tip) before(c);
 };
 const keepDay = () => {
   if (mode !== "play" && mode !== "pause") return;
   if (W.s.over || W.c.id === "ad") return;
-  save.day = W.s.earned || W.s.done.length ? { map: W.c.id, kept: R.keep(W) } : null;
+  /* only looked at: the days on this and the other maps stay as they are */
+  if (!W.s.earned && !W.s.done.length) return;
+  days.hold(save, { map: W.c.id, kept: R.keep(W) });
   store();
 };
 const seen = (x: number, y: number) => Math.abs(x - V.x) < V.w / 2 / V.k + 1 && Math.abs(y - V.y) < V.h / 2 / V.k + 1;
@@ -240,7 +255,7 @@ const won = () => {
   save.done[id] = Math.max(save.done[id] ?? 0, n);
   markWon(save, id);
   save.best[id] = Math.min(save.best[id] ?? 1e9, Math.floor(took));
-  save.day = null;
+  days.drop(save, id);
   store();
   mode = "end";
   endT = 0;
@@ -271,7 +286,7 @@ const endCard = () => {
     `<div class="st big">${starRow(n)}</div><h2>Where the forest was</h2><p>A village in ${mmss(took)}.${n < 3 ? ` The next star is for ${mmss(c.par[n === 2 ? 0 : 1])}.${c.tip ? ` ${c.tip}` : ""}` : " Nobody could have planned it much better."}</p>${next ? `<button class="go" id="nx">Next: ${next.name}</button>` : `<button class="go" id="ag">Once more</button>`}<div class="two"><button id="mo">This morning</button>${next ? `<button id="ag">Again</button>` : ""}<button id="lv">Maps</button></div>`;
   only("end");
   if (next) $("nx").onclick = () => start(next.id);
-  $("ag").onclick = () => start(c.id);
+  $("ag").onclick = () => start(c.id, true);
   $("lv").onclick = menu;
   $("mo").onclick = () => {
     play("tap");
@@ -294,22 +309,19 @@ const menu = () => {
   $("total").innerHTML =
     `<b>${got}</b> of ${maps.length * 3} stars${fresh ? `<br><b>${later.length} new maps are waiting!</b>` : ""}`;
   $("go").textContent = day ? `Go on: ${day.name}` : `Play: ${now.name}`;
-  $("go").onclick = () => start(now.id, day ? save.day!.kept : undefined);
+  $("go").onclick = () => start(now.id);
   $("maps").innerHTML = maps
-    .map(
-      (m, i) =>
-        `<button data-id="${m.id}" ${open(i) ? "" : "disabled"}><canvas width="184" height="184"></canvas><h2>${m.name}</h2><p>${open(i) ? m.text : "First build the village before this one."}</p><span class="st">${starRow(save.done[m.id] ?? 0)}${save.best[m.id] ? `<i>${mmss(save.best[m.id])}</i>` : ""}</span></button>`,
-    )
+    .map((m, i) => {
+      const at = days.of(save, m.id)?.kept.t;
+      return `<button data-id="${m.id}" ${open(i) ? "" : "disabled"}><canvas width="184" height="184"></canvas><h2>${m.name}</h2><p>${open(i) ? m.text : "First build the village before this one."}${at !== undefined ? ` <strong>Go on at ${mmss(at)}.</strong>` : ""}</p><span class="st">${starRow(save.done[m.id] ?? 0)}${save.best[m.id] ? `<i>${mmss(save.best[m.id])}</i>` : ""}</span></button>`;
+    })
     .join("");
   tellUpdated(save, $("maps"));
   $("maps")
     .querySelectorAll("button")
     .forEach((b, i) => {
       small(b.querySelector("canvas")!, maps[i], !!save.done[maps[i].id]);
-      b.onclick = () => {
-        const id = maps[i].id;
-        start(id, save.day?.map === id ? save.day.kept : undefined);
-      };
+      b.onclick = () => start(maps[i].id);
     });
 };
 /** A map as a small picture: forest, or the village. */
@@ -355,7 +367,7 @@ const pause = () => {
   }
   icons();
   $("on").onclick = resume;
-  $("ag").onclick = () => start(c.id);
+  $("ag").onclick = () => start(c.id, true);
   $("lv").onclick = menu;
 };
 const resume = () => {

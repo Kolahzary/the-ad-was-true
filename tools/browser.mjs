@@ -4244,6 +4244,90 @@ const signPrices = async (page, check, look) => {
   await page.waitForTimeout(400);
   await look("first map");
 };
+/** The winter clearing and The plague doctor: whoever looks at another map or town still has the day they were in the middle of, on every one. */
+const keptDays = async (page, check, look) => {
+  const saved = (key) => page.evaluate((k) => JSON.parse(localStorage[k]), key),
+    leave = async (list) => {
+      await page.evaluate(() => goBack());
+      await page.click("#lv");
+      await page.waitForSelector(`${list} button`);
+    };
+  await page.goto(`${origin}${SITE}the-winter-clearing/index.html`);
+  await page.waitForFunction(() => window.glade?.draw);
+  await page.evaluate(() => {
+    const { rules: R, maps } = glade,
+      done = Object.fromEntries(maps.map((m) => [m.id, 1])),
+      kept = { ...R.keep(R.begin(maps[1], 1)), t: 300, coins: 40, earned: 210 };
+    /* as a version before this one wrote it. The page that is left must not save over it */
+    addEventListener("pagehide", (e) => e.stopImmediatePropagation(), true);
+    localStorage.setItem("glade", JSON.stringify({ done, best: {}, seen: true, day: { map: maps[1].id, kept } }));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.glade?.mode === "menu");
+  const [, second, , , fifth] = await page.evaluate(() => glade.maps.map((m) => m.id)),
+    map = (id) => page.click(`#maps [data-id="${id}"]`);
+  /* the fifth one shows a card first, and there one goes back */
+  await map(fifth);
+  await page.click("#lv");
+  check((await page.textContent("#go")).startsWith("Go on"), "a look at another map takes the day:", await page.textContent("#go")); // prettier-ignore
+  await map(fifth);
+  await page.click("#on");
+  await page.evaluate(() => Object.assign(glade.world.s, { t: 125, earned: 25, coins: 25 }));
+  await leave("#maps");
+  check((await page.locator("#maps strong").count()) === 2, "the list doesn't show both days");
+  await page.locator("#maps strong").last().scrollIntoViewIfNeeded();
+  await look("two days");
+  await page.reload();
+  await page.waitForFunction(() => window.glade?.mode === "menu");
+  for (const [id, coins] of [
+    [second, 40],
+    [fifth, 25],
+  ]) {
+    await map(id);
+    const now = await page.evaluate(() => glade.world.s.coins);
+    check(now === coins, id, "goes on with", now, "coins, not", coins);
+    await leave("#maps");
+  }
+  /* begun anew: only this one */
+  await map(second);
+  await page.evaluate(() => goBack());
+  await page.click("#ag");
+  await page.waitForTimeout(100);
+  await leave("#maps");
+  const left = await saved("glade");
+  check(left.day?.map === fifth && !Object.keys(left).some((k) => k.startsWith("day-")), "begun anew leaves", Object.keys(left).join(), left.day?.map); // prettier-ignore
+
+  await page.goto(`${origin}${SITE}the-plague-doctor/index.html`);
+  await page.waitForFunction(() => window.doctor?.mode);
+  await page.evaluate(() => {
+    const done = { mill: 3, market: 3, harbour: 2, castle: 3 };
+    localStorage.setItem(
+      "doctor",
+      JSON.stringify({ done, seen: true, game: { town: "market", n: 0, did: ["dawn", "evening", "dawn", "evening"] } }),
+    );
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.doctor?.mode === "menu");
+  for (const town of ["mill", "strange"]) {
+    await page.click(`#towns [data-t="${town}"]`);
+    await page.click("#parts button:not(:disabled)");
+    await leave("#towns");
+  }
+  check((await page.locator("#towns strong").count()) === 3, "the list doesn't show three towns");
+  await page.locator("#towns strong").first().scrollIntoViewIfNeeded();
+  await look("three towns");
+  await page.reload();
+  await page.waitForFunction(() => window.doctor?.mode === "menu");
+  await page.click('#towns [data-t="market"]');
+  const night = await page.evaluate(() => doctor.state.night);
+  check(night === 2, "the market town goes on after", night, "nights, not 2");
+  await leave("#towns");
+  /* the ad once more takes nothing either */
+  await page.click("#watch");
+  await page.click("#skip");
+  await page.click("#lv");
+  check((await page.locator("#towns strong").count()) === 3, "the ad takes a town");
+};
 /** Hold the path: whom one steers can be seen at the start and after a knock-out, and the word about dragging stays until somebody drags. */
 const whoAmI = async (page, check, look) => {
   await page.goto(`${origin}${SITE}hold-the-path/index.html`);
@@ -5430,6 +5514,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "across the river", size, false, acrossTheRiver) });
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
+  if (games.includes("the-winter-clearing") && games.includes("the-plague-doctor"))
+    jobs.push({ run: (b) => visit(b, "kept days", size, false, keptDays) });
   if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, whoAmI) });
   if (games.includes("evolution-run")) jobs.push({ run: (b) => visit(b, "own lane", size, false, ownLane) });
   for (const g of ["save-the-dog", "pull-the-pin"].filter((g) => games.includes(g)))
