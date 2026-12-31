@@ -291,7 +291,7 @@
       }
       #ad p {
         position: absolute;
-        left: 12px;
+        inset-inline-start: 12px;
         top: calc(12px + var(--sat));
         margin: 0;
         padding: 2px 10px;
@@ -301,7 +301,7 @@
       }
       #skip {
         position: absolute;
-        right: 12px;
+        inset-inline-end: 12px;
         top: calc(10px + var(--sat));
         min-height: 44px;
         padding: 0 16px;
@@ -348,7 +348,8 @@
         align-items: center;
         gap: 6px;
         min-height: 46px;
-        padding: 0 16px 3px 10px;
+        padding: 0 10px 3px;
+        padding-inline-end: 16px;
         margin-bottom: 12px;
         border-radius: 14px;
         background: var(--cream);
@@ -545,11 +546,13 @@
         </p>
         <button id="watch">Watch the fake ad again</button>
         <footer>
-          Rules and levels come from
-          <a href="https://github.com/BaesTheorem/actual-gameplay" target="_blank" rel="noopener">Actual Gameplay</a> by
-          Alex Hedtke. Physics by
-          <a href="https://github.com/piqnt/planck.js" target="_blank" rel="noopener">Planck.js</a>. Both are open
-          source under the MIT licence.
+          <span
+            >Rules and levels come from
+            <a href="https://github.com/BaesTheorem/actual-gameplay" target="_blank" rel="noopener">Actual Gameplay</a>
+            by Alex Hedtke. Physics by
+            <a href="https://github.com/piqnt/planck.js" target="_blank" rel="noopener">Planck.js</a>. Both are open
+            source under the MIT licence.</span
+          >
           <details>
             <summary>Licence texts</summary>
             <pre>/*LICENCES*/</pre>

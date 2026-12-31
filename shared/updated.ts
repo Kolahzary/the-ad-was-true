@@ -1,5 +1,6 @@
 // "Updated" on the tile of a level that plays differently since somebody did it. A win remembers what the level was like, and the badge goes
 // when they win it again. tools/faces.mjs says what a level is like, and the build puts that here.
+import { t } from "./texts.ts";
 declare const FACES: { now: Record<string, string>; changed: string[] } | null;
 /* no build, as in the tests of the rules: no badges */
 const faces = typeof FACES === "undefined" ? null : FACES;
@@ -55,17 +56,17 @@ export const tellUpdated = (
   }
   for (const b of hit) {
     if (getComputedStyle(b).position === "static") b.style.position = "relative";
-    b.append(chip("Updated"));
+    b.append(chip(t("Updated")));
     const said = b.getAttribute("aria-label");
-    if (said) b.setAttribute("aria-label", `${said}, updated`);
+    if (said) b.setAttribute("aria-label", t("{what}, updated", { what: said }));
   }
   /* a chapter that is folded says how many it has */
   for (const d of list.querySelectorAll("details")) {
     const n = hit.filter((b) => d.contains(b)).length;
-    if (n) d.querySelector("h2")?.after(chip(`${n} updated`));
+    if (n) d.querySelector("h2")?.after(chip(t("{n} updated", { n })));
   }
   const key = document.createElement("p");
   key.className = "updated-key";
-  key.textContent = "Updated: changed since you did it. Your win stays.";
+  key.textContent = t("Updated: changed since you did it. Your win stays.");
   top.before(key);
 };

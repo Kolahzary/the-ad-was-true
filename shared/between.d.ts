@@ -9,6 +9,19 @@ declare const between: {
   /** "Write to me when there is something new", see shared/letters.js. Only inside Telegram. */
   letters?(): Promise<{ look(): Promise<boolean>; begin(): Promise<boolean>; stop(): Promise<boolean> }>;
   dots(): number;
+  /** The language of this page: en, tr or fa. All of these are not there in older versions. */
+  language?: string;
+  /** For Settings. all: code and name, open: whether people may choose, now: what they have chosen or their phone speaks. */
+  languages?: {
+    all: Record<string, string>;
+    open: boolean;
+    now: string;
+    choose(language: string): void;
+    speaks(game: string): boolean;
+  };
+  /** Use t() and figures() in shared/texts.ts. */
+  text?(english: string, values?: Record<string, string | number>): string;
+  figures?(v: string | number): string;
   news(games: string[], note: number): { games: string[]; note: boolean };
   opened(game: string): void;
   noted(note: number): void;

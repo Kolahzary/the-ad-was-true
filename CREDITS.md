@@ -10,7 +10,7 @@ Our own code is MIT (`LICENSE`). It stands on other people's open source work:
 | Pull the pin, Save the dog | 2D physics | [Planck.js](https://github.com/piqnt/planck.js) 1.5.1, © Erin Catto, Ali Shakiba | MIT |
 | Army and gates, Hold the path, King on the wall, Evolution run, One more soldier | 3D drawing | [Three.js](https://github.com/mrdoob/three.js) r160, © 2010-2023 three.js authors | MIT |
 | One more soldier | The body under all figures: "Body Male - Realistic" from Human Base Meshes 1.4.1. Clothes, faces, weapons, colours and movement are ours, and the game has only the pictures rendered from it | [Blender Studio](https://www.blender.org/download/demo-files/), Dan Ulrich | CC0 |
-| All | Fonts: Luckiest Guy; Baloo 2, Bowlby One, Lilita One, Nunito | [Fontsource](https://fontsource.org) 6.0.0 copies of the Google Fonts | Apache 2.0; SIL OFL 1.1 |
+| All | Fonts: Luckiest Guy; Baloo 2, Baloo Bhaijaan 2 (Persian), Bowlby One, Lilita One, Nunito | [Fontsource](https://fontsource.org) 6.0.0 copies of the Google Fonts | Apache 2.0; SIL OFL 1.1 |
 
 The drawing, characters, sound, music, menus and fake ads are our own.
 

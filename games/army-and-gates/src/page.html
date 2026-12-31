@@ -238,6 +238,7 @@
           "Arial Black",
           sans-serif;
         color: #fff;
+        --edge: var(--ink);
         -webkit-text-stroke: 7px var(--ink);
         paint-order: stroke fill;
         pointer-events: none;
@@ -355,6 +356,7 @@
           "Arial Black",
           sans-serif;
         color: #fff;
+        --edge: var(--ink);
         -webkit-text-stroke: 7px var(--ink);
         paint-order: stroke fill;
       }
@@ -373,6 +375,7 @@
         text-align: center;
         font-size: clamp(28px, 8.5vw, 42px);
         color: var(--gold);
+        --edge: #000;
         -webkit-text-stroke: 9px #000;
         paint-order: stroke fill;
         transform: rotate(-3deg);
@@ -386,7 +389,7 @@
       }
       #ad button {
         position: absolute;
-        right: 12px;
+        inset-inline-end: 12px;
         top: calc(12px + var(--sat));
         min-height: 44px;
         padding: 0 16px;
@@ -397,7 +400,7 @@
       }
       #ad p {
         position: absolute;
-        left: 12px;
+        inset-inline-start: 12px;
         top: calc(12px + var(--sat));
         margin: 0;
         padding: 3px 9px;
@@ -480,7 +483,7 @@
         gap: 12px;
         align-items: center;
         width: 100%;
-        text-align: left;
+        text-align: start;
         margin-top: 10px;
         padding: 10px 12px 14px 10px !important;
         border-radius: 17px;
@@ -554,7 +557,7 @@
           900 16px/1.2 Nunito,
           system-ui,
           sans-serif;
-        text-align: left;
+        text-align: start;
       }
       #modal p.also {
         margin: 12px 0 0;
@@ -664,6 +667,8 @@
       }
       .map {
         list-style: none;
+        /* left is left on the bridge, in every language */
+        direction: ltr;
         margin: 0;
         padding: 4px 6px;
         border-radius: 14px;
@@ -767,6 +772,7 @@
         right: 12px;
         top: calc(76px + var(--sat));
         display: grid;
+        direction: ltr;
         grid-template-columns: 1fr 4px 1fr;
         gap: 6px;
         align-items: center;
@@ -831,12 +837,12 @@
       </div>
       <div id="sign" hidden></div>
       <div id="gunup" role="status" hidden></div>
-      <div id="tip" role="status"></div>
+      <div id="tip" class="edge" role="status"></div>
     </div>
     <div id="ad" hidden>
       <p>Ad (a fake one)</p>
       <button id="skip">Skip ad</button>
-      <h2 id="adT"></h2>
+      <h2 id="adT" class="edge"></h2>
       <svg id="hand" viewBox="0 0 74 74">
         <path
           d="M24 6q7-3 9 5l5 20q6-4 9 2 6-4 9 3 6-2 8 5l3 14q2 13-11 17l-9 2q-9 1-15-7L18 49q-3-7 5-7l6 3L20 14q-1-6 4-8z"

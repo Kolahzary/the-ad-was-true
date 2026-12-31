@@ -130,7 +130,8 @@
       }
       .bars u {
         position: absolute;
-        inset: 2px auto 2px 2px;
+        inset-block: 2px;
+        inset-inline: 2px auto;
         width: 0;
         border-radius: 6px;
         background: var(--blue);
@@ -152,9 +153,10 @@
         color: #fff;
       }
       #coins {
-        margin-left: auto;
+        margin-inline-start: auto;
         height: 46px;
-        padding: 0 14px 0 8px;
+        padding: 0 14px;
+        padding-inline-start: 8px;
         border-radius: 14px;
         background: rgba(12, 24, 48, 0.82);
         color: #fff;
@@ -201,12 +203,14 @@
           "Arial Black",
           sans-serif;
         color: #fff;
+        --edge: var(--ink);
         -webkit-text-stroke: 7px var(--ink);
         paint-order: stroke fill;
         text-wrap: balance;
       }
       #news.bad {
         -webkit-text-stroke-color: #a5140c;
+        --edge: #a5140c;
       }
       #tip {
         position: absolute;
@@ -270,6 +274,7 @@
           "Arial Black",
           sans-serif;
         color: #fff;
+        --edge: var(--ink);
         -webkit-text-stroke: 5px var(--ink);
         paint-order: stroke fill;
         animation: pop 0.9s forwards ease-out;
@@ -296,7 +301,7 @@
       }
       #ad p {
         position: absolute;
-        left: 12px;
+        inset-inline-start: 12px;
         top: calc(12px + var(--sat));
         margin: 0;
         padding: 3px 10px;
@@ -306,7 +311,7 @@
       }
       #skip {
         position: absolute;
-        right: 12px;
+        inset-inline-end: 12px;
         top: calc(10px + var(--sat));
         min-height: 44px;
         padding: 0 16px;
@@ -324,6 +329,7 @@
         text-align: center;
         font-size: clamp(32px, 9.5vw, 48px);
         color: #fff;
+        --edge: var(--red);
         -webkit-text-stroke: 9px var(--red);
         paint-order: stroke fill;
         transform: rotate(-2deg);
@@ -412,7 +418,7 @@
         display: grid;
         gap: 4px;
         margin: 0 0 14px;
-        text-align: left;
+        text-align: start;
         font-size: 15px;
       }
       .why span {
@@ -435,8 +441,9 @@
         grid-template-columns: 52px 1fr auto;
         gap: 12px;
         align-items: center;
-        text-align: left;
-        padding: 8px 14px 11px 8px;
+        text-align: start;
+        padding: 8px 14px 11px;
+        padding-inline-start: 8px;
         border-radius: 16px;
         background: #fff;
         box-shadow: inset 0 -4px #cfdcef;
@@ -521,7 +528,7 @@
           ><span id="purse">0</span>
         </div>
       </div>
-      <div id="news" role="status"></div>
+      <div id="news" class="edge" role="status"></div>
       <svg id="arrow" viewBox="0 0 52 52" hidden>
         <circle cx="26" cy="26" r="17" fill="#e5372c" stroke="#fff" stroke-width="3" />
         <path d="m44 26 8 0-9-8v16z" fill="#fff" id="arrowT" />

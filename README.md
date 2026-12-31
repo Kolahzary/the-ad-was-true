@@ -85,6 +85,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `shared/kit.ts`                        | Code the games have in common: saving, sound and music, the level list, particles. `saved.ts` and `maths.ts` next to it work without a page, for the rules, and so does `speed.ts`, the clock behind a speed button |
 | `shared/page.css`                      | The look most games share: buttons, card, menu, the fake ad, sound switch. The build puts it into each page that has `/*SHARED*/` at the top of its styles. What a page says itself comes after it and wins         |
 | `shared/updated.ts`, `tools/faces.mjs` | "Updated" on the tile of a level that plays differently since somebody did it, until they win it again                                                                                                              |
+| `shared/texts.ts`, `tools/texts.mjs`   | `t()` for every sentence a player reads, and what finds those sentences for the other languages. How to translate and how to write a game for it: [shared/texts](shared/texts) |
 | `shared/day.ts`                        | The place of the day. A game notes `dayNow()` when somebody opens it from the menu and gives that day to `wonDay` with the win: so it counts for its own day after midnight too, and the row of days goes on |
 | `shared/between.js`                    | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets                                                                                    |
 | `tools/play.mjs`                       | Plays a game with a finger, step by step, and keeps pictures: for looking at something without writing a test |
@@ -113,6 +114,7 @@ Android offers no switch for; no game uses it).
   pause card, call `between.played("name of the level")` when one starts, use `between.muted()` and
   `between.mute(on)` for the sound button, and name it in `tools/android/release-notes.md`. If it has levels, give it a line
   in `tools/faces.mjs`, call `markWon` with every win and `tellUpdated` when the list is drawn.
+- **Texts:** every sentence goes through `t()`, whole and with places for numbers, so that it can be translated later: [shared/texts](shared/texts).
 - **Versions:** the app looks at GitHub Releases at most every six hours. If there is a newer release it downloads its APK and
   plays the games in it from the next time the start page opens. The APK is not installed, and it is only used if it is
   signed with the same key as the app and says `shell` 1 in its manifest. Settings (from the start page) has the switch for
@@ -133,8 +135,9 @@ Android offers no switch for; no game uses it).
   `tools/offline.mjs` at the end of the build). With internet every page still comes from the website, the copy is only used when that
   does not answer, so nobody can get stuck on an old version. To take it away again, publish a `sw.js` that deletes the cache and
   unregisters itself; only deleting the file leaves it in people's browsers.
-- **Moving progress:** Settings turns everything saved into a code, and back (`shared/progress.js`). A new game's save has to be
-  described there under `SHAPES`: what a code brings is checked before a game sees it. Whoever played in two places keeps the better
+- **Progress from elsewhere:** `shared/progress.js` packs everything saved into one text, for linked devices and the Telegram account. Settings
+  showed it as a code up to 1.18 (`ADTRUE...`), and still loads one from the box of "Link this device". A new game's save has to be
+  described there under `SHAPES`: what comes in is checked before a game sees it. Whoever played in two places keeps the better
   result for every level (`better` there). By itself, `best` counts as better when it is higher; if it is a time, add the game to `LESS`.
   Inside Telegram everything saved is also kept in the player's Telegram account (`shared/cloud.js`). Android's own backup is on for the app
   too, but nobody has tried to restore from it yet.
@@ -150,7 +153,7 @@ device makes a link code, the others take it, pasted or as a QR code (that one o
 What is kept online, where, for how long, and how to put it online is in [devices](devices).
 
 - `shared/devices.js` makes the code, and from it the key that locks the progress (AES-GCM), the number of the entry and the secret that opens it.
-  The Worker never gets the code or the key. The text that is locked is the same as in "Move your progress", and is checked in the same way when it comes back.
+  The Worker never gets the code or the key. The text that is locked is made by `pack()` in `shared/progress.js`, and is checked in the same way when it comes back.
 - `shared/step.js` brings both sides together with `weave()`: the better result for every level, and what only one side has changed or deleted since is
   taken from that side. `shared/cloud.js` uses it too, for the Telegram account. Every write names the version it builds on, so two devices can't overwrite each other.
 - It happens on every page that opens, within a minute after something was saved, and when the page is put away. A game that somebody is playing doesn't

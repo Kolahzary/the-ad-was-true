@@ -1,0 +1,6 @@
+/* Turkish pages get this after their own styles. Titles in Baloo 2 have marks above and below, so their lines need more room */
+h1,
+h2 {
+  line-height: 1.1 !important;
+  letter-spacing: 0 !important;
+}

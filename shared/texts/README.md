@@ -1,0 +1,66 @@
+# The games in other languages
+
+English is written in the code. Every other language has one file for each game, next to it: `games/<game>/texts/tr.json`, `fa.json`.
+Texts that all games share are here, those of the start page and Settings in `site/texts/`.
+
+```json
+{ "Try again": "Tekrar dene", "{n} of {all} stars": "{n} / {all} yıldız" }
+```
+
+Left the English sentence, exactly as in the code. Right the same in the other language.
+
+## Translating
+
+- Write it as somebody would say it to a friend: short, "sen" in Turkish, simple spoken Persian. Not word for word.
+- `{n}` and other words in braces are places for numbers and names. Keep all of them, put them where they belong in your language.
+- `<1>...</1>` is a link or something bold. Keep both ends.
+- Persian: write figures as ۱۲۳, ی and ک as in Persian, `ه‌ی` and not `هٔ`, and a half-space in می‌شه and بازی‌ها.
+- The name of a level stands in a bar of 144 pixels, that is about 14 letters. `pnpm browser` says which one is too long.
+- The same English sentence is the same in every file of a language. Common words are below.
+- A sentence that is missing shows in English, and the build says how many there are.
+
+`node tools/texts.mjs` lists what is missing and what nobody needs any more, `node tools/texts.mjs fill <game>` puts the missing sentences into
+the files, empty. `shared/texts.test.mjs` checks what a machine can check.
+
+## A game that speaks other languages
+
+- Every sentence a player reads goes through `t()` from `shared/texts.ts`: `t("The duck has {n} drops.", { n })`. Always the whole sentence,
+  never pieces that are put together: the words stand in another order elsewhere. Two sentences for one and for many.
+- A choice is fine, a sentence from a variable is not: `t(last ? "The end" : "Well done")`. The build has to find it.
+- What stands in `page.html` is found and translated by itself.
+- Names and tips of levels stay plain strings in their file. `"texts": { "levels.ts": ["name", "tip"] }` in the `package.json` of the game says
+  which ones they are, and the page shows them with `t(level.name)`.
+- `figures(n)` for a number that stands alone, also on a canvas.
+- Persian runs from right to left. In styles: `inset-inline-start` instead of `left`, `margin-inline-end` instead of `margin-right`, `text-align:
+  start`. The playing field stays as it is.
+- On a canvas draw a word at once, never letter by letter. No `letter-spacing`, no `toUpperCase()` and no `text-transform`: Persian letters are
+  joined, and Turkish has İ and ı.
+- Then `node tools/texts.mjs fill <game>`, translate, and add the game to `GAMES` in `tools/spoken.mjs`.
+
+## Not for everybody yet
+
+`LIVE` at the top of the language part in `shared/between.js` says which languages people are offered. The others open with a link:
+`?language=tr` or `?language=fa` behind the address of any page, `?language=en` goes back. A language goes there when somebody who speaks it has
+read all of it.
+
+## Words that come up everywhere
+
+| English | Türkçe | فارسی |
+| --- | --- | --- |
+| level, levels | bölüm, Bölümler | مرحله، مرحله‌ها |
+| star | yıldız | ستاره |
+| hint | ipucu | راهنمایی |
+| game, play | oyun, oyna | بازی، بازی کن |
+| All games | Tüm oyunlar | همه‌ی بازی‌ها |
+| Your turn | Sıra sende | نوبت توئه |
+| Go on, Carry on | Devam et | ادامه بده |
+| Try again, Again | Tekrar dene, Tekrar | دوباره امتحان کن، دوباره |
+| Start over | Baştan başla | از اول |
+| Next level | Sonraki bölüm | مرحله‌ی بعد |
+| Paused | Mola | توقف |
+| Skip ad | Reklamı geç | رد کردن تبلیغ |
+| Updated | Yenilendi | تازه شده |
+| progress | ilerleme | پیشرفت |
+| Settings | Ayarlar | تنظیمات |
+| lava | lav | گدازه |
+| door | kapı | دریچه |

@@ -2,7 +2,7 @@
 import { DT, INFO, MAPS, Sim, type Event, type Site, type Unit } from "./sim";
 import * as W from "./world";
 import { hiss, mute, muted, once, snd, tone, tune, wake } from "./sound";
-import { $, clamp, fonts, keep, leaving, saved } from "../../../shared/kit";
+import { $, clamp, figures, fonts, keep, leaving, percent, saved, t } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 let g: Sim,
   mode: "load" | "ad" | "menu" | "play" | "pause" | "end" = "load",
@@ -27,15 +27,15 @@ const open = (m: number) => m === 0 || (save.stars[MAPS[m - 1].id] ?? 0) > 0,
   total = () => MAPS.reduce((a, m) => a + (save.stars[m.id] ?? 0), 0);
 
 /* ---------- messages ---------- */
-const say = (s: string, t = 2.6, bad = false) => {
-  news = { s, t, bad };
+const say = (s: string, time = 2.6, bad = false) => {
+  news = { s, t: time, bad };
 };
 let pops = 0;
 const pop = (s: string, x: number, y: number, h = 1.4, size = 22) => {
   if (pops > 9 || mode === "ad") return;
   pops++;
   const e = document.createElement("div");
-  e.className = "pop";
+  e.className = "pop edge";
   e.textContent = s;
   const [a, b] = W.screen(x, y, h);
   e.style.cssText = `left:${clamp(a, 40, innerWidth - 40)}px;top:${b}px;font-size:${size}px`;
@@ -68,8 +68,8 @@ const FX: Record<string, (...a: any[]) => void> = {
     W.shake(0.12);
     tune([62, 67, 71, 74], 0.07);
     hiss(0.18, 0.3, 500, 0.7, 180);
-    if (s.type === "bridge") say("The bridge is done. Here they come!", 3.4, true);
-    pop(s.level > 1 ? `${INFO[s.type].name} ${s.level}` : INFO[s.type].name, s.x, s.y, 2.4, 24);
+    if (s.type === "bridge") say(t("The bridge is done. Here they come!"), 3.4, true);
+    pop(s.level > 1 ? `${t(INFO[s.type].name)} ${figures(s.level)}` : t(INFO[s.type].name), s.x, s.y, 2.4, 24);
     learnt++;
   },
   swing() {
@@ -122,7 +122,7 @@ const FX: Record<string, (...a: any[]) => void> = {
   wallDown(s: Site) {
     W.building(g, s);
     W.spray(s.bx, s.by, 0.6, 20, ["#8a5a2c", "#b9c5d6"], 5, 0.15);
-    say("The wall is broken", 2, true);
+    say(t("The wall is broken"), 2, true);
     hiss(0.3, 0.4, 500, 0.6, 120);
   },
   baseHit() {
@@ -130,23 +130,23 @@ const FX: Record<string, (...a: any[]) => void> = {
       tone(110, 0.14, "sawtooth", 0.13, 60);
       W.shake(0.12);
     }
-    if (once("bs", 9000)) say("They are at your castle!", 2.4, true);
+    if (once("bs", 9000)) say(t("They are at your castle!"), 2.4, true);
   },
   fortDown(f: any) {
     W.spray(f.x, f.y, 1.5, 70, ["#ffc928", "#8d5e34", "#d8332a", "#fff"], 9, 0.2);
     W.shake(0.5);
     hiss(0.5, 0.5, 260, 0.6, 60);
     tune([60, 64, 67, 72, 76], 0.09);
-    if (g.front < g.forts.length - 1 || !g.forts[g.front].down) say("Fort destroyed! New pads ahead", 3.4);
+    if (g.front < g.forts.length - 1 || !g.forts[g.front].down) say(t("Fort destroyed! New pads ahead"), 3.4);
   },
   boss() {
-    say("The orc king is coming!", 3.4, true);
+    say(t("The orc king is coming!"), 3.4, true);
     tone(82, 0.9, "sawtooth", 0.22, 50);
     tone(62, 1.1, "sawtooth", 0.2, 41, 0.35);
     W.shake(0.4);
   },
   raid(x, y, side) {
-    say(`Raid! A boat on the ${side > 0 ? "right" : "left"}`, 3.4, true);
+    say(t(side > 0 ? "Raid! A boat on the right" : "Raid! A boat on the left"), 3.4, true);
     [0, 0.22, 0.44].forEach((w) => tone(311, 0.17, "sawtooth", 0.13, 300, w));
   },
   land(x, y) {
@@ -154,12 +154,12 @@ const FX: Record<string, (...a: any[]) => void> = {
     hiss(0.3, 0.25, 700, 0.6, 300);
   },
   bigWave(f) {
-    say(g.ways.length > 1 ? `Big wave ${side(f)}!` : "Big wave!", 2, true);
+    say(t(g.ways.length > 1 ? FROM[side(f)].wave : "Big wave!"), 2, true);
     tone(98, 0.5, "sawtooth", 0.13, 92);
   },
   heroDown(x, y) {
     W.spray(x, y, 0.6, 24, ["#fff", "#e0332a", "#ffc928"], 5);
-    say("You are down! Back in a moment", 3, true);
+    say(t("You are down! Back in a moment"), 3, true);
     tune([64, 60, 55, 50], 0.12, "sawtooth", 0.12);
     W.shake(0.35);
   },
@@ -167,11 +167,11 @@ const FX: Record<string, (...a: any[]) => void> = {
     tune([60, 67, 72], 0.06);
   },
   steal(x, y) {
-    pop("Thief!", x, y, 1.6);
+    pop(t("Thief!"), x, y, 1.6);
     if (once("steal", 300)) tone(760, 0.12, "square", 0.06, 380);
   },
   gotAway(x, y, v) {
-    if (v >= 1) say(`A thief got away with ${Math.round(v)} coins`, 2.4, true);
+    if (v >= 1) say(t("A thief got away with {n} coins", { n: Math.round(v) }), 2.4, true);
   },
   over(r) {
     endT = 0;
@@ -180,16 +180,17 @@ const FX: Record<string, (...a: any[]) => void> = {
     else tune([60, 58, 55, 51, 48], 0.17, "sawtooth", 0.12);
   },
 };
+/** Whole sentences, because other languages put the side somewhere else. */
+const FROM = {
+  above: { wave: "Big wave from above!", most: "Most of them came from above." },
+  below: { wave: "Big wave from below!", most: "Most of them came from below." },
+  right: { wave: "Big wave on the right!", most: "Most of them came on the right." },
+  left: { wave: "Big wave on the left!", most: "Most of them came on the left." },
+};
 /** Where a fort is, seen from the castle. */
-const side = (f: { x: number; y: number; way: number }) => {
+const side = (f: { x: number; y: number; way: number }): keyof typeof FROM => {
   const o = g.forts.find((q) => q.way !== f.way)!;
-  return (f.y - g.base.y) * (o.y - g.base.y) < 0
-    ? f.y > g.base.y
-      ? "from above"
-      : "from below"
-    : f.x > o.x
-      ? "on the right"
-      : "on the left";
+  return (f.y - g.base.y) * (o.y - g.base.y) < 0 ? (f.y > g.base.y ? "above" : "below") : f.x > o.x ? "right" : "left";
 };
 const events = () => {
   for (const [k, ...a] of g.events) FX[k as Event[0]]?.(...a);
@@ -285,30 +286,30 @@ const text = (id: string, s: string) => {
 const hint = () => {
   const h = g.hero,
     near = g.sites.find((s) => s.open && Math.hypot(s.x - h.x, s.y - h.y) < 2.3);
-  if (g.heroDown) return `Back in ${Math.ceil(g.heroDown)}`;
+  if (g.heroDown) return t("Back in {n}", { n: Math.ceil(g.heroDown) });
   if (near) {
     const n = near.left - g.purse;
-    return `<b>${INFO[near.type].name}${near.level ? ` ${near.level + 1}` : ""}</b> · ${INFO[near.type].does[near.level]}${n > 0 ? `<br>${n} more coin${n === 1 ? "" : "s"} to go` : ""}`;
+    return `<b>${t(INFO[near.type].name)}${near.level ? ` ${figures(near.level + 1)}` : ""}</b> · ${t(INFO[near.type].does[near.level])}${n > 0 ? `<br>${t(n === 1 ? "1 more coin to go" : "{n} more coins to go", { n })}` : ""}`;
   }
   if (g.map === 0 && !save.stars.snow) {
     /* tapping a pad does nothing: it stays until somebody has pulled */
-    if (!ran && !learnt) return "Drag anywhere to run";
-    if (!learnt) return "Stand on a blue pad to pay for it";
-    if (learnt === 1 && g.purse < 40) return "Pick up the coins that orcs drop";
+    if (!ran && !learnt) return t("Drag anywhere to run");
+    if (!learnt) return t("Stand on a blue pad to pay for it");
+    if (learnt === 1 && g.purse < 40) return t("Pick up the coins that orcs drop");
     if (learnt < 4)
       return g.purse >= Math.min(...g.sites.filter((s) => s.open).map((s) => s.left))
-        ? "You can pay for a pad with orange corners"
+        ? t("You can pay for a pad with orange corners")
         : "";
     if (!g.front && !g.sites.some((s) => s.type === "cannon" && s.level))
-      return "Swords barely scratch a fort. Build a cannon close to it";
-  } else if (g.t < 7) return MAPS[g.map].hint;
+      return t("Swords barely scratch a fort. Build a cannon close to it");
+  } else if (g.t < 7) return t(MAPS[g.map].hint);
   return "";
 };
 const hud = (dt: number) => {
   const on = mode === "play" || mode === "pause";
   $("hud").hidden = !on;
   if (!on) return;
-  text("purse", String(g.purse));
+  text("purse", figures(g.purse));
   width("castle", g.base.hp / g.base.max);
   $("castle").classList.toggle("low", g.base.hp < g.base.max * 0.4);
   /* with two ways: the fort on the way the hero is on */
@@ -320,17 +321,17 @@ const hud = (dt: number) => {
         : 0,
     f = g.ways.length < 2 ? g.forts[g.front] : g.head(way).down ? g.head(1 - way) : g.head(way),
     b = g.units.find((u) => u.kind === "boss");
-  text("fortN", b ? "Orc king" : f?.roll ? "Rolling fort" : "Orc fort");
-  text("fortC", b ? "" : `${Math.min(g.front + 1, g.forts.length)} of ${g.forts.length}`);
+  text("fortN", t(b ? "Orc king" : f?.roll ? "Rolling fort" : "Orc fort"));
+  text("fortC", b ? "" : t("{n} of {all}", { n: Math.min(g.front + 1, g.forts.length), all: g.forts.length }));
   width("fort", b ? b.hp / b.max : f && !f.down ? f.hp / f.max : 0);
   news.t -= dt;
   text("news", news.t > 0 ? news.s : "");
-  $("news").className = news.bad ? "bad" : "";
-  const t = intro > 0 ? "" : hint(),
+  $("news").className = news.bad ? "edge bad" : "edge";
+  const tip = intro > 0 ? "" : hint(),
     e = $("tip") as any;
-  if (e.t !== t) {
-    e.t = t;
-    e.innerHTML = t;
+  if (e.t !== tip) {
+    e.t = tip;
+    e.innerHTML = tip;
   }
   /* the arrow points at a landing boat, or at the castle when it is under attack and out of sight */
   const A = $("arrow"),
@@ -381,20 +382,20 @@ const card = (h: string, on: Record<string, () => void>) => {
 const setSound = (m: boolean) => {
     mute(m);
     const b = document.getElementById("sound");
-    if (b) b.textContent = m ? "Sound is off" : "Sound is on";
+    if (b) b.textContent = t(m ? "Sound is off" : "Sound is on");
   },
-  soundB = () => `<button class="go alt" id="sound">Sound is ${muted() ? "off" : "on"}</button>`;
+  soundB = () => `<button class="go alt" id="sound">${t(muted() ? "Sound is off" : "Sound is on")}</button>`;
 const picture = (i: number) => {
   const m = MAPS[i],
-    t = m.theme,
+    theme = m.theme,
     top = Math.max(...[...m.line, ...(m.line2 ?? [])].map((q) => q[1])),
     p = [m.line, m.line2 ?? []]
       .map((L) => L.map(([x, y], k) => `${k ? "L" : "M"}${26 + x * 2.6} ${44 - (y / top) * 40}`).join(""))
       .join(""),
     way = (c: string, w: number) =>
       `<path d="${p}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`,
-    river = m.river ? `<path d="M0 ${44 - m.river * 40}h52" stroke="${t.sea}" stroke-width="6"/>` : "";
-  return `<i style="background:${t.ground}"><svg viewBox="0 0 52 44" aria-hidden="true">${way(t.path2, 9)}${way(t.path, 6)}${river}</svg></i>`;
+    river = m.river ? `<path d="M0 ${44 - m.river * 40}h52" stroke="${theme.sea}" stroke-width="6"/>` : "";
+  return `<i style="background:${theme.ground}"><svg viewBox="0 0 52 44" aria-hidden="true">${way(theme.path2, 9)}${way(theme.path, 6)}${river}</svg></i>`;
 };
 const menu = () => {
   mode = "menu";
@@ -406,7 +407,7 @@ const menu = () => {
   g = new Sim(go);
   W.load(g);
   card(
-    `<h1>Hold the path</h1><p>${n ? `${n} of ${MAPS.length * 3} stars${save.stars.lava && !save.stars.blossom ? ".<br>Five new islands are waiting!" : ""}` : "You know this ad. This time you can pick up the coins."}</p><button class="go" id="go">${n ? `Play ${MAPS[go].name}` : "Play it for real"}</button><div class="maps">${MAPS.map((m, i) => `<button data-m="${i}" ${open(i) ? "" : "disabled"}>${picture(i)}<b>${m.name}</b><em aria-label="${save.stars[m.id] ?? 0} of 3 stars">${[0, 1, 2].map((k) => star(k < (save.stars[m.id] ?? 0))).join("")}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div><button id="watch">Watch the fake ad again</button>`,
+    `<h1>${t("Hold the path")}</h1><p>${n ? `${t("{n} of {all} stars", { n, all: MAPS.length * 3 })}${save.stars.lava && !save.stars.blossom ? `.<br>${t("Five new islands are waiting!")}` : ""}` : t("You know this ad. This time you can pick up the coins.")}</p><button class="go" id="go">${n ? t("Play {name}", { name: t(MAPS[go].name) }) : t("Play it for real")}</button><div class="maps">${MAPS.map((m, i) => `<button data-m="${i}" ${open(i) ? "" : "disabled"}>${picture(i)}<b>${t(m.name)}</b><em aria-label="${t("{n} of 3 stars", { n: save.stars[m.id] ?? 0 })}">${[0, 1, 2].map((k) => star(k < (save.stars[m.id] ?? 0))).join("")}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>${t("All games")}</button></div><button id="watch">${t("Watch the fake ad again")}</button>`,
     { go: () => play(go), sound: () => setSound(!muted()), watch: ad },
   );
   tellUpdated(save, document.querySelector(".maps")!, (_, i) => MAPS[i].id);
@@ -423,7 +424,7 @@ const play = (m: number) => {
   $("ad").hidden = true;
   save.map = m;
   store();
-  between.played(MAPS[m].name, MAPS[m].id);
+  between.played(t(MAPS[m].name), MAPS[m].id);
   g = new Sim(m, save.tries[MAPS[m].id] ?? 0, (Date.now() % 100000) | 1);
   W.load(g);
   mode = "play";
@@ -437,14 +438,14 @@ const play = (m: number) => {
     W.view.x = 0;
     W.view.y = f.y - 1;
   }
-  news = { s: MAPS[m].name, t: 2.4, bad: false };
+  news = { s: t(MAPS[m].name), t: 2.4, bad: false };
 };
 const pause = () => {
   if (mode !== "play" || g.over) return;
   mode = "pause";
   snd.playing = false;
   card(
-    `<h2>Paused</h2><p>${MAPS[g.map].name}, fort ${Math.min(g.front + 1, g.forts.length)} of ${g.forts.length}</p><button class="go" id="on">Keep going</button><div class="two"><button class="go alt" id="re">Start over</button><button class="go alt" id="maps">All maps</button></div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div>`,
+    `<h2>${t("Paused")}</h2><p>${t("{name}, fort {n} of {all}", { name: t(MAPS[g.map].name), n: Math.min(g.front + 1, g.forts.length), all: g.forts.length })}</p><button class="go" id="on">${t("Keep going")}</button><div class="two"><button class="go alt" id="re">${t("Start over")}</button><button class="go alt" id="maps">${t("All maps")}</button></div><div class="two">${soundB()}<button class="go alt" data-all>${t("All games")}</button></div>`,
     { on: resume, re: () => play(g.map), maps: menu, sound: () => setSound(!muted()) },
   );
 };
@@ -454,21 +455,27 @@ const resume = () => {
   snd.playing = true;
   prev = performance.now();
 };
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const clock = (s: number) => figures(`${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
 /** Why it was lost, and what helps, in one or two sentences. */
 const advice = () => {
   if (g.why === "fort")
-    return "The fort rolled right into it. Soldiers in front of it hold it back, a wall stops it for a while, and only cannons break it.";
+    return t(
+      "The fort rolled right into it. Soldiers in front of it hold it back, a wall stops it for a while, and only cannons break it.",
+    );
   const near = (w: number) => g.units.filter((u) => !u.mine && u.way === w && u.s < g.base.s + 7).length;
   if (g.river && g.t - g.river.since < 60)
-    return "Too many had gathered behind the river. Gold mines first, then soldiers, and towers where the bridge ends. Or finish the bridge before so many are there.";
+    return t(
+      "Too many had gathered behind the river. Gold mines first, then soldiers, and towers where the bridge ends. Or finish the bridge before so many are there.",
+    );
   if (g.ways.length > 1 && near(0) !== near(1))
-    return `Most of them came ${side(g.head(near(0) > near(1) ? 0 : 1))}. Towers hold one side while you are on the other.`;
+    return `${t(FROM[side(g.head(near(0) > near(1) ? 0 : 1))].most)} ${t("Towers hold one side while you are on the other.")}`;
   if (!g.sites.some((s) => s.type === "cannon" && s.level) && !g.front)
-    return "Swords barely scratch a fort. A cannon close to it breaks it.";
-  return g.raid.n > 1
-    ? "Towers near home stop the boats while your soldiers are away."
-    : "More soldiers early on help the most.";
+    return t("Swords barely scratch a fort. A cannon close to it breaks it.");
+  return t(
+    g.raid.n > 1
+      ? "Towers near home stop the boats while your soldiers are away."
+      : "More soldiers early on help the most.",
+  );
 };
 const finish = () => {
   mode = "end";
@@ -485,9 +492,9 @@ const finish = () => {
     save.tries[id] = 0;
     if (!last) save.map = g.map + 1;
     store();
-    const tick = (on: boolean, t: string) => `<span>${star(on)}${t}</span>`;
+    const tick = (on: boolean, what: string) => `<span>${star(on)}${what}</span>`;
     card(
-      `<h2>${last ? "You beat the ad!" : "The path is yours"}</h2><div class="stars">${[0, 1, 2].map((k) => star(k < s)).join("")}</div><div class="why">${tick(true, "Orc king beaten")}${tick(a, `Castle at ${Math.ceil((g.base.hp / g.base.max) * 100)}% (needs 70%)`)}${tick(b, `Time ${clock(g.t)} (needs ${clock(g.def.par)})`)}</div>${last ? "" : `<button class="go" id="next">Next: ${MAPS[g.map + 1].name}</button>`}<div class="two"><button class="go alt" id="re">Play again</button><button class="go alt" id="maps">All maps</button></div>`,
+      `<h2>${t(last ? "You beat the ad!" : "The path is yours")}</h2><div class="stars">${[0, 1, 2].map((k) => star(k < s)).join("")}</div><div class="why">${tick(true, t("Orc king beaten"))}${tick(a, t("Castle at {part} (needs {need})", { part: percent(Math.ceil((g.base.hp / g.base.max) * 100)), need: percent(70) }))}${tick(b, t("Time {time} (needs {need})", { time: clock(g.t), need: clock(g.def.par) }))}</div>${last ? "" : `<button class="go" id="next">${t("Next: {name}", { name: t(MAPS[g.map + 1].name) })}</button>`}<div class="two"><button class="go alt" id="re">${t("Play again")}</button><button class="go alt" id="maps">${t("All maps")}</button></div>`,
       { next: () => play(g.map + 1), re: () => play(g.map), maps: menu },
     );
   } else {
@@ -495,7 +502,7 @@ const finish = () => {
     save.tries[id] = Math.min(6, (save.tries[id] ?? 0) + 1);
     store();
     card(
-      `<h2>Just like in the ad</h2><p>The orcs took your castle after ${clock(g.t)}. ${advice()}<br>You start with ${save.tries[id] * 35} extra coins next time.</p><button class="go" id="re">Try again</button><button class="go alt" id="maps">All maps</button>`,
+      `<h2>${t("Just like in the ad")}</h2><p>${t("The orcs took your castle after {time}.", { time: clock(g.t) })} ${advice()}<br>${t("You start with {n} extra coins next time.", { n: save.tries[id] * 35 })}</p><button class="go" id="re">${t("Try again")}</button><button class="go alt" id="maps">${t("All maps")}</button>`,
       { re: () => play(g.map), maps: menu },
     );
   }
@@ -524,7 +531,7 @@ const ad = () => {
 };
 const adStep = () => {
   adT += DT;
-  const t = adT,
+  const at = adT,
     s = g.sites[1],
     h = g.hero,
     go = (x: number, y: number) => {
@@ -533,24 +540,26 @@ const adStep = () => {
         d = Math.hypot(dx, dy);
       g.move = d < 0.25 ? { x: 0, y: 0 } : { x: dx / d, y: dy / d };
     };
-  if (t < 0.7) g.move = { x: 0, y: 0 };
-  else if (t < 7) go(s.x, s.y);
-  else if (t < 8.2) go(s.x + Math.sin(t * 9) * 1.4, s.y + 0.7);
-  else if (t < 11) go(s.x, s.y);
-  else go(g.base.x + 3.5, g.base.y + 1.5 + Math.sin(t * 5));
+  if (at < 0.7) g.move = { x: 0, y: 0 };
+  else if (at < 7) go(s.x, s.y);
+  else if (at < 8.2) go(s.x + Math.sin(at * 9) * 1.4, s.y + 0.7);
+  else if (at < 11) go(s.x, s.y);
+  else go(g.base.x + 3.5, g.base.y + 1.5 + Math.sin(at * 5));
   text(
     "cap",
-    g.over
-      ? "99% fail here"
-      : t < 2.6
-        ? "Only 1% can hold the path"
-        : t < 5.2
-          ? "Just 150 more coins…"
-          : t < 8.2
-            ? "Pick up the coins!"
-            : t < 11
-              ? "No, the COINS!"
-              : "Nooooo",
+    t(
+      g.over
+        ? "99% fail here"
+        : at < 2.6
+          ? "Only 1% can hold the path"
+          : at < 5.2
+            ? "Just 150 more coins…"
+            : at < 8.2
+              ? "Pick up the coins!"
+              : at < 11
+                ? "No, the COINS!"
+                : "Nooooo",
+    ),
   );
 };
 $("skip").onclick = () => {
@@ -643,20 +652,22 @@ document.addEventListener("visibilitychange", () => {
   pause,
   finish,
   DT,
+  INFO,
+  hud,
   skipIntro: () => (intro = 0),
   events,
 };
 const start = async () => {
   const sorry = (s: string) => {
-    card(`<h2>Sorry</h2><p>${s}</p>`, {});
+    card(`<h2>${t("Sorry")}</h2><p>${s}</p>`, {});
   };
-  if (!(window as any).THREE) return sorry("The 3D library could not be loaded. Check your connection and reload.");
+  if (!(window as any).THREE) return sorry(t("The 3D library could not be loaded. Check your connection and reload."));
   await fonts('40px "Lilita One"', "800 16px Nunito");
   try {
     W.init($("gl") as HTMLCanvasElement);
   } catch (e) {
     console.error(e);
-    return sorry("This game needs WebGL, which this browser has turned off.");
+    return sorry(t("This game needs WebGL, which this browser has turned off."));
   }
   if (total() || Object.keys(save.tries).length) menu();
   else ad();

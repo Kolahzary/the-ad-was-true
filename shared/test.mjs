@@ -427,6 +427,8 @@ await (await import("./devices.test.mjs")).testDevices(ok);
 await (await import("../results/test.mjs")).testWorker(ok);
 await (await import("./results.test.mjs")).testResults(ok);
 await (await import("./letters.test.mjs")).testLetters(ok);
+/* ---------- the other languages ---------- */
+await (await import("./texts.test.mjs")).testTexts(ok);
 {
   const { TOP, allLevels } = await import("../tools/results.mjs"),
     levels = await allLevels();

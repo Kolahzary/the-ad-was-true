@@ -1,5 +1,5 @@
 // The 3D scene: how everything looks, the weather, and fewer pixels for a slow phone.
-import { $ } from "../../../shared/kit";
+import { $, figures, t } from "../../../shared/kit";
 import { TAU, hyp } from "../../../shared/maths.ts";
 import { G, GUNS, RW, SHOWN } from "./rules.js";
 
@@ -54,6 +54,7 @@ const LOOK = [
 const HEAT = ["#c22a12", "#e02c0c", "#ff3a08", "#ff5a08", "#ff7d10", "#ff9e1c", "#ffbe33", "#ffd95c"],
   hotC = () => HEAT[Math.min(7, (G.heat * 8) | 0)];
 const HOW = { 3: "Warms up while it hits", 4: "Goes through the whole line" },
+  TOLD = { 3: "Minigun: warms up while it hits", 4: "Laser: goes through the whole line" },
   told = {};
 /* the weather changes every three levels */
 const SKY = [
@@ -154,10 +155,10 @@ const canvasTex = (w, h, draw, data) => {
   c.width = w;
   c.height = h;
   draw(c.getContext("2d"), w, h);
-  const t = new T.CanvasTexture(c);
-  if (!data) t.colorSpace = T.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
+  const map = new T.CanvasTexture(c);
+  if (!data) map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 8;
+  return map;
 };
 /* one draw call for many of the same thing; proxy is a simpler shape that throws its shadow */
 const inst = (geo, mat, n, proxy) => {
@@ -1348,6 +1349,7 @@ const paintText = (g, w, h, s, col = "#fff") => {
   let z = 108;
   g.textAlign = "center";
   g.textBaseline = "middle";
+  g.direction = document.documentElement.dir || "ltr";
   g.lineJoin = "round";
   do {
     g.font = z + 'px "Bowlby One","Arial Black",sans-serif';
@@ -1379,7 +1381,9 @@ const plate = (s, w = 2.5) => {
   return m;
 };
 const gateText = (g) =>
-    g.op == "x" ? "×" + g.v : g.op == "/" ? "÷" + g.v : g.op == "-" ? "-" + g.v : g.v < 0 ? "" + g.v : "+" + g.v,
+    figures(
+      g.op == "x" ? "×" + g.v : g.op == "/" ? "÷" + g.v : g.op == "-" ? "-" + g.v : g.v < 0 ? "" + g.v : "+" + g.v,
+    ),
   good = (g) => g.op == "x" || (g.op == "+" && g.v >= 0);
 const shadeOf = (g, o) => {
   const s = new T.Mesh(g, M.shadeS);
@@ -1401,7 +1405,7 @@ const make = (e) => {
     o.add(o.pane, o.lab, o.frame);
     o.position.x = (e.s * RW) / 2;
     if (e.shoot) {
-      o.sub = plate("Shoot me!", 3.2);
+      o.sub = plate(t("Shoot me!"), 3.2);
       o.sub.position.set(0, 3.2, 0.05);
       o.add(o.sub);
     }
@@ -1412,7 +1416,7 @@ const make = (e) => {
     shadeOf(M.crateS, o);
     o.crack = new T.Mesh(M.crack.g || (M.crack.g = new T.PlaneGeometry(1.4, 1.4)), M.crack.clone());
     o.crack.position.set(0, 0.8, 0.69);
-    o.lab = plate("" + Math.ceil(e.hp / (e.unit || 1)), 2);
+    o.lab = plate(figures(Math.ceil(e.hp / (e.unit || 1))), 2);
     o.lab.position.set(0, 0.84, 0.76);
     o.add(o.crack, o.lab);
     if (o.gun) {
@@ -1433,7 +1437,7 @@ const make = (e) => {
     o.position.x = e.x;
   }
   if (e.k == "crowd") {
-    o.lab = plate("" + e.v, 3.4);
+    o.lab = plate(figures(e.v), 3.4);
     o.lab.position.set(0, 2.1, 0);
     o.add(o.lab);
     o.position.x = e.x;
@@ -1448,7 +1452,7 @@ const make = (e) => {
       o.add(l);
       return l;
     });
-    o.lab = plate("" + e.need, 5.2);
+    o.lab = plate(figures(e.need), 5.2);
     o.lab.position.set(0, 2.0, 0.4);
     o.add(o.lab);
   }
@@ -1462,7 +1466,7 @@ const make = (e) => {
     shadeOf(M.frames[2], o);
     o.top = new T.Mesh(M.gunsBig[e.kind], M.lam);
     o.top.scale.setScalar(1.9);
-    o.lab = plate(GUNS[e.kind], 3);
+    o.lab = plate(t(GUNS[e.kind]), 3);
     o.lab.position.set(0, 0.62, 0.1);
     o.add(o.pane, o.frame, o.top, o.lab);
     o.position.x = (e.s * RW) / 2;
@@ -1534,6 +1538,7 @@ const pace = (ms) => {
 
 export {
   HOW,
+  TOLD,
   I,
   LOOK,
   M,

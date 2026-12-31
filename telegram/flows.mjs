@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { make as makeDevices } from "../devices/here.mjs";
+import { collect, pack } from "../shared/progress.js";
 import { DIST, tiles } from "../tools/lib.mjs";
 import { BOT, SITE, telegram } from "./pretend.mjs";
 
@@ -130,22 +131,8 @@ export const flows = {
   },
   /** 4. Progress from the website, on a phone where the game was never opened and on one where it was. #292 */
   "progress from the website": async (t) => {
-    const web = await t.browser.newContext({ viewport: t.size, serviceWorkers: "block" });
-    await web.route(`${SITE}**`, (r) => {
-      const path = new URL(r.request().url()).pathname.slice(new URL(SITE).pathname.length) || "index.html",
-        body = files(path);
-      return body ? r.fulfill({ body, contentType: t.type(path) }) : r.fulfill({ status: 404 });
-    });
-    const site = await web.newPage();
-    site.setDefaultTimeout(40000);
-    await site.goto(`${SITE}settings.html`);
-    await site.evaluate(() => (localStorage.pullpin = '{"done":{"the-door":3,"the-floor":2},"seen":true}'));
-    await site.reload();
-    await site.click("#copy");
-    await site.waitForSelector("#mine:visible");
-    const code = await site.inputValue("#mine");
-    await web.close();
-    t.check(code.startsWith("ADTRUE"), "the code is", code.slice(0, 20));
+    /* Settings made these codes up to 1.18, and somebody may still have one */
+    const code = await pack(collect({ pullpin: '{"done":{"the-door":3,"the-floor":2},"seen":true}' }));
     for (const before of [false, true]) {
       const ann = t.tg.person(),
         phone = await ann.phone(t.phones, t.size);
@@ -161,8 +148,8 @@ export const flows = {
       await ann.write("/progress");
       let w = await phone.tap("Open Settings");
       await until(t, "the button doesn't open Settings", () => w.page.url().includes("settings.html"));
-      await w.page.fill("#code", code);
-      await w.page.click("#load");
+      await w.page.fill("#other", code);
+      await w.page.click("#join");
       await w.page.waitForSelector("#both:visible, #yes:visible");
       if (!before) await t.look(w, "paste");
       await w.page.click((await w.page.isVisible("#both")) ? "#both" : "#yes");

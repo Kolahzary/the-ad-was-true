@@ -1,6 +1,8 @@
 // What the games have in common: saving, sound, particles, the level list and the frame loop.
 import { TAU, clamp, midi } from "./maths.ts";
+import { figures, percent, t } from "./texts.ts";
 export { TAU, clamp, midi };
+export { figures, percent, t };
 export const $ = (id: string) => document.getElementById(id)!;
 export const show = (id: string, on: boolean) => {
   $(id).hidden = !on;
@@ -122,7 +124,7 @@ export const makeSound = (music: Music) => {
   const paint = () => {
     for (const b of document.querySelectorAll(".snd")) {
       b.classList.toggle("off", muted);
-      b.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off");
+      b.setAttribute("aria-label", t(muted ? "Turn sound on" : "Turn sound off"));
     }
     if (AC) out.gain.value = muted ? 0 : loud;
   };
@@ -262,19 +264,25 @@ export const levelList = (
     const b = (e.target as HTMLElement).closest("button");
     if (b && !b.disabled) go(b.dataset.id!);
   };
+  const said = (id: string) => {
+    const values = { level: label(id), name: t(levels[id].name ?? ""), n: done()[id] ?? 0 };
+    return word === "Level"
+      ? t("Level {level}, {name}, {n} stars", values)
+      : t(`${word} {level}, {name}, {n} stars`, values);
+  };
   const paint = (from?: string | null) => {
     const got = Object.values(done()).reduce((a, b) => a + b, 0),
       next = order.find((q) => !done()[q] && open(q)) ?? order[0];
-    $("total").innerHTML = `<b>${got}</b> of ${order.length * 3} stars`;
-    $("go").textContent = got ? `Play ${label(next)}` : "Play";
+    $("total").innerHTML = t("<b>{n}</b> of {all} stars", { n: got, all: order.length * 3 });
+    $("go").textContent = got ? t("Play {level}", { level: label(next) }) : t("Play");
     $("go").onclick = () => go(next);
     $("chapters").innerHTML = chapters
       .map((c, i) => {
-        const head = `<h2>${i + 1}. ${c.title}</h2>`,
+        const head = `<h2>${figures(i + 1)}. ${t(c.title)}</h2>`,
           mine = c.levels.reduce((a, id) => a + (done()[id] ?? 0), 0),
           shut = !c.levels.some(open),
           now = c.levels.some((id) => id === next || id === from);
-        return `<section${shut ? ' class="shut"' : ""}>${fold ? `<details${now ? " open" : ""}><summary>${head}<span>${shut ? "Later" : `${mine} of ${c.levels.length * 3}`}</span></summary>` : head}<p>${c.blurb}</p><div class="tiles">${c.levels.map((id) => `<button data-id="${id}" ${open(id) ? "" : "disabled"} aria-label="${word} ${label(id)}, ${levels[id].name}, ${done()[id] ?? 0} stars"><b>${label(id)}</b><span class="st">${starRow(done()[id] ?? 0)}</span>${chance ? `<i>${chance(id)}</i>` : ""}</button>`).join("")}</div>${fold ? "</details>" : ""}</section>`;
+        return `<section${shut ? ' class="shut"' : ""}>${fold ? `<details${now ? " open" : ""}><summary>${head}<span>${shut ? t("Later") : t("{n} of {all}", { n: mine, all: c.levels.length * 3 })}</span></summary>` : head}<p>${t(c.blurb)}</p><div class="tiles">${c.levels.map((id) => `<button data-id="${id}" ${open(id) ? "" : "disabled"} aria-label="${said(id)}"><b>${figures(label(id))}</b><span class="st">${starRow(done()[id] ?? 0)}</span>${chance ? `<i>${chance(id)}</i>` : ""}</button>`).join("")}</div>${fold ? "</details>" : ""}</section>`;
       })
       .join("");
   };
@@ -295,7 +303,10 @@ export const chaptersOf = <L extends { id: string }>(
 export const fonts = (...faces: string[]) =>
   Promise.race([
     Promise.all(
-      (faces.length ? faces : ["20px 'Luckiest Guy'", "800 16px 'Baloo 2'"]).map((f) => document.fonts.load(f)),
+      (faces.length ? faces : ["20px 'Luckiest Guy'", "800 16px 'Baloo 2'"]).map((f) =>
+        /* the letters of other languages are in files of their own, which only come when somebody asks for such a letter */
+        document.fonts.load(f, { tr: "aış", fa: "aآ۱" }[between.language ?? ""]),
+      ),
     ).catch(() => {}),
     new Promise((r) => setTimeout(r, 1500)),
   ]);

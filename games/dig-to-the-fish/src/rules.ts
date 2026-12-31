@@ -1,6 +1,7 @@
 // Dig to the fish: the rules. Earth you can dig, water and lava made of drops that push each other, and fish that need water.
 // No drawing and no page needed: the simulated players use exactly this.
 import { clamp } from "../../../shared/maths.ts";
+import { t } from "../../../shared/texts.ts";
 
 /** The world, in its own points. */
 export const W = 360,
@@ -481,23 +482,35 @@ export class Dig {
     /* a door that is needed and shut: first of all, can anything still open it? */
     const shut = ducks.flatMap((_, i) => (this.open[i] < 0 ? [i] : [])),
       left = shut.filter((i) => this.enough(i)),
-      name = (i: number) => (ducks.length > 1 ? `the ${COLOURS[i]} duck` : "the duck");
+      /* a sentence for each duck: in other languages the colour changes more than one word */
+      which = (i: number) => (ducks.length > 1 ? COLOURS[i] : "one");
     if (shut.length && (why === "door" || this.loose() < this.need[0] * this.level.fish.length)) {
-      if (!left.length) return `Too little is left to lift ${name(shut[0])}, and the door stays shut. Start over.`;
-      if (why === "door") {
-        const who = name(left[0]);
-        return `${who[0].toUpperCase()}${who.slice(1)} doesn't float high enough yet, so its door is shut.`;
-      }
+      if (!left.length)
+        return {
+          one: t("Too little is left to lift the duck, and the door stays shut. Start over."),
+          yellow: t("Too little is left to lift the yellow duck, and the door stays shut. Start over."),
+          violet: t("Too little is left to lift the violet duck, and the door stays shut. Start over."),
+        }[which(shut[0])]!;
+      if (why === "door")
+        return {
+          one: t("The duck doesn't float high enough yet, so its door is shut."),
+          yellow: t("The yellow duck doesn't float high enough yet, so its door is shut."),
+          violet: t("The violet duck doesn't float high enough yet, so its door is shut."),
+        }[which(left[0])]!;
     }
     /* the bowl behind an open door is where the water is */
     const full = this.brim();
-    if (full >= 0 && why === "nothing") {
-      const who = name(full);
-      return `${who[0].toUpperCase()}${who.slice(1)}'s bowl is full to the top. Dig on from there.`;
-    }
-    if (why === "earth") return "There is still earth between the water and the fish. Dig on.";
+    if (full >= 0 && why === "nothing")
+      return {
+        one: t("The duck's bowl is full to the top. Dig on from there."),
+        yellow: t("The yellow duck's bowl is full to the top. Dig on from there."),
+        violet: t("The violet duck's bowl is full to the top. Dig on from there."),
+      }[which(full)]!;
+    if (why === "earth") return t("There is still earth between the water and the fish. Dig on.");
     /* with lava, a level's own words are about stone, and without it about how water climbs */
-    return ((why === "stone") === !!lava && stuck) || "There is still water up there. Dig on, or start over.";
+    return (why === "stone") === !!lava && stuck
+      ? t(stuck)
+      : t("There is still water up there. Dig on, or start over.");
   }
 
   step() {

@@ -36,6 +36,7 @@ import {
 import { ahead } from "./ahead";
 import {
   $,
+  figures,
   fonts,
   frames,
   keep,
@@ -45,9 +46,11 @@ import {
   makeBits,
   makeSound,
   midi,
+  percent,
   show,
   starRow,
   still,
+  t,
   type Chapter,
 } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
@@ -109,7 +112,7 @@ let pops: { x: number; y: number; s: string; c: string; t: number }[] = [],
 const store = () => keep("numtower", JSON.stringify(save));
 const pct = (p: number) => {
   const v = p * 100;
-  return (v >= 10 ? Math.round(v) : v >= 1 ? Math.round(v * 10) / 10 : +v.toPrecision(1)) + "%";
+  return percent(v >= 10 ? Math.round(v) : v >= 1 ? Math.round(v * 10) / 10 : +v.toPrecision(1));
 };
 const oddsNow = () => (today ? dayOdds : (odds[id] ?? 0));
 
@@ -444,16 +447,20 @@ const drawBits = (dt: number) => {
 };
 
 /* ---------- playing the beats ---------- */
-const nameOf = (t: Thing) =>
-  t.kind === "plus"
-    ? `+${t.n}`
-    : t.kind === "minus"
-      ? `-${t.n}`
-      : t.kind === "times"
-        ? `×${t.k}`
-        : t.kind === "halve"
-          ? `÷${t.k}`
-          : "";
+const nameOf = (th: Thing) =>
+  figures(
+    th.kind === "plus"
+      ? `+${th.n}`
+      : th.kind === "minus"
+        ? `-${th.n}`
+        : th.kind === "times"
+          ? `×${th.k}`
+          : th.kind === "halve"
+            ? `÷${th.k}`
+            : "",
+  );
+/** The sign on a wooden floor. */
+const most = (n: number) => t("max {n}", { n });
 /** The moment something lands: the blow, the pick-up, the crack. */
 /** What stands there now: a snowman gets smaller with his number, down to a puddle. */
 const asNow = (t: Thing, v: number): Thing => (t.kind === "melter" ? { ...t, n: v } : t),
@@ -487,7 +494,7 @@ const land = (b: Beat) => {
     burst(x, y, 12, bad ? [C.red, "#fff"] : [C.gold, "#fff", C.sky], 130, 120, 3.2, 0.6, 1);
     if (bad) shake = 0.6;
     bump = 1;
-    pops.push({ x, y: y - 12, s: nameOf(t) || `${b.from} → ${b.to}`, c: bad ? C.bad : C.good, t: 0 });
+    pops.push({ x, y: y - 12, s: nameOf(t) || figures(`${b.from} → ${b.to}`), c: bad ? C.bad : C.good, t: 0 });
   } else if (b.kind === "item") {
     play("item");
     gone.add(b.room + ":" + n);
@@ -538,8 +545,8 @@ const step = (dt: number) => {
     tryRoom(q);
   }
 };
-const tip = (t: string) => {
-  $("tip").textContent = t;
+const tip = (says: string) => {
+  $("tip").textContent = says;
   tipT = 4;
 };
 const tryRoom = (i: number, from?: P) => {
@@ -555,12 +562,12 @@ const tryRoom = (i: number, from?: P) => {
       close = level.entries.includes(i) || near(i).some((j) => hist.includes(j));
     tip(
       room.locked && close
-        ? "Locked. He needs a key first."
+        ? t("Locked. He needs a key first.")
         : level.entries.some((e) => !hist.includes(e)) && !hist.length
-          ? "He starts in a ground floor room."
+          ? t("He starts in a ground floor room.")
           : walledOff(i)
-            ? "There is a wall in between. Find another way in."
-            : "No way in from here yet. Clear a room next to it.",
+            ? t("There is a wall in between. Find another way in.")
+            : t("No way in from here yet. Clear a room next to it."),
     );
     return false;
   }
@@ -615,7 +622,7 @@ const undo = () => {
   $("tip").textContent = hintLine();
   buttons();
 };
-const hintLine = () => (today ? "Everyone gets this tower today." : (level.hint ?? ""));
+const hintLine = () => (today ? t("Everyone gets this tower today.") : t(level.hint ?? ""));
 const buttons = () => {
   ($("undo") as HTMLButtonElement).disabled = ($("again") as HTMLButtonElement).disabled = !hist.length;
 };
@@ -766,7 +773,7 @@ const draw = (dt: number) => {
       if (used && !fights(th)) return;
       const ny = ty - tall(now) * k - 5 + jump,
         sz = (String(v).length > 2 && room.things.length > 1 ? 16 : 18) * Math.min(F, 1.25);
-      if (fights(th)) figure(String(v), tx, ny, sz, danger ? C.bad : "#fff");
+      if (fights(th)) figure(figures(v), tx, ny, sz, danger ? C.bad : "#fff");
       else if (nameOf(th))
         figure(nameOf(th), tx, ny, sz, th.kind === "minus" || th.kind === "halve" ? "#ffb25e" : C.good);
       if (th.kind === "grower" || (th.kind === "melter" && v > 0)) {
@@ -781,11 +788,12 @@ const draw = (dt: number) => {
         g.fillStyle = "#fff";
         g.font = "800 14px 'Baloo 2',sans-serif";
         g.textAlign = "center";
-        g.fillText(grows ? `+${th.grow}` : `-${th.melt}`, tx, gy + 5);
+        g.direction = "ltr";
+        g.fillText(figures(grows ? `+${th.grow}` : `-${th.melt}`), tx, gy + 5);
       }
     });
     if (room.max !== undefined && !hist.includes(i)) {
-      const s = "max " + room.max,
+      const s = most(room.max),
         w = 26 + String(room.max).length * 10,
         /* on the boards it is about: higher up it would cover a number in a low room */
         mx = x + 7,
@@ -799,6 +807,7 @@ const draw = (dt: number) => {
       g.fillStyle = C.ink;
       g.font = "800 14px 'Baloo 2',sans-serif";
       g.textAlign = "center";
+      g.direction = "inherit";
       g.fillText(s, mx + w / 2, my + 13);
     }
     if (room.locked && !gone.has(i + ":lock")) {
@@ -879,7 +888,7 @@ const draw = (dt: number) => {
   const hk = F * (0.98 + tier() * 0.04);
   hero(at.x, at.y, hk, { face, walk, mood, tier: tier(), swing, hang, tilt });
   const hy = Math.min(at.y - (Math.abs(tilt) > 0.6 ? 24 : tier() > 2 ? 54 : 50) * hk - 3, VH + 20);
-  figure(String(p), Math.max(at.x, 16), hy, (21 + bump * 9) * Math.min(F, 1.2), C.sky);
+  figure(figures(p), Math.max(at.x, 16), hy, (21 + bump * 9) * Math.min(F, 1.2), C.sky);
   for (let i = 0; i < sim.shownKeys; i++) key(at.x + 24 + i * 13, hy - 7, 0.75);
   drawBits(dt);
   if (mode === "ad") hand(handAt.x, handAt.y, handPress);
@@ -892,25 +901,25 @@ let handAt: P = { x: 200, y: 500 },
   handPress = 0;
 
 /* ---------- screens ---------- */
-const NEW: Record<string, [Thing | string, string]> = {
-  red: ["17", "A red number beats him right now. So does a tie."],
-  walk: ["walk", "He walks now. He can enter a ground floor room, or a room next to one he cleared."],
-  wall: ["wall", "No doorway and no ladder means no way through."],
-  times: [{ kind: "times", k: 2 }, "A potion multiplies his number."],
-  minus: [{ kind: "minus", n: 5 }, "Spikes take their number away. At zero he is done."],
-  halve: [{ kind: "halve", k: 2 }, "A saw divides his number and rounds down."],
-  mirror: [{ kind: "mirror" }, "A mirror turns his number around: 12 becomes 21, and 20 becomes 2."],
-  key: [{ kind: "key" }, "A key opens one locked room."],
-  lock: ["lock", "A locked room uses up one key."],
-  limit: ["max", "A wooden floor only holds the number on its sign. Bigger, and he falls through."],
-  grower: [
-    { kind: "grower", n: 5, grow: 2 },
-    "Mushrooms grow. The green sign says how much they gain every time he enters a room.",
-  ],
-  melter: [
-    { kind: "melter", n: 9, melt: 3 },
-    "Snowmen melt. The blue sign says how much they lose every time he enters a room. In the end there is only a puddle.",
-  ],
+const NEW: Record<string, { icon: Thing | string; says: string }> = {
+  red: { icon: "17", says: "A red number beats him right now. So does a tie." },
+  walk: { icon: "walk", says: "He walks now. He can enter a ground floor room, or a room next to one he cleared." },
+  wall: { icon: "wall", says: "No doorway and no ladder means no way through." },
+  times: { icon: { kind: "times", k: 2 }, says: "A potion multiplies his number." },
+  minus: { icon: { kind: "minus", n: 5 }, says: "Spikes take their number away. At zero he is done." },
+  halve: { icon: { kind: "halve", k: 2 }, says: "A saw divides his number and rounds down." },
+  mirror: { icon: { kind: "mirror" }, says: "A mirror turns his number around: 12 becomes 21, and 20 becomes 2." },
+  key: { icon: { kind: "key" }, says: "A key opens one locked room." },
+  lock: { icon: "lock", says: "A locked room uses up one key." },
+  limit: { icon: "max", says: "A wooden floor only holds the number on its sign. Bigger, and he falls through." },
+  grower: {
+    icon: { kind: "grower", n: 5, grow: 2 },
+    says: "Mushrooms grow. The green sign says how much they gain every time he enters a room.",
+  },
+  melter: {
+    icon: { kind: "melter", n: 9, melt: 3 },
+    says: "Snowmen melt. The blue sign says how much they lose every time he enters a room. In the end there is only a puddle.",
+  },
 };
 const partsOf = (l: TowerLevel) => {
   const s = new Set<string>();
@@ -934,7 +943,7 @@ const icon = (c: HTMLCanvasElement, what: Thing | string) => {
     thing(what, 32, what.kind === "melter" ? 56 : 53, what.kind === "melter" ? 0.88 : 1.05);
   } else if (what === "17") {
     thing({ kind: "enemy", n: 12 }, 32, 58, 0.85, "grin");
-    figure("17", 32, 21, 19, C.bad);
+    figure(figures(17), 32, 21, 19, C.bad);
   } else if (what === "lock") padlock(32, 30, 1.7);
   else if (what === "wall") {
     bricks(pen.g, 27, 4, 10, 56);
@@ -954,7 +963,7 @@ const icon = (c: HTMLCanvasElement, what: Thing | string) => {
     pen.g.fillStyle = C.ink;
     pen.g.font = "800 14px 'Baloo 2',sans-serif";
     pen.g.textAlign = "center";
-    pen.g.fillText("max 24", 32, 27);
+    pen.g.fillText(most(24), 32, 27);
   }
   pen.g = g;
 };
@@ -970,7 +979,7 @@ const begin = (l: TowerLevel, name: string, chance: number) => {
   show("hud", true);
   $("name").textContent = name;
   between.played(name);
-  $("odd").textContent = `Guessing wins ${pct(chance)}`;
+  $("odd").textContent = t("Guessing wins {odds}", { odds: pct(chance) });
   $("tip").textContent = hintLine();
   tipT = 0;
   buttons();
@@ -979,8 +988,8 @@ const begin = (l: TowerLevel, name: string, chance: number) => {
   if (!fresh.length) return;
   mode = "info";
   const c = $("card");
-  c.innerHTML = `<h2>${fresh.length > 1 ? "New in here" : "Something new"}</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${NEW[k][1]}</p></div>`).join("")}<button class="go" id="ok">Got it</button>`;
-  c.querySelectorAll("canvas").forEach((q, i) => icon(q, NEW[fresh[i]][0]));
+  c.innerHTML = `<h2>${t(fresh.length > 1 ? "New in here" : "Something new")}</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${t(NEW[k].says)}</p></div>`).join("")}<button class="go" id="ok">${t("Got it")}</button>`;
+  c.querySelectorAll("canvas").forEach((q, i) => icon(q, NEW[fresh[i]].icon));
   $("ok").onclick = () => {
     save.known.push(...fresh);
     store();
@@ -993,7 +1002,7 @@ const begin = (l: TowerLevel, name: string, chance: number) => {
 const go = (q: string) => {
   id = q;
   today = "";
-  begin(levels[q], `${label(q)} ${levels[q].name}`, odds[q]);
+  begin(levels[q], `${figures(label(q))} ${t(levels[q].name ?? "")}`, odds[q]);
   between.tried(q);
 };
 const date = () => {
@@ -1006,7 +1015,7 @@ const goDay = () => {
   today = d;
   id = l.id!;
   dayOdds = solve(l).randomWin;
-  begin(l, "Tower of the day", dayOdds);
+  begin(l, t("Tower of the day"), dayOdds);
 };
 const again = () => {
   if (mode !== "play" && mode !== "over") return;
@@ -1031,10 +1040,10 @@ const menu = () => {
   show("menu", true);
   list.paint();
   if (ORDER.every((q, i) => !!save.done[q] === i < OLD))
-    $("total").insertAdjacentHTML("afterbegin", `${ORDER.length - OLD} new towers are waiting!<br>`);
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new towers are waiting!", { n: ORDER.length - OLD })}<br>`);
   tellUpdated(save, $("chapters"));
   const n = save.day === date() ? save.dayStars : 0;
-  $("dayn").textContent = n ? `${n} of 3 stars` : "New every day";
+  $("dayn").textContent = n ? t("{n} of 3 stars", { n }) : t("New every day");
 };
 const list = levelList(
     chapters,
@@ -1045,25 +1054,42 @@ const list = levelList(
   ),
   { label } = list;
 $("day").onclick = goDay;
-const LOST: Record<string, string> = {
-  fight: "Too big for him",
-  floor: "The floor gave way",
-  drain: "Nothing left of him",
-  halve: "Nothing left of him",
-  stuck: "Nowhere left to go",
+const LOST: Record<string, { lost: string }> = {
+  fight: { lost: "Too big for him" },
+  floor: { lost: "The floor gave way" },
+  drain: { lost: "Nothing left of him" },
+  halve: { lost: "Nothing left of him" },
+  stuck: { lost: "Nowhere left to go" },
+};
+/** The reasons that the rules give, with their numbers. */
+const WHY: { lost: string }[] = [
+  { lost: "The {a} boss beats your {b}." },
+  { lost: "The {a} boss matches your {b}. A tie is a loss." },
+  { lost: "A {a} beats your {b}." },
+  { lost: "A {a} matches your {b}. A tie is a loss." },
+  { lost: "That floor holds {a}. You are {b}." },
+  { lost: "Minus {a} leaves nothing of your {b}." },
+  { lost: "Halved to nothing." },
+  { lost: "No room left to enter." },
+];
+const why = (reason: string) => {
+  const [a = "", b = ""] = reason.match(/\d+/g) ?? [],
+    known = WHY.find((w) => w.lost.replace("{a}", a).replace("{b}", b) === reason);
+  return known ? t(known.lost, { a, b }) : reason;
 };
 /** What a snowman had to do with it: he was the one, or he gave too little against the one behind him. */
 const snowSays = () => {
   const last = hist[hist.length - 1],
     things = level.rooms[last]!.things,
-    snow = things.findIndex((t) => t.kind === "melter");
+    snow = things.findIndex((q) => q.kind === "melter");
   if (lossCause !== "fight" || snow < 0) return "";
   const blow = enter(level, st, last).events.pop(),
     by = blow?.kind === "fight" ? blow.thing : -1,
     v = thingValue(things[snow], st.turn),
     then = thingValue(things[snow], st.turn + 1);
-  if (by === snow) return ` One room later the snowman is ${then ? `only ${then}` : "a puddle"}.`;
-  if (by > snow) return v ? ` The snowman only gave him ${v}.` : " Nothing was left of the snowman.";
+  if (by === snow)
+    return ` ${then ? t("One room later the snowman is only {n}.", { n: then }) : t("One room later the snowman is a puddle.")}`;
+  if (by > snow) return ` ${v ? t("The snowman only gave him {n}.", { n: v }) : t("Nothing was left of the snowman.")}`;
   return "";
 };
 const over = () => {
@@ -1085,11 +1111,11 @@ const over = () => {
     const best = sim.best,
       end = sim.power,
       all = ORDER.every((q) => save.done[q]);
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && !today && !next ? "You finished the ad" : "The cat is free"}</h2><p>He ended on ${end}. ${end >= best ? "No order does better." : `The best order reaches ${best}.`}${hinted ? " The hint cost a star." : ""} Picking rooms at random wins this tower ${pct(oddsNow())} of the time.</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(all && !today && !next ? "You finished the ad" : "The cat is free")}</h2><p>${t("He ended on {n}.", { n: end })} ${end >= best ? t("No order does better.") : t("The best order reaches {n}.", { n: best })}${hinted ? ` ${t("The hint cost a star.")}` : ""} ${t("Picking rooms at random wins this tower {odds} of the time.", { odds: pct(oddsNow()) })}</p>${next ? `<button class="go" id="nx">${t("Next level")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Levels")}</button></div>`;
     if (next) $("nx").onclick = () => go(next);
   } else {
     between.lost();
-    c.innerHTML = `<h2>${LOST[lossCause] ?? "He lost"}</h2><p>${o.reason}${snowSays()}</p><button class="go" id="ub">Take it back</button><div class="two"><button id="ag">Start over</button><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<h2>${t(LOST[lossCause]?.lost ?? "He lost")}</h2><p>${why(o.reason)}${snowSays()}</p><button class="go" id="ub">${t("Take it back")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Levels")}</button></div>`;
     $("ub").onclick = undo;
   }
   $("ag").onclick = () => {
@@ -1105,12 +1131,12 @@ const hint = () => {
   if (mode !== "play" || sim.busy || sim.outcome) return;
   const a = ahead(level, st);
   if (a.next < 0) {
-    tip("He can't win from here. Take a room back.");
+    tip(t("He can't win from here. Take a room back."));
     return;
   }
   hinted = true;
   ring = a.next;
-  tip("Go to the ringed room. A hint costs one star.");
+  tip(t("Go to the ringed room. A hint costs one star."));
 };
 
 /* The fake ad: he is a 5, the hand shows him a 2, then drops him on a 6. */
@@ -1126,7 +1152,7 @@ const startAd = () => {
   show("hud", false);
   show("card", false);
   show("ad", true);
-  $("cap").textContent = "Only 1% can save the cat";
+  $("cap").textContent = t("Only 1% can save the cat");
 };
 const adStep = (dt: number) => {
   adT += dt;
@@ -1151,12 +1177,12 @@ const adStep = (dt: number) => {
   }
   $("cap").textContent =
     adT < 2.2
-      ? "Only 1% can save the cat"
+      ? t("Only 1% can save the cat")
       : adT < 3.5
-        ? "Yes! The 2!"
+        ? t("Yes! The 2!")
         : adT < 5.6
-          ? "NO! That is a 6!"
-          : "It says 5 on his head";
+          ? t("NO! That is a 6!")
+          : t("It says 5 on his head");
   if (adT > 4.6 && !hist.length) {
     const from = { ...drag!, y: drag!.y + 16 };
     held = false;
@@ -1172,7 +1198,7 @@ const yourTurn = () => {
   show("ad", false);
   mode = "over";
   const c = $("card");
-  c.innerHTML = `<h2>Your turn</h2><p>This is the real game, not a video of one. Beat anyone smaller and their number is yours. The odds on each tower are real too.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Levels</button></div>`;
+  c.innerHTML = `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Beat anyone smaller and their number is yours. The odds on each tower are real too.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`;
   $("st").onclick = () => go(ORDER[0]);
   $("lv").onclick = menu;
   show("card", true);
@@ -1325,6 +1351,10 @@ Object.assign(window, {
     levels,
     chapters,
     partsOf,
+    NEW,
+    tap: tryRoom,
+    /** All reasons to lose, with some numbers in them. */
+    reasons: WHY.map((w) => w.lost.replace("{a}", "128").replace("{b}", "64")),
     view: () => ({ OX, OY, S, F, cellW, cellH, VH }),
     spot: (i: number) => ({ x: OX + (roomX(i) + cellW / 2) * S, y: OY + (floorY(i) - cellH / 2) * S }),
     heroAt: () => {

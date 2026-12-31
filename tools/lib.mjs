@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import { withAddress } from "./devices.mjs";
 import { FACES } from "./faces.mjs";
+import { LANGUAGES, has, pagesIn, textsFor } from "./texts.mjs";
 export const ROOT = join(import.meta.dirname, ".."),
   DIST = join(ROOT, "dist");
 const esc = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
@@ -80,6 +81,59 @@ export const put = (name, html) => {
   mkdirSync(join(DIST, name), { recursive: true });
   writeFileSync(join(DIST, name, "index.html"), page);
   console.log(name || "start page", Math.round(page.length / 1024) + " KB");
+  if (name) speak(name);
+};
+
+/* Letters that our fonts don't have, in the same names, so that no page and no canvas has to ask for another font. Luckiest Guy and the other
+   two for titles have neither ş nor ı: there the whole word comes from Baloo 2, or it would look torn. */
+const TITLES = ["Luckiest Guy", "Bowlby One", "Lilita One"].map((f) => [f, 400, 800]),
+  TEXT = [600, 800].map((w) => ["Baloo 2", w, w]),
+  LATIN = "U+0-FF,U+131,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212",
+  MORE = "U+100-130,U+132-17F",
+  ARABIC = "U+60C-6FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC";
+const LETTERS = {
+  tr: [
+    [TITLES, "baloo-2", "latin", LATIN],
+    [[...TITLES, ...TEXT], "baloo-2", "latin-ext", MORE],
+    [[700, 800, 900].map((w) => ["Nunito", w, w]), "nunito", "latin-ext", MORE],
+  ],
+  fa: [
+    [
+      [...TITLES, ...TEXT, ["Nunito", 700, 600], ["Nunito", 800, 800], ["Nunito", 900, 800]],
+      "baloo-bhaijaan-2",
+      "arabic",
+      ARABIC,
+    ],
+  ],
+};
+/** dist/lib/languages/<language>/look.css with its fonts: what pages in that language need besides their own styles. */
+const looks = () => {
+  for (const [l, all] of Object.entries(LETTERS)) {
+    const to = join(DIST, "lib/languages", l);
+    mkdirSync(to, { recursive: true });
+    let css = "";
+    for (const [faces, id, part, range] of all)
+      for (const [family, w, from] of faces) {
+        const file = `${id}-${part}-${from}-normal.woff2`;
+        cpSync(pkg(`@fontsource/${id}`, `files/${file}`), join(to, file));
+        css += `@font-face{font-family:"${family}";font-weight:${w};font-display:swap;src:url(${file}) format("woff2");unicode-range:${range}}\n`;
+      }
+    writeFileSync(join(to, "look.css"), css + readFileSync(join(ROOT, `shared/texts/${l}.css`), "utf8"));
+  }
+};
+/** What a page says in the other languages: dist/lib/languages/<language>/<page>.js. */
+const speak = (page) => {
+  for (const [l, name] of Object.entries(LANGUAGES)) {
+    if (!has(page, l)) continue;
+    const { all, missing } = textsFor(page, l),
+      to = join(DIST, "lib/languages", l);
+    mkdirSync(to, { recursive: true });
+    writeFileSync(join(to, `${page}.js`), `between.texts("${l}",${JSON.stringify(all)});\n`);
+    const n = Object.keys(all).length;
+    console.log(
+      `  ${name}: ${missing.length ? `${missing.length} of ${n + missing.length} sentences are missing` : `all ${n} sentences`}`,
+    );
+  }
 };
 
 /** Builds a game: src/main and all it needs go as one script into its src/page.html, and the styles that most games share
@@ -125,7 +179,12 @@ export const lib = () => {
     "results.js",
     "step.js",
   ])
-    writeFileSync(join(L, f), withAddress(f));
+    writeFileSync(
+      join(L, f),
+      withAddress(f).replace("{/*LANGUAGES*/}", () => JSON.stringify(pagesIn())),
+    );
+  looks();
+  speak("site");
   let css = "";
   for (const [family, [id, ...weights]] of Object.entries(FONTS))
     for (const w of weights) {
@@ -150,7 +209,7 @@ export const lib = () => {
       "Three.js: 3D drawing of Army and gates, Hold the path, King on the wall, Evolution run and One more soldier",
       readFileSync(pkg("three", "LICENSE"), "utf8"),
     ],
-    ...Object.entries(FONTS).map(([f, [id]]) => [
+    ...[...Object.entries(FONTS), ["Baloo Bhaijaan 2", ["baloo-bhaijaan-2"]]].map(([f, [id]]) => [
       `${f}: font`,
       readFileSync(pkg(`@fontsource/${id}`, "LICENSE"), "utf8"),
     ]),

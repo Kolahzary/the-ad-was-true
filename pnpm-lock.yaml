@@ -11,6 +11,9 @@ importers:
       '@fontsource/baloo-2':
         specifier: 6.0.0
         version: 6.0.0
+      '@fontsource/baloo-bhaijaan-2':
+        specifier: 6.0.0
+        version: 6.0.0
       '@fontsource/bowlby-one':
         specifier: 6.0.0
         version: 6.0.0
@@ -457,6 +460,9 @@ packages:
   '@fontsource/baloo-2@6.0.0':
     resolution: {integrity: sha512-BsisErqBi4Ah0mVmNY7tbhATLhdz9L2TLUJWfJfOyIHqMrD7vQAV+2gMRXnuqF3lxNbA0/ntRjH2XFXu8BNrsg==}
 
+  '@fontsource/baloo-bhaijaan-2@6.0.0':
+    resolution: {integrity: sha512-DMUJwEN1ptK9rLUTSJqH7GyQrmRr+YBp+0en3PozwZ8FyVzaikahFMbefpkk6HGW1/bYxyZxO4SZxe0w9Jg6GQ==}
+
   '@fontsource/bowlby-one@6.0.0':
     resolution: {integrity: sha512-b2YradOi35PuU6VoJPz9/eIT8M58xsAdjL5fAC3+ZCT6Tio87gTF8OXjyJiRwN+jx6zFAIgGOReM/bM/HEEKxA==}
 
@@ -583,6 +589,8 @@ snapshots:
     optional: true
 
   '@fontsource/baloo-2@6.0.0': {}
+
+  '@fontsource/baloo-bhaijaan-2@6.0.0': {}
 
   '@fontsource/bowlby-one@6.0.0': {}
 

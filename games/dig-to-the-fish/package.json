@@ -2,6 +2,16 @@
   "name": "dig-to-the-fish",
   "private": true,
   "type": "module",
+  "texts": {
+    "levels.ts": [
+      "name",
+      "tip",
+      "say",
+      "stuck",
+      "title",
+      "blurb"
+    ]
+  },
   "scripts": {
     "build": "node build.mjs",
     "test": "node build.mjs && node test.mjs"

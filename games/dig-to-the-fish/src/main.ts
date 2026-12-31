@@ -2,6 +2,7 @@
 import {
   $,
   chaptersOf,
+  figures,
   fonts,
   frames,
   keep,
@@ -12,6 +13,7 @@ import {
   show,
   starRow,
   still,
+  t,
 } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { clamp } from "../../../shared/maths.ts";
@@ -562,12 +564,12 @@ const hint = () => {
   hinted = true;
   hintT = 0;
   shownStars = -1;
-  tip(level.say ? `${level.say} A hint costs one star.` : "One good way. A hint costs one star.", level.say ? 9 : 5);
+  tip(`${t(level.say ?? "One good way.")} ${t("A hint costs one star.")}`, level.say ? 9 : 5);
 };
 
 /* ---------- what happens ---------- */
-const tip = (t: string, s = 3) => {
-  $("tip").textContent = t;
+const tip = (what: string, s = 3) => {
+  $("tip").textContent = what;
   tipT = s;
 };
 const happen = () => {
@@ -627,7 +629,7 @@ const digOn = (dt: number) => {
     if (at && Math.random() < 0.6) bits.burst(...at, 2, ["#a9683a", "#7a4230", "#c9a386"], 90, 420, 3, 0.45);
   } else if (hard) {
     play("rock");
-    if (level === levels[1]) tip("Rock can't be dug. Go around it.", 2);
+    if (level === levels[1]) tip(t("Rock can't be dug. Go around it."), 2);
   }
 };
 
@@ -635,7 +637,7 @@ const digOn = (dt: number) => {
 const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
   lava: [
     (q) => pool(q, C.lava, C.lavaL),
-    "Lava. If it touches the fish, that's lunch. Don't open it, and don't dig right next to it.",
+    t("Lava. If it touches the fish, that's lunch. Don't open it, and don't dig right next to it."),
   ],
   empty: [
     (q) => {
@@ -656,7 +658,7 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
       q.lineWidth = 6;
       q.stroke();
     },
-    "An empty bowl. Nobody lives there, and water that runs in is lost. Go around it.",
+    t("An empty bowl. Nobody lives there, and water that runs in is lost. Go around it."),
   ],
   melt: [
     (q) => {
@@ -672,11 +674,11 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
       q.lineTo(41, 47);
       q.stroke();
     },
-    "This lava melts its way down as soon as you start to dig. The water has to be there first. Rock stops it.",
+    t("This lava melts its way down as soon as you start to dig. The water has to be there first. Rock stops it."),
   ],
   stone: [
     (q) => pool(q, C.crust, "#8d7b98"),
-    "Water on lava makes a lid of stone. Below it, the lava still melts its way down.",
+    t("Water on lava makes a lid of stone. Below it, the lava still melts its way down."),
   ],
   climb: [
     (q) => {
@@ -709,7 +711,7 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
       q.fillStyle = "#a9a4c4";
       q.fillRect(28, 0, 8, 34);
     },
-    "Water climbs. Under the wall and up again, as high as the pond still stands on the other side.",
+    t("Water climbs. Under the wall and up again, as high as the pond still stands on the other side."),
   ],
   duck: [
     (q) => {
@@ -718,7 +720,7 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
       duck(q, 30, 34, 0.95, 0);
       door(q, [14, 52, 50, 52, 6], 0, 0);
     },
-    "A duck. When it floats up to the line, the door in its colour opens, and it stays open.",
+    t("A duck. When it floats up to the line, the door in its colour opens, and it stays open."),
   ],
   ducks: [
     (q) => {
@@ -729,7 +731,7 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
       door(q, [12, 45, 27, 45, 5], 0, 0);
       door(q, [38, 45, 53, 45, 5], 1, 0);
     },
-    "Two ducks. Yellow opens yellow, violet opens violet. The dots say it too. You may not need both.",
+    t("Two ducks. Yellow opens yellow, violet opens violet. The dots say it too. You may not need both."),
   ],
   three: [
     (q) => {
@@ -737,14 +739,14 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
       fish(q, 45, 34, 0.55, "dry", 2, -1);
       fish(q, 21, 51, 0.55, "dry", 3);
     },
-    "Three fish and one pond. The driest one counts for your stars.",
+    t("Three fish and one pond. The driest one counts for your stars."),
   ],
   two: [
     (q) => {
       fish(q, 26, 22, 0.7, "dry", 1);
       fish(q, 40, 46, 0.7, "dry", 2, -1);
     },
-    "Two fish. Both need water, and only the drier one counts for your stars.",
+    t("Two fish. Both need water, and only the drier one counts for your stars."),
   ],
 };
 const pool = (q: CanvasRenderingContext2D, c: string, l: string) => {
@@ -796,25 +798,26 @@ const go = (id: string) => {
   reset(l);
   for (const el of ["menu", "card", "ad"]) show(el, false);
   show("hud", true);
-  $("name").textContent = `${label(id)} ${l.name}`;
-  between.played(`${label(id)} ${l.name}`, id);
+  const name = `${figures(label(id))} ${t(l.name)}`;
+  $("name").textContent = name;
+  between.played(name, id);
   hud();
   mode = "play";
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
   if (!fresh.length) {
-    if (l.tip) tip(l.tip, 5);
+    if (l.tip) tip(t(l.tip), 5);
     return;
   }
   mode = "info";
   const c = $("card");
-  c.innerHTML = `<h2>Something new</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${NEW[k][1]}</p></div>`).join("")}<button class="go" id="ok">Got it</button>`;
+  c.innerHTML = `<h2>${t("Something new")}</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${NEW[k][1]}</p></div>`).join("")}<button class="go" id="ok">${t("Got it")}</button>`;
   c.querySelectorAll("canvas").forEach((q, i) => icon(q, NEW[fresh[i]][0]));
   $("ok").onclick = () => {
     save.known.push(...fresh);
     store();
     show("card", false);
     mode = "play";
-    if (l.tip) tip(l.tip, 5);
+    if (l.tip) tip(t(l.tip), 5);
   };
   show("card", true);
   $("ok").focus({ preventScroll: true });
@@ -850,8 +853,8 @@ const menu = () => {
   tellUpdated(save, $("chapters"));
 };
 const LOST: Record<Cause, [string, string]> = {
-  lava: ["Fish soup", "The lava got there first."],
-  dry: ["Still thirsty", "Too much of the water ran somewhere else."],
+  lava: [t("Fish soup"), t("The lava got there first.")],
+  dry: [t("Still thirsty"), t("Too much of the water ran somewhere else.")],
 };
 const over = () => {
   const o = game.outcome!,
@@ -866,20 +869,37 @@ const over = () => {
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     markWon(save, level.id);
     store();
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You finished the ad" : three ? "Three happy fish" : many ? "Two happy fish" : "One happy fish"}</h2><p>${o.stars === 3 ? "Full to the top star." : `${three ? "The driest one got" : many ? "The drier one got" : "It got"} ${Math.min(...game.got)} drops. Three stars take ${game.need[2]}.`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
+    const drops = { n: Math.min(...game.got), all: game.need[2] },
+      how =
+        o.stars === 3
+          ? t("Full to the top star.")
+          : three
+            ? t("The driest one got {n} drops. Three stars take {all}.", drops)
+            : many
+              ? t("The drier one got {n} drops. Three stars take {all}.", drops)
+              : t("It got {n} drops. Three stars take {all}.", drops);
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(last ? "You finished the ad" : three ? "Three happy fish" : many ? "Two happy fish" : "One happy fish")}</h2><p>${how}${hinted ? ` ${t("The hint cost a star.")}` : ""}</p>${next ? `<button class="go" id="nx">${t("Next level")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Levels")}</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);
   } else {
     between.lost();
-    const [t, why] = LOST[o.cause!],
+    const [title, why] = LOST[o.cause!],
       out = o.cause === "lava" ? game.freed() : -1,
       kept = o.cause === "dry" ? game.held.reduce((a, b) => a + b, 0) : 0,
       because =
         out >= 0
-          ? `The ${game.held.length > 1 ? `${COLOURS[out]} ` : ""}duck let the lava out.`
+          ? game.held.length < 2
+            ? t("The duck let the lava out.")
+            : COLOURS[out] === "yellow"
+              ? t("The yellow duck let the lava out.")
+              : t("The violet duck let the lava out.")
           : kept > 9
-            ? `${why} ${game.held.length > 1 ? "The ducks have" : "The duck has"} ${kept} drops.`
-            : why;
-    c.innerHTML = `<h2>${t}</h2><p>${because}${o.cause === "dry" ? ` ${many ? "Each fish needs" : "The fish needs"} ${game.need[0]} drops.` : ""}</p><button class="go" id="ag">Try again</button><div class="two"><button id="lv">Levels</button></div>`;
+            ? `${why} ${t(game.held.length > 1 ? "The ducks have {n} drops." : "The duck has {n} drops.", { n: kept })}`
+            : why,
+      need =
+        o.cause === "dry"
+          ? ` ${t(many ? "Each fish needs {n} drops." : "The fish needs {n} drops.", { n: game.need[0] })}`
+          : "";
+    c.innerHTML = `<h2>${title}</h2><p>${because}${need}</p><button class="go" id="ag">${t("Try again")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`;
   }
   $("ag").onclick = again;
   $("lv").onclick = menu;
@@ -891,7 +911,7 @@ const pause = () => {
   mode = "pause";
   tunnel.cancel();
   const c = $("card");
-  c.innerHTML = `<h2>Paused</h2><p>Nothing flows and nothing melts until you are back.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Levels</button></div><div class="two"><button data-all>All games</button></div>`;
+  c.innerHTML = `<h2>${t("Paused")}</h2><p>${t("Nothing flows and nothing melts until you are back.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Levels")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`;
   $("on").onclick = () => {
     wake();
     show("card", false);
@@ -928,7 +948,7 @@ const startAd = () => {
   adT = 0;
   for (const el of ["menu", "hud", "card"]) show(el, false);
   show("ad", true);
-  $("cap").textContent = "Only 1% can save the fish";
+  $("cap").textContent = t("Only 1% can save the fish");
 };
 const adStep = (dt: number) => {
   adT += dt;
@@ -961,14 +981,14 @@ const adStep = (dt: number) => {
     digOn(dt);
   } else tunnel.stop();
   $("cap").textContent = game.outcome
-    ? "The water was right there"
+    ? t("The water was right there")
     : adT < 1.4
-      ? "Only 1% can save the fish"
+      ? t("Only 1% can save the fish")
       : adT < 2.6
-        ? "Yes! The water!"
+        ? t("Yes! The water!")
         : adT < 3.6
-          ? "Wait. Where are you going?"
-          : "NO! That is lava!";
+          ? t("Wait. Where are you going?")
+          : t("NO! That is lava!");
   if ((game.outcome && (overAt += dt) > 2) || adT > 14) yourTurn();
 };
 const yourTurn = () => {
@@ -979,7 +999,7 @@ const yourTurn = () => {
   handAt = null;
   mode = "over";
   const c = $("card");
-  c.innerHTML = `<h2>Your turn</h2><p>This is the real game, not a video of one. Dig with your finger. The water really flows, and so does the lava.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Levels</button></div>`;
+  c.innerHTML = `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Dig with your finger. The water really flows, and so does the lava.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`;
   $("st").onclick = () => go(levels[0].id);
   $("lv").onclick = menu;
   show("card", true);

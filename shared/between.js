@@ -144,6 +144,152 @@
     if (e.persisted && window.goBack && saved() !== left) between.afresh();
   });
 }
+/* Other languages. The English sentences stand in the pages and in the code, and lib/languages/<language>/<page>.js says what they are in that
+   language: tools/texts.mjs makes it from the texts/ folders, see shared/texts/README.md. In English nothing of it is even loaded, and what has no
+   translation stays in English */
+{
+  const mine = document.currentScript?.src,
+    root = mine && new URL("../", mine),
+    here = root ? location.pathname.slice(root.pathname.length) : "",
+    /* the start page and the settings have one file */
+    name = here.includes("/") ? here.split("/")[0] : "site",
+    NAMES = { en: "English", tr: "Türkçe", fa: "فارسی" },
+    /** Shown to whoever has a phone in this language. The others are only for those who have chosen one: with ?language=tr behind the address
+        of any page, and from then on in Settings. A language comes in here when somebody who speaks it has read everything. */
+    LIVE = ["en"],
+    /* the pages in each language, from the build */
+    HAVE = {/*LANGUAGES*/};
+  /** What somebody has chosen. It goes along with the progress, to linked devices too. */
+  const chosen = () => {
+      try {
+        const l = JSON.parse(localStorage.language ?? "null");
+        return Object.hasOwn(NAMES, l) ? l : null;
+      } catch {
+        return null;
+      }
+    },
+    choose = (l) => {
+      try {
+        localStorage.language = JSON.stringify(l);
+      } catch {
+        /* private mode */
+      }
+      dispatchEvent(new CustomEvent("language", { detail: l }));
+    },
+    /* Telegram has a language of its own, and says it with who opened the window */
+    telegrams = () => {
+      try {
+        const data =
+          new URLSearchParams(location.hash.slice(1)).get("tgWebAppData") ?? sessionStorage.telegramData ?? "";
+        return JSON.parse(new URLSearchParams(data).get("user"))?.language_code;
+      } catch {
+        return null;
+      }
+    },
+    spoken = () => {
+      const theirs = telegrams();
+      return (
+        (theirs ? [theirs] : (globalThis.navigator?.languages ?? []))
+          .map((l) => l.slice(0, 2))
+          .find((l) => LIVE.includes(l)) ?? "en"
+      );
+    },
+    asked = /[?&]language=(\w+)/.exec(location.search)?.[1];
+  if (Object.keys(NAMES).includes(asked)) {
+    choose(asked);
+    /* or the switch in Settings would do nothing here */
+    const rest = location.search.replace(/([?&])language=[^&]*(&|$)/, (_, before, after) => (after ? before : ""));
+    history.replaceState(history.state, "", `${location.pathname}${rest}${location.hash}`);
+  }
+  const wanted = chosen() ?? spoken();
+  let texts = null;
+  /** Sentences that this page has shown without a translation. For the tests. */
+  const missed = new Set(),
+    /* +5 is +5 in Persian too. The invisible mark keeps the sign on that side */
+    figures = (v) =>
+      between.language === "fa"
+        ? `${v}`.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]).replace(/^(?=[-+\u2212\u00d7\u00f7])/, "\u200e")
+        : `${v}`;
+  Object.assign(between, {
+    /** The language of this page. */
+    language: "en",
+    languages: {
+      all: NAMES,
+      /** Whether Settings lets people choose. */
+      open: LIVE.length > 1 || chosen() !== null,
+      now: wanted,
+      choose,
+      /** Whether this game is there in the language that is wanted. */
+      speaks: (game) => wanted === "en" || !!HAVE[wanted]?.includes(game),
+    },
+    missed,
+    /** Numbers that stand by themselves. */
+    figures,
+    /** A sentence in the language of this page, with the values in their places. The games use t() in texts.ts. */
+    text: (english, values = {}) => {
+      if (texts && !texts[english]) missed.add(english);
+      return (texts?.[english] || english).replace(/\{(\w+)\}/g, (all, k) => (k in values ? figures(values[k]) : all));
+    },
+    /** The file with the sentences calls this, before the page's own script begins. */
+    texts: (language, all) => {
+      texts = all;
+      between.language = language;
+      document.documentElement.lang = language;
+      if (language === "fa") document.documentElement.dir = "rtl";
+      turn();
+    },
+  });
+  /* Everything that stands in the page itself. tools/texts.mjs has to find the same sentences */
+  const words = (s) => /\p{L}/u.test(s),
+    tidy = (s) => s.replace(/\s+/g, " ").trim(),
+    INLINE = /^(a|b|strong|em|i)$/i;
+  const turn = () => {
+    const whole = new Set();
+    for (const e of document.querySelectorAll("*")) {
+      if (/^(script|style|pre)$/i.test(e.tagName) || whole.has(e)) continue;
+      for (const a of ["aria-label", "alt", "placeholder", "title"]) {
+        const v = e.getAttribute(a);
+        if (v && words(v)) e.setAttribute(a, between.text(tidy(v)));
+      }
+      const own = [...e.childNodes].filter((n) => n.nodeType === 3 && words(n.data)),
+        kids = [...e.children];
+      if (!own.length) continue;
+      if (!kids.length || !kids.every((k) => INLINE.test(k.tagName))) {
+        for (const n of own)
+          n.data = n.data.replace(/^(\s*)[\s\S]*?(\s*)$/, (_, a, b) => a + between.text(tidy(n.data)) + b);
+        continue;
+      }
+      /* A sentence with a link or something bold in it stays one sentence: "No Telegram? <1>Write it here</1>." */
+      let i = 0;
+      const said = between.text(
+        tidy([...e.childNodes].map((n) => (n.nodeType === 1 ? `<${++i}>${n.textContent}</${i}>` : n.data)).join("")),
+      );
+      for (const k of kids) whole.add(k);
+      e.replaceChildren(
+        ...said.split(/(<\d>.*?<\/\d>)/).map((part) => {
+          const [, n, inside] = /^<(\d)>(.*)<\/\d>$/.exec(part) ?? [];
+          if (!kids[n - 1]) return part;
+          kids[n - 1].textContent = inside;
+          return kids[n - 1];
+        }),
+      );
+    }
+  };
+  if (mine && HAVE[wanted]?.includes(name)) {
+    /* written into the page, so that it is there before the page's own script begins */
+    const at = new URL(`languages/${wanted}/`, mine).href;
+    document.write(`<link rel="stylesheet" href="${at}look.css"><script src="${at}${name}.js"></script>`);
+    /* the copy for offline has a language only when somebody uses it, see site/sw.js */
+    if (location.host !== "appassets.androidplatform.net")
+      addEventListener("load", () =>
+        globalThis.navigator?.serviceWorker?.ready.then((r) => r.active?.postMessage({ language: wanted })),
+      );
+  }
+  /* the browser's Back brings a page back as it was left, also after a visit to the settings */
+  addEventListener("pageshow", (e) => {
+    if (e.persisted && (chosen() ?? spoken()) !== wanted) location.reload();
+  });
+}
 /* any button with data-all, also on cards that are written later */
 addEventListener("click", (e) => {
   if (e.target.closest?.("[data-all]")) between.home();
@@ -294,6 +440,15 @@ addEventListener("click", (e) => {
         return "down";
       }
     };
+    /* the bot speaks the language that somebody chooses in Settings. The page loads again right after that. No answer: the next choice tells it */
+    addEventListener("language", (e) =>
+      fetch("https://the-ad-was-true-bot.sasuke.workers.dev/lang", {
+        method: "POST",
+        body: JSON.stringify({ data: sessionStorage.telegramData, lang: e.detail }),
+        keepalive: true,
+        signal: AbortSignal.timeout(8000),
+      }).catch(() => {}),
+    );
     /* the bot writes when there is something new, for whoever switches it on in Settings, see letters.js. Settings asks for this, and a page of
        somebody who has it on, once in a window: so the bot hears of a game they have begun since */
     let mayWrite = null;
@@ -541,11 +696,12 @@ addEventListener("click", (e) => {
         { error, status = 0 } = await r.json();
       return { ok: r.ok && !error, status };
     },
-    /** Which games these are. The app has a number for them, and it can have newer ones than its own. */
+    /** Which games these are, and in which language. The app has a number for them, and it can have newer ones than its own. */
     version = async () => {
-      if (!app) return [between.telegram ? "telegram" : "web", BUILT, ""];
+      const { now } = between.languages;
+      if (!app) return [between.telegram ? "telegram" : "web", BUILT, "", now];
       const { playing } = await (await fetch("/app/state")).json();
-      return ["app", playing, app];
+      return ["app", playing, app, now];
     };
   let all = null,
     loading = null,
