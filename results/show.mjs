@@ -107,6 +107,13 @@ export const show = (rows, levels, { only = [], now = Date.now() / 1000, size = 
     ))
       out.push(`    ${n} ${v}`);
   }
+  const tongues = count(week.map((r) => r.lang).filter(Boolean));
+  if (tongues.size)
+    out.push(
+      `  languages: ${most(tongues, Infinity)
+        .map(([l, n]) => `${l} ${n}`)
+        .join(", ")}`,
+    );
   /* what was there before was all sent at once, on the first day */
   const days = [...people.values()].map((l) => new Set(l.map((r) => Math.floor(r.at / DAY)))),
     old = [...people.values()].map((l) => Math.min(...l.map((r) => r.at)) < now - 7 * DAY),

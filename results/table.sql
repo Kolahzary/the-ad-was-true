@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS results (
   games TEXT NOT NULL,
   -- version of the app, which may have newer games. Empty anywhere else
   app TEXT NOT NULL,
+  -- the language of the games: en, tr or fa. Empty: from a version that did not say it yet
+  lang TEXT NOT NULL DEFAULT '',
   -- the same result sent twice is one row. It also finds all rows of one number quickly
   PRIMARY KEY (who, game, level, version, what, try)
 ) WITHOUT ROWID;
