@@ -16,10 +16,10 @@ export interface Level {
   few: number;
   /** One machine that wins, for the bulb: kind, column, row, counted as in the map with its half steps. */
   key: string;
-  /** For a machine that has to be changed: the one after it, and from which second on. */
-  then?: [number, string];
+  /** For a machine that has to be changed: the one after it, from which second on, and how many of the foes, counted from the first, need the old one. */
+  then?: [number, string, number];
   /** And the one after that, where it has to be changed twice. */
-  later?: [number, string];
+  later?: [number, string, number];
 }
 const map = (s: string) =>
     s
@@ -316,7 +316,7 @@ const third: Level[] = [
     foes: [...row("runner", 14, 9, 1.5), ["shield", 21], ["shield", 23], ["shield", 25]],
     few: 6,
     key: "s11,5 s9,5 b5,5 s3,3",
-    then: [16, "s11,5 s9,5 s8,4 s7,3 b3,3"],
+    then: [16, "s11,5 s9,5 s8,4 s7,3 b3,3", 9],
   },
   {
     id: "men",
@@ -371,7 +371,7 @@ const third: Level[] = [
     ],
     few: 7,
     key: "s6,6 s5,5 s4,4 b2,2 b8,2 b14,2",
-    then: [8, "s6,6 s5,5 s6,4 b2,2 b8,2 b14,2"],
+    then: [8, "s6,6 s5,5 s6,4 b2,2 b8,2 b14,2", 3],
   },
   {
     id: "last",
@@ -400,7 +400,7 @@ const third: Level[] = [
     ],
     few: 9,
     key: "s7,5 s6,4 s4,4 b2,2 s6,2 s8,2 s10,2 b14,2 s4,6 s3,5",
-    then: [9, "s6,6 s4,6 s3,5 s6,4 s4,4 b2,2 s6,2 s8,2 s10,2 b14,2"],
+    then: [9, "s6,6 s4,6 s3,5 s6,4 s4,4 b2,2 s6,2 s8,2 s10,2 b14,2", 2],
   },
 ];
 const fourth: Level[] = [
@@ -669,8 +669,8 @@ const sixth: Level[] = [
     foes: [...row("raider", 9, 5, 1), ["shield", 16], ["shield", 18], ["shield", 20], ...row("raider", 42, 6, 1)],
     few: 2,
     key: "s4,6 s6,6",
-    then: [14, "s9,5 s11,5"],
-    later: [34, "s4,6 s6,6"],
+    then: [14, "s9,5 s11,5", 5],
+    later: [34, "s4,6 s6,6", 8],
   },
   {
     id: "pair",
@@ -690,7 +690,7 @@ const sixth: Level[] = [
     foes: [["shield", 5], ["giant", 7.5], ...row("raider", 36, 11, 1)],
     few: 4,
     key: "s6,6 b2,2 d4,4",
-    then: [22, "s12,2 b6,4 d8,2"],
+    then: [22, "s12,2 b6,4 d8,2", 2],
   },
   {
     id: "again",
@@ -719,8 +719,8 @@ const sixth: Level[] = [
     ],
     few: 6,
     key: "s4,4 s5,5 s6,6 b2,2 b8,2 b14,2",
-    then: [7, "s6,4 s5,5 s6,6 b2,2 b8,2 b14,2"],
-    later: [30, "s4,4 s5,5 s6,6 b2,2 b8,2 b14,2"],
+    then: [7, "s6,4 s5,5 s6,6 b2,2 b8,2 b14,2", 2],
+    later: [30, "s4,4 s5,5 s6,6 b2,2 b8,2 b14,2", 6],
   },
   {
     id: "between",
@@ -752,8 +752,8 @@ const sixth: Level[] = [
     ],
     few: 5,
     key: "s4,4 s5,5 s7,5 b6,2 d10,2",
-    then: [12, "s4,4 s5,5 s7,5 b2,2"],
-    later: [32, "s4,4 s5,5 s7,5 b6,2 d10,2"],
+    then: [12, "s4,4 s5,5 s7,5 b2,2", 3],
+    later: [32, "s4,4 s5,5 s7,5 b6,2 d10,2", 5],
   },
   {
     id: "long",
@@ -782,8 +782,8 @@ const sixth: Level[] = [
     ],
     few: 8,
     key: "s10,2 s12,4 s9,5 s11,5 b2,2 b14,2 d6,2",
-    then: [9, "s10,2 s8,4 s9,5 s11,5 b2,2 b14,2 d6,2"],
-    later: [48, "s10,2 s12,4 s9,5 s11,5 b2,2 b14,2 d6,2"],
+    then: [9, "s10,2 s8,4 s9,5 s11,5 b2,2 b14,2 d6,2", 2],
+    later: [48, "s10,2 s12,4 s9,5 s11,5 b2,2 b14,2 d6,2", 6],
   },
 ];
 export const chapters: { title: string; blurb: string; levels: Level[] }[] = [

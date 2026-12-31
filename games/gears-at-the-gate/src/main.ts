@@ -1,6 +1,7 @@
 // The gears at the gate: the board, the hand of the player, the lever, the cards and the list of levels.
 import { $, fonts, frames, keep, levelList, makeBits, saved, show, starRow, type Chapter } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
+import { advice, notYet } from "./bulb";
 import { begin, FOES, HEARTS, STEP, step, type Device, type Fight } from "./fight";
 import { boardOf, chapters, gearsOf, keyOf, levels, sitting, type Level } from "./levels";
 import { allOf, fits, RADIUS, run, type Board, type Gear, type Kind, type Run } from "./rules";
@@ -482,43 +483,23 @@ const letGo = (e: PointerEvent) => {
 addEventListener("pointerup", letGo);
 addEventListener("pointercancel", letGo);
 
-const same = (p: Gear, q: Gear) => p.at === q.at && p.kind === q.kind;
 /** The bulb: the next gear of a machine that wins, or the one that is in its way. */
 const hint = () => {
   if (!canMove()) return;
   drop();
   play("hint");
-  const now = [level.later, level.then].find((q) => q && mode === "fight" && f.t > q[0] - 4),
-    key = gearsOf(b, now ? now[1] : level.key),
-    more = mine.filter((q) => !key.some((k) => same(k, q))),
-    next = key.find((k) => !mine.some((q) => same(k, q)));
-  tip = null;
-  away = [];
-  if (next && more.length) {
-    /* what is not in this machine goes first, if it is in the way or the box is empty */
-    const block = more.filter((q) => !fits(b, [q], next) || left(next.kind) < 1);
-    if (block.length || left(next.kind) < 1) {
-      away = (block.length ? block : more).map((q) => q.at);
-      say("Take the marked one away first.");
-      return;
-    }
-  }
-  if (next) {
-    tip = next;
-    say(`A ${WORD[next.kind]} would do well here.`);
-  } else if (more.length) {
-    away = more.map((q) => q.at);
-    say("Take the marked one away, then it runs.");
-  } else if (mode === "build")
+  const q = advice(level, b, mine, mode === "fight" ? f : null);
+  tip = q.next;
+  away = q.away.map((g) => g.at);
+  if (q.next) say(`A ${WORD[q.next.kind]} would do well here.`);
+  else if (away.length) say(q.first ? "Take the marked one away first." : "Take the marked one away, then it runs.");
+  else if (mode === "build")
     say(
       level.then
         ? "Good to begin with. Pull, and ask me again in the middle of the fight."
         : "This one is ready. Pull the lever!",
     );
-  else
-    say(
-      level.later && now !== level.later ? "Leave it for a while, and ask me again later." : "Leave it as it is now.",
-    );
+  else say(notYet(level, q.nth, f) || "Leave it as it is now.");
 };
 
 /* ---------- the list ---------- */

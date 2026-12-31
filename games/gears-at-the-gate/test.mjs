@@ -1,5 +1,6 @@
 // Checks how gears turn, wins every level the way the bulb says, and counts what somebody gets who doesn't think.
 // `node test.mjs table` prints every level.
+import { advice, notYet } from "./src/bulb.ts";
 import { begin, FOES, HEARTS, STEP, step } from "./src/fight.ts";
 import { boardOf, chapters, gearsOf, keyOf, levels, sitting } from "./src/levels.ts";
 import { allOf, board, fits, ROW, run } from "./src/rules.ts";
@@ -217,6 +218,90 @@ for (const l of levels) {
       `chain ${(chain.won * 100).toFixed(1)}%, stuck ${(chain.stuck * 100).toFixed(0)}%`.padEnd(25),
       `until it wins ${(lucky.won * 100).toFixed(1)}%`,
     );
+}
+/* whoever does what the bulb says, one gear after the other, wins, whenever they ask, from the first moment at which it speaks of the next
+   machine to three seconds after the one that the level names. Before that it says whom it waits for, and that is true */
+{
+  /** late: how long somebody waits with every change, each: seconds for a gear, all: takes all the marked ones away at once */
+  const follow = (l, late, each, all) => {
+    const b = boardOf(l),
+      dev = l.ends.map((e) => e.name),
+      f = begin(l.foes, dev),
+      since = [];
+    let mine = gearsOf(b, l.key),
+      drive = run(b, mine).drive,
+      ready = 0;
+    /* ten times a second somebody looks at the bulb */
+    while (!f.over && f.t < 90) {
+      for (let n = 0; n < 6; n++) step(f, dev, drive);
+      const a = advice(l, b, mine, f),
+        idle = !a.next && !a.away.length;
+      if (a.nth) since[a.nth] ??= f.t;
+      if (idle || f.t < since[a.nth] + late[a.nth - 1] - 1e-6) {
+        ready = 0;
+        continue;
+      }
+      ready += STEP * 6;
+      if (ready < each - 1e-6) continue;
+      ready = 0;
+      mine = a.next ? [...mine, a.next] : mine.filter((g) => !(all ? a.away : a.away.slice(0, 1)).includes(g));
+      drive = run(b, mine).drive;
+    }
+    return { f, since };
+  };
+  for (const l of levels.filter((q) => q.then)) {
+    const { since } = follow(l, [0, 0], 1, false),
+      moments = [l.then, l.later].filter(Boolean).map((q) => q[0]);
+    ok(since.length === moments.length + 1, l.id, "the bulb never speaks of a machine", since.length - 1);
+    moments.forEach((at, i) => {
+      ok(since[i + 1] <= at + 0.2, l.id, "the bulb speaks too late of change", i + 1, since[i + 1]);
+      for (let late = 0; since[i + 1] + late <= at + 3; late++)
+        for (const each of [0.3, 0.6, 1, 1.5, 2])
+          for (const all of [false, true]) {
+            const wait = [0, 0].with(i, late),
+              { f } = follow(l, wait, each, all);
+            ok(
+              f.over === "won",
+              l.id,
+              "does what the bulb says and loses",
+              f.why,
+              `change ${i + 1}, ${late} s late, ${each} s a gear`,
+            );
+          }
+    });
+    const b = boardOf(l),
+      f = begin(
+        l.foes,
+        l.ends.map((e) => e.name),
+      ),
+      mine = gearsOf(b, l.key),
+      { drive } = run(b, mine),
+      said = new Set();
+    for (let a; !(a = advice(l, b, mine, f)).nth && !f.over;) {
+      ok(!a.next && !a.away.length, l.id, "wants something else before the first change", f.t);
+      said.add(notYet(l, 0, f));
+      step(
+        f,
+        l.ends.map((e) => e.name),
+        drive,
+      );
+    }
+    ok(said.size && [...said].every((q) => /^Not yet\. First .+ (come in|go down)\. /.test(q)), l.id, "says", ...said);
+    if (table)
+      console.log(l.id.padEnd(8), `the bulb speaks at ${since.slice(1).map((t) => t.toFixed(1))}`, [...said].join(" "));
+  }
+  /* before the lever it is always about the first machine */
+  for (const l of levels) {
+    const b = boardOf(l),
+      mine = [];
+    for (let n = 0; n < 20; n++) {
+      const a = advice(l, b, mine, null);
+      ok(!a.nth && !a.away.length, l.id, "an empty board", a);
+      if (!a.next) break;
+      mine.push(a.next);
+    }
+    ok(keyOf(b, mine) === l.key, l.id, "the bulb builds", keyOf(b, mine));
+  }
 }
 /* the last one of the third chapter with nine gears: two of them move */
 {

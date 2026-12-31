@@ -1439,6 +1439,28 @@ const twoBelts = async (page, check, look) => {
   check((await ends()) === "good,still", "the left belt drives", await ends());
   await look("belts");
 };
+/** The bulb in the fight: while the runners come it doesn't take the quick hammer away, and says why. */
+const notYet = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
+  await page.click("#skip");
+  await page.evaluate(() => gears.start("swap"));
+  await lay(page, await page.evaluate(() => gears.level.key));
+  await page.click("#lever");
+  const until = (t) =>
+      page.evaluate((t) => {
+        while (gears.mode === "fight" && gears.fight.t < t) gears.tick(1 / 30);
+        return gears.mode;
+      }, t),
+    says = () => page.locator("#say").textContent();
+  check((await until(13)) === "fight", "the quick hammer loses");
+  await page.click("#hint");
+  check((await says()) === "Not yet. First the runners have to go down. Then ask me again.", "it says", await says());
+  await look("asked early");
+  await until(16.2);
+  await page.click("#hint");
+  check((await says()) === "Take the marked one away first.", "after the last runner it says", await says());
+  await look("and now");
+};
 /** Half a machine: there again after the list of levels, after a reload, and after a fight in which it was changed. */
 const halfMachine = async (page, check) => {
   await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
@@ -4863,6 +4885,7 @@ for (const size of SIZES) {
     jobs.push(
       { run: (b) => visit(b, "in the fight", size, false, inTheFight) },
       { run: (b) => visit(b, "half a machine", size, false, halfMachine) },
+      { run: (b) => visit(b, "not yet", size, false, notYet) },
       { run: (b) => visit(b, "two belts", size, false, twoBelts) },
     );
   if (games.includes("freezing-town")) jobs.push({ run: (b) => visit(b, "small fires", size, false, smallFires) });
