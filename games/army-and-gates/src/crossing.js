@@ -1,5 +1,5 @@
 // The bridges with a railing on screen: the list, the map of a bridge, the sign before a railing and the card at the end.
-import { $, keep, saved } from "../../../shared/kit";
+import { $, figures, keep, saved, t } from "../../../shared/kit";
 import { cost, parts } from "./bridges.js";
 import { BRIDGES, CHAPTERS } from "./levels.js";
 import { close, gunIcon, modal, play, star } from "./main.js";
@@ -29,22 +29,28 @@ const imp =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0-.1 0M3 22q0-8 9-8t9 8z" fill="currentColor"/></svg>',
   blade =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 1 2 4 4-2v4l5 1-3 4 3 4-5 1v4l-4-2-2 4-2-4-4 2v-4l-5-1 3-4-3-4 5-1V3l4 2z" fill="currentColor"/><circle cx="12" cy="12" r="3" fill="#fff"/></svg>';
-const chip = (t) => {
-  const c = (k, h, say) => `<i class="${k}" role="img" aria-label="${say}">${h}</i>`;
-  if (t.k === "+") return c("good", `+${t.v}`, `plus ${t.v}`);
-  if (t.k === "x") return c("good", `\u00d7${t.v}`, `times ${t.v}`);
-  if (t.k === "-") return c("bad", `\u2212${t.v}`, `minus ${t.v}`);
-  if (t.k === "/") return c("bad", `\u00f7${t.v}`, `divided by ${t.v}`);
-  if (t.k === "s") return c("bad", `${aim}\u2212${t.v}`, `a gate at minus ${t.v} to shoot at`);
-  if (t.k === "c") return c("foe", `${imp}${t.v}`, `a crowd of ${t.v}`);
-  if (t.k === "g") return c("gun", `${t.v}${gunIcon(1)}`, `a crate for ${t.v} with a better gun`);
-  if (t.k === "k") return c("box", `${t.v}<b>${men}+${t.men}</b>`, `a crate for ${t.v} with ${t.men} people`);
-  return c("saw", `${blade}${blade}`, "two saws");
+const chip = (it) => {
+  const c = (k, h, say) => `<i class="${k}" role="img" aria-label="${say}">${h}</i>`,
+    n = it.v;
+  if (it.k === "+") return c("good", figures(`+${n}`), t("plus {n}", { n }));
+  if (it.k === "x") return c("good", figures(`\u00d7${n}`), t("times {n}", { n }));
+  if (it.k === "-") return c("bad", figures(`\u2212${n}`), t("minus {n}", { n }));
+  if (it.k === "/") return c("bad", figures(`\u00f7${n}`), t("divided by {n}", { n }));
+  if (it.k === "s") return c("bad", aim + figures(`\u2212${n}`), t("a gate at minus {n} to shoot at", { n }));
+  if (it.k === "c") return c("foe", imp + figures(n), t("a crowd of {n}", { n }));
+  if (it.k === "g") return c("gun", figures(n) + gunIcon(1), t("a crate for {n} with a better gun", { n }));
+  if (it.k === "k")
+    return c(
+      "box",
+      `${figures(n)}<b>${men}${figures(`+${it.men}`)}</b>`,
+      t("a crate for {n} with {men} people", { n, men: it.men }),
+    );
+  return c("saw", `${blade}${blade}`, t("two saws"));
 };
 const row = (things) => things.map(chip).join("<s>\u203a</s>");
 /** The whole bridge from above, the start at the bottom. trail: what was walked, with the number of people after every part. */
 const map = (b, trail = [], bad = null) =>
-  `<ol class="map"${trail.length ? "" : ' aria-label="The bridge, from the start to the door"'}>${parts(b)
+  `<ol class="map"${trail.length ? "" : ` aria-label="${t("The bridge, from the start to the door")}"`}>${parts(b)
     .map((p, i) => {
       const at = trail[i],
         lane = (k) => (p.pair ? chip(p.pair[k]) : row(p.sides[k])),
@@ -54,7 +60,7 @@ const map = (b, trail = [], bad = null) =>
           p.sides.length > 1
             ? `<span class="a${on(0)}">${lane(0)}</span><span class="b${on(1)}">${lane(1)}</span>`
             : `<span class="all">${row(p.sides[0])}</span>`;
-      return `<li class="${p.rail ? "rail" : ""}${bad === i ? " cost" : ""}">${body}${at ? `<em>${at.n}</em>` : ""}</li>`;
+      return `<li class="${p.rail ? "rail" : ""}${bad === i ? " cost" : ""}">${body}${at ? `<em>${figures(at.n)}</em>` : ""}</li>`;
     })
     .reverse()
     .join("")}</ol>`;
@@ -62,18 +68,18 @@ const map = (b, trail = [], bad = null) =>
 const list = () => {
   let i = 0;
   modal(
-    `<h2>Bridges with a railing</h2><p id="bridgeSum">${sum()} of ${ALL} stars</p>${CHAPTERS.map(
+    `<h2>${t("Bridges with a railing")}</h2><p id="bridgeSum">${t("{n} of {all} stars", { n: sum(), all: ALL })}</p>${CHAPTERS.map(
       ([name, many]) =>
-        `<h3>${name}</h3><div class="grid">${BRIDGES.slice(i, i + many)
+        `<h3>${t(name)}</h3><div class="grid">${BRIDGES.slice(i, i + many)
           .map((b) => {
             const k = i++,
               s = won.done[b.id] ?? 0;
-            return `<button data-b="${k}"${may(k) ? "" : " disabled"} aria-label="Bridge ${k + 1}, ${b.name}, ${may(k) ? `${s} of 3 stars` : "not open yet"}"><b>${k + 1}</b><span>${[0, 1, 2].map((j) => star(j < s)).join("")}</span></button>`;
+            return `<button data-b="${k}"${may(k) ? "" : " disabled"} aria-label="${t(may(k) ? "Bridge {n}, {name}, {stars} of 3 stars" : "Bridge {n}, {name}, not open yet", { n: k + 1, name: t(b.name), stars: s })}"><b>${figures(k + 1)}</b><span>${[0, 1, 2].map((j) => star(j < s)).join("")}</span></button>`;
           })
           .join("")}</div>`,
     ).join(
       "",
-    )}<button class="go alt" id="road">The endless road, level ${save.lv}</button><button class="go alt" data-all>All games</button>`,
+    )}<button class="go alt" id="road">${t("The endless road, level {n}", { n: save.lv })}</button><button class="go alt" data-all>${t("All games")}</button>`,
   );
   $("road").onclick = play;
   for (const e of document.querySelectorAll("[data-b]")) e.onclick = () => brief(+e.dataset.b);
@@ -82,7 +88,7 @@ const list = () => {
 const brief = (i) => {
   const b = BRIDGES[i];
   modal(
-    `<h2 class="low">${b.name}</h2><p>${b.say}</p><div class="need">The door opens for ${b.need[0]} people</div>${map(b)}<div class="from">${men}<b>${b.n}</b> of you start here</div><button class="go" id="walk">Go</button><button class="go alt" id="more">All bridges</button>`,
+    `<h2 class="low">${t(b.name)}</h2><p>${t(b.say)}</p><div class="need">${t("The door opens for {n} people", { n: b.need[0] })}</div>${map(b)}<div class="from">${men}<span>${t("<b>{n}</b> of you start here", { n: b.n })}</span></div><button class="go" id="walk">${t("Go")}</button><button class="go alt" id="more">${t("All bridges")}</button>`,
   );
   $("walk").onclick = () => cross(i);
   $("more").onclick = list;
@@ -95,7 +101,7 @@ const cross = (i) => {
   newRun(b.lv, {}, null, 0, b);
   V.count = G.n;
   V.mode = "play";
-  V.tip = { s: `The door opens for ${b.need[0]}`, t: 3 };
+  V.tip = { s: t("The door opens for {n}", { n: b.need[0] }), t: 3 };
 };
 /** At the door, or when nobody is left. */
 const crossed = () => {
@@ -118,23 +124,31 @@ const crossed = () => {
   const why =
       bad !== null
         ? most.red
-          ? `The gate was still at \u2212${most.red}, and you walked into it. Walk past it: then it takes nobody.`
-          : pair
-            ? trail[bad].side
-              ? "At the marked place it was worth doing both, the gate last."
-              : "At the marked place the gate alone would have brought you more."
-            : `The marked side cost you the most${fell ? ", though you only felt it later" : ""}.`
-        : stars === 3
-          ? "Nobody could have chosen better."
-          : "You chose every side well. The rest is shooting: stand right in front of it, and early.",
+          ? t("The gate was still at \u2212{n}, and you walked into it. Walk past it: then it takes nobody.", {
+              n: most.red,
+            })
+          : t(
+              pair
+                ? trail[bad].side
+                  ? "At the marked place it was worth doing both, the gate last."
+                  : "At the marked place the gate alone would have brought you more."
+                : fell
+                  ? "The marked side cost you the most, though you only felt it later."
+                  : "The marked side cost you the most.",
+            )
+        : t(
+            stars === 3
+              ? "Nobody could have chosen better."
+              : "You chose every side well. The rest is shooting: stand right in front of it, and early.",
+          ),
     last = i === BRIDGES.length - 1,
     all = sum() === ALL,
-    on = `<button class="go" id="on">${last ? "All bridges" : "Next bridge"}</button>`,
-    again = `<button class="go${stars ? " alt" : ""}" id="again">${stars ? "Again" : "Try again"}</button>`;
+    on = `<button class="go" id="on">${t(last ? "All bridges" : "Next bridge")}</button>`,
+    again = `<button class="go${stars ? " alt" : ""}" id="again">${t(stars ? "Again" : "Try again")}</button>`;
   modal(
     stars
-      ? `<h2 class="low">${last && all ? "Every door is open" : "The door is open"}</h2><div class="stars">${[0, 1, 2].map((k) => star(k < stars)).join("")}</div><p>${n} of you made it.${stars < 3 ? ` For ${stars + 1} stars it takes ${b.need[stars]}.` : ""} ${why}</p>${map(b, trail, bad)}${on}${again}`
-      : `<h2 class="low">${n ? "Not enough to push" : "Nobody left"}</h2><p>${n ? `You are ${n}, and the door opens for ${b.need[0]}.` : `The door would have opened for ${b.need[0]}.`} ${why}</p>${map(b, trail, bad)}${again}<button class="go alt" id="more">All bridges</button>`,
+      ? `<h2 class="low">${t(last && all ? "Every door is open" : "The door is open")}</h2><div class="stars">${[0, 1, 2].map((k) => star(k < stars)).join("")}</div><p>${t("{n} of you made it.", { n })}${stars < 3 ? ` ${t("For {stars} stars it takes {n}.", { stars: stars + 1, n: b.need[stars] })}` : ""} ${why}</p>${map(b, trail, bad)}${on}${again}`
+      : `<h2 class="low">${t(n ? "Not enough to push" : "Nobody left")}</h2><p>${n ? t("You are {n}, and the door opens for {need}.", { n, need: b.need[0] }) : t("The door would have opened for {n}.", { n: b.need[0] })} ${why}</p>${map(b, trail, bad)}${again}<button class="go alt" id="more">${t("All bridges")}</button>`,
     stars,
   );
   $("again").onclick = () => cross(i);
@@ -145,7 +159,7 @@ const crossed = () => {
 const rest = () => {
   const i = BRIDGES.indexOf(G.br);
   modal(
-    `<h2 class="low">Paused</h2>${map(G.br, G.walked)}<button class="go" id="go">Keep going</button><button class="go alt" id="re">Start this bridge again</button><button class="go alt" id="more">All bridges</button><button class="go alt" data-all>All games</button>`,
+    `<h2 class="low">${t("Paused")}</h2>${map(G.br, G.walked)}<button class="go" id="go">${t("Keep going")}</button><button class="go alt" id="re">${t("Start this bridge again")}</button><button class="go alt" id="more">${t("All bridges")}</button><button class="go alt" data-all>${t("All games")}</button>`,
   );
   $("re").onclick = () => cross(i);
   $("more").onclick = list;
@@ -153,7 +167,7 @@ const rest = () => {
 /** The button that leads to the list, for the other cards. */
 const door = () =>
   open()
-    ? `<button class="go alt" id="bridges">${sum() ? `Railing bridges<small>${sum()} of ${ALL} stars</small>` : "New: twelve bridges<small>with a railing down the middle</small>"}</button>`
+    ? `<button class="go alt" id="bridges">${t(sum() ? "Railing bridges" : "New: twelve bridges")}<small>${sum() ? t("{n} of {all} stars", { n: sum(), all: ALL }) : t("with a railing down the middle")}</small></button>`
     : "";
 const hang = () => {
   if ($("bridges")) $("bridges").onclick = list;

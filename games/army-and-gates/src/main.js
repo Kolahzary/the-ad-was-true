@@ -1,5 +1,5 @@
 // The game on screen: the bar at the top, cards, the fake ad, controls and the loop.
-import { $, fonts, keep, saved } from "../../../shared/kit";
+import { $, figures, fonts, keep, percent, saved, t } from "../../../shared/kit";
 import { clamp, lerp } from "../../../shared/maths.ts";
 import { cross, door, hang, rest, sign, toList } from "./crossing.js";
 import { m4, render } from "./draw.js";
@@ -30,14 +30,14 @@ const hud = () => {
   set(c, "hidden", V.mode == "load" || V.mode == "title" || G.over == "lose");
   V.count += (G.n - V.count) * 0.35;
   if (Math.abs(G.n - V.count) < 1) V.count = G.n;
-  set(c, "text", "" + Math.round(V.count));
+  set(c, "text", figures(Math.round(V.count)));
   const [a, b] = proj(G.x, G.r * 0.9, 1.75);
   c.style.translate = `calc(${a}px - 50%) calc(${b}px - 100%)`;
   set($("hud"), "hidden", V.mode == "ad" || V.mode == "title" || V.mode == "load");
   const B = G.boss,
     u = $("bar").querySelector("u");
   $("bar").classList.toggle("boss", !!B);
-  set($("lvN"), "text", B ? "Boss" : G.br ? "Door: " + G.br.need[0] : "Level " + G.lv);
+  set($("lvN"), "text", B ? t("Boss") : G.br ? t("Door: {n}", { n: G.br.need[0] }) : t("Level {n}", { n: G.lv }));
   sign();
   const gw = gun(),
     lr = $("lvR"),
@@ -55,15 +55,17 @@ const hud = () => {
   set(u, "width", (B ? clamp(B.hp / B.max, 0, 1) * 100 : clamp(G.d / G.L.len, 0, 1) * 100).toFixed(1) + "%");
   let tip = V.tip && V.tip.t > 0 && !G.over ? V.tip.s : "";
   if (!tip && !G.over && !G.br && G.lv == 1 && !G.boss && V.mode == "play") {
-    if (G.d < 24) tip = "Slide to move. They shoot by themselves";
+    if (G.d < 24) tip = t("Slide to move. They shoot by themselves");
     else {
       const e = G.ents.find((e) => !e.used && e.y > 4 && (e.shoot || e.k == "crate"));
       if (e)
-        tip = e.shoot
-          ? e.v < 0
-            ? "Shoot the gate until it turns blue"
-            : "Now run through it!"
-          : "Break the crate for a better gun";
+        tip = t(
+          e.shoot
+            ? e.v < 0
+              ? "Shoot the gate until it turns blue"
+              : "Now run through it!"
+            : "Break the crate for a better gun",
+        );
     }
   }
   set($("tip"), "text", tip);
@@ -125,16 +127,16 @@ const winModal = () => {
     play();
   };
   modal(
-    `<h2>${end ? "You beat the ad!" : "Level " + G.lv + " clear"}</h2><div class="stars">${[0, 1, 2].map((i) => star(i < s)).join("")}</div><div class="big">${G.n}</div><p>${end ? "survivors. Nobody in the ads ever got this far. It goes on for ever from here." : "survivors"}</p>` +
+    `<h2>${end ? t("You beat the ad!") : t("Level {n} clear", { n: G.lv })}</h2><div class="stars">${[0, 1, 2].map((i) => star(i < s)).join("")}</div><div class="big">${figures(G.n)}</div><p>${t(end ? "survivors. Nobody in the ads ever got this far. It goes on for ever from here." : "survivors")}</p>` +
       (list.length
         ? list
             .map(
               (p) =>
-                `<button class="perk" id="p-${p.id}"><svg viewBox="0 0 56 56"><path d="${ICON[p.id]}" fill="#fff" fill-rule="evenodd"/></svg><span><b>${p.name}</b><span>${p.text}</span></span></button>`,
+                `<button class="perk" id="p-${p.id}"><svg viewBox="0 0 56 56"><path d="${ICON[p.id]}" fill="#fff" fill-rule="evenodd"/></svg><span><b>${t(p.name)}</b><span>${t(p.text)}</span></span></button>`,
             )
             .join("")
-        : '<button class="go" id="nx">Next level</button>') +
-      (G.lv == 3 ? '<p class="also">New in the menu: bridges with a railing.</p>' : ""),
+        : `<button class="go" id="nx">${t("Next level")}</button>`) +
+      (G.lv == 3 ? `<p class="also">${t("New in the menu: bridges with a railing.")}</p>` : ""),
     1,
   );
   list.forEach((p) => ($("p-" + p.id).onclick = () => next(p.id)));
@@ -146,10 +148,10 @@ const loseModal = () => {
   store();
   const more = helpN(G.lv, save.tries);
   const near = G.boss
-    ? "The boss had " + Math.ceil((G.boss.hp / G.boss.max) * 100) + "% health left."
-    : "You got " + Math.round(clamp(G.d / G.L.len, 0, 1) * 100) + "% of the way.";
+    ? t("The boss had {part} health left.", { part: percent(Math.ceil((G.boss.hp / G.boss.max) * 100)) })
+    : t("You got {part} of the way.", { part: percent(Math.round(clamp(G.d / G.L.len, 0, 1) * 100)) });
   modal(
-    `<h2>Just like in the ad</h2><p>${near}<br>Reinforcements: +${more} soldiers next try.</p><button class="go" id="again">Try level ${G.lv} again</button>${save.lv > 1 ? '<button class="go alt" id="zero">Start over from level 1</button>' : ""}`,
+    `<h2>${t("Just like in the ad")}</h2><p>${near}<br>${t("Reinforcements: +{n} soldiers next try.", { n: more })}</p><button class="go" id="again">${t("Try level {n} again", { n: G.lv })}</button>${save.lv > 1 ? `<button class="go alt" id="zero">${t("Start over from level 1")}</button>` : ""}`,
   );
   $("again").onclick = play;
   if ($("zero")) $("zero").onclick = reset0;
@@ -158,7 +160,7 @@ const reset0 = (e) => {
   const b = e.currentTarget;
   if (!b.sure) {
     b.sure = 1;
-    b.textContent = "Tap again to erase progress";
+    b.textContent = t("Tap again to erase progress");
     return;
   }
   setSave({ lv: 1, perks: {}, best: save.best, tries: 0 });
@@ -178,7 +180,7 @@ const pause = () => {
     return;
   }
   modal(
-    `<h2>Paused</h2><button class="go" id="go">Keep going</button><button class="go alt" id="re">Restart level ${G.lv}</button>${door()}${save.lv > 1 ? '<button class="go alt" id="zero">Start over from level 1</button>' : ""}<button class="go alt" id="wa">Watch the fake ad</button><button class="go alt" data-all>All games</button>`,
+    `<h2>${t("Paused")}</h2><button class="go" id="go">${t("Keep going")}</button><button class="go alt" id="re">${t("Restart level {n}", { n: G.lv })}</button>${door()}${save.lv > 1 ? `<button class="go alt" id="zero">${t("Start over from level 1")}</button>` : ""}<button class="go alt" id="wa">${t("Watch the fake ad")}</button><button class="go alt" data-all>${t("All games")}</button>`,
   );
   $("go").onclick = go;
   hang();
@@ -222,19 +224,19 @@ const startAd = () => {
 };
 const adStep = (dt) => {
   V.adT += dt;
-  const t = V.adT;
+  const at = V.adT;
   G.tx =
-    t < 0.7
+    at < 0.7
       ? 0
-      : t < 2
-        ? -1.7 * clamp((t - 0.7) / 0.8, 0, 1)
-        : t < 2.7
+      : at < 2
+        ? -1.7 * clamp((at - 0.7) / 0.8, 0, 1)
+        : at < 2.7
           ? -1.7
-          : lerp(-1.7, 1.9, clamp((t - 2.7) / 0.7, 0, 1));
+          : lerp(-1.7, 1.9, clamp((at - 2.7) / 0.7, 0, 1));
   set(
     $("adT"),
     "text",
-    t < 2.6 ? "Only 1% can pass level 1" : t < 4.3 ? "Wait… no no no" : G.over ? "99% fail here" : "Nooooo",
+    t(at < 2.6 ? "Only 1% can pass level 1" : at < 4.3 ? "Wait… no no no" : G.over ? "99% fail here" : "Nooooo"),
   );
   const [a, b] = proj(G.x, -1.3, 0);
   $("hand").style.transform = `translate(${a - 20}px,${b}px)`;
@@ -245,7 +247,7 @@ const yourTurn = () => {
   $("ad").hidden = true;
   const c = save.lv > 1;
   modal(
-    `<h2>${c ? "Welcome back" : "Your turn"}</h2><p>${c ? "Your squad is waiting on level " + save.lv + "." : "You know this ad. This time it is the actual game: same bridge, same gates, and you are the one playing."}</p><button class="go" id="pl">${c ? "Continue" : "Play it for real"}</button>${door()}${c ? '<button class="go alt" id="zero">Start over from level 1</button>' : ""}<button class="go alt" data-all>All games</button>`,
+    `<h2>${t(c ? "Welcome back" : "Your turn")}</h2><p>${c ? t("Your squad is waiting on level {n}.", { n: save.lv }) : t("You know this ad. This time it is the actual game: same bridge, same gates, and you are the one playing.")}</p><button class="go" id="pl">${t(c ? "Continue" : "Play it for real")}</button>${door()}${c ? `<button class="go alt" id="zero">${t("Start over from level 1")}</button>` : ""}<button class="go alt" data-all>${t("All games")}</button>`,
   );
   $("pl").onclick = play;
   hang();
@@ -334,7 +336,7 @@ const start = async (d) => {
   if (!T) {
     document.body.insertAdjacentHTML(
       "beforeend",
-      '<p style="position:fixed;inset:40% 24px;text-align:center;color:#fff;font-size:20px">The 3D library could not be loaded. Check your connection and reload.</p>',
+      `<p style="position:fixed;inset:40% 24px;text-align:center;color:#fff;font-size:20px">${t("The 3D library could not be loaded. Check your connection and reload.")}</p>`,
     );
     return;
   }
@@ -347,7 +349,7 @@ const start = async (d) => {
     console.error(e);
     document.body.insertAdjacentHTML(
       "beforeend",
-      '<p style="position:fixed;inset:40% 24px;text-align:center;color:#fff;font-size:20px">This game needs WebGL, which this browser has turned off.</p>',
+      `<p style="position:fixed;inset:40% 24px;text-align:center;color:#fff;font-size:20px">${t("This game needs WebGL, which this browser has turned off.")}</p>`,
     );
     return;
   }
@@ -390,6 +392,9 @@ window.army = {
   startAd,
   RW,
   cross,
+  winModal,
+  loseModal,
+  pause,
 };
 /* Back button of the Android app: true if the game used it */
 window.goBack = () => {

@@ -112,6 +112,7 @@ export const figure = (
   g.lineJoin = "round";
   g.strokeStyle = C.ink;
   g.lineWidth = size * 0.3;
+  text = text.replace("\u200e", "");
   /* the font's ÷ looks like a + at this size, so draw a wide one */
   if (text[0] === "÷") {
     text = text.slice(1);

@@ -12,24 +12,26 @@ h2 {
 .all svg {
   scale: -1 1;
 }
-/* an outline around joined letters gets spikes, so here it is made of shadows */
-#cap {
+/* an outline around joined letters gets spikes, so here it is made of shadows. A page that outlines more gives
+   those the class edge, and --edge if it is not red */
+#cap,
+.edge {
   -webkit-text-stroke-width: 0 !important;
   text-shadow:
-    4px 0 #d3122f,
-    3.7px 1.5px #d3122f,
-    2.8px 2.8px #d3122f,
-    1.5px 3.7px #d3122f,
-    0 4px #d3122f,
-    -1.5px 3.7px #d3122f,
-    -2.8px 2.8px #d3122f,
-    -3.7px 1.5px #d3122f,
-    -4px 0 #d3122f,
-    -3.7px -1.5px #d3122f,
-    -2.8px -2.8px #d3122f,
-    -1.5px -3.7px #d3122f,
-    0 -4px #d3122f,
-    1.5px -3.7px #d3122f,
-    2.8px -2.8px #d3122f,
-    3.7px -1.5px #d3122f;
+    4px 0 var(--edge, #d3122f),
+    3.7px 1.5px var(--edge, #d3122f),
+    2.8px 2.8px var(--edge, #d3122f),
+    1.5px 3.7px var(--edge, #d3122f),
+    0 4px var(--edge, #d3122f),
+    -1.5px 3.7px var(--edge, #d3122f),
+    -2.8px 2.8px var(--edge, #d3122f),
+    -3.7px 1.5px var(--edge, #d3122f),
+    -4px 0 var(--edge, #d3122f),
+    -3.7px -1.5px var(--edge, #d3122f),
+    -2.8px -2.8px var(--edge, #d3122f),
+    -1.5px -3.7px var(--edge, #d3122f),
+    0 -4px var(--edge, #d3122f),
+    1.5px -3.7px var(--edge, #d3122f),
+    2.8px -2.8px var(--edge, #d3122f),
+    3.7px -1.5px var(--edge, #d3122f);
 }

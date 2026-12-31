@@ -29,7 +29,9 @@ const inCode = (code, name, names, tell) => {
               ? [...strings(n.left), ...strings(n.right)]
               : ts.isArrayLiteralExpression(n)
                 ? n.elements.flatMap(strings)
-                : [];
+                : ts.isObjectLiteralExpression(n)
+                  ? n.properties.flatMap((p) => strings(p.initializer ?? p))
+                  : [];
   /* a time or a tile called t nearer than the real one: the page would stop there, and only TypeScript files say so by themselves */
   const isT = (d) => d.name && ts.isIdentifier(d.name) && d.name.text === "t",
     real = (d) => /^between\.text$|=>/.test(d.initializer?.getText(file) ?? ""),
@@ -48,7 +50,11 @@ const inCode = (code, name, names, tell) => {
         throw new Error(`${name}: t is something else at ${n.getText(file)}`);
       strings(n.arguments[0]).forEach(say);
     }
-    if (ts.isPropertyAssignment(n) && names.includes(n.name.getText(file).replace(/^"|"$/g, "")))
+    if (
+      n.initializer &&
+      (ts.isPropertyAssignment(n) || ts.isVariableDeclaration(n)) &&
+      names.includes(n.name.getText(file).replace(/^"|"$/g, ""))
+    )
       strings(n.initializer).forEach(say);
     ts.forEachChild(n, visit);
   };

@@ -1,4 +1,5 @@
 // Puts everything in its place, every frame.
+import { figures } from "../../../shared/kit";
 import { still } from "../../../shared/kit";
 import { TAU, clamp, lerp } from "../../../shared/maths.ts";
 import { CONF, gun, hit, puff, ring, sparks } from "./effects.js";
@@ -262,7 +263,7 @@ const render = (dt) => {
       o.pane.material.uniforms.uK.value = on ? 0.35 : 0;
     }
     if (e.k == "crate") {
-      retext(o.lab, "" + Math.max(0, Math.ceil(e.hp / (e.unit || 1))));
+      retext(o.lab, figures(Math.max(0, Math.ceil(e.hp / (e.unit || 1)))));
       o.scale.set(1 + o.k * 0.06, 1 - o.k * 0.05, 1);
       o.crack.material.opacity = clamp((1 - e.hp / e.max) * 1.3 - 0.1, 0, 0.85);
       o.top.position.y = 2.4 + Math.sin(t * 4) * 0.1;
@@ -276,7 +277,7 @@ const render = (dt) => {
     }
     if (e.k == "crowd") {
       o.visible = e.v > 0 && !G.over;
-      retext(o.lab, "" + e.v);
+      retext(o.lab, figures(e.v));
     }
     if (e.k == "door") {
       /* it swings open for enough people, and only shivers for too few */

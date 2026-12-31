@@ -205,7 +205,11 @@
   let texts = null;
   /** Sentences that this page has shown without a translation. For the tests. */
   const missed = new Set(),
-    figures = (v) => (between.language === "fa" ? `${v}`.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]) : `${v}`);
+    /* +5 is +5 in Persian too. The invisible mark keeps the sign on that side */
+    figures = (v) =>
+      between.language === "fa"
+        ? `${v}`.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]).replace(/^(?=[-+\u2212\u00d7\u00f7])/, "\u200e")
+        : `${v}`;
   Object.assign(between, {
     /** The language of this page. */
     language: "en",

@@ -8,5 +8,21 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "rules.js": [
+      "GUNS",
+      "name",
+      "text"
+    ],
+    "scene.js": [
+      "HOW",
+      "TOLD"
+    ],
+    "levels.js": [
+      "CHAPTERS",
+      "name",
+      "say"
+    ]
   }
 }

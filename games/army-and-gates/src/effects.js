@@ -1,10 +1,10 @@
 // What happens on screen and in the loudspeaker when something happens in the rules.
-import { $, once, still } from "../../../shared/kit";
+import { $, figures, once, still, t } from "../../../shared/kit";
 import { TAU, clamp, hyp, midi } from "../../../shared/maths.ts";
 import { crossed } from "./crossing.js";
 import { gunIcon, loseModal, store, winModal, yourTurn } from "./main.js";
 import { G, GUNS, RW, SHOWN, gunNow, save } from "./rules.js";
-import { HOW, LOOK, T, TIER, V, bossG, cam, drop, hotC, make, teles, told, weather } from "./scene.js";
+import { HOW, LOOK, T, TIER, TOLD, V, bossG, cam, drop, hotC, make, teles, told, weather } from "./scene.js";
 import { hiss, tone } from "./sound.js";
 
 /* ================= effects ================= */
@@ -22,7 +22,7 @@ const pop = (s, x, y, h, k = "", size = 30) => {
   popN = now - popT < 420 ? (popN + 1) % 4 : 0;
   popT = now;
   const e = document.createElement("div");
-  e.className = "pop " + k;
+  e.className = "pop edge " + k;
   e.textContent = s;
   e.style.fontSize = size + "px";
   const [a, b] = proj(x, y, h);
@@ -156,7 +156,7 @@ const bump = (k) => {
   bump.t = setTimeout(() => e.classList.remove(k), 260);
 };
 const gun = gunNow,
-  gunName = () => GUNS[gun()] + (G.w > 3 ? " ★" : "");
+  gunName = () => t(GUNS[gun()]) + (G.w > 3 ? " ★" : "");
 /* each gun has its own voice. [least time between two shots, sound] */
 const VOICE = [
   [
@@ -222,7 +222,7 @@ const FX = {
     const w = gun();
     if (HOW[w] && !told[w] && !G.ad) {
       told[w] = 1;
-      V.tip = { s: GUNS[w] + ": " + HOW[w].toLowerCase(), t: 4 };
+      V.tip = { s: t(TOLD[w]), t: 4 };
     }
   },
   spawn(e) {
@@ -272,7 +272,7 @@ const FX = {
     }
   },
   hot() {
-    pop("Hot!", G.x, 1, 5, "gold", 34);
+    pop(t("Hot!"), G.x, 1, 5, "gold", 34);
     ring(G.x, 0, "#ffcf1f", G.r * 2 + 3, 0.4);
     sparks(G.x, 0.6, 0.8, 10, "#ffd95c", 7, 0.4);
     if (once("hot", 900)) {
@@ -310,23 +310,23 @@ const FX = {
       V.saw = (V.saw || 0) + k;
       sparks(x, 0.4, 0.4, 4, "#ffc41c", 7);
       if (once("sawpop", 450)) {
-        pop("-" + V.saw, G.x, 1, 4, "bad");
+        pop(figures("-" + V.saw), G.x, 1, 4, "bad");
         V.saw = 0;
       }
-    } else if (why != "horde" && why != "gate" && k > 1) pop("-" + k, G.x, 1, 4, "bad");
+    } else if (why != "horde" && why != "gate" && k > 1) pop(figures("-" + k), G.x, 1, 4, "bad");
   },
   gain(k) {
     bump("up");
     V.glow = 1;
     ring(G.x, 0, "#3d9bff", G.r * 2 + 3, 0.45);
-    pop("+" + k, G.x, 1, 4.2, "good", 38);
+    pop(figures("+" + k), G.x, 1, 4.2, "good", 38);
   },
   gate(g, d) {
     const ok = d >= 0,
       c = ok ? "#3d9bff" : "#ff4a35",
       x = (g.s * RW) / 2;
     bump(ok ? "up" : "down");
-    pop((ok ? "+" : "") + d, G.x, 1.2, 4.2, ok ? "good" : "bad", 42);
+    pop(figures((ok ? "+" : "") + d), G.x, 1.2, 4.2, ok ? "good" : "bad", 42);
     /* the glass breaks */
     for (let i = few(26); i-- > 0;)
       fly(
@@ -381,8 +381,8 @@ const FX = {
   /* a new gun: the squad hops, the guns swell, a ring in the colour of the gun */
   open(g) {
     FX.smash(g);
-    pop("Pick one!", G.x, 1.4, 4.6, "gold", 38);
-    V.tip = { s: "Steer into the gun you want", t: 2.4 };
+    pop(t("Pick one!"), G.x, 1.4, 4.6, "gold", 38);
+    V.tip = { s: t("Steer into the gun you want"), t: 2.4 };
     [0, 7, 12].forEach((n, i) => tone(midi(69 + n), 0.16, "square", 0.08, midi(69 + n), i * 0.07));
   },
   gun(g, picked) {
@@ -404,7 +404,7 @@ const FX = {
     const b = $("gunup");
     b.hidden = false;
     b.style.setProperty("--c", c);
-    b.innerHTML = `${gunIcon(w)}<span>${star ? "Better gun" : "New gun"}</span><b>${gunName()}</b>${HOW[w] ? `<small>${star ? "Same gun, a lot stronger" : HOW[w]}</small>` : ""}`;
+    b.innerHTML = `${gunIcon(w)}<span>${t(star ? "Better gun" : "New gun")}</span><b>${gunName()}</b>${HOW[w] ? `<small>${t(star ? "Same gun, a lot stronger" : HOW[w])}</small>` : ""}`;
     const ms = HOW[w] ? 2600 : 1700;
     told[w] = 1;
     if (HOW[w]) V.tip = null;
@@ -438,7 +438,7 @@ const FX = {
   },
   crash(g) {
     FX.smash(g);
-    pop("Crate!", g.x, 1, 2.4, "bad");
+    pop(t("Crate!"), g.x, 1, 2.4, "bad");
   },
   boom(x, y, r) {
     blast(x, y, 0.6, 1.5);
@@ -448,7 +448,7 @@ const FX = {
     tone(120, 0.25, "sine", 0.3, 40);
   },
   boss() {
-    V.tip = { s: G.lv == 1 ? "Boss! Dodge the red circles" : "Boss!", t: 3 };
+    V.tip = { s: t(G.lv == 1 ? "Boss! Dodge the red circles" : "Boss!"), t: 3 };
     shake(0.3);
     tone(82, 0.9, "sawtooth", 0.25, 50);
     tone(62, 1.1, "sawtooth", 0.22, 41, 0.35);
@@ -482,7 +482,7 @@ const FX = {
     tone(ok ? 90 : 130, 0.35, "sine", 0.5, 40);
     hiss(0.25, 0.4, 260, 0.6, 80);
     if (ok) bits(0, g.y, 1.6, 40, CONF, 7, 0.14, 4);
-    else pop(`${g.need} wanted`, 0, g.y, 4.6, "bad", 34);
+    else pop(t("{n} wanted", { n: g.need }), 0, g.y, 4.6, "bad", 34);
   },
   bossDie(o) {
     for (let i = 0; i < 6; i++)

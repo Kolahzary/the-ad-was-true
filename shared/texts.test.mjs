@@ -4,7 +4,7 @@ import { LANGUAGES, PAGES, english, has, translated } from "../tools/texts.mjs";
 export const testTexts = async (ok) => {
   const places = (s) => (s.match(/\{\w+\}|<\/?\w+>/g) ?? []).sort().join(" "),
     /* names and codes that nobody translates */
-    LATIN = /\b(ADTRUE|ADLINK|QR|MIT|Actual Gameplay|Alex Hedtke|Planck\.js)\b|<\/?\w+>|\{\w+\}/g,
+    LATIN = /\b(ADTRUE|ADLINK|QR|MIT|WebGL|Actual Gameplay|Alex Hedtke|Planck\.js)\b|<\/?\w+>|\{\w+\}/g,
     NOT = {
       /* letters and figures of another alphabet that look nearly the same, and Latin ones */
       fa: [

@@ -49,6 +49,67 @@ const GAMES = {
       await see(outcome.won ? "won" : `lost, ${outcome.cause}`);
     }
   },
+  "army-and-gates": async (page, see) => {
+    const over = (how, n) =>
+      page.evaluate(
+        ([how, n]) => {
+          army.play();
+          Object.assign(army.G, { over: how, n });
+          army[how === "win" ? "winModal" : "loseModal"]();
+        },
+        [how, n],
+      );
+    await page.evaluate(() => {
+      localStorage.bridges = JSON.stringify({
+        done: Object.fromEntries("behind order asmany crate feed minus".split(" ").map((id) => [id, 2])),
+      });
+      army.save = { lv: 3, perks: {}, best: 3, tries: 0 };
+    });
+    await page.reload();
+    await page.waitForSelector("#pl");
+    await see("welcome back");
+    for (let i = 0; i < 3; i++) {
+      /* three other things to choose each time */
+      await page.evaluate(
+        (i) =>
+          (army.save.perks = Object.fromEntries(
+            army.PERKS.filter((_, k) => (k / 3) | (0 !== i)).map((p) => [p.id, p.max]),
+          )),
+        i,
+      );
+      await over("win", 40);
+      await see(`won ${i}`);
+    }
+    await page.evaluate(() => (army.save.lv = 10));
+    await over("win", 40);
+    await see("the ad is beaten");
+    await over("lose", 0);
+    await see("lost");
+    await page.click("#zero");
+    await see("start over, really?");
+    await page.evaluate(() => {
+      army.play();
+      army.pause();
+    });
+    await see("a pause");
+    await page.click("#bridges");
+    await see("the bridges");
+    for (let i = 0; i < 12; i++) {
+      await page.evaluate((i) => {
+        /* all of them are open for this look */
+        document.querySelectorAll("[data-b]")[i].onclick();
+      }, i);
+      await see(`bridge ${i + 1}`);
+      await page.click("#more");
+    }
+    await page.click('[data-b="0"]');
+    await page.click("#walk");
+    await page.evaluate(() => {
+      for (let i = 0; i < 60 * 90 && !army.G.over; i++) army.step(1 / 60);
+    });
+    await page.waitForSelector("#again:visible");
+    await see("after a bridge");
+  },
   "number-tower": async (page, see) => {
     for (const id of await page.evaluate(() => tower.ORDER)) {
       await page.evaluate((id) => tower.go(id), id);
