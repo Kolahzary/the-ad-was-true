@@ -197,7 +197,19 @@ const why = () =>
             )
           : g.why === "hammer"
             ? t("The hammers broke your wall. They walk straight on, so leave the way open for them.")
-            : t("Too many came through side by side. Where it is narrow, only a few can come at once.");
+            : g.why === "few"
+              ? t(
+                  "Too few archers stood there. Two in one shoot harder, but not as often: fill the squares first, then merge.",
+                )
+              : g.why === "wet"
+                ? t("Whoever has been in the water doesn't burn. Lead them round it, and then through the fire.")
+                : g.why === "cold"
+                  ? t(
+                      "Too many went past the fire. They take the shortest way, so build one that leads right through it.",
+                    )
+                  : g.why === "out"
+                    ? t("The fires had burnt down, and too many were left. Buy more archers, and earlier.")
+                    : t("Too many came through side by side. Where it is narrow, only a few can come at once.");
 const lostCard = () => {
   card(
     `<h2>${t("Overrun")}</h2><p>${why()}</p>${losses > 1 ? `<p class="tip"><b>${t("Tip:")}</b> ${t(level.hint)}</p>` : ""}<button class="go" id="nw">${t("New walls")}</button><div class="two"><button id="ag">${t("Same walls again")}</button><button id="lv">${t("Levels")}</button></div>`,
@@ -244,7 +256,7 @@ const pause = () => {
     `<h2>${t(level.name)}</h2><p>${t(level.hint)}</p><ul><li>${t("<b>Walls</b> lead them. Shut the way, and they fetch their axes.")}</li><li>${t("<b>Coins</b> come from everybody you hit. Tap a card, or drag it to a square.")}</li><li>${t("<b>Two of a kind</b> become a stronger one: drag one onto the other. It makes room, too.")}</li><li>${t("<b>Drums</b> make everybody beside them faster.")}</li></ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("New walls")}</button><button id="lv">${t("Levels")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
-  $("ag").onclick = () => toDraw(false);
+  $("ag").onclick = () => toDraw(true);
   $("lv").onclick = menu;
 };
 const resume = () => {
@@ -268,6 +280,8 @@ const list = levelList(
     start(id);
   },
 );
+/** So many there were before the fires. */
+const OLD = 14;
 const menu = () => {
   mode = "menu";
   after = null;
@@ -277,6 +291,8 @@ const menu = () => {
   show("wait", false);
   only("menu");
   list.paint(level.id);
+  if (levels.every((l, i) => !!save.done[l.id] === i < OLD))
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new levels are waiting!", { n: levels.length - OLD })}<br>`);
   tellUpdated(save, $("chapters"));
 };
 

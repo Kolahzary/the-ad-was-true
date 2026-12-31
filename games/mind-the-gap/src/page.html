@@ -5,7 +5,7 @@
     <title>Mind the gap</title>
     <meta
       name="description"
-      content="Mind the gap really plays like the fake mobile ads: hundreds of soldiers run at your archers, and you draw the walls with your finger. Shut the way and they fetch their axes, leave a gap and few come at a time. Buy archers, drummers and dragons with the coins, and make two into one. 14 levels with rocks, a stream, big shields and hammers. It opens with a parody ad that draws the worst wall of all."
+      content="Mind the gap really plays like the fake mobile ads: hundreds of soldiers run at your archers, and you draw the walls with your finger. Shut the way and they fetch their axes, leave a gap and few come at a time. Buy archers, drummers and dragons with the coins, and make two into one. 26 levels with rocks, a stream, big shields, hammers, fires and ponds. It opens with a parody ad that draws the worst wall of all."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -286,7 +286,8 @@
       #say {
         position: fixed;
         left: 50%;
-        bottom: 27vh;
+        /* above the button, below the last row of squares */
+        bottom: calc(max(30px, 5vh) + 76px + var(--sab));
         translate: -50% 0;
         width: max-content;
         max-width: min(var(--w) * 0.88, 420px);
@@ -441,6 +442,25 @@
         }
       }
       @media (max-height: 420px) {
+        #say,
+        #say.high {
+          padding: 5px 12px;
+          font-size: 14px;
+          line-height: 1.2;
+        }
+        #say b {
+          font-size: 16px;
+        }
+        #wood {
+          padding: 0 10px;
+          gap: 6px;
+          font-size: 15px;
+        }
+        #wood i {
+          flex: 1;
+          width: auto;
+          min-width: 26px;
+        }
         #card {
           top: calc(8px + var(--sat));
           max-height: calc(100% - 16px - var(--sat));

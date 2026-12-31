@@ -34,6 +34,8 @@ export type Event =
   | { k: "hurt"; i: number; x: number; z: number }
   | { k: "burst"; x: number; z: number }
   | { k: "breath"; q: number }
+  | { k: "embers"; n: number; x: number; z: number }
+  | { k: "out"; n: number }
   | { k: "gate"; n: number }
   | { k: "bought"; kind: Kind; q: number }
   | { k: "merged"; q: number; from: number; kind: Kind; rank: number }
@@ -70,7 +72,7 @@ export interface Game {
   ev: Event[];
   hit: number;
   over: "" | "won" | "lost";
-  why: "" | "shut" | "broken" | "purse" | "shields" | "hammer" | "wide";
+  why: "" | "shut" | "broken" | "purse" | "shields" | "hammer" | "wide" | "few" | "wet" | "cold" | "out";
   bought: number;
   /** Wood that is left in the hand, in metres. */
   wood: number;
@@ -80,6 +82,8 @@ export interface Game {
   aimed: Uint8Array;
   /** The flame that burnt him last: one flame hurts once. */
   burnt: Uint16Array;
+  /** The fires on the ground: how long until the next one, how many it has taken, and how long it burnt for nobody while they went by. */
+  embers: { wait: number; took: number; idle: number }[];
   /** Who came through: how many of each kind. */
   passed: Record<Man, number>;
   walls: Point[][];
@@ -112,10 +116,12 @@ export const ARCHER: { wait: number; far: number; most: number; along?: number }
   BREATH = [0, 9, 5.4, 3.4];
 
 const LIFE: Record<Man, number> = { plain: 1, shield: 1, quick: 1, hammer: 8 };
+/** Where no stake holds. */
+export const holes = (l: Level) => [...(l.embers ?? []), ...(l.ponds ?? [])];
 export const begin = (l: Level, lines: Point[][] = []): Game => {
   let left = l.wood;
   const walls = lines.map((q) => {
-      const o = stakes(q, left, l.stream);
+      const o = stakes(q, left, l.stream, holes(l));
       left -= o.used;
       return o.list;
     }),
@@ -150,6 +156,7 @@ export const begin = (l: Level, lines: Point[][] = []): Game => {
     used: l.wood - left,
     aimed: new Uint8Array(l.n),
     burnt: new Uint16Array(l.n),
+    embers: (l.embers ?? []).map(() => ({ wait: 0, took: 0, idle: 0 })),
     passed: { plain: 0, shield: 0, quick: 0, hammer: 0 },
     walls,
   };
@@ -243,7 +250,7 @@ export const chop = (g: Game) => {
 };
 /** One more wall while they come, as long as the bought wood lasts. */
 export const wall = (g: Game, line: Point[]) => {
-  const o = stakes(line, g.wood, g.l.stream);
+  const o = stakes(line, g.wood, g.l.stream, holes(g.l));
   if (g.over || o.list.length < 2) return false;
   g.wood = Math.max(0, g.wood - o.used);
   g.used += o.used;
@@ -318,6 +325,37 @@ const front = (g: Game) => {
   }
   return some.sort((a, b) => s.z[b] - s.z[a]);
 };
+/** Does this fire still burn? */
+export const burning = (g: Game, n: number) => g.embers[n].took < (g.l.embers![n].lasts ?? Infinity);
+/** Each fire takes the dry one nearest to its middle, and then needs a moment. */
+const embers = (g: Game) => {
+  const { s, l } = g;
+  l.embers?.forEach((f, n) => {
+    const o = g.embers[n];
+    if (!burning(g, n) || (o.wait -= DT) > 0) return;
+    let best = -1,
+      by = false,
+      d = f.r;
+    for (let i = 0; i < s.n; i++) {
+      by ||= !!s.on[i] && s.z[i] > f.z + f.r;
+      if (!s.on[i] || s.wet[i] || Math.abs(s.z[i] - f.z) >= d) continue;
+      const q = Math.hypot(s.x[i] - f.x, s.z[i] - f.z);
+      if (q >= d) continue;
+      d = q;
+      best = i;
+    }
+    if (best < 0) {
+      o.wait = 0;
+      if (by) o.idle += DT;
+      return;
+    }
+    o.wait += 1 / f.takes;
+    o.took++;
+    g.ev.push({ k: "embers", n, x: s.x[best], z: s.z[best] });
+    hurt(g, best, 2, true);
+    if (!burning(g, n)) g.ev.push({ k: "out", n });
+  });
+};
 let flames = 0;
 export const step = (g: Game) => {
   if (g.over) return;
@@ -329,6 +367,7 @@ export const step = (g: Game) => {
     g.gate -= s.through - was;
     g.ev.push({ k: "gate", n: s.through - was });
   }
+  embers(g);
   let list: number[] | null = null;
   for (const u of g.on) {
     if (!u || u.kind === "drummer") continue;
@@ -393,13 +432,32 @@ export const step = (g: Game) => {
     g.why = why(g);
   } else if (g.hit + s.through >= s.n || s.t > 240) g.over = "won"; /* whoever is still out there then has given up */
 };
+/** Why the fires didn't take those who came as far as the archers. */
+const pastFire = ({ s, hp }: Game) => {
+  let wet = 0,
+    by = 0;
+  for (let i = 0; i < s.n; i++)
+    if (hp[i] && s.z[i] > -4) {
+      by++;
+      if (s.wet[i]) wet++;
+    }
+  return wet > by * 0.4 ? "wet" : "cold";
+};
 /** What went wrong, for the card after a loss. */
 const why = (g: Game): Game["why"] => {
   const { s } = g;
   if (s.angry) return "shut";
+  const past = g.l.embers ? pastFire(g) : "";
+  if (past && g.embers.every((_, n) => !burning(g, n))) return "out";
+  /* they walked past every fire longer than through it */
+  if (past && g.embers.every((o, n) => o.idle > o.took / g.l.embers![n].takes)) return past;
   if (g.kind.some((k, i) => k === "hammer" && s.on[i]) && s.broken > 2) return "hammer";
   if (s.broken > 3) return "broken";
   if (g.coins >= price(g, "archer") * 2) return "purse";
+  /* three squares and more are empty, though there would have been somebody for them */
+  const stand = g.on.filter(Boolean).length,
+    room = g.on.filter((u, q) => !u && open(g, q)).length;
+  if (room >= 3 && g.bought + g.l.start.length >= stand * 2) return "few";
   let shields = 0,
     here = 0;
   for (let i = 0; i < s.n; i++)
@@ -407,8 +465,8 @@ const why = (g: Game): Game["why"] => {
       here++;
       if (g.kind[i] === "shield") shields++;
     }
-  if (shields > here * 0.5) return "shields";
-  return "wide";
+  if (shields > here * 0.5 && !past) return "shields";
+  return past || "wide";
 };
 /** Three stars if nobody reached the gate, two if at least half of it stands. */
 export const starsOf = (g: Game) => (g.over !== "won" ? 0 : g.gate >= GATE ? 3 : g.gate >= GATE / 2 ? 2 : 1);

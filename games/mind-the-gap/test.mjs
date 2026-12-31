@@ -92,6 +92,44 @@ const quiet = { ...on("gap"), n: 200, from: -8, speed: 1, start: [], strong: 24 
     "somebody stands in the hedge",
   );
 }
+/* ---------- fires and ponds ---------- */
+{
+  const pit = { x: 0, z: -5, r: 1.3, takes: 5 },
+    l = { ...quiet, embers: [pit] },
+    /* everybody through one narrow gap, right over the fire */
+    lead = both([-9, -9], [-1, -6.4]),
+    g = R.begin(l, lead);
+  go(g, 12);
+  const [{ took }] = g.embers;
+  ok(took > 12 && took <= 12 * pit.takes + 1, "a fire takes more than it can", took);
+  ok(g.coins === took * R.COIN && g.hit === took, "nobody pays for whoever the fire takes", g.coins);
+  const short = R.begin({ ...l, embers: [{ ...pit, lasts: 9 }] }, lead),
+    said = go(short, 20);
+  ok(short.embers[0].took === 9 && !R.burning(short, 0), "a fire burns on for ever", short.embers[0].took);
+  ok(said.filter((e) => e.k === "out").length === 1, "nobody hears that it is out");
+  /* above the fire a pond: whoever comes out of it doesn't burn */
+  const wet = R.begin({ ...l, ponds: [{ x: 0, z: -9, r: 3 }] }, lead);
+  go(wet, 12);
+  let dry = 0;
+  for (let i = 0; i < wet.s.n; i++) if (!wet.s.on[i] && !wet.s.wet[i]) dry++;
+  ok(wet.embers[0].took < took && wet.s.wet.some(Boolean), "wet ones burn as well", wet.embers[0].took, took);
+  ok(dry >= wet.embers[0].took, "a wet one has burnt", dry, wet.embers[0].took);
+  const over = stakes(line([-6, -5], [6, -5]), 1e9, undefined, R.holes(l));
+  ok(
+    over.list.every(([x, z]) => Math.hypot(x - pit.x, z - pit.z) >= pit.r) && over.used < 10.5,
+    "a stake stands in the fire, or costs wood there",
+    over.used,
+  );
+  /* a hammer needs four turns */
+  const big = R.begin({ ...l, n: 1, from: -5, speed: 0, men: [["hammer", 0, 1, 1]] }, []);
+  big.s.x[0] = 0;
+  big.s.z[0] = -5;
+  go(big, 0.5);
+  ok(big.hp[0] > 0 && big.hp[0] < 8 && big.s.on[0], "a hammer in the fire", big.hp[0]);
+  /* and the card after a loss knows why */
+  ok(R.begin(l, []).why === "" && play(on("warm"), funnel(3), HANDS.mixed).g.why === "cold", "past the fire");
+  ok(play(on("socks"), [ANSWERS.socks.round[1]], HANDS["card only"]).g.why === "wet", "through the pond");
+}
 /* ---------- special men ---------- */
 {
   const l = { ...quiet, n: 60, men: [["quick", 30, 60, 1]] },
@@ -292,6 +330,43 @@ for (const l of levels) {
   ok(
     !won(on("six"), w("six"), "no merging") && won(six, w("six"), "no merging"),
     "six: the rocks on the squares don't matter",
+  );
+}
+
+/* the fires: the walls that everybody knows by now don't do any more */
+{
+  const fires = levels.filter((l) => l.embers),
+    edge = (z) => HALF(z) + 0.8,
+    FIXED = {
+      "funnel 3 m": funnel(3),
+      "one from the left": [line([-edge(-4), -4], [3.2, -4])],
+      "one from the right": [line([edge(-4), -4], [-3.2, -4])],
+      "left, then right": [line([-edge(-7), -7], [edge(-7) - 2.6, -7]), line([edge(-3), -3], [-edge(-3) + 2.6, -3])],
+      "right, then left": [line([edge(-7), -7], [-edge(-7) + 2.6, -7]), line([-edge(-3), -3], [edge(-3) - 2.6, -3])],
+      "right, then left, closer": [line([edge(-6), -6], [-3, -6]), line([-edge(-3.4), -3.4], [3, -3.4])],
+      "left, then right, closer": [line([-edge(-6), -6], [3, -6]), line([edge(-3.4), -3.4], [-3, -3.4])],
+    };
+  ok(fires.length === 12, "the levels with a fire", fires.length);
+  for (const [name, walls] of Object.entries(FIXED)) {
+    const won = fires.filter((l) => play(l, walls, HANDS["card only"]).g.over === "won").map((l) => l.id);
+    ok(won.length <= fires.length / 3, "always the same walls,", name, "win", won.join(" "));
+  }
+  for (const l of fires) {
+    const w = Object.values(ANSWERS[l.id])[0],
+      later = LATER[l.id] && Object.values(LATER[l.id]).at(-1);
+    ok(play({ ...l, embers: undefined }, w, HANDS[plan]).g.over === "lost", l.id, "is won without its fire");
+    /* somebody who only taps the archer can do it too, with the right walls */
+    if (!later) ok(play(l, w, HANDS["card only"]).g.over === "won", l.id, "asks for more than the right walls");
+  }
+  ok(
+    play(on("dry"), Object.values(ANSWERS.dry)[0], HANDS[plan]).g.embers[1].took === 0,
+    "dry: the fire behind the ford burns wet ones",
+  );
+  ok(
+    Object.values(ANSWERS.burnt).every((w) => play(on("burnt"), w, HANDS["card only"]).g.over === "lost") &&
+      play(on("burnt"), Object.values(ANSWERS.burnt)[0], builder(Object.values(LATER.burnt)[0], HANDS["card only"])).g
+        .over === "won",
+    "burnt: wood for coins doesn't matter",
   );
 }
 

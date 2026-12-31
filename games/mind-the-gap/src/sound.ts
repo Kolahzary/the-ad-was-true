@@ -710,6 +710,12 @@ export const makeAll = (RATE: number) => {
     });
     done("no", a, 0.6);
   }
+  /* water on a fire */
+  {
+    const a = blank(0.55);
+    air(a, { len: 0.55, lo: 2400, hi: 9000, lo2: 1500, hi2: 5200, v: 1.6, up: 0.015, fall: 4.5 });
+    done("hiss", a, 0.55);
+  }
   return OUT;
 };
 /* ---------- in the page ---------- */

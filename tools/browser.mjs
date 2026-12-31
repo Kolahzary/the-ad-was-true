@@ -2384,6 +2384,93 @@ const mindTheGap = async (page, check, look) => {
   await page.click("#on");
   check(await page.evaluate(() => gap.mode === "fight"), "and on");
 };
+/** Mind the gap: somebody who had done all 14 levels sees that there are more. A funnel in the middle misses the fire, and the card says so; one wall
+ * that leads there wins. Whoever comes out of the pond is wet and doesn't burn, and "New walls" in a break keeps what is drawn. */
+const firesAndPonds = async (page, check, look) => {
+  const { ANSWERS } = await import("../games/mind-the-gap/src/answers.ts");
+  const { funnel } = await import("../games/mind-the-gap/src/players.ts");
+  await page.goto(`${origin}${SITE}mind-the-gap/index.html`);
+  await page.waitForFunction(() => window.gap);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(gap.levels.slice(0, 14).map((l) => [l.id, 3]));
+    localStorage.gap = JSON.stringify({ done, seen: true });
+  });
+  await page.reload();
+  await page.waitForSelector("#total:visible");
+  const total = await page.textContent("#total"),
+    first = await page.textContent("#go");
+  check(total === "12 new levels are waiting!42 of 78 stars" && first === "Play 4-1", "the menu says", total, first);
+  await look("more levels");
+  await page.click("#go");
+  await page.waitForFunction(() => gap.mode === "draw");
+  const { width } = page.viewportSize(),
+    seen = () => page.evaluate(() => gap.draw(0.016)),
+    draw = async (walls) => {
+      for (const l of walls) {
+        const way = await page.evaluate((l) => l.map(([x, z]) => gap.seen(x, 0, z)), l.filter((_, i) => i % 5 === 0 || i === l.length - 1)); // prettier-ignore
+        for (const p of way) p.x = Math.max(4, Math.min(width - 4, p.x));
+        await page.mouse.move(way[0].x, way[0].y);
+        await page.mouse.down();
+        for (const p of way.slice(1)) await page.mouse.move(p.x, p.y, { steps: 4 });
+        await page.mouse.up();
+      }
+    },
+    /* the archer card as soon as there are coins for it, up to that second */
+    fight = async (sec) => {
+      for (;;) {
+        const s = await page.evaluate(() => {
+          for (let i = 0; i < 15 && gap.mode === "fight"; i++) gap.tick(1 / 30 + 1e-9);
+          return { ...gap.g, s: 0, t: gap.g.s.t, wet: gap.g.s.wet.reduce((a, b) => a + b, 0) };
+        });
+        if (s.over || s.t >= sec) return s;
+        const card = page.locator('.c[data-k="archer"]');
+        if (!(await card.evaluate((c) => c.classList.contains("no")))) await card.click();
+      }
+    },
+    card = async () => {
+      await page.evaluate(() => {
+        for (let i = 0; i < 30; i++) gap.tick(0.1);
+        gap.draw(0.016);
+      });
+      return page.textContent("#card");
+    };
+  await page.evaluate(() => (gap.clock.own = true));
+  await seen();
+  const [box, squares] = await page.evaluate(() => [document.getElementById("say").getBoundingClientRect().top, gap.seen(0, 0, 6.2).y]); // prettier-ignore
+  check(width > 600 || box > squares - 1, "the hint lies on the squares", box, squares);
+  await look("a fire");
+  await draw(funnel(3));
+  await page.click("#fight");
+  let s = await fight(100);
+  check(s.over === "lost" && s.why === "cold", "past the fire", s.over, s.why);
+  const says = await card();
+  check(says.includes("went past the fire"), "it says why", says);
+  await page.click("#nw");
+  while (await page.isEnabled("#undo")) await page.click("#undo");
+  await draw(ANSWERS.warm.low);
+  await page.click("#fight");
+  s = await fight(16);
+  check(s.embers[0].took > 50, "the fire takes only", s.embers[0].took);
+  await seen();
+  await look("through the fire");
+  s = await fight(100);
+  check(s.over === "won", "one good wall is", s.over, s.why);
+  await card();
+  await page.click("#nx");
+  check(await page.evaluate(() => gap.g.l.id === "corner" && !gap.lines.length), "next level");
+  await page.evaluate(() => gap.start("socks"));
+  await draw(ANSWERS.socks.round);
+  await seen();
+  await look("a pond");
+  await page.click("#fight");
+  s = await fight(17);
+  check(s.wet > 0 && s.embers[0].took > 5, "wet and burnt", s.wet, s.embers[0].took);
+  await seen();
+  await look("wet");
+  await page.keyboard.press("Escape");
+  await page.click("#ag");
+  check(await page.evaluate(() => gap.mode === "draw" && gap.lines.length === 2), "the walls are gone after a break");
+};
 /** The short runway: somebody who had finished it finds more flights. One stops on the way, may stand there as long as one likes, crashes after
  * the start, reads why, and goes on from the stop with a full tank. */
 const postOnTheWay = async (page, check, look) => {
@@ -5331,7 +5418,10 @@ for (const size of SIZES) {
   if (games.includes("one-more-soldier"))
     jobs.push({ few: true, run: (b) => visit(b, "three places", size, true, oneMoreSoldier) });
   if (games.includes("mind-the-gap"))
-    jobs.push({ few: true, run: (b) => visit(b, "walls and a gap", size, true, mindTheGap) });
+    jobs.push(
+      { few: true, run: (b) => visit(b, "walls and a gap", size, true, mindTheGap) },
+      { few: true, run: (b) => visit(b, "fires and ponds", size, true, firesAndPonds) },
+    );
   if (games.includes("judge-under-the-tree")) {
     jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
     jobs.push({ run: (b) => visit(b, "hand to hand", size, false, handToHand) });

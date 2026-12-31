@@ -22,5 +22,6 @@ Bones, clothes, stances and light come from `fig.py` of [One more soldier](../..
 | `dragon.py`    | the dragon with one, two and three stars                                                                        | `out/e/dragon1.png` | 1, 2 or 3                     |
 | `stake.py`     | six stakes                                                                                                      | `out/e`         |                                   |
 | `rock.py`      | three heaps of rock                                                                                             | `out/e`         |                                   |
+| `ground.py`    | what lies on the ground: a fire, the same one burnt down, two ponds                                             | `out/e`         | samples, threads                  |
 | `card_wood.py` | the picture on the card for wood                                                                                | `out/card-wood.png` |                               |
 | `land.py`      | the land, seen by the same camera as in the game: `land`, or `ford` with a stream                               | `out`           | which one, width, height, samples, threads |

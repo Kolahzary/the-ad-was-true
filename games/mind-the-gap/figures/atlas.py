@@ -17,6 +17,14 @@ S.save(P + 'men.webp', quality=88, method=6)
 D = Image.new('RGBA', (3 * 448, 448))
 for i in range(3): D.paste(small(Image.open(f'out/e/dragon{i + 1}.png').convert('RGBA'), 448, 448), (i * 448, 0))
 live(D, 1.25, 1.06).save(P + 'dragon.webp', quality=88, method=6)
+def lying(i):
+    """what lies on the ground: a soft shadow round the fires, and the ponds are deeper in the middle"""
+    a = live(small(Image.open(f'out/e/ground-{i}.png').convert('RGBA'), 384, 384), 1.38, 1.1); far = Image.radial_gradient('L').resize((384, 384))
+    if i > 1: a = Image.composite(a, Image.merge('RGBA', (*X.Brightness(a.convert('RGB')).enhance(0.6).split(), a.getchannel('A'))), far.point(lambda v: max(0, min(255, int((v - 25) * 2.6)))))
+    under = Image.new('RGBA', a.size, (52, 34, 18, 0)); under.putalpha(far.point(lambda v: max(0, min(110, int((172 - v) * 2.2))))); under.alpha_composite(a); return under
+G = Image.new('RGBA', (4 * 384, 384))
+for i in range(4): G.paste(lying(i), (i * 384, 0))
+G.save(P + 'ground.webp', quality=86, method=6)
 for n in ('land', 'ford'): live(Image.open(f'out/{n}.png').convert('RGB'), 1.38, 1.1).save(f'{P}{n}.webp', quality=82, method=6)
 for a, b in (('a', 'archer'), ('d', 'drummer'), ('dragon', 'dragon'), ('wood', 'wood')): live(small(Image.open(f'out/card-{a}.png').convert('RGBA'), 400, 481), 1.3, 1.06).save(f'{P}card-{b}.webp', quality=88, method=6)
 for f in sorted(os.listdir(P)): print(f, Image.open(P + f).size, os.path.getsize(P + f) // 1024, 'KB')

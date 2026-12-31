@@ -1,4 +1,5 @@
 // What draws: the camera, the land as one picture, everybody as a card out of one sheet (more than a thousand in one go), soft lights, coins.
+import type { Level } from "./rules.ts";
 import type { Rock } from "./crowd.ts";
 import { SQUARES } from "./rules.ts";
 declare const THREE: any;
@@ -106,6 +107,52 @@ export const showLand = (stream?: { from: number; to: number }) => {
 };
 export const flow = (time: number) => (water.material.uniforms.time.value = time % 600);
 
+/* ---------- fires and ponds, flat on the ground ---------- */
+const SPOTS = 8;
+let sheet: any = null;
+const spots = Array.from({ length: SPOTS }, () => {
+  const m = add(
+    new T.PlaneGeometry(2.8, 2.8).rotateX(-Math.PI / 2),
+    new T.ShaderMaterial({
+      ...flat,
+      uniforms: { map: { value: null }, cell: { value: 0 }, time: water.material.uniforms.time },
+      vertexShader:
+        "varying vec2 u; varying vec2 p; void main() { u = uv; vec4 w = modelMatrix * vec4(position, 1.0); p = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }",
+      fragmentShader: `uniform sampler2D map; uniform float cell; uniform float time; varying vec2 u; varying vec2 p;
+void main() {
+  vec4 c = texture2D(map, vec2((cell + clamp(u.x, 0.01, 0.99)) / 4.0, u.y));
+  float d = length(u - 0.5) * 2.8;
+  /* rings of light on the water, and the coals breathe */
+  if (cell > 1.5) c.rgb += vec3(0.5, 0.75, 0.85) * 0.13 * smoothstep(0.75, 1.0, sin(p.x * 3.1 + 2.0 * sin(p.y * 2.3 + time * 0.7) + time) * sin(p.y * 5.3 - time * 0.9 + sin(p.x * 1.7))) * (1.0 - smoothstep(0.7, 0.85, d));
+  else if (cell < 0.5) c.rgb *= 1.0 + 0.22 * sin(time * 5.0 + p.x * 4.0) * (1.0 - smoothstep(0.7, 0.9, d));
+  gl_FragColor = c;
+}`,
+    }),
+    1,
+  );
+  m.visible = false;
+  return m;
+});
+/** Lays the fires and ponds of a level on the ground. */
+export const showSpots = (l: Pick<Level, "embers" | "ponds">) => {
+  const all = [
+    ...(l.ponds ?? []).map((r, i) => ({ ...r, cell: 2 + (i % 2) })),
+    ...(l.embers ?? []).map((r) => ({ ...r, cell: 0 })),
+  ];
+  spots.forEach((m, i) => {
+    const q = all[i];
+    m.visible = !!q;
+    if (!q) return;
+    m.position.set(q.x, 0.01, q.z);
+    m.scale.set(q.r, 1, q.r);
+    m.material.uniforms.map.value = sheet;
+    m.material.uniforms.cell.value = q.cell;
+  });
+};
+/** A fire has burnt down. */
+export const ashes = (l: Pick<Level, "ponds">, n: number) =>
+  (spots[(l.ponds?.length ?? 0) + n].material.uniforms.cell.value = 1);
+
 /* ---------- cards ---------- */
 /** c and r say which field of the sheet; big: it is two fields wide and high. */
 export interface Card {
@@ -119,7 +166,7 @@ export interface Card {
   big?: boolean;
   al?: number;
   light?: number;
-  /** Towards white: somebody is hit. */
+  /** Towards white: somebody is hit. Below 0: wet. */
   pale?: number;
   /** How dark the shadow is. */
   shade?: number;
@@ -159,7 +206,8 @@ void main() {
     k *= mix(1.0, smoothstep(0.1, 0.62, q.y), 0.75 * step(h4.z, 0.01));
   }
   k *= h4.x;
-  k = mix(k, vec3(1.0, 0.93, 0.86) * (0.5 + dot(k, vec3(0.3, 0.55, 0.15))), h4.y);
+  k = mix(k, vec3(1.0, 0.93, 0.86) * (0.5 + dot(k, vec3(0.3, 0.55, 0.15))), max(0.0, h4.y));
+  k = mix(k, vec3(0.05, 0.42, 0.62) * (0.35 + 1.1 * dot(k, vec3(0.3, 0.55, 0.15))), max(0.0, -h4.y));
   gl_FragColor = vec4(k, c.a * al);
 #endif
 }`;
@@ -433,6 +481,7 @@ export const rockCards = (rocks: Rock[]): Card[] =>
 export const init = () => {
   LANDS.land = load("land");
   LANDS.ford = load("ford");
+  sheet = load("ground");
   men = cards(load("men"), [12, 10], 1.95 * (256 / 288), 1.95, 0.9, 1800, 10, 1);
   dragons = cards(load("dragon"), [3, 1], 5.4, 5.4, 0.8, 10, 12);
   signs = cards(signSheet(), [2, 1], 1, 1, 0.5, 60, 23);
@@ -441,4 +490,5 @@ export const init = () => {
 /** Both lands go to the graphics chip at once, so the first ford doesn't stutter. */
 export const warm = () => {
   for (const k in LANDS) ren.initTexture(LANDS[k]);
+  ren.initTexture(sheet);
 };

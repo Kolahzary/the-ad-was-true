@@ -30,6 +30,18 @@ export interface Stream {
   to: number;
   slow: number;
 }
+/** How fast somebody wades through a pond. */
+export const WADE = 0.5;
+/** Fire on the ground. It takes whoever walks through it, but only so many in a second. No stake holds in it. */
+export interface Ember {
+  x: number;
+  z: number;
+  r: number;
+  /** How many in a second. */
+  takes: number;
+  /** After so many it has burnt down. */
+  lasts?: number;
+}
 export interface Field {
   n: number;
   /** Where the first ones stand. */
@@ -38,6 +50,9 @@ export interface Field {
   strong: number;
   rocks?: Rock[];
   stream?: Stream;
+  embers?: Ember[];
+  /** Whoever wades through one is slow, and wet: the fire can't take him any more. The stream makes wet, too. No stake holds in it. */
+  ponds?: Rock[];
   /** Nobody stands nearer to the middle than this: two crowds instead of one. */
   split?: number;
 }
@@ -72,8 +87,8 @@ const XMAX = X0 + NX * CELL,
 /** Half the width of the land: hedges on both sides, wider towards the top. */
 export const HALF = (z: number) => Math.min(13.6, 5.7 + Math.max(0, -z - 5) * 0.5);
 
-/** A finger's line as stakes with the same distance: smoothed, no longer than the wood that is left, and none in the stream. */
-export const stakes = (line: Point[], wood = 1e9, stream?: Stream) => {
+/** A finger's line as stakes with the same distance: smoothed, no longer than the wood that is left, and none in the stream in a pond or in a fire. */
+export const stakes = (line: Point[], wood = 1e9, stream?: Stream, holes: Rock[] = []) => {
   let p: Point[] = line.map(([x, z]) => [x, z]);
   for (let n = 0; n < 2; n++)
     p = p.map((q, i) =>
@@ -81,8 +96,9 @@ export const stakes = (line: Point[], wood = 1e9, stream?: Stream) => {
         ? [(p[i - 1][0] + 2 * q[0] + p[i + 1][0]) / 4, (p[i - 1][1] + 2 * q[1] + p[i + 1][1]) / 4]
         : q,
     );
-  const wet = (z: number) => !!stream && z > stream.from && z < stream.to,
-    out: Point[] = p.length && !wet(p[0][1]) ? [p[0]] : [];
+  const wet = (x: number, z: number) =>
+      (!!stream && z > stream.from && z < stream.to) || holes.some((f) => Math.hypot(x - f.x, z - f.z) < f.r),
+    out: Point[] = p.length && !wet(...p[0]) ? [p[0]] : [];
   let need = GAP,
     used = 0;
   for (let i = 1; i < p.length; i++) {
@@ -95,7 +111,7 @@ export const stakes = (line: Point[], wood = 1e9, stream?: Stream) => {
       az += (bz - az) * k;
       d -= need;
       need = GAP;
-      if (wet(az)) continue;
+      if (wet(ax, az)) continue;
       out.push([ax, az]);
       used += GAP;
     }
@@ -128,6 +144,8 @@ export class Crowd {
   weight: Float32Array;
   /** Goes straight on, whatever stands in his way. */
   straight: Uint8Array;
+  /** Has been in the water. */
+  wet: Uint8Array;
   posts: Post[] = [];
   speed: number;
   through = 0;
@@ -165,6 +183,7 @@ export class Crowd {
     this.pace = f().fill(1);
     this.weight = f().fill(1);
     this.straight = new Uint8Array(n);
+    this.wet = new Uint8Array(n);
     this.still = f();
     this.next = new Int32Array(n);
     this.speed = l.speed;
@@ -377,6 +396,7 @@ export class Crowd {
     this.t += DT;
     const { x, z, vx, vz, on, ox, oz, n, still, sx, sz, near, posts } = this,
       stream = this.l.stream,
+      ponds = this.l.ponds ?? [],
       fast = this.speed * (this.angry && !this.shut ? 1.35 : 1);
     ox.set(x);
     oz.set(z);
@@ -398,7 +418,15 @@ export class Crowd {
         else if (still[i] > 1 && !this.straight[i]) this.look(x[i], z[i]);
       }
       let v = fast * this.pace[i] * (0.88 + 0.24 * ((i * 0.618) % 1));
-      if (stream && z[i] > stream.from && z[i] < stream.to) v *= stream.slow;
+      if (stream && z[i] > stream.from && z[i] < stream.to) {
+        v *= stream.slow;
+        this.wet[i] = 1;
+      }
+      for (const p of ponds)
+        if (Math.hypot(x[i] - p.x, z[i] - p.z) < p.r) {
+          v *= WADE;
+          this.wet[i] = 1;
+        }
       vx[i] += (this.gx * v - vx[i]) * 0.2;
       vz[i] += (this.gz * v - vz[i]) * 0.2;
       x[i] += vx[i] * DT;

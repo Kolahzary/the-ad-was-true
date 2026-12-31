@@ -1,11 +1,25 @@
 // The picture of a fight: takes the rules' numbers and lays out cards and lights. Knows nothing of buttons.
 import { DT, GOAL, HALF, type Point } from "./crowd.ts";
-import { RISE, SQUARES, fits, lands, open, type Event, type Fighter, type Game, type Kind, type Man } from "./rules.ts";
+import {
+  RISE,
+  SQUARES,
+  burning,
+  fits,
+  holes,
+  lands,
+  open,
+  type Event,
+  type Fighter,
+  type Game,
+  type Kind,
+  type Man,
+} from "./rules.ts";
 import * as snd from "./sound.ts";
 import {
   T,
   TAU,
   cam,
+  ashes,
   dragons,
   flow,
   fly,
@@ -18,6 +32,7 @@ import {
   rr,
   scene,
   showLand,
+  showSpots,
   signs,
   soft,
   toss,
@@ -95,7 +110,10 @@ let time = 0,
   rocks: Card[] = [],
   own: { s: number; r: number; light: number; p: number }[] = [],
   since = 0,
-  still = false;
+  still = false,
+  /** How high each fire on the ground leaps up: 1 when it has just taken somebody. */
+  flare: number[] = [],
+  now: Game["l"];
 const ROW: Record<Man, number> = { plain: 0, shield: 5, hammer: 6, quick: 7 };
 export const calm = (v: boolean) => (still = v);
 export const merged = () => rose.some(Boolean);
@@ -106,6 +124,9 @@ const bit = (o: Partial<Bit> & { x: number; z: number; life: number; s: number; 
 /** Another level: its land, its rocks, and a face for everybody. */
 export const load = (g: Game) => {
   showLand(g.l.stream);
+  showSpots(g.l);
+  flare = (g.l.embers ?? []).map(() => 0);
+  now = g.l;
   rocks = rockCards(g.l.rocks ?? []);
   for (const q of g.l.closed ?? [])
     rocks.push({ x: SQUARES[q].x, z: SQUARES[q].z + 0.5, s: 1.02, c: (q % 3) * 2, r: 8, big: true, shade: 0.4 });
@@ -214,6 +235,39 @@ export const tell = (e: Event) => {
         line: true,
       });
     snd.play("knock", 0.3, { gap: 0.09, rate: rr(1.1, 1.4) });
+  } else if (e.k === "embers") {
+    flare[e.n] = 1;
+    for (let n = 0; n < 3; n++)
+      bit({
+        x: e.x + rr(-0.2, 0.2),
+        y: 0.8,
+        z: e.z,
+        vx: rr(-0.8, 0.8),
+        vy: rr(2, 4.5),
+        life: rr(0.35, 0.7),
+        s: 0.06,
+        c: [1, 0.65, 0.2],
+        k: 0.9,
+        line: true,
+      });
+    snd.play("pop", 0.22, { gap: 0.13, rate: rr(1.1, 1.45), pan: e.x / 9 });
+  } else if (e.k === "out") {
+    ashes(now, e.n);
+    snd.play("hiss", 0.6);
+    const f = now.embers![e.n];
+    for (let n = 0; n < 16; n++)
+      bit({
+        x: f.x + rr(-f.r, f.r) * 0.7,
+        y: 0.3,
+        z: f.z + rr(-f.r, f.r) * 0.6,
+        vx: rr(-0.3, 0.3),
+        vy: rr(0.8, 2),
+        life: rr(0.9, 1.7),
+        s: 0.4,
+        grow: 0.9,
+        c: [0.42, 0.39, 0.37],
+        al: 0.4,
+      });
   } else if (e.k === "gate") {
     for (let n = 0; n < Math.min(4, e.n); n++) runners.push({ x: rr(-2.4, 2.4), z: GOAL, t: 0 });
   } else if (e.k === "merged") {
@@ -315,14 +369,17 @@ const crowd = ({ g, mode, rest }: Scene, dt: number) => {
   const { s } = g,
     waits = mode === "draw",
     k = waits ? 1 : Math.min(1, rest / DT),
-    stream = g.l.stream;
+    stream = g.l.stream,
+    ponds = g.l.ponds ?? [],
+    fires = (g.l.embers ?? []).filter((_, n) => burning(g, n));
   let front = -13.5;
   if (!waits) {
     front = -99;
     for (let i = 0; i < s.n; i++) if (s.on[i] && s.z[i] > front) front = s.z[i];
     front -= 1.4;
   }
-  let foam = 0;
+  let foam = 0,
+    steam = 0;
   for (let i = 0; i < s.n; i++) {
     if (!s.on[i]) continue;
     const z = s.oz[i] + (s.z[i] - s.oz[i]) * k;
@@ -331,7 +388,9 @@ const crowd = ({ g, mode, rest }: Scene, dt: number) => {
       x = s.ox[i] + (s.x[i] - s.ox[i]) * k,
       v = Math.hypot(s.vx[i], s.vz[i]),
       special = o.r > 2,
-      wet = !!stream && z > stream.from + 0.1 && z < stream.to + 0.2;
+      wet =
+        (!!stream && z > stream.from + 0.1 && z < stream.to + 0.2) ||
+        ponds.some((p) => Math.hypot(x - p.x, z - p.z) < p.r * 0.96);
     if (!waits) o.p += dt * (2.2 + (special && o.r === 7 ? 13 : 9) * Math.min(1, v));
     put({
       x: x + (waits ? Math.sin(time * 1.7 + i) * 0.02 : 0),
@@ -341,8 +400,28 @@ const crowd = ({ g, mode, rest }: Scene, dt: number) => {
       c: waits ? i % 8 : (o.p | 0) % 8,
       r: o.r,
       light: o.light * (special ? 1.06 : 1),
+      pale: s.wet[i] && g.l.embers ? -0.42 : 0,
       shade: wet ? 0.01 : z > front || o.r === 6 ? 0.45 : special ? 0.02 : 0,
     });
+    /* the fire can't take a wet one: it hisses, and he walks on */
+    if (s.wet[i] && steam < 3 && !waits && Math.random() < dt * 5)
+      for (const f of fires)
+        if (Math.hypot(x - f.x, z - f.z) < f.r) {
+          steam++;
+          snd.play("hiss", 0.16, { gap: 0.22, rate: rr(1.2, 1.7), pan: x / 9 });
+          bit({
+            x,
+            y: 1,
+            z,
+            vx: rr(-0.3, 0.3),
+            vy: rr(1.4, 2.4),
+            life: 0.8,
+            s: 0.26,
+            grow: 0.7,
+            c: [0.93, 0.96, 1],
+            al: 0.5,
+          });
+        }
     /* white water around their legs */
     if (wet && foam < 170 && !waits) {
       foam++;
@@ -417,7 +496,9 @@ const wood = (dt: number, rises: boolean) => {
   }
 };
 /** The wall under the finger, stake by stake. */
-const stroke = (raw: Stroke, stream?: { from: number; to: number }) => {
+const stroke = (raw: Stroke, l: Game["l"]) => {
+  const { stream } = l,
+    none = holes(l);
   let d = 0,
     n = 0;
   raw.seen ??= [];
@@ -430,7 +511,7 @@ const stroke = (raw: Stroke, stream?: { from: number; to: number }) => {
         z = az + ((bz - az) * d) / q;
       raw.seen[n] ??= time;
       const a = Math.min(1, (time - raw.seen[n]) / 0.16);
-      if (!stream || z < stream.from || z > stream.to)
+      if ((!stream || z < stream.from || z > stream.to) && !none.some((f) => Math.hypot(x - f.x, z - f.z) < f.r))
         put({
           x,
           z,
@@ -613,8 +694,50 @@ const TRAIL = [0, 0.07, 0.1, 0.12],
     [22, 0.7, [1, 0.5, 0.06], 0.72, 0.2],
     [14, 0.36, [1, 0.88, 0.48], 0.8, 0.5],
   ];
+/** The fires on the ground: tongues that rise from the coals, wide and red below, thin and yellow above. */
+const campfires = (g: Game, dt: number) => {
+  g.l.embers?.forEach((f, n) => {
+    if (!burning(g, n)) return;
+    const up = (flare[n] = Math.max(0, flare[n] - dt * 4)),
+      many = quality.less > 1 ? 11 : 18;
+    soft.add(f.x, 0.05, f.z, f.r * 1.9, [1, 0.42, 0.08], 0.26 + 0.12 * up + 0.04 * Math.sin(time * 9), 1);
+    for (let i = 0; i < many; i++) {
+      const a = i * 2.4 + n,
+        d = f.r * 0.78 * Math.sqrt((i + 0.5) / many),
+        t = (time * (1.5 + (i % 5) * 0.17) + i * 0.37) % 1,
+        s = f.r * (0.36 - 0.22 * t) * (1 + 0.25 * up),
+        high = (0.15 + t * (1.15 - 0.55 * (d / f.r))) * (1 + 0.45 * up);
+      soft.add(
+        f.x + Math.cos(a) * d * (1 - t * 0.35) + Math.sin(time * 7 + i) * 0.06,
+        high,
+        f.z + Math.sin(a) * d * (1 - t * 0.35),
+        s,
+        t < 0.3 ? [1, 0.82, 0.36] : t < 0.62 ? [1, 0.5, 0.08] : [0.88, 0.22, 0.04],
+        0.62 * (1 - t * t),
+        0.45,
+        0,
+        s * 0.9,
+        0,
+      );
+    }
+    if (Math.random() < dt * 5)
+      bit({
+        x: f.x + rr(-0.6, 0.6),
+        y: 0.8,
+        z: f.z,
+        vx: rr(-0.4, 0.4),
+        vy: rr(1.5, 3),
+        life: rr(0.6, 1.1),
+        s: 0.045,
+        c: [1, 0.6, 0.15],
+        k: 0.9,
+        line: true,
+      });
+  });
+};
 const air = ({ g, rest }: Scene, dt: number) => {
   const { s } = g;
+  campfires(g, dt);
   for (const a of g.air) {
     const q = 1 - (a.t - rest) / 0.35,
       way = (e: number) => [
@@ -715,7 +838,7 @@ export const draw = (sc: Scene, dt: number, before = false, see = true) => {
   for (const r of rocks) put(r);
   crowd(sc, dt);
   wood(dt, true);
-  if (sc.raw && sc.raw.length) stroke(sc.raw, sc.g.l.stream);
+  if (sc.raw && sc.raw.length) stroke(sc.raw, sc.g.l);
   fallen(dt);
   fighters(sc, dt, before);
   air(sc, dt);
