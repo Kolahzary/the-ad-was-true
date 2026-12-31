@@ -17,6 +17,17 @@ const unreadable = () => {
       wrong.push(`${says} is cut off, ${e.scrollWidth} px in ${e.clientWidth}`);
     if (left < -1 || right > innerWidth + 1) wrong.push(`${says} stands outside the screen`);
     if (parseFloat(style.fontSize) < 12) wrong.push(`${says} is only ${style.fontSize} high`);
+    /* after Persian letters the browser would write level 1-4 as 4-1 */
+    for (const n of e.childNodes)
+      for (const m of n.nodeType === 3 ? n.data.matchAll(/[\d۰-۹]+-[\d۰-۹]+/g) : []) {
+        const at = (i) => {
+          const one = document.createRange();
+          one.setStart(n, i);
+          one.setEnd(n, i + 1);
+          return one.getBoundingClientRect().left;
+        };
+        if (at(m.index) > at(m.index + m[0].length - 1)) wrong.push(`${says} has ${m[0]} the wrong way round`);
+      }
   }
   for (const s of between.missed) wrong.push(`"${s}" is still in English`);
   between.missed.clear();
@@ -34,6 +45,12 @@ const GAMES = {
     }
     await page.evaluate(() => digfish.hint());
     await see("a hint");
+    /* somebody who has played: the button and the card on the start page say which level is next */
+    await page.evaluate(() => {
+      digfish.save.done["first-dig"] = 3;
+      digfish.menu();
+    });
+    await see("the menu, one level solved");
     for (const outcome of [
       { won: true, stars: 3, fish: 0 },
       { won: false, stars: 0, cause: "lava", fish: 0 },
@@ -344,6 +361,14 @@ export const spoken = (games, at) => [
             ]),
           );
           for (const [g, english] of tiles) check(english !== has(g, l), g, english ? "is marked EN" : "has no EN");
+          /* the game played last stands above them, with its level */
+          if (games.includes("dig-to-the-fish")) {
+            await page.goto(`${at}dig-to-the-fish/index.html`);
+            await page.evaluate(() => digfish.go("two-ponds"));
+            await page.goto(`${at}index.html`);
+            await page.waitForSelector("#last:visible");
+            await see("the game played last", "last");
+          }
           /* the ones that speak it come first */
           const rest = tiles.findIndex(([, english]) => english);
           check(
