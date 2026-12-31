@@ -446,6 +446,22 @@ const wayOut = async (page, check, look) => {
   await look("stuck");
   await page.click("#again");
   check(!(await blinks()), "restart still blinks after a restart");
+  /* the right three pins, the last one while the rock still rolls: no word about another order, in the line below and on the card */
+  for (const [pause, words, where] of [
+    [0.6, "The right pins, but too soon", "#tip"],
+    [2, "Those were the right pins, but too soon", "#card"],
+  ]) {
+    await open("doorstop");
+    const way = await page.evaluate(() => pin.sim.level.solution);
+    for (const [i, p] of way.entries()) {
+      await wait(i === way.length - 1 ? pause : 3);
+      await tap(p);
+    }
+    await wait(12);
+    const said = await page.locator(where).textContent();
+    check(said.includes(words) && !/another pin|right order exists/.test(said), "after the right pins too soon:", said);
+    await look(where === "#tip" ? "too-soon-stuck" : "too-soon");
+  }
 };
 
 /** Three tools: the card of a lost house waits a moment. Whoever goes back or skips the ad by then must not see it any more. */

@@ -1281,7 +1281,7 @@ const over = () => {
     if (next) $("nx").onclick = () => go(next);
   } else {
     between.lost();
-    c.innerHTML = `<h2>${why(o.reason)}</h2><p>The right order exists. It takes ${level.parPins} ${level.parPins === 1 ? "pull" : "pulls"}.</p><button class="go" id="ag">Try again</button><div class="two"><button id="hn">Show me a pull</button><button id="lv">Levels</button></div>${tried.n >= STUCK ? sendable() : ""}`;
+    c.innerHTML = `<h2>${why(o.reason)}</h2><p>${wayFrom(level, sim.pulled) ? "Those were the right pins, but too soon. Let it all come to rest before you pull the next one." : `The right order exists. It takes ${level.parPins} ${level.parPins === 1 ? "pull" : "pulls"}.`}</p><button class="go" id="ag">Try again</button><div class="two"><button id="hn">Show me a pull</button><button id="lv">Levels</button></div>${tried.n >= STUCK ? sendable() : ""}`;
   }
   $("ag").onclick = () => go(id);
   $("lv").onclick = menu;
@@ -1358,7 +1358,11 @@ const fromLink = () => {
   return !!t;
 };
 addEventListener("hashchange", fromLink);
-const NO_WAY = "He cannot get there now. Restart and try another pin",
+/* every right order wins when things come to rest between the pulls, see test.mjs: whoever loses with one was too quick */
+const stuckWords = () =>
+    wayFrom(level, sim.pulled)
+      ? "The right pins, but too soon. Restart, and wait in between"
+      : "He cannot get there now. Restart and try another pin",
   /** Nothing moves any more, and no order that begins with these pulls gets him there. */
   stuck = () => {
     if (!pulls.length || sim.finished || sim.dying || sim.winLatchedAt !== null) return false;
@@ -1373,7 +1377,7 @@ const hint = () => {
   const way = wayFrom(level, sim.pulled);
   /* a hint only helps from here if there is still a way */
   if (stuck() || sim.winLatchedAt !== null || (way && sim.pulled.length >= way.length)) {
-    $("tip").textContent = stuck() ? NO_WAY : "All the right pins are out. Wait for it";
+    $("tip").textContent = stuck() ? stuckWords() : "All the right pins are out. Wait for it";
     return;
   }
   if (!way) {
@@ -1486,7 +1490,7 @@ const tick = (dt: number) => {
   /* he would stand there for ever: say so, and show the way out */
   if (mode === "play" && !noWay && stuck()) {
     noWay = true;
-    $("tip").textContent = NO_WAY;
+    $("tip").textContent = stuckWords();
     $("again").classList.add("now");
   }
   if (mode === "play" && sim.outcome) {
