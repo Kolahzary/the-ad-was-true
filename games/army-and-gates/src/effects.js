@@ -349,6 +349,7 @@ const FX = {
     fly(0, x, 0.2, 1.1, c, 0.3, 2.2, 5, { add: 0.4, al: 0.8 });
     ring(G.x, 0, c, G.r * 2 + 3.4, 0.5);
     if (ok) {
+      if (!G.ad) between.feel?.("light");
       V.glow = 1;
       bits(G.x, 0.3, 1, 14, CONF, 6, 0.1, 3);
     }
@@ -502,6 +503,7 @@ const FX = {
       setTimeout(yourTurn, 900);
       return;
     }
+    if (!G.br) between.feel?.(G.over == "win" ? "win" : "loss");
     if (G.over == "win") {
       [0, 4, 7, 12, 7, 12, 16].forEach((n, i) =>
         tone(midi(64 + n), 0.22, "triangle", 0.26, midi(64 + n), 0.5 + i * 0.11),

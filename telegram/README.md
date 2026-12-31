@@ -40,7 +40,8 @@ People open the games inside Telegram, from the bot. A small Cloudflare Worker a
   opens the settings page with the box for the code. A code that somebody sends to the bot is never noted: whoever has it has the progress.
 
 What the pages do inside Telegram is at the end of `shared/between.js`: a drag in a game doesn't close the window, Telegram's Back button works like
-the phone's in our app, games pause when the window is made small, and links to other websites open in the browser. Everywhere else it does nothing.
+the phone's in our app, games pause when the window is made small, and links to other websites open in the browser. The phone trembles a little at a
+win and a loss, unless the sound is off. Everywhere else it does nothing.
 
 ## Languages
 

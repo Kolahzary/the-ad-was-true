@@ -1,5 +1,6 @@
 // "Updated" on the tile of a level that plays differently since somebody did it. A win remembers what the level was like, and the badge goes
 // when they win it again. tools/faces.mjs says what a level is like, and the build puts that here.
+import { feelWin } from "./day.ts";
 import { t } from "./texts.ts";
 declare const FACES: { now: Record<string, string>; changed: string[] } | null;
 /* no build, as in the tests of the rules: no badges */
@@ -15,6 +16,7 @@ interface Wins {
 /** Call it with every win, before the save is stored. */
 export const markWon = (save: object, id: string | number) => {
   const s = save as Wins;
+  feelWin();
   if (faces?.now[id]) s.as = { ...s.as, [id]: faces.now[id] };
 };
 export const updated = (save: object, id: string | number): boolean => {

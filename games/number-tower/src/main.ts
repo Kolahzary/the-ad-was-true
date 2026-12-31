@@ -1367,6 +1367,7 @@ const over = () => {
       if (save.day !== today) save.dayStars = 0;
       save.day = today;
       save.dayStars = Math.max(save.dayStars, n);
+      between.feel?.("win");
     } else {
       save.done[id] = Math.max(save.done[id] ?? 0, n);
       markWon(save, id);

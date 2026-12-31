@@ -116,7 +116,8 @@ const crossed = () => {
     bad = most ? most.part : null,
     pair = bad !== null && parts(b)[bad].pair,
     fell = !n && trail.length - 1 !== bad;
-  if (!stars) between.lost();
+  if (stars) between.feel?.("win");
+  else between.lost();
   if (stars > was) {
     won.done[b.id] = stars;
     keep("bridges", JSON.stringify(won));

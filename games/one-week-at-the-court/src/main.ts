@@ -619,6 +619,7 @@ const theEnd = () => {
     w = W.worst(S),
     first = !save.done[id];
   save.done[id] = e.stars;
+  between.feel?.(e.stars > 1 ? "win" : "loss");
   const seed = save.week!.seed,
     moves = save.week!.did,
     here = court;

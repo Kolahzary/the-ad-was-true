@@ -158,6 +158,7 @@ export const table = () => {
 
 /** From which version Telegram knows what a page asks for. Everything else has always been there. */
 const SINCE = {
+  web_app_trigger_haptic_feedback: 6.1,
   web_app_invoke_custom_method: 6.9,
   web_app_request_write_access: 6.9,
   web_app_setup_swipe_behavior: 7.7,

@@ -295,6 +295,7 @@ const FX = {
     setTimeout(() => perkModal(list), 650);
   },
   win() {
+    between.feel?.("win");
     if (first()) keep("picnicBest", Math.max(kept("picnicBest") || 0, G.slices) + "");
     [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, 0.24, "triangle", 0.28, f, i * 0.12));
     for (let i = 0; i < 8; i++)

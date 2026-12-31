@@ -1865,8 +1865,10 @@ const over = () => {
   mode = "over";
   if (o.won) {
     const n = game.stars;
-    if (endless) save.night = Math.max(save.night, endless + 1);
-    else {
+    if (endless) {
+      save.night = Math.max(save.night, endless + 1);
+      between.feel?.("win");
+    } else {
       save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
       markWon(save, level.id);
     }

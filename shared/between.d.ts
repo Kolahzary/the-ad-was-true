@@ -4,6 +4,8 @@ declare const between: {
   telegram?: true;
   /** Lets the player choose somebody to send this game to. */
   share?(game: string, title: string): void;
+  /** The phone trembles a little, unless the sound is off. markWon(), wonDay() and lost() call it: a game only does so for what these don't know. */
+  feel?(what: "win" | "loss" | "light"): void;
   /** Asks for an icon on the phone's home screen. Only there while it is possible. */
   icon?(): void;
   /** "Write to me when there is something new", see shared/letters.js. Only inside Telegram. */

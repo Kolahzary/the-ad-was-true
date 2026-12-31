@@ -1242,12 +1242,14 @@ const over = () => {
     if (day === null) {
       save.done[q] = Math.max(save.done[q] ?? 0, n);
       markWon(save, q);
-    } else
+    } else {
       save.day = {
         n: day,
         stars: Math.max(n, save.day?.n === day ? save.day.stars : 0),
         run: save.day?.n === day ? save.day.run : save.day?.n === day - 1 ? save.day.run + 1 : 1,
       };
+      between.feel?.("win");
+    }
     store();
     lastTry = null;
     const won = day === null ? odds[q] : pageOf(day)[2],

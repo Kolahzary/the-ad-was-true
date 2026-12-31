@@ -519,6 +519,7 @@ const finish = () => {
   }
   store();
   play(n === 1 ? "won" : "lost");
+  if (n > 1) between.feel?.("loss");
   const all = race.others
       .map((o, i) => ({ name: track.rivals[i].name, n: o.done, bag: track.rivals[i].bag, me: false }))
       .concat([{ name: "You", n: race.me.done, bag, me: true }])

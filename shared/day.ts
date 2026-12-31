@@ -4,6 +4,10 @@ export const dayNow = () => {
   const d = new Date();
   return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
 };
+/** In Telegram the phone trembles a little. The rules also run without a page. */
+export const feelWin = () => {
+  if (typeof between !== "undefined") between.feel?.("win");
+};
 /** The part of a save that this needs. */
 interface Row {
   /** The day that was won last, and how many in a row. */
@@ -16,6 +20,7 @@ interface Row {
  * "first" win of that day, or won "again". "late" changes nothing: a newer day is done already.
  */
 export const wonDay = (today: Row, day: number): "first" | "again" | "late" => {
+  feelWin();
   if (today.day === day) return "again";
   /* a day that hasn't come yet is from a clock that was wrong once, and must not stop the row for ever */
   if (day < today.day && today.day <= dayNow()) return "late";

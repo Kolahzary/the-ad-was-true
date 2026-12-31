@@ -3353,6 +3353,27 @@ const inTelegram = async (page, check, look) => {
   check((await told("web_app_setup_back_button")).is_visible, "a game has no Back button");
   await page.click("#skip");
   await play(page, "pull-the-pin");
+  /* the phone trembles at a win and otherwise at a loss, once, and not at all while the sound is off */
+  const trembles = () =>
+      tg.events.filter((e) => e.type === "web_app_trigger_haptic_feedback").map((e) => Object.values(e.data).join(" ")),
+    ends = async (won) => {
+      const before = trembles().length;
+      await page.evaluate(() => pin.go("the-door"));
+      await page.evaluate((won) => (pin.sim.outcome = { won, stars: 3, reason: "lava" }), won);
+      await until("no card at the end", () => page.isVisible("#card"));
+      await page.waitForTimeout(100);
+      return trembles().slice(before).join();
+    };
+  check(!trembles().length, "trembles before anything is won");
+  const felt = [await ends(true), await ends(false)];
+  await page.evaluate(() => between.mute(true));
+  felt.push(await ends(true));
+  await page.evaluate(() => between.mute(false));
+  check(
+    felt.join("|") === "notification success|notification warning|",
+    "a win, a loss and a quiet win feel like",
+    felt,
+  );
   await tell("visibility_changed", { is_visible: false });
   check(await page.evaluate(() => document.hidden), "goes on while the window is small");
   await tell("visibility_changed", { is_visible: true });

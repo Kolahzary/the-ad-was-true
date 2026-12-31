@@ -359,6 +359,12 @@ addEventListener("click", (e) => {
       },
       root = new URL("../", mine),
       here = location.pathname.slice(root.pathname.length),
+      feels = {
+        win: { type: "notification", notification_type: "success" },
+        /* "error" is much harder, and one loses often */
+        loss: { type: "notification", notification_type: "warning" },
+        light: { type: "impact", impact_style: "light" },
+      },
       start = here === "" || here === "index.html",
       /* t.me/<bot>?startapp=pull-the-pin opens the start page and says which game was meant */
       meant = start && new URLSearchParams(location.search).get("tgWebAppStartParam"),
@@ -378,6 +384,20 @@ addEventListener("click", (e) => {
       send("web_app_setup_back_button", { is_visible: !start });
       send("web_app_request_safe_area");
       send("web_app_request_content_safe_area");
+    };
+    /* the phone trembles a little. A win can be told twice, or as a win that is none: what is said last counts */
+    let end = null,
+      can = false;
+    try {
+      can = parseFloat(sessionStorage.telegram) >= 6.1;
+    } catch {
+      /* private mode */
+    }
+    between.feel = (what) => {
+      if (!can || between.muted() || document.hidden) return;
+      if (what === "light") return send("web_app_trigger_haptic_feedback", feels.light);
+      if (!end) setTimeout(() => (send("web_app_trigger_haptic_feedback", feels[end]), (end = null)));
+      end = what;
     };
     /* what Telegram's own buttons cover on a full screen. The pages know these two from phones with a notch */
     const covered = { safe_area_changed: {}, content_safe_area_changed: {} },
@@ -755,6 +775,7 @@ addEventListener("click", (e) => {
   /** The try that began last is lost. */
   between.lost = () => {
     if (between.level) between.level.lost = true;
+    between.feel?.("loss");
     hear("lost");
   };
   /** Pull the pin and Save the dog: how it was played, solved or lost. */

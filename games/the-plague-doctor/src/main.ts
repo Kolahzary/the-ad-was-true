@@ -527,6 +527,7 @@ const end = () => {
     play("won");
     if (town.id === "strange") {
       save.strange = { won: save.strange.won + 1, n: save.strange.n + 1 };
+      between.feel?.("win");
     } else {
       save.done[town.id] = Math.max(save.done[town.id] ?? 0, got);
       markWon(save, town.id);
