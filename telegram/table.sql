@@ -82,3 +82,11 @@ CREATE TABLE IF NOT EXISTS rounds (
   levels TEXT NOT NULL,
   news TEXT NOT NULL
 );
+
+-- In which language the bot writes to somebody: what they chose in the Settings of the games, or what their Telegram had when they
+-- wished for something or asked for news. Without a row: English, or what their Telegram says.
+CREATE TABLE IF NOT EXISTS langs (
+  who INTEGER PRIMARY KEY,
+  lang TEXT NOT NULL,
+  chosen INTEGER NOT NULL DEFAULT 0
+);

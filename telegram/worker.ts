@@ -1,7 +1,8 @@
 // The Telegram bot. Telegram sends what people write and tap to this Worker, and the answer goes back in the reply. README.md says how
 // to put it online. What it says is in chat.ts, what it notes in notes.ts, how it understands voice messages in voice.ts.
 import { answer, games, linkTo, tapped, type Answer, type Env, type Message } from "./chat.ts";
-import { caller, parts, repair, status } from "./connect.ts";
+import { button, caller, parts, repair, status } from "./connect.ts";
+import { keep, kept, langOf, ours, words } from "./languages.ts";
 import { news, round } from "./news.ts";
 import { notes, works } from "./notes.ts";
 import { owner } from "./owner.ts";
@@ -11,7 +12,7 @@ import { hear } from "./voice.ts";
 interface Tap {
   id?: unknown;
   data?: unknown;
-  from?: { id?: unknown };
+  from?: { id?: unknown; language_code?: unknown };
   message?: Message;
 }
 /** What Telegram has to show with every message: made from the token, so there is no second secret to keep. */
@@ -20,29 +21,40 @@ const fromTelegram = async (request: Request, env: Env) => {
   if (!env.BOT_TOKEN) return false;
   return same(request.headers.get("x-telegram-bot-api-secret-token") ?? "", await secretOf(env.BOT_TOKEN));
 };
-/** Who has the page open, or 0. Telegram signs what it tells a page: https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app */
+/** Who has the page open and in which language their Telegram is, or nothing. Telegram signs what it tells a page: https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app */
 const playerOf = async (data: string, token: string) => {
   const told = new URLSearchParams(data),
     hash = told.get("hash") ?? "";
   told.delete("hash");
   const lines = [...told].map(([k, v]) => `${k}=${v}`).sort();
-  if (!same(hash, hex(await hmac(await hmac(bytes("WebAppData"), token), lines.join("\n"))))) return 0;
+  if (!same(hash, hex(await hmac(await hmac(bytes("WebAppData"), token), lines.join("\n"))))) return;
   /* somebody may have copied it from an old window */
-  if (!(Date.now() / 1000 - Number(told.get("auth_date")) < 86400)) return 0;
+  if (!(Date.now() / 1000 - Number(told.get("auth_date")) < 86400)) return;
   try {
-    const { id } = JSON.parse(told.get("user") ?? "") as { id?: unknown };
-    return typeof id === "number" ? id : 0;
+    const { id, language_code: code } = JSON.parse(told.get("user") ?? "") as { id?: unknown; language_code?: unknown };
+    return typeof id === "number" && id ? { id, code } : undefined;
   } catch {
-    return 0;
+    return;
   }
 };
+/** The bot as it is for this person: in their language. code: what their Telegram has. */
+const envFor = async (env: Env, who: number, code: unknown): Promise<Env> => {
+  const row = await kept(env.WISHES, who);
+  return { ...env, lang: langOf(env.LANGS, row?.chosen && row.lang, code) };
+};
+/** The button next to the text field in this chat. */
+const setButton = (env: Env, who: number) =>
+  caller(env.BOT_TOKEN!, fetch)("setChatMenuButton", {
+    chat_id: who,
+    menu_button: button(env.SITE, words(env.lang).play),
+  }).catch(() => {});
 
 /** What a page inside Telegram sends, and who has it open. */
 const asked = async (request: Request, env: Env) => {
   const reply = (status: number, body: object = {}) =>
     Response.json(body, { status, headers: { "access-control-allow-origin": new URL(env.SITE).origin } });
   if (!env.BOT_TOKEN) return { no: reply(503) };
-  let q = null as { data?: unknown; game?: unknown; games?: unknown; do?: unknown } | null;
+  let q = null as { data?: unknown; game?: unknown; games?: unknown; do?: unknown; lang?: unknown } | null;
   try {
     const text = await request.text();
     if (text.length < 10000) q = JSON.parse(text) as typeof q;
@@ -50,34 +62,46 @@ const asked = async (request: Request, env: Env) => {
     /* the same as nothing */
   }
   const user = typeof q?.data === "string" && (await playerOf(q.data, env.BOT_TOKEN));
-  return user ? { q: q!, user, reply } : { no: reply(403) };
+  return user ? { q: q!, user: user.id, env: await envFor(env, user.id, user.code), reply } : { no: reply(403) };
 };
 /** The same when it is about one game. */
-const fromPage = async (request: Request, env: Env) => {
-  const { no, q, user, reply } = await asked(request, env);
+const fromPage = async (request: Request, world: Env) => {
+  const { no, q, user, env, reply } = await asked(request, world);
   if (no) return { no };
   const { game } = q;
-  const g = (await games(env.SITE)).find((g) => g.game === game);
-  return g ? { g, user, reply } : { no: reply(404) };
+  const g = (await games(env)).find((g) => g.game === game);
+  return g ? { g, user, env, reply } : { no: reply(404) };
 };
 /** One tap in a game: more levels, please. The page says what came of it. */
-const wish = async (request: Request, env: Env) => {
-  const { no, g, user, reply } = await fromPage(request, env);
+const wish = async (request: Request, world: Env) => {
+  const { no, g, user, env, reply } = await fromPage(request, world);
   if (no) return no;
+  /* so that we write back in the same language */
+  if (env.lang !== "en") await keep(env.WISHES, user, env.lang!);
   const { is } = await notes(env.WISHES, user).note("more", "", { game: g.game });
   return reply(is === "down" ? 503 : 200, { is });
 };
 /** The switch in Settings: news about the games, please. */
-const switched = async (request: Request, env: Env) => {
-  const { no, q, user, reply } = await asked(request, env);
+const switched = async (request: Request, world: Env) => {
+  const { no, q, user, env, reply } = await asked(request, world);
   if (no) return no;
   if (q.do !== "on" && q.do !== "off" && q.do !== "is") return reply(400);
   const on = await news(env, user, q.do, q.games);
   return on === undefined ? reply(503) : reply(200, { on });
 };
+/** Somebody has chosen a language in Settings: from now on the bot speaks it too. */
+const chose = async (request: Request, world: Env) => {
+  const { no, q, user, env, reply } = await asked(request, world);
+  if (no) return no;
+  const lang = ours(q.lang);
+  if (!lang) return reply(400);
+  if (!(await keep(env.WISHES, user, lang, true))) return reply(503);
+  await setButton({ ...env, lang }, user);
+  return reply(200, { lang });
+};
 /** A card with the picture, a word about the game and a Play button. The player chooses who gets it, the bot only learns which game. */
-const share = async (request: Request, env: Env) => {
-  const { no, g, user, reply } = await fromPage(request, env);
+const share = async (request: Request, world: Env) => {
+  const { no, g, user, env, reply } = await fromPage(request, world);
   if (no) return no;
   try {
     const made = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/savePreparedInlineMessage`, {
@@ -100,7 +124,7 @@ const share = async (request: Request, env: Env) => {
                 show_above_text: true,
               },
             },
-            reply_markup: { inline_keyboard: [[{ text: "Play", url: linkTo(env.BOT, g.game) }]] },
+            reply_markup: { inline_keyboard: [[{ text: words(env.lang).play, url: linkTo(env.BOT, g.game) }]] },
           },
           allow_user_chats: true,
           allow_group_chats: true,
@@ -116,7 +140,7 @@ const share = async (request: Request, env: Env) => {
 };
 
 const done = (status = 200) => new Response(null, { status }),
-  mine = async (env: Env) => parts(env.SITE, env.HERE, env.BOT_TOKEN ? await secretOf(env.BOT_TOKEN) : "");
+  mine = async (env: Env) => parts(env.SITE, env.HERE, env.BOT_TOKEN ? await secretOf(env.BOT_TOKEN) : "", env.LANGS);
 /** The answer goes back in the reply, so the bot doesn't have to ask Telegram for anything. */
 const speak = (said: Answer | undefined, about: Message) =>
   said
@@ -136,6 +160,7 @@ export default {
     if (request.method === "POST" && pathname === "/share") return share(request, env);
     if (request.method === "POST" && pathname === "/wish") return wish(request, env);
     if (request.method === "POST" && pathname === "/news") return switched(request, env);
+    if (request.method === "POST" && pathname === "/lang") return chose(request, env);
     if (pathname === "/look") return owner(request, env);
     if (request.method === "GET" && pathname === "/status") {
       if (!last || Date.now() - last.at > 60000)
@@ -170,9 +195,19 @@ export default {
         later?.waitUntil(off);
       }
       if (typeof tap.data !== "string" || typeof tap.from?.id !== "number") return done();
-      return speak(await tapped(tap.data, env, tap.from.id), message);
+      return speak(
+        await tapped(tap.data, await envFor(env, tap.from.id, tap.from.language_code), tap.from.id),
+        message,
+      );
     }
     if (typeof message.from?.id !== "number") return done();
+    const who = message.from.id,
+      begins = /^\/start\b(?:.*language-([a-z]{2})$)?/.exec(`${message.text}`),
+      /* t.me/<bot>?start=language-fa: also before that language is live, to read it */
+      wanted = ours(begins?.[1]);
+    if (wanted) await keep(env.WISHES, who, wanted, true);
+    const theirs = await envFor(env, who, message.from.language_code);
+    if (begins && (wanted || theirs.lang !== "en")) later?.waitUntil(setButton(theirs, who));
     /* understanding a voice message takes a few seconds: until then the chat says that the bot is writing */
     const listen = (file: string) => {
       later?.waitUntil(
@@ -180,7 +215,7 @@ export default {
       );
       return hear(file, env, fetch);
     };
-    return speak(await answer(message, env, message.from.id, listen), message);
+    return speak(await answer(message, theirs, who, listen), message);
   },
   async scheduled(when: { scheduledTime?: number } | undefined, env: Env) {
     /* one that fails doesn't stop the other. Both are tried again in fifteen minutes */

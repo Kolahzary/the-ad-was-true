@@ -6,6 +6,7 @@
 //   node telegram/notes.mjs ask 9 "Which phone is it?"         a question about a report. The answer is added to it
 //   node telegram/notes.mjs news                               what the bot writes next to those who want news. The first one waits for --send
 //   node telegram/notes.mjs forget 9                           all from the person of note 9, when they ask for it
+//   ... tell 3,8 pull-the-pin "Your wish is here!" --tr "Dileğin geldi!" --fa "آرزوت رسید!"    the same for whoever reads Turkish or Persian
 // tell and ask only show the message and to how many people it would go. With --send at the end it goes out.
 import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -13,6 +14,12 @@ import { join } from "node:path";
 
 const args = process.argv.slice(2),
   send = args.at(-1) === "--send" && !!args.pop(),
+  texts = Object.fromEntries(
+    ["tr", "fa"].flatMap((l) => {
+      const at = args.indexOf(`--${l}`);
+      return at < 0 ? [] : [[l, args.splice(at, 2)[1]]];
+    }),
+  ),
   [what = "list", which = "", ...more] = args,
   HERE =
     process.env.BOT_AT ?? /"HERE": "([^"]+)"/.exec(readFileSync(new URL("wrangler.jsonc", import.meta.url), "utf8"))[1],
@@ -46,8 +53,9 @@ try {
     }
     if (!notes.length) console.log("Nothing new.");
   } else if (what === "news") {
-    const { state, people, message } = await json({ do: "news", send });
+    const { state, people, message, others } = await json({ do: "news", send });
     console.log(`${state}, ${people} people\n\n${message?.text ?? "Nothing new yet."}`);
+    for (const m of Object.values(others)) if (m) console.log(`\n${m.text}`);
   } else if (what === "file") {
     const r = await ask({ do: "file", ids });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).problem);
@@ -56,12 +64,20 @@ try {
     console.log(to);
   } else if (what === "tell" || what === "ask") {
     const [text, game] = what === "tell" ? [more[1], more[0]] : [more[0]],
-      q = { do: what, ids, text, game };
+      q = { do: what, ids, text, texts, game };
     if (!send) {
-      const { message, people } = await json(q);
-      console.log(`${message.text}\n`);
-      for (const row of message.reply_markup.inline_keyboard) console.log(row.map((b) => `[${b.text}]`).join(" "));
-      console.log(`\nTo ${people} people. Nothing is sent yet: add --send.`);
+      const { message, others, people, langs, missing } = await json(q);
+      for (const m of [message, ...Object.values(others)]) {
+        console.log(`${m.text}\n`);
+        for (const row of m.reply_markup.inline_keyboard) console.log(row.map((b) => `[${b.text}]`).join(" "));
+        console.log();
+      }
+      const each = Object.entries(langs).map(([l, n]) => `${l} ${n}`);
+      console.log(
+        `To ${people} people${each.length > 1 || others.tr || others.fa ? ` (${each.join(", ")})` : ""}. Nothing is sent yet: add --send.`,
+      );
+      if (missing.length)
+        console.log(`Not everybody reads that: it also needs ${missing.map((l) => `--${l}`).join(", ")}.`);
     } else
       for (;;) {
         const a = await json({ ...q, send: true });

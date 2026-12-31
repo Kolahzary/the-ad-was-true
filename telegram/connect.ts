@@ -1,8 +1,12 @@
 // How the bot has to be set up at Telegram. The Worker looks after it by itself, setup.mjs does it by hand.
+import { live, words, type Lang } from "./languages.ts";
+
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 type Now = Record<string, unknown>;
 interface Part {
   get: string;
+  /** What it is asked with. */
+  of?: Now;
   set: string;
   want: Now;
   right: (now: Now) => boolean;
@@ -29,47 +33,52 @@ export const caller =
     return answer.result as Now;
   };
 
-const COMMANDS = [
-    { command: "games", description: "Pick a game" },
-    { command: "ads", description: "You saw an ad? Find a game like it" },
-    { command: "wish", description: "Show me an ad you'd love to play, or ask for more levels" },
-    { command: "bug", description: "Something is broken? Tell me" },
-    { command: "progress", description: "Bring your stars from the app or the website" },
-    { command: "app", description: "The app for Android" },
-    { command: "start", description: "What this is" },
-  ],
-  /** What Telegram sends on: what people write, and taps on buttons that are not links. */
-  UPDATES = ["message", "callback_query"],
-  /* also what we keep: it stands here once, and not in every answer */
-  ABOUT =
-    "You know the ads. These are the games from them, for real.\n\nSend me an ad you'd love to play: a picture, a video or its name. I keep your message, so that I can write to you when the game is there.",
-  SHORT = "The games from the ads, for real.",
+/** What Telegram sends on: what people write, and taps on buttons that are not links. */
+const UPDATES = ["message", "callback_query"],
   lines = (all: unknown) =>
     Array.isArray(all) ? all.map((c) => `${c?.command} ${c?.description}`).join("\n") : "nothing";
 
 /** An old error stays there for ever, also when everything works again. */
 const lately = (hook: Now) => Date.now() / 1000 - Number(hook.last_error_date ?? 0) < 3600;
 
+/** The menu and the texts around the chat. Without a language: for everybody whose language we don't have. */
+const texts = (lang: Lang): Part[] => {
+  const w = words(lang),
+    of = lang === "en" ? {} : { language_code: lang },
+    commands = Object.entries(w.menu).map(([command, description]) => ({ command, description }));
+  return [
+    {
+      get: "getMyCommands",
+      set: "setMyCommands",
+      of,
+      want: { commands, ...of },
+      right: (now) => lines(now) === lines(commands),
+    },
+    {
+      get: "getMyDescription",
+      set: "setMyDescription",
+      of,
+      want: { description: w.about, ...of },
+      right: (now) => now.description === w.about,
+    },
+    {
+      get: "getMyShortDescription",
+      set: "setMyShortDescription",
+      of,
+      want: { short_description: w.short, ...of },
+      right: (now) => now.short_description === w.short,
+    },
+  ];
+};
+/** The button next to the text field. */
+export const button = (site: string, text: string) => ({ type: "web_app", text, web_app: { url: site } });
+
 /** Everything that has to be right, and how to see whether it is. The connection comes last: with it the bot begins to answer. */
-export const parts = (site: string, here: string, secret: string): Part[] => [
-  {
-    get: "getMyCommands",
-    set: "setMyCommands",
-    want: { commands: COMMANDS },
-    right: (now) => lines(now) === lines(COMMANDS),
-  },
-  {
-    get: "getMyDescription",
-    set: "setMyDescription",
-    want: { description: ABOUT },
-    right: (now) => now.description === ABOUT,
-  },
-  {
-    get: "getMyShortDescription",
-    set: "setMyShortDescription",
-    want: { short_description: SHORT },
-    right: (now) => now.short_description === SHORT,
-  },
+export const parts = (site: string, here: string, secret: string, langs?: string): Part[] => [
+  ...texts("en"),
+  ...live(langs)
+    .filter((l) => l !== "en")
+    .flatMap(texts),
   /* the buttons only work in a chat with the bot itself */
   {
     get: "getMe",
@@ -80,8 +89,8 @@ export const parts = (site: string, here: string, secret: string): Part[] => [
   {
     get: "getChatMenuButton",
     set: "setChatMenuButton",
-    want: { menu_button: { type: "web_app", text: "Play", web_app: { url: site } } },
-    right: (now) => now.text === "Play" && (now.web_app as Now | undefined)?.url === site,
+    want: { menu_button: button(site, words().play) },
+    right: (now) => now.text === words().play && (now.web_app as Now | undefined)?.url === site,
   },
   {
     get: "getWebhookInfo",
@@ -125,7 +134,7 @@ export const repair = async (token: string, all: Part[], fetch: Fetch) => {
     const one = { set: part.set, ok: false, did: false, now: {} as Now, problem: "" };
     out.push(one);
     try {
-      one.now = await call(part.get);
+      one.now = await call(part.get, part.of);
       one.ok = part.right(one.now);
       if (one.ok) continue;
       await put(token, part, fetch);

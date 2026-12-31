@@ -2,8 +2,9 @@
 // Whoever asks has to show our own secret (LOOK). It gives out only files of notes, and never the bot's token or somebody's number.
 import { games, talk, type Env } from "./chat.ts";
 import { caller } from "./connect.ts";
+import { langOf, LANGS, type Lang } from "./languages.ts";
 import { look } from "./news.ts";
-import { blocked, fileOf, forget, list, mark, notes, told, waiting } from "./notes.ts";
+import { blocked, fileOf, forget, list, mark, notes, told, tongues, waiting } from "./notes.ts";
 import { same } from "./sums.ts";
 import { load } from "./voice.ts";
 
@@ -15,6 +16,8 @@ type Asked = {
   ids?: unknown;
   topic?: unknown;
   text?: unknown;
+  /** The same in other languages: { tr: "...", fa: "..." } */
+  texts?: unknown;
   game?: unknown;
   send?: unknown;
 };
@@ -50,27 +53,49 @@ export const owner = async (request: Request, env: Env): Promise<Response> => {
   if (q.do !== "tell" && q.do !== "ask") return no(400, "I don't know that one.");
   /* tell: a wish is there or something is repaired. ask: a question about a report, and what they answer belongs to it */
   const asking = q.do === "ask",
-    g = q.game ? (await games(env.SITE)).find((g) => g.game === q.game) : undefined;
-  if (!text || text.length > 1000) return no(400, "What should it say?");
+    texts = { ...(q.texts as object | undefined), en: text } as Partial<Record<Lang, string>>,
+    g = q.game ? (await games(env)).find((g) => g.game === q.game) : undefined;
+  if (!text || Object.values(texts).some((t) => typeof t !== "string" || !t.trim() || t.length > 1000))
+    return no(400, "What should it say?");
   if (q.game && !g) return no(400, "There is no such game on the website.");
   if (asking && ids.length > 1) return no(400, "Only about one.");
-  const { say, open } = talk(env),
-    message = say(
-      text,
-      asking
-        ? [[{ text: "Stop messages", callback_data: "stop" }]]
-        : [[open("Play", g?.game), { text: "Stop messages", callback_data: "stop" }]],
-      g && !asking ? `${env.SITE}${g.game}/index.html` : "",
+  const messageIn = (lang: Lang) => {
+      const { w, say, open } = talk({ ...env, lang }),
+        stop = { text: w.stop, callback_data: "stop" };
+      return say(
+        texts[lang]!,
+        asking ? [[stop]] : [[open(w.play, g?.game), stop]],
+        g && !asking ? `${env.SITE}${g.game}/index.html` : "",
+      );
+    },
+    all = await waiting(db, ids, 500),
+    rows = new Map((await tongues(db, all)).map((t) => [t.who, t])),
+    of = (who: number) => {
+      const t = rows.get(who);
+      return langOf(env.LANGS, t?.chosen && t.lang, t?.lang);
+    },
+    /* how many read which language */
+    langs = Object.fromEntries(
+      LANGS.map((l) => [l, all.filter((who) => of(who) === l).length] as const).filter(([, n]) => n),
     ),
-    all = await waiting(db, ids, 500);
-  if (q.send !== true) return Response.json({ message, people: all.length });
+    missing = Object.keys(langs).filter((l) => !texts[l as Lang]);
+  if (q.send !== true)
+    return Response.json({
+      message: messageIn("en"),
+      others: Object.fromEntries(LANGS.filter((l) => l !== "en" && texts[l]).map((l) => [l, messageIn(l)])),
+      people: all.length,
+      langs,
+      missing,
+    });
+  if (missing.length)
+    return no(400, `Somebody reads another language: say it with ${missing.map((l) => `--${l}`)} too.`);
   const call = caller(token, fetch),
     out = { sent: 0, blocked: 0, left: 0, problem: "" };
   for (const who of all.slice(0, ONCE)) {
     /* first noted, then sent: when something goes wrong in between, one message is missing. The other way round somebody would get two */
     if (!asking && !(await told(db, ids, who))) continue;
     try {
-      await call("sendMessage", { chat_id: who, ...message });
+      await call("sendMessage", { chat_id: who, ...messageIn(of(who)) });
       if (asking) await notes(db, who).asks("back", `${ids[0]}`);
       out.sent++;
     } catch (e) {

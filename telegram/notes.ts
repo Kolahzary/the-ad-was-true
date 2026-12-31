@@ -52,7 +52,7 @@ export const clean = (text: string) =>
 export const fits = (words: string) => /[\p{L}\p{N}]/u.test(words) && [...words].length <= LONGEST;
 
 /** Never throws and never waits long: the bot has to answer. */
-const soon = async <T>(what: () => Promise<T>, otherwise: T): Promise<T> => {
+export const soon = async <T>(what: () => Promise<T>, otherwise: T): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([what(), new Promise<T>((late) => (timer = setTimeout(() => late(otherwise), 5000)))]);
@@ -275,7 +275,9 @@ export const works = (db: Table | undefined) =>
   db
     ? soon(async () => {
         await db.batch(
-          ["notes", "parts", "talks", "silent", "news", "rounds"].map((t) => db.prepare(`SELECT 1 FROM ${t} LIMIT 1`)),
+          ["notes", "parts", "talks", "silent", "news", "rounds", "langs"].map((t) =>
+            db.prepare(`SELECT 1 FROM ${t} LIMIT 1`),
+          ),
         );
         return true;
       }, false)
@@ -320,6 +322,15 @@ export const waiting = async (db: Table, ids: number[], most: number) =>
         .bind(JSON.stringify(ids), most),
     ])
   )[0].results.map((r) => r.who as number);
+/** In which language we last wrote with these people. Whoever isn't in it gets English. */
+export const tongues = async (db: Table, who: number[]) =>
+  (
+    await db.batch([
+      db
+        .prepare("SELECT who, lang, chosen FROM langs WHERE who IN (SELECT value FROM json_each(?1))")
+        .bind(JSON.stringify(who)),
+    ])
+  )[0].results as { who: number; lang: string; chosen: number }[];
 /** Says that this person is told, before the message goes out: rather no message than two. False: somebody else has just done it. */
 export const told = async (db: Table, ids: number[], who: number, yes = true) => {
   const [r] = await db.batch([
@@ -336,9 +347,10 @@ export const told = async (db: Table, ids: number[], who: number, yes = true) =>
 export const blocked = (db: Table, who: number) => notes(db, who).silent(true, "blocked");
 /** For whoever asks us to: all that we have from the person of this note. */
 export const forget = async (db: Table, id: number) => {
-  const [, , , gone] = await db.batch([
+  const [, , , , gone] = await db.batch([
     db.prepare("DELETE FROM parts WHERE note = ?1 OR who = (SELECT who FROM notes WHERE id = ?1)").bind(id),
     db.prepare("DELETE FROM talks WHERE who = (SELECT who FROM notes WHERE id = ?1)").bind(id),
+    db.prepare("DELETE FROM langs WHERE who = (SELECT who FROM notes WHERE id = ?1)").bind(id),
     db.prepare("DELETE FROM news WHERE who = (SELECT who FROM notes WHERE id = ?1)").bind(id),
     db.prepare("DELETE FROM notes WHERE id = ?1 OR who = (SELECT who FROM notes WHERE id = ?1) RETURNING id").bind(id),
   ]);

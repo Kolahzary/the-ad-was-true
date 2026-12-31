@@ -9,6 +9,8 @@
   "vars": {
     "SITE": "https://kolahzary.github.io/the-ad-was-true/",
     "BOT": "theadwastruebot",
+    // the languages that everybody gets by themselves, with spaces between: "en tr fa". See README.md, Languages
+    "LANGS": "en",
     "HERE": "https://the-ad-was-true-bot.sasuke.workers.dev/",
   },
   // what people wish for and what they say is broken. Kept in the European Union. The id comes from `wrangler d1 create`, it is not a secret

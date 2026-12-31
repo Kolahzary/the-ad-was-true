@@ -43,12 +43,25 @@ People open the games inside Telegram, from the bot. A small Cloudflare Worker a
 What the pages do inside Telegram is at the end of `shared/between.js`: a drag in a game doesn't close the window, Telegram's Back button works like
 the phone's in our app, games pause when the window is made small, and links to other websites open in the browser. Everywhere else it does nothing.
 
+## Languages
+
+The bot speaks English, Turkish and Persian. Everything it says stands in `words/`, one file for each language with the same sentences in the same order, so
+somebody who doesn't write code can read and correct them. `languages.test.mjs` goes through the whole chat in each of them and finds what is missing, still
+in English or too long. Whether it sounds right, only somebody who speaks the language can say, and nothing goes live before they have.
+
+- **Who gets which:** what somebody chose in the Settings of the games counts, in Telegram too. Otherwise it is the language of their Telegram.
+- **`LANGS` in `wrangler.jsonc`** says which languages everybody gets: `"en"`, later `"en tr fa"`. A language that isn't there yet only shows for
+  somebody who opens `https://t.me/theadwastruebot?start=language-tr` or `...=language-fa`. `...=language-en` brings English back.
+- **Games** that are translated come first, the others have a small "EN". The names come from the website's list, `previews/games.json`.
+- **One more language:** a file in `words/`, its name in `languages.ts`, and in the test.
+
 ## What is kept
 
 - **Of a wish or a report:** the day, the person's number at Telegram so that we can write back, the game, the words, and for a report the level, the place
   and the version. No name. Of a picture, a video or a voice message only the name that Telegram gives the file: the file itself stays there.
 - **Of somebody who wants news:** the day, their number at Telegram, and which games they have begun. No stars, no levels. It has nothing to do with the
   results in `results/` and shares no number with them. Switching it off, "No more news", "Stop messages" or blocking the bot deletes it at once.
+- **The language**, if it is not English: what somebody chose, or what their Telegram had when they wished for something or asked for news. So we write back in it.
 - **Until somebody says what it is**, a message waits in `parts`. "Neither" and "No" delete it at once.
 - **How much:** 3 wishes and 10 reports a day from one person, 300 a day from everybody together.
 - **The table is in the European Union.** Cloudflare's own backup of it goes back 7 days on the free plan.
@@ -71,6 +84,7 @@ the message and to how many people it would go. With `--send` at the end it goes
 ```bash
 node telegram/notes.mjs tell 3,8 pull-the-pin "Your wish is here! 15 new levels in Pull the pin."
 node telegram/notes.mjs ask 9 "Which phone is it?"
+node telegram/notes.mjs tell 3,8 pull-the-pin "Your wish is here!" --tr "Dileğin geldi!" --fa "آرزوت رسید!"
 ```
 
 `ask` is a question about one report, and what they answer within a week is added to it. `forget 9` deletes all from the person of note 9.

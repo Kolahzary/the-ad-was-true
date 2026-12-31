@@ -8,7 +8,8 @@ import { readFileSync } from "node:fs";
 import { caller, parts, put } from "./connect.ts";
 import { secretOf } from "./worker.ts";
 
-const site = () => /"SITE": "([^"]+)"/.exec(readFileSync(new URL("wrangler.jsonc", import.meta.url), "utf8"))[1];
+const setting = (name) =>
+  new RegExp(`"${name}": "([^"]+)"`).exec(readFileSync(new URL("wrangler.jsonc", import.meta.url), "utf8"))[1];
 
 /** what: on, look or off. Gives back what to tell the person, line by line. */
 export const setup = async (what, at, token, fetch = globalThis.fetch) => {
@@ -26,7 +27,8 @@ export const setup = async (what, at, token, fetch = globalThis.fetch) => {
   if (what === "on") {
     if (!/^https:\/\/[^/\s]+\/?$/.test(at ?? ""))
       throw new Error("Give the Worker's address, like https://name.workers.dev");
-    for (const part of parts(site(), at.replace(/\/?$/, "/"), await secretOf(token))) await put(token, part, fetch);
+    for (const part of parts(setting("SITE"), at.replace(/\/?$/, "/"), await secretOf(token), setting("LANGS")))
+      await put(token, part, fetch);
   }
   const me = await call("getMe"),
     hook = await call("getWebhookInfo"),

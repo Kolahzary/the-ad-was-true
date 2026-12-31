@@ -2,8 +2,9 @@
 // What is new comes from the website itself (shared/fresh.js), so nobody writes it down by hand. The very first message waits until
 // the owner has seen it: notes.mjs news.
 import { fresh, type Fresh } from "../shared/fresh.js";
-import { games, rows, talk, type Env, type Game, type Said } from "./chat.ts";
+import { allGames, games, inLang, label, rows, talk, type Env, type Game, type Said } from "./chat.ts";
 import { caller } from "./connect.ts";
+import { keep, langOf, live } from "./languages.ts";
 import { blocked, type Table } from "./notes.ts";
 
 const WEEK = 7 * 86400,
@@ -56,6 +57,8 @@ export const news = async (
       if (all !== row.games) await db.prepare("UPDATE news SET games = ?2 WHERE who = ?1").bind(who, all).first();
       return true;
     }
+    /* a letter comes days later: then it is in the same language */
+    if (env.lang && env.lang !== "en") await keep(db, who, env.lang);
     /* what was new before they asked is no news for them. And whoever wanted no messages has changed their mind */
     const [made] = await db.batch([
       db
@@ -75,62 +78,48 @@ export const news = async (
 };
 
 /** What the chat says. on: whether it is switched on now. */
-export const askNews = (env: Env): Said =>
-  talk(env).say(
-    "Shall I write to you when there is something new? New levels in the games you play, and new games. Once a week at most.",
+export const askNews = (env: Env): Said => {
+  const { w, say } = talk(env);
+  return say(w.askNews, [
     [
-      [
-        { text: "Yes, please!", callback_data: "news:on" },
-        { text: "No", callback_data: "news:off" },
-      ],
+      { text: w.yes, callback_data: "news:on" },
+      { text: w.no, callback_data: "news:off" },
     ],
-  );
+  ]);
+};
 export const saysNews = (env: Env, on: boolean | undefined): Said => {
-  const { say, open } = talk(env);
-  if (on === undefined) return say("That doesn't work just now. Please try again later.", [[open("Play")]]);
+  const { w, say, open } = talk(env);
+  if (on === undefined) return say(w.notNow, [[open(w.play)]]);
   return on
-    ? say("Good! I'll write to you when there is something new.", [
+    ? say(w.newsIsOn, [
         /* the page then tells which games these are, see shared/between.js */
         [
-          { text: "Play", web_app: { url: `${env.SITE}?tgWebAppStartParam=news` } },
-          { text: "Switch it off", callback_data: "news:off" },
+          { text: w.play, web_app: { url: `${env.SITE}?tgWebAppStartParam=news` } },
+          { text: w.newsOff, callback_data: "news:off" },
         ],
       ])
-    : say("All right, no news from me.", [[open("Play"), { text: "Switch it on again", callback_data: "news:on" }]]);
+    : say(w.newsIsOff, [[open(w.play), { text: w.newsOn, callback_data: "news:on" }]]);
 };
 
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** The message for somebody who plays these games, or undefined when there is nothing for them. None at all: we don't know, so everything. */
 export const letter = (env: Env, all: Fresh[], list: Game[], plays: string[]): Said | undefined => {
-  const { say, open } = talk(env),
+  const { w, say, open } = talk(env),
     /* only what can be opened now */
     there = all.flatMap((f) => {
       const g = list.find((g) => g.game === f.game);
-      return g ? [{ ...f, title: g.title }] : [];
+      return g ? [{ ...f, title: g.title, still: g.still }] : [];
     }),
     old = there.filter((f) => !f.isNew && (!plays.length || plays.includes(f.game))),
     made = there.filter((f) => f.isNew),
     some = [...old, ...made].slice(0, NAMES),
     rest = old.length + made.length - some.length;
   if (!some.length) return;
-  const lines = some.map((f) =>
-    f.isNew
-      ? `${f.title}: a new game`
-      : `${f.title}: ${[
-          f.more && count(f.more, "new level", "new levels"),
-          f.changed && `${count(f.changed, "level has", "levels have")} changed`,
-        ]
-          .filter(Boolean)
-          .join(", ")}`,
-  );
-  return say(
-    `There is something new!\n\n${lines.join("\n")}${rest ? `\nAnd ${count(rest, "more game", "more games")}` : ""}`,
-    [
-      ...rows(some.map((f) => open(f.title, f.game))),
-      ...(rest ? [[open("All games")]] : []),
-      [{ text: "No more news", callback_data: "news:off" }],
-    ],
-  );
+  const lines = some.map((f) => (f.isNew ? w.newGame(f.title) : w.newIn(f.title, f.more, f.changed)));
+  return say(`${w.somethingNew}\n\n${lines.join("\n")}${rest ? `\n${w.andMore(rest)}` : ""}`, [
+    ...rows(some.map((f) => open(label(f), f.game))),
+    ...(rest ? [[open(w.allGames)]] : []),
+    [{ text: w.noNews, callback_data: "news:off" }],
+  ]);
 };
 
 interface Round {
@@ -167,20 +156,26 @@ export const round = async (env: Env, at: number) => {
     last = await latest(db);
     if (last?.state !== "going") return;
   }
-  const list = await games(env.SITE);
+  const list = await allGames(env.SITE);
   if (!list.length) return;
   const all = JSON.parse(last.news) as Fresh[],
     call = caller(token, fetch),
     [{ results: people }] = await db.batch([
-      db.prepare(`SELECT who, games FROM news WHERE round < ?1 ORDER BY who LIMIT ${ONCE}`).bind(last.id),
+      db
+        .prepare(
+          `SELECT n.who, n.games, l.lang, l.chosen FROM news n LEFT JOIN langs l ON l.who = n.who
+          WHERE n.round < ?1 ORDER BY n.who LIMIT ${ONCE}`,
+        )
+        .bind(last.id),
     ]);
-  for (const p of people as { who: number; games: string }[]) {
+  for (const p of people as { who: number; games: string; lang: string | null; chosen: number | null }[]) {
     /* first noted, then sent, as in owner.ts: rather no message than two */
     const mine = await db
       .prepare("UPDATE news SET round = ?1 WHERE who = ?2 AND round < ?1 RETURNING who")
       .bind(last.id, p.who)
       .first();
-    const text = mine && letter(env, all, list, JSON.parse(p.games) as string[]);
+    const lang = langOf(env.LANGS, p.chosen && p.lang, p.lang),
+      text = mine && letter({ ...env, lang }, all, inLang(list, lang), JSON.parse(p.games) as string[]);
     if (!text) continue;
     try {
       await call("sendMessage", { chat_id: p.who, ...text });
@@ -217,6 +212,19 @@ export const look = async (env: Env, go: boolean) => {
   return {
     state: go && last?.state === "waits" ? "going" : (last?.state ?? "nothing yet"),
     people: results[0].n,
-    message: last && letter(env, JSON.parse(last.news) as Fresh[], await games(env.SITE), []),
+    message: last && letter(env, JSON.parse(last.news) as Fresh[], await games(env), []),
+    /* the same in the other languages that are live, for us to read */
+    others: Object.fromEntries(
+      last
+        ? await Promise.all(
+            live(env.LANGS)
+              .filter((lang) => lang !== "en")
+              .map(async (lang) => {
+                const e = { ...env, lang };
+                return [lang, letter(e, JSON.parse(last.news) as Fresh[], await games(e), [])];
+              }),
+          )
+        : [],
+    ),
   };
 };

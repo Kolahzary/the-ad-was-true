@@ -7,7 +7,12 @@ const plain = (s: string) =>
     s
       .normalize("NFKD")
       .toLowerCase()
-      .replace(/[\u0300-\u036f'’®™]/g, "")
+      .replace(/[\p{M}'’®™]/gu, "")
+      /* letters that look the same and are written with another key, and Persian figures */
+      .replaceAll("ı", "i")
+      .replaceAll("ي", "ی")
+      .replaceAll("ك", "ک")
+      .replace(/[۰-۹]/g, (d) => `${d.charCodeAt(0) - 0x6f0}`)
       .replaceAll("&", " and ")
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim(),
@@ -51,17 +56,19 @@ export const meant = (text: string, names: string[]) => {
 
 /** What somebody's words are the name of: a game of ours, or somebody else's with an ad that looked like ours. */
 export const known = (text: string, list: Game[]) => {
-  const own = meant(
+  const names = list.flatMap((g) => (g.names ?? [g.title]).map((name) => ({ name, g }))),
+    called = meant(
       text,
-      list.map((g) => g.title),
+      names.map((n) => n.name),
     ),
-    name = own ?? meant(text, [...new Set(ads.map((a) => a.name))]);
+    own = names.find((n) => n.name === called)?.g,
+    name = called ?? meant(text, [...new Set(ads.map((a) => a.name))]);
   return {
-    own: own && list.find((g) => g.title === own),
+    own,
     name,
     seen: ads.flatMap((a) => {
       const g = a.name === name && list.find((g) => g.game === a.game);
-      return g ? [{ ...a, title: g.title }] : [];
+      return g ? [{ ...a, title: g.title, still: g.still }] : [];
     }),
   };
 };

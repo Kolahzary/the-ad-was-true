@@ -151,7 +151,7 @@ export const table = () => {
         throw e;
       }
     },
-    all: (sql) => db.prepare(sql).all(),
+    all: (sql, ...values) => db.prepare(sql).all(...values),
     db,
   };
 };
@@ -192,6 +192,9 @@ export const telegram = ({ files, limits = {} }) => {
     if (!p) throw new Refused("chat not found");
     if (p.blocked) throw new Refused("bot was blocked by the user", 403);
     return p;
+  };
+  const language = (l) => {
+    if (!/^([a-z]{2})?$/.test(l)) throw new Refused("LANGUAGE_CODE_INVALID");
   };
   /** The methods of https://core.telegram.org/bots/api that the bot uses. */
   const METHODS = {
@@ -261,29 +264,32 @@ export const telegram = ({ files, limits = {} }) => {
       cards.set(id, { who: q.user_id, text, title: r.title, reply_markup: r.reply_markup });
       return { id, expiration_date: Math.floor(Date.now() / 1000) + 600 };
     },
-    setMyCommands: ({ commands }) => {
+    setMyCommands: ({ commands, language_code: l = "" }) => {
+      language(l);
       if (commands.length > 100) throw new Refused("BOT_COMMANDS_TOO_MUCH");
       for (const c of commands) {
         if (!/^[a-z0-9_]{1,32}$/.test(c.command)) throw new Refused("BOT_COMMAND_INVALID");
         if (!(c.description.length >= 1 && c.description.length <= 256))
           throw new Refused("BOT_COMMAND_DESCRIPTION_INVALID");
       }
-      set.commands = commands;
+      set[`commands${l}`] = commands;
       return true;
     },
-    getMyCommands: () => set.commands ?? [],
-    setMyDescription: ({ description = "" }) => {
+    getMyCommands: ({ language_code: l = "" }) => set[`commands${l}`] ?? [],
+    setMyDescription: ({ description = "", language_code: l = "" }) => {
+      language(l);
       if (description.length > 512) throw new Refused("BOT_DESCRIPTION_TOO_LONG");
-      set.description = description;
+      set[`description${l}`] = description;
       return true;
     },
-    getMyDescription: () => ({ description: set.description ?? "" }),
-    setMyShortDescription: ({ short_description: s = "" }) => {
+    getMyDescription: ({ language_code: l = "" }) => ({ description: set[`description${l}`] ?? set.description ?? "" }),
+    setMyShortDescription: ({ short_description: s = "", language_code: l = "" }) => {
+      language(l);
       if (s.length > 120) throw new Refused("BOT_SHORT_DESCRIPTION_TOO_LONG");
-      set.short = s;
+      set[`short${l}`] = s;
       return true;
     },
-    getMyShortDescription: () => ({ short_description: set.short ?? "" }),
+    getMyShortDescription: ({ language_code: l = "" }) => ({ short_description: set[`short${l}`] ?? set.short ?? "" }),
     setMySettings: (q) => Object.assign(set, q) && true,
     getMe: () => ({
       id: Number(token.split(":")[0]),
@@ -291,9 +297,10 @@ export const telegram = ({ files, limits = {} }) => {
       username: BOT,
       can_join_groups: set.can_join_groups ?? true,
     }),
-    setChatMenuButton: ({ menu_button: b }) => {
+    setChatMenuButton: ({ menu_button: b, chat_id: who }) => {
       if (b.type === "web_app") markup({ inline_keyboard: [[{ text: b.text, web_app: b.web_app }]] });
-      set.menu = b;
+      if (who) personOf(who).menu = b;
+      else set.menu = b;
       return true;
     },
     getChatMenuButton: () => set.menu ?? { type: "commands" },
@@ -338,9 +345,9 @@ export const telegram = ({ files, limits = {} }) => {
     }
   };
 
-  const person = (name = "Ann", { blocked = false, stranger = false } = {}) => {
+  const person = (name = "Ann", { blocked = false, stranger = false, language: code = "en" } = {}) => {
     const id = 7000000000 + ++number,
-      from = { id, is_bot: false, first_name: name, username: `${name.toLowerCase()}_x`, language_code: "en" },
+      from = { id, is_bot: false, first_name: name, username: `${name.toLowerCase()}_x`, language_code: code },
       chat = [],
       /* the storage that Telegram gives every bot for every player */
       account = new Map(),
@@ -422,7 +429,7 @@ export const telegram = ({ files, limits = {} }) => {
             user: JSON.stringify({
               id,
               first_name: name,
-              language_code: "en",
+              language_code: code,
               ...(stranger ? {} : { allows_write_to_pm: true }),
             }),
             auth_date: `${Math.floor(Date.now() / 1000) - old}`,
