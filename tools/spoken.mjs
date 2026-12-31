@@ -34,6 +34,23 @@ const unreadable = () => {
   return wrong;
 };
 
+/** Many games paint on a canvas that is not in the page and copy it from there. Persian has its own 4, 5 and 6, there too. */
+const sameLoose = async () => {
+  await document.fonts.load("800 40px 'Baloo 2'", "\u06f4\u0633");
+  const paint = (c) => {
+    Object.assign(c, { width: 240, height: 60 });
+    const g = c.getContext("2d");
+    g.font = "800 40px 'Baloo 2', system-ui, sans-serif";
+    g.textAlign = "center";
+    g.fillText("\u06f4\u06f5\u06f6 \u0633", 120, 45);
+    return c.toDataURL();
+  };
+  const inside = document.body.appendChild(document.createElement("canvas")),
+    same = paint(inside) === paint(document.createElement("canvas"));
+  inside.remove();
+  return same;
+};
+
 /** What to look at in each game, after its ad, menu and pause card. see(step) looks. */
 const GAMES = {
   "dig-to-the-fish": async (page, see) => {
@@ -570,6 +587,7 @@ export const spoken = (games, at) => [
           location.search,
         ]);
         check(is.join() === `${l},${l === "fa" ? "rtl" : ""},`, where, "opens as", is.join());
+        check(await page.evaluate(sameLoose), where, "writes in another way on a canvas that is not in the page");
       },
       seeing = (page, check, look) => async (step, picture) => {
         for (const w of await page.evaluate(unreadable)) check(false, `${step}:`, w);

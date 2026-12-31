@@ -235,7 +235,15 @@
       texts = all;
       between.language = language;
       document.documentElement.lang = language;
-      if (language === "fa") document.documentElement.dir = "rtl";
+      if (language === "fa") {
+        document.documentElement.dir = "rtl";
+        /* a canvas that is not in the page has to be told, or it writes 4, 5 and 6 as in Arabic and turns "1 h" round */
+        const make = document.createElement;
+        document.createElement = function (tag, ...more) {
+          const e = make.call(this, tag, ...more);
+          return `${tag}`.toLowerCase() === "canvas" ? Object.assign(e, { lang: "fa", dir: "rtl" }) : e;
+        };
+      }
       turn();
     },
   });

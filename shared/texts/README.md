@@ -35,6 +35,8 @@ the files, empty. `shared/texts.test.mjs` checks what a machine can check.
   start`. The playing field stays as it is.
 - On a canvas draw a word at once, never letter by letter. No `letter-spacing`, no `toUpperCase()` and no `text-transform`: Persian letters are
   joined, and Turkish has İ and ı.
+- A canvas that is not in the page is told its language by `shared/between.js`. Make it with `document.createElement("canvas")`, never with
+  `new OffscreenCanvas()`, or Persian gets Arabic figures.
 - Then `node tools/texts.mjs fill <game>`, translate, and add the game to `GAMES` in `tools/spoken.mjs`.
 
 ## Who sees which language
