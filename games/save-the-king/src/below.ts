@@ -73,8 +73,13 @@ export const below = ({ play, burst, say, shake, still }: Hooks) => {
     /** The same for the rooms. */
     level: number[] = [],
     fill: (Stuff | null)[] = [],
-    roomDue: number[] = [],
+    /** What is on its way down into a room, and when it gets there. Whatever comes last is what one sees in the room. */
+    pours: { n: number; q: Stuff; at: number }[] = [],
+    /** Whether that has come which frees the key. */
+    right: boolean[] = [],
+    /** For each column under the board: since when something runs out there, and what. */
     outDue: number[] = [],
+    outOf: (Stuff | null)[] = [],
     freed: number[] = [],
     keyT: number[] = [],
     down = 0,
@@ -99,8 +104,10 @@ export const below = ({ play, burst, say, shake, still }: Hooks) => {
     side = Array(N).fill(0);
     level = d.rooms.map(() => 0);
     fill = d.rooms.map(() => null);
-    roomDue = d.rooms.map(() => Infinity);
+    pours = [];
+    right = d.rooms.map(() => false);
     outDue = Array(W).fill(Infinity);
+    outOf = Array(W).fill(null);
     freed = [];
     keyT = d.rooms.map(() => 0);
     hatch = d.tanks.map((t) => (t.opens ? 1 : 0));
@@ -256,11 +263,11 @@ export const below = ({ play, burst, say, shake, still }: Hooks) => {
     }
     s.out.forEach(({ col, stuff: q }) => {
       const n = roomOf(l, col),
-        already = was.out.some((o) => o.col === col),
+        already = was.out.some((o) => o.col === col && o.stuff === q),
         when = already ? clock : due[(H - 1) * W + col] + RUN;
       outDue[col] = already ? 0 : when;
-      if (roomDue[n] === Infinity || roomDue[n] > when + FALL) roomDue[n] = when + FALL;
-      fill[n] ??= q;
+      outOf[col] = q;
+      if (!already) pours.push({ n, q, at: when + FALL });
       if (!already) last = Math.max(last, (when - clock) / RUN + (s.over ? 14 : 6));
     });
     for (let col = 0; col < W; col++) if (!s.out.some((o) => o.col === col)) outDue[col] = Infinity;
@@ -324,8 +331,21 @@ export const below = ({ play, burst, say, shake, still }: Hooks) => {
         if (clock >= due[i]) amount[i] = Math.min(1, amount[i] + dt / (RUN * 1.3));
       } else if (!s.wet[i]) amount[i] = Math.max(0, amount[i] - dt * 6);
     }
+    for (const { n, q } of pours.filter((p) => clock >= p.at).sort((a, b) => a.at - b.at)) {
+      const { what, w } = l.rooms[n];
+      if (what === "fire" ? q === "water" : what === "ice" && q === "lava") right[n] = true;
+      if (fill[n] === q) continue;
+      /* lava on water or water on lava: what was there goes up in steam, and the room fills once more */
+      if (fill[n]) {
+        burst(bd.x + (left(n) + w / 2) * bd.c, ground() - 16, 22, ["#fff", "#dfe8ff", "#b9b4c6"], 120, -160, 6, 0.9);
+        play("sizzle");
+        level[n] = 0;
+      }
+      fill[n] = q;
+    }
+    pours = pours.filter((p) => clock < p.at);
     l.rooms.forEach((r, n) => {
-      if (clock < roomDue[n]) return;
+      if (!fill[n]) return;
       if (!level[n]) {
         const x = bd.x + (left(n) + r.w / 2) * bd.c;
         burst(x, ground() - 10, 18, [STUFF[fill[n]!].body, STUFF[fill[n]!].light], 170, 420, 4, 0.7);
@@ -334,7 +354,7 @@ export const below = ({ play, burst, say, shake, still }: Hooks) => {
       }
       const to = r.what !== "king" ? 0.4 : fill[n] === "lava" ? 0.36 : 1;
       level[n] = Math.min(to, level[n] + dt * (r.what === "king" ? 1.5 : 0.8));
-      if (level[n] > 0.25 && s.free.includes(n) && !freed.includes(n)) {
+      if (level[n] > 0.25 && right[n] && s.free.includes(n) && !freed.includes(n)) {
         freed.push(n);
         play("saved");
       }
@@ -557,7 +577,15 @@ export const below = ({ play, burst, say, shake, still }: Hooks) => {
       for (let col = left(n); col < left(n) + r.w; col++)
         if (clock >= outDue[col]) {
           const part = clamp((clock - outDue[col]) / FALL, 0, 1);
-          liquid(bd.x + col * b + b * 0.2, room.y - 2, b * 0.6, (floor - room.y - deep) * part + 4, q!, true, false);
+          liquid(
+            bd.x + col * b + b * 0.2,
+            room.y - 2,
+            b * 0.6,
+            (floor - room.y - deep) * part + 4,
+            outOf[col]!,
+            true,
+            false,
+          );
         }
       if (r.what === "fire") {
         const burns = fill[n] === "water" ? clamp(1 - level[n] * 3.4, 0, 1) : 1;
@@ -699,6 +727,13 @@ export const below = ({ play, burst, say, shake, still }: Hooks) => {
     },
     get idle() {
       return phase === "idle";
+    },
+    /** What one sees under the board: in each room, and out of each column. */
+    get seen() {
+      return {
+        rooms: l.rooms.map(({ what }, n) => ({ what, fill: fill[n], level: level[n], freed: freed.includes(n) })),
+        out: outOf.map((q, col) => (clock >= outDue[col] ? q : null)),
+      };
     },
     /** How it ended, once everything has been seen. */
     get ended(): End | null {

@@ -869,6 +869,90 @@ const downhill = async (page, check, look) => {
   });
   check(!over, "the card lies over the way the lava took");
 };
+/** Save the king: what runs out under the board has the colour it has on the board, and a room shows what came last. Only lava thaws a key. */
+const lastOneIn = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    localStorage.saveking = JSON.stringify({ done: {}, tries: {}, known: ["still", "hotkey"], seen: true });
+  });
+  await page.goto(`${origin}${SITE}save-the-king/index.html`);
+  await page.waitForFunction(() => window.king?.mode === "menu");
+  /* plays the moves, and after every sixtieth of a second compares the picture with the board */
+  const play = (way, own) =>
+    page.evaluate(
+      ([way, own]) => {
+        king.go("dig-last");
+        document.querySelector("#card:not([hidden]) #ok")?.click();
+        if (own) king.pit.begin(own);
+        const wrong = new Set(),
+          order = [];
+        for (const [a, b] of way) {
+          king.pit.swap(a, b);
+          for (let i = 0; i < 260; i++) {
+            king.pit.advance(1 / 60);
+            const { rooms, out } = king.pit.seen,
+              { wet } = king.pit.pit;
+            out.forEach(
+              (q, col) => q && q !== wet[35 + col] && wrong.add(`${q} runs out under ${wet[35 + col]} in ${col}`),
+            );
+            rooms.forEach((r, n) => {
+              if (r.what === "ice" && r.freed && r.fill !== "lava") wrong.add(`the ice melts under ${r.fill}`);
+              if (r.what === "fire" && r.freed && r.fill !== "water") wrong.add(`the fire goes out under ${r.fill}`);
+              const now = `${n} ${r.fill}`;
+              if (r.fill && order.findLast((o) => o[0] === `${n}`) !== now) order.push(now);
+            });
+          }
+        }
+        const { over } = king.pit.pit;
+        king.tick(0.001);
+        return {
+          over,
+          wrong: [...wrong],
+          order: order.join(", "),
+          freed: king.pit.seen.rooms.map((r) => r.freed).join(),
+        };
+      },
+      [way, own],
+    );
+  const way = await page.evaluate(() => king.dug.find((l) => l.id === "dig-last").way),
+    q = await play(way);
+  check(
+    q.over === "won" && q.freed === "true,true,false" && !q.wrong.length,
+    "13-5 the bulb's way:",
+    JSON.stringify(q),
+  );
+  check(/1 water.*1 lava$/.test(q.order), "13-5: the lava that came last isn't in the ice room:", q.order);
+  await look("lava under lava");
+  /* the other way round: first lava on a fire, then the water */
+  const f = await play(
+    [
+      [4, 5],
+      [18, 19],
+    ],
+    {
+      id: "own",
+      name: "",
+      dug: ["..bbgbr", "..gyryg", "..rrgrb", "..ygbyg", "..gbygr", "..ybgrb"],
+      tanks: [
+        { stuff: "lava", from: 0, to: 0, opens: 1 },
+        { stuff: "water", from: 1, to: 1, opens: 2 },
+      ],
+      rooms: [
+        { w: 2, what: "fire" },
+        { w: 5, what: "king" },
+      ],
+      moves: 8,
+      stars: [2, 3],
+      way: [],
+    },
+  );
+  check(
+    f.over === "won" && f.order === "0 lava, 0 water" && f.freed === "true,false" && !f.wrong.length,
+    "first lava on a fire, then water:",
+    JSON.stringify(f),
+  );
+  await look("water after lava");
+};
 /** Everything fits in this flat: somebody who had lit the whole street finds more homes. Stairs that end in a bedroom say so, a finger fills
  * both floors, and everybody finds the way up. */
 const twoFloors = async (page, check, look) => {
@@ -5212,6 +5296,7 @@ for (const size of SIZES) {
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
+  if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "last one in", size, false, lastOneIn) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "downhill", size, false, downhill) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
   if (size === SIZES[0])
