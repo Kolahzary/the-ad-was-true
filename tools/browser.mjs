@@ -4041,10 +4041,19 @@ const goneBeforeTheCard = (game) => async (page, check, look) => {
       },
       [name, nth],
     );
+    /* two games also tell how it was played */
+    await page.evaluate(() => {
+      sessionStorage.told = "";
+      between.way = (id, text) => (sessionStorage.told = text);
+    });
     await page.evaluate(`(${win})(window.${name})`);
     check(!(await page.isVisible("#card, #modal")), "the card is there at once");
     await leave();
     check((await stars()) === 1, `${way} right after the win: levels won`, await stars());
+    if (game === "pull-the-pin" || game === "save-the-dog") {
+      const told = await page.evaluate(() => sessionStorage.told);
+      check(/&tries=1&/.test(told), `${way} right after a win at the first try tells`, told);
+    }
     if (way !== "putting it away") continue;
     await page.evaluate(() => {
       delete document.hidden;

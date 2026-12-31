@@ -1022,9 +1022,11 @@ const load = (q: string) => {
   $("t3").style.left = at(level.stars[0]);
   $("t2").style.left = at(level.stars[1]);
 };
-/** Leaving before the card is up must not lose the win. */
+/** Leaving before the card is up must not lose the win, and it was a try like any other. */
 const settle = () => {
-  if (mode === "play" && sim?.outcome?.won) over();
+  if (mode !== "play" || !sim?.outcome?.won) return;
+  tried.n++;
+  over();
 };
 leaving(settle);
 const go = (q: string, keep = false) => {
