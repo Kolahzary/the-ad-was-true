@@ -2,7 +2,7 @@
 // is: from it every device makes the key that locks the progress, the number of the entry online, and the secret that opens the entry.
 // The Worker in devices/ gets the number, the secret and what is locked, never the code or the key. Until somebody links something,
 // nothing leaves the device. The settings page has all this built in, like progress.js.
-import { collect, pack, unpack } from "./progress.js";
+import { collect, pack, t, unpack } from "./progress.js";
 import { step } from "./step.js";
 export { begun } from "./progress.js";
 
@@ -29,14 +29,14 @@ export const newLink = () => {
 };
 /** The code in what somebody pasted or typed, written properly. An error is for the player. */
 export const readLink = (text) => {
-  const t = `${text}`.replace(/\s+/g, "").toUpperCase(),
-    [, version, rest] = t.match(/ADLINK(\d+)-((?:-?[0-9A-Z]){0,28})/) ?? [];
-  if (!t) throw new Error("Paste a link code first.");
-  if (!version) throw new Error("That is not a link code. They start with ADLINK.");
-  if (version !== "1") throw new Error("This code comes from a newer version. Update first, then link.");
+  const tidy = `${text}`.replace(/\s+/g, "").toUpperCase(),
+    [, version, rest] = tidy.match(/ADLINK(\d+)-((?:-?[0-9A-Z]){0,28})/) ?? [];
+  if (!tidy) throw new Error(t("Paste a link code first."));
+  if (!version) throw new Error(t("That is not a link code. They start with ADLINK."));
+  if (version !== "1") throw new Error(t("This code comes from a newer version. Update first, then link."));
   const signs = rest.replaceAll("-", "").replaceAll("O", "0").replace(/[IL]/g, "1");
   if (signs.length !== LONG || [...signs].some((s) => !SIGNS.includes(s)))
-    throw new Error("This link code is not complete. Copy all of it.");
+    throw new Error(t("This link code is not complete. Copy all of it."));
   return `ADLINK1-${signs.match(/.{4}/g).join("-")}`;
 };
 
@@ -77,7 +77,7 @@ const unlock = async (key, data) => {
   );
 };
 
-const AWAY = "The copy online can't be reached now. Try again later.";
+const AWAY = () => t("The copy online can't be reached now. Try again later.");
 /** Asks the Worker, and gives what it says. Its answers are in devices/worker.ts. In the app no page goes online: there the app asks,
     and only this one address, see Step.java. */
 export const asker =
@@ -102,7 +102,7 @@ export const asker =
       /* no internet */
     }
     if (!said || !(said.gone === true || said.newer === true || Number.isSafeInteger(said.version)))
-      throw new Error(AWAY);
+      throw new Error(AWAY());
     return said;
   };
 
@@ -131,15 +131,15 @@ export const devices = (store, ask, game = null, dead = () => {}) => {
     /* the entry as it is now, or null if it is still the version that this device has */
     look = async (code, have) => {
       const r = await call(code, { do: "read", have });
-      if (r.gone) throw failed("There is nothing online for this link code.", { gone: true });
+      if (r.gone) throw failed(t("There is nothing online for this link code."), { gone: true });
       if (r.data === undefined && r.version === have) return null;
       /* never back to an older one */
-      if (typeof r.data !== "string" || r.version < have) throw new Error(AWAY);
+      if (typeof r.data !== "string" || r.version < have) throw new Error(AWAY());
       let text;
       try {
         text = await unlock((await partsOf(code)).key, r.data);
       } catch {
-        throw new Error("The copy online is damaged. Nothing was changed.");
+        throw new Error(t("The copy online is damaged. Nothing was changed."));
       }
       /* checked like a code from outside */
       return { v: r.version, saves: (await unpack(text)).saves };
@@ -149,7 +149,7 @@ export const devices = (store, ask, game = null, dead = () => {}) => {
     v = 0,
     beaten = false;
   const still = () => {
-      if (state()?.code !== code) throw new Error("This device is no longer linked.");
+      if (state()?.code !== code) throw new Error(t("This device is no longer linked."));
     },
     place = {
       once: () => state()?.saves ?? {},
@@ -160,7 +160,7 @@ export const devices = (store, ask, game = null, dead = () => {}) => {
       },
       read: async () => {
         const s = state();
-        if (!s) throw new Error("This device is not linked.");
+        if (!s) throw new Error(t("This device is not linked."));
         ({ code, v } = s);
         const known = { saves: s.saves };
         /* something new here: write at once. Should another device have been quicker, the Worker says so, and then we read */
@@ -175,10 +175,10 @@ export const devices = (store, ask, game = null, dead = () => {}) => {
       write: async (saves) => {
         const { key } = await partsOf(code),
           r = await call(code, { do: "write", base: v, data: await lock(key, await pack(saves)) });
-        if (r.gone) throw failed("The copy online was deleted.", { gone: true });
+        if (r.gone) throw failed(t("The copy online was deleted."), { gone: true });
         if (r.newer) {
           beaten = true;
-          throw failed("Another device was quicker.", { newer: true });
+          throw failed(t("Another device was quicker."), { newer: true });
         }
         v = r.version;
       },
@@ -196,7 +196,7 @@ export const devices = (store, ask, game = null, dead = () => {}) => {
         saves = collect(store),
         { key } = await partsOf(mine),
         r = await call(mine, { do: "write", base: 0, data: await lock(key, await pack(saves)) });
-      if (r.version !== 1) throw new Error(AWAY);
+      if (r.version !== 1) throw new Error(AWAY());
       keep({ code: mine, v: 1, saves, at: Date.now() });
       store.removeItem(ENDED);
       return mine;

@@ -1,0 +1,35 @@
+/* Persian pages get this after their own styles. They run from right to left: what a page places by "start" and "end" turns round by itself */
+/* room between letters would tear them apart */
+* {
+  letter-spacing: 0 !important;
+}
+h1,
+h2 {
+  line-height: 1.25 !important;
+}
+/* back is to the right */
+#home svg,
+.all svg {
+  scale: -1 1;
+}
+/* an outline around joined letters gets spikes, so here it is made of shadows */
+#cap {
+  -webkit-text-stroke-width: 0 !important;
+  text-shadow:
+    4px 0 #d3122f,
+    3.7px 1.5px #d3122f,
+    2.8px 2.8px #d3122f,
+    1.5px 3.7px #d3122f,
+    0 4px #d3122f,
+    -1.5px 3.7px #d3122f,
+    -2.8px 2.8px #d3122f,
+    -3.7px 1.5px #d3122f,
+    -4px 0 #d3122f,
+    -3.7px -1.5px #d3122f,
+    -2.8px -2.8px #d3122f,
+    -1.5px -3.7px #d3122f,
+    0 -4px #d3122f,
+    1.5px -3.7px #d3122f,
+    2.8px -2.8px #d3122f,
+    3.7px -1.5px #d3122f;
+}

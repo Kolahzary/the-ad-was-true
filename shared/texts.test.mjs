@@ -1,0 +1,47 @@
+// The other languages: no sentence missing or left over, the same places for numbers in each, and what the letters need. See texts/README.md.
+import { LANGUAGES, PAGES, english, has, translated } from "../tools/texts.mjs";
+
+export const testTexts = async (ok) => {
+  const places = (s) => (s.match(/\{\w+\}|<\/?\w+>/g) ?? []).sort().join(" "),
+    /* names and codes that nobody translates */
+    LATIN = /\b(ADTRUE|ADLINK|QR)\b|<\/?\w+>|\{\w+\}/g,
+    NOT = {
+      /* letters and figures of another alphabet that look nearly the same, and Latin ones */
+      fa: [
+        [/[0-9]/, "has English figures"],
+        [/[يكى٠-٩]/, "has Arabic letters or figures"],
+        [/[A-Za-z]/, "has Latin letters"],
+        [/[,;?%]/, "has an English sign, not ، ؛ ؟ or ٪"],
+        [/ة|هٔ/, "has ه with a sign above: ه‌ی is what we write"],
+        [/(^|[\s«])ن?می [^\s]/, "has a space after می, not a half-space"],
+        [/ \u200c|\u200c |\u200c$/, "has a half-space next to a space"],
+      ],
+      tr: [[/[âîû]?[ìíÌÍ]|i̇/, "has an i that is none"]],
+    };
+  for (const l of Object.keys(LANGUAGES)) {
+    const everywhere = new Map();
+    for (const page of PAGES) {
+      if (!has(page, l)) continue;
+      const theirs = translated(page, l),
+        all = english(page),
+        who = `${page}, ${l}:`;
+      for (const s of all) ok(theirs[s], who, "nothing for", s);
+      for (const [s, said] of Object.entries(theirs)) {
+        ok(all.includes(s), who, "nobody says any more", s);
+        ok(places(s) === places(said), who, "other places for numbers or other tags in", said);
+        for (const [sign, what] of NOT[l]) ok(!sign.test(said.replace(LATIN, "")), who, what, said);
+        ok(said === ", " || said === "، " || said === said.trim(), who, "has a space at an end:", said);
+        /* one English sentence is one sentence in every language, wherever it stands */
+        ok((everywhere.get(s) ?? said) === said, who, "says", said, "and elsewhere", everywhere.get(s));
+        everywhere.set(s, said);
+      }
+    }
+    ok(everywhere.size > 0, "no texts at all in", l);
+  }
+  /* without a page everything is in English, with the numbers in their places */
+  const { figures, t } = await import("./texts.ts");
+  ok(
+    t("{n} of {all} stars", { n: 3, all: 9 }) === "3 of 9 stars" && figures("2-3") === "2-3",
+    "English is not English",
+  );
+};

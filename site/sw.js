@@ -5,12 +5,16 @@ const FILES = {/*FILES*/}, // address: SHA-256
   STORE = "the-ad-was-true",
   PATIENCE = 4000;
 const root = new URL("./", location.href).href,
-  key = (file) => `${root}${file}?${FILES[file]}`;
+  key = (file) => `${root}${file}?${FILES[file]}`,
+  /* "" for what everybody needs, "tr" for what only a page in Turkish needs */
+  language = (file) => file.match(/^lib\/languages\/(\w+)\//)?.[1] ?? "";
 
-/* a new version only counts once every file is here and is the right one. Files that did not change are not loaded again */
-const collect = async () => {
+/* a new version only counts once every file is here and is the right one. Files that did not change are not loaded again. A language comes along
+   when a page in it asks for it below, or when there is something of it here already */
+const collect = async (more = "") => {
   const store = await caches.open(STORE),
-    left = Object.keys(FILES),
+    here = (await store.keys()).map((r) => language(r.url.slice(root.length))),
+    left = Object.keys(FILES).filter((f) => ["", more, ...here].includes(language(f))),
     one = async () => {
       for (let file; (file = left.shift());) {
         if (await store.match(key(file))) continue;
@@ -36,6 +40,10 @@ const tidy = async () => {
 };
 addEventListener("install", (e) => e.waitUntil(collect().then(() => skipWaiting())));
 addEventListener("activate", (e) => e.waitUntil(tidy().then(() => clients.claim())));
+
+addEventListener("message", (e) => {
+  if (e.data?.language) e.waitUntil(collect(e.data.language).catch(() => {}));
+});
 
 /* pages that were opened from the copy get the rest from it too, or they would mix two versions */
 const copied = new Set();

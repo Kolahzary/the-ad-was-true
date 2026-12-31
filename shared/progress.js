@@ -2,6 +2,10 @@
 // also has to work next to an older version of the games. No page needed.
 // The text: ADTRUE1- and a dot, between them { at, saves } as JSON, packed with deflate (which also notices damage) and written in base64.
 
+/** A sentence for the player, in the language of the page: t() in texts.ts does the same. */
+export const t = (english, values = {}) =>
+  globalThis.between?.text?.(english, values) ?? english.replace(/\{(\w+)\}/g, (all, k) => values[k] ?? all);
+
 /** What a save may look like. It comes from outside, so a game must never get something it can't open. */
 const num = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e12,
   text = (v) => typeof v === "string" && v.length < 100 && !/[<>"`]/.test(v),
@@ -150,21 +154,21 @@ export const pack = async (saves, at = new Date()) => {
 
 /** { at, saves }, or an error whose message is for the player. */
 export const unpack = async (code) => {
-  const t = code.replace(/\s+/g, ""),
-    [, version, body, end] = t.match(/ADTRUE(\d+)-([\w-]*)(\.?)/) ?? [];
-  if (!t) throw new Error("Paste a code first.");
-  if (!version) throw new Error("That is not a progress code. They start with ADTRUE.");
-  if (version !== "1") throw new Error("This code comes from a newer version. Update first, then load it.");
-  if (!end) throw new Error("The end of the code is missing. Copy all of it, up to the dot.");
+  const tidy = code.replace(/\s+/g, ""),
+    [, version, body, end] = tidy.match(/ADTRUE(\d+)-([\w-]*)(\.?)/) ?? [];
+  if (!tidy) throw new Error(t("Paste a code first."));
+  if (!version) throw new Error(t("That is not a progress code. They start with ADTRUE."));
+  if (version !== "1") throw new Error(t("This code comes from a newer version. Update first, then load it."));
+  if (!end) throw new Error(t("The end of the code is missing. Copy all of it, up to the dot."));
   let data;
   try {
     const small = Uint8Array.from(atob(body.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
     data = JSON.parse(new TextDecoder().decode(await through(small, new DecompressionStream("deflate"))));
   } catch {
-    throw new Error("This code is damaged. Copy it again.");
+    throw new Error(t("This code is damaged. Copy it again."));
   }
   if (!plain(data?.saves) || !text(data.at) || !Object.entries(data.saves).every(([k, v]) => good(k, v)))
-    throw new Error("There is something in this code that the games can't read. Nothing was changed.");
+    throw new Error(t("There is something in this code that the games can't read. Nothing was changed."));
   return data;
 };
 
@@ -270,11 +274,15 @@ export const describe = (saves) => {
     best = read("picnicBest");
   return (
     [
-      sum && `${sum} ${sum === 1 ? "star" : "stars"}`,
-      lv > 1 && `level ${lv} in Army and gates`,
-      wave ? `wave ${wave} in Picnic Panic` : best ? `${best} slices saved in Picnic Panic` : "",
+      sum && (sum === 1 ? t("1 star") : t("{n} stars", { n: sum })),
+      lv > 1 && t("level {n} in Army and gates", { n: lv }),
+      wave
+        ? t("wave {n} in Picnic Panic", { n: wave })
+        : best
+          ? t("{n} slices saved in Picnic Panic", { n: best })
+          : "",
     ]
       .filter(Boolean)
-      .join(", ") || "nothing yet"
+      .join(t(", ")) || t("nothing yet")
   );
 };

@@ -9,7 +9,7 @@ Our own code is MIT (`LICENSE`). It stands on other people's open source work:
 | Save the dog | Rules, the first 30 levels and their hints, with the changes below (`vendor/actual-gameplay/`: `sim/savedog*`, `dog-levels/`) | The same project and commit | MIT, the same file |
 | Pull the pin, Save the dog | 2D physics | [Planck.js](https://github.com/piqnt/planck.js) 1.5.1, © Erin Catto, Ali Shakiba | MIT |
 | Army and gates, Hold the path, King on the wall, Evolution run | 3D drawing | [Three.js](https://github.com/mrdoob/three.js) r160, © 2010-2023 three.js authors | MIT |
-| All | Fonts: Luckiest Guy; Baloo 2, Bowlby One, Lilita One, Nunito | [Fontsource](https://fontsource.org) 6.0.0 copies of the Google Fonts | Apache 2.0; SIL OFL 1.1 |
+| All | Fonts: Luckiest Guy; Baloo 2, Baloo Bhaijaan 2 (Persian), Bowlby One, Lilita One, Nunito | [Fontsource](https://fontsource.org) 6.0.0 copies of the Google Fonts | Apache 2.0; SIL OFL 1.1 |
 
 The drawing, characters, sound, music, menus and fake ads are our own.
 

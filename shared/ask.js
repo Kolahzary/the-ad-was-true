@@ -22,7 +22,8 @@ const STYLE = `
 
 /** store: localStorage. levels(): dist/lib/levels.json. built: the day of the build. */
 export const asks = (between, game, store, levels, built) => {
-  const kept = () => {
+  const t = between.text,
+    kept = () => {
       try {
         const v = JSON.parse(store.getItem(KEPT));
         return v && typeof v === "object" ? v : {};
@@ -67,21 +68,21 @@ export const asks = (between, game, store, levels, built) => {
   };
   /* cards with a look of their own: like the button next to it */
   const like = (b, cls) => (b?.classList.contains("alt") ? `ask-as ${b.className}` : `ask ${cls}`);
-  const bug = (cls) => link(cls, "Something is broken?", where);
+  const bug = (cls) => link(cls, t("Something is broken?"), where);
   const more = (cls) => {
-    const words = "More levels, please!";
+    const words = t("More levels, please!");
     if (!between.wish) return link(cls, words, () => `more-${game}`);
-    const b = make("button", cls, wished() ? "More levels: noted!" : words);
+    const b = make("button", cls, wished() ? t("More levels: noted!") : words);
     b.disabled = wished();
     b.onclick = async () => {
       b.disabled = true;
-      b.textContent = "One moment";
+      b.textContent = t("One moment");
       const is = await between.wish(game);
       b.textContent =
         {
-          noted: "Noted! I'll write to you.",
-          enough: "Three wishes today. More tomorrow!",
-        }[is] ?? "That didn't work. Once more?";
+          noted: t("Noted! I'll write to you."),
+          enough: t("Three wishes today. More tomorrow!"),
+        }[is] ?? t("That didn't work. Once more?");
       b.disabled = is === "noted" || is === "enough";
       if (is === "noted")
         try {

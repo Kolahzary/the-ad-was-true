@@ -146,7 +146,8 @@
         align-items: center;
         max-width: 560px;
         margin: 14px 0;
-        padding: 10px 10px 10px 16px;
+        padding: 10px;
+        padding-inline-start: 16px;
         border: 4px solid var(--ink);
         border-radius: 20px;
         background: var(--paper);
@@ -174,7 +175,7 @@
       }
       .new {
         position: absolute;
-        right: 8px;
+        inset-inline-end: 8px;
         top: 8px;
         padding: 3px 10px 1px;
         border: 3px solid var(--ink);
@@ -184,6 +185,17 @@
         font-size: 17px;
         font-weight: 800;
         line-height: 1.3;
+      }
+      .english {
+        position: absolute;
+        inset-inline-start: 8px;
+        bottom: 8px;
+        padding: 1px 8px;
+        border-radius: 9px;
+        background: var(--ink);
+        color: #fff;
+        font-size: 14px;
+        line-height: 1.4;
       }
       ul {
         list-style: none;
@@ -270,7 +282,8 @@
       footer a {
         color: inherit;
         display: inline-block;
-        padding: 10px 18px 10px 0;
+        padding-block: 10px;
+        padding-inline-end: 18px;
       }
       h2 {
         font-size: 28px;
@@ -357,7 +370,7 @@
         }
         .one .pic {
           border-bottom: 0;
-          border-right: 4px solid var(--ink);
+          border-inline-end: 4px solid var(--ink);
         }
         .one .pic img {
           height: 100%;
@@ -1001,6 +1014,7 @@
     </main>
     <script src="../shared/between.js"></script>
     <script>
+      const t = between.text;
       /* how far you got, read from what each game saved in this browser */
       const show = () => {
         const read = (k) => {
@@ -1023,69 +1037,88 @@
         const tables = read("picnicTables"),
           picnic = tables?.runs?.[tables.at] ?? run,
           won = sum(tables) + (best ? (best >= 9 ? 3 : best >= 5 ? 2 : 1) : 0);
-        set("picnic", picnic?.wave ? `Wave ${picnic.wave} is waiting` : won ? `${won} of 24 stars` : "");
+        set(
+          "picnic",
+          picnic?.wave
+            ? t("Wave {n} is waiting", { n: picnic.wave })
+            : won
+              ? t("{n} of {all} stars", { n: won, all: 24 })
+              : "",
+        );
         const rails = sum(read("bridges"));
         set(
           "army",
-          (army?.lv > 1 || rails ? `You are on level ${army?.lv ?? 1}` : "") + (rails ? `, ${rails} of 36 stars` : ""),
+          rails
+            ? t("You are on level {level}, {n} of {all} stars", { level: army?.lv ?? 1, n: rails, all: 36 })
+            : army?.lv > 1
+              ? t("You are on level {level}", { level: army.lv })
+              : "",
         );
-        set("pin", sum(pin) ? `${sum(pin)} of 180 stars` : "");
-        set("tower", sum(tower) ? `${sum(tower)} of 141 stars` : "");
-        set("path", path ? `${path} of 30 stars` : "");
+        set("pin", sum(pin) ? t("{n} of {all} stars", { n: sum(pin), all: 180 }) : "");
+        set("tower", sum(tower) ? t("{n} of {all} stars", { n: sum(tower), all: 141 }) : "");
+        set("path", path ? t("{n} of {all} stars", { n: path, all: 30 }) : "");
         const dog = read("savedog");
-        set("dog", sum(dog) ? `${sum(dog)} of 465 stars` : "");
-        set("king", sum(read("saveking")) ? `${sum(read("saveking"))} of 165 stars` : "");
-        set("town", sum(read("freezetown")) ? `${sum(read("freezetown"))} of 72 stars` : "");
-        set("wall", sum(read("kingwall")) ? `${sum(read("kingwall"))} of 90 stars` : "");
-        set("fish", sum(read("digfish")) ? `${sum(read("digfish"))} of 120 stars` : "");
-        set("dead", sum(read("zombies")) ? `${sum(read("zombies"))} of 135 stars` : "");
-        set("cozy", sum(read("warm")) ? `${sum(read("warm"))} of 135 stars` : "");
-        set("rail", sum(read("train")) ? `${sum(read("train"))} of 72 stars` : "");
-        set("abc", sum(read("spell")) ? `${sum(read("spell"))} of 120 stars` : "");
-        set("van", sum(read("bus")) ? `${sum(read("bus"))} of 96 stars` : "");
+        set("dog", sum(dog) ? t("{n} of {all} stars", { n: sum(dog), all: 465 }) : "");
+        set("king", sum(read("saveking")) ? t("{n} of {all} stars", { n: sum(read("saveking")), all: 165 }) : "");
+        set("town", sum(read("freezetown")) ? t("{n} of {all} stars", { n: sum(read("freezetown")), all: 72 }) : "");
+        set("wall", sum(read("kingwall")) ? t("{n} of {all} stars", { n: sum(read("kingwall")), all: 90 }) : "");
+        set("fish", sum(read("digfish")) ? t("{n} of {all} stars", { n: sum(read("digfish")), all: 120 }) : "");
+        set("dead", sum(read("zombies")) ? t("{n} of {all} stars", { n: sum(read("zombies")), all: 135 }) : "");
+        set("cozy", sum(read("warm")) ? t("{n} of {all} stars", { n: sum(read("warm")), all: 135 }) : "");
+        set("rail", sum(read("train")) ? t("{n} of {all} stars", { n: sum(read("train")), all: 72 }) : "");
+        set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 120 }) : "");
+        set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 96 }) : "");
         set(
           "end",
-          Object.keys(read("court")?.done ?? {}).length ? `${Object.keys(read("court").done).length} of 18 ends` : "",
+          Object.keys(read("court")?.done ?? {}).length
+            ? t("{n} of {all} ends", { n: Object.keys(read("court").done).length, all: 18 })
+            : "",
         );
-        set("gls", sum(read("bar")) ? `${sum(read("bar"))} of 135 stars` : "");
-        set("gld", sum(read("glade")) ? `${sum(read("glade"))} of 30 stars` : "");
-        set("htl", sum(read("hotel")) ? `${sum(read("hotel"))} of 54 stars` : "");
-        set("cks", sum(read("cakes")) ? `${sum(read("cakes"))} of 153 stars` : "");
-        set("plg", sum(read("doctor")) ? `${sum(read("doctor"))} of 51 stars` : "");
-        set("wrg", sum(read("wrong")) ? `${sum(read("wrong"))} of 144 stars` : "");
-        set("fos", sum(read("fins")) ? `${sum(read("fins"))} of 108 stars` : "");
-        set("snd", sum(read("sand")) ? `${sum(read("sand"))} of 66 stars` : "");
-        set("fit", sum(read("flat")) ? `${sum(read("flat"))} of 45 homes` : "");
+        set("gls", sum(read("bar")) ? t("{n} of {all} stars", { n: sum(read("bar")), all: 135 }) : "");
+        set("gld", sum(read("glade")) ? t("{n} of {all} stars", { n: sum(read("glade")), all: 30 }) : "");
+        set("htl", sum(read("hotel")) ? t("{n} of {all} stars", { n: sum(read("hotel")), all: 54 }) : "");
+        set("cks", sum(read("cakes")) ? t("{n} of {all} stars", { n: sum(read("cakes")), all: 153 }) : "");
+        set("plg", sum(read("doctor")) ? t("{n} of {all} stars", { n: sum(read("doctor")), all: 51 }) : "");
+        set("wrg", sum(read("wrong")) ? t("{n} of {all} stars", { n: sum(read("wrong")), all: 144 }) : "");
+        set("fos", sum(read("fins")) ? t("{n} of {all} stars", { n: sum(read("fins")), all: 108 }) : "");
+        set("snd", sum(read("sand")) ? t("{n} of {all} stars", { n: sum(read("sand")), all: 66 }) : "");
+        set("fit", sum(read("flat")) ? t("{n} of {all} homes", { n: sum(read("flat")), all: 45 }) : "");
         set(
           "grs",
-          sum(read("grass")) ? `${Object.values(read("grass").done).filter((d) => d === 2).length} of 36 nights` : "",
+          sum(read("grass"))
+            ? t("{n} of {all} nights", { n: Object.values(read("grass").done).filter((d) => d === 2).length, all: 36 })
+            : "",
         );
-        set("mnd", sum(read("mend")) ? `${sum(read("mend"))} of 48 things` : "");
+        set("mnd", sum(read("mend")) ? t("{n} of {all} things", { n: sum(read("mend")), all: 48 }) : "");
         set(
           "hse",
-          Object.keys(read("house")?.done ?? {}).length ? `${Object.keys(read("house").done).length} of 45 houses` : "",
+          Object.keys(read("house")?.done ?? {}).length
+            ? t("{n} of {all} houses", { n: Object.keys(read("house").done).length, all: 45 })
+            : "",
         );
         set(
           "bel",
-          Object.keys(read("belt")?.done ?? {}).length ? `${Object.keys(read("belt").done).length} of 45 evenings` : "",
+          Object.keys(read("belt")?.done ?? {}).length
+            ? t("{n} of {all} evenings", { n: Object.keys(read("belt").done).length, all: 45 })
+            : "",
         );
         const digger = sum(read("digger")) + Object.keys(read("digger")?.finds ?? {}).length;
-        set("dgr", digger ? `${digger} of 72 stars` : "");
+        set("dgr", digger ? t("{n} of {all} stars", { n: digger, all: 72 }) : "");
         const attic = Object.keys(read("attic")?.done ?? {}).length;
-        set("att", attic ? `${attic} of 18 rooms` : "");
+        set("att", attic ? t("{n} of {all} rooms", { n: attic, all: 18 }) : "");
         const sheep = Object.keys(read("sheep")?.done ?? {}).length;
-        set("shp", sheep ? `${sheep} of 45 fields` : "");
-        set("evo", sum(read("evorun")) ? `${sum(read("evorun"))} of 81 stars` : "");
+        set("shp", sheep ? t("{n} of {all} fields", { n: sheep, all: 45 }) : "");
+        set("evo", sum(read("evorun")) ? t("{n} of {all} stars", { n: sum(read("evorun")), all: 81 }) : "");
         const fish = Object.keys(read("fish")?.done ?? {}).length;
-        set("fsh", fish ? `${fish} of 25 seas` : "");
-        set("brb", sum(read("barber")) ? `${sum(read("barber"))} of 84 stars` : "");
-        set("grt", sum(read("gears")) ? `${sum(read("gears"))} of 90 stars` : "");
+        set("fsh", fish ? t("{n} of {all} seas", { n: fish, all: 25 }) : "");
+        set("brb", sum(read("barber")) ? t("{n} of {all} stars", { n: sum(read("barber")), all: 84 }) : "");
+        set("grt", sum(read("gears")) ? t("{n} of {all} stars", { n: sum(read("gears")), all: 90 }) : "");
         const boss = Object.keys(read("boss")?.done ?? {}).length;
-        set("nob", boss ? `${boss} of 27 days` : "");
-        set("jdg", sum(read("judge")) ? `${sum(read("judge"))} of 108 stars` : "");
-        set("mrg", sum(read("rings")) ? `${sum(read("rings"))} of 99 stars` : "");
-        set("rwy", sum(read("runway")) ? `${sum(read("runway"))} of 96 stars` : "");
-        set("bkt", sum(read("buckets")) ? `${sum(read("buckets"))} of 81 stars` : "");
+        set("nob", boss ? t("{n} of {all} days", { n: boss, all: 27 }) : "");
+        set("jdg", sum(read("judge")) ? t("{n} of {all} stars", { n: sum(read("judge")), all: 108 }) : "");
+        set("mrg", sum(read("rings")) ? t("{n} of {all} stars", { n: sum(read("rings")), all: 99 }) : "");
+        set("rwy", sum(read("runway")) ? t("{n} of {all} stars", { n: sum(read("runway")), all: 96 }) : "");
+        set("bkt", sum(read("buckets")) ? t("{n} of {all} stars", { n: sum(read("buckets")), all: 81 }) : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),
           card = document.getElementById("last"),
@@ -1099,8 +1132,10 @@
           card.querySelector("img").src = tile.querySelector("img").getAttribute("src");
           card.querySelector("h2").textContent = tile.querySelector("h2").textContent;
           card.querySelector("b").textContent = last.at
-            ? `${last.at}${got ? `, ${got}` : ""}`
-            : got || "You have just started";
+            ? got
+              ? t("{level}, {got}", { level: last.at, got })
+              : last.at
+            : got || t("You have just started");
         }
         more();
       };
@@ -1122,6 +1157,10 @@
       /* games they have not opened since they were added, and the note about what changed */
       const note = document.getElementById("note"),
         folder = (a) => a.getAttribute("href").split("/")[0];
+      /* in another language: which games are still in English */
+      for (const a of document.querySelectorAll("a.game"))
+        if (!between.languages.speaks(folder(a)))
+          a.querySelector(".pic").insertAdjacentHTML("beforeend", `<span class="english">${t("In English")}</span>`);
       const news = () => {
         const tiles = [...document.querySelectorAll("a.game")],
           fresh = between.news(tiles.map(folder), +note.dataset.note);
@@ -1130,7 +1169,7 @@
           const pic = a.querySelector(".pic"),
             mark = pic.querySelector(".new");
           if (!fresh.games.includes(folder(a))) mark?.remove();
-          else if (!mark) pic.insertAdjacentHTML("beforeend", '<span class="new">New</span>');
+          else if (!mark) pic.insertAdjacentHTML("beforeend", `<span class="new">${t("New")}</span>`);
         }
       };
       document.getElementById("noted").addEventListener("click", () => {

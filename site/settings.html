@@ -61,7 +61,7 @@
         align-items: center;
         min-height: 60px;
         padding: 10px 16px;
-        text-align: left;
+        text-align: start;
       }
       .box > * + * {
         border-top: 2px solid #e3d1a5;
@@ -104,6 +104,9 @@
       }
       input:checked::before {
         translate: 24px 0;
+      }
+      [dir="rtl"] input:checked::before {
+        translate: -24px 0;
       }
       label span,
       .v span {
@@ -293,6 +296,11 @@
   <body>
     <main>
       <h1>Settings</h1>
+      <div id="speak" hidden>
+        <h2>Language</h2>
+        <div class="box" id="languages"></div>
+        <p class="gap">Not every game speaks every language yet. The others stay in English.</p>
+      </div>
       <div id="versions" hidden>
         <div class="box">
           <label
@@ -339,7 +347,7 @@
               the other phone's camera at the picture.
             </p>
             <div id="qr"></div>
-            <textarea id="link" aria-label="Your link code" readonly></textarea>
+            <textarea id="link" dir="ltr" aria-label="Your link code" readonly></textarea>
             <button class="do" id="copyLink">Copy the code</button>
             <p class="gap">Only for your own devices: whoever has this code can see and change your progress.</p>
           </div>
@@ -431,7 +439,7 @@
         as a code and load the code there.
       </p>
       <button class="do" id="copy">Copy my progress</button>
-      <textarea id="mine" class="part" aria-label="Your code" readonly hidden></textarea>
+      <textarea id="mine" dir="ltr" class="part" aria-label="Your code" readonly hidden></textarea>
       <div id="tg" class="part">
         <a class="do quiet" href="https://t.me/theadwastruebot?startapp=progress" target="_blank" rel="noopener"
           >Play in Telegram</a
@@ -482,8 +490,32 @@
         }
         return 0;
       };
+      /* dates in the language of the page, or as the phone writes them */
+      const speaks = { tr: "tr", fa: "fa-IR" }[between.language];
       const day = (d) =>
-        d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "";
+        d ? new Date(d).toLocaleDateString(speaks, { day: "numeric", month: "long", year: "numeric" }) : "";
+      /* ---------- the language ---------- */
+      /* next to older versions of the games there is no choice */
+      if (between.languages?.open) {
+        $("speak").hidden = false;
+        for (const [code, name] of Object.entries(between.languages.all)) {
+          const b = document.createElement("button"),
+            n = document.createElement("span"),
+            now = code === between.languages.now;
+          b.className = now ? "v now" : "v";
+          b.disabled = now;
+          b.lang = code;
+          n.append(Object.assign(document.createElement("b"), { textContent: name }));
+          b.append(n);
+          if (now)
+            b.append(Object.assign(document.createElement("span"), { className: "on", textContent: t("Chosen") }));
+          b.onclick = () => {
+            between.languages.choose(code);
+            location.reload();
+          };
+          $("languages").append(b);
+        }
+      }
       let busy = false;
       const draw = (s, say = "") => {
         $("auto").checked = s.auto;
@@ -499,10 +531,10 @@
               now = r.v === s.playing;
             b.className = now ? "v now" : "v";
             b.disabled = now;
-            n.textContent = r.v;
+            n.textContent = between.figures?.(r.v) ?? r.v;
             m.textContent = [
-              i === 0 && all.length > 1 ? "Newest" : "",
-              r.v === s.built ? "Came with the app" : "",
+              i === 0 && all.length > 1 ? t("Newest") : "",
+              r.v === s.built ? t("Came with the app") : "",
               day(r.date),
             ]
               .filter(Boolean)
@@ -512,10 +544,10 @@
             if (now) {
               const c = document.createElement("span");
               c.className = "on";
-              c.textContent = "Playing";
+              c.textContent = t("Playing");
               b.append(c);
             }
-            b.onclick = () => act("use", r.v, `Getting version ${r.v}`);
+            b.onclick = () => act("use", r.v, t("Getting version {v}", { v: r.v }));
             return b;
           }),
         );
@@ -528,7 +560,7 @@
         $("say").textContent = say;
         try {
           const s = await ask(what, v);
-          draw(s, what === "auto" && s.auto ? "You have the newest version" : "");
+          draw(s, what === "auto" && s.auto ? t("You have the newest version") : "");
           if (s.waiting || (what === "use" && !s.error)) location.replace("index.html");
         } finally {
           busy = false;
@@ -536,7 +568,7 @@
         }
       };
       $("auto").onchange = (e) =>
-        act("auto", e.target.checked ? "1" : "0", e.target.checked ? "Looking for a newer version" : "");
+        act("auto", e.target.checked ? "1" : "0", e.target.checked ? t("Looking for a newer version") : "");
       /* ---------- progress as a code ---------- */
       let answer = null,
         before = null;
@@ -549,7 +581,7 @@
           $("ask").hidden = true;
         },
         /* what: { title, text, yes, both }, the last two are what happens. The box goes where the question came from */
-        question = (after, { title, text, label, yes, both, no = "Nothing was changed." }) => {
+        question = (after, { title, text, label, yes, both, no = t("Nothing was changed.") }) => {
           answer = { yes, both, no };
           $("askT").textContent = title;
           $("askD").textContent = text;
@@ -563,13 +595,13 @@
         };
       const able = () => {
         if (window.CompressionStream && window.DecompressionStream) return true;
-        tell("This browser is too old for this. Update it first.");
+        tell(t("This browser is too old for this. Update it first."));
         return false;
       };
       $("copy").onclick = async () => {
         if (!able()) return;
         const saves = collect(localStorage);
-        if (describe(saves) === "nothing yet") return tell("There is no progress to copy yet.");
+        if (describe(saves) === t("nothing yet")) return tell(t("There is no progress to copy yet."));
         const box = $("mine");
         /* the code is shown too: not every browser lets a page copy */
         const code = await pack(saves);
@@ -583,7 +615,7 @@
         } catch {
           done = document.execCommand("copy");
         }
-        tell(done ? "Copied. Send it to yourself and load it on the other device." : "Copy the text in the box.");
+        tell(t(done ? "Copied. Send it to yourself and load it on the other device." : "Copy the text in the box."));
       };
       $("code").oninput = settle;
       $("load").onclick = async () => {
@@ -599,14 +631,22 @@
         }
         tell("");
         const here = describe(collect(localStorage)),
-          some = here !== "nothing yet",
-          everywhere = sync?.linked() ? "this device and on the devices linked with it" : "this device";
+          some = here !== t("nothing yet"),
+          what = describe(found.saves);
         question($("load").parentElement, {
-          title: some ? "There is progress on this device too" : "Load this progress?",
+          title: t(some ? "There is progress on this device too" : "Load this progress?"),
           text:
-            `In the code${found.at ? ` (${day(found.at)})` : ""}: ${describe(found.saves)}.` +
-            (some ? `\nOn this device: ${here}.\nReplace deletes what is on ${everywhere}.` : ""),
-          label: some ? "Replace" : "Load",
+            (found.at
+              ? t("In the code ({day}): {what}.", { day: day(found.at), what })
+              : t("In the code: {what}.", { what })) +
+            (some
+              ? `\n${t("On this device: {what}.", { what: here })}\n${t(
+                  sync?.linked()
+                    ? "Replace deletes what is on this device and on the devices linked with it."
+                    : "Replace deletes what is on this device.",
+                )}`
+              : ""),
+          label: t(some ? "Replace" : "Load"),
           yes: () => load(found.saves),
           both: some && (() => load(both(collect(localStorage), found.saves))),
         });
@@ -621,12 +661,12 @@
           before = replace(localStorage, saves);
         } catch {
           settle();
-          return tell("This device could not save it. Nothing was changed.");
+          return tell(t("This device could not save it. Nothing was changed."));
         }
         settle();
         $("code").value = "";
         $("undo").hidden = false;
-        tell("Loaded. Every game knows it from now on.");
+        tell(t("Loaded. Every game knows it from now on."));
         prepare();
         keepUp();
       };
@@ -635,7 +675,7 @@
       $("undo").onclick = () => {
         replace(localStorage, before);
         $("undo").hidden = true;
-        tell("Your earlier progress is back.");
+        tell(t("Your earlier progress is back."));
         prepare();
         keepUp();
       };
@@ -650,7 +690,7 @@
           try {
             return await f(between.account);
           } catch {
-            throw new Error("Telegram can't keep the link now. Try again later, or update Telegram.");
+            throw new Error(t("Telegram can't keep the link now. Try again later, or update Telegram."));
           }
         },
         inAccount = (code) => askAccount((a) => a.keepLink(code));
@@ -662,7 +702,9 @@
         const now = sync.linked();
         if (!between.telegram)
           $("where").textContent = now
-            ? "Your linked devices need no code. With this one you take your stars and levels along once, without linking."
+            ? t(
+                "Your linked devices need no code. With this one you take your stars and levels along once, without linking.",
+              )
             : notLinked;
         $("alone").hidden = !!now;
         $("linked").hidden = !now;
@@ -670,23 +712,27 @@
         if (!now) {
           $("linkBox").hidden = true;
           if (sync.ended())
-            $("about").textContent =
-              "This device is no longer linked: the copy online was deleted, on another device or because nothing had changed for a year. Your progress here is as it was. You can link your devices again.";
+            $("about").textContent = t(
+              "This device is no longer linked: the copy online was deleted, on another device or because nothing had changed for a year. Your progress here is as it was. You can link your devices again.",
+            );
           return;
         }
         const at = now.at && new Date(now.at),
-          time = at && at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
+          time = at && at.toLocaleTimeString(speaks, { hour: "2-digit", minute: "2-digit" }),
           today = at && at.toDateString() === new Date().toDateString();
         $("state").textContent =
-          (at
-            ? `This device is linked. Last in step ${today ? "today" : day(at)} at ${time}.`
-            : "This device is linked.") + (trouble ? ` ${trouble}` : "");
+          (!at
+            ? t("This device is linked.")
+            : today
+              ? t("This device is linked. Last in step today at {time}.", { time })
+              : t("This device is linked. Last in step {day} at {time}.", { day: day(at), time })) +
+          (trouble ? ` ${trouble}` : "");
         if ($("link").value !== now.code) {
           $("link").value = now.code;
           const m = qr(`https://kolahzary.github.io/the-ad-was-true/settings.html#${now.code}`),
             w = m.length + 8;
           $("qr").innerHTML =
-            `<svg viewBox="0 0 ${w} ${w}" role="img" aria-label="The link as a QR code" shape-rendering="crispEdges"><path d="${m
+            `<svg viewBox="0 0 ${w} ${w}" role="img" aria-label="${t("The link as a QR code")}" shape-rendering="crispEdges"><path d="${m
               .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x + 4} ${y + 4}h1v1h-1z` : "")))
               .join("")}"/></svg>`;
         }
@@ -722,7 +768,7 @@
         $("linkBox").scrollIntoView({ block: "start" });
       };
       $("begin").onclick = () =>
-        slowly("Linking", async () => {
+        slowly(t("Linking"), async () => {
           settle();
           /* linked on another phone with this account, and this one hasn't heard of it yet: a second link would tear them apart */
           let known = await askAccount((a) => a.link());
@@ -730,7 +776,7 @@
             try {
               await sync.join(known);
               showLink();
-              return "Linked, as in Telegram on your other device.";
+              return t("Linked, as in Telegram on your other device.");
             } catch (e) {
               if (!e.gone) throw e;
               /* its copy was deleted: a new link then, unless another phone has just made one */
@@ -745,7 +791,7 @@
             throw e;
           }
           showLink();
-          return "Linked. Now take the code to your other device.";
+          return t("Linked. Now take the code to your other device.");
         });
       const joinWith = (text, after) => {
         let code;
@@ -754,15 +800,17 @@
         } catch (e) {
           return tell(e.message);
         }
-        if (sync.linked()?.code === code) return tell("This device already has this link.");
-        if (sync.linked()) return tell("This device has another link. Stop that one first.");
+        if (sync.linked()?.code === code) return tell(t("This device already has this link."));
+        if (sync.linked()) return tell(t("This device has another link. Stop that one first."));
         tell("");
         question(after, {
-          title: "Link this device?",
-          text: "From then on it has the same progress as your other devices, for every level the best of both. Only take a code that is your own.",
-          label: "Link",
+          title: t("Link this device?"),
+          text: t(
+            "From then on it has the same progress as your other devices, for every level the best of both. Only take a code that is your own.",
+          ),
+          label: t("Link"),
           yes: () =>
-            slowly("Linking", async () => {
+            slowly(t("Linking"), async () => {
               settle();
               await sync.join(code);
               try {
@@ -772,7 +820,7 @@
                 throw e;
               }
               $("other").value = $("code").value = "";
-              return "Linked. This device now has the same progress as the others.";
+              return t("Linked. This device now has the same progress as the others.");
             }),
         });
       };
@@ -795,37 +843,37 @@
           } catch {
             done = document.execCommand("copy");
           }
-          tell(done ? "Copied. Paste it in Settings on your other device." : "Copy the text in the box.");
+          tell(t(done ? "Copied. Paste it in Settings on your other device." : "Copy the text in the box."));
         };
         $("stop").onclick = () =>
           question($("stop"), {
-            title: between.telegram ? "Stop in Telegram?" : "Stop on this device?",
-            text: "It keeps its progress, but hears nothing more from your other devices. They stay linked.",
-            label: "Stop",
-            no: "Still linked.",
+            title: t(between.telegram ? "Stop in Telegram?" : "Stop on this device?"),
+            text: t("It keeps its progress, but hears nothing more from your other devices. They stay linked."),
+            label: t("Stop"),
+            no: t("Still linked."),
             yes: () =>
-              slowly("Stopping", async () => {
+              slowly(t("Stopping"), async () => {
                 settle();
                 /* what was won last still goes to the others */
                 if (sync.behind()) await sync.sync().catch(() => {});
                 await inAccount("");
                 sync.stop();
-                return "Stopped. This device goes on by itself.";
+                return t("Stopped. This device goes on by itself.");
               }),
           });
         $("end").onclick = () =>
           question($("end"), {
-            title: "Stop everywhere?",
-            text: "This deletes the copy online. Every device keeps the progress it has now, and goes on by itself.",
-            label: "Delete the copy",
-            no: "Still linked.",
+            title: t("Stop everywhere?"),
+            text: t("This deletes the copy online. Every device keeps the progress it has now, and goes on by itself."),
+            label: t("Delete the copy"),
+            no: t("Still linked."),
             yes: () =>
-              slowly("Deleting", async () => {
+              slowly(t("Deleting"), async () => {
                 settle();
                 const { code } = sync.linked();
                 await sync.end();
                 await forget(code);
-                return "The copy online is deleted. This device goes on by itself.";
+                return t("The copy online is deleted. This device goes on by itself.");
               }),
           });
         drawLink();
@@ -864,7 +912,7 @@
       let ready = "";
       const prepare = async () => {
         const saves = collect(localStorage);
-        ready = window.CompressionStream && describe(saves) !== "nothing yet" ? await pack(saves) : "";
+        ready = window.CompressionStream && describe(saves) !== t("nothing yet") ? await pack(saves) : "";
       };
       $("tg").hidden = !!between.telegram;
       if (!between.telegram) prepare();
@@ -874,20 +922,21 @@
         box.value = ready;
         box.hidden = false;
         box.select();
-        if (document.execCommand("copy")) return tell("Copied. Paste it in Telegram.");
+        if (document.execCommand("copy")) return tell(t("Copied. Paste it in Telegram."));
         /* the next tap opens it */
         ready = "";
         e.preventDefault();
-        tell("Copy the text in the box, then tap Play in Telegram again.");
+        tell(t("Copy the text in the box, then tap Play in Telegram again."));
       };
       if (between.telegram && location.hash === "#code") {
-        tell("Paste your progress in the box and load it.");
+        tell(t("Paste your progress in the box and load it."));
         $("code").scrollIntoView({ block: "center" });
       }
       /* says so only once it has worked */
       addEventListener("cloud", () => {
-        $("where").textContent =
-          "Your stars and levels are saved in your Telegram account, and are there on your other devices too. To take them to the website or the app, or from there to here, use a code.";
+        $("where").textContent = t(
+          "Your stars and levels are saved in your Telegram account, and are there on your other devices too. To take them to the website or the app, or from there to here, use a code.",
+        );
       });
       /* ---------- how levels went ---------- */
       const told = between.results,
@@ -908,7 +957,7 @@
         try {
           tell(await f());
         } catch {
-          tell("That did not work now. Is there internet? Try again later.");
+          tell(t("That did not work now. Is there internet? Try again later."));
         }
         asking = false;
         drawHelp();
@@ -918,20 +967,20 @@
         settle();
         slowlyTold("", async () => {
           await told.say(on);
-          return on ? "Thank you! That helps." : "Off. Nothing is sent.";
+          return t(on ? "Thank you! That helps." : "Off. Nothing is sent.");
         });
       };
       $("forget").onclick = () =>
         question($("forget"), {
-          title: "Delete what this device sent?",
-          text: "This deletes all of it at once, and switches it off. Your progress stays.",
-          label: "Delete it",
-          no: "Nothing was deleted.",
+          title: t("Delete what this device sent?"),
+          text: t("This deletes all of it at once, and switches it off. Your progress stays."),
+          label: t("Delete it"),
+          no: t("Nothing was deleted."),
           yes: () =>
-            slowlyTold("Deleting", async () => {
+            slowlyTold(t("Deleting"), async () => {
               settle();
               await told.forget();
-              return "Deleted, and switched off.";
+              return t("Deleted, and switched off.");
             }),
         });
       drawHelp();
@@ -953,18 +1002,22 @@
               try {
                 box.checked = on ? await all.begin() : await all.stop();
                 tell(
-                  !on
-                    ? "Off. The bot has deleted what it kept for this."
-                    : box.checked
-                      ? "On. The bot writes when there is something new."
-                      : "Still off. Telegram asks whether the bot may write to you, and it needs a yes.",
+                  t(
+                    !on
+                      ? "Off. The bot has deleted what it kept for this."
+                      : box.checked
+                        ? "On. The bot writes when there is something new."
+                        : "Still off. Telegram asks whether the bot may write to you, and it needs a yes.",
+                  ),
                 );
               } catch (e) {
                 box.checked = !on;
                 tell(
-                  e.name === "Old"
-                    ? "Close the games in Telegram and open them again, then it works."
-                    : "That did not work now. Is there internet? Try again later.",
+                  t(
+                    e.name === "Old"
+                      ? "Close the games in Telegram and open them again, then it works."
+                      : "That did not work now. Is there internet? Try again later.",
+                  ),
                 );
               }
               box.disabled = false;
@@ -976,7 +1029,7 @@
         $("versions").hidden = false;
         ask("state")
           .then((s) => {
-            draw(s, "Looking for versions");
+            draw(s, t("Looking for versions"));
             return ask("refresh");
           })
           .then((s) => {
