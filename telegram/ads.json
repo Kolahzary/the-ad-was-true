@@ -36,6 +36,12 @@
     "source": "https://www.asa.org.uk/rulings/top-games-inc-a23-1213924-top-games-inc.html"
   },
   {
+    "name": "Evony",
+    "game": "one-more-soldier",
+    "seen": "2026-12",
+    "source": "https://www.admapix.com/blog/ad-intelligence/evony-ad-strategy"
+  },
+  {
     "name": "Farm Heroes Saga",
     "game": "save-the-king",
     "seen": "2026-11",
@@ -114,10 +120,22 @@
     "source": "https://apps.apple.com/gb/app/id1195621598?see-all=reviews"
   },
   {
+    "name": "Homescapes",
+    "game": "the-sushi-belt",
+    "seen": "2026-12",
+    "source": "https://www.admapix.com/blog/ad-intelligence/homescapes-ad-strategy"
+  },
+  {
     "name": "Hotel Legacy",
     "game": "the-little-hotel",
     "seen": "2026-07",
     "source": "https://apps.apple.com/us/app/id6752886832?see-all=reviews"
+  },
+  {
+    "name": "Hotel Legacy",
+    "game": "slide-the-glass",
+    "seen": "2026-12",
+    "source": "https://www.admapix.com/blog/ad-intelligence/hotel-legacy-ad-strategy"
   },
   {
     "name": "Idle Zombie Miner",
@@ -148,6 +166,12 @@
     "game": "the-plague-doctor",
     "seen": "2026-10",
     "source": "https://apps.apple.com/us/app/id6756989323?see-all=reviews"
+  },
+  {
+    "name": "Last War: Survival",
+    "game": "one-more-soldier",
+    "seen": "2026-09",
+    "source": "https://www.admapix.com/blog/ad-intelligence/last-war-ad-strategy-2026"
   },
   {
     "name": "Last War: Survival",
@@ -286,5 +310,29 @@
     "game": "army-and-gates",
     "seen": "2026-05",
     "source": "https://apps.apple.com/ca/app/id6762268182?see-all=reviews"
+  },
+  {
+    "name": "Rotate Rings",
+    "game": "magicians-rings",
+    "seen": "2026-10",
+    "source": "https://www.admapix.com/blog/ad-intelligence/rotate-rings-ad-strategy-2026"
+  },
+  {
+    "name": "Royal Kingdom",
+    "game": "save-the-king",
+    "seen": "2026-09",
+    "source": "https://www.admapix.com/blog/ad-intelligence/royal-kingdom-ad-strategy-2026"
+  },
+  {
+    "name": "X-Hero",
+    "game": "save-the-dog",
+    "seen": "2022-09",
+    "source": "https://mobilegamer.biz/x-hero-is-the-weirdest-hit-game-yet-earning-its-maker-52m-from-14m-downloads-to-date/"
+  },
+  {
+    "name": "X-Hero",
+    "game": "number-tower",
+    "seen": "2022-09",
+    "source": "https://mobilegamer.biz/x-hero-is-the-weirdest-hit-game-yet-earning-its-maker-52m-from-14m-downloads-to-date/"
   }
 ]
