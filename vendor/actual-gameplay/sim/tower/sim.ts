@@ -10,7 +10,7 @@ import {
 } from "./rules";
 import { solve } from "./solver";
 
-export type BeatKind = "walk" | "fight" | "gain" | "item" | "unlock" | "break" | "lose" | "win";
+export type BeatKind = "walk" | "fight" | "gain" | "item" | "unlock" | "break" | "lose" | "win" | "fall";
 
 export interface Beat {
   kind: BeatKind;
@@ -26,6 +26,9 @@ export interface Beat {
   /// For a fight beat, the other number and whether the hero won.
   n?: number;
   won?: boolean;
+  /// For a fall beat, the tower that tips over, and whether there was anything in the room it lands on.
+  tower?: number;
+  hit?: boolean;
   /// For a lose beat, the sentence that says why.
   reason?: string;
 }
@@ -40,16 +43,17 @@ export const BEAT_SECONDS = {
   break: 0.7,
   lose: 0.9,
   win: 1.1,
+  fall: 1.15,
 } as const;
 
 /// The pause before a replay enters its next room, once the last move has finished.
 export const REPLAY_GAP = 0.15;
 
 const SOUND: Record<BeatKind, string> = {
-  walk: "step", fight: "hit", gain: "gain", item: "key", unlock: "unlock", break: "crack", lose: "lose", win: "win",
+  walk: "step", fight: "hit", gain: "gain", item: "key", unlock: "unlock", break: "crack", lose: "lose", win: "win", fall: "crack",
 };
 const HAPTIC: Partial<Record<BeatKind, string>> = {
-  walk: "tap", fight: "thud", break: "thud", win: "success", lose: "failure",
+  walk: "tap", fight: "thud", break: "thud", fall: "thud", win: "success", lose: "failure",
 };
 
 export class TowerSim {
@@ -209,6 +213,9 @@ export class TowerSim {
   private queue(room: number, r: EnterResult) {
     const beats: Beat[] = [{ kind: "walk", room, seconds: BEAT_SECONDS.walk }];
     for (const e of r.events) beats.push(this.beatFor(room, e));
+    if (r.result === "move") {
+      for (const f of r.fell) beats.push({ kind: "fall", room: f.room, tower: f.from, hit: f.hit, seconds: BEAT_SECONDS.fall });
+    }
     if (r.result === "win") beats.push({ kind: "win", room, seconds: BEAT_SECONDS.win, from: r.final, to: r.final });
     if (r.result === "loss") {
       beats.push({ kind: "lose", room, seconds: BEAT_SECONDS.lose, reason: r.reason, from: r.power, to: r.power });

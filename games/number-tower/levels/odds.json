@@ -13,5 +13,15 @@
   "before-the-fight": 0.0162037,
   "roommates": 0.00360082,
   "too-heavy": 0.0243056,
-  "avalanche": 0.000233239
+  "avalanche": 0.000233239,
+  "timber": 0.375,
+  "take-it-first": 0.125,
+  "not-yet": 0.0262346,
+  "good-riddance": 0.0102881,
+  "domino": 0.00274348,
+  "in-from-above": 0.00205761,
+  "under-the-rubble": 0.029321,
+  "not-so-heavy": 0.0131173,
+  "three-in-a-row": 0.00048265,
+  "the-giant": 0.00152416
 }

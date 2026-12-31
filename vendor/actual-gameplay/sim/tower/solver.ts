@@ -4,7 +4,7 @@
 import { playBot } from "./bots";
 import type { TowerLevel } from "./level";
 import {
-  LOSS, MOVE, WIN, execute, options, out, startState, type Probe,
+  LOSS, MOVE, WIN, execute, options, out, startState, toppled, type Probe,
 } from "./rules";
 
 /// Winning orders are counted exactly up to this many.
@@ -85,8 +85,10 @@ function search(level: TowerLevel, limit: number): Solution {
   const probe: Probe = { max: level.start, second: new Uint8Array(n) };
   const memo = new Memo<Node>();
 
+  /* where towers fall, the squashed rooms are in the cleared set too, so the keys and the turn no longer follow from it */
+  const plus = (keys: number, turn: number) => (level.falls ? (keys * 64 + turn) * 16777216 : 0);
   const visit = (mask: number, power: number, keys: number, turn: number): Node => {
-    const hit = memo.get(mask, power);
+    const hit = memo.get(mask, power + plus(keys, turn));
     if (hit) return hit;
     const opts = options(level, { power, keys, mask, turn });
     if (opts.length === 0) return EMPTY;
@@ -99,14 +101,14 @@ function search(level: TowerLevel, limit: number): Solution {
         if (out.power > best) { best = out.power; next = room; }
       } else if (status === MOVE) {
         const p2 = out.power, k2 = out.keys;
-        const child = visit(mask | (1 << room), p2, k2, turn + 1);
+        const child = visit(toppled(level, mask | (1 << room)), p2, k2, turn + 1);
         count += child.count; prob += child.prob;
         if (child.best > best) { best = child.best; next = room; }
       }
       if (count > ORDER_CAP + 1) count = ORDER_CAP + 1;
     }
     const node: Node = { count, best, prob: prob / opts.length, next };
-    memo.set(mask, power, node);
+    memo.set(mask, power + plus(keys, turn), node);
     return node;
   };
 
@@ -117,12 +119,12 @@ function search(level: TowerLevel, limit: number): Solution {
   if (root.best >= 0) {
     let mask = 0, power = level.start, keys = 0, turn = 0;
     for (;;) {
-      const node = memo.get(mask, power);
+      const node = memo.get(mask, power + plus(keys, turn));
       if (!node || node.next < 0) break;
       bestOrder.push(node.next);
       const status = execute(level, power, keys, turn, node.next);
       if (status !== MOVE) break;
-      power = out.power; keys = out.keys; mask |= 1 << node.next; turn += 1;
+      power = out.power; keys = out.keys; mask = toppled(level, mask | (1 << node.next)); turn += 1;
     }
   }
 
@@ -132,7 +134,7 @@ function search(level: TowerLevel, limit: number): Solution {
     const status = execute(level, level.start, 0, 0, room);
     if (status === WIN) firstWins += 1;
     else if (status === LOSS) firstLosses += 1;
-    else if (options(level, { power: out.power, keys: out.keys, mask: 1 << room, turn: 1 }).length === 0) firstLosses += 1;
+    else if (options(level, { power: out.power, keys: out.keys, mask: toppled(level, 1 << room), turn: 1 }).length === 0) firstLosses += 1;
   }
 
   const bots = { smallest: playBot(level, "smallest").won, wise: playBot(level, "wise").won };
@@ -166,7 +168,7 @@ export function bossApproach(level: TowerLevel, limit = Infinity): number {
     for (const room of options(level, { power, keys, mask, turn })) {
       const status = execute(level, power, keys, turn, room);
       if (out.power > limit) { over = true; return; }
-      if (status === MOVE) visit(mask | (1 << room), out.power, out.keys, turn + 1);
+      if (status === MOVE) visit(toppled(level, mask | (1 << room)), out.power, out.keys, turn + 1);
       else if (status === LOSS && out.cause === "fight" && out.boss && out.b > top) top = out.b;
     }
   };

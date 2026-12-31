@@ -1,0 +1,25 @@
+{
+  "id": "timber",
+  "name": "Timber!",
+  "hint": "Nobody beats a 99. A tower does.",
+  "start": 5,
+  "w": 2,
+  "h": 3,
+  "falls": true,
+  "rooms": [
+    { "things": [{ "kind": "enemy", "n": 3 }] },
+    { "things": [{ "kind": "enemy", "n": 4 }] },
+    { "things": [{ "kind": "enemy", "n": 6 }] },
+    { "things": [{ "kind": "enemy", "n": 99 }] },
+    null,
+    { "things": [{ "kind": "boss", "n": 15 }] }
+  ],
+  "walls": [
+    [0, 1],
+    [2, 3]
+  ],
+  "entries": [0, 1],
+  "solution": [0, 1, 2, 5],
+  "best": 33,
+  "seed": 0
+}

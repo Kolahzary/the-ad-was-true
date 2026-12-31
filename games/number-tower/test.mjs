@@ -26,7 +26,20 @@ const recount = (l) => {
     (Math.abs(a - b) === W || (Math.abs(a - b) === 1 && Math.floor(a / W) === Math.floor(b / W))) &&
     !wall.has(a + "," + b);
   let best = 0;
-  const walk = (been, n, keys) => {
+  /* an empty tower falls on the next one, and what lies under it is as good as visited, but took no turn */
+  const high = Array.from({ length: W }, (_, c) => l.rooms.filter((r, i) => r && i % W === c).length);
+  const under = (been) => {
+    const all = [...been];
+    if (l.falls)
+      for (let c = 0; c + 1 < W; c++) {
+        const own = Array.from({ length: high[c] }, (_, f) => f * W + c),
+          hit = own.at(-1) + 1;
+        if (own.every((i) => all.includes(i)) && !all.includes(hit)) all.push(hit);
+      }
+    return all;
+  };
+  const walk = (visited, n, keys) => {
+    const been = under(visited);
     const can = l.rooms
       .map((_, i) => i)
       .filter(
@@ -46,7 +59,7 @@ const recount = (l) => {
       for (const t of r.things) {
         if (dead) break;
         if (t.kind === "enemy" || t.kind === "boss" || t.kind === "grower" || t.kind === "melter") {
-          const v = Math.max(0, t.n + ((t.grow ?? 0) - (t.melt ?? 0)) * been.length);
+          const v = Math.max(0, t.n + ((t.grow ?? 0) - (t.melt ?? 0)) * visited.length);
           if (m <= v) dead = true;
           else {
             m += v;
@@ -67,7 +80,7 @@ const recount = (l) => {
       if (won) {
         p += 1;
         best = Math.max(best, m);
-      } else p += walk([...been, i], m, k);
+      } else p += walk([...visited, i], m, k);
     }
     return can.length ? p / can.length : 0;
   };
@@ -145,6 +158,13 @@ const lazy = {
   "mushroom first": (o) => (o.shroom ? 1e5 : 0) + small(o),
   "gifts first": (o) => (o.gains && o.fight < 0 ? 1e5 : 0) + small(o),
 };
+/* and where several towers stand side by side */
+const lazyRow = {
+  "a tower down as soon as he can": (o) => (o.fells ? 1e5 : 0) + small(o),
+  "a tower down as late as he can": (o) => (o.fells ? -1e5 : 0) + small(o),
+  "left to right": ({ i, w }) => -(i % w) * 10 - Math.floor(i / w),
+  "right to left": ({ i, w }) => (i % w) * 10 - Math.floor(i / w),
+};
 const lazyStars = (l, like, bossSoon) => {
   let st = T.startState(l);
   for (;;) {
@@ -164,6 +184,7 @@ const lazyStars = (l, like, bossSoon) => {
           snow: has("melter"),
           shroom: has("grower"),
           boss: has("boss"),
+          fells: r.result === "move" && r.fell.length > 0,
         };
       }),
       safe = all.filter((o) => o.r.result !== "loss"),
@@ -177,9 +198,9 @@ const lazyStars = (l, like, bossSoon) => {
   }
 };
 /* the first one shows what a snowman is, and in the other one the boss is easy and the best number is not */
-const EASY = { "first-snow": 3, "whats-the-hurry": 1 };
+const EASY = { "first-snow": 3, "whats-the-hurry": 1, timber: 3, "take-it-first": 3 };
 for (const id of ours)
-  for (const [name, like] of Object.entries(lazy))
+  for (const [name, like] of Object.entries(levels[id].falls ? { ...lazy, ...lazyRow } : lazy))
     for (const soon of [true, false])
       if (lazyStars(levels[id], like, soon) > (EASY[id] ?? 0)) {
         bad++;
@@ -190,6 +211,31 @@ if ([0, 1, 2, 3, 4, 9].map((turn) => T.thingValue(snow, turn)).join() !== "10,7,
   bad++;
   console.log("BAD  a snowman melts the wrong way");
 }
+/* a row of towers: one falls on the floor beside its roof, takes the next one along when that was its last room, and only once */
+const row = levels.domino,
+  order = [0, 2, 1, 3, 4],
+  seen = [];
+let at = T.startState(row);
+for (const i of order) {
+  const r = T.enter(row, at, i);
+  if (r.fell.length) seen.push([i, ...r.fell.map((f) => `${f.from}>${f.room}${f.hit ? "!" : ""}`)].join(" "));
+  at = r.state;
+}
+const last = T.enter(row, at, 6);
+if (
+  seen.length ||
+  last.fell.map((f) => `${f.from}>${f.room}${f.hit}`).join() !== "0>7true,1>8true" ||
+  last.state.turn !== 6
+) {
+  bad++;
+  console.log("BAD  the towers don't fall like dominoes", seen, last.fell, last.state);
+}
+/* without falling, nobody would get out of these */
+for (const id of ours)
+  if (levels[id].falls && id !== "take-it-first" && T.solve({ ...levels[id], falls: false }).best > 0) {
+    bad++;
+    console.log("BAD ", id, "can be won without a tower falling");
+  }
 for (let i = 0; i < 366; i++) {
   const d = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10),
     l = T.daily(d);
