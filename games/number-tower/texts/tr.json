@@ -8,7 +8,7 @@
   "The percentage on each level is how often picking rooms at random wins it. It was counted, not made up.": "Her bölümdeki yüzde, odaları rastgele seçerek kazanma ihtimalidir. Uydurmadık, saydık.",
   "The rules and the first 32 towers come from <1>Actual Gameplay</1> by Alex Hedtke, open source under the MIT licence.": "Kurallar ve ilk 32 kule Alex Hedtke'nin <1>Actual Gameplay</1> oyunundan, MIT lisanslı açık kaynak.",
   "Licence text": "Lisans metni",
-  "max {n}": "maks {n}",
+  "max {n}": "max {n}",
   "Locked. He needs a key first.": "Kilitli. Önce anahtar lazım.",
   "He starts in a ground floor room.": "Zemin kattaki bir odadan başlar.",
   "There is a wall in between. Find another way in.": "Arada duvar var. Başka bir yol bul.",
