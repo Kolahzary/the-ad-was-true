@@ -1,0 +1,138 @@
+// Part of browser.mjs: the pages that speak another language, in that language, on the smallest phone. Nothing may be cut off, stand outside
+// the screen, be too small to read or still be in English.
+import { LANGUAGES, has } from "./texts.mjs";
+
+/** What is wrong with the texts that can be seen now. */
+const unreadable = () => {
+  const wrong = [];
+  for (const e of document.querySelectorAll("body *")) {
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
+    if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    const style = getComputedStyle(e),
+      says = `"${e.textContent.trim().slice(0, 60)}"`,
+      all = document.createRange();
+    all.selectNodeContents(e);
+    const { left, right } = all.getBoundingClientRect();
+    if (e.scrollWidth > e.clientWidth + 1 && style.display !== "inline")
+      wrong.push(`${says} is cut off, ${e.scrollWidth} px in ${e.clientWidth}`);
+    if (left < -1 || right > innerWidth + 1) wrong.push(`${says} stands outside the screen`);
+    if (parseFloat(style.fontSize) < 12) wrong.push(`${says} is only ${style.fontSize} high`);
+  }
+  for (const s of between.missed) wrong.push(`"${s}" is still in English`);
+  between.missed.clear();
+  return wrong;
+};
+
+/** What to look at in each game, after its ad, menu and pause card. see(step) looks. */
+const GAMES = {
+  "dig-to-the-fish": async (page, see) => {
+    for (const id of await page.evaluate(() => digfish.levels.map((l) => l.id))) {
+      await page.evaluate((id) => digfish.go(id), id);
+      await see(`${id}, new`);
+      await page.evaluate(() => document.getElementById("ok")?.click());
+      await see(id);
+    }
+    await page.evaluate(() => digfish.hint());
+    await see("a hint");
+    for (const outcome of [
+      { won: true, stars: 3, fish: 0 },
+      { won: false, stars: 0, cause: "lava", fish: 0 },
+      { won: false, stars: 0, cause: "dry", fish: 0 },
+    ]) {
+      await page.evaluate((outcome) => {
+        digfish.go("two-ponds");
+        document.getElementById("ok")?.click();
+        digfish.game.outcome = outcome;
+        for (let i = 0; i < 60 && digfish.mode === "play"; i++) digfish.tick(0.1);
+      }, outcome);
+      await page.waitForSelector("#card #ag:visible");
+      await see(outcome.won ? "won" : `lost, ${outcome.cause}`);
+    }
+  },
+};
+
+/** The visits: [name, go(page, check, look)] for each language. at: the address of the website. */
+export const spoken = (games, at) =>
+  Object.keys(LANGUAGES).flatMap((l) => {
+    const open = async (page, check, where) => {
+        await page.goto(`${at}${where}?language=${l}`);
+        await page.evaluate(() => document.fonts.ready);
+        const is = await page.evaluate(() => [
+          document.documentElement.lang,
+          document.documentElement.dir,
+          location.search,
+        ]);
+        check(is.join() === `${l},${l === "fa" ? "rtl" : ""},`, where, "opens as", is.join());
+      },
+      seeing = (page, check, look) => async (step, picture) => {
+        for (const w of await page.evaluate(unreadable)) check(false, `${step}:`, w);
+        if (picture) await look(picture);
+      };
+    return [
+      ...games
+        .filter((g) => has(g, l))
+        .map((g) => [
+          `${g} in ${l}`,
+          async (page, check, look) => {
+            const see = seeing(page, check, look);
+            check(GAMES[g], "tools/spoken.mjs does not know what to look at");
+            await open(page, check, `${g}/index.html`);
+            await see("the ad", "ad");
+            await page.click("#skip");
+            await page.waitForSelector(".go:visible");
+            await see("your turn", "your turn");
+            await page.click(".go:visible");
+            await page.waitForTimeout(300);
+            await page.evaluate(() => document.getElementById("ok")?.click());
+            await see("a level", "level");
+            await page.evaluate(() => goBack());
+            await see("the pause", "pause");
+            await page.evaluate(() => goBack());
+            await page.waitForTimeout(300);
+            await see("the menu", "menu");
+            await GAMES[g]?.(page, see);
+          },
+        ]),
+      [
+        `the start page in ${l}`,
+        async (page, check, look) => {
+          const see = seeing(page, check, look);
+          await open(page, check, "index.html");
+          await see("the start page", "start");
+          const tiles = await page.evaluate(() =>
+            [...document.querySelectorAll("a.game")].map((a) => [
+              a.getAttribute("href").split("/")[0],
+              !!a.querySelector(".english"),
+            ]),
+          );
+          for (const [g, english] of tiles) check(english !== has(g, l), g, english ? "is marked EN" : "has no EN");
+          /* the ones that speak it come first */
+          const rest = tiles.findIndex(([, english]) => english);
+          check(
+            rest < 0 || !tiles.slice(rest).some(([, english]) => !english),
+            "a translated game stands below an English one",
+          );
+          await page.click("#settings");
+          await page.waitForSelector("#languages:visible");
+          await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+          await see("Settings", "settings");
+          /* and back to English: nothing of the other language stays */
+          await page.click("#languages button >> nth=0");
+          await page.waitForFunction(() => document.documentElement.lang === "en");
+          check(
+            (await page.textContent("h1")) === "Settings",
+            "after English the page says",
+            await page.textContent("h1"),
+          );
+          await page.goto(`${at}index.html`);
+          check(!(await page.locator(".english").count()), "in English there are tiles marked EN");
+          check(
+            !(await page.evaluate(() =>
+              performance.getEntriesByType("resource").some((r) => r.name.includes("/languages/")),
+            )),
+            "an English page loads another language",
+          );
+        },
+      ],
+    ];
+  });

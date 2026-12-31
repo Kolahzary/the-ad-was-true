@@ -525,7 +525,7 @@
         $("list").replaceChildren(
           ...all.map((r, i) => {
             const b = document.createElement("button"),
-              t = document.createElement("span"),
+              words = document.createElement("span"),
               n = document.createElement("b"),
               m = document.createElement("small"),
               now = r.v === s.playing;
@@ -539,8 +539,8 @@
             ]
               .filter(Boolean)
               .join(" · ");
-            t.append(n, m);
-            b.append(t);
+            words.append(n, m);
+            b.append(words);
             if (now) {
               const c = document.createElement("span");
               c.className = "on";

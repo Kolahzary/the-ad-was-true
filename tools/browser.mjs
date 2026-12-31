@@ -14,6 +14,7 @@ import { availableParallelism } from "node:os";
 import { extname, join } from "node:path";
 import { LEVELS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
+import { spoken } from "./spoken.mjs";
 import { flow, flows } from "../telegram/flows.mjs";
 import { telegram } from "../telegram/pretend.mjs";
 import { make } from "../devices/here.mjs";
@@ -4174,6 +4175,8 @@ for (const size of SIZES) {
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
+  if (size === SIZES[0])
+    for (const [name, go] of spoken(games, origin + SITE)) jobs.push({ run: (b) => visit(b, name, size, false, go) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });
@@ -4282,6 +4285,28 @@ const offline = async (browser) => {
     gone = true;
     await page.goto(`${start}index.html`);
     if (!(await page.title()).startsWith("New: ")) say("the old version, without internet");
+    /* a language is kept from the moment somebody uses it, and only that one */
+    gone = false;
+    await page.goto(`${start}dig-to-the-fish/index.html?language=fa`);
+    const spoken = () =>
+      page.evaluate(async () =>
+        (await (await caches.open("the-ad-was-true")).keys())
+          .map((r) => /languages\/(\w+)/.exec(r.url)?.[1])
+          .filter(Boolean),
+      );
+    for (let i = 0; i < 50 && !(await spoken()).length; i++) await page.waitForTimeout(200);
+    await page.waitForTimeout(500);
+    gone = true;
+    await page.goto(`${start}dig-to-the-fish/index.html`);
+    if ((await page.evaluate(() => document.documentElement.lang)) !== "fa")
+      say("the language is gone, without internet");
+    if (
+      !(await page.evaluate(async () =>
+        (await document.fonts.load('800 20px "Luckiest Guy"', "گچ")).every((f) => f.status === "loaded"),
+      ))
+    )
+      say("the letters of the language are missing");
+    if ((await spoken()).some((l) => l !== "fa")) say("keeps languages that nobody uses:", (await spoken()).join());
   } catch (e) {
     say(e.message.split("\n")[0]);
   }

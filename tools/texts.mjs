@@ -30,9 +30,24 @@ const inCode = (code, name, names, tell) => {
               : ts.isArrayLiteralExpression(n)
                 ? n.elements.flatMap(strings)
                 : [];
+  /* a time or a tile called t nearer than the real one: the page would stop there, and only TypeScript files say so by themselves */
+  const isT = (d) => d.name && ts.isIdentifier(d.name) && d.name.text === "t",
+    real = (d) => /^between\.text$|=>/.test(d.initializer?.getText(file) ?? ""),
+    hidden = (n) => {
+      for (let up = n.parent; up; up = up.parent) {
+        if (up.parameters?.some(isT)) return true;
+        const inside = up.statements ?? (up.initializer?.declarations ? [{ declarationList: up.initializer }] : []);
+        for (const d of inside.flatMap((s) => [...(s.declarationList?.declarations ?? [])]))
+          if (isT(d)) return !real(d);
+      }
+      return false;
+    };
   const visit = (n) => {
-    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "t" && n.arguments.length)
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "t" && n.arguments.length) {
+      if (strings(n.arguments[0]).length && hidden(n))
+        throw new Error(`${name}: t is something else at ${n.getText(file)}`);
       strings(n.arguments[0]).forEach(say);
+    }
     if (ts.isPropertyAssignment(n) && names.includes(n.name.getText(file).replace(/^"|"$/g, "")))
       strings(n.initializer).forEach(say);
     ts.forEachChild(n, visit);
