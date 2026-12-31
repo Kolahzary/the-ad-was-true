@@ -477,6 +477,30 @@ for (const g of GAMES) ok(all(g).includes("between.played("), g, "does not say t
   for (const odd of ["", "null", "7", "{}", '{"game":7}', "{", '"x"'])
     ok(open({ lastGame: odd }).between.last() === null, "takes", odd, "for a game");
   ok(open({ lastGame: '{"game":"x","at":{}}' }).between.last().at === "", "a strange level name");
+  /* the level's name is a finished sentence in the language it was played in: in another one it is left out */
+  {
+    const at = (last, now, have = true) => {
+      const { between } = open({ lastGame: JSON.stringify({ game: "x", ...last }) });
+      between.languages.now = now;
+      between.languages.speaks = () => now === "en" || have;
+      return between.last().at;
+    };
+    for (const [last, now, want, have] of [
+      [{ at: "1-1 Ground floor", in: "en" }, "en", true],
+      [{ at: "1-1 Ground floor", in: "en" }, "tr", false],
+      [{ at: "1-1 Ground floor", in: "en" }, "fa", false],
+      /* a game that isn't there in Turkish speaks English there */
+      [{ at: "1-1 Ground floor", in: "en" }, "tr", true, false],
+      [{ at: "1-1 Zemin kat", in: "tr" }, "tr", true],
+      [{ at: "1-1 Zemin kat", in: "tr" }, "en", false],
+      [{ at: "طبقه‌ی همکف ۱-۱", in: "fa" }, "tr", false],
+      /* saves from before say nothing about it */
+      [{ at: "1-1 Ground floor" }, "en", true],
+      [{ at: "1-1 Ground floor" }, "fa", false],
+      [{ at: "طبقه‌ی همکف ۱-۱" }, "en", false],
+    ])
+      ok(at(last, now, have) === (want ? last.at : ""), last, "on a page in", now, "gives", at(last, now, have));
+  }
   const shut = open(
     new Proxy(
       {},

@@ -88,7 +88,7 @@
       const game = location.pathname.split("/").at(-2);
       opened(game);
       try {
-        localStorage.lastGame = JSON.stringify({ game, at });
+        localStorage.lastGame = JSON.stringify({ game, at, in: between.language });
       } catch {
         /* private mode */
       }
@@ -116,11 +116,17 @@
     },
     /** The names under which this game keeps its saves, see saved.ts. */
     reads: new Set(),
-    /** The game played last, { game, at }, or null. */
+    /** The game played last, { game, at }, or null. at: the level's name, empty when it is in another language than this page. */
     last: () => {
       try {
-        const { game, at } = JSON.parse(localStorage.lastGame);
-        return typeof game === "string" ? { game, at: typeof at === "string" ? at : "" } : null;
+        const { game, at, in: spoken } = JSON.parse(localStorage.lastGame),
+          { now, speaks } = between.languages;
+        if (typeof game !== "string") return null;
+        /* the name was kept as the game said it. In another language than the game would speak now it is left out. Older saves don't say which
+           one it was: plain letters are English */
+        const was = spoken ?? (/^[ -~]*$/.test(at) ? "en" : ""),
+          fits = was === (speaks(game) ? now : "en");
+        return { game, at: typeof at === "string" && fits ? at : "" };
       } catch {
         return null;
       }

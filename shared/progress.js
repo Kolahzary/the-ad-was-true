@@ -121,7 +121,7 @@ const SHAPES = {
     [],
   ),
   picnicBest: num,
-  lastGame: like({ game: (v) => /^[a-z-]{1,40}$/.test(v), at: text }, ["game"]),
+  lastGame: like({ game: (v) => /^[a-z-]{1,40}$/.test(v), at: text, in: text }, ["game"]),
   news: like({ note: num, games: list(text) }, []),
 };
 /* the sound switch belongs to the phone, not to the progress */
