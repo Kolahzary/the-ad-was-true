@@ -116,7 +116,7 @@
       /* under the pause button, over the bushes */
       #fast {
         position: absolute;
-        left: max(10px, calc(50% - 310px));
+        inset-inline-start: max(10px, calc(50% - 310px));
         top: calc(62px + var(--sat));
         pointer-events: auto;
         width: 46px;
@@ -154,7 +154,8 @@
       }
       .bars u {
         position: absolute;
-        inset: 3px auto 3px 3px;
+        inset-block: 3px;
+        inset-inline-start: 3px;
         width: 0;
         border-radius: 6px;
         background: #58c94f;
@@ -178,7 +179,8 @@
       }
       #coins {
         height: 46px;
-        padding: 4px 13px 0 7px;
+        padding: 4px 7px 0;
+        padding-inline-end: 13px;
         border-radius: 15px;
         background: var(--ink);
         color: #fff;
@@ -325,7 +327,7 @@
       }
       #ad p {
         position: absolute;
-        left: 12px;
+        inset-inline-start: 12px;
         top: calc(12px + var(--sat));
         margin: 0;
         padding: 3px 11px 1px;
@@ -335,7 +337,7 @@
       }
       #skip {
         position: absolute;
-        right: 12px;
+        inset-inline-end: 12px;
         top: calc(10px + var(--sat));
         min-height: 46px;
         padding: 2px 17px 0;
@@ -347,7 +349,7 @@
       }
       #adcoins {
         position: absolute;
-        right: 12px;
+        inset-inline-end: 12px;
         top: calc(64px + var(--sat));
         font-size: 26px;
         color: var(--gold);

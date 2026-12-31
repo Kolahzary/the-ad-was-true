@@ -1,4 +1,5 @@
 // What is seen of a run: the horde, the squad, shots, plates, and everything that flies about.
+import { figures, t } from "../../../shared/texts.ts";
 import * as tank from "./tank.ts";
 import * as land from "./land.ts";
 import { BASE, GAP, GATE, PLX, TX, TZ, WAY } from "./places.ts";
@@ -127,7 +128,7 @@ const face = (v: number, [light, mid, dark, edge, ink]: string[]) =>
     g.lineJoin = "round";
     g.lineWidth = 16;
     g.strokeStyle = ink;
-    const text = v > 0 ? `+${v}` : `−${-v}`;
+    const text = figures(v > 0 ? `+${v}` : `−${-v}`);
     g.strokeText(text, w / 2 - 4, h / 2 + 8);
     g.fillStyle = "#fff";
     g.fillText(text, w / 2 - 4, h / 2 + 8);
@@ -373,7 +374,7 @@ const nothing = () => ({
 let fx = nothing(),
   crowd: Body[] = [],
   seen = -1,
-  t = 0,
+  time = 0,
   wasX = 0,
   shook = false,
   level: Level,
@@ -441,10 +442,10 @@ const throwUp = (s: Run, x: number, n: number, wild: number) => {
   }
 };
 const HERO: Record<string, (more: number) => string> = {
-  strong: (more) => `ATK +${more}%`,
-  thrower: () => "BOMBS!",
-  medic: () => "DOCTOR!",
-  mechanic: () => "FASTER BELT!",
+  strong: (more) => t("ATK +{n}%", { n: more }),
+  thrower: () => t("BOMBS!"),
+  medic: () => t("DOCTOR!"),
+  mechanic: () => t("FASTER BELT!"),
 };
 /** Shows what just happened. */
 export const tell = (e: Event, s: Run) => {
@@ -488,7 +489,7 @@ export const tell = (e: Event, s: Run) => {
     fx.shake = 1;
     planks.forEach((p) => (p.v = [any(-3, 3), any(4, 9), any(2, 8), any(-8, 8), any(-8, 8)]));
     for (let i = 0; i < 16; i++) puff(any(WAY[0], WAY[1]), WOOD + 0.3, 1.6, 1, any(-1.5, 1.5), any(0, 3));
-  } else if (e.e === "quick") say("Here they run!", 0.5, 2.6, -5.5, "#ffb35c", 1.2, 1.5);
+  } else if (e.e === "quick") say(t("Here they run!"), 0.5, 2.6, -5.5, "#ffb35c", 1.2, 1.5);
   else if (e.e === "hero") {
     fx.jump.push({ row: heroRow(level, e.i), t: 0, word: HERO[e.hero.kind](e.hero.more ?? 0) });
     fx.pour = 0.9;
@@ -522,7 +523,7 @@ export const tell = (e: Event, s: Run) => {
         ink: GUNS[b.gun].ink,
         css: GUNS[b.gun].css,
         lost: false,
-        word: b.gun === "fast" ? `ATK +${b.more}%` : b.gun === "fan" ? "HITS FIVE!" : "GOES THROUGH!",
+        word: b.gun === "fast" ? t("ATK +{n}%", { n: b.more }) : t(b.gun === "fan" ? "HITS FIVE!" : "GOES THROUGH!"),
       });
   } else if (e.e === "dropped") fx.gun.push({ t: 0, x: e.x, z: e.z, ink: 0, css: "", lost: true, word: "" });
   else if (e.e === "bite") {
@@ -650,7 +651,7 @@ const drawHorde = (s: Run, dt: number) => {
       x: q.x,
       z,
       s: q.s,
-      c: ((t * q.v + q.off) | 0) % 8,
+      c: ((time * q.v + q.off) | 0) % 8,
       row: q.row,
       light: q.light,
       pale: first ? (1 - u.hp / u.max) * 0.45 : 0,
@@ -660,7 +661,7 @@ const drawHorde = (s: Run, dt: number) => {
       legs: z < edge[q.c] ? 0.4 : 0,
     });
     if (first && !q.k && less < 2 && clouds++ < 12)
-      dust.put(q.x, 0.15, z + 0.3, 1.1, 0.6, DUST, 0.16 + 0.08 * Math.sin(t * 5 + q.off));
+      dust.put(q.x, 0.15, z + 0.3, 1.1, 0.6, DUST, 0.16 + 0.08 * Math.sin(time * 5 + q.off));
   }
   if (gone > 400) crowd = crowd.filter((q) => q.u.hp > 0);
   for (const u of s.runners)
@@ -669,7 +670,7 @@ const drawHorde = (s: Run, dt: number) => {
         x: u.x + (k ? 0.14 : -0.1),
         z: u.z - k * 0.25,
         s: u.quick ? 1 : 0.92,
-        c: ((t * (u.quick ? 17 : 13) + u.f * 40 + k * 3) | 0) % 8,
+        c: ((time * (u.quick ? 17 : 13) + u.f * 40 + k * 3) | 0) % 8,
         row: ((u.f * 9 + k) | 0) % 4,
         light: 1.25,
         shade: 0.45,
@@ -718,13 +719,13 @@ const drawSquad = (s: Run, dt: number, x0: number) => {
       x,
       z,
       s: (hero ? 1.28 : 1) * born,
-      c: running ? ((t * 13 + i * 2.7) | 0) % 8 : 8 + (((t * (s.gun ? 16 : 11) + i * 1.37) | 0) % 2),
+      c: running ? ((time * 13 + i * 2.7) | 0) % 8 : 8 + (((time * (s.gun ? 16 : 11) + i * 1.37) | 0) % 2),
       row: hero ? 1 + heroRow(level, i) : 0,
       light: hero ? 1.25 : 1.15 + (born - 1) * 3,
       shade: less > 2 ? 0 : 0.5,
       low: 0.35,
     });
-    if (s.over || (i * 7 + ((t * 24) | 0)) % (hero ? 2 : 4)) continue;
+    if (s.over || (i * 7 + ((time * 24) | 0)) % (hero ? 2 : 4)) continue;
     const q = any(0.5, 0.85) * (hero ? 1.5 : 1);
     glow.put(x + 0.13, 1.15, z - 0.95, q, q * 1.4, c, 0.95);
   }
@@ -796,8 +797,8 @@ const drawSquad = (s: Run, dt: number, x0: number) => {
     fx.shine -= dt;
     for (let i = 0; i < 14; i++)
       glow.put(
-        x0 + Math.sin(i * 2.4 + t * 5) * 1.5,
-        0.3 + ((i * 0.37 + t * 1.6) % 1) * 3,
+        x0 + Math.sin(i * 2.4 + time * 5) * 1.5,
+        0.3 + ((i * 0.37 + time * 1.6) % 1) * 3,
         SZ + Math.cos(i * 2.4) * 0.9,
         0.35,
         0.7,
@@ -857,16 +858,16 @@ const drawTank = (s: Run, dt: number, x0: number, playing: boolean) => {
     );
   if (on && lv > 0.12)
     swimmer.put({
-      x: TX + 0.03 + Math.sin(t * 1.3) * 0.06,
-      y: BASE + 0.18 + 0.24 * lv + Math.sin(t * 1.9) * 0.1,
+      x: TX + 0.03 + Math.sin(time * 1.3) * 0.06,
+      y: BASE + 0.18 + 0.24 * lv + Math.sin(time * 1.9) * 0.1,
       z: TZ,
       s: 1.42,
-      c: ((t * (hot ? 14 : 5)) | 0) % 8,
+      c: ((time * (hot ? 14 : 5)) | 0) % 8,
       row: heroRow(s.l, s.tank),
       light: 1.55,
       shade: 0,
       low: 0,
-      roll: Math.sin(t * 0.9) * 0.1,
+      roll: Math.sin(time * 0.9) * 0.1,
     });
   tank.count.s.visible = on && lv > 0.2;
   if (on) tank.count.say(Math.ceil(Math.max(0, s.need)));
@@ -897,7 +898,7 @@ const drawBigs = (s: Run, dt: number) => {
       const blow = b.boss && s.why === "boss" && s.bigs.every((o) => o.z0 <= b.z0);
       if (blow) fx.blow += dt;
       const near = b.boss && !blow && z > SZ - 7.5,
-        f = blow ? (fx.blow < 0.06 ? 9 : 10) : near ? 8 : ((t * (b.boss ? 5.5 : b.drum ? 9 : 6.5)) | 0) % 8;
+        f = blow ? (fx.blow < 0.06 ? 9 : 10) : near ? 8 : ((time * (b.boss ? 5.5 : b.drum ? 9 : 6.5)) | 0) % 8;
       (b.boss ? bosses : b.drum ? drums : bigs).put({
         x: b.x,
         z: z + (blow ? Math.min(1, fx.blow * 6) * 0.5 : 0),
@@ -912,7 +913,7 @@ const drawBigs = (s: Run, dt: number) => {
       });
       /* the beat is seen, too */
       if (b.drum && z > -17) {
-        const q = (t * 2.25) % 1;
+        const q = (time * 2.25) % 1;
         glow.put(b.x, 1.3, z + 0.6, 1.4 + q * 3, 1.4 + q * 3, [1, 0.25, 0.1], (1 - q) * 0.35);
       }
       if (told && at.set(b.x, high * 0.75, z).project(cam).y > 0.97) told = false;
@@ -972,8 +973,8 @@ const drawThings = (s: Run, dt: number, x0: number) => {
       was = struck.get(b);
     if (z < -46 || n > 7) continue;
     /* hit just now: it rattles */
-    if (was?.hp !== b.hp) struck.set(b, { hp: b.hp, t: was ? t : -9 });
-    const rattles = t - struck.get(b)!.t < 0.12;
+    if (was?.hp !== b.hp) struck.set(b, { hp: b.hp, t: was ? time : -9 });
+    const rattles = time - struck.get(b)!.t < 0.12;
     turn.setFromAxisAngle(up, Math.sin(b.z0 * 3) * 0.5);
     matrix.compose(at.set(b.x + (rattles ? any(-0.05, 0.05) : 0), 0, z), turn, big);
     for (const q of barrels) q.setMatrixAt(n, matrix);
@@ -998,7 +999,7 @@ const drawThings = (s: Run, dt: number, x0: number) => {
     clock2.s.visible = left > 0;
     if (left > 0) {
       clock2.say(Math.ceil(left), left < 5 ? "#ff9a78" : "#fff");
-      wood.position.x = Math.sin(t * 43) * (left < 5 ? 0.05 : 0.015);
+      wood.position.x = Math.sin(time * 43) * (left < 5 ? 0.05 : 0.015);
     } else if (planks[0].v.length) {
       for (const p of planks) {
         p.v[1] -= 18 * dt;
@@ -1124,7 +1125,7 @@ const drawLoose = (s: Run, dt: number) => {
   const q = calm ? 0 : fx.shake ** 2 * 10;
   if (q || shook)
     ren.domElement.style.transform = q
-      ? `translate(${(Math.sin(t * 71) * q).toFixed(1)}px, ${(Math.sin(t * 83) * q).toFixed(1)}px) scale(1.02)`
+      ? `translate(${(Math.sin(time * 71) * q).toFixed(1)}px, ${(Math.sin(time * 83) * q).toFixed(1)}px) scale(1.02)`
       : "";
   shook = !!q;
 };
@@ -1132,8 +1133,8 @@ const drawLoose = (s: Run, dt: number) => {
 let calm = false;
 /** x0: where the squad is seen, between two steps of the rules. see: false only counts on, for checks. */
 export const draw = (s: Run, dt: number, x0: number, playing: boolean, see = true) => {
-  t += dt;
-  tank.clock.value = t;
+  time += dt;
+  tank.clock.value = time;
   drawHorde(s, dt);
   drawSquad(s, dt, x0);
   drawBelt(s, x0);

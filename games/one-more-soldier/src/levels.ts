@@ -420,23 +420,27 @@ export const levels: Level[] = [
   },
 ];
 
-const part = (title: string, blurb: string, ...ids: string[]) => ({
-  title,
-  blurb,
+const part = (what: { title: string; blurb: string }, ...ids: string[]) => ({
+  ...what,
   levels: ids.map((id) => levels.find((l) => l.id === id)!),
 });
 export const chapters = [
   part(
-    "Three places at once",
-    "The belt, the tank, the middle. You can only be in one.",
+    { title: "Three places at once", blurb: "The belt, the tank, the middle. You can only be in one." },
     "road",
     "wood",
     "barrels",
     "gold",
   ),
-  part("They learn", "Drums, runners, and plates you had better not take.", "drummer", "quick", "thrower", "red"),
-  part("Choose well", "Two guns, twenty plates, one mechanic.", "guns", "twenty", "mechanic"),
-  part("The long way home", "Bigger, windier, and all at once.", "first", "wind", "last"),
+  part(
+    { title: "They learn", blurb: "Drums, runners, and plates you had better not take." },
+    "drummer",
+    "quick",
+    "thrower",
+    "red",
+  ),
+  part({ title: "Choose well", blurb: "Two guns, twenty plates, one mechanic." }, "guns", "twenty", "mechanic"),
+  part({ title: "The long way home", blurb: "Bigger, windier, and all at once." }, "first", "wind", "last"),
 ];
 /** The fake ad: whoever plays it stays at the tank until it is too late. */
 export const AD: Level = {

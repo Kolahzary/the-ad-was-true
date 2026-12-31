@@ -1,4 +1,5 @@
 // What happens on the road: no drawing in here and no luck. x goes across, away from the player z gets smaller.
+import { t } from "../../../shared/texts.ts";
 export const STEP = 1 / 60,
   /** Where the squad stands, and how fast it can run. */
   SZ = 3,
@@ -562,26 +563,36 @@ export const why = (s: Run): string => {
   const p = spent(s, 20),
     boss = s.bigs.find((b) => b.boss),
     tank = s.l.tanks[s.tank];
-  if (s.why === "red") return "The red plates take soldiers away. Step aside when one comes.";
-  if (s.why === "barrel") return "A barrel rolled into the squad. Shoot it while it is still among the horde.";
+  if (s.why === "red") return t("The red plates take soldiers away. Step aside when one comes.");
+  if (s.why === "barrel") return t("A barrel rolled into the squad. Shoot it while it is still among the horde.");
   if (s.l.quick && s.why === "horde" && s.most >= 4 && s.t < 45)
-    return "The quick ones run ahead of the others. Meet them in the middle, as soon as they come out.";
+    return t("The quick ones run ahead of the others. Meet them in the middle, as soon as they come out.");
   if (tank && p.tank >= 7)
-    return `The tank could wait: ${p.tank} of the last ${p.all} seconds went into it, and ${Math.ceil(s.need)} were still left.`;
+    return t("The tank could wait: {n} of the last {all} seconds went into it, and {left} were still left.", {
+      n: p.tank,
+      all: p.all,
+      left: Math.ceil(s.need),
+    });
   if (s.bigs.some((b) => b.drum && b.z0 + s.adv > REACH - 6) && s.why !== "boss")
-    return "The drummer makes all of them faster. Dig a way to him first.";
+    return t("The drummer makes all of them faster. Dig a way to him first.");
   if (p.belt >= 9)
-    return `Enough soldiers are of no use if nobody shoots: you stood at the belt for ${p.belt} of the last ${p.all} seconds.`;
+    return t(
+      "Enough soldiers are of no use if nobody shoots: you stood at the belt for {n} of the last {all} seconds.",
+      { n: p.belt, all: p.all },
+    );
   if (s.why === "boss" && boss) {
     const left = Math.ceil(boss.hp);
     if (!s.gun && s.l.horde.some((q) => "big" in q && q.gun))
-      return "Without a better gun nobody stops him. A big one carries it: clear the way to him.";
+      return t("Without a better gun nobody stops him. A big one carries it: clear the way to him.");
     return s.most < s.l.stars[0] * 0.7
-      ? `He had ${left} left, and you were never more than ${s.most}. Fetch more soldiers while the horde is still far away.`
-      : `He had ${left} left. Clear the way to him earlier, then every shot hits him.`;
+      ? t(
+          "He had {left} left, and you were never more than {n}. Fetch more soldiers while the horde is still far away.",
+          { left, n: s.most },
+        )
+      : t("He had {left} left. Clear the way to him earlier, then every shot hits him.", { left });
   }
-  if (s.why === "big") return "The big one got through. Shoot him as soon as the shots reach him.";
+  if (s.why === "big") return t("The big one got through. Shoot him as soon as the shots reach him.");
   return s.most < 12
-    ? `You were ${s.most} at most. That is too few: the belt brings one soldier after the other.`
-    : "The horde ran you over. Cut into it before it gets out of the lane.";
+    ? t("You were {n} at most. That is too few: the belt brings one soldier after the other.", { n: s.most })
+    : t("The horde ran you over. Cut into it before it gets out of the lane.");
 };

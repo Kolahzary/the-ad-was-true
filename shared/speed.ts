@@ -1,4 +1,5 @@
 // The speed button. Works without a page, for the rules: only the clock changes, the steps of the rules stay as small as they are.
+import { t } from "./texts.ts";
 export class Clock {
   /** How many times as fast as normal. */
   speed = 1;
@@ -48,7 +49,7 @@ export class Clock {
 }
 /** Shows the speed on its button: the number, and gold when it is not the normal one. */
 export const showSpeed = (button: HTMLElement, speed: number) => {
-  button.querySelector("b")!.textContent = `${speed}x`;
+  button.querySelector("b")!.textContent = t("{n}x", { n: speed });
   button.setAttribute("aria-pressed", String(speed > 1));
-  button.setAttribute("aria-label", `Game speed, now ${speed}x`);
+  button.setAttribute("aria-label", t("Game speed, now {n}x", { n: speed }));
 };

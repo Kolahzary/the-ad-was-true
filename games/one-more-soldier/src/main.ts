@@ -1,5 +1,5 @@
 // One more soldier: the finger, the cards, the list of levels, and what is heard. The rules are in rules.ts, the picture in world.ts.
-import { $, chaptersOf, fonts, frames, levelList, show, starRow, still } from "../../../shared/kit";
+import { $, chaptersOf, figures, fonts, frames, levelList, show, starRow, still, t } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { hand } from "./finger";
 import { AD, chapters, levels } from "./levels";
@@ -84,12 +84,13 @@ const start = (id: string) => {
   only("hud", "begin");
   set(l);
   mode = "ready";
-  $("name").textContent = `${list.label(l.id)} ${l.name}`;
+  const name = `${figures(list.label(l.id))} ${t(l.name)}`;
+  $("name").textContent = name;
   $("name").classList.remove("off");
-  $("begin").textContent = "Touch and slide to start";
+  $("begin").textContent = t("Touch and slide to start");
   told = "";
-  say(l.hint);
-  between.played(`${list.label(l.id)} ${l.name}`, l.id);
+  say(t(l.hint));
+  between.played(name, l.id);
 };
 const go = () => {
   if (mode !== "ready") return;
@@ -100,8 +101,14 @@ const go = () => {
 };
 const guide = () => {
   /* the hint stays for the first seconds; on the first road there is a second one, once the first hero is out */
-  if (level.id !== "road") return say(run.t < 6 ? level.hint : "");
-  say(run.t < 5 ? "Slide left and right. They shoot by themselves." : run.tank === 1 && run.t < 11 ? level.hint : "");
+  if (level.id !== "road") return say(run.t < 6 ? t(level.hint) : "");
+  say(
+    run.t < 5
+      ? t("Slide left and right. They shoot by themselves.")
+      : run.tank === 1 && run.t < 11
+        ? t(level.hint)
+        : "",
+  );
 };
 const over = () => {
   mode = "over";
@@ -115,7 +122,7 @@ const over = () => {
     between.lost();
     after = () => {
       card(
-        `<h2>${run.why === "boss" ? "One blow" : run.why === "red" ? "Nobody left" : "Run over"}</h2><p>${why(run)}</p>${losses > 1 ? `<p class="tip"><b>Tip:</b> ${level.hint}</p>` : ""}<button class="go" id="ag">Again</button><div class="two"><button id="lv">Roads</button></div>`,
+        `<h2>${t(run.why === "boss" ? "One blow" : run.why === "red" ? "Nobody left" : "Run over")}</h2><p>${why(run)}</p>${losses > 1 ? `<p class="tip">${t("<b>Tip:</b> {tip}", { tip: t(level.hint) })}</p>` : ""}<button class="go" id="ag">${t("Again")}</button><div class="two"><button id="lv">${t("Roads")}</button></div>`,
       );
       $("ag").onclick = () => start(level.id);
       $("lv").onclick = menu;
@@ -133,7 +140,7 @@ const over = () => {
   store(save);
   after = () => {
     card(
-      `<div class="st big">${starRow(n)}</div><h2>${to ? "The road is yours" : "All roads are yours"}</h2><p><b>${run.n}</b> ${run.n === 1 ? "soldier is" : "soldiers are"} still standing, after ${Math.round(run.t)} seconds.${n < 3 ? ` ${want} make ${n === 1 ? "two" : "three"} stars.` : ""}</p>${to ? `<button class="go" id="nx">Next</button>` : `<button class="go" id="lv">Roads</button>`}<div class="two"><button id="ag">Again</button>${to ? `<button id="lv">Roads</button>` : ""}</div>`,
+      `<div class="st big">${starRow(n)}</div><h2>${t(to ? "The road is yours" : "All roads are yours")}</h2><p>${t(run.n === 1 ? "<b>{n}</b> soldier is still standing, after {secs} seconds." : "<b>{n}</b> soldiers are still standing, after {secs} seconds.", { n: run.n, secs: Math.round(run.t) })}${n < 3 ? ` ${t(n === 1 ? "{n} make two stars." : "{n} make three stars.", { n: want })}` : ""}</p>${to ? `<button class="go" id="nx">${t("Next")}</button>` : `<button class="go" id="lv">${t("Roads")}</button>`}<div class="two"><button id="ag">${t("Again")}</button>${to ? `<button id="lv">${t("Roads")}</button>` : ""}</div>`,
     );
     if (to) $("nx").onclick = () => start(to.id);
     $("ag").onclick = () => start(level.id);
@@ -155,7 +162,7 @@ const pause = () => {
   say("");
   snd.hush(0.1);
   card(
-    `<h2>${level.name}</h2><p>${level.hint}</p><ul><li><b>Right:</b> every plate is a soldier more.</li><li><b>Left:</b> shoot the number down, and a hero joins you.</li><li><b>Middle:</b> only here you push them back.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Roads</button><button data-all>All games</button></div>`,
+    `<h2>${t(level.name)}</h2><p>${t(level.hint)}</p><ul><li>${t("<b>Right:</b> every plate is a soldier more.")}</li><li>${t("<b>Left:</b> shoot the number down, and a hero joins you.")}</li><li>${t("<b>Middle:</b> only here you push them back.")}</li></ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Roads")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(level.id);
@@ -165,7 +172,7 @@ const pause = () => {
 const resume = () => {
   snd.wake();
   show("card", false);
-  $("begin").textContent = "Touch to go on";
+  $("begin").textContent = t("Touch to go on");
   show("begin", true);
   mode = "ready";
 };
@@ -221,7 +228,7 @@ const yourTurn = () => {
   only();
   snd.hush();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. One finger, three places to be, and you can only be in one of them. The same road at every try, no luck, and nothing to buy.</p><button class="go" id="st">Do it better</button><div class="two"><button id="lv">Roads</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. One finger, three places to be, and you can only be in one of them. The same road at every try, no luck, and nothing to buy.")}</p><button class="go" id="st">${t("Do it better")}</button><div class="two"><button id="lv">${t("Roads")}</button></div>`,
   );
   $("st").onclick = () => {
     snd.wake();
@@ -310,15 +317,15 @@ const tick = (dt: number) => {
     if (run.over) over();
     else guide();
   } else if (mode === "ad") {
-    const t = run.over ? "NOOOOO!" : [...AD_SAYS].reverse().find((q) => run.t >= q[0])![1];
-    if ($("cap").textContent !== t) $("cap").textContent = t;
+    const cap = t(run.over ? "NOOOOO!" : [...AD_SAYS].reverse().find((q) => run.t >= q[0])![1]);
+    if ($("cap").textContent !== cap) $("cap").textContent = cap;
     if (run.over && (wait += dt) > 2) yourTurn();
   } else if (mode === "over" && after && (wait -= dt) <= 0) {
     const f = after;
     after = null;
     f();
   }
-  if (shown !== run.n) $("n").textContent = `${(shown = run.n)}`;
+  if (shown !== run.n) $("n").textContent = figures((shown = run.n));
 };
 const draw = (dt: number, see = true) =>
   world.draw(
@@ -444,6 +451,8 @@ Object.assign(window, {
     clock,
     start,
     startAd,
+    over,
+    menu,
     fit,
     tick,
     draw,

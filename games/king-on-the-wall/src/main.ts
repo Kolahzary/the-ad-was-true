@@ -1,5 +1,5 @@
 // The game on screen: taps, sound, messages, the fake ad and the menus. The rules are in rules.ts.
-import { $, clamp, fonts, frames, keep, kept, leaving, makeSound, midi, show } from "../../../shared/kit";
+import { $, clamp, figures, fonts, frames, keep, kept, leaving, makeSound, midi, show, t } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { Clock, showSpeed } from "../../../shared/speed";
 import { adGame, adHand, adStep, adText } from "./ad";
@@ -62,13 +62,13 @@ let g = new Siege(levels[0]),
   late = 0,
   count = 0,
   shownPurse = 0;
-const say = (s: string, t = 2.2, bad = false) => {
-  news = { s, t, bad };
+const say = (s: string, secs = 2.2, bad = false) => {
+  news = { s, t: secs, bad };
 };
 /** The button for twice as fast. Every level starts at normal speed. */
 const clock = new Clock(DT, [1, 2], (n, slow) => {
   showSpeed($("fast"), n);
-  if (slow) say("Back to normal speed", 2.6);
+  if (slow) say(t("Back to normal speed"), 2.6);
 });
 let pops = 0;
 const pop = (s: string, x: number, y: number, h = 1.2) => {
@@ -101,7 +101,7 @@ const happen = (e: Event) => {
     W.spray(x, y, 0.3, 18, ["#fff", "#ffc42e", "#c79bff"], 4, 0.1);
     tune(e.pad === "mend" ? [55, 60, 64] : [60, 64, 67, 72], 0.06);
     const n = g.built(e.pad);
-    pop((NAME[e.pad] ?? NAME[e.pad[0]]) + (n > 1 ? ` ${n}` : ""), x, y, 0.6);
+    pop(t(NAME[e.pad] ?? NAME[e.pad[0]]) + (n > 1 ? ` ${figures(n)}` : ""), x, y, 0.6);
     if (e.pad[0] === "a") W.spray(x, 0, 0.9, 10, ["#fff", "#7ed957"], 3);
     if (e.pad === "mend") for (let i = -4; i < 5; i++) W.spray(i, 0, 0.6, 3, ["#fff", "#f5e6c8"], 2);
   } else if (e.e === "no") {
@@ -140,7 +140,7 @@ const happen = (e: Event) => {
       hiss(0.05, 0.09, 900, 1, 300);
     }
     if (e.pay) W.toss(e.x, e.y, e.pay > 60 ? 16 : e.pay > 15 ? 7 : 1);
-    if (e.pay > 15) pop(`+${e.pay}`, e.x, e.y);
+    if (e.pay > 15) pop(figures(`+${e.pay}`), e.x, e.y);
     if (e.kind === "boss") {
       W.shake(0.6);
       tune([48, 55, 60, 67, 72], 0.08);
@@ -156,38 +156,38 @@ const happen = (e: Event) => {
       tone(120, 0.12, "sawtooth", 0.12, 62);
       W.shake(0.12);
     }
-    if (g.wall < 40 && mode === "play" && once("low", 12000)) say("The wall is breaking!", 2, true);
+    if (g.wall < 40 && mode === "play" && once("low", 12000)) say(t("The wall is breaking!"), 2, true);
   } else if (e.e === "crash") {
     W.spray(e.x, 0.4, 0.6, 50, ["#9aa3b5", "#f5e6c8", "#fff"], 8, 0.2);
     W.shake(0.7);
     hiss(0.5, 0.6, 240, 0.5, 50);
     tone(70, 0.4, "sawtooth", 0.25, 32);
-    if (mode === "play") say("Right into the wall!", 2, true);
+    if (mode === "play") say(t("Right into the wall!"), 2, true);
   } else if (e.e === "smash") {
     W.spray(e.x, e.y, 0.8, 40, ["#9aa3b5", "#c9d0dc", "#6faa4c"], 6, 0.2);
     W.shake(0.25);
     hiss(0.35, 0.45, 420, 0.6, 80);
     if (e.pay) {
-      pop(`Stone broken +${e.pay}`, e.x, e.y);
+      pop(t("Stone broken +{n}", { n: e.pay }), e.x, e.y);
       W.toss(e.x, e.y, 5);
     }
   } else if (e.e === "pushed") {
     W.spray(e.x, e.y, 0.3, 30, ["#fff", "#58e05a"], 5, 0.13);
     tune([60, 67, 72, 79], 0.07, "square", 0.08);
-    say("Pushed all the way back!", 2.2);
-    pop(`+${e.pay}`, e.x, e.y - 1);
+    say(t("Pushed all the way back!"), 2.2);
+    pop(figures(`+${e.pay}`), e.x, e.y - 1);
     W.toss(e.x, e.y, 9);
   } else if (e.e === "stone") {
     tone(58, 0.7, "sawtooth", 0.16, 50);
     W.shake(0.15);
-    if (mode === "play") say("Stone!", 1.5, true);
+    if (mode === "play") say(t("Stone!"), 1.5, true);
   } else if (e.e === "wave" && mode === "play") {
     const n = g.waves.length,
       big = g.waves[e.n].some((q) => q.kind === "boss");
-    say(big ? "The big pumpkin!" : e.n === n - 1 ? "Last wave!" : `Wave ${e.n + 1}`, 1.8, big);
+    say(t(big ? "The big pumpkin!" : e.n === n - 1 ? "Last wave!" : "Wave {n}", { n: e.n + 1 }), 1.8, big);
     tune(big ? [43, 42, 41, 36] : [55, 55, 62], big ? 0.2 : 0.1, "sawtooth", 0.09);
   } else if (e.e === "gone") {
-    if (mode === "play") say("The gold carrot got away", 1.8);
+    if (mode === "play") say(t("The gold carrot got away"), 1.8);
   } else if (e.e === "turn") {
     const s = g.signs[e.n],
       [x, y] = W.signSpot(s);
@@ -198,7 +198,7 @@ const happen = (e: Event) => {
     if (once("jump", 80)) tone(330, 0.13, "sine", 0.12, 760);
   } else if (e.e === "call") {
     tone(180, 0.35, "sawtooth", 0.13, 95);
-    pop(g.level.calls === "bean" ? "Beans!" : "Radishes!", e.x, e.y, 2.6);
+    pop(t(g.level.calls === "bean" ? "Beans!" : "Radishes!"), e.x, e.y, 2.6);
   } else if (e.e === "forkdie") {
     W.spray(e.x, e.y, 0.5, 10, ["#fff", "#7b3fc4"], 3.5);
     if (once("fd", 150)) tone(300, 0.18, "triangle", 0.12, 110);
@@ -324,7 +324,7 @@ const FIRST_SIGN = "way";
 const hud = (dt: number) => {
   const on = mode === "play" || mode === "pause";
   show("hud", on);
-  if (mode === "ad") text("adcoins", `${g.purse} coins`);
+  if (mode === "ad") text("adcoins", t("{n} coins", { n: g.purse }));
   if (!on) {
     if (mode !== "ad") show("hand", false);
     return;
@@ -339,13 +339,13 @@ const hud = (dt: number) => {
     }
   }
   shownPurse = g.purse;
-  text("purse", String(g.purse));
+  text("purse", figures(g.purse));
   width("wall", g.wall / 100);
-  text("wallN", String(Math.ceil(g.wall)));
+  text("wallN", figures(Math.ceil(g.wall)));
   $("wall").classList.toggle("low", g.wall < 40);
   const n = g.waves.length,
     boss = g.foes.find((f) => f.kind === "boss");
-  text("waveN", boss ? "Big pumpkin" : `${Math.max(1, g.wave + 1)} of ${n}`);
+  text("waveN", boss ? t("Big pumpkin") : t("{n} of {all}", { n: Math.max(1, g.wave + 1), all: n }));
   const left = g.coming.length + g.foes.length,
     all = Math.max(
       1,
@@ -361,11 +361,11 @@ const hud = (dt: number) => {
     mode !== "play"
       ? ""
       : teach && coach === 0 && g.wave < 1
-        ? "Tap a green square to buy archers for that lane"
+        ? t("Tap a green square to buy archers for that lane")
         : teach && coach === 1 && g.foes.length
-          ? "Tap a lane: the king goes there and shoots"
+          ? t("Tap a lane: the king goes there and shoots")
           : !teach && g.wave < 0
-            ? g.level.tip
+            ? t(g.level.tip)
             : "",
   );
   /* where nobody is for hire the ground below the wall is empty, so the tip stands there and not on the signs it talks about */
@@ -378,7 +378,7 @@ const hud = (dt: number) => {
       e = $("w" + l);
     show("w" + l, !!list.length);
     if (!list.length) continue;
-    html("w" + l, list.map((q) => `<span>${badge(q.kind)}${q.n > 1 ? q.n : ""}</span>`).join(""));
+    html("w" + l, list.map((q) => `<span>${badge(q.kind)}${q.n > 1 ? figures(q.n) : ""}</span>`).join(""));
     const [x, y] = W.screen(LANES[l], FAR - up);
     e.style.left = clamp(x, 38, innerWidth - 38) + "px";
     e.style.top = Math.round(y) + "px";
@@ -436,7 +436,7 @@ const soundB = () => `<button class="go alt snd" id="sound"></button>`,
   soundOn = () => {
     const b = document.getElementById("sound")!;
     const paint = () => {
-      b.textContent = between.muted() ? "Sound is off" : "Sound is on";
+      b.textContent = t(between.muted() ? "Sound is off" : "Sound is on");
       b.removeAttribute("aria-label");
     };
     b.onclick = () => {
@@ -468,7 +468,7 @@ const menu = () => {
   g.archers = [2, 1, 3];
   W.load(theme(go), g.signs);
   card(
-    `<h1>King on the wall</h1><p>${n ? `${fresh ? `${levels.length - OLD} new levels are waiting!<br>` : ""}${n} of ${levels.length * 3} stars` : "You know this ad. This time you can buy the archers."}</p><button class="go" id="go">${n ? `Play level ${go + 1}` : "Play it for real"}</button><div class="levels">${levels.map((l, k) => `<button data-n="${k}" class="${k === go ? "now" : ""}" ${open(k) ? "" : "disabled"} aria-label="Level ${k + 1}, ${l.name}, ${save.done[l.id] ?? 0} of 3 stars"><b>${k + 1}</b><em>${stars(save.done[l.id] ?? 0)}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div><button id="watch">Watch the fake ad again</button>`,
+    `<h1>${t("King on the wall")}</h1><p>${n ? `${fresh ? `${t("{n} new levels are waiting!", { n: levels.length - OLD })}<br>` : ""}${t("{n} of {all} stars", { n, all: levels.length * 3 })}` : t("You know this ad. This time you can buy the archers.")}</p><button class="go" id="go">${n ? t("Play level {n}", { n: go + 1 }) : t("Play it for real")}</button><div class="levels">${levels.map((l, k) => `<button data-n="${k}" class="${k === go ? "now" : ""}" ${open(k) ? "" : "disabled"} aria-label="${t("Level {level}, {name}, {n} stars", { level: k + 1, name: t(l.name), n: save.done[l.id] ?? 0 })}"><b>${figures(k + 1)}</b><em>${stars(save.done[l.id] ?? 0)}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>${t("All games")}</button></div><button id="watch">${t("Watch the fake ad again")}</button>`,
     { go: () => play(go), watch: ad },
   );
   tellUpdated(save, document.querySelector(".levels")!, (_, i) => levels[i].id);
@@ -496,15 +496,15 @@ const play = (i: number) => {
   coach = 0;
   shownPurse = g.purse;
   mood.play = true;
-  say(l.name, 2.6);
-  between.played(`Level ${i + 1}: ${l.name}`, l.id);
+  say(t(l.name), 2.6);
+  between.played(t("Level {n}: {name}", { n: i + 1, name: t(l.name) }), l.id);
 };
 const pause = () => {
   if (mode !== "play" || g.outcome) return;
   mode = "pause";
   mood.play = false;
   card(
-    `<h2>Paused</h2><p>Level ${at + 1}: ${g.level.name}</p><button class="go" id="on">Keep going</button><div class="two"><button class="go alt" id="re">Start over</button><button class="go alt" id="all">All levels</button></div><div class="two">${soundB()}<button class="go alt" data-all>All games</button></div>`,
+    `<h2>${t("Paused")}</h2><p>${t("Level {n}: {name}", { n: at + 1, name: t(g.level.name) })}</p><button class="go" id="on">${t("Keep going")}</button><div class="two"><button class="go alt" id="re">${t("Start over")}</button><button class="go alt" id="all">${t("All levels")}</button></div><div class="two">${soundB()}<button class="go alt" data-all>${t("All games")}</button></div>`,
     { on: resume, re: () => play(at), all: menu },
   );
   soundOn();
@@ -521,21 +521,27 @@ const told = () => {
   if (!g.signs.length && !g.harm.some((h) => h.by === "bean")) return "";
   const worst = [...g.harm].sort((a, b) => b.dmg - a.dmg)[0],
     can = (l: number) => g.signs.some((s) => s.from === l || s.to === l || s.off === l);
-  if (g.signs.length && !g.turns) return "You never turned the signpost. Tap it, and they go the other way.";
+  if (g.signs.length && !g.turns) return t("You never turned the signpost. Tap it, and they go the other way.");
   if (!worst) return "";
   const forks = g.level.shut && !g.archers[worst.lane],
     bows = g.level.shut && !g.guards[worst.lane];
   if (worst.by === "bean")
-    return !g.archers[worst.lane]
-      ? g.signs.length && can(worst.lane)
-        ? "The beans jumped over the forks. Send them where the archers are."
-        : "Beans jump over forks. That lane needs archers."
-      : "Beans jump over everything. The king's bolts and archers stop them.";
+    return t(
+      !g.archers[worst.lane]
+        ? g.signs.length && can(worst.lane)
+          ? "The beans jumped over the forks. Send them where the archers are."
+          : "Beans jump over forks. That lane needs archers."
+        : "Beans jump over everything. The king's bolts and archers stop them.",
+    );
   if (worst.by === "stone" && can(worst.lane))
-    return "Stones can't read, but whoever pushes them can. Send the pushers the other way.";
-  if (g.blown > 3 && forks) return "The chillies blew up your forks. Send them the other way.";
+    return t("Stones can't read, but whoever pushes them can. Send the pushers the other way.");
+  if (g.blown > 3 && forks) return t("The chillies blew up your forks. Send them the other way.");
   if (bows && (worst.by === "cabbage" || worst.by === "potato") && can(worst.lane))
-    return `The ${worst.by === "cabbage" ? "cabbages" : "potatoes"} came where only archers stand. Forks hold them off.`;
+    return t(
+      worst.by === "cabbage"
+        ? "The cabbages came where only archers stand. Forks hold them off."
+        : "The potatoes came where only archers stand. Forks hold them off.",
+    );
   return "";
 };
 /** Says what would have helped, from what was missing. */
@@ -547,16 +553,22 @@ const advice = () => {
     more = told();
   if (more) return more;
   return g.purse > 90
-    ? `You had ${g.purse} coins left. Spend them earlier.`
+    ? t("You had {n} coins left. Spend them earlier.", { n: g.purse })
     : none >= 0
-      ? `The ${["left", "middle", "right"][none]} lane had nobody in it.`
+      ? t(
+          none === 0
+            ? "The left lane had nobody in it."
+            : none === 1
+              ? "The middle lane had nobody in it."
+              : "The right lane had nobody in it.",
+        )
       : l.has.includes("f") && g.guards.every((n) => !n) && !l.shut
-        ? "Forks hold them off while the archers shoot."
+        ? t("Forks hold them off while the archers shoot.")
         : l.has.includes("b") && !g.bow
-          ? "The king's bow helps in every lane."
+          ? t("The king's bow helps in every lane.")
           : l.has.includes("s") && !g.spoon
-            ? "The big spoon hits a whole crowd at once."
-            : "Point the king at the lane that needs him most.";
+            ? t("The big spoon hits a whole crowd at once.")
+            : t("Point the king at the lane that needs him most.");
 };
 const finish = () => {
   mode = "end";
@@ -570,7 +582,7 @@ const finish = () => {
     delete save.tries[id];
     store();
     card(
-      `<h2>${last && all ? "You beat the ad!" : "The wall stands!"}</h2><div class="stars">${stars(o.stars)}</div><p>Wall at ${Math.ceil(g.wall)} of 100.${o.stars < 3 ? ` ${o.stars < 2 ? "45 gives two stars, 80 gives three." : "80 gives three stars."}` : ""}</p>${last ? "" : `<button class="go" id="next">Level ${at + 2}: ${levels[at + 1].name}</button>`}<div class="two"><button class="go alt" id="re">Play again</button><button class="go alt" id="all">All levels</button></div>`,
+      `<h2>${t(last && all ? "You beat the ad!" : "The wall stands!")}</h2><div class="stars">${stars(o.stars)}</div><p>${t("Wall at {n} of 100.", { n: Math.ceil(g.wall) })}${o.stars < 3 ? ` ${t(o.stars < 2 ? "45 gives two stars, 80 gives three." : "80 gives three stars.")}` : ""}</p>${last ? "" : `<button class="go" id="next">${t("Level {n}: {name}", { n: at + 2, name: t(levels[at + 1].name) })}</button>`}<div class="two"><button class="go alt" id="re">${t("Play again")}</button><button class="go alt" id="all">${t("All levels")}</button></div>`,
       { next: () => play(at + 1), re: () => play(at), all: menu },
     );
   } else {
@@ -578,7 +590,7 @@ const finish = () => {
     const n = (save.tries[id] = Math.min(6, (save.tries[id] ?? 0) + 1));
     store();
     card(
-      `<h2>Just like in the ad</h2><p>They got over the wall in wave ${g.wave + 1} of ${g.waves.length}. ${advice()}</p><p>${g.level.shut?.length === 3 ? "They are getting tired: each of them is a little weaker next time." : `You start with ${n * 15} extra coins next time.`}</p><button class="go" id="re">Try again</button><button class="go alt" id="all">All levels</button>`,
+      `<h2>${t("Just like in the ad")}</h2><p>${t("They got over the wall in wave {n} of {all}.", { n: g.wave + 1, all: g.waves.length })} ${advice()}</p><p>${g.level.shut?.length === 3 ? t("They are getting tired: each of them is a little weaker next time.") : t("You start with {n} extra coins next time.", { n: n * 15 })}</p><button class="go" id="re">${t("Try again")}</button><button class="go alt" id="all">${t("All levels")}</button>`,
       { re: () => play(at), all: menu },
     );
   }
@@ -676,16 +688,18 @@ document.addEventListener("visibilitychange", () => {
   menu,
   ad,
   tick,
+  finish,
+  pause,
 };
 const start = async () => {
-  const sorry = (s: string) => card(`<h2>Sorry</h2><p>${s}</p>`, {});
-  if (!(window as any).THREE) return sorry("The 3D library could not be loaded. Check your connection and reload.");
+  const sorry = (s: string) => card(`<h2>${t("Sorry")}</h2><p>${s}</p>`, {});
+  if (!(window as any).THREE) return sorry(t("The 3D library could not be loaded. Check your connection and reload."));
   await fonts();
   try {
     W.init(cv as HTMLCanvasElement);
   } catch (e) {
     console.error(e);
-    return sorry("This game needs WebGL, which this browser has turned off.");
+    return sorry(t("This game needs WebGL, which this browser has turned off."));
   }
   if (total() || Object.keys(save.tries).length) menu();
   else ad();

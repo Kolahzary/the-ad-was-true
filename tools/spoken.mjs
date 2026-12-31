@@ -262,6 +262,92 @@ const GAMES = {
     });
     await see("a wrong turn");
   },
+  "one-more-soldier": async (page, see) => {
+    await page.waitForFunction(() => squad.loaded);
+    for (const id of await page.evaluate(() => squad.levels.map((l) => l.id))) {
+      await page.evaluate((id) => {
+        squad.start(id);
+        squad.tick(0.02);
+      }, id);
+      await see(id);
+    }
+    /* every reason to lose; from the second loss on the tip stands there too */
+    for (const [id, more] of [
+      ["red", { why: "red" }],
+      ["red", { why: "red" }],
+      ["wood", { why: "barrel" }],
+      ["quick", { why: "horde", most: 9, t: 20 }],
+      ["road", { why: "big" }],
+      ["road", { why: "boss", most: 1 }],
+      ["road", { why: "horde", most: 5, t: 60 }],
+      ["road", { why: "horde", most: 50, t: 60 }],
+      ["last", { over: "won", n: 1, t: 88 }],
+      ["road", { over: "won", n: 20, t: 88 }],
+    ]) {
+      await page.evaluate(
+        ([id, more]) => {
+          squad.start(id);
+          Object.assign(squad.run, { over: "lost", ...more });
+          squad.over();
+          for (let i = 0; i < 40; i++) squad.tick(0.1);
+        },
+        [id, more],
+      );
+      await page.waitForSelector("#card #ag:visible");
+      await see(`${id}, ${more.why ?? `${more.n} soldiers`}`);
+    }
+  },
+  "king-on-the-wall": async (page, see) => {
+    const levels = await page.evaluate(() => wall.levels.length);
+    for (let i = 0; i < levels; i++) {
+      await page.evaluate((i) => {
+        wall.play(i);
+        wall.tick(0.02);
+      }, i);
+      await see(`level ${i + 1}`);
+    }
+    /* what is called out, and what flies up from the field */
+    for (const e of [
+      { e: "crash", x: 0, y: 1 },
+      { e: "pushed", x: 0, y: 3, pay: 20 },
+      { e: "smash", x: 0, y: 3, pay: 30 },
+      { e: "stone" },
+      { e: "gone" },
+      ...[0, 1].map((n) => ({ e: "wave", n })),
+      ...["a0", "f1", "bow", "spoon", "mend"].map((pad) => ({ e: "buy", pad })),
+    ]) {
+      await page.evaluate((e) => {
+        wall.play(9);
+        wall.g.events.push(e);
+        for (let i = 0; i < 3; i++) wall.tick(0.017);
+      }, e);
+      await see([e.e, e.n, e.pad].join(" "));
+    }
+    /* won, and lost in all the ways it knows some advice for */
+    const end = async (what, i, more) => {
+      await page.evaluate(
+        ([i, more]) => {
+          wall.play(i);
+          Object.assign(wall.g, { outcome: { won: false, stars: 0 }, wave: 1, purse: 10, ...more });
+          wall.finish();
+        },
+        [i, more],
+      );
+      await page.waitForSelector("#card #re:visible");
+      await see(what);
+    };
+    for (const stars of [1, 2, 3]) await end(`${stars} stars`, 3, { outcome: { won: true, stars }, wall: 50 });
+    await end("the last level", levels - 1, { outcome: { won: true, stars: 3 }, wall: 90 });
+    await end("coins left", 3, { purse: 120 });
+    await end("an empty lane", 3, { archers: [1, 1, 0] });
+    await end("no forks", 3, { archers: [1, 1, 1] });
+    await end("no bow", 5, { archers: [1, 1, 1], guards: [1, 0, 0] });
+    await end("no spoon", 8, { archers: [1, 1, 1], guards: [1, 0, 0], bow: 1 });
+    await end("everything bought", 8, { archers: [1, 1, 1], guards: [1, 0, 0], bow: 1, spoon: 1 });
+    await end("the signpost", levels - 1, { turns: 0 });
+    for (const by of ["bean", "stone", "cabbage", "potato"])
+      await end(by, levels - 1, { turns: 1, harm: [{ lane: 1, by, dmg: 50 }] });
+  },
   "save-the-dog": async (page, see) => {
     for (const id of await page.evaluate(() => dogs.ORDER)) {
       await page.evaluate((id) => dogs.go(id), id);

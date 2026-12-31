@@ -1,4 +1,5 @@
 // The fake ad: the real rules, a wall that is nearly gone, and a player who does what they always do in ads.
+import { t } from "../../../shared/texts";
 import { Siege } from "./rules";
 import { adLevel } from "./levels";
 export const adGame = () => {
@@ -14,15 +15,15 @@ export const adGame = () => {
   return g;
 };
 /** What the hand does at t seconds: where it is (x, y on the field), and whether it taps. He never buys. */
-export const adHand = (g: Siege, t = g.t): { x: number; y: number; tap: boolean } => {
+export const adHand = (g: Siege, s = g.t): { x: number; y: number; tap: boolean } => {
   const at = (x: number, y: number, on = false) => ({ x, y, tap: on });
   const stone = g.stones[0]?.y ?? 5;
-  if (t < 1) return at(2 - t, 1);
-  if (t < 4.2) return at(0, stone, (t * 2.2) % 1 < 0.3);
-  if (t < 6) return at(1.4 * Math.sin(t * 5), -2.1);
-  if (t < 7.6) return at(0, stone, (t * 3) % 1 < 0.3);
-  if (t < 9.6) return at(-1.6 + 0.3 * Math.sin(t * 9), -2.1, (t * 4) % 1 < 0.3);
-  return at(1.6, -3 + Math.sin(t * 14) * 0.4, (t * 5) % 1 < 0.4);
+  if (s < 1) return at(2 - s, 1);
+  if (s < 4.2) return at(0, stone, (s * 2.2) % 1 < 0.3);
+  if (s < 6) return at(1.4 * Math.sin(s * 5), -2.1);
+  if (s < 7.6) return at(0, stone, (s * 3) % 1 < 0.3);
+  if (s < 9.6) return at(-1.6 + 0.3 * Math.sin(s * 9), -2.1, (s * 4) % 1 < 0.3);
+  return at(1.6, -3 + Math.sin(s * 14) * 0.4, (s * 5) % 1 < 0.4);
 };
 export const adStep = (g: Siege) => {
   const h = adHand(g),
@@ -31,16 +32,18 @@ export const adStep = (g: Siege) => {
   g.step();
 };
 export const adText = (g: Siege) =>
-  g.outcome
-    ? "99% fail here"
-    : g.t < 2.6
-      ? "Only 1% can save the king"
-      : g.t < 4.4
-        ? "Not the stone!"
-        : g.t < 6.2
-          ? "You have the coins…"
-          : g.t < 7.8
-            ? "Buy something!"
-            : g.t < 9.8
-              ? "The square! THE SQUARE!"
-              : "Nooooo";
+  t(
+    g.outcome
+      ? "99% fail here"
+      : g.t < 2.6
+        ? "Only 1% can save the king"
+        : g.t < 4.4
+          ? "Not the stone!"
+          : g.t < 6.2
+            ? "You have the coins…"
+            : g.t < 7.8
+              ? "Buy something!"
+              : g.t < 9.8
+                ? "The square! THE SQUARE!"
+                : "Nooooo",
+  );

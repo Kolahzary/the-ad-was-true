@@ -1,5 +1,5 @@
 // The garden, the wall and everyone on it, in 3D. It only reads the game, it never changes it.
-import { clamp, still, TAU } from "../../../shared/kit";
+import { clamp, figures, still, TAU } from "../../../shared/kit";
 import { FAR, KIND, LANES, PADS, type Foe, type Kind, type Pad, type Siege, type Sign } from "./rules";
 import * as A from "./art";
 const T: any = (window as any).THREE,
@@ -636,9 +636,9 @@ const paint = (p: Pad, price: number, purse: number, level: number) => {
     g.lineJoin = "round";
     g.lineWidth = 15;
     g.strokeStyle = A.INK;
-    g.strokeText(String(price), long ? 204 : 196, 106);
+    g.strokeText(figures(price), long ? 204 : 196, 106);
     g.fillStyle = can ? "#fff" : "#ddd0ea";
-    g.fillText(String(price), long ? 204 : 196, 106);
+    g.fillText(figures(price), long ? 204 : 196, 106);
   }
   P.tex.needsUpdate = true;
 };

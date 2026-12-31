@@ -1,4 +1,5 @@
 // What draws: the camera, the figures as cards with rendered pictures (hundreds in one go), soft light, and words.
+import { figures } from "../../../shared/texts.ts";
 import { CUTS } from "./cuts.ts";
 import { SZ } from "./rules.ts";
 declare const THREE: any;
@@ -425,7 +426,8 @@ export const word = (w = 256, order = 30): Word => {
   faces.push(() => (was = ""));
   return {
     s,
-    say: (text, fill = "#fff") => {
+    say: (what, fill = "#fff") => {
+      const text = figures(what);
       const key = text + fill;
       if (was === key) return;
       was = key;
@@ -434,7 +436,7 @@ export const word = (w = 256, order = 30): Word => {
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.lineJoin = "round";
-      const long = g.measureText(String(text)).width,
+      const long = g.measureText(text).width,
         k = Math.min(1, (w - 24) / long);
       full = Math.min(1, (long * k + 16) / w);
       g.save();
@@ -442,9 +444,9 @@ export const word = (w = 256, order = 30): Word => {
       g.scale(k, k);
       g.lineWidth = 16;
       g.strokeStyle = "#15151a";
-      g.strokeText(String(text), 0, 0);
+      g.strokeText(text, 0, 0);
       g.fillStyle = fill;
-      g.fillText(String(text), 0, 0);
+      g.fillText(text, 0, 0);
       g.restore();
       t.needsUpdate = true;
     },

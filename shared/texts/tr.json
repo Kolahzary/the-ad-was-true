@@ -33,6 +33,8 @@
   "{what}, updated": "{what}, yenilendi",
   "{n} updated": "{n} yenilendi",
   "Updated: changed since you did it. Your win stays.": "Yenilendi: Sen bitirdikten sonra değişti. Kazandığın duruyor.",
+  "{n}x": "{n}x",
+  "Game speed, now {n}x": "Oyun hızı, şimdi {n}x",
   "Something is broken?": "Bir şey mi bozuk?",
   "More levels, please!": "Daha çok bölüm, lütfen!",
   "More levels: noted!": "Daha çok bölüm: not aldık!",

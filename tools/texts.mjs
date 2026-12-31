@@ -50,6 +50,11 @@ const inCode = (code, name, names, tell) => {
         throw new Error(`${name}: t is something else at ${n.getText(file)}`);
       strings(n.arguments[0]).forEach(say);
     }
+    /* a list of levels that are called something else: levelList puts the sentence together */
+    if (ts.isCallExpression(n) && n.expression.getText(file) === "levelList")
+      for (const p of n.arguments.flatMap((a) => (ts.isObjectLiteralExpression(a) ? [...a.properties] : [])))
+        if (p.name?.getText(file) === "word")
+          strings(p.initializer).forEach((w) => say(`${w} {level}, {name}, {n} stars`));
     if (
       n.initializer &&
       (ts.isPropertyAssignment(n) || ts.isVariableDeclaration(n)) &&
@@ -125,7 +130,7 @@ const inPage = (html, say) => {
 };
 
 /** The pages that have texts of their own: the start page and the settings together, every game, and what games share. */
-const SHARED = ["texts.ts", "kit.ts", "updated.ts", "ask.js", "send.ts"].map((f) => `shared/${f}`),
+const SHARED = ["texts.ts", "kit.ts", "updated.ts", "speed.ts", "ask.js", "send.ts"].map((f) => `shared/${f}`),
   SITE = ["site/index.html", "site/settings.html", "shared/progress.js", "shared/devices.js"];
 export const PAGES = ["site", "shared", ...readdirSync(join(ROOT, "games"))];
 const folder = (page) => (page === "site" || page === "shared" ? page : `games/${page}`);
