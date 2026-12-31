@@ -246,9 +246,51 @@ const GAMES = {
   },
 };
 
+/** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */
+const whose = async (page, check, look, games, at) => {
+  const phone = (...list) =>
+      page.addInitScript(
+        (l) => Object.defineProperty(navigator, "languages", { configurable: true, get: () => l }),
+        list,
+      ),
+    is = async (want, when, where = "index.html") => {
+      await page.goto("about:blank");
+      await page.goto(`${at}${where}`);
+      const now = await page.evaluate(() => document.documentElement.lang);
+      check(now === want, when, "gets", now, "and not", want);
+    };
+  for (const [want, ...list] of [
+    ["en", "en-US", "en"],
+    ["tr", "tr-TR", "tr", "en-US", "en"],
+    ["fa", "fa-IR"],
+    ["en", "de-DE", "de"],
+    ["en", "en-GB", "tr-TR"],
+    ["fa", "de-DE", "fa"],
+    ["en"],
+  ]) {
+    await phone(...list);
+    await is(want, `a phone in ${list.join(", ") || "nothing"}`);
+  }
+  check(!(await page.evaluate(() => "language" in localStorage)), "looking at it already counts as a choice");
+  await phone("tr-TR");
+  const other = games.find((g) => !has(g, "tr"));
+  if (other) await is("en", `${other}, which has no Turkish,`, `${other}/index.html`);
+  const user = encodeURIComponent(new URLSearchParams({ user: JSON.stringify({ id: 1, language_code: "fa" }) }));
+  await is("fa", "Telegram in Persian on a Turkish phone", `index.html#tgWebAppData=${user}&tgWebAppVersion=9.6`);
+  await page.evaluate(() => sessionStorage.clear());
+  /* Turkish by itself, English chosen in Settings: it stays English, everywhere */
+  await is("tr", "Settings on a Turkish phone", "settings.html");
+  await look("offered");
+  await page.click("#languages button >> nth=0");
+  await page.waitForFunction(() => document.documentElement.lang === "en");
+  await is("en", "after choosing English the start page");
+  if (games.includes("dig-to-the-fish")) await is("en", "after choosing English a game", "dig-to-the-fish/index.html");
+};
+
 /** The visits: [name, go(page, check, look)] for each language. at: the address of the website. */
-export const spoken = (games, at) =>
-  Object.keys(LANGUAGES).flatMap((l) => {
+export const spoken = (games, at) => [
+  ["whose language", (page, check, look) => whose(page, check, look, games, at)],
+  ...Object.keys(LANGUAGES).flatMap((l) => {
     const open = async (page, check, where) => {
         await page.goto(`${at}${where}?language=${l}`);
         await page.evaluate(() => document.fonts.ready);
@@ -330,4 +372,5 @@ export const spoken = (games, at) =>
         },
       ],
     ];
-  });
+  }),
+];

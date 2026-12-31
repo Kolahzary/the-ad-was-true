@@ -154,8 +154,8 @@
     /* the start page and the settings have one file */
     name = here.includes("/") ? here.split("/")[0] : "site",
     NAMES = { en: "English", tr: "Türkçe", fa: "فارسی" },
-    /** Shown to whoever has a phone in this language. The others are only for those who have chosen one: with ?language=tr behind the address
-        of any page, and from then on in Settings. A language comes in here when somebody who speaks it has read everything. */
+    /** Shown by itself to whoever has a phone in this language. Settings always has all of them, and ?language=tr behind the address of any page
+        chooses one too. A new language comes in here when somebody who speaks it says yes to it. */
     LIVE = ["en", "tr", "fa"],
     /* the pages in each language, from the build */
     HAVE = {/*LANGUAGES*/};
