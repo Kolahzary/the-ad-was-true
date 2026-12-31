@@ -868,6 +868,34 @@ const downhill = async (page, check, look) => {
     return top < y && left < x;
   });
   check(!over, "the card lies over the way the lava took");
+  /* water has already run into the ice when the lava comes: below the board it is still lava, and it is lava that thaws the key */
+  await page.evaluate(() => king.go("dig-last"));
+  const last = await moves(await page.evaluate(() => king.pit.level.way));
+  check(last.includes("three stars"), "the way out of 13-5 ends with", last);
+  const colours = await page.evaluate(() => {
+    const cv = document.getElementById("cv"),
+      g = cv.getContext("2d"),
+      k = cv.width / cv.clientWidth,
+      [up, low] = [king.spot(31), king.spot(38)],
+      cell = low.y - up.y;
+    return king.pit.pit.out.map(({ col, stuff }) => {
+      const x = king.spot(35 + col).x * k;
+      let red = 0,
+        blue = 0;
+      for (let y = low.y + cell * 0.7; y < low.y + cell * 1.1; y += 2) {
+        const [r, , b] = g.getImageData(x, y * k, 1, 1).data;
+        if (r > b) red++;
+        else blue++;
+      }
+      return { col, stuff, seen: red > blue ? "lava" : "water" };
+    });
+  });
+  check(
+    colours.some((c) => c.stuff === "lava") && colours.every((c) => c.stuff === c.seen),
+    "under the board it looks like something else",
+    JSON.stringify(colours),
+  );
+  await look("lava after water");
 };
 /** Everything fits in this flat: somebody who had lit the whole street finds more homes. Stairs that end in a bedroom say so, a finger fills
  * both floors, and everybody finds the way up. */
