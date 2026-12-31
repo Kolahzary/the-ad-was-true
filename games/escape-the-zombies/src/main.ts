@@ -3,6 +3,7 @@ import {
   $,
   chaptersOf,
   clamp,
+  figures,
   fonts,
   frames,
   keep,
@@ -13,6 +14,7 @@ import {
   show,
   starRow,
   still,
+  t,
 } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
@@ -303,7 +305,7 @@ const act = (m: Move): boolean => {
         () => {
           play("join");
           bits.burst(x, y - 40, 7, ["#ff5a7a"], 80, -60, 5, 0.9, 3);
-          tip("Tim comes along, right behind you. He can carry one thing too.", 4);
+          tip(t("Tim comes along, right behind you. He can carry one thing too."), 4);
         },
       ]);
   }
@@ -342,20 +344,24 @@ const no = (m: Move) => {
   const lock = s.shut.get(R.edge(floor, s.me, m));
   if (!R.slid(floor, s, R.edge(floor, s.me, m)))
     tip(
-      [...floor.mats.values()].filter((k) => k === floor.slides.get(R.edge(floor, s.me, m))).length > 1
-        ? "It opens while somebody stands on every mat with its mark."
-        : "It is open as long as somebody stands on its mat. Anybody.",
+      t(
+        [...floor.mats.values()].filter((k) => k === floor.slides.get(R.edge(floor, s.me, m))).length > 1
+          ? "It opens while somebody stands on every mat with its mark."
+          : "It is open as long as somebody stands on its mat. Anybody.",
+      ),
     );
   else if (lock)
     tip(
-      lock === "="
-        ? "Nailed shut. One good swing with a mop would do."
-        : "Locked. The key has the same mark as the door.",
+      t(
+        lock === "="
+          ? "Nailed shut. One good swing with a mop would do."
+          : "Locked. The key has the same mark as the door.",
+      ),
     );
   else if (!R.free(floor, s, s.me, m)) return;
-  else if (s.holes.has(to)) tip("Too deep. A cabinet would fit in there.");
-  else if (s.boxes.has(to)) tip("It won't move. Something is behind it.");
-  else if (to === floor.exit) tip("Not without Tim! He is still hiding somewhere.");
+  else if (s.holes.has(to)) tip(t("Too deep. A cabinet would fit in there."));
+  else if (s.boxes.has(to)) tip(t("It won't move. Something is behind it."));
+  else if (to === floor.exit) tip(t("Not without Tim! He is still hiding somewhere."));
 };
 const back = () => {
   if (!past.length || (mode !== "play" && mode !== "over")) return;
@@ -562,7 +568,7 @@ const draw = (dt: number) => {
         g.stroke();
       }
       A.thing(g, "clock", X(i), Y(i) - 11, 1.1, time);
-      number(`${s.clock!.left}`, X(i), Y(i) + 21);
+      number(figures(s.clock!.left), X(i), Y(i) + 21);
     });
   }
   let near = 0;
@@ -683,15 +689,15 @@ const draw = (dt: number) => {
 /** Holes that a cabinet has filled. */
 const filled = () =>
   [...floor.start.holes].filter((i) => !s.holes.has(i) && !(now?.box?.plug && now.box.p[1] === i && now.t < STEP));
-const number = (t: string, x: number, y: number) => {
+const number = (what: string, x: number, y: number) => {
   g.font = "800 17px 'Baloo 2'";
   g.textAlign = "center";
   g.lineJoin = "round";
   g.strokeStyle = C.ink;
   g.lineWidth = 5;
-  g.strokeText(t, x, y);
+  g.strokeText(what, x, y);
   g.fillStyle = "#fff";
-  g.fillText(t, x, y);
+  g.fillText(what, x, y);
 };
 let finger: [number, number, number] | null = null;
 
@@ -706,7 +712,7 @@ const hintWay = () => {
     const x = X(q.me),
       y = Y(q.me);
     g.globalAlpha = 1 - n * 0.17;
-    if (m === R.WAIT || m === R.WIND) number(m === R.WAIT ? "wait" : "wind it up", x, y + 28 + n * 3);
+    if (m === R.WAIT || m === R.WIND) number(t(m === R.WAIT ? "wait" : "wind it up"), x, y + 28 + n * 3);
     else {
       const a = (m * Math.PI) / 2,
         b = Math.sin(time * 6 - n * 0.9) * 2.5;
@@ -739,7 +745,7 @@ const hint = () => {
   if (mode !== "play" || s.over || thinking) return;
   route = [];
   thinking = R.search(floor, s);
-  tip("Thinking…", 20);
+  tip(t("Thinking…"), 20);
 };
 const think = () => {
   if (!thinking) return;
@@ -750,25 +756,25 @@ const think = () => {
   thinking = null;
   if (w) {
     way = w;
-    if (!hinted) tip("Follow the arrows. A hint costs one star.", 4);
+    if (!hinted) tip(t("Follow the arrows. A hint costs one star."), 4);
     else tip("", 0);
     hinted = true;
     hud();
     return;
   }
   /* too late: that much is free */
-  tip("There is no way out from here any more. Step back a little.", 5);
+  tip(t("There is no way out from here any more. Step back a little."), 5);
   $("back").classList.add("now");
 };
 
 /* ---------- words and buttons ---------- */
-const tip = (t: string, sec = 3) => {
-  $("tip").textContent = t;
+const tip = (what: string, sec = 3) => {
+  $("tip").textContent = what;
   tipT = sec;
 };
 let handShown = "";
 const hud = () => {
-  $("now").innerHTML = `${s.steps} <span class="st">${starRow(starsFor(s.steps))}</span>`;
+  $("now").innerHTML = `${figures(s.steps)} <span class="st">${starRow(starsFor(s.steps))}</span>`;
   ($("back") as HTMLButtonElement).disabled = !past.length;
   $("back").classList.remove("now");
   const h = $("hand") as HTMLButtonElement,
@@ -777,13 +783,18 @@ const hud = () => {
   h.classList.toggle("now", s.hand.includes("clock"));
   if (k === handShown) return;
   handShown = k;
-  h.setAttribute("aria-label", s.hand.length ? s.hand.map((i) => NAME[i]).join(" and ") : "Empty hands");
+  h.setAttribute(
+    "aria-label",
+    s.hand.length
+      ? s.hand.map((i) => t(NAME[i])).reduce((one, other) => t("{one} and {other}", { one, other }))
+      : t("Empty hands"),
+  );
   h.innerHTML = s.hand.length
     ? s.hand.map(() => "<canvas></canvas>").join("") +
       (s.hand.length < 2 || s.hand.includes("clock")
-        ? `<span>${NAME[s.hand.find((i) => i === "clock") ?? s.hand[0]]}</span>`
+        ? `<span>${t(NAME[s.hand.find((i) => i === "clock") ?? s.hand[0]])}</span>`
         : "")
-    : `<span>${s.joined ? "Two free hands" : "One free hand"}</span>`;
+    : `<span>${t(s.joined ? "Two free hands" : "One free hand")}</span>`;
   h.querySelectorAll("canvas").forEach((c, i) => icon(c, 44, (q) => A.thing(q, s.hand[i], 22, 22, 0.95)));
 };
 const icon = (c: HTMLCanvasElement, n: number, f: (q: CanvasRenderingContext2D) => void) => {
@@ -829,7 +840,7 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
   ],
   clock: [
     (q) => A.thing(q, "clock", 32, 33, 1.4),
-    `An alarm clock. Tap your hand below to wind it up and leave it. For ${R.RING} steps they want nothing else.`,
+    "An alarm clock. Tap your hand below to wind it up and leave it. For {n} steps they want nothing else.",
   ],
   mat: [
     (q) => {
@@ -876,25 +887,26 @@ const go = (id: string) => {
   for (const el of ["menu", "card", "ad"]) show(el, false);
   show("hud", true);
   show("bar", true);
-  $("name").textContent = `${label(id)} ${l.name}`;
-  between.played(`${label(id)} ${l.name}`, id);
+  const name = `${figures(label(id))} ${t(l.name)}`;
+  $("name").textContent = name;
+  between.played(name, id);
   hud();
   mode = "play";
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
   if (!fresh.length) {
-    if (l.tip) tip(l.tip, 6);
+    if (l.tip) tip(t(l.tip), 6);
     return;
   }
   mode = "info";
   const c = $("card");
-  c.innerHTML = `<h2>Something new</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${NEW[k][1]}</p></div>`).join("")}<button class="go" id="ok">Got it</button>`;
+  c.innerHTML = `<h2>${t("Something new")}</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${t(NEW[k][1], { n: R.RING })}</p></div>`).join("")}<button class="go" id="ok">${t("Got it")}</button>`;
   c.querySelectorAll("canvas").forEach((q, i) => icon(q, 64, NEW[fresh[i]][0]));
   $("ok").onclick = () => {
     save.known.push(...fresh);
     store();
     show("card", false);
     mode = "play";
-    if (l.tip) tip(l.tip, 6);
+    if (l.tip) tip(t(l.tip), 6);
   };
   show("card", true);
   $("ok").focus({ preventScroll: true });
@@ -929,7 +941,7 @@ const menu = () => {
   tellUpdated(save, $("chapters"));
   /* whoever had finished finds more */
   if (levels.every((l, i) => i < OLD === !!save.done[l.id]))
-    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new floors are waiting!<br>`);
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new floors are waiting!", { n: levels.length - OLD })}<br>`);
 };
 /** Did the one who bit come through a sliding door with his last steps? */
 const slipped = () => {
@@ -953,15 +965,20 @@ const over = () => {
   $("tip").textContent = "";
   if (s.over === "out") {
     const n = starsFor(s.steps),
-      next = levels[levels.indexOf(level) + 1];
+      next = levels[levels.indexOf(level) + 1],
+      says = [
+        t("{n} steps.", { n: s.steps }),
+        s.steps <= level.par ? t("Nobody does it much faster.") : t("Three stars take {n} or fewer.", { n: level.par }),
+      ];
+    if (hinted) says.push(t("The hint cost a star."));
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     markWon(save, level.id);
     store();
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${next ? "Out of there" : "You left the building"}</h2><p>${s.steps} steps. ${s.steps <= level.par ? "Nobody does it much faster." : `Three stars take ${level.par} or fewer.`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next floor</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Floors</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(next ? "Out of there" : "You left the building")}</h2><p>${says.join(" ")}</p>${next ? `<button class="go" id="nx">${t("Next floor")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Floors")}</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);
   } else {
     between.lost();
-    c.innerHTML = `<h2>${s.over === "friend" ? "They got Tim" : "Bitten"}</h2><p>${slipped() ? "The sliding door was open, and an open door is open for them too." : s.over === "friend" ? "He walks one step behind you. Keep them away from him too." : "That last step was one too many. Take it back and look where he will go."}</p><button class="go" id="bk">One step back</button><div class="two"><button id="ag">Start over</button><button id="lv">Floors</button></div>`;
+    c.innerHTML = `<h2>${t(s.over === "friend" ? "They got Tim" : "Bitten")}</h2><p>${t(slipped() ? "The sliding door was open, and an open door is open for them too." : s.over === "friend" ? "He walks one step behind you. Keep them away from him too." : "That last step was one too many. Take it back and look where he will go.")}</p><button class="go" id="bk">${t("One step back")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Floors")}</button></div>`;
     $("bk").onclick = back;
   }
   $("ag").onclick = again;
@@ -975,7 +992,7 @@ const pause = () => {
   mode = "pause";
   route = [];
   const c = $("card");
-  c.innerHTML = `<h2>Paused</h2><p>Nobody moves until you do. Really, take your time.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Floors</button></div><div class="two"><button data-all>All games</button></div>`;
+  c.innerHTML = `<h2>${t("Paused")}</h2><p>${t("Nobody moves until you do. Really, take your time.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Floors")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`;
   $("on").onclick = () => {
     wake();
     show("card", false);
@@ -1005,12 +1022,8 @@ const AD: Level = {
   ],
 };
 /** Squares the hand of the ad taps, and what the ad shouts. */
-const AD_WAY: [number, string][] = [
-  [16, "Take the KEY!"],
-  [17, "No! The key!!"],
-  [18, "WHERE ARE YOU GOING?"],
-  [19, "DON'T HUG HIM!"],
-];
+const AD_WAY = [16, 17, 18, 19],
+  AD_SAYS = ["Take the KEY!", "No! The key!!", "WHERE ARE YOU GOING?", "DON'T HUG HIM!"];
 const startAd = () => {
   reset(AD);
   mode = "ad";
@@ -1018,7 +1031,7 @@ const startAd = () => {
   adStep = -1;
   for (const el of ["menu", "hud", "bar", "card"]) show(el, false);
   show("ad", true);
-  $("cap").textContent = "99% never leave this office";
+  $("cap").textContent = t("99% never leave this office");
 };
 const adTick = (dt: number) => {
   adT += dt;
@@ -1026,8 +1039,8 @@ const adTick = (dt: number) => {
     each = 1.15,
     i = Math.floor((adT - first) / each),
     k = (((adT - first) % each) + each) % each,
-    from: [number, number] = i > 0 ? spots(AD_WAY[Math.min(i, AD_WAY.length) - 1][0]) : [220, 330],
-    to: [number, number] = i >= 0 && i < AD_WAY.length ? spots(AD_WAY[i][0]) : from,
+    from: [number, number] = i > 0 ? spots(AD_WAY[Math.min(i, AD_WAY.length) - 1]) : [220, 330],
+    to: [number, number] = i >= 0 && i < AD_WAY.length ? spots(AD_WAY[i]) : from,
     e = clamp(k / 0.7, 0, 1),
     go = e * e * (3 - 2 * e);
   finger =
@@ -1035,15 +1048,15 @@ const adTick = (dt: number) => {
       ? [220 + Math.sin(adT * 3) * 8, 330, 0]
       : [mix(from[0], to[0], go), mix(from[1], to[1], go), k > 0.72 ? 1 : 0];
   if (i >= 0 && i < AD_WAY.length) {
-    $("cap").textContent = AD_WAY[i][1];
+    $("cap").textContent = t(AD_SAYS[i]);
     if (k > 0.75 && adStep < i && !s.over) {
       adStep = i;
-      const d = toward(AD_WAY[i][0]);
+      const d = toward(AD_WAY[i]);
       act(d ?? 4);
     }
   }
   if (s.over) {
-    $("cap").textContent = "The key was RIGHT THERE";
+    $("cap").textContent = t("The key was RIGHT THERE");
     if ((overAt += dt) > 2.4) yourTurn();
   } else if (adT > 14) yourTurn();
 };
@@ -1055,7 +1068,7 @@ const yourTurn = () => {
   finger = null;
   mode = "over";
   const c = $("card");
-  c.innerHTML = `<h2>Your turn</h2><p>This is the real game, not a video of one. Tap next to Rosa, or swipe. The zombies move only when you do, so think as long as you like.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Floors</button></div>`;
+  c.innerHTML = `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Tap next to Rosa, or swipe. The zombies move only when you do, so think as long as you like.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Floors")}</button></div>`;
   $("st").onclick = () => go(levels[0].id);
   $("lv").onclick = menu;
   show("card", true);
@@ -1143,8 +1156,8 @@ button("hand", () => {
   if (mode !== "play" || s.over) return;
   route = [];
   if (s.hand.includes("clock")) act(R.WIND);
-  else if (s.hand.includes("mop")) tip("Walk into a zombie or into planks to use the mop.");
-  else if (s.hand.length) tip("Walk into the door with the same mark to use the key.");
+  else if (s.hand.includes("mop")) tip(t("Walk into a zombie or into planks to use the mop."));
+  else if (s.hand.length) tip(t("Walk into the door with the same mark to use the key."));
 });
 button("skip", yourTurn);
 button("watch", startAd);
@@ -1228,6 +1241,12 @@ Object.assign(window, {
     hint,
     tick,
     levels,
+    /** For looking at what they say. */
+    NEW: Object.keys(NEW),
+    no,
+    blocked: (m: Move) => !R.step(floor, s, m),
+    over,
+    pause,
     view: () => ({ S, OX, OY, w: floor.w }),
   },
 });

@@ -365,6 +365,188 @@ const GAMES = {
     for (const by of ["bean", "stone", "cabbage", "potato"])
       await end(by, levels - 1, { turns: 1, harm: [{ lane: 1, by, dmg: 50 }] });
   },
+  "escape-the-zombies": async (page, see) => {
+    const ids = await page.evaluate(() => {
+      zombies.save.known = [];
+      return zombies.levels.map((l) => l.id);
+    });
+    for (const id of ids) {
+      await page.evaluate((id) => zombies.go(id), id);
+      if (await page.locator("#ok:visible").count()) {
+        await see(`${id}, new`);
+        await page.click("#ok");
+      }
+      await see(id);
+      /* the first steps of the way out: what lies there is picked up, and what the hand says to it. And why a step can't be done */
+      await page.evaluate((id) => {
+        zombies.hint();
+        for (let i = 0; i < 900 && !zombies.way.length; i++) zombies.tick(0.001);
+        for (const m of [...zombies.way]) {
+          for (let d = 0; d < 4; d++) if (zombies.blocked(d)) zombies.no(d);
+          document.querySelector("#hand").disabled ||
+            zombies.state.hand.includes("clock") ||
+            document.querySelector("#hand").click();
+          zombies.act(m);
+          for (let i = 0; i < 3; i++) zombies.tick(0.3);
+        }
+        for (let i = 0; i < 6; i++) zombies.tick(0.3);
+      }, id);
+      await see(`${id}, the way out`);
+    }
+    /* what may be in the hands, and what the hint writes on the floor */
+    for (const hand of [["a"], ["b"], ["c"], ["mop"], ["clock"], ["a", "clock"], ["b", "mop"], []])
+      for (const joined of [false, true]) {
+        await page.evaluate(
+          ([hand, joined]) => {
+            zombies.go("first");
+            Object.assign(zombies.state, { hand, joined });
+            zombies.act(4);
+          },
+          [hand, joined],
+        );
+        await see(`in the hand: ${hand}`);
+      }
+    /* the cards */
+    for (const [id, over, steps] of [
+      [ids[0], "out", 1],
+      [ids[0], "out", 99],
+      [ids[ids.length - 1], "out", 1],
+      [ids[0], "bitten", 5],
+      [ids[ids.length - 1], "friend", 5],
+    ]) {
+      await page.evaluate(
+        ([id, over, steps]) => {
+          zombies.go(id);
+          document.getElementById("ok")?.click();
+          Object.assign(zombies.state, { over, steps });
+          zombies.over();
+        },
+        [id, over, steps],
+      );
+      await see(`${id}, ${over} after ${steps} steps`);
+    }
+    await page.evaluate(() => {
+      zombies.save.done = Object.fromEntries(zombies.levels.slice(0, 30).map((l) => [l.id, 3]));
+      zombies.menu();
+    });
+    await see("the menu, the old floors done");
+  },
+  "bring-the-sheep-home": async (page, see) => {
+    /* what is said has a box of its own height */
+    const looks = async (step) => {
+      await see(step);
+      const over = await page.evaluate(() => {
+        const e = document.querySelector("#say");
+        return e.checkVisibility() && e.scrollHeight > e.clientHeight + 1 ? e.textContent : "";
+      });
+      if (over) throw new Error(`${step}: "${over}" is too high for its box`);
+    };
+    for (const id of ["today", ...(await page.evaluate(() => herd.ids))]) {
+      await page.evaluate((id) => herd.start(id), id);
+      await looks(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+    }
+    for (const about of await page.evaluate(() => Object.keys(herd.TOLD))) {
+      await page.evaluate((k) => {
+        herd.start("a1");
+        const old = herd.TOLD[k];
+        herd.say(between.text(old));
+      }, about);
+      await looks(`tapped: ${about}`);
+    }
+    /* a hint, the fox with a sheep, a gate too many, and nothing left to open */
+    await page.evaluate(() => {
+      window.catchOne = () => (herd.s.caught = { fox: herd.s.beasts.findIndex((b) => b.who === "fox"), sheep: 0 });
+    });
+    for (const [name, what] of Object.entries({
+      "a hint": () => herd.help(),
+      "the last hint": () => {
+        while (herd.best().length > 1) {
+          herd.open(herd.best()[0]);
+          for (let i = 0; i < 900 && herd.running; i++) herd.tick(0.1);
+        }
+        herd.help();
+      },
+      caught: () => (catchOne(), herd.rested()),
+      "caught, no hint": () => (catchOne(), herd.help()),
+      "caught again": () => (herd.open(herd.best()[0]), catchOne(), herd.rested()),
+      "all open": () => (herd.s.open.fill(1), herd.rested()),
+      "no way home": () => (herd.s.open.fill(1), herd.help()),
+      "a gate back": () => (herd.open(herd.best()[0]), document.querySelector("#back").click()),
+      "two gates back": () => {
+        for (let k = 0; k < 2; k++) {
+          herd.open(herd.best()[0]);
+          for (let i = 0; i < 900 && herd.running; i++) herd.tick(0.1);
+        }
+        document.querySelector("#back").click();
+      },
+    })) {
+      await page.evaluate((id) => herd.start(id), "a3");
+      await page.evaluate(what);
+      await looks(name);
+    }
+    await page.evaluate(() => {
+      const f = herd.ids.find((id) => (herd.start(id), herd.f.gates.some((g) => g.kind === "p")));
+      herd.start(f);
+      herd.s.open.fill(1);
+      herd.rested();
+    });
+    await looks("only the rope is left");
+    /* everybody home: every card there is */
+    const won = (id, back, row) =>
+      page.evaluate(
+        ([id, back, row]) => {
+          herd.start(id);
+          if (back) {
+            herd.open(herd.best()[0]);
+            document.querySelector("#back").click();
+          }
+          if (row) Object.assign(herd.save.today, { day: Math.floor(Date.now() / 864e5) - 1, row });
+          herd.s.home = true;
+          herd.rested();
+          for (let i = 0; i < 40; i++) herd.tick(0.1);
+        },
+        [id, back, row],
+      );
+    const ids = await page.evaluate(() => herd.ids);
+    for (const [id, back, row] of [
+      [ids[0], false],
+      [ids[1], true],
+      [ids[2], false],
+      [ids[3], false],
+      ["today", false, 0],
+      ["today", true, 4],
+      [ids[ids.length - 1], false],
+    ]) {
+      if (id === ids[ids.length - 1])
+        await page.evaluate(() => (herd.save.done = Object.fromEntries(herd.ids.map((id) => [id, 2]))));
+      await won(id, back, row);
+      await page.waitForSelector("#card #ag:visible");
+      await see(`${id}, everybody home`);
+    }
+    /* the menu, by how much is done and how the days went */
+    for (const [n, days] of [
+      [3, [0, 1]],
+      [30, [0, 5]],
+      [45, [1, 1]],
+      [3, [1, 5]],
+    ]) {
+      await page.evaluate(
+        ([n, [ago, row]]) => {
+          herd.save.done = Object.fromEntries(herd.ids.slice(0, n).map((id) => [id, 2]));
+          herd.start("today");
+          herd.s.home = true;
+          herd.rested();
+          herd.save.today.day -= ago;
+          herd.save.today.row = row;
+          herd.menu();
+        },
+        [n, days],
+      );
+      await see(`the menu, ${n} done, ${days}`);
+    }
+  },
   "keep-them-warm": async (page, see) => {
     const ids = await page.evaluate(() => {
       warm.save.known = [];

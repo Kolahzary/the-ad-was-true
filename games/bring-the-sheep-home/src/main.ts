@@ -1,6 +1,6 @@
 // Bring the sheep home: open the gates one after the other, and everybody does what they always do.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, clamp, figures, fonts, frames, keep, makeBits, saved, show, still, t } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { barnAt, calm, flockPoint, gatePoint, ground, heart, high, P, scene, view, wide } from "./draw.ts";
 import { AD, CHAPTERS, DAYS, type Ground } from "./fields.ts";
@@ -103,8 +103,8 @@ const card = (html: string, low = false) => {
   e.scrollTop = 0;
   (e.querySelector(".go") as HTMLElement | null)?.focus({ preventScroll: true });
 };
-const say = (t: string) => {
-  if ($("say").textContent !== t) $("say").textContent = t;
+const say = (what: string) => {
+  if ($("say").textContent !== what) $("say").textContent = what;
 };
 const buttons = () => {
   ($("back") as HTMLButtonElement).disabled = !past.length || s.home;
@@ -118,7 +118,7 @@ const later = (i: number) => {
   else if (R.canTap(f, s, i) || (roped(i) && queue.includes(R.partner(f, i)))) queue.push(i);
   else return;
   play("tap");
-  say(queue.length ? "One after the other. Tap a waiting gate again to take it back." : "");
+  say(queue.length ? t("One after the other. Tap a waiting gate again to take it back.") : "");
 };
 /** Nothing left to open. Two gates on a rope can always be tapped: there it counts whether that still helps anybody. */
 const stuck = () =>
@@ -153,20 +153,22 @@ const start = (id: string) => {
   $("card").innerHTML = "";
   const i = fields.indexOf(now),
     c = CHAPTERS.find((x) => x.fields.includes(now));
-  $("name").textContent = now.name;
-  $("sub").textContent = isToday() ? "The same for everybody" : `Field ${i + 1} of ${fields.length}`;
+  $("name").textContent = t(now.name);
+  $("sub").textContent = isToday()
+    ? t("The same for everybody")
+    : t("Field {n} of {all}", { n: i + 1, all: fields.length });
   /* where the black sheep has to slip through a grey gate, or may have to */
   const slip = id === "f4" || (isToday() && f.black !== undefined && f.gates.some((q) => q.kind === "f"));
   say(
     slip
-      ? "The grey gate stays up until the last of the herd is through. Somebody quick can slip in with them."
+      ? t("The grey gate stays up until the last of the herd is through. Somebody quick can slip in with them.")
       : c && c.fields[0] === now
-        ? c.first
-        : "Who runs where? Tap somebody to find out.",
+        ? t(c.first)
+        : t("Who runs where? Tap somebody to find out."),
   );
   size();
   buttons();
-  between.played(isToday() ? now.name : `Field ${i + 1}, ${now.name}`, now.id);
+  between.played(isToday() ? t(now.name) : t("Field {n}, {name}", { n: i + 1, name: t(now.name) }), now.id);
 };
 const open = (i: number) => {
   if (!R.canTap(f, s, i)) return play("no");
@@ -191,21 +193,25 @@ const back = () => {
   bits.clear();
   pops = [];
   play("back");
-  say(past.length ? "One gate back." : "As it was in the beginning.");
+  say(t(past.length ? "One gate back." : "As it was in the beginning."));
   buttons();
 };
 const help = () => {
   if (mode !== "play" || running || s.home) return;
   helped = true;
-  if (s.caught) return say("Take that gate back first.");
+  if (s.caught) return say(t("Take that gate back first."));
   const r = R.solve(f, 9000, false, R.copy(s));
   if (!r.best) {
-    say("From here nobody gets home any more. Take a gate back.");
+    say(t("From here nobody gets home any more. Take a gate back."));
     $("back").classList.add("on");
     return;
   }
   hint = { i: r.best[0], till: time + 6 };
-  say(r.best.length === 1 ? "This one, and everybody is home." : `Now this one. ${r.best.length - 1} more after that.`);
+  say(
+    r.best.length === 1
+      ? t("This one, and everybody is home.")
+      : t("Now this one. {n} more after that.", { n: r.best.length - 1 }),
+  );
 };
 const TOLD: Record<string, string> = {
   sheep: "Sheep run to the barn. If they can't, then to the greenest clover: count the blossoms.",
@@ -240,9 +246,9 @@ const note = (n: R.Note) => {
   if (n.t === "hens") {
     play("hens");
     bits.burst(v.x + a * v.k, v.y + b * v.k, 24, ["#fff", "#fff3d6", "#d9834a"], 130, 60, 4 * v.k, 1.2, 0);
-    if (mode === "play") say("The hens don't like that at all.");
+    if (mode === "play") say(t("The hens don't like that at all."));
   }
-  if (n.t === "held") (play("held"), mode === "play" && say("Caught! The dog doesn't take his eyes off the fox."));
+  if (n.t === "held") (play("held"), mode === "play" && say(t("Caught! The dog doesn't take his eyes off the fox.")));
   if (n.t === "bone") (play("bone"), pop("heart"));
   if (n.t === "caught") play("caught");
 };
@@ -253,10 +259,11 @@ const rested = () => {
   if (s.caught) {
     queue = [];
     say(
-      [
-        "Oh. The fox has a sheep, and neither knows what to do now. Take the gate back?",
-        "Caught! Both look a bit embarrassed. Take the gate back?",
-      ][past.length % 2],
+      t(
+        past.length % 2
+          ? "Caught! Both look a bit embarrassed. Take the gate back?"
+          : "Oh. The fox has a sheep, and neither knows what to do now. Take the gate back?",
+      ),
     );
   } else if (s.home) won();
   else {
@@ -273,19 +280,28 @@ const rested = () => {
 const tired = () => {
   if (stuck())
     say(
-      f.gates.some((_, i) => roped(i))
-        ? "Only the rope is left, and it doesn't help anybody any more. Take a few back?"
-        : "All gates are open, and nobody runs any more. Take a few back?",
+      t(
+        f.gates.some((_, i) => roped(i))
+          ? "Only the rope is left, and it doesn't help anybody any more. Take a few back?"
+          : "All gates are open, and nobody runs any more. Take a few back?",
+      ),
     );
 };
+/** What is said about them in the barn, another one after every field. */
+const ASLEEP = [
+  "Twelve sheep lie in the straw.",
+  "The barn is full, and so are the sheep.",
+  "Somebody snores already.",
+  "The straw is warm, and the door is shut.",
+];
 const won = () => {
   mode = "over";
   play("home");
   const n = helped ? 1 : 2;
-  let more = helped ? "" : "Without taking back one gate!";
+  let more = helped ? "" : t("Without taking back one gate!");
   if (isToday()) {
     wonDay(save.today, day);
-    more += save.today.row > 1 ? ` ${save.today.row} days in a row.` : " Tomorrow there is another one.";
+    more += ` ${save.today.row > 1 ? t("{n} days in a row.", { n: save.today.row }) : t("Tomorrow there is another one.")}`;
   } else {
     save.done[now.id] = Math.max(save.done[now.id] || 0, n);
     markWon(save, now.id);
@@ -298,17 +314,12 @@ const won = () => {
     to = fields.slice(i + 1).find((x) => !save.done[x.id]) ?? fields[i + 1],
     last = isToday() || !to,
     ended = !isToday() && fields.every((x) => save.done[x.id]),
-    asleep = [
-      "Twelve sheep lie in the straw.",
-      "The barn is full, and so are the sheep.",
-      "Somebody snores already.",
-      "The straw is warm, and the door is shut.",
-    ][(i + 4) % 4];
+    asleep = t(ASLEEP[(i + 4) % 4]);
   say("");
   wait = 1.5;
   pending = () => {
     card(
-      `<h2>Everybody is home</h2><p>${asleep}</p><p class="n">${isToday() ? "" : `<s class="star${n === 2 ? " on" : ""}"></s> ${n === 2 ? "" : "The star is for a field without taking back a gate and without a hint."}`} ${more}</p>${ended ? "<p><b>That was the last field. The fox has gone to bed as well. Hungry, but in good company.</b></p>" : ""}<button class="go" id="nx">${last ? "All fields" : "Next field"}</button><div class="two"><button id="ag">Again</button>${last ? "" : '<button id="lv">All fields</button>'}</div>`,
+      `<h2>${t("Everybody is home")}</h2><p>${asleep}</p><p class="n">${isToday() ? "" : `<s class="star${n === 2 ? " on" : ""}"></s> ${n === 2 ? "" : t("The star is for a field without taking back a gate and without a hint.")}`} ${more}</p>${ended ? `<p><b>${t("That was the last field. The fox has gone to bed as well. Hungry, but in good company.")}</b></p>` : ""}<button class="go" id="nx">${t(last ? "All fields" : "Next field")}</button><div class="two"><button id="ag">${t("Again")}</button>${last ? "" : `<button id="lv">${t("All fields")}</button>`}</div>`,
       true,
     );
     $("nx").onclick = () => (last ? menu() : start(to.id));
@@ -334,7 +345,7 @@ const pause = () => {
     ...(f.gates.some((_, i) => roped(i)) ? ["p"] : []),
   ];
   card(
-    `<h2>${now.name}</h2><ul>${l.map((k) => `<li>${TOLD[k]}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">All fields</button><button data-all>All games</button></div>`,
+    `<h2>${t(now.name)}</h2><ul>${l.map((k) => `<li>${t(TOLD[k])}</li>`).join("")}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start again")}</button><button id="lv">${t("All fields")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(now.id);
@@ -348,25 +359,30 @@ const menu = () => {
   const n = fields.filter((x) => save.done[x.id]).length,
     to = fields.find((x, i) => !save.done[x.id] && isOpen(i)) ?? fields.find((x) => save.done[x.id] !== 2) ?? fields[0],
     q = dayNow();
-  $("total").innerHTML = `<b>${n}</b> of ${fields.length} fields`;
+  $("total").innerHTML = t("<b>{n}</b> of {all} fields", { n, all: fields.length });
   /* somebody who had finished the first thirty */
   if (fields.slice(0, OLD).every((x) => save.done[x.id]) && n === OLD)
-    $("total").insertAdjacentHTML("afterbegin", `${fields.length - OLD} new fields are waiting!<br>`);
-  $("go").textContent = !n ? "Play" : n === fields.length ? "Once more" : `Field ${fields.indexOf(to) + 1}`;
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new fields are waiting!", { n: fields.length - OLD })}<br>`);
+  $("go").textContent = !n
+    ? t("Play")
+    : n === fields.length
+      ? t("Once more")
+      : t("Field {n}", { n: fields.indexOf(to) + 1 });
   $("go").onclick = () => start(to.id);
+  const row = save.today.row;
   $("day").textContent =
     save.today.day === q
-      ? `Everybody is home. ${save.today.row > 1 ? `${save.today.row} days in a row` : "A new one tomorrow"}`
-      : save.today.day === q - 1 && save.today.row
-        ? `${save.today.row} ${save.today.row > 1 ? "days" : "day"} in a row so far`
-        : "The same for everybody";
+      ? t(row > 1 ? "Everybody is home. {n} days in a row" : "Everybody is home. A new one tomorrow", { n: row })
+      : save.today.day === q - 1 && row
+        ? t(row > 1 ? "{n} days in a row so far" : "{n} day in a row so far", { n: row })
+        : t("The same for everybody");
   $("weeks").innerHTML = CHAPTERS.map((c) => {
     const i = fields.indexOf(c.fields[0]),
       ok = isOpen(i);
-    return `<section${ok ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${ok ? c.blurb : "Not yet."}</p><div class="row">${c.fields
+    return `<section${ok ? "" : ' class="shut"'}><h2>${t(c.title)}</h2><p>${t(ok ? c.blurb : "Not yet.")}</p><div class="row">${c.fields
       .map((x, k) => {
         const on = save.done[x.id];
-        return `<button data-id="${x.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "full" : x === to && ok ? "next" : ""}${on === 2 ? " best" : ""}" aria-label="${x.name}, ${on === 2 ? "everybody home at the first try" : on ? "everybody home" : isOpen(i + k) ? "open" : "not yet"}"><b>${on ? '<svg viewBox="0 0 24 24"><path d="M5 13l5 5 9-11"/></svg>' : i + k + 1}</b></button>`;
+        return `<button data-id="${x.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "full" : x === to && ok ? "next" : ""}${on === 2 ? " best" : ""}" aria-label="${t(on === 2 ? "{name}, everybody home at the first try" : on ? "{name}, everybody home" : isOpen(i + k) ? "{name}, open" : "{name}, not yet", { name: t(x.name) })}"><b>${on ? '<svg viewBox="0 0 24 24"><path d="M5 13l5 5 9-11"/></svg>' : figures(i + k + 1)}</b></button>`;
       })
       .join("")}</div></section>`;
   }).join("");
@@ -391,7 +407,7 @@ const yourTurn = () => {
   mode = "turn";
   only();
   card(
-    `<h2>Your turn</h2><p>Tap a gate, and it opens. The sheep want to go to the barn, and the fox wants to go to the sheep. They always do the same, so you can think first.</p><button class="go" id="st">Play</button><div class="two"><button id="lv">All fields</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("Tap a gate, and it opens. The sheep want to go to the barn, and the fox wants to go to the sheep. They always do the same, so you can think first.")}</p><button class="go" id="st">${t("Play")}</button><div class="two"><button id="lv">${t("All fields")}</button></div>`,
   );
   $("st").onclick = () => start(fields[0].id);
   $("lv").onclick = menu;
@@ -401,16 +417,16 @@ const adTick = (dt: number) => {
   const n = adT < 3.2 ? 0 : adT < 6 ? 1 : adT < 8.6 ? 2 : 3;
   if (n !== adStep) {
     adStep = n;
-    $("cap").textContent = CAPS[n];
+    $("cap").textContent = t(CAPS[n]);
     if (n === 2) (set(adField), (swing = f.gates.map(() => 0)));
   }
   const l = n < 2 ? wrongs : wrongs.slice().reverse(),
     i = l[0] ?? 0,
     [a, b] = gatePoint(f.gates[i]),
-    t = clamp((adT - (n < 2 ? 0.6 : 6.4)) / 1.4, 0, 1),
-    e = t * t * (3 - 2 * t);
+    way = clamp((adT - (n < 2 ? 0.6 : 6.4)) / 1.4, 0, 1),
+    e = way * way * (3 - 2 * way);
   adHand = [wide() * 0.5 + (a - wide() * 0.5) * e, high() * 0.9 + (b - high() * 0.9) * e];
-  if (t >= 1 && !running && !s.open[i] && !s.caught) {
+  if (way >= 1 && !running && !s.open[i] && !s.caught) {
     s.open[i] = 1;
     running = true;
     play("open");
@@ -471,17 +487,17 @@ cv.addEventListener("click", (e) => {
   if (mode !== "play" || s.home) return;
   const [k, near] = who(e.clientX, e.clientY),
     i = gateBy(e.clientX, e.clientY, k && near < 20 ? near : 0);
-  if (i >= 0 && f.gates[i].kind === "w" && !s.open[i]) return say(TOLD.w);
+  if (i >= 0 && f.gates[i].kind === "w" && !s.open[i]) return say(t(TOLD.w));
   if (running) return i >= 0 && !s.caught ? later(i) : undefined;
   if (i >= 0 && R.canTap(f, s, i)) return open(i);
-  if (s.caught) return say("Take that gate back first.");
+  if (s.caught) return say(t("Take that gate back first."));
   if (k) {
-    say(TOLD[k]);
+    say(t(TOLD[k]));
     if (k === "sheep" || k === "black") play("baa");
     return;
   }
-  if (i >= 0 && s.open[i] === 1 && roped(i)) say("This one falls shut when you open the other one on its rope.");
-  else if (i >= 0) say(s.open[i] === 2 ? "This one has fallen shut, and stays shut." : "This one is open already.");
+  if (i >= 0 && s.open[i] === 1 && roped(i)) say(t("This one falls shut when you open the other one on its rope."));
+  else if (i >= 0) say(t(s.open[i] === 2 ? "This one has fallen shut, and stays shut." : "This one is open already."));
 });
 $("home").onclick = pause;
 $("hint").onclick = help;
@@ -630,6 +646,13 @@ Object.assign(window, {
     start,
     menu,
     tick,
+    /** For looking at what is said. */
+    TOLD,
+    say,
+    open,
+    rested,
+    help,
+    startAd,
     gate: (i: number) => {
       const [x, y] = gatePoint(f.gates[i]);
       return [v.x + x * v.k, v.y + y * v.k];

@@ -1,9 +1,7 @@
 // The floors. How to read a map: see `read` in rules.ts.
 import type { Level } from "./rules.ts";
-const L = (id: string, name: string, par: number, map: string, more: Partial<Level> = {}): Level => ({
-  id,
-  name,
-  par,
+const L = (what: Pick<Level, "id" | "name" | "par">, map: string, more: Partial<Level> = {}): Level => ({
+  ...what,
   map: map
     .split("\n")
     .filter((l) => l.trim())
@@ -16,9 +14,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     blurb: "They come straight at you, and never around a wall.",
     levels: [
       L(
-        "first",
-        "Behind the wall",
-        12,
+        { id: "first", name: "Behind the wall", par: 12 },
         `
 +-+-+-+-+-+
 |         |
@@ -34,9 +30,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { fresh: ["zombie"], tip: "Tap a square next to you, or swipe. Get to the green stairs." },
       ),
       L(
-        "second",
-        "In the way",
-        18,
+        { id: "second", name: "In the way", par: 18 },
         `
 +-+-+-+-+-+
 |         |
@@ -54,9 +48,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { fresh: ["key", "bite"] },
       ),
       L(
-        "small-kitchen",
-        "The kitchen",
-        20,
+        { id: "small-kitchen", name: "The kitchen", par: 20 },
         `
 +-+-+-+-+-+
 |       | |
@@ -75,9 +67,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "corner-office",
-        "Corner office",
-        17,
+        { id: "corner-office", name: "Corner office", par: 17 },
         `
 +-+-+-+-+-+
 |  z      |
@@ -94,9 +84,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "overtime",
-        "Overtime",
-        25,
+        { id: "overtime", name: "Overtime", par: 25 },
         `
 +-+-+-+-+-+-+
 |          E|
@@ -122,9 +110,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     blurb: "A mop, a key, planks in the way. You can only carry one thing.",
     levels: [
       L(
-        "clean-sweep",
-        "Clean sweep",
-        16,
+        { id: "clean-sweep", name: "Clean sweep", par: 16 },
         `
 +-+-+-+-+-+
 |        m|
@@ -142,9 +128,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { fresh: ["mop"] },
       ),
       L(
-        "swap",
-        "This or that",
-        18,
+        { id: "swap", name: "This or that", par: 18 },
         `
 +-+-+-+-+-+
 |         |
@@ -164,9 +148,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { fresh: ["swap"] },
       ),
       L(
-        "long-corridor",
-        "The other side",
-        18,
+        { id: "long-corridor", name: "The other side", par: 18 },
         `
 +-+-+-+-+-+
 |         |
@@ -185,9 +167,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "nailed-shut",
-        "Nailed shut",
-        26,
+        { id: "nailed-shut", name: "Nailed shut", par: 26 },
         `
 +-+-+-+-+-+-+
 |           |
@@ -209,9 +189,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { tip: "A mop also breaks planks. There are two of them." },
       ),
       L(
-        "two-mops",
-        "Two mops",
-        27,
+        { id: "two-mops", name: "Two mops", par: 27 },
         `
 +-+-+-+-+-+-+
 |   |  z|   |
@@ -238,9 +216,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     blurb: "Holes in the floor, and cabinets to push around.",
     levels: [
       L(
-        "mind-the-gap",
-        "Mind the gap",
-        15,
+        { id: "mind-the-gap", name: "Mind the gap", par: 15 },
         `
 +-+-+-+-+-+
 |      z  |
@@ -258,9 +234,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { fresh: ["hole"] },
       ),
       L(
-        "push",
-        "Moving day",
-        18,
+        { id: "push", name: "Moving day", par: 18 },
         `
 +-+-+-+-+-+
 |         |
@@ -278,9 +252,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { fresh: ["cabinet"] },
       ),
       L(
-        "look-down",
-        "Look down",
-        13,
+        { id: "look-down", name: "Look down", par: 13 },
         `
 +-+-+-+-+-+
 |  E      |
@@ -297,9 +269,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "filing",
-        "Filed away",
-        21,
+        { id: "filing", name: "Filed away", par: 21 },
         `
 +-+-+-+-+-+-+
 |  @  |     |
@@ -318,9 +288,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+-+`,
       ),
       L(
-        "basement",
-        "The archive",
-        25,
+        { id: "basement", name: "The archive", par: 25 },
         `
 +-+-+-+-+-+-+
 |           |
@@ -345,9 +313,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     blurb: "Two steps for each of yours. And somebody is asleep.",
     levels: [
       L(
-        "jogger",
-        "Cardio",
-        12,
+        { id: "jogger", name: "Cardio", par: 12 },
         `
 +-+-+-+-+-+
 |  E      |
@@ -365,9 +331,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { fresh: ["runner"] },
       ),
       L(
-        "do-not-disturb",
-        "Do not disturb",
-        18,
+        { id: "do-not-disturb", name: "Do not disturb", par: 18 },
         `
 +-+-+-+-+-+
 |    E  | |
@@ -387,9 +351,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { fresh: ["sleeper"] },
       ),
       L(
-        "nap",
-        "Power nap",
-        17,
+        { id: "nap", name: "Power nap", par: 17 },
         `
 +-+-+-+-+-+
 |         |
@@ -408,9 +370,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "lunch-run",
-        "Lunch run",
-        24,
+        { id: "lunch-run", name: "Lunch run", par: 24 },
         `
 +-+-+-+-+-+-+
 |      z    |
@@ -429,9 +389,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+-+`,
       ),
       L(
-        "marathon",
-        "Marathon",
-        27,
+        { id: "marathon", name: "Marathon", par: 27 },
         `
 +-+-+-+-+-+-+
 |      s z| |
@@ -458,9 +416,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     blurb: "Nothing is as interesting as an alarm clock.",
     levels: [
       L(
-        "ring-ring",
-        "Ring ring",
-        15,
+        { id: "ring-ring", name: "Ring ring", par: 15 },
         `
 +-+-+-+-+-+
 |  z      |
@@ -478,9 +434,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { fresh: ["clock"] },
       ),
       L(
-        "snooze",
-        "Snooze",
-        18,
+        { id: "snooze", name: "Snooze", par: 18 },
         `
 +-+-+-+-+-+-+
 |     |  @  |
@@ -497,9 +451,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+-+`,
       ),
       L(
-        "ten-to-five",
-        "Ten to five",
-        21,
+        { id: "ten-to-five", name: "Ten to five", par: 21 },
         `
 +-+-+-+-+-+-+
 |           |
@@ -518,9 +470,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+-+`,
       ),
       L(
-        "light-sleeper",
-        "Light sleeper",
-        18,
+        { id: "light-sleeper", name: "Light sleeper", par: 18 },
         `
 +-+-+-+-+-+-+
 |    @|   | |
@@ -537,9 +487,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+-+`,
       ),
       L(
-        "early-meeting",
-        "Early meeting",
-        29,
+        { id: "early-meeting", name: "Early meeting", par: 29 },
         `
 +-+-+-+-+-+-+
 |       A  a|
@@ -566,9 +514,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     blurb: "The trainee is still in there. Four hands are better than two.",
     levels: [
       L(
-        "tim",
-        "Under the desk",
-        16,
+        { id: "tim", name: "Under the desk", par: 16 },
         `
 +-+-+-+-+-+
 |  @      |
@@ -588,9 +534,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { fresh: ["tim"] },
       ),
       L(
-        "right-behind-you",
-        "Right behind",
-        16,
+        { id: "right-behind-you", name: "Right behind", par: 16 },
         `
 +-+-+-+-+-+
 |         |
@@ -609,9 +553,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "his-first-week",
-        "His first week",
-        27,
+        { id: "his-first-week", name: "His first week", par: 27 },
         `
 +-+-+-+-+-+-+
 |  f  |     |
@@ -630,9 +572,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+-+`,
       ),
       L(
-        "teamwork",
-        "Teamwork",
-        25,
+        { id: "teamwork", name: "Teamwork", par: 25 },
         `
 +-+-+-+-+-+-+
 |           |
@@ -653,9 +593,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+-+`,
       ),
       L(
-        "way-out",
-        "The way out",
-        34,
+        { id: "way-out", name: "The way out", par: 34 },
         `
 +-+-+-+-+-+-+-+
 |          @  |
@@ -684,9 +622,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     blurb: "Open as long as somebody stands on the mat. Anybody.",
     levels: [
       L(
-        "doorman",
-        "Doorman",
-        15,
+        { id: "doorman", name: "Doorman", par: 15 },
         `
 +-+-+-+-+-+
 | |       |
@@ -702,9 +638,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { fresh: ["mat"], tip: "He comes to you. Let him." },
       ),
       L(
-        "dead-weight",
-        "Dead weight",
-        18,
+        { id: "dead-weight", name: "Dead weight", par: 18 },
         `
 +-+-+-+-+-+
 |         |
@@ -721,9 +655,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "let-him-sleep",
-        "Let him sleep",
-        15,
+        { id: "let-him-sleep", name: "Let him sleep", par: 15 },
         `
 +-+-+-+-+-+
 |   1E    |
@@ -741,9 +673,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { tip: "He holds the door for you, as long as he sleeps." },
       ),
       L(
-        "good-morning",
-        "Good morning",
-        20,
+        { id: "good-morning", name: "Good morning", par: 20 },
         `
 +-+-+-+-+-+
 |@  1    E|
@@ -762,9 +692,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "come-along",
-        "Come along",
-        27,
+        { id: "come-along", name: "Come along", par: 27 },
         `
 +-+-+-+-+-+-+
 |    E|     |
@@ -788,9 +716,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     blurb: "The clock, the holes, the jogger and Tim: now they meet.",
     levels: [
       L(
-        "bodyguard",
-        "Bodyguard",
-        20,
+        { id: "bodyguard", name: "Bodyguard", par: 20 },
         `
 +-+-+-+-+-+
 |E s      |
@@ -807,9 +733,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "look-up",
-        "Rise and fall",
-        19,
+        { id: "look-up", name: "Rise and fall", par: 19 },
         `
 +-+-+-+-+-+
 |         |
@@ -826,9 +750,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "two-in-a-row",
-        "Two in a row",
-        18,
+        { id: "two-in-a-row", name: "Two in a row", par: 18 },
         `
 +-+-+-+-+-+
 |    f    |
@@ -847,9 +769,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "one-cabinet",
-        "One cabinet",
-        22,
+        { id: "one-cabinet", name: "One cabinet", par: 22 },
         `
 +-+-+-+-+-+
 |  O     @|
@@ -869,9 +789,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { tip: "A hole and a mat, but only one cabinet." },
       ),
       L(
-        "eight-steps",
-        "Eight steps",
-        18,
+        { id: "eight-steps", name: "Eight steps", par: 18 },
         `
 +-+-+-+-+-+-+
 |  o        |
@@ -894,9 +812,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     blurb: "Everybody is here, and nobody wants you to leave.",
     levels: [
       L(
-        "the-right-one",
-        "The right one",
-        25,
+        { id: "the-right-one", name: "The right one", par: 25 },
         `
 +-+-+-+-+-+-+
 |       |   |
@@ -914,9 +830,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { tip: "One mop, two of them. Which one do you still need?" },
       ),
       L(
-        "four-hands",
-        "Four hands",
-        28,
+        { id: "four-hands", name: "Four hands", par: 28 },
         `
 +-+-+-+-+-+-+
 |  E       @|
@@ -934,9 +848,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         { tip: "Tim carries one thing, you carry another." },
       ),
       L(
-        "hold-the-door",
-        "Hold the door",
-        20,
+        { id: "hold-the-door", name: "Hold the door", par: 20 },
         `
 +-+-+-+-+-+
 |         |
@@ -955,9 +867,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+`,
       ),
       L(
-        "full-house",
-        "Full house",
-        22,
+        { id: "full-house", name: "Full house", par: 22 },
         `
 +-+-+-+-+-+-+
 |      z    |
@@ -976,9 +886,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
 +-+-+-+-+-+-+`,
       ),
       L(
-        "lights-out",
-        "Lights out",
-        38,
+        { id: "lights-out", name: "Lights out", par: 38 },
         `
 +-+-+-+-+-+-+
 |           |

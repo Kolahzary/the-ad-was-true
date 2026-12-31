@@ -8,5 +8,18 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "fields.ts": [
+      "name",
+      "title",
+      "blurb",
+      "first"
+    ],
+    "main.ts": [
+      "TOLD",
+      "CAPS",
+      "ASLEEP"
+    ]
   }
 }
