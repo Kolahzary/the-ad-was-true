@@ -37,6 +37,8 @@ export interface Bar {
   holes?: Spot[];
   /** On the boat: how far the bar leans, for each push in turn. */
   lean?: number[];
+  /** A full table: when two lemonades or bigger ones meet, a ring goes out from them and pushes everything around. */
+  ring?: boolean;
   /** Said once, at the start. */
   hint?: string;
   /** How many glasses must be left over for the third star. */
@@ -56,6 +58,7 @@ export type Event =
   | { is: "rail"; x: number; y: number; v: number }
   | { is: "pin"; x: number; y: number; v: number; i: number }
   | { is: "merge"; x: number; y: number; k: number; row: number; from: [number, number]; id: number }
+  | { is: "ring"; x: number; y: number; k: number; row: number }
   | { is: "serve"; x: number; y: number; k: number; guest: number }
   | {
       is: "break";
@@ -109,6 +112,8 @@ const DRAG = 62,
   RAIL = 0.72,
   CLINK = 0.86;
 export const CAT = 11;
+/** The ring: from which drink on, how far it goes beyond the glass, and how hard it pushes. */
+export const RING = { from: 3, wide: 30, hard: 74 };
 export const LIVES = 3;
 /** The place in front of a guest: whatever comes to rest or drifts slowly into it can be taken. */
 export const REACH = 24;
@@ -173,6 +178,22 @@ export const push = (b: Bar, s: State, a: number, p: number) => {
   s.row = 0;
   s.moving = true;
   return true;
+};
+/** Everything around the new drink is pushed away from it: what is near more, what is heavy less. */
+const ring = (s: State, q: Glass) => {
+  const far = R[q.k] + RING.wide;
+  for (const g of s.glasses) {
+    if (g === q) continue;
+    const dx = g.x - q.x,
+      dy = g.y - q.y,
+      d = Math.hypot(dx, dy) || 1e-6,
+      near = 1 - Math.max(0, d - R[q.k] - R[g.k]) / (far - R[q.k]);
+    if (near <= 0) continue;
+    const v = (RING.hard * (0.35 + 0.65 * near) * R[3]) / R[g.k];
+    g.vx += (dx / d) * v;
+    g.vy += (dy / d) * v;
+  }
+  s.events.push({ is: "ring", x: q.x, y: q.y, k: q.k, row: s.row });
 };
 /** Moves one glass on its own: what the bar does to it. Returns why it is gone, if it is. */
 const slide = (
@@ -303,6 +324,12 @@ export const step = (b: Bar, s: State) => {
         a.id = ++s.ids;
         s.events.push({ is: "merge", x: a.x, y: a.y, k: a.k, row: s.row, from, id: a.id });
         G.splice(j, 1);
+        if (b.ring && a.k >= RING.from) {
+          ring(s, a);
+          /* whoever was looked at before moves now, too */
+          i = -1;
+          break;
+        }
         j = i;
         continue;
       }

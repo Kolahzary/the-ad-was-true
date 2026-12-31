@@ -22,7 +22,7 @@ import { C, box, curve, done, line as stroke, mix, oval, words } from "./brush";
 import { evening } from "./evening";
 import * as R from "./rules";
 import type { Bar, Event, Glass, State } from "./rules";
-import { air, clink, merge, play, rail, slide, wake } from "./sound";
+import { air, boom, clink, merge, play, rail, slide, wake } from "./sound";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "pause";
@@ -50,8 +50,8 @@ let bar: Bar = levels[0],
   adT = 0,
   adStep = 0,
   finger: [number, number, number] | null = null;
-/** So many bars there were at first. */
-const OLD = 30;
+/** So many bars there were before there were more. */
+const OLD = [45, 30];
 const store = () => keep("bar", JSON.stringify(save));
 const bits = makeBits();
 const long = () => bar.id === "evening";
@@ -60,7 +60,9 @@ const hurried = () => bar.guests.some((q) => q.wait);
 const served = () => R.servedOf(S);
 /* what is only there to look at */
 let pops: Record<number, number> = {},
-  floats: { x: number; y: number; t: number; w: string; c: string; s: number }[] = [],
+  floats: { x: number; y: number; t: number; w: string; c: string; s: number; row?: boolean }[] = [],
+  /** The rings that go out from two big ones that met. */
+  rings: { x: number; y: number; from: number; t: number }[] = [],
   falls: { x: number; y: number; vx: number; vy: number; k: number; t: number; how: string }[] = [],
   takes: { guest: number; k: number; x: number; y: number; t: number }[] = [],
   feels: { f: Feel; t: number }[] = [],
@@ -115,6 +117,8 @@ const paintFloor = () => {
 /* ---------- what happens ---------- */
 const float = (w: string, x: number, y: number, c = "#fff", s = 11) => floats.push({ x, y, t: 0, w, c, s });
 const NICE = ["", "", "Two in a row!", "Three in a row!", "FOUR!", "FIVE!", "Unbelievable!"];
+/** How wide the bar is. */
+const wide = () => Math.max(...bar.shape.map((p) => p[0]));
 const happen = (e: Event) => {
   if (e.is === "clink") {
     clink(e.v);
@@ -128,9 +132,23 @@ const happen = (e: Event) => {
     pops[e.id] = 0;
     bits.burst(e.x, -e.y - 6, 12, [A.DRINKS[e.k].c[1], A.DRINKS[e.k].c[2], "#fff"], 70, 90, 1.9, 0.55);
     if (e.row > 1) {
-      float(NICE[Math.min(e.row, 6)], e.x, -e.y - 22, C.gold, 12);
+      /* on a full table the rows are long: only the last word stays */
+      if (bar.ring) floats = floats.filter((f) => !f.row);
+      const many = bar.ring && e.row > 5;
+      float(
+        many ? `${e.row} in a row!` : NICE[Math.min(e.row, 6)],
+        clamp(e.x, 26, wide() - 26),
+        -e.y - 22,
+        C.gold,
+        many ? 15 : 12,
+      );
+      floats[floats.length - 1].row = true;
       slow = 0.16;
     }
+  } else if (e.is === "ring") {
+    rings.push({ x: e.x, y: e.y, from: R.R[e.k], t: 0 });
+    boom(e.k);
+    shake = Math.max(shake, 0.25);
   } else if (e.is === "serve") {
     play("serve");
     takes.push({ guest: e.guest, k: e.k, x: e.x, y: e.y, t: 0 });
@@ -143,7 +161,7 @@ const happen = (e: Event) => {
   } else if (e.is === "leave") {
     const q = bar.guests[e.guest];
     feels[e.guest] = { f: "no", t: 1.4 };
-    float("too late!", clamp(q.x, 14, 86), -q.y - 26, "#ff8a78", 9);
+    float("too late!", clamp(q.x, 14, wide() - 14), -q.y - 26, "#ff8a78", 9);
     play("lost");
     count();
   } else {
@@ -196,6 +214,27 @@ const count = () => {
 };
 
 /* ---------- drawing ---------- */
+/** A full table has many glasses: each kind is drawn once for this screen, and copied from then on. */
+let stamps: (HTMLCanvasElement | undefined)[] = [],
+  stampK = 0;
+const stamp = (k: number, x: number, y: number) => {
+  const z = dpr * K;
+  if (z !== stampK) [stamps, stampK] = [[], z];
+  const r = R.R[k],
+    w = r * 1.5 + 6,
+    up = r * 2.6 + 14,
+    low = r + 5;
+  let c = stamps[k];
+  if (!c) {
+    c = stamps[k] = document.createElement("canvas");
+    c.width = Math.ceil(w * 2 * z);
+    c.height = Math.ceil((up + low) * z);
+    const q = c.getContext("2d")!;
+    q.setTransform(z, 0, 0, z, w * z, up * z);
+    A.drink(q, k, 0, 0);
+  }
+  g.drawImage(c, x - w, y - up, c.width / z, c.height / z);
+};
 const glassAt = (q: Glass) => {
   const n = pops[q.id];
   let pop = 1;
@@ -203,7 +242,8 @@ const glassAt = (q: Glass) => {
     pop = 1 + Math.sin(Math.min(1, n * 4) * Math.PI) * 0.28;
     if (n > 0.4) delete pops[q.id];
   }
-  A.drink(g, q.k, q.x, -q.y, time, pop);
+  if (bar.ring && pop === 1 && q.k < R.KINDS) stamp(q.k, q.x, -q.y);
+  else A.drink(g, q.k, q.x, -q.y, time, pop);
 };
 const aimLine = () => {
   if (!aim) return;
@@ -358,6 +398,21 @@ const draw = (dt: number) => {
     g.fill();
   }
   trail = trail.filter((q) => q.t < 0.5);
+  for (const q of rings) {
+    q.t += dt;
+    const u = clamp(q.t / 0.42, 0, 1),
+      far = q.from + R.RING.wide * (1 - (1 - u) ** 2);
+    g.globalAlpha = 1 - u;
+    oval(g, q.x, -q.y, far, far * 0.9);
+    g.lineWidth = 7 * (1 - u) + 1;
+    g.strokeStyle = C.gold;
+    g.stroke();
+    g.lineWidth = 2.6 * (1 - u) + 0.6;
+    g.strokeStyle = "#fff";
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+  rings = rings.filter((q) => q.t < 0.42);
   /* guests at the far end stand behind everything */
   const person = (i: number) => {
     const q = bar.guests[i],
@@ -412,7 +467,7 @@ const draw = (dt: number) => {
     if (f.how === "cat") {
       /* a paw, and off it goes */
       const u = clamp(f.t * 1.6, 0, 1);
-      A.drink(g, f.k, f.x + u * (f.x > 50 ? 70 : -70), -f.y - Math.sin(u * Math.PI) * 26, time, 1 - u * 0.25);
+      A.drink(g, f.k, f.x + u * (f.x > wide() / 2 ? 70 : -70), -f.y - Math.sin(u * Math.PI) * 26, time, 1 - u * 0.25);
     } else {
       const u = clamp(f.t * 2, 0, 1);
       g.save();
@@ -464,6 +519,7 @@ const setUp = (b: Bar) => {
   lean = R.leanOf(b, 0);
   pops = {};
   floats = [];
+  rings = [];
   falls = [];
   takes = [];
   trail = [];
@@ -512,8 +568,8 @@ const menu = () => {
   list.paint(long() ? null : bar.id);
   tellUpdated(save, $("chapters"));
   /* whoever had finished before there were more */
-  if (levels.every((l, i) => !save.done[l.id] === i >= OLD))
-    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new bars are waiting!<br>`);
+  const had = OLD.find((n) => levels.every((l, i) => !save.done[l.id] === i >= n));
+  if (had) $("total").insertAdjacentHTML("afterbegin", `${levels.length - had} new bars are waiting!<br>`);
   $("long").querySelector("b")!.textContent = save.best
     ? `Best: ${save.best} served`
     : "How long can you keep the bar open?";
@@ -797,7 +853,10 @@ const tick = (dt: number) => {
   air.on = mode !== "pause" && !document.hidden;
   const say = $("say"),
     text = mode === "play" && !aim ? hint : "";
-  if (say.textContent !== text) say.textContent = text;
+  if (say.textContent !== text) {
+    say.textContent = text;
+    say.classList.toggle("low", !!bar.ring);
+  }
   cv.style.visibility = mode === "menu" ? "hidden" : "";
   if (mode !== "menu") draw(dt);
 };

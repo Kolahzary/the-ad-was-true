@@ -1546,7 +1546,6 @@ const smallFires = async (page, check, look) => {
   await look("no light");
 };
 
-/** Slide the glass: somebody who had finished it finds more bars. A cherry makes a glass better, a loss says who still waits, and the best long evening stays however one leaves. */
 /** Army and gates, its bridges with a railing: somebody on level 6 finds them, loses one, wins it, and the endless road stays. */
 const railings = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -1667,6 +1666,7 @@ const railings = async (page, check, look) => {
     JSON.stringify(red),
   );
 };
+/** Slide the glass: somebody who had finished it finds more bars. A cherry makes a glass better, a loss says who still waits, and the best long evening stays however one leaves. */
 const moreBars = async (page, check, look) => {
   await page.addInitScript(() => {
     const ids =
@@ -1680,7 +1680,7 @@ const moreBars = async (page, check, look) => {
   await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
   await page.waitForSelector("#go:visible");
   const total = await page.locator("#total").textContent();
-  check(total.includes("15 new bars are waiting!") && total.includes("60 of 135"), "the old save says", total);
+  check(total.includes("25 new bars are waiting!") && total.includes("60 of 165"), "the old save says", total);
   check((await page.locator("#go").textContent()) === "Play 7-1", "Play doesn't go on with 7-1");
   await look("new bars");
   await page.click("#go");
@@ -1763,6 +1763,42 @@ const moreBars = async (page, check, look) => {
     await page.waitForSelector("#long:visible");
     check((await page.locator("#long").textContent()).includes(`Best: ${n} served`), `the start page after ${way}`);
   }
+};
+
+/** Slide the glass, full tables: somebody with all 45 bars finds ten more, and two lemonades that meet push away what stands around them. */
+const fullTables = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
+  await page.waitForFunction(() => window.bar);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(bar.levels.slice(0, 45).map((l) => [l.id, 2]));
+    localStorage.setItem("bar", JSON.stringify({ done, seen: true, best: 4 }));
+  });
+  await page.reload();
+  await page.waitForSelector("#go:visible");
+  const total = await page.locator("#total").textContent();
+  check(total.includes("10 new bars are waiting!") && total.includes("90 of 165"), "with 45 bars it says", total);
+  check((await page.locator("#go").textContent()) === "Play 10-1", "Play doesn't go on with 10-1");
+  await page.click("#go");
+  await page.waitForSelector("#cv:visible");
+  await look("full table");
+  await page.evaluate(() => {
+    const e = bar.state.events,
+      add = e.push;
+    window.rings = 0;
+    e.push = (...all) => {
+      window.rings += all.filter((q) => q.is === "ring").length;
+      return add.apply(e, all);
+    };
+  });
+  const [d, w, h] = await page.evaluate(() => [0.95 * bar.full() + 10, innerWidth, innerHeight]);
+  await page.mouse.move(w / 2, h * 0.6);
+  await page.mouse.down();
+  await page.mouse.move(w / 2, h * 0.6 + d, { steps: 4 });
+  await page.mouse.up();
+  await page.evaluate(() => {
+    for (let i = 0; i < 600 && bar.busy; i++) bar.tick(1 / 30);
+  });
+  check((await page.evaluate(() => window.rings)) > 2, "a hard push into the full table, and hardly a ring goes out");
 };
 
 /** Fins or shoes?: somebody who had finished it finds more tracks. The tray stays at the first stall and the pick comes along, a small
@@ -4501,6 +4537,7 @@ for (const size of SIZES) {
     jobs.push({ few: true, run: (b) => visit(b, "railings", size, 1500, railings) });
   if (games.includes("the-little-hotel")) jobs.push({ run: (b) => visit(b, "long night", size, false, longNight) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
+  if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "full tables", size, false, fullTables) });
   if (games.includes("fins-or-shoes")) jobs.push({ run: (b) => visit(b, "swap stalls", size, false, swapStalls) });
   if (games.includes("bucket-brigade")) {
     jobs.push({ run: (b) => visit(b, "too long", size, false, tooLong) });

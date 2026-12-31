@@ -39,9 +39,15 @@ export const slide = (v: number) => {
   if (once("slide", 70)) hiss(0.11, Math.min(0.055, v / 2600), 900 + v * 5, 1.4, 800 + v * 4);
 };
 export const merge = (k: number, row: number) => {
-  const n = 60 + k * 2 + row * 3;
+  const n = 60 + k * 2 + Math.min(row, 9) * 3;
   run([n, n + 4, n + 7, ...(row > 1 ? [n + 12] : [])], 0.05, 0.34, 0.17, "sine");
   hiss(0.2, 0.1, 1800, 1, 3600);
+};
+/** The ring that goes out from two big ones: a deep, soft knock on the wood under the bright notes. */
+export const boom = (k: number) => {
+  if (!once("boom", 45)) return;
+  tone(150 - k * 9, 0.28, "sine", 0.3, 52);
+  hiss(0.12, 0.12, 700, 0.8, 260);
 };
 const SOUND = {
   push: () => hiss(0.16, 0.18, 500, 1, 1500),

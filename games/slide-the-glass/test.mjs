@@ -157,6 +157,26 @@ const plain = {
     l = R.line(more, R.begin(more), 0, 0.7),
     t = after(more, [0, 0.7]).glasses[0];
   ok(l.k === 3 && t.k === 3 && Math.abs(l.pts.at(-1).y - t.y) < 1, "the thin line stops at a cherry", l.k, t);
+  /* the ring: only on a full table, only from two lemonades on, and it pushes what is near away */
+  const table = {
+      ...plain,
+      there: [
+        [50, 90, 2],
+        [76, 96, 5],
+        [90, 170, 5],
+      ],
+      glasses: [2],
+    },
+    calm = after(table, [0, 0.6]),
+    wild = after({ ...table, ring: true }, [0, 0.6]),
+    small = after({ ...table, ring: true, there: [[50, 90, 1], ...table.there.slice(1)], glasses: [1] }, [0, 0.6]),
+    x = (s) => s.glasses.filter((q) => q.k === 5).map((q) => q.x);
+  ok(x(calm)[0] === 76 && x(small)[0] === 76, "a ring where there is none", x(calm), x(small));
+  ok(x(wild)[0] > 78 && x(wild)[1] === 90, "the ring pushes nobody, or somebody far away", x(wild));
+  ok(
+    levels.every((l, i) => !l.ring === i < 45),
+    "an old bar has a ring, or a full table has none",
+  );
   /* somebody who has gone home is no star */
   const late = { ...plain, guests: [{ x: 0, y: 150, side: "l", want: [5], wait: [2] }], spare: 1 },
     home = after(late, [0.6, 0.4], [0.7, 0.3]);
@@ -193,7 +213,7 @@ for (const b of levels) {
 }
 
 /* ---------- every bar ---------- */
-ok(new Set(levels.map((l) => l.id)).size === 45 && chapters.length === 9, "45 bars in 9 chapters");
+ok(new Set(levels.map((l) => l.id)).size === 55 && chapters.length === 11, "55 bars in 11 chapters");
 let all = 0,
   three = 0,
   bars = 0;
@@ -229,7 +249,17 @@ for (const b of levels) {
 /* ---------- always straight at a guest, without a look at the glass: no way through the later bars ---------- */
 const GAMES = 20,
   /* of 20 games with the best order of guests: how many may serve everybody, how many may get three stars */
-  most = { 3: [14, 5], 4: [10, 3], 5: [10, 2], 6: [10, 2], 7: [10, 2], 8: [10, 3], 9: [10, 2] },
+  most = {
+    3: [14, 5],
+    4: [10, 3],
+    5: [10, 2],
+    6: [10, 2],
+    7: [10, 2],
+    8: [10, 3],
+    9: [10, 2],
+    10: [10, 3],
+    11: [10, 3],
+  },
   /* the bars that show the cat and the cherry for the first time */
   first = ["cat", "cherry"];
 let lazy = 0,

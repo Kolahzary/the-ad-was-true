@@ -92,6 +92,14 @@
         text-wrap: balance;
         pointer-events: none;
       }
+      /* a full table: under it, where the hint hides no glass */
+      #say.low {
+        top: auto;
+        bottom: calc(5px + var(--sab));
+        padding: 3px 10px 4px;
+        max-width: 246px;
+        font-size: 14px;
+      }
       #say:empty {
         display: none;
       }
