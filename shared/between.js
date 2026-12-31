@@ -205,10 +205,10 @@
   let texts = null;
   /** Sentences that this page has shown without a translation. For the tests. */
   const missed = new Set(),
-    /* +5 is +5 in Persian too. The invisible mark keeps the sign on that side */
+    /* +5 is +5 in Persian too, and level 1-4 is 1-4 also after a Persian word. The invisible mark keeps them that way round */
     figures = (v) =>
       between.language === "fa"
-        ? `${v}`.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]).replace(/^(?=[-+\u2212\u00d7\u00f7])/, "\u200e")
+        ? `${v}`.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]).replace(/^(?=[-+\u2212\u00d7\u00f7]|[۰-۹]+-[۰-۹])/, "\u200e")
         : `${v}`;
   Object.assign(between, {
     /** The language of this page. */
