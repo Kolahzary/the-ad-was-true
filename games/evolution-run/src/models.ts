@@ -1,5 +1,6 @@
 // Everything you see in 3D, built from simple shapes. bake() melts a figure into at most three meshes: colour, glow and the ink line.
-import { BLUE, COLORS, GREEN, NAMES, ORANGE, coin, icon, side, sign, tick, type World } from "./art";
+import { t } from "../../../shared/texts";
+import { BLUE, COLORS, GREEN, NAMES, ORANGE, SHOUT, coin, icon, side, sign, tick, type World } from "./art";
 import type { Age } from "./sim";
 export const T = (window as any).THREE;
 const INK = "#1b2340",
@@ -284,15 +285,19 @@ export const curtain = (d: number, to: Age) =>
     g.stroke();
     icon(g, to, 160, 226, 62);
     const text = (s: string, y: number, size: number) => {
-      g.font = `${size}px "Luckiest Guy","Arial Black",sans-serif`;
+      const font = (size: number) => (g.font = `${size}px "Luckiest Guy","Arial Black",sans-serif`);
+      font(size);
+      /* a longer word in another language: smaller, so that it stays on the cloth */
+      const wide = g.measureText(s).width;
+      if (wide > 312) font((size *= 312 / wide));
       g.strokeStyle = INK;
       g.lineWidth = size / 4.5;
       g.strokeText(s, 160, y);
       g.fillStyle = "#fff";
       g.fillText(s, 160, y);
     };
-    text((up ? "+" : "−") + n + (n > 1 ? " AGES" : " AGE"), 88, 74);
-    text(NAMES[to].toUpperCase(), 348, NAMES[to].length > 7 ? 46 : 54);
+    text(t(n > 1 ? "{n} AGES" : "{n} AGE", { n: `${up ? "+" : "−"}${n}` }), 88, 74);
+    text(t(SHOUT[to]), 348, NAMES[to].length > 7 ? 46 : 54);
   });
 const curtains = new Map<string, any>();
 export const curtainMat = (d: number, to: Age) => {

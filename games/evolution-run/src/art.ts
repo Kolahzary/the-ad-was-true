@@ -2,6 +2,8 @@
 import type { Age, Place } from "./sim";
 
 export const NAMES = ["", "Caveman", "Gladiator", "Knight", "Biker", "Robot"];
+/** The same on a gate, where they stand in capitals. */
+export const SHOUT = ["", "CAVEMAN", "GLADIATOR", "KNIGHT", "BIKER", "ROBOT"];
 export const COLORS = ["", "#c9853f", "#d9453b", "#7f93b5", "#2f9e6b", "#7a55d6"];
 /** What you hear in your head when the right age meets its obstacle. */
 export const WORDS = ["", "SMASH!", "SLASH!", "BLOCKED!", "VROOOM!", "BZZZT!"];

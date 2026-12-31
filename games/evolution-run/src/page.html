@@ -170,7 +170,9 @@
         box-shadow: 0 5px 0 var(--ink);
         padding: 6px 6px 5px;
       }
+      /* time runs to the right, also where words run to the left */
       #track {
+        direction: ltr;
         position: relative;
       }
       #line {
@@ -241,21 +243,21 @@
         font: 400 18px var(--fun);
       }
       #then {
-        margin-left: auto;
+        margin-inline-start: auto;
         display: flex;
         align-items: center;
         gap: 2px;
         font-size: 15px;
         color: #6b5f48;
-        border-left: 2px solid #d9c9a6;
-        padding-left: 7px;
+        border-inline-start: 2px solid #d9c9a6;
+        padding-inline-start: 7px;
       }
       #then img {
         width: 26px;
         height: 26px;
       }
       #goal:has(+ #then:not([hidden])) {
-        margin-left: auto;
+        margin-inline-start: auto;
         text-align: center;
         text-wrap: balance;
       }
@@ -467,6 +469,9 @@
         place-items: center;
         padding: 0;
       }
+      [dir="rtl"] #back svg {
+        transform: scaleX(-1);
+      }
       #worlds {
         max-width: 480px;
         margin: 16px auto 0;
@@ -567,7 +572,7 @@
       }
       #ad p {
         position: absolute;
-        left: 10px;
+        inset-inline-start: 10px;
         top: calc(10px + var(--sat));
         background: #fff;
         border-radius: 8px;
@@ -576,7 +581,7 @@
       }
       #ad button {
         position: absolute;
-        right: 10px;
+        inset-inline-end: 10px;
         top: calc(10px + var(--sat));
         padding: 0 16px;
         pointer-events: auto;
@@ -602,7 +607,7 @@
       }
       #sound {
         position: fixed;
-        right: 12px;
+        inset-inline-end: 12px;
         top: calc(10px + var(--sat));
         padding: 0;
         display: grid;

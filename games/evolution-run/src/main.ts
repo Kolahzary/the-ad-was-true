@@ -1,5 +1,5 @@
 // Screens, one finger, and the loop that keeps Og running.
-import { $, clamp, fonts, frames, show as visible, still } from "../../../shared/kit.ts";
+import { $, clamp, figures, fonts, frames, show as visible, still, t } from "../../../shared/kit.ts";
 import { NAMES, WORDS, coinUrl, iconUrl, inPlace, sideUrl, tickUrl } from "./art";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { AD, course, levels } from "./levels";
@@ -92,7 +92,7 @@ $("line").replaceChildren(
     const d = document.createElement("div"),
       img = new Image();
     img.src = ICONS[a];
-    img.alt = NAMES[a];
+    img.alt = t(NAMES[a]);
     d.append(img, ...[0, 1, 2].map(() => document.createElement("i")));
     return d;
   }),
@@ -130,36 +130,40 @@ const hud = () => {
   $("hearts").textContent = "♥".repeat(run.hearts) + "♡".repeat(3 - run.hearts);
   ($("way") as HTMLImageElement).src = PICS[over && clear ? (right ? "left" : "right") : way];
   if (s?.or) {
-    const b = (a: Age) => `<b class="${a > age ? "up" : a < age ? "down" : ""}">${NAMES[a]}</b>`;
-    const side = right === over ? "left" : "right";
+    const b = (a: Age) => `<b class="${a > age ? "up" : a < age ? "down" : ""}">${t(NAMES[a])}</b>`,
+      left = right === over,
+      now = { age: `<b>${t("{age}!", { age: t(NAMES[age]) })}</b>` };
     $("goal").innerHTML =
       !way && !clear
-        ? `<b>${NAMES[age]}!</b> Fits the ${side} side`
+        ? t(left ? "{age} Fits the left side" : "{age} Fits the right side", now)
         : over
-          ? `<b>${NAMES[age]}!</b> Go to the ${side} side`
+          ? t(left ? "{age} Go to the left side" : "{age} Go to the right side", now)
           : way
-            ? `Left ${b(s.want)}, right ${b(s.or)}`
-            : `<b>${NAMES[age]}!</b> Stay on the ${side}`;
+            ? t("Left {a}, right {b}", { a: b(s.want), b: b(s.or) })
+            : t(left ? "{age} Stay on the left" : "{age} Stay on the right", now);
   } else if (s)
     $("goal").innerHTML = way
-      ? `Be a <b>${NAMES[want]}</b> to ${s.boss ? "hit the boss" : here().beats[want]}`
-      : `<b>${NAMES[want]}!</b> Stay like this`;
-  else $("goal").innerHTML = run.over === "won" ? "<b>You did it!</b>" : "<b>Out of hearts</b>";
+      ? t("Be a {age} to {do}", {
+          age: `<b>${t(NAMES[want])}</b>`,
+          do: s.boss ? t("hit the boss") : t(here().beats[want]),
+        })
+      : t("{age} Stay like this", { age: `<b>${t("{age}!", { age: t(NAMES[want]) })}</b>` });
+  else $("goal").innerHTML = `<b>${t(run.over === "won" ? "You did it!" : "Out of hearts")}</b>`;
   const then = more(level) && s ? run.course.stretches[run.next + 1] : undefined,
     last = !!s?.boss && run.hits === 1;
   visible("then", !!then && !last);
   if (then)
     $("then").replaceChildren(
-      "then",
+      t("then"),
       ...[then.want, then.or].flatMap((a) => {
         if (!a) return [];
         const img = new Image();
         img.src = ICONS[a];
-        img.alt = NAMES[a];
+        img.alt = t(NAMES[a]);
         return [img];
       }),
     );
-  const plain = run.course.stretches.filter((t) => !t.boss).length;
+  const plain = run.course.stretches.filter((q) => !q.boss).length;
   $("pips").replaceChildren(
     ...Array.from({ length: plain + run.course.hits }, (_, i) => {
       const p = document.createElement("i");
@@ -173,24 +177,24 @@ const hud = () => {
   $("hint").classList.toggle("low", !!more(level));
   visible("hint", !!hint());
 };
+/** What the first level says before each of its obstacles. */
+const FIRST = [
+  "Grab the BLUE ones. They move you FORWARD in time.",
+  "Too far now! ORANGE ones take you BACK.",
+  "Look at the arrow behind you: blue or orange?",
+  "You've got it. One more!",
+];
 const hint = () => {
   if (run.over) return "";
   const s = run.course.stretches[run.next],
     ready = s && ageOf(run.time) === s.want;
   if (level === 0 && ready && run.next < 2)
-    return run.next ? "CAVEMAN again. Smash through!" : "Right age! Now run into that lion.";
-  if (level === 0)
-    return (
-      [
-        "Grab the BLUE ones. They move you FORWARD in time.",
-        "Too far now! ORANGE ones take you BACK.",
-        "Look at the arrow behind you: blue or orange?",
-        "You've got it. One more!",
-      ][run.next] ?? ""
-    );
-  if (more(level)) return mode === "run" && run.next < 2 ? more(level).hint : "";
-  if (s?.boss) return run.hits === 3 && level === 2 ? "3 hits! It fears a new age each time." : "";
-  return level % 3 === 0 && run.next < 2 ? inPlace(levels[level].world).hint : "";
+    return t(run.next ? "CAVEMAN again. Smash through!" : "Right age! Now run into that lion.");
+  if (level === 0) return FIRST[run.next] ? t(FIRST[run.next]) : "";
+  if (more(level)) return mode === "run" && run.next < 2 ? t(more(level).hint) : "";
+  if (s?.boss) return run.hits === 3 && level === 2 ? t("3 hits! It fears a new age each time.") : "";
+  const tip = level % 3 === 0 && run.next < 2 ? inPlace(levels[level].world).hint : "";
+  return tip && t(tip);
 };
 
 /* ---------- from screen to screen ---------- */
@@ -210,10 +214,12 @@ const play = (i: number) => {
   store(save);
   start(course(i), i);
   snd.music(levels[i].world);
-  between.played("Level " + (i + 1), i);
-  $("readyT").textContent = "Level " + (i + 1);
-  $("readyP").textContent = more(i)?.name ?? (levels[i].boss ? levels[i].world + ": boss!" : levels[i].world);
-  $("readyH").textContent = more(i)?.hint ?? "";
+  const called = t("Level {n}", { n: i + 1 }),
+    place = t(levels[i].world);
+  between.played(called, i);
+  $("readyT").textContent = called;
+  $("readyP").textContent = more(i) ? t(more(i).name) : levels[i].boss ? t("{place}: boss!", { place }) : place;
+  $("readyH").textContent = more(i) ? t(more(i).hint) : "";
   show("ready");
   hud();
 };
@@ -228,11 +234,12 @@ const menu = () => {
   start(IDLE, level);
   run.time = parade = 0;
   snd.music(null);
-  $("playNext").textContent = "Play level " + (level + 1);
+  $("playNext").textContent = t("Play level {n}", { n: level + 1 });
   /* whoever had finished finds more */
   const fresh = level === OLD && !levels.some((_, i) => i >= OLD && save.done[i]);
   $("total").textContent =
-    `${fresh ? `${MORE.length} new levels are waiting!\n` : ""}${levels.reduce((n, _, i) => n + (save.done[i] ?? 0), 0)} of ${levels.length * 3} stars`;
+    (fresh ? `${t("{n} new levels are waiting!", { n: MORE.length })}\n` : "") +
+    t("{n} of {all} stars", { n: levels.reduce((n, _, i) => n + (save.done[i] ?? 0), 0), all: levels.length * 3 });
   show("menu");
 };
 const list = () => {
@@ -251,15 +258,15 @@ const list = () => {
       s.style.background = more(n * 3)
         ? `${across((w) => w.ground[0])} 0 100%/100% 37% no-repeat,${across((w) => w.sky[0])}`
         : `linear-gradient(${seen[0].sky[0]},${seen[0].sky[1]} 62%,${seen[0].ground[0]} 63%)`;
-      h.textContent = name;
+      h.textContent = t(name);
       row.append(
         ...[0, 1, 2].map((k) => {
           const i = n * 3 + k,
             b = document.createElement("button"),
-            t = document.createElement("small");
-          b.textContent = String(i + 1);
-          t.textContent = save.done[i] ? stars(save.done[i]) : levels[i].boss ? "boss" : "";
-          b.append(t);
+            under = document.createElement("small");
+          b.textContent = figures(i + 1);
+          under.textContent = save.done[i] ? stars(save.done[i]) : levels[i].boss ? t("boss") : "";
+          b.append(under);
           if (save.done[i]) b.className = "done";
           b.onclick = () => {
             snd.wake();
@@ -300,31 +307,27 @@ const card = (title: string, text: string, big: boolean, buttons: [string, () =>
   );
   show("end");
 };
+/** By the hearts that are left. */
+const ENDS = ["", "Phew!", "Well run!", "Perfect run!"];
 const finish = () => {
   if (ad)
-    return card("Don't trust that ad!", "Always forward? Straight into a wall. Be the right age instead.", false, [
-      ["Let me try", () => play(0)],
-    ]);
+    return card(
+      t("Don't trust that ad!"),
+      t("Always forward? Straight into a wall. Be the right age instead."),
+      false,
+      [[t("Let me try"), () => play(0)]],
+    );
   if (run.over === "lost")
-    return card("Lost in time", why, false, [
-      ["Try again", () => play(level)],
-      ["Menu", menu],
+    return card(t("Lost in time"), why, false, [
+      [t("Try again"), () => play(level)],
+      [t("Menu"), menu],
     ]);
   const last = level + 1 === levels.length;
-  card(
-    last
-      ? "You did it all!"
-      : run.course.hits
-        ? "Boss beaten!"
-        : ["", "Phew!", "Well run!", "Perfect run!"][run.hearts],
-    stars(run.hearts),
-    true,
-    [
-      last ? ["Menu", menu] : ["Next level", () => play(level + 1)],
-      ["Again", () => play(level)],
-      ...(last ? [] : [["Menu", menu] as [string, () => void]]),
-    ],
-  );
+  card(t(last ? "You did it all!" : run.course.hits ? "Boss beaten!" : ENDS[run.hearts]), stars(run.hearts), true, [
+    last ? [t("Menu"), menu] : [t("Next level"), () => play(level + 1)],
+    [t("Again"), () => play(level)],
+    ...(last ? [] : [[t("Menu"), menu] as [string, () => void]]),
+  ]);
 };
 
 /* ---------- what happens on the road ---------- */
@@ -341,23 +344,23 @@ const happened = (e: Event) => {
     world.sparkle(run, e.d > 0, 18);
   } else if (e.type === "heart") {
     snd.heart();
-    say("♥ +1", "#ff8fa0");
+    say(`♥ ${figures("+1")}`, "#ff8fa0");
   } else if (e.type === "hurt") {
     snd.ouch();
     world.hurt(run);
     flash("#ff2a3c");
-    say("Ouch!", "#ff8fa0");
-    why = `Watch out for the ${e.item.kind === "ball" ? "snowballs" : "falling rocks"}!`;
+    say(t("Ouch!"), "#ff8fa0");
+    why = t(e.item.kind === "ball" ? "Watch out for the snowballs!" : "Watch out for the falling rocks!");
   } else if (e.type === "age") {
     snd.evolve();
     world.evolve(run);
     flash("#fff");
-    say(NAMES[e.to] + "!", "#ffe57a", 700);
+    say(t("{age}!", { age: t(NAMES[e.to]) }), "#ffe57a", 700);
   } else if (e.type === "beat") {
     chosen = run.course.stretches[e.i].or ? (run.x < 0 ? -1 : 1) : 0;
     snd.smash();
     world.met(run, e.i, true, e.was);
-    say(WORDS[e.want], "#8dff8a", 1000);
+    say(t(WORDS[e.want]), "#8dff8a", 1000);
     slow = still ? 0 : 0.07;
   } else if (e.type === "fail") {
     missed = true;
@@ -370,12 +373,28 @@ const happened = (e: Event) => {
       [took, other] = chosen < 0 ? [fork?.want, fork?.or] : [fork?.or, fork?.want],
       quick = !!more(level) && !!fork && s.z - fork.z < 18,
       better = chosen && !s.or && took && other && Math.abs(other - e.want) < Math.abs(took - e.want);
-    why =
-      s.or && (e.was === s.want || e.was === s.or)
-        ? `You were a ${NAMES[e.was]}: the ${e.was === s.want ? "left" : "right"} side was yours.`
-        : `${e.was > e.want ? "Too far forward" : "Too far back"}: that needed a ${NAMES[e.want]}${s.or ? `, the other side a ${NAMES[e.want === s.want ? s.or : s.want]}` : ""}.${better ? ` The ${chosen < 0 ? "right" : "left"} side of the fork before was nearer to it.` : quick ? " It came at once: be close to it before." : ""}`;
+    const age = t(NAMES[e.want]),
+      far = e.was > e.want;
+    if (s.or && (e.was === s.want || e.was === s.or))
+      why = t(
+        e.was === s.want ? "You were a {age}: the left side was yours." : "You were a {age}: the right side was yours.",
+        { age: t(NAMES[e.was]) },
+      );
+    else {
+      why = s.or
+        ? t(
+            far
+              ? "Too far forward: that needed a {age}, the other side a {other}."
+              : "Too far back: that needed a {age}, the other side a {other}.",
+            { age, other: t(NAMES[e.want === s.want ? s.or : s.want]) },
+          )
+        : t(far ? "Too far forward: that needed a {age}." : "Too far back: that needed a {age}.", { age });
+      if (better)
+        why += ` ${t(chosen < 0 ? "The right side of the fork before was nearer to it." : "The left side of the fork before was nearer to it.")}`;
+      else if (quick) why += ` ${t("It came at once: be close to it before.")}`;
+    }
     chosen = s.or ? (run.x < 0 ? -1 : 1) : 0;
-    say(ad ? "FAIL!" : `Needed a ${NAMES[e.want]}!`, "#ff8fa0", 1300);
+    say(ad ? t("FAIL!") : t("Needed a {age}!", { age }), "#ff8fa0", 1300);
   } else {
     over = 0;
     if (e.type === "won" && !ad) {
@@ -512,8 +531,8 @@ document.addEventListener("visibilitychange", () => {
   finger = null;
   keys = 0;
   if (mode === "run" && !ad) {
-    $("readyT").textContent = "Welcome back";
-    $("readyP").textContent = "Level " + (level + 1);
+    $("readyT").textContent = t("Welcome back");
+    $("readyP").textContent = t("Level {n}", { n: level + 1 });
     show("ready");
   }
 });
@@ -554,6 +573,19 @@ Object.assign(window, {
     /** Lets the thinking player from the test steer. */ help: () => {
       robot = more(level) ? planner() : thinker();
       go();
+    },
+    /* for tools/spoken.mjs: what is said, without a road that has to be drawn for it */
+    happened,
+    get why() {
+      return why;
+    },
+    words: (dt: number) => {
+      if (mode === "run") hud();
+      else tick(dt);
+    },
+    end: (how: "won" | "lost") => {
+      run.over = how;
+      finish();
     },
     still: () => {
       robot = () => 0;

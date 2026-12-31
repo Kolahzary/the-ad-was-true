@@ -1415,6 +1415,138 @@ const GAMES = {
     });
     await see("the menu, the old levels done");
   },
+  "evolution-run": async (page, see) => {
+    /* nothing is drawn while the sentences go by */
+    await page.evaluate(() => (window.requestAnimationFrame = () => 1));
+    const tick = (secs) => page.evaluate((secs) => evo.words(secs), secs);
+    /* the panel grows with what stands in it, and must leave the road free */
+    const looks = async (step) => {
+      await tick(0.001);
+      await see(step);
+      const low = await page.evaluate(() => {
+        const e = document.querySelector("#hint"),
+          top = e.classList.contains("low") || e.hidden;
+        return document.querySelector(top ? "#panel" : "#hint").getBoundingClientRect().bottom;
+      });
+      if (low > innerHeight * 0.385) throw new Error(`${step}: the words at the top reach down to ${Math.round(low)}`);
+    };
+    const innerHeight = page.viewportSize().height;
+    await page.evaluate(() => evo.startAd());
+    await see("the ad");
+    for (const [happens, step] of [
+      [{ type: "age", to: 4 }, "a new age in the ad"],
+      [{ type: "fail", i: 0, want: 1, was: 5 }, "the ad fails"],
+    ]) {
+      await page.evaluate((e) => evo.happened(e), happens);
+      await see(step);
+    }
+    await page.evaluate(() => evo.end("lost"));
+    await see("after the ad");
+    await page.click("#cardB .go");
+    /* every level: before it begins, and at every obstacle with every age on both sides, before and after the last coin */
+    const levels = await page.evaluate(() => evo.levels.length);
+    for (let i = 0; i < levels; i++) {
+      await page.evaluate((i) => evo.play(i), i);
+      await looks(`level ${i + 1}, before it begins`);
+      /* each sentence once: found in the page, without a way back and forth for every try */
+      const tries = await page.evaluate(() => {
+        evo.still();
+        const seen = (window.seen ??= new Set()),
+          found = [];
+        window.stand = ([k, age, x, clear]) => {
+          const s = evo.run.course.stretches[k];
+          Object.assign(evo.run, { next: k, time: age * 3 - 2, x, item: clear ? s.items.length : 0 });
+          evo.words(0);
+          return ["goal", "then", "hint"].map((q) => document.getElementById(q).innerHTML).join();
+        };
+        evo.run.course.stretches.forEach((s, k) => {
+          for (let age = 1; age <= 5; age++)
+            for (const x of s.or ? [-1, 1] : [-1])
+              for (const clear of s.or ? [false, true] : [false]) {
+                const said = stand([k, age, x, clear]);
+                if (!seen.has(said)) found.push([k, age, x, clear]);
+                seen.add(said);
+              }
+        });
+        return found;
+      });
+      for (const at of tries) {
+        await page.evaluate((at) => stand(at), at);
+        await looks(`level ${i + 1}, obstacle, age, side, last coin gone: ${at}`);
+      }
+    }
+    /* what is called out, and what stands on the card after it */
+    const last = (e, i = 0) => page.evaluate(([e, i]) => (evo.play(i), evo.still(), evo.happened(e)), [e, i]);
+    for (let a = 1; a <= 5; a++) {
+      await last({ type: "age", to: a });
+      await see(`now age ${a}`);
+      await last({ type: "beat", i: 0, want: a, was: a });
+      await see(`age ${a} did it`);
+      for (const was of [1, 5]) {
+        await last({ type: "fail", i: 0, want: a, was });
+        await see(`age ${a} was needed, it was ${was}`);
+        await page.evaluate(() => evo.end("lost"));
+        await see(`lost: age ${a} was needed, it was ${was}`);
+      }
+    }
+    for (const kind of ["ball", "meteor"]) {
+      await last({ type: "hurt", item: { kind, z: 0, x: 0, d: 0, e: 0 } });
+      await see(`hit by a ${kind}`);
+      await page.evaluate(() => evo.end("lost"));
+      await see(`lost by a ${kind}`);
+    }
+    await last({ type: "heart", item: { kind: "heart", z: 0, x: 0, d: 0, e: 0 } });
+    await see("a heart");
+    /* the forks: either side was right, both wrong, the side before was better, or it came at once */
+    const forks = await page.evaluate(() => {
+      const found = {};
+      window.miss = ([k, was, x, before, want]) => {
+        /* what was chosen at the obstacle before this one counts, too */
+        evo.run.x = before;
+        if (k) evo.happened({ type: "beat", i: k - 1, want: 1, was: 1 });
+        evo.run.x = x;
+        evo.happened({ type: "fail", i: k, want, was });
+        return evo.why;
+      };
+      for (let i = 15; i < evo.levels.length; i++) {
+        evo.play(i);
+        evo.still();
+        evo.run.course.stretches.forEach((s, k) => {
+          for (let was = 1; was <= 5; was++)
+            for (const x of [-1, 1])
+              for (const before of [-1, 1]) {
+                const want = s.or && x > 0 ? s.or : s.want;
+                if (was === want) continue;
+                const at = [k, was, x, before, want],
+                  sentences = miss(at).split(". ").length;
+                found[[!!s.or, was === s.want, was === s.or, was > want, sentences, before]] ??= [i, at];
+              }
+        });
+      }
+      return Object.values(found);
+    });
+    for (const [i, at] of forks) {
+      await page.evaluate(([i, at]) => (evo.play(i), evo.still(), miss(at), evo.end("lost")), [i, at]);
+      await see(`level ${i + 1}, lost at obstacle, age, side, side before, age wanted: ${at}`);
+    }
+    for (const [i, hearts] of [
+      [0, 1],
+      [0, 2],
+      [0, 3],
+      [2, 2],
+      [levels - 1, 3],
+    ]) {
+      await page.evaluate(([i, hearts]) => (evo.play(i), (evo.run.hearts = hearts), evo.end("won")), [i, hearts]);
+      await see(`level ${i + 1}, won with ${hearts} hearts`);
+    }
+    await page.evaluate(() => {
+      evo.save.done = Object.fromEntries(evo.levels.slice(0, 15).map((_, i) => [i, 2]));
+      evo.menu();
+    });
+    await see("the menu, the old levels done");
+    await page.evaluate(() => evo.list());
+    await see("the list of levels");
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */
@@ -1488,9 +1620,10 @@ export const spoken = (games, at) => [
             await open(page, check, `${g}/index.html`);
             await see("the ad", "ad");
             await page.click("#skip");
-            await page.waitForSelector(".go:visible");
+            /* after the ad there is a card with a button, or the first level at once */
+            await page.waitForSelector(".go:visible, #ready:visible");
             await see("your turn", "your turn");
-            await page.click(".go:visible");
+            if (await page.locator(".go:visible").count()) await page.click(".go:visible");
             await page.waitForTimeout(300);
             await page.evaluate(() => document.getElementById("ok")?.click());
             await see("a level", "level");

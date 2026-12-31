@@ -8,5 +8,24 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "art.ts": [
+      "NAMES",
+      "SHOUT",
+      "WORDS",
+      "name",
+      "hint",
+      "beats"
+    ],
+    "more.ts": [
+      "CHAPTERS",
+      "name",
+      "hint"
+    ],
+    "main.ts": [
+      "FIRST",
+      "ENDS"
+    ]
   }
 }
