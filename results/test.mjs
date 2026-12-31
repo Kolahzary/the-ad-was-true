@@ -325,7 +325,7 @@ export const testWorker = async (check) => {
   {
     const w = await make({ levels });
     w.db.exec(
-      `INSERT INTO results VALUES ('old', ${now() - 900 * 86400}, 'pins', 'one', 'v1', 'begun', 0, 1, 'web', '2026-12-30', ''); INSERT INTO days VALUES ('2020-01-01', 1)`,
+      `INSERT INTO results VALUES ('old', ${now() - 900 * 86400}, 'pins', 'one', 'v1', 'begun', 0, 1, 'web', '2026-12-30', '', ''); INSERT INTO days VALUES ('2020-01-01', 1)`,
     );
     await w.ask({ do: "add", who, all: [one] });
     check(w.rows().length === 2 && w.rows("days").length === 1, "a day later there is", w.rows(), w.rows("days"));
