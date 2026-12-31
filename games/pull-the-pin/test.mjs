@@ -24,7 +24,7 @@ if (process.argv.length === 2) {
 }
 await build({
   stdin: {
-    contents: `export { moves, playOut as plain } from "../../vendor/actual-gameplay/sim/pinpull"; export { IceSim as PinSim, playIce as playOut } from "./src/ice"; export * from "./src/try"; export * from "./src/ways";`,
+    contents: `export { moves, playOut as plain } from "../../vendor/actual-gameplay/sim/pinpull"; export { HeapSim as PinSim, playHeap as playOut, TAKE } from "./src/heap"; export * from "./src/try"; export * from "./src/ways";`,
     resolveDir: ".",
   },
   nodePaths: ["node_modules"],
@@ -33,7 +33,7 @@ await build({
   platform: "node",
   outfile: `node_modules/.cache/sim-${process.pid}.mjs`,
 });
-const { PinSim, playOut, plain, moves, follow, linkOf, readTry, stepOf, wayFrom, waysOf } = await import(
+const { PinSim, TAKE, playOut, plain, moves, follow, linkOf, readTry, stepOf, wayFrom, waysOf } = await import(
   `./node_modules/.cache/sim-${process.pid}.mjs`
 );
 rmSync(`node_modules/.cache/sim-${process.pid}.mjs`);
@@ -86,11 +86,18 @@ const sameAgain = (id, pins) => {
   return stepOf(sim) === t.end && JSON.stringify(sim.outcome) === JSON.stringify(made.sim.outcome);
 };
 if (!name && !(only[0] > 0)) {
-  /* people have stars at the first 45 levels, and have sent tries at them: same levels, same order, same rules */
+  /* people have stars at the first 60 levels, and have sent tries at them: same levels, same order, same rules */
   const all = chapters.flatMap((c) => c.levels),
-    order = createHash("sha256").update(all.slice(0, 45).join()).digest("hex").slice(0, 12);
-  if (rules !== "87eff58" || order !== "2d7a4c35059b")
-    (bad++, console.log("BAD  the first 45 levels or the rules are not what they were:", rules, order));
+    short = (s) => createHash("sha256").update(s).digest("hex").slice(0, 12),
+    order = short(all.slice(0, 60).join()),
+    own = short(
+      all
+        .slice(0, 60)
+        .map((id) => marks[id] ?? "")
+        .join(),
+    );
+  if (rules !== "87eff58" || order !== "b736a8960031" || own !== "e16a88a92b2a")
+    (bad++, console.log("BAD  the first 60 levels or the rules are not what they were:", rules, order, own));
   if (new Set(all).size !== all.length || all.length !== Object.keys(levels).length || all.some((id) => !odds[id]))
     (bad++, console.log("BAD  a level is missing in a chapter, or there twice, or has no odds"));
   /* anybody can write a link: only a try that is possible is played */
@@ -182,6 +189,14 @@ for (const [id, level] of Object.entries(levels)) {
     n = 0;
   const all = moves(level),
     ended = new Set();
+  /** Whether somebody gets there who pulls these, waits, and takes the coins as soon as he may. */
+  const wins = (way) => {
+    const sim = new PinSim(level);
+    sim.modest = true;
+    sim.replay(way);
+    while (!sim.finished && sim.elapsed < 120) sim.frame();
+    return sim.outcome?.won;
+  };
   const end = (way, won) => {
     ended.add(way.join());
     n++;
@@ -193,6 +208,8 @@ for (const [id, level] of Object.entries(levels)) {
     if (done.length < all.length) return all.filter((m) => !done.includes(m)).forEach((m) => walk([...done, m]));
     const sim = new PinSim(level),
       at = [];
+    /* who guesses takes the coins as soon as he may */
+    sim.modest = true;
     sim.replay(done);
     while (!sim.finished && sim.elapsed < 120) {
       sim.frame();
@@ -200,8 +217,7 @@ for (const [id, level] of Object.entries(levels)) {
     }
     /* after 8 seconds the next pin goes even if things still move: without it, this beginning may win */
     for (let k = 1; k < at.length; k++)
-      if (at[k] - at[k - 1] > 7.9 && !over() && playOut(level, done.slice(0, k)).outcome?.won)
-        end(done.slice(0, k), true);
+      if (at[k] - at[k - 1] > 7.9 && !over() && wins(done.slice(0, k))) end(done.slice(0, k), true);
     if (!over()) end(done.slice(0, at.length), sim.outcome?.won);
   };
   if (name || all.length <= 4) walk([]);
@@ -213,13 +229,21 @@ for (const [id, level] of Object.entries(levels)) {
       Math.abs(ways.reduce((a, w) => a + chance(w), 0) - odds[id].win) < 1e-4 &&
       ways.every((w) => w.every((_, k) => wayFrom(level, w.slice(0, k + 1)))) &&
       ways.slice(1).every((w) => playOut(level, w).outcome?.won && playOut(level, w, 120, 1.5).outcome?.won);
+  /* coins lie still until somebody pulls */
+  const rest = new PinSim(level);
+  while (level.heaps && rest.elapsed < 12) rest.frame();
+  const still = !rest.finished && !rest.got && Object.values(rest.lost).every((n) => !n);
   /* the solution, then what is left, so that it always ends */
   const again = sameAgain(id, [...new Set([...level.solution, ...moves(level)])]);
-  /* without ice in it, a level is what it was before there was ice */
+  /* without ice and coins in it, a level is what it was before there was either */
   const { outcome, seconds } = playOut(level, level.solution),
-    asBefore = !!level.ice || JSON.stringify([outcome, seconds]) === JSON.stringify(Object.values(plainEnd(level)));
+    asBefore =
+      !!level.ice ||
+      !!level.heaps ||
+      JSON.stringify([outcome, seconds]) === JSON.stringify(Object.values(plainEnd(level)));
   const ok =
     asBefore &&
+    still &&
     again &&
     known &&
     o?.won &&
@@ -239,6 +263,7 @@ for (const [id, level] of Object.entries(levels)) {
     "| ways",
     known ? ways.length : "WRONG",
     ...(asBefore ? [] : ["| NOT AS WITHOUT ICE"]),
+    ...(still ? [] : ["| COINS MOVE BY THEMSELVES"]),
     "| odds",
     p === null ? "not recounted" : p.toFixed(4),
     "claimed",

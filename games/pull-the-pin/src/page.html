@@ -5,7 +5,7 @@
     <title>Pull the pin</title>
     <meta
       name="description"
-      content="Pull the pin is a physics puzzle that really plays like the fake mobile ads: pull golden pins in the right order so water puts out lava, boulders flatten goblins, and the little hero reaches the gem or his cat. It opens with a parody ad that pulls the wrong pin, then hands over 60 levels in twelve chapters, each showing the true share of random pull orders that win."
+      content="Pull the pin is a physics puzzle that really plays like the fake mobile ads: pull golden pins in the right order so water puts out lava, boulders flatten goblins, and the little hero reaches the gem or his cat. It opens with a parody ad that pulls the wrong pin, then hands over 75 levels in fifteen chapters, each showing the true share of random pull orders that win."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -99,6 +99,26 @@
         display: grid;
         place-items: center;
         flex: none;
+      }
+      .day .top div,
+      .day #tip {
+        color: #fff;
+        text-shadow:
+          0 0 5px #17365f,
+          0 1px 3px #17365f,
+          0 0 9px #17365f;
+      }
+      .day #odd {
+        color: #fff3c4;
+      }
+      .bar #take {
+        flex: 1;
+        width: auto;
+        padding: 0 10px;
+        font-weight: 800;
+        color: var(--ink);
+        background: var(--gold);
+        box-shadow: inset 0 -4px var(--goldd);
       }
       #again.now {
         background: var(--gold);
@@ -510,6 +530,7 @@
           <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v5h-5" /></svg>
         </button>
         <p id="tip" role="status"></p>
+        <button id="take" hidden></button>
         <button id="hint" aria-label="Show the next pull">
           <svg viewBox="0 0 24 24">
             <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3z" />

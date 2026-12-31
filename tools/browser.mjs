@@ -489,6 +489,75 @@ const wayOut = async (page, check, look) => {
   }
 };
 
+/** Pull the pin, the heaps of coins: whoever had finished it finds more, a finger pulls, the coins are counted, and he can go with fewer. */
+const heaps = (part) => async (page, check, look) => {
+  await byHand(page);
+  await page.goto(`${origin}${SITE}pull-the-pin/index.html`);
+  await page.waitForFunction(() => window.pin?.sim);
+  /* finished before there were coins */
+  await page.evaluate(() => {
+    const done = Object.fromEntries(pin.ORDER.slice(0, 60).map((id) => [id, 2]));
+    localStorage.pullpin = JSON.stringify({ done, last: pin.ORDER[59], seen: true });
+  });
+  await page.reload();
+  await page.waitForSelector("#menu:visible");
+  const total = await page.locator("#total").textContent();
+  check(/^15 new levels are waiting, full of gold!.*120 of 225/.test(total), "the list says", total);
+  const open = (id) => page.evaluate((id) => pin.go(id), id),
+    /* only the last moment of it is drawn */
+    wait = (s) =>
+      page.evaluate((s) => {
+        for (let i = 0; i < (s - 0.2) * 60 && !pin.sim.finished; i++) pin.sim.frame();
+        for (let i = 0; i < (pin.sim.finished ? 30 : 2) && pin.mode === "play"; i++) pin.tick(0.1);
+      }, s),
+    /* a real tap on the ring of a pin */
+    tap = async (id) => {
+      const [x, y] = await page.evaluate((id) => {
+        const { OX, OY, S, roof } = pin.view(),
+          { x, y } = pin.sim.pins.find((p) => p.id === id).knob;
+        return [OX + Math.min(390, Math.max(12, x)) * S, OY + (roof + 21 - y) * S];
+      }, id);
+      await page.mouse.click(x, y);
+      check(await page.evaluate((id) => pin.sim.pulled.includes(id), id), "a tap does not pull", id);
+    },
+    card = () => page.locator("#card").textContent(),
+    stars = (id) => page.evaluate((id) => JSON.parse(localStorage.pullpin).done[id], id);
+  for (const id of await page.evaluate(() => pin.ORDER.slice(60)).then((ids) => ids.filter((_, i) => i % 3 === part))) {
+    await open(id);
+    await wait(0.5);
+    if (["above", "price", "spark", "on-ice", "weight", "tower"].includes(id)) await look(id);
+    for (const p of await page.evaluate(() => pin.sim.level.solution)) {
+      await wait(1);
+      await tap(p);
+      await wait(6);
+    }
+    await wait(25);
+    check((await stars(id)) === 3, id, "has", await stars(id), "stars:", await card());
+    if (id === "above") await look("won");
+    check(/\d+ of \d+ coins\./.test(await card()), id, "does not say how many coins:", await card());
+  }
+  if (part) return;
+  /* the wrong one first: what melted them */
+  await open("price");
+  await tap("p3");
+  await wait(20);
+  check(/cooked|melted too many coins/.test(await card()), "after a wrong pull:", await card());
+  await look("lost");
+  /* too quick: a part of it goes down the drain, and he may go with the rest */
+  await open("cork");
+  await wait(0.8);
+  await tap("p2");
+  await wait(0.3);
+  await tap("p1");
+  await wait(20);
+  check(await page.locator("#take").isVisible(), "he can't go with fewer coins");
+  await look("take");
+  await page.click("#take");
+  await wait(5);
+  check((await page.evaluate(() => pin.sim.outcome?.stars)) < 3, "with fewer coins it is still three stars");
+  check(/Got there|Nicely done/.test(await card()), "with fewer coins the card says", await card());
+};
+
 /** Three tools: the card of a lost house waits a moment. Whoever goes back or skips the ad by then must not see it any more. */
 const oldCard = async (page, check) => {
   await page.goto(`${origin}${SITE}three-tools/index.html`);
@@ -2728,7 +2797,17 @@ const badges = (game) => async (page, check, look) => {
     await page.click("#letters button");
   }
   check((await page.locator(".updated-key").count()) === 1, "says more than once what the badge means");
-  /* a folded chapter says it on its title */
+  /* a folded chapter says it on its title, and unfolded one sees the level */
+  for (const chapter of await page
+    .locator("details:not([open])")
+    .filter({ has: page.locator("button > .updated") })
+    .all()) {
+    const title = chapter.locator("summary");
+    check(await title.locator(".updated").isVisible(), "a folded chapter doesn't say that something changed");
+    await chapter.evaluate((e) => (e.dataset.unfold = "yes"));
+  }
+  while (await page.locator("details[data-unfold]:not([open])").count())
+    await page.locator("details[data-unfold]:not([open]) summary").first().click();
   const seen = await page.evaluate(() =>
     [...document.querySelectorAll("button > .updated")]
       .filter((e) => e.offsetParent)
@@ -4285,6 +4364,8 @@ for (const size of SIZES) {
       jobs.push({ few, run: (b) => visit(b, `${g} told`, size, few, told(g), toResults) });
   }
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "send a try", size, false, sendTry, toWorker) });
+  if (games.includes("pull-the-pin"))
+    for (const k of [0, 1, 2]) jobs.push({ run: (b) => visit(b, `coins ${k + 1}`, size, false, heaps(k)) });
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
   if (games.includes("pull-the-pin")) {
     jobs.push({ run: (b) => visit(b, "news switch", size, false, newsSwitch, (r) => r.url() === NEWS) });

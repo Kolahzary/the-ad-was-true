@@ -41,13 +41,15 @@ import {
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { follow, packed, readTry, stepOf, wordsOf, type Try } from "./try";
 import { wayFrom } from "./ways";
-import { IceSim, MELT, type Ice, type IceLevel } from "./ice";
+import { MELT, type Ice } from "./ice";
+import { HeapSim, POOR, TAKE, type HeapLevel } from "./heap";
+import * as gold from "./gold";
 import { sendCard } from "../../../shared/send";
 import data from "./levels.gen.json";
 
 const { chapters, levels, odds, rules, marks, sendTo, sends } = data as unknown as {
   chapters: Chapter[];
-  levels: Record<string, IceLevel>;
+  levels: Record<string, HeapLevel>;
   odds: Record<string, { win: number; detail: string }>;
   /** The mark for the rules a try is made with, see build.mjs: of the first six chapters, and of each later level. */
   rules: string;
@@ -58,8 +60,11 @@ const { chapters, levels, odds, rules, marks, sendTo, sends } = data as unknown 
 };
 const rulesOf = (id: string) => marks[id] ?? rules;
 const ORDER = chapters.flatMap((c) => c.levels),
-  /** So many chapters there were before the ice. */
-  OLD = 9;
+  /** So many chapters there were before the ice, and before the heaps of coins. */
+  NEWS = [
+    { old: 12, say: "{n} new levels are waiting, full of gold!" },
+    { old: 9, say: "{n} new levels are waiting, and it is cold in there!" },
+  ];
 const C = {
   night: "#141a3c",
   room: "#432a63",
@@ -86,8 +91,8 @@ interface Save {
   seen: boolean;
 }
 let save: Save = { done: {}, last: ORDER[0], seen: false };
-let sim: IceSim,
-  level: IceLevel,
+let sim: HeapSim,
+  level: HeapLevel,
   mode: "menu" | "play" | "ad" | "show" | "over" = "menu";
 let time = 0,
   hinted = 0,
@@ -170,6 +175,12 @@ const SOUND: Record<string, () => void> = {
   door: () => hiss(0.25, 0.25, 300, 1.5, 500),
   plate: () => tone(260, 0.08, "square", 0.08, 180),
   gemLand: () => [84, 91].forEach((n, i) => tone(midi(n), 0.2, "sine", 0.2, midi(n), i * 0.06)),
+  clink: () => {
+    const n = 88 + Math.floor(Math.random() * 9);
+    tone(midi(n), 0.09, "triangle", 0.09, midi(n));
+    tone(midi(n + 7), 0.06, "sine", 0.05, midi(n + 7), 0.02);
+  },
+  grab: () => tone(330, 0.07, "square", 0.08, 220),
   gateGood: () => [76, 83, 88].forEach((n, i) => tone(midi(n), 0.2, "triangle", 0.2, midi(n), i * 0.06)),
   pop: () => tone(500, 0.07, "sine", 0.2, 900),
   melt: () => tone(500, 0.5, "triangle", 0.2, 110),
@@ -199,7 +210,8 @@ const size = () => {
   dpr = Math.min(between.dots(), 2.5);
   cv.width = innerWidth * dpr;
   cv.height = innerHeight * dpr;
-  VH = roof + 21 - 40;
+  VH = roof + 21 - 40 + (level?.heaps ? gold.BAR : 0);
+  gold.melt();
   const sat = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sat")) || 0,
     H = innerHeight - sat;
   S = Math.min(innerWidth / 402, (H - 66 - 78) / VH, 1.7);
@@ -274,23 +286,26 @@ const paintBack = () => {
   back.width = cv.width;
   back.height = cv.height;
   const c = back.getContext("2d")!;
-  const sky = c.createLinearGradient(0, 0, 0, back.height);
-  sky.addColorStop(0, "#141a3c");
-  sky.addColorStop(1, "#33306e");
-  c.fillStyle = sky;
-  c.fillRect(0, 0, back.width, back.height);
-  for (let i = 0; i < 70; i++) {
-    c.fillStyle = `rgba(255,255,255,${0.15 + spot(i, 3) * 0.5})`;
-    c.beginPath();
-    c.arc(spot(i, 1) * back.width, spot(i, 2) * back.height, (0.6 + spot(i, 4) * 1.2) * dpr, 0, TAU);
-    c.fill();
+  if (level.heaps) gold.sky(c, back.width, back.height, spot);
+  else {
+    const sky = c.createLinearGradient(0, 0, 0, back.height);
+    sky.addColorStop(0, "#141a3c");
+    sky.addColorStop(1, "#33306e");
+    c.fillStyle = sky;
+    c.fillRect(0, 0, back.width, back.height);
+    for (let i = 0; i < 70; i++) {
+      c.fillStyle = `rgba(255,255,255,${0.15 + spot(i, 3) * 0.5})`;
+      c.beginPath();
+      c.arc(spot(i, 1) * back.width, spot(i, 2) * back.height, (0.6 + spot(i, 4) * 1.2) * dpr, 0, TAU);
+      c.fill();
+    }
   }
   c.setTransform(S * dpr, 0, 0, S * dpr, OX * dpr, OY * dpr);
   const top = Y(roof),
     bottom = Y(68);
   const room = c.createLinearGradient(0, top, 0, bottom);
-  room.addColorStop(0, C.room);
-  room.addColorStop(1, C.roomLow);
+  room.addColorStop(0, level.heaps ? "#3d4a78" : C.room);
+  room.addColorStop(1, level.heaps ? "#20284c" : C.roomLow);
   c.fillStyle = room;
   c.fillRect(30, top, 342, bottom - top);
   c.save();
@@ -803,10 +818,11 @@ const pinDraw = (p: Pin, rope: string | null, hot: boolean) => {
     g.fill();
     g.stroke();
   }
-  const kr = hot ? 13.5 + Math.sin(time * 7) * 1.6 : 13;
+  const big = level.heaps ? 2.5 : 0,
+    kr = (hot ? 13.5 + Math.sin(time * 7) * 1.6 : 13) + big;
   g.beginPath();
   g.arc(kx, 0, kr, 0, TAU);
-  g.arc(kx, 0, 5.5, 0, TAU, true);
+  g.arc(kx, 0, 5.5 + big / 2, 0, TAU, true);
   g.fillStyle = rope ?? C.gold;
   g.fill("evenodd");
   g.stroke();
@@ -882,6 +898,8 @@ const FX: Record<string, (x: number, y: number, n?: number) => void> = {
     for (let i = 0; i < 4; i++) burst(x, y + 30, 22, [C.gold, C.gem, "#36d6c3", "#fff", C.red], 330, 420, 4, 1.3, 2);
   },
   thaw: (x, y) => burst(x, y, 14, ["#fff", "#cdf3ff", "#8fdcff"], 150, 420, 3.4, 0.6),
+  gone: (x, y) => burst(x, y, 2, ["#fff3ae", "#8d8794"], 60, -90, 3, 0.45),
+  grab: (x, y) => burst(x, y, 2, [C.goldL, C.gold], 70, 60, 2.4, 0.35, 1),
   walk: (x, y) => burst(x, y, 4, ["#c9b7e6"], 40, -30, 2.5, 0.3),
   thud: (x, y) => {
     burst(x, y, 8, ["#e9dcf5", C.stone], 90, 60, 3.5, 0.4);
@@ -930,7 +948,7 @@ const draw = (dt: number) => {
   g.lineCap = "round";
   const top = Y(roof);
   /* torches */
-  for (const x of [66, 336]) {
+  for (const x of level.heaps ? [] : [66, 336]) {
     const y = top + 44,
       f = Math.sin(time * 11 + x) * 2;
     const gl = g.createRadialGradient(x, y, 2, x, y, 58);
@@ -1028,6 +1046,7 @@ const draw = (dt: number) => {
     showHint = hintAge > 0;
   for (const p of sim.pins)
     if (!p.gone) pinDraw(p, p.group ? ROPE[groups.indexOf(p.group) % 4] : null, !p.pulled && mode === "play");
+  gold.carpet(g, sim, Y, time);
   liquid("water");
   liquid("lava");
   for (const b of sim.bombs) {
@@ -1118,6 +1137,7 @@ const draw = (dt: number) => {
   }
   if (sim.hero) {
     const q = position(sim.hero),
+      feet = q.y - HERO_RADIUS + gold.climb(sim, q.x, dt),
       ko = sim.heroState === "ko",
       t = ko ? clamp((sim.elapsed - sim.heroStateSince - 0.6) / 0.5, 0, 1) : 0,
       held = sim.heroMind.held,
@@ -1125,7 +1145,7 @@ const draw = (dt: number) => {
     if (t < 1)
       hero(
         q.x,
-        Y(q.y - HERO_RADIUS),
+        Y(feet),
         sim.heroFacing || 1,
         sim.heroWalking,
         ko ? "ko" : sim.heroState === "excited" ? "happy" : "",
@@ -1134,8 +1154,10 @@ const draw = (dt: number) => {
         1 - t,
       );
     if (live && held !== "no" && sim.heroMind.wants && (held !== "noWay" || sim.pulled.length))
-      thought(q.x, Y(q.y - HERO_RADIUS), held);
+      thought(q.x, Y(feet), held);
   }
+  gold.coins(g, sim, Y, S * dpr);
+  gold.bar(g, sim, Y(54) + 7, dt, figures);
   liquid("gas");
   for (const r of rings) {
     r.t += dt * 2.6;
@@ -1205,7 +1227,8 @@ const load = (id: string) => {
   noWay = false;
   $("again").classList.remove("now");
   shake = 0;
-  sim = new IceSim(level, cue);
+  sim = new HeapSim(level, cue);
+  gold.empty();
   const high = [
     ...(level.walls ?? []),
     ...(level.cracked ?? []),
@@ -1213,11 +1236,14 @@ const load = (id: string) => {
     ...(level.pools ?? []),
     ...(level.vents ?? []),
     ...(level.ice ?? []),
+    ...(level.heaps ?? []),
   ].map((q) => q.y + q.h);
   for (const p of sim.pins) high.push(p.knob.y + 16);
   for (const b of sim.boulders) high.push(position(b.body).y + b.radius);
   for (const f of level.actors.foes ?? []) high.push(f.y + 40);
-  roof = clamp(Math.max(...high) + 74, 400, 714);
+  /* a tower full of gold needs no room for torches: it is as big as the screen */
+  roof = clamp(Math.max(...high) + (level.heaps ? 30 : 74), 400, 714);
+  document.body.classList.toggle("day", !!level.heaps);
   size();
 };
 const pull = (id: string) => {
@@ -1245,6 +1271,10 @@ const go = (id: string) => {
 };
 const cat4 = (t: string) => t.replace("friend", "cat");
 const WHY: Record<string, { lost: string }> = {
+  [POOR.lava]: { lost: "The lava melted too many coins" },
+  [POOR.goblin]: { lost: "The goblin kept too many coins" },
+  [POOR.drain]: { lost: "Too many coins went down the drain" },
+  [POOR.short]: { lost: "Too few coins reached him" },
   "Nothing left to pull.": { lost: "He cannot get there now" },
   "Settled short of the goal.": { lost: "He cannot get there now" },
   "The hero got cooked.": { lost: "He got cooked" },
@@ -1276,16 +1306,15 @@ const menu = () => {
   show("menu", true);
   list.paint();
   /* whoever had finished the game sees that there is more */
-  const fresh = chapters.slice(OLD).flatMap((c) => c.levels);
-  if (chapters.slice(0, OLD).every((c) => c.levels.every((id) => save.done[id])) && !fresh.some((id) => save.done[id]))
-    $("total").insertAdjacentHTML(
-      "afterbegin",
-      `${t("{n} new levels are waiting, and it is cold in there!", { n: fresh.length })}<br>`,
-    );
+  const after = (old: number) => chapters.slice(old).flatMap((c) => c.levels),
+    done = (id: string) => save.done[id],
+    news = NEWS.find((q) => ORDER.slice(0, -after(q.old).length).every(done) && !after(q.old).some(done));
+  if (news) $("total").insertAdjacentHTML("afterbegin", `${t(news.say, { n: after(news.old).length })}<br>`);
   tellUpdated(save, $("chapters"));
 };
 const list = levelList(chapters, levels, () => save.done, pct, go),
   { label } = list;
+const heapOf = (l: HeapLevel) => (l.heaps ?? []).reduce((n, h) => n + h.count, 0);
 const over = () => {
   const o = sim.outcome!,
     id = level.id,
@@ -1300,7 +1329,7 @@ const over = () => {
     markWon(save, id);
     store();
     const all = ORDER.every((q) => save.done[q]);
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(all && !next ? "You finished the ad" : n < 2 ? "Got there" : n < 3 ? "Nicely done" : "Perfect")}</h2><p>${hinted ? `${t("The hint cost you one star.")} ` : ""}${t("Pulling pins at random wins this level {odds} of the time.", { odds: pct(id) })}</p>${next ? `<button class="go" id="nx">${t("Next level")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Levels")}</button></div>${sendable()}`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(all && !next ? "You finished the ad" : n < 2 ? "Got there" : n < 3 ? "Nicely done" : "Perfect")}</h2><p>${level.heaps ? `${t("{n} of {all} coins.", { n: sim.got, all: heapOf(level) })} ` : ""}${hinted ? `${t("The hint cost you one star.")} ` : ""}${t("Pulling pins at random wins this level {odds} of the time.", { odds: pct(id) })}</p>${next ? `<button class="go" id="nx">${t("Next level")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Levels")}</button></div>${sendable()}`;
     if (next) $("nx").onclick = () => go(next);
   } else {
     between.lost();
@@ -1405,7 +1434,7 @@ const stuckWords = () =>
     ),
   /** Nothing moves any more, and no order that begins with these pulls gets him there. */
   stuck = () => {
-    if (!pulls.length || sim.finished || sim.dying || sim.winLatchedAt !== null) return false;
+    if (!pulls.length || sim.finished || sim.dying || sim.winLatchedAt !== null || sim.enough) return false;
     const way = wayFrom(level, sim.pulled),
       since = (stepOf(sim) - pulls[pulls.length - 1].at) * STEP;
     if ((way && sim.pulled.length < way.length) || since < 2) return false;
@@ -1497,6 +1526,7 @@ addEventListener("keydown", (e) => {
 $("home").onclick = menu;
 $("again").onclick = () => (mode === "show" ? watch(shown!) : go(level.id));
 $("hint").onclick = hint;
+$("take").onclick = () => mode === "play" && pull(TAKE);
 $("skip").onclick = () => {
   wake();
   yourTurn();
@@ -1533,6 +1563,10 @@ const tick = (dt: number) => {
     $("tip").textContent = stuckWords();
     $("again").classList.add("now");
   }
+  const may = mode === "play" && sim.enough;
+  if (may) $("take").textContent = t("Take {n} coins and go", { n: sim.got });
+  show("take", may);
+  show("tip", !may);
   if (mode === "play" && sim.outcome) {
     overAt += dt;
     if (overAt > (sim.outcome.won ? 1.5 : 0.7)) {

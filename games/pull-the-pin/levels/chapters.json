@@ -34,5 +34,23 @@
     "title": "The cold machines",
     "blurb": "All of it together, and ice in between.",
     "levels": ["wet", "plate-stays", "not-there", "wall", "bridge"]
+  },
+  {
+    "id": "13",
+    "title": "A real heap",
+    "blurb": "Not one gem but a hundred coins. Bring him as many as you can.",
+    "levels": ["above", "put-out", "which-way", "keeper", "price"]
+  },
+  {
+    "id": "14",
+    "title": "Everything wants some",
+    "blurb": "Powder, bars, goblins and ice, and gold in the middle of it.",
+    "levels": ["spark", "small-or-big", "burn-out", "two-jobs", "on-ice"]
+  },
+  {
+    "id": "15",
+    "title": "The treasury",
+    "blurb": "Corks, ropes and trapdoors. Look twice, then pull once.",
+    "levels": ["cork", "weight", "rope", "trap", "tower"]
   }
 ]

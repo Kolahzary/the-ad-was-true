@@ -14,7 +14,8 @@
   },
   "texts": {
     "main.ts": [
-      "lost"
+      "lost",
+      "say"
     ],
     "../../vendor/actual-gameplay/levels/*.json": [
       "name",

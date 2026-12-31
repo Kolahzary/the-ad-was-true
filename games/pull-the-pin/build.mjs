@@ -32,7 +32,10 @@ write(
     /* one mark for all the levels that are not ours, and one for each of ours: a new level leaves the others as they are */
     rules: mark(theirs),
     marks: Object.fromEntries(
-      Object.entries(ours).map(([id, level]) => [id, mark(level, level.ice ? ["src/ice.ts"] : [])]),
+      Object.entries(ours).map(([id, level]) => [
+        id,
+        mark(level, level.heaps ? ["src/ice.ts", "src/heap.ts"] : level.ice ? ["src/ice.ts"] : []),
+      ]),
     ),
     sendTo,
     sends: sends("pull-the-pin"),

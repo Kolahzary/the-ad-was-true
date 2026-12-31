@@ -21,6 +21,22 @@ const MORE: Record<string, string[][]> = {
     ["p1", "p4", "p2"],
   ],
   "plate-stays": [["p4", "p1"]],
+  "put-out": [["p2", "p3", "p1"]],
+  "which-way": [["p1", "p3"]],
+  price: [["p2", "p1", "p3"]],
+  "burn-out": [["p2", "p3", "p1"]],
+  "two-jobs": [["p2", "p3", "p1"]],
+  weight: [
+    ["p1", "p2", "p3", "p4"],
+    ["p1", "p3", "p2", "p4"],
+  ],
+  rope: [["w", "c", "a"]],
+  tower: [
+    ["p2", "p3", "p1", "p4"],
+    ["p3", "p2", "p1", "p4"],
+    ["p3", "p2", "p4", "p1"],
+    ["p3", "p4", "p2", "p1"],
+  ],
 };
 export const waysOf = (level: PinLevel): string[][] => [level.solution ?? [], ...(MORE[level.id] ?? [])];
 

@@ -15,6 +15,8 @@ export interface Try {
   /** Made with these rules and levels, see build.mjs. With others it may end differently. */
   rules: string;
 }
+/** Not a pin: with a heap of coins he can take what is there and go. */
+export const TAKE = "take";
 const PAGE = "https://kolahzary.github.io/the-ad-was-true/pull-the-pin/";
 
 /** How many steps the physics has done. */
@@ -48,7 +50,12 @@ export const readTry = (hash: string, levels: Record<string, PinLevel>): Try | n
     rules: q.get("rules") ?? "",
   };
   const ok =
-    pulls.every((p, i) => levels[level].pins.some((q) => q.id === p.id) && p.at >= (pulls[i - 1]?.at ?? 0)) &&
+    pulls.every(
+      (p, i) =>
+        (levels[level].pins.some((q) => q.id === p.id) ||
+          (p.id === TAKE && "heaps" in levels[level] && i === pulls.length - 1)) &&
+        p.at >= (pulls[i - 1]?.at ?? 0),
+    ) &&
     new Set(pulls.map((p) => p.id)).size === pulls.length &&
     t.end >= pulls[pulls.length - 1].at &&
     [t.stars, t.tries, t.hints].every((n) => n >= 0) &&
@@ -64,7 +71,12 @@ export const follow = (sim: PinSim, t: Try) => {
 /** Whether the pins came out in the order of the stored solution. Pins on one rope count as the same one. */
 export const sameWay = (t: Try, level: PinLevel) => {
   const rope = (id: string) => level.pins.find((p) => p.id === id)?.group ?? id;
-  return t.pulls.map((p) => rope(p.id)).join() === (level.solution ?? []).map(rope).join();
+  return (
+    t.pulls
+      .filter((p) => p.id !== TAKE)
+      .map((p) => rope(p.id))
+      .join() === (level.solution ?? []).map(rope).join()
+  );
 };
 
 /** The same for people: a title and a text. name: as the game shows it. why: how it was lost. */

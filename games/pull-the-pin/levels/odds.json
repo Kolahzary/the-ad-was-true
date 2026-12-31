@@ -118,5 +118,65 @@
   "bridge": {
     "win": 0.083333,
     "detail": "1 of 8 pull orders win"
+  },
+  "above": {
+    "win": 0.5,
+    "detail": "1 of 2 pull orders win"
+  },
+  "put-out": {
+    "win": 0.333333,
+    "detail": "2 of 6 pull orders win"
+  },
+  "which-way": {
+    "win": 0.333333,
+    "detail": "2 of 6 pull orders win"
+  },
+  "keeper": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "price": {
+    "win": 0.333333,
+    "detail": "2 of 6 pull orders win"
+  },
+  "spark": {
+    "win": 0.333333,
+    "detail": "2 of 6 pull orders win"
+  },
+  "small-or-big": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "burn-out": {
+    "win": 0.333333,
+    "detail": "2 of 6 pull orders win"
+  },
+  "two-jobs": {
+    "win": 0.333333,
+    "detail": "2 of 6 pull orders win"
+  },
+  "on-ice": {
+    "win": 0.5,
+    "detail": "1 of 2 pull orders win"
+  },
+  "cork": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "weight": {
+    "win": 0.125,
+    "detail": "3 of 24 pull orders win"
+  },
+  "rope": {
+    "win": 0.083333,
+    "detail": "2 of 24 pull orders win"
+  },
+  "trap": {
+    "win": 0.166667,
+    "detail": "1 of 6 pull orders win"
+  },
+  "tower": {
+    "win": 0.041667,
+    "detail": "5 of 120 pull orders win"
   }
 }

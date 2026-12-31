@@ -565,7 +565,7 @@ const start = (stored) => {
   is(on("a-game-from-later", "1-1"), null);
   is(
     on("pull-the-pin", "1-3 Tea time"),
-    "pull-the-pin/index.html | pictures/pull-the-pin.jpg | Pull the pin | 1-3 Tea time, 5 of 180 stars",
+    "pull-the-pin/index.html | pictures/pull-the-pin.jpg | Pull the pin | 1-3 Tea time, 5 of 225 stars",
   );
   is(
     on("pull-the-pin", "1-1 First", {}),
