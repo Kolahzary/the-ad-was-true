@@ -426,8 +426,12 @@ const sendTry = async (page, check, look) => {
   await look("send-stuck");
 };
 
+/** The page draws nothing and lets no time pass by itself, only tick() does. Otherwise a slow computer lets more of it pass between two taps. */
+const byHand = (page) => page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+
 /** Pull the pin: the light bulb goes along with another order that wins too, and restart blinks once nothing can get him there. */
 const wayOut = async (page, check, look) => {
+  await byHand(page);
   await page.goto(`${origin}${SITE}pull-the-pin/index.html`);
   await page.click("#skip");
   await page.click("#st");
@@ -2054,6 +2058,7 @@ const postOnTheWay = async (page, check, look) => {
 };
 /** Bucket brigade: a finger that slides to the barrel and stays there loses, and the card says why. */
 const tooLong = async (page, check, look) => {
+  await byHand(page);
   await page.goto(`${origin}${SITE}bucket-brigade/index.html`);
   await page.click("#skip");
   await page.evaluate(() => brigade.start("greedy"));
@@ -2074,6 +2079,8 @@ const tooLong = async (page, check, look) => {
   await look("at the barrel");
   await page.evaluate(() => {
     for (let i = 0; i < 900 && brigade.mode === "run"; i++) brigade.tick(0.1);
+    /* until the card is there */
+    for (let i = 0; i < 50; i++) brigade.tick(0.1);
   });
   await page.mouse.up();
   await page.waitForSelector("#ag:visible");
@@ -2083,6 +2090,7 @@ const tooLong = async (page, check, look) => {
 };
 /** Bucket brigade: a finger that goes to the pump at once. Nobody gets on with too few, and too early is said after the loss. */
 const tooEarly = async (page, check, look) => {
+  await byHand(page);
   /* somebody who had finished the first fifteen */
   await page.addInitScript(() => {
     const ids =
@@ -2120,6 +2128,10 @@ const tooEarly = async (page, check, look) => {
   await look("at the pump");
   await page.mouse.move(...(await to(5)), { steps: 4 });
   await run(200);
+  /* until the card is there */
+  await page.evaluate(() => {
+    for (let i = 0; i < 50; i++) brigade.tick(0.1);
+  });
   await page.mouse.up();
   await page.waitForSelector("#ag:visible");
   const says = await page.locator("#card").textContent();
