@@ -293,6 +293,23 @@ export const flows = {
     t.check((await stars(s)).includes("the-door"), "stopping took the stars");
     await site.goto(`${SITE}settings.html`);
     await until(t, "the website doesn't hear that it is over", () => site.evaluate(() => !localStorage["in-step"]));
+    await s.close();
+    /* linked once more, and what the account said when Settings opened comes only now: it is too old to count */
+    await site.reload();
+    await site.click("#begin");
+    await until(t, "no second link code", async () => (await site.inputValue("#link")).startsWith("ADLINK"));
+    const asked = Promise.withResolvers();
+    ann.before = async (method, { key, keys }) => {
+      if (method === "getStorageValues" && keys.includes("_link")) await asked.promise;
+      if (method === "saveStorageValue" && key === "_link") {
+        asked.resolve();
+        await site.waitForTimeout(500);
+      }
+    };
+    s = await join(await site.inputValue("#link"));
+    t.check(await s.page.isVisible("#linked"), "a late answer from the account takes the new link away");
+    ann.before = null;
+    await s.close();
     await web.close();
   },
   /** 7. Wishes in the chat: a picture, more levels, and the way there from the start page. */

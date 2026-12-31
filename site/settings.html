@@ -813,15 +813,18 @@
         opened();
         addEventListener("hashchange", opened);
         if (between.telegram) {
-          const known = () =>
+          const known = () => {
+            const before = sync.linked()?.code;
             between.account
               .link()
-              .then((code) => sync.follow(code))
+              /* linked or stopped here since it was asked: then the answer is too old */
+              .then((code) => !linking && sync.linked()?.code === before && sync.follow(code))
               .catch(() => {})
               .then(() => {
                 drawLink();
                 keepUp();
               });
+          };
           if (between.account) known();
           else addEventListener("account", known, { once: true });
         } else keepUp();
