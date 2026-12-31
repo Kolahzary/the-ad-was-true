@@ -1022,6 +1022,25 @@ const GAMES = {
       await card({ won: false, reason }, "both-feet", reason);
     await page.click("#hn");
     await see("a hint");
+    /* two lines at once, and one that has to wait for ink or for the fan */
+    await page.evaluate(() => (dogs.go("two-homes"), dogs.hint()));
+    await see("a hint with two lines");
+    for (const id of ["second-door", "between-gusts"]) {
+      await page.evaluate((id) => {
+        dogs.go(id);
+        dogs.hint();
+        const [first, ...rest] = dogs.green()[0];
+        dogs.sim.begin(first);
+        for (const p of rest) dogs.sim.extend(p);
+        dogs.sim.end();
+        dogs.tick(0.05);
+      }, id);
+      await see(`${id}, the bulb waits`);
+      await page.evaluate(() => {
+        for (let i = 0; i < 200 && !dogs.green().length; i++) dogs.tick(0.05);
+      });
+      await see(`${id}, now`);
+    }
     /* now there are stars to get, and a day in a row */
     await page.evaluate(() => {
       dogs.save.done["first-shield"] = 1;

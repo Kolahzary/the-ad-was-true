@@ -81,7 +81,7 @@ if (!share && (!what || what === "count" || what === "days")) {
 const tmp = `node_modules/.cache/dog-${process.pid}.mjs`;
 await build({
   stdin: {
-    contents: `export { Sim, playOut } from "./src/rules"; export { follower, linkOf, readTry } from "./src/try"; export { randomLines, rootedArches, smallArches, smallRoofs, tinyCircles } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`,
+    contents: `export { Sim, playOut } from "./src/rules"; export { follower, linkOf, readTry } from "./src/try"; export { randomLines, rootedArches, smallArches, smallRoofs, tinyCircles } from "./src/lines"; export { DAYS, KINDS, dressed, page } from "./src/daily"; export { Loop } from "./src/loop"; export { bulb } from "./src/bulb"; export { solutionStrokes } from "../../vendor/actual-gameplay/sim/savedog/level"; export { AD_LINE } from "./src/ad"; export { fallen, struck } from "./src/hurt";`,
     resolveDir: ".",
   },
   nodePaths: ["node_modules"],
@@ -96,12 +96,14 @@ const {
   KINDS,
   Sim,
   Loop,
+  bulb,
   dressed,
   page,
   randomLines,
   rootedArches,
   smallArches,
   smallRoofs,
+  solutionStrokes,
   tinyCircles,
   fallen,
   follower,
@@ -196,6 +198,50 @@ const drawn = (level, lines, wait, gaps = []) => {
     lines: sim.drawn,
   };
 };
+
+/* ---------- somebody who traces what the bulb shows, as soon as it is there ---------- */
+/** The points of a line for every frame of a hand that takes `secs` for it. */
+const byHand = (line, secs) => {
+  const far = [0];
+  for (let i = 1; i < line.length; i++)
+    far.push(far[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y));
+  return Array.from({ length: Math.round(secs * 60) + 1 }, (_, k, all = Math.round(secs * 60)) => {
+    const at = (far.at(-1) * k) / all,
+      i = Math.max(
+        1,
+        far.findIndex((f) => f >= at - 1e-9),
+      ),
+      part = (at - far[i - 1]) / (far[i] - far[i - 1] || 1);
+    return {
+      x: line[i - 1].x + (line[i].x - line[i - 1].x) * part,
+      y: line[i - 1].y + (line[i].y - line[i - 1].y) * part,
+    };
+  });
+};
+/** secs for each line, and `late` seconds before the next one is begun. */
+const traced = (level, secs, late) => {
+  const sim = new Sim(level),
+    lines = solutionStrokes(level);
+  let seen = 0;
+  for (let i = 0; i < 4000 && !sim.finished; i++) {
+    const { from, to } = bulb(sim, lines);
+    seen = to > from ? seen + 1 : 0;
+    if (seen && (!from || seen > late * 60)) {
+      const [first, ...rest] = byHand(lines[from], secs);
+      sim.begin(first);
+      for (const p of rest) {
+        sim.extend(p);
+        sim.frame();
+      }
+      sim.end();
+      seen = 0;
+    } else if (sim.frozen) return "nothing to trace";
+    else sim.frame();
+  }
+  return sim.outcome?.won ? "" : (sim.outcome?.reason ?? "no end");
+};
+/* in these he walks on or the boulder rolls while one draws, so the second line has to follow quickly. The bulb says so */
+const QUICK = ["two-homes", "marble-run", "cork"];
 
 /* ---------- a try that somebody sends plays again exactly, at any frame rate ---------- */
 const tryOf = (level, run) => ({
@@ -433,6 +479,14 @@ for (const [i, id] of ids.entries()) {
     steady ? "" : "NOT STEADY",
     `| random lines ${recount} of ${n}, counted before ${claimed}`,
   );
+  if (lines.length > 1) {
+    const paces = [0.4, 0.7, 1].flatMap((secs) => [0.1, 0.3, 0.6].map((late) => [secs, late])),
+      lost = paces
+        .filter(([secs, late]) => !QUICK.includes(id) || secs + late <= 1)
+        .map(([secs, late]) => [traced(level, secs, late), `${secs} s a line, ${late} s between`])
+        .filter(([why]) => why);
+    check(!lost.length, id.padEnd(20), "traced as the bulb shows it", lost.map((l) => l.join(" ")).join(" | "));
+  }
   /* what people send: the stored way, and shaky circles whose points are not round numbers. Some win, some don't */
   const hands = [
       runs[3],

@@ -4304,6 +4304,71 @@ const squashingOn = async (page, check, look) => {
   }
 };
 
+/** Save the dog: the bulb shows a line only when it can be drawn, says what one waits for, and whoever traces it at once wins. */
+const bulbWaits = async (page, check, look) => {
+  await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+  await page.goto(`${origin}${SITE}save-the-dog/index.html`);
+  await page.waitForFunction(() => window.dogs?.sim);
+  const said = () => page.locator("#tip").textContent(),
+    /* where the first green line runs on the screen, in steps of a sixtieth of a second */
+    green = () =>
+      page.evaluate(() => {
+        const { OX, OY, S, roof } = dogs.view(),
+          lines = dogs.green();
+        return [lines.length, (lines[0] ?? []).map((p) => [OX + p.x * S, OY + (roof - p.y) * S])];
+      }),
+    tick = (n) =>
+      page.evaluate((n) => {
+        while (n--) dogs.tick(1 / 60);
+      }, n);
+  for (const [id, first, words] of [
+    ["two-homes", 2, ""],
+    ["second-door", 1, "Wait for more ink."],
+    ["between-gusts", 1, "Wait until the fan rests."],
+    ["three-drops", 1, "Wait for more ink."],
+  ]) {
+    await page.evaluate((id) => dogs.go(id), id);
+    await tick(1);
+    await page.click("#hint");
+    await tick(1);
+    const [n] = await green();
+    check(n === first, id, "shows", n, "lines at first, not", first);
+    check(
+      (await said()).startsWith(n > 1 ? "Trace the green lines, one right" : "Trace the green line."),
+      id,
+      await said(),
+    );
+    await look(id);
+    const heard = new Set();
+    for (let i = 0; i < 200 && !(await page.evaluate(() => dogs.sim.finished)); i++) {
+      const [, line] = await green();
+      if (!line.length) {
+        const was = heard.size;
+        heard.add(await said());
+        if (words && heard.size > was && !was) await look(`${id}, waits`);
+        await tick(6);
+        continue;
+      }
+      if (heard.size && !heard.has("now")) {
+        heard.add("now");
+        check((await said()) === "Now! Trace the green line.", id, "when the line is there:", await said());
+        await look(`${id}, now`);
+      }
+      await page.mouse.move(...line[0]);
+      await page.mouse.down();
+      for (let k = 1; k < line.length; k++)
+        for (let q = 1; q <= 6; q++) {
+          await page.mouse.move(...[0, 1].map((o) => line[k - 1][o] + ((line[k][o] - line[k - 1][o]) * q) / 6));
+          await tick(Math.ceil(30 / (line.length - 1) / 6));
+        }
+      await page.mouse.up();
+      await tick(6);
+    }
+    check(!words || heard.has(words), id, "never says", words, [...heard].join(" | "));
+    check(await page.evaluate(() => dogs.sim.outcome?.won), id, "is lost by tracing the bulb's lines");
+  }
+};
+
 /** Bring the sheep home: gates tapped while everybody runs open one after the other, and the black sheep can be seen slipping through. */
 const tapAhead = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -5098,6 +5163,7 @@ for (const size of SIZES) {
     jobs.push(
       { run: (b) => visit(b, "send a line", size, false, sendLine, toWorker) },
       { run: (b) => visit(b, "changed level", size, false, changedLevel) },
+      { run: (b) => visit(b, "bulb waits", size, false, bulbWaits) },
     );
   if (!only.length)
     for (const [name, data] of [

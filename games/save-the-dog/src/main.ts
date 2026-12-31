@@ -36,6 +36,7 @@ import {
 } from "./art";
 import { hum, mood, play, quiet, wake } from "./sound";
 import { Loop } from "./loop";
+import { bulb, type Shown } from "./bulb";
 import { fallen, struck } from "./hurt";
 import { AD_LINE } from "./ad";
 import { follower, linkOf, packed, readTry, wordsOf, type Try } from "./try";
@@ -676,7 +677,24 @@ const nearBee = (p: Vec): Vec => {
   return { x: (best.x - p.x) / d, y: -(best.y - p.y) / d };
 };
 const solution = () => solutionStrokes(level as DogLevel);
-const guide = () => hinted && !sim.finished && sim.committed.length < solution().length;
+const guide = () => hinted && !sim.finished && sim.drawn.length < solution().length;
+/** What the bulb shows now, and what it has said that has to wait. While a finger draws nothing of it changes. */
+let lit: Shown = { from: 0, to: 0, wait: "" },
+  waits: Shown["wait"] | null = null;
+const light = () => {
+  if (!hinted || finger !== null || mode !== "play") return;
+  if (!guide()) {
+    if (waits !== null && !sim.finished) say((tip0 = t(level.hint ?? "")));
+    waits = null;
+    return;
+  }
+  lit = bulb(sim, solution());
+  const now = lit.to > lit.from ? "" : lit.wait;
+  if (now === (waits ?? "")) return;
+  waits = now;
+  tip0 = t(now === "ink" ? "Wait for more ink." : now ? "Wait until the fan rests." : "Now! Trace the green line.");
+  say(tip0);
+};
 const teach = () =>
   mode === "play" && id === ORDER[0] && !save.done[id] && !hinted && sim.frozen && !sim.liveStroke.length;
 /** After a loss the page comes closer, with the dog in the free space below the card. */
@@ -756,7 +774,7 @@ const draw = (dt: number) => {
     g.lineCap = "round";
     g.lineWidth = 6;
     g.strokeStyle = "#1fae6b";
-    for (const q of sol.slice(sim.committed.length)) {
+    for (const q of sol.slice(lit.from, lit.to)) {
       poly(
         q.map((p) => [p.x, p.y]),
         false,
@@ -764,9 +782,10 @@ const draw = (dt: number) => {
       g.stroke();
     }
     g.restore();
-    const q = sol[sim.committed.length],
-      p = track(q, (time * 0.45) % 1.25);
-    oval(p.x, p.y, 6, 6, "#7ff0b5");
+    if (lit.to > lit.from) {
+      const p = track(sol[lit.from], (time * 0.45) % 1.25);
+      oval(p.x, p.y, 6, 6, "#7ff0b5");
+    }
   }
   if (lastTry?.id === id && sim.frozen && mode === "play" && !guide()) ghost(lastTry.lines, Y);
   for (const s of sim.strokes) {
@@ -1031,6 +1050,7 @@ const load = (q: string) => {
   lost = "";
   shutOut = blown = false;
   hit = null;
+  waits = null;
   gauge = "";
   sim = new Sim(level, cue);
   loop = new Loop(sim, shown ? follower(sim, shown) : undefined);
@@ -1079,7 +1099,14 @@ const hint = () => {
   if (mode !== "play" || sim.finished) return;
   hinted = true;
   if (!sim.frozen) again();
-  say(t("Trace the green line. A hint costs one star."));
+  lit = bulb(sim, solution());
+  say(
+    t(
+      lit.to - lit.from > 1
+        ? "Trace the green lines, one right after the other. A hint costs one star."
+        : "Trace the green line. A hint costs one star.",
+    ),
+  );
 };
 const list = levelList(
     chapters,
@@ -1632,6 +1659,7 @@ const tick = (dt: number) => {
       loop.advance(dt * 0.18);
   }
   if (sim.inkComing < coming && mode === "play" && finger === null) say(t("More ink!"), 1.6);
+  light();
   remember();
   if (!before && sim.outcome && mode !== "ad") ended();
   if (sim.fans.length)
@@ -1730,6 +1758,8 @@ Object.assign(window, {
       return end;
     },
     view: () => ({ OX, OY, S, roof }),
+    /** The green lines that are there now. */
+    green: () => (guide() ? solution().slice(lit.from, lit.to) : []),
     seconds: () => surviveSeconds(level as DogLevel),
   },
 });
