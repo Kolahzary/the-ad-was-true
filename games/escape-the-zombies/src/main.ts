@@ -6,6 +6,7 @@ import {
   fonts,
   frames,
   keep,
+  leaving,
   levelList,
   makeBits,
   saved,
@@ -911,9 +912,13 @@ const list = levelList(
   (id) => go(id),
   { word: "Floor" },
 );
-const menu = () => {
-  /* leaving before the card is up must not lose the win */
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
   if (mode === "play" && s.over === "out") over();
+};
+leaving(keepWin);
+const menu = () => {
+  keepWin();
   mode = "menu";
   for (const el of ["hud", "bar", "card", "ad"]) show(el, false);
   $("tip").textContent = "";

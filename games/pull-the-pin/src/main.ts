@@ -19,6 +19,7 @@ import { STEP, position, tagOf } from "../../../vendor/actual-gameplay/sim/sk";
 import type { Cue } from "../../../vendor/actual-gameplay/sim/clock";
 import {
   $,
+  leaving,
   TAU,
   clamp,
   fonts,
@@ -1248,8 +1249,13 @@ const WHY: Record<string, string> = {
   "The treasure went down the drain.": "The gem went down the drain",
 };
 const why = (reason: string) => WHY[reason] ?? cat4(reason).replace(/\.$/, "");
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "play" && sim.outcome?.won) over();
+};
+leaving(keepWin);
 const menu = () => {
-  /* leaving before the card is up must not lose the win */ if (mode === "play" && sim.outcome?.won) over();
+  keepWin();
   mode = "menu";
   show("hud", false);
   show("card", false);

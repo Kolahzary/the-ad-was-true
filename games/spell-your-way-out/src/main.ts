@@ -6,6 +6,7 @@ import {
   fonts,
   frames,
   keep,
+  leaving,
   levelList,
   makeBits,
   saved,
@@ -563,9 +564,13 @@ const list = levelList(
   (id) => go(id),
   { word: "Scene" },
 );
-const menu = () => {
-  /* leaving before the card is up must not lose the scene */
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
   if (mode === "play" && S.out) win();
+};
+leaving(keepWin);
+const menu = () => {
+  keepWin();
   mode = "menu";
   only("menu");
   S.text = "";

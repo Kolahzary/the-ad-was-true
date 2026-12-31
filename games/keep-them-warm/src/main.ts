@@ -6,6 +6,7 @@ import {
   fonts,
   frames,
   keep,
+  leaving,
   levelList,
   makeBits,
   saved,
@@ -1035,9 +1036,13 @@ const list = levelList(
 );
 /** The nights before anybody knocked. */
 const OLD = 30;
-const menu = () => {
-  /* leaving before the card is up must not lose the win */
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
   if (mode === "play" && R.won(s)) over();
+};
+leaving(keepWin);
+const menu = () => {
+  keepWin();
   mode = "menu";
   for (const el of ["hud", "bar", "hours", "card", "ad"]) show(el, false);
   $("tip").textContent = "";

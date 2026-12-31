@@ -1,5 +1,5 @@
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import {
   FINDS,
@@ -346,6 +346,12 @@ const won = () => {
   $("ag").onclick = () => start(plan.id);
   if (to) $("mn").onclick = menu;
 };
+/** Leaving before the card is up must not lose the win. */
+leaving(() => {
+  if (mode !== "play" || !ended) return;
+  ended = 0;
+  won();
+});
 const card = (html: string) => {
   const c = $("card");
   c.innerHTML = html;

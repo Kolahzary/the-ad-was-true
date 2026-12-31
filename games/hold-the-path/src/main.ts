@@ -2,7 +2,7 @@
 import { DT, INFO, MAPS, Sim, type Event, type Site, type Unit } from "./sim";
 import * as W from "./world";
 import { hiss, mute, muted, once, snd, tone, tune, wake } from "./sound";
-import { $, clamp, fonts, keep, saved } from "../../../shared/kit";
+import { $, clamp, fonts, keep, leaving, saved } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 let g: Sim,
   mode: "load" | "ad" | "menu" | "play" | "pause" | "end" = "load",
@@ -501,6 +501,12 @@ const finish = () => {
   }
 };
 
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "play" && g.over === "win") finish();
+};
+leaving(keepWin);
+
 /* ---------- the opening: the fake ad, played as badly as they always are ---------- */
 const ad = () => {
   close();
@@ -611,7 +617,7 @@ document.addEventListener("visibilitychange", () => {
     return true;
   }
   if (mode === "play") {
-    /* won or lost, the card is not up yet: keep the win */ if (g.over === "win") finish();
+    keepWin();
     return false;
   }
   if (mode === "pause" || mode === "end") {

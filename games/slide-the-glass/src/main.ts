@@ -6,6 +6,7 @@ import {
   fonts,
   frames,
   keep,
+  leaving,
   levelList,
   makeBits,
   saved,
@@ -499,9 +500,13 @@ const list = levelList(
   (id) => start(id),
   { word: "Bar" },
 );
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "play" && S.over === "done") finish();
+};
+leaving(keepWin);
 const menu = () => {
-  /* whoever leaves before the card is up keeps the stars */
-  if (mode === "play" && S.over) result();
+  keepWin();
   mode = "menu";
   only("menu");
   list.paint(long() ? null : bar.id);

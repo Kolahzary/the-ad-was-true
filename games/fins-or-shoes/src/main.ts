@@ -6,6 +6,7 @@ import {
   fonts,
   frames,
   keep,
+  leaving,
   levelList,
   makeBits,
   saved,
@@ -467,7 +468,13 @@ const list = levelList(
 );
 /** So many there were before the stalls came. */
 const OLD = 24;
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "play" && overAt >= 0) finish();
+};
+leaving(keepWin);
 const menu = () => {
+  keepWin();
   mode = "menu";
   only("menu");
   list.paint(isToday() ? null : track.id);

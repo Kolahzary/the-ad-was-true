@@ -59,6 +59,7 @@ import {
   fonts,
   frames,
   keep,
+  leaving,
   levelList,
   makeSound,
   midi,
@@ -1811,8 +1812,13 @@ const list = levelList(
   (id) => go(id),
 );
 const { label } = list;
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "play" && game.outcome?.won) over();
+};
+leaving(keepWin);
 const menu = () => {
-  /* leaving before the card is up must not lose the win */ if (mode === "play" && game.outcome?.won) over();
+  keepWin();
   mode = "menu";
   for (const el of ["hud", "card", "ad"]) show(el, false);
   $("tip").textContent = "";

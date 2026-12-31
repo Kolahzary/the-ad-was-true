@@ -42,7 +42,7 @@ import { follower, linkOf, packed, readTry, wordsOf, type Try } from "./try";
 import { sendCard } from "../../../shared/send";
 import { DAYS, dayNumber, dressed, pageOf } from "./daily";
 import counted from "./odds.json";
-import { $, fonts, frames, keep, levelList, saved, show, starRow, still } from "../../../shared/kit";
+import { $, fonts, frames, keep, leaving, levelList, saved, show, starRow, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import data from "./levels.gen.json";
 
@@ -1026,6 +1026,7 @@ const load = (q: string) => {
 const settle = () => {
   if (mode === "play" && sim?.outcome?.won) over();
 };
+leaving(settle);
 const go = (q: string, keep = false) => {
   wake();
   settle();

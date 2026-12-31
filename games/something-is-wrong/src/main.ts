@@ -7,6 +7,7 @@ import {
   fonts,
   frames,
   keep,
+  leaving,
   levelList,
   makeBits,
   saved,
@@ -393,6 +394,16 @@ const won = () => {
   $("ag").onclick = () => start(level.id);
   $("lv").onclick = menu;
 };
+/** Leaving before the card is up must not lose the win. In the long night only the number is kept: whoever comes back reads on. */
+leaving(() => {
+  if (mode !== "play" || endAt < 0 || slips >= wrongTaps) return;
+  if (level === NIGHT) {
+    save.night = Math.max(save.night, night.n + 1);
+    return store();
+  }
+  endAt = -1;
+  won();
+});
 /** Three wrong taps: what was missed is shown, then the room is another one. */
 const lost = () => {
   mode = "shown";

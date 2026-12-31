@@ -40,6 +40,7 @@ import {
   frames,
   keep,
   kept,
+  leaving,
   levelList,
   makeBits,
   makeSound,
@@ -1016,8 +1017,13 @@ const again = () => {
   $("tip").textContent = hintLine();
   buttons();
 };
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "play" && sim.outcome?.won) over();
+};
+leaving(keepWin);
 const menu = () => {
-  /* leaving before the card is up must not lose the win */ if (mode === "play" && sim.outcome?.won) over();
+  keepWin();
   mode = "menu";
   show("hud", false);
   show("card", false);

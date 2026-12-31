@@ -57,7 +57,7 @@ import {
 } from "./art";
 import { play, snd, wake, weather } from "./sound";
 import { many, morning, why } from "./words";
-import { $, chaptersOf, fonts, frames, keep, levelList, saved, starRow, still } from "../../../shared/kit";
+import { $, chaptersOf, fonts, frames, keep, leaving, levelList, saved, starRow, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 
 /* ---------- state ---------- */
@@ -1786,8 +1786,13 @@ const list = levelList(
   { word: "Night", ahead: 1 },
 );
 const { label } = list;
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "play" && game.outcome?.won) over();
+};
+leaving(keepWin);
 const menu = () => {
-  /* leaving before the card is up must not lose the win */ if (mode === "play" && game.outcome?.won) over();
+  keepWin();
   mode = "menu";
   snd.playing = false;
   for (const el of ["hud", "card", "ad", "ask", "hand"]) show(el, false);

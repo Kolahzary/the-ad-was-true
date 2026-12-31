@@ -299,6 +299,12 @@ export const fonts = (...faces: string[]) =>
     ).catch(() => {}),
     new Promise((r) => setTimeout(r, 1500)),
   ]);
+/** Somebody leaves, or puts the game away: the last moment to keep what is won and not saved yet. Some browsers say only one of the two.
+    It comes before everybody else who listens, so what is saved here still goes out to the linked devices. */
+export const leaving = (f: () => void) => {
+  addEventListener("pagehide", f, true);
+  document.addEventListener("visibilitychange", () => document.hidden && f(), true);
+};
 export const frames = (tick: (dt: number) => void) => {
   let prev = 0;
   const frame = (now: number) => {

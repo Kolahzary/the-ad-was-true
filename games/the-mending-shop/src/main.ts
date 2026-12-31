@@ -1,6 +1,6 @@
 // The mending shop: who is at the door, what lies on the table, and the shelf. The three kinds of work are in dish.ts, pane.ts and engine.ts.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import type { Bench, Hooks } from "./bench";
 import { boxOf, type Box } from "./boxes";
@@ -193,6 +193,11 @@ const thanks = () => {
   $("ag").onclick = () => start(thing.id);
   if (!isToday()) $("lv").onclick = menu;
 };
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "mended") thanks();
+};
+leaving(keepWin);
 /** After the last thing of a chapter the story goes on. */
 const evening = (text: string, next: string) => {
   mode = "over";

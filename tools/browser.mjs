@@ -3753,6 +3753,122 @@ const overMidnight = (game) => async (page, check, look) => {
   check(then.day === day + 1 && then.row === 6, "the new day, won as well, gives", JSON.stringify(then));
 };
 
+/* ---------- won, and gone before the card is there ---------- */
+/** Each game with such a moment: what it is called in the page, which level is played, and how it gets to the moment after the win. */
+const JUST_WON = {
+  "dig-to-the-fish": ["digfish", (it) => (it.game.outcome = { won: true, stars: 3, fish: 0 })],
+  "drive-the-digger": ["digger", DAILY["drive-the-digger"]],
+  "escape-the-zombies": ["zombies", (it) => (it.state.over = "out")],
+  "fins-or-shoes": [
+    "fins",
+    () => {
+      for (const b of document.querySelectorAll("#shelf button"))
+        if (document.getElementById("off").disabled) b.click();
+      document.getElementById("off").click();
+      for (let n = 0; n < 9000 && !(fins.race.me.done > 0); n++) fins.tick(0.05);
+    },
+    /* on the first track everything waits for a finger */
+    1,
+  ],
+  "freezing-town": ["town", (it) => (it.game.outcome = { won: true, saved: it.game.people.length, ice: 0 })],
+  "hold-the-path": ["hold", (it) => (it.g.over = "win")],
+  "keep-them-warm": ["warm", (it) => (it.state.done = true)],
+  "king-on-the-wall": ["wall", (it) => (it.g.outcome = { won: true, stars: 3 })],
+  "number-tower": ["tower", (it) => (it.sim.outcome = { won: true, stars: 3 })],
+  "pull-the-pin": ["pin", (it) => (it.sim.outcome = { won: true, stars: 3 })],
+  "save-the-dog": ["dogs", (it) => (it.sim.outcome = { won: true, stars: 3 })],
+  "save-the-king": ["king", (it) => (it.game.outcome = { won: true })],
+  "slide-the-glass": ["bar", (it) => (it.state.over = "done")],
+  "something-is-wrong": ["wrong", DAILY["something-is-wrong"]],
+  "spell-your-way-out": ["spell", (it) => (it.stage.out = true)],
+  "the-bus-that-grows": [
+    "bus",
+    (it) => {
+      it.drive();
+      const s = it.state,
+        [last] = s.people,
+        at = it.rules.stops(it.day).find((q) => q.id === last.to);
+      for (const p of s.people) p.is = "there";
+      last.is = "on";
+      s.x = at.x;
+      s.y = at.y;
+      for (let n = 0; n < 9 && !s.over; n++) it.tick(0.05);
+    },
+  ],
+  "the-last-train": ["train", (it) => (it.state.over = "sea")],
+  "the-little-hotel": ["hotel", (it) => (it.state.over = "done")],
+  "the-mending-shop": ["mend", DAILY["the-mending-shop"]],
+  "whole-cakes-only": ["cakes", (it) => (it.state.over = "done")],
+};
+const goneBeforeTheCard = (game) => async (page, check, look) => {
+  const [name, win, nth = 0] = JUST_WON[game],
+    key = saves.keys[game],
+    url = `${origin}${SITE}${game}/index.html`,
+    tick = (secs) =>
+      page.evaluate(
+        ([name, secs]) => {
+          for (let n = 0; n < secs * 20; n++) window[name].tick?.(0.05);
+        },
+        [name, secs],
+      ),
+    stars = () =>
+      page.evaluate((key) => {
+        const s = JSON.parse(localStorage[key] ?? "{}");
+        return Object.values({ ...s.done, ...s.stars }).filter((n) => n > 0).length;
+      }, key);
+  /* time in the game only goes on when the visit says so */
+  await page.addInitScript((key) => {
+    window.requestAnimationFrame = () => 1;
+    localStorage[key] ??= JSON.stringify({ done: {}, stars: {}, tries: {}, seen: true });
+  }, key);
+  const ways = {
+    "the back button": async () => {
+      /* some games have the card in a moment, and stay */
+      await page.evaluate(() => window.goBack());
+      await tick(4);
+    },
+    "a reload": () => page.reload(),
+    "putting it away": () =>
+      page.evaluate(() => {
+        Object.defineProperty(document, "hidden", { configurable: true, value: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }),
+  };
+  for (const [way, leave] of Object.entries(ways)) {
+    await page.goto(url);
+    await page.waitForFunction((name) => window[name] && window.goBack, name);
+    await page.waitForSelector("[data-all]:visible, #skip:visible");
+    await page.evaluate((key) => localStorage.removeItem(key), key);
+    await page.reload();
+    await page.waitForSelector("[data-all]:visible, #skip:visible");
+    await page.evaluate(
+      ([name, nth]) => {
+        const it = window[name],
+          all = it.levels ?? it.tracks ?? it.plans ?? it.things ?? it.nights ?? it.days,
+          id = it.ORDER?.[nth] ?? all?.[nth]?.id;
+        (it.start ?? it.go ?? it.play)(name === "wall" || name === "hold" ? nth : name === "town" ? all[nth] : id);
+        /* a word about something new comes first */
+        document.querySelector("#card:not([hidden]) .go")?.click();
+      },
+      [name, nth],
+    );
+    await page.evaluate(`(${win})(window.${name})`);
+    check(!(await page.isVisible("#card, #modal")), "the card is there at once");
+    await leave();
+    check((await stars()) === 1, `${way} right after the win: levels won`, await stars());
+    if (way !== "putting it away") continue;
+    await page.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    /* this scene was not really played to its end, so its card does not come */
+    if (game === "spell-your-way-out") continue;
+    await tick(4);
+    await look("back again");
+    check(await page.isVisible("#card, #modal"), "back again there is no card");
+  }
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -3815,6 +3931,8 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss") || games.includes("judge-under-the-tree"))
     jobs.push({ run: (b) => visit(b, "back in the middle", size, false, backInTheMiddle) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
+  for (const g of games)
+    if (JUST_WON[g]) jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, goneBeforeTheCard(g)) });
   for (const g of games)
     if (DAILY[g]) jobs.push({ run: (b) => visit(b, `over midnight ${g}`, size, false, overMidnight(g)) });
   if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });

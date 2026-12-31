@@ -1,5 +1,5 @@
 // The game on screen: taps, sound, messages, the fake ad and the menus. The rules are in rules.ts.
-import { $, clamp, fonts, frames, keep, kept, makeSound, midi, show } from "../../../shared/kit";
+import { $, clamp, fonts, frames, keep, kept, leaving, makeSound, midi, show } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { Clock, showSpeed } from "../../../shared/speed";
 import { adGame, adHand, adStep, adText } from "./ad";
@@ -448,8 +448,13 @@ const soundB = () => `<button class="go alt snd" id="sound"></button>`,
 /** How many levels there were before the signposts came. */
 const OLD = 15;
 const theme = (i: number) => (i / 5) | 0;
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "play" && g.outcome?.won) finish();
+};
+leaving(keepWin);
 const menu = () => {
-  /* leaving before the card is up must not lose the win */ if (mode === "play" && g.outcome?.won) finish();
+  keepWin();
   mode = "menu";
   show("ad", false);
   show("hand", false);

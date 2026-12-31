@@ -1,5 +1,17 @@
 // The little hotel: the house on the screen, taps, the morning shop and the menus. The rules are in rules.ts.
-import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still as calm } from "../../../shared/kit";
+import {
+  $,
+  clamp,
+  fonts,
+  frames,
+  keep,
+  leaving,
+  makeBits,
+  saved,
+  show,
+  starRow,
+  still as calm,
+} from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { C, curve, mix, words } from "./brush";
 import { guest as person } from "./people";
@@ -510,6 +522,11 @@ const finish = () => {
   const h = document.getElementById("hs");
   if (h) h.onclick = shop;
 };
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "play" && S.over === "done") finish();
+};
+leaving(keepWin);
 const shop = () => {
   mode = "shop";
   only("card");
