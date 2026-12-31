@@ -146,6 +146,45 @@ if (what === "table-of") {
       "a picnic from version 1.7 goes on",
     );
 
+    /* ---------- a long picnic: every treat is taken ---------- */
+    /* over(): the wave is over, everybody was squashed */
+    const over = () => {
+      picnic.startWave();
+      G().q = [];
+      picnic.step(1 / 60);
+    };
+    picnic.newGame({ ...kept, wave: 9, lost: 0, endless: true, started: true, perks: {} }, 4);
+    let treats = 0,
+      cards = 0;
+    picnic.setFx((what, list) => {
+      if (what !== "perks") return;
+      cards++;
+      if (!list.length) cards = NaN;
+    });
+    for (let i = 0; i < 60; i++) {
+      const w = G().wave;
+      over();
+      if (G().hold) {
+        const l = picnic.offer();
+        if (!l.length) break;
+        picnic.take(l[0].id);
+        treats++;
+      }
+      if (G().wave !== w + 1) break;
+    }
+    picnic.setFx(() => {});
+    check(
+      G().wave === 69 && treats === 16 && cards === 16,
+      `16 treats, then the picnic goes on without the card: wave ${G().wave}, ${treats} treats, ${cards} cards`,
+    );
+    /* who was stuck there has the save from before that wave */
+    const all = { ...G().perks };
+    picnic.newGame({ ...kept, wave: 33, lost: 0, endless: true, started: true, perks: all }, 4);
+    over();
+    const stuck = JSON.parse(stored.picnicRun).wave;
+    over();
+    check(stuck === 34 && G().wave === 35, "a picnic that was stuck there goes on");
+
     /* ---------- the speed button ---------- */
     const picnicAt = (speed) => {
       const c = new Clock(1 / 60, [1, 2, 3]);

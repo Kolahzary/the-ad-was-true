@@ -326,9 +326,11 @@ const endWave = () => {
   }
   G.wave++;
   G.cd = 12;
-  if (G.wave % 2 == 0) {
+  /* in a long picnic all treats are taken one day: then it just goes on */
+  const treats = G.wave % 2 == 0 ? offer() : [];
+  if (treats.length) {
     G.hold = true;
-    fx("perks", offer());
+    fx("perks", treats);
   } else checkpoint();
   const n = KEYS.find((k) => from(k) == G.wave);
   if (n) fx("unlock", n);
