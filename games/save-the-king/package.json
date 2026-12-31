@@ -8,5 +8,20 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "levels.ts": [
+      "name",
+      "tip",
+      "title",
+      "blurb"
+    ],
+    "main.ts": [
+      "GOALWORD",
+      "NEW",
+      "LOST",
+      "calls",
+      "NEEDED"
+    ]
   }
 }

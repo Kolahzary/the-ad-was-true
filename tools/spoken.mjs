@@ -348,6 +348,110 @@ const GAMES = {
     for (const by of ["bean", "stone", "cabbage", "potato"])
       await end(by, levels - 1, { turns: 1, harm: [{ lane: 1, by, dmg: 50 }] });
   },
+  "save-the-king": async (page, see) => {
+    const ids = await page.evaluate(() => {
+      king.save.known = [];
+      return king.levels.map((l) => l.id);
+    });
+    for (const id of ids) {
+      await page.evaluate((id) => king.go(id), id);
+      if (await page.locator("#ok:visible").count()) {
+        await see(`${id}, new`);
+        await page.click("#ok");
+      }
+      await see(id);
+    }
+    /* what is called out, and the tips that come with it */
+    const at = 10,
+      calls = [
+        { e: "mix" },
+        { e: "tight" },
+        ...[0, 1, 2].map((look) => ({ e: "saved", at, look })),
+        ...["wet", "boom"].map((how) => ({ e: "bomb", at, how })),
+        ...[1, 2, 3].map((n) => ({ e: "stir", n })),
+        ...["jester", "barrel"].map((kind) => ({ e: "made", at, kind })),
+        ...["fire", "water", "frost", "roof"].map((d) => ({ e: "out", d })),
+      ];
+    for (const e of calls) {
+      await page.evaluate((e) => {
+        king.go("sleeping-dragon");
+        king.game.events.push(e);
+        for (let i = 0; i < 3; i++) king.tick(0.017);
+      }, e);
+      await see([e.e, e.n ?? e.look ?? e.how ?? e.kind ?? e.d].join(" "));
+    }
+    /* every step of every way out; and what one danger does to another, each way */
+    await page.evaluate(() => {
+      for (const l of king.levels) {
+        l.goals.forEach((_, i) => {
+          king.go(l.id);
+          king.game.step = i + 1;
+          king.game.events.push({ e: "goal", step: i + 1 });
+          king.tick(0.017);
+        });
+        if (l.ties)
+          for (const v of [0.9, 0.1, 0.9]) {
+            for (const d in king.game.danger) king.game.danger[d] = v;
+            king.game.events.push({ e: "near" });
+            king.tick(0.017);
+          }
+      }
+    });
+    await see("every step of every way out");
+    /* every way to lose in every level, each advice looked at once; then the stars */
+    const seen = new Set();
+    for (const id of ids)
+      for (const cause of ["fire", "water", "frost", "roof", "dragon", "bomb", "pinned"])
+        for (const step of [0, 1]) {
+          const says = await page.evaluate(
+            ([id, cause, step]) => {
+              const l = king.levels.find((l) => l.id === id);
+              if (step >= l.goals.length || (cause in { fire: 1, water: 1, frost: 1, roof: 1 } && !l.dangers[cause]))
+                return "";
+              king.go(id);
+              Object.assign(king.game, { step, left: l.goals[step].n, outcome: { won: false, cause } });
+              king.over();
+              return document.querySelector("#card").textContent.replace(/[\d۰-۹]+/g, "");
+            },
+            [id, cause, step],
+          );
+          if (!says || seen.has(says)) continue;
+          seen.add(says);
+          await see(`${id}, lost: ${cause}`);
+        }
+    for (const [id, more] of [
+      [ids[0], { ticks: 60 }],
+      [ids[0], { ticks: 60000 }],
+      ["hold-your-breath", { moves: 1 }],
+      ["hold-your-breath", { moves: 90 }],
+      [ids[ids.length - 1], { moves: 3 }],
+    ]) {
+      await page.evaluate(
+        ([id, more]) => {
+          king.go(id);
+          Object.assign(king.game, more, { outcome: { won: true } });
+          king.over();
+        },
+        [id, more],
+      );
+      await see(`${id}, won ${JSON.stringify(more)}`);
+    }
+    await page.evaluate(() => {
+      king.go("small-fire");
+      king.hint();
+    });
+    await see("a hint");
+    /* the menu for whoever has solved the first cellars, and then the next ones */
+    for (const things of [false, true]) {
+      await page.evaluate((things) => {
+        king.save.done = Object.fromEntries(
+          king.levels.filter((l) => (things ? !l.things : !l.still)).map((l) => [l.id, 3]),
+        );
+        king.menu();
+      }, things);
+      await see(things ? "the menu, three cellars left" : "the menu, six cellars left");
+    }
+  },
   "save-the-dog": async (page, see) => {
     for (const id of await page.evaluate(() => dogs.ORDER)) {
       await page.evaluate((id) => dogs.go(id), id);

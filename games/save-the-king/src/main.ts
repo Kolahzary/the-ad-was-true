@@ -56,6 +56,7 @@ import {
 import {
   $,
   chaptersOf,
+  figures,
   fonts,
   frames,
   keep,
@@ -67,6 +68,7 @@ import {
   show,
   starRow,
   still,
+  t,
 } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 
@@ -475,23 +477,21 @@ const happen = () => {
     if (e.e === "swap" || e.e === "no" || e.e === "nudge" || e.e === "mix" || e.e === "thud") {
       play(e.e);
       if (e.e === "thud") shake = level.still ? (level.chain ? 0.8 : 0.35) : 1;
-      if (e.e === "mix" && mode === "play") tip("No useful match left, so the board got mixed.", 3);
+      if (e.e === "mix" && mode === "play") tip(t("No useful match left, so the board got mixed."), 3);
     } else if (e.e === "near") {
       play("near");
       if (mode === "play" && worst() > 0.75) play("alarm");
       const now = ties();
-      for (const [k, [on, off, d]] of Object.entries(TURNS))
-        if (now[k] !== tied[k] && now[k] !== undefined && (now[k] || off))
-          say(
-            now[k] ? on : off,
-            d === "fire" ? inScene(70, ground - 60 * kk) : inScene(KX - 40, ground - 74 * kk),
-            "#fff",
-          );
+      for (const [k, { calls, d }] of Object.entries(TURNS)) {
+        const call = calls[now[k] ? 0 : 1];
+        if (now[k] !== tied[k] && now[k] !== undefined && call)
+          say(t(call), d === "fire" ? inScene(70, ground - 60 * kk) : inScene(KX - 40, ground - 74 * kk), "#fff");
+      }
       tied = now;
     } else if (e.e === "tight") {
       play("tight");
-      say("Too few!", inScene(DOOR, ground - 74 * kk), "#ffb3a1");
-      if (mode === "play") tip("Three keys don't move this lock. Four in a row do, and barrels too.", 4);
+      say(t("Too few!"), inScene(DOOR, ground - 74 * kk), "#ffb3a1");
+      if (mode === "play") tip(t("Three keys don't move this lock. Four in a row do, and barrels too."), 4);
     } else if (e.e === "melt") {
       play("melt");
       const p = inScene(iceX(), ground - 20 * iceK());
@@ -503,33 +503,37 @@ const happen = () => {
       play("saved");
       burst(p.x, p.y, 16, [C.gold, "#fff"], 190, 120, 4, 0.7, 1);
       burst(k.x, k.y, 12, [C.gold, "#fff"], 150, 60, 3.6, 0.6, 1);
-      say(["My crown!", "My slipper!", "My bear!"][e.look], inScene(KX, ground - tall() * 1.05), C.goldL);
+      say(
+        t(e.look === 0 ? "My crown!" : e.look === 1 ? "My slipper!" : "My bear!"),
+        inScene(KX, ground - tall() * 1.05),
+        C.goldL,
+      );
     } else if (e.e === "bomb") {
       const p = cellAt(e.at);
       if (e.how === "wet") {
         play("sizzle");
         burst(p.x, p.y, 14, ["#dfe6f2", "#9fb4cc"], 90, -60, 5, 0.9);
-        say("Pffft.", { x: p.x, y: p.y - bd.c * 0.6 }, "#d8f1ff");
+        say(t("Pffft."), { x: p.x, y: p.y - bd.c * 0.6 }, "#d8f1ff");
       } else {
         play("boom");
         flare = 1;
         const q = e.how === "wall" ? inScene(DOOR, ground - 40 * kk) : p;
         shake = 1.6;
         burst(q.x, q.y, 34, ["#ff7a1c", "#ffe27a", "#6d6880", "#fff"], 330, 380, 5, 0.9, 2);
-        say("BOOM!", { x: q.x, y: q.y - 20 }, "#ffd9a0");
+        say(t("BOOM!"), { x: q.x, y: q.y - 20 }, "#ffd9a0");
       }
     } else if (e.e === "stir") {
       const n = level.dragon!;
       play(e.n >= n ? "roar" : "stir");
       if (e.n >= n) flare = 1;
       say(
-        e.n >= n ? "ROAR!" : e.n === n - 1 ? "Hrrm?!" : "Hm?",
+        t(e.n >= n ? "ROAR!" : e.n === n - 1 ? "Hrrm?!" : "Hm?"),
         inScene(dragonX() - 10, ground - 66 * dragonK()),
         "#b9ffe9",
       );
       if (mode === "play" && e.n < n)
         tip(
-          e.n === n - 1 ? "Once more, and the dragon is awake." : "Nobody needed that colour. The dragon heard it.",
+          t(e.n === n - 1 ? "Once more, and the dragon is awake." : "Nobody needed that colour. The dragon heard it."),
           4,
         );
     } else if (e.e === "pop" && level.still && e.wave > 0) {
@@ -548,7 +552,7 @@ const happen = () => {
         goal =
           colour(game.goal) ||
           (game.step > 0 && game.left === (game.goal?.n ?? 0) && colour(level.goals[game.step - 1]));
-      if (goal && level.chain && e.c === "yellow") say("Clank!", inScene(DOOR, ground - 60 * kk), "#d7d2e6");
+      if (goal && level.chain && e.c === "yellow") say(t("Clank!"), inScene(DOOR, ground - 60 * kk), "#d7d2e6");
       e.cells.forEach((i, n) => {
         const p = cellAt(i);
         burst(p.x, p.y, 5, [PIECE[e.c].fill, PIECE[e.c].light, "#fff"], 130, 300, 3.2, 0.4);
@@ -567,7 +571,7 @@ const happen = () => {
         flare = 1;
         harm += e.power;
         play("flare");
-        say("Hotter!", target("red", false), "#ff8a5c");
+        say(t("Hotter!"), target("red", false), "#ff8a5c");
       }
       if (e.c === "blue" && game.danger.water !== undefined) harm += e.power;
       if (e.wave > 0) tone(midi(76 + e.wave * 3), 0.15, "sine", 0.14);
@@ -585,9 +589,11 @@ const happen = () => {
       play("made");
       if (mode === "play" && !save.known.includes(e.kind))
         tip(
-          e.kind === "jester"
-            ? "The jester! Swap him with a colour you need."
-            : "A barrel! Tap it when you need its colour.",
+          t(
+            e.kind === "jester"
+              ? "The jester! Swap him with a colour you need."
+              : "A barrel! Tap it when you need its colour.",
+          ),
           5,
         );
       burst(p.x, p.y, 12, [C.gold, "#fff"], 140, 60, 3.4, 0.5, 1);
@@ -607,13 +613,25 @@ const happen = () => {
       );
     } else if (e.e === "out") {
       const p = inScene(e.d === "fire" ? 60 : KX, ground - 60 * kk);
-      say({ fire: "Fire is out!", water: "Dry feet!", frost: "Warm again!", roof: "All the way up!" }[e.d], p, "#fff");
+      say(
+        t(
+          e.d === "fire"
+            ? "Fire is out!"
+            : e.d === "water"
+              ? "Dry feet!"
+              : e.d === "frost"
+                ? "Warm again!"
+                : "All the way up!",
+        ),
+        p,
+        "#fff",
+      );
     } else if (e.e === "goal") {
       play("goal");
       const { c, melt, drop, blow } = level.goals[e.step - 1];
       if (!blow)
         say(
-          drop ? "That's all of it!" : melt ? "The key is free!" : GOALWORD[c],
+          t(drop ? "That's all of it!" : melt ? "The key is free!" : GOALWORD[c]),
           inScene(DOOR, ground - 74 * kk),
           C.goldL,
         );
@@ -631,10 +649,10 @@ const happen = () => {
   }
 };
 /** What is past the half now, and what to call out when that changes. */
-const TURNS: Record<string, [string, string, Danger]> = {
-  drown: ["Psssh!", "", "fire"],
-  warm: ["Ah, warm!", "Brrr!", "frost"],
-  chill: ["The leak is frozen!", "It leaks again!", "water"],
+const TURNS: Record<string, { calls: string[]; d: Danger }> = {
+  drown: { calls: ["Psssh!"], d: "fire" },
+  warm: { calls: ["Ah, warm!", "Brrr!"], d: "frost" },
+  chill: { calls: ["The leak is frozen!", "It leaks again!"], d: "water" },
 };
 const ties = (): Record<string, boolean | undefined> => ({
   drown: has("drown") ? past("water") : undefined,
@@ -647,8 +665,8 @@ const dragonK = () => Math.min(kk * 0.92, 1.35),
   dragonX = () => KX + 21 * kk + 38 * dragonK(),
   iceK = () => Math.min(kk * 0.85, 1.4),
   iceX = () => KX - 30 * kk - 3 - 18 * iceK();
-const tip = (t: string, sec = 4) => {
-  $("tip").textContent = t;
+const tip = (what: string, sec = 4) => {
+  $("tip").textContent = what;
   tipT = sec;
 };
 
@@ -1203,7 +1221,7 @@ const needs = () => {
   g.fillStyle = "#fff6df";
   g.fill();
   if (!game.goal) {
-    figure("Run!", gx + goalW / 2, y + h / 2 + 8, 20, C.gold);
+    figure(t("Run!"), gx + goalW / 2, y + h / 2 + 8, 20, C.gold);
     return;
   }
   piece(gx + 19, y + h / 2, 0.76, game.goal.c);
@@ -1211,7 +1229,7 @@ const needs = () => {
   g.font = `400 21px "Luckiest Guy","Arial Black",sans-serif`;
   g.textAlign = "left";
   g.textBaseline = "alphabetic";
-  g.fillText(String(Math.max(0, Math.ceil(game.left))), gx + 38, y + h / 2 + 8);
+  g.fillText(figures(Math.max(0, Math.ceil(game.left))), gx + 38, y + h / 2 + 8);
   level.goals.slice(game.step + 1, game.step + n).forEach((q, i) => {
     g.globalAlpha = 0.75;
     piece(gx + 80 + i * (small ? 13 : 20), y + h / 2, 0.4, q.c);
@@ -1323,7 +1341,7 @@ const plan = () => {
   rr(x0, y2, gw, h, 11);
   g.fillStyle = "#fff6df";
   g.fill();
-  if (!game.goal) figure("Run!", x0 + gw / 2, y2 + h / 2 + 8, 20, C.gold);
+  if (!game.goal) figure(t("Run!"), x0 + gw / 2, y2 + h / 2 + 8, 20, C.gold);
   else {
     let gx = x0 + 19;
     level.goals.slice(game.step).forEach((q, i) => {
@@ -1346,12 +1364,12 @@ const plan = () => {
       g.font = `400 ${i ? 17 : 21}px "Luckiest Guy","Arial Black",sans-serif`;
       g.textAlign = "left";
       g.textBaseline = "alphabetic";
-      const t = String(Math.max(0, Math.ceil(i ? q.n : game.left)));
-      g.fillText(t, gx + 18, y2 + h / 2 + (i ? 6 : 8));
-      gx += 18 + g.measureText(t).width;
+      const more = figures(Math.max(0, Math.ceil(i ? q.n : game.left)));
+      g.fillText(more, gx + 18, y2 + h / 2 + (i ? 6 : 8));
+      gx += 18 + g.measureText(more).width;
       if (q.big) {
         g.font = `800 15px "Baloo 2",system-ui,sans-serif`;
-        g.fillText("4 or more at once", gx + 12, y2 + h / 2 + 5);
+        g.fillText(t("4 or more at once"), gx + 12, y2 + h / 2 + 5);
       }
       gx += 20;
       g.globalAlpha = 1;
@@ -1768,26 +1786,27 @@ const go = (id: string) => {
   show("card", false);
   show("ad", false);
   show("hud", true);
-  $("name").textContent = `${label(id)} ${l.name}`;
-  between.played(`${label(id)} ${l.name}`, id);
+  const name = `${figures(label(id))} ${t(l.name)}`;
+  $("name").textContent = name;
+  between.played(name, id);
   hud();
   mode = "play";
   firstMove();
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
   if (!fresh.length) {
-    if (l.tip) tip(l.tip, 5);
+    if (l.tip) tip(t(l.tip), 5);
     return;
   }
   mode = "info";
   const c = $("card");
-  c.innerHTML = `<h2>${l === levels[0] ? "How to save him" : "Something new"}</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${NEW[k][1]}</p></div>`).join("")}<button class="go" id="ok">Got it</button>`;
+  c.innerHTML = `<h2>${t(l === levels[0] ? "How to save him" : "Something new")}</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${t(NEW[k][1])}</p></div>`).join("")}<button class="go" id="ok">${t("Got it")}</button>`;
   c.querySelectorAll("canvas").forEach((q, i) => icon(q, NEW[fresh[i]][0]));
   $("ok").onclick = () => {
     save.known.push(...fresh);
     store();
     show("card", false);
     mode = "play";
-    if (l.tip) tip(l.tip, 5);
+    if (l.tip) tip(t(l.tip), 5);
   };
   show("card", true);
   $("ok").focus({ preventScroll: true });
@@ -1799,11 +1818,11 @@ const hud = () => {
   const s = level.still ? game.moves : Math.floor(game.seconds);
   if (s === lastSecond) return;
   lastSecond = s;
-  $("time").textContent = level.still ? moves(s) : clock(s);
+  $("time").textContent = level.still ? moves(s) : figures(clock(s));
   $("now").innerHTML = starRow(Math.max(1, game.stars - (hinted ? 1 : 0)));
   if (mode === "play" && !level.still && worst() > 0.75) play("alarm");
 };
-const moves = (n: number) => `${n} ${n === 1 ? "move" : "moves"}`;
+const moves = (n: number) => t(n === 1 ? "{n} move" : "{n} moves", { n });
 const list = levelList(
   chaptersOf(chapters),
   Object.fromEntries(levels.map((l) => [l.id, l])),
@@ -1832,11 +1851,11 @@ const menu = () => {
     all = (q: Level[]) => q.every((l) => save.done[l.id]),
     none = (q: Level[]) => !q.some((l) => save.done[l.id]);
   if (all(old) && none([...late, ...bags]))
-    $("total").insertAdjacentHTML("beforeend", "<br />Six more cellars: thirty levels, and no clock!");
+    $("total").insertAdjacentHTML("beforeend", `<br />${t("Six more cellars: thirty levels, and no clock!")}`);
   else if (all(old) && all(late) && none(bags))
     $("total").insertAdjacentHTML(
       "beforeend",
-      "<br />Three more cellars: fifteen new levels, and he won't leave without his crown!",
+      `<br />${t("Three more cellars: fifteen new levels, and he won't leave without his crown!")}`,
     );
   tellUpdated(save, $("chapters"));
 };
@@ -1855,25 +1874,34 @@ const LOST: Record<Cause, [string, string]> = {
     "The water lifted him into the spikes. Green lets it drain, purple pushes the ceiling up, and both make room.",
   ],
 };
+const NEEDED: Record<Colour, string> = {
+  yellow: "The lock still needed {n}.",
+  blue: "The burning door still needed {n}.",
+  green: "The bridge still needed {n}.",
+  red: "The frozen door still needed {n}.",
+  purple: "The gate still needed {n}.",
+};
 /** Why it was lost where the usual colour isn't there. */
 const why = (c: Cause) =>
-  c === "bomb" && has("wet")
-    ? "The bomb fell out at the bottom, and the water was not past the white line."
-    : c === "roof" && game.step > 0 && level.goals[game.step - 1].blow && game.left === game.goal?.n
-      ? "The bang brought the ceiling down by half, and there was no room for that. Purple first, then the bomb."
-      : c === "roof" && !level.colours.includes("purple")
-        ? "The ceiling came all the way down. Without purple only the number of moves counts, so three at once under his things."
-        : c === "fire" && has("drown") && !level.colours.includes("blue")
-          ? "The fire reached him, and there is no blue here. Water past the white line puts it out."
-          : c === "frost" && has("warm")
-            ? "The frost closed over him, and there is no red here. A fire past the white line warms him."
-            : c === "water" && has("chill")
-              ? "The water rose over his crown. The leak is only frozen while the frost is past the white line."
-              : c === "pinned" && !level.colours.includes("green")
-                ? "The water lifted him into the spikes. The leak is only frozen while the frost is past the white line, and purple pushes the ceiling up."
-                : c === "roof" && level.chain
-                  ? "Every match of keys let the ceiling down. Purple pushes it up, and four keys at once pull no harder than three."
-                  : LOST[c][1];
+  t(
+    c === "bomb" && has("wet")
+      ? "The bomb fell out at the bottom, and the water was not past the white line."
+      : c === "roof" && game.step > 0 && level.goals[game.step - 1].blow && game.left === game.goal?.n
+        ? "The bang brought the ceiling down by half, and there was no room for that. Purple first, then the bomb."
+        : c === "roof" && !level.colours.includes("purple")
+          ? "The ceiling came all the way down. Without purple only the number of moves counts, so three at once under his things."
+          : c === "fire" && has("drown") && !level.colours.includes("blue")
+            ? "The fire reached him, and there is no blue here. Water past the white line puts it out."
+            : c === "frost" && has("warm")
+              ? "The frost closed over him, and there is no red here. A fire past the white line warms him."
+              : c === "water" && has("chill")
+                ? "The water rose over his crown. The leak is only frozen while the frost is past the white line."
+                : c === "pinned" && !level.colours.includes("green")
+                  ? "The water lifted him into the spikes. The leak is only frozen while the frost is past the white line, and purple pushes the ceiling up."
+                  : c === "roof" && level.chain
+                    ? "Every match of keys let the ceiling down. Purple pushes it up, and four keys at once pull no harder than three."
+                    : LOST[c][1],
+  );
 const over = () => {
   const o = game.outcome!,
     c = $("card");
@@ -1885,28 +1913,41 @@ const over = () => {
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     markWon(save, level.id);
     store();
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${last ? "You finished the ad" : "The king is free"}</h2><p>${level.still ? `Out in ${moves(game.moves)}. ${game.stars === 3 ? "That is few enough for three stars." : `Three stars take ${level.stars[0]}.`}` : `Out in ${clock(game.seconds)}. ${game.stars === 3 ? "That is quick enough for three stars." : `Three stars take ${clock(level.stars[0])}.`}`}${hinted ? " The hint cost a star." : ""}</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>`;
+    const need = level.stars[0],
+      says = level.still
+        ? [
+            t(game.moves === 1 ? "Out in {n} move." : "Out in {n} moves.", { n: game.moves }),
+            game.stars === 3 ? t("That is few enough for three stars.") : t("Three stars take {n}.", { n: need }),
+          ]
+        : [
+            t("Out in {time}.", { time: clock(game.seconds) }),
+            game.stars === 3
+              ? t("That is quick enough for three stars.")
+              : t("Three stars take {n}.", { n: clock(need) }),
+          ];
+    if (hinted) says.push(t("The hint cost a star."));
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(last ? "You finished the ad" : "The king is free")}</h2><p>${says.join(" ")}</p>${next ? `<button class="go" id="nx">${t("Next level")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Levels")}</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);
   } else {
     between.lost();
-    const t = LOST[o.cause!][0],
+    const what = LOST[o.cause!][0],
       own = level.still
         ? ""
         : o.cause === "fire" && harm >= 6
-          ? " You also matched red, and red feeds the fire."
+          ? ` ${t("You also matched red, and red feeds the fire.")}`
           : o.cause === "water" && harm >= 9
-            ? " All that blue made the flood rise faster."
+            ? ` ${t("All that blue made the flood rise faster.")}`
             : "",
       left = game.goal
         ? game.goal.drop
-          ? ` ${Math.ceil(game.left) === 1 ? "One of his things was" : `${Math.ceil(game.left)} of his things were`} still up there.`
+          ? ` ${t(Math.ceil(game.left) === 1 ? "One of his things was still up there." : "{n} of his things were still up there.", { n: Math.ceil(game.left) })}`
           : game.goal.blow
             ? o.cause === "bomb"
               ? ""
-              : " The wall was still standing."
-            : ` ${game.goal.melt ? "The block of ice" : { yellow: "The lock", blue: "The burning door", green: "The bridge", red: "The frozen door", purple: "The gate" }[game.goal.c]} still needed ${Math.ceil(game.left)}.`
+              : ` ${t("The wall was still standing.")}`
+            : ` ${t(game.goal.melt ? "The block of ice still needed {n}." : NEEDED[game.goal.c], { n: Math.ceil(game.left) })}`
         : "";
-    c.innerHTML = `<h2>${t}</h2><p>${why(o.cause!)}${own}${left}</p><button class="go" id="ag">Try again</button><div class="two"><button id="lv">Levels</button></div>`;
+    c.innerHTML = `<h2>${t(what)}</h2><p>${why(o.cause!)}${own}${left}</p><button class="go" id="ag">${t("Try again")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`;
   }
   $("ag").onclick = again;
   $("lv").onclick = menu;
@@ -1918,7 +1959,7 @@ const pause = () => {
   mode = "pause";
   down = null;
   const c = $("card");
-  c.innerHTML = `<h2>Paused</h2><p>Nothing burns, drips, freezes or falls until you are back.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Levels</button></div><div class="two"><button data-all>All games</button></div>`;
+  c.innerHTML = `<h2>${t("Paused")}</h2><p>${t("Nothing burns, drips, freezes or falls until you are back.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Levels")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`;
   $("on").onclick = () => {
     wake();
     show("card", false);
@@ -1941,7 +1982,9 @@ const hint = () => {
   ring = m;
   ringT = 6;
   lastSecond = -1;
-  tip(m.a === m.b ? "Tap the ringed barrel. A hint costs one star." : "Swap the ringed pieces. A hint costs one star.");
+  tip(
+    t(m.a === m.b ? "Tap the ringed barrel. A hint costs one star." : "Swap the ringed pieces. A hint costs one star."),
+  );
 };
 
 /* The fake ad: the blue match is right there, and the hand feeds the fire. Real rules, only faster. */
@@ -1963,7 +2006,7 @@ const startAd = () => {
   adDone = false;
   for (const el of ["menu", "hud", "card"]) show(el, false);
   show("ad", true);
-  $("cap").textContent = "Only 1% can save the king";
+  $("cap").textContent = t("Only 1% can save the king");
 };
 const adStep = (dt: number) => {
   adT += dt;
@@ -1990,15 +2033,17 @@ const adStep = (dt: number) => {
     adDone = true;
     game.swap(23, 30);
   }
-  $("cap").textContent = game.outcome
-    ? "The blue ones were right there"
-    : adT < 1.4
-      ? "Only 1% can save the king"
-      : adT < 2.8
-        ? "Yes! The blue ones!"
-        : adT < 3.8
-          ? "Wait. Not the red!"
-          : "NO! That is heat!";
+  $("cap").textContent = t(
+    game.outcome
+      ? "The blue ones were right there"
+      : adT < 1.4
+        ? "Only 1% can save the king"
+        : adT < 2.8
+          ? "Yes! The blue ones!"
+          : adT < 3.8
+            ? "Wait. Not the red!"
+            : "NO! That is heat!",
+  );
   if ((game.outcome && (overAt += dt) > 2) || adT > 14) yourTurn();
 };
 const yourTurn = () => {
@@ -2008,7 +2053,7 @@ const yourTurn = () => {
   show("ad", false);
   mode = "over";
   const c = $("card");
-  c.innerHTML = `<h2>Your turn</h2><p>This is the real game, not a video of one. The colour you match decides what happens to the king.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Levels</button></div>`;
+  c.innerHTML = `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. The colour you match decides what happens to the king.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`;
   $("st").onclick = () => go(levels[0].id);
   $("lv").onclick = menu;
   show("card", true);
@@ -2030,11 +2075,13 @@ const act = (a: number, b: number) => {
     q = game.cells[b];
   if (game.phase === "idle" && !game.swap(a, b))
     tip(
-      falls(p) || falls(q)
-        ? "The jester only goes with colours."
-        : p.ice || q.ice
-          ? "Frozen. Match it, or match next to it."
-          : "A stone. Match next to it to break it.",
+      t(
+        falls(p) || falls(q)
+          ? "The jester only goes with colours."
+          : p.ice || q.ice
+            ? "Frozen. Match it, or match next to it."
+            : "A stone. Match next to it to break it.",
+      ),
     );
   else if (game.phase !== "idle") game.swap(a, b);
 };
@@ -2085,7 +2132,7 @@ cv.addEventListener("pointerup", (e) => {
     game.tap(i);
     return;
   }
-  if (p.kind === "jester") tip("Swap him with a piece. That colour goes to work.");
+  if (p.kind === "jester") tip(t("Swap him with a piece. That colour goes to work."));
   picked = picked === i ? -1 : i;
   play("pick");
 });
@@ -2175,6 +2222,10 @@ Object.assign(window, {
     tick,
     hint,
     advice: () => advice(game),
+    NEW: Object.keys(NEW),
+    over,
+    pause,
+    startAd,
     levels,
     spot: cellAt,
     view: () => ({ sc, bd, strip, V, kk }),
