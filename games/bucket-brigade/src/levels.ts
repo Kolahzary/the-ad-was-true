@@ -229,9 +229,9 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         pace: 0.7,
         from: 14,
         rows: rows([16, THIN], [20, ALL]),
-        buckets: times(16, "1...") + times(14, "1..........."),
+        buckets: times(15, "1...") + times(14, "1..........."),
         barrels: [{ who: "pump", need: 7, times: 2 }],
-        bigs: [{ row: 55, hp: 980 }],
+        bigs: [{ row: 55, hp: 1000 }],
       },
       {
         id: "goldpump",

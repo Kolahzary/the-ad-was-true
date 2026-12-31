@@ -4,10 +4,13 @@ const BARREL = 1.4,
   BUCKETS = 8.6,
   BESIDE = 6.6,
   MOST = 240;
-export const play = (l, player) => {
-  const f = begin(l);
+/** late: how many thirtieths of a second the finger is behind. A real one always is. */
+export const play = (l, player, late = 0) => {
+  const f = begin(l),
+    said = [];
   while (!f.over && f.t < MOST) {
-    f.to = player(f, l);
+    said.push(player(f, l));
+    if (said.length > late) f.to = said[said.length - 1 - late];
     step(f, l);
   }
   return f;

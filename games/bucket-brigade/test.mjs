@@ -138,10 +138,10 @@ const WAYS = {
   icewall: ["k20 b0 b20 w5 b0", 9],
   final: ["k22 b0 b0 k14", 7],
 };
-/** What an evening is about can't be left out: these plans win hardly ever, or with one star at most. */
+/** What an evening is about can't be left out: so many of the 12 at most win with one of these plans, however late the finger is. */
 const WITHOUT = {
-  pump: ["k15", "k18", "k20", "k22", "k24", "k26", "k30"],
-  icewall: ["k16 b0", "k18 b0", "k20 b0", "k22 b0", "k24 b0", "k20", "k28"],
+  pump: [2, "k15", "k18", "k20", "k22", "k24", "k26", "k30"],
+  icewall: [4, "k16 b0", "k18 b0", "k20 b0", "k22 b0", "k24 b0", "k20", "k28"],
 };
 /* the first three are there to look around */
 const EASY = 3;
@@ -170,15 +170,13 @@ levels.forEach((l, i) => {
   ok(hits >= want, l.id, "the tip wins only", hits, "of 12, not", want);
   ok(three, l.id, "nobody gets three stars");
   ok(time < 125, l.id, "takes", time);
-  for (const p of WITHOUT[l.id] ?? []) {
-    let more = 0;
-    for (const [a, b] of SPANS)
-      for (const h of HANDS) {
-        const f = play(l, plan(p, a, b, h));
-        more += f.over === "won" && starsFor(f) > 1;
-      }
-    ok(more < 3, l.id, "is won without its helper:", p, more, "of 12");
-  }
+  const [few, ...plans] = WITHOUT[l.id] ?? [0];
+  for (const p of plans)
+    for (const late of [0, 2, 4, 6, 8, 10]) {
+      let more = 0;
+      for (const [a, b] of SPANS) for (const h of HANDS) more += play(l, plan(p, a, b, h), late).over === "won";
+      ok(more <= few, l.id, "is won without its helper:", p, `${late}/30 s late,`, more, "of 12");
+    }
   for (const [n, p] of Object.entries(HABITS)) {
     let n12 = 0;
     for (const [a, b] of SPANS) for (const h of HANDS) n12 += won(plan(p, a, b, h), l);
