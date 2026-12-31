@@ -2,6 +2,7 @@
 import { at, onto, HALF, LIMX, DT, INFO, RIVER, type Sim, type Site, type Unit } from "./sim";
 import type { Build } from "./maps";
 import * as M from "./models";
+import { figures, t } from "../../../shared/kit";
 const T: any = (window as any).THREE,
   TAU = Math.PI * 2;
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v),
@@ -425,10 +426,13 @@ export const load = (g: Sim) => {
               c.arc(64, 64, 50, 0, TAU);
               c.fill();
               c.fillStyle = "#ffc928";
-              c.font = '64px "Lilita One","Arial Black",sans-serif';
               c.textAlign = "center";
               c.textBaseline = "middle";
-              c.fillText("or", 64, 62);
+              const word = t("or");
+              let high = 64;
+              do c.font = `${high}px "Lilita One","Arial Black",sans-serif`;
+              while (c.measureText(word).width > 84 && (high -= 4) > 24);
+              c.fillText(word, 64, 62);
             }),
           }),
         ),
@@ -657,9 +661,9 @@ const paint = (P: any, s: Site, purse: number, on: boolean) => {
   g.textBaseline = "middle";
   g.lineWidth = 15;
   g.strokeStyle = "#14233f";
-  g.strokeText(String(s.left), 128, 180);
+  g.strokeText(figures(s.left), 128, 180);
   g.fillStyle = "#fff";
-  g.fillText(String(s.left), 128, 180);
+  g.fillText(figures(s.left), 128, 180);
   P.tex.needsUpdate = true;
 };
 

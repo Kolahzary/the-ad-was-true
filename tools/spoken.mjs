@@ -110,6 +110,85 @@ const GAMES = {
     await page.waitForSelector("#again:visible");
     await see("after a bridge");
   },
+  "hold-the-path": async (page, see) => {
+    await page.evaluate(() => hold.menu());
+    const maps = await page.locator("[data-m]").count();
+    /* what every pad says, for all its levels */
+    for (let m = 0; m < maps; m++) {
+      const pads = await page.evaluate((m) => {
+        hold.play(m);
+        hold.skipIntro();
+        return hold.g.sites.length;
+      }, m);
+      await see(`map ${m + 1}`);
+      const seen = new Set();
+      for (let i = 0; i < pads; i++)
+        for (let level = 0; level < 3; level++) {
+          const what = await page.evaluate(
+            ([i, level]) => {
+              const s = hold.g.sites[i];
+              if (hold.INFO[s.type].cost[level] === undefined) return "";
+              Object.assign(s, { open: true, level, left: 300 });
+              /* only this one is near */
+              hold.g.sites.forEach((q, k) => k !== i && (q.open = false));
+              Object.assign(hold.g.hero, { x: s.x, y: s.y });
+              hold.g.purse = 0;
+              hold.hud(0);
+              return `${s.type} ${level + 1}`;
+            },
+            [i, level],
+          );
+          if (!what || seen.has(what)) continue;
+          seen.add(what);
+          await see(what);
+        }
+    }
+    /* everything that is called out, and why one lost */
+    for (const [k, ...rest] of [
+      ["baseHit"],
+      ["wallDown"],
+      ["fortDown"],
+      ["boss"],
+      ["raid", 0, 0, 1],
+      ["raid", 0, 0, -1],
+      ["bigWave"],
+      ["heroDown", 0, 0],
+      ["gotAway", 0, 0, 12],
+    ]) {
+      await page.evaluate(
+        ([k, rest]) => {
+          hold.play(0);
+          hold.skipIntro();
+          const f = hold.g.forts[0];
+          const wall = hold.g.sites.find((s) => s.type === "wall") ?? hold.g.sites[0];
+          hold.g.events.push([k, ...(k === "wallDown" ? [wall] : k === "fortDown" || k === "bigWave" ? [f] : rest)]);
+          hold.events();
+          hold.hud(0);
+        },
+        [k, rest],
+      );
+      await see(k);
+    }
+    for (const [m, over, why] of [
+      [0, "win"],
+      [maps - 1, "win"],
+      [0, "lose"],
+      [1, "lose", "fort"],
+      [5, "lose"],
+      [6, "lose"],
+    ]) {
+      await page.evaluate(
+        ([m, over, why]) => {
+          hold.play(m);
+          hold.g.over = over;
+          if (why) hold.g.why = why;
+          hold.finish();
+        },
+        [m, over, why],
+      );
+      await see(`${over} ${m + 1} ${why ?? ""}`);
+    }
+  },
   "number-tower": async (page, see) => {
     for (const id of await page.evaluate(() => tower.ORDER)) {
       await page.evaluate((id) => tower.go(id), id);
