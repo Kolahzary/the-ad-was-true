@@ -41,6 +41,31 @@ export const hurries = (l: Level, deep: number): State => {
   }
   return s;
 };
+/** Closes the window the wind blows through and keeps the fire going. When the wind has turned, the plank comes down `late` hours after that,
+    and one hour is wasted. Never takes it down: late = 99. Gives the degrees in the morning, 0 for a loss. */
+export const reacts = (l: Level, late: number, wasted: number, fireFirst: boolean): number => {
+  const turn = l.sky.indexOf("l");
+  let s = R.start(l);
+  while (!s.done) {
+    const [r] = s.rooms,
+      other = s.hour >= turn + late,
+      wind = l.sky[s.hour] === "l" ? "left" : l.sky[s.hour] === "r" ? "right" : null,
+      put = (item: R.Item, at: R.Spot): R.Act | null =>
+        R.fits(l, s, item, 0, at) ? { do: "put", item, room: 0, at } : null,
+      burn = wind && !r.on[wind] ? null : ((!r.lit && put("match", "stove")) ?? null) || put("log", "stove"),
+      close = other ? put("plank", "left") : put("plank", "right"),
+      a: R.Act | null =
+        s.hour === wasted
+          ? null
+          : other && r.on.right
+            ? { do: "take", room: 0, at: "right" }
+            : other || !fireFirst
+              ? close || burn
+              : burn || close;
+    s = R.step(l, s, a ?? { do: "wait" })!;
+  }
+  return R.won(s) ? R.coldest(s) : 0;
+};
 /** The best end if one knock is answered like this, whatever else is done: -99 if nobody gets through. */
 export const answers = (l: Level, k: Knock, open: boolean): number => {
   let now = [R.start(l)],

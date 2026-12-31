@@ -792,6 +792,15 @@ const GAMES = {
       }, id);
       await see(`${id}, everything tapped`);
     }
+    /* the wind turns, and the game shows what to do */
+    await page.evaluate(() => {
+      warm.go("it-turns");
+      warm.act({ do: "put", item: "plank", room: 0, at: "right" });
+      for (let i = 0; i < 3; i++) warm.act({ do: "wait" });
+    });
+    await see("the wind has turned");
+    await page.evaluate(() => warm.act({ do: "take", room: 0, at: "right" }));
+    await see("the plank is down");
     /* the longest things that are said, each one looked at */
     for (const [id, hour] of [
       ["wind", 0],

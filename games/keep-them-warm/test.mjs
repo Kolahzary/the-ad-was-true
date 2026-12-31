@@ -295,6 +295,29 @@ for (const [n, l] of levels.entries()) {
       `${Math.floor(n / 5) + 1}-${(n % 5) + 1} ${l.id.padEnd(14)} ${l.sky.padEnd(9)} best ${String(best).padStart(2)}°, two stars ${l.stars[0]}°, anything ${String(Math.round(w * 100)).padStart(2)}%, next hour only ${one < 0 ? "too cold" : one + "°"}, two hours ${two < 0 ? "too cold" : two + "°"}, houses ${seen}`,
     );
 }
+/* the first night in which the wind turns: whoever waits until it has turned and then takes the plank down gets through, also with an hour
+   wasted or one hour later. Whoever leaves the plank where it is does not */
+{
+  const l = levels.find((l) => l.id === "it-turns"),
+    hours = [...l.sky].map((_, i) => i),
+    ends = (late, wasted) => wasted.flatMap((w) => [true, false].map((first) => P.reacts(l, late, w, first)));
+  ok(!ends(0, [-1, ...hours]).includes(0), l.id, "is lost in the hour the wind turns:", ends(0, [-1, ...hours]).join());
+  ok(!ends(1, [-1]).includes(0), l.id, "is lost an hour after the wind has turned:", ends(1, [-1]).join());
+  ok(!ends(99, [-1, ...hours]).some(Boolean), l.id, "is won without taking the plank down");
+  /* what the game shows then is right, and enough: after the plank and two logs nothing is done that isn't shown */
+  let s = R.start(l),
+    shown = 0;
+  const begins = [
+    { do: "put", item: "plank", room: 0, at: "right" },
+    ...[1, 2].map(() => ({ do: "put", item: "log", room: 0, at: "stove" })),
+  ];
+  while (!s.done) {
+    const a = begins[s.hour] ?? R.turned(l, s);
+    shown += s.hour >= begins.length && !!a;
+    s = R.step(l, s, a ?? { do: "wait" });
+  }
+  ok(R.won(s) && shown === 2, l.id, "is lost by doing only what is shown:", R.coldest(s), shown);
+}
 ok(cards.length === known.size, "cards that no night shows:", cards.filter((k) => !known.has(k)).join());
 if (bad) {
   console.log(`keep-them-warm: ${bad} things are wrong`);

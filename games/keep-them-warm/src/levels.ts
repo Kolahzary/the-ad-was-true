@@ -34,11 +34,13 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
       {
         id: "it-turns",
         name: "It turns",
-        rooms: [{ left: "w", right: "w", stove: true, who: "mkg", warm: 6 }],
-        sky: "rr..l..",
-        items: { match: 1, log: 2, plank: 1 },
-        stars: [5, 9],
+        /* warm enough to see the wind turn first and to take the plank down after that. Leaving it where it is loses */
+        rooms: [{ left: "w", right: "w", stove: true, who: "mkg", warm: 11 }],
+        sky: "rrr.llll",
+        items: { match: 2, log: 2, plank: 1 },
+        stars: [8, 12],
         fresh: ["take"],
+        turns: true,
       },
       {
         id: "two-windows",

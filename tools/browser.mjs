@@ -1045,6 +1045,55 @@ const tornBook = async (page, check, look) => {
   await look("a lost town");
 };
 
+/** Keep them warm 1-4: when the wind has turned, the page says to take the plank down, a tap does it, and only then. */
+const windTurns = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}keep-them-warm/index.html`);
+  await page.waitForFunction(() => window.warm?.mode);
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "warm",
+      JSON.stringify({ done: {}, known: ["night", "window", "stove", "wind", "take"], seen: true }),
+    );
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.warm?.mode === "menu");
+  await page.evaluate(() => warm.go("it-turns"));
+  const tip = () => page.textContent("#tip"),
+    tap = async (at) => {
+      const [x, y] = await page.evaluate((q) => warm.at(0, q), at);
+      await page.mouse.click(x, y);
+      await page.evaluate(() => {
+        for (let i = 0; i < 30; i++) warm.tick(0.1);
+      });
+    },
+    put = async (item, at) => {
+      await page.click(`#shelf [data-item="${item}"]`);
+      await tap(at);
+    };
+  await put("plank", "right");
+  await put("log", "stove");
+  await put("log", "stove");
+  check(!(await tip()).includes("has turned"), "it says so before the wind has turned:", await tip());
+  await page.click("#wait");
+  check((await tip()).includes("The wind has turned"), "nobody says that the wind has turned:", await tip());
+  await page.evaluate(() => {
+    for (let i = 0; i < 30; i++) warm.tick(0.1);
+  });
+  await look("the wind has turned");
+  await tap("right");
+  check((await tip()).includes("where the wind comes in"), "nobody says where the plank goes now:", await tip());
+  await look("the plank is down");
+  await put("plank", "left");
+  check(!(await tip()).includes("wind"), "it still says something about the wind:", await tip());
+  const open = await page.evaluate(() => JSON.stringify(warm.state.rooms[0].on));
+  check(open === '{"left":"plank"}', "the plank hangs at", open);
+  await page.click("#wait");
+  await page.click("#wait");
+  await page.waitForFunction(() => (warm.tick(0.1), warm.mode === "over"));
+  check((await page.evaluate(() => warm.save.done["it-turns"])) >= 1, "that isn't enough to win");
+  await look("morning");
+};
+
 /** Keep them warm: more nights after the old ones, a neighbour comes in through a free door and not past a chair, and a phone on its side has room. */
 const neighbours = async (page, check, look) => {
   await page.goto(`${origin}${SITE}keep-them-warm/index.html`);
@@ -4502,6 +4551,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "neighbours", size, false, neighbours) });
+  if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "wind turns", size, false, windTurns) });
   if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "snowmen", size, false, snowmen) });
 
   if (games.includes("save-the-dog"))

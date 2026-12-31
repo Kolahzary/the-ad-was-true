@@ -39,6 +39,8 @@ export interface Level {
   stars: [number, number];
   tip?: string;
   fresh?: string[];
+  /** The game shows what to do when the wind has turned to the other side. */
+  turns?: boolean;
 }
 export interface Cover {
   left?: Item;
@@ -322,6 +324,16 @@ export const step = (l: Night, s: State, a: Act, log?: Effect[]): State | null =
   if (!apply(l, q, a, log)) return null;
   pass(l, q, log);
   return q;
+};
+/** The wind blows in on one side, and what would stop it hangs on the other: take that down, then put it up here. */
+export const turned = (l: Level, s: State): Act | null => {
+  const from = { l: "left", r: "right" }[l.sky[s.hour] ?? "."] as "left" | "right" | undefined;
+  if (!from || s.done) return null;
+  const [r] = s.rooms,
+    other = from === "left" ? "right" : "left";
+  if (!r.open[from] || r.on[from]) return null;
+  if (r.on[other] === "plank") return { do: "take", room: 0, at: other };
+  return fits(l, s, "plank", 0, from) ? { do: "put", item: "plank", room: 0, at: from } : null;
 };
 /** What was done, before the hour passes. */
 export const doing = (l: Pick<Level, "rooms">, s: State, a: Act): State => {

@@ -39,6 +39,8 @@ let level: Level = levels[0],
   hinted = false,
   /** What the hint says to do next, and after that. */
   way: Act[] = [],
+  /** The wind has turned, and this is what to do about it. Shown without asking, costs nothing. */
+  nudge: Act | null = null,
   thinking: ReturnType<typeof R.search> | null = null,
   /** What is in the hand: a thing from the shelf, or the people of a room. */
   held: Item | number | null = null,
@@ -246,7 +248,17 @@ const act = (a: Act): boolean => {
   const told = log.find((e) => e.what === "blown" || e.what === "torn" || e.what === "burst");
   const guest = log.filter((e) => e.knock);
   met = [...met.filter((e) => e.knock!.hour < s.hour - 1), ...guest];
-  if (guest.length && !s.done && mode === "play") tip(guest.map(greet).join(" "), 5);
+  nudge = level.turns && past.length ? R.turned(level, s) : null;
+  if (nudge && mode === "play")
+    tip(
+      t(
+        nudge.do === "take"
+          ? "The wind has turned. Tap the plank to take it down!"
+          : "Now put the plank up where the wind comes in.",
+      ),
+      60,
+    );
+  else if (guest.length && !s.done && mode === "play") tip(guest.map(greet).join(" "), 5);
   else if (told && !s.done && mode === "play")
     tip(
       t(
@@ -269,6 +281,7 @@ const back = () => {
   thinking = null;
   held = null;
   s = past.pop()!;
+  nudge = level.turns && past.length ? R.turned(level, s) : null;
   /* the picture of the hour before must not come back */
   overAt = -1;
   bits.clear();
@@ -661,7 +674,10 @@ const draw = (dt: number) => {
         if (s.rooms[i].fuel) A.words(g, LEFT(s.rooms[i].fuel), AT.stove, Y(i) + H - 13, 14, "#fff", 4);
   }
   if (mode === "play" && !s.done && !now) glow();
-  if (way.length && mode === "play" && !now && held === null) hintWay();
+  if (mode === "play" && !now && held === null && !s.done) {
+    if (way.length) hintWay(way[0]);
+    else if (nudge) hintWay(nudge);
+  }
   bits.draw(g, dt);
   if (drag && typeof held === "string") {
     const [x, y] = inHouse(drag.x, drag.y);
@@ -715,8 +731,7 @@ const shelfAt = (i: Item): [number, number] => {
   const b = document.querySelector(`#shelf [data-item="${i}"]`)?.getBoundingClientRect();
   return b ? inHouse(b.x + b.width / 2, b.y + b.height / 2) : [W / 2, H * level.rooms.length + 60];
 };
-const hintWay = () => {
-  const a = way[0];
+const hintWay = (a: Act) => {
   if (a.do === "wait") return;
   const to = a.do === "move" ? place(1 - a.room, "people") : place(a.room, a.at),
     from = a.do === "put" ? shelfAt(a.item) : a.do === "move" ? place(a.room, "people") : to,
@@ -997,6 +1012,7 @@ const reset = (l: Level) => {
   past = [];
   now = null;
   way = [];
+  nudge = null;
   thinking = null;
   finger = null;
   held = null;
