@@ -4660,6 +4660,157 @@ const backAtTheStation = async (page, check, look) => {
   }
 };
 
+/* ---------- the card after a loss, and somebody who is still tapping ---------- */
+/** How each game is lost at once: what it is called in the page, which level, the key that lets it begin, and what is done to it. */
+const JUST_LOST = {
+  "bucket-brigade": ["brigade", 0, "ArrowLeft", (it) => Object.assign(it.fire, { over: "lost", why: "roof" })],
+  "freezing-town": ["town", 0, "", (it) => (it.game.outcome = { won: false, saved: 0, ice: 0 })],
+  "mind-the-gap": ["gap", 0, "", (it) => Object.assign(it.g, { over: "lost", why: "broken" })],
+  "one-more-soldier": ["squad", 0, " ", (it) => Object.assign(it.run, { over: "lost", why: "red" })],
+  "the-short-runway": ["runway", 1, "ArrowUp", (it) => Object.assign(it.plane, { over: "hit" })],
+};
+/** The page's time stands still and goes on only when the visit says so, or a busy computer decides how late a tap comes. */
+const stopTime = async (page) => {
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000);
+};
+/** Lets the page's time go on in small steps until the card is up. */
+const untilCard = async (page) => {
+  for (let n = 0; n < 200 && !(await page.isVisible("#card .go")); n++) await page.clock.runFor(20);
+};
+const tappingOn = (game) => async (page, check, look) => {
+  const { ANSWERS } = await import("../games/mind-the-gap/src/answers.ts");
+  const [name, nth, key, lose] = JUST_LOST[game],
+    ways = game === "the-short-runway" ? ["a tap", "the space bar", "the space bar, held"] : ["a tap"],
+    mode = () => page.evaluate((name) => window[name].mode, name),
+    up = async () => (await page.isVisible("#card .go")) && (await mode()) === "over";
+  await page.clock.install();
+  await page.addInitScript(
+    (key) => (localStorage[key] ??= JSON.stringify({ done: {}, stars: {}, tries: {}, known: [], seen: true })),
+    saves.keys[game],
+  );
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.waitForSelector("[data-all]:visible");
+  await page.waitForFunction((name) => window[name].loaded !== false, name);
+  await stopTime(page);
+  for (const how of ways) {
+    await page.evaluate(
+      ([name, nth, walls]) => {
+        const it = window[name];
+        (it.start ?? it.go)(name === "town" ? it.levels[nth] : it.levels[nth].id);
+        /* a word about something new comes first */
+        document.querySelector("#card:not([hidden]) .go")?.click();
+        if (name === "gap") {
+          it.lines.push(...walls);
+          it.fight();
+        }
+      },
+      [name, nth, ANSWERS.gap["funnel 3 m"]],
+    );
+    if (key) await page.keyboard.press(key);
+    await page.evaluate(`(${lose})(window.${name})`);
+    const held = how.endsWith("held"),
+      /* somebody goes on tapping, three times in a second, on one button after the other */
+      go = async (secs) => {
+        const at = await page.evaluate(() =>
+          [...document.querySelectorAll("#card button")].map((b) => {
+            const r = b.getBoundingClientRect();
+            return [r.x + r.width / 2, r.y + r.height / 2];
+          }),
+        );
+        for (let t = 0; t < secs * 3 && (await up()); t++) {
+          if (how === "a tap") await page.mouse.click(...at[t % at.length]);
+          else if (!held) await page.keyboard.press(" ");
+          for (let n = 0; n < 11; n++) {
+            if (held) await page.keyboard.down(" ");
+            await page.clock.runFor(30);
+          }
+        }
+      };
+    if (held) await page.keyboard.down(" ");
+    await untilCard(page);
+    await go(1.7);
+    check(await up(), how, "takes the card away while somebody is still tapping");
+    if (how === "a tap") await look("while tapping");
+    if (held) {
+      /* longer than the card waits at most */
+      await go(2);
+      await page.keyboard.up(" ");
+      check(await up(), "the space bar takes the card away when it was held for long");
+    }
+    /* whoever has stopped finds it as always */
+    await page.clock.runFor(900);
+    check(await up(), "the card is gone by itself");
+    if (how === "a tap") await look("and after it");
+    if (how === "a tap") await page.click("#card .go");
+    else await page.keyboard.press(" ");
+    await page.clock.runFor(50);
+    check((await mode()) !== "over", "the card's first button does nothing after", how);
+    await page.evaluate((name) => window[name].menu?.(), name);
+  }
+};
+/** From nobody to boss: a tap on Back goes one step back also when the card comes just then, and a day that was thrown away can be fetched. */
+const backAndTheCard = async (page, check, look) => {
+  await page.clock.install();
+  await page.addInitScript(() => (localStorage.boss ??= JSON.stringify({ done: {}, seen: true })));
+  await page.goto(`${origin}${SITE}from-nobody-to-boss/index.html`);
+  await page.waitForSelector("[data-all]:visible");
+  await stopTime(page);
+  const state = () => page.evaluate(() => [boss.mode, JSON.stringify(boss.s)]),
+    /* two steps, and with the second one the day is lost */
+    lose = () =>
+      page.evaluate(() => {
+        boss.start("a2");
+        const step = () => {
+          boss.act(boss.R.moves(boss.day.town, boss.s)[0]);
+          for (let n = 0; n < 900 && boss.busy; n++) boss.tick(0.05);
+        };
+        step();
+        boss.s.gone |= 1 << boss.R.TOP;
+        const s = JSON.stringify(boss.s);
+        step();
+        return s;
+      });
+  await page.evaluate(() => boss.start("a2"));
+  const { x, y, width, height } = await page.locator("#back").boundingBox(),
+    tap = () => page.mouse.click(x + width / 2, y + height / 2);
+  for (const [when, late] of [
+    ["before the card", -1],
+    ["as the card comes", 0],
+    ["0.4 s after the card", 400],
+    ["0.7 s after the card", 700],
+  ]) {
+    const before = await lose();
+    if (late < 0) await page.clock.runFor(300);
+    else await untilCard(page);
+    if (late > 0) await page.clock.runFor(late);
+    await tap();
+    await page.clock.runFor(20);
+    const [mode, s] = await state();
+    check(mode === "play" && s === before, "Back", when, "leads to", mode, s);
+  }
+  /* and later "A new morning" lies there: the day can be fetched */
+  const before = await lose();
+  await untilCard(page);
+  await page.clock.runFor(1000);
+  await look("the card");
+  await page.click("#card #ag");
+  await page.clock.runFor(20);
+  const [, fresh] = await state();
+  check(fresh !== before && (await page.isEnabled("#back")), "a new morning can't be taken back");
+  await look("a new morning");
+  await page.click("#back");
+  check((await state())[1] === before, "Back after a new morning gives", (await state())[1], "not", before);
+  /* the same from the pause, and a day of one step leaves nothing behind */
+  await page.evaluate(() => {
+    boss.start("a2");
+    boss.act(boss.R.moves(boss.day.town, boss.s)[0]);
+    for (let n = 0; n < 900 && boss.busy; n++) boss.tick(0.05);
+  });
+  await page.click("#home");
+  await page.click("#card #ag");
+  check(await page.isDisabled("#back"), "a day of one step can be fetched");
+};
+
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
 for (const size of SIZES) {
@@ -4730,6 +4881,10 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss") || games.includes("judge-under-the-tree"))
     jobs.push({ run: (b) => visit(b, "back in the middle", size, false, backInTheMiddle) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
+  for (const g of games)
+    if (JUST_LOST[g]) jobs.push({ run: (b) => visit(b, `tapping on ${g}`, size, false, tappingOn(g)) });
+  if (games.includes("from-nobody-to-boss"))
+    jobs.push({ run: (b) => visit(b, "back and the card", size, false, backAndTheCard) });
   if (games.includes("something-is-wrong"))
     jobs.push({ run: (b) => visit(b, "nothing else was wrong", size, false, nothingElse) });
   if (games.includes("the-last-train"))

@@ -8,6 +8,7 @@ import {
   levelList,
   makeBits,
   saved,
+  settle,
   show,
   starRow,
   still,
@@ -261,6 +262,7 @@ const over = () => {
       if (kept) $("fs").onclick = again;
       if (losses > 1) $("tp").onclick = () => start(flight.id, true);
       $("lv").onclick = menu;
+      settle($("card"));
     };
     return;
   }

@@ -1,5 +1,5 @@
 // One more soldier: the finger, the cards, the list of levels, and what is heard. The rules are in rules.ts, the picture in world.ts.
-import { $, chaptersOf, figures, fonts, frames, levelList, show, starRow, still, t } from "../../../shared/kit";
+import { $, chaptersOf, figures, fonts, frames, levelList, settle, show, starRow, still, t } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { hand } from "./finger";
 import { AD, chapters, levels } from "./levels";
@@ -126,6 +126,7 @@ const over = () => {
       );
       $("ag").onclick = () => start(level.id);
       $("lv").onclick = menu;
+      settle($("card"));
     };
     return;
   }

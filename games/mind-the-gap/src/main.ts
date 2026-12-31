@@ -1,6 +1,6 @@
 // Mind the gap: the finger that draws and drags, the cards, the list of levels, and the fake ad. The rules are in rules.ts and crowd.ts, the
 // picture in world.ts.
-import { $, chaptersOf, figures, fonts, frames, levelList, show, starRow, still, t } from "../../../shared/kit";
+import { $, chaptersOf, figures, fonts, frames, levelList, settle, show, starRow, still, t } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { DT, HALF, type Point } from "./crowd";
 import { AD, chapters, levels } from "./levels";
@@ -212,6 +212,7 @@ const lostCard = () => {
     fight();
   };
   $("lv").onclick = menu;
+  settle($("card"));
 };
 const wonCard = () => {
   const n = starsOf(g),

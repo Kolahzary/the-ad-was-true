@@ -1,5 +1,5 @@
 // From nobody to boss: the finger, the hours of a day, the cards and the list of days.
-import { $, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { curve, type G } from "./brush";
 import { thing } from "./people";
@@ -110,7 +110,7 @@ const strip = () => {
     has = Array.from({ length: n }, (_, i) => (s.held[i] ? icon(s.held[i]) : `<u></u>`)).join("");
   $("strip").innerHTML =
     `<div><i>Level</i><b>${s.level}<small> of ${w.deals[R.TOP]!.lv}</small></b></div><div><i>Coins</i><b>${icon("coin")}${s.coins}</b></div><div><i>${n > 1 ? "Four hands" : "Hands"}</i><b>${has}</b></div><div class="${s.heart ? "" : "no"}"><i>Heart</i><b>${icon("heart")}</b></div>`;
-  ($("back") as HTMLButtonElement).disabled = !past.length;
+  ($("back") as HTMLButtonElement).disabled = !past.length && !thrown;
   const r = pick < 0 || pick === R.SLEEP ? null : R.trip(w, s, pick),
     bed = mode === "play" && R.canSleep(w, s) && (pick < 0 || pick === R.SLEEP) && !busy();
   ($("do") as HTMLButtonElement).disabled = !bed && (!r || !!r.no);
@@ -134,6 +134,7 @@ const start = (id: string) => {
   s = R.begin(w);
   past = [];
   went = [];
+  thrown = null;
   film = [];
   to = after = pending = null;
   pick = tip = -1;
@@ -148,6 +149,16 @@ const start = (id: string) => {
   strip();
   size();
   between.played(`${days.indexOf(day) + 1}, ${day.name}`, day.id);
+};
+/** A day that somebody has thrown away for a new morning: "Back" can still fetch it. */
+let thrown: { s: R.State; past: R.State[]; went: number[] } | null = null;
+const anew = () => {
+  const q = { s: to ?? s, past, went };
+  start(day.id);
+  if (q.past.length < 2) return;
+  thrown = q;
+  say("", day.before, "“Back” returns to the day you had.");
+  strip();
 };
 const here = (i: number): Walker => ({ a: i, b: i, u: 0 });
 /** The hours between now and then, one by one. */
@@ -251,17 +262,25 @@ const arrived = (i: number) => {
   strip();
 };
 const back = () => {
-  if (!["play", "over"].includes(mode) || busy() || !past.length) return;
+  if (!["play", "over"].includes(mode) || busy() || !(past.length || thrown)) return;
   pending = null;
-  s = past.pop()!;
-  went.pop();
+  const fetched = !past.length;
+  if (fetched) {
+    ({ s, past, went } = thrown!);
+    thrown = null;
+  }
+  /* a day that was lost is good again one step before */
+  if (!fetched || s.gone & (1 << R.TOP) || !R.moves(w, s).length) {
+    s = past.pop()!;
+    went.pop();
+  }
   pick = tip = -1;
   mood = "look";
   dim = 0;
   mode = "play";
   only("hud", "panel");
   play("back");
-  say("", "One step back. It costs nothing.");
+  say("", fetched ? "This is the day you had." : "One step back. It costs nothing.");
   strip();
 };
 const card = (html: string, low = false) => {
@@ -284,8 +303,9 @@ const lost = () => {
       `<h2>${title}</h2><p>${text}</p><button class="go" id="bk">One step back</button><div class="two"><button id="ag">A new morning</button><button id="lv">All days</button></div>`,
       true,
     );
+    settle($("card"));
     $("bk").onclick = back;
-    $("ag").onclick = () => start(day.id);
+    $("ag").onclick = anew;
     $("lv").onclick = menu;
   };
 };
@@ -436,7 +456,7 @@ const pause = () => {
     `<h2>${day.name}</h2><ul>${rules()}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">A new morning</button><button id="lv">All days</button><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
-  $("ag").onclick = () => start(day.id);
+  $("ag").onclick = anew;
   $("lv").onclick = menu;
 };
 const resume = () => {
