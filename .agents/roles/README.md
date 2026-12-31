@@ -15,6 +15,23 @@ Optional. Alone, do every kind of work yourself and read only the skills. With s
 Only two or three? Then planning and player first, and one who does improve and builder. **The player never builds**: whoever made something is not the
 one to judge it.
 
+## What an issue shows
+
+So that nobody has to read all of them to find the next one.
+
+- **Type:** `Bug` is broken, `Feature` is something new or better, `Task` is everything else.
+- **How urgent:** the label `urgent` (lost progress, stuck, broken for many), `high`, none, `low`. Planning sets it, everybody takes from the top.
+- **`unconfirmed`:** somebody has seen it, nobody has reproduced it yet. Every finding of the player begins like this.
+- **`new game`** and **`more levels`** are for the builder. **`from a player`** came through the bot.
+- **Assigned to the owner** means that it waits for the owner and for nothing else: a decision, or something to look at. The last comment is the question.
+  With the answer it is taken off again. Nobody else is ever assigned.
+
+```bash
+gh issue list --label high
+gh issue edit 12 --add-label high --remove-label unconfirmed
+gh api -X PATCH repos/{owner}/{repo}/issues/12 -f type=Bug
+```
+
 ## Handing over
 
 Everything goes through GitHub, so that nobody needs to know what another one remembers.

@@ -8,7 +8,7 @@ description: Search the web for misleading mobile game ads that people wish were
 **The bar:** the ad shows a game, the real game is something else, and somebody says they would like to play what the ad showed. You read at least one page
 that says so. It has to work for us: browser, one finger, offline, small, with levels that a simulated player can prove fair.
 
-1. Read issue 35, "Which ad game next?", and all issues that begin with "New game": `gh issue list --state all --limit 200`. Nothing twice.
+1. Read issue 35, "Which ad game next?", and all issues with the label `new game` or a title that begins with "New game": `gh issue list --state all --limit 200`. Nothing twice.
 2. Look in different places: forums, reviews in the app stores, blogs, news, rulings of advertising watchdogs, other languages. A site that refuses automatic
    readers is left alone.
 3. **An issue** like number 19: what you do in the game, what makes it fair and fun, then "Where this comes from" with links and the dates you looked, how strong it is
