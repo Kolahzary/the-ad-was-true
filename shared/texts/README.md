@@ -37,11 +37,12 @@ the files, empty. `shared/texts.test.mjs` checks what a machine can check.
   joined, and Turkish has İ and ı.
 - Then `node tools/texts.mjs fill <game>`, translate, and add the game to `GAMES` in `tools/spoken.mjs`.
 
-## Not for everybody yet
+## Who sees which language
 
-`LIVE` at the top of the language part in `shared/between.js` says which languages people are offered. The others open with a link:
-`?language=tr` or `?language=fa` behind the address of any page, `?language=en` goes back. A language goes there when somebody who speaks it has
-read all of it.
+`LIVE` at the top of the language part in `shared/between.js` says which languages people get by themselves: the first one of their phone that is
+in it, in Telegram the one of Telegram. Anybody else sees English. What somebody chooses in Settings goes before all of that, and so does a link with
+`?language=tr`, `?language=fa` or `?language=en` behind the address of any page. A new language goes there when somebody who speaks it says yes
+to it. Until then only the link opens it.
 
 ## Words that come up everywhere
 
