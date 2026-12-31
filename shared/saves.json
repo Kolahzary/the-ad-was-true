@@ -143,7 +143,8 @@
     "judge": { "done": { "goose": 3, "pie": 2, "bell": 1 }, "seen": true },
     "rings": { "done": { "two": 3, "three": 2, "same": 3 }, "seen": true, "today": { "day": 20815, "row": 2 } },
     "runway": { "done": { "field": 3, "hill": 2, "bridge": 1 }, "seen": true },
-    "squad": { "done": { "road": 3, "wood": 2 }, "seen": true }
+    "squad": { "done": { "road": 3, "wood": 2 }, "seen": true },
+    "gap": { "done": { "gap": 3, "twigs": 1 }, "seen": true }
   },
   "keys": {
     "army-and-gates": "army",
@@ -187,7 +188,8 @@
     "judge-under-the-tree": "judge",
     "magicians-rings": "rings",
     "the-short-runway": "runway",
-    "one-more-soldier": "squad"
+    "one-more-soldier": "squad",
+    "mind-the-gap": "gap"
   },
   "tiles": {
     "army": "You are on level 6",
@@ -231,6 +233,7 @@
     "jdg": "6 of 108 stars",
     "mrg": "8 of 99 stars",
     "rwy": "6 of 96 stars",
-    "sqd": "5 of 42 stars"
+    "sqd": "5 of 42 stars",
+    "gap": "4 of 42 stars"
   }
 }

@@ -1,0 +1,20 @@
+{
+  "name": "mind-the-gap",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.mjs"
+  },
+  "texts": {
+    "levels.ts": [
+      "name",
+      "hint",
+      "title",
+      "blurb"
+    ]
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

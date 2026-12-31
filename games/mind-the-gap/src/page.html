@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mind the gap</title>
+    <meta
+      name="description"
+      content="Mind the gap really plays like the fake mobile ads: hundreds of soldiers run at your archers, and you draw the walls with your finger. Shut the way and they fetch their axes, leave a gap and few come at a time. Buy archers, drummers and dragons with the coins, and make two into one. 14 levels with rocks, a stream, big shields and hammers. It opens with a parody ad that draws the worst wall of all."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&family=Lilita+One&display=swap"
+    />
+    <style>
+      /*SHARED*/
+      :root {
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        color-scheme: light;
+        --ink: #38220e;
+        --gold: #ffcb45;
+        --goldd: #c98412;
+        --cream: #fff4dd;
+        --soft: #ecdcb8;
+        --dark: rgba(28, 20, 12, 0.72);
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: linear-gradient(#6f7a3c, #3b3a1f) fixed;
+        color: var(--ink);
+        font:
+          600 16px/1.35 "Baloo 2",
+          system-ui,
+          sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+      }
+      #hud {
+        top: calc(10px + var(--sat));
+        max-width: none;
+        padding: 0 10px;
+      }
+      #hud button {
+        background: var(--dark);
+        box-shadow: none;
+      }
+      #hud button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      #hud svg {
+        stroke: #fff;
+      }
+      .pill {
+        position: relative;
+        display: flex;
+        align-items: center;
+        height: 44px;
+        border-radius: 22px;
+        background: var(--dark);
+        color: #fff;
+        font:
+          400 23px/1 "Lilita One",
+          "Trebuchet MS",
+          sans-serif;
+      }
+      #purse {
+        margin-inline-start: auto;
+        padding: 0 16px 0 48px;
+        direction: ltr;
+      }
+      #purse canvas {
+        position: absolute;
+        left: -5px;
+        top: -3px;
+        width: 50px;
+        height: 50px;
+      }
+      #wood {
+        margin-inline-start: auto;
+        gap: 9px;
+        padding: 0 16px;
+        font-size: 18px;
+      }
+      #wood i {
+        width: clamp(56px, 22vw, 92px);
+        height: 13px;
+        border-radius: 7px;
+        background: rgba(0, 0, 0, 0.5);
+        overflow: hidden;
+      }
+      #wood i b {
+        display: block;
+        height: 100%;
+        border-radius: 7px;
+        background: linear-gradient(#d99a52, #9a5a26);
+      }
+      #under {
+        position: fixed;
+        top: calc(62px + var(--sat));
+        inset-inline: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        gap: 10px;
+        pointer-events: none;
+      }
+      #under span {
+        padding: 3px 11px;
+        border-radius: 12px;
+        background: var(--dark);
+        color: #fff;
+        font-size: 15px;
+        font-weight: 800;
+      }
+      #left {
+        margin-inline-start: auto;
+      }
+      #gate {
+        position: fixed;
+        translate: -50% -50%;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 13px 4px 9px;
+        border-radius: 14px;
+        background: var(--dark);
+        color: #fff;
+        font:
+          400 22px/1.15 "Lilita One",
+          "Trebuchet MS",
+          sans-serif;
+        pointer-events: none;
+        direction: ltr;
+      }
+      #gate svg {
+        width: 22px;
+        height: 25px;
+      }
+      #gate.hit {
+        animation: hit 0.25s;
+      }
+      @keyframes hit {
+        40% {
+          scale: 1.25;
+          background: #a3271a;
+        }
+      }
+      #cards {
+        --n: 3;
+        position: fixed;
+        inset-inline: 0;
+        bottom: max(10px, 1.4vh, var(--sab));
+        display: flex;
+        justify-content: center;
+        gap: min(4vw, 22px, calc(12vw / var(--n)));
+        pointer-events: none;
+      }
+      .c {
+        position: relative;
+        pointer-events: auto;
+        width: min(26vw, 140px, 14.5vh, calc((88vw - 16px) / var(--n)));
+        aspect-ratio: 0.72;
+        border-radius: 13px;
+        background: linear-gradient(160deg, #ffe9a8, #b97a1e 45%, #6f420c);
+        box-shadow: 0 5px 14px rgba(0, 0, 0, 0.55);
+        touch-action: none;
+        color: #fff;
+        font-family: "Lilita One", "Trebuchet MS", sans-serif;
+      }
+      .c.held {
+        transform: translateY(-8px);
+      }
+      .c .in {
+        position: absolute;
+        inset: 4px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 30%, #ffd98c, #e78a35 45%, #8b3b16);
+      }
+      .c[data-k="drummer"] .in {
+        background: radial-gradient(circle at 50% 30%, #fff0bd, #d9a23c 45%, #7d4a12);
+      }
+      .c[data-k="dragon"] .in {
+        background: radial-gradient(circle at 50% 30%, #bfe6ff, #4e86b8 45%, #1c3555);
+      }
+      .c[data-k="wood"] .in {
+        background: radial-gradient(circle at 50% 30%, #e7f2b4, #8fae45 45%, #3f5a1b);
+      }
+      .c img {
+        position: absolute;
+        left: 50%;
+        top: 0;
+        width: 112%;
+        transform: translateX(-50%);
+        pointer-events: none;
+      }
+      .c b {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 25%;
+        padding: 2px 0 1px;
+        background: #f6ead0;
+        color: var(--ink);
+        font-weight: 400;
+        font-size: clamp(14px, 3.6vw, 19px);
+        line-height: 1.2;
+        text-align: center;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      }
+      .c i {
+        position: absolute;
+        left: 9%;
+        right: 9%;
+        bottom: -3px;
+        height: 24%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        border: 2px solid #7a480f;
+        border-radius: 10px;
+        background: linear-gradient(#f0b84a, #b8741c);
+        font-style: normal;
+        font-size: clamp(16px, 5vw, 25px);
+        text-shadow: 0 2px 0 #6b3d08;
+        direction: ltr;
+      }
+      .c i canvas {
+        width: 1em;
+        height: 1em;
+      }
+      .no {
+        background: linear-gradient(160deg, #ddd, #777 45%, #444);
+      }
+      .no .in {
+        filter: grayscale(1) brightness(0.78);
+      }
+      .no i {
+        background: linear-gradient(#b9b9b9, #777);
+        border-color: #4c4c4c;
+        text-shadow: 0 2px 0 #444;
+      }
+      .no i canvas {
+        filter: grayscale(1);
+      }
+      /* this one makes somebody rise */
+      .c.up:not(.no)::after {
+        content: "";
+        position: absolute;
+        right: -7px;
+        top: -9px;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 2px solid #7a480f;
+        background: #ffc62e
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4l7 8h-4v8H9v-8H5z' fill='%235a2c08'/%3E%3C/svg%3E")
+          center/80%;
+      }
+      #say {
+        position: fixed;
+        left: 50%;
+        bottom: 27vh;
+        translate: -50% 0;
+        width: max-content;
+        max-width: min(88vw, 420px);
+        margin: 0;
+        padding: 9px 16px;
+        border-radius: 14px;
+        background: rgba(28, 20, 12, 0.78);
+        color: #fff;
+        font-size: 17px;
+        line-height: 1.3;
+        text-align: center;
+        text-wrap: balance;
+        pointer-events: none;
+      }
+      #say b {
+        display: block;
+        font:
+          400 20px/1.2 "Lilita One",
+          "Trebuchet MS",
+          sans-serif;
+        color: var(--gold);
+      }
+      #say.high {
+        bottom: auto;
+        top: calc(98px + var(--sat));
+        font-size: 16px;
+      }
+      #fight {
+        position: fixed;
+        left: 50%;
+        bottom: calc(max(30px, 5vh) + var(--sab));
+        translate: -50% 0;
+        width: auto;
+        padding: 6px 40px 10px;
+      }
+      #fight:disabled {
+        filter: grayscale(1);
+        opacity: 0.75;
+        cursor: default;
+      }
+      #wait {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        margin: 0;
+        color: #fff;
+        font-size: 20px;
+        font-weight: 800;
+      }
+      #card .tip {
+        padding: 8px 12px;
+        border-radius: 14px;
+        background: #f8e2ae;
+      }
+      #card ul {
+        list-style: none;
+        margin: 0 0 14px;
+        padding: 0;
+        text-align: start;
+        font-size: 15px;
+        line-height: 1.25;
+      }
+      #card li {
+        position: relative;
+        padding-block: 3px;
+        padding-inline-start: 20px;
+      }
+      #card li::before {
+        content: "";
+        position: absolute;
+        inset-inline-start: 4px;
+        top: 10px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--goldd);
+      }
+      #card {
+        position: fixed;
+        left: 50%;
+        top: calc(66px + var(--sat));
+        translate: -50% 0;
+        width: min(calc(100% - 24px), 400px);
+        max-height: calc(100% - 78px - var(--sat));
+        overflow: auto;
+        background: var(--cream);
+        border-radius: 26px;
+        padding: 20px 18px 18px;
+        text-align: center;
+        box-shadow:
+          inset 0 -7px #dfcb9c,
+          0 10px 40px rgba(20, 14, 5, 0.55);
+        animation: up 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+      #menu h1 {
+        font-size: clamp(42px, 13.5vw, 68px);
+        color: var(--gold);
+        line-height: 0.9;
+      }
+      section {
+        margin-top: 28px;
+      }
+      section h2 {
+        font-size: 23px;
+      }
+      section p {
+        margin: 3px 0 10px;
+        color: var(--soft);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .tiles button {
+        border-radius: 14px;
+        background: var(--cream);
+        color: var(--ink);
+        box-shadow: inset 0 -5px #d9c79d;
+        padding: 10px 0 13px;
+        text-align: center;
+      }
+      .tiles b {
+        display: block;
+        font:
+          400 21px/1.1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+      }
+      .tiles button:disabled {
+        background: #46482a;
+        color: #cfcb9c;
+        box-shadow: none;
+        cursor: default;
+      }
+      .tiles button:disabled .st svg {
+        fill: #77784c;
+      }
+      /* a short screen: the buttons first, the rules below them */
+      @media (max-height: 560px) {
+        #card:not([hidden]) {
+          display: flex;
+          flex-direction: column;
+        }
+        #card > * {
+          flex: none;
+        }
+        #card ul {
+          order: 1;
+          margin: 14px 0 0;
+        }
+      }
+      @media (max-height: 420px) {
+        #card {
+          top: calc(8px + var(--sat));
+          max-height: calc(100% - 16px - var(--sat));
+          padding-top: 14px;
+        }
+        #card .tip {
+          order: 1;
+          margin: 14px 0 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #card,
+        #gate.hit {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="cv"
+      aria-label="A field from above. Hundreds of soldiers wait at the top, archers stand on squares at the bottom. Draw walls between them with a finger."
+    ></canvas>
+    <div id="hud" hidden>
+      <button id="home" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+      <button id="undo" aria-label="Take back the last wall">
+        <svg viewBox="0 0 24 24"><path d="M4 5v5h5M4.6 10a8 8 0 1 1-.6 4" /></svg>
+      </button>
+      <button class="snd" aria-label="Turn sound off">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9h4l5-5v16l-5-5H4z" />
+          <path class="w" d="M17 9q3 3 0 6" />
+          <path class="x" d="m17 9 5 6m0-6-5 6" />
+        </svg>
+      </button>
+      <div class="pill" id="wood">
+        <span>Wood</span><i><b></b></i>
+      </div>
+      <div class="pill" id="purse" hidden><canvas width="128" height="128"></canvas><span id="coins">0</span></div>
+    </div>
+    <div id="under" hidden><span id="more"></span><span id="left"></span></div>
+    <div id="gate" hidden>
+      <svg viewBox="0 0 22 25">
+        <path d="M11 1l9 3v8c0 6-4 10-9 12C6 22 2 18 2 12V4z" fill="#e8a52c" stroke="#fff" stroke-width="1.6" /></svg
+      ><span id="stands"></span>
+    </div>
+    <div id="cards" hidden>
+      <button class="c" data-k="archer">
+        <span class="in"><img src="card-archer.webp" alt="" draggable="false" /></span><b>Archer</b
+        ><i><canvas width="128" height="128"></canvas><span class="p"></span></i>
+      </button>
+      <button class="c" data-k="drummer">
+        <span class="in"><img src="card-drummer.webp" alt="" draggable="false" /></span><b>Drummer</b
+        ><i><canvas width="128" height="128"></canvas><span class="p"></span></i>
+      </button>
+      <button class="c" data-k="dragon">
+        <span class="in"><img src="card-dragon.webp" alt="" draggable="false" /></span><b>Dragon</b
+        ><i><canvas width="128" height="128"></canvas><span class="p"></span></i>
+      </button>
+      <button class="c" data-k="wood">
+        <span class="in"><img src="card-wood.webp" alt="" draggable="false" /></span><b>Wood</b
+        ><i><canvas width="128" height="128"></canvas><span class="p"></span></i>
+      </button>
+    </div>
+    <p id="wait" hidden>One moment</p>
+    <p id="say" role="status" hidden></p>
+    <button class="go" id="fight" hidden>Fight!</button>
+    <div id="ad" hidden>
+      <p>Ad (a fake one)</p>
+      <button id="skip">Skip ad</button>
+      <h2 id="cap"></h2>
+    </div>
+    <div id="card" role="dialog" hidden></div>
+    <div id="menu" hidden>
+      <div>
+        <header>
+          <button class="all" data-all>
+            <svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>All games
+          </button>
+          <h1>Mind the gap</h1>
+          <button class="snd" aria-label="Turn sound off">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9h4l5-5v16l-5-5H4z" />
+              <path class="w" d="M17 9q3 3 0 6" />
+              <path class="x" d="m17 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <p id="total"></p>
+        </header>
+        <button class="go" id="go">Play</button>
+        <div id="chapters"></div>
+        <button id="watch">Watch the fake ad again</button>
+      </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script src="../../shared/between.js"></script>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>

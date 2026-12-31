@@ -35,6 +35,7 @@ export const LEVELS = {
   "king-on-the-wall": { save: "kingwall", from: "levels.ts", but: ["tip", "habit"] },
   "magicians-rings": { save: "rings", from: "shows.ts", list: (m) => m.shows, but: ["name", "say", "after"] },
   "the-short-runway": { save: "runway", from: "levels.ts", but: ["say", "key", "tip", "pick", "stops", "sky"] },
+  "mind-the-gap": { save: "gap", from: "levels.ts", but: ["hint"] },
   "one-more-soldier": { save: "squad", from: "levels.ts", but: ["hint", "stars", "look"] },
   "number-tower": { save: "numtower", dirs: [`${THEIRS}/tower-levels`, "levels"], but: ["hint", "solution", "stars"] },
   "picnic-panic": { save: "picnicTables", from: "tables.js", list: (m) => m.TABLES, but: ["say", "airSigns"] },
