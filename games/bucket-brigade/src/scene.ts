@@ -71,7 +71,8 @@ const rnd = (i: number, k: number) => {
 };
 
 /* ---------- where things are on the screen ---------- */
-export const eye = { w: 360, h: 640, cx: 180, far: 90, near: 520, u: 35, roof: 580, dpr: 1 };
+/** top: nothing that has to be read stands above it, there is the message. */
+export const eye = { w: 360, h: 640, cx: 180, far: 90, near: 520, u: 35, roof: 580, dpr: 1, top: 0 };
 /** Screen place of a point on the street, and how long one step is there. */
 export const at = (x: number, z: number): [number, number, number] => {
   const s = DEEP / (z + DEEP);
@@ -517,18 +518,22 @@ const glass = (g: G, f: Fire, l: Level, v: Look, i: number) => {
     g.scale(k, k);
     pump(g, v.t, on, b.need);
     g.restore();
-    /* what it wants and what it gives */
-    const left = b.need - on,
+    /* what it wants and what it gives. Below the pump, or it covers the number of the barrel behind it,
+       and beside it when the phone lies on its side: there the words at the start stand below */
+    const flat = eye.w > eye.h,
+      sx = x - (flat ? u * 3 : 0),
+      sy = y - (flat ? u * 1.8 : 0),
+      left = b.need - on,
       more = left > 9 ? u * 0.26 : 0;
-    box(g, x - u * 1.15 - more, y - u * 3.75, u * 2.3 + more * 2, u * 1.1, u * 0.28);
+    box(g, sx - u * 1.15 - more, sy + u * 0.5, u * 2.3 + more * 2, u * 1.1, u * 0.28);
     done(g, "#fff3d6", 2);
-    words(g, `${left}`, x - u * 0.66 - more * 0.7, y - u * 2.92, u * 0.86, INK, 0);
-    const px = x - u * 0.12 + more * 0.6;
-    oval(g, px, y - u * 3.42, u * 0.17);
+    words(g, `${left}`, sx - u * 0.66 - more * 0.7, sy + u * 1.33, u * 0.86, INK, 0);
+    const px = sx - u * 0.12 + more * 0.6;
+    oval(g, px, sy + u * 0.83, u * 0.17);
     done(g, INK, 0);
-    box(g, px - u * 0.24, y - u * 3.22, u * 0.48, u * 0.36, u * 0.14);
+    box(g, px - u * 0.24, sy + u * 1.03, u * 0.48, u * 0.36, u * 0.14);
     done(g, INK, 0);
-    words(g, `×${b.times ?? 2}`, x + u * 0.65 + more * 0.8, y - u * 2.92, u * 0.86, "#2f7fc8", 0);
+    words(g, `×${b.times ?? 2}`, sx + u * 0.65 + more * 0.8, sy + u * 1.33, u * 0.86, "#2f7fc8", 0);
     return;
   }
   oval(g, x, y + u * 0.1, w * 0.66, w * 0.2);
@@ -586,15 +591,7 @@ const bucket = (g: G, sign: string, x: number, y: number, u: number, t: number) 
   if (u > 9) words(g, sign === "x" ? "−3" : sign === "2" ? "×2" : `+${sign}`, 0, k * 0.02, k * 1.02);
   g.restore();
 };
-const stove = (
-  g: G,
-  z: number,
-  hp: number,
-  max: number,
-  w: Pick<Big, "gift"> & { col: number; wide: number },
-  t: number,
-  cold: boolean,
-) => {
+const stove = (g: G, z: number, w: Pick<Big, "gift"> & { col: number; wide: number }, t: number, cold: boolean) => {
   const [x, y, u] = at((middle(w.col) + middle(w.col + w.wide - 1)) / 2, z),
     k = (u * w.wide * 0.6) / 40,
     s = cold ? 0 : Math.sin(t * 5);
@@ -645,15 +642,29 @@ const stove = (
     words(g, `×${w.gift}`, -6, -58, 9.5, "#fff", 2.6);
   }
   g.restore();
-  const wd = Math.max(26, 34 * k),
-    ty = y - (w.gift ? 80 : 74) * k;
+};
+/** What it still takes to put a stove out. Over the mist and below the message, it is the number to plan with. */
+const stoveNumber = (
+  g: G,
+  z: number,
+  hp: number,
+  max: number,
+  w: Pick<Big, "gift"> & { col: number; wide: number },
+) => {
+  const [x, y, u] = at((middle(w.col) + middle(w.col + w.wide - 1)) / 2, z),
+    k = (u * w.wide * 0.6) / 40,
+    size = Math.max(13, 14 * k),
+    wd = Math.max(26, 34 * k),
+    ty = Math.max(y - (w.gift ? 80 : 74) * k, eye.top + size + 9);
+  g.globalAlpha = Math.max(0, Math.min(1, 3 - (2 * z) / SIGHT));
   box(g, x - wd / 2, ty - 5, wd, 6, 3);
   done(g, "#3a2540", 1.4);
   if (hp > 0) {
     box(g, x - wd / 2 + 1, ty - 4, Math.max(2, (wd - 2) * (hp / max)), 4, 2);
     done(g, "#ff5c49", 0);
   }
-  words(g, `${Math.ceil(hp)}`, x, ty - 7, Math.max(13, 14 * k));
+  words(g, `${Math.ceil(hp)}`, x, ty - 7, size);
+  g.globalAlpha = 1;
 };
 const drawFlames = (g: G, f: Fire, v: Look, from: number, to: number) => {
   const cold = f.t < f.frozen;
@@ -829,7 +840,7 @@ export const drawScene = (g: G, f: Fire, l: Level, v: Look, dt: number, mist: nu
   for (const w of bigs) {
     if (w.z > to) continue;
     drawFlames(g, f, v, w.z, to);
-    stove(g, w.z, w.hp, w.max, w, v.t, f.t < f.frozen);
+    stove(g, w.z, w, v.t, f.t < f.frozen);
     to = w.z;
   }
   drawFlames(g, f, v, 0, to);
@@ -841,6 +852,7 @@ export const drawScene = (g: G, f: Fire, l: Level, v: Look, dt: number, mist: nu
     g.fillStyle = q;
     g.fillRect(0, eye.far - 14, eye.w, at(0, SIGHT * 0.62)[1] - eye.far + 14);
   }
+  for (const w of bigs) if (w.z <= SIGHT * 1.5) stoveNumber(g, w.z, w.hp, w.max, w);
   if (!v.ready && !f.over) jets(g, f, l, v);
   /* the helpers who stay */
   const stays = (["elephant", "smith", "pump"] as const).filter((w) => f.helpers[w] !== undefined);

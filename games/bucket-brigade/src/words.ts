@@ -79,8 +79,13 @@ export const whyLost = (f: Fire, l: Level): string => {
     if (after < 8 && l.buckets)
       return `${what}Only ${number(after)} of you went on from the pump. Go there a few buckets later.`;
   }
+  /* the golden bucket doubles as many as there are */
+  if (f.gold && !f.gold[1])
+    return `${what}The golden bucket came by without you. You were ${number(f.gold[0])}, and it would have made you ${number(f.gold[0] * 2)}.`;
+  if (f.gold && f.gold[0] < (l.gold ?? 0))
+    return `${what}You were only ${number(f.gold[0])} at the golden bucket, so it brought only ${number(f.gold[0])} more. Be ${number(l.gold!)} or more before it comes.`;
   /* somebody who would have helped, and wasn't out of reach */
-  const asleep = b && b.who !== "pump" && !tooDeep(f, b) ? b : undefined;
+  const asleep = !l.gold && b && b.who !== "pump" && !tooDeep(f, b) ? b : undefined;
   if (l.buckets && atAll < 5)
     return `${what}You were on the street, but ${hands(f.squad)} can't hold it, and you were ${atAll ? `at the buckets for only ${atAll === 1 ? "one second" : `${number(atAll)} seconds`}` : "never at the buckets"}.`;
   if (asleep && !f.barrel && asleep.who !== "snow")

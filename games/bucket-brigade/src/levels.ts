@@ -175,6 +175,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         name: "The golden bucket",
         say: "One golden bucket comes down the channel: twice as many of you. Be there, and be many.",
         key: "Be twelve or more before the golden bucket comes, and be there when it does. The smith can sleep on.",
+        gold: 12,
         squad: 5,
         pace: 1.25,
         from: 14,

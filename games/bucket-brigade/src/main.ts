@@ -98,6 +98,7 @@ const say = (t: string, sec = 5) => {
   $("say").textContent = t;
   $("say").classList.remove("off");
   show("say", true);
+  eye.top = $("say").getBoundingClientRect().bottom;
   told = sec;
 };
 const hud = () => {
