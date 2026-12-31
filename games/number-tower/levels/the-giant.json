@@ -1,0 +1,41 @@
+{
+  "id": "the-giant",
+  "name": "The giant",
+  "hint": "He is a 1129. Bring everything you can carry.",
+  "start": 15,
+  "w": 3,
+  "h": 6,
+  "falls": true,
+  "rooms": [
+    { "things": [{ "kind": "enemy", "n": 10 }] },
+    { "things": [{ "kind": "plus", "n": 8 }] },
+    { "things": [{ "kind": "enemy", "n": 23 }] },
+    { "things": [{ "kind": "enemy", "n": 101 }] },
+    { "things": [{ "kind": "times", "k": 2 }] },
+    { "things": [{ "kind": "plus", "n": 68 }] },
+    null,
+    { "things": [{ "kind": "plus", "n": 15 }] },
+    { "things": [{ "kind": "enemy", "n": 105 }] },
+    null,
+    { "things": [{ "kind": "enemy", "n": 330 }] },
+    { "things": [{ "kind": "enemy", "n": 2031 }] },
+    null,
+    null,
+    { "things": [{ "kind": "enemy", "n": 268 }] },
+    null,
+    null,
+    { "things": [{ "kind": "boss", "n": 1129 }] }
+  ],
+  "walls": [
+    [0, 1],
+    [1, 2],
+    [3, 4],
+    [4, 5],
+    [7, 8],
+    [10, 11]
+  ],
+  "entries": [0, 1, 2],
+  "solution": [0, 1, 2, 5, 8, 4, 3, 7, 10, 14, 17],
+  "best": 2301,
+  "seed": 578226
+}

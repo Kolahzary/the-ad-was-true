@@ -36,6 +36,8 @@ export interface TowerLevel {
   walls: [number, number][];
   /// Rooms that can be entered from outside.
   entries: number[];
+  /// Ours: every column is a tower of its own. An empty one tips onto the next, see `toppled`.
+  falls?: boolean;
   id?: string;
   name?: string;
   hint?: string;
@@ -125,6 +127,14 @@ export function validateLevel(input: unknown, campaign = false): TowerLevel {
     });
   });
   if (bosses !== 1) fail(`a level needs exactly one boss, this one has ${bosses}`);
+  if (level.falls) {
+    const high = Array.from({ length: level.w }, (_, c) => level.rooms.filter((r, i) => r && i % level.w === c).length);
+    high.forEach((h, c) => {
+      for (let f = 0; f < h; f++) if (!level.rooms[f * level.w + c]) fail(`tower ${c} has a gap at floor ${f}`);
+      if (h < 1 || (c > 0 && h < (high[c - 1] as number))) fail(`tower ${c} is too low for the one before to land on it`);
+    });
+    if (bossRoom(level) !== ((high[level.w - 1] as number) - 1) * level.w + level.w - 1) fail("the boss lives on top of the last tower");
+  }
   const exists = (i: number) => isInt(i) && i >= 0 && i < level.rooms.length && level.rooms[i] !== null;
   if (!Array.isArray(level.entries) || level.entries.length === 0) fail("the tower needs at least one entry");
   for (const e of level.entries) if (!exists(e)) fail(`entry ${e} is not a room`);

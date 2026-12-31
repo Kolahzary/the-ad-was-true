@@ -27,5 +27,22 @@
       "too-heavy",
       "avalanche"
     ]
+  },
+  {
+    "id": "7",
+    "title": "They fall over",
+    "blurb": "Several towers side by side. Empty one, and it tips onto the next.",
+    "levels": [
+      "timber",
+      "take-it-first",
+      "under-the-rubble",
+      "not-yet",
+      "not-so-heavy",
+      "good-riddance",
+      "domino",
+      "in-from-above",
+      "three-in-a-row",
+      "the-giant"
+    ]
   }
 ]

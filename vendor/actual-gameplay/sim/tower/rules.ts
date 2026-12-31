@@ -20,10 +20,13 @@ export type Happening =
   | { kind: "gain"; thing: number; op: "plus" | "times" | "minus" | "halve" | "mirror"; from: number; to: number }
   | { kind: "item"; thing: number };
 
+/// Ours: tower `from` tips over and lands on `room`. `hit` is false when that room was empty already.
+export interface Fall { from: number; room: number; hit: boolean }
+
 export type LossCause = "fight" | "floor" | "drain" | "halve" | "stuck";
 
 export type EnterResult =
-  | { result: "move"; state: TowerState; events: Happening[] }
+  | { result: "move"; state: TowerState; events: Happening[]; fell: Fall[] }
   | { result: "win"; state: TowerState; events: Happening[]; final: number }
   | { result: "loss"; cause: LossCause; reason: string; power: number; events: Happening[] };
 
@@ -65,6 +68,22 @@ const compile = (level: TowerLevel): Compiled => {
   const compiled: Compiled = { n, rooms: level.rooms, door, entry, locked, exists };
   cache.set(level, compiled);
   return compiled;
+};
+
+/// Ours: the cleared rooms after every empty tower has tipped onto the next one. The floor beside its top floor is squashed: it
+/// counts as cleared, whatever was in it is gone, and one can walk in there. That can empty the next tower, which then falls, too.
+export const toppled = (level: TowerLevel, mask: number, fell: Fall[] | null = null, before = mask): number => {
+  if (!level.falls) return mask;
+  const { exists } = compile(level), w = level.w;
+  const column = (c: number) => { let m = 0; for (let i = c; i < level.rooms.length; i += w) m |= 1 << i; return m & exists; };
+  for (let c = 0; c < w - 1; c++) {
+    const all = column(c);
+    if ((mask & all) !== all) continue;
+    const room = (countBits(all) - 1) * w + c + 1, hit = !(mask & (1 << room));
+    if ((before & all) !== all) fell?.push({ from: c, room, hit });
+    mask |= 1 << room;
+  }
+  return mask;
 };
 
 export const startState = (level: TowerLevel): TowerState => ({ power: level.start, keys: 0, mask: 0, turn: 0 });
@@ -237,11 +256,13 @@ export function enter(level: TowerLevel, state: TowerState, room: number, trace 
     return { result: "loss", cause: out.cause, reason: reasonOf(out.cause, out.a, out.b, out.boss), power: out.power, events };
   }
   const next: TowerState = { power: out.power, keys: out.keys, mask: state.mask | (1 << room), turn: state.turn + 1 };
+  const fell: Fall[] = [];
+  if (status === MOVE) next.mask = toppled(level, next.mask, fell, state.mask);
   if (status === WIN) return { result: "win", state: next, events, final: next.power };
   if (optionMask(c, next.mask, next.keys) === 0) {
     return { result: "loss", cause: "stuck", reason: NO_ROOM, power: next.power, events };
   }
-  return { result: "move", state: next, events };
+  return { result: "move", state: next, events, fell };
 }
 
 /// Stars for a win: 3 at the best number any order reaches, 2 at 60 percent of it or more.

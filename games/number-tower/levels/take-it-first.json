@@ -1,0 +1,25 @@
+{
+  "id": "take-it-first",
+  "name": "Take it first",
+  "hint": "A potion doesn't survive a tower.",
+  "start": 7,
+  "w": 2,
+  "h": 3,
+  "falls": true,
+  "rooms": [
+    { "things": [{ "kind": "enemy", "n": 2 }] },
+    { "things": [{ "kind": "enemy", "n": 4 }] },
+    { "things": [{ "kind": "plus", "n": 8 }] },
+    { "things": [{ "kind": "times", "k": 2 }] },
+    null,
+    { "things": [{ "kind": "boss", "n": 32 }] }
+  ],
+  "walls": [
+    [0, 1],
+    [2, 3]
+  ],
+  "entries": [0, 1],
+  "solution": [0, 1, 3, 2, 5],
+  "best": 66,
+  "seed": 3170
+}

@@ -249,6 +249,25 @@ const GAMES = {
       tower.hint();
     });
     await see("a hint");
+    /* what lay under a tower, and a room with no way in yet */
+    for (const [id, rooms] of [
+      ["under-the-rubble", [0, 2, 3, 5, 8]],
+      ["not-yet", [0, 1, 3, 7, 11]],
+      ["timber", [0, 3]],
+    ]) {
+      await page.evaluate(
+        ([id, rooms]) => {
+          tower.go(id);
+          for (const i of rooms) {
+            tower.tap(i);
+            for (let n = 0; n < 300 && tower.sim.busy; n++) tower.tick(0.05);
+          }
+          for (let n = 0; n < 40 && tower.mode === "play" && tower.sim.outcome; n++) tower.tick(0.05);
+        },
+        [id, rooms],
+      );
+      await see(`${id} after ${rooms.join()}`);
+    }
     await page.evaluate(() => tower.goDay());
     await see("the tower of the day");
   },

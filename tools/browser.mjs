@@ -1355,7 +1355,7 @@ const snowmen = async (page, check, look) => {
   await page.waitForFunction(() => window.tower?.mode === "menu");
   const total = await page.textContent("#total"),
     go = await page.textContent("#go");
-  check(total === "15 new towers are waiting!96 of 141 stars" && go === "Play 5-1", "the menu says", total, go);
+  check(total === "25 new towers are waiting!96 of 171 stars" && go === "Play 5-1", "the menu says", total, go);
   await look("new towers");
   const tap = async (i) => {
       const s = await page.evaluate((n) => tower.spot(n), i);
@@ -1392,6 +1392,65 @@ const snowmen = async (page, check, look) => {
   for (const i of [0, 2, 4]) await tap(i);
   const [tip, been] = await page.evaluate(() => [document.getElementById("tip").textContent, tower.hist.join()]);
   check(tip.includes("There is a wall in between") && been === "0,2", "at a closed floor it says", tip, been);
+};
+
+/** Number tower: somebody who had done all 47 sees that there are more. A tower that is empty falls on the next one, a room taken back stands
+ * it up again, one goes up it and through the hole, and the card says what lay under it. */
+const fallingTowers = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}number-tower/index.html`);
+  await page.waitForFunction(() => window.tower?.mode);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(tower.ORDER.slice(0, 47).map((id) => [id, 3]));
+    const known = Object.keys(tower.NEW).filter((k) => k !== "falls");
+    localStorage.setItem("numtower", JSON.stringify({ done, seen: true, known, day: "", dayStars: 0 }));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.tower?.mode === "menu");
+  const total = await page.textContent("#total"),
+    first = await page.textContent("#go");
+  check(total === "10 new towers are waiting!141 of 171 stars" && first === "Play 7-1", "the menu says", total, first);
+  const tap = async (i) => {
+      const s = await page.evaluate((n) => tower.spot(n), i);
+      await page.mouse.click(s.x + 9, s.y + 7);
+      await page.evaluate(() => {
+        for (let n = 0; n < 400 && (tower.sim.busy || n < 2); n++) tower.tick(0.05);
+      });
+    },
+    lies = () => page.evaluate(() => [...tower.fallen].join() + "/" + [...tower.flat].join()),
+    card = (text) =>
+      page
+        .waitForFunction((t) => document.getElementById("card").textContent.includes(t), text)
+        .then(
+          () => true,
+          () => false,
+        );
+  await page.click("#go");
+  check(await card("An empty tower tips onto the next one"), "falling towers aren't explained");
+  await look("what is new");
+  await page.click("#ok");
+  await tap(0);
+  await tap(3);
+  check(
+    (await page.textContent("#tip")).includes("He climbs up from below"),
+    "upstairs, before downstairs, it says nothing",
+  );
+  for (const i of [1, 2]) await tap(i);
+  check((await lies()) === "0/3", "the first tower lies", await lies());
+  await page.click("#undo");
+  check((await lies()) === "/", "after one step back it still lies", await lies());
+  await tap(2);
+  await look("it fell");
+  await tap(5);
+  check(await card("No order does better"), "7-1 isn't won through the hole");
+  for (const id of ["domino", "the-giant"]) {
+    await page.evaluate((id) => tower.go(id), id);
+    for (const i of await page.evaluate(() => tower.level.solution)) await tap(i);
+    check(await card("No order does better"), id, "isn't won by its own best order");
+  }
+  await page.evaluate(() => tower.go("under-the-rubble"));
+  for (const i of [0, 2, 3, 5, 8]) await tap(i);
+  check(await card("The key lies under the rubble"), "the card doesn't say where the key is");
+  await look("under the rubble");
 };
 
 /** Save the dog: draw an arch around him with a finger, say that it felt like cheating, send it, and watch exactly that. */
@@ -5307,6 +5366,7 @@ for (const size of SIZES) {
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "neighbours", size, false, neighbours) });
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "wind turns", size, false, windTurns) });
   if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "snowmen", size, false, snowmen) });
+  if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "falling towers", size, false, fallingTowers) });
 
   if (games.includes("save-the-dog"))
     jobs.push(
