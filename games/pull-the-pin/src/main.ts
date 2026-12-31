@@ -22,6 +22,7 @@ import {
   leaving,
   TAU,
   clamp,
+  figures,
   fonts,
   frames,
   keep,
@@ -30,9 +31,11 @@ import {
   makeBits,
   makeSound,
   midi,
+  percent,
   show,
   starRow,
   still,
+  t,
   type Chapter,
 } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
@@ -103,7 +106,7 @@ let rings: { x: number; y: number; r: number; c: string; t: number }[] = [];
 const store = () => keep("pullpin", JSON.stringify(save));
 const pct = (id: string) => {
   const p = (odds[id]?.win ?? 0) * 100;
-  return (p >= 10 ? Math.round(p) : Math.round(p * 10) / 10) + "%";
+  return percent(p >= 10 ? Math.round(p) : Math.round(p * 10) / 10);
 };
 
 /* ---------- sound ---------- */
@@ -346,7 +349,7 @@ const paintBack = () => {
     c.fillStyle = C.goldD;
     c.font = "800 13px 'Baloo 2',sans-serif";
     c.textAlign = "center";
-    c.fillText("EXIT", b.x + b.w / 2, b.y + b.h / 2 + 4);
+    c.fillText(t("EXIT"), b.x + b.w / 2, b.y + b.h / 2 + 4);
   }
 };
 
@@ -1163,7 +1166,7 @@ const draw = (dt: number) => {
         g.fillStyle = C.ink;
         g.font = "800 15px 'Baloo 2',sans-serif";
         g.textAlign = "center";
-        g.fillText("" + (i + 1), x - p.direction * 17, y - 14);
+        g.fillText(figures(i + 1), x - p.direction * 17, y - 14);
       }
     });
   }
@@ -1234,21 +1237,31 @@ const go = (id: string) => {
   show("ad", false);
   show("hud", true);
   show("hint", true);
-  $("name").textContent = `${label(id)} ${level.name}`;
-  between.played(`${label(id)} ${level.name}`, id);
-  $("odd").textContent = `Guessing wins ${pct(id)}`;
-  $("tip").textContent = cat4(level.hint ?? "");
+  const name = `${figures(label(id))} ${t(level.name)}`;
+  $("name").textContent = name;
+  between.played(name, id);
+  $("odd").textContent = t("Guessing wins {odds}", { odds: pct(id) });
+  $("tip").textContent = cat4(t(level.hint ?? ""));
 };
 const cat4 = (t: string) => t.replace("friend", "cat");
-const WHY: Record<string, string> = {
-  "Nothing left to pull.": "He cannot get there now",
-  "Settled short of the goal.": "He cannot get there now",
-  "The hero got cooked.": "He got cooked",
-  "The goblin got the hero.": "The goblin got him",
-  "The treasure melted.": "The gem melted",
-  "The treasure went down the drain.": "The gem went down the drain",
+const WHY: Record<string, { lost: string }> = {
+  "Nothing left to pull.": { lost: "He cannot get there now" },
+  "Settled short of the goal.": { lost: "He cannot get there now" },
+  "The hero got cooked.": { lost: "He got cooked" },
+  "The goblin got the hero.": { lost: "The goblin got him" },
+  "The treasure melted.": { lost: "The gem melted" },
+  "The treasure went down the drain.": { lost: "The gem went down the drain" },
+  "Flattened by a boulder.": { lost: "Flattened by a boulder" },
+  "He breathed the gas.": { lost: "He breathed the gas" },
+  "Too close to the blast.": { lost: "Too close to the blast" },
+  "The goblin got your friend.": { lost: "The goblin got your cat" },
+  "Your friend breathed the gas.": { lost: "Your cat breathed the gas" },
+  "Your friend got cooked.": { lost: "Your cat got cooked" },
+  "Your friend was flattened.": { lost: "Your cat was flattened" },
+  "Your friend was too close to the blast.": { lost: "Your cat was too close to the blast" },
 };
-const why = (reason: string) => WHY[reason] ?? cat4(reason).replace(/\.$/, "");
+/** Why it was lost, in English: that is also what comes with a try that is sent to us. */
+const why = (reason: string) => WHY[reason]?.lost ?? cat4(reason).replace(/\.$/, "");
 /** Leaving before the card is up must not lose the win. */
 const keepWin = () => {
   if (mode === "play" && sim.outcome?.won) over();
@@ -1265,7 +1278,10 @@ const menu = () => {
   /* whoever had finished the game sees that there is more */
   const fresh = chapters.slice(OLD).flatMap((c) => c.levels);
   if (chapters.slice(0, OLD).every((c) => c.levels.every((id) => save.done[id])) && !fresh.some((id) => save.done[id]))
-    $("total").insertAdjacentHTML("afterbegin", `${fresh.length} new levels are waiting, and it is cold in there!<br>`);
+    $("total").insertAdjacentHTML(
+      "afterbegin",
+      `${t("{n} new levels are waiting, and it is cold in there!", { n: fresh.length })}<br>`,
+    );
   tellUpdated(save, $("chapters"));
 };
 const list = levelList(chapters, levels, () => save.done, pct, go),
@@ -1284,11 +1300,11 @@ const over = () => {
     markWon(save, id);
     store();
     const all = ORDER.every((q) => save.done[q]);
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${all && !next ? "You finished the ad" : ["Got there", "Nicely done", "Perfect"][n - 1]}</h2><p>${hinted ? "The hint cost you one star. " : ""}Pulling pins at random wins this level ${pct(id)} of the time.</p>${next ? `<button class="go" id="nx">Next level</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Levels</button></div>${sendable()}`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(all && !next ? "You finished the ad" : n < 2 ? "Got there" : n < 3 ? "Nicely done" : "Perfect")}</h2><p>${hinted ? `${t("The hint cost you one star.")} ` : ""}${t("Pulling pins at random wins this level {odds} of the time.", { odds: pct(id) })}</p>${next ? `<button class="go" id="nx">${t("Next level")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Levels")}</button></div>${sendable()}`;
     if (next) $("nx").onclick = () => go(next);
   } else {
     between.lost();
-    c.innerHTML = `<h2>${why(o.reason)}</h2><p>${wayFrom(level, sim.pulled) ? "Those were the right pins, but too soon. Let it all come to rest before you pull the next one." : `The right order exists. It takes ${level.parPins} ${level.parPins === 1 ? "pull" : "pulls"}.`}</p><button class="go" id="ag">Try again</button><div class="two"><button id="hn">Show me a pull</button><button id="lv">Levels</button></div>${tried.n >= STUCK ? sendable() : ""}`;
+    c.innerHTML = `<h2>${t(why(o.reason))}</h2><p>${wayFrom(level, sim.pulled) ? t("Those were the right pins, but too soon. Let it all come to rest before you pull the next one.") : t(level.parPins === 1 ? "The right order exists. It takes 1 pull." : "The right order exists. It takes {n} pulls.", { n: level.parPins })}</p><button class="go" id="ag">${t("Try again")}</button><div class="two"><button id="hn">${t("Show me a pull")}</button><button id="lv">${t("Levels")}</button></div>${tried.n >= STUCK ? sendable() : ""}`;
   }
   $("ag").onclick = () => go(id);
   $("lv").onclick = menu;
@@ -1307,7 +1323,7 @@ const over = () => {
 /* ---------- send a try, and watch one ---------- */
 /** Lost this often, somebody may want to say so. */
 const STUCK = 3,
-  SEND = `<button class="send" id="send">Send us this try</button>`,
+  SEND = `<button class="send" id="send">${t("Send us this try")}</button>`,
   /** A try that is sent, or can't be, has no button. */
   sendable = () =>
     sendTo && sent !== pulls && chapters.slice(0, sends).some((c) => c.levels.includes(level.id)) ? SEND : "";
@@ -1325,15 +1341,15 @@ const thisTry = (): Try => ({
 const send = () => {
   const o = sim.outcome!,
     id = level.id,
-    t = thisTry(),
-    words = wordsOf(t, level, `${label(id)} ${level.name}`, o.won ? "" : why(o.reason)),
+    it = thisTry(),
+    words = wordsOf(it, level, `${label(id)} ${level.name}`, o.won ? "" : why(o.reason)),
     mine = pulls;
-  sendCard({ to: sendTo, words: () => words, packed: () => packed(t), sent: () => (sent = mine), back: over });
+  sendCard({ to: sendTo, words: () => words, packed: () => packed(it), sent: () => (sent = mine), back: over });
 };
 /** Plays a try again. It counts for nothing here. */
-const watch = (t: Try) => {
-  load(t.level);
-  shown = t;
+const watch = (it: Try) => {
+  load(it.level);
+  shown = it;
   mode = "show";
   overAt = 0;
   tried = { id: "", n: 0 };
@@ -1342,18 +1358,31 @@ const watch = (t: Try) => {
   show("ad", false);
   show("hud", true);
   show("hint", false);
-  $("name").textContent = `${label(t.level)} ${level.name}`;
-  $("odd").textContent = "Somebody's try";
-  $("tip").textContent = "You are watching how somebody else did it";
+  $("name").textContent = `${figures(label(it.level))} ${t(level.name)}`;
+  $("odd").textContent = t("Somebody's try");
+  $("tip").textContent = t("You are watching how somebody else did it");
 };
-const watched = (t: Try) => {
+const watched = (it: Try) => {
   const o = sim.outcome,
-    same = !!o && (o.won ? o.stars : 0) === t.stars;
+    same = !!o && (o.won ? o.stars : 0) === it.stars;
   mode = "over";
+  const says = [
+    it.tries === 1
+      ? t(it.hints ? "On the first try, with hints." : "On the first try, without hints.")
+      : t(it.hints ? "After {n} tries, with hints." : "After {n} tries, without hints.", { n: it.tries }),
+  ];
+  if (!same) {
+    says.push(
+      it.stars
+        ? t("For them it ended differently: they got there with {n} of 3 stars.", { n: it.stars })
+        : t("For them it ended differently: they did not get there."),
+    );
+    if (it.rules !== rulesOf(it.level)) says.push(t("The game has changed since."));
+  }
   $("card").innerHTML =
-    `<h2>${!o ? "Nothing more happens" : o.won ? "Got there" : why(o.reason)}</h2><p>${t.tries === 1 ? "On the first try" : `After ${t.tries} tries`}, ${t.hints ? "with" : "without"} hints.${same ? "" : ` For them it ended differently: they ${t.stars ? `got there with ${t.stars} of 3 stars` : "did not get there"}.${t.rules === rulesOf(t.level) ? "" : " The game has changed since."}`}</p><button class="go" id="me">Play it yourself</button><div class="two"><button id="ag">Watch again</button><button id="lv">Levels</button></div>`;
-  $("me").onclick = () => go(t.level);
-  $("ag").onclick = () => watch(t);
+    `<h2>${t(!o ? "Nothing more happens" : o.won ? "Got there" : why(o.reason))}</h2><p>${says.join(" ")}</p><button class="go" id="me">${t("Play it yourself")}</button><div class="two"><button id="ag">${t("Watch again")}</button><button id="lv">${t("Levels")}</button></div>`;
+  $("me").onclick = () => go(it.level);
+  $("ag").onclick = () => watch(it);
   $("lv").onclick = menu;
   show("card", true);
   $("me").focus({ preventScroll: true });
@@ -1361,17 +1390,19 @@ const watched = (t: Try) => {
 /** The try in the address, once: after that the page is the game again. */
 const fromLink = () => {
   if (!location.hash.startsWith("#try=")) return false;
-  const t = readTry(location.hash, levels);
+  const it = readTry(location.hash, levels);
   history.replaceState(null, "", location.pathname + location.search);
-  if (t) watch(t);
-  return !!t;
+  if (it) watch(it);
+  return !!it;
 };
 addEventListener("hashchange", fromLink);
 /* every right order wins when things come to rest between the pulls, see test.mjs: whoever loses with one was too quick */
 const stuckWords = () =>
-    wayFrom(level, sim.pulled)
-      ? "The right pins, but too soon. Restart, and wait in between"
-      : "He cannot get there now. Restart and try another pin",
+    t(
+      wayFrom(level, sim.pulled)
+        ? "The right pins, but too soon. Restart, and wait in between"
+        : "He cannot get there now. Restart and try another pin",
+    ),
   /** Nothing moves any more, and no order that begins with these pulls gets him there. */
   stuck = () => {
     if (!pulls.length || sim.finished || sim.dying || sim.winLatchedAt !== null) return false;
@@ -1386,16 +1417,16 @@ const hint = () => {
   const way = wayFrom(level, sim.pulled);
   /* a hint only helps from here if there is still a way */
   if (stuck() || sim.winLatchedAt !== null || (way && sim.pulled.length >= way.length)) {
-    $("tip").textContent = stuck() ? stuckWords() : "All the right pins are out. Wait for it";
+    $("tip").textContent = stuck() ? stuckWords() : t("All the right pins are out. Wait for it");
     return;
   }
   if (!way) {
-    $("tip").textContent = "That pull was a wrong turn. Restart for a hint";
+    $("tip").textContent = t("That pull was a wrong turn. Restart for a hint");
     return;
   }
   hinted = Math.min(way.length, Math.max(hinted, sim.pulled.length) + 1);
   hintAge = 5;
-  $("tip").textContent = "Ringed pins are the right order. Hints cost one star";
+  $("tip").textContent = t("Ringed pins are the right order. Hints cost one star");
 };
 
 /* The fake ad: he studies the right pin, then pulls the other one. */
@@ -1408,7 +1439,7 @@ const startAd = () => {
   show("hud", false);
   show("card", false);
   show("ad", true);
-  $("cap").textContent = "Only 2% can get the gem";
+  $("cap").textContent = t("Only 2% can get the gem");
 };
 const adStep = (dt: number) => {
   adT += dt;
@@ -1423,10 +1454,10 @@ const adStep = (dt: number) => {
   };
   handAt = adT < 2.6 ? mix(rest, to(right), (adT - 0.6) / 1) : mix(to(right), to(wrong), (adT - 2.6) / 0.7);
   handPress = adT > 1.7 && adT < 2.5 ? Math.abs(Math.sin(adT * 9)) * 0.7 : adT > 3.5 && adT < 3.8 ? 1 : 0;
-  if (adT > 2.2) $("cap").textContent = "Yes! That one!";
-  if (adT > 2.8) $("cap").textContent = "NO! Not that one!";
+  if (adT > 2.2) $("cap").textContent = t("Yes! That one!");
+  if (adT > 2.8) $("cap").textContent = t("NO! Not that one!");
   if (adT > 3.6 && !sim.pulled.length) sim.pull(wrong.id);
-  if (sim.dying || sim.outcome) $("cap").textContent = "Why are they always like this";
+  if (sim.dying || sim.outcome) $("cap").textContent = t("Why are they always like this");
   if ((sim.outcome && adT > 5.5 && (overAt += dt) > 1.3) || adT > 14) yourTurn();
 };
 const yourTurn = () => {
@@ -1436,7 +1467,7 @@ const yourTurn = () => {
   show("ad", false);
   mode = "over";
   const c = $("card");
-  c.innerHTML = `<h2>Your turn</h2><p>This is the real game, not a video of one. The odds are real too: every pull order of every level was tried and counted.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Levels</button></div>`;
+  c.innerHTML = `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. The odds are real too: every pull order of every level was tried and counted.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`;
   $("st").onclick = () => go(ORDER[0]);
   $("lv").onclick = menu;
   show("card", true);
@@ -1557,6 +1588,7 @@ Object.assign(window, {
     startAd,
     ORDER,
     levels,
+    reasons: Object.keys(WHY),
     view: () => ({ OX, OY, S, roof }),
   },
 });

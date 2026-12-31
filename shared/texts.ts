@@ -7,3 +7,5 @@ export const t = (english: string, values: Values = {}): string =>
   page?.text?.(english, values) ?? english.replace(/\{(\w+)\}/g, (all, k) => `${values[k] ?? all}`);
 /** A number, or a level like 2-3, that stands by itself, in the figures of the language. */
 export const figures = (v: string | number): string => page?.figures?.(v) ?? `${v}`;
+/** A percentage in the language: 8.3%, %8,3. */
+export const percent = (v: number): string => t("{n}%", { n: `${v}`.replace(".", t(".")) });

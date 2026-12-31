@@ -107,6 +107,8 @@ export const figure = (
   g.font = `400 ${size}px "Luckiest Guy","Arial Black",sans-serif`;
   g.textAlign = align;
   g.textBaseline = "alphabetic";
+  /* +5 is +5 in every language, also where one reads from right to left */
+  g.direction = "ltr";
   g.lineJoin = "round";
   g.strokeStyle = C.ink;
   g.lineWidth = size * 0.3;

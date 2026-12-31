@@ -19,6 +19,8 @@
   "Start over": "Baştan başla",
   "Your turn": "Sıra sende",
   "Play it for real": "Gerçekten oyna",
+  "{n}%": "%{n}",
+  ".": ",",
   "Turn sound on": "Sesi aç",
   "Turn sound off": "Sesi kapat",
   "Level {level}, {name}, {n} stars": "Bölüm {level}, {name}, {n} yıldız",

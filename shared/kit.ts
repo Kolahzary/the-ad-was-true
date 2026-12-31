@@ -1,8 +1,8 @@
 // What the games have in common: saving, sound, particles, the level list and the frame loop.
 import { TAU, clamp, midi } from "./maths.ts";
-import { figures, t } from "./texts.ts";
+import { figures, percent, t } from "./texts.ts";
 export { TAU, clamp, midi };
-export { figures, t };
+export { figures, percent, t };
 export const $ = (id: string) => document.getElementById(id)!;
 export const show = (id: string, on: boolean) => {
   $(id).hidden = !on;

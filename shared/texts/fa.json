@@ -19,6 +19,8 @@
   "Start over": "از اول",
   "Your turn": "نوبت توئه",
   "Play it for real": "واقعی بازی کن",
+  "{n}%": "{n}٪",
+  ".": "٫",
   "Turn sound on": "روشن کردن صدا",
   "Turn sound off": "خاموش کردن صدا",
   "Level {level}, {name}, {n} stars": "مرحله‌ی {level}، {name}، {n} ستاره",

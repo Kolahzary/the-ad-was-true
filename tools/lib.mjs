@@ -81,6 +81,7 @@ export const put = (name, html) => {
   mkdirSync(join(DIST, name), { recursive: true });
   writeFileSync(join(DIST, name, "index.html"), page);
   console.log(name || "start page", Math.round(page.length / 1024) + " KB");
+  if (name) speak(name);
 };
 
 /* Letters that our fonts don't have, in the same names, so that no page and no canvas has to ask for another font. Luckiest Guy and the other
@@ -157,7 +158,6 @@ export const game = async (name, licences = "") => {
     .replace("/*LICENCES*/", () => esc(licences))
     .replace("/*SCRIPT*/", () => out.outputFiles[0].text.replaceAll("</script", "<\\/script"));
   put(name, page);
-  speak(name);
 };
 
 /** Empties dist and fills dist/lib: Three.js, what the pages share, the fonts and all licence texts. */

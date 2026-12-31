@@ -54,6 +54,15 @@ const inCode = (code, name, names, tell) => {
   };
   visit(file);
 };
+/** In levels that are JSON: the strings under these names. */
+const inData = (v, names, say) => {
+  if (Array.isArray(v)) for (const x of v) inData(x, names, say);
+  else if (v && typeof v === "object")
+    for (const [k, x] of Object.entries(v)) {
+      if (names.includes(k) && typeof x === "string" && x) say(x);
+      else inData(x, names, say);
+    }
+};
 const INLINE = ["a", "b", "strong", "em", "i"],
   EMPTY = ["meta", "link", "input", "img", "br", "hr", "path", "circle", "rect"],
   SAID = ["aria-label", "alt", "placeholder", "title"],
@@ -110,7 +119,7 @@ const inPage = (html, say) => {
 };
 
 /** The pages that have texts of their own: the start page and the settings together, every game, and what games share. */
-const SHARED = ["kit.ts", "updated.ts", "ask.js", "send.ts"].map((f) => `shared/${f}`),
+const SHARED = ["texts.ts", "kit.ts", "updated.ts", "ask.js", "send.ts"].map((f) => `shared/${f}`),
   SITE = ["site/index.html", "site/settings.html", "shared/progress.js", "shared/devices.js"];
 export const PAGES = ["site", "shared", ...readdirSync(join(ROOT, "games"))];
 const folder = (page) => (page === "site" || page === "shared" ? page : `games/${page}`);
@@ -140,6 +149,17 @@ export const english = (page) => {
         .sort(),
     ])
       open(`${dir}/src/${f}`, texts[f]);
+    /* levels in JSON: "levels/*.json", from here or from vendor. A level in a later place counts instead of the one with the same file name */
+    const levels = {};
+    for (const [place, names] of Object.entries(texts))
+      if (place.endsWith("/*.json"))
+        for (const f of readdirSync(join(ROOT, dir, place.slice(0, -7)), { withFileTypes: true }).filter((f) =>
+          f.name.endsWith(".json"),
+        )) {
+          const all = JSON.parse(readFileSync(join(ROOT, dir, place.slice(0, -7), f.name), "utf8"));
+          levels[Array.isArray(all) ? `${place} ${f.name}` : f.name] = [all, names];
+        }
+    for (const [all, names] of Object.values(levels)) inData(all, names, say);
   }
   if (page !== "site" && page !== "shared") for (const s of english("shared")) all.delete(s);
   return [...all];

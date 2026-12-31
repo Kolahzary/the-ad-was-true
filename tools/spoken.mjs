@@ -49,6 +49,61 @@ const GAMES = {
       await see(outcome.won ? "won" : `lost, ${outcome.cause}`);
     }
   },
+  "number-tower": async (page, see) => {
+    for (const id of await page.evaluate(() => tower.ORDER)) {
+      await page.evaluate((id) => tower.go(id), id);
+      await see(id);
+    }
+    /* every way to lose, and all three stars */
+    const ends = [1, 2, 3].map((stars) => ({ won: true, stars, reason: "" }));
+    for (const reason of await page.evaluate(() => tower.reasons)) ends.push({ won: false, stars: 0, reason });
+    for (const outcome of ends) {
+      await page.evaluate((outcome) => {
+        tower.save.known = Object.keys(tower.NEW);
+        tower.go(tower.ORDER[8]);
+        tower.tap(tower.level.entries[0]);
+        for (let i = 0; i < 200 && tower.sim.busy; i++) tower.tick(0.05);
+        tower.sim.outcome = outcome;
+        for (let i = 0; i < 40 && tower.mode === "play"; i++) tower.tick(0.05);
+      }, outcome);
+      await page.waitForSelector("#card #ag:visible");
+      await see(outcome.reason || `${outcome.stars} stars`);
+    }
+    await page.evaluate(() => {
+      tower.go(tower.ORDER[1]);
+      tower.hint();
+    });
+    await see("a hint");
+    await page.evaluate(() => tower.goDay());
+    await see("the tower of the day");
+  },
+  "pull-the-pin": async (page, see) => {
+    for (const id of await page.evaluate(() => pin.ORDER)) {
+      await page.evaluate((id) => pin.go(id), id);
+      await see(id);
+    }
+    /* every way to lose, and all three stars */
+    const ends = [1, 2, 3].map((stars) => ({ won: true, stars, reason: "" }));
+    for (const reason of await page.evaluate(() => pin.reasons)) ends.push({ won: false, stars: 0, reason });
+    for (const outcome of ends) {
+      await page.evaluate((outcome) => {
+        pin.go(pin.ORDER[1]);
+        pin.sim.outcome = outcome;
+        for (let i = 0; i < 40 && pin.mode === "play"; i++) pin.tick(0.05);
+      }, outcome);
+      await page.waitForSelector("#card #ag:visible");
+      await see(outcome.reason || `${outcome.stars} stars`);
+    }
+    await page.click("#hn");
+    await see("a hint");
+    /* a wrong pull, and then a hint */
+    await page.evaluate(() => {
+      pin.go(pin.ORDER[1]);
+      pin.sim.pull(pin.sim.pins.find((p) => p.id !== pin.sim.level.solution[0]).id);
+      pin.hint();
+    });
+    await see("a wrong turn");
+  },
 };
 
 /** The visits: [name, go(page, check, look)] for each language. at: the address of the website. */
