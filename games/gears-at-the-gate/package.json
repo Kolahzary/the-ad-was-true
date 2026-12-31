@@ -8,5 +8,23 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "bulb.ts": [
+      "WHO"
+    ],
+    "levels.ts": [
+      "name",
+      "say",
+      "title",
+      "blurb"
+    ],
+    "main.ts": [
+      "AD_SAYS",
+      "WORD"
+    ],
+    "words.ts": [
+      "IN"
+    ]
   }
 }

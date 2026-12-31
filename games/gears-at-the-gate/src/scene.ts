@@ -1,4 +1,5 @@
 // The picture above the board: the gate from the side, what the machine drives, and who comes.
+import { figures } from "../../../shared/texts";
 import { FOES, HEARTS, NOSES, type Device, type Fight, type Foe } from "./fight";
 type G = CanvasRenderingContext2D;
 const TAU = Math.PI * 2,
@@ -396,7 +397,7 @@ export const scene = (g: G, b: Box, s: Shown) => {
       g.fillStyle = INK;
       g.textAlign = "left";
       g.textBaseline = "alphabetic";
-      g.fillText(`×${many}`, x + 8, b.y + 43);
+      g.fillText(figures(`×${many}`), x + 8, b.y + 43);
     });
   }
   g.restore();

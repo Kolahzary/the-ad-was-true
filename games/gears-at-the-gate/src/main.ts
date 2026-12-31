@@ -1,5 +1,18 @@
 // The gears at the gate: the board, the hand of the player, the lever, the cards and the list of levels.
-import { $, fonts, frames, keep, levelList, makeBits, saved, show, starRow, type Chapter } from "../../../shared/kit";
+import {
+  $,
+  figures,
+  fonts,
+  frames,
+  keep,
+  levelList,
+  makeBits,
+  saved,
+  show,
+  starRow,
+  t,
+  type Chapter,
+} from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { advice, notYet } from "./bulb";
 import { begin, FOES, HEARTS, STEP, step, type Device, type Fight } from "./fight";
@@ -162,13 +175,13 @@ const tray = () => {
   }
   [...$("slots").children].forEach((e, i) => {
     const n = left(l[i]);
-    e.querySelector("b")!.textContent = `${n}`;
+    e.querySelector("b")!.textContent = figures(n);
     e.classList.toggle("none", !n && held?.kind !== l[i]);
     e.classList.toggle("held", held?.kind === l[i]);
-    e.setAttribute("aria-label", `${WORD[l[i]]}, ${n} left`);
+    e.setAttribute("aria-label", t("{gear}, {n} left", { gear: t(WORD[l[i]]), n }));
   });
   const stop = mode === "fight" || (mode === "pause" && was === "fight");
-  $("lever").textContent = stop ? "Stop" : "Pull";
+  $("lever").textContent = t(stop ? "Stop" : "Pull");
   $("lever").classList.toggle("stop", stop);
 };
 /** The nearest peg on which the gear in the hand can sit. */
@@ -196,8 +209,8 @@ const start = (id: string, empty = false) => {
   mine = empty ? [] : sitting(b, save.left?.[level.id] ?? "");
   first = [];
   theta = 0;
-  $("name").textContent = `${list.label(level.id)} ${level.name}`;
-  between.played(level.name, level.id);
+  $("name").textContent = `${figures(list.label(level.id))} ${t(level.name)}`;
+  between.played(t(level.name), level.id);
   build();
   remember();
 };
@@ -213,8 +226,8 @@ const build = (keepSaying = false) => {
   air.fight = false;
   count();
   only("hud", "panel");
-  if (!keepSaying) say(level.say);
-  $("sub").textContent = `Third star: up to ${level.few} gears`;
+  if (!keepSaying) say(t(level.say));
+  $("sub").textContent = t("Third star: up to {n} gears", { n: level.few });
   tray();
   size();
 };
@@ -224,7 +237,7 @@ const pull = () => {
     mine = first.slice();
     between.tried(level.id);
     build(true);
-    say("Everybody back to where they were. Change what you like.");
+    say(t("Everybody back to where they were. Change what you like."));
     return;
   }
   if (mode !== "build") return;
@@ -238,8 +251,10 @@ const pull = () => {
     say(
       no ||
         (wrong >= 0
-          ? `The ${NAME[b.ends[wrong].name]} only winds the other way round. One gear more or less turns it.`
-          : "The crank turns, and nothing else does. The gears have to reach the ring with the picture."),
+          ? t("The {thing} only winds the other way round. One gear more or less turns it.", {
+              thing: t(NAME[b.ends[wrong].name]),
+            })
+          : t("The crank turns, and nothing else does. The gears have to reach the ring with the picture.")),
     );
     return;
   }
@@ -267,7 +282,7 @@ const over = () => {
     between.lost();
     after = () => {
       card(
-        `<h2>${f.why === "gate" ? "They broke the gate" : f.why === "in" ? "They are inside" : "The poor farmers"}</h2><p>${whyLost(b, r, f)}</p><button class="go" id="ag">Change the machine</button><div class="two"><button id="lv">Levels</button></div>`,
+        `<h2>${t(f.why === "gate" ? "They broke the gate" : f.why === "in" ? "They are inside" : "The poor farmers")}</h2><p>${whyLost(b, r, f)}</p><button class="go" id="ag">${t("Change the machine")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`,
         true,
       );
       $("ag").onclick = () => {
@@ -300,10 +315,28 @@ const over = () => {
   markWon(save, level.id);
   store();
   const i = levels.indexOf(level),
-    to = levels[i + 1];
+    to = levels[i + 1],
+    hits = HEARTS - f.hearts,
+    says = [
+      inside,
+      whole
+        ? t("Nobody touched the gate.")
+        : t(
+            hits === 1
+              ? "The gate was hit {n} time. The second star is for none."
+              : "The gate was hit {n} times. The second star is for none.",
+            { n: hits },
+          ),
+      t(
+        few
+          ? "{n} gears, and {few} were allowed for the third star."
+          : "{n} gears. The third star is for {few} or fewer.",
+        { n: most, few: level.few },
+      ),
+    ];
   after = () => {
     card(
-      `<div class="st big">${starRow(n)}</div><h2>The gate holds!</h2><ul>${inside ? `<li>${inside}</li>` : ""}<li>${whole ? "Nobody touched the gate." : `The gate was hit ${HEARTS - f.hearts} ${HEARTS - f.hearts === 1 ? "time" : "times"}. The second star is for none.`}</li><li>${few ? `${most} gears, and ${level.few} were allowed for the third star.` : `${most} gears. The third star is for ${level.few} or fewer.`}</li></ul>${to ? "" : "<p>That was the last one. They went home, and they have started to build a machine of their own.</p>"}<button class="go" id="nx">${to ? "Next" : "Levels"}</button><div class="two"><button id="ag">Again</button>${to ? `<button id="lv">Levels</button>` : ""}</div>`,
+      `<div class="st big">${starRow(n)}</div><h2>${t("The gate holds!")}</h2><ul>${says.map((s) => (s ? `<li>${s}</li>` : "")).join("")}</ul>${to ? "" : `<p>${t("That was the last one. They went home, and they have started to build a machine of their own.")}</p>`}<button class="go" id="nx">${t(to ? "Next" : "Levels")}</button><div class="two"><button id="ag">${t("Again")}</button>${to ? `<button id="lv">${t("Levels")}</button>` : ""}</div>`,
       true,
     );
     $("nx").onclick = () => (to ? start(to.id) : menu());
@@ -353,7 +386,13 @@ const fightOn = (dt: number) => {
         if (e.down) bits.burst(x, ground, 12, ["#d8b884", "#fff3d6", "#ffd23f"], 130, 300, 3.5, 0.45);
         else if (w) {
           bits.burst(x, y - 8, 4, ["#dfe8f2"], 80, 300, 2, 0.3);
-          if (w.kind !== "runner") say(`The blow was too weak: ×${short(e.force)}. It takes ×${FOES[w.kind].force}.`);
+          if (w.kind !== "runner")
+            say(
+              t("The blow was too weak: {force}. It takes {need}.", {
+                force: `×${short(e.force)}`,
+                need: `×${FOES[w.kind].force}`,
+              }),
+            );
         }
       } else if (e.what === "bang") {
         play("bang");
@@ -368,6 +407,8 @@ const fightOn = (dt: number) => {
     if (w) say(w);
   }
 };
+/** 0.2 in the language of the page. */
+const comma = (n: number) => `${n}`.replace(".", t("."));
 const short = (n: number) => (n < 0.2 ? "⅑" : n < 0.9 ? "⅓" : `${Math.round(n)}`);
 
 /* ---------- the hand ---------- */
@@ -421,7 +462,7 @@ $("slots").addEventListener("pointerdown", (e) => {
   if (!k || !canMove() || held) return;
   if (left(k) < 1) {
     play("no");
-    say(`No ${WORD[k]} left. You can take one off the board.`);
+    say(t("No {gear} left. You can take one off the board.", { gear: t(WORD[k]) }));
     return;
   }
   take(k, e.pointerId, e.clientX, e.clientY, liftOf(e));
@@ -450,7 +491,7 @@ cv.addEventListener("pointerdown", (e) => {
     );
     if (fixed) {
       play("no");
-      say("That one sits fast.");
+      say(t("That one sits fast."));
     }
     return;
   }
@@ -491,15 +532,17 @@ const hint = () => {
   const q = advice(level, b, mine, mode === "fight" ? f : null);
   tip = q.next;
   away = q.away.map((g) => g.at);
-  if (q.next) say(`A ${WORD[q.next.kind]} would do well here.`);
-  else if (away.length) say(q.first ? "Take the marked one away first." : "Take the marked one away, then it runs.");
+  if (q.next) say(t("A {gear} would do well here.", { gear: t(WORD[q.next.kind]) }));
+  else if (away.length) say(t(q.first ? "Take the marked one away first." : "Take the marked one away, then it runs."));
   else if (mode === "build")
     say(
-      level.then
-        ? "Good to begin with. Pull, and ask me again in the middle of the fight."
-        : "This one is ready. Pull the lever!",
+      t(
+        level.then
+          ? "Good to begin with. Pull, and ask me again in the middle of the fight."
+          : "This one is ready. Pull the lever!",
+      ),
     );
-  else say(notYet(level, q.nth, f) || "Leave it as it is now.");
+  else say(notYet(level, q.nth, f) || t("Leave it as it is now."));
 };
 
 /* ---------- the list ---------- */
@@ -530,7 +573,7 @@ const menu = () => {
   list.paint();
   /* somebody who had done them all before there were more */
   if (levels.slice(0, OLD).every((l) => save.done[l.id]) && !levels.slice(OLD).some((l) => save.done[l.id]))
-    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new levels are waiting!<br>`);
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new levels are waiting!", { n: levels.length - OLD })}<br>`);
   const next = levels.find((l) => !save.done[l.id]);
   if (next) document.querySelector(`#chapters [data-id="${next.id}"]`)?.classList.add("next");
   tellUpdated(save, $("chapters"));
@@ -541,9 +584,22 @@ const pause = () => {
   was = mode;
   mode = "pause";
   show("fast", false);
-  const has = (d: Device) => devices.includes(d);
+  const has = (d: Device) => devices.includes(d),
+    about = [
+      t("What touches, turns, and always the other way round."),
+      t("A small gear on an axle is quick, a big one is three times slower and three times as strong."),
+      b.belts.length && t("A belt: both of its wheels turn the same way, and equally fast."),
+      has("bow") && t("The bow: one arrow for every turn. A raider takes two, a shield none, a giant twelve."),
+      has("hammer") &&
+        t("The hammer: {one} for a raider, {three} for a shield, {nine} for a giant.", {
+          one: "×1",
+          three: "×3",
+          nine: "×9",
+        }),
+      has("door") && t("The door: up to the right, down to the left. Who stands before an open one gets in."),
+    ];
   card(
-    `<h2>${level.name}</h2><ul><li>What touches, turns, and always the other way round.</li><li>A small gear on an axle is quick, a big one is three times slower and three times as strong.</li>${b.belts.length ? "<li>A belt: both of its wheels turn the same way, and equally fast.</li>" : ""}${has("bow") ? "<li>The bow: one arrow for every turn. A raider takes two, a shield none, a giant twelve.</li>" : ""}${has("hammer") ? "<li>The hammer: ×1 for a raider, ×3 for a shield, ×9 for a giant.</li>" : ""}${has("door") ? "<li>The door: up to the right, down to the left. Who stands before an open one gets in.</li>" : ""}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Empty the board</button><button id="lv">Levels</button><button data-all>All games</button></div>`,
+    `<h2>${t(level.name)}</h2><ul>${about.map((s) => (s ? `<li>${s}</li>` : "")).join("")}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Empty the board")}</button><button id="lv">${t("Levels")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(level.id, true);
@@ -587,7 +643,7 @@ const startAd = () => {
   count();
   only("ad");
   size();
-  $("cap").textContent = AD_SAYS[0];
+  $("cap").textContent = t(AD_SAYS[0]);
 };
 const adTick = (dt: number) => {
   adT += dt;
@@ -606,21 +662,21 @@ const adTick = (dt: number) => {
       adStep++;
       mine.push(all[n]);
       play("put");
-      $("cap").textContent = AD_SAYS[Math.min(adStep, AD_SAYS.length - 1)];
+      $("cap").textContent = t(AD_SAYS[Math.min(adStep, AD_SAYS.length - 1)]);
     }
     return;
   }
   held = finger = null;
-  const t = adT - 1 - all.length * each;
-  if (t > 0.6 && adStep === all.length) {
+  const late_ = adT - 1 - all.length * each;
+  if (late_ > 0.6 && adStep === all.length) {
     adStep++;
     count();
     crunch = 0;
     mood = "sad";
     play("crunch");
-    $("cap").textContent = "STUCK?! Three in a ring!";
+    $("cap").textContent = t("STUCK?! Three in a ring!");
   }
-  if (t > 1) {
+  if (late_ > 1) {
     late += dt * 1.6;
     while (late >= STEP) {
       late -= STEP;
@@ -630,8 +686,8 @@ const adTick = (dt: number) => {
       }
     }
   }
-  if (t > 3.4) $("cap").textContent = "NOOOOO!";
-  if (t > 7) yourTurn();
+  if (late_ > 3.4) $("cap").textContent = t("NOOOOO!");
+  if (late_ > 7) yourTurn();
 };
 const yourTurn = () => {
   save.seen = true;
@@ -641,7 +697,7 @@ const yourTurn = () => {
   held = finger = null;
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. The gears really turn, or they don't. The same gears and the same horde at every try, nothing to buy, and no luck.</p><button class="go" id="st">Build it better</button><div class="two"><button id="lv">Levels</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. The gears really turn, or they don't. The same gears and the same horde at every try, nothing to buy, and no luck.")}</p><button class="go" id="st">${t("Build it better")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`,
   );
   $("st").onclick = () => {
     wake();
@@ -841,22 +897,23 @@ const plates = () => {
       down = e.name === "door" && s !== "still" && s !== "heavy" && r.speed[i] < 0,
       stuck = r.stuck.length > 0,
       text = stuck
-        ? "stuck"
+        ? t("stuck")
         : s === "still"
           ? e.heavy
-            ? `needs ×${e.heavy}`
-            : "still"
+            ? t("needs {n}", { n: `×${e.heavy}` })
+            : t("still")
           : s === "heavy"
-            ? "too heavy"
+            ? t("too heavy")
             : e.name === "door"
-              ? down
-                ? "goes down"
-                : "goes up"
+              ? t(down ? "goes down" : "goes up")
               : s === "wrong"
-                ? "wrong way"
+                ? t("wrong way")
                 : e.name === "bow"
-                  ? `every ${v > 5 ? 0.2 : v > 2 ? 0.7 : Math.round(2 / v)} s`
-                  : `×${short(1 / v)}, ${v > 5 ? "0.1" : v > 2 ? "0.3" : Math.round(1 / v)} s`,
+                  ? t("every {n} s", { n: comma(v > 5 ? 0.2 : v > 2 ? 0.7 : Math.round(2 / v)) })
+                  : t("{force}, {n} s", {
+                      force: `×${short(1 / v)}`,
+                      n: comma(v > 5 ? 0.1 : v > 2 ? 0.3 : Math.round(1 / v)),
+                    }),
       good = !stuck && s !== "still" && s !== "heavy" && (s === "good" || down);
     g.beginPath();
     g.roundRect(x - wide / 2, y - 12, wide, 24, 8);
@@ -1056,6 +1113,17 @@ Object.assign(window, {
     get busy() {
       return !!held;
     },
+    /* for tools/spoken.mjs: a machine, the lever, the bulb and a gear that sits fast */
+    set mine(gears: Gear[]) {
+      mine = gears;
+      count();
+      tray();
+    },
+    get rusty() {
+      return b.rusty[0]?.at;
+    },
+    pull,
+    hint,
     levels,
     start,
     menu,
@@ -1064,6 +1132,7 @@ Object.assign(window, {
     spots: (key: string) => gearsOf(b, key).map((q) => ({ ...q, x: X(q.at), y: Y(q.at) })),
   },
 });
+$("fast").textContent = figures("×2");
 save = saved("gears", save);
 /* a save that somebody else wrote into */
 if (!save.done || typeof save.done !== "object") save.done = {};

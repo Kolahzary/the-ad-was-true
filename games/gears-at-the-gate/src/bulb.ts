@@ -1,5 +1,6 @@
 // What the bulb says: one gear at a time, towards a machine that wins. No page in here.
-import type { Fight } from "./fight.ts";
+import { t } from "../../../shared/texts.ts";
+import type { Fight, Foe } from "./fight.ts";
 import { gearsOf, type Level } from "./levels.ts";
 import { fits, type Board, type Gear } from "./rules.ts";
 export interface Advice {
@@ -32,14 +33,35 @@ export const advice = (l: Known, b: Board, mine: Gear[], f: Pick<Fight, "t" | "a
   }
   return { nth, away: next ? [] : more, first: false, next };
 };
+/** One of a kind, several, and the last one of several. */
+const WHO: Record<Foe, [string, string, string]> = {
+  runner: ["the runner", "the runners", "one more runner"],
+  raider: ["the raider", "the raiders", "one more raider"],
+  shield: ["the shield", "the shields", "one more shield"],
+  giant: ["the giant", "the giants", "one more giant"],
+  farmer: ["the farmer", "the farmers", "one more farmer"],
+};
 /** When this machine is right for now and another one comes later: whom it waits for. "" if nothing changes any more. */
 export const notYet = (l: Known, nth: number, f: Pick<Fight, "all">): string => {
   const q = changes(l)[nth];
   if (!q) return "";
   const left = need(q, f).map((w) => w.kind),
-    kinds = [...new Set(left)],
-    list = kinds.map((k) => `the ${k}${left.filter((o) => o === k).length > 1 ? "s" : ""}`).join(" and "),
-    who = left.length === 1 && f.all.filter((w) => w.kind === left[0]).length > 1 ? `one more ${left[0]}` : list,
-    has = left.length === 1 ? "has" : "have";
-  return `Not yet. First ${who} ${has} to ${left.includes("farmer") ? "come in" : "go down"}. Then ask me again.`;
+    one = left.length === 1,
+    who = [...new Set(left)]
+      .map((k) => {
+        const several = left.filter((o) => o === k).length > 1,
+          more = one && f.all.filter((w) => w.kind === k).length > 1;
+        return t(WHO[k][several ? 1 : more ? 2 : 0]);
+      })
+      .reduce((a, b) => t("{a} and {b}", { a, b }));
+  return t(
+    left.includes("farmer")
+      ? one
+        ? "Not yet. First {who} has to come in. Then ask me again."
+        : "Not yet. First {who} have to come in. Then ask me again."
+      : one
+        ? "Not yet. First {who} has to go down. Then ask me again."
+        : "Not yet. First {who} have to go down. Then ask me again.",
+    { who },
+  );
 };

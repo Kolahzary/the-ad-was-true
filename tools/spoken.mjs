@@ -1221,6 +1221,200 @@ const GAMES = {
       await see(`the menu, ${n} days done`);
     }
   },
+  "gears-at-the-gate": async (page, see) => {
+    /* the plates above the board are painted: a text that is too wide for its plate is squeezed there */
+    await page.evaluate(() => {
+      window.squeezed = new Set();
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, wide) {
+        if (wide && this.measureText(text).width > wide * 1.12) squeezed.add(`${text} in ${Math.round(wide)} px`);
+        return fillText.call(this, text, x, y, wide);
+      };
+      window.build = (id, key) => {
+        gears.start(id, true);
+        gears.mine = gears.spots(key).map(({ kind, at }) => ({ kind, at }));
+        gears.tick(0.01);
+      };
+    });
+    /* what is said has a box of its own height. It grows, and then the board has no room */
+    const looks = async (step) => {
+      await see(step);
+      const { high, wide } = await page.evaluate(() => {
+        const wide = [...squeezed];
+        squeezed.clear();
+        return { high: document.querySelector("#say").offsetHeight, wide };
+      });
+      if (high > 92) throw new Error(`${step}: ${high} px for "${await page.textContent("#say")}"`);
+      if (wide.length) throw new Error(`${step}: squeezed on a plate: ${wide}`);
+    };
+    const levels = await page.evaluate(() =>
+      gears.levels.map(({ id, key, then, later, foes }) => ({ id, key, then, later, foes: foes.map(([k]) => k) })),
+    );
+    for (const { id, key, then, later } of levels) {
+      await page.evaluate((id) => gears.start(id, true), id);
+      await looks(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate(() => goBack());
+      /* one gear after the other, as the bulb says: what the plates say then */
+      const all = key.split(" ");
+      for (let n = 1; n <= all.length; n++) {
+        await page.evaluate(([id, key]) => build(id, key), [id, all.slice(0, n).join(" ")]);
+        if (n % 3 === 1 || n === all.length) await looks(`${id}, ${n} gears`);
+      }
+      await page.evaluate(() => (gears.pull(), gears.tick(0.01)));
+      await looks(`${id}, pulled`);
+      for (const next of [then, later])
+        if (next) {
+          await page.evaluate((key) => {
+            gears.mine = gears.spots(key).map(({ kind, at }) => ({ kind, at }));
+            gears.tick(0.01);
+          }, next[1]);
+          await looks(`${id}, changed`);
+        }
+    }
+    /* the lever with a machine that doesn't run, for each reason */
+    for (const [id, key] of [
+      ["wind", ""],
+      ["wind", "s5,3"],
+      ["left", "s5,3 s7,3 s9,3"],
+      ["rust", "s5,3 s4,4"],
+      ["wind", "s5,3 s4,4"],
+      ["men", "s4,6 s6,6 s8,6 s10,6 s12,6"],
+      ["farmers", "s7,5 s6,4 s5,3"],
+    ]) {
+      await page.evaluate(([id, key]) => (build(id, key), gears.pull(), gears.tick(0.01)), [id, key]);
+      await looks(`${id}, pulled with ${key || "nothing"}`);
+    }
+    /* the bulb: a gear to put, one in the way, one too many, ready, and in the fight */
+    for (const [id, key, pull] of [
+      ["wind", ""],
+      ["wind", "s5,3 s4,4"],
+      ["wind", "s5,3 s7,3 s9,3 s3,5"],
+      ["wind", "s5,3 s7,3 s9,3"],
+      ["wind", "s5,3 s7,3 s9,3", true],
+      ["quick", "s4,6"],
+      ["quick", "s4,6 b6,4"],
+      ["shut", "s6,6 s5,5 s4,4 b2,2 b8,2 b14,2"],
+      ["again", "s4,4 s5,5 s6,6 b2,2 b8,2 b14,2", true],
+    ]) {
+      await page.evaluate(
+        ([id, key, pull]) => {
+          build(id, key);
+          if (pull) gears.pull();
+          gears.hint();
+        },
+        [id, key, pull],
+      );
+      await looks(`${id}, a hint with ${key || "nothing"}${pull ? " in the fight" : ""}`);
+    }
+    /* back to before the lever, and a tap where nothing can be taken */
+    await page.evaluate(() => (gears.pull(), gears.pull()));
+    await looks("stopped");
+    const tap = (at) =>
+      page.evaluate(([x, y]) => {
+        const e = (type) => new PointerEvent(type, { clientX: x, clientY: y, pointerId: 5, bubbles: true });
+        document.querySelector("#cv").dispatchEvent(e("pointerdown"));
+        dispatchEvent(e("pointerup"));
+      }, at);
+    await page.evaluate(() => gears.start("rust", true));
+    await tap(await page.evaluate(() => gears.at(gears.rusty)));
+    await looks("a rusty gear");
+    for (const id of ["wind", "large", "quick"]) {
+      await page.evaluate(
+        ([id, key]) => build(id, key),
+        [id, { wind: "s5,3 s7,3 s9,3 s3,5", large: "b3,3 b7,3 b11,3 b13,5", quick: "d10,4" }[id]],
+      );
+      await page.evaluate(() => {
+        for (const b of document.querySelectorAll("#slots .none"))
+          b.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 5, bubbles: true }));
+      });
+      await looks(`${id}, an empty box`);
+    }
+    /* every reason for a lost fight, with a bow and without */
+    for (const [id, why, kind] of [
+      ["both", "farmer"],
+      ["both", "in"],
+      ["both", "gate", "runner"],
+      ["both", "gate", "raider"],
+      ["both", "gate", "shield"],
+      ["both", "gate", "giant"],
+      ["hard", "gate", "shield"],
+      ["hard", "gate", "giant"],
+      ["wind", "gate", "giant"],
+    ]) {
+      await page.evaluate(
+        ([id, why, kind]) => {
+          const l = gears.levels.find((l) => l.id === id);
+          build(id, l.key);
+          gears.pull();
+          Object.assign(gears.fight, { over: "lost", why });
+          if (kind) gears.fight.all = [{ kind, x: 0, hp: 1, gone: -1, in: false, wait: 0 }];
+          gears.tick(0.01);
+          gears.tick(5);
+        },
+        [id, why, kind],
+      );
+      await page.waitForSelector("#card #ag:visible");
+      await see(`${id}, lost: ${why} ${kind ?? ""}`);
+    }
+    /* won: nobody at the gate or some blows, few gears or many, and how many farmers are inside */
+    const farmers = (l) => l.foes.filter((k) => k === "farmer").length,
+      last = levels[levels.length - 1].id;
+    for (const [id, hearts, more] of [
+      ["wind", 6, false],
+      ["wind", 5, true],
+      ["wind", 2, true],
+      ...[1, 2, 3, 4].map((n) => [levels.find((l) => farmers(l) === n).id, 6, false]),
+      [last, 6, false],
+    ]) {
+      await page.evaluate(
+        ([id, hearts, more]) => {
+          const l = gears.levels.find((l) => l.id === id);
+          build(id, l.key + (more ? " s3,5" : ""));
+          gears.pull();
+          Object.assign(gears.fight, { over: "won", hearts });
+          gears.tick(0.01);
+          gears.tick(5);
+        },
+        [id, hearts, more],
+      );
+      await page.waitForSelector("#card #nx:visible");
+      await see(`${id}, won with ${hearts} hearts${more ? " and a gear too many" : ""}`);
+    }
+    /* a blow that is too weak, and farmers that wait for the door */
+    await page.evaluate(() => {
+      build("giant", "s5,5 s6,4 s7,3 s9,3 s11,3");
+      gears.pull();
+      for (
+        let i = 0;
+        i < 400 && gears.mode === "fight" && !/[31۳۱]/.test(document.querySelector("#say").textContent);
+        i++
+      )
+        gears.tick(0.1);
+    });
+    await looks("a weak blow");
+    await page.evaluate(() => {
+      build("farmers", gears.levels.find((l) => l.id === "farmers").key);
+      gears.pull();
+      gears.fight.all = gears.fight.all.slice(0, 1).map((w) => ({ ...w, x: 0 }));
+      gears.mine = gears.mine.slice(1);
+      gears.tick(0.02);
+    });
+    await looks("a farmer at the shut door");
+    /* the ad to its end */
+    await page.evaluate(() => (gears.menu(), document.querySelector("#watch").click()));
+    let said = "";
+    for (let i = 0; i < 400 && (await page.evaluate(() => gears.mode)) === "ad"; i++) {
+      const now = await page.evaluate(() => (gears.tick(0.25), document.querySelector("#cap").textContent));
+      if (now !== said) await see(`the ad: ${(said = now)}`);
+    }
+    await page.evaluate(() => {
+      gears.save.done = Object.fromEntries(gears.levels.slice(0, 15).map((l) => [l.id, 3]));
+      gears.menu();
+    });
+    await see("the menu, the old levels done");
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */

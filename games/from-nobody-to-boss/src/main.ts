@@ -148,7 +148,7 @@ const start = (id: string) => {
   say("", t(day.before), id === "a1" ? t("Tap a place to see what it is.") : "");
   strip();
   size();
-  between.played(`${days.indexOf(day) + 1}, ${day.name}`, day.id);
+  between.played(`${figures(days.indexOf(day) + 1)}, ${t(day.name)}`, day.id);
 };
 /** A day that somebody has thrown away for a new morning: "Back" can still fetch it. */
 let thrown: { s: R.State; past: R.State[]; went: number[] } | null = null;
