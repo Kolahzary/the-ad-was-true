@@ -597,7 +597,7 @@ const fighters = ({ g, held, mode }: Scene, dt: number, before: boolean) => {
     const u = held.card ? { kind: held.card, rank: 1 } : g.on[held.from];
     if (u && (held.card || away(held.from))) body(g, u, held.x, held.z, -1, 0.9);
     SQUARES.forEach((q, i) => goes(g, held, i) === 2 && arrow(q.x, q.z, i === over ? 1.3 : 1));
-  } else if (mode === "fight" && !before && g.on.every((u, q) => u || !open(g, q)))
+  } else if (mode === "fight" && !g.over && !before && g.on.every((u, q) => u || !open(g, q)))
     for (let a = 0; a < 10; a++) if (g.on.some((o) => fits(g.on[a], o))) arrow(SQUARES[a].x, SQUARES[a].z, 0.7);
 };
 const TRAIL = [0, 0.07, 0.1, 0.12],

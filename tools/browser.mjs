@@ -1873,6 +1873,127 @@ const oneMoreSoldier = async (page, check, look) => {
   await page.click("#nx");
   check(await page.evaluate(() => squad.run.l.id === "wood" && squad.mode === "ready"), "the next road waits");
 };
+/** Mind the gap: a finger shuts the way and reads why that was wrong, takes the wall back and draws two with a gap. Then it taps cards, drags
+ * one fighter onto another and wins. A wall drawn in the middle of the fight costs the wood that was bought. */
+const mindTheGap = async (page, check, look) => {
+  const { ANSWERS } = await import("../games/mind-the-gap/src/answers.ts");
+  await page.goto(`${origin}${SITE}mind-the-gap/index.html`);
+  await page.click("#skip");
+  await page.click("#st");
+  await page.waitForFunction(() => gap.mode === "draw");
+  await page.evaluate(() => {
+    gap.clock.own = true;
+    gap.draw(0.016);
+  });
+  const { width } = page.viewportSize(),
+    at = (x, z) => page.evaluate(([x, z]) => gap.seen(x, 0, z), [x, z]),
+    /* one line over the screen; a narrow phone ends before the hedge does */
+    drag = async (points) => {
+      const way = [];
+      for (const [x, z] of points) way.push(await at(x, z));
+      for (const p of way) p.x = Math.max(4, Math.min(width - 4, p.x));
+      await page.mouse.move(way[0].x, way[0].y);
+      await page.mouse.down();
+      for (const p of way.slice(1)) await page.mouse.move(p.x, p.y, { steps: 6 });
+      await page.mouse.up();
+    },
+    on = (sec) =>
+      page.evaluate((sec) => {
+        for (let i = 0; i < Math.round(sec * 30) && gap.mode === "fight"; i++) gap.tick(1 / 30 + 1e-9);
+        const { g } = gap;
+        return { over: g.over, why: g.why, coins: g.coins, wood: g.wood, posts: g.s.posts.length, t: g.s.t, on: g.on };
+      }, sec),
+    after = () =>
+      page.evaluate(() => {
+        for (let i = 0; i < 30; i++) gap.tick(0.1);
+        gap.draw(0.016);
+      }),
+    seen = () => page.evaluate(() => gap.draw(0.016)),
+    corners = (l) => l.filter((_, i) => i % 5 === 0 || i === l.length - 1);
+  check(await page.isDisabled("#fight"), "a fight without any wall");
+  await drag([
+    [-7.4, -7.5],
+    [7.4, -7.5],
+  ]);
+  await seen();
+  await look("shut");
+  await page.click("#fight");
+  let g = await on(100);
+  check(g.over === "lost" && g.why === "shut", "a shut way ends", g.over, g.why);
+  await after();
+  const says = await page.locator("#card").textContent();
+  check(says.includes("takes an axe"), "it says why", says);
+  await look("overrun");
+  await page.click("#nw");
+  check(await page.evaluate(() => gap.lines.length === 1), "the wall is still there to look at");
+  await page.click("#undo");
+  check(await page.evaluate(() => gap.lines.length === 0 && gap.left === 46), "the wood comes back");
+  for (const l of ANSWERS.gap["funnel 3 m"]) await drag(corners(l));
+  check(await page.evaluate(() => gap.lines.length === 2), "two walls");
+  await seen();
+  await look("a gap");
+  await page.click("#fight");
+  let merged = 0,
+    s = await on(0.1);
+  for (let i = 0; i < 260 && !s.over; i++) {
+    const pair = s.on.findIndex((u) => u?.kind === "archer" && u.rank === 1);
+    if (merged < 2 && s.on.filter((u) => u?.kind === "archer" && u.rank === 1).length > 5) {
+      /* by hand: the first one onto the last one */
+      const to = s.on.findLastIndex((u) => u?.kind === "archer" && u.rank === 1),
+        where = (q) => page.evaluate((q) => gap.SQUARES[q], q),
+        [a, b] = [await where(pair), await where(to)];
+      await drag([
+        [a.x, a.z],
+        [b.x, b.z],
+      ]);
+      s = await on(0.03);
+      check(s.on[to]?.rank === 2 && !s.on[pair], "one dragged onto another gives", JSON.stringify(s.on));
+      merged++;
+      continue;
+    }
+    const card = page.locator('.c[data-k="archer"]');
+    if (!(await card.evaluate((c) => c.classList.contains("no")))) await card.click();
+    if (i === 30) {
+      await seen();
+      await look("the fight");
+    }
+    s = await on(0.5);
+  }
+  check(merged === 2 && s.over === "won", "a finger with a plan is", s.over, s.why, "after", s.t);
+  check((await page.evaluate(() => gap.save.done.gap)) >= 2, "the win is not saved at once");
+  await after();
+  await page.waitForSelector("#nx:visible");
+  await look("won");
+  await page.click("#nx");
+  check(await page.evaluate(() => gap.mode === "draw" && gap.g.l.id === "twigs" && !gap.lines.length), "next level");
+  /* wood in the middle of the fight */
+  await page.evaluate(() => gap.start("later"));
+  for (const l of ANSWERS.later.small) await drag(corners(l));
+  await page.click("#fight");
+  g = await on(0.1);
+  for (let i = 0; i < 60 && g.coins < 120; i++) {
+    if (g.on.filter(Boolean).length < 5) await page.evaluate(() => document.querySelector(".c:not(.no)")?.click());
+    g = await on(0.5);
+  }
+  await page.locator('.c[data-k="wood"]').click();
+  g = await on(0.05);
+  check(g.wood === 10, "bought wood", g.wood);
+  const { posts } = g;
+  await drag([
+    [-1.6, -1.2],
+    [-1.4, 0.4],
+    [-1.4, 1.2],
+  ]);
+  g = await on(0.05);
+  check(g.posts > posts + 3 && g.wood < 8.5 && g.wood > 6, "a wall in the fight", g.posts - posts, g.wood);
+  await seen();
+  await look("new wood");
+  await page.keyboard.press("Escape");
+  check(await page.evaluate(() => gap.mode === "pause"), "a break in the fight");
+  await look("a break");
+  await page.click("#on");
+  check(await page.evaluate(() => gap.mode === "fight"), "and on");
+};
 /** The short runway: somebody who had finished it finds more flights. One stops on the way, may stand there as long as one likes, crashes after
  * the start, reads why, and goes on from the stop with a full tank. */
 const postOnTheWay = async (page, check, look) => {
@@ -4216,6 +4337,8 @@ for (const size of SIZES) {
   }
   if (games.includes("one-more-soldier"))
     jobs.push({ few: true, run: (b) => visit(b, "three places", size, true, oneMoreSoldier) });
+  if (games.includes("mind-the-gap"))
+    jobs.push({ few: true, run: (b) => visit(b, "walls and a gap", size, true, mindTheGap) });
   if (games.includes("judge-under-the-tree")) {
     jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
     jobs.push({ run: (b) => visit(b, "hand to hand", size, false, handToHand) });

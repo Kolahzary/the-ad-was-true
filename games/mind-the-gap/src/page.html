@@ -24,6 +24,8 @@
         --cream: #fff4dd;
         --soft: #ecdcb8;
         --dark: rgba(28, 20, 12, 0.72);
+        /* how wide the field is: on a wide screen it is a column in the middle */
+        --w: 100vw;
       }
       body {
         margin: 0;
@@ -39,9 +41,25 @@
         -webkit-touch-callout: none;
         overscroll-behavior: none;
       }
+      #cv {
+        inset: 0 auto auto 50%;
+        translate: -50% 0;
+        width: var(--w);
+        z-index: 0;
+      }
+      #around {
+        z-index: -1;
+        position: fixed;
+        inset: -40px;
+        background: url("land.webp") center/cover;
+        filter: blur(18px) brightness(0.62);
+      }
+      #cv[hidden] + #around {
+        display: none;
+      }
       #hud {
         top: calc(10px + var(--sat));
-        max-width: none;
+        max-width: var(--w);
         padding: 0 10px;
       }
       #hud button {
@@ -87,7 +105,7 @@
         font-size: 18px;
       }
       #wood i {
-        width: clamp(56px, 22vw, 92px);
+        width: clamp(56px, var(--w) * 0.22, 92px);
         height: 13px;
         border-radius: 7px;
         background: rgba(0, 0, 0, 0.5);
@@ -102,7 +120,9 @@
       #under {
         position: fixed;
         top: calc(62px + var(--sat));
-        inset-inline: 10px;
+        left: 50%;
+        translate: -50% 0;
+        width: calc(var(--w) - 20px);
         display: flex;
         justify-content: space-between;
         align-items: start;
@@ -157,13 +177,13 @@
         bottom: max(10px, 1.4vh, var(--sab));
         display: flex;
         justify-content: center;
-        gap: min(4vw, 22px, calc(12vw / var(--n)));
+        gap: min(22px, var(--w) * 0.04, var(--w) * 0.12 / var(--n));
         pointer-events: none;
       }
       .c {
         position: relative;
         pointer-events: auto;
-        width: min(26vw, 140px, 14.5vh, calc((88vw - 16px) / var(--n)));
+        width: min(var(--w) * 0.26, 140px, max(14.5vh, 62px), (var(--w) * 0.88 - 16px) / var(--n));
         aspect-ratio: 0.72;
         border-radius: 13px;
         background: linear-gradient(160deg, #ffe9a8, #b97a1e 45%, #6f420c);
@@ -208,7 +228,7 @@
         background: #f6ead0;
         color: var(--ink);
         font-weight: 400;
-        font-size: clamp(14px, 3.6vw, 19px);
+        font-size: clamp(14px, var(--w) * 0.036, 19px);
         line-height: 1.2;
         text-align: center;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -227,7 +247,7 @@
         border-radius: 10px;
         background: linear-gradient(#f0b84a, #b8741c);
         font-style: normal;
-        font-size: clamp(16px, 5vw, 25px);
+        font-size: clamp(14px, var(--w) * 0.15 / var(--n), 25px);
         text-shadow: 0 2px 0 #6b3d08;
         direction: ltr;
       }
@@ -269,7 +289,7 @@
         bottom: 27vh;
         translate: -50% 0;
         width: max-content;
-        max-width: min(88vw, 420px);
+        max-width: min(var(--w) * 0.88, 420px);
         margin: 0;
         padding: 9px 16px;
         border-radius: 14px;
@@ -444,6 +464,7 @@
       id="cv"
       aria-label="A field from above. Hundreds of soldiers wait at the top, archers stand on squares at the bottom. Draw walls between them with a finger."
     ></canvas>
+    <div id="around"></div>
     <div id="hud" hidden>
       <button id="home" aria-label="Pause">
         <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>

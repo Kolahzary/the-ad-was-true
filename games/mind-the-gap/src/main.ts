@@ -462,7 +462,10 @@ const lift = (e: PointerEvent) => {
 };
 addEventListener("pointerup", lift);
 addEventListener("pointercancel", lift);
-addEventListener("blur", drop);
+addEventListener("blur", () => {
+  drop();
+  if (mode === "draw" || mode === "fight") hud();
+});
 cv.addEventListener("contextmenu", (e) => e.preventDefault());
 for (const c of cards) {
   const k = c.dataset.k as Kind | "wood";
@@ -499,7 +502,8 @@ const guide = () => {
   }
   if (told < 2 && fullNow()) {
     told = 2;
-    if (!merged && !save.done[level.id]) tell(t("No room left? Drag one fighter onto another of the same kind."), 6);
+    if (!merged && !save.done[level.id] && levels.indexOf(level) < 5)
+      tell(t("No room left? Drag one fighter onto another of the same kind."), 6);
   }
   if (told < 3 && merged) {
     told = 3;
@@ -566,7 +570,9 @@ const fit = () => {
   fitStage();
   const p = seen(0, 1.2, 10.2);
   $("gate").style.left = `${p.x}px`;
-  $("gate").style.top = `${p.y}px`;
+  /* never behind the cards */
+  const cards = $("cards").getBoundingClientRect();
+  $("gate").style.top = `${cards.height ? Math.min(p.y, cards.top - 24) : p.y}px`;
 };
 world.onKnock(() => {
   const c = $("gate").classList;
@@ -683,6 +689,9 @@ void fonts("400 22px 'Lilita One'", "20px 'Luckiest Guy'", "800 16px 'Baloo 2'")
   T.DefaultLoadingManager.onLoad = () => {
     if (loaded) return;
     loaded = true;
+    /* whoever has skipped the ad already sees this field behind the card */
+    world.fence(g);
+    world.load(g);
     snd.prepare();
     warm();
     fit();

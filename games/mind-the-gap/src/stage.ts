@@ -9,6 +9,7 @@ const EL = Math.PI / 3,
   /** The land was seen by a camera of this angle and this shape. */
   FOV = 38,
   WIDE = 0.62,
+  MOST_WIDE = 0.72,
   FAR = 50,
   HALF_UP = Math.tan((FOV * Math.PI) / 360);
 export const ren = new T.WebGLRenderer({
@@ -22,10 +23,14 @@ export const scene = new T.Scene(),
 /** 0 draws everything, 3 the least. A slow phone gets there by itself. */
 export const quality = { less: 0 };
 
+/** Where the field is in the window: all of it, or a column in the middle of a wide one, so that nobody has to look for the crowd. */
+const view = { x: 0, w: 1, h: 1 };
 export const fit = () => {
-  const w = innerWidth,
-    h = innerHeight,
+  const h = innerHeight,
+    w = Math.min(innerWidth, Math.round(h * MOST_WIDE)),
     a = w / h;
+  Object.assign(view, { x: (innerWidth - w) / 2, w, h });
+  document.documentElement.style.setProperty("--w", `${w}px`);
   ren.setPixelRatio(Math.min([2, 1.6, 1.25, 1][quality.less], between.dots()));
   ren.setSize(w, h);
   cam.aspect = a;
@@ -38,17 +43,17 @@ export const fit = () => {
 /** Where a place of the land is on the screen. */
 export const seen = (x: number, y: number, z: number) => {
   const p = new T.Vector3(x, y, z).project(cam);
-  return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
+  return { x: view.x + ((p.x + 1) / 2) * view.w, y: ((1 - p.y) / 2) * view.h };
 };
 /** Which place of the land lies under a pixel. */
 export const ground = (px: number, py: number): [number, number] => {
-  const p = new T.Vector3((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2, 0.5).unproject(cam),
+  const p = new T.Vector3(((px - view.x) / view.w) * 2 - 1, 1 - (py / view.h) * 2, 0.5).unproject(cam),
     o = cam.position,
     k = -o.y / (p.y - o.y);
   return [o.x + (p.x - o.x) * k, o.z + (p.z - o.z) * k];
 };
 /** How far the screen reaches at this depth: on a narrow phone the hedge can lie beyond it. */
-export const rim = (z: number) => Math.abs(ground(innerWidth, seen(0, 0, z).y)[0]);
+export const rim = (z: number) => Math.abs(ground(view.x + view.w, seen(0, 0, z).y)[0]);
 
 const load = (name: string) => {
   const t = new T.TextureLoader().load(`${name}.webp`);

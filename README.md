@@ -428,6 +428,10 @@ Bugs and ideas for later are in the issues.
   plan have to win nearly every road, half of them also with a slow and sloppy hand, and thirteen lazy ones never: always at the tank, always at the
   belt, always at the horde, or from one to the next by the clock. What a road is about has to matter: nobody wins it who doesn't look at the
   red plates, the wind or the runners. `node test.mjs table` in its folder prints all roads.
+- **Mind the gap:** checks the wood, the crowd and the squares one by one, and that broken saves open. On every level a wall with a gap and a
+  hand that merges early wins, also with a crowd that is a little faster and a finger that trembles, and there is a second wall that does it too.
+  Whoever shuts the way, builds nothing, never merges, merges whatever fits or saves for the dragon loses. What a level is about has to
+  matter: the drum, the shields, the stream, the rocks, the wood for coins. `node strain.mjs` in its folder prints how near it is everywhere.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. On twelve levels up to 60 a finger that never
   looks must lose at least two of three. `node test.mjs table` in its folder prints who wins how often, with which gun.
