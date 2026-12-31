@@ -1,6 +1,6 @@
 // Three tools, one house: the hand of the player, the steps of the house, the cards and the street.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { curve, type G } from "./brush";
 import { unpack } from "./code";
@@ -341,6 +341,19 @@ const lost = () => {
   };
 };
 let pending: (() => void) | null = null;
+const won = () => {
+  if (isToday()) wonDay(save.today, day);
+  else {
+    save.done[home.id] = Math.max(save.done[home.id] || 0, hands <= least() ? 2 : 1);
+    markWon(save, home.id);
+  }
+  store();
+};
+/** After the last hand the rest happens by itself: leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "rest" || ((mode === "play" || mode === "pause") && hands && R.future(p, s).saved)) won();
+};
+leaving(keepWin);
 const safe = () => {
   mode = "over";
   mood = "glad";
@@ -351,16 +364,9 @@ const safe = () => {
     const [x, y] = middle(p, v, r);
     bits.burst(x, y, 12, ["#ffd23f", "#fff", "#7fc48a", "#59b7ee"], 160, 260, 4, 0.8, 1);
   }
-  const best = hands <= least();
-  let more = "";
-  if (isToday()) {
-    wonDay(save.today, day);
-    more = save.today.row > 1 ? `${save.today.row} days in a row.` : "Tomorrow there is another one.";
-  } else {
-    save.done[home.id] = Math.max(save.done[home.id] || 0, best ? 2 : 1);
-    markWon(save, home.id);
-  }
-  store();
+  won();
+  const best = hands <= least(),
+    more = !isToday() ? "" : save.today.row > 1 ? `${save.today.row} days in a row.` : "Tomorrow there is another one.";
   const i = houses.indexOf(home),
     to = houses.slice(i + 1).find((h) => !save.done[h.id]) ?? houses[i + 1],
     n = `${hands} ${hands === 1 ? "hand" : "hands"}`,
@@ -453,6 +459,7 @@ const hang = () => {
 };
 const menu = () => {
   stopFilm();
+  keepWin();
   pending = null;
   mode = "menu";
   only("menu");
@@ -486,6 +493,7 @@ const menu = () => {
 const pause = () => {
   if (mode === "ahead") stopFilm();
   if (mode !== "play") return;
+  keepWin();
   drop();
   mode = "pause";
   card(

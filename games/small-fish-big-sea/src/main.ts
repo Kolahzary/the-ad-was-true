@@ -1,6 +1,6 @@
 // Small fish, big sea: eat who is smaller, get away from who is bigger, until it is the other way round.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, clamp, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { daily } from "./daily.ts";
 import { DAYS } from "./days.ts";
@@ -258,6 +258,11 @@ const ended = () => {
   $("ag").onclick = () => start(id);
   if (!last) $("lv").onclick = menu;
 };
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "play" && s.over === "won") ended();
+};
+leaving(keepWin);
 const TOLD: [string, (p: S.Plan) => boolean][] = [
   ["Eat who is smaller than you: they have a light around them. Only those with teeth bite.", () => true],
   ["Who hunts you gives up when they can't see you, or after a few seconds.", () => true],
@@ -279,6 +284,7 @@ const resume = () => {
   $("card").innerHTML = "";
 };
 const pause = () => {
+  keepWin();
   if (mode !== "play") return;
   mode = "pause";
   drag = null;

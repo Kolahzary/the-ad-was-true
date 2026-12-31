@@ -1,6 +1,6 @@
 // The sushi belt: a tap sends a plate onto the belt. Here are the steps between two taps, the cards and the weeks.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { bar, kitchenFor, layout, rowAt, rowUnder, seatOf, track, whoOf, type Shown, type View } from "./bar";
 import { curve, type G } from "./brush";
@@ -328,6 +328,20 @@ const lost = () => {
     $("lv").onclick = menu;
   };
 };
+const keepIt = () => {
+  if (isToday()) wonDay(save.today, day);
+  else {
+    save.done[night.id] = Math.max(save.done[night.id] || 0, wentBack ? 1 : 2);
+    markWon(save, night.id);
+  }
+  store();
+};
+/** The last plate may still be on its way, or be the next one: leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode !== "play" && mode !== "pause") return;
+  if (R.won(e, (after >= 0 && R.put(e, s, after)) || s)) keepIt();
+};
+leaving(keepWin);
 const won = () => {
   mode = "over";
   say("Not one plate is left!");
@@ -337,15 +351,9 @@ const won = () => {
     const [x, y] = seatOf(e, v, i);
     bits.burst(x, y, 14, ["#ffd23f", "#fff", "#7fc48a", "#ff8a7a"], 170, 260, 4, 0.9, 1);
   }
+  keepIt();
   let more = wentBack ? "" : " And you never had to take a plate back!";
-  if (isToday()) {
-    wonDay(save.today, day);
-    more += save.today.row > 1 ? ` ${save.today.row} days in a row.` : " Tomorrow there is another one.";
-  } else {
-    save.done[night.id] = Math.max(save.done[night.id] || 0, wentBack ? 1 : 2);
-    markWon(save, night.id);
-  }
-  store();
+  if (isToday()) more += save.today.row > 1 ? ` ${save.today.row} days in a row.` : " Tomorrow there is another one.";
   const i = nights.indexOf(night),
     to = nights.slice(i + 1).find((n) => !save.done[n.id]) ?? nights[i + 1],
     last = isToday() || !to,
@@ -381,6 +389,7 @@ const hint = () => {
 /** Two evenings ahead of the finished ones are open. */
 const isOpen = (i: number) => i <= nights.filter((n) => save.done[n.id]).length + 2;
 const menu = () => {
+  keepWin();
   pending = null;
   mode = "menu";
   only("menu");
@@ -412,6 +421,7 @@ const menu = () => {
 };
 const pause = () => {
   if (mode !== "play") return;
+  keepWin();
   mode = "pause";
   const kinds = [...new Set(e.guests.map((x) => x.kind))],
     told: Record<R.Kind, string> = {

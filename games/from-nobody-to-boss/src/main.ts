@@ -1,5 +1,5 @@
 // From nobody to boss: the finger, the hours of a day, the cards and the list of days.
-import { $, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { curve, type G } from "./brush";
 import { thing } from "./people";
@@ -289,6 +289,16 @@ const lost = () => {
     $("lv").onclick = menu;
   };
 };
+const keepIt = (q: R.State) => {
+  save.done[day.id] = Math.max(save.done[day.id] || 0, q.heart ? 2 : 1);
+  markWon(save, day.id);
+  store();
+};
+/** The last walk is long: leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if ((mode === "play" || mode === "pause") && to && R.isBoss(to)) keepIt(to);
+};
+leaving(keepWin);
 const won = () => {
   mode = "over";
   mood = "glad";
@@ -297,9 +307,7 @@ const won = () => {
     const [x, y] = middle(v, i);
     bits.burst(x, y, 14, ["#ffd23f", "#fff", "#e5484d", "#59b7ee", "#7fd06a"], 200, 260, 4, 1.1, 2);
   }
-  save.done[day.id] = Math.max(save.done[day.id] || 0, s.heart ? 2 : 1);
-  markWon(save, day.id);
-  store();
+  keepIt(s);
   const i = days.indexOf(day),
     next = days.slice(i + 1).find((d) => !save.done[d.id]) ?? days[i + 1],
     free = w.dusk - s.t,
@@ -356,6 +364,7 @@ const OLD = 15;
 /** Two days ahead of the won ones are open. */
 const isOpen = (i: number) => i <= days.filter((d) => save.done[d.id]).length + 2;
 const menu = () => {
+  keepWin();
   pending = null;
   film = [];
   to = after = null;
@@ -421,6 +430,7 @@ const rules = () => {
 /** Also in the middle of a walk or a night: it stands still until one goes on. */
 const pause = () => {
   if (mode !== "play") return;
+  keepWin();
   mode = "pause";
   card(
     `<h2>${day.name}</h2><ul>${rules()}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">A new morning</button><button id="lv">All days</button><button data-all>All games</button></div>`,

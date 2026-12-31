@@ -18,7 +18,7 @@ import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { cast, icon } from "./figures";
 import { water } from "./places";
-import { begin, goal, now, perform, starsFor } from "./play";
+import { begin, goal, leadsOut, now, perform, starsFor } from "./play";
 import { never, react, REACTIONS } from "./reactions";
 import { chapters, levels } from "./scenes";
 import type { Scene } from "./scenes";
@@ -255,6 +255,7 @@ const spell = (w: string) => {
   thinking = false;
   if (THINGS[w] && fits(w, have())) {
     drop();
+    said.push(w);
     film = perform(scene, S, w, { x: S.hero.x, y: S.hero.y, face: S.hero.face });
     S.text = "";
     paint();
@@ -369,6 +370,8 @@ const after = () => {
 let marks = 0;
 /** How often he has reacted to a word in this scene. */
 const spelled = new Map<string, number>();
+/** The things he has been given in this scene, in order. */
+let said: string[] = [];
 
 /* ---------- what the scripts ask for: sounds and sparks ---------- */
 let floats: { x: number; y: number; t: number; what: string; c: string; size: number }[] = [];
@@ -527,6 +530,7 @@ const setUp = (q: Scene) => {
   queue = last = "";
   tries = help = marks = 0;
   spelled.clear();
+  said = [];
   idle = 0;
   outAt = -1;
   floats = [];
@@ -564,9 +568,9 @@ const list = levelList(
   (id) => go(id),
   { word: "Scene" },
 );
-/** Leaving before the card is up must not lose the win. */
+/** Leaving before the card is up must not lose the win, also not while he walks out. */
 const keepWin = () => {
-  if (mode === "play" && S.out) win();
+  if ((mode === "play" || mode === "list") && (S.out || leadsOut(scene, said))) win();
 };
 leaving(keepWin);
 const menu = () => {

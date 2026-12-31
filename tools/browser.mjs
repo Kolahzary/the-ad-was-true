@@ -4354,7 +4354,8 @@ const overMidnight = (game) => async (page, check, look) => {
 };
 
 /* ---------- won, and gone before the card is there ---------- */
-/** Each game with such a moment: what it is called in the page, which level is played, and how it gets to the moment after the win. */
+/** Each game with such a moment: what it is called in the page, how it gets to the moment after the last move, which level is played,
+    and how many seconds the card may take from there. */
 const JUST_WON = {
   "dig-to-the-fish": ["digfish", (it) => (it.game.outcome = { won: true, stars: 3, fish: 0 })],
   "drive-the-digger": ["digger", DAILY["drive-the-digger"]],
@@ -4371,7 +4372,28 @@ const JUST_WON = {
     1,
   ],
   "freezing-town": ["town", (it) => (it.game.outcome = { won: true, saved: it.game.people.length, ice: 0 })],
+  /* the last walk to the big house */
+  "from-nobody-to-boss": [
+    "boss",
+    (it) => {
+      for (const i of it.solve().way) {
+        for (let n = 0; it.busy && n < 900; n++) it.tick(0.05);
+        it.act(i);
+      }
+    },
+    0,
+    20,
+  ],
   "hold-the-path": ["hold", (it) => (it.g.over = "win")],
+  "in-the-tall-grass": [
+    "grass",
+    (it) => {
+      for (const v of it.solve().all) {
+        for (let n = 0; it.busy && n < 90; n++) it.tick(0.05);
+        it.act(v);
+      }
+    },
+  ],
   "keep-them-warm": ["warm", (it) => (it.state.done = true)],
   "king-on-the-wall": ["wall", (it) => (it.g.outcome = { won: true, stars: 3 })],
   "number-tower": ["tower", (it) => (it.sim.outcome = { won: true, stars: 3 })],
@@ -4379,8 +4401,63 @@ const JUST_WON = {
   "save-the-dog": ["dogs", (it) => (it.sim.outcome = { won: true, stars: 3 })],
   "save-the-king": ["king", (it) => (it.game.outcome = { won: true })],
   "slide-the-glass": ["bar", (it) => (it.state.over = "done")],
+  "small-fish-big-sea": [
+    "reef",
+    (it) => {
+      /* big enough, and lunch is right in front of the mouth */
+      const s = it.s,
+        boss = s.fish.find((f) => f.boss);
+      s.size = 6;
+      boss.x = s.x;
+      boss.y = s.y;
+      it.pull = [0.01, 0];
+      for (let n = 0; n < 90 && !s.over; n++) it.tick(0.05);
+    },
+  ],
   "something-is-wrong": ["wrong", DAILY["something-is-wrong"]],
-  "spell-your-way-out": ["spell", (it) => (it.stage.out = true)],
+  /* the last letter, and he begins to walk */
+  "spell-your-way-out": [
+    "spell",
+    (it) => {
+      for (const w of it.scene.ways[0]) {
+        for (let n = 0; it.busy && n < 900; n++) it.tick(0.05);
+        for (const key of [...w, "Enter"]) dispatchEvent(new KeyboardEvent("keydown", { key }));
+      }
+    },
+    0,
+    20,
+  ],
+  /* the scissors are put down, and the day comes that it was for */
+  "the-barber": [
+    "barber",
+    (it) => {
+      const wait = () => {
+        for (let n = 0; !it.free && n < 90; n++) it.tick(0.05);
+      };
+      for (let n = 0; n < 30 && it.step.do !== "done"; n++) {
+        wait();
+        const { do: what, line } = it.step;
+        if (what === "wet") document.getElementById("water").click();
+        else {
+          const [x1, y1, x2, y2] = line;
+          for (const [is, x, y] of [
+            ["down", x1, y1],
+            ["move", x2, y2],
+            ["up", x2, y2],
+          ]) {
+            const [clientX, clientY] = it.xy(x, y);
+            document
+              .getElementById("cv")
+              .dispatchEvent(new PointerEvent(`pointer${is}`, { clientX, clientY, pointerId: 1 }));
+          }
+        }
+      }
+      wait();
+      document.getElementById("done").click();
+    },
+    0,
+    30,
+  ],
   "the-bus-that-grows": [
     "bus",
     (it) => {
@@ -4398,10 +4475,32 @@ const JUST_WON = {
   "the-last-train": ["train", (it) => (it.state.over = "sea")],
   "the-little-hotel": ["hotel", (it) => (it.state.over = "done")],
   "the-mending-shop": ["mend", DAILY["the-mending-shop"]],
+  "the-sushi-belt": [
+    "belt",
+    (it) => {
+      for (const r of it.way()) {
+        for (let n = 0; it.busy && n < 900; n++) it.tick(0.05, false);
+        it.tap(r);
+      }
+    },
+    0,
+    9,
+  ],
+  "three-tools": [
+    "house",
+    (it) => {
+      for (const h of it.solve().way) {
+        for (let n = 0; it.busy && n < 90; n++) it.tick(0.05);
+        it.doit(h);
+      }
+    },
+    0,
+    20,
+  ],
   "whole-cakes-only": ["cakes", (it) => (it.state.over = "done")],
 };
 const goneBeforeTheCard = (game) => async (page, check, look) => {
-  const [name, win, nth = 0] = JUST_WON[game],
+  const [name, win, nth = 0, secs = 4] = JUST_WON[game],
     key = saves.keys[game],
     url = `${origin}${SITE}${game}/index.html`,
     tick = (secs) =>
@@ -4444,8 +4543,8 @@ const goneBeforeTheCard = (game) => async (page, check, look) => {
     await page.evaluate(
       ([name, nth]) => {
         const it = window[name],
-          all = it.levels ?? it.tracks ?? it.plans ?? it.things ?? it.nights ?? it.days,
-          id = it.ORDER?.[nth] ?? all?.[nth]?.id;
+          all = it.levels ?? it.tracks ?? it.plans ?? it.things ?? it.nights ?? it.days ?? it.houses,
+          id = (it.ORDER ?? it.ids)?.[nth] ?? all?.[nth]?.id;
         (it.start ?? it.go ?? it.play)(name === "wall" || name === "hold" ? nth : name === "town" ? all[nth] : id);
         /* a word about something new comes first */
         document.querySelector("#card:not([hidden]) .go")?.click();
@@ -4470,11 +4569,9 @@ const goneBeforeTheCard = (game) => async (page, check, look) => {
       delete document.hidden;
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    /* this scene was not really played to its end, so its card does not come */
-    if (game === "spell-your-way-out") continue;
-    await tick(4);
+    await tick(secs);
     await look("back again");
-    check(await page.isVisible("#card, #modal"), "back again there is no card");
+    check(await page.isVisible("#card:visible, #modal:visible, #after:visible"), "back again there is no card");
   }
 };
 

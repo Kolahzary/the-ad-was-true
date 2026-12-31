@@ -6,6 +6,7 @@ import {
   fonts,
   frames,
   keep,
+  leaving,
   levelList,
   makeBits,
   saved,
@@ -617,6 +618,18 @@ const finish = () => {
   show("bar", false);
   nextShot();
 };
+/** The scissors are put down for good, and every day turns out well. */
+const allWell = () => film.length > 0 && film.every((f) => !f.bad) && !(level.back && coming() >= 0);
+const won = () => {
+  save.done[level.id] = Math.max(save.done[level.id] ?? 0, starsFor(spent, level.tea, hints));
+  markWon(save, level.id);
+  store();
+};
+/** Leaving before the stars are up must not lose the win. */
+const keepWin = () => {
+  if (mode === "film" && allWell()) won();
+};
+leaving(keepWin);
 /** Somebody sits down. */
 const chair = (i: number) => {
   at = i;
@@ -671,11 +684,7 @@ const over = (good: boolean) => {
   mode = "over";
   const got = good ? starsFor(spent, level.tea, hints) : 0,
     next = levels[levels.indexOf(level) + 1];
-  if (good) {
-    save.done[level.id] = Math.max(save.done[level.id] ?? 0, got);
-    markWon(save, level.id);
-    store();
-  }
+  if (good) won();
   play(good ? "won" : "lost");
   if (!good) between.lost();
   $("after").innerHTML = good
@@ -742,6 +751,7 @@ const list = levelList(
   { word: "Customer" },
 );
 const menu = () => {
+  keepWin();
   mode = "menu";
   only("menu");
   list.paint(level.id);

@@ -1,5 +1,5 @@
 // Something is wrong in the tall grass: the nights on the screen, the finger, the text box. The rules are in rules.ts.
-import { $, clamp, fonts, frames, keep, saved, show, still } from "../../../shared/kit";
+import { $, clamp, fonts, frames, keep, leaving, saved, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { nights } from "./nights";
 import {
@@ -316,6 +316,11 @@ const morning = () => {
   $("ag").onclick = () => start(level.id);
   $("lv").onclick = menu;
 };
+/** Leaving before the card is up must not lose the win. */
+const keepWin = () => {
+  if (mode === "play" && s.end === "home") morning();
+};
+leaving(keepWin);
 /* ---------- menus ---------- */
 /** Two nights ahead of the ones that are done are open. */
 const isOpen = (i: number) => i <= levels.filter((l) => save.done[l.id]).length + 1;
@@ -386,6 +391,7 @@ const SHORT: Record<Helper, string> = {
     small: "The small one goes where you were three turns ago. It is heavy enough for a stone.",
   };
 const pause = () => {
+  keepWin();
   if (mode !== "play") return;
   mode = "pause";
   way = [];

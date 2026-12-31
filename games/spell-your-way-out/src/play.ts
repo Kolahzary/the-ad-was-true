@@ -24,6 +24,15 @@ export function* perform(scene: Scene, S: Stage, word: string, at: { x: number; 
   S.props = S.props.filter((p) => p.keep);
   scene.rest?.(S);
 }
+/** Whether these things, one after the other, get him out: known with the last letter, while he still walks. */
+export const leadsOut = (scene: Scene, words: string[]) => {
+  const S = begin(scene);
+  for (const w of words) {
+    const film = perform(scene, S, w, { x: S.hero.x, y: S.hero.y, face: S.hero.face });
+    while (!film.next(1 / 30).done);
+  }
+  return S.out;
+};
 /** What a missing thing is, without saying which. */
 const CLUES: Record<Kind, string> = {
   food: "Something to eat",

@@ -1,7 +1,7 @@
 // Plays every word in every state a scene can be in, without a page.
 import assert from "node:assert/strict";
 import { levels, chapters } from "./src/scenes.ts";
-import { begin, goal, now, perform, starsFor } from "./src/play.ts";
+import { begin, goal, leadsOut, now, perform, starsFor } from "./src/play.ts";
 import { AGAIN, never, react, REACTIONS } from "./src/reactions.ts";
 import { fits, makes, THINGS } from "./src/things.ts";
 import { LOOKS } from "./src/art.ts";
@@ -130,6 +130,9 @@ for (const scene of levels) {
     }
   }
   for (const way of scene.ways) {
+    /* whoever leaves while he walks out has won: that is known with the last letter, and not before */
+    assert(leadsOut(scene, way), `${scene.id}: ${way.join(", ")} is not known to lead out`);
+    assert(!leadsOut(scene, way.slice(0, -1)), `${scene.id}: out before ${way.at(-1)}`);
     let at = "";
     way.forEach((w, i) => {
       at = after.get(`${at}>${w}`);
