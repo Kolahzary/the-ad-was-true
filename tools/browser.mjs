@@ -1799,6 +1799,80 @@ const shortRunway = async (page, check, look) => {
   await page.click("#nx");
   check(await page.evaluate(() => runway.flight.id === "late" && runway.mode === "ready"), "the next flight waits");
 };
+/** One more soldier: a finger that trembles moves nobody, whoever stays at the belt is run over and told why, and with a plan the same finger wins. */
+const oneMoreSoldier = async (page, check, look) => {
+  const { planner } = await import("../games/one-more-soldier/src/players.ts");
+  await page.goto(`${origin}${SITE}one-more-soldier/index.html`);
+  await page.click("#skip");
+  await page.click("#st");
+  await page.waitForFunction(() => squad.mode === "ready");
+  /* the clock belongs to the visit, so that a slow computer plays the same way */
+  await page.evaluate(() => (squad.clock.own = true));
+  const { width, height } = page.viewportSize(),
+    y = height * 0.7,
+    on = (sec) =>
+      page.evaluate((sec) => {
+        for (let i = 0; i < Math.round(sec * 60) && squad.mode === "run"; i++) squad.tick(1 / 60 + 1e-9);
+        return squad.run;
+      }, sec),
+    seen = () => page.evaluate(() => squad.draw(0.016));
+  let x = width / 2;
+  const slide = async (far) => {
+    x = Math.max(-400, Math.min(width + 400, x + (far / 10.4) * Math.min(width, height * 0.62)));
+    await page.mouse.move(x, y);
+  };
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  let s = await on(0.2);
+  const from = s.x;
+  for (const d of [2, -2, 3, -1, 0, 3, -3]) {
+    await page.mouse.move(x + d, y);
+    s = await on(0.1);
+  }
+  check(s.x === from, "a finger that trembles moves the squad from", from, "to", s.x);
+  await slide(8);
+  s = await on(3);
+  check(s.x > 3 && s.n > 3, "a slide to the right brings no soldiers", s.x, s.n);
+  await seen();
+  await look("at the belt");
+  s = await on(200);
+  check(s.over === "lost", "the belt alone wins");
+  await page.mouse.up();
+  await page.evaluate(() => {
+    for (let i = 0; i < 40; i++) squad.tick(0.1);
+  });
+  const says = await page.locator("#card").textContent();
+  check(says.includes("you stood at the belt"), "it says why", says);
+  await look("run over");
+  await page.click("#ag");
+  await page.evaluate(() => squad.draw(0.016));
+  x = width / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  const hand = planner({ full: 60 });
+  s = await on(0.05);
+  for (let i = 0; i < 700 && !s.over; i++) {
+    /* a slack string lies between finger and squad, so very small ways are left out */
+    const far = hand(s) - s.to;
+    if (Math.abs(far) > 0.15) await slide(far);
+    if (i === 160) {
+      await seen();
+      await look("in the middle");
+    }
+    s = await on(0.2);
+  }
+  await page.mouse.up();
+  check(s.over === "won", "a finger with a plan is", s.over, s.why, "after", s.t, "seconds with", s.n);
+  check((await page.evaluate(() => squad.save.done.road)) >= 2, "the win is not saved at once");
+  await page.evaluate(() => {
+    for (let i = 0; i < 40; i++) squad.tick(0.1);
+    squad.draw(0.016);
+  });
+  await page.waitForSelector("#nx:visible");
+  await look("won");
+  await page.click("#nx");
+  check(await page.evaluate(() => squad.run.l.id === "wood" && squad.mode === "ready"), "the next road waits");
+};
 /** The short runway: somebody who had finished it finds more flights. One stops on the way, may stand there as long as one likes, crashes after
  * the start, reads why, and goes on from the stop with a full tank. */
 const postOnTheWay = async (page, check, look) => {
@@ -3272,7 +3346,7 @@ const howItWent = async (page, check, look) => {
   );
   for (const q of came)
     check(
-      Object.keys(q).join() === "do,who,all" && q.all.every((a) => a.length === (q.do === "ways" ? 4 : 10)),
+      Object.keys(q).join() === "do,who,all" && q.all.every((a) => a.length === (q.do === "ways" ? 4 : 11)),
       "sends",
       JSON.stringify(q),
     );
@@ -3362,6 +3436,8 @@ const howItWentInTheApp = async (page, check, look) => {
     "played at",
     w.rows()[0],
   );
+  /* the rest of the visit reads English */
+  await page.evaluate(() => (localStorage.language = '"en"'));
   /* how it was played goes out right after the results */
   const ways = () => came.filter((q) => q.do === "ways").length;
   await soon(page, check, "how it was played is not told", async () => ways() === 1);
@@ -4138,6 +4214,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "short runway", size, false, shortRunway) });
     jobs.push({ run: (b) => visit(b, "post on the way", size, false, postOnTheWay) });
   }
+  if (games.includes("one-more-soldier"))
+    jobs.push({ few: true, run: (b) => visit(b, "three places", size, true, oneMoreSoldier) });
   if (games.includes("judge-under-the-tree")) {
     jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
     jobs.push({ run: (b) => visit(b, "hand to hand", size, false, handToHand) });

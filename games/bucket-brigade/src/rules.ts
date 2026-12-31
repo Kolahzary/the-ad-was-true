@@ -64,6 +64,8 @@ export interface Level {
   key?: string;
   /** The penguin is meant for the beginning. */
   early?: boolean;
+  /** The evening is about the golden bucket: so many should be there when it comes, and the barrel can wait. */
+  gold?: number;
 }
 export interface Flame {
   z: number;
@@ -97,6 +99,8 @@ export interface Fire {
   rained: number[];
   /** Buckets that have come down. */
   taken: number;
+  /** The golden one: how many they were when it came, and whether they were there. */
+  gold: [number, boolean] | null;
   roof: number;
   /** How many of those that got through came down the alley. */
   alley: number;
@@ -161,6 +165,7 @@ export const begin = (l: Level): Fire => {
     paid: null,
     rained: [],
     taken: 0,
+    gold: null,
     roof: ROOF,
     alley: 0,
     helpers: {},
@@ -278,6 +283,7 @@ export const step = (f: Fire, l: Level): Event[] => {
   /* the buckets */
   while (due(f.taken) <= f.t && f.taken < (l.buckets?.length ?? 0)) {
     const q = l.buckets![f.taken++];
+    if (q === "2") f.gold = [f.squad, at === "buckets"];
     if (at !== "buckets" || q === ".") continue;
     const n = q === "x" ? -Math.min(3, f.squad - 1) : q === "2" ? f.squad : +q;
     f.squad += n;

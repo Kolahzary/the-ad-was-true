@@ -214,6 +214,23 @@ levels.forEach((l, i) => {
   const c = levels.find((q) => q.id === "clouds"),
     dry = whyLost(play(c, plan("b0", 1.5, 3)), c);
   ok(dry.includes("rained on only"), "the cloud came out for nothing:", dry);
+  /* the tip of 3-3 says that the smith can sleep on, so no loss there may say the opposite. #382 */
+  const g = levels.find((q) => q.id === "twice");
+  let missed = 0,
+    few = 0;
+  for (const way of ["", "k5", "k8", "k12", "k12 then k", "k5 then k", "then k", "b0", "k8 b0"])
+    for (const [lo, hi] of SPANS)
+      for (const h of HANDS) {
+        const e = play(g, plan(way, lo, hi, h));
+        if (e.over === "won") continue;
+        const why = whyLost(e, g);
+        ok(!/smith/i.test(why), "3-3 lost with", way, "says", why);
+        missed += /golden bucket came by without you/.test(why);
+        few += /at the golden bucket/.test(why);
+        if (/golden bucket/.test(why))
+          ok(e.gold && (!e.gold[1] || e.gold[0] < 12), "3-3 lost with", way, "but was there:", why);
+      }
+  ok(missed && few, "3-3 lost at the golden bucket: missed", missed, "times, too few", few, "times");
 }
 if (bad) process.exit(1);
 console.log("bucket-brigade: every evening is won by its tip, and by no habit");
