@@ -4234,6 +4234,76 @@ const bugFirst = async (page, check, look) => {
   );
 };
 
+/** Picnic Panic: whoever goes on squashing when a card comes by itself presses nothing on it, and one tap later on works at once. */
+const squashingOn = async (page, check, look) => {
+  await page.clock.install();
+  await page.goto(`${origin}${SITE}picnic-panic/index.html`);
+  await page.waitForFunction(() => window.picnic);
+  await stopTime(page);
+  const card = () =>
+      page.evaluate(() =>
+        document.getElementById("modal").hidden ? "" : document.querySelector("#modal h2").textContent,
+      ),
+    /* the fifth wave is kept, and then: the cake is gone, or the last bug of a wave or of the picnic */
+    begin = (what) =>
+      page.evaluate((what) => {
+        if (!document.getElementById("modal").hidden) picnic.sit(picnic.T.id);
+        const wave = what === "win" ? picnic.WAVES.length : 5;
+        picnic.newGame({ wave, coins: 200, lost: 2, perks: {}, started: true, tw: picnic.PLATES.map(() => null) });
+        const { G } = picnic;
+        picnic.startWave();
+        if (what === "lose") {
+          G.over = "lose";
+          picnic.FX.lose();
+        } else {
+          G.q = [];
+          picnic.step(1 / 60);
+        }
+        return [G.over, G.hold, localStorage.picnicRun].join();
+      }, what);
+  for (const what of ["lose", "treat", "win"]) {
+    const buttons = what === "treat" ? ".perk" : ".go";
+    let n = 0;
+    for (let i = 0; i <= n; i++) {
+      const kept = await begin(what);
+      for (let k = 0; k < 200 && !(await card()); k++) await page.clock.runFor(20);
+      /* the card grows in the computer's own time, and the buttons are only in their places after that */
+      await page.evaluate(() => {
+        for (const a of document.getAnimations()) if (a.effect.getComputedTiming().endTime < Infinity) a.finish();
+      });
+      const title = await card(),
+        spots = await page.evaluate(
+          (which) =>
+            [...document.querySelectorAll(`#modal ${which}`)].map((b) => {
+              const r = b.getBoundingClientRect();
+              return [r.x + r.width / 2, r.y + r.height / 2];
+            }),
+          buttons,
+        ),
+        run = () => page.evaluate(() => [picnic.G.over, picnic.G.hold, localStorage.picnicRun].join());
+      n = spots.length - 1;
+      check(title && n > 0, what, "brings no card with buttons");
+      /* once every 0.4 s, always on the same spot */
+      for (let t = 0; t < 1500; t += 400) {
+        await page.touchscreen.tap(...spots[i]);
+        await page.clock.runFor(400);
+      }
+      check(
+        (await card()) === title && (await run()) === kept,
+        `${what}, button ${i + 1}:`,
+        "pressed while one is still squashing",
+      );
+      if (!i) await look(`${what}, still squashing`);
+      await page.clock.runFor(900);
+      if (!i) await look(`${what}, the card`);
+      check((await card()) === title, `${what}: the card went away by itself`);
+      await page.touchscreen.tap(...spots[i]);
+      await page.clock.runFor(50);
+      check((await card()) !== title, `${what}, button ${i + 1}: does nothing afterwards`);
+    }
+  }
+};
+
 /** Bring the sheep home: gates tapped while everybody runs open one after the other, and the black sheep can be seen slipping through. */
 const tapAhead = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -5005,6 +5075,7 @@ for (const size of SIZES) {
   for (const g of ["save-the-dog", "pull-the-pin"].filter((g) => games.includes(g)))
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
+  if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "squashing on", size, false, squashingOn) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });

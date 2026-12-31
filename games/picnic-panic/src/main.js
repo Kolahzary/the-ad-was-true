@@ -1,5 +1,5 @@
 // The game on screen: the bar at the top, cards, controls and the loop.
-import { $ } from "../../../shared/kit";
+import { $, settle } from "../../../shared/kit";
 import { hyp } from "../../../shared/maths.ts";
 import { keep, kept } from "../../../shared/saved.ts";
 import { Clock, showSpeed } from "../../../shared/speed.ts";
@@ -146,6 +146,8 @@ const modal = (html, name) => {
   $("modal").firstElementChild.innerHTML = html;
   $("modal").hidden = false;
   $("modal").querySelector("button")?.focus({ preventScroll: true });
+  /* these come by themselves, while one is still squashing */
+  if (name == "perk" || name == "end") settle($("modal"));
 };
 const close = () => {
   ui.modal = null;

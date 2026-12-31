@@ -316,8 +316,9 @@ export const leaving = (f: () => void) => {
   addEventListener("pagehide", f, true);
   document.addEventListener("visibilitychange", () => document.hidden && f(), true);
 };
-/** For the card after a loss: whoever was tapping goes on for a moment, and would press a button before a word is read. It takes no tap and no
-    key until there was none for 0.8 s, or it has been there for 2.5 s, and is pale until then. What lies under it can still be tapped. */
+/** For a card that comes by itself, as after a loss: whoever was tapping goes on for a moment, and would press a button before a word is read.
+    It takes no tap and no key until there was none for 0.8 s, or it has been there for 2.5 s, and is pale until then. What lies under it can
+    still be tapped. */
 let settling = 0;
 export const settle = (c: HTMLElement) => {
   const mine = ++settling,
@@ -340,7 +341,7 @@ export const settle = (c: HTMLElement) => {
     for (const k of kinds) removeEventListener(k, touched, true);
     if (mine !== settling) return;
     pale(false);
-    if (!c.hidden) c.querySelector<HTMLElement>(".go")?.focus({ preventScroll: true });
+    if (!c.hidden) (c.querySelector<HTMLElement>(".go") ?? c.querySelector("button"))?.focus({ preventScroll: true });
   };
   look();
 };
