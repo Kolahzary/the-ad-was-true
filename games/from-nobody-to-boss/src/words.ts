@@ -1,4 +1,5 @@
 // What the places are called, and what you think afterwards.
+import { t } from "../../../shared/texts.ts";
 import { SLEEP, TOP, trip, walk, type Deal, type No, type State, type Thing, type Town, type Trip } from "./rules.ts";
 export const PLACES: Record<string, { name: string; todo: string; told: string }> = {
   crates: {
@@ -81,63 +82,86 @@ export const THINGS: Record<Thing, string> = {
   hat: "the hat",
   drum: "the drum",
 };
-const hours = (n: number) => (n === 1 ? "1 hour" : `${n} hours`);
-const list = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}` : l[0]);
-const coins = (n: number) => (n === 1 ? "1 coin" : `${n} coins`);
+const hours = (n: number) => t(n === 1 ? "{n} hour" : "{n} hours", { n });
+const coins = (n: number) => t(n === 1 ? "{n} coin" : "{n} coins", { n });
+/** In the middle of a sentence. */
+const place = (d: Deal) => t(PLACES[d.id].name).replace(/^The /, "the ");
 /** What it gives and what it costs, in one line. */
 export const about = (d: Deal): string => {
   const get: string[] = [],
-    p = PLACES[d.id];
+    what = t(PLACES[d.id].todo),
+    price = d.pay ? coins(d.pay) : "";
   if (d.coins) get.push(coins(d.coins));
-  if (d.up) get.push(d.up === 1 ? "1 level" : `${d.up} levels`);
-  if (d.heart && d.give) get.push(THINGS[d.give].replace("the ", "a "));
-  if (d.friend) get.push("a friend");
-  if (d.heart) get.push("a heart");
-  return `${p.todo}${d.pay ? ` for ${coins(d.pay)}` : ""}${get.length ? `: ${list(get)}` : ""}.${d.dirty ? " Dirty work." : ""}`;
+  if (d.up) get.push(t(d.up === 1 ? "{n} level" : "{n} levels", { n: d.up }));
+  if (d.heart && d.give) get.push(t(THINGS[d.give]).replace(/^the /, "a "));
+  if (d.friend) get.push(t("a friend"));
+  if (d.heart) get.push(t("a heart"));
+  /* nobody gives more than two things */
+  const gain = get.length > 1 ? t("{a} and {b}", { a: get[0], b: get[1] }) : get[0],
+    all = { what, price, gain };
+  return (
+    (price
+      ? gain
+        ? t("{what} for {price}: {gain}.", all)
+        : t("{what} for {price}.", all)
+      : gain
+        ? t("{what}: {gain}.", all)
+        : t("{what}.", all)) + (d.dirty ? ` ${t("Dirty work.")}` : "")
+  );
 };
 /** How long it takes from here. */
 export const journey = (d: Deal, r: Trip): string => {
-  const l: string[] = [];
-  if (r.walk) l.push(`${hours(r.walk)} of walking`);
-  if (r.wait) l.push(`${r.wait} of waiting`);
-  if (d.t) l.push(`${d.t} there`);
-  return l.length ? `${list(l)}.`.replace(/^./, (c) => c.toUpperCase()) : "No time at all.";
+  const { walk, wait } = r,
+    all = { walk: hours(walk), wait, work: d.t };
+  if (walk && wait && d.t) return t("{walk} of walking, {wait} of waiting and {work} there.", all);
+  if (walk && wait) return t("{walk} of walking and {wait} of waiting.", all);
+  if (walk && d.t) return t("{walk} of walking and {work} there.", all);
+  if (walk) return t("{walk} of walking.", all);
+  if (wait && d.t) return t("{wait} of waiting and {work} there.", all);
+  if (wait) return t("{wait} of waiting.", all);
+  return d.t ? t("{work} there.", all) : t("No time at all.");
 };
 /** Going to bed, here and now. */
 export const bed = (w: Town, s: State): string => {
   const left = w.dusk - s.t;
-  return `${left ? `There ${left === 1 ? "is an hour" : `are ${hours(left)}`} of sun left.` : "The sun is down."} You wake up here, with all you have.`;
+  return `${
+    left
+      ? t(left === 1 ? "There is an hour of sun left." : "There are {n} hours of sun left.", { n: left })
+      : t("The sun is down.")
+  } ${t("You wake up here, with all you have.")}`;
 };
 /** Why not. */
 export const wont = (w: Town, i: number, no: No): string => {
   const d = w.deals[i]!;
   switch (no) {
     case "done":
-      return w.nights && (d.dress || d.friend || d.heart)
-        ? "That is done. Once was enough."
-        : "You have been there today.";
+      return t(
+        w.nights && (d.dress || d.friend || d.heart) ? "That is done. Once was enough." : "You have been there today.",
+      );
     case "gone":
-      return i === 8 ? "Victor is sitting in the chair." : "Victor was here first.";
+      return t(i === 8 ? "Victor is sitting in the chair." : "Victor was here first.");
     case "late":
-      return "The sun would be down before you are done.";
+      return t("The sun would be down before you are done.");
     case "shut":
-      return `They shut at ${d.till}. You would be too late.`;
+      return t("They shut at {n}. You would be too late.", { n: d.till! });
     case "level":
-      return i === 8 ? `Only somebody of level ${d.lv} gets in here.` : `They only talk to level ${d.lv} and up.`;
+      return t(i === 8 ? "Only somebody of level {n} gets in here." : "They only talk to level {n} and up.", {
+        n: d.lv!,
+      });
     case "coins":
-      return `That costs ${coins(d.pay!)}.`;
+      return t("That costs {price}.", { price: coins(d.pay!) });
     case "thing":
-      return `You need ${THINGS[d.take!]} for that.`;
+      return t("You need {thing} for that.", { thing: t(THINGS[d.take!]) });
     case "hands":
-      return d.hands ? "That needs both hands, and yours are full." : "Your hands are full.";
+      return t(d.hands ? "That needs both hands, and yours are full." : "Your hands are full.");
     case "two":
-      return "One person alone can't lift that.";
+      return t("One person alone can't lift that.");
     case "wear":
-      return d.wear === "coat" ? "Not without a good coat." : "Not without shoes.";
+      return t(d.wear === "coat" ? "Not without a good coat." : "Not without shoes.");
     case "dirty":
-      return "Not in a dirty coat.";
+      return t("Not in a dirty coat.");
     case "have":
-      return "You have nothing to wash.";
+      return t("You have nothing to wash.");
     default:
       return "";
   }
@@ -149,25 +173,37 @@ export const lossOf = (w: Town, s: State, went: number[]): [string, string] => {
   /* he sits there, or he will before you can be up there */
   if (s.gone & (1 << TOP) || trip(w, s, TOP).no === "gone")
     return [
-      "Victor is the boss",
-      "He got to the big house before you. The less you leave for him on the way, the sooner he is up there.",
+      t("Victor is the boss"),
+      t("He got to the big house before you. The less you leave for him on the way, the sooner he is up there."),
     ];
   let at = w.start,
     steps = 0;
   for (const i of went) if (i !== SLEEP) ((steps += walk(w, at, i)), (at = i));
-  const on = `You walked for ${steps} of the ${(w.dusk - w.dawn) * (1 + (w.nights ?? 0))} hours.`;
+  const on = t("You walked for {n} of the {all} hours.", {
+    n: steps,
+    all: (w.dusk - w.dawn) * (1 + (w.nights ?? 0)),
+  });
   if (s.level >= need) {
     if (top.wear && s.coat !== "clean")
       return [
-        "Not like that",
-        s.coat
-          ? "You were high enough, but nobody opens the door for a dirty coat."
-          : "You were high enough, but the big house wants a good coat too.",
+        t("Not like that"),
+        t(
+          s.coat
+            ? "You were high enough, but nobody opens the door for a dirty coat."
+            : "You were high enough, but the big house wants a good coat too.",
+        ),
       ];
     const short = s.t + walk(w, s.at, TOP) - w.dusk;
     return [
-      "The sun is down",
-      `You were level ${s.level}, and that was enough. Only ${short > 0 ? `${short === 1 ? "an hour was" : `${short} hours were`} missing` : "the door was shut"}. ${on} What lies on the way?`,
+      t("The sun is down"),
+      `${t(
+        short > 1
+          ? "You were level {level}, and that was enough. Only {n} hours were missing."
+          : short === 1
+            ? "You were level {level}, and that was enough. Only an hour was missing."
+            : "You were level {level}, and that was enough. Only the door was shut.",
+        { level: s.level, n: short },
+      )} ${on} ${t("What lies on the way?")}`,
     ];
   }
   /* the best thing that was still there, and what was in the way */
@@ -176,39 +212,53 @@ export const lossOf = (w: Town, s: State, went: number[]): [string, string] => {
       .filter(({ d, i }) => d?.up && i !== TOP && !(s.done & (1 << i)))
       .sort((a, b) => b.d.up! - a.d.up!)[0],
     early = w.dusk - s.t > 2,
-    title = early ? "Nothing left to do" : "The sun is down",
-    pocket = s.coins > 2 ? `And ${s.coins} coins are still in your pocket.` : on,
+    title = t(early ? "Nothing left to do" : "The sun is down"),
+    pocket = s.coins > 2 ? t("And {n} coins are still in your pocket.", { n: s.coins }) : on,
     say = (why: string, then = pocket): [string, string] => [
       title,
-      `You are level ${s.level}, and the big house wants ${need}. ${why} ${then}`.trim(),
+      `${t("You are level {level}, and the big house wants {need}.", { level: s.level, need })} ${why} ${then}`.trim(),
     ];
   if (!left) return say(on, "");
   const { d, i } = left,
-    the = PLACES[d.id].name.replace(/^The /, "the "),
+    there = { place: place(d) },
+    /* what something costs, and what is in the pocket */
+    dear = (d: Deal) => ({ price: coins(d.pay!), n: s.coins }),
     no = trip(w, s, i).no;
   switch (no) {
     case "gone":
-      return say(`Victor was quicker at ${the}.`);
+      return say(t("Victor was quicker at {place}.", there));
     case "dirty":
-      return say(`They didn't want a dirty coat at ${the}.`, on);
+      return say(t("They didn't want a dirty coat at {place}.", there), on);
     case "shut":
-      return say(`You were too late for ${the}.`);
+      return say(t("You were too late for {place}.", there));
     case "coins":
-      return say(`${PLACES[d.id].name} costs ${coins(d.pay!)}, and you have ${s.coins || "none"}.`, on);
+      return say(
+        t(s.coins ? "{place} costs {price}, and you have {n}." : "{place} costs {price}, and you have none.", {
+          ...dear(d),
+          place: t(PLACES[d.id].name),
+        }),
+        on,
+      );
     case "wear": {
       const k = w.deals.findIndex((x) => x?.dress === d.wear),
         shop = w.deals[k]!,
         coat = d.wear === "coat",
-        wants = `For ${the} you need ${coat ? "a coat" : "shoes"}.`;
+        wants = t(coat ? "For {place} you need a coat." : "For {place} you need shoes.", there);
       if (s.coins < (shop.pay ?? 0))
-        return say(`${wants} That costs ${coins(shop.pay!)}, and you have ${s.coins || "none"}.`, on);
+        return say(
+          `${wants} ${t(s.coins ? "That costs {price}, and you have {n}." : "That costs {price}, and you have none.", dear(shop))}`,
+          on,
+        );
       if (trip(w, s, k).no === "shut")
-        return say(`${wants} You had the coins, but the tailor shuts at ${shop.till}.`, on);
-      return say(`${wants} You had the coins, but no time left to buy ${coat ? "it" : "them"}.`, on);
+        return say(`${wants} ${t("You had the coins, but the tailor shuts at {n}.", { n: shop.till! })}`, on);
+      return say(
+        `${wants} ${t(coat ? "You had the coins, but no time left to buy it." : "You had the coins, but no time left to buy them.")}`,
+        on,
+      );
     }
     case "thing":
-      return say(`For ${the} you were missing ${THINGS[d.take!]}.`);
+      return say(t("For {place} you were missing {thing}.", { ...there, thing: t(THINGS[d.take!]) }));
     default:
-      return say(on, s.coins > 2 ? pocket : "What lies on the way?");
+      return say(on, s.coins > 2 ? pocket : t("What lies on the way?"));
   }
 };

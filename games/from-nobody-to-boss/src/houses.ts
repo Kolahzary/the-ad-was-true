@@ -1,4 +1,5 @@
 // What stands on the hill. Every place is about 92 wide and 84 high, the middle of its foot at 0, 0.
+import { t } from "../../../shared/texts.ts";
 import { C, box, curve, done, line, oval, poly, spot, type G } from "./brush.ts";
 import { person, thing, type Look } from "./people.ts";
 
@@ -354,7 +355,7 @@ export const HOUSES: Record<string, Draw> = {
     g.font = "800 12px 'Baloo 2'";
     g.textAlign = "center";
     g.fillStyle = C.ink;
-    g.fillText("NEWS", 0, -65);
+    g.fillText(t("NEWS"), 0, -65);
     for (let i = 0; i < 4; i++) (box(g, 24 - (i % 2) * 2, -5 - i * 4, 18, 5, 1), done(g, "#fff8e6", 1.4));
   },
   chess: (g, t) => {

@@ -7,24 +7,17 @@ export interface Day {
   after: string;
   town: Town;
 }
-const day = (id: string, name: string, before: string, after: string, town: Town): Day => ({
-  id,
-  name,
-  before,
-  after,
-  town,
-});
 export const chapters: { title: string; blurb: string; days: Day[] }[] = [
   {
     title: "Worn-out shoes",
     blurb: "One day, one road, and it goes up. Every place asks for something and gives something.",
     days: [
-      day(
-        "a1",
-        "The first morning",
-        "The old boss is tired. Whoever is level 3 and at the big house before dark gets the chair.",
-        "The chair is very big. Your feet don't reach the floor.",
-        {
+      {
+        id: "a1",
+        name: "The first morning",
+        before: "The old boss is tired. Whoever is level 3 and at the big house before dark gets the chair.",
+        after: "The chair is very big. Your feet don't reach the floor.",
+        town: {
           stairs: [],
           start: 0,
           dawn: 6,
@@ -42,13 +35,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 3 },
           ],
         },
-      ),
-      day(
-        "a2",
-        "New shoes",
-        "Nobody dances in shoes with holes. But shoes cost everything you have.",
-        "You danced your way up. The old boss tapped a foot, too.",
-        {
+      },
+      {
+        id: "a2",
+        name: "New shoes",
+        before: "Nobody dances in shoes with holes. But shoes cost everything you have.",
+        after: "You danced your way up. The old boss tapped a foot, too.",
+        town: {
           stairs: [],
           start: 0,
           dawn: 6,
@@ -66,13 +59,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 4 },
           ],
         },
-      ),
-      day(
-        "a3",
-        "Up the steps",
-        "There's more than one way up this hill, and there isn't time for all of it.",
-        "From up here you can see every place where you were nobody.",
-        {
+      },
+      {
+        id: "a3",
+        name: "Up the steps",
+        before: "There's more than one way up this hill, and there isn't time for all of it.",
+        after: "From up here you can see every place where you were nobody.",
+        town: {
           stairs: [[0, 5]],
           start: 0,
           dawn: 6,
@@ -90,19 +83,19 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 5 },
           ],
         },
-      ),
+      },
     ],
   },
   {
     title: "Both hands full",
     blurb: "You can carry one thing, and only one. Whoever carries something can't lift crates.",
     days: [
-      day(
-        "b1",
-        "A letter for the captain",
-        "The captain waits for a letter. He has waited since May.",
-        "The captain salutes when you walk past. So does his parrot.",
-        {
+      {
+        id: "b1",
+        name: "A letter for the captain",
+        before: "The captain waits for a letter. He has waited since May.",
+        after: "The captain salutes when you walk past. So does his parrot.",
+        town: {
           stairs: [],
           start: 0,
           dawn: 6,
@@ -120,13 +113,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 3 },
           ],
         },
-      ),
-      day(
-        "b2",
-        "Bread and a letter",
-        "Two people wait for something, and you have one pair of hands.",
-        "Mrs. Plum has baked a cake for you. It is hard, but it's a cake.",
-        {
+      },
+      {
+        id: "b2",
+        name: "Bread and a letter",
+        before: "Two people wait for something, and you have one pair of hands.",
+        after: "Mrs. Plum has baked a cake for you. It is hard, but it's a cake.",
+        town: {
           stairs: [[1, 4]],
           start: 0,
           dawn: 6,
@@ -144,13 +137,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 4 },
           ],
         },
-      ),
-      day(
-        "b3",
-        "Swap after swap",
-        "They need a drum in the band. Nobody sells drums. But somebody might swap.",
-        "It began with a bunch of tulips. It ended with a chair and a trumpet solo.",
-        {
+      },
+      {
+        id: "b3",
+        name: "Swap after swap",
+        before: "They need a drum in the band. Nobody sells drums. But somebody might swap.",
+        after: "It began with a bunch of tulips. It ended with a chair and a trumpet solo.",
+        town: {
           stairs: [],
           start: 0,
           dawn: 6,
@@ -168,19 +161,19 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 5 },
           ],
         },
-      ),
+      },
     ],
   },
   {
     title: "The good coat",
     blurb: "With a good coat, every door opens. After dirty work, none does.",
     days: [
-      day(
-        "c1",
-        "Not in that coat!",
-        "The fine dinner wants a clean coat. The pigs don't care what you wear.",
-        "The pigs send their regards. You can smell them.",
-        {
+      {
+        id: "c1",
+        name: "Not in that coat!",
+        before: "The fine dinner wants a clean coat. The pigs don't care what you wear.",
+        after: "The pigs send their regards. You can smell them.",
+        town: {
           stairs: [[3, 8]],
           start: 0,
           dawn: 6,
@@ -198,13 +191,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 5 },
           ],
         },
-      ),
-      day(
-        "c2",
-        "Soap and water",
-        "Today even the big house looks at your coat. There's a bath house, though.",
-        "Clean behind the ears, too. The old boss has checked.",
-        {
+      },
+      {
+        id: "c2",
+        name: "Soap and water",
+        before: "Today even the big house looks at your coat. There's a bath house, though.",
+        after: "Clean behind the ears, too. The old boss has checked.",
+        town: {
           stairs: [
             [4, 7],
             [0, 5],
@@ -225,13 +218,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 4, wear: "coat" },
           ],
         },
-      ),
-      day(
-        "c3",
-        "Open and shut",
-        "Some shut early and some open late. Look at the hours first.",
-        "The town clock struck when you sat down. It was late, as always.",
-        {
+      },
+      {
+        id: "c3",
+        name: "Open and shut",
+        before: "Some shut early and some open late. Look at the hours first.",
+        after: "The town clock struck when you sat down. It was late, as always.",
+        town: {
           stairs: [[0, 5]],
           start: 0,
           dawn: 6,
@@ -249,19 +242,19 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 5 },
           ],
         },
-      ),
+      },
     ],
   },
   {
     title: "Victor gets up early",
     blurb: "Victor wants to be somebody, too. He tells everyone where he goes, in which order.",
     days: [
-      day(
-        "d1",
-        "Two for one job",
-        "That's Victor. He wants what you want, and the numbers say what he wants first.",
-        "Victor shakes your hand. It's a hard handshake.",
-        {
+      {
+        id: "d1",
+        name: "Two for one job",
+        before: "That's Victor. He wants what you want, and the numbers say what he wants first.",
+        after: "Victor shakes your hand. It's a hard handshake.",
+        town: {
           stairs: [[1, 4]],
           start: 0,
           dawn: 6,
@@ -280,13 +273,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 4 },
           ],
         },
-      ),
-      day(
-        "d2",
-        "Leave him something",
-        "Apples right at your feet! But if you carry them, where does Victor go instead?",
-        "Victor carried apples all morning. He says he likes apples.",
-        {
+      },
+      {
+        id: "d2",
+        name: "Leave him something",
+        before: "Apples right at your feet! But if you carry them, where does Victor go instead?",
+        after: "Victor carried apples all morning. He says he likes apples.",
+        town: {
           stairs: [[1, 4]],
           start: 0,
           dawn: 6,
@@ -305,13 +298,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 6 },
           ],
         },
-      ),
-      day(
-        "d3",
-        "The race to the chair",
-        "Today Victor wants the chair himself. Whatever you take from him, he saves the time.",
-        "He was three houses away. You waved from the window.",
-        {
+      },
+      {
+        id: "d3",
+        name: "The race to the chair",
+        before: "Today Victor wants the chair himself. Whatever you take from him, he saves the time.",
+        after: "He was three houses away. You waved from the window.",
+        town: {
           stairs: [
             [3, 8],
             [0, 5],
@@ -333,19 +326,19 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 4 },
           ],
         },
-      ),
+      },
     ],
   },
   {
     title: "The whole hill",
     blurb: "Mia comes along, if you help her with her cart. Four hands can do a lot.",
     days: [
-      day(
-        "e1",
-        "Four hands",
-        "Mia's cart is stuck. Help her, and she carries the second thing. And a piano, too.",
-        "Mia gets a chair as well. You carry it up together.",
-        {
+      {
+        id: "e1",
+        name: "Four hands",
+        before: "Mia's cart is stuck. Help her, and she carries the second thing. And a piano, too.",
+        after: "Mia gets a chair as well. You carry it up together.",
+        town: {
           stairs: [[0, 5]],
           start: 0,
           dawn: 6,
@@ -363,13 +356,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 4 },
           ],
         },
-      ),
-      day(
-        "e2",
-        "Mia and Victor",
-        "Mia is right here. Victor is awake. And the piano has five floors to go.",
-        "Victor asks if Mia could help him tomorrow. She'll think about it.",
-        {
+      },
+      {
+        id: "e2",
+        name: "Mia and Victor",
+        before: "Mia is right here. Victor is awake. And the piano has five floors to go.",
+        after: "Victor asks if Mia could help him tomorrow. She'll think about it.",
+        town: {
           stairs: [
             [1, 4],
             [3, 8],
@@ -391,13 +384,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 6 },
           ],
         },
-      ),
-      day(
-        "e3",
-        "The longest day",
-        "Everything you know, from the first hour to the last. And up in the tree somebody miaows.",
-        "The whole hill has lights on tonight, and everybody knows your name.",
-        {
+      },
+      {
+        id: "e3",
+        name: "The longest day",
+        before: "Everything you know, from the first hour to the last. And up in the tree somebody miaows.",
+        after: "The whole hill has lights on tonight, and everybody knows your name.",
+        town: {
           stairs: [
             [1, 4],
             [4, 7],
@@ -419,7 +412,7 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 5, wear: "coat" },
           ],
         },
-      ),
+      },
     ],
   },
   /* two days in a row */
@@ -427,12 +420,12 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
     title: "Sleep on it",
     blurb: "Two days in a row. You sleep where you are, and in the morning every place is open again.",
     days: [
-      day(
-        "f1",
-        "And tomorrow again",
-        "One day isn't enough for this. Sleep in between: what you have stays yours.",
-        "You slept in the library, between two books. The chair is softer.",
-        {
+      {
+        id: "f1",
+        name: "And tomorrow again",
+        before: "One day isn't enough for this. Sleep in between: what you have stays yours.",
+        after: "You slept in the library, between two books. The chair is softer.",
+        town: {
           stairs: [],
           start: 0,
           dawn: 6,
@@ -451,13 +444,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 5 },
           ],
         },
-      ),
-      day(
-        "f2",
-        "Dance, sleep, dance",
-        "Shoes cost all you have. But tomorrow they are still on your feet.",
-        "Your new shoes are old again. This time from dancing.",
-        {
+      },
+      {
+        id: "f2",
+        name: "Dance, sleep, dance",
+        before: "Shoes cost all you have. But tomorrow they are still on your feet.",
+        after: "Your new shoes are old again. This time from dancing.",
+        town: {
           stairs: [[0, 5]],
           start: 0,
           dawn: 6,
@@ -476,13 +469,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 8 },
           ],
         },
-      ),
-      day(
-        "f3",
-        "Up before eight",
-        "At eight the market is over. Where do you have to wake up to be there in time?",
-        "The apples know you by name now.",
-        {
+      },
+      {
+        id: "f3",
+        name: "Up before eight",
+        before: "At eight the market is over. Where do you have to wake up to be there in time?",
+        after: "The apples know you by name now.",
+        town: {
           stairs: [[4, 7]],
           start: 0,
           dawn: 6,
@@ -501,19 +494,19 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 8 },
           ],
         },
-      ),
+      },
     ],
   },
   {
     title: "Overnight",
     blurb: "What you hold in the evening is still in your hands in the morning. And mud is still mud.",
     days: [
-      day(
-        "g1",
-        "The captain gets up early",
-        "The captain reads his post before eight. After that he is at sea, every day.",
-        "The captain has named a boat after you. It is a small boat.",
-        {
+      {
+        id: "g1",
+        name: "The captain gets up early",
+        before: "The captain reads his post before eight. After that he is at sea, every day.",
+        after: "The captain has named a boat after you. It is a small boat.",
+        town: {
           stairs: [[3, 8]],
           start: 0,
           dawn: 6,
@@ -532,13 +525,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 7 },
           ],
         },
-      ),
-      day(
-        "g2",
-        "Mud today, soap tomorrow",
-        "The big house looks at your coat, and the bath house shuts at eight in the morning.",
-        "You smell of soap, and a little of pigs. The old boss likes both.",
-        {
+      },
+      {
+        id: "g2",
+        name: "Mud today, soap tomorrow",
+        before: "The big house looks at your coat, and the bath house shuts at eight in the morning.",
+        after: "You smell of soap, and a little of pigs. The old boss likes both.",
+        town: {
           stairs: [],
           start: 0,
           dawn: 6,
@@ -557,13 +550,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 8, wear: "coat" },
           ],
         },
-      ),
-      day(
-        "g3",
-        "One bunch a day",
-        "One bunch of tulips a day, and two people who would love one.",
-        "The band plays a tune about you. It has one note, but it's a good one.",
-        {
+      },
+      {
+        id: "g3",
+        name: "One bunch a day",
+        before: "One bunch of tulips a day, and two people who would love one.",
+        after: "The band plays a tune about you. It has one note, but it's a good one.",
+        town: {
           stairs: [[1, 4]],
           start: 0,
           dawn: 6,
@@ -582,19 +575,19 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 6 },
           ],
         },
-      ),
+      },
     ],
   },
   {
     title: "Victor, every day",
     blurb: "Victor does the same every day. But he wakes up where he fell asleep, like you.",
     days: [
-      day(
-        "h1",
-        "The same again",
-        "What Victor does today, he does again tomorrow. Only not from the same place.",
-        "Victor has a new plan for next week. It is the old plan.",
-        {
+      {
+        id: "h1",
+        name: "The same again",
+        before: "What Victor does today, he does again tomorrow. Only not from the same place.",
+        after: "Victor has a new plan for next week. It is the old plan.",
+        town: {
           stairs: [[0, 5]],
           start: 0,
           dawn: 6,
@@ -614,13 +607,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 6 },
           ],
         },
-      ),
-      day(
-        "h2",
-        "Good night, Victor",
-        "Where is he going to be tonight? That's where he gets up tomorrow.",
-        "He slept in front of a shop. Somebody put a blanket on him. You?",
-        {
+      },
+      {
+        id: "h2",
+        name: "Good night, Victor",
+        before: "Where is he going to be tonight? That's where he gets up tomorrow.",
+        after: "He slept in front of a shop. Somebody put a blanket on him. You?",
+        town: {
           stairs: [[3, 8]],
           start: 0,
           dawn: 6,
@@ -640,13 +633,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 8 },
           ],
         },
-      ),
-      day(
-        "h3",
-        "Keep him busy",
-        "Victor wants the chair, today or tomorrow. As long as he has work, he isn't up there.",
-        "He came running, with apples in both arms. You took one.",
-        {
+      },
+      {
+        id: "h3",
+        name: "Keep him busy",
+        before: "Victor wants the chair, today or tomorrow. As long as he has work, he isn't up there.",
+        after: "He came running, with apples in both arms. You took one.",
+        town: {
           stairs: [
             [4, 7],
             [0, 5],
@@ -669,19 +662,19 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 6 },
           ],
         },
-      ),
+      },
     ],
   },
   {
     title: "Good night, Mia",
     blurb: "Mia stays overnight. Victor stays, too. And the chair is still up there.",
     days: [
-      day(
-        "i1",
-        "Bread for tomorrow",
-        "Four hands in the evening are four hands in the morning. What do they hold tonight?",
-        "The loaf was from yesterday. Mrs. Plum says that is how she likes it.",
-        {
+      {
+        id: "i1",
+        name: "Bread for tomorrow",
+        before: "Four hands in the evening are four hands in the morning. What do they hold tonight?",
+        after: "The loaf was from yesterday. Mrs. Plum says that is how she likes it.",
+        town: {
           stairs: [[0, 5]],
           start: 0,
           dawn: 6,
@@ -700,13 +693,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 6 },
           ],
         },
-      ),
-      day(
-        "i2",
-        "Breakfast on the steps",
-        "Mia, a good coat, and Victor is after the piano. Two days for all of it.",
-        "Mia sits on the arm of the chair. She says it is the better place.",
-        {
+      },
+      {
+        id: "i2",
+        name: "Breakfast on the steps",
+        before: "Mia, a good coat, and Victor is after the piano. Two days for all of it.",
+        after: "Mia sits on the arm of the chair. She says it is the better place.",
+        town: {
           stairs: [
             [4, 7],
             [1, 4],
@@ -729,13 +722,13 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 8 },
           ],
         },
-      ),
-      day(
-        "i3",
-        "Three short days",
-        "Three days, two nights, one cat in a tree, and everything you know.",
-        "The old boss gives you all forty keys. One of them is for the pigs.",
-        {
+      },
+      {
+        id: "i3",
+        name: "Three short days",
+        before: "Three days, two nights, one cat in a tree, and everything you know.",
+        after: "The old boss gives you all forty keys. One of them is for the pigs.",
+        town: {
           stairs: [
             [3, 8],
             [0, 5],
@@ -758,7 +751,7 @@ export const chapters: { title: string; blurb: string; days: Day[] }[] = [
             { id: "top", t: 0, lv: 9, wear: "coat" },
           ],
         },
-      ),
+      },
     ],
   },
 ];

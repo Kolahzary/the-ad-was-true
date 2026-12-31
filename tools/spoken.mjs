@@ -1084,6 +1084,143 @@ const GAMES = {
         await see(`somebody's try, ${tries} tries, ${won ? "won" : "lost"}`);
       }
   },
+  "from-nobody-to-boss": async (page, see) => {
+    /* what is said stands above the buttons: higher than this and it covers the lowest houses */
+    const says = new Set(),
+      looks = async (step) => {
+        await see(step);
+        const high = await page.evaluate(() => document.querySelector("#say").offsetHeight);
+        if (high > 88) throw new Error(`${step}: ${high} px for "${await page.textContent("#say")}"`);
+      };
+    await page.evaluate(() => {
+      /* a finger on the hill ends the walking at once, and the card at the end of a day comes at once too */
+      window.now = (i) => {
+        boss.act(i);
+        if (boss.busy) tap();
+        boss.tick(0.01);
+        if (boss.mode === "over") boss.tick(9);
+      };
+      window.tap = (i) => {
+        /* without a number: beside the hill */
+        const [clientX, clientY] = i === undefined ? [-500, 300] : boss.middle(i);
+        document.querySelector("#cv").dispatchEvent(new MouseEvent("click", { clientX, clientY, bubbles: true }));
+        return boss.said;
+      };
+    });
+    const ids = await page.evaluate(() => boss.days.map((d) => d.id));
+    for (const id of ids) {
+      await page.evaluate((id) => boss.start(id), id);
+      await looks(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      /* the best way through the day, and on every step what each place says */
+      const way = await page.evaluate(() => (goBack(), boss.solve().way));
+      for (const to of way) {
+        for (const [i, now] of await page.evaluate(() =>
+          boss.day.town.deals.flatMap((d, i) => (d ? [[i, (tap(), tap(i))]] : [])),
+        )) {
+          /* the same with another number is not looked at again */
+          const same = now.replace(/[\d۰-۹]+/g, "0");
+          if (says.has(same)) continue;
+          says.add(same);
+          await page.evaluate((i) => (tap(), tap(i)), i);
+          await looks(`${id}, place ${i}`);
+        }
+        if (to === 9) {
+          await page.evaluate(() => document.querySelector("#do").click());
+          await looks(`${id}, going to bed`);
+        }
+        if (await page.evaluate((to) => (now(to), boss.mode === "play"), to)) await looks(`${id}, after place ${to}`);
+      }
+      await page.waitForSelector("#card #ag:visible");
+      await see(`${id}, the boss`);
+    }
+    /* what is told on the first day and on the next */
+    for (const text of await page.evaluate(() => [
+      ...Object.values(boss.PLACES).map((p) => p.told),
+      ...Object.values(boss.AGAIN),
+    ])) {
+      if (!text) continue;
+      await page.evaluate((text) => (boss.start("a1"), boss.say(text)), text);
+      await looks(text);
+    }
+    /* a hint, one step back, and no way up from here */
+    await page.evaluate(() => (boss.start("a1"), document.querySelector("#hint").click()));
+    await looks("a hint");
+    await page.evaluate(() => (now(1), document.querySelector("#back").click()));
+    await looks("a step back");
+    await page.evaluate(() => ((boss.s.t = 20), document.querySelector("#hint").click()));
+    await looks("no way up");
+    /* every reason why a day was lost: days played without a plan, until one ends with a sentence that is new */
+    const lost = await page.evaluate(() => {
+      const { R } = boss,
+        real = between.text,
+        seen = new Set(),
+        found = [];
+      let x = 7;
+      for (const d of boss.days)
+        for (let n = 0; n < 400; n++) {
+          let s = R.begin(d.town);
+          const way = [];
+          for (let l; (l = R.moves(d.town, s)).length && !(s.gone & (1 << R.TOP));) {
+            x = (x * 16807) % 2147483647;
+            way.push(l[x % l.length]);
+            s = R.step(d.town, s, way.at(-1));
+          }
+          if (R.isBoss(s)) continue;
+          const now = [];
+          between.text = (english, values) => (now.push(english), real(english, values));
+          boss.lossOf(d.town, s, way);
+          between.text = real;
+          if (now.every((e) => seen.has(e))) continue;
+          now.forEach((e) => seen.add(e));
+          found.push([d.id, way]);
+        }
+      return found;
+    });
+    if (lost.length < 12) throw new Error(`only ${lost.length} ways to lose a day`);
+    for (const [id, way] of lost) {
+      await page.evaluate(([id, way]) => (boss.start(id), way.forEach((i) => now(i))), [id, way]);
+      await page.waitForSelector("#card #bk:visible");
+      await see(`${id}, lost by ${way}`);
+    }
+    /* the boss with and without a heart, early and late, on the last day too */
+    for (const [id, heart, free, done] of [
+      [ids[0], false, 3, 0],
+      [ids[0], true, 0, 0],
+      [ids[0], true, 1, 0],
+      [ids[0], true, 5, 0],
+      [ids[ids.length - 1], true, 2, 1],
+      [ids[ids.length - 1], true, 2, 2],
+    ]) {
+      await page.evaluate(
+        ([id, heart, free, done]) => {
+          boss.save.done = done ? Object.fromEntries(boss.days.map((d) => [d.id, done])) : {};
+          boss.start(id);
+          Object.assign(boss.s, { level: 9, coat: "clean", at: 7, heart, t: boss.day.town.dusk - 1 - free });
+          now(8);
+        },
+        [id, heart, free, done],
+      );
+      await page.waitForSelector("#card #nx:visible");
+      await see(`${id}, the boss, heart ${heart}, ${free} hours left`);
+    }
+    for (const [n, kind] of [
+      [0, 1],
+      [3, 2],
+      [15, 1],
+      [ids.length, 2],
+    ]) {
+      await page.evaluate(
+        ([n, kind]) => {
+          boss.save.done = Object.fromEntries(boss.days.slice(0, n).map((d) => [d.id, kind]));
+          boss.menu();
+        },
+        [n, kind],
+      );
+      await see(`the menu, ${n} days done`);
+    }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */

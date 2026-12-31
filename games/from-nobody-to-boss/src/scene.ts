@@ -2,6 +2,7 @@
 import { C, box, curve, done, line, mix, oval, spot, words, type G } from "./brush.ts";
 import { FOLK, HOUSES } from "./houses.ts";
 import { FRIEND, RIVAL, hero, person, thing } from "./people.ts";
+import { figures, t } from "../../../shared/texts.ts";
 import { TOP, road, trip, type Deal, type State, type Town } from "./rules.ts";
 
 export interface View {
@@ -171,12 +172,12 @@ const day = (g: G, o: Shown, v: View) => {
     }
   }
   for (let i = 0; i <= n; i++) {
-    const t = o.w.dawn + i;
-    line(g, [at(t), y - 2.5, at(t), y + 2.5], "rgba(31,22,48,.55)", 1.4);
-    if (t % 3 === 0 && t < o.w.dusk - 0.5 && t > o.w.dawn + 0.5) words(g, `${t}`, at(t), y + 21, 14, C.ink, 0);
+    const h = o.w.dawn + i;
+    line(g, [at(h), y - 2.5, at(h), y + 2.5], "rgba(31,22,48,.55)", 1.4);
+    if (h % 3 === 0 && h < o.w.dusk - 0.5 && h > o.w.dawn + 0.5) words(g, figures(h), at(h), y + 21, 14, C.ink, 0);
   }
-  words(g, `${o.w.dawn}`, x, y + 21, 14, C.ink, 0);
-  words(g, `${o.w.dusk}`, x + w, y + 21, 14, o.s.day < (o.w.nights ?? 0) ? C.ink : "#a8242a", 0);
+  words(g, figures(o.w.dawn), x, y + 21, 14, C.ink, 0);
+  words(g, figures(o.w.dusk), x + w, y + 21, 14, o.s.day < (o.w.nights ?? 0) ? C.ink : "#a8242a", 0);
   oval(g, x + w, y, 9);
   done(g, "#4a3a8f", 2.2);
   curve(g, "M2 -5A5.500 5.500 0 1 0 5 3A5 5 0 0 1 2 -5Z", x + w, y, "#fff3d6", 0);
@@ -202,14 +203,14 @@ type Chip = { k: Parameters<typeof thing>[1] | "lock"; n?: string; bad?: boolean
 const chips = (d: Deal, s: State, top: boolean): [Chip[], Chip[]] => {
   const a: Chip[] = [],
     b: Chip[] = [];
-  if (d.lv) a.push({ k: "lock", n: `${d.lv}`, bad: s.level < d.lv });
+  if (d.lv) a.push({ k: "lock", n: figures(d.lv), bad: s.level < d.lv });
   if (d.wear) a.push({ k: d.wear, bad: d.wear === "coat" ? s.coat !== "clean" : !s.shoes });
   if (d.two) a.push({ k: "friend", bad: !s.friend });
   if (d.take) a.push({ k: d.take, bad: !s.held.includes(d.take) });
-  if (d.pay) a.push({ k: "coin", n: `${d.pay}`, bad: s.coins < d.pay });
+  if (d.pay) a.push({ k: "coin", n: figures(d.pay), bad: s.coins < d.pay });
   if (top) return [a, b];
-  if (d.coins) b.push({ k: "coin", n: `${d.coins}` });
-  if (d.up) b.push({ k: "level", n: `${d.up}` });
+  if (d.coins) b.push({ k: "coin", n: figures(d.coins) });
+  if (d.up) b.push({ k: "level", n: figures(d.up) });
   if (d.dress) b.push({ k: d.dress });
   if (d.give) b.push({ k: d.give });
   if (d.friend) b.push({ k: "friend" });
@@ -297,9 +298,9 @@ const sign = (g: G, o: Shown, v: View, i: number) => {
   }
   for (const c of b) (chip(g, c, q, y), (q += chipWide(c) + 2));
   const f = Y(v, row(i));
-  if (d.t) pill(g, `${d.t} h`, x - 38, f - 3, "#fff3d6");
-  if (d.till) pill(g, `till ${d.till}`, x + 30, f - 3, o.t >= d.till ? "#8a8296" : "#ff9d8c");
-  else if (d.from) pill(g, `from ${d.from}`, x + 28, f - 3, o.t < d.from ? "#b9c4d2" : "#bfe8b0");
+  if (d.t) pill(g, t("{n} h", { n: d.t }), x - 38, f - 3, "#fff3d6");
+  if (d.till) pill(g, t("till {n}", { n: d.till }), x + 30, f - 3, o.t >= d.till ? "#8a8296" : "#ff9d8c");
+  else if (d.from) pill(g, t("from {n}", { n: d.from }), x + 28, f - 3, o.t < d.from ? "#b9c4d2" : "#bfe8b0");
   const mud = d.dirty && o.w.deals.some((q) => q?.dress === "coat"),
     both = d.hands && o.w.deals.some((q) => q?.give);
   if (mud || both) {
@@ -320,7 +321,7 @@ const sign = (g: G, o: Shown, v: View, i: number) => {
     face(g, x - 45, y + 27, 11);
     oval(g, x - 36, y + 35, 6.6);
     done(g, "#5b3f8f", 1.6);
-    words(g, `${n + 1}`, x - 36, y + 39.3, 12.5, "#fff", 0);
+    words(g, figures(n + 1), x - 36, y + 39.3, 12.5, "#fff", 0);
   }
 };
 const tree = (g: G, x: number, y: number, n: number, t: number, k: number) => {
@@ -450,7 +451,7 @@ const walkers = (g: G, o: Shown, v: View) => {
       go = o.rat.a !== o.rat.b && o.rat.u < 1;
     person(g, go ? x : x + 20, y, { ...RIVAL, mood: "look", step: go ? o.rat.u * 4 : undefined, flip: dx < 0 }, o.time);
     if (o.signs && (go || o.rat.a !== o.me.a || o.me.a !== o.me.b))
-      words(g, "Victor", go ? x : x + 24, y - 50, 14, "#e9dcff", 4);
+      words(g, t("Victor"), go ? x : x + 24, y - 50, 14, "#e9dcff", 4);
   }
   {
     const go = o.me.a !== o.me.b && o.me.u < 1,
@@ -487,7 +488,7 @@ const walkers = (g: G, o: Shown, v: View) => {
         words(g, "z", x + 30 + u * 14 + Math.sin(u * 7) * 3, y - 52 - u * 30, 15 + u * 9, "#fff", 4);
         g.globalAlpha = 1;
       }
-    words(g, `Level ${o.s.level}`, x, y - 54, 15, "#fff", 4.5);
+    words(g, t("Level {level}", { level: o.s.level }), x, y - 54, 15, "#fff", 4.5);
   }
 };
 /** What takes long to draw is kept for a moment: the hill for an eighth of a second, the signs until one of them changes. */

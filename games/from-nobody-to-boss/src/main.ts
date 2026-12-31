@@ -1,5 +1,5 @@
 // From nobody to boss: the finger, the hours of a day, the cards and the list of days.
-import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
+import { $, figures, fonts, frames, keep, leaving, makeBits, saved, settle, show, still, t } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { curve, type G } from "./brush";
 import { thing } from "./people";
@@ -109,24 +109,24 @@ const strip = () => {
   const n = s.friend ? 2 : 1,
     has = Array.from({ length: n }, (_, i) => (s.held[i] ? icon(s.held[i]) : `<u></u>`)).join("");
   $("strip").innerHTML =
-    `<div><i>Level</i><b>${s.level}<small> of ${w.deals[R.TOP]!.lv}</small></b></div><div><i>Coins</i><b>${icon("coin")}${s.coins}</b></div><div><i>${n > 1 ? "Four hands" : "Hands"}</i><b>${has}</b></div><div class="${s.heart ? "" : "no"}"><i>Heart</i><b>${icon("heart")}</b></div>`;
+    `<div><i>${t("Level")}</i><b>${t("{n}<small> of {all}</small>", { n: s.level, all: w.deals[R.TOP]!.lv! })}</b></div><div><i>${t("Coins")}</i><b>${icon("coin")}${figures(s.coins)}</b></div><div><i>${t(n > 1 ? "Four hands" : "Hands")}</i><b>${has}</b></div><div class="${s.heart ? "" : "no"}"><i>${t("Heart")}</i><b>${icon("heart")}</b></div>`;
   ($("back") as HTMLButtonElement).disabled = !past.length && !thrown;
   const r = pick < 0 || pick === R.SLEEP ? null : R.trip(w, s, pick),
     bed = mode === "play" && R.canSleep(w, s) && (pick < 0 || pick === R.SLEEP) && !busy();
   ($("do") as HTMLButtonElement).disabled = !bed && (!r || !!r.no);
-  $("do").innerHTML = bed ? `${icon("moon")}${pick < 0 ? "Sleep" : "Good night!"}` : r && !r.no ? "Go!" : "Go";
+  $("do").innerHTML = bed ? `${icon("moon")}${t(pick < 0 ? "Sleep" : "Good night!")}` : t(r && !r.no ? "Go!" : "Go");
   $("do").classList.toggle("bed", bed);
   /* nothing else is left today */
   $("do").classList.toggle("now", bed && R.moves(w, s).length === 1);
   const n1 = days.indexOf(day) + 1;
   $("sub").textContent = w.nights
-    ? `${n1} of ${days.length}, day ${s.day + 1} of ${w.nights + 1}`
-    : `Day ${n1} of ${days.length}`;
+    ? t("{n} of {all}, day {day} of {days}", { n: n1, all: days.length, day: s.day + 1, days: w.nights + 1 })
+    : t("Day {n} of {all}", { n: n1, all: days.length });
 };
 const busy = () => film.length > 0 || !!to;
 
 /* ---------- a day ---------- */
-const ask = () => say("", "Where to? Tap a place.");
+const ask = () => say("", t("Where to? Tap a place."));
 const start = (id: string) => {
   wake();
   day = days.find((d) => d.id === id)!;
@@ -144,8 +144,8 @@ const start = (id: string) => {
   bits.clear();
   mode = "play";
   only("hud", "panel");
-  $("name").textContent = day.name;
-  say("", day.before, id === "a1" ? "Tap a place to see what it is." : "");
+  $("name").textContent = t(day.name);
+  say("", t(day.before), id === "a1" ? t("Tap a place to see what it is.") : "");
   strip();
   size();
   between.played(`${days.indexOf(day) + 1}, ${day.name}`, day.id);
@@ -157,7 +157,7 @@ const anew = () => {
   start(day.id);
   if (q.past.length < 2) return;
   thrown = q;
-  say("", day.before, "“Back” returns to the day you had.");
+  say("", t(day.before), t("“Back” returns to the day you had."));
   strip();
 };
 const here = (i: number): Walker => ({ a: i, b: i, u: 0 });
@@ -210,15 +210,17 @@ const goodNight = () => {
   after = () => {
     play("morning");
     say(
-      "Good morning!",
-      s.day === w.nights && s.day > 1
-        ? "This is the last day. Every place is open again."
-        : "You are where you were, and every place is open again.",
+      t("Good morning!"),
+      t(
+        s.day === w.nights && s.day > 1
+          ? "This is the last day. Every place is open again."
+          : "You are where you were, and every place is open again.",
+      ),
     );
     if (s.gone & (1 << R.TOP) || !R.moves(w, s).length) lost();
     strip();
   };
-  say("Good night!", "");
+  say(t("Good night!"), "");
   strip();
   play("night");
 };
@@ -228,7 +230,7 @@ const act = (i: number) => {
   const r = R.trip(w, s, i);
   if (r.no) {
     play("no");
-    say(PLACES[w.deals[i]!.id].name, wont(w, i, r.no));
+    say(t(PLACES[w.deals[i]!.id].name), wont(w, i, r.no));
     return;
   }
   past.push(s);
@@ -238,7 +240,7 @@ const act = (i: number) => {
   to = r.s;
   went.push(i);
   after = () => arrived(i);
-  say(PLACES[w.deals[i]!.id].name, "");
+  say(t(PLACES[w.deals[i]!.id].name), "");
   strip();
   play("go");
 };
@@ -254,9 +256,9 @@ const arrived = (i: number) => {
   else if (d.up) bits.burst(x, y, 16, ["#ffd23f", "#fff", "#7fd06a"], 160, 200, 4, 0.8, 1);
   else if (d.coins) bits.burst(x, y, 10, ["#ffc928", "#ffe88a"], 150, 420, 4, 0.7);
   say(
-    PLACES[d.id].name,
-    (went.indexOf(i) < went.length - 1 && AGAIN[d.id]) || PLACES[d.id].told,
-    old.coat === "clean" && s.coat === "dirty" ? "The good coat is dirty now." : "",
+    t(PLACES[d.id].name),
+    t((went.indexOf(i) < went.length - 1 && AGAIN[d.id]) || PLACES[d.id].told),
+    old.coat === "clean" && s.coat === "dirty" ? t("The good coat is dirty now.") : "",
   );
   if (s.gone & (1 << R.TOP) || !R.moves(w, s).length) lost();
   strip();
@@ -280,7 +282,7 @@ const back = () => {
   mode = "play";
   only("hud", "panel");
   play("back");
-  say("", fetched ? "This is the day you had." : "One step back. It costs nothing.");
+  say("", t(fetched ? "This is the day you had." : "One step back. It costs nothing."));
   strip();
 };
 const card = (html: string, low = false) => {
@@ -300,7 +302,7 @@ const lost = () => {
   const [title, text] = lossOf(w, s, went);
   pending = () => {
     card(
-      `<h2>${title}</h2><p>${text}</p><button class="go" id="bk">One step back</button><div class="two"><button id="ag">A new morning</button><button id="lv">All days</button></div>`,
+      `<h2>${title}</h2><p>${text}</p><button class="go" id="bk">${t("One step back")}</button><div class="two"><button id="ag">${t("A new morning")}</button><button id="lv">${t("All days")}</button></div>`,
       true,
     );
     settle($("card"));
@@ -331,11 +333,16 @@ const won = () => {
   const i = days.indexOf(day),
     next = days.slice(i + 1).find((d) => !save.done[d.id]) ?? days[i + 1],
     free = w.dusk - s.t,
-    kind = days.every((d) => save.done[d.id] === 2);
+    kind = days.every((d) => save.done[d.id] === 2),
+    deed = !s.heart
+      ? t("There was time for a good deed as well. Can you find it?")
+      : free
+        ? t(free === 1 ? "And an hour of sun left." : "And {n} hours of sun left.", { n: free })
+        : t("And just before the sun went down.");
   wait = still ? 0 : 1.6;
   pending = () => {
     card(
-      `<h2>${s.heart ? "A boss with a heart" : "You're the boss!"}</h2><p>${day.after}</p><p class="n">${icon("heart")}<span>${s.heart ? (free ? `And ${free === 1 ? "an hour" : `${free} hours`} of sun left.` : "And just before the sun went down.") : "There was time for a good deed as well. Can you find it?"}</span></p>${next ? "" : `<p>${kind ? THE_END[1] : THE_END[0]}</p>`}<button class="go" id="nx">${next ? "Next day" : "All days"}</button><div class="two"><button id="ag">${s.heart ? "Again" : "Try for the heart"}</button>${next ? `<button id="lv">All days</button>` : ""}</div>`,
+      `<h2>${t(s.heart ? "A boss with a heart" : "You're the boss!")}</h2><p>${t(day.after)}</p><p class="n">${icon("heart")}<span>${deed}</span></p>${next ? "" : `<p>${t(kind ? THE_END[1] : THE_END[0])}</p>`}<button class="go" id="nx">${t(next ? "Next day" : "All days")}</button><div class="two"><button id="ag">${t(s.heart ? "Again" : "Try for the heart")}</button>${next ? `<button id="lv">${t("All days")}</button>` : ""}</div>`,
       true,
     );
     $("nx").onclick = () => (next ? start(next.id) : menu());
@@ -349,7 +356,7 @@ const hint = () => {
   const a = R.solve(w, s, true) ?? R.solve(w, s, false);
   if (!a || !a.way.length) {
     play("no");
-    say("", "From here nobody gets up there today. Go back a step or two.");
+    say("", t("From here nobody gets up there today. Go back a step or two."));
     return;
   }
   play("hint");
@@ -362,17 +369,17 @@ const choose = (i: number) => {
   pick = i;
   tip = -1;
   if (i === R.SLEEP) {
-    say("Sleep right here", bed(w, s));
+    say(t("Sleep right here"), bed(w, s));
     strip();
     return;
   }
   const d = w.deals[i]!,
     { r } = planOf(w, s, i);
   say(
-    PLACES[d.id].name,
-    i === R.TOP ? "The old boss gives you the chair." : about(d),
+    t(PLACES[d.id].name),
+    i === R.TOP ? t("The old boss gives you the chair.") : about(d),
     r.no
-      ? `${wont(w, i, r.no)}${TOMORROW.includes(r.no) && R.canSleep(w, s) && !R.once(d) ? " Tomorrow is another day." : ""}`
+      ? `${wont(w, i, r.no)}${TOMORROW.includes(r.no) && R.canSleep(w, s) && !R.once(d) ? ` ${t("Tomorrow is another day.")}` : ""}`
       : journey(d, r),
   );
   strip();
@@ -395,18 +402,28 @@ const menu = () => {
     next = days.find((d, i) => !save.done[d.id] && isOpen(i)) ?? days.find((d) => save.done[d.id] !== 2) ?? days[0];
   const fresh = days.slice(0, OLD).every((d) => save.done[d.id]) && !days.slice(OLD).some((d) => save.done[d.id]);
   $("total").innerHTML =
-    `${fresh ? `<b>${days.length - OLD} new days are waiting!</b><br>` : ""}<b>${n}</b> of ${days.length} days`;
+    `${fresh ? `${t("<b>{n} new days are waiting!</b>", { n: days.length - OLD })}<br>` : ""}${t("<b>{n}</b> of {all} days", { n, all: days.length })}`;
   show("hearts", hearts > 0);
-  $("hearts").innerHTML = `${icon("heart")}${hearts} with a heart`;
-  $("go").textContent = !n ? "Get up" : n === days.length ? "Once more" : "Next day";
+  $("hearts").innerHTML = `${icon("heart")}${t("{n} with a heart", { n: hearts })}`;
+  $("go").textContent = t(!n ? "Get up" : n === days.length ? "Once more" : "Next day");
   $("go").onclick = () => start(next.id);
   $("days").innerHTML = chapters
     .map((c) => {
       const i = days.indexOf(c.days[0]);
-      return `<section${isOpen(i) ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${isOpen(i) ? c.blurb : "Not yet."}</p><div class="row">${c.days
+      return `<section${isOpen(i) ? "" : ' class="shut"'}><h2>${t(c.title)}</h2><p>${t(isOpen(i) ? c.blurb : "Not yet.")}</p><div class="row">${c.days
         .map((d, k) => {
-          const on = save.done[d.id];
-          return `<button data-id="${d.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "won" : d === next ? "next" : ""}" aria-label="Day ${i + k + 1}, ${d.name}, ${on === 2 ? "boss with a heart" : on ? "boss" : isOpen(i + k) ? "open" : "not yet"}"><b>${i + k + 1}</b><span>${d.name}</span>${on ? `<i class="${on === 2 ? "" : "no"}">${icon("heart")}</i>` : ""}</button>`;
+          const on = save.done[d.id],
+            says = t(
+              on === 2
+                ? "Day {n}, {name}, boss with a heart"
+                : on
+                  ? "Day {n}, {name}, boss"
+                  : isOpen(i + k)
+                    ? "Day {n}, {name}, open"
+                    : "Day {n}, {name}, not yet",
+              { n: i + k + 1, name: t(d.name) },
+            );
+          return `<button data-id="${d.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "won" : d === next ? "next" : ""}" aria-label="${says}"><b>${figures(i + k + 1)}</b><span>${t(d.name)}</span>${on ? `<i class="${on === 2 ? "" : "no"}">${icon("heart")}</i>` : ""}</button>`;
         })
         .join("")}</div></section>`;
     })
@@ -419,33 +436,45 @@ const rules = () => {
     l: [Parameters<typeof icon>[0], string][] = [
       [
         "level",
-        `Be level ${w.deals[R.TOP]!.lv} at the big house before the sun is down${w.nights ? ` on the ${w.nights > 1 ? "third" : "second"} day` : ""}, at ${w.dusk}.`,
+        t(
+          !w.nights
+            ? "Be level {level} at the big house before the sun is down, at {n}."
+            : w.nights > 1
+              ? "Be level {level} at the big house before the sun is down on the third day, at {n}."
+              : "Be level {level} at the big house before the sun is down on the second day, at {n}.",
+          { level: w.deals[R.TOP]!.lv!, n: w.dusk },
+        ),
       ],
-      ["shoes", "One place further is one hour. Every place works once a day."],
+      ["shoes", t("One place further is one hour. Every place works once a day.")],
     ];
   if (w.nights)
     l.push([
       "moon",
-      "You sleep where you are. What you have stays yours, and in the morning every place is open again.",
+      t("You sleep where you are. What you have stays yours, and in the morning every place is open again."),
     ]);
   if (d.some((x) => x.give))
     l.push([
       "letter",
-      d.some((x) => x.friend)
-        ? "You carry one thing. A friend carries a second one."
-        : "You can carry one thing, not two.",
+      t(
+        d.some((x) => x.friend)
+          ? "You carry one thing. A friend carries a second one."
+          : "You can carry one thing, not two.",
+      ),
     ]);
-  if (d.some((x) => x.hands) && d.some((x) => x.give)) l.push(["hand", "Places with a hand need both of yours free."]);
-  if (d.some((x) => x.dress === "coat")) l.push(["coat", "Places with a brown splash ruin a good coat."]);
+  if (d.some((x) => x.hands) && d.some((x) => x.give))
+    l.push(["hand", t("Places with a hand need both of yours free.")]);
+  if (d.some((x) => x.dress === "coat")) l.push(["coat", t("Places with a brown splash ruin a good coat.")]);
   if (w.rival)
     l.push([
       "rival",
-      w.nights
-        ? "Victor goes where his numbers say, every day the same. He wakes up where he fell asleep."
-        : "Victor goes where his numbers say. If you were there first, he goes on to the next.",
+      t(
+        w.nights
+          ? "Victor goes where his numbers say, every day the same. He wakes up where he fell asleep."
+          : "Victor goes where his numbers say. If you were there first, he goes on to the next.",
+      ),
     ]);
-  l.push(["heart", "Somebody needs help. It brings you a heart and costs time."]);
-  return l.map(([k, t]) => `<li>${icon(k)}<span>${t}</span></li>`).join("");
+  l.push(["heart", t("Somebody needs help. It brings you a heart and costs time.")]);
+  return l.map(([k, text]) => `<li>${icon(k)}<span>${text}</span></li>`).join("");
 };
 /** Also in the middle of a walk or a night: it stands still until one goes on. */
 const pause = () => {
@@ -453,7 +482,7 @@ const pause = () => {
   keepWin();
   mode = "pause";
   card(
-    `<h2>${day.name}</h2><ul>${rules()}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">A new morning</button><button id="lv">All days</button><button data-all>All games</button></div>`,
+    `<h2>${t(day.name)}</h2><ul>${rules()}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("A new morning")}</button><button id="lv">${t("All days")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = anew;
@@ -467,11 +496,8 @@ const resume = () => {
 
 /* ---------- the fake ad ---------- */
 const adPlace = (id: string) => w.deals.findIndex((d) => d?.id === id),
-  ADS: [string, string][] = [
-    ["tailor", "A golden COAT! Now he is RICH!"],
-    ["pigs", "And now ... the PIGS?! In the COAT?!"],
-    ["dinner", "NOOO! They throw him OUT!"],
-  ];
+  ADS = ["tailor", "pigs", "dinner"],
+  ADS_SAY = ["A golden COAT! Now he is RICH!", "And now ... the PIGS?! In the COAT?!", "NOOO! They throw him OUT!"];
 const startAd = () => {
   w = AD;
   s = R.begin(w);
@@ -486,7 +512,7 @@ const startAd = () => {
   size();
   adT = adStep = 0;
   finger = null;
-  $("cap").textContent = "Only 1% go from LEVEL 1 to BOSS!";
+  $("cap").textContent = t("Only 1% go from LEVEL 1 to BOSS!");
 };
 const adTick = (dt: number) => {
   if (busy()) return;
@@ -496,8 +522,8 @@ const adTick = (dt: number) => {
     if (adT > 2.6) yourTurn();
     return;
   }
-  const [id, text] = ADS[adStep],
-    i = adPlace(id),
+  const text = t(ADS_SAY[adStep]),
+    i = adPlace(ADS[adStep]),
     [x, y] = middle(v, i),
     e = Math.min(1, Math.max(0, (adT - 0.7) / 0.8)),
     k = e * e * (3 - 2 * e);
@@ -533,7 +559,7 @@ const yourTurn = () => {
   finger = null;
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. A hill, one day, and you begin as nobody. Nothing moves until you do, so think as long as you like. Going back is free.</p><button class="go" id="st">Get up</button><div class="two"><button id="lv">All days</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. A hill, one day, and you begin as nobody. Nothing moves until you do, so think as long as you like. Going back is free.")}</p><button class="go" id="st">${t("Get up")}</button><div class="two"><button id="lv">${t("All days")}</button></div>`,
   );
   $("st").onclick = () => start(days[0].id);
   $("lv").onclick = menu;
@@ -719,6 +745,11 @@ Object.assign(window, {
     tick,
     act,
     solve: (heart = true) => R.solve(w, s, heart),
+    /* for tools/spoken.mjs: everything that can be said */
+    say: (text: string) => say("", t(text)),
+    PLACES,
+    AGAIN,
+    lossOf,
     middle: (i: number) => middle(v, i),
     R,
   },
