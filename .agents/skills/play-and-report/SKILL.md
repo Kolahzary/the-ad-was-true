@@ -20,7 +20,8 @@ You change no code here, so you have no reason to defend how the game was made.
 
 - Look at the existing ones first: `gh issue list --state all --limit 200`.
 - One issue for one real problem: what you did, what happened, what you expected, how often (numbers), how bad it is, and "Done when ...".
-- Label `bug` for what is broken, `enhancement` for what is boring, unclear or unfair. Say so when it is only your impression.
+- Type `Bug` for what is broken, `Feature` for what is boring, unclear or unfair, and always the label `unconfirmed`. How to: "What an issue shows" in
+  `.agents/roles/README.md`. Say so when it is only your impression. How urgent it is, planning decides.
 - The few that matter most, not everything you saw.
 
 After a repair went live: is the problem really gone, and did nothing else get worse?

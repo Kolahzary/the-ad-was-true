@@ -38,7 +38,7 @@ const three = (n) => (n > 0 ? Math.min(3, Math.round(n)) || 1 : 0);
 
 /** store: localStorage. levels: dist/lib/levels.json, { game: { save, changed, levels: [[id, version], ...] } }.
     ask(q): gives { ok, status } of the Worker's answer, or throws.
-    where: [place, version of the games, version of the app], the place is "web", "telegram" or "app". The website has no number for
+    where: [place, version of the games, version of the app, language], the place is "web", "telegram" or "app". The website has no number for
     its version, there it is the day of the build, and only the app has the third one.
     on(): whether it is switched on. */
 export const results = (store, levels, ask, where, on, now = Date.now) => {
