@@ -377,7 +377,8 @@ export const flows = {
       ["tr", "Pull the pin"],
       ["en", "Pull the pin"],
     ]) {
-      const name = l === "en" ? game : JSON.parse(readFileSync(new URL(`../site/texts/${l}.json`, import.meta.url), "utf8"))[game];
+      const name =
+        l === "en" ? game : JSON.parse(readFileSync(new URL(`../site/texts/${l}.json`, import.meta.url), "utf8"))[game];
       t.check(name && (l === "en" || name !== game), `${game} has no name in`, l);
       let w = await phone.window(`${SITE}settings.html`);
       await w.page.click(`#languages [lang=${l}]`);
