@@ -2396,6 +2396,227 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "drive-the-digger": async (page, see) => {
+    await page.evaluate(() => {
+      const KEY = { bubbles: true, key: "ArrowDown" };
+      window.ticks = (n, dt = 0.05) => {
+        for (let i = 0; i < n; i++) digger.tick(dt);
+      };
+      /* some steps with the arrow down */
+      window.down = (n, dt) => {
+        dispatchEvent(new KeyboardEvent("keydown", KEY));
+        ticks(n, dt);
+        dispatchEvent(new KeyboardEvent("keyup", KEY));
+      };
+      /* the camera is there at once */
+      window.there = () => (dispatchEvent(new Event("resize")), digger.tick(0.001));
+      /* under the ground in a hall of its own, and straight below the digger lies only this */
+      window.hall = (id, what, { load = 0, ...more } = {}) => {
+        digger.start(id);
+        ticks(150);
+        const { s, m } = digger,
+          wide = s.cells.length / m.h;
+        for (let i = 12 * wide; i < 40 * wide; i++) if (s.cells[i] !== 12 && s.cells[i] !== 11) s.cells[i] = 0;
+        if (what) s.cells.fill(what, 26 * wide, 32 * wide);
+        s.load[1] = load;
+        Object.assign(s, { mode: "down", x: wide / 2, y: 23.5, a: Math.PI / 2, v: 0, trips: 1 }, more);
+        return s;
+      };
+      /* comes home with the find. The ground stays as it is, or the game would say that not enough is left */
+      window.bring = (id) => {
+        digger.start(id);
+        ticks(150);
+        const { s } = digger;
+        s.cells[s.cells.indexOf(12)] = 0;
+        Object.assign(s, { mode: "down", find: 1 });
+        ticks(6);
+      };
+      /* through the door, after so many seconds */
+      window.arrive = (id, time = 1, find = 0) => {
+        const s = hall(id, 0, { time, find }),
+          wide = s.cells.length / digger.m.h,
+          door = s.cells.indexOf(11);
+        s.cells.fill(0, 0, door - (door % wide));
+        Object.assign(s, { x: (door % wide) + 1, y: Math.floor(door / wide) - 4 });
+        for (let i = 0; i < 60 && s.mode !== "done"; i++) down(1);
+        for (let i = 0; i < 90 && digger.mode === "play"; i++) digger.tick(0.05);
+      };
+    });
+    const ids = await page.evaluate(() => digger.plans.map((p) => p.id));
+
+    /* every caption of the ad */
+    await page.evaluate(() => (digger.menu(), document.getElementById("watch").click(), ticks(4)));
+    await see("the ad, the door");
+    await page.evaluate(() => ticks(80));
+    await see("the ad, no motor");
+    await page.evaluate(() => {
+      digger.s.lamp = 0.01;
+      ticks(10);
+    });
+    await see("the ad, the lamp");
+    await page.evaluate(() => {
+      for (let i = 0; i < 500 && digger.mode === "ad"; i++) digger.tick(0.05);
+    });
+    await see("the ad, the end");
+
+    /* every mine: what is said before, what is found in it, and what is behind its door */
+    for (const id of ids) {
+      await page.evaluate((id) => (digger.start(id), ticks(1)), id);
+      await see(`${id}, before`);
+      await page.evaluate((id) => bring(id), id);
+      await see(`${id}, found`);
+      await page.evaluate((id) => arrive(id), id);
+      await see(`${id}, behind the door`);
+      await page.evaluate(() => Object.assign(digger.save, { done: {}, finds: {} }));
+    }
+    await page.evaluate(() => (digger.start("today"), ticks(1)));
+    await see("today, before");
+    await page.evaluate(() => goBack());
+    await see("today, pause");
+    await page.evaluate(() => bring("today"));
+    await see("today, found");
+
+    /* what is said on the way */
+    for (const [what, id, kind, more] of [
+      ["purple clay", "a2", 2, {}],
+      ["blue rock", "b2", 3, {}],
+      ["grey stone", "b1", 4, {}],
+      ["water", "c1", 9, {}],
+    ]) {
+      await page.evaluate(([id, kind, more]) => (hall(id, kind, more), down(50)), [id, kind, more]);
+      await see(`in the way: ${what}`);
+    }
+    await page.evaluate(() => {
+      hall("a1", 0, { find: 1 });
+      digger.s.cells[digger.s.cells.indexOf(12)] = 0;
+      digger.s.find = 0;
+      digger.s.cells[27 * 36 + 18] = 12;
+      down(40, 0.02);
+    });
+    await see("a find, still down there");
+    for (const [what, find] of [
+      ["with the load", 0],
+      ["with the find", 1],
+    ]) {
+      await page.evaluate((find) => (hall("b1", 0, { find, lamp: 0.01 }), ticks(2)), find);
+      await see(`the lamp is out, ${what}`);
+    }
+    for (const [what, lamp] of [
+      ["nearly full", 0.95],
+      ["nearly out", 0.5],
+    ]) {
+      await page.evaluate((lamp) => {
+        hall("e1", 0);
+        digger.s.lamp = digger.m.lamp * lamp;
+        digger.s.cells.fill(13, 26 * 36 + 17, 26 * 36 + 19);
+        down(24, 0.02);
+      }, lamp);
+      await see(`a lantern, the lamp ${what}`);
+    }
+    for (const trips of [1, 9]) {
+      await page.evaluate((trips) => (hall("a1", 0, { load: 80, trips }), ticks(2)), trips);
+      await see(`a full bed, trip ${trips}`);
+      await page.evaluate((trips) => (hall("a1", 0, { lamp: 9, trips }), ticks(2)), trips);
+      await see(`a weak lamp, trip ${trips}`);
+    }
+
+    /* the crusher pays, and the shop */
+    await page.evaluate(() => {
+      hall("a1", 0, { load: 12 });
+      Object.assign(digger.s, { y: 6.5 });
+      ticks(12);
+    });
+    await see("the crusher pays");
+    for (const part of ["blade", "bed", "motor"]) {
+      await page.evaluate((part) => {
+        digger.start("a3");
+        ticks(150);
+        digger.s.money = 9999;
+        ticks(1);
+        document.getElementById(`b-${part}`).click();
+        ticks(1);
+      }, part);
+      await see(`buys a ${part}`);
+    }
+    await page.evaluate(() => {
+      digger.start("a3");
+      digger.s.have.motor = 1;
+      digger.s.money = 9999;
+      ticks(1);
+      document.getElementById("b-motor").click();
+      ticks(1);
+    });
+    await see("buys the third motor");
+    await page.evaluate(() => {
+      Object.assign(digger.s.have, { blade: 3, bed: 3, motor: 3 });
+      ticks(1);
+    });
+    await see("everything is bought");
+    await page.evaluate(() => {
+      digger.start("a2");
+      const { s, m } = digger,
+        wide = s.cells.length / m.h;
+      for (let i = 12 * wide; i < 36 * wide; i++) if (s.cells[i] !== 4 && s.cells[i] !== 12) s.cells[i] = 0;
+      s.money = 1173;
+      ticks(1);
+      for (let i = 0; i < 2; i++) document.getElementById("b-blade").click();
+      ticks(30);
+    });
+    await see("not enough left");
+
+    /* the card at the door */
+    for (const [what, id, time, find] of [
+      ["slow, the find on the bed", "a1", 999, 1],
+      ["everything", "a1", 1, 2],
+    ]) {
+      await page.evaluate(([id, time, find]) => arrive(id, time, find), [id, time, find]);
+      await see(`the door, ${what}`);
+    }
+    for (const [what, first, last] of [
+      ["the first twelve", 0, 11],
+      ["all of them", 0, 23],
+    ]) {
+      await page.evaluate(
+        ([first, last]) => {
+          digger.save.done = Object.fromEntries(digger.plans.slice(first, last).map((p) => [p.id, 2]));
+          arrive(digger.plans[last].id, 1, 2);
+        },
+        [first, last],
+      );
+      await see(`the door, ${what}`);
+    }
+    /* today, for the first time and after some days */
+    for (const row of [0, 4]) {
+      await page.evaluate((row) => {
+        const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+        digger.save.today = { day: today - 1, row };
+        arrive("today", 1, row ? 2 : 0);
+      }, row);
+      await see(`the door of the day, ${row} days before`);
+      await page.evaluate(() => digger.menu());
+      await see(`the mines, today is done, ${row} days before`);
+    }
+
+    /* the mines: how far somebody is, and the day */
+    for (const [what, done, finds, row] of [
+      ["a new one", 0, 0, 0],
+      ["a few, and yesterday", 3, 2, 1],
+      ["the first twelve", 12, 12, 6],
+      ["everything", 24, 24, 0],
+    ]) {
+      await page.evaluate(
+        ([done, finds, row]) => {
+          const of = (n, v) => Object.fromEntries(digger.plans.slice(0, n).map((p) => [p.id, v]));
+          Object.assign(digger.save, { done: of(done, 2), finds: of(finds, 1) });
+          const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+          digger.save.today = { day: row ? today - 1 : 0, row };
+          digger.menu();
+        },
+        [done, finds, row],
+      );
+      await see(`the mines: ${what}`);
+    }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */

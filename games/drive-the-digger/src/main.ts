@@ -1,5 +1,6 @@
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, fingers, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import {
   FINDS,
@@ -70,7 +71,7 @@ const g = ($("cv") as HTMLCanvasElement).getContext("2d")!,
   store = () => keep("digger", JSON.stringify(save)),
   isToday = () => plan.id === "today",
   findHere = (): FindKind => (isToday() ? FINDS[findOf(day)] : TOLD[plan.id].find),
-  clock = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`,
+  clock = (n: number) => figures(`${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`),
   NAME: Record<R.Part, string> = { blade: "Blade", bed: "Bed", motor: "Motor" },
   DUST: Record<number, string[]> = {
     [R.SOIL]: ["#c48246", "#8c5630"],
@@ -132,7 +133,7 @@ const hud = () => {
   $("lamp").classList.toggle("low", s.mode === "down" && s.lamp < m.lamp * 0.35);
   $("load").style.setProperty("--n", `${(has / room) * 100}%`);
   $("load").classList.toggle("full", has >= room);
-  text("coins", String(s.money));
+  text("coins", figures(s.money));
   text("clock", clock(s.time));
   $("clock").classList.toggle("late", s.time > m.par);
   const home = s.mode === "home" && mode === "play";
@@ -145,7 +146,7 @@ const hud = () => {
       const b = $(`b-${p}`) as HTMLButtonElement,
         c = R.priceOf(m, s, p);
       b.disabled = s.money < c;
-      text(`p-${p}`, c === Infinity ? "The best" : String(c));
+      text(`p-${p}`, c === Infinity ? t("The best") : figures(c));
       $(`l-${p}`).dataset.n = String(s.have[p]);
     }
   $("me").style.top = `${(s.y / m.h) * 100}%`;
@@ -184,12 +185,12 @@ const start = (id: string) => {
   mode = "play";
   only("hud", "deep");
   $("card").innerHTML = "";
-  text("name", plan.name);
+  text("name", isToday() ? t("Mine of the day") : t(plan.name));
   size();
   $("say").classList.add("yard");
   hud();
-  say(isToday() ? "A new shaft, only for today. The door is at the bottom." : TOLD[id].before, 7);
-  between.played(isToday() ? "Mine of the day" : `${PLANS.indexOf(plan) + 1}, ${plan.name}`, plan.id);
+  say(isToday() ? t("A new shaft, only for today. The door is at the bottom.") : t(TOLD[id].before), 7);
+  between.played(isToday() ? t("Mine of the day") : `${figures(PLANS.indexOf(plan) + 1)}, ${t(plan.name)}`, plan.id);
 };
 const float = (x: number, y: number, t: string, c = "#ffd94d") => floats.push({ x, y, t: 0, text: t, c });
 let sold = 0;
@@ -236,7 +237,7 @@ const happened = (l: R.Event[]) => {
         break;
       case "hard":
         if (e.what === R.WATER) {
-          if (mode === "play" && sayT < 1) say("Nothing on the bed that makes a way. Dig some soil first.", 2.5);
+          if (mode === "play" && sayT < 1) say(t("Nothing on the bed that makes a way. Dig some soil first."), 2.5);
           break;
         }
         if (e.what === R.STONE) {
@@ -263,11 +264,13 @@ const happened = (l: R.Event[]) => {
           );
         if (mode === "play" && sayT < 1)
           say(
-            e.what === R.CLAY
-              ? "Purple clay: the second motor breaks it."
-              : e.what === R.ROCK
-                ? "Blue rock: it takes the third motor."
-                : "Grey stone: nothing breaks it. Go around it.",
+            t(
+              e.what === R.CLAY
+                ? "Purple clay: the second motor breaks it."
+                : e.what === R.ROCK
+                  ? "Blue rock: it takes the third motor."
+                  : "Grey stone: nothing breaks it. Go around it.",
+            ),
             2.5,
           );
         break;
@@ -276,18 +279,18 @@ const happened = (l: R.Event[]) => {
         play("light", 200);
         bits.burst(s.x * u, s.y * u, 20, ["#fff3b0", "#ffd94d", "#fff"], 150, 120, u * 0.3, 0.8, 1);
         if (mode !== "play") break;
-        if (e.had > 0.7) say("The lamp was still nearly full. That lantern would have been worth more later.", 4);
-        else float(s.x, s.y - 3, "Full lamp!", "#fff3b0");
+        if (e.had > 0.7) say(t("The lamp was still nearly full. That lantern would have been worth more later."), 4);
+        else float(s.x, s.y - 3, t("Full lamp!"), "#fff3b0");
         break;
       case "find": {
         const home = s.find === 2;
         play("find", 300);
         bits.burst(s.x * u, s.y * u, 26, ["#fff", "#ffd94d", "#ff9ecb"], 170, 160, u * 0.35, 0.9, 1);
         if (mode !== "play") break;
-        if (!home) say("You have found something! Now bring it home.");
-        else if (isToday()) say("A fine find. It goes on the shelf of the day.");
+        if (!home) say(t("You have found something! Now bring it home."));
+        else if (isToday()) say(t("A fine find. It goes on the shelf of the day."));
         else {
-          say(TOLD[plan.id].found, 6);
+          say(t(TOLD[plan.id].found), 6);
           save.finds[plan.id] = 1;
           store();
         }
@@ -297,9 +300,11 @@ const happened = (l: R.Event[]) => {
         play("dark", 500);
         stick = null;
         say(
-          e.find
-            ? "The lamp is out! The winch pulls you up. The find stays here, where the light went out."
-            : "The lamp is out! The winch pulls you up, but the load is gone.",
+          t(
+            e.find
+              ? "The lamp is out! The winch pulls you up. The find stays here, where the light went out."
+              : "The lamp is out! The winch pulls you up, but the load is gone.",
+          ),
           e.find ? 6 : 4.5,
         );
         mark();
@@ -324,32 +329,32 @@ const hinting = () => {
   if (!full && R.loaded(s) >= R.BED[s.have.bed]) {
     full = true;
     play("full");
-    if (s.trips < 4) say("The bed is full. The crusher at the top pays for it.");
-    else float(s.x, s.y - 3, "Full", "#fff");
+    if (s.trips < 4) say(t("The bed is full. The crusher at the top pays for it."));
+    else float(s.x, s.y - 3, t("Full"), "#fff");
   }
   if (!low && s.lamp < m.lamp * 0.35) {
     low = true;
     play("low");
-    if (s.trips < 5) say("The lamp gets weak. Go up in time!", 3);
+    if (s.trips < 5) say(t("The lamp gets weak. Go up in time!"), 3);
   }
 };
 const won = () => {
   mode = "over";
   const quick = s.time <= m.par,
     found = s.find === 2,
-    t = Math.ceil(s.time);
+    took = Math.ceil(s.time);
   let more = "";
   if (isToday()) {
     wonDay(save.today, day);
-    more = `<p>${save.today.row > 1 ? `<b>${save.today.row} days in a row.</b> ` : ""}A new mine is waiting tomorrow.</p>`;
+    more = `<p>${save.today.row > 1 ? t("<b>{n} days in a row.</b> A new mine is waiting tomorrow.", { n: save.today.row }) : t("A new mine is waiting tomorrow.")}</p>`;
   } else {
     const first = PLANS.length - DEEPER.length,
       done = (n: number) => PLANS.slice(0, n).every((p) => save.done[p.id]),
       was = [done(first), done(PLANS.length)];
     save.done[plan.id] = Math.max(save.done[plan.id] || 0, quick ? 2 : 1);
     markWon(save, plan.id);
-    save.best[plan.id] = Math.min(save.best[plan.id] || t, t);
-    more = `<p>${TOLD[plan.id].behind}</p>${!was[1] && done(PLANS.length) ? `<p><b>${THE_VERY_END}</b></p>` : !was[0] && done(first) ? `<p><b>${THE_END}</b> And behind the big door it goes on.</p>` : ""}`;
+    save.best[plan.id] = Math.min(save.best[plan.id] || took, took);
+    more = `<p>${t(TOLD[plan.id].behind)}</p>${!was[1] && done(PLANS.length) ? `<p><b>${t(THE_VERY_END)}</b></p>` : !was[0] && done(first) ? `<p><b>${t(THE_END)}</b> ${t("And behind the big door it goes on.")}</p>` : ""}`;
   }
   store();
   const i = PLANS.indexOf(plan),
@@ -357,7 +362,7 @@ const won = () => {
     home = found || (!isToday() && save.finds[plan.id]);
   only("hud", "card");
   card(
-    `<h2>The door!</h2>${more}<ul class="got"><li class="yes">The door</li><li${quick ? ' class="yes"' : ""}>${clock(t)}, star up to ${clock(m.par)}</li><li${home ? ' class="yes"' : ""}>${home ? "The find is at home" : s.find === 1 ? "The find has to go up to the crusher first" : "A find is still down there"}</li></ul><button class="go" id="nx">${to ? "Next mine" : "The mines"}</button><div class="two"><button id="ag">Again</button>${to ? '<button id="mn">The mines</button>' : ""}</div>`,
+    `<h2>${t("The door!")}</h2>${more}<ul class="got"><li class="yes">${t("The door")}</li><li${quick ? ' class="yes"' : ""}>${t("{time}, star up to {best}", { time: clock(took), best: clock(m.par) })}</li><li${home ? ' class="yes"' : ""}>${t(home ? "The find is at home" : s.find === 1 ? "The find has to go up to the crusher first" : "A find is still down there")}</li></ul><button class="go" id="nx">${t(to ? "Next mine" : "The mines")}</button><div class="two"><button id="ag">${t("Again")}</button>${to ? `<button id="mn">${t("The mines")}</button>` : ""}</div>`,
   );
   $("nx").onclick = () => (to ? start(to.id) : menu());
   $("ag").onclick = () => start(plan.id);
@@ -382,7 +387,7 @@ const pause = () => {
   mode = "pause";
   stick = null;
   card(
-    `<h2>Pause</h2><ul><li>Hold and drag anywhere, and the digger drives that way.</li><li>At the top, time stands still. The crusher pays, and you can buy.</li><li>The second motor breaks purple clay, the third one blue rock.</li><li>When the lamp goes out, only the load is lost.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="mn">The mines</button><button data-all>All games</button></div>`,
+    `<h2>${t("Pause")}</h2><ul><li>${t("Hold and drag anywhere, and the digger drives that way.")}</li><li>${t("At the top, time stands still. The crusher pays, and you can buy.")}</li><li>${t("The second motor breaks purple clay, the third one blue rock.")}</li><li>${t("When the lamp goes out, only the load is lost.")}</li></ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start again")}</button><button id="mn">${t("The mines")}</button><button data-all>${t("All games")}</button></div>`,
   );
   if (drawing()) settle($("card"));
   $("on").onclick = resume;
@@ -398,7 +403,7 @@ const noWay = () => {
   sayT = 0;
   show("say", false);
   card(
-    `<h2>Not enough left</h2><p>The way to the door needs a stronger motor, and what is left in this mine doesn't pay for it any more. Next time, buy the motor a little earlier.</p><button class="go" id="ag">Start again</button><div class="two"><button id="on">Stay here</button><button id="mn">The mines</button></div>`,
+    `<h2>${t("Not enough left")}</h2><p>${t("The way to the door needs a stronger motor, and what is left in this mine doesn't pay for it any more. Next time, buy the motor a little earlier.")}</p><button class="go" id="ag">${t("Start again")}</button><div class="two"><button id="on">${t("Stay here")}</button><button id="mn">${t("The mines")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(plan.id);
@@ -418,9 +423,9 @@ const buy = (p: R.Part) => {
   count = true;
   const u = v.px / v.dpr;
   bits.burst(s.x * u, s.y * u, 18, ["#ffd94d", "#fff", "#7fc48a"], 150, 200, u * 0.3, 0.7, 1);
-  float(s.x, s.y - 3, `${NAME[p]}!`, "#fff");
+  float(s.x, s.y - 3, t("{name}!", { name: t(NAME[p]) }), "#fff");
   if (p === "motor" && s.have.motor < 3)
-    say(s.have.motor === 1 ? "This motor breaks purple clay." : "This motor breaks blue rock.", 3);
+    say(t(s.have.motor === 1 ? "This motor breaks purple clay." : "This motor breaks blue rock."), 3);
   hud();
 };
 
@@ -453,26 +458,33 @@ const menu = () => {
       PLANS.find((p) => save.done[p.id] !== 2 || !save.finds[p.id]) ??
       PLANS[0],
     q = dayNow();
-  $("total").innerHTML = `<b>${n}</b> of ${PLANS.length * 3} stars`;
+  $("total").innerHTML = t("<b>{n}</b> of {all} stars", { n, all: PLANS.length * 3 });
   if (PLANS.every((p) => DEEPER.includes(p) !== !!save.done[p.id]))
-    $("total").insertAdjacentHTML("beforeend", "<br />Behind the big door: twelve new mines!");
-  $("go").textContent = Object.keys(save.done).length ? `Play mine ${PLANS.indexOf(to) + 1}` : "Play";
+    $("total").insertAdjacentHTML("beforeend", `<br />${t("Behind the big door: twelve new mines!")}`);
+  $("go").textContent = Object.keys(save.done).length ? t("Play mine {n}", { n: PLANS.indexOf(to) + 1 }) : t("Play");
   $("go").onclick = () => start(to.id);
   $("day").textContent =
     save.today.day === q
-      ? `The door is found. ${save.today.row > 1 ? `${save.today.row} days in a row` : "A new one tomorrow"}`
+      ? save.today.row > 1
+        ? t("The door is found. {n} days in a row", { n: save.today.row })
+        : t("The door is found. A new one tomorrow")
       : save.today.day === q - 1 && save.today.row
-        ? `${save.today.row} ${save.today.row > 1 ? "days" : "day"} in a row. Go on?`
-        : "The same shaft for everybody";
+        ? save.today.row > 1
+          ? t("{n} days in a row. Go on?", { n: save.today.row })
+          : t("{n} day in a row. Go on?", { n: 1 })
+        : t("The same shaft for everybody");
   $("mines").innerHTML = CHAPTERS.map((c) => {
     const ok = isOpen(PLANS.findIndex((p) => p.id === c.ids[0]));
-    return `<section${ok ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${c.blurb}</p><div class="row">${c.ids
+    return `<section${ok ? "" : ' class="shut"'}><h2>${t(c.title)}</h2><p>${t(c.blurb)}</p><div class="row">${c.ids
       .map((id) => {
         const i = PLANS.findIndex((p) => p.id === id),
           d = save.done[id] || 0,
           f = !!save.finds[id],
-          all = d + (f ? 1 : 0);
-        return `<button data-id="${id}"${isOpen(i) ? "" : " disabled"}${id === to.id ? ' class="next"' : ""} aria-label="Mine ${i + 1}, ${PLANS[i].name}, ${all} of 3 stars${f ? `, found: ${TOLD[id].find}` : ""}"><em>${i + 1}</em>${f ? `<img src="${picOf(TOLD[id].find)}" alt="">` : "<u>?</u>"}<i>${[d > 0, d > 1, f].map((x) => `<s${x ? ' class="on"' : ""}></s>`).join("")}</i></button>`;
+          of = { n: i + 1, name: t(PLANS[i].name), got: d + (f ? 1 : 0) },
+          called = f
+            ? t("Mine {n}, {name}, {got} of 3 stars, found: {find}", { ...of, find: t(TOLD[id].find) })
+            : t("Mine {n}, {name}, {got} of 3 stars", of);
+        return `<button data-id="${id}"${isOpen(i) ? "" : " disabled"}${id === to.id ? ' class="next"' : ""} aria-label="${called}"><em>${figures(i + 1)}</em>${f ? `<img src="${picOf(TOLD[id].find)}" alt="">` : "<u>?</u>"}<i>${[d > 0, d > 1, f].map((x) => `<s${x ? ' class="on"' : ""}></s>`).join("")}</i></button>`;
       })
       .join("")}</div></section>`;
   }).join("");
@@ -510,7 +522,7 @@ const yourTurn = () => {
   mode = "turn";
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Hold and drag to drive. Dig, bring it to the crusher, and buy what you need. A motor, for example.</p><button class="go" id="st">Play</button><div class="two"><button id="lv">The mines</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Hold and drag to drive. Dig, bring it to the crusher, and buy what you need. A motor, for example.")}</p><button class="go" id="st">${t("Play")}</button><div class="two"><button id="lv">${t("The mines")}</button></div>`,
   );
   $("st").onclick = () => start(PLANS[0].id);
   $("lv").onclick = menu;
@@ -629,7 +641,7 @@ const tick = (dt: number, seen = true) => {
       adT += dt;
       dir = adStick();
       const n = s.mode === "dark" || s.mode === "home" ? 2 : adT < 3.4 ? 0 : 1;
-      if (n !== adStep) $("cap").textContent = CAPS[(adStep = n)];
+      if (n !== adStep) $("cap").textContent = t(CAPS[(adStep = n)]);
     } else dir = steer();
     owed = Math.min(0.1, owed + dt);
     const l: R.Event[] = [];
@@ -645,7 +657,7 @@ const tick = (dt: number, seen = true) => {
     happened(l);
     turning += s.v * dt;
     if (sold && !busy) {
-      float(R.HOME[0], R.HOME[1] - 4, `+${sold}`);
+      float(R.HOME[0], R.HOME[1] - 4, figures(`+${sold}`));
       sold = 0;
     }
     if (mode === "play") hud();

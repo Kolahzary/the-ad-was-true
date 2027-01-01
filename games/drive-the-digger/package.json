@@ -8,5 +8,27 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "main.ts": [
+      "NAME",
+      "CAPS"
+    ],
+    "mines.ts": [
+      "name"
+    ],
+    "deeper.ts": [
+      "name"
+    ],
+    "words.ts": [
+      "title",
+      "blurb",
+      "before",
+      "behind",
+      "found",
+      "find",
+      "THE_END",
+      "THE_VERY_END"
+    ]
   }
 }
