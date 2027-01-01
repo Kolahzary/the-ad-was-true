@@ -13,6 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { chapters, levels } from "./levels";
 import { begin, canStart, short, starsFor, STEP, step, tank, type Event, type Flight, type Plane } from "./rules";
@@ -76,15 +77,15 @@ const only = (...on: string[]) => {
   for (const el of ["menu", "hud", "card", "ad", "say", "begin"]) show(el, on.includes(el));
   show("cv", !on.includes("menu"));
 };
-const say = (t: string, sec = 5) => {
-  $("say").textContent = t;
+const say = (what: string, sec = 5) => {
+  $("say").textContent = what;
   $("say").classList.remove("off");
   show("say", true);
   told = sec;
 };
 const hud = () => {
   const v = Math.round(p.v);
-  $("v").textContent = `${v}`;
+  $("v").textContent = figures(v);
   $("speed").dataset.is = v < 72 ? "slow" : v < 112 ? "good" : v < 138 ? "fast" : "wild";
   $("needle").style.left = `${Math.min(100, Math.max(0, ((p.v - 40) / 160) * 100)).toFixed(1)}%`;
   $("fuel").style.transform = `scaleX(${(tank(flight) ? p.petrol / tank(flight) : 0).toFixed(3)})`;
@@ -110,10 +111,10 @@ const start = (id: string, tip = false) => {
   look.tip = tip;
   mode = "ready";
   only("hud", "say", "begin");
-  $("name").textContent = `${list.label(l.id)} ${l.name}`;
+  $("name").textContent = `${figures(list.label(l.id))} ${t(l.name)}`;
   $("tank").classList.toggle("none", !tank(l));
-  say(tip ? l.key : l.say, 1e9);
-  between.played(`${list.label(l.id)} ${l.name}`, l.id);
+  say(t(tip ? l.key : l.say), 1e9);
+  between.played(`${figures(list.label(l.id))} ${t(l.name)}`, l.id);
   size();
   hud();
 };
@@ -129,12 +130,12 @@ const again = () => {
   look.trail = [...k.trail];
   look.tip = tip;
   only("hud", "say");
-  between.played(`${list.label(id)} ${name}`, id);
+  between.played(`${figures(list.label(id))} ${t(name)}`, id);
   size();
   hud();
   mode = "run";
   air.fly = true;
-  say("Hold when you want to start.", 4);
+  say(t("Hold when you want to start."), 4);
 };
 const go = () => {
   if (mode !== "ready") return;
@@ -172,9 +173,11 @@ const shown = (e: Event) => {
     look.load = look.t;
     play("post");
     say(
-      flight.runways[p.on].pump
-        ? "The tank is full. Hold when you want to start."
-        : "The post is in. Hold when you want to start.",
+      t(
+        flight.runways[p.on].pump
+          ? "The tank is full. Hold when you want to start."
+          : "The post is in. Hold when you want to start.",
+      ),
       4,
     );
   } else if (e === "up") {
@@ -184,7 +187,7 @@ const shown = (e: Event) => {
   else if (e === "empty") {
     play("empty");
     puff(5, "#5b5478", 5, -18);
-    if (mode === "run") say("The petrol is gone.", 1.8);
+    if (mode === "run") say(t("The petrol is gone."), 1.8);
   } else if (e !== "landed") {
     look.crash = 1;
     look.shake = still || e === "gone" || e === "forgot" ? 0 : 9;
@@ -244,7 +247,7 @@ const paper = () => {
   q.scale(eye.dpr, eye.dpr);
   drawMap(q, flight, p, look, { x: 2, y: 2, w: w - 4, h: h - 4 }, 3);
 };
-const LEGEND = `<p class="legend"><i class="slow"></i>slow <i class="good"></i>good <i class="fast"></i>fast <i class="wild"></i>very fast</p>`;
+const LEGEND = `<p class="legend"><i class="slow"></i>${t("slow")} <i class="good"></i>${t("good")} <i class="fast"></i>${t("fast")} <i class="wild"></i>${t("very fast")}</p>`;
 const over = () => {
   mode = "over";
   show("say", false);
@@ -254,7 +257,7 @@ const over = () => {
     wait = 1.1;
     after = () => {
       card(
-        `<h2>${title(p, flight)}</h2><canvas id="way" height="118" aria-label="The map with your way on it"></canvas>${LEGEND}<p>${whyLost(p, flight)}</p>${losses > 1 ? `<p class="tip"><b>Tip:</b> ${flight.key}</p>` : ""}${kept ? `<button class="go" id="fs">On from the last stop</button><div class="two"><button id="ag">From the start</button>` : `<button class="go" id="ag">Again</button><div class="two">`}${losses > 1 ? `<button id="tp">Show the tip on the map</button>` : ""}<button id="lv">Flights</button></div>`,
+        `<h2>${title(p, flight)}</h2><canvas id="way" height="118" aria-label="${t("The map with your way on it")}"></canvas>${LEGEND}<p>${whyLost(p, flight)}</p>${losses > 1 ? `<p class="tip">${t("<b>Tip:</b> {tip}", { tip: t(flight.key) })}</p>` : ""}${kept ? `<button class="go" id="fs">${t("On from the last stop")}</button><div class="two"><button id="ag">${t("From the start")}</button>` : `<button class="go" id="ag">${t("Again")}</button><div class="two">`}${losses > 1 ? `<button id="tp">${t("Show the tip on the map")}</button>` : ""}<button id="lv">${t("Flights")}</button></div>`,
       );
       look.tip = losses > 1;
       paper();
@@ -282,7 +285,7 @@ const over = () => {
   const line = short(p, flight);
   after = () => {
     card(
-      `<div class="st big">${starRow(n)}</div><h2>${end ? "The post is there!" : "Down, and in one piece!"}</h2><canvas id="way" height="118" aria-label="The map with your way on it"></canvas>${LEGEND}<ul class="ticks"><li class="on">Landed</li><li class="${rings === p.got.length ? "on" : ""}">Rings: ${rings} of ${p.got.length}</li><li class="${line ? "on" : ""}">${line ? "Stopped before the white line" : "Rolled over the white line"}</li></ul>${end ? `<p>${end}</p>` : ""}${to ? `<button class="go" id="nx">Next</button>` : `<button class="go" id="lv">Flights</button>`}<div class="two"><button id="ag">Again</button>${to ? `<button id="lv">Flights</button>` : ""}</div>`,
+      `<div class="st big">${starRow(n)}</div><h2>${t(end ? "The post is there!" : "Down, and in one piece!")}</h2><canvas id="way" height="118" aria-label="${t("The map with your way on it")}"></canvas>${LEGEND}<ul class="ticks"><li class="on">${t("Landed")}</li><li class="${rings === p.got.length ? "on" : ""}">${t("Rings: {n} of {all}", { n: rings, all: p.got.length })}</li><li class="${line ? "on" : ""}">${t(line ? "Stopped before the white line" : "Rolled over the white line")}</li></ul>${end ? `<p>${t(end)}</p>` : ""}${to ? `<button class="go" id="nx">${t("Next")}</button>` : `<button class="go" id="lv">${t("Flights")}</button>`}<div class="two"><button id="ag">${t("Again")}</button>${to ? `<button id="lv">${t("Flights")}</button>` : ""}</div>`,
     );
     paper();
     if (to) $("nx").onclick = () => start(to.id);
@@ -334,7 +337,7 @@ const pause = (tip = false) => {
   const had = look.tip;
   look.tip ||= tip;
   card(
-    `<h2>${tip ? "A tip" : flight.name}</h2><canvas id="way" height="118" aria-label="The map of this flight"></canvas><p>${tip ? flight.key : flight.say}</p>${RULES(flight)}<button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Flights</button><button data-all>All games</button></div>`,
+    `<h2>${tip ? t("A tip") : t(flight.name)}</h2><canvas id="way" height="118" aria-label="${t("The map of this flight")}"></canvas><p>${t(tip ? flight.key : flight.say)}</p>${RULES(flight)}<button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Flights")}</button><button data-all>${t("All games")}</button></div>`,
   );
   paper();
   if (!tip) look.tip = had;
@@ -349,7 +352,7 @@ const resume = () => {
   if (standing() && was === "run") {
     mode = "run";
     air.fly = true;
-    return say("Hold when you want to start.", 4);
+    return say(t("Hold when you want to start."), 4);
   }
   show("begin", true);
   mode = "ready";
@@ -407,12 +410,12 @@ const AD: Flight = {
     [5.2, 5.75],
     [6.6, 6.9],
   ],
-  AD_SAYS: [number, string][] = [
-    [0, "99% can't land this plane!"],
-    [2.2, "The RINGS! Get the RINGS!"],
-    [4.2, "So close..."],
-    [5.8, "Now land it. EASY!"],
-    [7.2, "SLOW DOWN!!!"],
+  AD_SAYS: { at: number; cap: string }[] = [
+    { at: 0, cap: "99% can't land this plane!" },
+    { at: 2.2, cap: "The RINGS! Get the RINGS!" },
+    { at: 4.2, cap: "So close..." },
+    { at: 5.8, cap: "Now land it. EASY!" },
+    { at: 7.2, cap: "SLOW DOWN!!!" },
   ];
 const startAd = () => {
   flight = AD;
@@ -428,8 +431,8 @@ const adTick = (dt: number) => {
   key = AD_HOLDS.some(([a, b]) => adT > a && adT < b);
   fly(dt);
   air.fly = false;
-  const t = p.over ? "NOOOOO!" : [...AD_SAYS].reverse().find((q) => adT >= q[0])![1];
-  if ($("cap").textContent !== t) $("cap").textContent = t;
+  const cap = p.over ? t("NOOOOO!") : t([...AD_SAYS].reverse().find((q) => adT >= q.at)!.cap);
+  if ($("cap").textContent !== cap) $("cap").textContent = cap;
   if (p.over && (wait += dt) > 2) yourTurn();
 };
 const yourTurn = () => {
@@ -440,7 +443,7 @@ const yourTurn = () => {
   key = false;
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. One finger, one small plane, and always a little too little runway. The same flight at every try, nothing to buy, and no luck.</p><button class="go" id="st">Fly it better</button><div class="two"><button id="lv">Flights</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. One finger, one small plane, and always a little too little runway. The same flight at every try, nothing to buy, and no luck.")}</p><button class="go" id="st">${t("Fly it better")}</button><div class="two"><button id="lv">${t("Flights")}</button></div>`,
   );
   $("st").onclick = () => {
     wake();

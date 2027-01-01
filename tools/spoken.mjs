@@ -513,6 +513,671 @@ const GAMES = {
     }
     await see("the ad, your turn");
   },
+  "three-tools": async (page, see) => {
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 1;
+      /* any day of the calendar, without waiting for it */
+      const Real = Date;
+      window.later = 0;
+      Date = class extends Real {
+        constructor(...a) {
+          super(...(a.length ? a : [Real.now() + later * 864e5]));
+        }
+      };
+      window.key = (key) => dispatchEvent(new KeyboardEvent("keydown", { key, cancelable: true }));
+      window.wait = (sec) => {
+        for (let t = 0; t < sec; t += 0.1) house.tick(0.1);
+      };
+      window.step = () => {
+        for (let n = 0; house.busy && n < 100; n++) house.tick(0.1);
+      };
+      window.save = () => {
+        for (const h of house.solve().way) {
+          house.doit(h);
+          step();
+        }
+        for (let n = 0; n < 900 && !document.querySelector("#card #ag")?.checkVisibility(); n++) house.tick(0.1);
+      };
+      /* a house of four rooms where nothing is wrong, with one tool and what the sentence needs */
+      const was = structuredClone(house.houses[0].plan);
+      window.room = (kind, full, plan, state) => {
+        const p = Object.assign(house.houses[0].plan, structuredClone(was), plan);
+        p.tools[0] = { kind, uses: 1, full };
+        house.start("a1");
+        const none = (v) => [v, v, v, v];
+        Object.assign(house.s, {
+          fire: none(0),
+          water: none(0),
+          smoke: none(false),
+          leak: none(false),
+          pipe: none(false),
+          live: none(""),
+          hole: none(false),
+          ...state,
+        });
+      };
+      /* the tool over the room at the top, or below it */
+      window.over = (down) => {
+        key("1");
+        key("ArrowUp");
+        key("ArrowLeft");
+        if (down) key("ArrowDown");
+        house.tick(0.01);
+      };
+      window.normal = () => Object.assign(house.houses[0].plan, structuredClone(was));
+    });
+    for (const id of await page.evaluate(() => house.houses.map((h) => h.id))) {
+      await page.evaluate((id) => (house.start(id), house.tick(0.01)), id);
+      await see(id);
+      if (await page.evaluate(() => ((window.before = house.said), wait(5), house.said !== before)))
+        await see(`${id}, told`);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate((id) => (house.start(id), save()), id);
+      await see(`${id}, saved`);
+    }
+    /* the houses of the day, each one once */
+    const days = await page.evaluate(() => {
+      const l = new Map(),
+        d = new Date(),
+        now = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+      for (let i = 0; i < 60; i++) if (!l.has(house.todayOf(now + i).name)) l.set(house.todayOf(now + i).name, i);
+      return [...l.values()];
+    });
+    for (const day of days) {
+      await page.evaluate((day) => ((later = day), house.menu(), house.start("today"), house.tick(0.01)), day);
+      await see(`the day, ${day}`);
+      await page.evaluate((day) => {
+        Object.assign(house.save.today, { day: 0, row: 0 });
+        if (day % 2) Object.assign(house.save.today, { day: Math.floor(Date.now() / 864e5) + day - 1, row: 4 });
+        save();
+      }, day);
+      await see(`the day, ${day}, saved`);
+    }
+    /* more hands than needed, and only one */
+    await page.evaluate(() => {
+      later = 0;
+      house.menu();
+      for (const h of house.houses) {
+        house.start(h.id);
+        house.doit({ tool: -1, room: -1 });
+        step();
+        if (house.mode === "play" && house.solve()) break;
+      }
+      save();
+    });
+    await see("saved with a hand too many");
+    await page.evaluate(() => {
+      room("blanket", false, {}, { fire: [1, 0, 0, 0] });
+      house.doit({ tool: 0, room: 0, way: "smother" });
+      step();
+      house.tick(0.1);
+    });
+    await see("the rest happens by itself");
+    await page.evaluate(() => wait(9));
+    await see("saved with one hand");
+    /* what a tool would do */
+    const no = [0, 0, 0, 0],
+      top = (v, other) => [v, other, other, other];
+    for (const [name, kind, full, plan, state] of [
+      ["scoop, some stays", "bucket", false, {}, { water: [2, 0, 0, 0] }],
+      ["scoop", "bucket", false, {}, { water: [1, 0, 0, 0] }],
+      ["no water", "bucket", false, {}, {}],
+      ["pour on a big fire", "bucket", true, {}, { fire: [3, 0, 0, 0] }],
+      ["pour on a hot cable", "bucket", true, {}, { fire: [1, 0, 0, 0], live: top("hot", "") }],
+      ["pour on fire and a cable", "bucket", true, {}, { fire: [1, 0, 0, 0], live: top("on", "") }],
+      ["pour on a fire", "bucket", true, {}, { fire: [1, 0, 0, 0] }],
+      ["pour on a cable", "bucket", true, {}, { live: top("on", "") }],
+      ["pour", "bucket", true, {}, {}],
+      ["close", "wrench", false, {}, { leak: top(true, false) }],
+      ["drain", "wrench", false, { drain: top(true, false) }, {}],
+      ["nothing to turn", "wrench", false, {}, {}],
+      ["smother", "blanket", false, {}, { fire: [1, 0, 0, 0] }],
+      ["cover", "blanket", false, {}, { hole: top(true, false) }],
+      ["cover under the piano", "blanket", false, {}, { hole: top(true, false), piano: 0 }],
+      ["no fire, no hole", "blanket", false, {}, {}],
+      ["window", "hammer", false, { window: top(true, false) }, { smoke: top(true, false) }],
+      ["hole", "hammer", false, {}, {}],
+      ["hole under the piano", "hammer", false, {}, { piano: 0 }],
+      ["a hole already", "hammer", false, {}, { hole: top(true, false) }],
+      ["cable", "pliers", false, {}, { live: top("on", "") }],
+      ["pipe", "pliers", false, {}, { pipe: top(true, false) }],
+      ["nothing to cut", "pliers", false, {}, {}],
+      ["bone, a plug", "bone", false, {}, { dog: 3, live: top("on", "") }],
+      ["bone, the baby", "bone", false, { baby: 0 }, { dog: 3 }],
+      ["bone", "bone", false, {}, { dog: 3 }],
+      ["bone into a fire", "bone", false, {}, { dog: 3, fire: [1, 0, 0, 0] }],
+      ["bone where he is", "bone", false, {}, { dog: 0 }],
+    ]) {
+      await page.evaluate((a) => (room(...a), over()), [kind, full, { baby: -1, ...plan }, { fire: no, ...state }]);
+      await see(`would: ${name}`);
+    }
+    await page.evaluate(() => (room("hammer", false, {}, {}), over(true)));
+    await see("would: nothing to hit");
+    /* what the tools can do, when none is over a room */
+    for (const kind of ["bucket", "wrench", "blanket", "hammer", "pliers", "bone"]) {
+      await page.evaluate((kind) => {
+        room(kind, false, {}, { dog: 3 });
+        const b = document.querySelector("#tools button"),
+          r = b.getBoundingClientRect(),
+          at = { bubbles: true, pointerId: 7, clientX: r.x + 9, clientY: r.y + 9 };
+        b.dispatchEvent(new PointerEvent("pointerdown", at));
+        house.tick(0.01);
+      }, kind);
+      await see(`can: ${kind}`);
+      await page.evaluate(() => dispatchEvent(new PointerEvent("pointercancel", { pointerId: 7 })));
+    }
+    /* what the house says in between */
+    await page.evaluate(() => (house.start("a2"), house.doit({ tool: -1, room: -1 }), house.tick(0.01)));
+    await see("waiting");
+    await page.evaluate(() => {
+      step();
+      document.getElementById("back").click();
+      house.tick(0.01);
+    });
+    await see("one hand back");
+    for (const [name, state, hand] of [
+      ["the smoke is left", { smoke: [false, false, true, true] }, { tool: 0, room: 0, way: "pour" }],
+      ["a hot cable is left", { live: ["", "", "", "hot"] }, { tool: 0, room: 0, way: "pour" }],
+    ]) {
+      await page.evaluate(
+        ([state, hand]) => {
+          room("bucket", true, { baby: -1 }, state);
+          house.doit(hand);
+          step();
+        },
+        [state, hand],
+      );
+      await see(`nothing gets worse: ${name}`);
+    }
+    await page.evaluate(() => {
+      /* the smoke comes up to the dog, and next door it burns */
+      room(
+        "bucket",
+        true,
+        { baby: -1 },
+        { dog: 0, smoke: [false, false, true, false], hole: [true, false, false, false] },
+      );
+      Object.assign(house.s, { fire: [0, 1, 0, 0] });
+      house.doit({ tool: 0, room: 3, way: "pour" });
+      step();
+    });
+    await see("the dog is awake");
+    await page.evaluate(() => {
+      room("bucket", true, { baby: -1 }, { fire: [1, 1, 0, 0] });
+      house.doit({ tool: 0, room: 3, way: "pour" });
+      step();
+    });
+    await see("which tool");
+    await page.evaluate(() => {
+      const r = house.middle(0);
+      document.getElementById("cv").dispatchEvent(new MouseEvent("click", { clientX: r[0], clientY: r[1] }));
+      house.tick(0.01);
+    });
+    await see("first a tool");
+    await page.evaluate(
+      () => (normal(), house.start("a2"), document.getElementById("ahead").click(), house.tick(0.01)),
+    );
+    await see("what then");
+    await page.evaluate(() => (document.getElementById("ahead").click(), house.tick(0.01)));
+    await see("only a thought");
+    await page.evaluate(() => (document.getElementById("hint").click(), house.tick(0.01)));
+    await see("the hint");
+    await page.evaluate(() => {
+      /* the right hand is to wait: the water of the neighbour comes by itself */
+      for (const h of house.houses) {
+        house.start(h.id);
+        for (const x of house.solve().way) {
+          if (x.tool < 0) break;
+          house.doit(x);
+          step();
+        }
+        if (house.mode === "play" && house.solve()?.way[0]?.tool < 0) break;
+      }
+      document.getElementById("hint").click();
+      house.tick(0.01);
+    });
+    await see("the hint: wait");
+    await page.evaluate(() => {
+      room("bone", false, { baby: -1 }, { fire: [4, 4, 4, 4], dog: -1 });
+      house.s.uses = [0, 0, 0];
+      document.getElementById("hint").click();
+      house.tick(0.01);
+    });
+    await see("the hint: too late");
+    for (const [i, kinds] of [
+      ["bucket", "wrench", "blanket"],
+      ["hammer", "pliers", "bone"],
+    ].entries()) {
+      await page.evaluate((kinds) => {
+        normal();
+        const p = house.houses[0].plan;
+        p.tools = kinds.map((kind) => ({ kind, uses: 1, full: false }));
+        house.start("a1");
+        house.s.full[0] = kinds[0] === "bucket";
+        house.s.uses[1] = 0;
+        document.getElementById("wait").click();
+        step();
+      }, kinds);
+      await see(`three tools, ${i}`);
+    }
+    await page.evaluate(() => normal());
+    for (const why of "burnt flood zap smokebaby wetbaby firebaby dogbaby pianobaby catbaby".split(" ")) {
+      await page.evaluate((why) => {
+        house.start("a2");
+        house.doit({ tool: -1, room: -1 });
+        house.s.lost = { room: 0, why };
+        step();
+        wait(3);
+      }, why);
+      await see(`lost: ${why}`);
+    }
+    /* the menu */
+    for (const [name, done, ago, row] of [
+      ["nothing yet", 0, 9, 0],
+      ["some, and one day", 7, 1, 1],
+      ["some, and a row", 7, 1, 12],
+      ["today is done", 7, 0, 1],
+      ["today is done, a row", 7, 0, 12],
+      ["all", 45, 9, 0],
+    ]) {
+      await page.evaluate(
+        ([done, ago, row]) => {
+          const d = new Date();
+          house.save.done = Object.fromEntries(house.houses.slice(0, done).map((h, i) => [h.id, 1 + (i % 2)]));
+          house.save.today = {
+            day: Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) - ago,
+            row,
+          };
+          house.menu();
+        },
+        [done, ago, row],
+      );
+      await see(`the menu, ${name}`);
+    }
+    await page.evaluate(() => (document.getElementById("watch").click(), house.tick(0.01)));
+    await see("the ad");
+    for (const n of [0, 1, 2]) {
+      await page.evaluate((n) => wait(n ? 2.6 : 3.2), n);
+      await see(`the ad, ${n + 1}`);
+    }
+  },
+  "the-sushi-belt": async (page, see) => {
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 1;
+      /* any day of the calendar, without waiting for it */
+      const Real = Date;
+      window.later = 0;
+      Date = class extends Real {
+        constructor(...a) {
+          super(...(a.length ? a : [Real.now() + later * 864e5]));
+        }
+      };
+      window.click = (id) => (document.getElementById(id).click(), belt.tick(0.01));
+      window.settle = () => {
+        for (let n = 0; belt.busy && n < 900; n++) belt.tick(0.05, false);
+        belt.tick(0.01);
+      };
+      window.eat = (...rows) => {
+        for (const r of rows) {
+          belt.tap(r);
+          settle();
+        }
+      };
+      window.card = () => {
+        for (let n = 0; n < 40; n++) belt.tick(0.1, false);
+        belt.tick(0.01);
+      };
+      /* an evening of our own, in the place of the first one */
+      const e = belt.nights[0].e,
+        was = structuredClone(e);
+      window.evening = (trays, guests, rows) => {
+        const seat = (i) => Math.round(((i + 1) * 60) / (guests.length + 1));
+        Object.assign(e, {
+          trays,
+          rows,
+          guests: guests.map(([kind, food], i) => ({
+            kind,
+            want: Array.isArray(food) ? food : [],
+            many: Array.isArray(food) ? 0 : food,
+            seat: seat(i),
+          })),
+        });
+        belt.start("a1");
+      };
+      window.normal = () => Object.assign(e, structuredClone(was));
+    });
+    for (const id of await page.evaluate(() => belt.nights.map((n) => n.id))) {
+      await page.evaluate((id) => (belt.start(id), belt.tick(0.01)), id);
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate((id) => (belt.start(id), eat(...belt.way()), card()), id);
+      await see(`${id}, all are full`);
+    }
+    const days = await page.evaluate(() => {
+      const l = new Map(),
+        d = new Date(),
+        now = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+      for (let i = 0; i < 60; i++) if (!l.has(belt.todayOf(now + i).name)) l.set(belt.todayOf(now + i).name, i);
+      return [...l.values()];
+    });
+    for (const day of days) {
+      await page.evaluate((day) => ((later = day), belt.menu(), belt.start("today"), belt.tick(0.01)), day);
+      await see(`the day, ${day}`);
+      await page.evaluate((day) => {
+        Object.assign(belt.save.today, { day: 0, row: 0 });
+        if (day % 2) Object.assign(belt.save.today, { day: Math.floor(Date.now() / 864e5) + day - 1, row: 4 });
+        eat(...belt.way());
+        card();
+      }, day);
+      await see(`the day, ${day}, all are full`);
+    }
+    await page.evaluate(() => ((later = 0), belt.menu()));
+    /* a tap on a guest says what they eat: the one in the middle sits at the top of the belt */
+    for (const kind of ["plain", "polite", "child", "pair", "cat", "parrot"]) {
+      await page.evaluate((kind) => {
+        const food = ["plain", "polite"].includes(kind) ? ["egg"] : 2;
+        evening(
+          3,
+          [
+            ["plain", ["roe"]],
+            [kind, food],
+            ["plain", ["roe"]],
+          ],
+          [["egg"]],
+        );
+        const was = belt.said;
+        for (let y = 60; y < innerHeight / 2 && belt.said === was; y += 8)
+          document.getElementById("cv").dispatchEvent(new MouseEvent("click", { clientX: innerWidth / 2, clientY: y }));
+        belt.tick(0.01);
+      }, kind);
+      await see(`who eats what: ${kind}`);
+    }
+    /* what is said after a plate */
+    const DISHES = ["salmon", "tuna", "egg", "roll", "shrimp", "rice", "roe", "eel"];
+    await page.evaluate(() => (evening(3, [["plain", ["egg", "roe", "eel"]]], [["egg", "eel", "roe"]]), eat(0)));
+    await see("which row next");
+    await page.evaluate(() => eat(0));
+    await see("nobody wants that yet");
+    await page.evaluate(() => click("back"));
+    await see("one plate back");
+    await page.evaluate(() => (evening(2, [["plain", ["egg", "roe"]]], [["roe", "egg"]]), eat(0)));
+    await see("one tray is free");
+    await page.evaluate(() => (eat(0), 0));
+    await see("not one plate is left");
+    for (const dish of DISHES) {
+      await page.evaluate((dish) => (evening(3, [["plain", [dish]]], [[dish]]), click("hint")), dish);
+      await see(`the hint: ${dish}`);
+      await page.evaluate(
+        (dish) => (evening(3, [["plain", [dish]]], [[dish === "egg" ? "roe" : "egg"]]), eat(0)),
+        dish,
+      );
+      if (dish === "egg") await see("nobody wants any of these");
+      await page.evaluate(() => card());
+      await see(`the kitchen is empty: ${dish}`);
+      await page.evaluate((dish) => (evening(3, [["pair", 2]], [[dish]]), eat(0), card()), dish);
+      await see(`the kitchen is empty: twins and ${dish}`);
+    }
+    for (const [name, guests, rows, taps] of [
+      ["the cat", [["cat", 2]], [["egg"]], [0]],
+      ["the child", [["child", 2]], [["egg"]], [0]],
+      ["the twins", [["pair", 4]], [["egg", "egg"]], [0, 0]],
+      [
+        "the parrot",
+        [
+          ["plain", ["tuna"]],
+          ["parrot", 1],
+        ],
+        [["tuna", "egg"]],
+        [0, 0],
+      ],
+    ]) {
+      await page.evaluate(
+        ([guests, rows, taps]) => (evening(3, guests, rows), eat(...taps), card()),
+        [guests, rows, taps],
+      );
+      await see(`the kitchen is empty: ${name}`);
+    }
+    /* too many on the belt: one plate ago, and two */
+    await page.evaluate(() => {
+      evening(
+        2,
+        [["plain", ["egg", "salmon", "tuna", "roe"]]],
+        [
+          ["egg", "salmon"],
+          ["tuna", "roe"],
+        ],
+      );
+      eat(0, 1, 1);
+      card();
+    });
+    await see("the belt is full, one plate ago");
+    const BLOCKED = [
+      2,
+      [["plain", ["egg", "salmon", "eel", "tuna", "roe"]]],
+      [["egg"], ["tuna", "roe"], ["eel", "salmon"]],
+    ];
+    await page.evaluate((b) => (evening(...b), eat(0, 1, 2), card()), BLOCKED);
+    await see("the belt is full, two plates ago");
+    await page.evaluate(() => click("bk"));
+    await see("two plates back");
+    await page.evaluate((b) => (evening(...b), eat(0, 1), click("hint")), BLOCKED);
+    await see("the hint: one plate back");
+    const DEEP = [
+      3,
+      [["plain", ["egg", "salmon", "eel", "rice", "tuna", "roe"]]],
+      [["egg"], ["tuna"], ["roe"], ["eel", "rice", "salmon"]],
+    ];
+    await page.evaluate((b) => (evening(...b), eat(0, 1, 2), click("hint")), DEEP);
+    await see("the hint: two plates back");
+    await page.evaluate((b) => (evening(...b), eat(1, 2), click("hint")), DEEP);
+    await see("the hint: all plates back");
+    await page.evaluate(() => {
+      normal();
+      belt.start("a1");
+      eat(belt.way()[0]);
+      click("back");
+      eat(...belt.way());
+      card();
+    });
+    await see("full, with a plate taken back");
+    /* the menu, and the last evening */
+    for (const [name, done, ago, row] of [
+      ["nothing yet", 0, 9, 0],
+      ["some, and one day", 7, 1, 1],
+      ["some, and a row", 7, 1, 12],
+      ["today is done", 7, 0, 1],
+      ["today is done, a row", 7, 0, 12],
+      ["all", 45, 9, 0],
+    ]) {
+      await page.evaluate(
+        ([done, ago, row]) => {
+          const d = new Date();
+          belt.save.done = Object.fromEntries(belt.nights.slice(0, done).map((n, i) => [n.id, 1 + (i % 2)]));
+          belt.save.today = {
+            day: Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) - ago,
+            row,
+          };
+          belt.menu();
+        },
+        [done, ago, row],
+      );
+      await see(`the menu, ${name}`);
+    }
+    await page.evaluate(() => (belt.start(belt.nights.at(-1).id), eat(...belt.way()), card()));
+    await see("the end");
+    await page.evaluate(() => (document.getElementById("watch").click(), belt.tick(0.01)));
+    await see("the ad");
+    for (let i = 1; i < 4; i++) {
+      await page.evaluate((i) => {
+        for (let t = 0; t < (i > 1 ? 2.7 : 2.6); t += 0.05) belt.tick(0.05, false);
+        belt.tick(0.01);
+      }, i);
+      await see(`the ad, ${i}`);
+    }
+  },
+  "the-short-runway": async (page, see) => {
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 1;
+      window.key = (type, key) => dispatchEvent(new KeyboardEvent(type, { key, cancelable: true }));
+      /* in the air, and nobody holds */
+      window.fly = (id) => {
+        runway.start(id);
+        key("keydown", " ");
+        key("keyup", " ");
+      };
+      window.card = () => {
+        for (let n = 0; n < 20; n++) runway.tick(0.1);
+      };
+      window.flight = (test) => runway.levels.find(test).id;
+      window.stop = (pump) => (f) => f.runways.some((r) => r.stop !== undefined && !!r.pump === pump);
+      /* stands at a stop on the way */
+      window.stand = (pump) => {
+        fly(flight(stop(pump)));
+        const i = runway.flight.runways.findIndex((r) => r.stop !== undefined && !!r.pump === pump),
+          r = runway.flight.runways[i];
+        Object.assign(runway.plane, { on: i, x: r.from + 30, h: r.h, v: 0.1, a: 0 });
+        runway.tick(0.05);
+      };
+    });
+    for (const id of await page.evaluate(() => runway.levels.map((l) => l.id))) {
+      await page.evaluate((id) => (runway.start(id), runway.tick(0.01)), id);
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate(() => (goBack(), document.getElementById("hint").click()));
+      await see(`${id}, a tip`);
+      await page.evaluate((id) => {
+        fly(id);
+        const { flight, plane } = runway,
+          on = flight.runways.findIndex((r) => r.stop === undefined),
+          r = flight.runways[on];
+        Object.assign(plane, { on, x: r.line - 40, h: r.h, v: 0, over: "landed", got: plane.got.map(() => true) });
+        runway.tick(0.01);
+        card();
+      }, id);
+      await see(`${id}, landed`);
+    }
+    await page.evaluate(() => {
+      fly("hill");
+      const { flight, plane } = runway,
+        r = flight.runways[0];
+      Object.assign(plane, { on: 0, x: r.to - 15, h: r.h, v: 0, over: "landed" });
+      runway.tick(0.01);
+      card();
+    });
+    await see("landed, over the line and without a ring");
+    /* what is said on the way */
+    await page.evaluate(() => stand(false));
+    await see("the post is in");
+    await page.evaluate(() => stand(true));
+    await see("the tank is full");
+    await page.evaluate(() => {
+      stand(false);
+      goBack();
+      goBack();
+      runway.tick(0.01);
+    });
+    await see("after a pause at a stop");
+    await page.evaluate(() => {
+      fly("field");
+      Object.assign(runway.plane, { petrol: 0.001, a: 0.3 });
+      key("keydown", " ");
+      runway.tick(0.05);
+      key("keyup", " ");
+    });
+    await see("the petrol is gone");
+    /* every reason for a loss. The plane stands where it happened */
+    const fast = { v: 100, petrol: 5, x: 0 },
+      dry = { ...fast, petrol: 0 };
+    for (const [name, where, over, at] of [
+      ["a stop, hopped over", "stop", "forgot", { ...fast, on: -1, past: 40, touched: 10 }],
+      ["a stop, flown over", "stop", "forgot", { ...fast, on: -1, past: 40 }],
+      ["the runway, hopped over", "field", "hit", { ...fast, past: 40, touched: 10 }],
+      ["the runway, flown over", "field", "nose", { ...fast, past: 40 }],
+      ["too late a start", "stop", "past", { ...fast, standing: true }],
+      ["too steep after the start", "stop", "hit", { ...fast, left: true, stalled: true }],
+      ["down after the start", "stop", "nose", { ...fast, left: true }],
+      ["too fast for the runway", "field", "past", { ...fast, on: 0, touch: { v: 131, in: 20 } }],
+      ["too late on the runway", "field", "past", { ...fast, on: 0, touch: { v: 98, in: 300 } }],
+      ["a little too little runway", "field", "past", { ...fast, on: 0, touch: { v: 98, in: 20 } }],
+      ["too hard", "field", "bump", fast],
+      ["the storm", "field", "storm", fast],
+      ["the geese", "field", "geese", fast],
+      ["gone", "field", "gone", fast],
+      ["water, too slow", "field", "water", { ...fast, stalled: true }],
+      ["water, no petrol", "field", "water", dry],
+      ["water, the ship was away", "field", "water", { ...fast, touch: { v: 90, in: 2, x: 0 } }],
+      ["water, too low", "field", "water", fast],
+      ["the bridge that opens", "sway", "hit", fast],
+      ["too slow", "field", "hit", { ...fast, stalled: true }],
+      ["the nose, no petrol", "field", "nose", dry],
+      ["the nose", "field", "nose", fast],
+      ["hit, no petrol", "field", "hit", dry],
+      ["hit", "field", "hit", fast],
+    ])
+      for (const times of name === "hit" ? [1, 2] : [1]) {
+        await page.evaluate(
+          ([where, over, at, times]) => {
+            const id =
+              where === "stop"
+                ? flight(stop(false))
+                : where === "sway"
+                  ? flight((f) => f.blocks?.some((b) => b.kind === "bridge" && b.sway))
+                  : where;
+            if (times < 2) runway.start(flight((f) => f.id !== id));
+            fly(id);
+            const { flight: f, plane } = runway,
+              { past, touched, standing, left, ...rest } = at,
+              i = where === "stop" ? f.runways.findIndex((r) => r.stop !== undefined && !r.pump) : 0,
+              r = f.runways[i];
+            Object.assign(plane, { h: f.start.h, ...rest });
+            if (past) plane.x = r.to + past;
+            if (touched) plane.touch = { v: 90, sink: 5, x: r.from + touched, in: touched };
+            if (standing) Object.assign(plane, { on: i, x: r.to, h: r.h });
+            if (left) Object.assign(plane, { x: r.to + 60, h: -50 });
+            if (standing || left) plane.had[i] = true;
+            if (where === "sway") {
+              const b = f.blocks.find((b) => b.sway);
+              plane.x = (b.from + b.to) / 2;
+            }
+            plane.over = over;
+            runway.tick(0.01);
+            card();
+          },
+          [where, over, at, times],
+        );
+        await see(`lost: ${name}, ${times}`);
+      }
+    await page.evaluate(() => {
+      stand(false);
+      runway.plane.over = "hit";
+      runway.tick(0.01);
+      card();
+    });
+    await see("lost after a stop");
+    await page.evaluate(() => (document.getElementById("fs").click(), runway.tick(0.01)));
+    await see("on from the last stop");
+    for (const n of [0, 9, 32]) {
+      await page.evaluate((n) => {
+        runway.save.done = Object.fromEntries(runway.levels.slice(0, n).map((l, i) => [l.id, 1 + (i % 3)]));
+        runway.menu();
+        for (const d of document.querySelectorAll("details")) d.open = true;
+      }, n);
+      await see(`the menu, ${n} done`);
+    }
+    await page.evaluate(() => (document.getElementById("watch").click(), runway.tick(0.01)));
+    await see("the ad");
+    for (let i = 1; i < 6; i++) {
+      await page.evaluate((i) => {
+        const cap = document.getElementById("cap"),
+          was = cap.textContent;
+        for (let n = 0; n < 400 && cap.textContent === was && runway.mode === "ad"; n++) runway.tick(0.05);
+      }, i);
+      await see(`the ad, ${i}`);
+    }
+  },
   "army-and-gates": async (page, see) => {
     const over = (how, n) =>
       page.evaluate(
