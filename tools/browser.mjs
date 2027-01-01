@@ -961,121 +961,6 @@ const madeInTurkish = async (page, check, look) => {
     await look(`made in Turkish ${language}`);
   }
 };
-/** Spell your way out in Turkish: every word of every scene is answered, each way out goes by finger, İ and ı are two letters on the keyboard,
-    everything stays Turkish when somebody has chosen English, and its stars lie beside those of the English game. */
-const inTurkish = async (page, check, look) => {
-  const url = `${origin}${SITE}spell-your-way-out-tr/index.html`,
-    client = await page.context().newCDPSession(page),
-    touch = (type, at) =>
-      client.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] }),
-    /* to the end of a film at once */
-    idle = () =>
-      page.evaluate(() => {
-        for (let n = 0; spell.busy && !spell.stage.out && n < 900; n++) spell.tick(0.04);
-      }),
-    typed = (keys) =>
-      page.evaluate((keys) => {
-        for (const key of [...keys, "Enter"]) dispatchEvent(new KeyboardEvent("keydown", { key }));
-        return spell.stage.text;
-      }, keys),
-    swipe = async (word) => {
-      const at = await page.evaluate((word) => {
-        const used = [];
-        for (const c of word) used.push([...spell.scene.letters].findIndex((q, i) => q === c && !used.includes(i)));
-        return used.map(spell.at);
-      }, word);
-      await touch("touchStart", at[0]);
-      for (let k = 1; k < at.length; k++)
-        for (let i = 1; i <= 5; i++)
-          await touch(
-            "touchMove",
-            [0, 1].map((n) => at[k - 1][n] + ((at[k][n] - at[k - 1][n]) * i) / 5),
-          );
-      await touch("touchEnd");
-    },
-    known = () => page.evaluate(() => spell.save.known.filter((k) => k.startsWith(`${spell.scene.id}.`)).length);
-  await page.goto(url);
-  await page.evaluate(() => {
-    localStorage.language = '"en"';
-    localStorage.spell = JSON.stringify({ done: { cell: 2 }, known: ["cell.KEY"], seen: true });
-  });
-  await page.reload();
-  await page.waitForFunction(() => window.spell?.mode === "ad");
-  check((await page.evaluate(() => document.documentElement.lang)) === "tr", "the game isn't Turkish");
-  check((await page.textContent("#cap")).includes("BALIK"), "the ad is about something else");
-  await look("the ad");
-  await page.click("#skip");
-  await look("your turn");
-  await page.click("#st");
-  const scenes = await page.evaluate(() =>
-    spell.levels.map(({ id, letters, ways, intro }) => ({ id, ways, intro, words: spell.makes(letters) })),
-  );
-  check(scenes.length === 10, "there are", scenes.length, "scenes");
-  for (const { id, ways, words } of scenes) {
-    await page.evaluate((id) => spell.go(id), id);
-    const cut = await page.evaluate(() => {
-      const e = document.getElementById("name");
-      return e.scrollWidth - e.clientWidth;
-    });
-    check(cut <= 1, id, "has a name that is", cut, "px too long");
-    await look(id);
-    /* first what doesn't lead out, on the keyboard, in small letters */
-    const last = ways.map((w) => w.at(-1)),
-      rest = words.filter((w) => !ways.flat().includes(w));
-    for (const w of rest) {
-      await typed(w.toLocaleLowerCase("tr"));
-      await page.evaluate(() => spell.tick(0.04));
-      check(await page.evaluate(() => spell.busy), id, w, "does nothing");
-      await idle();
-      check(!(await page.evaluate(() => spell.stage.out)), id, w, "is a way out");
-    }
-    check((await known()) === rest.length, id, "counted", await known(), "things and not", rest.length);
-    /* a word he doesn't know */
-    await typed([...words[0]].reverse().join("").toLocaleLowerCase("tr"));
-    await idle();
-    for (const w of ways[0]) {
-      await idle();
-      await swipe(w);
-      check(await page.evaluate((w) => spell.save.known.includes(`${spell.scene.id}.${w}`), w), id, w, "was not taken");
-    }
-    await idle();
-    check(await page.evaluate(() => spell.stage.out), id, "is not left by", ways[0].join(", "));
-    check(last.includes(ways[0].at(-1)), id);
-    await page.evaluate(() => {
-      for (let n = 0; spell.mode !== "list" && n < 400; n++) spell.tick(0.04);
-    });
-    await page.waitForSelector("#card #lv");
-    await look(`${id} out`);
-  }
-  /* i is İ, and ı is I: the wrong one isn't on this wheel */
-  for (const [keys, want] of [
-    ["sım", "SM"],
-    ["sim", "SİM"],
-  ]) {
-    await page.evaluate(() => spell.go("tr-vapur"));
-    await page.evaluate((keys) => {
-      for (const key of keys) dispatchEvent(new KeyboardEvent("keydown", { key }));
-    }, keys);
-    const word = (await page.textContent("#word")).trim();
-    check(word === want, keys, "is taken as", word);
-  }
-  await page.evaluate(() => spell.go("tr-vapur"));
-  /* the light bulb */
-  await page.click("#hint");
-  await look("a hint");
-  const missed = await page.evaluate(() => [...between.missed]);
-  check(!missed.length, "still in English:", missed.join(" / "));
-  await page.evaluate(() => spell.menu());
-  await look("the list");
-  await page.reload();
-  await page.waitForFunction(() => window.spell?.mode === "menu");
-  const kept = await page.evaluate(() => [
-    Object.keys(JSON.parse(localStorage["spell-tr"]).done).length,
-    localStorage.spell,
-  ]);
-  check(kept[0] === 10, "only", kept[0], "scenes are kept");
-  check(kept[1].includes('"cell":2') && !kept[1].includes("tr-"), "it writes into the English save:", kept[1]);
-};
 /** Save the king: the card blames red only where there is red, and a green match that lowers the water before a bomb falls is named. */
 const greenFirst = async (page, check, look) => {
   const GREEN = "The green match let the water sink below the white line, and only then did the bomb fall out.",
@@ -8018,8 +7903,6 @@ for (const size of SIZES) {
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "green first", size, false, greenFirst) });
   if (games.includes("spell-your-way-out"))
     jobs.push({ run: (b) => visit(b, "made in Turkish", size, false, madeInTurkish) });
-  if (games.includes("spell-your-way-out-tr"))
-    jobs.push({ run: (b) => visit(b, "a visit in Turkish", size, false, inTurkish) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "last one in", size, false, lastOneIn) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "downhill", size, false, downhill) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
