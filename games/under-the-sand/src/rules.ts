@@ -4,9 +4,12 @@ export type Good = "log" | "plank" | "stone";
 export const GOODS: Good[] = ["log", "plank", "stone"];
 export type Job = "dig" | "chop" | "carry" | "saw" | "build";
 export const JOBS: Job[] = ["dig", "chop", "carry", "saw", "build"];
+/** Not work, but somebody has to: on the plate that keeps a gate open. */
+export type Task = Job | "stand";
 /** A bridge and a ladder lead on, behind a door sits somebody. A tower shows where people are, and a well makes everybody quicker.
- *  A rock lies in the way until enough people push at the same moment. */
-export type Work = "bridge" | "ladder" | "door" | "tower" | "well" | "rock";
+ *  A rock lies in the way until enough people push at the same moment. A gate is open as long as somebody stands on its plate, which
+ *  has the same letter, but small. Where it may have stones: with enough of them on the plate it stays open. */
+export type Work = "bridge" | "ladder" | "door" | "tower" | "well" | "rock" | "gate";
 export interface Site {
   /** The letter on the map. */
   id: string;
@@ -75,13 +78,16 @@ export interface Man {
   /** The cell where the sand hides this one. */
   c: number;
   state: "sand" | "door" | "up";
-  job: Job | null;
+  job: Task | null;
+  /** On which plate, and what the job was before. */
+  post: string;
+  was: Job | null;
   x: number;
   y: number;
   path: number[];
   /** What it does at the end of the path. */
   goal: {
-    k: "dig" | "chop" | "saw" | "build" | "take" | "give";
+    k: "dig" | "chop" | "saw" | "build" | "take" | "give" | "stand";
     c: number;
     at: string;
     good?: Good;
@@ -110,6 +116,8 @@ export interface Place {
   /** In front of a rock: where everybody stands, and how many push now. */
   front: number[];
   push: number;
+  /** A gate: open right now. */
+  open: boolean;
 }
 export interface Saw {
   c: number;
@@ -125,6 +133,7 @@ export type Event =
   | { is: "made"; you: boolean }
   | { is: "nail"; site: string; you: boolean }
   | { is: "built"; site: string }
+  | { is: "gate"; site: string; open: boolean }
   | { is: "found"; who: string }
   | { is: "move"; good: Good; from: [number, number]; to: [number, number]; you: boolean }
   | { is: "show"; what: string; c: number }
@@ -160,7 +169,7 @@ export interface World {
   events: Event[];
 }
 /** A bridge and a ladder are ways, and so is the place where a rock was. The rest is not. */
-const opens = (s: Site) => s.what === "bridge" || s.what === "ladder" || s.what === "rock";
+const opens = (s: Site) => s.what === "bridge" || s.what === "ladder" || s.what === "rock" || s.what === "gate";
 const isLetter = (q: string) => q >= "A" && q <= "Z" && q !== "S";
 export const begin = (c: Chart): World => {
   const h = c.rows.length,
@@ -206,7 +215,7 @@ export const begin = (c: Chart): World => {
   };
   /* sand lies thick where most of what is around is thick */
   map.forEach((q, i) => {
-    if (!/[to1-9S]/.test(q)) return;
+    if (!/[a-z1-9S]/.test(q)) return;
     const l = around(W, i).filter((k) => map[k] === ":" || map[k] === "." || map[k] === " ");
     if (l.filter((k) => map[k] === ":").length * 2 > l.length) W.sand[i] = DUNE;
   });
@@ -219,6 +228,8 @@ export const begin = (c: Chart): World => {
       c: at,
       state: f.in ? "door" : "sand",
       job: null,
+      post: "",
+      was: null,
       x: (at % w) + 0.5,
       y: Math.floor(at / w) + 0.5,
       path: [],
@@ -240,26 +251,38 @@ export const begin = (c: Chart): World => {
   for (;;) {
     for (let i = 0; i < list.length; i++)
       for (const k of sides(W, list[i]))
-        if (!seen.has(k) && (/[ .:to1-9@]/.test(map[k]) || open.has(map[k]))) {
+        if (!seen.has(k) && (/[ .:a-z1-9@]/.test(map[k]) || open.has(map[k]))) {
           seen.add(k);
           list.push(k);
         }
     let more = false;
     for (const q of all) {
       if (W.places.some((p) => p.site === q.site)) continue;
-      const spot = list.find(
-        (i) =>
-          !isLetter(map[i]) &&
-          !/[toS]/.test(map[i]) &&
-          map[i - 1] !== "S" &&
-          sides(W, i).some((k) => q.cells.includes(k)),
+      const spot = list.find((i) =>
+        q.site.what === "gate"
+          ? map[i] === q.site.id.toLowerCase()
+          : !isLetter(map[i]) &&
+            !/[a-zS]/.test(map[i]) &&
+            map[i - 1] !== "S" &&
+            sides(W, i).some((k) => q.cells.includes(k)),
       );
       if (spot === undefined) continue;
       const front =
         q.site.what === "rock"
-          ? list.filter((i) => !/[A-ZtoS]/.test(map[i]) && around(W, i).some((k) => q.cells.includes(k)))
+          ? list.filter((i) => !/[A-Za-z]/.test(map[i]) && around(W, i).some((k) => q.cells.includes(k)))
           : [];
-      W.places.push({ site: q.site, cells: q.cells, spot, has: none(), fixed: 0, t: 0, done: false, front, push: 0 });
+      W.places.push({
+        site: q.site,
+        cells: q.cells,
+        spot,
+        has: none(),
+        fixed: 0,
+        t: 0,
+        done: false,
+        front,
+        push: 0,
+        open: false,
+      });
       if (opens(q.site)) {
         open.add(q.site.id);
         list.push(...list.splice(0));
@@ -303,7 +326,7 @@ export const solid = (W: World, i: number) => {
   if (q === "t" || q === "o") return W.blocks.some((b) => b.c === i && b.left > 0);
   if (isLetter(q)) {
     const p = W.places.find((p) => p.site.id === q);
-    return !p?.done || !opens(p.site);
+    return !(p?.done || p?.open) || !opens(p.site);
   }
   return false;
 };
@@ -445,6 +468,12 @@ const think = (W: World, m: Man) => {
     /* nobody needs it: put it down */
     drop(W, at, m.load);
   }
+  if (m.job === "stand") {
+    const p = W.places.find((p) => p.site.id === m.post)!;
+    if (d[p.spot] >= 0) return go(W, m, d, p.spot, { k: "stand", c: p.spot, at: p.site.id });
+    m.goal = null;
+    return;
+  }
   if (m.folk.good === "sniff") {
     /* the dog runs to whoever is nearest, and digs its way */
     let best = -1,
@@ -500,7 +529,7 @@ const think = (W: World, m: Man) => {
   }
   if (m.job === "build") {
     const p = pick(W.places, (p) => {
-      if (p.done || !known(W, p) || d[p.spot] < 0) return 0;
+      if (p.done || p.site.what === "gate" || !known(W, p) || d[p.spot] < 0) return 0;
       const ready = p.has.plank + p.has.stone - p.fixed;
       /* a rock can wait, but not when somebody said "this first" */
       if (p.site.folk && W.first === p.site.id) return 99;
@@ -602,7 +631,7 @@ const hit = (W: World, b: Block, dt: number, you: boolean) => {
   return true;
 };
 const nail = (W: World, p: Place, dt: number, you: boolean) => {
-  if (p.done || p.has.plank + p.has.stone <= p.fixed) return false;
+  if (p.done || p.site.what === "gate" || p.has.plank + p.has.stone <= p.fixed) return false;
   p.t += dt;
   if (p.t >= TAKES.build) {
     p.t = 0;
@@ -642,6 +671,27 @@ const rocks = (W: World) => {
         m.goal = null;
         m.made++;
       }
+  }
+};
+/** The gates: open while there is somebody on the plate, or still in the gateway. */
+const gates = (W: World) => {
+  for (const p of W.places) {
+    if (p.site.what !== "gate" || p.done || !known(W, p)) continue;
+    const here = (x: number, y: number) => p.cells.some((c) => far(W, c, x, y) < 0.95),
+      open =
+        far(W, p.spot, W.you.x, W.you.y) < 0.75 ||
+        W.men.some((m) => m.goal?.k === "stand" && m.goal.at === p.site.id && !m.path.length) ||
+        (p.open && (here(W.you.x, W.you.y) || W.men.some((m) => m.state === "up" && here(m.x, m.y))));
+    if (p.site.stone && p.has.stone >= p.site.stone) {
+      p.done = p.open = true;
+      if (W.first === p.site.id) W.first = "";
+      W.events.push({ is: "built", site: p.site.id });
+      for (const m of W.men) if (m.goal?.to === p.site.id) m.goal = null;
+      post(W, null, p.site.id);
+    } else if (open !== p.open) {
+      p.open = open;
+      W.events.push({ is: "gate", site: p.site.id, open });
+    }
   }
 };
 const others = (W: World) => {
@@ -689,6 +739,11 @@ const work = (W: World, m: Man) => {
   const q = m.goal;
   if (!q) return;
   const dt = DT * speedOf(W, m);
+  if (q.k === "stand") {
+    /* standing there is a job too */
+    m.busy = true;
+    return;
+  }
   if (q.k === "dig") {
     m.busy = digAt(W, q.c, (dt / TAKES.dig) * 1.1);
     /* a shovel is wide */
@@ -731,7 +786,7 @@ const work = (W: World, m: Man) => {
         !m.busy &&
         p.push < 2 &&
         W.first !== p.site.id &&
-        W.places.some((o) => !o.done && known(W, o) && o.has.plank + o.has.stone > o.fixed)
+        W.places.some((o) => !o.done && o.site.what !== "gate" && known(W, o) && o.has.plank + o.has.stone > o.fixed)
       ) {
         m.goal = null;
         p.push = 0;
@@ -744,7 +799,14 @@ const work = (W: World, m: Man) => {
     /* perhaps something lies ready at another place */
     if (
       !m.busy &&
-      W.places.some((o) => o !== p && !o.done && known(W, o) && (o.push > 0 || o.has.plank + o.has.stone > o.fixed))
+      W.places.some(
+        (o) =>
+          o !== p &&
+          !o.done &&
+          o.site.what !== "gate" &&
+          known(W, o) &&
+          (o.push > 0 || o.has.plank + o.has.stone > o.fixed),
+      )
     )
       m.goal = null;
   } else if (q.k === "take" || q.k === "give") {
@@ -795,14 +857,31 @@ const work = (W: World, m: Man) => {
 const tidy = (W: World) => {
   for (const [c, l] of W.piles) if (!sum(l)) W.piles.delete(c);
 };
-export const give = (W: World, id: string, job: Job) => {
-  const m = W.men.find((m) => m.id === id);
-  if (!m || m.state !== "up" || m.folk.good === "sniff" || m.job === job) return;
+const told = (m: Man, job: Task | null) => {
   m.job = job;
+  m.post = "";
   m.goal = null;
   m.path = [];
   m.think = 0;
   m.t = 0;
+};
+export const give = (W: World, id: string, job: Job) => {
+  const m = W.men.find((m) => m.id === id);
+  if (!m || m.state !== "up" || m.folk.good === "sniff" || m.job === job) return;
+  told(m, job);
+};
+/** Who stands on the plate of this gate, or is on the way there. */
+export const onPost = (W: World, site: string) => W.men.find((m) => m.job === "stand" && m.post === site);
+/** This one stands there from now on, or nobody. The dog can do it too. Whoever stood there does again what they did before. */
+export const post = (W: World, id: string | null, site: string) => {
+  const old = onPost(W, site),
+    m = W.men.find((m) => m.id === id && m.state === "up");
+  if (old && old === m) return;
+  if (old) told(old, old.was);
+  if (!m) return;
+  if (m.job !== "stand") m.was = m.job;
+  told(m, "stand");
+  m.post = site;
 };
 
 /* ---------- you ---------- */
@@ -864,6 +943,7 @@ export const step = (W: World, dx: number, dy: number) => {
   if (!W.over) {
     others(W);
     rocks(W);
+    gates(W);
   }
   W.t += DT;
   if (!W.over && W.t >= W.c.time) {
@@ -944,7 +1024,12 @@ const yours = (W: World, at: number, pull: [number, number] | null, moved: boole
     if (best >= 0) digAt(W, best, (dt / TAKES.dig) * 0.8);
   }
   const p = W.places.find(
-    (p) => known(W, p) && !p.done && far(W, p.spot, y.x, y.y) < NEAR && p.has.plank + p.has.stone > p.fixed,
+    (p) =>
+      known(W, p) &&
+      !p.done &&
+      p.site.what !== "gate" &&
+      far(W, p.spot, y.x, y.y) < NEAR &&
+      p.has.plank + p.has.stone > p.fixed,
   );
   if (p) {
     y.act = "build";

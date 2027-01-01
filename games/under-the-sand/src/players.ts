@@ -16,17 +16,44 @@ const waiting = (w: W): Record<R.Job, number> => {
     o.carry += open.length ? w.saw.plank * 1.2 : 0;
     o.saw = open.length ? w.saw.log * 1.5 : 0;
   }
-  for (const p of open) o.build += (p.has.plank + p.has.stone - p.fixed) * 1.1;
+  for (const p of open) if (p.site.what !== "gate") o.build += (p.has.plank + p.has.stone - p.fixed) * 1.1;
   return o;
 };
-export const player = (way: Way) => {
+/** Who stands on which plate now: the letter of the gate, and the name. Nobody else stands. */
+export type Guard = (w: W) => Record<string, string>;
+/** Somebody who has the least to do, and that one stays. "first": whoever was found first. */
+export const guard = (way: "least" | "first" = "least"): Guard => {
+  const on: Record<string, string> = {};
+  return (w) => {
+    const up = w.men.filter((m) => m.state === "up"),
+      o = waiting(w);
+    for (const p of w.places) {
+      const id = p.site.id;
+      if (p.site.what !== "gate" || p.done) delete on[id];
+      else if (!on[id] && R.known(w, p)) {
+        const l = up.filter((m) => !Object.values(on).includes(m.folk.name)),
+          worth = (m: R.Man) => (m.folk.good === "sniff" ? 0.5 : o[m.folk.good]);
+        if (way === "least") l.sort((a, b) => worth(a) - worth(b));
+        if (l.length) on[id] = l[0].folk.name;
+      }
+    }
+    return on;
+  };
+};
+const place = (w: W, on: Record<string, string>) => {
+  for (const p of w.places)
+    if (p.site.what === "gate" && !p.done && R.known(w, p))
+      R.post(w, w.men.find((m) => m.folk.name === on[p.site.id])?.id ?? null, p.site.id);
+};
+export const player = (way: Way, who?: Guard) => {
   let next = 0,
     goal: number[] = [],
     think = 0,
     want: [number, number] | null = null;
   return (w: W): [number, number] => {
     /* who does what */
-    const free = w.men.filter((m) => m.state === "up" && m.folk.good !== "sniff");
+    if (who) place(w, who(w));
+    const free = w.men.filter((m) => m.state === "up" && m.folk.good !== "sniff" && m.job !== "stand");
     if (way !== "alone") for (const m of free) if (!m.job) R.give(w, m.id, m.folk.good as R.Job);
     /* a rock: as many as it needs, whoever is nearest, and afterwards everybody goes back to work */
     const rock = w.places.find((p) => p.site.folk && !p.done && R.known(w, p) && free.length + 1 >= p.site.folk),
@@ -48,7 +75,7 @@ export const player = (way: Way) => {
       /* whoever stands around goes where most is waiting */
       for (const m of free) {
         if (m.goal && (m.busy || m.path.length)) continue;
-        if (o[m.job!] > 1.5) continue;
+        if (o[m.job as R.Job] > 1.5) continue;
         const own = m.folk.good as R.Job,
           best =
             o[own] > 1
@@ -96,7 +123,7 @@ export const player = (way: Way) => {
       for (const p of open) {
         const n = Math.min(l.plank, R.lacks(p, "plank")) + Math.min(l.stone, R.lacks(p, "stone"));
         if (n) offer(p.spot, n * 4);
-        if (p.has.plank + p.has.stone > p.fixed && d[p.spot] >= 0)
+        if (p.site.what !== "gate" && p.has.plank + p.has.stone > p.fixed && d[p.spot] >= 0)
           offer(p.spot, (p.has.plank + p.has.stone - p.fixed) * (has("build") ? 1 : 3) + 3);
       }
       if (w.saw && R.sawKnown(w)) {
@@ -139,9 +166,9 @@ export const player = (way: Way) => {
     return [(x - y.x) / Math.max(l, 0.25), (z - y.y) / Math.max(l, 0.25)];
   };
 };
-export const play = (c: R.Chart, way: Way, max = 999) => {
+export const play = (c: R.Chart, way: Way, max = 999, who?: Guard) => {
   const w = R.begin({ ...c, time: max }),
-    p = player(way);
+    p = player(way, who);
   while (!w.over) {
     R.step(w, ...p(w));
     w.events.length = 0;
@@ -178,7 +205,7 @@ export const clever = (c: R.Chart, max = 999, look = 35) => {
           }
           return worth(q);
         },
-        now = free.map((m) => m.job ?? (m.folk.good as R.Job));
+        now = free.map((m) => (m.job as R.Job) ?? (m.folk.good as R.Job));
       let best = now,
         v = ahead(now);
       for (let round = 0; round < 2; round++) {
