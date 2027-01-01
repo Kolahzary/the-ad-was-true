@@ -15,6 +15,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { chapters, levels } from "./days";
@@ -438,7 +439,7 @@ const bars = () => {
   g.font = "800 17px 'Baloo 2'";
   g.textAlign = "left";
   g.fillStyle = "#fff";
-  g.fillText(next ? `${s.coins}/${next[0]}` : `${s.coins}`, cx + 15, cy + 6);
+  g.fillText(figures(next ? `${s.coins}/${next[0]}` : s.coins), cx + 15, cy + 6);
 };
 const star = (x: number, y: number, r: number, c: string) => {
   g.beginPath();
@@ -475,20 +476,22 @@ const wheel = (x: number, y: number, dx: number, dy: number) => {
 };
 
 /* ---------- what happens, told ---------- */
-const say = (t: string, sec = 3.2) => {
-  $("say").textContent = t;
+const say = (what: string, sec = 3.2) => {
+  $("say").textContent = what;
   sayT = sec;
 };
 const pop = (x: number, y: number, what: string, c = "#fff", size = 20) =>
   floats.push({ x, y, t: 0, what, c, size: size / Math.min(1, cam.k) });
 /** The sentence that was said last about something that goes on for a while. */
-const once = (t: string) => {
-  if ($("say").textContent !== t || sayT < 1) {
-    say(t, 2.6);
+const once = (what: string) => {
+  if ($("say").textContent !== what || sayT < 1) {
+    say(what, 2.6);
     play("full");
   }
 };
 const some = (a: string[]) => a[Math.floor(Math.random() * a.length)];
+/** What the riders say after a bump. */
+const BUMPED = ["“That was a wall!”", "“I'd like to get off now.”", "“My hat!”", "“Is this your first day?”"];
 const tell = (log: Happening[]) => {
   for (const h of log) {
     if (h.what === "on") {
@@ -498,34 +501,45 @@ const tell = (log: Happening[]) => {
       const q = R.stops(day).find((q) => q.id === h.to)!;
       hops.push({ p: h.p, t: 0, on: false, x: q.x + q.out[0] * 14, y: q.y + q.out[1] * 14 });
       play("off");
-      pop(s.x, s.y - 40, `+${h.p.sad ? 1 : R.PAYS[h.p.who]}`, C.gold, 22);
+      pop(s.x, s.y - 40, figures(`+${h.p.sad ? 1 : R.PAYS[h.p.who]}`), C.gold, 22);
       bits.burst(q.x, q.y - 16, 8, [A.PLACES[h.to].c, C.gold, "#fff"], 130, 300, 3.4, 0.6, 1);
       if (h.p.sad)
         say(
-          h.p.who === "cake" ? "“It was a cake. Now it's soup.”" : h.p.by ? "“They've started without me!”" : "“Well!”",
+          t(
+            h.p.who === "cake"
+              ? "“It was a cake. Now it's soup.”"
+              : h.p.by
+                ? "“They've started without me!”"
+                : "“Well!”",
+          ),
         );
       else if (h.p.is === "later" && !day.fares[h.p.i].then?.at)
-        say("“Won't be long! I'd like to go on afterwards.”", 2.6);
+        say(t("“Won't be long! I'd like to go on afterwards.”"), 2.6);
     } else if (h.what === "saw") {
       const q = R.stops(day).find((q) => q.id === h.to)!;
       play("saw");
-      pop(s.x, s.y - 40, "click!", "#fff", 18);
+      pop(s.x, s.y - 40, t("click!"), "#fff", 18);
       bits.burst(q.x, q.y - 16, 7, ["#fff", C.gold], 110, 200, 3, 0.4, 1);
-      if (!h.p.via.length) say("“Lovely! I've seen it all now.”", 2.4);
+      if (!h.p.via.length) say(t("“Lovely! I've seen it all now.”"), 2.4);
     } else if (h.what === "sail") {
       play("horn");
     } else if (h.what === "land") {
       if (h.bus) play("bump");
-    } else if (h.what === "tall") once("The gate is too low for an upper deck.");
+    } else if (h.what === "tall") once(t("The gate is too low for an upper deck."));
     else if (h.what === "long")
-      once(`Too long for the ferry. It takes ${day.ferry!.wagons ? "one wagon" : "no wagon"}.`);
+      once(
+        t(
+          day.ferry!.wagons
+            ? "Too long for the ferry. It takes one wagon."
+            : "Too long for the ferry. It takes no wagon.",
+        ),
+      );
     else if (h.what === "bump") {
       shake = 1;
       play(h.cake ? "cake" : "bump");
       bits.burst(h.x, h.y, 12, ["#fff", "#cfc3ea", C.gold], 190, 420, 3.6, 0.5, 2);
-      if (h.cake) say("The lady with the cake will tell everybody.", 4);
-      else if (R.riders(s).length)
-        say(some(["“That was a wall!”", "“I'd like to get off now.”", "“My hat!”", "“Is this your first day?”"]), 2.4);
+      if (h.cake) say(t("The lady with the cake will tell everybody."), 4);
+      else if (R.riders(s).length) say(t(some(BUMPED)), 2.4);
     } else if (h.what === "scrape") {
       play("scrape");
       if (Math.random() < 0.3) bits.burst(h.x, h.y, 2, [C.gold, "#fff"], 110, 200, 2.4, 0.3);
@@ -534,18 +548,25 @@ const tell = (log: Happening[]) => {
       const w = s.people.filter((p) => p.is === "wait" && Math.hypot(p.x - h.x, p.y - h.y) < 4)[0],
         free = R.seats(s) - R.taken(s);
       if (w && R.early(s, w)) {
-        pop(h.x, h.y - 60, "last!", "#ffb0a0");
+        pop(h.x, h.y - 60, t("last!"), "#ffb0a0");
         const n = s.people.filter((q) => q !== w && q.to === w.to && q.is !== "there").length;
-        say(`“A bride comes last. ${n === 1 ? "One guest isn't" : `${n} guests aren't`} there yet.”`);
+        say(
+          t(
+            n === 1
+              ? "“A bride comes last. One guest isn't there yet.”"
+              : "“A bride comes last. {n} guests aren't there yet.”",
+            { n },
+          ),
+        );
       } else if (w && free >= R.SIZE[w.who] && !R.friends(s, w)) {
-        pop(h.x, h.y - 60, w.who === "cat" ? "a DOG!" : "a CAT!", "#ffb0a0");
-        say(w.who === "cat" ? "“Not with that dog in there.”" : "“Not with that cat in there.”");
-      } else pop(h.x, h.y - 60, free && w ? `needs ${R.SIZE[w.who]} seats` : "full!", "#ffb0a0");
+        pop(h.x, h.y - 60, t(w.who === "cat" ? "a DOG!" : "a CAT!"), "#ffb0a0");
+        say(t(w.who === "cat" ? "“Not with that dog in there.”" : "“Not with that cat in there.”"));
+      } else pop(h.x, h.y - 60, free && w ? t("needs {n} seats", { n: R.SIZE[w.who] }) : t("full!"), "#ffb0a0");
     } else if (h.what === "bell") {
       const w = s.holes.find((q) => q.is === "soon")?.shut.what;
       play(w === "ducks" ? "quack" : w === "parade" ? "band" : w === "tide" ? "sea" : "bell");
-      if (w === "tide") say("The sea is coming.");
-      if (w === "parade") say("Here comes the parade.");
+      if (w === "tide") say(t("The sea is coming."));
+      if (w === "parade") say(t("Here comes the parade."));
     } else if (h.what === "shut") {
       if (s.holes.some((q) => q.is === "shut" && q.shut.what === "train")) play("train");
     } else if (h.what === "honk") play("honk");
@@ -553,10 +574,10 @@ const tell = (log: Happening[]) => {
       const f = day.fares[h.p.i];
       if (f.then?.at) {
         if (log.find((q) => q.what === "arrive") === h) play("whistle");
-        say("The match is over. Everybody wants to go home.", 4);
+        say(t("The match is over. Everybody wants to go home."), 4);
       } else {
         play("arrive");
-        say(f.then ? "“Done! Can you take me with you?”" : "Somebody got off the train.");
+        say(t(f.then ? "“Done! Can you take me with you?”" : "Somebody got off the train."));
       }
     } else if (h.what === "done" || h.what === "dark") {
       overAt = 0;
@@ -610,10 +631,10 @@ const go = (id: string) => {
   wake();
   setUp(levels.find((q) => q.id === id)!);
   mode = "plan";
-  $("name").textContent = `${label(id)} ${day.name}`;
+  $("name").textContent = `${figures(label(id))} ${t(day.name)}`;
   between.played(`${label(id)} ${day.name}`, id);
-  $("tip").textContent = day.tip;
-  $("drive").textContent = "Drive";
+  $("tip").textContent = t(day.tip);
+  $("drive").textContent = t("Drive");
   only("hud", "plan");
   show("map", false);
   follow(0, true);
@@ -654,8 +675,8 @@ const map = () => {
   mode = "map";
   stick = null;
   fly = 0;
-  $("tip").textContent = "Time stands still while you look.";
-  $("drive").textContent = "Go on";
+  $("tip").textContent = t("Time stands still while you look.");
+  $("drive").textContent = t("Go on");
   only("hud", "plan");
   show("map", false);
   $("drive").focus({ preventScroll: true });
@@ -668,7 +689,7 @@ const pause = () => {
   stick = null;
   const left = s.people.filter((p) => p.is !== "there").length;
   card(
-    `<h2>Engine off</h2><p>${left} ${left === 1 ? "person isn't" : "people aren't"} home yet. Time stands still.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Days</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${t("Engine off")}</h2><p>${t(left === 1 ? "1 person isn't home yet. Time stands still." : "{n} people aren't home yet. Time stands still.", { n: left })}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Days")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = drive;
   $("ag").onclick = () => go(day.id);
@@ -693,7 +714,7 @@ const grow = () => {
   const all = [...new Set(s.choice!)],
     back = s.giving;
   card(
-    `<h2>${back ? "Something goes back" : "The bus grows!"}</h2><p>${back ? "It was only borrowed. What can you do without?" : `${s.coins} coins. What will it be?`}</p><div class="ups">${all.map((u) => `<button data-up="${u}"><canvas data-u="${u}"></canvas><div><b>${UPS[u][0]}</b><span>${back ? LOSE[u] : UPS[u][1]}</span></div></button>`).join("")}</div>`,
+    `<h2>${t(back ? "Something goes back" : "The bus grows!")}</h2><p>${back ? t("It was only borrowed. What can you do without?") : t("{n} coins. What will it be?", { n: s.coins })}</p><div class="ups">${all.map((u) => `<button data-up="${u}"><canvas data-u="${u}"></canvas><div><b>${t(UPS[u][0])}</b><span>${t(back ? LOSE[u] : UPS[u][1])}</span></div></button>`).join("")}</div>`,
   );
   for (const c of $("card").querySelectorAll<HTMLCanvasElement>("canvas")) picture(c, c.dataset.u as Grow);
   for (const b of $("card").querySelectorAll<HTMLElement>("[data-up]"))
@@ -703,7 +724,13 @@ const grow = () => {
       R.choose(s, b.dataset.up as Grow, log);
       play(back ? "gone" : "grow");
       grownAt = time;
-      pop(s.x, s.y - 50, back ? "Thank you!" : UPS[b.dataset.up as Grow][0] + "!", C.gold, 24);
+      pop(
+        s.x,
+        s.y - 50,
+        back ? t("Thank you!") : t("{thing}!", { thing: t(UPS[b.dataset.up as Grow][0]) }),
+        C.gold,
+        24,
+      );
       drive();
       fly = 1;
     };
@@ -715,9 +742,16 @@ const picture = (c: HTMLCanvasElement, u: Grow) => {
   q.setTransform(2.5, 0, 0, 2.5, 120, 80);
   A.upgrade(q, u);
 };
+/** What helps, if it wasn't enough, on days that have nothing of their own to say. */
+const LOST = [
+  "Look at the map first: who goes the same way?",
+  "An empty seat on a long way is a seat wasted.",
+  "Going back for one person costs more than waiting for two on the way.",
+  "The nearest one is not always the next one.",
+];
 /** The time on the church clock. */
-const clock = (t: number) => {
-  const m = 7 * 60 + Math.round((t / day.dark) * 13 * 60);
+const clock = (sec: number) => {
+  const m = 7 * 60 + Math.round((sec / day.dark) * 13 * 60);
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 };
 const finish = () => {
@@ -735,19 +769,25 @@ const finish = () => {
     store();
     const more =
       got === 3
-        ? "Nobody could have done it much better."
+        ? t("Nobody could have done it much better.")
         : s.t <= day.three && sad.length
-          ? `The third star needs ${sad.some((p) => p.who === "cake") ? "a cake in one piece" : "everybody there in time"}.`
-          : `By ${clock(got === 2 ? day.three : day.two)} it's ${got === 2 ? "three" : "two"} stars.`;
+          ? t(
+              sad.some((p) => p.who === "cake")
+                ? "The third star needs a cake in one piece."
+                : "The third star needs everybody there in time.",
+            )
+          : got === 2
+            ? t("By {time} it's three stars.", { time: clock(day.three) })
+            : t("By {time} it's two stars.", { time: clock(day.two) });
     card(
-      `<div class="st big">${starRow(got)}</div><h2>${next ? "Everybody's home!" : "The last lamp can wait!"}</h2><p>It's ${clock(s.t)}. ${more}</p>${next ? `<button class="go" id="nx">Next day</button>` : ""}<div class="two"><button id="ag">Again</button><button id="lv">Days</button></div>`,
+      `<div class="st big">${starRow(got)}</div><h2>${t(next ? "Everybody's home!" : "The last lamp can wait!")}</h2><p>${t("It's {time}.", { time: clock(s.t) })} ${more}</p>${next ? `<button class="go" id="nx">${t("Next day")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Days")}</button></div>`,
     );
     if (next) $("nx").onclick = () => go(next.id);
   } else {
     between.lost();
     const n = out.length;
     card(
-      `<h2>The last lamp is on</h2><p>${n === 1 ? "One of them has" : `${n} of them have`} to walk home. ${some(day.lost ?? ["Look at the map first: who goes the same way?", "An empty seat on a long way is a seat wasted.", "Going back for one person costs more than waiting for two on the way.", "The nearest one is not always the next one."])}</p><button class="go" id="ag">Try the day again</button><div class="two"><button id="lv">Days</button></div>`,
+      `<h2>${t("The last lamp is on")}</h2><p>${t(n === 1 ? "One of them has to walk home." : "{n} of them have to walk home.", { n })} ${t(some(day.lost ?? LOST))}</p><button class="go" id="ag">${t("Try the day again")}</button><div class="two"><button id="lv">${t("Days")}</button></div>`,
     );
   }
   $("ag").onclick = () => go(day.id);
@@ -782,19 +822,19 @@ const AD: Level = {
   ],
 };
 /** Where the hand steers to, one after the other, and what the big letters say on the way there. */
-const FILM: [number, number, string][] = [
-  [7, 7, "99% can't pick up EVERYONE"],
-  [13, 7, "Just STOP the bus!!"],
-  [13, 11.6, "They were RIGHT THERE!!"],
-  [7.4, 11.8, "STOOOOP!!"],
-  [0.2, 11.8, ""],
+const FILM: { to: [number, number]; cap?: string }[] = [
+  { to: [7, 7], cap: "99% can't pick up EVERYONE" },
+  { to: [13, 7], cap: "Just STOP the bus!!" },
+  { to: [13, 11.6], cap: "They were RIGHT THERE!!" },
+  { to: [7.4, 11.8], cap: "STOOOOP!!" },
+  { to: [0.2, 11.8] },
 ];
 const startAd = () => {
   setUp(AD);
   mode = "ad";
   adT = 0;
   adStep = 0;
-  $("cap").textContent = FILM[0][2];
+  $("cap").textContent = t(FILM[0].cap!);
   only("ad");
   follow(0, true);
 };
@@ -811,8 +851,8 @@ const adTick = (dt: number) => {
     if (adT > 1.9) yourTurn();
     return;
   }
-  const dx = f[0] * L - s.x,
-    dy = f[1] * L - s.y,
+  const dx = f.to[0] * L - s.x,
+    dy = f.to[1] * L - s.y,
     a = Math.atan2(dy, dx),
     on = adStep > 0 || adT > 1.3;
   stick = on ? { id: -1, x, y, dx: Math.cos(a) * 40, dy: Math.sin(a) * 40 } : null;
@@ -821,8 +861,9 @@ const adTick = (dt: number) => {
   if (Math.hypot(dx, dy) < 62 || s.bumps || adT > 6) {
     adStep = s.bumps ? FILM.length : adStep + 1;
     adT = 0;
-    const cap = FILM[adStep] ? FILM[adStep][2] : "SO CLOSE!!";
-    if (cap) $("cap").textContent = cap;
+    const last = adStep === FILM.length,
+      cap = FILM[adStep]?.cap;
+    if (last || cap) $("cap").textContent = last ? t("SO CLOSE!!") : t(cap!);
   }
 };
 const yourTurn = () => {
@@ -834,7 +875,7 @@ const yourTurn = () => {
   say("", 0);
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Three seats, a town full of people, and you decide who comes first.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Days</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Three seats, a town full of people, and you decide who comes first.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Days")}</button></div>`,
   );
   $("st").onclick = () => go(levels[0].id);
   $("lv").onclick = menu;
@@ -998,6 +1039,8 @@ Object.assign(window, {
     tick,
     levels,
     rules: R,
+    /** As if this had just happened. */
+    tell,
     toScreen,
   },
 });

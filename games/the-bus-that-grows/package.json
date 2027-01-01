@@ -8,5 +8,21 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "days.ts": [
+      "title",
+      "blurb",
+      "name",
+      "tip",
+      "lost"
+    ],
+    "main.ts": [
+      "BUMPED",
+      "UPS",
+      "LOSE",
+      "LOST",
+      "cap"
+    ]
   }
 }
