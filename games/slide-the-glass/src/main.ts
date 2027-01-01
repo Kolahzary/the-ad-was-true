@@ -605,15 +605,22 @@ const why = () => {
   if (S.over === "broken") {
     const { cat, hole, edge } = fell,
       most = Math.max(cat, hole, edge);
+    /* two or three guests can leave after the same push, so it can be more than three */
+    const n = { glasses: S.broken, guests: S.left },
+      both = t("Glasses on the floor: {glasses}. Guests who went home thirsty: {guests}.", n);
     if (S.left > S.broken)
-      return t(
-        S.left === 3
-          ? "Three guests went home thirsty. Look at the rings first: whose is nearly empty?"
-          : "Two guests went home thirsty. Look at the rings first: whose is nearly empty?",
-      );
-    const gone = t(
-      S.left ? "Two glasses on the floor, and one guest went home thirsty." : "Three glasses on the floor.",
-    );
+      return S.broken
+        ? `${both} ${t("Look at the rings first: whose is nearly empty?")}`
+        : S.left === 3
+          ? t("Three guests went home thirsty. Look at the rings first: whose is nearly empty?")
+          : t("{guests} guests went home thirsty. Look at the rings first: whose is nearly empty?", n);
+    const gone = S.left
+      ? S.broken === 2 && S.left === 1
+        ? t("Two glasses on the floor, and one guest went home thirsty.")
+        : both
+      : S.broken === 3
+        ? t("Three glasses on the floor.")
+        : t("{glasses} glasses on the floor.", n);
     if (most === cat) return `${gone} ${t("The cat did most of it: a glass must not touch her.")}`;
     if (most === hole) return `${gone} ${t("Most went down the hatch: around it, not over it.")}`;
     if (inRow * 2 > S.broken)

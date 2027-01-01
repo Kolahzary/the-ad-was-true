@@ -2882,6 +2882,30 @@ const eveningEnds = async (page, check, look) => {
   const soft = await evening(0.3);
   check(soft.left > soft.broken && /guests went home thirsty/.test(soft.says), "guests left, and the card says", soft);
   await look("guests left");
+  /* several can leave after one push: the card counts as the crosses at the top do */
+  for (const [broken, left, want] of [
+    [0, 3, "Three guests went home thirsty. Look at the rings"],
+    [0, 4, "4 guests went home thirsty. Look at the rings"],
+    [1, 2, "Glasses on the floor: 1. Guests who went home thirsty: 2. Look at the rings"],
+    [1, 4, "Glasses on the floor: 1. Guests who went home thirsty: 4. Look at the rings"],
+    [2, 1, "Two glasses on the floor, and one guest went home thirsty."],
+    [2, 2, "Glasses on the floor: 2. Guests who went home thirsty: 2."],
+    [3, 1, "Glasses on the floor: 3. Guests who went home thirsty: 1."],
+    [3, 0, "Three glasses on the floor."],
+    [4, 0, "4 glasses on the floor."],
+  ]) {
+    await page.evaluate(
+      ([broken, left]) => {
+        bar.start("evening");
+        Object.assign(bar.state, { broken, left, over: "broken" });
+        for (let i = 0; i < 90; i++) bar.tick(1 / 30);
+      },
+      [broken, left],
+    );
+    await page.waitForSelector("#ag:visible");
+    const says = await page.locator("#card").textContent();
+    check(says.includes(want), broken, "glasses and", left, "guests, and the card says", says);
+  }
 };
 
 /** Slide the glass, full tables: somebody with all 45 bars finds ten more, and two lemonades that meet push away what stands around them. */
