@@ -90,13 +90,14 @@ const inPage = (html, say) => {
   const scripts = [],
     top = { tag: "", kids: [] },
     open = [top],
-    /* a tile in a language of its own is no English sentence */
-    rest = html
-      .replace(/<a\b[^>]*\slang="[\s\S]*?<\/a\s*>/g, "")
-      .replace(/<(script|style|pre)\b[^>]*>([\s\S]*?)<\/\1>/g, (_, tag, body) => {
+    /* and the tile of a game in a language of its own is no English sentence */
+    rest = html.replace(
+      /<(script|style|pre)\b[^>]*>([\s\S]*?)<\/\1>|<a\b[^>]*\slang="[^>]*>[\s\S]*?<\/a\s*>/g,
+      (_, tag, body) => {
         if (tag === "script") scripts.push(body);
         return "";
-      });
+      },
+    );
   for (const [, close, tag, says, text] of rest.matchAll(
     /<!--[\s\S]*?-->|<!doctype[^>]*>|<(\/?)([a-z][\w-]*)((?:"[^"]*"|[^">])*)>|([^<]+)/gi,
   )) {
