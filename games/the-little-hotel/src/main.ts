@@ -130,8 +130,12 @@ const hit = (cx: number, cy: number): string => {
 };
 
 /* ---------- what happens ---------- */
-const float = (w: string, x: number, y: number, c = "#fff", s = 17) =>
-  floats.push({ x: clamp(x, 50, 350), y, t: 0, w, c, s });
+/** A long word keeps more room to the side: it never leaves the picture, which is 400 wide. */
+const float = (w: string, x: number, y: number, c = "#fff", s = 17) => {
+  g.font = `800 ${s}px 'Baloo 2'`;
+  const side = clamp(g.measureText(w).width / 2 + 4, 50, 200);
+  floats.push({ x: clamp(x, side, 400 - side), y, t: 0, w, c, s });
+};
 const learn = (what: string) => {
   if (mode === "ad" || save.know.includes(what)) return;
   save.know.push(what);
