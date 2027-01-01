@@ -1,4 +1,5 @@
 // The sounds. Every one is worked out here as a row of numbers, nothing is loaded.
+import { t } from "../../../shared/texts";
 interface Voice {
   at?: number;
   len: number;
@@ -836,7 +837,7 @@ export const hush = (t = 0.3) => ac && murmur.gain.setTargetAtTime(0, ac.current
 const paint = () => {
   for (const b of document.querySelectorAll(".snd")) {
     b.classList.toggle("off", quiet);
-    b.setAttribute("aria-label", quiet ? "Turn sound on" : "Turn sound off");
+    b.setAttribute("aria-label", quiet ? t("Turn sound on") : t("Turn sound off"));
   }
 };
 /** The sound buttons, and quiet while the page is put away. */

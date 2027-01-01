@@ -6,6 +6,22 @@
     "build": "node build.mjs",
     "test": "node build.mjs && node test.mjs"
   },
+  "texts": {
+    "plans.ts": [
+      "name",
+      "text"
+    ],
+    "words.ts": [
+      "first",
+      "inside",
+      "short",
+      "full",
+      "room"
+    ],
+    "main.ts": [
+      "cap"
+    ]
+  },
   "devDependencies": {
     "esbuild": "^0.25.0"
   }

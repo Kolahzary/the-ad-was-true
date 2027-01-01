@@ -11,6 +11,7 @@ writeFileSync(join(DIST, "lib/levels.json"), JSON.stringify(await allLevels()));
 for (const d of ["pictures", "previews"]) cpSync(join(ROOT, "site", d), join(DIST, d), { recursive: true });
 /* the list for the bot, see telegram/. In this folder because neither the app nor the copy for offline takes it along */
 const named = tiles().map((tile) => {
+  if (tile.only) return tile;
   /* a game that speaks another language has its name and sentence in it. Without one it is still in English, whatever its tile says */
   for (const l of Object.keys(LANGUAGES)) {
     const said = has(tile.game, l) ? translated("site", l) : {};

@@ -237,6 +237,11 @@ for (const j of levels)
   const fast = roll(trip({ line, ...one("ida", 0, 0) }), 30);
   same([ids(fast), fast.left, what(fast, "missed")], [["ida"], ["nell", "tor"], ["nell", "tor"]], "too fast for them");
   same(R.stars(Object.assign(fast, { over: "sea" })), 1, "and that costs the second star");
+  same(
+    [R.canReach(R.start(trip({ line }))), R.canReach(fast), R.canReach(put(trip({ line }), { cut: 1 }))],
+    [3, 1, 2],
+    "the most stars that are left",
+  );
   const slow = roll(trip({ line, ...one("ida", 1, 1) }), 40);
   same([ids(slow), slow.left, slow.waits], [["ida", "nell", "tor"], [], []], "a slow train takes them along");
   assert(

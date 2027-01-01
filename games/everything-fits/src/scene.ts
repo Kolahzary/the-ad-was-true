@@ -1,4 +1,5 @@
 // The house on its lawn, the pieces, the people who move in.
+import { t } from "../../../shared/texts.ts";
 import { COLOR, U, around, badge, faceAt, isRoom, person, piece } from "./art.ts";
 import { C, box, curve, done, line, mix, oval, spot as rnd, type G } from "./brush.ts";
 import { STEP, WALK, beside, cover, deep, isLoud, type Flat, type Shape, type Spot } from "./rules.ts";
@@ -283,23 +284,23 @@ export const draw = (g: G, v: View, S: Scene) => {
   /* which floor is which, never smaller than one can read */
   if (f.stairs) {
     const e = Math.max(1, 0.92 / k),
-      names = ["Upstairs", "Downstairs"];
+      names = [t("Upstairs"), t("Downstairs")];
     g.save();
     g.translate(W / 2, (deep(f) / f.w - 0.5) * U);
     g.scale(e, e);
     g.font = `800 12px "Baloo 2", Nunito, system-ui, sans-serif`;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    const wide = names.map((t) => g.measureText(t).width + 22),
+    const wide = names.map((w) => g.measureText(w).width + 22),
       free = Math.max(4, Math.min(40, W / e - wide[0] - wide[1] - 16));
     let x = -(wide[0] + free + wide[1]) / 2;
-    names.forEach((t, i) => {
+    names.forEach((w, i) => {
       const s = i * 2 - 1;
       box(g, x, -8.5, wide[i], 17, 8.5);
       g.fillStyle = "rgba(43,26,63,.78)";
       g.fill();
       g.fillStyle = "#fff6df";
-      g.fillText(t, x + wide[i] / 2 + 5, 1);
+      g.fillText(w, x + wide[i] / 2 + 5, 1);
       g.beginPath();
       g.moveTo(x + 6, -s * 2.5);
       g.lineTo(x + 14, -s * 2.5);

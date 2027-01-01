@@ -9,6 +9,7 @@ import {
   begin,
   gateOpen,
   heard,
+  lastWay,
   lit,
   mapOf,
   solve,
@@ -51,6 +52,11 @@ let level: Level = levels[0],
   /** The creature that is about to be put down. */
   armed = -1,
   haunt: { night: string; who: Helper } | null = null,
+  /** Looks for the last step from which everybody could still get home. `ago`: so many steps ago that was, 0 if nobody knows. */
+  looking: ReturnType<typeof lastWay> | null = null,
+  ago = 0,
+  /** What the box says before that, after "Show me". */
+  stuck = "",
   mode: Mode = "menu",
   time = 0,
   walked = 0,
@@ -179,6 +185,7 @@ const start = (id: string) => {
   s = from = begin(m);
   past = [];
   way = [];
+  looking = null;
   gone = 1;
   spoke = 0;
   armed = target = endAt = -1;
@@ -198,9 +205,30 @@ const start = (id: string) => {
   size();
   between.played(t("Night {n}, {name}", { n: levels.indexOf(level) + 1, name: level.name }), level.id);
 };
+/** Steps ago, in words, and whom the way home was for. */
+const wasWay = () =>
+  m.n.with.length
+    ? ago > 1
+      ? t("{n} steps ago there was still a way home for everybody.", { n: ago })
+      : t("One step ago there was still a way home for everybody.")
+    : ago > 1
+      ? t("{n} steps ago there was still a way home.", { n: ago })
+      : t("One step ago there was still a way home.");
+/** A little of the search in every picture. */
+const look = () => {
+  if (!looking) return;
+  const t0 = performance.now();
+  let a = looking.next();
+  while (!a.done && performance.now() - t0 < 12) a = looking.next();
+  if (!a.done) return;
+  looking = null;
+  ago = a.value ?? 0;
+  if (!s.end) say(`${stuck} ${ago ? wasWay() : t("Take some steps back.")}`);
+};
 const act = (v: Move) => {
   const n = after(m, s, v);
   if (!n) return false;
+  looking = null;
   const was = gateOpen(m, s),
     saw = s.mind.filter((q) => q >= 0).length;
   past.push(s);
@@ -244,13 +272,17 @@ const act = (v: Move) => {
   if (s.end) {
     way = [];
     endAt = time + (s.end === "home" ? 0.5 : 0.35);
+    ago = 0;
+    if (s.end === "caught") looking = lastWay(m, past);
   }
   bar();
   return true;
 };
-const undo = () => {
+const undo = (steps = 1) => {
   if (!past.length || (mode !== "play" && mode !== "caught")) return;
   wake();
+  looking = null;
+  past.length -= Math.min(steps, past.length) - 1;
   const back = past.pop()!;
   spoke = Math.min(spoke, past.length);
   s = from = back;
@@ -278,10 +310,12 @@ const caught = () => {
   const i = s.foes.indexOf(s.you),
     kind = m.n.strange[i]?.kind ?? "shade";
   card(
-    `<h2>${t("It has you")}</h2><p>${WHY[kind]}${lit(m, s, s.you) ? ` ${t("The light doesn't help against somebody right beside you.")}` : ""}</p><button class="go" id="bk">${t("One step back")}</button><div class="two"><button id="ag">${t("The whole night again")}</button><button id="lv">${t("Nights")}</button></div>`,
+    `<h2>${t("It has you")}</h2><p>${WHY[kind]}${lit(m, s, s.you) ? ` ${t("The light doesn't help against somebody right beside you.")}` : ""}${ago > 1 ? ` ${wasWay()}` : ""}</p>${ago > 1 ? `<button class="go" id="far">${t("{n} steps back", { n: ago })}</button><div class="two many"><button id="bk">${t("One step back")}</button>` : `<button class="go" id="bk">${t("One step back")}</button><div class="two">`}<button id="ag">${t("The whole night again")}</button><button id="lv">${t("Nights")}</button></div>`,
     true,
   );
-  $("bk").onclick = undo;
+  const back = ago;
+  if (back > 1) $("far").onclick = () => undo(back);
+  $("bk").onclick = () => undo();
   $("ag").onclick = () => start(level.id);
   $("lv").onclick = menu;
   settle($("card"));
@@ -448,11 +482,8 @@ const help = () => {
   resume();
   const a = solve(m, 300000, s);
   if (!a.all) {
-    say(
-      a.any
-        ? t("From here somebody has to stay. Take some steps back.")
-        : t("From here nobody gets home. Take some steps back."),
-    );
+    stuck = a.any ? t("From here somebody has to stay.") : t("From here nobody gets home.");
+    looking = lastWay(m, past);
     play("no");
     return;
   }
@@ -651,7 +682,7 @@ $("with").onclick = (e) => {
   const b = (e.target as HTMLElement).closest("button");
   if (b) arm(+b.dataset.i!);
 };
-$("undo").onclick = undo;
+$("undo").onclick = () => undo();
 $("wait").onclick = () => {
   if (mode !== "play" || gone < 0.6) return;
   wake();
@@ -706,7 +737,9 @@ const tick = (dt: number) => {
   type(dt);
   if (mode === "ad") adTick(dt);
   if (mode === "play") {
-    if (s.end && time >= endAt && gone >= 1) (s.end === "home" ? morning : caught)();
+    look();
+    /* the card waits for the answer, but not for long */
+    if (s.end && time >= endAt + (looking ? 2 : 0) && gone >= 1) (s.end === "home" ? morning : caught)();
     else if (!s.end && gone >= 1 && way.length) {
       const v = way.shift()!;
       if (!act(v)) {

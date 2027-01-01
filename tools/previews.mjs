@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { DIST, ROOT, madeFrom, tiles } from "./lib.mjs";
+import { onlyIn } from "./texts.mjs";
 
 const out = join(ROOT, "site/previews"),
   all = tiles(),
@@ -22,6 +23,9 @@ const STYLE = `<link rel="stylesheet" href="${site}/lib/fonts.css"><style>
   main{border-left:12px solid #23123b;height:630px}
   .all{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:8px;background:#23123b}.all img{min-height:0}
 </style>`;
+/* the name of a game that is made in one language ("only") needs the letters of that language. All others stay as they are */
+const only = onlyIn(),
+  letters = (game) => (only[game] ? `<link rel="stylesheet" href="${site}/lib/languages/${only[game]}/look.css">` : "");
 const picture = (game) => `<img src="${site}/pictures/${game}.jpg">`;
 
 mkdirSync(out, { recursive: true });
@@ -43,7 +47,7 @@ const make = async (name, html) => {
 for (const t of all)
   await make(
     t.game,
-    `<div><span>The ad was true</span><h1>${t.title}</h1><p>${t.text}</p></div><main>${picture(t.game)}</main>`,
+    `${letters(t.game)}<div><span>The ad was true</span><h1 dir="auto">${t.title}</h1><p dir="auto">${t.text}</p></div><main>${picture(t.game)}</main>`,
   );
 await make(
   "start",
