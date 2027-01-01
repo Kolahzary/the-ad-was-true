@@ -2886,10 +2886,13 @@ const eveningEnds = async (page, check, look) => {
   for (const [broken, left, want] of [
     [0, 3, "Three guests went home thirsty. Look at the rings"],
     [0, 4, "4 guests went home thirsty. Look at the rings"],
+    [0, 5, "5 guests went home thirsty. Look at the rings"],
     [1, 2, "Glasses on the floor: 1. Guests who went home thirsty: 2. Look at the rings"],
     [1, 4, "Glasses on the floor: 1. Guests who went home thirsty: 4. Look at the rings"],
     [2, 1, "Two glasses on the floor, and one guest went home thirsty."],
     [2, 2, "Glasses on the floor: 2. Guests who went home thirsty: 2."],
+    [2, 3, "Glasses on the floor: 2. Guests who went home thirsty: 3. Look at the rings"],
+    [3, 2, "Glasses on the floor: 3. Guests who went home thirsty: 2."],
     [3, 1, "Glasses on the floor: 3. Guests who went home thirsty: 1."],
     [3, 0, "Three glasses on the floor."],
     [4, 0, "4 glasses on the floor."],
