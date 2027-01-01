@@ -279,7 +279,14 @@ const again = (game) => async (page, check, look) => {
     /* a game that is made in one language ("only") says the same in it, whatever the start page speaks */
     const [n, all] = saves.tiles[id].match(/\d+/g) ?? [],
       want = onlyIn()[game]
-        ? await page.evaluate((v) => between.text("<b>{n}</b> of {all} stars", v).replace(/<[^>]+>/g, ""), { n, all })
+        ? await page.evaluate(
+            (v) => {
+              const e = document.createElement("template");
+              e.innerHTML = between.text("<b>{n}</b> of {all} stars", v);
+              return e.content.textContent;
+            },
+            { n, all },
+          )
         : saves.tiles[id];
     check((await total.textContent()) === want, "the menu says", await total.textContent(), "not", want);
   }
