@@ -2936,6 +2936,7 @@ const STEERED = {
   "drive-the-digger": [() => digger.start(digger.plans[0].id), () => digger.mode, "play"],
   /* after a pause everything waits for the finger */
   "one-more-soldier": [() => squad.start("road"), () => squad.mode.replace("run", "ready"), "ready"],
+  "under-the-sand": [() => sand.start(sand.maps[0].id), () => sand.mode, "play"],
 };
 /** The long net: a finger swims the net round the fish, carries and sells them, and a day that was left in the middle goes on later. */
 const theLongNet = async (page, check, look) => {
