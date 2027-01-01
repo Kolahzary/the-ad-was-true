@@ -2,9 +2,11 @@
 import {
   MOVE,
   WIN,
+  enter,
   execute,
   options,
   out,
+  startState,
   toppled,
   type TowerLevel,
   type TowerState,
@@ -38,4 +40,20 @@ export const ahead = (level: TowerLevel, from: TowerState): { best: number; next
     return v;
   };
   return look(from);
+};
+/** After these rooms he can't win any more: so many of them he has to take back until he can. 0 if he still can. */
+export const tooLate = (level: TowerLevel, rooms: number[]) => {
+  /* the tower before each room. Once it is lost it stays lost, so the middle says on which side to look on */
+  const before = [startState(level)];
+  for (const i of rooms) {
+    const r = enter(level, before[before.length - 1], i, false);
+    if (r.result !== "move") break;
+    before.push(r.state);
+  }
+  let good = -1,
+    bad = before.length;
+  for (let k = bad - 1; bad - good > 1; k = (good + bad) >> 1)
+    if (ahead(level, before[k]).best >= 0) good = k;
+    else bad = k;
+  return rooms.length - Math.max(0, good);
 };
