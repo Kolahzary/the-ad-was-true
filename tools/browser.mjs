@@ -2929,10 +2929,13 @@ const acrossTheStreet = async (page, check, look) => {
     },
     /* the bell rings, the porter goes to the desk and asks */
     greet = async () => {
-      await page.evaluate(() => {
+      const asks = await page.evaluate(() => {
         for (let i = 0; i < 400 && !hotel.state.guests.some((q) => q.is === "desk"); i++) hotel.tick(0.2);
+        /* whoever is next in the queue is asked at once. Then a tap on the desk would mean: not now */
+        for (let i = 0; i < 100 && hotel.state.asks < 0 && hotel.state.plan.includes("desk"); i++) hotel.tick(0.2);
+        return hotel.state.asks >= 0;
       });
-      await tap("desk");
+      if (!asks) await tap("desk");
       await page.evaluate(() => {
         for (let i = 0; i < 100 && hotel.state.asks < 0; i++) hotel.tick(0.2);
         /* and reads who it is */
