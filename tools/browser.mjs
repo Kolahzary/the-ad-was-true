@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import http from "node:http";
 import { availableParallelism } from "node:os";
 import { extname, join } from "node:path";
-import { LEVELS, facesOf } from "./faces.mjs";
+import { LEVELS, SETS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
 import { spoken } from "./spoken.mjs";
 import { flow, flows } from "../telegram/flows.mjs";
@@ -4655,6 +4655,156 @@ const badges = (game) => async (page, check, look) => {
   await look("badges");
 };
 
+/** Somebody had finished this game, and then it got more levels: it says so above the stars until the first of them is won. */
+const saysMore = (game) => async (page, check, look) => {
+  const { save, sets, levels } = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8"))[game],
+    ids = levels.map(([id]) => id),
+    WORDS = { 5: "five", 10: "ten", 12: "twelve", 15: "fifteen", 30: "thirty" },
+    /* what the menu says to somebody who has won the first n */
+    menu = async (n) => {
+      await page.goto(home);
+      await page.evaluate(
+        ([k, v]) => (localStorage[k] = v),
+        [
+          save,
+          JSON.stringify({
+            [game === "hold-the-path" ? "stars" : "done"]: Object.fromEntries(ids.slice(0, n).map((id) => [id, 1])),
+            seen: true,
+          }),
+        ],
+      );
+      await page.goto(`${origin}${SITE}${game}/index.html`);
+      await page.waitForTimeout(700);
+      return (await page.evaluate(() => document.getElementById("menu").innerText)).replace(/\s+/g, " ").toLowerCase();
+    },
+    says = (text, n) =>
+      new RegExp(`(^|\\D)(${n}${WORDS[n] ? `|${WORDS[n]}` : ""}) (new|more) |${WORDS[n]} (new |more )?\\w+[,!]`).test(
+        text,
+      );
+  let had = 0;
+  for (const n of sets.slice(0, -1)) {
+    had += n;
+    const text = await menu(had);
+    check(
+      says(text, ids.length - had),
+      `after the first ${had} it doesn't say that ${ids.length - had} are new:`,
+      text.slice(0, 150),
+    );
+  }
+  await look("more");
+  const text = await menu(had + 1);
+  check(
+    !says(text, ids.length - had) && !/are waiting!/.test(text),
+    "it still says so after the first new one:",
+    text.slice(0, 150),
+  );
+};
+
+/** The start page: a sign on the tile of a game that somebody had finished and that got more since. */
+const moreOnTiles = async (page, check, look) => {
+  const all = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8")),
+    FINISHED = ["the-little-hotel", "hold-the-path", "something-is-wrong", "number-tower", "save-the-king"],
+    /* the first n levels won, each with one star */
+    won = (game, n) => [
+      all[game].save,
+      JSON.stringify({
+        [game === "hold-the-path" ? "stars" : "done"]: Object.fromEntries(
+          all[game].levels.slice(0, n).map(([id]) => [id, 1]),
+        ),
+      }),
+    ],
+    before = (game) => all[game].sets.slice(0, -1).reduce((a, b) => a + b),
+    open = async (saves, language = "en") => {
+      await page.goto(home);
+      await page.evaluate(
+        ([saves, language]) => {
+          localStorage.clear();
+          localStorage.language = JSON.stringify(language);
+          for (const [k, v] of saves) localStorage[k] = v;
+        },
+        [saves, language],
+      );
+      await page.goto(home);
+    },
+    signs = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("a.game .waits")].map((e) => {
+          const r = e.getBoundingClientRect(),
+            pic = e.parentElement.getBoundingClientRect();
+          return {
+            game: e.closest("a").getAttribute("href").split("/")[0],
+            says: e.textContent,
+            inside: r.left >= pic.left && r.right <= pic.right && r.top >= pic.top,
+            high: Math.round(r.height),
+          };
+        }),
+      );
+  await open([]);
+  await page.waitForTimeout(600);
+  check(!(await signs()).length, "a new player sees new levels");
+  const old = FINISHED.map((g) => won(g, before(g)));
+  for (const language of ["en", "tr", "fa"]) {
+    await open(old, language);
+    await page.waitForSelector(".waits");
+    const seen = await signs();
+    check(
+      seen
+        .map((s) => s.game)
+        .sort()
+        .join() === [...FINISHED].sort().join(),
+      language,
+      "the signs are on",
+      seen.map((s) => s.game).join(),
+    );
+    check(
+      seen.every((s) => s.inside && s.high < 40),
+      language,
+      "a sign doesn't fit:",
+      JSON.stringify(seen.filter((s) => !s.inside || s.high >= 40)),
+    );
+    if (language === "en") {
+      const hotel = seen.find((s) => s.game === "the-little-hotel");
+      check(hotel?.says === `${all["the-little-hotel"].sets.at(-1)} new nights`, "the hotel's sign says", hotel?.says);
+    }
+    await page.locator('a.game[href^="the-little-hotel"]').scrollIntoViewIfNeeded();
+    await look(`more ${language}`);
+  }
+  /* one left out, one of the new ones won, and a save that can't be read */
+  const [first, second, third, ...rest] = FINISHED;
+  await open([
+    won(first, before(first) - 1),
+    won(second, before(second) + 1),
+    [all[third].save, "{"],
+    ...rest.map((g) => won(g, before(g))),
+  ]);
+  await page.waitForSelector(".waits");
+  check(
+    (await signs())
+      .map((s) => s.game)
+      .sort()
+      .join() === rest.sort().join(),
+    "signs for who has something to play:",
+    JSON.stringify(await signs()),
+  );
+  /* what another device brought: the page hears of it with "pageshow", see between.js */
+  await page.evaluate(
+    ([k, v]) => {
+      localStorage[k] = v;
+      dispatchEvent(new Event("pageshow"));
+    },
+    won(first, before(first)),
+  );
+  await page.waitForSelector(`a.game[href^="${first}"] .waits`);
+  await page.evaluate(
+    ([k, v]) => {
+      localStorage[k] = v;
+      dispatchEvent(new Event("pageshow"));
+    },
+    won(first, before(first) + 1),
+  );
+  await page.waitForSelector(`a.game[href^="${first}"] .waits`, { state: "detached" });
+};
+
 const cards = "https://the-ad-was-true-bot.sasuke.workers.dev/share";
 /** This page is open in the pretend Telegram, for somebody with an account of their own. */
 const pretend = telegram({ files: () => null }),
@@ -7956,6 +8106,8 @@ for (const size of SIZES) {
       { few, run: (b) => visit(b, `${g} again`, size, few, again(g)) },
     );
     if (LEVELS[g]) jobs.push({ few, run: (b) => visit(b, `${g} badges`, size, few, badges(g)) });
+    if (SETS[g]?.length > 1 && size === SIZES[0])
+      jobs.push({ few, run: (b) => visit(b, `${g} says more`, size, few, saysMore(g)) });
     if (g !== "one-week-at-the-court" && size === SIZES[0])
       jobs.push({ few, run: (b) => visit(b, `${g} told`, size, few, told(g), toResults) });
   }
@@ -8130,6 +8282,8 @@ for (const size of SIZES) {
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "half a home", size, false, halfAHome) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
+  if (games.includes("the-little-hotel"))
+    jobs.push({ run: (b) => visit(b, "more on tiles", size, false, moreOnTiles) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "green first", size, false, greenFirst) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "last one in", size, false, lastOneIn) });

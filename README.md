@@ -94,6 +94,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `shared/kit.ts`                        | Code the games have in common: saving, sound and music, the level list, particles. `saved.ts` and `maths.ts` next to it work without a page, for the rules, and so does `speed.ts`, the clock behind a speed button |
 | `shared/page.css`                      | The look most games share: buttons, card, menu, the fake ad, sound switch. The build puts it into each page that has `/*SHARED*/` at the top of its styles. What a page says itself comes after it and wins         |
 | `shared/updated.ts`, `tools/faces.mjs` | "Updated" on the tile of a level that plays differently since somebody did it, until they win it again                                                                                                              |
+| `shared/more.js`, `SETS` in `tools/faces.mjs` | "6 new nights" on the start page and above the stars, for somebody who had finished a game before it got more, until the first new one is won |
 | `shared/unfinished.ts` | The levels that are begun and not over, one day or town for each: The winter clearing, The plague doctor |
 | `shared/texts.ts`, `tools/texts.mjs`   | `t()` for every sentence a player reads, and what finds those sentences for the other languages. How to translate and how to write a game for it: [shared/texts](shared/texts) |
 | `shared/day.ts`                        | The place of the day. A game notes `dayNow()` when somebody opens it from the menu and gives that day to `wonDay` with the win: so it counts for its own day after midnight too, and the row of days goes on |
@@ -189,7 +190,7 @@ request goes out. What is sent and kept, how to delete it, how to put it online 
 - `shared/results.js` remembers what was told already and what still has to go out. It is sent when a page opens or is put away, and dropped after three days.
 - `between.played(where, id)` says that a try at a level begins, `between.tried(id)` the same for a restart, and `between.lost()` that it is lost. Solved levels come out of
   the save by themselves (`shared/saved.ts`). **A new game with levels needs these calls**, `shared/test.mjs` checks them. Give no id for levels of the day, endless ones, or when a kept level goes on.
-- `tools/results.mjs` writes all levels with their version to `lib/levels.json`. The version is the one behind the "Updated" badge.
+- `tools/results.mjs` writes all levels with their version to `lib/levels.json`. The version is the one behind the "Updated" badge. `sets` says how many came at once.
 - The names in the storage have a dash, so codes, linked devices and the Telegram account never get them. Keep it that way.
 - `results/address.txt` says where the Worker is. While it is empty, Settings shows nothing of all this. `tools/android/res/values/values.xml` says the same for the app: no page can go online there,
   so they ask the app (`/app/results`), and `Step.java` asks the Worker. The app adds ` the-ad-was-true/1.18` to the browser's name, so its pages know that it

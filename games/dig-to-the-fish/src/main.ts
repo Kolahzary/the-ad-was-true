@@ -16,7 +16,7 @@ import {
   still,
   t,
 } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { clamp } from "../../../shared/maths.ts";
 import {
   C,
@@ -851,6 +851,7 @@ const menu = () => {
   $("tip").textContent = "";
   show("menu", true);
   list.paint();
+  tellMore(save, (n) => t("{n} new levels are waiting!", { n }));
   tellUpdated(save, $("chapters"));
 };
 const LOST: Record<Cause, [string, string]> = {

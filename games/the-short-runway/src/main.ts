@@ -13,7 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { chapters, levels } from "./levels";
 import { begin, canStart, short, starsFor, STEP, step, tank, type Event, type Flight, type Plane } from "./rules";
 import { aim, drawMap, drawScene, eye, newLook, X, Y, type Look } from "./scene";
@@ -376,6 +376,7 @@ const menu = () => {
   air.fly = false;
   only("menu");
   list.paint(flight.id);
+  tellMore(save, (n) => `${n} new flights are waiting!`);
   tellUpdated(save, $("chapters"));
 };
 

@@ -16,7 +16,7 @@ import {
   starRow,
 } from "../../../shared/kit";
 import { figures, t } from "../../../shared/texts";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, box, curve, done, line, mix, oval, words, type G } from "./brush";
 import { chapters, days } from "./days";
@@ -637,6 +637,7 @@ const menu = () => {
   mode = "menu";
   only("menu");
   list.paint(isToday() ? null : day.id);
+  tellMore(save, (n) => t("{n} new days are waiting!", { n }));
   tellUpdated(save, $("chapters"));
   const { day: last, used: n, row } = save.today,
     d = dayNow();

@@ -59,7 +59,7 @@ import {
   still,
   t,
 } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import data from "./levels.gen.json";
 
 const {
@@ -1132,6 +1132,7 @@ const menu = () => {
   for (const s of ["hud", "card", "ad"]) show(s, false);
   show("menu", true);
   list.paint(from);
+  tellMore(save, (n) => t("{n} new levels are waiting!", { n }));
   tellUpdated(save, $("chapters"));
   const n = dayNumber(),
     d = save.day,
