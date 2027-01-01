@@ -3,7 +3,7 @@ import { be } from "../../spell-your-way-out/src/version.ts";
 import { chapters } from "./scenes.ts";
 import "./words.ts";
 be({
-  save: "spell-tr",
+  save: "spelltr",
   chapters,
   /* İ and ı are two letters here: i becomes İ, ı becomes I */
   key: (typed) => typed.toLocaleUpperCase("tr"),

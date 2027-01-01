@@ -274,7 +274,7 @@ assert(levels.filter((s) => !s.ways.some((w) => w.some((q) => q.length === s.let
     [...scene.letters].map((_, i) => i),
   );
   for (const [w] of V.ad.words) assert(makes(scene.letters).includes(w) && !scene.ways.flat().includes(w), w);
-  assert(V.save === "spell-tr" && !V.old);
+  assert(V.save === "spelltr" && !V.old);
   for (const line of [V.ad.title, V.ad.end, ...V.ad.words.flat()]) assert(!/\u0307/.test(line) && line.length < 30);
 }
 /* stars are collected with these counts: they never change for a scene that is out */
