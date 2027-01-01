@@ -1,7 +1,7 @@
 {
   "A cold house at night, cut open. Choose a thing from the shelf, then tap where it should go.": "یه خونه‌ی سرد تو شب که توش پیداست. از قفسه یه چیزی بردار، بعد بزن جایی که باید بره.",
   "Keep them warm": "گرمشون نگه دار",
-  "Undo": "برگردون",
+  "Undo": "حرکت قبل",
   "Let an hour pass": "یه ساعت صبر کن",
   "The window": "پنجره",
   "One room, one stove, not enough of anything.": "یه اتاق، یه بخاری، و هیچی به اندازه‌ی کافی نیست.",
@@ -99,7 +99,7 @@
   "{who} knocked at {n} o'clock with {what}, and nobody opened.": "{who} ساعت {n} با {what} در زد و هیچ‌کس باز نکرد.",
   "Another time!": "باشه یه وقت دیگه!",
   "{n} h": "{n} ساعت",
-  "Thinking…": "داره فکر می‌کنه…",
+  "Thinking…": "بذار فکر کنم…",
   "Do what the hand shows. A hint costs one star.": "کاری رو بکن که دست نشون می‌ده. راهنمایی یه ستاره کم می‌کنه.",
   "Nobody gets through the night from here. At {n} o'clock they still could: Undo goes back there.": "از اینجا دیگه هیچ‌کس به صبح نمی‌رسه. ساعت {n} هنوز می‌شد: «برگردون» می‌بردت همون‌جا.",
   "Plank": "تخته",
