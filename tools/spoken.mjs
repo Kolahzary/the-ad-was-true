@@ -1802,6 +1802,154 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "the-mending-shop": async (page, see) => {
+    await page.evaluate(() => {
+      const Real = Date,
+        said = new Set(),
+        fresh = () => !said.has(mend.said) && !!said.add(mend.said);
+      /* any day of the calendar, without waiting for it */
+      window.later = 0;
+      window.Date = class extends Real {
+        constructor(...a) {
+          super(...(a.length ? a : [Real.now() + later * 864e5]));
+        }
+      };
+      /** One hand after the other, until everything is mended. Then the card. */
+      window.solve = () => {
+        for (let n = 0; n < 400 && mend.mode === "play"; n++) {
+          const q = mend.bench.next();
+          if (q)
+            for (let k = 0; k < (q.taps || 1); k++) {
+              mend.bench.down(...q.from, false);
+              if (!q.taps) mend.bench.move(...q.to);
+              mend.bench.up(false);
+            }
+          mend.tick(0.3);
+        }
+        for (let n = 0; n < 12 && mend.mode === "mended"; n++) mend.tick(0.3);
+      };
+      /* Every thing: what is said with it, what the shop explains, the pause, and the card. For windows and machines something is also laid
+         down wrong, here and there, until there is nothing new to say about it */
+      window.talk = (function* () {
+        const ids = mend.things.map((x) => x.id);
+        for (const id of ids) {
+          mend.start(id);
+          mend.tick(0.1);
+          yield `${id}, new`;
+          fresh();
+          mend.tick(5.1);
+          if (fresh()) yield `${id}, explained`;
+          goBack();
+          yield `${id}, the pause`;
+          goBack();
+          if (mend.thing.job.kind !== "dish") {
+            let r = 7;
+            const dice = () => (r = (r * 48271) % 2147483647) / 2147483647,
+              /* where something has stayed: there are the pins and the panes */
+              spots = [],
+              tray = `${mend.bench.items()}`;
+            /* two arrows are both wrong only with few wheels on the table, so there it often begins anew */
+            const two = !!mend.thing.job.also;
+            for (let n = 0; n < (two ? 1500 : 400) && mend.mode === "play"; n++) {
+              if (two && n > 200 && n % 3 === 0) mend.start(id);
+              const l = mend.bench.items(),
+                from = l[Math.floor(dice() * l.length)];
+              if (!from || !mend.bench.down(...from, false)) continue;
+              const known = spots.length > 2 && dice() < 0.8 && spots[Math.floor(dice() * spots.length)];
+              mend.bench.move(...(known || [dice() * innerWidth, 110 + dice() * (innerHeight - 110)]));
+              mend.bench.up(false);
+              /* it slides to its place only in a picture */
+              mend.tick(0.6);
+              for (const q of mend.bench.items())
+                if (!tray.includes(`${q}`) && !spots.some((o) => `${o}` === `${q}`)) spots.push(q);
+              if (mend.mode === "play" && fresh()) yield `${id}, wrong, ${n}`;
+            }
+            mend.start(id);
+          }
+          solve();
+          if (mend.mode === "noon") {
+            mend.tick(3);
+            yield `${id}, the whole village`;
+            goBack();
+          }
+          yield `${id}, mended`;
+          /* and what happens in the evening, if it was the last one of a chapter */
+          document.getElementById("nx")?.click();
+          if (mend.mode === "over") yield `${id}, the evening`;
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => talk.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    await page.evaluate(() => mend.menu());
+    await see("the shelf, everything mended");
+    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    await see("the shelf, every evening");
+    /* the two large scenes, when something is still broken */
+    for (const id of ["f6", "h6"]) {
+      await page.evaluate((id) => {
+        mend.save.done = { b1: 1 };
+        mend.start(id);
+        solve();
+        mend.tick(3);
+        goBack();
+      }, id);
+      await see(`${id}, and something is still broken`);
+    }
+    /* the thing of the day, until every name and everybody at the door was there */
+    await page.evaluate(() => {
+      const seen = new Set();
+      window.days = (function* () {
+        for (let d = 0; d < 400; d++) {
+          const x = mend.todayOf(Math.floor(Date.now() / 864e5) + d),
+            news = [x.name, x.before, x.after].filter((w) => !seen.has(w));
+          if (d > 2 && !news.length) continue;
+          for (const w of news) seen.add(w);
+          later = d;
+          /* a new day begins in the menu */
+          mend.menu();
+          mend.start("today");
+          mend.tick(0.1);
+          yield `the day ${d}, ${x.job.kind}`;
+          solve();
+          yield `the day ${d}, mended`;
+          if (d > 2) continue;
+          mend.menu();
+          yield `the shelf, day ${d} done`;
+          later++;
+          mend.menu();
+          yield `the shelf, the day after ${d}`;
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => days.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* the shelf: new, in the middle, and when somebody from the other bank is at the door */
+    for (const n of [0, 1, 12, 36]) {
+      await page.evaluate((n) => {
+        mend.save.today = { day: 0, row: 0 };
+        mend.save.done = Object.fromEntries(mend.things.slice(0, n).map((x) => [x.id, 1]));
+        mend.menu();
+      }, n);
+      await see(`the shelf, ${n} mended`);
+    }
+    /* the fake ad */
+    await page.evaluate(() => {
+      document.getElementById("watch").click();
+    });
+    for (let i = 0; i < 11; i++) {
+      await see(`the ad, ${i + 1}`);
+      await page.evaluate(() => {
+        for (let k = 0; k < 25; k++) mend.tick(0.05);
+      });
+    }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */
