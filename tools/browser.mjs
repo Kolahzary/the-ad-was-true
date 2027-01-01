@@ -8528,6 +8528,7 @@ const JUST_OVER = {
     },
     "mill",
   ],
+  "the-old-house": ["attic", DAILY["the-old-house"], "today"],
   /* the village is paid. Time stands still there until somebody walks */
   "the-winter-clearing": [
     "glade",
