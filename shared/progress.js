@@ -263,7 +263,8 @@ const better = (key, a, b) => {
     else if (k === "runs") out[k] = every(x, y, (p, q) => later(p, q, "wave"));
     else if (["tries", "as", "left"].includes(k)) out[k] = { ...y, ...x };
     else if (k === "today") out[k] = later(x, y, "day", "row", "stars");
-    else if (k === "half") out[k] = later(x, y, "day");
+    /* the same day left in the middle on both: the one that got further, or the one from here */
+    else if (k === "half") out[k] = x.day === y.day ? (y.did.length > x.did.length ? y : x) : later(x, y, "day");
     else if (k === "strange" || (k === "day" && plain(x) && "n" in x)) out[k] = later(x, y, "n", "run", "stars");
     else if (k === "seen") out[k] = x || y;
   }

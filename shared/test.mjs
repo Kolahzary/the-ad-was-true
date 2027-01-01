@@ -435,7 +435,10 @@ for (const [src, want] of [
   {
     const half = (day, did) => ({ done: {}, half: { day, did } });
     is("boss", half(8, "0123"), half(9, "4"), { half: { day: 9, did: "4" } });
-    is("boss", half(9, "01"), half(9, "0123"), { half: { day: 9, did: "01" } });
+    is("boss", half(9, "01"), half(9, "0123"), { half: { day: 9, did: "0123" } });
+    is("boss", half(9, "0123"), half(9, "45"), { half: { day: 9, did: "0123" } });
+    is("boss", half(9, "01"), half(9, "45"), { half: { day: 9, did: "01" } });
+    is("boss", half(9, "01"), half(8, "0123"), { half: { day: 9, did: "01" } });
     is("boss", { done: { a1: 2 } }, half(9, "01"), { done: { a1: 2 }, half: { day: 9, did: "01" } });
     is("boss", today(9, 2, { stars: 1 }), today(9, 2, { stars: 2 }), { today: { day: 9, row: 2, stars: 2 } });
   }
@@ -942,6 +945,7 @@ for (const [what, more, persisted, game, want] of [
     ["yesterday's, won after midnight", after(now - 2, 4, now - 1), "first -1 5 2"],
     ["yesterday's, when today is done already", after(now, 4, now - 1), "late 0 4 2"],
     ["after a clock that was wrong", after(now + 300, 9, now), "first 0 1 2"],
+    ["the day after, in a damaged save without a row", after(now - 1, undefined, now), "first 0 1 2"],
   ])
     ok(is === want, what, is, "not", want);
   /* whoever asks the clock at the moment of the win gives yesterday's place to today */
