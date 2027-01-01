@@ -49,6 +49,7 @@
     "train": { "done": { "last": 3, "roofs": 1 }, "known": ["fire", "kitchen"], "seen": true },
     "spell": { "done": { "cell": 3, "window": 2 }, "known": ["cell.KEY", "window.SAW"], "seen": true },
     "spelltr": { "done": { "tr-cay": 3, "tr-kapi": 1 }, "known": ["tr-cay.KAŞIK", "tr-kapi.OCAK"], "seen": true },
+    "spellfa": { "done": { "fa-home": 3, "fa-yard": 2 }, "known": ["fa-home.زنگ", "fa-yard.سفر"], "seen": true },
     "bus": { "done": { "first": 3, "fork": 2 }, "seen": true },
     "court": {
       "done": { "spoons": 2, "scullery": 1 },
@@ -192,6 +193,7 @@
     "the-last-train": "train",
     "spell-your-way-out": "spell",
     "spell-your-way-out-tr": "spelltr",
+    "spell-your-way-out-fa": "spellfa",
     "the-bus-that-grows": "bus",
     "one-week-at-the-court": "court",
     "slide-the-glass": "bar",
@@ -241,6 +243,7 @@
     "rail": "4 of 72 stars",
     "abc": "5 of 120 stars",
     "abctr": "4 of 30 stars",
+    "abcfa": "5 of 30 stars",
     "van": "5 of 96 stars",
     "end": "2 of 18 ends",
     "gls": "5 of 165 stars",

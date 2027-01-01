@@ -298,6 +298,26 @@
       .txt p {
         margin: 6px 0 0;
       }
+      /* a game that is made in Persian, on a page in another language: that page has no Persian letters of its own, so the phone's, in bold.
+         The stars are in the language of the page, and stand under the text */
+      html:not([lang="fa"]) h2:lang(fa) {
+        font-family: system-ui, sans-serif;
+        font-weight: 800;
+        line-height: 1.25;
+      }
+      a.game[lang="fa"] :is(h2, p) {
+        direction: rtl;
+      }
+      a.game[lang="fa"] b {
+        text-align: right;
+      }
+      /* and one that is made in Turkish runs from left to right on the Persian page */
+      a.game[lang="tr"] :is(h2, p) {
+        direction: ltr;
+      }
+      a.game[lang="tr"] b {
+        text-align: left;
+      }
       /* a phone: two games side by side, a tablet: three. What they are is in the picture. A list of one keeps its text */
       @media (max-width: 700px) {
         main {
@@ -610,7 +630,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="spell-your-way-out-tr/index.html" data-kind="puzzles" lang="tr"
+          <a class="game" href="spell-your-way-out-tr/index.html" data-kind="puzzles" data-more="scenes" lang="tr"
             ><div class="pic">
               <img
                 src="pictures/spell-your-way-out-tr.jpg"
@@ -621,6 +641,20 @@
               <h2>Harflerle Kurtul</h2>
               <p>Ne yazarsan onu kullanır. Ona balık gerek. Sen bal, akıl ve bir kıl buluyorsun. 10 sahne.</p>
               <b id="abctr"></b></div
+          ></a>
+        </li>
+        <li>
+          <a class="game" href="spell-your-way-out-fa/index.html" data-kind="puzzles" data-more="scenes" lang="fa"
+            ><div class="pic">
+              <img
+                src="pictures/spell-your-way-out-fa.jpg"
+                alt="مردی کوچولو جلوی تنور نونوایی، با یه سنگ که افتاده رو پاش، و حرف‌هایی که می‌شه باهاشون نوشت سنگک"
+              />
+            </div>
+            <div class="txt">
+              <h2>برو نون بگیر</h2>
+              <p>هر چی بنویسی، همون می‌رسه دستش. نون لازم داره. تو سنگ و سگ و سرنگ پیدا می‌کنی.</p>
+              <b id="abcfa"></b></div
           ></a>
         </li>
         <li>
@@ -1161,6 +1195,7 @@
         set("rail", sum(read("train")) ? t("{n} of {all} stars", { n: sum(read("train")), all: 72 }) : "");
         set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 120 }) : "");
         set("abctr", sum(read("spelltr")) ? t("{n} of {all} stars", { n: sum(read("spelltr")), all: 30 }) : "");
+        set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 30 }) : "");
         set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 96 }) : "");
         set(
           "end",
@@ -1229,10 +1264,12 @@
           const got = tile.querySelector("b").textContent;
           card.href = tile.getAttribute("href");
           card.querySelector("img").src = tile.querySelector("img").getAttribute("src");
-          card.querySelector("h2").textContent = tile.querySelector("h2").textContent;
+          const name = card.querySelector("h2");
+          name.textContent = tile.querySelector("h2").textContent;
+          name.lang = tile.lang || between.languages.now;
           card.querySelector("b").textContent = last.at
             ? got
-              ? t("{level}, {got}", { level: last.at, got })
+              ? t("{level}, {got}", { level: tile.lang ? `\u2068${last.at}\u2069` : last.at, got })
               : last.at
             : got || t("You have just started");
         }

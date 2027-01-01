@@ -2,7 +2,7 @@
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { nights } from "./src/nights.ts";
-import { after, allHome, begin, gateOpen, heard, lit, mapOf, moves, sees, solve } from "./src/rules.ts";
+import { after, allHome, begin, gateOpen, heard, lastWay, lit, mapOf, moves, sees, solve } from "./src/rules.ts";
 import { chapters } from "./src/story.ts";
 
 // node test.mjs   shares the nights out over at most 4 processes, or as many as SHARES says
@@ -158,7 +158,25 @@ const lazy = (m, seed, run) => {
   }
   return won;
 };
-const ways = [];
+/** Follows the way for a while and then goes anywhere, only never into the arms of something. Gives back all states before it was caught. */
+const strays = (m, way, seed) => {
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff,
+    past = [];
+  let s = begin(m);
+  for (let k = 0, n = rnd() * way.length * 0.7; k < 90 && !s.end; k++) {
+    past.push(s);
+    if (k < n) s = after(m, s, way[k]);
+    else {
+      const all = moves(m, s).flatMap((v) => after(m, s, v) ?? []),
+        safe = all.filter((q) => q.end !== "caught"),
+        l = safe.length ? safe : all;
+      s = l[Math.floor(rnd() * l.length)];
+    }
+  }
+  return s.end === "caught" ? past : null;
+};
+const ways = [],
+  agos = [];
 ok(
   nights.length === chapters.length * 4 && chapters.every((c) => c.nights.length === 4),
   "nights and stories don't match",
@@ -178,6 +196,18 @@ for (const [i, q] of nights.entries()) {
   ok(a.all && allHome(walk(m, a.all)), q.id, "not everybody gets home");
   if (!a.all) continue;
   ways.push(`${i + 1}: ${a.all.length}${a.any.length < a.all.length ? `(${a.any.length})` : ""}`);
+  /* caught: the card says how many steps ago there was still a way home for everybody, and that is the truth */
+  for (let g = 0; g < 5; g++) {
+    const past = strays(m, a.all, i * 50 + g + 1);
+    if (!past) continue;
+    let real = 1,
+      says;
+    while (!solve(m, 300000, past[past.length - real]).all) real++;
+    const look = lastWay(m, past);
+    while (!(says = look.next()).done);
+    ok(says.value === real, q.id, "everybody could get home", real, "steps ago, it says", says.value);
+    agos.push(real);
+  }
   /* there is time to look: nothing catches you in the first step, whatever you do */
   ok(
     moves(m, begin(m)).every((v) => after(m, begin(m), v)?.end !== "caught"),
@@ -212,6 +242,13 @@ for (const [i, q] of nights.entries()) {
     const e = solve(mapOf({ ...q, name: "", strange: [...q.strange, { kind: "hollow", at: q.ghost }] }), 900000);
     ok(e.all, q.id, "can't be done with a guest");
   }
+}
+ok(agos.length * shares > 30 && agos.some((n) => n > 3), "too few were caught to say anything", agos.join(" "));
+{
+  /* in a corner from the first step on: there never was a way */
+  const m = tiny(["#@#H", "####"], [{ kind: "hollow", at: [3, 0] }]),
+    s = begin(m);
+  ok(lastWay(m, [s, s]).next().value === null, "a way home out of a cage");
 }
 if (bad) process.exit(1);
 console.log(`steps with everybody (and the short way that leaves somebody): ${ways.join(", ")}`);

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./lib.mjs";
 import { visit as turkish } from "../games/spell-your-way-out-tr/visit.mjs";
+import { visit as persian } from "../games/spell-your-way-out-fa/visit.mjs";
 import { LANGUAGES, has, onlyIn } from "./texts.mjs";
 
 /** What is wrong with the texts that can be seen now. */
@@ -72,6 +73,7 @@ const ownWords = (game) => {
 /** What to look at in each game, after its ad, menu and pause card. see(step) looks. */
 const GAMES = {
   "spell-your-way-out-tr": turkish,
+  "spell-your-way-out-fa": persian,
   "dig-to-the-fish": async (page, see) => {
     for (const id of await page.evaluate(() => digfish.levels.map((l) => l.id))) {
       await page.evaluate((id) => digfish.go(id), id);
