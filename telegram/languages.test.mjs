@@ -351,7 +351,7 @@ await world("a letter to everybody", async (tg, levels) => {
   await at(8.1);
   check(all.en.said().includes("2 new levels"), "in English", all.en.said());
   check(/Pimi Çek: 2 yeni bölüm[^]*1 bölüm değişti/.test(all.tr.said()), "in Turkish", all.tr.said());
-  check(all.fa.said().includes("سنجاق رو بکش: ۲ مرحله‌ی تازه"), "in Persian", all.fa.said());
+  check(all.fa.said().includes("سنجاق رو بکش: ۲ مرحله‌ی جدید"), "in Persian", all.fa.said());
 });
 await world("a wish is there", async (tg) => {
   const all = ["en", "tr", "fa"].map((l) => tg.person("Ann", { language: l }));
