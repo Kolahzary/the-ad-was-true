@@ -1,6 +1,6 @@
 {
   "The table. Drag the pieces and tap them to turn. With keys: a number takes a piece, the arrows move it, Enter lets go, right after a number it turns. H helps.": "میز کار. تیکه‌ها رو بکش و برای چرخوندن بزن روشون. با صفحه‌کلید: یه عدد تیکه رو برمی‌داره، فلش‌ها می‌برنش، اینتر ولش می‌کنه، ولی درست بعد از عدد می‌چرخوندش. اچ کمک می‌کنه.",
-  "Pause": "مکث",
+  "Pause": "توقف",
   "Help me": "کمکم کن",
   "The mending shop": "مغازه‌ی تعمیر",
   "Thing of the day": "وسیله‌ی امروز",
@@ -56,7 +56,7 @@
   "Not yet.": "هنوز نه.",
   "{name}, mended": "{name}، درست شده",
   "{name}, broken": "{name}، شکسته",
-  "{name}, not yet": "{name}، هنوز نه",
+  "{name}, not yet": "{name}، هنوز بسته‌ست",
   "What happened in the evening": "سر شب چی شد",
   "Drag a piece to where its crack goes on. If it fits, it clicks.": "تیکه رو بکش جایی که ترکش ادامه داره. اگه جور باشه، تق صدا می‌ده.",
   "What has clicked moves as one.": "هر چی به هم چفت شد، با هم حرکت می‌کنه.",

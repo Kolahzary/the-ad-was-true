@@ -1,6 +1,6 @@
 {
   "A hill with a road from the bottom to the big house at the top. Tap a place, then tap it again to go there. With keys: the arrows choose a place, Enter goes there, Z goes back, H helps.": "یه تپه با راهی از پایین تا خونه‌ی بزرگ اون بالا. یه جا رو لمس کن، بعد دوباره لمسش کن تا بری اونجا. با صفحه‌کلید: جهت‌ها جا رو انتخاب می‌کنن، اینتر می‌بردت، زِد برمی‌گرده، اچ کمک می‌کنه.",
-  "Pause": "مکث",
+  "Pause": "توقف",
   "Hint": "راهنمایی",
   "From nobody to boss": "از هیچ‌کاره تا رئیس",
   "Go": "برو",
@@ -34,7 +34,7 @@
   "And {n} hours of sun left.": "تازه {n} ساعت هم به غروب مونده بود.",
   "And just before the sun went down.": "اون هم درست قبل از غروب.",
   "{n} days in a row. Tomorrow there is another one.": "{n} روز پشت سر هم. فردا یکی دیگه هست.",
-  "Tomorrow there is another one.": "فردا یکی دیگه هست.",
+  "Tomorrow there is another one.": "فردا یکی دیگه میاد.",
   "A boss with a heart": "رئیسی که قلب داره",
   "You're the boss!": "رئیس شدی!",
   "Next day": "روز بعد",
