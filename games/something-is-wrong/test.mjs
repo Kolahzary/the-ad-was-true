@@ -10,16 +10,36 @@ const ok = (c, ...t) => {
   if (bad < 20) console.log("FAIL", ...t);
 };
 const ids = (p) => p.wrong.map((w) => w.id).sort();
+/* what isn't the answer has to be possible: no wind comes in where flames stand up straight or a lamp hangs */
+let calm = 0;
+const still = (p, ...where) => {
+  for (const q of p.rooms) {
+    const air = q.things.some((t) => t.k === "hanging" || (t.k === "candles" && !t.st.out));
+    if (!air) continue;
+    calm++;
+    ok(
+      !q.things.some((t) => t.k === "window" && t.st.open),
+      "an open window beside flames or a lamp",
+      q.kind,
+      ...where,
+    );
+  }
+};
 /* a normal room has nothing wrong in it */
 let normal = 0;
 for (const k of Object.keys(R.PLANS))
-  for (let s = 1; s <= 400; s++, normal++) ok(R.make([k], [], s), "something is wrong in a normal room", k, s);
+  for (let s = 1; s <= 400; s++, normal++) {
+    const p = R.make([k], [], s);
+    ok(p, "something is wrong in a normal room", k, s);
+    if (p) still(p, "normal", s);
+  }
 for (let s = 1; s <= 200; s++, normal++)
   ok(R.make(["living", "kitchen", "bedroom", "hall"], [], s), "something is wrong in a normal house", s);
 /* every mistake can happen somewhere, is found, is explained, and is big enough */
 const all = [...R.ALONE, ...R.TOGETHER],
   met = new Set(),
   look = (p, where) => {
+    still(p, where);
     for (const w of p.wrong) {
       met.add(w.id);
       ok(w.why.length > 20 && w.why.length < 125, "says too little or too much", w.id, w.why);
@@ -104,6 +124,7 @@ for (const place of Object.keys(P.PLACES))
         }
     }
 ok(spots.size > 30, "too few kinds of mistakes in time", spots.size);
+ok(calm > 1000, "hardly any room with candles was looked at", calm);
 /* no text about a thing that has no name */
 for (const [k, q] of Object.entries(T.KINDS)) ok(q.name, "has no name", k);
 /* the day and the night */
