@@ -7084,11 +7084,17 @@ const flowerLosses = async (page, check, look) => {
       [184, 172],
       [240, 172],
     ],
+    ROOF = [
+      [140, 170],
+      [140, 214],
+      [284, 214],
+      [284, 172],
+    ],
     lid = (x) => [
       [x - 54, 222],
       [x + 54, 222],
     ];
-  /* what was drawn: one line, or a second one some time after the first */
+  /* what was drawn: one line, or a second one so many seconds after the first */
   for (const [what, id, lines, says] of [
     ["in the way", "sweet-tooth", [DOT], "He was in their way to the flower"],
     ["the small crowd shut in", "not-for-all", [lid(348)], "The flower was empty"],
@@ -7099,8 +7105,9 @@ const flowerLosses = async (page, check, look) => {
     ["no bridge", "over-the-flowers", [DOT], "He walked down to the flower, and they were there"],
     /* a long straight roof: both its ends are far from him, and it was over him all the same */
     ["a long roof without feet", "buying-time", [HOLE, [[106, 214], [318, 214], 5.5]], "They found a gap. Close every side"], // prettier-ignore
-    /* a good roof, and the bees from below come up inside it */
-    ["a roof over the open hole", "buying-time", [DOT, [[140, 214], [284, 214], 5.5]], "They found a gap. Close every side"], // prettier-ignore
+    /* a good roof with feet, and the bees from below come up inside it. One without feet keeps nobody out, and he is in their way */
+    ["a roof over the open hole", "buying-time", [DOT, [...ROOF, 5.5]], "They found a gap. Close every side"],
+    ["no feet, and the hole open", "buying-time", [DOT, [[140, 214], [284, 214], 5.5]], "He was in their way to the flower"], // prettier-ignore
     /* the hole is shut, and that is no roof */
     ["only the hole", "buying-time", [HOLE], "The flower was empty"],
     /* here the first line counts, and it really fell in */
@@ -7111,10 +7118,12 @@ const flowerLosses = async (page, check, look) => {
     await page.evaluate((id) => dogs.go(id), id);
     await page.evaluate(() => dogs.tick(1 / 60));
     await page.evaluate((lines) => {
-      for (const [a, b, late = 0] of lines) {
+      for (const line of lines) {
+        const [a, ...more] = line.filter(Array.isArray),
+          late = line.find(Number.isFinite) ?? 0;
         for (let i = 0; i < late * 60; i++) dogs.tick(1 / 60);
         dogs.sim.begin({ x: a[0], y: a[1] });
-        dogs.sim.extend({ x: b[0], y: b[1] });
+        for (const [x, y] of more) dogs.sim.extend({ x, y });
         dogs.sim.end();
       }
       for (let i = 0; i < 2400 && document.getElementById("card").hidden !== false; i++) dogs.tick(1 / 60);
@@ -7140,7 +7149,7 @@ const flowerLosses = async (page, check, look) => {
   await page.evaluate(() => {
     for (let i = 0; i < 120; i++) dogs.tick(1 / 60);
   });
-  await stroke([140, 170], [140, 214], [284, 214], [284, 172]);
+  await stroke(...ROOF);
   await page.evaluate(() => {
     for (let i = 0; i < 2400 && document.getElementById("card").hidden !== false; i++) dogs.tick(1 / 60);
   });
