@@ -11,7 +11,11 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  # all of them again for the tagged commit, on several machines: on one alone they take longer than 20 minutes
+  tests:
+    uses: ./.github/workflows/tests.yml
   build:
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: release # holds the key, and gives it only to main and v* tags
@@ -46,7 +50,6 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm test
       - name: pnpm app
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

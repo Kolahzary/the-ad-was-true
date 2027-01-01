@@ -1,5 +1,5 @@
 # Tests every game, checks the types and opens everything in a browser before a change reaches main. Six machines share the work:
-# together they do all that `pnpm test`, `pnpm types` and `pnpm browser` do. pages.yml uses this too, for a commit nobody has tested.
+# together they do all that `pnpm test`, `pnpm types` and `pnpm browser` do. pages.yml uses this too, for a commit nobody has tested, and release.yml for every version.
 name: Tests
 on:
   pull_request:
