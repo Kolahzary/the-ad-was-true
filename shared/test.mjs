@@ -1,12 +1,19 @@
 // What lies between the games: the way back to the start page, the game to carry on with, and the sound switch. No browser needed: between.js runs in a small stand-in for one.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { FACES, LEVELS, faceOf } from "../tools/faces.mjs";
+import { lock } from "../tools/lock.mjs";
 import { begin, parts, through } from "../tools/parts.mjs";
 import { Clock } from "./speed.ts";
+/* one of the eight that want to publish at the same moment, further down */
+if (process.argv[4] === "lock") {
+  const got = await lock("pull request 3", { cwd: process.argv[2], every: 0.1, patience: 0.5, say: () => {} }).take();
+  console.log(got ? "got it" : "waits");
+  process.exit(0);
+}
 /* the three parts of the test about slow computers further down: one hangs, one is ended by somebody, one is slow but goes on */
 if (process.argv[4] === "part") {
   const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -994,6 +1001,104 @@ for (const [what, more, persisted, game, want] of [
     if (changed.length) told.push(`${changed.length} in ${g}`);
   }
   console.log(`levels that say "Updated" to those who did them before 1.15: ${told.join(", ") || "none"}`);
+}
+
+{
+  /* only one publishes at a time, tools/lock.mjs: two computers and a GitHub of our own, in folders. Seconds instead of minutes */
+  const dir = mkdtempSync(join(tmpdir(), "lock-")),
+    git = (where, ...a) => {
+      const r = spawnSync("git", a, { cwd: join(dir, where), encoding: "utf8" });
+      ok(r.status === 0, "git", a, "doesn't work here", r.stderr);
+      return r.stdout.trim();
+    },
+    said = [],
+    at = (where, what, more) =>
+      lock(what, {
+        cwd: join(dir, where),
+        renew: 0,
+        stale: 1,
+        every: 0.1,
+        patience: 20,
+        say: (t) => said.push(t),
+        ...more,
+      }),
+    change = (where, name) => {
+      git(where, "commit", "-q", "--allow-empty", "-m", name);
+      return git(where, "rev-parse", "HEAD");
+    },
+    main = () => git("github", "rev-parse", "main"),
+    later = (ms) => new Promise((go) => setTimeout(go, ms));
+  try {
+    for (const d of ["github", "a", "b"]) mkdirSync(join(dir, d));
+    git("github", "init", "-q", "--bare", "-b", "main");
+    for (const d of ["a", "b"]) {
+      git(d, "init", "-q", "-b", "main");
+      git(d, "config", "user.name", "Somebody");
+      git(d, "config", "user.email", "somebody@example.com");
+      git(d, "remote", "add", "origin", join(dir, "github"));
+    }
+    const first = change("a", "first");
+    git("a", "push", "-q", "origin", "main");
+    git("b", "pull", "-q", "origin", "main");
+    const a = at("a", "pull request 1"),
+      b = at("b", "pull request 2");
+    ok(a.who() === "" && !a.keep(), "nobody has it at first", a.who());
+    /* both want it: one gets it, the other waits and says for whom */
+    await a.take();
+    let turn = "a";
+    const waiting = b.take().then((yes) => ((turn = "b"), yes));
+    for (let i = 0; i < 15; i++) {
+      await later(100);
+      ok(a.keep(), "who renews it keeps it");
+    }
+    ok(turn === "a", "two have the lock at once");
+    ok(/^pull request 1, since /.test(b.who()), "doesn't say who has it", b.who());
+    ok(said.length === 1 && /^waiting for pull request 1, since /.test(said[0]), "says once for whom it waits", said);
+    const second = change("a", "second");
+    ok(a.push(second, "main") && main() === second, "who has the lock can push");
+    a.free();
+    ok((await waiting) && turn === "b", "the next one gets its turn");
+    /* b is switched off now, so a takes over after a while. When b wakes up it must not push any more */
+    git("b", "pull", "-q", "origin", "main");
+    const third = change("b", "third");
+    ok(await a.take(), "a lock that nobody renews can be taken over");
+    ok(!b.push(third, "main") && main() === second, "who lost the lock has pushed");
+    ok(!b.keep(), "who lost the lock still thinks it is there");
+    b.free();
+    ok(/^pull request 1,/.test(b.who()), "who lost the lock has taken it away from the other", b.who());
+    /* main refuses: that is no lost lock, and has to be said */
+    git("a", "checkout", "-q", "-b", "old", first);
+    const beside = change("a", "beside");
+    let refused = "";
+    try {
+      a.push(beside, "main");
+    } catch (e) {
+      refused = String(e.stderr);
+    }
+    ok(/rejected/.test(refused) && main() === second, "a push that main refuses isn't said", refused);
+    ok(a.keep(), "and the lock is still there");
+    a.free();
+    ok(a.who() === "" && !git("github", "for-each-ref", "refs/heads/publishing-lock"), "the lock stays behind");
+    /* eight at the same moment, each a process of its own */
+    const tries = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => {
+        const p = spawn(process.execPath, [import.meta.filename, join(dir, "ab"[i % 2]), "", "lock"]);
+        let out = "";
+        p.stdout.on("data", (t) => (out += t));
+        return new Promise((go) => p.on("close", () => go(out.trim())));
+      }),
+    );
+    ok(tries.filter((t) => t === "got it").length === 1, "of eight at the same moment one gets it", tries);
+    ok(tries.filter((t) => t === "waits").length === 7, "and the others wait", tries);
+    ok(
+      !(await at("a", "pull request 4", { remote: join(dir, "nowhere") })
+        .take()
+        .catch(() => false)),
+      "no GitHub, no lock",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 {

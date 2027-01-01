@@ -96,4 +96,5 @@ Each kind of work has a page in `.agents/skills/<name>/SKILL.md`. Read it before
 ## One or several
 
 One can do all of this, one skill after the other. Several can work at the same time as a team: planning, player, improve, builder, ads and care. Then each reads
-`.agents/roles/README.md` and the page of its role. Each has its own worktree, never two work on the same game, and only one publishes at a time.
+`.agents/roles/README.md` and the page of its role. Each has its own worktree, never two work on the same game, and only one publishes at a time:
+`tools/publish.mjs` sees to that, also between two computers.
