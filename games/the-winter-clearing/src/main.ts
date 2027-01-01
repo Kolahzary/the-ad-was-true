@@ -1,5 +1,18 @@
 // The winter clearing: the finger, the camera, the end of the day and the menus. The rules are in rules.ts, the maps in maps.ts.
-import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, starRow, still } from "../../../shared/kit";
+import {
+  $,
+  clamp,
+  fingers,
+  fonts,
+  frames,
+  keep,
+  makeBits,
+  saved,
+  settle,
+  show,
+  starRow,
+  still,
+} from "../../../shared/kit";
 import { unfinished } from "../../../shared/unfinished";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
@@ -69,6 +82,7 @@ const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).
 
 /* ---------- the screen ---------- */
 const cv = $("cv") as HTMLCanvasElement,
+  drawing = fingers(cv),
   g = cv.getContext("2d")!;
 const V: View = { x: 0, y: 0, k: 40, w: 1, h: 1, dpr: 1 };
 const near = () => clamp(Math.min(V.w / 9.2, V.h / 13.5), 34, 84);
@@ -367,6 +381,7 @@ const pause = () => {
     A.good(p, q.dataset.k as R.Good, 0, 0);
   }
   icons();
+  if (drawing()) settle($("card"));
   $("on").onclick = resume;
   $("ag").onclick = () => start(c.id, true);
   $("lv").onclick = menu;

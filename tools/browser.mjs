@@ -2668,6 +2668,147 @@ const restsInPause = async (page, check, drawn) => {
   check((await page.evaluate(drawn)) > before, "the picture is gone after turning the phone in a pause");
   await page.setViewportSize({ width, height });
 };
+/** In Telegram, somebody drags over the picture and the phone's Back comes in between, as with a swipe from the edge, or the window is made
+    small. Whatever the fingers still do in that moment, nobody lands in the list. `start` begins a level, `mode` says where the game is, `run` is its word for playing. Every
+    way of doing it only in one game: the others have the same few lines. */
+const backWhileDragging = (game, start, mode, run, all) => async (page, check, look) => {
+  await inAccount(page);
+  await page.clock.install();
+  await page.addInitScript((key) => (localStorage[key] ??= JSON.stringify({ done: {}, seen: true })), saves.keys[game]);
+  await page.goto(`${origin}${SITE}${game}/index.html#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
+  await page.waitForSelector("#menu:visible [data-all], #menu:visible");
+  await page.waitForFunction(
+    () => window.goBack && window.squad?.loaded !== false && document.fonts.status === "loaded",
+  );
+  const on = (ms) => page.clock.runFor(ms),
+    now = () => page.evaluate(mode),
+    tell = (type, data) => page.evaluate(([t, d]) => Telegram.WebView.receiveEvent(t, d), [type, data]),
+    { width, height } = page.viewportSize(),
+    /* where the buttons of the pause are, and the middle */
+    places = async () => [
+      /* the card slides in by the clock on the wall */
+      (await page.$eval("#card", (c) =>
+        Promise.all(
+          c
+            .getAnimations({ subtree: true })
+            .filter((a) => a.effect.getTiming().iterations !== Infinity)
+            .map((a) => a.finished),
+        ).then(() => {}),
+      ),
+      [width / 2, height / 2]),
+      ...(
+        await page.$$eval("#card button", (l) =>
+          l.map((b) => {
+            const r = b.getBoundingClientRect();
+            return [r.x + r.width / 2, r.y + r.height / 2];
+          }),
+        )
+      ).reverse(),
+    ];
+  await stopTime(page);
+  const going = async () => {
+      for (let i = 0; i < 100 && (await now()) !== run; i++) await on(100);
+      return (await now()) === run;
+    },
+    begin = async () => {
+      await page.evaluate(start);
+      await going();
+      await on(300);
+    };
+  await begin();
+  const ways = {
+    back: () => tell("back_button_pressed"),
+    "a small window": async () => {
+      await tell("visibility_changed", { is_visible: false });
+      await tell("visibility_changed", { is_visible: true });
+    },
+  };
+  const kinds = all
+    ? Object.keys(ways).flatMap((name) =>
+        [false, true].flatMap((still) => [
+          [name, still, 150, 0],
+          [name, still, 300, 54],
+        ]),
+      )
+    : [
+        ["back", false, 150, 0],
+        ["back", true, 300, 0],
+      ];
+  for (const [name, still, wait, far] of kinds) {
+    const what = `${name}${still ? ", the finger still there" : ""}, ${wait} ms later ${far ? `a drag of ${far}` : "a tap"}`;
+    if ((await now()) !== run) await begin();
+    await page.mouse.move(width / 2, height * 0.6);
+    await page.mouse.down();
+    for (let i = 1; i < 6; i++) {
+      await page.mouse.move(width / 2 + i * 8, height * 0.6 - i * 4);
+      await on(50);
+    }
+    if (!still) await page.mouse.up();
+    await ways[name]();
+    check((await now()) === "pause", "no pause after", what);
+    if (still) {
+      /* goes on drawing for a while, and looks at the picture, not at the card */
+      for (let i = 1; i < 12; i++) {
+        await page.mouse.move(width / 2 + 40 - i * 6, height * 0.6 - 20);
+        await on(100);
+      }
+      await page.mouse.up();
+    }
+    for (const [x, y] of await places()) {
+      await on(wait);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      if (far) await page.mouse.move(x + far, y, { steps: 3 });
+      await on(40);
+      await page.mouse.up();
+      const at = await now();
+      if (at === "pause") continue;
+      check(false, `${what} ends in "${at}"`);
+      break;
+    }
+    if (name === "back" && !still && !far && wait === 150) await look("back while drawing");
+    /* quiet again: one tap goes on */
+    if ((await now()) === "pause") {
+      await on(2600);
+      await page.click("#card .go");
+      check(await going(), "one tap doesn't go on after", what);
+    }
+  }
+  const go = async () => (await places()).at(-1);
+  /* Back while nobody touches anything brings a card that takes the first tap */
+  if ((await now()) !== run) await begin();
+  await on(1500);
+  await tell("back_button_pressed");
+  await on(50);
+  await page.mouse.click(...(await go()));
+  check((await now()) !== "pause", "Back in a quiet moment brings a card that takes no tap");
+  if (!all) return;
+  await going();
+  /* and so does one that somebody asked for, also right after drawing. Back twice goes on, as before */
+  await page.mouse.move(width / 2, height * 0.6);
+  await page.mouse.down();
+  await page.mouse.move(width / 2 + 40, height * 0.6, { steps: 3 });
+  await page.mouse.up();
+  await on(100);
+  await page.click("#home");
+  await on(50);
+  await page.mouse.click(...(await go()));
+  check((await now()) === run, "the button for a pause brings a card that takes no tap:", await now());
+  await on(1500);
+  await tell("back_button_pressed");
+  await tell("back_button_pressed");
+  check((await now()) === run, "Back twice doesn't go on:", await now());
+};
+const STEERED = {
+  "the-long-net": [() => longnet.start("rope"), () => longnet.mode, "run", true],
+  "small-fish-big-sea": [() => reef.start(reef.ids[0]), () => reef.mode, "play"],
+  "the-bus-that-grows": [() => (bus.go(bus.levels[0].id), bus.mode === "plan" && bus.drive()), () => bus.mode, "play"],
+  "the-winter-clearing": [() => glade.start(glade.maps[0].id), () => glade.mode, "play"],
+  "two-down-the-slide": [() => (slide2.start(), slide2.bots()), () => slide2.mode, "race"],
+  "drive-the-digger": [() => digger.start(digger.plans[0].id), () => digger.mode, "play"],
+  /* after a pause everything waits for the finger */
+  "one-more-soldier": [() => squad.start("road"), () => squad.mode.replace("run", "ready"), "ready"],
+};
 /** The long net: a finger swims the net round the fish, carries and sells them, and a day that was left in the middle goes on later. */
 const theLongNet = async (page, check, look) => {
   await page.goto(`${origin}${SITE}the-long-net/index.html`);
@@ -7794,6 +7935,9 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "post on the way", size, false, postOnTheWay) });
   }
   if (games.includes("the-long-net")) jobs.push({ run: (b) => visit(b, "the long net", size, false, theLongNet) });
+  for (const [g, how] of Object.entries(STEERED))
+    if (games.includes(g))
+      jobs.push({ run: (b) => visit(b, `back while drawing ${g}`, size, false, unseen(backWhileDragging(g, ...how))) });
   if (games.includes("one-more-soldier"))
     jobs.push(
       { few: true, run: (b) => visit(b, "three places", size, true, oneMoreSoldier) },

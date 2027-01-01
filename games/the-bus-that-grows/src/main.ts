@@ -11,6 +11,7 @@ import {
   makeBits,
   saved,
   settle,
+  fingers,
   show,
   starRow,
   still,
@@ -57,6 +58,7 @@ const label = (id: string) => list.label(id);
 
 /* ---------- the camera ---------- */
 const cv = $("cv") as HTMLCanvasElement,
+  drawing = fingers(cv),
   g = cv.getContext("2d")!;
 let dpr = 1,
   W = 360,
@@ -670,6 +672,7 @@ const pause = () => {
   card(
     `<h2>Engine off</h2><p>${left} ${left === 1 ? "person isn't" : "people aren't"} home yet. Time stands still.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Days</button></div><div class="two"><button data-all>All games</button></div>`,
   );
+  if (drawing()) settle($("card"));
   $("on").onclick = drive;
   $("ag").onclick = () => go(day.id);
   $("lv").onclick = menu;
