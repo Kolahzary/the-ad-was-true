@@ -648,7 +648,7 @@ const GAMES = {
       ["window", "hammer", false, { window: top(true, false) }, { smoke: top(true, false) }],
       ["hole", "hammer", false, {}, {}],
       ["hole under the piano", "hammer", false, {}, { piano: 0 }],
-      ["a hole already, no window", "hammer", false, {}, { hole: top(true, false) }],
+      ["a hole already, no window", "hammer", false, { window: top(false, false) }, { hole: top(true, false) }],
       ["a hole already, a window", "hammer", false, { window: top(true, false) }, { hole: top(true, false) }],
       ["cable", "pliers", false, {}, { live: top("on", "") }],
       ["pipe", "pliers", false, {}, { pipe: top(true, false) }],
