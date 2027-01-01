@@ -3630,7 +3630,16 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
-  "magicians-rings": async (page, see) => {
+  "magicians-rings": async (page, show) => {
+    /* what is said has a box of its own height */
+    const see = async (step) => {
+      await show(step);
+      const over = await page.evaluate(() => {
+        const e = document.querySelector("#say");
+        return e.checkVisibility() && e.scrollHeight > e.clientHeight + 1 ? e.textContent : "";
+      });
+      if (over) throw new Error(`${step}: "${over}" is too high for its box`);
+    };
     await page.evaluate(() => {
       const Real = Date,
         R = rings.rules,
