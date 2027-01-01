@@ -1,0 +1,7 @@
+// table.mjs PART OF: for up to 12 weeks of each idea, how many bad nights more without one thing; part 9: recipes from week to week
+import fs from "node:fs"; import { solve } from "./rules.mjs"; import { play, HABITS, name } from "./players.mjs"; const [part, of] = process.argv.slice(2).map(Number);
+const all = Object.assign({}, ...[0, 1, 2, 3].map((p) => JSON.parse(fs.readFileSync(`twelve-${p}.json`)))); const H = { move: { noMoves: 1 }, moveLater: { onlyFirst: 1 }, ahead: { noAhead: 1 }, repair: { noBuys: 1, noHand: 1 }, good: { noGood: 1 }, cheap: { noCheap: 1 }, learnEarly: { learnLast: 1 }, learnLate: { learnFirst: 1 }, sacrifice: { tonight: 1 } };
+if (of) { for (const id of Object.keys(all).filter((i) => i % of === part)) { const l = all[id].slice(0, 12), r = {}; for (const k in H) r[k] = Math.round(100 * l.filter((x) => solve(x.w, H[k], x.b + 1).b > x.b + 1).length / l.length);
+  console.log(`${String(id).padStart(2)} (${l.length} weeks, best ${Math.min(...l.map((x) => x.b))} to ${Math.max(...l.map((x) => x.b))})  ` + Object.entries(r).map(([k, v]) => `${k} ${v}`).join("  ")); } }
+else { const rec = {}; for (const id in all) { const l = all[id].slice(0, 12); rec[id] = HABITS.map((h) => [name(h), l.filter((x) => play(x.w, h) <= x.b + 1).length / l.length]); }
+  console.log("share of ideas in which one habit wins at least half of the weeks: " + HABITS.map((h, i) => [name(h), Object.values(rec).filter((r) => r[i][1] >= 0.5).length]).sort((a, b) => b[1] - a[1]).slice(0, 4).map((x) => x.join(" ")).join(", ") + ` of ${Object.keys(rec).length}`); }

@@ -1,0 +1,7 @@
+// grid.mjs PART OF : which prices make the good repair, the cheap one, the moving and the learning matter at the same time?
+import { solve } from "./rules.mjs"; import { make } from "./make.mjs"; const [part, of] = process.argv.slice(2).map(Number); const sets = [];
+for (const main of [0.6, 0.85]) for (const [cheap, good] of [[1, 2], [2, 3], [2, 4], [3, 5]]) for (const soup of [0, 2, 3]) for (const same of [0, 0.6]) sets.push({ main, cheap, good, soup, same, days: 6, purse: cheap, more: 1 });
+const W = { noMoves: { noMoves: 1 }, onlyFirst: { onlyFirst: 1 }, noBuys: { noBuys: 1 }, noGood: { noGood: 1 }, noCheap: { noCheap: 1 } };
+sets.forEach((o, i) => { if (i % of !== part) return; let n = 0, win = 0, zero = 0, both = 0; const h = { noMoves: 0, onlyFirst: 0, noBuys: 0, noGood: 0, noCheap: 0 }, t0 = Date.now();
+  for (let s = 1; s <= 60 && Date.now() - t0 < 9000; s++) { const w = make(s, 2, o); n++; const x = solve(w, {}, 8); if (x.b > 8) continue; win++; zero += x.b === 0; const y = {}; for (const k in W) { const z = solve(w, W[k], x.b + 1).b; y[k] = z > x.b + 1; h[k] += y[k]; } both += y.noGood && y.noCheap && y.noMoves; }
+  console.log([o.main, o.cheap + "/" + o.good, "soup" + o.soup, "same" + o.same, `won ${win}/${n}`, "without a bad night " + zero, ...Object.entries(h).map(([k, v]) => k + " " + Math.round((100 * v) / (win || 1)) + "%"), "good+cheap+move " + both].join("  ")); });

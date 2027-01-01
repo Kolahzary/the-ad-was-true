@@ -1,0 +1,9 @@
+// my own three plans, played by the rules step by step
+import fs from "node:fs"; import { badly, gone } from "./rules.mjs"; const all = Object.assign({}, ...[0, 1, 2].map((p) => JSON.parse(fs.readFileSync(`both-${p}.json`)))); const H = 1, W = 2;
+// evening: [rooms, cheap [room,kind].., good .., by hand, who learns]
+const plans = { 7: [["1001", [], [[1, W]], [], ""], ["1001", [], [[0, H]], [], "A"], ["1001", [], [], [], "A"], ["1001", [[1, H]], [], [], "B"], ["1001", [[1, H]], [], [], "B"]],
+  9: [["0101", [], [], [], "D"], ["0101", [], [], [], ""], ["0101", [], [], [], ""], ["0101", [[0, W]], [], [], "B"], ["0101", [[1, H]], [], [], "B"]],
+  12: [["0110", [], [[1, H]], [[0, H]], "CD"], ["0110", [], [], [[0, H]], ""], ["0110", [], [], [[1, W]], ""], ["0110", [], [], [[0, H]], ""], ["0110", [], [], [[1, W]], ""], ["0110", [], [], [[0, H]], ""]] };
+for (const id in plans) { const w = all[id][0].w; let m = w.purse, good = 0, bad = 0, err = ""; const need = w.people.map((p) => p.need), F = (l) => l.reduce((s, [c, k]) => s | 1 << w.faults.findIndex((f) => f.cell === c && f.kind === k), 0), purse = [];
+  plans[id].forEach(([a, c, g, h, learn], d) => { m -= 2 * c.length + 4 * g.length; if (m < 0) err += " money " + d; good |= F(g); const x = badly(w, d, [...a].map(Number), good | F(c) | F(h)); w.people.forEach((p, i) => { if (gone(w, i, d)) return; if (x >> i & 1) return void bad++; if (h.length && p.hand) return; if (learn.includes("ABCD"[i])) need[i]--; else m += p.earn + (p.need && need[i] <= 0 ? w.raise : 0); }); m -= w.soup; if (m < 0) err += " empty " + d; purse.push(m); w.people.forEach((p, i) => { if (p.leaves === d + 1 && need[i] > 0) err += " too late"; }); });
+  console.log(id, "bad nights", bad, "allowed", all[id][0].b + 1, "best", all[id][0].b, "still to learn", need.join(""), "purse", purse.join(" "), err || "ok"); }

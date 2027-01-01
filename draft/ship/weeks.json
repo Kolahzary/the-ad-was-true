@@ -1,0 +1,139 @@
+[
+ {
+  "beds": [
+   2,
+   2
+  ],
+  "people": [
+   {
+    "minds": 1,
+    "snores": false,
+    "earn": 1,
+    "need": 1,
+    "who": "stoker"
+   },
+   {
+    "minds": 8,
+    "snores": true,
+    "earn": 2,
+    "need": 2,
+    "who": "cook"
+   },
+   {
+    "minds": 8,
+    "snores": false,
+    "earn": 1,
+    "need": 0,
+    "who": "girl"
+   },
+   {
+    "minds": 0,
+    "snores": false,
+    "earn": 1,
+    "need": 0,
+    "who": "boy"
+   }
+  ],
+  "start": [
+   1,
+   1,
+   0,
+   0
+  ],
+  "faults": [
+   {
+    "cell": 0,
+    "kind": 1
+   },
+   {
+    "cell": 0,
+    "kind": 2
+   }
+  ],
+  "nights": [
+   2,
+   1,
+   0,
+   2
+  ],
+  "purse": 2,
+  "soup": 3,
+  "cheap": 2,
+  "good": 4,
+  "raise": 1,
+  "moves": 1,
+  "seed": 80,
+  "bad": 2
+ },
+ {
+  "beds": [
+   2,
+   2
+  ],
+  "people": [
+   {
+    "minds": 1,
+    "snores": false,
+    "earn": 1,
+    "need": 0,
+    "who": "stoker"
+   },
+   {
+    "minds": 2,
+    "snores": false,
+    "earn": 1,
+    "need": 0,
+    "who": "fisher"
+   },
+   {
+    "minds": 0,
+    "snores": false,
+    "earn": 1,
+    "need": 2,
+    "who": "boy"
+   },
+   {
+    "minds": 0,
+    "snores": false,
+    "earn": 2,
+    "need": 1,
+    "who": "mate"
+   }
+  ],
+  "start": [
+   0,
+   0,
+   1,
+   1
+  ],
+  "faults": [
+   {
+    "cell": 1,
+    "kind": 1
+   },
+   {
+    "cell": 0,
+    "kind": 2
+   },
+   {
+    "cell": 1,
+    "kind": 2
+   }
+  ],
+  "nights": [
+   1,
+   1,
+   1,
+   3,
+   1
+  ],
+  "purse": 3,
+  "soup": 3,
+  "cheap": 2,
+  "good": 4,
+  "raise": 1,
+  "moves": 1,
+  "seed": 6865,
+  "bad": 3
+ }
+]
