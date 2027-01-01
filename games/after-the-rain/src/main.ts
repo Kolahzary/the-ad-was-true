@@ -163,16 +163,24 @@ const face = (w: R.Who) => {
   }
   return `<img alt="" src="${faces.get(w)}">`;
 };
-const bold = (n: string, w: R.Who) => `<b style="--c:${BACK[w]}">${n}</b>`;
-/** The line above the sentences: what is special here, or what the light bulb says. */
+/** The colour by its name: a code like #d9b6ef inside a sentence would get the figures of the language. */
+for (const [w, c] of Object.entries(BACK)) document.documentElement.style.setProperty(`--of-${w}`, c);
+const bold = (n: string, w: R.Who) => `<b style="--c:var(--of-${w})">${n}</b>`;
+/** What the light bulb says, or what a wrong door had against it. What is special on this street stays above it all the time. */
 let word = "";
 const rule = () => (level.moved ? movedText(level.moved, bold) : level.joker ? jokerText(level, bold) : "");
 const list = () => {
-  const text = word || rule();
-  $("note").innerHTML = text;
-  $("note").classList.toggle("bulb", !!word);
-  show("note", !!text);
-  $("says").classList.toggle("many", level.clues.length + (rule() ? 1 : 0) > 5);
+  for (const [el, text] of [
+    ["rule", rule()],
+    ["note", word],
+  ]) {
+    /* only when it changes: otherwise it is read aloud again */
+    if ($(el).innerHTML !== text) $(el).innerHTML = text;
+    show(el, !!text);
+  }
+  const many = level.clues.length + (rule() ? 1 : 0) > 5;
+  $("says").classList.toggle("many", many);
+  $("says").classList.toggle("both", many && !!rule() && !!word);
   $("list").innerHTML = level.clues
     .map(
       (c, i) =>
@@ -182,6 +190,11 @@ const list = () => {
   const wrong = Array.from({ length: R.WET }, (_, i) => `<i class="${i < r.wrong ? "on" : ""}"></i>`).join("");
   $("drops").innerHTML = wrong;
   $("drops").setAttribute("aria-label", t("Wrong doors: {n} of {all}", { n: r.wrong, all: R.WET }));
+};
+/** On a phone held sideways the sentences may be longer than the screen. */
+const showMarked = () => {
+  $("says").scrollTop = 0;
+  for (const el of [...$("list").querySelectorAll(".tip, .against")].reverse()) el.scrollIntoView({ block: "nearest" });
 };
 const paintUi = () => {
   list();
@@ -227,6 +240,7 @@ const begin = () => {
   $("name").textContent = nameNow();
   drawn = "";
   paintUi();
+  $("says").scrollTop = 0;
 };
 const start = (id: string, on?: number) => {
   wake();
@@ -298,7 +312,6 @@ const ringNow = () => {
   } else if (r.over === "lost") between.lost();
   void out;
   show("ring", false);
-  $("note").classList.remove("bulb");
   list();
 };
 const bubble = (html: string, d: number) => {
@@ -392,6 +405,7 @@ const arrived = (out: R.Ring) => {
         ? t("One wrong door. The joker said this, so it must not be true:")
         : t("One wrong door. This is what did not fit:");
   paintUi();
+  showMarked();
 };
 
 /* ---------- the end ---------- */
@@ -509,6 +523,7 @@ const hint = () => {
         : t("Hold these {n} sentences together: they show where {who} lives.", { n: h.clues.length, who });
   }
   paintUi();
+  showMarked();
 };
 
 /* ---------- the list ---------- */

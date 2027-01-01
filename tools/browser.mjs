@@ -3085,6 +3085,7 @@ const handToHand = async (page, check, look) => {
 /** After the rain: two parcels change places, and the postman hears whose door it is. The sentence that did not fit is marked, and the next round
  * is right. Then the light bulb, two wrong doors, and the street of the day. */
 const wrongDoor = async (page, check, look) => {
+  const size = page.viewportSize();
   await page.goto(`${origin}${SITE}after-the-rain/index.html`);
   await page.click("#skip");
   await page.click(".go:visible");
@@ -3170,6 +3171,57 @@ const wrongDoor = async (page, check, look) => {
   await page.click("#card .go");
   s = await now();
   check(s.at.every((w) => w < 0) && !s.wrong, "again, with", JSON.stringify(s));
+  /* on the longest street the yellow rule can be read all the time, also after a wrong door and with the light bulb */
+  const ruled = async (when) => {
+    const [text, there, hidden] = await page.evaluate(() => {
+      const rule = document.getElementById("rule"),
+        box = rule.getBoundingClientRect(),
+        says = document.getElementById("says");
+      return [
+        rule.textContent,
+        !rule.hidden && box.top >= says.getBoundingClientRect().top && box.bottom <= innerHeight,
+        says.scrollHeight - says.clientHeight,
+      ];
+    });
+    check(text.length > 20 && there, "the rule of the street can't be read", when, text);
+    check(hidden <= 0 || size.width > size.height, when, hidden, "px of the sentences are below the edge");
+  };
+  await page.evaluate(() => rain.start("last"));
+  await ruled("at the start");
+  const off = await page.evaluate(() => {
+    /* held sideways it is narrower than the page */
+    const cv = document.getElementById("cv"),
+      was = cv.style.width;
+    cv.style.width = "100px";
+    document.documentElement.dir = "rtl";
+    const { left } = cv.getBoundingClientRect();
+    document.documentElement.dir = "ltr";
+    cv.style.width = was;
+    return left;
+  });
+  check(off === 0, "from right to left the street is", off, "px away from the finger");
+  await page.click("#hint");
+  await ruled("with the price of a hint");
+  await page.click("#hint");
+  check((await page.locator("#list .tip").count()) > 0, "no sentence in the hint on the longest street");
+  check(
+    await page.evaluate(() => {
+      const b = document.querySelector("#note b");
+      return !/\d/.test(b.outerHTML) && getComputedStyle(b).backgroundColor !== "rgba(0, 0, 0, 0)";
+    }),
+    "a name in the hint has no colour, or a figure in its style, which other languages write differently",
+  );
+  await ruled("with a hint");
+  await page.evaluate(() => {
+    const { R, r, level } = rain,
+      to = R.truth(level);
+    to.forEach((_, i) => R.put(r, i, to[(i + 1) % to.length]));
+    document.getElementById("ring").click();
+  });
+  await on('rain.mode === "play"');
+  check((await page.locator("#list .against").count()) === 1, "no sentence is marked on the longest street");
+  await ruled("after a wrong door");
+  await look("the rule stays");
   await page.evaluate(() => rain.menu());
   await page.click("#today");
   await page.evaluate(() => {

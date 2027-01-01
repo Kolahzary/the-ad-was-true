@@ -38,6 +38,11 @@
         -webkit-touch-callout: none;
         overscroll-behavior: none;
       }
+      /* also when the page reads from right to left: held sideways, the street is on the left */
+      #cv {
+        right: auto;
+        bottom: auto;
+      }
       #hud div {
         flex: 1;
         display: flex;
@@ -97,10 +102,12 @@
       .flat #says {
         left: var(--street);
         top: 0;
+        scroll-padding-top: 72px;
         max-height: none;
         border-radius: 0;
         box-shadow: -3px 0 0 var(--ink);
       }
+      #rule,
       #note {
         margin-block: 0 7px;
         padding: 5px 11px;
@@ -109,8 +116,13 @@
         font-size: 15px;
         line-height: 1.22;
       }
-      #note.bulb {
+      #note {
         background: #bfe9ff;
+      }
+      .flat #rule {
+        position: sticky;
+        top: 0;
+        z-index: 1;
       }
       #list {
         display: grid;
@@ -147,10 +159,14 @@
       }
       .what b,
       .quote b,
+      #rule b,
       #note b,
       #bubble b,
       #card p b[style] {
         padding: 0 3px;
+        /* no higher than the line, or it covers the words above */
+        display: inline-block;
+        line-height: 1.12;
         border-radius: 5px;
         background: var(--c);
         font-weight: 800;
@@ -183,6 +199,23 @@
         width: 33px;
         height: 33px;
       }
+      /* the rule of the street and a word from the bulb or a wrong door, above many sentences */
+      .both {
+        padding-top: 7px;
+      }
+      .both #rule,
+      .both #note {
+        margin-bottom: 4px;
+        padding-block: 2px;
+        font-size: 14px;
+        line-height: 1.12;
+      }
+      .both #list {
+        gap: 3px;
+      }
+      .both #list button {
+        min-height: 36px;
+      }
       @media (max-height: 600px) {
         .many #list button {
           min-height: 33px;
@@ -193,6 +226,7 @@
           width: 28px;
           height: 28px;
         }
+        .many #rule,
         .many #note {
           font-size: 14px;
           line-height: 1.12;
@@ -466,6 +500,7 @@
       </button>
     </div>
     <div id="says" hidden>
+      <p id="rule"></p>
       <p id="note" role="status"></p>
       <div id="list"></div>
     </div>
