@@ -144,7 +144,7 @@ export const SETS = {
   "slide-the-glass": [30, 15, 10],
   "small-fish-big-sea": [15, 10, 10],
   "something-is-wrong": [36, 12],
-  "spell-your-way-out": [25, 15],
+  "spell-your-way-out": [25, 15, 10],
   "spell-your-way-out-tr": [10],
   "spell-your-way-out-fa": [10],
   "the-barber": [16, 12],

@@ -136,7 +136,40 @@ SWAM lean He swam, on dry land. Without style.
 TALK listen He talks to himself. Good company.
 TURN spin He turns. And turns back.
 WASH reach Behind the ears as well.
-WON cheer He won! Against nobody.`,
+WON cheer He won! Against nobody.
+STEP run One step. And another one. He's good at this.
+STEPS run Left, right, left. Where to?
+REST sit A short rest. He has earned it. Nearly.
+RESET spin Back to the beginning. He turns round once.
+RESENT angry He resents that. Whatever it was.
+REPENT beg He's sorry. For a few things, really.
+ENTER knock He'd like to enter. Anything with a door.
+STEER run He steers left. Nothing turns.
+SEE still He sees. Mostly himself, from above.
+SEEN still Seen? By whom? He stands very still.
+SPENT shrug All spent. It wasn't much.
+COVER down Take cover! From what?
+ROVE run He roves about. In a very small circle.
+MIND think He makes up his mind. Then another one.
+LAST late He comes last. In a race of one.
+SPIT shake He doesn't do that. Mother would hear of it.
+SPLIT grab He splits something in two. It was air.
+SPILT sad Spilt. It is always the full ones.
+SLAP ouch He slaps a fly. It was his own cheek.
+WIN cheer He wins! What, he'll find out later.
+WINS cheer He wins again. Nobody else was playing.
+MUST late He must. Somebody always must.
+LODGE knock A room for one night, please.
+GONE look Gone. It was there a moment ago.
+DONE nod Done! What was it again?
+LONG wait He waits. It gets longer.
+OGLE look He makes big eyes. Nobody makes any back.
+ROAR bang Raaah! He has frightened himself.
+ROT ill Something here is rotting. Not him, he hopes.
+FLOW wind Everything flows. He sways a little.
+FLEW up It flew. Away, as they do.
+OWE beg He owes somebody something. As always.
+LOWER down Lower. Lower. That's the floor.`,
   feels: `
 ACNE sad A pimple. Today of all days.
 AIL ill Something ails him. It has passed.
@@ -182,7 +215,20 @@ CURT shake Short answers only. No.
 DRAB sad Grey on grey. Only his shirt isn't.
 LOST look Lost? He's exactly here.
 WAN pale He looks a bit pale today.
-WORN sleep Worn out. Five minutes, please.`,
+WORN sleep Worn out. Five minutes, please.
+TENSE still He is tense. Like a string, only thinner.
+STERN angry He looks stern. It doesn't suit him.
+TEEN angry Like when he was fifteen. Nobody understands him.
+TEENS shrug Those were the years. He had more hair.
+LIT hot He's all lit up. From the inside.
+MAD angry Mad? He? He only looks like it.
+SMART think Smart. He taps his head. It sounds hollow.
+OLD lean His back. His knees. He's fine.
+LONE sad All alone. He waves to himself.
+MOOD love He's in a mood. It's a good one.
+FEW shrug Few. Fewer than he'd like.
+WOE cry Oh woe! He read that somewhere.
+WORE nod He wore something like it once. It was brown.`,
   where: `
 ACRE look An acre of land. He looks for the end of it.
 AFTER late And after that? We'll see.
@@ -230,7 +276,20 @@ LAB still A lab. Don't touch anything.
 LAKE look A lake would be nice now.
 PATIO sit Sun, a chair, a cold drink. In his head.
 SPIRE up The tip of a tower. His neck hurts.
-TOP cheer On top of the world! It's flat here.`,
+TOP cheer On top of the world! It's flat here.
+STEEP lean It goes up here. Or down. He leans.
+OVER hop Over it he goes! Over what?
+COVE look A small bay with warm water. Not here.
+DIM dark Somebody has turned down the light.
+DOOM dark Doom! It gets a little darker. That was all.
+MID down The middle. He's standing right on it.
+PAST late The past is behind him. He checks.
+DUST ill Dust! Achoo. It was there before him.
+DAM still A dam. He stands like one.
+MART knock A market. Closed, as it seems.
+GLEN look A green valley. In his mind it has sheep.
+PORT wind A port. He can smell the sea from here.
+CARPORT shrug A roof for a car. He has neither.`,
   little: `
 AM wait I am… what?
 AMEN beg Amen. That was short.
@@ -267,7 +326,11 @@ NOW late Now! Or now. Or… now.
 SHE look She? Who is she?
 THEN wait And then? And then?
 THOSE reach Those? No, those. Over there.
-WE meet We! There's more than one of us.`,
+WE meet We! There's more than one of us.
+PER wait Per what? Per day? Per person?
+ITS shrug Its… whose?
+FOR reach For… you? For him?
+FORE bang Fore! That's what they shout before it hits.`,
   people: `
 CON meet A con man? Not him. It was the wrong hat.
 DAD meet Dad? Is that you?
@@ -290,7 +353,15 @@ UMP still The umpire says: out! If only.
 CLAN love All his cousins at once. Very loud.
 COP still A policeman? Everybody look normal.
 LEO meet Leo? Is that you, Leo?
-MASON knock A mason builds walls. He's against walls.`,
+MASON knock A mason builds walls. He's against walls.
+PEER meet Somebody like him. There can't be many.
+PEST shake Somebody is a pest. He looks round. Oh.
+LOVER love For somebody, somewhere. She has no idea yet.
+TSAR bow Your Majesty! Nobody there.
+ACTOR bow To be, or not to be. He forgot the rest.
+CAPTOR sneak Whoever caught him, he's gone again.
+FOE angry A foe! Show yourself! Better not.
+DOE still A deer. Don't move. It's gone.`,
   talk: `
 AD think An ad. He doesn't believe a word of it.
 AID cheer First aid! He only knows the second.
@@ -377,7 +448,35 @@ STILE hop Over the stile! There is none.
 TIC shake His eye twitches. It's nothing.
 TOPIC think Change the topic, please.
 TUNIC bow Like an old Roman. All he needs is a sandal.
-UNIT nod One unit. Of him.`,
+UNIT nod One unit. Of him.
+ROLE bow He plays a role. The one with few words.
+CLOVE ill A clove of garlic. He breathes the other way.
+LORE listen Old stories. His grandfather knew them all.
+ION think Something very small. He has lost it.
+PLAIT spin He'd plait his hair. Both of them.
+SILT down Fine mud from a river. Between his toes.
+PITA think Warm bread with something in it. He swallows.
+SLAT grab A thin piece of wood. He got a splinter.
+SPLAT bang Splat! Something fell. Or somebody.
+LISP sing He lisps a little song. It's very sweet.
+WING up One wing. One can only fly in circles.
+SWIG cheer One big swig. Of nothing. Cheers!
+RUST shake It squeaks when he moves. That's rust.
+STUD look A small button for an ear. Not for his.
+MAST still He stands straight as a mast.
+TRAM late The tram has just left. Of course.
+DART ouch Right in the middle! Of his foot.
+RUM spin He only smelled it, he says.
+TUM sit His tummy rumbles. He talks to it.
+GEL up For the hair. He has three.
+NODE nod Where two lines meet. He nods at it.
+DOLE reach A little for everybody. He holds out his hand.
+CROP look A whole field of something. A good year.
+RAPTOR run Run! It has been dead for a while. Still.
+TARP down One can hide under it. He tries without.
+ROTA late Whose turn is it? Not his. Never his.
+FLOE cold A piece of ice in the sea. Brrr.
+SPREE run A little spree. Once round the shops and back.`,
 };
 /** Said when the same word comes again. */
 const AGAIN: Record<Sort, string[]> = {

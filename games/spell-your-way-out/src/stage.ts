@@ -494,6 +494,7 @@ function* acts(S: Stage, word: string): Script {
       S.cue("puff", h.x, h.y - 10);
       return;
     case "YES":
+    case "NOD":
       mood(h, "happy", "stand");
       say();
       for (let i = 0; i < 3; i++) {

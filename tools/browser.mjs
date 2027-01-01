@@ -1277,6 +1277,73 @@ const ducks = async (page, check, look) => {
   check(lost.includes("The violet duck let the lava out"), "the wrong duck, and the card says", lost);
   await look("the wrong duck");
 };
+/** What he carries from scene to scene: a tap uses it, it is no find, the bulb points at it, and it covers no letter. */
+const carries = async (page, check, look) => {
+  const button = page.locator("#carry"),
+    idle = () => page.waitForFunction(() => !spell.busy || spell.stage.out),
+    finds = () => page.locator("#count").textContent(),
+    word = async (w) => {
+      await page.keyboard.type(w.toLowerCase());
+      await page.keyboard.press("Enter");
+      await idle();
+    };
+  await page.goto(`${origin}${SITE}spell-your-way-out/index.html`);
+  await page.evaluate(() => (localStorage.spell = JSON.stringify({ done: { home: 1 }, known: [], seen: true })));
+  await page.reload();
+  await page.waitForFunction(() => window.spell);
+  /* the scenes that were there before have nothing of it */
+  await page.evaluate(() => spell.go("cell"));
+  check(!(await button.isVisible()), "he carries something in a scene without it");
+  const scenes = await page.evaluate(() => spell.levels.filter((l) => l.carry).map((l) => l.id));
+  check(scenes.length === 9, scenes.length, "scenes in which he carries something");
+  for (const id of scenes) {
+    await page.evaluate((id) => spell.go(id), id);
+    /* the letters move to their places first */
+    await page.waitForTimeout(350);
+    const near = await page.evaluate(() => {
+      const r = document.getElementById("carry").getBoundingClientRect(),
+        gap = (q) => Math.max(r.left - q.right, q.left - r.right, r.top - q.bottom, q.top - r.bottom);
+      return {
+        size: Math.min(r.width, r.height),
+        gap: Math.min(
+          ...[...document.querySelectorAll("#wheel button, #mix")].map((b) => gap(b.getBoundingClientRect())),
+        ),
+        out: r.right > innerWidth || r.bottom > innerHeight,
+      };
+    });
+    check(
+      near.size >= 44 && near.gap >= 2 && !near.out,
+      `${id}: the button is small or in the way`,
+      JSON.stringify(near),
+    );
+  }
+  await page.evaluate(() => spell.go("cow"));
+  await page.waitForTimeout(300);
+  check((await button.getAttribute("aria-label")).includes("PRESENT"), "the button doesn't say what it is");
+  await look("carries");
+  const before = await finds();
+  await button.tap();
+  await idle();
+  check((await finds()) === before, "what he carries counts as a find");
+  check(!(await page.evaluate(() => spell.stage.out)), "out with one tap");
+  await word("CLOVER");
+  check((await finds()) !== before, "a word doesn't count");
+  /* the bulb: first a thought, then the button, and never letters that aren't there */
+  for (let n = 0; n < 5; n++) await page.locator("#hint").tap();
+  check(await button.evaluate((b) => b.classList.contains("ready")), "the bulb doesn't point at what he carries");
+  check(!(await page.locator("#word .ghost").count()), "letters to spell for something that he only needs to tap");
+  await look("bulb and what he carries");
+  await button.tap();
+  await page.waitForFunction(() => spell.mode === "over");
+  const save = await page.evaluate(() => JSON.parse(localStorage.spell));
+  check(save.done.cow === 1 && save.known.join() === "cow.CLOVER", "the save:", JSON.stringify(save));
+  /* out of his hands, and the button is gone */
+  await page.evaluate(() => spell.go("stone"));
+  await word("POT");
+  await button.tap();
+  await idle();
+  check(!(await button.isVisible()), "the stone is in the pot, and he still carries it");
+};
 /** The start page: a game that is made in Turkish stands among the others for whoever plays in Turkish, and for everybody else at the very end. */
 const madeInTurkish = async (page, check, look) => {
   const game = "slide-the-glass",
@@ -10735,6 +10802,8 @@ for (const size of SIZES) {
   if (games.includes("spell-your-way-out-fa"))
     jobs.push({ run: (b) => visit(b, "made in Persian", size, false, madeInPersian) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "same move", size, false, sameMove) });
+  if (games.includes("spell-your-way-out"))
+    jobs.push({ run: (b) => visit(b, "what he carries", size, false, carries) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "last one in", size, false, lastOneIn) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "downhill", size, false, downhill) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });

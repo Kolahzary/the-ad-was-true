@@ -11,6 +11,8 @@ export interface Scene {
   letters: string;
   /** The last of the letters isn't there at first: he has it from `did.letter` on. This is said when somebody taps on the empty place. */
   late?: string;
+  /** What he still has from the scene before, as long as he has it. A tap uses it, like a word without letters. */
+  carry?: (S: Stage) => string;
   /** Over the card when it is done. He's out, if nothing is said. */
   won?: string;
   /** Said on the card, at the end of a story. */
