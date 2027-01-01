@@ -1504,11 +1504,13 @@
         press();
         /* a browser that keeps nothing has nothing to promise */
         said.textContent =
-          between.likes()[game] !== n || !n
+          (between.likes()[game] ?? 0) !== n
             ? ""
             : n > 0
               ? t("It will be at the top next time.")
-              : t("It will be at the end next time.");
+              : n
+                ? t("It will be at the end next time.")
+                : t("It will be in its old place next time.");
         clearTimeout(quiet);
         quiet = setTimeout(() => (said.textContent = ""), 3000);
       });

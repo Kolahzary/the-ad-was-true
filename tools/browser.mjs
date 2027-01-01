@@ -5142,6 +5142,9 @@ const hearts = async (page, check, look) => {
       (await page.getAttribute('#more [data-like="1"]', "aria-pressed")) === "true",
     "a heart under the card says nothing",
   );
+  await page.locator('#more [data-like="1"]').click();
+  check((await page.textContent("#said")).includes("old place"), "a heart taken back says nothing");
+  await page.locator('#more [data-like="1"]').click();
   check((await lists()).join() === was.join(), "a tile jumps away under the finger");
   await look("hearts asked");
   await page.goto(home);
