@@ -179,7 +179,7 @@ export const THIRD_ART: Record<string, Art> = {
     62,
     80,
     (g) => {
-      window3(g, 60, 78, () => at(g, 0, 12, () => sign(g), 0.54));
+      window3(g, 60, 78, () => at(g, 0, 12, () => sign(g, true), 0.54));
       line(g, [0, -33, 0, 33], WOODD, 3);
     },
   ],
@@ -346,7 +346,7 @@ export const THIRD_ART: Record<string, Art> = {
     62,
     80,
     (g) => {
-      window3(g, 60, 78, () => at(g, 0, 12, () => sign(g, true), 0.54));
+      window3(g, 60, 78, () => at(g, 0, 12, () => sign(g), 0.54));
       line(g, [0, -33, 0, 33], WOODD, 3);
     },
   ],

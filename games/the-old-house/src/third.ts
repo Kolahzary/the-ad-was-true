@@ -69,7 +69,7 @@ export const THIRD: Case[] = [
         name: "The window",
         x: 52,
         y: 72,
-        look: "At the gate there's a sign. FOR SALE, it says, in big letters. Everything below that has disappeared behind the bindweed.",
+        look: "At the gate there's a sign. From here one only sees its back. “FOR SALE,” the postman says. And something in small letters, but there the bindweed is too thick.",
       },
     ],
     people: [
@@ -306,7 +306,7 @@ export const THIRD: Case[] = [
         name: "The little window",
         x: 316,
         y: 78,
-        look: "You can see the sign from here. It's standing, and there isn't a drop of paint on it. But it turns its back on the road.",
+        look: "The sign is standing, and there isn't a drop of paint on it. But now one can read it from the house. So it turns its back on the road.",
         no: [{ how: ["paint", "pull"] }],
         why: "The sign is still standing, and there's no paint on it. Only its back is turned to the road.",
       },
@@ -388,14 +388,14 @@ export const THIRD: Case[] = [
     },
     end: [
       "It was Linus, in Barnaby's coat, with the sleeves down to his knees. “Nobody can buy a house if the sign looks the wrong way,” he says. “I thought that was quite clever.”",
-      "“It was,” says Anton, and gives him back eleven pencils. “But the sign has turned round again since breakfast. Somebody wants it to be seen.” Behind it, on a nail, hung a little key.",
+      "“It was,” says Anton, and gives him back eleven pencils. “But it's too late. Somebody has read it already, and they're coming at six.” On the back of the sign, on a nail, hung a little key.",
     ],
     keep: {
       id: "littlekey",
       name: "The little key",
-      look: "It hung behind the sign. It belongs to a front door, but it fits none here: not in the house, not in the greenhouse. And merry-go-rounds have no door.",
+      look: "It hung on the back of the sign. It belongs to a front door, but it fits none here: not in the house, not in the greenhouse. And merry-go-rounds have no door.",
       no: [{ which: ["house", "glass", "round"] }],
-      why: "Behind the sign hung the key to a front door, and it fits nothing here: not the house, not the greenhouse. And merry-go-rounds have no door.",
+      why: "On the back of the sign hung the key to a front door, and it fits nothing here: not the house, not the greenhouse. And merry-go-rounds have no door.",
     },
   },
   {
@@ -809,7 +809,7 @@ export const THIRD: Case[] = [
         name: "The sign",
         x: 84,
         y: 132,
-        look: "“FOR SALE.” Behind the bindweed it goes on, in small letters: “Ask in the house on the hill.” Would a house tell you to ask in itself?",
+        look: "It still faces the house. So now one can read the small letters behind the bindweed: “Ask in the house on the hill.” Would a house tell you to ask in itself?",
       },
       {
         id: "mendlist",
