@@ -632,7 +632,7 @@ const go = (id: string) => {
   setUp(levels.find((q) => q.id === id)!);
   mode = "plan";
   $("name").textContent = `${figures(label(id))} ${t(day.name)}`;
-  between.played(`${label(id)} ${day.name}`, id);
+  between.played(`${figures(label(id))} ${t(day.name)}`, id);
   $("tip").textContent = t(day.tip);
   $("drive").textContent = t("Drive");
   only("hud", "plan");
