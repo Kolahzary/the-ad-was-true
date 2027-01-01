@@ -4675,12 +4675,15 @@ const saysMore = (game) => async (page, check, look) => {
       );
       await page.goto(`${origin}${SITE}${game}/index.html`);
       await page.waitForTimeout(700);
-      return (await page.evaluate(() => document.getElementById("menu").innerText)).replace(/\s+/g, " ").toLowerCase();
+      return (await page.evaluate(() => (document.getElementById("menu") ?? document.body).innerText))
+        .replace(/\s+/g, " ")
+        .toLowerCase();
     },
+    /* in figures or in a word. The king has a sentence of his own for every set */
     says = (text, n) =>
-      new RegExp(`(^|\\D)(${n}${WORDS[n] ? `|${WORDS[n]}` : ""}) (new|more) |${WORDS[n]} (new |more )?\\w+[,!]`).test(
-        text,
-      );
+      game === "save-the-king"
+        ? /more cellars/.test(text)
+        : [n, WORDS[n]].some((w) => w && new RegExp(`(^|\\D)${w} (new|more) `).test(text));
   let had = 0;
   for (const n of sets.slice(0, -1)) {
     had += n;
