@@ -43,6 +43,8 @@ export interface Town {
   seed: number;
   /** Pages with a piece torn off: which illness, and the one herb that can still be read. */
   torn?: [number, number][];
+  /** One roof, one illness: whoever lives in the same house has the same. Only in the newest towns. */
+  roof?: boolean;
   /** People that may be lost for three and for two stars; with more than the third, nobody is left to go on. */
   par: [number, number, number];
 }
@@ -110,6 +112,20 @@ export const spread = (t: Town, s: State): [number, number][] => {
   }
   return out;
 };
+/** In which house somebody lives. */
+export const homeOf = (t: Town, who: number) => t.houses.findIndex((h) => h.who.includes(who));
+/** Where one roof means one illness: all from this house that have been ill so far, themselves too. Else only themselves. */
+export const mates = (t: Town, s: State, p: Patient) =>
+  t.roof
+    ? [
+        p,
+        ...[...s.patients, ...(s.old ?? [])].filter(
+          (q) => q.who !== p.who && t.houses[homeOf(t, p.who)].who.includes(q.who),
+        ),
+      ]
+    : [p];
+/** What is known about somebody: what one saw on them, and under one roof also what one saw on the others. */
+export const sees = (t: Town, s: State, p: Patient) => p.seen.map((_, i) => mates(t, s, p).some((q) => q.seen[i]));
 /** Who falls ill tonight: the first healthy one in every house with rats. */
 export const falls = (t: Town, s: State) =>
   s.rats.map((h) => t.houses[h].who.find((w) => s.fate[w] === "ok")).filter((w): w is number => w !== undefined);
@@ -122,7 +138,8 @@ const illOf = (t: Town, who: number, night: number) => {
 };
 const arrive = (t: Town, s: State, book: Illness[]) => {
   for (const who of falls(t, s)) {
-    const ill = illOf(t, who, s.night),
+    const first = t.roof && [...s.patients, ...(s.old ?? [])].find((q) => t.houses[homeOf(t, who)].who.includes(q.who)),
+      ill = first ? first.ill : illOf(t, who, s.night),
       seen = book[ill].signs.map(() => false),
       /* what they say at the door is the first sign */
       has = book[ill].signs.map((n, i) => (n ? i : -1)).filter((i) => i >= 0);
@@ -178,11 +195,16 @@ export const readings = (t: Town, s: State, book: Illness[]): Needs[] => {
     );
   if (!torn.length) return all;
   const known = [...s.patients, ...(s.old ?? [])];
-  return all.filter((n) => known.every((p) => on.some((i) => fits(p, i, book, n[i]))));
+  return all.filter((n) => known.every((p) => on.some((i) => mates(t, s, p).every((q) => fits(q, i, book, n[i])))));
 };
 /** The illnesses of this town that fit everything that was seen, and every cup that didn't help. */
 export const possible = (t: Town, s: State, p: Patient, book: Illness[], all = readings(t, s, book)) =>
-  pages(t, s).filter((i) => all.some((n) => fits(p, i, book, n[i])));
+  pages(t, s).filter((i) => all.some((n) => mates(t, s, p).every((q) => fits(q, i, book, n[i]))));
+/** What the book says about a house, or nothing if nobody from there has been ill yet. */
+export const houseIs = (t: Town, s: State, h: number, book: Illness[], all = readings(t, s, book)) => {
+  const p = t.roof && [...s.patients, ...(s.old ?? [])].find((q) => t.houses[h].who.includes(q.who));
+  return p ? possible(t, s, p, book, all) : [];
+};
 /** The herbs that a torn page may still need beside the one that can be read. */
 export const missing = (t: Town, s: State, i: number, book: Illness[], all = readings(t, s, book)) => {
   const h = (t.torn ?? []).find(([q]) => q === i)?.[1];
@@ -229,7 +251,7 @@ export const give = (s: State, p: Patient, cup: number[], book: Illness[]) => {
 export const dawn = (t: Town, s: State, people: Person[]) => {
   s.dawn = { home: [], cart: [], worse: [] };
   s.patients = s.patients.filter((p) => {
-    if (t.torn && (p.well || p.bad > 0)) (s.old ??= []).push(copy(p));
+    if ((t.torn || t.roof) && (p.well || p.bad > 0)) (s.old ??= []).push(copy(p));
     if (p.well) {
       s.fate[p.who] = "safe";
       s.dawn.home.push(p.who);

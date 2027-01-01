@@ -148,7 +148,7 @@ export const SETS = {
   "the-long-net": [12],
   "the-mending-shop": [36, 12],
   "the-old-house": [8, 10, 7],
-  "the-plague-doctor": [4, 13],
+  "the-plague-doctor": [4, 13, 7],
   "the-short-runway": [20, 12],
   "the-sushi-belt": [30, 15],
   "the-winter-clearing": [4, 6, 3],
