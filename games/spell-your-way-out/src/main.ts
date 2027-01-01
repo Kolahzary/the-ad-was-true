@@ -10,6 +10,7 @@ import {
   levelList,
   makeBits,
   saved,
+  settle,
   show,
   starRow,
   still,
@@ -652,7 +653,7 @@ const finish = () => {
   $("lv").onclick = menu;
   show("card", true);
   c.scrollTop = 0;
-  (c.querySelector(".go") as HTMLElement | null)?.focus({ preventScroll: true });
+  settle(c);
 };
 
 /* ---------- the fake ad: the hand finds everything but the rope ---------- */

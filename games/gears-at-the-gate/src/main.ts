@@ -8,6 +8,7 @@ import {
   levelList,
   makeBits,
   saved,
+  settle,
   show,
   starRow,
   t,
@@ -291,6 +292,7 @@ const over = () => {
         build();
       };
       $("lv").onclick = () => menu();
+      settle($("card"));
     };
     return;
   }
@@ -345,6 +347,7 @@ const over = () => {
       build();
     };
     if (to) $("lv").onclick = () => menu();
+    settle($("card"));
   };
 };
 const card = (html: string, low = false) => {

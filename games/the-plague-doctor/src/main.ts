@@ -1,5 +1,5 @@
 // The plague doctor: the night with the patients, the morning, the day on the map, and the menus. The rules are in rules.ts.
-import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow } from "../../../shared/kit";
+import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, starRow } from "../../../shared/kit";
 import { unfinished } from "../../../shared/unfinished";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as I from "./icons";
@@ -552,6 +552,7 @@ const end = () => {
   $("ag").onclick = () => start(town.id, true);
   $("lv").onclick = menu;
   wireBacks();
+  settle($("card"));
 };
 /** A lost town is kept, so that one can go back in it later too. */
 const keepGame = () => {

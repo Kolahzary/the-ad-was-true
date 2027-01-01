@@ -11,6 +11,7 @@ import {
   makeBits,
   once,
   saved,
+  settle,
   show,
   starRow,
   still,
@@ -1368,7 +1369,7 @@ const finish = () => {
   $("lv").onclick = menu;
   show("card", true);
   c.scrollTop = 0;
-  (c.querySelector(".go") as HTMLElement | null)?.focus({ preventScroll: true });
+  settle(c);
 };
 const pause = () => {
   if (mode !== "play" || s.over) return;

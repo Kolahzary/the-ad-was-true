@@ -594,6 +594,7 @@ const finish = () => {
       { re: () => play(at), all: menu },
     );
   }
+  settle($("modal"));
 };
 
 /* ---------- the opening: the fake ad, played as badly as they always are ---------- */

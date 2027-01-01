@@ -8,6 +8,7 @@ import {
   levelList,
   makeBits,
   saved,
+  settle,
   show,
   starRow,
   still,
@@ -467,6 +468,7 @@ const lost = (was: boolean, open: number[]) => {
     );
     $("ag").onclick = again;
     $("lv").onclick = menu;
+    settle($("card"));
     size(!still);
   };
   wait = still ? 0 : 1.5;
@@ -500,6 +502,7 @@ const won = () => {
     $("nx").onclick = () => (next ? start(next.id) : menu());
     $("ag").onclick = () => start(c.id);
     if (next) $("lv").onclick = menu;
+    settle($("card"));
     size(!still);
   };
   wait = still ? 0 : 1.7;

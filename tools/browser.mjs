@@ -3390,28 +3390,29 @@ const wrongDoor = async (page, check, look) => {
   check(today.row === 1 && today.day > 20000, "the street of the day counts", JSON.stringify(today));
 };
 
+/** The magician's rings: with a finger along the ring, from a notch where no other ring is near. */
+const turnRing = async (page, ring, by) => {
+  const way = await page.evaluate(
+    ([ring, by]) => {
+      const at = rings.show.t.cross.flatMap((c) => (c.i === ring ? [c.pi] : c.j === ring ? [c.pj] : [])),
+        far = (m) => Math.min(...at.map((q) => Math.min((m - q + 24) % 24, (q - m + 24) % 24))),
+        from = [...Array(24).keys()].sort((a, b) => far(b) - far(a))[0],
+        n = Math.max(6, Math.abs(by) * 3);
+      return Array.from({ length: n + 1 }, (_, k) => rings.on(ring, from + (by * k) / n));
+    },
+    [ring, by],
+  );
+  await page.mouse.move(...way[0]);
+  await page.mouse.down();
+  for (const p of way.slice(1)) await page.mouse.move(...p);
+  await page.mouse.up();
+};
 /** The magician's rings: a bead knocks and it says why, a turn is taken back, and with the rabbit's way everything comes off. */
 const ringsApart = async (page, check, look) => {
   await page.goto(`${origin}${SITE}magicians-rings/index.html`);
   await page.click("#skip");
   await page.click("#lv");
-  /* with a finger along the ring, from a notch where no other ring is near */
-  const drag = async (ring, by) => {
-    const way = await page.evaluate(
-      ([ring, by]) => {
-        const at = rings.show.t.cross.flatMap((c) => (c.i === ring ? [c.pi] : c.j === ring ? [c.pj] : [])),
-          far = (m) => Math.min(...at.map((q) => Math.min((m - q + 24) % 24, (q - m + 24) % 24))),
-          from = [...Array(24).keys()].sort((a, b) => far(b) - far(a))[0],
-          n = Math.max(6, Math.abs(by) * 3);
-        return Array.from({ length: n + 1 }, (_, k) => rings.on(ring, from + (by * k) / n));
-      },
-      [ring, by],
-    );
-    await page.mouse.move(...way[0]);
-    await page.mouse.down();
-    for (const p of way.slice(1)) await page.mouse.move(...p);
-    await page.mouse.up();
-  };
+  const drag = (ring, by) => turnRing(page, ring, by);
   await page.evaluate(() => rings.start("parcel"));
   await page.waitForSelector("#cv:visible");
   await drag(0, 3);
@@ -5891,6 +5892,132 @@ const tappingOn = (game) => async (page, check, look) => {
     await page.evaluate((name) => window[name].menu?.(), name);
   }
 };
+/* ---------- the card at the end, and somebody who is still tapping ---------- */
+/** How the games end that the lists above don't have: in the page, or with the visit's own hands. */
+const JUST_OVER = {
+  ...Object.fromEntries(Object.entries(JUST_WON).map(([g, [name, win, nth]]) => [g, [name, win, nth]])),
+  "gears-at-the-gate": [
+    "gears",
+    (it) => {
+      it.mine = it.spots(it.level.key).map(({ kind, at }) => ({ kind, at }));
+      it.tick(0.01);
+      it.pull();
+      for (let n = 0; n < 9000 && it.mode !== "over"; n++) it.tick(0.05);
+    },
+  ],
+  /* a verdict without a proof */
+  "judge-under-the-tree": [
+    "judge",
+    (it) => {
+      const [clientX, clientY] = it.spot(0);
+      document.getElementById("cv").dispatchEvent(new MouseEvent("click", { clientX, clientY }));
+      document.getElementById("do").click();
+    },
+  ],
+  "magicians-rings": [
+    "rings",
+    async (page) => {
+      for (let k = 0; k < 30; k++) {
+        const to = await page.evaluate(() => {
+          const w = rings.mode === "play" && rings.way()?.turns[0];
+          return w ? [w.ring, rings.leg(w.ring, w.to)] : null;
+        });
+        if (!to) break;
+        await turnRing(page, ...to);
+      }
+    },
+  ],
+  /* nobody gets a cup, night after night */
+  "the-plague-doctor": [
+    "doctor",
+    (it) => {
+      for (let n = 0; n < 300 && it.mode !== "end"; n++) {
+        const give = document.getElementById("give");
+        if (it.mode === "night") (give.dataset.end ? give : document.getElementById("moon")).click();
+        else if (it.mode === "day") document.getElementById("evening").click();
+        else document.querySelector("#card:not([hidden]) .go")?.click();
+        it.tick(0.1);
+      }
+    },
+  ],
+  "the-winter-clearing": [
+    "glade",
+    (it) => it.world.s.events.push({ is: "done", sign: it.world.c.signs.find((q) => q.last).id }),
+  ],
+};
+const CARDS = "#card, #modal, #end, #after";
+const stillTapping = (game) => async (page, check, look) => {
+  const [name, end, nth = 0] = JUST_OVER[game],
+    /* the card that is up: what it is called, and where its buttons are */
+    card = () =>
+      page.evaluate((cards) => {
+        const c = [...document.querySelectorAll(cards)].find((c) => c.offsetHeight && c.querySelector("button"));
+        return c
+          ? {
+              says: c.querySelector("h1, h2")?.textContent ?? "?",
+              at: [...c.querySelectorAll("button")]
+                .map((b) => b.getBoundingClientRect())
+                .filter((r) => r.height && r.bottom < innerHeight)
+                .map((r) => [r.x + r.width / 2, r.y + r.height / 2]),
+            }
+          : null;
+      }, CARDS);
+  await page.clock.install();
+  await page.addInitScript(
+    (key) => (localStorage[key] ??= JSON.stringify({ done: {}, stars: {}, tries: {}, known: [], seen: true })),
+    saves.keys[game],
+  );
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.waitForFunction((name) => window[name] && window.goBack, name);
+  await page.waitForSelector("[data-all]:visible, #skip:visible");
+  await stopTime(page);
+  await page.evaluate(
+    ([name, nth]) => {
+      const it = window[name],
+        all =
+          it.levels ??
+          it.tracks ??
+          it.plans ??
+          it.things ??
+          it.nights ??
+          it.days ??
+          it.houses ??
+          it.cases ??
+          it.shows ??
+          it.maps,
+        id = (it.ORDER ?? it.ids)?.[nth] ?? all?.[nth]?.id ?? document.querySelector("#menu [data-id]")?.dataset.id;
+      (it.start ?? it.go ?? it.play)(name === "wall" || name === "hold" ? nth : name === "town" ? all[nth] : id);
+      /* a word about something new comes first */
+      document.querySelector("#card:not([hidden]) .go")?.click();
+    },
+    [name, nth],
+  );
+  if (/^async/.test(`${end}`)) await end(page);
+  else await page.evaluate(`(${end})(window.${name})`);
+  let now = await card();
+  for (let n = 0; n < 1200 && !now; n++) {
+    await page.clock.runFor(50);
+    now = await card();
+  }
+  check(now, "no card comes at the end");
+  if (!now) return;
+  const { says } = now;
+  /* three taps in a second, on one button after the other */
+  for (let t = 0; t < 5; t++) {
+    await page.mouse.click(...now.at[t % now.at.length]);
+    await page.clock.runFor(330);
+    const then = await card();
+    if (then?.says === says) continue;
+    check(false, `"${says}" is gone after tap ${t + 1}, while somebody is still tapping`);
+    return;
+  }
+  await look("while tapping");
+  /* whoever has stopped finds it as always */
+  await page.clock.runFor(900);
+  await page.click(`:is(${CARDS}):visible .go:visible`);
+  await page.clock.runFor(400);
+  check((await card())?.says !== says, `the first button of "${says}" does nothing`);
+};
 /** From nobody to boss: a tap on Back goes one step back also when the card comes just then, and a day that was thrown away can be fetched. */
 const backAndTheCard = async (page, check, look) => {
   await page.clock.install();
@@ -6216,6 +6343,8 @@ for (const size of SIZES) {
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
   for (const g of games)
     if (JUST_LOST[g]) jobs.push({ run: (b) => visit(b, `tapping on ${g}`, size, false, tappingOn(g)) });
+  for (const g of games)
+    if (JUST_OVER[g]) jobs.push({ run: (b) => visit(b, `still tapping ${g}`, size, false, stillTapping(g)) });
   if (games.includes("from-nobody-to-boss"))
     jobs.push({ run: (b) => visit(b, "back and the card", size, false, backAndTheCard) });
   if (games.includes("something-is-wrong"))

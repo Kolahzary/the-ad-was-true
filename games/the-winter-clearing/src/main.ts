@@ -1,5 +1,5 @@
 // The winter clearing: the finger, the camera, the end of the day and the menus. The rules are in rules.ts, the maps in maps.ts.
-import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still } from "../../../shared/kit";
+import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, starRow, still } from "../../../shared/kit";
 import { unfinished } from "../../../shared/unfinished";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
@@ -293,6 +293,7 @@ const endCard = () => {
     wipeTo = wipeTo ? 0 : 1;
     $("mo").textContent = wipeTo ? "Now" : "This morning";
   };
+  settle($("end"));
 };
 
 /* ---------- menus ---------- */
