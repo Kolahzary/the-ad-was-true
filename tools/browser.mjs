@@ -6896,6 +6896,92 @@ const bugFirst = async (page, check, look) => {
   );
 };
 
+/** Picnic Panic, the last three tables: a finger shuts an umbrella, a second bottle of a kind stays on its card, and only a small one gets up on the cake stand. */
+const lastTables = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}picnic-panic/index.html`);
+  await page.waitForFunction(() => window.picnic);
+  const sit = (id) =>
+      page.evaluate((id) => {
+        picnic.sit(id);
+        document.getElementById("modal").hidden = true;
+        picnic.G.coins = 900;
+      }, id),
+    plate = (i) => page.evaluate((i) => picnic.at(...picnic.PLATES[i]), i),
+    stands = () => page.evaluate(() => picnic.G.tw.map((t) => (t ? t.type[0] + t.lv : "-")).join(" ")),
+    drag = async (from, to) => {
+      await page.mouse.move(...from);
+      await page.mouse.down();
+      await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 4 });
+      await page.mouse.move(...to, { steps: 4 });
+      await page.mouse.up();
+    },
+    card = async (k) => {
+      const r = await page.locator(`[data-k="${k}"]`).boundingBox();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    };
+
+  /* one with an umbrella stands still on the trail, and somebody walks beside him */
+  await sit("brolly");
+  const tip = await page.evaluate(() => {
+    const { G } = picnic;
+    G.wave = 2;
+    picnic.startWave();
+    for (let i = 0; i < 900 && !G.bugs.some((b) => b.cover && b.d > 200); i++) picnic.step(1 / 60);
+    const b = G.bugs.find((b) => b.cover && b.d > 200);
+    for (const q of G.bugs) q.sp = 0;
+    G.q = [];
+    G.thumbCd = 0;
+    picnic.ui.banner = null;
+    return picnic.at(b.x, b.y - 34);
+  });
+  await page.waitForTimeout(300);
+  await look("umbrella open");
+  const open = () => page.evaluate(() => picnic.G.bugs.filter((b) => b.cover).length),
+    before = await open();
+  await page.touchscreen.tap(...tip);
+  check((await open()) === before - 1, "a tap on an umbrella shuts", before - (await open()));
+  await page.waitForTimeout(300);
+  await look("umbrella shut");
+  /* an umbrella over a bottle that could get better: the tap is for the umbrella */
+  const both = await page.evaluate(() => {
+    const { G } = picnic,
+      b = G.bugs.find((b) => !b.cover && b.type === "brolly"),
+      [x, y] = picnic.PLATES[5];
+    picnic.build("ketchup", 5);
+    G.thumbCd = 0;
+    b.cover = true;
+    /* he stands still, half behind the plate */
+    b.hp = b.max = 900;
+    G.bugs = [b];
+    Object.defineProperties(b, { x: { get: () => x + 26, set() {} }, y: { get: () => y + 2, set() {} } });
+    return { at: picnic.at(x + 26, y - 34), coins: G.coins };
+  });
+  await page.touchscreen.tap(...both.at);
+  const after = await page.evaluate(() => [picnic.G.bugs[0].cover, picnic.G.tw[5].lv, picnic.G.coins].join());
+  check(after === `false,1,${both.coins}`, "a tap on an umbrella over a bottle:", after, both.coins);
+
+  await sit("four");
+  await drag(await card("ketchup"), await plate(0));
+  await drag(await card("ketchup"), await plate(1));
+  check((await stands()) === "k1 - - - - -", "one of each, and there stand", await stands());
+  await page.waitForTimeout(200);
+  const word = await page.locator('[data-k="ketchup"] b').textContent();
+  check(word === "1 of 1", "the card of a bottle that stands there says", word);
+  await look("one of each");
+
+  await sit("stand");
+  await drag(await card("ketchup"), await plate(0));
+  await page.touchscreen.tap(...(await plate(0)));
+  await page.touchscreen.tap(...(await plate(0)));
+  check((await stands()) === "k2 - - - - - -", "on the cake stand after two taps:", await stands());
+  await drag(await plate(0), await plate(1));
+  await page.touchscreen.tap(...(await plate(1)));
+  await drag(await plate(1), await plate(0));
+  check((await stands()) === "- k3 - - - - -", "a big one on the cake stand:", await stands());
+  await page.waitForTimeout(300);
+  await look("too big");
+};
+
 /** Picnic Panic: whoever goes on squashing when a card comes by itself presses nothing on it, and one tap later on works at once. */
 const squashingOn = async (page, check, look) => {
   await page.clock.install();
@@ -9019,6 +9105,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "squashing on", size, false, squashingOn) });
+  if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "last tables", size, false, lastTables) });
   if (games.includes("drive-the-digger"))
     jobs.push(
       { run: (b) => visit(b, "where it lies", size, false, whereItLies) },

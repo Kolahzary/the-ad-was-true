@@ -5,6 +5,8 @@
 //   from   the wave from which on a bottle can be bought
 //   tune   numbers that differ from TUNE in rules.js
 //   set    bottles that stand there from the start
+//   one    only one bottle of every kind
+//   stand  the plate that is a high cake stand: who stands there reaches further
 import { curve } from "./trails.js";
 
 /* the first table: everything about it stays as it was */
@@ -603,6 +605,206 @@ const TABLES = [
         ["ant", 30, 0.28, 3, "turns"],
         ["runner", 16, 0.35, 8, "turns"],
         ["wasp", 10, 0.6, 12],
+      ],
+    ],
+  },
+  {
+    id: "brolly",
+    name: "Under the umbrella",
+    say: "Under an umbrella nobody gets wet. Tap it, and it shuts",
+    cake: [338, 330],
+    coins: 220,
+    from: ALL,
+    tune: { ...HARDER, hp: 1.15 },
+    price: { mustard: 200 },
+    plates: [
+      [127, 180],
+      [127, 290],
+      [127, 400],
+      [127, 500],
+      [242, 180],
+      [242, 300],
+      [242, 420],
+      [290, 490],
+    ],
+    ways: [
+      {
+        in: [
+          [-56, 560],
+          [70, 560],
+          [70, 120],
+          [185, 120],
+          [185, 555],
+          [352, 555],
+          [352, 392],
+        ],
+        sign: [44, 480],
+      },
+    ],
+    air: [curve([-56, 250], [120, 60], [330, 130], [318, 330])],
+    airSigns: [[44, 200]],
+    waves: [
+      [["ant", 14, 0.6, 0]],
+      [
+        ["brolly", 1, 1, 0],
+        ["ant", 16, 0.35, 0.5],
+      ],
+      [
+        ["brolly", 3, 3, 0],
+        ["ant", 26, 0.35, 0.5],
+        ["wasp", 2, 1.5, 6],
+      ],
+      [
+        ["brolly", 4, 2.5, 0],
+        ["runner", 16, 0.35, 1],
+        ["beetle", 4, 1.2, 6],
+        ["wasp", 4, 1.2, 9],
+      ],
+      [
+        ["brolly", 6, 1.8, 0],
+        ["ant", 40, 0.22, 0.5],
+        ["beetle", 6, 1, 6],
+        ["wasp", 5, 1, 8],
+      ],
+      [
+        ["brolly", 8, 1.5, 0],
+        ["ant", 50, 0.2, 0.5],
+        ["raccoon", 1, 1, 4],
+        ["beetle", 7, 1, 8],
+        ["wasp", 7, 0.9, 12],
+      ],
+    ],
+  },
+  {
+    id: "four",
+    name: "One of each",
+    say: "Only one bottle of every kind. Where does it stand best?",
+    cake: [210, 574],
+    coins: 220,
+    from: ALL,
+    /* with so few bottles a quick thumb would win alone, so here it gets stronger more slowly */
+    tune: { ...HARDER, hp: 0.52, thumb: 0.15 },
+    price: { mustard: 170 },
+    one: true,
+    plates: [
+      [60, 178],
+      [118, 335],
+      [60, 492],
+      [360, 178],
+      [302, 335],
+      [360, 492],
+    ],
+    ways: [
+      {
+        in: [
+          [-56, 105],
+          [126, 105],
+          [126, 250],
+          [46, 250],
+          [46, 420],
+          [126, 420],
+          [126, 574],
+          [152, 574],
+        ],
+        sign: [44, 300],
+      },
+      {
+        in: [
+          [476, 105],
+          [294, 105],
+          [294, 250],
+          [374, 250],
+          [374, 420],
+          [294, 420],
+          [294, 574],
+          [268, 574],
+        ],
+        sign: [376, 300],
+      },
+    ],
+    air: [curve([476, 250], [300, 60], [60, 260], [205, 530])],
+    airSigns: [[210, 130]],
+    waves: [
+      [["ant", 14, 0.6, 0, 0]],
+      [["runner", 16, 0.45, 0, 1]],
+      [
+        ["ant", 24, 0.35, 0, "turns"],
+        ["beetle", 4, 1.3, 3, 0],
+      ],
+      [
+        ["wasp", 8, 0.8, 0],
+        ["runner", 20, 0.3, 4, 1],
+      ],
+      [
+        ["beetle", 9, 0.9, 0, 0],
+        ["ant", 30, 0.25, 2, 1],
+      ],
+      [
+        ["raccoon", 1, 1, 0, 1],
+        ["ant", 36, 0.22, 3, 0],
+        ["wasp", 10, 0.6, 8],
+        ["beetle", 6, 1, 8, 1],
+      ],
+    ],
+  },
+  {
+    id: "stand",
+    name: "The cake stand",
+    say: "From up there one sees much further. But only one can stand there",
+    cake: [80, 262],
+    coins: 220,
+    from: ALL,
+    tune: { ...HARDER, hp: 1, armor: 1.3 },
+    price: { ketchup: 60, popcorn: 70, mustard: 230 },
+    stand: 0,
+    plates: [
+      [210, 330],
+      [144, 226],
+      [276, 226],
+      [276, 434],
+      [144, 434],
+      [210, 115],
+      [210, 562],
+    ],
+    ways: [
+      {
+        in: [
+          [-56, 160],
+          [340, 160],
+          [340, 500],
+          [80, 500],
+          [80, 330],
+        ],
+        sign: [44, 100],
+      },
+    ],
+    air: [curve([476, 330], [300, 250], [300, 120], [120, 240])],
+    airSigns: [[384, 300]],
+    waves: [
+      [["ant", 14, 0.6, 0]],
+      [
+        ["ant", 12, 0.35, 0],
+        ["runner", 8, 0.35, 5],
+      ],
+      [
+        ["ant", 20, 0.3, 0],
+        ["wasp", 5, 1, 4],
+      ],
+      [
+        ["beetle", 7, 1, 0],
+        ["runner", 20, 0.3, 3],
+      ],
+      [
+        ["ant", 30, 0.25, 0],
+        ["wasp", 9, 0.7, 4],
+        ["beetle", 6, 1, 7],
+      ],
+      [
+        ["raccoon", 1, 1, 0],
+        ["ant", 36, 0.22, 3],
+        ["beetle", 7, 0.9, 6],
+        ["wasp", 9, 0.7, 10],
+        ["runner", 20, 0.25, 14],
       ],
     ],
   },

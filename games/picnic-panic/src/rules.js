@@ -9,7 +9,7 @@ import { markWon } from "../../../shared/updated.ts";
 const W = 420,
   H = 780;
 /* the table of this picnic, see tables.js. The names below change with it */
-let T, PLATES, CAKE, WAVES, LAST, WAYS, AIR;
+let T, PLATES, CAKE, WAVES, LAST, WAYS, AIR, RAIN;
 const trail = (pts) => {
   const line = round(pts, 38);
   return { line, ...makePath(line) };
@@ -22,6 +22,8 @@ const setTable = (id) => {
   LAST = WAVES.length;
   WAYS = T.ways.map((w) => ({ in: trail(w.in), out: w.out && trail(w.out), sign: w.sign }));
   AIR = T.air.map(makePath);
+  /* does anybody bring an umbrella? */
+  RAIN = WAVES.some((w) => w.some(([who]) => who == "brolly"));
 };
 setTable(TABLES[0].id);
 const first = () => T == TABLES[0];
@@ -39,6 +41,8 @@ const BUGS = {
   ant: { hp: 22, sp: 56, pay: 4, soda: 1.6, r: 11 },
   runner: { hp: 17, sp: 104, pay: 4, soda: 1.8, r: 10 },
   beetle: { hp: 105, sp: 40, pay: 12, soda: 5, r: 15, armor: 5 },
+  /* whatever flies runs off his umbrella, for everybody so near to him. Only a finger shuts it, or a soda */
+  brolly: { hp: 60, sp: 46, pay: 9, soda: 3.5, r: 14, cover: 52 },
   wasp: { hp: 44, sp: 58, pay: 8, soda: 3.5, r: 12, fly: 1 },
   stag: { hp: 300, sp: 30, pay: 80, soda: 25, r: 28, armor: 8, boss: 1, grab: 2 },
   raccoon: { hp: 410, sp: 25, pay: 200, soda: 0, r: 34, boss: 1, grab: 4 },
@@ -222,11 +226,15 @@ const mk = (type, lv, i) => ({
   look: 0,
   pop: 1,
 });
+/** How much further one reaches from the high cake stand. */
+const HIGH = 1.65;
+/** How big a bottle on this plate can get. The cake stand wobbles: nobody bigger than 2 can stand there. */
+const top = (i) => (T.stand === i ? 2 : MAXLV);
 const stat = (t) => {
   const b = TOWERS[t.type],
     k = t.lv - 1;
   return {
-    range: b.range * (1 + 0.07 * k),
+    range: b.range * (1 + 0.07 * k) * (T.stand === t.i ? HIGH : 1),
     rate: b.rate * Math.pow(1.06, k) * (1 + 0.2 * P("sugar")),
     dmg: b.dmg * Math.pow(2, k) * (t.type == "mustard" ? 1 + 0.6 * P("dijon") : 1),
     r: (b.r || 0) * (1 + 0.05 * k) * (1 + 0.45 * P("butter")),
@@ -239,6 +247,8 @@ const upCost = (t) => price(t.type) * Math.pow(2, t.lv - 1),
 const price = (type) => T.price?.[type] ?? TOWERS[type].cost;
 const from = (type) => T.from?.[type] ?? TOWERS[type].from;
 const open = (type) => G.wave >= from(type);
+/** On a table with one of each: this one stands there already. */
+const there = (type) => !!T.one && G.tw.some((t) => t?.type == type);
 /* the first bottle starts the picnic. The other tables leave a moment to put more than one */
 const begin = (cd) => {
   if (G.started) return;
@@ -247,7 +257,7 @@ const begin = (cd) => {
 };
 const build = (type, i) => {
   const c = price(type);
-  if (G.tw[i] || G.coins < c || !open(type)) return false;
+  if (G.tw[i] || G.coins < c || !open(type) || there(type)) return false;
   G.coins -= c;
   G.tw[i] = mk(type, 1, i);
   begin(0.9);
@@ -256,7 +266,7 @@ const build = (type, i) => {
 };
 const upgrade = (i) => {
   const t = G.tw[i];
-  if (!t || t.lv >= MAXLV) return false;
+  if (!t || t.lv >= top(i)) return false;
   const c = upCost(t);
   if (G.coins < c) {
     fx("poor", t);
@@ -274,13 +284,17 @@ const moveTo = (a, b) => {
   begin(0.9);
   const s = G.tw[a],
     t = G.tw[b];
-  if (t && t.type == s.type && t.lv == s.lv && t.lv < MAXLV) {
+  if (t && t.type == s.type && t.lv == s.lv && t.lv < top(b)) {
     G.tw[a] = null;
     t.lv++;
     t.pop = 1;
     G.merged = true;
     fx("level", t);
     return "merge";
+  }
+  if (s.lv > top(b) || t?.lv > top(a)) {
+    fx("wobble", s, b);
+    return;
   }
   G.tw[b] = s;
   G.tw[a] = t;
@@ -403,12 +417,22 @@ const spawn = (type, way = 0) => {
     ph: R() * 9,
     push: 0,
   };
+  if (k.cover) b.cover = true;
   place(b);
   G.bugs.push(b);
   if (k.boss) fx("boss", b);
 };
-const hurt = (b, d, pierce) => {
+/** Is there an open umbrella over this bug? */
+const dry = (b) => RAIN && !b.k.fly && G.bugs.some((q) => q.cover && q.hp > 0 && hyp(q.x - b.x, q.y - b.y) < q.k.cover);
+/** His umbrella shuts, and stays shut. */
+const shut = (b) => {
+  b.cover = false;
+  fx("shut", b);
+};
+/** hand: it was the finger or the soda, and not a bottle. */
+const hurt = (b, d, pierce, hand) => {
   if (b.hp <= 0) return;
+  if (!hand && dry(b)) return fx("dry", b);
   if (b.chill > 0 && P("freeze")) d *= 1.4;
   if (!pierce && b.armor) d = Math.max(d * 0.3, d - b.armor);
   b.hp -= d;
@@ -548,7 +572,10 @@ const fire = (t) => {
 /** Is a bug meant by a tap here, and not the bottle whose middle is at (a, b)? It is under the finger, or nearer to it than the bottle. */
 const onBug = (x, y, a, b) =>
   G.bugs.some((q) => {
-    const d = hyp(q.x - x, q.y - y);
+    const d = hyp(q.x - x, q.y - y),
+      /* his umbrella is over him, and over the bottle beside him */
+      over = q.cover ? hyp(q.x - x, q.y - 32 - y) : 99;
+    if (q.hp > 0 && over < 26 && over < hyp(a - x, b - y)) return true;
     return q.hp > 0 && (d < q.k.r + 6 || (d < 26 + q.k.r * 0.4 && d < hyp(a - x, b - y)));
   });
 const squash = (x, y) => {
@@ -559,9 +586,10 @@ const squash = (x, y) => {
     d = 9 * Math.pow(hpOf(G.wave), tune("thumb")) * Math.pow(tune("heavy"), p);
   let n = 0;
   for (const b of G.bugs)
-    if (b.hp > 0 && hyp(b.x - x, b.y - y) < r + b.k.r * 0.4) {
+    /* a tap on his umbrella is a tap on him */
+    if (b.hp > 0 && (hyp(b.x - x, b.y - y) < r + b.k.r * 0.4 || (b.cover && hyp(b.x - x, b.y - 32 - y) < r))) {
       n++;
-      hurt(b, d, p);
+      b.cover ? shut(b) : hurt(b, d, p, 1);
     }
   fx("squash", x, y, r, n);
   return n;
@@ -594,7 +622,8 @@ const step = (dt) => {
         G.blast.hit.add(b);
         if (b.dir > 0 && !b.leaving) b.push = b.k.boss ? 50 : 130;
         b.stun = b.k.boss ? 0.6 : 1.1;
-        hurt(b, 62 * Math.pow(hpOf(G.wave), tune("soda")) * (b.carry && !b.k.boss ? 2 : 1), 1);
+        if (b.cover) shut(b);
+        hurt(b, 62 * Math.pow(hpOf(G.wave), tune("soda")) * (b.carry && !b.k.boss ? 2 : 1), 1, 1);
       }
     if (f <= 0) G.blast = null;
   }
@@ -736,6 +765,8 @@ export {
   step,
   tablesKept,
   take,
+  there,
+  top,
   tune,
   upCost,
   upgrade,
