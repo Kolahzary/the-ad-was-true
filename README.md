@@ -124,7 +124,7 @@ offline. It uses the internet for two things: getting other versions of the game
 locked progress (`Step.java`, only that one address). The games themselves can't load or send anything over the web (WebRTC is the one thing
 Android offers no switch for; no game uses it).
 
-- **Adding a game:** put it in `games/`, add a tile to `site/index.html` (`data-kind`: where the Telegram bot lists it), make its picture for shared
+- **Adding a game:** put it in `games/`, add a tile to `site/index.html` (`data-kind`: where the Telegram bot lists it, `data-more`: what its levels are called, if not levels), say in `SETS` in `tools/faces.mjs` how many there are, make its picture for shared
   links with `node tools/previews.mjs` (after a build), give the page a `window.goBack()`, load
   `../../shared/between.js` before its own script, put an "All games" button (any button with `data-all`) in its menu and on its
   pause card, call `between.played("name of the level")` when one starts, use `between.muted()` and
