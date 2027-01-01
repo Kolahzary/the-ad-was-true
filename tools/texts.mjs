@@ -90,13 +90,10 @@ const inPage = (html, say) => {
   const scripts = [],
     top = { tag: "", kids: [] },
     open = [top],
-    /* a tile in a language of its own is no English sentence */
-    rest = html
-      .replace(/<a\b[^>]*\slang="[\s\S]*?<\/a\s*>/g, "")
-      .replace(/<(script|style|pre)\b[^>]*>([\s\S]*?)<\/\1>/g, (_, tag, body) => {
-        if (tag === "script") scripts.push(body);
-        return "";
-      });
+    rest = html.replace(/<(script|style|pre)\b[^>]*>([\s\S]*?)<\/\1>/g, (_, tag, body) => {
+      if (tag === "script") scripts.push(body);
+      return "";
+    });
   for (const [, close, tag, says, text] of rest.matchAll(
     /<!--[\s\S]*?-->|<!doctype[^>]*>|<(\/?)([a-z][\w-]*)((?:"[^"]*"|[^">])*)>|([^<]+)/gi,
   )) {
@@ -109,15 +106,17 @@ const inPage = (html, say) => {
         open.findLastIndex((e) => e.tag === tag),
       );
     else {
-      const e = { tag, kids: [] };
+      /* the tile of a game in a language of its own is no English sentence, and nothing in it */
+      const e = { tag, kids: [], own: at.own || (tag === "a" && /\slang="/.test(says)) };
       for (const [, k, v] of says.matchAll(/([\w-]+)="([^"]*)"/g))
-        if (SAID.includes(k) && words(v)) say(tidy(plain(v)));
+        if (!e.own && SAID.includes(k) && words(v)) say(tidy(plain(v)));
       at.kids.push(e);
       if (!says.endsWith("/") && !EMPTY.includes(tag)) open.push(e);
     }
   }
   const inside = (e) => (typeof e === "string" ? e : e.kids.map(inside).join(""));
   const visit = (e) => {
+    if (e.own) return;
     const own = e.kids.filter((k) => typeof k === "string" && words(k)),
       kids = e.kids.filter((k) => typeof k !== "string");
     if (own.length && kids.length && kids.every((k) => INLINE.includes(k.tag))) {
