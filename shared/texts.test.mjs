@@ -30,6 +30,9 @@ export const testTexts = async (ok) => {
         ok(all.includes(s), who, "nobody says any more", s);
         ok(places(s) === places(said), who, "other places for numbers or other tags in", said);
         for (const [sign, what] of NOT[l]) ok(!sign.test(said.replace(LATIN, "")), who, what, said);
+        /* "%1" alone is only a number there. Of the people it is "%1'i" */
+        if (l === "tr" && /^(Only )?\d+% (?!more|faster)/.test(s))
+          ok(/%\d+'/.test(said), who, "one percent of whom?", said);
         ok(said === ", " || said === "، " || said === said.trim(), who, "has a space at an end:", said);
         /* one English sentence is one sentence in every language, wherever it stands */
         ok((everywhere.get(s) ?? said) === said, who, "says", said, "and elsewhere", everywhere.get(s));
