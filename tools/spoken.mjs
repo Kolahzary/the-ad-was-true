@@ -1605,6 +1605,166 @@ const GAMES = {
       if (now !== said) await looks(`the ad: ${(said = now)}`);
     }
   },
+  "whole-cakes-only": async (page, see, check) => {
+    await page.evaluate(() => {
+      /* nothing moves by itself while the sentences go by */
+      window.requestAnimationFrame = () => 1;
+      /* what is painted has to stay on the screen */
+      window.tight = new Set();
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...more) {
+        const at = this.getTransform(),
+          half = this.measureText(text).width / 2,
+          [from, to] = [x - half, x + half].map((x) => ((at.a * x + at.c * y + at.e) / this.canvas.width) * innerWidth);
+        if (this.canvas.id === "cv" && (from < 0 || to > innerWidth))
+          tight.add(`${text} from ${Math.round(from)} to ${Math.round(to)} on the screen`);
+        return fillText.call(this, text, x, y, ...more);
+      };
+      window.press = (...keys) => {
+        for (const key of keys) dispatchEvent(new KeyboardEvent("keydown", { key }));
+        cakes.tick(0.01);
+      };
+      /* the day as it begins, without the plates, cats and mice that stand there. A plate in the hand has one slice of each cake */
+      window.plain = (id) => {
+        cakes.start(id);
+        const { state } = cakes;
+        Object.assign(state, { covers: [], under: {}, cats: {}, mice: {} });
+        state.cells.fill(null);
+        state.hand = state.hand.map(() => [1, 1, 1, 1, 1, 1]);
+        cakes.sync();
+        return state;
+      };
+      /* the same day, but nobody bakes this cake, and somebody wants it */
+      window.without = (k) => {
+        const state = plain("d3"),
+          { day } = cakes;
+        window.was ??= { kinds: day.kinds, orders: day.orders, there: day.there };
+        day.kinds = [0, 1, 2, 3, 4, 5].filter((n) => n !== k);
+        day.orders = day.orders.map(() => ({ is: "whole", k }));
+        day.there = [[1, [0, 1, 2, 3, 4, 5].map((n) => +(n === k))]];
+        return state;
+      };
+      window.ends = (over, used) => {
+        Object.assign(cakes.state, { over, used: used ?? cakes.state.used });
+        for (let i = 0; i < 9; i++) cakes.tick(0.3);
+      };
+    });
+    const looks = async (step) => {
+      await see(step);
+      const wrong = await page.evaluate(() => {
+        const all = [...tight];
+        tight.clear();
+        return all;
+      });
+      check(!wrong.length, `${step}:`, wrong.join(", "));
+    };
+    const ids = await page.evaluate(() => cakes.days.map((d) => d.id));
+    for (const id of [...ids, "today"]) {
+      await page.evaluate((id) => (cakes.start(id), cakes.tick(0.5)), id);
+      await looks(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+    }
+    /* how many plates, for three stars, for two and for one. On the day that needs the most */
+    for (const more of [0, 1, 2]) {
+      await page.evaluate((more) => {
+        const { used } = Object.assign(plain("d22"), { used: [27, 37, 99][more] });
+        press("1", "Enter");
+        for (let i = 0; i < 20; i++) cakes.tick(0.2);
+        if (cakes.state.used !== used + 1) throw new Error("the plate was not put down");
+      }, more);
+      await looks(`${["three stars", "two stars", "one star"][more]} can still be had`);
+    }
+    /* what the preview warns of, on the left and on the right */
+    for (const side of ["left", "right"]) {
+      const go = side === "left" ? [] : ["ArrowDown", "ArrowRight", "ArrowRight"];
+      for (let k = 0; k < 6; k++) {
+        await page.evaluate(
+          ([k, go]) => (without(k), press("1", ...(go.length ? go : ["ArrowDown", "ArrowLeft"]))),
+          [k, go],
+        );
+        await looks(`too little of cake ${k}, ${side}`);
+      }
+      await page.evaluate((side) => {
+        Object.assign(cakes.days[2], was);
+        const { cells } = plain("d2"),
+          free = side === "left" ? 3 : 5;
+        cells.forEach((_, i) => (cells[i] = i === free ? null : [1, 1, 1, 1, 1, 1]));
+        cakes.sync();
+        press("1");
+      }, side);
+      await looks(`the counter would be full, ${side}`);
+      for (const n of [2, 3, 4, 5]) {
+        await page.evaluate(
+          ([n, at]) => {
+            plain("d2");
+            cakes.tick(0.01);
+            cakes.sold(n, at);
+            for (let i = 0; i < 6; i++) cakes.tick(0.05);
+          },
+          [n, side === "left" ? 3 : 5],
+        );
+        await looks(`${n} at once, ${side}`);
+      }
+    }
+    /* every reason for a loss */
+    for (let k = 0; k < 6; k++) {
+      await page.evaluate((k) => (without(k), ends("gone")), k);
+      await page.waitForSelector("#card #un:visible");
+      await see(`lost: too little of cake ${k}`);
+    }
+    await page.evaluate(() => {
+      Object.assign(cakes.days[2], was);
+      cakes.start("d2");
+      ends("full");
+    });
+    await page.waitForSelector("#card #un:visible");
+    await see("lost: the counter is full");
+    /* won with three stars, two and one, on a day in between and on the last one */
+    for (const id of ["d3", ids.at(-1)])
+      for (const stars of [3, 2, 1]) {
+        await page.evaluate(
+          ([id, stars]) => {
+            cakes.start(id);
+            const [three, two] = cakes.day.par;
+            ends("done", { 3: three, 2: two, 1: two + 1 }[stars]);
+          },
+          [id, stars],
+        );
+        await page.waitForSelector("#card #ag:visible");
+        await see(`${id}, won with ${stars} stars`);
+      }
+    /* the counter of the day: how it ends, and what the menu says before and after */
+    const now = await page.evaluate(() => {
+      const d = new Date();
+      return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+    });
+    for (const [what, today, used] of [
+      ["never played", { day: 0, used: 0, row: 0 }, 14],
+      ["won yesterday", { day: now - 1, used: 12, row: 1 }, 14],
+      ["a row until yesterday", { day: now - 1, used: 12, row: 12 }, 14],
+      ["won before, now with more", { day: now, used: 12, row: 1 }, 23],
+      ["won before in a row, now with more", { day: now, used: 12, row: 12 }, 23],
+    ]) {
+      await page.evaluate((today) => (Object.assign(cakes.save.today, today), cakes.menu()), today);
+      await see(`the menu, today ${what}`);
+      await page.evaluate((used) => (cakes.start("today"), ends("done", used)), used);
+      await page.waitForSelector("#card #ag:visible");
+      await see(`today ${what}, won`);
+    }
+    await page.evaluate(() => {
+      cakes.save.done = Object.fromEntries(cakes.days.slice(0, 36).map((d) => [d.id, 2]));
+      cakes.menu();
+    });
+    await see("the menu, the old days done");
+    /* the ad to its end */
+    await page.evaluate(() => document.querySelector("#watch").click());
+    let said = "";
+    for (let i = 0; i < 400 && (await page.evaluate(() => cakes.mode)) === "ad"; i++) {
+      const cap = await page.evaluate(() => (cakes.tick(0.1), document.querySelector("#cap").textContent));
+      if (cap !== said) await looks(`the ad: ${(said = cap)}`);
+    }
+  },
   "after-the-rain": async (page, see, check) => {
     const until = (ok) =>
       page.evaluate((ok) => {

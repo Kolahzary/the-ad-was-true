@@ -8,5 +8,23 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "days.ts": [
+      "title",
+      "blurb",
+      "name",
+      "text"
+    ],
+    "today.ts": [
+      "name"
+    ],
+    "art.ts": [
+      "name"
+    ],
+    "main.ts": [
+      "NICE",
+      "AD"
+    ]
   }
 }
