@@ -172,6 +172,22 @@ const round = [
   assert.equal(notes(c), 12);
 }
 
+{
+  /* fish on the first counter never become soup: whoever still waits for soup needs another net, and the arrow says so */
+  const c = begin(day("gate"), {
+    id: "gate",
+    t: 90,
+    cash: 0,
+    fish: 0,
+    soup: 1,
+    own: ["net", "mate", "ice", "kitchen"],
+  });
+  c.fish.bench.n = 12;
+  c.pot.n = 1;
+  assert.deepEqual([advice(c).say, advice(c).goal], ["net", LEFT]);
+  c.pile.n = 2;
+  assert(play(c.day, follower(), { from: c, until: c.t + 60 }).won, "two more pieces are enough for the last bowl");
+}
 /* the number over the river says what would be inside, and it is right when the net closes */
 {
   const c = begin(days[0]),
@@ -225,6 +241,15 @@ if (process.send) {
   if (process.argv[2] === "table") process.exit(0);
   assert(!failed && !faults.length, "a day is not right");
 }
+/* however fast or slowly somebody follows the arrow, it never leaves them standing there with one bowl missing */
+for (const [id, fast] of [
+  ["gate", 0.5],
+  ["seal", 1],
+]) {
+  const follow = follower(fast),
+    c = play(day(id), follow, { dt: 1 / 30, until: 400 });
+  assert(c.won, `${id}: whoever follows the arrow at ${fast} waits for ever: ${c.soup.left} bowls are missing`);
+}
 /* a slow phone plays the same game: 20, 60 and 120 pictures a second */
 {
   const t = [1 / 20, 1 / 60, 1 / 120].map((dt) => play(day("hands"), careful(), { dt }).t);
@@ -244,6 +269,17 @@ if (process.send) {
   assert.equal(notes(d) - d.spent, notes(c) - c.spent);
   assert(Math.abs(d.t - c.t) < 1);
   assert(play(day("gate"), careful(), { from: d }).won, "it can still be won");
+}
+{
+  /* notes that are on their way to a sign count too, whenever somebody leaves */
+  const c = begin(day("last"), { id: "last", t: 9, cash: 600, fish: 90, soup: 60, own: day("last").has });
+  const [s] = c.signs;
+  Object.assign(c.you, { x: s.x, z: s.z });
+  for (let i = 0; i < 90 && c.signs.includes(s); i++) {
+    step(c, 1 / 60, [0, 0]);
+    if (c.signs.includes(s)) assert.equal(keepOf(c).cash, 600, "money got lost on the way to the sign");
+  }
+  assert(s.left < s.price, "nobody paid");
 }
 for (const bad of [undefined, "", "{", "7", "null", '{"done":7}', '{"done":{"a":9},"now":{"id":4}}', '{"now":[]}'])
   assert.deepEqual(loadSave(bad), { done: {}, seen: false, now: null }, `reads ${bad}`);

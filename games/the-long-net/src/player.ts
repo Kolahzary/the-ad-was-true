@@ -13,12 +13,14 @@ const towards = (c: Camp, goal: Spot, near = 0.3): [number, number] => {
 };
 export const idle = (): Player => () => [0, 0];
 /** Goes where the arrow points, and not very fast. */
-export const follower = (): Player => (c) => {
-  const { goal } = advice(c);
-  if (!goal) return [0, 0];
-  const [x, z] = towards(c, c.net.mode === "out" ? goal : wayTo(c.you, goal), 0.2);
-  return [x * 0.72, z * 0.72];
-};
+export const follower =
+  (fast = 0.72): Player =>
+  (c) => {
+    const { goal } = advice(c);
+    if (!goal) return [0, 0];
+    const [x, z] = towards(c, c.net.mode === "out" ? goal : wayTo(c.you, goal), 0.2);
+    return [x * fast, z * fast];
+  };
 /** Half an ellipse from one post to the other. */
 const loop = (mid: number, wide: number, deep: number): Spot[] =>
   Array.from({ length: 9 }, (_, i) => {
@@ -71,7 +73,7 @@ export const careful = (): Player => {
   return (c) => {
     if (c.net.mode !== "out") {
       way = null;
-      return follower()(c).map((v) => v / 0.72) as [number, number];
+      return follower(1)(c);
     }
     if (!way) {
       way = plan(c);

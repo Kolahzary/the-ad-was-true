@@ -19,7 +19,6 @@ import {
   YARD,
   clamp,
   far,
-  mix,
   type Spot,
   type V3,
 } from "./places.ts";
@@ -364,7 +363,7 @@ export const keepOf = (c: Camp): Kept => ({
   id: c.day.id,
   t: Math.round(c.t),
   /* the fish that lie about spoil, the money doesn't */
-  cash: c.cash.n + c.fish.money.n + c.soup.money.n + c.signs.reduce((a, s) => a + s.price - s.left, 0),
+  cash: c.cash.n + c.fish.money.n + c.soup.money.n + c.signs.reduce((a, s) => a + s.price - s.left + s.air, 0),
   fish: c.fish.left,
   soup: c.soup.left,
   own: [...c.own],
@@ -929,9 +928,10 @@ export const advice = (c: Camp): { say: Say; goal: Spot | null; sign?: Sign } =>
   if (near && cash + lying >= Math.min(near.left, 60) && lying > 0)
     return { say: "money", goal: c.fish.money.n >= c.soup.money.n ? MONEY : MONEY2 };
   /* is enough of it caught, or on its way? */
-  const lies = c.pile.n + c.belt.length * 3 + c.mate.arms.n + c.arms.n + c.fish.bench.n + c.pot.n,
-    needs = c.fish.left * 3 + Math.max(0, soupWanted(c)) * 3,
-    enough = lies >= needs,
+  const atFirst = c.fish.left * 3 - c.fish.bench.n - c.belt.length * 3,
+    forPot = soupWanted(c) * 3 - c.pot.n,
+    /* what lies on the first counter never becomes soup, and the pot feeds nobody there */
+    enough = c.pile.n + c.mate.arms.n + c.arms.n >= Math.max(0, atFirst) + Math.max(0, forPot),
     free = !c.arms.n && !c.bowls.n;
   if (free && here(c.table) >= (enough ? 1 : 8) && (enough || !c.cook.on)) return { say: "bowls", goal: TABLE };
   if (
