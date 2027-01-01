@@ -111,7 +111,7 @@
   "{n} plates": "{n} tabak",
   "Too little {cake} left!": "Çok az {cake} kaldı!",
   "Counter full!": "Tezgâh dolu!",
-  "Day {level}, {name}, {n} stars": "Gün {level}, {name}, {n} yıldız",
+  "Day {level}, {name}, {n} stars": "{level}. gün, {name}, {n} yıldız",
   "Done in {n} plates, {row} days in a row": "{n} tabakta bitti, art arda {row} gün",
   "Done in {n} plates": "{n} tabakta bitti",
   "Yesterday is done. And today?": "Dünkü tamam. Ya bugün?",
