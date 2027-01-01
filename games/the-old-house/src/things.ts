@@ -697,7 +697,9 @@ export const ART: Record<string, Art> = {
         g.save();
         g.rotate(-0.1);
         paper(g, 40, 34, "#e2d3a4");
-        words(g, t("NEWS"), 0, -5, 11, "#4a3a34", 0);
+        /* a longer word for it stays on the paper */
+        g.font = "800 11px 'Baloo 2'";
+        words(g, t("NEWS"), 0, -5, Math.min(11, (11 * 34) / g.measureText(t("NEWS")).width), "#4a3a34", 0);
         script(g, -16, 1, 14, 4, 4, "#6b5a44", 0.6);
         script(g, 3, 1, 14, 4, 4, "#6b5a44", 0.6);
         g.restore();
