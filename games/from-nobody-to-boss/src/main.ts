@@ -1,11 +1,13 @@
 // From nobody to boss: the finger, the hours of a day, the cards and the list of days.
 import { $, figures, fonts, frames, keep, leaving, makeBits, saved, settle, show, still, t } from "../../../shared/kit";
+import { dayNow, wonDay } from "../../../shared/day";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { curve, type G } from "./brush";
 import { thing } from "./people";
 import * as R from "./rules";
 import { layout, middle, paint, placeAt, planOf, type Shown, type View, type Walker } from "./scene";
 import { play, wake, type Sound } from "./sound";
+import { todayOf } from "./today";
 import { AD, chapters, days, THE_END, type Day } from "./towns";
 import { about, AGAIN, bed, journey, lossOf, PLACES, wont } from "./words";
 
@@ -15,6 +17,10 @@ interface Save {
   /** 1: the boss, 2: the boss, and with a heart. */
   done: Record<string, number>;
   seen: boolean;
+  /** The day of the day: which one was won last, how many in a row, and how well, as in done. */
+  today: { day: number; row: number; stars?: number };
+  /** The day of the day, left in the middle: where they went so far. */
+  half?: { day: number; did: string };
 }
 /** One hour that can be watched. */
 interface Hour {
@@ -27,8 +33,10 @@ interface Hour {
   /** Fast asleep. */
   bed?: boolean;
 }
-let save: Save = { done: {}, seen: false },
+let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   day: Day = days[0],
+  /** Whose day of the day is open. It stays that one, also when it is won after midnight or tried again. */
+  date = 0,
   w: R.Town = day.town,
   s: R.State = R.begin(w),
   past: R.State[] = [],
@@ -51,7 +59,15 @@ let save: Save = { done: {}, seen: false },
   adT = 0,
   adStep = 0;
 const store = () => keep("boss", JSON.stringify(save)),
-  bits = makeBits();
+  bits = makeBits(),
+  isToday = () => day.id === "today";
+/** Whoever leaves the day of the day in the middle finds it as it was. */
+const keepHalf = () => {
+  if (!isToday()) return;
+  delete save.half;
+  if (went.length && !R.isBoss(to ?? s)) save.half = { day: date, did: went.join("") };
+  store();
+};
 
 /* ---------- the screen ---------- */
 const cv = $("cv") as HTMLCanvasElement,
@@ -119,17 +135,32 @@ const strip = () => {
   /* nothing else is left today */
   $("do").classList.toggle("now", bed && R.moves(w, s).length === 1);
   const n1 = days.indexOf(day) + 1;
-  $("sub").textContent = w.nights
-    ? t("{n} of {all}, day {day} of {days}", { n: n1, all: days.length, day: s.day + 1, days: w.nights + 1 })
-    : t("Day {n} of {all}", { n: n1, all: days.length });
+  $("sub").textContent = isToday()
+    ? t("Hill of the day")
+    : w.nights
+      ? t("{n} of {all}, day {day} of {days}", { n: n1, all: days.length, day: s.day + 1, days: w.nights + 1 })
+      : t("Day {n} of {all}", { n: n1, all: days.length });
 };
 const busy = () => film.length > 0 || !!to;
 
 /* ---------- a day ---------- */
 const ask = () => say("", t("Where to? Tap a place."));
-const start = (id: string) => {
+/** The places from before, without walking there again. A day that was lost goes on one step before that. */
+const goOn = (did: string) => {
+  for (const c of did) {
+    const i = +c,
+      r = w.deals[i] && R.trip(w, s, i);
+    if (!r || r.no || R.isBoss(r.s) || r.s.gone & (1 << R.TOP) || !R.moves(w, r.s).length) break;
+    past.push(s);
+    went.push(i);
+    s = r.s;
+  }
+};
+const start = (id: string, over = false) => {
   wake();
-  day = days.find((d) => d.id === id)!;
+  /* "a new morning" stays on the same day, the list asks for the day that is now */
+  if (id === "today" && (mode === "menu" || !date)) date = dayNow();
+  day = id === "today" ? todayOf(date) : days.find((d) => d.id === id)!;
   w = day.town;
   s = R.begin(w);
   past = [];
@@ -142,19 +173,28 @@ const start = (id: string) => {
   dim = 0;
   finger = null;
   bits.clear();
+  if (isToday()) {
+    if (save.half?.day === date && !over) goOn(save.half.did);
+    else keepHalf();
+  }
   mode = "play";
   only("hud", "panel");
   $("name").textContent = t(day.name);
-  say("", t(day.before), id === "a1" ? t("Tap a place to see what it is.") : "");
+  say(
+    "",
+    t(day.before),
+    id === "a1" || (isToday() && !Object.keys(save.done).length) ? t("Tap a place to see what it is.") : "",
+  );
   strip();
   size();
-  between.played(`${figures(days.indexOf(day) + 1)}, ${t(day.name)}`, day.id);
+  if (isToday()) between.played(t("Hill of the day"));
+  else between.played(`${figures(days.indexOf(day) + 1)}, ${t(day.name)}`, day.id);
 };
 /** A day that somebody has thrown away for a new morning: "Back" can still fetch it. */
 let thrown: { s: R.State; past: R.State[]; went: number[] } | null = null;
 const anew = () => {
   const q = { s: to ?? s, past, went };
-  start(day.id);
+  start(day.id, true);
   if (q.past.length < 2) return;
   thrown = q;
   say("", t(day.before), t("“Back” returns to the day you had."));
@@ -239,6 +279,7 @@ const act = (i: number) => {
   filmU = 0;
   to = r.s;
   went.push(i);
+  keepHalf();
   after = () => arrived(i);
   say(t(PLACES[w.deals[i]!.id].name), "");
   strip();
@@ -276,6 +317,7 @@ const back = () => {
     s = past.pop()!;
     went.pop();
   }
+  keepHalf();
   pick = tip = -1;
   mood = "look";
   dim = 0;
@@ -312,6 +354,14 @@ const lost = () => {
   };
 };
 const keepIt = (q: R.State) => {
+  if (isToday()) {
+    const n = q.heart ? 2 : 1,
+      how = wonDay(save.today, date);
+    if (how !== "late") save.today.stars = how === "first" ? n : Math.max(save.today.stars ?? 0, n);
+    if (save.half?.day === date) delete save.half;
+    store();
+    return;
+  }
   save.done[day.id] = Math.max(save.done[day.id] || 0, q.heart ? 2 : 1);
   markWon(save, day.id);
   store();
@@ -331,22 +381,29 @@ const won = () => {
   }
   keepIt(s);
   const i = days.indexOf(day),
-    next = days.slice(i + 1).find((d) => !save.done[d.id]) ?? days[i + 1],
+    next = isToday() ? undefined : (days.slice(i + 1).find((d) => !save.done[d.id]) ?? days[i + 1]),
     free = w.dusk - s.t,
     kind = days.every((d) => save.done[d.id] === 2),
     deed = !s.heart
       ? t("There was time for a good deed as well. Can you find it?")
       : free
         ? t(free === 1 ? "And an hour of sun left." : "And {n} hours of sun left.", { n: free })
-        : t("And just before the sun went down.");
+        : t("And just before the sun went down."),
+    last = isToday()
+      ? save.today.day === date && save.today.row > 1
+        ? t("{n} days in a row. Tomorrow there is another one.", { n: save.today.row })
+        : t("Tomorrow there is another one.")
+      : next
+        ? ""
+        : t(kind ? THE_END[1] : THE_END[0]);
   wait = still ? 0 : 1.6;
   pending = () => {
     card(
-      `<h2>${t(s.heart ? "A boss with a heart" : "You're the boss!")}</h2><p>${t(day.after)}</p><p class="n">${icon("heart")}<span>${deed}</span></p>${next ? "" : `<p>${t(kind ? THE_END[1] : THE_END[0])}</p>`}<button class="go" id="nx">${t(next ? "Next day" : "All days")}</button><div class="two"><button id="ag">${t(s.heart ? "Again" : "Try for the heart")}</button>${next ? `<button id="lv">${t("All days")}</button>` : ""}</div>`,
+      `<h2>${t(s.heart ? "A boss with a heart" : "You're the boss!")}</h2><p>${t(day.after)}</p><p class="n">${icon("heart")}<span>${deed}</span></p>${last && `<p>${last}</p>`}<button class="go" id="nx">${t(next ? "Next day" : "All days")}</button><div class="two"><button id="ag">${t(s.heart ? "Again" : "Try for the heart")}</button>${next ? `<button id="lv">${t("All days")}</button>` : ""}</div>`,
       true,
     );
     $("nx").onclick = () => (next ? start(next.id) : menu());
-    $("ag").onclick = () => start(day.id);
+    $("ag").onclick = () => start(day.id, true);
     if (next) $("lv").onclick = menu;
     settle($("card"));
   };
@@ -429,6 +486,20 @@ const menu = () => {
         .join("")}</div></section>`;
     })
     .join("");
+  const q = dayNow(),
+    { day: last, row } = save.today;
+  $("day").textContent =
+    last === q
+      ? row > 1
+        ? t("You're the boss. {n} days in a row", { n: row })
+        : t("You're the boss. A new one tomorrow")
+      : save.half?.day === q
+        ? t("Go on where you were")
+        : last === q - 1 && row
+          ? row > 1
+            ? t("{n} days in a row so far", { n: row })
+            : t("One day in a row so far")
+          : t("The same for everybody");
   tellUpdated(save, $("days"));
 };
 /** Only what this day has. */
@@ -607,6 +678,7 @@ $("days").onclick = (e) => {
   const b = (e.target as HTMLElement).closest("button");
   if (b?.dataset.id && !b.disabled) start(b.dataset.id);
 };
+$("today").onclick = () => start("today");
 $("skip").onclick = () => {
   wake();
   yourTurn();
@@ -741,6 +813,10 @@ Object.assign(window, {
       return $("say").textContent;
     },
     days,
+    todayOf,
+    get date() {
+      return date;
+    },
     start,
     menu,
     tick,
@@ -758,6 +834,7 @@ Object.assign(window, {
 save = saved("boss", save);
 /* a save that somebody else wrote into */
 if (!save.done || typeof save.done !== "object") save.done = {};
+if (!save.today || typeof save.today !== "object") save.today = { day: 0, row: 0 };
 fonts().then(() => {
   if (save.seen) menu();
   else startAd();

@@ -150,7 +150,12 @@
     "barber": { "done": { "a1": 3, "a2": 2, "a3": 1, "a4": 2 }, "seen": true },
     "gears": { "done": { "wind": 3, "left": 2, "rust": 1 }, "left": { "hard": "s4,4 s5,3" }, "seen": true },
     "buckets": { "done": { "street": 3, "buckets": 3, "smith": 2, "stove": 1 }, "seen": true },
-    "boss": { "done": { "a1": 2, "a2": 1, "a3": 2 }, "seen": true },
+    "boss": {
+      "done": { "a1": 2, "a2": 1, "a3": 2 },
+      "seen": true,
+      "today": { "day": 20815, "row": 2, "stars": 2 },
+      "half": { "day": 20816, "did": "13" }
+    },
     "judge": { "done": { "goose": 3, "pie": 2, "bell": 1 }, "seen": true },
     "rings": { "done": { "two": 3, "three": 2, "same": 3 }, "seen": true, "today": { "day": 20815, "row": 2 } },
     "runway": { "done": { "field": 3, "hill": 2, "bridge": 1 }, "seen": true },

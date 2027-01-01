@@ -25,6 +25,11 @@
       "blurb",
       "THE_END"
     ],
+    "today.ts": [
+      "name",
+      "before",
+      "afters"
+    ],
     "main.ts": [
       "ADS_SAY"
     ]

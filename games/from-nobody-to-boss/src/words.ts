@@ -243,14 +243,19 @@ export const lossOf = (w: Town, s: State, went: number[]): [string, string] => {
       const k = w.deals.findIndex((x) => x?.dress === d.wear),
         shop = w.deals[k]!,
         coat = d.wear === "coat",
-        wants = t(coat ? "For {place} you need a coat." : "For {place} you need shoes.", there);
+        wants = t(coat ? "For {place} you need a coat." : "For {place} you need shoes.", there),
+        why = trip(w, s, k).no;
+      if (why === "gone") return say(`${wants} ${t("Victor was quicker at {place}.", { place: place(shop) })}`, on);
       if (s.coins < (shop.pay ?? 0))
         return say(
           `${wants} ${t(s.coins ? "That costs {price}, and you have {n}." : "That costs {price}, and you have none.", dear(shop))}`,
           on,
         );
-      if (trip(w, s, k).no === "shut")
-        return say(`${wants} ${t("You had the coins, but the tailor shuts at {n}.", { n: shop.till! })}`, on);
+      if (why === "shut")
+        return say(
+          `${wants} ${t(coat ? "You had the coins, but the tailor shuts at {n}." : "You had the coins, but the shoemaker shuts at {n}.", { n: shop.till! })}`,
+          on,
+        );
       return say(
         `${wants} ${t(coat ? "You had the coins, but no time left to buy it." : "You had the coins, but no time left to buy them.")}`,
         on,

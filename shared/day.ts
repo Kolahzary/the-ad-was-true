@@ -24,7 +24,8 @@ export const wonDay = (today: Row, day: number): "first" | "again" | "late" => {
   if (today.day === day) return "again";
   /* a day that hasn't come yet is from a clock that was wrong once, and must not stop the row for ever */
   if (day < today.day && today.day <= dayNow()) return "late";
-  today.row = today.day === day - 1 ? today.row + 1 : 1;
+  /* a damaged save may know the day and not the row */
+  today.row = today.day === day - 1 ? (today.row || 0) + 1 : 1;
   today.day = day;
   return "first";
 };

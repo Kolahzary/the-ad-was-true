@@ -1,5 +1,6 @@
 // Wins every day twice, quickly and with the good deed, and lets people play who don't look ahead. "table" prints all days.
 import { FACES } from "../../tools/faces.mjs";
+import { moody } from "./src/make.ts";
 import {
   SLEEP,
   TOP,
@@ -12,11 +13,14 @@ import {
   road,
   sleep,
   solve,
-  stateKey,
   step,
   trip,
   walk,
 } from "./src/rules.ts";
+import { pack, unpack } from "./src/code.ts";
+import { DAYS } from "./src/days.ts";
+import { idle, LAZY, lazy, luck, UPWARD } from "./src/judge.ts";
+import { todayOf, weekday } from "./src/today.ts";
 import { AD, chapters, days } from "./src/towns.ts";
 import { AGAIN, PLACES, about, bed, journey, lossOf, wont } from "./src/words.ts";
 
@@ -25,68 +29,6 @@ const ok = (yes, ...what) => {
   if (yes) return;
   bad++;
   console.error("BAD", ...what);
-};
-const cost = (w, s, i) => {
-    const r = trip(w, s, i);
-    return r.walk + r.wait + w.deals[i].t;
-  },
-  up = (w, i) => (w.deals[i].up ?? 0) + (i === TOP ? 50 : 0),
-  net = (w, i) => (w.deals[i].coins ?? 0) - (w.deals[i].pay ?? 0),
-  good = (w, i) => {
-    const d = w.deals[i];
-    return up(w, i) * 2 + (d.coins ?? 0) + (d.dress || d.friend ? 3 : 0) + (d.give || d.heart ? 2 : 0);
-  };
-/** People who take the best of the moment, whatever comes later. */
-const LAZY = {
-  nearest: (w, s, i) => -trip(w, s, i).walk - (i < s.at ? 0.1 : 0),
-  "most levels": (w, s, i) => up(w, i) * 10 + net(w, i) - cost(w, s, i) * 0.1,
-  "most coins": (w, s, i) => net(w, i) * 10 + up(w, i) - cost(w, s, i) * 0.1,
-  quickest: (w, s, i) => -cost(w, s, i),
-  "what closes": (w, s, i) => (w.deals[i].till ? 30 - w.deals[i].till : 0) + good(w, i) * 0.1,
-  "best for the time": (w, s, i) => good(w, i) / (cost(w, s, i) + 0.5),
-  "coins, then levels": (w, s, i) => (s.coins < 4 ? net(w, i) * 5 : up(w, i) * 5) - cost(w, s, i),
-  "from the bottom up": (w, s, i) => -i,
-};
-/** Up the hill, and back only if there is nothing else. */
-const UPWARD = (w, s, i) => (i >= s.at ? 100 - i : i - s.at - 50);
-/** early: goes to bed with so many hours of sun left. top: into the big house as soon as it can be done. */
-const lazy = (w, f, early = 0, top = false) => {
-  let s = begin(w);
-  const way = [];
-  for (;;) {
-    const l = moves(w, s);
-    if (isBoss(s) || !l.length) return { s, way };
-    const by = l.filter((i) => i !== SLEEP),
-      i =
-        top && by.includes(TOP)
-          ? TOP
-          : canSleep(w, s) && (!by.length || w.dusk - s.t <= early)
-            ? SLEEP
-            : by.sort((a, b) => f(w, s, b) - f(w, s, a) || a - b)[0];
-    way.push(i);
-    s = step(w, s, i);
-  }
-};
-/** How often anything that is possible, one after the other, leads up there. To bed only when nothing else is left, that helps them. */
-const luck = (w) => {
-  const memo = new Map(),
-    go = (s) => {
-      if (isBoss(s)) return [1, s.heart ? 1 : 0];
-      const k = stateKey(s),
-        old = memo.get(k);
-      if (old) return old;
-      const all = moves(w, s),
-        l = all.length > 1 ? all.filter((i) => i !== SLEEP) : all,
-        r = [0, 0];
-      for (const i of l) {
-        const q = go(step(w, s, i));
-        r[0] += q[0] / l.length;
-        r[1] += q[1] / l.length;
-      }
-      memo.set(k, r);
-      return r;
-    };
-  return go(begin(w));
 };
 const pc = (x) => `${(x * 100).toFixed(1)}%`,
   table = [];
@@ -172,49 +114,94 @@ days.forEach((d, n) => {
     for (const x of w.deals)
       if (x && x.id !== "top" && !once(x)) ok(AGAIN[x.id], d.id, "nothing to say the second time", x.id);
   } else ok(!moves(w, s).includes(SLEEP) && !canSleep(w, s), d.id, "somebody goes to bed");
-  const other = (change) => {
-    const q = structuredClone(w);
-    change(q);
-    const m = luck(q),
-      a = solve(q, begin(q), true);
-    return m[0] + m[1] > (l[0] + l[1]) * 1.15 || !a || a.t < kind.t;
-  };
-  if (w.rival)
-    ok(
-      other((q) => delete q.rival),
-      d.id,
-      "Victor doesn't matter",
-    );
-  if (w.deals.some((x) => x?.dirty) && w.deals.some((x) => x?.dress === "coat"))
-    ok(
-      other((q) => q.deals.forEach((x) => x && delete x.dirty)),
-      d.id,
-      "the dirt doesn't matter",
-    );
-  if (w.deals.some((x) => x?.till || x?.from))
-    ok(
-      other((q) => q.deals.forEach((x) => x && (delete x.till, delete x.from))),
-      d.id,
-      "the hours don't matter",
-    );
-  if (w.deals.filter((x) => x?.give && !x.take).length > 1)
-    ok(
-      other((q) => (q.deals[q.deals.findIndex((x) => x?.give && !x.take)].friend = true)),
-      d.id,
-      "the hands don't matter",
-    );
-  if (w.stairs.length) {
-    const q = { ...w, stairs: [] },
-      a = solve(q, begin(q), true);
-    const b = solve(q, begin(q), false),
-      m = luck(q);
-    ok(
-      !a || a.t > kind.t || !b || b.t > quick.t || Math.abs(m[0] - l[0]) > l[0] * 0.05,
-      d.id,
-      "the stairs are only there to be looked at",
-    );
-  }
+  for (const why of idle(w, l, kind, quick)) ok(false, d.id, why);
 });
+/* a year of days of the day: what the days of the list have to be, and a little more */
+{
+  ok(DAYS.length === 364, "a year has", DAYS.length, "days");
+  ok(todayOf(20819).name === "Friday with Mia", "1 January 2027 is a Friday, and has", todayOf(20819).name);
+  ok(JSON.stringify(todayOf(5).town) === JSON.stringify(todayOf(369).town), "after a year it begins again");
+  /* what every one of that weekday has, Monday first */
+  const ABOUT = [
+      ["cobbler", "dance"],
+      ["post", "sailor", "baker"],
+      [],
+      ["tailor", "dinner"],
+      ["cart", "piano"],
+      ["florist", "band"],
+      [],
+    ],
+    seen = new Map(),
+    chances = [];
+  for (let n = 0; n < 7; n++) {
+    const { name, before } = todayOf(n);
+    ok(name.length <= 26 && before.length <= 96, "day", n, "too much text", name.length, before.length);
+    for (const k of [n, n + 7]) ok(todayOf(k).after.length <= 90, "day", k, "too much text", todayOf(k).after);
+  }
+  for (const [n, word] of DAYS.entries()) {
+    const w = unpack(word),
+      say = (yes, ...what) => ok(yes, "day", n, ...what),
+      s = begin(w),
+      ids = w.deals.map((d) => d?.id),
+      places = ids.join();
+    say(pack(w) === word, "is another one after packing");
+    say(w.deals.length === 9 && ids[TOP] === "top" && !w.nights, "no big house, or a night");
+    say(!seen.has(places), "has the same places as day", seen.get(places));
+    seen.set(places, n);
+    say(new Set(ids.filter(Boolean)).size === ids.filter(Boolean).length, "has a place twice", places);
+    say(
+      ABOUT[weekday(n)].every((id) => ids.includes(id)),
+      "is not about its weekday",
+      places,
+    );
+    say(!!w.rival === (weekday(n) === 2), "Victor has the wrong day");
+    say(w.deals.some((d) => d?.from || d?.till) === (weekday(n) === 6), "the hours are on the wrong day");
+    for (const [i, x] of w.deals.entries()) {
+      if (!x) continue;
+      const r = trip(w, s, i);
+      say(about(x).length <= 62, "too much text", about(x));
+      say((r.no ? wont(w, i, r.no) : journey(x, r)).length > 5, "nothing to say", x.id, r.no);
+    }
+    const quick = solve(w, s, false),
+      kind = solve(w, s, true);
+    say(quick && kind, "can't be won");
+    if (!quick || !kind) continue;
+    for (const [{ way }, heart] of [
+      [quick, false],
+      [kind, true],
+    ]) {
+      const end = way.reduce((q, i) => (say(!trip(w, q, i).no, "stuck at", i), trip(w, q, i).s), s);
+      say(isBoss(end) && end.t <= w.dusk && end.level >= w.deals[TOP].lv && (end.heart || !heart), "not up there");
+    }
+    /* as long as one in the middle of the list */
+    say(quick.way.length >= 4 && kind.way.length >= 5 && kind.way.length <= 8, "too short or too long", kind.way);
+    for (const [k, f] of Object.entries({ ...LAZY, upward: UPWARD })) {
+      const r = lazy(w, f);
+      if (!isBoss(r.s)) {
+        const text = lossOf(w, r.s, r.way)[1];
+        say(text.length > 20 && text.length < 210 && !/undefined|NaN/.test(text), k, "says", text);
+        /* it names only who is there today, and says so when Victor was at the shop first */
+        for (const [id, { name }] of Object.entries(PLACES))
+          say(ids.includes(id) || !text.includes(name.replace(/^The /, "the ")), k, "blames", name, "who isn't there");
+        const shop = w.deals.findIndex(
+          (d) => d?.dress && text.includes(`you need ${d.dress === "coat" ? "a coat" : "shoes"}`),
+        );
+        if (shop >= 0 && trip(w, r.s, shop).no === "gone")
+          say(/Victor was quicker/.test(text), k, "doesn't say who was at the shop first", text);
+      }
+      say(!isBoss(r.s), "lazy people get up there:", k);
+    }
+    say(moody(w) <= 0.03, "people who change their habit get up there", moody(w));
+    const l = luck(w);
+    chances.push(l[0]);
+    say(l[0] <= 0.08 && l[1] <= 0.035, "too easy by chance", l);
+    say(l[0] >= 0.005, "hardly anybody finds a way", l);
+    for (const why of idle(w, l, kind, quick)) say(false, why);
+  }
+  chances.sort((a, b) => a - b);
+  if (process.argv.includes("table"))
+    console.log("a year, by chance", [0, 91, 182, 273, 363].map((i) => pc(chances[i])).join(" "));
+}
 /* the rules, one by one */
 {
   const w = {

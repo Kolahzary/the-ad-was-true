@@ -335,6 +335,8 @@ for (const [src, want] of [
     ["doctor", { "game-mill": { town: "mill", did: "dawn" } }],
     ["zombies", { half: { day: 20816, did: 312 } }],
     ["zombies", { half: { did: "0312" } }],
+    ["boss", { half: { day: 20816, did: 13 } }],
+    ["boss", { half: { did: "13" } }],
   ])
     ok(!goes(k, more), "takes a broken one", more);
 }
@@ -435,15 +437,27 @@ for (const [src, want] of [
     { builds: ["lamp", "bath"], know: ["a", "b"] },
   );
   is("cakes", today(9, 2, { used: 3 }), today(8, 7, { used: 1 }), { today: { day: 9, row: 2, used: 3 } });
-  /* a floor of the day left in the middle: the newer day, and of the same day the one from here */
+  /* a floor of the day left in the middle: the newer day, and of the same day the one that got further, or the one from here */
   const half = (day, did) => ({ done: {}, half: { day, did, hint: false } });
   is("zombies", half(8, "0123"), half(9, "4"), { half: { day: 9, did: "4", hint: false } });
-  is("zombies", half(9, "01"), half(9, "0123"), { half: { day: 9, did: "01", hint: false } });
+  is("zombies", half(9, "01"), half(9, "0123"), { half: { day: 9, did: "0123", hint: false } });
+  is("zombies", half(9, "01"), half(9, "45"), { half: { day: 9, did: "01", hint: false } });
   is("zombies", { done: { first: 2 } }, half(9, "01"), {
     done: { first: 2 },
     half: { day: 9, did: "01", hint: false },
   });
   is("zombies", today(9, 2), today(8, 7), { today: { day: 9, row: 2 } });
+  /* a hill of the day left in the middle: the same */
+  {
+    const half = (day, did) => ({ done: {}, half: { day, did } });
+    is("boss", half(8, "0123"), half(9, "4"), { half: { day: 9, did: "4" } });
+    is("boss", half(9, "01"), half(9, "0123"), { half: { day: 9, did: "0123" } });
+    is("boss", half(9, "0123"), half(9, "45"), { half: { day: 9, did: "0123" } });
+    is("boss", half(9, "01"), half(9, "45"), { half: { day: 9, did: "01" } });
+    is("boss", half(9, "01"), half(8, "0123"), { half: { day: 9, did: "01" } });
+    is("boss", { done: { a1: 2 } }, half(9, "01"), { done: { a1: 2 }, half: { day: 9, did: "01" } });
+    is("boss", today(9, 2, { stars: 1 }), today(9, 2, { stars: 2 }), { today: { day: 9, row: 2, stars: 2 } });
+  }
   is("court", { done: {}, week: null }, { done: {}, week: { seed: 7, did: ["+"] } }, { week: { seed: 7, did: ["+"] } });
   /* a day or a town that is begun on each: the one here stays in front, the one from there stands beside it */
   const { day } = JSON.parse(all.glade),
@@ -1090,6 +1104,7 @@ for (const [what, more, persisted, game, want] of [
     ["yesterday's, won after midnight", after(now - 2, 4, now - 1), "first -1 5 2"],
     ["yesterday's, when today is done already", after(now, 4, now - 1), "late 0 4 2"],
     ["after a clock that was wrong", after(now + 300, 9, now), "first 0 1 2"],
+    ["the day after, in a damaged save without a row", after(now - 1, undefined, now), "first 0 1 2"],
   ])
     ok(is === want, what, is, "not", want);
   /* whoever asks the clock at the moment of the win gives yesterday's place to today */
