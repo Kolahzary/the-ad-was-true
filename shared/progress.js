@@ -106,7 +106,15 @@ const SHAPES = {
   barber: like(stars, ["done"]),
   gears: like({ ...stars, left: each(text) }, ["done"]),
   buckets: like(stars, ["done"]),
-  boss: like(stars, ["done"]),
+  boss: like(
+    {
+      ...stars,
+      today: like({ day: num, row: num, stars: num }, ["day"]),
+      /* the day of the day, left in the middle: every place so far, one sign each */
+      half: like({ day: num, did: text }, ["day", "did"]),
+    },
+    ["done"],
+  ),
   judge: like(stars, ["done"]),
   rings: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   runway: like(stars, ["done"]),
@@ -255,6 +263,7 @@ const better = (key, a, b) => {
     else if (k === "runs") out[k] = every(x, y, (p, q) => later(p, q, "wave"));
     else if (["tries", "as", "left"].includes(k)) out[k] = { ...y, ...x };
     else if (k === "today") out[k] = later(x, y, "day", "row", "stars");
+    else if (k === "half") out[k] = later(x, y, "day");
     else if (k === "strange" || (k === "day" && plain(x) && "n" in x)) out[k] = later(x, y, "n", "run", "stars");
     else if (k === "seen") out[k] = x || y;
   }

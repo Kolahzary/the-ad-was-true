@@ -5141,6 +5141,12 @@ const DAILY = {
     document.getElementById("off").click();
     for (let n = 0; n < 900 && fins.mode !== "over"; n++) fins.tick(0.5);
   },
+  "from-nobody-to-boss": () => {
+    for (const i of boss.solve(true).way) {
+      boss.act(i);
+      for (let n = 0; boss.busy && n < 900; n++) boss.tick(0.05);
+    }
+  },
   "small-fish-big-sea": () => {
     const s = reef.s,
       boss = s.fish.find((f) => f.boss);
@@ -5212,6 +5218,7 @@ const HANDLE = {
   "drive-the-digger": "digger",
   "everything-fits": "flat",
   "fins-or-shoes": "fins",
+  "from-nobody-to-boss": "boss",
   "small-fish-big-sea": "reef",
   "something-is-wrong": "wrong",
   "the-mending-shop": "mend",
@@ -5220,6 +5227,78 @@ const HANDLE = {
   "three-tools": "house",
   "under-the-sand": "sand",
   "whole-cakes-only": "cakes",
+};
+/** From nobody to boss: the day of the day, left in the middle, is as it was on coming back. Somebody who has played for long. */
+const dayOfTheDay = async (page, check, look) => {
+  const old = { done: { a1: 2, a2: 1 }, seen: true };
+  await page.addInitScript((old) => {
+    if (!localStorage.boss) localStorage.boss = JSON.stringify(old);
+  }, old);
+  const open = async () => {
+      await page.goto(`${origin}${SITE}from-nobody-to-boss/index.html`);
+      await page.waitForSelector("#today:visible");
+    },
+    line = () => page.locator("#day").textContent(),
+    saved = () => page.evaluate(() => JSON.parse(localStorage.boss)),
+    stand = () => page.evaluate(() => JSON.stringify([boss.date, boss.s])),
+    /* walks there and waits until the walk is over */
+    walk = (to) =>
+      page.evaluate((to) => {
+        for (const i of to) {
+          boss.act(i);
+          for (let n = 0; boss.busy && n < 900; n++) boss.tick(0.05);
+        }
+      }, to);
+  await open();
+  check((await line()) === "The same for everybody", "before the first one the button says", await line());
+  await look("the button");
+  await page.click("#today");
+  check(
+    (await page.textContent("#sub")) === "Hill of the day",
+    "under the name it says",
+    await page.textContent("#sub"),
+  );
+  await page.waitForTimeout(300);
+  await look("the day");
+  const before = await stand(),
+    way = await page.evaluate(() => boss.solve(true).way);
+  await walk(way.slice(0, 2));
+  const middle = await stand();
+  check(middle !== before, "two places lead nowhere");
+  /* on the way to the third one the phone closes the page: that walk counts */
+  await page.evaluate((i) => boss.act(i), way[2]);
+  await open();
+  check((await line()) === "Go on where you were", "left in the middle, the button says", await line());
+  await page.click("#today");
+  check(
+    (await page.evaluate(() => boss.s.done.toString(2).replaceAll("0", "").length)) === 3,
+    "back again",
+    await stand(),
+  );
+  await page.click("#back");
+  check((await stand()) === middle, "one step back it is", await stand(), "not", middle);
+  /* a new morning forgets it, and "Back" can still fetch it */
+  await page.click("#home");
+  await page.click("#ag");
+  check((await stand()) === before, "a new morning begins at", await stand());
+  check((await saved()).half === undefined, "a new morning keeps the old steps");
+  await page.click("#back");
+  check((await stand()) === middle && (await saved()).half?.did.length === 2, "the day from before", await stand());
+  await walk(way.slice(2));
+  await page.evaluate(() => boss.tick(3));
+  await page.waitForSelector("#card #nx:visible");
+  const card = await page.locator("#card").textContent();
+  check(/A boss with a heart.*Tomorrow there is another one/.test(card), "won, and the card says", card);
+  await look("won");
+  await page.click("#nx");
+  check((await line()) === "You're the boss. A new one tomorrow", "won, the button says", await line());
+  const now = await saved();
+  check(now.today.row === 1 && now.today.stars === 2 && now.half === undefined, "saved", JSON.stringify(now));
+  check(
+    JSON.stringify(now.done) === JSON.stringify(old.done),
+    "it changes the days of the list",
+    JSON.stringify(now.done),
+  );
 };
 /** Begun at 23:58 with a row of four days, won at 00:07: it counts for the day it belongs to, and the new day is still to be played. */
 const overMidnight = (game) => async (page, check, look) => {
@@ -5994,6 +6073,8 @@ for (const size of SIZES) {
     if (JUST_WON[g]) jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, goneBeforeTheCard(g)) });
   for (const g of games)
     if (DAILY[g]) jobs.push({ run: (b) => visit(b, `over midnight ${g}`, size, false, overMidnight(g)) });
+  if (games.includes("from-nobody-to-boss"))
+    jobs.push({ run: (b) => visit(b, "day of the day", size, false, dayOfTheDay) });
   if (games.includes("after-the-rain")) jobs.push({ run: (b) => visit(b, "wrong door", size, false, wrongDoor) });
   if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });
   if (games.includes("the-short-runway")) {

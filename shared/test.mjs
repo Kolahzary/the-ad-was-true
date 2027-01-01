@@ -429,6 +429,14 @@ for (const [src, want] of [
     { builds: ["lamp", "bath"], know: ["a", "b"] },
   );
   is("cakes", today(9, 2, { used: 3 }), today(8, 7, { used: 1 }), { today: { day: 9, row: 2, used: 3 } });
+  /* a day of the day left in the middle: the newer day, and of the same day the one from here */
+  {
+    const half = (day, did) => ({ done: {}, half: { day, did } });
+    is("boss", half(8, "0123"), half(9, "4"), { half: { day: 9, did: "4" } });
+    is("boss", half(9, "01"), half(9, "0123"), { half: { day: 9, did: "01" } });
+    is("boss", { done: { a1: 2 } }, half(9, "01"), { done: { a1: 2 }, half: { day: 9, did: "01" } });
+    is("boss", today(9, 2, { stars: 1 }), today(9, 2, { stars: 2 }), { today: { day: 9, row: 2, stars: 2 } });
+  }
   is("court", { done: {}, week: null }, { done: {}, week: { seed: 7, did: ["+"] } }, { week: { seed: 7, did: ["+"] } });
   /* a day or a town that is begun on each: the one here stays in front, the one from there stands beside it */
   const { day } = JSON.parse(all.glade),
