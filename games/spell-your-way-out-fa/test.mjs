@@ -53,7 +53,7 @@ function* steps(scene, S, word) {
   for (const [k, b] of Object.entries(S.others)) {
     const was = fresh.others[k];
     assert(was && Math.abs(b.x - was.x) < 4 && b.y === was.y && b.face === was.face, `${name}: ${k} is somewhere else`);
-    assert(!b.hold, `${name}: ${k} still holds something`);
+    assert(!b.hold && b.look === was.look, `${name}: ${k} still holds something, or looks different`);
   }
 }
 const run = (scene, order, word) => {

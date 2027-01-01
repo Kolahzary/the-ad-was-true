@@ -4,7 +4,7 @@
 // One way to write each letter: ی and ک, never the Arabic ones. آ and ا are two letters.
 import { C, critter, curve, done, line, oval, poly, rod, box, words } from "../../spell-your-way-out/src/art.ts";
 import type { G } from "../../spell-your-way-out/src/art.ts";
-import { like, speak } from "../../spell-your-way-out/src/things.ts";
+import { like, speak, THINGS as ALL } from "../../spell-your-way-out/src/things.ts";
 import type { Kind, Thing } from "../../spell-your-way-out/src/things.ts";
 type Draw = Thing["draw"];
 /** One of ours. Behind it stands the English word for a thing that behaves, sits on his head and fits into its small picture in the same way. */
@@ -273,7 +273,7 @@ export const THINGS: Record<string, Thing> = {
   }),
   /* ---------- at the gate: ک ل ا ه ب آ ---------- */
   کلاه: like("HAT", "کلاه. مال خودش نیست، ولی بهش میاد."),
-  کاه: T("look", "یه پر کاه. بعضی‌ها ازش کوه می‌سازن.", (g) => {
+  کاه: T("look", "کاه. بعضی‌ها ازش کوه می‌سازن.", (g) => {
     for (let i = 0; i < 9; i++) rod(g, [-12 + i * 3, 18, -18 + i * 4.6, -16 + (i % 3) * 4], "#f0cf62", 1.8);
     line(g, [-10, 5, 12, 5], C.redD, 4);
   }),
@@ -801,4 +801,43 @@ export const THINGS: Record<string, Thing> = {
       flower(g, x, y, 2.6, C.redD, 4);
   }),
 };
+/* how big ones fit on the card: how tall and how wide they are. They stand on their feet */
+for (const [w, [tall, wide]] of Object.entries({
+  سد: [74, 70],
+  در: [86, 50],
+  کلبه: [66, 68],
+  تپه: [46, 98],
+  تاکسی: [45, 72],
+  سنگر: [42, 96],
+  بانک: [60, 80],
+  دکان: [56, 76],
+  کمد: [88, 54],
+  مانکن: [70, 26],
+  کرگس: [50, 50],
+  کبک: [32, 44],
+})) {
+  const s = Math.min(0.86, 40 / tall, 48 / wide);
+  THINGS[w].small = { s, y: (tall * s) / 2 - 1 };
+}
+/* and these are held in the middle */
+for (const w of ["نان", "سنگک"]) THINGS[w].small = { s: 0.72, y: 0 };
+THINGS.گرز.small = { s: 0.72, y: 1 };
+THINGS.کک.small = { s: 1.3, y: 0 };
 speak(THINGS);
+/* what only a scene brings in: nobody can spell these */
+Object.assign(ALL, {
+  arrow: T("look", "تیر.", (g) => {
+    rod(g, [-22, 0, 20, 0], C.cream, 2);
+    poly(g, [18, -5, 28, 0, 18, 5]);
+    done(g, C.ironL, 1.8);
+    for (const y of [-1, 1]) line(g, [-22, 0, -28, y * 6], C.red, 2.4);
+  }),
+  "old hat": T("look", "کلاه بابابزرگ.", (g) => {
+    /* as he wears it */
+    box(g, -10, -8, 20, 12, [5, 5, 0, 0]);
+    done(g, "#7a6a5a", 2);
+    line(g, [-10, 1, 10, 1], C.redD, 2);
+    box(g, -17, 2.5, 34, 4.5, 2);
+    done(g, "#7a6a5a", 2);
+  }),
+});

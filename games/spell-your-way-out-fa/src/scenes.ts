@@ -84,6 +84,23 @@ const lane = (g: G, top: number) => {
   box(g, -6, top - 6, 372, 10, 2);
   done(g, "#b98a55");
 };
+/** The window in the morning. */
+const morning = (g: G, x: number, y: number, w: number, h: number) => {
+  box(g, x - w / 2 - 6, y - h / 2 - 6, w + 12, h + 12, 3);
+  done(g, "#8d88a8");
+  box(g, x - w / 2, y - h / 2, w, h, 0);
+  done(g, "#a9dcf8", 0);
+  oval(g, x + w * 0.22, y - h * 0.14, 9);
+  done(g, C.gold, 0);
+  for (const [a, b] of [
+    [-20, 12],
+    [-10, 8],
+    [0, 13],
+  ]) {
+    oval(g, x + a, y + b, 9);
+    done(g, "#fff", 0);
+  }
+};
 const carpet = (g: G, x: number, w: number) => {
   poly(g, [x, 256, x + w, 256, x + w + 16, 276, x - 16, 276]);
   done(g, "#a8323c");
@@ -126,7 +143,7 @@ const home1: Scene = {
   },
   back: (g, S, t) => {
     P.room(g, "#e9c79a", "#e2bd8c", "#b98a5c", "#d0a274");
-    P.window_(g, 64, 112, 66, 54);
+    morning(g, 64, 112, 66, 54);
     /* the picture that hangs a little crooked in every home */
     g.save();
     g.translate(154, 112);
@@ -696,7 +713,7 @@ const gate: Scene = {
     *کاه(S) {
       yield* take(S, "کاه", 0.5);
       mood(S.others.host, "sing", "up");
-      S.say("همسایه از همین یه پر کاه، یه کوه قصه ساخت.");
+      S.say("همسایه از همین کاه، یه کوه قصه ساخت.");
       S.cue("talk", 30, 160);
       yield* wait(1.3);
       mood(S.hero, "asleep");
@@ -1308,7 +1325,7 @@ const baker: Scene = {
       S.cue("thud", 76, 250);
       mood(h, "sly", "kneel");
       yield* wait(0.5);
-      yield* guest(S, "seasick", 22, -40);
+      yield* guest(S, "late", 22, -40);
       S.say("تا اون سنگر گرفت، یکی دیگه جاش رو تو صف گرفت.");
       yield* wait(2.1);
       gone(S, p);
@@ -1316,9 +1333,10 @@ const baker: Scene = {
     },
     *کرگس(S) {
       const p = add(S, "کرگس", 420, 40, { flip: true });
-      yield* to(p, { x: 190, y: 62 }, 0.9);
+      /* on the hat of the last one */
+      yield* to(p, { x: 124, y: 181 }, 0.9);
       S.cue("beast");
-      S.say("کرگس اومد بالای صف نشست. یعنی خیلی طول می‌کشه.");
+      S.say("کرگس نشست رو کلاه نفر آخر. یعنی خیلی طول می‌کشه.");
       mood(S.hero, "wow", "stand");
       yield* wait(2.3);
       yield* to(p, { x: -50, y: 0 }, 0.8);
@@ -1551,7 +1569,7 @@ const fees: Scene = {
       S.cue("dig", 118, 245);
       mood(S.others.boss, "angry", "up");
       S.cue("huh", 232, 150);
-      S.say("یه بار شن! «بنایی بی‌اجازه؟! اون هم موقع خواب ظهر؟!»");
+      S.say("یه بار شن! «بنایی بی‌اجازه؟! اون هم این وقت شب؟!»");
       yield* wait(2.5);
       gone(S, p);
     },
@@ -1582,8 +1600,10 @@ const lift: Scene = {
     P.room(g, "#a9b7c9", "#9fadc0", "#6f7486", "#8b90a2");
     /* open all the way up */
     box(g, 30, P.TOP, 88, 330 - P.TOP - 88, 0);
-    g.fillStyle = "#8fc4ea";
+    g.fillStyle = "#3a3f7c";
     g.fillRect(34, P.TOP, 80, 74 - P.TOP);
+    g.fillStyle = "#fff";
+    for (let i = 0; i < 40; i++) g.fillRect(36 + spot(i, 3) * 74, 70 - spot(i, 5) * 440, 2, 2);
     line(g, [34, P.TOP, 34, 74, 114, 74, 114, P.TOP], C.ink, 3);
     /* the lift */
     box(g, 168, 126, 82, 124, 3);
@@ -1871,7 +1891,7 @@ const table: Scene = {
     *کمان(S) {
       const h = S.hero;
       yield* take(S, "کمان", 0.5);
-      const p = add(S, "PENCIL", h.x + 26, 205);
+      const p = add(S, "arrow", h.x + 26, 205);
       S.cue("whoosh");
       S.say("مثل آرش! تیرش تا خود نونوایی رفت. نون نیاورد.");
       yield* arc(p, 430, 70, 50, 0.9);
@@ -1886,14 +1906,17 @@ const table: Scene = {
       const p = let_go(S);
       S.cue("whoosh");
       yield* arc(p, 196, 168, 50, 0.6, 9);
-      const hat = add(S, "HAT", 202, 170);
+      const hat = add(S, "old hat", 202, 170);
+      S.others.dad.look = "bald";
       mood(S.others.dad, "angry", "up");
       yield* both(arc(p, h.x + 22, 210, 30, 0.5), arc(hat, h.x + 22, 206, 30, 0.5));
       S.cue("huh", 202, 150);
       S.say("کمند انداخت. کلاه بابابزرگ رو گرفت. نون که سر نداره.");
       yield* wait(2.3);
       gone(S, p);
+      yield* arc(hat, 202, 170, 40, 0.5);
       gone(S, hat, false);
+      S.others.dad.look = "father";
     },
     *مانکن(S) {
       const h = S.hero,
