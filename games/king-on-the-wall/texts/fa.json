@@ -1,6 +1,6 @@
 {
   "A garden with three lanes. Angry vegetables march down them to a wall, where the king stands with a crossbow": "باغی با سه مسیر. سبزی‌های عصبانی به طرف دیواری میان که شاه با کمان روش وایساده",
-  "Pause": "مکث",
+  "Pause": "توقف",
   "Game speed, now 1x": "سرعت بازی، الان ۱×",
   "King on the wall": "شاه روی دیوار",
   "Wall": "دیوار",
@@ -120,17 +120,17 @@
   "The king's bow helps in every lane.": "کمان شاه توی هر مسیری به درد می‌خوره.",
   "The big spoon hits a whole crowd at once.": "قاشق بزرگ یه جمعیت رو یه‌جا می‌زنه.",
   "Point the king at the lane that needs him most.": "شاه رو بفرست به مسیری که بیشتر از همه لازمش داره.",
-  "You beat the ad!": "از تبلیغ بردی!",
+  "You beat the ad!": "تبلیغ رو شکست دادی!",
   "The wall stands!": "دیوار سر پاست!",
   "Wall at {n} of 100.": "دیوار: {n} از ۱۰۰.",
   "45 gives two stars, 80 gives three.": "برای دو ستاره ۴۵ لازمه، برای سه ستاره ۸۰.",
   "80 gives three stars.": "برای سه ستاره ۸۰ لازمه.",
   "Play again": "دوباره بازی کن",
-  "Just like in the ad": "درست مثل تبلیغ",
+  "Just like in the ad": "دقیقاً مثل تبلیغ",
   "They got over the wall in wave {n} of {all}.": "توی موج {n} از {all} از دیوار رد شدن.",
   "They are getting tired: each of them is a little weaker next time.": "دارن خسته می‌شن: دفعه‌ی بعد هر کدوم یه کم ضعیف‌ترن.",
   "You start with {n} extra coins next time.": "دفعه‌ی بعد با {n} سکه‌ی اضافه شروع می‌کنی.",
   "Sorry": "ببخشید",
-  "The 3D library could not be loaded. Check your connection and reload.": "بخش سه‌بعدی بازی بار نشد. اینترنتت رو چک کن و صفحه رو دوباره باز کن.",
+  "The 3D library could not be loaded. Check your connection and reload.": "بخش سه‌بعدی بازی بارگذاری نشد. اینترنتت رو چک کن و صفحه رو دوباره باز کن.",
   "This game needs WebGL, which this browser has turned off.": "این بازی WebGL لازم داره که توی این مرورگر خاموشه."
 }
