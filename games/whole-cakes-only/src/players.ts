@@ -9,7 +9,9 @@ export const value = (d: Day, s: State) => {
   if (s.over === "done") return 1000 - s.used;
   if (s.over) return -500;
   let v = s.done.filter(Boolean).length * 26 + s.sold * 4;
-  const free = R.places(d, s).length;
+  const places = R.places(d, s),
+    free = places.length,
+    open = d.orders.filter((_, j) => !s.done[j]);
   v += free * 5 - (free < 3 ? (3 - free) * 14 : 0);
   /* what a mouse will take: good when nobody wants it, bad when somebody does */
   for (const [i, m] of Object.entries(s.mice)) {
@@ -26,12 +28,12 @@ export const value = (d: Day, s: State) => {
       many = p.filter(Boolean).length;
     v += Math.max(...p.map((q) => q * q)) * 0.35 - (many - 1) * 2.4;
     if (n === 6 && many > 1) v -= 4;
-    for (const o of d.orders.filter((_, j) => !s.done[j]))
+    for (const o of open)
       if (o.is === "whole" || o.is === "small") v += p[o.k] * 0.25;
       else if (o.is === "half" && n === p[o.k] + p[o.l] && p[o.k] && p[o.l] && p[o.k] < 5 && p[o.l] < 5)
         v += n * 1.7 + 2.4;
     /* room to breathe around */
-    v += R.around(d, i).filter((q) => R.isFree(d, s, q)).length * 0.3;
+    v += R.around(d, i).filter((q) => places.includes(q)).length * 0.3;
     /* and close to a glass with something under it */
     v += R.around(d, i).filter((q) => s.under[q]).length * Math.max(...p) * 0.5;
   });

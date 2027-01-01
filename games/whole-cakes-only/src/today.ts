@@ -50,8 +50,15 @@ export const todayOf = (n: number): Day => {
       },
       runs = [1, 2, 3].map((i) => P.play(d, P.good(i), 80));
     if (runs.some((s) => s.over !== "done")) continue;
-    const used = runs.map((s) => s.used).sort((a, b) => a - b);
-    d.par = [used[1], Math.ceil(used[1] * 1.3) + 1];
+    /* Nine more tries, each only as long as it can still be one of the two best. On some mornings most of them wait long for a cake of
+       two kinds: three stars would be for hardly anything. On others one is lucky: nobody else would get them. */
+    let [least, second] = runs.map((s) => s.used).sort((a, b) => a - b);
+    for (let i = 4; i <= 12; i++) {
+      const s = P.play(d, P.good(i), second - 1);
+      if (s.over === "done") [least, second] = [least, s.used].sort((a, b) => a - b);
+    }
+    const three = Math.max(Math.ceil(least * 1.1), Math.min(Math.ceil(least * 1.3), second));
+    d.par = [three, Math.ceil(three * 1.3) + 1];
     return d;
   }
 };
