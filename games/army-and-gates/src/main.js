@@ -1,5 +1,5 @@
 // The game on screen: the bar at the top, cards, the fake ad, controls and the loop.
-import { $, figures, fonts, keep, percent, saved, t } from "../../../shared/kit";
+import { $, figures, fonts, keep, percent, saved, settle, t } from "../../../shared/kit";
 import { clamp, lerp } from "../../../shared/maths.ts";
 import { cross, door, hang, rest, sign, toList } from "./crossing.js";
 import { m4, render } from "./draw.js";
@@ -76,6 +76,11 @@ const modal = (h, won) => {
     $("modal").hidden = false;
     $("modal").querySelector("button")?.focus({ preventScroll: true });
   },
+  /** The same for a card that comes by itself: whoever is still tapping presses nothing on it. */
+  after = (h, won) => {
+    modal(h, won);
+    settle($("modal"));
+  },
   close = () => {
     $("modal").hidden = true;
     wake();
@@ -134,6 +139,7 @@ const winModal = () => {
     `<h2>${end ? t("You beat the ad!") : t("Level {n} clear", { n: G.lv })}</h2><div class="stars">${[0, 1, 2].map((i) => star(i < s)).join("")}</div><div class="big">${figures(G.n)}</div><p>${t(end ? "survivors. Nobody in the ads ever got this far. It goes on for ever from here." : "survivors")}</p>`,
     G.lv,
   );
+  settle($("modal"));
 };
 /** The rewards after level lv, under what the card says above them. */
 const pick = (head, lv) => {
@@ -171,17 +177,24 @@ const loseModal = () => {
   const near = G.boss
     ? t("The boss had {part} health left.", { part: percent(Math.ceil((G.boss.hp / G.boss.max) * 100)) })
     : t("You got {part} of the way.", { part: percent(Math.round(clamp(G.d / G.L.len, 0, 1) * 100)) });
-  modal(
+  after(
     `<h2>${t("Just like in the ad")}</h2><p>${near}<br>${t("Reinforcements: +{n} soldiers next try.", { n: more })}</p><button class="go" id="again">${t("Try level {n} again", { n: G.lv })}</button>${save.lv > 1 ? `<button class="go alt" id="zero">${t("Start over from level 1")}</button>` : ""}`,
   );
   $("again").onclick = play;
   if ($("zero")) $("zero").onclick = reset0;
 };
+/** Starting over asks once more, and hears the answer only after nobody has tapped there for so many milliseconds: no double tap and no
+    thumb that goes on tapping can erase anything. The button is pale until then. */
+const CALM = 1500;
 const reset0 = (e) => {
-  const b = e.currentTarget;
-  if (!b.sure) {
-    b.sure = 1;
+  const b = e.currentTarget,
+    early = !b.sure || e.timeStamp - b.sure < CALM;
+  if (early) {
+    b.sure = e.timeStamp;
     b.textContent = t("Tap again to erase progress");
+    b.setAttribute("aria-disabled", "true");
+    clearTimeout(b.calm);
+    b.calm = setTimeout(() => b.removeAttribute("aria-disabled"), CALM);
     return;
   }
   setSave({ lv: 1, perks: {}, best: save.best, tries: 0 });
@@ -426,4 +439,4 @@ window.goBack = () => {
 };
 start({});
 
-export { close, gunIcon, keepWin, loseModal, modal, play, star, store, winModal, yourTurn };
+export { after, close, gunIcon, keepWin, loseModal, modal, play, star, store, winModal, yourTurn };

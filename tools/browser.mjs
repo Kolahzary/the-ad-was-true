@@ -5711,6 +5711,100 @@ const backAndTheCard = async (page, check, look) => {
   check(await page.isDisabled("#back"), "a day of one step can be fetched");
 };
 
+/** Army and gates: nobody who is still tapping after a level, and no double tap, starts the whole road over or takes a reward unread. */
+const noQuickErase = async (page, check, look) => {
+  const old = { lv: 15, perks: { squad: 2, medic: 1 }, best: 14, tries: 1 },
+    kept = () => page.evaluate(() => JSON.parse(localStorage.army)),
+    same = (s) => s.lv === old.lv && JSON.stringify(s.perks) === JSON.stringify(old.perks),
+    middle = async (id) => {
+      const r = await page.locator(id).boundingBox();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    },
+    /* taps at one place, every so many milliseconds */
+    tapping = async ([x, y], every, secs) => {
+      for (let t = 0; t < secs * 1000; t += every) {
+        await page.mouse.click(x, y);
+        await page.clock.runFor(every);
+      }
+    },
+    /* level 15 from its start, with the old save: without loading the page again, which takes long */
+    begin = () =>
+      page.evaluate((old) => {
+        localStorage.army = JSON.stringify(old);
+        army.save = old;
+        army.play();
+      }, old),
+    /* one soldier alone on the road, until the game itself says that it is over */
+    lose = async () => {
+      await begin();
+      await page.evaluate(() => {
+        for (let i = 0; i < 60 * 200 && !army.G.over; i++) {
+          if (army.G.n > 1) army.G.n = 1;
+          army.step(1 / 60);
+        }
+      });
+      check((await page.evaluate(() => army.G.over)) === "lose", "one soldier alone doesn't lose level 15");
+      for (let n = 0; n < 40 && !(await page.isVisible("#zero")); n++) await page.clock.runFor(50);
+      check(await page.isVisible("#zero"), "no card after the loss");
+    };
+  await page.clock.install();
+  /* without a graphics card one picture of the bridge takes long, and nobody looks at them here */
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 2000);
+  });
+  await page.addInitScript((old) => (localStorage.army ??= JSON.stringify(old)), old);
+  await page.goto(`${origin}${SITE}army-and-gates/index.html`);
+  await page.waitForSelector("#pl:visible");
+  await stopTime(page);
+  /* the card has been there for long, and then a double tap */
+  const twice = async (where) => {
+    await page.clock.runFor(3000);
+    await tapping(await middle("#zero"), 150, 0.3);
+    check(same(await kept()), "a double tap", where, "leaves", JSON.stringify(await kept()));
+    check((await page.locator("#zero").textContent()) === "Tap again to erase progress", "nothing asks", where);
+  };
+  await twice("at the start");
+  await begin();
+  await page.evaluate(() => army.pause());
+  await twice("in the pause");
+  await lose();
+  await look("lost");
+  await page.mouse.click(...(await middle("#again")));
+  check(await page.isVisible("#again"), "the first tap as the card comes presses its first button");
+  for (const every of [150, 300, 600, 1000]) {
+    await lose();
+    await tapping(await middle("#zero"), every, 6);
+    check(same(await kept()), "tapping on every", every, "ms leaves", JSON.stringify(await kept()));
+  }
+  await lose();
+  await twice("after a loss");
+  await look("asked");
+  /* whoever means it waits a moment */
+  await page.clock.runFor(1600);
+  await look("may erase");
+  await page.mouse.click(...(await middle("#zero")));
+  const fresh = await kept();
+  check(fresh.lv === 1 && !Object.keys(fresh.perks).length, "a slow second tap leaves", JSON.stringify(fresh));
+  /* the card after a win: no reward before it was read */
+  await begin();
+  await page.evaluate(() => {
+    const { G } = army;
+    G.en = [];
+    G.ents = [];
+    G.d = G.L.len;
+    for (let i = 0; i < 3000 && !G.over; i++) {
+      if (G.boss) G.boss.hp = 0;
+      army.step(1 / 60);
+    }
+  });
+  for (let n = 0; n < 60 && !(await page.isVisible("#modal .perk")); n++) await page.clock.runFor(50);
+  const gift = await page.locator("#modal .perk").first().boundingBox();
+  await tapping([gift.x + 60, gift.y + 30], 300, 1.5);
+  check((await kept()).gifts?.length === 3, "somebody tapping on took a reward:", JSON.stringify(await kept()));
+  await page.clock.runFor(900);
+  await page.click("#modal .perk");
+  check(!(await kept()).gifts, "a reward can't be taken after a moment");
+};
 /** Army and gates, Picnic Panic: left on the card with the rewards, and the same choice is there again. One is given, and only once. */
 const rewardKept = (game) => async (page, check, look) => {
   const army = game === "army-and-gates",
@@ -5923,6 +6017,8 @@ for (const size of SIZES) {
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "squashing on", size, false, squashingOn) });
   if (games.includes("drive-the-digger"))
     jobs.push({ run: (b) => visit(b, "where it lies", size, false, whereItLies) });
+  if (games.includes("army-and-gates"))
+    jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, false, noQuickErase) });
   for (const g of ["army-and-gates", "picnic-panic"])
     if (games.includes(g)) jobs.push({ run: (b) => visit(b, `reward kept ${g}`, size, false, rewardKept(g)) });
   for (const g of ["army-and-gates", "picnic-panic"])

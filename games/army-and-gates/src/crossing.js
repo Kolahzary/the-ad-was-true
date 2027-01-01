@@ -2,7 +2,7 @@
 import { $, figures, keep, saved, t } from "../../../shared/kit";
 import { cost, parts } from "./bridges.js";
 import { BRIDGES, CHAPTERS } from "./levels.js";
-import { close, gunIcon, modal, play, star } from "./main.js";
+import { after, close, gunIcon, modal, play, star } from "./main.js";
 import { G, mark, newRun, save } from "./rules.js";
 import { V } from "./scene.js";
 
@@ -146,7 +146,7 @@ const crossed = () => {
     all = sum() === ALL,
     on = `<button class="go" id="on">${t(last ? "All bridges" : "Next bridge")}</button>`,
     again = `<button class="go${stars ? " alt" : ""}" id="again">${t(stars ? "Again" : "Try again")}</button>`;
-  modal(
+  after(
     stars
       ? `<h2 class="low">${t(last && all ? "Every door is open" : "The door is open")}</h2><div class="stars">${[0, 1, 2].map((k) => star(k < stars)).join("")}</div><p>${t("{n} of you made it.", { n })}${stars < 3 ? ` ${t("For {stars} stars it takes {n}.", { stars: stars + 1, n: b.need[stars] })}` : ""} ${why}</p>${map(b, trail, bad)}${on}${again}`
       : `<h2 class="low">${t(n ? "Not enough to push" : "Nobody left")}</h2><p>${n ? t("You are {n}, and the door opens for {need}.", { n, need: b.need[0] }) : t("The door would have opened for {n}.", { n: b.need[0] })} ${why}</p>${map(b, trail, bad)}${again}<button class="go alt" id="more">${t("All bridges")}</button>`,
