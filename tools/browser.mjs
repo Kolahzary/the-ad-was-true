@@ -5518,6 +5518,18 @@ const overMidnight = (game) => async (page, check, look) => {
 /** Each game with such a moment: what it is called in the page, how it gets to the moment after the last move, which level is played,
     and how many seconds the card may take from there. */
 const JUST_WON = {
+  /* the last gates tapped ahead, and everybody runs */
+  "bring-the-sheep-home": [
+    "herd",
+    (it) => {
+      for (const i of it.best()) {
+        const [clientX, clientY] = it.gate(i);
+        document.getElementById("cv").dispatchEvent(new MouseEvent("click", { clientX, clientY }));
+      }
+    },
+    4,
+    30,
+  ],
   "dig-to-the-fish": ["digfish", (it) => (it.game.outcome = { won: true, stars: 3, fish: 0 })],
   "drive-the-digger": ["digger", DAILY["drive-the-digger"]],
   "escape-the-zombies": ["zombies", (it) => (it.state.over = "out")],
@@ -5553,6 +5565,18 @@ const JUST_WON = {
         for (let n = 0; it.busy && n < 90; n++) it.tick(0.05);
         it.act(v);
       }
+    },
+  ],
+  /* the proof, one thing tried after the other, and then the drum */
+  "judge-under-the-tree": [
+    "judge",
+    (it) => {
+      document.querySelector('#tests [data-t="1"]').click();
+      document.getElementById("do").click();
+      while (it.busy) it.tick(0.1);
+      const [clientX, clientY] = it.spot(Math.log2(it.open()[0]));
+      document.getElementById("cv").dispatchEvent(new MouseEvent("click", { clientX, clientY }));
+      document.getElementById("do").click();
     },
   ],
   "keep-them-warm": ["warm", (it) => (it.state.done = true)],
@@ -5712,7 +5736,7 @@ const goneBeforeTheCard = (game) => async (page, check, look) => {
     await page.evaluate(
       ([name, nth]) => {
         const it = window[name],
-          all = it.levels ?? it.tracks ?? it.plans ?? it.things ?? it.nights ?? it.days ?? it.houses,
+          all = it.levels ?? it.tracks ?? it.plans ?? it.things ?? it.nights ?? it.days ?? it.houses ?? it.cases,
           id = (it.ORDER ?? it.ids)?.[nth] ?? all?.[nth]?.id;
         (it.start ?? it.go ?? it.play)(name === "wall" || name === "hold" ? nth : name === "town" ? all[nth] : id);
         /* a word about something new comes first */

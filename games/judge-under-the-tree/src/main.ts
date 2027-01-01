@@ -429,6 +429,7 @@ const tryIt = () => {
   strip();
   play(NOISE(t));
 };
+const starsNow = () => Math.max(1, 3 - wrong - (helped ? 1 : 0));
 const blame = () => {
   if (mode !== "play" || busy() || R.bits(pick).length !== (c.pair || c.hand ? 2 : 1)) return;
   const r = R.verdict(c, s, pick, turn, sol.all, tends()),
@@ -436,6 +437,12 @@ const blame = () => {
   blamed = pick;
   right = r.right;
   mode = "over";
+  /* now, not after the drum: whoever leaves before that has won too */
+  if (r.right) {
+    save.done[c.id] = Math.max(save.done[c.id] || 0, starsNow());
+    markWon(save, c.id);
+    store();
+  }
   pick = 0;
   test = tip = -1;
   strip();
@@ -475,7 +482,7 @@ const lost = (was: boolean, open: number[]) => {
 };
 const won = () => {
   play("won");
-  const stars = Math.max(1, 3 - wrong - (helped ? 1 : 0));
+  const stars = starsNow();
   for (const i of R.bits((1 << c.who.length) - 1))
     bits.burst(
       v.spots[i][0],
@@ -489,9 +496,6 @@ const won = () => {
       2,
     );
   say(`<b>${itWas(did)}</b><span>And you can prove it.</span>`);
-  save.done[c.id] = Math.max(save.done[c.id] || 0, stars);
-  markWon(save, c.id);
-  store();
   const i = cases.indexOf(c),
     next = cases.slice(i + 1).find((x) => !save.done[x.id]) ?? cases[i + 1];
   after = () => {

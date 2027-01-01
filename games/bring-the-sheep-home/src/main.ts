@@ -1,6 +1,20 @@
 // Bring the sheep home: open the gates one after the other, and everybody does what they always do.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, clamp, figures, fonts, frames, keep, makeBits, saved, show, still, t } from "../../../shared/kit";
+import {
+  $,
+  clamp,
+  figures,
+  fonts,
+  frames,
+  keep,
+  leaving,
+  makeBits,
+  saved,
+  settle,
+  show,
+  still,
+  t,
+} from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { barnAt, calm, flockPoint, gatePoint, ground, heart, high, P, scene, view, wide } from "./draw.ts";
 import { AD, CHAPTERS, DAYS, type Ground } from "./fields.ts";
@@ -294,19 +308,33 @@ const ASLEEP = [
   "Somebody snores already.",
   "The straw is warm, and the door is shut.",
 ];
+const keepIt = () => {
+  if (isToday()) wonDay(save.today, day);
+  else {
+    save.done[now.id] = Math.max(save.done[now.id] || 0, helped ? 1 : 2);
+    markWon(save, now.id);
+  }
+  store();
+};
+/** The last gate is open, and they still run: leaving before everybody is home must not lose the win. */
+const keepWin = () => {
+  if ((mode !== "play" && mode !== "pause") || !running) return;
+  let end = R.copy(s);
+  for (let k = 0; k < 6000 && R.tick(f, end); k++);
+  R.settle(f, end);
+  /* and the gates that were tapped ahead */
+  for (const i of queue) if (!end.caught && !end.home && R.canTap(f, end, i)) end = R.tap(f, end, i);
+  if (end.home) keepIt();
+};
+leaving(keepWin);
 const won = () => {
   mode = "over";
   play("home");
   const n = helped ? 1 : 2;
   let more = helped ? "" : t("Without taking back one gate!");
-  if (isToday()) {
-    wonDay(save.today, day);
+  keepIt();
+  if (isToday())
     more += ` ${save.today.row > 1 ? t("{n} days in a row.", { n: save.today.row }) : t("Tomorrow there is another one.")}`;
-  } else {
-    save.done[now.id] = Math.max(save.done[now.id] || 0, n);
-    markWon(save, now.id);
-  }
-  store();
   const [a, b] = barnAt(f);
   for (let i = 0; i < 3; i++)
     bits.burst(v.x + a * v.k, v.y + (b - 24) * v.k, 16, ["#ffc928", "#fff", "#ff9ecb"], 200, 240, 4 * v.k, 1.1, 1);
@@ -325,6 +353,7 @@ const won = () => {
     $("nx").onclick = () => (last ? menu() : start(to.id));
     $("ag").onclick = () => start(now.id);
     if (!last) $("lv").onclick = menu;
+    settle($("card"));
   };
 };
 const resume = () => {
@@ -334,6 +363,7 @@ const resume = () => {
 };
 const pause = () => {
   if (mode !== "play") return;
+  keepWin();
   mode = "pause";
   const l = [
     "sheep",
