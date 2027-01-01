@@ -2433,10 +2433,28 @@ const theLongNet = async (page, check, look) => {
         far = Math.hypot(right, up);
       await page.mouse.move(x + (far > 0.25 ? (right / far) * 40 : 0), y - (far > 0.25 ? (up / far) * 40 : 0));
     };
+  /* who has never walked is told how, also after a tap that did nothing */
+  const hint = () => page.textContent("#hint:visible");
+  check(/drag/.test(await hint()), "the first day begins without a word about dragging:", await hint());
+  await look("how to walk");
+  await on(14);
+  check(/drag/.test(await hint()), "nobody has walked, and the word about dragging is gone:", await hint());
   await page.mouse.move(x, y);
   await page.mouse.down();
   let s = await on(1.5);
   check(s.net === "idle" && s.hauls === 0, "a finger that rests swims away");
+  await page.mouse.move(x - 40, y);
+  await on(0.4);
+  check(!/drag/.test(await hint()), "the word about dragging stays after the first steps");
+  await page.mouse.up();
+  await on(1);
+  await page.mouse.click(x, y);
+  await on(0.1);
+  check(/drag/.test(await hint()), "a tap does nothing, and nobody says why:", await hint());
+  await on(5);
+  check(!/drag/.test(await hint()), "the word about dragging never goes");
+  await page.mouse.move(x, y);
+  await page.mouse.down();
   const round = [
     [-6.6, -4],
     [-3, -6.4],
