@@ -1,6 +1,6 @@
 {
   "An island with a winding path. Orcs march down it, your soldiers march up": "یه جزیره با یه راه پیچ‌درپیچ. اورک‌ها ازش میان پایین، سربازهات می‌رن بالا",
-  "Pause": "مکث",
+  "Pause": "توقف",
   "Hold the path": "راه رو نگه دار",
   "Your castle": "قلعه‌ی تو",
   "The bridge is done. Here they come!": "پل تموم شد. دارن میان!",
@@ -38,7 +38,7 @@
   "{n} of {all} stars": "{n} ستاره از {all} تا",
   "Five new islands are waiting!": "پنج تا جزیره‌ی جدید منتظرته!",
   "You know this ad. This time you can pick up the coins.": "این تبلیغ رو دیدی. این دفعه می‌تونی سکه‌ها رو جمع کنی.",
-  "Play {name}": "بازی: {name}",
+  "Play {name}": "شروع {name}",
   "{n} of 3 stars": "{n} ستاره از ۳ تا",
   "{name}, fort {n} of {all}": "{name}، دژ {n} از {all}",
   "Keep going": "ادامه بده",
