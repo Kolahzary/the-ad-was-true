@@ -377,6 +377,7 @@
   "That costs {price}, and you have {n}.": "Ücreti {price}, sende {n} var.",
   "That costs {price}, and you have none.": "Ücreti {price}, sende hiç yok.",
   "You had the coins, but the tailor shuts at {n}.": "Paran vardı, ama terzi saat {n} deyince kapatıyor.",
+  "You had the coins, but the shoemaker shuts at {n}.": "Paran vardı, ama ayakkabıcı saat {n} deyince kapatıyor.",
   "You had the coins, but no time left to buy it.": "Paran vardı, ama onu almaya vaktin kalmadı.",
   "You had the coins, but no time left to buy them.": "Paran vardı, ama onları almaya vaktin kalmadı.",
   "For {place} you were missing {thing}.": "{place}: eksiğin şuydu: {thing}."

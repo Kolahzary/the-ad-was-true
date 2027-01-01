@@ -180,6 +180,14 @@ days.forEach((d, n) => {
       if (!isBoss(r.s)) {
         const text = lossOf(w, r.s, r.way)[1];
         say(text.length > 20 && text.length < 210 && !/undefined|NaN/.test(text), k, "says", text);
+        /* it names only who is there today, and says so when Victor was at the shop first */
+        for (const [id, { name }] of Object.entries(PLACES))
+          say(ids.includes(id) || !text.includes(name.replace(/^The /, "the ")), k, "blames", name, "who isn't there");
+        const shop = w.deals.findIndex(
+          (d) => d?.dress && text.includes(`you need ${d.dress === "coat" ? "a coat" : "shoes"}`),
+        );
+        if (shop >= 0 && trip(w, r.s, shop).no === "gone")
+          say(/Victor was quicker/.test(text), k, "doesn't say who was at the shop first", text);
       }
       say(!isBoss(r.s), "lazy people get up there:", k);
     }

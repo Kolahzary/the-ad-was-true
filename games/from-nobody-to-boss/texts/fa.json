@@ -377,6 +377,7 @@
   "That costs {price}, and you have {n}.": "{price} خرج داره و تو {n} تا داری.",
   "That costs {price}, and you have none.": "{price} خرج داره و تو هیچی نداری.",
   "You had the coins, but the tailor shuts at {n}.": "پولش رو داشتی، ولی خیاط ساعت {n} می‌بنده.",
+  "You had the coins, but the shoemaker shuts at {n}.": "پولش رو داشتی، ولی کفاش ساعت {n} می‌بنده.",
   "You had the coins, but no time left to buy it.": "پولش رو داشتی، ولی دیگه وقت نبود بخریش.",
   "You had the coins, but no time left to buy them.": "پولش رو داشتی، ولی دیگه وقت نبود بخریشون.",
   "For {place} you were missing {thing}.": "{place}: چیزی که کم داشتی: {thing}."
