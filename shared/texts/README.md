@@ -115,3 +115,7 @@ Sentences that were put over word by word and had to be written again. They come
 - **"Right"** is `doğru söylüyor` and `راست می‌گه` for who tells the truth. `haklı` is who wins a quarrel. Who lies for fun is a `şakacı` and a `دروغگو`: `شوخ` is somebody funny.
 - **"Look twice"**, "the left side is yours" and other sayings: find what people say there, `Gözünü dört aç`, `حواست جمع باشه`.
 - **With keys** is `با صفحه‌کلید` at the beginning of a sentence. `با کلیدها` could open a door.
+- **Steep, fast, slow:** `تند` is both steep and fast, and `آروم` is slow, quiet and calm. Say `شیب تند`, `سریع`, `سرعتت کم`. The same for `پست`: post, a job and a low person, so
+  letters are `نامه‌ها`.
+- **One word alone** in Persian is often another word: `سیر` is garlic before it is full, `بار` a load. `سیر شدم`, `سوشی‌بار` say it.
+- **"It can work out"** is not `می‌شه` alone: `از این‌جا هنوز راه داره`, `Buradan hâlâ çözülür`.
