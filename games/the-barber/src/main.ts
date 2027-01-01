@@ -15,12 +15,14 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { C, line as stroke, words, type G } from "./brush";
 import {
   chapters,
   filmOf,
   levels,
+  ouches,
   seat,
   starsFor,
   type Customer,
@@ -182,10 +184,10 @@ const cutLine = (l: Line, s: Snip | null, gold = false) => {
     g.strokeStyle = "#ff5a6e";
     g.lineWidth = 10;
     for (const { lock, at: a } of s.hits) {
-      const t = trail(head(), lock, { wet: head().wet ? 1 : 0 }, a);
-      if (t.length < 2) continue;
+      const way = trail(head(), lock, { wet: head().wet ? 1 : 0 }, a);
+      if (way.length < 2) continue;
       g.beginPath();
-      for (const [x, y] of t) g.lineTo(x, y);
+      for (const [x, y] of way) g.lineTo(x, y);
       g.stroke();
     }
     g.restore();
@@ -199,11 +201,10 @@ const cutLine = (l: Line, s: Snip | null, gold = false) => {
   const [ax, ay, bx, by] = l;
   blades(g, bx, by, Math.atan2(by - ay, bx - ax), 0.3);
   if (s && s.hits.length) {
-    const t = fingers(s.off),
-      up = Math.min(y1, y2) < 60;
+    const up = Math.min(y1, y2) < 60;
     words(
       g,
-      t[0].toUpperCase() + t.slice(1),
+      fingers(s.off),
       clamp((x1 + x2) / 2, 70, 290),
       up ? Math.max(y1, y2) + 34 : Math.min(y1, y2) - 16,
       20,
@@ -252,7 +253,7 @@ const draw = (dt: number) => {
     V.place(g, s.place, time, s.day.wet, s.day.wind);
     const seen = {
       wet: s.day.wet ? 1 : 0,
-      mood: (!told ? "calm" : bad ? (/Ow|Mum|cold|freez/.test(bad) ? "shock" : "oops") : "glad") as Mood,
+      mood: (!told ? "calm" : bad ? (ouches.has(bad) ? "shock" : "oops") : "glad") as Mood,
       time,
       blow: s.day.wind ? s.day.wind * 0.5 : 0,
       hat: s.hat,
@@ -316,15 +317,7 @@ const draw = (dt: number) => {
     const o = level.people[waits()],
       [bx, by, r] = BENCH;
     V.waiting(g, o.look, heads[waits()], bx, by, r, time);
-    words(
-      g,
-      o.name.replace("Your ", "").replace(/^./, (q) => q.toUpperCase()),
-      bx,
-      by + r + 9,
-      15,
-      "#fff",
-      5,
-    );
+    words(g, o.bench ?? o.name, bx, by + r + 9, 15, "#fff", 5);
   }
   for (const f of falls) {
     f.at += dt;
@@ -396,21 +389,18 @@ const say = (s: string, own = false) => {
   $("say").classList.toggle("own", own);
 };
 const count = () => {
-  const left = level.tea - spent;
+  const left = level.tea - spent,
+    { name } = who();
   $("name").textContent =
     level.people.length < 2 || level.bench
-      ? who().name
+      ? name
       : level.back
-        ? `${who().name}, ${at ? "3 weeks later" : "today"}`
-        : `${who().name}, ${at + 1} of ${level.people.length}`;
+        ? t(at ? "{name}, 3 weeks later" : "{name}, today", { name })
+        : t("{name}, {n} of {all}", { name, n: at + 1, all: level.people.length });
   $("sub").textContent =
     left > 0
-      ? `Tea hot for ${left} ${left === 1 ? "move" : "moves"}`
-      : left === 0
-        ? "Tea still hot"
-        : left >= -3
-          ? "Tea only warm"
-          : "Tea cold";
+      ? t(left === 1 ? "Tea hot for {n} move" : "Tea hot for {n} moves", { n: left })
+      : t(left === 0 ? "Tea still hot" : left >= -3 ? "Tea only warm" : "Tea cold");
   const h = head();
   $("scissors").classList.toggle("on", tool === "scissors");
   $("comb").classList.toggle("on", tool === "comb");
@@ -419,8 +409,8 @@ const count = () => {
   show("comb", !!level.comb);
   show("ask", who().asks.length > 0);
   $("water").classList.toggle("dry", h.wet);
-  $("water").querySelector("span")!.textContent = h.wet ? "Dry" : "Wet";
-  $("done").querySelector("span")!.textContent = coming() >= 0 ? "Next" : "Done";
+  $("water").querySelector("span")!.textContent = t(h.wet ? "Dry" : "Wet");
+  $("done").querySelector("span")!.textContent = t(coming() >= 0 ? "Next" : "Done");
   for (const id of ["water", "comb", "ask", "done"]) $(id).classList.remove("glow");
   if (tip?.do === "wet") $("water").classList.add("glow");
   if (tip?.do === "comb" && tool !== "comb") $("comb").classList.add("glow");
@@ -447,13 +437,13 @@ const scissors = (l: Line) => {
   const h = head();
   if (h.kind === "curly" && !h.wet) {
     play("no");
-    say("Dry curls jump away from the scissors. Wet them first.", true);
+    say(t("Dry curls jump away from the scissors. Wet them first."), true);
     return;
   }
   const s = snip(h, l);
   if (!s.hits.length || s.off < 0.05) {
     play("no");
-    say(s.hits.length ? "There is nothing to cut there." : "Draw the line across the hair.", true);
+    say(t(s.hits.length ? "There is nothing to cut there." : "Draw the line across the hair."), true);
     return;
   }
   for (const { lock, at: a } of s.hits) if (falls.length < 40) falls.push(fallOf(h, lock, a, wet, who().look.hair));
@@ -462,12 +452,7 @@ const scissors = (l: Line) => {
   play("snip");
   if (navigator.vibrate && !still) navigator.vibrate(12);
   const back = (Object.keys(was) as Zone[]).some((z) => was[z] !== h.way[z]);
-  say(
-    back
-      ? "Too short now: it falls out of where the comb had put it."
-      : `Snip. ${fingers(s.off).replace(/^./, (c) => c.toUpperCase())} off, and nothing brings it back.`,
-    true,
-  );
+  say(back ? t("Too short now: it falls out of where the comb had put it.") : fingers(s.off, true), true);
   feel(s.off > 3 ? "shock" : "calm", 1.1);
   moved();
 };
@@ -481,10 +466,10 @@ const water = () => {
     play("water");
     for (let i = 0; i < 5; i++)
       bits.burst(120 + i * 30, 60 + (i % 2) * 30, 7, ["#8fd4f2", "#dff4ff"], 120, 380, 3.4, 0.7);
-    say(h.kind === "curly" ? "Wet. The curls hang down, twice as long." : "Wet. It hangs a finger lower now.", true);
+    say(t(h.kind === "curly" ? "Wet. The curls hang down, twice as long." : "Wet. It hangs a finger lower now."), true);
   } else {
     play("dryer");
-    say(h.kind === "curly" ? "Dry. The curls jump up, to half." : "Dry. It is a finger shorter now.", true);
+    say(t(h.kind === "curly" ? "Dry. The curls jump up, to half." : "Dry. It is a finger shorter now."), true);
   }
   moved();
 };
@@ -510,7 +495,7 @@ const combing = ([x1, y1, x2, y2]: Line) => {
       : dy > Math.abs(dx) * 1.4 || Math.sign(dx) === -Math.sign(mx)
         ? "down"
         : "back";
-  if (h.wet && h.way[z] === way) return say("It lies like that already.", true);
+  if (h.wet && h.way[z] === way) return say(t("It lies like that already."), true);
   const no = comb(h, z, way);
   play(no ? "no" : "comb");
   if (no) {
@@ -518,15 +503,17 @@ const combing = ([x1, y1, x2, y2]: Line) => {
     return;
   }
   say(
-    z === "fringe"
-      ? way === "down"
-        ? "The fringe hangs down."
+    t(
+      z === "fringe"
+        ? way === "down"
+          ? "The fringe hangs down."
+          : way === "back"
+            ? "All of it over the head."
+            : "The fringe lies to one side."
         : way === "back"
-          ? "All of it over the head."
-          : "The fringe lies to one side."
-      : way === "back"
-        ? "Behind the ear."
-        : "It hangs down again.",
+          ? "Behind the ear."
+          : "It hangs down again.",
+    ),
     true,
   );
   moved();
@@ -544,19 +531,21 @@ const look = (t: Thing) => {
 };
 const keyOf = (q: string, i = at) => `${level.id}.${i}.${q}`,
   askedOf = (p: Customer, i: number) => p.asks.filter(([q]) => known.has(keyOf(q, i))).length;
+/** What somebody says, between the marks of the language. */
+const quote = (said: string) => t("“{said}”", { said });
 const askCard = () => {
   if (!free()) return;
   wake();
   mode = "ask";
   const p = who();
   card(
-    `<h2>${p.name}</h2><p>“${p.says}”</p><div class="asks">${p.asks
+    `<h2>${p.name}</h2><p>${quote(p.says)}</p><div class="asks">${p.asks
       .map(([q, a], i) =>
-        known.has(keyOf(q)) ? `<div><b>${q}</b>“${a}”</div>` : `<button data-q="${i}">${q}</button>`,
+        known.has(keyOf(q)) ? `<div><b>${q}</b>${quote(a)}</div>` : `<button data-q="${i}">${q}</button>`,
       )
       .join(
         "",
-      )}</div><p class="small">A new question cools the tea like a cut does. What you know, you know.</p><button class="go" id="on">Back to the chair</button>`,
+      )}</div><p class="small">${t("A new question cools the tea like a cut does. What you know, you know.")}</p><button class="go" id="on">${t("Back to the chair")}</button>`,
   );
   for (const b of $("card").querySelectorAll<HTMLElement>("[data-q]"))
     b.onclick = () => {
@@ -565,7 +554,7 @@ const askCard = () => {
       play("ask");
       moved();
       const d = document.createElement("div");
-      d.innerHTML = `<b>${q}</b>“${a}”`;
+      d.innerHTML = `<b>${q}</b>${quote(a)}`;
       b.replaceWith(d);
       say(a);
       ($("on") as HTMLElement).focus({ preventScroll: true });
@@ -590,12 +579,12 @@ const hint = () => {
   count();
   say(
     {
-      wet: "Take the water now.",
-      cut: "Cut along the golden line.",
-      comb: "Take the comb, and pull where the arrow goes.",
-      ask: "Leave the scissors. Ask something.",
-      done: "That is it. Don't touch it any more.",
-      gone: "Too much is gone, and it doesn't grow back today. Start again, behind the pause button.",
+      wet: t("Take the water now."),
+      cut: t("Cut along the golden line."),
+      comb: t("Take the comb, and pull where the arrow goes."),
+      ask: t("Leave the scissors. Ask something."),
+      done: t("That is it. Don't touch it any more."),
+      gone: t("Too much is gone, and it doesn't grow back today. Start again, behind the pause button."),
     }[tip.do],
     true,
   );
@@ -682,12 +671,12 @@ const over = (good: boolean) => {
   play(good ? "won" : "lost");
   if (!good) between.lost();
   $("after").innerHTML = good
-    ? `<div class="st">${starRow(got)}</div><div class="two">${next ? `<button class="go" id="nx">Next customer</button>` : `<button class="go" id="lv2">All done!</button>`}<button id="ag">Again</button><button id="lv">List</button></div>`
-    : `<div class="two"><button class="go" id="ag">Another try</button><button id="lv">List</button></div>`;
+    ? `<div class="st">${starRow(got)}</div><div class="two">${next ? `<button class="go" id="nx">${t("Next customer")}</button>` : `<button class="go" id="lv2">${t("All done!")}</button>`}<button id="ag">${t("Again")}</button><button id="lv">${t("List")}</button></div>`
+    : `<div class="two"><button class="go" id="ag">${t("Another try")}</button><button id="lv">${t("List")}</button></div>`;
   if (good && got < 3)
     $("after").insertAdjacentHTML(
       "afterbegin",
-      `<i>${hints ? "A hint costs a star." : "The tea wasn't hot any more."}</i>`,
+      `<i>${t(hints ? "A hint costs a star." : "The tea wasn't hot any more.")}</i>`,
     );
   show("after", true);
   if (next && good) $("nx").onclick = () => start(next.id);
@@ -732,9 +721,9 @@ const start = (id: string, again = false) => {
   play("bell");
   say(who().says);
   show("new", !!l.text && !again);
-  $("new").textContent = l.text ?? "";
+  $("new").textContent = l.text ? t(l.text) : "";
   $("new").classList.toggle("up", !!l.bench);
-  between.played(`${list.label(id)} ${l.name}`, id);
+  between.played(`${figures(list.label(id))} ${t(l.name)}`, id);
 };
 const list = levelList(
   chaptersOf(chapters),
@@ -754,7 +743,7 @@ const menu = () => {
     chapters.slice(0, OLD).every((c) => c.levels.every((l) => save.done[l.id])) &&
     !fresh.some((l) => save.done[l.id])
   )
-    $("total").insertAdjacentHTML("beforeend", "<br />The bell again: twelve more customers!");
+    $("total").insertAdjacentHTML("beforeend", `<br />${t("The bell again: twelve more customers!")}`);
   tellUpdated(save, $("chapters"));
 };
 const card = (html: string) => {
@@ -769,7 +758,7 @@ const pause = () => {
   if (mode !== "play") return;
   mode = "pause";
   card(
-    `<h2>${level.name}</h2><p>Find out what they really need, and which day it is for. Hair that is off is off.</p><ul><li>Wet hair hangs one finger lower. Curls are twice as long when they are wet.</li><li>It grows one finger in three weeks.</li>${level.comb ? "<li>A comb needs wet, straight hair. It holds until water or wind.</li>" : ""}<li>The numbers on the mirror are fingers.</li>${level.bench ? "<li>Tap whoever is waiting, and they change places.</li>" : ""}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">Customers</button></div><div class="two"><button data-all>${CHEVRON}All games</button></div>`,
+    `<h2>${t(level.name)}</h2><p>${t("Find out what they really need, and which day it is for. Hair that is off is off.")}</p><ul><li>${t("Wet hair hangs one finger lower. Curls are twice as long when they are wet.")}</li><li>${t("It grows one finger in three weeks.")}</li>${level.comb ? `<li>${t("A comb needs wet, straight hair. It holds until water or wind.")}</li>` : ""}<li>${t("The numbers on the mirror are fingers.")}</li>${level.bench ? `<li>${t("Tap whoever is waiting, and they change places.")}</li>` : ""}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start again")}</button><button id="lv">${t("Customers")}</button></div><div class="two"><button class="all" data-all>${CHEVRON}${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(level.id, true);
@@ -783,8 +772,8 @@ const resume = () => {
 
 /* ---------- the fake ad ---------- */
 const AD: { line: Line; text: string }[] = [
-  { line: [112, 106, 250, 118], text: "Just a LITTLE off?!" },
-  { line: [66, 150, 132, 140], text: "NOOOO!!!" },
+  { line: [112, 106, 250, 118], text: t("Just a LITTLE off?!") },
+  { line: [66, 150, 132, 140], text: t("NOOOO!!!") },
 ];
 const startAd = () => {
   sit(levels[1]);
@@ -793,7 +782,7 @@ const startAd = () => {
   only("ad");
   size();
   adT = 0;
-  $("cap").textContent = "Only 1% can cut a fringe!";
+  $("cap").textContent = t("Only 1% can cut a fringe!");
 };
 const adTick = (dt: number) => {
   const was = adT;
@@ -823,7 +812,7 @@ const adTick = (dt: number) => {
     }
   } else {
     drag = null;
-    $("cap").textContent = "HAIR FAIL!!!";
+    $("cap").textContent = t("HAIR FAIL!!!");
     if (u > AD.length * 2.4 + 2) yourTurn();
   }
 };
@@ -836,7 +825,7 @@ const yourTurn = () => {
   sit(levels[0]);
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Nobody comes in ugly here. They come for a reason, and they only tell you half of it.</p><button class="go" id="st">Open the shop</button><div class="two"><button id="lv">Customers</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Nobody comes in ugly here. They come for a reason, and they only tell you half of it.")}</p><button class="go" id="st">${t("Open the shop")}</button><div class="two"><button id="lv">${t("Customers")}</button></div>`,
   );
   $("st").onclick = () => start(levels[0].id);
   $("lv").onclick = menu;
@@ -876,7 +865,7 @@ const tap = (x: number, y: number) => {
   if (y > 340) {
     const i = SPOTS.findIndex((q) => Math.abs(q - x) < 43);
     if (who().things[i]) return look(who().things[i]);
-    if (x > 285) return say(`${$("sub").textContent}. Hot tea is worth three stars.`, true);
+    if (x > 285) return say(`${$("sub").textContent}. ${t("Hot tea is worth three stars.")}`, true);
   }
   if (waits() >= 0 && Math.hypot(x - BENCH[0], y - BENCH[1]) < BENCH[2] + 12) return swap();
   say(who().says);
@@ -903,13 +892,13 @@ cv.addEventListener("pointerup", (e) => {
 cv.addEventListener("pointercancel", (e) => {
   if (drag?.id === e.pointerId) drag = now = null;
 });
-const pick = (t: typeof tool) => {
+const pick = (next: typeof tool) => {
   if (mode !== "play") return;
   wake();
-  tool = t;
+  tool = next;
   held = null;
   say(
-    t === "comb" ? "Pull wet hair to where it should lie." : "Draw a line. It is cut when you lift your finger.",
+    t(next === "comb" ? "Pull wet hair to where it should lie." : "Draw a line. It is cut when you lift your finger."),
     true,
   );
   count();

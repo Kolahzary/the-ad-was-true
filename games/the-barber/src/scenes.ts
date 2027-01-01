@@ -3,6 +3,10 @@ import { C, box, curve, done, line, oval, poly, rod, spot, words, type G } from 
 import type { Place, Thing } from "./customers.ts";
 import { blend, person, type Look } from "./draw.ts";
 import { F, TOP, grow, type Head } from "./rules.ts";
+import { figures, t } from "../../../shared/texts";
+
+/** On the front page of the newspaper. */
+const NEWS = t("NEWS");
 export const W = 360,
   H = 440,
   /** The glass. */
@@ -109,7 +113,7 @@ export const glass = (g: G) => {
   g.globalAlpha = 1;
   for (let i = 0; i <= 10; i++) {
     line(g, [x + 3, TOP + i * F, x + (i % 5 ? 10 : 14), TOP + i * F], C.ink, 2.4);
-    if (i) words(g, `${i}`, x + 20 + (i % 5 ? 0 : 3), TOP + i * F + 4.5, 13, C.ink, 0);
+    if (i) words(g, figures(i), x + 20 + (i % 5 ? 0 : 3), TOP + i * F + 4.5, 13, C.ink, 0);
   }
   g.restore();
 };
@@ -170,7 +174,7 @@ export const thing = (g: G, t: Thing, x: number, y = 414) => {
       break;
     case "news":
       card(56, 42, "#f3efe4");
-      words(g, "NEWS", 0, -27, 15, C.ink, 0);
+      words(g, NEWS, 0, -27, 15, C.ink, 0);
       for (let i = 0; i < 3; i++) line(g, [-22, -20 + i * 7, -3, -20 + i * 7], "#8d8a94", 2.2);
       box(g, 3, -22, 20, 17, 1);
       done(g, "#b7c4d4", 1.6);
@@ -464,12 +468,13 @@ export const show = (g: G, t: Thing, u: number) => {
     box(g, -122, -166, 244, 326, 6);
     done(g, "#fffaf0", 3);
     portrait(g, t, -110, -154, 220, 290);
-    words(g, t.name, 0, 153, 16, C.ink, 0);
+    words(g, t.label, 0, 153, 16, C.ink, 0);
   } else if (t.paper) {
-    const h = 74 + t.paper.length * 34;
+    const all = t.paper.split("\n"),
+      h = 74 + all.length * 34;
     box(g, -146, -h / 2, 292, h, 6);
     done(g, "#fffaf0", 3);
-    t.paper.forEach((s, i) => {
+    all.forEach((s, i) => {
       const big = i ? 20 : 23;
       g.font = `800 ${big}px 'Baloo 2'`;
       words(
@@ -595,8 +600,12 @@ export const place = (g: G, w: Place, time: number, wet = false, blow = 0) => {
       fill(g, "#e9d9b0");
       box(g, 26, 26, 308, 170, 6);
       done(g, "#2f6b4f", 5);
-      words(g, "2 + 2 = 5?", 84, 66, 22, "#e6f5ea", 0);
-      words(g, "7 x 8", 292, 66, 22, "#e6f5ea", 0);
+      /* sums run from left to right everywhere */
+      g.save();
+      g.direction = "ltr";
+      words(g, figures("2 + 2 = 5?"), 84, 66, 22, "#e6f5ea", 0);
+      words(g, figures("7 x 8"), 292, 66, 22, "#e6f5ea", 0);
+      g.restore();
       box(g, -6, 392, W + 12, 60, 0);
       done(g, C.wood, 3);
       break;

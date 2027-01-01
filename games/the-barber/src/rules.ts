@@ -1,5 +1,7 @@
 // The hair: every lock has a length that only gets shorter, and what one sees of it depends on water, curls, comb and wind.
 // Lengths are in fingers. No page needed.
+import { t } from "../../../shared/texts.ts";
+
 export type Zone = "fringe" | "left" | "right" | "beard";
 /** How a zone is combed. "back" is over the head for the fringe, and behind the ear for a side. */
 export type Way = "down" | "left" | "right" | "back";
@@ -187,14 +189,14 @@ export const cut = (h: Head, s: Snip): Piece[] => {
 };
 /** Combs a zone. The answer is why it didn't work, or "". */
 export const comb = (h: Head, z: Zone, way: Way) => {
-  if (z === "beard") return "The beard is combed. It hangs down, as beards do.";
+  if (z === "beard") return t("The beard is combed. It hangs down, as beards do.");
   if (!h.wet)
     return h.kind === "curly"
-      ? "The comb gets stuck in dry curls."
-      : "Dry hair falls back at once. Wet it first, then comb.";
-  if (h.kind === "curly") return "It lies nicely. But curls jump back as soon as they are dry.";
+      ? t("The comb gets stuck in dry curls.")
+      : t("Dry hair falls back at once. Wet it first, then comb.");
+  if (h.kind === "curly") return t("It lies nicely. But curls jump back as soon as they are dry.");
   if (way !== "down" && !holds(h, z))
-    return z === "fringe" ? "That is too short to stay there." : "That is too short to stay behind the ear.";
+    return z === "fringe" ? t("That is too short to stay there.") : t("That is too short to stay behind the ear.");
   h.way[z] = way;
   return "";
 };
@@ -266,15 +268,15 @@ export const even =
   (why: string): Wish =>
   (h) =>
     Math.abs(mean(tips(h, "left")) - mean(tips(h, "right"))) > 0.8 ? why : null;
-/** What the scissors say about a piece, in halves. */
-export const fingers = (n: number) =>
-  n < 0.35
-    ? "hardly anything"
-    : n < 0.75
-      ? "half a finger"
-      : `${Math.round(n * 2) / 2} ${Math.round(n * 2) / 2 === 1 ? "finger" : "fingers"}`
-          .replace(".5", "½")
-          .replace("0½", "½");
+/** What the scissors say about a piece, in halves: first while they are open, then after the cut. */
+export const fingers = (off: number, cut = false) => {
+  const half = Math.round(off * 2) / 2,
+    n = `${half}`.replace(".5", "½");
+  if (off < 0.35) return t(cut ? "Snip. Hardly anything off, and nothing brings it back." : "Hardly anything");
+  if (off < 0.75) return t(cut ? "Snip. Half a finger off, and nothing brings it back." : "Half a finger");
+  if (half === 1) return t(cut ? "Snip. {n} finger off, and nothing brings it back." : "{n} finger", { n });
+  return t(cut ? "Snip. {n} fingers off, and nothing brings it back." : "{n} fingers", { n });
+};
 /** Pieces of this length from both sides, each in one go. What the scissors call 4 fingers is 4 fingers: they measure the longest lock and
     round it to halves, and the others are up to a quarter shorter. */
 export const pieces =

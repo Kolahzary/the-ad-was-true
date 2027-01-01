@@ -2396,6 +2396,270 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "the-barber": async (page, see) => {
+    await page.evaluate(() => {
+      const $ = (id) => document.getElementById(id),
+        said = new Set(),
+        /* a sentence that was not said before, whatever the numbers in it */
+        fresh = (text = $("say").textContent) => {
+          const key = text.replace(/[\d۰-۹½]+/g, "#");
+          return !said.has(key) && !!said.add(key);
+        },
+        tick = (s) => {
+          for (let i = 0; i < s * 2; i++) barber.tick(0.5);
+        },
+        point = (kind, x, y) => {
+          const [clientX, clientY] = barber.xy(x, y);
+          $("cv").dispatchEvent(new PointerEvent(kind, { clientX, clientY, pointerId: 1, bubbles: true }));
+        },
+        drag = ([x1, y1, x2, y2]) => {
+          point("pointerdown", x1, y1);
+          point("pointermove", x2, y2);
+          point("pointerup", x2, y2);
+        },
+        tap = (x, y) => drag([x, y, x, y]),
+        /* the comb goes through this part of the hair, that way */
+        PULL = {
+          "fringe left": [200, 130, 150, 130],
+          "fringe right": [150, 130, 200, 130],
+          "fringe back": [180, 160, 180, 110],
+          "fringe down": [180, 110, 180, 160],
+          "left back": [110, 190, 70, 180],
+          "left down": [110, 160, 110, 220],
+          "right back": [250, 190, 290, 180],
+          "right down": [250, 160, 250, 220],
+          "beard down": [180, 270, 180, 310],
+        },
+        pull = (zone, way) => {
+          $("comb").click();
+          drag(PULL[`${zone} ${way}`]);
+        },
+        cut = (line) => {
+          $("scissors").click();
+          drag(line);
+        },
+        water = () => {
+          $("water").click();
+          tick(1);
+        },
+        ask = () => {
+          $("ask").click();
+          $("card").querySelector("[data-q]")?.click();
+          $("on").click();
+        },
+        /* what the light bulb would do next. off: so many fingers beside it */
+        step = (off = 0) => {
+          const s = barber.step;
+          if (s.do === "wet") water();
+          else if (s.do === "ask") ask();
+          else if (s.do === "comb") pull(s.zone, s.way);
+          else if (s.do === "cut") cut(s.line.map((v, i) => (i % 2 ? v + off * 25 : v)));
+          else return false;
+          return true;
+        },
+        uncut = (zone) => barber.head.locks.forEach((k) => k.zone === zone && (k.long = k.was)),
+        finish = () => {
+          $("done").click();
+        },
+        LINE = { fringe: [-52, 52], left: [-104, -50], right: [50, 104], beard: [-42, 42] },
+        across = (zone, v) => {
+          const [a, b] = LINE[zone],
+            y = (zone === "beard" ? 240 : 100) + v * 25;
+          cut([180 + a, y, 180 + b, y]);
+        };
+      /* the same every time. The sounds ask for a chance, too */
+      let seed = 7;
+      const chance = (n) => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * n);
+      Math.random = () => 0.3;
+      /* the days that it was for, one after the other, until something is wrong */
+      const days = function* (name) {
+        for (let i = 0; i < 4 && barber.mode === "film"; i++) {
+          tick(1.5);
+          if (fresh()) yield `${name}, day ${i + 1}`;
+          if (barber.mode === "film") tap(180, 180);
+        }
+      };
+      window.talk = (function* () {
+        for (const l of barber.levels) {
+          /* nobody does anything. First of all: what was asked once stays asked */
+          barber.start(l.id);
+          finish();
+          yield* days(`${l.id}, nothing`);
+          /* the best way, with everything that can be looked at and asked */
+          barber.start(l.id);
+          yield `${l.id}, new`;
+          for (let n = 0; n < l.people.length; n++) {
+            fresh();
+            yield `${l.id}, ${n}, sits down`;
+            for (let i = 0; i < barber.level.people[barber.at].things.length; i++) {
+              tap(barber.spots[i], 400);
+              tick(1);
+              yield `${l.id}, ${n}, thing ${i}`;
+              tap(180, 180);
+            }
+            $("hint").click();
+            yield `${l.id}, ${n}, the light bulb`;
+            for (let k = 0; k < 14; k++) {
+              $("hint").click();
+              if (fresh()) yield `${l.id}, ${n}, a hint`;
+              if (!step()) break;
+              if (fresh()) yield `${l.id}, ${n}, after the hint`;
+            }
+            finish();
+            /* she comes twice: first the day that the first visit was for */
+            if (l.back && !n) {
+              yield* days(`${l.id}, first`);
+              tap(180, 180);
+              tick(5);
+            }
+          }
+          yield* days(l.id);
+          yield `${l.id}, the end`;
+          /* again, without a hint, and with all questions */
+          barber.start(l.id);
+          for (let n = 0; n < l.people.length; n++) {
+            const asks = barber.level.people[barber.at].asks.length;
+            if (asks) {
+              $("ask").click();
+              yield `${l.id}, ${n}, the questions`;
+              for (let i = 0; i < asks; i++) {
+                $("card").querySelector("[data-q]").click();
+                yield `${l.id}, ${n}, question ${i}`;
+              }
+              $("on").click();
+            }
+            tap(322, 400);
+            if (fresh()) yield `${l.id}, ${n}, the tea`;
+            if (l.bench) tap(...barber.bench);
+            else if (n < l.people.length - 1) {
+              if (l.back) while (step());
+              finish();
+              if (l.back) {
+                yield* days(`${l.id}, between`);
+                tap(180, 180);
+                tick(5);
+              }
+            }
+          }
+          $("home").click();
+          if (fresh($("card").textContent)) yield `${l.id}, the pause`;
+          $("on").click();
+          /* everything that can go wrong: the same way, but not quite, and then anything at all */
+          barber.start(l.id, true);
+          for (let k = 0; k < 2 * Math.ceil(l.tea / 2) + 4; k++) {
+            water();
+            if (fresh($("sub").textContent)) yield `${l.id}, water again`;
+          }
+          while (step());
+          finish();
+          yield* days(`${l.id}, late`);
+          if (fresh($("after").textContent)) yield `${l.id}, late, the end`;
+          const HARM = [
+            ...["fringe", "left", "right", "beard"].flatMap((zone) => [
+              () => across(zone, 0.4),
+              () => across(zone, 1.3),
+              () => across(zone, 2.6),
+              () => (pull(zone, "down"), across(zone, 0.4)),
+              /* as if nobody had cut there */
+              () => uncut(zone),
+            ]),
+            () => (across("left", 2), across("right", 2)),
+            () => (uncut("fringe"), pull("fringe", "right")),
+            () => pull("fringe", "back"),
+            () => pull("fringe", "down"),
+            () => pull("left", "down"),
+            () => pull("right", "down"),
+            () => pull("left", "back"),
+            () => pull("right", "back"),
+            () => cut([180, 130, 232, 130]),
+            () => cut([180, 130, 128, 130]),
+          ];
+          for (let n = 0; n < HARM.length * l.people.length; n++) {
+            barber.start(l.id, true);
+            for (let p = 0; p < l.people.length; p++) {
+              for (let k = 0; k < 14 && step(); k++);
+              if (n % l.people.length === p) {
+                if (!barber.head.wet) water();
+                HARM[Math.floor(n / l.people.length)]();
+                if (fresh()) yield `${l.id}, harm ${n}`;
+              }
+              finish();
+              if (l.back && !p) {
+                yield* days(`${l.id}, harm ${n}, first`);
+                if (barber.mode === "over") break;
+                tap(180, 180);
+                tick(5);
+              }
+            }
+            yield* days(`${l.id}, harm ${n}`);
+          }
+          for (let n = 0; n < 200; n++) {
+            barber.start(l.id, true);
+            for (let p = 0; p < l.people.length; p++) {
+              const wild = chance(4);
+              for (let k = 0; k < 9 && wild < 3; k++) {
+                if (!step(chance(3) ? 0 : chance(9) - 4)) break;
+                if (fresh()) yield `${l.id}, ${n}, a step`;
+              }
+              for (let k = wild ? chance(3) : 0; k > 0; k--) {
+                const zone = ["fringe", "left", "right", "beard"][chance(4)],
+                  what = chance(7);
+                if (what === 0) water();
+                else if (what === 1 && l.comb)
+                  pull(
+                    zone,
+                    zone === "fringe"
+                      ? ["left", "right", "back", "down"][chance(4)]
+                      : zone === "beard"
+                        ? "down"
+                        : ["back", "down"][chance(2)],
+                  );
+                else across(zone, 0.5 + chance(70) / 10);
+                if (fresh()) yield `${l.id}, ${n}, anything`;
+              }
+              $("hint").click();
+              $("hint").click();
+              if (fresh()) yield `${l.id}, ${n}, another hint`;
+              if (fresh($("sub").textContent)) yield `${l.id}, ${n}, the tea cools`;
+              finish();
+              if (l.back && !p) {
+                yield* days(`${l.id}, ${n}, first`);
+                if (barber.mode === "over") break;
+                tap(180, 180);
+                tick(5);
+              }
+            }
+            yield* days(`${l.id}, ${n}`);
+            if (fresh($("after").textContent)) yield `${l.id}, ${n}, the end`;
+          }
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => talk.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* only tools, and hair that is not there */
+    for (const id of ["scissors", "comb"]) {
+      await page.evaluate((id) => (barber.start("b1"), document.getElementById(id).click()), id);
+      await see(`the ${id}`);
+    }
+    for (const n of [0, 16, 28]) {
+      await page.evaluate((n) => {
+        barber.save.done = Object.fromEntries(barber.levels.slice(0, n).map((l) => [l.id, 3]));
+        barber.menu();
+      }, n);
+      await see(`the menu, ${n} done`);
+    }
+    await page.evaluate(() => document.getElementById("watch").click());
+    for (let i = 0; i < 10; i++) {
+      await see(`the ad, ${i + 1}`);
+      await page.evaluate(() => {
+        for (let k = 0; k < 10; k++) barber.tick(0.1);
+      });
+    }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */
