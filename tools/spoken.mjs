@@ -2396,6 +2396,285 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "small-fish-big-sea": async (page, see) => {
+    await page.evaluate(() => {
+      window.ticks = (n, dt = 0.05) => {
+        for (let i = 0; i < n; i++) reef.tick(dt);
+      };
+      /* in the sea, moving, and nobody can hurt you unless a step says so */
+      window.swim = (id, more = {}) => {
+        reef.start(id);
+        reef.pull = [0.1, 0];
+        ticks(1, 0.02);
+        reef.pull = [0, 0];
+        return Object.assign(reef.s, { safe: 99 }, more);
+      };
+      window.foe = () => reef.s.plan.hunters.A;
+      /* the card comes a moment after the end */
+      window.end = () => {
+        for (let i = 0; i < 90 && reef.mode === "play"; i++) reef.tick(0.05);
+      };
+      window.eat = (id, more = {}) => {
+        const s = swim(id),
+          f = s.fish.find((f) => f.boss);
+        Object.assign(s, { size: foe() + 1, x: f.x, y: f.y }, more);
+        ticks(1, 0.02);
+        end();
+      };
+      window.pearl = () => {
+        const { s } = reef;
+        Object.assign(s, { x: s.pearl.x, y: s.pearl.y });
+        ticks(1, 0.02);
+      };
+      /* the first sea with one of these in it */
+      window.seaWith = (kind) =>
+        reef.ids.find((id) => {
+          const s = swim(id);
+          return kind === "net" ? s.plan.nets : s.fish.some((f) => f.kind === kind);
+        });
+      /* right in front of it, or in the net */
+      window.touch = (kind, more = {}, id = seaWith(kind)) => {
+        const s = swim(id);
+        Object.assign(s, { size: kind === "hunter" ? 1 : 3, safe: 0 }, more);
+        const f = s.fish.find((f) => f.kind === kind),
+          net = s.plan.nets?.[0];
+        for (let n = 0; n < 400 && !s.over && !s.safe; n++) {
+          if (kind === "net") Object.assign(s, { x: net[0] + (n % 40) / 4, y: (net[2] + net[3]) / 2 });
+          else Object.assign(s, { x: f.x + Math.cos(f.a) * 0.3, y: f.y + Math.sin(f.a) * 0.3 });
+          reef.tick(0.02);
+        }
+      };
+    });
+
+    /* every caption of the ad */
+    await page.evaluate(() => (reef.menu(), document.getElementById("watch").click(), ticks(2)));
+    await see("the ad, the first caption");
+    for (const what of ["second", "third", "fourth"]) {
+      await page.evaluate(() => {
+        const cap = document.getElementById("cap"),
+          was = cap.textContent;
+        for (let i = 0; i < 200 && cap.textContent === was; i++) reef.tick(0.05);
+      });
+      await see(`the ad, the ${what} caption`);
+    }
+    await page.evaluate(() => {
+      for (let i = 0; i < 200 && reef.mode === "ad"; i++) reef.tick(0.05);
+    });
+    await see("the ad, the end");
+
+    /* every sea: what is said first, its pause, when you are the bigger one, and lunch */
+    const ids = await page.evaluate(() => reef.ids);
+    for (const id of ids) {
+      await page.evaluate((id) => (reef.start(id), ticks(2)), id);
+      await see(`${id}, the start`);
+      await page.evaluate(() => goBack());
+      await see(`${id}, the pause`);
+      await page.evaluate((id) => {
+        const s = swim(id);
+        Object.assign(s, { size: foe(), food: 999 });
+        /* where there is room to grow */
+        const f = s.fish.find((f) => f.boss);
+        for (const [x, y] of f.ends) {
+          if (s.size > foe()) break;
+          Object.assign(s, { x, y, safe: 99 });
+          ticks(1, 0.02);
+        }
+      }, id);
+      await see(`${id}, bigger than the big one`);
+      await page.evaluate((id) => eat(id), id);
+      await see(`${id}, lunch`);
+    }
+
+    /* what is said on the way */
+    await page.evaluate(() => {
+      const s = swim(reef.ids[2], { food: 6 });
+      ticks(1, 0.02);
+      s.food = 0;
+      ticks(3);
+    });
+    await see("bigger");
+    await page.evaluate(() => {
+      const s = swim(reef.ids[2]);
+      pearl();
+      ticks(3);
+      s.pearl.got = true;
+    });
+    await see("the pearl");
+    await page.evaluate(() => {
+      for (const id of reef.ids.slice(15)) {
+        const s = swim(id);
+        if (foe() < 4 || !/[kTU]/.test(s.plan.map.join(""))) continue;
+        const f = s.fish.find((f) => f.boss);
+        Object.assign(s, { size: 3, food: 22, x: f.x, y: f.y });
+        ticks(1, 0.02);
+        if (s.size === 4) break;
+      }
+    });
+    await see("too big to hide");
+    await page.evaluate(() => {
+      const { map } = swim(reef.ids[1]).plan,
+        s = reef.s;
+      for (let y = 0; y < s.h && !s.tight; y++)
+        for (let x = 0; x < s.w && !s.tight; x++) {
+          if (map[y][x] === "#") continue;
+          Object.assign(s, { size: 2, food: 12, x: x + 0.5, y: y + 0.5 });
+          ticks(1, 0.02);
+        }
+    });
+    await see("too narrow to grow");
+    await page.evaluate(() => {
+      const s = swim(seaWith("shark"), { size: 1 }),
+        f = s.fish.find((f) => f.kind === "shark");
+      for (let n = 0; n < 48 && f.mood === "sleep"; n++) {
+        const a = (n * Math.PI) / 8,
+          far = 2 + Math.floor(n / 16) / 2;
+        Object.assign(s, { x: f.x + Math.cos(a) * far, y: f.y + Math.sin(a) * far, vx: 4.3 });
+        f.leg = 0.34;
+        reef.pull = [1, 0];
+        ticks(1, 0.02);
+      }
+      reef.pull = [0, 0];
+    });
+    await see("somebody is awake");
+    for (const bites of [0, 1, 2]) {
+      await page.evaluate((bites) => touch("hunter", { bites, hearts: 3 }), bites);
+      await see(`bitten ${bites + 1}`);
+    }
+    for (const kind of ["spike", "jelly", "net"]) {
+      await page.evaluate((kind) => touch(kind), kind);
+      await see(`hurt by the ${kind}`);
+    }
+
+    /* every card after the last heart: each way three times, smaller, or nearly as big as the big one */
+    for (const kind of ["hunter", "jelly", "net"])
+      for (const more of [0, 1, 2]) {
+        await page.evaluate(
+          ([kind, more]) => {
+            /* going to another sea starts the counting again */
+            if (!more) window.same = seaWith(kind);
+            swim(same);
+            touch(kind, { hearts: 1, size: kind === "hunter" ? 1 : foe() + 1 - (more % 2) }, same);
+            end();
+          },
+          [kind, more],
+        );
+        await see(`lost by the ${kind}, ${more + 1}`);
+      }
+    await page.evaluate(() => {
+      const id = reef.ids[0];
+      for (let n = 0; n < 3; n++) (swim(id), (reef.s.over = "lost"), end());
+      reef.start(id);
+      ticks(2);
+    });
+    await see("two hearts more");
+
+    /* the stars: with the pearl and a bite, and what there was on another day */
+    await page.evaluate(() => {
+      for (const k of ["done", "whole", "pearl"]) for (const id in reef.save[k]) delete reef.save[k][id];
+      const id = reef.ids[3],
+        s = swim(id);
+      pearl();
+      const f = s.fish.find((f) => f.boss);
+      Object.assign(s, { bites: 1, size: foe() + 1, x: f.x, y: f.y });
+      ticks(1, 0.02);
+      end();
+    });
+    await see("the pearl, and a bite");
+    await page.evaluate(() => eat(reef.ids[3]));
+    await see("no bite, and the pearl before");
+    await page.evaluate(() => eat(reef.ids[3], { bites: 1 }));
+    await see("both on another day");
+    await page.evaluate(() => {
+      for (const id of reef.ids) reef.save.done[id] = 1;
+      eat(reef.ids.at(-1));
+    });
+    await see("the last sea");
+
+    /* the sea of the day: everybody who can be lunch there */
+    await page.evaluate(() => {
+      const Real = Date;
+      window.days = 0;
+      window.Date = class extends Real {
+        constructor(...a) {
+          super(...(a.length ? a : [Real.UTC(2030, 0, 1 + days, 12)]));
+        }
+      };
+      reef.save.today = { day: 0, row: 0 };
+    });
+    const met = new Set();
+    for (let n = 0; n < 200 && met.size < 12; n++) {
+      const who = await page.evaluate((n) => {
+        days = n;
+        reef.menu();
+        reef.start("today");
+        return reef.s.plan.foe;
+      }, n);
+      if (met.has(who)) continue;
+      met.add(who);
+      if (met.size === 1) {
+        await see("the sea of the day, the start");
+        await page.evaluate(() => goBack());
+        await see("the sea of the day, the pause");
+      }
+      await page.evaluate(() => eat("today"));
+      await see(`the sea of the day, ${who}`);
+    }
+    await page.evaluate(() => {
+      for (let n = 0; n < 200; n++) {
+        days = n;
+        reef.menu();
+        reef.start("today");
+        if (reef.s.fish.some((f) => f.kind === "urchin")) break;
+      }
+      goBack();
+    });
+    await see("the sea of the day, the pause with urchins");
+    await page.evaluate(() => touch("urchin", {}, "today"));
+    await see("hurt by the urchin");
+    for (const [what, back, row] of [
+      ["won, the first day", 0, 1],
+      ["won, the third day", 0, 3],
+      ["to be won, after one day", 1, 1],
+      ["to be won, after four days", 1, 4],
+      ["the same for everybody", 9, 4],
+    ]) {
+      await page.evaluate(
+        ([back, row]) => {
+          eat("today");
+          const { day } = reef.save.today;
+          reef.save.today = { day: day - back, row };
+          reef.menu();
+        },
+        [back, row],
+      );
+      await see(`the menu, today ${what}`);
+    }
+    await page.evaluate(() => {
+      reef.save.today = { day: 0, row: 0 };
+      reef.menu();
+      reef.start("today");
+      eat("today");
+      days++;
+      reef.menu();
+      eat("today");
+    });
+    await see("the sea of the day, two days in a row");
+
+    /* the menu: new, in the middle, before the seas that came later, and all done */
+    for (const [what, n] of [
+      ["nothing done", 0],
+      ["four done", 4],
+      ["new seas", 15],
+      ["all done", 25],
+    ]) {
+      await page.evaluate((n) => {
+        for (const id of reef.ids) delete reef.save.done[id];
+        reef.ids.slice(0, n).forEach((id, i) => (reef.save.done[id] = 1 + (i % 3)));
+        reef.menu();
+      }, n);
+      await see(`the menu, ${what}`);
+    }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */
