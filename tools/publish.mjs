@@ -49,6 +49,11 @@ const fits = () => {
 };
 /** Puts the same change on top of the newest main and pushes the branch. In a folder of its own, so nobody's work is touched. */
 const onTop = () => {
+  /* a rebase would flatten it, and the pull requests in it would not close by themselves */
+  if (run("git", "rev-list", "--merges", `origin/main..${commit}`))
+    stop(
+      "main has moved on, and this branch has others merged into it: merge origin/main into it by hand, push it, and try again",
+    );
   const dir = mkdtempSync(join(tmpdir(), "publish-")),
     there = (...a) => run("git", "-C", dir, ...a);
   let next = "";
