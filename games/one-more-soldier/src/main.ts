@@ -485,6 +485,7 @@ Object.assign(window, {
     tick,
     draw,
     info: world.info,
+    rings: world.redRings,
     sound: snd.state,
   },
 });
