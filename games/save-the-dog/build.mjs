@@ -22,6 +22,7 @@ const planck = json("node_modules/planck/package.json").version,
       .filter((f) => /^(clock|sk|savedog.*)\.ts$/.test(f))
       .map((f) => `${V}/sim/${f}`),
     "src/rules.ts",
+    "src/flowers.ts",
   ];
 write(
   "src/levels.gen.json",

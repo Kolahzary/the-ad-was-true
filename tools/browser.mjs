@@ -7026,6 +7026,8 @@ const bulbWaits = async (page, check, look) => {
     ["second-door", 1, "Wait for more ink."],
     ["between-gusts", 1, "Wait until the fan rests."],
     ["three-drops", 1, "Wait for more ink."],
+    ["dinner-time", 1, "Wait until they are all at the flower."],
+    ["over-the-flowers", 1, "Wait until they are all at the flower."],
   ]) {
     await page.evaluate((id) => dogs.go(id), id);
     await tick(1);
@@ -7066,6 +7068,39 @@ const bulbWaits = async (page, check, look) => {
     }
     check(!words || heard.has(words), id, "never says", words, [...heard].join(" | "));
     check(await page.evaluate(() => dogs.sim.outcome?.won), id, "is lost by tracing the bulb's lines");
+  }
+};
+
+/** Save the dog: a loss with flowers says what was wrong with them: he was in the way, the flower was empty, or nobody could get to it. */
+const flowerLosses = async (page, check, look) => {
+  await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+  await page.goto(`${origin}${SITE}save-the-dog/index.html`);
+  await page.waitForFunction(() => window.dogs?.sim);
+  const DOT = [
+      [10, 560],
+      [30, 560],
+    ],
+    lid = (x) => [
+      [x - 54, 222],
+      [x + 54, 222],
+    ];
+  for (const [what, id, line, says] of [
+    ["in the way", "sweet-tooth", DOT, "He was in their way to the flower"],
+    ["the small crowd shut in", "not-for-all", lid(348), "The flower was empty"],
+    ["shut by the boulder", "keep-it-open", DOT, "They had no way to the flower"],
+  ]) {
+    await page.evaluate((id) => dogs.go(id), id);
+    await page.evaluate(() => dogs.tick(1 / 60));
+    await page.evaluate((line) => {
+      const [a, b] = line.map(([x, y]) => ({ x, y }));
+      dogs.sim.begin(a);
+      dogs.sim.extend(b);
+      dogs.sim.end();
+      for (let i = 0; i < 2400 && document.getElementById("card").hidden !== false; i++) dogs.tick(1 / 60);
+    }, line);
+    const card = await page.locator("#card").textContent();
+    check(card.includes(says), `${what}: the card says`, card);
+    await look(what);
   }
 };
 
@@ -9082,6 +9117,7 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "send a line", size, false, sendLine, toWorker) },
       { run: (b) => visit(b, "changed level", size, false, changedLevel) },
       { run: (b) => visit(b, "bulb waits", size, false, bulbWaits) },
+      { run: (b) => visit(b, "flower losses", size, false, flowerLosses) },
       { run: (b) => visit(b, "ink pot", size, false, inkPot) },
     );
   if (!only.length)

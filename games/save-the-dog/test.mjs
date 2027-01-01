@@ -366,12 +366,12 @@ if (what === "days") {
 }
 if (share === "0") {
   check(
-    ids.length === 155 &&
+    ids.length === 165 &&
       chapters.every((c) => c.levels.length === 5) &&
-      Object.keys(levels).length === 155 &&
-      new Set(chapters.map((c) => c.id)).size === 31 &&
+      Object.keys(levels).length === 165 &&
+      new Set(chapters.map((c) => c.id)).size === 33 &&
       ids.every((id) => levels[id]?.id === id),
-    "155 levels, all in a chapter",
+    "165 levels, all in a chapter",
   );
   const ad = drawn(levels[ids[0]], [AD_LINE], RATES[60]);
   check(ad.reason?.startsWith("The bees got"), "fake ad:", ad.reason ?? "SURVIVED");
@@ -527,6 +527,23 @@ for (const [i, id] of ids.entries()) {
   if (mostArches !== undefined) {
     const arches = lazily(level, smallArches(level, 30));
     check(arches <= mostArches, id.padEnd(20), `small arches ${arches} of 30, at most ${mostArches}`);
+  }
+  /* where there are flowers, a small shape is tried there too, because covering the flower is the next lazy idea. Without the flower the stored
+   * lines must lose, or it would be there for nothing, and a dot that only starts the clock must lose too */
+  if (level.flowers) {
+    const there = { ...level, dogs: level.flowers.map((f, n) => ({ id: `flower ${n}`, x: f.x, y: f.y + 15 })) },
+      [rings, lids, arches] = [tinyCircles(there, 30), smallRoofs(there), smallArches(there, 30)].map((l) =>
+        lazily(level, l),
+      ),
+      byHim = lazily(level, smallArches(level, 30)),
+      dots = [20, 200, 380].filter((x) => playOut(level, { lines: [[{ x, y: 540 }]] }).outcome?.won).length,
+      bare = playOut({ ...level, flowers: [] }).outcome;
+    check(
+      rings <= 2 && lids <= 2 && arches <= 2 && byHim <= 4 && !dots && bare?.won === false,
+      id.padEnd(20),
+      `at the flower: circles ${rings} of 30, roofs ${lids} of 12, arches ${arches} of 30, at most 2 | arches at him ${byHim}, at most 4`,
+      `| only a dot: ${dots ? "WINS" : "loses"} | without the flower: ${bare?.won ? "WINS" : "loses"}`,
+    );
   }
   if (SENT[id]) {
     const t = readTry(`dog=${id}&lines=${SENT[id]}&end=9000&stars=3&tries=1&hint=0&cheap=1&rules=${marks[id]}`, levels),

@@ -1,7 +1,21 @@
 // Save the dog: menus, input and drawing. The rules and the levels are in vendor/actual-gameplay.
 import { DRAW_AREA } from "../../../vendor/actual-gameplay/sim/savedog";
 import { Sim, type Level } from "./rules";
-import { HONEYS, crate, gates, ghost, honey, kennel, planks, posts, strings, trail, wind } from "./scene";
+import {
+  HONEYS,
+  PETALS,
+  crate,
+  flowers,
+  gates,
+  ghost,
+  honey,
+  kennel,
+  planks,
+  posts,
+  strings,
+  trail,
+  wind,
+} from "./scene";
 import {
   BLAST_RADIUS,
   solutionStrokes,
@@ -590,6 +604,7 @@ const FX: Record<string, (x: number, y: number) => void> = {
   },
   singe: (x, y) => burst(x, y, 7, [C.lava, "#5b4b6b"], 80, -90, 3.2, 0.6),
   stick: (x, y) => burst(x, y, 9, HONEYS, 110, 240, 3.4, 0.5),
+  wilt: (x, y) => burst(x, y, 12, PETALS, 90, 160, 4, 1, 1),
   gate: (x, y) => {
     burst(x, y, 26, ["#ffcf3b", "#3a3557", "#fff"], 260, 420, 4.5, 0.7, 2);
     shake = 0.7;
@@ -693,7 +708,15 @@ const light = () => {
   const now = lit.to > lit.from ? "" : lit.wait;
   if (now === (waits ?? "")) return;
   waits = now;
-  tip0 = t(now === "ink" ? "Wait for more ink." : now ? "Wait until the fan rests." : "Now! Trace the green line.");
+  tip0 = t(
+    now === "ink"
+      ? "Wait for more ink."
+      : now === "bees"
+        ? "Wait until they are all at the flower."
+        : now
+          ? "Wait until the fan rests."
+          : "Now! Trace the green line.",
+  );
   say(tip0);
 };
 const teach = () =>
@@ -752,7 +775,14 @@ const draw = (dt: number) => {
   for (const h of sim.hives) {
     const y = hiveY(h.y),
       small = h.y < 100;
-    hive(h.x, Y(y), small ? 0.78 : 1.15, sim.launchAt !== null && out < all ? 0.7 : 0, all - out);
+    /* where the flower decides, how many live there matters */
+    hive(
+      h.x,
+      Y(y),
+      sim.garden && small ? 0.5 + h.count * 0.075 : small ? 0.78 : 1.15,
+      sim.launchAt !== null && out < all ? 0.7 : 0,
+      all - out,
+    );
   }
   wind(sim, Y);
   for (const l of sim.liquids) surface(l.rect, l.kind === "lava");
@@ -760,6 +790,7 @@ const draw = (dt: number) => {
   planks(sim, Y);
   honey(sim, Y);
   gates(sim, Y);
+  flowers(sim, Y);
   for (const d of sim.decor) if (d.sprite.startsWith("torch")) flame(d.x, Y(d.y) - 1, 0.55);
   for (const s of sim.saws) {
     g.strokeStyle = C.ink;
@@ -1167,6 +1198,19 @@ const WHAT: Record<string, [string, string]> = {
   squashed: ["Squashed", "Squashed"],
   bomb: ["Too close to the bomb", "Too close to the bomb"],
 };
+/** Where there are flowers a loss is about them: passed by, not reached, or empty. */
+const flowerSays = () => {
+  const q = hit?.position ?? sim.dogs[0].position,
+    far = (b: { position: Vec }) => Math.hypot(b.position.x - q.x, b.position.y - q.y),
+    who = sim.bees.reduce((a, b) => (far(b) < far(a) ? b : a));
+  return t(
+    sim.flowers.every((f) => !f.left)
+      ? "The flower was empty, and then they came for him. It only keeps them busy for a while."
+      : sim.garden!.way(who)
+        ? "He was in their way to the flower, or too close to it. Make them fly somewhere else."
+        : "They had no way to the flower, so they came for him. Leave it open for them, or let them in first.",
+  );
+};
 /** Why it went wrong: what happened to him, in English because it also comes with a try that is sent to us, then what to do about it. */
 const why = (reason: string): [string, string] => {
   const pup = reason.includes("Pup") || reason.includes(" pup"),
@@ -1192,6 +1236,7 @@ const why = (reason: string): [string, string] => {
       "bees",
       t("The wind blew your line away. Lean it on something, or draw it where the wind carries it to him."),
     );
+  if (bees && sim.garden && !took) return say("bees", flowerSays());
   if (bees && walked && !shutOut && !took)
     return say("bees", t("They were quicker. Help him home sooner, or keep them out until he is there."));
   if (bees && open && !took)

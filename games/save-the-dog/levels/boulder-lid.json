@@ -1,0 +1,40 @@
+{
+  "id": "boulder-lid",
+  "name": "Somebody else's lid",
+  "hint": "The boulder comes when its wall goes. Give it a road to the jar, but leave the jar open.",
+  "inkBudget": 172,
+  "stars": [157, 164],
+  "duration": 12,
+  "statics": [
+    {
+      "type": "chain",
+      "points": [
+        [0, 300],
+        [110, 262]
+      ],
+      "skin": "grass"
+    },
+    { "type": "rect", "x": 226, "y": 64, "w": 14, "h": 164, "skin": "stone" },
+    { "type": "rect", "x": 288, "y": 64, "w": 14, "h": 226, "skin": "stone" },
+    { "type": "rect", "x": 226, "y": 50, "w": 76, "h": 14, "skin": "stone" },
+    { "type": "rect", "x": 40, "y": 64, "w": 40, "h": 20, "skin": "stone" }
+  ],
+  "killers": [{ "x": 0, "y": 34, "w": 402, "h": 30, "kind": "water" }],
+  "forbidden": [{ "x": 0, "y": 64, "w": 130, "h": 150 }],
+  "props": [{ "id": "boulder", "shape": "ball", "r": 28, "x": 40, "y": 318 }],
+  "gates": [{ "x": 74, "y": 280, "w": 12, "h": 60, "at": 4.5 }],
+  "flowers": [{ "x": 264, "y": 64, "nectar": 42 }],
+  "dogs": [{ "id": "dog", "x": 60, "y": 102 }],
+  "hives": [{ "x": 342, "y": 660, "count": 8, "delay": 0.5 }],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [94, 277],
+          [236, 240]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}
