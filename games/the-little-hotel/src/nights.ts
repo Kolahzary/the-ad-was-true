@@ -1,5 +1,6 @@
 // The nights: who comes, when, and what they will want.
 import { MORE } from "./more.ts";
+import { SWAN } from "./swan.ts";
 import type { Build, Need, Night, Plan, Who } from "./rules.ts";
 
 /** The first week. */
@@ -365,7 +366,7 @@ export const WEEK: Night[] = [
     ],
   },
 ];
-export const NIGHTS: Night[] = [...WEEK, ...MORE];
+export const NIGHTS: Night[] = [...WEEK, ...MORE, ...SWAN];
 /** What one can build in the morning, and what it costs. */
 export const BUILDS: { id: Build; name: string; text: string; price: number }[] = [
   { id: "sofa", name: "A sofa in the hall", text: "At the desk they wait half as long again.", price: 20 },

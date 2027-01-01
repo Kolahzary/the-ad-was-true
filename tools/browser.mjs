@@ -2892,6 +2892,122 @@ const longNight = async (page, check, look) => {
   }
 };
 
+/** The little hotel: who had finished all 18 nights finds more, sends somebody to the inn across the street, and hears it when they send nobody. */
+const acrossTheStreet = async (page, check, look) => {
+  const old = [
+    "mon",
+    "tue",
+    "wed",
+    "thu",
+    "fri",
+    "sat",
+    "sun",
+    "book",
+    "low",
+    "coach",
+    "train",
+    "paint",
+    "tea",
+    "band",
+  ];
+  old.push("three", "frost", "xmas", "eve");
+  const done = Object.fromEntries(old.map((id, i) => [id, 1 + (i % 3)]));
+  await page.addInitScript((done) => {
+    if (!localStorage.getItem("hotel"))
+      localStorage.setItem(
+        "hotel",
+        JSON.stringify({ done, best: { mon: 20 }, builds: ["sofa"], tries: {}, know: ["desk"], seen: true, long: 9 }),
+      );
+  }, done);
+  await page.goto(`${origin}${SITE}the-little-hotel/index.html`);
+  await page.waitForSelector("#go:visible");
+  check((await page.textContent("#go")) === "Play The Swan", "after 18 nights it says", await page.textContent("#go"));
+  check((await page.locator("#inn button:disabled").count()) === 5, "not the first of six is open");
+  const tap = async (id) => {
+      const [x, y] = await page.evaluate((id) => hotel.at(id), id);
+      await page.mouse.click(x, y);
+    },
+    /* the bell rings, the porter goes to the desk and asks */
+    greet = async () => {
+      await page.evaluate(() => {
+        for (let i = 0; i < 400 && !hotel.state.guests.some((q) => q.is === "desk"); i++) hotel.tick(0.2);
+      });
+      await tap("desk");
+      await page.evaluate(() => {
+        for (let i = 0; i < 100 && hotel.state.asks < 0; i++) hotel.tick(0.2);
+      });
+      return page.evaluate(() => hotel.state.guests[hotel.state.asks]?.who);
+    },
+    /* nobody wants anything tonight: this is only about the rooms */
+    open = async () => {
+      await page.waitForSelector("#on:visible");
+      await page.evaluate(() => {
+        for (const q of hotel.state.guests) q.plan = { ...q.plan, needs: [] };
+      });
+      await page.click("#on");
+    },
+    end = async () => {
+      await page.evaluate(() => {
+        for (let i = 0; i < 1500 && hotel.mode === "play"; i++) hotel.tick(0.2);
+      });
+      await page.waitForSelector("#card .st.big:visible");
+      return page.locator("#card").textContent();
+    };
+  await page.click("#go");
+  const book = await page.locator("#card .book").textContent();
+  check(/film star.*lamp of the Swan goes out.*Granny.*Granny/.test(book), "the book says", book);
+  await look("the book with the Swan");
+  await open();
+  for (const [who, to] of [
+    ["tourist", "room2"],
+    ["granny", "swan"],
+    ["star", "room3"],
+    ["granny", "room0"],
+    ["granny", "room1"],
+  ]) {
+    const is = await greet();
+    check(is === who, is, "stands at the desk instead of", who);
+    if (to === "swan") await look("which room, or the Swan");
+    await tap(to);
+    check((await page.evaluate(() => hotel.state.asks)) < 0, "a tap on", to, "does nothing");
+  }
+  const well = await end();
+  check(well.includes("Everybody in the right room"), "one at the Swan, and the card says", well);
+  const now = await page.evaluate(() => JSON.parse(localStorage.hotel));
+  check(now.done.swan === 3, "stars for the Swan:", now.done.swan);
+  check(
+    old.every((id) => now.done[id] === done[id]) && now.best.mon === 20 && now.long === 9,
+    "an old night has changed",
+    JSON.stringify(now.done),
+  );
+  /* nobody to the Swan: the last one has no bed, and the card says why */
+  await page.click("#ag");
+  await open();
+  for (const to of ["room2", "room0", "room3", "room1"]) {
+    await greet();
+    await tap(to);
+  }
+  const badly = await end();
+  check(badly.includes("nobody slept at the Swan"), "nobody at the Swan, and the card says", badly);
+  await look("nobody at the Swan");
+  /* the right one is at the Swan and a right room is free, but the porter lets the film star stand there: that isn't the Swan's fault */
+  await page.click("#ag");
+  await open();
+  for (const to of ["room2", "swan"]) {
+    await greet();
+    await tap(to);
+  }
+  await page.evaluate(() => {
+    for (let i = 0; i < 900 && !hotel.state.forgot; i++) hotel.tick(0.2);
+  });
+  for (const to of ["room3", "room0", "room1"]) {
+    await greet();
+    await tap(to);
+  }
+  const slow = await end();
+  check(!/right room|Swan\b(?! has softer)/.test(slow), "too slow at the desk, and the card says", slow);
+};
+
 /** Back, the pause button and Escape in the middle of a walk or a test: everything stands still, nothing is lost, and then it ends as it would have. */
 const backInTheMiddle = async (page, check, look) => {
   const middle = async (name, begin, state) => {
@@ -5968,7 +6084,10 @@ for (const size of SIZES) {
   if (games.includes("freezing-town")) jobs.push({ run: (b) => visit(b, "small fires", size, false, smallFires) });
   if (games.includes("army-and-gates"))
     jobs.push({ few: true, run: (b) => visit(b, "railings", size, 1500, railings) });
-  if (games.includes("the-little-hotel")) jobs.push({ run: (b) => visit(b, "long night", size, false, longNight) });
+  if (games.includes("the-little-hotel")) {
+    jobs.push({ run: (b) => visit(b, "long night", size, false, longNight) });
+    jobs.push({ run: (b) => visit(b, "across the street", size, false, acrossTheStreet) });
+  }
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "full tables", size, false, fullTables) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "on the house", size, false, onTheHouse) });

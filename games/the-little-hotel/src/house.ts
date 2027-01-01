@@ -1,6 +1,7 @@
 // The house with its front off. 400 wide, a floor is 112 high, the floor of the hall is 0 and up is minus.
 import { C, box, curve, done, line, mix, oval, poly, spot, words, type G } from "./brush";
 import { guest, porter, sleeper, thing, type Look, type Mood } from "./people";
+import { clamp } from "../../../shared/kit";
 import * as R from "./rules";
 import type { Body, Guest, State } from "./rules";
 
@@ -413,6 +414,44 @@ const brushIcon = (g: G) => {
   line(g, [6, -8, 0, 0], C.woodL, 2.6);
   curve(g, "M-3 -3L4 3C1 9 -5 9 -8 8C-6 5 -6 1 -3 -3Z", 0, 0, "#5aa9e0", 1.6);
 };
+/** The sign of the inn across the street. */
+const swanIcon = (g: G) => {
+  curve(
+    g,
+    "M-10 2C-8 9 7 10 10 1C7 3 4 -1 0 1C-3 2 -4 0 -3 -3C-2 -6 -2 -10 -6 -10C-9 -10 -10 -8 -10 -6C-7 -7 -6 -6 -6 -4C-7 -2 -10 -1 -10 2Z",
+    1,
+    1,
+    "#fff",
+    1.7,
+  );
+  curve(g, "M-9 -6L-13 -4.500L-9 -3.500Z", 1, 1, "#ff9a3d", 1.2);
+};
+/** In the hall: has the Swan a bed, and for how long? Not at the door, the lift would stand in front of it. */
+const inn = (g: G, s: State, time: number, x: number, y: number, k: number) => {
+  g.save();
+  g.translate(x, y);
+  g.scale(k, k);
+  if (R.swan(s)) {
+    const q = g.createRadialGradient(0, 0, 6, 0, 0, 40);
+    q.addColorStop(0, "rgba(255,225,120,.75)");
+    q.addColorStop(1, "rgba(255,225,120,0)");
+    g.fillStyle = q;
+    g.fillRect(-40, -16, 80, 56);
+    const left = s.swan!.until - s.t;
+    ring(g, 0, 0, Math.min(1, left / 60), time, () => swanIcon(g), left < 12 ? "" : "#5aa9e0");
+    if (s.swan!.beds > 1) {
+      oval(g, -15, 12, 8);
+      done(g, C.gold, 1.7);
+      words(g, `${s.swan!.beds}`, -15, 17, 13, C.ink, 0);
+    }
+  } else {
+    g.globalAlpha = 0.6;
+    oval(g, 0, 0, 14);
+    done(g, "#8a7fa8", 1.9);
+    swanIcon(g);
+  }
+  g.restore();
+};
 /** A ladder, a bucket, sheets over the furniture, and half a wall in blue. */
 const painters = (g: G, x: number, b: number, time: number) => {
   g.fillStyle = "rgba(90,169,224,.5)";
@@ -455,14 +494,23 @@ export const tag = (s: State, who: R.Who): string => {
 const TAGS: Record<string, string> = { low: "#8fe0a8", top: "#ffd94a", quiet: "#a7c7ee", loud: "#ff9fc0" };
 /** From the guest book: who still comes tonight. It covers the cellar while one chooses a room. */
 const toCome = (g: G, s: State, time: number) => {
-  const all = s.guests.filter((q) => q.id !== s.asks && (q.is === "desk" || q.is === "door"));
+  const all = s.guests
+    .filter((q) => q.id !== s.asks && (q.is === "desk" || q.is === "door"))
+    .sort((a, b) => a.plan.at - b.plan.at);
   box(g, 4, 11, WIDE - 8, FLOOR - 14, 10);
   done(g, C.cream, 2.6);
   g.textAlign = "left";
   g.fillStyle = C.ink;
   g.font = "800 17px 'Baloo 2'";
-  g.fillText(all.length ? "Still to come" : "Nobody else comes tonight", 16, 29);
-  const wide = Math.min(54, (WIDE - 24) / Math.max(1, all.length));
+  const wide = Math.min(54, (WIDE - 24) / Math.max(1, all.length)),
+    /* who comes after this line comes too late for the Swan */
+    late = R.swan(s) && all.length ? 12 + wide * all.filter((q) => R.before(s, q)).length : -1;
+  /* the words make room for the swan */
+  g.fillText(
+    all.length ? "Still to come" : "Nobody else comes tonight",
+    late >= 0 && late < 150 ? Math.max(late, 22) + 18 : 16,
+    29,
+  );
   all.forEach((q, i) => {
     const x = 12 + wide * (i + 0.5);
     g.save();
@@ -486,6 +534,16 @@ const toCome = (g: G, s: State, time: number) => {
       line(g, [x + 15, 39.5, x + 15, 44, x + 18.5, 46], C.ink, 1.7);
     }
   });
+  if (late >= 0) {
+    line(g, [late, 32, late, 104], C.ink, 2.4);
+    g.save();
+    g.translate(clamp(late, 22, WIDE - 24), 24);
+    oval(g, 0, 0, 12);
+    done(g, C.gold, 1.8);
+    g.scale(0.8, 0.8);
+    swanIcon(g);
+    g.restore();
+  }
 };
 export interface View {
   time: number;
@@ -646,6 +704,7 @@ export const move = (g: G, s: State, m: Memo, v: View) => {
       g.restore();
     }
   }
+  if (s.swan && !(v.pick && R.swan(s))) inn(g, s, time, 334, -86, 1);
   /* cases next to the desk */
   for (let i = 0; i < R.casesHere(s); i++) {
     g.save();
@@ -747,6 +806,19 @@ export const move = (g: G, s: State, m: Memo, v: View) => {
         g.fillStyle = "rgba(20,10,50,.55)";
         g.fill();
       }
+    }
+    if (R.swan(s)) {
+      const u = 0.5 + Math.sin(time * 5) * 0.5;
+      box(g, 270, -101, 127, 98, 8);
+      g.fillStyle = "rgba(35,25,90,.55)";
+      g.fill();
+      g.strokeStyle = C.gold;
+      g.lineWidth = 4 + u * 3;
+      g.stroke();
+      inn(g, s, time, 333, -73, 1.25);
+      box(g, 283, -42, 101, 30, 12);
+      done(g, C.gold, 2.4);
+      words(g, "The Swan", 333, -21, 16, C.ink, 0);
     }
     /* whom one can hear */
     for (const r of s.rooms) {
