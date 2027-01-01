@@ -31,6 +31,8 @@ export interface Barrel {
   leak?: number;
   /** Only the pump: the water of the others gets so many times stronger. */
   times?: number;
+  /** A pump that wants more people than one can ever spare: the evening is about leaving it alone. */
+  never?: boolean;
 }
 /** Rows of the street, the nearest first. "#" a flame, "o" a blue one that takes three, "." nothing. [how often, the row] */
 export type Rows = [number, string][];

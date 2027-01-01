@@ -5870,6 +5870,44 @@ const squashingOn = async (page, check, look) => {
   }
 };
 
+/** Save the dog: "The ink pot is empty" can be read: it stays while the finger still moves, and when it lets go. */
+const inkPot = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}save-the-dog/index.html`);
+  await page.click("#skip");
+  const tip = () => page.evaluate(() => document.getElementById("tip").textContent),
+    DRAG = "Slide down here to throw the line away";
+  for (const [id, words] of [
+    ["roof-then-floor", "Empty for now. More ink is on its way."],
+    ["first-shield", "The ink pot is empty."],
+  ]) {
+    await page.evaluate((id) => dogs.go(id), id);
+    await page.waitForSelector("#cv:visible");
+    const at = await page.evaluate(() => {
+      const { OX, OY, S, roof } = dogs.view();
+      return Array.from({ length: 60 }, (_, i) => [OX + (i % 2 ? 300 : 90) * S, OY + (roof - 420 - i) * S]);
+    });
+    await page.mouse.move(...at[0]);
+    await page.mouse.down();
+    await page.mouse.move(at[0][0] + 20, at[0][1]);
+    check((await tip()) === DRAG, id, "while one draws it says", await tip());
+    let n = 1;
+    while (n < 50 && (await page.evaluate(() => dogs.sim.inkLeft)) > 0) await page.mouse.move(...at[n++], { steps: 3 });
+    const empty = await tip();
+    await page.mouse.move(...at[n], { steps: 3 });
+    check(
+      empty === words && (await tip()) === words,
+      id,
+      "the pot is empty, and it says",
+      empty,
+      "and then",
+      await tip(),
+    );
+    await look(`empty ${id}`);
+    await page.mouse.up();
+    check((await tip()) === words, id, "the finger lets go, and it says", await tip());
+    await page.waitForFunction((words) => document.getElementById("tip").textContent !== words, words);
+  }
+};
 /** Save the dog: the bulb shows a line only when it can be drawn, says what one waits for, and whoever traces it at once wins. */
 const bulbWaits = async (page, check, look) => {
   await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
@@ -7768,6 +7806,7 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "send a line", size, false, sendLine, toWorker) },
       { run: (b) => visit(b, "changed level", size, false, changedLevel) },
       { run: (b) => visit(b, "bulb waits", size, false, bulbWaits) },
+      { run: (b) => visit(b, "ink pot", size, false, inkPot) },
     );
   if (!only.length)
     for (const [name, data] of [

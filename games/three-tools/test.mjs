@@ -234,6 +234,29 @@ for (let d = first; d < first + 365; d++) look(todayOf(d), `day ${d}`);
 console.log(
   `45 houses with ${houses.map((h) => h.least).join(" ")} hands, by chance at most ${Math.max(...chance)}; ${DAYS.length} houses for the mornings, and each in a mirror`,
 );
+{
+  /* the hammer speaks of a window only where there is one */
+  let said = 0;
+  for (const { plan: p } of houses) {
+    const tool = p.tools.findIndex((q) => q.kind === "hammer");
+    if (tool < 0) continue;
+    for (let r = 0; r < p.fire.length; r++) {
+      const s = begin(p);
+      s.hole[r] = true;
+      s.smoke[r] = false;
+      const text = would(p, s, tool, r);
+      said += /no window/.test(text);
+      ok(
+        /at the window/.test(text) === p.window[r] && /no window/.test(text) === !p.window[r],
+        "the hammer says",
+        text,
+        "and window is",
+        p.window[r],
+      );
+    }
+  }
+  ok(said > 5, "hardly any room without a window", said);
+}
 if (bad) {
   console.error(`${bad} problems`);
   process.exit(1);

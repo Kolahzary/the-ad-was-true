@@ -74,6 +74,8 @@ export const whyLost = (f: Fire, l: Level): string => {
     const pump = l.barrels!.find((q) => q.who === "pump")!,
       [before, after] = f.paid,
       times = pump.times ?? 2;
+    if (pump.never)
+      return `${what}The pump took ${number(pump.need)} of you. You were ${number(before)}, and ${number(after)} with twice the water ${after === 1 ? "is" : "are"} less than that. You can't be many enough for this pump, so leave it alone.`;
     if (after * times <= before)
       return `${what}The pump came too early: you were ${number(before)}, ${number(pump.need)} stayed there, and ${number(after)} with ${times === 3 ? "three times" : "twice"} the water ${after === 1 ? "is" : "are"} no more than before.`;
     if (after < 8 && l.buckets)

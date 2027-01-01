@@ -1499,12 +1499,14 @@ const aim = (e: PointerEvent) => {
   tossing = e.clientY > innerHeight - 50 && sim.liveStroke.length > 0;
   $("bot").classList.toggle("toss", tossing);
   $("bot").classList.toggle("drawing", finger !== null);
-  if (finger !== null) say(t(tossing ? "Let go to throw this line away" : "Slide down here to throw the line away"));
+  /* "The ink pot is empty" stays for its time, also while the finger still moves and when it lets go */
+  if (finger !== null && (tossing || tipT <= 0))
+    say(t(tossing ? "Let go to throw this line away" : "Slide down here to throw the line away"));
 };
 const rest = () => {
   tossing = false;
   $("bot").classList.remove("toss", "drawing");
-  if (mode === "play") say(tip0);
+  if (mode === "play" && tipT <= 0) say(tip0);
 };
 cv.addEventListener("pointerdown", (e) => {
   keys = false;

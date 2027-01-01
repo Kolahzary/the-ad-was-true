@@ -150,7 +150,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         id: "holes",
         name: "Buckets with holes",
         say: "A red bucket is empty, and three villagers go home. Step aside when it comes.",
-        key: "Take the good buckets and step onto the street for the red ones. It is only one step.",
+        key: "Nine hands first, then the smith: you need her here. And step onto the street for the red buckets.",
         squad: 5,
         pace: 1.1,
         from: 14,
@@ -301,7 +301,7 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
         from: 14,
         rows: rows([20, THIN], [33, ALL], [24, BLUE]),
         buckets: times(60, "1.."),
-        barrels: [{ who: "pump", need: 18, times: 2 }],
+        barrels: [{ who: "pump", need: 18, times: 2, never: true }],
         bigs: [{ row: 48, hp: 610 }],
       },
       {

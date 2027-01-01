@@ -223,6 +223,25 @@ levels.forEach((l, i) => {
   const p = levels.find((q) => q.id === "pump"),
     early = whyLost(play(p, plan("k9 b0", 1.5, 3)), p);
   ok(early.includes("came too early: you were nine"), "too early at the pump:", early);
+  /* one can't be many enough for the pump of 5-2, so nobody may hear that it came too early. And the smith of 3-1 is needed, so the tip names her */
+  const many = levels.find((q) => q.id === "toomany");
+  let pays = 0,
+    wrong = "";
+  for (let k = 18; k <= 60; k += 3)
+    for (const [lo, hi] of SPANS)
+      for (const h of HANDS) {
+        const f = play(many, plan(`k${k} b0`, lo, hi, h));
+        if (f.paid && f.paid[1] * 2 > f.paid[0]) pays++;
+        if (f.over !== "won" && f.paid && /too early|few buckets later/.test(whyLost(f, many)))
+          wrong = whyLost(f, many);
+      }
+  const gone = whyLost(play(many, plan("k20 b0", 1.5, 3)), many);
+  ok(!pays && !wrong && gone.includes("leave it alone"), "the pump that never pays:", pays, wrong, gone);
+  const holes = levels.find((q) => q.id === "holes"),
+    alone3 = ["k", "k9 then k", "k12", "k15", "k18", "k24"].filter((way) =>
+      SPANS.some(([lo, hi]) => HANDS.some((h) => play(holes, plan(way, lo, hi, h)).over === "won")),
+    );
+  ok(!alone3.length && /smith/.test(holes.key), "3-1 without the smith:", alone3.join(), holes.key);
   const c = levels.find((q) => q.id === "clouds"),
     dry = whyLost(play(c, plan("b0", 1.5, 3)), c);
   ok(dry.includes("rained on only"), "the cloud came out for nothing:", dry);

@@ -77,7 +77,11 @@ const wouldNot = (p: Plan, s: State, tool: number, r: number): string => {
     case "blanket":
       return "No fire here, and no hole.";
     case "hammer":
-      return s.hole[r] ? "There is a hole already, and no smoke at the window." : "Nothing to hit here.";
+      return !s.hole[r]
+        ? "Nothing to hit here."
+        : p.window[r]
+          ? "There is a hole already, and no smoke at the window."
+          : "There is a hole already, and this room has no window.";
     case "pliers":
       return "Nothing to cut here.";
     case "bone":
