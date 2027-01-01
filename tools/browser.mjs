@@ -2319,6 +2319,78 @@ const oneMoreSoldier = async (page, check, look) => {
   await page.click("#nx");
   check(await page.evaluate(() => squad.run.l.id === "wood" && squad.mode === "ready"), "the next road waits");
 };
+/** One more soldier with pots of pitch: who had finished sees that there is more, who stays in the ring burns and reads why, and a finger that leads
+ * the ring and stands behind the fire wins. */
+const burningPitch = async (page, check, look) => {
+  const { PLANS, careful, planner } = await import("../games/one-more-soldier/src/players.ts"),
+    { aimed } = await import("../games/one-more-soldier/src/rules.ts");
+  await page.goto(`${origin}${SITE}one-more-soldier/index.html`);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(squad.levels.slice(0, 14).map((l) => [l.id, 2]));
+    localStorage.squad = JSON.stringify({ done, seen: true });
+  });
+  await page.reload();
+  await page.waitForFunction(() => squad.mode === "menu" && squad.loaded);
+  const head = await page.textContent("#total");
+  check(/12 new roads are waiting/.test(head) && /28 of 78/.test(head), "who had finished reads", head);
+  check(/5-1/.test(await page.textContent("#go")), "and plays on with", await page.textContent("#go"));
+  await look("more roads");
+  const { width, height } = page.viewportSize(),
+    y = height * 0.7,
+    on = (sec) =>
+      page.evaluate((sec) => {
+        for (let i = 0; i < Math.round(sec * 60) && squad.mode === "run"; i++) squad.tick(1 / 60 + 1e-9);
+        return squad.run;
+      }, sec),
+    slide = async (far) => {
+      x += (far / 10.4) * Math.min(width, height * 0.62);
+      await page.mouse.move(x, y);
+    };
+  let x = width / 2;
+  await page.click("#go");
+  await page.waitForFunction(() => squad.mode === "ready");
+  await page.evaluate(() => (squad.clock.own = true));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await on(0.1);
+  await slide(8);
+  let s = await on(8);
+  check(aimed(s) < 2.5 && s.x > 3, "the ring is there", aimed(s), s.x);
+  await page.evaluate(() => squad.draw(0.016));
+  await look("the ring");
+  s = await on(60);
+  await page.mouse.up();
+  check(s.over === "lost" && s.why === "pitch", "who stays is", s.over, s.why, s.t);
+  await page.evaluate(() => {
+    for (let i = 0; i < 40; i++) squad.tick(0.1);
+  });
+  const says = await page.textContent("#card");
+  check(/stood in the fire/.test(says), "it says why", says);
+  await look("burnt");
+  await page.evaluate(() => {
+    squad.start("behind");
+    squad.draw(0.016);
+  });
+  x = width / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  const hand = careful(planner(PLANS[3]));
+  let shown = false;
+  s = await on(0.05);
+  for (let i = 0; i < 700 && !s.over; i++) {
+    const far = hand(s) - s.to;
+    if (Math.abs(far) > 0.15) await slide(far);
+    if (!shown && s.t > 25) {
+      shown = true;
+      await page.evaluate(() => squad.draw(0.016));
+      await look("behind the fire");
+    }
+    s = await on(0.2);
+  }
+  await page.mouse.up();
+  check(s.over === "won", "a finger behind the fire is", s.over, s.why, "after", s.t, "seconds with", s.n);
+  check((await page.evaluate(() => squad.save.done.behind)) >= 1, "the win is not saved");
+};
 /** Mind the gap: a finger shuts the way and reads why that was wrong, takes the wall back and draws two with a gap. Then it taps cards, drags
  * one fighter onto another and wins. A wall drawn in the middle of the fight costs the wood that was bought. */
 const mindTheGap = async (page, check, look) => {
@@ -5672,7 +5744,10 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "post on the way", size, false, postOnTheWay) });
   }
   if (games.includes("one-more-soldier"))
-    jobs.push({ few: true, run: (b) => visit(b, "three places", size, true, oneMoreSoldier) });
+    jobs.push(
+      { few: true, run: (b) => visit(b, "three places", size, true, oneMoreSoldier) },
+      { few: true, run: (b) => visit(b, "burning pitch", size, true, burningPitch) },
+    );
   if (games.includes("mind-the-gap"))
     jobs.push(
       { few: true, run: (b) => visit(b, "walls and a gap", size, true, mindTheGap) },

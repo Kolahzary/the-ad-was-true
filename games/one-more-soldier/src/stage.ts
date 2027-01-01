@@ -371,6 +371,15 @@ export const puffMap = dots(64, 64, (x, y) => {
   const d = Math.max(0, 1 - Math.hypot(x - 31.5, y - 31.5) / 31.5);
   return [d ** 1.4, Math.min(1, d ** 2.2 * 1.4)];
 });
+/** A tongue of fire: round and broad below, torn towards the tip. */
+export const flameMap = dots(64, 128, (x, y) => {
+  const v = y / 127,
+    w = v < 0.72 ? 0.06 + 0.94 * (v / 0.72) ** 1.25 : Math.sqrt(Math.max(0, 1 - ((v - 0.72) / 0.28) ** 2)),
+    c = 31.5 + Math.sin(v * 8) * 6 * (1 - v),
+    d = Math.abs(x - c) / (29 * w + 0.01),
+    a = Math.max(0, 1 - d * d) * Math.min(1, v * 6);
+  return [Math.min(1, a * 1.25), a * 0.9];
+});
 export const blobMap = paint(
   64,
   64,

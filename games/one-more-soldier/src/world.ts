@@ -4,14 +4,19 @@ import * as tank from "./tank.ts";
 import * as land from "./land.ts";
 import { BASE, GAP, GATE, PLX, TX, TZ, WAY } from "./places.ts";
 import {
+  AIR,
+  BURN,
   COLS,
   DX,
   FAST,
   REACH,
+  RING,
   SHOWN,
   SZ,
+  WIDE,
   WOOD,
   X0,
+  aimed,
   front,
   placeOf,
   plate,
@@ -35,6 +40,7 @@ import {
   blobMap,
   cam,
   dropMap,
+  flameMap,
   hazeMap,
   keepLand,
   moving,
@@ -58,12 +64,13 @@ const horde = new Cards("horde", [8, 6], [1.86 * (256 / 288), 1.86, 0.86], 34, 3
   guns = new Cards("gun", [1, 1], [1.3, 1.3, 0.2], 35, 4, 16),
   shots = new Soft(dropMap, 260, 20, { flat: true, white: true }),
   glow = new Soft(puffMap, 460, 21, { white: true }),
+  flame = new Soft(flameMap, 260, 18, { add: false }),
   wet = new Soft(blobMap, 260, 13, { add: false, test: true }),
   dust = new Soft(hazeMap, 130, 13, { add: false }),
   /** Sand that the wind blows across the road. */
   sand = new Soft(hazeMap, 60, 19, { add: false }),
   all = [horde, bigs, bosses, drums, men, swimmer, guns],
-  soft = [shots, glow, wet, dust, sand];
+  soft = [shots, flame, glow, wet, dust, sand];
 swimmer.shade.material.visible = false;
 swimmer.m.material.depthWrite = false;
 const FIRE: RGB = [1, 0.5, 0.1],
@@ -157,6 +164,13 @@ const plateMesh = (v: number) => {
 let barrels: any[] = [],
   bombs: any[] = [],
   wood: any,
+  aim: any,
+  spill: any[] = [],
+  jars: any[] = [],
+  cart: any,
+  arm: any,
+  /** How long ago the catapult has thrown. */
+  swung = 9,
   planks: { q: any; v: number[]; home: any[] }[] = [];
 const shadowMat = new T.MeshBasicMaterial({
   map: hazeMap,
@@ -227,6 +241,87 @@ const buildThings = () => {
     moving.add(q);
     return q;
   });
+  /* the ring that runs along with the squad, and where it has burnt */
+  const mark = paint(256, 256, (g) => {
+      g.translate(128, 128);
+      const a = g.createRadialGradient(0, 0, 20, 0, 0, 118);
+      a.addColorStop(0, "rgba(255,70,20,.10)");
+      a.addColorStop(0.8, "rgba(255,70,20,.26)");
+      a.addColorStop(1, "rgba(255,70,20,0)");
+      g.fillStyle = a;
+      g.fillRect(-128, -128, 256, 256);
+      for (const [c, w] of [
+        ["rgba(40,8,4,.75)", 15],
+        ["#ff5a2c", 9],
+      ] as const) {
+        g.strokeStyle = c;
+        g.lineWidth = w;
+        for (let i = 0; i < 8; i++) {
+          g.beginPath();
+          g.arc(0, 0, 110, (i * Math.PI) / 4 + 0.09, ((i + 1) * Math.PI) / 4 - 0.09);
+          g.stroke();
+        }
+      }
+      g.fillStyle = "#ffd9c2";
+      for (let i = 0; i < 4; i++) {
+        g.rotate(HP);
+        g.beginPath();
+        g.moveTo(0, -84);
+        g.lineTo(-13, -104);
+        g.lineTo(13, -104);
+        g.fill();
+      }
+    }),
+    burnt = paint(256, 256, (g) => {
+      for (let i = 0; i < 70; i++) {
+        const a = i * 2.4,
+          q = Math.sqrt(i / 70) * 88,
+          x = 128 + Math.cos(a) * q,
+          y = 128 + Math.sin(a) * q,
+          w = 22 + ((i * 37) % 18),
+          c = g.createRadialGradient(x, y, 0, x, y, w);
+        c.addColorStop(0, "rgba(10,7,6,.34)");
+        c.addColorStop(1, "rgba(10,7,6,0)");
+        g.fillStyle = c;
+        g.fillRect(0, 0, 256, 256);
+      }
+    }),
+    flat = (map: any, order: number, o: object = {}) => {
+      const q = new T.Mesh(
+        new T.PlaneGeometry(1, 1).rotateX(-HP),
+        new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, fog: false, ...o }),
+      );
+      q.renderOrder = order;
+      q.visible = false;
+      moving.add(q);
+      return q;
+    };
+  aim = flat(mark, 15, { depthTest: false });
+  spill = [0, 1, 2, 3].map(() => flat(burnt, 1));
+  const clay = std("#7b3a22", 0.7);
+  jars = [0, 1].map(() => {
+    const q = new T.Mesh(
+      new T.LatheGeometry(
+        [
+          [0, -0.3],
+          [0.2, -0.28],
+          [0.33, -0.05],
+          [0.31, 0.12],
+          [0.17, 0.25],
+          [0.16, 0.32],
+          [0.22, 0.37],
+          [0.17, 0.38],
+          [0.12, 0.3],
+        ].map(([a, b]) => new T.Vector2(a, b)),
+        20,
+      ),
+      clay,
+    );
+    clay.side = 2;
+    q.visible = false;
+    moving.add(q);
+    return q;
+  });
   /* the barricade: boards of old wood, nailed across the lane */
   const grain = paint(256, 64, (g, w, h) => {
       g.fillStyle = "#a87847";
@@ -266,6 +361,44 @@ const buildThings = () => {
   wood.position.z = WOOD;
   wood.visible = false;
   moving.add(wood);
+  /* the catapult: a frame on four wheels, and an arm that swings */
+  cart = new T.Group();
+  const beam = (w: number, h: number, d: number, x: number, y: number, z: number, i = 0, to: any = cart) => {
+      const q = new T.Mesh(new T.BoxGeometry(w, h, d), timber[i]);
+      q.position.set(x, y, z);
+      to.add(q);
+      return q;
+    },
+    metal = std("#4a4540", 0.45, 0.7);
+  for (const x of [-0.62, 0.62]) {
+    beam(0.17, 0.2, 2.1, x, 0.5, 0, 0);
+    beam(0.16, 1.35, 0.18, x, 1.15, -0.1, 1);
+    beam(0.13, 1.25, 0.13, x, 1, 0.4, 0).rotation.x = -0.62;
+    for (const z of [-0.75, 0.75]) {
+      const w = new T.Mesh(new T.CylinderGeometry(0.4, 0.4, 0.14, 20).rotateZ(HP), timber[0]),
+        h = new T.Mesh(new T.CylinderGeometry(0.12, 0.12, 0.2, 12).rotateZ(HP), metal),
+        tyre = new T.Mesh(new T.TorusGeometry(0.4, 0.045, 8, 26).rotateY(HP), metal);
+      for (const q of [w, h, tyre]) {
+        q.position.set(x * 1.3, 0.4, z);
+        cart.add(q);
+      }
+    }
+  }
+  beam(1.4, 0.16, 0.16, 0, 0.55, 0.95, 1);
+  beam(1.4, 0.16, 0.16, 0, 0.55, -0.95, 1);
+  beam(1.5, 0.2, 0.2, 0, 1.8, -0.1, 0);
+  arm = new T.Group();
+  arm.position.set(0, 1.05, 0.1);
+  beam(0.17, 1.9, 0.15, 0, 0.85, 0, 1, arm);
+  const bowl = new T.Mesh(new T.SphereGeometry(0.34, 18, 10, 0, Math.PI * 2, HP, HP), metal);
+  bowl.material.side = 2;
+  bowl.position.set(0, 1.95, 0.12);
+  bowl.rotation.x = HP * 0.9;
+  arm.add(bowl);
+  cart.add(arm);
+  cart.scale.setScalar(1.4);
+  cart.visible = false;
+  moving.add(cart);
 };
 const clock2 = word(256, 31);
 clock2.s.position.set((WAY[0] + WAY[1]) / 2, 2.6, WOOD);
@@ -307,6 +440,81 @@ const rings = [0, 1, 2].map(() => {
   moving.add(q);
   return q;
 });
+
+/* ---------- burning pitch ---------- */
+const drawFire = (s: Run, dt: number, x0: number) => {
+  const left = s.over ? Infinity : aimed(s);
+  aim.visible = left < RING;
+  if (aim.visible) {
+    /* it closes in, and blinks at the end */
+    const q = left / RING,
+      k = WIDE * 2 * (1.06 + q * 0.5);
+    aim.position.set(x0, 0.06, SZ - 0.15);
+    aim.scale.set(k, 1, k);
+    aim.rotation.y = time * 0.9;
+    aim.material.opacity = Math.min(1, (1 - q) * 4) * (left < 0.7 && !calm && (time * 9) % 1 < 0.4 ? 0.45 : 1);
+  }
+  const from = s.bigs.find((b) => b.cat),
+    far = quality.less > 1 ? 14 : 26;
+  let j = 0;
+  spill.forEach((q, i) => {
+    const p = s.pots[i];
+    q.visible = !!p;
+    if (!p) return;
+    const t = s.t - p.at;
+    q.position.set(p.x, 0.045, SZ - 0.5);
+    if (t < 0) {
+      /* the shadow of the pot, and the pot itself in its arc */
+      const k = 1 + t / AIR,
+        x = (from?.x ?? 0.5) * (1 - k) + p.x * k,
+        z0 = from ? Math.max(-26, from.z0 + s.adv) : -26,
+        z = z0 + (SZ - 0.3 - z0) * k,
+        y = 2.2 * (1 - k) + Math.sin(k * Math.PI) * 6.5 + 0.3;
+      q.scale.set(1 + k * 2.2, 1, 1 + k * 2.2);
+      q.material.opacity = 0.25 + k * 0.5;
+      const jar = jars[j++];
+      if (!jar) return;
+      jar.visible = true;
+      jar.position.set(x, y, z);
+      jar.rotation.set(time * 6, 0, time * 4);
+      jar.scale.setScalar(1.5);
+      glow.put(x, y + 0.3, z, 2.2, 2.2, FIRE, 0.8);
+      flame.put(x, y + 0.7, z - 0.1, 1.1, 1.7, [1, 0.62, 0.2], 0.95);
+      if (dt > 0 && Math.random() < 0.6) puff2(x, y, z);
+      return;
+    }
+    const end = p.end - s.t,
+      big = Math.min(1, t * 5) * Math.min(1, 0.35 + end * 0.5);
+    q.scale.set(4, 1, 4.6);
+    q.material.opacity = Math.min(1, t * 4) * Math.min(1, end * 1.5);
+    /* many small tongues, from far to near: red outside, yellow in the middle. Each one rises, gets thin and begins again */
+    for (let n = 0; n < far; n++) {
+      const v = (n + 0.5) / far,
+        u = (n * 0.6180339 + 0.1) % 1,
+        life = (time * (1.1 + u * 0.7) + n * 0.37) % 1,
+        out = Math.hypot((u - 0.5) * 2, (v - 0.5) * 1.5),
+        h = (1.75 - out * 0.8) * big * (0.55 + 0.6 * Math.sin(life * Math.PI)),
+        x = p.x + (u - 0.5) * 2.9 + Math.sin(time * 4 + n * 2) * 0.07,
+        z = SZ - 2 + v * 2.9,
+        y = h * 0.4 + life * 0.35,
+        a = Math.sin(life * Math.PI) ** 0.6;
+      flame.put(x, y, z, (0.85 + u * 0.35) * big, h * 1.15, [1, 0.3, 0.05], 0.8 * a);
+      flame.put(x, y - h * 0.12, z, (0.5 + u * 0.2) * big, h * 0.72, [1, 0.78, 0.22], 0.85 * a);
+    }
+    glow.put(p.x, 0.3, SZ - 0.5, 5, 3.6, [1, 0.24, 0.04], (0.26 + 0.05 * Math.sin(time * 13)) * big);
+    if (dt > 0 && !calm && Math.random() < 0.25)
+      spark(p.x + any(-1.2, 1.2), any(0.6, 1.6), SZ + any(-1.8, 0.8), any(0.2, 0.4), any(0.4, 0.8), any(2, 4));
+    if (dt > 0 && Math.random() < 0.08) puff(p.x + any(-1, 1), SZ - 1.4, 1.2, 1.2, any(-0.3, 0.3), -1.2, SMOKE);
+  });
+  for (let i = j; i < jars.length; i++) jars[i].visible = false;
+  swung += dt;
+  cart.visible = !!from && from.z0 + s.adv > -46;
+  if (!cart.visible) return;
+  cart.position.set(from!.x + (from!.hit > 0 ? any(-0.04, 0.04) : 0), 0, from!.z0 + s.adv);
+  /* drawn back while the ring runs, and up when it lets go */
+  const ready = left < RING ? 1 - Math.max(0, left / RING) : swung < 0.25 ? 1 - swung * 4 : 0;
+  arm.rotation.x = -0.15 - ready * 1.15;
+};
 
 /* ---------- what is only seen ---------- */
 interface Bit {
@@ -388,6 +596,8 @@ const walk = legs(),
     some(fx.spark, 200, { x, y, z, s, life, all: Math.max(life, 0.12), vx: 0, vy, vz: 0 }),
   puff = (x: number, z: number, s: number, life: number, vx: number, vz: number, c = DUST) =>
     some(fx.bit, 80, { x, y: 0.3, z, s, life, all: life, vx, vy: 0, vz, c }),
+  puff2 = (x: number, y: number, z: number) =>
+    some(fx.bit, 80, { x, y, z, s: 0.5, life: 0.5, all: 0.5, vx: 0, vy: 0, vz: 0, c: SMOKE }),
   ring = (x: number, z: number, life: number, big: number) => some(fx.ring, 8, { x, z, life, all: life, big }),
   splash = (x: number, y: number, z: number, vx: number, vy: number, vz: number, s: number, life: number) =>
     some(fx.drop, 150, { x, y, z, s, life, all: life, vx, vy, vz });
@@ -489,6 +699,26 @@ export const tell = (e: Event, s: Run) => {
     fx.shake = 1;
     planks.forEach((p) => (p.v = [any(-3, 3), any(4, 9), any(2, 8), any(-8, 8), any(-8, 8)]));
     for (let i = 0; i < 16; i++) puff(any(WAY[0], WAY[1]), WOOD + 0.3, 1.6, 1, any(-1.5, 1.5), any(0, 3));
+  } else if (e.e === "pot") swung = 0;
+  else if (e.e === "fire") {
+    fx.shake = Math.max(fx.shake, 0.6);
+    for (let i = 0; i < 26; i++)
+      spark(
+        e.x + any(-1.2, 1.2),
+        Math.random(),
+        SZ + any(-1.4, 1),
+        1 + Math.random() * 1.8,
+        0.3 + Math.random() * 0.4,
+        3 + Math.random() * 4,
+      );
+    for (let i = 0; i < 6; i++) puff(e.x + any(-1, 1), SZ + any(-1, 0.6), 1.4, 1.1, any(-1, 1), any(-1.4, 0), SMOKE);
+  } else if (e.e === "ash") {
+    for (let i = 0; i < 4; i++) spark(e.x + any(-0.3, 0.3), any(0.2, 1.2), e.z, any(0.7, 1.4), 0.35, any(1.5, 4));
+    if (Math.random() < 0.5) puff(e.x, e.z, 0.7, 0.7, any(-0.4, 0.4), -0.8, SMOKE);
+  } else if (e.e === "burnt") {
+    fx.shake = Math.max(fx.shake, 0.3);
+    throwUp(s, e.x + any(-0.4, 0.4), 1, 0.4);
+    say("−1", e.x - 0.9, 2.6, SZ - 0.4, "#ff8a78", 0.9, 0.6);
   } else if (e.e === "quick") say(t("Here they run!"), 0.5, 2.6, -5.5, "#ffb35c", 1.2, 1.5);
   else if (e.e === "hero") {
     fx.jump.push({ row: heroRow(level, e.i), t: 0, word: HERO[e.hero.kind](e.hero.more ?? 0) });
@@ -586,6 +816,7 @@ export const load = (s: Run) => {
   const same = level && (level.look ?? "day") === (s.l.look ?? "day");
   level = s.l;
   fx = nothing();
+  swung = 9;
   for (const q of words) q.life = 0;
   people(s);
   tank.clear();
@@ -899,18 +1130,19 @@ const drawBigs = (s: Run, dt: number) => {
       if (blow) fx.blow += dt;
       const near = b.boss && !blow && z > SZ - 7.5,
         f = blow ? (fx.blow < 0.06 ? 9 : 10) : near ? 8 : ((time * (b.boss ? 5.5 : b.drum ? 9 : 6.5)) | 0) % 8;
-      (b.boss ? bosses : b.drum ? drums : bigs).put({
-        x: b.x,
-        z: z + (blow ? Math.min(1, fx.blow * 6) * 0.5 : 0),
-        s: high,
-        c: f % 4,
-        row: f >> 2,
-        light: 1.2 + (b.hit > 0 ? 0.5 : 0),
-        pale: b.hit > 0 ? 0.22 : 0,
-        shade: 0.55,
-        low: 0.08,
-        ink: b.gun ? GUNS[b.gun].ink : 0,
-      });
+      if (!b.cat)
+        (b.boss ? bosses : b.drum ? drums : bigs).put({
+          x: b.x,
+          z: z + (blow ? Math.min(1, fx.blow * 6) * 0.5 : 0),
+          s: high,
+          c: f % 4,
+          row: f >> 2,
+          light: 1.2 + (b.hit > 0 ? 0.5 : 0),
+          pale: b.hit > 0 ? 0.22 : 0,
+          shade: 0.55,
+          low: 0.08,
+          ink: b.gun ? GUNS[b.gun].ink : 0,
+        });
       /* the beat is seen, too */
       if (b.drum && z > -17) {
         const q = (time * 2.25) % 1;
@@ -946,6 +1178,7 @@ const drawBigs = (s: Run, dt: number) => {
   fx.dying = fx.dying.filter((u) => {
     u.t += dt;
     const b = u.b;
+    if (b.cat) return u.t < 1.1;
     (b.boss ? bosses : b.drum ? drums : bigs).put({
       x: u.x,
       z: u.z - u.t * 1.2,
@@ -1141,6 +1374,7 @@ export const draw = (s: Run, dt: number, x0: number, playing: boolean, see = tru
   drawTank(s, dt, x0, playing);
   drawBigs(s, dt);
   drawThings(s, dt, x0);
+  drawFire(s, dt, x0);
   drawLoose(s, dt);
   for (const q of all) q.done();
   for (const q of soft) q.done();

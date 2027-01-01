@@ -10,9 +10,14 @@ import {
   SZ,
   TANKX,
   X0,
+  RING,
+  WAY,
+  WIDE,
+  aimed,
   begin,
   front,
   nearest,
+  placeOf,
   plate,
   shut,
   step,
@@ -116,7 +121,7 @@ export interface Plan {
   /** Which of two guns: -1 the left one, 1 the right one. */
   side: number;
   /** What this player doesn't see: for the check that every level's own thought counts. */
-  blind?: "gold" | "red" | "drum" | "barrel" | "quick" | "wind" | "tank";
+  blind?: "gold" | "red" | "drum" | "barrel" | "quick" | "wind" | "tank" | "cat";
 }
 export const PLAN: Plan = { first: 1, more: 14, strong: 26, full: 48, near: -7, far: -10.3, side: 1 };
 /** A player who looks around, one thing after the other. */
@@ -130,7 +135,12 @@ export const planner = (p: Partial<Plan> = {}): Hand => {
     if (z < q.far || wait) out = false;
     const aim = (x: number, at: number) => (q.blind === "wind" ? x : lead(s, x, at)),
       hunt = () =>
-        q.blind === "wind" ? plain(s) : mow(q.blind === "drum" ? { ...s, bigs: s.bigs.filter((b) => !b.drum) } : s);
+        q.blind === "wind"
+          ? plain(s)
+          : mow({
+              ...s,
+              bigs: s.bigs.filter((b) => !(q.blind === "drum" && b.drum) && !(q.blind === "cat" && b.cat)),
+            });
     if (q.blind !== "quick") {
       const u = s.runners.filter((r) => r.z > -11).sort((a, b) => b.z - a.z)[0];
       if (u && (u.quick || s.runners.length > 2)) return u.z > OUT ? u.x : aim(inWay(u.x), u.z);
@@ -142,6 +152,10 @@ export const planner = (p: Partial<Plan> = {}): Hand => {
     if (q.blind !== "drum") {
       const b = s.bigs.find((b) => b.drum && b.z0 + s.adv > REACH - 2.5);
       if (b && s.n >= Math.min(q.more, 8) && !wait) return aim(b.x, Math.max(REACH, b.z0 + s.adv));
+    }
+    if (q.blind !== "cat") {
+      const b = s.bigs.find((b) => b.cat && b.z0 + s.adv > REACH + 0.5);
+      if (b && s.n >= Math.min(q.more, 8) && !wait) return aim(b.x, b.z0 + s.adv);
     }
     const gun = s.bigs.filter((b) => b.gun).sort((a, b) => b.x * q.side - a.x * q.side)[0];
     if (gun && s.n >= q.more && gun.z0 + s.adv > REACH + 1 && !wait) return aim(gun.x, gun.z0 + s.adv);
@@ -169,4 +183,44 @@ export const PLANS: Partial<Plan>[] = [];
 for (const first of [1, 6, 12])
   for (const more of [10, 18])
     for (const strong of [20, 32]) for (const near of [-7.5, -6.2]) PLANS.push({ first, more, strong, near });
+/** Nobody can stand there now, or in a moment. */
+const burns = (s: Run, x: number) => s.pots.some((p) => p.at - s.t < 0.9 && Math.abs(x - p.x) < WIDE + 0.15);
+const SPOTS = [TANKX, -2.6, -2, -1.4, -0.7, 0, MID, 1.1, 1.7, 2.3, 2.9, BELTX];
+/** Keeps out of the fire. With `lure` the ring is led to where the squad needs to be least, without only stepping aside. */
+export const careful = (hand: Hand, lure = true, behind = true): Hand => {
+  /** Too strong to be shot, and soon here: let them run through the fire. */
+  const wall = (s: Run) => {
+    const z = OUT - s.l.pace * 9 - s.adv,
+      hp = Math.max(0, ...s.cols.flatMap((c) => c.filter((u) => u.z0 > z).map((u) => u.hp)));
+    return hp > s.n * s.rate * s.power || s.runners.some((u) => !u.quick && u.hp > s.n * s.rate * s.power);
+  };
+  const go = (s: Run, to: number) => {
+    if (!burns(s, to)) return to;
+    const free = SPOTS.filter((x) => !burns(s, x)),
+      same = free.filter((x) => placeOf(x) === placeOf(to)).sort((a, b) => Math.abs(a - to) - Math.abs(b - to));
+    if (same.length) return same[0];
+    const lane = free.filter((x) => placeOf(x) === "lane")[0];
+    if (nearest(s) > -10 && lane !== undefined) return lane;
+    if (!burns(s, BELTX) && !(s.l.last !== undefined && s.passed >= s.l.last)) return BELTX;
+    if (!burns(s, TANKX) && s.tank < s.l.tanks.length) return TANKX;
+    return lane ?? free[0] ?? to;
+  };
+  return (s) => {
+    const left = aimed(s);
+    if (behind && lure && wall(s)) {
+      const side = s.x < 0.5 && s.tank < s.l.tanks.length ? -1 : 1,
+        edge = side < 0 ? -1.25 : 1.45;
+      if (left < 0.8) return burns(s, edge) ? go(s, side < 0 ? TANKX : BELTX) : edge;
+      const fire = s.pots.find((p) => p.end - s.t > 1 && p.x > -2.1 && p.x < 2.1);
+      if (fire) return go(s, fire.x < 0 ? TANKX : BELTX);
+    }
+    const to = hand(s);
+    if (!lure || left > Math.min(RING, 0.7)) return go(s, to);
+    /* where to take it: at the far edge of a place that isn't needed next */
+    const want = placeOf(to),
+      belt = !(s.l.last !== undefined && s.passed >= s.l.last) && s.n < 40,
+      at = nearest(s) > -9 && !belt ? BELTX : want === "tank" ? (belt ? WAY[0] + 0.2 : BELTX) : TANKX;
+    return burns(s, at) ? go(s, to) : at;
+  };
+};
 export { STEP };

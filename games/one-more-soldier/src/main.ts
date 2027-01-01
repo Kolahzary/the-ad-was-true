@@ -122,7 +122,7 @@ const over = () => {
     between.lost();
     after = () => {
       card(
-        `<h2>${t(run.why === "boss" ? "One blow" : run.why === "red" ? "Nobody left" : "Run over")}</h2><p>${why(run)}</p>${losses > 1 ? `<p class="tip">${t("<b>Tip:</b> {tip}", { tip: t(level.hint) })}</p>` : ""}<button class="go" id="ag">${t("Again")}</button><div class="two"><button id="lv">${t("Roads")}</button></div>`,
+        `<h2>${t(run.why === "boss" ? "One blow" : run.why === "red" || run.why === "pitch" ? "Nobody left" : "Run over")}</h2><p>${why(run)}</p>${losses > 1 ? `<p class="tip">${t("<b>Tip:</b> {tip}", { tip: t(level.hint) })}</p>` : ""}<button class="go" id="ag">${t("Again")}</button><div class="two"><button id="lv">${t("Roads")}</button></div>`,
       );
       $("ag").onclick = () => start(level.id);
       $("lv").onclick = menu;
@@ -190,6 +190,8 @@ const list = levelList(
   },
   { word: "Road" },
 );
+/** So many there were before the pots. */
+const OLD = 14;
 const menu = () => {
   mode = "menu";
   after = null;
@@ -198,6 +200,8 @@ const menu = () => {
   show("wait", false);
   only("menu");
   list.paint(level.id);
+  if (levels.every((l, i) => !!save.done[l.id] === i < OLD))
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new roads are waiting!", { n: levels.length - OLD })}<br>`);
   tellUpdated(save, $("chapters"));
 };
 
@@ -256,6 +260,10 @@ const hear = (e: Event) => {
   else if (e.e === "woodgone") snd.play("crash", 0.9);
   else if (e.e === "quick") snd.play("shout", 0.7);
   else if (e.e === "throw") snd.play("throw", 0.5);
+  else if (e.e === "pot") snd.play("throw", 0.75, { rate: 0.7, pan: e.x / 9 });
+  else if (e.e === "fire") snd.play("burst", 0.6, { rate: 0.8, pan: e.x / 7 });
+  else if (e.e === "ash") snd.play("fall", 0.28, { gap: 0.06, rate: 0.7 + R() * 0.2, pan: e.x / 7 });
+  else if (e.e === "burnt") snd.play("minus", 0.5, { gap: 0.25, rate: 1.1 });
   else if (e.e === "blast") snd.play("burst", 0.7, { rate: 1.25, gap: 0.05, pan: e.x / 7 });
   else if (e.e === "hero") {
     snd.play("open", 0.8, { pan: -0.35 });

@@ -24,7 +24,16 @@ export const STEP = 1 / 60,
   /** Here the barricade stands. */
   WOOD = -9.4,
   /** The squad on the screen and in the shots is never more than this. */
-  SHOWN = 60;
+  SHOWN = 60,
+  /** The ring runs along with the squad for so long before the throw. */
+  RING = 2.5,
+  /** A pot is in the air so long, burns so long, so far to both sides, and takes a soldier so often. */
+  AIR = 2,
+  BURN = 9,
+  WIDE = 1.5,
+  /** The fire begins so far in front of the squad. Whoever runs through it burns. */
+  DEEP = 2.6,
+  BITE = 0.3;
 
 export type Gun = "fast" | "through" | "fan";
 export type Kind = "strong" | "thrower" | "medic" | "mechanic";
@@ -37,7 +46,15 @@ export interface Hero {
 export type Part =
   | { rows: number; hp: number; /** only these columns */ cols?: [number, number] }
   | { gap: number }
-  | { big: number; at?: number; gun?: Gun; more?: number; boss?: boolean; drum?: boolean }
+  | {
+      big: number;
+      at?: number;
+      gun?: Gun;
+      more?: number;
+      boss?: boolean;
+      drum?: boolean;
+      /** throws the pots: none come once it is gone */ cat?: boolean;
+    }
   | { /** what it takes from a big one near it */ barrel: number; at: number; hp?: number };
 export interface Level {
   id: string;
@@ -62,6 +79,8 @@ export interface Level {
   wood?: number;
   /** [when, how many, how much each can take, where]: they run ahead of the others. */
   quick?: [number, number, number, number][];
+  /** When somebody far behind throws a pot of burning pitch at the place where the squad stands then. */
+  pots?: number[];
   /** Shots are blown aside: [seconds, how far for every step ahead], over and over. */
   wind?: [number, number][];
   /** Soldiers at the end for two and three stars. */
@@ -85,6 +104,7 @@ export interface Big {
   more: number;
   boss: boolean;
   drum: boolean;
+  cat: boolean;
   hit: number;
 }
 export interface Barrel {
@@ -112,8 +132,18 @@ export type Event =
   | { e: "blast"; x: number; z: number; r: number }
   | { e: "burst"; x: number; z: number; big: Big }
   | { e: "dropped"; x: number; z: number }
+  | { e: "pot" | "fire" | "burnt"; x: number }
+  | { e: "ash"; x: number; z: number }
   | { e: "bite"; x: number; z: number; n: number }
   | { e: "blow"; x: number; big: boolean };
+/** A pot of pitch: it falls at `at`, and then the place burns until `end`. */
+export interface Pot {
+  x: number;
+  at: number;
+  end: number;
+  /** When it takes the next soldier. */
+  next: number;
+}
 export type Place = "tank" | "belt" | "lane";
 export interface Run {
   l: Level;
@@ -149,9 +179,11 @@ export interface Run {
   medic: boolean;
   quick: number;
   hold: number;
+  pots: Pot[];
+  thrown: number;
   been: Place[];
   over: "" | "won" | "lost";
-  why: "" | "boss" | "big" | "horde" | "barrel" | "red";
+  why: "" | "boss" | "big" | "horde" | "barrel" | "red" | "pitch";
   ev: Event[];
 }
 
@@ -162,6 +194,10 @@ export const spot = (i: number) => {
   return [Math.cos(a) * q, Math.sin(a) * q * 0.85] as const;
 };
 export const placeOf = (x: number): Place => (x < WAY[0] ? "tank" : x > 2.75 ? "belt" : "lane");
+/** Somebody is there who throws: from far away for ever, or the catapult on the road as long as it stands. */
+const throws = (s: Run) => !s.l.horde.some((q) => "big" in q && q.cat) || s.bigs.some((b) => b.cat);
+/** Seconds until the next pot is thrown at where the squad stands then. */
+export const aimed = (s: Run) => (s.l.pots && throws(s) ? (s.l.pots[s.thrown] ?? Infinity) - s.t : Infinity);
 /** What plate number i brings. */
 export const plate = (l: Level, i: number) => {
   if (l.last !== undefined && i >= l.last) return 0;
@@ -200,6 +236,7 @@ export const begin = (l: Level): Run => {
         more: part.more ?? 0,
         boss: !!part.boss,
         drum: !!part.drum,
+        cat: !!part.cat,
         hit: 0,
       });
     } else if ("barrel" in part) barrels.push({ z0, x: part.at, hp: part.hp ?? 10, dmg: part.barrel });
@@ -262,6 +299,8 @@ export const begin = (l: Level): Run => {
     medic: false,
     quick: 0,
     hold: 0,
+    pots: [],
+    thrown: 0,
     been: [],
     over: "",
     why: "",
@@ -442,6 +481,22 @@ export const step = (s: Run) => {
   const go = Math.max(LEFT, Math.min(BELTX, s.to)) - s.x;
   s.x += Math.sign(go) * Math.min(Math.abs(go), Math.min(RUN, 0.6 + Math.abs(go) * 20) * dt);
   if (((s.t * 4) | 0) !== (((s.t - dt) * 4) | 0)) s.been.push(placeOf(s.x));
+  /* burning pitch: it falls where the squad was when it was thrown */
+  if (aimed(s) < 0) {
+    s.thrown++;
+    s.pots.push({ x: s.x, at: s.t + AIR, end: s.t + AIR + BURN, next: s.t + AIR });
+    s.ev.push({ e: "pot", x: s.x });
+  }
+  for (const p of s.pots) {
+    if (s.t < p.at) continue;
+    if (s.t - dt < p.at) s.ev.push({ e: "fire", x: p.x });
+    if (Math.abs(s.x - p.x) >= WIDE || s.t < p.next) continue;
+    p.next = s.t + BITE;
+    less(s, 1);
+    s.ev.push({ e: "burnt", x: s.x });
+    if (!s.n) return lose(s, "pitch", false);
+  }
+  s.pots = s.pots.filter((p) => s.t < p.end);
   /* the horde */
   if (l.wood !== undefined && s.t >= l.wood && s.t - dt < l.wood) s.ev.push({ e: "woodgone" });
   if (!shut(s) || nearest(s) < WOOD - 0.7) s.adv += (s.hold > 0 ? 0.25 : drummer(s) ? 3 : 1) * l.pace * dt;
@@ -541,6 +596,10 @@ export const step = (s: Run) => {
       s.ev.push({ e: "bite", x: u.x, z: u.z, n: 1 });
       return false;
     }
+    if (s.pots.length && u.z > SZ - DEEP && s.pots.some((p) => s.t >= p.at && Math.abs(u.x - p.x) < WIDE)) {
+      s.ev.push({ e: "dead", x: u.x, z: u.z, f: u.f }, { e: "ash", x: u.x, z: u.z });
+      return false;
+    }
     const v = (u.quick ? 4.4 : 3.4) * dt,
       /* in the lane they run straight on */
       side = u.z < OUT ? 0 : dx / d;
@@ -563,9 +622,11 @@ export const why = (s: Run): string => {
   const p = spent(s, 20),
     boss = s.bigs.find((b) => b.boss),
     tank = s.l.tanks[s.tank];
+  if (s.why === "pitch")
+    return t("The whole squad stood in the fire. Step out of it, and lead the next pot to where you needn't be.");
   if (s.why === "red") return t("The red plates take soldiers away. Step aside when one comes.");
   if (s.why === "barrel") return t("A barrel rolled into the squad. Shoot it while it is still among the horde.");
-  if (s.l.quick && s.why === "horde" && s.most >= 4 && s.t < 45)
+  if (s.quick && s.why === "horde" && s.most >= 4 && s.t < 45)
     return t("The quick ones run ahead of the others. Meet them in the middle, as soon as they come out.");
   if (tank && p.tank >= 7)
     return t("The tank could wait: {n} of the last {all} seconds went into it, and {left} were still left.", {

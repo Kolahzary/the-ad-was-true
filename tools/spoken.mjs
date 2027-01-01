@@ -311,6 +311,7 @@ const GAMES = {
     for (const [id, more] of [
       ["red", { why: "red" }],
       ["red", { why: "red" }],
+      ["ring", { why: "pitch" }],
       ["wood", { why: "barrel" }],
       ["quick", { why: "horde", most: 9, t: 20 }],
       ["road", { why: "big" }],

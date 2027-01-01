@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { CUTS } from "./src/cuts.ts";
 import { hand, legs } from "./src/finger.ts";
 import { AD, chapters, levels } from "./src/levels.ts";
-import { LAZY, PLANS, planner, play } from "./src/players.ts";
+import { LAZY, PLANS, careful, planner, play } from "./src/players.ts";
 import * as R from "./src/rules.ts";
 let bad = 0;
 const ok = (c, ...t) => {
@@ -149,6 +149,51 @@ const at = (l, x) => Object.assign(R.begin(l), { x, to: x }),
   );
 }
 {
+  /* a pot falls where the squad was when it was thrown, burns for a while, and takes whoever stands there */
+  const l = { ...plain, plates: ".", pots: [3, 40] },
+    s = at(l, -2),
+    ev = go(s, 3.1);
+  ok(what(ev, "pot").length === 1 && s.pots[0].x === -2 && !what(ev, "burnt").length, "the pot is thrown at the squad");
+  go(s, 1, R.BELTX);
+  ok(what(go(s, 5), "burnt").length === 0 && s.n === 10, "whoever has left doesn't burn", s.n);
+  ok(what(go(s, 1, -1), "burnt").length >= 2 && s.n < 10, "whoever goes into the fire does", s.n);
+  ok(!what(go(s, 1, -2 + R.WIDE + 0.1), "burnt").length, "beside it is beside it");
+  go(s, 4);
+  ok(!s.pots.length && !what(go(s, 1, -2), "burnt").length, "it burns down");
+  const c = at({ ...plain, pots: [3], squad: 4 }, R.MID);
+  go(c, 20);
+  ok(c.over === "lost" && c.why === "pitch" && /fire/.test(R.why(c)), "the fire can take all of them", c.why);
+  const near = {
+      ...plain,
+      pots: [1],
+      plates: ".",
+      from: -7,
+      squad: 12,
+      rate: 0,
+      horde: [{ rows: 2, hp: 1e6 }, { gap: 90 }, { big: 1, boss: true }],
+    },
+    f = at(near, 1.45);
+  const lost = (x) => {
+    const s = at(near, 1.45);
+    go(s, 1.1);
+    const ev = go(s, 9, x);
+    return [what(ev, "ash").length, what(ev, "bite").length];
+  };
+  ok(f.n === 12 && lost(R.BELTX)[0] >= 14 && lost(R.BELTX)[1] <= 8, "they burn on their way through", lost(R.BELTX));
+  ok(lost(-2.2)[1] > lost(R.BELTX)[1], "standing away from it helps as much", lost(-2.2));
+  const k = at(
+      {
+        ...plain,
+        pots: [1, 9, 12],
+        from: -8,
+        horde: [{ big: 60, at: 0.5, cat: true }, { gap: 60 }, { big: 1e9, boss: true }],
+      },
+      0.5,
+    ),
+    thrown = what(go(k, 14), "pot").length;
+  ok(thrown === 1 && R.aimed(k) === Infinity, "no catapult, no pots", thrown);
+}
+{
   /* everything is the same at every try */
   const run = () => JSON.stringify(play(planner(), on("last")));
   ok(run() === run(), "two runs with the same hand differ");
@@ -239,13 +284,45 @@ ok(
   ok(s.over === "lost" && s.t > 6 && s.t < 12, "the fake ad ends after", s.t);
 }
 /** What a road is about: without an eye for it nearly every plan has to fail. */
-const ABOUT = { gold: 18, quick: 8, thrower: 4, red: 4, wind: 4, mechanic: 4, last: 4 },
-  BLIND = { gold: "gold", quick: "quick", thrower: "tank", red: "red", wind: "wind", mechanic: "tank", last: "red" };
+const ABOUT = {
+    windring: 12,
+    firstring: 4,
+    redring: 4,
+    gold: 18,
+    quick: 8,
+    thrower: 4,
+    red: 4,
+    wind: 4,
+    mechanic: 4,
+    last: 4,
+  },
+  BLIND = {
+    windring: "wind",
+    firstring: "tank",
+    redring: "red",
+    gold: "gold",
+    quick: "quick",
+    thrower: "tank",
+    red: "red",
+    wind: "wind",
+    mechanic: "tank",
+    last: "red",
+  };
+/** On the roads with pots: so many plans may win that only step out of the fire, and don't lead the ring. */
+const ASIDE = { goldring: 0, woodring: 8, behind: 0, redring: 10 };
+/** One single slide: so long on the belt, then one spot for good. */
+const once = (l) => {
+  let won = 0;
+  for (let at = 16; at <= 56; at += 2)
+    for (let x = -1.6; x < 2.8; x += 0.25) if (play((s) => (s.t < at ? R.BELTX : x), l).over === "won") won++;
+  return won;
+};
 for (const l of levels) {
   ok(l.hint.length > 20 && l.hint.length < 110 && l.stars[0] < l.stars[1], l.id, "hint or stars");
   const side = l.id === "guns" ? -1 : 1,
+    hand = (h) => (l.pots ? careful(h) : h),
     plans = (how, more) =>
-      PLANS.map((p) => play(planner({ side, ...p, ...more }), l, how)).filter((s) => s.over === "won"),
+      PLANS.map((p) => play(hand(planner({ side, ...p, ...more })), l, how)).filter((s) => s.over === "won"),
     good = plans(),
     slow = plans({ late: 0.45, off: 0.3 }),
     lazy = Object.entries(LAZY).filter(([, h]) => play(h, l).over !== "lost"),
@@ -269,6 +346,17 @@ for (const l of levels) {
     l.id,
     "nobody gets three stars",
   );
+  if (l.pots) {
+    const wins = (f) => PLANS.filter((p) => play(f(planner(p)), l).over === "won").length,
+      no = wins((h) => h),
+      aside = wins((h) => careful(h, false)),
+      single = once(l);
+    if (process.argv[2] === "table")
+      console.log("         ", `no eye for the fire ${no}, only aside ${aside}, one slide ${single}`);
+    ok(!no, l.id, "the fire doesn't matter, plans that win without an eye for it:", no);
+    ok(aside <= (ASIDE[l.id] ?? PLANS.length), l.id, "it doesn't matter where the ring goes", aside);
+    ok(!single, l.id, "one slide is enough", single);
+  }
   if (blind !== null) ok(blind <= ABOUT[l.id], l.id, "its own idea doesn't matter, plans that win without:", blind);
   for (const s of Object.values(LAZY).map((h) => play(h, l)))
     ok(R.why(s).length > 30 && R.why(s).length < 190 && !/undefined|NaN/.test(R.why(s)), l.id, "says", R.why(s));
