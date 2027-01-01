@@ -62,6 +62,11 @@ export const LEVELS = {
     from: "scenes.ts",
     list: (m) => m.levels.map(({ id, letters, ways }) => ({ id, letters, ways })),
   },
+  "spell-your-way-out-tr": {
+    save: "spelltr",
+    from: "scenes.ts",
+    list: (m) => m.levels.map(({ id, letters, ways }) => ({ id, letters, ways })),
+  },
   "the-barber": { save: "barber", from: "customers.ts", but: ["text", "when", "glad", "say", "paper"] },
   "the-bus-that-grows": { save: "bus", from: "days.ts", but: ["tip", "fresh", "two", "three", "lost"] },
   "the-last-train": { save: "train", from: "journeys.ts", but: ["tip", "fresh"] },
