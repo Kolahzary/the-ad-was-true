@@ -736,7 +736,8 @@ cv.addEventListener("pointerdown", (e) => {
     dy: shown[i].y - e.clientY,
     moved: false,
     from: null,
-    up: e.pointerType === "touch" ? 34 : 0,
+    /* above the finger, but only out of the tray: in the house it goes as far as the finger goes */
+    up: e.pointerType === "touch" && !spots[i] ? 34 : 0,
     id: e.pointerId,
   };
   grabbed = i;

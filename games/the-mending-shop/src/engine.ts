@@ -276,7 +276,15 @@ export const makeEngine = (
     const i = hits(x, y);
     if (i < 0) return false;
     held = i;
-    grab = { x, y, dx: shown[i].x - x, dy: shown[i].y - y, moved: false, up: finger ? 30 : 0, from: at[i] };
+    grab = {
+      x,
+      y,
+      dx: shown[i].x - x,
+      dy: shown[i].y - y,
+      moved: false,
+      up: finger && at[i] < 0 ? 30 : 0,
+      from: at[i],
+    };
     return true;
   };
   const move = (x: number, y: number) => {

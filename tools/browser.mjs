@@ -5182,6 +5182,107 @@ const bulbWaits = async (page, check, look) => {
   }
 };
 
+/** A finger pushes a piece a little bit to the side: it stays in its row, and doesn't jump to where it would be seen best. */
+const PUSHED = {
+  "gears-at-the-gate": () => {
+    const off = [],
+      cv = document.getElementById("cv"),
+      to = (type, clientX, clientY) =>
+        cv.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: "touch", clientX, clientY }),
+        );
+    for (const { id, key } of gears.levels.slice(0, 6))
+      for (const { kind, at } of (gears.start(id, true), gears.spots(key))) {
+        gears.mine = [{ kind, at }];
+        const [x, y] = gears.at(at);
+        to("pointerdown", x, y);
+        to("pointermove", x + 10, y);
+        to("pointerup", x + 10, y);
+        if (gears.mine[0]?.at !== at) off.push(`${id}: ${kind} from ${at} to ${gears.mine[0]?.at}`);
+      }
+    return off;
+  },
+  "everything-fits": () => {
+    const off = [],
+      cv = document.getElementById("cv"),
+      to = (type, clientX, clientY) =>
+        cv.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: "touch", clientX, clientY }),
+        );
+    cv.setPointerCapture = () => {};
+    for (const { id } of flat.homes.slice(0, 6)) {
+      flat.start(id);
+      const { f } = flat;
+      f.keys[0].forEach((s, i) => {
+        flat.trial(i, s);
+        for (let n = 0; n < 40; n++) flat.tick(0.05);
+        const [x, y, k] = flat.at(i),
+          was = JSON.stringify(flat.spots[i]);
+        /* a square that is in it, next to the middle */
+        let at = null;
+        for (let v = -2; v <= 2 && !at; v += 0.5)
+          for (let u = -2; u <= 2 && !at; u += 0.5) {
+            to("pointerdown", x + u * k, y + v * k);
+            to("pointermove", x + u * k + 10, y + v * k);
+            if (!flat.spots[i]) at = [x + u * k + 10, y + v * k];
+            else to("pointercancel", x, y);
+          }
+        to("pointerup", ...at);
+        if (JSON.stringify(flat.spots[i]) !== was) off.push(`${id}: ${was} to ${JSON.stringify(flat.spots[i])}`);
+        flat.put(i, null);
+      });
+    }
+    return off;
+  },
+  "the-mending-shop": () => {
+    const off = [],
+      seen = {};
+    for (const { id } of mend.things) {
+      mend.start(id);
+      const { bench } = mend,
+        kind = bench.spots ? "glass" : bench.at ? "engine" : "";
+      if (!kind || (seen[kind] = (seen[kind] ?? 0) + 1) > 3) continue;
+      const lie = () => JSON.stringify(bench.spots?.() ?? bench.at());
+      for (let n = 0; n < 60; n++) {
+        const q = bench.next();
+        if (!q) break;
+        const was = lie();
+        bench.down(...q.from, false);
+        if (!q.taps) bench.move(...q.to);
+        bench.up(false);
+        if (bench.end() >= 0) break;
+        for (let i = 0; i < 20; i++) mend.tick(0.05);
+        const now = lie();
+        if (q.taps || was === now) continue;
+        bench.down(...q.to, true);
+        bench.move(q.to[0] + 10, q.to[1]);
+        bench.up(false);
+        if (lie() !== now) off.push(`${id}: ${now} to ${lie()}`);
+        for (let i = 0; i < 20; i++) mend.tick(0.05);
+      }
+    }
+    if (!seen.glass || !seen.engine) off.push(`not tried: ${JSON.stringify(seen)}`);
+    return off;
+  },
+};
+const pushedAside = (game) => async (page, check, look) => {
+  const key = saves.keys[game],
+    name = { "gears-at-the-gate": "gears", "everything-fits": "flat", "the-mending-shop": "mend" }[game];
+  await page.addInitScript((key) => {
+    window.requestAnimationFrame = () => 1;
+    localStorage[key] = JSON.stringify({ done: {}, seen: true });
+  }, key);
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.waitForFunction((name) => window[name]?.mode === "menu", name, { polling: 50 });
+  const off = await page.evaluate(PUSHED[game]);
+  check(
+    !off.length,
+    `${off.length} pieces lie somewhere else after a little push to the side`,
+    off.slice(0, 4).join("; "),
+  );
+  await look("pushed");
+};
+
 /** Drive the digger: when the lamp goes out the find lies somewhere else, and the mark, the words and the card at the door know it. */
 const whereItLies = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -6528,6 +6629,8 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "where it lies", size, false, whereItLies) },
       { run: (b) => visit(b, "no way down", size, false, noWayDown) },
     );
+  for (const g of Object.keys(PUSHED))
+    if (games.includes(g)) jobs.push({ run: (b) => visit(b, `pushed aside ${g}`, size, false, pushedAside(g)) });
   if (games.includes("army-and-gates"))
     jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, false, noQuickErase) });
   for (const g of ["army-and-gates", "picnic-panic"])

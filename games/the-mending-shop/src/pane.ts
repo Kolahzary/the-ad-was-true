@@ -254,7 +254,15 @@ export const makePane = (q: Window, on: Hooks): Bench & { spots: () => (Spot | n
     const i = at(x, y);
     if (i < 0) return false;
     held = i;
-    grab = { x, y, dx: shown[i].x - x, dy: shown[i].y - y, moved: false, up: finger ? 38 : 0, from: spots[i] };
+    grab = {
+      x,
+      y,
+      dx: shown[i].x - x,
+      dy: shown[i].y - y,
+      moved: false,
+      up: finger && !spots[i] ? 38 : 0,
+      from: spots[i],
+    };
     return true;
   };
   const move = (x: number, y: number) => {

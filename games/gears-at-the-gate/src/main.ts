@@ -44,6 +44,8 @@ interface Held {
   at: number;
   /** How far above the finger it hangs. */
   lift: number;
+  /** From the finger to the middle of it, if it was taken off the board: it goes as far as the finger goes. */
+  off: [number, number];
 }
 const KINDS: Kind[] = ["small", "big", "double"],
   WORD: Record<Kind, string> = { small: "small gear", big: "big gear", double: "double gear" };
@@ -449,7 +451,7 @@ const drop = () => {
 };
 const canMove = () => mode === "build" || mode === "fight";
 const take = (kind: Kind, id: number, x: number, y: number, lift: number): Held => {
-  const h: Held = { id, kind, x, y, at: -1, lift };
+  const h: Held = { id, kind, x, y, at: -1, lift, off: [0, 0] };
   h.at = snap(h);
   held = h;
   play("take");
@@ -500,9 +502,8 @@ cv.addEventListener("pointerdown", (e) => {
   }
   const [q] = mine.splice(i, 1);
   /* it stays where it is until the finger really moves */
-  const h = take(q.kind, e.pointerId, e.clientX, e.clientY, liftOf(e));
-  h.x = X(q.at);
-  h.y = Y(q.at) + h.lift;
+  const h = take(q.kind, e.pointerId, X(q.at), Y(q.at), 0);
+  h.off = [h.x - e.clientX, h.y - e.clientY];
   h.at = q.at;
   grip = [e.clientX, e.clientY];
   count();
@@ -512,8 +513,8 @@ addEventListener("pointermove", (e) => {
   if (!held || e.pointerId !== held.id) return;
   if (grip && Math.hypot(e.clientX - grip[0], e.clientY - grip[1]) < 8) return;
   grip = null;
-  held.x = e.clientX;
-  held.y = e.clientY;
+  held.x = e.clientX + held.off[0];
+  held.y = e.clientY + held.off[1];
   const at = snap(held);
   if (at === held.at) return;
   held.at = at;
@@ -660,7 +661,7 @@ const adTick = (dt: number) => {
       e = Math.min(1, q / 0.7),
       k = e * e * (3 - 2 * e);
     finger = [from[0] + (X(all[n].at) - from[0]) * k, from[1] + (Y(all[n].at) - from[1]) * k];
-    held = q < 0.72 ? { id: -2, kind: "small", x: finger[0], y: finger[1], at: -1, lift: 0 } : null;
+    held = q < 0.72 ? { id: -2, kind: "small", x: finger[0], y: finger[1], at: -1, lift: 0, off: [0, 0] } : null;
     if (q > 0.72 && adStep === n) {
       adStep++;
       mine.push(all[n]);
