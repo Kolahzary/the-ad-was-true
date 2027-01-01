@@ -1,4 +1,5 @@
 // The town from above, a little tilted: everything that stands up is drawn higher the taller it is. All of it in code.
+import { figures, t } from "../../../shared/texts";
 import * as R from "./rules.ts";
 import type { Day, Person, State, Who } from "./rules.ts";
 export type G = CanvasRenderingContext2D;
@@ -644,8 +645,8 @@ const tide = (g: G, h: R.Hole, t: number, now: number, l: number, r: number, a: 
     g.fillStyle = wet ? "#9fd2f5" : h.is === "soon" ? "#ff8a70" : "#f3dc9c";
     g.fill();
     if (wet) wave(g, x, y - 7, 1, "#1f6fb0");
-    else words(g, `${Math.ceil(left)}`, x, y - 2, 17, C.ink, 0);
-    if (wet) words(g, `${Math.ceil(left)}`, x, y + 16, 14, "#fff", 4);
+    else words(g, figures(Math.ceil(left)), x, y - 2, 17, C.ink, 0);
+    if (wet) words(g, figures(Math.ceil(left)), x, y + 16, 14, "#fff", 4);
   }
 };
 
@@ -930,7 +931,7 @@ export const bubble = (g: G, p: Person, x: number, y: number, s: number, t: numb
   if (n > 1) {
     oval(g, 12, -33, 7.5);
     done(g, C.ink, 0);
-    words(g, `${n}`, 12, -28.8, 12, "#fff", 0);
+    words(g, figures(n), 12, -28.8, 12, "#fff", 0);
   }
   g.restore();
 };
@@ -1099,7 +1100,7 @@ export const upgrade = (g: G, u: R.Grow) => {
     g.strokeStyle = "#fff";
     g.lineWidth = 3;
     g.stroke();
-    words(g, "STOP", 0, 5.5, 14, "#fff", 0);
+    words(g, t("STOP"), 0, 5.5, 14, "#fff", 0);
     for (const q of [-1, 1]) {
       g.beginPath();
       g.arc(0, 0, 32, q > 0 ? -0.7 : Math.PI - 0.7, q > 0 ? 0.7 : Math.PI + 0.7);
@@ -1149,6 +1150,8 @@ export const car = (g: G, x: number, y: number, a: number, k: number, night: num
 };
 
 /* ---------- what shuts a street ---------- */
+/** What is written on the hole in the road. In there t is the time. */
+const works = () => t("WORKS");
 /** twice: the train is already drawn at another crossing. */
 export const hole = (g: G, h: R.Hole, t: number, day: Day, now: number, twice = false) => {
   const c = h.shut.cells,
@@ -1165,7 +1168,7 @@ export const hole = (g: G, h: R.Hole, t: number, day: Day, now: number, twice = 
     g.fillRect(l + 8, a + 8, r - l - 16, b - a - 16);
     for (let x = l + 12; x <= r - 10; x += 32) for (const y of [a + 12, b - 6]) cone(g, x, y);
     for (let y = a + 40; y < b - 20; y += 32) for (const x of [l + 12, r - 12]) cone(g, x, y);
-    words(g, "WORKS", (l + r) / 2, (a + b) / 2 + 5, 15, "#fff", 4);
+    words(g, works(), (l + r) / 2, (a + b) / 2 + 5, 15, "#fff", 4);
     return;
   }
   if (h.shut.what === "train") {
