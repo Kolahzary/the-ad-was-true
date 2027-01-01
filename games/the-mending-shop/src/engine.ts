@@ -1,4 +1,5 @@
 // The work with small machines: wheels on pins, and the moment when everything starts to turn.
+import { t } from "../../../shared/texts.ts";
 import { type Area, type Bench, type Hooks } from "./bench.ts";
 import { C, box as rect, done, line, oval, poly, type G } from "./brush.ts";
 import { hat, mesh, prop, TINT, wheel, type Gadget } from "./tools.ts";
@@ -237,16 +238,16 @@ export const makeEngine = (
     }
     if (m.way) {
       const v = run(m, teethOf(m, at));
-      if (!v) return on.say("Stuck! These wheels want to turn both ways at once.");
+      if (!v) return on.say(t("Stuck! These wheels want to turn both ways at once."));
       if (m.ends.some((e, k) => v[e] && !good(m, v, k)))
         return on.say(
           m.ends.length > 1
-            ? "It runs, but not the way both arrows show."
-            : "It runs, but backwards. Look at the arrow.",
+            ? t("It runs, but not the way both arrows show.")
+            : t("It runs, but backwards. Look at the arrow."),
         );
-      if (m.ends.every((_, k) => good(m, v, k))) return on.say("The right way! But no wheel may stay on the table.");
+      if (m.ends.every((_, k) => good(m, v, k))) return on.say(t("The right way! But no wheel may stay on the table."));
     }
-    if (at.every((p) => p >= 0) && !m.spare) on.say("All wheels are in, but not everything turns yet.");
+    if (at.every((p) => p >= 0) && !m.spare) on.say(t("All wheels are in, but not everything turns yet."));
   };
   const put = (i: number, pin: number) => {
     if (pin >= 0) {
@@ -262,7 +263,7 @@ export const makeEngine = (
     }
     if (pin === -2) {
       on.play("no");
-      on.say("The teeth are in the way of another wheel there.");
+      on.say(t("The teeth are in the way of another wheel there."));
       return false;
     }
     at[i] = pin;
