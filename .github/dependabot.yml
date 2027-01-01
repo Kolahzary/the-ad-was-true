@@ -1,0 +1,33 @@
+# Once a month: new versions of the packages and of GitHub's actions, each in one pull request. Large steps come one by one.
+# They are tested like every change, and go to main only with the owner's yes.
+version: 2
+updates:
+  - package-ecosystem: npm # pnpm too
+    directory: /
+    schedule:
+      interval: monthly
+    # a version that was broken or tampered with is usually found out by then
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore
+    groups:
+      packages:
+        update-types: [minor, patch]
+    ignore:
+      # the levels and the tries people sent are counted with exactly this one: with another version balls and bees move differently
+      - dependency-name: planck
+      # later ones have no three.min.js, see tools/lib.mjs
+      - dependency-name: three
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: chore
+    groups:
+      actions:
+        patterns: ["*"]
