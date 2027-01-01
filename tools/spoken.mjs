@@ -2396,6 +2396,181 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "the-long-net": async (page, see) => {
+    await page.waitForFunction(() => longnet.loaded);
+    await page.evaluate(() => {
+      longnet.clock.own = true;
+      const RIVER = ["net", "mate", "ice"];
+      /* in the middle of a day, so that neither its tip nor the word about dragging is in the way */
+      window.later = (id, { own = [], ...now } = {}) => {
+        const day = longnet.days.find((d) => d.id === id);
+        longnet.begin(id, { id, t: 30, cash: 0, fish: day.fish, soup: day.soup, own });
+        for (let i = 0; i < 30; i++) longnet.tick(0.1);
+        for (const [k, v] of Object.entries(now)) Object.assign(longnet.camp[k], v);
+        longnet.tick(0.001);
+        /* the price on the sign is painted */
+        longnet.draw(0.001);
+      };
+      /* something happens, as if the camp had said it */
+      window.happens = (e) => {
+        later("seal", { own: RIVER });
+        const ev = [];
+        ev[Symbol.iterator] = function* () {
+          yield { x: 0, z: 0, ...e };
+        };
+        longnet.camp.ev = ev;
+        longnet.tick(0.001);
+        longnet.camp.ev = [];
+      };
+      window.swims = (id, more = () => {}) => {
+        later(id, { you: { x: -5, z: 0.35 } });
+        longnet.tick(0.01);
+        more(longnet.camp);
+        longnet.tick(0.001);
+      };
+      window.won = (id, t) => {
+        longnet.start(id, true);
+        Object.assign(longnet.camp, { t, won: true, best: 84 });
+        longnet.tick(0.01);
+      };
+      window.card = () => {
+        for (let i = 0; i < 90; i++) longnet.tick(0.1);
+      };
+    });
+    /* every caption of the ad, and what comes after it */
+    for (const [what, change] of [
+      ["the crowd", { t: 0.5 }],
+      ["one net", { t: 2 }],
+      ["the fish", { t: 2, long: 1 }],
+      ["the wrong way", { t: 2, long: 6 }],
+      ["the fall", { t: 2, fell: 0.1 }],
+    ]) {
+      await page.evaluate((change) => {
+        longnet.startAd();
+        const { long, ...rest } = change,
+          { camp } = longnet;
+        if (long) {
+          /* at the left post the net comes along */
+          Object.assign(camp.you, { x: -5, z: 0.35 });
+          longnet.tick(0.01);
+          Object.defineProperty(camp.net, "long", { get: () => long, set() {} });
+        }
+        Object.assign(camp, rest);
+        longnet.tick(0.001);
+      }, change);
+      await see(`the ad, ${what}`);
+    }
+    await page.evaluate(() => ((longnet.camp.fell = 2.7), longnet.tick(0.01)));
+    await see("the ad, the end");
+    await page.evaluate(() => (document.getElementById("wait").hidden = false));
+    await see("one moment");
+    await page.evaluate(() => (document.getElementById("wait").hidden = true));
+
+    /* every day: how it begins, its tip, the pause, and the card with three stars */
+    for (const id of await page.evaluate(() => longnet.days.map((d) => d.id))) {
+      await page.evaluate((id) => (longnet.start(id, true), longnet.draw(0.001)), id);
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate((id) => won(id, 20), id);
+      if (id === "last") await see("the feast");
+      await page.evaluate(() => card());
+      await see(`${id}, well done`);
+    }
+    for (const [stars, k] of [
+      [2, 0],
+      [1, 1],
+    ])
+      for (const id of ["first", "last"]) {
+        await page.evaluate(
+          ([id, k]) => (won(id, longnet.days.find((d) => d.id === id).stars[k] + 1), card()),
+          [id, k],
+        );
+        await see(`${id}, ${stars} of three stars`);
+      }
+
+    await page.evaluate(() => longnet.begin("rope", { id: "rope", t: 30, cash: 5, fish: 60, soup: 0, own: [] }));
+    await see("on with the same day");
+    /* what there is to do, one after the other */
+    for (const [what, id, state] of [
+      ["the net", "rope", {}],
+      ["the catch comes", "rope", { net: { mode: "haul" } }],
+      ["pick up", "rope", { pile: { n: 12 } }],
+      ["to the counter", "rope", { arms: { n: 12 } }],
+      ["they pay", "rope", { cash: { n: 3, air: 3 } }],
+      ["the money", "rope", { money: 90 }],
+      ["to the pot", "seal", { arms: { n: 12 } }],
+      ["take the bowls", "seal", { table: { n: 10 } }],
+      ["the soup", "seal", { bowls: { n: 3 } }],
+      ["enough", "seal", { mate: { on: true }, pile: { n: 999 }, pot: { n: 999 } }],
+    ]) {
+      await page.evaluate(
+        ([id, { money, ...state }]) => {
+          later(id);
+          const c = longnet.camp;
+          for (const [k, v] of Object.entries(state)) Object.assign(c[k], v);
+          if (money) c.fish.money.n = money;
+          longnet.tick(0.0001);
+        },
+        [id, state],
+      );
+      await see(`to do: ${what}`);
+    }
+    await page.evaluate(() => swims("rope"));
+    await see("with the net: out");
+    await page.evaluate(() => swims("rope", (c) => (c.net.leg = 2)));
+    await see("with the net: a good loop");
+    await page.evaluate(() => swims("rope", (c) => Object.defineProperty(c.net, "tight", { get: () => 1, set() {} })));
+    await see("with the net: all of it is out");
+    for (const [what, id, list] of [
+      ["a stone", "stones", "stones"],
+      ["the seal", "seal", "seals"],
+    ]) {
+      await page.evaluate(
+        ([id, list]) => swims(id, (c) => Object.defineProperty(c[list][0], "hit", { get: () => true, set() {} })),
+        [id, list],
+      );
+      await see(`with the net: ${what} in it`);
+    }
+    /* every sign, and what it brings */
+    for (const [what, id] of await page.evaluate(() => longnet.days.flatMap((d) => d.signs.map(([w]) => [w, d.id])))) {
+      await page.evaluate((id) => later(id, { cash: { n: 600 } }), id);
+      await see(`the sign: ${what}`);
+      await page.evaluate((what) => happens({ e: "bought", what }), what);
+      await see(`bought: ${what}`);
+    }
+    for (const [what, e] of [
+      ["a catch", { e: "close", n: 42 }],
+      ["nothing in the net", { e: "close", n: 0 }],
+      ["a stone", { e: "close", n: 21, hung: true }],
+      ["the seal", { e: "close", n: 28, ate: 14 }],
+      ["the net is back", { e: "home" }],
+      ["a full pile", { e: "full", n: 9 }],
+      ["a big shoal", { e: "shoal" }],
+    ]) {
+      await page.evaluate((e) => happens(e), e);
+      await see(`it happens: ${what}`);
+    }
+    /* the list of days: nothing played, some of it, one in the middle, everything */
+    for (const [what, done, now] of [
+      ["a new one", {}, null],
+      ["some days", { first: 3, rope: 2, hands: 1 }, null],
+      ["a day in the middle", { first: 3, rope: 2, hands: 1 }, "ice"],
+      ["everything", null, null],
+    ]) {
+      await page.evaluate(
+        ([done, now]) => {
+          longnet.save.done = done ?? Object.fromEntries(longnet.days.map((d) => [d.id, 3]));
+          longnet.save.now = now && { id: now, t: 30, cash: 5, fish: 60, soup: 0, own: [] };
+          longnet.start("first", true);
+          longnet.save.now = now && { id: now, t: 30, cash: 5, fish: 60, soup: 0, own: [] };
+          longnet.menu();
+        },
+        [done, now],
+      );
+      await see(`the menu: ${what}`);
+    }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */

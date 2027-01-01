@@ -17,9 +17,9 @@
       "blurb"
     ],
     "main.ts": [
-      "AD_SAYS",
-      "ADVICE",
-      "BOUGHT"
+      "BUY",
+      "BOUGHT",
+      "SAYS"
     ]
   }
 }
