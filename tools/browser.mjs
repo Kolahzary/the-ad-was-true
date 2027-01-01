@@ -7196,8 +7196,7 @@ const tappingOn = (game, won) => async (page, check, look) => {
 /* ---------- the card at the end, and somebody who is still tapping ---------- */
 /** How they end, in the page or with the visit's own hands, and with which level. */
 const JUST_OVER = {
-  /* The little hotel gets its wait together with its new nights */
-  ...Object.fromEntries(Object.entries(JUST_WON).filter(([g]) => g !== "the-little-hotel")),
+  ...JUST_WON,
   "evolution-run": ["evo", (it) => it.end("won")],
   "everything-fits": ["flat", DAILY["everything-fits"]],
   "under-the-sand": ["sand", DAILY["under-the-sand"]],
@@ -7317,6 +7316,7 @@ const ALSO_LOST = {
   ],
   "slide-the-glass": ["bar", (it) => (it.state.over = "empty")],
   "hold-the-path": ["hold", (it) => (it.g.over = "lose")],
+  "the-little-hotel": ["hotel", (it) => (it.state.over = "lost")],
   "the-bus-that-grows": [
     "bus",
     (it) => {
