@@ -4,6 +4,10 @@ Small browser games that really play like the misleading mobile game ads.
 
 **Play them: https://kolahzary.github.io/the-ad-was-true/**
 
+[![Website](https://img.shields.io/github/actions/workflow/status/Kolahzary/the-ad-was-true/pages.yml?branch=main&label=website)](https://github.com/Kolahzary/the-ad-was-true/actions/workflows/pages.yml?query=branch%3Amain)
+[![Android app](https://img.shields.io/github/v/release/Kolahzary/the-ad-was-true?label=Android%20app)](https://github.com/Kolahzary/the-ad-was-true/releases/latest)
+[![Licence](https://img.shields.io/github/license/Kolahzary/the-ad-was-true?label=licence)](LICENSE)
+
 <p>
   <img src="site/screenshots/army-and-gates.jpg" width="200" alt="Army and gates: 46 blue soldiers on a bridge, with a crowd of red ones and number gates ahead">
   <img src="site/screenshots/freezing-town.jpg" width="200" alt="Freezing town: people warm themselves around a big furnace at night, others fetch wood">
