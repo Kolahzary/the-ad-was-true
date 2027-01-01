@@ -1,6 +1,6 @@
 // Brings a tested pull request to main, which publishes the website. Ask the owner first: AGENTS.md.
 //   node tools/publish.mjs 371              only says whether pull request 371 could go
-//   node tools/publish.mjs 371 --publish    waits for the tests and the review, pushes exactly that commit to main, waits for the website
+//   node tools/publish.mjs 371 --publish    waits for the tests and other checks, pushes exactly that commit to main, waits for the website
 // Needs git and the GitHub CLI, logged in.
 import { execFileSync } from "node:child_process";
 import { openComments } from "./comments.mjs";
@@ -47,7 +47,7 @@ const tests = () => {
     throw e;
   }
 };
-/** Is something else still looking at this commit? The review that comes by itself is one of these checks. */
+/** Is something else still looking at this commit? A review somebody asked for is one of these checks. */
 const looking = () =>
   api(
     `commits/${commit}/check-runs?filter=latest&per_page=100`,
