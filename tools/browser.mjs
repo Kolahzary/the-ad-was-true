@@ -2291,6 +2291,26 @@ const shortRunway = async (page, check, look) => {
   await page.click("#nx");
   check(await page.evaluate(() => runway.flight.id === "late" && runway.mode === "ready"), "the next flight waits");
 };
+/** A pause is a still picture. Drawing it again and again empties the battery, and on a slow phone the buttons wait for it. */
+const restsInPause = async (page, check, drawn) => {
+  check(await page.evaluate(() => window.goBack()), "Back does not pause");
+  /* counted in frames, not in seconds: a slow computer needs longer for the one picture that belongs to the pause */
+  const frames = (n) =>
+    page.evaluate(async (n) => {
+      for (let i = 0; i < n; i++) await new Promise((next) => requestAnimationFrame(next));
+    }, n);
+  await frames(3);
+  const before = await page.evaluate(drawn);
+  await frames(4);
+  const more = (await page.evaluate(drawn)) - before;
+  check(before > 0 && more === 0, "draws on while it is paused, pictures in four frames:", more);
+  /* turning the phone wipes the picture, so then it is needed once more */
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width: height, height: width });
+  for (let i = 0; i < 40 && (await page.evaluate(drawn)) === before; i++) await page.waitForTimeout(200);
+  check((await page.evaluate(drawn)) > before, "the picture is gone after turning the phone in a pause");
+  await page.setViewportSize({ width, height });
+};
 /** The long net: a finger swims the net round the fish, carries and sells them, and a day that was left in the middle goes on later. */
 const theLongNet = async (page, check, look) => {
   await page.goto(`${origin}${SITE}the-long-net/index.html`);
@@ -2380,6 +2400,7 @@ const theLongNet = async (page, check, look) => {
   );
   await page.waitForTimeout(400);
   await look("back in the kitchen");
+  await restsInPause(page, check, () => longnet.info().frame);
 };
 /** One more soldier: a finger that trembles moves nobody, whoever stays at the belt is run over and told why, and with a plan the same finger wins. */
 const oneMoreSoldier = async (page, check, look) => {

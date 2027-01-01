@@ -412,10 +412,14 @@ const watch = (dt: number) => {
 };
 /** A test that brings its own time sets this. */
 const clock = { own: false };
+/** In a pause one picture is enough, until the screen changes. */
+let still = false;
 frames((dt) => {
   if (!loaded || mode === "menu" || clock.own || document.hidden) return;
+  if (mode === "pause" && still) return;
+  still = mode === "pause";
   tick(dt);
-  draw(mode === "pause" ? 0 : dt);
+  draw(still ? 0 : dt);
   watch(dt);
 });
 
@@ -505,8 +509,12 @@ addEventListener("keydown", (e) => {
   keys.add(k);
 });
 addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-addEventListener("resize", () => loaded && scene.fit());
+addEventListener("resize", () => {
+  still = false;
+  if (loaded) scene.fit();
+});
 document.addEventListener("visibilitychange", () => {
+  still = false;
   if (document.hidden && mode === "run") pause();
 });
 Object.assign(window, {
