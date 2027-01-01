@@ -208,6 +208,98 @@ const asks = async (page, game, check) => {
     check(await page.isVisible(`a[href$="start=more-${game}"]`), "the list has no wish for more levels");
   if (apart) await page.click("#back");
 };
+/** "More levels, please!" stands on the card after a win, not on the one of a morning in the middle of the town, also not after a way back. */
+const wishAtTheEnd = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-plague-doctor/index.html`);
+  await page.waitForFunction(() => window.doctor?.mode);
+  const { save, levels } = (await (await fetch(`${origin}${SITE}lib/levels.json`)).json())["the-plague-doctor"],
+    ids = levels.map(([id]) => id);
+  await page.evaluate(
+    ([key, ids]) =>
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          ...JSON.parse(localStorage.getItem(key)),
+          done: Object.fromEntries(ids.map((k) => [k, 1])),
+        }),
+      ),
+    [save, ids],
+  );
+  await page.reload();
+  await page.waitForFunction(() => window.doctor?.mode);
+  await page.evaluate((id) => doctor.start(id, true), ids.at(-1));
+  /* a finger that does something, as everybody's does */
+  await page.mouse.click(3, 3);
+  const until = (mode) =>
+      page.evaluate((mode) => {
+        const give = document.getElementById("give");
+        for (let n = 0; n < 300 && doctor.mode !== mode; n++) {
+          if (doctor.mode === "night") (give.dataset.end ? give : document.getElementById("moon")).click();
+          else if (doctor.mode === "day") document.getElementById("evening").click();
+          doctor.tick(0.1);
+        }
+        return doctor.mode;
+      }, mode),
+    wish = () => page.locator('#card a[href*="start=more-"]').count();
+  check((await until("dawn")) === "dawn", "no morning comes");
+  await page.waitForTimeout(200);
+  check(!(await wish()), "a morning asks for more levels");
+  await look("morning");
+  await page.click("#card .go");
+  await page.evaluate(() => {
+    if (doctor.mode === "day") document.getElementById("evening").click();
+    /* in the morning the ship is here */
+    doctor.state.night = doctor.town.nights - 1;
+  });
+  check((await until("end")) === "end" && (await page.evaluate(() => doctor.state.won)), "the town is not won");
+  await page.waitForTimeout(200);
+  check((await wish()) === 1, "the card after the last town has no wish for more levels");
+  await look("won");
+  const back = page.locator("#card [data-back]").first();
+  if (!(await back.count())) return check(false, "the card has no way back");
+  await back.click();
+  check((await until("dawn")) === "dawn", "no morning comes after a way back");
+  await page.waitForTimeout(200);
+  check(!(await wish()), "after a way back a morning asks for more levels");
+};
+/** "Back to" a station stands on the card only where the way from there can still bring one more star. */
+const backToAStation = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-last-train/index.html`);
+  await page.waitForFunction(() => window.train?.levels);
+  for (const [name, before, after, there] of [
+    ["everybody is here", 0, 0, false],
+    ["left behind after the station", 0, 1, true],
+    ["left behind before the station", 1, 0, false],
+    ["before and after", 1, 1, false],
+  ]) {
+    const station = await page.evaluate(
+      ([before, after]) => {
+        const leave = () => train.state.left.push(train.state.people.pop().id),
+          at = train.levels.find((l) => l.line.some((t) => t.what === "station"));
+        train.go(at.id);
+        /* what is new on this journey */
+        for (let n = 0; n < 9 && train.mode === "info"; n++) document.querySelector("#card .go").click();
+        train.state.waits = [];
+        if (before) leave();
+        train.state.x = at.line.find((t) => t.what === "station").at - 1;
+        for (let n = 0; n < 400 && train.mode !== "station"; n++) {
+          train.state.speed = 5;
+          train.tick(0.05);
+        }
+        const was = train.mode;
+        document.querySelector("#card .gift")?.click();
+        if (after) leave();
+        train.state.over = "sea";
+        for (let n = 0; n < 100 && train.mode !== "over"; n++) train.tick(0.05);
+        return [was, train.mode, train.state.left.length].join();
+      },
+      [before, after],
+    );
+    check(station === `station,over,${before + after}`, name, "didn't get that far:", station);
+    check((await page.locator("#bk").count()) === +there, `${name}: a way back is ${there ? "missing" : "offered"}`);
+    await look(name);
+  }
+};
 /** All games is in the menu or on the pause card, wherever Back leads. Then the start page has to know this game. */
 const leave = async (page, game, check, look) => {
   for (let i = 0; i < 2 && !(await page.locator("[data-all]:visible").count()); i++) {
@@ -8087,6 +8179,10 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "tapped through", size, false, tappedThrough) });
   }
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "next town", size, false, nextTown) });
+  if (games.includes("the-plague-doctor"))
+    jobs.push({ run: (b) => visit(b, "wish at the end", size, false, wishAtTheEnd) });
+  if (games.includes("the-last-train"))
+    jobs.push({ run: (b) => visit(b, "back to a station", size, false, backToAStation) });
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
   if (games.includes("the-winter-clearing") && games.includes("the-plague-doctor"))
