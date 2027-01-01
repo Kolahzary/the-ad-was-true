@@ -1,7 +1,7 @@
 // Three tools, one house: the hand of the player, the steps of the house, the cards and the street.
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { curve, type G } from "./brush";
 import { unpack } from "./code";
 import { garden, house, layout, middle, roomAt, type Shown, type View } from "./house";
@@ -489,6 +489,7 @@ const menu = () => {
         .join("")}</div></section>`;
     })
     .join("");
+  tellMore(save, (n) => `${n} new houses are waiting!`);
   tellUpdated(save, $("street"));
   hang();
 };

@@ -1,7 +1,7 @@
 // The sushi belt: a tap sends a plate onto the belt. Here are the steps between two taps, the cards and the weeks.
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { bar, kitchenFor, layout, rowAt, rowUnder, seatOf, track, whoOf, type Shown, type View } from "./bar";
 import { curve, type G } from "./brush";
 import { NAME, RIM } from "./dishes";
@@ -419,6 +419,7 @@ const menu = () => {
         .join("")}</div></section>`;
     })
     .join("");
+  tellMore(save, (n) => `${n} new evenings are waiting!`);
   tellUpdated(save, $("weeks"));
 };
 const pause = () => {

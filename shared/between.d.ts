@@ -25,6 +25,7 @@ declare const between: {
   text?(english: string, values?: Record<string, string | number>): string;
   figures?(v: string | number): string;
   news(games: string[], note: number): { games: string[]; note: boolean };
+  waiting(): Promise<Record<string, number>>;
   opened(game: string): void;
   noted(note: number): void;
   muted(): boolean;
