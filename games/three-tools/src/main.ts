@@ -503,7 +503,7 @@ const menu = () => {
       return `<section${open ? "" : ' class="shut"'}><h2>${t(c.title)}</h2><p>${open ? t(c.blurb) : t("Not yet.")}</p><div class="row">${c.houses
         .map((h, k) => {
           const on = save.done[h.id];
-          return `<button data-id="${h.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "safe" : h === to && open ? "next" : ""}${on === 2 ? " best" : ""}" aria-label="${t(on === 2 ? "{name}, saved, with as few hands as possible" : on ? "{name}, saved" : isOpen(i + k) ? "{name}, in trouble" : "{name}, not yet", { name: t(h.name) })}">${on ? `<img alt="" data-pic="${h.id}">` : `<b>${figures(i + k + 1)}</b>`}</button>`;
+          return `<button data-id="${h.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "safe" : h === to && open ? "next" : ""}${on === 2 ? " best" : ""}" aria-label="${t(on === 2 ? "{name}, saved, with as few hands as possible" : on ? "{name}, saved" : isOpen(i + k) ? "{name}, in trouble" : "{name}, not yet", { name: t(h.name) })}">${on ? `<img alt="" data-pic="${h.id}">` : `<b><span>${figures(i + k + 1)}</span></b>`}</button>`;
         })
         .join("")}</div></section>`;
     })

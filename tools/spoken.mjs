@@ -513,7 +513,16 @@ const GAMES = {
     }
     await see("the ad, your turn");
   },
-  "three-tools": async (page, see) => {
+  "three-tools": async (page, show) => {
+    /* what is said has a box of its own height */
+    const see = async (step) => {
+      await show(step);
+      const over = await page.evaluate(() => {
+        const e = document.querySelector("#say");
+        return e.checkVisibility() && e.scrollHeight > e.clientHeight + 1 ? e.textContent : "";
+      });
+      if (over) throw new Error(`${step}: "${over}" is too high for its box`);
+    };
     await page.evaluate(() => {
       window.requestAnimationFrame = () => 1;
       /* any day of the calendar, without waiting for it */
@@ -802,7 +811,16 @@ const GAMES = {
       await see(`the ad, ${n + 1}`);
     }
   },
-  "the-sushi-belt": async (page, see) => {
+  "the-sushi-belt": async (page, show) => {
+    /* what is said has a box of its own height */
+    const see = async (step) => {
+      await show(step);
+      const over = await page.evaluate(() => {
+        const e = document.querySelector("#say");
+        return e.checkVisibility() && e.scrollHeight > e.clientHeight + 1 ? e.textContent : "";
+      });
+      if (over) throw new Error(`${step}: "${over}" is too high for its box`);
+    };
     await page.evaluate(() => {
       window.requestAnimationFrame = () => 1;
       /* any day of the calendar, without waiting for it */
