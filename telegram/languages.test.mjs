@@ -16,20 +16,22 @@ const check = (yes, ...t) => {
   },
   ALL = { en, tr, fa },
   LOOK = "l00k".repeat(10),
-  /* two games that are translated, whatever the website has by now */
-  list = tiles().map(({ tr: _, fa: __, ...g }) => ({
-    ...g,
-    ...{
-      "pull-the-pin": {
-        tr: { title: "Pimi Çek", text: "Altını ona ulaştır." },
-        fa: { title: "سنجاق رو بکش", text: "طلا رو بهش برسون." },
-      },
-      "save-the-dog": {
-        tr: { title: "Köpeği Kurtar", text: "Arılardan koru." },
-        fa: { title: "سگ رو نجات بده", text: "از زنبورها دورش نگه دار." },
-      },
-    }[g.game],
-  }));
+  /* two games that are translated, whatever the website has by now. One that is made in a language comes further down */
+  list = tiles()
+    .filter((g) => !g.only)
+    .map(({ tr: _, fa: __, ...g }) => ({
+      ...g,
+      ...{
+        "pull-the-pin": {
+          tr: { title: "Pimi Çek", text: "Altını ona ulaştır." },
+          fa: { title: "سنجاق رو بکش", text: "طلا رو بهش برسون." },
+        },
+        "save-the-dog": {
+          tr: { title: "Köpeği Kurtar", text: "Arılardan koru." },
+          fa: { title: "سگ رو نجات بده", text: "از زنبورها دورش نگه دار." },
+        },
+      }[g.game],
+    }));
 
 /* ---------- the sentences ---------- */
 const PERSIAN = /[\u0600-\u06ff]/,

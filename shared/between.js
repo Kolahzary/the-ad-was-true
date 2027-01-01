@@ -264,7 +264,8 @@
   const turn = () => {
     const whole = new Set();
     for (const e of document.querySelectorAll("*")) {
-      if (/^(script|style|pre)$/i.test(e.tagName) || whole.has(e)) continue;
+      /* the tile of a game that is made in one language speaks it already */
+      if (/^(script|style|pre)$/i.test(e.tagName) || whole.has(e) || e.closest("a[lang]")) continue;
       for (const a of ["aria-label", "alt", "placeholder", "title"]) {
         const v = e.getAttribute(a);
         if (v && words(v)) e.setAttribute(a, between.text(tidy(v)));
