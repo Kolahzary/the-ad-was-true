@@ -8,5 +8,24 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "main.ts": [
+      "WHY",
+      "GIFTS",
+      "HELPS",
+      "FATES",
+      "LOST",
+      "says"
+    ],
+    "icons.ts": [
+      "WORDS",
+      "SAYS",
+      "HERB_NAMES"
+    ],
+    "towns.ts": [
+      "name",
+      "text"
+    ]
   }
 }
