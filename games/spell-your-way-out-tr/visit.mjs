@@ -50,6 +50,12 @@ export const visit = async (page, see, check) => {
     });
     check(cut <= 1, id, "has a name that is", cut, "px too long");
     await see(id, id);
+    /* the light bulb, in a scene that needs two words */
+    if (id === "tr-minibus")
+      for (let i = 1; i < 6; i++) {
+        await page.click("#hint");
+        await see(`hint ${i}`, `hint ${i}`);
+      }
     /* first what doesn't lead out, on the keyboard, in small letters */
     const last = ways.map((w) => w.at(-1)),
       rest = words.filter((w) => !ways.flat().includes(w));
@@ -91,12 +97,8 @@ export const visit = async (page, see, check) => {
     check(word === want, keys, "is taken as", word);
   }
   await page.evaluate(() => spell.go("tr-vapur"));
-  /* the light bulb */
-  for (let i = 0; i < 6; i++) {
-    await page.click("#hint");
-    await see(`hint ${i + 1}`, i === 3 && "a hint");
-  }
   await page.click("#count");
+  await page.waitForTimeout(400);
   await see("the words found", "the words found");
   const missed = await page.evaluate(() => [...between.missed]);
   check(!missed.length, "still in English:", missed.join(" / "));
