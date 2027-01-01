@@ -2610,6 +2610,60 @@ const theLongNet = async (page, check, look) => {
   const arrow = await page.locator("#card [data-all] svg").boundingBox();
   check(arrow.height < 30, "the arrow on the pause card is as high as", arrow.height);
 };
+/** One more soldier 1-1: in the middle it says that one has to follow the nearest ones, and so does the card for somebody who stood still there. */
+const followNearest = async (page, check, look) => {
+  const TIP = "Shots fly straight ahead: go where they are nearest.",
+    CARD = "Most of them walked past your shots. Those fly straight ahead: in the middle, follow whoever is nearest.";
+  for (const language of ["en", "tr", "fa"]) {
+    await page.goto(`${origin}${SITE}one-more-soldier/index.html`);
+    await page.evaluate((l) => {
+      localStorage.language = JSON.stringify(l);
+      localStorage.squad = JSON.stringify({ done: {}, seen: true });
+    }, language);
+    await page.reload();
+    await page.waitForFunction(() => window.squad && squad.loaded !== false);
+    const words = language === "en" ? {} : JSON.parse(readFileSync(`games/one-more-soldier/texts/${language}.json`)),
+      play = (until, x) =>
+        page.evaluate(
+          ([until, x]) => {
+            for (let n = 0; n < 9000 && squad.mode === "run" && squad.run.t < until; n++) {
+              squad.run.to = x;
+              squad.tick(1 / 60 + 1e-9);
+            }
+            squad.draw(0.016);
+            return document.getElementById("hint").hidden ? "" : document.getElementById("hint").textContent;
+          },
+          [until, x],
+        );
+    await page.evaluate(() => {
+      squad.clock.own = true;
+      squad.start("road");
+    });
+    const { width, height } = page.viewportSize();
+    await page.mouse.move(width / 2, height * 0.7);
+    await page.mouse.down();
+    await page.mouse.up();
+    await play(14, 9);
+    const tip = await play(16, 0.5);
+    check(tip === (words[TIP] ?? TIP), language, "in the middle it says", tip);
+    await look(`in the middle ${language}`);
+    const box = await page.locator("#hint").boundingBox();
+    check(box && box.x >= 0 && box.x + box.width <= width, language, "the sentence is cut off", JSON.stringify(box));
+    check((await play(24, 0.5)) === "", language, "the sentence never goes away");
+    /* the whole road takes long, once is enough */
+    if (language !== "en") {
+      check(words[CARD], language, "the card after standing still isn't translated");
+      continue;
+    }
+    await play(999, 0.5);
+    await page.evaluate(() => {
+      for (let n = 0; n < 900 && !document.querySelector("#card:not([hidden])"); n++) squad.tick(1 / 60);
+    });
+    const card = await page.textContent("#card p");
+    check(card === CARD, "after standing still the card says", card);
+    await look(`stood still ${language}`);
+  }
+};
 /** One more soldier: a finger that trembles moves nobody, whoever stays at the belt is run over and told why, and with a plan the same finger wins. */
 const oneMoreSoldier = async (page, check, look) => {
   const { planner } = await import("../games/one-more-soldier/src/players.ts");
@@ -7417,6 +7471,7 @@ for (const size of SIZES) {
     jobs.push(
       { few: true, run: (b) => visit(b, "three places", size, true, oneMoreSoldier) },
       { few: true, run: (b) => visit(b, "burning pitch", size, true, burningPitch) },
+      { few: true, run: (b) => visit(b, "follow the nearest", size, true, followNearest) },
     );
   if (games.includes("mind-the-gap"))
     jobs.push(

@@ -56,6 +56,8 @@
   "<b>Right:</b> every plate is a soldier more.": "<b>Sağ:</b> her plaka bir asker daha demek.",
   "<b>Left:</b> shoot the number down, and a hero joins you.": "<b>Sol:</b> sayıyı sıfıra indir, bir kahraman sana katılsın.",
   "<b>Middle:</b> only here you push them back.": "<b>Orta:</b> onları yalnızca buradan püskürtürsün.",
+  "Shots fly straight ahead: go where they are nearest.": "Atışlar dümdüz ileri gider: en yakın oldukları yere git.",
+  "Most of them walked past your shots. Those fly straight ahead: in the middle, follow whoever is nearest.": "Çoğu atışlarının yanından geçip gitti. Atışlar dümdüz ileri gider: ortada en yakındakileri takip et.",
   "Touch to go on": "Devam etmek için dokun",
   "Road {level}, {name}, {n} stars": "Yol {level}, {name}, {n} yıldız",
   "Only 1% can hold this road!": "Bu yolu yalnızca %1'i tutabilir!",

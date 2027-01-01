@@ -100,14 +100,17 @@ const go = () => {
   $("name").classList.add("off");
 };
 const guide = () => {
-  /* the hint stays for the first seconds; on the first road there is a second one, once the first hero is out */
+  /* the hint stays for the first seconds; on the first road there is a second one, once the first hero is out, and a third one
+     for the first six seconds in the middle after that */
   if (level.id !== "road") return say(run.t < 6 ? t(level.hint) : "");
   say(
     run.t < 5
       ? t("Slide left and right. They shoot by themselves.")
       : run.tank === 1 && run.t < 11
         ? t(level.hint)
-        : "",
+        : run.been.at(-1) === "lane" && run.been.slice(44).filter((p) => p === "lane").length < 24
+          ? t("Shots fly straight ahead: go where they are nearest.")
+          : "",
   );
 };
 const over = () => {
@@ -164,7 +167,7 @@ const pause = () => {
   say("");
   snd.hush(0.1);
   card(
-    `<h2>${t(level.name)}</h2><p>${t(level.hint)}</p><ul><li>${t("<b>Right:</b> every plate is a soldier more.")}</li><li>${t("<b>Left:</b> shoot the number down, and a hero joins you.")}</li><li>${t("<b>Middle:</b> only here you push them back.")}</li></ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Roads")}</button><button data-all>${t("All games")}</button></div>`,
+    `<h2>${t(level.name)}</h2><p>${t(level.hint)}</p><ul><li>${t("<b>Right:</b> every plate is a soldier more.")}</li><li>${t("<b>Left:</b> shoot the number down, and a hero joins you.")}</li><li>${t("<b>Middle:</b> only here you push them back.")}</li>${level.id === "road" ? `<li>${t("Shots fly straight ahead: go where they are nearest.")}</li>` : ""}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Roads")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(level.id);

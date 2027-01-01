@@ -56,6 +56,8 @@
   "<b>Right:</b> every plate is a soldier more.": "<b>راست:</b> هر صفحه یعنی یه سرباز بیشتر.",
   "<b>Left:</b> shoot the number down, and a hero joins you.": "<b>چپ:</b> عدد رو با تیر به صفر برسون تا یه قهرمان بیاد کنارت.",
   "<b>Middle:</b> only here you push them back.": "<b>وسط:</b> فقط از اینجا می‌تونی عقبشون بزنی.",
+  "Shots fly straight ahead: go where they are nearest.": "تیرها صاف جلو می‌رن: برو جایی که از همه نزدیک‌ترن.",
+  "Most of them walked past your shots. Those fly straight ahead: in the middle, follow whoever is nearest.": "بیشترشون از کنار تیرهات رد شدن. تیرها صاف جلو می‌رن: وسط، دنبال نزدیک‌ترین‌ها برو.",
   "Touch to go on": "برای ادامه لمس کن",
   "Road {level}, {name}, {n} stars": "جاده‌ی {level}، {name}، {n} ستاره",
   "Only 1% can hold this road!": "فقط ۱٪ می‌تونن این جاده رو نگه دارن!",

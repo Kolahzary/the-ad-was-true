@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { CUTS } from "./src/cuts.ts";
 import { hand, legs } from "./src/finger.ts";
 import { AD, chapters, levels } from "./src/levels.ts";
-import { LAZY, PLANS, careful, planner, play } from "./src/players.ts";
+import { LAZY, PLANS, careful, mow, planner, play } from "./src/players.ts";
 import * as R from "./src/rules.ts";
 let bad = 0;
 const ok = (c, ...t) => {
@@ -365,6 +365,30 @@ for (const l of levels) {
   /* the wrong one of two guns */
   const n = PLANS.map((p) => play(planner({ ...p, side: 1 }), on("guns"))).filter((s) => s.over === "won").length;
   ok(n <= 4, "guns: it doesn't matter which one", n);
+}
+{
+  /* beginners on the first road: soldiers until the horde is near, then the middle until it is farther away. Whoever stands still there
+     is told so after the loss, and whoever follows the nearest ones isn't */
+  const told = (mid) => {
+    let n = 0;
+    for (const near of [-12, -10, -8])
+      for (const far of [-13, -15, -17]) {
+        let out = false;
+        const s = play((s) => {
+          const z = R.nearest(s);
+          out = z > near || (out && z >= far);
+          return out ? mid(s) : R.BELTX;
+        }, on("road"));
+        if (s.over === "lost" && /straight ahead/.test(R.why(s))) n++;
+      }
+    return n;
+  };
+  ok(
+    told(() => R.MID) === 9,
+    "nobody tells all who stand still in the middle what is wrong",
+    told(() => R.MID),
+  );
+  ok(told(mow) === 0, "whoever follows the nearest ones is told to do so", told(mow));
 }
 if (bad) {
   console.error(`${bad} things are wrong`);

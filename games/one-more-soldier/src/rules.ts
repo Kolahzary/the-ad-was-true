@@ -182,6 +182,8 @@ export interface Run {
   pots: Pot[];
   thrown: number;
   been: Place[];
+  /** And whether it shot at some while others, beside them, were much nearer. */
+  missed: boolean[];
   over: "" | "won" | "lost";
   why: "" | "boss" | "big" | "horde" | "barrel" | "red" | "pitch";
   ev: Event[];
@@ -302,6 +304,7 @@ export const begin = (l: Level): Run => {
     pots: [],
     thrown: 0,
     been: [],
+    missed: [],
     over: "",
     why: "",
     ev: [],
@@ -314,6 +317,13 @@ export const nearest = (s: Run) => {
   for (let c = 0; c < COLS; c++) z = Math.max(z, front(s, c));
   for (const b of s.bigs) z = Math.max(z, b.z0 + s.adv);
   return z;
+};
+/** Who stands in front of the squad is farther away than somebody else. */
+const beside = (s: Run) => {
+  let z = -1e9;
+  for (let c = 0; c < COLS; c++) if (Math.abs(X0 + c * DX - s.x) < 0.6) z = Math.max(z, front(s, c));
+  for (const b of s.bigs) if (Math.abs(b.x - s.x) < 0.8) z = Math.max(z, b.z0 + s.adv);
+  return placeOf(s.x) === "lane" && nearest(s) > z + 2;
 };
 export const colOf = (x: number) => Math.floor((x - X0) / DX + 0.5);
 /** The barricade still stands. */
@@ -480,7 +490,7 @@ export const step = (s: Run) => {
   /* the finger pulls, the squad runs after it and slows down just before it is there */
   const go = Math.max(LEFT, Math.min(BELTX, s.to)) - s.x;
   s.x += Math.sign(go) * Math.min(Math.abs(go), Math.min(RUN, 0.6 + Math.abs(go) * 20) * dt);
-  if (((s.t * 4) | 0) !== (((s.t - dt) * 4) | 0)) s.been.push(placeOf(s.x));
+  if (((s.t * 4) | 0) !== (((s.t - dt) * 4) | 0)) (s.been.push(placeOf(s.x)), s.missed.push(beside(s)));
   /* burning pitch: it falls where the squad was when it was thrown */
   if (aimed(s) < 0) {
     s.thrown++;
@@ -615,7 +625,8 @@ export const starsOf = (s: Run) => (s.over !== "won" ? 0 : s.n >= s.l.stars[1] ?
 export const spent = (s: Run, sec: number) => {
   const a = s.been.slice(-sec * 4),
     of = (p: Place) => Math.round(a.filter((q) => q === p).length / 4);
-  return { tank: of("tank"), belt: of("belt"), lane: of("lane"), all: Math.round(a.length / 4) };
+  const missed = Math.round(s.missed.slice(-sec * 4).filter(Boolean).length / 4);
+  return { tank: of("tank"), belt: of("belt"), lane: of("lane"), missed, all: Math.round(a.length / 4) };
 };
 /** Why it was lost, and what helps. */
 export const why = (s: Run): string => {
@@ -640,6 +651,11 @@ export const why = (s: Run): string => {
     return t(
       "Enough soldiers are of no use if nobody shoots: you stood at the belt for {n} of the last {all} seconds.",
       { n: p.belt, all: p.all },
+    );
+  /* only on the first road: later a good plan, too, shoots past the nearest ones to get at somebody behind them */
+  if (s.l.id === "road" && p.missed >= 5 && p.missed * 2 >= p.lane)
+    return t(
+      "Most of them walked past your shots. Those fly straight ahead: in the middle, follow whoever is nearest.",
     );
   if (s.why === "boss" && boss) {
     const left = Math.ceil(boss.hp);
