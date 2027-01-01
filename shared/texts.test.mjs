@@ -34,7 +34,8 @@ export const testTexts = async (ok) => {
         if (l === "tr" && /^(Only )?\d+% (?!more|faster)/.test(s))
           ok(/%\d+'/.test(said), who, "one percent of whom?", said);
         ok(said === ", " || said === "، " || said === said.trim(), who, "has a space at an end:", said);
-        /* one English sentence is one sentence in every language, wherever it stands. Only a game made in one language has its own name and words */
+        /* one English sentence is one sentence in every language, wherever it stands */
+        /* but a game that is made in one language ("only") has a name and words of its own */
         if (onlyIn()[page]) continue;
         ok((everywhere.get(s) ?? said) === said, who, "says", said, "and elsewhere", everywhere.get(s));
         everywhere.set(s, said);
