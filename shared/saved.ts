@@ -4,8 +4,14 @@ const page = typeof between === "undefined" ? null : between;
 export const keep = (key: string, value: string) => {
   if (page?.old) return;
   page?.saving?.(key, value);
+  put(key, value);
+};
+/** Another window may have saved the same game since: then both belong in it, see joined() in between.js. */
+const put = (key: string, mine?: string) => {
   try {
-    localStorage[key] = value;
+    const value = page?.joined ? page.joined(key, mine) : mine;
+    if (value === undefined) localStorage.removeItem(key);
+    else localStorage[key] = value;
   } catch {
     /* private mode */
   }
@@ -13,6 +19,7 @@ export const keep = (key: string, value: string) => {
 export const kept = (key: string): string | undefined => {
   page?.reads?.add(key);
   try {
+    page?.had?.(key, localStorage[key]);
     return localStorage[key];
   } catch {
     return undefined;
@@ -20,11 +27,7 @@ export const kept = (key: string): string | undefined => {
 };
 export const forget = (key: string) => {
   if (page?.old) return;
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    /* private mode */
-  }
+  put(key);
 };
 /** What was saved, over what a new player starts with. Whatever a newer version saved besides stays in it. */
 export const saved = <T extends object>(key: string, start: T): T => {
