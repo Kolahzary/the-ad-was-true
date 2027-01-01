@@ -15,6 +15,7 @@ import { extname, join } from "node:path";
 import { LEVELS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
 import { spoken } from "./spoken.mjs";
+import { onlyIn } from "./texts.mjs";
 import { flow, flows } from "../telegram/flows.mjs";
 import { telegram } from "../telegram/pretend.mjs";
 import { make } from "../devices/here.mjs";
@@ -274,14 +275,14 @@ const again = (game) => async (page, check, look) => {
   await page.waitForSelector("[data-all]:visible");
   check(!(await page.isVisible("#skip")), "the ad again, for somebody who has played before");
   const total = page.locator("#total");
-  if (await total.count())
-    check(
-      (await total.textContent()) === saves.tiles[id],
-      "the menu says",
-      await total.textContent(),
-      "not",
-      saves.tiles[id],
-    );
+  if (await total.count()) {
+    /* a game that is made in one language ("only") says the same in it, whatever the start page speaks */
+    const [n, all] = saves.tiles[id].match(/\d+/g) ?? [],
+      want = onlyIn()[game]
+        ? await page.evaluate((v) => between.text("<b>{n}</b> of {all} stars", v).replace(/<[^>]+>/g, ""), { n, all })
+        : saves.tiles[id];
+    check((await total.textContent()) === want, "the menu says", await total.textContent(), "not", want);
+  }
   /* muted in one game before there was one switch for all: quiet everywhere */
   check(await page.evaluate(() => localStorage.mute === "1"), "forgot that sound was off");
   await look("menu");

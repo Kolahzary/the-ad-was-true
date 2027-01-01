@@ -663,7 +663,7 @@ await (await import("./texts.test.mjs")).testTexts(ok);
     ok(levels[g]?.levels.length > 7, g, "has no levels in tools/results.mjs");
     const code = readdirSync(join(ROOT, "games", basedOn(g), "src"))
       .filter((f) => /\.(ts|js)$/.test(f))
-      .map((f) => read(`games/${g}/src/${f}`))
+      .map((f) => read(`games/${basedOn(g)}/src/${f}`))
       .join("\n");
     ok(
       /between\.tried\(|between\.played\([^;]*, [^;]*\b(id|q)\b[^;]*\);|between\.played\([^;]*, i\);/.test(code),
@@ -980,7 +980,7 @@ const OLD = [
     "wallMute",
     "picnicMute",
   ],
-  source = (g) => all(g) + script(g, "sound");
+  source = (g) => all(g) + script(basedOn(g), "sound");
 for (const g of GAMES) {
   const s = source(g),
     kit = s.includes("makeSound(");
