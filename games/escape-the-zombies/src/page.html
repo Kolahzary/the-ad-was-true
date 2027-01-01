@@ -336,6 +336,22 @@
         line-height: 1.25;
         text-wrap: pretty !important;
       }
+      /* many at once, on a floor of the day: all of them fit on a small phone, with the button */
+      .new:nth-last-of-type(n + 5),
+      .new:nth-last-of-type(n + 5) ~ .new {
+        grid-template-columns: 48px 1fr;
+        margin: 6px 0 8px;
+      }
+      .new:nth-last-of-type(n + 5) canvas,
+      .new:nth-last-of-type(n + 5) ~ .new canvas {
+        width: 48px;
+        height: 48px;
+      }
+      .new:nth-last-of-type(n + 5) p,
+      .new:nth-last-of-type(n + 5) ~ .new p {
+        font-size: 14.5px;
+        line-height: 1.2;
+      }
       #ad {
         position: fixed;
         inset: 0;
@@ -442,6 +458,30 @@
       }
       #menu .go {
         color: var(--ink);
+      }
+      #today {
+        color: var(--ink);
+        display: block;
+        width: 100%;
+        margin-top: 10px;
+        padding: 9px 10px 13px;
+        border-radius: 18px;
+        background: #9fe3a6;
+        box-shadow: inset 0 -6px #5fae6b;
+        text-align: center;
+      }
+      #today span {
+        display: block;
+        font:
+          400 21px/1.1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+      }
+      #today b {
+        display: block;
+        font-size: 15px;
+        line-height: 1.15;
+        margin-top: 3px;
       }
       section {
         margin-top: 28px;
@@ -560,6 +600,7 @@
           <p id="total"></p>
         </header>
         <button class="go" id="go">Play</button>
+        <button id="today"><span>Floor of the day</span><b id="day"></b></button>
         <div id="chapters"></div>
         <button id="watch">Watch the fake ad again</button>
       </div>

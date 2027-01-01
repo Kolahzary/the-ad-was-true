@@ -16,12 +16,14 @@ import {
   still,
   t,
 } from "../../../shared/kit";
+import { dayNow, wonDay } from "../../../shared/day";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { chapters, levels } from "./levels";
 import * as R from "./rules";
 import type { Happening, Item, Level, Move, State } from "./rules";
 import { mood, play, wake } from "./sound";
+import { todayOf, weekday } from "./today";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "info" | "pause";
@@ -29,12 +31,19 @@ interface Save {
   done: Record<string, number>;
   known: string[];
   seen: boolean;
+  today: { day: number; row: number };
+  /** The floor of the day, left in the middle: the steps so far, and if there was a hint. */
+  half?: { day: number; did: string; hint: boolean };
 }
-let save: Save = { done: {}, known: [], seen: false };
+let save: Save = { done: {}, known: [], seen: false, today: { day: 0, row: 0 } };
 let level: Level = levels[0],
   floor = R.read(level.map),
   s: State = floor.start,
   past: State[] = [],
+  /** The steps that led from one to the next. */
+  did: Move[] = [],
+  /** The day whose floor is open. It stays that day, also when it is won after midnight or tried again. */
+  day = 0,
   mode: Mode = "menu",
   hinted = false,
   /** The moves of the hint and how many the player has followed. */
@@ -54,6 +63,16 @@ let level: Level = levels[0],
   adT = 0,
   adStep = 0;
 const store = () => keep("zombies", JSON.stringify(save));
+const isToday = () => level.id === "today";
+/** Whoever leaves the floor of the day in the middle finds it as it was. */
+const keepHalf = () => {
+  if (!isToday()) return;
+  delete save.half;
+  /* the last step may have been the one that got him bitten: that one is taken back */
+  const way = s.over ? did.slice(0, -1) : did;
+  if (s.over !== "out" && way.length && way.length < 99) save.half = { day, did: way.join(""), hint: hinted };
+  store();
+};
 const bits = makeBits();
 const { Q, C, mix } = A;
 const label = (id: string) => (chapters.some((c) => c.levels.some((l) => l.id === id)) ? list.label(id) : "");
@@ -81,10 +100,12 @@ const THEME: A.Theme[] = [
 ];
 const theme = () =>
   THEME[
-    Math.max(
-      0,
-      chapters.findIndex((c) => c.levels.includes(level)),
-    ) % THEME.length
+    isToday()
+      ? weekday(day)
+      : Math.max(
+          0,
+          chapters.findIndex((c) => c.levels.includes(level)),
+        ) % THEME.length
   ];
 const X = (i: number) => (i % floor.w) * Q + Q / 2,
   Y = (i: number) => Math.floor(i / floor.w) * Q + Q / 2;
@@ -209,6 +230,8 @@ const act = (m: Move): boolean => {
   }
   if (way.length) way = way[0] === m ? way.slice(1) : [];
   past.push(was);
+  did.push(m);
+  keepHalf();
   s = q;
   bored = 0;
   const pushed = log.find((e) => e.what === "push" || e.what === "plug") as
@@ -370,6 +393,8 @@ const back = () => {
   way = [];
   thinking = null;
   s = past.pop()!;
+  did.pop();
+  keepHalf();
   /* the picture of the step before must not come back */
   overAt = -1;
   bits.clear();
@@ -862,6 +887,7 @@ const reset = (l: Level) => {
   floor = R.read(l.map);
   s = floor.start;
   past = [];
+  did = [];
   now = null;
   way = [];
   route = [];
@@ -880,21 +906,41 @@ const reset = (l: Level) => {
   look();
   size();
 };
-const go = (id: string) => {
-  const l = levels.find((q) => q.id === id)!;
+/** The steps from before, without showing them again. */
+const goOn = (half: NonNullable<Save["half"]>) => {
+  for (const c of half.did) {
+    const q = R.step(floor, s, +c as Move);
+    if (!q || q.over) break;
+    past.push(s);
+    did.push(+c as Move);
+    s = q;
+  }
+  hinted = half.hint;
+  mood.ring = !!s.clock;
+  look();
+};
+const go = (id: string, over = false) => {
+  /* "again" and "one step back" stay on the same day, the menu asks for the day that is now */
+  if (id === "today" && (mode === "menu" || !day)) day = dayNow();
+  const l = id === "today" ? todayOf(day) : levels.find((q) => q.id === id)!;
   wake();
   reset(l);
+  if (isToday()) {
+    if (save.half?.day === day && !over) goOn(save.half);
+    else keepHalf();
+  }
   for (const el of ["menu", "card", "ad"]) show(el, false);
   show("hud", true);
   show("bar", true);
-  const name = `${figures(label(id))} ${t(l.name)}`;
+  const name = isToday() ? t("Floor of the day") : `${figures(label(id))} ${t(l.name)}`;
   $("name").textContent = name;
-  between.played(name, id);
+  between.played(name, isToday() ? undefined : id);
   hud();
   mode = "play";
-  const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
+  const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k)),
+    says = isToday() && !Object.keys(save.done).length ? levels[0].tip : l.tip;
   if (!fresh.length) {
-    if (l.tip) tip(t(l.tip), 6);
+    if (says) tip(t(says), 6);
     return;
   }
   mode = "info";
@@ -906,13 +952,13 @@ const go = (id: string) => {
     store();
     show("card", false);
     mode = "play";
-    if (l.tip) tip(t(l.tip), 6);
+    if (says) tip(t(says), 6);
   };
   show("card", true);
   $("ok").focus({ preventScroll: true });
 };
 const again = () => {
-  if (mode === "play" || mode === "over" || mode === "pause") go(level.id);
+  if (mode === "play" || mode === "over" || mode === "pause") go(level.id, true);
 };
 /** How many floors there were before the sliding doors came. */
 const OLD = 30;
@@ -938,6 +984,20 @@ const menu = () => {
   mood.ring = false;
   show("menu", true);
   list.paint();
+  const q = dayNow(),
+    { day: last, row } = save.today;
+  $("day").textContent =
+    last === q
+      ? row > 1
+        ? t("Out of there. {n} days in a row", { n: row })
+        : t("Out of there. A new one tomorrow")
+      : save.half?.day === q
+        ? t("Go on where you were")
+        : last === q - 1 && row
+          ? row > 1
+            ? t("{n} days in a row so far", { n: row })
+            : t("One day in a row so far")
+          : t("The same for everybody");
   tellUpdated(save, $("chapters"));
   /* whoever had finished finds more */
   if (levels.every((l, i) => i < OLD === !!save.done[l.id]))
@@ -965,16 +1025,26 @@ const over = () => {
   $("tip").textContent = "";
   if (s.over === "out") {
     const n = starsFor(s.steps),
-      next = levels[levels.indexOf(level) + 1],
+      next = isToday() ? undefined : levels[levels.indexOf(level) + 1],
       says = [
         t("{n} steps.", { n: s.steps }),
         s.steps <= level.par ? t("Nobody does it much faster.") : t("Three stars take {n} or fewer.", { n: level.par }),
       ];
     if (hinted) says.push(t("The hint cost a star."));
-    save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
-    markWon(save, level.id);
+    if (isToday()) {
+      wonDay(save.today, day);
+      says.push(
+        save.today.day === day && save.today.row > 1
+          ? t("{n} days in a row. Tomorrow there is another floor.", { n: save.today.row })
+          : t("Tomorrow there is another floor."),
+      );
+      keepHalf();
+    } else {
+      save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
+      markWon(save, level.id);
+    }
     store();
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(next ? "Out of there" : "You left the building")}</h2><p>${says.join(" ")}</p>${next ? `<button class="go" id="nx">${t("Next floor")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Floors")}</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(next || isToday() ? "Out of there" : "You left the building")}</h2><p>${says.join(" ")}</p>${next ? `<button class="go" id="nx">${t("Next floor")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Floors")}</button></div>`;
     if (next) $("nx").onclick = () => go(next.id);
   } else {
     between.lost();
@@ -1160,6 +1230,7 @@ button("hand", () => {
   else if (s.hand.length) tip(t("Walk into the door with the same mark to use the key."));
 });
 button("skip", yourTurn);
+button("today", () => go("today"));
 button("watch", startAd);
 addEventListener("resize", size);
 document.addEventListener("visibilitychange", () => {
@@ -1207,6 +1278,7 @@ const tick = (dt: number) => {
 };
 const start = async () => {
   save = saved("zombies", save);
+  if (!save.today || typeof save.today !== "object") save.today = { day: 0, row: 0 };
   await fonts();
   reset(levels[0]);
   if (save.seen) menu();
@@ -1241,6 +1313,10 @@ Object.assign(window, {
     hint,
     tick,
     levels,
+    todayOf,
+    get day() {
+      return day;
+    },
     /** For looking at what they say. */
     NEW: Object.keys(NEW),
     no,
