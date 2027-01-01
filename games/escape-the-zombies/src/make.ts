@@ -30,9 +30,10 @@ export const lines = (d: Draft): string[] => {
     let a = "|",
       b = "+";
     for (let x = 0; x < d.w; x++) {
-      const i = y * d.w + x;
+      const i = y * d.w + x,
+        under = d.edge[i * 2 + 1];
       a += d.on[i] + (x === d.w - 1 ? "|" : d.edge[i * 2]);
-      b += (y === d.h - 1 ? "-" : d.edge[i * 2 + 1].replace("|", "-")) + "+";
+      b += (y === d.h - 1 ? "-" : under === "|" ? "-" : under) + "+";
     }
     out.push(a, b);
   }

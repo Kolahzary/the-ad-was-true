@@ -12,9 +12,10 @@ export const unpack = (code: string): { map: string[]; way: number } => {
       b = "+";
     for (let x = 0; x < W; x++) {
       const i = y * W + x,
-        n = parseInt(edge[i], 36);
+        n = parseInt(edge[i], 36),
+        under = EDGES[n % 6];
       a += on[i].replace(".", " ") + (x === W - 1 ? "|" : EDGES[Math.floor(n / 6)]);
-      b += (y === H - 1 ? "-" : EDGES[n % 6].replace("|", "-")) + "+";
+      b += (y === H - 1 ? "-" : under === "|" ? "-" : under) + "+";
     }
     map.push(a, b);
   }
