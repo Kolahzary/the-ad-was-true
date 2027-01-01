@@ -1,4 +1,5 @@
 // The place under the old tree: where everybody stands, and what one sees while something is tried.
+import { figures, t } from "../../../shared/texts.ts";
 import { C, box, curve, done, line, mix, oval, poly, spot, words, type G } from "./brush.ts";
 import type { Told } from "./cases.ts";
 import { TALL, heightOf, person, type Mood } from "./people.ts";
@@ -233,7 +234,7 @@ const look = (g: G, o: Shown, v: View, f: Film) => {
       g.scale(show * 0.95, show * 0.95);
       prop(g, o.c.prop);
       g.restore();
-      if (show) words(g, "HONK!", side * 30, side > 0 ? 34 : -16, 15 * show, "#ffd23f", 4);
+      if (show) words(g, t("HONK!"), side * 30, side > 0 ? 34 : -16, 15 * show, "#ffd23f", 4);
     };
     if (show) {
       if (f.out !== "here") on(1);
@@ -339,13 +340,13 @@ export const paint = (g: G, w: number, h: number, o: Shown, v: View) => {
           o.c.tests.some((z) => z.k === "saw" || z.k === "walk"),
       });
     g.restore();
-    words(g, id === "you" ? "You" : VILLAGE[id].name, px, py + 15, 14.5, sits ? "#e3ecd8" : "#fff", 3.6);
+    words(g, VILLAGE[id].name, px, py + 15, 14.5, sits ? "#e3ecd8" : "#fff", 3.6);
     /* over the heads: what the test would look at, or where they go */
     const by = py - (heightOf(t) + (t.hat === "hat" ? 13 : 3)) * v.k - 17,
       bk = Math.min(1.15, Math.max(0.86, v.k * 0.72));
     if (o.film || away || o.quiet) return;
     const nr = number(i);
-    if (nr) bubble(g, px, by, bk, nr === 1 ? "#ffd23f" : "#9fd8f5", () => words(g, `${nr}`, 0, 9, 25, C.ink, 0));
+    if (nr) bubble(g, px, by, bk, nr === 1 ? "#ffd23f" : "#9fd8f5", () => words(g, figures(nr), 0, 9, 25, C.ink, 0));
     else if (q?.k === "trait")
       bubble(g, px, by, bk, "#fff", () =>
         sign(g, q.trait!, hidden && q.trait === o.c.hidden!.trait ? "?" : t[q.trait!]),
@@ -361,7 +362,7 @@ export const paint = (g: G, w: number, h: number, o: Shown, v: View) => {
           line(g, [side * 2, -8, side * 10, 0, side * 2, 8], C.ink, 4);
         });
       else if (o.c.heavy?.[id])
-        bubble(g, px, by, bk, "#fff8e6", () => words(g, `×${o.c.heavy![id]}`, 0, 7, 20, C.ink, 0));
+        bubble(g, px, by, bk, "#fff8e6", () => words(g, `×${figures(o.c.heavy![id]!)}`, 0, 7, 20, C.ink, 0));
     } else if (!q && o.c.says?.[i] && !o.did)
       bubble(g, px, by, bk * 0.8, "#fff", () => {
         for (const d of [-8, 0, 8]) (oval(g, d, 0, 2.6), done(g, C.ink, 0));

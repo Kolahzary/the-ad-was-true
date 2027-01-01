@@ -34,8 +34,9 @@ export interface Case {
   tries: number;
   /** Two did it together. */
   pair?: boolean;
-  /** One gave it to another. Both have to be found, and one knows what the two have in common, or what not. */
-  hand?: { links: Link[]; verbs: [string, string] };
+  /** One gave it to another. Both have to be found, and one knows what the two have in common, or what not. The first one took it, and
+      second is what the other one did. */
+  hand?: { links: Link[]; second: "hid" | "ate" | "has" };
   /** One trait of somebody can't be seen: it is one of these. */
   hidden?: { who: Id; trait: Trait; may: string[] };
   says?: (Say | null)[];
