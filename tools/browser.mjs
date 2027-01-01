@@ -746,6 +746,70 @@ const twoFingers = async (page, check, look) => {
   await restsInPause(page, check, () => slide2.stats().frame);
 };
 
+/** Everything fits in this flat: a half-furnished home is as it was after the list and after a reload, and empty when one wants it so. */
+const halfAHome = async (page, check, look) => {
+  const home = `${origin}${SITE}everything-fits/index.html`,
+    state = () =>
+      page.evaluate(() =>
+        JSON.stringify([flat.spots.map((s) => s && [s.turn % 4, s.x, s.y]), flat.turns.map((t) => t % 4)]),
+      ),
+    empty = () => page.evaluate(() => flat.spots.every((s) => !s)),
+    begin = (id) => page.evaluate((id) => flat.start(id), id);
+  await page.goto(home);
+  await page.waitForSelector("#skip:visible");
+  /* an old save, from before homes were kept */
+  await page.evaluate(() =>
+    localStorage.setItem("flat", JSON.stringify({ done: { a1: 1 }, seen: true, today: { day: 0, row: 0 } })),
+  );
+  await page.reload();
+  await page.waitForSelector("#go:visible");
+  for (const id of ["a4", "g1", "today"]) {
+    await begin(id);
+    check(await empty(), id, "doesn't begin empty");
+    await page.evaluate(() => {
+      const { keys, pieces } = flat.f;
+      for (let i = 0; i < pieces.length / 2; i++) flat.put(i, keys[0][i]);
+    });
+    const was = await state();
+    await page.click("#home");
+    await page.click("#lv");
+    await begin("a2");
+    await page.evaluate(() => flat.menu());
+    await begin(id);
+    check((await state()) === was, id, "is another one after the list:", await state(), "and not", was);
+    await page.reload();
+    await page.waitForSelector("#go:visible");
+    await begin(id);
+    check((await state()) === was, id, "is another one after a reload:", await state(), "and not", was);
+    await page.waitForTimeout(300);
+    await look(`half a home ${id}`);
+    /* emptied, it stays empty */
+    await page.click("#home");
+    await page.click("#ag");
+    check(await empty(), id, "can't be emptied");
+    await page.evaluate(() => flat.menu());
+    await begin(id);
+    check(await empty(), id, "was emptied and is full again");
+  }
+  /* finished, it begins empty */
+  await begin("a2");
+  await page.evaluate(() => flat.f.keys[0].forEach((s, i) => flat.put(i, s)));
+  check((await page.evaluate(() => flat.mode)) === "party", "a full home is not won");
+  await page.evaluate(() => flat.menu());
+  await begin("a2");
+  check(await empty(), "a finished home doesn't begin empty");
+  /* yesterday's home says nothing about today's, and goes */
+  const left = await page.evaluate(() => {
+    flat.start("today");
+    flat.put(0, flat.f.keys[0][0]);
+    const now = Object.keys(flat.save.left ?? {}).find((k) => k.startsWith("today-")),
+      yesterday = `today-${now?.slice(6) - 1}`;
+    flat.save.left = { [yesterday]: flat.save.left?.[now] };
+    flat.start("today");
+    return { empty: flat.spots.every((s) => !s), keys: Object.keys(flat.save.left) };
+  });
+  check(left.empty && !left.keys.length, "yesterday's home is still there", JSON.stringify(left));
+};
 /** Everything fits in this flat: a face says whose room it is, while it waits, when it is turned and when it lies in the house. */
 const whoseRoom = async (page, check, look) => {
   await page.goto(`${origin}${SITE}everything-fits/index.html`);
@@ -7029,6 +7093,7 @@ for (const size of SIZES) {
   if (games.includes("two-down-the-slide"))
     jobs.push({ few: true, run: (b) => visit(b, "two fingers", size, true, twoFingers) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
+  if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "half a home", size, false, halfAHome) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "last one in", size, false, lastOneIn) });

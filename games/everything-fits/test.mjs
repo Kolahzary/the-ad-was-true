@@ -13,9 +13,11 @@ import {
   isLoud,
   isUp,
   lost,
+  packed,
   solve,
   solved,
   turned,
+  unpacked,
 } from "./src/rules.ts";
 import { doorsOf, wayTo } from "./src/scene.ts";
 import { seeds } from "./src/seeds.ts";
@@ -156,6 +158,38 @@ ok(stuck > 5, "too few stairs that end in a wrong room", stuck);
     ok(lostText(f, on, l).length > 20, "no words for a lost room");
   }
   ok(!cellsOf(f, f.pieces[0], { turn: 0, x: 9, y: 9 }), "a room outside of the house");
+}
+/* a home that was left half-furnished comes back as it was. Anything that doesn't fit is no home */
+for (const f of homes) {
+  const key = f.keys[0];
+  for (let n = 1; n <= key.length; n++) {
+    const spots = key.map((s, i) => (i < n ? { ...s, turn: (s.turn % 4) + 4 } : null)),
+      turns = key.map((s, i) => (i < n ? s.turn + 4 : i + 5)),
+      text = packed(spots, turns),
+      back = unpacked(f, text);
+    ok(text.length < 100 && back, f.id, "is not remembered with", n, "pieces:", text);
+    ok(`${cover(f, back?.spots ?? [])}` === `${cover(f, spots)}`, f.id, "comes back in another way", text);
+    ok(
+      back?.turns.every((t, i) => t === turns[i] % 4),
+      f.id,
+      "a piece is turned another way",
+      text,
+    );
+  }
+  const text = packed(key, []);
+  for (const wrong of [
+    undefined,
+    7,
+    "",
+    "x",
+    text.slice(4),
+    `${text} 000`,
+    text.replace(/^./, "4"),
+    "099".concat(text.slice(3)),
+  ])
+    ok(!unpacked(f, wrong), f.id, "takes", wrong);
+  if (f.pieces.length > 1)
+    ok(!unpacked(f, `${text.slice(0, 3)} ${text.slice(0, 3)}${text.slice(7)}`), f.id, "two in one place");
 }
 /* a new home every morning, the same one the whole day, and one way to do it.
    The time is what the processor worked, so a pause of a busy computer doesn't count */

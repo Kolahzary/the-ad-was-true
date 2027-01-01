@@ -106,7 +106,12 @@
       "seen": true,
       "today": { "day": 20815, "stars": 2, "row": 3 }
     },
-    "flat": { "done": { "a1": 1, "a2": 1, "a3": 1 }, "seen": true, "today": { "day": 20815, "row": 3 } },
+    "flat": {
+      "done": { "a1": 1, "a2": 1, "a3": 1 },
+      "left": { "a4": "110 020 131 2-- 1--" },
+      "seen": true,
+      "today": { "day": 20815, "row": 3 }
+    },
     "grass": { "done": { "a1": 2, "a2": 2, "a3": 1 }, "left": { "a3": "lumi" }, "seen": true, "calm": false },
     "mend": {
       "done": { "a1": 1, "a2": 1, "a3": 1, "a4": 1, "a5": 1 },
