@@ -68,21 +68,22 @@ export const curve = (g: G, d: string, x = 0, y = 0, fill: string | null = null,
   }
   g.restore();
 };
-/** wide: how much room there is. A longer word is written smaller. */
+/** wide: how much room there is. A longer word is written smaller. Painted large and made small: in small letters whole pixels count, and the
+    gap between two words is gone. */
 export const words = (g: G, t: string, x: number, y: number, size: number, fill = "#fff", edge = 4, wide = 0) => {
-  if (wide) {
-    /* measured large: small letters are rounded to whole pixels */
-    g.font = "800 100px 'Baloo 2'";
-    size = Math.min(size, (wide / g.measureText(t).width) * 100);
-  }
-  g.font = `800 ${size}px 'Baloo 2'`;
+  g.save();
+  g.font = "800 100px 'Baloo 2'";
+  if (wide) size = Math.min(size, (wide / g.measureText(t).width) * 100);
+  g.translate(x, y);
+  g.scale(size / 100, size / 100);
   g.textAlign = "center";
   g.lineJoin = "round";
   if (edge) {
     g.strokeStyle = C.ink;
-    g.lineWidth = edge;
-    g.strokeText(t, x, y);
+    g.lineWidth = (edge / size) * 100;
+    g.strokeText(t, 0, 0);
   }
   g.fillStyle = fill;
-  g.fillText(t, x, y);
+  g.fillText(t, 0, 0);
+  g.restore();
 };

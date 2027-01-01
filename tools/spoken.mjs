@@ -1423,18 +1423,27 @@ const GAMES = {
       const { fillText } = CanvasRenderingContext2D.prototype;
       CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...more) {
         const { font } = this,
-          size = parseFloat(font.match(/([\d.]+)px/)[1]);
+          size = parseFloat(font.match(/([\d.]+)px/)[1]),
+          gap = this.measureText(" ").width;
         /* measured large: small letters are rounded to whole pixels */
         this.font = font.replace(/[\d.]+px/, "100px");
         const wide = (this.measureText(text).width * size) / 100,
+          real = (this.measureText(" ").width * size) / 100,
           at = this.getTransform(),
           dots = this.canvas.width / innerWidth,
-          [from, to] = [x - wide / 2, x + wide / 2].map((x) => (at.a * x + at.c * y + at.e) / dots);
+          [from, to] = [x - wide / 2, x + wide / 2].map((x) => (at.a * x + at.c * y + at.e) / dots),
+          /* the same in the measure of the bar */
+          [left] = bar.at(0, 0),
+          one = bar.at(1, 0)[0] - left,
+          high = (size * Math.hypot(at.a, at.b)) / dots / one;
         this.font = font;
         if (this.canvas.id === "cv" && text !== "z") {
           /* the two plates are on the right of the bar, and nothing else is written there */
-          if (x > Math.max(...bar.bar.shape.map((p) => p[0])) && size < 8 && (wide > 20.6 || size < 4.5))
-            tight.add(`${text} is ${wide.toFixed(1)} wide and ${size.toFixed(1)} high on its plate`);
+          const end = Math.max(...bar.bar.shape.map((p) => p[0]));
+          if ((from + to) / 2 > left + (end + 8) * one && high < 8 && ((to - from) / one > 19.8 || high < 4.5))
+            tight.add(`${text} is ${((to - from) / one).toFixed(1)} wide and ${high.toFixed(1)} high on its plate`);
+          if (/ /.test(text) && gap < real * 0.85)
+            tight.add(`${text} has a gap of ${gap.toFixed(1)} instead of ${real.toFixed(1)}`);
           if (from < 0 || to > innerWidth)
             tight.add(`${text} from ${Math.round(from)} to ${Math.round(to)} on the screen`);
         }

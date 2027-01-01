@@ -360,7 +360,7 @@ const sides = () => {
     rest = bar.glasses.length - S.pushed - (S.moving ? 0 : 1);
   box(g, r - 11, -39, 22, 53, 4);
   done(g, "#4a2f6b", 1.4);
-  words(g, t("next"), r, -31.6, 6.6, "#fff", 0, 20.5);
+  words(g, t("next"), r, -31.6, 6.6, "#fff", 0, 19);
   const from = S.pushed + (S.moving ? 0 : 1);
   for (let i = 0; i < 2; i++) {
     const k = bar.glasses[from + i];
@@ -369,7 +369,7 @@ const sides = () => {
   if (!long()) {
     box(g, r - 11, 16, 22, 10, 3);
     done(g, C.cream, 1.2);
-    words(g, t("{n} left", { n: Math.max(0, rest) }), r, 23.6, 6.6, C.ink, 0, 20.5);
+    words(g, t("{n} left", { n: Math.max(0, rest) }), r, 23.6, 6.6, C.ink, 0, 19);
   }
 };
 const draw = (dt: number) => {
