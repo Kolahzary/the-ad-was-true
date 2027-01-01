@@ -865,7 +865,7 @@ const tap = (x: number, y: number) => {
   if (y > 340) {
     const i = SPOTS.findIndex((q) => Math.abs(q - x) < 43);
     if (who().things[i]) return look(who().things[i]);
-    if (x > 285) return say(`${$("sub").textContent}. ${t("Hot tea is worth three stars.")}`, true);
+    if (x > 285) return say(t("{tea}. Hot tea is worth three stars.", { tea: $("sub").textContent! }), true);
   }
   if (waits() >= 0 && Math.hypot(x - BENCH[0], y - BENCH[1]) < BENCH[2] + 12) return swap();
   say(who().says);
