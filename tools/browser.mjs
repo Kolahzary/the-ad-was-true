@@ -7485,9 +7485,11 @@ const lostInTheGrass = async (page, check, look) => {
     while (!a.done) a = it.next();
     return [{ id: q.id, did, ago: a.value, friends: q.with.length > 0 }];
   };
-  const ends = nights.slice(0, 24).flatMap((q, i) => [1, 2, 3].flatMap((k) => strays(q, i * 9 + k))),
+  const ends = nights.flatMap((q, i) =>
+      i < 24 || !q.with.length ? [1, 2, 3].flatMap((k) => strays(q, i * 9 + k)) : [],
+    ),
     late = [ends.find((e) => e.ago > 3 && e.friends), ends.find((e) => e.ago > 1 && !e.friends)].filter(Boolean);
-  check(late[0]?.friends, "nobody was lost long ago");
+  check(late.length === 2, "nobody was lost long ago, with friends or alone", late.length);
   await page.addInitScript(() => {
     localStorage.grass = JSON.stringify({ done: {}, left: {}, seen: true });
   });
