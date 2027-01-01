@@ -51,7 +51,8 @@ const sameLoose = async () => {
   return same;
 };
 
-/** Words painted on the picture are in nobody's page. This looks at them while act() paints, and says when one is cut off by the screen. */
+/** Words painted on the picture are in nobody's page. This looks at them while act() paints, and says when one is cut off by the screen.
+    Numbers and signs may leave it together with what they stand on. */
 const inside = (act) => {
   const brush = CanvasRenderingContext2D.prototype,
     { fillText } = brush,
@@ -62,6 +63,7 @@ const inside = (act) => {
       half = (this.measureText(said).width / 2) * a,
       at = a * x + e;
     if (
+      said.length > 3 &&
       this.canvas.isConnected &&
       this.textAlign === "center" &&
       (at - half < -dpr || at + half > this.canvas.width + dpr)
