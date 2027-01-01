@@ -7418,6 +7418,75 @@ const floorOfTheDay = async (page, check, look) => {
   check(now.today.row === 1 && now.half === undefined, "saved", JSON.stringify(now));
   check(JSON.stringify(now.done) === JSON.stringify(old.done), "it changes the stars", JSON.stringify(now.done));
 };
+/** The tall grass: caught long after the real mistake. The card and "Show me" say how long ago everybody could still get home, and the button goes there. */
+const lostInTheGrass = async (page, check, look) => {
+  const { nights } = await import("../games/in-the-tall-grass/src/nights.ts"),
+    R = await import("../games/in-the-tall-grass/src/rules.ts");
+  /** Follows the way for half of it and then goes anywhere, only never into the arms of something. */
+  const strays = (q, seed) => {
+    const m = R.mapOf({ ...q, name: "" }),
+      way = R.solve(m).all,
+      past = [],
+      did = [],
+      rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    let s = R.begin(m);
+    while (!s.end && did.length < 60) {
+      const all = R.moves(m, s).filter((v) => R.after(m, s, v)),
+        safe = all.filter((v) => R.after(m, s, v).end !== "caught"),
+        l = safe.length ? safe : all,
+        v = did.length < way.length / 2 ? way[did.length] : l[Math.floor(rnd() * l.length)];
+      past.push(s);
+      did.push(v);
+      s = R.after(m, s, v);
+    }
+    if (s.end !== "caught") return [];
+    const it = R.lastWay(m, past);
+    let a = it.next();
+    while (!a.done) a = it.next();
+    return [{ id: q.id, did, ago: a.value, friends: q.with.length > 0 }];
+  };
+  const ends = nights.slice(0, 24).flatMap((q, i) => [1, 2, 3].flatMap((k) => strays(q, i * 9 + k))),
+    late = [ends.find((e) => e.ago > 3 && e.friends), ends.find((e) => e.ago > 1 && !e.friends)].filter(Boolean);
+  check(late[0]?.friends, "nobody was lost long ago");
+  await page.addInitScript(() => {
+    localStorage.grass = JSON.stringify({ done: {}, left: {}, seen: true });
+  });
+  await page.goto(`${origin}${SITE}in-the-tall-grass/index.html`);
+  await page.waitForFunction(() => window.grass?.levels);
+  const walk = ({ id, did }) =>
+    page.evaluate(
+      ({ id, did }) => {
+        grass.start(id);
+        for (const v of did) grass.act(v);
+      },
+      { id, did },
+    );
+  for (const e of late) {
+    const who = e.friends ? "with friends" : "alone",
+      home = `ago there was still a way home${e.friends ? " for everybody" : ""}.`;
+    await walk(e);
+    await page.waitForSelector("#card #ag:visible", { timeout: 6000 });
+    const card = await page.textContent("#card");
+    check(card.includes(`${e.ago} steps ${home}`), `${e.id}: lost ${e.ago} steps ago, and the card says`, card);
+    await look(`caught, lost ${who}`);
+    /* the card doesn't take a tap in its first moment */
+    await page.waitForTimeout(900);
+    await page.click("#far");
+    const open = await page.evaluate(() => ({ end: grass.s.end, all: !!grass.solve(300000).all }));
+    check(!open.end && open.all, `${e.id}: the button leads to`, JSON.stringify(open));
+    /* the same before it is over: one step before the end, and the question is asked */
+    await walk({ ...e, did: e.did.slice(0, -1) });
+    await page.waitForFunction(() => !grass.busy);
+    await page.click("#home");
+    await page.click("#hp");
+    const now = `${e.ago > 2 ? `${e.ago - 1} steps` : "One step"} ${home}`;
+    await page.waitForFunction((w) => grass.said.includes(w), now, { timeout: 6000 }).catch(() => {});
+    const said = await page.evaluate(() => grass.said);
+    check(said.includes(now), `${e.id}: Show me says`, said);
+    await page.waitForTimeout(2500);
+    await look(`show me, lost ${who}`);
+  }
+};
 /** The floor of the day with the most that a newcomer has never met: all of it stands on the card, and the button under it. */
 const muchThatIsNew = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -8621,6 +8690,8 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "floor of the day", size, false, floorOfTheDay) },
       { run: (b) => visit(b, "much that is new", size, false, muchThatIsNew) },
     );
+  if (games.includes("in-the-tall-grass"))
+    jobs.push({ run: (b) => visit(b, "lost in the grass", size, false, lostInTheGrass) });
   if (games.includes("from-nobody-to-boss"))
     jobs.push({ run: (b) => visit(b, "day of the day", size, false, dayOfTheDay) });
   if (games.includes("after-the-rain")) jobs.push({ run: (b) => visit(b, "wrong door", size, false, wrongDoor) });
