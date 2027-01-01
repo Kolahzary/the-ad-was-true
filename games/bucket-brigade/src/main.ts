@@ -13,6 +13,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { chapters, levels } from "./levels";
 import {
@@ -33,7 +34,7 @@ import {
 } from "./rules";
 import { at, barrelAt, drawScene, eye, newLook, picture, sizeScene, under, type Look } from "./scene";
 import { air, play, wake, water } from "./sound";
-import { does, NAME, number, whyLost } from "./words";
+import { big, HELPS, number, rule, whyLost } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "ready" | "run" | "over" | "pause" | "ad";
@@ -95,15 +96,15 @@ const only = (...on: string[]) => {
   for (const el of ["menu", "hud", "card", "ad", "say", "begin"]) show(el, on.includes(el));
   show("cv", !on.includes("menu"));
 };
-const say = (t: string, sec = 5) => {
-  $("say").textContent = t;
+const say = (what: string, sec = 5) => {
+  $("say").textContent = what;
   $("say").classList.remove("off");
   show("say", true);
   eye.top = $("say").getBoundingClientRect().bottom;
   told = sec;
 };
 const hud = () => {
-  const n = `Roof ${f.roof} of ${ROOF}`,
+  const n = t("Roof {n} of {all}", { n: f.roof, all: ROOF }),
     left = work(f) / all;
   if ($("sub").textContent !== n) $("sub").textContent = n;
   $("todo").style.transform = `scaleX(${left.toFixed(3)})`;
@@ -119,10 +120,11 @@ const start = (id: string) => {
   reset();
   mode = "ready";
   only("hud", "say", "begin");
-  $("name").textContent = `${list.label(level.id)} ${level.name}`;
-  $("begin").textContent = "Touch and slide to begin";
-  say(level.say, 1e9);
-  between.played(`${list.label(level.id)} ${level.name}`, level.id);
+  const name = `${figures(list.label(level.id))} ${t(level.name)}`;
+  $("name").textContent = name;
+  $("begin").textContent = t("Touch and slide to begin");
+  say(t(level.say), 1e9);
+  between.played(name, level.id);
   size();
   hud();
 };
@@ -163,7 +165,7 @@ const shown = (e: Event) => {
     look.took.add(f.taken - 1);
     bits.burst(x, y - u * 0.4, 7, ["#7fd0ff", "#fff"], 130, 420, 3, 0.5);
     text(
-      e.n > 0 ? `+${e.n}` : `−${-e.n}`,
+      e.n > 0 ? figures(`+${e.n}`) : figures(`−${-e.n}`),
       x - u * 0.4,
       y - u * 1.5,
       e.n > 0 ? "#ffe36b" : "#ff8a7a",
@@ -182,11 +184,12 @@ const shown = (e: Event) => {
     play("helper");
     say(
       e.who === "pump"
-        ? `${number(f.paid![0] - f.paid![1])} stay at the pump, ${number(f.paid![1])} go on: water ×${level.barrels![f.barrel - 1].times ?? 2}!`.replace(
-            /^./,
-            (c) => c.toUpperCase(),
-          )
-        : `${NAME[e.who]}: ${does(level.barrels![f.barrel - 1])}!`,
+        ? t("{stay} stay at the pump, {go} go on: water ×{times}!", {
+            stay: big(f.paid![0] - f.paid![1]),
+            go: number(f.paid![1]),
+            times: level.barrels![f.barrel - 1].times ?? 2,
+          })
+        : t(HELPS[e.who].out),
       2.6,
     );
   } else if (e.what === "hop") {
@@ -199,7 +202,7 @@ const shown = (e: Event) => {
     bits.burst(x, y - u, 30, ["#ffe36b", "#ff7a2b", "#fff", "#5b5478"], 260, 420, 5, 1, 1);
     look.shake = still ? 0 : 9;
     play("big");
-    if (e.gift) say(`Its pump is yours: water ×${e.gift}!`, 2.6);
+    if (e.gift) say(t("Its pump is yours: water ×{n}!", { n: e.gift }), 2.6);
   }
 };
 const runOn = (dt: number) => {
@@ -222,7 +225,10 @@ const runOn = (dt: number) => {
     few = b?.who === "pump" && placeOf(f.x) === "barrel" && !staff(f, b);
   if (few && !short)
     say(
-      `${number(b.need).replace(/^./, (c) => c.toUpperCase())} have to stay here, and one has to hold a hose. You are only ${number(f.squad)}.`,
+      t("{need} have to stay here, and one has to hold a hose. You are only {n}.", {
+        need: big(b.need),
+        n: number(f.squad),
+      }),
       3,
     );
   short = few;
@@ -243,7 +249,7 @@ const over = () => {
     look.shake = still ? 0 : 10;
     after = () => {
       card(
-        `<h2>${f.why === "big" ? "The stove is at the house" : "The roof is on fire"}</h2><p>${whyLost(f, level)}</p>${losses > 1 && level.key ? `<p class="tip"><b>Tip:</b> ${level.key}</p>` : ""}<button class="go" id="ag">Again</button><div class="two"><button id="lv">Levels</button></div>`,
+        `<h2>${f.why === "big" ? t("The stove is at the house") : t("The roof is on fire")}</h2><p>${whyLost(f, level)}</p>${losses > 1 && level.key ? `<p class="tip">${t("<b>Tip:</b> {tip}", { tip: t(level.key) })}</p>` : ""}<button class="go" id="ag">${t("Again")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`,
         true,
       );
       $("ag").onclick = () => start(level.id);
@@ -262,9 +268,15 @@ const over = () => {
   markWon(save, level.id);
   store();
   const lost = ROOF - f.roof;
+  const how = !lost
+      ? t("Not one spark on the roof.")
+      : `${lost === 1 ? t("{n} flame got to the roof.", { n: lost }) : t("{n} flames got to the roof.", { n: lost })} ${n < 2 ? t("Up to five are two stars, none is three.") : t("Three stars are for none.")}`,
+    end = to
+      ? ""
+      : ` ${t("The street is dark, and everybody goes to bed.")} ${f.helpers.elephant === undefined ? t("The elephant has slept through all of it.") : t("The elephant wants to go back into the barrel.")}`;
   after = () => {
     card(
-      `<div class="st big">${starRow(n)}</div><h2>${to ? "The fire is out!" : "Good night!"}</h2><p>${lost ? `${lost} ${lost === 1 ? "flame" : "flames"} got to the roof. ${n < 2 ? "Up to five are two stars, none is three." : "Three stars are for none."}` : "Not one spark on the roof."}${to ? "" : ` The street is dark, and everybody goes to bed. ${f.helpers.elephant === undefined ? "The elephant has slept through all of it." : "The elephant wants to go back into the barrel."}`}</p>${to ? `<button class="go" id="nx">Next</button>` : `<button class="go" id="lv">Levels</button>`}<div class="two"><button id="ag">Again</button>${to ? `<button id="lv">Levels</button>` : ""}</div>`,
+      `<div class="st big">${starRow(n)}</div><h2>${to ? t("The fire is out!") : t("Good night!")}</h2><p>${how}${end}</p>${to ? `<button class="go" id="nx">${t("Next")}</button>` : `<button class="go" id="lv">${t("Levels")}</button>`}<div class="two"><button id="ag">${t("Again")}</button>${to ? `<button id="lv">${t("Levels")}</button>` : ""}</div>`,
       true,
     );
     if (to) $("nx").onclick = () => start(to.id);
@@ -310,7 +322,27 @@ addEventListener("pointercancel", up);
 /* ---------- pause and hint ---------- */
 const RULES = () => {
   const has = (level.barrels ?? []).filter((b, i, all) => all.findIndex((q) => q.who === b.who) === i);
-  return `<ul>${has.length > 2 ? "" : "<li>The water hits what is right in front of each hose, and only as far as the white line.</li>"}${level.buckets ? `<li>A bucket brings one more villager${level.buckets.includes("x") ? ", a red one sends three home" : ""}${level.buckets.includes("2") ? ", the golden one doubles them" : ""}.</li>` : ""}${has.map((b) => `<li><img alt="" src="${picture(b.who)}"><span><b>${NAME[b.who]}:</b> ${does(b)}.</span></li>`).join("")}${level.bigs ? "<li>A stove may not get to the house at all.</li>" : ""}<li>The roof takes nine flames. Three stars are for none.</li></ul>`;
+  const red = level.buckets?.includes("x"),
+    gold = level.buckets?.includes("2"),
+    bucket = !level.buckets
+      ? ""
+      : red
+        ? gold
+          ? t("A bucket brings one more villager, a red one sends three home, the golden one doubles them.")
+          : t("A bucket brings one more villager, a red one sends three home.")
+        : gold
+          ? t("A bucket brings one more villager, the golden one doubles them.")
+          : t("A bucket brings one more villager.");
+  return `<ul>${[
+    has.length > 2 ? "" : t("The water hits what is right in front of each hose, and only as far as the white line."),
+    bucket,
+    ...has.map((b) => `<img alt="" src="${picture(b.who)}"><span>${rule(b)}</span>`),
+    level.bigs ? t("A stove may not get to the house at all.") : "",
+    t("The roof takes nine flames. Three stars are for none."),
+  ]
+    .filter(Boolean)
+    .map((q) => `<li>${q}</li>`)
+    .join("")}</ul>`;
 };
 const pause = (tip = false) => {
   if (!playing()) return;
@@ -319,7 +351,7 @@ const pause = (tip = false) => {
   air.run = false;
   air.water = 0;
   card(
-    `<h2>${tip ? "A tip" : level.name}</h2>${tip ? `<p>${level.key}</p>` : ""}${RULES()}<button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Levels</button><button data-all>All games</button></div>`,
+    `<h2>${tip ? t("A tip") : t(level.name)}</h2>${tip ? `<p>${t(level.key!)}</p>` : ""}${RULES()}<button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Levels")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(level.id);
@@ -352,7 +384,10 @@ const menu = () => {
   list.paint();
   /* somebody who had finished the first fifteen */
   if (levels.slice(0, OLD).every((l) => save.done[l.id]) && levels.slice(OLD).every((l) => !save.done[l.id]))
-    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new evenings are waiting!<br>`);
+    $("total").insertAdjacentHTML(
+      "afterbegin",
+      `${t("{n} new evenings are waiting!", { n: levels.length - OLD })}<br>`,
+    );
   const next = levels.find((l) => !save.done[l.id]);
   if (next) document.querySelector(`#chapters [data-id="${next.id}"]`)?.classList.add("next");
   tellUpdated(save, $("chapters"));
@@ -374,12 +409,12 @@ const AD: Level = {
     buckets: "11111111111111111111111111111111",
     barrels: [{ who: "elephant", need: 888 }],
   },
-  AD_SAYS: [number, string][] = [
-    [0, "Only 1% can save the house!"],
-    [2.4, "MORE FRIENDS!!!"],
-    [4.2, "The elephant! GET THE ELEPHANT!"],
-    [7.6, "Just a little more..."],
-    [9.4, "Look at the STREET!!"],
+  AD_SAYS = [
+    { at: 0, cap: "Only 1% can save the house!" },
+    { at: 2.4, cap: "MORE FRIENDS!!!" },
+    { at: 4.2, cap: "The elephant! GET THE ELEPHANT!" },
+    { at: 7.6, cap: "Just a little more..." },
+    { at: 9.4, cap: "Look at the STREET!!" },
   ];
 const startAd = () => {
   level = AD;
@@ -399,8 +434,8 @@ const adTick = (dt: number) => {
     late -= STEP;
     for (const e of step(f, level)) shown(e);
   }
-  const t = f.over ? "NOOOOO!" : [...AD_SAYS].reverse().find((q) => adT >= q[0])![1];
-  if ($("cap").textContent !== t) $("cap").textContent = t;
+  const cap = f.over ? t("NOOOOO!") : t([...AD_SAYS].reverse().find((q) => adT >= q.at)!.cap);
+  if ($("cap").textContent !== cap) $("cap").textContent = cap;
   if (f.over) {
     wait += dt;
     if (wait > 2.2) yourTurn();
@@ -413,7 +448,7 @@ const yourTurn = () => {
   after = null;
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Three places, one squad, and never enough time. The same evening at every try, nothing to buy, and no luck.</p><button class="go" id="st">Do it better</button><div class="two"><button id="lv">Levels</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Three places, one squad, and never enough time. The same evening at every try, nothing to buy, and no luck.")}</p><button class="go" id="st">${t("Do it better")}</button><div class="two"><button id="lv">${t("Levels")}</button></div>`,
   );
   $("st").onclick = () => {
     wake();

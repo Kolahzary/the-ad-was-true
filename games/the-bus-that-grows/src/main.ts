@@ -17,7 +17,7 @@ import {
   still,
 } from "../../../shared/kit";
 import { figures, t } from "../../../shared/texts";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { chapters, levels } from "./days";
 import * as R from "./rules";
@@ -661,6 +661,7 @@ const menu = () => {
   only("menu");
   say("", 0);
   list.paint(day.id);
+  tellMore(save, (n) => t("{n} new days are waiting!", { n }));
   tellUpdated(save, $("chapters"));
 };
 const drive = () => {

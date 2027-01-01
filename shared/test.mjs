@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
-import { FACES, LEVELS, faceOf } from "../tools/faces.mjs";
+import { FACES, LEVELS, SETS, counted, faceOf } from "../tools/faces.mjs";
 import { lock } from "../tools/lock.mjs";
 import { begin, parts, through } from "../tools/parts.mjs";
 import { basedOn } from "../tools/texts.mjs";
@@ -1174,7 +1174,39 @@ for (const [what, more, persisted, game, want] of [
     ok(Object.keys(now).length > 3 && few >= Object.keys(now).length - 1, g, "has levels that all look the same");
     if (changed.length) told.push(`${changed.length} in ${g}`);
   }
+  for (const g of GAMES)
+    ok(
+      SETS[g] || g === "one-week-at-the-court",
+      g,
+      "is missing in SETS in tools/faces.mjs: how many levels came at once",
+    );
   console.log(`levels that say "Updated" to those who did them before 1.15: ${told.join(", ") || "none"}`);
+}
+
+/* ---------- new levels in a game that somebody had finished ---------- */
+{
+  const { waiting } = await import("./more.js"),
+    order = ["a", "b", "c", "d", "e", "f"],
+    n = (won, sets = [2, 1, 3]) => waiting(Object.fromEntries([...won].map((id) => [id, 1])), order, sets);
+  ok(n("") === 0 && waiting(undefined, order, [2, 4]) === 0, "a new player hears of new levels");
+  ok(
+    n("a") === 0 && n("abcd") === 0 && n("abcdef") === 0,
+    "somebody in the middle, or through with all, hears of them",
+  );
+  ok(n("abc") === 3, "the newest set isn't counted", n("abc"));
+  ok(n("ab") === 4, "two sets since somebody was here don't count together", n("ab"));
+  ok(n("abd") === 0 && n("abce") === 0, "it still says so when one of the new ones is won");
+  ok(n("b") === 0 && n("ac") === 0, "it says so to somebody who left one out");
+  ok(n("abcdef", [6]) === 0 && n("ab", [6]) === 0, "a game with one set has new levels");
+  ok(waiting({ a: 0, b: 2 }, order, [2, 4]) === 0, "a level with nothing behind it counts as won");
+  let said = "";
+  try {
+    counted("a-game", 7, [2, 4]);
+  } catch (e) {
+    said = e.message;
+  }
+  ok(/a-game has 7 levels.*speaks of 6 \(2 \+ 4\)/.test(said), "nobody hears that SETS was forgotten", said);
+  counted("a-game", 6, [2, 4]);
 }
 
 {

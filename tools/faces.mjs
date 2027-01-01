@@ -48,7 +48,12 @@ export const LEVELS = {
     but: ["hint", "decor", "solution", "stars"],
     rules: [[(level) => level.homes, "has to get home"]],
   },
-  "save-the-king": { save: "saveking", from: "levels.ts", but: ["tip", "fresh", "stars"] },
+  "save-the-king": {
+    save: "saveking",
+    from: "dig-levels.ts",
+    list: (m) => [...m.levels, ...m.digs.flatMap((c) => c.levels)],
+    but: ["tip", "fresh", "stars"],
+  },
   "slide-the-glass": { save: "bar", from: "bars.ts", but: ["hint", "spare"] },
   "small-fish-big-sea": {
     save: "fish",
@@ -97,6 +102,64 @@ export const LEVELS = {
   "whole-cakes-only": { save: "cakes", from: "days.ts", list: (m) => m.days, but: ["text", "par"] },
 };
 
+/** How many levels came at once, the newest set last. Whoever had finished all before a set is told that there is more (shared/more.js).
+ *  New levels? Put their number at the end, or nothing builds. A new game starts with one number. */
+export const SETS = {
+  "after-the-rain": [21],
+  "army-and-gates": [12],
+  "bring-the-sheep-home": [30, 15],
+  "bucket-brigade": [15, 12],
+  "dig-to-the-fish": [15, 12, 13],
+  "drive-the-digger": [12, 12],
+  "escape-the-zombies": [30, 15],
+  "everything-fits": [30, 15],
+  "evolution-run": [15, 12],
+  "fins-or-shoes": [24, 12],
+  "freezing-town": [12, 12],
+  "from-nobody-to-boss": [15, 12],
+  "gears-at-the-gate": [15, 15],
+  "hold-the-path": [5, 5],
+  "in-the-tall-grass": [24, 12],
+  "judge-under-the-tree": [21, 15],
+  "keep-them-warm": [30, 15],
+  "king-on-the-wall": [15, 15],
+  "magicians-rings": [18, 15],
+  "mind-the-gap": [14, 12],
+  "number-tower": [32, 15, 10],
+  "one-more-soldier": [14, 12],
+  "picnic-panic": [8],
+  "pull-the-pin": [30, 15, 15, 15],
+  "save-the-dog": [30, 25, 100],
+  "save-the-king": [25, 15, 15, 10],
+  "slide-the-glass": [30, 15, 10],
+  "small-fish-big-sea": [15, 10],
+  "something-is-wrong": [36, 12],
+  "spell-your-way-out": [25, 15],
+  "the-barber": [16, 12],
+  "the-bus-that-grows": [20, 12],
+  "the-last-train": [12, 12],
+  "the-little-hotel": [7, 11, 6],
+  "the-long-net": [12],
+  "the-mending-shop": [36, 12],
+  "the-old-house": [8, 10],
+  "the-plague-doctor": [4, 13],
+  "the-short-runway": [20, 12],
+  "the-sushi-belt": [30, 15],
+  "the-winter-clearing": [4, 6, 3],
+  "three-tools": [30, 15],
+  "two-down-the-slide": [10],
+  "under-the-sand": [10, 12, 10],
+  "whole-cakes-only": [36, 15],
+};
+/** Stops when somebody has added levels and doesn't say so in SETS. */
+export const counted = (name, n, sets = SETS[name] ?? []) => {
+  const all = sets.reduce((a, b) => a + b, 0);
+  if (all !== n)
+    throw new Error(
+      `${name} has ${n} levels, but SETS in tools/faces.mjs speaks of ${all} (${sets.join(" + ") || "nothing"}). Put the number of new levels at its end.`,
+    );
+};
+
 /** The same whatever order the parts are written in. `but` is left out, however deep it is. */
 const sorted = (v, but) =>
   Array.isArray(v)
@@ -120,6 +183,22 @@ export const faceOf = ({ id, ...plays }, { but = [], rules = [] } = {}) =>
 /** The word of every level of a game, or null for a game without. */
 export const facesOf = async (name, how = LEVELS[name]) => {
   if (!how) return null;
+  const now = await wordsOf(name, how),
+    n = Object.keys(now).length;
+  counted(name, n);
+  return now;
+};
+/** The levels of a game in the order in which they are played. Where every level is a file, facesOf has them as the folder does. */
+export const orderOf = (name, now, how = LEVELS[name]) => {
+  if (!how?.dirs) return Object.keys(now);
+  const ids = how.dirs.flatMap((d) =>
+    JSON.parse(readFileSync(join(GAMES, name, d, "chapters.json"), "utf8")).flatMap((c) => c.levels),
+  );
+  if (ids.length !== Object.keys(now).length || !ids.every((id) => now[id]))
+    throw new Error(`${name}: the chapters and the levels are not the same`);
+  return ids;
+};
+const wordsOf = async (name, how) => {
   const dir = join(GAMES, name);
   if (how.dirs)
     return Object.fromEntries(
@@ -152,5 +231,10 @@ export const FACES = async (name) => {
   const now = await facesOf(name);
   if (!now) return "null";
   const was = BEFORE[name] ?? {};
-  return JSON.stringify({ now, changed: Object.keys(now).filter((id) => was[id] && was[id] !== now[id]) });
+  return JSON.stringify({
+    now,
+    order: orderOf(name, now),
+    sets: SETS[name],
+    changed: Object.keys(now).filter((id) => was[id] && was[id] !== now[id]),
+  });
 };

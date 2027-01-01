@@ -181,5 +181,8 @@
   "Both farmers are inside.": "هر دو کشاورز اومدن تو.",
   "All three farmers are inside.": "هر سه تا کشاورز اومدن تو.",
   "All four farmers are inside.": "هر چهار تا کشاورز اومدن تو.",
-  "Only the farmers are left, and they stand in front of a shut door. It has to go up.": "فقط کشاورزها موندن، و پشت درِ بسته وایسادن. در باید بالا بره."
+  "Only the farmers are left, and they stand in front of a shut door. It has to go up.": "فقط کشاورزها موندن، و پشت درِ بسته وایسادن. در باید بالا بره.",
+  "It doesn't fit there: too close to the edge.": "اونجا جا نمی‌شه: زیادی به لبه نزدیکه.",
+  "It doesn't fit there: the stone is in the way.": "اونجا جا نمی‌شه: سنگ سر راهه.",
+  "It doesn't fit there: another gear is in the way.": "اونجا جا نمی‌شه: یه چرخ‌دنده‌ی دیگه سر راهه."
 }

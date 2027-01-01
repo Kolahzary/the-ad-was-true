@@ -1,6 +1,7 @@
 // Everything fits in this flat: the pieces under the finger, the wishes, and the street. The rules are in rules.ts.
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, still } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { U, head, isRoom, piece, sign } from "./art";
 import { C, box, curve, done, line, oval, type G } from "./brush";
@@ -23,7 +24,7 @@ import {
 import { IMG, doorsOf, draw, drop, faceOn, picture, sidesOf, sizeOf, wayTo, type Scene, type Shown } from "./scene";
 import { play, wake } from "./sound";
 import { todayOf } from "./today";
-import { NAME, WHO, lostText, sayWish } from "./words";
+import { WHO, and, first, inside, lostText, sayWish, titleOf, wishOf } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "party" | "over" | "pause";
@@ -76,7 +77,7 @@ const store = () => keep("flat", JSON.stringify(save)),
   };
 const bits = makeBits();
 const houseOf = (h: Flat) => houses.find((q) => q.id === h.id[0])!,
-  nameOf = (h: Flat) => (h.id === "today" ? "Today's home" : houseOf(h).name),
+  nameOf = (h: Flat) => (h.id === "today" ? t("Today's home") : t(houseOf(h).name)),
   /** The five homes in a house. */
   homesIn = (id: string) => homes.filter((h) => h.id[0] === id);
 /** So many homes there were before the ones on two floors. */
@@ -338,14 +339,14 @@ const only = (...on: string[]) => {
 const intro = () => {
   const h = houses.find((o) => o.id === f.id[0]);
   if (f.id === "today")
-    return f.pieces[0].kind === "rug" ? houses[4].text : "A new home every morning. There is one way to do it.";
-  if (f.id === "a1") return "Drag every room into the house. Tap a room to turn it.";
-  if (h && f.id[1] === "1") return h.text;
+    return f.pieces[0].kind === "rug" ? t(houses[4].text) : t("A new home every morning. There is one way to do it.");
+  if (f.id === "a1") return t("Drag every room into the house. Tap a room to turn it.");
+  if (h && f.id[1] === "1") return t(h.text);
   return f.id === "a2"
-    ? houses[0].text
+    ? t(houses[0].text)
     : f.wishes.length
-      ? "Tap a wish to hear it."
-      : "Fill the floor. No square may stay free.";
+      ? t("Tap a wish to hear it.")
+      : t("Fill the floor. No square may stay free.");
 };
 const setup = (h: Home) => {
   f = h;
@@ -379,13 +380,20 @@ const start = (id: string, empty = false) => {
   /* everything is in already, so something is wrong: it says so again */
   if (spots.every((s) => s)) after();
   remember();
-  between.played(f.id === "today" ? nameOf(f) : `${nameOf(f)}, home ${f.id[1]}`, f.id);
+  between.played(f.id === "today" ? nameOf(f) : t("{house}, home {n}", { house: nameOf(f), n: f.id[1] }), f.id);
 };
 const count = () => {
   const n = spots.filter((s) => !s).length,
-    what = isRoom(f.pieces[0].kind) ? "room" : "thing";
-  $("sub").textContent =
-    `${f.id === "today" ? "" : `Home ${f.id[1]}. `}${n ? `${n} ${what}${n > 1 ? "s" : ""} to go` : "All in"}`;
+    left = !n
+      ? t("All in")
+      : isRoom(f.pieces[0].kind)
+        ? n > 1
+          ? t("{n} rooms to go", { n })
+          : t("{n} room to go", { n })
+        : n > 1
+          ? t("{n} things to go", { n })
+          : t("{n} thing to go", { n });
+  $("sub").textContent = f.id === "today" ? left : `${t("Home {n}.", { n: f.id[1] })} ${left}`;
 };
 const fits = (i: number, s: Spot) => {
   const l = cellsOf(f, f.pieces[i], s);
@@ -430,7 +438,7 @@ const after = () => {
   const i = f.wishes.findIndex((w) => !granted(f, on, w)),
     w = f.wishes[i];
   bad = [w.a];
-  say(`${f.pieces[w.a].who ? `${f.pieces[w.a].who}: ` : ""}${sayWish(f, w)}`, i);
+  say(wishOf(f, w), i);
   look();
 };
 const put = (i: number, s: Spot | null) => {
@@ -441,24 +449,24 @@ const put = (i: number, s: Spot | null) => {
 };
 const turn = (i: number) => {
   const s = spots[i],
-    t = turns[i] + 1;
+    next = turns[i] + 1;
   if (!s) {
-    turns[i] = t;
+    turns[i] = next;
     play("turn");
     remember();
     return;
   }
   const [w, h] = boxOf(i),
-    to = near(i, t, s.x + w / 2, s.y + h / 2, 1.6);
+    to = near(i, next, s.x + w / 2, s.y + h / 2, 1.6);
   if (to) {
     spots[i] = to;
-    turns[i] = t;
+    turns[i] = next;
     play("turn");
     after();
   } else {
-    turns[i] = t;
+    turns[i] = next;
     put(i, null);
-    say(`No space to turn the ${NAME[f.pieces[i].kind]} there.`);
+    say(t("No space to turn {thing} there.", { thing: inside(f.pieces[i].kind) }));
   }
 };
 /** One piece to where it belongs, free of charge. */
@@ -473,13 +481,11 @@ const hint = () => {
   const way = [...f.keys].sort((a, b) =>
       a.reduce((n, _, i) => n + (same(spots[i], b[i], i) ? 1 : 0) - (same(spots[i], a[i], i) ? 1 : 0), 0),
     )[0],
-    wrong = f.pieces.findIndex((_, i) => spots[i] && !same(spots[i], way[i], i)),
-    title = (i: number) =>
-      f.pieces[i].who && f.pieces[i].who !== "Bo" ? `${f.pieces[i].who}'s room` : `The ${NAME[f.pieces[i].kind]}`;
+    wrong = f.pieces.findIndex((_, i) => spots[i] && !same(spots[i], way[i], i));
   play("hint");
   if (wrong >= 0) {
     put(wrong, null);
-    return say(`${title(wrong)} can't stay there.`);
+    return say(t("{thing} can't stay there.", { thing: titleOf(f, wrong) }));
   }
   /* the big ones first */
   const next = f.pieces
@@ -487,10 +493,10 @@ const hint = () => {
     .filter(([, i]) => !spots[i])
     .sort((a, b) => b[0] - a[0])[0]?.[1];
   if (next === undefined) return;
-  let t = turns[next];
-  while ((((t - way[next].turn) % 4) + 4) % 4) t++;
-  say(`${title(next)} belongs here.`);
-  put(next, { ...way[next], turn: t });
+  let to = turns[next];
+  while ((((to - way[next].turn) % 4) + 4) % 4) to++;
+  say(t("{thing} belongs here.", { thing: titleOf(f, next) }));
+  put(next, { ...way[next], turn: to });
 };
 const people = () => {
   const l = f.pieces.flatMap((p, i) => (p.who ? [{ who: p.who, i }] : []));
@@ -530,7 +536,7 @@ const won = () => {
     return { who, way, wait: 0.9 + n * 0.45 };
   });
   play("won");
-  say(isRoom(f.pieces[0].kind) ? "It fits. The lights go on." : "It fits, and one can walk in.");
+  say(isRoom(f.pieces[0].kind) ? t("It fits. The lights go on.") : t("It fits, and one can walk in."));
   delete save.left?.[leftAs()];
   if (f.id === "today") wonDay(save.today, day);
   else {
@@ -549,7 +555,6 @@ const card = (html: string, low = false) => {
   c.scrollTop = 0;
   (c.querySelector(".go") as HTMLElement | null)?.focus({ preventScroll: true });
 };
-const and = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
 const ended = () => {
   mode = "over";
   const h = homes.indexOf(f),
@@ -557,9 +562,9 @@ const ended = () => {
     n = total(),
     house = houses.find((q) => q.id === f.id[0]),
     full = f.id !== "today" && house && homesIn(house.id).every((q) => save.done[q.id]),
-    who = and([...new Set(walkers.map((w) => w.who))]);
+    who = and([...new Set(walkers.map((w) => w.who))].map((w) => t(WHO[w].short)));
   card(
-    `<h2>${n === homes.length && f.id !== "today" ? "The whole street is lit" : full ? "The house is full" : "Welcome home"}</h2><p>${who} ${walkers.length > 1 ? "live" : "lives"} here now.</p>${f.id === "today" ? `<p>${save.today.row > 1 ? `${save.today.row} days in a row.` : "A new home is waiting tomorrow."}</p>` : full && next ? `<p>All five windows of ${house.name} are lit.</p>` : ""}${next ? `<button class="go" id="nx">${next.id[0] === f.id[0] ? "Next floor" : "Next house"}</button>` : `<button class="go" id="lv">The street</button>`}<div class="two"><button id="ag">Again</button>${next ? `<button id="lv">The street</button>` : ""}</div>`,
+    `<h2>${n === homes.length && f.id !== "today" ? t("The whole street is lit") : full ? t("The house is full") : t("Welcome home")}</h2><p>${walkers.length > 1 ? t("{who} live here now.", { who }) : t("{who} lives here now.", { who })}</p>${f.id === "today" ? `<p>${save.today.row > 1 ? t("{n} days in a row.", { n: save.today.row }) : t("A new home is waiting tomorrow.")}</p>` : full && next ? `<p>${t("All five windows of {house} are lit.", { house: t(house.name) })}</p>` : ""}${next ? `<button class="go" id="nx">${next.id[0] === f.id[0] ? t("Next floor") : t("Next building")}</button>` : `<button class="go" id="lv">${t("The street")}</button>`}<div class="two"><button id="ag">${t("Again")}</button>${next ? `<button id="lv">${t("The street")}</button>` : ""}</div>`,
     true,
   );
   if (next) $("nx").onclick = () => start(next.id);
@@ -589,27 +594,32 @@ const menu = () => {
   const n = total(),
     next = homes.find((h, i) => !save.done[h.id] && isOpen(Math.floor(i / 5))),
     d = dayNow(),
-    t = save.today;
-  $("total").innerHTML = `<b>${n}</b> of ${homes.length} homes`;
+    { day: last, row } = save.today;
+  $("total").innerHTML = t("<b>{n}</b> of {all} homes", { n, all: homes.length });
   if (homes.every((h, i) => !!save.done[h.id] === i < OLD))
-    $("total").insertAdjacentHTML("afterbegin", `${homes.length - OLD} new homes are waiting!<br>`);
-  $("go").textContent = n ? (next ? "Go on" : "Play again") : "Play";
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new homes are waiting!", { n: homes.length - OLD })}<br>`);
+  $("go").textContent = n ? (next ? t("Go on") : t("Play again")) : t("Play");
   $("go").onclick = () => start((next ?? homes[0]).id);
   $("today").querySelector("b")!.textContent =
-    t.day === d
-      ? `Lit${t.row > 1 ? `, ${t.row} days in a row` : ". Another one tomorrow"}`
-      : t.day === d - 1 && t.row
-        ? `${t.row === 1 ? "Yesterday is lit" : `${t.row} days in a row`}. And today?`
-        : "New every morning, the same for everyone";
+    last === d
+      ? row > 1
+        ? t("Lit, {n} days in a row", { n: row })
+        : t("Lit. Another one tomorrow")
+      : last === d - 1 && row
+        ? row === 1
+          ? t("Yesterday is lit. And today?")
+          : t("{n} days in a row. And today?", { n: row })
+        : t("New every morning, the same for everyone");
   $("street").innerHTML = houses
     .map((h, k) => {
       const o = isOpen(k);
-      return `<section class="h${k}${o ? "" : " shut"}"><svg class="roof" viewBox="0 0 200 42" preserveAspectRatio="none">${ROOF[k]}</svg><div><h2>${h.name}</h2><p>${o ? h.text : "Opens when three homes next door are lit."}</p><div class="win">${homesIn(
+      return `<section class="h${k}${o ? "" : " shut"}"><svg class="roof" viewBox="0 0 200 42" preserveAspectRatio="none">${ROOF[k]}</svg><div><h2>${t(h.name)}</h2><p>${o ? t(h.text) : t("Opens when three homes next door are lit.")}</p><div class="win">${homesIn(
         h.id,
       )
         .map(({ id }, i) => {
-          const lit = save.done[id];
-          return `<button data-h="${id}" class="${lit ? "lit" : ""}${next?.id === id ? " next" : ""}"${o ? "" : " disabled"} aria-label="${h.name}, home ${i + 1}${lit ? ", lit" : ""}">${i + 1}</button>`;
+          const lit = save.done[id],
+            v = { house: t(h.name), n: i + 1 };
+          return `<button data-h="${id}" class="${lit ? "lit" : ""}${next?.id === id ? " next" : ""}"${o ? "" : " disabled"} aria-label="${lit ? t("{house}, home {n}, lit", v) : t("{house}, home {n}", v)}">${figures(i + 1)}</button>`;
         })
         .join("")}</div></div></section>`;
     })
@@ -617,20 +627,32 @@ const menu = () => {
   tellUpdated(save, $("street"), (b) => b.dataset.h ?? "");
 };
 const wishList = () => {
-  const wet = f.wishes.filter((w) => w.is === "pipe").map((w) => `the ${NAME[f.pieces[w.a].kind]}`),
+  const wet = f.wishes.filter((w) => w.is === "pipe").map((w) => f.pieces[w.a].kind),
     l = f.wishes
       .filter((w) => w.is !== "pipe")
-      .map((w) => `${f.pieces[w.a].who ? `<b>${WHO[f.pieces[w.a].who!]}:</b> ` : ""}${sayWish(f, w)}`);
-  if (wet.length) l.unshift(`${and(wet)} ${wet.length > 1 ? "need" : "needs"} a tap in the floor.`.replace("t", "T"));
+      .map((w) => `${f.pieces[w.a].who ? `<b>${t(WHO[f.pieces[w.a].who!].full)}:</b> ` : ""}${sayWish(f, w)}`);
+  if (wet.length > 1)
+    l.unshift(t("{things} need a tap in the floor.", { things: and(wet.map((k, i) => (i ? inside(k) : first(k)))) }));
+  else if (wet.length) l.unshift(t("{thing} needs a tap in the floor.", { thing: first(wet[0]) }));
   return l.length ? `<ul>${l.map((q) => `<li>${q}</li>`).join("")}</ul>` : "";
 };
 const pause = () => {
   if (mode !== "play") return;
   drop1();
   mode = "pause";
-  const room = isRoom(f.pieces[0].kind);
+  const rules = isRoom(f.pieces[0].kind)
+    ? [
+        t(
+          "Every square has to be filled, the front door opens into a hall or a living room, and from there one can walk to every room.",
+        ),
+        f.stairs ? t("The stairs need one of them at each end.") : "",
+      ]
+    : [
+        t("Every square has to be filled. The carpet is the way: it begins at the door, and everything touches it."),
+        f.stairs ? t("Upstairs it begins at the stairs.") : "",
+      ];
   card(
-    `<h2>${nameOf(f)}</h2><p>${room ? `Every square has to be filled, the front door opens into a hall or a living room, and from there one can walk to every room.${f.stairs ? " The stairs need one of them at each end." : ""}` : `Every square has to be filled. The carpet is the way: it begins at the door, and everything touches it.${f.stairs ? " Upstairs it begins at the stairs." : ""}`}</p>${wishList()}<button class="go" id="on">Go on</button><div class="two"><button id="ag">Empty it</button><button id="lv">The street</button><button data-all>All games</button></div>`,
+    `<h2>${nameOf(f)}</h2><p>${rules.filter(Boolean).join(" ")}</p>${wishList()}<button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Empty it")}</button><button id="lv">${t("The street")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(f.id, true);
@@ -643,10 +665,10 @@ const resume = () => {
 };
 
 /* ---------- the fake ad ---------- */
-const AD: [number, number, number, string][] = [
-  [3, 0.7, 1.2, "Put the BATH in the HALL!!"],
-  [2, 3.4, 2.4, "The bed goes... OUTSIDE?!"],
-  [1, 1.4, 2.6, "Just PUSH harder!!!"],
+const AD = [
+  { i: 3, x: 0.7, y: 1.2, cap: "Put the BATH in the HALL!!" },
+  { i: 2, x: 3.4, y: 2.4, cap: "The bed goes... OUTSIDE?!" },
+  { i: 1, x: 1.4, y: 2.6, cap: "Just PUSH harder!!!" },
 ];
 const startAd = () => {
   setup(homes[2]);
@@ -655,7 +677,7 @@ const startAd = () => {
   only("ad");
   size();
   adT = 0;
-  $("cap").textContent = "Only 1% can fill this flat!";
+  $("cap").textContent = t("Only 1% can fill this flat!");
 };
 const adTick = (dt: number) => {
   adT += dt;
@@ -666,11 +688,11 @@ const adTick = (dt: number) => {
   if (n >= AD.length) {
     held = -1;
     adFinger = null;
-    $("cap").textContent = "IMPOSSIBLE!!!";
+    $("cap").textContent = t("IMPOSSIBLE!!!");
     if (u > AD.length * 2.7 + 1.9) yourTurn();
     return;
   }
-  const [i, x, y, w] = AD[n],
+  const { i, x, y, cap } = AD[n],
     a = slots[i],
     b = { x: view.x + x * view.k, y: view.y + y * view.k },
     e = clamp((v - 0.5) / 1, 0, 1),
@@ -684,8 +706,8 @@ const adTick = (dt: number) => {
     shown[i].y = a.y + (b.y - a.y) * q;
     shown[i].s = Math.min(1, shown[i].s + dt * 4);
     adFinger = [shown[i].x, shown[i].y, 1];
-    if (v > 1.5 && $("cap").textContent !== w) {
-      $("cap").textContent = w;
+    if (v > 1.5 && $("cap").textContent !== t(cap)) {
+      $("cap").textContent = t(cap);
       play("no");
     }
   } else {
@@ -702,7 +724,7 @@ const yourTurn = () => {
   adFinger = null;
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Drag the rooms into the house and tap them to turn. There is no clock, and a hint costs nothing.</p><button class="go" id="st">Play</button><div class="two"><button id="lv">The street</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Drag the rooms into the house and tap them to turn. There is no clock, and a hint costs nothing.")}</p><button class="go" id="st">${t("Play")}</button><div class="two"><button id="lv">${t("The street")}</button></div>`,
   );
   $("st").onclick = () => start(homes[0].id);
   $("lv").onclick = menu;
@@ -834,10 +856,9 @@ $("wishes").onclick = (e) => {
   if (!b || mode !== "play") return;
   wake();
   const i = +b.dataset.w!,
-    w = f.wishes[i],
-    who = f.pieces[w.a].who;
+    w = f.wishes[i];
   play("wish");
-  say(`${who ? `${who}: ` : ""}${sayWish(f, w)}`, i);
+  say(wishOf(f, w), i);
   bad = spots[w.a] && stateOf(w, cover(f, spots)) === false ? [w.a] : [];
   look();
 };
