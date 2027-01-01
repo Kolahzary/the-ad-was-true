@@ -536,12 +536,13 @@ for (const [i, id] of ids.entries()) {
         lazily(level, l),
       ),
       byHim = lazily(level, smallArches(level, 30)),
+      rooted = lazily(level, rootedArches(level, 60)),
       dots = [20, 200, 380].filter((x) => playOut(level, { lines: [[{ x, y: 540 }]] }).outcome?.won).length,
       bare = playOut({ ...level, flowers: [] }).outcome;
     check(
-      rings <= 2 && lids <= 2 && arches <= 2 && byHim <= 4 && !dots && bare?.won === false,
+      rings <= 2 && lids <= 2 && arches <= 2 && byHim <= 4 && rooted <= 4 && !dots && bare?.won === false,
       id.padEnd(20),
-      `at the flower: circles ${rings} of 30, roofs ${lids} of 12, arches ${arches} of 30, at most 2 | arches at him ${byHim}, at most 4`,
+      `at the flower: circles ${rings} of 30, roofs ${lids} of 12, arches ${arches} of 30, at most 2 | arches at him ${byHim}, into the ground ${rooted} of 60, at most 4`,
       `| only a dot: ${dots ? "WINS" : "loses"} | without the flower: ${bare?.won ? "WINS" : "loses"}`,
     );
   }

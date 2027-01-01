@@ -1198,15 +1198,17 @@ const WHAT: Record<string, [string, string]> = {
   squashed: ["Squashed", "Squashed"],
   bomb: ["Too close to the bomb", "Too close to the bomb"],
 };
-/** Where there are flowers a loss is about them: passed by, not reached, or empty. */
+/** Where there are flowers a loss is about them: passed by, not reached, or empty. Nothing if it was his roof that gave way after that. */
 const flowerSays = () => {
   const q = hit?.position ?? sim.dogs[0].position,
     far = (b: { position: Vec }) => Math.hypot(b.position.x - q.x, b.position.y - q.y),
-    who = sim.bees.reduce((a, b) => (far(b) < far(a) ? b : a));
+    who = sim.bees.length ? sim.bees.reduce((a, b) => (far(b) < far(a) ? b : a)) : null,
+    empty = sim.flowers.every((f) => !f.left);
+  if (empty && shutOut) return null;
   return t(
-    sim.flowers.every((f) => !f.left)
+    empty
       ? "The flower was empty, and then they came for him. It only keeps them busy for a while."
-      : sim.garden!.way(who)
+      : !who || sim.garden!.way(who)
         ? "He was in their way to the flower, or too close to it. Make them fly somewhere else."
         : "They had no way to the flower, so they came for him. Leave it open for them, or let them in first.",
   );
@@ -1236,7 +1238,9 @@ const why = (reason: string): [string, string] => {
       "bees",
       t("The wind blew your line away. Lean it on something, or draw it where the wind carries it to him."),
     );
-  if (bees && sim.garden && !took) return say("bees", flowerSays());
+  /* the short line that only starts the clock may fall where it likes */
+  const flower = bees && sim.garden && (!took || sim.plan.lure) ? flowerSays() : null;
+  if (flower) return say("bees", flower);
   if (bees && walked && !shutOut && !took)
     return say("bees", t("They were quicker. Help him home sooner, or keep them out until he is there."));
   if (bees && open && !took)

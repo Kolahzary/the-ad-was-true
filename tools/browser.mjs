@@ -7084,20 +7084,42 @@ const flowerLosses = async (page, check, look) => {
       [x - 54, 222],
       [x + 54, 222],
     ];
-  for (const [what, id, line, says] of [
-    ["in the way", "sweet-tooth", DOT, "He was in their way to the flower"],
-    ["the small crowd shut in", "not-for-all", lid(348), "The flower was empty"],
-    ["shut by the boulder", "keep-it-open", DOT, "They had no way to the flower"],
+  /* what was drawn: one line, or a second one some time after the first */
+  for (const [what, id, lines, says] of [
+    ["in the way", "sweet-tooth", [DOT], "He was in their way to the flower"],
+    ["the small crowd shut in", "not-for-all", [lid(348)], "The flower was empty"],
+    ["shut by the boulder", "keep-it-open", [DOT], "They had no way to the flower"],
+    ["no lid", "dinner-time", [DOT], "The flower was empty"],
+    ["the lid too early", "dinner-time", [DOT, [[50, 192], [174, 192], 1.5]], "They had no way to the flower"],
+    /* he walks on, down into the pit with the flower */
+    ["no bridge", "over-the-flowers", [DOT], "He was in their way to the flower, or too close to it"],
+    /* here the first line counts, and it really fell in */
+    ["a line in the water", "a-present", [DOT], "Your line fell in the water"],
+    /* the flower is empty and the hole shut: then it was the roof */
+    [
+      "a roof without feet",
+      "buying-time",
+      [
+        [
+          [242, 172],
+          [308, 172],
+        ],
+        [[150, 212], [222, 212], 5.5],
+      ],
+      "The roof held at first, then they pushed it aside",
+    ],
   ]) {
     await page.evaluate((id) => dogs.go(id), id);
     await page.evaluate(() => dogs.tick(1 / 60));
-    await page.evaluate((line) => {
-      const [a, b] = line.map(([x, y]) => ({ x, y }));
-      dogs.sim.begin(a);
-      dogs.sim.extend(b);
-      dogs.sim.end();
+    await page.evaluate((lines) => {
+      for (const [a, b, late = 0] of lines) {
+        for (let i = 0; i < late * 60; i++) dogs.tick(1 / 60);
+        dogs.sim.begin({ x: a[0], y: a[1] });
+        dogs.sim.extend({ x: b[0], y: b[1] });
+        dogs.sim.end();
+      }
       for (let i = 0; i < 2400 && document.getElementById("card").hidden !== false; i++) dogs.tick(1 / 60);
-    }, line);
+    }, lines);
     const card = await page.locator("#card").textContent();
     check(card.includes(says), `${what}: the card says`, card);
     await look(what);
