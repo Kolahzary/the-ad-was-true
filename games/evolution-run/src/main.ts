@@ -565,6 +565,9 @@ Object.assign(window, {
     levels,
     stats: world.stats,
     shown: world.shown,
+    get high() {
+      return world.high();
+    },
     /** Draws once without moving on. */ look: (dt = 0) => world.draw(run, dt, mood(), facing()),
     /** Plays on for so many seconds at once. */ step: (secs: number, dt = 1 / 60) => {
       for (let i = 0; i < secs * 60; i++) {

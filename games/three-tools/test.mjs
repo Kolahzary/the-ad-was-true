@@ -89,7 +89,7 @@ for (const h of houses)
   );
 for (const h of DAILY)
   ok(h.name.length <= 24 && h.before.length <= 84 && h.after.length <= 110, h.name, "too much text");
-for (const t of [...Object.values(CAN), ...Object.values(LOST).map((l) => l[1])])
+for (const t of [...Object.values(CAN), ...Object.values(LOST).map((l) => l.text)])
   ok(t.length <= 110, "too much text", t);
 
 /* whoever saved the first thirty houses is not told that they have changed */

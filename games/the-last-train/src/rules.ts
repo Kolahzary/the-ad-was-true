@@ -462,5 +462,7 @@ export const step = (j: Journey, s: State, dt: number, log?: Happening[]) => {
     log?.push({ what: "sea" });
   }
 };
+/** The most stars that can still be had: whoever stayed behind and a wagon that was cut off never come back. */
+export const canReach = (s: State) => stars({ ...s, over: "sea" });
 /** 1 for the sea, one more if everybody got there, one more if the whole train did. */
 export const stars = (s: State) => (s.over !== "sea" ? 0 : 1 + (s.left.length ? 0 : 1 + (s.cut ? 0 : 1)));

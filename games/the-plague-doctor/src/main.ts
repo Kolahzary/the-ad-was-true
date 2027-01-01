@@ -600,6 +600,8 @@ const wireBacks = () => {
   for (const b of document.querySelectorAll<HTMLElement>("[data-back]"))
     b.onclick = () => {
       wake();
+      /* in the middle of the town again */
+      if (between.level) between.level.won = false;
       replay(did.slice(0, +b.dataset.back!));
       store();
       resume();

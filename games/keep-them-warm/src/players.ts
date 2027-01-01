@@ -18,8 +18,8 @@ export const wanders = (l: Level, nights: number) => {
   }
   return good / nights;
 };
-/** Does what is best after this many hours, and never thinks further. Gives the end. */
-export const hurries = (l: Level, deep: number): State => {
+/** Does what is best after this many hours, and never thinks further. Gives the end, and into `hours` how it was before every hour. */
+export const hurries = (l: Level, deep: number, hours: State[] = []): State => {
   const worth = (s: State, d: number): number => {
     if (s.frozen >= 0) return s.hour - 99;
     if (!d || s.done) return Math.min(...s.rooms.filter((r) => r.who).map((r) => r.warm - R.line(r)));
@@ -37,6 +37,7 @@ export const hurries = (l: Level, deep: number): State => {
         to = q;
       }
     }
+    hours.push(s);
     s = to;
   }
   return s;

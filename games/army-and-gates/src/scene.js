@@ -1181,13 +1181,14 @@ const init3 = () => {
     const m = new T.Group(),
       a = new T.Mesh(
         new T.PlaneGeometry(2.72, 2.72).rotateX(-H),
-        new T.MeshBasicMaterial({ map: tt, transparent: true, depthWrite: false }),
+        new T.MeshBasicMaterial({ map: tt, transparent: true, depthWrite: false, depthTest: false }),
       ),
       b = new T.Mesh(
         new T.CircleGeometry(1.2, 32).rotateX(-H),
         new T.MeshBasicMaterial({ color: "#ff2a14", transparent: true, opacity: 0.62, depthWrite: false }),
       );
-    a.renderOrder = 1;
+    /* the edge shines through the squad, which mostly stands right on it */
+    a.renderOrder = 3;
     b.renderOrder = 2;
     m.add(a, b);
     m.visible = false;

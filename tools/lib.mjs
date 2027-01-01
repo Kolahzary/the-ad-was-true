@@ -187,13 +187,15 @@ export const lib = () => {
   if (JSON.parse(readFileSync(pkg("three", "package.json"))).version !== "0.160.0")
     throw new Error("the games need Three.js 0.160.0, later versions have no three.min.js");
   cpSync(pkg("three", "build/three.min.js"), join(L, "three.min.js"));
-  /* all but the first two only inside Telegram, on linked devices and for the results, between.js asks for them there */
+  /* more.js is for the start page. The others but the first two only inside Telegram, on linked devices and for the results: between.js asks for
+     them there */
   for (const f of [
     "ask.js",
     "between.js",
     "cloud.js",
     "devices.js",
     "letters.js",
+    "more.js",
     "progress.js",
     "results.js",
     "step.js",
