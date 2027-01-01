@@ -15,6 +15,7 @@ import { extname, join } from "node:path";
 import { LEVELS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
 import { spoken } from "./spoken.mjs";
+import { onlyIn } from "./texts.mjs";
 import { flow, flows } from "../telegram/flows.mjs";
 import { telegram } from "../telegram/pretend.mjs";
 import { make } from "../devices/here.mjs";
@@ -274,14 +275,22 @@ const again = (game) => async (page, check, look) => {
   await page.waitForSelector("[data-all]:visible");
   check(!(await page.isVisible("#skip")), "the ad again, for somebody who has played before");
   const total = page.locator("#total");
-  if (await total.count())
-    check(
-      (await total.textContent()) === saves.tiles[id],
-      "the menu says",
-      await total.textContent(),
-      "not",
-      saves.tiles[id],
-    );
+  if (await total.count()) {
+    /* a game made in one language says the same in it, whatever the start page speaks */
+    const only = onlyIn()[game],
+      theirs = (figures) => new Intl.NumberFormat(only, { useGrouping: false }).format(figures),
+      says = await total.textContent(),
+      want = saves.tiles[id];
+    if (only)
+      check(
+        says.match(/\p{Nd}+/gu)?.join() === (want.match(/\d+/g) ?? []).map(theirs).join(),
+        "the menu says",
+        says,
+        "and the start page",
+        want,
+      );
+    else check(says === want, "the menu says", says, "not", want);
+  }
   /* muted in one game before there was one switch for all: quiet everywhere */
   check(await page.evaluate(() => localStorage.mute === "1"), "forgot that sound was off");
   await look("menu");
