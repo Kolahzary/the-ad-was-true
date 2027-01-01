@@ -1901,6 +1901,48 @@ const tornBook = async (page, check, look) => {
   await look("a lost town");
 };
 
+/** Keep them warm: after a loss the card says what the storm did, where it was the storm. */
+const stormCard = async (page, check, look) => {
+  const put = (item, at, room = 0) => ({ do: "put", item, at, room });
+  for (const language of ["en", "tr", "fa"]) {
+    await page.goto(`${origin}${SITE}keep-them-warm/index.html`);
+    await page.evaluate((l) => localStorage.setItem("language", JSON.stringify(l)), language);
+    await page.reload();
+    await page.waitForFunction(() => window.warm?.levels);
+    if (await page.isVisible("#skip")) await page.click("#skip");
+    for (const [id, way, says] of [
+      ["long-storm", [put("log", "stove")], "The storm pushed the door open. That cost 3°."],
+      [
+        "last-minute",
+        [put("plank", "stove", 1), put("blanket", "left")],
+        "The storm tore the blanket down. That cost 3°.",
+      ],
+      ["frost", [put("table", "axe")], "Nobody had closed the side the storm came from. That cost 3°."],
+    ]) {
+      const card = await page.evaluate(
+        ([id, way]) => {
+          warm.save.known = [...warm.NEW];
+          warm.go(id);
+          for (const a of way) warm.act(a);
+          const lost = warm.state.frozen >= 0;
+          warm.over();
+          return lost && document.querySelector("#card p").textContent;
+        },
+        [id, way],
+      );
+      check(card, id, "isn't lost by these moves");
+      if (language === "en") check(card.includes(says), id, "the card says", card);
+      const fits = await page.evaluate(() => {
+        const c = document.getElementById("card");
+        return c.scrollHeight <= c.clientHeight + 1 && c.getBoundingClientRect().right <= innerWidth;
+      });
+      check(fits, language, id, "the card is cut off");
+      await page.waitForFunction(() => !document.getElementById("card").style.pointerEvents);
+      await look(`storm ${id} ${language}`);
+    }
+  }
+};
+
 /** Keep them warm: after a lost night one tap leads to the last hour from which it can still be won, from the card and after the bulb. */
 const lastGoodHour = async (page, check, look) => {
   await page.goto(`${origin}${SITE}keep-them-warm/index.html`);
@@ -9073,6 +9115,7 @@ for (const size of SIZES) {
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "wind turns", size, false, windTurns) });
   if (games.includes("keep-them-warm"))
     jobs.push({ run: (b) => visit(b, "last good hour", size, false, lastGoodHour) });
+  if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "storm card", size, false, stormCard) });
   if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "snowmen", size, false, snowmen) });
   if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "lost rooms ago", size, false, lostRoomsAgo) });
   if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "falling towers", size, false, fallingTowers) });

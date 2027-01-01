@@ -425,6 +425,40 @@ export const lastGood = (l: Night, hours: State[]) => {
   while (i > 0 && !solve(l, hours[i]).way) i--;
   return i;
 };
+/** What a storm took from the room that got too cold, counted from the hour `to`, and how it got in: through the blanket, through the door, or
+    nobody had closed that side. Null if the same moves would have ended badly without the storm, too. `hours` is how it was before every hour,
+    `went` what was done then and what came of it. */
+export const stormTook = (
+  l: Night,
+  hours: State[],
+  went: { a: Act; log: Effect[] }[],
+  to: number,
+  s: State,
+): { how: "torn" | "burst" | "open"; warm: number } | null => {
+  const cost = { torn: 0, burst: 0, open: 0 },
+    how: { left?: keyof typeof cost; right?: keyof typeof cost } = {},
+    calm = {
+      ...l,
+      sky: [...l.sky].map((k, h) => (h >= hours[to].hour && (k === "L" || k === "R") ? "." : k)).join(""),
+    };
+  let q = hours[to];
+  went.forEach(({ a, log }, i) => {
+    /* a door that no storm has opened can't be shut: then that hour is a quiet one */
+    if (i >= to && !q.done) q = step(calm, q, a) ?? step(calm, q, { do: "wait" })!;
+    for (const at of ["left", "right"] as const) {
+      const here = log.filter((e) => e.room === s.frozen && e.at === at),
+        hole = here.find((e) => e.what === "hole"),
+        by = here.find((e) => e.what === "torn") ?? here.find((e) => e.what === "burst");
+      if (!hole) delete how[at];
+      else {
+        how[at] = by ? (by.what as "torn" | "burst") : (how[at] ?? "open");
+        if (i >= to && hole.by === -3) cost[how[at]] += 3;
+      }
+    }
+  });
+  const most = (["torn", "burst", "open"] as const).reduce((a, b) => (cost[b] > cost[a] ? b : a));
+  return cost[most] && q.frozen < 0 ? { how: most, warm: cost[most] } : null;
+};
 /** How it ends after these moves, or null if one of them can't be done. */
 export const after = (l: Night, s: State, way: Act[]) => {
   let q: State | null = s;

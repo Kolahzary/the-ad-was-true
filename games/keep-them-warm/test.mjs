@@ -341,6 +341,64 @@ for (const [n, l] of levels.entries()) {
   if (process.argv[2] === "table")
     console.log(`${lost} losses, ${far} need more than one hour back, slowest ${slow.toFixed(0)} ms`);
 }
+/* the card says that the storm did it only where that is true: the same moves in calm hours would have kept them warm until then */
+{
+  const d = P.dice(11),
+    says = { torn: 0, burst: 0, open: 0 };
+  let lost = 0,
+    silent = 0;
+  for (const l of levels)
+    for (let i = 0; i < 12; i++) {
+      const hours = [],
+        went = [];
+      let s = R.start(l);
+      while (!s.done) {
+        const all = R.choices(l, s),
+          log = [],
+          a = all[Math.floor(d() * all.length)];
+        hours.push(s);
+        s = R.step(l, s, a, log);
+        went.push({ a, log });
+      }
+      if (R.won(s)) continue;
+      lost++;
+      const to = R.lastGood(l, hours),
+        storm = R.stormTook(l, hours, went, to, s),
+        calm = { ...l, sky: l.sky.slice(0, hours[to].hour) + l.sky.slice(hours[to].hour).replace(/[LR]/g, ".") },
+        q = R.after(
+          calm,
+          hours[to],
+          went.slice(to).map((w) => w.a),
+        ),
+        holes = went
+          .slice(to)
+          .flatMap((w) => w.log)
+          .filter((e) => e.what === "hole" && e.by === -3 && e.at !== "roof" && e.room === s.frozen);
+      if (storm) {
+        says[storm.how]++;
+        ok(!q || q.frozen < 0, l.id, "the card blames the storm, but they would have gone without it");
+        ok(
+          storm.warm > 0 && storm.warm <= holes.length * 3,
+          l.id,
+          "the card says what the storm didn't take:",
+          storm.warm,
+        );
+        if (storm.how !== "open")
+          ok(
+            went.some((w) => w.log.some((e) => e.what === storm.how && e.room === s.frozen)),
+            l.id,
+            "nothing was",
+            storm.how,
+          );
+      } else if (q && q.frozen < 0) {
+        silent++;
+        ok(!holes.length, l.id, "a storm came in and decided it, and nobody says so");
+      }
+    }
+  ok(Math.min(...Object.values(says)) > 0, "a sentence about the storm that nobody reads:", JSON.stringify(says));
+  if (process.argv[2] === "table")
+    console.log(`${lost} careless losses, the storm did it:`, says, "without a hole:", silent);
+}
 ok(cards.length === known.size, "cards that no night shows:", cards.filter((k) => !known.has(k)).join());
 if (bad) {
   console.log(`keep-them-warm: ${bad} things are wrong`);
