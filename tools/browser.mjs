@@ -3291,6 +3291,29 @@ const burningPitch = async (page, check, look) => {
   check(aimed(s) < 2.5 && s.x > 3, "the ring is there", aimed(s), s.x);
   await page.evaluate(() => squad.draw(0.016));
   await look("the ring");
+  /* the pot flies, and the squad steps aside: a ring stays where it comes down, until it is there */
+  for (let i = 0; i < 40 && !s.pots.some((p) => s.t < p.at); i++) s = await on(0.1);
+  const pot = s.pots.at(-1),
+    rings = () => page.evaluate(() => (squad.draw(0.016), squad.rings()));
+  check(pot && s.t < pot.at, "no pot flies at", s.t);
+  await slide(-4);
+  s = await on(1);
+  const [follows, lies] = await rings();
+  check(
+    follows === null && lies === pot.x && Math.abs(s.x - lies) > 2,
+    "while the pot flies to",
+    pot.x,
+    "the rings are at",
+    follows,
+    lies,
+    "and the squad at",
+    s.x,
+  );
+  await look("the pot flies");
+  s = await on(pot.at - s.t + 0.1);
+  check((await rings())[1] === null, "the ring is still there when it burns");
+  await look("it burns");
+  await slide(4);
   s = await on(60);
   await page.mouse.up();
   check(s.over === "lost" && s.why === "pitch", "who stays is", s.over, s.why, s.t);
