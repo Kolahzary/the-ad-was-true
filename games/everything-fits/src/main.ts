@@ -328,6 +328,7 @@ const setup = (h: Home) => {
   ghost = null;
   bad = [];
   walkers = [];
+  doors = [];
   party = -1;
   night = 0;
   bits.clear();

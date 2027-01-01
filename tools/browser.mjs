@@ -638,6 +638,49 @@ const faces = async (page, check, look) => {
   }
 };
 
+/** Everything fits in this flat: the ad once more, after every home in which somebody was in the middle, plays to its end. */
+const adAfterHome = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}everything-fits/index.html`);
+  await page.waitForSelector("#skip:visible");
+  await page.click("#skip");
+  const stuck = await page.evaluate(async () => {
+    const wrong = {},
+      frames = async (n) => {
+        for (; n--;) await new Promise(requestAnimationFrame);
+      };
+    let id = "";
+    addEventListener("error", (e) => {
+      ((wrong[id] ??= e.message), e.preventDefault(), e.stopImmediatePropagation());
+    });
+    for (const h of flat.homes) {
+      id = h.id;
+      flat.start(id);
+      h.keys[0].slice(0, -1).forEach((s, i) => flat.put(i, s));
+      await frames(2);
+      flat.menu();
+      document.getElementById("watch").click();
+      /* drawn by the page itself, and the time goes faster */
+      for (let i = 0; i < 12 && flat.mode === "ad"; i++) {
+        await frames(1);
+        try {
+          for (let k = 0; k < 20; k++) if (flat.mode === "ad") flat.tick(0.1);
+        } catch (e) {
+          wrong[id] ??= e.message;
+          break;
+        }
+      }
+      if (flat.mode === "ad") wrong[id] ??= "the ad has no end";
+      await frames(1);
+    }
+    return Object.entries(wrong).map((q) => q.join(": "));
+  });
+  check(!stuck.length, "the ad stops after", stuck.length, "homes:", stuck.slice(0, 3).join(", "));
+  await page.evaluate(() => flat.menu());
+  await page.click("#watch");
+  await page.waitForTimeout(2600);
+  await look("the ad after a home");
+};
+
 /** Everything fits in this flat: a face says whose room it is, while it waits, when it is turned and when it lies in the house. */
 const whoseRoom = async (page, check, look) => {
   await page.goto(`${origin}${SITE}everything-fits/index.html`);
@@ -6039,6 +6082,8 @@ for (const size of SIZES) {
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
+  if (games.includes("everything-fits"))
+    jobs.push({ run: (b) => visit(b, "ad after a home", size, false, adAfterHome) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
