@@ -4630,6 +4630,14 @@ const keptDays = async (page, check, look) => {
   await page.click("#skip");
   await page.click("#lv");
   check((await page.locator("#towns strong").count()) === 3, "the ad takes a town");
+  /* a town with the name of another one comes from a damaged save: it is not begun */
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.doctor);
+    localStorage.doctor = JSON.stringify({ ...s, "game-castle": { town: "market", n: 0, did: ["dawn"] } });
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.doctor?.mode === "menu");
+  check((await page.locator("#towns strong").count()) === 3, "a town goes on with what was done in another one");
 };
 /** Hold the path: whom one steers can be seen at the start and after a knock-out, and the word about dragging stays until somebody drags. */
 const whoAmI = async (page, check, look) => {

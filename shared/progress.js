@@ -202,6 +202,35 @@ const LESS = ["glade", "digger", "fins"],
       ]),
     ),
   more = (a, b) => (b > a ? b : a);
+/* what is begun and not over, see unfinished.ts: where the last one stands, its name, what is kept of it beside that, and back again */
+const BEGUN = {
+  glade: ["day", (d) => d.map, (d) => d.kept, (map, kept) => ({ map, kept })],
+  doctor: ["game", (q) => q.town, (q) => q, (_, q) => q],
+};
+/** The one that is played here stays in front, and the one from there goes beside it. The same one on both: the one from here. */
+const allBegun = (key, out, a, b) => {
+  const [field, name, part, whole] = BEGUN[key],
+    beside = () => Object.keys(out).filter((k) => k.startsWith(`${field}-`)),
+    /* a strange town has a number. Somebody with a higher one is through with it */
+    over = (q) => q?.town === "strange" && (q.n ?? 0) < (out.strange?.n ?? 0),
+    idOf = (k) => k.slice(field.length + 1),
+    /* a town under the name of another one is damaged */
+    fine = (k, v) => plain(v) && !over(v) && name(whole(idOf(k), v)) === idOf(k),
+    [front, other] = [a[field], b[field]].filter((q) => plain(q) && !over(q));
+  for (const k of beside()) {
+    const v = [a[k], b[k]].find((q) => fine(k, q));
+    if (v) out[k] = v;
+    else delete out[k];
+  }
+  if (other && name(other) !== name(front)) {
+    const k = `${field}-${name(other)}`;
+    out[k] = fine(k, a[k]) ? a[k] : part(other);
+  }
+  if (front) delete out[`${field}-${name(front)}`];
+  const last = front ? undefined : beside().at(-1);
+  if (field in out || last) out[field] = front ?? (last ? whole(idOf(last), out[last]) : null);
+  if (last) delete out[last];
+};
 const better = (key, a, b) => {
   if (num(a) && num(b)) return more(a, b);
   if (!plain(a) || !plain(b) || key === "lastGame") return a;
@@ -234,6 +263,7 @@ const better = (key, a, b) => {
     const { day, dayStars } = a.day === b.day ? later(a, b, "dayStars") : later(a, b, "day");
     Object.assign(out, { day, dayStars });
   }
+  if (Object.hasOwn(BEGUN, key)) allBegun(key, out, a, b);
   return out;
 };
 /** The best of both. Where neither is better, what is in mine. */

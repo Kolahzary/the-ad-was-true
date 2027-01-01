@@ -430,6 +430,58 @@ for (const [src, want] of [
   );
   is("cakes", today(9, 2, { used: 3 }), today(8, 7, { used: 1 }), { today: { day: 9, row: 2, used: 3 } });
   is("court", { done: {}, week: null }, { done: {}, week: { seed: 7, did: ["+"] } }, { week: { seed: 7, did: ["+"] } });
+  /* a day or a town that is begun on each: the one here stays in front, the one from there stands beside it */
+  const { day } = JSON.parse(all.glade),
+    { game } = JSON.parse(all.doctor),
+    on = (map, t) => ({ map, kept: { ...day.kept, t } }),
+    visit = (town, n = 0, did = ["dawn"]) => ({ town, n, did }),
+    doctor = (more) => ({ done: {}, strange: { won: 0, n: 1 }, game: null, ...more }),
+    stands = (key, a, b, want) => {
+      const got = JSON.parse(both({ [key]: JSON.stringify(a) }, { [key]: JSON.stringify(b) })[key]),
+        only = Object.fromEntries(Object.entries(got).filter(([k]) => /^(day|game)(-|$)/.test(k)));
+      is(key, a, b, want);
+      ok(Object.keys(only).join() === Object.keys(want).join(), key, "has", only, "not", want);
+    };
+  stands(
+    "glade",
+    { done: {}, day: on("road", 1) },
+    { done: {}, day: on("stream", 2), "day-hill": on("", 3).kept },
+    { day: on("road", 1), "day-hill": on("", 3).kept, "day-stream": on("", 2).kept },
+  );
+  stands("glade", { done: {}, day: null }, { done: {}, day: on("stream", 2) }, { day: on("stream", 2) });
+  stands("doctor", doctor({ game }), doctor({ game: visit("mill") }), { game, "game-mill": visit("mill") });
+  /* the same one on both: the one here, and only once */
+  stands("doctor", doctor({ game }), doctor({ game: { ...game, did: [] } }), { game });
+  stands(
+    "doctor",
+    doctor({ game, "game-mill": visit("mill", 0, ["dawn", "evening"]) }),
+    doctor({ game: visit("mill"), "game-harbour": visit("harbour") }),
+    { game, "game-mill": visit("mill", 0, ["dawn", "evening"]) },
+  );
+  /* damaged here, one town under the name of another: the good one from there */
+  for (const there of [{ game: visit("mill") }, { game, "game-mill": visit("mill") }])
+    stands("doctor", doctor({ game, "game-mill": visit("market") }), doctor(there), {
+      game,
+      "game-mill": visit("mill"),
+    });
+  stands("doctor", doctor({ game }), doctor({ "game-mill": visit("market") }), { game });
+  /* without a number it is an old one */
+  stands("doctor", doctor({ game: { town: "strange", did: ["dawn"] } }), doctor({ game }), { game });
+  /* a strange town that was helped on the other device is over, the next one is not */
+  const far = (n, more) => doctor({ strange: { won: n - 1, n }, ...more });
+  stands("doctor", far(2, { game, "game-strange": visit("strange", 2) }), far(5, { game: visit("strange", 5) }), {
+    game,
+    "game-strange": visit("strange", 5),
+  });
+  stands("doctor", far(5, { game }), far(2, { game: visit("strange", 2) }), { game });
+  stands("doctor", far(2, { game: visit("strange", 2) }), far(5, {}), { game: null });
+  stands("doctor", far(2, { game: visit("strange", 2), "game-mill": visit("mill") }), far(5, {}), {
+    game: visit("mill"),
+  });
+  stands("doctor", far(2, { game }), far(5, { game: visit("strange", 5) }), {
+    game,
+    "game-strange": visit("strange", 5),
+  });
   is("news", { note: 1, games: ["a"] }, { note: 3, games: ["b"] }, { note: 3, games: ["a", "b"] });
   ok(both({ picnicBest: "7" }, { picnicBest: "9" }).picnicBest === "9", "fewer slices");
   ok(both({ lastGame: '{"game":"a"}' }, { lastGame: '{"game":"b"}' }).lastGame === '{"game":"a"}', "another last game");

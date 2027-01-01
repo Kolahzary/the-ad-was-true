@@ -956,7 +956,9 @@ const tidy = (q: Save): Save => {
         : null;
     };
   return {
-    ...Object.fromEntries(Object.entries(q).filter(([k, v]) => !k.startsWith("game-") || begun(v))),
+    ...Object.fromEntries(
+      Object.entries(q).filter(([k, v]) => !k.startsWith("game-") || begun(v)?.town === k.slice(5)),
+    ),
     done: Object.fromEntries(
       Object.entries(q.done && typeof q.done === "object" ? q.done : {})
         .filter(([k, v]) => TOWNS.some((t) => t.id === k) && num(v))
