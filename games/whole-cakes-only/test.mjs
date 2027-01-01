@@ -212,13 +212,26 @@ ok(mean(fresh.slice(5)) < 0.3, "the new weeks are too easy", fresh);
 ok(mean(luck.slice(6)) < 0.45, "luck is enough", mean(luck));
 
 /* ---------- a new counter every morning ---------- */
-const seen = new Set();
+const seen = new Set(),
+  loose = [],
+  gift = [],
+  never = [];
 for (let n = 20815; n < 20815 + 60; n++) {
   const d = todayOf(n);
   ok(JSON.stringify(d) === JSON.stringify(todayOf(n)), n, "not the same for everyone");
   ok(P.play(d, P.good(1), 80).over === "done", n, "can't be done");
   seen.add(JSON.stringify([d.rows, d.orders]));
+  /* three stars mean about the same every morning: twelve others try it too */
+  const others = Array.from({ length: 12 }, (_, i) => P.play(d, P.good(100 + i), 80)).filter((s) => s.over === "done"),
+    q = d.par[0] / Math.min(...others.map((s) => s.used));
+  ok(d.par[0] < d.par[1], n, "strange limits", d.par);
+  if (q > 1.3) loose.push(q);
+  if (q > 1.5) gift.push(q);
+  /* more than a fifth fewer than any of them needed */
+  if (q < 0.8) never.push(q);
 }
+ok(loose.length <= 9 && gift.length <= 5, "three stars for hardly anything", loose, gift.length);
+ok(never.length <= 2, "three stars out of reach", never);
 ok(seen.size === 60, "the same day twice");
 
 console.log(

@@ -52,10 +52,16 @@ export interface State {
 }
 export const total = (p: Plate) => p.reduce((a, b) => a + b, 0);
 export const wide = (d: Day) => Math.max(...d.rows.map((r) => r.length));
+const ofDay = new WeakMap<Day, boolean[]>();
+/** Is there a place, or is it a hole or the edge? Asked some hundred thousand times when a morning is made. */
 export const isPlace = (d: Day, i: number) => {
-  const w = wide(d),
-    c = d.rows[Math.floor(i / w)]?.[i % w];
-  return c !== undefined && c !== " ";
+  let all = ofDay.get(d);
+  if (!all) {
+    const w = wide(d);
+    all = d.rows.flatMap((r) => Array.from({ length: w }, (_, x) => (r[x] ?? " ") !== " "));
+    ofDay.set(d, all);
+  }
+  return all[i] ?? false;
 };
 const nextTo = new WeakMap<Day, number[][]>();
 /** The places that touch, left right up down. */
