@@ -34,7 +34,10 @@ let mode: Mode = "menu",
   /** So long the day's tip stays, and so long a piece of news. */
   tip = 0,
   news = 0,
-  kept = 0;
+  kept = 0,
+  /** On the first day: nobody has walked yet, and so long the word about dragging stays after a tap that did nothing. */
+  unmoved = false,
+  tapped = 0;
 const save = load(),
   only = (...on: string[]) => {
     for (const el of ["menu", "hud", "left", "loop", "card", "ad", "hint", "note"]) show(el, on.includes(el));
@@ -81,6 +84,8 @@ const start = (id: string, fresh = false) => {
   mode = "run";
   snd.air.on = true;
   tip = d === days[0] || from ? 0 : 6;
+  unmoved = d === days[0] && !from;
+  tapped = 0;
   if (from) note(t("You go on where you stopped."));
   else note(`${t("Day {n}", { n: list.label(d.id) })}: ${t(d.name)}`, 3);
   between.played(`${figures(list.label(d.id))} ${t(d.name)}`, d.id);
@@ -338,6 +343,7 @@ let goal: Spot | null = null;
 const guide = () => {
   const a = advice(camp);
   goal = a.goal;
+  if (unmoved || tapped > 0) return say(t("Hold down anywhere and drag to walk and swim."));
   if (tip > 0 && camp.net.mode === "idle") return say(t(day.tip));
   say(t(a.say === "buy" ? BUY[a.sign!.what] : SAYS[a.say]));
 };
@@ -373,6 +379,11 @@ const tick = (dt: number) => {
     for (const e of camp.ev) tell(e);
     if (live) {
       tip -= dt;
+      tapped -= dt;
+      if (Math.hypot(camp.you.vx, camp.you.vz) > 1) {
+        unmoved = false;
+        tapped = 0;
+      }
       guide();
       paintHud();
       if ((kept += dt) > 6) {
@@ -430,7 +441,7 @@ const cv = $("cv"),
   knob = $("knob"),
   REACH = 56,
   keys = new Set<string>();
-let stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
+let stick: { id: number; x: number; y: number; dx: number; dy: number; went?: boolean } | null = null;
 const letGo = () => {
   stick = null;
   keys.clear();
@@ -469,10 +480,12 @@ addEventListener("pointermove", (e) => {
   }
   stick.dx = dx / REACH;
   stick.dy = dy / REACH;
+  if (d > REACH * 0.14) stick.went = true;
   knob.style.transform = `translate(${dx}px,${dy}px)`;
 });
 const up = (e: PointerEvent) => {
   if (stick?.id !== e.pointerId) return;
+  if (e.type === "pointerup" && !stick.went && day === days[0]) tapped = 4;
   stick = null;
   show("stick", false);
 };
