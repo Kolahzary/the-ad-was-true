@@ -2584,7 +2584,24 @@ const GAMES = {
       judge.tick(0);
     });
     await see("somebody sits on the bench");
-    /* a test shows that it wasn't you who hid it. That happens in one way only */
+    /* a test shows that it wasn't you */
+    await page.evaluate(() => {
+      const click = (q) => document.querySelector(q).click();
+      for (let n = 0; n < 300; n++) {
+        begin("you");
+        for (const i of [n % 5, (n + 1 + (Math.floor(n / 5) % 4)) % 5]) {
+          click(`#tests [data-t="${i}"]`);
+          click("#do");
+          wait();
+        }
+        if (!judge.open().includes(1 << 6)) break;
+      }
+      dispatchEvent(new KeyboardEvent("keydown", { key: "7" }));
+      click("#do");
+      wait();
+    });
+    await see("it wasn't you");
+    /* and that it wasn't you who hid it. That happens in one way only */
     await page.evaluate(() => {
       const click = (q) => document.querySelector(q).click();
       for (let n = 0; n < 300 && judge.s.log.map((x) => x.out).join() !== "small,nothing"; n++) {
