@@ -21,6 +21,8 @@ export interface Memo {
   walk: Record<string, number>;
   face: Record<string, { f: number; back: boolean }>;
   glad: Record<string, number>;
+  /** How far each gate is open, 0 to 1. */
+  gate: Record<string, number>;
   sway: number;
   prints: { x: number; y: number; t: number }[];
 }
@@ -33,6 +35,7 @@ export const memo = (W: R.World): Memo => ({
   walk: {},
   face: {},
   glad: {},
+  gate: Object.fromEntries(W.places.filter((p) => p.site.what === "gate").map((p) => [p.site.id, +(p.done || p.open)])),
   sway: 0,
   prints: [],
 });
@@ -47,9 +50,22 @@ export const ease = (W: R.World, m: Memo, dt: number) => {
   }
   for (const k in m.shake) if ((m.shake[k] -= dt) <= 0) delete m.shake[k];
   for (const k in m.glad) if ((m.glad[k] -= dt) <= 0) delete m.glad[k];
+  for (const p of W.places)
+    if (p.site.what === "gate") {
+      const to = +(p.done || p.open),
+        was = m.gate[p.site.id];
+      m.gate[p.site.id] = to > was ? Math.min(to, was + dt * 5) : Math.max(to, was - dt * 5);
+    }
   for (const p of m.prints) p.t += dt;
   while (m.prints.length && m.prints[0].t > 6) m.prints.shift();
 };
+/** Which gate of this place it is: each has its color and its sign. */
+export const which = (W: R.World, id: string) =>
+  W.places.filter((p) => p.site.what === "gate").findIndex((p) => p.site.id === id);
+/** Is somebody on the plate right now? */
+export const stoodOn = (W: R.World, p: R.Place) =>
+  Math.hypot(R.mid(W, p.spot)[0] - W.you.x, R.mid(W, p.spot)[1] - W.you.y) < 0.75 ||
+  W.men.some((m) => m.goal?.k === "stand" && m.goal.at === p.site.id && !m.path.length);
 const isRock = (W: R.World, i: number) => {
   const q = W.map[i];
   if (q === "#") return true;
@@ -347,6 +363,18 @@ export const draw = (g: G, W: R.World, v: View, m: Memo, t: number, extra?: (g: 
     g.fill();
   }
   g.globalAlpha = 1;
+  /* the plates */
+  for (const p of W.places)
+    if (p.site.what === "gate" && R.known(W, p)) {
+      const [x, y] = at(p.spot);
+      A.plate(g, x, y, which(W, p.site.id), p.done || stoodOn(W, p) ? 1 : 0);
+      /* the stones lie around it */
+      const n = Math.min(8, Math.ceil((p.has.stone / (p.site.stone ?? 1)) * 8));
+      for (let i = 0; i < n; i++) {
+        const a = (i / 8) * Math.PI * 2 - 2.2;
+        A.good(g, "stone", x + Math.cos(a) * 19, y + 8 + Math.sin(a) * 11, 0.62);
+      }
+    }
   /* where one stands at the saw and at the places */
   if (W.saw && R.sawKnown(W)) {
     const [x, y] = at(W.saw.c);
@@ -388,6 +416,24 @@ export const draw = (g: G, W: R.World, v: View, m: Memo, t: number, extra?: (g: 
               (Math.min(...ys) + Math.max(...ys)) / 2,
               part,
               p.push && !W.over ? Math.sin(t * 31) * (p.push / p.site.folk!) : 0,
+            ),
+        ]);
+    } else if (p.site.what === "gate") {
+      const rows = new Map<number, number[]>();
+      for (const c of p.cells) rows.set(Math.floor(c / W.w), [...(rows.get(Math.floor(c / W.w)) ?? []), c % W.w]);
+      const last = Math.max(...rows.keys());
+      for (const [r, l] of rows)
+        all.push([
+          r + 0.55,
+          () =>
+            A.stakes(
+              g,
+              Math.min(...l) * U,
+              (r + 0.62) * U,
+              l.length,
+              which(W, p.site.id),
+              m.gate[p.site.id] ?? 0,
+              r === last,
             ),
         ]);
     } else if (p.site.what === "well") {
@@ -475,7 +521,8 @@ export const draw = (g: G, W: R.World, v: View, m: Memo, t: number, extra?: (g: 
             back: (fc.back && q.path.length > 0) || pushes(W, q),
             push: pushes(W, q),
             walk: m.walk[q.id],
-            act: q.busy && !q.path.length && q.job !== "carry" && !pushes(W, q) ? (q.job ?? "") : "",
+            act:
+              q.busy && !q.path.length && q.job !== "carry" && q.job !== "stand" && !pushes(W, q) ? (q.job ?? "") : "",
             load: q.load,
             glad: m.glad[q.id],
             bored: idle || (q.goal !== null && !q.busy),
@@ -499,6 +546,17 @@ export const draw = (g: G, W: R.World, v: View, m: Memo, t: number, extra?: (g: 
   /* what is missing */
   for (const p of W.places) {
     if (p.done || !R.known(W, p)) continue;
+    if (p.site.what === "gate") {
+      const on = stoodOn(W, p);
+      A.waits(g, at(p.spot)[0], at(p.spot)[1] - (on ? 70 : 32), {
+        n: which(W, p.site.id),
+        who: !on,
+        stone: Math.max(0, R.lacks(p, "stone")),
+        first: W.first === p.site.id,
+        time: t,
+      });
+      continue;
+    }
     const xs = p.cells.map((i) => at(i)[0]),
       ys = p.cells.map((i) => at(i)[1]);
     A.wish(

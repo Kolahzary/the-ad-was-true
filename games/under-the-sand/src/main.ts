@@ -6,7 +6,7 @@ import * as A from "./art";
 import { C, done, line, mix, oval, words } from "./brush";
 import { maps, stage } from "./maps";
 import * as R from "./rules";
-import { draw, ease, memo, type Memo, type View } from "./scene";
+import { draw, ease, memo, stoodOn, which, type Memo, type View } from "./scene";
 import { air, play, pluck, wake } from "./sound";
 import { todayOf } from "./today";
 
@@ -36,6 +36,8 @@ let W: R.World = R.begin(maps[0]),
   heyT = 0,
   /** Who is asked what to do, and who still waits for a first word. */
   asked = "",
+  /** Which gate is asked about: who stands on its plate? */
+  plate = "",
   queue: string[] = [],
   told = "",
   /** Until when the page says how a rock moves. */
@@ -48,7 +50,14 @@ const bits = makeBits();
 const store = () => keep("sand", JSON.stringify(save));
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const isToday = () => W.c.id === "today";
-const NAME: Record<R.Job, string> = { dig: "Dig", chop: "Chop", carry: "Carry", saw: "Saw", build: "Build" };
+const NAME: Record<R.Task, string> = {
+  dig: "Dig",
+  chop: "Chop",
+  carry: "Carry",
+  saw: "Saw",
+  build: "Build",
+  stand: "on the plate",
+};
 const GOOD: Record<string, string> = {
   dig: "is quick with the shovel",
   chop: "is quick with the axe",
@@ -121,7 +130,19 @@ const icon = (el: HTMLCanvasElement, k: R.Job, s = 44) =>
     A.tool(q, k, k === "carry" ? 1.25 : 1.08);
   });
 
+/** The sign of a gate, as on its plate. */
+const mark = (el: HTMLCanvasElement, id: string, s = 27) =>
+  small(el, s, s, (q) => {
+    q.scale(s / 27, s / 27);
+    oval(q, 0, 0, 11);
+    done(q, A.GATE[which(W, id)], 2);
+    A.sign(q, 0, 0, 6.5, which(W, id), "#fff", 0);
+  });
+
 /* ---------- who does what ---------- */
+/** The gates somebody can stand for: the plate is found, and it is not open for good. */
+const plates = () => W.places.filter((p) => p.site.what === "gate" && !p.done && R.known(W, p));
+const canReach = (m: R.Man, p: R.Place) => R.flood(W, R.cellAt(W, m.x, m.y))[p.spot] >= 0;
 const hands = () => W.men.filter((m) => m.state === "up" && m.folk.good !== "sniff");
 let shown = "";
 const crew = () => {
@@ -146,7 +167,8 @@ const crew = () => {
     face(a, m.folk.name, 40, bored);
     /* no job yet: no picture of one. A canvas nobody has drawn on would be a big yellow box */
     c.hidden = !m.job;
-    if (m.job) icon(c, m.job, 27);
+    if (m.job === "stand") mark(c, m.post);
+    else if (m.job) icon(c, m.job, 27);
     b.classList.toggle("bored", bored);
     b.setAttribute(
       "aria-label",
@@ -156,7 +178,7 @@ const crew = () => {
 };
 /** What lies ready for each job. */
 const ready = (): Record<R.Job, string> => {
-  const open = W.places.filter((p) => !p.done && R.known(W, p)),
+  const open = W.places.filter((p) => !p.done && p.site.what !== "gate" && R.known(W, p)),
     d = R.flood(W, R.cellAt(W, W.you.x, W.you.y)),
     lying =
       [...W.piles.values()].reduce((a, l) => a + R.sum(l), 0) +
@@ -193,17 +215,75 @@ const ask = (id: string, first = false) => {
   keys.clear();
   const e = $("ask"),
     r = ready(),
-    dog = m.folk.good === "sniff";
+    dog = m.folk.good === "sniff",
+    stand = plates()
+      .map(
+        (p) =>
+          `<button data-g="${p.site.id}" class="${m.post === p.site.id && m.job === "stand" ? "on" : ""}"><canvas></canvas><b>${m.post === p.site.id && m.job === "stand" ? "Stands on the plate" : "Stand on the plate"}</b></button>`,
+      )
+      .join("");
   e.innerHTML = dog
-    ? `<div class="who"><canvas></canvas><div><h2>Biscuit!</h2><p>A dog. Nobody has to tell him anything: he digs where people are.</p></div></div><button class="go" id="good">Good dog</button>`
+    ? `<div class="who"><canvas></canvas><div><h2>Biscuit!</h2><p>A dog. Nobody has to tell him anything: he digs where people are.</p></div></div><div class="stand">${stand}</div><button class="go" id="good">${m.job === "stand" ? "Dig again" : "Good dog"}</button>`
     : `<div class="who"><canvas></canvas><div><h2>${first ? `This is ${m.folk.name}` : m.folk.name}</h2><p>${GOOD[m.folk.good]}.</p></div></div><div class="jobs">${R.JOBS.map(
         (j) =>
           `<button data-j="${j}" class="${m.job === j ? "on" : ""}" aria-label="${NAME[j]}: ${r[j]}${m.folk.good === j ? `, ${m.folk.name} is good at it` : ""}">${m.folk.good === j ? '<svg viewBox="0 0 24 24"><path d="m12 2 3 7 7 .6-5.300 4.700 1.700 7.200L12 17.500l-6.400 4 1.700-7.200L2 9.600 9 9z"/></svg>' : ""}<canvas></canvas><b>${NAME[j]}</b><i>${r[j]}</i></button>`,
-      ).join("")}</div>`;
+      ).join("")}</div><div class="stand">${stand}</div>`;
   face(e.querySelector("canvas")!, m.folk.name, 62);
+  for (const b of e.querySelectorAll<HTMLElement>("[data-g]")) mark(b.querySelector("canvas")!, b.dataset.g!);
   for (const b of e.querySelectorAll<HTMLElement>("[data-j]"))
     icon(b.querySelector("canvas")!, b.dataset.j as R.Job, 46);
   show("ask", true);
+};
+/** A plate was tapped: who stands here? */
+const askPlate = (site: string) => {
+  const p = plates().find((p) => p.site.id === site);
+  if (!p || (mode !== "play" && mode !== "ask")) return;
+  mode = "ask";
+  asked = "";
+  plate = site;
+  stick = null;
+  keys.clear();
+  const on = R.onPost(W, site),
+    l = W.men.filter((m) => m.state === "up"),
+    can = l.filter((m) => canReach(m, p)),
+    lack = R.lacks(p, "stone"),
+    e = $("ask");
+  e.innerHTML = `<div class="who"><canvas></canvas><div><h2>Who stands here?</h2><p>${
+    lack > 0
+      ? lack > 1
+        ? `The gate stays open as long as somebody does. With ${lack} more stones here it stays open for good.`
+        : "The gate stays open as long as somebody does. With one more stone here it stays open for good."
+      : "The gate stays open as long as somebody does."
+  }${l.length && !can.length ? " Nobody else gets here: stand on it yourself." : l.length ? "" : " For now that is you."}</p></div></div><div class="folk" style="--n:${l.length > 5 ? Math.ceil(l.length / 2) : Math.max(l.length, 4)}">${l
+    .map(
+      (m) =>
+        `<button data-p="${m.id}" class="${m === on ? "on" : ""}" ${can.includes(m) || m === on ? "" : "disabled"} aria-label="${m.folk.name}${m.folk.good === "sniff" ? "" : `, good at: ${NAME[m.folk.good as R.Job]}`}${can.includes(m) ? "" : ", can't get here"}"><canvas></canvas>${m.folk.good === "sniff" ? "" : "<canvas></canvas>"}<b>${m.folk.name}</b></button>`,
+    )
+    .join("")}</div>${
+    on || lack > 0
+      ? `<div class="two">${on ? `<button data-p="">Nobody</button>` : ""}${lack > 0 ? `<button data-first>${W.first === site ? "Stones not first" : "Stones here first"}</button>` : ""}</div>`
+      : ""
+  }`;
+  small(e.querySelector("canvas")!, 62, 62, (q) => {
+    q.scale(1.35, 1.35);
+    A.plate(q, 0, -3, which(W, site), 0);
+  });
+  for (const b of e.querySelectorAll<HTMLElement>(".folk button")) {
+    const m = W.men.find((m) => m.id === b.dataset.p)!,
+      [a, c] = b.querySelectorAll("canvas");
+    face(a, m.folk.name, 44);
+    if (c) icon(c, m.folk.good as R.Job, 24);
+  }
+  show("ask", true);
+};
+/** Somebody goes to the plate, or nobody stands there any more. */
+const send = (who: string, site: string) => {
+  R.post(W, who || null, site);
+  play("tap");
+};
+const first = (site: string) => {
+  W.first = W.first === site ? "" : site;
+  for (const m of W.men) if (m.job === "carry" && !R.sum(m.load)) m.goal = null;
 };
 const answer = (j?: R.Job) => {
   if (mode !== "ask") return;
@@ -214,15 +294,27 @@ const answer = (j?: R.Job) => {
   const m = W.men.find((m) => m.id === asked);
   /* nobody goes without a first job */
   if (!j && m && !m.job && m.folk.good !== "sniff") R.give(W, asked, m.folk.good);
-  asked = "";
+  asked = plate = "";
   mode = "play";
   show("ask", false);
   crew();
   if (queue.length) ask(queue.shift()!, true);
 };
+/* On a phone the tap that opens the card also clicks on whatever of the card is under the finger then. Only a finger that came
+   down on the card counts, and a key. */
+let pressed = false;
+addEventListener("pointerdown", (e) => (pressed = $("ask").contains(e.target as Node)), true);
 $("ask").onclick = (e) => {
   const b = (e.target as HTMLElement).closest("button");
-  if (b) answer(b.dataset.j as R.Job | undefined);
+  if (!b || (e.detail && !pressed)) return;
+  if (b.dataset.g !== undefined) send(asked, b.dataset.g);
+  else if (b.dataset.p !== undefined) send(b.dataset.p, plate);
+  else if (b.dataset.first !== undefined) first(plate);
+  else if (b.id === "good") {
+    const m = W.men.find((m) => m.id === asked);
+    if (m?.job === "stand") R.post(W, null, m.post);
+  }
+  answer(b.dataset.j as R.Job | undefined);
 };
 $("crew").onclick = (e) => {
   const id = (e.target as HTMLElement).closest("button")?.dataset.id;
@@ -247,7 +339,7 @@ const setUp = (w: R.World) => {
   flies = [];
   floats = [];
   queue = [];
-  asked = "";
+  asked = plate = "";
   bits.clear();
   stick = null;
   keys.clear();
@@ -331,6 +423,7 @@ const happened = (e: R.Event) => {
         tower: "What a view!",
         well: "Water! Everybody is quicker.",
         rock: "It rolls away!",
+        gate: "It stays open!",
       }[p.site.what],
       x,
       y - 1.2,
@@ -341,6 +434,11 @@ const happened = (e: R.Event) => {
       bits.burst(x * A.U + 20, y * A.U + 20, 22, ["#9893b2", "#c4c0d8", C.sandL], 210, 320, 7, 0.8, 1);
     if (p.site.what === "well" || p.site.what === "tower")
       for (const m of W.men) if (m.state === "up") M.glad[m.id] = 1.2;
+  } else if (e.is === "gate") {
+    const l = W.places.find((p) => p.site.id === e.site)!.cells.map(at);
+    if (!l.some((c) => seen(...c))) return;
+    play(e.open ? "open" : "shut");
+    for (const [x, y] of l) bits.burst(x * A.U, y * A.U + 6, 4, [C.sand, C.sandD], 70, 260, 4, 0.45);
   } else if (e.is === "found") {
     const m = W.men.find((m) => m.id === e.who)!;
     play(m.folk.good === "sniff" ? "bark" : "found");
@@ -429,8 +527,9 @@ const menu = () => {
     d = dayNow();
   $("total").innerHTML = `<b>${got}</b> of ${maps.length * 3} stars`;
   /* somebody who had found everybody before there were more places */
-  if (maps.slice(0, OLD).every((m) => save.done[m.id]) && !maps.slice(OLD).some((m) => save.done[m.id]))
-    $("total").insertAdjacentHTML("afterbegin", `${maps.length - OLD} new places are waiting!<br>`);
+  const old = OLD.find((n) => !maps.slice(n).some((m) => save.done[m.id]));
+  if (old && maps.slice(0, old).every((m) => save.done[m.id]))
+    $("total").insertAdjacentHTML("afterbegin", `${maps.length - old} new places are waiting!<br>`);
   $("go").textContent = `Play: ${now.name}`;
   $("go").onclick = () => start(now.id);
   $("today").querySelector("b")!.innerHTML =
@@ -453,8 +552,8 @@ const menu = () => {
       b.onclick = () => start(maps[i].id);
     });
 };
-/** So many places there were at first. */
-const OLD = 10;
+/** So many places there were at first, and later. */
+const OLD = [10, 22];
 /** A map as a small picture: sand, or what was under it. */
 const picture = (c: HTMLCanvasElement, m: R.Chart, found: boolean) => {
   const w = R.begin(m);
@@ -489,7 +588,7 @@ const pause = () => {
   stick = null;
   keys.clear();
   card(
-    `<h2>${W.c.name}</h2><p>Find everybody before the storm. Three stars with ${W.c.left[0]} seconds left, two with ${W.c.left[1]}.</p><p>Tap a face to give somebody another job. Tap what has to be built, and everybody brings things there first.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Maps</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${W.c.name}</h2><p>Find everybody before the storm. Three stars with ${W.c.left[0]} seconds left, two with ${W.c.left[1]}.</p><p>Tap a face to give somebody another job. Tap what has to be built, and everybody brings things there first.${W.places.some((p) => p.site.what === "gate") ? " Tap a plate to say who stands on it." : ""}</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Maps</button></div><div class="two"><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(W.c.id);
@@ -591,13 +690,23 @@ addEventListener("pointercancel", let_go);
 const tapped = (X: number, Y: number) => {
   const x = V.x + (X - V.w / 2) / V.k,
     y = V.y + (Y - V.h / 2) / V.k,
-    m = hands()
+    /* the dog can stand on a plate, so with one he can be asked too */
+    m = W.men
+      .filter((m) => m.state === "up" && (m.folk.good !== "sniff" || plates().length))
       .map((m) => ({ m, d: Math.hypot(m.x - x, m.y - 0.6 - y) }))
       .sort((a, b) => a.d - b.d)[0];
   let p: R.Place | null = null,
     v = 1.6;
   for (const q of W.places) {
     if (q.done || !R.known(W, q)) continue;
+    /* a gate: the plate counts as much as the stakes */
+    if (q.site.what === "gate") {
+      const d = Math.hypot(R.mid(W, q.spot)[0] - x, R.mid(W, q.spot)[1] - 0.2 - y);
+      if (d < v) {
+        v = d;
+        p = q;
+      }
+    }
     const mid = q.cells.map((c) => R.mid(W, c)),
       d = Math.hypot(
         mid.reduce((a, c) => a + c[0], 0) / mid.length - x,
@@ -611,6 +720,9 @@ const tapped = (X: number, Y: number) => {
   if (m && m.d < 0.9 && m.d < v) {
     play("tap");
     ask(m.m.id);
+  } else if (p?.site.what === "gate") {
+    play("tap");
+    askPlate(p.site.id);
   } else if (p) {
     play("tap");
     W.first = W.first === p.site.id ? "" : p.site.id;
@@ -652,6 +764,8 @@ addEventListener("keydown", (e) => {
     if (m) ask(m.id);
     return;
   }
+  if (mode === "ask" && plate && /^[1-9]$/.test(e.key))
+    return $("ask").querySelectorAll<HTMLElement>(".folk button")[+e.key - 1]?.click();
   if (mode === "ask" && /^[1-5]$/.test(e.key)) return answer(R.JOBS[+e.key - 1]);
   const k = e.key.toLowerCase();
   if (mode !== "play" || !WAYS[k]) return;
@@ -718,6 +832,23 @@ const word = (): string => {
       if (all < n) return `${n} have to push at once. Find more people first.`;
       if (on + 1 < n) return `${n} have to push at once: you, and ${n - 1} with the job Build. Tap a face.`;
       if (!near) return "Now push with them.";
+    }
+  }
+  /* gates: a plate that nobody can get to, and the first time what a plate is for */
+  for (const p of plates()) {
+    const m = R.onPost(W, p.site.id);
+    if (m && !p.open && !canReach(m, p)) return `${m.folk.name} is behind the gate. Stand on the plate, then it opens.`;
+  }
+  if (W.c.id === "m23" && !save.done.m23) {
+    const p = W.places.find((p) => p.site.what === "gate")!,
+      close = p.cells.some((c) => Math.hypot(R.mid(W, c)[0] - W.you.x, R.mid(W, c)[1] - W.you.y) < 2.6);
+    if (!R.known(W, p)) return close ? "A gate. Somewhere in the sand there is a plate for it." : "";
+    if (!R.onPost(W, p.site.id)) {
+      if (!p.open && close) return "Somebody has to stand on the plate, or the gate is shut.";
+      if (stoodOn(W, p))
+        return hands().length
+          ? "It opens! Tap the plate: who stays here?"
+          : "It opens! But only while somebody stands here.";
     }
   }
   const h = W.you,
@@ -818,6 +949,16 @@ const paint = (dt: number) => {
   if (mode === "play" || mode === "ask") {
     for (const p of W.places) {
       if (p.done || !R.known(W, p)) continue;
+      if (p.site.what === "gate") {
+        const lack = R.lacks(p, "stone") > 0;
+        if (!stoodOn(W, p) || lack)
+          edge(...R.mid(W, p.spot), W.first === p.site.id ? C.gold : C.cream, () => {
+            oval(g, 0, 0, 11);
+            done(g, A.GATE[which(W, p.site.id)], 2);
+            A.sign(g, 0, 0, 6.5, which(W, p.site.id), "#fff", 0);
+          });
+        continue;
+      }
       const [x, y] = R.mid(W, p.cells[0]);
       edge(x, y, W.first === p.site.id ? C.gold : C.cream, () =>
         p.site.folk
@@ -1030,6 +1171,9 @@ Object.assign(window, {
     },
     get asked() {
       return asked;
+    },
+    get plate() {
+      return plate;
     },
     view: V,
     start,
