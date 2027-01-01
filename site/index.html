@@ -1297,7 +1297,9 @@
             const pic = a.querySelector(".pic"),
               n = found[folder(a)];
             pic.querySelector(".waits")?.remove();
-            if (!n || pic.querySelector(".new")) continue;
+            if (!n) continue;
+            /* who had finished it knows the game, whatever this phone remembers */
+            pic.querySelector(".new")?.remove();
             const mark = document.createElement("span");
             mark.className = "waits";
             mark.textContent = MORE(n)[a.dataset.more ?? "levels"];
@@ -1311,7 +1313,7 @@
         for (const a of tiles) {
           const pic = a.querySelector(".pic"),
             mark = pic.querySelector(".new");
-          if (!fresh.games.includes(folder(a))) mark?.remove();
+          if (!fresh.games.includes(folder(a)) || pic.querySelector(".waits")) mark?.remove();
           else if (!mark) pic.insertAdjacentHTML("beforeend", `<span class="new">${t("New")}</span>`);
         }
       };
