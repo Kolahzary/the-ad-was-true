@@ -3591,6 +3591,44 @@ const ringsApart = async (page, check, look) => {
   check(now[0] === 0, "won after midnight, it counts for the day before", ...now);
 };
 
+/** One week at the court: whoever taps through the talk goes on tapping when the end comes. It stays, and so does the way back. */
+const tappedThrough = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}one-week-at-the-court/index.html`);
+  await page.waitForFunction(() => window.court?.mode);
+  /* the worst answers, for both weeks */
+  for (const far of [false, true]) {
+    await page.evaluate((far) => {
+      far ? court.river(3) : court.fresh(undefined, 3);
+      for (let n = 0; n < 600 && court.mode !== "end"; n++) {
+        court.tick(0.5);
+        const b = court.beat,
+          tap = (s) => document.querySelector(s).click();
+        if (court.mode === "talk") tap("#on");
+        else if (court.mode === "rooms") tap("[data-room]:not(:disabled)");
+        else if (court.mode === "choice")
+          tap(
+            `[data-pick="${b.options(court.state).reduce((x, y) => (court.week.worth(y) < court.week.worth(x) ? y : x)).id}"]`,
+          );
+      }
+    }, far);
+    const now = () => page.evaluate(() => [court.mode, document.querySelector("#panel h2")?.textContent]),
+      end = await now(),
+      box = await page.locator("#new").boundingBox();
+    check(end[0] === "end", "the week doesn't end but is", ...end);
+    for (let n = 0; n < 5; n++) {
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(150);
+    }
+    const then = await now();
+    check(`${then}` === `${end}`, `five more taps on "${end[1]}" lead to`, ...then);
+    if (`${then}` !== `${end}`) continue;
+    check(await page.isVisible("#re"), "there is no way back on the card");
+    await look(`end ${far ? "across the river" : "at the court"}`);
+    /* and a moment later it takes a tap */
+    await page.click("#new");
+    check((await now())[0] !== "end", "the card never takes a tap");
+  }
+};
 /** One week at the court: the week across the river, from an old save to the bridge, and a way back after a lost one. */
 const acrossTheRiver = async (page, check, look) => {
   await page.goto(`${origin}${SITE}one-week-at-the-court/index.html`);
@@ -3671,6 +3709,36 @@ const acrossTheRiver = async (page, check, look) => {
   await page.click("#go");
   now = await page.evaluate(() => [court.beat.id, !!court.state.a]);
   check(now[0] === "coat" && !now[1], "a week from before goes on at", ...now);
+};
+
+/** The plague doctor: after a strange town comes another strange one, and after a town of the list the next of the list. */
+const nextTown = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-plague-doctor/index.html`);
+  await page.waitForFunction(() => window.doctor?.mode);
+  for (const [id, says, then] of [
+    ["strange", "A strange town", "strange"],
+    ["mill", "Next town", "market"],
+  ]) {
+    await page.evaluate((id) => {
+      doctor.start(id, true);
+      /* the last night: in the morning the ship is here */
+      doctor.state.night = doctor.town.nights - 1;
+      const give = document.getElementById("give");
+      for (let n = 0; n < 300 && doctor.mode !== "end"; n++) {
+        if (doctor.mode === "night") (give.dataset.end ? give : document.getElementById("moon")).click();
+        doctor.tick(0.1);
+      }
+    }, id);
+    check((await page.evaluate(() => [doctor.mode, doctor.state.won])).join() === "end,true", id, "is not won");
+    check((await page.textContent("#nx")) === says, `after ${id} the button says`, await page.textContent("#nx"));
+    await look(`after ${id}`);
+    await page.click("#nx");
+    check(
+      (await page.evaluate(() => doctor.town.id)) === then,
+      `after ${id} comes`,
+      await page.evaluate(() => doctor.town.id),
+    );
+  }
 };
 
 /** From nobody to boss: two days in a row. The night takes a second tap, what one has is still there in the morning, and it can be taken back. */
@@ -6791,8 +6859,11 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
     jobs.push({ run: (b) => visit(b, "hand to hand", size, false, handToHand) });
   }
-  if (games.includes("one-week-at-the-court"))
+  if (games.includes("one-week-at-the-court")) {
     jobs.push({ run: (b) => visit(b, "across the river", size, false, acrossTheRiver) });
+    jobs.push({ run: (b) => visit(b, "tapped through", size, false, tappedThrough) });
+  }
+  if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "next town", size, false, nextTown) });
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
   if (games.includes("the-winter-clearing") && games.includes("the-plague-doctor"))

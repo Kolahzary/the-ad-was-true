@@ -1,6 +1,6 @@
 // One week at the court: the pages, the stage and the notebook. The rules are in week.ts, the words in story.ts.
 // The week across the river is played on the same pages: abroad.ts and river.ts.
-import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still } from "../../../shared/kit";
+import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, starRow, still } from "../../../shared/kit";
 import { SAYS, SERVANTS, drawAbroad, finishFar, proved } from "./abroad";
 import { CUTS, HAIR, SKIN, bustOf } from "./people";
 import type { Look } from "./people";
@@ -660,6 +660,8 @@ const theEnd = () => {
   if (e.stars === 3)
     for (let i = 0; i < 4; i++)
       bits.burst(50 + i * 90, -230, 14, ["#ffc928", "#e2483d", "#fff", "#7fc4f0"], 190, 240, 4, 1.6, 2);
+  /* whoever still taps through the talk would begin a new week, and the way back would be gone */
+  settle($("panel"));
 };
 /** The week as it was when this was asked. */
 const whenAsked = (b: Choice, moves: string[], seed: number): W.State => {

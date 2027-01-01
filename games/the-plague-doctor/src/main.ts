@@ -532,8 +532,9 @@ const end = () => {
       markWon(save, town.id);
     }
     store();
+    /* a strange town is none of these, and another one comes after it */
     const i = TOWNS.indexOf(town),
-      next = TOWNS[i + 1];
+      next = i < 0 ? undefined : TOWNS[i + 1];
     const early = S.night < town.nights ? "No rats, nobody ill. " : "The ship with the doctors from the city is here. ";
     card(
       `${town.id === "strange" ? "" : `<div class="st big">${starRow(got)}</div>`}<h2>${gone ? "The town is through" : "The whole town is well"}</h2><p>${early}${gone ? `${gone === 1 ? "One had" : `${gone} had`} to leave for the next town.${got && town.id !== "strange" ? ` For ${got === 2 ? "three" : "two"} stars ${got === 2 ? "nobody has to" : `at most ${town.par[1]} may`}.` : ""} Why: ${because()}.` : "Nobody had to leave."}</p><button class="go" id="nx">${next ? "Next town" : "A strange town"}</button><div class="two"><button id="ag">${gone ? "Again" : "Play again"}</button><button id="lv">Towns</button></div>${gone ? backs(false, got < 3 && town.id !== "strange" ? town.par[got === 2 ? 0 : 1] : -1) : ""}`,
