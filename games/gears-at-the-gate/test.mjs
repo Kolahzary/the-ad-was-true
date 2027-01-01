@@ -303,6 +303,52 @@ for (const l of levels) {
     ok(keyOf(b, mine) === l.key, l.id, "the bulb builds", keyOf(b, mine));
   }
 }
+/* whoever has put gears of their own on the board and then does what the bulb says: nothing that turned gets stuck on the way, a machine that is
+   stuck already is freed before anything else, and in the end it is the machine that wins. In front of the lever, and with the last machine of a fight */
+{
+  let asked = 0,
+    freed = 0;
+  const dead = (b, mine) => {
+    const r = run(b, mine);
+    return r.stuck.length > 0 || r.heavy.length > 0;
+  };
+  for (const l of levels)
+    for (const late of l.then ? [false, true] : [false]) {
+      const b = boardOf(l),
+        f = late ? { t: 99, all: [] } : null,
+        sorted = (list) => keyOf(b, list).split(" ").sort().join(" "),
+        goal = sorted(gearsOf(b, (late && (l.later ?? l.then)?.[1]) || l.key));
+      for (const many of [1, 2, 3])
+        for (let n = 0; n < 60; n++) {
+          let mine = late ? gearsOf(b, l.key) : [];
+          const kinds = Object.keys(b.box).filter((k) => b.box[k]);
+          for (let put = 0, tries = 0; put < many && tries < 200; tries++) {
+            const g = { kind: kinds[Math.floor(random() * kinds.length)], at: Math.floor(random() * b.pegs.length) };
+            if (mine.filter((q) => q.kind === g.kind).length >= b.box[g.kind] || !fits(b, allOf(b, mine), g)) continue;
+            mine.push(g);
+            put++;
+          }
+          const own = keyOf(b, mine);
+          let was = dead(b, mine),
+            steps = 0;
+          if (was) freed++;
+          for (let a; (a = advice(l, b, mine, f)).next || a.away.length; steps++) {
+            if (steps > 60) break;
+            ok(!was || !a.next, l.id, "the bulb goes on with a stuck machine", own);
+            ok(!a.next || fits(b, allOf(b, mine), a.next), l.id, "the bulb's gear doesn't fit", own);
+            ok(a.next || a.away.every((g) => mine.includes(g)), l.id, "the bulb takes away what isn't there", own);
+            mine = a.next ? [...mine, a.next] : mine.filter((g) => g !== a.away[0]);
+            const now = dead(b, mine);
+            ok(was || !now, l.id, "the bulb makes the machine stuck", own);
+            was = now;
+          }
+          asked++;
+          ok(steps <= 60 && sorted(mine) === goal, l.id, "the bulb ends with", keyOf(b, mine), "after", own);
+        }
+    }
+  ok(freed > 50, "too few of them begin stuck to say anything", freed);
+  if (table) console.log(`${asked} boards with gears of one's own, ${freed} of them stuck before the bulb is asked`);
+}
 /* the last one of the third chapter with nine gears: two of them move */
 {
   const l = levels.find((q) => q.id === "last"),

@@ -1827,6 +1827,22 @@ const inTheFight = async (page, check, look) => {
   check((await says()) === "It runs!", "the hammer turns, and it still says", await says());
   await look("changed");
 };
+/** The bulb after a gear of one's own: it has that one taken away first and never puts one where the machine gets stuck. */
+const noJam = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
+  await page.click("#skip");
+  await page.evaluate(() => gears.start("rust"));
+  await lay(page, "s5,3");
+  check((await page.evaluate(() => gears.mine.length)) === 1, "the gear doesn't lie next to the crank");
+  const says = () => page.locator("#say").textContent();
+  await page.click("#hint");
+  check((await says()) === "Take the marked one away first.", "the bulb says", await says());
+  await look("first-away");
+  await lay(page, "s4,2");
+  check(await page.evaluate(() => gears.run.stuck.length === 3), "three in a ring turn");
+  await page.click("#hint");
+  check((await says()) === "Take the marked one away first.", "stuck, and the bulb says", await says());
+};
 /** Somebody who had done the first fifteen levels sees that there are more, and a belt drives what hangs on its far wheel. */
 const twoBelts = async (page, check, look) => {
   await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
@@ -7326,6 +7342,7 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "in the fight", size, false, inTheFight) },
       { run: (b) => visit(b, "half a machine", size, false, halfMachine) },
       { run: (b) => visit(b, "not yet", size, false, notYet) },
+      { run: (b) => visit(b, "no jam", size, false, noJam) },
       { run: (b) => visit(b, "two belts", size, false, twoBelts) },
     );
   if (games.includes("freezing-town")) jobs.push({ run: (b) => visit(b, "small fires", size, false, smallFires) });
