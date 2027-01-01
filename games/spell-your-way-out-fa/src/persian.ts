@@ -4,7 +4,7 @@ import { chapters } from "./scenes.ts";
 import "./things.ts";
 import "./words.ts";
 be({
-  save: "spell-fa",
+  save: "spellfa",
   chapters,
   /* the letters join: a word is shown in one piece */
   joined: true,

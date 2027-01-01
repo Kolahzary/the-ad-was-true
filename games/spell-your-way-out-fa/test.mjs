@@ -215,7 +215,7 @@ for (const [en, fa] of Object.entries(JSON.parse(readFileSync(new URL("texts/fa.
   const { ad, key, save, joined } = V,
     scene = levels.find((s) => s.id === ad.scene),
     S = begin(scene);
-  assert(save === "spell-fa" && joined);
+  assert(save === "spellfa" && joined);
   assert.deepEqual(
     [...ad.order].sort(),
     [...scene.letters].map((_, i) => i),
