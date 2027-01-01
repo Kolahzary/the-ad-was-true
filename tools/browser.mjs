@@ -5467,6 +5467,38 @@ const tapAhead = async (page, check, look) => {
 
 /* ---------- the place of the day, begun before midnight and won after it ---------- */
 /** How each game is won here: with the rules' own words where that is quick, without waiting for the pictures. */
+/** Bring the sheep home: "the last field" is said once, and the pause card says who wants the driest clover. */
+const lastField = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}bring-the-sheep-home/index.html`);
+  await page.waitForFunction(() => window.herd?.mode);
+  const win = (open) =>
+    page.evaluate((open) => {
+      herd.save.done = Object.fromEntries(herd.ids.slice(open).map((id) => [id, 1]));
+      herd.start(herd.ids[0]);
+      for (const i of herd.best()) {
+        herd.open(i);
+        for (let n = 0; n < 900 && herd.running; n++) herd.tick(0.1);
+      }
+      for (let n = 0; n < 60; n++) herd.tick(0.1);
+      return document.getElementById("card").textContent;
+    }, open);
+  const last = await win(1);
+  check(last.includes("That was the last field"), "the last field is won, and nobody says so", last);
+  const again = await win(0);
+  check(again.includes("Everybody is home"), "won once more, and there is no card", again);
+  check(
+    !again.includes("That was the last field"),
+    "all were won before, and it says again that this was the last one",
+  );
+  await look("won once more");
+  const rules = await page.evaluate(() => {
+    herd.start(herd.ids.find((id) => (herd.start(id), herd.f.black !== undefined)));
+    goBack();
+    return document.getElementById("card").textContent;
+  });
+  check(rules.includes("The black sheep wants"), "nobody says who wants the driest clover", rules);
+  await look("the rules with a black sheep");
+};
 const DAILY = {
   "bring-the-sheep-home": () => {
     for (const i of herd.best()) {
@@ -6638,6 +6670,7 @@ for (const size of SIZES) {
   for (const g of ["army-and-gates", "picnic-panic"])
     if (games.includes(g) && size === SIZES[0])
       jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, rewardFelt(g)) });
+  if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "last field", size, false, lastField) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
   if (games.includes("the-sushi-belt"))

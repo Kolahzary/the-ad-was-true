@@ -45,6 +45,8 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   /** Gates that were tapped while everybody was still running, in that order. They open one after the other. */
   queue: number[] = [],
   helped = false,
+  /** All fields were won before this one began: then it isn't the last one any more. */
+  wonAll = false,
   /** The day whose place is open. It stays that day, also when it is won after midnight or tried again. */
   day = 0,
   hint: { i: number; till: number } | null = null,
@@ -162,6 +164,7 @@ const start = (id: string) => {
   wake();
   if (mode === "menu" || !day) day = dayNow();
   set(id === "today" ? dayField() : fields.find((x) => x.id === id)!);
+  wonAll = fields.every((x) => save.done[x.id]);
   mode = "play";
   only("hud", "panel");
   $("card").innerHTML = "";
@@ -229,7 +232,7 @@ const help = () => {
 };
 const TOLD: Record<string, string> = {
   sheep: "Sheep run to the barn. If they can't, then to the greenest clover: count the blossoms.",
-  black: "It wants the driest clover, and goes into the barn only when all others are in.",
+  black: "The black sheep wants the driest clover, and goes home when all others are in.",
   fox: "The fox runs to whoever is nearest: a sheep or the hens.",
   dog: "The dog runs to the nearest fox or bone. A fox that he watches stays where it is.",
   dogOnly: "The dog runs to the nearest fox. A fox that he watches stays where it is.",
@@ -341,7 +344,7 @@ const won = () => {
   const i = fields.indexOf(now),
     to = fields.slice(i + 1).find((x) => !save.done[x.id]) ?? fields[i + 1],
     last = isToday() || !to,
-    ended = !isToday() && fields.every((x) => save.done[x.id]),
+    ended = !isToday() && !wonAll && fields.every((x) => save.done[x.id]),
     asleep = t(ASLEEP[(i + 4) % 4]);
   say("");
   wait = 1.5;
