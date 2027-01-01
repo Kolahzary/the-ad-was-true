@@ -6,7 +6,20 @@ import { U, head, isRoom, piece, sign } from "./art";
 import { C, box, curve, done, line, oval, type G } from "./brush";
 import { homes } from "./homes";
 import { houses } from "./plans";
-import { cellsOf, cover, granted, lost, solved, turned, type Flat, type Shape, type Spot, type Wish } from "./rules";
+import {
+  cellsOf,
+  cover,
+  granted,
+  lost,
+  packed,
+  solved,
+  turned,
+  unpacked,
+  type Flat,
+  type Shape,
+  type Spot,
+  type Wish,
+} from "./rules";
 import { IMG, doorsOf, draw, drop, faceOn, picture, sidesOf, sizeOf, wayTo, type Scene, type Shown } from "./scene";
 import { play, wake } from "./sound";
 import { todayOf } from "./today";
@@ -20,6 +33,8 @@ interface Save {
   seen: boolean;
   /** The day of the calendar that was finished last, and how many in a row. */
   today: { day: number; row: number };
+  /** The homes that were left half-furnished, as in rules.ts. The home of a day has the day in its name: today-20815. */
+  left?: Record<string, string>;
 }
 let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   f: Home = homes[0],
@@ -45,7 +60,20 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   adFinger: [number, number, number] | null = null,
   /** The piece that the keys move. */
   key = -1;
-const store = () => keep("flat", JSON.stringify(save));
+const store = () => keep("flat", JSON.stringify(save)),
+  leftAs = () => (f.id === "today" ? `today-${day}` : f.id),
+  /** Remembers where everything lies. An empty home is nothing to remember, and the homes of other days are over. */
+  remember = () => {
+    if (mode !== "play") return;
+    const id = leftAs(),
+      now = spots.some((s) => s) ? packed(spots, turns) : undefined,
+      old = Object.keys(save.left ?? {}).filter((k) => /^today-/.test(k) && k !== `today-${day}`);
+    if (now === save.left?.[id] && !old.length) return;
+    save.left = { ...save.left };
+    for (const k of [id, ...old]) delete save.left[k];
+    if (now) save.left[id] = now;
+    store();
+  };
 const bits = makeBits();
 const houseOf = (h: Flat) => houses.find((q) => q.id === h.id[0])!,
   nameOf = (h: Flat) => (h.id === "today" ? "Today's home" : houseOf(h).name),
@@ -333,10 +361,12 @@ const setup = (h: Home) => {
   night = 0;
   bits.clear();
 };
-const start = (id: string) => {
+const start = (id: string, empty = false) => {
   wake();
   if (mode === "menu" || !day) day = dayNow();
   setup(id === "today" ? todayOf(day) : homes.find((h) => h.id === id)!);
+  const was = empty ? null : unpacked(f, save.left?.[leftAs()]);
+  if (was) ({ spots, turns } = was);
   mode = "play";
   only("hud", "panel");
   $("name").textContent = nameOf(f);
@@ -346,6 +376,9 @@ const start = (id: string) => {
   look();
   size();
   count();
+  /* everything is in already, so something is wrong: it says so again */
+  if (spots.every((s) => s)) after();
+  remember();
   between.played(f.id === "today" ? nameOf(f) : `${nameOf(f)}, home ${f.id[1]}`, f.id);
 };
 const count = () => {
@@ -379,6 +412,7 @@ const near = (i: number, turn: number, cx: number, cy: number, far: number): Spo
   return best;
 };
 const after = () => {
+  remember();
   bad = [];
   lay();
   look();
@@ -411,6 +445,7 @@ const turn = (i: number) => {
   if (!s) {
     turns[i] = t;
     play("turn");
+    remember();
     return;
   }
   const [w, h] = boxOf(i),
@@ -496,6 +531,7 @@ const won = () => {
   });
   play("won");
   say(isRoom(f.pieces[0].kind) ? "It fits. The lights go on." : "It fits, and one can walk in.");
+  delete save.left?.[leftAs()];
   if (f.id === "today") wonDay(save.today, day);
   else {
     save.done[f.id] = 1;
@@ -596,7 +632,7 @@ const pause = () => {
     `<h2>${nameOf(f)}</h2><p>${room ? `Every square has to be filled, the front door opens into a hall or a living room, and from there one can walk to every room.${f.stairs ? " The stairs need one of them at each end." : ""}` : `Every square has to be filled. The carpet is the way: it begins at the door, and everything touches it.${f.stairs ? " Upstairs it begins at the stairs." : ""}`}</p>${wishList()}<button class="go" id="on">Go on</button><div class="two"><button id="ag">Empty it</button><button id="lv">The street</button><button data-all>All games</button></div>`,
   );
   $("on").onclick = resume;
-  $("ag").onclick = () => start(f.id);
+  $("ag").onclick = () => start(f.id, true);
   $("lv").onclick = menu;
 };
 const resume = () => {
@@ -968,6 +1004,7 @@ save = saved("flat", save);
 /* a save that somebody else wrote into */
 if (!save.done || typeof save.done !== "object") save.done = {};
 if (!save.today || typeof save.today !== "object") save.today = { day: 0, row: 0 };
+if (!save.left || typeof save.left !== "object") delete save.left;
 fonts().then(() => {
   if (save.seen) menu();
   else startAd();

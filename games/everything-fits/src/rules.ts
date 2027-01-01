@@ -94,6 +94,22 @@ export const cover = (f: Flat, spots: (Spot | null)[]) => {
   });
   return on;
 };
+/** A home that isn't done, in a few letters for the save: for every piece how it is turned, and its place, or -- while it waits. */
+export const packed = (spots: (Spot | null)[], turns: number[]) =>
+  spots.map((s, i) => `${(((s ? s.turn : turns[i]) % 4) + 4) % 4}${s ? `${s.x}${s.y}` : "--"}`).join(" ");
+/** And back again, or null if it doesn't fit: the home may be another one by now, or somebody else wrote into the save. */
+export const unpacked = (f: Flat, text: unknown): { spots: (Spot | null)[]; turns: number[] } | null => {
+  const l = typeof text === "string" ? text.split(" ") : [];
+  if (l.length !== f.pieces.length || !l.every((q) => /^[0-3](--|\d\d)$/.test(q))) return null;
+  const spots = l.map((q): Spot | null => (q[1] === "-" ? null : { turn: +q[0], x: +q[1], y: +q[2] })),
+    on = new Set<number>();
+  for (const [i, s] of spots.entries())
+    for (const c of s ? (cellsOf(f, f.pieces[i], s) ?? [-1]) : []) {
+      if (c < 0 || on.has(c)) return null;
+      on.add(c);
+    }
+  return { spots, turns: l.map((q) => +q[0]) };
+};
 export const touches = (f: Flat, on: Int8Array, a: number, b: number) => {
   for (let c = 0; c < on.length; c++)
     if (on[c] === a)

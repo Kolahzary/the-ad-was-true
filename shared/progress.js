@@ -93,7 +93,7 @@ const SHAPES = {
     ["done"],
   ),
   sand: like({ ...stars, best: each(num), today: like({ day: num, stars: num, row: num }, ["day"]) }, ["done"]),
-  flat: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
+  flat: like({ ...stars, left: each(text), today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   grass: like({ ...stars, left: each(text), calm: yes }, ["done"]),
   mend: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   house: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
