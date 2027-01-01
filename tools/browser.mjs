@@ -2114,6 +2114,15 @@ const noPlace = async (page, check, look) => {
     check(says === `It doesn't fit there: ${why}.`, kind, "on peg", peg, "and it says", says);
   }
   await look("no-place");
+  /* in the middle of three pegs, at the edge, where none is right under the finger */
+  const middle = await page.evaluate(() => {
+    const at = (i) => gears.at(i),
+      far = (i) => Math.hypot(at(i)[0] - (at(0)[0] + at(1)[0]) / 2, at(i)[1] - at(0)[1]),
+      third = Array.from({ length: 20 }, (_, i) => i + 2).sort((a, b) => far(a) - far(b))[0];
+    return [0, 1].map((k) => (at(0)[k] + at(1)[k] + at(third)[k]) / 3);
+  });
+  const says = await put("big", ...middle);
+  check(says === "It doesn't fit there: too close to the edge.", "between three pegs it says", says);
   check((await page.evaluate(() => gears.mine.length)) === 0, "a gear that doesn't fit stays");
   await page.evaluate(() => gears.start("swap"));
   const before = await page.locator("#say").textContent(),

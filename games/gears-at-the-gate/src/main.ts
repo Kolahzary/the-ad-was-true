@@ -192,13 +192,15 @@ const tray = () => {
   $("lever").textContent = t(stop ? "Stop" : "Pull");
   $("lever").classList.toggle("stop", stop);
 };
+/** How far from the finger a peg may be, in steps of the board. */
+const REACH = 1.75;
 /** The nearest peg on which the gear in the hand can sit. */
 const snap = (h: Held) => {
   const x = (h.x - ox) / u,
     y = (h.y - h.lift - oy) / u,
     all = allOf(b, mine);
   let at = -1,
-    best = 1.75;
+    best = REACH;
   b.pegs.forEach((p, i) => {
     const d = Math.hypot(p.x - x, p.y - y);
     if (d < best && fits(b, all, { kind: h.kind, at: i })) {
@@ -428,7 +430,8 @@ const refused = (h: Held) => {
     y = (h.y - h.lift - oy) / u,
     far = (p: { x: number; y: number }) => Math.hypot(p.x - x, p.y - y),
     at = b.pegs.reduce((best, p, i) => (far(p) < far(b.pegs[best]) ? i : best), 0);
-  if (far(b.pegs[at]) > 1) return "";
+  /* on the board a gear goes to any peg in reach, so it also says why there is none. Over its edge somebody is on the way to the box */
+  if (far(b.pegs[at]) > (x < 0 || y < 0 || x > b.w || y > b.h ? 1 : REACH)) return "";
   return t(WHY[obstacle(b, allOf(b, mine), { kind: h.kind, at }) || "gear"]);
 };
 const lay = () => {
