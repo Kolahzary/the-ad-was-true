@@ -38,6 +38,7 @@ jobs:
               node telegram/test.mjs
               node telegram/notes.test.mjs
               node telegram/news.test.mjs
+              node telegram/languages.test.mjs
               pnpm -r --filter './games/*' --filter '!save-the-dog' --filter '!pull-the-pin' --filter '!dig-to-the-fish' --filter '!army-and-gates' --filter '!king-on-the-wall' --filter '!save-the-king' run test
           # both halves use the Chrome that is on GitHub's machines. Together they are all of `pnpm browser`
           - name: browser, one half
