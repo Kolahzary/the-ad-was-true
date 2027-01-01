@@ -7946,6 +7946,9 @@ const overMidnight = (game) => async (page, check, look) => {
   await page.addInitScript(
     ([key, today]) => {
       window.requestAnimationFrame = () => 1;
+      /* on a slow computer the card at the end goes on waiting for a while after it is gone. Then it must hold no click */
+      const later = window.setTimeout;
+      window.setTimeout = (f, ms, ...more) => later(f, ms === 40 ? 5000 : ms, ...more);
       if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ done: {}, seen: true, today }));
     },
     [key, { day: day - 1, row: 4, stars: 3, used: 30 }],
