@@ -2399,6 +2399,8 @@ const GAMES = {
   "the-plague-doctor": async (page, see) => {
     await page.evaluate(() => {
       const el = (id) => document.getElementById(id);
+      /* a click by code is at 0, 0, and there lies a card that is hidden: the one before holds it. This one is beside everything */
+      window.tap = (b) => b.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: -1, clientY: -1 }));
       window.ticks = (n, dt = 0.05) => {
         for (let i = 0; i < n; i++) doctor.tick(dt);
       };
@@ -2424,24 +2426,23 @@ const GAMES = {
         ticks(1);
       };
       window.sleep = () => {
-        for (let i = 0; i < 4 && doctor.mode === "night"; i++)
-          (el("give").dataset.end ? el("give") : el("moon")).click();
+        for (let i = 0; i < 4 && doctor.mode === "night"; i++) tap(el("give").dataset.end ? el("give") : el("moon"));
         ticks(1);
       };
-      window.herb = (...all) => all.forEach((h) => document.querySelector(`#herbs [data-h="${h}"]`).click());
+      window.herb = (...all) => all.forEach((h) => tap(document.querySelector(`#herbs [data-h="${h}"]`)));
       /* whole days in which nobody gets a cup */
       window.days = (id, n) => {
         doctor.start(id, true);
         for (let i = 0; i < n; i++) {
           sleep();
-          el("mp").click();
-          el("evening").click();
+          tap(el("mp"));
+          tap(el("evening"));
         }
       };
     });
 
     /* every caption of the ad */
-    await page.evaluate(() => (doctor.menu(), document.getElementById("watch").click(), ticks(2)));
+    await page.evaluate(() => (doctor.menu(), tap(document.getElementById("watch")), ticks(2)));
     for (const n of [1, 2, 3, 4]) {
       await see(`the ad, ${n}`);
       await page.evaluate(() => {
@@ -2464,7 +2465,7 @@ const GAMES = {
       await see(`${id}, pause`);
       await page.evaluate(() => (goBack(), sleep()));
       await see(`${id}, the morning`);
-      await page.evaluate(() => (document.getElementById("mp").click(), ticks(1)));
+      await page.evaluate(() => (tap(document.getElementById("mp")), ticks(1)));
       await see(`${id}, the day`);
     }
     await page.evaluate(() => goBack());
@@ -2547,7 +2548,7 @@ const GAMES = {
           "market",
           [0, 1, 2].slice(0, n).map((w) => sick(w, 3)),
         );
-        document.getElementById("moon").click();
+        tap(document.getElementById("moon"));
       }, n);
       await see(`the moon, ${n} without a cup`);
     }
@@ -2558,7 +2559,7 @@ const GAMES = {
       await page.evaluate((cup) => {
         night("market", [sick(0, 3)]);
         herb(...cup);
-        document.getElementById("give").click();
+        tap(document.getElementById("give"));
         ticks(20);
       }, cup);
       await see(`the ${what} cup`);
@@ -2615,9 +2616,9 @@ const GAMES = {
       window.day = (id, more = {}, n = 1) => {
         days(id, n - 1);
         sleep();
-        document.getElementById("mp").click();
+        tap(document.getElementById("mp"));
         Object.assign(doctor.state, more);
-        document.querySelector("#houses button").click();
+        tap(document.querySelector("#houses button"));
         ticks(1);
       };
     });
@@ -2627,7 +2628,7 @@ const GAMES = {
       return doctor.town.houses.length;
     });
     for (let i = 0; i < houses; i++) {
-      await page.evaluate((i) => document.querySelector(`#houses [data-n="${i}"]`).click(), i);
+      await page.evaluate((i) => tap(document.querySelector(`#houses [data-n="${i}"]`)), i);
       await see(`house ${i}`);
     }
     for (const [what, more] of [
@@ -2643,13 +2644,13 @@ const GAMES = {
           fate.fill(all ? "ill" : "ok");
           fate[6] = "gone";
           fate[21] = "safe";
-          document.querySelector("#houses button").click();
+          tap(document.querySelector("#houses button"));
         },
         [more, what === "the rats go on"],
       );
       await see(`by day: ${what}`);
     }
-    await page.evaluate(() => (day("market"), document.querySelector('#houses [data-n="4"]').click()));
+    await page.evaluate(() => (day("market"), tap(document.querySelector('#houses [data-n="4"]'))));
     await see("by day: the cat lady's house");
 
     /* the ends */
@@ -2685,7 +2686,7 @@ const GAMES = {
     await page.evaluate(() => {
       day("mill");
       Object.assign(doctor.state, { patients: [], rats: [], night: 1 });
-      document.getElementById("evening").click();
+      tap(document.getElementById("evening"));
       ticks(1);
     });
     await see("the end: over early");
