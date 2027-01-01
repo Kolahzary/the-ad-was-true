@@ -6732,6 +6732,19 @@ const backAtTheStation = async (page, check, look) => {
   }
 };
 
+/** For visits that are about cards and taps only: a 3D game draws nothing, unless somebody wants the pictures. Without a graphics card, as on
+    GitHub's machines, drawing took most of their time. Other visits look at what each game draws. */
+const unseen =
+  (go) =>
+  async (page, ...more) => {
+    if (!pictures)
+      await page.addInitScript(() => {
+        for (const c of [window.WebGLRenderingContext, window.WebGL2RenderingContext])
+          for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"])
+            if (c?.prototype[k]) c.prototype[k] = () => {};
+      });
+    return go(page, ...more);
+  };
 /* ---------- the card after a loss, and somebody who is still tapping ---------- */
 /** How each game is lost at once: what it is called in the page, which level, the key that lets it begin, and what is done to it. */
 const JUST_LOST = {
@@ -7366,14 +7379,14 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "back in the middle", size, false, backInTheMiddle) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
   for (const g of games) {
-    if (JUST_LOST[g]) jobs.push({ run: (b) => visit(b, `tapping on ${g}`, size, false, tappingOn(g)) });
-    if (WON[g]) jobs.push({ run: (b) => visit(b, `tapping on, won ${g}`, size, false, tappingOn(g, WON[g])) });
+    if (JUST_LOST[g]) jobs.push({ run: (b) => visit(b, `tapping on ${g}`, size, false, unseen(tappingOn(g))) });
+    if (WON[g]) jobs.push({ run: (b) => visit(b, `tapping on, won ${g}`, size, false, unseen(tappingOn(g, WON[g]))) });
   }
   for (const g of games) {
     if (JUST_OVER[g])
-      jobs.push({ run: (b) => visit(b, `still tapping ${g}`, size, false, stillTapping(g, JUST_OVER)) });
+      jobs.push({ run: (b) => visit(b, `still tapping ${g}`, size, false, unseen(stillTapping(g, JUST_OVER))) });
     if (ALSO_LOST[g])
-      jobs.push({ run: (b) => visit(b, `still tapping, lost ${g}`, size, false, stillTapping(g, ALSO_LOST)) });
+      jobs.push({ run: (b) => visit(b, `still tapping, lost ${g}`, size, false, unseen(stillTapping(g, ALSO_LOST))) });
   }
   if (games.includes("from-nobody-to-boss"))
     jobs.push({ run: (b) => visit(b, "back and the card", size, false, backAndTheCard) });
@@ -7382,7 +7395,8 @@ for (const size of SIZES) {
   if (games.includes("the-last-train"))
     jobs.push({ run: (b) => visit(b, "back at the station", size, false, backAtTheStation) });
   for (const g of games)
-    if (JUST_WON[g]) jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, goneBeforeTheCard(g)) });
+    if (JUST_WON[g])
+      jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, unseen(goneBeforeTheCard(g))) });
   for (const g of games)
     if (DAILY[g]) jobs.push({ run: (b) => visit(b, `over midnight ${g}`, size, false, overMidnight(g)) });
   if (games.includes("escape-the-zombies"))
