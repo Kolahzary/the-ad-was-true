@@ -120,6 +120,8 @@ export interface Place {
   push: number;
   /** A gate: open right now. */
   open: boolean;
+  /** Who is in the gateway. When nobody stands on the plate any more, only they still get through. */
+  inside: string[];
 }
 export interface Saw {
   c: number;
@@ -285,6 +287,7 @@ export const begin = (c: Chart): World => {
         front,
         push: 0,
         open: false,
+        inside: [],
       });
       if (opens(q.site)) {
         open.add(q.site.id);
@@ -334,6 +337,18 @@ export const solid = (W: World, i: number) => {
   return false;
 };
 export const walkable = (W: World, i: number) => W.sand[i] <= THIN && !solid(W, i);
+/** Does somebody stand on the plate right now? */
+const held = (W: World, p: Place) =>
+  far(W, p.spot, W.you.x, W.you.y) < 0.75 ||
+  W.men.some((m) => m.goal?.k === "stand" && m.goal.at === p.site.id && !m.path.length);
+/** A gate that is only open because somebody is still in the gateway lets nobody else in. Otherwise whoever let it go could slip in
+ *  behind them, and then everybody is shut in. */
+const barred = (W: World, i: number, who: string) => {
+  if (!isLetter(W.map[i])) return false;
+  const p = W.places.find((p) => p.site.id === W.map[i]);
+  return !!p && p.site.what === "gate" && p.open && !p.done && !p.inside.includes(who) && !held(W, p);
+};
+const passes = (W: World, i: number, who: string) => walkable(W, i) && !barred(W, i, who);
 const clear = (W: World, i: number, deep = false) => {
   if (W.sand[i] <= 0) return;
   W.sand[i] = 0;
@@ -382,13 +397,13 @@ export const wants = (W: World, k: "log" | "stone") => {
 
 /* ---------- ways ---------- */
 /** From a point to every cell: how many steps. */
-export const flood = (W: World, from: number) => {
+export const flood = (W: World, from: number, who = "") => {
   const d = new Int32Array(W.w * W.h).fill(-1),
     list = [from];
   d[from] = 0;
   for (let i = 0; i < list.length; i++)
     for (const k of sides(W, list[i]))
-      if (d[k] < 0 && walkable(W, k)) {
+      if (d[k] < 0 && passes(W, k, who)) {
         d[k] = d[list[i]] + 1;
         list.push(k);
       }
@@ -443,7 +458,7 @@ const go = (W: World, m: Man, d: Int32Array, to: number, goal: NonNullable<Man["
 };
 const think = (W: World, m: Man) => {
   const at = cellAt(W, m.x, m.y),
-    d = flood(W, at),
+    d = flood(W, at, m.id),
     pick = <T>(l: T[], f: (q: T) => number) => {
       let best: T | null = null,
         v = 0;
@@ -688,10 +703,12 @@ const gates = (W: World) => {
   for (const p of W.places) {
     if (p.site.what !== "gate" || p.done || !known(W, p)) continue;
     const here = (x: number, y: number) => p.cells.some((c) => far(W, c, x, y) < 0.95),
-      open =
-        far(W, p.spot, W.you.x, W.you.y) < 0.75 ||
-        W.men.some((m) => m.goal?.k === "stand" && m.goal.at === p.site.id && !m.path.length) ||
-        (p.open && (here(W.you.x, W.you.y) || W.men.some((m) => m.state === "up" && here(m.x, m.y))));
+      on = held(W, p),
+      was = p.inside;
+    p.inside = W.men.filter((m) => m.state === "up" && here(m.x, m.y)).map((m) => m.id);
+    if (here(W.you.x, W.you.y)) p.inside.push("you");
+    if (!on) p.inside = p.inside.filter((id) => was.includes(id));
+    const open = on || (p.open && p.inside.length > 0);
     if (p.site.stone && p.has.stone >= p.site.stone) {
       p.done = p.open = true;
       if (W.first === p.site.id) W.first = "";
@@ -713,7 +730,7 @@ const others = (W: World) => {
     let v = RUN * (m.folk.good === "carry" || m.folk.good === "sniff" ? 1.25 : 1) * DT;
     while (v > 0 && m.path.length) {
       const next = m.path[0];
-      if (!walkable(W, next)) {
+      if (!passes(W, next, m.id)) {
         m.goal = null;
         m.path = [];
         break;
@@ -922,7 +939,7 @@ const free = (W: World, x: number, y: number) => {
     for (const v of [-SIZE, SIZE]) {
       const X = x + u,
         Y = y + v;
-      if (X < 0 || Y < 0 || X >= W.w || Y >= W.h || !walkable(W, cellAt(W, X, Y))) return false;
+      if (X < 0 || Y < 0 || X >= W.w || Y >= W.h || !passes(W, cellAt(W, X, Y), "you")) return false;
     }
   return true;
 };

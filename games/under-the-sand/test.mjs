@@ -206,6 +206,8 @@ maps.slice(GATES).forEach((c) => {
   R.post(w, b.id, "G");
   wait(3);
   put(w.you, g.cells[0]);
+  /* one step, as in a real game: nobody gets there without walking */
+  R.step(w, 0, 0);
   R.post(w, null, "G");
   wait(1);
   ok(g.open, "a gate shuts on somebody");
@@ -215,6 +217,38 @@ maps.slice(GATES).forEach((c) => {
   put(w.you, g.spot);
   wait(0.2);
   ok(g.open, "you can't stand on a plate");
+  /* whoever lets a gate go stays outside, also when somebody stands in the gateway: otherwise everybody could be shut in */
+  for (const who of ["you", "somebody"]) {
+    const s = R.begin(maps.find((m) => m.id === "m24")),
+      q = s.places.find((p) => p.site.what === "gate"),
+      [a, b] = s.men.filter((m) => m.folk.good !== "sniff"),
+      go = (secs, dx = 0, dy = 0) => {
+        for (let i = 0; i < secs * 30; i++) R.step(s, dx, dy);
+      };
+    /* there is sand only behind the gate, so a shovel wants to go in */
+    const line = Math.min(...q.cells.map((c) => Math.floor(c / s.w)));
+    s.sand.forEach((_, c) => (s.sand[c] = c < line * s.w ? s.sand[c] : 0));
+    a.state = b.state = "up";
+    put(a, q.spot);
+    R.give(s, a.id, "dig");
+    R.post(s, a.id, q.site.id);
+    const door = q.cells[q.cells.length - 1],
+      place = (m) => ([m.x, m.y] = R.mid(s, door));
+    put(b, q.spot);
+    place(who === "you" ? s.you : b);
+    if (who === "you") put(b, q.spot + s.w * 3);
+    go(0.3);
+    ok(q.open, who, "in the gateway, and it is shut");
+    R.post(s, null, q.site.id);
+    go(6);
+    ok(Math.floor(a.y) > line, "past", who, "in the gateway everybody gets in, and nobody is left outside", a.y, line);
+    if (who === "you") {
+      /* you can still go in yourself, and out again */
+      go(2, 0, -1);
+      ok(s.you.y < line, "you can't leave the gateway", s.you.y, line);
+      ok(!q.open, "the gate is open for nobody");
+    }
+  }
   /* and with enough stones it stays open, and whoever stood there goes back to work */
   const s = R.begin(maps.find((m) => m.id === "m25")),
     p = s.places.find((p) => p.site.stone);

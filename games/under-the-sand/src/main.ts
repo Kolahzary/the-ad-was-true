@@ -142,7 +142,7 @@ const mark = (el: HTMLCanvasElement, id: string, s = 27) =>
 /* ---------- who does what ---------- */
 /** The gates somebody can stand for: the plate is found, and it is not open for good. */
 const plates = () => W.places.filter((p) => p.site.what === "gate" && !p.done && R.known(W, p));
-const canReach = (m: R.Man, p: R.Place) => R.flood(W, R.cellAt(W, m.x, m.y))[p.spot] >= 0;
+const canReach = (m: R.Man, p: R.Place) => R.flood(W, R.cellAt(W, m.x, m.y), m.id)[p.spot] >= 0;
 const hands = () => W.men.filter((m) => m.state === "up" && m.folk.good !== "sniff");
 let shown = "";
 const crew = () => {
@@ -179,7 +179,7 @@ const crew = () => {
 /** What lies ready for each job. */
 const ready = (): Record<R.Job, string> => {
   const open = W.places.filter((p) => !p.done && p.site.what !== "gate" && R.known(W, p)),
-    d = R.flood(W, R.cellAt(W, W.you.x, W.you.y)),
+    d = R.flood(W, R.cellAt(W, W.you.x, W.you.y), "you"),
     lying =
       [...W.piles.values()].reduce((a, l) => a + R.sum(l), 0) +
       (open.some((p) => R.lacks(p, "plank") > 0) ? (W.saw?.plank ?? 0) : 0),
