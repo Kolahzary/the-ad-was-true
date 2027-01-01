@@ -181,5 +181,8 @@
   "Both farmers are inside.": "İki çiftçi de içeride.",
   "All three farmers are inside.": "Üç çiftçi de içeride.",
   "All four farmers are inside.": "Dört çiftçi de içeride.",
-  "Only the farmers are left, and they stand in front of a shut door. It has to go up.": "Geriye yalnızca çiftçiler kaldı, kapalı kapının önünde bekliyorlar. Kapı kalkmalı."
+  "Only the farmers are left, and they stand in front of a shut door. It has to go up.": "Geriye yalnızca çiftçiler kaldı, kapalı kapının önünde bekliyorlar. Kapı kalkmalı.",
+  "It doesn't fit there: too close to the edge.": "Oraya sığmaz: kenara çok yakın.",
+  "It doesn't fit there: the stone is in the way.": "Oraya sığmaz: taş engel oluyor.",
+  "It doesn't fit there: another gear is in the way.": "Oraya sığmaz: başka bir çark engel oluyor."
 }
