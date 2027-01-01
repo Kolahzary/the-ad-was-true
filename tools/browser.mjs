@@ -899,6 +899,8 @@ const ducks = async (page, check, look) => {
       await page.mouse.up();
       await pass(2);
     };
+  /* after a menu the picture is there with the next frame. On a busy computer the finger was first, and the line was lost: #560 */
+  await page.waitForSelector("#cv:visible");
   await dig([92, 112], [92, 204]);
   check(await page.evaluate(() => digfish.game.open[0] >= 0), "the duck floats, and its door is shut");
   await look("an open door");
@@ -1088,6 +1090,7 @@ const downhill = async (page, check, look) => {
   await page.click("#go");
   await look("what is new");
   await page.click("#ok");
+  await page.waitForSelector("#cv:visible");
   const settle = () =>
       page.evaluate(() => {
         for (let i = 0; i < 160; i++) king.tick(1 / 60);
@@ -1474,6 +1477,7 @@ const windTurns = async (page, check, look) => {
   await page.reload();
   await page.waitForFunction(() => window.warm?.mode === "menu");
   await page.evaluate(() => warm.go("it-turns"));
+  await page.waitForSelector("#cv:visible");
   const tip = () => page.textContent("#tip"),
     tap = async (at) => {
       const [x, y] = await page.evaluate((q) => warm.at(0, q), at);
@@ -1487,7 +1491,6 @@ const windTurns = async (page, check, look) => {
       await page.click(`#shelf [data-item="${item}"]`);
       const picked = await tip();
       await tap(at);
-      /* red now and then, and nobody knows why: this says what it looked like */
       const after = await page.evaluate((at) => {
         const [x, y] = warm.at(0, at),
           { id, tagName } = document.elementFromPoint(x, y) ?? {};
@@ -1717,6 +1720,7 @@ const fallingTowers = async (page, check, look) => {
   check(await card("An empty tower tips onto the next one"), "falling towers aren't explained");
   await look("what is new");
   await page.click("#ok");
+  await page.waitForSelector("#cv:visible");
   await tap(0);
   await tap(3);
   check(
