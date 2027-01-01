@@ -52,6 +52,6 @@ Everything goes through GitHub, so that nobody needs to know what another one re
 
 - Stay in your role. Something for another one is an issue, not a quick change on the side.
 - A yes from another role is not the owner's yes.
-- Only planning publishes, one after the other. Say so in the pull request before, and when main is free again.
+- Only planning publishes, or the owner. `tools/publish.mjs` lets one go after the other, nobody has to reserve main.
 - One computer for all: look how busy it is before long tests or rendering, and leave half of the processors free.
 - Nothing left to do is a fine result. Don't invent work, stop.
