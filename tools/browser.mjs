@@ -1461,6 +1461,60 @@ const tornBook = async (page, check, look) => {
   await look("a lost town");
 };
 
+/** Keep them warm: after a lost night one tap leads to the last hour from which it can still be won, from the card and after the bulb. */
+const lastGoodHour = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}keep-them-warm/index.html`);
+  await page.waitForFunction(() => window.warm?.levels);
+  await page.click("#skip");
+  /* does nothing until they are gone, or until one hour before that */
+  const waits = (id, less) =>
+      page.evaluate(
+        ([id, less]) => {
+          warm.save.known = [...warm.NEW];
+          const on = (n) => {
+            warm.go(id);
+            let i = 0;
+            for (; i < n && !warm.state.done; i++) warm.act({ do: "wait" });
+            return i;
+          };
+          const all = on(99);
+          if (less) on(all - 1);
+          else warm.over();
+          return all;
+        },
+        [id, less],
+      ),
+    winnable = () =>
+      page.evaluate(() => {
+        warm.hint();
+        for (let i = 0; i < 4000 && document.getElementById("tip").textContent === "Thinking…"; i++) warm.tick(0.02);
+        return warm.way.length > 0;
+      });
+  let far = 0;
+  for (const id of await page.evaluate(() => warm.levels.filter((_, i) => i % 5 === 4).map((l) => l.id))) {
+    const all = await waits(id, false),
+      says = await page.textContent("#bk");
+    await page.waitForFunction(() => !document.getElementById("card").style.pointerEvents);
+    if (says !== "One hour back" && !far++) await look("the card");
+    await page.click("#bk");
+    const hour = await page.evaluate(() => warm.state.hour);
+    check((says === "One hour back") === (hour === all - 1), id, `"${says}" leads to hour`, hour, "of", all);
+    check(await winnable(), id, `nobody gets through after "${says}"`);
+    /* the same with the bulb, one hour before the end */
+    await waits(id, true);
+    if (await winnable()) continue;
+    const tip = await page.textContent("#tip");
+    check(/Undo goes back there/.test(tip), id, "the bulb says", tip);
+    if (far === 1) await look("the bulb");
+    await page.click("#back");
+    check(await winnable(), id, "Undo after the bulb leads to an hour from which nobody gets through");
+    /* without the bulb it is one hour, as always */
+    const before = await page.evaluate(() => (warm.act({ do: "wait" }), warm.act({ do: "wait" }), warm.state.hour));
+    await page.click("#back");
+    check((await page.evaluate(() => warm.state.hour)) === before - 1, id, "Undo is no longer one hour");
+  }
+  check(far > 1, "too few nights to say anything", far);
+};
 /** Keep them warm 1-4: when the wind has turned, the page says to take the plank down, a tap does it, and only then. */
 const windTurns = async (page, check, look) => {
   await page.goto(`${origin}${SITE}keep-them-warm/index.html`);
@@ -7798,6 +7852,8 @@ for (const size of SIZES) {
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "neighbours", size, false, neighbours) });
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "wind turns", size, false, windTurns) });
+  if (games.includes("keep-them-warm"))
+    jobs.push({ run: (b) => visit(b, "last good hour", size, false, lastGoodHour) });
   if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "snowmen", size, false, snowmen) });
   if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "falling towers", size, false, fallingTowers) });
 
