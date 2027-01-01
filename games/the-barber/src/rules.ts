@@ -271,7 +271,7 @@ export const even =
 /** What the scissors say about a piece, in halves: first while they are open, then after the cut. */
 export const fingers = (off: number, cut = false) => {
   const half = Math.round(off * 2) / 2,
-    n = `${half}`.replace(".5", "½");
+    n = `${half}`.replace(".5", t("½"));
   if (off < 0.35) return t(cut ? "Snip. Hardly anything off, and nothing brings it back." : "Hardly anything");
   if (off < 0.75) return t(cut ? "Snip. Half a finger off, and nothing brings it back." : "Half a finger");
   if (half === 1) return t(cut ? "Snip. {n} finger off, and nothing brings it back." : "{n} finger", { n });
