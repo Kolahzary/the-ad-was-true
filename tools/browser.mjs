@@ -699,6 +699,19 @@ const plates = async (page, check, look) => {
     check((await state()).mode === "ask", "a tap on somebody", y, "below opens nothing that stays");
     check((await jobs()) === before, "the tap that opens the card gives a job", before, await jobs());
   }
+  /* somebody new, and before the answer another face is tapped */
+  await begin("m12", 0, 0);
+  const fresh = await page.evaluate(() => {
+    const l = sand.world.men.filter((m) => m.state === "up").slice(0, 2);
+    l[0].job = null;
+    sand.tick(0.01);
+    return l.map((m) => m.id);
+  });
+  for (const id of fresh) await page.locator(`#crew [data-id="${id}"]`).tap();
+  check(
+    await page.evaluate((id) => !!sand.world.men.find((m) => m.id === id).job, fresh[0]),
+    "somebody new stands there without a job when another face is tapped first",
+  );
   await begin("m23", 2, 1.5);
   check(!(await state()).open, "a gate is open by itself");
   await look("a plate");
