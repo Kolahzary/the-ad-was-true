@@ -5247,7 +5247,7 @@ const floorOfTheDay = async (page, check, look) => {
         return JSON.stringify([zombies.day, me, hand, friend, z, [...items], [...boxes], steps]);
       });
   await open();
-  check((await line()) === "The same for everybody", "before the first one the button says", await line());
+  check((await line()) === "A hard one, the same for everybody", "before the first one the button says", await line());
   await look("the button");
   await page.click("#today");
   /* what is on it and was never met is explained first */
@@ -5288,6 +5288,8 @@ const floorOfTheDay = async (page, check, look) => {
   await page.click("#lv");
   check((await line()) === "Out of there. A new one tomorrow", "won, the button says", await line());
   const now = await saved();
+  check(now.today.stars > 0 && (await page.locator("#day .st").count()) === 1, "its stars are kept", now.today.stars);
+  await look("its stars on the button");
   check(now.today.row === 1 && now.half === undefined, "saved", JSON.stringify(now));
   check(JSON.stringify(now.done) === JSON.stringify(old.done), "it changes the stars", JSON.stringify(now.done));
 };

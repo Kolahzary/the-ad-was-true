@@ -31,11 +31,11 @@ interface Save {
   done: Record<string, number>;
   known: string[];
   seen: boolean;
-  today: { day: number; row: number };
+  today: { day: number; stars: number; row: number };
   /** The floor of the day, left in the middle: the steps so far, and if there was a hint. */
   half?: { day: number; did: string; hint: boolean };
 }
-let save: Save = { done: {}, known: [], seen: false, today: { day: 0, row: 0 } };
+let save: Save = { done: {}, known: [], seen: false, today: { day: 0, stars: 0, row: 0 } };
 let level: Level = levels[0],
   floor = R.read(level.map),
   s: State = floor.start,
@@ -997,7 +997,9 @@ const menu = () => {
           ? row > 1
             ? t("{n} days in a row so far", { n: row })
             : t("One day in a row so far")
-          : t("The same for everybody");
+          : t("A hard one, the same for everybody");
+  if (last === q && save.today.stars)
+    $("day").insertAdjacentHTML("afterbegin", `<span class="st">${starRow(save.today.stars)}</span>`);
   tellUpdated(save, $("chapters"));
   /* whoever had finished finds more */
   if (levels.every((l, i) => i < OLD === !!save.done[l.id]))
@@ -1032,12 +1034,15 @@ const over = () => {
       ];
     if (hinted) says.push(t("The hint cost a star."));
     if (isToday()) {
-      wonDay(save.today, day);
-      says.push(
-        save.today.day === day && save.today.row > 1
-          ? t("{n} days in a row. Tomorrow there is another floor.", { n: save.today.row })
-          : t("Tomorrow there is another floor."),
-      );
+      const won = wonDay(save.today, day);
+      if (won !== "late") save.today.stars = won === "first" ? n : Math.max(save.today.stars || 0, n);
+      /* won after midnight the next one is there already */
+      if (day === dayNow())
+        says.push(
+          save.today.row > 1
+            ? t("{n} days in a row. Tomorrow there is another floor.", { n: save.today.row })
+            : t("Tomorrow there is another floor."),
+        );
       keepHalf();
     } else {
       save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
@@ -1278,7 +1283,7 @@ const tick = (dt: number) => {
 };
 const start = async () => {
   save = saved("zombies", save);
-  if (!save.today || typeof save.today !== "object") save.today = { day: 0, row: 0 };
+  if (!save.today || typeof save.today !== "object") save.today = { day: 0, stars: 0, row: 0 };
   await fonts();
   reset(levels[0]);
   if (save.seen) menu();

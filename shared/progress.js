@@ -75,7 +75,7 @@ const SHAPES = {
   zombies: like(
     {
       ...stars,
-      today: like({ day: num, row: num }, ["day"]),
+      today: like({ day: num, stars: num, row: num }, ["day"]),
       /* the floor of the day, left in the middle: every step so far, one sign each */
       half: like({ day: num, did: text, hint: yes }, ["day", "did"]),
     },
