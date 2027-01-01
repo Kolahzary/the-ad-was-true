@@ -3,13 +3,14 @@
 import { fork } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { drive } from "./src/bot.ts";
+import { drive as steer } from "./src/bot.ts";
 import { follow, MINE } from "./plans.mjs";
 import { DAYS } from "./src/days.ts";
 import { DEEPER } from "./src/deeper.ts";
 import { dig } from "./src/ground.ts";
 import { PLANS } from "./src/mines.ts";
 import * as R from "./src/rules.ts";
+import { stuck } from "./src/stuck.ts";
 import { findOf, planOf, todayOf } from "./src/today.ts";
 import { CHAPTERS, TOLD } from "./src/words.ts";
 
@@ -36,6 +37,37 @@ const ok = (yes, ...what) => {
   if (yes) return;
   bad++;
   if (bad < 30) console.log("BAD", ...what);
+};
+/** Drives, and asks after every way home and every thing bought whether the door can still be reached. Whoever reaches it was never told "no". */
+const drive = (m, w, most) => {
+  const s = R.begin(m);
+  let no = "";
+  const ask = () => {
+      if (stuck(m, s)) no ||= `${Math.round(s.time)} s, ${s.money} coins`;
+      else ok(!no, m.id, "no way to the door, and then there is one", no);
+    },
+    r = steer(
+      m,
+      {
+        ...w,
+        on: {
+          s,
+          go: (x, y) => {
+            const l = [];
+            R.step(m, s, x, y, l);
+            if (l.some((e) => e.kind === "home")) ask();
+          },
+          buy: (p) => {
+            const yes = R.buy(m, s, p);
+            if (yes) ask();
+            return yes;
+          },
+        },
+      },
+      most,
+    );
+  ok(!r.done || !no, m.id, "no way to the door was said too early", no);
+  return { ...r, no };
 };
 const ORDERS = {
   motor: ["motor", "bed", "motor", "blade", "motor", "bed", "blade", "bed", "blade"],
@@ -252,6 +284,16 @@ for (const [i, p] of DEEPER.entries()) {
   );
   ok(p.par > best * 1.3 && p.par < best * 2.8 + 15, p.id, "the time for the star", p.par, best);
   ok(!drive(m, { order: [], care: 1.3, wise: true }, 120).done, p.id, "works without buying");
+}
+if (mine(0)) {
+  /* the second mine, and everything spent on blades or beds: the motor can't be paid any more, and the game knows it */
+  const p = PLANS[1];
+  for (const part of ["blade", "bed"]) {
+    const r = drive(dig(p), { order: [part, part, "motor"], care: 1.3 }, 200);
+    ok(!r.done && r.no && r.have.motor === 0, p.id, part, part, "and nobody says that the door is out of reach", r.no);
+    const one = drive(dig(p), { order: [part, "motor"], care: 1.3 }, 200);
+    ok(one.done, p.id, "one", part, "and then the motor is still fine");
+  }
 }
 {
   /* behind bars: the same time under the ground brings much more with a blade */

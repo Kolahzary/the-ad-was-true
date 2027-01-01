@@ -5099,6 +5099,74 @@ const whereItLies = async (page, check, look) => {
   await look("the door");
 };
 
+/** Drive the digger: everything spent on blades, and the rest of the mine doesn't pay for the motor. The game says so once, and lets go. */
+const noWayDown = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    localStorage.digger = JSON.stringify({ done: { a1: 1 }, finds: {}, best: {}, seen: true });
+  });
+  await page.goto(`${origin}${SITE}drive-the-digger/index.html`);
+  await page.waitForFunction(() => window.digger?.mode === "menu");
+  const title = () => page.evaluate(() => document.querySelector("#card:not([hidden]) h2")?.textContent ?? ""),
+    ticks = () => page.evaluate(() => [...Array(30)].forEach(() => digger.tick(0.05))),
+    /* the card takes taps again */
+    ready = () => page.waitForFunction(() => document.activeElement?.id === "ag", null, { polling: 50 }),
+    /* all the soil above the clay is dug up and sold */
+    begin = (money) =>
+      page.evaluate((money) => {
+        digger.start(digger.plans[1].id);
+        const { s, m } = digger,
+          wide = s.cells.length / m.h;
+        for (let i = 12 * wide; i < 36 * wide; i++) if (s.cells[i] !== 4 && s.cells[i] !== 12) s.cells[i] = 0;
+        s.money = money;
+        digger.tick(0.05);
+      }, money);
+  await begin(260 + 900 + 13);
+  await ticks();
+  check((await title()) === "", "it is said before anything is bought:", await title());
+  await page.click("#b-blade");
+  await ticks();
+  check((await title()) === "", "one blade is fine:", await title());
+  await page.click("#b-blade");
+  await ticks();
+  check((await title()) === "Not enough left", "after the second blade:", await title());
+  check(await page.evaluate(() => document.getElementById("say").hidden), "a tip lies on the card");
+  await ready();
+  await look("not enough left");
+  /* who stays is left alone */
+  await page.click("#on");
+  await page.evaluate(() => {
+    const s = digger.s;
+    for (let n = 0; n < 2; n++) {
+      Object.assign(s, { mode: "down", y: 12 });
+      s.cells.fill(0, 11 * 36, 16 * 36);
+      s.a = -Math.PI / 2;
+      s.v = 9;
+      for (let i = 0; i < 40; i++) {
+        if (s.mode === "down") s.y -= 0.1;
+        digger.tick(0.05);
+      }
+    }
+  });
+  check((await page.evaluate(() => digger.s.mode)) === "home", "the digger didn't come home");
+  check((await title()) === "", "it is said twice");
+  /* and with the motor first nothing is said */
+  await begin(320 + 13);
+  await page.click("#b-motor");
+  await ticks();
+  check((await title()) === "", "after the motor:", await title());
+  /* a new try is a new mine */
+  await begin(260 + 900 + 13);
+  for (let i = 0; i < 2; i++) await page.click("#b-blade");
+  await ticks();
+  await ready();
+  await page.click("#ag");
+  check(
+    await page.evaluate(() => digger.mode === "play" && digger.s.money === 0 && digger.s.have.blade === 0),
+    "Start again doesn't start again",
+  );
+};
+
 /** Bring the sheep home: gates tapped while everybody runs open one after the other, and the black sheep can be seen slipping through. */
 const tapAhead = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -6070,7 +6138,10 @@ for (const size of SIZES) {
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "squashing on", size, false, squashingOn) });
   if (games.includes("drive-the-digger"))
-    jobs.push({ run: (b) => visit(b, "where it lies", size, false, whereItLies) });
+    jobs.push(
+      { run: (b) => visit(b, "where it lies", size, false, whereItLies) },
+      { run: (b) => visit(b, "no way down", size, false, noWayDown) },
+    );
   if (games.includes("army-and-gates"))
     jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, false, noQuickErase) });
   for (const g of ["army-and-gates", "picnic-panic"])

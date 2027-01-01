@@ -1,5 +1,5 @@
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import {
   FINDS,
@@ -16,6 +16,7 @@ import { dig, type Plan } from "./ground.ts";
 import { PLANS } from "./mines.ts";
 import * as R from "./rules.ts";
 import { play, wake } from "./sound.ts";
+import { stuck } from "./stuck.ts";
 import { findOf, todayOf } from "./today.ts";
 import { DEEPER } from "./deeper.ts";
 import { CHAPTERS, THE_END, THE_VERY_END, TOLD } from "./words.ts";
@@ -50,6 +51,9 @@ let save: Save = { done: {}, finds: {}, best: {}, seen: false, today: { day: 0, 
   cy = 0,
   full = false,
   low = false,
+  /** Something was bought or brought home: does the rest of the mine still pay for the way to the door? It is said once. */
+  count = false,
+  told = false,
   sayT = 0,
   stick: { id: number; x: number; y: number; dx: number; dy: number } | null = null,
   adT = 0,
@@ -159,7 +163,7 @@ const open = (p: Plan) => {
   bits.clear();
   floats = [];
   owed = busy = door = shake = ended = caught = 0;
-  full = low = false;
+  full = low = count = told = false;
   stick = null;
   mark();
   for (const e of $("deep").querySelectorAll("b")) e.remove();
@@ -301,6 +305,7 @@ const happened = (l: R.Event[]) => {
         break;
       case "home":
         full = low = false;
+        count = true;
         break;
       case "done":
         play("won", 900);
@@ -308,6 +313,10 @@ const happened = (l: R.Event[]) => {
         break;
     }
   hinting();
+  if (count && mode === "play" && s.mode === "home" && !R.loaded(s) && !busy) {
+    count = false;
+    if (!told && stuck(m, s)) noWay();
+  }
 };
 const hinting = () => {
   if (mode !== "play" || s.mode !== "down") return;
@@ -377,6 +386,22 @@ const pause = () => {
   $("ag").onclick = () => start(plan.id);
   $("mn").onclick = menu;
 };
+/** What is left doesn't pay for the motor any more. Whoever wants to can stay, for the find. */
+const noWay = () => {
+  told = true;
+  mode = "pause";
+  stick = null;
+  /* a tip from before would lie on the card */
+  sayT = 0;
+  show("say", false);
+  card(
+    `<h2>Not enough left</h2><p>The way to the door needs a stronger motor, and what is left in this mine doesn't pay for it any more. Next time, buy the motor a little earlier.</p><button class="go" id="ag">Start again</button><div class="two"><button id="on">Stay here</button><button id="mn">The mines</button></div>`,
+  );
+  $("on").onclick = resume;
+  $("ag").onclick = () => start(plan.id);
+  $("mn").onclick = menu;
+  settle($("card"));
+};
 const resume = () => {
   mode = "play";
   show("card", false);
@@ -387,6 +412,7 @@ const buy = (p: R.Part) => {
   if (mode !== "play") return;
   if (!R.buy(m, s, p)) return play("no", 150);
   play("buy");
+  count = true;
   const u = v.px / v.dpr;
   bits.burst(s.x * u, s.y * u, 18, ["#ffd94d", "#fff", "#7fc48a"], 150, 200, u * 0.3, 0.7, 1);
   float(s.x, s.y - 3, `${NAME[p]}!`, "#fff");
