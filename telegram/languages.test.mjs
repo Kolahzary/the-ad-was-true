@@ -16,6 +16,8 @@ const check = (yes, ...t) => {
   },
   ALL = { en, tr, fa },
   LOOK = "l00k".repeat(10),
+  /* what the button next to the text field says. Only Persian has the mark in front that keeps it inside its button, see connect.ts */
+  MENU = { en: "Play", tr: "Oyna", fa: "\u200eبازی کن" },
   /* two games that are translated, whatever the website has by now. One that is made in a language comes further down */
   list = tiles()
     .filter((g) => !g.only)
@@ -239,7 +241,12 @@ for (const l of ["en", "tr", "fa"])
     saids[l] = out;
     const row = tg.table.all("SELECT lang, chosen FROM langs WHERE who = ?", ann.id)[0];
     check(l === "en" ? !row : row?.lang === l && !row.chosen, l, "is kept", row);
-    check(l === "en" ? !ann.menu : ann.menu?.text === w.play, l, "the button next to the text field", ann.menu);
+    check(l === "en" ? !ann.menu : ann.menu?.text === MENU[l], l, "the button next to the text field", ann.menu);
+    check(
+      !out.some((o) => o.buttons.flat().some((b) => b.text.startsWith("\u200e"))),
+      l,
+      "a button under a message has the mark of the one next to the text field",
+    );
     const lists = out.find((o) => o.what === "/puzzles");
     check(
       l === "en" ||
@@ -269,7 +276,7 @@ await world("chosen in Settings", async (tg) => {
   await ann.write("/start");
   check(ann.said() === tr.start, "Telegram in Turkish", ann.said());
   let r = await page(tg, ann, "lang", { lang: "fa" });
-  check(r.status === 200 && r.lang === "fa" && ann.menu?.text === fa.play, "choosing gives", r, ann.menu);
+  check(r.status === 200 && r.lang === "fa" && ann.menu?.text === MENU.fa, "choosing gives", r, ann.menu);
   await ann.write("/start");
   check(ann.said().includes("همه‌شون"), "Persian was chosen", ann.said());
   /* what one wishes for later doesn't change what one chose */
@@ -277,7 +284,7 @@ await world("chosen in Settings", async (tg) => {
   check(tg.table.all("SELECT lang, chosen FROM langs")[0].lang === "fa", "the choice is lost");
   r = await page(tg, ann, "lang", { lang: "en" });
   await ann.write("/start");
-  check(ann.said() === en.start && ann.menu?.text === "Play", "back to English", ann.said(), ann.menu);
+  check(ann.said() === en.start && ann.menu?.text === MENU.en, "back to English", ann.said(), ann.menu);
   for (const lang of ["de", "", 7, undefined])
     check((await page(tg, ann, "lang", { lang })).status === 400, "takes", lang);
   const no = await worker.fetch(new Request(`${HERE}lang`, { method: "POST", body: '{"lang":"tr"}' }), tg.env);
@@ -293,7 +300,7 @@ await world(
     check(!tg.table.all("SELECT * FROM langs").length, "keeps a language that nobody sees");
     /* the link for whoever reads it before the others */
     await ann.write("/start language-fa");
-    check(ann.said().includes("همه‌شون") && ann.menu?.text === fa.play, "the link gives", ann.said());
+    check(ann.said().includes("همه‌شون") && ann.menu?.text === MENU.fa, "the link gives", ann.said());
     await ann.write("/games");
     check(ann.said().includes(fa.whatLike), "and then", ann.said());
     await tg.quarter();
