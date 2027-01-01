@@ -1,8 +1,9 @@
 // Brings a tested pull request to main, which publishes the website. Ask the owner first: AGENTS.md.
 //   node tools/publish.mjs 371              only says whether pull request 371 could go
-//   node tools/publish.mjs 371 --publish    waits for the tests, pushes exactly that commit to main, waits for the website
+//   node tools/publish.mjs 371 --publish    waits for the tests and the review, pushes exactly that commit to main, waits for the website
 // Needs git and the GitHub CLI, logged in.
 import { execFileSync } from "node:child_process";
+import { openComments } from "./comments.mjs";
 
 const [number, really] = process.argv.slice(2),
   run = (...a) => execFileSync(a[0], a.slice(1), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim(),
@@ -46,19 +47,44 @@ const tests = () => {
     throw e;
   }
 };
+/** Is something else still looking at this commit? The review that comes by itself is one of these checks. */
+const looking = () =>
+  api(
+    `commits/${commit}/check-runs?filter=latest&per_page=100`,
+    '[.check_runs[] | select(.status != "completed") | .name] | join(", ")',
+  );
+/** Every comment gets an answer before it goes out: AGENTS.md. */
+const answered = () => {
+  const open = openComments(number);
+  if (open.length)
+    stop(
+      `not answered yet: ${open.map((c) => `${c.id} ${c.where}`).join(", ")}. See node tools/comments.mjs ${number}`,
+    );
+};
 
 fits();
 console.log(run("git", "log", "--oneline", `origin/main..${commit}`));
 let now = tests();
 if (!really) {
-  console.log(`tests: ${now}. ${now === "success" ? "It could go: --publish does it" : "Not yet"}`);
-  process.exit(now === "success" ? 0 : 1);
+  answered();
+  const still = looking();
+  console.log(
+    `tests: ${now}.${still ? ` Still looking: ${still}.` : ""} ${now === "success" && !still ? "It could go: --publish does it" : "Not yet"}`,
+  );
+  process.exit(now === "success" && !still ? 0 : 1);
 }
 for (let i = 0; i < 120 && ["missing", "queued", "in_progress", "waiting", "pending"].includes(now); i++) {
   await wait(15);
   now = tests();
 }
 if (now !== "success") stop(`not published, tests: ${now}`);
+let still = looking();
+for (let i = 0; i < 60 && still; i++) {
+  await wait(15);
+  still = looking();
+}
+if (still) stop(`not published, still looking after 15 minutes: ${still}`);
+answered();
 fits();
 run("git", "push", "-q", "origin", `${commit}:refs/heads/main`);
 console.log(`main is ${commit.slice(0, 7)} now, the website follows`);

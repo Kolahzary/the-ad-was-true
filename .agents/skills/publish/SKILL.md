@@ -10,7 +10,8 @@ A push to `main` is the website, a few minutes later. **It needs the owner's yes
 1. On top of the newest main: `git fetch && git rebase origin/main`. Push the branch and open the pull request. After a later rebase:
    `git push --force-with-lease`, only ever to your own branch.
 2. Nobody else is publishing right now? If somebody gets there first, your tested commit no longer fits: rebase, and it is tested again.
-3. `node tools/publish.mjs <number of the pull request>` says whether the check `tests` is green for exactly this commit and whether it still fits on main. It changes nothing.
+3. `node tools/publish.mjs <number of the pull request>` says whether the check `tests` is green for exactly this commit and whether it still fits on main, and whether a comment is still open. It changes nothing.
+   Open ones come first: "Answering comments" in `AGENTS.md`.
 4. With the yes: `node tools/publish.mjs <number> --publish`. It pushes that commit to `main` and waits for the website. **Never the merge
    button** at GitHub: that makes a new commit which nobody has tested, with another address.
 5. **Look at it live**: `LIVE=1 node tools/play.mjs start 412x915 "wait 3" shot` for the start page, and the same with the name of the changed game.

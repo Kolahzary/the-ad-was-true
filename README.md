@@ -60,7 +60,7 @@ Small browser games that really play like the misleading mobile game ads.
 
 ## Run it
 
-Needs Node 22 or newer and pnpm.
+Needs Node 22.12 or newer and pnpm.
 
 ```bash
 pnpm install
@@ -93,6 +93,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `shared/day.ts`                        | The place of the day. A game notes `dayNow()` when somebody opens it from the menu and gives that day to `wonDay` with the win: so it counts for its own day after midnight too, and the row of days goes on |
 | `shared/between.js`                    | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets                                                                                    |
 | `tools/play.mjs`                       | Plays a game with a finger, step by step, and keeps pictures: for looking at something without writing a test |
+| `tools/comments.mjs`                   | The open comments of a pull request, and answering them. `tools/publish.mjs` brings nothing to main while there are any |
 | `tools/android/`                       | The app: one full-screen WebView around `dist/`                                                                                                                                                                     |
 | `tries/`                               | The Cloudflare Worker that takes the tries people send                                                                                                                                                              |
 | `devices/` | The Cloudflare Worker through which linked devices share their progress. The pages' part is `shared/devices.js` and `shared/step.js` |
