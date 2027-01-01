@@ -1,6 +1,7 @@
 // The sushi belt: a tap sends a plate onto the belt. Here are the steps between two taps, the cards and the weeks.
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { bar, kitchenFor, layout, rowAt, rowUnder, seatOf, track, whoOf, type Shown, type View } from "./bar";
 import { curve, type G } from "./brush";
@@ -143,12 +144,17 @@ const start = (id: string) => {
   open(night.e, id === "today" ? `day${day}` : id);
   mode = "play";
   only("hud", "panel");
-  $("name").textContent = night.name;
-  $("sub").textContent = isToday() ? "Evening of the day" : `Evening ${nights.indexOf(night) + 1} of ${nights.length}`;
-  say(FIRST[id] ?? night.before);
+  $("name").textContent = t(night.name);
+  $("sub").textContent = isToday()
+    ? t("Evening of the day")
+    : t("Evening {n} of {all}", { n: nights.indexOf(night) + 1, all: nights.length });
+  say(t(FIRST[id] ?? night.before));
   buttons();
   size();
-  between.played(isToday() ? "The evening of the day" : `${nights.indexOf(night) + 1}, ${night.name}`, night.id);
+  between.played(
+    isToday() ? t("The evening of the day") : `${figures(nights.indexOf(night) + 1)}${t(", ")}${t(night.name)}`,
+    night.id,
+  );
 };
 const open = (x: R.Evening, id: string) => {
   e = x;
@@ -263,14 +269,15 @@ const settled = () => {
   const on = s.on.filter(Boolean).length;
   if (!$("say").textContent)
     say(
-      on === e.trays - 1
-        ? "Only one tray is free now."
-        : on
-          ? "Nobody wants that yet. It stays on the belt."
-          : "Which row next?",
+      t(
+        on === e.trays - 1
+          ? "Only one tray is free now."
+          : on
+            ? "Nobody wants that yet. It stays on the belt."
+            : "Which row next?",
+      ),
     );
 };
-const plates = (n: number) => (n === 1 ? "One plate" : `${n} plates`);
 const back = (n = 1) => {
   if ((mode !== "play" && mode !== "over") || !past.length) return;
   pending = null;
@@ -280,7 +287,7 @@ const back = (n = 1) => {
   mode = "play";
   only("hud", "panel");
   play("back");
-  say(n > 1 ? `${plates(n)} back. From here it can still work out.` : "One plate back.");
+  say(t(n > 1 ? "{n} plates back. From here it can still work out." : "One plate back.", { n }));
   buttons();
 };
 const card = (html: string, low = false) => {
@@ -298,19 +305,23 @@ const waiting = () => {
     x = e.guests[i],
     ate = s.ate[i];
   return x.kind === "cat"
-    ? "the cat still waits for a fish"
+    ? t("No plate is left to send, and the cat still waits for a fish.")
     : x.kind === "child"
-      ? "the child still waits for something red"
+      ? t("No plate is left to send, and the child still waits for something red.")
       : x.kind === "pair"
-        ? `the twins still wait for ${ate.length % 2 ? `one more plate of ${NAME[ate[ate.length - 1]]}` : "two of the same"}`
+        ? ate.length % 2
+          ? t("No plate is left to send, and the twins still wait for one more plate of {dish}.", {
+              dish: t(NAME[ate[ate.length - 1]]),
+            })
+          : t("No plate is left to send, and the twins still wait for two of the same.")
         : x.kind === "parrot"
-          ? "the parrot still waits for what was eaten next to him"
-          : `somebody still waits for ${NAME[x.want[ate.length]]}`;
+          ? t("No plate is left to send, and the parrot still waits for what was eaten next to him.")
+          : t("No plate is left to send, and somebody still waits for {dish}.", { dish: t(NAME[x.want[ate.length]]) });
 };
 const lost = () => {
   const empty = s.on.includes(null);
   mode = "over";
-  say("Nobody wants any of these.");
+  say(t("Nobody wants any of these."));
   mood = "sad";
   play("lost");
   between.lost();
@@ -320,7 +331,7 @@ const lost = () => {
       /* with the very first plate: then a new start is the same, and nothing was taken back */
       all = n === past.length;
     card(
-      `<h2>${empty ? "The kitchen is empty" : "The belt is full"}</h2><p>${empty ? `No plate is left to send, and ${waiting()}.` : "Every tray is taken, and nobody wants what is on them. Now it goes round and round."}</p>${n > 1 ? `<p>${all ? "It could no longer work out after the very first plate." : `${plates(n)} ago it could still work out.`}</p>` : ""}<button class="go" id="${all ? "ag" : "bk"}">${all ? "Start again" : `${plates(n)} back`}</button><div class="two">${all ? "" : `<button id="ag">Start again</button>`}<button id="lv">The weeks</button></div>`,
+      `<h2>${t(empty ? "The kitchen is empty" : "The belt is full")}</h2><p>${empty ? waiting() : t("Every tray is taken, and nobody wants what is on them. Now it goes round and round.")}</p>${n > 1 ? `<p>${t(all ? "It could no longer work out after the very first plate." : "{n} plates ago it could still work out.", { n })}</p>` : ""}<button class="go" id="${all ? "ag" : "bk"}">${t(all ? "Start again" : n === 1 ? "One plate back" : "{n} plates back", { n })}</button><div class="two">${all ? "" : `<button id="ag">${t("Start again")}</button>`}<button id="lv">${t("The weeks")}</button></div>`,
       true,
     );
     if (!all) $("bk").onclick = () => back(n);
@@ -345,7 +356,7 @@ const keepWin = () => {
 leaving(keepWin);
 const won = () => {
   mode = "over";
-  say("Not one plate is left!");
+  say(t("Not one plate is left!"));
   mood = "glad";
   play("won");
   for (let i = 0; i < e.guests.length; i++) {
@@ -353,8 +364,9 @@ const won = () => {
     bits.burst(x, y, 14, ["#ffd23f", "#fff", "#7fc48a", "#ff8a7a"], 170, 260, 4, 0.9, 1);
   }
   keepIt();
-  let more = wentBack ? "" : " And you never had to take a plate back!";
-  if (isToday()) more += save.today.row > 1 ? ` ${save.today.row} days in a row.` : " Tomorrow there is another one.";
+  let more = wentBack ? "" : ` ${t("And you never had to take a plate back!")}`;
+  if (isToday())
+    more += ` ${t(save.today.row > 1 ? "{n} days in a row." : "Tomorrow there is another one.", { n: save.today.row })}`;
   const i = nights.indexOf(night),
     to = nights.slice(i + 1).find((n) => !save.done[n.id]) ?? nights[i + 1],
     last = isToday() || !to,
@@ -362,7 +374,7 @@ const won = () => {
   wait = 1.5;
   pending = () => {
     card(
-      `<h2>Everybody is full!</h2><p>${night.after}</p><p class="n"><b>The belt is empty.</b>${more}</p>${ended ? `<p>${THE_END}</p>` : ""}<button class="go" id="nx">${last ? "The weeks" : "Next evening"}</button><div class="two"><button id="ag">Again</button>${last ? "" : `<button id="lv">The weeks</button>`}</div>`,
+      `<h2>${t("Everybody is full!")}</h2><p>${t(night.after)}</p><p class="n"><b>${t("The belt is empty.")}</b>${more}</p>${ended ? `<p>${t(THE_END)}</p>` : ""}<button class="go" id="nx">${t(last ? "The weeks" : "Next evening")}</button><div class="two"><button id="ag">${t("Again")}</button>${last ? "" : `<button id="lv">${t("The weeks")}</button>`}</div>`,
       true,
     );
     $("nx").onclick = () => (last ? menu() : start(to.id));
@@ -377,14 +389,21 @@ const hint = () => {
   if (!w) {
     const n = R.wrongFor(e, past);
     say(
-      `It can't work out from here. Take ${n === 1 ? "one plate" : n === past.length ? `all ${n} plates` : `${n} plates`} back.`,
+      t(
+        n === 1
+          ? "It can't work out from here. Take one plate back."
+          : n === past.length
+            ? "It can't work out from here. Take all {n} plates back."
+            : "It can't work out from here. Take {n} plates back.",
+        { n },
+      ),
     );
     play("no");
     return;
   }
   tip = w[0];
   play("hint");
-  say(`Now the ${NAME[e.rows[tip][s.gone[tip]]]}, from row ${tip + 1}.`);
+  say(t("Now the {dish}, from row {n}.", { dish: t(NAME[e.rows[tip][s.gone[tip]]]), n: tip + 1 }));
 };
 
 /* ---------- the weeks ---------- */
@@ -398,28 +417,30 @@ const menu = () => {
   const n = nights.filter((x) => save.done[x.id]).length,
     to = nights.find((x, i) => !save.done[x.id] && isOpen(i)) ?? nights.find((x) => save.done[x.id] !== 2) ?? nights[0],
     q = dayNow();
-  $("total").innerHTML = `<b>${n}</b> of ${nights.length} evenings`;
-  $("go").textContent = !n ? "Open the bar" : n === nights.length ? "Once more" : "Next evening";
+  $("total").innerHTML = t("<b>{n}</b> of {all} evenings", { n, all: nights.length });
+  $("go").textContent = t(!n ? "Open the bar" : n === nights.length ? "Once more" : "Next evening");
   $("go").onclick = () => start(to.id);
   $("day").textContent =
     save.today.day === q
-      ? `Everybody is full. ${save.today.row > 1 ? `${save.today.row} days in a row` : "A new one tomorrow"}`
+      ? t(save.today.row > 1 ? "Everybody is full. {n} days in a row" : "Everybody is full. A new one tomorrow", {
+          n: save.today.row,
+        })
       : save.today.day === q - 1 && save.today.row
-        ? `${save.today.row} ${save.today.row > 1 ? "days" : "day"} in a row so far`
-        : "The same for everybody";
+        ? t(save.today.row > 1 ? "{n} days in a row so far" : "{n} day in a row so far", { n: save.today.row })
+        : t("The same for everybody");
   $("weeks").innerHTML = chapters
     .map((c) => {
       const i = nights.indexOf(c.nights[0]),
         ok = isOpen(i);
-      return `<section${ok ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${ok ? c.blurb : "Not yet."}</p><div class="row">${c.nights
+      return `<section${ok ? "" : ' class="shut"'}><h2>${t(c.title)}</h2><p>${ok ? t(c.blurb) : t("Not yet.")}</p><div class="row">${c.nights
         .map((x, k) => {
           const on = save.done[x.id];
-          return `<button data-id="${x.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "full" : x === to && ok ? "next" : ""}${on === 2 ? " best" : ""}" aria-label="${x.name}, ${on === 2 ? "everybody full, no plate taken back" : on ? "everybody full" : isOpen(i + k) ? "open" : "not yet"}"><b>${on ? '<svg viewBox="0 0 24 24"><path d="M5 13l5 5 9-11"/></svg>' : i + k + 1}</b></button>`;
+          return `<button data-id="${x.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "full" : x === to && ok ? "next" : ""}${on === 2 ? " best" : ""}" aria-label="${t(on === 2 ? "{name}, everybody full, no plate taken back" : on ? "{name}, everybody full" : isOpen(i + k) ? "{name}, open" : "{name}, not yet", { name: t(x.name) })}"><b>${on ? '<svg viewBox="0 0 24 24"><path d="M5 13l5 5 9-11"/></svg>' : figures(i + k + 1)}</b></button>`;
         })
         .join("")}</div></section>`;
     })
     .join("");
-  tellMore(save, (n) => `${n} new evenings are waiting!`);
+  tellMore(save, (n) => t("{n} new evenings are waiting!", { n }));
   tellUpdated(save, $("weeks"));
 };
 const pause = () => {
@@ -436,7 +457,7 @@ const pause = () => {
       parrot: "<b>The parrot</b> takes only what was eaten last on the stool before him.",
     };
   card(
-    `<h2>${night.name}</h2><ul>${kinds.map((k) => `<li>${told[k]}</li>`).join("")}${e.guests.some((x) => x.waits) ? "<li><b>In the yellow line</b> somebody waits for the stool, until the one who sits there is full.</li>" : ""}<li>A plate that nobody wants stays on its tray. The belt has ${e.trays}.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">The weeks</button><button data-all>All games</button></div>`,
+    `<h2>${t(night.name)}</h2><ul>${kinds.map((k) => `<li>${t(told[k])}</li>`).join("")}${e.guests.some((x) => x.waits) ? `<li>${t("<b>In the yellow line</b> somebody waits for the stool, until the one who sits there is full.")}</li>` : ""}<li>${t("A plate that nobody wants stays on its tray. The belt has {n}.", { n: e.trays })}</li></ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start again")}</button><button id="lv">${t("The weeks")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(night.id);
@@ -479,7 +500,7 @@ const startAd = () => {
   only("ad");
   size();
   adT = adStep = 0;
-  $("cap").textContent = CAPS[0];
+  $("cap").textContent = t(CAPS[0]);
 };
 const adTick = (dt: number) => {
   adT += dt;
@@ -500,7 +521,7 @@ const adTick = (dt: number) => {
     q < 1.3 ? [screen_.w * 0.7 + (x - screen_.w * 0.7) * u, screen_.h + 40 + (y + 6 - screen_.h - 40) * u] : null;
   if (q > 0.85 && adStep === n) {
     adStep++;
-    $("cap").textContent = CAPS[Math.min(CAPS.length - 1, adStep)];
+    $("cap").textContent = t(CAPS[Math.min(CAPS.length - 1, adStep)]);
     play("ad");
     tap(adWay[n]);
   }
@@ -513,7 +534,7 @@ const yourTurn = () => {
   pending = null;
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. A tap puts a plate on the belt, and somebody eats it, or nobody does. There is no clock, and taking a plate back is free.</p><button class="go" id="st">Open the bar</button><div class="two"><button id="lv">The weeks</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. A tap puts a plate on the belt, and somebody eats it, or nobody does. There is no clock, and taking a plate back is free.")}</p><button class="go" id="st">${t("Open the bar")}</button><div class="two"><button id="lv">${t("The weeks")}</button></div>`,
   );
   $("st").onclick = () => start(nights[0].id);
   $("lv").onclick = menu;
@@ -532,7 +553,7 @@ cv.addEventListener("click", (q) => {
   for (let i = 0; i < e.guests.length; i++) {
     const [x, y] = seatOf(e, v, i);
     if (e.guests[i + 1]?.waits && R.sits(e, s, i + 1)) continue;
-    if (Math.hypot(q.clientX - x, q.clientY - y) < Math.max(26, v.head * 1.2)) return say(RULE[e.guests[i].kind]);
+    if (Math.hypot(q.clientX - x, q.clientY - y) < Math.max(26, v.head * 1.2)) return say(t(RULE[e.guests[i].kind]));
   }
 });
 $("back").onclick = () => {
