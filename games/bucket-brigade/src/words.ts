@@ -69,12 +69,17 @@ const reason = (f: Fire, l: Level): string => {
         need: number(b.need),
         n: number(f.squad),
       });
-    return b && b.who !== "pump"
+    const v = { n: barrel, all };
+    /* that side of the street isn't always a barrel */
+    if (l.side) return t("For {n} of the last {all} seconds you were in the alley, and nobody was on the street.", v);
+    if (!b)
+      return t("Left of the street there was nothing to do: you stood there for {n} of the last {all} seconds.", v);
+    return b.who !== "pump"
       ? t(
           "The barrel could wait: you were there for {n} of the last {all} seconds, and {drops} drops were still missing.",
-          { n: barrel, all, drops: drops(f, b) },
+          { ...v, drops: drops(f, b) },
         )
-      : t("The barrel could wait: you were there for {n} of the last {all} seconds.", { n: barrel, all });
+      : t("The pump could wait: you were there for {n} of the last {all} seconds.", v);
   }
   if (belt >= 5)
     return t(

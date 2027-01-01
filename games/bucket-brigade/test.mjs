@@ -203,13 +203,38 @@ levels.forEach((l, i) => {
 
 /* ---------- what is said after a loss ---------- */
 {
+  /* somebody who stands on the left in the end: the card names only what is there */
+  const seen = { alley: 0, nothing: 0, pump: 0, barrel: 0 };
+  for (const l of levels)
+    for (const from of [0, 8, 20, 40]) {
+      const f = play(l, (f) => (f.t < from ? 5 : 1.3));
+      if (f.over !== "lost") continue;
+      const why = whyLost(f, l),
+        b = l.barrels?.[f.barrel],
+        there = l.side ? "alley" : !b ? "nothing" : b.who === "pump" ? "pump" : "barrel";
+      if (/you were in the alley/.test(why)) ok(there === "alley", l.id, "has no alley:", why);
+      if (/nothing to do/.test(why)) ok(there === "nothing", l.id, "has something on the left:", why);
+      if (/barrel could wait/.test(why)) ok(there === "barrel", l.id, "has no barrel any more:", why);
+      if (/pump could wait|waited at the pump/.test(why)) ok(there === "pump", l.id, "has no pump:", why);
+      if (/in the alley,|nothing to do|could wait|waited at the pump/.test(why)) seen[there]++;
+    }
+  ok(Object.values(seen).every(Boolean), "not every left side was seen:", JSON.stringify(seen));
+}
+{
   const l = levels.find((q) => q.id === "greedy"),
     said = (p) => whyLost(play(l, p), l);
+  /* here everybody is out of the barrels long before the end. The one with a crack is never full */
   ok(
-    said(() => 1.3).includes("barrel could wait"),
-    "always at the barrel:",
+    said(() => 1.3).includes("nothing to do"),
+    "always at the barrels, and they are empty:",
     said(() => 1.3),
   );
+  const crack = levels.find((q) => q.id === "leak"),
+    there = whyLost(
+      play(crack, () => 1.3),
+      crack,
+    );
+  ok(there.includes("barrel could wait"), "always at the barrel:", there);
   ok(
     said(() => 8.7).includes("Enough is enough"),
     "always at the buckets:",
