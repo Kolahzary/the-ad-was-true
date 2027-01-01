@@ -701,6 +701,7 @@ export type Sign =
   | "tree"
   | "station"
   | "waits"
+  | "above"
   | "sea"
   | "goal"
   | "coal"
@@ -754,6 +755,20 @@ export const sign = (g: G, k: Sign, x: number, y: number, s = 1) => {
     line(g, [-12, -3, 12, -3], C.woodL, 3);
     for (const q of [-8, 0, 8]) line(g, [q, 0, q + (q ? -q / 8 : 0) * 2, 9], C.woodD, 3);
     line(g, [-2, -7, 2, -3, -1, 1], C.red, 2.4);
+  }
+  if (k === "above") {
+    /* a footbridge, and two heads that look down from it */
+    for (const q of [-4, 4]) {
+      oval(g, q, -7, 4.2);
+      done(g, C.dead, 1.6);
+      g.fillStyle = C.red;
+      oval(g, q, -7, 1.3);
+      g.fill();
+    }
+    for (const q of [-9, 9]) line(g, [q, -1, q, 10], C.ink, 4.6);
+    line(g, [-12, -1, 12, -1], C.ink, 6);
+    line(g, [-12, -1, 12, -1], "#e0609a", 3);
+    line(g, [0, 3, 0, 9, -3, 6, 0, 9, 3, 6], "#fff", 2);
   }
   if (k === "tree") {
     limb(g, [-11, 6, 9, -3], C.woodD, 5);

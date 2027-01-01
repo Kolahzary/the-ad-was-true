@@ -200,7 +200,8 @@ for (const j of levels)
         /* once everybody has jumped on, the fire may burn again */
         const done = () => s.x >= b.at + b.long || (b.what === "waits" && s.x >= b.at && !s.waits.length);
         while (!s.over && !done()) {
-          s.gap = R.FAR; // the horde behind is not what this is about
+          s.gap = R.FAR; // the horde behind is not what this is about, and no crowd above either
+          s.top = 0;
           R.step(j, s, 0.1, log);
           assert(there() === 0 || done(), `${say}: somebody goes back too early`);
         }
@@ -276,6 +277,46 @@ for (const j of levels)
   c.waits.pop();
   same(there.waits, ["nell"]);
 }
+/* a crowd above the line */
+{
+  const line = [{ what: "above", at: 12, n: 20 }],
+    under = (crew, more = {}) => {
+      const j = trip({ crew, line, ...more }),
+        s = R.start(j),
+        log = [];
+      while (!log.some((e) => e.what === "lands") && s.t < 90) R.step(j, s, 0.1, log);
+      return [log.find((e) => e.what === "lands").n, s, j];
+    },
+    [none] = under([["bo", 2, 1]]), // prettier-ignore
+    [single] = under([["bo", 0, 0]]), // prettier-ignore
+    [two] = under([["bo", 0, 0], ["tor", 0, 0]]), // prettier-ignore
+    [three] = under([["bo", 0, 0], ["tor", 0, 0], ["ida", 0, 0]]); // prettier-ignore
+  same(none, 20, "a train that creeps gets them all");
+  assert(
+    single > 10 && two < single * 0.6 && three < two && three > 0,
+    `faster, and fewer land: ${[single, two, three]}`,
+  );
+  /* those at the fire push and don't stoke, and the gun doesn't help */
+  const [, s, j] = under([["ida", 0, 0], ["mika", 1, 0], ["nell", 1, 1]]), // prettier-ignore
+    top = s.top;
+  same([R.doing(s, s.people[0]), R.crew(s, "engine"), s.on], ["fight", 0, 0]);
+  const shots = roll(j, 4, R.copy(s)).log.filter((e) => e.what === "shot").length;
+  same(shots, 0, "nobody shoots at their own engine");
+  const alone = roll(j, 6, R.copy(s)),
+    helped = R.copy(s);
+  R.send(helped, "nell", 0, 0);
+  roll(j, 6, helped);
+  assert(helped.top < alone.top && alone.top < top, "with Nell it goes faster");
+  assert(alone.wagons[0].hp < 100 && alone.wagons[1].hp === 100, "they break the engine and nothing else");
+  /* a tunnel sweeps them off, a station too, and a broken engine is the end */
+  const dark = trip({ line: [{ what: "tunnel", at: 1, long: 10 }], ...one("ida", 1, 1) }),
+    swept = roll(dark, 6, put(dark, { top: 5 }));
+  same([swept.top, swept.log.filter((e) => e.what === "swept").map((e) => e.n)], [0, [5]]);
+  const calm = trip({ line: [{ what: "station", at: 1, name: "X", gifts: [{ give: "repair" }] }] });
+  same(roll(calm, 5, put(calm, { top: 3 })).top, 0);
+  const end = roll(trip(one("nell", 1, 1)), 20, put(trip(one("nell", 1, 1)), { top: 20 }));
+  same([end.over, end.log.filter((e) => e.what === "engine").length], ["caught", 1]);
+}
 /* leaving a wagon, stations */
 {
   const j = trip(),
@@ -325,7 +366,7 @@ const ok = (yes, ...say) => {
   bad++;
   console.log("BAD", ...say);
 };
-ok(chapters.length === 8 && chapters.every((c) => c.levels.length === 3), "not eight chapters of three journeys");
+ok(chapters.length === 10 && chapters.every((c) => c.levels.length === 3), "not ten chapters of three journeys");
 /* the first twelve were there before: their stars are saved under these names */
 const OLD = 12;
 same(
@@ -339,6 +380,19 @@ same(
     .slice(0, 12),
   "f9160c05e032",
   "an old journey is not as it was",
+);
+/* and so were the twelve back along the line */
+same(
+  levels.slice(OLD, 24).map((l) => l.id),
+  "wave alone lane dam broom hungry foot nobeds deep fast family all".split(" "),
+);
+same(
+  createHash("sha1")
+    .update(JSON.stringify(levels.slice(OLD, 24)))
+    .digest("hex")
+    .slice(0, 12),
+  "27a152e8995e",
+  "a journey back along the line is not as it was",
 );
 ok(new Set(levels.map((l) => l.id)).size === levels.length, "two journeys with the same id");
 const main = readFileSync("src/main.ts", "utf8"),
@@ -435,6 +489,16 @@ for (const [n, j] of levels.entries()) {
         return R.stars(P.fixed(j, rooms, all[Math.floor(d() * all.length * 0.999)]));
       });
     ok(Math.max(...fire) < 2, j.id, "is won with everybody at the fire:", fire.join(""));
+    /* where a crowd stands above the line, whoever drives well but doesn't care about it gets home with three stars less than half of the time */
+    if (j.line.some((q) => q.what === "above")) {
+      const blind = all.flatMap((p) => STYLES.map((y) => R.stars(P.ride(j, { ...y, noabove: true }, [], p))));
+      ok(
+        part(blind, (r) => r === 3) <= 0.45,
+        j.id,
+        "makes no difference to whoever forgets the footbridges:",
+        part(blind, (r) => r === 3),
+      );
+    }
     ok(
       part(still, (r) => r > 1) <= 0.06,
       j.id,
