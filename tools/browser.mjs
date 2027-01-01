@@ -1265,6 +1265,50 @@ const madeInTurkish = async (page, check, look) => {
     await look(`made in Turkish ${language}`);
   }
 };
+/** The start page in any language: the tile of a game that is made in Persian reads from right to left, in letters that are bold. Its stars are in
+ *  the language of the page. */
+const madeInPersian = async (page, check, look) => {
+  const game = "spell-your-way-out-fa";
+  for (const language of ["en", "tr", "fa"]) {
+    await page.goto(`${origin}${SITE}`);
+    await page.evaluate((l) => {
+      localStorage.language = JSON.stringify(l);
+      localStorage.spellfa = JSON.stringify({ done: { "fa-home": 3, "fa-shoes": 2 }, known: [], seen: true });
+      localStorage.lastGame = JSON.stringify({ game: "spell-your-way-out-fa", at: "۱-۳ بفرما!", in: "fa" });
+    }, language);
+    await page.reload();
+    await page.waitForFunction((l) => between.languages.now === l && document.querySelector("#kept, #note"), language);
+    const is = await page.evaluate((game) => {
+      const a = document.querySelector(`a.game[href^="${game}/"]`),
+        of = (q, el = a) => getComputedStyle(el.querySelector(q)),
+        title = (s) => (/Luckiest/.test(s.fontFamily) ? "the font of the page" : s.fontWeight);
+      return {
+        text: [of("h2").direction, of("p").direction],
+        stars: of("b").direction,
+        page: getComputedStyle(document.body).direction,
+        got: a.querySelector("b").textContent,
+        titles: [title(of("h2")), title(of("h2", document.getElementById("last")))],
+      };
+    }, game);
+    check(
+      is.text.every((d) => d === "rtl"),
+      language,
+      "the Persian tile runs",
+      is.text.join(),
+    );
+    check(is.got && is.stars === is.page, language, "the stars run", is.stars, "and the page", is.page, is.got);
+    const font = language === "fa" ? "the font of the page" : "800";
+    check(
+      is.titles.every((t) => t === font),
+      language,
+      "the Persian titles have",
+      is.titles.join(),
+    );
+    await look(`made in Persian, card ${language}`);
+    await page.locator(`a.game[href^="${game}/"]`).scrollIntoViewIfNeeded();
+    await look(`made in Persian ${language}`);
+  }
+};
 /** Save the king: the card blames red only where there is red, and a green match that lowers the water before a bomb falls is named. */
 const greenFirst = async (page, check, look) => {
   const GREEN = "The green match let the water sink below the white line, and only then did the bomb fall out.",
@@ -8779,6 +8823,8 @@ for (const size of SIZES) {
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "green first", size, false, greenFirst) });
   if (games.includes("spell-your-way-out"))
     jobs.push({ run: (b) => visit(b, "made in Turkish", size, false, madeInTurkish) });
+  if (games.includes("spell-your-way-out-fa"))
+    jobs.push({ run: (b) => visit(b, "made in Persian", size, false, madeInPersian) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "last one in", size, false, lastOneIn) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "downhill", size, false, downhill) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
