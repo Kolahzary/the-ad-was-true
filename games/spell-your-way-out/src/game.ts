@@ -867,7 +867,9 @@ addEventListener("keydown", (e) => {
   if (!playing()) return;
   if (/^\p{L}$/u.test(k)) {
     wake();
-    const i = [...have()].findIndex((c, n) => c === (V.key ?? ((q) => q.toUpperCase()))(k) && !path.includes(n));
+    const wheel = have(),
+      letter = V.key?.(k, wheel) ?? k.toUpperCase(),
+      i = [...wheel].findIndex((c, n) => c === letter && !path.includes(n));
     if (i >= 0) {
       /* Enter shall take the word now, and not press the button that was used last */
       (document.activeElement as HTMLElement | null)?.blur();

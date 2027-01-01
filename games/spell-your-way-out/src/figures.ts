@@ -93,11 +93,12 @@ export const icon = (g: G, w: string, t = 1) => {
     does = ACTS[what];
   if (who || does) {
     g.save();
-    g.scale(0.56, 0.56);
+    const s = d.small?.s ?? 0.56;
+    g.scale(s, s);
     A.person(g, {
       look: who ?? "hero",
       x: 0,
-      y: 37,
+      y: d.small ? d.small.y / s : 37,
       face: 1,
       pose: does?.[0] ?? "stand",
       mood: does?.[1] ?? (what === "OPERA" ? "sing" : "happy"),

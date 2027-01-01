@@ -294,7 +294,22 @@ assert.equal(new Set(Object.values(REACTIONS).map((r) => r.say)).size, Object.ke
 }
 /* İ and ı on the keyboard, and the letters that only Turkish has */
 for (const [typed, letter] of ["iİ", "ıI", "II", "İİ", "şŞ", "ğĞ", "çÇ", "öÖ", "üÜ", "aA"].map((q) => [...q]))
-  assert.equal(V.key(typed), letter, `${typed} gives ${V.key(typed)}`);
+  assert.equal(V.key(typed, letter), letter, `${typed} gives ${V.key(typed, letter)}`);
+/* an English keyboard has no ı, ş, ğ, ö, ü and ç: the near letter is taken, but only where just one of the two lies on the wheel */
+for (const { id, letters } of levels)
+  for (const pair of ["Iİ", "SŞ", "GĞ", "OÖ", "UÜ", "CÇ"]) {
+    const there = [...pair].filter((c) => letters.includes(c));
+    for (const c of pair) {
+      const want = there.length === 1 ? there[0] : c;
+      for (const typed of [c, c.toLocaleLowerCase("tr")])
+        assert.equal(V.key(typed, letters), want, `${id}: ${typed} gives ${V.key(typed, letters)}`);
+    }
+  }
+assert.deepEqual(
+  levels.filter((s) => /C/.test(s.letters) && /Ç/.test(s.letters)).map((s) => s.id),
+  ["tr-kapi", "tr-ev"],
+  "the scenes with C and Ç",
+);
 assert(fits("KIL", "BALIK") && !fits("KİL", "BALIK") && fits("SİM", "SİMİT") && !fits("SIM", "SİMİT"));
 /* ---------- the story ---------- */
 assert(levels.length === 10 && new Set(levels.map((s) => s.id)).size === 10 && chapters.length === 2);

@@ -84,17 +84,53 @@ export const visit = async (page, see, check) => {
     await page.waitForSelector("#card #lv");
     await see(`${id}, the card`, `${id} out`);
   }
-  /* i is İ, and ı is I: the wrong one isn't on this wheel */
-  for (const [keys, want] of [
-    ["sım", "SM"],
-    ["sim", "SİM"],
+  /* an English keyboard has no ı, ş and ç: the near letter is taken, but not where both lie on the wheel */
+  for (const [id, keys, want] of [
+    ["tr-vapur", "sim", "SİM"],
+    ["tr-vapur", "sım", "SİM"],
+    ["tr-vapur", "SIM", "SİM"],
+    ["tr-cay", "kis", "KIŞ"],
+    ["tr-cay", "asik", "AŞIK"],
+    ["tr-minibus", "musait", "MÜSAİT"],
+    ["tr-kapi", "kac", "KAC"],
+    ["tr-kapi", "kaç", "KAÇ"],
   ]) {
-    await page.evaluate(() => spell.go("tr-vapur"));
+    await page.evaluate((id) => spell.go(id), id);
     await page.evaluate((keys) => {
       for (const key of keys) dispatchEvent(new KeyboardEvent("keydown", { key }));
     }, keys);
     const word = (await page.textContent("#word")).trim();
     check(word === want, keys, "is taken as", word);
+  }
+  /* every small picture is whole: nothing of it lies on the edge of its canvas */
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.spelltr);
+    save.known = spell.levels.flatMap((s) => spell.makes(s.letters).map((w) => `${s.id}.${w}`));
+    localStorage.spelltr = JSON.stringify(save);
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.spell?.mode === "menu");
+  for (const { id, words } of scenes) {
+    await page.evaluate((id) => spell.go(id), id);
+    await page.click("#count");
+    const [all, cut] = await page.evaluate(() => {
+      const all = [...document.querySelectorAll("#card canvas[data-w]")];
+      return [
+        all.length,
+        all
+          .filter((c) => {
+            const { data } = c.getContext("2d").getImageData(0, 0, c.width, c.height);
+            return data.some((v, i) => {
+              const x = (i >> 2) % c.width,
+                y = Math.floor((i >> 2) / c.width);
+              return i % 4 === 3 && v > 40 && (!x || !y || x === c.width - 1 || y === c.height - 1);
+            });
+          })
+          .map((c) => c.dataset.w),
+      ];
+    });
+    check(all === words.length, id, "shows", all, "pictures of", words.length);
+    check(!cut.length, id, "has pictures that are cut off:", cut.join(", "));
   }
   await page.evaluate(() => spell.go("tr-vapur"));
   await page.click("#count");

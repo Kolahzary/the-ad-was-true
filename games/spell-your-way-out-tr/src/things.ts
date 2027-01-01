@@ -390,6 +390,25 @@ const OWN: Record<string, Thing> = {
     }
   }),
 };
+/* how big ones fit into the small picture: how far they go up, down and to the sides */
+for (const [w, [up, down, side]] of Object.entries({
+  OCAK: [59, 1, 26],
+  AKIL: [30, 19, 23],
+  TEKE: [45, 2, 26],
+  AT: [59, 2, 38],
+  RANZA: [82, 4, 39],
+  YAT: [33, 1, 47],
+  BANK: [35, 4, 39],
+  KANT: [29, 19, 19],
+  TANK: [39, 1, 46],
+})) {
+  const s = Math.min(0.86, 42 / (up + down), 24 / side);
+  OWN[w].small = { s, y: ((up - down) * s) / 2 };
+}
+/* and people with their arms or a leg in the air */
+for (const w of ["KAÇ", "ÇAK", "HALAY"]) OWN[w].small = { s: 0.56, y: 23 };
+OWN.TEKME.small = { s: 0.56, y: 18 };
+OWN.NARA.small = { s: 0.52, y: 19.5 };
 speak(OWN);
 /** Things on the stage that nobody spells. Their names are small, so the letters can't make them. */
 Object.assign(THINGS, {
