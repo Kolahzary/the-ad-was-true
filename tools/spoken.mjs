@@ -5,9 +5,8 @@ import { join } from "node:path";
 import { ROOT } from "./lib.mjs";
 import { LANGUAGES, has, onlyIn } from "./texts.mjs";
 
-/** What is wrong with the texts that can be seen now. sentences: the English ones, for a game that is made in one language. What it says
- *  itself was never in English. */
-const unreadable = (sentences) => {
+/** What is wrong with the texts that can be seen now. */
+const unreadable = () => {
   const wrong = [];
   for (const e of document.querySelectorAll("body *")) {
     if (![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
@@ -33,7 +32,7 @@ const unreadable = (sentences) => {
         if (at(m.index) > at(m.index + m[0].length - 1)) wrong.push(`${says} has ${m[0]} the wrong way round`);
       }
   }
-  for (const s of between.missed) if (!sentences || sentences.includes(s)) wrong.push(`"${s}" is still in English`);
+  for (const s of between.missed) wrong.push(`"${s}" is still in English`);
   between.missed.clear();
   return wrong;
 };

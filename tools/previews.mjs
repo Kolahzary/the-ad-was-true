@@ -33,7 +33,7 @@ const browser = await chromium.launch().catch(() => chromium.launch({ channel: "
   page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 const make = async (name, html) => {
   await page.goto(`${site}/credits.html`);
-  await page.setContent(persian(html) + STYLE + html);
+  await page.setContent(STYLE + html);
   await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]));
   /* a long name gets smaller until everything fits */
   await page.evaluate(() => {
