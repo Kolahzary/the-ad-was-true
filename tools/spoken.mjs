@@ -2396,6 +2396,220 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "something-is-wrong": async (page, see) => {
+    await page.evaluate(() => {
+      const $ = (id) => document.getElementById(id),
+        said = new Set(),
+        /* a sentence that was not said before, whatever the numbers in it */
+        fresh = (text = $("say").textContent) => {
+          const all = text
+            .replace(/[\d۰-۹]+/g, "#")
+            .split(/(?<=[.?!⟧])\s+/)
+            .filter((q) => !said.has(q));
+          all.forEach((q) => said.add(q));
+          return all.length > 0;
+        },
+        tick = (s) => {
+          for (let i = 0; i < s * 5; i++) wrong.tick(0.2);
+        },
+        room = (i) => {
+          if (wrong.at !== i) document.querySelector(`#rooms [data-r="${i}"]`).click();
+          tick(0.4);
+        },
+        tap = (x, y) => {
+          const [clientX, clientY] = wrong.xy(x, y);
+          $("cv").dispatchEvent(new PointerEvent("pointerdown", { clientX, clientY, bubbles: true }));
+        },
+        /* in the middle of that part of it that is in the picture */
+        find = ({ at: [{ room: i, box }] }) => {
+          room(i);
+          const mid = (a, b, end) => (Math.max(0, a) + Math.min(end, a + b)) / 2;
+          tap(mid(box[0], box[2], 360), mid(box[1], box[3], 480));
+        },
+        all = () => {
+          for (const f of wrong.left) find(f);
+        },
+        done = () => {
+          all();
+          if (!$("done").hidden) $("done").click();
+          tick(2.6);
+        },
+        /* three times beside it: the room is another one then */
+        lose = () => {
+          for (let i = 0; i < 3; i++) miss(0);
+          tick(1.4);
+        };
+      /* the same every time. The sounds ask for a chance, too */
+      let seed = 7;
+      const chance = (n) => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * n);
+      Math.random = () => 0.3;
+      const miss = (x0) => {
+        for (let k = 0; k < 200; k++) {
+          const x = x0 + chance(360 - x0),
+            y = chance(480);
+          if (
+            !wrong.pic.wrong.some((f) =>
+              f.at.some(
+                ({ room: i, box: b }) =>
+                  i === wrong.at && x > b[0] - 10 && y > b[1] - 10 && x < b[0] + b[2] + 10 && y < b[1] + b[3] + 10,
+              ),
+            )
+          )
+            return tap(x, y);
+        }
+      };
+      Object.assign(window, { tickOn: tick, done, all, lose });
+      window.talk = (function* () {
+        for (const l of wrong.levels) {
+          wrong.start(l.id);
+          tick(0.6);
+          if (fresh($("say").textContent + $("rooms").textContent)) yield `${l.id}, new`;
+          $("home").click();
+          if (fresh($("card").textContent)) yield `${l.id}, the pause`;
+          $("on").click();
+          done();
+          yield `${l.id}, done`;
+          wrong.start(l.id);
+          tick(0.6);
+          $("hint").click();
+          done();
+          if (fresh($("card").textContent)) yield `${l.id}, done with a hint`;
+          wrong.start(l.id);
+          for (let n = 0; n < 70; n++) {
+            tick(0.6);
+            if (fresh()) yield `${l.id}, ${n}, again`;
+            const rooms = wrong.pic.rooms.length;
+            /* a hint, also for what is in another room */
+            room(chance(rooms));
+            $("hint").click();
+            if (fresh()) yield `${l.id}, ${n}, a hint`;
+            if (!$("done").hidden && n % 4 === 0) {
+              $("done").click();
+              if (fresh()) yield `${l.id}, ${n}, that is all`;
+              tick(0.4);
+              if (wrong.mode !== "play" || wrong.busy) {
+                tick(2);
+                wrong.start(l.id);
+                continue;
+              }
+            }
+            /* what was not explained yet */
+            for (const f of wrong.left) {
+              if (said.has(f.why)) continue;
+              said.add(f.why);
+              find(f);
+              fresh();
+              yield `${l.id}, ${n}, found`;
+              if (wrong.busy) break;
+              if (wrong.left.length && !$("done").hidden) {
+                $("done").click();
+                if (fresh()) yield `${l.id}, ${n}, that is not all`;
+                if (wrong.busy) break;
+              }
+              find(f);
+              if (fresh()) yield `${l.id}, ${n}, found again`;
+            }
+            /* all of it is found, and it is not said yet that this is all */
+            if (!wrong.left.length && !$("done").hidden) {
+              $("hint").click();
+              if (fresh()) yield `${l.id}, ${n}, nothing more`;
+            }
+            if (wrong.busy) {
+              tick(2.6);
+              wrong.start(l.id);
+              continue;
+            }
+            for (let i = 0; i < 3 && !wrong.busy; i++) {
+              room(chance(rooms));
+              miss(0);
+              if (fresh()) yield `${l.id}, ${n}, something else`;
+            }
+            tick(1.4);
+            if (fresh()) yield `${l.id}, ${n}, lost`;
+            $("next").click();
+          }
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => talk.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* the long night: nothing, one room, more, and a better night before */
+    for (const [n, best] of [
+      [0, 0],
+      [1, 0],
+      [6, 3],
+      [2, 9],
+    ]) {
+      await page.evaluate((best) => {
+        wrong.save.night = best;
+        wrong.start("night");
+        tickOn(0.6);
+      }, best);
+      await see(`the night, best ${best}`);
+      for (let i = 0; i < n; i++) {
+        await page.evaluate(() => done());
+        await see(`the night, ${i + 1} of ${n}`);
+      }
+      if (!n) {
+        await page.evaluate(() => document.getElementById("home").click());
+        await see("the night, the pause");
+        await page.evaluate(() => document.getElementById("on").click());
+      }
+      await page.evaluate(() => lose());
+      await see(`the night, lost after ${n}`);
+      await page.evaluate(() => document.getElementById("next").click());
+      await see(`the morning after ${n}, best ${best}`);
+    }
+    /* today, for the first time and after some days in a row */
+    const day = await page.evaluate(() => {
+      wrong.start("today");
+      tickOn(0.6);
+      return wrong.save.today.day;
+    });
+    await see(`today, ${day}`);
+    await page.evaluate(() => done());
+    const now = await page.evaluate(() => wrong.save.today.day);
+    await see("today, done");
+    for (const [ago, stars, row] of [
+      [1, 2, 4],
+      [0, 1, 1],
+      [0, 3, 1],
+      [0, 1, 3],
+      [0, 2, 3],
+      [1, 1, 1],
+      [9, 3, 2],
+    ]) {
+      await page.evaluate((t) => ((wrong.save.today = t), wrong.menu()), { day: now - ago, stars, row });
+      await see(`the menu, ${ago} days ago, ${stars} stars, ${row} in a row`);
+      if (row !== 4) continue;
+      await page.evaluate(() => (wrong.start("today"), tickOn(0.6), done()));
+      await see("today, the fifth in a row");
+    }
+    for (const [night, n] of [
+      [0, 0],
+      [1, 36],
+      [7, 48],
+    ]) {
+      await page.evaluate(
+        ([night, n]) => {
+          wrong.save.night = night;
+          wrong.save.done = Object.fromEntries(wrong.levels.slice(0, n).map((l) => [l.id, 3]));
+          wrong.menu();
+        },
+        [night, n],
+      );
+      await see(`the menu, ${n} rooms done, best night ${night}`);
+    }
+    /* the fake ad */
+    await page.evaluate(() => document.getElementById("watch").click());
+    for (let i = 0; i < 11; i++) {
+      await see(`the ad, ${i + 1}`);
+      await page.evaluate(() => tickOn(1));
+    }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */

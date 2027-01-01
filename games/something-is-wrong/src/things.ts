@@ -2,6 +2,7 @@
 import { C, box, curve, done, line, mix, oval, poly, rod, spot, words, type G } from "./brush.ts";
 import { AGING } from "./aging.ts";
 import { LOOKS, SKIN, head } from "./people.ts";
+import { figures, t } from "../../../shared/texts.ts";
 
 export type Box = [number, number, number, number];
 export type Rng = () => number;
@@ -25,6 +26,8 @@ export interface Thing {
 export interface Room {
   kind: string;
   name: string;
+  /** "In the kitchen." */
+  inside: string;
   /** Where the light stands: shadows fall away from it. */
   light: number;
   paint: number;
@@ -52,19 +55,20 @@ export interface Kind {
 }
 const pick = <T>(r: Rng, a: readonly T[]): T => a[Math.floor(r() * a.length)];
 const PAINT = ["#d9573f", "#3f7fb8", "#8a5fb0", "#e0982f", "#4f9a62", "#cf5f86"];
-export const MONTHS: [string, number][] = [
-  ["JANUARY", 31],
-  ["FEBRUARY", 28],
-  ["MARCH", 31],
-  ["APRIL", 30],
-  ["MAY", 31],
-  ["JUNE", 30],
-  ["JULY", 31],
-  ["AUGUST", 31],
-  ["SEPTEMBER", 30],
-  ["OCTOBER", 31],
-  ["NOVEMBER", 30],
-  ["DECEMBER", 31],
+/** The name, how many days, and how it stands on a calendar. */
+export const MONTHS: [name: string, days: number, short: string][] = [
+  [t("January"), 31, t("JAN")],
+  [t("February"), 28, t("FEB")],
+  [t("March"), 31, t("MAR")],
+  [t("April"), 30, t("APR")],
+  [t("May"), 31, t("MAY")],
+  [t("June"), 30, t("JUN")],
+  [t("July"), 31, t("JUL")],
+  [t("August"), 31, t("AUG")],
+  [t("September"), 30, t("SEPT")],
+  [t("October"), 31, t("OCT")],
+  [t("November"), 30, t("NOV")],
+  [t("December"), 31, t("DEC")],
 ];
 /** 1: shadows fall to the right. */
 export const away = (room: Room, x: number) => (x >= room.light ? 1 : -1);
@@ -210,7 +214,7 @@ const CATS = ["#9b97b3", "#d98a3c", "#51496b", "#d9c9b0"];
 /* ---------- all kinds ---------- */
 export const KINDS: Record<string, Kind> = {
   window: {
-    name: "the window",
+    name: t("the window"),
     box: () => [-58, -70, 116, 140],
     make: (r, room) => ({
       night: room.house.night,
@@ -354,13 +358,13 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       star: {
-        why: "A star shines in front of the dark part of the moon. But the moon is still there, all of it.",
+        why: t("A star shines in front of the dark part of the moon. But the moon is still there, all of it."),
         hard: 3,
         spoil: (st) => (st.night && st.weather === "clear" ? void (st.star = true) : false),
         area: () => [-14, -54, 54, 50],
       },
       blow: {
-        why: "The curtain blows into the room, and the window is shut.",
+        why: t("The curtain blows into the room, and the window is shut."),
         hard: 1,
         spoil: (st) => {
           st.open = false;
@@ -368,7 +372,7 @@ export const KINDS: Record<string, Kind> = {
         },
       },
       flower: {
-        why: "It is snowing out there, and a sunflower is in bloom.",
+        why: t("It is snowing out there, and a sunflower is in bloom."),
         hard: 1,
         spoil: (st) => (st.winter ? void (st.flower = true) : false),
         area: () => [-8, -20, 50, 66],
@@ -381,7 +385,7 @@ export const KINDS: Record<string, Kind> = {
     ],
   },
   clock: {
-    name: "the clock",
+    name: t("the clock"),
     box: () => [-34, -34, 68, 68],
     make: (r, room) => ({ time: room.house.time, back: false, c: pick(r, PAINT) }),
     draw: (g, st) => {
@@ -392,13 +396,13 @@ export const KINDS: Record<string, Kind> = {
       const o = st.back ? ["12", "9", "6", "3"] : ["12", "3", "6", "9"];
       o.forEach((n, i) => {
         const a = (i * Math.PI) / 2;
-        words(g, n, Math.sin(a) * 18.5, -Math.cos(a) * 17.5 + 5, 14, C.ink, 0);
+        words(g, figures(n), Math.sin(a) * 18.5, -Math.cos(a) * 17.5 + 5, 14, C.ink, 0);
       });
       hands(g, st.time, 1);
     },
     wrongs: {
       back: {
-        why: "The three and the nine have changed places. This clock runs backwards.",
+        why: t("The three and the nine have changed places. This clock runs backwards."),
         hard: 2,
         spoil: (st) => void (st.back = true),
       },
@@ -406,7 +410,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.back ? ["back"] : []),
   },
   pendulum: {
-    name: "the big clock",
+    name: t("the big clock"),
     box: () => [-28, -58, 56, 122],
     make: (_r, room) => ({ time: room.house.time, up: false }),
     draw: (g, st, _room, t) => {
@@ -436,7 +440,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       up: {
-        why: "The pendulum swings above the clock. Pendulums hang.",
+        why: t("The pendulum swings above the clock. Pendulums hang."),
         hard: 1,
         spoil: (st) => void (st.up = true),
       },
@@ -444,7 +448,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.up ? ["up"] : []),
   },
   alarm: {
-    name: "the alarm clock",
+    name: t("the alarm clock"),
     box: () => [-24, -50, 48, 50],
     make: (r, room) => ({ time: room.house.time, c: pick(r, PAINT) }),
     draw: (g, st) => {
@@ -468,7 +472,7 @@ export const KINDS: Record<string, Kind> = {
     check: () => [],
   },
   hanging: {
-    name: "the lamp",
+    name: t("the lamp"),
     box: (st) => (st.lean ? [-10, 0, 112, 120] : [-44, 0, 88, 118]),
     make: (r) => ({ lean: 0, c: pick(r, PAINT) }),
     draw: (g, st) => {
@@ -486,7 +490,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       lean: {
-        why: "The lamp hangs to the side, and nothing holds it there.",
+        why: t("The lamp hangs to the side, and nothing holds it there."),
         hard: 1,
         spoil: (st) => void (st.lean = 0.62),
       },
@@ -494,7 +498,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (Math.abs(st.lean) > 0.05 ? ["lean"] : []),
   },
   lamp: {
-    name: "the lamp",
+    name: t("the lamp"),
     box: () => [-32, -168, 92, 204],
     make: (r) => ({ on: true, plug: true, c: pick(r, ["#ffcf5a", "#f29a6a", "#ffe9b8"]) }),
     draw: (g, st, room, _t, me) => {
@@ -530,7 +534,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       plug: {
-        why: "The lamp is on, and its plug lies on the floor.",
+        why: t("The lamp is on, and its plug lies on the floor."),
         hard: 2,
         spoil: (st) => {
           st.on = true;
@@ -542,7 +546,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.on && !st.plug ? ["plug"] : []),
   },
   cat: {
-    name: "the cat",
+    name: t("the cat"),
     box: () => [-46, -80, 112, 86],
     make: (r) => {
       const pose = pick(r, ["sit", "lie"]);
@@ -565,12 +569,12 @@ export const KINDS: Record<string, Kind> = {
         hard: 2,
         spoil: (st) => void (st.shadow = st.pose === "sit" ? "lie" : "sit"),
       },
-      tails: { why: "The cat has two tails. That is one too many.", hard: 2, spoil: (st) => void (st.tails = 2) },
+      tails: { why: t("The cat has two tails. That is one too many."), hard: 2, spoil: (st) => void (st.tails = 2) },
     },
     check: (st) => [...(st.shadow !== st.pose ? ["shadow"] : []), ...(st.tails !== 1 ? ["tails"] : [])],
   },
   dresser: {
-    name: "the mirror",
+    name: t("the mirror"),
     box: () => [-66, -190, 132, 190],
     make: (r) => {
       const all = ["vase", "bottle", "bear", "jar"],
@@ -646,7 +650,7 @@ export const KINDS: Record<string, Kind> = {
     ],
   },
   washer: {
-    name: "the mirror",
+    name: t("the mirror"),
     box: () => [-78, -236, 156, 236],
     make: (r) => {
       const arm = r() < 0.5 ? 1 : -1;
@@ -729,7 +733,7 @@ export const KINDS: Record<string, Kind> = {
         spoil: (st) => void (st.armM = -st.arm),
       },
       none: {
-        why: "Somebody stands right in front of the mirror, and there is nobody in it.",
+        why: t("Somebody stands right in front of the mirror, and there is nobody in it."),
         hard: 1,
         spoil: (st) => void (st.there = false),
       },
@@ -737,7 +741,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => [...(!st.there ? ["none"] : st.armM !== st.arm ? ["arm"] : [])],
   },
   sea: {
-    name: "the painting",
+    name: t("the painting"),
     box: () => [-52, -42, 104, 84],
     make: (r) => ({ tilt: 0, wind: r() < 0.5 ? 1 : -1, smoke: 0, day: r() < 0.6 }),
     draw: (g, st) => {
@@ -780,12 +784,12 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       tilt: {
-        why: "The painting hangs straight, but the sea in it is a slope. Water lies level.",
+        why: t("The painting hangs straight, but the sea in it is a slope. Water lies level."),
         hard: 1,
         spoil: (st, r) => void (st.tilt = r() < 0.5 ? 0.27 : -0.27),
       },
       wind: {
-        why: "The flag blows one way and the smoke the other. There is only one wind.",
+        why: t("The flag blows one way and the smoke the other. There is only one wind."),
         hard: 3,
         spoil: (st) => void (st.smoke = -st.wind),
       },
@@ -796,7 +800,7 @@ export const KINDS: Record<string, Kind> = {
     ],
   },
   family: {
-    name: "the photo",
+    name: t("the photo"),
     box: () => [-50, -44, 100, 88],
     make: (r) => {
       const a = [3, 9, 13, 18, 19, 25][Math.floor(r() * 6)],
@@ -841,7 +845,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       hand: {
-        why: "Two people in the photo, and a hand on the shoulder that belongs to neither of them.",
+        why: t("Two people in the photo, and a hand on the shoulder that belongs to neither of them."),
         hard: 2,
         spoil: (st) => void (st.hand = true),
       },
@@ -849,7 +853,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.hand ? ["hand"] : []),
   },
   person: {
-    name: "the armchair",
+    name: t("the armchair"),
     box: () => [-58, -162, 116, 176],
     make: (r) => {
       const knit = r() < 0.5;
@@ -953,22 +957,26 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       flip: {
-        why: "The book is upside down. Nobody can read it like that.",
+        why: t("The book is upside down. Nobody can read it like that."),
         hard: 1,
         spoil: (st) => {
           st.knit = false;
           st.flip = true;
         },
       },
-      hands: { why: "Two hands are busy, and a third one holds a cup.", hard: 1, spoil: (st) => void (st.hands = 3) },
+      hands: {
+        why: t("Two hands are busy, and a third one holds a cup."),
+        hard: 1,
+        spoil: (st) => void (st.hands = 3),
+      },
       wave: {
-        why: "The shadow on the wall is waving. The person in the chair isn't.",
+        why: t("The shadow on the wall is waving. The person in the chair isn't."),
         hard: 1,
         spoil: (st) => void (st.wave = true),
         area: () => [-100, -204, 200, 210],
       },
       wool: {
-        why: "The ball of wool has one colour, and the scarf that comes out of it another.",
+        why: t("The ball of wool has one colour, and the scarf that comes out of it another."),
         hard: 2,
         spoil: (st, r) => {
           st.knit = true;
@@ -988,7 +996,7 @@ export const KINDS: Record<string, Kind> = {
     ],
   },
   chair: {
-    name: "the chair",
+    name: t("the chair"),
     box: () => [-32, -100, 64, 106],
     make: (r, room, me) => ({ leg: 0, shade: away(room, me.x), c: pick(r, PAINT) }),
     draw: (g, st) => {
@@ -1005,7 +1013,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       leg: {
-        why: "One of the front legs is missing, and the chair stands as if nothing had happened.",
+        why: t("One of the front legs is missing, and the chair stands as if nothing had happened."),
         hard: 2,
         spoil: (st, r) => void (st.leg = r() < 0.5 ? -1 : 1),
       },
@@ -1013,7 +1021,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.leg ? ["leg"] : []),
   },
   plant: {
-    name: "the plant",
+    name: t("the plant"),
     box: () => [-34, -104, 68, 110],
     make: (r, room, me) => ({ shade: away(room, me.x), c: pick(r, PAINT), n: Math.floor(r() * 2) }),
     draw: (g, st, _room, t) => {
@@ -1038,7 +1046,7 @@ export const KINDS: Record<string, Kind> = {
     check: () => [],
   },
   stool: {
-    name: "the stool",
+    name: t("the stool"),
     box: () => [-28, -56, 56, 62],
     make: (r, room, me) => ({ shade: away(room, me.x), c: pick(r, PAINT) }),
     draw: (g, st) => {
@@ -1053,7 +1061,7 @@ export const KINDS: Record<string, Kind> = {
     check: () => [],
   },
   table: {
-    name: "the table",
+    name: t("the table"),
     box: (st) => [-st.w / 2, -84, st.w, 88],
     make: () => ({ w: 150, leg: 0 }),
     draw: (g, st) => {
@@ -1070,7 +1078,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       leg: {
-        why: "The table has no leg on this side, and it doesn't tip over.",
+        why: t("The table has no leg on this side, and it doesn't tip over."),
         hard: 2,
         spoil: (st, r) => void (st.leg = r() < 0.5 ? -1 : 1),
         area: (st) => [st.leg < 0 ? -st.w / 2 - 6 : st.w / 2 - 50, -74, 56, 80],
@@ -1079,7 +1087,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.leg ? ["leg"] : []),
   },
   cup: {
-    name: "the cup",
+    name: t("the cup"),
     box: () => [-25, -58, 50, 62],
     make: (r) => ({ down: false, c: pick(r, PAINT) }),
     draw: (g, st, _room, t) => {
@@ -1108,7 +1116,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       down: {
-        why: "The steam runs down over the edge of the cup. Steam rises.",
+        why: t("The steam runs down over the edge of the cup. Steam rises."),
         hard: 2,
         spoil: (st) => void (st.down = true),
         area: () => [-40, -36, 62, 54],
@@ -1117,7 +1125,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.down ? ["down"] : []),
   },
   teapot: {
-    name: "the teapot",
+    name: t("the teapot"),
     box: () => [-38, -52, 76, 54],
     make: (r) => ({ spouts: 1, c: pick(r, PAINT) }),
     draw: (g, st) => {
@@ -1140,7 +1148,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       spouts: {
-        why: "The teapot has two spouts and nothing to hold it by.",
+        why: t("The teapot has two spouts and nothing to hold it by."),
         hard: 2,
         spoil: (st) => void (st.spouts = 2),
       },
@@ -1148,7 +1156,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.spouts > 1 ? ["spouts"] : []),
   },
   candles: {
-    name: "the candles",
+    name: t("the candles"),
     box: () => [-38, -92, 76, 94],
     make: () => ({ lean: 0 }),
     draw: (g, st, _room, t) => {
@@ -1171,7 +1179,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       lean: {
-        why: "Two flames stand up straight, and one lies on its side. There is no wind for only one candle.",
+        why: t("Two flames stand up straight, and one lies on its side. There is no wind for only one candle."),
         hard: 1,
         spoil: (st, r) => void (st.lean = 1 + Math.floor(r() * 3)),
       },
@@ -1179,7 +1187,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.lean ? ["lean"] : []),
   },
   vase: {
-    name: "the vase",
+    name: t("the vase"),
     box: () => [-26, -84, 52, 86],
     make: (r) => ({ flip: false, c: pick(r, PAINT), f: pick(r, ["#ff8fa6", "#fff", "#c9a4ff", "#ffb347"]) }),
     draw: (g, st) => {
@@ -1200,7 +1208,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       flip: {
-        why: "The flowers stand on their heads, with the stems in the air.",
+        why: t("The flowers stand on their heads, with the stems in the air."),
         hard: 1,
         spoil: (st) => void (st.flip = true),
       },
@@ -1208,7 +1216,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.flip ? ["flip"] : []),
   },
   aquarium: {
-    name: "the aquarium",
+    name: t("the aquarium"),
     box: () => [-50, -72, 100, 74],
     make: () => ({ tilt: 0, bird: false }),
     draw: (g, st, _room, t) => {
@@ -1240,12 +1248,12 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       tilt: {
-        why: "The glass stands straight, but the water in it is a slope.",
+        why: t("The glass stands straight, but the water in it is a slope."),
         hard: 1,
         spoil: (st, r) => void (st.tilt = r() < 0.5 ? 0.24 : -0.24),
       },
       bird: {
-        why: "A bird sits at the bottom of the aquarium, under water.",
+        why: t("A bird sits at the bottom of the aquarium, under water."),
         hard: 1,
         spoil: (st) => void (st.bird = true),
       },
@@ -1253,7 +1261,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => [...(Math.abs(st.tilt) > 0.03 ? ["tilt"] : []), ...(st.bird ? ["bird"] : [])],
   },
   cage: {
-    name: "the cage",
+    name: t("the cage"),
     box: () => [-36, -46, 72, 98],
     make: (r) => ({ fish: false, cut: false, c: pick(r, ["#ffcf3a", "#5fc0e0", "#8edc6a"]) }),
     draw: (g, st, _room, t, me) => {
@@ -1272,9 +1280,9 @@ export const KINDS: Record<string, Kind> = {
       done(g, C.gold, 2.6);
     },
     wrongs: {
-      fish: { why: "A fish swims through the air in the bird cage.", hard: 1, spoil: (st) => void (st.fish = true) },
+      fish: { why: t("A fish swims through the air in the bird cage."), hard: 1, spoil: (st) => void (st.fish = true) },
       cut: {
-        why: "The chain of the cage is broken, and the cage still hangs there.",
+        why: t("The chain of the cage is broken, and the cage still hangs there."),
         hard: 2,
         spoil: (st) => void (st.cut = true),
         area: () => [-36, -84, 72, 136],
@@ -1283,7 +1291,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => [...(st.fish ? ["fish"] : []), ...(st.cut ? ["cut"] : [])],
   },
   shelf: {
-    name: "the shelf",
+    name: t("the shelf"),
     box: () => [-62, -58, 124, 74],
     make: (r) => {
       const all = [...SMALL.filter((q) => q !== "candle")],
@@ -1316,7 +1324,7 @@ export const KINDS: Record<string, Kind> = {
         spoil: (st, r) => void (st.up = 1 + Math.floor(r() * 3)),
       },
       tilt: {
-        why: "The shelf is as steep as a slide, and the ball doesn't roll.",
+        why: t("The shelf is as steep as a slide, and the ball doesn't roll."),
         hard: 1,
         spoil: (st, r) => {
           const i = Math.floor(r() * 3);
@@ -1331,7 +1339,7 @@ export const KINDS: Record<string, Kind> = {
     ],
   },
   hook: {
-    name: "the hook",
+    name: t("the hook"),
     box: () => [-32, -72, 64, 144],
     make: (r) => ({ what: pick(r, ["coat", "towel", "sock"]), up: false, off: 0, c: pick(r, PAINT) }),
     draw: (g, st) => {
@@ -1374,7 +1382,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => [...(st.up ? ["up"] : []), ...(Math.abs(st.off) > 10 ? ["off"] : [])],
   },
   calendar: {
-    name: "the calendar",
+    name: t("the calendar"),
     box: () => [-36, -40, 72, 80],
     make: (_r, room) => ({ month: room.house.month, day: room.house.day }),
     draw: (g, st) => {
@@ -1382,8 +1390,8 @@ export const KINDS: Record<string, Kind> = {
       done(g, "#fffaf0", 2.8);
       box(g, -35, -38, 70, 25, [5, 5, 0, 0]);
       done(g, "#d9573f", 2.8);
-      words(g, MONTHS[st.month][0].slice(0, st.month === 8 ? 4 : 3), 0, -19.5, 19, "#fff", 0);
-      words(g, `${st.day}`, 0, 26, 42, C.ink, 0);
+      words(g, MONTHS[st.month][2], 0, -19.5, 19, "#fff", 0);
+      words(g, figures(st.day), 0, 26, 42, C.ink, 0);
       for (const x of [-18, 18]) line(g, [x, -44, x, -33], C.ink, 5);
     },
     wrongs: {
@@ -1401,7 +1409,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.day > MONTHS[st.month][1] + (st.month === 1 ? 1 : 0) ? ["day"] : []),
   },
   scales: {
-    name: "the scales",
+    name: t("the scales"),
     box: () => [-50, -88, 100, 90],
     make: (r) => {
       const [a, b] = pick(r, [
@@ -1430,7 +1438,7 @@ export const KINDS: Record<string, Kind> = {
         curve(g, "M-19 0H19Q14 10 0 10Q-14 10 -19 0Z", s * 38, y(s) + 39, C.gold, 2.6);
         box(g, s * 38 - q, y(s) + 39 - q * 1.55, q * 2, q * 1.55, 3);
         done(g, "#6a6478", 2.4);
-        words(g, `${n}`, s * 38, y(s) + 39 - q * 0.77 + 5.5, 16, "#fff", 0);
+        words(g, figures(n), s * 38, y(s) + 39 - q * 0.77 + 5.5, 16, "#fff", 0);
       }
     },
     wrongs: {
@@ -1449,7 +1457,7 @@ export const KINDS: Record<string, Kind> = {
     },
   },
   tap: {
-    name: "the tap",
+    name: t("the tap"),
     box: () => [-52, -84, 104, 88],
     make: () => ({ side: 0 }),
     draw: (g, st, _room, t) => {
@@ -1475,7 +1483,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       side: {
-        why: "The water leaves the tap and flies off to the side. Water falls down.",
+        why: t("The water leaves the tap and flies off to the side. Water falls down."),
         hard: 1,
         spoil: (st) => void (st.side = 1),
       },
@@ -1483,7 +1491,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.side ? ["side"] : []),
   },
   door: {
-    name: "the door",
+    name: t("the door"),
     box: () => [-46, -184, 92, 188],
     make: (r) => {
       const hinge = r() < 0.5 ? 1 : -1;
@@ -1508,7 +1516,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       handle: {
-        why: "The handle is on the same side as the hinges. This door can't be opened.",
+        why: t("The handle is on the same side as the hinges. This door can't be opened."),
         hard: 3,
         spoil: (st) => void (st.handle = st.hinge),
       },
@@ -1516,7 +1524,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.handle === st.hinge ? ["handle"] : []),
   },
   prints: {
-    name: "the floor",
+    name: t("the floor"),
     box: () => [-18, -62, 200, 80],
     make: () => ({ wall: false }),
     /* 0,0 is in front of the door; the wall begins 40 above */
@@ -1559,7 +1567,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       wall: {
-        why: "Wet footprints go from the door straight into the wall. And they don't come back.",
+        why: t("Wet footprints go from the door straight into the wall. And they don't come back."),
         hard: 2,
         spoil: (st) => void (st.wall = true),
         area: () => [58, -62, 66, 82],
@@ -1568,7 +1576,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.wall ? ["wall"] : []),
   },
   ghost: {
-    name: "the wall",
+    name: t("the wall"),
     box: () => [-36, -128, 72, 130],
     make: () => ({ on: false, hat: false }),
     draw: (g, st) => {
@@ -1581,7 +1589,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       on: {
-        why: "There is a shadow with a hat on the wall, and nobody in the room who could cast it.",
+        why: t("There is a shadow with a hat on the wall, and nobody in the room who could cast it."),
         hard: 1,
         spoil: (st) => void (st.on = true),
       },
@@ -1589,7 +1597,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.on ? ["on"] : []),
   },
   bed: {
-    name: "the bed",
+    name: t("the bed"),
     box: () => [-106, -128, 212, 132],
     make: (r) => ({
       who: pick(r, SLEEP),
@@ -1631,7 +1639,7 @@ export const KINDS: Record<string, Kind> = {
     },
     wrongs: {
       feet: {
-        why: "One person in the bed, and three feet at the end of it.",
+        why: t("One person in the bed, and three feet at the end of it."),
         hard: 2,
         spoil: (st) => void (st.feet = 3),
         area: () => [40, -92, 66, 60],
@@ -1640,7 +1648,7 @@ export const KINDS: Record<string, Kind> = {
     check: (st) => (st.feet !== 2 ? ["feet"] : []),
   },
   slippers: {
-    name: "the slippers",
+    name: t("the slippers"),
     box: () => [-36, -28, 72, 56],
     make: (r) => ({ same: 0, c: pick(r, PAINT) }),
     draw: (g, st) => {
@@ -1678,7 +1686,7 @@ export const KINDS: Record<string, Kind> = {
   },
   /* only furniture: nothing is ever wrong with it */
   counter: {
-    name: "the kitchen",
+    name: t("the kitchen"),
     box: () => [0, 0, 0, 0],
     make: (r) => ({ c: pick(r, ["#e8a05a", "#7fb0a0", "#d98f9a"]) }),
     draw: (g, st) => {
@@ -1697,7 +1705,7 @@ export const KINDS: Record<string, Kind> = {
     check: () => [],
   },
   night: {
-    name: "the bedside table",
+    name: t("the bedside table"),
     box: () => [0, 0, 0, 0],
     make: () => ({}),
     draw: (g) => {
@@ -1715,7 +1723,7 @@ export const KINDS: Record<string, Kind> = {
     check: () => [],
   },
   tub: {
-    name: "the bath",
+    name: t("the bath"),
     box: () => [0, 0, 0, 0],
     make: (r) => ({ c: pick(r, PAINT) }),
     draw: (g, st, _room, t) => {

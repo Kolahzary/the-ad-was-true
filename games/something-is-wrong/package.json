@@ -6,6 +6,18 @@
     "build": "node build.mjs",
     "test": "node build.mjs && node test.mjs"
   },
+  "texts": {
+    "levels.ts": [
+      "title",
+      "blurb",
+      "name",
+      "text"
+    ],
+    "main.ts": [
+      "name",
+      "text"
+    ]
+  },
   "devDependencies": {
     "esbuild": "^0.25.0"
   }

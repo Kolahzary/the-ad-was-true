@@ -1,22 +1,17 @@
 // The same place twice or three times, with some time in between. Most of what has changed is fine, one thing can't have happened.
 // Like rooms.ts: a mistake is put in on purpose, and found again by rules that only look at the pictures.
 import { build, calm, check, houseOf, rng, type Found, type Picture, type Plan } from "./rooms.ts";
+import { figures, t } from "./words.ts";
 import { KINDS, type Box, type House, type Rng, type Room, type Thing } from "./things.ts";
 
 /** How long it was. "": nobody says, and nobody says which picture came first. */
 export type Span = "minute" | "hour" | "night" | "years" | "";
 const MINUTES: Record<Span, number> = { minute: 1, hour: 60, night: 480, years: 0, "": 0 };
-const AGO: Record<Span, string> = {
-  minute: "a minute",
-  hour: "an hour",
-  night: "one night",
-  years: "ten years",
-  "": "",
-};
 
 export const PLACES: Record<string, Plan> = {
   party: {
-    name: "The dining room",
+    name: t("The dining room"),
+    inside: t("In the dining room."),
     light: 180,
     slots: [
       ["window", 66, 112, 1],
@@ -31,7 +26,8 @@ export const PLACES: Record<string, Plan> = {
     ],
   },
   evening: {
-    name: "The study",
+    name: t("The study"),
+    inside: t("In the study."),
     light: 34,
     slots: [
       ["window", 100, 108, 0.98],
@@ -47,7 +43,8 @@ export const PLACES: Record<string, Plan> = {
     ],
   },
   yard: {
-    name: "The yard",
+    name: t("The yard"),
+    inside: "",
     light: 40,
     slots: [
       ["sun", 40, 40],
@@ -61,7 +58,8 @@ export const PLACES: Record<string, Plan> = {
     ],
   },
   beach: {
-    name: "The beach",
+    name: t("The beach"),
+    inside: "",
     light: 40,
     slots: [
       ["sun", 40, 40],
@@ -75,7 +73,8 @@ export const PLACES: Record<string, Plan> = {
     ],
   },
   decade: {
-    name: "The garden",
+    name: t("The garden"),
+    inside: "",
     light: 40,
     slots: [
       ["sun", 40, 40],
@@ -105,56 +104,56 @@ interface Way {
   at?: Box;
 }
 const WAYS: Record<string, Way> = {
-  cake: { end: 4, back: "There is more cake than before. A slice that was eaten doesn't come back.", hard: 1 },
+  cake: { end: 4, back: t("There is more cake than before. A slice that was eaten doesn't come back."), hard: 1 },
   jug: {
     end: 1,
-    back: "The jug was in pieces, and now it is whole. It can break, but it can't unbreak.",
+    back: t("The jug was in pieces, and now it is whole. It can break, but it can't unbreak."),
     hard: 1,
     at: [-38, -62, 76, 70],
   },
   candles: {
     end: 3,
-    back: "The candles have grown. A candle only gets shorter.",
-    slow: "In one minute the candles have burned down to stumps. That takes hours.",
+    back: t("The candles have grown. A candle only gets shorter."),
+    slow: t("In one minute the candles have burned down to stumps. That takes hours."),
     hard: 2,
     goes: true,
     at: [-40, -116, 80, 118],
   },
   vase: {
     end: 2,
-    back: "The petals lay on the table, and now they are back on the flowers.",
+    back: t("The petals lay on the table, and now they are back on the flowers."),
     hard: 2,
     at: [-32, -86, 64, 94],
   },
-  apple: { end: 2, back: "Somebody has bitten into the apple, and now less of it is missing.", hard: 1 },
-  letter: { end: 1, back: "The letter was open and its seal was broken. Now the seal is whole again.", hard: 2 },
+  apple: { end: 2, back: t("Somebody has bitten into the apple, and now less of it is missing."), hard: 1 },
+  letter: { end: 1, back: t("The letter was open and its seal was broken. Now the seal is whole again."), hard: 2 },
   tree: {
     end: 1,
-    back: "The tree was cut down, and here it stands again, as tall as ever.",
-    slow: "The tree was cut down, sawn and stacked in one minute. Nobody is that quick.",
+    back: t("The tree was cut down, and here it stands again, as tall as ever."),
+    slow: t("The tree was cut down, sawn and stacked in one minute. Nobody is that quick."),
     hard: 1,
   },
-  nest: { end: 2, back: "The egg in the nest was already open, and now it is closed again.", hard: 2 },
+  nest: { end: 2, back: t("The egg in the nest was already open, and now it is closed again."), hard: 2 },
   snowman: {
     end: 2,
-    back: "The snowman has melted the wrong way round: there is more of him than before.",
-    slow: "A whole snowman melts in one minute? He needs a warm day for that.",
+    back: t("The snowman has melted the wrong way round: there is more of him than before."),
+    slow: t("A whole snowman melts in one minute? He needs a warm day for that."),
     hard: 1,
     goes: true,
   },
-  puff: { end: 2, back: "The wind takes the seeds of a dandelion. It doesn't bring them back.", hard: 2 },
-  castle: { end: 2, back: "The sea has washed over the sandcastle, and now it stands again.", hard: 1 },
+  puff: { end: 2, back: t("The wind takes the seeds of a dandelion. It doesn't bring them back."), hard: 2 },
+  castle: { end: 2, back: t("The sea has washed over the sandcastle, and now it stands again."), hard: 1 },
   ice: {
     end: 2,
-    back: "The ice cream had melted, and now it is firm again, out there in the sun.",
-    slow: "The ice cream has melted all the way down in one minute. That is too fast.",
-    must: "The ice cream has stood in the sun for an hour, and not a drop of it has melted.",
+    back: t("The ice cream had melted, and now it is firm again, out there in the sun."),
+    slow: t("The ice cream has melted all the way down in one minute. That is too fast."),
+    must: t("The ice cream has stood in the sun for an hour, and not a drop of it has melted."),
     hard: 2,
   },
   sunny: {
     end: 1,
-    back: "A sunburn, and then none any more. It takes days until that is gone.",
-    slow: "One minute in the sun, and already red as a crab. Nobody burns that fast.",
+    back: t("A sunburn, and then none any more. It takes days until that is gone."),
+    slow: t("One minute in the sun, and already red as a crab. Nobody burns that fast."),
     hard: 2,
   },
 };
@@ -186,9 +185,11 @@ const clock = (k: string): Rule => ({
   spans: ["minute", "hour"],
   hard: 2,
   why: (s) =>
-    s === "minute"
-      ? "Only a minute has gone by, and the clock says that it was hours."
-      : "An hour has gone by, and the clock has gone back instead of on.",
+    t(
+      s === "minute"
+        ? "Only a minute has gone by, and the clock says that it was hours."
+        : "An hour has gone by, and the clock has gone back instead of on.",
+    ),
   spoil: (a, b, r, s) =>
     void (b.st.time = (a.st.time + (s === "minute" ? 1 : -1) * 60 * (2 + Math.floor(r() * 2)) + 720) % 720),
   check: (a, b, s) => turned(a, b) !== MINUTES[s] && !(k === "pendulum" && a.st.time === b.st.time),
@@ -200,7 +201,7 @@ const RULES: Record<string, Rule> = {
     k: "pendulum",
     spans: ["hour"],
     hard: 3,
-    why: () => "The pendulum swings, but the hands stand where they stood an hour ago.",
+    why: () => t("The pendulum swings, but the hands stand where they stood an hour ago."),
     spoil: (a, b) => void (b.st.time = a.st.time),
     check: (a, b) => a.st.time === b.st.time,
   },
@@ -208,7 +209,10 @@ const RULES: Record<string, Rule> = {
     k: "window",
     spans: ["minute", "hour"],
     hard: 3,
-    why: (s) => `The moon was thin, and ${AGO[s]} later it is full. It needs many nights for that.`,
+    why: (s) =>
+      s === "minute"
+        ? t("The moon was thin, and a minute later it is full. It needs many nights for that.")
+        : t("The moon was thin, and an hour later it is full. It needs many nights for that."),
     spoil: (a, b) =>
       a.st.night && b.st.night && a.st.weather === "clear" && b.st.weather === "clear"
         ? void (b.st.full = true)
@@ -219,7 +223,12 @@ const RULES: Record<string, Rule> = {
     k: "window",
     spans: ["minute", "hour", "night"],
     hard: 1,
-    why: (s) => `Green trees, and ${AGO[s]} later a bare one and a snowman. Winter doesn't come that fast.`,
+    why: (s) =>
+      s === "minute"
+        ? t("Green trees, and a minute later a bare one and a snowman. Winter doesn't come that fast.")
+        : s === "hour"
+          ? t("Green trees, and an hour later a bare one and a snowman. Winter doesn't come that fast.")
+          : t("Green trees, and one night later a bare one and a snowman. Winter doesn't come that fast."),
     spoil: (_a, b) => void Object.assign(b.st, { winter: true }),
     check: (a, b) => !a.st.winter && b.st.winter,
   },
@@ -227,7 +236,7 @@ const RULES: Record<string, Rule> = {
     k: "window",
     spans: ["minute"],
     hard: 1,
-    why: () => "It was bright day a minute ago, and now it is deep night.",
+    why: () => t("It was bright day a minute ago, and now it is deep night."),
     spoil: (a, b) => {
       a.st.night = false;
       b.st.night = true;
@@ -238,7 +247,12 @@ const RULES: Record<string, Rule> = {
     k: "person",
     spans: ["minute", "hour", "night"],
     hard: 2,
-    why: (s) => `No beard at all, and ${AGO[s]} later one down to the chest. A beard needs months.`,
+    why: (s) =>
+      s === "minute"
+        ? t("No beard at all, and a minute later one down to the chest. A beard needs months.")
+        : s === "hour"
+          ? t("No beard at all, and an hour later one down to the chest. A beard needs months.")
+          : t("No beard at all, and one night later one down to the chest. A beard needs months."),
     spoil: (_a, b) => void (b.st.beard = true),
     check: (a, b) => !a.st.beard && !!b.st.beard,
   },
@@ -246,7 +260,7 @@ const RULES: Record<string, Rule> = {
     k: "sea",
     spans: ["minute", "hour", "night"],
     hard: 3,
-    why: () => "The ship in the painting has sailed on. A painted ship stays where it is.",
+    why: () => t("The ship in the painting has sailed on. A painted ship stays where it is."),
     spoil: (a, b) => {
       a.st.ship = -14;
       b.st.ship = 17;
@@ -257,7 +271,7 @@ const RULES: Record<string, Rule> = {
     k: "snail",
     spans: ["minute"],
     hard: 3,
-    why: () => "The snail has crossed the whole yard in one minute. Snails don't run.",
+    why: () => t("The snail has crossed the whole yard in one minute. Snails don't run."),
     spoil: (a, b) => {
       a.x = 96;
       b.x = 308;
@@ -268,7 +282,7 @@ const RULES: Record<string, Rule> = {
     k: "kid",
     spans: ["years"],
     hard: 2,
-    why: () => "Ten years later, and this child hasn't grown at all.",
+    why: () => t("Ten years later, and this child hasn't grown at all."),
     spoil: (a, b) => {
       a.st.n = b.st.n = 0;
     },
@@ -278,7 +292,7 @@ const RULES: Record<string, Rule> = {
     k: "kid",
     spans: ["years"],
     hard: 1,
-    why: () => "Grown up ten years ago, and a child today. That is the wrong way round.",
+    why: () => t("Grown up ten years ago, and a child today. That is the wrong way round."),
     spoil: (a, b) => {
       a.st.n = 1;
       b.st.n = 0;
@@ -289,7 +303,7 @@ const RULES: Record<string, Rule> = {
     k: "tree",
     spans: ["years"],
     hard: 3,
-    why: () => "Ten years later, and the little tree is as little as it was.",
+    why: () => t("Ten years later, and the little tree is as little as it was."),
     spoil: (_a, b) => void (b.st.size = 0.42),
     check: (a, b) => a.st.size < 1 && b.st.size === a.st.size,
   },
@@ -297,7 +311,7 @@ const RULES: Record<string, Rule> = {
     k: "snowman",
     spans: ["years"],
     hard: 1,
-    why: () => "The same snowman still stands there ten years later, on green grass.",
+    why: () => t("The same snowman still stands there ten years later, on green grass."),
     spoil: (_a, b) => void (b.st.n = 0),
     check: (a, b) => a.st.n < 3 && b.st.n < 3,
   },
@@ -359,8 +373,26 @@ export const first = (rooms: Room[]): { order: number[]; liars: number[] } | nul
   return best.length === 1 ? best[0] : null;
 };
 export const NAMES3 = ["1", "2", "3"];
-const said = (order: number[]) =>
-  order.length === 2 ? `picture ${order[0] + 1} came first` : `it went ${order.map((o) => o + 1).join(", ")}`;
+/** One thing says something else than all others. */
+const liar = (k: string, order: number[]) => {
+  const thing = KINDS[k].name,
+    [a, b, c] = order.map((o) => o + 1),
+    /* more than one of them */
+    many = k === "candles";
+  return order.length === 2
+    ? t(
+        many
+          ? "Everything else says that picture {a} came first. Only the candles say no."
+          : "Everything else says that picture {a} came first. Only {thing} says no.",
+        { a, thing },
+      )
+    : t(
+        many
+          ? "Everything else says that it went {a}, {b}, {c}. Only the candles say no."
+          : "Everything else says that it went {a}, {b}, {c}. Only {thing} says no.",
+        { a, b, c, thing },
+      );
+};
 
 /* ---------- making them ---------- */
 export interface Spec {
@@ -584,10 +616,15 @@ const over = (a: Box, b: Box) =>
   Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]) > 20;
 const OUT = ["yard", "beach", "decade"];
 const tabsOf = ({ places, span, times }: Spec) => {
-  if (!span) return times === 2 ? ["Picture 1", "Picture 2"] : ["1", "2", "3"];
-  const later = { minute: "1 minute later", hour: "1 hour later", night: "Next day", years: "10 years later" }[span];
-  if (times === 3) return ["First", "1 hour later", "2 hours later"];
-  return places.length > 1 ? places.flatMap(() => ["Night", "Morning"]) : ["Before", later];
+  if (!span) return times === 2 ? [1, 2].map((n) => t("Picture {n}", { n })) : ["1", "2", "3"].map(figures);
+  const later = {
+    minute: t("1 minute later"),
+    hour: t("1 hour later"),
+    night: t("Next day"),
+    years: t("10 years later"),
+  }[span];
+  if (times === 3) return [t("First"), t("1 hour later"), t("2 hours later")];
+  return places.length > 1 ? places.flatMap(() => [t("Night"), t("Morning")]) : [t("Before"), later];
 };
 /** Everything that can't have happened. Knows nothing about what was put in. Null: nobody could tell which picture came first. */
 export const findAll = (rooms: Room[], { places, span, times }: Spec): Found[] | null => {
@@ -607,11 +644,10 @@ export const findAll = (rooms: Room[], { places, span, times }: Spec): Found[] |
     const f = first(rooms);
     if (!f) return null;
     for (const j of f.liars) {
-      const t = rooms[0].things[j],
-        name = KINDS[t.k].name;
+      const { k } = rooms[0].things[j];
       out.push({
-        id: `${t.k}.back`,
-        why: `Everything else says that ${said(f.order)}. Only ${name} ${name === "the candles" ? "say" : "says"} no.`,
+        id: `${k}.back`,
+        why: liar(k, f.order),
         hard: 3,
         at: rooms.map((q, i) => ({ room: i, box: areaOf(q.things[j]) })),
       });
@@ -635,46 +671,46 @@ export const canBe = ({ places, span }: Spec): string[] => {
 };
 /** Said when somebody taps a thing that has changed, and may have. */
 const FINE: Record<string, string> = {
-  cat: "A cat sits where it likes, and gets up when it likes.",
-  jug: "A jug can break any moment. That is fine.",
-  cake: "Somebody has had a slice. That is fine.",
-  candles: "Candles burn down. That is fine.",
-  vase: "Petals fall. That is fine.",
-  apple: "Somebody was hungry. That is fine.",
-  letter: "Somebody has read the letter. That is fine.",
-  window: "The sky changes, and windows can be opened. That is fine.",
-  person: "One can put a book away and knit. That is fine.",
-  lamp: "Lamps can be switched on and off. That is fine.",
-  crab: "Crabs are quick. That is fine.",
-  sail: "This ship is a real one, and it sails. That is fine.",
-  parasol: "A parasol can be opened and shut. That is fine.",
-  castle: "The sea takes every sandcastle. That is fine.",
-  ice: "Ice cream melts in the sun. That is fine.",
-  sunny: "Too long in the sun. Ouch, but that is fine.",
-  tree: "Somebody has cut the tree down. Sad, but it can be.",
-  nest: "Eggs hatch. That is fine.",
-  snowman: "Snowmen melt. That is fine.",
-  puff: "The wind takes the seeds. That is fine.",
-  snail: "Slow, but it gets there. That is fine.",
-  cottage: "A house can be painted. That is fine.",
-  kid: "Children grow. That is fine.",
-  clock: "The clock is right.",
-  pendulum: "The clock is right.",
+  cat: t("A cat sits where it likes, and gets up when it likes."),
+  jug: t("A jug can break any moment. That is fine."),
+  cake: t("Somebody has had a slice. That is fine."),
+  candles: t("Candles burn down. That is fine."),
+  vase: t("Petals fall. That is fine."),
+  apple: t("Somebody was hungry. That is fine."),
+  letter: t("Somebody has read the letter. That is fine."),
+  window: t("The sky changes, and windows can be opened. That is fine."),
+  person: t("One can put a book away and knit. That is fine."),
+  lamp: t("Lamps can be switched on and off. That is fine."),
+  crab: t("Crabs are quick. That is fine."),
+  sail: t("This ship is a real one, and it sails. That is fine."),
+  parasol: t("A parasol can be opened and shut. That is fine."),
+  castle: t("The sea takes every sandcastle. That is fine."),
+  ice: t("Ice cream melts in the sun. That is fine."),
+  sunny: t("Too long in the sun. Ouch, but that is fine."),
+  tree: t("Somebody has cut the tree down. Sad, but it can be."),
+  nest: t("Eggs hatch. That is fine."),
+  snowman: t("Snowmen melt. That is fine."),
+  puff: t("The wind takes the seeds. That is fine."),
+  snail: t("Slow, but it gets there. That is fine."),
+  cottage: t("A house can be painted. That is fine."),
+  kid: t("Children grow. That is fine."),
+  clock: t("The clock is right."),
+  pendulum: t("The clock is right."),
 };
 export const fineOf = (p: Picture, room: number, j: number): string | null => {
-  const t = p.rooms[room].things[j],
-    q = JSON.stringify([t.x, t.st]);
+  const me = p.rooms[room].things[j],
+    q = JSON.stringify([me.x, me.st]);
   /* of the same place */
   const mine = p.rooms.filter((o) => o.kind === p.rooms[room].kind);
   if (!p.span) {
-    if (WAYS[t.k] && p.order && !against(mine, p.order).includes(j)) return "That fits with most of the others.";
+    if (WAYS[me.k] && p.order && !against(mine, p.order).includes(j)) return t("That fits with most of the others.");
     return mine.some((o) => JSON.stringify([o.things[j].x, o.things[j].st]) !== q)
-      ? "That can go both ways. It tells nothing."
+      ? t("That can go both ways. It tells nothing.")
       : null;
   }
-  if (t.k === "tree" && p.span === "years") return "Trees grow. That is fine.";
-  if (t.k === "snowman" && p.span === "years") return "Of course he is gone. That is fine.";
-  return t.k.match(/clock|pendulum/) || mine.some((o) => JSON.stringify([o.things[j].x, o.things[j].st]) !== q)
-    ? (FINE[t.k] ?? null)
+  if (me.k === "tree" && p.span === "years") return t("Trees grow. That is fine.");
+  if (me.k === "snowman" && p.span === "years") return t("Of course he is gone. That is fine.");
+  return me.k.match(/clock|pendulum/) || mine.some((o) => JSON.stringify([o.things[j].x, o.things[j].st]) !== q)
+    ? (FINE[me.k] ?? null)
     : null;
 };
