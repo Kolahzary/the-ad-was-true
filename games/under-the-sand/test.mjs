@@ -130,6 +130,9 @@ maps.slice(GATES).forEach((c) => {
   ok(Math.max(try_("good", first), try_("good", guard())) > 0, c.id, "only one plan works before the storm");
   for (const who of [undefined, first, guard()]) ok(try_("once", who) < 3, c.id, "the job with the star is enough");
   ok(try_("alone") < 2, c.id, "can be done alone");
+  /* who stands there matters. Not in the first one, which only shows the gate, and not where the question is stones or somebody */
+  if (c.sites.some((s) => s.what === "gate") && !["m23", "m31"].includes(c.id))
+    ok(try_("good", first) < 3, c.id, "whoever is found first can stand on the plate, and it is still three stars");
   /* a gate is there for something: with nobody on a plate and no stones it does not go */
   if (c.sites.some((s) => s.what === "gate" && !s.stone)) ok(!try_("good"), c.id, "goes without anybody on a plate");
   line.push(`${c.id} ${Math.round(good.t)} of ${c.time}`);

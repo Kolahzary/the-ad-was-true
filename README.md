@@ -392,7 +392,8 @@ Bugs and ideas for later are in the issues.
 - **Under the sand:** simulated players find everybody in all 32 places and on 30 days before the storm. From the third
   place on nobody can do it alone, and somebody who thinks ahead is quicker than somebody who gives everybody one job. From
   the eleventh on the job with the star never gets three stars, and whatever is built first, there is enough for the rest. In the
-  last ten somebody has to stand on a plate or a gate is shut, and after any orders at all nobody is shut in for good.
+  last ten most gates are open only while somebody stands on a plate, it matters who does, and after any orders at all nobody is
+  shut in for good.
 - **Everything fits in this flat:** every home has a way to fill it with doors to every room and all wishes granted, and the program finds
   all ways. The homes of two years of mornings have exactly one, and from the third house on the wishes decide.
   In the fifteen homes on two floors everybody finds the way up the stairs, and stairs that end in a bathroom are no way.
