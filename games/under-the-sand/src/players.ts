@@ -40,6 +40,19 @@ export const guard = (way: "least" | "first" = "least"): Guard => {
     return on;
   };
 };
+/** Who stands best on which plate in the third part. Where nobody is named, it goes best without. */
+export const BEST: Record<string, Record<string, string>> = {
+  m23: { G: "Nuri" },
+  m24: { G: "Biscuit" },
+  m25: {},
+  m26: { G: "Pavel" },
+  m27: { G: "Pavel", H: "Sam" },
+  m28: {},
+  m29: { G: "Bruno", H: "Tariq" },
+  m30: { G: "Edda" },
+  m31: { G: "Sam" },
+  m32: { G: "Mina", H: "Hana" },
+};
 const place = (w: W, on: Record<string, string>) => {
   for (const p of w.places)
     if (p.site.what === "gate" && !p.done && R.known(w, p))
@@ -49,6 +62,7 @@ export const player = (way: Way, who?: Guard) => {
   let next = 0,
     goal: number[] = [],
     think = 0,
+    hold = "",
     want: [number, number] | null = null;
   return (w: W): [number, number] => {
     /* who does what */
@@ -119,6 +133,14 @@ export const player = (way: Way, who?: Guard) => {
         l = y.load,
         full = R.sum(l) >= R.CAP,
         lack = open.reduce((a, p) => a + R.lacks(p, "plank"), 0);
+      /* who should stand on a plate is behind a shut gate: stand there yourself until they are here */
+      for (const p of w.places) {
+        const id = p.site.id,
+          m = p.site.what === "gate" && !p.done ? R.onPost(w, id) : undefined;
+        if (m && !p.open && R.flood(w, R.cellAt(w, m.x, m.y))[p.spot] < 0) hold ||= id;
+        else if (hold === id && (!m || R.cellAt(w, m.x, m.y) === p.spot)) hold = "";
+        if (hold === id) offer(p.spot, 999);
+      }
       if (rock && push) offer(rock.front.find((c) => d[c] >= 0) ?? rock.spot, 60);
       for (const p of open) {
         const n = Math.min(l.plank, R.lacks(p, "plank")) + Math.min(l.stone, R.lacks(p, "stone"));

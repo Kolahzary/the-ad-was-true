@@ -24,7 +24,7 @@ if (!shares) {
     fine = false;
     console.log("FAIL days repeat, or are missing");
   }
-  if (line.length !== 22) {
+  if (line.length !== 32) {
     fine = false;
     console.log("FAIL not every place was tried", line.length);
   }
@@ -36,7 +36,7 @@ let turn = 0;
 const mine = () => turn++ % shares === share;
 const R = await import("./src/rules.ts"),
   { maps } = await import("./src/maps.ts"),
-  { clever, play, player } = await import("./src/players.ts"),
+  { BEST, clever, guard, play, player } = await import("./src/players.ts"),
   { todayOf } = await import("./src/today.ts");
 let bad = 0;
 const ok = (c, ...t) => {
@@ -69,12 +69,15 @@ const stock = (c) => {
     ok(m.folk.in || R.around(free, m.c).some((k) => d[k] >= 0), c.id, m.folk.name, "can't be reached");
   ok(new Set(c.people.map((p) => p.name)).size === c.people.length, c.id, "somebody is there twice");
 };
-/* whatever is built first, there is enough for everything that stands open, and enough people for a rock */
+/* whatever is built first, there is enough for everything that stands open, and enough people for a rock.
+   Gates can be opened at any time, but each one without stones costs somebody who stands there */
 const anyOrder = (c) => {
   const f = R.begin(c),
     seen = new Set();
   f.sand.fill(0);
   ok(f.places.length === c.sites.length, c.id, "something can't be reached to build it");
+  const gates = c.sites.filter((s) => s.what === "gate"),
+    stay = gates.filter((s) => !s.stone).length;
   const go = (done) => {
     const key = [...done].sort().join("");
     if (seen.has(key)) return;
@@ -89,17 +92,19 @@ const anyOrder = (c) => {
     ok(stock("log", R.TRUNK) >= sum("plank"), c.id, key, "not enough wood");
     ok(stock("stone", R.ROCK) >= sum("stone"), c.id, key, "not enough stones");
     if (sum("plank")) ok(near(f.saw.c), c.id, key, "the saw is on the other side");
-    ok(!open.length || open.some((p) => (p.site.folk ?? 0) <= up), c.id, key, "too few people for the rock");
+    ok(up > stay, c.id, key, "too few people for the plates");
+    ok(!open.length || open.some((p) => (p.site.folk ?? 0) <= up - stay), c.id, key, "too few people for the rock");
     if (!open.length)
       for (const m of f.men) ok(m.folk.in ? done.has(m.folk.in) : near(m.c), c.id, m.folk.name, "is shut in");
-    for (const p of open) if ((p.site.folk ?? 0) <= up) go(new Set([...done, p.site.id]));
+    for (const p of open) if ((p.site.folk ?? 0) <= up - stay) go(new Set([...done, p.site.id]));
   };
-  go(new Set());
+  go(new Set(gates.map((s) => s.id)));
   ok(new Set(c.people.map((p) => p.name)).size === c.people.length, c.id, "somebody is there twice");
 };
 const line = [],
-  OLD = 10;
-maps.slice(OLD).forEach((c, i) => {
+  OLD = 10,
+  GATES = 22;
+maps.slice(OLD, GATES).forEach((c, i) => {
   if (!mine()) return;
   anyOrder(c);
   const good = play(c, "good", c.time),
@@ -110,6 +115,23 @@ maps.slice(OLD).forEach((c, i) => {
   ok(c.left[0] > c.left[1] && c.left[1] > 0, c.id, "strange stars", c.left);
   ok(stars(once) < 3, c.id, "the job with the star is enough", once.t, c.time);
   if (i > 1) ok(stars(alone) < 2, c.id, "can be done alone", alone.t, c.time);
+  line.push(`${c.id} ${Math.round(good.t)} of ${c.time}`);
+});
+/* the gates: whoever thinks gets three stars, and one thing done by habit is not enough for them */
+maps.slice(GATES).forEach((c) => {
+  if (!mine()) return;
+  anyOrder(c);
+  const stars = (w) => (w.over === "won" ? R.starsFor(c, c.time - w.t) : 0),
+    try_ = (way, who) => stars(play(c, way, c.time, who)),
+    first = guard("first"),
+    good = play(c, "good", c.time, BEST[c.id] && (() => BEST[c.id]));
+  ok(stars(good) === 3, c.id, "three stars are too hard", good.t, c.time);
+  ok(c.left[0] > c.left[1] && c.left[1] > 0, c.id, "strange stars", c.left);
+  ok(Math.max(try_("good", first), try_("good", guard())) > 0, c.id, "only one plan works before the storm");
+  for (const who of [undefined, first, guard()]) ok(try_("once", who) < 3, c.id, "the job with the star is enough");
+  ok(try_("alone") < 2, c.id, "can be done alone");
+  /* a gate is there for something: with nobody on a plate and no stones it does not go */
+  if (c.sites.some((s) => s.what === "gate" && !s.stone)) ok(!try_("good"), c.id, "goes without anybody on a plate");
   line.push(`${c.id} ${Math.round(good.t)} of ${c.time}`);
 });
 /* a rock: one too few and it stays, enough and it is gone after a while, and whoever pushed is free again */
@@ -130,6 +152,51 @@ maps.slice(OLD).forEach((c, i) => {
   R.give(w, l[0].id, "build");
   for (let i = 0; i < 300; i++) R.step(w, 0, 0);
   ok(p.done && l.every((m) => m.goal?.at !== p.site.id), "a rock stays", p.push);
+}
+/* a gate: open while somebody is on the plate, not a moment longer, except for who is still in it */
+{
+  const c = maps[GATES],
+    w = R.begin(c),
+    g = w.places.find((p) => p.site.what === "gate"),
+    wait = (n) => {
+      for (let i = 0; i < n * 30; i++) R.step(w, 0, 0);
+    },
+    put = (m, cell) => ([m.x, m.y] = R.mid(w, cell)),
+    [a, b] = w.men;
+  w.sand.fill(0);
+  for (const m of [a, b]) {
+    m.state = "up";
+    put(m, g.spot + 2);
+  }
+  R.give(w, a.id, "dig");
+  wait(0.5);
+  ok(!g.open && R.solid(w, g.cells[0]), "a gate is open by itself");
+  R.post(w, a.id, "G");
+  wait(3);
+  ok(g.open && !R.solid(w, g.cells[0]) && R.onPost(w, "G") === a, "a gate stays shut for who stands on the plate");
+  R.post(w, b.id, "G");
+  ok(a.job === "dig" && R.onPost(w, "G") === b, "two stand on one plate, or the first one has nothing to do now");
+  wait(3);
+  put(w.you, g.cells[0]);
+  R.post(w, null, "G");
+  wait(1);
+  ok(g.open, "a gate shuts on somebody");
+  put(w.you, g.spot + 3);
+  wait(1);
+  ok(!g.open, "a gate stays open for nobody");
+  put(w.you, g.spot);
+  wait(0.2);
+  ok(g.open, "you can't stand on a plate");
+  /* and with enough stones it stays open, and whoever stood there goes back to work */
+  const s = R.begin(maps.find((m) => m.id === "m25")),
+    p = s.places.find((p) => p.site.stone);
+  s.sand.fill(0);
+  s.men[0].state = "up";
+  R.give(s, s.men[0].id, "saw");
+  R.post(s, s.men[0].id, p.site.id);
+  p.has.stone = p.site.stone;
+  R.step(s, 0, 0);
+  ok(p.done && s.men[0].job === "saw", "a plate full of stones still wants somebody", p.done, s.men[0].job);
 }
 maps.slice(0, OLD).forEach((c, i) => {
   if (!mine()) return;
@@ -174,6 +241,11 @@ for (const c of maps) {
       const l = w.men.filter((m) => m.state === "up");
       if (l.length) R.give(w, l[rnd(l.length)].id, R.JOBS[rnd(5)]);
     }
+    const gates = w.places.filter((p) => p.site.what === "gate" && !p.done);
+    if (gates.length && rnd(200) === 0) {
+      const l = [null, ...w.men.filter((m) => m.state === "up")];
+      R.post(w, l[rnd(l.length)]?.id ?? null, gates[rnd(gates.length)].site.id);
+    }
     if (rnd(400) === 0) R.putDown(w);
     if (rnd(300) === 0) w.first = w.places[rnd(w.places.length)].site.id;
   }
@@ -192,6 +264,18 @@ for (const c of maps) {
   );
   for (const m of w.men)
     ok(m.state !== "up" || !R.solid(w, R.cellAt(w, m.x, m.y)), c.id, m.folk.name, "stands in a wall");
+  /* and whatever was told to whom at the gates, somebody who thinks still gets everybody out */
+  if (c.sites.some((s) => s.what === "gate") && w.over !== "won") {
+    w.over = "";
+    w.c = { ...c, time: 1200 };
+    for (const p of w.places) if (p.site.what === "gate") R.post(w, null, p.site.id);
+    const q = player("good", guard());
+    while (!w.over) {
+      R.step(w, ...q(w));
+      w.events.length = 0;
+    }
+    ok(w.over === "won", c.id, "somebody is shut in for good", R.missing(w));
+  }
 }
 /* thirty mornings */
 const days = [];
