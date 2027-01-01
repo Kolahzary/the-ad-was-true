@@ -13,12 +13,14 @@ import {
   starRow,
   still as calm,
 } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { C, curve, mix, words } from "./brush";
 import { guest as person } from "./people";
 import * as H from "./house";
 import { MORE } from "./more";
 import { BUILDS, NIGHTS, WEEK, longNight } from "./nights";
+import { ASKS, WAKES } from "./say";
 import { SWAN } from "./swan";
 import * as R from "./rules";
 import type { Build, Event, Need, Night, State } from "./rules";
@@ -144,7 +146,7 @@ const happen = (e: Event) => {
     };
   if (e.is === "bell") {
     play("bell");
-    if (q && S.sent.includes(q.id)) float("Back again!", x, y - 74, "#fff", 16);
+    if (q && S.sent.includes(q.id)) float(t("Back again!"), x, y - 74, "#fff", 16);
   } else if (e.is === "wish") {
     if (e.need !== "case") play(e.need === "flood" ? "water" : "want");
     if (e.need === "noise" && q) (R.WHO[q.who].loud && q.who === "family" ? baby : trumpet)();
@@ -153,20 +155,20 @@ const happen = (e: Event) => {
     play("key");
     const bad = q ? R.WHO[q.who].wishes : "";
     if (e.sad) {
-      float("Oh no...", x, y - 74, "#ff9a8a");
+      float(t("Oh no..."), x, y - 74, "#ff9a8a");
       feel("cross", 2.4);
     } else {
-      float(bad ? "Just right!" : "Thank you!", x, y - 74, "#b8f0a0", 15);
+      float(t(bad ? "Just right!" : "Thank you!"), x, y - 74, "#b8f0a0", 15);
       feel("glad", 1.8);
     }
   } else if (e.is === "sent") {
     learn("desk");
     play("key");
     feel("glad", 4);
-    float("To the Swan!", x, y - 74, "#b8f0a0", 16);
+    float(t("To the Swan!"), x, y - 74, "#b8f0a0", 16);
   } else if (e.is === "lamp") {
     play("no");
-    float("The lamp is out", H.X(R.STREET.x), H.Y(1) - 62, "#fff", 16);
+    float(t("The lamp is out"), H.X(R.STREET.x), H.Y(1) - 62, "#fff", 16);
   } else if (e.is === "take") play("take");
   else if (e.is === "put") play("put");
   else if (e.is === "cook") play("cook");
@@ -181,24 +183,24 @@ const happen = (e: Event) => {
     play(e.need === "flood" ? "mop" : "serve");
     play("coin");
     feel("glad");
-    float(`+${e.coins}`, x, y - 70, C.gold, 20);
+    float(figures(`+${e.coins}`), x, y - 70, C.gold, 20);
     bits.burst(x, y - 60, 9, COIN, 120, 260, 3.4, 0.7);
-    if (e.need === "noise") float("Shhh!", H.X(S.porter.x) + 26, y - 90, "#fff", 16);
+    if (e.need === "noise") float(t("Shhh!"), H.X(S.porter.x) + 26, y - 90, "#fff", 16);
   } else if (e.is === "early") {
     play("coin");
     feel("glad", 4);
-    float(`+${e.coins}`, x, y - 70, C.gold, 20);
+    float(figures(`+${e.coins}`), x, y - 70, C.gold, 20);
   } else if (e.is === "forgot") {
     play("cross");
     feel("cross", 2.5);
     if (q?.desk) noRoom(q);
     shake = 0.5;
-    float("Forgotten!", x, y - 74, "#ff8a78", 19);
+    float(t("Forgotten!"), x, y - 74, "#ff8a78", 19);
     learn("heart");
   } else if (e.is === "left") {
     play("left");
     shake = 1;
-    float("I'm leaving!", x, y - 92, "#ff8a78", 19);
+    float(t("I'm leaving!"), x, y - 92, "#ff8a78", 19);
   } else if (e.is === "sleep") play("sleep");
   else if (e.is === "dark") {
     play("dark");
@@ -208,7 +210,7 @@ const happen = (e: Event) => {
     play("light");
   } else if (e.is === "full") {
     play("no");
-    float("No room is ready", x, y - 74, "#fff", 16);
+    float(t("No room is ready"), x, y - 74, "#fff", 16);
   } else if (e.is === "down") {
     play("cross");
     feel("cross", 3);
@@ -216,7 +218,7 @@ const happen = (e: Event) => {
     shake = 0.5;
     learn("room");
     float(
-      e.why === "too loud" ? "Too loud!" : e.why === "no view" ? "No view!" : "Too many stairs!",
+      t(e.why === "too loud" ? "Too loud!" : e.why === "no view" ? "No view!" : "Too many stairs!"),
       x,
       y - 74,
       "#ff8a78",
@@ -228,10 +230,10 @@ const happen = (e: Event) => {
   } else if (e.is === "open") {
     play("ready");
     const r = S.rooms[e.room];
-    float("The paint is dry!", H.X(r.x), H.Y(r.floor) - 60, "#b8f0a0", 16);
+    float(t("The paint is dry!"), H.X(r.x), H.Y(r.floor) - 60, "#b8f0a0", 16);
   } else if (e.is === "hands") {
     play("no");
-    float("Hands full", x, y - 70, "#fff", 16);
+    float(t("Hands full"), x, y - 70, "#fff", 16);
   }
 };
 const run = () => {
@@ -263,7 +265,7 @@ const tap = (to: string) => {
     } else {
       play("no");
       float(
-        S.rooms[n].shut ? "Wet paint" : S.rooms[n].guest >= 0 ? "Taken" : "Not made yet",
+        t(S.rooms[n].shut ? "Wet paint" : S.rooms[n].guest >= 0 ? "Taken" : "Not made yet"),
         H.X(S.rooms[n].x),
         H.Y(S.rooms[n].floor) - 50,
         "#fff",
@@ -275,7 +277,7 @@ const tap = (to: string) => {
   const shut = id.startsWith("room") ? S.rooms[+id.slice(4)] : null;
   if (shut?.shut) {
     play("no");
-    float("Wet paint", H.X(shut.x), H.Y(shut.floor) - 50, "#fff", 16);
+    float(t("Wet paint"), H.X(shut.x), H.Y(shut.floor) - 50, "#fff", 16);
     return;
   }
   /* once more on the same room: no, not there. Towels and the like can be taken twice, with the tray three times. */
@@ -289,43 +291,40 @@ const tap = (to: string) => {
 };
 
 /* ---------- words ---------- */
-const ITEM: Record<Need, (r: string) => string> = {
-  towel: (r) => `${r} wants a towel. Tap the blue towels in the cellar, then the room.`,
-  tea: (r) => `Tea for ${r.toLowerCase()}. Tap the red kettle, wait for the cup, then tap the room.`,
-  milk: (r) => `The baby is hungry. Tap the pot next to the kettle, then ${r.toLowerCase()}.`,
-  case: (r) => `The case is too heavy for them. Tap the desk to take it, then ${r.toLowerCase()}.`,
-  flood: (r) => `A pipe has burst! The mop is in the cellar, then quickly to ${r.toLowerCase()}.`,
-  noise: (r) => `What a noise! Tap ${r.toLowerCase()} and ask for some quiet.`,
+const ITEM: Record<Need, (n: number) => string> = {
+  towel: (n) => t("Room {n} wants a towel. Tap the blue towels in the cellar, then the room.", { n }),
+  tea: (n) => t("Tea for room {n}. Tap the red kettle, wait for the cup, then tap the room.", { n }),
+  milk: (n) => t("The baby is hungry. Tap the pot next to the kettle, then room {n}.", { n }),
+  case: (n) => t("The case is too heavy for them. Tap the desk to take it, then room {n}.", { n }),
+  flood: (n) => t("A pipe has burst! The mop is in the cellar, then quickly to room {n}.", { n }),
+  noise: (n) => t("What a noise! Tap room {n} and ask for some quiet.", { n }),
 };
 const hintNow = (): string => {
   if (mode !== "play" || S.over) return "";
   if (S.asks >= 0) {
-    const q = S.guests[S.asks],
-      k = R.WHO[q.who];
+    const q = S.guests[S.asks];
     if (S.book && R.free(S).every((r) => R.wrong(S, q, r.n)))
-      return R.swan(S)
-        ? `${k.name} ${k.wishes ?? "would wake somebody"}. No room here is right. Send them to the Swan, or tap the cellar, then they wait.`
-        : `${k.name} ${k.wishes ?? "would wake somebody"}. No room is right: tap anywhere else, then they wait.`;
-    return `${k.name} ${k.wishes ?? (k.loud ? "will be loud next door" : "takes any room")}. ${R.swan(S) ? "Which room, or the Swan?" : "Which one?"}`;
+      return `${t(WAKES[q.who])} ${t(R.swan(S) ? "No room here is right. Send them to the Swan, or tap the cellar, then they wait." : "No room is right: tap anywhere else, then they wait.")}`;
+    return `${t(ASKS[q.who])} ${t(R.swan(S) ? "Which room, or the Swan?" : "Which one?")}`;
   }
   const know = (q: string) => save.know.includes(q);
-  if (S.dark && !know("dark")) return "No light, and a cold stove. The fuse box is in the cellar, on the right.";
+  if (S.dark && !know("dark")) return t("No light, and a cold stove. The fuse box is in the cellar, on the right.");
   for (const q of S.guests)
     for (const w of q.wishes)
-      if (!know(w.need) && (w.need !== "case" || q.is === "in" || q.is === "up"))
-        return ITEM[w.need](`Room ${q.room + 1}`);
+      if (!know(w.need) && (w.need !== "case" || q.is === "in" || q.is === "up")) return ITEM[w.need](q.room + 1);
   const d = S.guests.some((q) => q.is === "desk");
-  if (d && !know("desk") && R.free(S).length) return "The bell! Tap the desk.";
+  if (d && !know("desk") && R.free(S).length) return t("The bell! Tap the desk.");
   const u = S.rooms.find((r) => r.guest < 0 && r.bed !== "clean");
-  if (u && !know("bed")) return `Room ${u.n + 1} isn't made. Tap the white sheets in the cellar, then the room.`;
+  if (u && !know("bed"))
+    return t("Room {n} isn't made. Tap the white sheets in the cellar, then the room.", { n: u.n + 1 });
   if (know("heart") && !know("heart2") && S.guests.some((q) => q.hearts === 1 && q.is !== "gone"))
-    return "Forget somebody twice, and they walk out. After three the owner sends you home.";
+    return t("Forget somebody twice, and they walk out. After three the owner sends you home.");
   const hour = S.soon && night.strike?.[S.struck];
-  if (hour) return hour.soon;
-  if (R.swan(S) && S.swan!.until - S.t < 12) return "The lamp of the Swan goes out in a moment!";
+  if (hour) return t(hour.soon);
+  if (R.swan(S) && S.swan!.until - S.t < 12) return t("The lamp of the Swan goes out in a moment!");
   if (know("room") && !know("room2") && S.back)
-    return "A wrong room counts like being forgotten. Twice, and they walk out.";
-  if (S.t < 7 && !long()) return night.text;
+    return t("A wrong room counts like being forgotten. Twice, and they walk out.");
+  if (S.t < 7 && !long()) return t(night.text);
   return "";
 };
 const count = () => {
@@ -335,13 +334,13 @@ const count = () => {
         `<svg viewBox="0 0 24 24" class="${i < S.left ? "off" : ""}"><path d="M12 21C-4 10 5 -1 12 7C19 -1 28 10 12 21Z"/>${i < S.left ? '<path d="M12 7l-3 4 5 3-2 6"/>' : ""}</svg>`,
     )
     .join("");
-  $("lives").setAttribute("aria-label", `${S.left} of 3 guests have walked out`);
-  $("coins").textContent = `${S.coins}`;
-  $("name").textContent = long() ? "Long night" : night.name;
+  $("lives").setAttribute("aria-label", t("{n} of 3 guests have walked out", { n: S.left }));
+  $("coins").textContent = figures(S.coins);
+  $("name").textContent = t(long() ? "Long night" : night.name);
   /* whoever stays at the Swan is not ours any more */
   const all = S.guests.filter((q) => q.hearts > 0 && !(q.away && S.swan?.back === undefined)).length,
     ok = S.served + S.guests.filter((q) => q.asleep).length;
-  $("sub").textContent = long() ? `${S.served} happy` : `${ok} of ${all} happy`;
+  $("sub").textContent = long() ? t("{n} happy", { n: S.served }) : t("{n} of {all} happy", { n: ok, all });
 };
 
 /* ---------- drawing ---------- */
@@ -438,7 +437,7 @@ const start = (id: string) => {
   longWas = save.long;
   only("hud");
   count();
-  between.played(night.name, night.id);
+  between.played(t(night.name), night.id);
   if (night.book) book();
 };
 /** A small picture of somebody, for the guest book. */
@@ -457,18 +456,18 @@ const face = (who: R.Who) => {
 const bookList = (who: R.Guest[]) => {
   const all = [...who].sort((a, b) => a.plan.at - b.plan.at),
     late = R.swan(S) ? all.findIndex((q) => !R.before(S, q)) : -1,
-    lamp = `<li class="lamp">${SIGN}<div><b>The lamp of the Swan goes out</b><span>whoever comes later is too late</span></div></li>`,
+    lamp = `<li class="lamp">${SIGN}<div><b>${t("The lamp of the Swan goes out")}</b><span>${t("whoever comes later is too late")}</span></div></li>`,
     back = S.swan?.back;
   return `<ul class="book">${all
     .map((q, i) => {
       const k = R.WHO[q.who],
         still = R.has(S, "wool") && (k.wish === "still" || k.loud),
-        what = still ? "takes any room" : (k.wishes ?? (k.loud ? "loud, nobody quiet next door" : "takes any room"));
-      return `${i === late ? lamp : ""}<li><img src="${face(q.who)}" alt=""><div><b>${k.name}</b><span class="${H.tag(S, q.who)}">${what}</span>${q.plan.leaves === undefined ? "" : "<span>leaves early, the bed is free again</span>"}</div></li>`;
+        what = t(still ? "takes any room" : (k.wishes ?? (k.loud ? "loud, nobody quiet next door" : "takes any room")));
+      return `${i === late ? lamp : ""}<li><img src="${face(q.who)}" alt=""><div><b>${t(k.name)}</b><span class="${H.tag(S, q.who)}">${what}</span>${q.plan.leaves === undefined ? "" : `<span>${t("leaves early, the bed is free again")}</span>`}</div></li>`;
     })
     .join(
       "",
-    )}${back !== undefined && S.t < back && (R.swan(S) || S.sent.length) ? `<li class="lamp">${SIGN}<div><b>Midnight</b><span>whoever went to the Swan comes back and needs a room</span></div></li>` : ""}</ul>`;
+    )}${back !== undefined && S.t < back && (R.swan(S) || S.sent.length) ? `<li class="lamp">${SIGN}<div><b>${t("Midnight")}</b><span>${t("whoever went to the Swan comes back and needs a room")}</span></div></li>` : ""}</ul>`;
 };
 const SIGN =
   '<svg viewBox="-16 -14 32 28" aria-hidden="true"><path d="M-9 3C-7 10 8 11 11 2C8 4 5 0 1 2C-2 3 -3 1 -2 -2C-1 -5 -1 -9 -5 -9C-8 -9 -9 -7 -9 -5C-6 -6 -5 -5 -5 -3C-6 -1 -9 0 -9 3Z"/></svg>';
@@ -478,12 +477,12 @@ const book = () => {
   const first = S.swan
     ? save.done.swan
       ? ""
-      : "<p>Who is one too many? When they stand at the desk, tap the Swan instead of a room.</p>"
+      : `<p>${t("Who is one too many? When they stand at the desk, tap the Swan instead of a room.")}</p>`
     : save.done.book
       ? ""
-      : "<p>Whoever gets a wrong room comes back down, and that counts like being forgotten.</p>";
+      : `<p>${t("Whoever gets a wrong room comes back down, and that counts like being forgotten.")}</p>`;
   card(
-    `<h2>${night.name}</h2><p>${night.text}</p>${first}<h3>They come in this order</h3>${bookList(S.guests)}<button class="go" id="on">Open the door</button><div class="two"><button id="lv">Nights</button></div>`,
+    `<h2>${t(night.name)}</h2><p>${t(night.text)}</p>${first}<h3>${t("They come in this order")}</h3>${bookList(S.guests)}<button class="go" id="on">${t("Open the door")}</button><div class="two"><button id="lv">${t("Nights")}</button></div>`,
   );
   $("on").onclick = resume;
   $("lv").onclick = menu;
@@ -499,14 +498,14 @@ const nextOf = () => NIGHTS.find((n, i) => !save.done[n.id] && open(i));
 const menu = () => {
   mode = "menu";
   only("menu");
-  $("total").innerHTML = `<b>${stars()}</b> of ${NIGHTS.length * 3} stars`;
+  $("total").innerHTML = t("<b>{n}</b> of {all} stars", { n: stars(), all: NIGHTS.length * 3 });
   const n = nextOf() ?? NIGHTS[NIGHTS.length - 1];
-  $("go").textContent = `Play ${n.name}`;
+  $("go").textContent = t("Play {name}", { name: t(n.name) });
   $("go").onclick = () => start(n.id);
-  $("build").querySelector("b")!.textContent = `${money()} coins`;
+  $("build").querySelector("b")!.textContent = t("{n} coins", { n: money() });
   const tile = (q: Night) => {
     const i = NIGHTS.indexOf(q);
-    return `<button data-id="${q.id}" ${open(i) ? "" : "disabled"} aria-label="${q.name}, ${save.done[q.id] ?? 0} stars"><b>${q.name}</b><span class="st">${starRow(save.done[q.id] ?? 0)}</span></button>`;
+    return `<button data-id="${q.id}" ${open(i) ? "" : "disabled"} aria-label="${t("{name}, {n} stars", { name: t(q.name), n: save.done[q.id] ?? 0 })}"><b>${t(q.name)}</b><span class="st">${starRow(save.done[q.id] ?? 0)}</span></button>`;
   };
   $("nights").innerHTML = WEEK.map(tile).join("");
   $("more").innerHTML = MORE.map(tile).join("");
@@ -515,10 +514,10 @@ const menu = () => {
   const l = $("long") as HTMLButtonElement;
   l.disabled = !save.done.sun;
   l.querySelector("b")!.textContent = !save.done.sun
-    ? "Opens after Sunday"
+    ? t("Opens after Sunday")
     : save.long
-      ? `Best: ${save.long} happy guests`
-      : "How many before three walk out?";
+      ? t("Best: {n} happy guests", { n: save.long })
+      : t("How many before three walk out?");
 };
 const result = () => {
   if (long()) best();
@@ -540,13 +539,35 @@ const noRoom = (g: R.Guest) => {
 /** On a night with the Swan: what was wrong about whom one sent. */
 const swanSays = () => {
   if (!S.swan || missed < 0) return "";
-  const name = (id: number) => R.WHO[S.guests[id].who].name.replace(/^The /, "the "),
-    big = (w: string) => w[0].toUpperCase() + w.slice(1);
-  if (!S.sent.length) return "There were more guests than beds, and nobody slept at the Swan.";
+  /* in English "The baby" is "the baby" in the middle of a sentence */
+  const who = (id: number) => t(R.WHO[S.guests[id].who].name),
+    one = who(missed),
+    other = one.replace(/^The /, "the "),
+    [a, b] = S.sent.map(who);
+  if (!S.sent.length) return t("There were more guests than beds, and nobody slept at the Swan.");
   if (S.sent.includes(missed))
-    return `${big(name(missed))} came back from the Swan, and there was no right room. The book says who leaves early.`;
-  return `${S.sent.map((id) => big(name(id))).join(" and ")} slept at the Swan, and then there was no right room for ${name(missed)}.`;
+    return t("{who} came back from the Swan, and there was no right room. The book says who leaves early.", {
+      who: one,
+    });
+  return b
+    ? t("{a} and {b} slept at the Swan, and then there was no right room for {other}.", { a, b, other })
+    : t("{who} slept at the Swan, and then there was no right room for {other}.", { who: a, other });
 };
+/** What the stars of this night are for. */
+const how = (got: number) =>
+  got === 3
+    ? t(S.book ? "Everybody in the right room, and nobody was forgotten." : "Nobody was forgotten.")
+    : got === 2
+      ? t(
+          S.back
+            ? "Nobody walked out. For the third star, nobody may come back down."
+            : "Nobody walked out. For the third star, nobody may be forgotten.",
+        )
+      : t(
+          S.left === 1
+            ? "One guest walked out. A star for keeping them all."
+            : "Two guests walked out. A star for keeping them all.",
+        );
 const finish = () => {
   const old = longWas,
     before = money();
@@ -556,7 +577,7 @@ const finish = () => {
     const n = S.served;
     play(n > old ? "won" : "lost");
     card(
-      `<h2>${n} happy guests</h2><p>${n > old ? (old ? `A new best. Before it was ${old}.` : "And three who weren't. Good morning!") : `Your best long night: ${save.long}.`}</p><button class="go" id="ag">Another long night</button><div class="two"><button id="hs">The house</button><button id="lv">Nights</button></div>`,
+      `<h2>${t("{n} happy guests", { n })}</h2><p>${n > old ? (old ? t("A new best. Before it was {n}.", { n: old }) : t("And three who weren't. Good morning!")) : t("Your best long night: {n}.", { n: save.long })}</p><button class="go" id="ag">${t("Another long night")}</button><div class="two"><button id="hs">${t("The house")}</button><button id="lv">${t("Nights")}</button></div>`,
     );
   } else if (S.over === "done") {
     const got = R.starsFor(S),
@@ -565,18 +586,25 @@ const finish = () => {
       buy = BUILDS.some((b) => !save.builds.includes(b.id) && b.price <= money());
     play("won");
     card(
-      `<div class="st big">${starRow(got)}</div><h2>${nx ? "Good morning!" : "The whole house sleeps"}</h2><p>${night.after}</p><p>${got === 3 ? (S.book ? "Everybody in the right room, and nobody was forgotten." : "Nobody was forgotten.") : got === 2 ? (S.back ? "Nobody walked out. For the third star, nobody may come back down." : "Nobody walked out. For the third star, nobody may be forgotten.") : `${S.left === 1 ? "One guest" : "Two guests"} walked out. A star for keeping them all.`}${swanSays() ? `<br>${swanSays()}` : ""}<br><b>${plus > 0 ? `+${plus} coins` : S.coins + " coins, no more than before"}</b></p>${buy ? '<button class="go" id="hs">Build something</button>' : nx ? `<button class="go" id="nx">${nx.name}</button>` : '<button class="go" id="lo">The long night</button>'}<div class="two"><button id="ag">Again</button><button id="lv">Nights</button></div>`,
+      `<div class="st big">${starRow(got)}</div><h2>${t(nx ? "Good morning!" : "The whole house sleeps")}</h2><p>${t(night.after)}</p><p>${how(got)}${swanSays() ? `<br>${swanSays()}` : ""}<br><b>${plus > 0 ? t("+{n} coins", { n: plus }) : t("{n} coins, no more than before", { n: S.coins })}</b></p>${buy ? `<button class="go" id="hs">${t("Build something")}</button>` : nx ? `<button class="go" id="nx">${t(nx.name)}</button>` : `<button class="go" id="lo">${t("The long night")}</button>`}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Nights")}</button></div>`,
     );
     if (!buy && nx) $("nx").onclick = () => start(nx.id);
     if (!buy && !nx) $("lo").onclick = () => start("long");
   } else {
     play("lost");
     card(
-      swanSays()
-        ? `<h2>Three have left</h2><p>${swanSays()}</p><p>Look in the book first: of whom are there more than right rooms? One of those has to go to the Swan, before its lamp goes out.</p><button class="go" id="ag">Try again</button><div class="two"><button id="hs">The house</button><button id="lv">Nights</button></div>`
-        : S.back >= 2
-          ? `<h2>Three have left</h2><p>${S.back} times somebody came back down from a wrong room. The guest book shows who comes later: keep the lower rooms for Granny and the top ones for the film star. Better to let somebody wait at the desk than to give the wrong key.</p><button class="go" id="ag">Try again</button><div class="two"><button id="hs">The house</button><button id="lv">Nights</button></div>`
-          : `<h2>Three have left</h2><p>The owner has to finish the night. Take two things at once, and keep in mind who has waited longest: the ring shows it. The owner will ask the guests for a little more patience.</p><button class="go" id="ag">Try again</button><div class="two"><button id="hs">The house</button><button id="lv">Nights</button></div>`,
+      `<h2>${t("Three have left")}</h2><p>${
+        swanSays()
+          ? `${swanSays()}</p><p>${t("Look in the book first: of whom are there more than right rooms? One of those has to go to the Swan, before its lamp goes out.")}`
+          : S.back >= 2
+            ? t(
+                "{n} times somebody came back down from a wrong room. The guest book shows who comes later: keep the lower rooms for Granny and the top ones for the film star. Better to let somebody wait at the desk than to give the wrong key.",
+                { n: S.back },
+              )
+            : t(
+                "The owner has to finish the night. Take two things at once, and keep in mind who has waited longest: the ring shows it. The owner will ask the guests for a little more patience.",
+              )
+      }</p><button class="go" id="ag">${t("Try again")}</button><div class="two"><button id="hs">${t("The house")}</button><button id="lv">${t("Nights")}</button></div>`,
     );
   }
   $("ag").onclick = () => start(night.id);
@@ -596,15 +624,17 @@ const shop = () => {
   setUp({ ...night, plans: [], dirty: 0 }, builds());
   const n = nextOf();
   card(
-    `<h2>What shall we build?</h2><p class="purse">${money()} coins</p><ul class="shop">${[...BUILDS]
+    `<h2>${t("What shall we build?")}</h2><p class="purse">${t("{n} coins", { n: money() })}</p><ul class="shop">${[
+      ...BUILDS,
+    ]
       .sort((a, b) => +save.builds.includes(a.id) - +save.builds.includes(b.id))
       .map((b) => {
         const mine = save.builds.includes(b.id);
-        return `<li${mine ? ' class="mine"' : ""}><div><b>${b.name}</b><span>${b.text}</span></div>${mine ? '<i aria-label="built">✓</i>' : `<button data-b="${b.id}" ${b.price > money() ? "disabled" : ""} aria-label="Build ${b.name} for ${b.price} coins">${b.price}</button>`}</li>`;
+        return `<li${mine ? ' class="mine"' : ""}><div><b>${t(b.name)}</b><span>${t(b.text)}</span></div>${mine ? `<i aria-label="${t("built")}">✓</i>` : `<button data-b="${b.id}" ${b.price > money() ? "disabled" : ""} aria-label="${t("Build {name} for {n} coins", { name: t(b.name), n: b.price })}">${figures(b.price)}</button>`}</li>`;
       })
       .join(
         "",
-      )}</ul><button class="go" id="nx">${n ? n.name : save.done.sun ? "The long night" : "Nights"}</button><div class="two"><button id="lv">Nights</button></div>`,
+      )}</ul><button class="go" id="nx">${n ? t(n.name) : t(save.done.sun ? "The long night" : "Nights")}</button><div class="two"><button id="lv">${t("Nights")}</button></div>`,
   );
   $("nx").onclick = () => (n ? start(n.id) : save.done.sun ? start("long") : menu());
   $("lv").onclick = menu;
@@ -624,7 +654,7 @@ const pause = () => {
   if (mode !== "play" || S.over) return;
   mode = "pause";
   card(
-    `<h2>${night.name}</h2><p>${long() ? "Guests come faster and faster. After three have walked out it's over." : "A star for getting through the night, one if nobody walks out, one if nobody is forgotten."}</p>${night.book ? bookList(S.guests.filter((q) => q.is === "door" || q.is === "desk")) : ""}<p>Tap where you want to go, also several places in a row. Tap a place again to take it back.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Nights</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${t(night.name)}</h2><p>${t(long() ? "Guests come faster and faster. After three have walked out it's over." : "A star for getting through the night, one if nobody walks out, one if nobody is forgotten.")}</p>${night.book ? bookList(S.guests.filter((q) => q.is === "door" || q.is === "desk")) : ""}<p>${t("Tap where you want to go, also several places in a row. Tap a place again to take it back.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Nights")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(night.id);
@@ -672,7 +702,7 @@ const adTick = (dt: number) => {
   const a = AD[adStep];
   if (a && adT >= a.at) {
     adStep++;
-    if (a.cap) $("cap").textContent = a.cap;
+    if (a.cap) $("cap").textContent = t(a.cap);
     if (a.to) {
       const q = R.spotOf(S, a.to);
       finger = [H.X(q.x), H.Y(q.floor) - 34, 1];
@@ -704,7 +734,7 @@ const yourTurn = () => {
   finger = null;
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. You are the night porter, alone, with two hands. Tap where you want to go: the towels, the stove, a room. And please, for water take the mop.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Nights</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. You are the night porter, alone, with two hands. Tap where you want to go: the towels, the stove, a room. And please, for water take the mop.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Nights")}</button></div>`,
   );
   $("st").onclick = () => start(NIGHTS[0].id);
   $("lv").onclick = menu;

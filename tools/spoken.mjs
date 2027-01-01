@@ -2396,6 +2396,304 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "the-little-hotel": async (page, see) => {
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 1;
+      const WHOLE = ["desk", "bed", "towel", "tea", "milk", "case", "flood", "noise", "dark", "heart", "heart2"];
+      /* a night that has begun, with everything explained already, or nothing */
+      window.run = (id, know = [...WHOLE, "room", "room2"], t = 9) => {
+        hotel.save.know = [...know];
+        hotel.start(id);
+        if (hotel.mode === "book") document.getElementById("on").click();
+        hotel.state.t = t;
+        hotel.tick(0.01);
+      };
+      window.end = (over, state) => {
+        Object.assign(hotel.state, { over, ...state });
+        hotel.tick(1.8);
+        hotel.tick(0.01);
+      };
+      /* somebody has a room, or stands at the desk */
+      window.lives = (i, n, wishes = []) => {
+        const s = hotel.state,
+          r = s.rooms[n];
+        r.guest = i;
+        Object.assign(s.guests[i], { is: "in", floor: r.floor, x: r.x - 8.5, room: n, t: 0, next: 9 });
+        s.guests[i].wishes = wishes.map((need) => ({ need, left: 30, all: 40 }));
+      };
+      window.stands = (who) => {
+        const s = hotel.state;
+        Object.assign(s.guests[0], { who, is: "desk", x: 61, desk: { need: "noise", left: 30, all: 40 } });
+        s.asks = 0;
+      };
+      window.says = (e) => {
+        hotel.state.events.push(e);
+        hotel.tick(0.05);
+        hotel.tick(0.2);
+      };
+      window.press = (id) => {
+        const [clientX, clientY] = hotel.at(id);
+        document
+          .getElementById("cv")
+          .dispatchEvent(new PointerEvent("pointerdown", { isPrimary: true, bubbles: true, clientX, clientY }));
+        hotel.tick(0.05);
+      };
+    });
+    const WHO = ["tourist", "hurry", "quiet", "music", "family", "granny", "star", "couple"],
+      nights = await page.evaluate(() => hotel.nights.map((n) => [n.id, !!n.book]));
+    for (const [id, book] of nights) {
+      if (book) {
+        await page.evaluate((id) => hotel.start(id), id);
+        await see(`${id}, the book`);
+      }
+      await page.evaluate((id) => run(id, undefined, 1), id);
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate(() => (goBack(), end("done", { coins: 12 })));
+      await see(`${id}, well done`);
+      const hours = await page.evaluate(() => hotel.night.strike?.length ?? 0);
+      for (let i = 0; i < hours; i++) {
+        await page.evaluate(
+          ([id, i]) => {
+            run(id);
+            Object.assign(hotel.state, { struck: i, t: hotel.night.strike[i].at - 9 });
+            hotel.tick(0.05);
+          },
+          [id, i],
+        );
+        await see(`${id}, the clock ${i}`);
+      }
+    }
+    /* the book of somebody who has been through such a night already */
+    for (const id of ["low", "first"]) {
+      await page.evaluate((id) => hotel.start(id), id);
+      await see(`${id}, the book once more`);
+    }
+    /* who stands at the desk, with and without a right room, with and without the Swan. The sign needs a second to come up */
+    for (const who of WHO)
+      for (const id of ["book", "swan"])
+        for (const room of [true, false]) {
+          await page.evaluate(
+            ([who, id, room]) => {
+              run(id);
+              stands(who);
+              if (!room) for (const r of hotel.state.rooms) r.bed = "used";
+              hotel.tick(0.6);
+              hotel.tick(0.6);
+            },
+            [who, id, room],
+          );
+          await see(`at the desk: ${who}, ${id}${room ? "" : ", no room"}`);
+        }
+    await page.evaluate(() => {
+      run("back");
+      stands("granny");
+      hotel.state.guests.forEach((q, i) => i && (q.is = "gone"));
+      hotel.tick(0.6);
+      hotel.tick(0.6);
+    });
+    await see("nobody else comes");
+    for (const [what, change] of [
+      ["wet paint", { shut: 999 }],
+      ["taken", { guest: 1 }],
+      ["not made yet", { bed: "used" }],
+    ]) {
+      await page.evaluate((change) => {
+        run("book");
+        stands("tourist");
+        Object.assign(hotel.state.rooms[2], change);
+        press("room2");
+      }, change);
+      await see(`the wrong key: ${what}`);
+    }
+    await page.evaluate(() => {
+      run("paint");
+      hotel.state.rooms[1].shut = 999;
+      press("room1");
+    });
+    await see("a tap on wet paint");
+    /* what is explained once */
+    for (const need of ["towel", "tea", "milk", "case", "flood", "noise"]) {
+      await page.evaluate((need) => (run("sat", []), lives(0, 2, [need]), hotel.tick(0.05)), need);
+      await see(`the first time: ${need}`);
+    }
+    await page.evaluate(() => (run("thu", []), (hotel.state.dark = true), hotel.tick(0.05)));
+    await see("the first time: dark");
+    await page.evaluate(() => {
+      run("mon", []);
+      Object.assign(hotel.state.guests[0], { is: "desk", x: 61 });
+      hotel.tick(0.05);
+    });
+    await see("the first time: the desk");
+    await page.evaluate(() => (run("tue", []), hotel.tick(0.05)));
+    await see("the first time: the bed");
+    await page.evaluate(() => {
+      run("mon", ["desk", "bed", "towel", "tea", "case", "heart"]);
+      /* whoever has read it once doesn't see it again */
+      hotel.save.know = hotel.save.know.filter((k) => k !== "heart2");
+      lives(0, 2);
+      hotel.state.guests[0].hearts = 1;
+      hotel.tick(0.05);
+    });
+    await see("the first time: forgotten");
+    await page.evaluate(() => {
+      run("book");
+      hotel.save.know = hotel.save.know.filter((k) => k !== "room2");
+      hotel.state.back = 1;
+      hotel.tick(0.05);
+    });
+    await see("the first time: a wrong room");
+    await page.evaluate(() => (run("swan"), (hotel.state.t = hotel.state.swan.until - 6), hotel.tick(0.05)));
+    await see("the lamp goes out in a moment");
+    /* what stands over their heads */
+    for (const [name, e, who, sent] of [
+      ["back from the Swan", { is: "bell", guest: 0 }, "granny", [0]],
+      ["a sad one", { is: "in", guest: 0, room: 2, sad: true }, "granny"],
+      ["the right room", { is: "in", guest: 0, room: 2, sad: false }, "granny"],
+      ["any room", { is: "in", guest: 0, room: 2, sad: false }, "tourist"],
+      ["to the Swan", { is: "sent", guest: 0 }, "granny"],
+      ["the lamp", { is: "lamp" }, "granny"],
+      ["hush", { is: "serve", guest: 0, need: "noise", coins: 7 }, "music"],
+      ["an early one", { is: "early", guest: 0, coins: 16 }, "hurry"],
+      ["forgotten", { is: "forgot", guest: 0 }, "granny"],
+      ["somebody leaves", { is: "left", guest: 0 }, "granny"],
+      ["no room is ready", { is: "full" }, "granny"],
+      ["too loud", { is: "down", guest: 0, why: "too loud" }, "quiet"],
+      ["no view", { is: "down", guest: 0, why: "no view" }, "star"],
+      ["too many stairs", { is: "down", guest: 0, why: "too many stairs" }, "granny"],
+      ["dry paint", { is: "open", room: 1 }, "granny"],
+      ["hands full", { is: "hands" }, "granny"],
+    ]) {
+      await page.evaluate(
+        ([e, who, sent]) => {
+          run("swan");
+          hotel.state.guests[0].who = who;
+          lives(0, 2);
+          hotel.state.sent = sent ?? [];
+          says(e);
+        },
+        [e, who, sent],
+      );
+      await see(`it says: ${name}`);
+    }
+    /* the card in the morning */
+    for (const [name, id, state] of [
+      ["nobody forgotten, the book", "book", {}],
+      ["one came back down", "book", { back: 1 }],
+      ["one forgotten", "mon", { forgot: 1 }],
+      ["one left", "tue", { left: 1, forgot: 2 }],
+      ["two left", "tue", { left: 2, forgot: 4 }],
+      ["lost", "tue", { lost: 1, left: 3, forgot: 6 }],
+      ["lost, wrong rooms", "low", { lost: 1, left: 3, back: 4 }],
+    ]) {
+      await page.evaluate(
+        ([id, { lost, ...state }]) => {
+          run(id);
+          end(lost ? "lost" : "done", { coins: 5, ...state });
+        },
+        [id, state],
+      );
+      await see(`the morning: ${name}`);
+    }
+    /* what went wrong with the Swan: nobody slept there, one came back, one or two slept there */
+    for (const who of WHO)
+      for (const [name, sent] of [
+        ["nobody", []],
+        ["came back", [0]],
+        ["one slept", [1]],
+        ["two slept", [1, 2]],
+      ]) {
+        if (!sent.length && who !== "star") continue;
+        for (const over of who === "star" ? ["done", "lost"] : ["lost"]) {
+          await page.evaluate(
+            ([who, sent, over, i]) => {
+              const all = ["tourist", "hurry", "quiet", "music", "family", "granny", "star", "couple"];
+              run("back");
+              const s = hotel.state;
+              s.guests[0].who = who;
+              s.guests[1].who = all[(i + 1) % 8];
+              s.guests[2].who = all[(i + 3) % 8];
+              s.sent = sent;
+              for (const r of s.rooms) r.shut = 999;
+              says({ is: "down", guest: 0, why: "no view" });
+              end(over, { left: over === "lost" ? 3 : 1, back: 2 });
+            },
+            [who, sent, over, WHO.indexOf(who)],
+          );
+          await see(`the Swan, ${over}: ${who}, ${name}`);
+        }
+      }
+    /* the long night */
+    for (const [name, long, served] of [
+      ["the first one", 0, 7],
+      ["a new best", 7, 23],
+      ["not the best", 23, 4],
+    ]) {
+      await page.evaluate(
+        ([long, served]) => {
+          hotel.save.long = long;
+          run("long");
+          hotel.state.served = served;
+          hotel.tick(0.05);
+        },
+        [long, served],
+      );
+      await see(`the long night: ${name}`);
+      await page.evaluate(() => goBack());
+      await see(`the long night: ${name}, pause`);
+      await page.evaluate(() => (goBack(), end("lost", { left: 3 })));
+      await see(`the long night: ${name}, the end`);
+    }
+    /* the house, and the menu */
+    for (const [name, n, builds, coins, long] of [
+      ["a new one", 0, 0, 0, 0],
+      ["in the week", 3, 1, 40, 0],
+      ["after the week", 7, 4, 160, 0],
+      ["at the Swan", 20, 7, 400, 12],
+      ["everything", 24, 8, 999, 31],
+    ]) {
+      await page.evaluate(
+        ([n, builds, coins, long]) => {
+          Object.assign(hotel.save, {
+            done: Object.fromEntries(hotel.nights.slice(0, n).map((q, i) => [q.id, 1 + (i % 3)])),
+            best: n ? { mon: coins } : {},
+            builds: ["sofa", "shoes", "wool", "kettle", "chute", "trolley", "lift", "attic"].slice(0, builds),
+            long,
+          });
+          hotel.menu();
+          hotel.tick(0.01);
+        },
+        [n, builds, coins, long],
+      );
+      await see(`the menu: ${name}`);
+      await page.evaluate(() => (hotel.shop(), hotel.tick(0.01)));
+      await see(`the house: ${name}`);
+      await page.evaluate(() => {
+        document.getElementById("card").scrollTop = 9999;
+      });
+      await see(`the house: ${name}, further down`);
+    }
+    await page.evaluate(() => {
+      run("book");
+      stands("star");
+      hotel.tick(0.05);
+    });
+    await see("six rooms");
+    await page.evaluate(() => (run("both"), end("done", { coins: 9 })));
+    await see("the last night, nothing left to build");
+    await page.evaluate(() => (hotel.menu(), document.getElementById("watch").click()));
+    for (const [i, sec] of [0.1, 3.5, 3.5, 2, 1.7].entries()) {
+      await page.evaluate((sec) => {
+        for (let n = 0; n < sec * 20; n++) hotel.tick(0.05);
+      }, sec);
+      await see(`the ad, ${i}`);
+    }
+    await page.evaluate(() => {
+      for (let n = 0; n < 40; n++) hotel.tick(0.05);
+    });
+    await see("the ad, the end");
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */
