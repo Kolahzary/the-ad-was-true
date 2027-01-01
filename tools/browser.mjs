@@ -5893,9 +5893,11 @@ const tappingOn = (game) => async (page, check, look) => {
   }
 };
 /* ---------- the card at the end, and somebody who is still tapping ---------- */
-/** How the games end that the lists above don't have: in the page, or with the visit's own hands. */
+/** How they end, in the page or with the visit's own hands, and with which level. */
 const JUST_OVER = {
-  ...Object.fromEntries(Object.entries(JUST_WON).map(([g, [name, win, nth]]) => [g, [name, win, nth]])),
+  ...Object.fromEntries(
+    ["the-last-train", "king-on-the-wall", "dig-to-the-fish", "spell-your-way-out"].map((g) => [g, JUST_WON[g]]),
+  ),
   "gears-at-the-gate": [
     "gears",
     (it) => {
@@ -5939,10 +5941,20 @@ const JUST_OVER = {
         it.tick(0.1);
       }
     },
+    "mill",
   ],
+  /* the village is paid. Time stands still there until somebody walks */
   "the-winter-clearing": [
     "glade",
-    (it) => it.world.s.events.push({ is: "done", sign: it.world.c.signs.find((q) => q.last).id }),
+    async (page) => {
+      await page.keyboard.down("ArrowRight");
+      await page.clock.runFor(300);
+      await page.evaluate(() =>
+        glade.world.s.events.push({ is: "done", sign: glade.world.c.signs.find((q) => q.last).id }),
+      );
+      await page.clock.runFor(300);
+      await page.keyboard.up("ArrowRight");
+    },
   ],
 };
 const CARDS = "#card, #modal, #end, #after";
@@ -5985,7 +5997,10 @@ const stillTapping = (game) => async (page, check, look) => {
           it.cases ??
           it.shows ??
           it.maps,
-        id = (it.ORDER ?? it.ids)?.[nth] ?? all?.[nth]?.id ?? document.querySelector("#menu [data-id]")?.dataset.id;
+        id =
+          typeof nth === "string"
+            ? nth
+            : ((it.ORDER ?? it.ids)?.[nth] ?? all?.[nth]?.id ?? document.querySelector("#menu [data-id]")?.dataset.id);
       (it.start ?? it.go ?? it.play)(name === "wall" || name === "hold" ? nth : name === "town" ? all[nth] : id);
       /* a word about something new comes first */
       document.querySelector("#card:not([hidden]) .go")?.click();

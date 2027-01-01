@@ -1,5 +1,19 @@
 // The game on screen: taps, sound, messages, the fake ad and the menus. The rules are in rules.ts.
-import { $, clamp, figures, fonts, frames, keep, kept, leaving, makeSound, midi, show, t } from "../../../shared/kit";
+import {
+  $,
+  clamp,
+  figures,
+  fonts,
+  frames,
+  keep,
+  kept,
+  leaving,
+  makeSound,
+  midi,
+  settle,
+  show,
+  t,
+} from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { Clock, showSpeed } from "../../../shared/speed";
 import { adGame, adHand, adStep, adText } from "./ad";
