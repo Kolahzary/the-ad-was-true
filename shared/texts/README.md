@@ -39,6 +39,17 @@ the files, empty. `shared/texts.test.mjs` checks what a machine can check.
   `new OffscreenCanvas()`, or Persian gets Arabic figures.
 - Then `node tools/texts.mjs fill <game>`, translate, and add the game to `GAMES` in `tools/spoken.mjs`.
 
+## A game that is made in one language
+
+Spell your way out can't be translated, so it is made anew for a language, as a game of its own. Its `package.json` says `"only": "tr"` and
+`"from": "spell-your-way-out"`. Then it always speaks Turkish, whatever somebody has chosen, and has the page of the game it comes from. Scenes, things
+and words stand straight in its code, and what the page itself says ("Next scene") comes from its `texts/tr.json`, like everywhere.
+
+- `src/main.ts` has two lines: first its own version (`be()`, `speak()` and `answers()`), then `../../spell-your-way-out/src/game`.
+- `like("PILLOW", "...")` is a thing that looks and plays like the English one. A word that means something else in English (TON, TAR) is no problem:
+  in shared code `en("TAR")` is always the English thing.
+- Its tile on the start page has `lang="tr"`. Whoever plays in Turkish finds it among the others, everybody else at the end, under "In other languages".
+
 ## Who sees which language
 
 `LIVE` at the top of the language part in `shared/between.js` says which languages people get by themselves: the first one of their phone that is

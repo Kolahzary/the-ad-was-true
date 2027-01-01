@@ -20,6 +20,8 @@ declare const between: {
     now: string;
     choose(language: string): void;
     speaks(game: string): boolean;
+    /** The language that this game speaks here. */
+    of(game: string): string;
   };
   /** Use t() and figures() in shared/texts.ts. */
   text?(english: string, values?: Record<string, string | number>): string;

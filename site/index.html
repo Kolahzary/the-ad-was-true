@@ -298,6 +298,19 @@
       .txt p {
         margin: 6px 0 0;
       }
+      /* a game that is made in Persian, on a page in another language: that page has no Persian letters of its own, so the phone's, in bold.
+         The stars are in the language of the page, and stand under the text */
+      html:not([lang="fa"]) h2:lang(fa) {
+        font-family: system-ui, sans-serif;
+        font-weight: 800;
+        line-height: 1.25;
+      }
+      a.game[lang="fa"] :is(h2, p) {
+        direction: rtl;
+      }
+      a.game[lang="fa"] b {
+        text-align: right;
+      }
       /* a phone: two games side by side, a tablet: three. What they are is in the picture. A list of one keeps its text */
       @media (max-width: 700px) {
         main {
@@ -607,6 +620,20 @@
               <h2>Spell your way out</h2>
               <p>He uses what you spell. He needs a rope. You find a pear, an ape and an opera.</p>
               <b id="abc"></b></div
+          ></a>
+        </li>
+        <li>
+          <a class="game" href="spell-your-way-out-fa/index.html" data-kind="puzzles" data-more="scenes" lang="fa"
+            ><div class="pic">
+              <img
+                src="pictures/spell-your-way-out-fa.jpg"
+                alt="مردی کوچولو جلوی تنور نونوایی، با یه سنگ که افتاده رو پاش، و حرف‌هایی که می‌شه باهاشون نوشت سنگک"
+              />
+            </div>
+            <div class="txt">
+              <h2>برو نون بگیر</h2>
+              <p>هر چی بنویسی، همون می‌رسه دستش. نون لازم داره. تو سنگ و سگ و سرنگ پیدا می‌کنی.</p>
+              <b id="abcfa"></b></div
           ></a>
         </li>
         <li>
@@ -1146,6 +1173,7 @@
         set("cozy", sum(read("warm")) ? t("{n} of {all} stars", { n: sum(read("warm")), all: 135 }) : "");
         set("rail", sum(read("train")) ? t("{n} of {all} stars", { n: sum(read("train")), all: 72 }) : "");
         set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 120 }) : "");
+        set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 30 }) : "");
         set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 96 }) : "");
         set(
           "end",
@@ -1214,10 +1242,12 @@
           const got = tile.querySelector("b").textContent;
           card.href = tile.getAttribute("href");
           card.querySelector("img").src = tile.querySelector("img").getAttribute("src");
-          card.querySelector("h2").textContent = tile.querySelector("h2").textContent;
+          const name = card.querySelector("h2");
+          name.textContent = tile.querySelector("h2").textContent;
+          name.lang = tile.lang || between.languages.now;
           card.querySelector("b").textContent = last.at
             ? got
-              ? t("{level}, {got}", { level: last.at, got })
+              ? t("{level}, {got}", { level: tile.lang ? `\u2068${last.at}\u2069` : last.at, got })
               : last.at
             : got || t("You have just started");
         }
@@ -1241,13 +1271,24 @@
       /* games they have not opened since they were added, and the note about what changed */
       const note = document.getElementById("note"),
         folder = (a) => a.getAttribute("href").split("/")[0];
+      /* games that are made in one language: among the others for whoever plays in it, for everybody else at the very end, with its sign */
+      const foreign = [...document.querySelectorAll("a.game")]
+        .filter((a) => a.lang && a.lang !== between.languages.now)
+        .map((a) => [a, a.parentElement]);
+      for (const [a, li] of foreign) {
+        a.querySelector(".pic").insertAdjacentHTML(
+          "beforeend",
+          `<span class="english" role="img" aria-label="${between.languages.all[a.lang]}">${a.lang.toUpperCase()}</span>`,
+        );
+        li.remove();
+      }
       /* in another language: first the games that speak it, then the others, with a heading and a small EN */
       if (between.languages.now !== "en") {
         const list = document.querySelector("ul"),
           speaks = (a) => between.languages.speaks(folder(a)),
           others = [...list.children].filter((li) => !speaks(li.firstElementChild));
         for (const a of document.querySelectorAll("a.game"))
-          if (!speaks(a))
+          if (!speaks(a) && !a.lang)
             a.querySelector(".pic").insertAdjacentHTML(
               "beforeend",
               `<span class="english" role="img" aria-label="${t("In English")}">EN</span>`,
@@ -1262,6 +1303,16 @@
           /* one alone is a wide one, like the one that is not from an ad */
           list.classList.toggle("one", list.children.length === 1);
         }
+      }
+      if (foreign.length) {
+        const head = document.createElement("h2"),
+          away = document.createElement("ul"),
+          lists = document.querySelectorAll("ul:has(a.game)");
+        head.className = "own";
+        head.textContent = t("In other languages");
+        away.append(...foreign.map(([, li]) => li));
+        away.classList.toggle("one", foreign.length === 1);
+        lists[lists.length - 1].after(head, away);
       }
       /* somebody had finished a game, and then it got more. Each game has its own word for its levels: data-more, or none for "levels" */
       const MORE = (n) => ({
