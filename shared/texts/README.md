@@ -82,6 +82,8 @@ to it. Until then only the link opens it.
 | boss, in a fight | boss | غول |
 | horde | düşman sürüsü | لشکر |
 | load, paste, update | yükle, yapıştır, güncelle | بارگذاری، پیست کن، آپدیت |
+| list | liste | لیست |
+| Surprise me | Şaşırt beni | سورپرایزم کن |
 | progress | ilerleme | پیشرفت |
 | Settings | Ayarlar | تنظیمات |
 | lava | lav | گدازه |
@@ -99,5 +101,10 @@ Sentences that were put over word by word and had to be written again. They come
 - **Things don't act by themselves:** not "what you dig up buys a digger" but `Çıkardıklarınla ... alırsın`. The same for devices and codes, and no `onlar`, `اون‌ها` for things.
 - **"Before"** of a place is not "before" of a time: `samanlara varmadan dur`, not `samanlardan önce`.
 - **"New"** is `جدید`. `تازه` is fresh bread, and with a colon it means "besides".
+- **Words that only books and dubbed films use** in Persian: `بچسبون` is for glue, a code gets `پیست کن`. `فهرست` is in a book, `لیست` on a phone. `غافلگیرم کن` is from a film.
+- **In the way** is `Yol tıkalı`, `سر راه`. `Yolun üstünde` is "on the way there".
+- **Persian without its short vowels:** `بکش` is swipe and draw, and also "kill": `انگشت بکش`, `خط بکش`. `بار` is a bar, a load, "times", and `بارها` is "often": a place to
+  drink is a `کافه`. `فاصله` is a distance, the key is `اسپیس`. `ول کن` is "leave it alone", and no way to let something out.
+- **Turkish `boş yere`** is "for nothing": an empty place to draw is `boş alan`. An ad is seen and not played: `reklamını gördüğün oyun`.
 - **Two meanings:** a wrench is `İngiliz anahtarı`, a tank with water `su tankı`, a swimming fin `palet` and `باله‌ی شنا`. `deve` is a camel, and also "to a giant".
   `ağla` at the beginning says "cry!". Read the sentence once as somebody who doesn't know the English one.
