@@ -1235,13 +1235,24 @@
       /* games they have not opened since they were added, and the note about what changed */
       const note = document.getElementById("note"),
         folder = (a) => a.getAttribute("href").split("/")[0];
+      /* games that are made in one language: among the others for whoever plays in it, for everybody else at the very end, with its sign */
+      const foreign = [...document.querySelectorAll("a.game")]
+        .filter((a) => a.lang && a.lang !== between.languages.now)
+        .map((a) => [a, a.parentElement]);
+      for (const [a, li] of foreign) {
+        a.querySelector(".pic").insertAdjacentHTML(
+          "beforeend",
+          `<span class="english" role="img" aria-label="${between.languages.all[a.lang]}">${a.lang.toUpperCase()}</span>`,
+        );
+        li.remove();
+      }
       /* in another language: first the games that speak it, then the others, with a heading and a small EN */
       if (between.languages.now !== "en") {
         const list = document.querySelector("ul"),
           speaks = (a) => between.languages.speaks(folder(a)),
           others = [...list.children].filter((li) => !speaks(li.firstElementChild));
         for (const a of document.querySelectorAll("a.game"))
-          if (!speaks(a))
+          if (!speaks(a) && !a.lang)
             a.querySelector(".pic").insertAdjacentHTML(
               "beforeend",
               `<span class="english" role="img" aria-label="${t("In English")}">EN</span>`,
@@ -1256,6 +1267,16 @@
           /* one alone is a wide one, like the one that is not from an ad */
           list.classList.toggle("one", list.children.length === 1);
         }
+      }
+      if (foreign.length) {
+        const head = document.createElement("h2"),
+          away = document.createElement("ul"),
+          lists = document.querySelectorAll("ul:has(a.game)");
+        head.className = "own";
+        head.textContent = t("In other languages");
+        away.append(...foreign.map(([, li]) => li));
+        away.classList.toggle("one", foreign.length === 1);
+        lists[lists.length - 1].after(head, away);
       }
       const news = () => {
         const tiles = [...document.querySelectorAll("a.game")],

@@ -119,13 +119,12 @@
     /** The game played last, { game, at }, or null. at: the level's name, empty when it is in another language than this page. */
     last: () => {
       try {
-        const { game, at, in: spoken } = JSON.parse(localStorage.lastGame),
-          { now, speaks } = between.languages;
+        const { game, at, in: spoken } = JSON.parse(localStorage.lastGame);
         if (typeof game !== "string") return null;
         /* the name was kept as the game said it. In another language than the game would speak now it is left out. Older saves don't say which
            one it was: plain letters are English */
         const was = spoken ?? (/^[ -~]*$/.test(at) ? "en" : ""),
-          fits = was === (speaks(game) ? now : "en");
+          fits = was === between.languages.of(game);
         return { game, at: typeof at === "string" && fits ? at : "" };
       } catch {
         return null;
@@ -164,7 +163,9 @@
         chooses one too. A new language comes in here when somebody who speaks it says yes to it. */
     LIVE = ["en", "tr", "fa"],
     /* the pages in each language, from the build */
-    HAVE = {/*LANGUAGES*/};
+    HAVE = {/*LANGUAGES*/},
+    /* games that are made in one language and always speak it, { game: language } */
+    ONLY = {/*ONLY*/};
   /** What somebody has chosen. It goes along with the progress, to linked devices too. */
   const chosen = () => {
       try {
@@ -207,7 +208,8 @@
     const rest = location.search.replace(/([?&])language=[^&]*(&|$)/, (_, before, after) => (after ? before : ""));
     history.replaceState(history.state, "", `${location.pathname}${rest}${location.hash}`);
   }
-  const wanted = chosen() ?? spoken();
+  const theirs = chosen() ?? spoken(),
+    wanted = ONLY[name] ?? theirs;
   let texts = null;
   /** Sentences that this page has shown without a translation. For the tests. */
   const missed = new Set(),
@@ -226,7 +228,9 @@
       now: wanted,
       choose,
       /** Whether this game is there in the language that is wanted. */
-      speaks: (game) => wanted === "en" || !!HAVE[wanted]?.includes(game),
+      speaks: (game) => between.languages.of(game) === wanted,
+      /** The language that this game speaks here. */
+      of: (game) => ONLY[game] ?? (HAVE[wanted]?.includes(game) ? wanted : "en"),
     },
     missed,
     /** Numbers that stand by themselves. */
@@ -301,7 +305,7 @@
   }
   /* the browser's Back brings a page back as it was left, also after a visit to the settings */
   addEventListener("pageshow", (e) => {
-    if (e.persisted && (chosen() ?? spoken()) !== wanted) location.reload();
+    if (e.persisted && (chosen() ?? spoken()) !== theirs) location.reload();
   });
 }
 /* any button with data-all, also on cards that are written later */

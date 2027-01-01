@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import { withAddress } from "./devices.mjs";
 import { FACES } from "./faces.mjs";
-import { LANGUAGES, has, pagesIn, textsFor } from "./texts.mjs";
+import { LANGUAGES, has, basedOn, onlyIn, pagesIn, textsFor } from "./texts.mjs";
 export const ROOT = join(import.meta.dirname, ".."),
   DIST = join(ROOT, "dist");
 const esc = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
@@ -148,7 +148,7 @@ const speak = (page) => {
 };
 
 /** Builds a game: src/main and all it needs go as one script into its src/page.html, and the styles that most games share
-    (shared/page.css) go where a page has SHARED in its own. `licences` is for a page that shows some. */
+    (shared/page.css) go where a page has SHARED in its own. A game made from another one ("from" in its package.json) has that one's page. `licences` is for a page that shows some. */
 export const game = async (name, licences = "") => {
   const dir = join(ROOT, "games", name),
     /* every game brings its own esbuild */
@@ -164,7 +164,7 @@ export const game = async (name, licences = "") => {
     write: false,
     legalComments: "none",
   });
-  const page = readFileSync(join(dir, "src/page.html"), "utf8")
+  const page = readFileSync(join(ROOT, "games", basedOn(name), "src/page.html"), "utf8")
     .replace("/*SHARED*/", () => readFileSync(join(ROOT, "shared/page.css"), "utf8"))
     .replace("/*LICENCES*/", () => esc(licences))
     .replace("/*SCRIPT*/", () => out.outputFiles[0].text.replaceAll("</script", "<\\/script"));
@@ -192,7 +192,9 @@ export const lib = () => {
   ])
     writeFileSync(
       join(L, f),
-      withAddress(f).replace("{/*LANGUAGES*/}", () => JSON.stringify(pagesIn())),
+      withAddress(f)
+        .replace("{/*LANGUAGES*/}", () => JSON.stringify(pagesIn()))
+        .replace("{/*ONLY*/}", () => JSON.stringify(onlyIn())),
     );
   looks();
   speak("site");

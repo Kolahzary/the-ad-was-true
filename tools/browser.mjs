@@ -916,6 +916,51 @@ const ducks = async (page, check, look) => {
   check(lost.includes("The violet duck let the lava out"), "the wrong duck, and the card says", lost);
   await look("the wrong duck");
 };
+/** The start page: a game that is made in Turkish stands among the others for whoever plays in Turkish, and for everybody else at the very end. */
+const madeInTurkish = async (page, check, look) => {
+  const game = "slide-the-glass",
+    lists = () =>
+      page.evaluate(
+        (game) =>
+          [...document.querySelectorAll("ul:has(a.game)")].map((u) => {
+            const a = u.querySelector(`a[href^="${game}/"]`);
+            return [
+              u.previousElementSibling.textContent.trim(),
+              a && (a.querySelector(".english")?.textContent ?? "no sign"),
+            ];
+          }),
+        game,
+      );
+  await page.route(`${origin}${SITE}`, async (r) => {
+    const answer = await r.fetch();
+    await r.fulfill({
+      response: answer,
+      body: (await answer.text()).replace(`href="${game}/index.html"`, (href) => `${href} lang="tr"`),
+    });
+  });
+  await page.route(/\/lib\/between\.js$/, async (r) => {
+    const answer = await r.fetch();
+    await r.fulfill({ response: answer, body: (await answer.text()).replace("ONLY = {", `ONLY = {"${game}":"tr",`) });
+  });
+  for (const [language, sign, title] of [
+    ["en", "TR", "In other languages"],
+    ["fa", "TR", JSON.parse(readFileSync("site/texts/fa.json"))["In other languages"]],
+    ["tr", "no sign"],
+  ]) {
+    await page.goto(`${origin}${SITE}`);
+    await page.evaluate((l) => (localStorage.language = JSON.stringify(l)), language);
+    await page.reload();
+    await page.waitForFunction((l) => between.languages.now === l && document.querySelector("#kept, #note"), language);
+    const all = await lists(),
+      [head, is] = all.find(([, a]) => a) ?? [];
+    check(is === sign, language, "the sign on the Turkish game is", is);
+    if (title)
+      check(all.at(-1)[1] && head === title, language, "the Turkish game is not at the end:", JSON.stringify(all));
+    else check(all[0][1], "in Turkish the Turkish game is not among the others:", JSON.stringify(all));
+    if (title) await page.locator(`a[href^="${game}/"]`).scrollIntoViewIfNeeded();
+    await look(`made in Turkish ${language}`);
+  }
+};
 /** Save the king: the card blames red only where there is red, and a green match that lowers the water before a bomb falls is named. */
 const greenFirst = async (page, check, look) => {
   const GREEN = "The green match let the water sink below the white line, and only then did the bomb fall out.",
@@ -7856,6 +7901,8 @@ for (const size of SIZES) {
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "green first", size, false, greenFirst) });
+  if (games.includes("spell-your-way-out"))
+    jobs.push({ run: (b) => visit(b, "made in Turkish", size, false, madeInTurkish) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "last one in", size, false, lastOneIn) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "downhill", size, false, downhill) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
