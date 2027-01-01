@@ -32,6 +32,7 @@ import {
   makeSound,
   midi,
   percent,
+  settle,
   show,
   starRow,
   still,
@@ -1345,7 +1346,7 @@ const over = () => {
   const s = document.getElementById("send");
   if (s) s.onclick = send;
   show("card", true);
-  $(o.won && next ? "nx" : "ag").focus({ preventScroll: true });
+  settle(c);
 };
 
 /* ---------- send a try, and watch one ---------- */

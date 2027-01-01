@@ -1,6 +1,6 @@
 // Small fish, big sea: eat who is smaller, get away from who is bigger, until it is the other way round.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, clamp, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, clamp, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { daily } from "./daily.ts";
 import { DAYS } from "./days.ts";
@@ -225,6 +225,7 @@ const ended = () => {
     );
     $("ag").onclick = () => start(now.id);
     $("lv").onclick = menu;
+    settle($("card"));
     return;
   }
   falls = 0;
@@ -257,6 +258,7 @@ const ended = () => {
   $("nx").onclick = () => (last ? menu() : start(to.id));
   $("ag").onclick = () => start(id);
   if (!last) $("lv").onclick = menu;
+  settle($("card"));
 };
 /** Leaving before the card is up must not lose the win. */
 const keepWin = () => {

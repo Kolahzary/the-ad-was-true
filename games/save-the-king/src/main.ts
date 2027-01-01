@@ -68,6 +68,7 @@ import {
   makeSound,
   midi,
   saved,
+  settle,
   show,
   starRow,
   still,
@@ -2092,7 +2093,7 @@ const over = () => {
   $("ag").onclick = again;
   $("lv").onclick = menu;
   show("card", true);
-  (document.getElementById("nx") ?? $("ag")).focus({ preventScroll: true });
+  settle(c);
 };
 /** What is said when it went wrong under the board, and a small picture of the way it took. */
 const LOSTBELOW: Record<Exclude<End, "won">, [string, string]> = {
@@ -2129,7 +2130,7 @@ const overBelow = () => {
   $("ag").onclick = again;
   $("lv").onclick = menu;
   show("card", true);
-  (document.getElementById("nx") ?? $("ag")).focus({ preventScroll: true });
+  settle(c);
 };
 const ended = () => (dig ? !!pit.pit.over : !!game.outcome);
 const pause = () => {

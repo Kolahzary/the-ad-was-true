@@ -1,6 +1,6 @@
 // Three tools, one house: the hand of the player, the steps of the house, the cards and the street.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { curve, type G } from "./brush";
 import { unpack } from "./code";
@@ -338,6 +338,7 @@ const lost = () => {
     $("bk").onclick = back;
     $("ag").onclick = () => start(home.id);
     $("lv").onclick = menu;
+    settle($("card"));
   };
 };
 let pending: (() => void) | null = null;
@@ -380,6 +381,7 @@ const safe = () => {
     $("nx").onclick = () => (isToday() || last ? menu() : start(to.id));
     $("ag").onclick = () => start(home.id);
     if (!isToday() && !last) $("lv").onclick = menu;
+    settle($("card"));
   };
 };
 const card = (html: string, low = false) => {

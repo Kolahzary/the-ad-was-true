@@ -10,6 +10,7 @@ import {
   levelList,
   makeBits,
   saved,
+  settle,
   show,
   starRow,
   still,
@@ -751,6 +752,7 @@ const finish = () => {
   }
   $("ag").onclick = () => go(day.id);
   $("lv").onclick = menu;
+  settle($("card"));
 };
 
 /* ---------- the fake ad: a very long bus, and nobody who stops it ---------- */

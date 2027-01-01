@@ -2,7 +2,7 @@
 import { DT, INFO, MAPS, Sim, type Event, type Site, type Unit } from "./sim";
 import * as W from "./world";
 import { hiss, mute, muted, once, snd, tone, tune, wake } from "./sound";
-import { $, clamp, figures, fonts, keep, leaving, percent, saved, t } from "../../../shared/kit";
+import { $, clamp, figures, fonts, keep, leaving, percent, saved, t, settle } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 let g: Sim,
   mode: "load" | "ad" | "menu" | "play" | "pause" | "end" = "load",
@@ -506,6 +506,7 @@ const finish = () => {
       { re: () => play(g.map), maps: menu },
     );
   }
+  settle($("modal"));
 };
 
 /** Leaving before the card is up must not lose the win. */

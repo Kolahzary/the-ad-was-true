@@ -5895,9 +5895,8 @@ const tappingOn = (game) => async (page, check, look) => {
 /* ---------- the card at the end, and somebody who is still tapping ---------- */
 /** How they end, in the page or with the visit's own hands, and with which level. */
 const JUST_OVER = {
-  ...Object.fromEntries(
-    ["the-last-train", "king-on-the-wall", "dig-to-the-fish", "spell-your-way-out"].map((g) => [g, JUST_WON[g]]),
-  ),
+  /* The little hotel gets its wait together with its new nights */
+  ...Object.fromEntries(Object.entries(JUST_WON).filter(([g]) => g !== "the-little-hotel")),
   "gears-at-the-gate": [
     "gears",
     (it) => {
@@ -5957,9 +5956,46 @@ const JUST_OVER = {
     },
   ],
 };
+/** And how they end badly, where the list of losses above doesn't have them. */
+const ALSO_LOST = {
+  "pull-the-pin": ["pin", (it) => (it.sim.outcome = { won: false, reason: "" }), "price"],
+  /* always into the room with the strongest */
+  "number-tower": [
+    "tower",
+    (it) => {
+      const most = (i) => Math.max(0, ...(it.level.rooms[i]?.things ?? []).map((q) => q.power ?? q.n ?? 0)),
+        rooms = it.level.rooms.map((_, i) => i).sort((a, b) => most(b) - most(a));
+      for (let n = 0; n < 2000 && !it.sim.outcome; n++) {
+        if (!it.sim.busy) rooms.some((i) => it.tap(i));
+        it.tick(0.05);
+      }
+    },
+  ],
+  "save-the-dog": ["dogs", (it) => (it.sim.outcome = { won: false, reason: "" })],
+  "save-the-king": ["king", (it) => (it.game.outcome = { won: false, cause: "fire" })],
+  /* one step, or there is none to take back */
+  "escape-the-zombies": [
+    "zombies",
+    (it) => {
+      it.act([0, 1, 2, 3].find((m) => !it.blocked(m)));
+      for (let n = 0; n < 40; n++) it.tick(0.05);
+      it.state.over = "bitten";
+    },
+  ],
+  "slide-the-glass": ["bar", (it) => (it.state.over = "empty")],
+  "hold-the-path": ["hold", (it) => (it.g.over = "lose")],
+  "the-bus-that-grows": [
+    "bus",
+    (it) => {
+      it.drive();
+      it.state.t = it.day.dark;
+      for (let n = 0; n < 9 && !it.state.over; n++) it.tick(0.05);
+    },
+  ],
+};
 const CARDS = "#card, #modal, #end, #after";
-const stillTapping = (game) => async (page, check, look) => {
-  const [name, end, nth = 0] = JUST_OVER[game],
+const stillTapping = (game, list) => async (page, check, look) => {
+  const [name, end, nth = 0] = list[game],
     /* the card that is up: what it is called, and where its buttons are */
     card = () =>
       page.evaluate((cards) => {
@@ -6358,8 +6394,12 @@ for (const size of SIZES) {
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
   for (const g of games)
     if (JUST_LOST[g]) jobs.push({ run: (b) => visit(b, `tapping on ${g}`, size, false, tappingOn(g)) });
-  for (const g of games)
-    if (JUST_OVER[g]) jobs.push({ run: (b) => visit(b, `still tapping ${g}`, size, false, stillTapping(g)) });
+  for (const g of games) {
+    if (JUST_OVER[g])
+      jobs.push({ run: (b) => visit(b, `still tapping ${g}`, size, false, stillTapping(g, JUST_OVER)) });
+    if (ALSO_LOST[g])
+      jobs.push({ run: (b) => visit(b, `still tapping, lost ${g}`, size, false, stillTapping(g, ALSO_LOST)) });
+  }
   if (games.includes("from-nobody-to-boss"))
     jobs.push({ run: (b) => visit(b, "back and the card", size, false, backAndTheCard) });
   if (games.includes("something-is-wrong"))

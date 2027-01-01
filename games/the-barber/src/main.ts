@@ -10,6 +10,7 @@ import {
   levelList,
   makeBits,
   saved,
+  settle,
   show,
   starRow,
   still,
@@ -693,7 +694,7 @@ const over = (good: boolean) => {
   if (!next && good) $("lv2").onclick = menu;
   $("ag").onclick = () => start(level.id, true);
   $("lv").onclick = menu;
-  ($("after").querySelector(".go") as HTMLElement).focus({ preventScroll: true });
+  settle($("after"));
 };
 
 /* ---------- menus ---------- */

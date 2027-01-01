@@ -1,5 +1,5 @@
 // Something is wrong in the tall grass: the nights on the screen, the finger, the text box. The rules are in rules.ts.
-import { $, clamp, fonts, frames, keep, leaving, saved, show, still } from "../../../shared/kit";
+import { $, clamp, fonts, frames, keep, leaving, saved, settle, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { nights } from "./nights";
 import {
@@ -278,6 +278,7 @@ const caught = () => {
   $("bk").onclick = undo;
   $("ag").onclick = () => start(level.id);
   $("lv").onclick = menu;
+  settle($("card"));
 };
 const morning = () => {
   mode = "morning";
@@ -315,6 +316,7 @@ const morning = () => {
   if (next) $("nx").onclick = () => start(next.id);
   $("ag").onclick = () => start(level.id);
   $("lv").onclick = menu;
+  settle($("card"));
 };
 /** Leaving before the card is up must not lose the win. */
 const keepWin = () => {

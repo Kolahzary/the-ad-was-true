@@ -361,6 +361,7 @@ const won = () => {
   $("nx").onclick = () => (to ? start(to.id) : menu());
   $("ag").onclick = () => start(plan.id);
   if (to) $("mn").onclick = menu;
+  settle($("card"));
 };
 /** Leaving before the card is up must not lose the win. */
 leaving(() => {

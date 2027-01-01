@@ -11,6 +11,7 @@ import {
   levelList,
   makeBits,
   saved,
+  settle,
   show,
   starRow,
   still,
@@ -1133,7 +1134,7 @@ const over = () => {
   $("ag").onclick = again;
   $("lv").onclick = menu;
   show("card", true);
-  (document.getElementById("nx") ?? document.getElementById("bk") ?? $("ag")).focus({ preventScroll: true });
+  settle(c);
 };
 const pause = () => {
   if (mode !== "play" || s.done) return;

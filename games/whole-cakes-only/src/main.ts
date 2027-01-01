@@ -11,6 +11,7 @@ import {
   levelList,
   makeBits,
   saved,
+  settle,
   show,
   starRow,
 } from "../../../shared/kit";
@@ -691,6 +692,7 @@ const finish = () => {
   }
   $("ag").onclick = () => start(day.id);
   $("lv").onclick = menu;
+  settle($("card"));
 };
 const pause = () => {
   if (mode !== "play" || S.over) return;

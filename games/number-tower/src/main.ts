@@ -47,6 +47,7 @@ import {
   makeSound,
   midi,
   percent,
+  settle as calm,
   show,
   starRow,
   still,
@@ -1388,7 +1389,7 @@ const over = () => {
   };
   $("lv").onclick = menu;
   show("card", true);
-  (document.getElementById("nx") ?? document.getElementById("ub") ?? $("ag")).focus({ preventScroll: true });
+  calm(c);
 };
 /** The next room of the best order from here, wherever here is. */
 const hint = () => {

@@ -1892,8 +1892,7 @@ const over = () => {
   $("ag").onclick = again;
   $("lv").onclick = menu;
   show("card", true);
-  if (o.won) $("nx").focus({ preventScroll: true });
-  else settle(c);
+  settle(c);
 };
 const pause = () => {
   if (mode !== "play" || game.outcome) return;

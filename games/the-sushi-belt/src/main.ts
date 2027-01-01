@@ -1,6 +1,6 @@
 // The sushi belt: a tap sends a plate onto the belt. Here are the steps between two taps, the cards and the weeks.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { bar, kitchenFor, layout, rowAt, rowUnder, seatOf, track, whoOf, type Shown, type View } from "./bar";
 import { curve, type G } from "./brush";
@@ -326,6 +326,7 @@ const lost = () => {
     if (!all) $("bk").onclick = () => back(n);
     $("ag").onclick = () => start(night.id);
     $("lv").onclick = menu;
+    settle($("card"));
   };
 };
 const keepIt = () => {
@@ -367,6 +368,7 @@ const won = () => {
     $("nx").onclick = () => (last ? menu() : start(to.id));
     $("ag").onclick = () => start(night.id);
     if (!last) $("lv").onclick = menu;
+    settle($("card"));
   };
 };
 const hint = () => {

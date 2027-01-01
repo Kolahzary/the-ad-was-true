@@ -11,6 +11,7 @@ import {
   levelList,
   makeBits,
   saved,
+  settle,
   show,
   starRow,
   still,
@@ -393,6 +394,7 @@ const won = () => {
   if (next && level !== TODAY) $("nx").onclick = () => start(next.id);
   $("ag").onclick = () => start(level.id);
   $("lv").onclick = menu;
+  settle($("card"));
 };
 /** Leaving before the card is up must not lose the win. In the long night only the number is kept: whoever comes back reads on. */
 leaving(() => {

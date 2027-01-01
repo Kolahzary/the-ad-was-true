@@ -1,6 +1,6 @@
 // The mending shop: who is at the door, what lies on the table, and the shelf. The three kinds of work are in dish.ts, pane.ts and engine.ts.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, fonts, frames, keep, leaving, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import type { Bench, Hooks } from "./bench";
 import { boxOf, type Box } from "./boxes";
@@ -192,6 +192,7 @@ const thanks = () => {
   $("nx").onclick = () => (isToday() ? menu() : whole ? evening(c!.end, next.id) : start(next.id));
   $("ag").onclick = () => start(thing.id);
   if (!isToday()) $("lv").onclick = menu;
+  settle($("card"));
 };
 /** Leaving before the card is up must not lose the win. */
 const keepWin = () => {
@@ -227,6 +228,7 @@ const theEnd = () => {
   if (more) $("nx").onclick = () => start("g1");
   $("lv").onclick = menu;
   $("ag").onclick = () => start(thing.id);
+  settle($("card"));
 };
 
 /* ---------- the shelf ---------- */

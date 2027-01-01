@@ -53,6 +53,7 @@ import {
   levelList,
   percent,
   saved,
+  settle as calm,
   show,
   starRow,
   still,
@@ -1309,7 +1310,7 @@ const over = () => {
   const s = document.getElementById("send");
   if (s) s.onclick = send;
   show("card", true);
-  focus(o.won && next ? "nx" : "ag");
+  calm(c);
 };
 
 /* ---------- send a try, and watch one ---------- */

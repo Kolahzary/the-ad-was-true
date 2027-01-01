@@ -348,6 +348,7 @@ const won = () => {
     $("nx").onclick = () => (next ? start(next.id) : menu());
     $("ag").onclick = () => start(day.id);
     if (next) $("lv").onclick = menu;
+    settle($("card"));
   };
 };
 /** The next step of the best way from here. */

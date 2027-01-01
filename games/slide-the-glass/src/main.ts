@@ -10,6 +10,7 @@ import {
   levelList,
   makeBits,
   saved,
+  settle,
   show,
   starRow,
   still,
@@ -671,6 +672,7 @@ const finish = () => {
   }
   $("ag").onclick = () => start(bar.id);
   $("lv").onclick = menu;
+  settle($("card"));
 };
 const pause = () => {
   if (mode !== "play" || S.over) return;
