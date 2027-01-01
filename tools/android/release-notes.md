@@ -2,27 +2,31 @@ Small games that really play like the misleading mobile game ads, all in one And
 Number tower, Hold the path, Save the dog, Save the king, Freezing town, King on the wall, Dig to the fish, Escape the zombies, Keep them warm,
 The last train, Spell your way out, The bus that grows, One week at the court, Slide the glass, The winter clearing, The little hotel, Whole cakes only, The plague doctor, Something is wrong here, Fins or shoes?, Under the sand, Everything fits in this flat, Something is wrong in the tall grass, The mending shop, Three tools, one house, The sushi belt, Drive the digger, The secret of the old house, Bring the sheep home, Evolution run, Small fish, big sea, The barber who listens, The gears at the gate, Bucket brigade, From nobody to boss, The judge under the old tree, The magician's rings, The short runway, One more soldier, Mind the gap and After the rain. Plus Picnic Panic, which is not from an ad: we made it up.
 
-**New in 1.18: a new game, and forty more levels in three others.**
+**New in 1.19: three new games, 45 more levels in four others, and Turkish and Persian.**
 
-- The short runway, new: hold to climb, let go to sink, fly through the rings, and then stop before the hay. Thirty-two flights. In the last
-  twelve you land on the way and fetch the post.
-- Save the king: fifteen more levels. He won't leave without his crown, his slipper and his bear.
-- Dig to the fish: thirteen more levels, with ducks that float up and open doors.
-- Army and gates: twelve bridges with a railing down the middle. The button is in the menu, from level 4 on.
+- One more soldier, new: a horde comes down the road, and your one finger has to do for the belt, the tank and the middle. 26 roads, the last
+  twelve with pots of burning pitch.
+- Mind the gap, new: draw two walls with your finger, and hundreds of soldiers squeeze through the gap in front of your archers. 26 levels.
+- After the rain, new: the addresses ran off the parcels, and the neighbours tell you who lives where. 21 streets, and a new one every day.
+- Pull the pin: fifteen more levels, with a real heap of coins.
+- Number tower: ten rows of towers, and an empty one falls onto the next.
+- Save the king: ten levels in which water and lava run down through what you clear.
+- Slide the glass: ten full tables where one push sets off a long row.
+- In Turkish and Persian: the start page, Settings and 17 games. The app takes the language of your phone, and you can choose in Settings.
 
 Also better:
 
-- Linked devices: a win goes to your other devices at once, also while the game stays open.
-- A win counts as soon as you have won, also when you leave before the card with the stars comes.
-- The place of the day: begun before midnight and won after it, it counts for the day you began.
-- The little hotel keeps your best long night, whatever way you leave.
-- From nobody to boss and The judge under the old tree: the back button pauses, and nothing is lost.
-- Pull the pin tells you when the pins were right and you only pulled too soon.
-- "More levels, please!" and "Something is broken?" in every game open a chat with us in Telegram.
-- About fifteen small repairs.
+- Army and gates and Picnic Panic: leaving on the card with the rewards keeps what you won. Seven more games keep a win from the last move on.
+- The winter clearing and The plague doctor: a look at another map or town no longer throws away the day you are in the middle of.
+- The card after a loss waits until you have stopped tapping, in five games.
+- Bucket brigade: the third chapter begins easier. Keep them warm: on the night the wind turns you can see it coming and do something.
+- Settings has one way to take your progress along: linking your devices. An old progress code still works there.
+- About twenty small repairs.
 
-Versions 1.7 to 1.17 get all of this by themselves. **Only for the same progress on all your devices** ("Keep my devices in step" in Settings, since 1.17)
-does a version older than 1.17 have to be installed over once. Your progress stays.
+Versions 1.7 to 1.18 get the new games and levels by themselves. Two things need this version, or a newer one, installed over an old one once. Your progress stays:
+
+- the same progress on all your devices ("Keep my devices in step" in Settings), if yours is older than 1.17
+- telling us how a level went, which helps us make the levels better, if yours is older than 1.19. It is on after that, and you can switch it off in Settings.
 
 **Works offline.** Everything is inside the app. No ads. Your stars and tries help us make the levels better, you can switch that off in Settings.
 It goes online for that, and for two other things. When there is a new version here, it gets the new games by itself: you can switch that off too, or pick an older version. And only if you link your
