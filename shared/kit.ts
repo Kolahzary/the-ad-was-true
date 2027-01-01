@@ -322,9 +322,20 @@ export const leaving = (f: () => void) => {
 let settling = 0;
 export const settle = (c: HTMLElement) => {
   const mine = ++settling,
-    began = performance.now(),
-    kinds = ["pointerdown", "pointerup", "keydown", "keyup"],
-    touched = () => (last = performance.now()),
+    kinds = ["pointerdown", "pointermove", "pointerup", "keydown", "keyup"],
+    /* who has pressed since the card is there */
+    pressed = new Set<number>(),
+    touched = (e: Event) => {
+      const { pointerId: id, buttons } = e as PointerEvent;
+      if (e.type === "pointerdown") pressed.add(id);
+      if (e.type === "pointermove") {
+        /* a mouse that only passes by */
+        if (!buttons) return;
+        /* a finger that was there before the card and still draws: the time begins when it is gone */
+        if (!pressed.has(id)) began = performance.now();
+      }
+      last = performance.now();
+    },
     pale = (on: boolean) => {
       c.style.pointerEvents = on ? "none" : "";
       for (const b of c.querySelectorAll<HTMLElement>("button, a")) b.style.opacity = on ? "0.45" : "";
@@ -336,7 +347,8 @@ export const settle = (c: HTMLElement) => {
     e.stopPropagation();
     e.preventDefault();
   };
-  let last = began;
+  let began = performance.now(),
+    last = began;
   for (const k of kinds) addEventListener(k, touched, true);
   /* not when a finger goes up, or a game that steers with it would think it is still there */
   for (const k of ["pointerdown", "click"] as const) addEventListener(k, caught, true);
@@ -358,6 +370,23 @@ export const settle = (c: HTMLElement) => {
   look();
 };
 const held = (e: KeyboardEvent) => e.repeat && e.preventDefault();
+/** Is a finger at work on this picture, or was it until a moment ago? Then a card that Back or the window brings lies under it and has to
+    settle first. Whoever pressed a button since has looked up, and asked for the card. */
+export const fingers = (on: HTMLElement) => {
+  const down = new Set<number>();
+  let last = -Infinity;
+  addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.target === on) down.add(e.pointerId);
+      else last = -Infinity;
+    },
+    true,
+  );
+  for (const k of ["pointerup", "pointercancel"] as const)
+    addEventListener(k, (e) => down.delete(e.pointerId) && (last = performance.now()), true);
+  return () => down.size > 0 || performance.now() - last < 800;
+};
 export const frames = (tick: (dt: number) => void) => {
   let prev = 0;
   const frame = (now: number) => {

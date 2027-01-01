@@ -1,5 +1,5 @@
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
+import { $, fingers, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import {
   FINDS,
@@ -63,6 +63,7 @@ let save: Save = { done: {}, finds: {}, best: {}, seen: false, today: { day: 0, 
   floats: { x: number; y: number; t: number; text: string; c: string }[] = [];
 const g = ($("cv") as HTMLCanvasElement).getContext("2d")!,
   cv = g.canvas,
+  drawing = fingers(cv),
   v: View = { px: 10, dpr: 1, w: 1, h: 1, x: 0, y: 0 },
   bits = makeBits(),
   keys = new Set<string>(),
@@ -383,6 +384,7 @@ const pause = () => {
   card(
     `<h2>Pause</h2><ul><li>Hold and drag anywhere, and the digger drives that way.</li><li>At the top, time stands still. The crusher pays, and you can buy.</li><li>The second motor breaks purple clay, the third one blue rock.</li><li>When the lamp goes out, only the load is lost.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="mn">The mines</button><button data-all>All games</button></div>`,
   );
+  if (drawing()) settle($("card"));
   $("on").onclick = resume;
   $("ag").onclick = () => start(plan.id);
   $("mn").onclick = menu;
