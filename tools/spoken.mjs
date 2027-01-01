@@ -519,7 +519,7 @@ const GAMES = {
       /* any day of the calendar, without waiting for it */
       const Real = Date;
       window.later = 0;
-      Date = class extends Real {
+      window.Date = class extends Real {
         constructor(...a) {
           super(...(a.length ? a : [Real.now() + later * 864e5]));
         }
@@ -808,7 +808,7 @@ const GAMES = {
       /* any day of the calendar, without waiting for it */
       const Real = Date;
       window.later = 0;
-      Date = class extends Real {
+      window.Date = class extends Real {
         constructor(...a) {
           super(...(a.length ? a : [Real.now() + later * 864e5]));
         }
