@@ -658,6 +658,7 @@ const GAMES = {
     await see("the ad, the end");
   },
   "everything-fits": async (page, see) => {
+    /* `true` is an empty home: otherwise the pieces lie where they were left */
     await page.evaluate(() => {
       window.requestAnimationFrame = () => 1;
       /* any day of the calendar, without waiting for it */
@@ -691,7 +692,7 @@ const GAMES = {
         h.was ??= structuredClone({ pieces: h.pieces, wishes: h.wishes, stairs: h.stairs });
         Object.assign(h, structuredClone(h.was), more);
         pieces.forEach((p, i) => p && Object.assign(h.pieces[i], p));
-        flat.start(id);
+        flat.start(id, true);
         flat.tick(0.01);
       };
       window.normal = (id) => {
@@ -702,7 +703,7 @@ const GAMES = {
     /* a wish that was heard in another home already is the same here */
     const heard = new Set();
     for (const id of await page.evaluate(() => flat.homes.map((h) => h.id))) {
-      await page.evaluate((id) => (flat.start(id), flat.tick(0.01)), id);
+      await page.evaluate((id) => (flat.start(id, true), flat.tick(0.01)), id);
       await see(id);
       const wishes = await page.evaluate(() =>
         flat.f.wishes.map((w) =>
@@ -726,7 +727,7 @@ const GAMES = {
     }
     await page.evaluate(() => {
       flat.save.done = {};
-      flat.start("a1");
+      flat.start("a1", true);
       solve();
       finish();
       card();
@@ -737,7 +738,7 @@ const GAMES = {
         later = day;
         Object.assign(flat.save.today, day % 2 ? { day: today() - 1, row: 4 } : { day: 0, row: 0 });
         flat.menu();
-        flat.start("today");
+        flat.start("today", true);
         flat.tick(0.01);
       }, day);
       await see(`the day, ${day}`);
@@ -768,7 +769,7 @@ const GAMES = {
       /* all but the last piece lie there. A tap turns one, and sooner or later there is no space for it */
       for (const { id, keys, w, h } of flat.homes)
         for (let c = 0; c < w * h; c++) {
-          flat.start(id);
+          flat.start(id, true);
           const laid = keys[0].slice(0, -1),
             { shape } = flat.f.pieces[0],
             [x, y, k] = flat.at(0, { turn: 0, x: 0, y: 0 }),
@@ -797,7 +798,7 @@ const GAMES = {
       await see(`the hint: ${who}`);
       /* laid where it can't stay */
       await page.evaluate(() => {
-        flat.start("a1");
+        flat.start("a1", true);
         flat.trial(1, { turn: 0, x: 0, y: 1 });
         flat.trial(2, { turn: 1, x: 1, y: 0 });
         click("hint");
@@ -852,7 +853,7 @@ const GAMES = {
     ]) {
       await page.evaluate(
         ([id, way]) => {
-          flat.start(id);
+          flat.start(id, true);
           way.forEach(([turn, x, y], i) => flat.put(i, { turn, x, y }));
           flat.tick(0.01);
         },
@@ -887,7 +888,7 @@ const GAMES = {
       await see(`the menu, ${name}`);
     }
     /* an empty home first: the ad still draws the doors of the last one */
-    await page.evaluate(() => (flat.start("a1"), flat.menu(), click("watch")));
+    await page.evaluate(() => (flat.start("a1", true), flat.menu(), click("watch")));
     await see("the ad, 0");
     for (const [i, sec] of [3.2, 2.7, 2.7, 1.5].entries()) {
       await page.evaluate((sec) => {
