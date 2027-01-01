@@ -806,6 +806,46 @@ const faces = async (page, check, look) => {
   }
 };
 
+/** Under the sand: everything lies at the bridge and nobody builds. After a while the line says so, and not when somebody has the job. */
+const nobodyBuilds = async (page, check, look) => {
+  await page.addInitScript(() => {
+    localStorage.sand = JSON.stringify({ done: {}, best: {}, seen: true, today: { day: 0, stars: 0, row: 0 } });
+  });
+  await page.goto(`${origin}${SITE}under-the-sand/index.html`);
+  await page.waitForSelector("#go:visible");
+  /** Everything for the first bridge is there but so many pieces. Gives back what the line says after these seconds. */
+  const after = (secs, missing, who) =>
+    page.evaluate(
+      ([secs, missing, who]) => {
+        sand.start(sand.maps[0].id);
+        const { world: w, rules: r } = sand,
+          p = w.places.find((p) => p.site.plank);
+        w.sand.fill(0);
+        p.has.plank = p.site.plank - missing;
+        if (who !== "alone")
+          for (const m of w.men) {
+            Object.assign(m, { state: "up", x: w.you.x + 1, y: w.you.y });
+            r.give(w, m.id, null);
+          }
+        if (who === "build") r.give(w, w.men[0].id, "build");
+        for (let n = 0; n < secs * 20; n++) sand.tick(0.05);
+        return { said: document.getElementById("say").textContent, built: p.fixed, done: p.done };
+      },
+      [secs, missing, who],
+    );
+  const SAYS = /^All is there/;
+  let now = await after(8, 0, "asleep");
+  check(SAYS.test(now.said) && /the job Build/.test(now.said) && !now.built, "nobody builds", JSON.stringify(now));
+  await look("nobody builds");
+  now = await after(8, 0, "alone");
+  check(SAYS.test(now.said) && !/job/.test(now.said), "alone, nobody builds", JSON.stringify(now));
+  now = await after(2, 0, "asleep");
+  check(!SAYS.test(now.said), "it can't wait two seconds", JSON.stringify(now));
+  now = await after(8, 1, "asleep");
+  check(!SAYS.test(now.said), "one plank is missing", JSON.stringify(now));
+  now = await after(8, 0, "build");
+  check(!SAYS.test(now.said) && (now.built || now.done), "somebody builds", JSON.stringify(now));
+};
 /** Under the sand: who stands on a plate is asked and answered with the finger, and the tap that opens a card presses nothing on it. */
 const plates = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -8771,6 +8811,7 @@ for (const size of SIZES) {
   if (games.includes("under-the-sand"))
     jobs.push(
       { run: (b) => visit(b, "faces", size, false, faces) },
+      { run: (b) => visit(b, "nobody builds", size, false, nobodyBuilds) },
       { run: (b) => visit(b, "plates", size, false, plates) },
     );
   if (games.includes("everything-fits"))

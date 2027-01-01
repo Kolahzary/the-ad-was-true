@@ -841,8 +841,19 @@ const say = (w: string) => {
   const e = $("say");
   if (e.textContent !== w) e.textContent = w;
 };
+/** Since when everything lies ready somewhere and nobody builds. */
+let lull = { at: 0, id: "", n: 0 };
+/** Is that so for a while already? */
+const nobodyBuilds = () => {
+  const p = R.ready(W),
+    n = p ? p.fixed + p.t : 0;
+  if (!p || lull.id !== p.site.id || lull.n !== n || W.t < lull.at || hands().some((m) => m.job === "build"))
+    lull = { at: W.t, id: p?.site.id ?? "", n };
+  return !!p && W.t - lull.at > 5;
+};
 const word = (): string => {
   if (mode !== "play") return "";
+  const idle = nobodyBuilds();
   const rock = W.places.find((p) => p.site.folk && !p.done && R.known(W, p));
   if (rock) {
     const n = rock.site.folk!,
@@ -872,6 +883,10 @@ const word = (): string => {
           : "It opens! But only while somebody stands here.";
     }
   }
+  if (idle)
+    return hands().length
+      ? "All is there. Stand next to it, or give somebody the job Build."
+      : "All is there. Stand next to it and build.";
   const h = W.you,
     first = W.c.id === "m1",
     wait = W.places.find((p) => !p.done && R.known(W, p));
