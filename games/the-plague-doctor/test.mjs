@@ -1,6 +1,6 @@
 // Simulated doctors work in every town: one who looks and plans saves everybody, one who guesses loses many.
 const R = await import("./src/rules.ts"),
-  { BOOK, FIRST, PEOPLE, TOWNS, strange } = await import("./src/towns.ts"),
+  { BOOK, FIRST, PEOPLE, ROOF, TOWNS, strange } = await import("./src/towns.ts"),
   { LOOKS } = await import("./src/people.ts"),
   P = await import("./src/players.ts");
 let bad = 0;
@@ -160,6 +160,34 @@ const small = {
   ok(open(v) === "2345", "a cup for somebody who may have something else says nothing about the page", open(v));
 }
 
+/* ---------- one roof, one illness ---------- */
+{
+  const t = { ...small, ills: [[3, 0], [1, 0], [5, 0]], houses: [{ x: 0, y: 0, who: [0, 1, 2] }, { x: 9, y: 0, who: [3, 4] }], roads: [], rats: [0, 1], candle: 9, herbs: 9, beds: 3 }, // prettier-ignore
+    on = { ...t, roof: true },
+    fits = (q, s, p) => R.possible(q, s, p, BOOK).join(),
+    s = begin(on);
+  const [a] = s.patients;
+  /* a cup that doesn't help, and nothing else is looked at */
+  a.seen = BOOK[a.ill].signs.map(() => false);
+  const wrong = [0, 1, 2, 3, 4, 5].filter((h) => !BOOK[a.ill].needs.includes(h)).slice(0, 3);
+  R.give(s, a, wrong, BOOK);
+  R.dawn(on, s, PEOPLE);
+  R.evening(on, s, BOOK);
+  const b = s.patients.find((p) => p.who === 1);
+  ok(b && b.ill === a.ill, "two from one house have two illnesses");
+  b.seen = a.seen.map(() => false);
+  const part = BOOK[a.ill].signs.findIndex(Boolean);
+  ok(fits(t, s, b).split(",").length === 3, "without the rule nothing is known about the second one");
+  ok(!R.sees(on, s, b)[part] && R.look(s, s.patients.find((p) => p.who === 0), part) && R.sees(on, s, b)[part], "what one sees on one counts for the other"); // prettier-ignore
+  ok(!R.sees(t, s, b)[part], "elsewhere it doesn't");
+  ok(fits(on, s, b) === fits(on, s, s.patients.find((p) => p.who === 0)), "one house, two books"); // prettier-ignore
+  R.give(s, s.patients.find((p) => p.who === 0), BOOK[a.ill].needs, BOOK); // prettier-ignore
+  ok(R.houseIs(on, s, 0, BOOK).join() === `${a.ill}`, "the cup that helped one says what the house has");
+  R.dawn(on, s, PEOPLE);
+  ok(R.houseIs(on, s, 0, BOOK).join() === `${a.ill}` && s.fate[0] === "safe", "and it is still known in the morning");
+  ok(!R.houseIs(t, s, 0, BOOK).length, "a paper on a house in a town without the rule");
+}
+
 /* ---------- the towns ---------- */
 const all = [...TOWNS, ...Array.from({ length: 40 }, (_, i) => strange(i + 1))],
   rates = [];
@@ -231,6 +259,25 @@ for (const t of TOWNS.slice(FIRST)) {
     );
     needs.forEach((q, i) => (BOOK[i].needs = q));
   }
+}
+/* one roof, one illness: it is so in each of these towns, and a good planner who doesn't notice loses somebody */
+for (const t of TOWNS) {
+  ok(!!t.roof === TOWNS.indexOf(t) >= ROOF, t.id, "has the rule of the newest towns, or lacks it");
+  if (!t.roof) continue;
+  const s = P.play(t, P.thorough()),
+    all = [...s.patients, ...(s.old ?? [])];
+  for (const h of t.houses)
+    ok(
+      new Set(all.filter((p) => h.who.includes(p.who)).map((p) => p.ill)).size < 2,
+      t.id,
+      "two illnesses in one house",
+    );
+  const un = Math.min(
+    ...[P.unaware(P.careful()), P.thorough(P.unaware(P.careful()))].map((head) => R.lost(P.play(t, head))),
+  );
+  ok(un > 1, t.id, "can nearly be saved by somebody who doesn't notice the rule", un);
+  if (t.torn)
+    ok(all.filter((p) => t.torn.some(([i]) => i === p.ill)).length > 1, t.id, "has a torn page that nobody needs");
 }
 /* a town won with too few stars: one of the mornings on the card still leads to one more */
 {

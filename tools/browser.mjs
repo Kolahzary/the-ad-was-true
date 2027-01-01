@@ -1970,8 +1970,8 @@ const tornBook = async (page, check, look) => {
     text = (id) => page.textContent(`#${id}`);
   await open({});
   const total = await text("total"),
-    more = await text("where");
-  check(total === "11 of 51 stars" && more === "13 new towns are waiting!", "the menu says", total, more);
+    more = await page.textContent("#total .more");
+  check(total.endsWith("11 of 72 stars") && more === "20 new towns are waiting!", "the menu says", total, more);
   await look("new towns");
   await page.click("#go");
   check((await page.evaluate(() => doctor.town.id)) === "hill", "the next town isn't the first new one");
@@ -2090,6 +2090,92 @@ const stormCard = async (page, check, look) => {
       await page.waitForFunction(() => !document.getElementById("card").style.pointerEvents);
       await look(`storm ${id} ${language}`);
     }
+  }
+};
+/** The plague doctor: where one roof means one illness, what was seen on one counts for the other, the house gets a paper, and no house or paper
+ *  covers a face. */
+const oneRoof = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-plague-doctor/index.html`);
+  await page.waitForFunction(() => window.doctor?.mode);
+  const { levels } = (await (await fetch(`${origin}${SITE}lib/levels.json`)).json())["the-plague-doctor"],
+    old = levels.slice(0, 17).map(([id]) => id),
+    text = (id) => page.textContent(`#${id}`);
+  await page.evaluate((ids) => {
+    localStorage.setItem("doctor", JSON.stringify({ done: Object.fromEntries(ids.map((k) => [k, 3])), seen: true }));
+  }, old);
+  await page.reload();
+  await page.waitForFunction(() => window.doctor?.mode === "menu");
+  check((await page.textContent("#total .more")) === "7 new towns are waiting!", "the menu says", await text("total"));
+  await page.click("#go");
+  check((await page.evaluate(() => doctor.town.id)) === "kin", "the next town isn't the first new one");
+  check((await text("say")).startsWith("One roof, one illness"), "the rule isn't told:", await text("say"));
+  /* look at the first one until the page is known, and no cup for anybody */
+  while (!(await page.$("#book .it"))) await page.click("#parts button:not(:disabled)");
+  const house = await page.evaluate(() => {
+      const who = doctor.state.patients[0].who;
+      return doctor.town.houses.findIndex((h) => h.who.includes(who));
+    }),
+    seen = await page.evaluate(() => doctor.state.patients[0].seen.filter((v) => v).length);
+  while ((await page.evaluate(() => doctor.mode)) === "night") {
+    if (await page.evaluate(() => !!document.getElementById("give").dataset.end)) await page.click("#give");
+    else for (let i = 0; i < 2; i++) await page.click("#moon");
+  }
+  await page.click("#mp");
+  await page.click(`#houses button:nth-child(${house + 1})`);
+  check(/ is in this house: \w+ and \w+/.test(await text("tip")), "the house says", await text("tip"));
+  await look("the paper");
+  await page.click("#evening");
+  const mate = await page.evaluate((h) => {
+    const p = doctor.state.patients.find((q) => doctor.town.houses[h].who.includes(q.who) && !q.bad);
+    if (p) doctor.choose(p.who);
+    return p?.who;
+  }, house);
+  check(mate !== undefined, "nobody else from that house is ill");
+  check((await text("who")).includes("Lives with "), "by the bed stands", await text("who"));
+  check((await text("say")).includes("You know the page already"), "the second one says", await text("say"));
+  check(!!(await page.$("#book .it")), "the page isn't marked for the second one");
+  check((await page.locator("#parts button:disabled").count()) >= seen, "one has to look twice at the same thing");
+  await look("the second one");
+  /* the cup for the second one, without a look */
+  await page.click("#book .it");
+  await page.click("#give");
+  await page.waitForFunction(() => !doctor.busy);
+  check(
+    await page.evaluate((w) => doctor.state.patients.find((p) => p.who === w).well, mate),
+    "the cup for the second one doesn't help",
+  );
+  /* the later maps, as full as they get */
+  for (const id of levels.slice(17).map(([k]) => k)) {
+    await page.evaluate((k) => doctor.start(k, true), id);
+    for (let i = 0; i < 400 && (await page.evaluate(() => doctor.mode)) !== "day"; i++)
+      await page.evaluate(() => {
+        const give = document.getElementById("give");
+        if (doctor.mode === "night") (give.dataset.end ? give : document.getElementById("moon")).click();
+        else document.getElementById("mp")?.click();
+        doctor.tick(0.1);
+      });
+    const hit = await page.evaluate(() => {
+      const all = [...document.querySelectorAll("#houses button")].map((b) => b.getBoundingClientRect()),
+        k = all[0].width / 68;
+      return all.flatMap((a, i) => {
+        const x = a.left + a.width / 2,
+          y = a.top + a.height / 2 + 12 * k,
+          n = doctor.town.houses[i].who.length,
+          row = [x - n * 12.5 * k, y + 11 * k, x + n * 12.5 * k, y + 35 * k];
+        if (row[0] < 0 || row[2] > innerWidth || x < 43 * k) return [`${i} leaves the map`];
+        return all
+          .map((b, j) => {
+            const u = b.left + b.width / 2,
+              v = b.top + b.height / 2 + 12 * k,
+              /* with the widest paper: two herbs and a bed */
+              c = [u - 42 * k, v - 66 * k, u + 38 * k, v + 10 * k];
+            return j !== i && row[0] < c[2] && row[2] > c[0] && row[1] < c[3] && row[3] > c[1] ? `${j} on ${i}` : "";
+          })
+          .filter(Boolean);
+      });
+    });
+    check(!hit.length, `in ${id} a house covers faces:`, hit.join());
+    await look(`map of ${id}`);
   }
 };
 
@@ -10844,6 +10930,7 @@ for (const size of SIZES) {
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });
+  if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "one roof", size, false, oneRoof) });
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "neighbours", size, false, neighbours) });
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "wind turns", size, false, windTurns) });
   if (games.includes("keep-them-warm"))
