@@ -5332,6 +5332,96 @@ const pretend = telegram({ files: () => null }),
     });
     return { p, w, account: p.account, bot };
   };
+/** The old house: who had finished both letters finds a third one. Played with taps: everything can be reached, the last room opens last, and nothing
+ *  that was solved before changes. */
+const thirdLetter = async (page, check, look) => {
+  const old = Object.fromEntries(
+    ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9"].map(
+      (id, i) => [id, 1 + (i % 2)],
+    ),
+  );
+  await page.addInitScript((done) => {
+    if (!localStorage.getItem("attic"))
+      localStorage.setItem("attic", JSON.stringify({ done, seen: true, today: { day: 5, row: 2 } }));
+  }, old);
+  await page.goto(`${origin}${SITE}the-old-house/index.html`);
+  await page.waitForSelector("#go:visible");
+  check(
+    (await page.textContent('#letters [data-letter="2"]')).includes("When the bus has left") &&
+      (await page.locator('#letters [data-letter="2"]:disabled').count()) === 1,
+    "the third letter is there before the second one is over",
+  );
+  const solve = async (id) => {
+    await page.waitForFunction((id) => attic.mode === "play" && attic.c.id === id, id);
+    for (let n = 0; n < 40; n++) {
+      const now = await page.evaluate(() => {
+        const q = attic.todo[0],
+          [thing, who] = q?.split(">") ?? [];
+        return q && { q, thing: who && thing, to: attic.at(who ?? q.split(":")[0]) };
+      });
+      if (!now) break;
+      if (now.thing) await page.click(`#bag [data-id="${now.thing}"]`);
+      await page.mouse.click(...now.to);
+      check(await page.evaluate((q) => attic.known.includes(q), now.q), id, "a tap doesn't find", now.q);
+    }
+    check((await page.evaluate(() => attic.left)) === 1, id, "has not exactly one answer left");
+    await page.click("#say");
+    for (const [gap, is] of Object.entries(await page.evaluate(() => attic.c.answer))) {
+      await page.click(`#card [data-gap="${gap}"]`);
+      await page.click(`#card [data-pick="${is}"]`);
+    }
+    if (id === "c7") await look("the last answer");
+    await page.click("#ok");
+    await page.waitForSelector("#nx:visible");
+  };
+  const on = async (until) => {
+    for (let n = 0; n < 6 && !(await page.textContent("#nx")).startsWith(until); n++) await page.click("#nx");
+    check(
+      (await page.textContent("#nx")) === until,
+      "the end says",
+      await page.textContent("#nx"),
+      "instead of",
+      until,
+    );
+  };
+  await page.click("#go");
+  await solve("b10");
+  await on("A third letter!");
+  await page.click("#nx");
+  check((await page.locator("#card .letter").textContent()).includes("FOR SALE"), "another letter");
+  await look("the third letter");
+  await page.click("#st");
+  for (const id of ["c1", "c2", "c3", "c4", "c5", "c6"]) {
+    await solve(id);
+    if (id === "c5") {
+      await on("The next room");
+      await page.click("#mn");
+      check((await page.locator('#house [data-id="c7"]:disabled').count()) === 1, "the gate is open too early");
+      await look("the house with the gate");
+      await page.click('#house [data-id="c6"]');
+      continue;
+    }
+    await on("The next room");
+    await page.click("#nx");
+  }
+  await solve("c7");
+  await on("The house");
+  await look("the end");
+  await page.click("#nx");
+  check((await page.textContent("#total")) === "25 of 25 rooms", "the menu says", await page.textContent("#total"));
+  check((await page.textContent("#hour")).startsWith("The little house is sold"), "the hour says", await page.textContent("#hour")); // prettier-ignore
+  const now = await page.evaluate(() => JSON.parse(localStorage.attic));
+  check(
+    Object.entries(old).every(([id, n]) => now.done[id] === n) && now.today.day === 5 && now.today.row === 2,
+    "an old room has changed",
+    JSON.stringify(now),
+  );
+  check(
+    ["c1", "c2", "c3", "c4", "c5", "c6", "c7"].every((id) => now.done[id] === 2),
+    "stars",
+    JSON.stringify(now.done),
+  );
+};
 /** Settings, inside Telegram: the bot writes when there is something new, only for whoever switches it on and says yes in Telegram. What the bot
  *  says counts, also when it was told in the chat to stop. Outside Telegram there is a link to it. */
 const newsSwitch = async (page, check, look) => {
@@ -8911,6 +9001,7 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "no jam", size, false, noJam) },
       { run: (b) => visit(b, "two belts", size, false, twoBelts) },
     );
+  if (games.includes("the-old-house")) jobs.push({ run: (b) => visit(b, "third letter", size, false, thirdLetter) });
   if (games.includes("freezing-town"))
     jobs.push(
       { run: (b) => visit(b, "small fires", size, false, smallFires) },
