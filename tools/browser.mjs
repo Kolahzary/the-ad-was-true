@@ -5815,6 +5815,113 @@ const signPrices = async (page, check, look) => {
   await page.waitForTimeout(400);
   await look("first map");
 };
+/** The winter clearing, the last three maps: logs swim to the mill, whoever is hungry says so, and the sledge buys at dusk. */
+const lastMaps = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-winter-clearing/index.html`);
+  await page.waitForFunction(() => window.glade?.draw);
+  /* whoever had done all ten reads that there are more */
+  await page.evaluate(() => {
+    for (const m of glade.maps.slice(0, 10)) glade.save.done[m.id] = 1;
+    document.getElementById("skip")?.click();
+    glade.menu();
+  });
+  const total = await page.textContent("#total");
+  check(total.includes("3 new maps are waiting"), "after ten maps the menu says", total);
+  await look("the menu");
+  await page.evaluate(() => {
+    for (const m of glade.maps) glade.save.done[m.id] = 1;
+  });
+  const begin = async (id) => {
+      await page.evaluate((id) => glade.start(id, true), id);
+      check((await page.textContent("#card")).includes("The big lantern asks for"), id, "begins without a word");
+      await page.click("#on");
+      /* time stands still until somebody walks */
+      await page.keyboard.press("ArrowDown", { delay: 200 });
+    },
+    /* he stands there, and so many seconds go by */
+    wait = (x, y, s) =>
+      page.evaluate(
+        ([x, y, s]) => {
+          Object.assign(glade.world.s.hero, { x, y, vx: 0, vy: 0 });
+          for (let i = 0; i < s * 20; i++) glade.tick(0.05);
+        },
+        [x, y, s],
+      ),
+    /* with the money for it, or what it asks for */
+    pay = async (...ids) => {
+      for (const id of ids) {
+        const [x, y] = await page.evaluate((id) => {
+          const { world: w } = glade,
+            goods = w.c.signs.find((q) => q.id === id).goods;
+          w.s.coins = 2000;
+          w.s.hero.load = goods ? Array(12).fill(goods[0]) : [];
+          return w.spots[id];
+        }, id);
+        await wait(x + 0.5, y + 0.5, 6);
+        check(await page.evaluate((id) => glade.world.s.done.includes(id), id), "nobody can pay for", id);
+      }
+    },
+    word = (text) =>
+      page
+        .waitForFunction((t) => document.getElementById("say").textContent.includes(t), text, { timeout: 5000 })
+        .catch(() => check(false, "it doesn't say", text));
+  await begin("float");
+  await pay("2", "6", "8");
+  check(
+    await page.evaluate(() => !glade.rules.signsNow(glade.world).some((q) => q.id === "4")),
+    "both slides to be had",
+  );
+  const slide = await page.evaluate(() => {
+    const { s } = glade.world,
+      q = s.houses.find((q) => q.kind === "float");
+    s.hero.load = Array(8).fill("log");
+    return [q.mx, q.my];
+  });
+  await wait(...slide, 3);
+  const swim = await page.evaluate(() => glade.world.s.river.length);
+  check(swim > 3, "only", swim, "logs swim");
+  await page.waitForTimeout(300);
+  await look("logs swim");
+  const mill = await page.evaluate(() => {
+    const q = glade.world.s.houses.find((q) => q.kind === "mill");
+    return [q.mx, q.my];
+  });
+  await wait(mill[0], mill[1] + 2, 25);
+  await wait(...mill, 4);
+  const planks = await page.evaluate(() => glade.world.s.hero.load.filter((g) => g === "plank").length);
+  check(planks === 8, "the mill made", planks, "planks of 8 logs");
+  await page.waitForTimeout(300);
+  await look("the mill");
+
+  await begin("hungry");
+  await pay("1");
+  const hut = await page.evaluate(() => {
+    const q = glade.world.s.houses.find((q) => q.id === "1");
+    q.has.fish = 0;
+    return [q.mx, q.my];
+  });
+  await wait(...hut, 0.2);
+  await word("Nobody works hungry");
+  await look("hungry");
+
+  await begin("sledge");
+  const shop = await page.evaluate(() => {
+    const q = glade.world.s.houses.find((q) => q.kind === "shop");
+    q.has.log = 20;
+    return [q.mx, q.my];
+  });
+  await wait(...shop, 1);
+  await word("Only the sledge comes here");
+  await wait(...shop, 20);
+  check(await page.evaluate(() => !glade.world.s.earned), "somebody buys by day");
+  await page.evaluate(() => (glade.world.s.t = glade.rules.DAY - 1));
+  await wait(...shop, 1.6);
+  await page.waitForTimeout(300);
+  await look("the sledge");
+  await wait(...shop, 5);
+  const got = await page.evaluate(() => glade.world.s.coins);
+  check(got === 60, "the sledge paid", got, "for 20 logs");
+};
 /** The winter clearing and The plague doctor: whoever looks at another map or town still has the day they were in the middle of, on every one. */
 const keptDays = async (page, check, look) => {
   const saved = (key) => page.evaluate((k) => JSON.parse(localStorage[k]), key),
@@ -8089,6 +8196,7 @@ for (const size of SIZES) {
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "next town", size, false, nextTown) });
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
+  if (games.includes("the-winter-clearing")) jobs.push({ run: (b) => visit(b, "last maps", size, false, lastMaps) });
   if (games.includes("the-winter-clearing") && games.includes("the-plague-doctor"))
     jobs.push({ run: (b) => visit(b, "kept days", size, false, keptDays) });
   if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, whoAmI) });
