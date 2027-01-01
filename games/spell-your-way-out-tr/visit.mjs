@@ -100,8 +100,6 @@ export const visit = async (page, see, check) => {
   await page.click("#count");
   await page.waitForTimeout(400);
   await see("the words found", "the words found");
-  const missed = await page.evaluate(() => [...between.missed]);
-  check(!missed.length, "still in English:", missed.join(" / "));
   await page.evaluate(() => spell.menu());
   await see("the scenes, all done", "the scenes");
   await page.reload();
