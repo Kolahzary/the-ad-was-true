@@ -175,7 +175,35 @@ maps.slice(GATES).forEach((c) => {
   wait(3);
   ok(g.open && !R.solid(w, g.cells[0]) && R.onPost(w, "G") === a, "a gate stays shut for who stands on the plate");
   R.post(w, b.id, "G");
-  ok(a.job === "dig" && R.onPost(w, "G") === b, "two stand on one plate, or the first one has nothing to do now");
+  /* the first one stays until the second one is there: the gate never shuts in between */
+  let shut = 0;
+  put(b, g.spot + 3);
+  b.goal = null;
+  wait(0.1);
+  ok(R.onPost(w, "G") === b && a.job === "stand", "the first one leaves before the second one comes", a.job);
+  for (let i = 0; i < 90; i++) {
+    R.step(w, 0, 0);
+    shut += !g.open;
+  }
+  ok(a.job === "dig" && !shut, "two stand on one plate, or the gate shuts in between", a.job, shut);
+  /* changed the mind on the way: who stands there stays, and the other one does what they did */
+  R.give(w, b.id, "chop");
+  R.post(w, a.id, "G");
+  wait(3);
+  R.post(w, b.id, "G");
+  put(b, g.spot + 4);
+  R.post(w, a.id, "G");
+  ok(R.onPost(w, "G") === a && b.job === "chop" && !a.until, "the mind can't be changed on the way", b.job, a.until);
+  /* the new one is told something else on the way: who stands there stays */
+  R.post(w, b.id, "G");
+  R.give(w, b.id, "saw");
+  wait(0.5);
+  ok(R.onPost(w, "G") === a && g.open, "nobody stands there any more", a.job, a.until);
+  /* nobody at all: also nobody who only waits */
+  R.post(w, b.id, "G");
+  R.post(w, null, "G");
+  ok(a.job !== "stand" && b.job !== "stand", "somebody stays though nobody should");
+  R.post(w, b.id, "G");
   wait(3);
   put(w.you, g.cells[0]);
   R.post(w, null, "G");

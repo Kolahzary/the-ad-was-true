@@ -82,6 +82,8 @@ export interface Man {
   /** On which plate, and what the job was before. */
   post: string;
   was: Job | null;
+  /** Stays there only until this one comes. */
+  until: string;
   x: number;
   y: number;
   path: number[];
@@ -230,6 +232,7 @@ export const begin = (c: Chart): World => {
       job: null,
       post: "",
       was: null,
+      until: "",
       x: (at % w) + 0.5,
       y: Math.floor(at / w) + 0.5,
       path: [],
@@ -675,6 +678,13 @@ const rocks = (W: World) => {
 };
 /** The gates: open while there is somebody on the plate, or still in the gateway. */
 const gates = (W: World) => {
+  for (const m of W.men) {
+    if (!m.until) continue;
+    const next = W.men.find((q) => q.id === m.until && q.job === "stand" && q.post === m.post);
+    /* the new one is here, or was told something else on the way */
+    if (!next) m.until = "";
+    else if (stands(next)) told(m, m.was);
+  }
   for (const p of W.places) {
     if (p.site.what !== "gate" || p.done || !known(W, p)) continue;
     const here = (x: number, y: number) => p.cells.some((c) => far(W, c, x, y) < 0.95),
@@ -859,7 +869,7 @@ const tidy = (W: World) => {
 };
 const told = (m: Man, job: Task | null) => {
   m.job = job;
-  m.post = "";
+  m.post = m.until = "";
   m.goal = null;
   m.path = [];
   m.think = 0;
@@ -871,13 +881,27 @@ export const give = (W: World, id: string, job: Job) => {
   told(m, job);
 };
 /** Who stands on the plate of this gate, or is on the way there. */
-export const onPost = (W: World, site: string) => W.men.find((m) => m.job === "stand" && m.post === site);
-/** This one stands there from now on, or nobody. The dog can do it too. Whoever stood there does again what they did before. */
+export const onPost = (W: World, site: string) => W.men.find((m) => m.job === "stand" && m.post === site && !m.until);
+const stands = (m: Man) => m.goal?.k === "stand" && !m.path.length;
+/** This one stands there from now on, or nobody. The dog can do it too. Whoever stood there does again what they did before, but
+ *  only once the new one is there: nobody lets a gate shut in front of somebody who is on the way through it. */
 export const post = (W: World, id: string | null, site: string) => {
   const old = onPost(W, site),
     m = W.men.find((m) => m.id === id && m.state === "up");
   if (old && old === m) return;
-  if (old) told(old, old.was);
+  if (m?.until && m.post === site) {
+    /* changed your mind: who still stands there stays */
+    m.until = "";
+    if (old) told(old, old.was);
+    return;
+  }
+  if (m && old && stands(old)) old.until = m.id;
+  else if (old) told(old, old.was);
+  for (const q of W.men)
+    if (q.until && q.post === site) {
+      if (m && q !== m) q.until = m.id;
+      else told(q, q.was);
+    }
   if (!m) return;
   if (m.job !== "stand") m.was = m.job;
   told(m, "stand");

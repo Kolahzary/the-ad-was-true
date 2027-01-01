@@ -226,7 +226,7 @@ const ask = (id: string, first = false) => {
     stand = plates()
       .map(
         (p) =>
-          `<button data-g="${p.site.id}" class="${m.post === p.site.id && m.job === "stand" ? "on" : ""}"><canvas></canvas><b>${m.post === p.site.id && m.job === "stand" ? "Stands on the plate" : "Stand on the plate"}</b></button>`,
+          `<button data-g="${p.site.id}" class="${R.onPost(W, p.site.id) === m ? "on" : ""}"><canvas></canvas><b>${R.onPost(W, p.site.id) === m ? "Stands on the plate" : "Stand on the plate"}</b></button>`,
       )
       .join("");
   e.innerHTML = dog
