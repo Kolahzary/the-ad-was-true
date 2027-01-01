@@ -2935,6 +2935,8 @@ const acrossTheStreet = async (page, check, look) => {
       await tap("desk");
       await page.evaluate(() => {
         for (let i = 0; i < 100 && hotel.state.asks < 0; i++) hotel.tick(0.2);
+        /* and reads who it is */
+        for (let i = 0; i < 6; i++) hotel.tick(0.2);
       });
       return page.evaluate(() => hotel.state.guests[hotel.state.asks]?.who);
     },
@@ -2958,6 +2960,21 @@ const acrossTheStreet = async (page, check, look) => {
   check(/film star.*lamp of the Swan goes out.*Granny.*Granny/.test(book), "the book says", book);
   await look("the book with the Swan");
   await open();
+  /* two quick taps on the hall, where the sign will be: the first one asks, and the second one must not send anybody away */
+  const sign = await page.evaluate(() => hotel.at("swan"));
+  await greet();
+  await page.keyboard.press("Escape");
+  await page.mouse.click(...sign);
+  await page.evaluate(() => {
+    for (let i = 0; i < 20 && hotel.state.asks < 0; i++) hotel.tick(0.05);
+  });
+  await page.mouse.click(...sign);
+  check(
+    await page.evaluate(() => hotel.state.asks >= 0 && !hotel.state.sent.length),
+    "a double tap on the hall sends the guest to the Swan",
+  );
+  await look("the sign of the Swan, just coming");
+  await page.keyboard.press("Escape");
   for (const [who, to] of [
     ["tourist", "room2"],
     ["granny", "swan"],

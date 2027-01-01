@@ -160,7 +160,7 @@ export const SWAN: Night[] = [
     dark: [36, 126],
     swan: { beds: 1, until: 70, back: 152 },
     strike: [{ at: 104, need: "tea", soon: "Nearly eleven! Then everybody wants tea." }],
-    after: "Two houses, one porter, and everybody sleeps. Even the Swan.",
+    after: "Two houses, one porter, and everybody sleeps. Even the fuse.",
     plans: [
       p("music", 2, [["towel", 9]], { leaves: 112 }),
       p("star", 14, [

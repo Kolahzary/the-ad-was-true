@@ -549,6 +549,8 @@ export interface View {
   time: number;
   /** Rooms to choose from, or null. */
   pick: number[] | null;
+  /** How far the sign of the Swan has come up, 0 to 1. */
+  sign?: number;
   cursor: string;
 }
 const lamp = (g: G, x: number, y: number, on: boolean) => {
@@ -808,17 +810,26 @@ export const move = (g: G, s: State, m: Memo, v: View) => {
       }
     }
     if (R.swan(s)) {
-      const u = 0.5 + Math.sin(time * 5) * 0.5;
+      const u = 0.5 + Math.sin(time * 5) * 0.5,
+        up = v.sign ?? 1;
       box(g, 270, -101, 127, 98, 8);
       g.fillStyle = "rgba(35,25,90,.55)";
       g.fill();
+      if (up < 1) {
+        /* it rises from the floor of the hall, and shines when it can be tapped */
+        g.save();
+        g.clip();
+        g.translate(0, (1 - up) * 98);
+        g.globalAlpha = 0.35 + up * 0.35;
+      }
       g.strokeStyle = C.gold;
       g.lineWidth = 4 + u * 3;
-      g.stroke();
+      if (up >= 1) g.stroke();
       inn(g, s, time, 333, -73, 1.25);
       box(g, 283, -42, 101, 30, 12);
       done(g, C.gold, 2.4);
       words(g, "The Swan", 333, -21, 16, C.ink, 0);
+      if (up < 1) g.restore();
     }
     /* whom one can hear */
     for (const r of s.rooms) {

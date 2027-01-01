@@ -361,7 +361,12 @@ const draw = (dt: number) => {
   g.setTransform(dpr * K, 0, 0, dpr * K, OX * dpr, OY * dpr);
   shake = Math.max(0, shake - dt * 3);
   if (shake && !calm) g.translate((Math.random() - 0.5) * shake * 8, (Math.random() - 0.5) * shake * 8);
-  H.move(g, S, M, { time, pick: S.asks >= 0 ? R.free(S).map((r) => r.n) : null, cursor });
+  H.move(g, S, M, {
+    time,
+    pick: S.asks >= 0 ? R.free(S).map((r) => r.n) : null,
+    sign: clamp(asked / SIGN_UP, 0, 1),
+    cursor,
+  });
   bits.draw(g, dt);
   for (const f of floats) {
     f.t += dt;
@@ -451,7 +456,7 @@ const face = (who: R.Who) => {
 const bookList = (who: R.Guest[]) => {
   const all = [...who].sort((a, b) => a.plan.at - b.plan.at),
     late = R.swan(S) ? all.findIndex((q) => !R.before(S, q)) : -1,
-    lamp = `<li class="lamp">${SIGN}<div><b>The lamp of the Swan goes out</b><span>whoever comes later can't go there any more</span></div></li>`,
+    lamp = `<li class="lamp">${SIGN}<div><b>The lamp of the Swan goes out</b><span>whoever comes later is too late</span></div></li>`,
     back = S.swan?.back;
   return `<ul class="book">${all
     .map((q, i) => {
@@ -472,7 +477,7 @@ const book = () => {
   const first = S.swan
     ? save.done.swan
       ? ""
-      : "<p>Who is one too many? When they stand at the desk, tap the Swan instead of a room. They sleep well there, and pay there, too.</p>"
+      : "<p>Who is one too many? When they stand at the desk, tap the Swan instead of a room.</p>"
     : save.done.book
       ? ""
       : "<p>Whoever gets a wrong room comes back down, and that counts like being forgotten.</p>";
@@ -704,10 +709,16 @@ const yourTurn = () => {
 };
 
 /* ---------- input ---------- */
+/** How long the question has been there, and how long the sign of the Swan takes to come up: only then can it be tapped. */
+let asked = 0;
+const SIGN_UP = 1;
 cv.addEventListener("pointerdown", (e) => {
   wake();
   cursor = "";
-  if (e.isPrimary) tap(hit(e.clientX, e.clientY));
+  const to = e.isPrimary ? hit(e.clientX, e.clientY) : "";
+  /* the second of two quick taps on the desk was not meant for the sign that has just come up there: nobody comes back from the Swan */
+  if (to === "swan" && asked < SIGN_UP) return;
+  tap(to);
 });
 const DIR: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -771,6 +782,7 @@ document.addEventListener("visibilitychange", () => {
 /* ---------- loop ---------- */
 const tick = (dt: number) => {
   time += dt;
+  asked = S.asks < 0 ? 0 : asked + dt;
   if (mode === "ad") adTick(dt);
   if (mode === "play" || mode === "ad" || mode === "over") {
     /* nobody wants anything: no standing about */

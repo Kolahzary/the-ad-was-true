@@ -5,7 +5,7 @@
     <title>The little hotel</title>
     <meta
       name="description"
-      content="The little hotel really plays like the fake mobile ads: you are the night porter, alone, with two hands. Give out the rooms, carry towels, tea and cases, mop up the flood, and get everybody to sleep. Eighteen nights, a guest book, a house you build yourself, and one long night that never ends. It opens with a parody ad that forgets the mop."
+      content="The little hotel really plays like the fake mobile ads: you are the night porter, alone, with two hands. Give out the rooms, carry towels, tea and cases, mop up the flood, and get everybody to sleep. Twenty-four nights, a guest book, an inn across the street, a house you build yourself, and one long night that never ends. It opens with a parody ad that forgets the mop."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -403,6 +403,10 @@
         width: 14px;
         font-weight: 800;
         text-align: center;
+      }
+      /* with the line of the lamp everybody still has to fit above the button on a small phone */
+      .book:has(.lamp) img {
+        height: 42px;
       }
       .book li.lamp {
         counter-increment: none;
