@@ -174,7 +174,9 @@ export const thing = (g: G, t: Thing, x: number, y = 414) => {
       break;
     case "news":
       card(56, 42, "#f3efe4");
-      words(g, NEWS, 0, -27, 15, C.ink, 0);
+      /* a longer word for it stays on the paper */
+      g.font = "800 15px 'Baloo 2'";
+      words(g, NEWS, 0, -27, Math.min(15, (15 * 46) / g.measureText(NEWS).width), C.ink, 0);
       for (let i = 0; i < 3; i++) line(g, [-22, -20 + i * 7, -3, -20 + i * 7], "#8d8a94", 2.2);
       box(g, 3, -22, 20, 17, 1);
       done(g, "#b7c4d4", 1.6);
