@@ -117,7 +117,15 @@ const rival = (n: number): Skill => {
   return { late: mix("late"), miss: mix("miss"), dare: mix("dare"), greed: mix("greed"), line: mix("line") };
 };
 const ask = (i: number) =>
-  t(!desk ? "Put a finger here" : !two ? "Click and drag, or press ← →" : i ? "Press A or D" : "Press ← or →");
+  t(
+    !desk
+      ? "Put a finger here and keep it there"
+      : !two
+        ? "Click and drag, or press ← →"
+        : i
+          ? "Press A or D"
+          : "Press ← or →",
+  );
 const ready = (n = at) => {
   ad = false;
   sides = !sides;
