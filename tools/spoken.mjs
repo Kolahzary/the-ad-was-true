@@ -2730,6 +2730,15 @@ export const spoken = (games, at) => [
           async (page, check, look) => {
             const see = seeing(page, check, look);
             check(GAMES[g], "tools/spoken.mjs does not know what to look at");
+            /* A click of a script lies at 0,0, where a card that has just gone still catches taps for a moment, and the visit would skip a
+               step without a word. A finger is never there. */
+            await page.addInitScript(() => {
+              HTMLElement.prototype.click = function () {
+                this.dispatchEvent(
+                  new MouseEvent("click", { bubbles: true, cancelable: true, clientX: -1, clientY: -1 }),
+                );
+              };
+            });
             await open(page, check, `${g}/index.html`);
             await see("the ad", "ad");
             await page.click("#skip");
