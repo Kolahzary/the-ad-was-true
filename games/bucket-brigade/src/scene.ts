@@ -1,4 +1,5 @@
 // The picture: a street in the evening, seen from the roof. What is far away is small. Nothing here decides anything.
+import { figures } from "../../../shared/texts.ts";
 import {
   COLS,
   due,
@@ -527,13 +528,13 @@ const glass = (g: G, f: Fire, l: Level, v: Look, i: number) => {
       more = left > 9 ? u * 0.26 : 0;
     box(g, sx - u * 1.15 - more, sy + u * 0.5, u * 2.3 + more * 2, u * 1.1, u * 0.28);
     done(g, "#fff3d6", 2);
-    words(g, `${left}`, sx - u * 0.66 - more * 0.7, sy + u * 1.33, u * 0.86, INK, 0);
+    words(g, figures(left), sx - u * 0.66 - more * 0.7, sy + u * 1.33, u * 0.86, INK, 0);
     const px = sx - u * 0.12 + more * 0.6;
     oval(g, px, sy + u * 0.83, u * 0.17);
     done(g, INK, 0);
     box(g, px - u * 0.24, sy + u * 1.03, u * 0.48, u * 0.36, u * 0.14);
     done(g, INK, 0);
-    words(g, `×${b.times ?? 2}`, sx + u * 0.65 + more * 0.8, sy + u * 1.33, u * 0.86, "#2f7fc8", 0);
+    words(g, figures(`×${b.times ?? 2}`), sx + u * 0.65 + more * 0.8, sy + u * 1.33, u * 0.86, "#2f7fc8", 0);
     return;
   }
   oval(g, x, y + u * 0.1, w * 0.66, w * 0.2);
@@ -575,7 +576,7 @@ const glass = (g: G, f: Fire, l: Level, v: Look, i: number) => {
     done(g, "#7fd0ff", 1);
     stroke(g, [x + w * 0.3, y - u * 1.5, x + w * 0.38, y - u * 1.1, x + w * 0.3, y - u * 0.7], INK, 1.6);
   }
-  words(g, `${Math.ceil(b.need - (i === f.barrel ? f.fill : 0))}`, x, y - u * 0.16, u * 0.92);
+  words(g, figures(Math.ceil(b.need - (i === f.barrel ? f.fill : 0))), x, y - u * 0.16, u * 0.92);
 };
 const bucket = (g: G, sign: string, x: number, y: number, u: number, t: number) => {
   const k = u * 0.72,
@@ -588,7 +589,7 @@ const bucket = (g: G, sign: string, x: number, y: number, u: number, t: number) 
   done(g, sign === "x" ? "#5a2630" : "#8fd6ff", Math.max(1, u * 0.06));
   if (sign === "x")
     stroke(g, [k * 0.1, -k * 0.9, -k * 0.2, -k * 0.5, k * 0.3, -k * 0.2, 0, k * 0.2], INK, Math.max(1, u * 0.07));
-  if (u > 9) words(g, sign === "x" ? "−3" : sign === "2" ? "×2" : `+${sign}`, 0, k * 0.02, k * 1.02);
+  if (u > 9) words(g, figures(sign === "x" ? "−3" : sign === "2" ? "×2" : `+${sign}`), 0, k * 0.02, k * 1.02);
   g.restore();
 };
 const stove = (g: G, z: number, w: Pick<Big, "gift"> & { col: number; wide: number }, t: number, cold: boolean) => {
@@ -639,7 +640,7 @@ const stove = (g: G, z: number, w: Pick<Big, "gift"> & { col: number; wide: numb
     box(g, -13, -68, 14, 13, 3);
     done(g, "#ffc928", 2);
     stroke(g, [-6, -68, -6, -74, -13, -76], INK, 3);
-    words(g, `×${w.gift}`, -6, -58, 9.5, "#fff", 2.6);
+    words(g, figures(`×${w.gift}`), -6, -58, 9.5, "#fff", 2.6);
   }
   g.restore();
 };
@@ -663,7 +664,7 @@ const stoveNumber = (
     box(g, x - wd / 2 + 1, ty - 4, Math.max(2, (wd - 2) * (hp / max)), 4, 2);
     done(g, "#ff5c49", 0);
   }
-  words(g, `${Math.ceil(hp)}`, x, ty - 7, size);
+  words(g, figures(Math.ceil(hp)), x, ty - 7, size);
   g.globalAlpha = 1;
 };
 const drawFlames = (g: G, f: Fire, v: Look, from: number, to: number) => {
@@ -773,7 +774,7 @@ const count = (g: G, f: Fire) => {
     y = eye.roof + 15;
   box(g, x - 22, y - 13, 44, 26, 10);
   done(g, "#fff3d6", 2);
-  words(g, `${f.squad}`, x, y + 7.5, 22, INK, 0);
+  words(g, figures(f.squad), x, y + 7.5, 22, INK, 0);
 };
 /** The thatched roof at the bottom: a hole for every flame that got through. */
 const roof = (g: G, f: Fire, v: Look) => {

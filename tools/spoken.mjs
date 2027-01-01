@@ -1197,6 +1197,556 @@ const GAMES = {
       await see(`the ad, ${i}`);
     }
   },
+  "bucket-brigade": async (page, see) => {
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 1;
+      window.key = (key) => {
+        dispatchEvent(new KeyboardEvent("keydown", { key, cancelable: true }));
+        dispatchEvent(new KeyboardEvent("keyup", { key }));
+      };
+      /* an evening that has begun, with the squad at the place 1, 2 or 3 */
+      window.run = (id, place = "2") => {
+        brigade.start(id);
+        key(place);
+        brigade.tick(0.01);
+      };
+      window.end = (over, state) => {
+        Object.assign(brigade.fire, { over, ...state });
+        brigade.tick(0.01);
+        brigade.tick(2);
+        brigade.tick(0.01);
+      };
+    });
+    const levels = await page.evaluate(() => brigade.levels.map((l) => l.id));
+    for (const [i, id] of levels.entries()) {
+      await page.evaluate((id) => (brigade.start(id), brigade.tick(0.01)), id);
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate(() => (goBack(), document.getElementById("hint").click()));
+      await see(`${id}, the tip`);
+      await page.evaluate(([id, roof]) => (run(id), end("won", { roof })), [id, 10 - (i % 8)]);
+      await see(`${id}, won`);
+    }
+    await page.evaluate(() => (run("final"), end("won", { helpers: { elephant: 1 } })));
+    await see("the last one with the elephant");
+    /* somebody comes out of the barrel */
+    for (const id of ["smith", "elephant", "penguin", "cloud", "pump", "triple"]) {
+      await page.evaluate((id) => {
+        run(id, "1");
+        const b = brigade.level.barrels[0];
+        Object.assign(brigade.fire, { x: 1.3, squad: b.who === "pump" ? b.need + 9 : 5, fill: 0 });
+        if (b.who !== "pump") brigade.fire.fill = b.need - 0.01;
+        for (let n = 0; n < 200 && !brigade.fire.barrel; n++) brigade.tick(0.034);
+        brigade.tick(0.01);
+      }, id);
+      await see(`out of the barrel: ${id}`);
+    }
+    await page.evaluate(() => {
+      run("pump", "1");
+      Object.assign(brigade.fire, { x: 1.3, squad: 4 });
+      brigade.tick(0.05);
+      brigade.tick(0.01);
+    });
+    await see("too few at the pump");
+    await page.evaluate(() => {
+      run("stove");
+      Object.assign(brigade.fire.bigs[0], { z: 5, hp: 0.1 });
+      brigade.fire.cols.forEach((c) => (c.length = 0));
+      brigade.fire.cols[0].push({ z: 20, hp: 1, max: 1 });
+      brigade.tick(0.05);
+      brigade.tick(0.01);
+    });
+    await see("the stove leaves its pump");
+    for (const sign of ["1", "3", "x", "2"]) {
+      await page.evaluate((sign) => {
+        run("last", "3");
+        brigade.level.was ??= brigade.level.buckets;
+        brigade.level.buckets = sign.repeat(40);
+        Object.assign(brigade.fire, { x: 8.7, t: 1.99, squad: 7 });
+        brigade.tick(0.05);
+        brigade.tick(0.01);
+        brigade.level.buckets = brigade.level.was;
+      }, sign);
+      await see(`a bucket: ${sign}`);
+    }
+    /* every reason for a loss */
+    const been = (...l) => l.flatMap(([n, where]) => Array(n).fill(where)),
+      street = been([5, "buckets"], [30, "street"]);
+    for (const [name, id, state] of [
+      ["at the pump with too few", "pump", { been: been([15, "barrel"]), squad: 4 }],
+      ["at the barrel", "smith", { been: been([15, "barrel"]), fill: 30 }],
+      ["at no barrel", "buckets", { been: been([9, "street"], [6, "barrel"]) }],
+      ["at the buckets", "buckets", { been: been([15, "buckets"]) }],
+      ["a slow alley", "alley", { alley: 5 }],
+      ["a quick alley", "quick", { alley: 5 }],
+      ["the penguin", "penguin", { why: "big", left: 90, barrel: 1, t: 60, helpers: { snow: 9 } }],
+      ["the only cloud rained", "cloud", { barrel: 1, rained: [12] }],
+      ["the first cloud rained", "clouds", { barrel: 1, rained: [12] }],
+      ["the second cloud rained", "clouds", { barrel: 2, rained: [90, 12] }],
+      ["the only cloud slept", "cloud", {}],
+      ["the first cloud slept", "clouds", {}],
+      ["the second cloud slept", "clouds", { barrel: 1, rained: [90] }],
+      ["the pump, one is left", "pump", { barrel: 1, paid: [8, 1] }],
+      ["the pump, few are left", "pump", { barrel: 1, paid: [9, 2] }],
+      ["the big pump, one is left", "triple", { barrel: 1, paid: [13, 1] }],
+      ["the big pump, few are left", "triple", { barrel: 1, paid: [15, 3] }],
+      ["the pump, a few buckets later", "pump", { barrel: 1, paid: [13, 7] }],
+      ["a pump that never pays, one is left", "toomany", { barrel: 1, paid: [19, 1] }],
+      ["a pump that never pays, more are left", "toomany", { barrel: 1, paid: [24, 6] }],
+      ["without the golden bucket", "twice", { gold: [9, false] }],
+      ["too few at the golden bucket", "twice", { gold: [6, true] }],
+      ["one villager, no bucket", "buckets", { been: been([30, "street"]), squad: 1 }],
+      ["one villager, one second", "buckets", { been: been([1, "buckets"], [30, "street"]), squad: 1 }],
+      ["one villager, few seconds", "buckets", { been: been([3, "buckets"], [30, "street"]), squad: 1 }],
+      ["villagers, no bucket", "buckets", { been: been([30, "street"]), squad: 3 }],
+      ["villagers, one second", "buckets", { been: been([1, "buckets"], [30, "street"]), squad: 3 }],
+      ["villagers, few seconds", "buckets", { been: been([3, "buckets"], [30, "street"]), squad: 3 }],
+      ["the smith, one villager", "smith", { squad: 1, most: 9 }],
+      ["the smith", "smith", { squad: 3, most: 9 }],
+      ["the elephant, one villager", "elephant", { squad: 1, most: 9 }],
+      ["the elephant", "elephant", { squad: 3, most: 9 }],
+      ["nobody at the pump", "pump", { squad: 30 }],
+      ["the stove, more hands", "stove", { why: "big", left: 100, near: 100 }],
+      ["the stove, other flames", "stove", { why: "big", left: 240, near: 240 }],
+      ["no more buckets", "buckets", { taken: 40 }],
+      ["the street is wide", "street", {}],
+    ]) {
+      await page.evaluate(
+        ([id, been, { near, ...state }]) => {
+          run(id);
+          if (near) Object.assign(brigade.fire.bigs[0], { z: -0.1, hp: near });
+          end("lost", { why: "roof", been, squad: 5, ...state });
+        },
+        [id, street, state],
+      );
+      await see(`lost: ${name}`);
+    }
+    /* the menu */
+    for (const n of [0, 7, 15, 27]) {
+      await page.evaluate((n) => {
+        brigade.save.done = Object.fromEntries(brigade.levels.slice(0, n).map((l, i) => [l.id, 1 + (i % 3)]));
+        brigade.menu();
+      }, n);
+      await see(`the menu, ${n} done`);
+    }
+    await page.evaluate(() => document.getElementById("watch").click());
+    for (const [i, sec] of [0.1, 2.5, 2, 3.3, 1.8].entries()) {
+      await page.evaluate((sec) => {
+        for (let n = 0; n < sec * 20; n++) brigade.tick(0.05);
+      }, sec);
+      await see(`the ad, ${i}`);
+    }
+    await page.evaluate(() => {
+      for (let n = 0; n < 900 && !brigade.fire.over; n++) brigade.tick(0.05);
+      brigade.tick(0.05);
+    });
+    await see("the ad, the end");
+  },
+  "everything-fits": async (page, see) => {
+    /* `true` is an empty home: otherwise the pieces lie where they were left */
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 1;
+      /* any day of the calendar, without waiting for it */
+      const Real = Date;
+      window.later = 0;
+      window.Date = class extends Real {
+        constructor(...a) {
+          super(...(a.length ? a : [Real.now() + later * 864e5]));
+        }
+      };
+      window.click = (id) => (document.getElementById(id).click(), flat.tick(0.01));
+      window.solve = () => {
+        const way = flat.f.keys[0];
+        way.forEach((s, i) => i && flat.put(i, s));
+        flat.tick(0.01);
+      };
+      window.finish = () => {
+        flat.put(0, flat.f.keys[0][0]);
+        flat.tick(0.01);
+      };
+      window.card = () => {
+        for (let n = 0; n < 900 && flat.mode === "party"; n++) flat.tick(0.1);
+      };
+      window.today = () => {
+        const d = new Date();
+        return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+      };
+      /* a home with other wishes or other people in it, and afterwards as it was */
+      window.change = (id, pieces, more) => {
+        const h = flat.homes.find((q) => q.id === id);
+        h.was ??= structuredClone({ pieces: h.pieces, wishes: h.wishes, stairs: h.stairs });
+        Object.assign(h, structuredClone(h.was), more);
+        pieces.forEach((p, i) => p && Object.assign(h.pieces[i], p));
+        flat.start(id, true);
+        flat.tick(0.01);
+      };
+      window.normal = (id) => {
+        const h = flat.homes.find((q) => q.id === id);
+        Object.assign(h, h.was);
+      };
+    });
+    /* a wish that was heard in another home already is the same here */
+    const heard = new Set();
+    for (const id of await page.evaluate(() => flat.homes.map((h) => h.id))) {
+      await page.evaluate((id) => (flat.start(id, true), flat.tick(0.01)), id);
+      await see(id);
+      const wishes = await page.evaluate(() =>
+        flat.f.wishes.map((w) =>
+          [w.is, ...[w.a, w.b].map((i) => flat.f.pieces[i]?.who ?? flat.f.pieces[i]?.kind)].join(),
+        ),
+      );
+      for (const [i, w] of wishes.entries()) {
+        if (heard.has(w)) continue;
+        heard.add(w);
+        await page.evaluate((i) => (document.querySelectorAll("#wishes button")[i].click(), flat.tick(0.01)), i);
+        await see(`${id}, wish ${i}`);
+      }
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate(() => (goBack(), solve()));
+      await see(`${id}, one is left`);
+      await page.evaluate(() => finish());
+      await see(`${id}, it fits`);
+      await page.evaluate(() => card());
+      await see(`${id}, welcome home`);
+    }
+    await page.evaluate(() => {
+      flat.save.done = {};
+      flat.start("a1", true);
+      solve();
+      finish();
+      card();
+    });
+    await see("the first home, and no other");
+    for (let day = 0; day < 7; day++) {
+      await page.evaluate((day) => {
+        later = day;
+        Object.assign(flat.save.today, day % 2 ? { day: today() - 1, row: 4 } : { day: 0, row: 0 });
+        flat.menu();
+        flat.start("today", true);
+        flat.tick(0.01);
+      }, day);
+      await see(`the day, ${day}`);
+      await page.evaluate(() => goBack());
+      await see(`the day, ${day}, pause`);
+      await page.evaluate(() => (goBack(), solve(), finish(), card()));
+      await see(`the day, ${day}, welcome home`);
+    }
+    await page.evaluate(() => ((later = 0), flat.menu()));
+    /* every room and every thing, as the one that doesn't touch the way, and with a wish */
+    const ROOMS = ["hall", "living", "kitchen", "bath", "bed", "kid", "work", "store", "music"],
+      THINGS = ["rug", "cot", "sofa", "telly", "desk", "wardrobe", "piano", "plant", "table", "basket"],
+      PEOPLE = { Rosa: "bed", Iris: "bed", Milo: "kid", Emil: "work", Bo: "music" };
+    for (const kind of [...ROOMS, ...THINGS]) {
+      await page.evaluate((kind) => (change("a1", [0, { kind }], { wishes: [] }), click("hint")), kind);
+      await see(`the hint: ${kind}`);
+      await page.evaluate((kind) => {
+        change("a1", [{ kind }], { wishes: [] });
+        solve();
+        finish();
+      }, kind);
+      await see(`behind the front door: ${kind}`);
+    }
+    await page.evaluate(() => {
+      normal("a1");
+      const cv = document.getElementById("cv");
+      cv.setPointerCapture = () => {};
+      /* all but the last piece lie there. A tap turns one, and sooner or later there is no space for it */
+      for (const { id, keys, w, h } of flat.homes)
+        for (let c = 0; c < w * h; c++) {
+          flat.start(id, true);
+          const laid = keys[0].slice(0, -1),
+            { shape } = flat.f.pieces[0],
+            [x, y, k] = flat.at(0, { turn: 0, x: 0, y: 0 }),
+            [wide, high] = [0, 1].map((n) => Math.max(...shape.map((q) => q[n])) + 1);
+          laid.forEach((s, i) => flat.put(i, s));
+          const at = {
+            bubbles: true,
+            pointerId: 5,
+            clientX: x + ((c % w) + 0.5 - wide / 2) * k,
+            clientY: y + (Math.floor(c / w) + 0.5 - high / 2) * k,
+          };
+          cv.dispatchEvent(new PointerEvent("pointerdown", at));
+          cv.dispatchEvent(new PointerEvent("pointerup", at));
+          if (laid.some((_, i) => !flat.spots[i])) return flat.tick(0.01);
+        }
+    });
+    await see("no space to turn");
+    for (const [who, kind] of Object.entries(PEOPLE)) {
+      await page.evaluate(
+        ([who, kind]) => {
+          change("a1", [{ kind: "hall" }, { kind, who }, { kind, who }], { wishes: [] });
+          click("hint");
+        },
+        [who, kind],
+      );
+      await see(`the hint: ${who}`);
+      /* laid where it can't stay */
+      await page.evaluate(() => {
+        flat.start("a1", true);
+        flat.trial(1, { turn: 0, x: 0, y: 1 });
+        flat.trial(2, { turn: 1, x: 1, y: 0 });
+        click("hint");
+      });
+      await see(`it can't stay: ${who}`);
+    }
+    for (const [is, a, b] of [
+      ...["up", "down", "over", "clear", "window", "sun", "near", "far", "pipe"].map((is) => [
+        is,
+        { kind: "sofa" },
+        { kind: "desk" },
+      ]),
+      ...["up", "down", "over", "clear", "window", "sun", "near", "far", "quiet", "street"].map((is) => [
+        is,
+        { kind: "bed", who: "Iris" },
+        { kind: "music", who: "Bo" },
+      ]),
+      ["down", { kind: "bed", who: "Rosa" }, { kind: "kid", who: "Milo" }],
+      ["near", { kind: "bed", who: "Rosa" }, { kind: "kid", who: "Milo" }],
+    ]) {
+      await page.evaluate(
+        ([is, a, b]) => {
+          change("a1", [0, a, b], { wishes: [{ is, a: 1, b: 2 }] });
+          document.querySelector("#wishes button").click();
+          flat.tick(0.01);
+        },
+        [is, a, b],
+      );
+      await see(`a wish: ${is}, ${a.who ?? a.kind}`);
+    }
+    await page.evaluate(() => {
+      change("a1", [0, { kind: "bath" }, { kind: "kitchen" }], {
+        wishes: [
+          { is: "pipe", a: 1 },
+          { is: "pipe", a: 2 },
+        ],
+      });
+      goBack();
+    });
+    await see("two that need a tap");
+    await page.evaluate(() => normal("a1"));
+    /* everything is in, and nobody gets there */
+    for (const [id, ...way] of [
+      ["e1", [0, 0, 0], [0, 0, 1], [0, 1, 3], [0, 3, 2]],
+      ["e1", [2, 0, 0], [0, 1, 2], [0, 1, 0], [0, 0, 2]],
+      ["g1", [0, 0, 0], [2, 1, 3], [0, 1, 0], [0, 2, 3], [0, 0, 3]],
+      ["g2", [0, 2, 0], [1, 1, 4], [0, 0, 0], [1, 3, 0], [2, 1, 5]],
+      ["g2", [2, 2, 0], [2, 2, 4], [2, 1, 0], [1, 0, 0], [3, 1, 4]],
+      ["g5", [0, 0, 0], [1, 1, 4], [1, 4, 0], [1, 2, 0], [3, 2, 5], [3, 0, 4], [0, 5, 5], [0, 0, 1]],
+      ["i1", [0, 0, 0], [3, 1, 4], [1, 0, 4], [3, 2, 0], [0, 0, 2], [0, 1, 0], [0, 0, 6]],
+      ["i1", [0, 1, 5], [3, 1, 0], [1, 0, 0], [1, 0, 4], [0, 2, 4], [0, 0, 2], [0, 2, 5]],
+    ]) {
+      await page.evaluate(
+        ([id, way]) => {
+          flat.start(id, true);
+          way.forEach(([turn, x, y], i) => flat.put(i, { turn, x, y }));
+          flat.tick(0.01);
+        },
+        [id, way],
+      );
+      await see(`nobody gets there: ${id}, ${way[0]}`);
+    }
+    await page.evaluate(() => {
+      change("a4", [0, { kind: "bed" }, { kind: "hall" }], { wishes: [] });
+      solve();
+      finish();
+    });
+    await see("nobody gets there: a hall alone");
+    await page.evaluate(() => normal("a4"));
+    /* the menu */
+    for (const [name, n, ago, row] of [
+      ["nothing yet", 0, 9, 0],
+      ["some, yesterday", 7, 1, 1],
+      ["some, a row", 7, 1, 12],
+      ["today is done", 30, 0, 1],
+      ["today is done, a row", 30, 0, 12],
+      ["all", 45, 9, 0],
+    ]) {
+      await page.evaluate(
+        ([n, ago, row]) => {
+          flat.save.done = Object.fromEntries(flat.homes.slice(0, n).map((h) => [h.id, 1]));
+          flat.save.today = { day: today() - ago, row };
+          flat.menu();
+        },
+        [n, ago, row],
+      );
+      await see(`the menu, ${name}`);
+    }
+    /* an empty home first: the ad still draws the doors of the last one */
+    await page.evaluate(() => (flat.start("a1", true), flat.menu(), click("watch")));
+    await see("the ad, 0");
+    for (const [i, sec] of [3.2, 2.7, 2.7, 1.5].entries()) {
+      await page.evaluate((sec) => {
+        for (let t = 0; t < sec; t += 0.05) flat.tick(0.05);
+      }, sec);
+      await see(`the ad, ${i + 1}`);
+    }
+  },
+  "mind-the-gap": async (page, see) => {
+    await page.waitForFunction(() => gap.loaded);
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 1;
+      gap.clock.own = true;
+      window.tick = (sec) => {
+        for (let t = 0; t < sec; t += 0.1) gap.tick(0.1);
+      };
+      window.fight = (id) => {
+        gap.start(id);
+        gap.lines.push([
+          [-3, -4],
+          [-1, -4],
+        ]);
+        gap.fight();
+        gap.tick(0.01);
+      };
+      window.end = (state) => {
+        Object.assign(gap.g, state);
+        gap.tick(0.01);
+        gap.tick(2);
+      };
+      window.card = (k) => document.querySelector(`.c[data-k=${k}]`);
+      window.finger = (type, el, x, y) =>
+        el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 4, clientX: x, clientY: y }));
+      window.soldier = (kind, q, rank = 1) => ({ kind, q, rank, wait: 0, at: 0 });
+      /* a card that is pulled onto a square */
+      window.pull = (k, q) => {
+        const { x, z } = gap.SQUARES[q],
+          to = gap.seen(x, 0, z),
+          r = card(k).getBoundingClientRect();
+        finger("pointerdown", card(k), r.x + 9, r.y + 9);
+        finger("pointermove", window, to.x, to.y + 26);
+        finger("pointerup", window, to.x, to.y + 26);
+      };
+    });
+    for (const id of await page.evaluate(() => gap.levels.map((l) => l.id))) {
+      await page.evaluate((id) => gap.start(id), id);
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate((id) => (goBack(), fight(id)), id);
+      await see(`${id}, the fight`);
+    }
+    for (const gate of [0, 1, 4]) {
+      await page.evaluate((gate) => (fight(gap.levels[1].id), end({ over: "won", gate: gap.g.gate - gate })), gate);
+      await see(`won, ${gate} at the gate`);
+    }
+    await page.evaluate(() => (fight(gap.levels.at(-1).id), end({ over: "won" })));
+    await see("the last one");
+    for (const why of "shut broken purse shields hammer few wet cold out wide".split(" ")) {
+      await page.evaluate((why) => (fight(gap.levels[2].id), end({ over: "lost", why })), why);
+      await see(`lost: ${why}`);
+    }
+    /* what is said while the walls are drawn, and in the fight */
+    await page.evaluate(() => {
+      gap.start(gap.levels[0].id);
+      const cv = document.getElementById("cv");
+      cv.setPointerCapture = () => {};
+      finger("pointerdown", cv, innerWidth * 0.3, innerHeight * 0.45);
+      for (let n = 0; n < 400; n++)
+        finger("pointermove", window, innerWidth * (n % 2 ? 0.48 : 0.52), innerHeight * 0.45);
+      gap.tick(0.01);
+    });
+    await see("no wood left");
+    await page.evaluate(() => {
+      finger("pointerup", window, innerWidth * 0.5, innerHeight * 0.45);
+      const cv = document.getElementById("cv"),
+        say = document.getElementById("say");
+      /* the rest of the wood, wall by wall, until not even a short one is possible */
+      for (let n = 0; n < 40; n++) {
+        const y = innerHeight * (0.4 + (n % 8) / 60);
+        finger("pointerdown", cv, innerWidth * 0.3, y);
+        if (say.checkVisibility()) break;
+        for (let x = 0.3; x < 0.7; x += 0.02) finger("pointermove", window, innerWidth * x, y);
+        finger("pointerup", window, innerWidth * 0.7, y);
+      }
+    });
+    await see("no wood left, take a wall back");
+    const wooden = await page.evaluate(() => gap.levels.find((l) => l.cards.includes("wood")).id);
+    await page.evaluate((id) => {
+      fight(id);
+      const cv = document.getElementById("cv"),
+        at = gap.seen(0, 0, -6);
+      gap.g.wood = 0;
+      finger("pointerdown", cv, at.x, at.y);
+      finger("pointerup", cv, at.x, at.y);
+    }, wooden);
+    await see("buy wood first");
+    await page.evaluate(() => {
+      gap.g.coins = 999;
+      card("wood").click();
+      gap.tick(0.01);
+    });
+    await see("now draw a wall with it");
+    await page.evaluate(() => {
+      fight(gap.levels[0].id);
+      gap.g.coins = 70;
+      gap.tick(0.01);
+    });
+    await see("tap a card");
+    await page.evaluate(() => {
+      delete gap.save.done[gap.levels[1].id];
+      fight(gap.levels[1].id);
+      gap.g.on.forEach((_, q) => (gap.g.on[q] = soldier("archer", q)));
+      gap.tick(0.01);
+      gap.tick(0.01);
+    });
+    await see("no room left");
+    await page.evaluate(() => {
+      fight(gap.levels[0].id);
+      gap.g.coins = 50;
+      gap.tick(0.01);
+      gap.g.ev.push({ k: "merged", q: 1, from: 0, kind: "archer", rank: 2 });
+      gap.g.on[1] = soldier("archer", 1, 2);
+      tick(0.3);
+    });
+    await see("two of a kind");
+    await page.evaluate(() => {
+      fight(gap.levels[3].id);
+      gap.g.coins = 999;
+      gap.g.on.forEach((_, q) => (gap.g.on[q] = soldier("archer", q, 3)));
+      for (const c of document.querySelectorAll(".c")) if (c.checkVisibility()) c.click();
+    });
+    await see("every square is taken");
+    const all = await page.evaluate(() => gap.levels.find((l) => l.cards.length === 4).id);
+    for (const k of ["archer", "drummer", "dragon"]) {
+      await page.evaluate(
+        ([id, k]) => {
+          fight(id);
+          gap.g.coins = 9999;
+          gap.g.on.forEach((_, q) => (gap.g.on[q] = soldier(k === "archer" ? "drummer" : "archer", q)));
+          pull(k, 1);
+        },
+        [all, k],
+      );
+      await see(`nobody takes the ${k} in`);
+    }
+    for (const n of [0, 5, 14, 99]) {
+      await page.evaluate((n) => {
+        gap.save.done = Object.fromEntries(gap.levels.slice(0, n).map((l, i) => [l.id, 1 + (i % 3)]));
+        fight(gap.levels[0].id);
+        end({ over: "lost", why: "few" });
+        goBack();
+      }, n);
+      await see(`the menu, ${n} done`);
+    }
+    await page.evaluate(() => (gap.startAd(), gap.tick(0.05)));
+    await see("the ad, 0");
+    for (const [i, sec] of [1.5, 2.2].entries()) {
+      await page.evaluate((sec) => tick(sec), sec);
+      await see(`the ad, ${i + 1}`);
+    }
+    await page.evaluate(() => {
+      for (let n = 0; n < 600 && !gap.g.s.broken && !gap.g.over; n++) gap.tick(0.05);
+      gap.tick(0.01);
+    });
+    await see("the ad, axes");
+    await page.evaluate(() => {
+      for (let n = 0; n < 900 && !gap.g.over; n++) gap.tick(0.05);
+      gap.tick(0.01);
+    });
+    await see("the ad, the end");
+  },
   "army-and-gates": async (page, see) => {
     const over = (how, n) =>
       page.evaluate(
@@ -3150,6 +3700,15 @@ export const spoken = (games, at) => [
           async (page, check, look) => {
             const see = seeing(page, check, look);
             check(GAMES[g], "tools/spoken.mjs does not know what to look at");
+            /* A click of a script lies at 0,0, where a card that has just gone still catches taps for a moment, and the visit would skip a
+               step without a word. A finger is never there. */
+            await page.addInitScript(() => {
+              HTMLElement.prototype.click = function () {
+                this.dispatchEvent(
+                  new MouseEvent("click", { bubbles: true, cancelable: true, clientX: -1, clientY: -1 }),
+                );
+              };
+            });
             /* A click of a script lies at 0,0, where a card that has just gone still catches taps for a moment, and the visit would skip a
                step without a word. A finger is never there. */
             await page.addInitScript(() => {
