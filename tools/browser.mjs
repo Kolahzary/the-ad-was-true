@@ -1911,7 +1911,11 @@ const stormCard = async (page, check, look) => {
     await page.waitForFunction(() => window.warm?.levels);
     if (await page.isVisible("#skip")) await page.click("#skip");
     for (const [id, way, says] of [
-      ["long-storm", [put("log", "stove")], "The storm pushed the door open. That cost 3°."],
+      [
+        "long-storm",
+        [put("log", "stove")],
+        "The storm pushed the door open. The storm blew the fire out, too. That cost 6°.",
+      ],
       [
         "last-minute",
         [put("plank", "stove", 1), put("blanket", "left")],
