@@ -91,6 +91,21 @@ const TITLES = ["Luckiest Guy", "Bowlby One", "Lilita One"].map((f) => [f, 400, 
   LATIN = "U+0-FF,U+131,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212",
   MORE = "U+100-130,U+132-17F",
   ARABIC = "U+60C-6FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC";
+/* Persian, and the only place that says with which fonts: [name, package, weights in it, size in %]. Everything takes as much height in a line as
+   before (`lines`, in hundredths of the size of the letters), so that other letters never move a page up or down */
+const PERSIAN = {
+    titles: ["Lalezar", "lalezar", [400], 112],
+    text: ["Vazirmatn", "vazirmatn", [700, 900], 100],
+    lines: [108, 63],
+  },
+  persian = ([, id, weights, size], faces) => [
+    /* light ones from its first weight, heavy ones from its last */
+    faces.map(([family, w]) => [family, w, w < 800 ? weights[0] : weights.at(-1)]),
+    id,
+    "arabic",
+    ARABIC,
+    `size-adjust:${size}%;ascent-override:${((PERSIAN.lines[0] * 100) / size).toFixed(1)}%;descent-override:${((PERSIAN.lines[1] * 100) / size).toFixed(1)}%;line-gap-override:0%;`,
+  ];
 const LETTERS = {
   tr: [
     [TITLES, "baloo-2", "latin", LATIN],
@@ -98,12 +113,8 @@ const LETTERS = {
     [[700, 800, 900].map((w) => ["Nunito", w, w]), "nunito", "latin-ext", MORE],
   ],
   fa: [
-    [
-      [...TITLES, ...TEXT, ["Nunito", 700, 600], ["Nunito", 800, 800], ["Nunito", 900, 800]],
-      "baloo-bhaijaan-2",
-      "arabic",
-      ARABIC,
-    ],
+    persian(PERSIAN.titles, TITLES),
+    persian(PERSIAN.text, [...TEXT, ["Nunito", 700], ["Nunito", 800], ["Nunito", 900]]),
   ],
 };
 /** dist/lib/languages/<language>/look.css with its fonts: what pages in that language need besides their own styles. */
@@ -112,11 +123,11 @@ const looks = () => {
     const to = join(DIST, "lib/languages", l);
     mkdirSync(to, { recursive: true });
     let css = "";
-    for (const [faces, id, part, range] of all)
+    for (const [faces, id, part, range, more = ""] of all)
       for (const [family, w, from] of faces) {
         const file = `${id}-${part}-${from}-normal.woff2`;
         cpSync(pkg(`@fontsource/${id}`, `files/${file}`), join(to, file));
-        css += `@font-face{font-family:"${family}";font-weight:${w};font-display:swap;src:url(${file}) format("woff2");unicode-range:${range}}\n`;
+        css += `@font-face{font-family:"${family}";font-weight:${w};font-display:swap;src:url(${file}) format("woff2");${more}unicode-range:${range}}\n`;
       }
     writeFileSync(join(to, "look.css"), css + readFileSync(join(ROOT, `shared/texts/${l}.css`), "utf8"));
   }
@@ -209,7 +220,7 @@ export const lib = () => {
       "Three.js: 3D drawing of Army and gates, Hold the path, King on the wall, Evolution run, One more soldier and Mind the gap",
       readFileSync(pkg("three", "LICENSE"), "utf8"),
     ],
-    ...[...Object.entries(FONTS), ["Baloo Bhaijaan 2", ["baloo-bhaijaan-2"]]].map(([f, [id]]) => [
+    ...[...Object.entries(FONTS), ...[PERSIAN.titles, PERSIAN.text].map(([f, id]) => [f, [id]])].map(([f, [id]]) => [
       `${f}: font`,
       readFileSync(pkg(`@fontsource/${id}`, "LICENSE"), "utf8"),
     ]),

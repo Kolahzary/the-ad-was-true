@@ -15,11 +15,12 @@
   },
   "devDependencies": {
     "@fontsource/baloo-2": "6.0.0",
-    "@fontsource/baloo-bhaijaan-2": "6.0.0",
     "@fontsource/bowlby-one": "6.0.0",
+    "@fontsource/lalezar": "6.0.0",
     "@fontsource/lilita-one": "6.0.0",
     "@fontsource/luckiest-guy": "6.0.0",
     "@fontsource/nunito": "6.0.0",
+    "@fontsource/vazirmatn": "6.0.0",
     "playwright-core": "1.66.1",
     "prettier": "3.10.3",
     "three": "0.160.0",
