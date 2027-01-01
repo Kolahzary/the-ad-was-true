@@ -18,13 +18,21 @@ const FONTS = {
   Nunito: ["nunito", 700, 800, 900],
 };
 
-/** The games as the start page lists them. */
-export const tiles = () =>
-  [
+/** The games as the start page lists them. only: the one language a game is made in. */
+export const tiles = () => {
+  const only = onlyIn();
+  return [
     ...readFileSync(join(ROOT, "site/index.html"), "utf8").matchAll(
       /<a class="game" href="([^"/]+)\/index\.html"\s+data-kind="([a-z]+)"[\s\S]*?<h2>([^<]+)<\/h2>\s*<p>([^<]+)<\/p>/g,
     ),
-  ].map(([, game, kind, title, text]) => ({ game, kind, title, text: text.trim().replace(/\s+/g, " ") }));
+  ].map(([, game, kind, title, text]) => ({
+    game,
+    kind,
+    title,
+    text: text.trim().replace(/\s+/g, " "),
+    ...(only[game] && { only: only[game] }),
+  }));
+};
 
 /** What every preview picture shows, as a short word: the tile's name, sentence and picture. The start page's has the first nine pictures. */
 export const madeFrom = () => {
