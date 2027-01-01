@@ -4,7 +4,7 @@
 // nothing leaves the device. The settings page has all this built in, like progress.js.
 import { collect, pack, t, unpack } from "./progress.js";
 import { step } from "./step.js";
-export { begun } from "./progress.js";
+export { begun, merge } from "./progress.js";
 
 /* { code, v, saves, at }: the link, and what this device and the copy last had in common. With a dash, so collect() leaves it out */
 export const LINK = "in-step";

@@ -899,6 +899,56 @@ ok(
   );
 }
 
+/* ---------- the same game in two windows ---------- */
+{
+  const { merge } = await import("./progress.js"),
+    both = (key, ...saves) => {
+      const text = merge(key, ...saves.map((s) => s && JSON.stringify(s)));
+      return text === undefined ? "nothing" : JSON.stringify(JSON.parse(text));
+    },
+    day = (id, t) => ({ id, t, cash: 5, fish: 9, soup: 0, own: [] });
+  for (const [what, got, want] of [
+    [
+      "a win in each",
+      both("longnet", { done: { a: 1 } }, { done: { a: 1, b: 2 } }, { done: { a: 3, c: 1 } }),
+      { done: { a: 3, c: 1, b: 2 } },
+    ],
+    [
+      "a day that goes on here, and a win there",
+      both(
+        "longnet",
+        { done: {}, now: day("x", 6) },
+        { done: {}, now: day("x", 12) },
+        { done: { y: 1 }, now: day("x", 6) },
+      ),
+      { done: { y: 1 }, now: day("x", 12) },
+    ],
+    [
+      "a day that is over here, and still in the other one's copy",
+      both(
+        "longnet",
+        { done: {}, now: day("x", 6) },
+        { done: { x: 3 }, now: null },
+        { done: { y: 1 }, now: day("x", 6) },
+      ),
+      { done: { y: 1, x: 3 }, now: null },
+    ],
+    [
+      "over here, and another one goes on there",
+      both("longnet", { done: {}, now: day("x", 6) }, { done: { x: 3 }, now: null }, { done: {}, now: day("z", 9) }),
+      { done: { x: 3 }, now: day("z", 9) },
+    ],
+    ["a run that is over here", both("picnicRun", { wave: 3 }, undefined, { wave: 3 }), "nothing"],
+    [
+      "nothing was there before",
+      both("sheep", undefined, { done: { a: 1 } }, { done: { b: 2 } }),
+      { done: { b: 2, a: 1 } },
+    ],
+  ])
+    ok(got === (want === "nothing" ? want : JSON.stringify(want)), "two windows,", what, "gives", got);
+  ok(merge("sheep", "{}", '{"done":{}}', "{damaged") === '{"done":{}}', "a damaged save of the other window counts");
+}
+
 /* ---------- the browser's Back brings an old page back ---------- */
 for (const [what, more, persisted, game, want] of [
   ["saved elsewhere", { army: "{}" }, true, true, 1],

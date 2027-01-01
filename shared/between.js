@@ -324,6 +324,8 @@ addEventListener("click", (e) => {
   let touched = false;
   for (const how of ["pointerdown", "keydown"])
     addEventListener(how, () => (touched = true), { capture: true, once: true });
+  /** Somebody is in the middle of something: they have touched the game, and its list isn't there. */
+  between.playing = () => touched && !document.getElementById("menu")?.getClientRects().length;
   between.reader = (begun) => ({
     mayChange: (here, want) => !touched || (!begun(here, between.reads) && begun(want, between.reads)),
     afresh: between.afresh,
@@ -623,6 +625,8 @@ addEventListener("click", (e) => {
     };
   if (mine && here !== "settings.html") {
     let kept = null,
+      /* merge() of progress.js, once it is loaded */
+      merge = null,
       last = [0, 0],
       failed = 0;
     /* both: the clock may be set back, and the other one may stand still while the phone sleeps */
@@ -644,7 +648,8 @@ addEventListener("click", (e) => {
       },
       begin = (follow) =>
         import(new URL("devices.js", mine).href)
-          .then(({ asks, begun, devices }) => {
+          .then(({ asks, begun, devices, merge: both }) => {
+            merge = both;
             if (!asks || kept) return;
             const all = devices(localStorage, asks, game ? between.reader(begun) : null, (code) =>
               between.account?.forget(code).catch(() => {}),
@@ -677,9 +682,31 @@ addEventListener("click", (e) => {
     addEventListener("pageshow", (e) => {
       if (e.persisted) keepUp();
     });
-    /* A game that lies open in another tab still has the old save. It must not put it over what has just come in from elsewhere */
+    /* A game that lies open in another tab still has the old save. It must not put it over what has just come in from elsewhere: it starts
+       again. But not while somebody plays. Then it goes on until its list is there, and what it saves until then is joined with what came */
+    const saves = new Map();
+    /** This game has read this when it opened. */
+    between.had = (key, mine) => saves.has(key) || saves.set(key, { mine, stored: mine });
+    /** What has to be stored so that nothing of another window is lost, when this game saves `mine`. undefined: nothing. */
+    between.joined = (key, mine) => {
+      const s = saves.get(key) ?? {},
+        there = localStorage[key];
+      if (merge && linked() && saves.has(key) && there !== s.stored)
+        Object.assign(s, { once: s.mine, other: there, two: true });
+      const stored = s.two ? merge(key, s.once, mine, s.other) : mine;
+      saves.set(key, { ...s, mine, stored });
+      return stored;
+    };
+    let waits = 0;
     addEventListener("storage", (e) => {
-      if (game && linked() && between.reads.has(e.key)) between.afresh();
+      if (!game || !linked() || !between.reads.has(e.key)) return;
+      if (!merge || !between.playing()) return between.afresh();
+      waits ||= setInterval(() => {
+        if (between.playing()) return;
+        clearInterval(waits);
+        waits = 0;
+        if ([...saves].some(([k, s]) => localStorage[k] !== s.mine)) between.afresh();
+      }, 200);
     });
   }
 }

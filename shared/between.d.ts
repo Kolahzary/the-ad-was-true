@@ -57,4 +57,10 @@ declare const between: {
   old?: boolean;
   /** The names under which this game keeps its saves. Not there in older versions. */
   reads?: Set<string>;
+  /** What the game has read, and what has to be stored for what it saves now, when another window has saved the same game: see saved.ts. Not
+      there in older versions. */
+  had?(key: string, value?: string): void;
+  joined?(key: string, mine?: string): string | undefined;
+  /** Somebody is in the middle of a level. Not there in older versions. */
+  playing?(): boolean;
 };

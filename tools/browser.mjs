@@ -4364,6 +4364,114 @@ const inStep = async (page, check, look) => {
   }
 };
 
+/** Devices are linked, and somebody is in the middle of a level. Neither another window with the same game nor news from another device throws
+ *  them out of it, and what was won on both sides is there in the end. In the list the game then starts again with it. The gears save in the
+ *  middle of a level, the code is the same for every game. */
+const notCutOff = async (page, check, look) => {
+  const { join: known } = await together(),
+    here = page.context(),
+    there = await here.browser().newContext({ viewport: page.viewportSize(), isMobile: true, serviceWorkers: "block" }),
+    game = `${origin}${SITE}gears-at-the-gate/index.html`,
+    save = (p) => p.evaluate(() => JSON.parse(localStorage.gears)),
+    begun = async (p, nth) => {
+      await p.goto(game);
+      await p.waitForSelector("#menu:visible");
+      /* the module for the linked devices is there, and a finger has touched the game */
+      await soon(p, check, "the linked devices are not asked", () =>
+        p.evaluate(() => performance.getEntriesByName(new URL("../lib/devices.js", location.href).href).length > 0),
+      );
+      await p.waitForTimeout(300);
+      await p.evaluate(() => dispatchEvent(new PointerEvent("pointerdown")));
+      await p.evaluate((nth) => {
+        window.same = true;
+        gears.start(gears.levels[nth].id);
+      }, nth);
+    },
+    /* one gear more, or the board empty: either way the game saves */
+    on = (p) =>
+      p.evaluate(() => {
+        if (gears.mine.length > 1) gears.start(gears.level.id, true);
+        gears.hint();
+      }),
+    win = (p) =>
+      p.evaluate(() => {
+        gears.mine = gears.spots(gears.level.key).map(({ kind, at }) => ({ kind, at }));
+        gears.tick(0.01);
+        gears.pull();
+        for (let n = 0; n < 9000 && gears.mode !== "over"; n++) gears.tick(0.05);
+        return gears.level.id;
+      }),
+    /* is it still the page on which the level began, and not its list? */
+    same = (p) => p.evaluate(() => !!window.same && gears.mode !== "menu").catch(() => false);
+  await known(here);
+  await known(there);
+  const other = await there.newPage();
+  other.on("pageerror", (e) => check(false, "page error on the other device:", e.message));
+  other.setDefaultTimeout(40000);
+  try {
+    await page.goto(home);
+    await page.evaluate(() => (localStorage.gears = '{"done":{"wind":1},"seen":true}'));
+    const code = await page.evaluate(async () => {
+      const { asks, devices } = await import(new URL("lib/devices.js", location.href).href);
+      return devices(localStorage, asks).begin();
+    });
+    /* the same game in two windows, and somebody plays in both */
+    await begun(page, 2);
+    const second = await here.newPage();
+    second.on("pageerror", (e) => check(false, "page error in the other window:", e.message));
+    await begun(second, 3);
+    for (let i = 0; i < 3; i++) {
+      await on(second);
+      await page.waitForTimeout(300);
+      await on(page);
+      await page.waitForTimeout(300);
+    }
+    check(await same(page), "a level in the middle is cut off by another window");
+    check(await same(second), "and the one in the other window too");
+    /* the other window wins. Here it goes on, and saves: the win stays */
+    const theirs = await win(second);
+    check((await save(second)).done[theirs] > 0, "no win in the other window");
+    await on(page);
+    check((await save(page)).done[theirs] > 0, "an old save is written over the other window's win");
+    await second.close();
+
+    /* news from another device comes in through the start page in another window */
+    await other.goto(home);
+    await other.evaluate(async (code) => {
+      const { asks, devices } = await import(new URL("lib/devices.js", location.href).href),
+        all = devices(localStorage, asks);
+      await all.join(code);
+      const s = JSON.parse(localStorage.gears);
+      s.done.far = 2;
+      localStorage.gears = JSON.stringify(s);
+      await all.sync();
+    }, code);
+    const start = await here.newPage();
+    await start.goto(home);
+    await soon(start, check, "the news does not come in", async () => (await save(start)).done.far === 2);
+    await page.waitForTimeout(600);
+    check(await same(page), "a level in the middle is cut off by news from another device");
+    await on(page);
+    await start.close();
+    await look("the level goes on");
+
+    /* this one is won too. Then everything is there, also in the list, which has read all of it */
+    const mine = await win(page),
+      all = await save(page);
+    check(
+      ["wind", theirs, mine, "far"].every((l) => all.done[l] > 0) && !all.left?.[mine],
+      "in the end this is saved:",
+      JSON.stringify(all),
+    );
+    await page.evaluate(() => gears.menu());
+    await soon(page, check, "the list does not know what was won elsewhere", () =>
+      page.evaluate((l) => !window.same && l.every((q) => gears.save.done[q] > 0), ["far", theirs, mine]),
+    );
+    await look("the list afterwards");
+  } finally {
+    await there.close();
+  }
+};
 /** In Telegram the link lies in the account: linked once, another phone with the same account has it too, and stopping counts for both. */
 const inStepInTelegram = async (page, check, look) => {
   const { w, join: known } = await together(),
@@ -6812,6 +6920,8 @@ for (const size of SIZES) {
         });
   if (games.includes("pull-the-pin") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "late account", size, false, lateAccount) });
+  if (games.includes("gears-at-the-gate"))
+    jobs.push({ run: (b) => visit(b, "not cut off", size, false, notCutOff, toDevices) });
   if (games.includes("gears-at-the-gate"))
     jobs.push(
       { run: (b) => visit(b, "in the fight", size, false, inTheFight) },

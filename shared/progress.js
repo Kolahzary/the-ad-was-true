@@ -298,6 +298,31 @@ export const weave = (once, mine, other) => {
   return out;
 };
 
+/** Two windows of one device have the same game open, and both save it. once: what this one saved before the other one did, mine: what it
+    saves now, other: what the other one has saved. What is over here (a day that was in the middle) doesn't come back from the other one's
+    copy of it, and the other way round. undefined: there is none. */
+export const merge = (key, once, mine, other) => {
+  try {
+    const text = weave({ [key]: once }, { [key]: mine }, { [key]: other })[key],
+      [o, a, b, out] = [once, mine, other, text].map((q) => JSON.parse(q ?? "null"));
+    if (![o, a, b, out].every(plain)) return text;
+    const is = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    for (const k of Object.keys(o))
+      for (const [gone, still] of [
+        [a, b],
+        [b, a],
+      ])
+        if (o[k] != null && gone[k] == null && is(still[k], o[k])) {
+          if (k in gone) out[k] = gone[k];
+          else delete out[k];
+        }
+    return JSON.stringify(out);
+  } catch {
+    /* the other one is damaged */
+    return mine;
+  }
+};
+
 /** Is something won or reached in one of these saves? Having seen the ad or tried a level is not enough. */
 export const begun = (saves, keys) =>
   [...keys].some((k) => {
