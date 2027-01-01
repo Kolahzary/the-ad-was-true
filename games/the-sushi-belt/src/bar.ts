@@ -1,4 +1,5 @@
 // The bar from above: the belt with its trays, the cook in the middle, the guests around it and the rows in the kitchen.
+import { figures, t } from "../../../shared/texts";
 import { C, box, curve, done, line, oval, spot, words, type G } from "./brush.ts";
 import { food, plate, RIM } from "./dishes.ts";
 import { face, LOOKS, type Mood, type Who } from "./people.ts";
@@ -279,7 +280,7 @@ const placesOf = (e: Evening, v: View) => {
 const clamp = (x: number, a: number, b: number) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, x)));
 /** The sign for those who take what they like, in a square of about 60. */
 const sign = (g: G, kind: Guest["kind"]) => {
-  if (kind === "pair") words(g, "?", 0, 17, 50, "#ffb020", 9);
+  if (kind === "pair") words(g, t("?"), 0, 17, 50, "#ffb020", 9);
   else if (kind === "child") {
     oval(g, 0, 0, 23);
     done(g, "#e5383f", 4);
@@ -373,7 +374,7 @@ const wish = (g: G, e: Evening, s: State, i: number, v: View, who: Sitter[]) => 
       at(now * 0.6, () => sign(g, "parrot"));
     }
     /* on the other side where a waiting tray would cover it */
-    words(g, `${left}`, (q.seat > 33 && q.seat < 43 ? -1 : 1) * (W / 2 - 1), up + H0 / 2 + 1, 15, "#fff", 4.5);
+    words(g, figures(left), (q.seat > 33 && q.seat < 43 ? -1 : 1) * (W / 2 - 1), up + H0 / 2 + 1, 15, "#fff", 4.5);
   }
   /* those who wait for this stool, and what they would like */
   if (next.length) {
@@ -393,7 +394,7 @@ const wish = (g: G, e: Evening, s: State, i: number, v: View, who: Sitter[]) => 
       else {
         px = from + 43 * v.k;
         at(now * 0.62, () => sign(g, n.kind));
-        words(g, `${n.many}`, from + 62 * v.k, py + 5, 14, "#fff", 4);
+        words(g, figures(n.many), from + 62 * v.k, py + 5, 14, "#fff", 4);
       }
       if (n.kind === "polite") pauses(g, from + 26 * v.k, py + 7 * v.k, 0.6);
     });

@@ -1339,6 +1339,8 @@ const arrive = () => {
 const back = () => {
   if (!mark) return;
   const m = mark;
+  /* in the middle of the journey again */
+  if (between.level) between.level.won = false;
   s = R.copy(m.s);
   told = [...m.told];
   clear();
@@ -1357,7 +1359,7 @@ const finish = () => {
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     markWon(save, level.id);
     store();
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${toSea() ? "The sea!" : "You made it"}</h2><p>${n === 3 ? `Everybody is here, and the whole train.${toSea() ? `${following ? "" : " Nobody is left out there."} Take your shoes off.` : ""}` : s.left.length ? `${and(s.left)} ${s.left.length > 1 ? "have" : "has"} to walk the rest.` : "Everybody is here, but the train is shorter now."}</p>${toSea() && following ? "<p>But not everybody got a seat. Some still stand along the line, and the engine is warm.</p>" : ""}${log}${following ? `<button class="go" id="nx">${toSea() ? "Go back for them" : "Next journey"}</button>` : ""}<div class="two"><button id="ag">Again</button>${mark && n < 3 ? `<button id="bk">Back to ${mark.name}</button>` : ""}<button id="lv">Journeys</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${toSea() ? "The sea!" : "You made it"}</h2><p>${n === 3 ? `Everybody is here, and the whole train.${toSea() ? `${following ? "" : " Nobody is left out there."} Take your shoes off.` : ""}` : s.left.length ? `${and(s.left)} ${s.left.length > 1 ? "have" : "has"} to walk the rest.` : "Everybody is here, but the train is shorter now."}</p>${toSea() && following ? "<p>But not everybody got a seat. Some still stand along the line, and the engine is warm.</p>" : ""}${log}${following ? `<button class="go" id="nx">${toSea() ? "Go back for them" : "Next journey"}</button>` : ""}<div class="two"><button id="ag">Again</button>${mark && R.canReach(mark.s) > n ? `<button id="bk">Back to ${mark.name}</button>` : ""}<button id="lv">Journeys</button></div>`;
     if (following) $("nx").onclick = () => go(following.id);
   } else {
     between.lost();

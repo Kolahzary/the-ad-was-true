@@ -1,7 +1,7 @@
 // The secret of the old house: look around, listen, put the one next to the other, and say what happened.
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
-import { markWon, tellUpdated, updated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated, updated } from "../../../shared/updated";
 import { CASES, LETTER, LETTERS } from "./cases.ts";
 import { daily } from "./daily.ts";
 import * as L from "./logic.ts";
@@ -575,6 +575,7 @@ const menu = (letter = over(0) ? 1 : 0) => {
       return `<button data-id="${id}" class="${how}${id === to ? " next" : ""}${d ? " full" : ""}"${ok ? "" : " disabled"} style="background-image:url(${shot(x)})" aria-label="Room ${i + 1}, ${PLACE[x.room]}: ${esc(x.title)}${d ? ", solved" : ""}${d === 2 ? ", with the first answer" : ""}"><b>${i + 1}</b><span>${ok ? esc(x.title) : isLast(id) ? "Last of all" : "Later"}</span>${d ? `<s class="star${d === 2 ? " on" : ""}"></s>` : ""}</button>`;
     })
     .join("");
+  tellMore(save, (n) => `${n} new rooms are waiting!`);
   tellUpdated(save, $("house"));
   /* the letter that is not open says it, too */
   tellUpdated(save, $("letters"), (_, i) => (i !== letter && LETTERS[i].find((c) => updated(save, c.id))?.id) || "");
