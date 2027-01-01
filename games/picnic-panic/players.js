@@ -2,6 +2,8 @@
 //   good     looks at the signs, puts bottles where the next wave walks longest, moves them, squashes thieves first
 //   still    the same, but never moves a bottle
 //   notap    the same as good, but never squashes a bug
+//   calm     the same as good, with four taps in five seconds
+//   anybody  the same as calm, but squashes whoever comes along and has no eye for umbrellas
 //   casual   takes any plate and the bottle there is least of, squashes a bug now and then
 //   thumb    one ketchup, nothing else ever, and two taps a second
 //   idle     one ketchup and watching
@@ -13,6 +15,8 @@ const KINDS = {
   good: { taps: 1.5, plan: 1, moves: 1 },
   still: { taps: 1.5, plan: 1 },
   notap: { taps: 0, plan: 1, moves: 1 },
+  calm: { taps: 0.8, plan: 1, moves: 1 },
+  anybody: { taps: 0.8, plan: 1, moves: 1, blind: 1 },
   low: { taps: 1.5, plan: 1, moves: 1, low: 1 },
   casual: { taps: 0.9 },
   thumb: { taps: 2, one: 1 },
@@ -241,7 +245,9 @@ export const player = (rules, kind, table, seed, o = {}) => {
     if (tap >= 1 && G.bugs.length) {
       tap = 0;
       const b =
-          (K.plan && G.bugs.find((b) => b.cover)) || G.bugs.find((b) => b.carry) || G.bugs[(rr() * G.bugs.length) | 0],
+          (K.plan && !K.blind && G.bugs.find((b) => b.cover)) ||
+          G.bugs.find((b) => b.carry) ||
+          G.bugs[(rr() * G.bugs.length) | 0],
         a = rr() * 6.3,
         r = rr() * 12;
       p.squash(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r);

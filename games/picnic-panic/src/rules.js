@@ -42,7 +42,7 @@ const BUGS = {
   runner: { hp: 17, sp: 104, pay: 4, soda: 1.8, r: 10 },
   beetle: { hp: 105, sp: 40, pay: 12, soda: 5, r: 15, armor: 5 },
   /* whatever flies runs off his umbrella, for everybody so near to him. Only a finger shuts it, or a soda */
-  brolly: { hp: 60, sp: 46, pay: 9, soda: 3.5, r: 14, cover: 52 },
+  brolly: { hp: 60, sp: 62, pay: 9, soda: 3.5, r: 14, cover: 80 },
   wasp: { hp: 44, sp: 58, pay: 8, soda: 3.5, r: 12, fly: 1 },
   stag: { hp: 300, sp: 30, pay: 80, soda: 25, r: 28, armor: 8, boss: 1, grab: 2 },
   raccoon: { hp: 410, sp: 25, pay: 200, soda: 0, r: 34, boss: 1, grab: 4 },
@@ -266,7 +266,12 @@ const build = (type, i) => {
 };
 const upgrade = (i) => {
   const t = G.tw[i];
-  if (!t || t.lv >= top(i)) return false;
+  if (!t) return false;
+  if (t.lv >= top(i)) {
+    /* on the cake stand it can't get any bigger, and that has to be said */
+    if (t.lv < MAXLV) fx("wobble", t);
+    return false;
+  }
   const c = upCost(t);
   if (G.coins < c) {
     fx("poor", t);
@@ -429,10 +434,10 @@ const shut = (b) => {
   b.cover = false;
   fx("shut", b);
 };
-/** hand: it was the finger or the soda, and not a bottle. */
-const hurt = (b, d, pierce, hand) => {
+/** splash: it was the soda. That comes from all sides, also under an umbrella. */
+const hurt = (b, d, pierce, splash) => {
   if (b.hp <= 0) return;
-  if (!hand && dry(b)) return fx("dry", b);
+  if (!splash && dry(b)) return fx("dry", b);
   if (b.chill > 0 && P("freeze")) d *= 1.4;
   if (!pierce && b.armor) d = Math.max(d * 0.3, d - b.armor);
   b.hp -= d;
@@ -585,12 +590,24 @@ const squash = (x, y) => {
     r = 26 + 12 * p,
     d = 9 * Math.pow(hpOf(G.wave), tune("thumb")) * Math.pow(tune("heavy"), p);
   let n = 0;
-  for (const b of G.bugs)
-    /* a tap on his umbrella is a tap on him */
-    if (b.hp > 0 && (hyp(b.x - x, b.y - y) < r + b.k.r * 0.4 || (b.cover && hyp(b.x - x, b.y - 32 - y) < r))) {
+  /* an umbrella shuts when one taps it or him, not when the finger only comes near. It still covers the others for this one tap */
+  const hit = G.bugs.filter(
+    (b) =>
+      b.hp > 0 &&
+      (b.cover
+        ? hyp(b.x - x, b.y - 32 - y) < 26 || hyp(b.x - x, b.y - y) < b.k.r + 4
+        : hyp(b.x - x, b.y - y) < r + b.k.r * 0.4),
+  );
+  const open = hit.filter((b) => b.cover);
+  for (const b of hit)
+    if (!b.cover) {
       n++;
-      b.cover ? shut(b) : hurt(b, d, p, 1);
+      hurt(b, d, p);
     }
+  for (const b of open) {
+    n++;
+    shut(b);
+  }
   fx("squash", x, y, r, n);
   return n;
 };

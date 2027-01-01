@@ -39,12 +39,14 @@ const OTHERS = ["good", "casual", "thumb", "idle", "random", "ketchup", "popcorn
   STRICT = ["brolly", "four", "stand"],
   /* somebody who plays well, but shuts no umbrella, or leaves the cake stand empty */
   WITHOUT = { brolly: "notap", stand: "low" },
+  /* and somebody who taps as often, but anybody who comes along, next to one who looks for the umbrellas */
+  BLIND = { brolly: ["calm", "anybody"] },
   BOTTLES = ["ketchup", "popcorn", "slushie", "mustard"];
 
 /* the same picnics every time, each player in a process of their own */
 if (what === "table-of") {
   process.send(
-    OTHERS.concat(count === "sides" ? "still" : (WITHOUT[count] ?? [])).map((k) => [
+    OTHERS.concat(count === "sides" ? "still" : (WITHOUT[count] ?? []), BLIND[count] ?? []).map((k) => [
       k,
       Array.from({ length: EACH }, (_, i) => player(picnic, k, count, i + 1)),
     ]),
@@ -298,6 +300,12 @@ if (what === "table-of") {
       he && whole(he) && G().bugs.filter(near).length > 1 && G().bugs.filter(near).every(whole),
       "under an umbrella nobody gets wet",
     );
+    const under = G().bugs.find((b) => !b.cover && near(b) && Math.hypot(b.x - he.x, b.y - he.y) > 30);
+    check(
+      under && picnic.squash(under.x, under.y + 12) > 0 && he.cover && whole(under),
+      "a tap on somebody under it does nothing, and doesn't shut it by accident",
+    );
+    picnic.step(0.2);
     check(picnic.squash(he.x, he.y - 32) > 0 && !he.cover && whole(he), "a tap on the umbrella shuts it");
     for (let i = 0; i < 60 * 3; i++) picnic.step(1 / 60);
     check(!he.cover && (G().kills > 0 || !G().bugs.every(whole)), "and then they do, and it stays shut");
@@ -321,6 +329,16 @@ if (what === "table-of") {
       picnic.stat(G().tw[0]).range > picnic.stat(G().tw[1]).range * 1.5 && !picnic.upgrade(0) && picnic.upgrade(1),
       "from the cake stand one reaches further, but doesn't get bigger than 2",
     );
+    /* whoever taps it up there hears why it stays small, and somebody with the best bottle hears nothing */
+    const heard = [];
+    picnic.setFx((what) => heard.push(what));
+    picnic.upgrade(0);
+    check(heard.join() === "wobble", "a tap on a full one up there says that only small ones fit");
+    heard.length = 0;
+    while (picnic.upgrade(1));
+    heard.length = 0;
+    check(!picnic.upgrade(1) && G().tw[1].lv === 5 && !heard.length, "a tap on the best bottle says nothing");
+    picnic.setFx(() => {});
     const stood = JSON.stringify(towers());
     picnic.moveTo(1, 0);
     picnic.moveTo(0, 1);
@@ -422,6 +440,13 @@ if (what === "table-of") {
       check(Math.min(...single) < kept2(t, "good") - 1.5, `${t}: it matters which bottle`);
       if (STRICT.includes(t))
         check(Math.max(...single) < kept2(t, "good") - 1.5, `${t}: not even the best bottle does it alone`);
+      if (BLIND[t]) {
+        const [eye, blind] = BLIND[t].map((k) => kept2(t, k));
+        check(
+          blind < eye - 1.5,
+          `${t}: who taps anybody keeps ${blind.toFixed(1)} slices, who looks for the umbrellas ${eye.toFixed(1)}`,
+        );
+      }
       if (WITHOUT[t])
         check(
           kept2(t, WITHOUT[t]) < kept2(t, "good") - 3,

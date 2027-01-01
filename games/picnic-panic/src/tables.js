@@ -646,28 +646,28 @@ const TABLES = [
     waves: [
       [["ant", 14, 0.6, 0]],
       [
-        ["brolly", 1, 1, 0],
+        ["brolly", 2, 1.5, 0],
         ["ant", 16, 0.35, 0.5],
       ],
       [
-        ["brolly", 3, 3, 0],
+        ["brolly", 5, 2, 0],
         ["ant", 26, 0.35, 0.5],
         ["wasp", 2, 1.5, 6],
       ],
       [
-        ["brolly", 4, 2.5, 0],
+        ["brolly", 6, 1.7, 0],
         ["runner", 16, 0.35, 1],
         ["beetle", 4, 1.2, 6],
         ["wasp", 4, 1.2, 9],
       ],
       [
-        ["brolly", 6, 1.8, 0],
+        ["brolly", 9, 1.2, 0],
         ["ant", 40, 0.22, 0.5],
         ["beetle", 6, 1, 6],
         ["wasp", 5, 1, 8],
       ],
       [
-        ["brolly", 8, 1.5, 0],
+        ["brolly", 12, 1, 0],
         ["ant", 50, 0.2, 0.5],
         ["raccoon", 1, 1, 4],
         ["beetle", 7, 1, 8],
@@ -750,7 +750,7 @@ const TABLES = [
   {
     id: "stand",
     name: "The cake stand",
-    say: "From up there one sees much further. But only one can stand there",
+    say: "From up there one sees further. Only a small bottle fits",
     cake: [80, 262],
     coins: 220,
     from: ALL,
