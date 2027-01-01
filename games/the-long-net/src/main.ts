@@ -1,5 +1,17 @@
 // The long net: the finger, the cards, the list of days, and what is heard. The rules are in camp.ts and river.ts, the picture in scene.ts.
-import { $, chaptersOf, figures, fonts, frames, leaving, levelList, show, starRow, t } from "../../../shared/kit";
+import {
+  $,
+  chaptersOf,
+  figures,
+  fonts,
+  frames,
+  leaving,
+  levelList,
+  settle,
+  show,
+  starRow,
+  t,
+} from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { advice, begin, here, keepOf, starsOf, step, wayTo, type Camp, type Event, type Say } from "./camp";
 import { AD, chapters, days, type Day, type Thing } from "./days";
@@ -121,6 +133,7 @@ const over = () => {
     $("ag").onclick = () => start(day.id, true);
     $("lv").onclick = menu;
     if (!to) $("lv").hidden = true;
+    settle($("card"));
   };
 };
 const card = (html: string) => {

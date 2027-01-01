@@ -5788,6 +5788,8 @@ const JUST_LOST = {
   "mind-the-gap": ["gap", 0, "", (it) => Object.assign(it.g, { over: "lost", why: "broken" })],
   "one-more-soldier": ["squad", 0, " ", (it) => Object.assign(it.run, { over: "lost", why: "red" })],
   "the-short-runway": ["runway", 1, "ArrowUp", (it) => Object.assign(it.plane, { over: "hit" })],
+  /* won, not lost: the finger that steers is still on the glass */
+  "the-long-net": ["longnet", 0, "", (it) => (it.camp.won = true)],
 };
 /** The page's time stands still and goes on only when the visit says so, or a busy computer decides how late a tap comes. */
 const stopTime = async (page) => {
@@ -5816,7 +5818,7 @@ const tappingOn = (game) => async (page, check, look) => {
     await page.evaluate(
       ([name, nth, walls]) => {
         const it = window[name];
-        (it.start ?? it.go)(name === "town" ? it.levels[nth] : it.levels[nth].id);
+        (it.start ?? it.go)(name === "town" ? it.levels[nth] : (it.levels ?? it.days)[nth].id);
         /* a word about something new comes first */
         document.querySelector("#card:not([hidden]) .go")?.click();
         if (name === "gap") {
