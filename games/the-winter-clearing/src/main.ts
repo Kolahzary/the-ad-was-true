@@ -319,10 +319,10 @@ const menu = () => {
   const got = maps.reduce((a, m) => a + Math.min(3, save.done[m.id] ?? 0), 0),
     day = save.day && maps.find((m) => m.id === save.day!.map),
     now = day ?? maps.find((m, i) => open(i) && !save.done[m.id]) ?? maps[0];
-  const later = maps.filter((m) => m.tip),
-    fresh = maps.every((m) => m.tip || save.done[m.id]) && !later.some((m) => save.done[m.id]);
+  /* somebody who had done all of them before there were more */
+  const old = OLD.find((n) => maps.every((m, i) => i < n === !!save.done[m.id]));
   $("total").innerHTML =
-    `<b>${got}</b> of ${maps.length * 3} stars${fresh ? `<br><b>${later.length} new maps are waiting!</b>` : ""}`;
+    `<b>${got}</b> of ${maps.length * 3} stars${old ? `<br><b>${maps.length - old} new maps are waiting!</b>` : ""}`;
   $("go").textContent = day ? `Go on: ${day.name}` : `Play: ${now.name}`;
   $("go").onclick = () => start(now.id);
   $("maps").innerHTML = maps
@@ -339,6 +339,8 @@ const menu = () => {
       b.onclick = () => start(maps[i].id);
     });
 };
+/** So many maps there were at first, and later. */
+const OLD = [4, 10];
 /** A map as a small picture: forest, or the village. */
 const small = (c: HTMLCanvasElement, m: R.Chart, village: boolean) => {
   const w = R.begin(m);
@@ -370,7 +372,11 @@ const pause = () => {
   const c = W.c,
     makes = R.GOODS.filter(
       (k) =>
-        k === "log" || (k === "fish" ? W.s.holes.length : c.signs.some((q) => q.build && R.MAKES[q.build]?.to === k)),
+        k === "log" ||
+        (k === "fish"
+          ? W.s.holes.length
+          : c.signs.some((q) => q.build && R.MAKES[q.build]?.to === k) ||
+            W.s.houses.some((q) => R.MAKES[q.kind]?.to === k)),
     );
   card(
     `<h2>${c.name}</h2><p>Three stars: a village in ${mmss(c.par[0])}. Two: in ${mmss(c.par[1])}.</p>${c.tip ? `<p><b>The big lantern asks for</b></p>${asked(c)}` : ""}<ul class="goods" aria-label="What people pay">${makes.map((k) => `<li><canvas width="72" height="60" data-k="${k}"></canvas>${R.PRICE[k]}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Maps</button></div><div class="two"><button data-all>All games</button></div>`,
@@ -608,6 +614,13 @@ const say = (): string => {
       want = q && R.asks(q)![0];
     if (want && !h.load.includes(want))
       return want === "plank" ? "This sign wants planks. The saw makes them." : "This sign wants logs, not coins.";
+    const at = s.houses.find((q) => R.near(q, h.x, h.y));
+    if (W.c.sledge && at?.kind === "shop" && !s.plate && !R.sledgeAt(W))
+      return "Only the sledge comes here. At dusk it buys all that lies on the counter.";
+    if (at?.eats && !at.has.fish && !h.load.includes("fish")) return "Nobody works hungry. Bring fish here.";
+    if (at?.kind === "float" && !at.has.log && !h.load.includes("log")) return "Logs from here swim to the mill.";
+    if (at?.kind === "mill" && !at.has.log && !at.out && !h.load.includes("log"))
+      return "The mill makes planks of logs.";
     if (R.snowedIn(W) && R.near(R.shopOf(s), h.x, h.y)) return "Nobody comes while the snow lies on the road.";
     return closed()?.word ?? "";
   }
