@@ -30,6 +30,8 @@ let save: Save = { done: {}, whole: {}, pearl: {}, seen: false, today: { day: 0,
   /** The sea stands still until you move for the first time. */
   waits = true,
   falls = 0,
+  /** What took the last heart. */
+  hurtBy: "bite" | "sting" | "net" = "bite",
   mouth = 0,
   grown = 0,
   jolt = 0,
@@ -169,6 +171,7 @@ const note = (n: S.Note) => {
     }
   }
   if (n.t === "bite" || n.t === "sting" || n.t === "net") {
+    hurtBy = n.t;
     play(n.t === "bite" ? "bite" : "sting");
     jolt = 1;
     bits.burst(x, y, 22, [...FOAM, "#ff6fa3"], 170, -60, v.u * 0.13, 1, 0);
@@ -210,6 +213,27 @@ const note = (n: S.Note) => {
 };
 const starLine = (on: boolean, t: string) =>
   `<li class="${on ? "on" : ""}"><s class="star${on ? " on" : ""}"></s>${t}</li>`;
+/** The last heart is gone: what the card says, one line after the other. */
+const LOST = {
+  bite: [
+    "Spat out for good",
+    "The others say: nice try. You were almost lunch yourself.",
+    "Even small fish need a break. Then on.",
+    "You float home on your back, and think of a better way.",
+  ],
+  sting: [
+    "One sting too many",
+    "What stings, stings the big ones too. Keep away from it, or come from behind if only its front has thorns.",
+    "Ouch. The others blow on it, and that helps a little.",
+    "You float home on your back, and think of a better way.",
+  ],
+  net: [
+    "Caught in the net once too often",
+    "The small ones slip through. Since you have grown, you have to swim round it.",
+    "You wriggle out in the end. Next time rather round it.",
+    "You float home on your back, and think of a better way.",
+  ],
+};
 const ended = () => {
   mode = "over";
   drag = null;
@@ -221,7 +245,7 @@ const ended = () => {
     falls++;
     const far = foeSize() + 1 - s.size;
     card(
-      `<h2>Spat out for good</h2><p>${["The others say: nice try. You were almost lunch yourself.", "Even small fish need a break. Then on.", "You float home on your back, and think of a better way."][falls % 3]} ${far > 1 ? "" : `And you were almost bigger than ${now.foe}.`}</p><button class="go" id="ag">Again</button><div class="two"><button id="lv">All seas</button></div>`,
+      `<h2>${LOST[hurtBy][0]}</h2><p>${LOST[hurtBy][1 + (falls % 3)]} ${far > 1 ? "" : far === 1 ? `And you were almost bigger than ${now.foe}.` : `And you were bigger than ${now.foe} already!`}</p><button class="go" id="ag">Again</button><div class="two"><button id="lv">All seas</button></div>`,
     );
     $("ag").onclick = () => start(now.id);
     $("lv").onclick = menu;

@@ -5550,6 +5550,53 @@ const tapAhead = async (page, check, look) => {
 
 /* ---------- the place of the day, begun before midnight and won after it ---------- */
 /** How each game is won here: with the rules' own words where that is quick, without waiting for the pictures. */
+/** Small fish, big sea: the card after a loss says what it was, and how big one was. */
+const whatItWas = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    localStorage.fish = JSON.stringify({ done: {}, whole: {}, pearl: {}, seen: true });
+  });
+  await page.goto(`${origin}${SITE}small-fish-big-sea/index.html`);
+  await page.waitForFunction(() => window.reef?.mode === "menu", null, { polling: 50 });
+  /* with one heart left, right at whatever it is */
+  const lose = (by, bigger) =>
+    page.evaluate(
+      ([by, bigger]) => {
+        for (const id of reef.ids) {
+          reef.start(id);
+          /* the sea stands still until one moves */
+          reef.pull = [0.1, 0];
+          const { s } = reef,
+            foe = s.plan.hunters.A;
+          for (let n = 0; n < 400 && s.hearts && !s.over; n++) {
+            const f = s.fish.find((f) => f.kind === (by === "bite" ? "hunter" : "jelly")),
+              net = s.plan.nets?.[0];
+            if (by === "net" ? !net : !f) break;
+            Object.assign(s, { hearts: 1, safe: 0, size: by === "bite" ? 1 : foe + bigger });
+            if (by === "net") Object.assign(s, { x: net[0] + (n % 40) / 4, y: (net[2] + net[3]) / 2 });
+            else Object.assign(s, { x: f.x, y: f.y });
+            reef.tick(0.02);
+          }
+          if (s.over !== "lost") continue;
+          for (let n = 0; n < 200 && document.getElementById("card").hidden; n++) reef.tick(0.05);
+          return document.getElementById("card").textContent;
+        }
+        return "never lost";
+      },
+      [by, bigger],
+    );
+  for (const [by, bigger, title, size] of [
+    ["bite", 0, "Spat out for good", ""],
+    ["sting", 0, "One sting too many", "almost bigger than"],
+    ["sting", 1, "One sting too many", "already!"],
+    ["net", 1, "Caught in the net", "already!"],
+  ]) {
+    const says = await lose(by, bigger);
+    check(says.includes(title), `lost by a ${by}, and the card says`, says);
+    check(says.includes(size), `${bigger ? "bigger than" : "as big as"} the big one, and the card says`, says);
+    await look(`lost by a ${by} ${bigger}`);
+  }
+};
 /** Bring the sheep home: "the last field" is said once, and the pause card says who wants the driest clover. */
 const lastField = async (page, check, look) => {
   await page.goto(`${origin}${SITE}bring-the-sheep-home/index.html`);
@@ -6770,6 +6817,7 @@ for (const size of SIZES) {
   for (const g of ["army-and-gates", "picnic-panic"])
     if (games.includes(g) && size === SIZES[0])
       jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, rewardFelt(g)) });
+  if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "what it was", size, false, whatItWas) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "last field", size, false, lastField) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
