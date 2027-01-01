@@ -16,6 +16,7 @@ import {
   still,
 } from "../../../shared/kit";
 import { dayNow, wonDay } from "../../../shared/day";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, box, curve, done, line, oval, words, type G } from "./brush";
@@ -66,7 +67,7 @@ const airOf = (): Air => {
   const i = isToday() ? day % 4 : chapters.findIndex((c) => c.levels.includes(track));
   return (["village", "mountain", "canyon", "storm", "fair", "coast"] as const)[Math.max(0, i)];
 };
-const secs = (n: number) => `${(n / HZ).toFixed(1)} s`;
+const secs = (n: number) => t("{n} s", { n: (n / HZ).toFixed(1).replace(".", t(".")) });
 
 /* ---------- the screen ---------- */
 const cv = $("cv") as HTMLCanvasElement,
@@ -102,7 +103,9 @@ const small = (el: HTMLCanvasElement, w: number, h: number, f: (g: G) => void) =
   q.translate(w / 2, h / 2);
   f(q);
 };
-const NAME: Record<Tool, string> = { shoes: "Shoes", fins: "Fins", pick: "Pick", umbrella: "Umbrella", tray: "Tray" };
+const NAME: Record<Tool, string> = { shoes: "Shoes", fins: "Fins", pick: "Pick", umbrella: "Umbrella", tray: "Tray" },
+  /** Inside a sentence. */
+  SMALL: Record<Tool, string> = { shoes: "shoes", fins: "fins", pick: "pick", umbrella: "umbrella", tray: "tray" };
 const KINDS: Kind[] = ["road", "river", "cliff", "gap", "ice", "down", "mud", "wind"];
 
 /* ---------- the row at the top: what comes next ---------- */
@@ -191,7 +194,10 @@ const top = () => {
 /* ---------- the things under the finger ---------- */
 const buttons = () => {
   $("things").innerHTML = race.me.bag
-    .map((t, i) => `<button data-t="${t}" aria-label="${NAME[t]}, key ${i + 1}"><canvas></canvas></button>`)
+    .map(
+      (it, i) =>
+        `<button data-t="${it}" data-stays="${t("stays here")}" aria-label="${t("{thing}, key {n}", { thing: t(NAME[it]), n: i + 1 })}"><canvas></canvas></button>`,
+    )
     .join("");
   for (const b of $("things").querySelectorAll("button"))
     small(b.querySelector("canvas")!, 84, 68, (q) => A.thing(q, b.dataset.t as Tool));
@@ -238,7 +244,7 @@ const use = (t: Tool) => {
 const slapped = () => {
   if (race.slapped < 0) return;
   play("slap");
-  float(["Oops! Sorry!", "Pardon!"][race.now % 2], "#8ff0d6");
+  float(t(race.now % 2 ? "Pardon!" : "Oops! Sorry!"), "#8ff0d6");
   race.slapped = -1;
 };
 const say = (s: string) => {
@@ -284,17 +290,24 @@ const start = (id: string) => {
         : []);
   packing();
 };
+/** What the track tells somebody who hasn't finished it yet. */
+const tip = () => (track.text && !save.done[track.id] ? t(track.text) : "");
+/** Its number and its name. */
+const title = () => (isToday() ? t(track.name) : `${figures(list.label(track.id))} ${t(track.name)}`);
 /** How many things go into the bag. */
 const fits = () => track.bag?.length ?? track.fits ?? 3;
 /** The whole track, and what goes into the bag. */
 const packing = () => {
   mode = "bag";
   only("pack");
-  $("tname").textContent = isToday() ? track.name : `${list.label(track.id)} ${track.name}`;
-  $("ttext").textContent =
-    track.text ?? (track.bag ? "" : `${fits() === 2 ? "Two" : "Three"} things fit into the bag.`);
+  $("tname").textContent = title();
+  $("ttext").textContent = track.text
+    ? t(track.text)
+    : track.bag
+      ? ""
+      : t(fits() === 2 ? "Two things fit into the bag." : "Three things fit into the bag.");
   $("who").innerHTML = track.rivals
-    .map((r) => `<span><canvas data-w="${FACES[r.name] ?? 1}"></canvas>${r.name}</span>`)
+    .map((r) => `<span><canvas data-w="${FACES[r.name] ?? 1}"></canvas>${t(r.name)}</span>`)
     .join("");
   for (const c of $("who").querySelectorAll("canvas"))
     small(c, 40, 34, (q) => {
@@ -306,10 +319,13 @@ const packing = () => {
   const shelf = track.bag ?? track.shelf!;
   $("shelf").innerHTML = shelf
     .map(
-      (t) =>
-        `<button data-t="${t}" aria-label="${NAME[t]}: ${KINDS.filter((k) => SPEED[k][t] > 5.4)
-          .map((k) => A.NAMES[k])
-          .join(", ")}"><canvas></canvas><b>${NAME[t]}</b><canvas></canvas></button>`,
+      (it) =>
+        `<button data-t="${it}" aria-label="${t("{thing}: {places}", {
+          thing: t(NAME[it]),
+          places: KINDS.filter((k) => SPEED[k][it] > 5.4)
+            .map((k) => t(A.NAMES[k]))
+            .join(t(", ")),
+        })}"><canvas></canvas><b>${t(NAME[it])}</b><canvas></canvas></button>`,
     )
     .join("");
   for (const b of $("shelf").querySelectorAll("button")) {
@@ -354,7 +370,7 @@ const packed = () => {
   const need = fits(),
     go = $("off") as HTMLButtonElement;
   go.disabled = bag.length !== need;
-  go.textContent = go.disabled ? `Pack ${need - bag.length} more` : "Start";
+  go.textContent = go.disabled ? t("Pack {n} more", { n: need - bag.length }) : t("Start");
 };
 $("shelf").onclick = (e) => {
   const t = (e.target as HTMLElement).closest("button")?.dataset.t as Tool | undefined;
@@ -452,12 +468,12 @@ const off = () => {
   size();
   buttons();
   head();
-  say(track.text && !save.done[track.id] ? track.text : "");
+  say(tip());
   between.played(isToday() ? track.name : `${list.label(track.id)} ${track.name}`, track.id);
 };
 const head = () => {
   const n = place(race);
-  $("name").textContent = mode === "ready" ? track.name : ["", "1st", "2nd", "3rd"][n];
+  $("name").textContent = mode === "ready" ? t(track.name) : t(n === 1 ? "1st" : n === 2 ? "2nd" : "3rd");
 };
 const list = levelList(
   chaptersOf(chapters),
@@ -481,15 +497,25 @@ const menu = () => {
   list.paint(isToday() ? null : track.id);
   tellUpdated(save, $("chapters"));
   if (save.done.d6 && !save.done.e1)
-    $("total").insertAdjacentHTML("afterbegin", `${tracks.length - OLD} new tracks are waiting!<br>`);
-  const t = save.today,
-    d = dayNow();
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new tracks are waiting!", { n: tracks.length - OLD })}<br>`);
+  const last = save.today,
+    d = dayNow(),
+    run = save.best[`t${d}`],
+    time = run ? secs(run.n) : "",
+    how =
+      last.stars === 1
+        ? t(run ? "Third in {time}" : "Third", { time })
+        : last.stars === 2
+          ? t(run ? "Second in {time}" : "Second", { time })
+          : t(run ? "Won in {time}" : "Won", { time });
   $("today").querySelector("b")!.textContent =
-    t.day === d
-      ? `${["", "Third", "Second", "Won"][t.stars] ?? "Won"}${save.best[`t${d}`] ? ` in ${secs(save.best[`t${d}`].n)}` : ""}${t.row > 1 ? `, ${t.row} days in a row` : ""}`
-      : t.day === d - 1 && t.row
-        ? `${t.row === 1 ? "Yesterday is done" : `${t.row} days in a row`}. And today?`
-        : "A new one every morning, the same for everyone";
+    last.day === d
+      ? last.row > 1
+        ? t("{how}, {n} days in a row", { how, n: last.row })
+        : how
+      : last.day === d - 1 && last.row
+        ? t(last.row === 1 ? "Yesterday is done. And today?" : "{n} days in a row. And today?", { n: last.row })
+        : t("A new one every morning, the same for everyone");
 };
 const card = (html: string, kind = "") => {
   const c = $("card");
@@ -522,19 +548,30 @@ const finish = () => {
   play(n === 1 ? "won" : "lost");
   if (n > 1) between.feel?.("loss");
   const all = race.others
-      .map((o, i) => ({ name: track.rivals[i].name, n: o.done, bag: track.rivals[i].bag, me: false }))
-      .concat([{ name: "You", n: race.me.done, bag, me: true }])
+      .map((o, i) => ({ name: t(track.rivals[i].name), n: o.done, bag: track.rivals[i].bag, me: false }))
+      .concat([{ name: t("You"), n: race.me.done, bag, me: true }])
       .sort((a, b) => (a.n < 0 ? 1e9 : a.n) - (b.n < 0 ? 1e9 : b.n)),
-    ask = !track.bag;
+    ask = !track.bag,
+    { good: changes } = race.me,
+    /* whole sentences, one behind the other */
+    told = [
+      t(changes === 1 ? "1 good change." : "{n} good changes.", { n: changes }),
+      old
+        ? mine < old
+          ? t("{time} faster than your best.", { time: secs(old - mine) })
+          : t("Your best: {time}.", { time: secs(old) })
+        : "",
+      n > 1 ? why(race) : next || isToday() ? "" : t("That was the last track. Tomorrow morning there is a new one."),
+    ].filter(Boolean);
   card(
-    `<div class="st big">${starRow(got)}</div><h2>${["", "First!", "Second", "Third"][n]}</h2><ol>${all
+    `<div class="st big">${starRow(got)}</div><h2>${t(n === 1 ? "First!" : n === 2 ? "Second" : "Third")}</h2><ol>${all
       .map(
         (q) =>
-          `<li${q.me ? ' class="me"' : ""}><b>${q.name}</b><span>${q.bag.map((t) => `<canvas data-t="${t}"></canvas>`).join("")}</span><i>${q.n < 0 ? "on the way" : secs(q.n)}</i></li>`,
+          `<li${q.me ? ' class="me"' : ""}><b>${q.name}</b><span>${q.bag.map((t) => `<canvas data-t="${t}"></canvas>`).join("")}</span><i>${q.n < 0 ? t("on the way") : secs(q.n)}</i></li>`,
       )
       .join(
         "",
-      )}</ol><p>${race.me.good} good ${race.me.good === 1 ? "change" : "changes"}.${old ? (mine < old ? ` ${secs(old - mine)} faster than your best.` : ` Your best: ${secs(old)}.`) : ""}${n > 1 ? ` ${why(race)}` : next || isToday() ? "" : " That was the last track. Tomorrow morning there is a new one."}</p>${next && got > 1 && !isToday() ? `<button class="go" id="nx">Next track</button>` : `<button class="go" id="ag">Again</button>`}<div class="two">${next && got > 1 && !isToday() ? `<button id="ag">Again</button>` : ""}${ask ? `<button id="ob">Other bag</button>` : ""}<button id="lv">Tracks</button></div>`,
+      )}</ol><p>${told.join(" ")}</p>${next && got > 1 && !isToday() ? `<button class="go" id="nx">${t("Next track")}</button>` : `<button class="go" id="ag">${t("Again")}</button>`}<div class="two">${next && got > 1 && !isToday() ? `<button id="ag">${t("Again")}</button>` : ""}${ask ? `<button id="ob">${t("Other bag")}</button>` : ""}<button id="lv">${t("Tracks")}</button></div>`,
     "res",
   );
   for (const c of $("card").querySelectorAll("canvas"))
@@ -551,7 +588,7 @@ const pause = () => {
   before = mode;
   mode = "pause";
   card(
-    `<h2>${track.name}</h2><p>You run by yourself. Tap the thing you want to use next. On the striped ground, just before the edge, a change costs nothing and gives you a push. Anywhere else you stumble.</p><p>At a sign with a picture: whoever holds that thing goes the other way.</p>${race.segs.some((s) => s.stall) ? "<p>At a stall: what is in your hand stays there, and you get what hangs there. If you have one already, you run past.</p>" : ""}<button class="go" id="on">Go on</button><div class="two"><button id="ag">From the start</button><button id="lv">Tracks</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${t(track.name)}</h2><p>${t("You run by yourself. Tap the thing you want to use next. On the striped ground, just before the edge, a change costs nothing and gives you a push. Anywhere else you stumble.")}</p><p>${t("At a sign with a picture: whoever holds that thing goes the other way.")}</p>${race.segs.some((s) => s.stall) ? `<p>${t("At a stall: what is in your hand stays there, and you get what hangs there. If you have one already, you run past.")}</p>` : ""}<button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("From the start")}</button><button id="lv">${t("Tracks")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = off;
@@ -574,10 +611,10 @@ const adTrack: Track = {
   ],
 };
 /** When the finger taps what, and what the ad shouts. */
-const AD: [number, Tool, string][] = [
-  [1.6, "fins", "FINS! So fast!"],
-  [5, "pick", "Now the pick. Trust me."],
-  [8.4, "fins", "WHYYY??"],
+const AD: { at: number; tap: Tool; cap: string }[] = [
+  { at: 1.6, tap: "fins", cap: "FINS! So fast!" },
+  { at: 5, tap: "pick", cap: "Now the pick. Trust me." },
+  { at: 8.4, tap: "fins", cap: "WHYYY??" },
 ];
 const startAd = () => {
   mode = "ad";
@@ -589,7 +626,7 @@ const startAd = () => {
   say("");
   adT = 0;
   adN = 0;
-  $("cap").textContent = "Only 1% can win this race!";
+  $("cap").textContent = t("Only 1% can win this race!");
 };
 const middle = (t: Tool): [number, number] => {
   const r = $("things").querySelector(`[data-t="${t}"]`)?.getBoundingClientRect();
@@ -599,15 +636,15 @@ const adTick = (dt: number) => {
   adT += dt;
   const a = AD[adN];
   if (a) {
-    const [x, y] = middle(a[1]),
-      u = clamp((adT - a[0] + 0.7) / 0.6, 0, 1);
+    const [x, y] = middle(a.tap),
+      u = clamp((adT - a.at + 0.7) / 0.6, 0, 1);
     finger = [x + (1 - u) * 60, y + 4 + (1 - u) * 50, u >= 1 ? 1 : 0];
-    if (adT >= a[0]) {
-      take(race, a[1]);
+    if (adT >= a.at) {
+      take(race, a.tap);
       race.slapped = -1;
       play("hop");
       hold();
-      $("cap").textContent = a[2];
+      $("cap").textContent = t(a.cap);
       adN++;
     }
   } else if (adT > 9.4) finger = null;
@@ -621,7 +658,7 @@ const yourTurn = () => {
   track = tracks[0];
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. You run by yourself. Tap the thing you need next, just before you need it.</p><button class="go" id="st">Play</button><div class="two"><button id="lv">Tracks</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. You run by yourself. Tap the thing you need next, just before you need it.")}</p><button class="go" id="st">${t("Play")}</button><div class="two"><button id="lv">${t("Tracks")}</button></div>`,
   );
   $("st").onclick = () => start(tracks[0].id);
   $("lv").onclick = menu;
@@ -637,7 +674,7 @@ const run = () => {
       buttons();
       if (mode === "play") {
         play("swap");
-        float(`${NAME[race.me.tool]} for ${NAME[left.t].toLowerCase()}!`, "#fff");
+        float(t("{got} for {left}!", { got: t(NAME[race.me.tool]), left: t(SMALL[left.t]) }), "#fff");
       }
     }
     enter(race.segs[race.me.seg].k, race.me.tool);
@@ -646,7 +683,7 @@ const run = () => {
   }
   if (e === "good" && mode === "play") {
     good(race.me.row);
-    if (race.me.left?.seg !== was) float(race.me.row > 1 ? `Now! x${race.me.row}` : "Now!", C.gold);
+    if (race.me.left?.seg !== was) float(race.me.row > 1 ? t("Now! x{n}", { n: race.me.row }) : t("Now!"), C.gold);
     bits.burst(W * 0.3, H * 0.62 - 20, 14, [C.gold, "#fff", "#ff8a3c"], 170, 260, 5, 0.55, 1);
   }
   if (e === "end") {
@@ -666,7 +703,7 @@ const run = () => {
             1.4,
             2,
           );
-      float(["", "FIRST!", "Second", "Third"][n], C.gold);
+      float(t(n === 1 ? "FIRST!" : n === 2 ? "Second" : "Third"), C.gold);
     }
   }
 };
@@ -720,7 +757,7 @@ const draw = (dt: number) => {
   if (mode === "ready")
     words(
       g,
-      count > 0.5 ? `${Math.ceil((count - 0.5) / (still ? 0.3 : 0.633))}` : "GO!",
+      count > 0.5 ? figures(Math.ceil((count - 0.5) / (still ? 0.3 : 0.633))) : t("GO!"),
       W / 2,
       H * 0.42,
       74,
@@ -756,7 +793,7 @@ const tick = (dt: number) => {
     if (count <= 0) {
       mode = "play";
       play("go");
-      if (!wait) say(track.text && !save.done[track.id] ? track.text : "");
+      if (!wait) say(tip());
     }
   } else if (mode === "play" || mode === "ad" || (mode === "over" && race.me.done >= 0)) {
     if (!wait) {
@@ -766,7 +803,7 @@ const tick = (dt: number) => {
         /* the very first edges: time stands still until the finger did it */
         if (mode === "play" && track.id === "a1" && !save.done.a1) wait = lesson(race);
         if (wait) {
-          say(race.me.seg ? "And back into the shoes. Tap them." : "You stand on the stripes. Now tap the fins.");
+          say(t(race.me.seg ? "And back into the shoes. Tap them." : "You stand on the stripes. Now tap the fins."));
           rest = 0;
           break;
         }

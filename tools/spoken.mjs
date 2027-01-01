@@ -83,6 +83,220 @@ const GAMES = {
       await see(outcome.won ? "won" : `lost, ${outcome.cause}`);
     }
   },
+  "fins-or-shoes": async (page, see) => {
+    await page.evaluate(() => {
+      /* nothing moves by itself while the sentences go by */
+      window.requestAnimationFrame = () => 1;
+      const all = () => [...document.querySelectorAll("#shelf button")],
+        on = (b) => b.classList.contains("on");
+      window.pack = (id, bag) => {
+        fins.start(id);
+        if (bag) for (const b of all()) if (on(b) && !bag.includes(b.dataset.t)) b.click();
+        for (const b of all())
+          if (!on(b) && (bag ? bag.includes(b.dataset.t) : document.getElementById("off").disabled)) b.click();
+      };
+      window.go = (id, bag) => {
+        pack(id, bag);
+        document.getElementById("off").click();
+        for (let i = 0; i < 40 && fins.mode === "ready"; i++) fins.tick(0.1);
+      };
+      window.touch = (thing) =>
+        document
+          .querySelector(`#things [data-t=${thing}]`)
+          .dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      /* over the next edge with this in the hand */
+      window.edge = (how) => {
+        const { me, segs } = fins.race;
+        Object.assign(me, { at: segs[me.seg].n - 0.01, change: 0, stun: 0 }, how);
+        fins.tick(0.03);
+      };
+      /* the end of the race: first, second or third. The others are still on the way, or came in before */
+      window.ends = (place, now = 2400) => {
+        const { race } = fins,
+          last = race.segs.findLastIndex((s) => s.next < 0);
+        race.now = now;
+        race.others.forEach((o, i) => (o.done = i < place - 1 ? now - 60 * (i + 1) : -1));
+        Object.assign(race.me, { seg: last, at: race.segs[last].n - 0.01 });
+        fins.tick(0.03);
+      };
+      window.card = () => {
+        for (let i = 0; i < 40 && fins.mode !== "over"; i++) fins.tick(0.1);
+      };
+    });
+    const now = await page.evaluate(() => {
+      const d = new Date();
+      return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+    });
+    const ids = await page.evaluate(() => fins.tracks.map((t) => t.id));
+    for (const id of [...ids, "today"]) {
+      await page.evaluate((id) => pack(id), id);
+      await see(`${id}, the bag`);
+      await page.evaluate(() => (document.getElementById("off").click(), fins.tick(0.1)));
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+    }
+    for (const n of [0, 1, 2]) {
+      await page.evaluate((n) => {
+        fins.start("d1");
+        for (const b of [...document.querySelectorAll("#shelf button")].slice(0, n)) b.click();
+      }, n);
+      await see(`${n} things in the bag`);
+    }
+    await page.evaluate(() => (pack("a2"), document.getElementById("off").click()));
+    for (const n of [3, 2, 1, "go"]) {
+      await page.evaluate(() => fins.tick(0.6));
+      await see(`the start, ${n}`);
+    }
+    /* the very first track waits for a finger, twice */
+    for (const [what, thing] of [
+      ["the first edge", "fins"],
+      ["the second edge", "shoes"],
+    ]) {
+      await page.evaluate((first) => {
+        if (first) go("a1");
+        for (let i = 0; i < 400 && !fins.wait; i++) fins.tick(0.05);
+      }, thing === "fins");
+      await see(what);
+      await page.evaluate((thing) => touch(thing), thing);
+    }
+    for (const place of [1, 2, 3]) {
+      await page.evaluate((place) => {
+        go("a2");
+        fins.race.others.forEach((o, i) => (o.done = i < place - 1 ? 1 : -1));
+        fins.tick(0.03);
+      }, place);
+      await see(`place ${place} on the way`);
+    }
+    for (const now of [100, 101]) {
+      await page.evaluate((now) => {
+        go("a2");
+        Object.assign(fins.race, { now, slapped: 0 });
+        touch("fins");
+        fins.tick(0.01);
+        fins.tick(0.2);
+      }, now);
+      await see(`hit by a fin, ${now}`);
+    }
+    for (const row of [0, 2]) {
+      await page.evaluate((row) => (go("a2"), edge({ tool: "shoes", next: "umbrella", row }), fins.tick(0.2)), row);
+      await see(`a good change, ${row} before`);
+    }
+    await page.evaluate(
+      () => (go("e1", ["shoes", "umbrella", "tray"]), edge({ next: "tray" }), edge({ next: "shoes" })),
+    );
+    await page.evaluate(() => (touch("tray"), touch("shoes"), fins.tick(0.01)));
+    await see("before a stall");
+    const things = ["shoes", "fins", "pick", "umbrella", "tray"];
+    for (const got of things)
+      for (const left of things.filter((thing) => thing !== got)) {
+        await page.evaluate(
+          ([got, left]) => {
+            go("a2");
+            const { race } = fins;
+            race.segs[0].stall = got;
+            edge({ bag: [left], tool: left, next: null });
+            fins.tick(0.2);
+          },
+          [got, left],
+        );
+        await see(`${got} for ${left}`);
+      }
+    /* first, second and third: in between, on the last track and on the track of the day. Never run before, slower and faster than before */
+    for (const id of ["a2", ids.at(-1), "today"])
+      for (const place of [1, 2, 3])
+        for (const before of [0, 2000, 3000]) {
+          await page.evaluate(
+            ([id, place, before, now]) => {
+              const key = id === "today" ? `t${now}` : id;
+              delete fins.save.best[key];
+              go(id);
+              if (before) fins.save.best[key] = { n: before, run: [] };
+              fins.race.me.good = place === 1 ? 1 : 7;
+              ends(place);
+            },
+            [id, place, before, now],
+          );
+          if (!before) await see(`${id}, place ${place}`);
+          await page.evaluate(() => card());
+          await page.waitForSelector("#card #ag:visible");
+          await see(`${id}, place ${place}, ${before ? `${before} before` : "never before"}, the card`);
+        }
+    /* every reason for a lost race: a run that leads to it, as race.ts writes it down */
+    for (const [reason, id, run] of [
+      ["very close", "a1", [2, 0, 1, 0, 1401, 2285, 3571, 4940]],
+      ["the wrong thing in the hand", "d3", [3, 1, 2, 3, 3, 2152, 11016, 25822, 27983, 29426, 33183]],
+      ["another bag", "d3", [3, 0, 3, 4, 4, 1218, 2750, 3509, 4490, 15498, 16659, 17393, 19680]],
+      ["umbrella at the stall", "f3", [2, 0, 2, 2, 100, 672, 2365, 4463, 5154, 5588]],
+      ["fins at the stall", "f6", [3, 1, 3, 4, 3, 881, 1908, 3266, 5522, 7949, 9782]],
+      ["tray at the stall", "f6", [3, 0, 3, 4, 0, 633, 2025, 2568, 2710, 3179, 6660, 10129, 10802, 13200]],
+      ["shoes at the stall", "e5", [3, 0, 2, 3, 3, 1292, 1753, 2720, 3288, 5257, 8139, 9155]],
+      ["pick at the stall", "f3", [2, 0, 2, 2, 100, 3107, 4758]],
+      ["tray at the sign", "c4", [3, 0, 2, 4, 0, 717, 1009, 2885, 4582, 6935]],
+      ["umbrella at the sign", "c2", [3, 1, 3, 4, 3, 1121, 2143, 15799, 17018, 18076, 19878]],
+      ["pick at the sign", "f2", [3, 2, 3, 4, 2, 1043, 2919, 4438]],
+      ["fins at the sign", "d3", [3, 1, 3, 4, 4, 1216, 2303, 3216, 4103, 19501, 21098]],
+      ["the slower way", "f2", [3, 0, 1, 2, 0, 717, 6050]],
+    ]) {
+      await page.evaluate(
+        ([id, [n, ...run], things]) => {
+          const bag = run.slice(0, n).map((i) => things[i]);
+          go(id, bag);
+          Object.assign(fins.race, {
+            bag,
+            first: things[run[n]],
+            taps: run.slice(n + 1).map((q) => [Math.floor(q / things.length), things[q % things.length]]),
+          });
+          ends(3);
+          card();
+        },
+        [id, run, things],
+      );
+      await page.waitForSelector("#card #ag:visible");
+      await see(`lost: ${reason}`);
+    }
+    /* what the menu says about the track of the day */
+    for (const [what, today, n] of [
+      ["never run", { day: 0, stars: 0, row: 0 }],
+      ["done yesterday", { day: now - 1, stars: 3, row: 1 }],
+      ["a row until yesterday", { day: now - 1, stars: 3, row: 12 }],
+      ...[1, 2, 3].flatMap((stars) => [
+        [`${stars} stars`, { day: now, stars, row: 1 }, 2345],
+        [`${stars} stars in a row`, { day: now, stars, row: 12 }, 2345],
+        [`${stars} stars, no time`, { day: now, stars, row: 1 }],
+      ]),
+    ]) {
+      await page.evaluate(
+        ([today, n, now]) => {
+          Object.assign(fins.save.today, today);
+          delete fins.save.best[`t${now}`];
+          if (n) fins.save.best[`t${now}`] = { n, run: [] };
+          fins.menu();
+        },
+        [today, n, now],
+      );
+      await see(`the menu, today ${what}`);
+    }
+    /* somebody who had finished it before the stalls came */
+    await page.evaluate(() => {
+      fins.save.done = Object.fromEntries([..."abcd"].flatMap((c) => [1, 2, 3, 4, 5, 6].map((i) => [c + i, 2])));
+      fins.menu();
+    });
+    await see("the menu, new tracks");
+    /* the ad to its end */
+    await page.evaluate(() => document.getElementById("watch").click());
+    for (const [what, till] of [
+      ["the fins", 1.7],
+      ["the pick", 3.4],
+      ["the fins again", 3.4],
+      ["your turn", 3],
+    ]) {
+      await page.evaluate((till) => {
+        for (let i = 0; i < till * 20; i++) fins.tick(0.05);
+      }, till);
+      await see(`the ad, ${what}`);
+    }
+  },
   "army-and-gates": async (page, see) => {
     const over = (how, n) =>
       page.evaluate(
