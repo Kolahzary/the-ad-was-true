@@ -329,6 +329,8 @@ for (const [src, want] of [
     ["glade", { "day-road": { t: 3 } }],
     ["glade", { "day-road": null }],
     ["doctor", { "game-mill": { town: "mill", did: "dawn" } }],
+    ["boss", { half: { day: 20816, did: 13 } }],
+    ["boss", { half: { did: "13" } }],
   ])
     ok(!goes(k, more), "takes a broken one", more);
 }
