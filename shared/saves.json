@@ -38,7 +38,13 @@
     },
     "picnicBest": "7",
     "digfish": { "done": { "first-dig": 3, "around-the-rock": 2 }, "known": ["lava"], "seen": true },
-    "zombies": { "done": { "first": 3, "second": 1 }, "known": ["zombie", "key"], "seen": true },
+    "zombies": {
+      "done": { "first": 3, "second": 1 },
+      "known": ["zombie", "key"],
+      "seen": true,
+      "today": { "day": 20815, "row": 2 },
+      "half": { "day": 20816, "did": "0312", "hint": true }
+    },
     "warm": { "done": { "first": 3, "second": 2 }, "known": ["night", "window"], "seen": true },
     "train": { "done": { "last": 3, "roofs": 1 }, "known": ["fire", "kitchen"], "seen": true },
     "spell": { "done": { "cell": 3, "window": 2 }, "known": ["cell.KEY", "window.SAW"], "seen": true },

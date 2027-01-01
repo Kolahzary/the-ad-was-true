@@ -6063,6 +6063,12 @@ const DAILY = {
     dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     for (let n = 0; n < 200 && s.mode !== "done"; n++) digger.tick(0.05);
   },
+  "escape-the-zombies": () => {
+    if (zombies.mode === "info") document.getElementById("ok").click();
+    zombies.hint();
+    for (let n = 0; n < 900 && !zombies.way.length; n++) zombies.tick(0.001);
+    for (const m of [...zombies.way]) zombies.act(m);
+  },
   "everything-fits": () => flat.f.keys[0].forEach((s, i) => flat.put(i, s)),
   "fins-or-shoes": () => {
     for (const b of document.querySelectorAll("#shelf button")) if (document.getElementById("off").disabled) b.click();
@@ -6138,6 +6144,7 @@ const DAILY = {
 const HANDLE = {
   "bring-the-sheep-home": "herd",
   "drive-the-digger": "digger",
+  "escape-the-zombies": "zombies",
   "everything-fits": "flat",
   "fins-or-shoes": "fins",
   "small-fish-big-sea": "reef",
@@ -6148,6 +6155,98 @@ const HANDLE = {
   "three-tools": "house",
   "under-the-sand": "sand",
   "whole-cakes-only": "cakes",
+};
+/** Escape the zombies: the floor of the day, left in the middle, is as it was on coming back. Somebody who finished everything long ago. */
+const floorOfTheDay = async (page, check, look) => {
+  const old = { done: { first: 3, second: 1 }, known: ["zombie", "bite"], seen: true };
+  await page.addInitScript((old) => {
+    if (!localStorage.zombies) localStorage.zombies = JSON.stringify(old);
+  }, old);
+  const open = async () => {
+      await page.goto(`${origin}${SITE}escape-the-zombies/index.html`);
+      await page.waitForSelector("#today:visible");
+    },
+    line = () => page.locator("#day").textContent(),
+    saved = () => page.evaluate(() => JSON.parse(localStorage.zombies)),
+    /* everything that makes a position */
+    stand = () =>
+      page.evaluate(() => {
+        const { me, hand, friend, zombies: z, items, boxes, steps } = zombies.state;
+        return JSON.stringify([zombies.day, me, hand, friend, z, [...items], [...boxes], steps]);
+      });
+  await open();
+  check((await line()) === "A hard one, the same for everybody", "before the first one the button says", await line());
+  await look("the button");
+  await page.click("#today");
+  /* what is on it and was never met is explained first */
+  const fresh = await page.locator("#card .new").count();
+  if (fresh) {
+    await look("what is new on it");
+    await page.click("#ok");
+  }
+  check((await page.textContent("#name")) === "Floor of the day", "it is called", await page.textContent("#name"));
+  await page.waitForTimeout(400);
+  await look("the floor");
+  const before = await stand();
+  await page.evaluate(() => {
+    zombies.hint();
+    for (let n = 0; n < 900 && !zombies.way.length; n++) zombies.tick(0.001);
+    for (const m of zombies.way.slice(0, 5)) zombies.act(m);
+  });
+  const middle = await stand();
+  check(middle !== before, "five steps lead nowhere");
+  /* away, as when the phone closes the page */
+  await open();
+  check((await line()) === "Go on where you were", "left in the middle, the button says", await line());
+  await page.click("#today");
+  check((await stand()) === middle, "back again it is", await stand(), "not", middle);
+  check((await page.evaluate(() => zombies.mode)) === "play", "the cards come a second time");
+  /* every step back is still there, and starting over forgets them */
+  await page.click("#back");
+  check((await page.evaluate(() => zombies.state.steps)) === 4, "a step back after coming back");
+  await page.click("#again");
+  check((await stand()) === before, "starting over begins at", await stand());
+  check((await saved()).half === undefined, "starting over keeps the old steps");
+  await page.evaluate(DAILY["escape-the-zombies"]);
+  await page.waitForSelector("#card .st.big:visible");
+  const card = await page.locator("#card").textContent();
+  check(/Out of there.*Tomorrow there is another floor/.test(card), "won, and the card says", card);
+  check(!(await page.locator("#nx").count()), "after it comes a next floor");
+  await look("won");
+  await page.click("#lv");
+  check((await line()) === "Out of there. A new one tomorrow", "won, the button says", await line());
+  const now = await saved();
+  check(now.today.stars > 0 && (await page.locator("#day .st").count()) === 1, "its stars are kept", now.today.stars);
+  await look("its stars on the button");
+  check(now.today.row === 1 && now.half === undefined, "saved", JSON.stringify(now));
+  check(JSON.stringify(now.done) === JSON.stringify(old.done), "it changes the stars", JSON.stringify(now.done));
+};
+/** The floor of the day with the most that a newcomer has never met: all of it stands on the card, and the button under it. */
+const muchThatIsNew = async (page, check, look) => {
+  await page.addInitScript(() => {
+    localStorage.zombies = JSON.stringify({ done: {}, known: [], seen: true });
+  });
+  const open = () => page.goto(`${origin}${SITE}escape-the-zombies/index.html`);
+  await open();
+  const day = await page.evaluate(() => {
+    const first = 364 * 57,
+      much = (d) => zombies.todayOf(d).fresh.length;
+    return Array.from({ length: 364 }, (_, i) => first + i).reduce((a, b) => (much(b) > much(a) ? b : a));
+  });
+  /* noon of that day, wherever this runs */
+  await page.clock.setFixedTime(new Date(1970, 0, 1 + day, 12));
+  await open();
+  await page.click("#today");
+  check((await page.locator("#card .new").count()) > 4, "the fullest card has little on it");
+  const over = await page.evaluate(() => {
+    const c = document.getElementById("card");
+    return [
+      c.scrollHeight - c.clientHeight,
+      document.getElementById("ok").getBoundingClientRect().bottom - innerHeight,
+    ];
+  });
+  check(over[0] <= 0 && over[1] < 0, "the card with the most on it is too long by", over.join(" and "));
+  await look("the most that is new");
 };
 /** Begun at 23:58 with a row of four days, won at 00:07: it counts for the day it belongs to, and the new day is still to be played. */
 const overMidnight = (game) => async (page, check, look) => {
@@ -7190,6 +7289,11 @@ for (const size of SIZES) {
     if (JUST_WON[g]) jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, goneBeforeTheCard(g)) });
   for (const g of games)
     if (DAILY[g]) jobs.push({ run: (b) => visit(b, `over midnight ${g}`, size, false, overMidnight(g)) });
+  if (games.includes("escape-the-zombies"))
+    jobs.push(
+      { run: (b) => visit(b, "floor of the day", size, false, floorOfTheDay) },
+      { run: (b) => visit(b, "much that is new", size, false, muchThatIsNew) },
+    );
   if (games.includes("after-the-rain")) jobs.push({ run: (b) => visit(b, "wrong door", size, false, wrongDoor) });
   if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });
   if (games.includes("the-short-runway")) {

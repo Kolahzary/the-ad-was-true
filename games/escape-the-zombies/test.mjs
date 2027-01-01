@@ -1,9 +1,62 @@
 // The rules do what the cards in the game say, every floor has a way out, and no floor is won without thinking.
 // node test.mjs          everything
 // node test.mjs table    how the simulated players do on each floor, for balancing
+// node test.mjs days     only the floors of the day, and how they are spread
+import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
+import { pack, unpack } from "./src/code.ts";
+import { DAYS } from "./src/days.ts";
 import { chapters, levels } from "./src/levels.ts";
+import { chart, doomed, gropes, lively, LONG, matters, SHORT } from "./src/make.ts";
 import { dice, hurries, plans, wanders } from "./src/players.ts";
 import * as R from "./src/rules.ts";
+import { todayOf, weekday } from "./src/today.ts";
+
+/* ---------- a year of floors of the day, a few at a time ---------- */
+/** What a weekday has to have on it, Monday first. */
+const ABOUT = [/a[^]*b|b[^]*a/, /m/, /#/, /o/, /f/, /1/, /r/];
+/** What is wrong with the floor of one day. */
+const wrongWith = (day) => {
+  const l = todayOf(day),
+    f = R.read(l.map),
+    c = chart(f, 3500),
+    way = R.solve(f),
+    out = [],
+    no = (yes, ...t) => yes || out.push(`day ${day}: ${t.join(" ")}`);
+  if (!c || !way) return [`day ${day}: has no way out`];
+  no(way.length === l.par - 2 && way.length === c.far[0], "the shortest way is", way.length, "not", l.par - 2);
+  no(way.length >= SHORT && way.length <= LONG, "takes", way.length, "steps");
+  no(f.w <= 6 && f.h <= 7, "is too big");
+  no(ABOUT[weekday(day)].test(l.map.join("")), "has nothing of its weekday");
+  /* the lazy ways */
+  const luck = Math.max(...[3, 4].map((n) => gropes(c, dice(day * 9 + n), 300)));
+  no(luck <= 0.08, "tapping at random with taking back gets out", luck);
+  no(!hurries(f), "is won by just walking on");
+  no(!plans(f, 1, dice(1)) || !plans(f, 1, dice(2)), "is won by looking one step ahead");
+  no(lively(f, way), "is mostly waiting, or up and down");
+  /* nobody says so when a floor is lost already */
+  no(doomed(c, 3) === 0, "can be lost for good in the first three steps");
+  no(doomed(c, 5) <= 0.16, "can be lost for good too soon:", doomed(c, 5));
+  /* nothing is there for show, and no door could as well be open, or a wall */
+  for (const [sign, n] of matters(l.map, way.length)) no(n > 1, "does not need", sign);
+  return out;
+};
+if (!isMainThread) {
+  const { part, of } = workerData;
+  parentPort.postMessage(DAYS.flatMap((_, day) => (day % of === part ? wrongWith(day) : [])));
+  process.exit();
+}
+const OF = 4,
+  year = Promise.all(
+    Array.from(
+      { length: OF },
+      (_, part) =>
+        new Promise((done, fail) => {
+          const w = new Worker(new URL(import.meta.url), { workerData: { part, of: OF } });
+          w.once("message", done);
+          w.once("error", fail);
+        }),
+    ),
+  );
 let bad = 0;
 const ok = (yes, ...t) => {
   if (!yes) {
@@ -147,6 +200,28 @@ const after = (map, ...moves) => {
   ok(after(two, WAIT, RIGHT, RIGHT, RIGHT, RIGHT).over === "out", "the door shuts between her and Tim");
 }
 
+/* ---------- the list of days ---------- */
+{
+  ok(DAYS.length === 364, "days", DAYS.length);
+  ok(todayOf(20819).name === "Not without Tim", "1 January 2027 is a Friday, and has", todayOf(20819).name);
+  ok(todayOf(5).id === "today" && todayOf(5).map.join() === todayOf(369).map.join(), "after a year it begins again");
+  const seen = new Map();
+  for (const [day, code] of DAYS.entries()) {
+    const { map, way } = unpack(code);
+    ok(pack(map, way) === code, "day", day, "is another one after packing");
+    ok(map.every((l) => l.length === map[0].length) && /@/.test(map) && /E/.test(map), "day", day, "is broken");
+    /* the same floor, or the same in a mirror */
+    const turned = [map, map.map((l) => [...l].reverse().join("")), [...map].reverse()];
+    turned.push(turned[1].toReversed());
+    for (const m of turned) ok(!seen.has(m.join()), "day", day, "is day", seen.get(m.join()), "again");
+    seen.set(map.join(), day);
+    /* what is new on it is explained, to somebody who begins here */
+    const fresh = todayOf(day).fresh;
+    for (const [k, sign] of Object.entries({ sleeper: "s", runner: "r", mat: "1", tim: "f", clock: "o", hole: "O" }))
+      ok(fresh.includes(k) === map.join("").includes(sign), "day", day, k, "and the card");
+  }
+}
+
 /* ---------- the floors ---------- */
 const deep = (f) => {
   for (const k of [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14]) {
@@ -160,7 +235,7 @@ const table = process.argv[2] === "table";
 ok(new Set(levels.map((l) => l.id)).size === levels.length, "two floors with one id");
 ok(levels.length === 45 && chapters.every((c) => c.levels.length === 5), "45 floors, five in a chapter");
 const met = new Set();
-for (const [n, l] of levels.entries()) {
+for (const [n, l] of process.argv[2] === "days" ? [] : levels.entries()) {
   const w = l.map[0].length;
   ok(l.map.length % 2 && w % 2 && l.map.every((r) => r.length === w), l.id, "the map is not straight");
   const f = R.read(l.map);
@@ -235,9 +310,18 @@ for (const [n, l] of levels.entries()) {
   if (n > 1) ok(!quick, l.id, "is won by just walking on");
   ok(lucky / TRIES <= (n < 5 ? 0.75 : 0.45), l.id, "is won by wandering about:", lucky / TRIES);
 }
+for (const t of (await year).flat()) ok(false, t);
+if (table || process.argv[2] === "days")
+  for (const d of [0, 1, 2, 3, 4, 5, 6]) {
+    const ways = DAYS.flatMap((_, i) => (weekday(i) === d ? [todayOf(i).par - 2] : []));
+    console.log(
+      todayOf(d + 4).name.padEnd(16),
+      [12, 13, 14, 15, 16, 17, 18].map((n) => `${n}: ${ways.filter((w) => w === n).length}`).join("  "),
+    );
+  }
 console.log(
   bad
     ? `escape-the-zombies: ${bad} things are wrong`
-    : `escape-the-zombies: all ${levels.length} floors have a way out, and nobody finds it without thinking`,
+    : `escape-the-zombies: all ${levels.length} floors and ${DAYS.length} days have a way out, and nobody finds it without thinking`,
 );
 process.exitCode = bad ? 1 : 0;

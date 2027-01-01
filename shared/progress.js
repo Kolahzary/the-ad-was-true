@@ -72,7 +72,15 @@ const SHAPES = {
   freezetown: like({ ...stars, night: num }, ["done"]),
   kingwall: like(stars, ["done"]),
   digfish: like(stars, ["done"]),
-  zombies: like(stars, ["done"]),
+  zombies: like(
+    {
+      ...stars,
+      today: like({ day: num, stars: num, row: num }, ["day"]),
+      /* the floor of the day, left in the middle: every step so far, one sign each */
+      half: like({ day: num, did: text, hint: yes }, ["day", "did"]),
+    },
+    ["done"],
+  ),
   warm: like(stars, ["done"]),
   train: like(stars, ["done"]),
   spell: like(stars, ["done"]),
@@ -311,6 +319,7 @@ const better = (key, a, b, was) => {
     else if (k === "runs") out[k] = every(x, y, (p, q) => later(p, q, "wave"));
     else if (["tries", "as", "left"].includes(k)) out[k] = { ...y, ...x };
     else if (k === "today") out[k] = later(x, y, "day", "row", "stars");
+    else if (k === "half") out[k] = later(x, y, "day");
     else if (k === "strange" || (k === "day" && plain(x) && "n" in x)) out[k] = later(x, y, "n", "run", "stars");
     else if (k === "seen") out[k] = x || y;
   }
