@@ -33,13 +33,13 @@ const stored = Object.fromEntries(
 );
 /* drawn with Three.js: without a graphics card that is slow, so these get very few frames */
 const slow = (g) => readFileSync(join(DIST, g, "index.html"), "utf8").includes("lib/three.min.js");
-/* PART=1/2 and PART=2/2 on two machines are together the same as without it: every other visit, of the heavy ones and of the light ones */
+/* PART=1/3, 2/3 and 3/3 on three machines are together the same as without it: every third visit, of the heavy ones and of the light ones */
 const [part, parts] =
   /^([1-9])\/([1-9])$/
     .exec(process.env.PART ?? "1/1")
     ?.slice(1)
     .map(Number) ?? [];
-if (!(part <= parts)) throw new Error(`PART is something like 1/2, not ${process.env.PART}`);
+if (!(part <= parts)) throw new Error(`PART is something like 1/3, not ${process.env.PART}`);
 const mine = (list) => list.filter((_, i) => i % parts === part - 1);
 const pictures = process.env.PICTURES;
 if (pictures) mkdirSync(pictures, { recursive: true });
