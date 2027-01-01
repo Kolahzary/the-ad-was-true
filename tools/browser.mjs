@@ -5158,23 +5158,39 @@ const badges = (game) => async (page, check, look) => {
   await look("badges");
 };
 
+/** What the game keeps when these tables are won: the first one under a name of its own, and of the others the slices, too. */
+const picnicsWon = ([, ...ids]) => {
+  const all = (n) => Object.fromEntries(ids.map((id) => [id, n]));
+  return [
+    ["picnicBest", "4"],
+    ["picnicTables", JSON.stringify({ done: all(1), best: all(4) })],
+  ];
+};
 /** Somebody had finished this game, and then it got more levels: it says so above the stars until the first of them is won. */
 const saysMore = (game) => async (page, check, look) => {
   const { save, sets, levels } = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8"))[game],
     ids = levels.map(([id]) => id),
-    WORDS = { 5: "five", 10: "ten", 12: "twelve", 15: "fifteen", 30: "thirty" },
+    WORDS = { 3: "three", 5: "five", 10: "ten", 12: "twelve", 15: "fifteen", 30: "thirty" },
     /* what the menu says to somebody who has won the first n */
     menu = async (n) => {
       await page.goto(home);
       await page.evaluate(
-        ([k, v]) => (localStorage[k] = v),
-        [
-          save,
-          JSON.stringify({
-            [game === "hold-the-path" ? "stars" : "done"]: Object.fromEntries(ids.slice(0, n).map((id) => [id, 1])),
-            seen: true,
-          }),
-        ],
+        (all) => {
+          for (const [k, v] of all) localStorage[k] = v;
+        },
+        game === "picnic-panic"
+          ? picnicsWon(ids.slice(0, n))
+          : [
+              [
+                save,
+                JSON.stringify({
+                  [game === "hold-the-path" ? "stars" : "done"]: Object.fromEntries(
+                    ids.slice(0, n).map((id) => [id, 1]),
+                  ),
+                  seen: true,
+                }),
+              ],
+            ],
       );
       await page.goto(`${origin}${SITE}${game}/index.html`);
       await page.waitForTimeout(700);
@@ -5209,16 +5225,21 @@ const saysMore = (game) => async (page, check, look) => {
 /** The start page: a sign on the tile of a game that somebody had finished and that got more since. */
 const moreOnTiles = async (page, check, look) => {
   const all = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8")),
-    FINISHED = ["the-little-hotel", "hold-the-path", "something-is-wrong", "number-tower", "save-the-king"],
-    /* the first n levels won, each with one star */
-    won = (game, n) => [
-      all[game].save,
-      JSON.stringify({
-        [game === "hold-the-path" ? "stars" : "done"]: Object.fromEntries(
-          all[game].levels.slice(0, n).map(([id]) => [id, 1]),
-        ),
-      }),
+    FINISHED = [
+      "the-little-hotel",
+      "hold-the-path",
+      "something-is-wrong",
+      "number-tower",
+      "save-the-king",
+      "picnic-panic",
     ],
+    /* the first n levels won, each with one star */
+    won = (game, n) => {
+      const ids = all[game].levels.slice(0, n).map(([id]) => id);
+      if (game === "picnic-panic") return picnicsWon(ids);
+      const k = game === "hold-the-path" ? "stars" : "done";
+      return [[all[game].save, JSON.stringify({ [k]: Object.fromEntries(ids.map((id) => [id, 1])) })]];
+    },
     before = (game) => all[game].sets.slice(0, -1).reduce((a, b) => a + b),
     open = async (saves, language = "en") => {
       await page.goto(home);
@@ -5248,7 +5269,7 @@ const moreOnTiles = async (page, check, look) => {
   await open([]);
   await page.waitForTimeout(600);
   check(!(await signs()).length, "a new player sees new levels");
-  const old = FINISHED.map((g) => won(g, before(g)));
+  const old = FINISHED.flatMap((g) => won(g, before(g)));
   for (const language of ["en", "tr", "fa"]) {
     await open(old, language);
     await page.waitForSelector(".waits");
@@ -5278,10 +5299,10 @@ const moreOnTiles = async (page, check, look) => {
   /* one left out, one of the new ones won, and a save that can't be read */
   const [first, second, third, ...rest] = FINISHED;
   await open([
-    won(first, before(first) - 1),
-    won(second, before(second) + 1),
+    ...won(first, before(first) - 1),
+    ...won(second, before(second) + 1),
     [all[third].save, "{"],
-    ...rest.map((g) => won(g, before(g))),
+    ...rest.flatMap((g) => won(g, before(g))),
   ]);
   await page.waitForSelector(".waits");
   check(
@@ -5298,7 +5319,7 @@ const moreOnTiles = async (page, check, look) => {
       localStorage[k] = v;
       dispatchEvent(new Event("pageshow"));
     },
-    won(first, before(first)),
+    won(first, before(first))[0],
   );
   await page.waitForSelector(`a.game[href^="${first}"] .waits`);
   await page.evaluate(
@@ -5306,7 +5327,7 @@ const moreOnTiles = async (page, check, look) => {
       localStorage[k] = v;
       dispatchEvent(new Event("pageshow"));
     },
-    won(first, before(first) + 1),
+    won(first, before(first) + 1)[0],
   );
   await page.waitForSelector(`a.game[href^="${first}"] .waits`, { state: "detached" });
 };
