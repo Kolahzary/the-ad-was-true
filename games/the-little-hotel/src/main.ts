@@ -577,7 +577,7 @@ const finish = () => {
     const n = S.served;
     play(n > old ? "won" : "lost");
     card(
-      `<h2>${t("{n} happy guests", { n })}</h2><p>${n > old ? (old ? t("A new best. Before it was {n}.", { n: old }) : t("And three who weren't. Good morning!")) : t("Your best long night: {n}.", { n: save.long })}</p><button class="go" id="ag">${t("Another long night")}</button><div class="two"><button id="hs">${t("The house")}</button><button id="lv">${t("Nights")}</button></div>`,
+      `<h2>${t("{n} happy guests", { n })}</h2><p>${n > old ? (old ? t("A new best. Before it was {n}.", { n: old }) : t("And three who weren't. Good morning!")) : t("Your best long night: {n}.", { n: save.long })}</p><button class="go" id="ag">${t("Another long night")}</button><div class="two"><button id="hs">${t("The hotel")}</button><button id="lv">${t("Nights")}</button></div>`,
     );
   } else if (S.over === "done") {
     const got = R.starsFor(S),
@@ -604,7 +604,7 @@ const finish = () => {
             : t(
                 "The owner has to finish the night. Take two things at once, and keep in mind who has waited longest: the ring shows it. The owner will ask the guests for a little more patience.",
               )
-      }</p><button class="go" id="ag">${t("Try again")}</button><div class="two"><button id="hs">${t("The house")}</button><button id="lv">${t("Nights")}</button></div>`,
+      }</p><button class="go" id="ag">${t("Try again")}</button><div class="two"><button id="hs">${t("The hotel")}</button><button id="lv">${t("Nights")}</button></div>`,
     );
   }
   $("ag").onclick = () => start(night.id);
