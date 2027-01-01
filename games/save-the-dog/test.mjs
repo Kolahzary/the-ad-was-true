@@ -554,6 +554,15 @@ for (const [i, id] of ids.entries()) {
       `| only a dot: ${dots ? "WINS" : "loses"} | without the flower: ${bare?.won ? "WINS" : "loses"}`,
     );
   }
+  /* a good roof, and the hole under it is still open: the bees from below come up inside */
+  if (id === "buying-time") {
+    const dot = { points: [[200, 540], [204, 540]] }, // prettier-ignore
+      played = (first, delay) => playOut({ ...level, solution: { ...level.solution, strokes: [first, { ...level.solution.strokes[1], delay }] } }).outcome?.won, // prettier-ignore
+      when = [4.9, 5.5, 6.5, 7.5],
+      open = when.filter((t) => played(dot, t) !== false),
+      shut = when.filter((t) => played(level.solution.strokes[0], t));
+    check(!open.length && shut.length > 2, id.padEnd(20), `the same roof, hole open: wins ${open.length} of 4, hole shut: ${shut.length} of 4`); // prettier-ignore
+  }
   if (SENT[id]) {
     const t = readTry(`dog=${id}&lines=${SENT[id]}&end=9000&stars=3&tries=1&hint=0&cheap=1&rules=${marks[id]}`, levels),
       sim = new Sim(level),

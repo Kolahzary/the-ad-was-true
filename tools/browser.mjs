@@ -7081,8 +7081,8 @@ const flowerLosses = async (page, check, look) => {
       [30, 560],
     ],
     HOLE = [
-      [242, 172],
-      [308, 172],
+      [184, 172],
+      [240, 172],
     ],
     lid = (x) => [
       [x - 54, 222],
@@ -7098,13 +7098,15 @@ const flowerLosses = async (page, check, look) => {
     /* he walks on, down into the pit with the flower */
     ["no bridge", "over-the-flowers", [DOT], "He walked down to the flower, and they were there"],
     /* a long straight roof: both its ends are far from him, and it was over him all the same */
-    ["a long roof without feet", "buying-time", [HOLE, [[104, 214], [268, 214], 5.5]], "They found a gap. Close every side"], // prettier-ignore
+    ["a long roof without feet", "buying-time", [HOLE, [[106, 214], [318, 214], 5.5]], "They found a gap. Close every side"], // prettier-ignore
+    /* a good roof, and the bees from below come up inside it */
+    ["a roof over the open hole", "buying-time", [DOT, [[140, 214], [284, 214], 5.5]], "They found a gap. Close every side"], // prettier-ignore
     /* the hole is shut, and that is no roof */
     ["only the hole", "buying-time", [HOLE], "The flower was empty"],
     /* here the first line counts, and it really fell in */
     ["a line in the water", "a-present", [DOT], "Your line fell in the water"],
     /* the flower is empty and the hole shut: then it was the roof. A flat one lies on their heads and never kept anybody out */
-    ["a roof without feet", "buying-time", [HOLE, [[150, 212], [222, 212], 5.5]], "They found a gap. Close every side"],
+    ["a roof without feet", "buying-time", [HOLE, [[150, 212], [274, 212], 5.5]], "They found a gap. Close every side"],
   ]) {
     await page.evaluate((id) => dogs.go(id), id);
     await page.evaluate(() => dogs.tick(1 / 60));
@@ -7138,7 +7140,7 @@ const flowerLosses = async (page, check, look) => {
   await page.evaluate(() => {
     for (let i = 0; i < 120; i++) dogs.tick(1 / 60);
   });
-  await stroke([138, 170], [138, 214], [232, 214], [232, 178]);
+  await stroke([140, 170], [140, 214], [284, 214], [284, 172]);
   await page.evaluate(() => {
     for (let i = 0; i < 2400 && document.getElementById("card").hidden !== false; i++) dogs.tick(1 / 60);
   });

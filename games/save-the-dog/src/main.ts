@@ -1219,7 +1219,9 @@ const flowerSays = () => {
   const q = hit?.position ?? sim.dogs[0].position,
     far = (b: { position: Vec }) => Math.hypot(b.position.x - q.x, b.position.y - q.y),
     who = sim.bees.length ? sim.bees.reduce((a, b) => (far(b) < far(a) ? b : a)) : null,
-    empty = sim.flowers.every((f) => !f.left);
+    empty = sim.flowers.every((f) => !f.left),
+    /* the others find the flower, only this one doesn't: it is in there with him */
+    inside = !!who && !sim.garden!.way(who) && sim.bees.some((b) => sim.garden!.way(b));
   if (
     sim.walkers.some((w) => w.dog === hit) &&
     sim.flowers.some((f) => f.left && Math.hypot(f.head.x - q.x, f.head.y - q.y) < 60)
@@ -1228,6 +1230,7 @@ const flowerSays = () => {
   if (cutShort)
     return t("The pot was empty before your line was done. Wait until the new ink is there, then draw it in one go.");
   /* it was the roof then: pushed away, or never closed */
+  if (inside && hadRoof) return t("They found a gap. Close every side, down to the ground.");
   if (empty && hadRoof) return null;
   return t(
     empty
@@ -1263,7 +1266,7 @@ const why = (reason: string): [string, string] => {
       t("The wind blew your line away. Lean it on something, or draw it where the wind carries it to him."),
     );
   /* the short line that only starts the clock may fall where it likes */
-  const flower = bees && sim.garden && (!took || sim.plan.lure) ? flowerSays() : null;
+  const flower = bees && sim.garden && (!took || sim.plan.lure || hadRoof) ? flowerSays() : null;
   if (flower) return say("bees", flower);
   if (bees && walked && !shutOut && !took)
     return say("bees", t("They were quicker. Help him home sooner, or keep them out until he is there."));
@@ -1272,7 +1275,7 @@ const why = (reason: string): [string, string] => {
   if (bees)
     return say(
       "bees",
-      took ??
+      (sim.garden && hadRoof ? null : took) ??
         t(
           shutOut
             ? "The roof held at first, then they pushed it aside. Give it wide feet or something to lean on."

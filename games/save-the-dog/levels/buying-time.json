@@ -2,39 +2,39 @@
   "id": "buying-time",
   "name": "Buying time",
   "hint": "The hole first. The flower keeps the others busy until there is ink for a roof.",
-  "inkBudget": 272,
-  "stars": [254, 264],
+  "inkBudget": 330,
+  "stars": [302, 312],
   "statics": [
-    { "type": "rect", "x": 0, "y": 140, "w": 250, "h": 24, "skin": "grass" },
-    { "type": "rect", "x": 300, "y": 140, "w": 102, "h": 24, "skin": "grass" }
+    { "type": "rect", "x": 0, "y": 140, "w": 192, "h": 24, "skin": "grass" },
+    { "type": "rect", "x": 232, "y": 140, "w": 170, "h": 24, "skin": "grass" }
   ],
   "killers": [{ "x": 0, "y": 34, "w": 402, "h": 30, "kind": "water" }],
-  "later": [{ "ink": 195, "at": 3.5 }],
-  "flowers": [{ "x": 60, "y": 164, "nectar": 46 }],
+  "later": [{ "ink": 262, "at": 3.5 }],
+  "flowers": [{ "x": 60, "y": 164, "nectar": 36 }],
   "dogs": [
-    { "id": "dog", "x": 206, "y": 182 },
-    { "id": "pup", "x": 164, "y": 182 }
+    { "id": "dog", "x": 166, "y": 182 },
+    { "id": "pup", "x": 258, "y": 182 }
   ],
   "hives": [
     { "x": 60, "y": 660, "count": 4, "delay": 1 },
     { "x": 342, "y": 660, "count": 4, "delay": 1 },
-    { "x": 330, "y": 80, "count": 4, "delay": 0.3 }
+    { "x": 330, "y": 80, "count": 4, "delay": 6.2 }
   ],
   "solution": {
     "strokes": [
       {
         "points": [
-          [242, 172],
-          [308, 172]
+          [184, 172],
+          [240, 172]
         ]
       },
       {
         "delay": 5.5,
         "points": [
-          [138, 170],
-          [138, 214],
-          [232, 214],
-          [232, 178]
+          [140, 170],
+          [140, 214],
+          [284, 214],
+          [284, 172]
         ]
       }
     ],
