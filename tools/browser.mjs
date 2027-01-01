@@ -2089,6 +2089,64 @@ const snowmen = async (page, check, look) => {
   check(tip.includes("There is a wall in between") && been === "0,2", "at a closed floor it says", tip, been);
 };
 
+/** Number tower: lost some rooms after the real mistake. The card and the hint say how many rooms ago he could still win, and the button goes there. */
+const lostRoomsAgo = async (page, check, look) => {
+  await page.addInitScript(() => {
+    const known = "red walk wall times minus halve mirror key lock limit grower melter falls".split(" ");
+    localStorage.numtower = JSON.stringify({ done: {}, seen: true, known, day: "", dayStars: 0 });
+  });
+  await page.goto(`${origin}${SITE}number-tower/index.html`);
+  await page.waitForFunction(() => window.tower?.mode === "menu");
+  /** Enters rooms of a tower until he falls, always the first or the last he survives, in the towers from this one on. */
+  const fall = (from, late) =>
+    page.evaluate(
+      async ([from, late]) => {
+        const rest = () => {
+          for (let n = 0; n < 400 && (tower.sim.busy || n < 2); n++) tower.tick(0.05);
+        };
+        for (const id of tower.ORDER.slice(from, from + 12))
+          for (const way of [1, -1]) {
+            tower.go(id);
+            if (tower.mode === "info") document.getElementById("ok").click();
+            for (let k = 0; k < 20 && tower.mode === "play"; k++) {
+              const rooms = tower.level.rooms.map((_, i) => i);
+              if (way < 0) rooms.reverse();
+              if (!rooms.some((i) => tower.level.rooms[i] && tower.tap(i))) break;
+              rest();
+            }
+            for (let n = 0; n < 60 && tower.mode === "play"; n++) tower.tick(0.05);
+            const far = document.getElementById("u1");
+            if (tower.mode === "over" && !tower.sim.outcome?.won && !!far === late)
+              return { id, hist: tower.hist.length, card: document.getElementById("card").textContent };
+          }
+        return null;
+      },
+      [from, late],
+    );
+  const lost = await fall(8, true);
+  check(lost, "nobody lost a tower some rooms after the mistake");
+  if (!lost) return;
+  const n = +/(\d+) rooms ago he could still win/.exec(lost.card)?.[1];
+  check(n > 1 && lost.card.includes(`${n} rooms back`), `${lost.id}: the card says`, lost.card);
+  await look("lost some rooms ago");
+  await page.waitForTimeout(900);
+  /* one room back: still lost, and the hint says so */
+  await page.click("#u1");
+  await page.evaluate(() => tower.hint());
+  const tip = await page.textContent("#tip");
+  check(/^He can't win from here/.test(tip), "one room back, and the hint says", tip);
+  check(n === 2 || tip.includes(`${n - 1} rooms ago he still could`), "one room back, and the hint says", tip);
+  await look("the hint");
+  /* and all the way: there it has a room for him */
+  await page.evaluate((n) => {
+    for (let k = 1; k < n; k++) tower.undo();
+    tower.hint();
+  }, n);
+  check(/^Go to the ringed room/.test(await page.textContent("#tip")), "the rooms taken back don't help");
+  const now = await fall(0, false);
+  check(now && /Take it back/.test(now.card) && !/rooms ago/.test(now.card), "only the last room", now?.card);
+};
+
 /** Number tower: somebody who had done all 47 sees that there are more. A tower that is empty falls on the next one, a room taken back stands
  * it up again, one goes up it and through the hole, and the card says what lay under it. */
 const fallingTowers = async (page, check, look) => {
@@ -8781,6 +8839,7 @@ for (const size of SIZES) {
   if (games.includes("keep-them-warm"))
     jobs.push({ run: (b) => visit(b, "last good hour", size, false, lastGoodHour) });
   if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "snowmen", size, false, snowmen) });
+  if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "lost rooms ago", size, false, lostRoomsAgo) });
   if (games.includes("number-tower")) jobs.push({ run: (b) => visit(b, "falling towers", size, false, fallingTowers) });
 
   if (games.includes("save-the-dog"))
