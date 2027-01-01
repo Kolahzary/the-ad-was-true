@@ -7988,6 +7988,45 @@ const whatItWas = async (page, check, look) => {
     await look(`lost by a ${by} ${bigger}`);
   }
 };
+/** Small fish, big sea: somebody who had finished it finds more seas, and the octopus makes it dark. */
+const blackInk = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}small-fish-big-sea/index.html`);
+  await page.waitForFunction(() => window.reef?.mode);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(reef.ids.slice(0, 25).map((id) => [id, 2]));
+    localStorage.fish = JSON.stringify({ done, whole: {}, pearl: {}, seen: true });
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.reef?.mode === "menu");
+  const total = await page.textContent("#total");
+  check(total === "10 new seas are waiting!25 of 35 seas", "the menu says", total);
+  check((await page.textContent("#go")) === "Sea 26", "the next sea isn't the first new one");
+  await look("new seas");
+  await page.click("#go");
+  const met = await page.evaluate(() => {
+    const { s } = reef,
+      o = s.fish.find((f) => f.kind === "octopus");
+    /* nobody else near, and then right beside him */
+    Object.assign(s, { x: o.x - 1, y: o.y, safe: 0 });
+    reef.pull = [0.01, 0];
+    for (let n = 0; n < 12; n++) reef.tick(0.05);
+    return { ink: s.ink.length, hidden: s.hidden, says: document.getElementById("say").textContent };
+  });
+  check(met.ink === 1 && met.hidden && met.says.startsWith("Dark!"), "beside the octopus", JSON.stringify(met));
+  await look("in the ink");
+  const rules = await page.evaluate(() => (goBack(), document.getElementById("card").textContent));
+  check(rules.includes("Nobody sees you in his ink"), "the rules say nothing about the octopus", rules);
+  await look("the rules with an octopus");
+  /* every new sea, as it begins */
+  for (const i of [26, 27, 28, 29, 30, 31, 32, 33, 34]) {
+    await page.evaluate((i) => {
+      reef.start(reef.ids[i]);
+      reef.pull = [0.01, 0];
+      for (let n = 0; n < 4; n++) reef.tick(0.05);
+    }, i);
+    await look(`sea ${i + 1}`);
+  }
+};
 /** Bring the sheep home: "the last field" is said once, and the pause card says who wants the driest clover. */
 const lastField = async (page, check, look) => {
   await page.goto(`${origin}${SITE}bring-the-sheep-home/index.html`);
@@ -9634,6 +9673,7 @@ for (const size of SIZES) {
     if (games.includes(g) && size === SIZES[0])
       jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, rewardFelt(g)) });
   if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "what it was", size, false, whatItWas) });
+  if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "black ink", size, false, blackInk) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "last field", size, false, lastField) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });

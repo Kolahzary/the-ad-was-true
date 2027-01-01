@@ -179,6 +179,42 @@ const no = (...a) => (bad++, console.error("  ", ...a)),
   );
 }
 
+{
+  /* the octopus: nobody sees you in his ink, at any size, for a while, and then he needs a rest */
+  const map = ["............", "............", "o@...B.....b", "............", "............"];
+  for (const size of [1, 4]) {
+    const s = big(tank(map, { hunters: { A: 6, B: 5 } }), size),
+      b = s.fish.find((f) => f.kind === "hunter" && !f.boss);
+    s.safe = 0;
+    b.a = Math.PI;
+    b.ends = [b.ends[0], b.ends[0]];
+    is(pull(s, 0, 0, 0.1).includes("inkoctopus"), true, `size ${size} gives him a fright`);
+    s.x = 1;
+    is(pull(s, 0, 0, S.INK - 1.2).includes("seenhunter"), false, `nobody sees size ${size} in the ink`);
+    is(s.hidden, true, "hidden in the ink");
+    b.a = Math.PI;
+    const l = pull(s, 0, 0, 3);
+    is(l.includes("seenhunter"), true, "and when it is gone they do");
+    is(l.includes("inkoctopus"), false, "he needs a rest");
+  }
+  const far = tank(map);
+  far.x = 6;
+  is(pull(far, 0, 0, 2).includes("inkoctopus"), false, "nobody near, no fright");
+  /* the stream takes the cloud along, and a rock stops it */
+  const r = tank([">>>>>>>>#...", "@o>>>>>>#...", ">>>>>>>>#..."]);
+  r.y = 1.5;
+  pull(r, 0, 0, 0.1);
+  const from = r.ink[0].x;
+  pull(r, 0, 0, 1);
+  is(r.ink[0].x - from > 2.5, true, "the ink goes with the stream");
+  pull(r, 0, 0, 3);
+  is(r.ink[0].x < 7.5, true, "and not into the rock");
+  /* what stings, stings in the dark too */
+  const j = tank(["@.o..j......"]);
+  j.safe = 0;
+  is(pull(j, 1, 0, 2.5).includes("stingjelly"), true, "a jellyfish in the ink");
+}
+
 /* ---------- the seas ---------- */
 const swim = (p, seed, care, pearl, slow, most = 170) => {
     const s = S.begin(p, seed),
@@ -192,7 +228,7 @@ const swim = (p, seed, care, pearl, slow, most = 170) => {
   shape = (p, wide = 16) => {
     const all = p.map.join("");
     if (p.map.some((r) => r.length !== wide)) no(p.name, "is not", wide, "wide");
-    if (/[^#k<>^v@*0-5fjxZA-Da-dTtUu.]/.test(all)) no(p.name, "has a strange letter");
+    if (/[^#k<>^v@*0-5fjxoZA-Da-dTtUu.]/.test(all)) no(p.name, "has a strange letter");
     for (const c of ["@", "*"]) is(all.split(c).length, 2, `${p.name}: number of ${c}`);
     for (const c of "TU") is(all.includes(c), all.includes(c.toLowerCase()), `${p.name}: both ends for ${c}`);
     for (const c of Object.keys(p.hunters))
@@ -207,8 +243,8 @@ const swim = (p, seed, care, pearl, slow, most = 170) => {
   every = CHAPTERS.flatMap((c) => c.seas),
   seas = every.slice(0, 15),
   told = [];
-is(every.length, 25, "seas");
-is(new Set(every.map((p) => p.id)).size, 25, "ids");
+is(every.length, 35, "seas");
+is(new Set(every.map((p) => p.id)).size, 35, "ids");
 for (const p of seas) {
   shape(p);
   if (!mine()) continue;

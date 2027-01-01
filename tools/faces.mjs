@@ -137,7 +137,7 @@ export const SETS = {
   "save-the-dog": [30, 25, 100, 10],
   "save-the-king": [25, 15, 15, 10],
   "slide-the-glass": [30, 15, 10],
-  "small-fish-big-sea": [15, 10],
+  "small-fish-big-sea": [15, 10, 10],
   "something-is-wrong": [36, 12],
   "spell-your-way-out": [25, 15],
   "spell-your-way-out-fa": [10],

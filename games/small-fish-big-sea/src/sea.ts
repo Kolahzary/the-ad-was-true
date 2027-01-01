@@ -19,7 +19,7 @@ export const SPEED = [1, 4.3, 4.2, 4.05, 3.9, 3.8, 3.7];
 export const NEED = [0, 6, 12, 22, 36, 60, 999];
 const WORTH = [1, 2, 4, 7, 12, 20, 30];
 export const HEARTS = 3;
-export type Kind = "bug" | "fish" | "spike" | "hunter" | "shark" | "jelly" | "urchin" | "turtle";
+export type Kind = "bug" | "fish" | "spike" | "hunter" | "shark" | "jelly" | "urchin" | "turtle" | "octopus";
 export interface Fish {
   kind: Kind;
   size: number;
@@ -70,9 +70,11 @@ export interface Sea {
   bites: number;
   /** The turtle you are under. */
   under: Fish | null;
+  /** Black clouds: where, and for how many seconds more. */
+  ink: { x: number; y: number; t: number }[];
 }
 export type Note = {
-  t: "eat" | "grow" | "bite" | "sting" | "pearl" | "seen" | "wake" | "won" | "lost" | "net" | "tired" | "tight";
+  t: "eat" | "grow" | "bite" | "sting" | "pearl" | "seen" | "wake" | "won" | "lost" | "net" | "tired" | "tight" | "ink";
   x: number;
   y: number;
   n: number;
@@ -112,6 +114,7 @@ export const begin = (plan: Plan, seed = 7, hearts = HEARTS): Sea => {
     tight: false,
     bites: 0,
     under: null,
+    ink: [],
   };
   const at = (c: string): [number, number] | null => {
     for (let j = 0; j < s.h; j++) {
@@ -153,6 +156,7 @@ export const begin = (plan: Plan, seed = 7, hearts = HEARTS): Sea => {
       else if (c === "f") add("spike", 2, x, y);
       else if (c === "j") add("jelly", 9, x, y);
       else if (c === "x") add("urchin", 9, x, y);
+      else if (c === "o") add("octopus", 9, x, y, { a: 0, t: 0 });
       else if (c === "Z") add("shark", 6, x, y, { mood: "sleep" });
       else if (c === "T" || c === "U") {
         add("turtle", 9, x, y, { ends: [[x, y], at(c.toLowerCase()) ?? [x, y]], leg: 1, wait: 1 });
@@ -221,6 +225,19 @@ export const sees = (s: Sea, x: number, y: number, u: number, v: number) => {
   for (let i = 1; i < n; i++) if (cell(s, x + ((u - x) * i) / n, y + ((v - y) * i) / n) === "#") return false;
   return true;
 };
+/** An octopus gets a fright when you come so close, and after that he needs a while. */
+export const FRIGHT = 1.25,
+  INK = 6,
+  REST = 11;
+/** How wide a cloud is: it spreads quickly and goes slowly. */
+export const cloud = (t: number) => 2.3 * Math.min(1, (INK - t) * 2.5, 0.35 + t * 0.6);
+/** Is there ink on the line between two points? */
+const black = (s: Sea, x: number, y: number, u: number, v: number) =>
+  s.ink.some((c) => {
+    const l = (u - x) ** 2 + (v - y) ** 2,
+      k = l ? Math.max(0, Math.min(1, ((c.x - x) * (u - x) + (c.y - y) * (v - y)) / l)) : 0;
+    return Math.hypot(x + (u - x) * k - c.x, y + (v - y) * k - c.y) < cloud(c.t) * 0.85;
+  });
 /* ---------- ways through the sea, on a grid of half tiles ---------- */
 const ways = new WeakMap<string[], Map<number, Int16Array>>();
 let line = new Int32Array(0);
@@ -351,7 +368,19 @@ export const step = (s: Sea, dx: number, dy: number, dt: number, note: (n: Note)
   }
   [s.x, s.y] = swim(s, s.x, s.y, s.x + (s.vx + cx) * dt, s.y + (s.vy + cy) * dt, r);
   if (want > 0.08) s.a = turn(s.a, Math.atan2(dy, dx), dt * 12);
-  s.hidden = (cell(s, s.x, s.y) === "k" && s.size <= 3) || !!lift;
+  if (s.ink.length) {
+    /* the stream takes the ink along, as it does with the small ones */
+    for (const c of s.ink) {
+      c.t -= dt;
+      /* also a stream that begins right beside it */
+      const k =
+        FLOW[cell(s, c.x, c.y)] ??
+        Object.entries(FLOW).find(([q, [x, y]]) => cell(s, c.x + x * 1.1, c.y + y * 1.1) === q)?.[1];
+      if (k && cell(s, c.x + k[0] * 0.8, c.y + k[1] * 0.8) !== "#") ((c.x += k[0] * 3 * dt), (c.y += k[1] * 3 * dt));
+    }
+    s.ink = s.ink.filter((c) => c.t > 0);
+  }
+  s.hidden = (cell(s, s.x, s.y) === "k" && s.size <= 3) || !!lift || black(s, s.x, s.y, s.x, s.y);
   s.noise = Math.hypot(s.vx, s.vy) / top;
   const hurt = (f: Fish | null, t: "bite" | "sting" | "net") => {
     if (s.safe > 0) return;
@@ -381,7 +410,7 @@ export const step = (s: Sea, dx: number, dy: number, dt: number, note: (n: Note)
     }
     live(s, f, dt, note);
     if (s.over) return;
-    if (f.kind === "turtle") continue;
+    if (f.kind === "turtle" || f.kind === "octopus") continue;
     /* who touches whom */
     const d = Math.hypot(f.x - s.x, f.y - s.y),
       q = f.kind === "bug" ? 0.35 : f.kind === "jelly" ? 0.5 : f.kind === "urchin" ? 0.45 : R[f.size];
@@ -469,6 +498,14 @@ const live = (s: Sea, f: Fish, dt: number, note: (n: Note) => void) => {
   const d = Math.hypot(f.x - s.x, f.y - s.y);
   f.t -= dt;
   if (f.kind === "urchin") return;
+  if (f.kind === "octopus") {
+    if (f.t <= 0 && d < FRIGHT + R[s.size]) {
+      f.t = REST;
+      s.ink.push({ x: f.x, y: f.y, t: INK });
+      note({ t: "ink", x: f.x, y: f.y, n: 0, who: f });
+    }
+    return;
+  }
   if (f.kind === "bug") {
     f.x = f.hx + Math.sin(s.time * 0.9 + f.n) * 0.22;
     f.y = f.hy + Math.cos(s.time * 0.7 + f.n * 2) * 0.22;
@@ -493,7 +530,8 @@ const live = (s: Sea, f: Fish, dt: number, note: (n: Note) => void) => {
     else f.y = y;
     return;
   }
-  const seen = !s.hidden && s.safe <= 0.6 && sees(s, f.x, f.y, s.x, s.y);
+  const seen =
+    !s.hidden && s.safe <= 0.6 && sees(s, f.x, f.y, s.x, s.y) && !(s.ink.length && black(s, f.x, f.y, s.x, s.y));
   if (f.kind === "fish" || f.kind === "spike") {
     const eats = f.kind === "fish" && s.size > f.size;
     if (eats && d < 1.6 + R[s.size] && seen) {

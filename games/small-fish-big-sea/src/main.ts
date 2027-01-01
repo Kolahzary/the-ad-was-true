@@ -14,7 +14,7 @@ import {
   show,
   still,
 } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { daily } from "./daily.ts";
 import { DAYS } from "./days.ts";
 import { ground, sea, you } from "./draw.ts";
@@ -32,7 +32,7 @@ interface Save {
   today: { day: number; row: number };
 }
 const seas = CHAPTERS.flatMap((c) => c.seas),
-  /** Those that came later. */
+  /** Those after the first fifteen. */
   later = seas.slice(15);
 let save: Save = { done: {}, whole: {}, pearl: {}, seen: false, today: { day: 0, row: 0 } },
   now: S.Plan = seas[0],
@@ -42,6 +42,8 @@ let save: Save = { done: {}, whole: {}, pearl: {}, seen: false, today: { day: 0,
   owed = 0,
   /** The sea stands still until you move for the first time. */
   waits = true,
+  /** Has the octopus been met in this try? */
+  inked = false,
   falls = 0,
   /** What took the last heart. */
   hurtBy: "bite" | "sting" | "net" = "bite",
@@ -141,6 +143,7 @@ const set = (p: S.Plan, hearts = S.HEARTS) => {
   s = S.begin(p, 7 + Math.floor(Math.random() * 900), hearts);
   owed = mouth = grown = jolt = after = 0;
   waits = true;
+  inked = false;
   drag = null;
   pops = [];
   air.hunted = false;
@@ -165,6 +168,8 @@ const start = (id: string) => {
   between.played(isToday() ? now.name : `Sea ${i + 1}, ${now.name}`, now.id);
 };
 const at = (x: number, y: number): [number, number] => [(x - v.x) * v.u, (y - v.y) * v.u];
+/** Is there one of these in this sea? */
+const has = (c: string) => now.map.some((r) => r.includes(c));
 const pop = (x: number, y: number, c: string) => pops.push({ x, y, t: 0, c });
 const FOAM = ["#fff", "#d9f6ff", "#a8e4f5"];
 const note = (n: S.Note) => {
@@ -197,7 +202,9 @@ const note = (n: S.Note) => {
           : n.t === "bite"
             ? [
                 "Bleh! You taste of shrimp, and are spat out again.",
-                "Spat out again. Get out of sight, behind a rock or into the kelp.",
+                has("o") && !has("k")
+                  ? "Spat out again. Get out of sight, into the black ink."
+                  : "Spat out again. Get out of sight, behind a rock or into the kelp.",
                 "You don't taste any better the third time.",
               ][s.bites % 3]
             : w?.kind === "spike"
@@ -217,13 +224,19 @@ const note = (n: S.Note) => {
   if (n.t === "tight" && mode === "play") say("Full! But it is too narrow here to grow.", 3);
   if (n.t === "seen") play("seen");
   if (n.t === "tired") play("tired");
+  if (n.t === "ink") {
+    play("ink");
+    bits.burst(x, y, 16, ["#1c1640", "#2f2763", "#4a3f8a"], 130, -20, v.u * 0.16, 1, 0);
+    if (mode === "play" && !inked) say("Dark! As long as you stay in it, nobody sees you.", 3.5);
+    inked = true;
+  }
   if (n.t === "wake") (play("shark"), mode === "play" && say("He is awake! Out of his sight, quickly.", 3));
   if (n.t === "won") {
     play("won");
     bits.burst(x, y, 40, ["#ffc928", "#fff", "#ff9ecb"], 260, 60, v.u * 0.15, 1.4, 1);
   }
   if (n.t === "lost") play("lost");
-  if (n.t !== "seen" && n.t !== "tired" && mode === "play") hud();
+  if (n.t !== "seen" && n.t !== "tired" && n.t !== "ink" && mode === "play") hud();
 };
 const starLine = (on: boolean, t: string) =>
   `<li class="${on ? "on" : ""}"><s class="star${on ? " on" : ""}"></s>${t}</li>`;
@@ -310,6 +323,10 @@ const TOLD: [string, (p: S.Plan) => boolean][] = [
     "Nobody sees you under the turtle, up to middle size. Let go, and she takes you along.",
     (p) => p.map.some((r) => /[TU]/.test(r)),
   ],
+  [
+    "The octopus makes it dark when you come close, and then he needs a rest. Nobody sees you in his ink, at any size.",
+    () => has("o"),
+  ],
   ["Kelp hides you, up to middle size.", (p) => p.map.some((r) => r.includes("k"))],
   ["The stream carries small ones away.", (p) => p.map.some((r) => /[<>^v]/.test(r))],
   ["Jellyfish sting, always.", (p) => p.map.some((r) => r.includes("j"))],
@@ -352,9 +369,8 @@ const menu = () => {
   const n = seas.filter((x) => save.done[x.id]).length,
     to = seas.find((x, i) => !save.done[x.id] && isOpen(i)) ?? seas.find((x) => save.done[x.id] < 3) ?? seas[0],
     q = dayNow();
-  const fresh = n >= 15 && later.every((x) => !save.done[x.id]);
-  $("total").innerHTML =
-    `<b>${n}</b> of ${seas.length} seas${fresh ? `<br><b>${later.length} new seas are waiting!</b>` : ""}`;
+  $("total").innerHTML = `<b>${n}</b> of ${seas.length} seas`;
+  tellMore(save, (n) => `${n} new seas are waiting!`);
   $("go").textContent = !n ? "Play" : n === seas.length ? "Once more" : `Sea ${seas.indexOf(to) + 1}`;
   $("go").onclick = () => start(to.id);
   $("day").textContent =
