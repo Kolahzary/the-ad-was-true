@@ -1382,7 +1382,7 @@ const over = () => {
     /* mostly the mistake was some rooms before the one where he fell */
     const n = tooLate(level, hist),
       far = n > 1;
-    c.innerHTML = `<h2>${t(LOST[lossCause]?.lost ?? "He lost")}</h2><p>${why(o.reason)}${snowSays()}${flatSays()}${far ? ` ${t("{n} rooms ago he could still win.", { n })}` : ""}</p><button class="go" id="ub">${far ? t("{n} rooms back", { n }) : t("Take it back")}</button><div class="two">${far ? `<button id="u1">${t("Take it back")}</button>` : ""}<button id="ag">${t("Start over")}</button><button id="lv">${t("Levels")}</button></div>`;
+    c.innerHTML = `<h2>${t(LOST[lossCause]?.lost ?? "He lost")}</h2><p>${why(o.reason)}${snowSays()}${flatSays()}${far ? ` ${t("He could still win {n} rooms ago.", { n })}` : ""}</p><button class="go" id="ub">${far ? t("{n} rooms back", { n }) : t("Take it back")}</button><div class="two">${far ? `<button id="u1">${t("Take it back")}</button>` : ""}<button id="ag">${t("Start over")}</button><button id="lv">${t("Levels")}</button></div>`;
     $("ub").onclick = () => undo(n);
     if (far) $("u1").onclick = () => undo();
   }

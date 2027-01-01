@@ -2126,10 +2126,10 @@ const lostRoomsAgo = async (page, check, look) => {
   const lost = await fall(8, true);
   check(lost, "nobody lost a tower some rooms after the mistake");
   if (!lost) return;
-  const n = +/(\d+) rooms ago he could still win/.exec(lost.card)?.[1];
+  const n = +/He could still win (\d+) rooms ago/.exec(lost.card)?.[1];
   check(n > 1 && lost.card.includes(`${n} rooms back`), `${lost.id}: the card says`, lost.card);
-  await look("lost some rooms ago");
   await page.waitForTimeout(900);
+  await look("lost some rooms ago");
   /* one room back: still lost, and the hint says so */
   await page.click("#u1");
   await page.evaluate(() => tower.hint());

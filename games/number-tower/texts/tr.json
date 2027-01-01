@@ -60,7 +60,7 @@
   "He lost": "Kaybetti",
   "Take it back": "Geri al",
   "{n} rooms back": "{n} oda geri al",
-  "{n} rooms ago he could still win.": "{n} oda önce hâlâ kazanabilirdi.",
+  "He could still win {n} rooms ago.": "Daha {n} oda önce kazanabilirdi.",
   "He can't win from here. Take a room back.": "Buradan kazanamaz. Bir oda geri al.",
   "He can't win from here. {n} rooms ago he still could.": "Buradan kazanamaz. {n} oda önce hâlâ kazanabilirdi.",
   "Go to the ringed room. A hint costs one star.": "Halkalı odaya git. İpucu bir yıldız götürür.",
