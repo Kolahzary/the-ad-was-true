@@ -226,6 +226,21 @@ levels.forEach((l, i) => {
       if (/in the alley,|nothing to do|could wait|waited at the pump/.test(why)) seen[there]++;
     }
   ok(Object.values(seen).every(Boolean), "not every left side was seen:", JSON.stringify(seen));
+  /* the same on the right: some evenings have no buckets */
+  const right = { none: 0, buckets: 0 };
+  for (const l of levels) {
+    const f = play(l, () => 8.7);
+    if (f.over !== "lost") continue;
+    const why = whyLost(f, l);
+    ok(
+      /at the buckets/.test(why) ? l.buckets : !l.buckets && /^.*Right of the street/.test(why),
+      l.id,
+      "on the right:",
+      why,
+    );
+    right[l.buckets ? "buckets" : "none"]++;
+  }
+  ok(right.none && right.buckets, "not every right side was seen:", JSON.stringify(right));
 }
 {
   /* people who walk about: "nothing to do" counts only the seconds in which nothing was there, and not those in which they filled a barrel */
@@ -250,7 +265,7 @@ levels.forEach((l, i) => {
         there = f.been.map((p, i) => (p === "barrel" ? (had[i + 1] ?? had[i]) : null)).slice(-15),
         empty = there.filter((q) => q === false).length,
         full = there.filter((q) => q).length;
-      if (/nothing to do/.test(why)) {
+      if (/Left of the street/.test(why)) {
         seen.nothing++;
         ok(
           Math.abs(+why.match(/for (\d+) of/)[1] - empty) <= 1,

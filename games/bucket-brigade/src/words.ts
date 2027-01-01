@@ -91,6 +91,12 @@ const reason = (f: Fire, l: Level): string => {
         )
       : t("The barrel could wait: you were there for {n} of the last {all} seconds.", v);
   }
+  /* some evenings have no buckets at all */
+  if (belt >= 5 && !l.buckets)
+    return t("Right of the street there was nothing to do: you stood there for {n} of the last {all} seconds.", {
+      n: belt,
+      all,
+    });
   if (belt >= 5)
     return t(
       "Enough is enough: for {n} of the last {all} seconds you were at the buckets, and nobody was on the street.",
