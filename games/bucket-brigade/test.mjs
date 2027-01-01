@@ -214,11 +214,60 @@ levels.forEach((l, i) => {
         there = l.side ? "alley" : !b ? "nothing" : b.who === "pump" ? "pump" : "barrel";
       if (/you were in the alley/.test(why)) ok(there === "alley", l.id, "has no alley:", why);
       if (/nothing to do/.test(why)) ok(there === "nothing", l.id, "has something on the left:", why);
-      if (/barrel could wait/.test(why)) ok(there === "barrel", l.id, "has no barrel any more:", why);
+      if (/drops were still missing/.test(why)) ok(there === "barrel", l.id, "has no barrel any more:", why);
+      if (/barrel could wait/.test(why))
+        ok(
+          l.barrels?.some((q) => q.who !== "pump"),
+          l.id,
+          "never had a barrel:",
+          why,
+        );
       if (/pump could wait|waited at the pump/.test(why)) ok(there === "pump", l.id, "has no pump:", why);
       if (/in the alley,|nothing to do|could wait|waited at the pump/.test(why)) seen[there]++;
     }
   ok(Object.values(seen).every(Boolean), "not every left side was seen:", JSON.stringify(seen));
+}
+{
+  /* people who walk about: "nothing to do" counts only the seconds in which nothing was there, and not those in which they filled a barrel */
+  const seen = { nothing: 0, filled: 0 };
+  let n = 5;
+  const dice = () => ((n = (n * 1103515245 + 12345) & 0x7fffffff) >>> 8) / 0x7fffff;
+  for (const l of levels.filter((l) => !l.side))
+    for (let i = 0; i < 40; i++) {
+      let to = 5,
+        until = 0;
+      const had = [],
+        f = play(l, (f) => {
+          had[Math.floor(f.t)] = !!l.barrels?.[f.barrel];
+          if (f.t >= until) {
+            to = [1.3, 1.3, 5, 8.7][Math.floor(dice() * 4)];
+            until = f.t + 2 + dice() * 9;
+          }
+          return to;
+        });
+      if (f.over !== "lost") continue;
+      const why = whyLost(f, l),
+        there = f.been.map((p, i) => (p === "barrel" ? (had[i + 1] ?? had[i]) : null)).slice(-15),
+        empty = there.filter((q) => q === false).length,
+        full = there.filter((q) => q).length;
+      if (/nothing to do/.test(why)) {
+        seen.nothing++;
+        ok(
+          Math.abs(+why.match(/for (\d+) of/)[1] - empty) <= 1,
+          l.id,
+          "empty for",
+          empty,
+          "seconds, full for",
+          full,
+          why,
+        );
+        ok(empty + 1 >= full, l.id, "was mostly filled:", empty, full, why);
+      } else if (/barrel could wait: [^,]*\.$/.test(why)) {
+        seen.filled++;
+        ok(full + 1 >= empty || empty <= 5, l.id, "was mostly empty:", empty, full, why);
+      }
+    }
+  ok(seen.nothing > 9 && seen.filled > 9, "too few of them to say anything:", JSON.stringify(seen));
 }
 {
   const l = levels.find((q) => q.id === "greedy"),
