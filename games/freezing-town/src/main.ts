@@ -530,6 +530,9 @@ const happen = () => {
         play("cold");
         say(t("Brr!"), { x: p.x, y: p.y - 50 }, "#a9dcff");
         once("cold", t("Too cold! They turn round before they freeze, if they can."));
+      } else if (indoors(p)) {
+        play("cold");
+        say(t("Brr!"), { x: p.x, y: p.y - 74 }, "#a9dcff");
       }
     } else if (e.e === "froze") {
       const p = game.people[e.id];
@@ -646,6 +649,10 @@ const lampOf = (p: Person) =>
   (p.state !== "rest" || (p.coming && p.moving)) && p.state !== "frozen" && p.state !== "lost";
 const indoors = (p: Person) =>
   p.state === "rest" && p.house >= 0 && Math.hypot(p.x - game.pads[p.house].x, p.y - game.pads[p.house].y) < 6;
+/** How warm the coldest one in a house is, 1 if nobody is there. Below CHILLY they would rather be at the fire. */
+const CHILLY = 0.45,
+  coldest = (h: Town["pads"][number]) =>
+    game.people.reduce((w, p) => (p.house >= 0 && game.pads[p.house] === h && indoors(p) ? Math.min(w, p.warm) : w), 1);
 const windAt = () => 0.12 + storm * 0.9;
 const scene = (dt: number) => {
   const g = pen.g,
@@ -1173,6 +1180,18 @@ const signs = () => {
     o = game.outcome;
   if (o?.won) return;
   const z = Math.max(k, 0.95);
+  const warmth = (x: number, y: number, w: number, warm: number) => {
+    const low = warm < TURN,
+      thick = (w * 3.5) / 19;
+    rr(x - w / 2 - 1.5, y - 1.5, w + 3, thick + 3 * z, 4);
+    g.fillStyle = low && Math.sin(time * 12) > 0 ? "#fff" : C.ink;
+    g.fill();
+    if (warm > 0.02) {
+      rr(x - w / 2, y, w * warm, thick, 2);
+      g.fillStyle = low ? "#59b7ff" : warm < 0.5 ? "#ffd23c" : "#ff9a2e";
+      g.fill();
+    }
+  };
   game.pads.forEach((p) => {
     if (p.level >= p.max || (p.level && p.kind !== "furnace")) return;
     const cost = game.cost(p),
@@ -1260,17 +1279,12 @@ const signs = () => {
       continue;
     }
     if (p.warm > (p.state === "rest" && game.warmAt(p) ? 0.35 : 0.75)) continue;
-    const bw = 19 * z,
-      by = y - (p.load ? 53 : 43) * k,
-      low = p.warm < TURN;
-    rr(x - bw / 2 - 1.5, by - 1.5, bw + 3, 6.5 * z, 4);
-    g.fillStyle = low && Math.sin(time * 12) > 0 ? "#fff" : C.ink;
-    g.fill();
-    if (p.warm > 0.02) {
-      rr(x - bw / 2, by, bw * p.warm, 3.5 * z, 2);
-      g.fillStyle = low ? "#59b7ff" : p.warm < 0.5 ? "#ffd23c" : "#ff9a2e";
-      g.fill();
-    }
+    warmth(x, y - (p.load ? 53 : 43) * k, 19 * z, p.warm);
+  }
+  /* nobody sees who is in a house, so it shows how warm the coldest of them is */
+  for (const p of game.pads) {
+    const warm = coldest(p);
+    if (warm < CHILLY) warmth(X(p.x), Y(p.y) - 62 * k, 30 * z, warm);
   }
 };
 /** A little bell, for the forecast and the card that explains it. */
@@ -2066,6 +2080,7 @@ Object.assign(window, {
     levels,
     spots: SPOTS,
     onScreen,
+    coldest,
     turn,
     /** For looking at what they say. */
     NEW: Object.keys(NEW),

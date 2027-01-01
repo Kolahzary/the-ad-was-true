@@ -2042,6 +2042,66 @@ const halfMachine = async (page, check) => {
   check((await has()) === 0, "an emptied board comes back with", await has());
 };
 
+/** Freezing town: nobody sees who is in a house, so above it stands how warm the coldest of them is, but only when somebody gets cold. */
+const coldHouse = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}freezing-town/index.html`);
+  await page.waitForFunction(() => window.town?.mode);
+  /* the clock belongs to the visit, or the night goes on while it looks */
+  await stopTime(page);
+  /* two people in the first house, one of them that warm, and what the picture shows above its roof */
+  const shown = (warm) =>
+    page.evaluate((warm) => {
+      const g = town.game,
+        h = g.pads.findIndex((p) => p.kind === "house");
+      g.pads[h].level = 1;
+      g.heat = 20;
+      for (const p of g.people) p.warm = 1;
+      if (warm !== null)
+        for (const [i, w] of [
+          [0, 0.9],
+          [1, warm],
+        ])
+          Object.assign(g.people[i], {
+            state: "rest",
+            job: null,
+            spot: -1,
+            house: h,
+            warm: w,
+            x: g.pads[h].x,
+            y: g.pads[h].y,
+          });
+      town.tick(0);
+      const q = town.onScreen(g.pads[h]),
+        cv = document.getElementById("cv"),
+        k = cv.width / innerWidth,
+        box = cv.getContext("2d").getImageData((q.x - 24) * k, (q.y - 90) * k, 48 * k, 50 * k).data,
+        count = { yellow: 0, blue: 0 };
+      for (let i = 0; i < box.length; i += 4) {
+        const is = (r, g, b) => Math.abs(box[i] - r) + Math.abs(box[i + 1] - g) + Math.abs(box[i + 2] - b) < 12;
+        if (is(255, 210, 60)) count.yellow++;
+        if (is(89, 183, 255)) count.blue++;
+      }
+      return count;
+    }, warm);
+  await page.evaluate(() => town.go({ ...town.levels.find((l) => l.id === "the-long-one"), fresh: [] }));
+  const empty = await shown(null),
+    warm = await shown(0.8),
+    chilly = await shown(0.4),
+    low = await shown(0.2);
+  check(empty.yellow + empty.blue < 5, "a bar above an empty house", JSON.stringify(empty));
+  check(warm.yellow + warm.blue < 5, "a bar above a house where everybody is warm", JSON.stringify(warm));
+  check(
+    chilly.yellow > 20 && chilly.blue < 5,
+    "nobody sees that somebody in the house gets cold",
+    JSON.stringify(chilly),
+  );
+  check(
+    low.blue > 12 && low.yellow < 5,
+    "nobody sees that somebody in the house is about to freeze",
+    JSON.stringify(low),
+  );
+  await look("cold in the house");
+};
 /** Freezing town: somebody who had finished it finds more nights and keeps the endless ones. A tap lights a small fire, and only the one that was meant. */
 const smallFires = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -7675,7 +7735,11 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "no jam", size, false, noJam) },
       { run: (b) => visit(b, "two belts", size, false, twoBelts) },
     );
-  if (games.includes("freezing-town")) jobs.push({ run: (b) => visit(b, "small fires", size, false, smallFires) });
+  if (games.includes("freezing-town"))
+    jobs.push(
+      { run: (b) => visit(b, "small fires", size, false, smallFires) },
+      { run: (b) => visit(b, "cold house", size, false, coldHouse) },
+    );
   if (games.includes("army-and-gates"))
     jobs.push({ few: true, run: (b) => visit(b, "railings", size, 1500, railings) });
   if (games.includes("the-little-hotel")) {
