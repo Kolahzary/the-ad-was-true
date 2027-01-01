@@ -23,7 +23,7 @@
   "forbidden": [{ "x": 0, "y": 64, "w": 130, "h": 150 }],
   "props": [{ "id": "boulder", "shape": "ball", "r": 28, "x": 40, "y": 318 }],
   "gates": [{ "x": 74, "y": 280, "w": 12, "h": 60, "at": 4.5 }],
-  "flowers": [{ "x": 264, "y": 64, "nectar": 42 }],
+  "flowers": [{ "x": 264, "y": 64, "nectar": 28 }],
   "dogs": [{ "id": "dog", "x": 60, "y": 102 }],
   "hives": [{ "x": 342, "y": 660, "count": 8, "delay": 0.5 }],
   "solution": {

@@ -538,7 +538,15 @@ for (const [i, id] of ids.entries()) {
       byHim = lazily(level, smallArches(level, 30)),
       rooted = lazily(level, rootedArches(level, 60)),
       dots = [20, 200, 380].filter((x) => playOut(level, { lines: [[{ x, y: 540 }]] }).outcome?.won).length,
-      bare = playOut({ ...level, flowers: [] }).outcome;
+      bare = playOut({ ...level, flowers: [] }).outcome,
+      /* a stick as long as a finger is wide, somewhere: it must not be the road or the lid. Where a boulder can be stopped by one, that is the idea */
+      sticks = [];
+    for (let x = 20; x < 390; x += 12)
+      for (let y = 70, k = 0; y < 480; y += 17, k++) {
+        const [a, b] = [[7, 0], [0, 7], [5, 5], [5, -5]][(k + x / 4) % 4 | 0]; // prettier-ignore
+        if (playOut(level, { lines: [[{ x: x - a, y: y - b }, { x: x + a, y: y + b }]] }).outcome?.won) sticks.push(`${x},${y}`); // prettier-ignore
+      }
+    check(id === "keep-it-open" || sticks.length <= 2, id.padEnd(20), `short sticks that win: ${sticks.length} of 775, at most 2`, sticks.slice(0, 5).join(" ")); // prettier-ignore
     check(
       rings <= 2 && lids <= 2 && arches <= 2 && byHim <= 4 && rooted <= 4 && !dots && bare?.won === false,
       id.padEnd(20),

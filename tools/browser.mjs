@@ -7080,6 +7080,10 @@ const flowerLosses = async (page, check, look) => {
       [10, 560],
       [30, 560],
     ],
+    HOLE = [
+      [242, 172],
+      [308, 172],
+    ],
     lid = (x) => [
       [x - 54, 222],
       [x + 54, 222],
@@ -7092,22 +7096,15 @@ const flowerLosses = async (page, check, look) => {
     ["no lid", "dinner-time", [DOT], "The flower was empty"],
     ["the lid too early", "dinner-time", [DOT, [[50, 192], [174, 192], 1.5]], "They had no way to the flower"],
     /* he walks on, down into the pit with the flower */
-    ["no bridge", "over-the-flowers", [DOT], "He was in their way to the flower, or too close to it"],
+    ["no bridge", "over-the-flowers", [DOT], "He walked down to the flower, and they were there"],
+    /* a long straight roof: both its ends are far from him, and it was over him all the same */
+    ["a long roof without feet", "buying-time", [HOLE, [[104, 214], [268, 214], 5.5]], "They found a gap. Close every side"], // prettier-ignore
+    /* the hole is shut, and that is no roof */
+    ["only the hole", "buying-time", [HOLE], "The flower was empty"],
     /* here the first line counts, and it really fell in */
     ["a line in the water", "a-present", [DOT], "Your line fell in the water"],
-    /* the flower is empty and the hole shut: then it was the roof */
-    [
-      "a roof without feet",
-      "buying-time",
-      [
-        [
-          [242, 172],
-          [308, 172],
-        ],
-        [[150, 212], [222, 212], 5.5],
-      ],
-      "The roof held at first, then they pushed it aside",
-    ],
+    /* the flower is empty and the hole shut: then it was the roof. A flat one lies on their heads and never kept anybody out */
+    ["a roof without feet", "buying-time", [HOLE, [[150, 212], [222, 212], 5.5]], "They found a gap. Close every side"],
   ]) {
     await page.evaluate((id) => dogs.go(id), id);
     await page.evaluate(() => dogs.tick(1 / 60));
@@ -7124,6 +7121,30 @@ const flowerLosses = async (page, check, look) => {
     check(card.includes(says), `${what}: the card says`, card);
     await look(what);
   }
+  /* with a finger: the roof a moment too early. The pot runs dry in the middle of the line */
+  await page.evaluate(() => dogs.go("buying-time"));
+  await page.evaluate(() => dogs.tick(1 / 60));
+  const stroke = async (...line) => {
+    const at = await page.evaluate((line) => {
+      const { OX, OY, S, roof } = dogs.view();
+      return line.map(([x, y]) => [OX + x * S, OY + (roof - y) * S]);
+    }, line);
+    await page.mouse.move(...at[0]);
+    await page.mouse.down();
+    for (const p of at.slice(1)) await page.mouse.move(...p, { steps: 8 });
+    await page.mouse.up();
+  };
+  await stroke(...HOLE);
+  await page.evaluate(() => {
+    for (let i = 0; i < 120; i++) dogs.tick(1 / 60);
+  });
+  await stroke([138, 170], [138, 214], [232, 214], [232, 178]);
+  await page.evaluate(() => {
+    for (let i = 0; i < 2400 && document.getElementById("card").hidden !== false; i++) dogs.tick(1 / 60);
+  });
+  const early = await page.locator("#card").textContent();
+  check(early.includes("The pot was empty before your line was done"), "the roof too early: the card says", early);
+  await look("the roof too early");
 };
 
 /** A finger pushes a piece a little bit to the side: it stays in its row, and doesn't jump to where it would be seen best. */

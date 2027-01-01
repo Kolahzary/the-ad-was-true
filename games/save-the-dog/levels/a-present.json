@@ -2,8 +2,8 @@
   "id": "a-present",
   "name": "A present",
   "hint": "The bomb takes every bee near it along. Build it a road to the flower.",
-  "inkBudget": 172,
-  "stars": [152, 162],
+  "inkBudget": 196,
+  "stars": [176, 186],
   "duration": 12,
   "statics": [
     {
@@ -14,8 +14,8 @@
       ],
       "skin": "grass"
     },
-    { "type": "rect", "x": 96, "y": 176, "w": 18, "h": 34, "skin": "stone" },
-    { "type": "rect", "x": 196, "y": 64, "w": 164, "h": 60, "skin": "grass" },
+    { "type": "rect", "x": 96, "y": 176, "w": 18, "h": 24, "skin": "stone" },
+    { "type": "rect", "x": 224, "y": 64, "w": 136, "h": 60, "skin": "grass" },
     { "type": "rect", "x": 346, "y": 124, "w": 14, "h": 40, "skin": "stone" },
     { "type": "rect", "x": 30, "y": 64, "w": 40, "h": 20, "skin": "stone" }
   ],
@@ -30,7 +30,7 @@
       {
         "points": [
           [106, 226],
-          [212, 138]
+          [238, 138]
         ]
       }
     ],

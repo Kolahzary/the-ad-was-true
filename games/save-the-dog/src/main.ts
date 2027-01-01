@@ -138,7 +138,11 @@ let paths = new Map<object, Vec[]>();
 let end: { at: Vec; way: Vec[]; bee: boolean } | null = null;
 /** What happened to the lines, to explain a loss: what took them, and whether the bees were ever shut out. */
 let lost = "",
-  shutOut = false;
+  shutOut = false,
+  /* where there are flowers: whether there was ever a line over one of them */
+  hadRoof = false,
+  /* the pot ran dry in the middle of a line, and more was still to come */
+  cutShort = false;
 /** Whether the wind carried ink away, and where each line started. */
 let blown = false,
   born = new WeakMap<object, Vec>();
@@ -1080,7 +1084,7 @@ const load = (q: string) => {
   away = [];
   shake = overAt = inkFlash = lastCount = penLoud = 0;
   lost = "";
-  shutOut = blown = false;
+  shutOut = hadRoof = blown = cutShort = false;
   hit = null;
   waits = null;
   gauge = "";
@@ -1198,13 +1202,33 @@ const WHAT: Record<string, [string, string]> = {
   squashed: ["Squashed", "Squashed"],
   bomb: ["Too close to the bomb", "Too close to the bomb"],
 };
+/** A line lies above one of them, also where only its middle does. One that only shuts a hole in the floor is no roof. */
+const roofed = () =>
+  sim.strokes.some((k) =>
+    k.world.some((a, i, all) => {
+      const b = all[i + 1] ?? a,
+        n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 20) || 1;
+      return Array.from({ length: n + 1 }, (_, q) => [a.x + ((b.x - a.x) * q) / n, a.y + ((b.y - a.y) * q) / n]).some(
+        ([x, y]) =>
+          sim.dogs.some((d) => Math.abs(x - d.position.x) < 50 && y > d.position.y + 10 && y < d.position.y + 110),
+      );
+    }),
+  );
 /** Where there are flowers a loss is about them: passed by, not reached, or empty. Nothing if it was his roof that gave way after that. */
 const flowerSays = () => {
   const q = hit?.position ?? sim.dogs[0].position,
     far = (b: { position: Vec }) => Math.hypot(b.position.x - q.x, b.position.y - q.y),
     who = sim.bees.length ? sim.bees.reduce((a, b) => (far(b) < far(a) ? b : a)) : null,
     empty = sim.flowers.every((f) => !f.left);
-  if (empty && shutOut) return null;
+  if (
+    sim.walkers.some((w) => w.dog === hit) &&
+    sim.flowers.some((f) => f.left && Math.hypot(f.head.x - q.x, f.head.y - q.y) < 60)
+  )
+    return t("He walked down to the flower, and they were there. His way has to lead over it before he gets there.");
+  if (cutShort)
+    return t("The pot was empty before your line was done. Wait until the new ink is there, then draw it in one go.");
+  /* it was the roof then: pushed away, or never closed */
+  if (empty && hadRoof) return null;
   return t(
     empty
       ? "The flower was empty, and then they came for him. It only keeps them busy for a while."
@@ -1540,6 +1564,7 @@ const SAY: Record<string, string> = {
   "out of ink": "Not enough ink",
 };
 const dry = () => {
+  if (sim.inkComing && sim.liveStroke.length) cutShort = true;
   inkFlash = 1;
   play("empty");
   say(t(sim.inkComing ? "Empty for now. More ink is on its way." : "The ink pot is empty."), 2.5);
@@ -1577,6 +1602,7 @@ cv.addEventListener("pointerdown", (e) => {
   } catch {
     /* already gone */
   }
+  cutShort = false;
   sim.begin(inside(p));
   penInk = sim.inkLeft;
   aim(e);
@@ -1728,10 +1754,13 @@ const tick = (dt: number) => {
         (f) => (f.way === "right" ? p.x - a.x : f.way === "left" ? a.x - p.x : f.way === "up" ? p.y - a.y : 0) > 60,
       );
     }
+  if (sim.garden) hadRoof ||= roofed();
   if (sim.bees.length && !sim.routeOpen && !sim.finished && sim.beeClock > 1)
-    shutOut ||= sim.bees.some((b) =>
-      sim.dogs.some((d) => Math.hypot(b.position.x - d.position.x, b.position.y - d.position.y) < 130),
-    );
+    shutOut ||=
+      (!sim.garden || hadRoof) &&
+      sim.bees.some((b) =>
+        sim.dogs.some((d) => Math.hypot(b.position.x - d.position.x, b.position.y - d.position.y) < 130),
+      );
   if (!before && sim.outcome?.won)
     for (const b of sim.bees) {
       const p = b.position;
