@@ -1,7 +1,7 @@
 {
   "An island with a winding path. Orcs march down it, your soldiers march up": "یه جزیره با یه راه پیچ‌درپیچ. اورک‌ها ازش میان پایین، سربازهات می‌رن بالا",
   "Pause": "توقف",
-  "Hold the path": "راه رو نگه دار",
+  "Hold the path": "از راه دفاع کن",
   "Your castle": "قلعه‌ی تو",
   "The bridge is done. Here they come!": "پل تموم شد. دارن میان!",
   "The wall is broken": "دیوار شکست",
@@ -61,7 +61,7 @@
   "The orcs took your castle after {time}.": "اورک‌ها بعد از {time} قلعه‌ت رو گرفتن.",
   "You start with {n} extra coins next time.": "دفعه‌ی بعد با {n} سکه‌ی اضافه شروع می‌کنی.",
   "99% fail here": "۹۹٪ این‌جا می‌بازن",
-  "Only 1% can hold the path": "فقط ۱٪ می‌تونن راه رو نگه دارن",
+  "Only 1% can hold the path": "فقط ۱٪ می‌تونن از راه دفاع کنن",
   "Just 150 more coins…": "فقط ۱۵۰ سکه‌ی دیگه…",
   "Pick up the coins!": "سکه‌ها رو جمع کن!",
   "No, the COINS!": "نه، سکه‌ها رو!",
