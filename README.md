@@ -288,7 +288,7 @@ Bugs and ideas for later are in the issues.
   visitor and with everything version 1.7 had saved (`shared/saves.json`), starts a level, goes back and leaves. Any page error,
   missing file or file from another website fails it. It needs Chrome, or once
   `pnpm exec playwright-core install --only-shell chromium`. `PICTURES=out/look pnpm browser` keeps a picture of every step, and
-  `SIZES=800x1180` looks at another screen. GitHub's machines take one half each: `PART=1/2` and `PART=2/2` are together everything.
+  `SIZES=800x1180` looks at another screen. GitHub's machines take one third each: `PART=1/3`, `PART=2/3` and `PART=3/3` are together everything.
 - **Between the games** (`shared/test.mjs`): every game has its way back to the start page, and the "Carry on" card there shows
   the right game, or nothing on a first visit. Muting one game mutes all, also after going back to a version up to 1.7, where each had its own switch.
 - **Devices in step** (part of `shared/test.mjs`): the Worker with a real table, and two and three devices with it: at the same time, without

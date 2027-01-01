@@ -1,4 +1,4 @@
-# Tests every game, checks the types and opens everything in a browser before a change reaches main. Six machines share the work:
+# Tests every game, checks the types and opens everything in a browser before a change reaches main. Seven machines share the work:
 # together they do all that `pnpm test`, `pnpm types` and `pnpm browser` do. pages.yml uses this too, for a commit nobody has tested, and release.yml for every version.
 name: Tests
 on:
@@ -41,16 +41,20 @@ jobs:
               node telegram/news.test.mjs
               node telegram/languages.test.mjs
               pnpm -r --filter './games/*' --filter '!save-the-dog' --filter '!pull-the-pin' --filter '!dig-to-the-fish' --filter '!army-and-gates' --filter '!king-on-the-wall' --filter '!save-the-king' run test
-          # both halves use the Chrome that is on GitHub's machines. Together they are all of `pnpm browser`
-          - name: browser, one half
+          # all three use the Chrome that is on GitHub's machines. Together they are all of `pnpm browser`. Do they come close to timeout-minutes, add a fourth
+          - name: browser, first third
             run: |
               pnpm build
               pnpm types
-              PART=1/2 pnpm browser
-          - name: browser, other half
+              PART=1/3 pnpm browser
+          - name: browser, second third
             run: |
               pnpm build
-              PART=2/2 pnpm browser
+              PART=2/3 pnpm browser
+          - name: browser, last third
+            run: |
+              pnpm build
+              PART=3/3 pnpm browser
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
