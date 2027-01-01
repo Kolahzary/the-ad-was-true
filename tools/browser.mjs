@@ -6854,6 +6854,65 @@ const floorOfTheDay = async (page, check, look) => {
   check(now.today.row === 1 && now.half === undefined, "saved", JSON.stringify(now));
   check(JSON.stringify(now.done) === JSON.stringify(old.done), "it changes the stars", JSON.stringify(now.done));
 };
+/** Escape the zombies: bitten long after the real mistake. The card says how long ago there was a way out, and its button goes there. */
+const lostLongAgo = async (page, check, look) => {
+  const { levels } = await import("../games/escape-the-zombies/src/levels.ts"),
+    { bitten, dice } = await import("../games/escape-the-zombies/src/players.ts"),
+    R = await import("../games/escape-the-zombies/src/rules.ts"),
+    ends = levels.slice(5, 20).flatMap((l, i) => {
+      const end = bitten(R.read(l.map), dice(i));
+      return end ? [{ id: l.id, ...end, ago: R.lastWay(R.read(l.map), end.past).run() }] : [];
+    }),
+    late = ends.find((e) => e.ago > 2),
+    now = ends.find((e) => e.ago === 1);
+  await page.addInitScript(() => {
+    localStorage.zombies = JSON.stringify({ done: {}, known: [], seen: true });
+  });
+  await page.goto(`${origin}${SITE}escape-the-zombies/index.html`);
+  await page.waitForFunction(() => zombies.mode === "menu");
+  const lose = async ({ id, did }) => {
+    await page.evaluate(
+      ({ id, did }) => {
+        zombies.go(id);
+        if (zombies.mode === "info") document.getElementById("ok").click();
+        for (const m of did) zombies.act(m);
+      },
+      { id, did },
+    );
+    await page.waitForSelector("#bk:visible", { timeout: 6000 });
+    return page.textContent("#card");
+  };
+  let card = await lose(late);
+  check(
+    card.includes(`${late.ago} steps ago there was still a way out.`) && !/one too many/.test(card),
+    `${late.id}: lost ${late.ago} steps ago, and the card says`,
+    card,
+  );
+  check((await page.textContent("#bk")) === `${late.ago} steps back`, "the button says", await page.textContent("#bk"));
+  await look("lost long ago");
+  /* the card doesn't take a tap in its first moment */
+  await page.waitForFunction(() => !document.querySelector("#card button:disabled"));
+  await page.waitForTimeout(900);
+  await page.click("#bk");
+  const there = await page.evaluate(() => {
+    const { steps, over } = zombies.state;
+    zombies.hint();
+    for (let n = 0; n < 900 && !zombies.way.length; n++) zombies.tick(0.001);
+    return { steps, over, way: zombies.way.length };
+  });
+  check(
+    there.steps === late.did.length - late.ago && !there.over && there.way > 0,
+    "the button leads to",
+    JSON.stringify(there),
+  );
+  await look("the way from there");
+  card = await lose(now);
+  check(
+    /One step back/.test(card) && !/steps ago/.test(card),
+    `${now.id}: only the last step was wrong, and the card says`,
+    card,
+  );
+};
 /** The floor of the day with the most that a newcomer has never met: all of it stands on the card, and the button under it. */
 const muchThatIsNew = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -8052,6 +8111,7 @@ for (const size of SIZES) {
   if (games.includes("escape-the-zombies"))
     jobs.push(
       { run: (b) => visit(b, "floor of the day", size, false, floorOfTheDay) },
+      { run: (b) => visit(b, "lost long ago", size, false, lostLongAgo) },
       { run: (b) => visit(b, "much that is new", size, false, muchThatIsNew) },
     );
   if (games.includes("from-nobody-to-boss"))
