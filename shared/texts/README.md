@@ -108,3 +108,10 @@ Sentences that were put over word by word and had to be written again. They come
 - **Turkish `boş yere`** is "for nothing": an empty place to draw is `boş alan`. An ad is seen and not played: `reklamını gördüğün oyun`.
 - **Two meanings:** a wrench is `İngiliz anahtarı`, a tank with water `su tankı`, a swimming fin `palet` and `باله‌ی شنا`. `deve` is a camel, and also "to a giant".
   `ağla` at the beginning says "cry!". Read the sentence once as somebody who doesn't know the English one.
+- **Light** is `ışık yandı`: `yandı` alone says that something burned down, or that somebody lost. Three homes that are lit: `üç evin ışığı yanınca`.
+- **"Only 1% can ..."** needs to say one percent of whom: `oyuncuların sadece %1'i`. `sadece %1'i` alone is one percent of nothing.
+- **A name behind a colon** (`Burada oturan: {who}.`) looks like a form. Mostly the sentence can be turned so that the name does something and needs no ending:
+  `{who} burada oturuyor`.
+- **"Right"** is `doğru söylüyor` and `راست می‌گه` for who tells the truth. `haklı` is who wins a quarrel. Who lies for fun is a `şakacı` and a `دروغگو`: `شوخ` is somebody funny.
+- **"Look twice"**, "the left side is yours" and other sayings: find what people say there, `Gözünü dört aç`, `حواست جمع باشه`.
+- **With keys** is `با صفحه‌کلید` at the beginning of a sentence. `با کلیدها` could open a door.
