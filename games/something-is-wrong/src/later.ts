@@ -1,6 +1,6 @@
 // The same place twice or three times, with some time in between. Most of what has changed is fine, one thing can't have happened.
 // Like rooms.ts: a mistake is put in on purpose, and found again by rules that only look at the pictures.
-import { build, check, houseOf, rng, type Found, type Picture, type Plan } from "./rooms.ts";
+import { build, calm, check, houseOf, rng, type Found, type Picture, type Plan } from "./rooms.ts";
 import { KINDS, type Box, type House, type Rng, type Room, type Thing } from "./things.ts";
 
 /** How long it was. "": nobody says, and nobody says which picture came first. */
@@ -497,6 +497,7 @@ export const make = ({ places, span, times }: Spec, wrongs: string[], seed: numb
       one.things.forEach((t, j) => {
         if (WAYS[t.k]) course(t, span, times, r).forEach((n, i) => set(mine[i].things[j], n));
       });
+    mine.forEach(calm);
     rooms.push(...mine);
   }
   /* the mistakes */
