@@ -38,7 +38,7 @@ export const person = (g: G, b: Body, t: number) => {
     THINGS[b.wear].draw(g, t);
     g.restore();
   }
-  const w = b.wear && WORN[film(b.wear)];
+  const w = b.wear && (THINGS[b.wear].worn ?? WORN[film(b.wear)]);
   A.person(g, b, w ? (q) => thing(q, b.wear!, w[0], w[1], t, w[2], w[3]) : undefined);
   if (b.hold) {
     const [, , hx, hy] = A.hands(b),
@@ -168,9 +168,9 @@ export const icon = (g: G, w: string, t = 1) => {
       SOW: 13,
       HEN: 14,
     },
-    y = tall[what] ?? (d.kind === "beast" && !["WASP", "GNAT", "BAT", "CROW"].includes(what) ? 13 : 0),
-    s = k[what] ?? (y > 20 ? 0.75 : 0.86);
-  thing(g, w, 0, y * (k[what] ? 1 : s), t, s);
+    y = d.small?.y ?? tall[what] ?? (d.kind === "beast" && !["WASP", "GNAT", "BAT", "CROW"].includes(what) ? 13 : 0),
+    s = d.small?.s ?? k[what] ?? (y > 20 ? 0.75 : 0.86);
+  thing(g, w, 0, y * (d.small || k[what] ? 1 : s), t, s);
 };
 /** Everything that is on the stage, over the background. */
 export const cast = (g: G, S: Stage, t: number) => {

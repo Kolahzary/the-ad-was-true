@@ -13,6 +13,10 @@ export interface Thing {
   same?: string;
   /** In another language: the English thing whose film and place in the hands it has. */
   like?: string;
+  /** For a new drawing. How it sits on the head: across, down, size, turn. */
+  worn?: [number, number, number, number];
+  /** For a new drawing: its size in the small picture, and how far down it stands there. */
+  small?: { s: number; y: number };
 }
 type Draw = Thing["draw"];
 const ears: Draw = (g) => {

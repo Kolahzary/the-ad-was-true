@@ -241,16 +241,14 @@ export interface Reaction {
 /** The words of the language that is played, and what he says when one comes again. */
 export const REACTIONS: Record<string, Reaction> = {};
 export const AGAIN = {} as Record<Sort, string[]>;
-let NEVER: ((word: string) => string)[] = [];
+type Says = (word: string) => string;
+let NEVER: Says | Says[] = [];
 let nevers = 0;
 /** What he says to a word that doesn't exist: always something, and never the same twice in a row. */
-export const never = (word: string) => NEVER[nevers++ % NEVER.length](word);
-/** Every language brings its words: a line for each, with the word, one of the MOVES and what he says. In `again` Q is the word. */
-export const answers = (
-  words: Record<Sort, string>,
-  again: Record<Sort, string[]>,
-  unknown: ((word: string) => string)[],
-) => {
+export const never: Says = (word) => (typeof NEVER === "function" ? NEVER : NEVER[nevers++ % NEVER.length])(word);
+/** Every language brings its words: a line for each, with the word, one of the MOVES and what he says. In `again` Q is the word. `unknown` is
+    what he says to a word that doesn't exist: some sentences in turn, or one function that looks at the word and answers. */
+export const answers = (words: Record<Sort, string>, again: Record<Sort, string[]>, unknown: Says | Says[]) => {
   for (const [sort, rows] of Object.entries(words))
     for (const row of rows.trim().split("\n").filter(Boolean)) {
       const [word, move, ...say] = row.trim().split(" ");
