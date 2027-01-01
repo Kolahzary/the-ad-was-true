@@ -1802,6 +1802,186 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "magicians-rings": async (page, see) => {
+    await page.evaluate(() => {
+      const Real = Date,
+        R = rings.rules,
+        said = new Set(),
+        press = (key) => dispatchEvent(new KeyboardEvent("keydown", { key })),
+        turn = (ring, steps) => {
+          press(`${ring + 1}`);
+          for (const by of steps) press(by > 0 ? "ArrowRight" : "ArrowLeft");
+        },
+        fresh = () => !said.has(rings.said) && !!said.add(rings.said),
+        /* one notch after the other, until everything stands as in `to` */
+        steps = (ring, to) => {
+          const seen = new Set([`${rings.s}`]);
+          let level = [[rings.s.slice(), []]];
+          while (level.length) {
+            const next = [];
+            for (const [s, way] of level)
+              for (const by of [1, -1]) {
+                const q = s.slice();
+                if (!R.nudge(rings.table, q, ring, by) || seen.has(`${q}`)) continue;
+                if (`${q}` === `${to}`) return [...way, by];
+                seen.add(`${q}`);
+                next.push([q, [...way, by]]);
+              }
+            level = next;
+          }
+          return [];
+        };
+      /* any day of the calendar, without waiting for it */
+      window.later = 0;
+      window.Date = class extends Real {
+        constructor(...a) {
+          super(...(a.length ? a : [Real.now() + later * 864e5]));
+        }
+      };
+      window.press = press;
+      window.turn = turn;
+      /** To the end on the shortest way, or up to a turn. */
+      window.solve = (most = Infinity) => {
+        const did = [];
+        for (let w = rings.way(); w?.turns.length && did.length < most; w = rings.way()) {
+          const { ring, to } = w.turns[0];
+          did.push([ring, steps(ring, to)]);
+          turn(...did.at(-1));
+        }
+        return did;
+      };
+      /** A turn there and back again and again, so that it takes longer than it has to. */
+      window.waste = (n) => {
+        for (let i = 0; rings.turns < n && i < 200; i++)
+          for (const by of [1, -1])
+            if (
+              rings.s[i % rings.s.length] !== R.GONE &&
+              !R.bumps(rings.table, rings.s, i % rings.s.length, by).length
+            ) {
+              turn(i % rings.s.length, [by]);
+              break;
+            }
+      };
+      /* Every tangle on its way to the end. Before each turn every ring is touched, and turned to the left and to the right until it knocks.
+         Whatever is said then that was not said before is looked at */
+      window.talk = (function* () {
+        for (const x of rings.shows) {
+          rings.start(x.id);
+          if (fresh()) yield x.id;
+          press("Escape");
+          yield `${x.id}, the pause`;
+          press("Escape");
+          rings.save.done = {};
+          const way = solve();
+          rings.tick(0.1);
+          rings.tick(2);
+          yield `${x.id}, apart`;
+          for (let n = 0; n < way.length; n++)
+            for (let i = 0; i < x.t.rings.length; i++)
+              for (const by of [1, -1]) {
+                rings.start(x.id);
+                for (const q of way.slice(0, n)) turn(...q);
+                if (rings.s[i] === R.GONE) break;
+                press(`${i + 1}`);
+                if (fresh()) yield `${x.id}, ${n} turns, touch ${i + 1}`;
+                for (let k = 0; k < 24 && rings.s[i] !== R.GONE; k++) {
+                  const was = `${rings.s}`;
+                  press(by > 0 ? "ArrowRight" : "ArrowLeft");
+                  if (fresh()) yield `${x.id}, ${n} turns, ring ${i + 1}, ${k} to the ${by > 0 ? "right" : "left"}`;
+                  if (`${rings.s}` === was || rings.mode !== "play") break;
+                }
+                if (rings.mode !== "play") break;
+                press("h");
+                if (fresh()) yield `${x.id}, ${n} turns, a hint`;
+                press("z");
+                if (fresh()) yield `${x.id}, ${n} turns, one back`;
+              }
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => talk.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* a ring that is not touched knocks, because it comes along on the ribbon */
+    for (const [id, ...way] of [
+      ["fro", [0, [-1]], [2, [1]], [0, [1]]],
+      ["pairs", [0, [-1]], [2, [1]], [1, [1]]],
+    ]) {
+      await page.evaluate(
+        ([id, way]) => {
+          rings.start(id);
+          for (const q of way) turn(...q);
+        },
+        [id, way],
+      );
+      await see(`${id}, the one that comes along knocks`);
+    }
+    /* how well it went: more turns than three stars, or two, allow, and with help */
+    for (const [name, turns, help] of [
+      ["as few as can be", 0],
+      ["a few more", 7],
+      ["far too many", 12],
+      ["with help", 0, true],
+    ]) {
+      await page.evaluate(
+        ([turns, help]) => {
+          rings.start("back");
+          if (help) press("h");
+          waste(turns);
+        },
+        [turns, help],
+      );
+      await see(`${name}, on the way`);
+      await page.evaluate(() => (solve(), rings.tick(0.1)));
+      await see(`${name}, all free`);
+      await page.evaluate(() => rings.tick(2));
+      await see(`${name}, the card`);
+    }
+    /* the tangle of the day: every day of the week, the first day and a row of them */
+    for (let d = 0; d < 8; d++) {
+      await page.evaluate((d) => {
+        later = d;
+        rings.menu();
+      }, d);
+      await see(`the menu, day ${d}`);
+      await page.evaluate(() => rings.start("today"));
+      await see(`the day ${d}`);
+      await page.evaluate(() => (solve(), rings.tick(0.1), rings.tick(2)));
+      await see(`the day ${d}, apart`);
+      await page.evaluate(() => rings.menu());
+      await see(`the menu, day ${d} done`);
+    }
+    /* the programme: new, in the middle, everything done but the last, and the end */
+    for (const n of [0, 1, 12, 32, 33]) {
+      await page.evaluate((n) => {
+        rings.save.today = { day: 0, row: 0 };
+        rings.save.done = Object.fromEntries(rings.shows.slice(0, n).map((x, i) => [x.id, 1 + (i % 3)]));
+        rings.menu();
+      }, n);
+      await see(`the menu, ${n} done`);
+      if (n < 32) continue;
+      await page.evaluate(() => {
+        rings.start(rings.shows.at(-1).id);
+        solve();
+        rings.tick(0.1);
+        rings.tick(2);
+      });
+      await see(`the last one, ${n} done before`);
+    }
+    /* the fake ad */
+    await page.evaluate(() => {
+      rings.menu();
+      document.getElementById("watch").click();
+    });
+    for (let i = 0; i < 6; i++) {
+      await see(`the ad, ${i + 1}`);
+      await page.evaluate(() => {
+        for (let k = 0; k < 50; k++) rings.tick(0.05, k === 49);
+      });
+    }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */
