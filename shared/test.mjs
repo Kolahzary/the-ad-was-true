@@ -452,6 +452,39 @@ for (const [src, want] of [
   stands("doctor", doctor({ game }), doctor({ game: visit("mill") }), { game, "game-mill": visit("mill") });
   /* the same one on both: the one here, and only once */
   stands("doctor", doctor({ game }), doctor({ game: { ...game, did: [] } }), { game });
+  /* the same one begun on both: the further one stays, whichever device asks. An evening is further than many looks on the first day */
+  const looks = ["look-1", "look-2", "look-3"],
+    early = visit("mill", 0, looks),
+    late = visit("mill", 0, ["look-1", "dawn", "evening"]),
+    last = doctor({ game: visit("harbour") }),
+    hour = (...t) => t.map((t) => on("road", t));
+  for (const turn of [(a, b) => [a, b], (a, b) => [b, a]]) {
+    stands("glade", ...turn(...hour(14, 77).map((day) => ({ done: {}, day }))), { day: on("road", 77) });
+    stands("doctor", ...turn(doctor({ game: early }), doctor({ game: late })), { game: late });
+    stands("doctor", ...turn(doctor({ game: early }), doctor({ game: visit("mill", 0, looks.slice(1)) })), {
+      game: early,
+    });
+    /* beside another one on both */
+    stands("doctor", ...turn({ ...last, "game-mill": early }, { ...last, "game-mill": late }), {
+      game: last.game,
+      "game-mill": late,
+    });
+    /* there is only one week at the court, whoever it is about */
+    const weeks = [["a"], ["b", "c"]].map((did, seed) => ({ done: {}, week: { seed, did } }));
+    is("court", ...turn(...weeks), { week: weeks[1].week });
+  }
+  /* in front on one of them, beside on the other: what this device plays stays in front */
+  stands("doctor", { ...last, "game-mill": early }, doctor({ game: late }), { game: last.game, "game-mill": late });
+  stands("doctor", doctor({ game: early }), { ...last, "game-mill": late }, { game: late, "game-harbour": last.game });
+  stands(
+    "glade",
+    { done: {}, day: on("road", 14) },
+    { done: {}, day: on("hill", 5), "day-road": on("", 77).kept },
+    {
+      day: on("road", 77),
+      "day-hill": on("", 5).kept,
+    },
+  );
   stands(
     "doctor",
     doctor({ game, "game-mill": visit("mill", 0, ["dawn", "evening"]) }),
@@ -511,6 +544,24 @@ for (const [src, want] of [
   ok(w({ army: lv(1) }, { army: lv(1) }, { army: lv(2) }) === JSON.stringify({ army: lv(2) }), "news from there");
   ok(w({ picnicRun: wave(5) }, {}, { picnicRun: wave(5) }) === "{}", "a picnic that is over comes back");
   ok(w({ picnicRun: wave(5) }, { picnicRun: wave(5) }, {}) === "{}", "a picnic that ended there goes on here");
+  /* taken back or begun anew on one device, and on the other only something else has changed: the older and further one doesn't come back */
+  for (const [key, one, back] of [
+    ["doctor", { game: late }, { game: early }],
+    ["glade", { day: on("road", 77) }, { day: on("road", 3) }],
+    ["court", { week: { seed: 1, did: ["a", "b"] } }, { week: { seed: 2, did: [] } }],
+  ]) {
+    const [once, mine, other] = [
+      { done: {}, ...one },
+      { done: {}, ...back },
+      { done: { a: 3 }, ...one },
+    ].map((v) => ({ [key]: JSON.stringify(v) }));
+    for (const got of [weave(once, mine, other), weave(once, other, mine)]) {
+      const v = JSON.parse(got[key]),
+        [field] = Object.keys(one);
+      ok(v.done.a === 3, key, "forgets the star from the other device");
+      ok(JSON.stringify(v[field]) === JSON.stringify(back[field]), key, "what was taken back is there again", v);
+    }
+  }
   ok(
     w({}, { army: lv(2) }, { army: lv(3) }).includes('\\"lv\\":3'),
     "both new",

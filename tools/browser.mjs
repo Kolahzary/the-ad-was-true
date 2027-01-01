@@ -3876,8 +3876,26 @@ const inStep = async (page, check, look) => {
     broken = (e) => check(false, "page error on the other device:", e.message);
   other.on("pageerror", broken);
   other.setDefaultTimeout(40000);
+  /* the same town and the same map begun on both: further in the town on the first one, further on the map on the other one */
+  const first = JSON.parse(readFileSync(join(ROOT, "shared/saves.json"), "utf8")).saves.glade.day,
+    begin = (p, did, t) =>
+      p.evaluate(
+        ([did, day]) => {
+          localStorage.doctor = JSON.stringify({ done: {}, seen: true, game: { town: "mill", n: 0, did } });
+          localStorage.glade = JSON.stringify({ done: {}, best: {}, seen: true, day });
+        },
+        [did, { ...first, kept: { ...first.kept, t } }],
+      ),
+    further = async (p, who) => {
+      const [did, t] = await p.evaluate(() => [
+        JSON.parse(localStorage.doctor).game.did.length,
+        JSON.parse(localStorage.glade).day.kept.t,
+      ]);
+      check(did === 3 && t === 77, `${who} goes on in the town after`, did, "steps and on the map after", t, "seconds");
+    };
   try {
     await page.goto(home);
+    await begin(page, ["dawn", "evening", "dawn"], 14);
     await page.evaluate(() => (localStorage.pullpin = '{"done":{"the-door":3},"seen":true}'));
     await page.goto(settings);
     await page.waitForSelector("#begin:visible");
@@ -3899,6 +3917,7 @@ const inStep = async (page, check, look) => {
       localStorage.pullpin = '{"done":{"the-door":1,"the-floor":2},"seen":true}';
       localStorage.kingwall = '{"done":{"greens":3}}';
     });
+    await begin(other, ["dawn"], 77);
     await other.goto(`${settings}#${code}`);
     await other.waitForSelector("#ask:visible");
     check(!other.url().includes("ADLINK"), "the code stays in the address");
@@ -3909,6 +3928,7 @@ const inStep = async (page, check, look) => {
     await other.click("#yes");
     await said(other, "Linked");
     check((await stars(other)) === '{"the-door":3,"the-floor":2}', "the other one has", await stars(other));
+    await further(other, "the device that took the code");
 
     /* here it arrives on the start page, and a game that lies open in another tab starts again with it */
     const tab = await here.newPage();
@@ -3932,6 +3952,7 @@ const inStep = async (page, check, look) => {
       tab.evaluate(() => pin.save.done["the-dam"] === 1),
     );
     await tab.close();
+    await further(page, "the device that made the code");
 
     /* in a game: a win goes out when the window is put away */
     await page.goto(game);

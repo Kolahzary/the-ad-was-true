@@ -202,13 +202,31 @@ const LESS = ["glade", "digger", "fins"],
       ]),
     ),
   more = (a, b) => (b > a ? b : a);
+/** How far somebody is in what isn't over: compared one number after the other. */
+const DAYS = ["dawn", "evening"],
+  FAR = {
+    glade: (kept) => [kept?.t],
+    /* an evening is further than many looks on the first day */
+    doctor: (q) => [q?.n, q?.did?.filter?.((d) => DAYS.includes(d)).length, q?.did?.length],
+    court: (week) => [week?.did?.length],
+  },
+  equal = (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  /** The same thing begun here and there. was: what both had the last time. Who didn't touch it since then gives way, also to somebody who
+      took a day back. Otherwise the further one stays, and when none is further the one from here. */
+  further = (key, x, y, was) => {
+    if (was !== undefined && equal(x, was)) return y;
+    if (was !== undefined && equal(y, was)) return x;
+    const [p, q] = [x, y].map(FAR[key]),
+      i = p.findIndex((v, i) => (v ?? 0) !== (q[i] ?? 0));
+    return i >= 0 && (q[i] ?? 0) > (p[i] ?? 0) ? y : x;
+  };
 /* what is begun and not over, see unfinished.ts: where the last one stands, its name, what is kept of it beside that, and back again */
 const BEGUN = {
   glade: ["day", (d) => d.map, (d) => d.kept, (map, kept) => ({ map, kept })],
   doctor: ["game", (q) => q.town, (q) => q, (_, q) => q],
 };
-/** The one that is played here stays in front, and the one from there goes beside it. The same one on both: the one from here. */
-const allBegun = (key, out, a, b) => {
+/** What is played here stays in front, and the one from there goes beside it. The same one on both: the further one, and only once. */
+const allBegun = (key, out, a, b, was) => {
   const [field, name, part, whole] = BEGUN[key],
     beside = () => Object.keys(out).filter((k) => k.startsWith(`${field}-`)),
     /* a strange town has a number. Somebody with a higher one is through with it */
@@ -216,22 +234,39 @@ const allBegun = (key, out, a, b) => {
     idOf = (k) => k.slice(field.length + 1),
     /* a town under the name of another one is damaged */
     fine = (k, v) => plain(v) && !over(v) && name(whole(idOf(k), v)) === idOf(k),
-    [front, other] = [a[field], b[field]].filter((q) => plain(q) && !over(q));
+    inFront = (s) => (plain(s?.[field]) && !over(s[field]) ? s[field] : undefined),
+    /* what one of them keeps of this one, in front or beside it */
+    of = (s, id) => {
+      const q = inFront(s),
+        k = `${field}-${id}`;
+      return q && name(q) === id ? part(q) : fine(k, s?.[k]) ? s[k] : undefined;
+    },
+    best = (id) => {
+      const [x, y] = [of(a, id), of(b, id)];
+      return x && y ? further(key, x, y, of(was, id)) : (x ?? y);
+    },
+    [front, other] = [inFront(a), inFront(b)].filter(Boolean);
   for (const k of beside()) {
-    const v = [a[k], b[k]].find((q) => fine(k, q));
+    const v = best(idOf(k));
     if (v) out[k] = v;
     else delete out[k];
   }
-  if (other && name(other) !== name(front)) {
-    const k = `${field}-${name(other)}`;
-    out[k] = fine(k, a[k]) ? a[k] : part(other);
-  }
+  if (other && name(other) !== name(front)) out[`${field}-${name(other)}`] = best(name(other));
   if (front) delete out[`${field}-${name(front)}`];
-  const last = front ? undefined : beside().at(-1);
-  if (field in out || last) out[field] = front ?? (last ? whole(idOf(last), out[last]) : null);
+  const last = front ? undefined : beside().at(-1),
+    now = front && best(name(front));
+  if (field in out || last)
+    out[field] = front
+      ? now === part(front)
+        ? front
+        : whole(name(front), now)
+      : last
+        ? whole(idOf(last), out[last])
+        : null;
   if (last) delete out[last];
 };
-const better = (key, a, b) => {
+/** was: what both had the last time, if that is known. */
+const better = (key, a, b, was) => {
   if (num(a) && num(b)) return more(a, b);
   if (!plain(a) || !plain(b) || key === "lastGame") return a;
   /* a level and what was bought on the way there belong together */
@@ -263,18 +298,26 @@ const better = (key, a, b) => {
     const { day, dayStars } = a.day === b.day ? later(a, b, "dayStars") : later(a, b, "day");
     Object.assign(out, { day, dayStars });
   }
-  if (Object.hasOwn(BEGUN, key)) allBegun(key, out, a, b);
+  if (Object.hasOwn(BEGUN, key)) allBegun(key, out, a, b, was);
+  /* there is only one week at the court */
+  if (key === "court" && plain(a.week) && plain(b.week)) out.week = further(key, a.week, b.week, was?.week);
   return out;
 };
 /** The best of both. Where neither is better, what is in mine. */
-export const both = (mine, other) =>
-  every(mine, other, (a, b, k) => (a === b ? a : JSON.stringify(better(k, JSON.parse(a), JSON.parse(b)))));
+export const both = (mine, other, once = {}) =>
+  every(mine, other, (a, b, k) =>
+    a === b ? a : JSON.stringify(better(k, JSON.parse(a), JSON.parse(b), once[k] && JSON.parse(once[k]))),
+  );
 /** Two devices that had the same once: what only one of them changed or deleted since is taken from that one. */
 export const weave = (once, mine, other) => {
   const out = {};
   for (const k of Object.keys({ ...other, ...mine })) {
     const v =
-      mine[k] === once[k] ? other[k] : other[k] === once[k] ? mine[k] : both({ [k]: mine[k] }, { [k]: other[k] })[k];
+      mine[k] === once[k]
+        ? other[k]
+        : other[k] === once[k]
+          ? mine[k]
+          : both({ [k]: mine[k] }, { [k]: other[k] }, once)[k];
     if (v !== undefined) out[k] = v;
   }
   return out;
