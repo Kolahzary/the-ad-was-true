@@ -37,6 +37,16 @@ export const CHAPTERS: { title: string; blurb: string; ids: string[] }[] = [
     blurb: "Islands, a castle, and then the deepest of them all. Something is ticking down there.",
     ids: ["h1", "h2", "h3"],
   },
+  {
+    title: "Powder",
+    blurb: "Somebody has left barrels down here. Touch one, and get away. Quickly.",
+    ids: ["i1", "i2", "i3"],
+  },
+  {
+    title: "And bang",
+    blurb: "A whole row of barrels, a short way home, and the room they all came from.",
+    ids: ["j1", "j2", "j3"],
+  },
 ];
 export const TOLD: Record<string, { find: FindKind; before: string; behind: string; found: string }> = {
   a1: {
@@ -183,8 +193,46 @@ export const TOLD: Record<string, { find: FindKind; before: string; behind: stri
     behind: "Behind the door: your own yard. The digger looks at itself for a long time.",
     found: "The heart of the hill. It is a clockwork, and it is warm. You wind it up again.",
   },
+  i1: {
+    find: "matches",
+    before: "Grey stone from wall to wall. But there is a powder barrel. Touch it, and then away from it!",
+    behind: "Behind the door: a sign. “No smoking.”",
+    found: "A box of matches. One is missing.",
+  },
+  i2: {
+    find: "earmuffs",
+    before: "Gems all around the barrel. What lies too near goes up with it.",
+    behind: "Behind the door: a jeweller. He is not amused.",
+    found: "Ear muffs. Now you find them.",
+  },
+  i3: {
+    find: "piggy",
+    before: "The third motor costs a fortune today. But powder breaks blue rock, too.",
+    behind: "Behind the door: a shop for motors. Closed on Saturdays.",
+    found: "A piggy bank. It has been saving for the third motor since 1902.",
+  },
+  j1: {
+    find: "domino",
+    before: "Nine barrels in a row. Whoever wakes one wakes them all.",
+    behind: "Behind the door: nine empty shelves.",
+    found: "A domino. The others fell long ago.",
+  },
+  j2: {
+    find: "map",
+    before: "It goes round and round. From below, the barrels could make the way home short.",
+    behind: "Behind the door: stairs. They go up to your yard.",
+    found: "A map. “You are here”, it says. You were.",
+  },
+  j3: {
+    find: "rocket",
+    before: "This is where all the powder comes from. Lanterns don't mind it. You should.",
+    behind:
+      "Behind the door: the night sky, and everybody you have ever dug for. They look up and wait for the rocket.",
+    found: "A rocket. You know what it is for.",
+  },
 };
 export const THE_END =
   "Twelve doors, twelve shafts, and the hill is as full of holes as a cheese. The digger has earned an oil bath.";
 export const THE_VERY_END =
   "Twenty-four doors. The hill is empty, the shelf is full, and somewhere below something is ticking, very pleased.";
+export const THE_BANG = "Thirty doors, and a bang that they still talk about. The digger asks for a quiet week.";

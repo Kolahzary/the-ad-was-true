@@ -15,7 +15,9 @@ export const AIR = 0,
   DOOR = 11,
   FIND = 12,
   /** A lantern somebody has left: it fills the lamp, once. */
-  LIGHT = 13;
+  LIGHT = 13,
+  /** A powder barrel: touched, it burns for a moment, and then there is a hole, also in grey stone. */
+  BARREL = 14;
 /** Which motor it takes, how long one cell lasts, what one load of it is worth. */
 export const KIND: { hard: number; hp: number; worth: number }[] = [
   { hard: 0, hp: 0, worth: 0 },
@@ -32,7 +34,11 @@ export const KIND: { hard: number; hp: number; worth: number }[] = [
   { hard: 0, hp: 0, worth: 0 },
   { hard: 1, hp: 3, worth: 0 },
   { hard: 1, hp: 0.5, worth: 0 },
+  { hard: 0, hp: 0, worth: 0 },
 ];
+/** Seconds from the first touch to the bang, and how far it reaches, in cells. */
+export const FUSE = 3,
+  BLAST = 6.5;
 /** The edge of the mine, where nothing is to be seen that could break. */
 const EDGE = 98;
 /** The things to buy, level 0 to 3. */
@@ -81,6 +87,8 @@ export interface State {
   /** Counts the dark until the winch has pulled the digger up. */
   wait: number;
   steps: number;
+  /** The barrels that burn: where, and how long still. */
+  fuses: { i: number; t: number }[];
 }
 /** The first rows are the yard: no ground, the lamp doesn't burn, the crusher takes everything. */
 export const YARD = 12;
@@ -103,6 +111,7 @@ export const begin = (m: Mine): State => ({
   mode: "home",
   wait: 0,
   steps: 0,
+  fuses: [],
 });
 export const loaded = (s: State) => s.load.reduce((a, b) => a + b, 0);
 export const worth = (s: State) => s.load.reduce((a, n, k) => a + n * KIND[k].worth, 0);
@@ -126,6 +135,9 @@ export type Event =
   /** A lantern, and how full the lamp was before, 0 to 1. */
   | { kind: "light"; had: number }
   | { kind: "done" }
+  /** A barrel begins to burn, and then it goes off. caught: the digger was too near. */
+  | { kind: "fuse"; x: number; y: number }
+  | { kind: "bang"; x: number; y: number; caught: boolean; find: boolean; lost: number }
   | { kind: "slide"; x: number; y: number };
 /** The cheapest thing on the bed. */
 const cheapest = (s: State) => {
@@ -166,6 +178,7 @@ export const step = (m: Mine, s: State, dx: number, dy: number, out?: Event[]) =
   const dt = 1 / 60;
   s.steps++;
   if (s.mode === "done") return;
+  if (s.fuses.length) burn(m, s, dt, out);
   if (s.mode === "dark") {
     s.wait -= dt;
     if (s.wait <= 0) {
@@ -218,19 +231,68 @@ export const step = (m: Mine, s: State, dx: number, dy: number, out?: Event[]) =
     s.lamp -= dt;
     if (s.lamp <= 0) {
       s.lamp = 0;
-      s.mode = "dark";
-      s.wait = 2.2;
-      s.load.fill(0);
-      const find = s.find === 1;
-      if (find) {
-        /* the find stays where it is dark: it lies on the ground again */
-        s.find = 0;
-        const i = Math.floor(s.y) * W + Math.floor(s.x);
-        s.cells[i] = FIND;
-        s.hurt[i] = 0;
-      }
-      out?.push({ kind: "dark", find });
+      out?.push({ kind: "dark", find: lose(s) });
     }
+  }
+};
+/** The winch pulls it up, without the load. True if the find was on the bed: it lies on the ground again, where that was. */
+const lose = (s: State) => {
+  s.mode = "dark";
+  s.wait = 2.2;
+  s.load.fill(0);
+  const find = s.find === 1;
+  if (find) {
+    s.find = 0;
+    const i = Math.floor(s.y) * W + Math.floor(s.x);
+    s.cells[i] = FIND;
+    s.hurt[i] = 0;
+  }
+  return find;
+};
+/** What a bang does to this cell: water, lanterns, finds and the floor with the door stay. */
+export const breaks = (m: Mine, k: number, i: number) =>
+  k !== AIR &&
+  k !== FILL &&
+  k !== WATER &&
+  k !== LIGHT &&
+  k !== FIND &&
+  k !== DOOR &&
+  i >= YARD * W &&
+  i < (m.h - 3) * W;
+/** Every cell that a barrel reaches. */
+export const around = (m: Mine, i: number, f: (j: number) => void, far = BLAST) => {
+  const x = i % W,
+    y = Math.floor(i / W),
+    r = Math.floor(far);
+  for (let b = Math.max(0, y - r); b <= Math.min(m.h - 1, y + r); b++)
+    for (let a = Math.max(0, x - r); a <= Math.min(W - 1, x + r); a++)
+      if ((a - x) ** 2 + (b - y) ** 2 <= far * far) f(b * W + a);
+};
+const burn = (m: Mine, s: State, dt: number, out?: Event[]) => {
+  for (const q of s.fuses) q.t -= dt;
+  const now = s.fuses.filter((q) => q.t <= 0);
+  s.fuses = s.fuses.filter((q) => q.t > 0);
+  for (const { i } of now) {
+    let lost = 0;
+    s.cells[i] = AIR;
+    around(m, i, (j) => {
+      const k = s.cells[j];
+      if (!breaks(m, k, j)) return;
+      /* one sets off the next */
+      if (k === BARREL) {
+        const q = s.fuses.find((q) => q.i === j);
+        if (q) q.t = Math.min(q.t, 0.35);
+        else s.fuses.push({ i: j, t: 0.35 });
+        return;
+      }
+      if (KIND[k].worth > 5) lost += KIND[k].worth;
+      s.cells[j] = AIR;
+      s.hurt[j] = 0;
+    });
+    const x = i % W,
+      y = Math.floor(i / W),
+      caught = s.mode === "down" && Math.hypot(s.x - x - 0.5, s.y - y - 0.5) < BLAST + 1;
+    out?.push({ kind: "bang", x, y, caught, find: caught && lose(s), lost });
   }
 };
 const move = (m: Mine, s: State, far: number, dt: number, out?: Event[]) => {
@@ -254,6 +316,12 @@ const move = (m: Mine, s: State, far: number, dt: number, out?: Event[]) => {
     touch(s, x, y, m.h, (i) => {
       const k = s.cells[i];
       if (k === AIR || k === FILL) return;
+      if (k === BARREL) {
+        if (s.fuses.some((q) => q.i === i)) return;
+        s.fuses.push({ i, t: FUSE });
+        out?.push({ kind: "fuse", x: i % W, y: Math.floor(i / W) });
+        return;
+      }
       if (k === DOOR) {
         s.mode = "done";
         return;

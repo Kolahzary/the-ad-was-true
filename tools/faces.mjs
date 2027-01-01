@@ -120,7 +120,7 @@ export const SETS = {
   "bring-the-sheep-home": [30, 15],
   "bucket-brigade": [15, 12],
   "dig-to-the-fish": [15, 12, 13, 9],
-  "drive-the-digger": [12, 12],
+  "drive-the-digger": [12, 12, 6],
   "escape-the-zombies": [30, 15],
   "everything-fits": [30, 15],
   "evolution-run": [15, 12],
