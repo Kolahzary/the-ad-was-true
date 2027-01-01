@@ -227,7 +227,7 @@ const strip = () => {
       const no = R.wont(c, s, i),
         l = s.log.filter((x) => x.t === i).pop(),
         [name] = testOf(c, i);
-      return `<button data-t="${i}" aria-label="${name}${l ? `: ${shortOf(c, i, l.out)}` : ""}" class="${i === test ? "on" : ""} ${l ? "done" : no && no !== "tries" ? "gone" : no ? "off" : ""}${tip === i ? " tip" : ""}">${l ? outIcon(i, l.out) : toolIcon(i)}${c.hand && c.tests[i].k !== "word" ? `<u class="n${c.tests[i].on ?? 2}">${figures(c.tests[i].on ?? 2)}</u>` : ""}<span>${name}${l ? `<b>${shortOf(c, i, l.out)}</b>` : ""}</span></button>`;
+      return `<button data-t="${i}" aria-label="${name}${l ? `: ${shortOf(c, i, l.out)}` : ""}" class="${i === test ? "on" : ""} ${l ? "done" : no && no !== "tries" ? "gone" : no ? "off" : ""}${tip === i ? " tip" : ""}">${l ? outIcon(i, l.out) : toolIcon(i)}${c.hand && c.tests[i].k !== "word" ? `<u class="n${c.tests[i].on ?? 2}">${figures(c.tests[i].on ?? 2)}</u>` : ""}<span>${l ? `<b>${shortOf(c, i, l.out)}</b>` : name}</span></button>`;
     })
     .join("");
   links().forEach((l, i) => {
