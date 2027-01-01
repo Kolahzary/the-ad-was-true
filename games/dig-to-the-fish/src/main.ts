@@ -261,6 +261,33 @@ const melt = (kind: number) => {
   }
   return some;
 };
+/** Lava that melts its way down shows it: the earth under it has glowing cracks. Lava that stays has none. */
+const cracks = () => {
+  g.save();
+  g.lineCap = g.lineJoin = "round";
+  for (const [x, y] of game.melting(20)) {
+    const n = Math.round(x),
+      deep = 20 + spot(n, 3) * 12,
+      side = spot(n, 5) < 0.5 ? -1 : 1,
+      glow = 0.75 + 0.25 * Math.sin(time * 2.4 + n);
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + side * 5, y + deep * 0.45);
+    g.lineTo(x - side * 3, y + deep * 0.7);
+    g.lineTo(x + side * 2, y + deep);
+    for (const [color, width, alpha] of [
+      ["#ff7a1a", 9, 0.35 * glow],
+      [C.lava, 4.5, 1],
+      [C.lavaL, 2, glow],
+    ] as const) {
+      g.globalAlpha = alpha;
+      g.strokeStyle = color;
+      g.lineWidth = width;
+      g.stroke();
+    }
+  }
+  g.restore();
+};
 let water: Outline | null = null;
 const liquid = (kind: number) => {
   if (kind !== LAVA) water = null;
@@ -475,6 +502,7 @@ const draw = (dt: number) => {
   g.setTransform(1, 0, 0, 1, jx * dpr, jy * dpr);
   g.drawImage(front, 0, 0);
   g.setTransform(S * dpr, 0, 0, S * dpr, (OX + jx) * dpr, (OY + jy) * dpr);
+  cracks();
   marks(true);
   drawDoors();
   game.level.fish.forEach((f, i) => {
