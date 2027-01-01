@@ -2092,6 +2092,55 @@ const noJam = async (page, check, look) => {
   await page.click("#hint");
   check((await says()) === "Take the marked one away first.", "stuck, and the bulb says", await says());
 };
+/** A gear that can't sit where it is let go: the game says why. Beside the board nobody has to say anything. */
+const noPlace = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
+  await page.click("#skip");
+  await page.evaluate(() => gears.start("swap"));
+  const put = async (kind, x, y) => {
+    const s = await page.locator(`#slots [data-kind=${kind}]`).boundingBox();
+    await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 3 });
+    await page.mouse.up();
+    return page.locator("#say").textContent();
+  };
+  for (const [kind, peg, why] of [
+    ["big", 1, "too close to the edge"],
+    ["big", 22, "the stone is in the way"],
+    ["small", 56, "another gear is in the way"],
+  ]) {
+    const says = await put(kind, ...(await page.evaluate((i) => gears.at(i), peg)));
+    check(says === `It doesn't fit there: ${why}.`, kind, "on peg", peg, "and it says", says);
+  }
+  await look("no-place");
+  check((await page.evaluate(() => gears.mine.length)) === 0, "a gear that doesn't fit stays");
+  await page.evaluate(() => gears.start("swap"));
+  const before = await page.locator("#say").textContent(),
+    box = await page.locator("#slots").boundingBox();
+  check((await put("big", box.x + box.width / 2, box.y + 4)) === before, "a gear put back into the box is scolded");
+};
+/** Two levels end in the jump on the motorbike: when the card is there, the wheels are down. */
+const lands = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}evolution-run/index.html`);
+  await page.waitForFunction(() => globalThis.evo?.levels);
+  for (const level of [13, 16]) {
+    const [over, high, top] = await page.evaluate((level) => {
+      evo.play(level);
+      evo.help();
+      evo.jump(Math.max(...evo.run.course.stretches.map((s) => s.z)) - 12);
+      let top = 0;
+      for (let i = 0; i < 400 && evo.mode !== "end"; i++) {
+        evo.step(0.05);
+        top = Math.max(top, evo.high);
+      }
+      return [evo.run.over, evo.high, top];
+    }, level);
+    check(over === "won" && top > 1, `level ${level + 1} has no jump at its end:`, over, top);
+    check(high === 0, `level ${level + 1}: Og hangs in the air behind the card, as high as`, high);
+  }
+  await look("landed");
+};
 /** Somebody who had done the first fifteen levels sees that there are more, and a belt drives what hangs on its far wheel. */
 const twoBelts = async (page, check, look) => {
   await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
@@ -7999,6 +8048,7 @@ for (const size of SIZES) {
   if (games.includes("gears-at-the-gate"))
     jobs.push(
       { run: (b) => visit(b, "in the fight", size, false, inTheFight) },
+      { run: (b) => visit(b, "no place", size, false, noPlace) },
       { run: (b) => visit(b, "half a machine", size, false, halfMachine) },
       { run: (b) => visit(b, "not yet", size, false, notYet) },
       { run: (b) => visit(b, "no jam", size, false, noJam) },
@@ -8092,7 +8142,11 @@ for (const size of SIZES) {
   if (games.includes("the-winter-clearing") && games.includes("the-plague-doctor"))
     jobs.push({ run: (b) => visit(b, "kept days", size, false, keptDays) });
   if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, whoAmI) });
-  if (games.includes("evolution-run")) jobs.push({ run: (b) => visit(b, "own lane", size, false, ownLane) });
+  if (games.includes("evolution-run"))
+    jobs.push(
+      { run: (b) => visit(b, "own lane", size, false, ownLane) },
+      { run: (b) => visit(b, "lands", size, false, lands) },
+    );
   for (const g of ["save-the-dog", "pull-the-pin"].filter((g) => games.includes(g)))
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
