@@ -1,6 +1,7 @@
 // What the games share with each other and with the start page. Every page loads it first, from lib/between.js.
 // Plain script, no build step: the start page uses it as it is.
 {
+  const lib = document.currentScript?.src;
   /* What is new, for the start page: { note, games }, the last note read and the games that are no longer new.
      Empty for someone who has never been here: to them nothing is new. No entry at all: they played before there was one. */
   const store = (news) => {
@@ -101,6 +102,33 @@
       let n = news() ?? (first ? {} : null);
       if (!Array.isArray(n?.games)) store((n = n ? { note, games } : { note: 0, games: OLDER.split(" ") }));
       return { games: games.filter((g) => !n.games.includes(g)), note: !(n.note >= note) };
+    },
+    /** How many new levels wait in games that somebody had finished, { game: n }. The start page shows it after everything else, so nobody waits. */
+    waiting: async () => {
+      const [{ waiting }, all] = await Promise.all([
+          import(new URL("more.js", lib).href),
+          fetch(new URL("levels.json", lib)).then((r) => r.json()),
+        ]),
+        out = {};
+      for (const [game, { save, sets, levels }] of Object.entries(all)) {
+        let kept;
+        try {
+          kept = JSON.parse(localStorage[save] || "null");
+        } catch {
+          /* a save that can't be read */
+        }
+        /* an older list of levels has no sets */
+        const n =
+          kept &&
+          sets &&
+          waiting(
+            kept.done ?? kept.stars,
+            levels.map(([id]) => id),
+            sets,
+          );
+        if (n) out[game] = n;
+      }
+      return out;
     },
     /** This game is no longer new. */
     opened,
@@ -804,12 +832,16 @@ addEventListener("click", (e) => {
   /** Another try at a level begins. Only levels that everybody has: what is new every day, and endless ones, don't count. */
   between.tried = (id) => {
     if (id === undefined) return;
-    between.level = { id, lost: false, touched: false };
+    between.level = { id, lost: false, won: false };
     hear("tried", game, id);
+  };
+  /** The try that began last is won. day.ts says it for most games, with every win that is kept. */
+  between.won = () => {
+    if (between.level) Object.assign(between.level, { won: true, lost: false });
   };
   /** The try that began last is lost. */
   between.lost = () => {
-    if (between.level) between.level.lost = true;
+    if (between.level) Object.assign(between.level, { won: false, lost: true });
     between.feel?.("loss");
     hear("lost");
   };
@@ -859,9 +891,6 @@ addEventListener("click", (e) => {
   const mine = document.currentScript?.src,
     root = mine && new URL("../", mine);
   if (root && location.pathname.slice(root.pathname.length).includes("/")) {
-    /* somebody has done something in this level */
-    for (const how of ["pointerdown", "keydown"])
-      addEventListener(how, () => between.level && (between.level.touched = true), { capture: true });
     const begin = () =>
       import(new URL("ask.js", mine).href)
         .then(({ asks }) =>

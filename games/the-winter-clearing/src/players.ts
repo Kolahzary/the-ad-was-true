@@ -136,8 +136,13 @@ export const player = (head: Head) => {
       if (s.coins < miss && s.coins + s.plate >= miss)
         return toHouse(w, shop, (w) => !w.s.plate && !w.s.hero.load.some((g) => R.takes(shop, g)));
     }
-    /* wood on the fire before it gets dark */
     const u = s.t % R.ROUND;
+    /* the sledge comes: whatever is on the back goes on the counter, and whoever waits there takes the money */
+    if (w.c.sledge && u > R.DAY - 12 && u < R.DAY + 4 && h.load.some((g) => R.takes(shop, g)))
+      return toHouse(w, shop, (w) => !w.s.hero.load.some((g) => R.takes(shop, g)));
+    if (w.c.sledge && u >= R.DAY && !R.GOODS.some((g) => shop.has[g]) && s.plate)
+      return toHouse(w, shop, (w) => !w.s.plate);
+    /* wood on the fire before it gets dark */
     if (head.fire && u > R.DAY - 14 && s.dens.some((d) => !d.shut && R.openAt(w, d.x, d.y))) {
       const f = s.houses.find(
         (o) => o.kind === "fire" && o.has.log < 4 && R.openAt(w, Math.floor(o.mx), Math.floor(o.my)),
@@ -158,9 +163,13 @@ export const player = (head: Head) => {
         if (want && o.kind === "shop" && has(want[0]) > h.load.length / 2) continue;
         const m = R.MAKES[o.kind],
           fits = m ? Math.min(n, 12 - o.has[m.from]) : n,
-          v = m
-            ? fits * (R.PRICE[m.to] / m.need) * 0.85
-            : h.load.reduce((a, g) => a + R.PRICE[g] * (o.has[g] < 12 ? 1 : 0.3), 0),
+          v = o.eats
+            ? n * 12 * (o.has.fish < 3 ? 1 : 0.3)
+            : o.kind === "float"
+              ? n * R.PRICE.plank * 0.85
+              : m
+                ? fits * (R.PRICE[m.to] / m.need) * 0.85
+                : h.load.reduce((a, g) => a + R.PRICE[g] * (o.has[g] < (o.room ?? 24) / 2 ? 1 : 0.3), 0),
           d = Math.hypot(o.mx - h.x, o.my - h.y);
         if (v / (d + 7) > top) {
           const j = toHouse(

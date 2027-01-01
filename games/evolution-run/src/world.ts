@@ -836,10 +836,11 @@ const moveMe = (run: Run, dt: number, mood: Mood) => {
     body.position.y = -0.08;
   }
   if (age === 5 && ready && far < 6) for (const f of me.flames) f.scale.setScalar(2);
+  landing = mood === "won" ? landing + dt * run.course.speed : 0;
   const prev = passed && passed.k === run.next - 1 ? passed : undefined,
     jump =
       age === 4 && prev?.want === 4 && prev.act?.ok
-        ? run.z - prev.z + 3
+        ? run.z - prev.z + 3 + landing
         : ready && need === 4 && !st.boss
           ? 3 - far
           : -1;
@@ -917,10 +918,14 @@ const moveMe = (run: Run, dt: number, mood: Mood) => {
   ripple.scale.setScalar(0.5 + rippleT * 6);
   ripple.material.opacity = 1 - rippleT * 2;
 };
+/** How far a jump goes on after the road has ended, until the wheels are down again. */
+let landing = 0;
 let lastX = 0,
   tilt = 0,
   aim = 1.3,
   near = 3.5;
+/** How high up Og is. */
+export const high = () => me.g.position.y;
 /** facing: the camera swings round to look Og in the face. */
 export const draw = (run: Run, dt: number, mood: Mood, facing: boolean) => {
   clock += dt;
