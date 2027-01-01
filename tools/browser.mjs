@@ -300,6 +300,82 @@ const backToAStation = async (page, check, look) => {
     await look(name);
   }
 };
+/** Save the dog: however the last line ends, whoever uses up the pot is told so. */
+const emptyPot = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}save-the-dog/index.html`);
+  await page.waitForFunction(() => window.dogs?.mode);
+  const [empty, silent] = await page.evaluate(() => {
+    let seed = 7;
+    const any = (a, b) => a + (b - a) * ((seed = (seed * 48271) % 2147483647) / 2147483647),
+      cv = document.getElementById("cv"),
+      tip = document.getElementById("tip"),
+      send = (kind, clientX, clientY) =>
+        cv.dispatchEvent(new PointerEvent(`pointer${kind}`, { clientX, clientY, pointerId: 1, bubbles: true }));
+    let empty = 0,
+      silent = 0;
+    for (let n = 0; n < 200; n++) {
+      dogs.go(dogs.ORDER[n % 40]);
+      tip.textContent = "";
+      let x = any(0.2, 0.8) * innerWidth,
+        y = any(0.3, 0.7) * innerHeight;
+      send("down", x, y);
+      for (let k = 0; k < 400 && dogs.sim.inkLeft >= 0.01; k++) {
+        x = Math.min(innerWidth * 0.9, Math.max(innerWidth * 0.1, x + any(-40, 40)));
+        y = Math.min(innerHeight * 0.75, Math.max(innerHeight * 0.25, y + any(-40, 40)));
+        send("move", x, y);
+      }
+      if (dogs.sim.inkLeft < 0.01) {
+        empty++;
+        if (!/mpty/.test(tip.textContent)) silent++;
+      }
+      send("up", x, y);
+    }
+    return [empty, silent];
+  });
+  check(empty > 100, "only", empty, "lines used up the pot");
+  check(!silent, silent, "of", empty, "lines used up the pot and nobody said so");
+  await look("empty");
+};
+/** Hold the path: whoever lost without a barracks is told to build one, and only they. */
+const noBarracks = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}hold-the-path/index.html`);
+  await page.waitForFunction(() => window.hold?.g);
+  for (const built of [false, true]) {
+    await page.evaluate((built) => {
+      hold.play(0);
+      hold.skipIntro();
+      if (built) hold.g.sites.find((s) => s.open && !s.level).type = "barracks";
+      if (built) hold.g.sites.find((s) => s.type === "barracks").level = 1;
+      hold.g.over = "lose";
+    }, built);
+    await page.waitForSelector("#re:visible");
+    const says = await page.textContent("#card");
+    check(says.includes("There was no barracks") === !built, built ? "with one" : "without one", "the card says", says);
+    await look(built ? "with a barracks" : "without a barracks");
+  }
+};
+/** Whole cakes only: also after Today's counter the card says how many plates are enough for one more star. */
+const fewerPlates = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}whole-cakes-only/index.html`);
+  await page.waitForFunction(() => window.cakes?.mode);
+  for (const [n, says] of [
+    [2, "For two stars at most"],
+    [1, "For three stars at most"],
+    [0, "It hardly goes with fewer."],
+  ]) {
+    const par = await page.evaluate((n) => {
+      cakes.start("today", true);
+      const [a, b] = cakes.day.par;
+      cakes.state.used = [a, b, b + 1][n];
+      cakes.state.over = "done";
+      for (let k = 0; k < 60 && !document.querySelector("#card:not([hidden]) #ag"); k++) cakes.tick(0.1);
+      return [a, b][n - 1] ?? "";
+    }, n);
+    const card = await page.textContent("#card");
+    check(card.includes(says) && card.includes(`${par}`), `"${says} ${par}" is missing:`, card);
+    await look(`today ${3 - n}`);
+  }
+};
 /** All games is in the menu or on the pause card, wherever Back leads. Then the start page has to know this game. */
 const leave = async (page, game, check, look) => {
   for (let i = 0; i < 2 && !(await page.locator("[data-all]:visible").count()); i++) {
@@ -8582,6 +8658,9 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "wish at the end", size, false, wishAtTheEnd) });
   if (games.includes("the-last-train"))
     jobs.push({ run: (b) => visit(b, "back to a station", size, false, backToAStation) });
+  if (games.includes("save-the-dog")) jobs.push({ run: (b) => visit(b, "empty pot", size, false, emptyPot) });
+  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "no barracks", size, false, noBarracks) });
+  if (games.includes("whole-cakes-only")) jobs.push({ run: (b) => visit(b, "fewer plates", size, false, fewerPlates) });
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
   if (games.includes("the-winter-clearing")) jobs.push({ run: (b) => visit(b, "last maps", size, false, lastMaps) });

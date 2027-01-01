@@ -680,20 +680,23 @@ const finish = () => {
     play("won");
     const n = S.used,
       { used: best, row } = save.today,
+      fewer =
+        got === 3
+          ? t("It hardly goes with fewer.")
+          : got === 2
+            ? t("For three stars at most {n}.", { n: day.par[0] })
+            : t("For two stars at most {n}.", { n: day.par[1] }),
       said = isToday()
         ? [
             t("Today's counter in {n} plates.", { n }),
+            fewer,
             best < n && t("Your best today: {n}.", { n: best }),
             row > 1 && t("{n} days in a row.", { n: row }),
           ]
         : [
             !next && t("Every cake whole, every guest home, and the cat may have the crumbs."),
             t("{n} plates.", { n }),
-            got === 3
-              ? t("It hardly goes with fewer.")
-              : got === 2
-                ? t("For three stars at most {n}.", { n: day.par[0] })
-                : t("For two stars at most {n}.", { n: day.par[1] }),
+            fewer,
           ];
     card(
       `<div class="st big">${starRow(got)}</div><h2>${t(next || isToday() ? "Sold out!" : "The last plate")}</h2><p>${said.filter(Boolean).join(" ")}</p>${next && !isToday() ? `<button class="go" id="nx">${t("Next day")}</button>` : `<button class="go" id="lv">${t("All days")}</button>`}<div class="two"><button id="ag">${t("Again")}</button>${next && !isToday() ? `<button id="lv">${t("Days")}</button>` : ""}</div>`,

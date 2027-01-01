@@ -1495,6 +1495,8 @@ const dry = () => {
   play("empty");
   say(t(sim.inkComing ? "Empty for now. More ink is on its way." : "The ink pot is empty."), 2.5);
 };
+/** A line that used up the pot can leave a rest like 0.00000000000003. */
+const noInk = () => sim.inkLeft < 0.01;
 /** Over the bar at the bottom a line can be thrown away: nothing is ever drawn there. */
 const aim = (e: PointerEvent) => {
   tossing = e.clientY > innerHeight - 50 && sim.liveStroke.length > 0;
@@ -1534,9 +1536,9 @@ cv.addEventListener("pointermove", (e) => {
   if (e.pointerId !== finger) return;
   aim(e);
   if (tossing) return;
-  const had = sim.inkLeft;
+  const had = !noInk();
   for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) sim.extend(point(q));
-  if (had > 0 && sim.inkLeft <= 0 && sim.liveStroke.length) dry();
+  if (had && noInk() && sim.liveStroke.length) dry();
 });
 const lift = (e: PointerEvent) => {
   if (e.pointerId !== finger) return;
