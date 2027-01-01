@@ -178,6 +178,12 @@ export const build = (kind: string, house: House, r: Rng, plan = PLANS[kind]): R
   return room;
 };
 
+/** No wind where a flame stands up straight or a lamp hangs: there the windows are shut. Before the mistakes, which may need a curtain that blows. */
+export const calm = (room: Room) => {
+  if (!room.things.some((t) => t.k === "hanging" || (t.k === "candles" && !t.st.out))) return;
+  for (const t of room.things) if (t.k === "window") t.st.open = t.st.blow = false;
+};
+
 /* ---------- mistakes ---------- */
 export interface Found {
   /** "cat.tails", or a rule for two things: "clocks", "windows", "shade" */
@@ -424,6 +430,7 @@ export const make = (kinds: string[], wrongs: string[], seed: number): Picture |
   if (wrongs.includes("window.flower")) Object.assign(house, { winter: true, weather: "snow", month: 0 });
   if (wrongs.includes("calendar.day") && r() < 0.6) Object.assign(house, { month: [1, 3, 5, 8][Math.floor(r() * 4)] });
   const rooms = kinds.map((k) => build(k, house, r));
+  rooms.forEach(calm);
   /* every cat in the house is another one */
   const colours = ["#9b97b3", "#d98a3c", "#51496b", "#d9c9b0"];
   rooms.forEach((q) => {
