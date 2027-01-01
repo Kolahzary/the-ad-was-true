@@ -892,7 +892,7 @@ const word = (): string => {
     }
   }
   if (idle)
-    return `${idle} ${hands().length ? "Stand next to it, or give somebody the job Build." : "Stand next to it and build."}`;
+    return `${idle} ${hands().length ? "Build it, or give somebody the job Build." : "Stand next to it and build."}`;
   const h = W.you,
     first = W.c.id === "m1",
     wait = W.places.find((p) => !p.done && R.known(W, p));

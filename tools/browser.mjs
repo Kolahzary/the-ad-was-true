@@ -837,7 +837,7 @@ const nobodyBuilds = async (page, check, look) => {
       },
       [secs, missing, who],
     );
-  const SAYS = /^All is there for the bridge\. Stand next to it/;
+  const SAYS = /^All is there for the bridge\. (Build it|Stand next to it)/;
   let now = await after(8, 0, "asleep");
   check(SAYS.test(now.said) && /the job Build/.test(now.said) && !now.built, "nobody builds", JSON.stringify(now));
   await look("nobody builds");
