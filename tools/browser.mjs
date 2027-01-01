@@ -914,6 +914,99 @@ const ducks = async (page, check, look) => {
   check(lost.includes("The violet duck let the lava out"), "the wrong duck, and the card says", lost);
   await look("the wrong duck");
 };
+/** Save the king: the card blames red only where there is red, and a green match that lowers the water before a bomb falls is named. */
+const greenFirst = async (page, check, look) => {
+  const GREEN = "The green match let the water sink below the white line, and only then did the bomb fall out.",
+    RED = "You also matched red, and red feeds the fire.";
+  for (const language of ["en", "tr", "fa"]) {
+    await page.goto(`${origin}${SITE}save-the-king/index.html`);
+    await page.waitForFunction(() => window.king);
+    await page.evaluate((l) => {
+      localStorage.language = JSON.stringify(l);
+      localStorage.saveking = JSON.stringify({ done: {}, tries: {}, known: king.NEW, seen: true });
+    }, language);
+    await page.reload();
+    await page.waitForFunction(() => window.king);
+    const words = language === "en" ? {} : JSON.parse(readFileSync(`games/save-the-king/texts/${language}.json`)),
+      says = (k) => words[k] ?? k,
+      card = () => page.evaluate(() => (king.mode === "over" ? document.querySelector("#card p")?.textContent : ""));
+    /* three times blue, and then the fire */
+    const blue = await page.evaluate(() => {
+      king.go("fire-and-water");
+      const g = king.game;
+      let n = 0;
+      for (let k = 0; k < 60 && n < 4; k++) {
+        for (let i = 0; i < 400 && g.phase !== "idle"; i++) king.tick(1 / 60);
+        Object.assign(g.danger, { fire: 0.3, water: 0.1 });
+        find: for (let a = 0; a < 42; a++)
+          for (const b of [a + 1, a + 7])
+            if (
+              b < 42 &&
+              (b !== a + 1 || b % 7) &&
+              g.look({ a, b }).shares.some((q) => q.c === "blue") &&
+              g.swap(a, b)
+            ) {
+              n++;
+              break find;
+            }
+        king.tick(1 / 60);
+      }
+      for (let i = 0; i < 400 && g.phase !== "idle"; i++) king.tick(1 / 60);
+      g.away.fire = 0;
+      g.danger.fire = 0.9999;
+      for (let i = 0; i < 1200 && king.mode !== "over"; i++) king.tick(1 / 60);
+      return {
+        n,
+        red: king.levels.find((l) => l.id === "fire-and-water").colours.includes("red"),
+        cause: g.outcome?.cause,
+      };
+    });
+    check(
+      blue.n === 4 && !blue.red && blue.cause === "fire",
+      language,
+      "the fire didn't come after the blue:",
+      JSON.stringify(blue),
+    );
+    const first = await card();
+    check(first && !first.includes(says(RED)), language, "there is no red, and the card says", first);
+    /* a bomb one step above the bottom, the water just past the line, and three green ones under it */
+    const spots = await page.evaluate(() => {
+      king.go("wet-powder");
+      const g = king.game;
+      [g.cells[22], g.cells[29]] = [g.cells[29], g.cells[22]];
+      for (const [i, c] of [
+        [28, "blue"],
+        [30, "purple"],
+        [31, "blue"],
+        [35, "green"],
+        [36, "green"],
+        [37, "yellow"],
+        [38, "green"],
+        [39, "purple"],
+      ])
+        g.cells[i].c = c;
+      g.danger.water = 0.58;
+      king.tick(1 / 60);
+      return { from: king.spot(37), to: king.spot(38), fuse: g.fuse, out: g.falling({ a: 37, b: 38 }, "bomb").out };
+    });
+    check(spots.fuse === "wet" && spots.out === 1, language, "the bomb isn't ready:", JSON.stringify(spots));
+    await page.waitForTimeout(50);
+    await look(`green is crossed out ${language}`);
+    await page.mouse.move(spots.from.x, spots.from.y);
+    await page.mouse.down();
+    await page.mouse.move(spots.to.x, spots.to.y, { steps: 4 });
+    await page.mouse.up();
+    await page.evaluate(() => {
+      for (let i = 0; i < 1200 && king.mode !== "over"; i++) king.tick(1 / 60);
+    });
+    const then = await card();
+    check(then.includes(says(GREEN)), language, "after the green match the card says", then);
+    await page.evaluate(() =>
+      document.getAnimations().forEach((a) => Number.isFinite(a.effect.getComputedTiming().endTime) && a.finish()),
+    );
+    await look(`the bomb after green ${language}`);
+  }
+};
 /** Save the king: somebody who had finished it finds more levels. A finger brings the crown down and it lands on his head, and a bomb at
  * the bottom ends the level and says why. */
 const luggage = async (page, check, look) => {
@@ -7656,6 +7749,7 @@ for (const size of SIZES) {
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "half a home", size, false, halfAHome) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
+  if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "green first", size, false, greenFirst) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "last one in", size, false, lastOneIn) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "downhill", size, false, downhill) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });

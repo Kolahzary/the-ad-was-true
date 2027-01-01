@@ -5,6 +5,7 @@ import {
   H,
   HALF,
   HZ,
+  RELIEF,
   N,
   Rescue,
   W,
@@ -101,7 +102,11 @@ let game: Rescue,
   endT = 0,
   adT = 0,
   shake = 0,
-  harm = 0,
+  /** How much red fed the fire, and how much blue came on top of the water. */
+  reds = 0,
+  blues = 0,
+  /** The water was past the white line before the move. */
+  deep = false,
   picked = -1;
 /** A level in which the danger runs through what one clears. It has rules and a picture of its own. */
 let dig: Dig | null = null;
@@ -589,11 +594,11 @@ const happen = () => {
       if (e.c === "blue" && game.danger.fire !== undefined) play("sizzle");
       if (e.c === "red" && game.danger.fire !== undefined) {
         flare = 1;
-        harm += e.power;
+        reds += e.power;
         play("flare");
         say(t("Hotter!"), target("red", false), "#ff8a5c");
       }
-      if (e.c === "blue" && game.danger.water !== undefined) harm += e.power;
+      if (e.c === "blue" && game.danger.water !== undefined) blues += e.power;
       if (e.wave > 0) tone(midi(76 + e.wave * 3), 0.15, "sine", 0.14);
     } else if (e.e === "burst") {
       const p = cellAt(e.at);
@@ -1418,6 +1423,7 @@ const board = () => {
   g.beginPath();
   g.rect(bd.x - 4, bd.y - 4, c * W + 8, c * H + 8);
   g.clip();
+  const notGreen: { x: number; y: number }[] = [];
   /* the way down for everything that falls out at the bottom */
   if (level.things && ph === "idle" && !game.outcome) {
     const beat = still ? 0.5 : 0.5 + Math.sin(pen.time * 4) * 0.5;
@@ -1443,6 +1449,8 @@ const board = () => {
         [x + c * 0.5, end + 3],
       ]);
       g.fill();
+      if (p.kind === "bomb" && game.fuse === "wet" && game.danger.water! - 5 * RELIEF < HALF)
+        notGreen.push({ x: x + c * 0.74, y: end - c * 0.25 });
     });
   }
   /* no planning while the clock stands still */
@@ -1478,6 +1486,18 @@ const board = () => {
       }
       if (s > 0.02) piece(x, y, u * 0.94 * s, p.c, p.kind, p.ice, turn, p.look);
     });
+  /* a match works first, and then things fall: after a green one the water may be too low for the bomb */
+  for (const q of notGreen) {
+    oval(q.x, q.y, c * 0.27, c * 0.27, C.ink);
+    oval(q.x, q.y, c * 0.235, c * 0.235, "#fff");
+    piece(q.x, q.y, u * 0.34, "green");
+    g.strokeStyle = "#e0261c";
+    g.lineWidth = c * 0.075;
+    g.beginPath();
+    g.moveTo(q.x - c * 0.16, q.y + c * 0.16);
+    g.lineTo(q.x + c * 0.16, q.y - c * 0.16);
+    g.stroke();
+  }
   if (has("dark")) {
     seen += ((game.outcome ? W : game.lit) - seen) * 0.14;
     const x = bd.x + seen * c,
@@ -1856,7 +1876,8 @@ const reset = (l: Level, n: number) => {
   shown = { ...game.danger };
   hinted = askedHint = false;
   ring = show1 = null;
-  harm = 0;
+  reds = blues = 0;
+  deep = false;
   picked = -1;
   down = null;
   bits = [];
@@ -2022,23 +2043,25 @@ const NEEDED: Record<Colour, string> = {
 /** Why it was lost where the usual colour isn't there. */
 const why = (c: Cause) =>
   t(
-    c === "bomb" && has("wet")
-      ? "The bomb fell out at the bottom, and the water was not past the white line."
-      : c === "roof" && game.step > 0 && level.goals[game.step - 1].blow && game.left === game.goal?.n
-        ? "The bang brought the ceiling down by half, and there was no room for that. Purple first, then the bomb."
-        : c === "roof" && !level.colours.includes("purple")
-          ? "The ceiling came all the way down. Without purple only the number of moves counts, so three at once under his things."
-          : c === "fire" && has("drown") && !level.colours.includes("blue")
-            ? "The fire reached him, and there is no blue here. Water past the white line puts it out."
-            : c === "frost" && has("warm")
-              ? "The frost closed over him, and there is no red here. A fire past the white line warms him."
-              : c === "water" && has("chill")
-                ? "The water rose over his crown. The leak is only frozen while the frost is past the white line."
-                : c === "pinned" && !level.colours.includes("green")
-                  ? "The water lifted him into the spikes. The leak is only frozen while the frost is past the white line, and purple pushes the ceiling up."
-                  : c === "roof" && level.chain
-                    ? "Every match of keys let the ceiling down. Purple pushes it up, and four keys at once pull no harder than three."
-                    : LOST[c][1],
+    c === "bomb" && deep
+      ? "The green match let the water sink below the white line, and only then did the bomb fall out."
+      : c === "bomb" && has("wet")
+        ? "The bomb fell out at the bottom, and the water was not past the white line."
+        : c === "roof" && game.step > 0 && level.goals[game.step - 1].blow && game.left === game.goal?.n
+          ? "The bang brought the ceiling down by half, and there was no room for that. Purple first, then the bomb."
+          : c === "roof" && !level.colours.includes("purple")
+            ? "The ceiling came all the way down. Without purple only the number of moves counts, so three at once under his things."
+            : c === "fire" && has("drown") && !level.colours.includes("blue")
+              ? "The fire reached him, and there is no blue here. Water past the white line puts it out."
+              : c === "frost" && has("warm")
+                ? "The frost closed over him, and there is no red here. A fire past the white line warms him."
+                : c === "water" && has("chill")
+                  ? "The water rose over his crown. The leak is only frozen while the frost is past the white line."
+                  : c === "pinned" && !level.colours.includes("green")
+                    ? "The water lifted him into the spikes. The leak is only frozen while the frost is past the white line, and purple pushes the ceiling up."
+                    : c === "roof" && level.chain
+                      ? "Every match of keys let the ceiling down. Purple pushes it up, and four keys at once pull no harder than three."
+                      : LOST[c][1],
   );
 const over = () => {
   if (dig) {
@@ -2074,9 +2097,9 @@ const over = () => {
     const what = LOST[o.cause!][0],
       own = level.still
         ? ""
-        : o.cause === "fire" && harm >= 6
+        : o.cause === "fire" && reds >= 6
           ? ` ${t("You also matched red, and red feeds the fire.")}`
-          : o.cause === "water" && harm >= 9
+          : o.cause === "water" && blues >= 9
             ? ` ${t("All that blue made the flood rise faster.")}`
             : "",
       left = game.goal
@@ -2366,6 +2389,7 @@ document.addEventListener("visibilitychange", () => {
 
 /* ---------- loop ---------- */
 const tick = (dt: number) => {
+  if (game.phase === "idle" && !game.outcome) deep = has("wet") && past("water");
   if (mode === "ad") adStep(dt);
   if (dig && (mode === "play" || mode === "over")) {
     pit.advance(dt);
