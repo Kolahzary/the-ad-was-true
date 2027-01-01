@@ -276,20 +276,12 @@ const again = (game) => async (page, check, look) => {
   check(!(await page.isVisible("#skip")), "the ad again, for somebody who has played before");
   const total = page.locator("#total");
   if (await total.count()) {
-    /* a game made in one language says the same in it, whatever the start page speaks */
-    const only = onlyIn()[game],
-      theirs = (figures) => new Intl.NumberFormat(only, { useGrouping: false }).format(figures),
-      says = await total.textContent(),
-      want = saves.tiles[id];
-    if (only)
-      check(
-        says.match(/\p{Nd}+/gu)?.join() === (want.match(/\d+/g) ?? []).map(theirs).join(),
-        "the menu says",
-        says,
-        "and the start page",
-        want,
-      );
-    else check(says === want, "the menu says", says, "not", want);
+    /* a game that is made in one language ("only") says the same in it, whatever the start page speaks */
+    const [n, all] = saves.tiles[id].match(/\d+/g) ?? [],
+      want = onlyIn()[game]
+        ? await page.evaluate((v) => between.text("<b>{n}</b> of {all} stars", v).replace(/<[^>]+>/g, ""), { n, all })
+        : saves.tiles[id];
+    check((await total.textContent()) === want, "the menu says", await total.textContent(), "not", want);
   }
   /* muted in one game before there was one switch for all: quiet everywhere */
   check(await page.evaluate(() => localStorage.mute === "1"), "forgot that sound was off");

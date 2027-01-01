@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { DIST, ROOT, madeFrom, tiles } from "./lib.mjs";
+import { onlyIn } from "./texts.mjs";
 
 const out = join(ROOT, "site/previews"),
   all = tiles(),
@@ -22,9 +23,9 @@ const STYLE = `<link rel="stylesheet" href="${site}/lib/fonts.css"><style>
   main{border-left:12px solid #23123b;height:630px}
   .all{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:8px;background:#23123b}.all img{min-height:0}
 </style>`;
-/* a name in Persian needs its letters, and lines with more room. All others stay as they are */
-const persian = (html) =>
-  /[\u0600-\u06ff]/.test(html) ? `<link rel="stylesheet" href="${site}/lib/languages/fa/look.css">` : "";
+/* the name of a game that is made in one language ("only") needs the letters of that language. All others stay as they are */
+const only = onlyIn(),
+  letters = (game) => (only[game] ? `<link rel="stylesheet" href="${site}/lib/languages/${only[game]}/look.css">` : "");
 const picture = (game) => `<img src="${site}/pictures/${game}.jpg">`;
 
 mkdirSync(out, { recursive: true });
@@ -32,7 +33,7 @@ const browser = await chromium.launch().catch(() => chromium.launch({ channel: "
   page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 const make = async (name, html) => {
   await page.goto(`${site}/credits.html`);
-  await page.setContent(persian(html) + STYLE + html);
+  await page.setContent(STYLE + html);
   await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]));
   /* a long name gets smaller until everything fits */
   await page.evaluate(() => {
@@ -46,7 +47,7 @@ const make = async (name, html) => {
 for (const t of all)
   await make(
     t.game,
-    `<div><span>The ad was true</span><h1 dir="auto">${t.title}</h1><p dir="auto">${t.text}</p></div><main>${picture(t.game)}</main>`,
+    `${letters(t.game)}<div><span>The ad was true</span><h1 dir="auto">${t.title}</h1><p dir="auto">${t.text}</p></div><main>${picture(t.game)}</main>`,
   );
 await make(
   "start",
