@@ -145,7 +145,7 @@ export const SETS = {
   "the-plague-doctor": [4, 13],
   "the-short-runway": [20, 12],
   "the-sushi-belt": [30, 15],
-  "the-winter-clearing": [4, 6],
+  "the-winter-clearing": [4, 6, 3],
   "three-tools": [30, 15],
   "two-down-the-slide": [10],
   "under-the-sand": [10, 12, 10],
