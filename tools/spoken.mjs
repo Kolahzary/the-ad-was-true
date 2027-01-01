@@ -608,6 +608,8 @@ const GAMES = {
       ["the big pump, one is left", "triple", { barrel: 1, paid: [13, 1] }],
       ["the big pump, few are left", "triple", { barrel: 1, paid: [15, 3] }],
       ["the pump, a few buckets later", "pump", { barrel: 1, paid: [13, 7] }],
+      ["a pump that never pays, one is left", "toomany", { barrel: 1, paid: [19, 1] }],
+      ["a pump that never pays, more are left", "toomany", { barrel: 1, paid: [24, 6] }],
       ["without the golden bucket", "twice", { gold: [9, false] }],
       ["too few at the golden bucket", "twice", { gold: [6, true] }],
       ["one villager, no bucket", "buckets", { been: been([30, "street"]), squad: 1 }],
