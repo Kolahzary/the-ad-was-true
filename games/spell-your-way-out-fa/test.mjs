@@ -42,6 +42,15 @@ const tells = (t, word) =>
   t
     .split(/[^آ-ی]+/)
     .some((p) => p === word || (word.length > 2 && p.startsWith(word)) || (p.length > 3 && word.startsWith(p)));
+/** Nor does what he says about a word give away one of the way out that he hasn't had. The word itself, and what is in it, is no secret. */
+const secret = (scene, order, word, t) => {
+  const rest = t
+    .split(/[^آ-ی]+/)
+    .filter((p) => p !== word)
+    .join(" ");
+  for (const w of scene.ways.flat())
+    if (!order.includes(w) && !word.includes(w)) assert(!tells(rest, w), `${scene.id} ${word} gives ${w} away: ${t}`);
+};
 function* steps(scene, S, word) {
   const at = { x: S.hero.x, y: S.hero.y, face: S.hero.face },
     film = perform(scene, S, word, at);
@@ -118,6 +127,7 @@ for (const scene of levels) {
       const pic = (S) => JSON.stringify({ ...S, text: 0, textT: 0, shake: 0 }, (k, v) => (k === "t" ? undefined : v)),
         was = pic(S0);
       let sec = 0;
+      secret(scene, order, w, REACTIONS[w].say);
       for (const s = react(S0, w, 0); !s.next(DT).done;) assert((sec += DT) < 2.6, `${scene.id} ${w}: too long`);
       assert.equal(pic(S0), was, `${scene.id} ${w}: something is different afterwards`);
     }
@@ -127,6 +137,7 @@ for (const scene of levels) {
       assert(said.length, `${scene.id} ${w}: nobody says anything`);
       for (const t of said) {
         check(t, 72, `${scene.id} ${w}`);
+        secret(scene, order, w, t);
         const where = `${scene.id} ${w}`;
         assert((lines.get(t) ?? where) === where, `the same line twice: ${t}`);
         lines.set(t, where);

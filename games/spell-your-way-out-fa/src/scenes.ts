@@ -1318,7 +1318,7 @@ const baker: Scene = {
       yield* arc(p, h.x + 12, 204, 90, 0.7, 9);
       S.cue("ouch", h.x + 12, 204);
       mood(h, "dizzy", "hop");
-      S.say("سنگ داغ! از زیر یه سنگک در رفته بود.");
+      S.say("سنگ داغ! از زیر یه نون در رفته بود.");
       yield* arc(p, h.x + 30, 248, 20, 0.3);
       yield* wait(1.9);
       gone(S, p);
@@ -1686,7 +1686,7 @@ const lift: Scene = {
         h.pose = "up";
         mood(h, "wow");
         S.cue("slide");
-        S.say("پرید! بند نداشت که نگهش داره.");
+        S.say("پرید! هیچی نبود که نگهش داره.");
         yield* to(p, { x: 84, y: -90 }, 1.6, drop);
         gone(S, p, false);
         mood(h, "sad", "shrug");
