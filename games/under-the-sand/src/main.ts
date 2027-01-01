@@ -205,14 +205,14 @@ const ready = (): Record<R.Job, string> => {
   };
 };
 /** Nobody goes without a first job, also when the card of somebody else comes in between. */
-const settle = () => {
+const firstJob = () => {
   const m = W.men.find((m) => m.id === asked);
   if (m && !m.job && m.folk.good !== "sniff") R.give(W, asked, m.folk.good);
 };
 const ask = (id: string, first = false) => {
   const m = W.men.find((m) => m.id === id);
   if (!m || (mode !== "play" && mode !== "ask")) return;
-  if (asked !== id) settle();
+  if (asked !== id) firstJob();
   mode = "ask";
   plate = "";
   asked = id;
@@ -245,7 +245,7 @@ const ask = (id: string, first = false) => {
 const askPlate = (site: string) => {
   const p = plates().find((p) => p.site.id === site);
   if (!p || (mode !== "play" && mode !== "ask")) return;
-  settle();
+  firstJob();
   mode = "ask";
   asked = "";
   plate = site;
@@ -299,7 +299,7 @@ const answer = (j?: R.Job) => {
     R.give(W, asked, j);
     play("tap");
   }
-  settle();
+  firstJob();
   asked = plate = "";
   mode = "play";
   show("ask", false);
