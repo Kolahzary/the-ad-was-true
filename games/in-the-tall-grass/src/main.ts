@@ -1,5 +1,6 @@
 // Something is wrong in the tall grass: the nights on the screen, the finger, the text box. The rules are in rules.ts.
 import { $, clamp, fonts, frames, keep, leaving, saved, settle, show, still } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { nights } from "./nights";
 import {
@@ -43,7 +44,8 @@ let level: Level = levels[0],
   s: State = begin(m),
   from: State = s,
   past: State[] = [],
-  t = 1,
+  /** How much of the last step is over, 1: all of it. */
+  gone = 1,
   way: Move[] = [],
   target = -1,
   /** The creature that is about to be put down. */
@@ -97,7 +99,7 @@ const scene = (): Scene => ({
   m,
   s,
   from,
-  t: clamp(t, 0, 1),
+  t: clamp(gone, 0, 1),
   time: calm() ? 1 : time,
   mood: level.chapter,
   glow: mode === "play" ? spots().map((q) => q.c) : [],
@@ -140,7 +142,7 @@ const bar = () => {
   $("with").innerHTML = m.n.with
     .map((h, i) => {
       const p = s.help[i],
-        text = p === -1 ? "put down" : p === -2 ? "gone" : "fetch";
+        text = p === -1 ? t("put down") : p === -2 ? t("gone") : t("fetch");
       return `<button data-i="${i}" class="${p === -1 ? "" : p === -2 ? "gone" : "out"}${armed === i ? " on" : ""}"${p === -2 ? " disabled" : ""} aria-label="${NAME[h]}: ${text}"><img alt="" src="${face(h)}"><b>${NAME[h]}</b><i>${text}</i></button>`;
     })
     .join("");
@@ -177,7 +179,7 @@ const start = (id: string) => {
   s = from = begin(m);
   past = [];
   way = [];
-  t = 1;
+  gone = 1;
   spoke = 0;
   armed = target = endAt = -1;
   won = 0;
@@ -185,12 +187,16 @@ const start = (id: string) => {
   mode = "play";
   only("hud", "panel");
   $("name").textContent = level.name;
-  $("sub").textContent = `Night ${levels.indexOf(level) + 1}`;
+  $("sub").textContent = t("Night {n}", { n: levels.indexOf(level) + 1 });
   words = "";
-  say(haunt ? `${NAME[haunt.who]} is back. It has no eyes now. It takes one step while you take two.` : level.before);
+  say(
+    haunt
+      ? t("{name} is back. It has no eyes now. It takes one step while you take two.", { name: NAME[haunt.who] })
+      : level.before,
+  );
   bar();
   size();
-  between.played(`Night ${levels.indexOf(level) + 1}, ${level.name}`, level.id);
+  between.played(t("Night {n}, {name}", { n: levels.indexOf(level) + 1, name: level.name }), level.id);
 };
 const act = (v: Move) => {
   const n = after(m, s, v);
@@ -201,7 +207,7 @@ const act = (v: Move) => {
   if (past.length > 400) past.shift();
   from = s;
   s = n;
-  t = 0;
+  gone = 0;
   armed = -1;
   play(v.do === "put" ? "put" : v.do === "take" ? "take" : "step");
   if (gateOpen(m, s) !== was) play("gate");
@@ -214,7 +220,7 @@ const act = (v: Move) => {
     if (h === -2 && from.help[i] !== -2) {
       play("no");
       way = [];
-      say(`${NAME[m.n.with[i]]} is gone. Something walked over it.`);
+      say(t("{name} is gone. Something walked over it.", { name: NAME[m.n.with[i]] }));
     }
   });
   /* it sings, and nobody comes: not the song counts, but whether they can see who sings */
@@ -224,7 +230,7 @@ const act = (v: Move) => {
     say(level.before);
     spoke = past.length;
   } else if (deaf) {
-    say("Skree sings, but no tall one can see it here. They come only when they see it.");
+    say(t("Skree sings, but no tall one can see it here. They come only when they see it."));
     spoke = past.length;
   } else if (v.do === "put" && level.chapter < 4 && !past.some((q) => q.help[v.who] !== -1)) {
     say(CAN[m.n.with[v.who]]);
@@ -248,7 +254,7 @@ const undo = () => {
   const back = past.pop()!;
   spoke = Math.min(spoke, past.length);
   s = from = back;
-  t = 1;
+  gone = 1;
   way = [];
   armed = endAt = -1;
   mode = "play";
@@ -259,11 +265,11 @@ const undo = () => {
   bar();
 };
 const WHY: Record<string, string> = {
-  shade: "It saw you in the open. In the tall grass it only finds you when it is right beside you.",
-  twin: "You met yourself. When you go left it goes right, up and down are the same.",
-  still: "You looked away. It only moves behind your back.",
-  hollow: "It is slow, but it always knows where you are. One step for two of yours.",
-  small: "It took your hand. It goes where you were three turns ago, so don't stay, and don't turn round into it.",
+  shade: t("It saw you in the open. In the tall grass it only finds you when it is right beside you."),
+  twin: t("You met yourself. When you go left it goes right, up and down are the same."),
+  still: t("You looked away. It only moves behind your back."),
+  hollow: t("It is slow, but it always knows where you are. One step for two of yours."),
+  small: t("It took your hand. It goes where you were three turns ago, so don't stay, and don't turn round into it."),
 };
 const caught = () => {
   mode = "caught";
@@ -272,7 +278,7 @@ const caught = () => {
   const i = s.foes.indexOf(s.you),
     kind = m.n.strange[i]?.kind ?? "shade";
   card(
-    `<h2>It has you</h2><p>${WHY[kind]}${lit(m, s, s.you) ? " The light doesn't help against somebody right beside you." : ""}</p><button class="go" id="bk">One step back</button><div class="two"><button id="ag">The whole night again</button><button id="lv">Nights</button></div>`,
+    `<h2>${t("It has you")}</h2><p>${WHY[kind]}${lit(m, s, s.you) ? ` ${t("The light doesn't help against somebody right beside you.")}` : ""}</p><button class="go" id="bk">${t("One step back")}</button><div class="two"><button id="ag">${t("The whole night again")}</button><button id="lv">${t("Nights")}</button></div>`,
     true,
   );
   $("bk").onclick = undo;
@@ -296,7 +302,7 @@ const morning = () => {
       save.done[haunt.night] = 2;
       markWon(save, haunt.night);
       delete save.left[haunt.night];
-      extra = `<p><b>${NAME[haunt.who]} followed you home.</b> It has its eyes again, and it is hungry.</p>`;
+      extra = `<p>${t("<b>{name} followed you home.</b> It has its eyes again, and it is hungry.", { name: NAME[haunt.who] })}</p>`;
     }
   } else if (before < 2) {
     save.done[level.id] = 1;
@@ -310,7 +316,15 @@ const morning = () => {
     ends = next ? i === OLD - 1 && whole(levels.slice(0, OLD)) : whole(levels),
     text = all ? (ends ? (next ? THE_END : THE_LAST) : level.after) : leftText(lost);
   card(
-    `<div class="moon">${m.n.with.map((h, k) => `<img alt="${NAME[h]}${s.help[k] === -1 ? "" : ", left behind"}" class="${s.help[k] === -1 ? "" : "gone"}" src="${face(h)}">`).join("")}</div><h2>${all ? (m.n.with.length ? "Everybody is home" : "Home") : "You are home"}</h2><p>${text}</p>${extra}${all ? "" : `<p>${before === 2 ? "But you know that there is a way." : levels[i + LATER] ? "There is a way to bring everybody home." : "Go back for it. There is a way."}</p>`}${next ? `<button class="go" id="nx">Next night</button>` : ""}<div class="two"><button id="ag">${all ? "Again" : "Go back out"}</button><button id="lv">Nights</button></div>`,
+    `<div class="moon">${m.n.with
+      .map((h, k) => {
+        const name = NAME[h],
+          here = s.help[k] === -1;
+        return `<img alt="${here ? name : t("{name}, left behind", { name })}" class="${here ? "" : "gone"}" src="${face(h)}">`;
+      })
+      .join(
+        "",
+      )}</div><h2>${all ? (m.n.with.length ? t("Everybody is home") : t("Home")) : t("You are home")}</h2><p>${text}</p>${extra}${all ? "" : `<p>${before === 2 ? t("But you know that there is a way.") : levels[i + LATER] ? t("There is a way to bring everybody home.") : t("Go back for it. There is a way.")}</p>`}${next ? `<button class="go" id="nx">${t("Next night")}</button>` : ""}<div class="two"><button id="ag">${all ? t("Again") : t("Go back out")}</button><button id="lv">${t("Nights")}</button></div>`,
     true,
   );
   if (next) $("nx").onclick = () => start(next.id);
@@ -330,27 +344,36 @@ const paint = () => {
   const n = count(),
     next =
       levels.find((l, i) => !save.done[l.id] && isOpen(i)) ?? levels.find((l) => save.done[l.id] !== 2) ?? levels[0];
-  $("total").innerHTML = `<b>${n}</b> of ${levels.length} nights`;
+  $("total").innerHTML = t("<b>{n}</b> of {all} nights", { n, all: levels.length });
   /* somebody who had come to the end of the first story */
   if (levels.slice(0, OLD).every((l) => save.done[l.id]) && !levels.slice(OLD).some((l) => save.done[l.id]))
-    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new nights are waiting!<br>`);
-  $("go").textContent = levels.some((l) => save.done[l.id]) ? `Night ${levels.indexOf(next) + 1}` : "Play";
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new nights are waiting!", { n: levels.length - OLD })}<br>`);
+  $("go").textContent = levels.some((l) => save.done[l.id])
+    ? t("Night {n}", { n: levels.indexOf(next) + 1 })
+    : t("Play");
   $("go").onclick = () => start(next.id);
   $("chapters").innerHTML = chapters
     .map(
       (c, k) =>
-        `<section${isOpen(k * 4) ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${isOpen(k * 4) ? c.blurb : "Not yet."}</p><div class="tiles">${levels
+        `<section${isOpen(k * 4) ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${isOpen(k * 4) ? c.blurb : t("Not yet.")}</p><div class="tiles">${levels
           .filter((l) => l.chapter === k)
           .map((l) => {
             const i = levels.indexOf(l),
               d = save.done[l.id],
+              which = { n: i + 1, name: l.name },
+              how =
+                d === 2
+                  ? t("Night {n}, {name}, everybody is home", which)
+                  : d
+                    ? t("Night {n}, {name}, somebody was left behind", which)
+                    : t("Night {n}, {name}, not done", which),
               left = (save.left[l.id] ?? "").split(" "),
               who = l.with
                 .map(
                   (h) => `<img alt="" class="${d === 2 || (d && !left.includes(h)) ? "" : "gone"}" src="${face(h)}">`,
                 )
                 .join("");
-            return `<button data-id="${l.id}"${isOpen(i) ? "" : " disabled"} class="${d === 2 ? "full" : d ? "half" : ""}" aria-label="Night ${i + 1}, ${l.name}, ${d === 2 ? "everybody is home" : d ? "somebody was left behind" : "not done"}"><b>${i + 1}</b><span>${isOpen(i) ? who || `<img alt="" class="${d ? "" : "gone"}" src="${face("home")}">` : ""}</span></button>`;
+            return `<button data-id="${l.id}"${isOpen(i) ? "" : " disabled"} class="${d === 2 ? "full" : d ? "half" : ""}" aria-label="${how}"><b>${figures(i + 1)}</b><span>${isOpen(i) ? who || `<img alt="" class="${d ? "" : "gone"}" src="${face("home")}">` : ""}</span></button>`;
           })
           .join("")}</div></section>`,
     )
@@ -367,8 +390,10 @@ const menu = () => {
   paint();
   const out = levels.filter((l) => save.done[l.id] === 1).length;
   $("out").textContent = out
-    ? `Somebody is still out there, from ${out === 1 ? "one night" : `${out} nights`}.`
-    : "A night counts when everybody is home.";
+    ? out === 1
+      ? t("Somebody is still out there, from one night.")
+      : t("Somebody is still out there, from {n} nights.", { n: out })
+    : t("A night counts when everybody is home.");
 };
 const card = (html: string, low = false) => {
   const c = $("card");
@@ -380,18 +405,19 @@ const card = (html: string, low = false) => {
 };
 /** The rules of a night in few words, for the pause card. */
 const SHORT: Record<Helper, string> = {
-    lumi: "Nobody walks in its light. Whoever stands right beside you still reaches you.",
-    dob: "Heavy, and in everybody's way.",
-    skree: "The tall ones go to it when they can see it, and listen.",
-    wim: "Carries you over water.",
+    lumi: t("Nobody walks in its light. Whoever stands right beside you still reaches you."),
+    dob: t("Heavy, and in everybody's way."),
+    skree: t("The tall ones go to it when they can see it, and listen."),
+    wim: t("Carries you over water."),
   },
   KIND: Record<string, string> = {
-    shade: "The tall ones see along lines, and go where they saw you.",
-    twin: "The other one mirrors you: left is right.",
-    still: "The ones that stand move behind your back.",
-    hollow: "The slow one takes one step for two of yours.",
-    small: "The small one goes where you were three turns ago. It is heavy enough for a stone.",
+    shade: t("The tall ones see along lines, and go where they saw you."),
+    twin: t("The other one mirrors you: left is right."),
+    still: t("The ones that stand move behind your back."),
+    hollow: t("The slow one takes one step for two of yours."),
+    small: t("The small one goes where you were three turns ago. It is heavy enough for a stone."),
   };
+const flicker = () => (save.calm ? t("Flicker off") : t("Flicker on"));
 const pause = () => {
   keepWin();
   if (mode !== "play") return;
@@ -399,7 +425,7 @@ const pause = () => {
   way = [];
   const kinds = [...new Set(m.n.strange.map((q) => q.kind))];
   card(
-    `<h2>${level.name}</h2><ul>${m.n.with.map((h) => `<li><img alt="" src="${face(h)}">${SHORT[h]}</li>`).join("")}${kinds.map((k) => `<li>${KIND[k]}</li>`).join("")}${m.stones.length ? "<li>Something heavy on a stone opens all gates.</li>" : ""}</ul><button class="go" id="on">Go on</button><div class="two many"><button id="ag">Start again</button><button id="hp">Show me</button><button id="fl" aria-pressed="${!save.calm}">Flicker ${save.calm ? "off" : "on"}</button><button id="lv">Nights</button><button data-all>All games</button></div>`,
+    `<h2>${level.name}</h2><ul>${m.n.with.map((h) => `<li><img alt="" src="${face(h)}">${SHORT[h]}</li>`).join("")}${kinds.map((k) => `<li>${KIND[k]}</li>`).join("")}${m.stones.length ? `<li>${t("Something heavy on a stone opens all gates.")}</li>` : ""}</ul><button class="go" id="on">${t("Go on")}</button><div class="two many"><button id="ag">${t("Start again")}</button><button id="hp">${t("Show me")}</button><button id="fl" aria-pressed="${!save.calm}">${flicker()}</button><button id="lv">${t("Nights")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(level.id);
@@ -408,7 +434,7 @@ const pause = () => {
   $("fl").onclick = () => {
     save.calm = !save.calm;
     store();
-    $("fl").textContent = `Flicker ${save.calm ? "off" : "on"}`;
+    $("fl").textContent = flicker();
     $("fl").setAttribute("aria-pressed", `${!save.calm}`);
   };
 };
@@ -424,24 +450,24 @@ const help = () => {
   if (!a.all) {
     say(
       a.any
-        ? "From here somebody has to stay. Take some steps back."
-        : "From here nobody gets home. Take some steps back.",
+        ? t("From here somebody has to stay. Take some steps back.")
+        : t("From here nobody gets home. Take some steps back."),
     );
     play("no");
     return;
   }
   way = a.all.slice(0, 3);
   target = -1;
-  say("Your feet know the way for three steps.");
+  say(t("Your feet know the way for three steps."));
 };
 
 /* ---------- the fake ad ---------- */
 const AD_TEXT = [
-  "Catch them ALL!!",
-  "So CUTE!!!",
-  "Only 1% stay in the grass!",
-  "WHY does he go THERE?!",
-  "IT CAUGHT YOU!!!",
+  t("Catch them ALL!!"),
+  t("So CUTE!!!"),
+  t("Only 1% stay in the grass!"),
+  t("WHY does he go THERE?!"),
+  t("IT CAUGHT YOU!!!"),
 ];
 const startAd = () => {
   mode = "ad";
@@ -451,7 +477,7 @@ const startAd = () => {
   s = from = begin(m);
   past = [];
   way = [];
-  t = 1;
+  gone = 1;
   armed = endAt = -1;
   won = 0;
   air.wrong = 0;
@@ -472,13 +498,13 @@ const AD: Night = {
 const adTick = (dt: number) => {
   adT += dt;
   const dirs = [0, 3, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0];
-  if (adT > 1.2 && !s.end && t >= 1 && adN < dirs.length && adT > 1.2 + adN * 0.62) {
+  if (adT > 1.2 && !s.end && gone >= 1 && adN < dirs.length && adT > 1.2 + adN * 0.62) {
     const n = after(m, s, { do: "go", dir: dirs[adN] });
     adN++;
     if (n) {
       from = s;
       s = n;
-      t = 0;
+      gone = 0;
       play("step");
       if (s.mind[0] >= 0) play("see");
     }
@@ -499,7 +525,7 @@ const yourTurn = () => {
   mode = "over";
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Tap where you want to go. Everything out there moves only when you do, and you can always take a step back.</p><button class="go" id="st">Play</button><div class="two"><button id="lv">Nights</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Tap where you want to go. Everything out there moves only when you do, and you can always take a step back.")}</p><button class="go" id="st">${t("Play")}</button><div class="two"><button id="lv">${t("Nights")}</button></div>`,
   );
   $("st").onclick = () => start(levels[0].id);
   $("lv").onclick = menu;
@@ -535,7 +561,7 @@ const path = (to: number, beside = false): Move[] | null => {
   return null;
 };
 const arm = (i: number) => {
-  if (mode !== "play" || t < 0.6) return;
+  if (mode !== "play" || gone < 0.6) return;
   wake();
   way = [];
   const h = s.help[i];
@@ -544,7 +570,9 @@ const arm = (i: number) => {
     if (armed >= 0 && !spots().length) {
       armed = -1;
       play("no");
-      say(m.n.with[i] === "wim" ? "Wim only goes into water, right beside you." : "There is no room for it here.");
+      say(
+        m.n.with[i] === "wim" ? t("Wim only goes into water, right beside you.") : t("There is no room for it here."),
+      );
     }
   } else if (h >= 0) fetch(i);
   bar();
@@ -554,7 +582,7 @@ const fetch = (i: number) => {
   const p = path(s.help[i], true);
   if (!p) {
     play("no");
-    return say(`You can't get to ${NAME[m.n.with[i]]} from here.`);
+    return say(t("You can't get to {name} from here.", { name: NAME[m.n.with[i]] }));
   }
   way = [...p, { do: "take", who: i }];
   target = s.help[i];
@@ -584,12 +612,12 @@ const tap = (c: number) => {
     const k = m.cell[c];
     return say(
       k === "G"
-        ? "The gate is shut. Something heavy has to be on a stone."
+        ? t("The gate is shut. Something heavy has to be on a stone.")
         : k === "~"
-          ? "It is deep. You don't want to know how deep."
+          ? t("It is deep. You don't want to know how deep.")
           : k === "#"
-            ? "Only trees. Mostly."
-            : "There is no way there.",
+            ? t("Only trees. Mostly.")
+            : t("There is no way there."),
     );
   }
   way = p;
@@ -625,7 +653,7 @@ $("with").onclick = (e) => {
 };
 $("undo").onclick = undo;
 $("wait").onclick = () => {
-  if (mode !== "play" || t < 0.6) return;
+  if (mode !== "play" || gone < 0.6) return;
   wake();
   way = [];
   act({ do: "wait" });
@@ -663,7 +691,7 @@ addEventListener("keydown", (e) => {
   } else if (/^[1-4]$/.test(e.key) && +e.key <= m.n.with.length) arm(+e.key - 1);
   else if (e.key === " " && !(e.target as HTMLElement).closest?.("button")) {
     e.preventDefault();
-    if (t >= 0.6) act({ do: "wait" });
+    if (gone >= 0.6) act({ do: "wait" });
   }
 });
 addEventListener("resize", () => {
@@ -673,13 +701,13 @@ addEventListener("resize", () => {
 const tick = (dt: number) => {
   time += dt;
   if (mode === "menu") return;
-  t += dt / STEP;
-  if (t < 1) walked += dt / STEP;
+  gone += dt / STEP;
+  if (gone < 1) walked += dt / STEP;
   type(dt);
   if (mode === "ad") adTick(dt);
   if (mode === "play") {
-    if (s.end && time >= endAt && t >= 1) (s.end === "home" ? morning : caught)();
-    else if (!s.end && t >= 1 && way.length) {
+    if (s.end && time >= endAt && gone >= 1) (s.end === "home" ? morning : caught)();
+    else if (!s.end && gone >= 1 && way.length) {
       const v = way.shift()!;
       if (!act(v)) {
         way = [];
@@ -718,7 +746,7 @@ Object.assign(window, {
       return s;
     },
     get busy() {
-      return t < 1 || way.length > 0 || endAt >= 0;
+      return gone < 1 || way.length > 0 || endAt >= 0;
     },
     get said() {
       return words;
