@@ -204,20 +204,21 @@
         font-size: 14px;
         line-height: 1.4;
       }
-      /* on the picture of a game somebody has played: a heart, and "Not for me". Beside the link, not in it */
+      /* under the stars of a game somebody has played: a heart, and "Not for me". Beside the link, not in it, and far from its middle, where a
+         thumb goes that wants to play */
       li {
         position: relative;
       }
       .mine {
         position: absolute;
-        inset: 4px 4px auto;
-        aspect-ratio: 1;
-        padding: 7px;
+        inset: auto 12px 12px;
         display: flex;
-        align-items: flex-end;
         justify-content: flex-end;
-        gap: 4px;
+        gap: 6px;
         pointer-events: none;
+      }
+      li:has(.mine) .txt {
+        padding-bottom: 62px;
       }
       .mine button {
         width: 42px;
@@ -445,9 +446,14 @@
         a.game {
           border-radius: 20px;
         }
-        .pic img,
-        .mine {
+        .pic img {
           aspect-ratio: 1.45;
+        }
+        .mine {
+          inset: auto 9px 9px;
+        }
+        li:has(.mine) .txt {
+          padding-bottom: 54px;
         }
         h2 {
           font-size: 18.5px;
@@ -473,14 +479,6 @@
         .one a.game {
           grid-template: none;
           grid-template-columns: 38% 1fr;
-        }
-        /* there the picture is on the side, and there is room under the text */
-        .one .mine {
-          inset: auto 4px 4px;
-          aspect-ratio: auto;
-        }
-        .one li:has(.mine) .txt b {
-          padding-inline-end: 92px;
         }
         .one .pic {
           border-bottom: 0;

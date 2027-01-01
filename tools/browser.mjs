@@ -5167,6 +5167,18 @@ const hearts = async (page, check, look) => {
       }),
     );
     check(inside, language, "a heart lies outside its tile, or on a text");
+    /* whoever wants to play taps the middle of a tile */
+    const middle = await page.evaluate(() =>
+      [...document.querySelectorAll("li:has(.mine) a.game")]
+        .filter((a) => {
+          a.scrollIntoView({ block: "center" });
+          const r = a.getBoundingClientRect(),
+            hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return hit?.closest("a") !== a;
+        })
+        .map((a) => a.getAttribute("href")),
+    );
+    check(!middle.length, language, "a tap in the middle opens no game", middle);
     await button("save-the-dog", 1).click();
     await button("picnic-panic", 1).click();
     await button("army-and-gates", -1).click();
