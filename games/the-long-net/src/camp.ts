@@ -611,6 +611,8 @@ const bring = (c: Camp, dt: number) => {
 const atCounter = (p: Spot, counter: Spot) => Math.abs(p.z - counter.z) < 2.3 && p.x > 5.7;
 /** How many pieces this pot can still use today. */
 const soupWanted = (c: Camp) => c.soup.left - c.table.n - c.bowls.n - c.cook.arms.n - c.soup.bench.n;
+/** Fish in the arms that nobody can use any more today: all who wanted fish have eaten, and there is enough for the pot. */
+const spare = (c: Camp) => c.arms.n > 0 && !c.fish.left && c.pot.n >= soupWanted(c) * 3;
 const hands = (c: Camp, dt: number) => {
   const { you } = c,
     dry = c.net.mode !== "out";
@@ -644,6 +646,8 @@ const hands = (c: Camp, dt: number) => {
     });
     return true;
   });
+  /* bowls need empty arms, and no other place takes these fish */
+  if (cooks && far(you, TABLE) < 1.8 && here(c.table) > 0 && !c.arms.air && spare(c)) putBack(c);
   every(
     c,
     "lift",
@@ -932,7 +936,7 @@ export const advice = (c: Camp): { say: Say; goal: Spot | null; sign?: Sign } =>
     forPot = soupWanted(c) * 3 - c.pot.n,
     /* what lies on the first counter never becomes soup, and the pot feeds nobody there */
     enough = c.pile.n + c.mate.arms.n + c.arms.n >= Math.max(0, atFirst) + Math.max(0, forPot),
-    free = !c.arms.n && !c.bowls.n;
+    free = (!c.arms.n || spare(c)) && !c.bowls.n;
   if (free && here(c.table) >= (enough ? 1 : 8) && (enough || !c.cook.on)) return { say: "bowls", goal: TABLE };
   if (
     here(c.pile) > 0 &&

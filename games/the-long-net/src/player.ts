@@ -1,7 +1,7 @@
 // Simulated players, for the tests: somebody who plays well, somebody who only follows the arrow, and somebody who does nothing.
 import { advice, begin, step, wayTo, type Camp } from "./camp.ts";
 import type { Day } from "./days.ts";
-import { RIGHT, type Spot, clamp } from "./places.ts";
+import { COUNTER, COUNTER2, PILE, RIGHT, type Spot, clamp } from "./places.ts";
 import { beachOf, inside } from "./river.ts";
 
 export type Player = (c: Camp) => [number, number];
@@ -21,6 +21,26 @@ export const follower =
     const [x, z] = towards(c, c.net.mode === "out" ? goal : wayTo(c.you, goal), 0.2);
     return [x * fast, z * fast];
   };
+/** Follows the arrow, but looks around as people do: now and then it stands on the pile or at a counter for a while. */
+export const wanderer = (seed: number, fast = 0.9): Player => {
+  const follow = follower(fast),
+    rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  let to: Spot | null = null,
+    until = 0,
+    next = 4 + rnd() * 10;
+  return (c) => {
+    if (c.net.mode === "out") return follow(c);
+    if (to && c.t > until) to = null;
+    if (!to && c.t > next) {
+      to = [PILE, PILE, COUNTER, COUNTER2][Math.floor(rnd() * 4)];
+      until = c.t + 3 + rnd() * 3;
+      next = until + 4 + rnd() * 10;
+    }
+    if (!to) return follow(c);
+    const [x, z] = towards(c, wayTo(c.you, to), 0.2);
+    return [x * fast, z * fast];
+  };
+};
 /** Half an ellipse from one post to the other. */
 const loop = (mid: number, wide: number, deep: number): Spot[] =>
   Array.from({ length: 9 }, (_, i) => {

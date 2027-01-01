@@ -6,9 +6,9 @@ import { begin as todo, parts, through } from "../../tools/parts.mjs";
 import { AD, chapters, days } from "./src/days.ts";
 import { advice, begin, here, keepOf, starsOf, step } from "./src/camp.ts";
 import { beachOf, close, inside, loopOf } from "./src/river.ts";
-import { careful, follower, idle, play } from "./src/player.ts";
+import { careful, follower, idle, play, wanderer } from "./src/player.ts";
 import { loadSave } from "./src/save.ts";
-import { LEFT, PILE, POT, RIGHT, far } from "./src/places.ts";
+import { LEFT, PILE, POT, RIGHT, TABLE, far } from "./src/places.ts";
 
 const day = (id) => days.find((d) => d.id === id);
 /** Every piece of fish that was ever caught, wherever it is now. */
@@ -188,6 +188,41 @@ const round = [
   c.pile.n = 2;
   assert(play(c.day, follower(), { from: c, until: c.t + 60 }).won, "two more pieces are enough for the last bowl");
 }
+{
+  /* nobody wants fish any more, and the last bowls stand ready: fish in the arms must not keep anybody from carrying them */
+  const c = begin(day("gate"), {
+    id: "gate",
+    t: 90,
+    cash: 0,
+    fish: 0,
+    soup: 10,
+    own: ["net", "mate", "ice", "kitchen"],
+  });
+  c.arms.n = 58;
+  c.table.n = 10;
+  assert.deepEqual([advice(c).say, advice(c).goal], ["bowls", TABLE]);
+  Object.assign(c.you, { x: PILE.x, z: PILE.z + 1.5 });
+  assert(play(c.day, follower(), { from: c, until: c.t + 60 }).won, "the last bowls stay on the table");
+  assert.equal(pieces(c), 58 + 10 * 3, "pieces got lost");
+}
+{
+  /* as long as the pot can use them, the table takes no fish out of anybody's arms */
+  const c = begin(day("gate"), {
+    id: "gate",
+    t: 90,
+    cash: 0,
+    fish: 0,
+    soup: 20,
+    own: ["net", "mate", "ice", "kitchen"],
+  });
+  c.mate.on = false;
+  c.arms.n = 12;
+  c.table.n = 10;
+  Object.assign(c.you, { x: TABLE.x + 1.2, z: TABLE.z });
+  for (let i = 0; i < 60; i++) step(c, 1 / 60, [0, 0]);
+  assert.equal(c.arms.n, 12);
+  assert.equal(advice(c).say, "pot");
+}
 /* the number over the river says what would be inside, and it is right when the net closes */
 {
   const c = begin(days[0]),
@@ -249,6 +284,17 @@ for (const [id, fast] of [
   const follow = follower(fast),
     c = play(day(id), follow, { dt: 1 / 30, until: 400 });
   assert(c.won, `${id}: whoever follows the arrow at ${fast} waits for ever: ${c.soup.left} bowls are missing`);
+}
+/* whoever looks around on the way, and picks up more than anybody needs, gets to the end too */
+for (const [id, seed] of [
+  ["gate", 1],
+  ["gate", 2],
+  ["stones", 2],
+  ["stones", 6],
+]) {
+  const i = days.indexOf(day(id)),
+    c = play(day(id), wanderer(seed * 7919 + i, [0.72, 0.9, 1][seed % 3]), { dt: 1 / 30, until: 400 });
+  assert(c.won, `${id}: with ${c.arms.n} fish in the arms nobody can carry the last ${c.soup.left} bowls`);
 }
 /* a slow phone plays the same game: 20, 60 and 120 pictures a second */
 {
