@@ -36,6 +36,8 @@ let save: Save = { done: {}, known: [], seen: false };
 let level: Level = levels[0],
   s: State = R.start(level),
   past: State[] = [],
+  /** After the bulb has said that it is too late: where Undo goes, a place in `past`. */
+  good = -1,
   mode: Mode = "menu",
   hinted = false,
   /** What the hint says to do next, and after that. */
@@ -275,13 +277,15 @@ const act = (a: Act): boolean => {
     );
   return true;
 };
-const back = () => {
-  if (!past.length || (mode !== "play" && mode !== "over")) return;
+/** An hour back, or to the hour from which the night can still be won. */
+const back = (to = good < 0 ? past.length - 1 : good) => {
+  if (!past[to] || (mode !== "play" && mode !== "over")) return;
   now = null;
   way = [];
   thinking = null;
   held = null;
-  s = past.pop()!;
+  s = past[to];
+  past.length = to;
   nudge = level.turns && past.length ? R.turned(level, s) : null;
   /* the picture of the hour before must not come back */
   overAt = -1;
@@ -767,7 +771,13 @@ const think = () => {
     return;
   }
   /* too late: that much is free */
-  tip(t("Nobody gets through the night from here. Go back an hour or two."), 5);
+  good = R.lastGood(level, past);
+  tip(
+    t("Nobody gets through the night from here. At {n} o'clock they still could: Undo goes back there.", {
+      n: oClock((past[good] ?? s).hour),
+    }),
+    6,
+  );
   $("back").classList.add("now");
 };
 
@@ -819,6 +829,7 @@ const hud = () => {
   $("now").innerHTML = `${stars(2)}${DEG(level.stars[0])}&ensp;${stars(3)}${DEG(level.stars[1])}`;
   ($("back") as HTMLButtonElement).disabled = !past.length;
   $("back").classList.remove("now");
+  good = -1;
   $("wait").classList.toggle("now", way[0]?.do === "wait");
   document.querySelectorAll("#hours div").forEach((d, i) => {
     d.classList.toggle("past", i < s.hour);
@@ -1120,6 +1131,10 @@ const over = () => {
     between.lost();
     const left = level.sky.length - s.hour,
       why = blame(),
+      /* the mistake is often hours older than the loss */
+      to = R.lastGood(level, past),
+      then = { n: oClock((past[to] ?? s).hour) },
+      near = to === past.length - 1,
       gone = t(
         left > 1
           ? "They went over to the neighbours, {n} hours before sunrise."
@@ -1128,8 +1143,8 @@ const over = () => {
             : "They went over to the neighbours, just before sunrise.",
         { n: left },
       );
-    c.innerHTML = `<h2>${t("Too cold")}</h2><p>${gone} ${why || t("Go back and do something else with that hour.")}</p><button class="go" id="bk">${t("One hour back")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Nights")}</button></div>`;
-    $("bk").onclick = back;
+    c.innerHTML = `<h2>${t("Too cold")}</h2><p>${gone} ${why || (near ? t("Go back and do something else with that hour.") : t("At {n} o'clock they could still have made it.", then))}</p><button class="go" id="bk">${near ? t("One hour back") : t("Back to {n} o'clock", then)}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Nights")}</button></div>`;
+    $("bk").onclick = () => back(to);
   }
   $("ag").onclick = again;
   $("lv").onclick = menu;
@@ -1437,7 +1452,7 @@ const button = (id: string, f: () => void) => {
 button("home", menu);
 button("again", again);
 button("hint", hint);
-button("back", back);
+button("back", () => back());
 button("wait", () => {
   if (playing()) act({ do: "wait" });
 });

@@ -318,6 +318,29 @@ for (const [n, l] of levels.entries()) {
   }
   ok(R.won(s) && shown === 2, l.id, "is lost by doing only what is shown:", R.coldest(s), shown);
 }
+/* after a loss the card leads to the last hour from which the night can still be won, and a phone has the time to look for it */
+{
+  let lost = 0,
+    far = 0,
+    slow = 0;
+  for (const l of levels)
+    for (const deep of [1, 2]) {
+      const hours = [];
+      if (R.won(P.hurries(l, deep, hours))) continue;
+      const t = process.cpuUsage(),
+        to = R.lastGood(l, hours),
+        { user } = process.cpuUsage(t);
+      slow = Math.max(slow, user / 1000);
+      lost++;
+      far += to < hours.length - 1;
+      ok(R.solve(l, hours[to]).way, l.id, "the card leads to an hour from which nobody gets through:", to);
+      ok(!hours[to + 1] || !R.solve(l, hours[to + 1]).way, l.id, "the card leads further back than it has to:", to);
+    }
+  ok(lost > 30 && far > lost / 2, "too few losses to say anything:", lost, far);
+  ok(slow < 400, "it takes long to find the last good hour:", slow.toFixed(0), "ms");
+  if (process.argv[2] === "table")
+    console.log(`${lost} losses, ${far} need more than one hour back, slowest ${slow.toFixed(0)} ms`);
+}
 ok(cards.length === known.size, "cards that no night shows:", cards.filter((k) => !known.has(k)).join());
 if (bad) {
   console.log(`keep-them-warm: ${bad} things are wrong`);
