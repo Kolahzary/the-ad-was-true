@@ -651,7 +651,7 @@ const finish = () => {
     const n = served();
     play(n > was ? "won" : "lost");
     card(
-      `<h2>${t("{n} served", { n })}</h2><p>${n > was ? (was ? t("That's a new best. Before it was {n}.", { n: was }) : t("Good night! Next time, one more.")) : t("Your best evening: {n}.", { n: save.best })}${S.bestRow > 1 ? ` ${t("Your longest row: {n}.", { n: S.bestRow })}` : ""}</p><button class="go" id="ag">${t("Another evening")}</button><div class="two"><button id="lv">${t("Bars")}</button></div>`,
+      `<h2>${t("{n} served", { n })}</h2><p>${why()}</p><p>${n > was ? (was ? t("That's a new best. Before it was {n}.", { n: was }) : t("Good night! Next time, one more.")) : t("Your best evening: {n}.", { n: save.best })}${S.bestRow > 1 ? ` ${t("Your longest row: {n}.", { n: S.bestRow })}` : ""}</p><button class="go" id="ag">${t("Another evening")}</button><div class="two"><button id="lv">${t("Bars")}</button></div>`,
     );
   } else if (S.over === "done") {
     const got = R.starsFor(bar, S),

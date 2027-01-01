@@ -2854,6 +2854,36 @@ const moreBars = async (page, check, look) => {
   }
 };
 
+/** Slide the glass, the long evening: its card says why the bar closed, whether the glasses fell or the guests went home. */
+const eveningEnds = async (page, check, look) => {
+  await page.addInitScript(() => localStorage.setItem("bar", JSON.stringify({ done: {}, seen: true, best: 3 })));
+  await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
+  await page.waitForFunction(() => window.bar?.mode === "menu");
+  /* every push the same: far too hard, or so softly that nobody gets a drink */
+  const evening = async (power) => {
+    const how = await page.evaluate((power) => {
+      bar.start("evening");
+      for (let i = 0; i < 200 && !bar.state.over; i++) {
+        bar.rules.push(bar.bar, bar.state, i % 2 ? 0.25 : -0.25, power);
+        for (let k = 0; k < 400 && bar.busy; k++) bar.tick(1 / 30);
+      }
+      const { over, broken, left } = bar.state;
+      for (let i = 0; i < 90; i++) bar.tick(1 / 30);
+      return { over, broken, left };
+    }, power);
+    await page.waitForSelector("#ag:visible");
+    await page.waitForTimeout(900);
+    return { ...how, says: await page.locator("#card").textContent() };
+  };
+  const hard = await evening(1);
+  check(hard.broken > hard.left && /glasses on the floor/.test(hard.says), "glasses fell, and the card says", hard);
+  await look("glasses fell");
+  await page.click("#ag");
+  const soft = await evening(0.3);
+  check(soft.left > soft.broken && /guests went home thirsty/.test(soft.says), "guests left, and the card says", soft);
+  await look("guests left");
+};
+
 /** Slide the glass, full tables: somebody with all 45 bars finds ten more, and two lemonades that meet push away what stands around them. */
 const fullTables = async (page, check, look) => {
   await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
@@ -8636,6 +8666,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "across the street", size, false, acrossTheStreet) });
   }
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
+  if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "evening ends", size, false, eveningEnds) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "full tables", size, false, fullTables) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "on the house", size, false, onTheHouse) });
   if (games.includes("fins-or-shoes")) jobs.push({ run: (b) => visit(b, "swap stalls", size, false, swapStalls) });
