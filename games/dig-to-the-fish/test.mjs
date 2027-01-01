@@ -8,13 +8,15 @@ import { begin, parts, through } from "../../tools/parts.mjs";
 import { chapters, levels } from "./src/levels.ts";
 import { SPEED, Tunnel } from "./src/finger.ts";
 import { DUCKS, MORE, PLAYERS, playOut, playQuick } from "./src/players.ts";
-import { CELL, Dig, GX, GY, H, LAVA, TIGHT, W, WATER } from "./src/rules.ts";
+import { CELL, Dig, GX, GY, H, LAVA, TIGHT, W, WATER, thirst } from "./src/rules.ts";
 process.chdir(import.meta.dirname);
 const [, , share, of] = process.argv;
 /* the first three chapters are as they were when people collected their stars there */
 const OLD = 15,
   /* and so are the three after them. Then come the ducks */
   DRY = 27,
+  /* then the sponges */
+  WET = 40,
   LAZY = ["down", "over", "edge", "clear"];
 let bad = 0;
 const ok = (yes, ...t) => {
@@ -124,31 +126,82 @@ const WRONG = {
       [200, 248, 170, 320, 46, 330, 46, 370, 80, 420, 160, 430],
     ],
   },
+  "the-short-way": { "past the sponge": [[110, 112, 108, 232, 118, 430]] },
+  "leaky-bucket": {
+    "through the hole": [
+      [66, 130, 66, 233],
+      [112, 300, 200, 350, 298, 390],
+    ],
+  },
+  "a-gulp-each": {
+    "the gulp is enough": [[146, 108, 60, 140, 48, 186]],
+  },
+  "fire-first": {
+    "water first": [
+      [78, 106, 78, 222],
+      [90, 212, 230, 212],
+      [280, 106, 244, 222],
+      [78, 258, 90, 430],
+    ],
+  },
+  "sip-or-gulp": {
+    "the small sponge": [
+      [166, 92, 190, 150, 192, 192],
+      [286, 184, 300, 300, 256, 430],
+    ],
+  },
+  "only-a-sip": {
+    "the big sponge": [
+      [326, 196, 330, 260, 320, 400, 280, 438, 220, 438],
+      [250, 112, 260, 186, 326, 196],
+    ],
+  },
+  "both-at-once": {
+    "the duck first": [
+      [256, 236, 310, 246, 314, 320, 262, 362, 156, 368],
+      [320, 98, 313, 162],
+      2,
+      [46, 104, 40, 200, 60, 236, 120, 236],
+    ],
+    "no water for the sponge": [
+      [256, 236, 310, 246, 314, 320, 262, 362, 156, 368],
+      [320, 98, 313, 162],
+    ],
+  },
+  "all-together": {
+    "the little pond for the yellow duck": [
+      [286, 94, 300, 160, 316, 226],
+      [60, 278, 40, 330, 60, 410, 116, 434],
+      2,
+      [324, 138, 322, 224],
+    ],
+    "no violet duck": [
+      [60, 278, 40, 330, 60, 410, 116, 434],
+      [324, 138, 322, 224],
+    ],
+  },
   "all-the-ducks": {
     "not ready": [[254, 94, 300, 118], [164, 92, 222, 96], 9, [98, 214, 90, 320, 130, 410, 180, 440]],
   },
 };
+/** One of the wrong ways, as somebody with a finger draws it. */
+const wrongWay = (lines) => () => ({
+  strokes: lines.flatMap((n, k) =>
+    Array.isArray(n)
+      ? [
+          {
+            p: n.flatMap((x, i) => (i % 2 ? [] : [[x, n[i + 1]]])),
+            ...(lines[k - 1] > 0 ? { wait: lines[k - 1] } : {}),
+          },
+        ]
+      : [],
+  ),
+  speed: 260,
+  late: 1.2,
+  shaky: 5,
+});
 const tempting = (id) =>
-  Object.fromEntries(
-    Object.entries(WRONG[id] ?? {}).map(([name, lines]) => [
-      `wrong: ${name}`,
-      () => ({
-        strokes: lines.flatMap((n, k) =>
-          Array.isArray(n)
-            ? [
-                {
-                  p: n.flatMap((x, i) => (i % 2 ? [] : [[x, n[i + 1]]])),
-                  ...(lines[k - 1] > 0 ? { wait: lines[k - 1] } : {}),
-                },
-              ]
-            : [],
-        ),
-        speed: 260,
-        late: 1.2,
-        shaky: 5,
-      }),
-    ]),
-  );
+  Object.fromEntries(Object.entries(WRONG[id] ?? {}).map(([name, lines]) => [`wrong: ${name}`, wrongWay(lines)]));
 
 if (of !== undefined) {
   /* one part of the levels: how often does each player win? */
@@ -333,6 +386,62 @@ const shaft = (g, x, from, to) => {
   ok(g.held[0] > 3 && g.held[0] < g.lift[0] && g.open[0] < 0, "a duck floats on next to nothing", g.held, g.lift);
 }
 {
+  /* a sponge lets about as much past as it drinks, from above, from the side and in a trickle. Then the gap is shut for good */
+  for (const long of [20, 44, 76])
+    for (const how of ["above", "side", "trickle"]) {
+      const [a, b] = [180 - long / 2, 180 + long / 2],
+        from = how === "above" ? 180 : 60,
+        bar = [a, 300, b, 300, 8],
+        g = new Dig(
+          plain({
+            water: [{ box: [30, 50, 300, 60, 20] }],
+            rock: [{ bar: [-10, 300, a - 12, 300, 9] }, { bar: [b + 12, 300, 370, 300, 9] }],
+            sponges: [{ bar }],
+            caves: [
+              { box: [20, 255, 320, 38, 8] },
+              { box: [a - 20, 312, long + 40, 140, 8] },
+              { bar: [from, 90, from, 260, how === "trickle" ? 7 : 15] },
+            ],
+            fish: [{ x: 180, y: 470, w: 150, h: 60 }],
+          }),
+        ),
+        past = () => drops(g, WATER).filter((i) => g.y[i] > 305).length;
+      let heard = 0;
+      run(g, 9, () => {
+        heard += g.events.filter((e) => e.what === "full").length;
+        g.events.length = 0;
+      });
+      const first = past(),
+        most = thirst({ bar });
+      ok(g.full[0] > 0 && g.drank[0] === most && heard === 1, "a sponge is full once", long, how, g.drank, most, heard);
+      ok(first >= most / 3 && first <= most + 2, "a sponge lets past", first, "and drinks", most, long, how);
+      ok(g.n + most === g.all, "drops got lost at a sponge", g.n, most, g.all);
+      run(g, 20);
+      ok(past() === first, "a full sponge leaks", past(), first, long, how);
+      ok(
+        drops(g, WATER).every((i) => g.solidAt(g.x[i], g.y[i]) < 1),
+        "a drop is inside a sponge",
+        long,
+        how,
+      );
+      g.dig(180, 300);
+      ok(g.solidAt(180, 300) > TIGHT, "a full sponge can be dug");
+    }
+  /* lava goes past and is not drunk, as long as the sponge is dry. And a full one stays shut when a door opens beside it */
+  const hot = new Dig(levels.find((l) => l.id === "fire-first"));
+  for (let k = 0; k <= 40; k++) hot.dig(280 - k * 0.9, 106 + k * 2.9);
+  run(hot, 9);
+  ok(hot.open[0] > 0 && !hot.drank[0] && hot.full[0] < 0, "lava lifts the duck past a dry sponge", hot.held, hot.drank);
+  const l = levels.find((l) => l.id === "both-at-once"),
+    g = playOut(l, PLAYERS.good, 1);
+  ok(
+    g.outcome?.won && g.open[0] > g.full[0] && g.solidAt(136, 262) > TIGHT,
+    "the door opens the gap of the full sponge again",
+  );
+  run(g, 9);
+  ok(!drops(g, LAVA).some((i) => g.y[i] > 275), "lava is past a full sponge");
+}
+{
   const a = playOut(levels[7], PLAYERS.good, 3),
     b = playOut(levels[7], PLAYERS.good, 3);
   ok(a.t === b.t && a.x.join() === b.x.join(), "the same dig gives another result");
@@ -430,6 +539,29 @@ const shaft = (g, x, from, to) => {
     ),
     cool = playOut(levels[7], PLAYERS.idle, 1);
   ok(hot.outcome?.cause === "lava" && hot.freed() === 1 && cool.freed() < 0, "the wrong duck let the lava out");
+  /* a full sponge between the lava and its duck: no digging helps. And if the way is only longer, it does */
+  const cut = said("fire-first", [78, 106, 78, 222], [90, 212, 230, 212], 4, [280, 106, 244, 222], 9);
+  ok(/sponge is full.*duck\. Start over/.test(cut), "the sponge has cut off the duck, and it says", cut);
+  /* the same with quick fingers, while the sponge still drinks */
+  for (const fast of [2, 8, 16]) {
+    const g = new Dig(levels.find((l) => l.id === "fire-first"));
+    for (const [x, y, u, v] of [
+      [78, 106, 78, 222],
+      [90, 212, 230, 212],
+      [280, 106, 244, 222],
+      [78, 258, 90, 430],
+    ])
+      for (let k = 0, n = Math.ceil(Math.hypot(u - x, v - y) / fast); k <= n; k++) {
+        g.dig(x + ((u - x) * k) / n, y + ((v - y) * k) / n);
+        g.step();
+      }
+    run(g, 14);
+    ok(!g.outcome && /Start over/.test(g.advice()), "water first, and quickly:", JSON.stringify(g.outcome), g.advice());
+  }
+  const around = said("the-short-way", WRONG["the-short-way"]["past the sponge"][0], 9);
+  ok(/earth/.test(around), "there is a way around the sponge, and it says", around);
+  const waits = said("fire-first", [280, 106, 244, 222], 9);
+  ok(/earth/.test(waits), "the door is open, and it says", waits);
   /* and where the level's own words are true, they are still said */
   ok(
     /more water/.test(said("a-push", WRONG["a-push"]["without a push"][0], 8)),
@@ -453,6 +585,13 @@ ok(
     .digest("hex")
     .slice(0, 16) === "c75adc150adb4b6f",
   "one of the 12 levels after them has changed",
+);
+ok(
+  createHash("sha256")
+    .update(JSON.stringify(levels.slice(DRY, WET)))
+    .digest("hex")
+    .slice(0, 16) === "be23f56dbaf9020d",
+  "one of the 13 levels with ducks has changed",
 );
 /* the little pond on top makes a lid of stone and saves nobody: the lava melts on below it. So no hint opens it */
 /* lava that will melt its way down has cracks under it from the start, unless it stands on stone. Lava that stays has none, also later */
@@ -687,5 +826,46 @@ for (const [id, duck] of [
     play(40);
     ok(g.outcome?.won && g.outcome.stars === 3, id, "from the full bowl it ends with", g.outcome);
   }
+
+/* a sponge is never there for nothing: with an open gap in its place the good way loses, or one of the wrong ways wins */
+for (const l of levels.slice(WET)) {
+  const bare = {
+      ...l,
+      sponges: [],
+      caves: [...(l.caves ?? []), ...l.sponges.map(({ bar: [a, b, c, d, r] }) => ({ bar: [a, b, c, d, r + 10] }))],
+    },
+    good = playOut(bare, PLAYERS.good, 1).outcome?.won,
+    wrong = Object.entries(WRONG[l.id] ?? {}).filter(([, lines]) => playOut(bare, wrongWay(lines), 1).outcome?.won);
+  if (process.argv[2] === "table") console.log(l.id.padEnd(16), "without the sponge: good", !!good, "| wrong ways that win:", wrong.map(([n]) => n).join(", ") || "none"); // prettier-ignore
+  ok(!good || wrong.length, l.id, "is the same without its sponge");
+}
+/* the first level with a sponge, from any place on the left, the way out dug before or after, with any pause: it always works */
+for (const x of [44, 70, 100])
+  for (const pause of [0, 2, 6])
+    for (const first of [0, 1]) {
+      const l = levels[WET],
+        down = {
+          p: [
+            [x, 90],
+            [x, 204],
+          ].map(([a, b]) => [a, b]),
+        },
+        out = { p: [[322, 226], [322, 330], [284, 434]] }, // prettier-ignore
+        o = playOut(
+          l,
+          () => ({ strokes: (first ? [out, down] : [down, out]).map((q) => ({ ...q, wait: pause })), speed: 260, late: 1, shaky: 4 }), // prettier-ignore
+          1,
+        ).outcome;
+      ok(
+        o?.won && o.stars === 3,
+        l.id,
+        "from",
+        x,
+        "after",
+        pause,
+        first ? "way out first" : "way out last",
+        JSON.stringify(o),
+      );
+    }
 
 process.exit(bad ? 1 : 0);
