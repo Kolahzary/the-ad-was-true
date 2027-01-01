@@ -841,8 +841,27 @@ const say = (w: string) => {
   const e = $("say");
   if (e.textContent !== w) e.textContent = w;
 };
+/** Everything lies ready, and only the hammer is missing. */
+const ALL_THERE: Record<string, string> = {
+  bridge: "All is there for the bridge.",
+  ladder: "All is there for the ladder.",
+  door: "All is there for the door.",
+  tower: "All is there for the tower.",
+  well: "All is there for the well.",
+};
+/** Since when everything lies ready somewhere and nobody builds. */
+let lull = { at: 0, id: "", n: 0 };
+/** Is that so for a while already? Then what it is. */
+const nobodyBuilds = () => {
+  const p = R.ready(W),
+    n = p ? p.fixed + p.t : 0;
+  if (!p || lull.id !== p.site.id || lull.n !== n || W.t < lull.at || hands().some((m) => m.job === "build"))
+    lull = { at: W.t, id: p?.site.id ?? "", n };
+  return p && W.t - lull.at > 5 ? ALL_THERE[p.site.what] : "";
+};
 const word = (): string => {
   if (mode !== "play") return "";
+  const idle = nobodyBuilds();
   const rock = W.places.find((p) => p.site.folk && !p.done && R.known(W, p));
   if (rock) {
     const n = rock.site.folk!,
@@ -872,6 +891,8 @@ const word = (): string => {
           : "It opens! But only while somebody stands here.";
     }
   }
+  if (idle)
+    return `${idle} ${hands().length ? "Build it, or give somebody the job Build." : "Stand next to it and build."}`;
   const h = W.you,
     first = W.c.id === "m1",
     wait = W.places.find((p) => !p.done && R.known(W, p));

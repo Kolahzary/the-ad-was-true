@@ -814,6 +814,50 @@ const faces = async (page, check, look) => {
   }
 };
 
+/** Under the sand: everything lies at the bridge and nobody builds. After a while the line says so, and not when somebody has the job. */
+const nobodyBuilds = async (page, check, look) => {
+  await page.addInitScript(() => {
+    localStorage.sand = JSON.stringify({ done: {}, best: {}, seen: true, today: { day: 0, stars: 0, row: 0 } });
+  });
+  await page.goto(`${origin}${SITE}under-the-sand/index.html`);
+  await page.waitForSelector("#go:visible");
+  /** Everything for the first bridge is there but so many pieces. Gives back what the line says after these seconds. */
+  const after = (secs, missing, who) =>
+    page.evaluate(
+      ([secs, missing, who]) => {
+        sand.start(sand.maps[0].id);
+        const { world: w, rules: r } = sand,
+          p = w.places.find((p) => p.site.plank);
+        w.sand.fill(0);
+        p.has.plank = p.site.plank - missing;
+        if (who !== "alone")
+          for (const m of w.men) {
+            Object.assign(m, { state: "up", x: w.you.x + 1, y: w.you.y });
+            r.give(w, m.id, null);
+          }
+        if (who === "build") r.give(w, w.men[0].id, "build");
+        /* the clock begins with the first step */
+        sand.walk(0.2, 0);
+        sand.tick(0.05);
+        sand.walk(0, 0);
+        for (let n = 0; n < secs * 20; n++) sand.tick(0.05);
+        return { said: document.getElementById("say").textContent, built: p.fixed, done: p.done };
+      },
+      [secs, missing, who],
+    );
+  const SAYS = /^All is there for the bridge\. (Build it|Stand next to it)/;
+  let now = await after(8, 0, "asleep");
+  check(SAYS.test(now.said) && /the job Build/.test(now.said) && !now.built, "nobody builds", JSON.stringify(now));
+  await look("nobody builds");
+  now = await after(8, 0, "alone");
+  check(SAYS.test(now.said) && !/job/.test(now.said), "alone, nobody builds", JSON.stringify(now));
+  now = await after(2, 0, "asleep");
+  check(!SAYS.test(now.said), "it can't wait two seconds", JSON.stringify(now));
+  now = await after(8, 1, "asleep");
+  check(!SAYS.test(now.said), "one plank is missing", JSON.stringify(now));
+  now = await after(8, 0, "build");
+  check(!SAYS.test(now.said) && (now.built || now.done), "somebody builds", JSON.stringify(now));
+};
 /** Under the sand: who stands on a plate is asked and answered with the finger, and the tap that opens a card presses nothing on it. */
 const plates = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -7632,6 +7676,77 @@ const lostLongAgo = async (page, check, look) => {
     card,
   );
 };
+/** The tall grass: caught long after the real mistake. The card and "Show me" say how long ago everybody could still get home, and the button goes there. */
+const lostInTheGrass = async (page, check, look) => {
+  const { nights } = await import("../games/in-the-tall-grass/src/nights.ts"),
+    R = await import("../games/in-the-tall-grass/src/rules.ts");
+  /** Follows the way for half of it and then goes anywhere, only never into the arms of something. */
+  const strays = (q, seed) => {
+    const m = R.mapOf({ ...q, name: "" }),
+      way = R.solve(m).all,
+      past = [],
+      did = [],
+      rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    let s = R.begin(m);
+    while (!s.end && did.length < 60) {
+      const all = R.moves(m, s).filter((v) => R.after(m, s, v)),
+        safe = all.filter((v) => R.after(m, s, v).end !== "caught"),
+        l = safe.length ? safe : all,
+        v = did.length < way.length / 2 ? way[did.length] : l[Math.floor(rnd() * l.length)];
+      past.push(s);
+      did.push(v);
+      s = R.after(m, s, v);
+    }
+    if (s.end !== "caught") return [];
+    const it = R.lastWay(m, past);
+    let a = it.next();
+    while (!a.done) a = it.next();
+    return [{ id: q.id, did, ago: a.value, friends: q.with.length > 0 }];
+  };
+  const ends = nights.flatMap((q, i) =>
+      i < 24 || !q.with.length ? [1, 2, 3].flatMap((k) => strays(q, i * 9 + k)) : [],
+    ),
+    late = [ends.find((e) => e.ago > 3 && e.friends), ends.find((e) => e.ago > 1 && !e.friends)].filter(Boolean);
+  check(late.length === 2, "nobody was lost long ago, with friends or alone", late.length);
+  await page.addInitScript(() => {
+    localStorage.grass = JSON.stringify({ done: {}, left: {}, seen: true });
+  });
+  await page.goto(`${origin}${SITE}in-the-tall-grass/index.html`);
+  await page.waitForFunction(() => window.grass?.levels);
+  const walk = ({ id, did }) =>
+    page.evaluate(
+      ({ id, did }) => {
+        grass.start(id);
+        for (const v of did) grass.act(v);
+      },
+      { id, did },
+    );
+  for (const e of late) {
+    const who = e.friends ? "with friends" : "alone",
+      home = `ago there was still a way home${e.friends ? " for everybody" : ""}.`;
+    await walk(e);
+    await page.waitForSelector("#card #ag:visible", { timeout: 6000 });
+    const card = await page.textContent("#card");
+    check(card.includes(`${e.ago} steps ${home}`), `${e.id}: lost ${e.ago} steps ago, and the card says`, card);
+    await look(`caught, lost ${who}`);
+    /* the card doesn't take a tap in its first moment */
+    await page.waitForTimeout(900);
+    await page.click("#far");
+    const open = await page.evaluate(() => ({ end: grass.s.end, all: !!grass.solve(300000).all }));
+    check(!open.end && open.all, `${e.id}: the button leads to`, JSON.stringify(open));
+    /* the same before it is over: one step before the end, and the question is asked */
+    await walk({ ...e, did: e.did.slice(0, -1) });
+    await page.waitForFunction(() => !grass.busy);
+    await page.click("#home");
+    await page.click("#hp");
+    const now = `${e.ago > 2 ? `${e.ago - 1} steps` : "One step"} ${home}`;
+    await page.waitForFunction((w) => grass.said.includes(w), now, { timeout: 6000 }).catch(() => {});
+    const said = await page.evaluate(() => grass.said);
+    check(said.includes(now), `${e.id}: Show me says`, said);
+    await page.waitForTimeout(2500);
+    await look(`show me, lost ${who}`);
+  }
+};
 /** The floor of the day with the most that a newcomer has never met: all of it stands on the card, and the button under it. */
 const muchThatIsNew = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -8847,6 +8962,8 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "lost long ago", size, false, lostLongAgo) },
       { run: (b) => visit(b, "much that is new", size, false, muchThatIsNew) },
     );
+  if (games.includes("in-the-tall-grass"))
+    jobs.push({ run: (b) => visit(b, "lost in the grass", size, false, lostInTheGrass) });
   if (games.includes("from-nobody-to-boss"))
     jobs.push({ run: (b) => visit(b, "day of the day", size, false, dayOfTheDay) });
   if (games.includes("after-the-rain")) jobs.push({ run: (b) => visit(b, "wrong door", size, false, wrongDoor) });
@@ -8926,6 +9043,7 @@ for (const size of SIZES) {
   if (games.includes("under-the-sand"))
     jobs.push(
       { run: (b) => visit(b, "faces", size, false, faces) },
+      { run: (b) => visit(b, "nobody builds", size, false, nobodyBuilds) },
       { run: (b) => visit(b, "plates", size, false, plates) },
     );
   if (games.includes("everything-fits"))
