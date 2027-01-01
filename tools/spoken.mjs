@@ -2396,6 +2396,303 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "the-old-house": async (page, see, check) => {
+    await page.evaluate(() => {
+      const el = (id) => document.getElementById(id),
+        is = (no, a) => !!no?.some((p) => Object.entries(p).every(([k, l]) => l.includes(a[k])));
+      /* a click by code is at 0, 0, and there a card that is settling holds it: this one is beside everything */
+      window.tap = (b) => b.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: -1, clientY: -1 }));
+      window.press = (id) => {
+        const [clientX, clientY] = attic.at(id);
+        el("cv").dispatchEvent(new MouseEvent("click", { clientX, clientY }));
+      };
+      window.ask = (thing, who) => (tap(document.querySelector(`#bag [data-id="${thing}"]`)), press(who));
+      /* everything there is to find, in the order of the hints. until(step) ends it earlier */
+      window.find = (until = () => false) => {
+        for (let n = 0; n < 60 && attic.todo.length && !until(attic.todo[0]); n++) {
+          const [a, who] = attic.todo[0].split(">");
+          if (who) ask(a, who);
+          else press(a.split(":")[0]);
+        }
+      };
+      window.say = (a) => {
+        if (attic.mode === "play") tap(el("say"));
+        for (const [gap, option] of Object.entries(a)) {
+          tap(document.querySelector(`#card [data-gap="${gap}"]`));
+          tap(document.querySelector(`#card [data-pick="${option}"]`));
+        }
+        tap(el("ok"));
+      };
+      /* an answer that this clue speaks against, and none of the others */
+      window.against = (clue, others = []) => {
+        const all = attic.c.gaps
+          .reduce((l, g) => l.flatMap((a) => g.options.map((o) => ({ ...a, [g.id]: o.id }))), [{}])
+          .filter((a) => !attic.c.apart || new Set(Object.values(a)).size === attic.c.gaps.length)
+          .filter((a) => is(clue.no, a));
+        return all.find((a) => !others.some((q) => is(q.no, a))) ?? all[0];
+      };
+      /* a day on the calendar, the same one in every year */
+      const D = Date;
+      window.onDay = (n) =>
+        (window.Date = class extends D {
+          constructor(...a) {
+            if (a.length) super(...a);
+            else super(2027, 0, 1 + n, 12);
+          }
+        });
+    });
+    /* the words of a room are in their box, without anything to scroll */
+    const words = async (step) => {
+      await see(step);
+      const [high, room, says] = await page.evaluate(() => {
+        const e = document.getElementById("talk");
+        return [e.scrollHeight, e.clientHeight, e.textContent.trim().replace(/\s+/g, " ")];
+      });
+      check(high <= room + 1, `${step}: the box is ${room} high, and the words need ${high}:`, says);
+    };
+
+    /* every caption of the ad */
+    await page.evaluate(() => (tap(document.getElementById("watch")), attic.tick(0.05)));
+    for (const n of [1, 2, 3, 4]) {
+      await see(`the ad, ${n}`);
+      await page.evaluate(() => {
+        const cap = document.getElementById("cap"),
+          was = cap.textContent;
+        for (let i = 0; i < 200 && cap.textContent === was && attic.mode === "ad"; i++) attic.tick(0.05);
+      });
+    }
+
+    const ids = await page.evaluate(() => attic.ids),
+      nothing = new Set();
+    for (const id of ids) {
+      await page.evaluate((id) => attic.start(id, true), id);
+      await words(`${id}, new`);
+      const { things, people } = await page.evaluate(() => attic.c);
+      /* everything to see and to hear, and the things behind other things after those */
+      for (let n = 0, left; (left = await page.evaluate(() => attic.todo[0])) && n < 60; n++) {
+        const [a, who] = left.split(">");
+        if (who) await page.evaluate(([a, who]) => ask(a, who), [a, who]);
+        else await page.evaluate((a) => press(a), a.split(":")[0]);
+        await words(`${id}, ${left}`);
+      }
+      /* what everybody says about everything. The words for a thing that means nothing to somebody come once */
+      for (const q of things)
+        for (const p of people) {
+          const key = `${q.id}>${p.who}`,
+            about = await page.evaluate((key) => attic.c.asks[key], key);
+          if (p.says.some((s) => s.lie === q.id)) continue;
+          await page.evaluate(([a, who]) => ask(a, who), [q.id, p.who]);
+          const said = await page.evaluate(() => document.getElementById("words").textContent);
+          if (about || !nothing.has(said)) await words(`${id}, ${key}`);
+          nothing.add(said);
+        }
+      await page.evaluate(() => tap(document.getElementById("notes")));
+      await see(`${id}, the notes`);
+      await page.evaluate(() => goBack());
+      /* and every gap with what fits into it */
+      for (const { id: gap } of await page.evaluate(() => attic.c.gaps)) {
+        await page.evaluate((gap) => {
+          if (attic.mode === "play") tap(document.getElementById("say"));
+          tap(document.querySelector(`#card [data-gap="${gap}"]`));
+        }, gap);
+        await see(`${id}, the gap ${gap}`);
+      }
+
+      /* every reason why an answer can't be, each with as little known as it needs */
+      for (const [n, q] of things.entries()) {
+        if (!q.why) continue;
+        await page.evaluate(
+          ([id, n]) => {
+            attic.start(id, true);
+            const { things } = attic.c,
+              q = things[n];
+            if (q.in || q.with) find();
+            else press(q.id);
+            say(against(q, things.filter((o) => o !== q))); // prettier-ignore
+          },
+          [id, n],
+        );
+        await see(`${id}, not with ${q.id}`);
+      }
+      for (const [i, p] of people.entries())
+        for (const [n, s] of p.says.entries()) {
+          if (!s.why && !s.now?.why) continue;
+          await page.evaluate(
+            ([id, i, n]) => {
+              attic.start(id, true);
+              const p = attic.c.people[i],
+                s = p.says[n],
+                clue = s.now ?? s,
+                rest = [
+                  ...attic.c.things,
+                  ...attic.c.people.flatMap((p) => p.says.map((s) => (s.lie ? (s.now ?? {}) : s))),
+                ].filter((o) => o !== clue);
+              if (s.now || s.with) find();
+              else for (let k = 0; k <= n; k++) press(p.who);
+              say(against(clue, rest));
+            },
+            [id, i, n],
+          );
+          await see(`${id}, not with ${p.who}:${n}`);
+        }
+
+      /* and the end, page by page */
+      await page.evaluate((id) => (attic.start(id, true), find(), say(attic.c.answer)), id);
+      for (let n = 1, more = true; more && n < 6; n++) {
+        await see(`${id}, the end, ${n}`);
+        more = await page.evaluate(() => {
+          if (document.getElementById("ag")) return false;
+          tap(document.getElementById("nx"));
+          return true;
+        });
+      }
+    }
+
+    /* the hints, and answers that come too early */
+    await page.evaluate(() => (attic.start("a1", true), tap(document.getElementById("hint"))));
+    await words("a hint: a thing");
+    await page.evaluate(() => (find((q) => q.includes(":")), tap(document.getElementById("hint"))));
+    await words("a hint: somebody");
+    await page.evaluate(() => (attic.start("a1", true), tap(document.getElementById("notes"))));
+    await see("no notes yet");
+    await page.evaluate(() => (goBack(), tap(document.getElementById("say"))));
+    await see("the answer, still empty");
+    await page.evaluate(() => say(attic.c.answer));
+    await see("too early, many answers");
+    await page.evaluate(() => (attic.start("b2", true), find((q) => q.includes(">")), tap(document.getElementById("hint")))); // prettier-ignore
+    await words("a hint: show it");
+    await page.evaluate(() => say(attic.c.answer));
+    await see("too early, somebody isn't honest");
+    await page.evaluate(() => {
+      attic.ids.find((id) => (attic.start(id, true), find(() => attic.left === 2), attic.left === 2));
+      say(attic.c.answer);
+    });
+    await see("too early, two answers");
+    await page.evaluate(() => (attic.start("a1", true), find(), tap(document.getElementById("hint"))));
+    await words("a hint: a thought");
+    await page.evaluate(() => tap(document.querySelector("#bag button")));
+    await words("a thing in the hand");
+    await page.evaluate(() => {
+      attic.ids.find((id) => (attic.start(id, true), attic.c.apart));
+      const shared = attic.c.gaps[0].options.find((o) => attic.c.gaps[1].options.some((q) => q.id === o.id)).id;
+      say(Object.fromEntries(attic.c.gaps.map((g) => [g.id, (g.options.find((o) => o.id === shared) ?? g.options[0]).id]))); // prettier-ignore
+    });
+    await see("the same thing twice");
+    await page.evaluate(() => (attic.start("b1", true), goBack()));
+    await see("the pause in the second letter");
+    /* solved, but not at once */
+    await page.evaluate(() => {
+      attic.save.done = {};
+      attic.start("a1", true);
+      find();
+      say({ ...attic.c.answer, [attic.c.gaps[0].id]: attic.c.gaps[0].options.find((o) => o.id !== attic.c.answer[attic.c.gaps[0].id]).id }); // prettier-ignore
+      say(attic.c.answer);
+      for (let n = 0; n < 6 && !document.getElementById("ag"); n++) tap(document.getElementById("nx"));
+    });
+    await see("solved with the second answer");
+
+    /* cases of the day until everything has been missing, said and seen there once */
+    const days = await page.evaluate(() => {
+      const had = new Set(),
+        first = Math.floor(Date.UTC(2027, 0, 1) / 864e5);
+      return [...Array(400).keys()].filter((n) => {
+        const c = attic.daily(first + n),
+          l = [
+            c.intro,
+            c.line,
+            ...c.end,
+            ...c.things.flatMap((q) => [q.name, q.look, q.why]),
+            ...c.people.map((p) => p.says[0].text),
+            ...c.gaps[1].options.map((o) => o.name),
+          ].filter((s) => s && !had.has(s));
+        l.forEach((s) => had.add(s));
+        return l.length;
+      });
+    });
+    const once = new Set();
+    for (const n of days) {
+      const c = await page.evaluate((n) => {
+        onDay(n);
+        attic.menu();
+        attic.start("today", true);
+        return attic.c;
+      }, n);
+      await words(`day ${n}`);
+      for (const [key, s] of [
+        ...c.things.map((q) => [q.id, q.look]),
+        ...c.people.map((p) => [p.who, p.says[0].text]),
+      ]) {
+        await page.evaluate((key) => press(key), key);
+        if (!once.has(s)) await words(`day ${n}, ${key}`);
+        once.add(s);
+      }
+      if (c.things.some((q) => q.why && !once.has(q.why)))
+        for (let k = 0; k < 14; k++) {
+          await page.evaluate(() => tap(document.getElementById("hint")));
+          await words(`day ${n}, hint ${k + 1}`);
+        }
+      for (const q of c.things) once.add(q.why);
+      await page.evaluate(() => tap(document.getElementById("say")));
+      await see(`day ${n}, the answer`);
+      await page.evaluate(() => say(attic.c.answer));
+      await see(`day ${n}, the end`);
+      await page.evaluate(() => tap(document.getElementById("nx")));
+      await see(`day ${n}, done`);
+    }
+
+    /* the menu at every hour, and with every row of days */
+    for (const [letter, from, to] of [
+      [0, 0, 8],
+      [1, 8, 18],
+      [2, 18, 25],
+    ])
+      for (let n = from; n <= to; n++) {
+        await page.evaluate(
+          ([letter, n]) => {
+            attic.save.done = Object.fromEntries(attic.ids.slice(0, n).map((id, i) => [id, 1 + (i % 2)]));
+            attic.menu(letter);
+          },
+          [letter, n],
+        );
+        await see(`the menu: letter ${letter + 1}, ${n} rooms done`);
+      }
+    for (const [what, day, row] of [
+      ["done today", 0, 1],
+      ["done today, some days in a row", 0, 5],
+      ["done yesterday", -1, 1],
+      ["done yesterday, some days in a row", -1, 5],
+    ]) {
+      await page.evaluate(
+        ([day, row]) => {
+          onDay(0);
+          attic.save.today = { day: Math.floor(Date.UTC(2027, 0, 1) / 864e5) + day, row };
+          attic.menu();
+        },
+        [day, row],
+      );
+      await see(`the menu: ${what}`);
+    }
+
+    /* the letters: each one again, and each one when it comes */
+    for (const [n, done] of [
+      [0, 0],
+      [1, 8],
+      [2, 18],
+    ]) {
+      await page.evaluate(
+        ([n, done]) => {
+          attic.save.done = Object.fromEntries(attic.ids.slice(0, done).map((id) => [id, 2]));
+          attic.menu(n);
+          tap(document.getElementById("read"));
+        },
+        [n, done],
+      );
+      await see(`letter ${n + 1}, and who is who`);
+      if (!n) continue;
+      await page.evaluate(() => (goBack(), tap(document.getElementById("go"))));
+      await see(`letter ${n + 1} comes`);
+    }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */

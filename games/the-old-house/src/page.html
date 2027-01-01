@@ -202,7 +202,8 @@
         gap: 0 9px;
         align-content: center;
         align-items: center;
-        padding: 6px 10px 7px 8px;
+        padding-block: 6px 7px;
+        padding-inline: 8px 10px;
         border: 3px solid var(--ink);
         border-radius: 18px;
         background: #fff8e6;
@@ -350,7 +351,7 @@
         grid-template-columns: 44px minmax(0, 1fr);
         gap: 8px;
         align-items: center;
-        text-align: left;
+        text-align: start;
         font-size: 15px;
       }
       #card .notes img {
@@ -402,7 +403,7 @@
         border: 3px solid #d8434e;
         border-radius: 14px;
         background: #fff;
-        text-align: left;
+        text-align: start;
         font-size: 15.5px;
         line-height: 1.2;
         text-wrap: pretty;
@@ -441,7 +442,7 @@
       }
       .picks.long button {
         justify-content: flex-start;
-        text-align: left;
+        text-align: start;
       }
       .picks button.on {
         border-color: var(--ink);
@@ -482,7 +483,8 @@
       }
       #talk.least {
         gap: 0 6px;
-        padding: 2px 7px 3px 5px;
+        padding-block: 2px 3px;
+        padding-inline: 5px 7px;
         align-content: start;
       }
       #talk.least #words {
@@ -656,7 +658,7 @@
       }
       #ad p {
         position: absolute;
-        left: 12px;
+        inset-inline-start: 12px;
         top: calc(12px + var(--sat));
         margin: 0;
         padding: 2px 10px;
@@ -666,7 +668,7 @@
       }
       #skip {
         position: absolute;
-        right: 12px;
+        inset-inline-end: 12px;
         top: calc(6px + var(--sat));
         min-height: 44px;
         padding: 0 16px;
@@ -713,7 +715,8 @@
         align-items: center;
         gap: 6px;
         min-height: 44px;
-        padding: 0 16px 3px 10px;
+        padding-block: 0 3px;
+        padding-inline: 10px 16px;
         margin-bottom: 12px;
         border-radius: 14px;
         background: var(--cream);
@@ -903,7 +906,7 @@
       }
       #house button > b {
         position: absolute;
-        left: 6px;
+        inset-inline-start: 6px;
         top: 6px;
         width: 30px;
         height: 30px;
@@ -919,8 +922,8 @@
         padding-top: 2px;
       }
       #house .attic > b {
-        left: 50%;
-        margin-left: -15px;
+        inset-inline-start: 50%;
+        margin-inline-start: -15px;
         top: 24px;
       }
       #house .next > b {
@@ -931,14 +934,14 @@
       }
       #house .star {
         position: absolute;
-        right: 6px;
+        inset-inline-end: 6px;
         top: 6px;
         width: 28px;
         height: 28px;
         background: #6b5a80;
       }
       #house .attic .star {
-        right: 22%;
+        inset-inline-end: 22%;
         top: 52px;
       }
       #house .star.on {
