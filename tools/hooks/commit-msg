@@ -3,7 +3,7 @@
 # Switch it on once in every clone: git config core.hooksPath tools/hooks
 own=~/.config/the-ad-was-true/words
 lines='co-authored-by:|(generated|made|created) (with|by) .*(assistant|\bAI\b)'
-words=$( [ -f "$own" ] && grep -v '^[[:space:]]*$' "$own" | paste -sd '|' )
+words=$( [ -f "$own" ] && grep -v '^[[:space:]]*$' "$own" | paste -sd '|' - )
 stop() { echo "Commit refused: $1 breaks the wording rule in AGENTS.md." >&2; exit 1; }
 says() { grep -qiE "$1"; }
 message() { sed '/^# -* >8 -*/,$d' "$1" | grep -v '^#'; }

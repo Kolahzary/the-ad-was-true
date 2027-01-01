@@ -1,5 +1,7 @@
 // What lies between the games: the way back to the start page, the game to carry on with, and the sound switch. No browser needed: between.js runs in a small stand-in for one.
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { FACES, LEVELS, faceOf } from "../tools/faces.mjs";
@@ -986,6 +988,57 @@ for (const [what, more, persisted, game, want] of [
     if (changed.length) told.push(`${changed.length} in ${g}`);
   }
   console.log(`levels that say "Updated" to those who did them before 1.15: ${told.join(", ") || "none"}`);
+}
+
+{
+  /* the check of commits in tools/hooks, in a small repo of its own and with words of its own. macOS has other tools than Linux, and with them
+     it once let everything through */
+  const dir = mkdtempSync(join(tmpdir(), "commit-check-")),
+    list = join(dir, ".config/the-ad-was-true"),
+    env = { ...process.env, HOME: dir, GIT_CONFIG_NOSYSTEM: "1" };
+  for (const k of Object.keys(env)) if (/^(GIT_(?!CONFIG_NOSYSTEM)|XDG_)/.test(k)) delete env[k];
+  const git = (...a) => {
+      const r = spawnSync("git", a, { cwd: dir, env, encoding: "utf8" });
+      ok(r.status === 0, "git", a, "doesn't work here", r.stderr);
+    },
+    commit = (message) => {
+      writeFileSync(join(dir, "message"), message + "\n");
+      const r = spawnSync("bash", [join(ROOT, "tools/hooks/commit-msg"), "message"], {
+        cwd: dir,
+        env,
+        encoding: "utf8",
+      });
+      return r.status === 0 ? "goes" : (/refused: (.*) breaks/.exec(r.stderr)?.[1] ?? r.stderr);
+    },
+    is = (message, want, when) =>
+      ok(commit(message) === want, "the check of commits,", when, commit(message), "and not", want);
+  try {
+    git("init", "-q", "-b", "start");
+    git("config", "user.name", "Somebody");
+    git("config", "user.email", "somebody@example.com");
+    is("fix: The turnip waits", "goes", "without a list of words:");
+    is("fix: The door\n\nCo-authored-by: Somebody", "the message", "a second author:");
+    mkdirSync(list, { recursive: true });
+    writeFileSync(join(list, "words"), "turnip\n\nparsnip\n");
+    is("fix: The door waits", "goes", "nothing wrong:");
+    is("fix: The Turnip waits", "the message", "the first word:");
+    is("fix: The parsnip waits", "the message", "the last word:");
+    git("config", "user.name", "Turnip");
+    is("fix: The door waits", "the author", "a word in the name:");
+    git("config", "user.name", "Somebody");
+    git("checkout", "-q", "-b", "turnip-door");
+    is("fix: The door waits", "the branch name", "a word in the branch:");
+    git("checkout", "-q", "-b", "door");
+    writeFileSync(join(dir, "door.txt"), "one turnip\n");
+    git("add", "door.txt");
+    is("fix: The door waits", "an added line", "a word in a file:");
+    git("rm", "-q", "--cached", "door.txt");
+    writeFileSync(join(dir, "turnip.txt"), "one door\n");
+    git("add", "turnip.txt");
+    is("fix: The door waits", "a file name", "a word in a file's name:");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 {
