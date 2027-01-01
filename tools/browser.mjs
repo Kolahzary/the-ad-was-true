@@ -2422,6 +2422,18 @@ const theLongNet = async (page, check, look) => {
     return ["nfish", "time", "hint"].map((id) => document.getElementById(id).textContent);
   });
   check(first[0] === "90" && first[1] === "0:00" && first[2], "a new day begins with", ...first);
+  /* the card at the end names the time for one star more: 45 seconds for three, 80 for two */
+  for (const [t, tip] of [
+    [60, "Three stars: be done after 0:45."],
+    [100, "Two stars: be done after 1:20."],
+  ]) {
+    const said = await page.evaluate((t) => {
+      longnet.begin("first", { id: "first", t, cash: 0, fish: 0, soup: 0, own: [] });
+      for (let i = 0; i < 40; i++) longnet.tick(0.1);
+      return document.querySelector("#card .tip")?.textContent;
+    }, t);
+    check(said === tip, `after ${t} seconds the card says`, said);
+  }
   await page.evaluate(() =>
     longnet.begin("gate", { id: "gate", t: 30, cash: 70, fish: 21, soup: 30, own: ["net", "mate", "ice", "kitchen"] }),
   );

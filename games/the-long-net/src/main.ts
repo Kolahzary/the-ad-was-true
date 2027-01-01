@@ -120,7 +120,8 @@ const over = () => {
   }
   after = () => {
     only("card");
-    const want = day.stars[n - 1];
+    /* the list begins with the time for three stars: with two of them that one is next, with one the other */
+    const want = day.stars[2 - n];
     card(
       `<div class="st big">${starRow(n)}</div><h2>${t(to ? "Nobody is hungry" : "Nobody is hungry any more")}</h2><p>${t(
         to
