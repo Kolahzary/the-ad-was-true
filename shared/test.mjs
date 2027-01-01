@@ -562,6 +562,44 @@ for (const [src, want] of [
       ok(JSON.stringify(v[field]) === JSON.stringify(back[field]), key, "what was taken back is there again", v);
     }
   }
+  /* brought to its end on one device, and on the other something else has changed: it is over on both. Only gone without a star is not
+     enough, the app up to 1.19 forgets a day when somebody looks at another map */
+  for (const [key, one, id, beside] of [
+    ["doctor", { game: late }, "mill", { "game-mill": late }],
+    ["glade", { day: on("road", 77) }, "road", { "day-road": on("", 77).kept }],
+  ]) {
+    const [field] = Object.keys(one),
+      go = (...a) => JSON.parse(weave(...a.map((v) => ({ [key]: JSON.stringify(v) })))[key]),
+      there = (v) => JSON.stringify([v[field], v[`${field}-${id}`]]),
+      none = { done: {}, [field]: null },
+      star = { done: { a: 3 } };
+    for (const was of [one, { [field]: null, ...beside }])
+      for (const turn of [(a, b) => [a, b], (a, b) => [b, a]]) {
+        const over = go({ done: {}, ...was }, ...turn({ done: { [id]: 2 }, [field]: null }, { ...star, ...was })),
+          looked = go({ done: {}, ...was }, ...turn(none, { ...star, ...was })),
+          on2 = go(
+            { done: {}, ...was },
+            ...turn({ done: { [id]: 2 }, [field]: null }, { ...star, ...none, ...one, x: 1 }),
+          );
+        ok(
+          there(over) === "[null,null]" && over.done.a === 3 && over.done[id] === 2,
+          key,
+          "what is over comes back",
+          over,
+        );
+        ok(
+          there(looked).includes(key === "glade" ? '"t":77' : "evening"),
+          key,
+          "is lost by looking at another one",
+          looked,
+        );
+        ok(there(on2) === "[null,null]", key, "what is over comes back to the front", on2);
+      }
+    /* begun once more since then on the other one: that stays */
+    const again = { ...star, [field]: key === "glade" ? on("road", 9) : early },
+      kept = go({ done: {}, ...one }, { done: { [id]: 2 }, [field]: null }, again);
+    ok(JSON.stringify(kept[field]) === JSON.stringify(again[field]), key, "what was begun once more is gone", kept);
+  }
   ok(
     w({}, { army: lv(2) }, { army: lv(3) }).includes('\\"lv\\":3'),
     "both new",

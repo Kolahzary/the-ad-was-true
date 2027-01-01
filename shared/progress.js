@@ -241,11 +241,14 @@ const allBegun = (key, out, a, b, was) => {
         k = `${field}-${id}`;
       return q && name(q) === id ? part(q) : fine(k, s?.[k]) ? s[k] : undefined;
     },
+    /* brought to its end since both had the same. Only gone is not enough: the app up to 1.19 forgets a day when somebody looks at another map */
+    ended = (s, id) => (s.done?.[id] ?? 0) > (was?.done?.[id] ?? 0),
     best = (id) => {
-      const [x, y] = [of(a, id), of(b, id)];
-      return x && y ? further(key, x, y, of(was, id)) : (x ?? y);
+      const [x, y, old] = [a, b, was].map((s) => of(s, id));
+      if (x && y) return further(key, x, y, old);
+      return old && equal(x ?? y, old) && ended(x ? b : a, id) ? undefined : (x ?? y);
     },
-    [front, other] = [inFront(a), inFront(b)].filter(Boolean);
+    [front, other] = [inFront(a), inFront(b)].filter((q) => q && best(name(q)));
   for (const k of beside()) {
     const v = best(idOf(k));
     if (v) out[k] = v;
