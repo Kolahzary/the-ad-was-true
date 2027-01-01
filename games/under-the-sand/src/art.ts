@@ -661,6 +661,89 @@ const crowd = (g: G, x: number, y: number, p: { folk: number; push: number; firs
   }
   if (p.first) star(g, x + w / 2 - 1, v - 14, 9, "#fff");
 };
+/* ---------- gates and their plates: the same color and the same sign ---------- */
+export const GATE = ["#ff7a6b", "#5aa9ff", "#7ecf6a"];
+/** 0 a ring, 1 a triangle, 2 a square. */
+export const sign = (g: G, x: number, y: number, r: number, n: number, c = "#fff", w = 2) => {
+  if (!n) oval(g, x, y, r * 0.86);
+  else if (n === 1) poly(g, [x, y - r * 1.05, x + r, y + r * 0.72, x - r, y + r * 0.72]);
+  else box(g, x - r * 0.78, y - r * 0.78, r * 1.56, r * 1.56, 1.5);
+  done(g, c, w);
+};
+/** A plate in the ground. down: 0 to 1, how far somebody has pressed it in. */
+export const plate = (g: G, x: number, y: number, n: number, down: number) => {
+  const h = 6 * (1 - down * 0.75);
+  oval(g, x, y + 7, 21, 12);
+  done(g, "#5c3a4a", 2.4);
+  box(g, x - 17, y + 5 - h, 34, h + 2, 2);
+  g.fillStyle = "#8a84a8";
+  g.fill();
+  oval(g, x, y + 7 - h, 18, 10);
+  done(g, "#c4c0d8", 2.4);
+  oval(g, x, y + 7 - h, 13.5, 7.2);
+  done(g, GATE[n], 1.8);
+  g.save();
+  g.translate(x, y + 7 - h);
+  g.scale(1, 0.6);
+  sign(g, 0, 0, 6.5, n, "#fff", 0);
+  g.restore();
+};
+/** One row of stakes over so many cells. open: 0 to 1, how far they are in the ground. */
+export const stakes = (g: G, x: number, y: number, cells: number, n: number, open: number, front: boolean) => {
+  const h = mix(40, 3, open),
+    w = cells * U,
+    k = cells * 3;
+  g.fillStyle = "rgba(60,25,40,.3)";
+  g.fillRect(x, y - 3, w, 8);
+  for (let i = 0; i < k; i++) {
+    const a = x + ((i + 0.5) * w) / k;
+    poly(g, [a - 5.6, y + 3, a - 5.6, y - h + 5, a, y - h - 3 * (1 - open), a + 5.6, y - h + 5, a + 5.6, y + 3]);
+    done(g, i % 2 ? "#a9744a" : "#b98257", 2.2);
+  }
+  if (open > 0.7) return;
+  box(g, x - 1, y - h * 0.62, w + 2, 8, 2);
+  done(g, GATE[n], 2.2);
+  if (front) {
+    oval(g, x + w / 2, y - h * 0.55, 11);
+    done(g, GATE[n], 2.4);
+    sign(g, x + w / 2, y - h * 0.55, 6, n, "#fff", 0);
+  }
+};
+/** What a plate waits for: somebody, or so many stones, after which nobody has to stand there any more. */
+export const waits = (
+  g: G,
+  x: number,
+  y: number,
+  p: { n: number; who: boolean; stone: number; first: boolean; time: number },
+) => {
+  const w = (p.who ? 30 : 0) + (p.stone ? 56 : 0);
+  if (!w) return;
+  const v = y + Math.sin(p.time * 2.4) * 1.5,
+    c = p.first ? C.gold : C.cream;
+  curve(g, "M-6 -1L0 8L6 -1", x, v + 13, c, 2.6);
+  box(g, x - w / 2, v - 14, w, 27, 9);
+  done(g, c, 2.6);
+  g.fillStyle = c;
+  g.fillRect(x - 5, v + 9, 10, 3.4);
+  if (p.who) {
+    const a = x - w / 2 + 15;
+    g.beginPath();
+    g.moveTo(a - 7, v + 9);
+    g.bezierCurveTo(a - 7, v - 4, a + 7, v - 4, a + 7, v + 9);
+    g.closePath();
+    done(g, GATE[p.n], 1.8);
+    oval(g, a, v - 5, 5);
+    done(g, GATE[p.n], 1.8);
+  }
+  if (p.stone) {
+    const a = x + w / 2 - 54;
+    good(g, "stone", a + 15, v, 0.82);
+    g.font = "800 19px 'Baloo 2'";
+    g.textAlign = "left";
+    g.fillStyle = C.ink;
+    g.fillText(`${p.stone}`, a + 29, v + 6.4);
+  }
+};
 /** What is missing, over the place. */
 export const wish = (
   g: G,

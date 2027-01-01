@@ -638,6 +638,134 @@ const faces = async (page, check, look) => {
   }
 };
 
+/** Under the sand: who stands on a plate is asked and answered with the finger, and the tap that opens a card presses nothing on it. */
+const plates = async (page, check, look) => {
+  await page.addInitScript(() => {
+    localStorage.sand = JSON.stringify({ done: {}, best: {}, seen: true, today: { day: 0, stars: 0, row: 0 } });
+  });
+  await page.goto(`${origin}${SITE}under-the-sand/index.html`);
+  await page.waitForSelector("#go:visible");
+  /* everybody is out of the sand, and stands near the first plate */
+  const begin = (id, x, y) =>
+      page.evaluate(
+        ([id, x, y]) => {
+          sand.start(id);
+          const { world: w, rules: r } = sand,
+            g = w.places.find((p) => p.site.what === "gate");
+          w.sand.fill(0);
+          const c = g ? r.mid(w, g.spot) : [w.you.x, w.you.y];
+          [w.you.x, w.you.y] = [c[0] + x, c[1] + y];
+          w.men
+            .filter((m) => m.state === "sand")
+            .forEach((m, i) => {
+              Object.assign(m, { state: "up", x: c[0] + x - 1 - (i % 3), y: c[1] + y + 1 });
+              if (m.folk.good !== "sniff") r.give(w, m.id, m.folk.good);
+            });
+          for (let i = 0; i < 9; i++) sand.tick(0.01);
+        },
+        [id, x, y],
+      ),
+    /* where something of the world is on the screen */
+    spot = (f) =>
+      page.evaluate((f) => {
+        const [x, y] = new Function("w", "r", `return ${f}`)(sand.world, sand.rules),
+          v = sand.view;
+        return [v.w / 2 + (x - v.x) * v.k, v.h / 2 + (y - v.y) * v.k];
+      }, f),
+    state = () =>
+      page.evaluate(() => {
+        const w = sand.world,
+          g = w.places.find((p) => p.site.what === "gate");
+        return { mode: sand.mode, open: g?.open, on: g && sand.rules.onPost(w, g.site.id)?.folk.name };
+      }),
+    run = (n) =>
+      page.evaluate((n) => {
+        /* the clock begins with the first step */
+        sand.walk(0.4, 0);
+        sand.tick(0.05);
+        sand.walk(0, 0);
+        for (let i = 0; i < n; i++) sand.tick(0.05);
+      }, n);
+  for (const y of [0, 1, 2]) {
+    await begin("m12", 0, 0);
+    await page.evaluate((y) => {
+      const m = sand.world.men.find((m) => m.state === "up");
+      [m.x, m.y] = [sand.world.you.x + 1, sand.world.you.y + y];
+    }, y);
+    const jobs = () => page.evaluate(() => sand.world.men.map((m) => m.job).join()),
+      before = await jobs();
+    await page.touchscreen.tap(...(await spot("(({ x, y }) => [x, y - 0.6])(w.men.find((m) => m.state === 'up'))")));
+    await page.waitForTimeout(120);
+    check((await state()).mode === "ask", "a tap on somebody", y, "below opens nothing that stays");
+    check((await jobs()) === before, "the tap that opens the card gives a job", before, await jobs());
+  }
+  /* somebody new, and before the answer another face is tapped */
+  await begin("m12", 0, 0);
+  const fresh = await page.evaluate(() => {
+    const l = sand.world.men.filter((m) => m.state === "up").slice(0, 2);
+    l[0].job = null;
+    sand.tick(0.01);
+    return l.map((m) => m.id);
+  });
+  for (const id of fresh) await page.locator(`#crew [data-id="${id}"]`).tap();
+  check(
+    await page.evaluate((id) => !!sand.world.men.find((m) => m.id === id).job, fresh[0]),
+    "somebody new stands there without a job when another face is tapped first",
+  );
+  await begin("m23", 2, 1.5);
+  check(!(await state()).open, "a gate is open by itself");
+  await look("a plate");
+  const plate = "r.mid(w, w.places.find((p) => p.site.what === 'gate').spot)";
+  await page.touchscreen.tap(...(await spot(plate)));
+  await page.waitForTimeout(120);
+  check(
+    (await page.textContent("#ask h2")) === "Who stands here?",
+    "the card of a plate says",
+    await page.textContent("#ask"),
+  );
+  await look("who stands here");
+  const who = page.locator("#ask .folk button:not([disabled])").first(),
+    name = await who.locator("b").textContent();
+  await who.tap();
+  await run(70);
+  const now = await state();
+  check(
+    now.mode === "play" && now.open && now.on === name,
+    name,
+    "was sent to the plate, and now",
+    JSON.stringify(now),
+  );
+  await look("the gate is open");
+  /* and nobody again */
+  await page.touchscreen.tap(...(await spot(`(([x, y]) => [x + 0.75, y + 0.1])(${plate})`)));
+  await page.waitForTimeout(120);
+  if (await page.locator('#ask [data-p=""]').count()) await page.locator('#ask [data-p=""]').tap();
+  else await page.locator("#ask [data-j]").first().tap();
+  await run(40);
+  check((await state()).on === undefined, "nobody should stand there any more", JSON.stringify(await state()));
+  check(!(await state()).open, "the gate stays open for nobody");
+  /* nine people and two plates on one card */
+  await begin("m32", 1, 1);
+  await page.evaluate(() => sand.tick(0.01));
+  for (const [what, tap] of [
+    ["a plate", async () => page.touchscreen.tap(...(await spot(plate)))],
+    ["somebody", () => page.locator("#crew button").first().tap()],
+  ]) {
+    await tap();
+    await page.waitForTimeout(120);
+    const out = await page.evaluate(() => {
+      const a = document.getElementById("ask").getBoundingClientRect();
+      return [...document.querySelectorAll("#ask button, #ask b, #ask h2, #ask p")].filter((e) => {
+        const q = e.getBoundingClientRect();
+        return q.left < a.left || q.right > a.right || q.bottom > a.bottom || a.top < 0;
+      }).length;
+    });
+    check(!out, "on the last place the card of", what, "is too small for", out);
+    await look(`the card of ${what}`);
+    await page.keyboard.press("Escape");
+  }
+};
+
 /** Everything fits in this flat: the ad once more, after every home in which somebody was in the middle, plays to its end. */
 const adAfterHome = async (page, check, look) => {
   await page.goto(`${origin}${SITE}everything-fits/index.html`);
@@ -7990,7 +8118,11 @@ for (const size of SIZES) {
   if (games.includes("the-sushi-belt"))
     jobs.push({ run: (b) => visit(b, "back under the card", size, false, backUnderTheCard) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
-  if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
+  if (games.includes("under-the-sand"))
+    jobs.push(
+      { run: (b) => visit(b, "faces", size, false, faces) },
+      { run: (b) => visit(b, "plates", size, false, plates) },
+    );
   if (games.includes("everything-fits"))
     jobs.push({ run: (b) => visit(b, "ad after a home", size, false, adAfterHome) });
   if (games.includes("two-down-the-slide"))
