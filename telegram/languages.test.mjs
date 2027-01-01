@@ -6,7 +6,7 @@ import { fa } from "./words/fa.ts";
 import { tr } from "./words/tr.ts";
 import { langOf, live, ours } from "./languages.ts";
 import { known } from "./names.ts";
-import { inLang } from "./chat.ts";
+import { inLang, listed } from "./chat.ts";
 import { HERE, SITE, telegram } from "./pretend.mjs";
 import worker from "./worker.ts";
 
@@ -116,6 +116,15 @@ for (const [langs, chosen, theirs, want] of [
   check(
     inLang(list).every((g, i) => g.title === list[i].title && !g.still),
     "English changes",
+  );
+  /* made in Turkish: in the lists of whoever speaks it, and not said to be in English there */
+  const more = [...list, { game: "zil", kind: "puzzles", title: "Çal Kapıyı", text: "...", only: "tr" }],
+    has = (l) => listed(inLang(more, l), l).find((g) => g.game === "zil");
+  check(has("tr")?.title === "Çal Kapıyı" && !has("tr").still, "a game made in Turkish is not in the Turkish list");
+  check(!has("fa") && !has("en") && !listed(inLang(more)).some((g) => g.only), "others see a game made in Turkish");
+  check(
+    inLang(more, "fa").some((g) => g.game === "zil"),
+    "its link opens it for nobody else",
   );
   /* a name is understood in any language and spelling */
   for (const said of ["pimi cek", "PİMİ ÇEK", "Pull the pin", "سنجاق رو بکش", "سنجاق رو بكش", "سنجاق‌رو بکش"])

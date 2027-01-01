@@ -377,7 +377,10 @@ addEventListener("click", (e) => {
       tiles = start ? [...document.querySelectorAll("a.game")] : [],
       tile =
         meant === "surprise"
-          ? tiles[Math.floor(Math.random() * tiles.length)]
+          ? /* never a game that is made in a language they don't speak */
+            ((all) => all[Math.floor(Math.random() * all.length)])(
+              tiles.filter((a) => !a.lang || a.lang === between.languages.now),
+            )
           : meant && tiles.find((a) => a.getAttribute("href") === `${meant}/index.html`),
       /* ?startapp=progress comes from the settings page of the website or the app, with a code to paste */
       to = meant === "progress" ? new URL("settings.html#code", root).href : tile?.href;

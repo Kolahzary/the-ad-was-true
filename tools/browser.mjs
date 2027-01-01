@@ -15,6 +15,7 @@ import { extname, join } from "node:path";
 import { LEVELS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
 import { spoken } from "./spoken.mjs";
+import { onlyIn } from "./texts.mjs";
 import { flow, flows } from "../telegram/flows.mjs";
 import { telegram } from "../telegram/pretend.mjs";
 import { make } from "../devices/here.mjs";
@@ -274,14 +275,14 @@ const again = (game) => async (page, check, look) => {
   await page.waitForSelector("[data-all]:visible");
   check(!(await page.isVisible("#skip")), "the ad again, for somebody who has played before");
   const total = page.locator("#total");
-  if (await total.count())
-    check(
-      (await total.textContent()) === saves.tiles[id],
-      "the menu says",
-      await total.textContent(),
-      "not",
-      saves.tiles[id],
-    );
+  if (await total.count()) {
+    /* a game that is made in one language ("only") says the same in it, whatever the start page speaks */
+    const [n, all] = saves.tiles[id].match(/\d+/g) ?? [],
+      want = onlyIn()[game]
+        ? await page.evaluate((v) => between.text("<b>{n}</b> of {all} stars", v).replace(/<[^>]+>/g, ""), { n, all })
+        : saves.tiles[id];
+    check((await total.textContent()) === want, "the menu says", await total.textContent(), "not", want);
+  }
   /* muted in one game before there was one switch for all: quiet everywhere */
   check(await page.evaluate(() => localStorage.mute === "1"), "forgot that sound was off");
   await look("menu");
@@ -635,6 +636,134 @@ const faces = async (page, check, look) => {
       map + 1,
       JSON.stringify(seen),
     );
+  }
+};
+
+/** Under the sand: who stands on a plate is asked and answered with the finger, and the tap that opens a card presses nothing on it. */
+const plates = async (page, check, look) => {
+  await page.addInitScript(() => {
+    localStorage.sand = JSON.stringify({ done: {}, best: {}, seen: true, today: { day: 0, stars: 0, row: 0 } });
+  });
+  await page.goto(`${origin}${SITE}under-the-sand/index.html`);
+  await page.waitForSelector("#go:visible");
+  /* everybody is out of the sand, and stands near the first plate */
+  const begin = (id, x, y) =>
+      page.evaluate(
+        ([id, x, y]) => {
+          sand.start(id);
+          const { world: w, rules: r } = sand,
+            g = w.places.find((p) => p.site.what === "gate");
+          w.sand.fill(0);
+          const c = g ? r.mid(w, g.spot) : [w.you.x, w.you.y];
+          [w.you.x, w.you.y] = [c[0] + x, c[1] + y];
+          w.men
+            .filter((m) => m.state === "sand")
+            .forEach((m, i) => {
+              Object.assign(m, { state: "up", x: c[0] + x - 1 - (i % 3), y: c[1] + y + 1 });
+              if (m.folk.good !== "sniff") r.give(w, m.id, m.folk.good);
+            });
+          for (let i = 0; i < 9; i++) sand.tick(0.01);
+        },
+        [id, x, y],
+      ),
+    /* where something of the world is on the screen */
+    spot = (f) =>
+      page.evaluate((f) => {
+        const [x, y] = new Function("w", "r", `return ${f}`)(sand.world, sand.rules),
+          v = sand.view;
+        return [v.w / 2 + (x - v.x) * v.k, v.h / 2 + (y - v.y) * v.k];
+      }, f),
+    state = () =>
+      page.evaluate(() => {
+        const w = sand.world,
+          g = w.places.find((p) => p.site.what === "gate");
+        return { mode: sand.mode, open: g?.open, on: g && sand.rules.onPost(w, g.site.id)?.folk.name };
+      }),
+    run = (n) =>
+      page.evaluate((n) => {
+        /* the clock begins with the first step */
+        sand.walk(0.4, 0);
+        sand.tick(0.05);
+        sand.walk(0, 0);
+        for (let i = 0; i < n; i++) sand.tick(0.05);
+      }, n);
+  for (const y of [0, 1, 2]) {
+    await begin("m12", 0, 0);
+    await page.evaluate((y) => {
+      const m = sand.world.men.find((m) => m.state === "up");
+      [m.x, m.y] = [sand.world.you.x + 1, sand.world.you.y + y];
+    }, y);
+    const jobs = () => page.evaluate(() => sand.world.men.map((m) => m.job).join()),
+      before = await jobs();
+    await page.touchscreen.tap(...(await spot("(({ x, y }) => [x, y - 0.6])(w.men.find((m) => m.state === 'up'))")));
+    await page.waitForTimeout(120);
+    check((await state()).mode === "ask", "a tap on somebody", y, "below opens nothing that stays");
+    check((await jobs()) === before, "the tap that opens the card gives a job", before, await jobs());
+  }
+  /* somebody new, and before the answer another face is tapped */
+  await begin("m12", 0, 0);
+  const fresh = await page.evaluate(() => {
+    const l = sand.world.men.filter((m) => m.state === "up").slice(0, 2);
+    l[0].job = null;
+    sand.tick(0.01);
+    return l.map((m) => m.id);
+  });
+  for (const id of fresh) await page.locator(`#crew [data-id="${id}"]`).tap();
+  check(
+    await page.evaluate((id) => !!sand.world.men.find((m) => m.id === id).job, fresh[0]),
+    "somebody new stands there without a job when another face is tapped first",
+  );
+  await begin("m23", 2, 1.5);
+  check(!(await state()).open, "a gate is open by itself");
+  await look("a plate");
+  const plate = "r.mid(w, w.places.find((p) => p.site.what === 'gate').spot)";
+  await page.touchscreen.tap(...(await spot(plate)));
+  await page.waitForTimeout(120);
+  check(
+    (await page.textContent("#ask h2")) === "Who stands here?",
+    "the card of a plate says",
+    await page.textContent("#ask"),
+  );
+  await look("who stands here");
+  const who = page.locator("#ask .folk button:not([disabled])").first(),
+    name = await who.locator("b").textContent();
+  await who.tap();
+  await run(70);
+  const now = await state();
+  check(
+    now.mode === "play" && now.open && now.on === name,
+    name,
+    "was sent to the plate, and now",
+    JSON.stringify(now),
+  );
+  await look("the gate is open");
+  /* and nobody again */
+  await page.touchscreen.tap(...(await spot(`(([x, y]) => [x + 0.75, y + 0.1])(${plate})`)));
+  await page.waitForTimeout(120);
+  if (await page.locator('#ask [data-p=""]').count()) await page.locator('#ask [data-p=""]').tap();
+  else await page.locator("#ask [data-j]").first().tap();
+  await run(40);
+  check((await state()).on === undefined, "nobody should stand there any more", JSON.stringify(await state()));
+  check(!(await state()).open, "the gate stays open for nobody");
+  /* nine people and two plates on one card */
+  await begin("m32", 1, 1);
+  await page.evaluate(() => sand.tick(0.01));
+  for (const [what, tap] of [
+    ["a plate", async () => page.touchscreen.tap(...(await spot(plate)))],
+    ["somebody", () => page.locator("#crew button").first().tap()],
+  ]) {
+    await tap();
+    await page.waitForTimeout(120);
+    const out = await page.evaluate(() => {
+      const a = document.getElementById("ask").getBoundingClientRect();
+      return [...document.querySelectorAll("#ask button, #ask b, #ask h2, #ask p")].filter((e) => {
+        const q = e.getBoundingClientRect();
+        return q.left < a.left || q.right > a.right || q.bottom > a.bottom || a.top < 0;
+      }).length;
+    });
+    check(!out, "on the last place the card of", what, "is too small for", out);
+    await look(`the card of ${what}`);
+    await page.keyboard.press("Escape");
   }
 };
 
@@ -2712,6 +2841,147 @@ const restsInPause = async (page, check, drawn) => {
   for (let i = 0; i < 40 && (await page.evaluate(drawn)) === before; i++) await page.waitForTimeout(200);
   check((await page.evaluate(drawn)) > before, "the picture is gone after turning the phone in a pause");
   await page.setViewportSize({ width, height });
+};
+/** In Telegram, somebody drags over the picture and the phone's Back comes in between, as with a swipe from the edge, or the window is made
+    small. Whatever the fingers still do in that moment, nobody lands in the list. `start` begins a level, `mode` says where the game is, `run` is its word for playing. Every
+    way of doing it only in one game: the others have the same few lines. */
+const backWhileDragging = (game, start, mode, run, all) => async (page, check, look) => {
+  await inAccount(page);
+  await page.clock.install();
+  await page.addInitScript((key) => (localStorage[key] ??= JSON.stringify({ done: {}, seen: true })), saves.keys[game]);
+  await page.goto(`${origin}${SITE}${game}/index.html#tgWebAppData=user%3Dx&tgWebAppVersion=9.6`);
+  await page.waitForSelector("#menu:visible [data-all], #menu:visible");
+  await page.waitForFunction(
+    () => window.goBack && window.squad?.loaded !== false && document.fonts.status === "loaded",
+  );
+  const on = (ms) => page.clock.runFor(ms),
+    now = () => page.evaluate(mode),
+    tell = (type, data) => page.evaluate(([t, d]) => Telegram.WebView.receiveEvent(t, d), [type, data]),
+    { width, height } = page.viewportSize(),
+    /* where the buttons of the pause are, and the middle */
+    places = async () => [
+      /* the card slides in by the clock on the wall */
+      (await page.$eval("#card", (c) =>
+        Promise.all(
+          c
+            .getAnimations({ subtree: true })
+            .filter((a) => a.effect.getTiming().iterations !== Infinity)
+            .map((a) => a.finished),
+        ).then(() => {}),
+      ),
+      [width / 2, height / 2]),
+      ...(
+        await page.$$eval("#card button", (l) =>
+          l.map((b) => {
+            const r = b.getBoundingClientRect();
+            return [r.x + r.width / 2, r.y + r.height / 2];
+          }),
+        )
+      ).reverse(),
+    ];
+  await stopTime(page);
+  const going = async () => {
+      for (let i = 0; i < 100 && (await now()) !== run; i++) await on(100);
+      return (await now()) === run;
+    },
+    begin = async () => {
+      await page.evaluate(start);
+      await going();
+      await on(300);
+    };
+  await begin();
+  const ways = {
+    back: () => tell("back_button_pressed"),
+    "a small window": async () => {
+      await tell("visibility_changed", { is_visible: false });
+      await tell("visibility_changed", { is_visible: true });
+    },
+  };
+  const kinds = all
+    ? Object.keys(ways).flatMap((name) =>
+        [false, true].flatMap((still) => [
+          [name, still, 150, 0],
+          [name, still, 300, 54],
+        ]),
+      )
+    : [
+        ["back", false, 150, 0],
+        ["back", true, 300, 0],
+      ];
+  for (const [name, still, wait, far] of kinds) {
+    const what = `${name}${still ? ", the finger still there" : ""}, ${wait} ms later ${far ? `a drag of ${far}` : "a tap"}`;
+    if ((await now()) !== run) await begin();
+    await page.mouse.move(width / 2, height * 0.6);
+    await page.mouse.down();
+    for (let i = 1; i < 6; i++) {
+      await page.mouse.move(width / 2 + i * 8, height * 0.6 - i * 4);
+      await on(50);
+    }
+    if (!still) await page.mouse.up();
+    await ways[name]();
+    check((await now()) === "pause", "no pause after", what);
+    if (still) {
+      /* goes on drawing for a while, and looks at the picture, not at the card */
+      for (let i = 1; i < 12; i++) {
+        await page.mouse.move(width / 2 + 40 - i * 6, height * 0.6 - 20);
+        await on(100);
+      }
+      await page.mouse.up();
+    }
+    for (const [x, y] of await places()) {
+      await on(wait);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      if (far) await page.mouse.move(x + far, y, { steps: 3 });
+      await on(40);
+      await page.mouse.up();
+      const at = await now();
+      if (at === "pause") continue;
+      check(false, `${what} ends in "${at}"`);
+      break;
+    }
+    if (name === "back" && !still && !far && wait === 150) await look("back while drawing");
+    /* quiet again: one tap goes on */
+    if ((await now()) === "pause") {
+      await on(2600);
+      await page.click("#card .go");
+      check(await going(), "one tap doesn't go on after", what);
+    }
+  }
+  const go = async () => (await places()).at(-1);
+  /* Back while nobody touches anything brings a card that takes the first tap */
+  if ((await now()) !== run) await begin();
+  await on(1500);
+  await tell("back_button_pressed");
+  await on(50);
+  await page.mouse.click(...(await go()));
+  check((await now()) !== "pause", "Back in a quiet moment brings a card that takes no tap");
+  if (!all) return;
+  await going();
+  /* and so does one that somebody asked for, also right after drawing. Back twice goes on, as before */
+  await page.mouse.move(width / 2, height * 0.6);
+  await page.mouse.down();
+  await page.mouse.move(width / 2 + 40, height * 0.6, { steps: 3 });
+  await page.mouse.up();
+  await on(100);
+  await page.click("#home");
+  await on(50);
+  await page.mouse.click(...(await go()));
+  check((await now()) === run, "the button for a pause brings a card that takes no tap:", await now());
+  await on(1500);
+  await tell("back_button_pressed");
+  await tell("back_button_pressed");
+  check((await now()) === run, "Back twice doesn't go on:", await now());
+};
+const STEERED = {
+  "the-long-net": [() => longnet.start("rope"), () => longnet.mode, "run", true],
+  "small-fish-big-sea": [() => reef.start(reef.ids[0]), () => reef.mode, "play"],
+  "the-bus-that-grows": [() => (bus.go(bus.levels[0].id), bus.mode === "plan" && bus.drive()), () => bus.mode, "play"],
+  "the-winter-clearing": [() => glade.start(glade.maps[0].id), () => glade.mode, "play"],
+  "two-down-the-slide": [() => (slide2.start(), slide2.bots()), () => slide2.mode, "race"],
+  "drive-the-digger": [() => digger.start(digger.plans[0].id), () => digger.mode, "play"],
+  /* after a pause everything waits for the finger */
+  "one-more-soldier": [() => squad.start("road"), () => squad.mode.replace("run", "ready"), "ready"],
 };
 /** The long net: a finger swims the net round the fish, carries and sells them, and a day that was left in the middle goes on later. */
 const theLongNet = async (page, check, look) => {
@@ -7252,8 +7522,7 @@ const tappingOn = (game, won) => async (page, check, look) => {
 /* ---------- the card at the end, and somebody who is still tapping ---------- */
 /** How they end, in the page or with the visit's own hands, and with which level. */
 const JUST_OVER = {
-  /* The little hotel gets its wait together with its new nights */
-  ...Object.fromEntries(Object.entries(JUST_WON).filter(([g]) => g !== "the-little-hotel")),
+  ...JUST_WON,
   "evolution-run": ["evo", (it) => it.end("won")],
   "everything-fits": ["flat", DAILY["everything-fits"]],
   "under-the-sand": ["sand", DAILY["under-the-sand"]],
@@ -7373,6 +7642,7 @@ const ALSO_LOST = {
   ],
   "slide-the-glass": ["bar", (it) => (it.state.over = "empty")],
   "hold-the-path": ["hold", (it) => (it.g.over = "lose")],
+  "the-little-hotel": ["hotel", (it) => (it.state.over = "lost")],
   "the-bus-that-grows": [
     "bus",
     (it) => {
@@ -7850,6 +8120,9 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "post on the way", size, false, postOnTheWay) });
   }
   if (games.includes("the-long-net")) jobs.push({ run: (b) => visit(b, "the long net", size, false, theLongNet) });
+  for (const [g, how] of Object.entries(STEERED))
+    if (games.includes(g))
+      jobs.push({ run: (b) => visit(b, `back while drawing ${g}`, size, false, unseen(backWhileDragging(g, ...how))) });
   if (games.includes("one-more-soldier"))
     jobs.push(
       { few: true, run: (b) => visit(b, "three places", size, true, oneMoreSoldier) },
@@ -7902,7 +8175,11 @@ for (const size of SIZES) {
   if (games.includes("the-sushi-belt"))
     jobs.push({ run: (b) => visit(b, "back under the card", size, false, backUnderTheCard) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
-  if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
+  if (games.includes("under-the-sand"))
+    jobs.push(
+      { run: (b) => visit(b, "faces", size, false, faces) },
+      { run: (b) => visit(b, "plates", size, false, plates) },
+    );
   if (games.includes("everything-fits"))
     jobs.push({ run: (b) => visit(b, "ad after a home", size, false, adAfterHome) });
   if (games.includes("two-down-the-slide"))

@@ -1,5 +1,16 @@
 // Screens, two fingers, and the loop that keeps the race going.
-import { $, clamp, figures, fonts, frames, settle, show as visible, starRow, t } from "../../../shared/kit.ts";
+import {
+  $,
+  clamp,
+  figures,
+  fingers as atWork,
+  fonts,
+  frames,
+  settle,
+  show as visible,
+  starRow,
+  t,
+} from "../../../shared/kit.ts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { LOOKS, RINGS } from "./look";
 import { EASY, HARD, computer, seeded, type Finger, type Skill } from "./players";
@@ -12,7 +23,8 @@ import * as world from "./world";
 
 type Mode = "ad" | "menu" | "ready" | "count" | "race" | "pause" | "end";
 const save = load(),
-  cv = $("cv") as HTMLCanvasElement;
+  cv = $("cv") as HTMLCanvasElement,
+  drawing = atWork(cv);
 let mode: Mode = "menu",
   ad = false,
   at = 0,
@@ -306,6 +318,7 @@ const pause = () => {
   ]);
   $("cardB").insertAdjacentHTML("beforeend", `<button data-all>${t("All games")}</button>`);
   show("pause");
+  if (drawing()) settle($("card"));
 };
 /** Alone: what this race was worth. Kept as soon as you are down, the card comes a moment later. */
 const result = { star: 1, best: false },

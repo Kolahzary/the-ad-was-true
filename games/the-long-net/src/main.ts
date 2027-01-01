@@ -3,6 +3,7 @@ import {
   $,
   chaptersOf,
   figures,
+  fingers,
   fonts,
   frames,
   leaving,
@@ -161,6 +162,7 @@ const pause = () => {
   card(
     `<h2>${t(day.name)}</h2><p>${t(day.tip)}</p><ul><li>${t("<b>Drag</b> anywhere to walk and swim.")}</li><li>${t("<b>The net:</b> from the left post, round the fish, to the right post.")}</li><li>${t("<b>Everything else</b> happens when you stand there: pick up, sell, pay.")}</li><li>${t("<b>Three stars:</b> everybody has eaten after {time}.", { time: clockText(day.stars[0]) })}</li></ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start again")}</button><button id="lv">${t("All days")}</button></div><button class="all" data-all><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>${t("All games")}</button>`,
   );
+  if (drawing()) settle($("card"));
   $("on").onclick = resume;
   $("ag").onclick = () => start(day.id, true);
   $("lv").onclick = menu;
@@ -440,6 +442,7 @@ const cv = $("cv"),
   stickEl = $("stick"),
   knob = $("knob"),
   REACH = 56,
+  drawing = fingers(cv),
   keys = new Set<string>();
 let stick: { id: number; x: number; y: number; dx: number; dy: number; went?: boolean } | null = null;
 const letGo = () => {
