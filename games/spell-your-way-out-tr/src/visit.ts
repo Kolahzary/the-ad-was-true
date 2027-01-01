@@ -619,7 +619,8 @@ const cukur: Scene = {
       yield* wait(0.5);
     },
     *TEKME(S) {
-      yield* walk(S.hero, 116);
+      /* the basket gets out of the way */
+      yield* both(walk(S.hero, 116), to(S.v, { by: 130 }, 0.5));
       mood(S.hero, "angry", "hop");
       yield* wait(0.3);
       S.cue("clank", 138, 226);
@@ -630,6 +631,7 @@ const cukur: Scene = {
       S.cue("ouch", 120, 190);
       S.say("Tabelaya tekme attı. Tabela duruyor, ayak gitti.");
       yield* wait(1.7);
+      yield* to(S.v, { by: 186 }, 0.3);
     },
     *EMEK(S) {
       for (let i = 0; i < 5; i++) {
@@ -851,7 +853,7 @@ const minibus: Scene = {
       gone(S, p);
     },
     *İS(S) {
-      S.cue("stink", S.hero.x, 190);
+      S.cue("whoosh");
       S.hero.tint = "#4c4a5c";
       mood(S.hero, "dizzy", "shrug");
       S.say("“Camı açalım, hava gelsin.” Hava değil, is geldi.");

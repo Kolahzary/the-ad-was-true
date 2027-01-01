@@ -129,7 +129,7 @@ const vapur: Scene = {
     },
     *İSTİM(S) {
       S.v.steam = 1;
-      S.cue("stink", TOPX, TOPY - 10);
+      S.cue("whoosh");
       if (!S.did.gull) {
         mood(S.hero, "sad", "shrug");
         S.say("Martı orayı hamam sandı. Artık hiç kalkmaz.");
@@ -165,7 +165,7 @@ const vapur: Scene = {
     },
     *İS(S) {
       mood(S.hero, "wow", "up");
-      S.cue("stink", S.hero.x, 190);
+      S.cue("whoosh");
       yield* wait(0.5);
       S.hero.tint = "#4c4a5c";
       mood(S.hero, "dizzy", "shrug");
@@ -423,7 +423,7 @@ const dugun: Scene = {
         S.cue("creak");
         yield* to(S.hero, { x: S.hero.x + (i % 2 ? 7 : -7) }, 0.25);
       }
-      S.say("Halat çekelim dediler. Yedi kişiye karşı bir.");
+      S.say("Halat çekelim dediler. Beş kişiye karşı bir.");
       mood(S.hero, "dizzy", "kneel");
       yield* wait(1.7);
     },
@@ -490,7 +490,7 @@ const kimo: Scene = {
   id: "tr-kimo",
   name: "Kim o?",
   letters: "BENKAT",
-  intro: "Evine geldi! Anahtarı Teyzede kalmış. Komşunun ziline bastı.",
+  intro: "Evine geldi! Anahtarı teyzesinde kalmış. Komşunun ziline bastı.",
   won: "Kapı açıldı!",
   start: (S) => {
     S.hero.x = 96;
@@ -680,7 +680,6 @@ const ev: Scene = {
     if (S.v.tea) tea(g, 120, 200, 1, 0.85);
     if (S.v.glasses) for (const x of [108, 134, 147]) tea(g, x, 201, 1, 0.75);
     P.door(g, 308, S.v.door ?? 0, "wood", 250, 118, "#ffe9a8");
-    text(g, "…", 232, 190 + Math.sin(t) * 2, 20, "rgba(35,18,59,.25)", 0);
   },
   words: {
     *ÇAY(S) {
@@ -742,7 +741,7 @@ const ev: Scene = {
     *AÇ(S) {
       mood(S.hero, "sad", "folded");
       S.cue("squish");
-      S.say("Aç. Dolapta yarım limon. Aklına Teyzenin sarması geldi.");
+      S.say("Aç. Dolapta yarım limon. Aklına teyzesinin sarması geldi.");
       yield* wait(2.2);
     },
   },

@@ -65,7 +65,7 @@ AN still Bir an. Geçti bile.
 TA up Ta nerelerde… Parmak ucuna kalktı.
 ALT down Altına baktı. Terliğin teki.`,
     little: `
-ÇOK grab Çok! Çok koydun Teyze, yeter!
+ÇOK grab Çok! Çok koydun teyze, yeter!
 YA look Ya? Ya, öyle işte.
 ME sing Meee. Bir koyun cevap verdi.
 NE listen Ne? Ne ne?
