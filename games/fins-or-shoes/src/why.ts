@@ -1,13 +1,23 @@
 // After a race that wasn't won: what cost the most time. The same run once more, looked at piece by piece.
+import { t } from "../../../shared/texts.ts";
 import type { Race } from "./race.ts";
 import { HZ, SPEED, bagsOf, best, newRunner, planStalls, speedOf, step, tap, type Tool } from "./rules.ts";
 
-const THE: Record<Tool, string> = {
-  shoes: "The shoes",
-  fins: "The fins",
-  pick: "The pick",
-  umbrella: "The umbrella",
-  tray: "The tray",
+/** What should have stayed at the stall. */
+const STALL: Record<Tool, string> = {
+  shoes: "The shoes would have been the better thing to leave at the stall.",
+  fins: "The fins would have been the better thing to leave at the stall.",
+  pick: "The pick would have been the better thing to leave at the stall.",
+  umbrella: "The umbrella would have been the better thing to leave at the stall.",
+  tray: "The tray would have been the better thing to leave at the stall.",
+};
+/** What should have been in the hand at the sign. */
+const SIGN: Record<Tool, string> = {
+  shoes: "The shoes at the sign would have been quicker.",
+  fins: "The fins at the sign would have been quicker.",
+  pick: "The pick at the sign would have been quicker.",
+  umbrella: "The umbrella at the sign would have been quicker.",
+  tray: "The tray at the sign would have been quicker.",
 };
 export interface Lost {
   secs: number;
@@ -31,27 +41,26 @@ export const lost = (q: Race): Lost[] => {
     const p = from(s.i, had),
       after = s.stall && !had.includes(s.stall) ? had.map((t) => (t === p.hold ? s.stall! : t)) : had,
       secs = from(r.seg, r.bag).secs - from(p.to, after).secs;
-    if (r.left?.seg === s.i)
-      out.push({ secs, says: `${THE[p.hold]} would have been the better thing to leave at the stall.` });
+    if (r.left?.seg === s.i) out.push({ secs, says: t(STALL[p.hold]) });
     else if (s.fork)
       out.push({
         secs,
-        says:
-          r.seg === s.fork.to
-            ? "The way of the sign was the slower one."
-            : `${THE[s.fork.tool]} at the sign would have been quicker.`,
+        says: r.seg === s.fork.to ? t("The way of the sign was the slower one.") : t(SIGN[s.fork.tool]),
       });
   }
-  out.push({ secs: wrong, says: `With the wrong thing in your hand you lost ${wrong.toFixed(1)} s.` });
+  out.push({
+    secs: wrong,
+    says: t("With the wrong thing in your hand you lost {n} s.", { n: wrong.toFixed(1).replace(".", t(".")) }),
+  });
   if (track.shelf)
     out.push({
       secs: from(0, q.bag).secs - Math.min(...bagsOf(track.shelf, track.fits).map((b) => from(0, b).secs)),
-      says: "Another bag is faster here.",
+      says: t("Another bag is faster here."),
     });
   return out.sort((a, b) => b.secs - a.secs);
 };
 /** One sentence, or nothing if it was only bad luck by a hair. */
 export const why = (q: Race) => {
   const [worst] = lost(q);
-  return worst.secs > 0.7 ? worst.says : "Very close!";
+  return worst.secs > 0.7 ? worst.says : t("Very close!");
 };

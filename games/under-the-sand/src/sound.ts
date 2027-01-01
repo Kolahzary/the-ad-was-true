@@ -59,6 +59,15 @@ const SOUND = {
     hiss(2.6, 0.5, 500, 0.7, 1400);
     run([62, 58, 55, 50], 0.24, 0.5, 0.14);
   },
+  /* stakes go into the ground, and come out of it */
+  open: () => {
+    hiss(0.3, 0.22, 700, 1.4, 260);
+    tone(180, 0.22, "triangle", 0.16, 90);
+  },
+  shut: () => {
+    hiss(0.2, 0.2, 400, 1.4, 900);
+    tone(110, 0.16, "triangle", 0.2, 170);
+  },
   tap: () => tone(520, 0.05, "triangle", 0.12, 640),
 };
 export const play = (w: keyof typeof SOUND) => {

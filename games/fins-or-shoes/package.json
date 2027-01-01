@@ -8,5 +8,28 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "tracks.ts": [
+      "title",
+      "blurb",
+      "name",
+      "text"
+    ],
+    "today.ts": [
+      "name"
+    ],
+    "art.ts": [
+      "NAMES"
+    ],
+    "why.ts": [
+      "STALL",
+      "SIGN"
+    ],
+    "main.ts": [
+      "NAME",
+      "SMALL",
+      "cap"
+    ]
   }
 }
