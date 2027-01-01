@@ -2396,6 +2396,283 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "judge-under-the-tree": async (page, see) => {
+    await page.evaluate(() => {
+      const $ = (id) => document.getElementById(id),
+        R = judge.R,
+        names = "Bruno Mira Otto Fina Zeno Tilda Pip Greta Hugo Lena".split(" ").map((n) => between.text(n)),
+        said = new Set(),
+        /* something that was not said before, whoever it is about and whatever a test showed */
+        fresh = () => {
+          const text = (judge.mode === "play" || $("card").hidden ? $("say") : $("card")).textContent,
+            key = names
+              .reduce((a, n) => a.replaceAll(n, "*"), text)
+              .replace(/: [^.]*\./g, ":.")
+              .replace(/\*(,? \S+ \*)+/g, "*")
+              .replace(/\*, \*/g, "*")
+              .replace(/\d+|[۰-۹]+/g, "0");
+          return !said.has(key) && !!said.add(key);
+        },
+        press = (key) => dispatchEvent(new KeyboardEvent("keydown", { key: `${key}` })),
+        wait = () => {
+          for (let i = 0; i < 20 && judge.busy; i++) judge.tick(1);
+          judge.tick(0);
+        },
+        look = (i) => document.querySelector(`#tests [data-t="${i}"]`).click(),
+        start = (id) => {
+          const turn = chance(60) / 60;
+          Math.random = () => turn;
+          judge.start(id);
+        },
+        begin = (id) => {
+          start(id);
+          $("on")?.click();
+          $("card").innerHTML = "";
+          judge.tick(0);
+        },
+        all = (c) => {
+          const n = c.who.length,
+            l = [];
+          for (let i = 0; i < n; i++)
+            if (!c.hand && !c.pair) l.push([i]);
+            else for (let k = c.pair ? i + 1 : 0; k < n; k++) if (k !== i) l.push([i, k]);
+          return l;
+        },
+        blame = (who) => {
+          for (const i of who) press(i + 1);
+          judge.tick(0);
+        };
+      /* the same every time. The game asks once in each case, and the sounds ask too */
+      let seed = 7;
+      const chance = (n) => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * n);
+      window.wait = wait;
+      window.begin = begin;
+      /** The next step that is known to be good, until only one is left, and then the verdict. */
+      window.solve = (any = false) => {
+        while (judge.open().length > 1) {
+          const l = judge.ways(),
+            [i, a, b] = l[any ? chance(l.length) : 0];
+          look(i);
+          judge.c.who.forEach((_, k) => {
+            if ((a >> k) & 1) press(k + 1);
+            if ((b >> k) & 1) (press(k + 1), press(k + 1));
+          });
+          $("do").click();
+          wait();
+        }
+        const [did] = judge.open();
+        blame(judge.c.hand ? [1, 2].map((on) => R.bits(R.part(did, on))[0]) : R.bits(did));
+      };
+      window.lose = () => {
+        const [did] = judge.open();
+        blame(all(judge.c).find((w) => R.bits(did)[0] !== w[0]));
+        $("do").click();
+        wait();
+      };
+      window.talk = (function* () {
+        for (const c of judge.cases) {
+          start(c.id);
+          judge.tick(0);
+          yield `${c.id}, new`;
+          if ($("on")) {
+            $("on").click();
+            judge.tick(0);
+            yield `${c.id}, listening`;
+          }
+          press("Escape");
+          yield `${c.id}, the pause`;
+          press("Escape");
+          $("card").innerHTML = "";
+          for (const b of [...document.querySelectorAll("#tests button")].map((b) => b.dataset.t)) {
+            look(b);
+            judge.tick(0);
+            if (fresh()) yield `${c.id}, test ${b}`;
+          }
+          for (let i = 0; i < c.who.length; i++) {
+            press(i + 1);
+            judge.tick(0);
+            if (fresh()) yield `${c.id}, about ${i + 1}`;
+            if (i < 2) continue;
+            press(i);
+            press(i + 1);
+          }
+          /* everybody is accused at once, before anything is known */
+          for (const who of all(c)) {
+            begin(c.id);
+            blame(who);
+            $("do").click();
+            judge.tick(0);
+            const asked = fresh();
+            if (asked && who === all(c)[0]) yield `${c.id}, is it ${who}?`;
+            wait();
+            if (fresh()) yield `${c.id}, it wasn't ${who}`;
+          }
+          /* and after one test or more, whatever comes out */
+          for (let round = 0, idle = 0; c.tries && round < 200 && idle < 60; round++) {
+            begin(c.id);
+            idle++;
+            for (let n = 1 + chance(c.tries); n; n--) {
+              const can = c.tests.map((_, i) => i).filter((i) => !R.wont(c, judge.s, i));
+              if (!can.length) break;
+              const i = can[chance(can.length)],
+                k = c.tests[i].k;
+              look(i);
+              if (k === "walk" || k === "saw") {
+                const side = c.who.map(() => chance(3));
+                side[0] = 1;
+                side[1] = 2;
+                side.forEach((x, i) => {
+                  if (x) press(i + 1);
+                  if (x === 2 && k === "saw") press(i + 1);
+                });
+              }
+              $("do").click();
+              if (fresh()) yield `${c.id}, trying ${i}`;
+              wait();
+              if (fresh()) yield ((idle = 0), `${c.id}, test ${i} shows ${judge.s.log.at(-1).out}`);
+            }
+            for (let i = 0; i < c.tests.length; i++) {
+              look(i);
+              judge.tick(0);
+              if (fresh()) yield ((idle = 0), `${c.id}, looking at ${i} after ${judge.s.log.length}`);
+            }
+            look(0);
+            look(0);
+            judge.tick(0);
+            if (fresh()) yield `${c.id}, what next?`;
+            const l = all(c);
+            blame(l[chance(l.length)]);
+            if (judge.s.log.length < c.tries && chance(4) === 0) {
+              $("sit").click();
+              judge.tick(0);
+              if (fresh()) yield `${c.id}, one sits down`;
+              blame(l[chance(l.length)]);
+            }
+            $("do").click();
+            wait();
+            if (fresh()) yield ((idle = 0), `${c.id}, after ${judge.s.log.map((x) => x.out)}`);
+          }
+          begin(c.id);
+          solve();
+          yield `${c.id}, it must be this one`;
+          $("do").click();
+          wait();
+          yield `${c.id}, proved`;
+          /* it may have been you, in one way or the other */
+          for (let n = 0; c.who.includes("you") && n < 80; n++) {
+            begin(c.id);
+            solve(true);
+            $("do").click();
+            wait();
+            if (fresh()) yield `${c.id}, proved ${n + 2} times`;
+          }
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => talk.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* somebody on the bench may stand up again */
+    await page.evaluate(() => {
+      const one = () => dispatchEvent(new KeyboardEvent("keydown", { key: "1" }));
+      begin("bell");
+      one();
+      document.getElementById("sit").click();
+      one();
+      judge.tick(0);
+    });
+    await see("somebody sits on the bench");
+    /* a test shows that it wasn't you who hid it. That happens in one way only */
+    await page.evaluate(() => {
+      const click = (q) => document.querySelector(q).click();
+      for (let n = 0; n < 300 && judge.s.log.map((x) => x.out).join() !== "small,nothing"; n++) {
+        begin("pillow");
+        for (const i of [0, 2]) {
+          click(`#tests [data-t="${i}"]`);
+          click("#do");
+          wait();
+        }
+      }
+      for (const key of ["1", "4"]) dispatchEvent(new KeyboardEvent("keydown", { key }));
+      click("#do");
+      wait();
+    });
+    await see("it wasn't you who hid it");
+    /* how well it went */
+    for (const [wrong, help] of [
+      [1, false],
+      [2, false],
+      [0, true],
+      [1, true],
+      [3, true],
+    ]) {
+      await page.evaluate(
+        ([wrong, help]) => {
+          begin("bell");
+          for (let i = 0; i < wrong; i++) {
+            lose();
+            document.getElementById("ag").click();
+          }
+          judge.hint();
+          judge.tick(0);
+        },
+        [wrong, help],
+      );
+      await see(`the light bulb, ${wrong} wrong`);
+      if (help) {
+        await page.evaluate(() => (judge.hint(), judge.tick(0)));
+        await see(`its hint, ${wrong} wrong`);
+      }
+      await page.evaluate(() => (solve(), judge.hint(), judge.tick(0)));
+      await see(`enough is known, ${wrong} wrong`);
+      await page.evaluate(() => (solve(), document.getElementById("do").click(), wait()));
+      await see(`proved, ${wrong} wrong${help ? " and a hint" : ""}`);
+    }
+    /* a hint where two are to be found, and one where it is too late */
+    await page.evaluate(() => (begin("hand"), solve(), judge.hint(), judge.tick(0)));
+    await see("enough is known about the two");
+    await page.evaluate(() => {
+      for (let i = 0; i < 200; i++) {
+        begin(judge.cases[3 + (i % 5)].id);
+        document.querySelector(`#tests [data-t="${i % judge.c.tests.length}"]`).click();
+        document.getElementById("do").click();
+        wait();
+        if (judge.open().length > 1 && !judge.ways().length) break;
+      }
+      judge.hint();
+      judge.tick(0);
+    });
+    await see("too late for a hint");
+    /* the list: new, in the middle, before the new cases, and the end */
+    for (const n of [0, 5, 21, 35, 36]) {
+      await page.evaluate((n) => {
+        judge.save.done = Object.fromEntries(judge.cases.slice(0, n).map((c, i) => [c.id, 1 + (i % 3)]));
+        judge.menu();
+      }, n);
+      await see(`the menu, ${n} done`);
+      if (!n) continue;
+      await page.evaluate(() => {
+        begin(judge.cases.at(-1).id);
+        solve();
+        document.getElementById("do").click();
+        wait();
+      });
+      await see(`the last case, ${n} done before`);
+    }
+    /* the fake ad */
+    await page.evaluate(() => {
+      judge.menu();
+      document.getElementById("watch").click();
+    });
+    for (let i = 0; i < 7; i++) {
+      await page.evaluate(() => {
+        for (let k = 0; k < 20; k++) judge.tick(0.05);
+      });
+      await see(`the ad, ${i + 1}`);
+    }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */
