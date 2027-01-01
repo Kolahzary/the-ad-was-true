@@ -1157,7 +1157,7 @@ const over = () => {
               : storm.how === "burst"
                 ? "The storm pushed the door open."
                 : "Nobody had closed the side the storm came from.",
-          )} ${t("That cost {n}°.", { n: storm.warm })} `;
+          )} ${storm.fire ? `${t("The storm blew the fire out, too.")} ` : ""}${t("That cost {n}°.", { n: storm.warm })} `;
     c.innerHTML = `<h2>${t("Too cold")}</h2><p>${gone} ${blew}${why || (near ? t("Go back and do something else with that hour.") : t("At {n} o'clock they could still have made it.", then))}</p><button class="go" id="bk">${near ? t("One hour back") : t("Back to {n} o'clock", then)}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Nights")}</button></div>`;
     $("bk").onclick = () => back(to);
   }

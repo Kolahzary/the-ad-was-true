@@ -344,7 +344,7 @@ for (const [n, l] of levels.entries()) {
 /* the card says that the storm did it only where that is true: the same moves in calm hours would have kept them warm until then */
 {
   const d = P.dice(11),
-    says = { torn: 0, burst: 0, open: 0 };
+    says = { torn: 0, burst: 0, open: 0, fire: 0 };
   let lost = 0,
     silent = 0;
   for (const l of levels)
@@ -376,9 +376,23 @@ for (const [n, l] of levels.entries()) {
           .filter((e) => e.what === "hole" && e.by === -3 && e.at !== "roof" && e.room === s.frozen);
       if (storm) {
         says[storm.how]++;
+        says.fire += storm.fire;
+        if (storm.fire)
+          ok(
+            went.slice(to).some((w) => w.log.some((e) => e.what === "blown" && e.room === s.frozen)),
+            l.id,
+            "no storm blew the fire out",
+          );
+        if (storm.fire && q)
+          ok(
+            storm.warm <= q.rooms[s.frozen].warm - s.rooms[s.frozen].warm + went.length - to,
+            l.id,
+            "the fire wasn't worth",
+            storm.warm,
+          );
         ok(!q || q.frozen < 0, l.id, "the card blames the storm, but they would have gone without it");
         ok(
-          storm.warm > 0 && storm.warm <= holes.length * 3,
+          storm.warm > 0 && (storm.fire || storm.warm <= holes.length * 3),
           l.id,
           "the card says what the storm didn't take:",
           storm.warm,
