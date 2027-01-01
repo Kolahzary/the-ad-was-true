@@ -829,6 +829,27 @@ addEventListener("click", (e) => {
         /* a full storage */
       }
     };
+  /* What somebody thinks of the games: { game: 1 for a heart, -1 for "Not for me" }. It works also where nothing is told, and the dash keeps it
+     on this device, see results.js, which looks here for what still has to go out */
+  between.likes = () => {
+    try {
+      const all = JSON.parse(localStorage["liked-games"] ?? "null");
+      return Object.fromEntries(Object.entries(all ?? {}).filter(([, n]) => n === 1 || n === -1));
+    } catch {
+      return {};
+    }
+  };
+  /** n: 1, -1, or 0 to take it back. */
+  between.like = (game, n) => {
+    const all = between.likes();
+    delete all[game];
+    if (n) all[game] = n;
+    try {
+      localStorage["liked-games"] = JSON.stringify(all);
+    } catch {
+      /* a full storage, or none */
+    }
+  };
   /** Another try at a level begins. Only levels that everybody has: what is new every day, and endless ones, don't count. */
   between.tried = (id) => {
     if (id === undefined) return;

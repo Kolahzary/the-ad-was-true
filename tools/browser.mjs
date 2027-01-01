@@ -5104,6 +5104,102 @@ const saysMore = (game) => async (page, check, look) => {
   );
 };
 
+/** The start page: a heart brings a game up and "Not for me" to the end, the next time the page opens. Nobody is asked about a game they never played. */
+const hearts = async (page, check, look) => {
+  const open = async (saves, language = "en") => {
+      await page.goto(home);
+      await page.evaluate(
+        ([saves, language]) => {
+          localStorage.clear();
+          localStorage.language = JSON.stringify(language);
+          for (const [k, v] of Object.entries(saves)) localStorage[k] = JSON.stringify(v);
+        },
+        [saves, language],
+      );
+      await page.goto(home);
+    },
+    /* the lists that are to be seen, each with its games */
+    lists = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("ul")]
+          .filter((ul) => ul.offsetHeight)
+          .map((ul) => [...ul.querySelectorAll("a.game")].map((a) => a.getAttribute("href").split("/")[0])),
+      ),
+    button = (game, n) => page.locator(`.mine [data-like="${n}"][data-game="${game}"]`),
+    pressed = async (game, n) => (await button(game, n).getAttribute("aria-pressed")) === "true",
+    done = { done: { a: 3 } },
+    PLAYED = { army: { lv: 4 }, pullpin: done, savedog: done, picnicTables: { done: { cake: 2 } } };
+  await open({});
+  const was = await lists();
+  check(!(await page.locator("[data-like]:visible").count()), "somebody new is asked what they like");
+  check(was.flat().length === ALL.length, "the start page has", was.flat().length, "games");
+
+  /* the game played last is asked about under its card, until there is an answer */
+  await open({ lastGame: { game: "the-barber", at: "1-1" } });
+  await page.locator('#more [data-like="1"]').click();
+  check(
+    (await page.textContent("#said")).includes("top") &&
+      (await page.getAttribute('#more [data-like="1"]', "aria-pressed")) === "true",
+    "a heart under the card says nothing",
+  );
+  check((await lists()).join() === was.join(), "a tile jumps away under the finger");
+  await look("hearts asked");
+  await page.goto(home);
+  check(!(await page.isVisible('#more [data-like="1"]')), "asks about the same game again");
+  check((await lists())[0].join() === "the-barber", "one heart gives the list", (await lists())[0]);
+
+  for (const language of ["en", "tr", "fa"]) {
+    await open(PLAYED, language);
+    const before = await lists();
+    check((await page.locator(".mine").count()) === 4, language, "hearts on", await page.locator(".mine").count());
+    const inside = await page.evaluate(() =>
+      [...document.querySelectorAll(".mine button")].every((b) => {
+        const r = b.getBoundingClientRect(),
+          tile = b.closest("li").getBoundingClientRect(),
+          over = [...b.closest("li").querySelectorAll("b, .english, .new, .waits")].some((e) => {
+            const o = document.createRange();
+            o.selectNodeContents(e);
+            return [...o.getClientRects()].some(
+              (q) => q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top,
+            );
+          });
+        return r.left > tile.left && r.right < tile.right && r.bottom < tile.bottom && r.width >= 42 && !over;
+      }),
+    );
+    check(inside, language, "a heart lies outside its tile, or on a text");
+    await button("save-the-dog", 1).click();
+    await button("picnic-panic", 1).click();
+    await button("army-and-gates", -1).click();
+    await button("pull-the-pin", 1).click();
+    /* changing one's mind */
+    await button("pull-the-pin", -1).click();
+    check(!(await pressed("pull-the-pin", 1)) && (await pressed("pull-the-pin", -1)), language, "both are pressed");
+    await button("pull-the-pin", -1).click();
+    check((await lists()).join() === before.join(), language, "the tiles move at once");
+    await page.goto(home);
+    const now = await lists(),
+      home_ = before.find((l) => l.includes("army-and-gates"));
+    check(now[0].join() === "save-the-dog,picnic-panic", language, "the hearts are", now[0]);
+    check(
+      now.find((l) => l.includes("army-and-gates")).join() ===
+        [...home_.filter((g) => !["army-and-gates", "save-the-dog"].includes(g)), "army-and-gates"].join(),
+      language,
+      "not for me is not at the end",
+    );
+    check(now.flat().length === before.flat().length, language, "a game is gone");
+    check(
+      !(await page.locator(".own:visible").allTextContents()).some((x) => x === "Not from an ad"),
+      language,
+      "a title without a game",
+    );
+    await look(`hearts ${language}`);
+    await page.evaluate(() => scrollTo(0, document.querySelector('[href^="army-and-gates"]').offsetParent.offsetTop));
+    /* taken back: everything as it was */
+    for (const [game, n] of [["save-the-dog", 1], ["picnic-panic", 1], ["army-and-gates", -1]]) await button(game, n).click(); // prettier-ignore
+    await page.goto(home);
+    check((await lists()).join("|") === before.join("|"), language, "after taking all back the order is another one");
+  }
+};
 /** The start page: a sign on the tile of a game that somebody had finished and that got more since. */
 const moreOnTiles = async (page, check, look) => {
   const all = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8")),
@@ -8818,7 +8914,10 @@ for (const size of SIZES) {
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "half a home", size, false, halfAHome) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("the-little-hotel"))
-    jobs.push({ run: (b) => visit(b, "more on tiles", size, false, moreOnTiles) });
+    jobs.push(
+      { run: (b) => visit(b, "more on tiles", size, false, moreOnTiles) },
+      { run: (b) => visit(b, "hearts", size, false, hearts) },
+    );
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "green first", size, false, greenFirst) });
   if (games.includes("spell-your-way-out"))

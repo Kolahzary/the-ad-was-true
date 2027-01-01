@@ -765,9 +765,21 @@ const start = (stored) => {
         this.on[n] = f;
       },
     }),
+    list = () => ({
+      children: [],
+      classList: { toggle() {} },
+      append() {},
+      before() {},
+      replaceChildren() {},
+    }),
     ids = {},
     id = (n) => (ids[n] ??= el()),
-    card = { ...el(), parts: { img: el(), h2: el(), b: el() }, querySelector: (q) => card.parts[q] };
+    card = {
+      ...el(),
+      parts: { img: el(), h2: el(), b: el() },
+      querySelector: (q) => card.parts[q],
+      getAttribute: () => card.href,
+    };
   ids.last = card;
   ids.note = { ...el(), dataset: { note: html.match(/id="note" data-note="(\d+)"/)[1] } };
   const on = {};
@@ -778,7 +790,7 @@ const start = (stored) => {
       href,
       marked: false,
       getAttribute: () => href,
-      closest: () => t,
+      closest: (q) => (q === "a.game" ? t : null),
       querySelector: (q) => ({ b: id(b), img: { getAttribute: () => src }, h2: { textContent: name }, ".pic": pic })[q],
     };
     const pic = {
@@ -795,7 +807,13 @@ const start = (stored) => {
     },
     innerWidth: 360,
     innerHeight: 640,
-    document: { getElementById: id, querySelectorAll: () => tiles, querySelector: () => null },
+    document: {
+      getElementById: id,
+      /* the order of the tiles and the hearts on them are looked at in a browser, see "hearts" in tools/browser.mjs */
+      querySelectorAll: (q) => ({ "ul:has(a.game)": [list()], "[data-like]": [], "#more [data-like]": [], "#more button": [] })[q] ?? tiles, // prettier-ignore
+      querySelector: () => null,
+      createElement: () => list(),
+    },
   };
   w.window = w;
   createContext(w);
