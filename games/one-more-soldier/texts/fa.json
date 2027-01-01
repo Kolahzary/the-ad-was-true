@@ -54,6 +54,7 @@
   "{n} make three stars.": "با {n} تا سه ستاره می‌گیری.",
   "Next": "بعدی",
   "<b>Right:</b> every plate is a soldier more.": "<b>راست:</b> هر صفحه یعنی یه سرباز بیشتر.",
+  "<b>Right:</b> every plate is a soldier more, only the red ones take some away.": "<b>راست:</b> هر صفحه یعنی یه سرباز بیشتر، فقط قرمزها سرباز کم می‌کنن.",
   "<b>Left:</b> shoot the number down, and a hero joins you.": "<b>چپ:</b> عدد رو با تیر به صفر برسون تا یه قهرمان بیاد کنارت.",
   "<b>Middle:</b> only here you push them back.": "<b>وسط:</b> فقط از اینجا می‌تونی عقبشون بزنی.",
   "Shots fly straight ahead: go where they are nearest.": "تیرها صاف جلو می‌رن: برو جایی که از همه نزدیک‌ترن.",
@@ -114,5 +115,6 @@
   "Fire from above": "آتیش از بالا",
   "A ring follows you. Where it stops, it burns.": "یه حلقه دنبالته. هر جا وایسه همون‌جا آتیش می‌گیره.",
   "What burns you burns them, too.": "چیزی که تو رو می‌سوزونه اونا رو هم می‌سوزونه.",
-  "The whole squad stood in the fire. Step out of it, and lead the next pot to where you needn't be.": "همه‌ی گروه توی آتیش وایساده بود. ازش بیا بیرون و کوزه‌ی بعدی رو بکش جایی که کاری نداری."
+  "The whole squad stood in the fire. Step out of it, and lead the next pot to where you needn't be.": "همه‌ی گروه توی آتیش وایساده بود. ازش بیا بیرون و کوزه‌ی بعدی رو بکش جایی که کاری نداری.",
+  "The fire took {n} of your soldiers. Lead the pot to where you needn't be, and step aside before it lands.": "آتیش {n} تا از سربازهات رو گرفت. کوزه رو بکش جایی که کاری نداری و قبل از این‌که بیفته برو کنار."
 }

@@ -54,6 +54,7 @@
   "{n} make three stars.": "{n} asker üç yıldız eder.",
   "Next": "Sıradaki",
   "<b>Right:</b> every plate is a soldier more.": "<b>Sağ:</b> her plaka bir asker daha demek.",
+  "<b>Right:</b> every plate is a soldier more, only the red ones take some away.": "<b>Sağ:</b> her plaka bir asker daha demek, yalnız kırmızılar asker götürür.",
   "<b>Left:</b> shoot the number down, and a hero joins you.": "<b>Sol:</b> sayıyı sıfıra indir, bir kahraman sana katılsın.",
   "<b>Middle:</b> only here you push them back.": "<b>Orta:</b> onları yalnızca buradan püskürtürsün.",
   "Shots fly straight ahead: go where they are nearest.": "Atışlar dümdüz ileri gider: en yakın oldukları yere git.",
@@ -114,5 +115,6 @@
   "Fire from above": "Yukarıdan ateş",
   "A ring follows you. Where it stops, it burns.": "Peşinde bir halka var. Nerede durursa orası yanar.",
   "What burns you burns them, too.": "Seni yakan onları da yakar.",
-  "The whole squad stood in the fire. Step out of it, and lead the next pot to where you needn't be.": "Bütün ekip ateşin içinde kaldı. Ateşten çık, sonraki çömleği de işin olmayan bir yere çek."
+  "The whole squad stood in the fire. Step out of it, and lead the next pot to where you needn't be.": "Bütün ekip ateşin içinde kaldı. Ateşten çık, sonraki çömleği de işin olmayan bir yere çek.",
+  "The fire took {n} of your soldiers. Lead the pot to where you needn't be, and step aside before it lands.": "Ateş askerlerinden {n} tanesini aldı. Çömleği işin olmayan bir yere çek ve düşmeden kenara çekil."
 }

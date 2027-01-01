@@ -390,6 +390,41 @@ for (const l of levels) {
   );
   ok(told(mow) === 0, "whoever follows the nearest ones is told to do so", told(mow));
 }
+{
+  /* the card names who took the soldiers: the fire only if it did, and the quick ones only if they came that far */
+  let fire = 0;
+  for (const l of levels)
+    for (const h of [...Object.values(LAZY), mow, ...PLANS.map((p) => planner(p))]) {
+      const s = play(h, l, { late: 0.5, off: 0.3 }),
+        says = R.why(s);
+      if (s.over !== "lost") continue;
+      if (/quick ones/.test(says)) ok(s.caught >= 2, l.id, "blames quick ones who never came", s.caught);
+      if (/The fire took/.test(says)) (fire++, ok(s.burnt >= 5, l.id, "blames a fire that took", s.burnt));
+      if (s.burnt >= s.most && !["pitch", "red", "barrel"].includes(s.why))
+        ok(/fire/.test(says), l.id, "the fire took", s.burnt, "of", s.most, "and the card says", says);
+    }
+  ok(fire >= 20, "hardly anybody is told about the fire", fire);
+  /* beginners who stay a while here and a while there, always the same ones */
+  let seed = 1;
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    wrong = [];
+  for (let k = 0; k < 200; k++) {
+    const stays = Array.from({ length: 30 }, () => [
+      next() * 6 + 1,
+      [R.TANKX, R.MID, R.BELTX, 0, 1.5][(next() * 5) | 0],
+    ]);
+    const s = play((s) => {
+      let t = s.t;
+      for (const [d, x] of stays) {
+        if (t < d) return x;
+        t -= d;
+      }
+      return R.MID;
+    }, on("twenty"));
+    if (/quick ones/.test(R.why(s)) && s.caught < 2) wrong.push(k);
+  }
+  ok(!wrong.length, "twenty: quick ones are blamed who never came,", wrong.length, "times");
+}
 if (bad) {
   console.error(`${bad} things are wrong`);
   process.exit(1);

@@ -167,7 +167,7 @@ const pause = () => {
   say("");
   snd.hush(0.1);
   card(
-    `<h2>${t(level.name)}</h2><p>${t(level.hint)}</p><ul><li>${t("<b>Right:</b> every plate is a soldier more.")}</li><li>${t("<b>Left:</b> shoot the number down, and a hero joins you.")}</li><li>${t("<b>Middle:</b> only here you push them back.")}</li>${level.id === "road" ? `<li>${t("Shots fly straight ahead: go where they are nearest.")}</li>` : ""}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Roads")}</button><button data-all>${t("All games")}</button></div>`,
+    `<h2>${t(level.name)}</h2><p>${t(level.hint)}</p><ul><li>${/[a-f]/.test(level.plates) ? t("<b>Right:</b> every plate is a soldier more, only the red ones take some away.") : t("<b>Right:</b> every plate is a soldier more.")}</li><li>${t("<b>Left:</b> shoot the number down, and a hero joins you.")}</li><li>${t("<b>Middle:</b> only here you push them back.")}</li>${level.id === "road" ? `<li>${t("Shots fly straight ahead: go where they are nearest.")}</li>` : ""}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Roads")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(level.id);

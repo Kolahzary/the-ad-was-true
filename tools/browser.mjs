@@ -2634,6 +2634,70 @@ const theLongNet = async (page, check, look) => {
   const arrow = await page.locator("#card [data-all] svg").boundingBox();
   check(arrow.height < 30, "the arrow on the pause card is as high as", arrow.height);
 };
+/** One more soldier: the pause card doesn't praise the red plates, and the card after a fire says how many the fire took. */
+const fireAndRed = async (page, check, look) => {
+  const EVERY = "<b>Right:</b> every plate is a soldier more.",
+    RED = "<b>Right:</b> every plate is a soldier more, only the red ones take some away.",
+    FIRE = "The fire took {n} of your soldiers. Lead the pot to where you needn't be, and step aside before it lands.";
+  /* the card fades in: for the picture it is there at once */
+  const there = () =>
+    page.evaluate(() =>
+      document.getAnimations().forEach((a) => Number.isFinite(a.effect.getComputedTiming().endTime) && a.finish()),
+    );
+  for (const language of ["en", "tr", "fa"]) {
+    await page.goto(`${origin}${SITE}one-more-soldier/index.html`);
+    await page.evaluate((l) => {
+      localStorage.language = JSON.stringify(l);
+      localStorage.squad = JSON.stringify({ done: {}, seen: true });
+    }, language);
+    await page.reload();
+    await page.waitForFunction(() => window.squad && squad.loaded !== false);
+    const words = language === "en" ? {} : JSON.parse(readFileSync(`games/one-more-soldier/texts/${language}.json`)),
+      { width, height } = page.viewportSize(),
+      begin = async (id) => {
+        await page.evaluate((id) => {
+          squad.clock.own = true;
+          squad.start(id);
+        }, id);
+        await page.mouse.move(width / 2, height * 0.7);
+        await page.mouse.down();
+        await page.mouse.up();
+      };
+    for (const [id, line] of [
+      ["road", EVERY],
+      ["red", RED],
+    ]) {
+      await begin(id);
+      await page.keyboard.press("Escape");
+      const first = await page.evaluate(() => document.querySelector("#card li")?.innerHTML);
+      check(first === (words[line] ?? line), language, id, "the pause card says", first);
+      await there();
+      await look(`pause ${id} ${language}`);
+    }
+    /* the fire has taken more than ever stood there together, and then somebody of the horde gets the last one */
+    await begin("ring");
+    const n = await page.evaluate(() => {
+      const s = squad.run;
+      Object.assign(s, { burnt: 20, most: 15, n: 1 });
+      s.runners.push({ x: s.x, z: 0, hp: 1e9, f: 0, quick: false });
+      for (let n = 0; n < 1800 && (!s.over || document.getElementById("card").hidden); n++) {
+        for (const u of s.runners) u.x = s.x;
+        squad.tick(1 / 60 + 1e-9);
+      }
+      return s.burnt;
+    });
+    await page.waitForSelector("#card h2");
+    const says = await page.evaluate(() => document.querySelector("#card p")?.textContent);
+    check(
+      says === (words[FIRE] ?? FIRE).replace("{n}", n.toLocaleString(language)),
+      language,
+      "the card after the fire says",
+      says,
+    );
+    await there();
+    await look(`after the fire ${language}`);
+  }
+};
 /** One more soldier 1-1: in the middle it says that one has to follow the nearest ones, and so does the card for somebody who stood still there. */
 const followNearest = async (page, check, look) => {
   const TIP = "Shots fly straight ahead: go where they are nearest.",
@@ -7536,6 +7600,7 @@ for (const size of SIZES) {
       { few: true, run: (b) => visit(b, "three places", size, true, oneMoreSoldier) },
       { few: true, run: (b) => visit(b, "burning pitch", size, true, burningPitch) },
       { few: true, run: (b) => visit(b, "follow the nearest", size, true, followNearest) },
+      { few: true, run: (b) => visit(b, "fire and red plates", size, true, unseen(fireAndRed)) },
     );
   if (games.includes("mind-the-gap"))
     jobs.push(

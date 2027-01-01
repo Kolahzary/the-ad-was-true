@@ -154,6 +154,9 @@ export interface Run {
   n: number;
   most: number;
   lost: number;
+  /** How many the fire took, and how many the quick ones. */
+  burnt: number;
+  caught: number;
   power: number;
   rate: number;
   gun?: Gun;
@@ -305,6 +308,8 @@ export const begin = (l: Level): Run => {
     thrown: 0,
     been: [],
     missed: [],
+    burnt: 0,
+    caught: 0,
     over: "",
     why: "",
     ev: [],
@@ -503,6 +508,7 @@ export const step = (s: Run) => {
     if (Math.abs(s.x - p.x) >= WIDE || s.t < p.next) continue;
     p.next = s.t + BITE;
     less(s, 1);
+    s.burnt++;
     s.ev.push({ e: "burnt", x: s.x });
     if (!s.n) return lose(s, "pitch", false);
   }
@@ -603,6 +609,7 @@ export const step = (s: Run) => {
       d = Math.hypot(dx, dz);
     if (d < 0.55 + 0.2 * Math.sqrt(Math.min(SHOWN, s.n))) {
       less(s, 1);
+      if (u.quick) s.caught++;
       s.ev.push({ e: "bite", x: u.x, z: u.z, n: 1 });
       return false;
     }
@@ -637,7 +644,15 @@ export const why = (s: Run): string => {
     return t("The whole squad stood in the fire. Step out of it, and lead the next pot to where you needn't be.");
   if (s.why === "red") return t("The red plates take soldiers away. Step aside when one comes.");
   if (s.why === "barrel") return t("A barrel rolled into the squad. Shoot it while it is still among the horde.");
-  if (s.quick && s.why === "horde" && s.most >= 4 && s.t < 45)
+  /* as many as ever stood there together are gone in the fire: then nothing else is worth a word */
+  if (s.burnt >= 5 && s.burnt >= s.most * 0.7 && s.burnt > s.caught)
+    return t(
+      "The fire took {n} of your soldiers. Lead the pot to where you needn't be, and step aside before it lands.",
+      {
+        n: s.burnt,
+      },
+    );
+  if (s.caught >= 2 && s.why === "horde" && s.most >= 4 && s.t < 45)
     return t("The quick ones run ahead of the others. Meet them in the middle, as soon as they come out.");
   if (tank && p.tank >= 7)
     return t("The tank could wait: {n} of the last {all} seconds went into it, and {left} were still left.", {
