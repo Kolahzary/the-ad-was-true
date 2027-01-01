@@ -321,8 +321,11 @@ MORE.place.school = (g) => {
   done(g, C.wood, 3.2);
   box(g, 70, -290, 220, 114, 2);
   done(g, "#2f5146", 2.6);
+  /* sums run from left to right in every language */
+  g.direction = "ltr";
   words(g, t("7 x 8 = 56"), 140, -256, 19, "#e8f4e6", 0);
   words(g, t("7 x 9 ="), 126, -226, 19, "#e8f4e6", 0);
+  g.direction = "inherit";
   curve(
     g,
     "M0 0C8 -14 22 -14 26 -2C36 -2 38 8 32 12H-2C-10 10 -8 0 0 0ZM4 12L0 20M14 12V20M28 12L32 20",

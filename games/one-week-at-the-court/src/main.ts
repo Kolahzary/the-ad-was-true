@@ -143,6 +143,8 @@ const size = () => {
   K = Math.min(view.w / WIDE, (view.h - top) / 244);
   const c = $("chips").style;
   c.left = p.left;
+  /* from right to left they begin at the other side, away from the button that goes on */
+  c.width = css.direction === "rtl" ? p.width : "";
   c.bottom = `${sab + 12}px`;
 };
 const wallOf = () => {
