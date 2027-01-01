@@ -505,6 +505,7 @@ const FX = {
     }
     if (!G.br) between.feel?.(G.over == "win" ? "win" : "loss");
     if (G.over == "win") {
+      between.won?.();
       if (!G.br) keepWin();
       [0, 4, 7, 12, 7, 12, 16].forEach((n, i) =>
         tone(midi(64 + n), 0.22, "triangle", 0.26, midi(64 + n), 0.5 + i * 0.11),

@@ -824,12 +824,16 @@ addEventListener("click", (e) => {
   /** Another try at a level begins. Only levels that everybody has: what is new every day, and endless ones, don't count. */
   between.tried = (id) => {
     if (id === undefined) return;
-    between.level = { id, lost: false, touched: false };
+    between.level = { id, lost: false, won: false };
     hear("tried", game, id);
+  };
+  /** The try that began last is won. day.ts says it for most games, with every win that is kept. */
+  between.won = () => {
+    if (between.level) Object.assign(between.level, { won: true, lost: false });
   };
   /** The try that began last is lost. */
   between.lost = () => {
-    if (between.level) between.level.lost = true;
+    if (between.level) Object.assign(between.level, { won: false, lost: true });
     between.feel?.("loss");
     hear("lost");
   };
@@ -879,9 +883,6 @@ addEventListener("click", (e) => {
   const mine = document.currentScript?.src,
     root = mine && new URL("../", mine);
   if (root && location.pathname.slice(root.pathname.length).includes("/")) {
-    /* somebody has done something in this level */
-    for (const how of ["pointerdown", "keydown"])
-      addEventListener(how, () => between.level && (between.level.touched = true), { capture: true });
     const begin = () =>
       import(new URL("ask.js", mine).href)
         .then(({ asks }) =>

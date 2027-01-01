@@ -6,7 +6,9 @@ export const dayNow = () => {
 };
 /** In Telegram the phone trembles a little. The rules also run without a page. */
 export const feelWin = () => {
-  if (typeof between !== "undefined") between.feel?.("win");
+  if (typeof between === "undefined") return;
+  between.won?.();
+  between.feel?.("win");
 };
 /** The part of a save that this needs. */
 interface Row {
