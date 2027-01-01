@@ -6900,6 +6900,23 @@ const bugFirst = async (page, check, look) => {
 const lastTables = async (page, check, look) => {
   await page.goto(`${origin}${SITE}picnic-panic/index.html`);
   await page.waitForFunction(() => window.picnic);
+  /* whoever had won the eight old tables reads that there are more; whoever has won one of the new ones knows it */
+  for (const [won, says] of [
+    [1, "Ten new tables!"],
+    [8, "Three new tables!"],
+    [9, "Which table?"],
+  ]) {
+    await page.evaluate((won) => {
+      const ids = picnic.TABLES.slice(1, won).map((t) => t.id);
+      localStorage.picnicBest = "6";
+      localStorage.picnicTables = JSON.stringify({ best: Object.fromEntries(ids.map((id) => [id, 6])) });
+    }, won);
+    await page.reload();
+    await page.waitForFunction(() => window.picnic);
+    const title = await page.locator("#modal h2").textContent();
+    check(title === says, `after ${won} tables it says`, title);
+    if (won === 8) await look("three are new");
+  }
   const sit = (id) =>
       page.evaluate((id) => {
         picnic.sit(id);

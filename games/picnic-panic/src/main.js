@@ -487,14 +487,17 @@ const start = () => {
   if (G.hold) perkModal(G.treats);
   else if (r) pause("Welcome back", `${first() ? "" : `${T.name}. `}Wave ${r.wave} is next.`);
   else if (slicesOn(TABLES[0])) {
-    const none = TABLES.slice(1).every((t) => !slicesOn(t));
+    /* somebody who had won all there were, before there were more */
+    const old = OLD.find((n) => TABLES.every((t, i) => i < n === !!slicesOn(t)));
     tablesModal(
-      none ? `${COUNT[TABLES.length - 1]} new tables!` : "Which table?",
-      none ? "Every one has a trail of its own." : "",
+      old ? `${COUNT[TABLES.length - old]} new tables!` : "Which table?",
+      old === 1 ? "Every one has a trail of its own." : old ? "Umbrellas, one bottle of each, and a cake stand." : "",
     );
   }
   requestAnimationFrame(frame);
 };
+/* so many tables there were at first, and later */
+const OLD = [1, 8];
 const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 /* Back button of the Android app: true if the game used it */
 window.goBack = () => {
