@@ -1390,8 +1390,32 @@ const windTurns = async (page, check, look) => {
       });
     },
     put = async (item, at) => {
+      const before = await page.evaluate(() => [warm.state.hour, warm.mode]);
       await page.click(`#shelf [data-item="${item}"]`);
+      const picked = await tip();
       await tap(at);
+      /* red now and then, and nobody knows why: this says what it looked like */
+      const after = await page.evaluate((at) => {
+        const [x, y] = warm.at(0, at),
+          { id, tagName } = document.elementFromPoint(x, y) ?? {};
+        return [
+          warm.state.hour,
+          warm.mode,
+          tagName,
+          id,
+          x,
+          y,
+          innerWidth,
+          innerHeight,
+          visualViewport.scale,
+          document.hidden,
+        ];
+      }, at);
+      check(
+        after[0] === before[0] + 1,
+        `the ${item} isn't put up at ${at}:`,
+        JSON.stringify({ before, picked, after }),
+      );
     };
   await put("plank", "right");
   await put("log", "stove");
@@ -3881,8 +3905,11 @@ const ringsApart = async (page, check, look) => {
 
 /** One week at the court: whoever taps through the talk goes on tapping when the end comes. It stays, and so does the way back. */
 const tappedThrough = async (page, check, look) => {
+  /* the time belongs to the visit: on a busy computer more than 0.8 s can lie between two taps, and then the card may take one */
+  await page.clock.install();
   await page.goto(`${origin}${SITE}one-week-at-the-court/index.html`);
   await page.waitForFunction(() => window.court?.mode);
+  await stopTime(page);
   /* the worst answers, for both weeks */
   for (const far of [false, true]) {
     await page.evaluate((far) => {
@@ -3905,7 +3932,7 @@ const tappedThrough = async (page, check, look) => {
     check(end[0] === "end", "the week doesn't end but is", ...end);
     for (let n = 0; n < 5; n++) {
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await page.waitForTimeout(150);
+      await page.clock.runFor(150);
     }
     const then = await now();
     check(`${then}` === `${end}`, `five more taps on "${end[1]}" lead to`, ...then);
@@ -3913,6 +3940,7 @@ const tappedThrough = async (page, check, look) => {
     check(await page.isVisible("#re"), "there is no way back on the card");
     await look(`end ${far ? "across the river" : "at the court"}`);
     /* and a moment later it takes a tap */
+    await page.clock.runFor(900);
     await page.click("#new");
     check((await now())[0] !== "end", "the card never takes a tap");
   }
@@ -6911,6 +6939,9 @@ const tappingOn = (game, won) => async (page, check, look) => {
 const JUST_OVER = {
   /* The little hotel gets its wait together with its new nights */
   ...Object.fromEntries(Object.entries(JUST_WON).filter(([g]) => g !== "the-little-hotel")),
+  "evolution-run": ["evo", (it) => it.end("won")],
+  "everything-fits": ["flat", DAILY["everything-fits"]],
+  "under-the-sand": ["sand", DAILY["under-the-sand"]],
   /* every parcel at the right door, and the bells rung */
   "after-the-rain": [
     "rain",
@@ -6992,6 +7023,15 @@ const JUST_OVER = {
 };
 /** And how they end badly, where the list of losses above doesn't have them. */
 const ALSO_LOST = {
+  "evolution-run": ["evo", (it) => it.end("lost")],
+  /* the storm is here before anybody was found */
+  "under-the-sand": [
+    "sand",
+    (it) => {
+      it.world.t = it.world.c.time - 0.01;
+      it.walk(0, 1);
+    },
+  ],
   "pull-the-pin": ["pin", (it) => (it.sim.outcome = { won: false, reason: "" }), "price"],
   /* always into the room with the strongest */
   "number-tower": [
@@ -7066,12 +7106,13 @@ const stillTapping = (game, list) => async (page, check, look) => {
           it.houses ??
           it.cases ??
           it.shows ??
-          it.maps,
+          it.maps ??
+          it.homes,
         id =
           typeof nth === "string"
             ? nth
             : ((it.ORDER ?? it.ids)?.[nth] ?? all?.[nth]?.id ?? document.querySelector("#menu [data-id]")?.dataset.id);
-      (it.start ?? it.go ?? it.play)(name === "wall" || name === "hold" ? nth : name === "town" ? all[nth] : id);
+      (it.start ?? it.go ?? it.play)(["wall", "hold", "evo"].includes(name) ? nth : name === "town" ? all[nth] : id);
       /* a word about something new comes first */
       document.querySelector("#card:not([hidden]) .go")?.click();
     },
@@ -7084,18 +7125,41 @@ const stillTapping = (game, list) => async (page, check, look) => {
     await page.clock.runFor(50);
     now = await card();
   }
+  /* some cards slide in, and they do so in real time. The page's own time has to stand still meanwhile, or nobody has tapped for too long */
+  for (let n = 0; n < 100 && now && !now.at.length; n++) {
+    await new Promise((done) => setTimeout(done, 50));
+    now = await card();
+  }
   check(now, "no card comes at the end");
   if (!now) return;
   const { says } = now;
+  check(now.at.length, "nobody can reach a button of", says);
+  if (!now.at.length) return;
   /* three taps in a second, on one button after the other */
   for (let t = 0; t < 5; t++) {
     await page.mouse.click(...now.at[t % now.at.length]);
     await page.clock.runFor(330);
     const then = await card();
-    if (then?.says === says) continue;
+    if (then?.says === says) {
+      now = then;
+      continue;
+    }
     check(false, `"${says}" is gone after tap ${t + 1}, while somebody is still tapping`);
     return;
   }
+  /* "More levels, please!" comes onto the card later than the rest, and looks as if it waited, too */
+  await page.evaluate((cards) => {
+    const c = [...document.querySelectorAll(cards)].find((c) => c.offsetHeight && c.querySelector("button"));
+    c.querySelector(".go").after(
+      Object.assign(document.createElement("button"), { id: "later", textContent: "Later" }),
+    );
+  }, CARDS);
+  await page.clock.runFor(60);
+  check(
+    (await page.evaluate(() => later.style.opacity)) === "0.45",
+    "a button that comes later looks as if one could tap it",
+  );
+  await page.evaluate(() => later.remove());
   await look("while tapping");
   /* whoever has stopped finds it as always */
   await page.clock.runFor(900);

@@ -1,6 +1,6 @@
 // Everything fits in this flat: the pieces under the finger, the wishes, and the street. The rules are in rules.ts.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
+import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { U, head, isRoom, piece, sign } from "./art";
 import { C, box, curve, done, line, oval, type G } from "./brush";
@@ -565,6 +565,7 @@ const ended = () => {
   if (next) $("nx").onclick = () => start(next.id);
   $("ag").onclick = () => start(f.id);
   $("lv").onclick = menu;
+  settle($("card"));
 };
 /** A house opens when three homes of the one before are lit. */
 const isOpen = (k: number) =>

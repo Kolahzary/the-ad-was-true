@@ -1,6 +1,6 @@
 // Under the sand: the finger, the camera, who does what, the storm and the menus. The rules are in rules.ts, the maps in maps.ts.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still } from "../../../shared/kit";
+import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, starRow, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, done, line, mix, oval, words } from "./brush";
@@ -413,6 +413,7 @@ const endCard = () => {
   if ($("nx")) $("nx").onclick = () => start(next.id);
   $("ag").onclick = () => start(W.c.id);
   $("lv").onclick = menu;
+  settle($("end"));
 };
 
 /* ---------- menus ---------- */

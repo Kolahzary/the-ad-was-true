@@ -1,5 +1,5 @@
 // Screens, one finger, and the loop that keeps Og running.
-import { $, clamp, figures, fonts, frames, show as visible, still, t } from "../../../shared/kit.ts";
+import { $, clamp, figures, fonts, frames, settle, show as visible, still, t } from "../../../shared/kit.ts";
 import { NAMES, WORDS, coinUrl, iconUrl, inPlace, sideUrl, tickUrl } from "./art";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { AD, course, levels } from "./levels";
@@ -306,6 +306,8 @@ const card = (title: string, text: string, big: boolean, buttons: [string, () =>
     }),
   );
   show("end");
+  /* the card itself lets taps through, only the box on it takes them */
+  if (!ad) settle($("box"));
 };
 /** By the hearts that are left. */
 const ENDS = ["", "Phew!", "Well run!", "Perfect run!"];

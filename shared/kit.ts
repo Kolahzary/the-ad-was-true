@@ -317,8 +317,8 @@ export const leaving = (f: () => void) => {
   document.addEventListener("visibilitychange", () => document.hidden && f(), true);
 };
 /** For a card that comes by itself, as after a loss: whoever was tapping goes on for a moment, and would press a button before a word is read.
-    It takes no tap and no key until there was none for 0.8 s, or it has been there for 2.5 s, and is pale until then. What lies under it can
-    still be tapped. */
+    It takes no tap and no key until there was none for 0.8 s, or it has been there for 2.5 s, and is pale until then. After a loss, what lies
+    under it can still be tapped: a tap on "One step back" counts also when the card comes just then. After a win nothing is to be taken back. */
 let settling = 0;
 export const settle = (c: HTMLElement) => {
   const mine = ++settling,
@@ -327,18 +327,30 @@ export const settle = (c: HTMLElement) => {
     touched = () => (last = performance.now()),
     pale = (on: boolean) => {
       c.style.pointerEvents = on ? "none" : "";
-      for (const b of c.querySelectorAll("button")) b.style.opacity = on ? "0.45" : "";
+      for (const b of c.querySelectorAll<HTMLElement>("button, a")) b.style.opacity = on ? "0.45" : "";
     };
+  const caught = (e: MouseEvent) => {
+    const r = c.getBoundingClientRect();
+    if (between.level?.lost || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+      return;
+    e.stopPropagation();
+    e.preventDefault();
+  };
   let last = began;
   for (const k of kinds) addEventListener(k, touched, true);
+  /* not when a finger goes up, or a game that steers with it would think it is still there */
+  for (const k of ["pointerdown", "click"] as const) addEventListener(k, caught, true);
   /* a key that was held all the time presses nothing either */
   c.addEventListener("keydown", held);
   (document.activeElement as HTMLElement | null)?.blur();
-  pale(true);
   const look = () => {
-    if (mine === settling && !c.hidden && performance.now() < Math.min(last + 800, began + 2500))
+    if (mine === settling && !c.hidden && performance.now() < Math.min(last + 800, began + 2500)) {
+      /* "More levels, please!" comes onto the card a moment later */
+      pale(true);
       return setTimeout(look, 40);
+    }
     for (const k of kinds) removeEventListener(k, touched, true);
+    for (const k of ["pointerdown", "click"] as const) removeEventListener(k, caught, true);
     if (mine !== settling) return;
     pale(false);
     if (!c.hidden) (c.querySelector<HTMLElement>(".go") ?? c.querySelector("button"))?.focus({ preventScroll: true });
