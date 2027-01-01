@@ -1653,6 +1653,9 @@ const GAMES = {
       await see(step);
       const wrong = await page.evaluate(() => {
         const all = [...tight];
+        /* there is room for two lines under the counter, a third one lies on the lowest places */
+        if (document.querySelector("#say").getBoundingClientRect().height > 64)
+          all.push("the tip has more than two lines");
         tight.clear();
         return all;
       });
@@ -1746,7 +1749,7 @@ const GAMES = {
       ["won before, now with more", { day: now, used: 12, row: 1 }, 23],
       ["won before in a row, now with more", { day: now, used: 12, row: 12 }, 23],
     ]) {
-      await page.evaluate((today) => (Object.assign(cakes.save.today, today), cakes.menu()), today);
+      await page.evaluate((today) => (Object.assign(cakes.save.today, today), cakes.menu(), cakes.tick(0.01)), today);
       await see(`the menu, today ${what}`);
       await page.evaluate((used) => (cakes.start("today"), ends("done", used)), used);
       await page.waitForSelector("#card #ag:visible");
@@ -1755,6 +1758,7 @@ const GAMES = {
     await page.evaluate(() => {
       cakes.save.done = Object.fromEntries(cakes.days.slice(0, 36).map((d) => [d.id, 2]));
       cakes.menu();
+      cakes.tick(0.01);
     });
     await see("the menu, the old days done");
     /* the ad to its end */
