@@ -728,9 +728,19 @@ const twoFingers = async (page, check, look) => {
     for (let i = 0; i < 20 && slide2.mode === "race"; i++) slide2.run(5);
   });
   await page.waitForSelector("#after:visible");
+  /* both may still be steering, and the buttons lie between their fingers */
+  const calm = () => page.evaluate(() => getComputedStyle(document.getElementById("after")).pointerEvents);
+  check((await calm()) === "none", "the buttons between the two take a tap at once");
+  await page.waitForFunction(() => getComputedStyle(document.getElementById("after")).pointerEvents !== "none");
   const wins = await page.evaluate(() => JSON.parse(localStorage.twoslide).wins);
   check(wins[0] + wins[1] === 1, "races won after one race:", wins);
   await look("end");
+  /* side by side nothing lies across the two of them */
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.evaluate(() => slide2.ready(0));
+  const line = await page.locator("#line").boundingBox();
+  check(line.y + line.height < 60, "side by side the line of the race lies at", line.y);
+  await look("side by side");
 };
 
 /** Everything fits in this flat: a face says whose room it is, while it waits, when it is turned and when it lies in the house. */
@@ -6069,6 +6079,15 @@ const JUST_LOST = {
   "the-short-runway": ["runway", 1, "ArrowUp", (it) => Object.assign(it.plane, { over: "hit" })],
   /* won, not lost: the finger that steers is still on the glass */
   "the-long-net": ["longnet", 0, "", (it) => (it.camp.won = true)],
+  "two-down-the-slide": [
+    "slide2",
+    0,
+    "",
+    (it) => {
+      it.bots();
+      for (let n = 0; n < 9000 && it.g.riders[0].mode !== "done"; n++) it.tick(0.05, true);
+    },
+  ],
 };
 /** And how four of them are won at once. */
 const WON = {
@@ -6085,12 +6104,13 @@ const stopTime = async (page) => {
 const untilCard = async (page) => {
   for (let n = 0; n < 200 && !(await page.isVisible("#card .go")); n++) await page.clock.runFor(20);
 };
+const OVER = /^(over|end)$/;
 const tappingOn = (game, won) => async (page, check, look) => {
   const { ANSWERS } = await import("../games/mind-the-gap/src/answers.ts");
   const [name, nth, key, lose] = JUST_LOST[game],
     ways = game === "the-short-runway" && !won ? ["a tap", "the space bar", "the space bar, held"] : ["a tap"],
     mode = () => page.evaluate((name) => window[name].mode, name),
-    up = async () => (await page.isVisible("#card .go")) && (await mode()) === "over";
+    up = async () => (await page.isVisible("#card .go")) && OVER.test(await mode());
   await page.clock.install();
   await page.addInitScript(
     (key) => (localStorage[key] ??= JSON.stringify({ done: {}, stars: {}, tries: {}, known: [], seen: true })),
@@ -6104,7 +6124,7 @@ const tappingOn = (game, won) => async (page, check, look) => {
     await page.evaluate(
       ([name, nth, walls]) => {
         const it = window[name];
-        (it.start ?? it.go)(name === "town" ? it.levels[nth] : (it.levels ?? it.days)[nth].id);
+        (it.start ?? it.go)(name === "town" ? it.levels[nth] : (it.levels ?? it.days ?? it.slides)[nth].id);
         /* a word about something new comes first */
         document.querySelector("#card:not([hidden]) .go")?.click();
         if (name === "gap") {
@@ -6152,7 +6172,7 @@ const tappingOn = (game, won) => async (page, check, look) => {
     if (how === "a tap") await page.click("#card .go");
     else await page.keyboard.press(" ");
     await page.clock.runFor(50);
-    check((await mode()) !== "over", "the card's first button does nothing after", how);
+    check(!OVER.test(await mode()), "the card's first button does nothing after", how);
     await page.evaluate((name) => window[name].menu?.(), name);
   }
 };

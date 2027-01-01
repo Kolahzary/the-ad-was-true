@@ -1,5 +1,5 @@
 // Screens, two fingers, and the loop that keeps the race going.
-import { $, clamp, figures, fonts, frames, show as visible, starRow, t } from "../../../shared/kit.ts";
+import { $, clamp, figures, fonts, frames, settle, show as visible, starRow, t } from "../../../shared/kit.ts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { LOOKS, RINGS } from "./look";
 import { EASY, HARD, computer, seeded, type Finger, type Skill } from "./players";
@@ -328,6 +328,7 @@ const finish = () => {
           "";
     }
     show("end");
+    settle($("after"));
     return;
   }
   /* the computer has to get there too: whoever waits for it would only look at its back */
@@ -355,6 +356,7 @@ const finish = () => {
     ],
   );
   show("end");
+  settle($("card"));
 };
 
 /* ---------- what happens on the way ---------- */

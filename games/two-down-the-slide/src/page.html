@@ -181,6 +181,16 @@
         top: 50%;
         margin-top: -22px;
       }
+      /* side by side the line in the middle would lie across both of them */
+      @media (orientation: landscape) {
+        .duo #bar {
+          top: calc(6px + var(--sat));
+          margin-top: 0;
+        }
+        .duo .ready {
+          top: calc(54px + var(--sat));
+        }
+      }
       #line {
         position: absolute;
         left: 24px;
