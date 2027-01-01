@@ -372,11 +372,13 @@ export const flows = {
       phone = await ann.phone(t.phones, t.size);
     await ann.write("/start");
     t.check(ann.said() === words("en").start, "before that it says", ann.said());
-    for (const [l, name] of [
-      ["fa", "راه رو نگه دار"],
-      ["tr", "Pimi Çek"],
+    for (const [l, game] of [
+      ["fa", "Hold the path"],
+      ["tr", "Pull the pin"],
       ["en", "Pull the pin"],
     ]) {
+      const name = l === "en" ? game : JSON.parse(readFileSync(new URL(`../site/texts/${l}.json`, import.meta.url), "utf8"))[game];
+      t.check(name && (l === "en" || name !== game), `${game} has no name in`, l);
       let w = await phone.window(`${SITE}settings.html`);
       await w.page.click(`#languages [lang=${l}]`);
       await until(t, `Settings is not in ${l}`, () =>
