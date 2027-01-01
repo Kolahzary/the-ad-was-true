@@ -11,7 +11,7 @@ const ok = (yes, ...t) => {
     console.log("BAD", ...t);
   }
 };
-const [RIGHT, DOWN, LEFT, UP, WAIT, WIND] = [0, 1, 2, 3, 4, 5];
+const [RIGHT, DOWN, LEFT, _UP, WAIT, WIND] = [0, 1, 2, 3, 4, 5];
 /** Does these moves on a small floor and gives back where that ends. */
 const after = (map, ...moves) => {
   const f = R.read(map);

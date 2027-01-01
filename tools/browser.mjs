@@ -2234,7 +2234,10 @@ const shortRunway = async (page, check, look) => {
       return p.a - 0.03 < Math.atan(slope) + Math.max(-0.5, Math.min(0.5, (at(p.x + p.v * 0.1) - p.h) / 70));
     });
     if (want === null) break;
-    if (want !== held) await ((held = want) ? down() : up());
+    if (want !== held) {
+      held = want;
+      await (want ? down() : up());
+    }
   }
   await up();
   await page.evaluate(() => (runway.clock.own = false));

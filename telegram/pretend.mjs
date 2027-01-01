@@ -360,7 +360,7 @@ export const telegram = ({ files, limits = {} }) => {
           chat: { id, type: "private", first_name: name },
           from: m.bot ? { id: 1, is_bot: true, first_name: "bot", username: BOT } : from,
           ...(m.text ? { text: m.text } : {}),
-          ...(m.more ?? {}),
+          ...m.more,
           ...(m.reply_to ? { reply_to_message: { ...seen({ ...m.reply_to, reply_to: undefined }) } } : {}),
         };
     const me = {

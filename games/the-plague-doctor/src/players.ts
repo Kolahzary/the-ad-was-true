@@ -12,7 +12,6 @@ const parts = [0, 1, 2, 3, 4, 5],
     let i = 0;
     return () => R.luck(seed, ++i);
   };
-const need = (t: Town, s: State, i: number) => BOOK[i].needs;
 /** The place that tells most: where the illnesses that are left differ most. */
 const wise = (p: Patient, left: number[]) => {
   let best = -1,

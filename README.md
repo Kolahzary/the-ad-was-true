@@ -68,6 +68,7 @@ pnpm build    # every game, plus the start page, into dist/
 pnpm serve    # http://127.0.0.1:8930
 pnpm test
 pnpm format   # the code style, `pnpm test` checks it
+pnpm lint     # finds unused code and likely mistakes, `pnpm test` runs it
 pnpm types    # checks the types, after a build
 pnpm browser  # opens every game in a browser, after a build
 pnpm app      # Android app with all the games: out/the-ad-was-true.apk
@@ -100,6 +101,9 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 
 The code is formatted with Prettier: `pnpm format` before a commit. `git config blame.ignoreRevsFile .git-blame-ignore-revs` hides that
 large change from `git blame`.
+
+Oxlint looks for unused code and likely mistakes: `pnpm lint`. Its rules are in `.oxlintrc.json`; the ones that are off there only argue with how
+this code is written. A name that is unused on purpose starts with `_`.
 
 Each game uses what suits it, as long as it builds to one page. Every game but Picnic
 Panic opens with a short fake ad that goes wrong, then the player gets the same game for real.

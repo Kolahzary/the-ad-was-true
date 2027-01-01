@@ -3,7 +3,7 @@ import { $, clamp, fonts, frames, keep, makeBits, saved, show, starRow, still } 
 import { unfinished } from "../../../shared/unfinished";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
-import { C, box, done, line, mix, oval, words } from "./brush";
+import { C, done, line, mix, oval, words } from "./brush";
 import { maps, stage } from "./maps";
 import * as R from "./rules";
 import { draw, iconOf, memo, type Memo, type View } from "./scene";

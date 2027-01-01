@@ -33,7 +33,7 @@ await build({
   platform: "node",
   outfile: `node_modules/.cache/sim-${process.pid}.mjs`,
 });
-const { PinSim, TAKE, playOut, plain, moves, follow, linkOf, readTry, stepOf, wayFrom, waysOf } = await import(
+const { PinSim, playOut, plain, moves, follow, linkOf, readTry, stepOf, wayFrom, waysOf } = await import(
   `./node_modules/.cache/sim-${process.pid}.mjs`
 );
 rmSync(`node_modules/.cache/sim-${process.pid}.mjs`);

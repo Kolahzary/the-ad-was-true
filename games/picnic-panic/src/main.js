@@ -270,9 +270,8 @@ const sit = (id) => {
   say(r ? `Wave ${r.wave} is next` : (T.say ?? ""), r ? 3 : 7);
 };
 const tablesModal = (h = "Which table?", p = "") => {
-  const at = T.id,
-    /* a table is open when the one before it was won */
-    on = TABLES.map((t, i) => !i || slicesOn(TABLES[i - 1]) > 0 || slicesOn(t) > 0 || !!waits(t.id));
+  /* a table is open when the one before it was won */
+  const on = TABLES.map((t, i) => !i || slicesOn(TABLES[i - 1]) > 0 || slicesOn(t) > 0 || !!waits(t.id));
   modal(
     `<h2>${h}</h2>${p && `<p>${p}</p>`}<div class="tables">${TABLES.map((t, i) => {
       const n = slicesOn(t),

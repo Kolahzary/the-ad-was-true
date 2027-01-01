@@ -1,7 +1,7 @@
 // The rooms across the river, and the things that are held up there. As in places.ts: the floor line is y = 0, the middle x = 180.
 import { C, box, curve, done, line, oval, poly, rod, spot, words } from "./brush.ts";
 import type { G } from "./brush.ts";
-import { L, MORE, R, TOP, boards, bush, candle, flat, frame, glow, tiles, wall, windowAt, wood } from "./places.ts";
+import { L, MORE, R, TOP, boards, bush, candle, flat, glow, tiles, wall, windowAt, wood } from "./places.ts";
 
 /* ---------- outside ---------- */
 const sky = (g: G, a: string, b: string) => {

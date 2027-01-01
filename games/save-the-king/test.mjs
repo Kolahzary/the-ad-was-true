@@ -35,7 +35,7 @@ if (lib === undefined) {
   process.exit(failed ? 1 : 0);
 }
 const K = await import(lib),
-  { W, H, N, HZ, BOARDS, levels, chapters, Rescue, playGame, movesOf, groupsOf, CURE, DANGERS, HALF } = K;
+  { W, H, N, HZ, BOARDS, levels, Rescue, playGame, movesOf, CURE, DANGERS, HALF } = K;
 let bad = 0;
 const say = (n, t) => console.log(String(n).padStart(2, "0") + " " + t),
   fail = (n, ...t) => {

@@ -93,8 +93,7 @@ export const think = (late = 0.2, o = {}) => {
     if (s.time < next) return cur;
     next = s.time + Math.max(0.3, late + 0.05);
     const set = (d) => ((want = d), (at = s.time + late), cur);
-    let g = null,
-      still = false;
+    let g = null;
     for (; step < way.length; step++) {
       const [k, a, b, c, d, e] = way[step];
       f.step = step;
@@ -142,8 +141,7 @@ export const think = (late = 0.2, o = {}) => {
           }
           return set([0, 0]);
         }
-        const e = T.ends[T.leg],
-          here = Math.hypot(T.x - s.x, T.y - s.y);
+        const here = Math.hypot(T.x - s.x, T.y - s.y);
         g =
           here < 5 && (c === undefined || Math.hypot(T.x - c, T.y - d) < 4) ? T : c === undefined ? T : { x: c, y: d };
         break;

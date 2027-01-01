@@ -109,7 +109,6 @@ let dpr = 1,
   pk = 1,
   at: V.Place[] = [],
   mk = 1;
-const css = (n: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
 /** Left head, tongue, hands; right eyes, chest, belly. And where the line to the body ends. */
 const SPOTS: [number, number, number][] = [
   [-1, 0, 0],

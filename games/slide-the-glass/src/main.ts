@@ -317,7 +317,7 @@ const pulled = () => {
     g.save();
     g.translate(x, -y);
     for (let i = 0; i < n; i++) {
-      const u = -2.3 + (i / (n - 1)) * 1.46 + Math.PI * 0;
+      const u = -2.3 + (i / (n - 1)) * 1.46;
       if (i / n > p) break;
       stroke(
         g,

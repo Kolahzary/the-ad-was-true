@@ -19,7 +19,7 @@ const check = (yes, ...t) => {
   /* two games that are translated, whatever the website has by now */
   list = tiles().map(({ tr: _, fa: __, ...g }) => ({
     ...g,
-    ...({
+    ...{
       "pull-the-pin": {
         tr: { title: "Pimi Çek", text: "Altını ona ulaştır." },
         fa: { title: "سنجاق رو بکش", text: "طلا رو بهش برسون." },
@@ -28,7 +28,7 @@ const check = (yes, ...t) => {
         tr: { title: "Köpeği Kurtar", text: "Arılardan koru." },
         fa: { title: "سگ رو نجات بده", text: "از زنبورها دورش نگه دار." },
       },
-    }[g.game] ?? {}),
+    }[g.game],
   }));
 
 /* ---------- the sentences ---------- */

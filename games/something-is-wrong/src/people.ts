@@ -76,7 +76,6 @@ export interface Shown {
   /** Somebody who had none has a long beard now. */
   beard?: boolean;
 }
-const NONE = [0, 0, 0, 0, 0, 0];
 /** Both colours as #rrggbb, so that a mix can be mixed again. */
 export const blend = (a: string, b: string, t: number) =>
   `#${[1, 3, 5]

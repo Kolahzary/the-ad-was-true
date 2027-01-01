@@ -34,6 +34,7 @@ jobs:
           - name: all other games
             run: |
               pnpm format:check
+              pnpm lint
               node shared/test.mjs
               node telegram/test.mjs
               node telegram/notes.test.mjs

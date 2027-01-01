@@ -5,7 +5,6 @@ import * as land from "./land.ts";
 import { BASE, GAP, GATE, PLX, TX, TZ, WAY } from "./places.ts";
 import {
   AIR,
-  BURN,
   COLS,
   DX,
   FAST,
@@ -20,7 +19,6 @@ import {
   front,
   placeOf,
   plate,
-  shut,
   spot,
   windAt,
   type Big,

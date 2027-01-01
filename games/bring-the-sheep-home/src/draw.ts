@@ -289,7 +289,7 @@ export const gate = (g: G, q: Gate, open: number, swing: number, time: number, c
       h = 9 * (1 - s) + 26 * s;
     if (q.kind === "f" && s > 0) {
       /* the grating hangs above, and waits */
-      box(g, -17, -31, 34, 9 + 0 * h, 1);
+      box(g, -17, -31, 34, 9, 1);
       done(g, wood, 2);
       for (let i = -2; i <= 2; i++) line(g, [i * 6.5, -30, i * 6.5, -20], dark, 2);
     } else {

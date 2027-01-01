@@ -22,7 +22,7 @@ import {
   walk,
 } from "./stage.ts";
 import type { Script, Stage } from "./stage.ts";
-import { creep, inCanoe, lamp, off, open, other, rowsOff, says, sea, stool, through } from "./moves.ts";
+import { creep, inCanoe, lamp, off, open, other, rowsOff, says, stool, through } from "./moves.ts";
 import type { Scene } from "./moves.ts";
 /** Something lands next to somebody, who has something to say about it. */
 function* gives(S: Stage, what: string, x: number, y: number, line: string, sec = 2): Script {

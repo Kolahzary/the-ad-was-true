@@ -166,6 +166,7 @@ export default {
       if (!last || Date.now() - last.at > 60000)
         last = {
           at: Date.now(),
+          // oxlint-disable-next-line unicorn/no-await-in-promise-methods -- status() needs what mine() gives
           is: Promise.all([status(env.BOT_TOKEN, await mine(env), fetch), works(env.WISHES)]).then(([s, notebook]) => ({
             ...s,
             notebook,

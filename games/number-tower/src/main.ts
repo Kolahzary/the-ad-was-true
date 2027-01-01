@@ -95,7 +95,6 @@ let hist: number[] = [],
   queued = -1,
   hinted = false,
   ring = -1,
-  ringT = 0,
   lossCause = "";
 /** Rooms that a falling tower has squashed, and the towers that lie on the next one. */
 let flat = new Set<number>(),

@@ -1,6 +1,6 @@
 // Which tangle comes when, and what is said about it.
 import { DAYS } from "./days.ts";
-import { solve, tableOf, unpack, type Tangle } from "./rules.ts";
+import { unpack, type Tangle } from "./rules.ts";
 import { ACTS, DAILY, type Told } from "./tangles.ts";
 export { THE_END } from "./tangles.ts";
 export interface Show extends Told {

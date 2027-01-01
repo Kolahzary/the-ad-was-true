@@ -63,7 +63,6 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   hinted: R.Thought | null = null,
   /** The sentence a wrong door had against it. */
   against = -1,
-  losses = 0,
   /** What is seen: every parcel glides to its place, every door opens slowly. */
   seenAt: number[] = [],
   pos: [number, number][] = [],
@@ -246,7 +245,6 @@ const start = (id: string, on?: number) => {
   wake();
   if (mode === "menu" || !day) day = on ?? dayNow();
   const l = id === "today" ? streetOf(day) : (levels.find((x) => x.id === id) ?? levels[0]);
-  if (l.id !== level.id) losses = 0;
   level = l;
   from = id;
   begin();
@@ -419,7 +417,6 @@ const card = (html: string, low = true) => {
 };
 const won = () => {
   mode = "over";
-  losses = 0;
   play("won");
   wet = 0;
   rainy(0);
@@ -452,7 +449,6 @@ const won = () => {
 };
 const lost = (out: R.Ring) => {
   mode = "over";
-  losses++;
   play("lost");
   const c = out.clue === undefined ? null : level.clues[out.clue],
     tip = isToday() ? "" : t((level as Level).tip);

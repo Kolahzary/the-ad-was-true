@@ -84,7 +84,7 @@ export const planner = (b, s, r) => {
   let best = null;
   for (const room of free(b, s)) {
     const key = `${b.day}.${room}`,
-      [who, t] = SAYS[key];
+      [, t] = SAYS[key];
     let sum = 0,
       all = 0;
     for (const w of odds(s, first))

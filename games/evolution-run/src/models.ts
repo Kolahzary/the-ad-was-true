@@ -1,6 +1,6 @@
 // Everything you see in 3D, built from simple shapes. bake() melts a figure into at most three meshes: colour, glow and the ink line.
 import { t } from "../../../shared/texts";
-import { BLUE, COLORS, GREEN, NAMES, ORANGE, SHOUT, coin, icon, side, sign, tick, type World } from "./art";
+import { BLUE, COLORS, GREEN, NAMES, ORANGE, SHOUT, coin, icon, side, sign, type World } from "./art";
 import type { Age } from "./sim";
 export const T = (window as any).THREE;
 const INK = "#1b2340",

@@ -100,7 +100,6 @@ let time = 0,
   shake = 0,
   overAt = 0,
   adT = 0,
-  melt = 0,
   noWay = false;
 /* this try: the pulls so far, and which one it is at this level since the last win */
 let pulls: Try["pulls"] = [],

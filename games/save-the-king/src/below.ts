@@ -28,7 +28,6 @@ import {
   paint,
   pen,
   piece,
-  poly,
   rr,
   spikes,
   spot,

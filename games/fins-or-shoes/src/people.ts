@@ -74,7 +74,6 @@ export interface Shown {
   mood: Mood;
   time: number;
 }
-const NONE = [0, 0, 0, 0, 0, 0];
 /** Both colours as #rrggbb, so that a mix can be mixed again. */
 const blend = (a: string, b: string, t: number) =>
   `#${[1, 3, 5]

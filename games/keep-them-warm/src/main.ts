@@ -841,8 +841,7 @@ const hud = () => {
     .forEach((c, i) => icon(c, 44, (q) => A.thing(q, have[i], 22, 23, 0.95)));
 };
 const hours = () => {
-  const n = level.sky.length,
-    row = level.knocks ?? [];
+  const row = level.knocks ?? [];
   $("hours").innerHTML =
     [...level.sky].map((_, i) => `<div><canvas></canvas><b>${figures(oClock(i))}</b></div>`).join("") +
     `<div class="sun"><canvas></canvas><b>${figures(6)}</b></div>`;

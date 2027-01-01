@@ -48,8 +48,7 @@ const until = async (t, what, f, tries = 400) => {
     await until(t, `${id} is not won`, async () => (await stars(w)) !== "{}" && (await stars(w)).includes(id));
   },
   stars = (w, game = "pullpin") =>
-    w.page.evaluate((k) => JSON.stringify(JSON.parse(localStorage[k] ?? "{}").done ?? {}), game),
-  count = (w) => w.page.locator("#pin").textContent();
+    w.page.evaluate((k) => JSON.stringify(JSON.parse(localStorage[k] ?? "{}").done ?? {}), game);
 
 export const flows = {
   /** 1. Somebody new, up to the star that is still there the next day. */

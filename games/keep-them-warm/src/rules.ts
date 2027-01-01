@@ -103,7 +103,6 @@ export const FIRE = 3,
   TOP = 12,
   MOST = 6;
 export const BURNS: Partial<Record<Item, number>> = { log: 3, plank: 2, chair: 1 };
-const SOLID: Item[] = ["plank", "table", "chair", "log"];
 export const ITEMS: Item[] = ["match", "log", "plank", "chair", "table", "blanket", "pot", "tea"];
 
 export const start = (l: Pick<Level, "rooms" | "items">): State => ({

@@ -312,7 +312,7 @@ export const AGING: Record<string, Kind> = {
     },
   ),
   puff: thing("the dandelion", [-30, -92, 60, 98], (g, st, _room, t) => {
-    for (const s of [-1, 1]) curve(g, "M0 0C8 -14 24 -18 29 -10C22 -8 20 -2 12 1Z", 0, 0, "#4fa85a", 2.2);
+    curve(g, "M0 0C8 -14 24 -18 29 -10C22 -8 20 -2 12 1Z", 0, 0, "#4fa85a", 2.2);
     curve(g, "M0 0C-8 -14 -24 -18 -29 -10C-22 -8 -20 -2 -12 1Z", 0, 0, "#4fa85a", 2.2);
     const w = Math.sin(t * 1.1) * 2;
     curve(g, `M0 0Q-4 -30 ${w} -62`, 0, 0, null, 7);

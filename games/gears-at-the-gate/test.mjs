@@ -4,7 +4,7 @@ import { advice, notYet } from "./src/bulb.ts";
 import { begin, FOES, HEARTS, STEP, step } from "./src/fight.ts";
 import { boardOf, chapters, gearsOf, keyOf, levels, sitting } from "./src/levels.ts";
 import { allOf, board, fits, ROW, run } from "./src/rules.ts";
-import { farmersIn, running, trouble, waiting, whyLost } from "./src/words.ts";
+import { farmersIn, running, trouble, whyLost } from "./src/words.ts";
 import { always, fight, lazy, machines as search } from "./solver.mjs";
 
 /* looked for once for every level, and asked for more often */

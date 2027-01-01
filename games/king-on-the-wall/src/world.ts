@@ -122,8 +122,7 @@ let ren: any,
   bow: any,
   frame: any,
   spoon: any,
-  mark: any,
-  stage: any;
+  mark: any;
 let posts: { g: any; board: any; at: number }[] = [];
 const inst: Record<string, any> = {},
   pads = {} as Record<Pad, any>;

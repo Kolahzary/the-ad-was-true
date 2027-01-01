@@ -1,5 +1,5 @@
 // The 3D world: island, buildings, crowds, coins and the camera. It only reads the game, it never changes it.
-import { at, onto, HALF, LIMX, DT, INFO, RIVER, type Sim, type Site, type Unit } from "./sim";
+import { at, onto, HALF, LIMX, RIVER, type Sim, type Site, type Unit } from "./sim";
 import type { Build } from "./maps";
 import * as M from "./models";
 import { figures, t } from "../../../shared/kit";
@@ -720,7 +720,6 @@ const bar = (x: number, h: number, y: number, w: number, f: number, c: string) =
   f = clamp(f, 0, 1);
   put(inst.bar, x - (w * (1 - f)) / 2, h, y, -0.96, 0, 0, w * f, 0.16, 0.02, col.set(c));
 };
-const CREAM = ["#fff", "#ffe9a8"];
 export const draw = (g: Sim, dt: number, alpha: number, look?: { x: number; y: number }) => {
   view.t += dt;
   const t = view.t;

@@ -41,7 +41,7 @@ import { fallen, struck } from "./hurt";
 import { AD_LINE } from "./ad";
 import { follower, linkOf, packed, readTry, wordsOf, type Try } from "./try";
 import { sendCard } from "../../../shared/send";
-import { DAYS, dayNumber, dressed, pageOf } from "./daily";
+import { dayNumber, dressed, pageOf } from "./daily";
 import counted from "./odds.json";
 import {
   $,

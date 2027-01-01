@@ -24,7 +24,7 @@ import {
   walk,
 } from "./stage.ts";
 import type { Script, Stage } from "./stage.ts";
-import { other, sleeper, off, through, creep, open, says, lamp, stool, crack, rowsOff, inCanoe, sea } from "./moves.ts";
+import { other, sleeper, off, through, creep, open, lamp, stool, crack, rowsOff, inCanoe, sea } from "./moves.ts";
 import type { Scene } from "./moves.ts";
 import { more } from "./back.ts";
 export type { Scene } from "./moves.ts";

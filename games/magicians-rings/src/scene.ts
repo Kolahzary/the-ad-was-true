@@ -592,7 +592,7 @@ export const curtain = (g: G, w: number, h: number, floor: number) => {
   g.fillStyle = "#6d4327";
   g.fillRect(0, floor + 2, w, h - floor);
   g.fillStyle = "#7d4f2f";
-  for (let i = 0, y = floor + 2; y < h; i++, y += 15) g.fillRect(0, y + 2, w, 10);
+  for (let y = floor + 2; y < h; y += 15) g.fillRect(0, y + 2, w, 10);
   g.strokeStyle = "rgba(40,18,10,.5)";
   g.lineWidth = 2;
   for (let i = 0, y = floor + 2; y < h; i++, y += 15)
