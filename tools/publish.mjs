@@ -1,9 +1,14 @@
 // Brings a tested pull request to main, which publishes the website. Ask the owner first: AGENTS.md.
 //   node tools/publish.mjs 371              only says whether pull request 371 could go
-//   node tools/publish.mjs 371 --publish    waits for the tests and other checks, pushes exactly that commit to main, waits for the website
+//   node tools/publish.mjs 371 --publish    waits for its turn, the tests and other checks, pushes exactly that commit to main, waits for the website
+// One after the other, see lock.mjs. Has main moved on, the change is put on top of it and tested again. Only when that needs a decision it stops.
 // Needs git and the GitHub CLI, logged in.
 import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { openComments } from "./comments.mjs";
+import { lock } from "./lock.mjs";
 
 const [number, really] = process.argv.slice(2),
   run = (...a) => execFileSync(a[0], a.slice(1), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim(),
@@ -16,13 +21,19 @@ const [number, really] = process.argv.slice(2),
 if (!/^\d+$/.test(number ?? "") || (really && really !== "--publish"))
   stop("like this, with the number of the pull request: node tools/publish.mjs 371 [--publish]");
 /* what GitHub has, not what lies here: a branch on this computer may be older or newer than what was tested */
-const [state, base, commit, own] = api(
-  `pulls/${number}`,
-  '[.state, .base.ref, .head.sha, (.head.repo.full_name == .base.repo.full_name | tostring)] | join(" ")',
-).split(" ");
-if (state !== "open") stop(`pull request ${number} is ${state}`);
-if (base !== "main") stop(`pull request ${number} goes to ${base}, not to main`);
-if (own !== "true") stop(`pull request ${number} comes from somebody else: the owner decides about it`);
+const head = () => {
+  const [state, base, sha, branch, own] = api(
+    `pulls/${number}`,
+    '[.state, .base.ref, .head.sha, .head.ref, (.head.repo.full_name == .base.repo.full_name | tostring)] | join(" ")',
+  ).split(" ");
+  if (state !== "open") stop(`pull request ${number} is ${state}`);
+  if (base !== "main") stop(`pull request ${number} goes to ${base}, not to main`);
+  if (own !== "true") stop(`pull request ${number} comes from somebody else: the owner decides about it`);
+  return { sha, branch };
+};
+const { sha, branch } = head(),
+  turn = lock(`pull request ${number}`);
+let commit = sha;
 run("git", "fetch", "-q", "origin", `pull/${number}/head`);
 
 /** Does it still sit on top of main? */
@@ -31,9 +42,38 @@ const fits = () => {
   if (run("git", "rev-parse", "origin/main") === commit) stop("this commit is main already");
   try {
     run("git", "merge-base", "--is-ancestor", "origin/main", commit);
+    return true;
   } catch {
-    stop("main has moved on: rebase, push the branch, and let it be tested again");
+    return false;
   }
+};
+/** Puts the same change on top of the newest main and pushes the branch. In a folder of its own, so nobody's work is touched. */
+const onTop = () => {
+  const dir = mkdtempSync(join(tmpdir(), "publish-")),
+    there = (...a) => run("git", "-C", dir, ...a);
+  let next = "";
+  run("git", "worktree", "add", "-q", "--detach", dir, commit);
+  try {
+    there("rebase", "-q", "origin/main");
+    next = there("rev-parse", "HEAD");
+  } catch {
+    /* next stays empty */
+  }
+  run("git", "worktree", "remove", "--force", dir);
+  if (!next) stop("main has moved on, and both changed the same lines: rebase by hand, push the branch, and try again");
+  if (next === run("git", "rev-parse", "origin/main")) stop("everything in it is on main already");
+  run(
+    "git",
+    "push",
+    "-q",
+    `--force-with-lease=refs/heads/${branch}:${commit}`,
+    "origin",
+    `${next}:refs/heads/${branch}`,
+  );
+  commit = next;
+  console.log(
+    `main had moved on. ${branch} sits on top of it now, as ${next.slice(0, 7)}, and is tested again. Your own copy of the branch is the old one`,
+  );
 };
 /** The newest check `tests` of exactly this commit. An older run may have been stopped by a newer one, and publishing skips it for a tested commit. */
 const tests = () => {
@@ -62,35 +102,55 @@ const answered = () => {
     );
 };
 
-fits();
+const fitted = fits();
 console.log(run("git", "log", "--oneline", `origin/main..${commit}`));
-let now = tests();
 if (!really) {
   answered();
-  const still = looking();
+  const now = tests(),
+    still = looking(),
+    who = turn.who(),
+    could = now === "success" && !still;
   console.log(
-    `tests: ${now}.${still ? ` Still looking: ${still}.` : ""} ${now === "success" && !still ? "It could go: --publish does it" : "Not yet"}`,
+    `tests: ${now}.${still ? ` Still looking: ${still}.` : ""}${who ? ` First comes ${who}.` : ""}${fitted ? "" : " Main has moved on, so it will be put on top of it and tested again."} ${could ? "It could go: --publish does it" : "Not yet"}`,
   );
-  process.exit(now === "success" && !still ? 0 : 1);
+  process.exit(could && fitted ? 0 : 1);
 }
-for (let i = 0; i < 120 && ["missing", "queued", "in_progress", "waiting", "pending"].includes(now); i++) {
-  await wait(15);
-  now = tests();
+for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, () => process.exit(1));
+process.on("exit", () => turn.free());
+const lost = () => stop("not published: somebody else has taken over the lock, see tools/lock.mjs"),
+  pause = async () => {
+    await wait(15);
+    if (!turn.keep()) lost();
+  };
+if (!(await turn.take())) stop("not published: two hours were not enough to get a turn");
+if (head().sha !== commit) stop("not published: the pull request has changed while this waited. Look at it again");
+for (let round = 1; ; round++) {
+  if (!fits()) {
+    if (round > 3) stop("not published: main moves on all the time. Somebody pushes without tools/publish.mjs");
+    onTop();
+  }
+  let now = tests();
+  for (let i = 0; i < 120 && ["missing", "queued", "in_progress", "waiting", "pending"].includes(now); i++) {
+    await pause();
+    now = tests();
+  }
+  if (now !== "success") stop(`not published, tests: ${now}`);
+  let still = looking();
+  for (let i = 0; i < 60 && still; i++) {
+    await pause();
+    still = looking();
+  }
+  if (still) stop(`not published, still looking after 15 minutes: ${still}`);
+  answered();
+  if (fits()) break;
 }
-if (now !== "success") stop(`not published, tests: ${now}`);
-let still = looking();
-for (let i = 0; i < 60 && still; i++) {
-  await wait(15);
-  still = looking();
-}
-if (still) stop(`not published, still looking after 15 minutes: ${still}`);
-answered();
-fits();
-run("git", "push", "-q", "origin", `${commit}:refs/heads/main`);
+if (head().sha !== commit) stop("not published: somebody pushed to the pull request. Look at it again");
+if (!turn.push(commit, "main")) lost();
 console.log(`main is ${commit.slice(0, 7)} now, the website follows`);
 let site = "";
 for (let i = 0; i < 80 && !site; i++) {
   await wait(15);
+  turn.keep();
   site = api(`actions/workflows/pages.yml/runs?head_sha=${commit}`, '.workflow_runs[0].conclusion // ""');
 }
 if (site !== "success") stop(`the website: ${site || "not done after 20 minutes"}. Look at it now`);
