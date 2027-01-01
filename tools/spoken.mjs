@@ -2690,6 +2690,163 @@ const GAMES = {
       await see(`the ad, ${i + 1}`);
     }
   },
+  "in-the-tall-grass": async (page, see) => {
+    await page.evaluate(() => {
+      const $ = (id) => document.getElementById(id),
+        names = ["Lumi", "Dob", "Skree", "Wim"].map((n) => between.text(n)),
+        said = new Set(),
+        /* something that was not said before, whoever it is about */
+        fresh = () => {
+          const text = grass.mode === "play" ? grass.said : $("card").textContent,
+            key = names.reduce((a, n) => a.replaceAll(n, "*"), text);
+          return !said.has(key) && !!said.add(key);
+        },
+        /* until everybody stands still and the card is there */
+        wait = () => {
+          for (let i = 0; i < 60; i++) grass.tick(0.2);
+        },
+        short = () => {
+          for (let i = 0; i < 40 && grass.busy; i++) grass.tick(0.2);
+        },
+        play = (way) => {
+          for (const v of way) grass.act(v);
+          wait();
+        };
+      /* the same every time. The sounds ask for a chance, too */
+      let seed = 7;
+      const chance = (n) => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * n);
+      /* the box writes everything at once */
+      grass.save.calm = true;
+      window.wait = wait;
+      window.play = play;
+      window.talk = (function* () {
+        for (const l of grass.levels) {
+          grass.start(l.id);
+          short();
+          yield `${l.id}, new`;
+          $("home").click();
+          yield `${l.id}, the pause`;
+          $("hp").click();
+          if (fresh()) yield `${l.id}, a hint`;
+          grass.start(l.id);
+          const { any, all } = grass.solve();
+          play(all);
+          yield `${l.id}, everybody is home`;
+          if (any.length < all.length) {
+            /* somebody stays out there: for the first time, and after everybody was home */
+            for (const before of [2, 0]) {
+              grass.save.done[l.id] = before;
+              grass.start(l.id);
+              play(any);
+              if (fresh()) yield `${l.id}, without somebody`;
+            }
+            delete grass.save.done[l.id];
+            delete grass.save.left[l.id];
+          }
+          /* a tap on every square, and every creature taken into the hand, from the place where one begins */
+          for (let c = 0; c < grass.m.cell.length; c++) {
+            grass.start(l.id);
+            grass.tap(c);
+            if (fresh()) yield `${l.id}, a tap on ${c}`;
+          }
+          /* and then anything at all */
+          grass.start(l.id);
+          for (let n = 0, idle = 0; n < 1500 && idle < 400; n++) {
+            const buttons = [...document.querySelectorAll("#with button")],
+              what = chance(12);
+            idle++;
+            if (what < 6) grass.act({ do: "go", dir: chance(4) });
+            else if (what === 6) grass.act({ do: "wait" });
+            else if (what === 7) grass.tap(chance(grass.m.cell.length));
+            else if (what < 10 && buttons.length) {
+              buttons[chance(buttons.length)].click();
+              if (fresh()) yield ((idle = 0), `${l.id}, ${n}, into the hand`);
+              grass.act({ do: "put", who: chance(buttons.length), dir: chance(4) });
+            } else if (what === 10 && chance(8) === 0 && grass.mode === "play" && !grass.s.end) {
+              $("home").click();
+              $("hp").click();
+            }
+            if (fresh()) yield ((idle = 0), `${l.id}, ${n}`);
+            short();
+            if (grass.s.end) wait();
+            if (fresh()) yield ((idle = 0), `${l.id}, ${n}, then`);
+            if (grass.mode === "caught") {
+              grass.undo();
+              if (fresh()) yield ((idle = 0), `${l.id}, ${n}, one back`);
+              for (let k = chance(9); k; k--) grass.undo();
+            } else if (grass.mode !== "play") grass.start(l.id);
+          }
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => talk.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* something walks over a creature that lies in its way */
+    await page.evaluate(() => {
+      grass.start("i3");
+      for (const dir of [1, 2, 3, 2]) grass.act({ do: "go", dir });
+      grass.act({ do: "put", who: 0, dir: 2 });
+      grass.tick(0.2);
+    });
+    await see("walked over");
+    /* who was left behind comes back, and comes along */
+    for (const who of ["lumi", "dob", "skree", "wim"]) {
+      const at = await page.evaluate((who) => {
+        const at = grass.levels.findIndex((l, i) => l.with.includes(who) && grass.levels[i + 2].ghost);
+        grass.save.done = Object.fromEntries(grass.levels.slice(0, at + 1).map((l, i) => [l.id, i === at ? 1 : 2]));
+        grass.save.left = { [grass.levels[at].id]: who };
+        grass.menu();
+        return at;
+      }, who);
+      await see(`the menu, ${who} is out there`);
+      await page.evaluate((i) => (grass.start(grass.levels[i].id), grass.tick(0.2)), at + 2);
+      await see(`${who} is back`);
+      await page.evaluate(() => play(grass.solve().all));
+      await see(`${who} is home again`);
+    }
+    /* the list: new, in the middle, the end of the first story and of the second, with and without everybody */
+    for (const n of [0, 1, 5, 24, 36]) {
+      for (const how of n ? [2, 1] : [2]) {
+        await page.evaluate(
+          ([n, how]) => {
+            grass.save.left = {};
+            grass.save.done = Object.fromEntries(grass.levels.slice(0, n).map((l) => [l.id, how]));
+            grass.menu();
+          },
+          [n, how],
+        );
+        await see(`the menu, ${n} nights, ${how === 2 ? "everybody home" : "somebody left behind"}`);
+      }
+      if (n < 24) continue;
+      await page.evaluate((n) => {
+        for (const l of grass.levels.slice(0, n)) grass.save.done[l.id] = 2;
+        grass.start(grass.levels[n - 1].id);
+        play(grass.solve().all);
+      }, n);
+      await see(`the end of night ${n}`);
+    }
+    await page.evaluate(() => {
+      grass.start(grass.levels[0].id);
+      document.getElementById("home").click();
+      document.getElementById("fl").click();
+    });
+    await see("with flicker");
+    /* the fake ad */
+    await page.evaluate(() => {
+      grass.save.calm = true;
+      grass.menu();
+      document.getElementById("watch").click();
+    });
+    for (let i = 0; i < 12; i++) {
+      await page.evaluate(() => {
+        for (let k = 0; k < 9; k++) grass.tick(0.1);
+      });
+      await see(`the ad, ${i + 1}`);
+    }
+  },
 };
 
 /** Nobody has chosen anything: the languages of the phone decide, in Telegram the one of Telegram. A choice goes before both. */

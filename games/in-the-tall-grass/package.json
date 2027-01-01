@@ -6,6 +6,15 @@
     "build": "node build.mjs",
     "test": "node build.mjs && node test.mjs"
   },
+  "texts": {
+    "story.ts": [
+      "title",
+      "blurb",
+      "name",
+      "before",
+      "after"
+    ]
+  },
   "devDependencies": {
     "esbuild": "^0.25.0"
   }
