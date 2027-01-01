@@ -64,6 +64,8 @@ export interface Night {
   shut?: [room: number, until: number][];
   /** At this time everybody who has a room wants the same, or all pipes on the top floor burst. */
   strike?: { at: number; need: Need; soon: string }[];
+  /** The inn across the street takes so many guests, until its lamp goes out. back: then it sends them over again. */
+  swan?: { beds: number; until: number; back?: number };
 }
 export const DT = 1 / 30;
 export const STAIRS = 9,
@@ -120,6 +122,8 @@ export interface Guest {
   full: number;
   up: number;
   lift: boolean;
+  /** On the way to the Swan, or asleep there. */
+  away: boolean;
 }
 /** Somebody who walks: along the floor, up, and along again. */
 export interface Body {
@@ -151,6 +155,8 @@ export type Event =
   | { is: "down"; guest: number; why: string }
   | { is: "strike"; n: number }
   | { is: "open"; room: number }
+  | { is: "sent"; guest: number }
+  | { is: "lamp" }
   | { is: "dark" }
   | { is: "light" }
   | { is: "full" }
@@ -186,6 +192,10 @@ export interface State {
   soon: Need | "";
   /** A guest at the desk whom the porter has greeted: time stands still until there is a room. */
   asks: number;
+  /** The Swan: how many beds it still has tonight, until when, and when it sends its guests back. */
+  swan: { beds: number; until: number; back?: number } | null;
+  /** Who was sent there, also those who are back. */
+  sent: number[];
   over: "" | "done" | "lost";
   events: Event[];
 }
@@ -203,7 +213,9 @@ export const spots = (s: State): Spot[] => [
   { id: "fuse", floor: 0, x: 82 },
   ...s.rooms.map((r) => ({ id: "room" + r.n, floor: r.floor, x: r.x })),
 ];
-export const spotOf = (s: State, id: string) => spots(s).find((q) => q.id === id)!;
+/** The way to the Swan: only for a guest who stands at the desk, the porter never goes there. */
+export const STREET: Spot = { id: "swan", floor: 1, x: 83 };
+export const spotOf = (s: State, id: string) => (id === "swan" ? STREET : spots(s).find((q) => q.id === id)!);
 
 /** lost: how often this night went wrong before. Every time the guests are a bit more patient. */
 export const begin = (n: Night, builds: Build[] = [], lost = 0): State => {
@@ -251,6 +263,7 @@ export const begin = (n: Night, builds: Build[] = [], lost = 0): State => {
         full: 1,
         up: 0,
         lift: false,
+        away: false,
       })),
     pots: { tea: { left: null, ready: 0 }, milk: { left: null, ready: 0 } },
     calm: CALM * (1 + 0.14 * Math.min(5, lost)),
@@ -265,6 +278,8 @@ export const begin = (n: Night, builds: Build[] = [], lost = 0): State => {
     struck: 0,
     soon: "",
     asks: -1,
+    swan: n.swan ? { ...n.swan } : null,
+    sent: [],
     over: "",
     events: [],
   };
@@ -374,6 +389,23 @@ export const give = (s: State, n: number): boolean => {
   s.asks = -1;
   s.events.push({ is: "in", guest: g.id, room: n, sad: g.sad });
   if (g.plan.needs.some((q) => q[0] === "case")) s.events.push({ is: "wish", guest: g.id, need: "case" });
+  return true;
+};
+/** The lamp of the inn across the street is lit: it has a bed. */
+export const swan = (s: State) => !!s.swan && s.swan.beds > 0 && s.t < s.swan.until;
+/** Rings the bell while the Swan still has its lamp lit. */
+export const before = (s: State, g: Guest) => !!s.swan && g.plan.at + 4 < s.swan.until;
+/** The guest at the desk sleeps at the Swan. */
+export const send = (s: State): boolean => {
+  const g = s.guests[s.asks];
+  if (!g || !s.swan || !swan(s)) return false;
+  s.swan.beds--;
+  s.asks = -1;
+  g.desk = null;
+  g.is = "bye";
+  g.away = true;
+  s.sent.push(g.id);
+  s.events.push({ is: "sent", guest: g.id });
   return true;
 };
 /** Not now: the guest goes on waiting. */
@@ -492,7 +524,7 @@ const act = (s: State, id: string, first: boolean): boolean => {
     /* a heavy case waits next to the desk */
     if (first || s.plan.length < 2) {
       const g = s.guests.find((g) => g.is === "desk");
-      if (g && !free(s).length) {
+      if (g && !free(s).length && !swan(s)) {
         if (first && !casesHere(s)) s.events.push({ is: "full" });
       } else if (g) {
         s.asks = g.id;
@@ -664,7 +696,11 @@ const guests = (s: State) => {
       continue;
     }
     if (g.is === "bye") {
-      if (walk(s, g, 1, 110, 30, 0.9)) g.is = "gone";
+      if (walk(s, g, 1, 110, 30, 0.9)) {
+        g.is = "gone";
+        if (g.away && s.swan?.back !== undefined)
+          Object.assign(g, { is: "door", x: 108, away: false, plan: { ...g.plan, at: s.swan.back } });
+      }
       continue;
     }
     if (g.is === "up") {
@@ -740,6 +776,10 @@ export const step = (s: State, n: Night) => {
     s.darks++;
     s.dark = true;
     s.events.push({ is: "dark" });
+  }
+  if (s.swan?.beds && s.t >= s.swan.until) {
+    s.swan.beds = 0;
+    s.events.push({ is: "lamp" });
   }
   const hour = n.strike?.[s.struck];
   s.soon = hour && s.t >= hour.at - SOON ? hour.need : "";

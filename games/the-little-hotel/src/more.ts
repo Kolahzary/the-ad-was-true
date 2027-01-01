@@ -2,14 +2,14 @@
 import type { Need, Night, Plan, Who } from "./rules.ts";
 
 /** Somebody who comes at this time and wants these things, so long after moving in. */
-const p = (who: Who, at: number, needs: [Need, number][], more: Partial<Plan> = {}): Plan => ({
+export const p = (who: Who, at: number, needs: [Need, number][], more: Partial<Plan> = {}): Plan => ({
   who,
   at,
   needs,
   ...more,
 });
 /** Only when there are rooms in the attic. */
-const attic = { attic: true };
+export const attic = { attic: true };
 
 export const MORE: Night[] = [
   {

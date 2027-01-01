@@ -1,6 +1,7 @@
 // Simulated porters work every night: a careful one gets everybody to sleep, a hasty one loses guests.
 const { NIGHTS, WEEK, BUILDS, longNight } = await import("./src/nights.ts"),
   { MORE } = await import("./src/more.ts"),
+  { SWAN } = await import("./src/swan.ts"),
   R = await import("./src/rules.ts"),
   P = await import("./src/players.ts");
 let bad = 0;
@@ -203,6 +204,11 @@ for (const n of NIGHTS)
     const plans = n.plans.filter((p) => attic || !p.attic);
     let beds = attic ? 6 : 4,
       out = plans.filter((p) => p.leaves !== undefined).length;
+    /* whoever sleeps at the Swan needs no bed, unless they come back */
+    if (n.swan && n.swan.back === undefined) {
+      ok(plans.length > beds + out, n.id, "doesn't need the Swan", plans.length, beds, out);
+      beds += n.swan.beds;
+    }
     ok(plans.length <= beds + out, n.id, "has no bed for everybody", plans.length, beds, out);
     ok(
       plans.every((p, i) => !i || p.at >= plans[i - 1].at),
@@ -308,6 +314,59 @@ const rooms = (n, builds, list, sec = 30) => {
   ok(f.rooms[2].wet && f.rooms[3].wet && !f.rooms[0].wet && !f.rooms[1].wet, "the wrong pipes burst");
   ok(!R.free(f).some((q) => q.n === 3), "a wet room is free");
 }
+/* ---------- the inn across the street ---------- */
+{
+  const n = night([guest("granny", [["tea", 2]]), guest("tourist", [], { at: 1 }), guest("star", [], { at: 30 })], {
+      book: true,
+      swan: { beds: 1, until: 20, back: 40 },
+    }),
+    until = (s, t) => {
+      /* time stands still while somebody is asked */
+      while (s.t < t && !s.over && s.asks < 0) R.step(s, n);
+    };
+  {
+    /* one bed, and whoever is there comes back at midnight and wants what they always wanted */
+    const s = R.begin(n);
+    ok(!R.send(s), "sends nobody");
+    until(s, 5);
+    s.asks = 0;
+    ok(R.swan(s) && R.send(s) && s.asks < 0 && s.sent.join() === "0" && !R.swan(s), "the Swan takes nobody");
+    s.asks = 1;
+    ok(!R.send(s) && R.give(s, 2), "two in one bed at the Swan");
+    until(s, 30);
+    ok(s.guests[0].is === "door" && !s.left && !s.forgot && !s.coins && !s.over, "isn't asleep at the Swan", s.over);
+    until(s, 46);
+    ok(s.guests[0].is === "desk" && !s.guests[0].away, "doesn't come back at midnight", s.guests[0].is);
+    s.asks = 0;
+    R.give(s, 0);
+    until(s, 60);
+    ok(s.guests[0].wishes[0]?.need === "tea", "wants nothing after the Swan");
+  }
+  {
+    /* the lamp goes out by itself, and says so once */
+    const s = R.begin(n);
+    until(s, 25);
+    s.asks = 0;
+    ok(!R.swan(s) && !R.send(s), "goes to the Swan in the dark");
+    ok(s.events.filter((e) => e.is === "lamp").length === 1, "the lamp goes out more than once, or never");
+  }
+  {
+    /* all beds taken: one can still be asked, and sent */
+    const s = R.begin(n);
+    for (const r of s.rooms) r.bed = "used";
+    until(s, 5);
+    R.go(s, "desk");
+    until(s, 7);
+    ok(s.asks === 0 && R.send(s), "a full house can't send anybody to the Swan");
+    /* without the Swan it stays as it was */
+    const o = R.begin({ ...n, swan: undefined });
+    for (const r of o.rooms) r.bed = "used";
+    until(o, 5);
+    R.go(o, "desk");
+    until(o, 7);
+    ok(o.asks < 0 && !R.swan(o), "asks for a room in a full house");
+  }
+}
 /** What a porter does with the money: whatever they like best, as long as it lasts. */
 const week = (head, order, seed) => {
   let purse = 0;
@@ -378,15 +437,19 @@ for (const id of ["thu", "fri", "sat", "sun"])
 
 /* ---------- the nights with the guest book ---------- */
 ok(
-  NIGHTS.length === 18 && NIGHTS.slice(7).every((n) => n.book) && WEEK.every((n) => !n.book),
+  NIGHTS.length === 24 && NIGHTS.slice(7).every((n) => n.book) && WEEK.every((n) => !n.book),
   "which nights have the book",
+);
+ok(
+  NIGHTS.every((n, i) => !!n.swan === i >= 18),
+  "which nights have the Swan",
 );
 ok(new Set(NIGHTS.map((n) => n.id)).size === NIGHTS.length, "two nights with one name");
 const KITS = [["shoes", "kettle", "trolley"], all.filter((b) => b !== "attic"), all.filter((b) => b !== "wool"), all],
   run = (n, kit, head, i, lost = 0) => P.play(n, kit, { ...head, seed: i * 7919 }, undefined, lost).s,
   BOOK = { ...P.GOOD, think: 0.8, book: true },
   EACH = 10;
-for (const n of MORE) {
+for (const n of [...MORE, ...SWAN]) {
   const rate = (head, f) => {
       let k = 0;
       for (const kit of KITS) for (let i = 1; i <= EACH; i++) k += f(run(n, kit, head, i));
@@ -418,6 +481,41 @@ for (const n of MORE) {
   ok(!empty, n.id, "announces what never comes");
   ok(s.over === "lost", n.id, "is won by doing nothing");
 }
+
+/* ---------- the nights with the Swan: whatever is built, one has to look who comes ---------- */
+for (const n of SWAN)
+  for (const kit of [[], ...KITS]) {
+    const three = (head, night = n) => {
+        let k = 0;
+        for (let i = 1; i <= EACH; i++) k += R.starsFor(run(night, kit, head, i)) === 3;
+        return k / EACH;
+      },
+      what = [n.id, kit.length ? kit.join(" ") : "nothing built"],
+      now = { ...BOOK, book: false, now: true };
+    ok(three(BOOK) >= 0.9, ...what, "has a third star that planning doesn't give", three(BOOK));
+    ok(three(now) <= 0.3, ...what, "needs no book", three(now));
+    ok(three(P.GOOD) <= 0.1, ...what, "is won like a night of the first week", three(P.GOOD));
+    /* never anybody to the Swan, the first one and then whatever fits, the first one and then the first free room */
+    ok(three(BOOK, { ...n, swan: undefined }) <= 0.1, ...what, "needs no Swan");
+    ok(
+      three({ ...now, away: true }) <= 0.5,
+      ...what,
+      "gives three stars for sending the first one",
+      three({ ...now, away: true }),
+    );
+    ok(
+      !three({ ...BOOK, book: false, reads: false, away: true }),
+      ...what,
+      "gives three stars for the first free room",
+    );
+    /* whoever plans, but sends the first one: only right where the first one is the trumpet */
+    ok(
+      three({ ...BOOK, away: true }) >= 0.9 === (n.id === "first"),
+      ...what,
+      "the first one",
+      three({ ...BOOK, away: true }),
+    );
+  }
 
 /* ---------- the long night ---------- */
 const served = (head, b) => {

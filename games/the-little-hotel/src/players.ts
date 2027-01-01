@@ -19,6 +19,8 @@ export interface Head {
   book?: boolean;
   /** Only asks whether the room is right for the one at the desk. */
   now?: boolean;
+  /** Sends whoever comes first across the street, and that was that. */
+  away?: boolean;
   seed?: number;
 }
 export const GOOD: Head = { think: 0.5, plans: true, both: true, reads: true, early: true };
@@ -27,6 +29,8 @@ export const SLOW: Head = { think: 1.3, plans: true, both: true, reads: true, ea
 export const PLAIN: Head = { think: 0.9, plans: false, both: false, reads: true, early: false };
 export const BLIND: Head = { think: 1.2, plans: false, both: false, reads: false, early: false };
 
+/** Instead of a room: across the street, to the Swan. */
+export const SWAN = -2;
 /** With the guest book: a room for everybody who still comes, so that as few as possible are in a wrong one. */
 export const plan = (s: State): Map<number, number> => {
   /* the same as long as nobody comes or goes and no bed changes */
@@ -53,21 +57,22 @@ const planNow = (s: State): Map<number, number> => {
     }),
     ready = s.rooms.map((r) => Math.max(r.shut, r.bed === "clean" && !r.wet ? 0 : s.t + 14)),
     loud = (w: R.Who) => !!R.WHO[w].loud && !R.has(s, "wool"),
-    top = Math.max(...s.rooms.map((r) => r.floor));
-  let best: number[] = [],
+    top = Math.max(...s.rooms.map((r) => r.floor)),
+    all = who.map((g) => ({ g, from: Math.max(s.t, g.plan.at + 2) }));
+  let beds = s.swan?.beds ?? 0,
+    best: number[] = [],
     least = 1e9,
     looked = 0;
   const now: number[] = [];
   const go = (i: number, bad: number) => {
     if (bad >= least || looked++ > 20000) return;
-    if (i === who.length) {
+    if (i === all.length) {
       least = bad;
       best = [...now];
       return;
     }
-    const g = who[i],
+    const { g, from } = all[i],
       k = R.WHO[g.who],
-      from = Math.max(s.t, g.plan.at + 2),
       list = s.rooms.map((r) => {
         const last = stay[r.n][stay[r.n].length - 1],
           free = Math.max(ready[r.n], last ? last.to + 16 : 0),
@@ -88,6 +93,16 @@ const planNow = (s: State): Map<number, number> => {
       go(i + 1, bad + o.cost);
       now.pop();
       stay[o.n].pop();
+    }
+    /* or across the street, and then they may come back */
+    if (s.swan && beds && from + (g.is === "desk" ? 0 : 10) < s.swan.until) {
+      beds--;
+      now.push(SWAN);
+      if (s.swan.back !== undefined) all.push({ g, from: s.swan.back + 2 });
+      go(i + 1, bad + 0.3);
+      if (s.swan.back !== undefined) all.pop();
+      now.pop();
+      beds++;
     }
   };
   go(0, 0);
@@ -119,18 +134,20 @@ const source = (item: Item) => (item === "case" ? "desk" : (item as string));
 export const choose = (s: State, head: Head) => {
   const g = s.guests[s.asks],
     f = R.free(s);
-  if (!f.length) return -1;
+  if (head.away && R.swan(s)) return SWAN;
+  if (!f.length && !(head.book && s.book)) return R.swan(s) ? SWAN : -1;
   if (!head.reads) return f[0].n;
   if (s.book && head.now) {
-    const fit = f.filter((r) => !R.wrong(s, g, r.n)),
-      from = fit.length ? fit : f;
+    const fit = f.filter((r) => !R.wrong(s, g, r.n));
+    if (!fit.length && R.swan(s)) return SWAN;
+    const from = fit.length ? fit : f;
     return from[(Math.imul((head.seed ?? 1) + g.id * 7919, 0x2c1b3c6d) >>> 16) % from.length].n;
   }
   if (s.book && head.book) {
     /* wait for the right room, but not for too long */
     const n = plan(s).get(g.id) ?? -1;
-    if (f.some((r) => r.n === n)) return n;
-    if (g.desk && g.desk.left > 7) return -1;
+    if (f.some((r) => r.n === n) || (n === SWAN && R.swan(s))) return n;
+    if (!f.length || (g.desk && g.desk.left > 7)) return -1;
   }
   /* rooms that others will need are kept for them */
   const cost = (n: number) => {
@@ -155,11 +172,16 @@ export const next = (s: State, head: Head): string => {
     all = jobs(s),
     spot = (id: string) => R.spotOf(s, id),
     desk = s.guests.filter((g) => g.is === "desk").sort((a, b) => a.desk!.left - b.desk!.left)[0],
-    clean = R.free(s).length,
+    clean = R.free(s).length + +R.swan(s),
     booked = s.book && head.book ? plan(s) : null,
     front = s.guests.find((g) => g.is === "desk"),
     /* no use in going to the desk without the room for them */
-    can0 = !booked || !front || front.desk!.left <= 7 || R.free(s).some((r) => r.n === booked.get(front.id));
+    can0 =
+      !booked ||
+      !front ||
+      front.desk!.left <= 7 ||
+      (R.swan(s) && booked.get(front.id) === SWAN) ||
+      R.free(s).some((r) => r.n === booked.get(front.id));
   if (s.dark && (head.plans || !all.length || all.some((j) => j.item === "tea" || j.item === "milk"))) return "fuse";
   /* what each thing in the hands is for */
   const mine = [...h],
@@ -246,7 +268,8 @@ export const ahead = (s: State, n: Night, head: Head): string => {
     while (c.t < end && !c.over) {
       if (c.asks >= 0) {
         const r = choose(c, head);
-        if (r < 0) R.later(c);
+        if (r === SWAN) R.send(c);
+        else if (r < 0) R.later(c);
         else R.give(c, r);
       } else if (!c.plan.length && c.porter.busy <= 0) {
         wait -= R.DT;
@@ -287,7 +310,8 @@ export const play = (n: Night, builds: Build[], head: Head, each?: (s: State) =>
   for (let i = 0; i < 30 * 900 && !s.over; i++) {
     if (s.asks >= 0) {
       const c = choose(s, head);
-      if (c < 0) R.later(s);
+      if (c === SWAN) R.send(s);
+      else if (c < 0) R.later(s);
       else R.give(s, c);
       taps++;
       wait = head.think * luck();

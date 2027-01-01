@@ -5,7 +5,7 @@
     <title>The little hotel</title>
     <meta
       name="description"
-      content="The little hotel really plays like the fake mobile ads: you are the night porter, alone, with two hands. Give out the rooms, carry towels, tea and cases, mop up the flood, and get everybody to sleep. Eighteen nights, a guest book, a house you build yourself, and one long night that never ends. It opens with a parody ad that forgets the mop."
+      content="The little hotel really plays like the fake mobile ads: you are the night porter, alone, with two hands. Give out the rooms, carry towels, tea and cases, mop up the flood, and get everybody to sleep. Twenty-four nights, a guest book, an inn across the street, a house you build yourself, and one long night that never ends. It opens with a parody ad that forgets the mop."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -404,6 +404,33 @@
         font-weight: 800;
         text-align: center;
       }
+      /* with the line of the lamp everybody still has to fit above the button on a small phone */
+      .book:has(.lamp) img {
+        width: 42px;
+        height: 42px;
+        margin: 0 4px;
+      }
+      .book li.lamp {
+        counter-increment: none;
+        margin: 0 -8px;
+        padding: 5px 8px;
+        border-radius: 10px;
+        background: #2b2266;
+        color: #fff6df;
+      }
+      .book li.lamp + li {
+        border-top: 0;
+      }
+      .book li.lamp::before {
+        content: "";
+        width: 0;
+      }
+      .book li.lamp svg {
+        flex: none;
+        width: 50px;
+        height: 40px;
+        fill: #ffd94a;
+      }
       .book img {
         width: 50px;
         height: 50px;
@@ -678,6 +705,11 @@
           <h2>The guest book</h2>
           <p>Now you see who comes. Who gets which room? A wrong one counts like being forgotten.</p>
           <div class="tiles" id="more"></div>
+        </section>
+        <section>
+          <h2>Across the street</h2>
+          <p>More guests than beds. The Swan helps out, until its lamp goes out. Whom do you send?</p>
+          <div class="tiles" id="inn"></div>
         </section>
         <button class="big2" id="long"><span>The long night</span><b></b></button>
         <button id="watch">Watch the fake ad again</button>
