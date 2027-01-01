@@ -236,6 +236,7 @@ const wonCard = () => {
   if (to) $("nx").onclick = () => start(to.id);
   $("ag").onclick = () => start(level.id);
   $("lv").onclick = menu;
+  settle($("card"));
 };
 const card = (html: string) => {
   const c = $("card");

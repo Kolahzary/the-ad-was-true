@@ -535,6 +535,8 @@ cv.addEventListener("click", (q) => {
   }
 });
 $("back").onclick = () => {
+  /* it lies under the card, and a pale card lets the tap through */
+  if (!$("card").hidden && $("card").style.pointerEvents === "none") return;
   wake();
   back();
 };

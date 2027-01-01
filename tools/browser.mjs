@@ -1608,6 +1608,33 @@ const changedLevel = async (page, check, look) => {
   check((await both()) === "0,1,0", "the next time the badges are", await both());
 };
 
+/** The sushi belt: "Back" lies under the card at the end, and a tap through the pale card must not take the last plate back. */
+const backUnderTheCard = async (page, check, look) => {
+  await page.addInitScript(() => {
+    localStorage.belt = JSON.stringify({ done: {}, seen: true });
+  });
+  await page.goto(`${origin}${SITE}the-sushi-belt/index.html`);
+  await page.waitForFunction(() => window.belt?.mode === "menu");
+  const now = await page.evaluate(() => {
+    belt.start(belt.nights[0].id);
+    for (let n = 0; n < 4000 && belt.mode === "play"; n++) {
+      if (!belt.busy) belt.tap(belt.way()[0]);
+      belt.tick(0.05);
+    }
+    const won = belt.mode === "over",
+      card = document.getElementById("card"),
+      back = document.getElementById("back"),
+      { left, top, width, height } = back.getBoundingClientRect();
+    for (let n = 0; n < 200 && card.hidden; n++) belt.tick(0.05);
+    const pale = !card.hidden && card.style.pointerEvents === "none",
+      under = document.elementFromPoint(left + width / 2, top + height / 2);
+    (under?.closest("button") ?? under)?.click();
+    return { won, pale, mode: belt.mode, card: !card.hidden, said: belt.said };
+  });
+  await look("a tap on Back through the card");
+  check(now.won && now.pale, "the card at the end is not there, or not pale", JSON.stringify(now));
+  check(now.card && now.mode === "over", "a tap through the pale card takes a plate back", JSON.stringify(now));
+};
 /** The sushi belt: after a loss, one tap leads back to where it can still work out, and the bulb says how many plates that is. */
 const stepsBack = async (page, check, look) => {
   await page.goto(`${origin}${SITE}the-sushi-belt/index.html`);
@@ -5813,6 +5840,13 @@ const JUST_LOST = {
   /* won, not lost: the finger that steers is still on the glass */
   "the-long-net": ["longnet", 0, "", (it) => (it.camp.won = true)],
 };
+/** And how four of them are won at once. */
+const WON = {
+  "bucket-brigade": (it) => (it.fire.over = "won"),
+  "mind-the-gap": (it) => (it.g.over = "won"),
+  "one-more-soldier": (it) => (it.run.over = "won"),
+  "the-short-runway": (it) => Object.assign(it.plane, { over: "landed", on: it.flight.runways.length - 1 }),
+};
 /** The page's time stands still and goes on only when the visit says so, or a busy computer decides how late a tap comes. */
 const stopTime = async (page) => {
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000);
@@ -5821,10 +5855,10 @@ const stopTime = async (page) => {
 const untilCard = async (page) => {
   for (let n = 0; n < 200 && !(await page.isVisible("#card .go")); n++) await page.clock.runFor(20);
 };
-const tappingOn = (game) => async (page, check, look) => {
+const tappingOn = (game, won) => async (page, check, look) => {
   const { ANSWERS } = await import("../games/mind-the-gap/src/answers.ts");
   const [name, nth, key, lose] = JUST_LOST[game],
-    ways = game === "the-short-runway" ? ["a tap", "the space bar", "the space bar, held"] : ["a tap"],
+    ways = game === "the-short-runway" && !won ? ["a tap", "the space bar", "the space bar, held"] : ["a tap"],
     mode = () => page.evaluate((name) => window[name].mode, name),
     up = async () => (await page.isVisible("#card .go")) && (await mode()) === "over";
   await page.clock.install();
@@ -5851,7 +5885,7 @@ const tappingOn = (game) => async (page, check, look) => {
       [name, nth, ANSWERS.gap["funnel 3 m"]],
     );
     if (key) await page.keyboard.press(key);
-    await page.evaluate(`(${lose})(window.${name})`);
+    await page.evaluate(`(${won ?? lose})(window.${name})`);
     const held = how.endsWith("held"),
       /* somebody goes on tapping, three times in a second, on one button after the other */
       go = async (secs) => {
@@ -5897,6 +5931,17 @@ const tappingOn = (game) => async (page, check, look) => {
 const JUST_OVER = {
   /* The little hotel gets its wait together with its new nights */
   ...Object.fromEntries(Object.entries(JUST_WON).filter(([g]) => g !== "the-little-hotel")),
+  /* every parcel at the right door, and the bells rung */
+  "after-the-rain": [
+    "rain",
+    (it) => {
+      it.R.truth(it.level).forEach((d, i) => it.R.put(it.r, i, d));
+      it.tick(0.05);
+      document.getElementById("ring").hidden = false;
+      document.getElementById("ring").click();
+      for (let n = 0; n < 900 && it.mode !== "over"; n++) it.tick(0.05);
+    },
+  ],
   "gears-at-the-gate": [
     "gears",
     (it) => {
@@ -5904,6 +5949,15 @@ const JUST_OVER = {
       it.tick(0.01);
       it.pull();
       for (let n = 0; n < 9000 && it.mode !== "over"; n++) it.tick(0.05);
+    },
+  ],
+  /* its figures have to be there first, and the visit holds the time */
+  "the-long-net": [
+    "longnet",
+    async (page) => {
+      const begun = () => page.evaluate(() => longnet.mode === "run");
+      for (let n = 0; n < 400 && !(await begun()); n++) await page.clock.runFor(50);
+      await page.evaluate(() => (longnet.camp.won = true));
     },
   ],
   /* a verdict without a proof */
@@ -6392,8 +6446,10 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss") || games.includes("judge-under-the-tree"))
     jobs.push({ run: (b) => visit(b, "back in the middle", size, false, backInTheMiddle) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
-  for (const g of games)
+  for (const g of games) {
     if (JUST_LOST[g]) jobs.push({ run: (b) => visit(b, `tapping on ${g}`, size, false, tappingOn(g)) });
+    if (WON[g]) jobs.push({ run: (b) => visit(b, `tapping on, won ${g}`, size, false, tappingOn(g, WON[g])) });
+  }
   for (const g of games) {
     if (JUST_OVER[g])
       jobs.push({ run: (b) => visit(b, `still tapping ${g}`, size, false, stillTapping(g, JUST_OVER)) });
@@ -6457,6 +6513,8 @@ for (const size of SIZES) {
       jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, rewardFelt(g)) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
+  if (games.includes("the-sushi-belt"))
+    jobs.push({ run: (b) => visit(b, "back under the card", size, false, backUnderTheCard) });
   if (games.includes("three-tools")) jobs.push({ run: (b) => visit(b, "an old card", size, false, oldCard) });
   if (games.includes("under-the-sand")) jobs.push({ run: (b) => visit(b, "faces", size, false, faces) });
   if (games.includes("everything-fits"))

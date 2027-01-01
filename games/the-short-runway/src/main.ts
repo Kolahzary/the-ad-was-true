@@ -288,6 +288,7 @@ const over = () => {
     if (to) $("nx").onclick = () => start(to.id);
     $("ag").onclick = () => start(flight.id);
     $("lv").onclick = menu;
+    settle($("card"));
   };
 };
 const card = (html: string) => {

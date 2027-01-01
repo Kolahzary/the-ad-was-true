@@ -443,6 +443,7 @@ const won = () => {
     $("nx").onclick = () => (next ? start(next.id) : menu());
     $("ag").onclick = () => start(level.id);
     if (next) $("lv").onclick = menu;
+    settle($("card"));
     size();
   };
   wait = still ? 0.2 : 1.7;
