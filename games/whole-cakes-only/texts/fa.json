@@ -114,7 +114,7 @@
   "Day {level}, {name}, {n} stars": "روز {level}، {name}، {n} ستاره",
   "Done in {n} plates, {row} days in a row": "با {n} بشقاب تموم شد، {row} روز پشت سر هم",
   "Done in {n} plates": "با {n} بشقاب تموم شد",
-  "Yesterday is done. And today?": "دیروز رو بردی. امروز چی؟",
+  "Yesterday is done. And today?": "مال دیروز تموم شد. امروز چی؟",
   "{n} days in a row. And today?": "{n} روز پشت سر هم. امروز چی؟",
   "A new counter every morning, the same for everyone": "هر روز صبح یه پیشخون جدید، برای همه مثل هم",
   "Today's counter in {n} plates.": "پیشخون امروز با {n} بشقاب تموم شد.",

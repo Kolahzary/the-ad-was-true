@@ -154,7 +154,7 @@
   "goes down": "iniyor",
   "goes up": "kalkıyor",
   "wrong way": "ters yön",
-  "every {n} s": "{n} sn'de bir",
+  "every {n} s": "her {n} sn",
   "{force}, {n} s": "{force}, {n} sn",
   "Stuck! The two of them turn against each other.": "Sıkıştı! İkisi birbirini ters yöne zorluyor.",
   "Stuck! The belt turns both its wheels the same way, and your gears don't.": "Sıkıştı! Kayış iki tekerini de aynı yöne çeviriyor, çarkların ise tersine.",

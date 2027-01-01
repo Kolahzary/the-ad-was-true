@@ -101,6 +101,7 @@ Sentences that were put over word by word and had to be written again. They come
 - **Things don't act by themselves:** not "what you dig up buys a digger" but `Çıkardıklarınla ... alırsın`. The same for devices and codes, and no `onlar`, `اون‌ها` for things.
 - **"Before"** of a place is not "before" of a time: `samanlara varmadan dur`, not `samanlardan önce`.
 - **"New"** is `جدید`. `تازه` is fresh bread, and with a colon it means "besides".
+- **A word under a number** has room for three or four letters. Freezing town's "out" and "in" are `dış` and `iç`, `کار` and `تو`: the full `dışarıda` and `بیرون` are cut off there.
 - **Words that only books and dubbed films use** in Persian: `بچسبون` is for glue, a code gets `پیست کن`. `فهرست` is in a book, `لیست` on a phone. `غافلگیرم کن` is from a film.
 - **In the way** is `Yol tıkalı`, `راه بسته‌ست`. `Yolun üstünde` is "on the way there".
 - **Persian without its short vowels:** `بکش` is swipe and draw, and also "kill": `انگشت بکش`, `خط بکش`. `بار` is a bar, a load, "times", and `بارها` is "often": a place to
