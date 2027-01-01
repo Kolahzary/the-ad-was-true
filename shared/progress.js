@@ -112,6 +112,7 @@ const SHAPES = {
   runway: like(stars, ["done"]),
   squad: like(stars, ["done"]),
   gap: like(stars, ["done"]),
+  rain: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   picnicRun: picnic((v) => list(tower)(v) && v.length === 11),
   picnicTables: like(
     { done: each(num), best: each(num), as: each(text), at: text, runs: each(picnic(list(tower))) },

@@ -1416,6 +1416,62 @@ const GAMES = {
     });
     await see("the menu, the old levels done");
   },
+  "after-the-rain": async (page, see, check) => {
+    const until = (ok) =>
+      page.evaluate((ok) => {
+        rain.clock.own = true;
+        for (let i = 0; i < 4000 && !new Function(`return ${ok}`)(); i++) rain.tick(0.05);
+        rain.draw(0.016);
+      }, ok);
+    for (const id of await page.evaluate(() => rain.levels.map((l) => l.id))) {
+      await page.evaluate((id) => rain.start(id), id);
+      await see(`${id}, new`);
+      /* everybody they speak of is named */
+      const lost = await page.evaluate(() => {
+        const one = (c) => [c.of, c.to, c.as, c.a, c.b].filter(Boolean).length,
+          rows = [...document.querySelectorAll("#list .what")];
+        return rows
+          .filter(
+            (e, i) => [...e.querySelectorAll("b")].filter((b) => b.textContent).length !== one(rain.level.clues[i]),
+          )
+          .map((e) => e.textContent);
+      });
+      check(!lost.length, id, "a name is missing:", lost.join(" / "));
+      await page.evaluate(() => (rain.hint(), rain.hint()));
+      await see(`${id}, a hint`);
+      await page.evaluate(() => goBack());
+      await see(`${id}, its rules`);
+      /* two parcels changed places: one wrong door, then another */
+      for (const n of [1, 2]) {
+        await page.evaluate(() => {
+          const { R, r, level } = rain,
+            right = R.truth(level),
+            left = level.who.map((_, i) => i).filter((i) => !r.open[R.doorOf(r, i)]);
+          if (rain.mode === "pause") document.querySelector("#card .go").click();
+          left.forEach((i, k) => R.put(r, i, right[left[(k + 1) % left.length]]));
+          document.getElementById("ring").click();
+        });
+        if (n === 1) {
+          await until('!document.getElementById("bubble").hidden');
+          await see(`${id}, who opens`);
+          await until('rain.mode === "play"');
+          await see(`${id}, a wrong door`);
+        } else await until('rain.mode === "over" && !document.getElementById("card").hidden');
+      }
+      await see(`${id}, lost`);
+      await page.evaluate((id) => {
+        rain.start(id);
+        rain.R.truth(rain.level).forEach((d, i) => rain.R.put(rain.r, i, d));
+        document.getElementById("ring").click();
+      }, id);
+      await until('rain.mode === "over" && !document.getElementById("card").hidden');
+      await see(`${id}, won`);
+    }
+    for (let i = 0; i < 7; i++) {
+      await page.evaluate((i) => rain.onDay(20820 + i), i);
+      await see(`day ${i}`);
+    }
+  },
   "evolution-run": async (page, see) => {
     /* nothing is drawn while the sentences go by */
     await page.evaluate(() => (window.requestAnimationFrame = () => 1));
@@ -1633,7 +1689,7 @@ export const spoken = (games, at) => [
             await page.evaluate(() => goBack());
             await page.waitForTimeout(300);
             await see("the menu", "menu");
-            await GAMES[g]?.(page, see);
+            await GAMES[g]?.(page, see, check);
           },
         ]),
       [

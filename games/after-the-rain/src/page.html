@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>After the rain</title>
+    <meta
+      name="description"
+      content="After the rain really plays like the ads for clue games, in which you work out who belongs where. The rain washed the addresses off the parcels. Read what the neighbours say, look at the doors, cats and lamps of the street, and put every parcel in front of the right door. Always one answer, never a guess. 21 streets, a new one every day, no clock, nothing to buy. It opens with a parody ad that reads nothing at all."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&display=swap"
+    />
+    <style>
+      /*SHARED*/
+      :root {
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        color-scheme: light;
+        --ink: #231a33;
+        --gold: #ffc928;
+        --goldd: #d98a0b;
+        --cream: #fff6e2;
+        --soft: #dcd6f2;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: linear-gradient(#4a5590, #2b2750) fixed;
+        color: var(--ink);
+        font:
+          600 16px/1.35 "Baloo 2",
+          system-ui,
+          sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+      }
+      #hud div {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        height: 44px;
+        padding: 0 12px 3px;
+        border-radius: 14px;
+        background: var(--cream);
+        box-shadow: inset 0 -4px #d9c79d;
+      }
+      #name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 16px;
+        font-weight: 800;
+      }
+      #drops {
+        display: flex;
+        flex: none;
+        gap: 3px;
+      }
+      #drops i {
+        width: 15px;
+        height: 20px;
+        background: #cdc3dd;
+        clip-path: path("M7.5 0C9 4 15 8.500 15 13A7.500 7 0 0 1 0 13C0 8.500 6 4 7.500 0Z");
+      }
+      #drops i.on {
+        background: #2f74dc;
+      }
+      .flat #hud {
+        inset-inline-end: auto;
+        left: 0;
+        right: auto;
+        width: var(--street);
+      }
+      #says {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        max-height: 62%;
+        overflow: auto;
+        touch-action: pan-y;
+        padding: 10px 8px calc(8px + var(--sab));
+        border-radius: 20px 20px 0 0;
+        background: #e6ddf3;
+        box-shadow: 0 -3px 0 var(--ink);
+      }
+      #says > * {
+        max-width: 620px;
+        margin-inline: auto;
+      }
+      .flat #says {
+        left: var(--street);
+        top: 0;
+        max-height: none;
+        border-radius: 0;
+        box-shadow: -3px 0 0 var(--ink);
+      }
+      #note {
+        margin-block: 0 7px;
+        padding: 5px 11px;
+        border-radius: 12px;
+        background: #fff0a8;
+        font-size: 15px;
+        line-height: 1.22;
+      }
+      #note.bulb {
+        background: #bfe9ff;
+      }
+      #list {
+        display: grid;
+        gap: 5px;
+      }
+      #list button,
+      .quote {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 44px;
+        padding: 3px;
+        padding-inline-end: 10px;
+        border-radius: 13px;
+        background: #fffdf7;
+        box-shadow: inset 0 -3px #d5cbe4;
+        text-align: start;
+        font-size: 15.5px;
+        line-height: 1.2;
+      }
+      .face {
+        flex: none;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .face img {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .what b,
+      .quote b,
+      #note b,
+      #bubble b,
+      #card p b[style] {
+        padding: 0 3px;
+        border-radius: 5px;
+        background: var(--c);
+        font-weight: 800;
+        white-space: nowrap;
+      }
+      .what i,
+      .quote i {
+        display: inline-block;
+        margin-inline-end: 6px;
+        padding: 0 6px;
+        border-radius: 6px;
+        background: #a8701c;
+        color: #fff;
+        font-size: 14px;
+        font-style: normal;
+        font-weight: 800;
+      }
+      .what i.j {
+        background: #b3261e;
+      }
+      .many #list {
+        gap: 4px;
+      }
+      .many #list button {
+        min-height: 38px;
+        padding-block: 2px;
+        font-size: 15px;
+      }
+      .many .face {
+        width: 33px;
+        height: 33px;
+      }
+      @media (max-height: 600px) {
+        .many #list button {
+          min-height: 33px;
+          font-size: 14px;
+          line-height: 1.12;
+        }
+        .many .face {
+          width: 28px;
+          height: 28px;
+        }
+        .many #note {
+          font-size: 14px;
+          line-height: 1.12;
+        }
+      }
+      @media (max-width: 340px) {
+        #hud div {
+          padding-inline: 8px;
+          gap: 4px;
+        }
+        #name {
+          font-size: 14px;
+        }
+        #drops {
+          gap: 0;
+        }
+      }
+      #list .old {
+        background: #f7dd9c;
+        box-shadow: inset 0 -3px #d3b064;
+      }
+      #list .grey {
+        opacity: 0.45;
+      }
+      #list .grey .what {
+        text-decoration: line-through;
+        text-decoration-thickness: 1.5px;
+      }
+      #list .tip {
+        outline: 4px solid #2f9bff;
+        outline-offset: -2px;
+        opacity: 1;
+      }
+      #list .against {
+        outline: 4px solid #e5484d;
+        outline-offset: -2px;
+        opacity: 1;
+        animation: no 0.4s;
+      }
+      @keyframes no {
+        25% {
+          transform: translateX(-7px);
+        }
+        75% {
+          transform: translateX(7px);
+        }
+      }
+      #ring {
+        position: fixed;
+        left: calc(var(--street) / 2);
+        top: calc((var(--ground) + var(--bottom)) / 2);
+        translate: -50% -50%;
+        width: min(270px, 80%);
+        min-height: 52px;
+        animation: pop 0.25s;
+      }
+      .flat #ring {
+        width: 250px;
+      }
+      @keyframes pop {
+        from {
+          scale: 0.6;
+        }
+      }
+      #bubble {
+        position: fixed;
+        max-width: min(270px, 80%);
+        padding: 7px 13px;
+        border: 3px solid var(--ink);
+        border-radius: 15px;
+        background: #fff;
+        font-size: 17px;
+        font-weight: 800;
+        line-height: 1.2;
+        pointer-events: none;
+        animation: pop 0.2s;
+      }
+      #bubble::after {
+        content: "";
+        position: absolute;
+        left: var(--tail);
+        bottom: -10px;
+        width: 14px;
+        height: 14px;
+        margin-left: -10px;
+        rotate: 45deg;
+        background: #fff;
+        border: 3px solid var(--ink);
+        border-width: 0 3px 3px 0;
+      }
+      #card {
+        position: fixed;
+        left: 50%;
+        top: calc(66px + var(--sat));
+        translate: -50% 0;
+        width: min(calc(100% - 24px), 410px);
+        max-height: calc(100% - 78px - var(--sat));
+        overflow: auto;
+        background: var(--cream);
+        border-radius: 26px;
+        padding: 20px 18px 18px;
+        text-align: center;
+        box-shadow:
+          inset 0 -7px #dfcb9c,
+          0 10px 40px rgba(20, 14, 45, 0.6);
+        animation: up 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+      /* at the end one still sees the street */
+      #card.low {
+        top: auto;
+        bottom: calc(10px + var(--sab));
+      }
+      #card .n {
+        font-size: 15px;
+        line-height: 1.25;
+        margin: 0 0 10px;
+      }
+      #card .quote {
+        margin: -4px 0 12px;
+      }
+      #card ul {
+        margin: 10px 0 16px;
+        padding: 0;
+        list-style: none;
+        text-align: start;
+        font-size: 15px;
+        line-height: 1.25;
+      }
+      #card li {
+        position: relative;
+        padding-block: 4px;
+        padding-inline-start: 20px;
+      }
+      #card li::before {
+        content: "";
+        position: absolute;
+        inset-inline-start: 4px;
+        top: 11px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--goldd);
+      }
+      .flat #card {
+        top: 8px;
+        bottom: auto;
+        max-height: calc(100% - 16px);
+        padding: 12px 16px 16px;
+      }
+      .flat #card.low {
+        left: calc((100% + var(--street)) / 2);
+        width: min(calc(100% - var(--street) - 16px), 410px);
+      }
+      .flat .st.big svg {
+        width: 36px;
+        height: 36px;
+      }
+      #menu h1 {
+        font-size: clamp(42px, 14vw, 68px);
+        color: #ffd23f;
+        -webkit-text-stroke: 9px var(--ink);
+        paint-order: stroke fill;
+        line-height: 0.95;
+        text-wrap: balance;
+      }
+      #today {
+        color: var(--ink);
+        display: block;
+        width: 100%;
+        margin-top: 10px;
+        padding: 9px 10px 13px;
+        border-radius: 18px;
+        background: #9fe3d6;
+        box-shadow: inset 0 -6px #5aa99a;
+        text-align: center;
+      }
+      #today span {
+        display: block;
+        font:
+          400 21px/1.1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+      }
+      #today b {
+        display: block;
+        font-size: 15px;
+        line-height: 1.15;
+        margin-top: 3px;
+      }
+      #chapters {
+        display: grid;
+        gap: 22px;
+        margin-top: 24px;
+      }
+      section h2 {
+        font-size: 24px;
+      }
+      section p {
+        margin: 2px 0 8px;
+        font-size: 15.5px;
+        line-height: 1.25;
+        color: var(--soft);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+        gap: 8px;
+      }
+      .tiles button {
+        min-height: 72px;
+        border-radius: 16px;
+        background: var(--cream);
+        box-shadow: inset 0 -5px #d9c79d;
+        color: var(--ink);
+      }
+      .tiles b {
+        display: block;
+        font:
+          400 23px/1.2 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+      }
+      .tiles button:disabled {
+        background: #7a74a8;
+        box-shadow: none;
+        color: #2f2a58;
+        cursor: default;
+      }
+      .tiles button:disabled svg {
+        fill: #67619a;
+      }
+      .flat #ad {
+        max-width: none;
+      }
+      .flat #cap {
+        right: auto;
+        width: calc(var(--street) - 24px);
+        font-size: 26px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #card,
+        #ring,
+        #bubble,
+        #list .against {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="cv"
+      aria-label="A street after the rain. Parcels with the faces of the neighbours lie on the wet stones. Drag each one to a door. With keys: a number takes a parcel, the next number is the door, R rings the bells, H helps."
+    ></canvas>
+    <div id="hud" hidden>
+      <button id="home" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+      <div><b id="name"></b><span id="drops" role="img"></span></div>
+      <button id="hint" aria-label="Hint">
+        <svg viewBox="0 0 24 24">
+          <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.500c1 1 1 1.500 1 2.500h6c0-1 0-1.500 1-2.500A6 6 0 0 0 12 3z" />
+        </svg>
+      </button>
+      <button class="snd" aria-label="Turn sound off">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9h4l5-5v16l-5-5H4z" />
+          <path class="w" d="M17 9q3 3 0 6" />
+          <path class="x" d="m17 9 5 6m0-6-5 6" />
+        </svg>
+      </button>
+    </div>
+    <div id="says" hidden>
+      <p id="note" role="status"></p>
+      <div id="list"></div>
+    </div>
+    <button class="go" id="ring" hidden>Ring the bells</button>
+    <div id="bubble" role="status" hidden></div>
+    <div id="ad" hidden>
+      <p>Ad (a fake one)</p>
+      <button id="skip">Skip ad</button>
+      <h2 id="cap"></h2>
+    </div>
+    <div id="card" role="dialog" hidden></div>
+    <div id="menu" hidden>
+      <div>
+        <header>
+          <button class="all" data-all>
+            <svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>All games
+          </button>
+          <h1>After the rain</h1>
+          <button class="snd" aria-label="Turn sound off">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9h4l5-5v16l-5-5H4z" />
+              <path class="w" d="M17 9q3 3 0 6" />
+              <path class="x" d="m17 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <p id="total"></p>
+        </header>
+        <button class="go" id="go">Play</button>
+        <button id="today"><span>Street of the day</span><b id="day"></b></button>
+        <div id="chapters"></div>
+        <button id="watch">Watch the fake ad again</button>
+      </div>
+    </div>
+    <script src="../../shared/between.js"></script>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>

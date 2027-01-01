@@ -418,10 +418,10 @@
         <button id="icon">Add to home screen</button>
       </div>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="42" hidden>
+      <aside id="note" data-note="43" hidden>
         <p>
-          <strong>New:</strong> a game, Mind the gap: hundreds of soldiers run at your archers, you draw the walls, and
-          two of a kind become a stronger one.
+          <strong>New:</strong> a game, After the rain: the addresses ran off the parcels, and the neighbours tell you
+          who lives where.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -1017,6 +1017,20 @@
               <b id="gap"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="after-the-rain/index.html" data-kind="puzzles"
+            ><div class="pic">
+              <img
+                src="pictures/after-the-rain.jpg"
+                alt="Five narrow houses after the rain, cats in the windows, three neighbours with their parcels in the open doors, and one parcel with a face on the wet stones"
+              />
+            </div>
+            <div class="txt">
+              <h2>After the rain</h2>
+              <p>The rain took the addresses. The neighbours know.</p>
+              <b id="rin"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -1151,6 +1165,7 @@
         set("rwy", sum(read("runway")) ? t("{n} of {all} stars", { n: sum(read("runway")), all: 96 }) : "");
         set("sqd", sum(read("squad")) ? t("{n} of {all} stars", { n: sum(read("squad")), all: 78 }) : "");
         set("gap", sum(read("gap")) ? t("{n} of {all} stars", { n: sum(read("gap")), all: 78 }) : "");
+        set("rin", sum(read("rain")) ? t("{n} of {all} stars", { n: sum(read("rain")), all: 63 }) : "");
         set("bkt", sum(read("buckets")) ? t("{n} of {all} stars", { n: sum(read("buckets")), all: 81 }) : "");
         /* the game played last, above the others: its own tile knows the picture, the name and how far you got */
         const last = between.last(),

@@ -3082,6 +3082,105 @@ const handToHand = async (page, check, look) => {
   }
 };
 
+/** After the rain: two parcels change places, and the postman hears whose door it is. The sentence that did not fit is marked, and the next round
+ * is right. Then the light bulb, two wrong doors, and the street of the day. */
+const wrongDoor = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}after-the-rain/index.html`);
+  await page.click("#skip");
+  await page.click(".go:visible");
+  check((await page.textContent("#note")).startsWith("Put a parcel"), "the first street doesn't say what to do");
+  await page.evaluate(() => (rain.clock.own = true));
+  const on = (ok) =>
+      page.evaluate((ok) => {
+        for (let i = 0; i < 4000 && !new Function(`return ${ok}`)(); i++) rain.tick(0.05);
+        rain.draw(0.016);
+        return !!new Function(`return ${ok}`)();
+      }, ok),
+    now = () =>
+      page.evaluate(() => ({ at: [...rain.r.at], wrong: rain.r.wrong, over: rain.r.over, open: [...rain.r.open] })),
+    truth = () => page.evaluate(() => rain.R.truth(rain.level)),
+    /* one by a drag, the next by two taps */
+    put = async (i, d) => {
+      const [a, b] = await page.evaluate(([i, d]) => [rain.parcel(i), rain.door(d)], [i, d]);
+      if (i % 2) {
+        await page.mouse.click(...a);
+        await page.mouse.click(...b);
+        return;
+      }
+      await page.mouse.move(...a);
+      await page.mouse.down();
+      await page.mouse.move(...b, { steps: 4 });
+      await page.mouse.up();
+    },
+    card = 'rain.mode === "over" && !document.getElementById("card").hidden';
+  await page.evaluate(() => rain.start("middle"));
+  const t = await truth();
+  check(!(await page.isVisible("#ring")), "the bells can be rung with parcels in the bag");
+  const left = t.indexOf(1),
+    right = t.indexOf(3),
+    wrong = t.map((d, i) => (i === left ? 3 : i === right ? 1 : d));
+  for (const [i, d] of wrong.entries()) await put(i, d);
+  check(
+    (await now()).at.every((w, d) => wrong[w] === d),
+    "parcels put at",
+    (await now()).at,
+    "and not",
+    wrong,
+  );
+  await page.click("#ring");
+  check(await on('!document.getElementById("bubble").hidden && rain.r.wrong'), "nobody says that it is wrong");
+  await look("a wrong door");
+  await on('rain.mode === "play"');
+  let s = await now();
+  check(s.wrong === 1 && s.open[1] && s.at[1] === left, "after a wrong door", JSON.stringify(s));
+  check((await page.locator("#list .against").count()) === 1, "no sentence is marked");
+  await look("did not fit");
+  await put(right, 3);
+  await page.click("#ring");
+  check(await on(card), "no card at the end");
+  check((await page.evaluate(() => rain.save.done.middle)) === 2, "a wrong door costs no star");
+  await look("delivered");
+  /* the light bulb: says what it costs, shows the sentences, puts the parcel there */
+  await page.click("#nx");
+  const id = await page.evaluate(() => rain.level.id);
+  check(id === "apart", "the next street is", id);
+  await page.click("#hint");
+  check(!(await page.locator("#list .tip").count()), "a hint before one knows the price");
+  await page.click("#hint");
+  check((await page.locator("#list .tip").count()) > 0, "no sentence in the hint");
+  await look("a hint");
+  await page.click("#hint");
+  s = await now();
+  const good = await truth();
+  check(s.at.filter((w) => w >= 0).length === 1 && s.at.every((w, d) => w < 0 || good[w] === d), "the hint puts", s.at);
+  /* everybody one door on, twice: it rains again, and the card says what did not fit */
+  for (const n of [1, 2]) {
+    await page.evaluate(() => {
+      const { R, r, level } = rain,
+        to = R.truth(level),
+        rest = level.who.map((_, i) => i).filter((i) => !r.open[R.doorOf(r, i)]);
+      rest.forEach((i, k) => R.put(r, i, to[rest[(k + 1) % rest.length]]));
+      document.getElementById("ring").click();
+    });
+    await on(n === 1 ? 'rain.mode === "play"' : card);
+  }
+  check((await now()).over === "lost", "two wrong doors, and it is", (await now()).over);
+  check(await page.isVisible("#card .quote"), "the card doesn't say what did not fit");
+  await look("lost");
+  await page.click("#card .go");
+  s = await now();
+  check(s.at.every((w) => w < 0) && !s.wrong, "again, with", JSON.stringify(s));
+  await page.evaluate(() => rain.menu());
+  await page.click("#today");
+  await page.evaluate(() => {
+    rain.R.truth(rain.level).forEach((d, i) => rain.R.put(rain.r, i, d));
+    document.getElementById("ring").click();
+  });
+  await on(card);
+  const today = await page.evaluate(() => rain.save.today);
+  check(today.row === 1 && today.day > 20000, "the street of the day counts", JSON.stringify(today));
+};
+
 /** The magician's rings: a bead knocks and it says why, a turn is taken back, and with the rabbit's way everything comes off. */
 const ringsApart = async (page, check, look) => {
   await page.goto(`${origin}${SITE}magicians-rings/index.html`);
@@ -5738,6 +5837,7 @@ for (const size of SIZES) {
     if (JUST_WON[g]) jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, goneBeforeTheCard(g)) });
   for (const g of games)
     if (DAILY[g]) jobs.push({ run: (b) => visit(b, `over midnight ${g}`, size, false, overMidnight(g)) });
+  if (games.includes("after-the-rain")) jobs.push({ run: (b) => visit(b, "wrong door", size, false, wrongDoor) });
   if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });
   if (games.includes("the-short-runway")) {
     jobs.push({ run: (b) => visit(b, "short runway", size, false, shortRunway) });
