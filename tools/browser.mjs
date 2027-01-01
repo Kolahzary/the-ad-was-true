@@ -2428,6 +2428,8 @@ const theLongNet = async (page, check, look) => {
   await page.waitForTimeout(400);
   await look("back in the kitchen");
   await restsInPause(page, check, () => longnet.info().frame);
+  const arrow = await page.locator("#card [data-all] svg").boundingBox();
+  check(arrow.height < 30, "the arrow on the pause card is as high as", arrow.height);
 };
 /** One more soldier: a finger that trembles moves nobody, whoever stays at the belt is run over and told why, and with a plan the same finger wins. */
 const oneMoreSoldier = async (page, check, look) => {
