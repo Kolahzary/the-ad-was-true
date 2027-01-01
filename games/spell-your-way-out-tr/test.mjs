@@ -103,6 +103,33 @@ const reacts = (scene, S, word, times) => {
 };
 /** The words of a sentence as they would be on the wheel. */
 const inside = (line) => line.toLocaleUpperCase("tr").split(/[^A-ZÇĞİÖŞÜ]+/);
+/** Whether a sentence has the word in it, also with an ending, where the last letter may get soft: zarı, katta, ekmeği, simidi. */
+const SOFT = { K: "Ğ", Ç: "C", T: "D", P: "B" };
+const has = (w, word) =>
+  w.startsWith(word) || (word.length > 3 && SOFT[word.at(-1)] && w.startsWith(word.slice(0, -1) + SOFT[word.at(-1)]));
+/** `but` is the word that was just spelled: ÇAYCI may say “Çaycı”, although ÇAY is in it. */
+const names = (line, word, but) => inside(line).some((w) => has(w, word) && !(but && has(w, but)));
+for (const [line, word, yes] of [
+  ["Zarı masanın altına kaçtı.", "ZAR", true],
+  ["Buzdolabı üçüncü katta.", "KAT", true],
+  ["Ekmeğini bandı.", "EKMEK", true],
+  ["Simidi attı.", "SİMİT", true],
+  ["Nazar değdi!", "ZAR", false],
+  ["Bu kadar kadın!", "KAT", false],
+  ["Hala yanağını sıktı.", "HALAY", false],
+])
+  assert.equal(names(line, word), yes, `${line} ${word}`);
+assert(
+  names("Çaycı geldi.", "ÇAY") && !names("Çaycı geldi.", "ÇAY", "ÇAYCI") && names("Çaycı: “Çay!”", "ÇAY", "ÇAYCI"),
+);
+/** No line gives away a word that leads out and is still to be found. The last word in `known` was just spelled. */
+const secret = (scene, line, known, where) => {
+  for (const w of scene.ways.flat())
+    assert(
+      known.includes(w) || !names(line, w, known.at(-1)),
+      `${where}: names ${w}, which is still to be found: ${line}`,
+    );
+};
 /** What somebody reads is Turkish typography: no straight quotes around words, no i with two dots, no letters from elsewhere. */
 const reads = (line, where) => {
   assert(
@@ -124,6 +151,12 @@ for (const scene of levels) {
   for (const w in scene.words) assert(isThing(w) && fits(w, scene.letters), `${id}: ${w} can't be spelled`);
   assert(scene.intro.length < 78, `${id}: long beginning`);
   for (const line of [scene.name, scene.intro, scene.won, scene.done ?? "-"]) reads(line, id);
+  for (const line of [scene.name, scene.intro]) secret(scene, line, [], id);
+  /* what is said about a word anywhere, on its card too, and what he says to words that are no things, the first time and later */
+  for (const w of all) secret(scene, THINGS[w].say, [w], `${id} ${w}`);
+  for (const w of Object.keys(REACTIONS).filter((w) => fits(w, scene.letters)))
+    for (const line of [REACTIONS[w].say, ...AGAIN[REACTIONS[w].sort]]) secret(scene, line, [w], `${id} ${w}`);
+  for (const say of NEVER) secret(scene, say("Q"), [], id);
   /* every state that words can lead to */
   const seen = new Map([["", []]]),
     leads = new Map(),
@@ -146,6 +179,7 @@ for (const scene of levels) {
       for (const t of said) {
         assert(t.length < 72, `${id} ${w}: too long, ${t.length}: ${t}`);
         reads(t, `${id} ${w}`);
+        if (!S.out) secret(scene, t, [...order, w], `${id} ${w} after ${key || "nothing"}`);
         /* two ways out may end alike */
         if (S.out) continue;
         if (!spoken.has(t)) spoken.set(t, w);
@@ -167,6 +201,7 @@ for (const scene of levels) {
       const [line, word] = scene.stuck(after(scene, path));
       assert(line.length < 82 && all.includes(word), `${id}: bad thought, ${line.length}`);
       assert(!inside(line).includes(word), `${id}: the thought says it: ${line}`);
+      secret(scene, line, path, `${id}: the thought after ${path.join(", ") || "nothing"}`);
       reads(line, id);
       path.push(word);
       at = leads.get(`${at}>${word}`);
@@ -276,6 +311,12 @@ assert(levels.filter((s) => !s.ways.some((w) => w.some((q) => q.length === s.let
   for (const [w] of V.ad.words) assert(makes(scene.letters).includes(w) && !scene.ways.flat().includes(w), w);
   assert(V.save === "spelltr" && !V.old);
   for (const line of [V.ad.title, V.ad.end, ...V.ad.words.flat()]) assert(!/\u0307/.test(line) && line.length < 30);
+}
+/* every sentence of the page is for all scenes, so none of them may have a way out in it */
+for (const [english, line] of Object.entries(texts)) {
+  reads(line, "tr.json");
+  /* this one stands on the card when he is out already */
+  if (english !== "And you found every single thing.") for (const scene of levels) secret(scene, line, [], "tr.json");
 }
 /* stars are collected with these counts: they never change for a scene that is out */
 assert.deepEqual(

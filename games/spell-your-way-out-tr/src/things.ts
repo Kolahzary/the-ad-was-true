@@ -169,7 +169,7 @@ const OWN: Record<string, Thing> = {
   }),
   TEKE: T("beast", "Teke. Sakalıyla dalga geçilmez.", goat),
   TEKME: T("act", "Tekme attı. Hava kazandı.", nobody, { like: "ACTION" }),
-  EMEK: like("DIG", "Bir saat emek verdi. Çukur biraz daha büyük."),
+  EMEK: like("DIG", "Bir saat emek verdi. Çukur biraz daha büyüdü."),
   KETE: T("food", "Kars'tan kete geldi. Kimseye haber vermedi.", (g) => {
     oval(g, 0, 2, 20, 12);
     done(g, "#e0a558");
@@ -328,7 +328,7 @@ const OWN: Record<string, Thing> = {
     ])
       (oval(g, x, y, r), done(g, "#e6f4ff", 1.6));
   }),
-  HALA: guest("hala", "Hala yanağını sıktı: “Bu ne zayıflık böyle!”"),
+  HALA: guest("hala", "Halası yanağını sıktı: “Bu ne zayıflık böyle!”"),
   HALAT: like("ROPE", "Halat. Çeken çok, tutan yok."),
   TAY: T("beast", "Tay. Dört ayağı da başka yere gidiyor.", (g, t) => {
     g.scale(0.66, 0.66);

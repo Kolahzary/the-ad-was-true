@@ -19,7 +19,7 @@ answers(
 KAŞI ouch Kaşıdı. Kaşıdıkça kaşındı.
 ŞAKI sing Bülbül gibi şakıdı. Bülbül itiraz etti.
 BIK sad Bıktı. İki dakikaya geçer.
-ETMEK think Etmek mi, ekmek mi? Karnı aç, belli.
+ETMEK think Ne etmek lazım? Düşündü. Hâlâ düşünüyor.
 ETME shake Etme, eyleme!
 EKME shake Ekme oraya. Beton o.
 EK down Bir tohum ekti. Gelsin bakalım yaz.
@@ -83,7 +83,7 @@ EN up En! En ne? Yalnızca en.`,
     people: `
 ATA bow Atalarına selam verdi. Epey kalabalıklar.
 HAYTA run “Hayta!” dedi biri. Haklı olabilir.
-AST bow Ast selam verir. Üst çaydaydı.
+AST bow Ast selam verdi. Komutan çaydaymış.
 BEK run Sol bek. Mahallede kimse onu geçemezdi.
 İT shake Köpek desen daha kibar.`,
     talk: `

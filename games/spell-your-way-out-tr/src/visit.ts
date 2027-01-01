@@ -174,7 +174,7 @@ const cay: Scene = {
       const p = add(S, "KAŞ", S.hero.x + 3, 176, { s: 0.6 });
       S.cue("pop", p.x, p.y);
       yield* to(p, { y: 164 }, 0.25);
-      S.say("Kaşını kaldırdı: “Yok, sağ ol.” Teyze onu da doldurdu.");
+      S.say("Kaşını kaldırdı: “Yok, sağ ol.” Teyze yine çay koydu.");
       yield* pours(S);
       yield* wait(0.5);
       gone(S, p, false);
@@ -227,7 +227,7 @@ const cay: Scene = {
       yield* wait(1.7);
     },
   },
-  stuck: () => ["Bardağın ağzını bir şeyle kapatsa… Çayı ne karıştırır?", "KAŞIK"],
+  stuck: () => ["Bardağın ağzını bir şeyle kapatsa… Çay neyle karıştırılır?", "KAŞIK"],
   ways: [["KAŞIK"]],
 };
 /* ---------- 2 at the door ---------- */
@@ -439,8 +439,8 @@ const ayakkabi: Scene = {
       yield* take(S, "BAL");
       yield* walk(S.hero, 156);
       mood(S.hero, "love", "reach");
-      S.say("Tatlı dil yılanı çıkarır. Kediyi ayakkabıdan çıkarmıyor.");
-      yield* wait(2.3);
+      S.say("Tatlı dil yılanı deliğinden çıkarır ama bal kediyi çıkarmadı.");
+      yield* wait(2.6);
     },
     *AKIL(S) {
       const p = add(S, "AKIL", S.hero.x, 138);
@@ -465,7 +465,7 @@ const ayakkabi: Scene = {
       yield* wait(1.8);
     },
     *KAL(S) {
-      yield* auntie(S, "“Kal bu gece! Yatağını yaptım bile.”");
+      yield* auntie(S, "“Kal bu gece! Yatağını serdim bile.”");
     },
     *AL(S) {
       yield* auntie(S, "“Al, yolda yersin!” Üçüncü poşet oldu.", "poset");
@@ -477,7 +477,7 @@ const ayakkabi: Scene = {
       yield* wait(2.2);
     },
   },
-  stuck: () => ["Uyuyan kedi kaldırılmaz. Ama burnuna bir koku gelse, kendi kalkar.", "BALIK"],
+  stuck: () => ["Uyuyan kedi kaldırılmaz. Güzel bir koku gelse kendi kalkar.", "BALIK"],
   ways: [["BALIK"]],
 };
 /** The door behind him opens once more. */
@@ -567,7 +567,7 @@ const cukur: Scene = {
       S.v.bread = 1;
       S.cue("pop", 122, 180);
       mood(S.others.up, "happy", "up");
-      yield* talk(S, "“Eline sağlık evladım! Tut sepeti, bırakma!”", 1.6);
+      yield* talk(S, "“Sağ olasın evladım! Tut sepeti, bırakma!”", 1.6);
       mood(S.hero, "wow", "climb");
       S.cue("creak");
       yield* both(to(S.hero, { x: 120, y: 214 }, 0.8), to(S.v, { by: 140 }, 0.8));
@@ -644,7 +644,7 @@ const cukur: Scene = {
       yield* wait(1.7);
     },
   },
-  stuck: () => ["O sepet boş iniyor, dolu çıkmak istiyor. Bakkaldan her gün ne alınır?", "EKMEK"],
+  stuck: () => ["Sepet boş indi, dolu çıkacak. Bakkaldan her gün ne alınır?", "EKMEK"],
   ways: [["EKMEK"]],
 };
 /** Into the basket, up, and an opinion comes down. */
@@ -668,7 +668,7 @@ const minibus: Scene = {
   id: "tr-minibus",
   name: "Minibüs",
   letters: "MÜSAİT",
-  intro: "Şoföre yüz lira uzattı. Artanı gelmedi, ineceği yer geldi.",
+  intro: "Şoföre yüz lira uzattı. Kalanı gelmedi, ineceği yer geldi.",
   won: "İndi!",
   start: (S) => {
     S.hero.x = 66;
@@ -775,7 +775,7 @@ const minibus: Scene = {
       S.v.door = 1;
       if (!S.did.change) {
         mood(S.hero, "wow", "shrug");
-        S.say("Kapı açıldı. Ama yüz liranın artanı daha önde!");
+        S.say("Kapı açıldı. Ama yüz liranın kalanı hâlâ önde!");
         yield* wait(1.9);
         S.v.door = 0;
         S.v.go = 1;
@@ -803,7 +803,7 @@ const minibus: Scene = {
       yield* take(S, "TAS", 0.4);
       S.cue("bell");
       for (const q of [S.others.a, S.others.b]) (mood(q, "wow"), (q.face = -1));
-      S.say("Hamam tası. Herkes inip inmeyeceğini düşündü.");
+      S.say("Hamam tası. Millet “İnsek mi acaba?” diye bakıştı.");
       yield* wait(2);
     },
     *ASİT(S) {
@@ -872,7 +872,7 @@ const minibus: Scene = {
   stuck: (S) =>
     S.did.change
       ? ["Minibüsten inmenin sihirli sözü var: “… bir yerde!”", "MÜSAİT"]
-      : ["Parasının artanı önde kaldı. Ona ne derler? “Paranın …”", "ÜST"],
+      : ["Yüz liranın kalanı şoförde. Ona ne derler? “Paranın …”", "ÜST"],
   ways: [["ÜST", "MÜSAİT"]],
 };
 /** One more gets in, where there is no room. */

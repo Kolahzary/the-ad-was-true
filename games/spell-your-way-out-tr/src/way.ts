@@ -235,7 +235,7 @@ const tavla: Scene = {
       S.cue("splash", 224, 206);
       S.shake = 6;
       mood(h, "wow", "sit");
-      S.say("Nazar değdi! Çayı devrildi, zarı masanın altına kaçtı.");
+      S.say("Nazar değdi! Çayı devrildi, şansı da peşinden gitti.");
       yield* wait(2.1);
     },
     *ZAR(S) {
@@ -272,8 +272,8 @@ const tavla: Scene = {
       S.shake = 4;
       gone(S, p);
       mood(S.hero, "happy", "up");
-      S.say("Yere nar çaldı, bereket gelsin diye. Paspas geldi.");
-      yield* wait(2);
+      S.say("Nar kırdı, bereket gelsin diye. Bereket yerine paspas geldi.");
+      yield* wait(2.5);
     },
     *NAZ(S) {
       S.hero.face = -1;
@@ -311,7 +311,7 @@ const tavla: Scene = {
   stuck: (S) =>
     S.did.eye
       ? ["Hasan Amca'nın şansı döndü! Peki tavlada ne atılır?", "ZAR"]
-      : ["Bu adama ne zar işler ne akıl. Ona ancak bir göz değer…", "NAZAR"],
+      : ["Bu adamı ne akıl yener ne şans. Ona ancak bir göz değer…", "NAZAR"],
   ways: [["NAZAR", "ZAR"]],
 };
 /* ---------- 8 the wedding ---------- */
@@ -414,7 +414,7 @@ const dugun: Scene = {
       S.v.dream = 0;
     },
     *HALA(S) {
-      yield* drops_by(S, "hala", "Hala yanağını sıktı: “Darısı başına!”", 94, -40);
+      yield* drops_by(S, "hala", "Halası yanağını sıktı: “Darısı başına!”", 94, -40);
     },
     *HALAT(S) {
       yield* take(S, "HALAT");
@@ -469,7 +469,7 @@ const dugun: Scene = {
       mood(S.hero, "sad", "shrug");
       yield* wait(0.9);
       mood(S.hero, "happy", "laugh");
-      S.say("Adımıyla alay ettiler. Görünce kendi de güldü.");
+      S.say("Adımlarıyla alay ettiler. Görünce kendi de güldü.");
       yield* wait(1.8);
     },
     *AL(S) {
@@ -482,7 +482,7 @@ const dugun: Scene = {
       yield* wait(2);
     },
   },
-  stuck: () => ["Aralarından geçilmez ama aralarına girilir! Düğünde kol kola ne çekilir?", "HALAY"],
+  stuck: () => ["Aradan geçilmez ama araya girilir! Kol kola ne çekilir?", "HALAY"],
   ways: [["HALAY"]],
 };
 /* ---------- 9 who is it? ---------- */
@@ -583,7 +583,7 @@ const kimo: Scene = {
       yield* walk(S.hero, 56, 120);
       S.hero.face = 1;
       mood(S.hero, "happy", "sit");
-      S.say("Bankta iki dakika oturdu. Hemen memleketi konuştu.");
+      S.say("Bankta iki dakika oturdu. Hemen memleketi kurtardı.");
       yield* wait(2.1);
       gone(S, p);
     },
@@ -614,7 +614,7 @@ const kimo: Scene = {
       gone(S, p, false);
     },
     *ET(S) {
-      yield* shows(S, "ET", "Et almış. Buzdolabı üçüncü katta, kendi aşağıda.");
+      yield* shows(S, "ET", "Et almış. Buzdolabı yukarıda, kendi aşağıda.");
     },
     *BAK(S) {
       yield* walk(S.hero, 118);
