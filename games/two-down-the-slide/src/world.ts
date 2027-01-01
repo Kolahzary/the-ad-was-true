@@ -710,4 +710,8 @@ export const draw = (g: Race, dt: number, show: Show) => {
 export const shake = (i: number, n: number) => {
   if (views[i]) views[i].shake = Math.min(1, views[i].shake + n);
 };
-export const stats = () => ({ calls: ren.info.render.calls, triangles: ren.info.render.triangles });
+export const stats = () => ({
+  calls: ren.info.render.calls,
+  triangles: ren.info.render.triangles,
+  frame: ren.info.render.frame,
+});

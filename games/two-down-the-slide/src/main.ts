@@ -576,10 +576,16 @@ $("skip").onclick = menu;
 $("watch").onclick = startAd;
 $("pick2").onclick = () => ((two = true), menu());
 $("pick1").onclick = () => ((two = false), menu());
+/** In a pause one picture is enough, until the screen changes. */
+let still = false;
 document.addEventListener("visibilitychange", () => {
+  still = false;
   if (document.hidden) pause();
 });
-addEventListener("resize", () => world.size());
+addEventListener("resize", () => {
+  still = false;
+  world.size();
+});
 /* Back button of the Android app: true if the game used it */
 Object.assign(window, {
   goBack: () => {
@@ -627,5 +633,12 @@ world.init(cv);
 if (save.seen) menu();
 else startAd();
 /* the names over the heads are painted with our font, so paint them again once it has arrived */
-void fonts().then(world.words);
-frames(tick);
+void fonts().then(() => {
+  still = false;
+  world.words();
+});
+frames((dt) => {
+  if (mode === "pause" && still) return;
+  still = mode === "pause";
+  tick(dt);
+});

@@ -741,6 +741,9 @@ const twoFingers = async (page, check, look) => {
   const line = await page.locator("#line").boundingBox();
   check(line.y + line.height < 60, "side by side the line of the race lies at", line.y);
   await look("side by side");
+  /* Back pauses a race, before it there is only the menu */
+  await page.evaluate(() => slide2.bots());
+  await restsInPause(page, check, () => slide2.stats().frame);
 };
 
 /** Everything fits in this flat: a face says whose room it is, while it waits, when it is turned and when it lies in the house. */
@@ -2388,10 +2391,14 @@ const restsInPause = async (page, check, drawn) => {
     page.evaluate(async (n) => {
       for (let i = 0; i < n; i++) await new Promise((next) => requestAnimationFrame(next));
     }, n);
-  await frames(3);
-  const before = await page.evaluate(drawn);
-  await frames(4);
-  const more = (await page.evaluate(drawn)) - before;
+  /* a screen turned just before may be told late, and that is worth one more picture. But it has to come to rest */
+  let before = -1,
+    more = 1;
+  for (let i = 0; i < 8 && more; i++) {
+    before = await page.evaluate(drawn);
+    await frames(4);
+    more = (await page.evaluate(drawn)) - before;
+  }
   check(before > 0 && more === 0, "draws on while it is paused, pictures in four frames:", more);
   /* turning the phone wipes the picture, so then it is needed once more */
   const { width, height } = page.viewportSize();
