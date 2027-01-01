@@ -1,6 +1,19 @@
 // Small fish, big sea: eat who is smaller, get away from who is bigger, until it is the other way round.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, clamp, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
+import {
+  $,
+  clamp,
+  fingers,
+  fonts,
+  frames,
+  keep,
+  leaving,
+  makeBits,
+  saved,
+  settle,
+  show,
+  still,
+} from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import { daily } from "./daily.ts";
 import { DAYS } from "./days.ts";
@@ -50,6 +63,7 @@ let save: Save = { done: {}, whole: {}, pearl: {}, seen: false, today: { day: 0,
 let robot: [number, number] | null = null;
 const keys = new Set<string>(),
   cv = $("cv") as HTMLCanvasElement,
+  drawing = fingers(cv),
   g = cv.getContext("2d")!,
   bits = makeBits(),
   store = () => keep("fish", JSON.stringify(save)),
@@ -324,6 +338,7 @@ const pause = () => {
         "",
       )}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">All seas</button><button data-all>All games</button></div>`,
   );
+  if (drawing()) settle($("card"));
   $("on").onclick = resume;
   $("ag").onclick = () => start(now.id);
   $("lv").onclick = menu;

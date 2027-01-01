@@ -1,4 +1,5 @@
 // The maps. # rock, ~ nothing below, space ground, . sand, : a dune, t a trunk, o a boulder, S the saw, @ you, digits people, letters what is built.
+import { GATES } from "./gates.ts";
 import type { Chart, Folk, Site } from "./rules.ts";
 import { TIMES } from "./times.ts";
 const WHO: Record<string, Folk["good"]> = {
@@ -654,6 +655,8 @@ export const maps: Chart[] = [
       "####################",
     ],
   ),
+  /* The third part: gates and plates. */
+  ...GATES.map((g) => map(...g)),
 ];
 /** For the fake ad: somebody in the middle, and all the time in the world to miss him. */
 export const stage: Chart = {

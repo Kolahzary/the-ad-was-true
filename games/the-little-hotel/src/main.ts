@@ -8,6 +8,7 @@ import {
   leaving,
   makeBits,
   saved,
+  settle,
   show,
   starRow,
   still as calm,
@@ -582,6 +583,7 @@ const finish = () => {
   $("lv").onclick = menu;
   const h = document.getElementById("hs");
   if (h) h.onclick = shop;
+  settle($("card"));
 };
 /** Leaving before the card is up must not lose the win. */
 const keepWin = () => {
