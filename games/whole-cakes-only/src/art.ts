@@ -1,4 +1,5 @@
 // Cakes, plates, the glass covers and the cat. Everything is drawn around 0,0 for a plate of radius 40.
+import { figures } from "../../../shared/texts";
 import { C, box, curve, done, line, oval, poly, spot, words, type G } from "./brush";
 import type { Order, Plate } from "./rules";
 
@@ -210,7 +211,7 @@ export const cat = (g: G, time: number, n: number, up = 0) => {
   if (n) {
     oval(g, 24, -24, 13);
     done(g, C.gold, 2.4);
-    words(g, `${n}`, 24, -17.5, 19, C.ink, 0);
+    words(g, figures(n), 24, -17.5, 19, C.ink, 0);
   }
   g.restore();
 };
@@ -269,7 +270,7 @@ export const mouse = (g: G, time: number, k: number, n: number, up = 0, munch = 
     g.restore();
     oval(g, 24, -24, 13);
     done(g, "#fff", 2.4);
-    words(g, `${n}`, 24, -17.5, 19, C.ink, 0);
+    words(g, figures(n), 24, -17.5, 19, C.ink, 0);
   }
   g.restore();
 };

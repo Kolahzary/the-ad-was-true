@@ -15,6 +15,7 @@ import {
   show,
   starRow,
 } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, box, curve, done, line, mix, oval, words, type G } from "./brush";
@@ -187,8 +188,15 @@ const PS = () => (K / 88) * 0.98;
 
 /* ---------- what happens ---------- */
 const NICE = ["", "", "Two at once!", "THREE AT ONCE!", "FOUR AT ONCE!", "FIVE AT ONCE!"];
+/** Where the middle of a painted word goes, so that all of it is on the screen. least: how far from both sides it stays anyway.
+    left: what is covered there. */
+const inside = (w: string, x: number, size: number, least: number, left = 0) => {
+  g.font = `800 ${size}px 'Baloo 2'`;
+  const far = Math.max(least, g.measureText(w).width / 2 + 4);
+  return clamp(x, left + far, innerWidth - far);
+};
 const float = (w: string, x: number, y: number, c = "#fff", s = 22) =>
-  floats.push({ x: clamp(x, 80, innerWidth - 80), y, t: 0, w, c, s });
+  floats.push({ x: inside(w, x, s, 80), y, t: 0, w, c, s });
 const seatOf = (cell: number, k: number, extra: number): [number, number] => {
   const p = shown.cells[cell],
     [x, y] = xy(cell);
@@ -227,7 +235,7 @@ const enter = (s: Step) => {
     parcels.push({ x, y, t: 0, order: s.order, what: s.what });
     sell(row);
     bits.burst(x, y, 16, [A.CAKES[s.what.findIndex((n) => n > 0)].c[0], "#fff", C.gold], 190, 260, 5, 0.7, 1);
-    if (row > 1) float(NICE[Math.min(5, row)], x, y - K * 0.35, C.gold, 20 + row * 3);
+    if (row > 1) float(t(NICE[Math.min(5, row)]), x, y - K * 0.35, C.gold, 20 + row * 3);
     now.long = 0.3;
   } else if (s.is === "open") {
     const [x, y] = xy(s.at);
@@ -329,11 +337,15 @@ const look = (h: number, at: number) => {
 
 /* ---------- the row at the top ---------- */
 const count = () => {
-  $("name").textContent = day.name;
+  $("name").textContent = day.name && t(day.name);
   const [a, b] = day.par,
     n = S.used;
   $("sub").textContent =
-    n <= a ? `${n} of ${a} plates for three stars` : n <= b ? `${n} of ${b} plates for two stars` : `${n} plates`;
+    n <= a
+      ? t("{n} of {all} plates for three stars", { n, all: a })
+      : n <= b
+        ? t("{n} of {all} plates for two stars", { n, all: b })
+        : t("{n} plates", { n });
   ($("undo") as HTMLButtonElement).disabled = !back.length;
 };
 
@@ -355,7 +367,7 @@ const arrow = (q: G, a: [number, number], b: [number, number], c: string, n: num
   q.translate(mix(p[0], p[2], v), mix(p[1], p[3], v));
   oval(q, 0, 0, 10);
   done(q, c, 2.2);
-  words(q, `${n}`, 0, 5.5, 15, C.ink, 0);
+  words(q, figures(n), 0, 5.5, 15, C.ink, 0);
   q.restore();
 };
 /** What a mouse is going to take. */
@@ -411,17 +423,9 @@ const preview = () => {
       A.parcel(g, 0);
       g.restore();
     }
-  if (q.gone >= 0)
-    words(
-      g,
-      `Too little ${A.CAKES[q.gone].name} left!`,
-      clamp(x, flat ? 340 : 120, innerWidth - 120),
-      y - K * 0.5,
-      20,
-      "#ff8a78",
-      6,
-    );
-  if (q.full) words(g, "Counter full!", clamp(x, 80, innerWidth - 80), y - K * 0.5, 20, "#ff8a78", 6);
+  const no =
+    q.gone >= 0 ? t("Too little {cake} left!", { cake: t(A.CAKES[q.gone].name) }) : q.full ? t("Counter full!") : "";
+  if (no) words(g, no, inside(no, x, 20, q.full ? 80 : 120, flat && !q.full ? 220 : 0), y - K * 0.5, 20, "#ff8a78", 6);
 };
 const draw = (dt: number) => {
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -613,7 +617,7 @@ const start = (id: string) => {
   setUp(id === "today" ? todayOf(date) : days.find((l) => l.id === id)!);
   only("hud", "undo");
   count();
-  between.played(isToday() ? "Today's counter" : `${list.label(id)} ${day.name}`, day.id);
+  between.played(isToday() ? t("Today's counter") : `${figures(list.label(id))} ${t(day.name)}`, day.id);
 };
 const list = levelList(
   chaptersOf(chapters),
@@ -634,14 +638,18 @@ const menu = () => {
   only("menu");
   list.paint(isToday() ? null : day.id);
   tellUpdated(save, $("chapters"));
-  const t = save.today,
+  const { day: last, used: n, row } = save.today,
     d = dayNow();
   $("today").querySelector("b")!.textContent =
-    t.day === d
-      ? `Done in ${t.used} plates${t.row > 1 ? `, ${t.row} days in a row` : ""}`
-      : t.day === d - 1 && t.row
-        ? `${t.row === 1 ? "Yesterday is done" : `${t.row} days in a row`}. And today?`
-        : "A new counter every morning, the same for everyone";
+    last === d
+      ? row > 1
+        ? t("Done in {n} plates, {row} days in a row", { n, row })
+        : t("Done in {n} plates", { n })
+      : last === d - 1 && row
+        ? row === 1
+          ? t("Yesterday is done. And today?")
+          : t("{n} days in a row. And today?", { n: row })
+        : t("A new counter every morning, the same for everyone");
 };
 const result = () => {
   if (S.over !== "done") return;
@@ -669,19 +677,34 @@ const finish = () => {
     const got = R.starsFor(day, S),
       next = days[days.indexOf(day) + 1];
     play("won");
-    const words = isToday()
-      ? `Today's counter in ${S.used} plates.${save.today.used < S.used ? ` Your best today: ${save.today.used}.` : ""}${save.today.row > 1 ? ` ${save.today.row} days in a row.` : ""}`
-      : `${S.used} plates.${got < 3 ? ` For ${got === 2 ? "three" : "two"} stars at most ${day.par[got === 2 ? 0 : 1]}.` : " It hardly goes with fewer."}`;
+    const n = S.used,
+      { used: best, row } = save.today,
+      said = isToday()
+        ? [
+            t("Today's counter in {n} plates.", { n }),
+            best < n && t("Your best today: {n}.", { n: best }),
+            row > 1 && t("{n} days in a row.", { n: row }),
+          ]
+        : [
+            !next && t("Every cake whole, every guest home, and the cat may have the crumbs."),
+            t("{n} plates.", { n }),
+            got === 3
+              ? t("It hardly goes with fewer.")
+              : got === 2
+                ? t("For three stars at most {n}.", { n: day.par[0] })
+                : t("For two stars at most {n}.", { n: day.par[1] }),
+          ];
     card(
-      `<div class="st big">${starRow(got)}</div><h2>${next || isToday() ? "Sold out!" : "The last plate"}</h2><p>${next || isToday() ? "" : "Every cake whole, every guest home, and the cat may have the crumbs. "}${words}</p>${next && !isToday() ? '<button class="go" id="nx">Next day</button>' : '<button class="go" id="lv">All days</button>'}<div class="two"><button id="ag">Again</button>${next && !isToday() ? '<button id="lv">Days</button>' : ""}</div>`,
+      `<div class="st big">${starRow(got)}</div><h2>${t(next || isToday() ? "Sold out!" : "The last plate")}</h2><p>${said.filter(Boolean).join(" ")}</p>${next && !isToday() ? `<button class="go" id="nx">${t("Next day")}</button>` : `<button class="go" id="lv">${t("All days")}</button>`}<div class="two"><button id="ag">${t("Again")}</button>${next && !isToday() ? `<button id="lv">${t("Days")}</button>` : ""}</div>`,
     );
     if (next && !isToday()) $("nx").onclick = () => start(next.id);
   } else {
     play("lost");
     between.lost();
-    const k = R.gone(day, S);
+    const k = R.gone(day, S),
+      cake = S.over === "gone" ? t(A.CAKES[k].name) : "";
     card(
-      `<h2>${S.over === "gone" ? `Too little ${A.CAKES[k].name}` : "The counter is full"}</h2><p>${S.over === "gone" ? `Nobody bakes ${A.CAKES[k].name} today, and what is left is not enough for the guests who want it.` : "No place for the next plate."} You can take plates back, as many as you like, and put them somewhere else.</p><button class="go" id="un">Take one back</button><div class="two"><button id="ag">Start over</button><button id="lv">Days</button></div>`,
+      `<h2>${cake ? t("Too little {cake}", { cake }) : t("The counter is full")}</h2><p>${cake ? t("Nobody bakes {cake} today, and what is left is not enough for the guests who want it.", { cake }) : t("No place for the next plate.")} ${t("You can take plates back, as many as you like, and put them somewhere else.")}</p><button class="go" id="un">${t("Take one back")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Days")}</button></div>`,
     );
     $("un").onclick = () => {
       wake();
@@ -700,7 +723,7 @@ const pause = () => {
   drag = null;
   const has = (is: string) => day.orders.some((o) => o.is === is);
   card(
-    `<h2>${day.name}</h2><div class="rules"><p>Every slice goes to the touching plate where most of its kind are. With equal numbers it comes to the plate you put down. A plate holds six slices.</p>${has("small") ? "<p><b>Four slices on a note:</b> exactly four of a kind, alone on a plate.</p>" : ""}${has("half") ? "<p><b>Two kinds on a note:</b> six slices of these two, at least two of each.</p>" : ""}${day.mice ? "<p><b>A mouse:</b> after every plate it takes one slice of its cake from each plate next to it. The number says how many until it goes.</p>" : ""}${Object.keys(R.begin(day).under).length ? "<p><b>Cake under glass:</b> it comes out when a cake is sold right next to it.</p>" : ""}</div><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Days</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${t(day.name)}</h2><div class="rules"><p>${t("Every slice goes to the touching plate where most of its kind are. With equal numbers it comes to the plate you put down. A plate holds six slices.")}</p>${has("small") ? `<p>${t("<b>Four slices on a note:</b> exactly four of a kind, alone on a plate.")}</p>` : ""}${has("half") ? `<p>${t("<b>Two kinds on a note:</b> six slices of these two, at least two of each.")}</p>` : ""}${day.mice ? `<p>${t("<b>A mouse:</b> after every plate it takes one slice of its cake from each plate next to it. The number says how many until it goes.")}</p>` : ""}${Object.keys(R.begin(day).under).length ? `<p>${t("<b>Cake under glass:</b> it comes out when a cake is sold right next to it.")}</p>` : ""}</div><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Days")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(day.id);
@@ -732,7 +755,7 @@ const startAd = () => {
   only("ad");
   adT = 0;
   adMove = null;
-  $("cap").textContent = AD[0];
+  $("cap").textContent = t(AD[0]);
 };
 /** Where a plate does least good. */
 const worst = (): [number, number] => {
@@ -755,7 +778,7 @@ const adTick = (dt: number) => {
   if (S.over) {
     finger = null;
     drag = null;
-    $("cap").textContent = AD[5];
+    $("cap").textContent = t(AD[5]);
     if (adT > 2.1) yourTurn();
     return;
   }
@@ -773,7 +796,7 @@ const adTick = (dt: number) => {
     drag = adMove = null;
     put(h, i);
     adT = 0;
-    if (AD[S.used]) $("cap").textContent = AD[S.used];
+    if (AD[S.used]) $("cap").textContent = t(AD[S.used]);
   }
 };
 const yourTurn = () => {
@@ -783,7 +806,7 @@ const yourTurn = () => {
   finger = drag = null;
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Put a plate next to another one, and equal slices find each other. The arrows show it before you let go. Six of a kind, and a whole cake leaves the shop.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Days</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Put a plate next to another one, and equal slices find each other. The arrows show it before you let go. Six of a kind, and a whole cake leaves the shop.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Days")}</button></div>`,
   );
   $("st").onclick = () => start(days[0].id);
   $("lv").onclick = menu;
@@ -919,7 +942,7 @@ const tick = (dt: number) => {
   }
   air.on = mode !== "pause" && !document.hidden;
   const say = $("say"),
-    text = mode === "play" && S.used < 2 && !S.over && !drag?.far ? (day.text ?? "") : "";
+    text = mode === "play" && S.used < 2 && !S.over && !drag?.far && day.text ? t(day.text) : "";
   if (say.textContent !== text) say.textContent = text;
   cv.style.visibility = mode === "menu" ? "hidden" : "";
   if (mode !== "menu") draw(dt);
@@ -973,6 +996,11 @@ Object.assign(window, {
     /** Draw what the rules say, at once. */
     sync,
     hand: (i: number) => tray[i],
+    /** As if a cake were sold at place i, the n-th one at once. */
+    sold: (n: number, i: number) => {
+      row = n - 1;
+      enter({ is: "sell", at: i, order: -1, what: [R.FULL, 0, 0, 0, 0, 0] });
+    },
     /** Where a finger has to be, so that the plate is over place i. */
     at: (i: number) => [xy(i)[0], xy(i)[1] + lift()],
     start,
