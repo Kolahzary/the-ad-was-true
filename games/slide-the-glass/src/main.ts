@@ -14,6 +14,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import type { Feel } from "./art";
@@ -138,7 +139,7 @@ const happen = (e: Event) => {
       if (bar.ring) floats = floats.filter((f) => !f.row);
       const many = bar.ring && e.row > 5;
       float(
-        many ? `${e.row} in a row!` : NICE[Math.min(e.row, 6)],
+        many ? t("{n} in a row!", { n: e.row }) : t(NICE[Math.min(e.row, 6)]),
         clamp(e.x, 26, wide() - 26),
         -e.y - 22,
         C.gold,
@@ -163,7 +164,7 @@ const happen = (e: Event) => {
   } else if (e.is === "leave") {
     const q = bar.guests[e.guest];
     feels[e.guest] = { f: "no", t: 1.4 };
-    float("too late!", clamp(q.x, 14, wide() - 14), -q.y - 26, "#ff8a78", 9);
+    float(t("too late!"), clamp(q.x, 14, wide() - 14), -q.y - 26, "#ff8a78", 9);
     play("lost");
     count();
   } else {
@@ -181,12 +182,12 @@ const happen = (e: Event) => {
 };
 const smash = (f: (typeof falls)[number]) => {
   /* a cherry just rolls away */
-  if (f.k === R.CHERRY) return float("gone!", clamp(f.x, 14, 1e3), -f.y - 8, "#ffd3da", 9);
+  if (f.k === R.CHERRY) return float(t("gone!"), clamp(f.x, 14, 1e3), -f.y - 8, "#ffd3da", 9);
   play("smash");
   shake = 1;
   if (f.how !== "hole") bits.burst(f.x, -f.y, 18, ["#fff", "#dff4ff", A.DRINKS[f.k].c[1]], 90, 160, 2, 0.8, 2);
-  if (f.free) float("on the house!", clamp(f.x, 26, 1e3), -f.y + 9, "#ffe9b0", 9);
-  else float("crash!", clamp(f.x, 14, 1e3), -f.y - 8, "#ff8a78", 11);
+  if (f.free) float(t("on the house!"), clamp(f.x, 26, 1e3), -f.y + 9, "#ffe9b0", 9);
+  else float(t("crash!"), clamp(f.x, 14, 1e3), -f.y - 8, "#ff8a78", 11);
 };
 const run = () => {
   R.step(bar, S);
@@ -212,9 +213,10 @@ const count = () => {
     .join("");
   $("lives").setAttribute(
     "aria-label",
-    hurried() ? `${gone} of 3 broken glasses and lost guests` : `${gone} of 3 glasses broken`,
+    t(hurried() ? "{n} of 3 broken glasses and lost guests" : "{n} of 3 glasses broken", { n: gone }),
   );
-  if (mode !== "ad") $("name").textContent = long() ? `${served()} served` : `${label(bar.id)} ${bar.name}`;
+  if (mode !== "ad")
+    $("name").textContent = long() ? t("{n} served", { n: served() }) : `${label(bar.id)} ${t(bar.name)}`;
 };
 
 /* ---------- drawing ---------- */
@@ -358,7 +360,7 @@ const sides = () => {
     rest = bar.glasses.length - S.pushed - (S.moving ? 0 : 1);
   box(g, r - 11, -39, 22, 53, 4);
   done(g, "#4a2f6b", 1.4);
-  words(g, "next", r, -31.6, 6.6, "#fff", 0);
+  words(g, t("next"), r, -31.6, 6.6, "#fff", 0, 20.5);
   const from = S.pushed + (S.moving ? 0 : 1);
   for (let i = 0; i < 2; i++) {
     const k = bar.glasses[from + i];
@@ -367,7 +369,7 @@ const sides = () => {
   if (!long()) {
     box(g, r - 11, 16, 22, 10, 3);
     done(g, C.cream, 1.2);
-    words(g, `${Math.max(0, rest)} left`, r, 23.6, 6.6, C.ink, 0);
+    words(g, t("{n} left", { n: Math.max(0, rest) }), r, 23.6, 6.6, C.ink, 0, 20.5);
   }
 };
 const draw = (dt: number) => {
@@ -535,17 +537,19 @@ const setUp = (b: Bar) => {
   bits.clear();
   size();
 };
-const label = (id: string) => list.label(id);
+const label = (id: string) => figures(list.label(id));
 const start = (id: string) => {
   wake();
   mode = "play";
   setUp(id === "evening" ? evening(1 + Math.floor(Math.random() * 1e9)) : levels.find((l) => l.id === id)!);
   only("hud");
-  hint =
-    bar.hint ??
-    (long() ? "The ring shows how long somebody waits. Three broken glasses or lost guests, and the bar closes." : "");
+  hint = bar.hint
+    ? t(bar.hint)
+    : long()
+      ? t("The ring shows how long somebody waits. Three broken glasses or lost guests, and the bar closes.")
+      : "";
   count();
-  between.played(long() ? bar.name : `${label(id)} ${bar.name}`, bar.id);
+  between.played(long() ? t(bar.name) : `${label(id)} ${t(bar.name)}`, bar.id);
 };
 /** The best long evening, kept at every glass: whoever leaves in the middle keeps it, too. */
 const best = () => {
@@ -574,10 +578,11 @@ const menu = () => {
   tellUpdated(save, $("chapters"));
   /* whoever had finished before there were more */
   const had = OLD.find((n) => levels.every((l, i) => !save.done[l.id] === i >= n));
-  if (had) $("total").insertAdjacentHTML("afterbegin", `${levels.length - had} new bars are waiting!<br>`);
+  if (had)
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new bars are waiting!", { n: levels.length - had })}<br>`);
   $("long").querySelector("b")!.textContent = save.best
-    ? `Best: ${save.best} served`
-    : "How long can you keep the bar open?";
+    ? t("Best: {n} served", { n: save.best })
+    : t("How long can you keep the bar open?");
 };
 const result = () => {
   if (long()) best();
@@ -600,30 +605,42 @@ const why = () => {
     const { cat, hole, edge } = fell,
       most = Math.max(cat, hole, edge);
     if (S.left > S.broken)
-      return `${S.left === 3 ? "Three" : "Two"} guests went home thirsty. Look at the rings first: whose is nearly empty?`;
-    const gone = S.left ? "Two glasses on the floor, and one guest went home thirsty." : "Three glasses on the floor.";
-    if (most === cat) return `${gone} The cat did most of it: a glass must not touch her.`;
-    if (most === hole) return `${gone} Most went down the hatch: around it, not over it.`;
+      return t(
+        S.left === 3
+          ? "Three guests went home thirsty. Look at the rings first: whose is nearly empty?"
+          : "Two guests went home thirsty. Look at the rings first: whose is nearly empty?",
+      );
+    const gone = t(
+      S.left ? "Two glasses on the floor, and one guest went home thirsty." : "Three glasses on the floor.",
+    );
+    if (most === cat) return `${gone} ${t("The cat did most of it: a glass must not touch her.")}`;
+    if (most === hole) return `${gone} ${t("Most went down the hatch: around it, not over it.")}`;
     if (inRow * 2 > S.broken)
-      return `${gone} A long row shoves everything around: first look what stands near an edge without a rail.`;
-    return `${gone} A softer push stops sooner: the thin line shows you where.`;
+      return `${gone} ${t("A long row shoves everything around: first look what stands near an edge without a rail.")}`;
+    return `${gone} ${t("A softer push stops sooner: the thin line shows you where.")}`;
   }
   const i = bar.guests.findIndex((_, i) => R.wantOf(bar, S, i)),
     q = bar.guests[i],
     k = R.wantOf(bar, S, i),
-    name = k === 1 ? "water" : `a ${A.DRINKS[k].name.toLowerCase()}`,
-    where = q.side === "l" ? "on the left" : q.side === "r" ? "on the right" : "at the far end",
+    waits = t(
+      q.side === "l"
+        ? "The guest on the left is still waiting for {drink}."
+        : q.side === "r"
+          ? "The guest on the right is still waiting for {drink}."
+          : "The guest at the far end is still waiting for {drink}.",
+      { drink: t(A.DRINKS[k].one) },
+    ),
     there = S.glasses.filter((e) => e.k === k).length,
     big = S.glasses.some((e) => e.k > k && e.k !== R.CHERRY);
-  return `The guest ${where} is still waiting for ${name}. ${
+  return `${waits} ${t(
     there
       ? "One stands on the bar: bump it over to the mat."
       : S.glasses.some((e) => e.k === R.CHERRY)
         ? "A cherry was still lying there. It makes any glass the next drink."
         : big
           ? "What stands on the bar is too big already: not every pair has to touch."
-          : "Two equal glasses make the next drink, and fewer loose ones means more pairs."
-  }`;
+          : "Two equal glasses make the next drink, and fewer loose ones means more pairs.",
+  )}`;
 };
 const finish = () => {
   const was = bestWas;
@@ -633,7 +650,7 @@ const finish = () => {
     const n = served();
     play(n > was ? "won" : "lost");
     card(
-      `<h2>${n} served</h2><p>${n > was ? (was ? `That's a new best. Before it was ${was}.` : "Good night! Next time, one more.") : `Your best evening: ${save.best}.`}${S.bestRow > 1 ? ` Your longest row: ${S.bestRow}.` : ""}</p><button class="go" id="ag">Another evening</button><div class="two"><button id="lv">Bars</button></div>`,
+      `<h2>${t("{n} served", { n })}</h2><p>${n > was ? (was ? t("That's a new best. Before it was {n}.", { n: was }) : t("Good night! Next time, one more.")) : t("Your best evening: {n}.", { n: save.best })}${S.bestRow > 1 ? ` ${t("Your longest row: {n}.", { n: S.bestRow })}` : ""}</p><button class="go" id="ag">${t("Another evening")}</button><div class="two"><button id="lv">${t("Bars")}</button></div>`,
     );
   } else if (S.over === "done") {
     const got = R.starsFor(bar, S),
@@ -641,7 +658,7 @@ const finish = () => {
       rest = bar.glasses.length - S.pushed;
     play("won");
     card(
-      `<div class="st big">${starRow(got)}</div><h2>${next ? "Cheers!" : "Last orders!"}</h2><p>${next ? "" : "Everybody has had their glass, and the lights go out one by one. "}${got === 3 ? "Nothing broken, and glasses to spare." : `${S.broken ? "A star for a night without broken glass. " : ""}${S.left ? "Two stars more when nobody goes home thirsty. " : ""}${!S.left && rest < bar.spare ? `A star for ${bar.spare} ${bar.spare === 1 ? "glass" : "glasses"} left over, you had ${rest}.` : ""}`}</p>${next ? `<button class="go" id="nx">Next bar</button>` : `<button class="go" id="lo">The long evening</button>`}<div class="two"><button id="ag">Again</button><button id="lv">Bars</button></div>`,
+      `<div class="st big">${starRow(got)}</div><h2>${t(next ? "Cheers!" : "Last orders!")}</h2><p>${next ? "" : `${t("Everybody has had their glass, and the lights go out one by one.")} `}${got === 3 ? t("Nothing broken, and glasses to spare.") : `${S.broken ? `${t("A star for a night without broken glass.")} ` : ""}${S.left ? `${t("Two stars more when nobody goes home thirsty.")} ` : ""}${!S.left && rest < bar.spare ? t(bar.spare === 1 ? "A star for {n} glass left over, you had {rest}." : "A star for {n} glasses left over, you had {rest}.", { n: bar.spare, rest }) : ""}`}</p>${next ? `<button class="go" id="nx">${t("Next bar")}</button>` : `<button class="go" id="lo">${t("The long evening")}</button>`}<div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Bars")}</button></div>`,
     );
     if (next) $("nx").onclick = () => start(next.id);
     else $("lo").onclick = () => start("evening");
@@ -649,7 +666,7 @@ const finish = () => {
     play("lost");
     between.lost();
     card(
-      `<h2>${S.over === "broken" ? "The bar is closed" : "No glasses left"}</h2><p>${why()}</p><button class="go" id="ag">Try again</button><div class="two"><button id="lv">Bars</button></div>`,
+      `<h2>${t(S.over === "broken" ? "The bar is closed" : "No glasses left")}</h2><p>${why()}</p><button class="go" id="ag">${t("Try again")}</button><div class="two"><button id="lv">${t("Bars")}</button></div>`,
     );
   }
   $("ag").onclick = () => start(bar.id);
@@ -661,7 +678,7 @@ const pause = () => {
   aim = down = guess = null;
   const top = Math.max(...bar.guests.flatMap((q) => q.want));
   card(
-    `<h2>${bar.name}</h2><p>${long() ? "A guest who waits too long goes home, and counts like a broken glass. After three the bar closes." : `${hurried() ? "The ring shows for how many pushes somebody waits. Whoever goes home counts like a broken glass. " : ""}Third star: nothing broken and ${bar.spare} ${bar.spare === 1 ? "glass" : "glasses"} left over.`}${bar.ring ? " However long the row, one push never costs more than two glasses." : ""}</p><ul class="chain">${Array.from({ length: Math.max(2, top) }, (_, i) => `<li><canvas data-k="${i + 1}"></canvas>${A.DRINKS[i + 1].name}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Bars</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${t(bar.name)}</h2><p>${long() ? t("A guest who waits too long goes home, and counts like a broken glass. After three the bar closes.") : `${hurried() ? `${t("The ring shows for how many pushes somebody waits. Whoever goes home counts like a broken glass.")} ` : ""}${t(bar.spare === 1 ? "Third star: nothing broken and {n} glass left over." : "Third star: nothing broken and {n} glasses left over.", { n: bar.spare })}`}${bar.ring ? ` ${t("However long the row, one push never costs more than two glasses.")}` : ""}</p><ul class="chain">${Array.from({ length: Math.max(2, top) }, (_, i) => `<li><canvas data-k="${i + 1}"></canvas>${t(A.DRINKS[i + 1].name)}</li>`).join("")}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Bars")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   for (const c of $("card").querySelectorAll<HTMLCanvasElement>("canvas")) {
     c.width = 140;
@@ -700,7 +717,7 @@ const startAd = () => {
   only("ad");
   adT = 0;
   adStep = 0;
-  $("cap").textContent = AD[0].cap;
+  $("cap").textContent = t(AD[0].cap);
 };
 const adTick = (dt: number) => {
   adT += dt;
@@ -724,8 +741,8 @@ const adTick = (dt: number) => {
   } else if (!S.moving && !falls.length && adT > 4.1) {
     adStep++;
     adT = 0;
-    if (AD[adStep]) $("cap").textContent = AD[adStep].cap;
-  } else if (S.broken > adStep) $("cap").textContent = a.then;
+    if (AD[adStep]) $("cap").textContent = t(AD[adStep].cap);
+  } else if (S.broken > adStep) $("cap").textContent = t(a.then);
 };
 const yourTurn = () => {
   save.seen = true;
@@ -734,7 +751,7 @@ const yourTurn = () => {
   finger = aim = null;
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Pull back, look at the thin line, let go. Two equal glasses that touch become the next drink.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Bars</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Pull back, look at the thin line, let go. Two equal glasses that touch become the next drink.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Bars")}</button></div>`,
   );
   $("st").onclick = () => start(levels[0].id);
   $("lv").onclick = menu;

@@ -6,20 +6,22 @@ import type { Bar, Guest } from "./rules.ts";
 /* ---------- drinks: seen from above, a little from the front ---------- */
 interface Drink {
   name: string;
+  /** In the middle of a sentence. */
+  one: string;
   /** glass, drink, the drink's lighter spots */
   c: [string, string, string];
   tall: number;
 }
 export const DRINKS: Drink[] = [
-  { name: "", c: ["", "", ""], tall: 0 },
-  { name: "Water", c: ["#dff4ff", "#8fd4f7", "#c9efff"], tall: 0.8 },
-  { name: "Lemonade", c: ["#fffbe0", "#ffdf3e", "#fff39a"], tall: 0.95 },
-  { name: "Berry juice", c: ["#ffe1e6", "#e8384f", "#ff7f8d"], tall: 1.05 },
-  { name: "Mint tea", c: ["#e2f8e0", "#4fb357", "#93dc8a"], tall: 1.1 },
-  { name: "Milkshake", c: ["#ffe6f3", "#ff8fc4", "#ffd0e6"], tall: 1.25 },
-  { name: "Sundae", c: ["#eee4ff", "#8a5ad8", "#c3a4f5"], tall: 1.2 },
-  { name: "The house special", c: ["#fff0c8", "#ff9a2e", "#ffd07a"], tall: 1.3 },
-  { name: "Cherry", c: ["#ffd9df", "#e2233b", "#ff8d9b"], tall: 0.4 },
+  { name: "", one: "", c: ["", "", ""], tall: 0 },
+  { name: "Water", one: "water", c: ["#dff4ff", "#8fd4f7", "#c9efff"], tall: 0.8 },
+  { name: "Lemonade", one: "a lemonade", c: ["#fffbe0", "#ffdf3e", "#fff39a"], tall: 0.95 },
+  { name: "Berry juice", one: "a berry juice", c: ["#ffe1e6", "#e8384f", "#ff7f8d"], tall: 1.05 },
+  { name: "Mint tea", one: "a mint tea", c: ["#e2f8e0", "#4fb357", "#93dc8a"], tall: 1.1 },
+  { name: "Milkshake", one: "a milkshake", c: ["#ffe6f3", "#ff8fc4", "#ffd0e6"], tall: 1.25 },
+  { name: "Sundae", one: "a sundae", c: ["#eee4ff", "#8a5ad8", "#c3a4f5"], tall: 1.2 },
+  { name: "The house special", one: "the house special", c: ["#fff0c8", "#ff9a2e", "#ffd07a"], tall: 1.3 },
+  { name: "Cherry", one: "a cherry", c: ["#ffd9df", "#e2233b", "#ff8d9b"], tall: 0.4 },
 ];
 /** Red and round, with a stem and a leaf, and larger than it rolls: it must not be overlooked. */
 const cherry = (g: G, x: number, y: number, t: number, q: number) => {

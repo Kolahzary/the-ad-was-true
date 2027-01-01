@@ -68,7 +68,13 @@ export const curve = (g: G, d: string, x = 0, y = 0, fill: string | null = null,
   }
   g.restore();
 };
-export const words = (g: G, t: string, x: number, y: number, size: number, fill = "#fff", edge = 4) => {
+/** wide: how much room there is. A longer word is written smaller. */
+export const words = (g: G, t: string, x: number, y: number, size: number, fill = "#fff", edge = 4, wide = 0) => {
+  if (wide) {
+    /* measured large: small letters are rounded to whole pixels */
+    g.font = "800 100px 'Baloo 2'";
+    size = Math.min(size, (wide / g.measureText(t).width) * 100);
+  }
   g.font = `800 ${size}px 'Baloo 2'`;
   g.textAlign = "center";
   g.lineJoin = "round";

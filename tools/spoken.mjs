@@ -1416,6 +1416,195 @@ const GAMES = {
     });
     await see("the menu, the old levels done");
   },
+  "slide-the-glass": async (page, see, check) => {
+    /* what is painted has to fit: the plates at the side are 22 wide, and a word that flies up stays on the screen */
+    await page.evaluate(() => {
+      window.tight = new Set();
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...more) {
+        const { font } = this,
+          size = parseFloat(font.match(/([\d.]+)px/)[1]);
+        /* measured large: small letters are rounded to whole pixels */
+        this.font = font.replace(/[\d.]+px/, "100px");
+        const wide = (this.measureText(text).width * size) / 100,
+          at = this.getTransform(),
+          dots = this.canvas.width / innerWidth,
+          [from, to] = [x - wide / 2, x + wide / 2].map((x) => (at.a * x + at.c * y + at.e) / dots);
+        this.font = font;
+        if (this.canvas.id === "cv" && text !== "z") {
+          /* the two plates are on the right of the bar, and nothing else is written there */
+          if (x > Math.max(...bar.bar.shape.map((p) => p[0])) && size < 8 && (wide > 20.6 || size < 4.5))
+            tight.add(`${text} is ${wide.toFixed(1)} wide and ${size.toFixed(1)} high on its plate`);
+          if (from < 0 || to > innerWidth)
+            tight.add(`${text} from ${Math.round(from)} to ${Math.round(to)} on the screen`);
+        }
+        return fillText.call(this, text, x, y, ...more);
+      };
+      /* as if it had just happened */
+      window.happens = (...events) => {
+        bar.state.events.push(...events);
+        bar.tick(1 / 60);
+        bar.tick(0.3);
+      };
+      window.ends = (over, more = {}) => {
+        Object.assign(bar.state, { over, moving: false }, more);
+        for (let i = 0; i < 5; i++) bar.tick(0.5);
+      };
+    });
+    const looks = async (step) => {
+      await see(step);
+      const wrong = await page.evaluate(() => {
+        const all = [...tight];
+        tight.clear();
+        return all;
+      });
+      check(!wrong.length, `${step}:`, wrong.join(", "));
+    };
+    const ids = await page.evaluate(() => bar.levels.map((l) => l.id));
+    for (const id of ids) {
+      await page.evaluate((id) => (bar.start(id), bar.tick(0.1)), id);
+      await looks(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      /* somebody still waits for each of the drinks, at each side */
+      await page.evaluate((id) => (bar.start(id), ends("empty")), id);
+      await see(`${id}, no glasses left`);
+    }
+    /* the words that fly up, at both edges */
+    for (const x of [0, 100])
+      for (const row of [2, 3, 4, 5, 6, 12]) {
+        await page.evaluate(
+          ([x, row]) => {
+            bar.start("full");
+            happens({ is: "merge", x, y: 100, k: 2, row, from: [x, 100], id: 1 });
+          },
+          [x, row],
+        );
+        await looks(`${row} in a row at ${x}`);
+      }
+    for (const x of [0, 100])
+      for (const [k, free] of [
+        [1, false],
+        [1, true],
+        [8, false],
+      ]) {
+        await page.evaluate(
+          ([x, k, free]) => {
+            bar.start("full");
+            happens({ is: "break", x, y: 100, vx: 0, vy: 0, k, how: "edge", free });
+            bar.tick(0.3);
+            bar.tick(0.2);
+          },
+          [x, k, free],
+        );
+        await looks(`${k === 8 ? "a cherry" : free ? "a free glass" : "a glass"} falls at ${x}`);
+      }
+    await page.evaluate(() => {
+      bar.start("evening");
+      happens({ is: "leave", guest: 1 }, { is: "leave", guest: 2 });
+    });
+    await looks("the long evening, two went home");
+    await page.evaluate(() => goBack());
+    await see("the long evening, pause");
+    /* every reason for a closed bar */
+    for (const [why, how, row, left] of [
+      ["the edge", "edge", 0, 0],
+      ["the cat", "cat", 0, 0],
+      ["the hatch", "hole", 0, 0],
+      ["a long row", "edge", 3, 0],
+      ["one went home", "edge", 0, 1],
+      ["two went home", "edge", 0, 2],
+      ["three went home", "edge", 0, 3],
+    ]) {
+      await page.evaluate(
+        ([how, row, left]) => {
+          bar.start("full");
+          bar.state.row = row;
+          const one = { is: "break", x: 50, y: 100, vx: 0, vy: 0, k: 1, how, free: false };
+          happens(...Array(3 - left).fill(one));
+          ends("broken", { broken: 3 - left, left });
+        },
+        [how, row, left],
+      );
+      await page.waitForSelector("#card #ag:visible");
+      await see(`closed: ${why}`);
+    }
+    /* what lies on the bar when the glasses are used up */
+    for (const [what, k] of [
+      ["the right one", 0],
+      ["a cherry", 8],
+      ["one too big", 7],
+    ]) {
+      await page.evaluate((k) => {
+        bar.start("two");
+        const kind = k || bar.bar.guests[0].want[0];
+        bar.state.glasses = [{ id: 99, k: kind, x: 50, y: 60, vx: 0, vy: 0 }];
+        ends("empty");
+      }, k);
+      await see(`used up, and there stands ${what}`);
+    }
+    /* each drink a guest can wait for */
+    for (let k = 1; k <= 7; k++) {
+      await page.evaluate((k) => {
+        bar.start("two");
+        const { want } = bar.bar.guests[0],
+          was = want[0];
+        want[0] = k;
+        ends("empty");
+        want[0] = was;
+      }, k);
+      await see(`somebody waits for drink ${k}`);
+    }
+    /* won in every way */
+    for (const [id, broken, left, rest] of [
+      ["first", 0, 0, 9],
+      ["first", 0, 0, 0],
+      ["sides", 1, 0, 0],
+      ["sides", 1, 1, 9],
+      [ids[ids.length - 1], 1, 0, 0],
+    ]) {
+      await page.evaluate(
+        ([id, broken, left, rest]) => {
+          bar.start(id);
+          ends("done", { broken, left, pushed: Math.max(0, bar.bar.glasses.length - rest) });
+        },
+        [id, broken, left, rest],
+      );
+      await page.waitForSelector("#card #ag:visible");
+      await see(`${id}, won with ${broken} broken, ${left} gone and ${rest} over`);
+    }
+    /* the long evening: a first best, a better one, a worse one */
+    for (const [was, now] of [
+      [0, 3],
+      [3, 12],
+      [12, 4],
+    ]) {
+      await page.evaluate(
+        ([was, now]) => {
+          bar.save.best = was;
+          bar.start("evening");
+          ends("broken", { got: [now, 0, 0], bestRow: 4, broken: 3 });
+        },
+        [was, now],
+      );
+      await page.waitForSelector("#card #ag:visible");
+      await see(`the long evening, ${now} after ${was}`);
+    }
+    for (const n of [30, 45]) {
+      await page.evaluate((n) => {
+        bar.save.done = Object.fromEntries(bar.levels.slice(0, n).map((l) => [l.id, 2]));
+        bar.menu();
+      }, n);
+      await see(`the menu after the first ${n}`);
+    }
+    /* the ad to its end */
+    await page.evaluate(() => document.querySelector("#watch").click());
+    let said = "";
+    for (let i = 0; i < 600 && (await page.evaluate(() => bar.mode)) === "ad"; i++) {
+      const now = await page.evaluate(() => (bar.tick(0.1), document.querySelector("#cap").textContent));
+      if (now !== said) await looks(`the ad: ${(said = now)}`);
+    }
+  },
   "after-the-rain": async (page, see, check) => {
     const until = (ok) =>
       page.evaluate((ok) => {
