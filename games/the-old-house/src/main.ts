@@ -479,8 +479,8 @@ const leaf = () => {
     `<h2>${head}</h2>${text ? `<p>${esc(text)}</p>` : ""}${last && isToday() ? `<p>${save.today.row > 1 ? `<b>${save.today.row} days in a row.</b> ` : ""}There's a new case tomorrow.</p>` : ""}${last && c.keep ? `<p class="told good">${img(c.keep.id)}<span><b>${esc(c.keep.name)}.</b> ${esc(c.keep.look)}</span></p>` : ""}${last && !isToday() ? `<p class="n">${n === 2 ? '<s class="star on"></s> Solved with the first answer.' : '<s class="star"></s> The star is for the first answer.'}</p>` : ""}<div class="ends"><button class="go" id="nx">${last ? (to ? "The next room" : more ? NEW[next] : "The house") : "Go on"}</button>${last ? `<div class="two"><button id="ag">Again</button>${to || more ? '<button id="mn">The house</button>' : ""}</div>` : ""}</div>`,
     "low",
   );
-  /* the first page comes by itself: whoever is still tapping leaves it there */
-  if (!page) settle($("card"));
+  /* whoever is still tapping leaves the first page there, and doesn't begin the next room with the last one */
+  if (!page || last) settle($("card"));
   $("nx").onclick = () => {
     if (!last) {
       page++;
