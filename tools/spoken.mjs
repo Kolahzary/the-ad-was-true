@@ -1,5 +1,6 @@
 // Part of browser.mjs: the pages that speak another language, in that language, on the smallest phone. Nothing may be cut off, stand outside
 // the screen, be too small to read or still be in English.
+import { visit as persian } from "../games/spell-your-way-out-fa/visit.mjs";
 import { LANGUAGES, has } from "./texts.mjs";
 
 /** What is wrong with the texts that can be seen now. */
@@ -53,6 +54,7 @@ const sameLoose = async () => {
 
 /** What to look at in each game, after its ad, menu and pause card. see(step) looks. */
 const GAMES = {
+  "spell-your-way-out-fa": persian,
   "dig-to-the-fish": async (page, see) => {
     for (const id of await page.evaluate(() => digfish.levels.map((l) => l.id))) {
       await page.evaluate((id) => digfish.go(id), id);

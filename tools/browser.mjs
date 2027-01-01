@@ -6870,6 +6870,17 @@ const JUST_WON = {
     0,
     20,
   ],
+  "spell-your-way-out-fa": [
+    "spell",
+    (it) => {
+      for (const w of it.scene.ways[0]) {
+        for (let n = 0; it.busy && n < 900; n++) it.tick(0.05);
+        for (const key of [...w, "Enter"]) dispatchEvent(new KeyboardEvent("keydown", { key }));
+      }
+    },
+    0,
+    20,
+  ],
   /* the scissors are put down, and the day comes that it was for */
   "the-barber": [
     "barber",
