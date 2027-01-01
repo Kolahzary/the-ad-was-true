@@ -1,14 +1,14 @@
 {
-  "The scene. What happens in it is told in words above.": "صحنه. هر چی توش می‌شه، بالا نوشته می‌شه.",
+  "The scene. What happens in it is told in words above.": "صحنه. هر چی توش اتفاق می‌افته، بالا نوشته می‌شه.",
   "Scenes": "صحنه‌ها",
   "The things you found": "چیزهایی که پیدا کردی",
   "Letters": "حرف‌ها",
   "What could help?": "چی به دردش می‌خوره؟",
-  "Mix the letters": "قاتی کردن حرف‌ها",
+  "Mix the letters": "قاطی کردن حرف‌ها",
   "Spell your way out": "برو نون بگیر",
   "Take the last letter back": "پاک کردن حرف آخر",
   "Take this word": "همین کلمه",
-  "Swipe from letter to letter": "انگشتت رو از حرفی به حرف دیگه بکش",
+  "Swipe from letter to letter": "انگشتت رو از یه حرف به حرف دیگه بکش",
   "Missing letter": "حرف گم‌شده",
   "ha": "هه",
   "{n} of {all} things found. Show them": "{n} چیز از {all} تا پیدا شده. نشونشون بده",
@@ -30,9 +30,9 @@
   "There is more in these letters. Something that moves by itself. {n} letters.": "هنوز یه چیزی مونده: خودش راه می‌ره. {n} حرفیه.",
   "There is more in these letters. Something heavy, mind the toes. {n} letters.": "هنوز یه چیزی مونده: سنگینه، مواظب پات باش. {n} حرفیه.",
   "There is more in these letters. Something that makes a noise. {n} letters.": "هنوز یه چیزی مونده: صدا می‌ده. {n} حرفیه.",
-  "There is more in these letters. Something for his head. {n} letters.": "هنوز یه چیزی مونده: پوشیدنیه. {n} حرفیه.",
+  "There is more in these letters. Something for his head. {n} letters.": "هنوز یه چیزی مونده: واسه سر و صورتشه. {n} حرفیه.",
   "There is more in these letters. Something big, to stand next to him. {n} letters.": "هنوز یه چیزی مونده: بزرگه، قد خودش. {n} حرفیه.",
   "There is more in these letters. Something to look at. {n} letters.": "هنوز یه چیزی مونده: تماشاییه. {n} حرفیه.",
   "There is more in these letters. Somebody who comes by. {n} letters.": "هنوز یه چیزی مونده: یکیه که از راه می‌رسه. {n} حرفیه.",
-  "There is more in these letters. Something that happens to him. {n} letters.": "هنوز یه چیزی مونده: سر خودش میاد. {n} حرفیه."
+  "There is more in these letters. Something that happens to him. {n} letters.": "هنوز یه چیزی مونده: براش اتفاق می‌افته. {n} حرفیه."
 }

@@ -743,8 +743,9 @@ export const THINGS: Record<string, Thing> = {
   نان: T("food", "نون! خود خودش!", (g) => bread(g)),
   نمک: T("look", "نمک. الان بانمک‌تر شد.", (g) => pile(g, "#fff", "#c6ccdf")),
   نمکدان: T("look", "نمک خورد و نمکدون رو نشکست. آفرین.", salt),
+  /* not for his head, so no "wear": the thought about what is missing would send people the wrong way */
   دامن: T(
-    "wear",
+    "look",
     "دامن چین‌دار. می‌چرخه هم!",
     (g) => {
       poly(g, [-9, -14, 9, -14, 22, 14, -22, 14]);

@@ -37,6 +37,11 @@ const check = (t, max, where) => {
   assert(!/[يكةىa-zA-Z0-9?,;]/.test(t), `${where}: not Persian: ${t}`);
   assert((t.match(/«/g) ?? []).length === (t.match(/»/g) ?? []).length, `${where}: a quote stays open: ${t}`);
 };
+/** Whether a sentence gives a word away: the word itself, also with an ending or behind a half-space, or nearly all of it. */
+const tells = (t, word) =>
+  t
+    .split(/[^آ-ی]+/)
+    .some((p) => p === word || (word.length > 2 && p.startsWith(word)) || (p.length > 3 && word.startsWith(p)));
 function* steps(scene, S, word) {
   const at = { x: S.hero.x, y: S.hero.y, face: S.hero.face },
     film = perform(scene, S, word, at);
@@ -92,6 +97,8 @@ for (const scene of levels) {
     `${scene.id}: a letter that is written in another way`,
   );
   check(scene.intro, 78, `${scene.id} intro`);
+  for (const w of scene.ways.flat())
+    for (const t of [scene.intro, scene.late ?? ""]) assert(!tells(t, w), `${scene.id} says ${w} before he can: ${t}`);
   for (const t of [scene.won, scene.done, scene.late]) if (t) check(t, 72, scene.id);
   assert(scene.name.length <= 14, `${scene.id}: long name`);
   for (const w in scene.words) assert(THINGS[w] && fits(w, scene.letters), `${scene.id}: ${w} can't be spelled`);
@@ -138,7 +145,7 @@ for (const scene of levels) {
       const S = path.length ? run(scene, path.slice(0, -1), path.at(-1)).S : begin(scene),
         [line, word] = scene.stuck(S);
       check(line, 82, `${scene.id} thought`);
-      assert(!line.split(/[^آ-ی\u200c]+/).includes(word), `${scene.id}: the thought says the word: ${line}`);
+      assert(!tells(line, word), `${scene.id}: the thought says the word: ${line}`);
       assert(THINGS[word] && fits(word, now(scene, S)), `${scene.id}: bad thought`);
       path.push(word);
       at = after.get(`${at}>${word}`);
@@ -166,6 +173,9 @@ for (const scene of levels) {
     );
   }
 }
+/* "something for his head" is said of everything he wears */
+for (const [w, t] of Object.entries(THINGS))
+  if (t.kind === "wear") assert(["فر", "کلاه", "ریش", "باند"].includes(w), `${w} is not for his head`);
 /* things, reactions and words left out: each word is in one of them only */
 for (const [w, t] of Object.entries(THINGS)) {
   check(t.say, 62, w);

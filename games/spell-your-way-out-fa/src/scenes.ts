@@ -130,7 +130,7 @@ const home1: Scene = {
   id: "fa-home",
   name: "خونه",
   letters: "زنگر",
-  intro: "مامان: «بدو یه نون بگیر، مهمون داریم!» و هنوز داره یادش میاد.",
+  intro: "مامان: «بدو یه نون بگیر، مهمون داریم!» هی یادش میاد چی کمه.",
   won: "در رفت!",
   start: (S) => {
     S.hero.x = 62;
@@ -176,7 +176,7 @@ const home1: Scene = {
       S.v.talk = 1;
       mood(m, "happy", "carry");
       S.cue("talk", 176, 160);
-      S.say("«الو؟ خواهر!» یعنی دو ساعت. کمِ کم.");
+      S.say("«الو؟ سلام آبجی!» یعنی حداقل دو ساعت.");
       yield* wait(2);
       yield* creep(S, 262);
       S.cue("creak");
@@ -234,7 +234,7 @@ const home1: Scene = {
     },
     رگ: shows("رگ", "رگ خواب مامان رو بلده. یه صداست، از روی اون میز.", 2.4, "sly"),
   },
-  stuck: () => ["اگه فقط حواسش پرت شه… خاله همیشه همین موقع‌ها تماس می‌گیره.", "زنگ"],
+  stuck: () => ["اگه فقط حواسش پرت شه… خاله همیشه همین موقع‌ها تلفن می‌کنه.", "زنگ"],
   ways: [["زنگ"]],
 };
 
@@ -339,7 +339,7 @@ const shoes: Scene = {
       yield* arc(p, 186, 196, 50, 0.6, 6);
       S.cue("land", 186, 200);
       S.shake = 4;
-      S.say("یه کفش دیگه هم رفت قاتی بقیه. عالی شد.");
+      S.say("یه کفش دیگه هم رفت قاطی بقیه. عالی شد.");
       mood(S.hero, "sad", "shrug");
       yield* wait(2);
       gone(S, p, false);
@@ -365,7 +365,7 @@ const shoes: Scene = {
         S.cue("drip", S.hero.x + 10, 210);
         yield* wait(0.45);
       }
-      S.say("اشکش ریخت تو یه کفش. حالا اون یکی خیسه.");
+      S.say("اشکش ریخت تو یه کفش. حالا اونم خیس شد.");
       yield* wait(1.9);
     },
     *کف(S) {
@@ -380,7 +380,7 @@ const shoes: Scene = {
       const p = add(S, "فک", 400, 250, { flip: true });
       yield* to(p, { x: 286 }, 0.9, even);
       S.cue("beast");
-      S.say("یه فک. کفش لازم نداره. خوش به حالش.");
+      S.say("یه فُک. کفش لازم نداره. خوش به حالش.");
       mood(S.hero, "love", "stand");
       yield* wait(2);
       p.flip = false;
@@ -442,7 +442,7 @@ const yard: Scene = {
   id: "fa-yard",
   name: "بفرما!",
   letters: "سفرهد",
-  intro: "همسایه سر ناهاره: «بفرما! یه لقمه! مگه می‌ذارم گرسنه بری؟»",
+  intro: "همسایه سر ناهاره: «بفرما! یه لقمه! مگه می‌ذارم گشنه بری؟»",
   won: "خوش بگذره!",
   start: (S) => {
     S.hero.x = 54;
@@ -471,7 +471,7 @@ const yard: Scene = {
       yield* wait(2.1);
       mood(m, "wow", "up");
       S.cue("talk", m.x, 160);
-      S.say("«ای وای! برو، برو! از راه نمونی!»");
+      S.say("«وای، جا نمونی!»");
       yield* wait(1.7);
       S.cue("creak");
       yield* both(open(S), walk(S.hero, 282, 150));
@@ -580,7 +580,7 @@ const yard: Scene = {
       gone(S, p);
     },
   },
-  stuck: () => ["«نه» قبول نیست. یه بهونه لازم داره: باید همین الان بره جای دور.", "سفر"],
+  stuck: () => ["«نه» قبول نیست. یه بهونه می‌خواد: الان باید بره یه جای دور.", "سفر"],
   ways: [["سفر"]],
 };
 
@@ -595,7 +595,7 @@ const gate: Scene = {
   id: "fa-gate",
   name: "دم در",
   letters: "کلاهبآ",
-  late: "یه جای چرخ خالیه. یه الف بی‌کلاه نشسته رو دیوار.",
+  late: "رو چرخ حرف‌ها یه جا خالیه. اون الف رو دیوار چی می‌خواد؟",
   intro: "دم در. یعنی جایی که خداحافظی تازه شروع می‌شه.",
   won: "به سلامت!",
   start: (S) => {
@@ -736,7 +736,7 @@ const gate: Scene = {
       S.cue("whoosh");
       mood(h, "happy", "up");
       yield* to(h, { y: 206 }, 0.6);
-      S.say("بال درآورد از خوشحالی. فقط تا اینجا بالا می‌ره.");
+      S.say("بال درآورد از خوشحالی. ولی از همین‌جا بالاتر نمی‌ره.");
       yield* wait(1.4);
       yield* to(h, { y: 250 }, 0.3, drop);
       S.v.wings = 0;
@@ -752,7 +752,7 @@ const gate: Scene = {
       const h = S.hero;
       mood(h, "love", "up");
       S.cue("opera");
-      S.say("باله، وسط کوچه! «یه بار دیگه! یه بار دیگه!»");
+      S.say("رقص باله، وسط کوچه! «یه بار دیگه! یه بار دیگه!»");
       for (let i = 0; i < 10; i++) {
         h.face = -h.face;
         h.pose = i % 4 < 2 ? "up" : "hop";
@@ -774,20 +774,32 @@ const gate: Scene = {
       const w = S.others.host;
       yield* walk(S.hero, 110);
       yield* walk(w, 84, 100);
-      for (let i = 0; i < 3; i++) {
-        S.cue("kiss", 97, 176);
-        yield* to(S.hero, { rot: i % 2 ? 0.12 : -0.12 }, 0.2);
-        yield* wait(0.25);
-      }
-      yield* to(S.hero, { rot: 0 }, 0.1);
-      S.say("سه تا ماچ. رسمه. بعد، محض احتیاط، سه تای دیگه.");
-      yield* wait(2);
+      /* cheek to cheek, as it is done: three times, and once more round */
+      const round = function* (sec: number): Script {
+        for (let i = 0; i < 3; i++) {
+          S.cue("tick", 97, 176);
+          yield* both(
+            to(S.hero, { rot: i % 2 ? 0.12 : -0.12 }, sec * 0.45),
+            to(w, { rot: i % 2 ? 0.12 : -0.12 }, sec * 0.45),
+          );
+          yield* wait(sec * 0.55);
+        }
+        yield* both(to(S.hero, { rot: 0 }, 0.1), to(w, { rot: 0 }, 0.1));
+      };
+      mood(S.hero, "happy", "stand");
+      mood(w, "happy", "stand");
+      S.say("روبوسی! سه تا، رسمه.");
+      yield* round(0.5);
+      yield* wait(0.3);
+      S.say("بعد محض احتیاط یه دور دیگه.");
+      yield* round(0.5);
+      yield* wait(0.5);
     },
   },
   stuck: (S) =>
     S.did.letter
       ? ["خداحافظی یه پایان رسمی می‌خواد. پشت سر مسافر چی می‌ریزن؟", "آب"]
-      : ["اون الف رو دیوار داره می‌لرزه. سرش هم لخته.", "کلاه"],
+      : ["اون الف رو دیوار داره می‌لرزه. سرش یخ کرده.", "کلاه"],
   ways: [["کلاه", "آب"]],
 };
 
@@ -822,7 +834,7 @@ const football: Scene = {
   id: "fa-lane",
   name: "گل کوچیک",
   letters: "توپره",
-  intro: "«عمو! توپمون افتاد خونه‌ی همسایه! بی‌توپ نمی‌ذاریم رد شی!»",
+  intro: "«عمو! شوتش کردیم افتاد تو حیاط! تا یکی نیاری رد نمی‌شی!»",
   won: "گل!",
   start: (S) => {
     S.hero.x = 54;
@@ -910,7 +922,7 @@ const football: Scene = {
       S.v.net = 1;
       S.cue("pop", 294, 200);
       kids(S, "love", "up");
-      S.say("دروازه تور دار شد! حالا تا شب بازی می‌کنن.");
+      S.say("دروازه توردار شد! حالا تا شب بازی می‌کنن.");
       yield* wait(2.3);
     },
     *پتو(S) {
@@ -925,12 +937,22 @@ const football: Scene = {
     },
     *پر(S) {
       yield* take(S, "پر", 0.5);
-      yield* walk(S.hero, 144);
-      S.hero.pose = "reach";
-      mood(S.others.one, "happy", "laugh");
-      S.cue("laugh", 168, 190);
-      S.say("غلغلک! «نکن عمو! هه هه! ولی رد نمی‌شی!»");
-      yield* wait(2.2);
+      const k = S.others.keeper,
+        p = let_go(S);
+      S.cue("whoosh");
+      yield* arc(p, 282, 198, 70, 1, 6.28);
+      mood(k, "dizzy", "up");
+      S.say("پر رفت تو دماغ دروازه‌بان. هاپچه! ولی هنوز راه رو بستن.");
+      yield* wait(0.7);
+      /* out it comes again */
+      S.cue("honk", 282, 190);
+      S.shake = 5;
+      mood(k, "wow", "hop");
+      for (const q of ["one", "two"]) mood(S.others[q], "happy", "laugh");
+      yield* arc(p, 120, 120, 30, 0.5, -9);
+      gone(S, p);
+      mood(k, "angry", "stand");
+      yield* wait(1.4);
     },
     *تره(S) {
       yield* take(S, "تره", 0.5);
@@ -942,8 +964,10 @@ const football: Scene = {
     },
     *پوره(S) {
       yield* take(S, "پوره", 0.5);
-      S.hero.hold = undefined;
-      const p = add(S, "پوره", 160, 200);
+      const p = let_go(S);
+      S.others.one.pose = "carry";
+      yield* arc(p, 150, 206, 40, 0.5);
+      yield* wait(0.3);
       S.others.one.pose = "up";
       yield* arc(p, S.hero.x + 4, 184, 40, 0.5, -7);
       S.cue("squish", S.hero.x, 184);
@@ -951,7 +975,7 @@ const football: Scene = {
       S.hero.tint = "#f7dc86";
       mood(S.hero, "dizzy", "shrug");
       kids(S, "happy", "laugh");
-      S.say("پوره رو دادن دست بچه‌ها. اشتباه بود.");
+      S.say("پوره رو داد دست بچه‌ها. اشتباه بزرگی بود.");
       yield* wait(2);
       S.hero.tint = undefined;
     },
@@ -998,8 +1022,8 @@ const football: Scene = {
   },
   stuck: (S) =>
     S.did.ball
-      ? ["همون کلمه، یه معنی دیگه. یکیش گرده، یکیش بوم می‌کنه.", "توپ"]
-      : ["تا چیزشون برنگرده، کوچه بسته‌ست. گرده و راه‌راه.", "توپ"],
+      ? ["همون کلمه، یه معنی دیگه. یکیش گرده، یکیش شلیک می‌کنه.", "توپ"]
+      : ["تا اون گرد و راه‌راهه برنگرده، کوچه بسته‌ست.", "توپ"],
   ways: [["توپ", "توپ"]],
 };
 
@@ -1152,7 +1176,7 @@ const jam: Scene = {
       S.v.smell = 1;
       S.cue("love", 180, 180);
       mood(S.hero, "love");
-      S.say("شیشه‌ها همه اومدن پایین. «به‌به! یاس! دو تومن؟»");
+      S.say("شیشه‌ها همه اومد پایین. «به‌به! یاس! چند می‌دی؟»");
       yield* wait(2.3);
       S.v.smell = 0;
     },
@@ -1333,10 +1357,10 @@ const baker: Scene = {
     },
     *کرگس(S) {
       const p = add(S, "کرگس", 420, 40, { flip: true });
-      /* on the hat of the last one */
+      /* on the hat of the man right before him */
       yield* to(p, { x: 124, y: 181 }, 0.9);
       S.cue("beast");
-      S.say("کرگس نشست رو کلاه نفر آخر. یعنی خیلی طول می‌کشه.");
+      S.say("کرگس نشست رو کلاه نفر جلویی. یعنی خیلی طول می‌کشه.");
       mood(S.hero, "wow", "stand");
       yield* wait(2.3);
       yield* to(p, { x: -50, y: 0 }, 0.8);
@@ -1344,7 +1368,12 @@ const baker: Scene = {
     },
     *نرگس(S) {
       if (S.did.free) {
-        yield* shows("نرگس", "گل نرگس. آورد واسه نونوا. اون عطسه‌ش گرفت.")(S);
+        const c = S.others.cook;
+        yield* gives(S, "نرگس", 244, c, "گل نرگس داد به نونوا. بنده خدا عطسه‌ش گرفت.", 1);
+        S.cue("honk", c.x, 170);
+        S.shake = 5;
+        mood(c, "dizzy", "up");
+        yield* wait(1.3);
         return;
       }
       yield* gives(S, "نرگس", 96, S.others.a, "گل نرگس! «مرسی پسرم. ولی نوبتم رو نمی‌دم.»", 2.3);
@@ -1546,7 +1575,7 @@ const fees: Scene = {
       yield* arc(p, b.x, 150, -30, 0.9);
       S.cue("ouch", b.x, 170);
       mood(b, "dizzy", "hop");
-      S.say("نیش خورد. حالا زبونش هم نیش‌دارتر شد.");
+      S.say("مدیر نیش خورد. حالا زبونش هم نیش‌دارتر شد.");
       yield* wait(1.9);
       yield* to(p, { x: 400, y: 60 }, 0.7);
       gone(S, p, false);
@@ -1576,10 +1605,10 @@ const fees: Scene = {
   },
   stuck: (S) =>
     S.did.tap
-      ? ["خوردنی، چکه‌کن… همون کلمه یه معنی سوم هم داره. اون یکی یال داره.", "شیر"]
+      ? ["یکی خوردنیه، یکی چکه می‌کنه… معنی سومش یال داره.", "شیر"]
       : S.did.milk
         ? ["یه کلمه، سه تا معنی. این تازه اولیش بود.", "شیر"]
-        : ["دست خالی که نمی‌شه. یه چیزی باید دهنش رو شیرین کنه.", "شیرینی"],
+        : ["دست خالی که نمی‌شه. یه چیزی از قنادی که دهنش پر شه.", "شیرینی"],
   ways: [["شیرینی"], ["شیر", "شیر", "شیر"]],
 };
 
@@ -1718,7 +1747,7 @@ const lift: Scene = {
     *کک(S) {
       const h = S.hero;
       S.cue("itch");
-      S.say("کک افتاد به جونش! تا طبقه‌ی اول می‌پره. فقط کک.");
+      S.say("کک افتاد به جونش! تا طبقه‌ی اول پرید. فقط خود کک.");
       for (let i = 0; i < 9; i++) {
         mood(h, i % 2 ? "dizzy" : "wow", i % 2 ? "up" : "hop");
         yield* wait(0.24);
@@ -1740,8 +1769,8 @@ const lift: Scene = {
   },
   stuck: (S) =>
     S.did.string
-      ? ["بند داره. حالا یه چیزی که خودش می‌ره بالا، مثل جشن تولد.", "بادکنک"]
-      : ["پله نه. باید پرواز کنه. ولی اول یه چیزی که باهاش ببنده.", "بند"],
+      ? ["بند داره. حالا یه چیزی می‌خواد که بره بالا، مال جشن تولد.", "بادکنک"]
+      : ["پله نه. باید پرواز کنه. ولی اول یه چیزی واسه بستن می‌خواد.", "بند"],
   ways: [["بند", "بادکنک"]],
 };
 
@@ -1837,7 +1866,18 @@ const table: Scene = {
       yield* wait(0.5);
       S.out = true;
     },
-    نمک: shows("نمک", "بانمک شد. ولی نون نشد.", 2, "sly"),
+    *نمک(S) {
+      const m = S.others.mum;
+      yield* take(S, "نمک", 0.5);
+      S.hero.mood = "sly";
+      yield* wait(0.4);
+      mood(m, "angry", "shrug");
+      S.cue("talk", m.x, 160);
+      S.say("مامان: «خیلی بانمکی! ولی این که نون نمی‌شه.»");
+      yield* wait(1.2);
+      mood(S.hero, "sad");
+      yield* wait(1.1);
+    },
     *نمکدان(S) {
       yield* gives(S, "نمکدان", 88, S.others.mum, "«نمکدون که سر سفره‌ست! گفتم نون! نــون!»", 2.3);
     },
@@ -1944,7 +1984,7 @@ const table: Scene = {
   ways: [["نان"]],
 };
 export const chapters: { title: string; blurb: string; levels: Scene[] }[] = [
-  { title: "فقط یه نون", blurb: "هر چی بنویسی، می‌شه.", levels: [home1, shoes, yard, gate] },
+  { title: "فقط یه نون", blurb: "هر چی بنویسی، واقعی می‌شه.", levels: [home1, shoes, yard, gate] },
   { title: "راه دراز نونوایی", blurb: "بعضی کلمه‌ها دو تا معنی دارن.", levels: [football, jam, baker] },
   { title: "تا طبقه‌ی پنجم", blurb: "نون داغه. خونه نزدیکه. تقریباً.", levels: [fees, lift, table] },
 ];
