@@ -1,5 +1,5 @@
 // The other languages: no sentence missing or left over, the same places for numbers in each, and what the letters need. See texts/README.md.
-import { LANGUAGES, PAGES, english, has, translated } from "../tools/texts.mjs";
+import { LANGUAGES, PAGES, english, has, onlyIn, translated } from "../tools/texts.mjs";
 
 export const testTexts = async (ok) => {
   const places = (s) => (s.match(/\{\w+\}|<\/?\w+>/g) ?? []).sort().join(" "),
@@ -34,7 +34,8 @@ export const testTexts = async (ok) => {
         if (l === "tr" && /^(Only )?\d+% (?!more|faster)/.test(s))
           ok(/%\d+'/.test(said), who, "one percent of whom?", said);
         ok(said === ", " || said === "، " || said === said.trim(), who, "has a space at an end:", said);
-        /* one English sentence is one sentence in every language, wherever it stands */
+        /* one English sentence is one sentence in every language, wherever it stands. Only a game made in one language has its own name and words */
+        if (onlyIn()[page]) continue;
         ok((everywhere.get(s) ?? said) === said, who, "says", said, "and elsewhere", everywhere.get(s));
         everywhere.set(s, said);
       }

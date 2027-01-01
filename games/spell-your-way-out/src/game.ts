@@ -15,7 +15,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
-import { t } from "../../../shared/texts";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { cast, icon } from "./figures";
@@ -76,7 +76,7 @@ const found = () => all().filter(knows).length;
 const solved = () => !!save.done[scene.id];
 /** What the light bulb helps with now, and the word for it. */
 const aim = () => goal(scene, S, solved(), knows);
-const label = (id: string) => list.label(id);
+const label = (id: string) => figures(list.label(id));
 
 /* ---------- where things are ---------- */
 const cv = $("cv") as HTMLCanvasElement,
@@ -186,7 +186,7 @@ const paint = (bad = false) => {
       ? `<button class="del" aria-label="${t("Take the last letter back")}"><svg viewBox="0 0 24 24"><path d="M8 5h13v14H8l-6-7zM12 9l5 6m0-6-5 6"/></svg></button>`
       : "") +
     pieces(path.length ? word() : film && (isThing(last) || REACTIONS[last]) ? last : "")
-      .map((c) => `<b>${c}</b>`)
+      .map((c) => `<b${V.joined ? ' class="whole"' : ""}>${c}</b>`)
       .join("") +
     (tapped && path.length > 1
       ? `<button class="ok" aria-label="${t("Take this word")}"><svg viewBox="0 0 24 24"><path d="m4 12 6 6L20 6"/></svg></button>`
@@ -398,7 +398,7 @@ const cue = (what: string, x = S.hero.x, y = S.hero.y - 60) => {
   else if (what === "stink") bits.burst(x, y, 12, ["#9ac45a", "#c4d86a"], 60, -60, 8, 1.2);
   else if (what === "opera" || what === "sing") float("♪", x + 20, y - 20, C.gold, 4, 24);
   else if (what === "kiss" || what === "love") float("♥", x, y, C.red, 3, 24);
-  else if (what === "laugh") float("ha", x + 30, y - 10, "#fff", 3, 19);
+  else if (what === "laugh") float(t("ha"), x + 30, y - 10, "#fff", 3, 19);
   else if (what === "gift" || what === "yay")
     bits.burst(x, y, 22, [C.gold, C.red, "#7fd0ff", "#fff"], 200, 240, 4, 1.2, 2);
   else if (what === "thud") bits.burst(x, y, 9, ["#cbbfe6", "#fff"], 120, 200, 4, 0.5);
