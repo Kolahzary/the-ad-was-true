@@ -24,7 +24,7 @@ writeFileSync(join(DIST, "previews/games.json"), JSON.stringify(named));
 writeFileSync(
   join(DIST, "settings.html"),
   readFileSync(join(ROOT, "site/settings.html"), "utf8").replace("/*PROGRESS*/", () =>
-    ["progress.js", "step.js", "devices.js", "qr.js"]
+    ["again.js", "progress.js", "step.js", "devices.js", "qr.js"]
       .map((f) =>
         withAddress(f)
           .replace(/^(import|export) .*from ".*";$/gm, "")
