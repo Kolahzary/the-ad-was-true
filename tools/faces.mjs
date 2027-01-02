@@ -67,6 +67,11 @@ export const LEVELS = {
     from: "scenes.ts",
     list: (m) => m.levels.map(({ id, letters, ways }) => ({ id, letters, ways })),
   },
+  "spell-your-way-out-tr": {
+    save: "spelltr",
+    from: "scenes.ts",
+    list: (m) => m.levels.map(({ id, letters, ways }) => ({ id, letters, ways })),
+  },
   "spell-your-way-out-fa": {
     save: "spellfa",
     from: "scenes.ts",
@@ -140,6 +145,7 @@ export const SETS = {
   "small-fish-big-sea": [15, 10],
   "something-is-wrong": [36, 12],
   "spell-your-way-out": [25, 15],
+  "spell-your-way-out-tr": [10],
   "spell-your-way-out-fa": [10],
   "the-barber": [16, 12],
   "the-bus-that-grows": [20, 12],

@@ -132,6 +132,7 @@ const NEVER_LOST = [
   "fins-or-shoes",
   "magicians-rings",
   "spell-your-way-out",
+  "spell-your-way-out-tr",
   "spell-your-way-out-fa",
   "the-long-net",
   "the-mending-shop",
@@ -207,6 +208,17 @@ for (const g of GAMES) {
     "a tile without a title or text",
     tiles(),
   );
+  /* on no start page two games have the same name: a game made in one language stands beside the translated name of another */
+  for (const l of ["en", "tr", "fa"]) {
+    const texts = l === "en" ? {} : JSON.parse(read(`site/texts/${l}.json`)),
+      names = tiles().map((t) => (t.only ? t.title : (texts[t.title] ?? t.title)));
+    ok(
+      new Set(names).size === names.length,
+      l,
+      "two games are called",
+      names.filter((n, i) => names.indexOf(n) < i),
+    );
+  }
 }
 
 /* ---------- the copy for offline: on the website, never in the app ---------- */
@@ -262,7 +274,7 @@ for (const [src, want] of [
   /* sent through a chat, it may come back with words around it and broken into lines */
   for (const c of [code, `My games: ${code} bye`, code.replace(/(.{40})/g, "$1\n")])
     ok(JSON.stringify((await unpack(c)).saves) === JSON.stringify(saves), "came back different");
-  ok(describe(saves) === "239 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
+  ok(describe(saves) === "243 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
   ok(describe({}) === "nothing yet", "nothing is", describe({}));
 
   const says = async (c) =>
@@ -913,6 +925,7 @@ const start = (stored) => {
       "keep-them-warm",
       "the-last-train",
       "spell-your-way-out",
+      "spell-your-way-out-tr",
       "spell-your-way-out-fa",
       "the-bus-that-grows",
       "one-week-at-the-court",
@@ -953,6 +966,7 @@ const start = (stored) => {
       warm: ___,
       train: ____,
       spell: _____,
+      spelltr: _spelltr,
       bus: ______,
       court: _______,
       bar: ________,

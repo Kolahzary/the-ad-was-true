@@ -1318,6 +1318,18 @@ const madeInTurkish = async (page, check, look) => {
     if (title)
       check(all.at(-1)[1] && head === title, language, "the Turkish game is not at the end:", JSON.stringify(all));
     else check(all[0][1], "in Turkish the Turkish game is not among the others:", JSON.stringify(all));
+    /* also on the Persian page: otherwise the full stop stands before the last word */
+    const runs = await page.evaluate(
+      (game) =>
+        ["h2", "p"].map((q) => getComputedStyle(document.querySelector(`a.game[href^="${game}/"] ${q}`)).direction),
+      game,
+    );
+    check(
+      runs.every((d) => d === "ltr"),
+      language,
+      "the Turkish tile runs",
+      runs.join(),
+    );
     if (title) await page.locator(`a[href^="${game}/"]`).scrollIntoViewIfNeeded();
     await look(`made in Turkish ${language}`);
   }
@@ -9281,6 +9293,17 @@ const JUST_WON = {
   "something-is-wrong": ["wrong", DAILY["something-is-wrong"]],
   /* the last letter, and he begins to walk */
   "spell-your-way-out": [
+    "spell",
+    (it) => {
+      for (const w of it.scene.ways[0]) {
+        for (let n = 0; it.busy && n < 900; n++) it.tick(0.05);
+        for (const key of [...w, "Enter"]) dispatchEvent(new KeyboardEvent("keydown", { key }));
+      }
+    },
+    0,
+    20,
+  ],
+  "spell-your-way-out-tr": [
     "spell",
     (it) => {
       for (const w of it.scene.ways[0]) {
