@@ -13,7 +13,7 @@ import {
   starRow,
   t,
 } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { advice, begin, here, keepOf, starsOf, step, wayTo, type Camp, type Event, type Say } from "./camp";
 import { AD, chapters, days, type Day, type Thing } from "./days";
 import { LEFT, far, type Spot } from "./places";
@@ -206,6 +206,7 @@ const menu = () => {
       start(now.id);
     };
   }
+  tellMore(save, (n) => t("{n} new days are waiting!", { n }));
   tellUpdated(save, $("chapters"));
 };
 
