@@ -114,8 +114,8 @@ export const asks = (between, game, store, levels, built) => {
     const won = done(),
       order = mine().levels.map(([k]) => k);
     if (!won[id] || !(id === order.at(-1) || order.every((k) => won[k]))) return;
-    /* a card in the middle of the level: whoever plays the last one once more */
-    if (!between.level.touched) return;
+    /* a card in the middle of the level: whoever plays one once more */
+    if (!between.level.won) return;
     const rows = c.querySelectorAll(".two, .two2, .go"),
       big = c.querySelector(".go:not(.alt)");
     if (!rows.length) return;

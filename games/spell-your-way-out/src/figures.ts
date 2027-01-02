@@ -1,10 +1,10 @@
 // How a thing sits on somebody's head or in their hands, and the small pictures of things.
 import * as A from "./art.ts";
 import type { Body, G } from "./art.ts";
-import { THINGS } from "./things.ts";
+import { film, THINGS } from "./things.ts";
 import type { Stage } from "./stage.ts";
 /** Things that stand on their feet are held a bit lower. */
-const stands = (w: string) => ["beast", "big"].includes(THINGS[w].kind) || w === "FEET";
+const stands = (w: string) => ["beast", "big"].includes(THINGS[w].kind) || film(w) === "FEET";
 export const thing = (g: G, w: string, x: number, y: number, t: number, s = 1, rot = 0, flip = false) => {
   g.save();
   g.translate(x, y);
@@ -31,14 +31,14 @@ const WORN: Record<string, [number, number, number, number]> = {
 export const person = (g: G, b: Body, t: number) => {
   if (b.hide) return;
   b.t = t + (b.look === "hero" ? 0 : 1.7);
-  if (b.wear === "CAPE") {
+  if (b.wear && film(b.wear) === "CAPE") {
     g.save();
     g.translate(b.x - b.face * 5, b.y - 26);
     g.rotate((b.rot ?? 0) + Math.sin(t * 6) * 0.08);
-    THINGS.CAPE.draw(g, t);
+    THINGS[b.wear].draw(g, t);
     g.restore();
   }
-  const w = b.wear && WORN[b.wear];
+  const w = b.wear && (THINGS[b.wear].worn ?? WORN[film(b.wear)]);
   A.person(g, b, w ? (q) => thing(q, b.wear!, w[0], w[1], t, w[2], w[3]) : undefined);
   if (b.hold) {
     const [, , hx, hy] = A.hands(b),
@@ -88,8 +88,9 @@ const ACTS: Record<string, [A.Pose, A.Mood, string?]> = {
 };
 export const icon = (g: G, w: string, t = 1) => {
   const d = THINGS[w],
-    who = d.who ?? (w === "AGE" ? "father" : w === "FAT" ? "sumo" : undefined),
-    does = ACTS[w];
+    what = film(w),
+    who = d.who ?? (what === "AGE" ? "father" : what === "FAT" ? "sumo" : undefined),
+    does = ACTS[what];
   if (who || does) {
     g.save();
     g.scale(0.56, 0.56);
@@ -99,10 +100,10 @@ export const icon = (g: G, w: string, t = 1) => {
       y: 37,
       face: 1,
       pose: does?.[0] ?? "stand",
-      mood: does?.[1] ?? (w === "OPERA" ? "sing" : "happy"),
+      mood: does?.[1] ?? (what === "OPERA" ? "sing" : "happy"),
       t,
       tint: does?.[2],
-      rot: w === "SWAP" ? Math.PI : 0,
+      rot: what === "SWAP" ? Math.PI : 0,
     });
     g.restore();
     return;
@@ -167,9 +168,9 @@ export const icon = (g: G, w: string, t = 1) => {
       SOW: 13,
       HEN: 14,
     },
-    y = tall[w] ?? (d.kind === "beast" && !["WASP", "GNAT", "BAT", "CROW"].includes(w) ? 13 : 0),
-    s = k[w] ?? (y > 20 ? 0.75 : 0.86);
-  thing(g, w, 0, y * (k[w] ? 1 : s), t, s);
+    y = d.small?.y ?? tall[what] ?? (d.kind === "beast" && !["WASP", "GNAT", "BAT", "CROW"].includes(what) ? 13 : 0),
+    s = d.small?.s ?? k[what] ?? (y > 20 ? 0.75 : 0.86);
+  thing(g, w, 0, y * (d.small || k[what] ? 1 : s), t, s);
 };
 /** Everything that is on the stage, over the background. */
 export const cast = (g: G, S: Stage, t: number) => {

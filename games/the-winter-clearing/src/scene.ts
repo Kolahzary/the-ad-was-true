@@ -176,6 +176,23 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
     g.fillStyle = "#6fa9dd";
     g.fill();
   }
+  /* logs that swim to the mill */
+  for (const o of s.river ?? []) {
+    const c = R.streamOf(w, o.from),
+      i = Math.min(c.length - 1, Math.floor(o.d)),
+      j = Math.min(c.length - 1, i + 1),
+      at = (q: number) => [(q % w.w) + 0.5, Math.floor(q / w.w) + 0.5],
+      [a, b] = [at(c[i]), at(c[j])],
+      u = o.d - i;
+    A.good(
+      g,
+      "log",
+      mix(a[0], b[0], u) * U,
+      mix(a[1], b[1], u) * U + Math.sin(t * 3 + o.d) * 2,
+      0.95,
+      Math.sin(o.d) * 0.4,
+    );
+  }
   for (const d of s.dens)
     if (!d.shut && R.openAt(w, d.x, d.y) && !m.empty)
       A.den(g, (d.x + 0.5) * U, (d.y + 0.5) * U, s.bears.length ? 0 : dark, t);
@@ -295,11 +312,23 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
             A.coin(g, (q.x + q.w - 0.5) * U + ((i % 3) - 1) * 10, (q.y + q.h) * U - 40 - Math.floor(i / 3) * 5, 5.5);
         }
         if (q.kind === "smoke" && q.has.fish) words(g, `${q.has.fish}`, (q.x + 0.3) * U, (q.y + q.h) * U - 2, 15);
+        if (q.eats && b > 1) {
+          /* his fish hang at the wall, or he would like some */
+          for (let i = 0; i < Math.min(6, q.has.fish); i++)
+            A.good(g, "fish", (q.x + 0.35) * U + (i % 3) * 13, (q.y + q.h) * U + 4 + Math.floor(i / 3) * 8, 0.7);
+          if (!q.has.fish) {
+            const x = (q.x + q.w) * U - 6,
+              y = (q.y + q.h) * U - 84 + Math.sin(t * 4) * 2;
+            box(g, x - 15, y - 13, 30, 26, 10);
+            done(g, C.cream, 2.2);
+            A.good(g, "fish", x, y, 0.75);
+          }
+        }
         if (q.kind === "work" && q.has.plank) A.heap(g, "plank", q.has.plank, (q.x + 0.4) * U, (q.y + q.h) * U + 6);
       },
     ]);
     /* smoke from the chimneys */
-    if (q.kind !== "shop" && q.kind !== "fire" && q.kind !== "saw" && b > 1)
+    if (q.kind !== "shop" && q.kind !== "fire" && q.kind !== "saw" && q.kind !== "float" && q.kind !== "mill" && b > 1)
       all.push([
         q.y + q.h,
         () => {
@@ -384,6 +413,26 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
       ]);
     }
     const shop = R.shopOf(s);
+    const here = R.sledgeAt(w);
+    if (here) {
+      const away = s.t % R.ROUND > R.DAY + R.DUSK,
+        x = shop.x + shop.w / 2 + (1 - here) * (away ? 15 : -15),
+        y = shop.y - 1.1;
+      all.push([
+        y,
+        () => {
+          A.person(
+            g,
+            (x - 0.1) * U,
+            y * U - 10,
+            A.lookOf(7),
+            { face: 1, time: t, glad: here === 1 ? 1 : 0, lamp: dark > 0.3 },
+            0.9,
+          );
+          A.sledge(g, x * U, y * U + 8, here < 1 && !away ? 0 : 12, here < 1 ? 1 : 0, t);
+        },
+      ]);
+    }
     s.guests.forEach((q, i) => {
       if (!q) return;
       const [x, y] = R.seatAt(shop, i),
@@ -455,7 +504,8 @@ const dusk = (g: G, w: R.World, v: View, m: Memo, dark: number, t: number) => {
     hole(s.hero.x, s.hero.y - 0.4, 2.1, 0.6);
     for (const p of s.helpers) hole(p.x, p.y - 0.4, 1.3, 0.5);
     for (const p of s.houses)
-      if (p.kind !== "fire" && p.kind !== "saw") hole(p.x + p.w / 2, p.y + p.h - 0.2, p.kind === "shop" ? 3 : 1.8, 0.6);
+      if (p.kind !== "fire" && p.kind !== "saw" && p.kind !== "float")
+        hole(p.x + p.w / 2, p.y + p.h - 0.2, p.kind === "shop" ? 3 : 1.8, 0.6);
   }
   if (m.glow) {
     const last = w.spots[w.c.signs.find((q) => q.last)!.id];

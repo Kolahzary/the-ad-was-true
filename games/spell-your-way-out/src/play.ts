@@ -1,6 +1,7 @@
 // One scene being played: which word does what. The page and the tests both use this.
 import { home, Stage, usual, wait } from "./stage.ts";
 import type { Cue, Script } from "./stage.ts";
+import { t } from "../../../shared/texts.ts";
 import { fits, makes, THINGS } from "./things.ts";
 import type { Kind } from "./things.ts";
 import type { Scene } from "./scenes.ts";
@@ -34,17 +35,18 @@ export const leadsOut = (scene: Scene, words: string[]) => {
   return S.out;
 };
 /** What a missing thing is, without saying which. */
-const CLUES: Record<Kind, string> = {
-  food: "Something to eat",
-  beast: "Something that moves by itself",
-  drop: "Something heavy, mind the toes",
-  noise: "Something that makes a noise",
-  wear: "Something for his head",
-  big: "Something big, to stand next to him",
-  look: "Something to look at",
-  guest: "Somebody who comes by",
-  act: "Something that happens to him",
-};
+const clue = (kind: Kind, n: number) =>
+  ({
+    food: t("There is more in these letters. Something to eat. {n} letters.", { n }),
+    beast: t("There is more in these letters. Something that moves by itself. {n} letters.", { n }),
+    drop: t("There is more in these letters. Something heavy, mind the toes. {n} letters.", { n }),
+    noise: t("There is more in these letters. Something that makes a noise. {n} letters.", { n }),
+    wear: t("There is more in these letters. Something for his head. {n} letters.", { n }),
+    big: t("There is more in these letters. Something big, to stand next to him. {n} letters.", { n }),
+    look: t("There is more in these letters. Something to look at. {n} letters.", { n }),
+    guest: t("There is more in these letters. Somebody who comes by. {n} letters.", { n }),
+    act: t("There is more in these letters. Something that happens to him. {n} letters.", { n }),
+  })[kind];
 /** What a hint is about: a thought, and the word it leads to. First the way out. Once he has been out, the shortest thing that is
     still missing, the first question mark on the card. Null when there is nothing left to find. */
 export const goal = (
@@ -59,7 +61,7 @@ export const goal = (
     .sort((a, b) => a.length - b.length)[0];
   /* it needs the letter he doesn't have yet */
   if (w && !fits(w, now(scene, S))) return scene.stuck(S);
-  return w ? [`There is more in these letters. ${CLUES[THINGS[w].kind]}. ${w.length} letters.`, w] : null;
+  return w ? [clue(THINGS[w].kind, w.length), w] : null;
 };
 export const total = (scene: Scene) => makes(scene.letters).length;
 /** One star for getting out, two for half of the things, three for all of them. */

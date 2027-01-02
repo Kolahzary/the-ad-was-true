@@ -319,8 +319,8 @@ export interface Answer {
   /** Creatures that are left on the shortest way. */
   left: number;
 }
-/** Tries everything, the short ways first. */
-export const solve = (m: Map, most = 400000, from = begin(m)): Answer => {
+/** Tries everything, the short ways first. Stops now and then, so that a page can go on in between. */
+function* search(m: Map, most: number, from: State): Generator<void, Answer> {
   const needFace = m.n.strange.some((q) => q.kind === "still"),
     needOdd = m.n.strange.some((q) => q.kind === "hollow"),
     norm = (s: State) => {
@@ -340,6 +340,7 @@ export const solve = (m: Map, most = 400000, from = begin(m)): Answer => {
     left = 0;
   for (let i = 0; i < list.length && list.length < most; i++) {
     const { s } = list[i];
+    if (i % 100 === 99) yield;
     if (s.end === "home") {
       if (!any) {
         any = way(i);
@@ -357,4 +358,23 @@ export const solve = (m: Map, most = 400000, from = begin(m)): Answer => {
     }
   }
   return { all: null, any, states: list.length, left };
+}
+export const solve = (m: Map, most = 400000, from = begin(m)): Answer => {
+  const it = search(m, most, from);
+  for (;;) {
+    const a = it.next();
+    if (a.done) return a.value;
+  }
 };
+/** So many steps ago there was still a way home for everybody, or null if there never was one. `past`: all states before the one now.
+ *  From a state with a way every one before it has a way, too: so it looks in the middle, and in the middle of what is left. */
+export function* lastWay(m: Map, past: State[], most = 300000): Generator<void, number | null> {
+  let good = -1,
+    bad = past.length;
+  for (let at = bad - 1; bad - good > 1; at = (good + bad) >> 1) {
+    const a = yield* search(m, most, past[at]);
+    if (a.all) good = at;
+    else bad = at;
+  }
+  return good < 0 ? null : past.length - good;
+}

@@ -1,7 +1,8 @@
 // Three tools, one house: the hand of the player, the steps of the house, the cards and the street.
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { figures, t } from "../../../shared/texts";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { curve, type G } from "./brush";
 import { unpack } from "./code";
 import { garden, house, layout, middle, roomAt, type Shown, type View } from "./house";
@@ -114,14 +115,14 @@ const iconOf = (k: R.Tool, full = false) => {
 /** The three tools at the bottom. */
 const hand = () => {
   const l = $("tools").children;
-  p.tools.forEach((t, i) => {
+  p.tools.forEach((q, i) => {
     const b = l[i] as HTMLButtonElement,
       full = s.full[i],
       used = !s.uses[i],
-      key = `${t.kind}${full}${used}`;
+      key = `${q.kind}${full}${used}`;
     if (b.dataset.key !== key) {
       b.dataset.key = key;
-      b.innerHTML = `<img alt="" src="${iconOf(t.kind, full)}"><b>${NAMES[t.kind]}</b><i>${used ? "used up" : t.kind === "bucket" ? (full ? "full" : "empty") : "once"}</i>`;
+      b.innerHTML = `<img alt="" src="${iconOf(q.kind, full)}"><b>${t(NAMES[q.kind])}</b><i>${t(used ? "used up" : q.kind === "bucket" ? (full ? "full" : "empty") : "once")}</i>`;
     }
     b.setAttribute("aria-pressed", `${taken === i}`);
     b.classList.toggle("tip", tip?.tool === i);
@@ -170,14 +171,19 @@ const start = (id: string) => {
   pending = null;
   mode = "play";
   only("hud", "panel");
-  $("name").textContent = home.name;
-  $("sub").textContent = isToday() ? "House of the day" : `House ${houses.indexOf(home) + 1} of ${houses.length}`;
-  say(home.before);
+  $("name").textContent = t(home.name);
+  $("sub").textContent = isToday()
+    ? t("House of the day")
+    : t("House {n} of {all}", { n: houses.indexOf(home) + 1, all: houses.length });
+  say(t(home.before));
   tellAt = FIRST[id] ? time + 4.5 : -1;
   for (const b of $("tools").children) (b as HTMLElement).dataset.key = "";
   hand();
   size();
-  between.played(isToday() ? "The house of the day" : `${houses.indexOf(home) + 1}, ${home.name}`, home.id);
+  between.played(
+    isToday() ? t("The house of the day") : `${figures(houses.indexOf(home) + 1)}${t(", ")}${t(home.name)}`,
+    home.id,
+  );
 };
 const NOISE: Record<R.Way, Sound> = {
   scoop: "scoop",
@@ -222,7 +228,7 @@ const act = (h: R.Hand) => {
   taken = over = -1;
   tip = null;
   listen(events, h.way ?? null);
-  say(h.tool < 0 ? "You wait. The house does not." : "");
+  say(h.tool < 0 ? t("You wait. The house does not.") : "");
   hand();
   if (still) landed();
 };
@@ -239,18 +245,20 @@ const landed = () => {
     filmAt = 0;
     mode = "rest";
     pause_ = 0.3;
-    say("That's it. The rest happens by itself.");
+    say(t("That's it. The rest happens by itself."));
     return;
   }
   if (!f.lost && !$("say").textContent)
     say(
-      f.all[f.all.length - 1]?.smoke.includes(true)
-        ? "Nothing gets worse now. But the smoke still has to get out."
-        : "Nothing gets worse now. But it isn't over yet.",
+      t(
+        f.all[f.all.length - 1]?.smoke.includes(true)
+          ? "Nothing gets worse now. But the smoke still has to get out."
+          : "Nothing gets worse now. But it isn't over yet.",
+      ),
     );
   if (!$("say").textContent && R.trapped(p, s) && !R.trapped(p, a) && s.fire[R.nextDoor(p, s.dog)])
-    say("The dog is awake. But he doesn't run into the fire next door.");
-  if (!$("say").textContent) say("Which tool, and where?");
+    say(t("The dog is awake. But he doesn't run into the fire next door."));
+  if (!$("say").textContent) say(t("Which tool, and where?"));
 };
 const next = () => {
   const q = film[filmAt++];
@@ -277,7 +285,7 @@ const ahead = () => {
   mode = "ahead";
   pause_ = 0.1;
   document.body.classList.add("dream");
-  say("If nobody does anything …");
+  say(t("If nobody does anything …"));
 };
 const stopFilm = () => {
   if (!keptState) return;
@@ -290,7 +298,7 @@ const stopFilm = () => {
   mood = "calm";
   mode = "play";
   document.body.classList.remove("dream");
-  say("That was only a thought. Nothing has happened yet.");
+  say(t("That was only a thought. Nothing has happened yet."));
   hand();
 };
 const back = () => {
@@ -310,14 +318,14 @@ const back = () => {
   mode = "play";
   only("hud", "panel");
   play("back");
-  say("One hand back.");
+  say(t("One hand back."));
   hand();
 };
 const least = () => home.least;
 const lost = () => {
   mode = "over";
   const why = s.lost!.why,
-    [title, text] = LOST[why];
+    { title, text } = LOST[why];
   mood =
     why === "zap"
       ? "zap"
@@ -332,7 +340,7 @@ const lost = () => {
   pause_ = 1.3;
   pending = () => {
     card(
-      `<h2>${title}</h2><p>${text}</p><button class="go" id="bk">One hand back</button><div class="two"><button id="ag">Start again</button><button id="lv">The street</button></div>`,
+      `<h2>${t(title)}</h2><p>${t(text)}</p><button class="go" id="bk">${t("One hand back")}</button><div class="two"><button id="ag">${t("Start again")}</button><button id="lv">${t("The street")}</button></div>`,
       true,
     );
     $("bk").onclick = back;
@@ -367,15 +375,26 @@ const safe = () => {
   }
   won();
   const best = hands <= least(),
-    more = !isToday() ? "" : save.today.row > 1 ? `${save.today.row} days in a row.` : "Tomorrow there is another one.";
+    more = !isToday()
+      ? ""
+      : save.today.row > 1
+        ? t("{n} days in a row.", { n: save.today.row })
+        : t("Tomorrow there is another one.");
   const i = houses.indexOf(home),
     to = houses.slice(i + 1).find((h) => !save.done[h.id]) ?? houses[i + 1],
-    n = `${hands} ${hands === 1 ? "hand" : "hands"}`,
+    done = best
+      ? t(
+          hands === 1
+            ? "<b>{n} hand.</b> It can't be done with fewer."
+            : "<b>{n} hands.</b> It can't be done with fewer.",
+          { n: hands },
+        )
+      : t("<b>{n} hands.</b> It can be done with {least}.", { n: hands, least: least() }),
     last = !isToday() && !to;
   pause_ = 1.1;
   pending = () => {
     card(
-      `<h2>Saved!</h2><p>${home.after}</p><p class="n">${best ? `<b>${n}.</b> It can't be done with fewer.` : `<b>${n}.</b> It can be done with ${least()}.`} ${more}</p>${last ? `<p>${THE_END}</p>` : ""}<button class="go" id="nx">${isToday() || last ? "The street" : "Next house"}</button><div class="two"><button id="ag">Again</button>${isToday() || last ? "" : `<button id="lv">The street</button>`}</div>`,
+      `<h2>${t("Saved!")}</h2><p>${t(home.after)}</p><p class="n">${done} ${more}</p>${last ? `<p>${t(THE_END)}</p>` : ""}<button class="go" id="nx">${t(isToday() || last ? "The street" : "Next house")}</button><div class="two"><button id="ag">${t("Again")}</button>${isToday() || last ? "" : `<button id="lv">${t("The street")}</button>`}</div>`,
       true,
     );
     $("nx").onclick = () => (isToday() || last ? menu() : start(to.id));
@@ -398,7 +417,7 @@ const hint = () => {
   drop();
   const w = R.solve(p, s, 10, 30000);
   if (!w || !w.way.length) {
-    say("From here nobody can save it any more. Go back a hand or two.");
+    say(t("From here nobody can save it any more. Go back a hand or two."));
     play("no");
     return;
   }
@@ -406,7 +425,7 @@ const hint = () => {
   play("hint");
   if (h.tool < 0) {
     tip = { tool: -1, room: -1 };
-    say("Now it is best to wait.");
+    say(t("Now it is best to wait."));
   } else {
     tip = { tool: h.tool, room: h.room };
     taken = h.tool;
@@ -469,26 +488,27 @@ const menu = () => {
     to = houses.find((h, i) => !save.done[h.id] && isOpen(i)) ?? houses.find((h) => save.done[h.id] !== 2) ?? houses[0],
     d = dayNow(),
     did = save.today.day === d;
-  $("total").innerHTML = `<b>${n}</b> of ${houses.length} houses`;
-  $("go").textContent = !n ? "Ring the bell" : n === houses.length ? "Once more" : "Next house";
+  $("total").innerHTML = t("<b>{n}</b> of {all} houses", { n, all: houses.length });
+  $("go").textContent = t(!n ? "Ring the bell" : n === houses.length ? "Once more" : "Next house");
   $("go").onclick = () => start(to.id);
   $("day").textContent = did
-    ? `Saved. ${save.today.row > 1 ? `${save.today.row} days in a row` : "A new one tomorrow"}`
+    ? t(save.today.row > 1 ? "Saved. {n} days in a row" : "Saved. A new one tomorrow", { n: save.today.row })
     : save.today.day === d - 1 && save.today.row
-      ? `${save.today.row} ${save.today.row > 1 ? "days" : "day"} in a row so far`
-      : "The same for everybody";
+      ? t(save.today.row > 1 ? "{n} days in a row so far" : "{n} day in a row so far", { n: save.today.row })
+      : t("The same for everybody");
   $("street").innerHTML = chapters
     .map((c) => {
       const i = houses.indexOf(c.houses[0]),
         open = isOpen(i);
-      return `<section${open ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${open ? c.blurb : "Not yet."}</p><div class="row">${c.houses
+      return `<section${open ? "" : ' class="shut"'}><h2>${t(c.title)}</h2><p>${open ? t(c.blurb) : t("Not yet.")}</p><div class="row">${c.houses
         .map((h, k) => {
           const on = save.done[h.id];
-          return `<button data-id="${h.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "safe" : h === to && open ? "next" : ""}${on === 2 ? " best" : ""}" aria-label="${h.name}, ${on === 2 ? "saved, with as few hands as possible" : on ? "saved" : isOpen(i + k) ? "in trouble" : "not yet"}">${on ? `<img alt="" data-pic="${h.id}">` : `<b>${i + k + 1}</b>`}</button>`;
+          return `<button data-id="${h.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "safe" : h === to && open ? "next" : ""}${on === 2 ? " best" : ""}" aria-label="${t(on === 2 ? "{name}, saved, with as few hands as possible" : on ? "{name}, saved" : isOpen(i + k) ? "{name}, in trouble" : "{name}, not yet", { name: t(h.name) })}">${on ? `<img alt="" data-pic="${h.id}">` : `<b><span>${figures(i + k + 1)}</span></b>`}</button>`;
         })
         .join("")}</div></section>`;
     })
     .join("");
+  tellMore(save, (n) => t("{n} new houses are waiting!", { n }));
   tellUpdated(save, $("street"));
   hang();
 };
@@ -499,7 +519,7 @@ const pause = () => {
   drop();
   mode = "pause";
   card(
-    `<h2>${home.name}</h2><ul>${p.tools.map((t) => `<li><img alt="" src="${iconOf(t.kind)}">${CAN[t.kind]}</li>`).join("")}<li>Water falls one floor with every hand, smoke climbs one, and fire grows. Four big steps, and a room is lost.</li>${p.piano < 0 ? "" : `<li>${PIANO}</li>`}${p.snow.includes(true) ? `<li>${SNOW}</li>` : ""}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">The street</button><button data-all>All games</button></div>`,
+    `<h2>${t(home.name)}</h2><ul>${p.tools.map((q) => `<li><img alt="" src="${iconOf(q.kind)}">${t(CAN[q.kind])}</li>`).join("")}<li>${t("Water falls one floor with every hand, smoke climbs one, and fire grows. Four big steps, and a room is lost.")}</li>${p.piano < 0 ? "" : `<li>${t(PIANO)}</li>`}${p.snow.includes(true) ? `<li>${t(SNOW)}</li>` : ""}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start again")}</button><button id="lv">${t("The street")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(home.id);
@@ -512,10 +532,10 @@ const resume = () => {
 };
 
 /* ---------- the fake ad ---------- */
-const AD_HANDS: [number, number, string][] = [
-  [0, 0, "An EMPTY bucket?! NOOO!"],
-  [1, 3, "A wrench?! For the JAM?"],
-  [2, 2, "Is the CHEST cold, or what?!"],
+const AD_HANDS: { tool: number; room: number; cap: string }[] = [
+  { tool: 0, room: 0, cap: "An EMPTY bucket?! NOOO!" },
+  { tool: 1, room: 3, cap: "A wrench?! For the JAM?" },
+  { tool: 2, room: 2, cap: "Is the CHEST cold, or what?!" },
 ];
 const startAd = () => {
   home = { ...houses[0], id: "ad", plan: unpack(AD, "a2", "") };
@@ -530,7 +550,7 @@ const startAd = () => {
   size();
   adT = adStep = 0;
   finger = null;
-  $("cap").textContent = "Only 1% can save the butler!";
+  $("cap").textContent = t("Only 1% can save the butler!");
 };
 const adTick = (dt: number) => {
   adT += dt;
@@ -544,7 +564,7 @@ const adTick = (dt: number) => {
     if (w > AD_HANDS.length * 2.6 + 1.6) yourTurn();
     return;
   }
-  const [i, r, text] = AD_HANDS[n],
+  const { tool: i, room: r, cap } = AD_HANDS[n],
     from: [number, number] = [screen_.w / 2 + (i - 1) * Math.min(110, screen_.w * 0.29), screen_.h - 60],
     [x, y] = middle(p, v, r),
     e = Math.min(1, Math.max(0, (q - 0.4) / 0.9)),
@@ -553,7 +573,7 @@ const adTick = (dt: number) => {
   adHold = q < 1.6 && q > 0.35 ? i : -1;
   if (q > 1.5 && adStep === n) {
     adStep++;
-    $("cap").textContent = text;
+    $("cap").textContent = t(cap);
     a = s;
     events = [];
     s = R.act(p, a, { tool: i, room: r }, events);
@@ -577,7 +597,7 @@ const yourTurn = () => {
   finger = null;
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Three tools, one house, and it only moves when you do something. So think as long as you like. Going back is free.</p><button class="go" id="st">Ring the bell</button><div class="two"><button id="lv">The street</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Three tools, one house, and it only moves when you do something. So think as long as you like. Going back is free.")}</p><button class="go" id="st">${t("Ring the bell")}</button><div class="two"><button id="lv">${t("The street")}</button></div>`,
   );
   $("st").onclick = () => start(houses[0].id);
   $("lv").onclick = menu;
@@ -592,7 +612,7 @@ const drop = () => {
 };
 const look = () => {
   if (taken < 0) return;
-  say(over >= 0 ? would(p, s, taken, over) : CAN[p.tools[taken].kind]);
+  say(over >= 0 ? would(p, s, taken, over) : t(CAN[p.tools[taken].kind]));
 };
 const put = (r: number) => {
   const i = taken,
@@ -647,7 +667,7 @@ const letGo = (e: PointerEvent, lose: boolean) => {
       taken = over = -1;
       hand();
     }
-  } else if (same) (drop(), say("Which tool, and where?"));
+  } else if (same) (drop(), say(t("Which tool, and where?")));
 };
 addEventListener("pointerup", (e) => letGo(e, false));
 addEventListener("pointercancel", (e) => letGo(e, true));
@@ -675,7 +695,7 @@ cv.addEventListener("click", (e) => {
   const r = roomAt(p, v, e.clientX, e.clientY);
   if (taken >= 0) put(r);
   else if (r >= 0) {
-    say("First take a tool, then tap the room.");
+    say(t("First take a tool, then tap the room."));
     play("no");
   }
 });
@@ -769,7 +789,7 @@ const tick = (dt: number) => {
   if (mode === "menu") return;
   if (mode === "play" && tellAt >= 0 && time >= tellAt) {
     tellAt = -1;
-    if (!hands && taken < 0) say(FIRST[home.id]);
+    if (!hands && taken < 0) say(t(FIRST[home.id]));
   }
   if (mode === "ad") adTick(dt);
   else if (u < 1) {
@@ -817,7 +837,7 @@ const tick = (dt: number) => {
   bits.draw(g, dt);
   if (drag?.moved && taken >= 0) float(p.tools[taken].kind, s.full[taken], drag.x, drag.y - 34);
   if (mode === "ad") {
-    p.tools.forEach((t, i) => {
+    p.tools.forEach((q, i) => {
       const x = screen_.w / 2 + (i - 1) * Math.min(110, screen_.w * 0.29),
         y = screen_.h - 62;
       g.beginPath();
@@ -827,7 +847,7 @@ const tick = (dt: number) => {
       g.strokeStyle = "#1f1630";
       g.lineWidth = 4;
       g.stroke();
-      if (adHold !== i && s.uses[i]) float(t.kind, s.full[i], x, y, 0.7);
+      if (adHold !== i && s.uses[i]) float(q.kind, s.full[i], x, y, 0.7);
     });
     if (adHold >= 0 && finger) float(p.tools[adHold].kind, s.full[adHold], finger[0], finger[1] - 26, 0.75);
     fingerOn(g);

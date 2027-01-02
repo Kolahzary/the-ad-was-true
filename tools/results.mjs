@@ -2,7 +2,7 @@
 // unless that is switched off, and the Worker takes no other levels.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { FACES, LEVELS, facesOf } from "./faces.mjs";
+import { FACES, LEVELS, SETS, facesOf, orderOf } from "./faces.mjs";
 const ROOT = join(import.meta.dirname, "..");
 export const resultsAt = process.env.RESULTS_AT ?? readFileSync(join(ROOT, "results/address.txt"), "utf8").trim();
 
@@ -20,20 +20,14 @@ export const TOP = {
   "the-sushi-belt": 2,
   "three-tools": 2,
 };
-const json = (f) => JSON.parse(readFileSync(f, "utf8"));
 
-/** { game: { save, changed, levels: [[id, version], ...] } }, the levels in the order in which they are played. */
+/** { game: { save, sets, changed, levels: [[id, version], ...] } }, the levels in the order in which they are played. */
 export const allLevels = async () => {
   const out = {};
   for (const [game, how] of Object.entries({ ...MORE, ...LEVELS }).sort(([a], [b]) => (a < b ? -1 : 1))) {
     const now = await facesOf(game, how),
-      { changed } = LEVELS[game] ? JSON.parse(await FACES(game)) : { changed: [] },
-      ids = how.dirs
-        ? how.dirs.flatMap((d) => json(join(ROOT, "games", game, d, "chapters.json")).flatMap((c) => c.levels))
-        : Object.keys(now);
-    if (ids.length !== Object.keys(now).length || !ids.every((id) => now[id]))
-      throw new Error(`${game}: the chapters and the levels are not the same`);
-    out[game] = { save: how.save, changed, levels: ids.map((id) => [id, now[id]]) };
+      { changed } = LEVELS[game] ? JSON.parse(await FACES(game)) : { changed: [] };
+    out[game] = { save: how.save, sets: SETS[game], changed, levels: orderOf(game, now).map((id) => [id, now[id]]) };
   }
   return out;
 };

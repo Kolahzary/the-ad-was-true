@@ -251,6 +251,10 @@
         text-shadow: 0 2px 0 #6b3d08;
         direction: ltr;
       }
+      /* on a narrow phone 1200 is a little wider than its label; the English page stays as it was */
+      :root:not(:lang(en)) .c i {
+        font-size: clamp(14px, var(--w) * 0.15 / var(--n), min(25px, var(--w) * 0.058));
+      }
       .c i canvas {
         width: 1em;
         height: 1em;

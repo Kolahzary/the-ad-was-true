@@ -112,7 +112,7 @@ const start = (id: string) => {
   level = l;
   toDraw(same);
   say(TELL());
-  between.played(`${list.label(l.id)} ${t(l.name)}`, l.id);
+  between.played(`${figures(list.label(l.id))} ${t(l.name)}`, l.id);
 };
 const fight = () => {
   if (!lines.length) return;
@@ -212,7 +212,7 @@ const why = () =>
                     : t("Too many came through side by side. Where it is narrow, only a few can come at once.");
 const lostCard = () => {
   card(
-    `<h2>${t("Overrun")}</h2><p>${why()}</p>${losses > 1 ? `<p class="tip"><b>${t("Tip:")}</b> ${t(level.hint)}</p>` : ""}<button class="go" id="nw">${t("New walls")}</button><div class="two"><button id="ag">${t("Same walls again")}</button><button id="lv">${t("Levels")}</button></div>`,
+    `<h2>${t("Overrun")}</h2><p>${why()}</p>${losses > 1 ? `<p class="tip">${t("<b>Tip:</b> {tip}", { tip: t(level.hint) })}</p>` : ""}<button class="go" id="nw">${t("New walls")}</button><div class="two"><button id="ag">${t("Same walls again")}</button><button id="lv">${t("Levels")}</button></div>`,
   );
   $("nw").onclick = () => {
     snd.wake();

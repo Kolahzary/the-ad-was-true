@@ -34,6 +34,23 @@ const alone = (s: State) => {
 };
 /** Alone in the building nobody holds a sliding door: he hopes they are open. */
 const open = (f: Floor): Floor => (f.slides.size ? { ...f, slides: new Map() } : f);
+/** Follows the right way for a while, then wanders, until he is bitten: the steps, and the positions before each of them. */
+export const bitten = (f: Floor, random: () => number) => {
+  const way = R.solve(f) ?? [],
+    right = Math.floor(random() * way.length),
+    did: Move[] = [],
+    past: State[] = [];
+  let s = f.start;
+  for (let i = 0; i < 400 && !s.over; i++) {
+    const m = did.length < right ? way[did.length] : pick([0, 1, 2, 3, R.WAIT] as Move[], random),
+      q = R.step(f, s, m);
+    if (!q || q.over === "out") continue;
+    past.push(s);
+    did.push(m);
+    s = q;
+  }
+  return s.over ? { did, past, s } : null;
+};
 /** Walks the shortest way as if he were alone in the building, and stands aside only for an open mouth. */
 export const hurries = (f: Floor) => {
   let s = f.start;

@@ -383,6 +383,11 @@ export const known = (W: World, p: Place) =>
 export const sawKnown = (W: World) => !!W.saw && !W.sand[W.saw.c];
 export const lacks = (p: Place, k: Good) => (p.done ? 0 : ((k === "log" ? 0 : p.site[k]) ?? 0) - p.has[k]);
 const pieces = (p: Place) => (p.site.plank ?? 0) + (p.site.stone ?? 0);
+/** The first place where everything lies ready and only the hammer is missing. */
+export const ready = (W: World) =>
+  W.places.find(
+    (p) => !p.done && !p.site.folk && p.site.what !== "gate" && known(W, p) && p.has.plank + p.has.stone >= pieces(p),
+  );
 /** On the way there on somebody's shoulder. */
 const coming = (W: World, to: string, k: Good) =>
   W.men.reduce((a, m) => a + (m.goal?.to === to && m.goal.good === k ? (m.goal.n ?? 0) : 0), 0);
