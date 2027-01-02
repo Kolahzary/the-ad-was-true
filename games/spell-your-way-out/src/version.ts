@@ -22,8 +22,10 @@ export interface Version {
   looks?: Record<string, Look>;
   /** Letters that join in a word, as in Persian: a word is shown in one piece. */
   joined?: boolean;
-  /** The letter of the wheel for what comes from a keyboard. */
-  key?: (typed: string) => string;
+  /** The letter of the wheel for what comes from a keyboard, and the letters that lie on the wheel now. */
+  key?: (typed: string, wheel: string) => string;
+  /** The other letter of a pair that an English keyboard can't tell apart, as C and Ç. keys.ts uses it, and only for the keyboard. */
+  near?: (letter: string) => string | undefined;
 }
 export let V: Version;
 export const be = (version: Version) => {
