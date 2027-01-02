@@ -245,7 +245,7 @@ const beyond = () => {
       const r = b.getBoundingClientRect();
       return rtl ? r.right - r.width * 0.6 < left : r.left + r.width * 0.6 > right;
     }).length;
-  more.textContent = n ? `\u200e${figures(`+${n}`)}` : "";
+  more.textContent = n ? `${rtl ? "\u200e" : ""}${figures(`+${n}`)}` : "";
   more.setAttribute("aria-label", t("{n} more", { n }));
 };
 const paintNight = () => {
