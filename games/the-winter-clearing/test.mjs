@@ -22,6 +22,30 @@ const run = (w, s, x = 0, y = 0) => {
   return all;
 };
 
+/* ---------- the list in the pause: what the big lantern still waits for ---------- */
+for (const c of maps) {
+  const w = R.begin(c, 1),
+    last = c.signs.find((q) => q.last),
+    ids = () => R.missing(w).map((q) => q.id),
+    all = ids();
+  ok([...all].sort().join("") === [...last.after].sort().join(""), c.id, "at first something is not on the list", all);
+  for (const id of all) {
+    ok(ids().includes(id), c.id, id, "is not on the list any more, but nobody has it");
+    /* of a pair, every second time the other one */
+    const other = c.signs.find((q) => q.id === id).or;
+    w.s.done.push(other ?? id);
+    ok(!ids().includes(id), c.id, id, "is there and still on the list");
+  }
+  /* and then the lantern can be paid for, as soon as somebody can get to it */
+  for (const q of c.signs) if (q.land && !w.s.done.includes(q.id)) w.s.done.push(q.id);
+  const v = R.begin(c, 1, JSON.parse(JSON.stringify(R.keep(w))));
+  ok(
+    !R.missing(v).length && R.signsNow(v).some((q) => q.last),
+    c.id,
+    "nothing is missing, but the lantern doesn't come",
+  );
+}
+
 /* ---------- the maps are drawn right ---------- */
 for (const c of [...maps, stage]) for (const f of faults(c)) ok(false, c.id, f);
 const old = maps.slice(0, 4);
