@@ -1,19 +1,27 @@
 // Nine chapters with four nights each, and what the text box says. It starts like a cute old game.
+import { t } from "../../../shared/texts.ts";
 import type { Helper } from "./rules.ts";
 
-export const NAME: Record<Helper, string> = { lumi: "Lumi", dob: "Dob", skree: "Skree", wim: "Wim" };
+export const NAME: Record<Helper, string> = {
+  lumi: t("Lumi"),
+  dob: t("Dob"),
+  skree: t("Skree"),
+  wim: t("Wim"),
+};
 export const CAN: Record<Helper, string> = {
-  lumi: "Lumi shines when you put it down. Nobody walks in the light, but whoever stands right beside you still reaches you.",
-  dob: "Dob is heavy. It holds a stone down, and it is in everybody's way.",
-  skree: "Skree sings when you put it down. The tall ones who can see it go to it and listen.",
-  wim: "Put Wim into the water, and you can walk over it.",
+  lumi: t(
+    "Lumi shines when you put it down. Nobody walks in the light, but whoever stands right beside you still reaches you.",
+  ),
+  dob: t("Dob is heavy. It holds a stone down, and it is in everybody's way."),
+  skree: t("Skree sings when you put it down. The tall ones who can see it go to it and listen."),
+  wim: t("Put Wim into the water, and you can walk over it."),
 };
 export interface Chapter {
   title: string;
   blurb: string;
   nights: { name: string; before: string; after: string }[];
 }
-export const chapters: Chapter[] = [
+const STORY: Chapter[] = [
   {
     title: "Only grass",
     blurb: "A village, a path, and the lamp at home. What could happen?",
@@ -249,77 +257,88 @@ export const chapters: Chapter[] = [
     ],
   },
 ];
+export const chapters = STORY.map((c) => ({
+  title: t(c.title),
+  blurb: t(c.blurb),
+  nights: c.nights.map((n) => ({ name: t(n.name), before: t(n.before), after: t(n.after) })),
+}));
 /** When the whole game is done with everybody home. */
-export const THE_END =
-  "They come out of the grass, one after another: the tall ones, the one with your cap, the one that stood. In the sun they are quite small. Mother puts five more spoons on the table.";
+export const THE_END = t(
+  "They come out of the grass, one after another: the tall ones, the one with your cap, the one that stood. In the sun they are quite small. Mother puts five more spoons on the table.",
+);
 /** And when the second story is done as well. */
-export const THE_LAST =
-  "This time you stand still. You leave the door open and wait. Somebody small comes in, with snow on the feet, and takes your hand. Then it sits down in front of the last spoon. It is your old place. Nobody says a word. Mother shuts the door.";
+export const THE_LAST = t(
+  "This time you stand still. You leave the door open and wait. Somebody small comes in, with snow on the feet, and takes your hand. Then it sits down in front of the last spoon. It is your old place. Nobody says a word. Mother shuts the door.",
+);
 export const leftText = (l: Helper[]) => {
   const n = l.map((h) => NAME[h]),
-    who = n.length < 2 ? n[0] : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`;
-  return `You are home. ${who} ${n.length > 1 ? "are" : "is"} still out there.`;
+    last = n.pop()!;
+  return n.length
+    ? t("You are home. {names} are still out there.", {
+        names: t("{some} and {last}", { some: n.reduce((a, b) => t("{a}, {b}", { a, b })), last }),
+      })
+    : t("You are home. {name} is still out there.", { name: last });
 };
 /** What the box says in the middle of a night, chapter by chapter. */
 export const WHISPER: string[][] = [
   [
-    "The grass moves. There is no wind.",
-    "Somebody has walked here before you. With your shoes.",
-    "The lamp at home is on. You did not turn it on.",
-    "It is not far now. It was not far before, either.",
+    t("The grass moves. There is no wind."),
+    t("Somebody has walked here before you. With your shoes."),
+    t("The lamp at home is on. You did not turn it on."),
+    t("It is not far now. It was not far before, either."),
   ],
   [
-    "The gate is warm. As if somebody had held it.",
-    "Far away a stone goes down. That was not you.",
-    "You count your friends. You count once more.",
-    "There are fewer trees when you look at them.",
+    t("The gate is warm. As if somebody had held it."),
+    t("Far away a stone goes down. That was not you."),
+    t("You count your friends. You count once more."),
+    t("There are fewer trees when you look at them."),
   ],
   [
-    "The song has a second verse. You never taught it.",
-    "Somebody claps. Very slowly.",
-    "It hums while it waits.",
-    "Behind you somebody breathes in time.",
+    t("The song has a second verse. You never taught it."),
+    t("Somebody claps. Very slowly."),
+    t("It hums while it waits."),
+    t("Behind you somebody breathes in time."),
   ],
   [
-    "The water is flat. Your face in it is late.",
-    "It is colder beside the pond, and it smells of soap.",
-    "Something down there turns over in its sleep.",
-    "Your cap is wet. You have not been in the water.",
+    t("The water is flat. Your face in it is late."),
+    t("It is colder beside the pond, and it smells of soap."),
+    t("Something down there turns over in its sleep."),
+    t("Your cap is wet. You have not been in the water."),
   ],
   [
-    "Don't.",
-    "It was farther away just now.",
-    "You hear steps. They stop when you do.",
-    "If you don't look, is it still standing there?",
+    t("Don't."),
+    t("It was farther away just now."),
+    t("You hear steps. They stop when you do."),
+    t("If you don't look, is it still standing there?"),
   ],
   [
-    "They know the way home. They have always known it.",
-    "It says your name. It says it nicely.",
-    "They are not angry. That is the worst part.",
-    "Look at their hands. They still hold them like yours.",
+    t("They know the way home. They have always known it."),
+    t("It says your name. It says it nicely."),
+    t("They are not angry. That is the worst part."),
+    t("Look at their hands. They still hold them like yours."),
   ],
   [
-    "Small steps behind you. Exactly as many as yours.",
-    "You hop. A little later something hops.",
-    "The leaves lie still. Only where you walked they don't.",
-    "Somebody counts with you: one, two, three.",
+    t("Small steps behind you. Exactly as many as yours."),
+    t("You hop. A little later something hops."),
+    t("The leaves lie still. Only where you walked they don't."),
+    t("Somebody counts with you: one, two, three."),
   ],
   [
-    "They snore while they walk.",
-    "It wears a blanket. It is your blanket.",
-    "One must not wake them, Mother says. Or was it the other way round?",
-    "Its eyes are shut. It knows the way all the same.",
+    t("They snore while they walk."),
+    t("It wears a blanket. It is your blanket."),
+    t("One must not wake them, Mother says. Or was it the other way round?"),
+    t("Its eyes are shut. It knows the way all the same."),
   ],
   [
-    "Two rows of feet in the snow. One of them is yours.",
-    "The snow makes everything quiet. Almost everything.",
-    "It has cold hands. You remember having them.",
-    "The lamp at home is on. The door is open a little.",
+    t("Two rows of feet in the snow. One of them is yours."),
+    t("The snow makes everything quiet. Almost everything."),
+    t("It has cold hands. You remember having them."),
+    t("The lamp at home is on. The door is open a little."),
   ],
 ];
 export const BACK = [
-  "You did not go there. Nobody went there.",
-  "Again. You have been here before, haven't you?",
-  "The clock goes back as well. It does not like it.",
-  "Only you remember. You, and one of them.",
+  t("You did not go there. Nobody went there."),
+  t("Again. You have been here before, haven't you?"),
+  t("The clock goes back as well. It does not like it."),
+  t("Only you remember. You, and one of them."),
 ];

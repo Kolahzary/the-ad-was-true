@@ -19,8 +19,9 @@ export const testTexts = async (ok) => {
       tr: [[/[âîû]?[ìíÌÍ]|i̇/, "has an i that is none"]],
     };
   /* one English sentence for two things. "The stream" carries a fish away in Small fish, big sea, and is a small river in The winter clearing.
-     "Level {n}" is what one plays, and how strong a bottle is in Picnic Panic */
-  const TWO_THINGS = ["The stream", "Level {n}"];
+     "Level {n}" is what one plays, and how strong a bottle is in Picnic Panic.
+     "{n} more" are people who wait for The plague doctor, and trees and stones to cut in Under the sand */
+  const TWO_THINGS = ["The stream", "Level {n}", "{n} more"];
   for (const l of Object.keys(LANGUAGES)) {
     const everywhere = new Map();
     for (const page of PAGES) {
