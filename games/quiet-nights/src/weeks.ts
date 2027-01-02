@@ -29,7 +29,7 @@ const beds: Week[] = [
        quiet cabin, and there Gregor is in the way: he goes up, he doesn't mind it hot. Three evenings, three changes. */
     id: "snores",
     name: "Alfons snores",
-    first: "Two beds are free: drag somebody there.",
+    first: "Two beds are free: drag somebody there. Tap somebody to see what they are like.",
     beds: [2, 2, 2],
     people: [ALFONS, GREGOR, HENRIK, AMARA],
     start: [1, 1, 0, 0],

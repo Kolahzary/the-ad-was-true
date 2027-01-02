@@ -78,6 +78,7 @@ export const ICON = {
 const SIGNS: [number, keyof typeof ICON][] = [
   [HOT, "sun"],
   [WET, "rain"],
+  [NOISE, "snore"],
 ];
 /** What a night brings, as pictures. */
 export const nightIcons = (night: number) =>
@@ -92,7 +93,11 @@ export const dayIcons = (w: Week, d: number) =>
   ].join("");
 export const SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** What matters in this week at all: whoever stands something that never comes has no sign for it. */
-const matters = (w: Week) => w.faults.reduce((x, f) => (w.nights.some((n) => n & f.kind) ? x | f.kind : x), 0);
+const matters = (w: Week) =>
+  w.faults.reduce(
+    (x, f) => (w.nights.some((n) => n & f.kind) ? x | f.kind : x),
+    w.people.some((p) => p.snores) ? NOISE : 0,
+  );
 
 /* ---------- where things are ---------- */
 const TOP = 172,
@@ -326,7 +331,8 @@ const sleeper = (g: CanvasRenderingContext2D, s: Scene, p: number, x: number, y:
 /** The board at the foot of the bed: the name, and what they sleep through. */
 const board = (g: CanvasRenderingContext2D, s: Scene, p: number, x: number, y: number) => {
   const one = s.w.people[p],
-    signs = SIGNS.filter(([bit]) => one.minds & matters(s.w) & bit),
+    /* whoever snores has the loud sign already */
+    signs = SIGNS.filter(([bit]) => one.minds & matters(s.w) & bit && !(bit === NOISE && one.snores)),
     name = t(CREW[one.who].name);
   g.font = '15px "Luckiest Guy", "Arial Black", sans-serif';
   const wide = g.measureText(name).width,

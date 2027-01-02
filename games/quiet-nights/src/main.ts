@@ -179,6 +179,9 @@ const tonight = () => {
   if (then().over === "poor") lines.push(t("No money left for the soup."));
   return lines.join(" ") || t("Everybody will sleep well tonight.");
 };
+/** What the coins are for. Said once without being asked, on the first evening with a purse. */
+const wages = () => t("Whoever sleeps well earns a coin, and the soup costs {n} a day.", { n: week.mend!.soup }),
+  living = () => (week === weeks.find((w) => w.mend) ? ` ${wages()}` : "");
 const paint = () => {
   const risk = mode === "plan" ? why.filter(Boolean).length : 0,
     left = week.bad + 1 - paid;
@@ -198,7 +201,7 @@ const paint = () => {
   $("say").textContent =
     mode === "night" || mode === "day"
       ? note
-      : note || (moved || now.d || past.length ? tonight() : `${tonight()} ${t(week.first ?? "")}`);
+      : note || (moved || now.d || past.length ? tonight() : `${tonight()} ${t(week.first ?? "")}${living()}`);
   ($("sleep") as HTMLButtonElement).disabled = mode !== "plan";
   $("undo").style.visibility = mode === "plan" && (past.length || changed()) ? "" : "hidden";
   shop();
@@ -608,7 +611,7 @@ const pause = () => {
       week.beds.reduce((a, b) => a + b, 0) > week.people.length
         ? "Every evening two people can change beds, or one goes into a free one. Everybody who sleeps badly costs a heart."
         : "Every evening two people can change beds. Everybody who sleeps badly costs a heart.",
-    )}${week.faults.some((f) => week.people.some((p) => p.minds & f.kind)) ? ` ${t("The green signs say what somebody doesn't mind.")}` : ""}${week.people.some((p) => p.need) ? ` ${t("Whoever has an exam needs enough good nights before it. The book says how many.")}` : ""}${week.mend ? ` ${t("Whoever sleeps well earns a coin, and the soup costs {n} a day.", { n: week.mend.soup })}` : ""}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Weeks")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
+    )}${week.faults.some((f) => week.people.some((p) => p.minds & f.kind)) ? ` ${t("The green signs say what somebody doesn't mind.")}` : ""}${week.people.some((p) => p.need) ? ` ${t("Whoever has an exam needs enough good nights before it. The book says how many.")}` : ""}${week.mend ? ` ${wages()}` : ""}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Weeks")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(week.id, true);
@@ -670,6 +673,9 @@ cv.addEventListener("pointerdown", (e) => {
               : "The porthole leaks, and there is no money for a new one.",
       { day: t(DAYS[from]) },
     );
+    /* the shop shows the prices only on the evening when it matters, and whoever plans has to know them before */
+    if (week.mend && !whole)
+      note += ` ${t(fan ? "String costs {n} coins, a new one {m}." : "Gum costs {n} coins, a new one {m}.", { n: week.mend.cheap, m: week.mend.good })}`;
     play("no");
     paint();
     return;
@@ -776,10 +782,28 @@ button("home", pause);
 button("undo", undo);
 button("purse", () => {
   if (mode !== "plan") return;
-  note = t("Whoever sleeps well earns a coin, and the soup costs {n} a day.", { n: week.mend!.soup });
+  note = wages();
   paint();
 });
-button("sleep", night);
+/** Whoever taps through the night on this button goes on for a moment, and would send the next evening away unseen. It waits until there was no
+    tap for 0.8 s, but never longer than 2.5 s. */
+let hasty = 0,
+  dawn = 0;
+addEventListener(
+  "pointerdown",
+  (e) => {
+    const at = performance.now(),
+      { left, right, top, bottom } = $("sleep").getBoundingClientRect();
+    /* a button that is off hears nothing, so the page listens */
+    if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) return;
+    if (mode === "night" || mode === "day") hasty = dawn = at + 800;
+    else if (mode === "plan" && at < hasty) hasty = Math.min(at + 800, dawn + 2500);
+  },
+  true,
+);
+button("sleep", () => {
+  if (performance.now() >= hasty) night();
+});
 button("skip", yourTurn);
 button("watch", startAd);
 addEventListener("resize", () => mode !== "menu" && size());

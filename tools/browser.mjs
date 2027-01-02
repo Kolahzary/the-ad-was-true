@@ -1442,6 +1442,66 @@ const atSea = async (page) => {
     },
   };
 };
+/** Quiet nights at sea: what somebody has to know is said before they need it, and whoever taps through a night doesn't send the next evening away. */
+const toldInTime = async (page, check, look) => {
+  const { begin, now } = await atSea(page),
+    fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page)),
+    says = async (when, words) => check((await now()).say.includes(words), when, "says", (await now()).say);
+  await begin("snores");
+  await says("the second week", "Tap somebody to see what they are like.");
+  await fits("in the second week");
+  await begin("past");
+  await look("Nila sleeps through the noise");
+  await begin("gum");
+  await says("the first evening with a purse", "Whoever sleeps well earns a coin, and the soup costs 3 a day.");
+  await says("the first evening with a purse", "Gum holds till morning, a new one all week.");
+  await fits("with the first purse");
+  await look("the first purse");
+  for (const [kind, words] of [
+    [1, "String costs 2 coins, a new one 4."],
+    [2, "Gum costs 2 coins, a new one 4."],
+  ]) {
+    const spot = await page.evaluate((kind) => {
+      const { week } = ship,
+        i = week.faults.findIndex((f) => f.kind === kind),
+        /* the fan hangs on the left, the porthole on the right, and both where the cabin has only one of them */
+        [a, b] = [ship.at(week.faults[i].cabin * 2), ship.at(week.faults[i].cabin * 2 + 1)],
+        out = [];
+      for (let x = a[0]; x < b[0]; x += 12) for (let y = a[1] - 80; y < a[1]; y += 12) out.push([x, y]);
+      return out;
+    }, kind);
+    let found = "";
+    for (const [x, y] of spot) {
+      await page.touchscreen.tap(x, y);
+      if ((found = (await now()).say).endsWith(words)) break;
+    }
+    check(found.endsWith(words), "a tap on what is broken says", found, "and not", words);
+  }
+  await fits("with the prices");
+  await look("the prices");
+  /* five times a second on the same button, through the whole night and on */
+  await begin("turns", true);
+  const button = await page.locator("#sleep").boundingBox(),
+    tap = () => page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
+  await tap();
+  check(await page.evaluate(() => ship.busy), "one tap doesn't begin the night");
+  for (let n = 0; n < 60 && (await page.evaluate(() => ship.busy)); n++) {
+    await tap();
+    await page.evaluate(() => ship.tick(0.3));
+  }
+  for (let n = 0; n < 5; n++) {
+    await page.waitForTimeout(150);
+    await tap();
+  }
+  check(
+    (await now()).d === 1 && !(await page.evaluate(() => ship.busy)),
+    "tapped through the next evening, too:",
+    JSON.stringify(await now()),
+  );
+  await page.waitForTimeout(900);
+  await tap();
+  check(await page.evaluate(() => ship.busy), "after a short rest the button still doesn't listen");
+};
 /** Quiet nights at sea: Gregor has a cold and snores as well. Once with both of them beside somebody else, and then the good way. */
 const twoWhoSnore = async (page, check, look) => {
   const { move, begin, now, tapOn, goodNight } = await atSea(page),
@@ -10436,6 +10496,7 @@ for (const size of SIZES) {
     jobs.push({ few: true, run: (b) => visit(b, "two fingers", size, true, twoFingers) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "a week at sea", size, false, aWeekAtSea) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "gum and noise", size, false, gumAndNoise) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "told in time", size, false, toldInTime) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "two who snore", size, false, twoWhoSnore) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "week left", size, false, weekLeft) });
   if (games.includes("quiet-nights"))
