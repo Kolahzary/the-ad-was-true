@@ -282,6 +282,21 @@ const board = (g: CanvasRenderingContext2D, s: Scene, p: number, x: number, y: n
     g.fill();
     g.stroke();
     sprite(g, icon, sx, y + 14, 16, 16);
+    /* a tick: this is what they sleep through, not what is wrong with them */
+    g.fillStyle = "#2f9e3a";
+    g.strokeStyle = "#fff";
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.arc(sx + 8, y + 22, 6, 0, TAU);
+    g.fill();
+    g.stroke();
+    g.lineWidth = 2;
+    g.lineCap = g.lineJoin = "round";
+    g.beginPath();
+    g.moveTo(sx + 5.2, y + 22.2);
+    g.lineTo(sx + 7.4, y + 24.4);
+    g.lineTo(sx + 11, y + 19.8);
+    g.stroke();
   }
 };
 export const heart = (g: CanvasRenderingContext2D, x: number, y: number, size: number, alpha = 1) =>

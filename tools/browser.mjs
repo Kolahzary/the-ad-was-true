@@ -1151,12 +1151,26 @@ const aWeekAtSea = async (page, check, look) => {
   await drag(1, 2);
   let s = await now();
   check(s.beds === "0123" && s.ill === 0, "after dragging Henrik to Nila:", s.beds, s.say);
-  /* the second move of an evening takes the first one back */
+  /* the second change of an evening takes the first one back, and says who goes back and who can't sleep like this */
   await drag(0, 3);
   s = await now();
-  check(s.beds === "3210" && s.say.startsWith("Only one move"), "a second move in one evening:", s.beds, s.say);
+  check(
+    s.beds === "3210" &&
+      s.say === "Only one change an evening, so Nila and Henrik go back. Henrik and Amara are too hot.",
+    "a second change in one evening:",
+    s.beds,
+    s.say,
+  );
+  await look("a second change");
   await page.click("#undo");
   check((await now()).beds === "0213", "taken back:", (await now()).beds);
+  /* also within one cabin: there is never more than one change */
+  await drag(0, 1);
+  await drag(2, 3);
+  check((await now()).beds === "0312", "a change upstairs and then one downstairs:", (await now()).beds);
+  await page.click("#undo");
+  await page.click("#days button:nth-child(2)");
+  check((await now()).say === "A calm night: nobody minds.", "a tap on Tuesday says", (await now()).say);
   /* a tap on somebody and a tap on a bed do the same */
   for (const bed of [1, 2]) await page.touchscreen.tap(...Object.values(await spot(bed)));
   check((await now()).beds === "0123", "after two taps:", (await now()).beds);

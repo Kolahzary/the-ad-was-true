@@ -101,13 +101,16 @@ const paint = () => {
     week.nights
       .map(
         (n, i) =>
-          `<div class="${i === now.d ? "now" : i < now.d ? "past" : ""}"><b>${t(SHORT[i])}</b><span>${S.nightIcons(n)}</span></div>`,
+          `<button class="${i === now.d ? "now" : i < now.d ? "past" : ""}"><b>${t(SHORT[i])}</b><span>${S.nightIcons(n)}</span></button>`,
       )
-      .join("") + `<div><span class="end">${S.ICON.anchor}</span></div>`;
+      .join("") + `<button aria-label="${t("The harbour")}"><span class="end">${S.ICON.anchor}</span></button>`;
   $("say").textContent =
     mode === "night" || mode === "day"
       ? note
-      : note || (moved || now.d || past.length ? tonight() : `${tonight()} ${t("Drag somebody into another bed.")}`);
+      : note ||
+        (moved || now.d || past.length
+          ? tonight()
+          : `${tonight()} ${t("Drag somebody into another bed: one change every evening.")}`);
   ($("sleep") as HTMLButtonElement).disabled = mode !== "plan";
   $("undo").style.visibility = mode === "plan" && (past.length || changed()) ? "" : "hidden";
 };
@@ -164,18 +167,29 @@ const put = (p: number, bed: number) => {
       b[p] = bed;
       return b;
     },
-    ok = (b: number[]) => R.may(week, now, cabinsOf(b));
+    last = beds;
   let next = swap(beds);
   note = "";
-  if (!ok(next)) {
-    /* one move an evening: the newest counts, and the others are back in their own beds */
+  /* one change an evening, also within a cabin, or it looks as if there were no such rule */
+  const other = before.indexOf(next[p]),
+    once = next.every((b, q) => b === before[q] || q === p || q === other) || next.every((b, q) => b === before[q]);
+  if (!once || !R.may(week, now, cabinsOf(next))) {
+    /* the newest counts, and the others are back in their own beds */
     next = swap(before);
-    note = t("Only one move an evening: the first one is taken back.");
+    const home = next.flatMap((b, q) => (b === before[q] && last[q] !== b ? [nameOf(q)] : []));
+    note = t(
+      home.length === 1
+        ? "Only one change an evening, so {a} goes back."
+        : "Only one change an evening, so {a} and {b} go back.",
+      { a: home[0] ?? "", b: home[1] ?? "" },
+    );
   }
   beds = next;
   moved = true;
   play("put");
   look();
+  /* and who can't sleep like this */
+  if (note) note += ` ${tonight()}`;
   paint();
 };
 const undo = () => {
@@ -264,7 +278,7 @@ const finish = () => {
     play("lost");
   }
   const text = won
-      ? `${t(bad === 0 ? "Not one bad night. Everybody walks ashore wide awake." : bad === 1 ? "Only one bad night. Everybody walks ashore." : "{n} bad nights, but everybody walks ashore.", { n: bad })}${i < 0 ? "" : `<br>${t("On {day} evening a better week was still possible.", { day })}`}`
+      ? `${t(bad === 0 ? "Not one bad night. Everybody walks ashore wide awake." : bad === 1 ? "Only one heart lost. Everybody walks ashore." : "{n} hearts lost, but everybody walks ashore.", { n: bad })}${i < 0 ? "" : `<br>${t("On {day} evening a better week was still possible.", { day })}`}`
       : `${t("They all bang their spoons at once: nobody can sleep on this ship!")}<br>${t("On {day} evening everything could still be saved.", { day })}`,
     again = `<button id="ag">${t("Start over")}</button>`;
   card(
@@ -281,7 +295,11 @@ const pause = () => {
   mode = "pause";
   held = null;
   card(
-    `<h2>${t(week.name)}</h2><p>${t("Everybody wants a good night. In the evening two people can change beds, or one goes into a free one. Every bad night costs a heart.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Weeks")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
+    `<h2>${t(week.name)}</h2><p>${t(
+      week.beds.reduce((a, b) => a + b, 0) > week.people.length
+        ? "Every evening two people can change beds, or one goes into a free one. Everybody who sleeps badly costs a heart."
+        : "Every evening two people can change beds. Everybody who sleeps badly costs a heart.",
+    )} ${t("The green signs say what somebody doesn't mind.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Weeks")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(week.id);
@@ -383,6 +401,26 @@ const button = (id: string, f: () => void) => {
     wake();
     f();
   };
+};
+/** A tap on a day says what its night brings. */
+$("days").onclick = (e) => {
+  const day = (e.target as Element).closest("button"),
+    i = day ? [...$("days").children].indexOf(day) : -1;
+  if (i < 0 || mode !== "plan") return;
+  wake();
+  const night = week.nights[i];
+  note =
+    i === week.nights.length
+      ? t("The harbour. Everybody goes ashore here.")
+      : night === 0
+        ? t("A calm night: nobody minds.")
+        : [
+            night & HOT ? t("A hot night: too hot where the fan is broken.") : "",
+            night & WET ? t("A rainy night: wet where the porthole leaks.") : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+  paint();
 };
 button("home", pause);
 button("undo", undo);
