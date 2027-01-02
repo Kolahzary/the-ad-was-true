@@ -240,7 +240,9 @@ const shop = () => {
       ? t("{n} coins now, {m} tomorrow after the soup", { n: has, m: Math.max(0, later) })
       : t("{n} coins", { n: has }),
   );
-  document.body.classList.toggle("crowded", some.length > 1 && R.able(week, now).length > 0);
+  const others = R.able(week, now).filter((p) => some.length || !week.people[p].hand);
+  document.body.classList.toggle("crowded", some.length > 1 && others.length > 0);
+  document.body.classList.toggle("packed", some.length > 1 && others.length > 1);
   $("shop").innerHTML =
     some
       .map((i) => {
@@ -255,10 +257,9 @@ const shop = () => {
         return `<div><h3>${t((fan ? ["Fan upstairs", "Fan in the middle", "Fan below"] : ["Porthole upstairs", "Porthole in the middle", "Porthole below"])[cabin && (cabin === week.beds.length - 1 ? 2 : 1)])}</h3><div>${one(cheap, byHand(i) ? 0 : week.mend!.cheap, fan ? "String" : "Gum", "tonight", 0)}${one(good, week.mend!.good, "New", "all week", 1)}</div></div>`;
       })
       .join("") || `<p>${t("Nothing to mend tonight.")}</p>`;
-  for (const p of R.able(week, now)) {
+  for (const p of others) {
     const is = (jobs >> p) & 1,
       { hand } = week.people[p];
-    if (hand && !some.length) continue;
     $("shop").innerHTML +=
       `<div class="work"><h3>${nameOf(p)}</h3><div><button data-p="${p}" aria-pressed="${!!is}" class="${is ? "on" : ""}"${mode === "plan" ? "" : " disabled"}><b>${t(hand ? "Mend" : "Learn")}<i>${hand ? S.ICON.wrench : S.ICON.book}</i></b>${t("no coin")}</button></div></div>`;
   }

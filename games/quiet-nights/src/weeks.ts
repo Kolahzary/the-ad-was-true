@@ -207,6 +207,31 @@ const working: Week[] = [
     bad: 2,
     mend: { purse: 3, soup: 5, cheap: 2, good: 4, raise: 0 },
   },
+  {
+    /* All of it. Alfons comes tomorrow and can only lie beside Nila, upstairs. Nila mends, but on Thursday she is ashore. Amara's raise pays for
+       the rest of the week, so she learns while Nila still mends for nothing. By Thursday Gregor lies in the heat below and Henrik above him, and
+       on Friday nobody is left who doesn't mind the rain but Henrik: so Gregor gets gum, for the coins that Amara has brought. */
+    id: "everything",
+    name: "Everything at once",
+    first: "The last week, and everything in it. Look at the calendar first.",
+    beds: [2, 2, 2],
+    people: [
+      { ...ALFONS, comes: 1 },
+      { ...AMARA, leaves: 4, need: 1 },
+      GREGOR,
+      HENRIK,
+      { ...NILA, leaves: 3, hand: true },
+    ].map(paid),
+    start: [1, 2, 1, 2, 0],
+    faults: [
+      { cabin: 1, kind: WET },
+      { cabin: 2, kind: HOT },
+      { cabin: 2, kind: WET },
+    ],
+    nights: [HOT, HOT, WET, HOT, WET],
+    bad: 2,
+    mend: { purse: 3, soup: 4, cheap: 2, good: 4, raise: 1 },
+  },
 ];
 export const weeks: Week[] = [...beds, ...money, ...coming, ...working];
 export const chapters = [

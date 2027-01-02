@@ -132,6 +132,25 @@
       .crowded #shop > .work {
         flex-basis: 64px;
       }
+      .packed #shop > .work {
+        flex-basis: 54px;
+      }
+      .packed #shop {
+        align-items: flex-end;
+      }
+      /* the long name may be wider than its two buttons: the one beside it is shorter */
+      .packed #shop > :not(.work) h3 {
+        margin: 0 -12px 2px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .packed #shop button {
+        font-size: 12px;
+      }
+      /* six buttons: what it costs is clear without the picture of a coin */
+      .packed #shop > :not(.work) svg {
+        display: none;
+      }
       .crowded #shop div div {
         gap: 4px;
       }

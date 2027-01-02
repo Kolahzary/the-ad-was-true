@@ -1137,6 +1137,25 @@ const shipFits = (page) =>
       const r = b.getBoundingClientRect();
       if (r.height < 44 || r.width < 44 || b.scrollWidth > b.clientWidth + 1) out.push(`${b.textContent} too small`);
     }
+    /* a name in two lines pushes its buttons down, and two names may not run into each other */
+    const tops = new Set(
+      [...document.querySelectorAll("#shop button")].map((b) => Math.round(b.getBoundingClientRect().top)),
+    );
+    if (tops.size > 1) out.push(`the buttons stand at ${[...tops]}`);
+    const names = [...document.querySelectorAll("#shop h3")].map((h) => {
+      const r = document.createRange();
+      r.selectNodeContents(h);
+      return r.getBoundingClientRect();
+    });
+    if (
+      names.some(
+        (r, i) =>
+          r.left < 0 ||
+          r.right > innerWidth ||
+          names.slice(0, i).some((q) => r.left < q.right + 3 && q.left < r.right + 3),
+      )
+    )
+      out.push("the names in the shop run into each other");
     /* and the words can be read */
     const say = document.getElementById("say"),
       px = parseFloat(getComputedStyle(say).fontSize);
@@ -1636,6 +1655,71 @@ const withHerHands = async (page, check, look) => {
     rules,
   );
   await look("the rules with a mender");
+};
+/** Quiet nights at sea: the last week, with everything in it. Once the good way, and once with six buttons beside each other. */
+const everythingAtOnce = async (page, check, look) => {
+  const { move, begin, now, goodNight } = await atSea(page),
+    fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page)),
+    other = (who) =>
+      page.evaluate(
+        (who) => document.querySelector(`#shop [data-p="${ship.week.people.findIndex((p) => p.who === who)}"]`).click(),
+        who,
+      ),
+    gum = (i) => page.click(`#shop [data-i="${i}"][data-good="0"]`),
+    purse = () => page.textContent("#purse"),
+    evening = async (day, coins) => {
+      const s = await now();
+      check(s.ill === 0 && (await purse()) === coins, day, "with the best way:", JSON.stringify(s), await purse());
+      await fits(day);
+      await look(day);
+      await goodNight();
+    };
+  await begin("everything");
+  await fits("on Monday");
+  await look("everything at once");
+  await other("nila");
+  await other("amara");
+  await evening("Monday", "3→1");
+  await fits("on Tuesday");
+  await move(2, 1);
+  await other("nila");
+  await evening("Tuesday", "1→2");
+  await move(4, 2);
+  await other("nila");
+  await gum(0);
+  await evening("Wednesday", "2→3");
+  await move(3, 5);
+  await evening("Thursday", "3→4");
+  await move(3, 5);
+  await gum(0);
+  await evening("Friday", "2→1");
+  let s = await now();
+  check(s.card === "The harbour!" && s.bad === 0, "everything at once:", JSON.stringify(s));
+  const text = await page.textContent("#card p");
+  check(text.startsWith("Amara passed the exam!"), "the last card says", text);
+  await look("the last card");
+  check(!(await page.locator("#card #nx").count()), "there is a next week after the last one");
+  /* Amara hasn't learned by the time the rain comes: that is the fullest page there is */
+  await begin("everything", true);
+  await gum(1);
+  await goodNight();
+  await move(2, 1);
+  await other("nila");
+  await goodNight();
+  s = await now();
+  check(
+    (await page.locator("#shop button").count()) === 6,
+    "on a wet Wednesday there are",
+    await page.locator("#shop button").count(),
+    "buttons",
+    JSON.stringify(s),
+  );
+  await fits("with six buttons");
+  await look("six buttons");
+  await other("nila");
+  await other("amara");
+  await fits("with six buttons and both at work");
+  await look("six buttons and both at work");
 };
 /** Quiet nights at sea: what somebody has to know is said before they need it, and whoever taps through a night doesn't send the next evening away. */
 const toldInTime = async (page, check, look) => {
@@ -10694,6 +10778,8 @@ for (const size of SIZES) {
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "told in time", size, false, toldInTime) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "earn or learn", size, false, earnOrLearn) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "with her hands", size, false, withHerHands) });
+  if (games.includes("quiet-nights"))
+    jobs.push({ run: (b) => visit(b, "everything at once", size, false, everythingAtOnce) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "two who snore", size, false, twoWhoSnore) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "week left", size, false, weekLeft) });
   if (games.includes("quiet-nights"))
