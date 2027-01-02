@@ -59,5 +59,4 @@ export const LOOKS: Record<Plan["place"], Look> = {
   },
 };
 /** Ilse sits in the orange ring, Otto in the blue one, and the computer in the grey one. */
-export const NAMES = ["Ilse", "Otto", "Computer"],
-  RINGS = ["#ff8a1f", "#2f8bff", "#8d95ad"];
+export const RINGS = ["#ff8a1f", "#2f8bff", "#8d95ad"];

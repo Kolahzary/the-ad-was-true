@@ -2,6 +2,7 @@
 import {
   $,
   clamp,
+  figures,
   fingers,
   fonts,
   frames,
@@ -12,6 +13,7 @@ import {
   show,
   starRow,
   still,
+  t,
 } from "../../../shared/kit";
 import { unfinished } from "../../../shared/unfinished";
 import { markWon, tellUpdated } from "../../../shared/updated";
@@ -78,7 +80,11 @@ const flakes = Array.from({ length: still ? 0 : 60 }, () => ({
   v: 0.5 + Math.random(),
 }));
 const store = () => keep("glade", JSON.stringify(save));
-const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** +8: the sign stands on the left, also where one reads from the right. */
+const plus = (n: number) => `\u200e${figures(`+${n}`)}`;
+/** The same name in the middle of a sentence. */
+const within = (name: string) => name.replace(/^./, (k) => k.toLocaleLowerCase(document.documentElement.lang));
 
 /* ---------- the screen ---------- */
 const cv = $("cv") as HTMLCanvasElement,
@@ -133,15 +139,15 @@ const setUp = (w: R.World) => {
 const asked = (c: R.Chart, w?: R.World) => {
   const last = c.signs.find((q) => q.last)!,
     all = w ? R.missing(w) : c.signs.filter((q) => last.after?.includes(q.id)),
-    head = w ? "The big lantern still waits for" : "The big lantern asks for";
+    head = w ? t("The big lantern still waits for") : t("The big lantern asks for");
   return `<p><b>${head}</b></p><ul class="asks${all.length > 5 ? " many" : ""}" aria-label="${head}">${all
     .map((q) => {
       const o = c.signs.find((o) => o.id === q.or);
-      return `<li><canvas width="80" height="80" data-i="${iconOf(q)}"></canvas>${q.name}${o ? `, or ${o.name.replace(/^./, (k) => k.toLowerCase())}` : ""}</li>`;
+      return `<li><canvas width="80" height="80" data-i="${iconOf(q)}"></canvas>${o ? t("{a}, or {b}", { a: t(q.name), b: within(t(o.name)) }) : t(q.name)}</li>`;
     })
     .join(
       "",
-    )}<li><canvas width="80" height="80" data-i="coin"></canvas>${last.price - (w?.s.paid[last.id] ?? 0)} coins</li></ul>`;
+    )}<li><canvas width="80" height="80" data-i="coin"></canvas>${t("{n} coins", { n: last.price - (w?.s.paid[last.id] ?? 0) })}</li></ul>`;
 };
 const icons = () => {
   for (const q of $("card").querySelectorAll<HTMLCanvasElement>("canvas[data-i]")) {
@@ -157,7 +163,7 @@ const before = (c: R.Chart) => {
   mode = "pause";
   only("hud");
   card(
-    `<h2>${c.name}</h2><p>${c.text}</p>${asked(c)}<p>The rest is up to you: not everything is worth its price.${c.signs.some((q) => q.or) ? " And of two signs with an <b>or</b> you can only have one." : ""}</p><button class="go" id="on">Begin</button><div class="two"><button id="lv">Maps</button></div>`,
+    `<h2>${t(c.name)}</h2><p>${t(c.text)}</p>${asked(c)}<p>${t("The rest is up to you: not everything is worth its price.")}${c.signs.some((q) => q.or) ? ` ${t("And of two signs with an <b>or</b> you can only have one.")}` : ""}</p><button class="go" id="on">${t("Begin")}</button><div class="two"><button id="lv">${t("Maps")}</button></div>`,
   );
   icons();
   $("on").onclick = resume;
@@ -215,13 +221,13 @@ const happened = (e: R.Event) => {
       pluck(h.load.length);
       if (e.good === "fish") play("splash");
       if (h.load.length >= R.cap(W)) {
-        float("full!", h.x, h.y - 2, C.gold, 18);
+        float(t("full!"), h.x, h.y - 2, C.gold, 18);
         play("full");
       }
     } else if (Math.hypot(e.from[0] - h.x, e.from[1] - h.y) < 1.4) pluck(8, 0.08);
   } else if (e.is === "sold") {
     const [x, y] = R.seatAt(R.shopOf(s), e.seat);
-    float(`+${e.coins}`, x, y - 1.2, C.gold, 20);
+    float(plus(e.coins), x, y - 1.2, C.gold, 20);
     if (seen(x, y)) cash(e.coins);
   } else if (e.is === "coins") {
     cash(4);
@@ -234,19 +240,19 @@ const happened = (e: R.Event) => {
     play("knock");
     play("roar");
     shake = 0.5;
-    float("ouch!", h.x, h.y - 1.8, "#ff9d86", 22);
+    float(t("ouch!"), h.x, h.y - 1.8, "#ff9d86", 22);
     navigator.vibrate?.(60);
   } else if (e.is === "boo") {
     const b = s.bears.find((b) => b.id === e.bear)!;
     M.glad = 0.9;
     play("boo");
-    float("BOO!", h.x, h.y - 1.9, "#fff", 28);
-    float(`+${e.coins}`, b.x, b.y - 1.6, C.gold, 20);
+    float(t("BOO!"), h.x, h.y - 1.9, "#fff", 28);
+    float(plus(e.coins), b.x, b.y - 1.6, C.gold, 20);
   } else if (e.is === "eat") {
     const q = s.houses.find((q) => q.id === e.house)!;
     if (seen(q.mx, q.my)) {
       play("eat");
-      float("munch", q.mx, q.my - 1.2, "#ffd9b5", 16);
+      float(t("munch"), q.mx, q.my - 1.2, "#ffd9b5", 16);
     }
   } else if (e.is === "dusk" || e.is === "dawn") play(e.is);
 };
@@ -260,7 +266,7 @@ const paid = (q: R.Sign) => {
     bits.burst((other[0] + 0.5) * A.U, (other[1] + 0.5) * A.U, 16, [C.snow, C.snowD, C.cream], 120, 260, 5, 0.7);
   if (q.land) M.fresh.push({ land: q.land, x, y, t: 0 });
   bits.burst((x + 0.5) * A.U, y * A.U, 22, [C.gold, "#ff8fa8", "#8fe0ff", "#fff"], 190, 260, 5, 0.9, 1);
-  float(q.name, x + 0.5, y - 1.3, "#fff", 19);
+  float(t(q.name), x + 0.5, y - 1.3, "#fff", 19);
   M.glad = 0.8;
   keepDay();
   if (q.last) won();
@@ -300,7 +306,7 @@ const endCard = () => {
   /* the pause card has buttons with the same names */
   $("card").innerHTML = "";
   $("end").innerHTML =
-    `<div class="st big">${starRow(n)}</div><h2>Where the forest was</h2><p>A village in ${mmss(took)}.${n < 3 ? ` The next star is for ${mmss(c.par[n === 2 ? 0 : 1])}.${c.tip ? ` ${c.tip}` : ""}` : " Nobody could have planned it much better."}</p>${next ? `<button class="go" id="nx">Next: ${next.name}</button>` : `<button class="go" id="ag">Once more</button>`}<div class="two"><button id="mo">This morning</button>${next ? `<button id="ag">Again</button>` : ""}<button id="lv">Maps</button></div>`;
+    `<div class="st big">${starRow(n)}</div><h2>${t("Where the forest was")}</h2><p>${t("A village in {time}.", { time: mmss(took) })} ${n < 3 ? `${t("The next star is for {time}.", { time: mmss(c.par[n === 2 ? 0 : 1]) })}${c.tip ? ` ${t(c.tip)}` : ""}` : t("Nobody could have planned it much better.")}</p>${next ? `<button class="go" id="nx">${t("Next: {name}", { name: t(next.name) })}</button>` : `<button class="go" id="ag">${t("Once more")}</button>`}<div class="two"><button id="mo">${t("This morning")}</button>${next ? `<button id="ag">${t("Again")}</button>` : ""}<button id="lv">${t("Maps")}</button></div>`;
   only("end");
   if (next) $("nx").onclick = () => start(next.id);
   $("ag").onclick = () => start(c.id, true);
@@ -308,7 +314,7 @@ const endCard = () => {
   $("mo").onclick = () => {
     play("tap");
     wipeTo = wipeTo ? 0 : 1;
-    $("mo").textContent = wipeTo ? "Now" : "This morning";
+    $("mo").textContent = wipeTo ? t("Now") : t("This morning");
   };
   settle($("end"));
 };
@@ -325,13 +331,13 @@ const menu = () => {
   /* somebody who had done all of them before there were more */
   const old = OLD.find((n) => maps.every((m, i) => i < n === !!save.done[m.id]));
   $("total").innerHTML =
-    `<b>${got}</b> of ${maps.length * 3} stars${old ? `<br><b>${maps.length - old} new maps are waiting!</b>` : ""}`;
-  $("go").textContent = day ? `Go on: ${day.name}` : `Play: ${now.name}`;
+    `${t("<b>{n}</b> of {all} stars", { n: got, all: maps.length * 3 })}${old ? `<br><b>${t("{n} new maps are waiting!", { n: maps.length - old })}</b>` : ""}`;
+  $("go").textContent = day ? t("Go on: {name}", { name: t(day.name) }) : t("Play: {name}", { name: t(now.name) });
   $("go").onclick = () => start(now.id);
   $("maps").innerHTML = maps
     .map((m, i) => {
       const at = days.of(save, m.id)?.kept.t;
-      return `<button data-id="${m.id}" ${open(i) ? "" : "disabled"}><canvas width="184" height="184"></canvas><h2>${m.name}</h2><p>${open(i) ? m.text : "First build the village before this one."}${at !== undefined ? ` <strong>Go on at ${mmss(at)}.</strong>` : ""}</p><span class="st">${starRow(save.done[m.id] ?? 0)}${save.best[m.id] ? `<i>${mmss(save.best[m.id])}</i>` : ""}</span></button>`;
+      return `<button data-id="${m.id}" ${open(i) ? "" : "disabled"}><canvas width="184" height="184"></canvas><h2>${t(m.name)}</h2><p>${open(i) ? t(m.text) : t("First build the village before this one.")}${at !== undefined ? ` <strong>${t("Go on at {time}.", { time: mmss(at) })}</strong>` : ""}</p><span class="st">${starRow(save.done[m.id] ?? 0)}${save.best[m.id] ? `<i>${figures(mmss(save.best[m.id]))}</i>` : ""}</span></button>`;
     })
     .join("");
   tellUpdated(save, $("maps"));
@@ -382,7 +388,7 @@ const pause = () => {
             W.s.houses.some((q) => R.MAKES[q.kind]?.to === k)),
     );
   card(
-    `<h2>${c.name}</h2><p>Three stars: a village in ${mmss(c.par[0])}. Two: in ${mmss(c.par[1])}.</p>${asked(c, W)}<p><b>What people pay</b></p><ul class="goods" aria-label="What people pay">${makes.map((k) => `<li><canvas width="72" height="60" data-k="${k}"></canvas>${R.PRICE[k]}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Maps</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${t(c.name)}</h2><p>${t("Three stars: a village in {three}. Two: in {two}.", { three: mmss(c.par[0]), two: mmss(c.par[1]) })}</p>${asked(c, W)}<p><b>${t("What people pay")}</b></p><ul class="goods" aria-label="${t("What people pay")}">${makes.map((k) => `<li><canvas width="72" height="60" data-k="${k}"></canvas>${figures(R.PRICE[k])}</li>`).join("")}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Maps")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   for (const q of $("card").querySelectorAll<HTMLCanvasElement>("canvas[data-k]")) {
     const p = q.getContext("2d")!;
@@ -432,7 +438,7 @@ const adScene = () => {
   W.s.bears = [{ id: 1, x: 8.7, y: a.to[1][1], vx: 0, vy: 0, mood: "prowl", t: 9, ate: 0, den: 0, path: [], goal: "" }];
   M.face.b1 = { f: -1, back: false };
   adT = 0;
-  $("cap").textContent = a.cap;
+  $("cap").textContent = t(a.cap);
   lookAt(6, 8.5, 1);
 };
 const startAd = () => {
@@ -458,8 +464,8 @@ const adWalk = (): [number, number] => {
 };
 const adTick = (dt: number) => {
   adT += dt;
-  if (!W.s.hero.load.length && $("cap").textContent !== AD[adStep].then) {
-    $("cap").textContent = AD[adStep].then;
+  if (!W.s.hero.load.length && $("cap").textContent !== t(AD[adStep].then)) {
+    $("cap").textContent = t(AD[adStep].then);
     adT = 100;
   }
   if (adT > 102.6) {
@@ -476,7 +482,7 @@ const yourTurn = () => {
   hint = "";
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Drag to walk, stand next to a tree to chop it, carry the wood to the road and sell it. The rest of the forest is waiting.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Maps</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Drag to walk, stand next to a tree to chop it, carry the wood to the road and sell it. The rest of the forest is waiting.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Maps")}</button></div>`,
   );
   $("st").onclick = () => start(maps[0].id);
   $("lv").onclick = () => {
@@ -605,38 +611,40 @@ const say = (): string => {
     room = R.cap(W);
   if (!i && !s.done.length) {
     if (R.signsNow(W).some((q) => s.coins >= q.price - (s.paid[q.id] ?? 0)))
-      return "Stand still on the glowing sign to pay for it.";
-    if (h.load.length >= room) return "Your back is full. Carry it to the counter at the road.";
-    if (R.near(R.shopOf(s), h.x, h.y) && (h.load.length || s.plate)) return "Stand still, and people buy.";
+      return t("Stand still on the glowing sign to pay for it.");
+    if (h.load.length >= room) return t("Your back is full. Carry it to the counter at the road.");
+    if (R.near(R.shopOf(s), h.x, h.y) && (h.load.length || s.plate)) return t("Stand still, and people buy.");
     if (closed()) return closed()!.word;
-    if (s.t < 45) return h.load.length ? "Fill your back." : "Drag to walk. Next to a tree you chop by yourself.";
+    if (s.t < 45) return h.load.length ? t("Fill your back.") : t("Drag to walk. Next to a tree you chop by yourself.");
     return "";
   }
   if (i > 1 || s.t > R.ROUND) {
     const q = R.signsNow(W).find((q) => R.asks(q) && R.onSign(W, q.id, h.x, h.y)),
       want = q && R.asks(q)![0];
     if (want && !h.load.includes(want))
-      return want === "plank" ? "This sign wants planks. The saw makes them." : "This sign wants logs, not coins.";
+      return want === "plank"
+        ? t("This sign wants planks. The saw makes them.")
+        : t("This sign wants logs, not coins.");
     const at = s.houses.find((q) => R.near(q, h.x, h.y));
     if (W.c.sledge && at?.kind === "shop" && !s.plate && !R.sledgeAt(W))
-      return "Only the sledge comes here. At dusk it buys all that lies on the counter.";
-    if (at?.eats && !at.has.fish && !h.load.includes("fish")) return "Nobody works hungry. Bring fish here.";
-    if (at?.kind === "float" && !at.has.log && !h.load.includes("log")) return "Logs from here swim to the mill.";
+      return t("Only the sledge comes here. At dusk it buys all that lies on the counter.");
+    if (at?.eats && !at.has.fish && !h.load.includes("fish")) return t("Nobody works hungry. Bring fish here.");
+    if (at?.kind === "float" && !at.has.log && !h.load.includes("log")) return t("Logs from here swim to the mill.");
     if (at?.kind === "mill" && !at.has.log && !at.out && !h.load.includes("log"))
-      return "The mill makes planks of logs.";
-    if (R.snowedIn(W) && R.near(R.shopOf(s), h.x, h.y)) return "Nobody comes while the snow lies on the road.";
+      return t("The mill makes planks of logs.");
+    if (R.snowedIn(W) && R.near(R.shopOf(s), h.x, h.y)) return t("Nobody comes while the snow lies on the road.");
     return closed()?.word ?? "";
   }
   const u = s.t % R.ROUND,
     wild = s.dens.some((d) => !d.shut && R.openAt(W, d.x, d.y));
   if (wild && u > R.DAY - 12 && u < R.DAY + R.DUSK)
     return s.houses.some((q) => q.kind === "fire" && q.has.log > 1)
-      ? "The fire will burn. Bears stay out of its light."
-      : "Bears come at night. Put logs on the fire: they stay out of its light.";
+      ? t("The fire will burn. Bears stay out of its light.")
+      : t("Bears come at night. Put logs on the fire: they stay out of its light.");
   if (s.bears.some((b) => b.mood === "prowl"))
     return h.load.length
-      ? "The bear wants what is on your back. Into the light!"
-      : "Empty hands? Run at the bear and it runs away.";
+      ? t("The bear wants what is on your back. Into the light!")
+      : t("Empty hands? Run at the bear and it runs away.");
   return closed()?.word ?? "";
 };
 
@@ -661,19 +669,21 @@ const say_so = (g: CanvasRenderingContext2D) => {
         .sort((a, b) => a.d - b.d)[0];
     if (q && q.d < 1.9) {
       const [x, y] = W.spots[q.q.id],
+        name = t(q.q.name),
         size = Math.max(16, (15 * U) / V.k);
       g.font = `800 ${size}px 'Baloo 2'`;
-      const wide = (g.measureText(q.q.name).width / 2 + 8) / U,
+      const wide = (g.measureText(name).width / 2 + 8) / U,
         half = V.w / 2 / V.k;
-      words(g, q.q.name, clamp(x + 0.5, V.x - half + wide, V.x + half - wide) * U, (y + 1.55) * U, size, "#fff", 5);
+      words(g, name, clamp(x + 0.5, V.x - half + wide, V.x + half - wide) * U, (y + 1.55) * U, size, "#fff", 5);
       const other = W.c.signs.find((o) => o.id === q.q.or);
       if (other) {
-        const small = size * 0.86;
+        const small = size * 0.86,
+          or = t("or {name}", { name: t(other.name) });
         g.font = `800 ${small}px 'Baloo 2'`;
-        const w2 = (g.measureText(`or ${other.name}`).width / 2 + 8) / U;
+        const w2 = (g.measureText(or).width / 2 + 8) / U;
         words(
           g,
-          `or ${other.name}`,
+          or,
           clamp(x + 0.5, V.x - half + w2, V.x + half - w2) * U,
           (y + 1.55) * U + size * 1.05,
           small,
@@ -813,8 +823,8 @@ const hud = () => {
     const e = $(id);
     if (e.textContent !== v) e.textContent = v;
   };
-  put("coins", `${Math.round(shown)}`);
-  put("clock", mmss(s.t));
+  put("coins", figures(Math.round(shown)));
+  put("clock", figures(mmss(s.t)));
   const u = s.t % R.ROUND,
     dark = u >= R.DAY + R.DUSK,
     part = dark ? (u - R.DAY - R.DUSK) / R.NIGHT : u / (R.DAY + R.DUSK);
