@@ -78,7 +78,7 @@ export const LEVELS = {
     list: (m) => m.levels.map(({ id, letters, ways }) => ({ id, letters, ways })),
   },
   "the-barber": { save: "barber", from: "customers.ts", but: ["text", "when", "glad", "say", "paper"] },
-  "the-bus-that-grows": { save: "bus", from: "days.ts", but: ["tip", "fresh", "two", "three", "lost"] },
+  "the-bus-that-grows": { save: "bus", from: "days.ts", but: ["tip", "fresh", "two", "three", "lost", "without"] },
   "the-last-train": { save: "train", from: "journeys.ts", but: ["tip", "fresh"] },
   "the-little-hotel": { save: "hotel", from: "nights.ts", list: (m) => m.NIGHTS, but: ["text", "after", "soon"] },
   "the-mending-shop": { save: "mend", from: "things.ts", list: (m) => m.things, but: ["who", "before", "after"] },

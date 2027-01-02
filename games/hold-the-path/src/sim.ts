@@ -34,6 +34,9 @@ export const RIVER = 1.7;
 const DRAG = 9000;
 /** Seconds until they notice that we have run dry. */
 const SEEN = 60;
+/** So many seconds with nothing one could pay for, since something was built or a fort fell, and the round is lost: in those that are still won it
+    was never more than 126. */
+export const DRY = 130;
 /** How near one has to be to push the powder cart. */
 export const PUSH = 2.4;
 /** The cart: an orc nearer than `clear` in front of it stops it, `near` the fort it goes off and takes everybody within `blast`. */
@@ -359,6 +362,8 @@ export class Sim {
     null;
   /** Without gold from orcs: for how long there has been nothing left to pick up and nothing one could pay for. */
   broke = 0;
+  /** The same since the last thing that was built and the last fort that fell, added up. */
+  dry = 0;
   private whole = 1e9;
   /** How many carts were paid for, and how many of them went off on the way. */
   carts = 0;
@@ -850,6 +855,7 @@ export class Sim {
       left = this.forts.reduce((n, f) => n + f.hp, 0);
     /* whoever still brings a fort down has used the gold well */
     this.broke = dry && left >= this.whole ? was + dt : 0;
+    if (dry) this.dry += dt;
     this.whole = left;
     if (was < 4 && this.broke >= 4) this.emit("broke");
     if (was < SEEN && this.broke >= SEEN) this.emit("seen");
@@ -1148,6 +1154,7 @@ export class Sim {
           if (u !== this.hero) u.dmg *= k;
         }
     this.price(s);
+    this.dry = 0;
     this.emit("build", s);
   }
   private stepSites(dt: number) {
@@ -1263,7 +1270,7 @@ export class Sim {
       return;
     }
     this.front++;
-    this.frontT = 0;
+    this.frontT = this.dry = 0;
     if (this.def.poor) this.strew(this.front);
     if (this.ways.length < 2) this.wave.cd = 9;
     for (const s of this.sites) if (!s.level) this.price(s);

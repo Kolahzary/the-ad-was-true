@@ -863,9 +863,9 @@ const finish = () => {
       /* who was left because the bus never had the right place for them */
       never = (who: R.Who) => out.some((p) => p.who === who && p.is === "wait") && !R.room(s, who),
       why = never("view")
-        ? t("Who wants to see something only gets on when there is an upper deck.")
+        ? t(day.without?.view ?? "Who wants to see something only gets on when there is an upper deck.")
         : never("piano")
-          ? t("A piano only gets on when there is a wagon.")
+          ? t(day.without?.piano ?? "A piano only gets on when there is a wagon.")
           : t(some(day.lost ?? LOST));
     card(
       `<h2>${t("The last lamp is on")}</h2><p>${t(n === 1 ? "One of them has to walk home." : "{n} of them have to walk home.", { n })} ${why}</p><button class="go" id="ag">${t("Try the day again")}</button><div class="two"><button id="lv">${t("Days")}</button></div>`,

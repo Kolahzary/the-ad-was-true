@@ -7,17 +7,46 @@ import { ROOT } from "./lib.mjs";
 
 const HOME = "https://github.com/Kolahzary/the-ad-was-true/releases",
   KEPT = join(ROOT, "node_modules/.cache/released");
-/** GitHub is sometimes busy: three tries. */
-const get = async (url, how) => {
-  for (let n = 1; ; n++)
+/** The answer and all that is in it. GitHub is sometimes busy, and a line can be slow: as long as something arrives it may take its time. Only
+ *  when nothing came for `quiet` ms it is tried again, from where it stopped, and given up after three such times without anything new. */
+export const get = async (url, how = {}, { quiet = 30000, pause = 3000 } = {}) => {
+  let parts = [],
+    had = 0;
+  for (let n = 1; ; n++) {
+    const before = had,
+      stop = new AbortController();
+    let timer;
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(new Error(`nothing came for ${quiet / 1000} s from ${url}`)), quiet);
+    };
     try {
-      const a = await fetch(url, { signal: AbortSignal.timeout(60000), ...how });
+      alive();
+      const a = await fetch(url, {
+        ...how,
+        signal: stop.signal,
+        headers: { ...how.headers, ...(had && { range: `bytes=${had}-` }) },
+      });
       if (a.status >= 400) throw new Error(`${a.status} for ${url}`);
-      return a;
+      /* whoever can't go on in the middle sends all of it again */
+      if (had && a.status !== 206) {
+        parts = [];
+        had = 0;
+      }
+      for await (const part of a.body ?? []) {
+        alive();
+        parts.push(part);
+        had += part.length;
+      }
+      return { headers: a.headers, body: Buffer.concat(parts) };
     } catch (e) {
+      if (had > before) n = 0;
       if (n === 3) throw e;
-      await new Promise((ok) => setTimeout(ok, n * 3000));
+      await new Promise((ok) => setTimeout(ok, Math.max(1, n) * pause));
+    } finally {
+      clearTimeout(timer);
     }
+  }
 };
 /** What is in a zip file, by name. An app is one. */
 export const unzip = (zip) => {
@@ -45,11 +74,11 @@ export const released = async () => {
   if (!version) throw new Error(`no release found: ${to}`);
   const file = join(KEPT, `${version}.apk`);
   if (!existsSync(file)) {
-    const a = await get(`${HOME}/download/v${version}/the-ad-was-true-${version}.apk`);
+    const { body } = await get(`${HOME}/download/v${version}/the-ad-was-true-${version}.apk`);
     mkdirSync(KEPT, { recursive: true });
     /* another run may be fetching it at the same time: it appears only when it is whole */
     const half = `${file}.${process.pid}`;
-    writeFileSync(half, Buffer.from(await a.arrayBuffer()));
+    writeFileSync(half, body);
     renameSync(half, file);
   }
   let files;

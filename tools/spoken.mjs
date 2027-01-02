@@ -975,16 +975,24 @@ const GAMES = {
         await page.waitForSelector("#card #ag:visible");
         await see(`${id}, lost, advice ${i + 1}`);
       }
-    for (const who of ["view", "piano"]) {
-      await page.evaluate((who) => {
-        out("first");
-        bus.state.people[0].who = who;
-        bus.state.over = "dark";
-        bus.tell([{ what: "dark", x: 0, y: 0 }]);
-        for (let i = 0; i < 20 && bus.mode === "play"; i++) bus.tick(0.1);
-      }, who);
+    const own = await page.evaluate(() =>
+      bus.levels.flatMap((l) => Object.keys(l.without ?? {}).map((w) => [l.id, w])),
+    );
+    for (const [id, who] of [["first", "view"], ["first", "piano"], ...own]) {
+      await page.evaluate(
+        ([id, who]) => {
+          out(id);
+          bus.state.has = [];
+          bus.state.people.forEach((p) => (p.is = "there"));
+          Object.assign(bus.state.people[0], { who, is: "wait" });
+          bus.state.over = "dark";
+          bus.tell([{ what: "dark", x: 0, y: 0 }]);
+          for (let i = 0; i < 20 && bus.mode === "play"; i++) bus.tick(0.1);
+        },
+        [id, who],
+      );
       await page.waitForSelector("#card #ag:visible");
-      await see(`lost, and there was never a place for: ${who}`);
+      await see(`${id}, lost, and there was no place for: ${who}`);
     }
     await page.evaluate(() => bus.menu());
     await see("the menu, some days won");
@@ -2357,6 +2365,7 @@ const GAMES = {
           const wall = hold.g.sites.find((s) => s.type === "wall") ?? hold.g.sites[0];
           hold.g.events.push([k, ...(k === "wallDown" ? [wall] : k === "fortDown" || k === "bigWave" ? [f] : rest)]);
           hold.events();
+          if (k === "seen") hold.g.dry = 999;
           hold.hud(0);
         },
         [k, rest],
