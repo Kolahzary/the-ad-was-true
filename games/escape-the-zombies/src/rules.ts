@@ -355,3 +355,26 @@ export const search = (f: Floor, from: State, most = 400000) => {
   };
 };
 export const solve = (f: Floor, from = f.start, most?: number) => search(f, from, most).run() as Move[] | null;
+/** After a loss: how many steps back there was still a way out. Once it is gone it never comes back, so halving is enough.
+ * Call `run` until it no longer says "more". Null if nobody knows. */
+export const lastWay = (f: Floor, past: State[], most?: number) => {
+  /* from `good` there is a way, from `bad` there is none. Mostly only the last step was wrong */
+  let good = -1,
+    bad = past.length,
+    at = past.length - 1,
+    look = at >= 0 ? search(f, past[at], most) : null;
+  return {
+    run: (n = Infinity): number | null | "more" => {
+      while (look) {
+        const w = look.run(n);
+        if (w === "more") return w;
+        if (w) good = at;
+        else bad = at;
+        at = (good + bad) >> 1;
+        look = bad - good > 1 ? search(f, past[at], most) : null;
+        if (n < Infinity && look) return "more";
+      }
+      return good < 0 ? null : past.length - good;
+    },
+  };
+};

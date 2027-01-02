@@ -33,7 +33,7 @@ import {
   thing,
   type Mood,
 } from "./art";
-import { ahead } from "./ahead";
+import { ahead, tooLate } from "./ahead";
 import {
   $,
   figures,
@@ -751,10 +751,9 @@ const replayTo = (rooms: number[]) => {
   laugh = false;
   shake = bump = overAt = 0;
 };
-const undo = () => {
+const undo = (rooms = 1) => {
   if (!hist.length || mode === "ad" || mode === "menu") return;
-  const back1 = hist.slice(0, -1);
-  replayTo(back1);
+  replayTo(hist.slice(0, -rooms));
   mode = "play";
   show("card", false);
   play("undo");
@@ -1380,8 +1379,12 @@ const over = () => {
     if (next) $("nx").onclick = () => go(next);
   } else {
     between.lost();
-    c.innerHTML = `<h2>${t(LOST[lossCause]?.lost ?? "He lost")}</h2><p>${why(o.reason)}${snowSays()}${flatSays()}</p><button class="go" id="ub">${t("Take it back")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Levels")}</button></div>`;
-    $("ub").onclick = undo;
+    /* mostly the mistake was some rooms before the one where he fell */
+    const n = tooLate(level, hist),
+      far = n > 1;
+    c.innerHTML = `<h2>${t(LOST[lossCause]?.lost ?? "He lost")}</h2><p>${why(o.reason)}${snowSays()}${flatSays()}${far ? ` ${t("He could still win {n} rooms ago.", { n })}` : ""}</p><button class="go" id="ub">${far ? t("{n} rooms back", { n }) : t("Take it back")}</button><div class="two">${far ? `<button id="u1">${t("Take it back")}</button>` : ""}<button id="ag">${t("Start over")}</button><button id="lv">${t("Levels")}</button></div>`;
+    $("ub").onclick = () => undo(n);
+    if (far) $("u1").onclick = () => undo();
   }
   $("ag").onclick = () => {
     hinted = false;
@@ -1396,7 +1399,12 @@ const hint = () => {
   if (mode !== "play" || sim.busy || sim.outcome) return;
   const a = ahead(level, st);
   if (a.next < 0) {
-    tip(t("He can't win from here. Take a room back."));
+    const n = tooLate(level, hist);
+    tip(
+      n > 1
+        ? t("He can't win from here. {n} rooms ago he still could.", { n })
+        : t("He can't win from here. Take a room back."),
+    );
     return;
   }
   hinted = true;
@@ -1533,7 +1541,7 @@ addEventListener("keydown", (e) => {
 });
 $("home").onclick = menu;
 $("again").onclick = again;
-$("undo").onclick = undo;
+$("undo").onclick = () => undo();
 $("hint").onclick = hint;
 $("skip").onclick = () => {
   wake();

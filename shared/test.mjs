@@ -860,8 +860,8 @@ const start = (stored) => {
   );
   is(on("picnic-panic"), "picnic-panic/index.html | pictures/picnic-panic.jpg | Picnic Panic | Wave 5 is waiting");
   const picnic = (more) => on("picnic-panic", "", { picnicBest: "7", ...more })?.split(" | ")[3];
-  is(picnic({}), "2 of 24 stars");
-  is(picnic({ picnicTables: '{"done":{"fork":3},"runs":{},"at":"wasps"}' }), "5 of 24 stars");
+  is(picnic({}), "2 of 33 stars");
+  is(picnic({ picnicTables: '{"done":{"fork":3},"runs":{},"at":"wasps"}' }), "5 of 33 stars");
   is(picnic({ picnicTables: '{"done":{"fork":3},"runs":{"wasps":{"wave":4}},"at":"wasps"}' }), "Wave 4 is waiting");
 }
 

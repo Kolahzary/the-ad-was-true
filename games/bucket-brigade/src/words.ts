@@ -69,13 +69,34 @@ const reason = (f: Fire, l: Level): string => {
         need: number(b.need),
         n: number(f.squad),
       });
-    return b && b.who !== "pump"
+    const v = { n: barrel, all };
+    /* that side of the street isn't always a barrel */
+    if (l.side) return t("For {n} of the last {all} seconds you were in the alley, and nobody was on the street.", v);
+    if (!b) {
+      /* since when nothing has been there, and whether somebody stood there longer after that than before */
+      const empty = Math.max(0, ...Object.values(f.helpers)),
+        idle = f.been.filter((p, i) => p === "barrel" && i >= f.been.length - last && i + 1 > empty).length;
+      if (idle >= 5 && idle * 2 >= barrel)
+        return t("Left of the street there was nothing to do: you stood there for {n} of the last {all} seconds.", {
+          n: idle,
+          all,
+        });
+    }
+    const gone = b ?? l.barrels!.at(-1)!;
+    if (gone.who === "pump") return t("The pump could wait: you were there for {n} of the last {all} seconds.", v);
+    return b
       ? t(
           "The barrel could wait: you were there for {n} of the last {all} seconds, and {drops} drops were still missing.",
-          { n: barrel, all, drops: drops(f, b) },
+          { ...v, drops: drops(f, b) },
         )
-      : t("The barrel could wait: you were there for {n} of the last {all} seconds.", { n: barrel, all });
+      : t("The barrel could wait: you were there for {n} of the last {all} seconds.", v);
   }
+  /* some evenings have no buckets at all */
+  if (belt >= 5 && !l.buckets)
+    return t("Right of the street there was nothing to do: you stood there for {n} of the last {all} seconds.", {
+      n: belt,
+      all,
+    });
   if (belt >= 5)
     return t(
       "Enough is enough: for {n} of the last {all} seconds you were at the buckets, and nobody was on the street.",
