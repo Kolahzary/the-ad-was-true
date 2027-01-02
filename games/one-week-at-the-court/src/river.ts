@@ -1393,7 +1393,7 @@ export const farLesson = (b: Choice, s: State): { how: "notebook" | "missed" | "
         ? "And one's own eyes don't lie."
         : claim(s.a!, one) === s.a!.is[about]
           ? "With that it would have been certain."
-          : `That's what ${first(who)} says, and it's a lie. Beside your other notes you would have caught it.`;
+          : `That's what ${first(who)} says, and it's a lie. Beside your other notes you would have caught it${t && t !== about ? ", and known whom to believe" : ""}.`;
     return {
       how: "missed",
       t: `${ROOMS[one.slice(2) as Room]}, ${DAYS[+one[0]]}. ${FAR_LOOKS[one].note(s)} ${why} ${truth}`,

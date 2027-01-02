@@ -4951,7 +4951,13 @@ const quotesALie = async (page, check, look) => {
   }
   const why = await page.textContent("#panel .why");
   check(why.includes("The clue you walked past"), "the card says", why);
-  check(why.includes("That's what Silas says, and it's a lie."), "a lie is quoted as if it were true:", why);
+  check(
+    why.includes(
+      "That's what Silas says, and it's a lie. Beside your other notes you would have caught it, and known whom to believe.",
+    ),
+    "a lie is quoted as if it were true:",
+    why,
+  );
   await look("a lie");
 };
 /** One week at the court: the week across the river, from an old save to the bridge, and a way back after a lost one. */

@@ -447,6 +447,8 @@ const river = { believer: 0, thinker: 0, planner: 0 };
           .map((k) => [k, claim(a, k) !== a.is[SAYS[k][1]]])[0];
         quoted[lie] = (quoted[lie] ?? 0) + 1;
         ok(/it's a lie/.test(l.t) === lie, "a lie is quoted as the truth, or the other way round", k, l.t);
+        const other = lie && !!ABOUT[b.id] && ABOUT[b.id] !== SAYS[k][1];
+        ok(/whom to believe/.test(l.t) === other, "a lie about something else, and nobody says why it helps", k, l.t);
       }
       ok(
         (l.how === "notebook") === (b.clues.some((c) => SAYS[c]) && sure(b, at)),
