@@ -1,6 +1,7 @@
 // Something is wrong in the tall grass: the nights on the screen, the finger, the text box. The rules are in rules.ts.
 import { $, clamp, fonts, frames, keep, leaving, saved, settle, show, still } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
+import { AD, AD_STEPS } from "./ad";
 import { nights } from "./nights";
 import {
   after,
@@ -486,19 +487,10 @@ const startAd = () => {
   adN = 0;
   $("cap").textContent = AD_TEXT[0];
 };
-const AD: Night = {
-  id: "ad",
-  name: "",
-  rows: ["##.#...", "#..,,.#", "...,,..", ".#.....", "....#..", ",,....#", ",,.#...", "#......", "##...##"],
-  you: [3, 8],
-  with: [],
-  strange: [{ kind: "shade", at: [5, 0] }],
-};
 const adTick = (dt: number) => {
   adT += dt;
-  const dirs = [0, 3, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0];
-  if (adT > 1.2 && !s.end && t >= 1 && adN < dirs.length && adT > 1.2 + adN * 0.62) {
-    const n = after(m, s, { do: "go", dir: dirs[adN] });
+  if (adT > 1.2 && !s.end && t >= 1 && adN < AD_STEPS.length && adT > 1.2 + adN * 0.62) {
+    const n = after(m, s, { do: "go", dir: AD_STEPS[adN] });
     adN++;
     if (n) {
       from = s;
