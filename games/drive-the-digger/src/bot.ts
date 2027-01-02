@@ -1,9 +1,11 @@
 // Somebody who drives without looking for the best way: goes where something is worth it, watches the lamp, buys in a given order. For the tests and for the star times.
 import {
   AIR,
+  BARREL,
   begin,
   BED,
   BLADE,
+  BLAST,
   buy,
   DOOR,
   FILL,
@@ -45,6 +47,17 @@ export const reach = (m: Mine, s: State, from: [number, number]) => {
   );
   cost.fill(1 / speed);
   for (let i = 0; i < n; i++) {
+    /* not so near to a barrel that the blade could touch it */
+    if (s.cells[i] === BARREL) {
+      const r = Math.hypot(3, half) + 0.8;
+      for (let b = -7; b <= 7; b++)
+        for (let a = -7; a <= 7; a++) {
+          const x = (i % W) + a,
+            j = i + b * W + a;
+          if (x >= 0 && x < W && j >= 0 && j < n && a * a + b * b <= r * r) cost[j] = Infinity;
+        }
+      continue;
+    }
     const b = block[s.cells[i]];
     if (!b) continue;
     /* everywhere the body would touch it */
@@ -113,6 +126,27 @@ export const reach = (m: Mine, s: State, from: [number, number]) => {
   }
   return { d, prev };
 };
+/** Away from whatever burns: the way home, until it is far enough. */
+export const flee = (m: Mine, s: State): [number, number] => {
+  const near = s.fuses.some((q) => Math.hypot(s.x - (q.i % W) - 0.5, s.y - Math.floor(q.i / W) - 0.5) < BLAST + 2.2);
+  if (!near) return [0, 0];
+  const a = reach(m, { ...s, cells: s.cells.map((k) => (k === BARREL ? AIR : k)) }, [s.x, s.y]),
+    l: number[] = [];
+  for (let i = Math.floor(HOME[1]) * W + Math.floor(HOME[0]); i >= 0; i = a.prev[i]) l.push(i);
+  const to = l[Math.max(0, l.length - 4)];
+  return [(to % W) + 0.5 - s.x, Math.floor(to / W) + 0.5 - s.y];
+};
+/** The nearest place from which a push reaches this barrel. -1 if there is none. */
+export const beside = (d: Float64Array, i: number) => {
+  let to = -1;
+  for (let b = -8; b <= 8; b++)
+    for (let a = -8; a <= 8; a++) {
+      const x = (i % W) + a,
+        j = i + b * W + a;
+      if (x >= 0 && x < W && j >= 0 && j < d.length && a * a + b * b < 50 && d[j] < (to < 0 ? 1e9 : d[to])) to = j;
+    }
+  return to;
+};
 export interface Run {
   done: boolean;
   time: number;
@@ -170,6 +204,14 @@ export const drive = (m: Mine, w: Way, most = 900): Run => {
       way = [];
       continue;
     }
+    if (s.fuses.length && s.mode === "down") {
+      const [x, y] = flee(m, s),
+        l = Math.hypot(x, y) || 1;
+      go(x / l, y / l);
+      plan = 0;
+      way = [];
+      continue;
+    }
     if (s.mode === "home" && loaded(s) && Math.hypot(s.x - HOME[0], s.y - HOME[1]) < 5) {
       /* waits for the crusher */
       go(0, 0);
@@ -211,7 +253,20 @@ export const drive = (m: Mine, w: Way, most = 900): Run => {
             light = i;
         }
       }
-      if (door >= 0 && a.d[door] * care * 1.15 < left && (!w.find || s.find === 2)) {
+      /* no way to the door, but one to a barrel, and room for it in the lamp */
+      let bang = -1,
+        from = -1;
+      if (door < 0 && s.mode === "down" && loaded(s) < BED[s.have.bed] * 0.6)
+        for (let i = YARD * W; i < s.cells.length; i++) {
+          if (s.cells[i] !== BARREL) continue;
+          const q = beside(a.d, i);
+          if (q >= 0 && (a.d[q] + home[q]) * care * 1.2 + 4 < left && (from < 0 || a.d[q] < a.d[from]))
+            [bang, from] = [i, q];
+        }
+      if (bang >= 0) {
+        goal = "bang";
+        way = [...path(a.prev, from), bang, bang, bang];
+      } else if (door >= 0 && a.d[door] * care * 1.15 < left && (!w.find || s.find === 2)) {
         goal = "door";
         way = path(a.prev, door);
         /* and through it */

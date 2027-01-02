@@ -181,7 +181,7 @@
         padding: 3px 10px 1px;
         border: 3px solid var(--ink);
         border-radius: 12px;
-        background: #e8344a;
+        background: #df2a41;
         color: #fff;
         font-size: 17px;
         font-weight: 800;
@@ -305,6 +305,18 @@
       }
       #said {
         margin: 0;
+        overflow-wrap: anywhere;
+      }
+      /* words alone let a tap through to the tiles below. A button needs its whole bar, or whoever just misses it opens
+         another game */
+      #says.asks,
+      #says.taken {
+        pointer-events: auto;
+      }
+      /* an address to take by hand */
+      #says.taken #said {
+        -webkit-user-select: all;
+        user-select: all;
       }
       #says [data-send] {
         min-height: 48px;
@@ -1330,7 +1342,7 @@
         set("dead", sum(read("zombies")) ? t("{n} of {all} stars", { n: sum(read("zombies")), all: 135 }) : "");
         set("cozy", sum(read("warm")) ? t("{n} of {all} stars", { n: sum(read("warm")), all: 135 }) : "");
         set("rail", sum(read("train")) ? t("{n} of {all} stars", { n: sum(read("train")), all: 90 }) : "");
-        set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 120 }) : "");
+        set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 150 }) : "");
         set("abctr", sum(read("spelltr")) ? t("{n} of {all} stars", { n: sum(read("spelltr")), all: 30 }) : "");
         set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 30 }) : "");
         set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 96 }) : "");
@@ -1369,7 +1381,7 @@
             : "",
         );
         const digger = sum(read("digger")) + Object.keys(read("digger")?.finds ?? {}).length;
-        set("dgr", digger ? t("{n} of {all} stars", { n: digger, all: 72 }) : "");
+        set("dgr", digger ? t("{n} of {all} stars", { n: digger, all: 90 }) : "");
         const attic = Object.keys(read("attic")?.done ?? {}).length;
         set("att", attic ? t("{n} of {all} rooms", { n: attic, all: 25 }) : "");
         const sheep = Object.keys(read("sheep")?.done ?? {}).length;
@@ -1431,20 +1443,24 @@
                 await navigator.clipboard.writeText(url);
                 say(t("The link is copied. Paste it wherever you like."));
               } catch {
-                say(url);
+                /* then by hand */
+                say(url, "", 20000);
               }
             };
       /* a line at the bottom for a moment. game: it can be sent from there */
       let quiet;
-      const say = (text, game = "") => {
+      const say = (text, game = "", ms = game ? 7000 : 3000) => {
         const box = document.getElementById("says"),
           button = box.querySelector("button");
         box.classList.toggle("quiet", !text);
         document.getElementById("said").textContent = text;
         button.hidden = !game || !send;
+        /* a tap that just misses the button must not open the game below. Words alone let it through */
+        box.classList.toggle("asks", !button.hidden);
+        box.classList.toggle("taken", text.startsWith("https:"));
         button.dataset.send = game;
         clearTimeout(quiet);
-        if (text) quiet = setTimeout(() => say(""), button.hidden ? 3000 : 7000);
+        if (text) quiet = setTimeout(() => say(""), ms);
       };
       addEventListener("click", async (e) => {
         const b = e.target.closest?.("[data-send]");

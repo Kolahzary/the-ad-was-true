@@ -82,7 +82,11 @@ await world("the switch", async ({ tg, page, rows }, ann) => {
   check((await page(ann, "on", ["pull-the-pin", "no-such-game", 7, "__proto__", "toString"])) === true, "on");
   const [row] = rows();
   check(rows().length === 1 && row.who === ann.id && row.games === '["pull-the-pin"]', "kept", rows());
-  check(Object.keys(row).join() === "who,day,games,round" && !/Ann/.test(JSON.stringify(row)), "too much is kept", row);
+  check(
+    Object.keys(row).join() === "who,day,games,round,done" && !/Ann/.test(JSON.stringify(row)),
+    "too much is kept",
+    row,
+  );
   check((await page(ann, "is", ["save-the-dog", "pull-the-pin"])) === true, "is, afterwards");
   check(rows()[0].games === '["pull-the-pin","save-the-dog"]', "a game that began later", rows());
   check((await page(ann, "is")) === true && rows()[0].games.length > 20, "is without games loses some");
@@ -264,6 +268,68 @@ for (const moment of ["INSERT INTO rounds", "UPDATE news SET round"])
     const rounds = tg.table.all("SELECT * FROM rounds").length;
     check(rounds === 2, moment, "rounds", rounds);
   });
+/** What the page of this person says about finished games. */
+const DONE = (done) => ({ done }),
+  text = (who) => got(who).at(-1)?.text.split("\n").slice(2).join("\n");
+await world("finished", async ({ tg, now, begin, page, rows }, ann) => {
+  const [bob, cleo, dan, eve, fay, gil] = ["Bob", "Cleo", "Dan", "Eve", "Fay", "Gil"].map((n) => tg.person(n));
+  await begin();
+  await page(ann, "on", ["save-the-dog", "pull-the-pin"], DONE({ "pull-the-pin": 2 }));
+  await page(bob, "on", ["pull-the-pin"]);
+  check((await page(cleo, "is", ["pull-the-pin"], DONE({ "pull-the-pin": 2 }))) === false, "is switches it on");
+  await page(dan, "on", ["pull-the-pin"], DONE({ "pull-the-pin": 2 }));
+  await dan.write("/start");
+  await dan.press({ text: "Stop messages", callback_data: "stop" });
+  /* wins all of the new ones before the letter comes, and another one only begins them */
+  await page(eve, "on", ["pull-the-pin"], DONE({ "pull-the-pin": 2 }));
+  await page(fay, "on", ["pull-the-pin"], DONE({ "pull-the-pin": 2 }));
+  /* an older page says nothing about it */
+  await page(gil, "on", ["pull-the-pin"]);
+  check(rows().length === 5 && !rows().some((r) => [cleo.id, dan.id].includes(r.who)), "kept of a no", rows());
+  now({ ...FIRST, "pull-the-pin": { a: "1", b: "1", c: "1", d: "1" }, "save-the-dog": { a: "1", b: "1" } });
+  await page(eve, "is", ["pull-the-pin"], DONE({ "pull-the-pin": 4 }));
+  await page(fay, "is", ["pull-the-pin"], DONE({ "pull-the-pin": 0 }));
+  await tg.quarter(START + 8 * DAY);
+  check(
+    text(ann) === "You had finished Pull the pin. It has 2 new levels for you!\nSave the dog: 1 new level",
+    "who had finished reads",
+    text(ann),
+  );
+  check(ann.buttons()[0].web_app.url === `${SITE}pull-the-pin/index.html`, "opens first", ann.buttons()[0]);
+  for (const p of [bob, fay, gil]) check(text(p) === "Pull the pin: 2 new levels", p.name, "reads", text(p));
+  check(!got(cleo).length && !got(dan).length, "writes to somebody who said no");
+  check(!got(eve).length, "tells somebody what they have finished already", text(eve));
+  await page(ann, "off");
+  check(!rows().some((r) => r.who === ann.id), "off leaves something");
+});
+await world("it grows twice, and two devices", async ({ tg, now, begin, page, rows }, ann) => {
+  const bob = tg.person("Bob"),
+    kept = () => rows()[0].done;
+  await begin();
+  await page(ann, "on", ["pull-the-pin"], DONE({ "pull-the-pin": 2 }));
+  /* the second device is behind: it knows the game, but not that it is finished */
+  await page(ann, "is", ["pull-the-pin"]);
+  await page(ann, "is", ["pull-the-pin"], DONE({ "pull-the-pin": 1, "no-such-game": 3, "save-the-dog": "x" }));
+  check(kept() === '{"pull-the-pin":2}', "another device takes it away", kept());
+  for (const odd of ["x", 7, [3], null, { "pull-the-pin": -1 }, { "pull-the-pin": 1.5 }, { constructor: 2 }])
+    await page(ann, "is", [], DONE(odd));
+  check(kept() === '{"pull-the-pin":2}', "nonsense is kept", kept());
+  const pins = (n) => Object.fromEntries([..."abcdefgh"].slice(0, n).map((l) => [l, "1"]));
+  now({ ...FIRST, "pull-the-pin": pins(4) });
+  await page(bob, "on", ["pull-the-pin"], DONE({ "pull-the-pin": 4 }));
+  await tg.quarter(START + 8 * DAY);
+  check(/It has 2 new levels/.test(text(ann)) && !got(bob).length, "the first time", text(ann), text(bob));
+  now({ ...FIRST, "pull-the-pin": pins(7) });
+  await tg.quarter(START + 16 * DAY);
+  await tg.quarter(START + 16 * DAY + 9e5);
+  check(got(ann).length === 2 && /It has 5 new levels/.test(text(ann)), "both sets wait for Ann", text(ann));
+  check(got(bob).length === 1 && /It has 3 new levels/.test(text(bob)), "for Bob only the newest", text(bob));
+  /* nothing came, only a level has changed */
+  now({ ...FIRST, "pull-the-pin": { ...pins(7), a: "2" } });
+  await tg.quarter(START + 24 * DAY);
+  await tg.quarter(START + 24 * DAY + 9e5);
+  check(text(ann) === "Pull the pin: 1 level has changed", "a change is told as new levels", text(ann));
+});
 await world("a lot is new", async ({ tg, now, begin, page }, ann) => {
   await begin();
   await page(ann, "on", []);

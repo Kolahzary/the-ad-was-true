@@ -102,12 +102,18 @@ const ownWords = (game) => {
 const GAMES = {
   "spell-your-way-out-tr": turkish,
   "spell-your-way-out-fa": persian,
-  "dig-to-the-fish": async (page, see) => {
-    for (const id of await page.evaluate(() => digfish.levels.map((l) => l.id))) {
+  "dig-to-the-fish": async (page, see, check) => {
+    const shown = new Map();
+    for (const { id, tip } of await page.evaluate(() => digfish.levels.map(({ id, tip }) => ({ id, tip })))) {
       await page.evaluate((id) => digfish.go(id), id);
       await see(`${id}, new`);
-      await page.evaluate(() => document.getElementById("ok")?.click());
+      /* only while the card is there: the button stays in the page after it, and would bring back the tip of that level */
+      await page.evaluate(() => digfish.mode === "info" && document.getElementById("ok").click());
       await see(id);
+      if (!tip) continue;
+      const says = await page.evaluate(() => document.getElementById("tip").textContent);
+      check(says && (shown.get(says) ?? tip) === tip, `${id} has no tip, or the one of another level:`, says);
+      shown.set(says, tip);
     }
     await page.evaluate(() => digfish.hint());
     await see("a hint");

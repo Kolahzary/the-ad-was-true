@@ -100,6 +100,7 @@ export const tr: Words = {
   newGame: (game) => `${game}: yeni oyun`,
   newIn: (game, more, changed) =>
     `${game}: ${[more && `${more} yeni bölüm`, changed && `${changed} bölüm değişti`].filter(Boolean).join(", ")}`,
+  hadFinished: (game, more) => `${game} bitmişti, şimdi seni bekleyen ${more} yeni bölüm var!`,
   andMore: (games) => `Ve ${games} oyun daha`,
 
   /* ---------- when something doesn't work ---------- */

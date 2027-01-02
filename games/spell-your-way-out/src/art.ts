@@ -131,6 +131,12 @@ export const LOOKS: Record<string, Look> = {
   director: { shirt: "#3b3553", hat: "bobble", tash: "#e6e4ef", wide: 1.9 },
   boss: { shirt: "#3b3553", hat: "his", tash: "#e6e4ef", wide: 1.9 },
   bare: { shirt: "#3b3553", tash: "#e6e4ef", wide: 1.9 },
+  farmer: { shirt: "#7f9a4c", hat: "old", tash: "#c2602c", wide: 1.5 },
+  baker: { shirt: "#ffffff", hat: "cook", tash: "#e6e4ef", wide: 2 },
+  seller: { shirt: "#b8643c", hat: "bun", skirt: "#b8643c", wide: 1.5 },
+  toll: { shirt: "#3aa79f", hat: "cap", hatC: "#1f6f69", tash: "#23123b", wide: 1.3 },
+  elf: { shirt: "#4c8f45", hat: "beret", hatC: "#c93a35", size: 0.66 },
+  mum: { shirt: "#7d5ab8", hat: "bun", skirt: "#7d5ab8", wide: 1.3, size: 0.95 },
   singer: { shirt: "#c04a8a", hat: "helmet", skirt: "#c04a8a", wide: 1.7 },
 };
 export type Pose =

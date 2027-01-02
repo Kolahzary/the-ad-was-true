@@ -1304,7 +1304,7 @@ for (const [what, more, persisted, game, want] of [
 
 /* ---------- new levels in a game that somebody had finished ---------- */
 {
-  const { waiting } = await import("./more.js"),
+  const { finishedAt, waiting } = await import("./more.js"),
     order = ["a", "b", "c", "d", "e", "f"],
     n = (won, sets = [2, 1, 3]) => waiting(Object.fromEntries([...won].map((id) => [id, 1])), order, sets);
   ok(n("") === 0 && waiting(undefined, order, [2, 4]) === 0, "a new player hears of new levels");
@@ -1318,6 +1318,11 @@ for (const [what, more, persisted, game, want] of [
   ok(n("b") === 0 && n("ac") === 0, "it says so to somebody who left one out");
   ok(n("abcdef", [6]) === 0 && n("ab", [6]) === 0, "a game with one set has new levels");
   ok(waiting({ a: 0, b: 2 }, order, [2, 4]) === 0, "a level with nothing behind it counts as won");
+  const at = (won, sets = [2, 1, 3]) => finishedAt(Object.fromEntries([...won].map((id) => [id, 1])), order, sets);
+  ok(at("abcdef") === 6 && at("abcdef", [6]) === 6, "all won, and it is not finished", at("abcdef"));
+  ok(at("abc") === 3 && at("ab") === 2, "finished before it got more", at("abc"), at("ab"));
+  ok(at("abd") === 0 && at("abcd") === 0 && at("abe") === 0, "gone on with the new ones", at("abd"), at("abcd"));
+  ok([at(""), at("a"), at("b"), at("ac"), at("ab", [6]), finishedAt(undefined, order, [6])].every((n) => n === undefined), "never finished"); // prettier-ignore
   let said = "";
   try {
     counted("a-game", 7, [2, 4]);

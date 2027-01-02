@@ -7,8 +7,6 @@ export interface Version {
   /** The name of the save. It never changes again. */
   save: string;
   chapters: { title: string; blurb: string; levels: Scene[] }[];
-  /** How many scenes there were before the newest ones. */
-  old?: number;
   ad: {
     scene: string;
     /** Where each letter sits on the wheel, always the same in the video. */
