@@ -1,4 +1,5 @@
 // The rooms, and the things that are held up for you to look at. The floor line is y = 0, the middle x = 180.
+import { t } from "../../../shared/texts.ts";
 import { C, box, curve, done, line, oval, poly, spot, words } from "./brush.ts";
 import type { G } from "./brush.ts";
 import { DYE, bustOf } from "./people.ts";
@@ -347,7 +348,7 @@ export const place = (g: G, w: Place) => {
     done(g, C.wood, 2.6);
     box(g, 258, -206, 88, 30, 3);
     done(g, C.woodL, 2.8);
-    words(g, "NORTH", 302, -185, 17, C.ink, 0);
+    words(g, t("NORTH"), 302, -185, 17, C.ink, 0);
   }
 };
 export const goat = (g: G, x: number, y: number, k: number, s: number) => {
@@ -433,9 +434,9 @@ const battle = (g: G, w: string) => {
   }
 };
 /** Something large on the screen. `what` has a second word for how it is this week. */
-export const thing = (g: G, name: string, t: number) => {
+export const thing = (g: G, name: string, time: number) => {
   const [w, x] = name.split(" ");
-  if (MORE.thing[w]) return MORE.thing[w](g, x, t);
+  if (MORE.thing[w]) return MORE.thing[w](g, x, time);
   if (w === "portrait" || w === "portraits") {
     const one = (px: number, py: number, k: number, c: Colour | null) => {
       g.save();
@@ -477,7 +478,7 @@ export const thing = (g: G, name: string, t: number) => {
     done(g, C.white, 3);
     curve(g, "M-20 -28V-4Q-14 6 -10 -8V-28Z", 0, 0, "#eee3cc", 2);
     line(g, [0, -28, 0, -38], C.ink, 3);
-    const k = Math.sin(t * 7) * 2;
+    const k = Math.sin(time * 7) * 2;
     curve(g, `M0 0C-15 -12 -4 -24 ${k} -44C6 -26 15 -12 0 0Z`, 0, -34, "#ff9d2a", 2.6);
     curve(g, `M0 0C-7 -7 -2 -13 ${k / 2} -22C4 -13 7 -7 0 0Z`, 0, -35, "#ffe07a", 0);
     return;
@@ -523,7 +524,7 @@ export const thing = (g: G, name: string, t: number) => {
     }
     box(g, 6, -10, 62, 20, 4);
     done(g, "#ffe07a", 2.4);
-    words(g, "400 a month", 37, 4, 10.5, C.ink, 0);
+    words(g, t("{n} a month", { n: 400 }), 37, 4, 10.5, C.ink, 0);
     candle(g, 58, -58 + 22, 16, false);
   } else if (w === "horse") {
     curve(
@@ -556,9 +557,9 @@ export const thing = (g: G, name: string, t: number) => {
     oval(g, -8, -18, 46, 13);
     done(g, "#5f9a2e", 3);
     for (let i = 0; i < 4; i++)
-      (oval(g, -34 + i * 17, -20 + Math.sin(t * 3 + i * 2) * 3, 4 + (i % 2) * 2), done(g, "#9ccf4a", 2));
+      (oval(g, -34 + i * 17, -20 + Math.sin(time * 3 + i * 2) * 3, 4 + (i % 2) * 2), done(g, "#9ccf4a", 2));
     for (let i = 0; i < 3; i++)
-      curve(g, "M0 0C-8 -10 8 -16 0 -28", -30 + i * 22, -34 - ((t * 10 + i * 5) % 8), null, 3, "#7fae48");
+      curve(g, "M0 0C-8 -10 8 -16 0 -28", -30 + i * 22, -34 - ((time * 10 + i * 5) % 8), null, 3, "#7fae48");
   } else if (w === "letter") {
     box(g, -62, -40, 124, 82, 4);
     done(g, "#fff", 3.2);
@@ -620,7 +621,7 @@ export const thing = (g: G, name: string, t: number) => {
       g.restore();
     }
   } else if (w === "table") {
-    const a = x ? 0 : Math.sin(t * 5) * 0.05;
+    const a = x ? 0 : Math.sin(time * 5) * 0.05;
     g.save();
     g.translate(-50, 52);
     g.rotate(a);
@@ -698,8 +699,8 @@ export const seat = (g: G, x: number, y: number) => {
   curve(g, "M-46 0V-146C-44 -180 44 -180 46 -146V0Z", x, y, "#3f86e0", 2.6);
 };
 /** A long table at the lower edge, with what is on it. */
-export const board = (g: G, w: Place, t: number) => {
-  if (MORE.board[w]) return MORE.board[w]!(g, t);
+export const board = (g: G, w: Place, time: number) => {
+  if (MORE.board[w]) return MORE.board[w]!(g, time);
   if (w === "salon") {
     box(g, -60, -34, 480, 70, 6);
     done(g, C.white, 3);
@@ -713,7 +714,15 @@ export const board = (g: G, w: Place, t: number) => {
       2.8,
     );
     for (let i = 0; i < 2; i++)
-      curve(g, "M0 0C-6 -8 6 -12 0 -22", 48 + i * 10, -54 - ((t * 12 + i * 6) % 9), null, 2.6, "rgba(255,255,255,.8)");
+      curve(
+        g,
+        "M0 0C-6 -8 6 -12 0 -22",
+        48 + i * 10,
+        -54 - ((time * 12 + i * 6) % 9),
+        null,
+        2.6,
+        "rgba(255,255,255,.8)",
+      );
   } else if (w === "council" || w === "hall") {
     box(g, -60, -30, 480, 70, 6);
     done(g, w === "hall" ? C.white : C.woodL, 3);
