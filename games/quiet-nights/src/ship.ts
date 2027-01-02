@@ -148,7 +148,8 @@ export interface Scene {
   cheap: number;
   whole: number;
   /** In the morning: what everybody who worked brings home, or 0. */
-  earn: number;
+  /** In the morning: what everybody brings home. -1 is a day of learning. */
+  gets: number[] | null;
   /** Where everybody lies, on the way to their bed. */
   lie: [number, number][];
   held: { p: number; x: number; y: number } | null;
@@ -384,13 +385,16 @@ const board = (g: CanvasRenderingContext2D, s: Scene, p: number, x: number, y: n
     words(g, s.left[p] ? `${s.left[p]}` : "✓", sx + 8, y + 15, 14, "#fff");
   }
 };
-/** What the morning brings: a coin, or nothing for whoever sleeps in. */
+/** What the morning brings: coins, or a book for whoever learns. Nothing for whoever sleeps in. */
 const coin = (g: CanvasRenderingContext2D, x: number, y: number, n: number, alpha: number) => {
   g.save();
   g.globalAlpha *= alpha;
   pill(g, x, y, 44, 24, "#2a1a0cf0");
-  words(g, `+${n}`, x - 9, y + 1, 15, "#ffe08a");
-  sprite(g, "coin", x + 11, y, 18, 18);
+  if (n < 0) sprite(g, "book", x, y, 20, 20);
+  else {
+    words(g, `+${n}`, x - 9, y + 1, 15, "#ffe08a");
+    sprite(g, "coin", x + 11, y, 18, 18);
+  }
   g.restore();
 };
 export const heart = (g: CanvasRenderingContext2D, x: number, y: number, size: number, alpha = 1) =>
@@ -474,7 +478,7 @@ export const draw = (g: CanvasRenderingContext2D, v: View, s: Scene, now: number
       const x = [62, 128, 232, 298, 30, 330][at.length < 3 ? i + 1 : i],
         step = still ? 0 : Math.abs(Math.sin(now * 5 + i)) * 2.4;
       sprite(g, `${s.w.people[p].who}-4`, x, 103 - step + (1 - a) * 20, 72, 105.6, a);
-      if (s.earn) coin(g, x, 158, s.w.people[p].earn ?? 0, clamp(s.T * 3 - 1 - i * 0.3, 0, a));
+      if (s.gets) coin(g, x, 158, s.gets[p], clamp(s.T * 3 - 1 - i * 0.3, 0, a));
     }
   }
   g.restore();

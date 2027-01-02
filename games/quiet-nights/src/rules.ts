@@ -293,13 +293,7 @@ export const price = (w: Week, cheap: number, good: number, jobs = 0) =>
   w.mend ? (count(cheap) - count(byHand(w, cheap, jobs))) * w.mend.cheap + count(good) * w.mend.good : 0;
 /** What comes in tomorrow: whoever slept badly earns nothing, and neither does whoever has other work. left: what they still had to learn. */
 export const earned = (w: Week, d: number, ill: number, jobs = 0, left: number[] = []) =>
-  w.people.reduce(
-    (n, p, i) =>
-      ((ill | jobs) >> i) & 1 || gone(w, i, d)
-        ? n
-        : n + (p.earn ?? 0) + (p.learnt || (p.need && !left[i]) ? (w.mend?.raise ?? 0) : 0),
-    0,
-  );
+  w.people.reduce((n, p, i) => (((ill | jobs) >> i) & 1 || gone(w, i, d) ? n : n + wage(w, i, left[i])), 0);
 /** A night, and the morning after it. cheap, good: what is mended for this night, and for the whole week. jobs: who has other work than earning. */
 export const sleep = (w: Week, s: Now, at: number[], cheap = 0, good = 0, jobs = 0): Now => {
   const ill = badly(w, s.d, at, s.whole | cheap | good),
@@ -328,10 +322,18 @@ export const sleep = (w: Week, s: Now, at: number[], cheap = 0, good = 0, jobs =
               : "",
   };
 };
+/** Who can do other work tomorrow: learn for an exam that isn't done yet, or mend by hand. */
+export const able = (w: Week, s: Now) =>
+  choice(w) ? w.people.flatMap((p, i) => ((p.hand || s.left[i]) && !gone(w, i, s.d) ? [i] : [])) : [];
+/** What somebody brings home from a day of work. left: the days they still have to learn. */
+export const wage = (w: Week, p: number, left: number) => {
+  const one = w.people[p];
+  return (one.earn ?? 0) + (one.learnt || (one.need && !left) ? (w.mend?.raise ?? 0) : 0);
+};
 /** Everything that can be bought tonight, and who can do other work: [for this night, for the whole week, jobs], as bits. The first is nothing. */
 export const shops = (w: Week, s: Now): [number, number, number][] => {
   const on = w.faults.flatMap((_, i) => ((broken(w, s) >> i) & 1 ? [i] : [])),
-    other = choice(w) ? w.people.flatMap((p, i) => ((p.hand || s.left[i]) && !gone(w, i, s.d) ? [i] : [])) : [],
+    other = able(w, s),
     all: [number, number, number][] = [];
   for (let c = 0; c < 3 ** on.length; c++) {
     let cheap = 0,
@@ -370,6 +372,8 @@ export const remaining = (w: Week, s: Now): Week => {
 };
 /** The fewest hearts this week can still cost, or null when it is more than `most`. */
 export const fewest = (w: Week, s: Now, most = w.bad): number | null => {
+  /* the week is over: nothing that is left could still go well */
+  if (s.over) return s.over === "won" && s.bad <= most ? s.bad : null;
   const rest = solve(remaining(w, s), most - s.bad);
   return rest && rest.bad + s.bad;
 };
@@ -418,6 +422,17 @@ export const missed = (w: Week, past: Past, most = w.bad): { fault: number; good
       if (!shops(w, past.now).some(([c, g, j]) => c === now[0] && g === now[1] && j === jobs)) continue;
       if (fewest(w, sleep(w, past.now, at, now[0], now[1], jobs), most) !== null) return { fault, good: better };
     }
+  return null;
+};
+/** Somebody who should have done the other thing on that day: with the same beds and the same things mended the week could still be saved. to:
+    whether the other work would have been right, and not earning. */
+export const instead = (w: Week, past: Past, most = w.bad): { p: number; to: boolean } | null => {
+  const { at, cheap, good, jobs } = done(w, past);
+  for (const p of able(w, past.now)) {
+    const other = jobs ^ (1 << p);
+    if (!shops(w, past.now).some(([c, g, j]) => c === cheap && g === good && j === other)) continue;
+    if (fewest(w, sleep(w, past.now, at, cheap, good, other), most) !== null) return { p, to: !!(other & (1 << p)) };
+  }
   return null;
 };
 /** The first new one that cost too much: with gum or string there, and the same beds and work, the week could have gone better from then on. Or null. */

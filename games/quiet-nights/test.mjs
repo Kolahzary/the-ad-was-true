@@ -243,7 +243,8 @@ const EASY = {
 };
 /** Without money these are the same as thinking only of tonight. */
 const SHOPPING = ["always cheap", "always good", "never buys"];
-let missing = 0,
+let worked = 0,
+  missing = 0,
   expensive = 0;
 const rows = [],
   wins = Object.fromEntries(Object.keys(HABITS).map((k) => [k, 0]));
@@ -355,6 +356,21 @@ for (const w of weeks) {
           );
           if (was === null) missing++;
         }
+        const swap = (c, g, j) => {
+            const to = R.sleep(w, s, at, c, g, j);
+            return !to.over ? least(ways(w, to)) : to.over === "won" ? to.bad : null;
+          },
+          turned = R.able(w, s).filter(
+            (one) =>
+              R.shops(w, s).some(([c, g, j]) => c === cheap && g === good && j === (jobs ^ (1 << one))) &&
+              swap(cheap, good, jobs ^ (1 << one)) !== null,
+          ),
+          other = R.instead(w, p);
+        ok((other?.p ?? -1) === (turned[0] ?? -1), w.id, "evening", s.d, "other work:", other, "but", turned);
+        if (other) {
+          ok(other.to === !(jobs & (1 << other.p)), w.id, "evening", s.d, "other work the wrong way round");
+          if (was === null) worked++;
+        }
         const too = bits.findIndex((b) => good & b && (ends(cheap | b, good & ~b) ?? 99) < (was ?? 99)),
           says = R.dear(w, [p]);
         ok((says?.fault ?? -1) === too, w.id, "evening", s.d, "too expensive:", says, "but", too);
@@ -371,6 +387,7 @@ for (const w of weeks) {
     );
   }
 }
+ok(worked > 3, "hardly any week is lost because of other work:", worked);
 ok(missing > 20 && expensive > 20, "hardly any week ends because of coins:", missing, expensive);
 /* what somebody left in the middle of one of the first weeks goes on there, whatever is new in later ones */
 for (const [id, text, hearts, purse, at] of [

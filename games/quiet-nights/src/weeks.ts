@@ -168,7 +168,28 @@ const coming: Week[] = [
     bad: 2,
   },
 ];
-export const weeks: Week[] = [...beds, ...money, ...coming];
+const working: Week[] = [
+  {
+    /* New: somebody can learn instead of earning, and earns more afterwards. Tuesday needs gum downstairs, and on Monday there is only one coin: so
+       all four have to earn first. Amara learns on the day after that, and from then on brings home two. Without her raise the gum for Friday
+       can't be paid, so the last evening for it is too late. */
+    id: "learn",
+    name: "Earn or learn?",
+    first: "Amara has to learn for a day before Thursday. Then she earns more.",
+    beds: [2, 2],
+    people: [{ ...AMARA, leaves: 3, need: 1 }, GREGOR, HENRIK, NILA].map(paid),
+    start: [1, 0, 1, 0],
+    faults: [
+      { cabin: 0, kind: WET },
+      { cabin: 1, kind: HOT },
+      { cabin: 1, kind: WET },
+    ],
+    nights: [0, WET, HOT, HOT, WET],
+    bad: 2,
+    mend: { purse: 1, soup: 3, cheap: 2, good: 4, raise: 1 },
+  },
+];
+export const weeks: Week[] = [...beds, ...money, ...coming, ...working];
 export const chapters = [
   {
     id: "beds",
@@ -187,5 +208,11 @@ export const chapters = [
     title: "Coming and going",
     blurb: "People come aboard and go ashore, and things break in the middle of the week. The calendar knows when.",
     levels: coming,
+  },
+  {
+    id: "working",
+    title: "Everybody lends a hand",
+    blurb: "Some can do more than earn a coin. But in that time they earn nothing.",
+    levels: working,
   },
 ];

@@ -1442,6 +1442,112 @@ const atSea = async (page) => {
     },
   };
 };
+/** Quiet nights at sea: Amara learns on the right day, too early, and never. */
+const earnOrLearn = async (page, check, look) => {
+  const { move, begin, now, tapOn, goodNight } = await atSea(page),
+    fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page)),
+    work = () => page.click("#shop [data-p]"),
+    gum = (i) => page.click(`#shop [data-i="${i}"][data-good="0"]`),
+    purse = () => page.textContent("#purse"),
+    says = async (when, words) => check((await now()).say.includes(words), when, "says", (await now()).say);
+  await begin("learn");
+  await says("Monday", "Amara has to learn for a day before Thursday. Then she earns more.");
+  await fits("on Monday");
+  await look("earn or learn");
+  check((await purse()) === "1→2", "the purse if all four earn:", await purse());
+  await work();
+  check((await purse()) === "1→1", "the purse if Amara learns:", await purse());
+  check((await page.getAttribute("#shop [data-p]", "aria-pressed")) === "true", "nobody sees that Amara learns");
+  await page.click("#undo");
+  check((await purse()) === "1→2", "the arrow doesn't take it back:", await purse());
+  await tapOn("amara");
+  await says("a tap on Amara", "Has to learn for one more day before the exam.");
+  await fits("with Amara's description");
+  await move(2, 0);
+  await goodNight();
+  await move(3, 1);
+  await gum(2);
+  await work();
+  await fits("on Tuesday");
+  await look("Tuesday, gum and a book");
+  check((await now()).ill === 0 && (await purse()) === "0→0", "Tuesday:", JSON.stringify(await now()), await purse());
+  await page.click("#sleep");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.mode !== "day"; n++) ship.tick(0.05);
+    for (let n = 0; n < 24; n++) ship.tick(0.05);
+  });
+  await says("the morning after learning", "Amara has learned enough, and earns 2 from now on.");
+  await look("the morning after learning");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+  });
+  check(
+    (await now()).left === "0000" && !(await page.isVisible("#shop [data-p]")),
+    "Amara still has to learn:",
+    JSON.stringify(await now()),
+  );
+  check((await purse()) === "0→2", "with her raise:", await purse());
+  await tapOn("amara");
+  await says("a tap on Amara afterwards", "Has learned enough for the exam.");
+  /* left here and come back: also what she has learned */
+  const was = await now();
+  await page.reload();
+  await page.waitForFunction(() => window.ship?.mode === "menu");
+  const again = await overBeds(page);
+  await begin("learn");
+  check(
+    (await now()).beds === was.beds && (await now()).left === "0000" && (await now()).purse === 0,
+    "goes on with",
+    JSON.stringify(await now()),
+  );
+  await goodNight();
+  await again(3, 0);
+  await goodNight();
+  await again(2, 1);
+  await gum(0);
+  await goodNight();
+  let s = await now();
+  check(s.card === "The harbour!" && s.bad === 0, "earn first, then learn:", JSON.stringify(s));
+  check((await page.textContent("#card p")).startsWith("Amara passed the exam!"), "nobody says that Amara passed");
+  /* at once: then there is no coin for the gum on Tuesday, and the card says what would have been better */
+  await begin("learn", true);
+  await again(2, 0);
+  await work();
+  await goodNight();
+  await again(3, 1);
+  check(
+    (await now()).ill === 2 && (await page.locator("#shop .dear").count()) > 0,
+    "learned at once:",
+    JSON.stringify(await now()),
+  );
+  await goodNight();
+  /* never */
+  await begin("learn", true);
+  await again(2, 0);
+  await goodNight();
+  await again(3, 1);
+  await gum(2);
+  await goodNight();
+  await says("the last evening for it", "If Amara doesn't learn tomorrow, the exam is lost.");
+  await fits("on the last evening for it");
+  await look("the last evening for it");
+  await goodNight();
+  s = await now();
+  const text = await page.textContent("#card p");
+  check(s.card === "Not enough learned", "never learned:", JSON.stringify(s));
+  check(text.startsWith("Amara hasn't learned enough, and fails the exam."), "never learned, and the card says", text);
+  check(
+    text.includes("It would have helped if Amara had learned the next day."),
+    "never learned, and the card says",
+    text,
+  );
+  await look("never learned");
+  await page.click("#bk");
+  await work();
+  check(!(await now()).say.includes("the exam is lost"), "back on Wednesday, she learns:", (await now()).say);
+  await page.click("#home");
+  await look("the rules with learning");
+};
 /** Quiet nights at sea: what somebody has to know is said before they need it, and whoever taps through a night doesn't send the next evening away. */
 const toldInTime = async (page, check, look) => {
   const { begin, now } = await atSea(page),
@@ -10497,6 +10603,7 @@ for (const size of SIZES) {
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "a week at sea", size, false, aWeekAtSea) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "gum and noise", size, false, gumAndNoise) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "told in time", size, false, toldInTime) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "earn or learn", size, false, earnOrLearn) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "two who snore", size, false, twoWhoSnore) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "week left", size, false, weekLeft) });
   if (games.includes("quiet-nights"))
