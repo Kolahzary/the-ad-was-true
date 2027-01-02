@@ -1552,6 +1552,18 @@ for (const [what, more, persisted, game, want] of [
   ok(/part 1 of 3 was stopped.*Missing: 0 second$/.test(faults[0]), "doesn't say which part hangs", faults);
   ok(/part 2 of 3 was ended by SIGKILL.*Missing: 1 second$/.test(faults[1]), "doesn't say who was ended", faults);
 }
+/* a browser without a window waits for no window server, see tools/no-window.mjs */
+{
+  const all = spawnSync("git", ["ls-files", "*.mjs"], { cwd: ROOT, encoding: "utf8" })
+      .stdout.split("\n")
+      .filter(Boolean),
+    start = all.filter(
+      (f) => existsSync(join(ROOT, f)) && /^import .*"playwright-core"/m.test(read(f)) && /\.launch\w*\(/.test(read(f)),
+    );
+  ok(start.length > 4, "finds only these that start a browser:", start);
+  for (const f of start)
+    ok(/^import ".*\/no-window\.mjs";/m.test(read(f)), f, "starts a browser without loading tools/no-window.mjs");
+}
 /* a frame is never longer than a tenth of a second, and never goes backwards, also when the clock does */
 {
   const asked = [],

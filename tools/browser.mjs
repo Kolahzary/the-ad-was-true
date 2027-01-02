@@ -6,6 +6,7 @@
 //   PICTURES=out/look pnpm browser             also keeps a picture of every step
 //   SIZES=800x1180 pnpm browser                another screen, here a tablet
 // Uses the browser Playwright knows (pnpm exec playwright-core install --only-shell chromium), or else the Chrome on this computer.
+import "./no-window.mjs";
 import { chromium } from "playwright-core";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";

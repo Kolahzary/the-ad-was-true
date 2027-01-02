@@ -4,6 +4,7 @@
 //   IN=fa node tools/usable.mjs                    in another language
 //   ALL=out/usable.json node tools/usable.mjs      also writes down every single place, and what nobody but a person can judge
 // It opens a page, skips the pretend ad, starts a level and pauses it, and looks each time. It doesn't see what is drawn on a canvas, only what stands over it.
+import "./no-window.mjs";
 import { chromium } from "playwright-core";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import http from "node:http";

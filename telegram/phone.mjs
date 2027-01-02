@@ -4,6 +4,7 @@
 //   node telegram/phone.mjs links "a wish"     others
 // Wants ANDROID_HOME with emulator, platform-tools and a system image without Google's apps, which has a plain window for pages:
 //   sdkmanager "emulator" "platform-tools" "system-images;android-34;default;x86_64"
+import "../tools/no-window.mjs";
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
