@@ -4108,7 +4108,14 @@ const GAMES = {
       await see(`${id} goes on`);
     }
   },
-  "two-down-the-slide": async (page, see, check) => {
+  "two-down-the-slide": async (page, looks, check) => {
+    /* what is called out comes in big for a quarter of a second. What counts is how it stands then */
+    const see = async (...step) => {
+      await page.evaluate(() =>
+        document.querySelectorAll(".say").forEach((e) => e.getAnimations().forEach((a) => a.finish())),
+      );
+      await looks(...step);
+    };
     await page.evaluate(() => {
       /* nothing moves by itself while the sentences go by */
       window.requestAnimationFrame = () => 1;
@@ -4236,13 +4243,14 @@ const GAMES = {
         );
         if (there) await see(`the rim ${side}, ${who}`, `the rim ${side}, ${who}`);
       }
-      /* two ways, the short one on both sides */
+      /* two ways. The hint comes only where the rim is golden, and there the short way is on the right each time */
+      let forks = 0;
       for (const side of [-1, 1]) {
         const there = await page.evaluate(
           ([two, side]) => {
             for (const { id } of slide2.slides) {
               const g = race(id, two),
-                f = g.slide.forks.find((f) => Math.sign(f.side) === side);
+                f = g.slide.plan.gold && g.slide.forks.find((f) => Math.sign(f.side) === side);
               if (!f) continue;
               for (const r of g.riders) Object.assign(r, { mode: "slide", s: f.at - 5 });
               slide2.hud();
@@ -4251,9 +4259,11 @@ const GAMES = {
           },
           [two, side],
         );
-        check(there, `no slide parts on side ${side}`);
+        if (!there) continue;
+        forks++;
         await see(`two ways ${side}, ${who}`, `two ways ${side}, ${who}`);
       }
+      check(forks, "no slide parts where the hint comes");
       /* down: first this one, then the other */
       for (const first of [0, 1]) {
         await page.evaluate(
