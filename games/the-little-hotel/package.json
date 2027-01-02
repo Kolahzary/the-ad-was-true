@@ -8,5 +8,39 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "nights.ts": [
+      "name",
+      "text",
+      "after",
+      "soon"
+    ],
+    "more.ts": [
+      "name",
+      "text",
+      "after",
+      "soon"
+    ],
+    "swan.ts": [
+      "name",
+      "text",
+      "after",
+      "soon"
+    ],
+    "rules.ts": [
+      "name",
+      "wishes"
+    ],
+    "say.ts": [
+      "ASKS",
+      "WAKES"
+    ],
+    "house.ts": [
+      "WORD"
+    ],
+    "main.ts": [
+      "cap"
+    ]
   }
 }
