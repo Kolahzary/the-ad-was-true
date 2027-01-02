@@ -16,7 +16,7 @@ import {
   t,
 } from "../../../shared/kit";
 import { dayNow, wonDay } from "../../../shared/day";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { type G } from "./brush";
 import { streetOf } from "./days";
 import { chapters, levels, type Level } from "./levels";
@@ -556,6 +556,7 @@ const menu = () => {
           ? t("{n} days in a row so far", { n: row })
           : t("One day in a row so far")
         : t("The same for everybody");
+  tellMore(save, (n) => t("{n} new streets are waiting!", { n }));
   tellUpdated(save, $("chapters"));
 };
 const rules = () => {
