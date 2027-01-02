@@ -46,6 +46,14 @@ const SOUND: Record<string, () => void> = {
     hiss(0.4, 0.2, 900, 1, 300);
     run([72, 79], 0.09, 0.2, 0.18, "sine");
   },
+  /** The sponge takes a drop, and then it is full. */
+  drink: () => {
+    if (once("drink", 90)) tone(250 + Math.random() * 60, 0.07, "sine", 0.14, 150);
+  },
+  full: () => {
+    tone(150, 0.24, "sine", 0.3, 300);
+    hiss(0.16, 0.16, 700, 1, 300);
+  },
   star: () => run([79, 84, 91], 0.06, 0.18, 0.2, "sine"),
   win: () => run([67, 72, 76, 79, 84, 79, 88], 0.09, 0.26, 0.24),
   fried: () => {

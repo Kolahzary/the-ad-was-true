@@ -1243,7 +1243,7 @@ const ducks = async (page, check, look) => {
   await page.goto(`${origin}${SITE}dig-to-the-fish/index.html`);
   await page.waitForSelector("#go:visible");
   const said = `${await page.locator("#total").textContent()} ${await page.locator("#go").textContent()}`;
-  check(said.includes("81 of 120") && said.includes("7-1"), "the old save says", said);
+  check(said.includes("81 of 147") && said.includes("7-1"), "the old save says", said);
   await look("more levels");
   await page.click("#go");
   await page.click("#ok");
@@ -1376,6 +1376,127 @@ const madeInPersian = async (page, check, look) => {
     await look(`made in Persian, card ${language}`);
     await page.locator(`a.game[href^="${game}/"]`).scrollIntoViewIfNeeded();
     await look(`made in Persian ${language}`);
+  }
+};
+
+/** Dig to the fish: somebody who had finished all forty finds more. The water fills a sponge and runs on over it, and a sponge that
+ * is full too early is named. */
+const sponges = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}dig-to-the-fish/index.html`);
+  await page.waitForFunction(() => window.digfish);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(digfish.levels.slice(0, 40).map((l) => [l.id, 3]));
+    localStorage.digfish = JSON.stringify({ done, known: ["lava", "duck"], seen: true });
+  });
+  await page.reload();
+  await page.waitForSelector("#go:visible");
+  const said = `${await page.locator("#total").textContent()} ${await page.locator("#go").textContent()}`;
+  check(said.includes("120 of 147") && said.includes("10-1"), "after all forty levels it says", said);
+  await page.click("#go");
+  await page.waitForSelector("#ok:visible");
+  check((await page.locator("#card").textContent()).includes("A sponge in a gap"), "nobody says what a sponge is");
+  await look("what a sponge is");
+  await page.click("#ok");
+  const pass = (seconds) =>
+      page.evaluate((n) => {
+        for (let i = 0; i < n * 20 && digfish.mode === "play"; i++) digfish.tick(1 / 20);
+      }, seconds),
+    dig = async (...line) => {
+      const { S, OX, OY } = await page.evaluate(() => digfish.view()),
+        at = ([x, y]) => [OX + x * S, OY + y * S];
+      await page.mouse.move(...at(line[0]));
+      await page.mouse.down();
+      for (const p of line.slice(1)) await page.mouse.move(...at(p), { steps: 4 });
+      await page.mouse.up();
+      await pass(2);
+    };
+  await page.waitForSelector("#cv:visible");
+  await dig([70, 100], [64, 206]);
+  await pass(4);
+  check(await page.evaluate(() => digfish.game.full[0] >= 0), "the water ran over the sponge, and it is not full");
+  await look("a full sponge");
+  await dig([322, 226], [334, 300], [326, 380], [284, 434]);
+  await pass(20);
+  await page.waitForSelector("#nx:visible");
+  check(
+    (await page.evaluate(() => digfish.save.done.thirsty)) === 3,
+    "the first level with a sponge is not three stars",
+  );
+  await page.evaluate(() => digfish.go("fire-first"));
+  await page.waitForSelector("#cv:visible");
+  await dig([78, 106], [78, 222]);
+  await dig([90, 212], [230, 212]);
+  await dig([280, 106], [244, 222]);
+  let tip = "";
+  for (let i = 0; i < 40 && !tip.includes("sponge is full"); i++) {
+    await pass(0.5);
+    tip = await page.locator("#tip").textContent();
+  }
+  check(tip.includes("The sponge is full, and too little can still get to the duck"), "the sponge was full too early, and it says", tip); // prettier-ignore
+  await look("full too early");
+  /* straight down past the sponge: a gulp comes, then it is shut, and there is no earth to blame */
+  for (const [language, words] of [
+    ["en", "nothing gets past it any more. Dig another way."],
+    ["tr", "Başka bir yol kaz."],
+    ["fa", "یه راه دیگه بکن."],
+  ]) {
+    await page.evaluate((l) => localStorage.setItem("language", JSON.stringify(l)), language);
+    await page.reload();
+    await page.waitForFunction(() => window.digfish);
+    await page.evaluate(() => digfish.go("the-short-way"));
+    await page.waitForSelector("#cv:visible");
+    await dig([110, 112], [108, 232], [118, 430]);
+    tip = "";
+    for (let i = 0; i < 40 && !tip.includes(words); i++) {
+      await pass(0.5);
+      tip = await page.locator("#tip").textContent();
+    }
+    check(tip.includes(words), language, "the way is dug and the sponge is full, and it says", tip);
+    await look(`the short way is shut ${language}`);
+  }
+  /* the same, dug only as far as the sponge. And a level that is lost, before anybody has dug below the door that stays shut */
+  await page.evaluate(() => localStorage.setItem("language", JSON.stringify("en")));
+  await page.reload();
+  await page.waitForFunction(() => window.digfish);
+  for (const [id, words, ...lines] of [
+    [
+      "the-short-way",
+      "nothing gets past it any more. Dig another way.",
+      [
+        [110, 112],
+        [108, 218],
+      ],
+    ],
+    [
+      "all-together",
+      "Too little is left to lift the violet duck, and the door stays shut. Start over.",
+      [
+        [280, 100],
+        [300, 160],
+        [316, 226],
+      ],
+      [
+        [324, 138],
+        [322, 224],
+      ],
+    ],
+  ]) {
+    await page.evaluate((id) => digfish.go(id), id);
+    await page.waitForSelector("#cv:visible");
+    for (const n of lines) {
+      await dig(...n);
+      await pass(4);
+    }
+    const all = [];
+    for (let i = 0; i < 60 && !all.at(-1)?.includes(words); i++) {
+      await pass(0.5);
+      const now = await page.locator("#tip").textContent();
+      if (now && now !== all.at(-1)) all.push(now);
+    }
+    check(all.at(-1)?.includes(words), id, "should say", words, "and says", all.join(" / "));
+    const wrong = all.filter((s) => !s.includes(words) && /still earth|another way/.test(s));
+    check(!wrong.length, id, "sends somebody on digging for nothing:", wrong.join(" / "));
+    await look(`${id} says it in time`);
   }
 };
 /** Save the king: the card blames red only where there is red, and a green match that lowers the water before a bomb falls is named. */
@@ -10417,6 +10538,7 @@ for (const size of SIZES) {
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "last one in", size, false, lastOneIn) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "downhill", size, false, downhill) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
+  if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "sponges", size, false, sponges) });
   if (size === SIZES[0])
     for (const [name, go] of spoken(games, origin + SITE)) jobs.push({ run: (b) => visit(b, name, size, false, go) });
   if (games.includes("number-tower") && size === SIZES[0])
