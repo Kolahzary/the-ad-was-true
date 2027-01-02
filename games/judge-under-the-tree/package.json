@@ -6,6 +6,17 @@
     "build": "node build.mjs",
     "test": "node build.mjs && node test.mjs"
   },
+  "texts": {
+    "cases.ts": [
+      "name",
+      "before",
+      "after",
+      "you",
+      "say",
+      "title",
+      "blurb"
+    ]
+  },
   "devDependencies": {
     "esbuild": "^0.28.2"
   }
