@@ -2513,6 +2513,55 @@ const noJam = async (page, check, look) => {
   await page.click("#hint");
   check((await says()) === "Take the marked one away first.", "stuck, and the bulb says", await says());
 };
+/** The mending shop: a piece let go over the edge of the table is pushed back. If it fits where it lands, it clicks at once. */
+const backFromTheEdge = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-mending-shop/index.html`);
+  await page.waitForFunction(() => window.mend?.mode);
+  const found = await page.evaluate(() => {
+    const heaps = () => new Set(mend.bench.groups()).size,
+      drag = (k, x, y) => {
+        const [a, b] = mend.bench.items()[k];
+        mend.bench.down(a, b, false);
+        mend.bench.move(x, y);
+        mend.bench.up(false);
+      },
+      out = [];
+    for (const [x, y] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      /* which two belong together: one is brought to the other, and then it all begins anew */
+      mend.start("a1");
+      const first = mend.bench.next(),
+        j = mend.bench.items().findIndex((q) => Math.hypot(q[0] - first.from[0], q[1] - first.from[1]) < 1);
+      drag(j, ...first.to);
+      const i = mend.bench.groups().findIndex((g, k, l) => k !== j && g === l[j]);
+      mend.start("a1");
+      const at = mend.bench.items(),
+        all = heaps(),
+        /* from the one to where the other fits */
+        gap = [0, 1].map((k) => mend.bench.next().to[k] - at[i][k]);
+      if (i < 0 || Math.hypot(at[j][0] - first.from[0], at[j][1] - first.from[1]) > 1) continue;
+      /* where it lies when it is pushed back from this side */
+      drag(j, at[j][0] + x * 900, at[j][1] + y * 900);
+      const edge = mend.bench.items()[j];
+      drag(j, ...at[j]);
+      /* its neighbour goes where the two would fit, and then it is let go 60 pixels too far outside */
+      const want = [edge[0] - gap[0], edge[1] - gap[1]];
+      drag(i, ...want);
+      const now = mend.bench.items()[i];
+      if (heaps() !== all || Math.hypot(now[0] - want[0], now[1] - want[1]) > 1) continue;
+      drag(j, edge[0] + x * 60, edge[1] + y * 60);
+      out.push([x, y, all - heaps()]);
+    }
+    return out;
+  });
+  check(found.length > 0, "no side of the table could be tried");
+  for (const [x, y, clicks] of found) check(clicks > 0, "pushed back from", x, y, "it fits and doesn't click");
+  await look("back");
+};
 /** A gear that can't sit where it is let go: the game says why. Beside the board nobody has to say anything. */
 const noPlace = async (page, check, look) => {
   await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
@@ -8992,6 +9041,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
     jobs.push({ run: (b) => visit(b, "hand to hand", size, false, handToHand) });
   }
+  if (games.includes("the-mending-shop"))
+    jobs.push({ run: (b) => visit(b, "back from the edge", size, false, backFromTheEdge) });
   if (games.includes("one-week-at-the-court")) {
     jobs.push({ run: (b) => visit(b, "across the river", size, false, acrossTheRiver) });
     jobs.push({ run: (b) => visit(b, "tapped through", size, false, tappedThrough) });
