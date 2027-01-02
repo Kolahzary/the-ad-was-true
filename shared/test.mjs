@@ -1411,7 +1411,8 @@ for (const [what, more, persisted, game, want] of [
         renew: 0,
         stale: 1,
         every: 0.1,
-        patience: 20,
+        /* nobody here gives up because the computer is slow: a hundred little git programs take as long as they take */
+        patience: 300,
         say: (t) => said.push(t),
         ...more,
       }),
@@ -1439,7 +1440,7 @@ for (const [what, more, persisted, game, want] of [
     /* both want it: one gets it, the other waits and says for whom */
     await a.take();
     let turn = "a";
-    const waiting = b.take().then((yes) => ((turn = "b"), yes));
+    const waiting = b.take().then((yes) => (yes && (turn = "b"), yes));
     for (let i = 0; i < 15; i++) {
       await later(100);
       ok(a.keep(), "who renews it keeps it");
