@@ -74,6 +74,8 @@ let pops: Record<number, number> = {},
   fell = { edge: 0, cat: 0, hole: 0 },
   /** How many of them in a row of three or more. */
   inRow = 0,
+  /** What stood on the bar before the last push. */
+  stood: number[] = [],
   cats: number[] = [],
   hits: number[] = [],
   trail: { x: number; y: number; t: number; r: number }[] = [],
@@ -196,7 +198,9 @@ const run = () => {
   S.events.length = 0;
 };
 const go = (a: number, p: number) => {
+  const before = S.glasses.map((e) => e.k);
   if (!R.push(bar, S, a, p)) return;
+  stood = before;
   play("push");
   hint = "";
   guess = null;
@@ -357,8 +361,9 @@ const sides = () => {
     A.drink(g, i + 1 + (top > 5 ? top - 5 : 0), x, 7 - i * 14.5, 0, 1, 4.7);
     if (i) curve(g, "M-2 1L0 -1.500L2 1", x, 7 - i * 14.5 + 6.6, null, 1.1, "#fff");
   }
+  /* the one in front is not counted, but when it is over there is none in front any more */
   const r = W + 19,
-    rest = bar.glasses.length - S.pushed - (S.moving ? 0 : 1);
+    rest = bar.glasses.length - S.pushed - (S.moving || S.over ? 0 : 1);
   box(g, r - 11, -39, 22, 53, 4);
   done(g, "#4a2f6b", 1.4);
   words(g, t("next"), r, -31.6, 6.6, "#fff", 0, 19);
@@ -642,13 +647,15 @@ const why = () => {
     big = S.glasses.some((e) => e.k > k && e.k !== R.CHERRY);
   return `${waits} ${t(
     there
-      ? "One stands on the bar: bump it over to the mat."
+      ? stood.includes(k)
+        ? "One stands on the bar: bump it over to the mat."
+        : "One stands on the bar, but it only came with the last glass."
       : S.glasses.some((e) => e.k === R.CHERRY)
         ? "A cherry was still lying there. It makes any glass the next drink."
         : big
           ? "What stands on the bar is too big already: not every pair has to touch."
           : "Two equal glasses make the next drink, and fewer loose ones means more pairs.",
-  )}`;
+  )}${there && stood.includes(k) ? ` ${t("Begin with that while a few glasses are left.")}` : ""}`;
 };
 const finish = () => {
   const was = bestWas;

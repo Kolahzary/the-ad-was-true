@@ -1,6 +1,8 @@
 // Can the door still be reached? It counts more than anybody can ever get, so that it never says "no" too early.
 import {
   AIR,
+  around,
+  BARREL,
   BLADE,
   BODY,
   DOOR,
@@ -19,14 +21,35 @@ import {
 const WIDE = W * 2;
 /** A little less than the body: whatever lies between two of the places, the digger isn't thought to be wider than it is. */
 const SLIM = BODY - 0.36;
-/** What a motor gets to, when time, lamp and bed don't matter: the door, and the worth of all that the blade can touch. */
+/** What a motor gets to, and every barrel that it reaches has gone off. */
 const range = (m: Mine, s: State, motor: number) => {
+  let cells = s.cells,
+    at = ground(m, cells, motor);
+  if (!cells.includes(BARREL)) return at.all;
+  cells = cells.slice();
+  for (let more = true; more; at = ground(m, cells, motor)) {
+    more = false;
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i] !== BARREL || !(at.near(i) || s.fuses.some((q) => q.i === i))) continue;
+      more = true;
+      cells[i] = AIR;
+      /* what is worth something is thought to be taken out before */
+      around(m, i, (j) => {
+        if (i < (m.h - 3) * W && j < (m.h - 3) * W && (cells[j] === STONE || KIND[cells[j]].hard > 1)) cells[j] = AIR;
+      });
+    }
+    if (!more) break;
+  }
+  return at.all;
+};
+/** What a motor gets to, when time, lamp and bed don't matter: the door, and the worth of all that the blade can touch. */
+const ground = (m: Mine, cells: Uint8Array, motor: number) => {
   const high = m.h * 2,
     shut = new Uint8Array(WIDE * high),
     been = new Uint8Array(WIDE * high),
     stops = (k: number) => k !== WATER && (k === STONE || KIND[k].hard > MOTOR[motor]);
-  for (let i = 0; i < s.cells.length; i++) {
-    if (!stops(s.cells[i])) continue;
+  for (let i = 0; i < cells.length; i++) {
+    if (!stops(cells[i])) continue;
     const x = (i % W) * 2 + 1,
       y = Math.floor(i / W) * 2 + 1;
     for (let b = Math.max(0, y - 4); b <= Math.min(high - 1, y + 4); b++)
@@ -51,9 +74,9 @@ const range = (m: Mine, s: State, motor: number) => {
       }
     if (!all) edge.push(i);
   }
-  return (blade: number) => {
+  const all = (blade: number) => {
     const far = Math.hypot(3, BLADE[blade] / 2) + 0.36,
-      got = new Uint8Array(s.cells.length);
+      got = new Uint8Array(cells.length);
     for (const i of edge) {
       const x = (i % WIDE) / 2,
         y = Math.floor(i / WIDE) / 2;
@@ -64,7 +87,7 @@ const range = (m: Mine, s: State, motor: number) => {
     let sum = 0,
       door = false;
     for (let i = 0; i < got.length; i++) {
-      const k = s.cells[i];
+      const k = cells[i];
       if (k === AIR || k === FILL) continue;
       if (!got[i] && !been[(Math.floor(i / W) * 2 + 1) * WIDE + (i % W) * 2 + 1]) continue;
       if (k === DOOR) door = true;
@@ -72,6 +95,19 @@ const range = (m: Mine, s: State, motor: number) => {
     }
     return { sum, door };
   };
+  /* the blade gets to this cell */
+  const near = (i: number) => {
+    const x = (i % W) + 0.5,
+      y = Math.floor(i / W) + 0.5;
+    for (let b = -7; b <= 7; b++)
+      for (let a = -7; a <= 7; a++) {
+        const q = x * 2 + a,
+          r = y * 2 + b;
+        if (q >= 0 && q < WIDE && r >= 0 && r < high && been[r * WIDE + q] && a * a + b * b < 49) return true;
+      }
+    return false;
+  };
+  return { all, near };
 };
 /** Nothing that is left in the mine pays for the motor that the way to the door needs. */
 export const stuck = (m: Mine, s: State) => {

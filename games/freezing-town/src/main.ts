@@ -653,6 +653,37 @@ const indoors = (p: Person) =>
 const CHILLY = 0.45,
   coldest = (h: Town["pads"][number]) =>
     game.people.reduce((w, p) => (p.house >= 0 && game.pads[p.house] === h && indoors(p) ? Math.min(w, p.warm) : w), 1);
+/** Who freezes in a house lies in front of it, and several would lie in one place and look like one. So the picture puts
+    them side by side, as far apart as a finger needs, and nobody moves over when one of them is carried home. */
+const SIDE = 30,
+  sides = new WeakMap<Person, number>();
+const lying = (p: Person): P => {
+  const lies = (q: Person) =>
+    (q.state === "frozen" || q.state === "lost") && !(q.with >= 0 && game.people[q.with].state === "carry");
+  if (!lies(p)) {
+    sides.delete(p);
+    return p;
+  }
+  const apart = (SIDE * Math.max(S, 0.95)) / S,
+    /* 0, right, left, further right, ... */
+    at = (q: Person, n: number) => ({ x: q.x + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * apart, y: q.y });
+  let n = sides.get(p);
+  if (n === undefined) {
+    const there = game.people.filter((q) => q !== p && sides.has(q) && lies(q)).map((q) => at(q, sides.get(q)!));
+    /* who lies out in the cold doesn't seem to lie in the warm circle, as long as there is room elsewhere */
+    const fire = (q: P) => Math.hypot(q.x - FIRE.x, q.y - FIRE.y) < game.radius + 14,
+      free = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((i) => {
+        const me = at(p, i);
+        return (
+          (!i || (X(me.x) >= 16 && X(me.x) <= innerWidth - 16)) &&
+          there.every((q) => Math.hypot(q.x - me.x, q.y - me.y) >= apart * 0.8)
+        );
+      });
+    n = free.find((i) => !i || fire(p) || !fire(at(p, i))) ?? free[0] ?? 0;
+    sides.set(p, n);
+  }
+  return at(p, n);
+};
 const windAt = () => 0.12 + storm * 0.9;
 const scene = (dt: number) => {
   const g = pen.g,
@@ -843,7 +874,7 @@ const scene = (dt: number) => {
   });
   for (const p of game.people) {
     if (indoors(p)) continue;
-    const x = X(p.x),
+    const x = X(lying(p).x),
       y = Y(p.y),
       near = p.state === "rest" && !p.moving,
       face = near ? (p.x < FIRE.x ? 1 : -1) : p.state === "work" ? (p.job === "coal" ? 1 : p.id % 2 ? 1 : -1) : p.face;
@@ -985,7 +1016,7 @@ const scene = (dt: number) => {
     else if (p.state === "frozen" || p.state === "lost")
       glow(
         s,
-        X(p.x),
+        X(lying(p).x),
         Y(p.y) - 18 * k,
         36 * k,
         [
@@ -1251,7 +1282,7 @@ const signs = () => {
   }
   for (const p of game.people) {
     if (p.state === "lost" || indoors(p)) continue;
-    const x = X(p.x),
+    const x = X(lying(p).x),
       y = Y(p.y);
     if (p.state === "frozen") {
       if (p.with >= 0 && game.people[p.with].state === "carry") continue;
@@ -1585,9 +1616,10 @@ cv.addEventListener("pointerdown", (e) => {
     reachPx = Math.max(24, 27 * S);
   const ice = game.people
     .filter((p) => p.state === "frozen" && p.with < 0)
-    .sort((a, b) => near(a, 22) - near(b, 22))[0];
+    .map((p) => ({ p, d: near(lying(p), 22) }))
+    .sort((a, b) => a.d - b.d)[0];
   const small = game.fires.map((f, i) => ({ i, f, d: near(f, 12) })).sort((a, b) => a.d - b.d)[0];
-  if (small && small.d < reachPx * 1.3 && !(ice && near(ice, 22) < small.d)) {
+  if (small && small.d < reachPx * 1.3 && !(ice && ice.d < small.d)) {
     if (!game.light(small.i)) {
       play("no");
       tip(
@@ -1599,8 +1631,8 @@ cv.addEventListener("pointerdown", (e) => {
     }
     return;
   }
-  if (ice && near(ice, 22) < reachPx * 1.45) {
-    if (!game.help(ice.id)) {
+  if (ice && ice.d < reachPx * 1.45) {
+    if (!game.help(ice.p.id)) {
       play("no");
       tip(t("Nobody warm enough is free to go."), 3);
     }
@@ -2080,6 +2112,7 @@ Object.assign(window, {
     levels,
     spots: SPOTS,
     onScreen,
+    lying,
     coldest,
     turn,
     /** For looking at what they say. */

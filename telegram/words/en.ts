@@ -102,6 +102,9 @@ export const en = {
   newGame: (game: string) => `${game}: a new game`,
   newIn: (game: string, more: number, changed: number) =>
     `${game}: ${[more && s(more, "new level", "new levels"), changed && `${s(changed, "level has", "levels have")} changed`].filter(Boolean).join(", ")}`,
+  /** For somebody who had finished the game before it got more. */
+  hadFinished: (game: string, more: number) =>
+    `You had finished ${game}. It has ${s(more, "new level", "new levels")} for you!`,
   andMore: (games: number) => `And ${s(games, "more game", "more games")}`,
 
   /* ---------- when something doesn't work ---------- */

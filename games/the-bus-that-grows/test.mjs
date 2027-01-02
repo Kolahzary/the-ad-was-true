@@ -206,7 +206,75 @@ const UP = -Math.PI / 2;
   assert(s.back.length === 3 && R.seats(s) === 11 && !s.giving && s.grown === 1, "nothing goes back");
 }
 
+{
+  /* who wants to see something only gets on upstairs, a piano only into a wagon of its own */
+  const at = (who, has, aboard = []) => {
+    const d = plain("bread", { fares: [...aboard, who].map((w, i) => ({ cell: [7, 5], to: i ? "A" : "G", who: w })) }),
+      s = R.start(d);
+    s.has.push(...has);
+    for (const p of s.people.slice(0, -1)) p.is = "on";
+    return [R.fitting(s, s.people.at(-1)), d, s];
+  };
+  for (const [who, has, aboard, yes] of [
+    ["view", [], [], false],
+    ["view", ["wagon", "wagon"], [], false],
+    ["view", ["roof"], ["view"], true],
+    ["view", ["roof"], ["view", "view"], false],
+    ["view", ["roof", "roof"], ["view", "view"], true],
+    ["piano", ["roof", "roof"], [], false],
+    ["piano", ["wagon"], [], true],
+    ["piano", ["wagon", "roof"], ["piano"], false],
+    ["piano", ["wagon", "wagon"], ["piano"], true],
+    ["one", [], ["one"], true],
+  ])
+    assert.equal(at(who, has, aboard)[0], yes, `${who} with ${has} and ${aboard}`);
+  /* next to one without the right place nobody gets on, and with it they do */
+  for (const has of [[], ["roof"]]) {
+    const d = plain("bread", { start: [7.6, 5.9, 0], has, fares: [{ cell: [7, 5], to: "G", who: "view" }] }),
+      s = R.start(d),
+      log = press(d, s, 0, 3, 0);
+    assert.equal(s.people[0].is, has.length ? "on" : "wait", `upstairs with ${has}`);
+    assert.equal(
+      log.some((h) => h.what === "full"),
+      !has.length,
+      "nobody says why",
+    );
+  }
+  /* what somebody in the bus needs is never given back */
+  const d = levels.find((d) => d.id === "giveback"),
+    s = R.start(d);
+  assert(R.choices(d, s, 0).includes("roof"));
+  assert(!R.choices(d, s, 1, ["view"]).includes("roof"), "somebody upstairs falls down");
+  s.has = ["wagon", "roof", "engine"];
+  assert(!R.choices(d, s, 3, ["piano"]).includes("wagon"), "the piano stands in the street");
+}
+{
+  /* a bridge is shut when the line of the day says so, and it waits for a bus that is still on it */
+  for (const d of levels.filter((d) => d.shut?.some((h) => h.bridge !== undefined))) {
+    assert.deepEqual(
+      d.shut.map((h) => h.bridge),
+      [0, 1],
+      `${d.id}: the left bridge comes first`,
+    );
+    assert(d.shut[0].cells[0][0] < d.shut[1].cells[0][0], `${d.id}: left and right are mixed up`);
+    const q = plain(d.id, { shut: d.shut, fares: [{ cell: [1, 2], to: "H" }] }),
+      s = R.start(q);
+    for (let t = 1; t < d.dark; t++) {
+      press(q, s, 0, 1, 0);
+      for (const [i, h] of d.shut.entries()) {
+        const near = Math.min(Math.abs(t - h.from), Math.abs(t - h.from - h.long)) < 1.1;
+        if (!near)
+          assert.equal(s.holes[i].is === "shut", t > h.from && t < h.from + h.long, `${d.id}: bridge ${i} at ${t}`);
+      }
+    }
+  }
+}
+
 /* ---------- every day, four times ---------- */
+/** Every list of things the bus can grow by on a day. */
+const lists = ([first, ...more]) => (first ? first[1].flatMap((g) => lists(more).map((l) => [g, ...l])) : [[]]),
+  /** Here the concert decides when to be where, and not what the bus grows by first. */
+  EITHER = ["hall"];
 const table = process.argv[2] === "table",
   drive = (part, of) => {
     const lines = [];
@@ -214,18 +282,32 @@ const table = process.argv[2] === "table",
       for (const [i, d] of c.levels.entries()) {
         if (levels.indexOf(d) % of !== part) continue;
         const T = D.survey(d),
-          run = (brain, hand) => {
-            /* on after dark, to see how long it would have taken */
-            const { s, ups } = D.drive({ ...T, day: { ...d, dark: 390 } }, brain, hand);
-            assert.equal(s.over, "done", `${d.id}: somebody is stuck`);
-            return { t: s.t, sad: s.people.filter((p) => p.sad).length, bumps: s.bumps, stars: R.stars(d, s), ups };
+          /* on after dark, to see how long it would have taken */
+          long = { ...T, day: { ...d, dark: 390 } },
+          run = (brain, hand, list) => {
+            const { s, ups, when } = D.drive(long, brain, hand, undefined, list);
+            return {
+              t: s.over === "done" ? s.t : 999,
+              /* gave away the last thing that somebody still needs */
+              gone: s.people.some((p) => p.is === "wait" && ["view", "piano"].includes(p.who) && !R.room(s, p.who)),
+              sad: s.people.filter((p) => p.sad).length,
+              bumps: s.bumps,
+              stars: R.stars(d, s),
+              ups,
+              when,
+            };
           },
           best = run(D.clever, D.good),
           think = run(D.clever, D.loose),
           some = run(D.sane, D.loose),
-          near = run(D.hasty, D.loose),
+          /* where people only ride in the right place, a lazy driver is told what to grow by, in every way there is: the quickest counts */
+          told = n > 7 ? lists(d.grow) : [[]],
+          lazy = (brain) => told.map((l) => run(brain, D.loose, l)).reduce((a, b) => (b.t < a.t ? b : a)),
+          near = lazy(D.hasty),
           name = `${n + 1}-${i + 1} ${d.id}`,
           first = Math.min(think.t, some.t);
+        for (const r of [best, think, some]) assert(r.t < 999, `${d.id}: somebody is stuck`);
+        assert(near.t < 999 || (n > 7 && near.gone), `${d.id}: somebody is stuck`);
         if (table)
           lines.push([
             levels.indexOf(d),
@@ -253,10 +335,28 @@ const table = process.argv[2] === "table",
             single: D.single,
             any: D.any(5),
             any2: D.any(77),
-          })) {
-            const { s } = D.drive(T, brain, D.loose);
-            assert(s.over === "dark", `${name}: ${what} gets home too, ${s.t.toFixed(0)} of ${d.dark}`);
+          }))
+            for (const l of told) {
+              const { s } = D.drive(T, brain, D.loose, undefined, l);
+              assert(s.over === "dark", `${name}: ${what} gets home too, ${s.t.toFixed(0)} of ${d.dark}, with ${l}`);
+            }
+        if (n > 7) {
+          /* the last growth is good for at least a quarter of the way home */
+          for (const r of [best, think])
+            assert(r.when.length === d.grow.length && r.when.at(-1) < r.t * 0.75, `${name}: it grows too late`);
+          /* with something else at first it takes a tenth longer or never ends, with a good hand and with a loose one */
+          if (!EITHER.includes(d.id)) {
+            const other = d.grow[0][1].filter((g) => g !== best.ups[0]);
+            for (const [hand, r] of [
+              [D.good, run(D.clever, D.good, [best.ups[0]])],
+              [D.loose, run(D.clever, D.loose, [best.ups[0]])],
+            ])
+              assert(
+                other.some((g) => run(D.clever, hand, [g]).t > r.t * 1.1),
+                `${name}: it's all the same what the bus grows by first`,
+              );
           }
+        }
       }
     return lines;
   };

@@ -144,7 +144,9 @@ export interface Town extends Base {
   ids: string[];
   start: number;
 }
-const tides = (day: Day) => (day.shut ?? []).filter((h) => h.what === "tide");
+/** What is known in the morning: when the sea comes, and when a bridge is shut. */
+const known = (h: R.Shut) => h.what === "tide" || h.bridge !== undefined,
+  tides = (day: Day) => (day.shut ?? []).filter(known);
 export const survey = (day: Day): Town => {
   const sea = tides(day).flatMap((h) => h.cells),
     n = net(day, sea),
@@ -359,6 +361,7 @@ const visit = (T: Town, n: Node, k: number, pace: number): Node[] => {
       day,
       m,
       m.on.reduce((a, i) => a + R.SIZE[legs[i].who], 0),
+      m.on.map((i) => legs[i].who),
     );
     if (ups.length)
       all = [...new Set(ups)].map((g) => {
@@ -392,6 +395,7 @@ const visit = (T: Town, n: Node, k: number, pace: number): Node[] => {
 /** Whether they get on, as far as the others go. */
 const fits = (T: Town, m: Node, i: number) => {
   const { who, to } = T.legs[i];
+  if (!R.placed(m, [...m.on.map((j) => T.legs[j].who), who])) return false;
   if (who === "bride") return !T.legs.some((l, j) => j !== i && l.to === to && (m.wait & (1 << j) || m.on.includes(j)));
   return !m.on.some((j) => {
     const w = T.legs[j].who;
@@ -581,7 +585,7 @@ export const pilot = (T: Town, brain: Brain, hand: Hand = good) => {
     /* what is shut now changes the way */
     const now = `${s.holes
       .map((h) =>
-        h.shut.what !== "tide" &&
+        !known(h.shut) &&
         h.is !== "open" &&
         !(
           h.is === "soon" &&
@@ -597,7 +601,7 @@ export const pilot = (T: Town, brain: Brain, hand: Hand = good) => {
       shut = now;
       n = net(
         day,
-        s.holes.filter((h, i) => now[i] === "1" || h.shut.what === "tide").flatMap((h) => h.shut.cells),
+        s.holes.filter((h, i) => now[i] === "1" || known(h.shut)).flatMap((h) => h.shut.cells),
         !!tallNow(s),
       );
       const m = n;
@@ -751,21 +755,32 @@ export const pilot = (T: Town, brain: Brain, hand: Hand = good) => {
   return { steer, pick, aim: () => target, over: () => over };
 };
 /** A whole day without a page. */
-export const drive = (T: Town, brain: Brain, hand: Hand = good, see?: (s: State, w: R.Want) => void) => {
+/** list: what the bus grows by, one after the other, whatever the driver thinks of it. */
+export const drive = (
+  T: Town,
+  brain: Brain,
+  hand: Hand = good,
+  see?: (s: State, w: R.Want) => void,
+  list: Grow[] = [],
+) => {
   const s = R.start(T.day),
     log: R.Happening[] = [],
     ups: Grow[] = [],
+    when: number[] = [],
     p = pilot(T, brain, hand);
   while (!s.over && s.t < 400) {
     if (s.choice) {
-      ups.push(p.pick(s));
+      const pick = p.pick(s),
+        told = list[ups.length];
+      ups.push(s.choice.includes(told) ? told : pick);
+      when.push(s.t);
       R.choose(s, ups[ups.length - 1], log);
     }
     const w = p.steer(s);
     R.step(T.day, s, w, log);
     see?.(s, w);
   }
-  return { s, log, ups };
+  return { s, log, ups, when };
 };
 const nearest2 = (n: Net, x: number, y: number) => {
   let best = 0,

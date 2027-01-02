@@ -181,7 +181,7 @@
         padding: 3px 10px 1px;
         border: 3px solid var(--ink);
         border-radius: 12px;
-        background: #e8344a;
+        background: #df2a41;
         color: #fff;
         font-size: 17px;
         font-weight: 800;
@@ -240,6 +240,17 @@
         stroke-width: 2.4;
         stroke-linejoin: round;
       }
+      .mine [hidden] {
+        display: none;
+      }
+      [data-send] svg {
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 2.2;
+        stroke-linecap: round;
+      }
       [data-like="1"][aria-pressed="true"] svg {
         fill: #e8344a;
       }
@@ -269,11 +280,16 @@
       :is(#liked, #others) + ul {
         margin-top: 10px;
       }
-      #said {
+      #says {
         position: fixed;
         z-index: 1;
         inset-inline: 16px;
         bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px 14px;
         width: fit-content;
         margin: 0 auto;
         padding: 10px 18px;
@@ -284,7 +300,37 @@
         text-align: center;
         pointer-events: none;
       }
-      #said:empty {
+      #says.quiet {
+        padding: 0;
+      }
+      #said {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      /* words alone let a tap through to the tiles below. A button needs its whole bar, or whoever just misses it opens
+         another game */
+      #says.asks,
+      #says.taken {
+        pointer-events: auto;
+      }
+      /* an address to take by hand */
+      #says.taken #said {
+        -webkit-user-select: all;
+        user-select: all;
+      }
+      #says [data-send] {
+        min-height: 48px;
+        padding: 4px 16px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--paper);
+        color: var(--ink);
+        font: inherit;
+        font-weight: 800;
+        cursor: pointer;
+        pointer-events: auto;
+      }
+      #says [hidden] {
         display: none;
       }
       ul {
@@ -533,7 +579,7 @@
           <h2></h2>
           <b></b></div
       ></a>
-      <!-- inside Telegram, see the end of shared/between.js -->
+      <!-- the icon only inside Telegram, see the end of shared/between.js -->
       <div id="more" hidden>
         <button data-like="1" hidden></button>
         <button data-like="-1" hidden></button>
@@ -598,7 +644,7 @@
             </div>
             <div class="txt">
               <h2>Hold the path</h2>
-              <p>Pick up the coins, stand on the pads, push the orcs back up the path. 10 islands.</p>
+              <p>Pick up the coins, stand on the pads, push the orcs back up the path. 13 islands.</p>
               <b id="path"></b></div
           ></a>
         </li>
@@ -766,7 +812,7 @@
             </div>
             <div class="txt">
               <h2>The bus that grows</h2>
-              <p>Three seats and a town full of people. Every fare makes the bus longer. And the bends? 32 days.</p>
+              <p>Three seats and a town full of people. Every fare makes the bus longer. And the bends? 40 days.</p>
               <b id="van"></b></div
           ></a>
         </li>
@@ -1242,7 +1288,10 @@
           ></a>
         </li>
       </ul>
-      <p id="said" role="status"></p>
+      <div id="says" class="quiet">
+        <p id="said" role="status"></p>
+        <button data-send hidden>Send it to a friend</button>
+      </div>
       <div id="missing">
         <h2>Missing a game?</h2>
         <p>Saw an ad you'd love to really play?</p>
@@ -1297,7 +1346,7 @@
         );
         set("pin", sum(pin) ? t("{n} of {all} stars", { n: sum(pin), all: 225 }) : "");
         set("tower", sum(tower) ? t("{n} of {all} stars", { n: sum(tower), all: 171 }) : "");
-        set("path", path ? t("{n} of {all} stars", { n: path, all: 30 }) : "");
+        set("path", path ? t("{n} of {all} stars", { n: path, all: 39 }) : "");
         const dog = read("savedog");
         set("dog", sum(dog) ? t("{n} of {all} stars", { n: sum(dog), all: 495 }) : "");
         set("king", sum(read("saveking")) ? t("{n} of {all} stars", { n: sum(read("saveking")), all: 195 }) : "");
@@ -1307,10 +1356,10 @@
         set("dead", sum(read("zombies")) ? t("{n} of {all} stars", { n: sum(read("zombies")), all: 135 }) : "");
         set("cozy", sum(read("warm")) ? t("{n} of {all} stars", { n: sum(read("warm")), all: 135 }) : "");
         set("rail", sum(read("train")) ? t("{n} of {all} stars", { n: sum(read("train")), all: 90 }) : "");
-        set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 120 }) : "");
+        set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 150 }) : "");
         set("abctr", sum(read("spelltr")) ? t("{n} of {all} stars", { n: sum(read("spelltr")), all: 30 }) : "");
         set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 30 }) : "");
-        set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 96 }) : "");
+        set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 120 }) : "");
         set(
           "end",
           Object.keys(read("court")?.done ?? {}).length
@@ -1321,7 +1370,7 @@
         set("gld", sum(read("glade")) ? t("{n} of {all} stars", { n: sum(read("glade")), all: 39 }) : "");
         set("htl", sum(read("hotel")) ? t("{n} of {all} stars", { n: sum(read("hotel")), all: 72 }) : "");
         set("cks", sum(read("cakes")) ? t("{n} of {all} stars", { n: sum(read("cakes")), all: 153 }) : "");
-        set("plg", sum(read("doctor")) ? t("{n} of {all} stars", { n: sum(read("doctor")), all: 51 }) : "");
+        set("plg", sum(read("doctor")) ? t("{n} of {all} stars", { n: sum(read("doctor")), all: 72 }) : "");
         set("wrg", sum(read("wrong")) ? t("{n} of {all} stars", { n: sum(read("wrong")), all: 144 }) : "");
         set("fos", sum(read("fins")) ? t("{n} of {all} stars", { n: sum(read("fins")), all: 108 }) : "");
         set("snd", sum(read("sand")) ? t("{n} of {all} stars", { n: sum(read("sand")), all: 96 }) : "");
@@ -1346,7 +1395,7 @@
             : "",
         );
         const digger = sum(read("digger")) + Object.keys(read("digger")?.finds ?? {}).length;
-        set("dgr", digger ? t("{n} of {all} stars", { n: digger, all: 72 }) : "");
+        set("dgr", digger ? t("{n} of {all} stars", { n: digger, all: 90 }) : "");
         const attic = Object.keys(read("attic")?.done ?? {}).length;
         set("att", attic ? t("{n} of {all} rooms", { n: attic, all: 25 }) : "");
         const sheep = Object.keys(read("sheep")?.done ?? {}).length;
@@ -1390,11 +1439,59 @@
         }
         more();
       };
-      /* the game of the card above it can be sent to somebody, and Telegram can put an icon on the phone */
+      /* Sending a game to somebody. In Telegram the bot makes a card for it. Elsewhere the phone's own menu, and on a computer the link is copied.
+         Always the address of the website: a page can also lie on somebody's own disk. The app can do neither, there is no button then */
+      const send = between.share
+        ? (game, title) => between.share(game, title)
+        : location.host === "appassets.androidplatform.net" || !(navigator.share || navigator.clipboard)
+          ? null
+          : async (game, title) => {
+              const url = `https://kolahzary.github.io/the-ad-was-true/${game}/`;
+              if (navigator.share && (matchMedia("(pointer: coarse)").matches || !navigator.clipboard))
+                try {
+                  return await navigator.share({ title, url });
+                } catch (e) {
+                  /* they have changed their mind */
+                  if (e.name === "AbortError" || !navigator.clipboard) return;
+                }
+              try {
+                await navigator.clipboard.writeText(url);
+                say(t("The link is copied. Paste it wherever you like."));
+              } catch {
+                /* then by hand */
+                say(url, "", 20000);
+              }
+            };
+      /* a line at the bottom for a moment. game: it can be sent from there */
+      let quiet;
+      const say = (text, game = "", ms = game ? 7000 : 3000) => {
+        const box = document.getElementById("says"),
+          button = box.querySelector("button");
+        box.classList.toggle("quiet", !text);
+        document.getElementById("said").textContent = text;
+        button.hidden = !game || !send;
+        /* a tap that just misses the button must not open the game below. Words alone let it through */
+        box.classList.toggle("asks", !button.hidden);
+        box.classList.toggle("taken", text.startsWith("https:"));
+        button.dataset.send = game;
+        clearTimeout(quiet);
+        if (text) quiet = setTimeout(() => say(""), ms);
+      };
+      addEventListener("click", async (e) => {
+        const b = e.target.closest?.("[data-send]");
+        if (!b) return;
+        const game = b.dataset.send,
+          tile = [...document.querySelectorAll("a.game")].find((a) => a.getAttribute("href") === `${game}/index.html`);
+        say("");
+        b.disabled = true;
+        await send(game, tile.querySelector("h2").textContent);
+        b.disabled = false;
+      });
+      /* the game of the card above it can be sent, too, and Telegram can put an icon on the phone */
       const share = document.getElementById("share"),
         icon = document.getElementById("icon"),
         more = () => {
-          share.hidden = !between.share || document.getElementById("last").hidden;
+          share.hidden = !send || document.getElementById("last").hidden;
           icon.hidden = !between.icon;
           document.getElementById("more").hidden = ![...document.querySelectorAll("#more button")].some(
             (b) => !b.hidden,
@@ -1402,7 +1499,7 @@
         };
       share.addEventListener("click", async () => {
         share.disabled = true;
-        await between.share(between.last().game, document.querySelector("#last h2").textContent);
+        await send(between.last().game, document.querySelector("#last h2").textContent);
         share.disabled = false;
       });
       icon.addEventListener("click", () => between.icon());
@@ -1468,7 +1565,6 @@
           ],
         },
         drawn = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${LOOKS[n][1]}" /></svg>`,
-        said = document.getElementById("said"),
         lists = [...new Set([...document.querySelectorAll("a.game")].map((a) => a.closest("ul")))].map((ul) => {
           const titles = [];
           for (let e = ul.previousElementSibling; e?.matches(".own, .own + p"); e = e.previousElementSibling)
@@ -1489,6 +1585,11 @@
           const all = between.likes();
           for (const b of document.querySelectorAll("[data-like]"))
             b.setAttribute("aria-pressed", all[b.dataset.game] === +b.dataset.like);
+          /* under "The ones you like" a button to send the game stands where "Not for me" was, until the heart is taken back */
+          for (const b of document.querySelectorAll(".mine [data-send]")) {
+            b.hidden = all[b.dataset.send] !== 1;
+            b.previousElementSibling.hidden = !b.hidden;
+          }
         },
         arrange = () => {
           const all = between.likes(),
@@ -1523,6 +1624,13 @@
                 b.innerHTML = drawn(n);
                 mine.append(b);
               }
+              if (send && of(li) === 1) {
+                const b = document.createElement("button");
+                b.dataset.send = game;
+                b.setAttribute("aria-label", `${t("Send it to a friend")}: ${name}`);
+                b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.600 10.700 15.400 6.800M8.600 13.300l6.800 3.900" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="5.300" r="3" /><circle cx="18" cy="18.700" r="3" /></svg>`;
+                mine.append(b);
+              }
               li.append(mine);
             }
           /* the game played last is asked about once, until there is an answer */
@@ -1540,7 +1648,6 @@
       others.id = "others";
       lists[0].titles.push(others);
       lists[0].ul.before(liked, up, others);
-      let quiet;
       addEventListener("click", (e) => {
         const b = e.target.closest?.("[data-like]");
         if (!b) return;
@@ -1549,16 +1656,16 @@
         between.like(game, n);
         press();
         /* a browser that keeps nothing has nothing to promise */
-        said.textContent =
+        say(
           (between.likes()[game] ?? 0) !== n
             ? ""
             : n > 0
               ? t("It will be at the top next time.")
               : n
                 ? t("It will be at the end next time.")
-                : t("It will be in its old place next time.");
-        clearTimeout(quiet);
-        quiet = setTimeout(() => (said.textContent = ""), 3000);
+                : t("It will be in its old place next time."),
+          n > 0 ? game : "",
+        );
       });
       /* somebody had finished a game, and then it got more. Each game has its own word for its levels: data-more, or none for "levels" */
       const MORE = (n) => ({

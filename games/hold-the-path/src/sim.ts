@@ -22,6 +22,7 @@ export const INFO: Record<Build, { name: string; cost: number[]; does: string[] 
   tower: { name: "Archer tower", cost: [60, 130, 260], does: ["Shoots and heals", "Stronger arrows", "Fire arrows"] },
   cannon: { name: "Cannon", cost: [110, 230], does: ["Breaks forts", "Bigger bang"] },
   bridge: { name: "Bridge", cost: [300], does: ["Opens the way, for them too"] },
+  cart: { name: "Powder cart", cost: [150], does: ["Walk beside it to push it"] },
   wall: { name: "Wall", cost: [40, 80, 170], does: ["Blocks the path", "Stone wall", "Iron wall"] },
   mine: { name: "Gold mine", cost: [70, 150], does: ["Digs up coins", "Digs faster"] },
   smith: { name: "Smithy", cost: [90, 190, 340], does: ["Stronger army", "Even stronger army", "Strongest army"] },
@@ -29,6 +30,14 @@ export const INFO: Record<Build, { name: string; cost: number[]; does: string[] 
 export const SIEGE = 11;
 /** Half of the river's width. */
 export const RIVER = 1.7;
+/** How quickly they get tougher still where a game can drag on: smaller is quicker. */
+const DRAG = 9000;
+/** Seconds until they notice that we have run dry. */
+const SEEN = 60;
+/** How near one has to be to push the powder cart. */
+export const PUSH = 2.4;
+/** The cart: an orc nearer than `clear` in front of it stops it, `near` the fort it goes off and takes everybody within `blast`. */
+export const CART = { speed: 1.6, hp: 150, clear: 1.7, blast: 2.8, near: 2.6 };
 /** How far behind the river the orcs wait for the bridge. */
 const GATHER = 7;
 export const CREW = [8, 12, 16];
@@ -345,6 +354,15 @@ export class Sim {
   join = 0;
   /** The river, while there is one: how far along it is, and whether the bridge is done. */
   river: { s: number; x: number; y: number; open: boolean; since: number } | null = null;
+  /** The powder cart, while there is one. `push` says whether somebody pushes it, `stop` whether an orc is in the way. */
+  cart: { s: number; x: number; y: number; hp: number; push: boolean; stop: boolean; hit: number; site: Site } | null =
+    null;
+  /** Without gold from orcs: for how long there has been nothing left to pick up and nothing one could pay for. */
+  broke = 0;
+  private whole = 1e9;
+  /** How many carts were paid for, and how many of them went off on the way. */
+  carts = 0;
+  lost = 0;
   /** The hero as seen from every way. */
   private seen: { s: number; o: number; in: boolean }[] = [];
   private turn = 0;
@@ -449,6 +467,7 @@ export class Sim {
       this.coin(x, y, 6);
       n++;
     }
+    if (this.def.poor) this.strew(0);
     for (let i = 0; i < (ad ? 7 : 4); i++) this.soldier(this.base.s + (ad ? 6 : 2.5) + i * 0.5, false);
     if (ad) {
       this.purse = 30;
@@ -457,6 +476,20 @@ export class Sim {
       s.left = s.full = 180;
       for (let i = 0; i < 34; i++) this.foe("grunt", 19 + i * 0.32);
       this.events.length = 0;
+    }
+  }
+  /** Gold that lies about on the way to a fort, in small heaps. There is always as much as the island says, closer together where room is scarce. */
+  private strew(i: number) {
+    const from = i ? this.forts[i - 1].y + 1 : 2,
+      to = this.forts[i].y - 2;
+    for (let n = 0, k = 0; n < this.def.poor![i]; k++) {
+      const x = (this.rnd() - 0.5) * 15,
+        y = from + this.rnd() * (to - from);
+      if (this.coins.some((c) => Math.hypot(c.x - x, c.y - y) < (k < 2000 ? 1.5 : 1))) continue;
+      if (this.sites.some((q) => Math.hypot(q.bx - x, q.by - y) < 1.7)) continue;
+      if (Math.hypot(this.base.x - x, this.base.y - y) < 3) continue;
+      this.coins.push({ id: ++this.id, x, y, v: 10, t: 0, fx: x, fy: y, heap: 0 });
+      n++;
     }
   }
   rnd() {
@@ -579,7 +612,10 @@ export class Sim {
   }
   /** Orcs get tougher with time, and quickly so when a game drags on. */
   age() {
-    return this.t * TUNE.late + Math.max(0, this.t - this.def.par * 1.8) * 0.006;
+    /* an iron gate stays shut however long one waits, and without gold nothing new comes: nobody should sit there for long */
+    const { iron, poor, par } = this.def,
+      late = Math.max(0, this.t - par * (iron ? 1.4 : 1.8));
+    return this.t * TUNE.late + late * (iron || poor ? 0.01 + late / DRAG : 0.006);
   }
   foe(kind: string, s: number, o = (this.rnd() - 0.5) * 2 * HALF * 0.9, way = 0) {
     const f = FOES[kind],
@@ -657,7 +693,7 @@ export class Sim {
     this.emit(u.mine ? "fall" : "kill", u, by);
     if (!u.mine) {
       this.kills++;
-      let v = FOES[u.kind].coin + u.carry;
+      let v = this.def.poor ? u.carry : FOES[u.kind].coin + u.carry;
       while (v > 0) {
         const c = Math.min(v, u.kind === "boss" ? 10 : 5);
         this.coin(u.x, u.y, c);
@@ -727,6 +763,8 @@ export class Sim {
     if (!f) return;
     let points = (TUNE.a + TUNE.p * P + TUNE.f * this.front + this.t * TUNE.t) * TUNE.foes;
     if (this.def.waves) points *= this.def.waves;
+    /* they see that we have run dry: a lost game is over soon, and a good army still has its chance */
+    if (this.broke > SEEN) points *= 1 + (this.broke - SEEN) / 30;
     if (this.river && !this.river.open) points *= this.def.calm ?? 1;
     if (this.t < 50) points *= 0.6 + this.t / 125;
     if (w.n % 5 === 0) {
@@ -762,8 +800,10 @@ export class Sim {
     this.stepHero(dt);
     this.stepSites(dt);
     this.stepUnits(dt);
+    if (this.cart) this.stepCart(this.cart, dt);
     this.stepShots(dt);
     this.stepCoins(dt);
+    if (this.def.poor && !this.bossOut) this.stepPurse(dt);
     const b = this.base;
     b.hit -= dt;
     b.cd -= dt;
@@ -803,6 +843,47 @@ export class Sim {
       this.stepRaid(dt);
     }
     this.units = this.units.filter((u) => !u.dead);
+  }
+  private stepPurse(dt: number) {
+    const dry = !this.cart && !this.coins.length && !this.sites.some((s) => s.open && s.left <= this.purse),
+      was = this.broke,
+      left = this.forts.reduce((n, f) => n + f.hp, 0);
+    /* whoever still brings a fort down has used the gold well */
+    this.broke = dry && left >= this.whole ? was + dt : 0;
+    this.whole = left;
+    if (was < 4 && this.broke >= 4) this.emit("broke");
+    if (was < SEEN && this.broke >= SEEN) this.emit("seen");
+  }
+  /** The powder cart rolls while the hero is beside it and no orc stands in front of it. At the gate it goes off. */
+  private stepCart(c: NonNullable<Sim["cart"]>, dt: number) {
+    const f = this.forts[this.front];
+    c.hit -= dt;
+    c.push = c.stop = false;
+    if (!f || f.down) return;
+    if (c.hp <= 0) return this.bang(c);
+    c.push = !this.heroDown && Math.hypot(this.hero.x - c.x, this.hero.y - c.y) < PUSH;
+    c.stop = this.units.some((u) => !u.mine && !u.dead && !u.off && u.s > c.s - 0.3 && u.s - c.s < CART.clear);
+    if (!c.push || c.stop) return;
+    c.s += CART.speed * dt;
+    const p = at(this.path, c.s);
+    c.x = p.x;
+    c.y = p.y;
+    if (c.s > f.s - CART.near) this.bang(c, f);
+  }
+  /** It goes off: at the gate the fort falls, anywhere else it takes the orcs around it along. */
+  private bang(c: NonNullable<Sim["cart"]>, f?: Fort) {
+    this.cart = null;
+    c.site.level = 0;
+    if (!f) this.lost++;
+    this.emit("cartBang", c.x, c.y, !!f);
+    for (const u of this.units)
+      if (!u.mine && !u.dead && Math.hypot(u.x - c.x, u.y - c.y) < CART.blast) this.hurt(u, 45, "ball");
+    if (!f && !this.heroDown && Math.hypot(this.hero.x - c.x, this.hero.y - c.y) < CART.blast) this.hurt(this.hero, 45);
+    if (f) {
+      c.site.gone = true;
+      this.hitFort(f, 1e5, true);
+    }
+    this.price(c.site);
   }
   /** A fort on wheels. Soldiers in front of it hold it back, a wall stops it until it breaks. */
   private rollFort(f: Fort, dt: number) {
@@ -1052,6 +1133,11 @@ export class Sim {
       this.river!.since = this.t;
       for (const q of this.sites) if (!q.level) this.price(q);
     }
+    if (s.type === "cart") {
+      const p = at(this.path, s.s);
+      this.carts++;
+      this.cart = { s: s.s, x: p.x, y: p.y, hp: CART.hp, push: false, stop: false, hit: 0, site: s };
+    }
     if (s.type === "wall") s.hp = s.max = WALL[s.level - 1];
     if (s.type === "smith")
       for (const u of [...this.units, this.hero])
@@ -1113,7 +1199,7 @@ export class Sim {
           this.shoot(s.bx, s.by, 1.6, u, "ball", BANG[l] * TUNE.tow, l ? 1.9 : 1.5);
         } else {
           /* nobody near: bombard the fort */ let f = this.forts[this.front],
-            d = f && !f.down ? Math.hypot(f.x - s.bx, f.y - s.by) : 99;
+            d = f && !f.down && !this.def.iron ? Math.hypot(f.x - s.bx, f.y - s.by) : 99;
           if (this.ways.length > 1)
             for (const q of [this.head(0), this.head(1)]) {
               const e = q.down ? 99 : Math.hypot(q.x - s.bx, q.y - s.by);
@@ -1152,8 +1238,13 @@ export class Sim {
       }
     }
   }
-  hitFort(f: Fort, d: number) {
+  hitFort(f: Fort, d: number, powder = false) {
     if (f.down) return;
+    if (this.def.iron && !powder) {
+      f.hit = 0.06;
+      this.emit("iron", f.x, f.y);
+      return;
+    }
     f.hp -= d;
     f.hit = 0.12;
     this.emit("fortHit", f);
@@ -1173,6 +1264,7 @@ export class Sim {
     }
     this.front++;
     this.frontT = 0;
+    if (this.def.poor) this.strew(this.front);
     if (this.ways.length < 2) this.wave.cd = 9;
     for (const s of this.sites) if (!s.level) this.price(s);
   }
@@ -1252,6 +1344,7 @@ export class Sim {
       let ds = 0,
         dO = 0,
         hit = false;
+      const cart = !u.mine && this.cart && u.s > this.cart.s && u.s - this.cart.s < 0.95 + u.r ? this.cart : null;
       const wall = u.mine
         ? undefined
         : walls.find((w) => w.level > 0 && (w.way === u.way || w.s < join) && u.s > w.s && u.s - w.s < 0.75 + u.r);
@@ -1302,6 +1395,16 @@ export class Sim {
             this.price(wall);
             this.emit("wallDown", wall);
           }
+        }
+        hit = true;
+      }
+      if (!hit && cart) {
+        if (u.cd <= 0) {
+          u.cd = u.rate;
+          u.swing = 1;
+          cart.hp -= u.dmg;
+          cart.hit = 0.12;
+          this.emit("wallHit");
         }
         hit = true;
       }

@@ -1,4 +1,5 @@
 // What people bring to the shop, chapter by chapter, and what grandmother left behind.
+import { t } from "../../../shared/texts.ts";
 import type { GlassPlan } from "./glass.ts";
 import type { Paint } from "./paint.ts";
 import type { Who } from "./people.ts";
@@ -93,7 +94,7 @@ const engine = (what: Gadget, chain: number, loose: number, empty: number, o: Pa
   empty,
   ...o,
 });
-export const chapters: Chapter[] = [
+const CHAPTERS: Chapter[] = [
   {
     title: "The bell over the door",
     blurb: "Grandmother's shop is yours now. Under the cloth stands something large. A note says: not yet.",
@@ -583,13 +584,28 @@ export const chapters: Chapter[] = [
     ],
   },
 ];
+/** What is said about a thing, in the language of the page. */
+const told = <T extends { before: string; after: string }>(x: T): T => ({
+  ...x,
+  before: t(x.before),
+  /* after a large scene nothing is said */
+  after: x.after && t(x.after),
+});
+export const chapters = CHAPTERS.map((c) => ({
+  title: t(c.title),
+  blurb: t(c.blurb),
+  end: c.end && t(c.end),
+  things: c.things.map((x) => ({ ...told(x), name: t(x.name) })),
+}));
 export const things = chapters.flatMap((c) => c.things);
-export const BRIDGE_END =
-  "The two halves come down and meet in the middle, with a small click. From one side comes Violet, from the other comes Edda, and both have brought coffee. Mira has painted a word on the railing, in gold: mended.";
-export const THE_END =
-  "The large clock of Fennel Hill strikes twelve. The coloured light falls onto the square, and out of the little door come figures, one after another: a baker, a postman, a captain, a girl with a cup. The last one has your face. She made it before you could walk.";
+export const BRIDGE_END = t(
+  "The two halves come down and meet in the middle, with a small click. From one side comes Violet, from the other comes Edda, and both have brought coffee. Mira has painted a word on the railing, in gold: mended.",
+);
+export const THE_END = t(
+  "The large clock of Fennel Hill strikes twelve. The coloured light falls onto the square, and out of the little door come figures, one after another: a baker, a postman, a captain, a girl with a cup. The last one has your face. She made it before you could walk.",
+);
 /** What people say with a thing of the day. */
-export const DAILY: { who: Who; before: string; after: string }[] = [
+const PEOPLE: { who: Who; before: string; after: string }[] = [
   {
     who: "bram",
     before: "Parcel for you. It rattles. It didn't rattle when I got it, I'm almost sure.",
@@ -626,3 +642,4 @@ export const DAILY: { who: Who; before: string; after: string }[] = [
     after: "Wow. Can you teach me that? Not today. Today I have to run.",
   },
 ];
+export const DAILY = PEOPLE.map(told);

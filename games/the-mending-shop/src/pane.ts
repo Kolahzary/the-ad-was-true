@@ -1,4 +1,5 @@
 // The work with windows: coloured panes over each other, until the light is right.
+import { t } from "../../../shared/texts.ts";
 import { ease, type Area, type Bench, type Hooks } from "./bench.ts";
 import { C, box as rect, done, line, oval, words, type G } from "./brush.ts";
 import { light, right, turned, under, type Pane, type Spot, type Window } from "./glass.ts";
@@ -201,8 +202,8 @@ export const makePane = (q: Window, on: Hooks): Bench & { spots: () => (Spot | n
       told = true;
       on.say(
         q.spare && left
-          ? "Almost. Hold it next to the old picture."
-          : "All the glass is in, but the light isn't right yet.",
+          ? t("Almost. Hold it next to the old picture.")
+          : t("All the glass is in, but the light isn't right yet."),
       );
     }
   };
@@ -402,7 +403,7 @@ export const makePane = (q: Window, on: Hooks): Bench & { spots: () => (Spot | n
     const o = old.k;
     rect(g, -o * 0.35, -20, (q.w + 0.7) * o, q.h * o + 27, 4);
     done(g, "#fff8e6", 2);
-    words(g, "It was", (q.w * o) / 2, -4, 14, C.ink, 0);
+    words(g, t("It was"), (q.w * o) / 2, -4, 14, C.ink, 0);
     for (const [x, y] of openOf(q)) {
       const c = q.want[y * q.w + x];
       g.fillStyle = LIGHT[c];

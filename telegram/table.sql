@@ -67,7 +67,9 @@ CREATE TABLE IF NOT EXISTS news (
   -- the games they play, as JSON. []: not known
   games TEXT NOT NULL DEFAULT '[]',
   -- the last one of rounds that they got
-  round INTEGER NOT NULL DEFAULT 0
+  round INTEGER NOT NULL DEFAULT 0,
+  -- the games they have finished and how many levels each had then, as JSON. A table from before gets it by hand, see README.md
+  done TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS news_round ON news (round);
 

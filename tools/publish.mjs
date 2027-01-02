@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openComments } from "./comments.mjs";
+import { general, openComments, said } from "./comments.mjs";
 import { lock } from "./lock.mjs";
 import { result } from "./patience.mjs";
 
@@ -23,13 +23,15 @@ if (!/^\d+$/.test(number ?? "") || (really && really !== "--publish"))
   stop("like this, with the number of the pull request: node tools/publish.mjs 371 [--publish]");
 /* what GitHub has, not what lies here: a branch on this computer may be older or newer than what was tested */
 const head = () => {
-  const [state, base, sha, branch, own] = api(
+  const [state, base, sha, branch, own, draft] = api(
     `pulls/${number}`,
-    '[.state, .base.ref, .head.sha, .head.ref, (.head.repo.full_name == .base.repo.full_name | tostring)] | join(" ")',
+    '[.state, .base.ref, .head.sha, .head.ref, (.head.repo.full_name == .base.repo.full_name | tostring), (.draft | tostring)] | join(" ")',
   ).split(" ");
   if (state !== "open") stop(`pull request ${number} is ${state}`);
   if (base !== "main") stop(`pull request ${number} goes to ${base}, not to main`);
   if (own !== "true") stop(`pull request ${number} comes from somebody else: the owner decides about it`);
+  if (draft === "true")
+    stop(`pull request ${number} is a draft, and drafts are not tested: first \`gh pr ready ${number}\``);
   return { sha, branch };
 };
 const { sha, branch } = head(),
@@ -114,6 +116,8 @@ const answered = () => {
     );
 };
 
+const heard = general(said(number));
+if (heard) console.log(heard);
 const fitted = fits();
 console.log(run("git", "log", "--oneline", `origin/main..${commit}`));
 if (!really) {

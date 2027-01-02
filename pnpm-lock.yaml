@@ -29,6 +29,9 @@ importers:
       '@fontsource/vazirmatn':
         specifier: 6.0.0
         version: 6.0.0
+      axe-core:
+        specifier: 4.14.1
+        version: 4.14.1
       oxlint:
         specifier: 1.100.0
         version: 1.100.0
@@ -648,6 +651,10 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  axe-core@4.14.1:
+    resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
+    engines: {node: '>=4'}
+
   esbuild@0.28.2:
     resolution: {integrity: sha512-HKVLS8dvII+xoKW9kmqxbRKrnWEXfJJr/FZhhJmiqIB0e053QNYFqOBouTMO/k5sID4MvCiUCvv8b9M4h32wIA==}
     engines: {node: '>=18'}
@@ -844,6 +851,8 @@ snapshots:
 
   '@oxlint/binding-win32-x64-msvc@1.100.0':
     optional: true
+
+  axe-core@4.14.1: {}
 
   esbuild@0.28.2:
     optionalDependencies:
