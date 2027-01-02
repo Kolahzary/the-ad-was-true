@@ -4522,6 +4522,8 @@ const backInTheMiddle = async (page, check, look) => {
           for (let i = 0; i < 400 && boss.busy; i++) boss.tick(0.05);
         });
         await page.click("#do");
+        /* a second tap at once is not a yes */
+        await page.waitForTimeout(550);
         await page.click("#do");
       },
       "it.s",
@@ -5070,9 +5072,16 @@ const overnight = async (page, check, look) => {
     };
   await go("lady");
   const evening = await go("library");
-  await page.click("#do");
+  /* a double tap is no yes either */
+  const sleeps = async () => {
+    await page.click("#do");
+    await page.waitForTimeout(550);
+    await page.click("#do");
+  };
+  await page.dblclick("#do");
+  check((await state()).day === 0, "one tap is enough to sleep, or two at once");
   await look("to bed");
-  check((await state()).day === 0, "one tap is enough to sleep");
+  await page.waitForTimeout(550);
   await page.click("#do");
   const morning = await state();
   check(
@@ -5083,8 +5092,7 @@ const overnight = async (page, check, look) => {
   await look("morning");
   await page.click("#back");
   check((await state()).t === evening.t, "the night can't be taken back");
-  await page.click("#do");
-  await page.click("#do");
+  await sleeps();
   await state();
   await go("crates");
   await go("school");
@@ -5115,8 +5123,20 @@ const overnight = async (page, check, look) => {
   await look("shut until tomorrow");
   await page.click("#do");
   check((await button()) === "Good night!" && !(await page.evaluate(() => boss.busy)), "sleeps without asking");
+  await page.waitForTimeout(550);
   await page.click("#do");
   await done();
+  check((await page.evaluate(() => boss.s.day)) === 1, "the second tap doesn't sleep");
+  /* the cat is there only once, but too late for it today is not too late tomorrow */
+  await page.evaluate(() => boss.start("i3"));
+  for (const id of ["chimney", "cart"]) {
+    await tap(id);
+    await page.click("#do");
+    await done();
+  }
+  await tap("kitten");
+  const cat = await page.evaluate(() => boss.said);
+  check(cat.includes("Tomorrow is another day.") && (await button()) === "Sleep", "too late for the cat:", cat);
   /* nobody is at level 6 of 4 */
   await page.evaluate(() => boss.start("c2"));
   for (const [id, says] of [

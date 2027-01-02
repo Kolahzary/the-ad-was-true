@@ -428,7 +428,9 @@ const hint = () => {
 };
 /** What sleep is good for. */
 const TOMORROW: R.No[] = ["done", "gone", "late", "shut"],
-  tomorrow = (i: number, no: R.No) => TOMORROW.includes(no) && R.canSleep(w, s) && !R.once(w.deals[i]);
+  /* what there is only once is over when it is done, but not when it was only too late for it */
+  tomorrow = (i: number, no: R.No) =>
+    TOMORROW.includes(no) && R.canSleep(w, s) && !(no === "done" && R.once(w.deals[i]));
 const choose = (i: number) => {
   pick = i;
   tip = -1;
@@ -664,11 +666,18 @@ cv.addEventListener("click", (e) => {
   play("tap");
   choose(i);
 });
-$("do").onclick = () => {
+let asked = -Infinity;
+$("do").onclick = (e) => {
   wake();
+  /* a double tap on "Sleep" is not a yes */
+  if (pick === R.SLEEP && e.timeStamp - asked < 500) return;
   /* "Sleep" also stands there beside a place that is shut for today: it asks first, like always */
   if (pick >= 0 && (pick === R.SLEEP || !$("do").classList.contains("bed"))) act(pick);
-  else if (mode === "play" && !busy() && R.canSleep(w, s)) (play("tap"), choose(R.SLEEP));
+  else if (mode === "play" && !busy() && R.canSleep(w, s)) {
+    asked = e.timeStamp;
+    play("tap");
+    choose(R.SLEEP);
+  }
 };
 $("back").onclick = () => {
   wake();
