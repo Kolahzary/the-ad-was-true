@@ -17,7 +17,8 @@ Only for games that are clear, fair and fun but over too soon. More levels don't
    - says after a loss why it was lost;
    - was played by you in the real page and looked at in 360x640 and 412x915.
 5. **Old levels stay as they are**, with ids, order, stars and the level of the day. Test it with an old save. Who had finished the game must see that there is more.
-6. **Counts and texts** everywhere: README, start page, `shared/saves.json`, `tools/faces.mjs`, tests.
+6. **Counts and texts** everywhere: README, start page, `shared/saves.json`, tests, and `SETS` in `tools/faces.mjs`: put the number of new levels behind the others there, or nothing builds. Then
+   the start page says by itself "6 new nights" to whoever had finished the game. In the game `tellMore` says it, see `shared/updated.ts`.
 7. A new rule for the set is fine if it is one, small and easy to see. If it changes old levels, ask the owner.
 8. New levels in Pull the pin or Save the dog: the Worker in `tries/` has to know them, see `tries/README.md`. Putting it online needs a yes.
 

@@ -108,19 +108,16 @@ export const allOf = (b: Board, mine: Gear[]): Gear[] => [
   ...b.ends.flatMap((e) => (e.kind ? [{ kind: e.kind, at: e.at }] : [])),
   ...mine,
 ];
-/** Whether a gear can sit there, next to what sits there already. */
-export const fits = (b: Board, all: Gear[], g: Gear) => {
+/** What keeps a gear from sitting there, next to what sits there already. */
+export const obstacle = (b: Board, all: Gear[], g: Gear) => {
   const p = b.pegs[g.at],
     r = RADIUS[g.kind];
-  return (
-    p.x >= r - 0.01 &&
-    p.y >= r - 0.01 &&
-    p.x <= b.w - r + 0.01 &&
-    p.y <= b.h - r + 0.01 &&
-    b.stones.every((s) => far(s, p) > r + 0.6) &&
-    all.every((o) => o.at !== g.at && !clash(o.kind, g.kind, far(b.pegs[o.at], p)))
-  );
+  if (p.x < r - 0.01 || p.y < r - 0.01 || p.x > b.w - r + 0.01 || p.y > b.h - r + 0.01) return "edge";
+  if (b.stones.some((s) => far(s, p) <= r + 0.6)) return "stone";
+  if (all.some((o) => o.at === g.at || clash(o.kind, g.kind, far(b.pegs[o.at], p)))) return "gear";
+  return "";
 };
+export const fits = (b: Board, all: Gear[], g: Gear) => !obstacle(b, all, g);
 export interface Run {
   /** The speed of every gear, 0 for one that hangs on nothing. The crank has 1, the second one -1. */
   speed: number[];

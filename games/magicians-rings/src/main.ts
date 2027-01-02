@@ -1,7 +1,7 @@
 // The magician's rings: a finger turns a ring, a bead knocks, a ring comes off. Here are the finger, the cards and the acts.
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, TAU, clamp, fonts, frames, keep, makeBits, saved, settle, show, still } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import * as R from "./rules";
 import {
   angle,
@@ -411,6 +411,7 @@ const menu = () => {
         .join("")}</div></section>`;
     })
     .join("");
+  tellMore(save, (n) => `${n} new shows are waiting!`);
   tellUpdated(save, $("acts"));
 };
 const pause = () => {

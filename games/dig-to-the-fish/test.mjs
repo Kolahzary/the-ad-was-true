@@ -455,6 +455,39 @@ ok(
   "one of the 12 levels after them has changed",
 );
 /* the little pond on top makes a lid of stone and saves nobody: the lava melts on below it. So no hint opens it */
+/* lava that will melt its way down has cracks under it from the start, unless it stands on stone. Lava that stays has none, also later */
+for (const l of levels) {
+  if (!l.lava) continue;
+  const g = new Dig(l),
+    first = g.melting(20).length,
+    low = lowest(g, LAVA);
+  for (const [x, y] of g.melting(20)) ok(g.solidAt(x, y + 5) > 0, l.id, "has a crack in the air at", x, y);
+  g.dig(8, H - 30);
+  run(g, 8);
+  const down = lowest(g, LAVA) - low > 20;
+  ok(
+    l.heat ? first || !down : !first && !g.melting(20).length,
+    l.id,
+    "has",
+    first,
+    "cracks, and its lava goes down:",
+    down,
+  );
+  if (!l.heat) ok(!down, l.id, "its lava stays, but it went down");
+}
+/* not below a bowl either: its wall is thin, and lava in it goes nowhere */
+{
+  const l = levels.find((q) => q.id === "from-below"),
+    g = new Dig(l),
+    [f] = l.fish;
+  g.dig(8, H - 30);
+  run(g, 15);
+  ok(
+    drops(g, LAVA).some((i) => Math.abs(g.x[i] - f.x) < 20 && g.y[i] > f.y),
+    "no lava in the bowl",
+  );
+  ok(!g.melting(20).some(([x, y]) => Math.abs(x - f.x) < 30 && y > f.y), "the bowl has cracks under it");
+}
 for (const [id, small] of [
   [
     "put-it-out",
