@@ -4661,6 +4661,331 @@ const GAMES = {
       if (cap !== said) await looks(`the ad: ${(said = cap)}`);
     }
   },
+  "quiet-nights": async (page, see, check) => {
+    await page.evaluate(() => {
+      /* nothing moves by itself while the sentences go by */
+      window.requestAnimationFrame = () => 1;
+      const cv = document.getElementById("cv");
+      cv.setPointerCapture = () => {};
+      window.tap = (x, y) => {
+        for (const type of ["pointerdown", "pointerup"])
+          cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, bubbles: true }));
+      };
+      window.begin = (id) => (ship.start(id, true), ship.tick(0.05));
+      window.goOn = (seconds) => {
+        for (let i = 0; i < seconds * 10; i++) ship.tick(0.1);
+      };
+      /* until the next evening, or the card */
+      window.overnight = () => {
+        ship.sleep();
+        for (let i = 0; i < 300 && ship.busy; i++) ship.tick(0.1);
+      };
+      /* mends this for a night and that for good, and these have other work. Whoever mends by hand may have begun with something already */
+      window.does = (cheap, good, jobs) => {
+        for (let i = 0; i < 9; i++) if (((ship.shop[0] & ~cheap) >> i) & 1) ship.buy(i, false);
+        for (let i = 0; i < 9; i++) if ((good >> i) & 1) ship.buy(i, true);
+        for (let p = 0; p < 9; p++) if ((jobs >> p) & 1) ship.work(p);
+        for (let i = 0; i < 9; i++) if (((cheap & ~ship.shop[0]) >> i) & 1) ship.buy(i, false);
+      };
+      /* this evening like the best week that there is */
+      window.well = () => {
+        const { week, rules, state, beds } = ship,
+          one = rules.solve(rules.remaining(week, state)).plan[0],
+          from = week.faults.flatMap((_, i) => ((state.whole >> i) & 1 ? [] : [i])),
+          [p, q] = one.at.flatMap((c, i) => (c !== beds[i] >> 1 ? [i] : []));
+        if (p !== undefined) {
+          const free = [0, 1]
+            .map((n) => one.at[p] * 2 + n)
+            .find((b) => !beds.some((x, i) => x === b && !rules.away(week, i, state.d)));
+          ship.put(p, q === undefined ? free : beds[q]);
+        }
+        const bits = (b) => from.reduce((x, i, n) => x | (((b >> n) & 1) << i), 0);
+        does(bits(one.cheap), bits(one.good), one.jobs);
+        for (let i = 0; i < 12; i++) ship.tick(0.1);
+      };
+    });
+    /* the words make room for the ship, or the ship for the words: the people on it still have to be large enough for a finger */
+    const looks = async (step) => {
+      await see(step);
+      const wrong = await page.evaluate(() => {
+        const box = (id) => document.getElementById(id).getBoundingClientRect(),
+          k = (ship.at(1)[0] - ship.at(0)[0]) / 216,
+          out = k < 0.9 ? [`the ship is only ${k.toFixed(2)} as large`] : [];
+        ship.week.beds.forEach((_, c) => {
+          const y = ship.at(c * 2)[1];
+          if (y - 56 * k < box("days").bottom - 1 || y + 74 * k > box("panel").top + 1)
+            out.push(`cabin ${c} is covered`);
+        });
+        const px = parseFloat(getComputedStyle(document.getElementById("say")).fontSize);
+        if (px < 14) out.push(`the words are ${px} high`);
+        return out;
+      });
+      check(!wrong.length, `${step}:`, wrong.join(", "));
+    };
+    const weeks = await page.evaluate(() => ship.weeks.map((w) => w.id)),
+      plays = () => page.evaluate(() => ship.mode === "plan");
+    /* every week to its end, as well as it can be done and by doing nothing at all */
+    for (const id of weeks)
+      for (const how of ["well", "lazy"]) {
+        await page.evaluate((id) => begin(id), id);
+        for (let d = 0; await plays(); d++) {
+          const now = `${id}, ${how}, evening ${d + 1}`;
+          await looks(now);
+          if (how === "well") {
+            await page.evaluate(() => well());
+            await looks(`${now}, planned`);
+          }
+          await page.evaluate(() => (ship.sleep(), goOn(1)));
+          await looks(`${now}, the night`);
+          await page.evaluate(() => {
+            for (let i = 0; i < 99 && ship.mode === "night"; i++) ship.tick(0.1);
+            goOn(0.4);
+          });
+          await looks(`${now}, the morning`);
+          await page.evaluate(() => overnight());
+        }
+        await page.waitForSelector("#card .go:visible");
+        await see(`${id}, ${how}, the card`);
+      }
+    /* whatever can be tapped: people and empty beds, what is broken, the days and the purse. On every evening, because it says something else
+       after the exam, and before a thing breaks */
+    const taps = async (now) => {
+      await looks(now);
+      /* every place is tapped at once, and then only those that say something new are looked at. The same place twice would take the first tap back */
+      const spots = await page.evaluate(() => {
+        const all = ship.week.beds.flatMap((_, c) => [ship.at(c * 2), ship.at(c * 2 + 1)]),
+          say = document.getElementById("say"),
+          said = new Map([[say.textContent, null]]),
+          { bottom } = document.getElementById("days").getBoundingClientRect(),
+          { top } = document.getElementById("panel").getBoundingClientRect();
+        for (let y = bottom + 10; y < top; y += 20)
+          for (let x = 0.34; x < 0.68; x += 0.06) all.push([innerWidth * x, y]);
+        for (const at of all) {
+          tap(...at);
+          if (!said.has(say.textContent)) said.set(say.textContent, at);
+        }
+        return [...said].slice(1);
+      });
+      for (const [n, [words, at]] of spots.entries()) {
+        const says = await page.evaluate(
+          ([words, at]) => {
+            const say = document.getElementById("say");
+            for (let i = 0; i < 3 && (i === 0 || say.textContent !== words); i++) tap(...at);
+            return say.textContent;
+          },
+          [words, at],
+        );
+        check(says === words, `${now}, tap ${n}: says "${says}" and not "${words}"`);
+        await looks(`${now}, tap ${n}`);
+      }
+      const buttons = await page.locator("#days button, #purse:visible").count();
+      for (let n = 0; n < buttons; n++) {
+        await page
+          .locator("#days button, #purse:visible")
+          .nth(n)
+          .evaluate((e) => e.click());
+        await looks(`${now}, button ${n}`);
+      }
+    };
+    for (const id of weeks) {
+      await page.evaluate((id) => begin(id), id);
+      for (let d = 0; await plays(); d++) {
+        await taps(`${id}, evening ${d + 1}`);
+        await page.evaluate(() => (well(), overnight()));
+      }
+    }
+    /* the pause of every week: with free beds, signs, an exam and money */
+    for (const id of weeks) {
+      await page.evaluate((id) => (begin(id), goBack()), id);
+      await see(`${id}, the pause`);
+      await page.evaluate(() => goBack());
+    }
+    /* a second change: one goes back, or two */
+    for (const [id, ...changes] of [
+      ["turns", [1, 2], [0, 3]],
+      ["changes", [0, 2], [1, 3]],
+      ["changes", [1, 0], [2, 1]],
+      ["past", [0, 2], [1, 3]],
+      ["comes", [1, 2], [3, 3]],
+    ]) {
+      await page.evaluate((id) => begin(id), id);
+      for (const [i, [who, bed]] of changes.entries()) {
+        await page.evaluate(([who, bed]) => ship.put(who, bed), [who, bed]);
+        await looks(`${id}, change ${i + 1}`);
+      }
+    }
+    /* a bed that is kept for somebody */
+    for (const id of ["comes", "exam"]) {
+      await page.evaluate((id) => {
+        begin(id);
+        const kept = ship.beds[ship.week.people.findIndex((p) => p.comes)];
+        ship.put(
+          ship.week.people.findIndex((p) => !p.comes),
+          kept,
+        );
+      }, id);
+      await looks(`${id}, a kept bed`);
+    }
+    /* money: not enough, not enough for both, and nothing left for the soup */
+    for (const [step, purse, ...buys] of [
+      ["too dear", 3, [1, true]],
+      ["not for both", 3, [1, false], [2, false]],
+      ["no soup", 2, [1, false], [2, true]],
+      ["no soup tomorrow", 0],
+    ]) {
+      await page.evaluate(
+        ([purse, buys]) => {
+          begin("changes");
+          overnight();
+          ship.state.purse = purse;
+          ship.put(3, 2);
+          for (const b of buys) ship.buy(...b);
+        },
+        [purse, buys],
+      );
+      await looks(step);
+    }
+    /* whoever learns or mends by hand, on every evening: what it says then, and what the morning brings */
+    for (const id of ["learn", "hands", "everything"]) {
+      await page.evaluate((id) => begin(id), id);
+      for (let d = 0; await plays(); d++) {
+        for (const p of await page.evaluate(() => ship.week.people.flatMap((q, p) => (q.hand || q.need ? [p] : [])))) {
+          const button = page.locator(`#shop [data-p="${p}"]`);
+          if (!(await button.count())) continue;
+          for (const now of ["other work", "and not"]) {
+            await button.evaluate((e) => e.click());
+            await looks(`${id}, evening ${d + 1}, ${p} ${now}`);
+          }
+        }
+        await page.evaluate(() => (well(), ship.sleep(), goOn(1)));
+        await page.evaluate(() => {
+          for (let i = 0; i < 99 && ship.mode === "night"; i++) ship.tick(0.1);
+        });
+        await looks(`${id}, evening ${d + 1}, the morning after the best`);
+        await page.evaluate(() => overnight());
+      }
+    }
+    /* what is mended for a night, when it is tapped */
+    for (const [id, nights] of [
+      ["gum", 1],
+      ["changes", 0],
+    ]) {
+      await page.evaluate(
+        ([id, nights]) => {
+          begin(id);
+          for (let i = 0; i < nights; i++) overnight();
+          ship.state.purse = 9;
+          does(7, 0, 0);
+        },
+        [id, nights],
+      );
+      await taps(`${id}, mended`);
+    }
+    /* two evenings that seldom come: a new porthole and nothing to mend, and enough sleep before the exam */
+    for (const [id, left] of [
+      ["gum", "210304"],
+      ["exam", "0125400.0125400.3125400"],
+    ]) {
+      await page.evaluate(
+        ([id, left]) => {
+          ship.save.left = { [id]: left };
+          ship.menu();
+          document.getElementById("go").click();
+          goOn(0.5);
+        },
+        [id, left],
+      );
+      await taps(`${id}, after ${left}`);
+    }
+    /* weeks that somebody has played: every card, with and without a better evening to go back to. The last two: what is bought then */
+    for (const [id, left, cheap, good] of [
+      ["exam", "0425100.0421500", 0, 0],
+      ["gum", "312000.321000.312020", 0, 2],
+      ["gum", "021300.012304", 1, 0],
+      ["gum", "012300", 0, 0],
+      ["gum", "012340.012340.012320", 1, 0],
+      ["gum", "021304.021300.012320.012320", 0, 0],
+      ["gum", "012340.012340.012320.012320", 0, 0],
+      ["snores", "250100.250100.205100", 0, 0],
+      ["sweat", "012310.021300.321000", 0, 0],
+      ["sweat", "312000.312040.321000", 0, 0],
+      ["sweat", "021300.321040.321000", 0, 0],
+      ["sweat", "102300", 0, 0],
+      ["gum", "210340.210300", 0, 0],
+      ["gum", "013204.103200.013210", 0, 0],
+      ["gum", "210304.210300.230100", 2, 0],
+    ]) {
+      await page.evaluate(
+        ([id, left]) => {
+          ship.save.left = { [id]: left };
+          ship.menu();
+          goOn(0.1);
+        },
+        [id, left],
+      );
+      await see(`the menu, go on with ${id}`);
+      await page.evaluate(() => (document.getElementById("go").click(), goOn(0.5)));
+      check(await page.evaluate(() => ship.state.d > 0), `${id} ${left} doesn't go on`);
+      await looks(`${id}, goes on`);
+      await page.evaluate(
+        ([cheap, good]) => {
+          for (let i = 0; i < 3; i++) {
+            if ((cheap >> i) & 1) ship.buy(i, false);
+            if ((good >> i) & 1) ship.buy(i, true);
+          }
+          overnight();
+        },
+        [cheap, good],
+      );
+      await page.waitForSelector("#card .go:visible");
+      await see(`${id} ${left}, the card`);
+    }
+    /* weeks that end because of the other work, each with its last evening, and three evenings that seldom come */
+    for (const [id, left, last, end = true] of [
+      ["hands", "20413000.24013000", "23014000"],
+      ["learn", "2301000.2301010", "1302000"],
+      ["learn", "1032000.1230000", "1230100"],
+      ["learn", "2301000.1302140.1302000.1102000", "1132000"],
+      ["learn", "0231100.3201000.1203000.1103000", "1130010"],
+      ["learn", "1032000", "1302040", false],
+      ["hands", "40123000.40125g40.43125000", "23145000", false],
+      ["everything", "20354000.02354020", "20354000", false],
+    ]) {
+      await page.evaluate(
+        ([id, left, last]) => {
+          ship.save.left = { [id]: left };
+          ship.menu();
+          document.getElementById("go").click();
+          goOn(0.5);
+          const all = [...last].map((c) => parseInt(c, 36)),
+            p = all.findIndex((b, i) => i < ship.beds.length && b !== ship.beds[i]);
+          if (p >= 0) ship.put(p, all[p]);
+          does(...all.slice(-2), all.at(-3));
+        },
+        [id, left, last],
+      );
+      check((await page.evaluate(() => ship.state.d)) === left.split(".").length, `${id} ${left} doesn't go on`);
+      await looks(`${id} ${left}, its last evening`);
+      if (!end) continue;
+      await page.evaluate(() => overnight());
+      await page.waitForSelector("#card .go:visible");
+      await see(`${id} ${left}, the card`);
+    }
+    /* the ad to its end: two nights with gum */
+    await page.evaluate(() => {
+      ship.menu();
+      document.getElementById("watch").click();
+    });
+    let cap = "";
+    while (await page.evaluate(() => ship.mode === "ad")) {
+      const now = await page.evaluate(() => (ship.tick(0.1), document.getElementById("cap").textContent));
+      if (now === cap) continue;
+      cap = now;
+      await page.evaluate(() => goOn(0.5));
+      await see(`the ad: ${cap}`);
+    }
+    await see("after the ad");
+  },
   "after-the-rain": async (page, see, check) => {
     const until = (ok) =>
       page.evaluate((ok) => {
@@ -4848,6 +5173,981 @@ const GAMES = {
     await see("the menu, the old levels done");
     await page.evaluate(() => evo.list());
     await see("the list of levels");
+  },
+  "drive-the-digger": async (page, see) => {
+    await page.evaluate(() => {
+      const KEY = { bubbles: true, key: "ArrowDown" };
+      window.ticks = (n, dt = 0.05) => {
+        for (let i = 0; i < n; i++) digger.tick(dt);
+      };
+      /* some steps with the arrow down */
+      window.down = (n, dt) => {
+        dispatchEvent(new KeyboardEvent("keydown", KEY));
+        ticks(n, dt);
+        dispatchEvent(new KeyboardEvent("keyup", KEY));
+      };
+      /* the camera is there at once */
+      window.there = () => (dispatchEvent(new Event("resize")), digger.tick(0.001));
+      /* under the ground in a hall of its own, and straight below the digger lies only this */
+      window.hall = (id, what, { load = 0, ...more } = {}) => {
+        digger.start(id);
+        ticks(150);
+        const { s, m } = digger,
+          wide = s.cells.length / m.h;
+        for (let i = 12 * wide; i < 40 * wide; i++) if (s.cells[i] !== 12 && s.cells[i] !== 11) s.cells[i] = 0;
+        if (what) s.cells.fill(what, 26 * wide, 32 * wide);
+        s.load[1] = load;
+        Object.assign(s, { mode: "down", x: wide / 2, y: 23.5, a: Math.PI / 2, v: 0, trips: 1 }, more);
+        return s;
+      };
+      /* comes home with the find. The ground stays as it is, or the game would say that not enough is left */
+      window.bring = (id) => {
+        digger.start(id);
+        ticks(150);
+        const { s } = digger;
+        s.cells[s.cells.indexOf(12)] = 0;
+        Object.assign(s, { mode: "down", find: 1 });
+        ticks(6);
+      };
+      /* through the door, after so many seconds */
+      window.arrive = (id, time = 1, find = 0) => {
+        const s = hall(id, 0, { time, find }),
+          wide = s.cells.length / digger.m.h,
+          door = s.cells.indexOf(11);
+        s.cells.fill(0, 0, door - (door % wide));
+        Object.assign(s, { x: (door % wide) + 1, y: Math.floor(door / wide) - 4 });
+        for (let i = 0; i < 60 && s.mode !== "done"; i++) down(1);
+        for (let i = 0; i < 90 && digger.mode === "play"; i++) digger.tick(0.05);
+      };
+    });
+    const ids = await page.evaluate(() => digger.plans.map((p) => p.id));
+
+    /* every caption of the ad */
+    await page.evaluate(() => (digger.menu(), document.getElementById("watch").click(), ticks(4)));
+    await see("the ad, the door");
+    await page.evaluate(() => ticks(80));
+    await see("the ad, no motor");
+    await page.evaluate(() => {
+      digger.s.lamp = 0.01;
+      ticks(10);
+    });
+    await see("the ad, the lamp");
+    await page.evaluate(() => {
+      for (let i = 0; i < 500 && digger.mode === "ad"; i++) digger.tick(0.05);
+    });
+    await see("the ad, the end");
+
+    /* every mine: what is said before, what is found in it, and what is behind its door */
+    for (const id of ids) {
+      await page.evaluate((id) => (digger.start(id), ticks(1)), id);
+      await see(`${id}, before`);
+      await page.evaluate((id) => bring(id), id);
+      await see(`${id}, found`);
+      await page.evaluate((id) => arrive(id), id);
+      await see(`${id}, behind the door`);
+      await page.evaluate(() => Object.assign(digger.save, { done: {}, finds: {} }));
+    }
+    await page.evaluate(() => (digger.start("today"), ticks(1)));
+    await see("today, before");
+    await page.evaluate(() => goBack());
+    await see("today, pause");
+    await page.evaluate(() => bring("today"));
+    await see("today, found");
+
+    /* what is said on the way */
+    for (const [what, id, kind, more] of [
+      ["purple clay", "a2", 2, {}],
+      ["blue rock", "b2", 3, {}],
+      ["grey stone", "b1", 4, {}],
+      ["water", "c1", 9, {}],
+      ["blue rock, and there is powder", "i3", 3, {}],
+      ["grey stone, and there is powder", "i1", 4, {}],
+    ]) {
+      await page.evaluate(([id, kind, more]) => (hall(id, kind, more), down(50)), [id, kind, more]);
+      await see(`in the way: ${what}`);
+    }
+    await page.evaluate(() => {
+      hall("a1", 0, { find: 1 });
+      digger.s.cells[digger.s.cells.indexOf(12)] = 0;
+      digger.s.find = 0;
+      digger.s.cells[27 * 36 + 18] = 12;
+      down(40, 0.02);
+    });
+    await see("a find, still down there");
+    for (const [what, find] of [
+      ["with the load", 0],
+      ["with the find", 1],
+    ]) {
+      await page.evaluate((find) => (hall("b1", 0, { find, lamp: 0.01 }), ticks(2)), find);
+      await see(`the lamp is out, ${what}`);
+    }
+    for (const [what, lamp] of [
+      ["nearly full", 0.95],
+      ["nearly out", 0.5],
+    ]) {
+      await page.evaluate((lamp) => {
+        hall("e1", 0);
+        digger.s.lamp = digger.m.lamp * lamp;
+        digger.s.cells.fill(13, 26 * 36 + 17, 26 * 36 + 19);
+        down(24, 0.02);
+      }, lamp);
+      await see(`a lantern, the lamp ${what}`);
+    }
+    for (const trips of [1, 9]) {
+      await page.evaluate((trips) => (hall("a1", 0, { load: 80, trips }), ticks(2)), trips);
+      await see(`a full bed, trip ${trips}`);
+      await page.evaluate((trips) => (hall("a1", 0, { lamp: 9, trips }), ticks(2)), trips);
+      await see(`a weak lamp, trip ${trips}`);
+    }
+
+    /* a barrel: it burns, and then the bang, far away from it or too near. 7 is a gem */
+    for (const [what, gems, far, find] of [
+      ["a way", 0, true, 0],
+      ["gems are gone", 3, true, 0],
+      ["too near, with the load", 0, false, 0],
+      ["too near, with the find", 0, false, 1],
+    ]) {
+      await page.evaluate(
+        ([gems, find]) => {
+          const s = hall("i1", 0, { find, load: 12 });
+          s.cells[30 * 36 + 18] = 14;
+          s.cells.fill(7, 33 * 36 + 18, 33 * 36 + 18 + gems);
+          for (let i = 0; i < 60 && !s.fuses.length; i++) down(1);
+          there();
+        },
+        [gems, find],
+      );
+      await see(`a barrel burns: ${what}`);
+      await page.evaluate((far) => {
+        const { s } = digger;
+        if (far) s.y = 14;
+        for (let i = 0; i < 90 && s.fuses.length; i++) digger.tick(0.05);
+        ticks(2);
+      }, far);
+      await see(`the bang: ${what}`);
+    }
+    await page.evaluate(() => (digger.start("i1"), ticks(1), goBack()));
+    await see("a mine with powder, pause");
+
+    /* the crusher pays, and the shop */
+    await page.evaluate(() => {
+      hall("a1", 0, { load: 12 });
+      Object.assign(digger.s, { y: 6.5 });
+      ticks(12);
+    });
+    await see("the crusher pays");
+    for (const part of ["blade", "bed", "motor"]) {
+      await page.evaluate((part) => {
+        digger.start("a3");
+        ticks(150);
+        digger.s.money = 9999;
+        ticks(1);
+        document.getElementById(`b-${part}`).click();
+        ticks(1);
+      }, part);
+      await see(`buys a ${part}`);
+    }
+    await page.evaluate(() => {
+      digger.start("a3");
+      digger.s.have.motor = 1;
+      digger.s.money = 9999;
+      ticks(1);
+      document.getElementById("b-motor").click();
+      ticks(1);
+    });
+    await see("buys the third motor");
+    await page.evaluate(() => {
+      Object.assign(digger.s.have, { blade: 3, bed: 3, motor: 3 });
+      ticks(1);
+    });
+    await see("everything is bought");
+    await page.evaluate(() => {
+      digger.start("a2");
+      const { s, m } = digger,
+        wide = s.cells.length / m.h;
+      for (let i = 12 * wide; i < 36 * wide; i++) if (s.cells[i] !== 4 && s.cells[i] !== 12) s.cells[i] = 0;
+      s.money = 1173;
+      ticks(1);
+      for (let i = 0; i < 2; i++) document.getElementById("b-blade").click();
+      ticks(30);
+    });
+    await see("not enough left");
+
+    /* the card at the door */
+    for (const [what, id, time, find] of [
+      ["slow, the find on the bed", "a1", 999, 1],
+      ["everything", "a1", 1, 2],
+    ]) {
+      await page.evaluate(([id, time, find]) => arrive(id, time, find), [id, time, find]);
+      await see(`the door, ${what}`);
+    }
+    for (const [what, first, last] of [
+      ["the first twelve", 0, 11],
+      ["the first twenty-four", 0, 23],
+      ["all of them", 0, 29],
+    ]) {
+      await page.evaluate(
+        ([first, last]) => {
+          digger.save.done = Object.fromEntries(digger.plans.slice(first, last).map((p) => [p.id, 2]));
+          arrive(digger.plans[last].id, 1, 2);
+        },
+        [first, last],
+      );
+      await see(`the door, ${what}`);
+    }
+    /* today, for the first time and after some days */
+    for (const row of [0, 4]) {
+      await page.evaluate((row) => {
+        const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+        digger.save.today = { day: today - 1, row };
+        arrive("today", 1, row ? 2 : 0);
+      }, row);
+      await see(`the door of the day, ${row} days before`);
+      await page.evaluate(() => digger.menu());
+      await see(`the mines, today is done, ${row} days before`);
+    }
+
+    /* the mines: how far somebody is, and the day */
+    for (const [what, done, finds, row] of [
+      ["a new one", 0, 0, 0],
+      ["a few, and yesterday", 3, 2, 1],
+      ["the first twelve", 12, 12, 6],
+      ["the first twenty-four", 24, 24, 0],
+      ["everything", 30, 30, 0],
+    ]) {
+      await page.evaluate(
+        ([done, finds, row]) => {
+          const of = (n, v) => Object.fromEntries(digger.plans.slice(0, n).map((p) => [p.id, v]));
+          Object.assign(digger.save, { done: of(done, 2), finds: of(finds, 1) });
+          const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+          digger.save.today = { day: row ? today - 1 : 0, row };
+          digger.menu();
+        },
+        [done, finds, row],
+      );
+      await see(`the mines: ${what}`);
+    }
+  },
+  "the-last-train": async (page, see) => {
+    await page.evaluate(() => {
+      window.ticks = (n, dt = 0.05) => {
+        for (let i = 0; i < n; i++) train.tick(dt);
+      };
+      /* on the way with everything explained */
+      window.ride = (id, more = {}) => {
+        train.go(id);
+        if (train.mode === "info") document.getElementById("ok").click();
+        Object.assign(train.state, { speed: 1, coal: 60, food: 20 }, more);
+        ticks(1, 0.001);
+        return train.state;
+      };
+      /* so many seconds before something on the line, or behind it */
+      window.near = (id, what, before, more = {}) => {
+        const { line } = train.levels.find((l) => l.id === id),
+          i = line.findIndex((q) => q.what === what || q.name === what);
+        return ride(id, { x: line[i].at - before, next: before > 0 ? i : i + 1, ...more });
+      };
+      window.station = (id, name) => {
+        near(id, name, 0.05);
+        for (let i = 0; i < 40 && train.mode === "play"; i++) train.tick(0.05);
+      };
+      window.put = (id, wagon, deck, more = {}) =>
+        Object.assign(
+          train.state.people.find((p) => p.id === id),
+          { wagon, deck, walk: 0, energy: 0.9, post: [wagon, deck] },
+          more,
+        );
+      /* one more wagon at the end, with these people in it */
+      window.more = (who = [], hp = 100) => {
+        const s = train.state;
+        s.wagons.push({ hp, rooms: ["beds", "garden"] });
+        for (const id of who) {
+          if (!s.people.some((p) => p.id === id)) s.people.push({ id, out: false });
+          put(id, s.wagons.length - 1, 1);
+        }
+      };
+      window.end = () => {
+        for (let i = 0; i < 90 && train.mode === "play"; i++) train.tick(0.05);
+      };
+      window.tap = (x, y) => {
+        const on = { bubbles: true, pointerId: 1, clientX: x, clientY: y };
+        document.getElementById("cv").dispatchEvent(new PointerEvent("pointerdown", on));
+        document.getElementById("cv").dispatchEvent(new PointerEvent("pointerup", on));
+      };
+      window.pick = (id) => {
+        const on = { bubbles: true, pointerId: 1, clientX: 9, clientY: 9 },
+          b = document.querySelector(`#bar [data-id="${id}"]`);
+        b.dispatchEvent(new PointerEvent("pointerdown", on));
+        b.dispatchEvent(new PointerEvent("pointerup", on));
+        ticks(1);
+      };
+      train.save.known.length = 0;
+    });
+
+    /* every caption of the ad */
+    await page.evaluate(() => (train.menu(), document.getElementById("watch").click(), ticks(2)));
+    await see("the ad, the train");
+    for (const [what, n] of [
+      ["Mika", 36],
+      ["the fire", 44],
+      ["the door", 44],
+    ]) {
+      await page.evaluate((n) => ticks(n), n);
+      await see(`the ad, ${what}`);
+    }
+    for (const what of ["nobody drives", "nobody was awake"]) {
+      await page.evaluate(() => {
+        const cap = document.getElementById("cap"),
+          was = cap.textContent;
+        for (let i = 0; i < 200 && cap.textContent === was; i++) train.tick(0.05);
+      });
+      await see(`the ad, ${what}`);
+    }
+    await page.evaluate(() => {
+      for (let i = 0; i < 300 && train.mode === "ad"; i++) train.tick(0.05);
+    });
+    await see("the ad, the end");
+
+    /* every journey: what is new, and what is said before it */
+    const journeys = await page.evaluate(() =>
+      train.levels.map((l) => [l.id, l.line.filter((q) => q.what === "station").map((q) => q.name)]),
+    );
+    for (const [id] of journeys) {
+      const fresh = await page.evaluate((id) => (train.go(id), train.mode === "info"), id);
+      if (fresh) {
+        await see(`${id}, something new`);
+        await page.evaluate(() => document.getElementById("ok").click());
+      }
+      await page.evaluate(() => ticks(2));
+      await see(`${id}, the start`);
+    }
+    /* every station, and what it has */
+    for (const [id, names] of journeys)
+      for (const name of names) {
+        await page.evaluate(([id, name]) => station(id, name), [id, name]);
+        await see(`${id}, the station ${name}`);
+      }
+    await page.evaluate(() => {
+      const l = train.levels.find((l) => l.id === "stop"),
+        { line } = l,
+        q = line.find((q) => q.what === "station"),
+        { gifts } = q;
+      q.gifts = [
+        { give: "person", id: "bo" },
+        { give: "person", id: "mika" },
+        { give: "wagon", rooms: ["kitchen", "workshop"] },
+        { give: "wagon", rooms: ["beds", "beds"] },
+      ];
+      l.line = [q];
+      station("stop", q.name);
+      l.line = line;
+      q.gifts = gifts;
+    });
+    await see("a station with everything else, and nothing behind it");
+
+    /* somebody in the hand */
+    for (const id of ["ida", "bo", "mika", "tor", "nell"]) {
+      await page.evaluate((id) => {
+        ride("bridge");
+        for (const q of ["ida", "bo", "mika"]) put(q, 1, 1);
+        pick(id);
+      }, id);
+      await see(`${id} in the hand`);
+    }
+    await page.evaluate(() => {
+      ride("bridge");
+      for (const q of ["ida", "bo", "mika"]) put(q, 1, 1);
+      document.querySelector('#bar [data-id="tor"]').click();
+      ticks(1);
+    });
+    await see("with the keyboard");
+    await page.evaluate(() => dispatchEvent(new KeyboardEvent("keydown", { key: "3" })));
+    await see("a room that is full");
+
+    /* what everybody does, for those who listen */
+    await page.evaluate(() => {
+      ride("bridge", { on: 3 });
+      put("ida", 0, 0);
+      put("bo", 3, 1);
+      put("mika", 1, 1);
+      put("tor", 2, 0, { energy: 0, out: true });
+      put("nell", 2, 1, { walk: 9 });
+      ticks(4);
+    });
+    await see("fights, sleeps, is on the way");
+    await page.evaluate(() => {
+      ride("bridge");
+      put("bo", 2, 1);
+      put("mika", 1, 0);
+      put("tor", 2, 0);
+      put("nell", 3, 0);
+      ticks(4);
+    });
+    await see("everybody at work");
+
+    /* a tap with empty hands: the line, the chips, the rooms */
+    await page.evaluate(() => {
+      window.line = (sec, y = 28) => {
+        const wide = Math.min(innerWidth - 16, 624);
+        tap((innerWidth - wide) / 2 + wide * 0.27 + (sec * (wide * 0.73 - 14)) / 60, 56 + y);
+      };
+    });
+    for (const [what, id] of [
+      ["horde", "roofs"],
+      ["tunnel", "tunnel"],
+      ["hill", "last"],
+      ["snow", "snow"],
+      ["bridge", "bridge"],
+      ["waits", "wave"],
+      ["tree", "tree"],
+      ["above", "crowd"],
+      ["station", "stop"],
+    ]) {
+      await page.evaluate(([id, what]) => (near(id, what, 12), line(12)), [id, what]);
+      await see(`asks: ${what}`);
+    }
+    await page.evaluate(() => (ride("last", { x: 10 }), line(-9)));
+    await see("asks: behind");
+    await page.evaluate(() => (ride("last", { x: 10 }), line(10)));
+    await see("asks: nothing there");
+    for (const [what, x] of [
+      ["coal", 30],
+      ["meals", 112],
+    ]) {
+      await page.evaluate((x) => {
+        ride("last");
+        tap((innerWidth - Math.min(innerWidth - 16, 624)) / 2 + x, 56 + 78);
+      }, x);
+      await see(`asks: ${what}`);
+    }
+    await page.evaluate(() => {
+      near("crowd", "above", 12);
+      tap((innerWidth - Math.min(innerWidth - 16, 624)) / 2 + 172, 56 + 78);
+    });
+    await see("asks: how many would land");
+    for (const [what, wagon, deck] of [
+      ["engine", 0, 0],
+      ["gun", 1, 0],
+      ["beds", 1, 1],
+      ["workshop", 2, 0],
+      ["kitchen", 2, 1],
+      ["garden", 3, 0],
+    ]) {
+      await page.evaluate(
+        ([wagon, deck]) => {
+          const s = ride("bridge");
+          /* nobody in there, and at most three in a room */
+          const free = [
+            [0, 0],
+            [3, 1],
+            [2, 0],
+          ].filter(([w, d]) => w !== wagon || d !== deck);
+          s.people.forEach((p, i) => put(p.id, ...free[i % 2]));
+          ticks(60, 0.02);
+          tap(...train.at(wagon, deck));
+        },
+        [wagon, deck],
+      );
+      await see(`asks: ${what}`);
+    }
+
+    /* what happens on the way */
+    for (const n of [1, 5]) {
+      await page.evaluate((n) => {
+        near("roofs", "horde", 0.02, { horde: n });
+        put("mika", 2, 1);
+        put("ida", 0, 0);
+        ticks(4);
+      }, n);
+      await see(`jump on: ${n}`);
+    }
+    await page.evaluate(() => {
+      near("tunnel", "tunnel", -2, { on: 5 });
+      put("mika", 1, 1);
+      ticks(3);
+    });
+    await see("the tunnel sweeps them off");
+    await page.evaluate(() => (near("tunnel", "tunnel", -2), put("mika", 1, 0), ticks(3)));
+    await see("bang");
+    await page.evaluate(() => (ride("nobeds"), put("bo", 1, 1, { energy: 0.001 }), ticks(3)));
+    await see("asleep on the floor");
+    await page.evaluate(() => (ride("last", { food: 0.001 }), ticks(3)));
+    await see("nothing to eat");
+    await page.evaluate(() => (ride("last", { coal: 0.001 }), put("ida", 0, 0), ticks(3)));
+    await see("no coal");
+    await page.evaluate(() => (near("tree", "tree", 0.02), ticks(3)));
+    await see("a tree");
+    await page.evaluate(() => {
+      /* this is said once in four seconds, and the page isn't that old yet */
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + 5000;
+      near("bridge", "bridge", -2);
+      for (const w of train.state.wagons) w.hp = 80.1;
+      ticks(3);
+    });
+    await see("the bridge breaks");
+    await page.evaluate(() => (near("tunnel", "tunnel", 3), put("mika", 1, 0), ticks(1)));
+    await see("before the tunnel");
+    await page.evaluate(() => (near("bridge", "bridge", 3), ticks(1)));
+    await see("before the bridge");
+    for (const [what, id] of [
+      ["one", "wave"],
+      ["three", "family"],
+    ]) {
+      await page.evaluate((id) => (near(id, "waits", 1), put("ida", 0, 0), ticks(1)), id);
+      await see(`before ${what} who waits`);
+    }
+    await page.evaluate(() => {
+      near("family", "waits", -0.5, { waits: ["nell", "tor", "sam"] });
+      window.jump = () => {
+        Object.assign(train.state, { speed: 0.1, jump: 2.39 });
+        ticks(2);
+      };
+      jump();
+    });
+    await see("on board, two are still there");
+    await page.evaluate(() => jump());
+    await see("on board, one is still there");
+    await page.evaluate(() => jump());
+    await see("on board, the last one");
+    await page.evaluate(() => {
+      const s = near("all", "bridge", -7.5, { waits: ["pia"] });
+      s.next = train.level.line.findIndex((q) => q.ids?.[0] === "pia") + 1;
+      more();
+      jump();
+    });
+    await see("on board, on the bridge");
+    for (const who of [[], ["bo"], ["bo", "nell", "tor"]]) {
+      await page.evaluate((who) => (ride("stop"), more(who, 31), (train.state.on = 1), ticks(1)), who);
+      await see(`the last wagon is about to break, ${who.length} in there`);
+    }
+    for (const who of [["bo"], ["bo", "nell"]]) {
+      await page.evaluate((who) => (ride("bridge"), more(who), train.cut()), who);
+      await see(`can't leave the wagon, ${who.length} in there`);
+    }
+
+    /* a footbridge: before it, and when they land on the engine */
+    await page.evaluate(() => {
+      window.alone = (id = "crowd", before = 0.02, more = {}) => {
+        near(id, "above", before, more);
+        train.state.people.forEach((p, i) => put(p.id, 1 + (i % 2), i >> 1));
+      };
+      alone("crowd", 3);
+      ticks(1);
+    });
+    await see("before the footbridge");
+    await page.evaluate(() => (alone("double", 2), ticks(1)));
+    await see("before the footbridge over a weak bridge");
+    await page.evaluate(() => (alone(), ticks(3)));
+    await see("they land, and nobody is there");
+    await page.evaluate(() => (alone(), put("ida", 0, 0), ticks(3)));
+    await see("they land");
+    await page.evaluate(() => (alone("crowd", -2, { top: 3 }), (train.state.wagons[0].hp = 31), ticks(1)));
+    await see("the engine is about to break");
+    await page.evaluate(() => (alone("crowd", -2, { top: 1, heave: 0.999 }), put("ida", 0, 0), ticks(3)));
+    await see("the engine is free");
+    await page.evaluate(() => (near("tunnel", "tunnel", -2, { top: 4 }), ticks(3)));
+    await see("the tunnel sweeps the engine");
+    for (const [what, id, last, pushed, coal] of [
+      ["fast", "crowd", false, true, 60],
+      ["no coal", "crowd", false, false, 0],
+      ["the last stretch", "crowd", true, true, 60],
+      ["the last stretch, nobody pushed", "crowd", true, false, 60],
+      ["a weak bridge", "double", false, true, 60],
+    ]) {
+      await page.evaluate(
+        ([id, last, pushed, coal]) => {
+          alone(id, 0.02, { coal });
+          if (last) {
+            const i = train.level.line.findLastIndex((q) => q.what === "above");
+            Object.assign(train.state, { x: train.level.line[i].at - 0.02, next: i });
+          }
+          if (pushed) put("ida", 0, 0);
+          /* they land, and it breaks */
+          ticks(2);
+          train.state.wagons[0].hp = 0.001;
+          end();
+        },
+        [id, last, pushed, coal],
+      );
+      await see(`the engine broke: ${what}`);
+    }
+
+    /* what went wrong, before a station and behind the last one, and the card that says so */
+    for (const [where, next] of [
+      ["before a station", 1],
+      ["on the last stretch", 99],
+    ]) {
+      await page.evaluate((next) => {
+        ride("stop", { x: next > 9 ? 110 : 40, next: Math.min(next, 4) });
+        more();
+        train.cut();
+        ticks(1);
+      }, next);
+      await see(`leaves a wagon ${where}, asked once more`);
+      await page.evaluate(() => (train.cut(), ticks(2)));
+      await see(`a wagon is left ${where}`);
+      await page.evaluate(() => (more([], 0.001), (train.state.on = 1), ticks(3)));
+      await see(`a wagon breaks ${where}, nobody in it`);
+      await page.evaluate(() => (more(["bo", "nell"], 0.001), (train.state.on = 1), ticks(3)));
+      await see(`a wagon breaks ${where}, two in it`);
+      await page.evaluate(() => ((train.state.waits = ["pia"]), ticks(3)));
+      await see(`too fast ${where}`);
+      await page.evaluate(() => ((train.state.over = "sea"), end()));
+      await see(`the end, all that went wrong ${where}`);
+    }
+
+    /* the card at the end */
+    for (const [what, id, change] of [
+      ["everything", "last", {}],
+      ["a shorter train", "last", { cut: 1 }],
+      ["one has to walk", "last", { left: ["bo"] }],
+      ["the sea", "sea", {}],
+      ["the sea, two have to walk", "sea", { left: ["bo", "nell"] }],
+      ["the very last journey", "all", {}],
+      ["the harbour", "street", {}],
+      ["caught", "last", { x: 40, over: "caught" }],
+    ]) {
+      await page.evaluate(([id, change]) => (ride(id, { over: "sea", ...change }), end()), [id, change]);
+      await see(`the end: ${what}`);
+    }
+    for (const over of ["sea", "caught"]) {
+      await page.evaluate((over) => {
+        station("stop", "Mill Lane");
+        document.querySelector(".gift").click();
+        Object.assign(train.state, { over, cut: 1 });
+        end();
+      }, over);
+      await see(`the end after a station: ${over}`);
+    }
+    await page.evaluate(() => (ride("stop"), goBack()));
+    await see("the pause");
+
+    /* the journeys: how far somebody is */
+    for (const [what, n] of [
+      ["a new one", 0],
+      ["a few", 4],
+      ["the first twelve", 12],
+      ["everything", 24],
+    ]) {
+      await page.evaluate((n) => {
+        train.save.done = Object.fromEntries(train.levels.slice(0, n).map((l) => [l.id, 2]));
+        train.menu();
+      }, n);
+      await see(`the journeys: ${what}`);
+    }
+  },
+  "the-little-hotel": async (page, see) => {
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 1;
+      const WHOLE = ["desk", "bed", "towel", "tea", "milk", "case", "flood", "noise", "dark", "heart", "heart2"];
+      /* a night that has begun, with everything explained already, or nothing */
+      window.run = (id, know = [...WHOLE, "room", "room2"], t = 9) => {
+        hotel.save.know = [...know];
+        hotel.start(id);
+        if (hotel.mode === "book") document.getElementById("on").click();
+        hotel.state.t = t;
+        hotel.tick(0.01);
+      };
+      window.end = (over, state) => {
+        Object.assign(hotel.state, { over, ...state });
+        hotel.tick(1.8);
+        hotel.tick(0.01);
+      };
+      /* somebody has a room, or stands at the desk */
+      window.lives = (i, n, wishes = []) => {
+        const s = hotel.state,
+          r = s.rooms[n];
+        r.guest = i;
+        Object.assign(s.guests[i], { is: "in", floor: r.floor, x: r.x - 8.5, room: n, t: 0, next: 9 });
+        s.guests[i].wishes = wishes.map((need) => ({ need, left: 30, all: 40 }));
+      };
+      window.stands = (who) => {
+        const s = hotel.state;
+        Object.assign(s.guests[0], { who, is: "desk", x: 61, desk: { need: "noise", left: 30, all: 40 } });
+        s.asks = 0;
+      };
+      window.says = (e) => {
+        hotel.state.events.push(e);
+        hotel.tick(0.05);
+        hotel.tick(0.2);
+      };
+      window.press = (id) => {
+        const [clientX, clientY] = hotel.at(id);
+        document
+          .getElementById("cv")
+          .dispatchEvent(new PointerEvent("pointerdown", { isPrimary: true, bubbles: true, clientX, clientY }));
+        hotel.tick(0.05);
+      };
+    });
+    const WHO = ["tourist", "hurry", "quiet", "music", "family", "granny", "star", "couple"],
+      nights = await page.evaluate(() => hotel.nights.map((n) => [n.id, !!n.book]));
+    for (const [id, book] of nights) {
+      if (book) {
+        await page.evaluate((id) => hotel.start(id), id);
+        await see(`${id}, the book`);
+      }
+      await page.evaluate((id) => run(id, undefined, 1), id);
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate(() => (goBack(), end("done", { coins: 12 })));
+      await see(`${id}, well done`);
+      const hours = await page.evaluate(() => hotel.night.strike?.length ?? 0);
+      for (let i = 0; i < hours; i++) {
+        await page.evaluate(
+          ([id, i]) => {
+            run(id);
+            Object.assign(hotel.state, { struck: i, t: hotel.night.strike[i].at - 9 });
+            hotel.tick(0.05);
+          },
+          [id, i],
+        );
+        await see(`${id}, the clock ${i}`);
+      }
+    }
+    /* the book of somebody who has been through such a night already */
+    for (const id of ["low", "first"]) {
+      await page.evaluate((id) => hotel.start(id), id);
+      await see(`${id}, the book once more`);
+    }
+    /* who stands at the desk, with and without a right room, with and without the Swan. The sign needs a second to come up */
+    for (const who of WHO)
+      for (const id of ["book", "swan"])
+        for (const room of [true, false]) {
+          await page.evaluate(
+            ([who, id, room]) => {
+              run(id);
+              stands(who);
+              if (!room) for (const r of hotel.state.rooms) r.bed = "used";
+              hotel.tick(0.6);
+              hotel.tick(0.6);
+            },
+            [who, id, room],
+          );
+          await see(`at the desk: ${who}, ${id}${room ? "" : ", no room"}`);
+        }
+    await page.evaluate(() => {
+      run("back");
+      stands("granny");
+      hotel.state.guests.forEach((q, i) => i && (q.is = "gone"));
+      hotel.tick(0.6);
+      hotel.tick(0.6);
+    });
+    await see("nobody else comes");
+    for (const [what, change] of [
+      ["wet paint", { shut: 999 }],
+      ["taken", { guest: 1 }],
+      ["not made yet", { bed: "used" }],
+    ]) {
+      await page.evaluate((change) => {
+        run("book");
+        stands("tourist");
+        Object.assign(hotel.state.rooms[2], change);
+        press("room2");
+      }, change);
+      await see(`the wrong key: ${what}`);
+    }
+    await page.evaluate(() => {
+      run("paint");
+      hotel.state.rooms[1].shut = 999;
+      press("room1");
+    });
+    await see("a tap on wet paint");
+    /* what is explained once */
+    for (const need of ["towel", "tea", "milk", "case", "flood", "noise"]) {
+      await page.evaluate((need) => (run("sat", []), lives(0, 2, [need]), hotel.tick(0.05)), need);
+      await see(`the first time: ${need}`);
+    }
+    /* and with full hands */
+    for (const item of ["sheets", "towel", "tea", "milk", "mop", "dirty", "case"]) {
+      await page.evaluate((item) => {
+        run("sat", []);
+        lives(0, 2, [item === "towel" ? "tea" : "towel"]);
+        hotel.state.porter.hold = [item, item];
+        /* no room waits for white sheets */
+        for (const r of hotel.state.rooms) r.bed = "clean";
+        hotel.tick(0.05);
+      }, item);
+      await see(`full hands: ${item}`);
+    }
+    await page.evaluate(() => (run("tue", []), (hotel.state.porter.hold = ["sheets", "sheets"]), hotel.tick(0.05)));
+    await see("full hands: the bed");
+    await page.evaluate(() => (run("thu", []), (hotel.state.dark = true), hotel.tick(0.05)));
+    await see("the first time: dark");
+    await page.evaluate(() => {
+      run("mon", []);
+      Object.assign(hotel.state.guests[0], { is: "desk", x: 61 });
+      hotel.tick(0.05);
+    });
+    await see("the first time: the desk");
+    await page.evaluate(() => (run("tue", []), hotel.tick(0.05)));
+    await see("the first time: the bed");
+    await page.evaluate(() => {
+      run("mon", ["desk", "bed", "towel", "tea", "case", "heart"]);
+      /* whoever has read it once doesn't see it again */
+      hotel.save.know = hotel.save.know.filter((k) => k !== "heart2");
+      lives(0, 2);
+      hotel.state.guests[0].hearts = 1;
+      hotel.tick(0.05);
+    });
+    await see("the first time: forgotten");
+    await page.evaluate(() => {
+      run("book");
+      hotel.save.know = hotel.save.know.filter((k) => k !== "room2");
+      hotel.state.back = 1;
+      hotel.tick(0.05);
+    });
+    await see("the first time: a wrong room");
+    await page.evaluate(() => (run("swan"), (hotel.state.t = hotel.state.swan.until - 6), hotel.tick(0.05)));
+    await see("the lamp goes out in a moment");
+    /* what stands over their heads */
+    for (const [name, e, who, sent] of [
+      ["back from the Swan", { is: "bell", guest: 0 }, "granny", [0]],
+      ["a sad one", { is: "in", guest: 0, room: 2, sad: true }, "granny"],
+      ["the right room", { is: "in", guest: 0, room: 2, sad: false }, "granny"],
+      ["any room", { is: "in", guest: 0, room: 2, sad: false }, "tourist"],
+      ["to the Swan", { is: "sent", guest: 0 }, "granny"],
+      ["the lamp", { is: "lamp" }, "granny"],
+      ["hush", { is: "serve", guest: 0, need: "noise", coins: 7 }, "music"],
+      ["an early one", { is: "early", guest: 0, coins: 16 }, "hurry"],
+      ["forgotten", { is: "forgot", guest: 0 }, "granny"],
+      ["somebody leaves", { is: "left", guest: 0 }, "granny"],
+      ["no room is ready", { is: "full" }, "granny"],
+      ["too loud", { is: "down", guest: 0, why: "too loud" }, "quiet"],
+      ["no view", { is: "down", guest: 0, why: "no view" }, "star"],
+      ["too many stairs", { is: "down", guest: 0, why: "too many stairs" }, "granny"],
+      ["dry paint", { is: "open", room: 1 }, "granny"],
+      ["hands full", { is: "hands" }, "granny"],
+    ]) {
+      await page.evaluate(
+        ([e, who, sent]) => {
+          run("swan");
+          hotel.state.guests[0].who = who;
+          lives(0, 2);
+          hotel.state.sent = sent ?? [];
+          says(e);
+        },
+        [e, who, sent],
+      );
+      await see(`it says: ${name}`);
+    }
+    /* the card in the morning */
+    for (const [name, id, state] of [
+      ["nobody forgotten, the book", "book", {}],
+      ["one came back down", "book", { back: 1 }],
+      ["one forgotten", "mon", { forgot: 1 }],
+      ["one left", "tue", { left: 1, forgot: 2 }],
+      ["two left", "tue", { left: 2, forgot: 4 }],
+      ["lost", "tue", { lost: 1, left: 3, forgot: 6 }],
+      ["lost, wrong rooms", "low", { lost: 1, left: 3, back: 4 }],
+    ]) {
+      await page.evaluate(
+        ([id, { lost, ...state }]) => {
+          run(id);
+          end(lost ? "lost" : "done", { coins: 5, ...state });
+        },
+        [id, state],
+      );
+      await see(`the morning: ${name}`);
+    }
+    /* what went wrong with the Swan: nobody slept there, one came back, one or two slept there */
+    for (const who of WHO)
+      for (const [name, sent] of [
+        ["nobody", []],
+        ["came back", [0]],
+        ["one slept", [1]],
+        ["two slept", [1, 2]],
+      ]) {
+        if (!sent.length && who !== "star") continue;
+        for (const over of who === "star" ? ["done", "lost"] : ["lost"]) {
+          await page.evaluate(
+            ([who, sent, over, i]) => {
+              const all = ["tourist", "hurry", "quiet", "music", "family", "granny", "star", "couple"];
+              run("back");
+              const s = hotel.state;
+              s.guests[0].who = who;
+              s.guests[1].who = all[(i + 1) % 8];
+              s.guests[2].who = all[(i + 3) % 8];
+              s.sent = sent;
+              for (const r of s.rooms) r.shut = 999;
+              says({ is: "down", guest: 0, why: "no view" });
+              end(over, { left: over === "lost" ? 3 : 1, back: 2 });
+            },
+            [who, sent, over, WHO.indexOf(who)],
+          );
+          await see(`the Swan, ${over}: ${who}, ${name}`);
+        }
+      }
+    /* the long night */
+    for (const [name, long, served] of [
+      ["the first one", 0, 7],
+      ["a new best", 7, 23],
+      ["not the best", 23, 4],
+    ]) {
+      await page.evaluate(
+        ([long, served]) => {
+          hotel.save.long = long;
+          run("long");
+          hotel.state.served = served;
+          hotel.tick(0.05);
+        },
+        [long, served],
+      );
+      await see(`the long night: ${name}`);
+      await page.evaluate(() => goBack());
+      await see(`the long night: ${name}, pause`);
+      await page.evaluate(() => (goBack(), end("lost", { left: 3 })));
+      await see(`the long night: ${name}, the end`);
+    }
+    /* the house, and the menu */
+    for (const [name, n, builds, coins, long] of [
+      ["a new one", 0, 0, 0, 0],
+      ["in the week", 3, 1, 40, 0],
+      ["after the week", 7, 4, 160, 0],
+      ["at the Swan", 20, 7, 400, 12],
+      ["everything", 24, 8, 999, 31],
+    ]) {
+      await page.evaluate(
+        ([n, builds, coins, long]) => {
+          Object.assign(hotel.save, {
+            done: Object.fromEntries(hotel.nights.slice(0, n).map((q, i) => [q.id, 1 + (i % 3)])),
+            best: n ? { mon: coins } : {},
+            builds: ["sofa", "shoes", "wool", "kettle", "chute", "trolley", "lift", "attic"].slice(0, builds),
+            long,
+          });
+          hotel.menu();
+          hotel.tick(0.01);
+        },
+        [n, builds, coins, long],
+      );
+      await see(`the menu: ${name}`);
+      await page.evaluate(() => (hotel.shop(), hotel.tick(0.01)));
+      await see(`the house: ${name}`);
+      await page.evaluate(() => {
+        document.getElementById("card").scrollTop = 9999;
+      });
+      await see(`the house: ${name}, further down`);
+    }
+    await page.evaluate(() => {
+      run("book");
+      stands("star");
+      hotel.tick(0.05);
+    });
+    await see("six rooms");
+    await page.evaluate(() => (run("both"), end("done", { coins: 9 })));
+    await see("the last night, nothing left to build");
+    await page.evaluate(() => (hotel.menu(), document.getElementById("watch").click()));
+    for (const [i, sec] of [0.1, 3.5, 3.5, 2, 1.7].entries()) {
+      await page.evaluate((sec) => {
+        for (let n = 0; n < sec * 20; n++) hotel.tick(0.05);
+      }, sec);
+      await see(`the ad, ${i}`);
+    }
+    await page.evaluate(() => {
+      for (let n = 0; n < 40; n++) hotel.tick(0.05);
+    });
+    await see("the ad, the end");
   },
   "magicians-rings": async (page, show) => {
     /* what is said has a box of its own height */
