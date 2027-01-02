@@ -1,0 +1,43 @@
+{
+  "id": "dinner-time",
+  "name": "Dinner time",
+  "hint": "Any short line starts the clock. Wait until they are all at the flower, then put the lid on.",
+  "inkBudget": 250,
+  "stars": [222, 236],
+  "duration": 12,
+  "statics": [
+    { "type": "rect", "x": 60, "y": 64, "w": 14, "h": 120, "skin": "stone" },
+    { "type": "rect", "x": 150, "y": 64, "w": 14, "h": 120, "skin": "stone" },
+    { "type": "rect", "x": 60, "y": 50, "w": 104, "h": 14, "skin": "stone" },
+    { "type": "rect", "x": 318, "y": 64, "w": 24, "h": 100, "skin": "stone" }
+  ],
+  "killers": [{ "x": 0, "y": 34, "w": 402, "h": 30, "kind": "water" }],
+  "forbidden": [{ "x": 270, "y": 110, "w": 132, "h": 170 }],
+  "flowers": [{ "x": 112, "y": 64, "nectar": 40 }],
+  "lure": true,
+  "dogs": [{ "id": "dog", "x": 330, "y": 182 }],
+  "hives": [
+    { "x": 60, "y": 660, "count": 4, "delay": 1 },
+    { "x": 342, "y": 660, "count": 4, "delay": 1 }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [230, 500],
+          [250, 500]
+        ]
+      },
+      {
+        "delay": 6,
+        "points": [
+          [50, 162],
+          [50, 192],
+          [174, 192],
+          [174, 162]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

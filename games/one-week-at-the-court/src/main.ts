@@ -639,7 +639,9 @@ const theEnd = () => {
   between.feel?.(e.stars > 1 ? "win" : "loss");
   const seed = save.week!.seed,
     moves = save.week!.did,
-    here = court;
+    here = court,
+    /* whoever has never been across the river reads here that it is open, not only on the start page */
+    river = !FAR_IDS.some((i) => save.done[i]);
   save.week = null;
   store();
   mode = "end";
@@ -660,16 +662,20 @@ const theEnd = () => {
     to = at.s.at < here.beats.length ? b.day : -1;
     why = `<div class="why"><h3>${t(e.stars === 3 ? "What could have gone better" : "What cost you the most")}</h3><p>${t("<b>{day}, you chose:</b> {answer}", { day: DAYS[b.day], answer: esc(o) })}</p><p><b>${{ told: t("You could have known:"), notebook: t("You had it in your notebook:"), missed: t("The clue you walked past:"), guess: t("Nobody could be sure of it. This is how it was:") }[how]}</b> ${esc(known)}</p></div>`;
   }
+  const back = to >= 0 && e.stars < 3,
+    /* after a lost week the way back comes first */
+    cross = river ? `<div class="two"><button id="cross">${t("New: a week across the river")}</button></div>` : "";
   tall = true;
   size();
   $("panel").className = "end";
   $("panel").innerHTML =
-    `<div class="st">${starRow(e.stars)}</div><h2>${e.name}</h2><p>${esc(e.t)}</p>${why}<button class="go" id="new">${t("A new week")}</button><div class="two">${to >= 0 && e.stars < 3 ? `<button id="re">${t("Back to {day}", { day: DAYS[to] })}</button>` : ""}<button id="lv">${t(first ? "All ends (1 new)" : "All ends")}</button></div>`;
+    `<div class="st">${starRow(e.stars)}</div><h2>${e.name}</h2><p>${esc(e.t)}</p>${why}<button class="go" id="new">${t("A new week")}</button>${back ? "" : cross}<div class="two">${back ? `<button id="re">${t("Back to {day}", { day: DAYS[to] })}</button>` : ""}<button id="lv">${t(first ? "All ends (1 new)" : "All ends")}</button></div>${back ? cross : ""}`;
   $("panel").scrollTop = 0;
   $("new").onclick = () => fresh(here);
+  if (river) $("cross").onclick = () => fresh(AWAY);
   $("lv").onclick = menu;
   /* the way back stays open as long as this page does, also after a look at all the ends */
-  retry = to >= 0 && e.stars < 3 ? { day: to, go: () => start(seed, moves, to, here) } : null;
+  retry = back ? { day: to, go: () => start(seed, moves, to, here) } : null;
   if (retry) $("re").onclick = retry.go;
   $("day").textContent = t("The end");
   $("book").hidden = true;

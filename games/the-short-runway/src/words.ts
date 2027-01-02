@@ -1,6 +1,6 @@
 // Why it went wrong, in a sentence or two. Only what the flight itself shows.
 import { t } from "../../../shared/texts.ts";
-import { edge, groundAt, LONG, STALL, swing, tank, type Flight, type Plane } from "./rules.ts";
+import { edge, groundAt, HARD, LONG, STALL, swing, tank, type Flight, type Plane } from "./rules.ts";
 export const TITLE: Record<string, string> = {
   hit: "That was solid",
   water: "Wet feet",
@@ -14,9 +14,37 @@ export const TITLE: Record<string, string> = {
 };
 const PAST =
   "You are past the strip, and the sack is still standing there. Go down earlier, touch down where the strip begins, and stop.";
+/** How far before a runway is still shortly before it. */
+const NEAR = 100;
+/** The runway it came down before: on flat ground, no harder than wheels can take, with nothing but that ground in between. */
+export const early = (p: Plane, f: Flight) =>
+  p.on < 0 &&
+  (p.over === "hit" || p.over === "nose") &&
+  !p.stalled &&
+  p.h < groundAt(f.land, p.x + LONG * 0.6) &&
+  -p.v * Math.sin(p.a) <= HARD
+    ? f.runways.find(
+        (r, i) =>
+          !r.sway &&
+          !p.had[i] &&
+          p.x < r.from &&
+          r.from - p.x < NEAR &&
+          /* not up against the rock that the runway lies on */
+          p.h > r.h - 14 &&
+          [[p.x, groundAt(f.land, p.x)], ...f.land].every(([x, h]) => x < p.x || x > r.from || Math.abs(h - r.h) < 3) &&
+          ![
+            ...(f.blocks ?? []),
+            ...(f.rocks ?? []).map(({ low }) => ({ from: low[0][0], to: low[low.length - 1][0] })),
+          ].some((b) => b.to > p.x && b.from < r.from),
+      )
+    : undefined;
 /** What the card is called. A stop has no hay at its end. */
 export const title = (p: Plane, f: Flight) =>
-  p.over === "past" && f.runways[p.on]?.stop !== undefined ? t("Over the end") : t(TITLE[p.over!]);
+  p.over === "past" && f.runways[p.on]?.stop !== undefined
+    ? t("Over the end")
+    : early(p, f)
+      ? t("Too early")
+      : t(TITLE[p.over!]);
 /** Whether it came down, or up against something, behind the last runway. */
 export const beyond = (p: Plane, f: Flight) =>
   p.on < 0 && f.runways.every((r) => p.x + LONG > r.to + swing(r.sway, p.t));
@@ -43,7 +71,16 @@ export const whyLost = (p: Plane, f: Flight): string => {
   }
   const slow = p.v < STALL * 1.3,
     dry = tank(f) > 0 && p.petrol <= 0,
-    r = p.on >= 0 ? f.runways[p.on] : null,
+    soon = early(p, f);
+  if (soon)
+    return t(
+      dry
+        ? "The petrol was gone. Without it, only a shallow way down goes far."
+        : soon.stop === undefined
+          ? "You came down before the runway. It begins at the orange flag. Stay up a little longer."
+          : "You came down before the strip. It begins at the yellow flag. Stay up a little longer.",
+    );
+  const r = p.on >= 0 ? f.runways[p.on] : null,
     /* just off a stop, over flat ground, and down on it: not up against a bridge */
     left =
       p.on < 0 &&

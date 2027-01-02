@@ -5,7 +5,7 @@
     <title>The secret of the old house</title>
     <meta
       name="description"
-      content="The secret of the old house really plays like the mystery that the fake mobile ads promise. Look around in eighteen rooms, listen to an odd family, put what you found next to what they say, and work out what really happened before the taxi comes. Then a second letter arrives. Always exactly one answer, no guessing, no clock, and a new case every day. It opens with a parody ad that is only about spoons."
+      content="The secret of the old house really plays like the mystery that the fake mobile ads promise. Look around in twenty-five rooms, listen to an odd family, put what you found next to what they say, and work out what really happened before the taxi comes. Then a second letter arrives. Always exactly one answer, no guessing, no clock, and a new case every day. It opens with a parody ad that is only about spoons."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -807,8 +807,8 @@
       }
       #letters {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 6px;
         margin-top: 18px;
       }
       #letters button {
@@ -838,7 +838,8 @@
         font-size: 14px;
       }
       #letters b {
-        font-size: 17px;
+        font-size: clamp(14px, 4.2vw, 17px);
+        white-space: nowrap;
       }
       #house {
         display: grid;
@@ -881,6 +882,9 @@
       }
       #house .attic {
         grid-area: 1/1/2/3;
+      }
+      #house .roof {
+        background: #6a5570 radial-gradient(circle at 50% 64%, #ffe9a8 0 15px, var(--ink) 15px 18px, transparent 18px);
       }
       #house .garden {
         grid-column: 1/-1;
