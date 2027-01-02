@@ -361,6 +361,41 @@ export const firstBeds = (w: Week) => {
 /** One sign for the bed of each, and two for what was mended. */
 export const word = (beds: number[], cheap: number, good: number) =>
   [...beds, cheap, good].map((n) => n.toString(36)).join("");
+/** What was done on an evening: who lay where, and what was mended for that night and for good. */
+export const done = (w: Week, { did }: Past) => {
+  const all = [...did].map((c) => parseInt(c, 36)),
+    [cheap, good] = all.slice(w.people.length);
+  return { at: all.slice(0, w.people.length).map((b) => b >> 1), cheap, good };
+};
+/** One thing more that there was money for on that evening, or a new one instead of gum, and with the same beds the week could still have ended with
+    at most so many bad nights. The cheapest, or null. */
+export const missed = (w: Week, past: Past, most = w.bad): { fault: number; good: boolean } | null => {
+  const { at, cheap, good } = done(w, past);
+  for (const better of [false, true])
+    for (const fault of w.faults.keys()) {
+      const bit = 1 << fault,
+        now = better ? [cheap & ~bit, good | bit] : [cheap | bit, good];
+      if (good & bit || (!better && cheap & bit)) continue;
+      if (!shops(w, past.now).some(([c, g]) => c === now[0] && g === now[1])) continue;
+      if (fewest(w, sleep(w, past.now, at, now[0], now[1]), most) !== null) return { fault, good: better };
+    }
+  return null;
+};
+/** The first new one that cost too much: with gum or string there, and the same beds, the week could have gone better from then on. Or null. */
+export const dear = (w: Week, past: Past[]): { d: number; fault: number } | null => {
+  for (const p of past) {
+    const { at, cheap, good } = done(w, p);
+    for (const fault of w.faults.keys()) {
+      const bit = 1 << fault;
+      if (!(good & bit)) continue;
+      const [was, could] = [sleep(w, p.now, at, cheap, good), sleep(w, p.now, at, cheap | bit, good & ~bit)].map(
+        (s) => fewest(w, s) ?? Infinity,
+      );
+      if (could < was) return { d: p.now.d, fault };
+    }
+  }
+  return null;
+};
 /** Plays the evenings again, by the rules. null: that isn't possible in this week, or the week would be over. */
 export const again = (w: Week, text: string): { past: Past[]; now: Now; beds: number[] } | null => {
   /* a save comes from outside */

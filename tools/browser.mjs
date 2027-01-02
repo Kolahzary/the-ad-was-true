@@ -1270,6 +1270,24 @@ const gumAndNoise = async (page, check, look) => {
   check((await page.textContent("#bk")) === "Back to Wednesday evening", "goes", await page.textContent("#bk"));
   await look("a new porthole first");
 
+  /* a new porthole, string once, and then a hot night with two coins in the purse: both reasons are on the card */
+  await begin("gum");
+  await buy(2, 1);
+  await goodNight();
+  await goodNight();
+  await buy(1, 0);
+  for (let i = 0; i < 5 && (await now()).mode === "plan"; i++) await goodNight();
+  await page.waitForSelector("#bk");
+  check(
+    (await page.textContent("#card p")).endsWith(
+      "On Thursday evening everything could still be saved. String for 2 coins would have helped." +
+        "The new porthole on Monday was too expensive: those coins were missing later.",
+    ),
+    "string that was missing:",
+    await page.textContent("#card p"),
+  );
+  await look("string would have helped");
+
   /* gum and then a new porthole, and nobody has moved: the card says how little was enough */
   await begin("gum");
   await buy(2, 0);

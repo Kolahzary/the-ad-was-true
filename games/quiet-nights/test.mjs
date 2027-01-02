@@ -204,6 +204,8 @@ const EASY = {
 };
 /** Without money these are the same as thinking only of tonight. */
 const SHOPPING = ["always cheap", "always good", "never buys"];
+let missing = 0,
+  expensive = 0;
 const rows = [],
   wins = Object.fromEntries(Object.keys(HABITS).map((k) => [k, 0]));
 ok(new Set(weeks.map((w) => w.id)).size === weeks.length, "two weeks with one id");
@@ -260,17 +262,73 @@ for (const w of weeks) {
   let seed = 3;
   const dice = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   for (let i = 0; i < 60; i++) {
-    let s = R.begin(w);
+    let s = R.begin(w),
+      beds = R.firstBeds(w);
+    const past = [];
     while (!s.over) {
       const real = least(ways(w, s)),
         said = R.fewest(w, s);
       ok(said === real, w.id, "evening", s.d, "with", s.bad, "hearts lost: says", said, "but", real);
       const e = evenings(w, s);
       const { at, cheap, good } = e[Math.floor(dice() * e.length)];
+      /* the card at the end: what was missing that evening, and whether a new one cost too much. Only the cabin counts here */
+      const p = {
+          now: s,
+          beds,
+          did: R.word(
+            at.map((c) => c * 2),
+            cheap,
+            good,
+          ),
+        },
+        ends = (c, g) => {
+          const to = R.sleep(w, s, at, c, g);
+          return !to.over ? least(ways(w, to)) : to.over === "won" ? to.bad : null;
+        },
+        was = ends(cheap, good),
+        miss = w.mend && R.missed(w, p),
+        bits = w.faults.map((_, f) => 1 << f);
+      if (w.mend) {
+        const could = R.shops(w, s).filter(
+          ([c, g]) =>
+            bits.some(
+              (b) =>
+                !(good & b) &&
+                ((!(cheap & b) && c === (cheap | b) && g === good) || (c === (cheap & ~b) && g === (good | b))),
+            ) && ends(c, g) !== null,
+        );
+        ok(!!miss === could.length > 0, w.id, "evening", s.d, "what was missing:", miss, "but", could);
+        if (miss) {
+          const b = 1 << miss.fault;
+          ok(
+            could.some(([c, g]) => (miss.good ? g === (good | b) : c === (cheap | b))) &&
+              (!miss.good || could.every(([, g]) => g !== good)),
+            w.id,
+            "evening",
+            s.d,
+            "something cheaper, or something else, would have helped:",
+            miss,
+            could,
+          );
+          if (was === null) missing++;
+        }
+        const too = bits.findIndex((b) => good & b && (ends(cheap | b, good & ~b) ?? 99) < (was ?? 99)),
+          says = R.dear(w, [p]);
+        ok((says?.fault ?? -1) === too, w.id, "evening", s.d, "too expensive:", says, "but", too);
+        if (too >= 0) expensive++;
+      }
+      past.push(p);
       s = R.sleep(w, s, at, cheap, good);
     }
+    /* of several evenings it is the first */
+    ok(
+      (R.dear(w, past)?.d ?? -1) === past.findIndex((p) => R.dear(w, [p])),
+      w.id,
+      "the first new one that was too expensive",
+    );
   }
 }
+ok(missing > 20 && expensive > 20, "hardly any week ends because of coins:", missing, expensive);
 /* a week that was left in the middle goes on as it was, and a word that doesn't fit begins on Monday */
 {
   let seed = 11,
