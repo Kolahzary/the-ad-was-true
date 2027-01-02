@@ -171,8 +171,45 @@ export const townFloor = (g: G, w: number, h: number, t: Town, at: Place[], k: n
       g.stroke();
     }
 };
-/** pick: the house that was tapped. */
-export const town = (g: G, t: Town, s: State, at: Place[], k: number, time: number, pick: number) => {
+/** What is known about a house: the herbs that help there, -1 for one that isn't known yet, and whether it takes a bed. */
+export interface Paper {
+  herbs: number[];
+  bed: boolean;
+}
+const paper = (g: G, { herbs, bed }: Paper) => {
+  const n = herbs.length + +bed,
+    /* three things stand a little closer */
+    one = n > 2 ? 16 : 19,
+    w = n * one + 6,
+    /* the tick of a closed house stays free */
+    left = Math.min(-38, 12 - w);
+  box(g, left, -66, w, 25, 4);
+  done(g, "#fff6df", 2.4);
+  for (let i = 0; i < n; i++) {
+    g.save();
+    g.translate(left + 3 + i * one, -53.5 - one / 2);
+    g.scale(one / 48, one / 48);
+    if (i >= herbs.length) I.bed(g);
+    else if (herbs[i] >= 0) I.herb(g, herbs[i]);
+    else {
+      curve(g, "M15 17C15 7 33 7 33 17C33 25 24 24 24 32", 0, 0, null, 6);
+      oval(g, 24, 41, 3.6);
+      done(g, C.ink, 0);
+    }
+    g.restore();
+  }
+};
+/** pick: the house that was tapped. papers: what is known about each house, in the towns with one illness under one roof. */
+export const town = (
+  g: G,
+  t: Town,
+  s: State,
+  at: Place[],
+  k: number,
+  time: number,
+  pick: number,
+  papers: (Paper | undefined)[] = [],
+) => {
   const next = R.spread(t, s),
     falls = R.falls(t, s);
   t.houses
@@ -201,6 +238,7 @@ export const town = (g: G, t: Town, s: State, at: Place[], k: number, time: numb
           I.rat(g, time + j);
           g.restore();
         }
+      if (papers[i]) paper(g, papers[i]);
       const who = t.houses[i].who;
       who.forEach((q, j) => {
         const fx = (j - (who.length - 1) / 2) * 25,

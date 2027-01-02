@@ -1,5 +1,5 @@
 // What was said about the lines of a pull request and is still open. Every comment gets an answer, see AGENTS.md.
-//   node tools/comments.mjs 371                             shows them, each with its number
+//   node tools/comments.mjs 371                             shows them, each with its number, and what was said in general
 //   node tools/comments.mjs 371 5115126169 "Fixed in ..."   answers one in public and closes it. What a person wrote stays open for them
 // Needs the GitHub CLI, logged in.
 import { execFileSync } from "node:child_process";
@@ -53,6 +53,23 @@ export const openComments = (number) => {
   return all;
 };
 
+/** What was said below the description, [{ id, who, at, text }], the oldest first. GitHub doesn't know which of it is
+    answered, and neither do we: everybody here writes with the same account. So somebody has to read it. */
+export const said = (number) => {
+  const all = [];
+  /* page by page by hand: older versions of the GitHub CLI can't put the pages together */
+  for (let page = 1, got; page === 1 || got.length === 100; page++)
+    all.push(...(got = gh(`repos/{owner}/{repo}/issues/${number}/comments?per_page=100&page=${page}`)));
+  return all.map((c) => ({ id: String(c.id), who: c.user?.login ?? "somebody", at: c.created_at, text: c.body }));
+};
+/** One line about it, or nothing. */
+export const general = (all) => {
+  const last = all.at(-1);
+  if (!last) return "";
+  const first = last.text.split("\n")[0].slice(0, 90);
+  return `said in general: ${all.length}, which can't be closed, so please read it. The last one, ${last.at.slice(0, 16).replace("T", " ")} UTC, begins: ${first}`;
+};
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [number, id, ...words] = process.argv.slice(2),
     answer = words.join(" ").trim();
@@ -65,11 +82,16 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const open = openComments(number);
   if (!id) {
     for (const c of open) console.log(`${c.id}  ${c.who}  ${[c.where, c.text, ...c.later].join("\n")}\n`);
-    console.log(open.length ? `open: ${open.length}` : "nothing is open");
+    const all = said(number);
+    for (const c of all) console.log(`${c.at.slice(0, 16).replace("T", " ")} UTC  ${c.who}\n${c.text}\n`);
+    console.log(open.length ? `open: ${open.length}` : "on the lines nothing is open");
+    if (all.length) console.log(general(all));
   } else {
     const c = open.find((q) => q.id === id);
     if (!c) {
-      console.log(`no open comment ${id} at pull request ${number}`);
+      console.log(
+        `no open comment ${id} on the lines of pull request ${number}. What was said in general is answered with: gh pr comment ${number}`,
+      );
       process.exit(1);
     }
     gh("-X", "POST", `repos/{owner}/{repo}/pulls/${number}/comments/${id}/replies`, "-f", `body=${answer}`);
