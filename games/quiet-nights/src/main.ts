@@ -551,6 +551,9 @@ const finish = () => {
     day = i < 0 ? "" : t(DAYS[past[i].now.d]),
     n = i < 0 ? null : enough(past[i]),
     tired = now.left.findIndex((n, p) => n && R.exam(week, p) <= now.d + 1),
+    passed = week.people
+      .flatMap((p, i) => (won && p.need ? [`${t("{name} passed the exam!", { name: nameOf(i) })}<br>`] : []))
+      .join(""),
     after = won && weeks[weeks.indexOf(week) + 1];
   if (won) play("won");
   else {
@@ -558,7 +561,7 @@ const finish = () => {
     play("lost");
   }
   const text = won
-      ? `${t(bad === 0 ? "Not one bad night. Everybody walks ashore wide awake." : bad === 1 ? "Only one heart lost. Everybody walks ashore." : "{n} hearts lost, but everybody walks ashore.", { n: bad })}${got === 3 && bad ? `<br>${t("It can't be done with fewer: that is the best there is.")}` : ""}${i < 0 ? "" : `<br>${t(n === null ? "On {day} evening a better week was still possible." : n ? "On {day} evening a better week was still possible, with only {n} of your coins." : "On {day} evening a better week was still possible, without buying anything.", { day, n: n ?? 0 })}`}`
+      ? `${passed}${t(bad === 0 ? "Not one bad night. Everybody walks ashore wide awake." : bad === 1 ? "Only one heart lost. Everybody walks ashore." : "{n} hearts lost, but everybody walks ashore.", { n: bad })}${got === 3 && bad ? `<br>${t("It can't be done with fewer: that is the best there is.")}` : ""}${i < 0 ? "" : `<br>${t(n === null ? "On {day} evening a better week was still possible." : n ? "On {day} evening a better week was still possible, with only {n} of your coins." : "On {day} evening a better week was still possible, without buying anything.", { day, n: n ?? 0 })}`}`
       : `${t(now.over === "failed" ? "{name} falls asleep over the exam paper." : now.over === "poor" ? "The purse is empty, and so is the pot. They all bang their spoons at once!" : "They all bang their spoons at once: nobody can sleep on this ship!", { name: tired < 0 ? "" : nameOf(tired) })}<br>${t(n === null ? "On {day} evening everything could still be saved." : n ? "On {day} evening everything could still be saved, with only {n} of your coins." : "On {day} evening everything could still be saved, without buying anything.", { day, n: n ?? 0 })}`,
     again = `<button id="ag">${t("Start over")}</button>`,
     all = `<button id="lv">${t("Weeks")}</button>`,

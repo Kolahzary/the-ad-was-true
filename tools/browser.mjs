@@ -1470,6 +1470,7 @@ const comingAndGoing = async (page, check, look) => {
   await goodNight();
   s = await now();
   check(s.card === "The harbour!" && s.bad === 0, "one comes, one goes:", JSON.stringify(s));
+  check(!(await page.textContent("#card p")).includes("exam"), "an exam in a week without one");
   await look("one came, one went");
   /* an exam: too little sleep first, and the page says so before the night */
   await page.click("#nx");
@@ -1519,12 +1520,22 @@ const comingAndGoing = async (page, check, look) => {
   check((await now()).ill === 1 && !(await now()).say.includes("exam"), "only Nila gets wet:", (await now()).say);
   await goodNight();
   await move(0, 5);
-  await goodNight();
+  /* the morning before he leaves: nothing above his head may reach behind the calendar */
+  await page.click("#sleep");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.mode !== "day"; n++) ship.tick(0.05);
+    for (let n = 0; n < 20; n++) ship.tick(0.05);
+  });
+  await look("the morning before the exam");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+  });
   await says("Thursday evening", "Gregor goes ashore. Gregor has an exam.");
   await move(5, 1);
   await goodNight();
   s = await now();
   check(s.card === "The harbour!" && s.bad === 1, "the exam is passed:", JSON.stringify(s));
+  check((await page.textContent("#card p")).startsWith("Gregor passed the exam!"), "nobody says that Gregor passed");
   check((await page.evaluate(() => ship.save.done.exam)) === 3, "the best week there is has fewer than three stars");
   await look("passed");
 };

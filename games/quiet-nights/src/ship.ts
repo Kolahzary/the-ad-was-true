@@ -468,8 +468,6 @@ export const draw = (g: CanvasRenderingContext2D, v: View, s: Scene, now: number
       const x = [62, 128, 232, 298, 30, 330][at.length < 3 ? i + 1 : i],
         step = still ? 0 : Math.abs(Math.sin(now * 5 + i)) * 2.4;
       sprite(g, `${s.w.people[p].who}-4`, x, 103 - step + (1 - a) * 20, 72, 105.6, a);
-      if (s.w.people[p].leaves === s.d + 1) sprite(g, "go", x, 42 - step, 24, 24, a);
-      if (s.w.people[p].need) sprite(g, "book", x + 24, 66 - step, 24, 24, a);
       if (s.earn) coin(g, x, 158, s.w.people[p].earn ?? 0, clamp(s.T * 3 - 1 - i * 0.3, 0, a));
     }
   }
