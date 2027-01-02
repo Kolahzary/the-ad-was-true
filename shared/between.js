@@ -118,11 +118,14 @@
           /* a save that can't be read */
         }
         /* an older list of levels has no sets */
+        let won = kept?.done ?? kept?.stars;
+        /* the first picnic is older than the other tables, and its win is kept under a name of its own */
+        if (game === "picnic-panic" && localStorage.picnicBest > 0) won = { ...won, [levels[0][0]]: 1 };
         const n =
-          kept &&
+          won &&
           sets &&
           waiting(
-            kept.done ?? kept.stars,
+            won,
             levels.map(([id]) => id),
             sets,
           );

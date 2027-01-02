@@ -3,7 +3,7 @@ import { $, once, still } from "../../../shared/kit";
 import { TAU } from "../../../shared/maths.ts";
 import { keep, kept } from "../../../shared/saved.ts";
 import { endModal, perkModal } from "./main.js";
-import { CAKE, G, LAST, MAXLV, T, TOWERS, W, WAVES, first, setFx, upCost, worth } from "./rules.js";
+import { CAKE, G, LAST, T, TOWERS, W, WAVES, first, setFx, top, upCost, worth } from "./rules.js";
 import { hiss, tone } from "./sound.js";
 
 /* ---------- view state ---------- */
@@ -90,6 +90,7 @@ const GUTS = {
   runner: "#c8371f",
   beetle: "#7a4fc0",
   wasp: "#f2b91d",
+  brolly: "#6aa84c",
   stag: "#8e2440",
   raccoon: "#8b8f9a",
 };
@@ -123,7 +124,7 @@ const FX = {
   level(t) {
     ring(t.x, t.y - 14, 46, "#ffe27a", 0.4, 8);
     puff(t.x, t.y - 20, 18, ["#ffe27a", "#fff", TOWERS[t.type].col], { v: 170, up: 60 });
-    word(t.x, t.y - 62, t.lv == MAXLV ? "Max!" : "Level " + t.lv, "#ffe27a", 22);
+    word(t.x, t.y - 62, t.lv == top(t.i) ? "Max!" : "Level " + t.lv, "#ffe27a", 22);
     [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, "triangle", 0.24, f, i * 0.055));
   },
   poor(t) {
@@ -133,6 +134,26 @@ const FX = {
   },
   move() {
     tone(330, 0.09, "triangle", 0.25, 440);
+  },
+  /* too big for the cake stand */
+  wobble(t) {
+    t.no = 0.3;
+    const [x, y] = T.plates[T.stand];
+    word(x, y + 62, "Only small bottles up there", "#ffb3a8", 22, 1.4);
+    tone(160, 0.14, "square", 0.1, 120);
+  },
+  /* it runs off the umbrella */
+  dry(b) {
+    if (!once("dry", 160)) return;
+    puff(b.x, b.y - 30, 4, ["#bfe2ff", "#fff"], { v: 90, r: 3, T: 0.35 });
+    tone(900, 0.04, "sine", 0.07, 700);
+  },
+  shut(b) {
+    ui.shown.brolly = 1;
+    word(b.x, b.y - 46, "Shut!", "#bfe2ff", 24, 0.8);
+    puff(b.x, b.y - 22, 14, ["#3f8fe0", "#fff"], { v: 160, r: 5 });
+    tone(700, 0.08, "triangle", 0.3, 240);
+    hiss(0.07, 0.25, 1400);
   },
   sell(t) {
     word(t.x, t.y - 40, "+" + worth(t), "#ffd84a", 22);
