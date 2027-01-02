@@ -1094,6 +1094,118 @@ const twoFingers = async (page, check, look) => {
   await restsInPause(page, check, () => slide2.stats().frame);
 };
 
+/** Quiet nights at sea: Alfons snores, and two beds are free in three cabins. Then the first week with money, once won and once without soup. */
+const gumAndNoise = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}quiet-nights/index.html`);
+  await page.waitForFunction(() => window.ship?.mode === "menu" && !document.getElementById("menu").hidden);
+  const now = () =>
+      page.evaluate(() => ({
+        beds: ship.beds.join(""),
+        mode: ship.mode,
+        ill: ship.why.filter(Boolean).length,
+        bad: ship.state.bad,
+        say: document.getElementById("say").textContent,
+        purse: document.getElementById("purse").textContent,
+        card: document.getElementById("card").hidden ? "" : document.querySelector("#card h2").textContent,
+      })),
+    begin = async (id) => {
+      await page.evaluate((id) => ship.start(id), id);
+      await page.waitForFunction(() => ship.mode === "plan");
+    },
+    /* a tap on somebody and a tap on a bed */
+    move = async (from, to) => {
+      for (const bed of [from, to]) await page.touchscreen.tap(...(await page.evaluate((b) => ship.at(b), bed)));
+    },
+    buy = (i, good) => page.click(`#shop [data-i="${i}"][data-good="${good}"]`),
+    goodNight = async () => {
+      await page.click("#sleep");
+      await page.evaluate(() => {
+        for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+      });
+    },
+    /* every bed between the calendar and the words below, and every button large enough for a finger */
+    fits = () =>
+      page.evaluate(() => {
+        const high = document.getElementById("days").getBoundingClientRect().bottom,
+          low = document.getElementById("panel").getBoundingClientRect().top,
+          k = (ship.at(1)[0] - ship.at(0)[0]) / 216,
+          out = ship.week.beds.flatMap((_, c) => {
+            const y = ship.at(c * 2)[1];
+            return y - 56 * k < high - 1 || y + 74 * k > low + 1 || k < 0.95 ? [`cabin ${c}, ${k} as large`] : [];
+          });
+        for (const b of document.querySelectorAll("#shop button:not([hidden])")) {
+          const r = b.getBoundingClientRect();
+          if (r.height < 44 || r.width < 44 || b.scrollWidth > b.clientWidth + 1)
+            out.push(`${b.textContent} too small`);
+        }
+        return out.join("; ");
+      });
+  await begin("snores");
+  check(!(await fits()), "three cabins don't fit:", await fits());
+  let s = await now();
+  check(s.ill === 1 && s.say.startsWith("Gregor can't sleep: Alfons snores."), "the noise:", s.say);
+  check(!s.purse && !(await page.isVisible("#shop")), "a week without money has a purse");
+  await look("Alfons snores");
+  await move(2, 4);
+  check((await now()).ill === 0, "after Alfons moved away:", (await now()).say);
+  await goodNight();
+  await move(0, 5);
+  check((await now()).say === "Henrik can't sleep: Alfons snores.", "Henrik beside Alfons:", (await now()).say);
+  /* whoever has just moved can move on: that is still one change */
+  await move(5, 2);
+  check((await now()).ill === 0, "Henrik beside Gregor:", (await now()).say);
+  await goodNight();
+  s = await now();
+  check(s.say === "Amara is too hot.", "on the first hot evening:", s.say);
+  await move(1, 3);
+  await goodNight();
+  await goodNight();
+  s = await now();
+  check(s.bad === 0 && s.card === "The harbour!", "three evenings, three changes:", JSON.stringify(s));
+  check((await page.evaluate(() => ship.save.done.snores)) === 3, "stars after no bad night");
+
+  await begin("gum");
+  check(!(await fits()), "the money week doesn't fit:", await fits());
+  s = await now();
+  check(s.purse === "5→4" && s.ill === 2, "begins with", JSON.stringify(s));
+  await look("gum or a new one");
+  await buy(2, 1);
+  check((await now()).purse === "1→1", "a new porthole costs:", (await now()).purse);
+  await buy(3, 0);
+  s = await now();
+  check(
+    s.say === "There isn't enough money for that. Nila gets wet." && s.purse === "1→1",
+    "gum without money:",
+    JSON.stringify(s),
+  );
+  await buy(2, 1);
+  check((await now()).purse === "5→4", "given back:", (await now()).purse);
+  await move(0, 3);
+  await buy(3, 0);
+  s = await now();
+  check(s.ill === 0 && s.purse === "3→4", "one change and one piece of gum:", JSON.stringify(s));
+  await look("one piece of gum");
+  await goodNight();
+  s = await now();
+  check(s.purse === "4→3" && s.ill === 2, "the gum is gone in the morning:", JSON.stringify(s));
+  await buy(0, 1);
+  check((await now()).ill === 0, "one new fan for everybody:", (await now()).say);
+  for (let i = 0; i < 4; i++) await goodNight();
+  s = await now();
+  check(s.bad === 0 && s.card === "The harbour!", "gum once and one new fan:", JSON.stringify(s));
+  check((await page.evaluate(() => ship.save.done.gum)) === 3, "stars for the money week");
+
+  /* a new porthole, a new fan, and the pot is empty: back to an evening from which it can still be won */
+  await begin("gum");
+  await buy(2, 1);
+  await goodNight();
+  for (let i = 0; i < 5 && (await now()).mode === "plan"; i++) await goodNight();
+  s = await now();
+  check(s.card === "Too many bad nights" || s.card === "No soup", "a new porthole first:", JSON.stringify(s));
+  await page.waitForSelector("#bk");
+  check((await page.textContent("#bk")) === "Back to Monday evening", "goes", await page.textContent("#bk"));
+  await look("a new porthole first");
+};
 /** Quiet nights at sea: a week with a finger. Thinking only of tonight costs a heart, the card knows the evening it began, and from there it is
     done without one. A ship with three cabins fits too. */
 const aWeekAtSea = async (page, check, look) => {
@@ -9206,6 +9318,7 @@ for (const size of SIZES) {
   if (games.includes("two-down-the-slide"))
     jobs.push({ few: true, run: (b) => visit(b, "two fingers", size, true, twoFingers) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "a week at sea", size, false, aWeekAtSea) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "gum and noise", size, false, gumAndNoise) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "half a home", size, false, halfAHome) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });

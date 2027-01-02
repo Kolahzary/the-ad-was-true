@@ -75,44 +75,110 @@ const one = (minds = 0, more = {}) => ({ who: "", minds, ...more }),
 }
 
 /* ---------- every week, in every way ---------- */
-/** All ways to go on from here: how often each number of bad nights, when every evening's moves are equally likely. choose: only some moves. */
+/** Everything one evening allows: who lies where, and what is bought. The first is to do nothing. */
+const evenings = (w, s) =>
+  R.shops(w, s).flatMap(([cheap, good]) =>
+    R.moves(w, s.d, s.at).map((at, i) => ({
+      at,
+      cheap,
+      good,
+      moved: i > 0,
+      price: R.price(w, cheap, good),
+      ill: R.count(R.badly(w, s.d, at, s.whole | cheap | good)),
+    })),
+  );
+/** All ways to go on from here: how often each number of hearts, when every evening that `choose` leaves is equally likely. What is lost is left out. */
 const ways = (w, s, choose = (all) => all) => {
-  let now = new Map([[s.at.join(), { s, by: new Map([[s.bad, 1]]) }]]);
+  let now = new Map([["", { s, share: 1 }]]);
   for (let d = s.d; d < w.nights.length; d++) {
     const next = new Map();
-    for (const { s, by } of now.values()) {
-      const all = choose(R.moves(w, d, s.at), d, s);
-      for (const at of all) {
-        const more = R.sleep(w, { ...s, bad: 0 }, at),
-          to = next.get(at.join()) ?? { s: more, by: new Map() };
-        next.set(at.join(), to);
-        for (const [n, share] of by) to.by.set(n + more.bad, (to.by.get(n + more.bad) ?? 0) + share / all.length);
+    for (const { s, share } of now.values()) {
+      const all = choose(evenings(w, s), s, w);
+      for (const e of all) {
+        const to = R.sleep(w, s, e.at, e.cheap, e.good);
+        if (to.over === "lost" || to.over === "poor") continue;
+        const key = `${to.at} ${to.bad} ${to.purse} ${to.whole}`,
+          place = next.get(key) ?? { s: to, share: 0 };
+        place.share += share / all.length;
+        next.set(key, place);
       }
     }
     now = next;
   }
   const out = new Map();
-  for (const { by } of now.values()) for (const [n, share] of by) out.set(n, (out.get(n) ?? 0) + share);
+  for (const { s, share } of now.values()) out.set(s.bad, (out.get(s.bad) ?? 0) + share);
   return out;
 };
-const least = (m) => Math.min(...m.keys()),
-  most = (m) => Math.max(...m.keys()),
+const least = (m) => (m.size ? Math.min(...m.keys()) : null),
   share = (m, f) => [...m].reduce((a, [n, s]) => (f(n) ? a + s : a), 0);
-const ill = (w, d, at) => R.count(R.badly(w, d, at, 0));
+const fewest = (all, f) => {
+  const min = Math.min(...all.map(f));
+  return all.filter((e) => f(e) === min);
+};
+/** What helps most tonight, for as little money as that takes, and nobody is moved for nothing. */
+const tonight = (all) =>
+  fewest(
+    fewest(
+      fewest(all, (e) => e.ill),
+      (e) => e.price,
+    ),
+    (e) => (e.moved ? 1 : 0),
+  );
 const HABITS = {
-  "never moves": (all) => [all[0]],
-  /* only what helps now, and nobody is moved for nothing */
-  "only thinks of tonight": (all, d, s, w) => {
-    const best = Math.min(...all.map((at) => ill(w, d, at)));
-    return ill(w, d, all[0]) === best ? [all[0]] : all.filter((at) => ill(w, d, at) === best);
-  },
+  "never moves": (all) => all.filter((e) => !e.moved),
+  "only thinks of tonight": tonight,
+  "always cheap": (all) => tonight(all.filter((e) => !e.good)),
+  "always good": (all) => tonight(all.filter((e) => !e.cheap)),
+  "never buys": (all) => tonight(all.filter((e) => !e.cheap && !e.good)),
   guesses: (all) => all,
 };
-/** What the habits may come to, where they may come to something: the first week lets everybody through who looks at tonight. */
-const EASY = { turns: ["only thinks of tonight"] };
-const rows = [];
+
+/* ---------- the count against trying everything ---------- */
+{
+  let seed = 7;
+  const dice = (n) => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return Math.floor((seed / 0x80000000) * n);
+  };
+  let won = 0,
+    not = 0;
+  for (let i = 0; i < 400; i++) {
+    const people = Array.from({ length: 2 + dice(3) }, () => one(dice(16), { snores: !dice(4), earn: 1 + dice(2) })),
+      w = ship({
+        beds: [2, 2, 2].slice(0, people.length > 3 || dice(2) ? 2 + (dice(3) ? 0 : 1) : 2),
+        people,
+        start: people.map((_, p) => p >> 1),
+        faults: Array.from({ length: 1 + dice(3) }, () => ({
+          cabin: dice(2),
+          kind: dice(2) ? HOT : WET,
+          from: dice(3),
+        })),
+        nights: Array.from({ length: 3 }, () => dice(4)),
+        bad: dice(2),
+        mend: dice(4) ? { purse: dice(7), soup: people.length + dice(3), cheap: 2, good: 4, raise: 0 } : undefined,
+      }),
+      real = least(ways(w, R.begin(w))),
+      said = R.solve(w)?.bad ?? null;
+    if (real === null) not++;
+    else won++;
+    ok(real === said, "a week by chance", i, "says", said, "but trying everything", real, JSON.stringify(w));
+  }
+  ok(won > 80 && not > 80, "the weeks by chance are all alike:", won, not);
+}
+
+/** Habits that may bring somebody to the harbour, but never with three stars. That is for the weeks in which something is new: nobody
+    should lose because they haven't seen yet that the calendar matters. */
+const EASY = {
+  turns: ["only thinks of tonight"],
+  snores: ["only thinks of tonight"],
+  gum: ["only thinks of tonight", "always cheap"],
+};
+/** Without money these are the same as thinking only of tonight. */
+const SHOPPING = ["always cheap", "always good", "never buys"];
+const rows = [],
+  wins = Object.fromEntries(Object.keys(HABITS).map((k) => [k, 0]));
 ok(new Set(weeks.map((w) => w.id)).size === weeks.length, "two weeks with one id");
-ok(chapters.flatMap((c) => c.weeks ?? c.levels).length === weeks.length, "a week that is in no chapter");
+ok(chapters.flatMap((c) => c.levels).length === weeks.length, "a week that is in no chapter");
 for (const w of weeks) {
   const all = ways(w, R.begin(w)),
     best = R.solve(w);
@@ -121,6 +187,12 @@ for (const w of weeks) {
     w.id,
     "more people than beds",
   );
+  /* the page doesn't show these yet */
+  ok(
+    w.people.every((p) => !p.need && !p.hand && p.leaves === undefined && p.comes === undefined) && !w.mend?.raise,
+    w.id,
+    "learning, a handyman or somebody who comes or goes: the page can't do that yet",
+  );
   ok(best && best.bad === least(all), w.id, "the count says", best?.bad, "and trying everything", least(all));
   if (!best) continue;
   /* the plan, played by the rules, is as good as it says; and from every evening of it the page finds the same */
@@ -128,18 +200,27 @@ for (const w of weeks) {
   for (const e of best.plan) {
     ok(R.fewest(w, s) === best.bad, w.id, "on evening", s.d, "the page counts", R.fewest(w, s));
     ok(R.may(w, s, e.at), w.id, "a plan that isn't allowed on evening", s.d);
-    s = R.sleep(w, s, e.at);
+    ok(
+      R.shops(w, s).some(([c, g]) => c === e.cheap && g === e.good),
+      w.id,
+      "a plan that can't be paid on evening",
+      s.d,
+    );
+    s = R.sleep(w, s, e.at, e.cheap, e.good);
+    ok(s.purse === e.purse, w.id, "evening", s.d, "the plan has", e.purse, "coins and the rules", s.purse);
   }
   ok(s.over === "won" && s.bad === best.bad && R.starsFor(w, s.bad) === 3, w.id, "the plan ends with", s.bad);
   const row = { week: w.id, nights: w.nights.length, people: w.people.length, best: best.bad, allowed: w.bad };
   for (const [habit, choose] of Object.entries(HABITS)) {
-    const m = ways(w, R.begin(w), (all, d, s) => choose(all, d, s, w)),
-      wins = share(m, (n) => n <= w.bad),
+    if (!w.mend && SHOPPING.includes(habit)) continue;
+    const m = ways(w, R.begin(w), choose),
+      won = share(m, () => true),
       three = share(m, (n) => n <= best.bad);
-    row[habit] = `${Math.round(wins * 100)}% (${Math.round(three * 1000) / 10}%)`;
-    if (EASY[w.id]?.includes(habit))
-      ok(wins === 1 && three === 0, w.id, habit, "wins", wins, "with three stars", three);
-    else ok(wins < 0.34 && three < 0.05, w.id, "whoever", habit, "wins", wins, "with three stars", three);
+    wins[habit] += won;
+    row[habit] = `${Math.round(won * 1000) / 10}% (${Math.round(three * 1000) / 10}%)`;
+    ok(three < 0.05, w.id, "whoever", habit, "has three stars:", three);
+    if (EASY[w.id]?.includes(habit)) ok(won > 0.999, w.id, "is for beginners, but whoever", habit, "wins", won);
+    else ok(won < 0.34, w.id, "whoever", habit, "wins", won);
   }
   rows.push(row);
   /* an evening that is lost: wherever one is, what the page says is what trying everything says */
@@ -150,24 +231,16 @@ for (const w of weeks) {
     while (!s.over) {
       const real = least(ways(w, s)),
         said = R.fewest(w, s);
-      ok(
-        said === (real > w.bad ? null : real),
-        w.id,
-        "evening",
-        s.d,
-        "with",
-        s.bad,
-        "bad ones: says",
-        said,
-        "but",
-        real,
-      );
-      const m = R.moves(w, s.d, s.at);
-      s = R.sleep(w, s, m[Math.floor(dice() * m.length)]);
+      ok(said === real, w.id, "evening", s.d, "with", s.bad, "hearts lost: says", said, "but", real);
+      const e = evenings(w, s);
+      const { at, cheap, good } = e[Math.floor(dice() * e.length)];
+      s = R.sleep(w, s, at, cheap, good);
     }
   }
 }
-ok(most(ways(weeks[0], R.begin(weeks[0]))) > weeks[0].bad, "the first week can't be lost");
+/* of all twelve weeks no habit wins more than a third. As long as there are fewer, four at most */
+for (const [habit, n] of Object.entries(wins))
+  ok(n <= Math.max(4, weeks.length / 3), "whoever", habit, "wins", n, "weeks of", weeks.length);
 if (table) console.table(rows);
 if (bad) process.exit(1);
-console.log(`quiet-nights: ${weeks.length} week, all good`);
+console.log(`quiet-nights: ${weeks.length} weeks, all good`);

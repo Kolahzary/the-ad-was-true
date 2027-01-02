@@ -4,13 +4,16 @@ import type { Person, Week } from "./rules.ts";
 const GREGOR: Person = { who: "gregor", minds: HOT },
   NILA: Person = { who: "nila", minds: HOT | NOISE },
   HENRIK: Person = { who: "henrik", minds: WET },
-  AMARA: Person = { who: "amara", minds: WET };
-export const weeks: Week[] = [
+  AMARA: Person = { who: "amara", minds: WET },
+  ALFONS: Person = { who: "alfons", minds: NOISE, snores: true };
+const paid = (p: Person): Person => ({ ...p, earn: 1 });
+const beds: Week[] = [
   {
     /* Only moving. New: one move an evening. When the weather turns two have to change places, so the calm evening before is there to begin.
        Whoever never moves has three bad nights, whoever only thinks of tonight has one. */
     id: "turns",
     name: "The weather turns",
+    first: "Drag somebody into another bed: one change every evening.",
     beds: [2, 2],
     people: [GREGOR, NILA, HENRIK, AMARA],
     start: [0, 1, 0, 1],
@@ -21,12 +24,54 @@ export const weeks: Week[] = [
     nights: [HOT, 0, WET, 0, HOT],
     bad: 2,
   },
+  {
+    /* New: somebody snores, and two beds are free. Alfons moves away on Monday. Henrik and Amara have to be down before the heat, in the only
+       quiet cabin, and there Gregor is in the way: he goes up, he doesn't mind it hot. Three evenings, three changes. */
+    id: "snores",
+    name: "Alfons snores",
+    first: "Two beds are free: drag somebody there.",
+    beds: [2, 2, 2],
+    people: [ALFONS, GREGOR, HENRIK, AMARA],
+    start: [1, 1, 0, 0],
+    faults: [{ cabin: 0, kind: HOT }],
+    nights: [0, 0, HOT, HOT],
+    bad: 2,
+  },
 ];
+const money: Week[] = [
+  {
+    /* New: money. The rain comes once and the heat four times, so gum is for the porthole and a new one for the fan. When the two who stand
+       the rain sleep upstairs and the two who stand the heat below, one piece of gum and one new fan are enough for everybody.
+       Whoever buys a new porthole first has nothing left for the heat. Whoever only ever buys string arrives, but not with three stars. */
+    id: "gum",
+    name: "Chewing gum holds till morning",
+    first: "Gum holds till morning, a new one all week.",
+    beds: [2, 2],
+    people: [GREGOR, NILA, HENRIK, AMARA].map(paid),
+    start: [0, 1, 0, 1],
+    faults: [
+      { cabin: 0, kind: HOT },
+      { cabin: 1, kind: HOT },
+      { cabin: 0, kind: WET },
+      { cabin: 1, kind: WET },
+    ],
+    nights: [WET, HOT, HOT, HOT, HOT],
+    bad: 2,
+    mend: { purse: 5, soup: 3, cheap: 2, good: 4, raise: 0 },
+  },
+];
+export const weeks: Week[] = [...beds, ...money];
 export const chapters = [
   {
     id: "beds",
     title: "Who sleeps where?",
     blurb: "No money at all: everything that is broken stays broken. You can only move people.",
-    levels: weeks,
+    levels: beds,
+  },
+  {
+    id: "money",
+    title: "Gum or a new one?",
+    blurb: "Now there is a little money. But the soup costs nearly everything that comes in.",
+    levels: money,
   },
 ];

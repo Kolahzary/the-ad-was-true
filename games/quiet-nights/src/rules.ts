@@ -32,6 +32,8 @@ export interface Fault {
 export interface Week {
   id: string;
   name: string;
+  /** What the page says on the first evening. */
+  first?: string;
   /** Beds in each cabin, from the top. */
   beds: number[];
   people: Person[];
@@ -241,18 +243,67 @@ export interface Now {
   d: number;
   /** The cabin of each. */
   at: number[];
-  /** Bad nights so far. */
+  /** Hearts lost so far. */
   bad: number;
-  over: "" | "won" | "lost";
+  purse: number;
+  /** What is mended for good, as bits. */
+  whole: number;
+  /** lost: too many hearts. poor: no money left for the soup. */
+  over: "" | "won" | "lost" | "poor";
 }
-export const begin = (w: Week): Now => ({ d: 0, at: w.start.slice(), bad: 0, over: "" });
+export const begin = (w: Week): Now => ({
+  d: 0,
+  at: w.start.slice(),
+  bad: 0,
+  purse: w.mend?.purse ?? 0,
+  whole: 0,
+  over: "",
+});
 /** May they lie like this tonight? */
 export const may = (w: Week, s: Now, at: number[]) => moves(w, s.d, s.at).some((a) => a.join() === at.join());
-/** A night, and the morning after it. */
-export const sleep = (w: Week, s: Now, at: number[]): Now => {
-  const bad = s.bad + count(badly(w, s.d, at, 0)),
-    d = s.d + 1;
-  return { d, at: at.slice(), bad, over: bad > w.bad ? "lost" : d === w.nights.length ? "won" : "" };
+/** What is broken and matters tonight, as bits: only that can be mended. */
+export const broken = (w: Week, s: Now) =>
+  w.mend
+    ? w.faults.reduce(
+        (x, f, i) => (!((s.whole >> i) & 1) && w.nights[s.d] & f.kind && s.d >= (f.from ?? 0) ? x | (1 << i) : x),
+        0,
+      )
+    : 0;
+export const price = (w: Week, cheap: number, good: number) =>
+  w.mend ? count(cheap) * w.mend.cheap + count(good) * w.mend.good : 0;
+/** What comes in tomorrow: whoever slept badly earns nothing. */
+export const earned = (w: Week, d: number, ill: number) =>
+  w.people.reduce((n, p, i) => ((ill >> i) & 1 || gone(w, i, d) ? n : n + (p.earn ?? 0)), 0);
+/** A night, and the morning after it. cheap, good: what is mended for this night, and for the whole week. */
+export const sleep = (w: Week, s: Now, at: number[], cheap = 0, good = 0): Now => {
+  const ill = badly(w, s.d, at, s.whole | cheap | good),
+    bad = s.bad + count(ill),
+    d = s.d + 1,
+    purse = w.mend ? s.purse - price(w, cheap, good) + earned(w, s.d, ill) - w.mend.soup : 0;
+  return {
+    d,
+    at: at.slice(),
+    bad,
+    purse,
+    whole: s.whole | good,
+    over: bad > w.bad ? "lost" : purse < 0 ? "poor" : d === w.nights.length ? "won" : "",
+  };
+};
+/** Everything that can be bought tonight: [for this night, for the whole week], as bits. The first is nothing. */
+export const shops = (w: Week, s: Now): [number, number][] => {
+  const on = w.faults.flatMap((_, i) => ((broken(w, s) >> i) & 1 ? [i] : [])),
+    all: [number, number][] = [];
+  for (let c = 0; c < 3 ** on.length; c++) {
+    let cheap = 0,
+      good = 0;
+    for (const [j, i] of on.entries()) {
+      const way = Math.floor(c / 3 ** j) % 3;
+      if (way === 1) cheap |= 1 << i;
+      if (way === 2) good |= 1 << i;
+    }
+    if (price(w, cheap, good) <= s.purse) all.push([cheap, good]);
+  }
+  return all;
 };
 /** What is left of the week, as a week of its own. */
 export const remaining = (w: Week, s: Now): Week => {
@@ -261,16 +312,17 @@ export const remaining = (w: Week, s: Now): Week => {
     ...w,
     start: s.at,
     nights: w.nights.slice(s.d),
-    faults: w.faults.map((f) => ({ ...f, from: later(f.from) })),
+    faults: w.faults.flatMap((f, i) => ((s.whole >> i) & 1 ? [] : [{ ...f, from: later(f.from) }])),
     people: w.people.map((p) => ({ ...p, leaves: later(p.leaves), comes: later(p.comes) })),
+    mend: w.mend && { ...w.mend, purse: s.purse },
   };
 };
-/** The fewest bad nights this week can still end with, or null when that is more than `most`. */
+/** The fewest hearts this week can still cost, or null when it is more than `most`. */
 export const fewest = (w: Week, s: Now, most = w.bad): number | null => {
   const rest = solve(remaining(w, s), most - s.bad);
   return rest && rest.bad + s.bad;
 };
-/** 3 when it can't be done better, 2 with one bad night more, 1 for everybody else who came to the harbour. */
+/** 3 when it can't be done better, 2 with one heart less, 1 for everybody else who came to the harbour. */
 export const starsFor = (w: Week, bad: number) => {
   const best = solve(w)!.bad;
   return bad <= best ? 3 : bad === best + 1 ? 2 : 1;

@@ -16,7 +16,7 @@ import {
 } from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as R from "./rules";
-import { HOT, WET } from "./rules";
+import { HOT, NOISE, WET } from "./rules";
 import type { Now, Week } from "./rules";
 import * as S from "./ship";
 import { air, play, wake } from "./sound";
@@ -37,6 +37,9 @@ let week: Week = weeks[0],
   before: number[] = [],
   /** The evenings that are over, to go back to. */
   past: { now: Now; beds: number[] }[] = [],
+  /** What is mended tonight: for this night, and for the whole week. As bits. */
+  cheap = 0,
+  good = 0,
   why: number[] = [],
   lie: [number, number][] = [],
   held: { p: number; x: number; y: number; dx: number; dy: number; sx: number; sy: number; id: number } | null = null,
@@ -54,8 +57,10 @@ const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 const cabinsOf = (b: number[]) => b.map((x) => x >> 1),
   nameOf = (p: number) => t(S.CREW[week.people[p].who].name),
   look = () => {
-    why = week.people.map((_, p) => R.wakes(week, now.d, cabinsOf(beds), 0, p));
-  };
+    why = week.people.map((_, p) => R.wakes(week, now.d, cabinsOf(beds), now.whole | cheap | good, p));
+  },
+  /** How it is tomorrow, if nothing changes. */
+  then = () => R.sleep(week, now, cabinsOf(beds), cheap, good);
 
 /* ---------- the screen ---------- */
 const cv = $("cv") as HTMLCanvasElement,
@@ -73,6 +78,11 @@ const size = () => {
 const LINES: Record<number, [string, string, string]> = {
   [HOT]: ["{name} is too hot.", "{a} and {b} are too hot.", "{n} people are too hot."],
   [WET]: ["{name} gets wet.", "{a} and {b} get wet.", "{n} people get wet."],
+  [NOISE]: [
+    "{name} can't sleep: {loud} snores.",
+    "{a} and {b} can't sleep: {loud} snores.",
+    "{n} people can't sleep: {loud} snores.",
+  ],
 };
 const tonight = () => {
   const lines = Object.entries(LINES).flatMap(([kind, [one, two, more]]) => {
@@ -84,9 +94,11 @@ const tonight = () => {
         a: who[0],
         b: who[1] ?? "",
         n: who.length,
+        loud: +kind === NOISE ? nameOf(week.people.findIndex((p) => p.snores)) : "",
       }),
     ];
   });
+  if (then().over === "poor") lines.push(t("There isn't enough money left for the soup."));
   return lines.join(" ") || t("Everybody will sleep well tonight.");
 };
 const paint = () => {
@@ -107,19 +119,69 @@ const paint = () => {
   $("say").textContent =
     mode === "night" || mode === "day"
       ? note
-      : note ||
-        (moved || now.d || past.length
-          ? tonight()
-          : `${tonight()} ${t("Drag somebody into another bed: one change every evening.")}`);
+      : note || (moved || now.d || past.length ? tonight() : `${tonight()} ${t(week.first ?? "")}`);
   ($("sleep") as HTMLButtonElement).disabled = mode !== "plan";
   $("undo").style.visibility = mode === "plan" && (past.length || changed()) ? "" : "hidden";
+  shop();
+};
+/** The purse, and both prices for everything that is broken and matters tonight. */
+const shop = () => {
+  show("purse", !!week.mend);
+  show("shop", !!week.mend);
+  document.body.classList.toggle("money", !!week.mend);
+  if (!week.mend) return;
+  const later = mode === "plan" ? then().purse : Math.max(0, now.purse),
+    has = mode === "plan" ? now.purse - R.price(week, cheap, good) : later,
+    on = R.broken(week, now),
+    some = week.faults.flatMap((_, i) => ((on >> i) & 1 ? [i] : []));
+  $("purse").innerHTML =
+    `${S.ICON.coin}<b>${has}</b>${mode === "plan" ? `<span>→</span><b class="${later < 0 ? "none" : ""}">${Math.max(0, later)}</b>` : ""}`;
+  $("purse").setAttribute(
+    "aria-label",
+    mode === "plan"
+      ? t("{n} coins now, {m} tomorrow after the soup", { n: has, m: Math.max(0, later) })
+      : t("{n} coins", { n: has }),
+  );
+  $("shop").innerHTML =
+    some
+      .map((i) => {
+        const { kind, cabin } = week.faults[i],
+          fan = kind === HOT,
+          one = (what: number, price: number, name: string, holds: string, best: number) => {
+            const is = (what >> i) & 1,
+              free =
+                is || has + (((cheap | good) >> i) & 1 ? R.price(week, cheap & (1 << i), good & (1 << i)) : 0) >= price;
+            return `<button data-i="${i}" data-good="${best}" aria-pressed="${!!is}" class="${is ? "on" : free ? "" : "dear"}"${mode === "plan" ? "" : " disabled"}><b>${t(name)}<i>${S.ICON.coin}${price}</i></b>${t(holds)}</button>`;
+          };
+        return `<div><h3>${t(fan ? (cabin ? "Fan below" : "Fan upstairs") : cabin ? "Porthole below" : "Porthole upstairs")}</h3><div>${one(cheap, week.mend!.cheap, fan ? "String" : "Gum", "tonight", 0)}${one(good, week.mend!.good, "New", "all week", 1)}</div></div>`;
+      })
+      .join("") || `<p>${t("Nothing to mend tonight.")}</p>`;
+};
+const buy = (i: number, best: boolean) => {
+  if (mode !== "plan") return;
+  const bit = 1 << i,
+    had = best ? good & bit : cheap & bit,
+    c = cheap & ~bit,
+    b = good & ~bit,
+    [nc, nb] = had ? [c, b] : best ? [c, b | bit] : [c | bit, b];
+  note = "";
+  moved = true;
+  if (R.price(week, nc, nb) > now.purse) {
+    note = `${t("There isn't enough money for that.")} ${tonight()}`;
+    play("no");
+  } else {
+    [cheap, good] = [nc, nb];
+    play(had ? "undo" : "buy");
+  }
+  look();
+  paint();
 };
 const only = (...ids: string[]) => {
   for (const id of ["menu", "card"]) show(id, ids.includes(id));
   const ship = mode !== "menu";
   for (const id of ["hud", "days", "panel"]) show(id, ship);
 };
-const changed = () => beds.some((b, p) => b !== before[p]);
+const changed = () => !!(cheap | good) || beds.some((b, p) => b !== before[p]);
 
 /* ---------- evenings ---------- */
 const evening = (b: number[]) => {
@@ -131,6 +193,7 @@ const evening = (b: number[]) => {
   note = "";
   held = null;
   picked = -1;
+  cheap = good = 0;
   look();
   paint();
 };
@@ -157,6 +220,7 @@ const back = (i: number) => {
   mode = "plan";
   only();
   evening(to.beds);
+  size();
 };
 /** Puts somebody into a bed; whoever lies there gets theirs. */
 const put = (p: number, bed: number) => {
@@ -208,17 +272,19 @@ const night = () => {
   held = null;
   picked = -1;
   /* the last night decides it: whoever leaves before the card keeps the stars */
-  const then = R.sleep(week, now, cabinsOf(beds));
-  if (then.over === "won") {
-    save.done[week.id] = Math.max(save.done[week.id] ?? 0, R.starsFor(week, then.bad));
+  const end = then();
+  if (end.over === "won") {
+    save.done[week.id] = Math.max(save.done[week.id] ?? 0, R.starsFor(week, end.bad));
     markWon(save, week.id);
     keep(KEY, JSON.stringify(save));
   }
   play("night");
+  if (week.people.some((p, i) => p.snores && !R.gone(week, i, now.d))) play("snore");
   paint();
 };
 const morning = () => {
-  now = { ...R.sleep(week, now, cabinsOf(beds)), d: now.d };
+  now = { ...then(), d: now.d };
+  cheap = good = 0;
   paid = now.bad;
   mode = "day";
   T = 0;
@@ -234,12 +300,18 @@ const morning = () => {
           : "{n} people sleep in. The night was a bad one.",
     { name: late[0] ?? "", b: late[1] ?? "", n: late.length },
   );
+  if (week.mend) {
+    const ill = why.reduce((x, k, p) => (k ? x | (1 << p) : x), 0);
+    note = t("{n} coins earned, and {m} for the soup.", { n: R.earned(week, now.d, ill), m: week.mend.soup });
+    play("coin");
+  }
   paint();
 };
 const next = () => {
   if (now.over) return finish();
   now = { ...now, d: now.d + 1 };
   evening(beds);
+  size();
 };
 
 /* ---------- cards and the menu ---------- */
@@ -279,10 +351,10 @@ const finish = () => {
   }
   const text = won
       ? `${t(bad === 0 ? "Not one bad night. Everybody walks ashore wide awake." : bad === 1 ? "Only one heart lost. Everybody walks ashore." : "{n} hearts lost, but everybody walks ashore.", { n: bad })}${i < 0 ? "" : `<br>${t("On {day} evening a better week was still possible.", { day })}`}`
-      : `${t("They all bang their spoons at once: nobody can sleep on this ship!")}<br>${t("On {day} evening everything could still be saved.", { day })}`,
+      : `${t(now.over === "poor" ? "The purse is empty, and so is the pot. They all bang their spoons at once!" : "They all bang their spoons at once: nobody can sleep on this ship!")}<br>${t("On {day} evening everything could still be saved.", { day })}`,
     again = `<button id="ag">${t("Start over")}</button>`;
   card(
-    `${won ? `<div class="st big">${starRow(got)}</div>` : ""}<h2>${t(won ? "The harbour!" : "Too many bad nights")}</h2><p>${text}</p>${i < 0 ? `<button class="go" id="lv">${t("Weeks")}</button><div class="two">${again}</div>` : `<button class="go" id="bk">${t("Back to {day} evening", { day })}</button><div class="two">${again}<button id="lv">${t("Weeks")}</button></div>`}`,
+    `${won ? `<div class="st big">${starRow(got)}</div>` : ""}<h2>${t(won ? "The harbour!" : now.over === "poor" ? "No soup" : "Too many bad nights")}</h2><p>${text}</p>${i < 0 ? `<button class="go" id="lv">${t("Weeks")}</button><div class="two">${again}</div>` : `<button class="go" id="bk">${t("Back to {day} evening", { day })}</button><div class="two">${again}<button id="lv">${t("Weeks")}</button></div>`}`,
   );
   if (i >= 0) $("bk").onclick = () => back(i);
   $("ag").onclick = () => start(week.id);
@@ -299,7 +371,7 @@ const pause = () => {
       week.beds.reduce((a, b) => a + b, 0) > week.people.length
         ? "Every evening two people can change beds, or one goes into a free one. Everybody who sleeps badly costs a heart."
         : "Every evening two people can change beds. Everybody who sleeps badly costs a heart.",
-    )} ${t("The green signs say what somebody doesn't mind.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Weeks")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
+    )}${week.faults.some((f) => week.people.some((p) => p.minds & f.kind)) ? ` ${t("The green signs say what somebody doesn't mind.")}` : ""}${week.mend ? ` ${t("Whoever sleeps well earns a coin, and the soup costs {n} a day.", { n: week.mend.soup })}` : ""}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Weeks")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(week.id);
@@ -340,10 +412,20 @@ cv.addEventListener("pointerdown", (e) => {
       return Math.hypot(x - fx, y - fy) < 30;
     });
   if (fault >= 0) {
+    const fan = week.faults[fault].kind === HOT,
+      whole = ((now.whole | good) >> fault) & 1;
     note = t(
-      week.faults[fault].kind === HOT
-        ? "The fan stands still, and there is no money for a new one."
-        : "The porthole leaks, and there is no money for a new one.",
+      whole
+        ? fan
+          ? "The new fan. It runs the whole week."
+          : "The new porthole. It is tight the whole week."
+        : week.mend
+          ? fan
+            ? "The fan is broken. That only matters on a hot night."
+            : "The porthole leaks. That only matters on a rainy night."
+          : fan
+            ? "The fan stands still, and there is no money for a new one."
+            : "The porthole leaks, and there is no money for a new one.",
     );
     play("no");
     paint();
@@ -422,6 +504,12 @@ $("days").onclick = (e) => {
             .join(" ");
   paint();
 };
+$("shop").onclick = (e) => {
+  const b = (e.target as Element).closest("button");
+  if (!b) return;
+  wake();
+  buy(+b.dataset.i!, b.dataset.good === "1");
+};
 button("home", pause);
 button("undo", undo);
 button("sleep", night);
@@ -477,6 +565,9 @@ const tick = (dt: number) => {
       mode: shown === "night" || shown === "day" ? shown : "plan",
       T: mode === "over" ? 1.2 : T,
       why,
+      cheap: cheap | good,
+      whole: now.whole | good,
+      earn: week.mend && shown === "day" ? 1 : 0,
       lie,
       held: held && far() ? { p: held.p, x: held.x + held.dx, y: held.y + held.dy } : null,
       aim: held && far() ? bedUnder(held.x, held.y) : -1,
@@ -520,6 +611,10 @@ Object.assign(window, {
     get why() {
       return why;
     },
+    get shop() {
+      return [cheap, good];
+    },
+    buy,
     get busy() {
       return mode === "night" || mode === "day";
     },
