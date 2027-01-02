@@ -1,6 +1,6 @@
 // Why it went wrong, in a sentence or two. Only what the flight itself shows.
+import { t } from "../../../shared/texts.ts";
 import { edge, groundAt, LONG, STALL, swing, tank, type Flight, type Plane } from "./rules.ts";
-const n = (v: number) => `${Math.round(v)}`;
 export const TITLE: Record<string, string> = {
   hit: "That was solid",
   water: "Wet feet",
@@ -16,7 +16,7 @@ const PAST =
   "You are past the strip, and the sack is still standing there. Go down earlier, touch down where the strip begins, and stop.";
 /** What the card is called. A stop has no hay at its end. */
 export const title = (p: Plane, f: Flight) =>
-  p.over === "past" && f.runways[p.on]?.stop !== undefined ? "Over the end" : TITLE[p.over!];
+  p.over === "past" && f.runways[p.on]?.stop !== undefined ? t("Over the end") : t(TITLE[p.over!]);
 /** Whether it came down, or up against something, behind the last runway. */
 export const beyond = (p: Plane, f: Flight) =>
   p.on < 0 && f.runways.every((r) => p.x + LONG > r.to + swing(r.sway, p.t));
@@ -28,14 +28,18 @@ export const passed = (p: Plane, f: Flight) =>
 export const whyLost = (p: Plane, f: Flight): string => {
   const strip = passed(p, f);
   if (strip)
-    return p.touch && p.touch.x > strip.from - 60
-      ? "The wheels touched the strip, but you hopped over its end, and the sack is still standing there. Touch down earlier, and hold for a moment just before the ground."
-      : PAST;
+    return t(
+      p.touch && p.touch.x > strip.from - 60
+        ? "The wheels touched the strip, but you hopped over its end, and the sack is still standing there. Touch down earlier, and hold for a moment just before the ground."
+        : PAST,
+    );
   if (beyond(p, f) && p.over !== "gone") {
     const last = Math.max(...f.runways.map((r) => r.from));
-    return p.touch && p.touch.x > last - 60
-      ? "The wheels touched the runway, but you hopped over its end. Touch down earlier, and hold for a moment just before the ground."
-      : "The runway was already behind you: you came too high, or too late. Let go earlier, and be low before it begins.";
+    return t(
+      p.touch && p.touch.x > last - 60
+        ? "The wheels touched the runway, but you hopped over its end. Touch down earlier, and hold for a moment just before the ground."
+        : "The runway was already behind you: you came too high, or too late. Let go earlier, and be low before it begins.",
+    );
   }
   const slow = p.v < STALL * 1.3,
     dry = tank(f) > 0 && p.petrol <= 0,
@@ -49,51 +53,84 @@ export const whyLost = (p: Plane, f: Flight): string => {
         (q, i) =>
           p.had[i] && !edge(f, q) && p.x > q.from && p.x < q.to + 450 && groundAt(f.land, p.x + LONG) < q.h + 12,
       );
-  if (p.over === "forgot") return PAST;
+  if (p.over === "forgot") return t(PAST);
   if (p.over === "past" && r!.stop !== undefined && p.had[p.on])
-    return "The strip ended before the plane was fast enough to fly. Stop earlier: what is left of the strip is your run-up.";
+    return t(
+      "The strip ended before the plane was fast enough to fly. Stop earlier: what is left of the strip is your run-up.",
+    );
   if (left && !dry)
-    return p.stalled
-      ? `Too steep after the start: below ${STALL} the nose falls by itself. Let go for a moment once the wheels are off, then climb gently.`
-      : "Down again right after the start. Short touches keep the plane up until there is some room under the wheels.";
+    return t(
+      p.stalled
+        ? "Too steep after the start: below {stall} the nose falls by itself. Let go for a moment once the wheels are off, then climb gently."
+        : "Down again right after the start. Short touches keep the plane up until there is some room under the wheels.",
+      { stall: STALL },
+    );
   switch (p.over) {
     case "past": {
       const late = p.touch!.in > (r!.to - r!.from) * 0.3;
-      return p.touch!.v > 118
-        ? `You touched down at ${n(p.touch!.v)}. That needs a longer runway than this one. Come down earlier, and fly the last bit low and flat.`
-        : late
-          ? `${n(p.touch!.v)} was slow enough, but you touched down late: a good part of the runway was already behind you.`
-          : `You touched down at ${n(p.touch!.v)}, and there was a little too little runway for it. Flat over the ground the plane gets slower.`;
+      return t(
+        p.touch!.v > 118
+          ? "You touched down at {v}. That needs a longer runway than this one. Come down earlier, and fly the last bit low and flat."
+          : late
+            ? "{v} was slow enough, but you touched down late: a good part of the runway was already behind you."
+            : "You touched down at {v}, and there was a little too little runway for it. Flat over the ground the plane gets slower.",
+        { v: Math.round(p.touch!.v) },
+      );
     }
     case "bump":
-      return "The wheels came down too hard. Hold for a moment just before the ground.";
+      return t("The wheels came down too hard. Hold for a moment just before the ground.");
     case "storm":
-      return "The cloud is lower than it looks. Go down before it begins.";
+      return t("The cloud is lower than it looks. Go down before it begins.");
     case "geese":
-      return "You flew into the geese. They are fine, and very angry.";
+      return t("You flew into the geese. They are fine, and very angry.");
     case "gone":
-      return "You flew over the runway and on. Let go earlier, and be low before it begins. The hens are still waving.";
+      return t(
+        "You flew over the runway and on. Let go earlier, and be low before it begins. The hens are still waving.",
+      );
     case "water":
-      return p.stalled || slow
-        ? `Too slow: below ${STALL} the nose falls by itself.`
-        : dry
-          ? "The petrol was gone before the runway came."
-          : p.touch
-            ? "The ship was somewhere else when you got there."
-            : "Too low over the water. Coming up again takes longer than you think.";
+      return t(
+        p.stalled || slow
+          ? "Too slow: below {stall} the nose falls by itself."
+          : dry
+            ? "The petrol was gone before the runway came."
+            : p.touch
+              ? "The ship was somewhere else when you got there."
+              : "Too low over the water. Coming up again takes longer than you think.",
+        { stall: STALL },
+      );
     default:
       if (p.over === "hit" && f.blocks?.some((b) => b.sway && Math.abs(p.x - (b.from + b.to) / 2) < 60))
-        return "The bridge was in the way just then. Low and fast is earlier, high and slow is later.";
-      return p.stalled
-        ? `Too slow: below ${STALL} the nose falls by itself, and then nothing helps but height.`
-        : p.over === "nose"
-          ? dry
-            ? "The petrol was gone. Without it, only a shallow way down goes far."
-            : "Too steep, too low. A fast plane needs room to come up again."
-          : dry
-            ? "The petrol was gone, and what was in the way was higher than you."
-            : "There was something in the way. The map shows what comes next.";
+        return t("The bridge was in the way just then. Low and fast is earlier, high and slow is later.");
+      return t(
+        p.stalled
+          ? "Too slow: below {stall} the nose falls by itself, and then nothing helps but height."
+          : p.over === "nose"
+            ? dry
+              ? "The petrol was gone. Without it, only a shallow way down goes far."
+              : "Too steep, too low. A fast plane needs room to come up again."
+            : dry
+              ? "The petrol was gone, and what was in the way was higher than you."
+              : "There was something in the way. The map shows what comes next.",
+        { stall: STALL },
+      );
   }
 };
 export const RULES = (f: Flight) =>
-  `<ul><li>Hold: the nose goes up. Let go: it sinks.</li><li>Steep down makes fast, up makes slow. Below ${STALL} the nose falls by itself.</li>${f.runways.some((r) => r.stop !== undefined) ? "<li>At a stop on the way: stand still, then hold again to start.</li>" : ""}${f.petrol ? "<li>Petrol is only used while you climb or fly level.</li>" : tank(f) ? "<li>The tank is empty until you have stopped. You can still pull the nose up.</li>" : "<li>The tank is empty. You can still pull the nose up.</li>"}<li>Stars: for landing, for all the rings, and for stopping before the white line.</li></ul>`;
+  `<ul>${[
+    t("Hold: the nose goes up. Let go: it sinks."),
+    t("Steep down makes fast, up makes slow. Below {stall} the nose falls by itself.", { stall: STALL }),
+    f.runways.some((r) => r.stop !== undefined)
+      ? t("At a stop on the way: stand still, then hold again to start.")
+      : "",
+    t(
+      f.petrol
+        ? "Petrol is only used while you climb or fly level."
+        : tank(f)
+          ? "The tank is empty until you have stopped. You can still pull the nose up."
+          : "The tank is empty. You can still pull the nose up.",
+    ),
+    t("Stars: for landing, for all the rings, and for stopping before the white line."),
+  ]
+    .filter(Boolean)
+    .map((l) => `<li>${l}</li>`)
+    .join("")}</ul>`;

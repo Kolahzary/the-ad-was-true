@@ -2,7 +2,7 @@
 // What is new comes from the website itself (shared/fresh.js), so nobody writes it down by hand. The very first message waits until
 // the owner has seen it: notes.mjs news.
 import { fresh, type Fresh } from "../shared/fresh.js";
-import { allGames, games, inLang, label, rows, talk, type Env, type Game, type Said } from "./chat.ts";
+import { allGames, games, inLang, label, listed, rows, talk, type Env, type Game, type Said } from "./chat.ts";
 import { caller } from "./connect.ts";
 import { keep, langOf, live } from "./languages.ts";
 import { blocked, type Table } from "./notes.ts";
@@ -175,7 +175,7 @@ export const round = async (env: Env, at: number) => {
       .bind(last.id, p.who)
       .first();
     const lang = langOf(env.LANGS, p.chosen && p.lang, p.lang),
-      text = mine && letter({ ...env, lang }, all, inLang(list, lang), JSON.parse(p.games) as string[]);
+      text = mine && letter({ ...env, lang }, all, listed(inLang(list, lang), lang), JSON.parse(p.games) as string[]);
     if (!text) continue;
     try {
       await call("sendMessage", { chat_id: p.who, ...text });

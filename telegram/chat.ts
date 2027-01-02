@@ -34,6 +34,8 @@ export interface Game {
   /** The same in another language, if the game itself is translated. */
   tr?: { title: string; text: string };
   fa?: { title: string; text: string };
+  /** Made in this language, and in no other: only who speaks it finds it in a list. Its link opens it for everybody. */
+  only?: string;
   /** What it is called in any language, to find it. */
   names?: string[];
   /** It is still in English for whoever the bot is talking to. */
@@ -69,11 +71,19 @@ interface File {
 export const inLang = (list: Game[], lang: Lang = "en"): Game[] => {
   const all = list.map((g) => {
     const mine = lang === "en" ? undefined : g[lang];
-    return { ...g, ...mine, names: [g, g.tr, g.fa].flatMap((n) => n?.title ?? []), still: lang !== "en" && !mine };
+    return {
+      ...g,
+      ...mine,
+      names: [g, g.tr, g.fa].flatMap((n) => n?.title ?? []),
+      still: lang !== "en" && !mine && g.only !== lang,
+    };
   });
   return [...all.filter((g) => !g.still), ...all.filter((g) => g.still)];
 };
 export const games = async (env: Pick<Env, "SITE" | "lang">) => inLang(await allGames(env.SITE), env.lang);
+/** Without the games that are made in a language that somebody doesn't speak. */
+export const listed = (list: Game[], lang: Lang = "en") => list.filter((g) => !g.only || g.only === lang);
+const gamesFor = async (env: Env) => listed(await games(env), env.lang);
 /** What stands on a button for a game. */
 export const label = (g: Pick<Game, "title" | "still">) => (g.still ? `${g.title} · EN` : g.title);
 /** The games on the website as it is now, or none if it doesn't answer. tools/site.mjs writes the list. */
@@ -403,19 +413,19 @@ export const tapped = async (data: string, env: Env, who: number): Promise<Answe
     await book.done();
     return { body: say(w.good, [[open(w.play)]]), edit: true };
   }
-  if (what === "games") return { body: allKinds(env, await games(env)) };
+  if (what === "games") return { body: allKinds(env, await gamesFor(env)) };
   if (what === "list") {
-    const list = await games(env),
+    const list = await gamesFor(env),
       some = list.filter((g) => g.kind === which);
     return {
       body: some.length ? ofKind(env, some, [[{ text: w.back, callback_data: "back" }]]) : allKinds(env, list),
       edit: true,
     };
   }
-  if (what === "back") return { body: allKinds(env, await games(env)), edit: true };
+  if (what === "back") return { body: allKinds(env, await gamesFor(env)), edit: true };
   if (what === "levels" || what === "kind") {
     if (what === "levels") await book.done();
-    return { body: forMore(env, await games(env), which), edit: true };
+    return { body: forMore(env, await gamesFor(env), which), edit: true };
   }
   if (what === "more" || what === "plus") {
     const { noted, body } = await wantsMore(env, who, which);
@@ -548,9 +558,9 @@ export const answer = async (
         : { body: askBroken(env) };
     }
     case "games":
-      return { body: allKinds(env, await games(env)) };
+      return { body: allKinds(env, await gamesFor(env)) };
     default: {
-      const some = (await games(env)).filter((g) => g.kind && g.kind === command?.toLowerCase());
+      const some = (await gamesFor(env)).filter((g) => g.kind && g.kind === command?.toLowerCase());
       return {
         body: some.length ? ofKind(env, some) : unknown(env),
       };

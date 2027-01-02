@@ -173,7 +173,8 @@
         font-weight: 800;
         cursor: pointer;
       }
-      .new {
+      .new,
+      .waits {
         position: absolute;
         inset-inline-end: 8px;
         top: 8px;
@@ -185,6 +186,9 @@
         font-size: 17px;
         font-weight: 800;
         line-height: 1.3;
+      }
+      .waits {
+        background: #2438b8;
       }
       .own + ul {
         margin-top: 12px;
@@ -293,6 +297,19 @@
       }
       .txt p {
         margin: 6px 0 0;
+      }
+      /* a game that is made in Persian, on a page in another language: that page has no Persian letters of its own, so the phone's, in bold.
+         The stars are in the language of the page, and stand under the text */
+      html:not([lang="fa"]) h2:lang(fa) {
+        font-family: system-ui, sans-serif;
+        font-weight: 800;
+        line-height: 1.25;
+      }
+      a.game[lang="fa"] :is(h2, p) {
+        direction: rtl;
+      }
+      a.game[lang="fa"] b {
+        text-align: right;
       }
       /* a phone: two games side by side, a tablet: three. What they are is in the picture. A list of one keeps its text */
       @media (max-width: 700px) {
@@ -452,7 +469,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="number-tower/index.html" data-kind="puzzles"
+          <a class="game" href="number-tower/index.html" data-kind="puzzles" data-more="towers"
             ><div class="pic">
               <img
                 src="pictures/number-tower.jpg"
@@ -466,7 +483,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="hold-the-path/index.html" data-kind="action"
+          <a class="game" href="hold-the-path/index.html" data-kind="action" data-more="islands"
             ><div class="pic">
               <img
                 src="pictures/hold-the-path.jpg"
@@ -508,7 +525,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="freezing-town/index.html" data-kind="survive"
+          <a class="game" href="freezing-town/index.html" data-kind="survive" data-more="nights"
             ><div class="pic">
               <img
                 src="pictures/freezing-town.jpg"
@@ -550,7 +567,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="escape-the-zombies/index.html" data-kind="puzzles"
+          <a class="game" href="escape-the-zombies/index.html" data-kind="puzzles" data-more="floors"
             ><div class="pic">
               <img
                 src="pictures/escape-the-zombies.jpg"
@@ -564,7 +581,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="keep-them-warm/index.html" data-kind="survive"
+          <a class="game" href="keep-them-warm/index.html" data-kind="survive" data-more="nights"
             ><div class="pic">
               <img
                 src="pictures/keep-them-warm.jpg"
@@ -578,7 +595,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="the-last-train/index.html" data-kind="survive"
+          <a class="game" href="the-last-train/index.html" data-kind="survive" data-more="journeys"
             ><div class="pic">
               <img
                 src="pictures/the-last-train.jpg"
@@ -592,7 +609,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="spell-your-way-out/index.html" data-kind="puzzles"
+          <a class="game" href="spell-your-way-out/index.html" data-kind="puzzles" data-more="scenes"
             ><div class="pic">
               <img
                 src="pictures/spell-your-way-out.jpg"
@@ -606,7 +623,21 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="the-bus-that-grows/index.html" data-kind="jobs"
+          <a class="game" href="spell-your-way-out-fa/index.html" data-kind="puzzles" data-more="scenes" lang="fa"
+            ><div class="pic">
+              <img
+                src="pictures/spell-your-way-out-fa.jpg"
+                alt="مردی کوچولو جلوی تنور نونوایی، با یه سنگ که افتاده رو پاش، و حرف‌هایی که می‌شه باهاشون نوشت سنگک"
+              />
+            </div>
+            <div class="txt">
+              <h2>برو نون بگیر</h2>
+              <p>هر چی بنویسی، همون می‌رسه دستش. نون لازم داره. تو سنگ و سگ و سرنگ پیدا می‌کنی.</p>
+              <b id="abcfa"></b></div
+          ></a>
+        </li>
+        <li>
+          <a class="game" href="the-bus-that-grows/index.html" data-kind="jobs" data-more="days"
             ><div class="pic">
               <img
                 src="pictures/the-bus-that-grows.jpg"
@@ -637,7 +668,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="slide-the-glass/index.html" data-kind="jobs"
+          <a class="game" href="slide-the-glass/index.html" data-kind="jobs" data-more="bars"
             ><div class="pic">
               <img
                 src="pictures/slide-the-glass.jpg"
@@ -651,7 +682,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="the-winter-clearing/index.html" data-kind="jobs"
+          <a class="game" href="the-winter-clearing/index.html" data-kind="jobs" data-more="maps"
             ><div class="pic">
               <img
                 src="pictures/the-winter-clearing.jpg"
@@ -660,12 +691,14 @@
             </div>
             <div class="txt">
               <h2>The winter clearing</h2>
-              <p>One hut, one axe. Chop, carry, sell, and push the forest back until there is a village. Ten maps.</p>
+              <p>
+                One hut, one axe. Chop, carry, sell, and push the forest back until there is a village. Thirteen maps.
+              </p>
               <b id="gld"></b></div
           ></a>
         </li>
         <li>
-          <a class="game" href="the-little-hotel/index.html" data-kind="jobs"
+          <a class="game" href="the-little-hotel/index.html" data-kind="jobs" data-more="nights"
             ><div class="pic">
               <img
                 src="pictures/the-little-hotel.jpg"
@@ -682,7 +715,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="whole-cakes-only/index.html" data-kind="jobs"
+          <a class="game" href="whole-cakes-only/index.html" data-kind="jobs" data-more="days"
             ><div class="pic">
               <img
                 src="pictures/whole-cakes-only.jpg"
@@ -696,7 +729,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="the-plague-doctor/index.html" data-kind="survive"
+          <a class="game" href="the-plague-doctor/index.html" data-kind="survive" data-more="towns"
             ><div class="pic">
               <img
                 src="pictures/the-plague-doctor.jpg"
@@ -710,7 +743,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="something-is-wrong/index.html" data-kind="puzzles"
+          <a class="game" href="something-is-wrong/index.html" data-kind="puzzles" data-more="rooms"
             ><div class="pic">
               <img
                 src="pictures/something-is-wrong.jpg"
@@ -724,7 +757,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="fins-or-shoes/index.html" data-kind="action"
+          <a class="game" href="fins-or-shoes/index.html" data-kind="action" data-more="tracks"
             ><div class="pic">
               <img
                 src="pictures/fins-or-shoes.jpg"
@@ -738,7 +771,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="under-the-sand/index.html" data-kind="jobs"
+          <a class="game" href="under-the-sand/index.html" data-kind="jobs" data-more="places"
             ><div class="pic">
               <img
                 src="pictures/under-the-sand.jpg"
@@ -752,7 +785,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="everything-fits/index.html" data-kind="puzzles"
+          <a class="game" href="everything-fits/index.html" data-kind="puzzles" data-more="homes"
             ><div class="pic">
               <img
                 src="pictures/everything-fits.jpg"
@@ -766,7 +799,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="in-the-tall-grass/index.html" data-kind="survive"
+          <a class="game" href="in-the-tall-grass/index.html" data-kind="survive" data-more="nights"
             ><div class="pic">
               <img
                 src="pictures/in-the-tall-grass.jpg"
@@ -780,7 +813,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="the-mending-shop/index.html" data-kind="jobs"
+          <a class="game" href="the-mending-shop/index.html" data-kind="jobs" data-more="things"
             ><div class="pic">
               <img
                 src="pictures/the-mending-shop.jpg"
@@ -794,7 +827,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="three-tools/index.html" data-kind="survive"
+          <a class="game" href="three-tools/index.html" data-kind="survive" data-more="houses"
             ><div class="pic">
               <img
                 src="pictures/three-tools.jpg"
@@ -808,7 +841,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="the-sushi-belt/index.html" data-kind="jobs"
+          <a class="game" href="the-sushi-belt/index.html" data-kind="jobs" data-more="evenings"
             ><div class="pic">
               <img
                 src="pictures/the-sushi-belt.jpg"
@@ -822,7 +855,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="drive-the-digger/index.html" data-kind="jobs"
+          <a class="game" href="drive-the-digger/index.html" data-kind="jobs" data-more="mines"
             ><div class="pic">
               <img
                 src="pictures/drive-the-digger.jpg"
@@ -836,7 +869,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="the-old-house/index.html" data-kind="puzzles"
+          <a class="game" href="the-old-house/index.html" data-kind="puzzles" data-more="rooms"
             ><div class="pic">
               <img
                 src="pictures/the-old-house.jpg"
@@ -850,7 +883,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="bring-the-sheep-home/index.html" data-kind="puzzles"
+          <a class="game" href="bring-the-sheep-home/index.html" data-kind="puzzles" data-more="fields"
             ><div class="pic">
               <img
                 src="pictures/bring-the-sheep-home.jpg"
@@ -878,7 +911,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="small-fish-big-sea/index.html" data-kind="action"
+          <a class="game" href="small-fish-big-sea/index.html" data-kind="action" data-more="seas"
             ><div class="pic">
               <img
                 src="pictures/small-fish-big-sea.jpg"
@@ -892,7 +925,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="the-barber/index.html" data-kind="jobs"
+          <a class="game" href="the-barber/index.html" data-kind="jobs" data-more="customers"
             ><div class="pic">
               <img
                 src="pictures/the-barber.jpg"
@@ -920,7 +953,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="bucket-brigade/index.html" data-kind="action"
+          <a class="game" href="bucket-brigade/index.html" data-kind="action" data-more="evenings"
             ><div class="pic">
               <img
                 src="pictures/bucket-brigade.jpg"
@@ -934,7 +967,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="from-nobody-to-boss/index.html" data-kind="puzzles"
+          <a class="game" href="from-nobody-to-boss/index.html" data-kind="puzzles" data-more="days"
             ><div class="pic">
               <img
                 src="pictures/from-nobody-to-boss.jpg"
@@ -948,7 +981,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="judge-under-the-tree/index.html" data-kind="puzzles"
+          <a class="game" href="judge-under-the-tree/index.html" data-kind="puzzles" data-more="cases"
             ><div class="pic">
               <img
                 src="pictures/judge-under-the-tree.jpg"
@@ -962,7 +995,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="magicians-rings/index.html" data-kind="puzzles"
+          <a class="game" href="magicians-rings/index.html" data-kind="puzzles" data-more="shows"
             ><div class="pic">
               <img
                 src="pictures/magicians-rings.jpg"
@@ -976,7 +1009,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="the-short-runway/index.html" data-kind="action"
+          <a class="game" href="the-short-runway/index.html" data-kind="action" data-more="flights"
             ><div class="pic">
               <img
                 src="pictures/the-short-runway.jpg"
@@ -990,7 +1023,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="one-more-soldier/index.html" data-kind="action"
+          <a class="game" href="one-more-soldier/index.html" data-kind="action" data-more="roads"
             ><div class="pic">
               <img
                 src="pictures/one-more-soldier.jpg"
@@ -1032,7 +1065,7 @@
           ></a>
         </li>
         <li>
-          <a class="game" href="the-long-net/index.html" data-kind="action"
+          <a class="game" href="the-long-net/index.html" data-kind="action" data-more="days"
             ><div class="pic">
               <img
                 src="pictures/the-long-net.jpg"
@@ -1140,6 +1173,7 @@
         set("cozy", sum(read("warm")) ? t("{n} of {all} stars", { n: sum(read("warm")), all: 135 }) : "");
         set("rail", sum(read("train")) ? t("{n} of {all} stars", { n: sum(read("train")), all: 72 }) : "");
         set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 120 }) : "");
+        set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 30 }) : "");
         set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 96 }) : "");
         set(
           "end",
@@ -1148,7 +1182,7 @@
             : "",
         );
         set("gls", sum(read("bar")) ? t("{n} of {all} stars", { n: sum(read("bar")), all: 165 }) : "");
-        set("gld", sum(read("glade")) ? t("{n} of {all} stars", { n: sum(read("glade")), all: 30 }) : "");
+        set("gld", sum(read("glade")) ? t("{n} of {all} stars", { n: sum(read("glade")), all: 39 }) : "");
         set("htl", sum(read("hotel")) ? t("{n} of {all} stars", { n: sum(read("hotel")), all: 72 }) : "");
         set("cks", sum(read("cakes")) ? t("{n} of {all} stars", { n: sum(read("cakes")), all: 153 }) : "");
         set("plg", sum(read("doctor")) ? t("{n} of {all} stars", { n: sum(read("doctor")), all: 51 }) : "");
@@ -1208,10 +1242,12 @@
           const got = tile.querySelector("b").textContent;
           card.href = tile.getAttribute("href");
           card.querySelector("img").src = tile.querySelector("img").getAttribute("src");
-          card.querySelector("h2").textContent = tile.querySelector("h2").textContent;
+          const name = card.querySelector("h2");
+          name.textContent = tile.querySelector("h2").textContent;
+          name.lang = tile.lang || between.languages.now;
           card.querySelector("b").textContent = last.at
             ? got
-              ? t("{level}, {got}", { level: last.at, got })
+              ? t("{level}, {got}", { level: tile.lang ? `\u2068${last.at}\u2069` : last.at, got })
               : last.at
             : got || t("You have just started");
         }
@@ -1235,13 +1271,24 @@
       /* games they have not opened since they were added, and the note about what changed */
       const note = document.getElementById("note"),
         folder = (a) => a.getAttribute("href").split("/")[0];
+      /* games that are made in one language: among the others for whoever plays in it, for everybody else at the very end, with its sign */
+      const foreign = [...document.querySelectorAll("a.game")]
+        .filter((a) => a.lang && a.lang !== between.languages.now)
+        .map((a) => [a, a.parentElement]);
+      for (const [a, li] of foreign) {
+        a.querySelector(".pic").insertAdjacentHTML(
+          "beforeend",
+          `<span class="english" role="img" aria-label="${between.languages.all[a.lang]}">${a.lang.toUpperCase()}</span>`,
+        );
+        li.remove();
+      }
       /* in another language: first the games that speak it, then the others, with a heading and a small EN */
       if (between.languages.now !== "en") {
         const list = document.querySelector("ul"),
           speaks = (a) => between.languages.speaks(folder(a)),
           others = [...list.children].filter((li) => !speaks(li.firstElementChild));
         for (const a of document.querySelectorAll("a.game"))
-          if (!speaks(a))
+          if (!speaks(a) && !a.lang)
             a.querySelector(".pic").insertAdjacentHTML(
               "beforeend",
               `<span class="english" role="img" aria-label="${t("In English")}">EN</span>`,
@@ -1257,6 +1304,61 @@
           list.classList.toggle("one", list.children.length === 1);
         }
       }
+      if (foreign.length) {
+        const head = document.createElement("h2"),
+          away = document.createElement("ul"),
+          lists = document.querySelectorAll("ul:has(a.game)");
+        head.className = "own";
+        head.textContent = t("In other languages");
+        away.append(...foreign.map(([, li]) => li));
+        away.classList.toggle("one", foreign.length === 1);
+        lists[lists.length - 1].after(head, away);
+      }
+      /* somebody had finished a game, and then it got more. Each game has its own word for its levels: data-more, or none for "levels" */
+      const MORE = (n) => ({
+          bars: t("{n} new bars", { n }),
+          cases: t("{n} new cases", { n }),
+          customers: t("{n} new customers", { n }),
+          days: t("{n} new days", { n }),
+          evenings: t("{n} new evenings", { n }),
+          fields: t("{n} new fields", { n }),
+          flights: t("{n} new flights", { n }),
+          floors: t("{n} new floors", { n }),
+          homes: t("{n} new homes", { n }),
+          houses: t("{n} new houses", { n }),
+          islands: t("{n} new islands", { n }),
+          journeys: t("{n} new journeys", { n }),
+          levels: t("{n} new levels", { n }),
+          maps: t("{n} new maps", { n }),
+          mines: t("{n} new mines", { n }),
+          nights: t("{n} new nights", { n }),
+          places: t("{n} new places", { n }),
+          roads: t("{n} new roads", { n }),
+          rooms: t("{n} new rooms", { n }),
+          scenes: t("{n} new scenes", { n }),
+          seas: t("{n} new seas", { n }),
+          shows: t("{n} new shows", { n }),
+          things: t("{n} new things", { n }),
+          towers: t("{n} new towers", { n }),
+          towns: t("{n} new towns", { n }),
+          tracks: t("{n} new tracks", { n }),
+        }),
+        waits = async () => {
+          /* without it, or in an older version of the games, the page is as before */
+          const found = await between.waiting().catch(() => ({}));
+          for (const a of document.querySelectorAll("a.game")) {
+            const pic = a.querySelector(".pic"),
+              n = found[folder(a)];
+            pic.querySelector(".waits")?.remove();
+            if (!n) continue;
+            /* who had finished it knows the game, whatever this phone remembers */
+            pic.querySelector(".new")?.remove();
+            const mark = document.createElement("span");
+            mark.className = "waits";
+            mark.textContent = MORE(n)[a.dataset.more ?? "levels"];
+            pic.append(mark);
+          }
+        };
       const news = () => {
         const tiles = [...document.querySelectorAll("a.game")],
           fresh = between.news(tiles.map(folder), +note.dataset.note);
@@ -1264,7 +1366,7 @@
         for (const a of tiles) {
           const pic = a.querySelector(".pic"),
             mark = pic.querySelector(".new");
-          if (!fresh.games.includes(folder(a))) mark?.remove();
+          if (!fresh.games.includes(folder(a)) || pic.querySelector(".waits")) mark?.remove();
           else if (!mark) pic.insertAdjacentHTML("beforeend", `<span class="new">${t("New")}</span>`);
         }
       };
@@ -1282,9 +1384,11 @@
       });
       show();
       news();
+      waits();
       addEventListener("pageshow", () => {
         show();
         news();
+        waits();
       });
     </script>
   </body>
