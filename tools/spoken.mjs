@@ -5936,6 +5936,15 @@ const GAMES = {
       grass.tick(0.2);
     });
     await see("walked over");
+    /* and whoever asks for the way then is told that the last step was the wrong one */
+    await page.evaluate(() => {
+      document.getElementById("home").click();
+      document.getElementById("hp").click();
+      const before = grass.said;
+      for (let i = 0; i < 5000 && grass.said === before; i++) grass.tick(0.01);
+      if (grass.said === before) throw new Error("nobody says when there was still a way");
+    });
+    await see("one step ago");
     /* who was left behind comes back, and comes along */
     for (const who of ["lumi", "dob", "skree", "wim"]) {
       const at = await page.evaluate((who) => {
