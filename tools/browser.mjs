@@ -7112,6 +7112,8 @@ const flowerLosses = async (page, check, look) => {
     ["only the hole", "buying-time", [HOLE], "The flower was empty"],
     /* here the first line counts, and it really fell in */
     ["a line in the water", "a-present", [DOT], "Your line fell in the water"],
+    /* a road that slips off falls past him, where nobody may draw: that was never a roof */
+    ["a road too short", "boulder-lid", [[[86, 262], [150, 232]]], "Your line fell in the water"], // prettier-ignore
     /* the flower is empty and the hole shut: then it was the roof. A flat one lies on their heads and never kept anybody out */
     ["a roof without feet", "buying-time", [HOLE, [[150, 212], [274, 212], 5.5]], "They found a gap. Close every side"],
   ]) {
