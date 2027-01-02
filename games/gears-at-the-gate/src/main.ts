@@ -18,7 +18,7 @@ import { markWon, tellUpdated } from "../../../shared/updated";
 import { advice, notYet } from "./bulb";
 import { begin, FOES, HEARTS, STEP, step, type Device, type Fight } from "./fight";
 import { boardOf, chapters, gearsOf, keyOf, levels, sitting, type Level } from "./levels";
-import { allOf, fits, RADIUS, run, type Board, type Gear, type Kind, type Run } from "./rules";
+import { allOf, fits, obstacle, RADIUS, run, type Board, type Gear, type Kind, type Run } from "./rules";
 import { groups, place, scene, sign, type Box } from "./scene";
 import { air, play, wake } from "./sound";
 import { arrow, axle, belt, LOOKS, wheel, type Look } from "./wheel";
@@ -48,7 +48,12 @@ interface Held {
   off: [number, number];
 }
 const KINDS: Kind[] = ["small", "big", "double"],
-  WORD: Record<Kind, string> = { small: "small gear", big: "big gear", double: "double gear" };
+  WORD: Record<Kind, string> = { small: "small gear", big: "big gear", double: "double gear" },
+  WHY = {
+    edge: "It doesn't fit there: too close to the edge.",
+    stone: "It doesn't fit there: the stone is in the way.",
+    gear: "It doesn't fit there: another gear is in the way.",
+  };
 let save: Save = { done: {}, seen: false },
   level: Level = levels[0],
   b: Board = boardOf(level),
@@ -187,13 +192,15 @@ const tray = () => {
   $("lever").textContent = t(stop ? "Stop" : "Pull");
   $("lever").classList.toggle("stop", stop);
 };
+/** How far from the finger a peg may be, in steps of the board. */
+const REACH = 1.75;
 /** The nearest peg on which the gear in the hand can sit. */
 const snap = (h: Held) => {
   const x = (h.x - ox) / u,
     y = (h.y - h.lift - oy) / u,
     all = allOf(b, mine);
   let at = -1,
-    best = 1.75;
+    best = REACH;
   b.pegs.forEach((p, i) => {
     const d = Math.hypot(p.x - x, p.y - y);
     if (d < best && fits(b, all, { kind: h.kind, at: i })) {
@@ -417,20 +424,32 @@ const comma = (n: number) => `${n}`.replace(".", t("."));
 const short = (n: number) => (n < 0.2 ? "⅑" : n < 0.9 ? "⅓" : `${Math.round(n)}`);
 
 /* ---------- the hand ---------- */
+/** Why the gear in the hand can't sit on the peg under it. Nothing, if there is no peg, or the finger is beside the board. */
+const refused = (h: Held) => {
+  const x = (h.x - ox) / u,
+    y = (h.y - h.lift - oy) / u,
+    far = (p: { x: number; y: number }) => Math.hypot(p.x - x, p.y - y),
+    at = b.pegs.reduce((best, p, i) => (far(p) < far(b.pegs[best]) ? i : best), 0);
+  /* on the board a gear goes to any peg in reach, so it also says why there is none. Over its edge somebody is on the way to the box */
+  if (far(b.pegs[at]) > (x < 0 || y < 0 || x > b.w || y > b.h ? 1 : REACH)) return "";
+  return t(WHY[obstacle(b, allOf(b, mine), { kind: h.kind, at }) || "gear"]);
+};
 const lay = () => {
   if (!held) return;
+  const no = held.at < 0 && refused(held);
   if (held.at >= 0) {
     mine.push({ kind: held.kind, at: held.at });
     play("put");
     most = Math.max(most, mine.length);
     if (tip && tip.at === held.at) tip = null;
-  } else play("tap");
+  } else play(no ? "no" : "tap");
   held = null;
   away = [];
   count();
   tray();
   remember();
   changed();
+  if (no) say(no);
 };
 /** After a change in the fight the sentence has to fit what turns now. */
 const changed = () => {

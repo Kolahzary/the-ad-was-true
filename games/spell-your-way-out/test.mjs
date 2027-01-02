@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { levels, chapters } from "./src/scenes.ts";
 import { begin, goal, leadsOut, now, perform, starsFor } from "./src/play.ts";
 import { AGAIN, never, react, REACTIONS } from "./src/reactions.ts";
+import "./src/words.ts";
 import { fits, makes, THINGS } from "./src/things.ts";
 import { LOOKS } from "./src/art.ts";
 const DT = 1 / 30;

@@ -13,7 +13,7 @@ import {
   starRow,
   still as calm,
 } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { C, curve, mix, words } from "./brush";
 import { guest as person } from "./people";
 import * as H from "./house";
@@ -511,6 +511,7 @@ const menu = () => {
   $("nights").innerHTML = WEEK.map(tile).join("");
   $("more").innerHTML = MORE.map(tile).join("");
   $("inn").innerHTML = SWAN.map(tile).join("");
+  tellMore(save, (n) => `${n} new nights are waiting!`);
   for (const l of ["nights", "more", "inn"]) tellUpdated(save, $(l));
   const l = $("long") as HTMLButtonElement;
   l.disabled = !save.done.sun;

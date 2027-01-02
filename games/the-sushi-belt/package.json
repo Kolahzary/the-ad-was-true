@@ -8,5 +8,24 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "weeks.ts": [
+      "title",
+      "blurb",
+      "name",
+      "before",
+      "after",
+      "THE_END"
+    ],
+    "dishes.ts": [
+      "NAME"
+    ],
+    "main.ts": [
+      "FIRST",
+      "RULE",
+      "told",
+      "CAPS"
+    ]
   }
 }

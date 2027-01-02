@@ -458,6 +458,10 @@ const resume = () => {
 const clock = (s: number) => figures(`${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
 /** Why it was lost, and what helps, in one or two sentences. */
 const advice = () => {
+  if (!g.sites.some((s) => s.type === "barracks" && s.level))
+    return t(
+      "There was no barracks. Build one first, near home: it sends soldiers again and again, and they hold the orcs back.",
+    );
   if (g.why === "fort")
     return t(
       "The fort rolled right into it. Soldiers in front of it hold it back, a wall stops it for a while, and only cannons break it.",
