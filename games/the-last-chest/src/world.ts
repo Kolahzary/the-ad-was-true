@@ -79,7 +79,7 @@ export const high = (x: number, z: number) => {
 };
 /** The same for hundreds of coins: remembered every tenth of a metre, for as long as this night lasts. */
 const floor = new Map<number, number>(),
-  flat = (x: number, z: number) => {
+  level = (x: number, z: number) => {
     const k = Math.round(x * 10) * 1000 + Math.round(z * 10);
     let h = floor.get(k);
     if (h === undefined) floor.set(k, (h = high(x, z)));
@@ -896,7 +896,7 @@ export const draw = (g: Game, rest: number, dt: number, moves: boolean) => {
     put(L.horde, {
       x,
       z,
-      y: Math.abs(Math.sin(time * 14 + m.id)) * 0.07 + (m.k === 3 ? flat(x, z) : 0),
+      y: Math.abs(Math.sin(time * 14 + m.id)) * 0.07 + (m.k === 3 ? level(x, z) : 0),
       s: 1.14,
       c: dir(m.a),
       r: (m.k === 1 || fleeing ? 12 : m.k === 3 ? (m.id % 3) * 4 : 16) + f,
@@ -963,7 +963,7 @@ export const draw = (g: Game, rest: number, dt: number, moves: boolean) => {
   for (const c of g.coins) {
     const w = (c.id * 0.618) % 1,
       a = Math.min(1, Math.max(0, c.t - 0.12) / 0.25),
-      y = flat(c.x, c.z) + 0.02 + Math.sin(a * Math.PI) * 0.6;
+      y = level(c.x, c.z) + 0.02 + Math.sin(a * Math.PI) * 0.6;
     if (c.chest) {
       put(L.things, { x: c.x, z: c.z, y, s: 0.95 + 0.06 * Math.sin(time * 6), c: 0, r: 0, shade: 0.5, light: 1.5 });
       soft.add(c.x, y + 0.4, c.z, 0.9, [1, 0.62, 0.12], 0.4 + 0.12 * Math.sin(time * 6), 0.95);

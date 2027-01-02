@@ -199,6 +199,7 @@ const pause = () => {
   if (mode !== "play") return;
   mode = "pause";
   drop();
+  say("");
   snd.hush(0.1);
   card(
     `<h2>${t(level.name)}</h2><p>${t(level.hint)}</p>${RULES()}<button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Nights")}</button><button data-all>${t("All games")}</button></div>`,
