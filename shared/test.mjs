@@ -8,6 +8,7 @@ import { FACES, LEVELS, SETS, counted, faceOf } from "../tools/faces.mjs";
 import { lock } from "../tools/lock.mjs";
 import { begin, parts, through } from "../tools/parts.mjs";
 import { basedOn } from "../tools/texts.mjs";
+import { frames } from "./frames.ts";
 import { Clock } from "./speed.ts";
 /* one of the eight that want to publish at the same moment, further down */
 if (process.argv[4] === "lock") {
@@ -1367,6 +1368,16 @@ for (const [what, more, persisted, game, want] of [
   ok(failed && faults.length === 2, "a part that hangs and one that was ended both fail the test", faults);
   ok(/part 1 of 3 was stopped.*Missing: 0 second$/.test(faults[0]), "doesn't say which part hangs", faults);
   ok(/part 2 of 3 was ended by SIGKILL.*Missing: 1 second$/.test(faults[1]), "doesn't say who was ended", faults);
+}
+/* a frame is never longer than a tenth of a second, and never goes backwards, also when the clock does */
+{
+  const asked = [],
+    got = [];
+  globalThis.requestAnimationFrame = (f) => asked.push(f);
+  frames((dt) => got.push(+dt.toFixed(3)));
+  for (const now of [5000, 5016, 4200, 4216, 9000]) asked.pop()(now);
+  delete globalThis.requestAnimationFrame;
+  ok(got.join() === "0.1,0.016,0,0.016,0.1" && asked.length === 1, "the frames were as long as", got);
 }
 if (bad) process.exit(1);
 console.log(
