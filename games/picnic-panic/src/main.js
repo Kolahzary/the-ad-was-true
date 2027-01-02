@@ -17,6 +17,7 @@ import {
   TUNE,
   WAVES,
   build,
+  enough,
   first,
   from,
   fx,
@@ -31,6 +32,8 @@ import {
   setTable,
   soda,
   onBug,
+  there,
+  soaked,
   squash,
   starsFor,
   startWave,
@@ -115,10 +118,10 @@ const hud = () => {
   cards.forEach((e, i) => {
     const k = KEYS[i],
       o = open(k);
-    cls(e, "lock", !o);
-    cls(e, "poor", o && G.coins < price(k));
+    cls(e, "lock", !o || there(k));
+    cls(e, "poor", o && !there(k) && G.coins < price(k));
     cls(e, "on", ui.pick == k);
-    set(e.lastChild, "html", o ? COIN + price(k) : from(k) > LAST ? "None" : "Wave " + from(k));
+    set(e.lastChild, "html", there(k) ? "1 of 1" : o ? COIN + price(k) : from(k) > LAST ? "None" : "Wave " + from(k));
   });
   const s = $("soda");
   cls(s, "full", G.soda >= 100);
@@ -134,6 +137,7 @@ const hud = () => {
   if (!G.started)
     tip = ui.pick ? "Now tap a plate" : first() ? "Drag the ketchup onto a plate" : ui.drag ? "" : (ui.tip?.s ?? "");
   else if (ui.pick) tip = "Now tap a plate";
+  else if (!ui.shown.brolly && G.bugs.some((b) => b.cover && b.d > 60)) tip = "Tap the umbrella, and it shuts";
   else if (ui.tip) tip = ui.tip.s;
   else if (G.wave == 1 && G.active && !ui.firstSquash && G.wt > 4) tip = "Tap the ants to squash them";
   else if (first() && G.wave > 1 && !G.upgraded && G.tw.some((t) => t && G.coins >= upCost(t)))
@@ -183,12 +187,17 @@ const star = (on) =>
 const why = () => {
   const [who, n] = Object.entries(G.by).sort((a, b) => b[1] - a[1])[0] ?? [];
   if (!who || first()) return "";
+  if (soaked()) return " Much of your sauce ran off the umbrellas: tap them shut first.";
   const s = n == 1 ? "a slice" : `${n} slices`;
+  /* up there it reaches them long before they are at the cake */
+  if (who == "wasp" && T.stand !== undefined && G.tw[T.stand]?.type != "ketchup")
+    return ` The wasps took ${s}: a ketchup on the cake stand reaches them.`;
   return ` ${
     {
       ant: `The ants took ${s}: popcorn bursts on crowds.`,
       runner: `The red runners took ${s}: a slushie slows them down.`,
       beetle: `The beetles took ${s}: mustard goes through a shell, and so does a slushie.`,
+      brolly: `The ones with umbrellas took ${s}: tap the umbrella, and it shuts.`,
       wasp: `The wasps took ${s}: only ketchup and mustard reach them.`,
       stag: `Big Stag took ${s}: mustard goes through his shell.`,
       raccoon: `Rocco took ${s}: he has no shell, so ketchup hurts him, and a full soda.`,
@@ -201,9 +210,15 @@ const endModal = (win) => {
     n = win ? starsFor(s) : 0,
     /* the next table that is not won yet */
     next = win && TABLES[TABLES.indexOf(T) + 1],
-    main = !win ? `Retry wave ${G.wave} with +${40 * G.wave} coins` : next ? `Next table: ${next.name}` : "All tables";
+    rich = !win && enough(),
+    empty = rich && G.check.tw.filter((t) => !t).length,
+    main = !win
+      ? `Retry wave ${G.wave}${rich ? "" : ` with +${40 * G.wave} coins`}`
+      : next
+        ? `Next table: ${next.name}`
+        : "All tables";
   modal(
-    `<h2>${win ? (s == 10 ? "Not a crumb lost!" : "The cake is safe!") : "They ate the cake!"}</h2>${win ? `<div class="stars">${[0, 1, 2].map((i) => star(i < n)).join("")}</div>` : `<p>You reached wave ${G.wave}.${why()}</p>`}
+    `<h2>${win ? (s == 10 ? "Not a crumb lost!" : "The cake is safe!") : "They ate the cake!"}</h2>${win ? `<div class="stars">${[0, 1, 2].map((i) => star(i < n)).join("")}</div>` : `<p>You reached wave ${G.wave}.${why()}${rich ? ` Your coins are enough for the biggest bottle on every plate, and more wouldn't help. ${empty ? (empty > 1 ? `${empty} plates are still empty.` : "One plate is still empty.") : "Drag a bottle down to sell it, and put another kind there."}` : ""}</p>`}
   <div class="nums"><div><b>${G.kills}</b>bugs beaten</div><div><b>${G.saved}</b>slices saved</div><div><b>${win ? s : G.wave - 1}</b>${win ? "slices left" : "waves cleared"}</div></div>
   <button class="go" id="eMain">${main}</button>${win && first() ? '<button class="go alt" id="eOn">Keep going, endless</button>' : ""}<button class="go alt" id="eNew">Play again</button>${next || !win ? '<button class="go alt" id="eAll">All tables</button>' : ""}`,
     "end",
@@ -357,7 +372,14 @@ const drop = (type, k) => {
   if (!t) {
     ok = build(type, k);
     if (!ok) {
-      word(PLATES[k][0], PLATES[k][1] - 30, "Need " + price(type), "#ffb3a8", 18, 0.7);
+      word(
+        PLATES[k][0],
+        PLATES[k][1] - 30,
+        there(type) ? "Only one of each" : "Need " + price(type),
+        "#ffb3a8",
+        18,
+        0.7,
+      );
       tone(160, 0.14, "square", 0.1, 120);
     }
   } else if (t.type == type) ok = upgrade(k);
@@ -444,7 +466,7 @@ const fresh = (kept) => {
 };
 const frame = (now) => {
   const took = (now - prev) / 1000 || 0,
-    dt = Math.min(0.05, took);
+    dt = Math.max(0, Math.min(0.05, took));
   prev = now;
   if (!ui.modal) {
     ui.t += dt;
@@ -477,15 +499,18 @@ const start = () => {
   if (G.hold) perkModal(G.treats);
   else if (r) pause("Welcome back", `${first() ? "" : `${T.name}. `}Wave ${r.wave} is next.`);
   else if (slicesOn(TABLES[0])) {
-    const none = TABLES.slice(1).every((t) => !slicesOn(t));
+    /* somebody who had won all there were, before there were more */
+    const old = OLD.find((n) => TABLES.every((t, i) => i < n === !!slicesOn(t)));
     tablesModal(
-      none ? `${COUNT[TABLES.length - 1]} new tables!` : "Which table?",
-      none ? "Every one has a trail of its own." : "",
+      old ? `${COUNT[TABLES.length - old]} new tables!` : "Which table?",
+      old === 1 ? "Every one has a trail of its own." : old ? "Umbrellas, one bottle of each, and a cake stand." : "",
     );
   }
   requestAnimationFrame(frame);
 };
-const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+/* so many tables there were at first, and later */
+const OLD = [1, 8];
+const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 /* Back button of the Android app: true if the game used it */
 window.goBack = () => {
   if (ui.modal) return false;

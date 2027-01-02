@@ -291,15 +291,19 @@ export const wet = (w: World, x: number, y: number) => {
 export const asks = (q: Sign): [Good, number] | null => q.goods ?? (q.planks ? ["plank", q.planks] : null);
 /** The other one of a pair was taken. */
 export const gone = (w: World, q: Sign) => !!q.or && w.s.done.includes(q.or);
-/** Signs that stand there now. One of a pair is as good as the other for whatever comes after it. */
+/** That is there, or the other one of its pair: one is as good as the other for whatever comes after it. */
+const there = (w: World, id: string) => w.s.done.includes(id) || w.c.signs.some((o) => o.id === id && gone(w, o));
+/** What is still missing before the last sign turns up. */
+export const missing = (w: World) => {
+  const last = w.c.signs.find((q) => q.last)!;
+  return w.c.signs.filter((q) => last.after?.includes(q.id) && !there(w, q.id));
+};
+/** Signs that stand there now. */
 export const signsNow = (w: World) =>
   w.c.signs.filter((q) => {
     const [x, y] = w.spots[q.id];
     return (
-      !w.s.done.includes(q.id) &&
-      !gone(w, q) &&
-      openAt(w, x, y) &&
-      (!q.after || [...q.after].every((a) => w.s.done.includes(a) || w.c.signs.some((o) => o.id === a && gone(w, o))))
+      !w.s.done.includes(q.id) && !gone(w, q) && openAt(w, x, y) && (!q.after || [...q.after].every((a) => there(w, a)))
     );
   });
 const build = (w: World) => {

@@ -193,6 +193,51 @@ export const testWorker = async (check) => {
     check((await w.ask({ do: "delete", who }, { origin: null })).status === 200, "the app can't delete");
     check(!w.rows().length, "after deleting from the app there is", w.rows());
   }
+  /* hearts: the last word counts, taking back leaves nothing, and deleting takes them along */
+  {
+    const w = await make({ levels }),
+      say = async (all, from = who, head) => (await w.ask({ do: "likes", who: from, all }, head)).status,
+      now_ = () => w.rows("likes").map((r) => `${r.who.slice(0, 2)} ${r.game} ${r.heart} ${r.place} ${r.lang}`).join(); // prettier-ignore
+    check((await say([["pins", 1, "web", "en"], ["town", -1, "web", "fa"]])) === 200, "refuses a heart"); // prettier-ignore
+    await say([["pins", -1, "telegram", "tr"]], other);
+    check(now_() === "a1 pins 1 web en,a1 town -1 web fa,b2 pins -1 telegram tr", "the hearts are", now_());
+    check(Math.abs(w.rows("likes")[0].at - now()) < 5, "a heart came at", w.rows("likes")[0].at);
+    await say([["pins", -1, "web", "en"], ["town", 0, "web", "en"]]); // prettier-ignore
+    check(now_() === "a1 pins -1 web en,b2 pins -1 telegram tr", "after changing their mind", now_());
+    /* One week at the court has no levels, and can be liked all the same */
+    check((await say([["one-week-at-the-court", 1, "web", "en"]])) === 200 && !w.asked(), "a game without levels");
+    for (const no of [
+      [],
+      ["pins"],
+      ["pins", 2, "web", "en"],
+      ["pins", "1", "web", "en"],
+      ["pins", 1, "tv", "en"],
+      ["pins", 1, "web", "EN"],
+      ["pins", 1, "web", null],
+      ["pins", 1, "web", "en", 1],
+      ["../pins", 1, "web", "en"],
+      ["Pins", 1, "web", "en"],
+      ["x".repeat(41), 1, "web", "en"],
+      [7, 1, "web", "en"],
+    ])
+      check((await say([no])) === 400, "takes the heart", JSON.stringify(no));
+    check((await say(Array(101).fill(["pins", 1, "web", "en"]))) === 400, "takes 101 hearts at once");
+    check((await say([["pins", 1, "web", "en"]], who, { origin: null })) === 403, "a heart from nowhere");
+    check((await say([["pins", 1, "app", "en"]], who, { origin: null })) === 200, "takes no heart from the app");
+    check(!read("worker.ts").match(/SELECT[^`"]*\bFROM likes/), "the Worker reads hearts");
+    const text = show([], LEVELS, { likes: w.rows("likes") }).join("\n");
+    check(
+      text.includes("pins                         1     1") &&
+        text.includes("a1a1a1, played 0 games, web, en") &&
+        text.includes("hearts: one-week-at-the-court, pins"),
+      "shows the hearts as",
+      text,
+    );
+    check((await w.ask({ do: "delete", who })).status === 200, "deleting hearts");
+    check(now_() === "b2 pins -1 telegram tr", "after deleting there are the hearts", now_());
+    w.db.exec("UPDATE days SET n = 25000");
+    check((await say([["town", 1, "web", "en"]])) === 507 && !now_().includes("town"), "no limit a day for hearts");
+  }
   /* new levels need nothing here */
   {
     let list = levels;

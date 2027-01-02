@@ -20,6 +20,8 @@ linked devices, the tries or the bot: a table, a number and an address of its ow
 - **In Pull the pin and Save the dog also how it was played**, solved or lost: the same text as in "Send us this try" (`packed` in `src/try.ts` of the
   game), so which pins or lines and when, how it ended, tries and hints. With the same random number. A device sends the first one it loses at each level, and the first
   one for each number of stars. The service in [tries](../tries) knows nothing of it, and stays without numbers.
+- **Which games somebody likes:** the hearts and "Not for me" of the start page, as they are at that moment, with the same random number, the place and the
+  language. So one can see who likes what: which device, and what it played. Not who that person is. The hearts themselves also work when this is switched off.
 - **Not sent:** a name, an address, the kind of device, what somebody did in a level of the other games, levels of the day, endless ones, and "One week at the court".
   Whoever only plays solved levels again, without more stars, sends nothing.
 
@@ -36,6 +38,8 @@ linked devices, the tries or the bot: a table, a number and an address of its ow
   results any more.
 - **Results stay:** nothing deletes them by itself, only "Delete what I sent" does.
 - The Worker gives nothing out. Only the account's owner can read the table.
+
+- **Hearts:** one row for each device and game, with the day and time. Another one replaces it, taking it back deletes it. "Delete what I sent" deletes them, too.
 
 ## Limits
 
@@ -64,7 +68,7 @@ has the switch, on the website and in Telegram. While the file is empty, nothing
 ## Look at it
 
 ```bash
-pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 d1 execute results --remote --json --command "SELECT * FROM results" > /tmp/results.json
+pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4.177.0 d1 execute results --remote --json --command "SELECT * FROM results; SELECT * FROM likes" > /tmp/results.json
 node results/show.mjs /tmp/results.json                 # everything
 node results/show.mjs /tmp/results.json number-tower    # only this game
 ```

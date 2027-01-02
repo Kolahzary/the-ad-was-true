@@ -19,6 +19,7 @@ import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { cast, icon } from "./figures";
+import { mean, press } from "./keys";
 import { water } from "./places";
 import { begin, goal, leadsOut, now, perform, starsFor } from "./play";
 import { never, react, REACTIONS } from "./reactions";
@@ -49,6 +50,8 @@ let scene: Scene = levels[0],
   /** Which letters are chosen, by their place, and whether a finger is drawing them. */
   path: number[] = [],
   swiping = false,
+  /** Whether the last letter came from a keyboard. */
+  typed = false,
   at: [number, number] | null = null,
   /** How near the finger came to each letter of a swipe. */
   near = new Map<number, number>(),
@@ -241,7 +244,9 @@ const caption = () => {
   if (el.textContent !== t) el.textContent = t;
   el.classList.toggle("think", thinking);
 };
+const real = (w: string) => isThing(w) || !!REACTIONS[w];
 const submit = () => {
+  if (typed) path = mean(path, have(), real);
   const w = word();
   if (w.length < 2) {
     drop();
@@ -748,8 +753,9 @@ const letterAt = (x: number, y: number, far: number, any = false): number => {
 };
 let down: { id: number; first: number; moved: boolean } | null = null;
 const playing = () => mode === "play" && !S.out;
-const add = (i: number) => {
-  path.push(i);
+const add = (i: number, before = path) => {
+  typed = false;
+  path = [...before, i];
   pluck(path.length - 1);
   paint();
 };
@@ -803,12 +809,12 @@ const moved = (x: number, y: number) => {
 /** The letters a swipe means. When they make no word, but do without the one or two that it only brushed, those are left out. */
 const meant = (): number[] => {
   const text = (p: number[]) => p.map((i) => scene.letters[i]).join(""),
-    real = (p: number[]) => p.length > 1 && (isThing(text(p)) || !!REACTIONS[text(p)]);
-  if (real(path)) return path;
+    fine = (p: number[]) => p.length > 1 && real(text(p));
+  if (fine(path)) return path;
   const brushed = path.slice(1, -1).filter((i) => (near.get(i) ?? 0) > 9),
     less = [...brushed.map((i) => [i]), ...brushed.flatMap((i, k) => brushed.slice(k + 1).map((j) => [i, j]))]
       .map((out) => path.filter((i) => !out.includes(i)))
-      .find(real);
+      .find(fine);
   return less ?? path;
 };
 addEventListener("pointerup", (e) => {
@@ -867,13 +873,16 @@ addEventListener("keydown", (e) => {
   if (!playing()) return;
   if (/^\p{L}$/u.test(k)) {
     wake();
-    const i = [...have()].findIndex((c, n) => c === (V.key ?? ((q) => q.toUpperCase()))(k) && !path.includes(n));
-    if (i >= 0) {
+    /* a key that is held down doesn't go back and forth between two near letters */
+    if (e.repeat && V.near) return;
+    const next = press(k, path, have());
+    if (next) {
       /* Enter shall take the word now, and not press the button that was used last */
       (document.activeElement as HTMLElement | null)?.blur();
       swiping = false;
       idle = 0;
-      add(i);
+      add(next.pop()!, next);
+      typed = true;
     } else play("no");
   } else if (k === "Backspace") {
     path.pop();

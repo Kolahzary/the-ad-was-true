@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { FACES, LEVELS, SETS, counted, faceOf } from "../tools/faces.mjs";
 import { lock } from "../tools/lock.mjs";
+import { result } from "../tools/patience.mjs";
 import { begin, parts, through } from "../tools/parts.mjs";
 import { basedOn } from "../tools/texts.mjs";
+import { frames } from "./frames.ts";
 import { Clock } from "./speed.ts";
 /* one of the eight that want to publish at the same moment, further down */
 if (process.argv[4] === "lock") {
@@ -28,6 +30,16 @@ if (process.argv[4] === "part") {
   console.log("slow, and through");
   process.exit(0);
 }
+/* and one that is through while nobody listens. It ends as soon as somebody does */
+if (process.argv[4] === "heard") {
+  const dir = process.argv[5];
+  begin(["all of it"]);
+  through("all of it");
+  await new Promise((sent) => process.send({}, sent));
+  writeFileSync(join(dir, "through"), "");
+  while (!existsSync(join(dir, "listens"))) await new Promise((on) => setTimeout(on, 20));
+  process.exit(0);
+}
 const ROOT = join(import.meta.dirname, ".."),
   read = (f) => readFileSync(join(ROOT, f), "utf8"),
   code = read("shared/between.js");
@@ -40,6 +52,18 @@ const ok = (yes, ...t) => {
 };
 /* ---------- a test shared out over several processes: runs along with everything else here, and is looked at in the end ---------- */
 const slow = parts(3, ["part"], { file: import.meta.filename, quiet: 10 });
+/* whoever waits is busy for longer than a part may be silent. The part had said that it is through, and is not stopped for that */
+{
+  const dir = mkdtempSync(join(tmpdir(), "heard-")),
+    heard = parts(1, ["heard", dir], { file: import.meta.filename, quiet: 1 }),
+    from = Date.now();
+  while (!existsSync(join(dir, "through")) || Date.now() - from < 1200)
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  writeFileSync(join(dir, "listens"), "");
+  const { faults, failed } = await heard;
+  ok(!failed && !faults.length, "a part that was through is stopped, because nobody listened", faults);
+  rmSync(dir, { recursive: true });
+}
 /* ---------- the speed button ---------- */
 {
   const said = [],
@@ -108,6 +132,7 @@ const NEVER_LOST = [
   "fins-or-shoes",
   "magicians-rings",
   "spell-your-way-out",
+  "spell-your-way-out-tr",
   "spell-your-way-out-fa",
   "the-long-net",
   "the-mending-shop",
@@ -183,6 +208,17 @@ for (const g of GAMES) {
     "a tile without a title or text",
     tiles(),
   );
+  /* on no start page two games have the same name: a game made in one language stands beside the translated name of another */
+  for (const l of ["en", "tr", "fa"]) {
+    const texts = l === "en" ? {} : JSON.parse(read(`site/texts/${l}.json`)),
+      names = tiles().map((t) => (t.only ? t.title : (texts[t.title] ?? t.title)));
+    ok(
+      new Set(names).size === names.length,
+      l,
+      "two games are called",
+      names.filter((n, i) => names.indexOf(n) < i),
+    );
+  }
 }
 
 /* ---------- the copy for offline: on the website, never in the app ---------- */
@@ -238,7 +274,7 @@ for (const [src, want] of [
   /* sent through a chat, it may come back with words around it and broken into lines */
   for (const c of [code, `My games: ${code} bye`, code.replace(/(.{40})/g, "$1\n")])
     ok(JSON.stringify((await unpack(c)).saves) === JSON.stringify(saves), "came back different");
-  ok(describe(saves) === "239 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
+  ok(describe(saves) === "243 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
   ok(describe({}) === "nothing yet", "nothing is", describe({}));
 
   const says = async (c) =>
@@ -755,7 +791,7 @@ for (const g of GAMES) ok(all(g).includes("between.played("), g, "does not say t
   ok(shut.between.last() === null, "a private window");
 }
 /** The start page with these saves: the text on the card (null: no card) and on the tiles. The page's own script runs on a few stand-in elements. */
-const start = (stored) => {
+const start = (stored, { host = "a.b", navigator = {} } = {}) => {
   const html = read("site/index.html"),
     el = () => ({
       textContent: "",
@@ -765,12 +801,25 @@ const start = (stored) => {
         this.on[n] = f;
       },
     }),
+    list = () => ({
+      children: [],
+      classList: { toggle() {} },
+      append() {},
+      before() {},
+      replaceChildren() {},
+    }),
     ids = {},
     id = (n) => (ids[n] ??= el()),
-    card = { ...el(), parts: { img: el(), h2: el(), b: el() }, querySelector: (q) => card.parts[q] };
+    card = {
+      ...el(),
+      parts: { img: el(), h2: el(), b: el() },
+      querySelector: (q) => card.parts[q],
+      getAttribute: () => card.href,
+    };
   ids.last = card;
   ids.note = { ...el(), dataset: { note: html.match(/id="note" data-note="(\d+)"/)[1] } };
   const on = {};
+  const all = list();
   const tiles = [
     ...html.matchAll(/<a class="game" href="([^"]+)"[\s\S]*?src="([^"]+)"[\s\S]*?<h2>([^<]+)<[\s\S]*?<b id="(\w+)">/g),
   ].map(([, href, src, name, b]) => {
@@ -778,7 +827,7 @@ const start = (stored) => {
       href,
       marked: false,
       getAttribute: () => href,
-      closest: () => t,
+      closest: (q) => ({ "a.game": t, ul: all })[q] ?? null,
       querySelector: (q) => ({ b: id(b), img: { getAttribute: () => src }, h2: { textContent: name }, ".pic": pic })[q],
     };
     const pic = {
@@ -789,13 +838,20 @@ const start = (stored) => {
   });
   const w = {
     localStorage: stored,
-    location: { host: "a.b", pathname: "/index.html" },
+    location: { host, pathname: "/index.html" },
+    navigator,
     addEventListener: (n, f) => {
       (on[n] ??= []).push(f);
     },
     innerWidth: 360,
     innerHeight: 640,
-    document: { getElementById: id, querySelectorAll: () => tiles, querySelector: () => null },
+    document: {
+      getElementById: id,
+      /* the order of the tiles and the hearts on them are looked at in a browser, see "hearts" in tools/browser.mjs */
+      querySelectorAll: (q) => ({ "[data-like]": [], "#more [data-like]": [], "#more button": [], ".mine [data-send]": [] })[q] ?? tiles, // prettier-ignore
+      querySelector: () => null,
+      createElement: () => list(),
+    },
   };
   w.window = w;
   createContext(w);
@@ -806,6 +862,7 @@ const start = (stored) => {
     fire: (n, e = {}) => (on[n] ?? []).forEach((f) => f(e)),
     marked: () => tiles.filter((t) => t.marked).map((t) => t.href.split("/")[0]),
     note: () => !ids.note.hidden,
+    sends: !ids.share.hidden,
     read: () => ids.noted.on.click(),
     card: card.hidden
       ? null
@@ -841,9 +898,15 @@ const start = (stored) => {
     "army-and-gates/index.html | pictures/army-and-gates.jpg | Army and gates | You have just started",
   );
   is(on("picnic-panic"), "picnic-panic/index.html | pictures/picnic-panic.jpg | Picnic Panic | Wave 5 is waiting");
+  /* the game on the card can be sent where there is a way to do it, and not in the app, which knows none yet */
+  const last = { ...old, lastGame: '{"game":"pull-the-pin","at":""}' },
+    sends = (navigator, host) => start(last, { navigator, host }).sends;
+  ok(sends({ share() {} }) && sends({ clipboard: {} }), "the website can't send a game");
+  ok(!sends({}), "a button to send that does nothing");
+  ok(!sends({ clipboard: {} }, "appassets.androidplatform.net"), "the app has a button to send");
   const picnic = (more) => on("picnic-panic", "", { picnicBest: "7", ...more })?.split(" | ")[3];
-  is(picnic({}), "2 of 24 stars");
-  is(picnic({ picnicTables: '{"done":{"fork":3},"runs":{},"at":"wasps"}' }), "5 of 24 stars");
+  is(picnic({}), "2 of 33 stars");
+  is(picnic({ picnicTables: '{"done":{"fork":3},"runs":{},"at":"wasps"}' }), "5 of 33 stars");
   is(picnic({ picnicTables: '{"done":{"fork":3},"runs":{"wasps":{"wave":4}},"at":"wasps"}' }), "Wave 4 is waiting");
 }
 
@@ -870,6 +933,7 @@ const start = (stored) => {
       "keep-them-warm",
       "the-last-train",
       "spell-your-way-out",
+      "spell-your-way-out-tr",
       "spell-your-way-out-fa",
       "the-bus-that-grows",
       "one-week-at-the-court",
@@ -910,6 +974,7 @@ const start = (stored) => {
       warm: ___,
       train: ____,
       spell: _____,
+      spelltr: _spelltr,
       bus: ______,
       court: _______,
       bar: ________,
@@ -1213,6 +1278,37 @@ for (const [what, more, persisted, game, want] of [
 }
 
 {
+  /* publishing waits as long as GitHub still works on the tests, tools/patience.mjs: [what the check says, is there a run] look after look */
+  const waits = async (...looks) => {
+    let i = 0;
+    const at = () => {
+      const look = looks[Math.min(i, looks.length - 1)];
+      if (look === "away") throw new Error("GitHub is away");
+      return look;
+    };
+    const now = result({ tests: () => at()[0], running: () => at()[1], pause: async () => void i++ });
+    return [await now.catch((e) => e.message), i];
+  };
+  const late = Array.from({ length: 300 }, () => ["missing", true]);
+  const [won, looks] = await waits(...late, ["success", false]);
+  ok(won === "success" && looks === 300, "publishing gives up while the tests wait for machines:", won, looks);
+  ok((await waits(...late, ["failure", false]))[0] === "failure", "red tests are not seen after a long wait");
+  ok((await waits(["success", false]))[1] === 0, "it waits although the tests are green");
+  const [none, after] = await waits(["missing", false]);
+  ok(none !== "success" && after === 40, "without a run it waits", after, "looks:", none);
+  const [never, all] = await waits(["missing", true]);
+  ok(never !== "success" && all === 720, "a run that never ends holds the lock for", all, "looks:", never);
+  /* GitHub or the internet away for a moment: go on. Away for longer: say so */
+  const away = (n) => Array(n).fill("away");
+  const [back] = await waits(["missing", true], ...away(4), ["missing", true], ...away(4), ["success", false]);
+  ok(back === "success", "publishing gives up when GitHub is away for a moment:", back);
+  const [gone, tried] = await waits(["missing", true], ...away(5), ["success", false]);
+  ok(gone === "GitHub is away" && tried === 5, "GitHub is away, and publishing waits on:", gone, tried);
+  const [, dull] = await waits(...Array(20).fill(["missing", false]), "away", ["missing", false]);
+  ok(dull === 41, "a question that failed counts as a look without a run:", dull);
+}
+
+{
   /* only one publishes at a time, tools/lock.mjs: two computers and a GitHub of our own, in folders. Seconds instead of minutes */
   const dir = mkdtempSync(join(tmpdir(), "lock-")),
     git = (where, ...a) => {
@@ -1367,6 +1463,16 @@ for (const [what, more, persisted, game, want] of [
   ok(failed && faults.length === 2, "a part that hangs and one that was ended both fail the test", faults);
   ok(/part 1 of 3 was stopped.*Missing: 0 second$/.test(faults[0]), "doesn't say which part hangs", faults);
   ok(/part 2 of 3 was ended by SIGKILL.*Missing: 1 second$/.test(faults[1]), "doesn't say who was ended", faults);
+}
+/* a frame is never longer than a tenth of a second, and never goes backwards, also when the clock does */
+{
+  const asked = [],
+    got = [];
+  globalThis.requestAnimationFrame = (f) => asked.push(f);
+  frames((dt) => got.push(+dt.toFixed(3)));
+  for (const now of [5000, 5016, 4200, 4216, 9000]) asked.pop()(now);
+  delete globalThis.requestAnimationFrame;
+  ok(got.join() === "0.1,0.016,0,0.016,0.1" && asked.length === 1, "the frames were as long as", got);
 }
 if (bad) process.exit(1);
 console.log(

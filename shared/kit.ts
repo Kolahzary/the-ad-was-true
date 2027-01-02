@@ -9,6 +9,7 @@ export const show = (id: string, on: boolean) => {
 };
 export const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
+export * from "./frames.ts";
 export * from "./saved.ts";
 
 /* ---------- sound ---------- */
@@ -342,7 +343,14 @@ export const settle = (c: HTMLElement) => {
     };
   const caught = (e: MouseEvent) => {
     const r = c.getBoundingClientRect();
-    if (between.level?.lost || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+    if (
+      c.hidden ||
+      between.level?.lost ||
+      e.clientX < r.left ||
+      e.clientX > r.right ||
+      e.clientY < r.top ||
+      e.clientY > r.bottom
+    )
       return;
     e.stopPropagation();
     e.preventDefault();
@@ -386,14 +394,4 @@ export const fingers = (on: HTMLElement) => {
   for (const k of ["pointerup", "pointercancel"] as const)
     addEventListener(k, (e) => down.delete(e.pointerId) && (last = performance.now()), true);
   return () => down.size > 0 || performance.now() - last < 800;
-};
-export const frames = (tick: (dt: number) => void) => {
-  let prev = 0;
-  const frame = (now: number) => {
-    const dt = Math.min(0.1, (now - prev) / 1000 || 0);
-    prev = now;
-    tick(dt);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
 };

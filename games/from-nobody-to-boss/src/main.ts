@@ -123,17 +123,22 @@ const say = (name: string, text = "", more = "") => {
 /** Level, coins and hands, and what can be pressed. */
 const strip = () => {
   const n = s.friend ? 2 : 1,
+    /* whoever has more than the chair needs is not "7 of 6" */
+    top = w.deals[R.TOP]!.lv!,
     has = Array.from({ length: n }, (_, i) => (s.held[i] ? icon(s.held[i]) : `<u></u>`)).join("");
   $("strip").innerHTML =
-    `<div><i>${t("Level")}</i><b>${t("{n}<small> of {all}</small>", { n: s.level, all: w.deals[R.TOP]!.lv! })}</b></div><div><i>${t("Coins")}</i><b>${icon("coin")}${figures(s.coins)}</b></div><div><i>${t(n > 1 ? "Four hands" : "Hands")}</i><b>${has}</b></div><div class="${s.heart ? "" : "no"}"><i>${t("Heart")}</i><b>${icon("heart")}</b></div>`;
+    `<div><i>${t("Level")}</i><b>${s.level > top ? figures(s.level) : t("{n}<small> of {all}</small>", { n: s.level, all: top })}</b></div><div><i>${t("Coins")}</i><b>${icon("coin")}${figures(s.coins)}</b></div><div><i>${t(n > 1 ? "Four hands" : "Hands")}</i><b>${has}</b></div><div class="${s.heart ? "" : "no"}"><i>${t("Heart")}</i><b>${icon("heart")}</b></div>`;
   ($("back") as HTMLButtonElement).disabled = !past.length && !thrown;
   const r = pick < 0 || pick === R.SLEEP ? null : R.trip(w, s, pick),
-    bed = mode === "play" && R.canSleep(w, s) && (pick < 0 || pick === R.SLEEP) && !busy();
+    none = R.moves(w, s).length === 1,
+    bed = mode === "play" && R.canSleep(w, s) && !busy() && (!r || (!!r.no && (none || tomorrow(pick, r.no))));
   ($("do") as HTMLButtonElement).disabled = !bed && (!r || !!r.no);
-  $("do").innerHTML = bed ? `${icon("moon")}${t(pick < 0 ? "Sleep" : "Good night!")}` : t(r && !r.no ? "Go!" : "Go");
+  $("do").innerHTML = bed
+    ? `${icon("moon")}${t(pick === R.SLEEP ? "Good night!" : "Sleep")}`
+    : t(r && !r.no ? "Go!" : "Go");
   $("do").classList.toggle("bed", bed);
   /* nothing else is left today */
-  $("do").classList.toggle("now", bed && R.moves(w, s).length === 1);
+  $("do").classList.toggle("now", bed && none);
   const n1 = days.indexOf(day) + 1;
   $("sub").textContent = isToday()
     ? t("Hill of the day")
@@ -422,7 +427,10 @@ const hint = () => {
   tip = a.way[0];
 };
 /** What sleep is good for. */
-const TOMORROW: R.No[] = ["done", "gone", "late", "shut"];
+const TOMORROW: R.No[] = ["done", "gone", "late", "shut"],
+  /* what there is only once is over when it is done, but not when it was only too late for it */
+  tomorrow = (i: number, no: R.No) =>
+    TOMORROW.includes(no) && R.canSleep(w, s) && !(no === "done" && R.once(w.deals[i]));
 const choose = (i: number) => {
   pick = i;
   tip = -1;
@@ -436,9 +444,7 @@ const choose = (i: number) => {
   say(
     t(PLACES[d.id].name),
     i === R.TOP ? t("The old boss gives you the chair.") : about(d),
-    r.no
-      ? `${wont(w, i, r.no)}${TOMORROW.includes(r.no) && R.canSleep(w, s) && !R.once(d) ? ` ${t("Tomorrow is another day.")}` : ""}`
-      : journey(d, r),
+    r.no ? `${wont(w, i, r.no)}${tomorrow(i, r.no) ? ` ${t("Tomorrow is another day.")}` : ""}` : journey(d, r),
   );
   strip();
 };
@@ -660,10 +666,18 @@ cv.addEventListener("click", (e) => {
   play("tap");
   choose(i);
 });
-$("do").onclick = () => {
+let asked = -Infinity;
+$("do").onclick = (e) => {
   wake();
-  if (pick >= 0) act(pick);
-  else if (mode === "play" && !busy() && R.canSleep(w, s)) (play("tap"), choose(R.SLEEP));
+  /* a double tap on "Sleep" is not a yes */
+  if (pick === R.SLEEP && e.timeStamp - asked < 500) return;
+  /* "Sleep" also stands there beside a place that is shut for today: it asks first, like always */
+  if (pick >= 0 && (pick === R.SLEEP || !$("do").classList.contains("bed"))) act(pick);
+  else if (mode === "play" && !busy() && R.canSleep(w, s)) {
+    asked = e.timeStamp;
+    play("tap");
+    choose(R.SLEEP);
+  }
 };
 $("back").onclick = () => {
   wake();
