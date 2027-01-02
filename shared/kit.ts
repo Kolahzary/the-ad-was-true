@@ -342,7 +342,14 @@ export const settle = (c: HTMLElement) => {
     };
   const caught = (e: MouseEvent) => {
     const r = c.getBoundingClientRect();
-    if (between.level?.lost || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+    if (
+      c.hidden ||
+      between.level?.lost ||
+      e.clientX < r.left ||
+      e.clientX > r.right ||
+      e.clientY < r.top ||
+      e.clientY > r.bottom
+    )
       return;
     e.stopPropagation();
     e.preventDefault();

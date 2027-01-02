@@ -2,7 +2,25 @@
 import { $ } from "../../../shared/kit";
 import { TAU, clamp, hyp, lerp } from "../../../shared/maths.ts";
 import { c, cv, decals, flies, parts, rnd, ui } from "./effects.js";
-import { AIR, BUGS, CAKE, G, H, MAXLV, PLATES, T, W, WAYS, first, place, stat, upCost, waveOf } from "./rules.js";
+import {
+  AIR,
+  BUGS,
+  CAKE,
+  G,
+  H,
+  MAXLV,
+  PLATES,
+  T,
+  W,
+  WAYS,
+  first,
+  place,
+  stat,
+  there,
+  top,
+  upCost,
+  waveOf,
+} from "./rules.js";
 import { at, round } from "./trails.js";
 
 /* ---------- drawing ---------- */
@@ -362,6 +380,73 @@ const legs = (g, n, len, ph, w, col) => {
       );
     }
 };
+/** The umbrella, a little turned to us, so that one sees who walks under it. */
+const brolly = (g, x, y, s = 1) => {
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  line(
+    g,
+    [
+      [0, 20],
+      [0, -8],
+    ],
+    INK,
+    3.4,
+  );
+  /* six pieces, from the tip to the edge, and the edge hangs in little bows */
+  const X = [-30, -21, -8, 8, 21, 30],
+    path = () => {
+      g.beginPath();
+      g.moveTo(-30, 4);
+      g.quadraticCurveTo(-26, -24, 0, -26);
+      g.quadraticCurveTo(26, -24, 30, 4);
+      for (let i = 4; i >= 0; i--) g.quadraticCurveTo((X[i] + X[i + 1]) / 2, -3, X[i], 4);
+      g.closePath();
+    };
+  outline(g, path, "#3f8fe0");
+  g.save();
+  path();
+  g.clip();
+  g.fillStyle = "#fff";
+  for (const i of [0, 2, 4]) {
+    g.beginPath();
+    g.moveTo(0, -26);
+    g.quadraticCurveTo(X[i] * 0.95, -20, X[i], 6);
+    g.lineTo(X[i + 1], 6);
+    g.quadraticCurveTo(X[i + 1] * 0.95, -20, 0, -26);
+    g.fill();
+  }
+  g.restore();
+  el(g, 0, -27, 2.6, 3.4, INK);
+  g.restore();
+};
+/** The high cake stand. Whoever stands on it is drawn so much higher. */
+const UP = 17;
+const stand = (g, x, y) => {
+  el(g, x + 4, y + 13, 30, 12, "rgba(24,54,100,.28)");
+  outline(
+    g,
+    () => {
+      g.beginPath();
+      g.moveTo(x - 20, y + 14);
+      g.quadraticCurveTo(x - 4, y + 10, x - 5, y - 4);
+      g.lineTo(x + 5, y - 4);
+      g.quadraticCurveTo(x + 4, y + 10, x + 20, y + 14);
+      g.quadraticCurveTo(x, y + 21, x - 20, y + 14);
+      g.closePath();
+    },
+    "#ff9fb6",
+  );
+  el(g, x, y - UP + 7, 34, 18, INK);
+  el(g, x, y - UP + 6, 32, 16.5, "#ff7f9c");
+  el(g, x, y - UP + 3, 32, 16.5, "#ffd3de");
+  el(g, x, y - UP + 3, 24, 11.5, "#fff");
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU;
+    el(g, x + Math.cos(a) * 28, y - UP + 3 + Math.sin(a) * 14, 2, 1.5, "#ff7f9c");
+  }
+};
 const bug = (g, b) => {
   const t = G.t,
     ph = t * b.sp * (b.chill > 0 ? b.slow : 1) * 0.28 + b.ph,
@@ -411,6 +496,48 @@ const bug = (g, b) => {
       for (const s of [-1, 1]) {
         el(g, 10.5, s * 3, 2.5, 2.4, "#fff");
         el(g, 11.5, s * 3, 1.2, 1.3, INK);
+      }
+    }
+    if (b.type == "brolly") {
+      legs(g, 3, 15, ph * mv, 2.4, INK);
+      el(g, 11, 0, 6.5, 6.8, INK);
+      el(g, 11, 0, 5.3, 5.6, "#4a7d3a");
+      el(g, -2, 0, 13.5, 11.5, INK);
+      el(g, -2, 0, 12, 10, "#7cc35a");
+      for (const x of [-9, -3, 3])
+        line(
+          g,
+          [
+            [x, -8.5 + Math.abs(x + 2) * 0.35],
+            [x, 8.5 - Math.abs(x + 2) * 0.35],
+          ],
+          "#4a7d3a",
+          2,
+        );
+      for (const s of [-1, 1]) {
+        el(g, 13.5, s * 3.2, 2.5, 2.4, "#fff");
+        el(g, 14.6, s * 3.2, 1.2, 1.3, INK);
+      }
+      /* shut: under his arm */
+      if (!b.cover) {
+        line(
+          g,
+          [
+            [-17, 9],
+            [12, 12],
+          ],
+          INK,
+          7,
+        );
+        line(
+          g,
+          [
+            [-15, 9.2],
+            [6, 11.4],
+          ],
+          "#3f8fe0",
+          4,
+        );
       }
     }
     if (b.type == "beetle" || b.type == "stag") {
@@ -949,6 +1076,10 @@ const paintBg = () => {
     g.restore();
   }
   for (const [x, y] of PLATES) {
+    if (PLATES[T.stand]?.[0] === x && PLATES[T.stand][1] === y) {
+      stand(g, x, y);
+      continue;
+    }
     el(g, x + 3, y + 8, 30, 20, "rgba(24,54,100,.28)");
     el(g, x, y + 4, 29, 19.5, "#c3cfde");
     el(g, x, y + 1, 29, 19.5, "#fff");
@@ -995,6 +1126,7 @@ const map = (g, t, w, h) => {
   for (const v of t.ways) line(g, round(v.in, 38), "#f9b935", 40);
   if (t.id != "cake") for (const a of t.air) (g.setLineDash([4, 34]), line(g, a, INK, 14), g.setLineDash([]));
   for (const [x, y] of t.plates) (el(g, x, y, 27, 19, "#9fb0c4"), el(g, x, y - 3, 25, 17, "#fff"));
+  if (t.stand !== undefined) stand(g, ...t.plates[t.stand]);
   g.translate(...t.cake);
   g.scale(1.25, 1.25);
   g.translate(-t.cake[0], -t.cake[1]);
@@ -1016,6 +1148,7 @@ const signs = (g) => {
       g.scale(k, k);
       bug(g, {
         type,
+        cover: !!BUGS[type].cover,
         k: BUGS[type],
         x: 0,
         y: 0,
@@ -1082,8 +1215,12 @@ const draw = (dt) => {
         src = d && d.from != null ? G.tw[d.from] : null,
         mergeable =
           t &&
-          (src ? t != src && t.type == src.type && t.lv == src.lv && t.lv < MAXLV : t.type == placing && t.lv < MAXLV);
+          (src
+            ? t != src && t.type == src.type && t.lv == src.lv && t.lv < top(i)
+            : t.type == placing && t.lv < top(i));
       if (t && !mergeable) return;
+      /* not where it can't stand: too big for the cake stand, or its like stands somewhere already */
+      if ((src?.lv ?? 1) > top(i) || (!src && !t && there(placing))) return;
       const k = i == hot ? 1.25 : 1 + Math.sin(ui.t * 7) * 0.05;
       g.strokeStyle = mergeable ? "#ffc935" : "#fff";
       g.lineWidth = i == hot ? 7 : 5;
@@ -1105,7 +1242,7 @@ const draw = (dt) => {
     g.setLineDash([]);
   };
   if (d && d.moved) {
-    const t = { type: d.type, lv: d.lv || 1 };
+    const t = { type: d.type, lv: d.lv || 1, i: hot };
     if (hot >= 0) rg(t, ...PLATES[hot]);
     else if (d.y < 630) rg(t, d.x, d.y);
   } else if (ui.hover >= 0 && G.tw[ui.hover]) rg(G.tw[ui.hover], G.tw[ui.hover].x, G.tw[ui.hover].y);
@@ -1135,7 +1272,20 @@ const draw = (dt) => {
     }
   if (!first() && !G.active && !G.over) signs(g);
   const bs = [...G.bugs].sort((a, b) => a.y - b.y);
+  /* who stays dry: everybody in this ring */
+  for (const b of bs)
+    if (b.cover) {
+      el(g, b.x, b.y, b.k.cover, b.k.cover, "rgba(120,190,255,.2)");
+      g.strokeStyle = "rgba(63,143,224,.75)";
+      g.lineWidth = 2;
+      g.setLineDash([7, 7]);
+      g.beginPath();
+      g.arc(b.x, b.y, b.k.cover, 0, TAU);
+      g.stroke();
+      g.setLineDash([]);
+    }
   for (const b of bs) if (!b.k.fly && !b.k.boss) bug(g, b);
+  for (const b of bs) if (b.cover) brolly(g, b.x, b.y - 22 + Math.sin(G.t * 6 + b.ph) * 1.5);
   if (ui.blastV) {
     const v = ui.blastV;
     for (let i = 0; i < 16; i++) {
@@ -1162,7 +1312,8 @@ const draw = (dt) => {
     }
     if (d && d.moved && d.from === t.i) g.globalAlpha = 0.3;
     g.save();
-    g.translate(t.x + (t.no > 0 ? Math.sin(t.no * 70) * 4 : 0), t.y);
+    const high = T.stand === t.i;
+    g.translate(t.x + (t.no > 0 ? Math.sin(t.no * 70) * 4 : 0), t.y - (high ? UP : 0));
     el(g, 3, 3, 17, 8, "rgba(24,54,100,.25)");
     tower(g, t.type, t.lv, t.look, t.rec, t.pop, Math.sin(ui.t * 2.4 + t.i) * 0.02);
     for (let i = 0; i < t.lv; i++) {
@@ -1211,7 +1362,7 @@ const draw = (dt) => {
   for (const b of bs) if (b.k.fly) bug(g, b);
   if (!ui.modal && !d)
     for (const t of G.tw)
-      if (t && t.lv < MAXLV && G.coins >= upCost(t)) {
+      if (t && t.lv < top(t.i) && G.coins >= upCost(t)) {
         const y = t.y + 25 + Math.sin(ui.t * 5 + t.i) * 1.5,
           s = upCost(t) + "",
           w = 26 + s.length * 9;

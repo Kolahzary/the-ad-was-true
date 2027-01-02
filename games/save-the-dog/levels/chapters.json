@@ -148,5 +148,17 @@
     "title": "The other 99%",
     "blurb": "The ad says only 1% can do this. You have done 150 levels, so who is counting?",
     "levels": ["grand-tour", "family-photo", "clockwork", "the-real-ad", "good-night"]
+  },
+  {
+    "id": "32",
+    "title": "In bloom",
+    "blurb": "Bees go to a flower first. They look for him when it is empty, or when they can't get to it.",
+    "levels": ["sweet-tooth", "keep-it-open", "not-for-all", "back-door", "dinner-time"]
+  },
+  {
+    "id": "33",
+    "title": "Full bloom",
+    "blurb": "The flowers again, and everything you know: planks, bombs, boulders and a long walk home.",
+    "levels": ["open-garden", "buying-time", "a-present", "boulder-lid", "over-the-flowers"]
   }
 ]

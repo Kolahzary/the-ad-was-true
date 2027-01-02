@@ -121,8 +121,8 @@ const vaseBody = (g: G, c: string) => {
   curve(g, "M-8 -34H8C7 -26 17 -20 15 -9C14 -2 10 0 0 0C-10 0 -14 -2 -15 -9C-17 -20 -7 -26 -8 -34Z", 0, 0, c, 2.6);
   curve(g, "M-10 -9C-11 -16 -7 -19 -5 -23", 0, 0, null, 2.8, "rgba(255,255,255,.6)");
 };
-/** What can stand on a shelf or in front of a mirror. Bottom in the middle, at most 40 high. */
-const small = (g: G, what: string, c: string, lit: boolean, t: number) => {
+/** What can stand on a shelf or in front of a mirror. Bottom in the middle, at most 40 high. In the mirror one sees its back. */
+const small = (g: G, what: string, c: string, lit: boolean, t: number, back = false) => {
   if (what === "vase") vaseBody(g, c);
   else if (what === "candle") {
     oval(g, 0, -2, 14, 4.5);
@@ -161,7 +161,12 @@ const small = (g: G, what: string, c: string, lit: boolean, t: number) => {
     oval(g, 0, -10, 13, 11);
     done(g, "#b9783f", 2.6);
     oval(g, 0, -25, 12, 11);
-    done(g, "#c98a4f", 2.6);
+    done(g, back ? "#b9783f" : "#c98a4f", 2.6);
+    if (back) {
+      oval(g, 0, -6, 4.5, 4);
+      done(g, "#c98a4f", 2);
+      return;
+    }
     for (const s of [-1, 1]) (oval(g, s * 4, -27, 1.6), done(g, C.ink, 0));
     oval(g, 0, -22, 3, 2);
     done(g, C.ink, 0);
@@ -601,7 +606,7 @@ export const KINDS: Record<string, Kind> = {
         g.translate((i - 1) * 31, -97);
         g.scale(0.86, 0.86);
         g.globalAlpha = 0.86;
-        small(g, q, st.c, st.litM, t);
+        small(g, q, st.c, st.litM, t, true);
         g.restore();
       });
       g.restore();
