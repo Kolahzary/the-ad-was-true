@@ -103,6 +103,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `tools/play.mjs`                       | Plays a game with a finger, step by step, and keeps pictures: for looking at something without writing a test |
 | `tools/comments.mjs`                   | The open comments of a pull request, and answering them. `tools/publish.mjs` brings nothing to main while there are any |
 | `tools/lock.mjs` | Who is publishing right now. One after the other, also from two computers: the branch `publishing-lock` is there only meanwhile |
+| `tools/patience.mjs` | How long publishing waits for the tests: as long as GitHub still has a run of them, at most three hours |
 | `tools/android/`                       | The app: one full-screen WebView around `dist/`                                                                                                                                                                     |
 | `tries/`                               | The Cloudflare Worker that takes the tries people send                                                                                                                                                              |
 | `devices/` | The Cloudflare Worker through which linked devices share their progress. The pages' part is `shared/devices.js` and `shared/step.js` |

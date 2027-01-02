@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openComments } from "./comments.mjs";
 import { lock } from "./lock.mjs";
+import { result } from "./patience.mjs";
 
 const [number, really] = process.argv.slice(2),
   run = (...a) => execFileSync(a[0], a.slice(1), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim(),
@@ -92,6 +93,12 @@ const tests = () => {
     throw e;
   }
 };
+/** GitHub has a run of the tests for this commit that waits for machines or is working. Meanwhile the check itself is missing. */
+const running = () =>
+  api(
+    `actions/workflows/tests.yml/runs?head_sha=${commit}`,
+    '[.workflow_runs[] | select(.status != "completed")] | length',
+  ) !== "0";
 /** Is something else still looking at this commit? A review somebody asked for is one of these checks. */
 const looking = () =>
   api(
@@ -134,11 +141,7 @@ for (let round = 1; ; round++) {
     if (round > 3) stop("not published: main moves on all the time. Somebody pushes without tools/publish.mjs");
     onTop();
   }
-  let now = tests();
-  for (let i = 0; i < 120 && ["missing", "queued", "in_progress", "waiting", "pending"].includes(now); i++) {
-    await pause();
-    now = tests();
-  }
+  const now = await result({ tests, running, pause });
   if (now !== "success") stop(`not published, tests: ${now}`);
   let still = looking();
   for (let i = 0; i < 60 && still; i++) {
