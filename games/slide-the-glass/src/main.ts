@@ -361,8 +361,9 @@ const sides = () => {
     A.drink(g, i + 1 + (top > 5 ? top - 5 : 0), x, 7 - i * 14.5, 0, 1, 4.7);
     if (i) curve(g, "M-2 1L0 -1.500L2 1", x, 7 - i * 14.5 + 6.6, null, 1.1, "#fff");
   }
+  /* the one in front is not counted, but when it is over there is none in front any more */
   const r = W + 19,
-    rest = bar.glasses.length - S.pushed - (S.moving ? 0 : 1);
+    rest = bar.glasses.length - S.pushed - (S.moving || S.over ? 0 : 1);
   box(g, r - 11, -39, 22, 53, 4);
   done(g, "#4a2f6b", 1.4);
   words(g, t("next"), r, -31.6, 6.6, "#fff", 0, 19);
