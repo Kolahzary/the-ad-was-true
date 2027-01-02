@@ -23,6 +23,7 @@ import {
   DUCK,
   door,
   duck,
+  sponge,
   spot,
   fish,
   grass,
@@ -39,7 +40,7 @@ import {
 } from "./art";
 import { Tunnel } from "./finger";
 import { chapters, levels } from "./levels";
-import { CELL, COLOURS, DT, Dig, GRASS, GX, GY, H, LAVA, W, type Cause, type Level, type P } from "./rules";
+import { CELL, COLOURS, DT, Dig, GRASS, GX, GY, H, LAVA, W, thirst, type Cause, type Level, type P } from "./rules";
 import { danger, play, wake } from "./sound";
 
 /* ---------- state ---------- */
@@ -438,6 +439,14 @@ const drawDoors = () => {
     door(g, d.door.bar, i, game.open[i] < 0 ? 0 : still ? 1 : clamp((game.t - game.open[i]) * 2.5, 0, 1));
   });
 };
+/** How far each sponge has swollen on the screen, following slowly. */
+const swollen = [0, 0, 0];
+const drawSponges = (dt: number) => {
+  game.level.sponges?.forEach((q, i) => {
+    swollen[i] = mix(swollen[i], game.full[i] >= 0 ? 1 : (game.drank[i] / thirst(q)) * 0.9, Math.min(1, dt * 9));
+    sponge(g, q.bar, swollen[i]);
+  });
+};
 /** Which way the closest water is. */
 const nearest = (x: number) => {
   let best = 0,
@@ -505,6 +514,7 @@ const draw = (dt: number) => {
   cracks();
   marks(true);
   drawDoors();
+  drawSponges(dt);
   game.level.fish.forEach((f, i) => {
     if (!game.outcome && game.got[i] < game.need[0] * 0.6) wish(g, swim[i].x + 22, f.y - 14, time + i);
   });
@@ -620,6 +630,11 @@ const happen = () => {
       if (Math.random() < 0.5)
         bits.burst(f.x + (Math.random() - 0.5) * f.w * 0.5, surface(i), 1, [C.waterL], 60, 260, 2.4, 0.4);
       play("splash");
+    }
+    if (e.what === "drink" && mode === "play") play("drink");
+    if (e.what === "full") {
+      bits.burst(e.x, e.y, 9, [C.waterL, "#8fe0cf"], 90, 240, 3, 0.5);
+      if (mode === "play") play("full");
     }
     if (e.what === "door") {
       const i = e.n ?? 0,
@@ -762,6 +777,35 @@ const NEW: Record<string, [(q: CanvasRenderingContext2D) => void, string]> = {
     },
     t("Two ducks. Yellow opens yellow, violet opens violet. The dots say it too. You may not need both."),
   ],
+  sponge: [
+    (q) => {
+      q.fillStyle = "#96562f";
+      q.fillRect(0, 0, 64, 64);
+      for (const [y, full] of [
+        [19, 0],
+        [47, 1],
+      ]) {
+        q.lineCap = "butt";
+        for (const [c, w] of [
+          [C.ink, 15],
+          ["#a9a4c4", 10],
+        ] as [string, number][]) {
+          q.strokeStyle = c;
+          q.lineWidth = w;
+          q.beginPath();
+          q.moveTo(0, y);
+          q.lineTo(12, y);
+          q.moveTo(52, y);
+          q.lineTo(64, y);
+          q.stroke();
+        }
+        sponge(q, [18, y, 46, y, 6], full);
+      }
+    },
+    t(
+      "A sponge in a gap. It drinks half of what runs through. When it is full, it is so fat that nothing gets past any more, not even lava.",
+    ),
+  ],
   three: [
     (q) => {
       fish(q, 21, 17, 0.55, "dry", 1);
@@ -819,6 +863,7 @@ const reset = (l: Level) => {
   bits.clear();
   for (const s of swim) s.x = s.y = s.turn = 0;
   for (const s of ride) s.y = 0;
+  swollen.fill(0);
   $("tip").textContent = "";
 };
 const go = (id: string) => {
@@ -914,6 +959,7 @@ const over = () => {
     between.lost();
     const [title, why] = LOST[o.cause!],
       out = o.cause === "lava" ? game.freed() : -1,
+      drunk = o.cause === "dry" ? game.drank.reduce((a, b) => a + b, 0) : 0,
       kept = o.cause === "dry" ? game.held.reduce((a, b) => a + b, 0) : 0,
       because =
         out >= 0
@@ -924,7 +970,9 @@ const over = () => {
               : t("The violet duck let the lava out.")
           : kept > 9
             ? `${why} ${t(game.held.length > 1 ? "The ducks have {n} drops." : "The duck has {n} drops.", { n: kept })}`
-            : why,
+            : drunk > 9
+              ? `${why} ${t(game.drank.length > 1 ? "The sponges drank {n} drops." : "The sponge drank {n} drops.", { n: drunk })}`
+              : why,
       need =
         o.cause === "dry"
           ? ` ${t(many ? "Each fish needs {n} drops." : "The fish needs {n} drops.", { n: game.need[0] })}`

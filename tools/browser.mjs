@@ -34,7 +34,7 @@ const stored = Object.fromEntries(
 );
 /* drawn with Three.js: without a graphics card that is slow, so these get very few frames */
 const slow = (g) => readFileSync(join(DIST, g, "index.html"), "utf8").includes("lib/three.min.js");
-/* PART=1/3, 2/3 and 3/3 on three machines are together the same as without it: every third visit, of the heavy ones and of the light ones */
+/* PART=1/4 to 4/4 on four machines are together the same as without it: every fourth visit, of the heavy ones and of the light ones */
 const [part, parts] =
   /^([1-9])\/([1-9])$/
     .exec(process.env.PART ?? "1/1")
@@ -103,25 +103,30 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
   page.setDefaultTimeout(40000);
   /* fewer frames than a phone, or the test spends all its time drawing. The games have to cope with that anyway */
   /* few: true for a 3D game, or the time between two frames. With many clicks on cards 300 ms is not enough on two slow processors: frames
-     pile up, and a click waits for all of them */
+     pile up, and a click waits for all of them. That is also why a 3D game gets its next frame only when the browser is through with the one
+     before, like on a phone: on a slow processor a timer alone asks for more and more of them */
   await page.addInitScript(
-    (pause) => {
+    ([pause, turn]) => {
       let n = 0;
-      const waiting = new Map();
+      const waiting = new Map(),
+        real = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = (f) => {
-        const i = ++n;
+        const i = ++n,
+          go = () => {
+            if (waiting.delete(i)) f(performance.now());
+          };
         waiting.set(
           i,
-          setTimeout(() => {
-            waiting.delete(i);
-            f(performance.now());
-          }, pause),
+          setTimeout(() => (turn ? real(go) : go()), pause),
         );
         return i;
       };
-      window.cancelAnimationFrame = (i) => clearTimeout(waiting.get(i));
+      window.cancelAnimationFrame = (i) => {
+        clearTimeout(waiting.get(i));
+        waiting.delete(i);
+      };
     },
-    few === true ? 300 : few || 50,
+    [few === true ? 300 : few || 50, !!few],
   );
   page.on("pageerror", (e) => say("page error:", e.message));
   page.on("console", (m) => {
@@ -1238,7 +1243,7 @@ const ducks = async (page, check, look) => {
   await page.goto(`${origin}${SITE}dig-to-the-fish/index.html`);
   await page.waitForSelector("#go:visible");
   const said = `${await page.locator("#total").textContent()} ${await page.locator("#go").textContent()}`;
-  check(said.includes("81 of 120") && said.includes("7-1"), "the old save says", said);
+  check(said.includes("81 of 147") && said.includes("7-1"), "the old save says", said);
   await look("more levels");
   await page.click("#go");
   await page.click("#ok");
@@ -1313,6 +1318,18 @@ const madeInTurkish = async (page, check, look) => {
     if (title)
       check(all.at(-1)[1] && head === title, language, "the Turkish game is not at the end:", JSON.stringify(all));
     else check(all[0][1], "in Turkish the Turkish game is not among the others:", JSON.stringify(all));
+    /* also on the Persian page: otherwise the full stop stands before the last word */
+    const runs = await page.evaluate(
+      (game) =>
+        ["h2", "p"].map((q) => getComputedStyle(document.querySelector(`a.game[href^="${game}/"] ${q}`)).direction),
+      game,
+    );
+    check(
+      runs.every((d) => d === "ltr"),
+      language,
+      "the Turkish tile runs",
+      runs.join(),
+    );
     if (title) await page.locator(`a[href^="${game}/"]`).scrollIntoViewIfNeeded();
     await look(`made in Turkish ${language}`);
   }
@@ -1359,6 +1376,127 @@ const madeInPersian = async (page, check, look) => {
     await look(`made in Persian, card ${language}`);
     await page.locator(`a.game[href^="${game}/"]`).scrollIntoViewIfNeeded();
     await look(`made in Persian ${language}`);
+  }
+};
+
+/** Dig to the fish: somebody who had finished all forty finds more. The water fills a sponge and runs on over it, and a sponge that
+ * is full too early is named. */
+const sponges = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}dig-to-the-fish/index.html`);
+  await page.waitForFunction(() => window.digfish);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(digfish.levels.slice(0, 40).map((l) => [l.id, 3]));
+    localStorage.digfish = JSON.stringify({ done, known: ["lava", "duck"], seen: true });
+  });
+  await page.reload();
+  await page.waitForSelector("#go:visible");
+  const said = `${await page.locator("#total").textContent()} ${await page.locator("#go").textContent()}`;
+  check(said.includes("120 of 147") && said.includes("10-1"), "after all forty levels it says", said);
+  await page.click("#go");
+  await page.waitForSelector("#ok:visible");
+  check((await page.locator("#card").textContent()).includes("A sponge in a gap"), "nobody says what a sponge is");
+  await look("what a sponge is");
+  await page.click("#ok");
+  const pass = (seconds) =>
+      page.evaluate((n) => {
+        for (let i = 0; i < n * 20 && digfish.mode === "play"; i++) digfish.tick(1 / 20);
+      }, seconds),
+    dig = async (...line) => {
+      const { S, OX, OY } = await page.evaluate(() => digfish.view()),
+        at = ([x, y]) => [OX + x * S, OY + y * S];
+      await page.mouse.move(...at(line[0]));
+      await page.mouse.down();
+      for (const p of line.slice(1)) await page.mouse.move(...at(p), { steps: 4 });
+      await page.mouse.up();
+      await pass(2);
+    };
+  await page.waitForSelector("#cv:visible");
+  await dig([70, 100], [64, 206]);
+  await pass(4);
+  check(await page.evaluate(() => digfish.game.full[0] >= 0), "the water ran over the sponge, and it is not full");
+  await look("a full sponge");
+  await dig([322, 226], [334, 300], [326, 380], [284, 434]);
+  await pass(20);
+  await page.waitForSelector("#nx:visible");
+  check(
+    (await page.evaluate(() => digfish.save.done.thirsty)) === 3,
+    "the first level with a sponge is not three stars",
+  );
+  await page.evaluate(() => digfish.go("fire-first"));
+  await page.waitForSelector("#cv:visible");
+  await dig([78, 106], [78, 222]);
+  await dig([90, 212], [230, 212]);
+  await dig([280, 106], [244, 222]);
+  let tip = "";
+  for (let i = 0; i < 40 && !tip.includes("sponge is full"); i++) {
+    await pass(0.5);
+    tip = await page.locator("#tip").textContent();
+  }
+  check(tip.includes("The sponge is full, and too little can still get to the duck"), "the sponge was full too early, and it says", tip); // prettier-ignore
+  await look("full too early");
+  /* straight down past the sponge: a gulp comes, then it is shut, and there is no earth to blame */
+  for (const [language, words] of [
+    ["en", "nothing gets past it any more. Dig another way."],
+    ["tr", "Başka bir yol kaz."],
+    ["fa", "یه راه دیگه بکن."],
+  ]) {
+    await page.evaluate((l) => localStorage.setItem("language", JSON.stringify(l)), language);
+    await page.reload();
+    await page.waitForFunction(() => window.digfish);
+    await page.evaluate(() => digfish.go("the-short-way"));
+    await page.waitForSelector("#cv:visible");
+    await dig([110, 112], [108, 232], [118, 430]);
+    tip = "";
+    for (let i = 0; i < 40 && !tip.includes(words); i++) {
+      await pass(0.5);
+      tip = await page.locator("#tip").textContent();
+    }
+    check(tip.includes(words), language, "the way is dug and the sponge is full, and it says", tip);
+    await look(`the short way is shut ${language}`);
+  }
+  /* the same, dug only as far as the sponge. And a level that is lost, before anybody has dug below the door that stays shut */
+  await page.evaluate(() => localStorage.setItem("language", JSON.stringify("en")));
+  await page.reload();
+  await page.waitForFunction(() => window.digfish);
+  for (const [id, words, ...lines] of [
+    [
+      "the-short-way",
+      "nothing gets past it any more. Dig another way.",
+      [
+        [110, 112],
+        [108, 218],
+      ],
+    ],
+    [
+      "all-together",
+      "Too little is left to lift the violet duck, and the door stays shut. Start over.",
+      [
+        [280, 100],
+        [300, 160],
+        [316, 226],
+      ],
+      [
+        [324, 138],
+        [322, 224],
+      ],
+    ],
+  ]) {
+    await page.evaluate((id) => digfish.go(id), id);
+    await page.waitForSelector("#cv:visible");
+    for (const n of lines) {
+      await dig(...n);
+      await pass(4);
+    }
+    const all = [];
+    for (let i = 0; i < 60 && !all.at(-1)?.includes(words); i++) {
+      await pass(0.5);
+      const now = await page.locator("#tip").textContent();
+      if (now && now !== all.at(-1)) all.push(now);
+    }
+    check(all.at(-1)?.includes(words), id, "should say", words, "and says", all.join(" / "));
+    const wrong = all.filter((s) => !s.includes(words) && /still earth|another way/.test(s));
+    check(!wrong.length, id, "sends somebody on digging for nothing:", wrong.join(" / "));
+    await look(`${id} says it in time`);
   }
 };
 /** Save the king: the card blames red only where there is red, and a green match that lowers the water before a bomb falls is named. */
@@ -2716,6 +2854,64 @@ const lands = async (page, check, look) => {
   }
   await look("landed");
 };
+/** An obstacle met in the wrong age is over, too, but its dot at the top gets a cross and isn't green. */
+const crossed = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}evolution-run/index.html`);
+  await page.waitForFunction(() => globalThis.evo?.levels);
+  const dots = () =>
+    page.evaluate(() => [...document.querySelectorAll("#pips i")].map((p) => p.className || "-").join());
+  for (const level of [0, 18]) {
+    /* somebody who never steers */
+    const [right, met] = await page.evaluate((level) => {
+      evo.play(level);
+      evo.still();
+      const met = [];
+      while (met.length < 2 && !evo.run.over) {
+        const { next, course } = evo.run;
+        evo.jump(course.stretches[next].z - 0.5);
+        const { hearts } = evo.run;
+        for (let i = 0; i < 20 && evo.run.next === next; i++) evo.step(0.05, 0.05);
+        met.push(evo.run.hearts < hearts ? "wrong" : "on");
+      }
+      return [evo.run.next, met];
+    }, level);
+    const now = await dots();
+    check(
+      met.length > 0 && now.startsWith(met.join()),
+      `level ${level + 1}, after ${right}:`,
+      now,
+      "and not",
+      met.join(),
+    );
+    check(met.includes("wrong"), `level ${level + 1}: nothing was missed, so this looked at nothing`, met.join());
+    await look(`level ${level + 1}`);
+  }
+  /* and the next try begins without one */
+  await page.evaluate(() => evo.play(0));
+  check(!(await dots()).includes("wrong"), "the next try begins with", await dots());
+};
+/** The bulb in the first level rings the move the hand is showing. */
+const sameMove = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}save-the-king/index.html`);
+  await page.waitForFunction(() => window.king);
+  /* somebody who knows the cards that explain the signs, so that the board is there at once */
+  await page.evaluate(
+    () => (localStorage.saveking = JSON.stringify({ done: {}, tries: {}, known: king.NEW, seen: true })),
+  );
+  await page.reload();
+  await page.waitForFunction(() => window.king);
+  for (let i = 0; i < 6; i++) {
+    const [shown, rings] = await page.evaluate(() => {
+      king.go(king.levels[0].id);
+      for (let k = 0; k < 400 && king.game.phase !== "idle"; k++) king.tick(1 / 60);
+      king.hint();
+      king.tick(1 / 60);
+      return [king.shown, king.ring].map((m) => m && [m.a, m.b].join());
+    });
+    check(!!shown && shown === rings, "the hand shows", shown, "and the bulb rings", rings);
+  }
+  await look("rings");
+};
 /** Somebody who had done the first fifteen levels sees that there are more, and a belt drives what hangs on its far wheel. */
 const twoBelts = async (page, check, look) => {
   await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
@@ -3540,7 +3736,8 @@ const restsInPause = async (page, check, drawn) => {
   /* turning the phone wipes the picture, so then it is needed once more */
   const { width, height } = page.viewportSize();
   await page.setViewportSize({ width: height, height: width });
-  for (let i = 0; i < 40 && (await page.evaluate(drawn)) === before; i++) await page.waitForTimeout(200);
+  /* as long as every other wait: the page hears of it only when the browser gets to draw */
+  for (let i = 0; i < 200 && (await page.evaluate(drawn)) === before; i++) await page.waitForTimeout(200);
   check((await page.evaluate(drawn)) > before, "the picture is gone after turning the phone in a pause");
   await page.setViewportSize({ width, height });
 };
@@ -4517,6 +4714,65 @@ const noShoes = async (page, check, look) => {
   await page.click("#bk");
   const now = await page.evaluate(() => ({ mode: boss.mode, level: boss.s.level, heart: boss.s.heart }));
   check(now.mode === "play" && now.level === 3 && !now.heart, "one step back is", JSON.stringify(now));
+};
+
+/** The little hotel: what was taken by mistake goes back with taps on the same shelf, and the sentence on top knows when both hands are full. */
+const handsFreeAgain = async (page, check, look) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("hotel"))
+      localStorage.setItem(
+        "hotel",
+        JSON.stringify({ done: { mon: 1 }, best: {}, builds: [], tries: {}, know: ["desk"], seen: true, long: 0 }),
+      );
+  });
+  await page.goto(`${origin}${SITE}the-little-hotel/index.html`);
+  await page.waitForSelector("#go:visible");
+  await page.click("#go");
+  /* no guest comes meanwhile. And the house takes taps once it is drawn for the first time */
+  await page.evaluate(() => {
+    for (const q of hotel.state.guests) q.plan = { ...q.plan, at: 999 };
+    hotel.tick(0.05);
+  });
+  const tap = async (id) => {
+      const [x, y] = await page.evaluate((id) => hotel.at(id), id);
+      await page.mouse.click(x, y);
+      return page.evaluate(() => {
+        for (let i = 0; i < 400 && (hotel.state.plan.length || hotel.state.porter.busy > 0); i++) hotel.tick(0.05);
+        hotel.tick(0.05);
+        return hotel.state.porter.hold.join();
+      });
+    },
+    says = () => page.textContent("#say");
+  check(
+    (await page.evaluate(() => hotel.state.rooms.filter((r) => r.bed === "used").length)) === 2,
+    "not two unmade beds",
+  );
+  const towels = [await tap("towel"), await tap("towel"), await tap("towel")].join(" | ");
+  check(towels === "towel |  | towel", "a towel nobody wants, tap by tap:", towels);
+  await tap("towel");
+  const sheets = [await tap("sheets"), await tap("sheets")].join(" | ");
+  check(sheets === "sheets | sheets,sheets", "sheets, tap by tap:", sheets);
+  check((await says()).includes("free hand for the old sheets"), "with two clean sheets it says", await says());
+  await look("two sheets");
+  check((await tap("sheets")) === "sheets", "no sheets go back");
+  await tap("room1");
+  check((await page.evaluate(() => hotel.state.rooms[1].bed)) === "clean", "the bed isn't made");
+  /* somebody has a heavy case, and he has a towel and the mop */
+  await tap("dirty");
+  await tap("mop");
+  await page.evaluate(() => {
+    const q = hotel.state.guests[0],
+      r = hotel.state.rooms[0];
+    Object.assign(q, { is: "in", room: r.n, floor: r.floor, x: r.x });
+    r.guest = q.id;
+    q.wishes.push({ need: "case", left: 300, all: 300 });
+  });
+  const both = await tap("towel");
+  check(both === "mop,towel", "with the mop and a towel he has", both);
+  check((await says()).startsWith("Your hands are full."), "with full hands it says", await says());
+  await look("full hands");
+  await tap("towel");
+  check((await says()).includes("Tap the desk to take it"), "with a free hand it says", await says());
 };
 
 /** The little hotel: a long night with a new best, and then each way out. */
@@ -7331,6 +7587,8 @@ const lanternWaits = async (page, check, look) => {
           "the pause says nothing",
         );
         const all = await page.locator("#card .asks li").allTextContents();
+        /* the prices under it are not what is missing */
+        check((await page.textContent("#card")).includes("What people pay"), i, "the prices have no name");
         /* nothing is cut off at the side */
         check(await page.evaluate(() => document.getElementById("card").scrollWidth <= innerWidth), i, "too wide");
         return all;
@@ -8006,17 +8264,19 @@ const squashingOn = async (page, check, look) => {
 
 /** Picnic Panic: whoever has the biggest bottles on every plate is not offered coins for the next try, because they can't help. */
 const richEnough = async (page, check, look) => {
-  const lose = async (lv, coins) => {
+  const lose = async (lv, coins, empty) => {
     await page.goto(`${origin}${SITE}picnic-panic/index.html`);
     await page.waitForFunction(() => window.picnic);
     await page.evaluate(
-      ([lv, coins]) => {
-        const tw = picnic.PLATES.map((_, i) => [["ketchup", "popcorn", "slushie", "mustard"][i % 4], lv]);
+      ([lv, coins, empty]) => {
+        const tw = picnic.PLATES.map((_, i) =>
+          i < empty ? null : [["ketchup", "popcorn", "slushie", "mustard"][i % 4], lv],
+        );
         picnic.newGame({ wave: 25, coins, lost: 2, perks: {}, started: true, endless: true, tw });
         picnic.G.over = "lose";
         picnic.FX.lose();
       },
-      [lv, coins],
+      [lv, coins, empty],
     );
     await page.waitForSelector("#eMain");
     await page.evaluate(() =>
@@ -8027,15 +8287,22 @@ const richEnough = async (page, check, look) => {
           .map((a) => a.finished),
       ),
     );
-    await look(`bottles at ${lv}, ${coins} coins`);
-    return [await page.textContent("#eMain"), (await page.textContent("#modal")).includes("more wouldn't help")];
+    await look(`bottles at ${lv}, ${coins} coins, ${empty} empty`);
+    return [await page.textContent("#eMain"), await page.textContent("#modal")];
   };
-  for (const [lv, coins, button, words] of [
-    [5, 19737, "Retry wave 25", true],
-    [4, 100, "Retry wave 25 with +1000 coins", false],
+  for (const [lv, coins, empty, button, words] of [
+    [5, 19737, 0, "Retry wave 25", "Drag a bottle down to sell it"],
+    [5, 19737, 1, "Retry wave 25", "One plate is still empty."],
+    [5, 19737, 2, "Retry wave 25", "2 plates are still empty."],
+    [4, 100, 0, "Retry wave 25 with +1000 coins", ""],
   ]) {
-    const [b, w] = await lose(lv, coins);
-    check(b === button && w === words, `bottles at ${lv} and ${coins} coins:`, b, w);
+    const [b, w] = await lose(lv, coins, empty);
+    check(
+      b === button && w.includes(words) && w.includes("more wouldn't help") === !!words,
+      `bottles at ${lv}, ${coins} coins, ${empty} empty:`,
+      b,
+      w,
+    );
   }
   /* and it goes on with what was there */
   await page.click("#eMain");
@@ -8566,6 +8833,135 @@ const whatItWas = async (page, check, look) => {
     check(says.includes(title), `lost by a ${by}, and the card says`, says);
     check(says.includes(size), `${bigger ? "bigger than" : "as big as"} the big one, and the card says`, says);
     await look(`lost by a ${by} ${bigger}`);
+  }
+  /* a sting first, which is no bite, and then five bites, each with the sentence that is for it */
+  const after = await page.evaluate(() => {
+    const id = reef.ids.find((id) => {
+        reef.start(id);
+        const kinds = reef.s.fish.map((f) => f.kind);
+        return kinds.includes("hunter") && kinds.includes("jelly");
+      }),
+      says = [];
+    for (const kind of ["jelly", "hunter", "hunter", "hunter", "hunter", "hunter"]) {
+      const { s } = reef,
+        before = s.bites;
+      for (let n = 0; n < 400 && s.bites === before; n++) {
+        const f = s.fish.find((f) => f.kind === kind);
+        reef.pull = [0.1, 0];
+        Object.assign(s, { hearts: 9, safe: 0, size: 1, x: f.x, y: f.y });
+        reef.tick(0.02);
+      }
+      says.push(document.getElementById("say").textContent);
+    }
+    return [id, ...says];
+  });
+  check(
+    after[2]?.startsWith("Bleh!") &&
+      [3, 5, 6].every((n) => after[n].startsWith("Spat out again.")) &&
+      after[4].endsWith("the third time."),
+    "a sting and five bites say",
+    JSON.stringify(after),
+  );
+  /* beside the hearts there is little room for a name */
+  const cut = await page.evaluate(() =>
+    reef.ids.filter((id) => {
+      reef.start(id);
+      const { scrollWidth, clientWidth } = document.getElementById("name");
+      return !clientWidth || scrollWidth > clientWidth;
+    }),
+  );
+  check(!cut.length, "the name at the top is cut off in", cut.join());
+};
+/** Small fish, big sea: somebody who had finished it finds more seas, and the octopus makes it dark. */
+const blackInk = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}small-fish-big-sea/index.html`);
+  await page.waitForFunction(() => window.reef?.mode);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(reef.ids.slice(0, 25).map((id) => [id, 2]));
+    localStorage.fish = JSON.stringify({ done, whole: {}, pearl: {}, seen: true });
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.reef?.mode === "menu");
+  const total = await page.textContent("#total");
+  check(total === "10 new seas are waiting!25 of 35 seas", "the menu says", total);
+  check((await page.textContent("#go")) === "Sea 26", "the next sea isn't the first new one");
+  await look("new seas");
+  await page.click("#go");
+  const met = await page.evaluate(() => {
+    const { s } = reef,
+      o = s.fish.find((f) => f.kind === "octopus");
+    /* nobody else near, and then right beside him */
+    Object.assign(s, { x: o.x - 1, y: o.y, safe: 0 });
+    reef.pull = [0.01, 0];
+    for (let n = 0; n < 12; n++) reef.tick(0.05);
+    return { ink: s.ink.length, hidden: s.hidden, says: document.getElementById("say").textContent };
+  });
+  check(met.ink === 1 && met.hidden && met.says.startsWith("Dark!"), "beside the octopus", JSON.stringify(met));
+  await look("in the ink");
+  const rules = await page.evaluate(() => (goBack(), document.getElementById("card").textContent));
+  check(rules.includes("Nobody sees you in his ink"), "the rules say nothing about the octopus", rules);
+  /* the card comes in from above */
+  const still = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect.getTiming().iterations === Infinity)); // prettier-ignore
+  await still();
+  const fits = () =>
+    page.evaluate(() => {
+      const c = document.getElementById("card"),
+        b = c.getBoundingClientRect();
+      return b.top >= 0 && b.bottom <= innerHeight && c.scrollWidth <= c.clientWidth;
+    });
+  check(await fits(), "the rules leave the screen");
+  await look("the rules with an octopus");
+  /* somebody was after you before it got dark. Whoever waits in the ink is bitten there, and hears why, also on the card at the end */
+  for (const [hearts, mood] of [
+    [3, "hunt"],
+    [1, "hunt"],
+    [3, "calm"],
+    [1, "calm"],
+  ]) {
+    const sought = mood === "hunt";
+    const bitten = await page.evaluate(
+      ([hearts, mood]) => {
+        reef.start(reef.ids[25]);
+        const { s } = reef,
+          o = s.fish.find((f) => f.kind === "octopus"),
+          h = s.fish.find((f) => f.kind === "hunter");
+        Object.assign(s, { x: o.x, y: o.y, safe: 0, hearts });
+        reef.pull = [0.01, 0];
+        reef.tick(0.05);
+        Object.assign(h, { x: o.x + 1.6, y: o.y, a: Math.PI, mood, t: 7, tx: o.x, ty: o.y });
+        /* on a round that leads through the cloud */
+        if (mood === "calm")
+          h.ends = [
+            [o.x, o.y],
+            [o.x, o.y],
+          ];
+        for (let n = 0; n < 60 && s.hearts === hearts; n++) reef.tick(0.05);
+        const says = document.getElementById("say").textContent;
+        for (let n = 0; n < 80 && s.over; n++) reef.tick(0.05);
+        return { left: s.hearts, ink: s.ink.length, says, card: document.getElementById("card").textContent };
+      },
+      [hearts, mood],
+    );
+    check(bitten.left === hearts - 1 && bitten.ink, "nobody comes into the ink", JSON.stringify(bitten));
+    check(
+      hearts > 1
+        ? bitten.says.startsWith(sought ? "They came to look where they saw you last." : "Nobody saw you in there, but")
+        : bitten.card.includes(sought ? "and you were still there" : "but somebody bumped into you"),
+      "bitten in the ink, and it says",
+      JSON.stringify(bitten),
+    );
+    if (hearts === 1) await still();
+    check(hearts > 1 || (await fits()), "the card at the end leaves the screen");
+    await look(`${hearts > 1 ? "bitten" : "lost"} in the ink${sought ? "" : " by chance"}`);
+  }
+  /* every new sea, as it begins */
+  for (const i of [26, 27, 28, 29, 30, 31, 32, 33, 34]) {
+    await page.evaluate((i) => {
+      reef.start(reef.ids[i]);
+      reef.pull = [0.01, 0];
+      for (let n = 0; n < 4; n++) reef.tick(0.05);
+    }, i);
+    await look(`sea ${i + 1}`);
   }
 };
 /** Bring the sheep home: "the last field" is said once, and the pause card says who wants the driest clover. */
@@ -9157,6 +9553,17 @@ const JUST_WON = {
     0,
     20,
   ],
+  "spell-your-way-out-tr": [
+    "spell",
+    (it) => {
+      for (const w of it.scene.ways[0]) {
+        for (let n = 0; it.busy && n < 900; n++) it.tick(0.05);
+        for (const key of [...w, "Enter"]) dispatchEvent(new KeyboardEvent("keydown", { key }));
+      }
+    },
+    0,
+    20,
+  ],
   "spell-your-way-out-fa": [
     "spell",
     (it) => {
@@ -9413,6 +9820,74 @@ const backAtTheStation = async (page, check, look) => {
     /* and it goes on from there */
     await page.click("#card .gift");
     check((await now())[0] === "play", "after", how, "the train does not go on");
+  }
+};
+
+/** The last train: somebody who had finished it finds more, and a crowd on a footbridge lands on the engine, more of them on a slow train. */
+const underTheFootbridge = async (page, check, look) => {
+  await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+  await page.goto(`${origin}${SITE}the-last-train/index.html`);
+  await page.waitForFunction(() => window.train?.levels);
+  await page.evaluate(() => {
+    const ids = train.levels.slice(0, 24).map((l) => l.id),
+      known = "fire kitchen hill gun door station workshop tunnel tree garden bridge cut waits snow".split(" ");
+    localStorage.train = JSON.stringify({ done: Object.fromEntries(ids.map((id) => [id, 3])), known, seen: true });
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.train?.mode === "menu");
+  const total = await page.innerText("#total");
+  check(/^6 new journeys are waiting!\s+72 of 90 stars$/.test(total), "the menu says", total);
+  await look("new journeys");
+  await page.evaluate(() => train.go("crowd"));
+  check((await page.textContent("#card")).includes("A footbridge with a crowd"), "nobody explains the footbridge");
+  await look("the card about it");
+  await page.click("#card .go");
+  /* up to the next footbridge with so many at the fire, until they have landed. The others stand on both floors behind: only three fit on one */
+  const under = (id, stokers, hp = 100, coal = 30) =>
+    page.evaluate(
+      ([id, stokers, hp, coal]) => {
+        train.go(id);
+        const { state: s, level } = train,
+          i = level.line.findIndex((q) => q.what === "above");
+        Object.assign(s, { x: level.line[i].at - 4, next: i, gap: 40, coal });
+        s.people.forEach((p, n) => Object.assign(p, n < stokers ? { wagon: 0, deck: 0 } : { wagon: 1, deck: n % 2 }));
+        for (let n = 0; n < 600 && !s.top && !s.over; n++) train.tick(0.05);
+        const top = s.top;
+        /* not before: somebody may be mending it on the way */
+        s.wagons[0].hp = hp;
+        for (let n = 0; n < 14; n++) train.tick(0.05);
+        return [top, document.getElementById("tip").textContent];
+      },
+      [id, stokers, hp, coal],
+    );
+  const [many, alone] = await under("crowd", 0);
+  check(many === 12 && alone.includes("nobody is there"), "a train that creeps gets", many, alone);
+  await look("all of them");
+  const [few, says] = await under("crowd", 3);
+  check(few > 0 && few < 4 && says.includes("landed on the engine"), "with three at the fire", few, says);
+  await look("a few of them");
+  /* a broken engine says why, and on a weak bridge it doesn't ask for speed */
+  for (const [id, coal, why, hands = 0] of [
+    ["crowd", 30, "The faster you go under a footbridge"],
+    ["trunk", 0, "There was no coal left"],
+    ["double", 30, "On a weak bridge you can't be fast"],
+    /* somebody was there to push, and it was too late all the same */
+    ["double", 30, "On a weak bridge you can't be fast", 1],
+  ]) {
+    await under(id, hands, hands ? 1.5 : 6, coal);
+    const over = await page.evaluate(() => {
+      for (let n = 0; n < 200 && train.mode !== "over"; n++) train.tick(0.05);
+      return train.mode === "over";
+    });
+    check(over, id, hands, "at the engine, and it holds");
+    const card = await page.textContent("#card");
+    check(card.includes("They got the train") && card.includes(why), id, "says", card);
+    check(card.includes("nobody pushed them off") === !hands, id, hands, "at the engine, and the card says", card);
+    await look(`a broken engine, ${id}${hands ? ", too late" : ""}`);
+  }
+  for (const id of ["brake", "trunk", "double", "ends", "street"]) {
+    await page.evaluate((id) => (train.go(id), train.tick(0.05)), id);
+    await look(`journey ${id}`);
   }
 };
 
@@ -10094,6 +10569,7 @@ for (const size of SIZES) {
   if (games.includes("the-little-hotel")) {
     jobs.push({ run: (b) => visit(b, "long night", size, false, longNight) });
     jobs.push({ run: (b) => visit(b, "across the street", size, false, acrossTheStreet) });
+    jobs.push({ run: (b) => visit(b, "hands free again", size, false, handsFreeAgain) });
   }
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "evening ends", size, false, eveningEnds) });
@@ -10127,6 +10603,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "nothing else was wrong", size, false, nothingElse) });
   if (games.includes("the-last-train"))
     jobs.push({ run: (b) => visit(b, "back at the station", size, false, backAtTheStation) });
+  if (games.includes("the-last-train"))
+    jobs.push({ run: (b) => visit(b, "under the footbridge", size, false, underTheFootbridge) });
   for (const g of games)
     if (JUST_WON[g])
       jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, unseen(goneBeforeTheCard(g))) });
@@ -10201,6 +10679,7 @@ for (const size of SIZES) {
     jobs.push(
       { run: (b) => visit(b, "own lane", size, false, ownLane) },
       { run: (b) => visit(b, "lands", size, false, lands) },
+      { run: (b) => visit(b, "crossed", size, false, crossed) },
     );
   for (const g of ["save-the-dog", "pull-the-pin"].filter((g) => games.includes(g)))
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
@@ -10216,13 +10695,14 @@ for (const size of SIZES) {
   for (const g of Object.keys(PUSHED))
     if (games.includes(g)) jobs.push({ run: (b) => visit(b, `pushed aside ${g}`, size, false, pushedAside(g)) });
   if (games.includes("army-and-gates"))
-    jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, false, noQuickErase) });
+    jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, 50, noQuickErase) });
   for (const g of ["army-and-gates", "picnic-panic"])
     if (games.includes(g)) jobs.push({ run: (b) => visit(b, `reward kept ${g}`, size, false, rewardKept(g)) });
   for (const g of ["army-and-gates", "picnic-panic"])
     if (games.includes(g) && size === SIZES[0])
       jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, rewardFelt(g)) });
   if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "what it was", size, false, whatItWas) });
+  if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "black ink", size, false, blackInk) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "last field", size, false, lastField) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
@@ -10254,9 +10734,11 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "made in Turkish", size, false, madeInTurkish) });
   if (games.includes("spell-your-way-out-fa"))
     jobs.push({ run: (b) => visit(b, "made in Persian", size, false, madeInPersian) });
+  if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "same move", size, false, sameMove) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "last one in", size, false, lastOneIn) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "downhill", size, false, downhill) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
+  if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "sponges", size, false, sponges) });
   if (size === SIZES[0])
     for (const [name, go] of spoken(games, origin + SITE)) jobs.push({ run: (b) => visit(b, name, size, false, go) });
   if (games.includes("number-tower") && size === SIZES[0])

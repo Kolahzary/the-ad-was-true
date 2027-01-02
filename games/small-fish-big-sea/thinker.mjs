@@ -2,7 +2,12 @@
 // a way through it, as somebody would tell it to a friend: ["eat", size, from row, to row, from column, to column], ["fill", size, points,
 // from row, to row], ["go", x, y], ["wait", x, y, until], ["ride", x, y, x of the stop, y of the stop], ["pearl"]. Then lunch.
 import * as S from "./src/sea.ts";
-const copy = (s) => ({ ...s, pearl: s.pearl && { ...s.pearl }, fish: s.fish.map((f) => ({ ...f })) }),
+const copy = (s) => ({
+    ...s,
+    ink: s.ink.map((c) => ({ ...c })),
+    pearl: s.pearl && { ...s.pearl },
+    fish: s.fish.map((f) => ({ ...f })),
+  }),
   nearby = (s, g) => ({
     ...s,
     fish: s.fish.filter(
@@ -49,7 +54,9 @@ const cover = (s) => {
       if (n < 0 || n > 18) continue;
       const x = i / 2,
         y = j / 2,
-        k = s.size <= 3 && S.cell(s, x, y) === "k";
+        k =
+          (s.size <= 3 && S.cell(s, x, y) === "k") ||
+          s.ink.some((c) => c.t > 1 && Math.hypot(c.x - x, c.y - y) < S.cloud(c.t) * 0.7);
       let c = n / 2;
       for (const h of hs) {
         if (!k && S.sees(s, h.x, h.y, x, y)) c += 30;
@@ -62,6 +69,10 @@ const cover = (s) => {
   for (const t of s.size <= 3 ? s.fish.filter((f) => f.kind === "turtle") : []) {
     const q = Math.hypot(t.x - s.x, t.y - s.y);
     if (q < best) ((best = q), (g = t));
+  }
+  for (const o of s.fish.filter((f) => f.kind === "octopus" && f.t <= 0)) {
+    const q = Math.hypot(o.x - s.x, o.y - s.y);
+    if (q < best + 1) ((best = q), (g = o));
   }
   return best < 12 ? g : null;
 };
@@ -297,4 +308,14 @@ export const WAYS = {
   e3: [],
   e4: [["eat", 3, 0, 9], ["ride", null, 25, 8, 3], ["pearl"], ["ride", null, 16, 8, 25]],
   e5: [["eat", 3, 0, 8], ["ride", null, 16, 7, 3], ["eat", 9, 13], ["pearl"]],
+  f1: [["eat", 3], ["pearl"]],
+  f2: [["eat", 3, 0, 6], ["eat", 4], ["pearl"]],
+  f3: [["eat", 3, 0, 6], ["eat", 4], ["pearl"]],
+  f4: [["eat", 3, 0, 6], ["eat", 4], ["pearl"]],
+  f5: [["eat", 5], ["pearl"]],
+  g1: [["eat", 3, 0, 6], ["eat", 4], ["pearl"]],
+  g2: [["eat", 3, 0, 6], ["eat", 4], ["pearl"]],
+  g3: [["eat", 3, 0, 6], ["eat", 4], ["pearl"]],
+  g4: [["eat", 5], ["pearl"]],
+  g5: [["eat", 5], ["pearl"]],
 };

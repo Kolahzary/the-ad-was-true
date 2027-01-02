@@ -15,7 +15,7 @@ import {
   still,
 } from "../../../shared/kit";
 import { figures, t } from "../../../shared/texts";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { daily } from "./daily.ts";
 import { DAYS } from "./days.ts";
 import { ground, sea, you } from "./draw.ts";
@@ -33,7 +33,7 @@ interface Save {
   today: { day: number; row: number };
 }
 const seas = CHAPTERS.flatMap((c) => c.seas),
-  /** Those that came later. */
+  /** Those after the first fifteen. */
   later = seas.slice(15);
 let save: Save = { done: {}, whole: {}, pearl: {}, seen: false, today: { day: 0, row: 0 } },
   now: S.Plan = seas[0],
@@ -43,9 +43,13 @@ let save: Save = { done: {}, whole: {}, pearl: {}, seen: false, today: { day: 0,
   owed = 0,
   /** The sea stands still until you move for the first time. */
   waits = true,
+  /** Has the octopus been met in this try? */
+  inked = false,
   falls = 0,
   /** What took the last heart. */
-  hurtBy: "bite" | "sting" | "net" = "bite",
+  hurtBy: "bite" | "sought" | "met" | "sting" | "net" = "bite",
+  /** How often somebody has bitten in this sea. Stings and nets don't count. */
+  tasted = 0,
   mouth = 0,
   grown = 0,
   jolt = 0,
@@ -140,8 +144,10 @@ const hud = () => {
 const set = (p: S.Plan, hearts = S.HEARTS) => {
   now = p;
   s = S.begin(p, 7 + Math.floor(Math.random() * 900), hearts);
+  tasted = 0;
   owed = mouth = grown = jolt = after = 0;
   waits = true;
+  inked = false;
   drag = null;
   pops = [];
   air.hunted = false;
@@ -166,12 +172,16 @@ const start = (id: string) => {
   between.played(isToday() ? t(now.name) : t("Sea {n}, {name}", { n: i + 1, name: t(now.name) }), now.id);
 };
 const at = (x: number, y: number): [number, number] => [(x - v.x) * v.u, (y - v.y) * v.u];
+/** Is there one of these in this sea? */
+const has = (c: string) => now.map.some((r) => r.includes(c));
 const pop = (x: number, y: number, c: string) => pops.push({ x, y, t: 0, c });
 const FOAM = ["#fff", "#d9f6ff", "#a8e4f5"];
 const BLEH = [
   "Bleh! You taste of shrimp, and are spat out again.",
   "Spat out again. Get out of sight, behind a rock or into the kelp.",
   "You don't taste any better the third time.",
+  /* the second time, where there is no kelp but an octopus */
+  "Spat out again. Get out of sight, into the black ink.",
 ];
 const note = (n: S.Note) => {
   const [x, y] = at(n.x, n.y);
@@ -191,7 +201,8 @@ const note = (n: S.Note) => {
     }
   }
   if (n.t === "bite" || n.t === "sting" || n.t === "net") {
-    hurtBy = n.t;
+    hurtBy = n.t === "bite" && n.dark ? n.dark : n.t;
+    if (n.t === "bite") tasted++;
     play(n.t === "bite" ? "bite" : "sting");
     jolt = 1;
     bits.burst(x, y, 22, [...FOAM, "#ff6fa3"], 170, -60, v.u * 0.13, 1, 0);
@@ -201,13 +212,17 @@ const note = (n: S.Note) => {
         t(
           n.t === "net"
             ? "The net! You are too big to slip through now."
-            : n.t === "bite"
-              ? BLEH[s.bites % 3]
-              : w?.kind === "spike"
-                ? "Thorns! Those are only soft from behind."
-                : w?.kind === "jelly"
-                  ? "Jellyfish sting, no matter how big you are."
-                  : "That was a sea urchin. Nobody eats those.",
+            : hurtBy === "sought"
+              ? "They came to look where they saw you last. Don't wait in there, swim on."
+              : hurtBy === "met"
+                ? "Nobody saw you in there, but somebody bumped into you. Don't wait in there, swim on."
+                : n.t === "bite"
+                  ? BLEH[tasted === 1 ? 0 : tasted === 3 ? 2 : has("o") && !has("k") ? 3 : 1]
+                  : w?.kind === "spike"
+                    ? "Thorns! Those are only soft from behind."
+                    : w?.kind === "jelly"
+                      ? "Jellyfish sting, no matter how big you are."
+                      : "That was a sea urchin. Nobody eats those.",
         ),
         3.5,
       );
@@ -221,13 +236,20 @@ const note = (n: S.Note) => {
   if (n.t === "tight" && mode === "play") say(t("Full! But it is too narrow here to grow."), 3);
   if (n.t === "seen") play("seen");
   if (n.t === "tired") play("tired");
+  if (n.t === "ink") {
+    play("ink");
+    bits.burst(x, y, 16, ["#1c1640", "#2f2763", "#4a3f8a"], 130, -20, v.u * 0.16, 1, 0);
+    if (mode === "play" && !inked)
+      say(t("Dark! Nobody sees you now. But don't stay where you are, they come to look there."), 5);
+    inked = true;
+  }
   if (n.t === "wake") (play("shark"), mode === "play" && say(t("He is awake! Out of his sight, quickly."), 3));
   if (n.t === "won") {
     play("won");
     bits.burst(x, y, 40, ["#ffc928", "#fff", "#ff9ecb"], 260, 60, v.u * 0.15, 1.4, 1);
   }
   if (n.t === "lost") play("lost");
-  if (n.t !== "seen" && n.t !== "tired" && mode === "play") hud();
+  if (n.t !== "seen" && n.t !== "tired" && n.t !== "ink" && mode === "play") hud();
 };
 const starLine = (on: boolean, what: string) =>
   `<li class="${on ? "on" : ""}"><s class="star${on ? " on" : ""}"></s>${what}</li>`;
@@ -238,6 +260,14 @@ const LOST = {
     "The others say: nice try. You were almost lunch yourself.",
     "Even small fish need a break. Then on.",
     "You float home on your back, and think of a better way.",
+  ],
+  met: [
+    "Spat out for good",
+    "Nobody saw you in the dark, but somebody bumped into you. Make it dark, and then be somewhere else.",
+  ],
+  sought: [
+    "Spat out for good",
+    "They came to look where they saw you last, and you were still there. Make it dark, and then be somewhere else.",
   ],
   sting: [
     "One sting too many",
@@ -270,7 +300,7 @@ const ended = () => {
     falls++;
     const far = foeSize() + 1 - s.size;
     card(
-      `<h2>${t(LOST[hurtBy][0])}</h2><p>${t(LOST[hurtBy][1 + (falls % 3)])} ${far > 1 ? "" : t(far === 1 ? "And you were almost bigger than {foe}." : "And you were bigger than {foe} already!", { foe: t(now.foe) })}</p><button class="go" id="ag">${t("Again")}</button><div class="two"><button id="lv">${t("All seas")}</button></div>`,
+      `<h2>${t(LOST[hurtBy][0])}</h2><p>${t(LOST[hurtBy][1 + (falls % (LOST[hurtBy].length - 1))])} ${far > 1 ? "" : t(far === 1 ? "And you were almost bigger than {foe}." : "And you were bigger than {foe} already!", { foe: t(now.foe) })}</p><button class="go" id="ag">${t("Again")}</button><div class="two"><button id="lv">${t("All seas")}</button></div>`,
     );
     $("ag").onclick = () => start(now.id);
     $("lv").onclick = menu;
@@ -316,6 +346,10 @@ const TOLD: [string, (p: S.Plan) => boolean][] = [
     "Nobody sees you under the turtle, up to middle size. Let go, and she takes you along.",
     (p) => p.map.some((r) => /[TU]/.test(r)),
   ],
+  [
+    "The octopus makes it dark when you come close, and then he needs a rest. Nobody sees you in his ink, at any size. But whoever was after you comes to look where you were.",
+    () => has("o"),
+  ],
   ["Kelp hides you, up to middle size.", (p) => p.map.some((r) => r.includes("k"))],
   ["The stream carries small ones away.", (p) => p.map.some((r) => /[<>^v]/.test(r))],
   ["Jellyfish sting, always.", (p) => p.map.some((r) => r.includes("j"))],
@@ -358,9 +392,8 @@ const menu = () => {
   const n = seas.filter((x) => save.done[x.id]).length,
     to = seas.find((x, i) => !save.done[x.id] && isOpen(i)) ?? seas.find((x) => save.done[x.id] < 3) ?? seas[0],
     q = dayNow();
-  const fresh = n >= 15 && later.every((x) => !save.done[x.id]);
-  $("total").innerHTML =
-    `${t("<b>{n}</b> of {all} seas", { n, all: seas.length })}${fresh ? `<br><b>${t("{n} new seas are waiting!", { n: later.length })}</b>` : ""}`;
+  $("total").innerHTML = t("<b>{n}</b> of {all} seas", { n, all: seas.length });
+  tellMore(save, (n) => t("{n} new seas are waiting!", { n }));
   $("go").textContent = !n ? t("Play") : n === seas.length ? t("Once more") : t("Sea {n}", { n: seas.indexOf(to) + 1 });
   $("go").onclick = () => start(to.id);
   $("day").textContent =
