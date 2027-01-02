@@ -229,17 +229,21 @@ const WHY: Record<string, string> = {
   herbs: "Not enough herbs",
   bed: "No bed is free",
 };
-/** On a small screen not all the sick fit into the row: how many more there are to the right. */
+/** On a small screen not all the sick fit into the row: how many more there are behind its end. In Persian the row begins at the right. */
 const beyond = () => {
   const row = $("row"),
     more = $("more"),
     a = row.firstElementChild?.getBoundingClientRect(),
     z = row.lastElementChild?.getBoundingClientRect();
-  show("more", !!a && !!z && z.right - a.left > $("line").clientWidth - $("candle").offsetWidth - 6);
-  const edge = row.getBoundingClientRect().right,
+  show(
+    "more",
+    !!a && !!z && Math.max(z.right - a.left, a.right - z.left) > $("line").clientWidth - $("candle").offsetWidth - 6,
+  );
+  const { left, right } = row.getBoundingClientRect(),
+    rtl = document.documentElement.dir === "rtl",
     n = [...row.children].filter((b) => {
       const r = b.getBoundingClientRect();
-      return r.left + r.width * 0.6 > edge;
+      return rtl ? r.right - r.width * 0.6 < left : r.left + r.width * 0.6 > right;
     }).length;
   more.textContent = n ? `\u200e${figures(`+${n}`)}` : "";
   more.setAttribute("aria-label", t("{n} more", { n }));
@@ -833,7 +837,8 @@ wire("row", (b) => {
   else choose(+b.dataset.w!);
 });
 $("row").onscroll = beyond;
-$("more").onclick = () => $("row").scrollBy({ left: 150, behavior: "smooth" });
+$("more").onclick = () =>
+  $("row").scrollBy({ left: document.documentElement.dir === "rtl" ? -150 : 150, behavior: "smooth" });
 wire("book", (b) => {
   const p = patient();
   if (!p || serving) return;

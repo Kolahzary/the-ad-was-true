@@ -3649,7 +3649,7 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
-  "the-plague-doctor": async (page, see) => {
+  "the-plague-doctor": async (page, see, check) => {
     await page.evaluate(() => {
       const el = (id) => document.getElementById(id);
       /* a click by code is at 0, 0, and there lies a card that is hidden: the one before holds it. This one is beside everything */
@@ -3905,6 +3905,63 @@ const GAMES = {
     }
     await page.evaluate(() => (day("market"), tap(document.querySelector('#houses [data-n="4"]'))));
     await see("by day: the cat lady's house");
+
+    /* one roof, one illness: whoever comes second from a house, what the map knows by day, and more people than the row has room for */
+    for (const [what, hard, looked] of [
+      ["the page is known", false, 6],
+      ["some signs are known", false, 0],
+      ["the page is known, with a bed", true, 6],
+    ]) {
+      const found = await page.evaluate(
+        ([hard, looked]) => {
+          const HARD = [0, 2, 7],
+            id = ["kin", ...[...document.querySelectorAll("#towns [data-t]")].map((b) => b.dataset.t)].find((id) => {
+              doctor.start(id, true);
+              return doctor.town.roof && doctor.town.ills.some(([ill]) => HARD.includes(ill) === hard);
+            });
+          if (!id) return false;
+          doctor.start(id, true);
+          /* the third place of Mill lung is the same as on another page */
+          const ill = looked ? doctor.town.ills.find(([ill]) => HARD.includes(ill) === hard)[0] : 6,
+            first = { 6: 2, 7: 1 }[ill] ?? 0,
+            home = doctor.town.houses.find((h) => h.who.length > 1).who;
+          window.roof = [id, home, ill];
+          night(id, [
+            sick(home[0], ill, { seen: [0, 1, 2, 3, 4, 5].map((i) => i < looked || i === first) }),
+            /* everybody comes with one sign */
+            sick(home[1], ill, { seen: [0, 1, 2, 3, 4, 5].map((i) => i === first) }),
+          ]);
+          doctor.choose(home[1]);
+          ticks(1);
+          return true;
+        },
+        [hard, looked],
+      );
+      check(found, `one roof: no town for "${what}"`);
+      if (!found) continue;
+      await see(`one roof: ${what}`);
+      await page.evaluate(() => (sleep(), tap(document.getElementById("mp")), ticks(1)));
+      await see(`one roof, by day: ${what}`);
+      await page.evaluate(() => {
+        const i = doctor.town.houses.findIndex((h) => h.who === roof[1] || h.who.includes(roof[1][0]));
+        tap(document.querySelector(`#houses [data-n="${i}"]`));
+        ticks(1);
+      });
+      await see(`one roof, the house by day: ${what}`);
+    }
+    await page.evaluate(() => {
+      doctor.start("kin", true);
+      const all = doctor.town.houses.flatMap((h) => h.who);
+      night(
+        "kin",
+        all.slice(0, 14).map((w) => sick(w, doctor.town.ills[0][0])),
+      );
+    });
+    check(await page.locator("#more").isVisible(), "a long row says how many more there are");
+    await see("more people than the row shows");
+    await page.evaluate(() => tap(document.getElementById("more")));
+    await page.waitForFunction(() => document.getElementById("row").scrollLeft !== 0);
+    await see("and the button brings them in");
 
     /* the ends */
     await page.evaluate(() => {
