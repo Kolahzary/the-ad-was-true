@@ -58,6 +58,8 @@ let week: Week = weeks[0],
   paid = 0,
   /** Said by a tap, until something changes. */
   note = "",
+  /** Many words, and what is said when there is no room for them. */
+  less = ["", ""],
   moved = false;
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const cabinsOf = (b: number[]) => b.map((x) => x >> 1),
@@ -75,9 +77,10 @@ let v: S.View;
 /** As high as the panel was when the ship was fitted above it. */
 let fitted = 0;
 const size = () => {
-  const dots = Math.min(between.dots(), 2.5);
-  cv.width = innerWidth * dots;
-  cv.height = innerHeight * dots;
+  const dots = Math.min(between.dots(), 2.5),
+    [w, h] = [innerWidth, innerHeight].map((n) => Math.floor(n * dots));
+  /* setting it wipes the picture, so only when it is another size */
+  if (cv.width !== w || cv.height !== h) [cv.width, cv.height] = [w, h];
   /* in the ad the words stand above and the two offers below */
   const show = week === SHOW,
     high = show ? 112 : $("days").getBoundingClientRect().bottom || 104,
@@ -85,15 +88,26 @@ const size = () => {
   v = S.fit(week.beds.length, innerWidth, innerHeight, high + 4, low, dots);
   fitted = low;
 };
-/** Many words get smaller, so that the panel doesn't grow over the ship. When that isn't enough, the ship makes room. */
+/** Many words get smaller, so that the panel doesn't grow over the ship, but never too small to read: then the shorter ones are said, and the
+    signs on the beds and in the calendar say the rest. When even that isn't enough, the ship makes room. */
 const fitWords = () => {
   const e = $("say"),
     low = () => $("panel").offsetHeight;
   e.style.fontSize = "";
   if (!low()) return;
   const style = getComputedStyle(e),
-    room = parseFloat(style.minHeight);
-  for (let n = parseFloat(style.fontSize); e.offsetHeight > room + 0.5 && n > 12;) e.style.fontSize = `${(n -= 0.5)}px`;
+    room = parseFloat(style.minHeight),
+    full = parseFloat(style.fontSize),
+    over = () => e.offsetHeight > room + 0.5,
+    shrink = () => {
+      for (let n = full; over() && n > 14;) e.style.fontSize = `${(n -= 0.5)}px`;
+    };
+  shrink();
+  if (over() && note && note === less[0]) {
+    e.textContent = less[1];
+    e.style.fontSize = "";
+    shrink();
+  }
   if (fitted && low() !== fitted) size();
 };
 /** Who can't sleep tonight, in whole sentences. */
@@ -146,8 +160,15 @@ const tonight = () => {
   for (const [p, n] of then().left.entries())
     /* said as soon as it is too late, so that nobody has to count */
     if (n > R.exam(week, p) - now.d - 1 && !R.away(week, p, now.d))
-      lines.push(t("Then there are too few good nights left for {name}'s exam.", { name: nameOf(p) }));
-  if (then().over === "poor") lines.push(t("There isn't enough money left for the soup."));
+      lines.push(
+        t(
+          now.left[p] > R.exam(week, p) - now.d
+            ? "There are too few good nights left for {name}'s exam."
+            : "Then there are too few good nights left for {name}'s exam.",
+          { name: nameOf(p) },
+        ),
+      );
+  if (then().over === "poor") lines.push(t("No money left for the soup."));
   return lines.join(" ") || t("Everybody will sleep well tonight.");
 };
 const paint = () => {
@@ -224,6 +245,7 @@ const buy = (i: number, best: boolean) => {
       (nc | nb) & ~bit
         ? t("Not enough for both. Tap the first one again to give it back.")
         : `${t("There isn't enough money for that.")} ${tonight()}`;
+    less = [note, t("There isn't enough money for that.")];
     play("no");
   } else {
     [cheap, good] = [nc, nb];
@@ -251,7 +273,7 @@ const evening = (b: number[]) => {
   picked = -1;
   cheap = good = 0;
   look();
-  if (now.d && news(now.d)) note = `${news(now.d)} ${tonight()}`;
+  if (now.d && news(now.d)) less = [(note = `${news(now.d)} ${tonight()}`), tonight()];
   paint();
 };
 /** Keeps the evenings that are over, so that somebody can go on there another time. */

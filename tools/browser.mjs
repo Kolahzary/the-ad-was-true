@@ -1130,6 +1130,10 @@ const shipFits = (page) =>
       const r = b.getBoundingClientRect();
       if (r.height < 44 || r.width < 44 || b.scrollWidth > b.clientWidth + 1) out.push(`${b.textContent} too small`);
     }
+    /* and the words can be read */
+    const say = document.getElementById("say"),
+      px = parseFloat(getComputedStyle(say).fontSize);
+    if (px < 14) out.push(`${px} px: ${say.textContent}`);
     return out.join("; ");
   });
 /** Quiet nights at sea: Alfons snores, and two beds are free in three cabins. Then the first week with money, once won and once without soup. */
@@ -1343,13 +1347,9 @@ const gumAndNoise = async (page, check, look) => {
   /* and with the soup, which nobody can pay any more */
   await buy(1, 0);
   s = await now();
-  check(s.say.endsWith("There isn't enough money left for the soup."), "no money for the soup:", s.say);
+  check(s.say.endsWith("No money left for the soup."), "no money for the soup:", s.say);
   check((await high()) === was, "the panel grows with the soup:", was, await high());
   check(!(await fits()), "the ship under the longest words:", await fits());
-  check(
-    await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("say")).fontSize) >= 12),
-    "the words are too small to read",
-  );
   await look("no soup either");
   await buy(2, 1);
   s = await now();
@@ -1412,9 +1412,11 @@ const comingAndGoing = async (page, check, look) => {
       check(say.startsWith(words), what, "says", say);
     };
   await open();
-  let move = await overBeds(page);
+  let move = await overBeds(page),
+    s;
+  const fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page));
   await begin("comes");
-  check(!(await shipFits(page)), "the ship doesn't fit:", await shipFits(page));
+  await fits("on Monday");
   const signs = await page.evaluate(() =>
     [...document.querySelectorAll("#days button")].map((b) => b.querySelectorAll("i svg").length).join(""),
   );
@@ -1439,7 +1441,14 @@ const comingAndGoing = async (page, check, look) => {
   await says("Wednesday", "Amara goes ashore. A hot night");
   await move(0, 5);
   await goodNight();
-  await says("Tuesday evening", "Alfons comes aboard. A porthole breaks. Alfons gets wet.");
+  /* where there is no room for the news, the trouble alone is said */
+  s = (await now()).say;
+  check(
+    /^(Alfons comes aboard\. A porthole breaks\. )?Alfons gets wet\. Amara can't sleep: Alfons snores\.$/.test(s),
+    "Tuesday evening says",
+    s,
+  );
+  await fits("on Tuesday");
   await look("Alfons is there");
   await move(4, 1);
   check((await now()).ill === 0, "with Alfons upstairs:", (await now()).say);
@@ -1459,7 +1468,7 @@ const comingAndGoing = async (page, check, look) => {
   await move(4, 2);
   await goodNight();
   await goodNight();
-  let s = await now();
+  s = await now();
   check(s.card === "The harbour!" && s.bad === 0, "one comes, one goes:", JSON.stringify(s));
   await look("one came, one went");
   /* an exam: too little sleep first, and the page says so before the night */
@@ -1473,8 +1482,26 @@ const comingAndGoing = async (page, check, look) => {
     "before a night that is too much:",
     (await now()).say,
   );
+  await fits("before a night that is too much");
   await look("too little sleep");
   await goodNight();
+  await fits("with an exam on Wednesday");
+  s = (await now()).say;
+  check(s.endsWith("There are too few good nights left for Gregor's exam."), "when it is lost already:", s);
+  await look("Wednesday with an exam");
+  await tap(...(await page.evaluate(() => ship.at(ship.beds[ship.week.people.findIndex((p) => p.who === "gregor")]))));
+  /* when the words need more room the ship is measured anew, and its picture stays until the next one is drawn */
+  const painted = await page.evaluate(() => {
+    const cv = document.getElementById("cv"),
+      small = new OffscreenCanvas(1, 1).getContext("2d");
+    ship.tick(0.05);
+    window.dispatchEvent(new Event("resize"));
+    small.drawImage(cv, cv.width / 2, cv.height / 2, 1, 1, 0, 0, 1, 1);
+    return small.getImageData(0, 0, 1, 1).data[3];
+  });
+  check(painted === 255, "the ship is wiped away when the words need more room");
+  await fits("with Gregor's description");
+  await look("Gregor's description");
   await goodNight();
   s = await now();
   check(s.card === "Too tired", "after too few good nights:", JSON.stringify(s));
@@ -1583,11 +1610,15 @@ const aWeekAtSea = async (page, check, look) => {
         for (let i = 0; i < n * 20; i++) ship.tick(0.05);
       }, seconds);
   check((await cap()) === "Only 1% can stop the water!", "the ad begins with", await cap());
-  await on(3.6);
-  check((await cap()) === "SO SMART!!", "with gum in the porthole the ad says", await cap());
+  /* until the words change, not for so many seconds: a slow computer draws in between */
+  const until = async (words) => {
+    for (let i = 0; i < 80 && (await cap()) !== words; i++) await on(0.1);
+    check((await cap()) === words, "the ad says", await cap(), "and not", words);
+  };
+  await until("SO SMART!!");
+  await on(1.6);
   await look("ad, the bubble grows");
-  await on(1.5);
-  check((await cap()) === "WHYYY??", "when it has burst the ad says", await cap());
+  await until("WHYYY??");
   await look("ad, it bursts");
   for (let i = 0; i < 40 && (await page.evaluate(() => ship.mode)) === "ad"; i++) await on(0.5);
   check((await page.textContent("#card h2")) === "Your turn", "after the ad:", await page.textContent("#card"));
