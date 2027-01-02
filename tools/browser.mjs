@@ -5381,6 +5381,51 @@ const nextTown = async (page, check, look) => {
   }
 };
 
+/** The longest names of levels, each in the game it belongs to, and how a page opens it. */
+const LONG_NAMES = {
+  "one-more-soldier": () => squad.start("firstring"),
+  "save-the-king": () => king.go("send-in-the-jester"),
+  "the-short-runway": () => runway.start("light"),
+};
+/** The name of a level stands whole at the top, smaller if it has to be, and as big as ever where there is room. */
+const wholeNames = (game) => async (page, check, look) => {
+  const { width, height } = page.viewportSize(),
+    name = () =>
+      page.evaluate(() => {
+        const el = document.getElementById("name");
+        return [el.textContent, el.clientWidth - el.scrollWidth, parseFloat(getComputedStyle(el).fontSize)];
+      });
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.click("#skip");
+  await page.evaluate(LONG_NAMES[game]);
+  await page.waitForSelector("#name:visible");
+  await page.waitForTimeout(300);
+  const [text, room, px] = await name();
+  check(text.length > 15, "not the long name", text);
+  check(room >= 0, "the name is cut off by", -room, "px:", text);
+  check(px >= 11, "the name is written too small:", px, text);
+  await look("long name");
+  await page.setViewportSize({ width: 700, height });
+  await page.waitForTimeout(300);
+  const wide = await name();
+  check(wide[2] >= px && wide[2] >= 15, "stays small where there is room:", wide[2], text);
+  await page.setViewportSize({ width, height });
+  await page.waitForTimeout(300);
+  check((await name())[1] >= 0, "cut off after turning the phone back:", text);
+  /* some games write the same words in every picture: that must not measure the page each time */
+  const measured = await page.evaluate(async () => {
+    const el = document.getElementById("name"),
+      { get } = Object.getOwnPropertyDescriptor(Element.prototype, "scrollWidth");
+    let n = 0;
+    Object.defineProperty(el, "scrollWidth", { get: () => (n++, get.call(el)), configurable: true });
+    for (let i = 0; i < 20; i++) {
+      el.textContent = `${el.textContent}`;
+      await new Promise((r) => setTimeout(r));
+    }
+    return n;
+  });
+  check(measured < 2, "the same name is measured again and again:", measured);
+};
 /** From nobody to boss: two days in a row. The night takes a second tap, what one has is still there in the morning, and it can be taken back. */
 const overnight = async (page, check, look) => {
   await page.goto(`${origin}${SITE}from-nobody-to-boss/index.html`);
@@ -9699,6 +9744,8 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss") || games.includes("judge-under-the-tree"))
     jobs.push({ run: (b) => visit(b, "back in the middle", size, false, backInTheMiddle) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
+  for (const g of games)
+    if (LONG_NAMES[g]) jobs.push({ run: (b) => visit(b, `long name ${g}`, size, false, wholeNames(g)) });
   for (const g of games) {
     if (JUST_LOST[g]) jobs.push({ run: (b) => visit(b, `tapping on ${g}`, size, false, unseen(tappingOn(g))) });
     if (WON[g]) jobs.push({ run: (b) => visit(b, `tapping on, won ${g}`, size, false, unseen(tappingOn(g, WON[g]))) });
