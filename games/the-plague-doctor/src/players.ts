@@ -152,6 +152,25 @@ export const careful = (): Head => ({
     }
   },
 });
+/** Goes on from here to the end, on a copy. */
+export const goOn = (t: Town, from: State, head: Head) => {
+  const s = R.copy(from);
+  while (s.now !== "end")
+    if (s.now === "night") {
+      head.night(t, s);
+      R.dawn(t, s, PEOPLE);
+    } else {
+      head.day(t, s);
+      R.evening(t, s, BOOK);
+    }
+  return s;
+};
+/** For the card after a lost town: the last of its mornings from which a careful doctor still brings it through, -1 if there is none. */
+export const lastGood = (t: Town, mornings: State[]) => {
+  let i = mornings.length - 1;
+  while (i >= 0 && !goOn(t, mornings[i], careful()).won) i--;
+  return i;
+};
 /** Takes the first illness that fits what is seen, and mostly picks herbs. */
 export const hasty = (seed: number, looks = 1): Head => {
   const r = rng(seed);
