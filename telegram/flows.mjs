@@ -2,6 +2,7 @@
 // of pretend.mjs. Part of `pnpm browser`. Alone, after a build:
 //   node telegram/flows.mjs                  all of them on both screens
 //   node telegram/flows.mjs progress wish    only those whose name begins like this. PICTURES=out/look keeps pictures
+import "../tools/no-window.mjs";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";

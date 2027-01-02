@@ -2,6 +2,7 @@
 // Made from the tiles on the start page. Run it after adding a game or changing a tile, and commit the result:
 //   pnpm build && node tools/previews.mjs
 // previews-made.json says what they were made from, so shared/test.mjs notices when a tile has changed since.
+import "./no-window.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
