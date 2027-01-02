@@ -131,6 +131,7 @@ export interface Level {
   id: string;
   name: string;
   /** What is new, said before it begins. */ hint: string;
+  /** What decides this night, for the card after a loss. Without it that card says the hint again. */ tip?: string;
   where: Where;
   /** How many come, all in all. */ men: number;
   /** How far down the road the first ones are. */ from: number;
@@ -414,11 +415,13 @@ export const cost = (l: Level, k: Kind, rank: number) => Math.round((l.price[k] 
 export const offers = (g: Game, p: Post): { kind: Kind; price: number; at: Spot }[] => {
   if (g.phase !== "fight" || p.way > 0) return [];
   if (p.kind) return p.rank > 1 ? [] : [{ kind: p.kind, price: cost(g.l, p.kind, 1) - p.paid, at: p.by }];
-  const n = g.l.kinds.length;
+  const n = g.l.kinds.length,
+    /* with the chest right below, the third sign would lie behind its lid: then all of them lie a little higher, and clear of the house */
+    up = n > 2 && Math.abs(p.x - g.r.chest[0]) < 1.6 && p.z < g.r.chest[1] && g.r.chest[1] - p.z < 4.5 ? 0.9 : 0;
   return g.l.kinds.map((kind, i) => ({
     kind,
     price: cost(g.l, kind, 0) - (p.wants === kind ? p.paid : 0),
-    at: [p.x, p.z - 0.3 + (i - (n - 1) / 2) * 1.24],
+    at: [p.x + up * 0.5, p.z - 0.3 - up + (i - (n - 1) / 2) * 1.24],
   }));
 };
 /** How far he is from the middle of a sign: under 1 he stands on it. */

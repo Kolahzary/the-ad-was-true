@@ -135,7 +135,7 @@ const WHY: Record<Why, () => string> = {
 };
 const lostCard = () => {
   card(
-    `<h2>${t("The chest is empty")}</h2><p>${WHY[g.why || "chest"]()}</p>${losses > 1 ? `<p class="tip">${t("<b>Tip:</b> {tip}", { tip: t(level.hint) })}</p>` : ""}<button class="go" id="ag">${t("Again")}</button><div class="two"><button id="lv">${t("Nights")}</button></div>`,
+    `<h2>${t("The chest is empty")}</h2><p>${WHY[g.why || "chest"]()}</p>${level.tip || losses > 1 ? `<p class="tip">${t("<b>Tip:</b> {tip}", { tip: t(level.tip ?? level.hint) })}</p>` : ""}<button class="go" id="ag">${t("Again")}</button><div class="two"><button id="lv">${t("Nights")}</button></div>`,
   );
   $("ag").onclick = () => {
     snd.wake();
@@ -438,7 +438,10 @@ const draw = (dt: number) => {
 /** The number of the chest goes along with it. Asking how wide the screen is costs time, so that is remembered. */
 let wide = innerWidth;
 const bar = () => {
-  const p = seen(g.r.chest[0], 0.5, g.r.chest[1] + 1.1);
+  const [x, z] = g.r.chest,
+    /* under the chest, or over its lid where signs lie right below it */
+    over = g.posts.some((q) => Math.abs(q.x - x) < 1.6 && q.z > z && q.z - z < 4.5),
+    p = over ? seen(x, 1, z - 1.25) : seen(x, 0.5, z + 1.1);
   $("life").style.transform = `translate(${Math.min(wide - 34, p.x).toFixed(1)}px,${Math.max(p.y, 122).toFixed(1)}px)`;
 };
 const fit = () => {

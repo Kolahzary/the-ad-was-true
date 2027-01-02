@@ -87,6 +87,7 @@ export const levels: Level[] = [
     id: "thin",
     name: "Few sacks",
     hint: "Only some of them carry gold tonight.",
+    tip: "Few sacks: hit many at once, and some of them had gold.",
     men: 850,
     from: 0.5,
     speed: 0.98,
