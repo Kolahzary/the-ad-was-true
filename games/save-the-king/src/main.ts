@@ -2178,7 +2178,8 @@ const hint = () => {
   if (mode !== "play" || ended()) return;
   askedHint = dig ? !pit.idle : game.phase !== "idle";
   if (askedHint) return;
-  const m = dig ? pit.hint() : advice(game);
+  /* in the first level it rings what the hand shows, not a second move */
+  const m = show1 ?? (dig ? pit.hint() : advice(game));
   if (!m) {
     if (dig) tip(t("From here I see no way out. Better start over."));
     return;
@@ -2452,6 +2453,12 @@ Object.assign(window, {
     tick,
     hint,
     advice: () => advice(game),
+    get shown() {
+      return show1;
+    },
+    get ring() {
+      return ring;
+    },
     NEW: Object.keys(NEW),
     over,
     pause,

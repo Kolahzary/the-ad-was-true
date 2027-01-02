@@ -84,6 +84,7 @@ const SHAPES = {
   warm: like(stars, ["done"]),
   train: like(stars, ["done"]),
   spell: like(stars, ["done"]),
+  spelltr: like(stars, ["done"]),
   spellfa: like(stars, ["done"]),
   bus: like(stars, ["done"]),
   court: like({ ...stars, look: each(num), week }, ["done"]),
