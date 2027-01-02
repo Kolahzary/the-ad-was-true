@@ -8509,6 +8509,35 @@ const nearPictures = async (page, check, look) => {
   );
   check(high === first.high, "the page is", high, "px high with all pictures, and was", first.high);
 
+  /* with a mouse, a picture that arrives between pressing and letting go doesn't swallow the click */
+  const spot = await page.evaluate(() => {
+    const img = [...document.querySelectorAll(".pic img")].find((img) => {
+      const { top, bottom } = img.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight;
+    });
+    window.late = img;
+    window.clicked = "";
+    addEventListener(
+      "click",
+      (e) => {
+        window.clicked = e.target.closest?.("a.game")?.getAttribute("href") ?? "something else";
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      },
+      { capture: true, once: true },
+    );
+    img.removeAttribute("src");
+    const { left, top, width, height } = img.getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2, href: img.closest("a").getAttribute("href") };
+  });
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down();
+  await page.evaluate(() => (window.late.src = window.late.dataset.src));
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  const clicked = await page.evaluate(() => window.clicked);
+  check(clicked === spot.href, "a click while the picture arrives opens", clicked || "nothing", "and not", spot.href);
+
   /* the card at the top has the picture of a game from far below */
   const last = first.all.at(-1).game;
   await page.evaluate((game) => (localStorage.lastGame = JSON.stringify({ game, at: "1-1" })), last);

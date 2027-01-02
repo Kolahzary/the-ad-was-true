@@ -375,6 +375,10 @@
         object-position: 50% 45%;
         transition: transform 0.25s;
       }
+      /* the press goes to the tile: a picture that arrives under a pressed mouse would swallow the click */
+      .pic img {
+        pointer-events: none;
+      }
       /* not yet near: an empty place of the right size, not its description in letters */
       .pic img:not([src]) {
         min-height: 0;
