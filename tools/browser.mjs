@@ -8431,6 +8431,124 @@ const sends = async (page, check, look) => {
   check(await tile("save-the-dog", '[data-like="-1"]').isVisible(), 'without sending there is no "Not for me"');
 };
 
+/** The start page: the pictures on the screen come, and those a little below. The others come when somebody gets near them, and nothing jumps. */
+const nearPictures = async (page, check, look) => {
+  const asked = new Set(),
+    held = [];
+  let hold = false;
+  await page.route(/\/pictures\/[^/]+\.jpg$/, async (r) => {
+    asked.add(r.request().url());
+    if (hold) await new Promise((go) => held.push(go));
+    /* given up in the meantime: nobody waits for it */
+    await r.continue().catch(() => {});
+  });
+  const state = () =>
+      page.evaluate(() => {
+        const all = [...document.querySelectorAll(".pic img")].map((img) => {
+          const { top, bottom } = img.getBoundingClientRect();
+          return {
+            game: img.closest("a").getAttribute("href").split("/")[0],
+            here: img.complete && img.naturalWidth > 0,
+            wanted: img.hasAttribute("src"),
+            seen: bottom > 0 && top < innerHeight,
+            /* more than two screens away. One is what the page looks ahead */
+            far: bottom < -2 * innerHeight || top > 3 * innerHeight,
+          };
+        });
+        return {
+          all,
+          high: document.documentElement.scrollHeight,
+          missing: all.filter((i) => i.seen && !i.here).map((i) => i.game),
+          early: all.filter((i) => i.far && i.wanted).map((i) => i.game),
+        };
+      }),
+    filled = (what) =>
+      soon(page, check, what, async () => {
+        const { all, missing } = await state();
+        return all.some((i) => i.seen) && !missing.length;
+      }),
+    slide = (part) => page.evaluate((part) => scrollTo(0, document.documentElement.scrollHeight * part), part);
+  await page.goto(home);
+  await filled("the pictures on the first screen are not there");
+  await page.waitForTimeout(1500);
+  const first = await state();
+  check(first.all.length === ALL.length, "the start page has", first.all.length, "pictures");
+  check(!first.early.length, "asks at once for pictures far below:", first.early.join(", "));
+  check(asked.size < ALL.length / 2, "asks at once for", asked.size, "pictures");
+  await look("near");
+
+  /* on a slow line, quickly to the end: what they slid past does not hold up what they look at */
+  hold = true;
+  for (let i = 1; i <= 10; i++) {
+    await slide(i / 10);
+    await page.waitForTimeout(100);
+  }
+  await soon(page, check, "pictures somebody slid past are still on their way", async () =>
+    (await state()).all.every((i) => i.here || !i.far || !i.wanted),
+  );
+  const empty = await state();
+  check(empty.missing.length, "the test holds no picture back");
+  check(empty.high === first.high, "the page is", empty.high, "px high, and was", first.high);
+  await look("near, empty");
+  hold = false;
+  for (const go of held) go();
+  await filled("the pictures at the end don't come");
+  /* and back up, screen by screen: all of them come, and nothing moves for it */
+  for (let i = 20; i >= 0; i--) {
+    await slide(i / 20);
+    await filled(`the pictures don't come on the way up, at ${i}`);
+  }
+  const { high, all } = await state();
+  check(
+    all.every((i) => i.here),
+    "never came:",
+    all
+      .filter((i) => !i.here)
+      .map((i) => i.game)
+      .join(", "),
+  );
+  check(high === first.high, "the page is", high, "px high with all pictures, and was", first.high);
+
+  /* with a mouse, a picture that arrives between pressing and letting go doesn't swallow the click */
+  const spot = await page.evaluate(() => {
+    const img = [...document.querySelectorAll(".pic img")].find((img) => {
+      const { top, bottom } = img.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight;
+    });
+    window.late = img;
+    window.clicked = "";
+    addEventListener(
+      "click",
+      (e) => {
+        window.clicked = e.target.closest?.("a.game")?.getAttribute("href") ?? "something else";
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      },
+      { capture: true, once: true },
+    );
+    img.removeAttribute("src");
+    const { left, top, width, height } = img.getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2, href: img.closest("a").getAttribute("href") };
+  });
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down();
+  await page.evaluate(() => (window.late.src = window.late.dataset.src));
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  const clicked = await page.evaluate(() => window.clicked);
+  check(clicked === spot.href, "a click while the picture arrives opens", clicked || "nothing", "and not", spot.href);
+
+  /* the card at the top has the picture of a game from far below */
+  const last = first.all.at(-1).game;
+  await page.evaluate((game) => (localStorage.lastGame = JSON.stringify({ game, at: "1-1" })), last);
+  await page.goto(home);
+  await soon(page, check, "the card at the top has no picture", () =>
+    page.evaluate((game) => {
+      const img = document.querySelector("#last img");
+      return img.src.endsWith(`/pictures/${game}.jpg`) && img.naturalWidth > 0;
+    }, last),
+  );
+};
 /** The start page in a browser that got no update since 2022: it doesn't know ":has(" in a script, and stops there. */
 const olderBrowser = async (page, check, look) => {
   const { save, levels } = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8"))["the-little-hotel"];
@@ -13511,6 +13629,7 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "hearts", size, false, hearts) },
       { run: (b) => visit(b, "sending", size, false, sends) },
       { run: (b) => visit(b, "older browser", size, false, olderBrowser) },
+      { run: (b) => visit(b, "near pictures", size, false, nearPictures) },
     );
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "green first", size, false, greenFirst) });
@@ -13612,8 +13731,18 @@ const offline = async (browser) => {
     await page.goto(start);
     if ((await page.locator("ul a.game").count()) !== ALL.length) say("the start page misses games");
     await page.waitForSelector("#offline:visible");
-    if (!(await page.evaluate(() => [...document.images].every((i) => !i.currentSrc || i.naturalWidth))))
-      say("the start page misses pictures");
+    /* each one comes when somebody gets near it */
+    const missing = await page.evaluate(async () => {
+      const left = [];
+      for (const img of document.querySelectorAll(".pic img")) {
+        img.scrollIntoView({ block: "center" });
+        for (let i = 0; i < 100 && !(img.complete && img.naturalWidth); i++)
+          await new Promise((ok) => setTimeout(ok, 50));
+        if (!img.naturalWidth) left.push(img.dataset.src);
+      }
+      return left;
+    });
+    if (missing.length) say("the start page misses pictures:", missing.join(", "));
     if (!(await page.evaluate(async () => (await document.fonts.load('20px "Luckiest Guy"')).length)))
       say("the font is missing");
     for (const g of [...ALL.map((g) => `${g}/`), "settings.html", "credits.html"]) {

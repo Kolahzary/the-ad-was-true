@@ -33,4 +33,13 @@ writeFileSync(
       .join("\n"),
   ),
 );
-put("", readFileSync(join(ROOT, "site/index.html"), "utf8"));
+/* the picture of a tile waits until somebody gets near it: the script of the page gives it its address then. Only the first ten, which fill
+   the screen of a phone, don't wait for the script */
+let nth = 0;
+put(
+  "",
+  readFileSync(join(ROOT, "site/index.html"), "utf8").replace(
+    /<img\s+src="(pictures\/[^"]+)"/g,
+    (_, file) => `<img ${++nth > 10 ? "" : `src="${file}" `}data-src="${file}"`,
+  ),
+);
