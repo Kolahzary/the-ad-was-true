@@ -3361,6 +3361,43 @@ const shortRunway = async (page, check, look) => {
   await page.click("#nx");
   check(await page.evaluate(() => runway.flight.id === "late" && runway.mode === "ready"), "the next flight waits");
 };
+/** The short runway: down on the grass just before the runway, and before the strip with the post. The card says so, in every language. */
+const beforeTheRunway = async (page, check, look) => {
+  const ORANGE = "You came down before the runway. It begins at the orange flag. Stay up a little longer.",
+    YELLOW = "You came down before the strip. It begins at the yellow flag. Stay up a little longer.";
+  for (const language of ["en", "tr", "fa"]) {
+    await page.goto(`${origin}${SITE}the-short-runway/index.html`);
+    await page.evaluate((l) => {
+      localStorage.language = JSON.stringify(l);
+      localStorage.runway = JSON.stringify({ done: {}, seen: true });
+    }, language);
+    await page.reload();
+    await page.waitForFunction(() => window.runway && document.fonts.status === "loaded");
+    const words = language === "en" ? {} : JSON.parse(readFileSync(`games/the-short-runway/texts/${language}.json`)),
+      { width, height } = page.viewportSize();
+    for (const [id, says] of [
+      ["foot", ORANGE],
+      ["sack", YELLOW],
+    ]) {
+      await page.evaluate((id) => {
+        runway.clock.own = true;
+        runway.start(id);
+      }, id);
+      await page.mouse.click(width * 0.6, height * 0.55);
+      await page.evaluate(() => {
+        const r = runway.flight.runways[0];
+        Object.assign(runway.plane, { x: r.from - 56, h: r.h + 1, v: 100, a: -0.1 });
+        for (let i = 0; i < 400 && runway.mode === "run"; i++) runway.tick(0.025);
+        runway.clock.own = false;
+      });
+      await page.waitForSelector("#ag:visible");
+      const card = await page.$eval("#card", (c) => [c.querySelector("h2").textContent, c.querySelector("p:not(.legend)").textContent]); // prettier-ignore
+      check(card[0] === (words["Too early"] ?? "Too early"), language, id, "the card is called", card[0]);
+      check(card[1] === (words[says] ?? says), language, id, "the card says", card[1]);
+      await look(`${id} ${language}`);
+    }
+  }
+};
 /** A pause is a still picture. Drawing it again and again empties the battery, and on a slow phone the buttons wait for it. */
 const restsInPause = async (page, check, drawn) => {
   check(await page.evaluate(() => window.goBack()), "Back does not pause");
@@ -9123,6 +9160,7 @@ for (const size of SIZES) {
   if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });
   if (games.includes("the-short-runway")) {
     jobs.push({ run: (b) => visit(b, "short runway", size, false, shortRunway) });
+    jobs.push({ run: (b) => visit(b, "before the runway", size, false, beforeTheRunway) });
     jobs.push({ run: (b) => visit(b, "post on the way", size, false, postOnTheWay) });
   }
   if (games.includes("the-long-net")) jobs.push({ run: (b) => visit(b, "the long net", size, false, theLongNet) });
