@@ -1,4 +1,5 @@
 // The programme: every tangle with what is said before and after it. `least` is the fewest turns, the test counts them again.
+import { t } from "../../../shared/texts.ts";
 export interface Told {
   name: string;
   say: string;
@@ -314,8 +315,9 @@ export const ACTS: { title: string; blurb: string; tangles: (Told & { id: string
     ],
   },
 ];
-export const THE_END =
-  "Mr Pomeroy steps into the light, lifts five single rings and says: “And now I shall join them together!” The rabbit gets its coat.";
+export const THE_END = t(
+  "Mr Pomeroy steps into the light, lifts five single rings and says: “And now I shall join them together!” The rabbit gets its coat.",
+);
 /** One for each day of the week, Thursday first: that is how the days are counted. */
 export const DAILY: Omit<Told, "least">[] = [
   {

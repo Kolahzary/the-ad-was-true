@@ -1,6 +1,7 @@
 // The mending shop: who is at the door, what lies on the table, and the shelf. The three kinds of work are in dish.ts, pane.ts and engine.ts.
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import type { Bench, Hooks } from "./bench";
 import { boxOf, type Box } from "./boxes";
@@ -114,25 +115,25 @@ const setup = (t: Thing) => {
 };
 /** What is new, in the words of the shop. */
 const FIRST: Record<string, string> = {
-  a1: "Drag the pieces together. When a crack really fits, it clicks.",
-  a3: "Lay the glass into the window until the light is like in the old picture.",
-  a4: "Put the wheel on the pin where its teeth reach both neighbours.",
-  b1: "Now the pieces lie any way round. A tap turns them.",
-  c1: "One piece in this box belongs to something else.",
-  c2: "This glass can be turned, too. Tap it.",
-  c3: "One wheel too many. It may stay on the table.",
-  d1: "Two broken things in one box.",
-  d5: "Two things have to turn here, the drum and the fan.",
-  g1: "Nothing is painted on it. Only the cracks tell what belongs together.",
-  g2: "The last wheel has to turn the way its arrow shows.",
-  g3: "Every square needs two panes. Which two colours make this one?",
-  g4: "They look alike. But a crack only clicks with its own.",
-  g5: "Wheels that touch turn against each other. Count them.",
-  g6: "The glass has to go around the stone.",
-  h1: "One piece is from another plate. The cracks know which.",
-  h2: "Three wheels in a ring block each other.",
-  h5: "All panes have the same shape. Only the colours differ.",
-  h6: "There are two arrows. The halves turn against each other.",
+  a1: t("Drag the pieces together. When a crack really fits, it clicks."),
+  a3: t("Lay the glass into the window until the light is like in the old picture."),
+  a4: t("Put the wheel on the pin where its teeth reach both neighbours."),
+  b1: t("Now the pieces lie any way round. A tap turns them."),
+  c1: t("One piece in this box belongs to something else."),
+  c2: t("This glass can be turned, too. Tap it."),
+  c3: t("One wheel too many. It may stay on the table."),
+  d1: t("Two broken things in one box."),
+  d5: t("Two things have to turn here, the drum and the fan."),
+  g1: t("Nothing is painted on it. Only the cracks tell what belongs together."),
+  g2: t("The last wheel has to turn the way its arrow shows."),
+  g3: t("Every square needs two panes. Which two colours make this one?"),
+  g4: t("They look alike. But a crack only clicks with its own."),
+  g5: t("Wheels that touch turn against each other. Count them."),
+  g6: t("The glass has to go around the stone."),
+  h1: t("One piece is from another plate. The cracks know which."),
+  h2: t("Three wheels in a ring block each other."),
+  h5: t("All panes have the same shape. Only the colours differ."),
+  h6: t("There are two arrows. The halves turn against each other."),
 };
 const start = (id: string) => {
   wake();
@@ -145,12 +146,17 @@ const start = (id: string) => {
   bits.clear();
   only("hud", "panel");
   $("name").textContent = thing.name;
-  $("sub").textContent = isToday() ? "Thing of the day" : `Thing ${things.indexOf(thing) + 1} of ${things.length}`;
+  $("sub").textContent = isToday()
+    ? t("Thing of the day")
+    : t("Thing {n} of {all}", { n: things.indexOf(thing) + 1, all: things.length });
   say(thing.before);
   tellAt = FIRST[id] ? time + 5 : -1;
   size();
   play("bell");
-  between.played(isToday() ? "The thing of the day" : `${things.indexOf(thing) + 1}, ${thing.name}`, thing.id);
+  between.played(
+    isToday() ? t("The thing of the day") : `${figures(things.indexOf(thing) + 1)}, ${thing.name}`,
+    thing.id,
+  );
 };
 const card = (html: string, low = false) => {
   const c = $("card");
@@ -174,7 +180,7 @@ const thanks = () => {
   let more = "";
   if (isToday()) {
     wonDay(save.today, day);
-    more = `<p>${save.today.row > 1 ? `${save.today.row} days in a row. ` : ""}Tomorrow somebody else stands at the door.</p>`;
+    more = `<p>${save.today.row > 1 ? `${t("{n} days in a row.", { n: save.today.row })} ` : ""}${t("Tomorrow somebody else stands at the door.")}</p>`;
   } else {
     save.done[thing.id] = 1;
     markWon(save, thing.id);
@@ -186,7 +192,7 @@ const thanks = () => {
     whole = !!c?.end && before < things.filter((t) => save.done[t.id]).length && c.things.every((t) => save.done[t.id]);
   if (scene()) return bigScene();
   card(
-    `<img class="who" alt="" src="${portrait(thing.who, "glad")}"><h2>Mended!</h2><p>${thing.after}</p>${more}<button class="go" id="nx">${isToday() ? "Back to the shop" : whole ? "Close the shop for today" : "Next, please"}</button><div class="two"><button id="ag">Again</button>${isToday() ? "" : `<button id="lv">The shelf</button>`}</div>`,
+    `<img class="who" alt="" src="${portrait(thing.who, "glad")}"><h2>${t("Mended!")}</h2><p>${thing.after}</p>${more}<button class="go" id="nx">${t(isToday() ? "Back to the shop" : whole ? "Close the shop for today" : "Next, please")}</button><div class="two"><button id="ag">${t("Again")}</button>${isToday() ? "" : `<button id="lv">${t("The shelf")}</button>`}</div>`,
     true,
   );
   $("nx").onclick = () => (isToday() ? menu() : whole ? evening(c!.end, next.id) : start(next.id));
@@ -205,7 +211,7 @@ const evening = (text: string, next: string) => {
   only();
   play("hint");
   card(
-    `<h2>In the evening</h2><p>${text}</p><button class="go" id="nx">Open again</button><div class="two"><button id="lv">The shelf</button></div>`,
+    `<h2>${t("In the evening")}</h2><p>${text}</p><button class="go" id="nx">${t("Open again")}</button><div class="two"><button id="lv">${t("The shelf")}</button></div>`,
   );
   $("nx").onclick = () => start(next);
   $("lv").onclick = menu;
@@ -222,7 +228,7 @@ const theEnd = () => {
     all = things.slice(0, clock ? first : things.length).every((t) => save.done[t.id]),
     more = clock && !save.done.g1;
   card(
-    `<h2>${clock ? "Twelve o'clock" : "In the middle"}</h2><p>${clock ? THE_END : BRIDGE_END}</p>${all ? "" : "<p>On the shelf there is still something to mend.</p>"}${more ? `<button class="go" id="nx">Somebody is at the door</button><div class="two"><button id="lv">The shelf</button>` : `<button class="go" id="lv">The shelf</button><div class="two">`}<button id="ag">Again</button></div>`,
+    `<h2>${t(clock ? "Twelve o'clock" : "In the middle")}</h2><p>${clock ? THE_END : BRIDGE_END}</p>${all ? "" : `<p>${t("On the shelf there is still something to mend.")}</p>`}${more ? `<button class="go" id="nx">${t("Somebody is at the door")}</button><div class="two"><button id="lv">${t("The shelf")}</button>` : `<button class="go" id="lv">${t("The shelf")}</button><div class="two">`}<button id="ag">${t("Again")}</button></div>`,
     true,
   );
   if (more) $("nx").onclick = () => start("g1");
@@ -253,27 +259,32 @@ const menu = () => {
     d = dayNow(),
     did = save.today.day === d;
   $("total").innerHTML =
-    `<b>${n}</b> of ${things.length} things${things.every((t, i) => !!save.done[t.id] === i < first) ? `<br><b>Somebody from the other bank is at the door, with ${things.length - first} new things!</b>` : ""}`;
-  $("go").textContent = !n ? "Open the shop" : n === things.length ? "Mend again" : "Next, please";
+    t("<b>{n}</b> of {all} things", { n, all: things.length }) +
+    (things.every((x, i) => !!save.done[x.id] === i < first)
+      ? `<br><b>${t("Somebody from the other bank is at the door, with {n} new things!", { n: things.length - first })}</b>`
+      : "");
+  $("go").textContent = t(!n ? "Open the shop" : n === things.length ? "Mend again" : "Next, please");
   $("go").onclick = () => start(next.id);
   $("day").textContent = did
-    ? `Mended. ${save.today.row > 1 ? `${save.today.row} days in a row` : "A new one tomorrow"}`
+    ? save.today.row > 1
+      ? t("Mended. {n} days in a row", { n: save.today.row })
+      : t("Mended. A new one tomorrow")
     : save.today.day === d - 1 && save.today.row
-      ? `${save.today.row} ${save.today.row > 1 ? "days" : "day"} in a row so far`
-      : "The same for everybody";
+      ? t(save.today.row > 1 ? "{n} days in a row so far" : "{n} day in a row so far", { n: save.today.row })
+      : t("The same for everybody");
   $("shelves").innerHTML = chapters
     .map((c) => {
       const i = things.indexOf(c.things[0]),
         open = isOpen(i),
         whole = c.things.every((t) => save.done[t.id]);
-      return `<section${open ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${open ? c.blurb : "Not yet."}</p><div class="shelf">${c.things
-        .map((t, k) => {
-          const on = save.done[t.id];
-          return `<button data-id="${t.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "whole" : t === next && open ? "next" : ""}" aria-label="${t.name}, ${on ? "mended" : isOpen(i + k) ? "broken" : "not yet"}">${on ? `<img alt="" data-pic="${t.id}">` : `<b>${i + k + 1}</b>`}</button>`;
+      return `<section${open ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${open ? c.blurb : t("Not yet.")}</p><div class="shelf">${c.things
+        .map((x, k) => {
+          const on = save.done[x.id];
+          return `<button data-id="${x.id}"${isOpen(i + k) ? "" : " disabled"} class="${on ? "whole" : x === next && open ? "next" : ""}" aria-label="${t(on ? "{name}, mended" : isOpen(i + k) ? "{name}, broken" : "{name}, not yet", { name: x.name })}">${on ? `<img alt="" data-pic="${x.id}">` : `<b>${figures(i + k + 1)}</b>`}</button>`;
         })
         .join(
           "",
-        )}</div>${whole && c.end ? `<details><summary>What happened in the evening</summary><p>${c.end}</p></details>` : ""}</section>`;
+        )}</div>${whole && c.end ? `<details><summary>${t("What happened in the evening")}</summary><p>${c.end}</p></details>` : ""}</section>`;
     })
     .join("");
   tellUpdated(save, $("shelves"));
@@ -286,14 +297,14 @@ const hang = () => {
   if (l.length && mode === "menu") requestAnimationFrame(hang);
 };
 const HOW: Record<Thing["job"]["kind"], string[]> = {
-  dish: ["Drag a piece to where its crack goes on. If it fits, it clicks.", "What has clicked moves as one."],
+  dish: [t("Drag a piece to where its crack goes on. If it fits, it clicks."), t("What has clicked moves as one.")],
   glass: [
-    "The light has to be like in the old picture.",
-    "Yellow and red give orange, yellow and blue green, red and blue violet. All three give brown.",
+    t("The light has to be like in the old picture."),
+    t("Yellow and red give orange, yellow and blue green, red and blue violet. All three give brown."),
   ],
   engine: [
-    "Two wheels work together when their teeth just meet.",
-    "Everything blue has to turn. The red one has the crank.",
+    t("Two wheels work together when their teeth just meet."),
+    t("Everything blue has to turn. The red one has the crank."),
   ],
 };
 const pause = () => {
@@ -304,14 +315,14 @@ const pause = () => {
     l = [...HOW[j.kind]];
   if (j.kind === "engine" && j.traps)
     l.push(
-      "The arrow shows which way the last wheel has to turn.",
-      "Wheels that touch turn against each other. One more between them, and it goes the other way.",
-      "No wheel may stay on the table.",
+      t("The arrow shows which way the last wheel has to turn."),
+      t("Wheels that touch turn against each other. One more between them, and it goes the other way."),
+      t("No wheel may stay on the table."),
     );
-  if (j.kind === "dish" ? j.turns : j.kind === "glass" && j.turns) l.push("A tap turns.");
-  if (j.spare) l.push("One is too many. It stays on the table.");
+  if (j.kind === "dish" ? j.turns : j.kind === "glass" && j.turns) l.push(t("A tap turns."));
+  if (j.spare) l.push(t("One is too many. It stays on the table."));
   card(
-    `<h2>${thing.name}</h2><ul>${l.map((t) => `<li>${t}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">The shelf</button><button data-all>All games</button></div>`,
+    `<h2>${thing.name}</h2><ul>${l.map((x) => `<li>${x}</li>`).join("")}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start again")}</button><button id="lv">${t("The shelf")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(thing.id);
@@ -326,10 +337,10 @@ const resume = () => {
 /* ---------- the fake ad ---------- */
 /** Piece, where it goes (as a part of the screen), and what the ad shouts. */
 const AD: [number, number, number, string][] = [
-  [0, 0.3, 0.34, "Put it back together!!"],
-  [1, 0.72, 0.6, "No, not THERE!!!"],
-  [2, 0.28, 0.72, "Just use GLUE??"],
-  [3, 0.6, 0.3, "WHY is this so HARD?!"],
+  [0, 0.3, 0.34, t("Put it back together!!")],
+  [1, 0.72, 0.6, t("No, not THERE!!!")],
+  [2, 0.28, 0.72, t("Just use GLUE??")],
+  [3, 0.6, 0.3, t("WHY is this so HARD?!")],
 ];
 const AD_CUP: Thing = {
   ...things[1],
@@ -344,7 +355,7 @@ const startAd = () => {
   size();
   adT = adStep = 0;
   finger = null;
-  $("cap").textContent = "Only 1% can fix this cup!";
+  $("cap").textContent = t("Only 1% can fix this cup!");
 };
 const adTick = (dt: number) => {
   adT += dt;
@@ -354,7 +365,7 @@ const adTick = (dt: number) => {
   if (u < 0) return;
   if (n >= AD.length) {
     finger = null;
-    $("cap").textContent = "IMPOSSIBLE!!!";
+    $("cap").textContent = t("IMPOSSIBLE!!!");
     if (u > AD.length * 2.3 + 1.8) yourTurn();
     return;
   }
@@ -394,7 +405,7 @@ const yourTurn = () => {
   bench.up(true);
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Every piece is in the box, and a piece that fits always clicks. There is no clock, and help costs nothing.</p><button class="go" id="st">Open the shop</button><div class="two"><button id="lv">The shelf</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Every piece is in the box, and a piece that fits always clicks. There is no clock, and help costs nothing.")}</p><button class="go" id="st">${t("Open the shop")}</button><div class="two"><button id="lv">${t("The shelf")}</button></div>`,
   );
   $("st").onclick = () => start(things[0].id);
   $("lv").onclick = menu;
