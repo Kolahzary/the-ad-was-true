@@ -4694,6 +4694,7 @@ const GAMES = {
             () => cut([180, 130, 128, 130]),
           ];
           for (let n = 0; n < HARM.length * l.people.length; n++) {
+            yield "";
             barber.start(l.id, true);
             for (let p = 0; p < l.people.length; p++) {
               for (let k = 0; k < 14 && step(); k++);
@@ -4713,6 +4714,7 @@ const GAMES = {
             yield* days(`${l.id}, harm ${n}`);
           }
           for (let n = 0; n < 200; n++) {
+            yield "";
             barber.start(l.id, true);
             for (let p = 0; p < l.people.length; p++) {
               const wild = chance(4);
@@ -4754,10 +4756,19 @@ const GAMES = {
         }
       })();
     });
+    /* every step is drawn. Without a moment to paint between the rounds the drawings fill gigabytes, and the page crashes */
     for (;;) {
-      const step = await page.evaluate(() => talk.next().value);
-      if (!step) break;
-      await see(step);
+      const step = await page.evaluate(async () => {
+        const until = performance.now() + 2000;
+        for (;;) {
+          const { value, done } = talk.next();
+          if (done || value) return value;
+          await new Promise(requestAnimationFrame);
+          if (performance.now() > until) return "";
+        }
+      });
+      if (step === undefined) break;
+      if (step) await see(step);
     }
     /* only tools, and hair that is not there */
     for (const id of ["scissors", "comb"]) {
