@@ -25,7 +25,7 @@
   "You found {n} of {all} things. With all of them it's three stars.": "{all} şeyden {n} tanesini buldun. Hepsini bulana üç yıldız.",
   "Next scene": "Sonraki sahne",
   "Find the rest": "Kalanları bul",
-  "This is the real game, not a video of one. Swipe letters into a word, and he uses whatever it is. Wrong words are welcome: most of them do something.": "Bu, oyunun videosu değil, kendisi. Harfleri kaydırıp bir kelime yaz, o da ne çıktıysa onu kullansın. Yanlış kelimeye de kapımız açık: çoğuyla bir şeyler olur.",
+  "This is the real game, not a video of one. Swipe letters into a word, and he uses whatever it is. Wrong words are welcome: most of them do something.": "Bu, oyunun videosu değil, kendisi. Harfleri kaydırıp bir kelime yaz, o da ne çıktıysa onu kullansın. Yanlış kelimeler de serbest: çoğuyla bir şeyler olur.",
   "There is more in these letters. Something to eat. {n} letters.": "Bu harflerde daha fazlası var. Yenen bir şey. {n} harf.",
   "There is more in these letters. Something that moves by itself. {n} letters.": "Bu harflerde daha fazlası var. Kendi kendine yürür. {n} harf.",
   "There is more in these letters. Something heavy, mind the toes. {n} letters.": "Bu harflerde daha fazlası var. Ağır bir şey, ayağına dikkat. {n} harf.",
@@ -34,6 +34,6 @@
   "There is more in these letters. Something big, to stand next to him. {n} letters.": "Bu harflerde daha fazlası var. Kocaman bir şey, yanında durur. {n} harf.",
   "There is more in these letters. Something to look at. {n} letters.": "Bu harflerde daha fazlası var. Eline alıp bakılacak bir şey. {n} harf.",
   "There is more in these letters. Somebody who comes by. {n} letters.": "Bu harflerde daha fazlası var. Uğrayan biri. {n} harf.",
-  "There is more in these letters. Something that happens to him. {n} letters.": "Bu harflerde daha fazlası var. Başına gelen bir şey. {n} harf.",
+  "There is more in these letters. Something that happens to him. {n} letters.": "Bu harflerde daha fazlası var. Başından geçen bir şey. {n} harf.",
   "ha": "ha"
 }
