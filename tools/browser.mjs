@@ -34,7 +34,7 @@ const stored = Object.fromEntries(
 );
 /* drawn with Three.js: without a graphics card that is slow, so these get very few frames */
 const slow = (g) => readFileSync(join(DIST, g, "index.html"), "utf8").includes("lib/three.min.js");
-/* PART=1/3, 2/3 and 3/3 on three machines are together the same as without it: every third visit, of the heavy ones and of the light ones */
+/* PART=1/4 to 4/4 on four machines are together the same as without it: every fourth visit, of the heavy ones and of the light ones */
 const [part, parts] =
   /^([1-9])\/([1-9])$/
     .exec(process.env.PART ?? "1/1")
