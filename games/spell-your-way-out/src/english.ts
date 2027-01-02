@@ -4,8 +4,6 @@ import "./words";
 be({
   save: "spell",
   chapters,
-  /* before he had to go back */
-  old: 25,
   /* the hand finds everything but the rope */
   ad: {
     scene: "high",

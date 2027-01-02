@@ -35,6 +35,8 @@ export class Stage {
   text = "";
   textT = 0;
   out = false;
+  /** What he got for what he carried: from now on he has that. */
+  has?: string;
   shake = 0;
   /** Sounds and sparks. */
   cue: Cue;
@@ -494,6 +496,7 @@ function* acts(S: Stage, word: string): Script {
       S.cue("puff", h.x, h.y - 10);
       return;
     case "YES":
+    case "NOD":
       mood(h, "happy", "stand");
       say();
       for (let i = 0; i < 3; i++) {
