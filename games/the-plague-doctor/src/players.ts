@@ -31,7 +31,8 @@ const wise = (p: Patient, left: number[]) => {
 const pairs = (t: Town, s: State, p: Patient, all: ReturnType<typeof R.readings>) => {
   const out = new Map<string, number[]>();
   for (const n of all)
-    for (const i of R.pages(t, s)) if (R.fits(p, i, BOOK, n[i])) out.set([...n[i]].sort().join(""), n[i]);
+    for (const i of R.pages(t, s))
+      if (R.mates(t, s, p).every((q) => R.fits(q, i, BOOK, n[i]))) out.set([...n[i]].sort().join(""), n[i]);
   return [...out.values()];
 };
 /** The cup that covers most of these pairs, from what is there; more of what one has plenty of. */
@@ -152,6 +153,25 @@ export const careful = (): Head => ({
     }
   },
 });
+/** Goes on from here to the end, on a copy. */
+export const goOn = (t: Town, from: State, head: Head) => {
+  const s = R.copy(from);
+  while (s.now !== "end")
+    if (s.now === "night") {
+      head.night(t, s);
+      R.dawn(t, s, PEOPLE);
+    } else {
+      head.day(t, s);
+      R.evening(t, s, BOOK);
+    }
+  return s;
+};
+/** For the card after a lost town: the last of its mornings from which a careful doctor still brings it through, -1 if there is none. */
+export const lastGood = (t: Town, mornings: State[]) => {
+  let i = mornings.length - 1;
+  while (i >= 0 && !goOn(t, mornings[i], careful()).won) i--;
+  return i;
+};
 /** Takes the first illness that fits what is seen, and mostly picks herbs. */
 export const hasty = (seed: number, looks = 1): Head => {
   const r = rng(seed);
@@ -192,6 +212,11 @@ export const careless = (seed: number): Head => {
     },
   };
 };
+/** Doesn't notice that one roof means one illness. */
+export const unaware = (head: Head): Head => ({
+  night: (t, s) => head.night({ ...t, roof: false }, s),
+  day: head.day,
+});
 export const play = (t: Town, head: Head, log?: (w: string) => void) => {
   const s = R.begin(t, PEOPLE.length, BOOK);
   for (let i = 0; i < 40 && s.now !== "end"; i++) {
@@ -212,8 +237,7 @@ export const play = (t: Town, head: Head, log?: (w: string) => void) => {
 };
 
 /** Thinks every day through to the end, for every pair of things that can be done. */
-export const thorough = (): Head => {
-  const base = careful();
+export const thorough = (base = careful()): Head => {
   const rest = (t: Town, s: State) => {
     const c = R.copy(s);
     R.evening(t, c, BOOK);

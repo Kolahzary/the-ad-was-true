@@ -1,0 +1,39 @@
+{
+  "id": "keep-it-open",
+  "name": "Keep it open",
+  "hint": "As long as they can get to the flower, they leave him alone. Stop the boulder.",
+  "inkBudget": 48,
+  "stars": [36, 42],
+  "duration": 10,
+  "pinnedInk": true,
+  "statics": [
+    {
+      "type": "chain",
+      "points": [
+        [0, 330],
+        [226, 238]
+      ],
+      "skin": "grass"
+    },
+    { "type": "rect", "x": 226, "y": 64, "w": 16, "h": 174, "skin": "stone" },
+    { "type": "rect", "x": 290, "y": 64, "w": 16, "h": 230, "skin": "stone" },
+    { "type": "rect", "x": 226, "y": 50, "w": 80, "h": 14, "skin": "stone" },
+    { "type": "rect", "x": 336, "y": 64, "w": 40, "h": 20, "skin": "stone" }
+  ],
+  "killers": [{ "x": 0, "y": 34, "w": 402, "h": 30, "kind": "water" }],
+  "props": [{ "id": "boulder", "shape": "ball", "r": 30, "x": 40, "y": 350 }],
+  "flowers": [{ "x": 266, "y": 64, "nectar": 90 }],
+  "dogs": [{ "id": "dog", "x": 356, "y": 102 }],
+  "hives": [{ "x": 180, "y": 660, "count": 8, "delay": 0.5 }],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [130, 284],
+          [142, 310]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

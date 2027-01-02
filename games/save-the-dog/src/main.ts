@@ -1,7 +1,21 @@
 // Save the dog: menus, input and drawing. The rules and the levels are in vendor/actual-gameplay.
 import { DRAW_AREA } from "../../../vendor/actual-gameplay/sim/savedog";
 import { Sim, type Level } from "./rules";
-import { HONEYS, crate, gates, ghost, honey, kennel, planks, posts, strings, trail, wind } from "./scene";
+import {
+  HONEYS,
+  PETALS,
+  crate,
+  flowers,
+  gates,
+  ghost,
+  honey,
+  kennel,
+  planks,
+  posts,
+  strings,
+  trail,
+  wind,
+} from "./scene";
 import {
   BLAST_RADIUS,
   solutionStrokes,
@@ -59,7 +73,7 @@ import {
   still,
   t,
 } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import data from "./levels.gen.json";
 
 const {
@@ -124,7 +138,11 @@ let paths = new Map<object, Vec[]>();
 let end: { at: Vec; way: Vec[]; bee: boolean } | null = null;
 /** What happened to the lines, to explain a loss: what took them, and whether the bees were ever shut out. */
 let lost = "",
-  shutOut = false;
+  shutOut = false,
+  /* where there are flowers: whether there was ever a line over one of them */
+  hadRoof = false,
+  /* the pot ran dry in the middle of a line, and more was still to come */
+  cutShort = false;
 /** Whether the wind carried ink away, and where each line started. */
 let blown = false,
   born = new WeakMap<object, Vec>();
@@ -590,6 +608,7 @@ const FX: Record<string, (x: number, y: number) => void> = {
   },
   singe: (x, y) => burst(x, y, 7, [C.lava, "#5b4b6b"], 80, -90, 3.2, 0.6),
   stick: (x, y) => burst(x, y, 9, HONEYS, 110, 240, 3.4, 0.5),
+  wilt: (x, y) => burst(x, y, 12, PETALS, 90, 160, 4, 1, 1),
   gate: (x, y) => {
     burst(x, y, 26, ["#ffcf3b", "#3a3557", "#fff"], 260, 420, 4.5, 0.7, 2);
     shake = 0.7;
@@ -693,7 +712,15 @@ const light = () => {
   const now = lit.to > lit.from ? "" : lit.wait;
   if (now === (waits ?? "")) return;
   waits = now;
-  tip0 = t(now === "ink" ? "Wait for more ink." : now ? "Wait until the fan rests." : "Now! Trace the green line.");
+  tip0 = t(
+    now === "ink"
+      ? "Wait for more ink."
+      : now === "bees"
+        ? "Wait until they are all at the flower."
+        : now
+          ? "Wait until the fan rests."
+          : "Now! Trace the green line.",
+  );
   say(tip0);
 };
 const teach = () =>
@@ -752,7 +779,14 @@ const draw = (dt: number) => {
   for (const h of sim.hives) {
     const y = hiveY(h.y),
       small = h.y < 100;
-    hive(h.x, Y(y), small ? 0.78 : 1.15, sim.launchAt !== null && out < all ? 0.7 : 0, all - out);
+    /* where the flower decides, how many live there matters */
+    hive(
+      h.x,
+      Y(y),
+      sim.garden && small ? 0.5 + h.count * 0.075 : small ? 0.78 : 1.15,
+      sim.launchAt !== null && out < all ? 0.7 : 0,
+      all - out,
+    );
   }
   wind(sim, Y);
   for (const l of sim.liquids) surface(l.rect, l.kind === "lava");
@@ -760,6 +794,7 @@ const draw = (dt: number) => {
   planks(sim, Y);
   honey(sim, Y);
   gates(sim, Y);
+  flowers(sim, Y);
   for (const d of sim.decor) if (d.sprite.startsWith("torch")) flame(d.x, Y(d.y) - 1, 0.55);
   for (const s of sim.saws) {
     g.strokeStyle = C.ink;
@@ -1049,7 +1084,7 @@ const load = (q: string) => {
   away = [];
   shake = overAt = inkFlash = lastCount = penLoud = 0;
   lost = "";
-  shutOut = blown = false;
+  shutOut = hadRoof = blown = cutShort = false;
   hit = null;
   waits = null;
   gauge = "";
@@ -1132,6 +1167,7 @@ const menu = () => {
   for (const s of ["hud", "card", "ad"]) show(s, false);
   show("menu", true);
   list.paint(from);
+  tellMore(save, (n) => t("{n} new levels are waiting!", { n }));
   tellUpdated(save, $("chapters"));
   const n = dayNumber(),
     d = save.day,
@@ -1166,6 +1202,46 @@ const WHAT: Record<string, [string, string]> = {
   squashed: ["Squashed", "Squashed"],
   bomb: ["Too close to the bomb", "Too close to the bomb"],
 };
+/** A line lies above one of them, also where only its middle does. One that only shuts a hole in the floor is no roof, and neither is what
+ *  lies where nobody may draw: it fell there. */
+const roofed = () =>
+  sim.strokes.some((k) =>
+    k.world.some((a, i, all) => {
+      const b = all[i + 1] ?? a,
+        n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 20) || 1;
+      return Array.from({ length: n + 1 }, (_, q) => [a.x + ((b.x - a.x) * q) / n, a.y + ((b.y - a.y) * q) / n]).some(
+        ([x, y]) =>
+          sim.dogs.some((d) => Math.abs(x - d.position.x) < 50 && y > d.position.y + 10 && y < d.position.y + 110) &&
+          !sim.forbidden.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h),
+      );
+    }),
+  );
+/** Where there are flowers a loss is about them: passed by, not reached, or empty. Nothing if it was his roof that gave way after that. */
+const flowerSays = () => {
+  const q = hit?.position ?? sim.dogs[0].position,
+    far = (b: { position: Vec }) => Math.hypot(b.position.x - q.x, b.position.y - q.y),
+    who = sim.bees.length ? sim.bees.reduce((a, b) => (far(b) < far(a) ? b : a)) : null,
+    empty = sim.flowers.every((f) => !f.left),
+    /* the others find the flower, only this one doesn't: it is in there with him */
+    inside = !!who && !sim.garden!.way(who) && sim.bees.some((b) => sim.garden!.way(b));
+  if (
+    sim.walkers.some((w) => w.dog === hit) &&
+    sim.flowers.some((f) => f.left && Math.hypot(f.head.x - q.x, f.head.y - q.y) < 60)
+  )
+    return t("He walked down to the flower, and they were there. His way has to lead over it before he gets there.");
+  if (cutShort)
+    return t("The pot was empty before your line was done. Wait until the new ink is there, then draw it in one go.");
+  /* it was the roof then: pushed away, or never closed */
+  if (inside && hadRoof) return t("They found a gap. Close every side, down to the ground.");
+  if (empty && hadRoof) return null;
+  return t(
+    empty
+      ? "The flower was empty, and then they came for him. It only keeps them busy for a while."
+      : !who || sim.garden!.way(who)
+        ? "He was in their way to the flower, or too close to it. Make them fly somewhere else."
+        : "They had no way to the flower, so they came for him. Leave it open for them, or let them in first.",
+  );
+};
 /** Why it went wrong: what happened to him, in English because it also comes with a try that is sent to us, then what to do about it. */
 const why = (reason: string): [string, string] => {
   const pup = reason.includes("Pup") || reason.includes(" pup"),
@@ -1191,6 +1267,9 @@ const why = (reason: string): [string, string] => {
       "bees",
       t("The wind blew your line away. Lean it on something, or draw it where the wind carries it to him."),
     );
+  /* the short line that only starts the clock may fall where it likes */
+  const flower = bees && sim.garden && (!took || sim.plan.lure || hadRoof) ? flowerSays() : null;
+  if (flower) return say("bees", flower);
   if (bees && walked && !shutOut && !took)
     return say("bees", t("They were quicker. Help him home sooner, or keep them out until he is there."));
   if (bees && open && !took)
@@ -1198,7 +1277,7 @@ const why = (reason: string): [string, string] => {
   if (bees)
     return say(
       "bees",
-      took ??
+      (sim.garden && hadRoof ? null : took) ??
         t(
           shutOut
             ? "The roof held at first, then they pushed it aside. Give it wide feet or something to lean on."
@@ -1490,10 +1569,13 @@ const SAY: Record<string, string> = {
   "out of ink": "Not enough ink",
 };
 const dry = () => {
+  if (sim.inkComing && sim.liveStroke.length) cutShort = true;
   inkFlash = 1;
   play("empty");
   say(t(sim.inkComing ? "Empty for now. More ink is on its way." : "The ink pot is empty."), 2.5);
 };
+/** A line that used up the pot can leave a rest like 0.00000000000003. */
+const noInk = () => sim.inkLeft < 0.01;
 /** Over the bar at the bottom a line can be thrown away: nothing is ever drawn there. */
 const aim = (e: PointerEvent) => {
   tossing = e.clientY > innerHeight - 50 && sim.liveStroke.length > 0;
@@ -1525,6 +1607,7 @@ cv.addEventListener("pointerdown", (e) => {
   } catch {
     /* already gone */
   }
+  cutShort = false;
   sim.begin(inside(p));
   penInk = sim.inkLeft;
   aim(e);
@@ -1533,9 +1616,9 @@ cv.addEventListener("pointermove", (e) => {
   if (e.pointerId !== finger) return;
   aim(e);
   if (tossing) return;
-  const had = sim.inkLeft;
+  const had = !noInk();
   for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) sim.extend(point(q));
-  if (had > 0 && sim.inkLeft <= 0 && sim.liveStroke.length) dry();
+  if (had && noInk() && sim.liveStroke.length) dry();
 });
 const lift = (e: PointerEvent) => {
   if (e.pointerId !== finger) return;
@@ -1676,10 +1759,13 @@ const tick = (dt: number) => {
         (f) => (f.way === "right" ? p.x - a.x : f.way === "left" ? a.x - p.x : f.way === "up" ? p.y - a.y : 0) > 60,
       );
     }
+  if (sim.garden) hadRoof ||= roofed();
   if (sim.bees.length && !sim.routeOpen && !sim.finished && sim.beeClock > 1)
-    shutOut ||= sim.bees.some((b) =>
-      sim.dogs.some((d) => Math.hypot(b.position.x - d.position.x, b.position.y - d.position.y) < 130),
-    );
+    shutOut ||=
+      (!sim.garden || hadRoof) &&
+      sim.bees.some((b) =>
+        sim.dogs.some((d) => Math.hypot(b.position.x - d.position.x, b.position.y - d.position.y) < 130),
+      );
   if (!before && sim.outcome?.won)
     for (const b of sim.bees) {
       const p = b.position;

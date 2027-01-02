@@ -1,7 +1,7 @@
 // The secret of the old house: look around, listen, put the one next to the other, and say what happened.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, clamp, fonts, frames, keep, makeBits, saved, show, still } from "../../../shared/kit";
-import { markWon, tellUpdated, updated } from "../../../shared/updated";
+import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, still } from "../../../shared/kit";
+import { markWon, tellMore, tellUpdated, updated } from "../../../shared/updated";
 import { CASES, LETTER, LETTERS } from "./cases.ts";
 import { daily } from "./daily.ts";
 import * as L from "./logic.ts";
@@ -10,6 +10,8 @@ import { ABOUT, faces, NAME, NOTHING } from "./names.ts";
 import { figure, TALL, type Figure, type Mood } from "./people.ts";
 import { ending, place, RH, RW } from "./rooms.ts";
 import { LETTER2 } from "./second.ts";
+import { LETTER3 } from "./third.ts";
+import { ending3 } from "./third-rooms.ts";
 import { mumble, play, wake } from "./sound.ts";
 import { art, cobweb, icon } from "./things.ts";
 
@@ -46,7 +48,7 @@ let save: Save = { done: {}, seen: false, today: { day: 0, row: 0 } },
   page = 0,
   adT = 0,
   adStep = -1,
-  /** Which of the two letters the house shows. */
+  /** Which of the letters the house shows. */
   shown = 0,
   v = { x: 0, y: 0, k: 1, w: 1, h: 1, dpr: 1 };
 const runs = new Map<string, Run>(),
@@ -57,11 +59,13 @@ const runs = new Map<string, Run>(),
   ids = CASES.map((q) => q.id),
   /** The rooms of a letter, and the letter that a room belongs to. */
   rooms = (n: number) => LETTERS[n].map((q) => q.id),
-  letterOf = (id: string) => (id[0] === "b" ? 1 : 0),
+  letterOf = (id: string) => (id[0] === "c" ? 2 : id[0] === "b" ? 1 : 0),
   lastOf = (n: number) => LETTERS[n][LETTERS[n].length - 1].id,
   solved = (n: number) => rooms(n).filter((id) => save.done[id]).length,
   over = (n: number) => !!save.done[lastOf(n)],
-  isLast = (id: string) => id === lastOf(0) || id === lastOf(1),
+  isLast = (id: string) => LETTERS.some((_, n) => id === lastOf(n)),
+  /** A letter comes when the one before it is over. */
+  came = (n: number) => !n || over(n - 1),
   isToday = () => c.id === "today",
   PLACE: Record<string, string> = {
     kitchen: "The kitchen",
@@ -80,6 +84,10 @@ const runs = new Map<string, Run>(),
     glass: "The glass house",
     cellar: "The cellar",
     round: "The attic",
+    veranda: "The veranda",
+    cloak: "The cloakroom",
+    orchard: "The garden",
+    gate: "The gate",
   },
   thing = (id: string) => c.things.find((t) => t.id === id)!,
   artOf = (id: string) => thing(id).art ?? id,
@@ -219,7 +227,9 @@ const start = (id: string, fresh = false) => {
         : "",
   );
   between.played(
-    isToday() ? "The case of the day" : `${letterOf(c.id) ? "Second letter, room" : "Room"} ${n}, ${c.title}`,
+    isToday()
+      ? "The case of the day"
+      : `${["Room", "Second letter, room", "Third letter, room"][letterOf(c.id)]} ${n}, ${c.title}`,
     goesOn ? undefined : c.id,
   );
 };
@@ -449,8 +459,9 @@ const leaf = () => {
     mine = rooms(letterOf(c.id)),
     free = (id: string) => !save.done[id] && isOpen(id),
     to = isToday() ? null : (mine.slice(mine.indexOf(c.id) + 1).find(free) ?? mine.find(free) ?? null),
-    /* the first story is over: there is another letter */
-    more = last && c.id === lastOf(0) && !over(1),
+    /* the story is over: is there another letter? */
+    next = letterOf(c.id) + 1,
+    more = last && end && next < LETTERS.length && !over(next),
     head =
       last && end
         ? "The end"
@@ -461,22 +472,22 @@ const leaf = () => {
           : page
             ? "And then"
             : end
-              ? letterOf(c.id)
-                ? "It was Mina!"
-                : "The attic door"
+              ? ["The attic door", "It was Mina!", "It was Tilda!"][letterOf(c.id)]
               : "Solved!";
   if (end && page === 1) play("waltz");
   card(
-    `<h2>${head}</h2>${text ? `<p>${esc(text)}</p>` : ""}${last && isToday() ? `<p>${save.today.row > 1 ? `<b>${save.today.row} days in a row.</b> ` : ""}There's a new case tomorrow.</p>` : ""}${last && c.keep ? `<p class="told good">${img(c.keep.id)}<span><b>${esc(c.keep.name)}.</b> ${esc(c.keep.look)}</span></p>` : ""}${last && !isToday() ? `<p class="n">${n === 2 ? '<s class="star on"></s> Solved with the first answer.' : '<s class="star"></s> The star is for the first answer.'}</p>` : ""}<div class="ends"><button class="go" id="nx">${last ? (to ? "The next room" : more ? "A second letter!" : "The house") : "Go on"}</button>${last ? `<div class="two"><button id="ag">Again</button>${to || more ? '<button id="mn">The house</button>' : ""}</div>` : ""}</div>`,
+    `<h2>${head}</h2>${text ? `<p>${esc(text)}</p>` : ""}${last && isToday() ? `<p>${save.today.row > 1 ? `<b>${save.today.row} days in a row.</b> ` : ""}There's a new case tomorrow.</p>` : ""}${last && c.keep ? `<p class="told good">${img(c.keep.id)}<span><b>${esc(c.keep.name)}.</b> ${esc(c.keep.look)}</span></p>` : ""}${last && !isToday() ? `<p class="n">${n === 2 ? '<s class="star on"></s> Solved with the first answer.' : '<s class="star"></s> The star is for the first answer.'}</p>` : ""}<div class="ends"><button class="go" id="nx">${last ? (to ? "The next room" : more ? NEW[next] : "The house") : "Go on"}</button>${last ? `<div class="two"><button id="ag">Again</button>${to || more ? '<button id="mn">The house</button>' : ""}</div>` : ""}</div>`,
     "low",
   );
+  /* whoever is still tapping leaves the first page there, and doesn't begin the next room with the last one */
+  if (!page || last) settle($("card"));
   $("nx").onclick = () => {
     if (!last) {
       page++;
       play("page");
       leaf();
     } else if (to) start(to);
-    else if (more) second();
+    else if (more) arrives(next);
     else menu(isToday() ? undefined : letterOf(c.id));
   };
   if (last) $("ag").onclick = () => start(c.id, true);
@@ -494,28 +505,41 @@ const pause = () => {
 };
 
 /* ---------- the house ---------- */
-/** One room ahead of the finished ones is open, and the last one at the very end. The second letter comes after the first. */
+/** One room ahead of the finished ones is open, and the last one at the very end. A letter comes after the one before it. */
 const isOpen = (id: string) => {
   const l = letterOf(id),
     n = solved(l);
-  if (l && !over(0)) return false;
+  if (!came(l)) return false;
   return isLast(id) ? n >= rooms(l).length - 1 : rooms(l).indexOf(id) <= n + 1;
 };
 const HOURS = [
   ["ten", "eleven", "twelve", "one", "two", "three", "four"],
   ["nine", "ten", "eleven", "twelve", "one", "two", "three", "four", "five"],
+  ["ten", "eleven", "twelve", "two", "three", "four"],
 ];
+/** Until when it has to be solved, and what it says when it is. */
+const SIX = ["The taxi comes at six.", "The bus goes at six.", "The buyer comes at six."],
+  GONE = [
+    "The taxi has left, and nobody was in it.",
+    "The bus has left, and nobody was in it.",
+    "The little house is sold, and everybody has stayed.",
+  ],
+  MAIL = [LETTER, LETTER2, LETTER3],
+  NTH = ["First letter", "Second letter", "Third letter"],
+  NEW = ["", "A second letter!", "A third letter!"];
 const hour = (l: number) => {
   const n = solved(l);
-  if (over(l)) return l ? "The bus has left, and nobody was in it." : "The taxi has left, and nobody was in it.";
-  return `It's ${HOURS[l][n] ? HOURS[l][n] + " o'clock" : "half past five"}. ${l ? "The bus goes at six." : "The taxi comes at six."}`;
+  if (over(l)) return GONE[l];
+  return `It's ${HOURS[l][n] ? HOURS[l][n] + " o'clock" : "half past five"}. ${SIX[l]}`;
 };
 /** The house from the roof down to the garden, and which rooms are as wide as the house. */
 const FLOORS = [
     ["a8", "a6", "a7", "a5", "a3", "a2", "a1", "a4"],
     ["b10", "b6", "b1", "b5", "b2", "b9", "b3", "b7", "b4", "b8"],
+    /* the last room of the third one is not under the roof, but out at the gate */
+    ["", "c5", "c6", "c3", "c1", "c2", "c4", "c7"],
   ],
-  WIDE = ["a8", "a4", "b10", "b8"];
+  WIDE = ["a8", "a4", "b10", "b8", "c2", "c4", "c7"];
 const shots = new Map<string, string>();
 const shot = (x: L.Case) => {
   let p = shots.get(x.id);
@@ -540,7 +564,7 @@ const shot = (x: L.Case) => {
   }
   return p;
 };
-const menu = (letter = over(0) ? 1 : 0) => {
+const menu = (letter = came(2) ? 2 : came(1) ? 1 : 0) => {
   mode = "menu";
   drag = null;
   shown = letter;
@@ -553,11 +577,17 @@ const menu = (letter = over(0) ? 1 : 0) => {
     q = dayNow();
   $("total").innerHTML = `<b>${ids.filter((id) => save.done[id]).length}</b> of ${ids.length} rooms`;
   $("hour").textContent = hour(letter);
-  $("go").textContent = all ? "Once more" : n ? `Room ${l.indexOf(to) + 1}` : letter ? "The second letter" : "Play";
-  $("go").onclick = () => (letter && !n ? second() : start(to));
+  $("go").textContent = all
+    ? "Once more"
+    : n
+      ? `Room ${l.indexOf(to) + 1}`
+      : letter
+        ? `The ${NTH[letter].toLowerCase()}`
+        : "Play";
+  $("go").onclick = () => (letter && !n ? arrives(letter) : start(to));
   $("letters").innerHTML = LETTERS.map(
     (x, i) =>
-      `<button data-letter="${i}"${i === letter ? ' class="on" aria-current="true"' : ""}${i && !over(0) ? " disabled" : ""}><b>${i ? "Second letter" : "First letter"}</b><i>${i && !over(0) ? "When the taxi has left" : `${solved(i)} of ${x.length}`}</i></button>`,
+      `<button data-letter="${i}"${i === letter ? ' class="on" aria-current="true"' : ""}${came(i) ? "" : " disabled"}><b>${NTH[i]}</b><i>${came(i) ? `${solved(i)} of ${x.length}` : i > 1 ? "When the bus has left" : "When the taxi has left"}</i></button>`,
   ).join("");
   $("day").textContent =
     save.today.day === q
@@ -567,14 +597,16 @@ const menu = (letter = over(0) ? 1 : 0) => {
         : "Somebody took something. Who?";
   $("house").innerHTML = FLOORS[letter]
     .map((id) => {
+      if (!id) return '<i class="attic roof"></i>';
       const i = l.indexOf(id),
         d = save.done[id] || 0,
         x = CASES[ids.indexOf(id)],
         ok = isOpen(id),
-        how = isLast(id) ? "attic" : WIDE.includes(id) ? "garden" : "";
+        how = isLast(id) && FLOORS[letter][0] === id ? "attic" : WIDE.includes(id) ? "garden" : "";
       return `<button data-id="${id}" class="${how}${id === to ? " next" : ""}${d ? " full" : ""}"${ok ? "" : " disabled"} style="background-image:url(${shot(x)})" aria-label="Room ${i + 1}, ${PLACE[x.room]}: ${esc(x.title)}${d ? ", solved" : ""}${d === 2 ? ", with the first answer" : ""}"><b>${i + 1}</b><span>${ok ? esc(x.title) : isLast(id) ? "Last of all" : "Later"}</span>${d ? `<s class="star${d === 2 ? " on" : ""}"></s>` : ""}</button>`;
     })
     .join("");
+  tellMore(save, (n) => `${n} new rooms are waiting!`);
   tellUpdated(save, $("house"));
   /* the letter that is not open says it, too */
   tellUpdated(save, $("letters"), (_, i) => (i !== letter && LETTERS[i].find((c) => updated(save, c.id))?.id) || "");
@@ -583,19 +615,19 @@ const letter = () => {
   /* who Anton is, only the second letter may say */
   const l = (Object.keys(ABOUT) as L.Who[]).filter((w) => shown || w !== "anton");
   card(
-    `<h2>The ${shown ? "second " : ""}letter</h2><p class="letter">${shown ? LETTER2 : LETTER}</p><ul class="notes">${l.map((w) => `<li>${img("@" + w)}<span><b>${NAME[w]}.</b> ${ABOUT[w]}</span></li>`).join("")}</ul><button class="go" id="on">Good</button>`,
+    `<h2>The ${shown ? NTH[shown].toLowerCase() : "letter"}</h2><p class="letter">${MAIL[shown]}</p><ul class="notes">${l.map((w) => `<li>${img("@" + w)}<span><b>${NAME[w]}.</b> ${ABOUT[w]}</span></li>`).join("")}</ul><button class="go" id="on">Good</button>`,
     "tall",
   );
   $("on").onclick = () => show("card", false);
 };
 /** A new letter has come. */
-const second = () => {
-  menu(1);
+const arrives = (n: number) => {
+  menu(n);
   play("page");
   card(
-    `<h2>A second letter!</h2><p class="letter">${LETTER2}</p><button class="go" id="st">Play</button><div class="two"><button id="lv">The house</button></div>`,
+    `<h2>${NEW[n]}</h2><p class="letter">${MAIL[n]}</p><button class="go" id="st">Play</button><div class="two"><button id="lv">The house</button></div>`,
   );
-  $("st").onclick = () => start(rooms(1)[0]);
+  $("st").onclick = () => start(rooms(n)[0]);
   $("lv").onclick = () => show("card", false);
 };
 
@@ -781,7 +813,7 @@ const bubble = (x: number, y: number, t: string, on = false) => {
   g.fillText(t, x, y - 5 + b);
 };
 const room = () => {
-  if (mode === "end" && isLast(c.id)) return (letterOf(c.id) ? ending2 : ending)(g, page, still ? 1 : time);
+  if (mode === "end" && isLast(c.id)) return [ending, ending2, ending3][letterOf(c.id)](g, page, still ? 1 : time);
   place(c.room)(g, still ? 1 : time);
   const l = L.visible(c, run.known).filter((t) => t.x > 0),
     put = (t: L.Thing) => {

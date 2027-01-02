@@ -89,6 +89,7 @@
   "Everybody back to where they were. Change what you like.": "همه برگشتن سر جای اولشون. هر چی می‌خوای عوض کن.",
   "The {thing} only winds the other way round. One gear more or less turns it.": "{thing} فقط از اون طرف کوک می‌شه. یه چرخ‌دنده کمتر یا بیشتر برش می‌گردونه.",
   "The crank turns, and nothing else does. The gears have to reach the ring with the picture.": "هندل می‌چرخه، و دیگه هیچی. چرخ‌دنده‌ها باید به حلقه‌ای برسن که عکس داره.",
+  "The gears have to reach the ring with the picture.": "چرخ‌دنده‌ها باید به حلقه‌ای برسن که عکس داره.",
   "They broke the gate": "دروازه رو شکستن",
   "They are inside": "اومدن تو",
   "The poor farmers": "بیچاره کشاورزها",
@@ -181,5 +182,8 @@
   "Both farmers are inside.": "هر دو کشاورز اومدن تو.",
   "All three farmers are inside.": "هر سه تا کشاورز اومدن تو.",
   "All four farmers are inside.": "هر چهار تا کشاورز اومدن تو.",
-  "Only the farmers are left, and they stand in front of a shut door. It has to go up.": "فقط کشاورزها موندن، و پشت درِ بسته وایسادن. در باید بالا بره."
+  "Only the farmers are left, and they stand in front of a shut door. It has to go up.": "فقط کشاورزها موندن، و پشت درِ بسته وایسادن. در باید بالا بره.",
+  "It doesn't fit there: too close to the edge.": "اونجا جا نمی‌شه: زیادی به لبه نزدیکه.",
+  "It doesn't fit there: the stone is in the way.": "اونجا جا نمی‌شه: سنگ سر راهه.",
+  "It doesn't fit there: another gear is in the way.": "اونجا جا نمی‌شه: یه چرخ‌دنده‌ی دیگه سر راهه."
 }

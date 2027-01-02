@@ -1,6 +1,19 @@
 // Under the sand: the finger, the camera, who does what, the storm and the menus. The rules are in rules.ts, the maps in maps.ts.
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, starRow, still } from "../../../shared/kit";
+import {
+  $,
+  clamp,
+  fingers,
+  fonts,
+  frames,
+  keep,
+  makeBits,
+  saved,
+  settle,
+  show,
+  starRow,
+  still,
+} from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, done, line, mix, oval, words } from "./brush";
@@ -68,6 +81,7 @@ const GOOD: Record<string, string> = {
 
 /* ---------- the screen ---------- */
 const cv = $("cv") as HTMLCanvasElement,
+  drawing = fingers(cv),
   g = cv.getContext("2d")!;
 const V: View = { x: 0, y: 0, k: 40, w: 1, h: 1, dpr: 1 };
 /** What the row of faces covers. */
@@ -596,6 +610,7 @@ const pause = () => {
   card(
     `<h2>${W.c.name}</h2><p>Find everybody before the storm. Three stars with ${W.c.left[0]} seconds left, two with ${W.c.left[1]}.</p><p>Tap a face to give somebody another job. Tap what has to be built, and everybody brings things there first.${W.places.some((p) => p.site.what === "gate") ? " Tap a plate to say who stands on it." : ""}</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Maps</button></div><div class="two"><button data-all>All games</button></div>`,
   );
+  if (drawing()) settle($("card"));
   $("on").onclick = resume;
   $("ag").onclick = () => start(W.c.id);
   $("lv").onclick = menu;
@@ -826,8 +841,27 @@ const say = (w: string) => {
   const e = $("say");
   if (e.textContent !== w) e.textContent = w;
 };
+/** Everything lies ready, and only the hammer is missing. */
+const ALL_THERE: Record<string, string> = {
+  bridge: "All is there for the bridge.",
+  ladder: "All is there for the ladder.",
+  door: "All is there for the door.",
+  tower: "All is there for the tower.",
+  well: "All is there for the well.",
+};
+/** Since when everything lies ready somewhere and nobody builds. */
+let lull = { at: 0, id: "", n: 0 };
+/** Is that so for a while already? Then what it is. */
+const nobodyBuilds = () => {
+  const p = R.ready(W),
+    n = p ? p.fixed + p.t : 0;
+  if (!p || lull.id !== p.site.id || lull.n !== n || W.t < lull.at || hands().some((m) => m.job === "build"))
+    lull = { at: W.t, id: p?.site.id ?? "", n };
+  return p && W.t - lull.at > 5 ? ALL_THERE[p.site.what] : "";
+};
 const word = (): string => {
   if (mode !== "play") return "";
+  const idle = nobodyBuilds();
   const rock = W.places.find((p) => p.site.folk && !p.done && R.known(W, p));
   if (rock) {
     const n = rock.site.folk!,
@@ -857,6 +891,8 @@ const word = (): string => {
           : "It opens! But only while somebody stands here.";
     }
   }
+  if (idle)
+    return `${idle} ${hands().length ? "Build it, or give somebody the job Build." : "Stand next to it and build."}`;
   const h = W.you,
     first = W.c.id === "m1",
     wait = W.places.find((p) => !p.done && R.known(W, p));

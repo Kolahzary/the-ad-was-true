@@ -89,6 +89,7 @@
   "Everybody back to where they were. Change what you like.": "Herkes eski yerine döndü. İstediğini değiştir.",
   "The {thing} only winds the other way round. One gear more or less turns it.": "Yalnızca öbür yöne kuruluyor: {thing}. Bir çark fazlası ya da eksiği onu çevirir.",
   "The crank turns, and nothing else does. The gears have to reach the ring with the picture.": "Kol dönüyor, başka da bir şey dönmüyor. Çarklar resimli halkaya ulaşmalı.",
+  "The gears have to reach the ring with the picture.": "Çarklar resimli halkaya ulaşmalı.",
   "They broke the gate": "Kapıyı kırdılar",
   "They are inside": "İçeri girdiler",
   "The poor farmers": "Zavallı çiftçiler",
@@ -181,5 +182,8 @@
   "Both farmers are inside.": "İki çiftçi de içeride.",
   "All three farmers are inside.": "Üç çiftçi de içeride.",
   "All four farmers are inside.": "Dört çiftçi de içeride.",
-  "Only the farmers are left, and they stand in front of a shut door. It has to go up.": "Geriye yalnızca çiftçiler kaldı, kapalı kapının önünde bekliyorlar. Kapı kalkmalı."
+  "Only the farmers are left, and they stand in front of a shut door. It has to go up.": "Geriye yalnızca çiftçiler kaldı, kapalı kapının önünde bekliyorlar. Kapı kalkmalı.",
+  "It doesn't fit there: too close to the edge.": "Oraya sığmaz: kenara çok yakın.",
+  "It doesn't fit there: the stone is in the way.": "Oraya sığmaz: taş engel oluyor.",
+  "It doesn't fit there: another gear is in the way.": "Oraya sığmaz: başka bir çark engel oluyor."
 }
