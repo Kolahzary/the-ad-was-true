@@ -88,7 +88,7 @@ const start = (id: string, fresh = false) => {
   unmoved = d === days[0] && !from;
   tapped = 0;
   if (from) note(t("You go on where you stopped."));
-  else note(`${t("Day {n}", { n: list.label(d.id) })}: ${t(d.name)}`, 3);
+  else note(t("Day {n}: {name}", { n: list.label(d.id), name: t(d.name) }), 3);
   between.played(`${figures(list.label(d.id))} ${t(d.name)}`, d.id);
   /* the first picture is already this day */
   guide();
@@ -220,7 +220,7 @@ const startAd = () => {
   Object.assign(camp.you, { x: 4.6, z: 5.2, turn: 1.5 });
   mode = "ad";
   snd.air.on = true;
-  put("cap", t(adSays()));
+  put("cap", adSays());
   draw(0.001);
 };
 /** The one in the ad knows where the fish are, and swims the other way. */
@@ -237,15 +237,17 @@ const adWay = (): [number, number] => {
   return c.net.long < 5 ? go(-3.4, -4.6) : go(-14, -4.4);
 };
 const adSays = () =>
-  camp.fell
-    ? "NOOOO!"
-    : camp.t < 1.7
-      ? "They are ALL hungry!"
-      : camp.net.mode !== "out"
-        ? "Only ONE net can save them!"
-        : camp.net.long < 5
-          ? "So many fish! Just swim round them!"
-          : "Not THAT way!";
+  t(
+    camp.fell
+      ? "NOOOO!"
+      : camp.t < 1.7
+        ? "They are ALL hungry!"
+        : camp.net.mode !== "out"
+          ? "Only ONE net can save them!"
+          : camp.net.long < 5
+            ? "So many fish! Just swim round them!"
+            : "Not THAT way!",
+  );
 const yourTurn = () => {
   save.seen = true;
   store(save);
@@ -397,7 +399,7 @@ const tick = (dt: number) => {
   }
   if (news > 0 && mode !== "pause" && (news -= dt) <= 0) show("note", false);
   if (mode === "ad") {
-    put("cap", t(adSays()));
+    put("cap", adSays());
     if (camp.fell > 2.6 || camp.t > 20) yourTurn();
   } else if (mode === "over" && after && (wait -= dt) <= 0) {
     const f = after;
