@@ -4,6 +4,7 @@
 // "start" instead of a game is the start page.
 // Steps: wait SECONDS, tap X Y, press WORDS (the button that says so), drag X Y X Y ..., back, text (what the page says), run CODE, shot.
 // SLOW=6 slows the processor down six times, like a weak phone, and says how many pictures a second it drew.
+import "./no-window.mjs";
 import { chromium } from "playwright-core";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import http from "node:http";
