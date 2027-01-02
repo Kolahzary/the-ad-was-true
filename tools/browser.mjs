@@ -148,6 +148,8 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
     if (r.status() >= 400 && r.url() !== NEWS) say("missing file:", r.url());
   });
   page.on("request", (r) => {
+    if (!few && !go.unseen && r.url().endsWith("/lib/three.min.js"))
+      say("draws a 3D game, so it has to be one of the few heavy visits, or unseen:", page.url());
     if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && !may(r))
       if (r.url() !== NEWS || !dressed.has(context)) say("loads from elsewhere:", r.url());
   });
@@ -6589,7 +6591,8 @@ const signpost = async (page, check, look) => {
   for (const id of ["door", "chain", "reader"]) {
     const under = await page.evaluate(async (id) => {
       wall.play(wall.levels.findIndex((l) => l.id === id));
-      await new Promise((ok) => setTimeout(ok, 300));
+      /* the tip finds its place when the game draws, and that takes a busy computer as long as it takes */
+      for (let i = 0; i < 6; i++) await new Promise((ok) => requestAnimationFrame(ok));
       const box = (e) => e.getBoundingClientRect(),
         t = box(document.getElementById("tip")),
         on = (x, y) => x > t.left - 10 && x < t.right + 10 && y > t.top - 10 && y < t.bottom + 10,
@@ -12230,17 +12233,19 @@ const underTheFootbridge = async (page, check, look) => {
 
 /** For visits that are about cards and taps only: a 3D game draws nothing, unless somebody wants the pictures. Without a graphics card, as on
     GitHub's machines, drawing took most of their time. Other visits look at what each game draws. */
-const unseen =
-  (go) =>
-  async (page, ...more) => {
-    if (!pictures)
-      await page.addInitScript(() => {
-        for (const c of [window.WebGLRenderingContext, window.WebGL2RenderingContext])
-          for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"])
-            if (c?.prototype[k]) c.prototype[k] = () => {};
-      });
-    return go(page, ...more);
-  };
+const unseen = (go) =>
+  Object.assign(
+    async (page, ...more) => {
+      if (!pictures)
+        await page.addInitScript(() => {
+          for (const c of [window.WebGLRenderingContext, window.WebGL2RenderingContext])
+            for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"])
+              if (c?.prototype[k]) c.prototype[k] = () => {};
+        });
+      return go(page, ...more);
+    },
+    { unseen: true },
+  );
 /* ---------- today's save in the last released version ---------- */
 /** How the newest level begins where the menu has no button for it. */
 const NEWEST = {
@@ -13078,9 +13083,10 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "overnight", size, false, overnight) });
   if (games.includes("from-nobody-to-boss") || games.includes("judge-under-the-tree"))
     jobs.push({ run: (b) => visit(b, "back in the middle", size, false, backInTheMiddle) });
-  if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
+  if (games.includes("king-on-the-wall"))
+    jobs.push({ run: (b) => visit(b, "signpost", size, false, unseen(signpost)) });
   for (const g of games)
-    if (LONG_NAMES[g]) jobs.push({ run: (b) => visit(b, `long name ${g}`, size, false, wholeNames(g)) });
+    if (LONG_NAMES[g]) jobs.push({ run: (b) => visit(b, `long name ${g}`, size, false, unseen(wholeNames(g))) });
   for (const g of games) {
     if (JUST_LOST[g]) jobs.push({ run: (b) => visit(b, `tapping on ${g}`, size, false, unseen(tappingOn(g))) });
     if (WON[g]) jobs.push({ run: (b) => visit(b, `tapping on, won ${g}`, size, false, unseen(tappingOn(g, WON[g]))) });
@@ -13128,7 +13134,8 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "special wishes", size, false, specialWishes) },
       { run: (b) => visit(b, "right advice", size, false, rightAdvice) },
     );
-  if (games.includes("the-long-net")) jobs.push({ run: (b) => visit(b, "the long net", size, false, theLongNet) });
+  if (games.includes("the-long-net"))
+    jobs.push({ run: (b) => visit(b, "the long net", size, false, unseen(theLongNet)) });
   for (const [g, how] of Object.entries(STEERED))
     if (games.includes(g))
       jobs.push({ run: (b) => visit(b, `back while drawing ${g}`, size, false, unseen(backWhileDragging(g, ...how))) });
@@ -13166,8 +13173,9 @@ for (const size of SIZES) {
   if (games.includes("the-last-train"))
     jobs.push({ run: (b) => visit(b, "back to a station", size, false, backToAStation) });
   if (games.includes("save-the-dog")) jobs.push({ run: (b) => visit(b, "empty pot", size, false, emptyPot) });
-  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "no barracks", size, false, noBarracks) });
-  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "iron gate", size, false, ironGate) });
+  if (games.includes("hold-the-path"))
+    jobs.push({ run: (b) => visit(b, "no barracks", size, false, unseen(noBarracks)) });
+  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "iron gate", size, false, unseen(ironGate)) });
   if (games.includes("whole-cakes-only")) jobs.push({ run: (b) => visit(b, "fewer plates", size, false, fewerPlates) });
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
@@ -13176,12 +13184,12 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "what is missing", size, false, lanternWaits) });
   if (games.includes("the-winter-clearing") && games.includes("the-plague-doctor"))
     jobs.push({ run: (b) => visit(b, "kept days", size, false, keptDays) });
-  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, whoAmI) });
+  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, unseen(whoAmI)) });
   if (games.includes("evolution-run"))
     jobs.push(
-      { run: (b) => visit(b, "own lane", size, false, ownLane) },
-      { run: (b) => visit(b, "lands", size, false, lands) },
-      { run: (b) => visit(b, "crossed", size, false, crossed) },
+      { few: true, run: (b) => visit(b, "own lane", size, true, ownLane) },
+      { run: (b) => visit(b, "lands", size, false, unseen(lands)) },
+      { run: (b) => visit(b, "crossed", size, false, unseen(crossed)) },
     );
   for (const g of ["save-the-dog", "pull-the-pin"].filter((g) => games.includes(g)))
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
@@ -13200,10 +13208,10 @@ for (const size of SIZES) {
   if (games.includes("army-and-gates"))
     jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, 50, noQuickErase) });
   for (const g of ["army-and-gates", "picnic-panic"])
-    if (games.includes(g)) jobs.push({ run: (b) => visit(b, `reward kept ${g}`, size, false, rewardKept(g)) });
+    if (games.includes(g)) jobs.push({ run: (b) => visit(b, `reward kept ${g}`, size, false, unseen(rewardKept(g))) });
   for (const g of ["army-and-gates", "picnic-panic"])
     if (games.includes(g) && size === SIZES[0])
-      jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, rewardFelt(g)) });
+      jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, unseen(rewardFelt(g))) });
   if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "what it was", size, false, whatItWas) });
   if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "black ink", size, false, blackInk) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "last field", size, false, lastField) });
