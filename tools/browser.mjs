@@ -9823,6 +9823,74 @@ const backAtTheStation = async (page, check, look) => {
   }
 };
 
+/** The last train: somebody who had finished it finds more, and a crowd on a footbridge lands on the engine, more of them on a slow train. */
+const underTheFootbridge = async (page, check, look) => {
+  await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+  await page.goto(`${origin}${SITE}the-last-train/index.html`);
+  await page.waitForFunction(() => window.train?.levels);
+  await page.evaluate(() => {
+    const ids = train.levels.slice(0, 24).map((l) => l.id),
+      known = "fire kitchen hill gun door station workshop tunnel tree garden bridge cut waits snow".split(" ");
+    localStorage.train = JSON.stringify({ done: Object.fromEntries(ids.map((id) => [id, 3])), known, seen: true });
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.train?.mode === "menu");
+  const total = await page.innerText("#total");
+  check(/^6 new journeys are waiting!\s+72 of 90 stars$/.test(total), "the menu says", total);
+  await look("new journeys");
+  await page.evaluate(() => train.go("crowd"));
+  check((await page.textContent("#card")).includes("A footbridge with a crowd"), "nobody explains the footbridge");
+  await look("the card about it");
+  await page.click("#card .go");
+  /* up to the next footbridge with so many at the fire, until they have landed. The others stand on both floors behind: only three fit on one */
+  const under = (id, stokers, hp = 100, coal = 30) =>
+    page.evaluate(
+      ([id, stokers, hp, coal]) => {
+        train.go(id);
+        const { state: s, level } = train,
+          i = level.line.findIndex((q) => q.what === "above");
+        Object.assign(s, { x: level.line[i].at - 4, next: i, gap: 40, coal });
+        s.people.forEach((p, n) => Object.assign(p, n < stokers ? { wagon: 0, deck: 0 } : { wagon: 1, deck: n % 2 }));
+        for (let n = 0; n < 600 && !s.top && !s.over; n++) train.tick(0.05);
+        const top = s.top;
+        /* not before: somebody may be mending it on the way */
+        s.wagons[0].hp = hp;
+        for (let n = 0; n < 14; n++) train.tick(0.05);
+        return [top, document.getElementById("tip").textContent];
+      },
+      [id, stokers, hp, coal],
+    );
+  const [many, alone] = await under("crowd", 0);
+  check(many === 12 && alone.includes("nobody is there"), "a train that creeps gets", many, alone);
+  await look("all of them");
+  const [few, says] = await under("crowd", 3);
+  check(few > 0 && few < 4 && says.includes("landed on the engine"), "with three at the fire", few, says);
+  await look("a few of them");
+  /* a broken engine says why, and on a weak bridge it doesn't ask for speed */
+  for (const [id, coal, why, hands = 0] of [
+    ["crowd", 30, "The faster you go under a footbridge"],
+    ["trunk", 0, "There was no coal left"],
+    ["double", 30, "On a weak bridge you can't be fast"],
+    /* somebody was there to push, and it was too late all the same */
+    ["double", 30, "On a weak bridge you can't be fast", 1],
+  ]) {
+    await under(id, hands, hands ? 1.5 : 6, coal);
+    const over = await page.evaluate(() => {
+      for (let n = 0; n < 200 && train.mode !== "over"; n++) train.tick(0.05);
+      return train.mode === "over";
+    });
+    check(over, id, hands, "at the engine, and it holds");
+    const card = await page.textContent("#card");
+    check(card.includes("They got the train") && card.includes(why), id, "says", card);
+    check(card.includes("nobody pushed them off") === !hands, id, hands, "at the engine, and the card says", card);
+    await look(`a broken engine, ${id}${hands ? ", too late" : ""}`);
+  }
+  for (const id of ["brake", "trunk", "double", "ends", "street"]) {
+    await page.evaluate((id) => (train.go(id), train.tick(0.05)), id);
+    await look(`journey ${id}`);
+  }
+};
+
 /** For visits that are about cards and taps only: a 3D game draws nothing, unless somebody wants the pictures. Without a graphics card, as on
     GitHub's machines, drawing took most of their time. Other visits look at what each game draws. */
 const unseen =
@@ -10535,6 +10603,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "nothing else was wrong", size, false, nothingElse) });
   if (games.includes("the-last-train"))
     jobs.push({ run: (b) => visit(b, "back at the station", size, false, backAtTheStation) });
+  if (games.includes("the-last-train"))
+    jobs.push({ run: (b) => visit(b, "under the footbridge", size, false, underTheFootbridge) });
   for (const g of games)
     if (JUST_WON[g])
       jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, unseen(goneBeforeTheCard(g))) });
