@@ -36,7 +36,7 @@ export interface Rider {
   end: number;
   /** Sparklers that still burn. */
   fire: number;
-  /** Where it fell off the last time, and how often in a row about there. */
+  /** Where the balloons put it down the last time, and how often in a row it fell off soon after that. */
   fell: [number, number];
 }
 export type Event =
@@ -84,6 +84,11 @@ export const SPARK = 2,
   HARD_FALL = 9;
 /** Seconds until the balloons have brought somebody back. */
 export const BACK = 1.6;
+/** Whoever falls off again within SOON metres of where the balloons put them is carried ON metres further each time, up to FAR. That is
+    less than one slides in the seconds a fall costs, so falling never pays. */
+export const SOON = 20,
+  ON = 14,
+  FAR = 42;
 
 /** swap: the first one starts on the right. */
 export const newRace = (slide: Slide, n = 2, swap = false): Race => ({
@@ -211,8 +216,9 @@ export const step = (g: Race, drag: Drag[]) => {
       if (spotAt(sl, r.left).gap) for (s = r.left; spotAt(sl, s).gap;) s += 1;
       const way = r.left > sl.length && shortWay(sl, r.left);
       if (way) s = clamp(s, way.from + 1, way.to - 6);
-      /* missed twice at the same place: behind it, or whoever is small would stay there for ever */
-      if (plan.kind && r.fell[1] > 1) s = way ? way.join + 2 : Math.min(r.left + 14, sl.length - 12);
+      /* missed again at once: on behind it, or whoever is small would stay there for ever */
+      if (r.fell[1] > 1) s = way ? way.join + 2 : Math.min(r.left + Math.min(FAR, ON * (r.fell[1] - 1)), sl.length - 3);
+      for (; spotAt(sl, s).gap;) s += 1;
       const k = clamp((r.t - 0.35) / (BACK - 0.35), 0, 1),
         to = place(sl, s, 0),
         up = k * k * (3 - 2 * k);
@@ -223,6 +229,7 @@ export const step = (g: Race, drag: Drag[]) => {
       if (k < 1) return;
       r.mode = "slide";
       r.s = s;
+      r.fell[0] = downTo(sl, s);
       r.u = r.du = r.to = 0;
       r.v = 9;
       r.t = 0;
@@ -290,7 +297,7 @@ export const step = (g: Race, drag: Drag[]) => {
       r.t = 0;
       /* from here on: where the balloons picked it up */
       [r.vx, r.vy, r.vz] = [r.x, r.y, r.z];
-      r.fell = [r.left, Math.abs(r.left - r.fell[0]) < 20 ? r.fell[1] + 1 : 1];
+      r.fell[1] = r.fell[1] && Math.abs(downTo(sl, r.left) - r.fell[0]) < SOON ? r.fell[1] + 1 : 1;
       say({ what: "splash", burst: met.on === "high" });
       out(3);
       return;

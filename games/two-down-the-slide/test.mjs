@@ -197,8 +197,8 @@ for (const sl of slides) {
           if (w.mode === "splash" && r.mode === "slide") {
             let to = left[i];
             while (G.spotAt(sl, to).gap || G.spotAt(sl, to + 1).gap) to++;
-            /* or, on the new slides, behind the place where one fell off twice */
-            const twice = sl.plan.kind && r.fell[1] > 1;
+            /* or behind the place where one fell off again at once */
+            const twice = r.fell[1] > 1;
             assert(
               twice ? G.downTo(sl, r.s) - G.downTo(sl, to) < 45 : r.s < to + 2.5,
               `${id}: the balloons put somebody ${G.downTo(sl, r.s) - G.downTo(sl, left[i])} m further down`,
@@ -222,7 +222,6 @@ const choices = (sl) => {
     best = time(cuts, ways),
     fresh = time(cuts, ways, { ...G.NEW }),
     idle = race(sl, [G.nobody]).ends[0];
-  assert(sl.plan.kind, `${id}: whoever falls off twice at the same place has to go on behind it`);
   assert(sl.forks.length || sl.plan.fire, `${id} asks for nothing new`);
   assert.equal(ways.length, sl.forks.length, `${id}: which way is the better one?`);
   assert(
@@ -405,6 +404,26 @@ for (const sl of slides) {
 }
 
 assert(total[0] > total[1] + 15, `the easy computer needs ${total[0]} s for all slides, the good one ${total[1]} s`);
+
+/* ---------- a finger that only swings gets down ---------- */
+for (const sl of slides) {
+  const { id } = sl.plan,
+    still = race(sl, [G.nobody]).ends[0];
+  for (const wide of [0.06, 0.1, 0.15, 0.22])
+    for (const every of [0.5, 0.8, 1.2, 1.8, 2.6]) {
+      const { ends, log } = race(sl, [(g) => [Math.floor(g.time / every) % 2 ? -wide : wide, 0]], { max: 200 }),
+        falls = log.filter((e) => e.what === "splash").length;
+      assert(
+        ends[0] < 180,
+        `${id}: a finger that swings ${wide} for ${every} s falls off ${falls} times and isn't down`,
+      );
+      /* the balloons help, and still nobody gets down sooner by falling */
+      assert(
+        falls < 3 || ends[0] > still,
+        `${id}: ${falls} falls in ${ends[0]} s are quicker than sliding, ${still} s`,
+      );
+    }
+}
 
 /* ---------- two who drive into each other ---------- */
 {

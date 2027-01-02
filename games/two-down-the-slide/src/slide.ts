@@ -55,8 +55,6 @@ export interface Plan {
   star: number;
   /** Three sparklers burn at the back of the ring and push. */
   fire?: boolean;
-  /** Whoever falls off twice at the same place is put down behind it. */
-  kind?: boolean;
   /** Found by measuring: at which forks the short way is the better one. The good computer takes these. */
   ways?: boolean[];
   /** Jumps that are possible and not worth it here. They have a sign like the good ones: which is which is for the player to find out. */
