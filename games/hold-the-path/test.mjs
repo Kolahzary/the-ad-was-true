@@ -13,6 +13,12 @@ if (process.argv[2] === undefined) {
       .join() === "snow 2 8 300,meadow 3 11 390,desert 3 12 450,swamp 3 13 460,lava 3 15 550",
     "the first five islands have changed",
   );
+  ok(
+    S.MAPS.slice(5, 10)
+      .map((m) => `${m.id} ${m.forts.length} ${m.sites.length} ${m.par}`)
+      .join() === "blossom 3 13 450,autumn 2 13 430,stone 3 9 460,night 2 13 410,storm 2 14 450",
+    "the second five islands have changed",
+  );
   /* whoever only looks pays nothing: at the start and after a knock-out he stands beside the castle, off every pad */
   for (let m = 0; m < S.MAPS.length; m++) {
     const g = new S.Sim(m),
@@ -32,6 +38,7 @@ if (process.argv[2] === undefined) {
       id = S.MAPS[m].id;
     for (const s of g.sites) {
       if (s.type === "bridge") continue;
+      if (S.MAPS[m].iron) ok(s.type !== "cannon", `${id}: a cannon is for sale and no gate minds it`);
       ok(
         g.ways.every((p) => S.onto(p, s.x, s.y).d > 2.2 && S.onto(p, s.bx, s.by).d > 2.1),
         `${id}: pad ${s.i} stands on the path`,
@@ -43,7 +50,14 @@ if (process.argv[2] === undefined) {
           `${id}: pads ${s.i} and ${q.i} are too close`,
         );
     }
-    for (const f of g.forts)
+    /* an iron gate: its cart is for sale in time, and has a way to go */
+    if (S.MAPS[m].iron)
+      for (const f of g.forts)
+        ok(
+          g.sites.filter((s) => s.type === "cart" && s.after === f.i && s.s < f.s - 8).length === 1,
+          `${id}: no powder cart for fort ${f.i}`,
+        );
+    for (const f of S.MAPS[m].iron ? [] : g.forts)
       ok(
         f.roll ||
           g.sites.some(
@@ -112,6 +126,68 @@ if (process.argv[2] === undefined) {
     ok(g.forts[0].s < from - 2, "forts on wheels: it does not roll");
     ok(g.forts[1].s > 70, "forts on wheels: the second one starts too early");
   }
+  /* orcs without gold: what lies about on the way to a fort is all there is */
+  {
+    const g = new S.Sim(map("shore")),
+      heaps = () => g.coins.reduce((a, c) => a + c.v, 0),
+      [first, second] = S.MAPS[map("shore")].poor;
+    ok(heaps() === first * 10, `poor orcs: ${heaps()} coins lie about at the start`);
+    for (let i = 0; i < 20; i++) g.hurt(g.foe("grunt", 20), 1e5);
+    ok(heaps() === first * 10, "poor orcs: one that falls leaves coins");
+    g.coins.length = 0;
+    g.hitFort(g.forts[0], 1e5);
+    /* the fort itself leaves some too */
+    ok(
+      g.front === 1 && g.coins.filter((c) => c.v === 10 && c.y > g.forts[0].y).length >= second,
+      "poor orcs: no new gold",
+    );
+  }
+  /* the iron gate and its cart */
+  {
+    const start = () => {
+      const g = new S.Sim(map("rust"));
+      g.raid.cd = 1e9;
+      g.wave.cd = 1e9;
+      pay(
+        g,
+        g.sites.find((s) => s.type === "cart"),
+      );
+      g.units.length = 0;
+      return g;
+    };
+    let g = start();
+    const from = g.cart.s;
+    g.hitFort(g.forts[0], 1e5);
+    ok(!g.front && g.forts[0].hp === g.forts[0].max, "iron gate: swords or a cannon break it");
+    g.hero.x = g.cart.x + 5;
+    for (let i = 0; i < 120; i++) g.step();
+    ok(g.cart.s === from, "iron gate: the cart rolls alone");
+    /* an orc in front stops it, and breaks it in the end */
+    const beside = () => Object.assign(g.hero, { x: g.cart.x + 1, y: g.cart.y, hp: g.hero.max });
+    const orc = g.foe("brute", from + 1);
+    orc.hp = 1e5;
+    beside();
+    g.step();
+    ok(g.cart.stop && g.cart.s === from, "iron gate: it rolls through an orc");
+    g.hero.x = g.cart.x + 6;
+    for (let i = 0; i < 60 * 90 && g.cart; i++) g.step();
+    ok(!g.cart && g.lost === 1 && !g.front, "iron gate: orcs can't break the cart");
+    ok(
+      g.sites.some((s) => s.type === "cart" && s.open && s.left === 150),
+      "iron gate: no new cart for sale",
+    );
+    g = start();
+    for (let i = 0; i < 60 * 60 && g.cart; i++) {
+      g.units = g.units.filter((u) => u.mine);
+      beside();
+      g.step();
+    }
+    ok(g.front === 1 && !g.lost, "iron gate: the cart does not open it");
+    ok(
+      g.sites.filter((s) => s.type === "cart" && s.open).length === 1,
+      "iron gate: the cart for the next gate is not for sale",
+    );
+  }
   /* two ways: orcs come down both */
   for (const id of ["blossom", "night"]) {
     const g = new S.Sim(map(id)),
@@ -147,8 +223,29 @@ if (process.argv[2] === undefined) {
     d = S.MAPS[m],
     times = [];
   /* one unlucky game is allowed: a rounding difference on another processor is enough to change how a game goes */
+  /* the islands where gold runs out, and those with an iron gate, have one thing one has to know */
+  const good = {
+      shore: { first: ["barracks", "cannon"] },
+      rust: { cart: "army" },
+      dusk: { cart: "army", first: ["barracks", "cart"] },
+    }[d.id],
+    wrong = {
+      shore: [["spends on whatever there is", {}]],
+      rust: [
+        ["never buys the cart", {}],
+        ["pushes it alone at once", { cart: "alone" }],
+      ],
+      dusk: [
+        ["does not save for the cart", { cart: "army" }],
+        ["pushes it alone at once", { cart: "alone", first: good?.first }],
+      ],
+    }[d.id];
+  for (const [what, how] of wrong ?? []) {
+    const won = [1, 2, 3, 4, 5, 6, 7].filter((seed) => play(S, m, "thinker", { seed, how }).over === "win").length;
+    ok(won < 4, `${d.id}: who ${what} wins ${won} of 7`);
+  }
   for (const seed of [1, 2, 3, 4, 5]) {
-    const g = play(S, m, "thinker", { seed });
+    const g = play(S, m, "thinker", { seed, how: good });
     if (g.over === "win") times.push(Math.round(g.t));
     for (const bad of [
       "idle",
@@ -157,7 +254,10 @@ if (process.argv[2] === undefined) {
       ...(m > 4 ? ["onlysoldiers"] : []),
       ...(d.id === "night" ? ["oneside"] : []),
     ])
-      ok(play(S, m, bad, { seed, max: 700 }).over === "lose", `${d.id}: ${bad} does not lose (seed ${seed})`);
+      ok(
+        play(S, m, bad, { seed, max: good ? 1100 : 700 }).over === "lose",
+        `${d.id}: ${bad} does not lose (seed ${seed})`,
+      );
   }
   const middle = times.sort((a, b) => a - b)[times.length >> 1];
   ok(times.length >= 4, `${d.id}: the sensible player wins only ${times.length} of 5`);

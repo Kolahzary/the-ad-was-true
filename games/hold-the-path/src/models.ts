@@ -289,16 +289,33 @@ export const castle = () =>
     ]),
     [box, "#ffffff", 0, 2.8, -0.7, 0.24, 0.42, 0.12],
   ]);
-export const fort = (last: boolean) => {
+/** The iron gate of a fort, in front of its door: two plates with rivets, and a bar across. */
+const gate = (w: number): Part[] => [
+  ...[-1, 1].flatMap((s): Part[] => [
+    [box, "#8f9cab", s * 0.5 * w, 0.95 * w, 1.72 * w, 0.94 * w, 1.9 * w, 0.2],
+    [box, "#6b7785", s * 0.5 * w, 1.55 * w, 1.84 * w, 0.94 * w, 0.16, 0.08],
+    [box, "#6b7785", s * 0.5 * w, 0.35 * w, 1.84 * w, 0.94 * w, 0.16, 0.08],
+    [box, "#3f4954", s * 1.12 * w, 1.05 * w, 1.66 * w, 0.3, 2.3 * w, 0.42],
+    [cone, "#3f4954", s * 1.12 * w, 2.4 * w, 1.66 * w, 0.24, 0.5, 0.24],
+    ...[0.2, 0.8].flatMap((x): Part[] => [
+      [ball, "#d8e0ea", s * x * w, 1.55 * w, 1.9 * w, 0.07],
+      [ball, "#d8e0ea", s * x * w, 0.35 * w, 1.9 * w, 0.07],
+    ]),
+  ]),
+  [box, "#3f4954", 0, 0.95 * w, 1.88 * w, 1.9 * w, 0.2, 0.14],
+  [ball, "#ffc928", 0, 0.95 * w, 1.96 * w, 0.16, 0.2, 0.1],
+];
+export const fort = (last: boolean, iron = false) => {
   const w = last ? 1.25 : 1;
   return mesh([
-    [taper, "#7a4f2a", 0, 1.1 * w, 0, 1.05 * w, 2.2 * w, 1.05 * w],
-    [cyl, "#54341a", 0, 0.5 * w, 0, 1.1 * w, 0.16, 1.1 * w],
-    [cyl, "#54341a", 0, 1.6 * w, 0, 0.98 * w, 0.16, 0.98 * w],
-    [cyl, "#5f3d20", 0, 2.3 * w, 0, 1.25 * w, 0.25, 1.25 * w],
+    ...(iron ? gate(w) : []),
+    [taper, iron ? "#59636f" : "#7a4f2a", 0, 1.1 * w, 0, 1.05 * w, 2.2 * w, 1.05 * w],
+    [cyl, iron ? "#39424c" : "#54341a", 0, 0.5 * w, 0, 1.1 * w, 0.16, 1.1 * w],
+    [cyl, iron ? "#39424c" : "#54341a", 0, 1.6 * w, 0, 0.98 * w, 0.16, 0.98 * w],
+    [cyl, iron ? "#454f5a" : "#5f3d20", 0, 2.3 * w, 0, 1.25 * w, 0.25, 1.25 * w],
     ...[...Array(10)].map((_, i): Part => [
       cone,
-      "#8d5e34",
+      iron ? "#7d8996" : "#8d5e34",
       Math.cos((i * PI) / 5) * 1.15 * w,
       2.65 * w,
       Math.sin((i * PI) / 5) * 1.15 * w,
@@ -350,6 +367,30 @@ export const rollingFort = (last: boolean) => {
     [cone, STEEL, 0, 0.75, 2.3 * w, 0.26, 0.5, 0.26, PI / 2],
   ]);
 };
+/** The powder cart, without its wheels: kegs on a flat bed, and a handle at the back for whoever pushes it. */
+export const cart = () =>
+  mesh([
+    [box, WOOD, 0, 0.5, 0, 1.15, 0.16, 1.6],
+    [box, WOODD, -0.56, 0.68, 0, 0.1, 0.24, 1.6],
+    [box, WOODD, 0.56, 0.68, 0, 0.1, 0.24, 1.6],
+    ...[
+      [-0.27, 0.42],
+      [0.27, 0.42],
+      [-0.27, -0.3],
+      [0.27, -0.3],
+    ].flatMap(([x, z]): Part[] => [
+      [cyl, "#c4392d", x, 0.92, z, 0.25, 0.68, 0.25],
+      [cyl, GOLD, x, 0.76, z, 0.265, 0.07, 0.265],
+      [cyl, GOLD, x, 1.08, z, 0.265, 0.07, 0.265],
+    ]),
+    [cyl, "#c4392d", 0, 1.5, 0.06, 0.25, 0.62, 0.25],
+    [cyl, GOLD, 0, 1.5, 0.06, 0.265, 0.07, 0.265],
+    [cyl, "#fff3d6", 0.05, 1.95, 0.06, 0.03, 0.34, 0.03, 0, 0, -0.3],
+    [ball, "#ff8a1f", 0.11, 2.13, 0.06, 0.08],
+    [cyl, WOODD, -0.42, 0.72, 1.05, 0.05, 0.75, 0.05, PI / 2 - 0.4],
+    [cyl, WOODD, 0.42, 0.72, 1.05, 0.05, 0.75, 0.05, PI / 2 - 0.4],
+    [cyl, WOODD, 0, 0.86, 1.38, 0.05, 1, 0.05, 0, 0, PI / 2],
+  ]);
 export const wheel = () =>
   mesh([
     [cyl, "#3a2114", 0, 0, 0, 0.58, 0.26, 0.58, 0, 0, PI / 2],
@@ -461,6 +502,7 @@ export const HOUSE: Record<Build, (l: number) => any> = {
       ...(l ? [[stone, GOLD, 0.1, 1.65, -0.2, 0.32] as Part, ...flag(-0.9, 0.7, -0.2, 1.1, GOLD)] : []),
     ]),
   bridge: () => bridge(2),
+  cart: () => cart(),
   smith: (l) =>
     mesh([
       [box, "#cbbba6", 0, 0.6, -0.1, 1.7, 1.2, 1.2],

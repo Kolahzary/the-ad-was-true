@@ -1,6 +1,7 @@
 // Everything somebody has saved as one piece of text, and back. The settings page has it built in, because in the app that page
 // also has to work next to an older version of the games. No page needed.
 // The text: ADTRUE1- and a dot, between them { at, saves } as JSON, packed with deflate (which also notices damage) and written in base64.
+import { again } from "./again.js";
 
 /** A sentence for the player, in the language of the page: t() in texts.ts does the same. */
 export const t = (english, values = {}) =>
@@ -57,9 +58,10 @@ const winter = like(
   clearing = (v) => v === null || like({ map: text, kept: winter }, ["map", "kept"])(v);
 /* a town that the plague doctor is still in: everything done so far, as short words */
 const visit = (v) => v === null || like({ town: text, n: num, did: list(text) }, ["town", "did"])(v);
-/* the days on other maps and the doctor's other towns stand beside the last one, as "day-stream": unfinished.ts */
+/* the days on other maps and the doctor's other towns stand beside the last one, as "day-stream", and those that came later as "late-kin": unfinished.ts */
 const beside = (what, one, whole) => (v) =>
-  whole(v) && Object.entries(v).every(([k, x]) => !k.startsWith(`${what}-`) || (x !== null && one(x)));
+  whole(v) &&
+  Object.entries(v).every(([k, x]) => !(k.startsWith(`${what}-`) || k.startsWith("late-")) || (x !== null && one(x)));
 const SHAPES = {
   army: like({ lv: (v) => num(v) && v >= 1, perks: each(num), gifts: list(text), best: num, tries: num }, ["lv"]),
   /* its bridges with a railing: whoever starts the endless road over keeps them */
@@ -264,18 +266,20 @@ const BEGUN = {
 /** What is played here stays in front, and the one from there goes beside it. The same one on both: the further one, and only once. */
 const allBegun = (key, out, a, b, was) => {
   const [field, name, part, whole] = BEGUN[key],
-    beside = () => Object.keys(out).filter((k) => k.startsWith(`${field}-`)),
+    /* in the order in which they were played. "late-": an older version doesn't know the level, so it never comes to the front */
+    late = (k) => k.startsWith("late-"),
+    beside = () => Object.keys(out).filter((k) => k.startsWith(`${field}-`) || late(k)),
     /* a strange town has a number. Somebody with a higher one is through with it */
     over = (q) => q?.town === "strange" && (q.n ?? 0) < (out.strange?.n ?? 0),
-    idOf = (k) => k.slice(field.length + 1),
+    idOf = (k) => k.slice(k.indexOf("-") + 1),
     /* a town under the name of another one is damaged */
     fine = (k, v) => plain(v) && !over(v) && name(whole(idOf(k), v)) === idOf(k),
     inFront = (s) => (plain(s?.[field]) && !over(s[field]) ? s[field] : undefined),
     /* what one of them keeps of this one, in front or beside it */
     of = (s, id) => {
       const q = inFront(s),
-        k = `${field}-${id}`;
-      return q && name(q) === id ? part(q) : fine(k, s?.[k]) ? s[k] : undefined;
+        k = [`${field}-${id}`, `late-${id}`].find((k) => fine(k, s?.[k]));
+      return q && name(q) === id ? part(q) : k && s[k];
     },
     /* brought to its end since both had the same. Only gone is not enough: the app up to 1.19 forgets a day when somebody looks at another map */
     ended = (s, id) => (s.done?.[id] ?? 0) > (was?.done?.[id] ?? 0),
@@ -292,7 +296,8 @@ const allBegun = (key, out, a, b, was) => {
   }
   if (other && name(other) !== name(front)) out[`${field}-${name(other)}`] = best(name(other));
   if (front) delete out[`${field}-${name(front)}`];
-  const last = front ? undefined : beside().at(-1),
+  const end = front ? undefined : beside().at(-1),
+    last = end && late(end) ? undefined : end,
     now = front && best(name(front));
   if (field in out || last)
     out[field] = front
@@ -344,10 +349,17 @@ const better = (key, a, b, was) => {
   if (key === "court" && plain(a.week) && plain(b.week)) out.week = further(key, a.week, b.week, was?.week);
   return out;
 };
+/** The same save, with the stars that an older version has thrown away, see again.js. */
+const whole = (text) => {
+  if (!text?.includes('"won-')) return text;
+  const s = JSON.parse(text),
+    done = again(s);
+  return equal(done, s.done ?? {}) ? text : JSON.stringify({ ...s, done });
+};
 /** The best of both. Where neither is better, what is in mine. */
 export const both = (mine, other, once = {}) =>
   every(mine, other, (a, b, k) =>
-    a === b ? a : JSON.stringify(better(k, JSON.parse(a), JSON.parse(b), once[k] && JSON.parse(once[k]))),
+    whole(a === b ? a : JSON.stringify(better(k, JSON.parse(a), JSON.parse(b), once[k] && JSON.parse(once[k])))),
   );
 /** Two devices that had the same once: what only one of them changed or deleted since is taken from that one. */
 export const weave = (once, mine, other) => {
@@ -359,7 +371,7 @@ export const weave = (once, mine, other) => {
         : other[k] === once[k]
           ? mine[k]
           : both({ [k]: mine[k] }, { [k]: other[k] }, once)[k];
-    if (v !== undefined) out[k] = v;
+    if (v !== undefined) out[k] = whole(v);
   }
   return out;
 };
