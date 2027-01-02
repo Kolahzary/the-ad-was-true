@@ -18,6 +18,8 @@ export const testTexts = async (ok) => {
       ],
       tr: [[/[âîû]?[ìíÌÍ]|i̇/, "has an i that is none"]],
     };
+  /* one English word for two things: in Small fish, big sea it is water that carries a fish away, in The winter clearing a small river */
+  const TWO_THINGS = ["The stream"];
   for (const l of Object.keys(LANGUAGES)) {
     const everywhere = new Map();
     for (const page of PAGES) {
@@ -36,7 +38,7 @@ export const testTexts = async (ok) => {
         ok(said === ", " || said === "، " || said === said.trim(), who, "has a space at an end:", said);
         /* one English sentence is one sentence in every language, wherever it stands */
         /* but a game that is made in one language ("only") has a name and words of its own */
-        if (onlyIn()[page]) continue;
+        if (onlyIn()[page] || TWO_THINGS.includes(s)) continue;
         ok((everywhere.get(s) ?? said) === said, who, "says", said, "and elsewhere", everywhere.get(s));
         everywhere.set(s, said);
       }

@@ -6,6 +6,27 @@
     "build": "node build.mjs",
     "test": "node build.mjs && node test.mjs"
   },
+  "texts": {
+    "maps.ts": [
+      "name",
+      "text",
+      "tip"
+    ],
+    "more.ts": [
+      "name",
+      "text",
+      "tip"
+    ],
+    "last.ts": [
+      "name",
+      "text",
+      "tip"
+    ],
+    "main.ts": [
+      "cap",
+      "then"
+    ]
+  },
   "devDependencies": {
     "esbuild": "^0.25.0"
   }
