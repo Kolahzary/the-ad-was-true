@@ -444,7 +444,7 @@ const OWN: Record<string, Thing> = {
   UYUM: T("act", "Uyum içinde sallandı. Müzik yok.", nobody, { like: "DANCE" }),
   /* 12 the suitcase */
   VALİZ: T("look", "Valiz. Kapanırsa tatil başlıyor.", suitcase),
-  VALİ: guest("vali", "“Hayırlı olsun!” dedi vali. Neye, söylemedi."),
+  VALİ: guest("vali", "“Hayırlı olsun!” dedi vali. Ne için, söylemedi."),
   ZİL: like("BELL", "Ziiir! Karşı komşu da kapıya baktı."),
   İZ: T("look", "Ayak izi. Kırk beş numara, onunki değil.", (g) => {
     for (const [x, y, a] of [
@@ -476,7 +476,7 @@ const OWN: Record<string, Thing> = {
     oval(g, 15, -37, 3.4);
     done(g, C.gold, 2);
   }),
-  KAP: like("POT", "Kap. Kapağı her zaman başka bir kapta."),
+  KAP: like("POT", "Kap. Kapağı her zaman başka bir kapta.", { kind: "look" }),
   AKICI: T("act", "Akıcı konuştu. Nereye aktığı belli değil.", nobody, { like: "SING" }),
   PAK: T("look", "Tertemiz, pak. Beş dakika sürer.", (g, t) => {
     box(g, -20, -5, 40, 20, 8);

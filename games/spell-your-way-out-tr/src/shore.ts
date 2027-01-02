@@ -182,7 +182,7 @@ const koyun: Scene = {
   },
   stuck: (S) =>
     S.did.white
-      ? ["Bembeyaz oldu, sürü gözünü ondan ayırmıyor. Aşağıdaki küçük mavi yere ne denir?", "KOY"]
+      ? ["Bembeyaz oldu, sürü peşinden gelir. Denizin karaya sokulduğu küçük yere ne denir?", "KOY"]
       : ["Sürü kendine benzeyenin peşinden gider. Mutfakta her yanı bembeyaz yapan ne var?", "UN"],
   ways: [["UN", "KOY"]],
 };
@@ -251,7 +251,7 @@ const kopek: Scene = {
       mood(h, "happy", "stand");
       yield* talk(
         S,
-        again ? "Onu da yedi. Göz göze geldiler: dilim kalmadı." : "Ham! Kuyruk döndü de döndü. Ama yerinden kalkmadı.",
+        again ? "Onu da yedi. Göz göze geldiler: kek bitti." : "Ham! Kuyruk döndü de döndü. Ama yerinden kalkmadı.",
         2,
       );
     },
@@ -305,7 +305,7 @@ const kopek: Scene = {
       S.cue("pop", h.x, 180);
       yield* wait(0.5);
       yield* walk(h, 138, 110);
-      S.say("Kep taktı. Karabaş onu postacı sandı!");
+      S.say("Kep taktı. Karabaş diplomayı da görmek istedi.");
       yield* barks(S);
       mood(h, "wow");
       yield* walk(h, 30, 240);
@@ -329,7 +329,7 @@ const kopek: Scene = {
   stuck: (S) =>
     S.did.friend
       ? ["Dost oldular ama yerinden kalkmıyor. Bayramda büyüklerin elini ne yaparsın?", "ÖP"]
-      : ["Karabaş tatlıya dayanamaz. Fırından çıkar, kabarır, dilim dilim yenir…", "KEK"],
+      : ["Karabaş tatlıya dayanamaz. Fırında kabaran, dilim dilim yenen şey ne?", "KEK"],
   ways: [["KEK", "ÖP"]],
 };
 /* ---------- 18 the mosquito ---------- */
@@ -521,7 +521,7 @@ const yatak: Scene = {
     *AY(S) {
       yield* walk(S.hero, 222, 120);
       mood(S.hero, "love", "reach");
-      S.say("Ay ışığında onu gördü. O da onu gördü.");
+      S.say("Ay ışığında sineği gördü. Sinek de onu gördü.");
       yield* wait(1.2);
       yield* buzz(S);
     },
@@ -538,10 +538,13 @@ const yatak: Scene = {
     *KAT(S) {
       yield* shows(S, "KAT", "Üst kata taşınmak istedi. Pansiyon tek katlı.");
     },
+    *YAT(S) {
+      yield* shows(S, "YAT", "“Yat!” dedi kendine. Tekne olanı geldi.");
+    },
   },
   stuck: (S) =>
     S.did.lamp
-      ? ["Sinek balkonda, lambanın başında. Artık nereye uzanıp uyuyabilir?", "YATAK"]
+      ? ["Sinek balkonda, oda sessiz. Uyumak için nereye uzanmalı?", "YATAK"]
       : ["Sivrisinek ışığa gider. Balkondaki lamba sönük. Lambayı ne yapmalı?", "YAK"],
   ways: [["YAK", "YATAK"]],
 };
@@ -792,7 +795,7 @@ const deniz: Scene = {
       S.out = true;
     },
     *DİZ(S) {
-      yield* shows(S, "DİZ", "Su ne kadar derin? Uzaktan baktı: dize kadar.");
+      yield* shows(S, "DİZ", "Su ne kadar derin? Uzaktan baktı: diz boyu.");
     },
     *DİZE(S) {
       yield* shows(S, "DİZE", "Bir dize yazdı: “Ey mavi! Ayağım yanıyor.”");
@@ -850,11 +853,11 @@ const deniz: Scene = {
   stuck: (S) =>
     S.did.steps
       ? ["Artık basacak serin yerler var. Bunca yolu ne için geldi? Mavi, tuzlu…", "DENİZ"]
-      : ["Buradan biri yürüyüp suya girmiş. Yürüyen, kumda arkasında ne bırakır?", "İZ"],
+      : ["Buradan biri yürüyüp suya girmiş. Kumda yürüyen, arkasında ne bırakır?", "İZ"],
   ways: [["İZ", "DENİZ"]],
 };
 export const shore = {
-  title: "Deniz",
+  title: "Sahil",
   blurb: "Az kaldı. Hep az kaldı.",
   levels: [koyun, kopek, yatak, golge, deniz],
 };

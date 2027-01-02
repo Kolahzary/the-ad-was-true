@@ -13,6 +13,8 @@ const NEVER = [
 ];
 /** Rude ones aren't repeated. */
 const HUSH = ["AM", "EM"];
+/** Also the name of a people: no joke about it. */
+const NAMES = ["LAZ"];
 answers(
   {
     does: `
@@ -40,7 +42,7 @@ YU grab Yudu, yıkadı, astı. Yine kirli.
 ACIK sad Acıktı. Daha yeni yemişti.
 OKLA reach Okladı. Duvarı.
 EDİN grab Edindi. Neyi, kutuyu açınca görecek.
-DEN shake Den den, aşağıdaki satır da aynı.
+DEN shake Denden. Yukarıda ne yazıyorsa o.
 KON reach Kondu. Martı gibi, davetsiz.
 CUK nod Cuk! Tam yerine oturdu.`,
     feels: `
@@ -101,7 +103,7 @@ OL cheer Ol! Oldu galiba.
 OLMA shake Olma öyle. Oldu bile.
 YO shake Yo, yo, yo. Peki, tamam.
 YOK shrug Yok. Dün vardı.
-DE nod De bakalım! Diyecek şeyi unuttu.
+DE nod De bakalım! Diyeceğini unuttu.
 LE sing Le le le! Yan masa da katıldı.`,
     people: `
 ATA bow Atalarına selam verdi. Epey kalabalıklar.
@@ -132,7 +134,7 @@ AZİL late Azil. Masasını toplamış, kalemler onunmuş.
 VAZ shake Vazgeçti. Sonra vazgeçmekten de vazgeçti.
 İVAZ shrug İvaz. Hacivat'ın adı da oymuş.
 MAL reach Malın iyisi arka rafta.
-KOMA lean Tatlıdan sonra gelen şeker koması.
+KOMA lean Yemek koması. Bir kanepe, bir de battaniye.
 LAM look Lam. Üstünde bir şey kıpırdadı.
 OLMAK think Olmak ya da olmamak. Önce bir çay.
 KONU think Konu neydi? Uzaklaştılar.
@@ -170,7 +172,13 @@ TAKA sing Taka taka taka! Karadeniz havası.`,
   },
   NEVER.map(
     (say) => (w: string) =>
-      HUSH.includes(w) ? "Ayıp! Teyze duymasın." : many(w) ? `“${w}” mı? Ona bir tane yeter: “${many(w)}”.` : say(w),
+      HUSH.includes(w)
+        ? "Ayıp! Teyze duymasın."
+        : NAMES.includes(w)
+          ? "Özel isimler oyuna girmiyor. Ama selamı var."
+          : many(w)
+            ? `“${w}” mı? Ona bir tane yeter: “${many(w)}”.`
+            : say(w),
   ),
 );
 export { AGAIN, NEVER };

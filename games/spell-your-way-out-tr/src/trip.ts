@@ -59,10 +59,10 @@ const uyku: Scene = {
         yield* wait(0.75);
         mood(b, "asleep", "stand");
       };
-      S.say("Uykusu geldi. Kocaman bir esnedi.");
+      S.say("Uykusu geldi. Öyle bir esnedi ki…");
       yield* yawn(S.hero);
       yield* wait(0.5);
-      S.say("Önce teyze esnedi, sonra amca, sonra herkes.");
+      S.say("Önce teyze esnedi, sonra enişte, sonra herkes.");
       for (const b of all(S)) yield* yawn(b);
       yield* wait(0.4);
       S.others.aunt.mood = "fine";
@@ -103,7 +103,7 @@ const uyku: Scene = {
       const b = (S.others.guest = other("sofor", 400, { mood: "happy" }));
       yield* walk(b, 146, 260);
       mood(S.hero, "wow", "up");
-      S.say("Açtı. Bir kişi daha olmuşlar.");
+      S.say("Açtı. Bir kişi daha gelmiş.");
       yield* wait(1.6);
       yield* walk(b, 420, 260);
     },
@@ -206,7 +206,7 @@ const valiz: Scene = {
         h.hold = "telefon";
         mood(h, "wow", "carry");
         S.cue("bell", h.x, 200);
-        yield* talk(S, "Bu sefer cebinden geldi. Annesi: “Vardın mı?”", 2);
+        yield* talk(S, "Bu sefer ses cebinden geldi. Annesi: “Vardın mı?”", 2);
         return;
       }
       mood(h, "sly", "stand");
@@ -255,7 +255,7 @@ const valiz: Scene = {
         return;
       }
       mood(h, "angry", "sit");
-      S.say("Oturdu, zıpladı, fermuar döndü. Valiz kapandı!");
+      S.say("Oturdu, zıpladı, fermuarı çekti. Valiz kapandı!");
       for (let i = 0; i < 2; i++) yield* arc(h, p.x, 222, 16, 0.3);
       S.cue("clank", p.x, p.y);
       yield* wait(0.9);
@@ -271,7 +271,7 @@ const valiz: Scene = {
     *İZ(S) {
       mood(S.hero, "sly", "kneel");
       const p = add(S, "İZ", S.hero.x + 26, 240, { s: 0.8 });
-      S.say("Yerde bir ayak izi. Çıplak ayak, susamlı. Hasan Amca.");
+      S.say("Yerde bir ayak izi. Hasan Amca yine terlik giymemiş.");
       yield* wait(2.3);
       gone(S, p);
     },
@@ -428,7 +428,7 @@ const kapici: Scene = {
       yield* walk(S.hero, 134);
       mood(S.hero, "sing", "reach");
       S.cue("talk", 160, 180);
-      S.say("Alarm düğmesine akıcı akıcı derdini anlattı. Dinledi.");
+      S.say("Alarm düğmesine derdini akıcı akıcı anlattı. Düğme dinledi.");
       yield* wait(2.3);
     },
     *PAK(S) {
@@ -441,7 +441,7 @@ const kapici: Scene = {
       }
       S.v.clean = 1;
       mood(S.hero, "happy", "stand");
-      S.say("Aynayı sildi, pırıl pırıl. Şimdi iki kişi kaldılar.");
+      S.say("Aynayı sildi, pırıl pırıl. Artık iki kişiler.");
       yield* wait(2);
       S.v.clean = 0;
     },
@@ -484,7 +484,7 @@ const cocuk: Scene = {
   id: "tr-otobus",
   name: "Arka koltuk",
   letters: "ÇOCUK",
-  intro: "On iki saat yol. Arkadaki ilk dakikada tekmeye başladı.",
+  intro: "Yol on iki saat. Arkadaki daha ilk dakikada tekmeye başladı.",
   won: "Yol sessiz!",
   start: (S) => {
     S.hero.x = 190;
@@ -572,7 +572,7 @@ const cocuk: Scene = {
       yield* walk(b, 300, 130);
       mood(b, "sly", "reach");
       S.others.child.mood = "love";
-      yield* talk(S, "Okçu bindi: “Elmayı kafasında tutacak biri lazım.”", 2);
+      yield* talk(S, "Okçu bindi: “Kafasında elma tutacak biri lazım.”", 2);
       mood(S.hero, "wow", "sit");
       yield* walk(b, 420, 150);
     },
@@ -607,7 +607,7 @@ const cocuk: Scene = {
       yield* walk(b, -40, 190);
     },
   },
-  stuck: () => ["Arkadakinin canı sıkılıyor. Çantada bir masal kitabı var. Kitap ne yapılır?", "OKU"],
+  stuck: () => ["Arkadakinin canı sıkılıyor. Çantada bir masal kitabı var. Kitapla ne yapılır?", "OKU"],
   ways: [["OKU"]],
 };
 /* ---------- 15 the rest stop ---------- */
