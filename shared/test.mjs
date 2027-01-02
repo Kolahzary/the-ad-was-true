@@ -1131,7 +1131,9 @@ const OLD = [
     "wallMute",
     "picnicMute",
   ],
-  source = (g) => all(g) + script(basedOn(g), "sound");
+  /* a game may also play with the sounds of another one: then that one's switch is looked at */
+  lent = (g) => all(g).match(/from "\.\.\/\.\.\/([a-z-]+)\/src\/sound(?:\.ts)?"/)?.[1],
+  source = (g) => all(g) + script(lent(g) ?? basedOn(g), "sound");
 for (const g of GAMES) {
   const s = source(g),
     kit = s.includes("makeSound(");
