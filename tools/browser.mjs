@@ -1436,6 +1436,49 @@ const sponges = async (page, check, look) => {
     check(tip.includes(words), language, "the way is dug and the sponge is full, and it says", tip);
     await look(`the short way is shut ${language}`);
   }
+  /* the same, dug only as far as the sponge. And a level that is lost, before anybody has dug below the door that stays shut */
+  await page.evaluate(() => localStorage.setItem("language", JSON.stringify("en")));
+  await page.reload();
+  await page.waitForFunction(() => window.digfish);
+  for (const [id, words, ...lines] of [
+    [
+      "the-short-way",
+      "nothing gets past it any more. Dig another way.",
+      [
+        [110, 112],
+        [108, 218],
+      ],
+    ],
+    [
+      "all-together",
+      "Too little is left to lift the violet duck, and the door stays shut. Start over.",
+      [
+        [324, 138],
+        [322, 224],
+      ],
+      [
+        [286, 94],
+        [312, 160],
+        [320, 226],
+      ],
+    ],
+  ]) {
+    await page.evaluate((id) => digfish.go(id), id);
+    await page.waitForSelector("#cv:visible");
+    for (const n of lines) {
+      await dig(...n);
+      await pass(4);
+    }
+    const all = [];
+    for (let i = 0; i < 60 && !all.at(-1)?.includes(words); i++) {
+      await pass(0.5);
+      const now = await page.locator("#tip").textContent();
+      if (now && now !== all.at(-1)) all.push(now);
+    }
+    check(all.at(-1)?.includes(words), id, "should say", words, "and says", all.join(" / "));
+    check(!all.some((s) => s.includes("still earth")), id, "sends somebody on digging for nothing:", all.join(" / "));
+    await look(`${id} says it in time`);
+  }
 };
 /** Save the king: the card blames red only where there is red, and a green match that lowers the water before a bomb falls is named. */
 const greenFirst = async (page, check, look) => {

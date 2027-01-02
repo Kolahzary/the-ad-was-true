@@ -501,6 +501,21 @@ export class Dig {
       if (this.y[n] < d.y && !this.locked(n) && !others.some((q) => this.isIn(q, n))) k++;
     return k >= this.lift[i];
   }
+  /** For each place, the row that one has to reach on the best way from there to this spot, and can't stay below. -1: there is no way. */
+  private climb(x: number, y: number, free: (k: number) => boolean) {
+    const top = new Int16Array(GX * GY).fill(-1),
+      rows = Array.from({ length: GY }, (): number[] => []),
+      from = Math.round(y / CELL);
+    rows[from].push(from * GX + Math.round(x / CELL));
+    for (let row = GY - 1; row >= 0; row--)
+      for (let k = rows[row].pop(); k !== undefined; k = rows[row].pop()) {
+        if (top[k] >= 0 || !free(k)) continue;
+        top[k] = row;
+        for (const n of [k % GX ? k - 1 : -1, k % GX < GX - 1 ? k + 1 : -1, k - GX, k + GX])
+          if (n >= 0 && n < top.length && top[n] < 0) rows[Math.min(row, Math.floor(n / GX))].push(n);
+      }
+    return top;
+  }
   /** The same, when a full sponge may have cut the way to this duck: only what can still get there, however one digs. Water and lava
       climb as high as they stand, and no higher. */
   private cut(i: number) {
@@ -510,18 +525,7 @@ export class Dig {
       doors = this.level.ducks!.filter((_, j) => j !== i && this.open[j] < 0 && this.enough(j)).map((q) => q.door),
       free = (k: number) =>
         this.rock[k] <= TIGHT || doors.some((q) => inside(q, (k % GX) * CELL, Math.floor(k / GX) * CELL) > -CELL),
-      /* for each place, the row that one has to reach on the best way from there to the duck, and can't stay below */
-      top = new Int16Array(GX * GY).fill(-1),
-      rows = Array.from({ length: GY }, (): number[] => []),
-      from = Math.round((d.y + d.h / 2) / CELL);
-    rows[from].push(from * GX + Math.round(d.x / CELL));
-    for (let row = GY - 1; row >= 0; row--)
-      for (let k = rows[row].pop(); k !== undefined; k = rows[row].pop()) {
-        if (top[k] >= 0 || !free(k)) continue;
-        top[k] = row;
-        for (const n of [k % GX ? k - 1 : -1, k % GX < GX - 1 ? k + 1 : -1, k - GX, k + GX])
-          if (n >= 0 && n < top.length && top[n] < 0) rows[Math.min(row, Math.floor(n / GX))].push(n);
-      }
+      top = this.climb(d.x, d.y + d.h / 2, free);
     const others = [...this.level.fish, ...(this.level.empty ?? []), ...this.level.ducks!];
     let k = this.held[i];
     for (let n = 0; n < this.n; n++) {
@@ -555,6 +559,28 @@ export class Dig {
     }
     return !this.cells[Math.round(this.y[n] / CELL) * GX + Math.round(this.x[n] / CELL)];
   }
+  /** The drops at these corners of the grid, in ponds: what lies together, and how high it stands. */
+  private ponds(from: number[]) {
+    const { solid, washed } = this,
+      of = new Int32Array(GX * GY),
+      all: { at: number[]; row: number }[] = [];
+    for (const s of from) {
+      if (!of[s]) {
+        const next = [s];
+        of[s] = all.push({ at: [], row: GY });
+        for (let k = next.pop(); k !== undefined; k = next.pop())
+          for (const n of [k % GX ? k - 1 : -1, k % GX < GX - 1 ? k + 1 : -1, k - GX, k + GX])
+            if (n >= 0 && n < of.length && !of[n] && (solid[n] <= TIGHT || washed[n])) {
+              of[n] = of[s];
+              next.push(n);
+            }
+      }
+      const pond = all[of[s] - 1];
+      pond.at.push(s);
+      pond.row = Math.min(pond.row, Math.floor(s / GX));
+    }
+    return all;
+  }
   /** What is between the water and a fish that still needs some: nothing, a door, a full sponge (with a way around it or without), stone made of lava, or
    *  earth. */
   between(): "nothing" | "door" | "sponge" | "around" | "stone" | "earth" | "gate" {
@@ -586,13 +612,28 @@ export class Dig {
       door = (k: number) => doors.some((s) => inside(s, (k % GX) * CELL, Math.floor(k / GX) * CELL) > -CELL);
     if (doors.length && reach((k) => solid[k] <= TIGHT || !!this.washed[k] || door(k))) return "door";
     /* a full sponge is as good as rock. Is it all that is in the way, whatever one digs? */
-    const fat = (this.level.sponges ?? []).filter((_, i) => this.full[i] >= 0),
+    const ponds = this.ponds(from),
+      /* what has dripped past a sponge or is left in a tunnel saves nobody */
+      big = ponds.filter((pond) => pond.at.length >= this.need[0]),
+      /* can enough water still get to every dry fish, however one digs? It climbs as high as it stands, and no higher */
+      runs = (open: (k: number) => boolean) =>
+        dry.every((f) => {
+          const top = this.climb(f.x, f.y - 10, open);
+          return (
+            ponds.reduce((n, { at, row }) => n + (at.some((k) => top[k] >= row - 1) ? at.length : 0), 0) >= this.need[0]
+          );
+        }),
+      fat = (this.level.sponges ?? []).filter((_, i) => this.full[i] >= 0),
+      /* a finger doesn't get to the rim of the earth */
+      free = (k: number) =>
+        Math.max(rock[k], crust[k]) <= TIGHT &&
+        (earth[k] <= TIGHT || Math.abs((k % GX) * CELL - W / 2) <= W / 2 - 10 + TIGHT),
       wet = (k: number) => fat.some((s) => inside(s, (k % GX) * CELL, Math.floor(k / GX) * CELL) > -CELL);
     if (fat.length) {
-      const dig = (k: number) => Math.max(rock[k], crust[k]) <= TIGHT || door(k);
+      const dig = (k: number) => free(k) || door(k);
       if (!reach(dig) && reach((k) => dig(k) || wet(k))) return "sponge";
       /* there is earth, too, but behind it a door that nobody gets around */
-      if (reach(dig) && !reach((k) => Math.max(rock[k], crust[k]) <= TIGHT)) return "gate";
+      if (runs(dig) && !runs(free)) return "gate";
       /* the way is dug, and only the sponge shuts it. Around it there is another one */
       if (reach((k) => solid[k] <= TIGHT || !!this.washed[k] || wet(k))) return "around";
     }
@@ -602,6 +643,31 @@ export class Dig {
       !reach((k) => Math.max(rock[k], crust[k]) <= TIGHT || door(k))
     )
       return "stone";
+    /* the same door, in a level without sponges or as long as they are dry */
+    if (doors.length && !runs(free) && runs((k) => free(k) || door(k))) return "gate";
+    /* whoever digs on takes the nearest way, and that may lead to the other side of a full sponge */
+    if (fat.length && big.length) {
+      const least = (open: (k: number) => boolean) => {
+          const seen = new Uint8Array(GX * GY);
+          let edge = big.flatMap((pond) => pond.at),
+            dug = 0;
+          /* ring by ring: first all that is open already, then one more bit of earth */
+          for (; edge.length; dug++) {
+            const beyond: number[] = [];
+            for (let k = edge.pop(); k !== undefined; k = edge.pop()) {
+              if (seen[k]) continue;
+              seen[k] = 1;
+              for (const n of [k % GX ? k - 1 : -1, k % GX < GX - 1 ? k + 1 : -1, k - GX, k + GX])
+                if (n >= 0 && n < seen.length && !seen[n] && open(n)) (earth[n] <= TIGHT ? edge : beyond).push(n);
+            }
+            if (dry.every((f) => seen[Math.round((f.y - 10) / CELL) * GX + Math.round(f.x / CELL)])) return dug;
+            edge = beyond;
+          }
+          return Infinity;
+        },
+        way = (k: number) => free(k) || door(k);
+      if (least((k) => way(k) || wet(k)) < least(way) && runs(way)) return "around";
+    }
     return "earth";
   }
   /** Is it time to say something? The water stands still, or it only drips past a bowl that is full. */

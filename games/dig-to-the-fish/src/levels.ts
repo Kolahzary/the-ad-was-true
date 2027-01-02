@@ -708,7 +708,7 @@ export const levels: Level[] = [
     id: "sip-or-gulp",
     name: "A sip or a gulp",
     tip: "A long gap has a big sponge, and more gets past it.",
-    say: "Only the big sponge lets enough past to lift the duck.",
+    say: "The big sponge lets enough past to lift the duck, the small one doesn't.",
     water: [{ box: [120, 48, 62, 50, 16] }, { box: [238, 56, 96, 96, 18] }],
     rock: [
       { bar: [-10, 204, 38, 204, 9] },

@@ -564,6 +564,32 @@ const shaft = (g, x, from, to) => {
     "there is a way around the sponge, and it says",
     around,
   );
+  /* dug only as far as the sponge: whoever digs on below it digs for nothing, so it is said before that */
+  const above = said("the-short-way", [110, 112, 108, 218], 9);
+  ok(above === around, "the sponge is full, the earth below it is still there, and it says", above);
+  const gulp = said("a-gulp-each", [146, 108, 60, 140, 48, 186], 12);
+  ok(/earth/.test(gulp), "the nearest way doesn't lead past the full sponge, and it says", gulp);
+  /* the little pond is gone, and only the violet duck could open the way down. Nobody has dug below its door yet */
+  const gone = said("all-together", [324, 138, 322, 224], 6, [286, 94, 312, 160, 320, 226], 12),
+    there = said("all-together", [324, 138, 322, 224], 12);
+  ok(
+    gone === "Too little is left to lift the violet duck, and the door stays shut. Start over.",
+    "nothing can lift the violet duck any more, and it says",
+    gone,
+  );
+  ok(!/Start over/.test(there), "the little pond can still lift the violet duck, and it says", there);
+  /* and nobody who is on a way that wins is told to start over */
+  for (const l of levels.filter((l) => l.ducks || l.sponges)) {
+    const g = new Dig(l),
+      wrong = new Set(),
+      look = (i) => i % 30 || g.outcome || (/Start over\.$/.test(g.advice()) && wrong.add(g.advice()));
+    for (const s of l.way) {
+      run(g, (s.wait ?? 0) + 4, look);
+      line(g, s.p.flat());
+    }
+    run(g, 40, look);
+    ok(!wrong.size, l.id, "can still be won, and it says", [...wrong].join(" / "), g.outcome?.won);
+  }
   const waits = said("fire-first", [280, 106, 244, 222], 9);
   ok(/earth/.test(waits), "the door is open, and it says", waits);
   /* and where the level's own words are true, they are still said */
