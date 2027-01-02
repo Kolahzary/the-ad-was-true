@@ -3593,6 +3593,97 @@ const inTime = async (page, check, look) => {
     }
   }
 };
+/** Slide the glass: after a win the sign beside the bar says as many glasses as the card. */
+const signAndCard = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    window.written = [];
+    const { fillText } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...at) {
+      written.push(String(text));
+      return fillText.call(this, text, ...at);
+    };
+  });
+  await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
+  await page.waitForFunction(() => window.bar?.levels);
+  const [sign, before] = await page.evaluate(() => {
+    const q = bar.levels.find((l) => l.spare > 2),
+      read = () => {
+        written.length = 0;
+        bar.tick(0.01);
+        return written.filter((w) => / left$/.test(w)).join();
+      };
+    bar.start(q.id);
+    bar.state.pushed = q.glasses.length - 2;
+    const before = read();
+    bar.state.over = "done";
+    return [read(), before];
+  });
+  check(before === "1 left", "with two glasses, one of them in front, the sign says", before);
+  check(sign === "2 left", "after the win with two glasses it says", sign);
+  await page.evaluate(() => {
+    for (let i = 0; i < 200 && bar.mode === "play"; i++) bar.tick(0.05);
+  });
+  const card = await page.locator("#card p").first().textContent();
+  check(card.includes("you had 2"), "the card says", card);
+  await look("won");
+};
+/** Evolution run: who misses the last age and still gets there reads "You did it!", and not what was needed. */
+const neededNoMore = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}evolution-run/index.html`);
+  await page.waitForFunction(() => globalThis.evo?.levels);
+  const [over, missed, goal, said] = await page.evaluate(() => {
+    evo.play(evo.levels.findIndex((_, i) => (evo.play(i), !evo.run.course.stretches.some((s) => s.boss || s.or))));
+    evo.still();
+    const { run } = evo,
+      { stretches } = run.course,
+      last = stretches[stretches.length - 1];
+    Object.assign(run, {
+      next: stretches.length - 1,
+      item: last.items.length,
+      z: last.z - 0.5,
+      hearts: 3,
+      time: last.want ? 0 : 99,
+    });
+    for (let i = 0; i < 40 && !run.over; i++) evo.step(0.05, 0.05);
+    return [
+      run.over,
+      3 - run.hearts,
+      document.getElementById("goal").textContent,
+      document.getElementById("say").textContent,
+    ];
+  });
+  check(
+    over === "won" && missed === 1,
+    "the last age was not missed and the run won, so this looked at nothing",
+    over,
+    missed,
+  );
+  check(goal === "You did it!" && !said, "the panel says", goal, "and below it stands", said);
+  await look("did it");
+};
+/** Two down the slide: two have not both put a finger down, one goes back, and the other one's tap opens nothing on the list. */
+const lateFinger = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}two-down-the-slide/index.html`);
+  await page.click("#skip");
+  await page.click("#pick2");
+  await page.evaluate(() => slide2.ready(0));
+  await page.waitForSelector("#pause:visible");
+  const at = await page.evaluate(() => {
+    window.goBack();
+    const r = document.querySelector("#menu a, #menu .all")?.getBoundingClientRect();
+    return r && [r.x + r.width / 2, r.y + r.height / 2];
+  });
+  check(at, "there is no way to all games on the list");
+  await page.mouse.click(...at);
+  await page.waitForTimeout(300);
+  if (!page.url().includes("two-down-the-slide")) return check(false, "the tap went to", page.url());
+  await look("list");
+  /* and a moment later it does what it says */
+  await page.waitForFunction(() => !document.querySelector("#menu").style.pointerEvents);
+  await page.click("#go");
+  check((await page.evaluate(() => slide2.mode)) === "ready", "the list takes no taps any more");
+};
 /** Slide the glass, the long evening: its card says why the bar closed, whether the glasses fell or the guests went home. */
 const eveningEnds = async (page, check, look) => {
   await page.addInitScript(() => localStorage.setItem("bar", JSON.stringify({ done: {}, seen: true, best: 3 })));
@@ -11211,6 +11302,11 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "hands free again", size, false, handsFreeAgain) });
   }
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
+  if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "sign and card", size, false, signAndCard) });
+  if (games.includes("evolution-run"))
+    jobs.push({ few: true, run: (b) => visit(b, "needed no more", size, true, neededNoMore) });
+  if (games.includes("two-down-the-slide"))
+    jobs.push({ few: true, run: (b) => visit(b, "late finger", size, true, lateFinger) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "in time", size, false, inTime) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "evening ends", size, false, eveningEnds) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "full tables", size, false, fullTables) });
