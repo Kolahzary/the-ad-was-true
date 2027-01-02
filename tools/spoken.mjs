@@ -5884,10 +5884,11 @@ const GAMES = {
       await see(`the menu, ${n} done`);
     }
     await page.evaluate(() => document.getElementById("watch").click());
-    for (let i = 0; i < 10; i++) {
+    /* each shout stands there for about a second, and the ad runs on while it is looked at */
+    for (let i = 0; i < 20; i++) {
       await see(`the ad, ${i + 1}`);
       await page.evaluate(() => {
-        for (let k = 0; k < 10; k++) barber.tick(0.1);
+        for (let k = 0; k < 5; k++) barber.tick(0.1);
       });
     }
   },
