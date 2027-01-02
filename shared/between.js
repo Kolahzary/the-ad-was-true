@@ -340,6 +340,27 @@
     if (e.persisted && (chosen() ?? spoken()) !== theirs) location.reload();
   });
 }
+/* a level's name that is too long for the top of the page is written a little smaller, before it loses its end */
+addEventListener("DOMContentLoaded", () => {
+  const name = globalThis.MutationObserver && document.getElementById("name");
+  if (!name) return;
+  let was = "";
+  const fit = () => {
+    was = name.textContent;
+    name.style.fontSize = "";
+    const room = name.clientWidth / name.scrollWidth;
+    if (room < 1) name.style.fontSize = `${Math.max(0.7, room * 0.98) * parseFloat(getComputedStyle(name).fontSize)}px`;
+  };
+  /* some pages write the same words again in every picture: nothing to measure then */
+  new MutationObserver(() => name.textContent !== was && fit()).observe(name, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
+  /* the phone is turned, or something beside the name grows */
+  new ResizeObserver(fit).observe(name);
+  document.fonts.ready.then(fit);
+});
 /* any button with data-all, also on cards that are written later */
 addEventListener("click", (e) => {
   if (e.target.closest?.("[data-all]")) between.home();

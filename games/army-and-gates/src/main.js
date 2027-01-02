@@ -343,7 +343,7 @@ let prev = 0,
 const DT = 1 / 60;
 const frame = (now) => {
   const raw = now - prev || 0,
-    dt = Math.min(0.05, raw / 1000);
+    dt = Math.max(0, Math.min(0.05, raw / 1000));
   prev = now;
   if (V.mode == "play" || V.mode == "ad") {
     if (V.mode == "ad") adStep(dt);

@@ -579,7 +579,7 @@ let late = 0,
 const frame = (now: number) => {
   requestAnimationFrame(frame);
   const raw = (now - prev) / 1000 || 0,
-    dt = Math.min(0.05, raw);
+    dt = Math.max(0, Math.min(0.05, raw));
   prev = now;
   /* a phone that cannot keep up gets fewer pixels */
   if (mode === "play" && raw < 0.2) {
