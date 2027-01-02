@@ -16,7 +16,8 @@ const PAST =
   "You are past the strip, and the sack is still standing there. Go down earlier, touch down where the strip begins, and stop.";
 /** How far before a runway is still shortly before it. */
 const NEAR = 100;
-/** The runway it came down before: on flat ground, no harder than wheels can take, with nothing but that ground in between. */
+/** The runway it came down before: on flat ground, no harder than wheels can take, with nothing but that ground ahead. Who is in the
+    barn or the tunnel already has nothing more in the way. */
 export const early = (p: Plane, f: Flight) =>
   p.on < 0 &&
   (p.over === "hit" || p.over === "nose") &&
@@ -35,7 +36,7 @@ export const early = (p: Plane, f: Flight) =>
           ![
             ...(f.blocks ?? []),
             ...(f.rocks ?? []).map(({ low }) => ({ from: low[0][0], to: low[low.length - 1][0] })),
-          ].some((b) => b.to > p.x && b.from < r.from),
+          ].some((b) => b.from > p.x && b.from < r.from),
       )
     : undefined;
 /** What the card is called. A stop has no hay at its end. */

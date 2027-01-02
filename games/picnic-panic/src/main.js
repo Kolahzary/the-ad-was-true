@@ -17,6 +17,7 @@ import {
   TUNE,
   WAVES,
   build,
+  enough,
   first,
   from,
   fx,
@@ -209,9 +210,14 @@ const endModal = (win) => {
     n = win ? starsFor(s) : 0,
     /* the next table that is not won yet */
     next = win && TABLES[TABLES.indexOf(T) + 1],
-    main = !win ? `Retry wave ${G.wave} with +${40 * G.wave} coins` : next ? `Next table: ${next.name}` : "All tables";
+    rich = !win && enough(),
+    main = !win
+      ? `Retry wave ${G.wave}${rich ? "" : ` with +${40 * G.wave} coins`}`
+      : next
+        ? `Next table: ${next.name}`
+        : "All tables";
   modal(
-    `<h2>${win ? (s == 10 ? "Not a crumb lost!" : "The cake is safe!") : "They ate the cake!"}</h2>${win ? `<div class="stars">${[0, 1, 2].map((i) => star(i < n)).join("")}</div>` : `<p>You reached wave ${G.wave}.${why()}</p>`}
+    `<h2>${win ? (s == 10 ? "Not a crumb lost!" : "The cake is safe!") : "They ate the cake!"}</h2>${win ? `<div class="stars">${[0, 1, 2].map((i) => star(i < n)).join("")}</div>` : `<p>You reached wave ${G.wave}.${why()}${rich ? " Your coins are enough for the biggest bottle on every plate, and more wouldn't help. Try another kind here or there." : ""}</p>`}
   <div class="nums"><div><b>${G.kills}</b>bugs beaten</div><div><b>${G.saved}</b>slices saved</div><div><b>${win ? s : G.wave - 1}</b>${win ? "slices left" : "waves cleared"}</div></div>
   <button class="go" id="eMain">${main}</button>${win && first() ? '<button class="go alt" id="eOn">Keep going, endless</button>' : ""}<button class="go alt" id="eNew">Play again</button>${next || !win ? '<button class="go alt" id="eAll">All tables</button>' : ""}`,
     "end",
@@ -459,7 +465,7 @@ const fresh = (kept) => {
 };
 const frame = (now) => {
   const took = (now - prev) / 1000 || 0,
-    dt = Math.min(0.05, took);
+    dt = Math.max(0, Math.min(0.05, took));
   prev = now;
   if (!ui.modal) {
     ui.t += dt;
