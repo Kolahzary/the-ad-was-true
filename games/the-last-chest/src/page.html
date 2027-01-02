@@ -350,6 +350,11 @@
           animation: none;
         }
       }
+      /* longer words: each button as wide as its own needs */
+      .two button:not(:lang(en)) {
+        flex: 1 1 auto;
+        padding-inline: 8px;
+      }
     </style>
   </head>
   <body>
