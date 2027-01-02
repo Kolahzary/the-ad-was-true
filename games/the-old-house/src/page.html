@@ -387,6 +387,11 @@
         line-height: 1.1;
         font-weight: 800;
       }
+      /* a long answer fills the line: the full stop behind it stays inside */
+      .gap:lang(tr),
+      .gap:lang(fa) {
+        max-width: calc(100% - 8px);
+      }
       .gap.open {
         border-style: dashed;
       }
