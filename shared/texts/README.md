@@ -14,6 +14,8 @@ Left the English sentence, exactly as in the code. Right the same in the other l
 - Write it as somebody would say it to a friend: short, "sen" in Turkish, simple spoken Persian. Not word for word.
 - `{n}` and other words in braces are places for numbers and names. Keep all of them, put them where they belong in your language.
 - `<1>...</1>` is a link or something bold. Keep both ends.
+- Ask first what the sentence does where it stands: a button, a name, a joke, a reason why it went wrong. Then write what a game in your language would
+  say there. A joke that only works in English gets another one. See "Traps" below.
 - Persian: write figures as ۱۲۳, ی and ک as in Persian, `ه‌ی` and not `هٔ`, and a half-space in می‌شه and بازی‌ها.
 - The name of a level stands in a bar of 144 pixels, that is about 14 letters. `pnpm browser` says which one is too long.
 - The same English sentence is the same in every file of a language. Common words are below.
@@ -74,7 +76,49 @@ to it. Until then only the link opens it.
 | Paused | Mola | توقف |
 | Skip ad | Reklamı geç | رد کردن تبلیغ |
 | Updated | Yenilendi | تازه شده |
+| new | yeni | جدید |
+| Play it for real | Gerçeğini oyna | واقعیش رو بازی کن |
+| Something is broken? | Bir sorun mu var? | یه چیزی خرابه؟ |
+| boss, in a fight | boss | غول |
+| horde | düşman sürüsü | لشکر |
+| load, paste, update | yükle, yapıştır, güncelle | بارگذاری، پیست کن، آپدیت |
+| list | liste | لیست |
+| Surprise me | Şaşırt beni | سورپرایزم کن |
 | progress | ilerleme | پیشرفت |
 | Settings | Ayarlar | تنظیمات |
 | lava | lav | گدازه |
 | door | kapı | دریچه |
+
+## Traps
+
+Sentences that were put over word by word and had to be written again. They come back in every new game.
+
+- **"The door opens for 20"** means: with so many people. `{n} kişiyle açılır`, `با {n} نفر باز می‌شه`, not `{n} kişiye` or `برای {n} نفر`.
+- **"Not yet", "still":** `henüz` needs a verb that says no: `henüz açılmadı`. For "still in English": `şimdilik`, `hâlâ`.
+- **Who is spoken to:** one player, `sen`, also when many soldiers are meant: `Askerin kadar`, `12 kişiyle başlıyorsun`. Never `siz`.
+- **A boss** in a fight is a `boss` and a `غول`. `Patron` and `رئیس` are people who pay somebody, and right only where the game means that.
+- **"Takes", "costs":** a saw that takes soldiers: `asker götürür`, `کم می‌کنه`. `می‌گیره` sounds as if they were arrested.
+- **Things don't act by themselves:** not "what you dig up buys a digger" but `Çıkardıklarınla ... alırsın`. The same for devices and codes, and no `onlar`, `اون‌ها` for things.
+- **"Before"** of a place is not "before" of a time: `samanlara varmadan dur`, not `samanlardan önce`.
+- **"New"** is `جدید`. `تازه` is fresh bread, and with a colon it means "besides".
+- **A word under a number** has room for three or four letters. Freezing town's "out" and "in" are `dış` and `iç`, `کار` and `تو`: the full `dışarıda` and `بیرون` are cut off there.
+- **Words that only books and dubbed films use** in Persian: `بچسبون` is for glue, a code gets `پیست کن`. `فهرست` is in a book, `لیست` on a phone. `غافلگیرم کن` is from a film.
+- **In the way** is `Yol tıkalı`, `راه بسته‌ست`. `Yolun üstünde` is "on the way there".
+- **Persian without its short vowels:** `بکش` is swipe and draw, and also "kill": `انگشت بکش`, `خط بکش`. `بار` is a bar, a load, "times", and `بارها` is "often": a place to
+  drink is a `کافه`. `فاصله` is a distance, the key is `اسپیس`. `ول کن` is "leave it alone", and no way to let something out.
+- **Turkish `boş yere`** is "for nothing": an empty place to draw is `boş alan`. An ad is seen and not played: `reklamını gördüğün oyun`.
+- **Two meanings:** a wrench is `İngiliz anahtarı`, a tank with water `su tankı`, a swimming fin `palet` and `باله‌ی شنا`. `deve` is a camel, and also "to a giant".
+  `ağla` at the beginning says "cry!". Read the sentence once as somebody who doesn't know the English one.
+- **Light** is `ışık yandı`: `yandı` alone says that something burned down, or that somebody lost. Three homes that are lit: `üç evin ışığı yanınca`.
+- **"Only 1% can ..."** needs to say one percent of whom: `oyuncuların sadece %1'i`. `sadece %1'i` alone is one percent of nothing.
+- **A name behind a colon** (`Burada oturan: {who}.`) looks like a form. Mostly the sentence can be turned so that the name does something and needs no ending:
+  `{who} burada oturuyor`.
+- **"Right"** is `doğru söylüyor` and `راست می‌گه` for who tells the truth. `haklı` is who wins a quarrel. Who lies for fun is a `şakacı` and a `دروغگو`: `شوخ` is somebody funny.
+- **"Look twice"**, "the left side is yours" and other sayings: find what people say there, `Gözünü dört aç`, `حواست جمع باشه`.
+- **"He", "him", "it"** are one word in both languages, `o` and `اون`. Where a flower, a wall or a second person stands in the same sentence, name who is meant:
+  `köpeğe yöneldiler`, `اومدن سراغ سگ`. Else the bees leave the flower alone and not the dog.
+- **With keys** is `با صفحه‌کلید` at the beginning of a sentence. `با کلیدها` could open a door.
+- **Steep, fast, slow:** `تند` is both steep and fast, and `آروم` is slow, quiet and calm. Say `شیب تند`, `سریع`, `سرعتت کم`. The same for `پست`: post, a job and a low person, so
+  letters are `نامه‌ها`.
+- **One word alone** in Persian is often another word: `سیر` is garlic before it is full, `بار` a load. `سیر شدم`, `سوشی‌بار` say it.
+- **"It can work out"** is not `می‌شه` alone: `از این‌جا هنوز راه داره`, `Buradan hâlâ çözülür`.
