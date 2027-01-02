@@ -17,7 +17,7 @@ import {
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as R from "./rules";
 import { HOT, NOISE, WET } from "./rules";
-import type { Now, Week } from "./rules";
+import type { Now, Past, Week } from "./rules";
 import * as S from "./ship";
 import { air, play, wake } from "./sound";
 import { chapters, weeks } from "./weeks";
@@ -26,7 +26,12 @@ import { chapters, weeks } from "./weeks";
 type Mode = "menu" | "plan" | "night" | "day" | "over" | "pause";
 /** The name of the save says nothing of the game's name: that one is not agreed yet. */
 const KEY = "ship";
-let save: { done: Record<string, number>; as?: Record<string, string> } = { done: {} };
+let save: {
+  done: Record<string, number>;
+  as?: Record<string, string>;
+  /** Weeks that somebody left in the middle: every evening so far as a word. The one played last stands at the end. */
+  left?: Record<string, string>;
+} = { done: {} };
 let week: Week = weeks[0],
   now: Now = R.begin(week),
   mode: Mode = "menu",
@@ -36,7 +41,7 @@ let week: Week = weeks[0],
   beds: number[] = [],
   before: number[] = [],
   /** The evenings that are over, to go back to. */
-  past: { now: Now; beds: number[] }[] = [],
+  past: Past[] = [],
   /** What is mended tonight: for this night, and for the whole week. As bits. */
   cheap = 0,
   good = 0,
@@ -197,17 +202,32 @@ const evening = (b: number[]) => {
   look();
   paint();
 };
-const start = (id: string) => {
+/** Keeps the evenings that are over, so that somebody can go on there another time. */
+const remember = (on = true) => {
+  const { [week.id]: had, ...left } = save.left ?? {},
+    text = on ? past.map((e) => e.did).join(".") : "";
+  if (text) left[week.id] = text;
+  else if (!had) return;
+  save.left = left;
+  keep(KEY, JSON.stringify(save));
+};
+/** Goes on where it was left, or begins on Monday. */
+const start = (id: string, anew = false) => {
   week = weeks.find((w) => w.id === id) ?? weeks[0];
-  now = R.begin(week);
-  past = [];
+  const kept = (!anew && save.left?.[week.id] && R.again(week, save.left[week.id])) || null;
+  now = kept?.now ?? R.begin(week);
+  past = kept?.past ?? [];
   moved = false;
-  const full = week.beds.map(() => 0);
-  const b = week.start.map((c) => c * 2 + full[c]++);
+  if (!kept) remember(false);
+  const b = kept?.beds ?? R.firstBeds(week);
   lie = b.map((x) => S.bedAt(x));
   mode = "plan";
   only();
   evening(b);
+  if (kept) {
+    note = `${t("You go on where you stopped.")} ${tonight()}`;
+    paint();
+  }
   size();
   /* the ship is there in the same moment as the words */
   tick(0);
@@ -217,6 +237,7 @@ const back = (i: number) => {
   const to = past[i];
   past = past.slice(0, i);
   now = to.now;
+  remember();
   mode = "plan";
   only();
   evening(to.beds);
@@ -264,7 +285,7 @@ const undo = () => {
 };
 const night = () => {
   if (mode !== "plan") return;
-  past.push({ now, beds: before.slice() });
+  past.push({ now, beds: before.slice(), did: R.word(beds, cheap, good) });
   note = why.some(Boolean) ? tonight() : t("A quiet night.");
   mode = "night";
   T = 0;
@@ -278,6 +299,7 @@ const night = () => {
     markWon(save, week.id);
     keep(KEY, JSON.stringify(save));
   }
+  remember(!end.over);
   play("night");
   if (week.people.some((p, i) => p.snores && !R.gone(week, i, now.d))) play("snore");
   paint();
@@ -327,6 +349,15 @@ const menu = () => {
   mode = "menu";
   only("menu");
   list.paint(week.id);
+  /* a week that isn't over comes first */
+  const on = Object.keys(save.left ?? {}).findLast((id) => {
+    const w = weeks.find((w) => w.id === id);
+    return w && R.again(w, save.left![id]);
+  });
+  if (on) {
+    $("go").textContent = t("Go on with {level}", { level: list.label(on) });
+    $("go").onclick = () => start(on);
+  }
   tellUpdated(save, $("chapters"));
 };
 const card = (html: string) => {
@@ -357,7 +388,7 @@ const finish = () => {
     `${won ? `<div class="st big">${starRow(got)}</div>` : ""}<h2>${t(won ? "The harbour!" : now.over === "poor" ? "No soup" : "Too many bad nights")}</h2><p>${text}</p>${i < 0 ? `<button class="go" id="lv">${t("Weeks")}</button><div class="two">${again}</div>` : `<button class="go" id="bk">${t("Back to {day} evening", { day })}</button><div class="two">${again}<button id="lv">${t("Weeks")}</button></div>`}`,
   );
   if (i >= 0) $("bk").onclick = () => back(i);
-  $("ag").onclick = () => start(week.id);
+  $("ag").onclick = () => start(week.id, true);
   $("lv").onclick = menu;
   settle($("card"));
 };
@@ -374,7 +405,7 @@ const pause = () => {
     )}${week.faults.some((f) => week.people.some((p) => p.minds & f.kind)) ? ` ${t("The green signs say what somebody doesn't mind.")}` : ""}${week.mend ? ` ${t("Whoever sleeps well earns a coin, and the soup costs {n} a day.", { n: week.mend.soup })}` : ""}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Weeks")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
-  $("ag").onclick = () => start(week.id);
+  $("ag").onclick = () => start(week.id, true);
   $("lv").onclick = menu;
 };
 const resume = () => {
@@ -579,6 +610,7 @@ const tick = (dt: number) => {
 };
 const boot = async () => {
   save = saved(KEY, save);
+  if (!save.left || typeof save.left !== "object") delete save.left;
   await Promise.all([fonts(), S.loadPictures()]);
   menu();
   frames(tick);

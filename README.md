@@ -474,7 +474,8 @@ Bugs and ideas for later are in the issues.
   of a lead. A simulated player who is new lands the jumps with a sign, good ones save time with them, and one comes down where the
   green ring says. `node test.mjs table` in its folder prints times and jumps, `node test.mjs cuts` finds the jumps again after a change.
 - **Quiet nights at sea:** tries every way through every week and compares it with what the page counts: how few bad nights are possible, and on
-  which evening that was lost. Whoever never moves anybody does not arrive, and whoever only thinks of tonight does not get three stars.
+  which evening that was lost. Whoever never moves anybody does not arrive, and whoever only thinks of tonight does not get three stars. A week
+  that was left in the middle goes on as it was.
   `node test.mjs table` in its folder prints what each habit comes to.
 - **Army and gates:** checks what the laser and the minigun are good at, the choice between them, and lets the simulated players in `bot.js` play 14
   levels: good ones must win more often than poor ones, and no level may be a wall. On twelve levels up to 60 a finger that never

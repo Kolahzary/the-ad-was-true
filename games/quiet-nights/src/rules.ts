@@ -327,3 +327,47 @@ export const starsFor = (w: Week, bad: number) => {
   const best = solve(w)!.bad;
   return bad <= best ? 3 : bad === best + 1 ? 2 : 1;
 };
+
+/* ---------- a week that somebody left in the middle ---------- */
+/** An evening that is over: how it began, and what was done, as a word. */
+export interface Past {
+  now: Now;
+  /** The bed of everybody: cabin * 2, and 1 more for the one on the right. */
+  beds: number[];
+  did: string;
+}
+/** Where everybody lies on the first evening. */
+export const firstBeds = (w: Week) => {
+  const full = w.beds.map(() => 0);
+  return w.start.map((c) => c * 2 + full[c]++);
+};
+/** One sign for the bed of each, and two for what was mended. */
+export const word = (beds: number[], cheap: number, good: number) =>
+  [...beds, cheap, good].map((n) => n.toString(36)).join("");
+/** Plays the evenings again, by the rules. null: that isn't possible in this week, or the week would be over. */
+export const again = (w: Week, text: string): { past: Past[]; now: Now; beds: number[] } | null => {
+  /* a save comes from outside */
+  if (typeof text !== "string") return null;
+  const past: Past[] = [];
+  let now = begin(w),
+    beds = firstBeds(w);
+  for (const did of text.split(".")) {
+    const all = [...did].map((c) => parseInt(c, 36)),
+      next = all.slice(0, w.people.length),
+      [cheap, good] = all.slice(w.people.length),
+      at = next.map((b) => b >> 1);
+    if (
+      all.length !== w.people.length + 2 ||
+      new Set(next).size !== next.length ||
+      !next.every((b) => b % 2 < w.beds[b >> 1]) ||
+      !may(w, now, at) ||
+      !shops(w, now).some(([c, g]) => c === cheap && g === good)
+    )
+      return null;
+    past.push({ now, beds, did });
+    now = sleep(w, now, at, cheap, good);
+    beds = next;
+    if (now.over) return null;
+  }
+  return { past, now, beds };
+};

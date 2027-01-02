@@ -238,6 +238,42 @@ for (const w of weeks) {
     }
   }
 }
+/* a week that was left in the middle goes on as it was, and a word that doesn't fit begins on Monday */
+{
+  let seed = 11,
+    kept = 0;
+  const dice = (n) => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return Math.floor((seed / 0x80000000) * n);
+  };
+  for (const w of weeks) {
+    const bedsIn = (at) => at.map((c, p) => c * 2 + at.slice(0, p).filter((x) => x === c).length);
+    for (let i = 0; i < 200; i++) {
+      let s = R.begin(w);
+      const words = [];
+      for (;;) {
+        const e = evenings(w, s);
+        const { at, cheap, good } = e[dice(e.length)],
+          to = R.sleep(w, s, at, cheap, good);
+        words.push(R.word(bedsIn(at), cheap, good));
+        const text = words.join("."),
+          back = R.again(w, text);
+        ok(text.length < 100, w.id, "is too long to be kept:", text.length);
+        if (to.over) {
+          ok(back === null, w.id, "goes on after its end:", text);
+          break;
+        }
+        ok(JSON.stringify(back?.now) === JSON.stringify(to), w.id, "goes on otherwise:", text);
+        ok(back?.beds.join() === bedsIn(at).join() && back.past.length === words.length, w.id, "other beds:", text);
+        s = to;
+        kept++;
+      }
+    }
+    for (const text of ["", ".", "x", "0", "000000", "0123", "9876zz", "-1-1", "01230", "constructor", 7, null, {}])
+      ok(R.again(w, text) === null, w.id, "goes on with", JSON.stringify(text));
+  }
+  ok(kept > 300, "too few weeks were left in the middle:", kept);
+}
 /* of all twelve weeks no habit wins more than a third. As long as there are fewer, four at most */
 for (const [habit, n] of Object.entries(wins))
   ok(n <= Math.max(4, weeks.length / 3), "whoever", habit, "wins", n, "weeks of", weeks.length);

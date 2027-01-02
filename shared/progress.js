@@ -148,7 +148,7 @@ const SHAPES = {
     ["done"],
   ),
   twoslide: like({ ...stars, best: each(num), wins: list(num), two: yes }, ["done"]),
-  ship: like(stars, ["done"]),
+  ship: like({ ...stars, left: each(text) }, ["done"]),
   picnicRun: picnic((v) => list(tower)(v) && v.length === 11),
   picnicTables: like(
     { done: each(num), best: each(num), as: each(text), at: text, runs: each(picnic(list(tower))) },
