@@ -103,25 +103,30 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
   page.setDefaultTimeout(40000);
   /* fewer frames than a phone, or the test spends all its time drawing. The games have to cope with that anyway */
   /* few: true for a 3D game, or the time between two frames. With many clicks on cards 300 ms is not enough on two slow processors: frames
-     pile up, and a click waits for all of them */
+     pile up, and a click waits for all of them. That is also why a 3D game gets its next frame only when the browser is through with the one
+     before, like on a phone: on a slow processor a timer alone asks for more and more of them */
   await page.addInitScript(
-    (pause) => {
+    ([pause, turn]) => {
       let n = 0;
-      const waiting = new Map();
+      const waiting = new Map(),
+        real = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = (f) => {
-        const i = ++n;
+        const i = ++n,
+          go = () => {
+            if (waiting.delete(i)) f(performance.now());
+          };
         waiting.set(
           i,
-          setTimeout(() => {
-            waiting.delete(i);
-            f(performance.now());
-          }, pause),
+          setTimeout(() => (turn ? real(go) : go()), pause),
         );
         return i;
       };
-      window.cancelAnimationFrame = (i) => clearTimeout(waiting.get(i));
+      window.cancelAnimationFrame = (i) => {
+        clearTimeout(waiting.get(i));
+        waiting.delete(i);
+      };
     },
-    few === true ? 300 : few || 50,
+    [few === true ? 300 : few || 50, !!few],
   );
   page.on("pageerror", (e) => say("page error:", e.message));
   page.on("console", (m) => {
