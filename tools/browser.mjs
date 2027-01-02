@@ -5453,6 +5453,42 @@ const saysMore = (game) => async (page, check, look) => {
   );
 };
 
+/** The start page in a browser that got no update since 2022: it doesn't know ":has(" in a script, and stops there. */
+const olderBrowser = async (page, check, look) => {
+  const { save, levels } = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8"))["the-little-hotel"];
+  await page.addInitScript(
+    ([save, id]) => {
+      for (const of of [Document.prototype, Element.prototype])
+        for (const name of ["querySelector", "querySelectorAll", "matches", "closest"]) {
+          const real = of[name];
+          if (real)
+            of[name] = function (q) {
+              if (String(q).includes(":has(")) throw new DOMException(`'${q}' is not a valid selector.`, "SyntaxError");
+              return real.call(this, q);
+            };
+        }
+      localStorage[save] = JSON.stringify({ done: { [id]: 2 } });
+      localStorage.lastGame = JSON.stringify({ game: "the-little-hotel", at: "1-1" });
+    },
+    [save, levels[0][0]],
+  );
+  await page.goto(home);
+  const { last, stars, away, lists } = await page.evaluate(() => {
+    const own = [...document.querySelectorAll("h2.own")],
+      seen = (e) => !!e?.getClientRects().length;
+    return {
+      last: seen(document.getElementById("last")),
+      stars: [...document.querySelectorAll("a.game")].filter((a) => /\d+ of \d+ star/.test(a.parentElement.textContent))
+        .length,
+      away: own.at(-1)?.textContent,
+      lists: own.at(-1)?.nextElementSibling?.querySelectorAll("a.game").length,
+    };
+  });
+  check(last, "no card to carry on");
+  check(stars > 0, "no stars on any tile");
+  check(away === "In other languages" && lists > 0, "the games in other languages are not at the end:", away, lists);
+  await look("older");
+};
 /** The start page: a sign on the tile of a game that somebody had finished and that got more since. */
 const moreOnTiles = async (page, check, look) => {
   const all = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8")),
@@ -9654,7 +9690,10 @@ for (const size of SIZES) {
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "half a home", size, false, halfAHome) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("the-little-hotel"))
-    jobs.push({ run: (b) => visit(b, "more on tiles", size, false, moreOnTiles) });
+    jobs.push(
+      { run: (b) => visit(b, "more on tiles", size, false, moreOnTiles) },
+      { run: (b) => visit(b, "older browser", size, false, olderBrowser) },
+    );
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "green first", size, false, greenFirst) });
   if (games.includes("spell-your-way-out"))
