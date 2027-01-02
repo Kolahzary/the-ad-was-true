@@ -40,22 +40,22 @@ const beds: Week[] = [
 ];
 const money: Week[] = [
   {
-    /* New: money. The rain comes once and the heat four times, so gum is for the porthole and a new one for the fan. When the two who stand
-       the rain sleep upstairs and the two who stand the heat below, one piece of gum and one new fan are enough for everybody.
-       Whoever buys a new porthole first has nothing left for the heat. Whoever only ever buys string arrives, but not with three stars. */
+    /* New: money. Two have to go down out of the rain, and only one can change each evening: one piece of gum is for the first night. Before
+       the heat there is money for one new fan, so those who can't stand it have to lie in one cabin by then.
+       Whoever is kind on Monday and only buys gum still arrives, as does whoever only ever buys string, but not with three stars.
+       Whoever buys a new porthole first has too little left for the heat. */
     id: "gum",
     name: "Chewing gum holds till morning",
     first: "Gum holds till morning, a new one all week.",
     beds: [2, 2],
     people: [GREGOR, NILA, HENRIK, AMARA].map(paid),
-    start: [0, 1, 0, 1],
+    start: [0, 0, 1, 1],
     faults: [
       { cabin: 0, kind: HOT },
       { cabin: 1, kind: HOT },
       { cabin: 0, kind: WET },
-      { cabin: 1, kind: WET },
     ],
-    nights: [WET, HOT, HOT, HOT, HOT],
+    nights: [WET, WET, HOT, HOT, HOT],
     bad: 2,
     mend: { purse: 5, soup: 3, cheap: 2, good: 4, raise: 0 },
   },

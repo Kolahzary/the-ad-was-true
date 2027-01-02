@@ -1193,41 +1193,63 @@ const gumAndNoise = async (page, check, look) => {
   await page.click("#purse");
   check((await now()).say.startsWith("Whoever sleeps well earns a coin"), "the purse says", (await now()).say);
   await buy(2, 1);
-  check((await now()).purse === "1→1", "a new porthole costs:", (await now()).purse);
-  await buy(3, 0);
-  s = await now();
-  check(
-    s.say === "There isn't enough money for that. Nila gets wet." && s.purse === "1→1",
-    "gum without money:",
-    JSON.stringify(s),
-  );
+  check((await now()).purse === "1→2", "a new porthole costs:", (await now()).purse);
   await buy(2, 1);
   check((await now()).purse === "5→4", "given back:", (await now()).purse);
-  await move(0, 3);
-  await buy(3, 0);
+  await move(0, 2);
+  await buy(2, 0);
   s = await now();
   check(s.ill === 0 && s.purse === "3→4", "one change and one piece of gum:", JSON.stringify(s));
   await look("one piece of gum");
   await goodNight();
   s = await now();
-  check(s.purse === "4→3" && s.ill === 2, "the gum is gone in the morning:", JSON.stringify(s));
+  check(s.purse === "4→4" && s.say === "Nila gets wet.", "the gum is gone in the morning:", JSON.stringify(s));
+  await move(1, 3);
+  await goodNight();
+  s = await now();
+  check(s.purse === "5→4" && s.ill === 2, "on the first hot evening:", JSON.stringify(s));
   await buy(0, 1);
   check((await now()).ill === 0, "one new fan for everybody:", (await now()).say);
-  for (let i = 0; i < 4; i++) await goodNight();
+  for (let i = 0; i < 3; i++) await goodNight();
   s = await now();
   check(s.bad === 0 && s.card === "The harbour!", "gum once and one new fan:", JSON.stringify(s));
   check((await page.evaluate(() => ship.save.done.gum)) === 3, "stars for the money week");
 
-  /* a new porthole, a new fan, and the pot is empty: back to an evening from which it can still be won */
+  /* a new porthole first: too little is left for a fan. The card names an evening and how much was enough */
   await begin("gum");
   await buy(2, 1);
   await goodNight();
+  await goodNight();
+  await buy(1, 1);
+  s = await now();
+  check(
+    s.say === "There isn't enough money for that. Henrik and Amara are too hot.",
+    "a fan without money:",
+    JSON.stringify(s),
+  );
+  await look("no money for a fan");
   for (let i = 0; i < 5 && (await now()).mode === "plan"; i++) await goodNight();
   s = await now();
-  check(s.card === "Too many bad nights" || s.card === "No soup", "a new porthole first:", JSON.stringify(s));
+  check(s.card === "Too many bad nights", "a new porthole first:", JSON.stringify(s));
   await page.waitForSelector("#bk");
-  check((await page.textContent("#bk")) === "Back to Monday evening", "goes", await page.textContent("#bk"));
+  check((await page.textContent("#bk")) === "Back to Wednesday evening", "goes", await page.textContent("#bk"));
   await look("a new porthole first");
+
+  /* gum and then a new porthole, and nobody has moved: the card says how little was enough */
+  await begin("gum");
+  await buy(2, 0);
+  await goodNight();
+  await buy(2, 1);
+  for (let i = 0; i < 5 && (await now()).mode === "plan"; i++) await goodNight();
+  await page.waitForSelector("#bk");
+  check(
+    (await page.textContent("#card p")).endsWith(
+      "On Tuesday evening everything could still be saved, without buying anything.",
+    ),
+    "gum and a new porthole:",
+    await page.textContent("#card p"),
+  );
+  await look("nothing to buy was enough");
 };
 /** Quiet nights at sea: somebody leaves in the middle of a week, twice, and goes on where they stopped, also back over a night. */
 const weekLeft = async (page, check, look) => {
@@ -1256,13 +1278,13 @@ const weekLeft = async (page, check, look) => {
   check((await page.textContent("#go")) === "Play", "a new one is asked to", await page.textContent("#go"));
   await page.click('#chapters [data-id="gum"]');
   check(!Object.keys(await left()).length, "a week that has only begun is kept");
-  /* one wet night, then a new fan */
-  await page.evaluate(() => ship.put(0, 3));
+  /* one wet night, then a new porthole */
+  await page.evaluate(() => ship.put(0, 2));
   await goodNight();
-  await page.click('#shop [data-i="0"][data-good="1"]');
+  await page.click('#shop [data-i="2"][data-good="1"]');
   await goodNight();
   const was = await now();
-  check(was.d === 2 && was.bad > 0 && was.whole === 1, "after two nights:", JSON.stringify(was));
+  check(was.d === 2 && was.bad > 0 && was.whole === 4, "after two nights:", JSON.stringify(was));
   await open();
   check((await page.textContent("#go")) === "Go on with 2-1", "the menu says", await page.textContent("#go"));
   await look("menu");
