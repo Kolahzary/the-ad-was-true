@@ -1,6 +1,7 @@
 // The magician's rings: a finger turns a ring, a bead knocks, a ring comes off. Here are the finger, the cards and the acts.
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, TAU, clamp, fonts, frames, keep, makeBits, saved, settle, show, still } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import * as R from "./rules";
 import {
@@ -20,7 +21,7 @@ import {
 } from "./scene";
 import { AD, chapters, shows, THE_END, todayOf, type Show } from "./shows";
 import { chime, play, wake } from "./sound";
-import { bumped, fallen, holding, notYet, tiedTo, turnsOf } from "./words";
+import { bumped, fallen, holding, name, notYet, tiedTo, turnsOf } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "pause";
@@ -150,7 +151,11 @@ const count = () => {
     n = past.length;
   ($("back") as HTMLButtonElement).disabled = !n;
   const left = helped || n > three ? (n > two ? 1 : 2) : 3;
-  $("sub").innerHTML = `${turnsOf(n)}, ${stars(left)}${left > 1 ? ` up to ${left > 2 ? three : two}` : ""}`;
+  /* the stars are a picture and come in afterwards: figures in a value are changed for other languages */
+  $("sub").innerHTML = t(left > 1 ? "{turns}, {stars} up to {n}" : "{turns}, {stars}", {
+    turns: turnsOf(n),
+    n: left > 2 ? three : two,
+  }).replace("{stars}", () => stars(left));
 };
 
 /* ---------- a tangle ---------- */
@@ -188,7 +193,7 @@ const start = (id: string) => {
   say(now.say);
   count();
   size();
-  between.played(isToday() ? "The tangle of the day" : `${shows.indexOf(now) + 1}, ${now.name}`, now.id);
+  between.played(isToday() ? t("The tangle of the day") : `${figures(shows.indexOf(now) + 1)}, ${now.name}`, now.id);
 };
 /** The places where something lies on ring i: which are open, and which hold it. */
 const see = (i: number) => {
@@ -295,7 +300,7 @@ const undo = () => {
   off = p.off;
   look = look.map((a, i) => (s[i] === R.GONE ? R.GONE : a === R.GONE ? s[i] : near(a, s[i])));
   play("back");
-  say("One turn back.");
+  say(t("One turn back."));
   count();
 };
 /** The same notch as b, but on the short way from a. */
@@ -325,12 +330,12 @@ const won = () => {
   moodT = 1e9;
   drag = null;
   see(-1);
-  say("Free! Every single one.");
+  say(t("Free! Every single one."));
   wait = still ? 0.6 : 1.5;
   let more = "";
   if (isToday()) {
     wonDay(save.today, day);
-    more = save.today.row > 1 ? ` ${save.today.row} days in a row.` : " Tomorrow there is another one.";
+    more = ` ${save.today.row > 1 ? t("{n} days in a row.", { n: save.today.row }) : t("Tomorrow there is another one.")}`;
   } else {
     save.done[now.id] = Math.max(save.done[now.id] || 0, got);
     markWon(save, now.id);
@@ -343,15 +348,15 @@ const won = () => {
     why =
       got === 3
         ? n <= now.least
-          ? "Nobody can do it in fewer."
+          ? t("Nobody can do it in fewer.")
           : ""
         : helped && n <= three
-          ? "The rabbit helped, so it is two stars."
-          : `Three stars need ${three} or fewer.`;
+          ? t("The rabbit helped, so it is two stars.")
+          : t("Three stars need {n} or fewer.", { n: three });
   pending = () => {
     play("won");
     card(
-      `${stars(got, " big")}<h2>${ended ? "The curtain goes up!" : "They are apart!"}</h2><p>${ended ? THE_END : now.after}</p><p class="n"><b>${turnsOf(n)}.</b> ${why}${more}</p><button class="go" id="nx">${last ? "The programme" : "Next tangle"}</button><div class="two"><button id="ag">Again</button>${last ? "" : `<button id="lv">The programme</button>`}</div>`,
+      `${stars(got, " big")}<h2>${t(ended ? "The curtain goes up!" : "They are apart!")}</h2><p>${ended ? THE_END : now.after}</p><p class="n"><b>${turnsOf(n)}.</b> ${why}${more}</p><button class="go" id="nx">${t(last ? "The programme" : "Next tangle")}</button><div class="two"><button id="ag">${t("Again")}</button>${last ? "" : `<button id="lv">${t("The programme")}</button>`}</div>`,
       true,
     );
     $("nx").onclick = () => (last ? menu() : start(to.id));
@@ -371,7 +376,13 @@ const hint = () => {
   see(-1);
   play("hint");
   say(
-    `The ${paintOf(now.t, q.ring).name} ring, until its gap is there.${mate < 0 ? "" : ` The ${paintOf(now.t, mate).name} one comes along.`} (With help: two stars.)`,
+    [
+      t("The {ring} ring, until its gap is there.", { ring: name(now.t, q.ring) }),
+      mate < 0 ? "" : t("The {ring} one comes along.", { ring: name(now.t, mate) }),
+      t("(With help: two stars.)"),
+    ]
+      .filter(Boolean)
+      .join(" "),
   );
   count();
 };
@@ -388,30 +399,36 @@ const menu = () => {
     all = shows.every((x) => save.done[x.id]),
     to = shows.find((x, i) => !save.done[x.id] && isOpen(i)) ?? shows.find((x) => save.done[x.id] !== 3) ?? shows[0],
     q = dayNow();
-  $("total").innerHTML = `<b>${n}</b> of ${shows.length * 3} stars`;
-  $("go").textContent = !n ? "Play" : all ? "Once more" : `Play ${shows.indexOf(to) + 1}: ${to.name}`;
+  $("total").innerHTML = t("<b>{n}</b> of {all} stars", { n, all: shows.length * 3 });
+  $("go").textContent = !n
+    ? t("Play")
+    : all
+      ? t("Once more")
+      : t("Play {n}: {name}", { n: shows.indexOf(to) + 1, name: to.name });
   $("go").onclick = () => start(to.id);
   $("day").textContent =
     save.today.day === q
-      ? `All apart. ${save.today.row > 1 ? `${save.today.row} days in a row` : "A new one tomorrow"}`
+      ? save.today.row > 1
+        ? t("All apart. {n} days in a row", { n: save.today.row })
+        : t("All apart. A new one tomorrow")
       : save.today.day === q - 1 && save.today.row
-        ? `${save.today.row} ${save.today.row > 1 ? "days" : "day"} in a row so far`
-        : "The same for everybody";
+        ? t(save.today.row > 1 ? "{n} days in a row so far" : "{n} day in a row so far", { n: save.today.row })
+        : t("The same for everybody");
   $("acts").innerHTML = chapters
     .map((c) => {
       const i = shows.indexOf(c.shows[0]),
         ok = isOpen(i);
-      return `<section${ok ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${ok ? c.blurb : "Not yet."}</p><div class="row">${c.shows
+      return `<section${ok ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${ok ? c.blurb : t("Not yet.")}</p><div class="row">${c.shows
         .map((x, k) => {
           const on = save.done[x.id] || 0,
             free = isOpen(i + k),
             p = PAINT[(i + k) % PAINT.length];
-          return `<button data-id="${x.id}"${free ? "" : " disabled"} class="${x === to && ok ? "next" : ""}" aria-label="${x.name}, ${on ? `${on} of 3 stars` : free ? "open" : "not yet"}"><svg class="ring" viewBox="0 0 60 60"><path d="M36 6.700A24 24 0 1 1 24 6.700" stroke="#1b1430" stroke-width="12"/><path d="M36.700 7A24 24 0 1 1 23.300 7" stroke="${free ? p.c : "#8d86a6"}" stroke-width="8"/></svg><b>${i + k + 1}</b>${stars(on)}</button>`;
+          return `<button data-id="${x.id}"${free ? "" : " disabled"} class="${x === to && ok ? "next" : ""}" aria-label="${t(on ? "{name}, {n} of 3 stars" : free ? "{name}, open" : "{name}, not yet", { name: x.name, n: on })}"><svg class="ring" viewBox="0 0 60 60"><path d="M36 6.700A24 24 0 1 1 24 6.700" stroke="#1b1430" stroke-width="12"/><path d="M36.700 7A24 24 0 1 1 23.300 7" stroke="${free ? p.c : "#8d86a6"}" stroke-width="8"/></svg><b>${figures(i + k + 1)}</b>${stars(on)}</button>`;
         })
         .join("")}</div></section>`;
     })
     .join("");
-  tellMore(save, (n) => `${n} new shows are waiting!`);
+  tellMore(save, (n) => t("{n} new shows are waiting!", { n }));
   tellUpdated(save, $("acts"));
 };
 const pause = () => {
@@ -422,7 +439,27 @@ const pause = () => {
     nails = now.t.rings.some((r) => r.nail),
     [three, two] = R.parOf(now.least);
   card(
-    `<h2>${now.name}</h2><ul><li><b>A ring comes off</b> when at every place where another one lies on top of it there is a gap. Its own or the other's, but all at the same time.</li>${beads ? "<li><b>A bead</b> gets past another ring only at that ring's gap.</li>" : ""}${nails ? "<li><b>The iron ring</b> is nailed to the wall. It can't turn, but it comes off like the others.</li>" : ""}${now.t.ties ? `<li><b>A ribbon</b> ties two rings together. Turn one, and the other turns too${now.t.ties.some((q) => q.way < 0) ? ", the other way round if the ribbon is crossed" : ""}. When one of them is off, the ribbon falls. The two count as one ring.</li>` : ""}<li><b>Touch a ring</b> to see what lies on it. The same ring again is still the same turn, and back is free.</li><li><b>Three stars</b> up to ${turnsOf(three)}, two up to ${two}.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">The acts</button><button data-all>All games</button></div>`,
+    `<h2>${now.name}</h2><ul>${[
+      t(
+        "<b>A ring comes off</b> when at every place where another one lies on top of it there is a gap. Its own or the other's, but all at the same time.",
+      ),
+      beads ? t("<b>A bead</b> gets past another ring only at that ring's gap.") : "",
+      nails ? t("<b>The iron ring</b> is nailed to the wall. It can't turn, but it comes off like the others.") : "",
+      now.t.ties
+        ? t(
+            now.t.ties.some((q) => q.way < 0)
+              ? "<b>A ribbon</b> ties two rings together. Turn one, and the other turns too, the other way round if the ribbon is crossed. When one of them is off, the ribbon falls. The two count as one ring."
+              : "<b>A ribbon</b> ties two rings together. Turn one, and the other turns too. When one of them is off, the ribbon falls. The two count as one ring.",
+          )
+        : "",
+      t("<b>Touch a ring</b> to see what lies on it. The same ring again is still the same turn, and back is free."),
+      t("<b>Three stars</b> up to {turns}, two up to {n}.", { turns: turnsOf(three), n: two }),
+    ]
+      .filter(Boolean)
+      .map((l) => `<li>${l}</li>`)
+      .join(
+        "",
+      )}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start again")}</button><button id="lv">${t("The acts")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(now.id);
@@ -477,7 +514,9 @@ const stays = (i: number) => {
   shake[i] = 0.6;
   if (mode === "play")
     say(
-      now.t.rings[i].nail ? "Nailed to the wall. The iron ring can't turn." : tiedTo(now.t, i, R.mateOf(table, s, i)),
+      now.t.rings[i].nail
+        ? t("Nailed to the wall. The iron ring can't turn.")
+        : tiedTo(now.t, i, R.mateOf(table, s, i)),
     );
 };
 /** The finger has moved a little: now it is clear which of two rings it follows. */
@@ -719,7 +758,7 @@ const yourTurn = () => {
   mood = "calm";
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Every ring has one gap. Turn them until the gaps are where the rings cross, and they come apart. No clock, and back is free.</p><button class="go" id="st">Play</button><div class="two"><button id="lv">The programme</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Every ring has one gap. Turn them until the gaps are where the rings cross, and they come apart. No clock, and back is free.")}</p><button class="go" id="st">${t("Play")}</button><div class="two"><button id="lv">${t("The programme")}</button></div>`,
   );
   $("st").onclick = () => start(shows[0].id);
   $("lv").onclick = menu;
