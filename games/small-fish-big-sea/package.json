@@ -8,5 +8,26 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
+  },
+  "texts": {
+    "main.ts": [
+      "LOST",
+      "TOLD",
+      "CAPS",
+      "BLEH",
+      "FULL_UP"
+    ],
+    "daily.ts": [
+      "FOES",
+      "name",
+      "first"
+    ],
+    "seas.ts": [
+      "title",
+      "blurb",
+      "name",
+      "foe",
+      "first"
+    ]
   }
 }

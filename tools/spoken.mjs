@@ -3729,6 +3729,507 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "the-long-net": async (page, see) => {
+    await page.waitForFunction(() => longnet.loaded);
+    await page.evaluate(() => {
+      longnet.clock.own = true;
+      const RIVER = ["net", "mate", "ice"];
+      /* in the middle of a day, so that neither its tip nor the word about dragging is in the way */
+      window.later = (id, { own = [], ...now } = {}) => {
+        const day = longnet.days.find((d) => d.id === id);
+        longnet.begin(id, { id, t: 30, cash: 0, fish: day.fish, soup: day.soup, own });
+        for (let i = 0; i < 30; i++) longnet.tick(0.1);
+        for (const [k, v] of Object.entries(now)) Object.assign(longnet.camp[k], v);
+        longnet.tick(0.001);
+        /* the price on the sign is painted */
+        longnet.draw(0.001);
+      };
+      /* something happens, as if the camp had said it */
+      window.happens = (e) => {
+        later("seal", { own: RIVER });
+        const ev = [];
+        ev[Symbol.iterator] = function* () {
+          yield { x: 0, z: 0, ...e };
+        };
+        longnet.camp.ev = ev;
+        longnet.tick(0.001);
+        longnet.camp.ev = [];
+      };
+      window.swims = (id, more = () => {}) => {
+        later(id, { you: { x: -5, z: 0.35 } });
+        longnet.tick(0.01);
+        more(longnet.camp);
+        longnet.tick(0.001);
+      };
+      window.won = (id, t) => {
+        longnet.start(id, true);
+        Object.assign(longnet.camp, { t, won: true, best: 84 });
+        longnet.tick(0.01);
+      };
+      window.card = () => {
+        for (let i = 0; i < 90; i++) longnet.tick(0.1);
+      };
+    });
+    /* every caption of the ad, and what comes after it */
+    for (const [what, change] of [
+      ["the crowd", { t: 0.5 }],
+      ["one net", { t: 2 }],
+      ["the fish", { t: 2, long: 1 }],
+      ["the wrong way", { t: 2, long: 6 }],
+      ["the fall", { t: 2, fell: 0.1 }],
+    ]) {
+      await page.evaluate((change) => {
+        longnet.startAd();
+        const { long, ...rest } = change,
+          { camp } = longnet;
+        if (long) {
+          /* at the left post the net comes along */
+          Object.assign(camp.you, { x: -5, z: 0.35 });
+          longnet.tick(0.01);
+          Object.defineProperty(camp.net, "long", { get: () => long, set() {} });
+        }
+        Object.assign(camp, rest);
+        longnet.tick(0.001);
+      }, change);
+      await see(`the ad, ${what}`);
+    }
+    await page.evaluate(() => ((longnet.camp.fell = 2.7), longnet.tick(0.01)));
+    await see("the ad, the end");
+    await page.evaluate(() => (document.getElementById("wait").hidden = false));
+    await see("one moment");
+    await page.evaluate(() => (document.getElementById("wait").hidden = true));
+
+    /* every day: how it begins, its tip, the pause, and the card with three stars */
+    for (const id of await page.evaluate(() => longnet.days.map((d) => d.id))) {
+      await page.evaluate((id) => (longnet.start(id, true), longnet.draw(0.001)), id);
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate((id) => won(id, 20), id);
+      if (id === "last") await see("the feast");
+      await page.evaluate(() => card());
+      await see(`${id}, well done`);
+    }
+    for (const [stars, k] of [
+      [2, 0],
+      [1, 1],
+    ])
+      for (const id of ["first", "last"]) {
+        await page.evaluate(
+          ([id, k]) => (won(id, longnet.days.find((d) => d.id === id).stars[k] + 1), card()),
+          [id, k],
+        );
+        await see(`${id}, ${stars} of three stars`);
+      }
+
+    await page.evaluate(() => longnet.begin("rope", { id: "rope", t: 30, cash: 5, fish: 60, soup: 0, own: [] }));
+    await see("on with the same day");
+    /* what there is to do, one after the other */
+    for (const [what, id, state] of [
+      ["the net", "rope", {}],
+      ["the catch comes", "rope", { net: { mode: "haul" } }],
+      ["pick up", "rope", { pile: { n: 12 } }],
+      ["to the counter", "rope", { arms: { n: 12 } }],
+      ["they pay", "rope", { cash: { n: 3, air: 3 } }],
+      ["the money", "rope", { money: 90 }],
+      ["to the pot", "seal", { arms: { n: 12 } }],
+      ["take the bowls", "seal", { table: { n: 10 } }],
+      ["the soup", "seal", { bowls: { n: 3 } }],
+      ["enough", "seal", { mate: { on: true }, pile: { n: 999 }, pot: { n: 999 } }],
+    ]) {
+      await page.evaluate(
+        ([id, { money, ...state }]) => {
+          later(id);
+          const c = longnet.camp;
+          for (const [k, v] of Object.entries(state)) Object.assign(c[k], v);
+          if (money) c.fish.money.n = money;
+          longnet.tick(0.0001);
+        },
+        [id, state],
+      );
+      await see(`to do: ${what}`);
+    }
+    await page.evaluate(() => swims("rope"));
+    await see("with the net: out");
+    await page.evaluate(() => swims("rope", (c) => (c.net.leg = 2)));
+    await see("with the net: a good loop");
+    await page.evaluate(() => swims("rope", (c) => Object.defineProperty(c.net, "tight", { get: () => 1, set() {} })));
+    await see("with the net: all of it is out");
+    for (const [what, id, list] of [
+      ["a stone", "stones", "stones"],
+      ["the seal", "seal", "seals"],
+    ]) {
+      await page.evaluate(
+        ([id, list]) => swims(id, (c) => Object.defineProperty(c[list][0], "hit", { get: () => true, set() {} })),
+        [id, list],
+      );
+      await see(`with the net: ${what} in it`);
+    }
+    /* every sign, and what it brings */
+    for (const [what, id] of await page.evaluate(() => longnet.days.flatMap((d) => d.signs.map(([w]) => [w, d.id])))) {
+      await page.evaluate((id) => later(id, { cash: { n: 600 } }), id);
+      await see(`the sign: ${what}`);
+      await page.evaluate((what) => happens({ e: "bought", what }), what);
+      await see(`bought: ${what}`);
+    }
+    for (const [what, e] of [
+      ["a catch", { e: "close", n: 42 }],
+      ["nothing in the net", { e: "close", n: 0 }],
+      ["a stone", { e: "close", n: 21, hung: true }],
+      ["the seal", { e: "close", n: 28, ate: 14 }],
+      ["the net is back", { e: "home" }],
+      ["a full pile", { e: "full", n: 9 }],
+      ["a big shoal", { e: "shoal" }],
+    ]) {
+      await page.evaluate((e) => happens(e), e);
+      await see(`it happens: ${what}`);
+    }
+    /* the list of days: nothing played, some of it, one in the middle, everything */
+    for (const [what, done, now] of [
+      ["a new one", {}, null],
+      ["some days", { first: 3, rope: 2, hands: 1 }, null],
+      ["a day in the middle", { first: 3, rope: 2, hands: 1 }, "ice"],
+      ["everything", null, null],
+    ]) {
+      await page.evaluate(
+        ([done, now]) => {
+          longnet.save.done = done ?? Object.fromEntries(longnet.days.map((d) => [d.id, 3]));
+          longnet.save.now = now && { id: now, t: 30, cash: 5, fish: 60, soup: 0, own: [] };
+          longnet.start("first", true);
+          longnet.save.now = now && { id: now, t: 30, cash: 5, fish: 60, soup: 0, own: [] };
+          longnet.menu();
+        },
+        [done, now],
+      );
+      await see(`the menu: ${what}`);
+    }
+  },
+  "small-fish-big-sea": async (page, see) => {
+    await page.evaluate(() => {
+      window.ticks = (n, dt = 0.05) => {
+        for (let i = 0; i < n; i++) reef.tick(dt);
+      };
+      /* in the sea, moving, and nobody can hurt you unless a step says so */
+      window.swim = (id, more = {}) => {
+        reef.start(id);
+        reef.pull = [0.1, 0];
+        ticks(1, 0.02);
+        reef.pull = [0, 0];
+        return Object.assign(reef.s, { safe: 99 }, more);
+      };
+      window.foe = () => reef.s.plan.hunters.A;
+      /* the card comes a moment after the end */
+      window.end = () => {
+        for (let i = 0; i < 90 && reef.mode === "play"; i++) reef.tick(0.05);
+      };
+      window.eat = (id, more = {}) => {
+        const s = swim(id),
+          f = s.fish.find((f) => f.boss);
+        Object.assign(s, { size: foe() + 1, x: f.x, y: f.y }, more);
+        ticks(1, 0.02);
+        end();
+      };
+      window.pearl = () => {
+        const { s } = reef;
+        Object.assign(s, { x: s.pearl.x, y: s.pearl.y });
+        ticks(1, 0.02);
+      };
+      /* the first sea with one of these in it */
+      window.seaWith = (kind) =>
+        reef.ids.find((id) => {
+          const s = swim(id);
+          return kind === "net" ? s.plan.nets : s.fish.some((f) => f.kind === kind);
+        });
+      /* right in front of it, or in the net */
+      window.touch = (kind, more = {}, id = seaWith(kind)) => {
+        const s = swim(id);
+        Object.assign(s, { size: kind === "hunter" ? 1 : 3, safe: 0 }, more);
+        const f = s.fish.find((f) => f.kind === kind),
+          net = s.plan.nets?.[0];
+        for (let n = 0; n < 400 && !s.over && !s.safe; n++) {
+          if (kind === "net") Object.assign(s, { x: net[0] + (n % 40) / 4, y: (net[2] + net[3]) / 2 });
+          else Object.assign(s, { x: f.x + Math.cos(f.a) * 0.3, y: f.y + Math.sin(f.a) * 0.3 });
+          reef.tick(0.02);
+        }
+      };
+    });
+
+    /* every caption of the ad */
+    await page.evaluate(() => (reef.menu(), document.getElementById("watch").click(), ticks(2)));
+    await see("the ad, the first caption");
+    for (const what of ["second", "third", "fourth"]) {
+      await page.evaluate(() => {
+        const cap = document.getElementById("cap"),
+          was = cap.textContent;
+        for (let i = 0; i < 200 && cap.textContent === was; i++) reef.tick(0.05);
+      });
+      await see(`the ad, the ${what} caption`);
+    }
+    await page.evaluate(() => {
+      for (let i = 0; i < 200 && reef.mode === "ad"; i++) reef.tick(0.05);
+    });
+    await see("the ad, the end");
+
+    /* every sea: what is said first, its pause, when you are the bigger one, and lunch */
+    const ids = await page.evaluate(() => reef.ids);
+    for (const id of ids) {
+      await page.evaluate((id) => (reef.start(id), ticks(2)), id);
+      await see(`${id}, the start`);
+      await page.evaluate(() => goBack());
+      await see(`${id}, the pause`);
+      await page.evaluate((id) => {
+        const s = swim(id);
+        Object.assign(s, { size: foe(), food: 999 });
+        /* where there is room to grow */
+        const f = s.fish.find((f) => f.boss);
+        for (const [x, y] of f.ends) {
+          if (s.size > foe()) break;
+          Object.assign(s, { x, y, safe: 99 });
+          ticks(1, 0.02);
+        }
+      }, id);
+      await see(`${id}, bigger than the big one`);
+      await page.evaluate((id) => eat(id), id);
+      await see(`${id}, lunch`);
+    }
+
+    /* what is said on the way */
+    await page.evaluate(() => {
+      const s = swim(reef.ids[2], { food: 6 });
+      ticks(1, 0.02);
+      s.food = 0;
+      ticks(3);
+    });
+    await see("bigger");
+    await page.evaluate(() => {
+      const s = swim(reef.ids[2]);
+      pearl();
+      ticks(3);
+      s.pearl.got = true;
+    });
+    await see("the pearl");
+    await page.evaluate(() => {
+      for (const id of reef.ids.slice(15)) {
+        const s = swim(id);
+        if (foe() < 4 || !/[kTU]/.test(s.plan.map.join(""))) continue;
+        const f = s.fish.find((f) => f.boss);
+        Object.assign(s, { size: 3, food: 22, x: f.x, y: f.y });
+        ticks(1, 0.02);
+        if (s.size === 4) break;
+      }
+    });
+    await see("too big to hide");
+    await page.evaluate(() => {
+      const { map } = swim(reef.ids[1]).plan,
+        s = reef.s;
+      for (let y = 0; y < s.h && !s.tight; y++)
+        for (let x = 0; x < s.w && !s.tight; x++) {
+          if (map[y][x] === "#") continue;
+          Object.assign(s, { size: 2, food: 12, x: x + 0.5, y: y + 0.5 });
+          ticks(1, 0.02);
+        }
+    });
+    await see("too narrow to grow");
+    await page.evaluate(() => {
+      const s = swim(seaWith("shark"), { size: 1 }),
+        f = s.fish.find((f) => f.kind === "shark");
+      for (let n = 0; n < 48 && f.mood === "sleep"; n++) {
+        const a = (n * Math.PI) / 8,
+          far = 2 + Math.floor(n / 16) / 2;
+        Object.assign(s, { x: f.x + Math.cos(a) * far, y: f.y + Math.sin(a) * far, vx: 4.3 });
+        f.leg = 0.34;
+        reef.pull = [1, 0];
+        ticks(1, 0.02);
+      }
+      reef.pull = [0, 0];
+    });
+    await see("somebody is awake");
+    for (const bites of [0, 1, 2]) {
+      await page.evaluate((bites) => touch("hunter", { bites, hearts: 3 }), bites);
+      await see(`bitten ${bites + 1}`);
+    }
+    for (const kind of ["spike", "jelly", "net"]) {
+      await page.evaluate((kind) => touch(kind), kind);
+      await see(`hurt by the ${kind}`);
+    }
+
+    /* every card after the last heart: each way three times, smaller, or nearly as big as the big one */
+    for (const kind of ["hunter", "jelly", "net"])
+      for (const more of [0, 1, 2]) {
+        await page.evaluate(
+          ([kind, more]) => {
+            /* going to another sea starts the counting again */
+            if (!more) window.same = seaWith(kind);
+            swim(same);
+            touch(kind, { hearts: 1, size: kind === "hunter" ? 1 : foe() + 1 - (more % 2) }, same);
+            end();
+          },
+          [kind, more],
+        );
+        await see(`lost by the ${kind}, ${more + 1}`);
+      }
+
+    /* the octopus and his ink: it gets dark, and somebody bumps into you there, or comes to look for you */
+    await page.evaluate(() => {
+      /* in a sea with an octopus, and no kelp */
+      window.bare = reef.ids.find((id) => {
+        const s = swim(id);
+        return s.fish.some((f) => f.kind === "octopus") && !/k/.test(s.plan.map.join(""));
+      });
+      window.bitten = (mood, hearts) => {
+        const { s } = reef,
+          f = s.fish.find((f) => f.kind === "hunter");
+        Object.assign(s, { size: 1, hearts, safe: 0, ink: [] });
+        for (let n = 0; n < 200 && !s.over && !s.safe; n++) {
+          if (mood) (Object.assign(f, { mood }), (s.ink = [{ x: f.x, y: f.y, t: 4 }]));
+          else if (f.mood === "bleh") f.mood = "swim";
+          Object.assign(s, { x: f.x + Math.cos(f.a) * 0.3, y: f.y + Math.sin(f.a) * 0.3 });
+          reef.tick(0.02);
+        }
+      };
+      const s = swim(bare),
+        o = s.fish.find((f) => f.kind === "octopus");
+      Object.assign(s, { x: o.x, y: o.y });
+      ticks(6);
+    });
+    await see("dark");
+    await page.evaluate(() => {
+      swim(bare);
+      bitten("", 3);
+      reef.s.safe = 0;
+      bitten("", 3);
+    });
+    await see("spat out again, where there is only ink");
+    /* and where there is kelp: what is said changes from bite to bite in one try */
+    await page.evaluate(() => {
+      swim(reef.ids.find((id) => /k/.test(swim(id).plan.map.join("")) && reef.s.fish.some((f) => f.kind === "hunter")));
+      bitten("", 3);
+    });
+    for (const n of [2, 3]) {
+      await page.evaluate(() => bitten("", 3));
+      await see(`spat out again, ${n}`);
+    }
+    for (const mood of ["hunt", "swim"]) {
+      await page.evaluate((mood) => (swim(bare), bitten(mood, 3)), mood);
+      await see(`bitten in the ink: ${mood}`);
+      await page.evaluate((mood) => (swim(bare), bitten(mood, 1), end()), mood);
+      await see(`lost in the ink: ${mood}`);
+    }
+    await page.evaluate(() => {
+      const id = reef.ids[0];
+      for (let n = 0; n < 3; n++) (swim(id), (reef.s.over = "lost"), end());
+      reef.start(id);
+      ticks(2);
+    });
+    await see("two hearts more");
+
+    /* the stars: with the pearl and a bite, and what there was on another day */
+    await page.evaluate(() => {
+      for (const k of ["done", "whole", "pearl"]) for (const id in reef.save[k]) delete reef.save[k][id];
+      const id = reef.ids[3],
+        s = swim(id);
+      pearl();
+      const f = s.fish.find((f) => f.boss);
+      Object.assign(s, { bites: 1, size: foe() + 1, x: f.x, y: f.y });
+      ticks(1, 0.02);
+      end();
+    });
+    await see("the pearl, and a bite");
+    await page.evaluate(() => eat(reef.ids[3]));
+    await see("no bite, and the pearl before");
+    await page.evaluate(() => eat(reef.ids[3], { bites: 1 }));
+    await see("both on another day");
+    await page.evaluate(() => {
+      for (const id of reef.ids) reef.save.done[id] = 1;
+      eat(reef.ids.at(-1));
+    });
+    await see("the last sea");
+
+    /* the sea of the day: everybody who can be lunch there */
+    await page.evaluate(() => {
+      const Real = Date;
+      window.days = 0;
+      window.Date = class extends Real {
+        constructor(...a) {
+          super(...(a.length ? a : [Real.UTC(2030, 0, 1 + days, 12)]));
+        }
+      };
+      reef.save.today = { day: 0, row: 0 };
+    });
+    const met = new Set();
+    for (let n = 0; n < 200 && met.size < 12; n++) {
+      const who = await page.evaluate((n) => {
+        days = n;
+        reef.menu();
+        reef.start("today");
+        return reef.s.plan.foe;
+      }, n);
+      if (met.has(who)) continue;
+      met.add(who);
+      if (met.size === 1) {
+        await see("the sea of the day, the start");
+        await page.evaluate(() => goBack());
+        await see("the sea of the day, the pause");
+      }
+      await page.evaluate(() => eat("today"));
+      await see(`the sea of the day, ${who}`);
+    }
+    await page.evaluate(() => {
+      for (let n = 0; n < 200; n++) {
+        days = n;
+        reef.menu();
+        reef.start("today");
+        if (reef.s.fish.some((f) => f.kind === "urchin")) break;
+      }
+      goBack();
+    });
+    await see("the sea of the day, the pause with urchins");
+    await page.evaluate(() => touch("urchin", {}, "today"));
+    await see("hurt by the urchin");
+    for (const [what, back, row] of [
+      ["won, the first day", 0, 1],
+      ["won, the third day", 0, 3],
+      ["to be won, after one day", 1, 1],
+      ["to be won, after four days", 1, 4],
+      ["the same for everybody", 9, 4],
+    ]) {
+      await page.evaluate(
+        ([back, row]) => {
+          eat("today");
+          const { day } = reef.save.today;
+          reef.save.today = { day: day - back, row };
+          reef.menu();
+        },
+        [back, row],
+      );
+      await see(`the menu, today ${what}`);
+    }
+    await page.evaluate(() => {
+      reef.save.today = { day: 0, row: 0 };
+      reef.menu();
+      reef.start("today");
+      eat("today");
+      days++;
+      reef.menu();
+      eat("today");
+    });
+    await see("the sea of the day, two days in a row");
+
+    /* the menu: new, in the middle, before the seas that came later, and all done */
+    for (const [what, n] of [
+      ["nothing done", 0],
+      ["four done", 4],
+      ["new seas", 15],
+      ["all done", 25],
+    ]) {
+      await page.evaluate((n) => {
+        for (const id of reef.ids) delete reef.save.done[id];
+        reef.ids.slice(0, n).forEach((id, i) => (reef.save.done[id] = 1 + (i % 3)));
+        reef.menu();
+      }, n);
+      await see(`the menu, ${what}`);
+    }
+  },
   "something-is-wrong": async (page, show) => {
     /* the line under the picture has a box of its own height, and what is too much lies behind the buttons */
     const see = async (step, ...more) => {
