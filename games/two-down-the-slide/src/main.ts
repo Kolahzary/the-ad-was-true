@@ -89,6 +89,8 @@ const hints = (i: number) => {
     ? t("Golden rim on the left: keep pushing over it!")
     : t("Golden rim on the right: keep pushing over it!");
 };
+/** far(8) with a sign before it: +8 m. It stands on the left, also where one reads from the right. */
+const gained = (m: number) => t("{n} m", { n: `\u200e${figures(`+${m}`)}` });
 const AHEAD: Record<string, string> = { high: "Nothing there", water: "Water", pad: "Trampoline", pool: "The pool!" };
 const hud = () => {
   g.riders.forEach((r, i) => {
@@ -105,7 +107,16 @@ const hud = () => {
     /* what the flight will bring, while there is still time to do something about it */
     const to = mode === "race" ? world.ahead[i] : null,
       gain = part(i, "gain");
-    put(gain, !to ? "" : to.on === "slide" ? `${to.gain < 0 ? "" : "+"}${far(Math.round(to.gain))}` : t(AHEAD[to.on]));
+    put(
+      gain,
+      !to
+        ? ""
+        : to.on === "slide"
+          ? to.gain < 0
+            ? far(Math.round(to.gain))
+            : gained(Math.round(to.gain))
+          : t(AHEAD[to.on]),
+    );
     gain.classList.toggle("bad", !!to && (to.on === "high" || to.on === "water"));
   }
 };
@@ -276,28 +287,30 @@ const cheat = () => {
     kevin.v = me.v + 1;
     was = [];
     snd.glitch();
-    $("cap").textContent = t(["", "So close!", "100% online!", "Can you beat him?"][jumps]);
+    $("cap").textContent = t(jumps === 1 ? "So close!" : jumps === 2 ? "100% online!" : "Can you beat him?");
   }
   if (now < 13.5) return;
   card(
-    "Kevin was nobody",
-    "He was a computer, and he jumped ahead whenever you led. Here the other player sits opposite you. And if you are alone, the computer says that it is one, and has to slide like you.",
+    t("Kevin was nobody"),
+    t(
+      "He was a computer, and he jumped ahead whenever you led. Here the other player sits opposite you. And if you are alone, the computer says that it is one, and has to slide like you.",
+    ),
     0,
     [
-      ["Two players", () => ((two = true), ready(0))],
-      ["Alone", () => ((two = false), ready(0))],
+      [t("Two players"), () => ((two = true), ready(0))],
+      [t("Alone"), () => ((two = false), ready(0))],
     ],
   );
   show("end");
 };
 const card = (title: string, text: string, stars: number, buttons: [string, () => void][]) => {
-  $("cardT").textContent = t(title);
-  $("cardP").textContent = t(text);
+  $("cardT").textContent = title;
+  $("cardP").textContent = text;
   $("cardS").innerHTML = stars ? starRow(stars) : "";
   $("cardB").replaceChildren(
     ...buttons.map(([label, f], i) => {
       const b = document.createElement("button");
-      b.textContent = t(label);
+      b.textContent = label;
       if (!i) b.className = "go";
       b.onclick = () => {
         snd.wake();
@@ -311,10 +324,10 @@ const next = () => ready((at + 1) % slides.length);
 const pause = () => {
   if (mode !== "ready" && mode !== "count" && mode !== "race") return;
   const back = mode;
-  card("Paused", slides[at].name, 0, [
-    ["Go on", () => show(back === "ready" ? "ready" : ((count = 3), "count"))],
-    ["Start again", () => ready()],
-    ["All slides", menu],
+  card(t("Paused"), t(slides[at].name), 0, [
+    [t("Go on"), () => show(back === "ready" ? "ready" : ((count = 3), "count"))],
+    [t("Start again"), () => ready()],
+    [t("All slides"), menu],
   ]);
   $("cardB").insertAdjacentHTML("beforeend", `<button data-all>${t("All games")}</button>`);
   show("pause");
@@ -357,7 +370,7 @@ const finish = () => {
   const { star, best } = result;
   part(0, "say").textContent = part(0, "gain").textContent = part(0, "rank").textContent = "";
   card(
-    won ? "The computer won" : "You won!",
+    won ? t("The computer won") : t("You won!"),
     [
       best
         ? t("You {time}, your best.", { time: time(a.end) })
@@ -371,9 +384,9 @@ const finish = () => {
     ].join(" "),
     star,
     [
-      ["Next slide", next],
-      ["Again", () => ready()],
-      ["All slides", menu],
+      [t("Next slide"), next],
+      [t("Again"), () => ready()],
+      [t("All slides"), menu],
     ],
   );
   show("end");
@@ -398,7 +411,7 @@ const happened = (e: Event) => {
     world.spray(r.x, r.y + 0.3, r.z, ["#fff", "#bfeaff", "#8fdcff"], 26, 6, 0.24);
     world.shake(i, e.hard ? 0.7 : 0.35);
     if (loud) snd.land(e.hard);
-    if (e.gain > 25) say(i, `+${far(Math.round(e.gain))}`, "good");
+    if (e.gain > 25) say(i, gained(Math.round(e.gain)), "good");
     else if (e.gain < 0) say(i, t("Back up: {far}", { far: far(Math.round(e.gain)) }), "bad");
   } else if (e.what === "splash") {
     world.spray(r.x, e.burst ? r.y : 0.2, r.z, ["#fff", "#bfeaff", ring], 60, 9, 0.35, 1.4);
@@ -639,6 +652,10 @@ Object.assign(window, {
       );
     },
     stats: world.stats,
+    /** As if it had just happened in the race. */
+    happened,
+    hud,
+    ahead: world.ahead,
     pick: (n: boolean) => (two = n),
     /** Computers take over both fingers. */ bots: (a = HARD, b = HARD) => {
       bots = [computer(a, seeded(3)), computer(b, seeded(8))];

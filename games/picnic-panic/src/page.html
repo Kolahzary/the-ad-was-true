@@ -115,6 +115,11 @@
           sans-serif;
         font-variant-numeric: tabular-nums;
       }
+      /* Turkish figures come from a wider font */
+      .chip:lang(tr) {
+        font-size: calc(18px * var(--t, 1));
+        padding: 0 3px;
+      }
       .chip svg {
         width: 20px;
         height: 20px;
@@ -131,6 +136,9 @@
         font-size: calc(14px * var(--t, 1));
         min-width: max-content;
         white-space: nowrap;
+      }
+      #wave:lang(tr) {
+        font-size: calc(12px * var(--t, 1));
       }
       #wave i {
         display: block;
@@ -228,6 +236,10 @@
       .card span {
         font-size: calc(14px * var(--t, 1));
         line-height: 1.1;
+      }
+      /* the slush has a long name there */
+      .card span:lang(fa) {
+        font-size: calc(12.5px * var(--t, 1));
       }
       .card b {
         font-size: calc(18px * var(--t, 1));
@@ -393,10 +405,11 @@
         gap: 10px;
         align-items: center;
         width: 100%;
-        text-align: left;
+        text-align: start;
         background: #fff !important;
         border-radius: 18px !important;
-        padding: 8px 14px 12px 8px !important;
+        padding-block: 8px 12px !important;
+        padding-inline: 8px 14px !important;
         margin-top: 10px;
         box-shadow:
           inset 0 -5px #ecdcc0,
