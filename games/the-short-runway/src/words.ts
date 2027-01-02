@@ -39,6 +39,15 @@ export const early = (p: Plane, f: Flight) =>
           ].some((b) => b.from > p.x && b.from < r.from),
       )
     : undefined;
+/** Whether it came down on flat ground, with nothing that it flew into: no slope, no wall and no rock right ahead. */
+export const field = (p: Plane, f: Flight) =>
+  p.on < 0 &&
+  p.over === "hit" &&
+  p.h < groundAt(f.land, p.x + LONG * 0.6) &&
+  Math.abs(groundAt(f.land, p.x + LONG) - groundAt(f.land, p.x)) < 3 &&
+  ![...(f.blocks ?? []), ...(f.rocks ?? []).map(({ low }) => ({ from: low[0][0], to: low[low.length - 1][0] }))].some(
+    (b) => b.from > p.x - LONG && b.from < p.x + LONG * 1.5,
+  );
 /** What the card is called. A stop has no hay at its end. */
 export const title = (p: Plane, f: Flight) =>
   p.over === "past" && f.runways[p.on]?.stop !== undefined
@@ -146,9 +155,13 @@ export const whyLost = (p: Plane, f: Flight): string => {
             ? dry
               ? "The petrol was gone. Without it, only a shallow way down goes far."
               : "Too steep, too low. A fast plane needs room to come up again."
-            : dry
-              ? "The petrol was gone, and what was in the way was higher than you."
-              : "There was something in the way. The map shows what comes next.",
+            : field(p, f)
+              ? dry
+                ? "The petrol was gone. Without it, only a shallow way down goes far."
+                : "You came down where there is no runway. Stay up a little longer."
+              : dry
+                ? "The petrol was gone, and what was in the way was higher than you."
+                : "There was something in the way. The map shows what comes next.",
         { stall: STALL },
       );
   }

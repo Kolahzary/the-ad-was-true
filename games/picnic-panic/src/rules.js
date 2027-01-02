@@ -250,12 +250,17 @@ const upCost = (t) => price(t.type) * Math.pow(2, t.lv - 1),
 const price = (type) => T.price?.[type] ?? TOWERS[type].cost;
 const from = (type) => T.from?.[type] ?? TOWERS[type].from;
 const open = (type) => G.wave >= from(type);
-/** More coins can't make anything bigger: where the next try begins, every plate has its bottle, and what is there pays for all the rest. */
+/** More coins can't make anything bigger: what is there when the next try begins pays for the biggest bottle on every plate, also on an empty one. */
 const enough = () => {
   const { tw, coins } = G.check;
   let left = 0;
   for (const [i, t] of tw.entries()) {
-    if (!t) return false;
+    if (!t) {
+      /* one of each, and no more: there a plate may have to stay empty */
+      if (T.one) return false;
+      left += Math.max(...KEYS.filter(open).map(price)) * Math.pow(2, top(i) - 1);
+      continue;
+    }
     for (let lv = t[1]; lv < top(i); lv++) left += price(t[0]) * Math.pow(2, lv - 1);
   }
   return coins >= left;

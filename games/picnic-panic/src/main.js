@@ -211,13 +211,14 @@ const endModal = (win) => {
     /* the next table that is not won yet */
     next = win && TABLES[TABLES.indexOf(T) + 1],
     rich = !win && enough(),
+    empty = rich && G.check.tw.filter((t) => !t).length,
     main = !win
       ? `Retry wave ${G.wave}${rich ? "" : ` with +${40 * G.wave} coins`}`
       : next
         ? `Next table: ${next.name}`
         : "All tables";
   modal(
-    `<h2>${win ? (s == 10 ? "Not a crumb lost!" : "The cake is safe!") : "They ate the cake!"}</h2>${win ? `<div class="stars">${[0, 1, 2].map((i) => star(i < n)).join("")}</div>` : `<p>You reached wave ${G.wave}.${why()}${rich ? " Your coins are enough for the biggest bottle on every plate, and more wouldn't help. Try another kind here or there." : ""}</p>`}
+    `<h2>${win ? (s == 10 ? "Not a crumb lost!" : "The cake is safe!") : "They ate the cake!"}</h2>${win ? `<div class="stars">${[0, 1, 2].map((i) => star(i < n)).join("")}</div>` : `<p>You reached wave ${G.wave}.${why()}${rich ? ` Your coins are enough for the biggest bottle on every plate, and more wouldn't help. ${empty ? (empty > 1 ? `${empty} plates are still empty.` : "One plate is still empty.") : "Drag a bottle down to sell it, and put another kind there."}` : ""}</p>`}
   <div class="nums"><div><b>${G.kills}</b>bugs beaten</div><div><b>${G.saved}</b>slices saved</div><div><b>${win ? s : G.wave - 1}</b>${win ? "slices left" : "waves cleared"}</div></div>
   <button class="go" id="eMain">${main}</button>${win && first() ? '<button class="go alt" id="eOn">Keep going, endless</button>' : ""}<button class="go alt" id="eNew">Play again</button>${next || !win ? '<button class="go alt" id="eAll">All tables</button>' : ""}`,
     "end",
