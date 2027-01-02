@@ -5318,6 +5318,7 @@ const GAMES = {
         "m25",
         "w.men.forEach((m, i) => { const c = w.men[i].c; w.sand.fill(9); w.sand[gateOf(w).spot] = 0; })",
       ],
+      ["the dog gets there as little", "m24", "w.sand.fill(9); w.sand[gateOf(w).spot] = 0"],
       ["somebody is there", "m25", "r.post(w, w.men[1].id, gateOf(w).site.id)"],
       ["the dog is there", "m24", "r.post(w, w.men.find((m) => m.folk.good === 'sniff').id, gateOf(w).site.id)"],
     ]) {
@@ -5449,6 +5450,26 @@ const GAMES = {
       );
       await see(`a word: ${what}`);
     }
+    /* everything lies ready for a while, and nobody builds: alone, and with others */
+    for (const what of ["bridge", "ladder", "door", "tower", "well"])
+      for (const up of [0, 99]) {
+        await page.evaluate(
+          ([what, up]) => {
+            const c = sand.maps.find(
+                (c) => c.sites.some((s) => s.what === what) && !c.sites.some((s) => s.folk || s.what === "gate"),
+              ),
+              w = begin(c.id, { up }),
+              { site, has } = w.places.find((p) => p.site.what === what);
+            w.men.forEach((m) => (m.job = "dig"));
+            Object.assign(has, { plank: site.plank ?? 0, stone: site.stone ?? 0 });
+            sand.tick(0.001);
+            w.t += 6;
+            sand.tick(0.001);
+          },
+          [what, up],
+        );
+        await see(`a word: all is there for the ${what}, ${up ? "with others" : "alone"}`);
+      }
     await page.evaluate(() => {
       const w = begin("m11"),
         p = w.places.find((p) => p.site.folk),
