@@ -1,0 +1,498 @@
+// Quiet nights at sea: fingers, the week on the screen, cards and the menu. The rules are in rules.ts, the weeks in weeks.ts, the drawing in ship.ts.
+import {
+  $,
+  chaptersOf,
+  clamp,
+  fonts,
+  frames,
+  keep,
+  levelList,
+  saved,
+  settle,
+  show,
+  starRow,
+  still,
+  t,
+} from "../../../shared/kit";
+import { markWon, tellUpdated } from "../../../shared/updated";
+import * as R from "./rules";
+import { HOT, WET } from "./rules";
+import type { Now, Week } from "./rules";
+import * as S from "./ship";
+import { air, play, wake } from "./sound";
+import { chapters, weeks } from "./weeks";
+
+/* ---------- state ---------- */
+type Mode = "menu" | "plan" | "night" | "day" | "over" | "pause";
+/** The name of the save says nothing of the game's name: that one is not agreed yet. */
+const KEY = "ship";
+let save: { done: Record<string, number>; as?: Record<string, string> } = { done: {} };
+let week: Week = weeks[0],
+  now: Now = R.begin(week),
+  mode: Mode = "menu",
+  /** The mode that goes on after a pause. */
+  paused: Mode = "plan",
+  /** The bed of everybody: cabin * 2, and 1 more for the one on the right. Tonight's plan, and how the evening began. */
+  beds: number[] = [],
+  before: number[] = [],
+  /** The evenings that are over, to go back to. */
+  past: { now: Now; beds: number[] }[] = [],
+  why: number[] = [],
+  lie: [number, number][] = [],
+  held: { p: number; x: number; y: number; dx: number; dy: number; sx: number; sy: number; id: number } | null = null,
+  picked = -1,
+  T = 0,
+  fast = 1,
+  time = 0,
+  /** Hearts that are gone on the screen: a night takes them one by one. */
+  paid = 0,
+  /** Said by a tap, until something changes. */
+  note = "",
+  moved = false;
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+  SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const cabinsOf = (b: number[]) => b.map((x) => x >> 1),
+  nameOf = (p: number) => t(S.CREW[week.people[p].who].name),
+  look = () => {
+    why = week.people.map((_, p) => R.wakes(week, now.d, cabinsOf(beds), 0, p));
+  };
+
+/* ---------- the screen ---------- */
+const cv = $("cv") as HTMLCanvasElement,
+  g = cv.getContext("2d")!;
+let v: S.View;
+const size = () => {
+  const dots = Math.min(between.dots(), 2.5);
+  cv.width = innerWidth * dots;
+  cv.height = innerHeight * dots;
+  const high = $("days").getBoundingClientRect().bottom || 104,
+    low = $("panel").offsetHeight || 122;
+  v = S.fit(week.beds.length, innerWidth, innerHeight, high + 4, low, dots);
+};
+/** Who can't sleep tonight, in whole sentences. */
+const LINES: Record<number, [string, string, string]> = {
+  [HOT]: ["{name} is too hot.", "{a} and {b} are too hot.", "{n} people are too hot."],
+  [WET]: ["{name} gets wet.", "{a} and {b} get wet.", "{n} people get wet."],
+};
+const tonight = () => {
+  const lines = Object.entries(LINES).flatMap(([kind, [one, two, more]]) => {
+    const who = why.flatMap((k, p) => (k === +kind ? [nameOf(p)] : []));
+    if (!who.length) return [];
+    return [
+      t(who.length === 1 ? one : who.length === 2 ? two : more, {
+        name: who[0],
+        a: who[0],
+        b: who[1] ?? "",
+        n: who.length,
+      }),
+    ];
+  });
+  return lines.join(" ") || t("Everybody will sleep well tonight.");
+};
+const paint = () => {
+  const risk = mode === "plan" ? why.filter(Boolean).length : 0,
+    left = week.bad + 1 - paid;
+  $("hearts").innerHTML = Array.from(
+    { length: week.bad + 1 },
+    (_, i) => `<span class="${i >= left ? "gone" : i >= left - risk ? "risk" : ""}">${S.ICON.heart}</span>`,
+  ).join("");
+  $("hearts").setAttribute("aria-label", t("{n} of {all} hearts left", { n: Math.max(0, left), all: week.bad + 1 }));
+  $("days").innerHTML =
+    week.nights
+      .map(
+        (n, i) =>
+          `<div class="${i === now.d ? "now" : i < now.d ? "past" : ""}"><b>${t(SHORT[i])}</b><span>${S.nightIcons(n)}</span></div>`,
+      )
+      .join("") + `<div><span class="end">${S.ICON.anchor}</span></div>`;
+  $("say").textContent =
+    mode === "night" || mode === "day"
+      ? note
+      : note || (moved || now.d || past.length ? tonight() : `${tonight()} ${t("Drag somebody into another bed.")}`);
+  ($("sleep") as HTMLButtonElement).disabled = mode !== "plan";
+  $("undo").style.visibility = mode === "plan" && (past.length || changed()) ? "" : "hidden";
+};
+const only = (...ids: string[]) => {
+  for (const id of ["menu", "card"]) show(id, ids.includes(id));
+  const ship = mode !== "menu";
+  for (const id of ["hud", "days", "panel"]) show(id, ship);
+};
+const changed = () => beds.some((b, p) => b !== before[p]);
+
+/* ---------- evenings ---------- */
+const evening = (b: number[]) => {
+  beds = b.slice();
+  before = b.slice();
+  mode = "plan";
+  T = 0;
+  paid = now.bad;
+  note = "";
+  held = null;
+  picked = -1;
+  look();
+  paint();
+};
+const start = (id: string) => {
+  week = weeks.find((w) => w.id === id) ?? weeks[0];
+  now = R.begin(week);
+  past = [];
+  moved = false;
+  const full = week.beds.map(() => 0);
+  const b = week.start.map((c) => c * 2 + full[c]++);
+  lie = b.map((x) => S.bedAt(x));
+  mode = "plan";
+  only();
+  evening(b);
+  size();
+  /* the ship is there in the same moment as the words */
+  tick(0);
+  between.played(t(week.name), week.id);
+};
+const back = (i: number) => {
+  const to = past[i];
+  past = past.slice(0, i);
+  now = to.now;
+  mode = "plan";
+  only();
+  evening(to.beds);
+};
+/** Puts somebody into a bed; whoever lies there gets theirs. */
+const put = (p: number, bed: number) => {
+  const swap = (from: number[]) => {
+      const b = from.slice(),
+        other = b.indexOf(bed);
+      if (other >= 0) b[other] = b[p];
+      b[p] = bed;
+      return b;
+    },
+    ok = (b: number[]) => R.may(week, now, cabinsOf(b));
+  let next = swap(beds);
+  note = "";
+  if (!ok(next)) {
+    /* one move an evening: the newest counts, and the others are back in their own beds */
+    next = swap(before);
+    note = t("Only one move an evening: the first one is taken back.");
+  }
+  beds = next;
+  moved = true;
+  play("put");
+  look();
+  paint();
+};
+const undo = () => {
+  if (mode !== "plan") return;
+  play("undo");
+  if (changed()) evening(before);
+  else if (past.length) back(past.length - 1);
+};
+const night = () => {
+  if (mode !== "plan") return;
+  past.push({ now, beds: before.slice() });
+  note = why.some(Boolean) ? tonight() : t("A quiet night.");
+  mode = "night";
+  T = 0;
+  fast = 1;
+  held = null;
+  picked = -1;
+  /* the last night decides it: whoever leaves before the card keeps the stars */
+  const then = R.sleep(week, now, cabinsOf(beds));
+  if (then.over === "won") {
+    save.done[week.id] = Math.max(save.done[week.id] ?? 0, R.starsFor(week, then.bad));
+    markWon(save, week.id);
+    keep(KEY, JSON.stringify(save));
+  }
+  play("night");
+  paint();
+};
+const morning = () => {
+  now = { ...R.sleep(week, now, cabinsOf(beds)), d: now.d };
+  paid = now.bad;
+  mode = "day";
+  T = 0;
+  play("morning");
+  const late = why.flatMap((k, p) => (k ? [nameOf(p)] : []));
+  note = t(
+    late.length === 0
+      ? "Everybody is up and at work."
+      : late.length === 1
+        ? "{name} sleeps in. The night was a bad one."
+        : late.length === 2
+          ? "{name} and {b} sleep in. The night was a bad one."
+          : "{n} people sleep in. The night was a bad one.",
+    { name: late[0] ?? "", b: late[1] ?? "", n: late.length },
+  );
+  paint();
+};
+const next = () => {
+  if (now.over) return finish();
+  now = { ...now, d: now.d + 1 };
+  evening(beds);
+};
+
+/* ---------- cards and the menu ---------- */
+const list = levelList(
+  chaptersOf(chapters),
+  Object.fromEntries(weeks.map((w) => [w.id, w])),
+  () => save.done,
+  null,
+  (id) => start(id),
+  { word: "Week" },
+);
+const menu = () => {
+  mode = "menu";
+  only("menu");
+  list.paint(week.id);
+  tellUpdated(save, $("chapters"));
+};
+const card = (html: string) => {
+  const c = $("card");
+  c.innerHTML = html;
+  show("card", true);
+  c.scrollTop = 0;
+};
+/** The last evening from which the week could still end with so few bad nights. */
+const turning = (most: number) => past.findLastIndex((q) => R.fewest(week, q.now, most) !== null);
+const finish = () => {
+  mode = "over";
+  const won = now.over === "won",
+    bad = now.bad,
+    got = won ? R.starsFor(week, bad) : 0,
+    i = turning(won ? bad - 1 : week.bad),
+    day = i < 0 ? "" : t(DAYS[past[i].now.d]);
+  if (won) play("won");
+  else {
+    between.lost();
+    play("lost");
+  }
+  const text = won
+      ? `${t(bad === 0 ? "Not one bad night. Everybody walks ashore wide awake." : bad === 1 ? "Only one bad night. Everybody walks ashore." : "{n} bad nights, but everybody walks ashore.", { n: bad })}${i < 0 ? "" : `<br>${t("On {day} evening a better week was still possible.", { day })}`}`
+      : `${t("They all bang their spoons at once: nobody can sleep on this ship!")}<br>${t("On {day} evening everything could still be saved.", { day })}`,
+    again = `<button id="ag">${t("Start over")}</button>`;
+  card(
+    `${won ? `<div class="st big">${starRow(got)}</div>` : ""}<h2>${t(won ? "The harbour!" : "Too many bad nights")}</h2><p>${text}</p>${i < 0 ? `<button class="go" id="lv">${t("Weeks")}</button><div class="two">${again}</div>` : `<button class="go" id="bk">${t("Back to {day} evening", { day })}</button><div class="two">${again}<button id="lv">${t("Weeks")}</button></div>`}`,
+  );
+  if (i >= 0) $("bk").onclick = () => back(i);
+  $("ag").onclick = () => start(week.id);
+  $("lv").onclick = menu;
+  settle($("card"));
+};
+const pause = () => {
+  if (mode === "menu" || mode === "over" || mode === "pause") return;
+  paused = mode;
+  mode = "pause";
+  held = null;
+  card(
+    `<h2>${t(week.name)}</h2><p>${t("Everybody wants a good night. In the evening two people can change beds, or one goes into a free one. Every bad night costs a heart.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Weeks")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
+  );
+  $("on").onclick = resume;
+  $("ag").onclick = () => start(week.id);
+  $("lv").onclick = menu;
+};
+const resume = () => {
+  wake();
+  show("card", false);
+  mode = paused;
+  paint();
+};
+
+/* ---------- fingers ---------- */
+/** A bed on the page, for the tests too. */
+const at = (bed: number): [number, number] => {
+  const [x, y] = S.bedAt(bed);
+  return [v.x + x * v.k, v.y + (y - 46) * v.k];
+};
+const from = (e: PointerEvent): [number, number] => [(e.clientX - v.x) / v.k, (e.clientY - v.y) / v.k];
+const bedUnder = (x: number, y: number) => {
+  for (let b = 0; b < week.beds.length * 2; b++) {
+    const [bx, by] = S.bedAt(b);
+    if (Math.abs(x - bx) < 66 && y > by - 112 && y < by + 24) return b;
+  }
+  return -1;
+};
+const far = () => !!held && Math.hypot(held.x - held.sx, held.y - held.sy) > 12;
+cv.addEventListener("pointerdown", (e) => {
+  wake();
+  if (mode === "night" || mode === "day") {
+    fast = 3;
+    return;
+  }
+  if (mode !== "plan" || held) return;
+  const [x, y] = from(e),
+    fault = week.faults.findIndex((_, i) => {
+      const [fx, fy] = S.faultAt(week, i);
+      return Math.hypot(x - fx, y - fy) < 30;
+    });
+  if (fault >= 0) {
+    note = t(
+      week.faults[fault].kind === HOT
+        ? "The fan stands still, and there is no money for a new one."
+        : "The porthole leaks, and there is no money for a new one.",
+    );
+    play("no");
+    paint();
+    return;
+  }
+  const bed = bedUnder(x, y),
+    p = beds.indexOf(bed);
+  if (picked >= 0 && bed >= 0 && p !== picked) {
+    const who = picked;
+    picked = -1;
+    put(who, bed);
+    return;
+  }
+  if (bed < 0 || p < 0) {
+    picked = -1;
+    return;
+  }
+  const [bx, by] = S.bedAt(bed);
+  held = { p, x, y, sx: x, sy: y, dx: bx - x, dy: by - y, id: e.pointerId };
+  cv.setPointerCapture?.(e.pointerId);
+  play("pick");
+});
+cv.addEventListener("pointermove", (e) => {
+  if (held?.id === e.pointerId) [held.x, held.y] = from(e);
+});
+cv.addEventListener("pointerup", (e) => {
+  if (held?.id !== e.pointerId) return;
+  [held.x, held.y] = from(e);
+  const { p, x, y, dx, dy } = held,
+    dragged = far(),
+    bed = bedUnder(x, y);
+  held = null;
+  if (mode !== "plan") return;
+  if (!dragged) {
+    /* a tap: who is it, and the next tap says where to */
+    picked = picked === p ? -1 : p;
+    note = picked < 0 ? "" : t(S.CREW[week.people[p].who].is);
+    return paint();
+  }
+  picked = -1;
+  lie[p] = [x + dx, y + dy];
+  if (bed >= 0 && bed !== beds[p]) put(p, bed);
+});
+cv.addEventListener("pointercancel", () => {
+  held = null;
+});
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (mode === "pause") resume();
+  else if (mode === "over") menu();
+  else pause();
+});
+const button = (id: string, f: () => void) => {
+  $(id).onclick = () => {
+    wake();
+    f();
+  };
+};
+button("home", pause);
+button("undo", undo);
+button("sleep", night);
+addEventListener("resize", () => mode !== "menu" && size());
+
+/* ---------- loop ---------- */
+/** The hearts that a bad night costs fly up, one after the other. */
+const flying = () => {
+  const bad = why.flatMap((k, p) => (k ? [p] : [])),
+    spots = [...$("hearts").children].map((h) => h.getBoundingClientRect()),
+    left = week.bad + 1 - now.bad;
+  for (const [i, p] of bad.entries()) {
+    const q = clamp((T - 0.9 - i * 0.35) / 0.7, 0, 1),
+      to = spots[left - 1 - i];
+    if (q >= 1 && paid < now.bad + i + 1) {
+      paid = now.bad + i + 1;
+      play("bad");
+      paint();
+    }
+    if (q <= 0 || q >= 1 || !to) continue;
+    const e = q * q * (3 - 2 * q),
+      x = v.x + lie[p][0] * v.k,
+      y = v.y + (lie[p][1] - 80) * v.k;
+    g.setTransform(v.dots, 0, 0, v.dots, 0, 0);
+    S.heart(g, x + (to.x + to.width / 2 - x) * e, y + (to.y + to.height / 2 - y) * e, 34 - 6 * e);
+  }
+};
+const tick = (dt: number) => {
+  time += dt;
+  air.on = mode !== "pause" && !document.hidden;
+  cv.style.visibility = mode === "menu" ? "hidden" : "";
+  if (mode === "menu") return;
+  for (const [p, b] of beds.entries()) {
+    const to = S.bedAt(b),
+      q = still ? 1 : 1 - Math.exp(-dt * 14);
+    lie[p] = [lie[p][0] + (to[0] - lie[p][0]) * q, lie[p][1] + (to[1] - lie[p][1]) * q];
+  }
+  if (mode === "night" || mode === "day") {
+    T += dt * fast;
+    /* never shorter than the last heart needs */
+    const bad = why.filter(Boolean).length;
+    if (mode === "night" && T > Math.max(S.NIGHT, bad ? 1.9 + bad * 0.35 : 0)) morning();
+    else if (mode === "day" && T > S.MORNING) next();
+  }
+  /* under the last card they stand on deck */
+  const shown = mode === "pause" ? paused : mode === "over" ? "day" : mode;
+  S.draw(
+    g,
+    v,
+    {
+      w: week,
+      d: now.d,
+      mode: shown === "night" || shown === "day" ? shown : "plan",
+      T: mode === "over" ? 1.2 : T,
+      why,
+      lie,
+      held: held && far() ? { p: held.p, x: held.x + held.dx, y: held.y + held.dy } : null,
+      aim: held && far() ? bedUnder(held.x, held.y) : -1,
+      picked,
+    },
+    time,
+  );
+  if (mode === "night") flying();
+};
+const boot = async () => {
+  save = saved(KEY, save);
+  await Promise.all([fonts(), S.loadPictures()]);
+  menu();
+  frames(tick);
+};
+Object.assign(window, {
+  /* Back button of the Android app: true if the game used it */
+  goBack: () => {
+    if (mode === "menu") return false;
+    if (mode === "pause") resume();
+    else if (mode === "over") menu();
+    else pause();
+    return true;
+  },
+  ship: {
+    get state() {
+      return now;
+    },
+    get mode() {
+      return mode;
+    },
+    get save() {
+      return save;
+    },
+    get week() {
+      return week;
+    },
+    get beds() {
+      return beds;
+    },
+    get why() {
+      return why;
+    },
+    get busy() {
+      return mode === "night" || mode === "day";
+    },
+    start,
+    menu,
+    tick,
+    at,
+    put,
+    sleep: night,
+    weeks,
+    rules: R,
+  },
+});
+boot();

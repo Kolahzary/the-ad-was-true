@@ -1094,6 +1094,130 @@ const twoFingers = async (page, check, look) => {
   await restsInPause(page, check, () => slide2.stats().frame);
 };
 
+/** Quiet nights at sea: a week with a finger. Thinking only of tonight costs a heart, the card knows the evening it began, and from there it is
+    done without one. A ship with three cabins fits too. */
+const aWeekAtSea = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}quiet-nights/index.html`);
+  await page.click("#go");
+  await page.waitForFunction(() => window.ship?.mode === "plan");
+  const client = await page.context().newCDPSession(page),
+    touch = (type, ...touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints }),
+    spot = async (bed) => {
+      const [x, y] = await page.evaluate((b) => ship.at(b), bed);
+      return { x, y };
+    },
+    drag = async (from, to) => {
+      const a = await spot(from),
+        b = await spot(to);
+      await touch("touchStart", a);
+      await touch("touchMove", { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+      await touch("touchMove", b);
+      await touch("touchEnd");
+    },
+    now = () =>
+      page.evaluate(() => ({
+        beds: ship.beds.join(""),
+        bad: ship.state.bad,
+        d: ship.state.d,
+        mode: ship.mode,
+        ill: ship.why.filter(Boolean).length,
+        say: document.getElementById("say").textContent,
+        hearts: document.querySelectorAll("#hearts span:not(.gone)").length,
+      })),
+    goodNight = async () => {
+      await page.click("#sleep");
+      await page.evaluate(() => {
+        for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+      });
+    },
+    /* every bed lies between the calendar and the words below */
+    fits = () =>
+      page.evaluate(() => {
+        const high = document.getElementById("days").getBoundingClientRect().bottom,
+          low = document.getElementById("panel").getBoundingClientRect().top,
+          k = (ship.at(1)[0] - ship.at(0)[0]) / 216;
+        return ship.week.beds.flatMap((_, c) => {
+          const y = ship.at(c * 2)[1];
+          return y - 56 * k < high - 1 || y + 74 * k > low + 1 || k < 0.95 ? [`cabin ${c}, ${k} as large`] : [];
+        });
+      });
+  check(!(await fits()).length, "two cabins don't fit:", await fits());
+  check(
+    (await now()).ill === 1 && (await now()).say.startsWith("Henrik is too hot."),
+    "begins with",
+    (await now()).say,
+  );
+  await look("the first evening");
+  await drag(1, 2);
+  let s = await now();
+  check(s.beds === "0123" && s.ill === 0, "after dragging Henrik to Nila:", s.beds, s.say);
+  /* the second move of an evening takes the first one back */
+  await drag(0, 3);
+  s = await now();
+  check(s.beds === "3210" && s.say.startsWith("Only one move"), "a second move in one evening:", s.beds, s.say);
+  await page.click("#undo");
+  check((await now()).beds === "0213", "taken back:", (await now()).beds);
+  /* a tap on somebody and a tap on a bed do the same */
+  for (const bed of [1, 2]) await page.touchscreen.tap(...Object.values(await spot(bed)));
+  check((await now()).beds === "0123", "after two taps:", (await now()).beds);
+  await goodNight();
+  await goodNight();
+  await drag(0, 2);
+  check((await now()).ill === 1, "on a rainy evening after a lazy one everybody sleeps");
+  await goodNight();
+  s = await now();
+  check(s.bad === 1 && s.hearts === 2 && s.d === 3, "after one bad night:", JSON.stringify(s));
+  await goodNight();
+  await drag(0, 2);
+  await goodNight();
+  await page.waitForSelector("#card .go:visible");
+  check(
+    (await page.textContent("#card p")).includes("On Tuesday evening"),
+    "the card:",
+    await page.textContent("#card"),
+  );
+  check((await page.evaluate(() => ship.save.done.turns)) === 2, "stars after one bad night");
+  await look("the harbour");
+  await page.waitForFunction(() => document.getElementById("card").style.pointerEvents !== "none");
+  await page.click("#bk");
+  s = await now();
+  check(s.d === 1 && s.bad === 0 && s.hearts === 3, "back on Tuesday:", JSON.stringify(s));
+  for (const [from, to] of [
+    [0, 2],
+    [1, 3],
+    [0, 2],
+    [1, 3],
+  ]) {
+    await drag(from, to);
+    check((await now()).ill === 0, "a clean week, but on evening", (await now()).d, (await now()).say);
+    await goodNight();
+  }
+  await page.waitForSelector("#card .go:visible");
+  check((await page.evaluate(() => JSON.parse(localStorage.ship).done.turns)) === 3, "a week without a bad night");
+  /* three cabins, as later weeks will have them: as large as two, and the deck comes in the morning */
+  await page.evaluate(() => {
+    const two = ship.weeks[0];
+    ship.weeks.push({
+      ...two,
+      id: "tall",
+      beds: [2, 2, 2],
+      people: [...two.people, ...two.people.slice(1, 3)],
+      start: [0, 1, 0, 1, 2, 2],
+    });
+    ship.start("tall");
+  });
+  check(!(await fits()).length, "three cabins don't fit:", await fits());
+  await look("three cabins");
+  await drag(5, 1);
+  check((await now()).beds.endsWith("41") || (await now()).beds.includes("5"), "the lowest cabin:", (await now()).beds);
+  await page.click("#sleep");
+  await page.evaluate(() => {
+    while (ship.mode !== "day") ship.tick(0.05);
+    for (let n = 0; n < 20; n++) ship.tick(0.05);
+  });
+  await look("three cabins in the morning");
+};
+
 /** Everything fits in this flat: a half-furnished home is as it was after the list and after a reload, and empty when one wants it so. */
 const halfAHome = async (page, check, look) => {
   const home = `${origin}${SITE}everything-fits/index.html`,
@@ -7958,6 +8082,17 @@ const JUST_WON = {
   "king-on-the-wall": ["wall", (it) => (it.g.outcome = { won: true, stars: 3 })],
   "number-tower": ["tower", (it) => (it.sim.outcome = { won: true, stars: 3 })],
   "pull-the-pin": ["pin", (it) => (it.sim.outcome = { won: true, stars: 3 })],
+  "quiet-nights": [
+    "ship",
+    (it) => {
+      it.put(2, 2);
+      /* until the last night has begun */
+      for (let n = 0; n < 2000 && !(it.busy && it.state.d === 4); n++) it.mode === "plan" ? it.sleep() : it.tick(0.05);
+    },
+    0,
+    /* that night and the morning on deck */
+    8,
+  ],
   "save-the-dog": ["dogs", (it) => (it.sim.outcome = { won: true, stars: 3 })],
   "save-the-king": ["king", (it) => (it.game.outcome = { won: true })],
   "slide-the-glass": ["bar", (it) => (it.state.over = "done")],
@@ -8474,6 +8609,12 @@ const ALSO_LOST = {
         if (!it.sim.busy) rooms.some((i) => it.tap(i));
         it.tick(0.05);
       }
+    },
+  ],
+  "quiet-nights": [
+    "ship",
+    (it) => {
+      for (let n = 0; n < 2000 && it.mode !== "over"; n++) it.mode === "plan" ? it.sleep() : it.tick(0.05);
     },
   ],
   "save-the-dog": ["dogs", (it) => (it.sim.outcome = { won: false, reason: "" })],
@@ -9050,6 +9191,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "ad after a home", size, false, adAfterHome) });
   if (games.includes("two-down-the-slide"))
     jobs.push({ few: true, run: (b) => visit(b, "two fingers", size, true, twoFingers) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "a week at sea", size, false, aWeekAtSea) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "half a home", size, false, halfAHome) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });

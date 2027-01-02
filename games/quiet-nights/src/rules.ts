@@ -1,0 +1,277 @@
+// The week on the ship: who sleeps where, what the night does, and whether it can still end well. No luck, everything is known before.
+// Evening: one move (two people change beds, or one goes into a free one), then money on what is broken, and everybody earns or learns tomorrow.
+// Night: everybody sleeps well or badly. Day: who slept badly neither earns nor learns. Whoever goes ashore must have learnt their trade.
+export const HOT = 1,
+  WET = 2,
+  COLD = 4,
+  NOISE = 8;
+export interface Person {
+  /** Who it is: the name and the pictures. */
+  who: string;
+  /** What they sleep through, as bits. */
+  minds: number;
+  snores?: boolean;
+  /** Coins for a day of work. */
+  earn?: number;
+  /** So many days they have to learn. */
+  need?: number;
+  /** Goes ashore on the morning of this day, and is gone in the night of it. */
+  leaves?: number;
+  /** Comes aboard on this day. The bed is kept free until then. */
+  comes?: number;
+  /** Can mend things cheaply without money, but earns nothing that day. */
+  hand?: boolean;
+}
+export interface Fault {
+  cabin: number;
+  /** HOT: a fan that stands still. WET: a porthole that leaks. */
+  kind: number;
+  /** Breaks only on this day. */
+  from?: number;
+}
+export interface Week {
+  id: string;
+  name: string;
+  /** Beds in each cabin, from the top. */
+  beds: number[];
+  people: Person[];
+  /** The cabin of each of them on the first evening. */
+  start: number[];
+  faults: Fault[];
+  /** What each night brings, as bits. 0: a calm one. */
+  nights: number[];
+  /** So many bad nights are allowed. One more, and the week is lost. */
+  bad: number;
+  /** Money. A week without it has no purse, no soup and no repairs. raise: what somebody earns more who has learnt. */
+  mend?: { purse: number; soup: number; cheap: number; good: number; raise: number };
+}
+export const count = (bits: number) => {
+  let n = 0;
+  for (; bits; bits &= bits - 1) n++;
+  return n;
+};
+const away = (w: Week, p: number, d: number) => d >= (w.people[p].leaves ?? Infinity);
+/** Not here in night d: has left, or comes later. */
+export const gone = (w: Week, p: number, d: number) => away(w, p, d) || d < (w.people[p].comes ?? 0);
+/** What keeps somebody awake in night d: HOT, WET, COLD, NOISE, or 0. at: the cabin of each, whole: what is mended, as bits. */
+export const wakes = (w: Week, d: number, at: number[], whole: number, p: number): number => {
+  if (gone(w, p, d)) return 0;
+  const { minds } = w.people[p];
+  for (const [i, f] of w.faults.entries())
+    if (f.cabin === at[p] && d >= (f.from ?? 0) && !((whole >> i) & 1) && w.nights[d] & f.kind & ~minds) return f.kind;
+  if (!(minds & NOISE) && at.some((c, q) => q !== p && c === at[p] && w.people[q].snores && !gone(w, q, d)))
+    return NOISE;
+  return 0;
+};
+/** Who sleeps badly in night d, as bits. */
+export const badly = (w: Week, d: number, at: number[], whole: number) =>
+  at.reduce((all, _, p) => (wakes(w, d, at, whole, p) ? all | (1 << p) : all), 0);
+/** Everything one evening can make of the beds. The first is to leave them as they are. */
+export const moves = (w: Week, d: number, at: number[]): number[][] => {
+  const seen = new Map([[at.join(), at]]),
+    /* these people lie there now */
+    put = (...now: [number, number][]) => {
+      const b = at.slice();
+      for (const [p, c] of now) b[p] = c;
+      if (!seen.has(b.join())) seen.set(b.join(), b);
+    },
+    free = w.beds.slice();
+  at.forEach((c, p) => !away(w, p, d) && free[c]--);
+  for (let p = 0; p < at.length; p++) {
+    if (gone(w, p, d)) continue;
+    for (let c = 0; c < free.length; c++) if (c !== at[p] && free[c] > 0) put([p, c]);
+    for (let q = p + 1; q < at.length; q++) if (!gone(w, q, d) && at[p] !== at[q]) put([p, at[q]], [q, at[p]]);
+  }
+  return [...seen.values()];
+};
+
+/* ---------- the best that can be done ---------- */
+/** One evening of a plan. */
+export interface Evening {
+  at: number[];
+  /** Mended for this night, and for good, as bits. */
+  cheap: number;
+  good: number;
+  /** Who sleeps badly. */
+  ill: number;
+  purse: number;
+}
+interface State {
+  bad: number;
+  purse: number;
+  evening: Evening | null;
+  before: State | null;
+}
+interface Place {
+  at: number;
+  whole: number;
+  /** What everybody still has to learn, two bits each. */
+  left: number;
+  /** None of them is worse than another in bad nights and in money. */
+  states: State[];
+}
+/** [price, mended tonight, mended for good, who sleeps badly, 1 if somebody mends it by hand] */
+type Shop = [number, number, number, number, number];
+/** What a player may not do, to see what a week is about. */
+export interface Without {
+  moves?: boolean;
+  /** Only moves that help tonight. */
+  ahead?: boolean;
+}
+/** The fewest bad nights with which everybody goes ashore with their trade, and how. Null: more than `most`, or not at all.
+    Exact: a good repair is only looked at in a night in which it helps somebody, earlier it would never be better. */
+export const solve = (w: Week, most = w.bad, without: Without = {}): { bad: number; plan: Evening[] } | null => {
+  const people = w.people,
+    days = w.nights.length,
+    cabins = w.beds.length,
+    money = w.mend,
+    learners = people.flatMap((p, i) => (p.need ? [i] : [])),
+    beds = new Map<number, number[]>(),
+    reached = new Map<string, number[]>(),
+    slept = new Map<string, number>(),
+    shops = new Map<string, Shop[]>();
+  const code = (at: number[]) => {
+    const k = at.reduce((x, c) => x * cabins + c, 0);
+    if (!beds.has(k)) beds.set(k, at);
+    return k;
+  };
+  const once = <T>(from: Map<string, T>, key: string, make: () => T): T => {
+    if (!from.has(key)) from.set(key, make());
+    return from.get(key)!;
+  };
+  const reach = (d: number, at: number) => once(reached, `${d} ${at}`, () => moves(w, d, beds.get(at)!).map(code));
+  const ill = (d: number, at: number, whole: number) =>
+    once(slept, `${d} ${at} ${whole}`, () => badly(w, d, beds.get(at)!, whole));
+  const hand = people.findIndex((p) => p.hand);
+  /* the ways to shop for these beds: every thing that is bought must help somebody tonight */
+  const shop = (d: number, at: number, whole: number) =>
+    once(shops, `${d} ${at} ${whole}`, () => {
+      const list: Shop[] = [];
+      if (!money) return [[0, 0, 0, ill(d, at, whole), 0]];
+      const asked = w.faults.flatMap((f, i) =>
+        !((whole >> i) & 1) &&
+        w.nights[d] & f.kind &&
+        d >= (f.from ?? 0) &&
+        beds.get(at)!.some((c, p) => c === f.cabin && !gone(w, p, d))
+          ? [i]
+          : [],
+      );
+      for (let m = 0; m < 1 << asked.length; m++) {
+        const on = asked.filter((_, i) => (m >> i) & 1),
+          all = on.reduce((x, i) => x | (1 << i), 0),
+          x = ill(d, at, whole | all);
+        if (on.some((i) => ill(d, at, whole | (all & ~(1 << i))) === x)) continue;
+        for (let g = 0; g < 1 << on.length; g++) {
+          const good = on.reduce((y, i, j) => ((g >> j) & 1 ? y | (1 << i) : y), 0),
+            cheap = all & ~good,
+            price = count(good) * money.good + count(cheap) * money.cheap;
+          list.push([price, cheap, good, x, 0]);
+          if (hand >= 0 && cheap && !gone(w, hand, d)) list.push([price - money.cheap, cheap, good, x, 1]);
+        }
+      }
+      return list;
+    });
+  const left = (all: number, i: number) => (all >> (2 * i)) & 3;
+  let now: Place[] = [
+    {
+      at: code(w.start),
+      whole: 0,
+      left: learners.reduce((x, p, i) => x | (people[p].need! << (2 * i)), 0),
+      states: [{ bad: 0, purse: money?.purse ?? 0, evening: null, before: null }],
+    },
+  ];
+  for (let d = 0; d < days; d++) {
+    const next = new Map<string, Place>(),
+      /* the days that remain after this one */
+      remain = learners.map((p) => (people[p].leaves ?? days) - d - 1);
+    for (const from of now)
+      for (const at of without.moves ? [from.at] : reach(d, from.at))
+        for (const [price, cheap, good, x, byHand] of shop(d, at, from.whole)) {
+          if (without.ahead && at !== from.at && count(x) >= count(ill(d, from.at, from.whole | cheap | good)))
+            continue;
+          /* who could learn tomorrow, and what the others bring */
+          const can: number[] = [];
+          let base = 0;
+          for (const [p, one] of people.entries()) {
+            if ((x >> p) & 1 || gone(w, p, d) || (byHand && p === hand)) continue;
+            const i = learners.indexOf(p);
+            if (i >= 0 && left(from.left, i)) can.push(i);
+            else base += (one.earn ?? 0) + (i >= 0 ? (money?.raise ?? 0) : 0);
+          }
+          for (let u = 0; u < 1 << can.length; u++) {
+            let earned = base,
+              rest = from.left;
+            for (const [j, i] of can.entries())
+              if ((u >> j) & 1) rest -= 1 << (2 * i);
+              else earned += people[learners[i]].earn ?? 0;
+            if (remain.some((n, i) => left(rest, i) > Math.max(0, n))) continue;
+            const whole = from.whole | good,
+              key = `${at} ${whole} ${rest}`;
+            for (const s of from.states) {
+              const bad = s.bad + count(x),
+                purse = money ? s.purse - price + earned - money.soup : 0;
+              if (bad > most || (money && (s.purse < price || purse < 0))) continue;
+              const place = next.get(key) ?? { at, whole, left: rest, states: [] };
+              next.set(key, place);
+              if (place.states.some((y) => y.bad <= bad && y.purse >= purse)) continue;
+              place.states = place.states.filter((y) => y.bad < bad || y.purse > purse);
+              place.states.push({
+                bad,
+                purse,
+                evening: { at: beds.get(at)!, cheap, good, ill: x, purse },
+                before: s,
+              });
+            }
+          }
+        }
+    now = [...next.values()];
+  }
+  const best = now
+    .flatMap((q) => q.states)
+    .reduce<State | null>((a, b) => (!a || b.bad < a.bad || (b.bad === a.bad && b.purse > a.purse) ? b : a), null);
+  if (!best) return null;
+  const plan: Evening[] = [];
+  for (let s: State | null = best; s?.evening; s = s.before) plan.unshift(s.evening);
+  return { bad: best.bad, plan };
+};
+
+/* ---------- a week that is being played ---------- */
+export interface Now {
+  /** The evening that comes next. */
+  d: number;
+  /** The cabin of each. */
+  at: number[];
+  /** Bad nights so far. */
+  bad: number;
+  over: "" | "won" | "lost";
+}
+export const begin = (w: Week): Now => ({ d: 0, at: w.start.slice(), bad: 0, over: "" });
+/** May they lie like this tonight? */
+export const may = (w: Week, s: Now, at: number[]) => moves(w, s.d, s.at).some((a) => a.join() === at.join());
+/** A night, and the morning after it. */
+export const sleep = (w: Week, s: Now, at: number[]): Now => {
+  const bad = s.bad + count(badly(w, s.d, at, 0)),
+    d = s.d + 1;
+  return { d, at: at.slice(), bad, over: bad > w.bad ? "lost" : d === w.nights.length ? "won" : "" };
+};
+/** What is left of the week, as a week of its own. */
+export const remaining = (w: Week, s: Now): Week => {
+  const later = (day: number | undefined) => day && Math.max(0, day - s.d);
+  return {
+    ...w,
+    start: s.at,
+    nights: w.nights.slice(s.d),
+    faults: w.faults.map((f) => ({ ...f, from: later(f.from) })),
+    people: w.people.map((p) => ({ ...p, leaves: later(p.leaves), comes: later(p.comes) })),
+  };
+};
+/** The fewest bad nights this week can still end with, or null when that is more than `most`. */
+export const fewest = (w: Week, s: Now, most = w.bad): number | null => {
+  const rest = solve(remaining(w, s), most - s.bad);
+  return rest && rest.bad + s.bad;
+};
+/** 3 when it can't be done better, 2 with one bad night more, 1 for everybody else who came to the harbour. */
+export const starsFor = (w: Week, bad: number) => {
+  const best = solve(w)!.bad;
+  return bad <= best ? 3 : bad === best + 1 ? 2 : 1;
+};

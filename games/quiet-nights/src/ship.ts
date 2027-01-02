@@ -1,0 +1,369 @@
+// The ship, cut open, as one sees it from the quay: cabins, beds, who lies in them, the weather. What happens is in main.ts.
+// Everything is measured in the ship's own points: it is 360 wide, whatever the screen.
+import { TAU, clamp, still, t } from "../../../shared/kit";
+import { HOT, NOISE, WET, gone } from "./rules";
+import type { Week } from "./rules";
+
+/* ---------- who is aboard ---------- */
+export const CREW: Record<string, { name: string; is: string }> = {
+  gregor: { name: "Gregor", is: "Gregor, the stoker. Heat is nothing to him." },
+  nila: { name: "Nila", is: "Nila oils the engine. She sleeps through any heat." },
+  henrik: { name: "Henrik", is: "Henrik, the fisherman. He doesn't mind getting wet." },
+  amara: { name: "Amara", is: "Amara, at the helm in any weather. She doesn't mind getting wet." },
+};
+const pictures: Record<string, HTMLImageElement> = {};
+const load = (name: string, src: string) =>
+  new Promise<void>((done) => {
+    const i = (pictures[name] = new Image());
+    i.onload = i.onerror = () => done();
+    i.src = src;
+  });
+/** 0 asleep, 1 too hot, 2 wet, 4 at work. */
+export const loadPictures = () =>
+  Promise.all([
+    ...["ship", "fan-0", "port-0", ...Object.keys(CREW).flatMap((k) => [0, 1, 2, 4].map((n) => `${k}-${n}`))].map((n) =>
+      load(n, `${n}.webp`),
+    ),
+    ...Object.entries(ICON).map(([k, svg]) => load(k, `data:image/svg+xml,${encodeURIComponent(svg)}`)),
+  ]);
+
+/* ---------- small signs: the same in the calendar and on the beds ---------- */
+const svg = (inside: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24">${inside}</svg>`;
+export const ICON = {
+  sun: svg(
+    '<g stroke="#ff8a1f" stroke-width="2.400" stroke-linecap="round"><path d="M12 1.800v2.600M12 19.600v2.600M1.800 12h2.600M19.600 12h2.600M4.800 4.800l1.800 1.800M17.400 17.400l1.800 1.800M19.200 4.800l-1.800 1.800M6.600 17.400l-1.800 1.800"/></g><circle cx="12" cy="12" r="5.400" fill="#ffc02e" stroke="#ff8a1f" stroke-width="1.500"/>',
+  ),
+  rain: svg(
+    '<path d="M6.500 14a4 4 0 0 1 .4-8 5.400 5.400 0 0 1 10.300.9A3.600 3.600 0 0 1 17 14z" fill="#b9cde2" stroke="#55708c" stroke-width="1.400"/><path d="M8 16.500l-1.300 4M12.500 16.500l-1.300 4M17 16.500l-1.300 4" stroke="#3aa0ff" stroke-width="2.300" stroke-linecap="round"/>',
+  ),
+  calm: svg(
+    '<path d="M19 14.500A8 8 0 1 1 10 4.500a6.500 6.500 0 0 0 9 10z" fill="#dfe8ff" stroke="#7d93c4" stroke-width="1.400"/>',
+  ),
+  anchor: svg(
+    '<g fill="none" stroke="#ffd667" stroke-width="2.300" stroke-linecap="round"><path d="M12 6.500V20M7.500 10.500h9M4 14c1 4 4 6 8 6s7-2 8-6"/><circle cx="12" cy="4.200" r="2.200"/></g>',
+  ),
+  heart: svg(
+    '<path d="M12 20.500C4 14.500 2.500 11 2.500 8.300A5 5 0 0 1 12 6.300a5 5 0 0 1 9.500 2c0 2.700-1.500 6.200-9.500 12.200z" fill="#ff5a4d" stroke="#5c120c" stroke-width="1.600"/>',
+  ),
+};
+const SIGNS: [number, keyof typeof ICON][] = [
+  [HOT, "sun"],
+  [WET, "rain"],
+];
+/** What a night brings, as pictures. */
+export const nightIcons = (night: number) =>
+  night ? SIGNS.flatMap(([bit, k]) => (night & bit ? [ICON[k]] : [])).join("") : ICON.calm;
+/** What matters in this week at all: whoever stands something that never comes has no sign for it. */
+const matters = (w: Week) =>
+  w.faults.reduce((x, f) => (w.nights.some((n) => n & f.kind) ? x | f.kind : x), 0) |
+  (w.people.some((p) => p.snores) ? NOISE : 0);
+
+/* ---------- where things are ---------- */
+const TOP = 172,
+  CABIN = 136.4,
+  /** The picture: 2.5 dots for each point. It has two cabins, for a third the upper one is drawn twice. */
+  DOTS = 2.5;
+export const bedAt = (bed: number): [number, number] => [bed % 2 ? 289 : 73, 276 + CABIN * (bed >> 1)];
+/** Fan and porthole hang between the beds. */
+export const faultAt = (w: Week, i: number): [number, number] => [
+  w.faults[i].kind === HOT ? 153 : 208,
+  207 + CABIN * w.faults[i].cabin,
+];
+export interface View {
+  /** Points of the screen for one of the ship, and where its corner is: in the evening, and in the morning, when the deck has to be seen. */
+  k: number;
+  x: number;
+  y: number;
+  yDay: number;
+  w: number;
+  h: number;
+  dots: number;
+}
+/** high, low: what the calendar above and the words below take. In the evening every cabin is in between, as large as it can be. */
+export const fit = (cabins: number, w: number, h: number, high: number, low: number, dots: number): View => {
+  const room = h - high - low,
+    inside = cabins * CABIN,
+    k = Math.min(w / 360, 1.9, room / (inside + 14), Math.max(1, room / (TOP - 62 + inside + 16))),
+    all = (TOP - 62 + inside + 110) * k,
+    floor = h - low - (TOP + inside + 8) * k,
+    yDay = high - 62 * k,
+    /* a tall screen: the whole ship, a little below the middle */
+    y = room > all ? yDay + (room - all) * 0.62 : Math.min(floor, yDay);
+  return { k, x: (w - 360 * k) / 2, y, yDay: Math.max(y, yDay), w, h, dots };
+};
+
+/* ---------- drawing ---------- */
+export interface Scene {
+  w: Week;
+  d: number;
+  mode: "plan" | "night" | "day";
+  /** Seconds in this night or morning. */
+  T: number;
+  /** Who sleeps badly, and from what. */
+  why: number[];
+  /** Where everybody lies, on the way to their bed. */
+  lie: [number, number][];
+  held: { p: number; x: number; y: number } | null;
+  /** The bed under the finger, or -1. */
+  aim: number;
+  /** Tapped, and waits for a bed. */
+  picked: number;
+}
+const sprite = (
+  g: CanvasRenderingContext2D,
+  name: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  alpha = 1,
+  turn = 0,
+) => {
+  const i = pictures[name];
+  if (!i?.width) return;
+  g.save();
+  g.globalAlpha *= alpha;
+  g.translate(x, y);
+  if (turn) g.rotate(turn);
+  g.drawImage(i, -w / 2, -h / 2, w, h);
+  g.restore();
+};
+const pill = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, c: string) => {
+  g.fillStyle = c;
+  g.beginPath();
+  g.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+  g.fill();
+};
+const words = (g: CanvasRenderingContext2D, s: string, x: number, y: number, px: number, c: string) => {
+  g.fillStyle = c;
+  g.font = `${px}px "Luckiest Guy", "Arial Black", sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(s, x, y);
+};
+const sky = (g: CanvasRenderingContext2D, v: View, s: Scene, now: number) => {
+  const night = s.w.nights[s.d],
+    dark = s.mode === "night" ? Math.min(1, s.T * 1.6) : s.mode === "day" ? Math.max(0, 1 - s.T * 2) : 0,
+    [a, b] =
+      s.mode === "day"
+        ? ["#5aa6d8", "#cfe6ee"]
+        : night & WET
+          ? ["#2b3a4d", "#6f8394"]
+          : night & HOT
+            ? ["#a8452c", "#ffc06a"]
+            : ["#33517d", "#e0a878"],
+    c = g.createLinearGradient(0, 0, 0, v.h * 0.8);
+  c.addColorStop(0, a);
+  c.addColorStop(1, b);
+  g.fillStyle = c;
+  g.fillRect(0, 0, v.w, v.h);
+  if (night & HOT && s.mode !== "day") {
+    const x = v.w * 0.82,
+      y = v.y + 100 * v.k,
+      r = g.createRadialGradient(x, y, 4, x, y, 90 * v.k);
+    r.addColorStop(0, "#fff0c0");
+    r.addColorStop(0.24, "#ffc35acc");
+    r.addColorStop(1, "#ffb04000");
+    g.fillStyle = r;
+    g.fillRect(0, 0, v.w, v.h);
+  }
+  if (dark) {
+    g.fillStyle = `rgba(7,15,34,${0.72 * dark})`;
+    g.fillRect(0, 0, v.w, v.h);
+  }
+  /* the sea */
+  const y0 = v.y + (TOP + s.w.beds.length * CABIN - 33) * v.k,
+    rough = night & WET && s.mode !== "day" ? 1.9 : 1;
+  for (const [i, c] of (s.mode === "night" ? ["#10293a", "#0b1d2b"] : ["#1d4a5e", "#153848"]).entries()) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.moveTo(0, v.h);
+    for (let x = 0; x <= v.w + 12; x += 12)
+      g.lineTo(
+        x,
+        y0 +
+          i * 22 * v.k +
+          (Math.sin((x * 0.03) / v.k + now * (1.3 + i * 0.5) + i * 2) * 4 +
+            Math.sin((x * 0.011) / v.k - now * 0.8) * 3) *
+            v.k *
+            rough,
+      );
+    g.lineTo(v.w, v.h);
+    g.fill();
+  }
+};
+const hull = (g: CanvasRenderingContext2D, cabins: number) => {
+  const i = pictures.ship;
+  if (!i?.width) return;
+  const part = (from: number, high: number, y: number) =>
+    /* half a point more, or a line shines through between two parts */
+    g.drawImage(i, 0, from * DOTS, 900, (high + 0.4) * DOTS, 0, y, 360, high + 0.4);
+  part(0, TOP, 0);
+  for (let c = 0; c < cabins - 1; c++) part(TOP, CABIN, TOP + c * CABIN);
+  part(TOP + CABIN, 559.6 - TOP - CABIN, TOP + (cabins - 1) * CABIN);
+};
+const faults = (g: CanvasRenderingContext2D, s: Scene, now: number) => {
+  for (const [i, f] of s.w.faults.entries()) {
+    const [x, y] = faultAt(s.w, i),
+      tonight = s.mode !== "day" && s.d >= (f.from ?? 0) && !!(s.w.nights[s.d] & f.kind),
+      shade = g.createRadialGradient(x, y, 12, x, y, 38);
+    shade.addColorStop(0, "rgba(20,14,8,.62)");
+    shade.addColorStop(0.7, "rgba(20,14,8,.34)");
+    shade.addColorStop(1, "rgba(20,14,8,0)");
+    g.fillStyle = shade;
+    g.fillRect(x - 38, y - 38, 76, 76);
+    if (f.kind === HOT) sprite(g, "fan-0", x, y, 88, 88, 1, still ? 0 : Math.sin(now * 1.6) * 0.1);
+    else sprite(g, "port-0", x, y, 86, 86);
+    if (!tonight) continue;
+    if (f.kind === WET) {
+      g.fillStyle = "#8fd2f0cc";
+      for (let k = 0; k < 14; k++) {
+        const q = (now * 1.5 + k / 14) % 1,
+          side = k % 2 ? 1 : -1;
+        g.beginPath();
+        g.arc(x + 3 + side * q * (10 + ((k * 7) % 46)), y - 2 - Math.sin(q * 3.1) * 15 + q * q * 74, 2.4 - q, 0, TAU);
+        g.fill();
+      }
+    } else {
+      g.fillStyle = `rgba(255,70,10,${0.15 + 0.04 * Math.sin(now * 2)})`;
+      g.fillRect(20, TOP + CABIN * f.cabin, 321, CABIN - 12);
+    }
+    if (s.mode === "plan") {
+      const u = 0.5 + 0.5 * Math.sin(now * 5);
+      g.strokeStyle = `rgba(255,96,60,${0.45 + 0.5 * u})`;
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.arc(x, y + 1, 27 + u * 1.5, 0, TAU);
+      g.stroke();
+    }
+  }
+};
+/** Somebody in bed. state: 0 asleep, or what keeps them awake. */
+const sleeper = (g: CanvasRenderingContext2D, s: Scene, p: number, x: number, y: number, now: number, big = 1) => {
+  const why = s.why[p],
+    state = why === HOT ? 1 : why === WET ? 2 : 0,
+    toss = why && !still ? Math.sin(now * (why === WET ? 26 : 3) + p) * (why === WET ? 0.7 : 1.2) : 0,
+    size = big * (why || still ? 1 : 1 + Math.sin(now * 1.7 + p * 2) * 0.006),
+    h = 133 * size;
+  sprite(g, `${s.w.people[p].who}-${state}`, x + toss, y - h * 0.846 + h / 2, 111 * size, h);
+  if (!state)
+    for (let k = 0; k < 3; k++) {
+      const q = (now * 0.45 + k / 3 + p * 0.2) % 1;
+      words(g, "Z", x + 20 + q * 13, y - 72 - q * 16, 8 + q * 6, `rgba(255,255,255,${(1 - q) * 0.9})`);
+    }
+  else if (why === HOT) {
+    g.fillStyle = "#9fdcff";
+    for (let k = 0; k < 3; k++) {
+      const q = (now * 0.9 + k / 3) % 1;
+      g.beginPath();
+      g.arc(x - 14 + k * 13, y - 84 + q * 20, 1.9, 0, TAU);
+      g.fill();
+    }
+  }
+};
+/** The board at the foot of the bed: the name, and what they sleep through. */
+const board = (g: CanvasRenderingContext2D, s: Scene, p: number, x: number, y: number) => {
+  const one = s.w.people[p],
+    signs = SIGNS.filter(([bit]) => one.minds & matters(s.w) & bit),
+    name = t(CREW[one.who].name);
+  g.font = '15px "Luckiest Guy", "Arial Black", sans-serif';
+  const wide = g.measureText(name).width,
+    all = wide + signs.length * 24;
+  pill(g, x, y + 14, all + 20, 26, s.why[p] ? "#7a1f14f2" : "#0f1b29f2");
+  words(g, name, x - all / 2 + wide / 2, y + 15, 15, "#fff");
+  for (const [i, [, icon]] of signs.entries()) {
+    const sx = x - all / 2 + wide + 14 + i * 24;
+    g.fillStyle = "#e9ffe0";
+    g.strokeStyle = "#58b947";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(sx, y + 14, 10.5, 0, TAU);
+    g.fill();
+    g.stroke();
+    sprite(g, icon, sx, y + 14, 16, 16);
+  }
+};
+export const heart = (g: CanvasRenderingContext2D, x: number, y: number, size: number, alpha = 1) =>
+  sprite(g, "heart", x, y, size, size, alpha);
+
+/** How far the view has gone up to the deck: 0 in the evening, 1 in the middle of the morning. */
+const up = (s: Scene) => {
+  const q = s.mode === "day" ? clamp(Math.min(s.T / 0.45, (MORNING - s.T) / 0.4), 0, 1) : 0;
+  return q * q * (3 - 2 * q);
+};
+/** Seconds that a night and a morning take. */
+export const NIGHT = 2.6,
+  MORNING = 2.3;
+export const draw = (g: CanvasRenderingContext2D, v: View, s: Scene, now: number) => {
+  const cabins = s.w.beds.length,
+    night = s.w.nights[s.d],
+    oy = v.y + (v.yDay - v.y) * up(s),
+    keel = oy + (TOP + cabins * CABIN) * v.k;
+  g.setTransform(v.dots, 0, 0, v.dots, 0, 0);
+  sky(g, { ...v, y: oy }, s, now);
+  g.save();
+  if (!still) {
+    g.translate(v.w / 2, keel);
+    g.rotate(Math.sin(now * 0.9) * (night & WET && s.mode !== "day" ? 0.009 : 0.004));
+    g.translate(-v.w / 2, -keel);
+  }
+  g.translate(v.x, oy);
+  g.scale(v.k, v.k);
+  hull(g, cabins);
+  faults(g, s, now);
+  const aboard = s.w.people.map((_, p) => p).filter((p) => !gone(s.w, p, s.d)),
+    awake = (p: number) => s.mode === "day" && !s.why[p];
+  for (const p of aboard) if (!awake(p) && s.held?.p !== p) sleeper(g, s, p, ...s.lie[p], now);
+  if (s.mode === "night") {
+    g.fillStyle = `rgba(6,12,34,${0.38 * Math.min(1, s.T * 2, (NIGHT - s.T) * 3)})`;
+    g.fillRect(14, TOP - 4, 334, cabins * CABIN + 2);
+  }
+  for (const p of aboard) if (!awake(p) && s.held?.p !== p) board(g, s, p, ...s.lie[p]);
+  if (s.mode === "plan") {
+    /* what it costs, before it is night */
+    for (const p of aboard)
+      if (s.why[p] && s.held?.p !== p) {
+        const [x, y] = s.lie[p],
+          beat = still ? 1 : 1 + 0.08 * Math.sin(now * 6);
+        pill(g, x - 35, y - 88, 42, 25, "#2a0f0cf0");
+        words(g, "−1", x - 45, y - 87, 15, "#ffd9d2");
+        heart(g, x - 25, y - 88, 18 * beat);
+      }
+    for (const b of new Set([s.aim, s.picked >= 0 && !s.held ? s.picked : -1])) {
+      if (b < 0) continue;
+      const [x, y] = b === s.aim ? bedAt(b) : s.lie[b];
+      g.strokeStyle = "#ffe08a";
+      g.lineWidth = 3.5;
+      g.beginPath();
+      g.roundRect(x - 53, y - 104, 106, 134, 14);
+      g.stroke();
+    }
+    if (s.held) {
+      sleeper(g, s, s.held.p, s.held.x, s.held.y, now, 1.1);
+      board(g, s, s.held.p, s.held.x, s.held.y + 4);
+    }
+  }
+  if (s.mode === "day") {
+    const at = aboard.filter(awake),
+      a = Math.min(1, s.T * 2.4, (MORNING - s.T) * 3);
+    for (const [i, p] of at.entries()) {
+      const x = [62, 128, 232, 298, 30, 330][at.length < 3 ? i + 1 : i],
+        step = still ? 0 : Math.abs(Math.sin(now * 5 + i)) * 2.4;
+      sprite(g, `${s.w.people[p].who}-4`, x, 103 - step + (1 - a) * 20, 72, 105.6, a);
+    }
+  }
+  g.restore();
+  if (night & WET && s.mode !== "day" && !still) {
+    g.strokeStyle = "rgba(190,215,240,.38)";
+    g.lineWidth = 1.3;
+    g.beginPath();
+    for (let k = 0; k < 46; k++) {
+      const x = ((k * 83.7 + now * 60) % (v.w + 40)) - 20,
+        y = (k * 151.3 + now * 620) % Math.max(60, v.y + 165 * v.k);
+      g.moveTo(x, y);
+      g.lineTo(x - 3, y + 13);
+    }
+    g.stroke();
+  }
+};

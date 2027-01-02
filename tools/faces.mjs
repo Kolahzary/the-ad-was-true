@@ -103,6 +103,7 @@ export const LEVELS = {
     list: (m) => m.slides,
     but: ["name", "text", "place", "star", "cuts", "gold"],
   },
+  "quiet-nights": { save: "ship", from: "weeks.ts", list: (m) => m.weeks },
   "under-the-sand": { save: "sand", from: "maps.ts", list: (m) => m.maps, but: ["text", "left"] },
   "whole-cakes-only": { save: "cakes", from: "days.ts", list: (m) => m.days, but: ["text", "par"] },
 };
@@ -134,6 +135,7 @@ export const SETS = {
   "one-more-soldier": [14, 12],
   "picnic-panic": [8],
   "pull-the-pin": [30, 15, 15, 15],
+  "quiet-nights": [1],
   "save-the-dog": [30, 25, 100],
   "save-the-king": [25, 15, 15, 10],
   "slide-the-glass": [30, 15, 10],

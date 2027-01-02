@@ -1,0 +1,28 @@
+{
+  "name": "quiet-nights",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "weeks.ts": [
+      "name",
+      "title",
+      "blurb"
+    ],
+    "ship.ts": [
+      "name",
+      "is"
+    ],
+    "main.ts": [
+      "LINES",
+      "DAYS",
+      "SHORT"
+    ]
+  }
+}
