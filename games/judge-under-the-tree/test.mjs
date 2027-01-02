@@ -139,6 +139,28 @@ for (const c of cases) {
       }
     }
   }
+  /* whom it tends to be: whoever proves it always ends there, and two tests without a thought prove it no more often than before */
+  if (c.tends) {
+    const y = c.who.indexOf(c.tends),
+      tends = (did) => ((R.folk(did) >> y) & 1) === 1,
+      none = () => false;
+    const last = new Set();
+    const proved = (s) => {
+      if (sure(sol, s)) return last.add(R.guilty(sol.all, s.open)[0]);
+      for (const [t, a, b] of sol.ways(s))
+        for (let turn = 0; turn < 6; turn++) proved(R.tryIt(c, s, t, a, b, turn, sol, tends));
+    };
+    proved(s0);
+    ok(last.size && [...last].every(tends), c.id, "can be proved without ending with", c.tends);
+    const lucky = (who, s = s0) =>
+      sure(sol, s)
+        ? 1
+        : c.tests.reduce(
+            (sum, _, t) => sum + (R.wont(c, s, t) ? 0 : lucky(who, R.tryIt(c, s, t, 0, 0, 0, sol, who))),
+            0,
+          );
+    ok(lucky(tends) <= lucky(none), c.id, "got easier because of", c.tends, lucky(tends), lucky(none));
+  }
   /* people who don't think */
   const lazy = c.tries ? Object.fromEntries(Object.entries(LAZY).map(([k, f]) => [k, rate(c, sol, f(c, sol))])) : {};
   const at = cases.indexOf(c);

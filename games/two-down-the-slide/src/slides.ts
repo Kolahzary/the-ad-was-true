@@ -304,7 +304,6 @@ export const slides: Plan[] = [
     text: "The slide parts. Yellow on the sign is short and narrow, blue is long and wide. Sit on the side you want.",
     place: "garden",
     gold: true,
-    kind: true,
     star: 30.5,
     pieces: [
       go(52, 0.16, { wide: 3.4 }),
@@ -337,7 +336,6 @@ export const slides: Plan[] = [
     text: "Sparklers push you along. A duck splashes one out, a deep fall all three. Blue arrows point to deep falls.",
     place: "candy",
     fire: true,
-    kind: true,
     star: 28.8,
     pieces: [
       go(56, 0.16, { on: [duck(22, 0.7), jet(36, 0.3)] }),
@@ -370,7 +368,6 @@ export const slides: Plan[] = [
     text: "Two ways on ice. Whoever makes up their mind late slides past.",
     place: "ice",
     grip: 0.5,
-    kind: true,
     star: 27.5,
     pieces: [
       go(60, 0.16, { wide: 3.4 }),
@@ -405,7 +402,6 @@ export const slides: Plan[] = [
     text: "A bowl of fire lights all three sparklers again. It stands on the long way: look at the sign.",
     place: "sea",
     fire: true,
-    kind: true,
     star: 29.6,
     pieces: [
       go(56, 0.16, { wide: 3.4, on: [duck(34, 0.1), duck(23, -0.1)] }),
@@ -441,7 +437,6 @@ export const slides: Plan[] = [
     text: "The wind turns every five seconds and blows right across the narrow way.",
     place: "sea",
     wind: [5, 5],
-    kind: true,
     star: 31,
     pieces: [
       go(44, 0.16, { wide: 3.4, on: [jet(35, 0.1)] }),
@@ -472,7 +467,6 @@ export const slides: Plan[] = [
     text: "The bowl is a long way round this time. How many of yours still burn?",
     place: "sea",
     fire: true,
-    kind: true,
     star: 29,
     pieces: [
       go(44, 0.16, { wide: 3.4, on: [duck(16, 0.4), duck(34, 0.3)] }),
@@ -508,7 +502,6 @@ export const slides: Plan[] = [
     text: "Two forks, and a hole in between. Be quick when you get there.",
     place: "garden",
     fire: true,
-    kind: true,
     star: 30,
     pieces: [
       go(60, 0.16, { wide: 3.4, on: [duck(25, 0.1)] }),
@@ -546,7 +539,6 @@ export const slides: Plan[] = [
     text: "Two forks, three sparklers and a bowl of fire. Is it worth going round for it?",
     place: "night",
     fire: true,
-    kind: true,
     star: 28,
     pieces: [
       go(56, 0.16, { wide: 3.4 }),
@@ -582,7 +574,6 @@ export const slides: Plan[] = [
     text: "Nothing holds you here, on the long way as little as on the short one.",
     place: "garden",
     bare: true,
-    kind: true,
     star: 28,
     pieces: [
       go(60, 0.16, { wide: 3.4, on: [jet(10, 0.7), duck(18, 0.6)] }),
@@ -620,7 +611,6 @@ export const slides: Plan[] = [
     text: "Three forks, fire and ducks. Nobody finds the best way at once.",
     place: "candy",
     fire: true,
-    kind: true,
     star: 40,
     pieces: [
       go(48, 0.16, { wide: 3.4, on: [jet(34, 0.4), duck(22, -0.5)] }),

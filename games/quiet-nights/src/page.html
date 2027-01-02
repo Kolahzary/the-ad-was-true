@@ -136,6 +136,15 @@
       .crowded #shop > .work {
         flex-basis: 64px;
       }
+      /* "Porthole in the middle" is as wide as its two buttons, and in two lines it would push them down */
+      .crowded #shop > :not(.work) h3 {
+        margin: 0 -5px 2px;
+        white-space: nowrap;
+      }
+      /* all of one size, or the buttons below them stand at two heights */
+      .crowded #shop h3 {
+        font-size: clamp(11px, 3.4vw, 13px);
+      }
       .packed #shop > .work {
         flex-basis: 54px;
       }

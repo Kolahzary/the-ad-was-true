@@ -492,7 +492,8 @@ Bugs and ideas for later are in the issues.
   days a careful player gets all three stars and one who only follows the arrow feeds everybody too, and somebody who does nothing never does.
   `node test.mjs table` in its folder prints how long each of them needs.
 - **Two down the slide:** the same rules for both, whoever is first, in front or a computer: nobody is moved ahead or gets faster because
-  of a lead. A simulated player who is new lands the jumps with a sign, good ones save time with them, and one comes down where the
+  of a lead. Whoever falls off again at once is put down a little further on, so a finger that only swings gets down every slide too, and
+  falling is never quicker than sliding. A simulated player who is new lands the jumps with a sign, good ones save time with them, and one comes down where the
   green ring says. `node test.mjs table` in its folder prints times and jumps, `node test.mjs cuts` finds the jumps of the first ten again
   after a change. On the other ten whoever chooses well gets the third star, and whoever always takes the short way, always the long one,
   every jump or none doesn't.
