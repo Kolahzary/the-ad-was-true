@@ -909,7 +909,7 @@ const start = (stored, { host = "a.b", navigator = {} } = {}) => {
       marked: false,
       getAttribute: () => href,
       closest: (q) => ({ "a.game": t, ul: all })[q] ?? null,
-      querySelector: (q) => ({ b: id(b), img: { getAttribute: () => src }, h2: { textContent: name }, ".pic": pic })[q],
+      querySelector: (q) => ({ b: id(b), img: { dataset: { src } }, h2: { textContent: name }, ".pic": pic })[q],
     };
     const pic = {
       querySelector: () => (t.marked ? { remove: () => (t.marked = false) } : null),
@@ -926,10 +926,12 @@ const start = (stored, { host = "a.b", navigator = {} } = {}) => {
     },
     innerWidth: 360,
     innerHeight: 640,
+    /* when the pictures come is looked at in a browser, too: "near pictures" */
+    IntersectionObserver: class {},
     document: {
       getElementById: id,
       /* the order of the tiles and the hearts on them are looked at in a browser, see "hearts" in tools/browser.mjs */
-      querySelectorAll: (q) => ({ "[data-like]": [], "#more [data-like]": [], "#more button": [], ".mine [data-send]": [] })[q] ?? tiles, // prettier-ignore
+      querySelectorAll: (q) => ({ "img[data-src]": [], "[data-like]": [], "#more [data-like]": [], "#more button": [], ".mine [data-send]": [] })[q] ?? tiles, // prettier-ignore
       querySelector: () => null,
       createElement: () => list(),
     },
