@@ -137,8 +137,14 @@ if (what === "table-of") {
       return picnic.enough();
     };
     check(
-      rich(0, 5) && !rich(9999, 5, true) && !rich(399, 4) && rich(400, 4) && !rich(599, 3) && rich(600, 3),
-      "coins can't help only when every plate has a bottle and the rest of their growing is paid for",
+      rich(0, 5) &&
+        !rich(1759, 5, true) &&
+        rich(1760, 5, true) &&
+        !rich(399, 4) &&
+        rich(400, 4) &&
+        !rich(599, 3) &&
+        rich(600, 3),
+      "coins can't help only when the biggest bottle on every plate is paid for, also on an empty one",
     );
 
     /* ---------- the saved picnic ---------- */
