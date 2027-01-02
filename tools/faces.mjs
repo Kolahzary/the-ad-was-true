@@ -134,7 +134,7 @@ export const SETS = {
   "one-more-soldier": [14, 12],
   "picnic-panic": [8],
   "pull-the-pin": [30, 15, 15, 15],
-  "save-the-dog": [30, 25, 100],
+  "save-the-dog": [30, 25, 100, 10],
   "save-the-king": [25, 15, 15, 10],
   "slide-the-glass": [30, 15, 10],
   "small-fish-big-sea": [15, 10],

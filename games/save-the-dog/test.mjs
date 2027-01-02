@@ -366,12 +366,12 @@ if (what === "days") {
 }
 if (share === "0") {
   check(
-    ids.length === 155 &&
+    ids.length === 165 &&
       chapters.every((c) => c.levels.length === 5) &&
-      Object.keys(levels).length === 155 &&
-      new Set(chapters.map((c) => c.id)).size === 31 &&
+      Object.keys(levels).length === 165 &&
+      new Set(chapters.map((c) => c.id)).size === 33 &&
       ids.every((id) => levels[id]?.id === id),
-    "155 levels, all in a chapter",
+    "165 levels, all in a chapter",
   );
   const ad = drawn(levels[ids[0]], [AD_LINE], RATES[60]);
   check(ad.reason?.startsWith("The bees got"), "fake ad:", ad.reason ?? "SURVIVED");
@@ -527,6 +527,41 @@ for (const [i, id] of ids.entries()) {
   if (mostArches !== undefined) {
     const arches = lazily(level, smallArches(level, 30));
     check(arches <= mostArches, id.padEnd(20), `small arches ${arches} of 30, at most ${mostArches}`);
+  }
+  /* where there are flowers, a small shape is tried there too, because covering the flower is the next lazy idea. Without the flower the stored
+   * lines must lose, or it would be there for nothing, and a dot that only starts the clock must lose too */
+  if (level.flowers) {
+    const there = { ...level, dogs: level.flowers.map((f, n) => ({ id: `flower ${n}`, x: f.x, y: f.y + 15 })) },
+      [rings, lids, arches] = [tinyCircles(there, 30), smallRoofs(there), smallArches(there, 30)].map((l) =>
+        lazily(level, l),
+      ),
+      byHim = lazily(level, smallArches(level, 30)),
+      rooted = lazily(level, rootedArches(level, 60)),
+      dots = [20, 200, 380].filter((x) => playOut(level, { lines: [[{ x, y: 540 }]] }).outcome?.won).length,
+      bare = playOut({ ...level, flowers: [] }).outcome,
+      /* a stick as long as a finger is wide, somewhere: it must not be the road or the lid. Where a boulder can be stopped by one, that is the idea */
+      sticks = [];
+    for (let x = 20; x < 390; x += 12)
+      for (let y = 70, k = 0; y < 480; y += 17, k++) {
+        const [a, b] = [[7, 0], [0, 7], [5, 5], [5, -5]][(k + x / 4) % 4 | 0]; // prettier-ignore
+        if (playOut(level, { lines: [[{ x: x - a, y: y - b }, { x: x + a, y: y + b }]] }).outcome?.won) sticks.push(`${x},${y}`); // prettier-ignore
+      }
+    check(id === "keep-it-open" || sticks.length <= 2, id.padEnd(20), `short sticks that win: ${sticks.length} of 775, at most 2`, sticks.slice(0, 5).join(" ")); // prettier-ignore
+    check(
+      rings <= 2 && lids <= 2 && arches <= 2 && byHim <= 4 && rooted <= 4 && !dots && bare?.won === false,
+      id.padEnd(20),
+      `at the flower: circles ${rings} of 30, roofs ${lids} of 12, arches ${arches} of 30, at most 2 | arches at him ${byHim}, into the ground ${rooted} of 60, at most 4`,
+      `| only a dot: ${dots ? "WINS" : "loses"} | without the flower: ${bare?.won ? "WINS" : "loses"}`,
+    );
+  }
+  /* a good roof, and the hole under it is still open: the bees from below come up inside */
+  if (id === "buying-time") {
+    const dot = { points: [[200, 540], [204, 540]] }, // prettier-ignore
+      played = (first, delay) => playOut({ ...level, solution: { ...level.solution, strokes: [first, { ...level.solution.strokes[1], delay }] } }).outcome?.won, // prettier-ignore
+      when = [4.9, 5.5, 6.5, 7.5],
+      open = when.filter((t) => played(dot, t) !== false),
+      shut = when.filter((t) => played(level.solution.strokes[0], t));
+    check(!open.length && shut.length > 2, id.padEnd(20), `the same roof, hole open: wins ${open.length} of 4, hole shut: ${shut.length} of 4`); // prettier-ignore
   }
   if (SENT[id]) {
     const t = readTry(`dog=${id}&lines=${SENT[id]}&end=9000&stars=3&tries=1&hint=0&cheap=1&rules=${marks[id]}`, levels),
