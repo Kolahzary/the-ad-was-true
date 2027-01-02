@@ -6,7 +6,7 @@ import { fa } from "./words/fa.ts";
 import { tr } from "./words/tr.ts";
 import { langOf, live, ours } from "./languages.ts";
 import { known } from "./names.ts";
-import { inLang } from "./chat.ts";
+import { inLang, listed } from "./chat.ts";
 import { HERE, SITE, telegram } from "./pretend.mjs";
 import worker from "./worker.ts";
 
@@ -16,20 +16,22 @@ const check = (yes, ...t) => {
   },
   ALL = { en, tr, fa },
   LOOK = "l00k".repeat(10),
-  /* two games that are translated, whatever the website has by now */
-  list = tiles().map(({ tr: _, fa: __, ...g }) => ({
-    ...g,
-    ...{
-      "pull-the-pin": {
-        tr: { title: "Pimi Çek", text: "Altını ona ulaştır." },
-        fa: { title: "سنجاق رو بکش", text: "طلا رو بهش برسون." },
-      },
-      "save-the-dog": {
-        tr: { title: "Köpeği Kurtar", text: "Arılardan koru." },
-        fa: { title: "سگ رو نجات بده", text: "از زنبورها دورش نگه دار." },
-      },
-    }[g.game],
-  }));
+  /* two games that are translated, whatever the website has by now. One that is made in a language comes further down */
+  list = tiles()
+    .filter((g) => !g.only)
+    .map(({ tr: _, fa: __, ...g }) => ({
+      ...g,
+      ...{
+        "pull-the-pin": {
+          tr: { title: "Pimi Çek", text: "Altını ona ulaştır." },
+          fa: { title: "سنجاق رو بکش", text: "طلا رو بهش برسون." },
+        },
+        "save-the-dog": {
+          tr: { title: "Köpeği Kurtar", text: "Arılardan koru." },
+          fa: { title: "سگ رو نجات بده", text: "از زنبورها دورش نگه دار." },
+        },
+      }[g.game],
+    }));
 
 /* ---------- the sentences ---------- */
 const PERSIAN = /[\u0600-\u06ff]/,
@@ -116,6 +118,15 @@ for (const [langs, chosen, theirs, want] of [
   check(
     inLang(list).every((g, i) => g.title === list[i].title && !g.still),
     "English changes",
+  );
+  /* made in Turkish: in the lists of whoever speaks it, and not said to be in English there */
+  const more = [...list, { game: "zil", kind: "puzzles", title: "Çal Kapıyı", text: "...", only: "tr" }],
+    has = (l) => listed(inLang(more, l), l).find((g) => g.game === "zil");
+  check(has("tr")?.title === "Çal Kapıyı" && !has("tr").still, "a game made in Turkish is not in the Turkish list");
+  check(!has("fa") && !has("en") && !listed(inLang(more)).some((g) => g.only), "others see a game made in Turkish");
+  check(
+    inLang(more, "fa").some((g) => g.game === "zil"),
+    "its link opens it for nobody else",
   );
   /* a name is understood in any language and spelling */
   for (const said of ["pimi cek", "PİMİ ÇEK", "Pull the pin", "سنجاق رو بکش", "سنجاق رو بكش", "سنجاق‌رو بکش"])

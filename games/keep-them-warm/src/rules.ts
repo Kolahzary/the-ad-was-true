@@ -419,6 +419,12 @@ export const solve = (l: Night, s: State, most?: number) => {
   while (way === "more") way = q.run(1000);
   return { way, seen: q.seen };
 };
+/** The last of these hours from which somebody still gets through the night, as a place in the list. The first one always does. */
+export const lastGood = (l: Night, hours: State[]) => {
+  let i = hours.length - 1;
+  while (i > 0 && !solve(l, hours[i]).way) i--;
+  return i;
+};
 /** How it ends after these moves, or null if one of them can't be done. */
 export const after = (l: Night, s: State, way: Act[]) => {
   let q: State | null = s;

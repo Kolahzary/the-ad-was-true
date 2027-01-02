@@ -1,5 +1,5 @@
 // The stage: who and what is on it, and the little scripts that move them. Nothing here needs a page, so the tests can run every script.
-import { fits, THINGS } from "./things.ts";
+import { en, film, fits, THINGS } from "./things.ts";
 import type { Body, Mood, Pose } from "./art.ts";
 /** A script waits by `yield`, and gets back how many seconds went by. */
 export type Script = Generator<void, void, number>;
@@ -128,7 +128,7 @@ export function* take(S: Stage, what: string, sec = 0.7): Script {
 /** Out of his hands and into the world, where it was. */
 export const let_go = (S: Stage, more: Partial<Prop> = {}): Prop => {
   const h = S.hero,
-    p = add(S, h.hold ?? "KEY", h.x + h.face * 22, h.y - 40, more);
+    p = add(S, h.hold ?? en("KEY"), h.x + h.face * 22, h.y - 40, more);
   h.hold = undefined;
   h.pose = "stand";
   return p;
@@ -179,6 +179,7 @@ export function* wakes(S: Stage, b: Body | undefined, sec = 1.5): Script {
 export function* usual(S: Stage, word: string): Script {
   const h = S.hero,
     t = THINGS[word],
+    what = film(word),
     guard = S.others.guard ?? S.others.cook,
     d = h.face;
   if (t.kind === "act") {
@@ -187,8 +188,8 @@ export function* usual(S: Stage, word: string): Script {
   }
   if (t.kind === "guest") {
     S.cue("step");
-    if (word === "BEAST") {
-      const b = add(S, "BEAST", 420, h.y, { flip: true });
+    if (what === "BEAST") {
+      const b = add(S, en("BEAST"), 420, h.y, { flip: true });
       yield* to(b, { x: h.x + 60 }, 1, even);
       mood(h, "wow", "up");
       S.shake = 6;
@@ -203,7 +204,7 @@ export function* usual(S: Stage, word: string): Script {
     }
     yield* guest(S, t.who!, Math.min(310, h.x + 58));
     const g = S.others.guest!;
-    if (word === "OPERA") {
+    if (what === "OPERA") {
       mood(g, "sing", "up");
       S.cue("opera");
       S.say(t.say);
@@ -211,21 +212,21 @@ export function* usual(S: Stage, word: string): Script {
       S.shake = 5;
       yield* wait(0.7);
       yield* wakes(S, guard, 1.7);
-    } else if (word === "SUMO") {
+    } else if (what === "SUMO") {
       S.shake = 10;
       S.cue("thud");
       mood(h, "wow", "hop");
       S.say(t.say);
       yield* wait(1.4);
-    } else if (word === "TEAM") {
+    } else if (what === "TEAM") {
       mood(g, "happy", "up");
       mood(h, "happy", "up");
       S.cue("yay");
       S.say(t.say);
       yield* wait(1.4);
     } else {
-      mood(g, word === "BRIDE" ? "love" : "happy", word === "BRIDE" ? "up" : "stand");
-      mood(h, word === "BRIDE" ? "wow" : "fine", word === "BRIDE" ? "shrug" : "stand");
+      mood(g, what === "BRIDE" ? "love" : "happy", what === "BRIDE" ? "up" : "stand");
+      mood(h, what === "BRIDE" ? "wow" : "fine", what === "BRIDE" ? "shrug" : "stand");
       S.say(t.say);
       S.cue("talk");
       yield* wait(1.9);
@@ -249,12 +250,12 @@ export function* usual(S: Stage, word: string): Script {
     }
     case "beast": {
       const p = let_go(S, { flip: d < 0 }),
-        air = ["WASP", "BAT", "GNAT", "BIRD", "OWL", "CROW"].includes(word);
+        air = ["WASP", "BAT", "GNAT", "BIRD", "OWL", "CROW"].includes(what);
       yield* arc(p, h.x + d * 44, air ? h.y - 78 : h.y, 14, 0.35);
       S.cue("beast");
       S.say(t.say);
-      mood(h, ["PUMA", "ADDER", "SHARK", "WASP", "BEAR"].includes(word) ? "wow" : "fine", "stand");
-      if (word === "WASP") {
+      mood(h, ["PUMA", "ADDER", "SHARK", "WASP", "BEAR"].includes(what) ? "wow" : "fine", "stand");
+      if (what === "WASP") {
         /* it goes for him first */
         mood(h, "wow", "up");
         for (let i = 0; i < 4; i++) yield* to(p, { x: h.x + (i % 2 ? 26 : -26), y: h.y - 70 - i * 5 }, 0.24);
@@ -272,7 +273,7 @@ export function* usual(S: Stage, word: string): Script {
         return;
       }
       const end = d > 0 ? 410 : -50;
-      yield* to(p, { x: end, y: air ? h.y - 180 : h.y }, Math.abs(end - p.x) / (word === "SNAIL" ? 90 : 170), even);
+      yield* to(p, { x: end, y: air ? h.y - 180 : h.y }, Math.abs(end - p.x) / (what === "SNAIL" ? 90 : 170), even);
       gone(S, p, false);
       return;
     }
@@ -280,7 +281,7 @@ export function* usual(S: Stage, word: string): Script {
       const p = let_go(S);
       mood(h, "wow", "carry");
       yield* to(p, { y: h.y - 14, x: h.x + d * 9 }, 0.28, drop);
-      S.shake = word === "TON" || word === "ANCHOR" ? 14 : 8;
+      S.shake = what === "TON" || what === "ANCHOR" ? 14 : 8;
       S.cue("thud", p.x, h.y);
       S.say(t.say);
       mood(h, "dizzy", "hop");
@@ -290,7 +291,7 @@ export function* usual(S: Stage, word: string): Script {
       return;
     }
     case "noise": {
-      S.cue(word === "HORN" ? "horn" : word === "BELL" ? "bell" : "clank", h.x, h.y - 40);
+      S.cue(what === "HORN" ? "horn" : what === "BELL" ? "bell" : "clank", h.x, h.y - 40);
       S.shake = 5;
       S.say(t.say);
       mood(h, "wow", "carry");
@@ -303,7 +304,7 @@ export function* usual(S: Stage, word: string): Script {
       h.wear = word;
       /* one thing on his head at a time */
       const look = h.look;
-      if (look === "hatted" && !["BEARD", "SHAWL", "MASK", "BEAK", "TIE", "APRON"].includes(word)) h.look = "hero";
+      if (look === "hatted" && !["BEARD", "SHAWL", "MASK", "BEAK", "TIE", "APRON"].includes(what)) h.look = "hero";
       mood(h, "happy", "stand");
       S.cue("pop", h.x, h.y - 70);
       S.say(t.say);
@@ -334,7 +335,7 @@ export function* usual(S: Stage, word: string): Script {
       S.cue("thud", p.x, h.y);
       mood(h, "fine", "stand");
       S.say(t.say);
-      if (word === "CAR") S.cue("horn");
+      if (what === "CAR") S.cue("horn");
       yield* wait(1.9);
       gone(S, p);
       return;
@@ -355,10 +356,11 @@ function* acts(S: Stage, word: string): Script {
     d = h.face,
     look = h.look,
     say = () => S.say(THINGS[word].say),
+    what = film(word),
     guard = S.others.guard ?? S.others.cook;
-  switch (word) {
+  switch (what) {
     case "SPA": {
-      const p = add(S, "SPA", h.x, h.y - 14);
+      const p = add(S, en("SPA"), h.x, h.y - 14);
       p.s = 1.3;
       mood(h, "happy", "sit");
       S.cue("splash", h.x, h.y - 20);
@@ -368,7 +370,7 @@ function* acts(S: Stage, word: string): Script {
       return;
     }
     case "NOSE":
-      yield* take(S, "NOSE", 0.4);
+      yield* take(S, en("NOSE"), 0.4);
       h.hold = undefined;
       h.nose = 7;
       S.cue("honk");
@@ -378,13 +380,13 @@ function* acts(S: Stage, word: string): Script {
       h.nose = 0;
       return;
     case "RING":
-      yield* take(S, "RING", 0.4);
+      yield* take(S, en("RING"), 0.4);
       mood(h, "love", "kneel");
       say();
       yield* wait(1.8);
       return;
     case "GAME":
-      yield* take(S, "GAME", 0.3);
+      yield* take(S, en("GAME"), 0.3);
       say();
       for (let i = 0; i < 6; i++) {
         S.cue("beep");
@@ -396,7 +398,7 @@ function* acts(S: Stage, word: string): Script {
       return;
     case "PILLOW":
     case "NAP":
-      if (word === "PILLOW") yield* take(S, "PILLOW", 0.5);
+      if (what === "PILLOW") yield* take(S, en("PILLOW"), 0.5);
       h.hold = undefined;
       mood(h, "asleep", "sleep");
       say();
@@ -407,7 +409,7 @@ function* acts(S: Stage, word: string): Script {
       return;
     case "SEAT":
     case "SIT": {
-      const p = word === "SEAT" ? add(S, "SEAT", h.x - d * 4, h.y - 22, { back: true, flip: d < 0 }) : null;
+      const p = what === "SEAT" ? add(S, en("SEAT"), h.x - d * 4, h.y - 22, { back: true, flip: d < 0 }) : null;
       mood(h, "sly", "sit");
       say();
       yield* wait(1.7);
@@ -415,7 +417,7 @@ function* acts(S: Stage, word: string): Script {
       return;
     }
     case "BED": {
-      const p = add(S, "BED", h.x, h.y - 14, { back: true });
+      const p = add(S, en("BED"), h.x, h.y - 14, { back: true });
       S.cue("thud");
       yield* wait(0.4);
       mood(h, "asleep", "flat");
@@ -437,9 +439,9 @@ function* acts(S: Stage, word: string): Script {
       }
       return;
     case "CAPE": {
-      yield* take(S, "CAPE", 0.4);
+      yield* take(S, en("CAPE"), 0.4);
       h.hold = undefined;
-      h.wear = "CAPE";
+      h.wear = en("CAPE");
       say();
       mood(h, "happy", "up");
       yield* wait(1);
@@ -454,7 +456,7 @@ function* acts(S: Stage, word: string): Script {
       return;
     }
     case "TAR": {
-      const p = add(S, "TAR", h.x, h.y - 2, { back: true });
+      const p = add(S, en("TAR"), h.x, h.y - 2, { back: true });
       say();
       for (let i = 0; i < 6; i++) {
         S.cue("squish", h.x, h.y);
@@ -465,7 +467,7 @@ function* acts(S: Stage, word: string): Script {
       return;
     }
     case "INK":
-      yield* take(S, "INK", 0.4);
+      yield* take(S, en("INK"), 0.4);
       h.hold = undefined;
       S.cue("splash", h.x, h.y - 50);
       h.tint = "#5a6ae0";
@@ -545,8 +547,8 @@ function* acts(S: Stage, word: string): Script {
       return;
     case "TAN":
     case "RED":
-      h.tint = word === "TAN" ? "#c98d52" : "#ff5c49";
-      mood(h, word === "TAN" ? "happy" : "angry", "stand");
+      h.tint = what === "TAN" ? "#c98d52" : "#ff5c49";
+      mood(h, what === "TAN" ? "happy" : "angry", "stand");
       say();
       yield* wait(1.8);
       return;
@@ -578,10 +580,10 @@ function* acts(S: Stage, word: string): Script {
       return;
     case "READ":
     case "KNIT":
-      mood(h, "fine", word === "READ" ? "sit" : "carry");
-      h.hold = word === "READ" ? "NOTE" : undefined;
+      mood(h, "fine", what === "READ" ? "sit" : "carry");
+      h.hold = what === "READ" ? en("NOTE") : undefined;
       say();
-      for (let i = 0; i < 4 && word === "KNIT"; i++) {
+      for (let i = 0; i < 4 && what === "KNIT"; i++) {
         S.cue("tick");
         yield* wait(0.2);
       }

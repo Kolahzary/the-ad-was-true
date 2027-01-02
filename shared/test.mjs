@@ -4,9 +4,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
-import { FACES, LEVELS, faceOf } from "../tools/faces.mjs";
+import { FACES, LEVELS, SETS, counted, faceOf } from "../tools/faces.mjs";
 import { lock } from "../tools/lock.mjs";
 import { begin, parts, through } from "../tools/parts.mjs";
+import { basedOn } from "../tools/texts.mjs";
 import { Clock } from "./speed.ts";
 /* one of the eight that want to publish at the same moment, further down */
 if (process.argv[4] === "lock") {
@@ -67,7 +68,7 @@ const slow = parts(3, ["part"], { file: import.meta.filename, quiet: 10 });
 }
 
 const GAMES = readdirSync(join(ROOT, "games")),
-  page = (g) => read(`games/${g}/src/page.html`),
+  page = (g) => read(`games/${basedOn(g)}/src/page.html`),
   /* main and sound are .ts or .js */
   script = (g, name) =>
     ["ts", "js"]
@@ -75,7 +76,9 @@ const GAMES = readdirSync(join(ROOT, "games")),
       .filter((f) => existsSync(join(ROOT, f)))
       .map(read)
       .join(""),
-  all = (g) => page(g) + script(g, "main");
+  /* what the page does stands in main, or in game where several games share one page */
+  scripts = (g) => script(g, "main") + script(basedOn(g), "game"),
+  all = (g) => page(g) + scripts(g);
 /** A page with this in its storage. */
 const open = (stored = {}, game = "x", [wide, high] = [360, 640]) => {
   const on = {},
@@ -105,6 +108,7 @@ const NEVER_LOST = [
   "fins-or-shoes",
   "magicians-rings",
   "spell-your-way-out",
+  "spell-your-way-out-fa",
   "the-long-net",
   "the-mending-shop",
   "the-old-house",
@@ -234,7 +238,7 @@ for (const [src, want] of [
   /* sent through a chat, it may come back with words around it and broken into lines */
   for (const c of [code, `My games: ${code} bye`, code.replace(/(.{40})/g, "$1\n")])
     ok(JSON.stringify((await unpack(c)).saves) === JSON.stringify(saves), "came back different");
-  ok(describe(saves) === "234 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
+  ok(describe(saves) === "239 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
   ok(describe({}) === "nothing yet", "nothing is", describe({}));
 
   const says = async (c) =>
@@ -658,9 +662,9 @@ await (await import("./texts.test.mjs")).testTexts(ok);
     levels = await allLevels();
   for (const g of GAMES.filter((g) => g !== "one-week-at-the-court")) {
     ok(levels[g]?.levels.length > 7, g, "has no levels in tools/results.mjs");
-    const code = readdirSync(join(ROOT, "games", g, "src"))
+    const code = readdirSync(join(ROOT, "games", basedOn(g), "src"))
       .filter((f) => /\.(ts|js)$/.test(f))
-      .map((f) => read(`games/${g}/src/${f}`))
+      .map((f) => read(`games/${basedOn(g)}/src/${f}`))
       .join("\n");
     ok(
       /between\.tried\(|between\.played\([^;]*, [^;]*\b(id|q)\b[^;]*\);|between\.played\([^;]*, i\);/.test(code),
@@ -703,13 +707,13 @@ for (const g of GAMES) ok(all(g).includes("between.played("), g, "does not say t
   ok(open({ lastGame: '{"game":"x","at":{}}' }).between.last().at === "", "a strange level name");
   /* the level's name is a finished sentence in the language it was played in: in another one it is left out */
   {
-    const at = (last, now, have = true) => {
+    const at = (last, now, have = true, only) => {
       const { between } = open({ lastGame: JSON.stringify({ game: "x", ...last }) });
       between.languages.now = now;
-      between.languages.speaks = () => now === "en" || have;
+      between.languages.of = () => only ?? (have ? now : "en");
       return between.last().at;
     };
-    for (const [last, now, want, have] of [
+    for (const [last, now, want, have, only] of [
       [{ at: "1-1 Ground floor", in: "en" }, "en", true],
       [{ at: "1-1 Ground floor", in: "en" }, "tr", false],
       [{ at: "1-1 Ground floor", in: "en" }, "fa", false],
@@ -717,13 +721,22 @@ for (const g of GAMES) ok(all(g).includes("between.played("), g, "does not say t
       [{ at: "1-1 Ground floor", in: "en" }, "tr", true, false],
       [{ at: "1-1 Zemin kat", in: "tr" }, "tr", true],
       [{ at: "1-1 Zemin kat", in: "tr" }, "en", false],
+      /* a game that is made in Turkish always speaks it */
+      [{ at: "1-1 Zemin kat", in: "tr" }, "en", true, true, "tr"],
       [{ at: "طبقه‌ی همکف ۱-۱", in: "fa" }, "tr", false],
       /* saves from before say nothing about it */
       [{ at: "1-1 Ground floor" }, "en", true],
       [{ at: "1-1 Ground floor" }, "fa", false],
       [{ at: "طبقه‌ی همکف ۱-۱" }, "en", false],
     ])
-      ok(at(last, now, have) === (want ? last.at : ""), last, "on a page in", now, "gives", at(last, now, have));
+      ok(
+        at(last, now, have, only) === (want ? last.at : ""),
+        last,
+        "on a page in",
+        now,
+        "gives",
+        at(last, now, have, only),
+      );
   }
   const shut = open(
     new Proxy(
@@ -857,6 +870,7 @@ const start = (stored) => {
       "keep-them-warm",
       "the-last-train",
       "spell-your-way-out",
+      "spell-your-way-out-fa",
       "the-bus-that-grows",
       "one-week-at-the-court",
       "slide-the-glass",
@@ -928,6 +942,7 @@ const start = (stored) => {
       rain: ___________________________________,
       longnet: ____________________________________,
       twoslide: _____________________________________,
+      spellfa: ______________________________________,
       ...old
     } = JSON.parse(read("shared/saves.json")).saves,
     p = start(
@@ -968,7 +983,7 @@ const OLD = [
     "wallMute",
     "picnicMute",
   ],
-  source = (g) => all(g) + script(g, "sound");
+  source = (g) => all(g) + script(basedOn(g), "sound");
 for (const g of GAMES) {
   const s = source(g),
     kit = s.includes("makeSound(");
@@ -1116,11 +1131,8 @@ for (const [what, more, persisted, game, want] of [
     ok(is === want, what, is, "not", want);
   /* whoever asks the clock at the moment of the win gives yesterday's place to today */
   for (const g of readdirSync(new URL("../games", import.meta.url))) {
-    const file = new URL(`../games/${g}/src/main.ts`, import.meta.url);
-    if (!existsSync(file)) continue;
-    const code = readFileSync(file, "utf8");
     ok(
-      !/save\.today = \{ day: (?!0)/.test(code),
+      !/save\.today = \{ day: (?!0)/.test(scripts(g)),
       g,
       "notes the day of a win by itself, without wonDay() of shared/day.ts",
     );
@@ -1154,7 +1166,7 @@ for (const [what, more, persisted, game, want] of [
   );
   const told = [];
   for (const g of GAMES) {
-    const code = script(g, "main") + script(g, "rules");
+    const code = scripts(g) + script(g, "rules");
     if (!LEVELS[g]) {
       ok(["army-and-gates", "one-week-at-the-court"].includes(g), g, "is missing in LEVELS in tools/faces.mjs");
       continue;
@@ -1165,7 +1177,39 @@ for (const [what, more, persisted, game, want] of [
     ok(Object.keys(now).length > 3 && few >= Object.keys(now).length - 1, g, "has levels that all look the same");
     if (changed.length) told.push(`${changed.length} in ${g}`);
   }
+  for (const g of GAMES)
+    ok(
+      SETS[g] || g === "one-week-at-the-court",
+      g,
+      "is missing in SETS in tools/faces.mjs: how many levels came at once",
+    );
   console.log(`levels that say "Updated" to those who did them before 1.15: ${told.join(", ") || "none"}`);
+}
+
+/* ---------- new levels in a game that somebody had finished ---------- */
+{
+  const { waiting } = await import("./more.js"),
+    order = ["a", "b", "c", "d", "e", "f"],
+    n = (won, sets = [2, 1, 3]) => waiting(Object.fromEntries([...won].map((id) => [id, 1])), order, sets);
+  ok(n("") === 0 && waiting(undefined, order, [2, 4]) === 0, "a new player hears of new levels");
+  ok(
+    n("a") === 0 && n("abcd") === 0 && n("abcdef") === 0,
+    "somebody in the middle, or through with all, hears of them",
+  );
+  ok(n("abc") === 3, "the newest set isn't counted", n("abc"));
+  ok(n("ab") === 4, "two sets since somebody was here don't count together", n("ab"));
+  ok(n("abd") === 0 && n("abce") === 0, "it still says so when one of the new ones is won");
+  ok(n("b") === 0 && n("ac") === 0, "it says so to somebody who left one out");
+  ok(n("abcdef", [6]) === 0 && n("ab", [6]) === 0, "a game with one set has new levels");
+  ok(waiting({ a: 0, b: 2 }, order, [2, 4]) === 0, "a level with nothing behind it counts as won");
+  let said = "";
+  try {
+    counted("a-game", 7, [2, 4]);
+  } catch (e) {
+    said = e.message;
+  }
+  ok(/a-game has 7 levels.*speaks of 6 \(2 \+ 4\)/.test(said), "nobody hears that SETS was forgotten", said);
+  counted("a-game", 6, [2, 4]);
 }
 
 {

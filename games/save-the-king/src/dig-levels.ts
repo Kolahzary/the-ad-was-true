@@ -1,6 +1,8 @@
 // Save the king, the levels under the board: two chapters of five. The boards were found by a search that knows every way through;
 // node test.mjs counts them again.
 import type { Dig } from "./dig";
+/* for the list of all levels, tools/faces.mjs */
+export { levels } from "./levels";
 export const digs: { title: string; blurb: string; levels: Dig[] }[] = [
   {
     title: "Too full",

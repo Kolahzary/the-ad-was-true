@@ -1,8 +1,9 @@
 // "Updated" on the tile of a level that plays differently since somebody did it. A win remembers what the level was like, and the badge goes
 // when they win it again. tools/faces.mjs says what a level is like, and the build puts that here.
 import { feelWin } from "./day.ts";
+import { waiting } from "./more.js";
 import { t } from "./texts.ts";
-declare const FACES: { now: Record<string, string>; changed: string[] } | null;
+declare const FACES: { now: Record<string, string>; changed: string[]; order: string[]; sets: number[] } | null;
 /* no build, as in the tests of the rules: no badges */
 const faces = typeof FACES === "undefined" ? null : FACES;
 /** The part of a save that this needs. Hold the path calls its wins `stars`. */
@@ -24,6 +25,14 @@ export const updated = (save: object, id: string | number): boolean => {
   if (!faces?.now[id] || !(done ?? stars)?.[id]) return false;
   const was = as?.[id];
   return was ? was !== faces.now[id] : faces.changed.includes(`${id}`);
+};
+
+/** Above the stars, for somebody who had finished the game before it got more. Call it when the list has been drawn: each game has its own
+ *  word for its levels, so the sentence is the game's. */
+export const tellMore = (save: object, say: (n: number) => string) => {
+  const { done, stars } = save as Wins,
+    n = faces ? waiting(done ?? stars, faces.order, faces.sets) : 0;
+  if (n) document.getElementById("total")!.insertAdjacentHTML("afterbegin", `<span class="more">${say(n)}</span><br>`);
 };
 
 const STYLE = `.updated{position:absolute;z-index:2;top:-12px;left:50%;transform:translateX(-50%);border-radius:9px;background:#2438b8;color:#fff;

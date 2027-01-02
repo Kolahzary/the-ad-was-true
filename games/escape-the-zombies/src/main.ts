@@ -50,6 +50,9 @@ let level: Level = levels[0],
   /** The moves of the hint and how many the player has followed. */
   way: Move[] = [],
   thinking: ReturnType<typeof R.search> | null = null,
+  /** After a loss: looks for the last step from which there was still a way out, and how many steps ago that was. */
+  looking: ReturnType<typeof R.lastWay> | null = null,
+  ago = 1,
   /** Where a step gets him bitten: right, down, left, up, and staying. */
   bites: boolean[] = [],
   /** How far each sliding door is open, by its edge, and how deep each mat is pressed, by its square. */
@@ -392,7 +395,7 @@ const back = () => {
   now = null;
   route = [];
   way = [];
-  thinking = null;
+  thinking = looking = null;
   s = past.pop()!;
   did.pop();
   keepHalf();
@@ -728,24 +731,48 @@ const number = (what: string, x: number, y: number) => {
 let finger: [number, number, number] | null = null;
 
 /* ---------- the hint: the next steps, as long as he follows them ---------- */
+/** Does he walk this stretch in both directions within these steps? */
+const both = (steps: Move[], stretch: number) => {
+  const to = new Set<Move>();
+  let q: State | null = s;
+  for (const m of steps) {
+    if (m < 4 && R.edge(floor, q.me, m) === stretch) to.add(m);
+    if (!(q = R.step(floor, q, m))) break;
+  }
+  return to.size > 1;
+};
 const hintWay = () => {
   let q = s,
     n = 0;
+  const shown = way.slice(0, 5),
+    drawn = new Set<string>(),
+    /* waiting twice in one place is two words, one below the other */
+    words = new Map<number, number>();
   g.lineCap = g.lineJoin = "round";
-  for (const m of way.slice(0, 5)) {
+  for (const m of shown) {
     const to = R.step(floor, q, m);
     if (!to) break;
     const x = X(q.me),
       y = Y(q.me);
     g.globalAlpha = 1 - n * 0.17;
-    if (m === R.WAIT || m === R.WIND) number(t(m === R.WAIT ? "wait" : "wind it up"), x, y + 28 + n * 3);
+    /* there and back along the same stretch: each keeps to its own right, and nothing is painted twice */
+    const stretch = m < 4 ? R.edge(floor, q.me, m) : -1;
+    if (drawn.has(`${stretch} ${m}`)) {
+      q = to;
+      n++;
+      continue;
+    }
+    if (m < 4) drawn.add(`${stretch} ${m}`);
+    const line = words.get(q.me) ?? 0;
+    if (m >= 4) words.set(q.me, line + 1);
+    if (m === R.WAIT || m === R.WIND) number(t(m === R.WAIT ? "wait" : "wind it up"), x, y + 28 + line * 17);
     else {
       const a = (m * Math.PI) / 2,
         b = Math.sin(time * 6 - n * 0.9) * 2.5;
       g.save();
       g.translate(x + Math.cos(a) * 30, y + Math.sin(a) * 30);
       g.rotate(a);
-      g.translate(b, 0);
+      g.translate(b, both(shown, stretch) ? 11 : 0);
       for (const [c, w] of [
         [C.ink, 11],
         [C.gold, 6],
@@ -893,6 +920,8 @@ const reset = (l: Level) => {
   way = [];
   route = [];
   thinking = null;
+  looking = null;
+  ago = 1;
   finger = null;
   doors.clear();
   hinted = false;
@@ -1054,8 +1083,22 @@ const over = () => {
     if (next) $("nx").onclick = () => go(next.id);
   } else {
     between.lost();
-    c.innerHTML = `<h2>${t(s.over === "friend" ? "They got Tim" : "Bitten")}</h2><p>${t(slipped() ? "The sliding door was open, and an open door is open for them too." : s.over === "friend" ? "He walks one step behind you. Keep them away from him too." : "That last step was one too many. Take it back and look where he will go.")}</p><button class="go" id="bk">${t("One step back")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Floors")}</button></div>`;
-    $("bk").onclick = back;
+    const why = [
+      slipped()
+        ? t("The sliding door was open, and an open door is open for them too.")
+        : s.over === "friend"
+          ? t("He walks one step behind you. Keep them away from him too.")
+          : ago > 1
+            ? ""
+            : t("That last step was one too many. Take it back and look where he will go."),
+      ago > 1 ? t("{n} steps ago there was still a way out.", { n: ago }) : "",
+    ];
+    c.innerHTML = `<h2>${t(s.over === "friend" ? "They got Tim" : "Bitten")}</h2><p>${why.filter(Boolean).join(" ")}</p><button class="go" id="bk">${ago > 1 ? t("{n} steps back", { n: ago }) : t("One step back")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Floors")}</button></div>`;
+    $("bk").onclick = () => {
+      past.length -= ago - 1;
+      did.length = past.length;
+      back();
+    };
   }
   $("ag").onclick = again;
   $("lv").onclick = menu;
@@ -1273,7 +1316,22 @@ const tick = (dt: number) => {
         play("out");
         bits.burst(X(s.me), Y(s.me) - 20, 44, [C.gold, C.red, "#5ad1ff", "#8fdf5a", "#fff"], 250, 330, 4, 1.3, 2);
       }
-      if ((overAt += dt) > (s.over === "out" ? 1.1 : 0.9)) {
+      if (overAt === 0 && s.over !== "out") {
+        looking = R.lastWay(floor, past);
+        ago = 1;
+      }
+      if (looking) {
+        const t0 = performance.now();
+        let n: ReturnType<typeof looking.run> = "more";
+        while (n === "more" && performance.now() - t0 < 14) n = looking.run(150);
+        if (n !== "more") {
+          looking = null;
+          ago = n ?? 1;
+        }
+      }
+      /* the card waits a little for the answer, but not for long */
+      if ((overAt += dt) > (s.over === "out" ? 1.1 : looking ? 2.5 : 0.9)) {
+        looking = null;
         overAt = -1;
         over();
       }
