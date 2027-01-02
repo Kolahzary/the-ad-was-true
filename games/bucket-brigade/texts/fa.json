@@ -147,7 +147,7 @@
   "You waited at the pump, but it wants {need}, and one has to be left for a hose. You were {n}.": "پای تلمبه منتظر موندی، ولی {need} نفر می‌خواد و یکی هم باید برای شلنگ بمونه. شما {n} نفر بودین.",
   "The barrel could wait: you were there for {n} of the last {all} seconds, and {drops} drops were still missing.": "بشکه که فرار نمی‌کرد: از {all} ثانیه‌ی آخر {n} ثانیه‌ش اون‌جا بودی و هنوز {drops} قطره کم داشت.",
   "The barrel could wait: you were there for {n} of the last {all} seconds.": "بشکه که فرار نمی‌کرد: از {all} ثانیه‌ی آخر {n} ثانیه‌ش اون‌جا بودی.",
-  "For {n} of the last {all} seconds you were in the alley, and nobody was on the street.": "از {all} ثانیه‌ی آخر {n} ثانیه‌ش توی کوچه بودی، و هیچ‌کس توی خیابون نبود.",
+  "For {n} of the last {all} seconds you were in the alley, and nobody was on the street.": "از {all} ثانیه‌ی آخر {n} ثانیه‌ش توی کوچه بودی و کسی توی خیابون نبود.",
   "Left of the street there was nothing to do: you stood there for {n} of the last {all} seconds.": "سمت چپ خیابون کاری نداشتی: از {all} ثانیه‌ی آخر {n} ثانیه‌ش اون‌جا وایساده بودی.",
   "Right of the street there was nothing to do: you stood there for {n} of the last {all} seconds.": "سمت راست خیابون کاری نداشتی: از {all} ثانیه‌ی آخر {n} ثانیه‌ش اون‌جا وایساده بودی.",
   "The pump could wait: you were there for {n} of the last {all} seconds.": "تلمبه که فرار نمی‌کرد: از {all} ثانیه‌ی آخر {n} ثانیه‌ش اون‌جا بودی.",
