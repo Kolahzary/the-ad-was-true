@@ -1,6 +1,6 @@
 // The ship, cut open, as one sees it from the quay: cabins, beds, who lies in them, the weather. What happens is in main.ts.
 // Everything is measured in the ship's own points: it is 360 wide, whatever the screen.
-import { TAU, clamp, still, t } from "../../../shared/kit";
+import { clamp, figures, still, t, TAU } from "../../../shared/kit";
 import { HOT, NOISE, WET, away, exam, gone } from "./rules";
 import type { Week } from "./rules";
 
@@ -177,9 +177,10 @@ const pill = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
   g.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
   g.fill();
 };
+const font = (px: number) => `${px}px "Luckiest Guy", "Arial Black", sans-serif`;
 const words = (g: CanvasRenderingContext2D, s: string, x: number, y: number, px: number, c: string) => {
   g.fillStyle = c;
-  g.font = `${px}px "Luckiest Guy", "Arial Black", sans-serif`;
+  g.font = font(px);
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText(s, x, y);
@@ -245,11 +246,19 @@ const hull = (g: CanvasRenderingContext2D, cabins: number) => {
   for (let c = 0; c < cabins - 1; c++) part(TOP, CABIN, TOP + c * CABIN);
   part(TOP + CABIN, 559.6 - TOP - CABIN, TOP + (cabins - 1) * CABIN);
 };
+/** -1 and +2: the sign stands on the left, also where one reads from the right. */
+const signed = (s: string) => `\u200e${figures(s)}`;
 /** A sign and a day: that is when it happens. */
 const tag = (g: CanvasRenderingContext2D, icon: keyof typeof ICON, day: number, x: number, y: number) => {
-  pill(g, x, y, 62, 24, "#0f1b29f2");
-  sprite(g, icon, x - 18, y, 19, 19);
-  words(g, t(SHORT[day]), x + 10, y + 1, 14, "#fff");
+  const name = t(SHORT[day]);
+  g.font = font(14);
+  /* in some languages a day is longer, and the board grows to both sides */
+  const half = g.measureText(name).width / 2,
+    at = Math.min(-18, -2 - half),
+    end = Math.max(31, 15 + half);
+  pill(g, x + (at - 13 + end) / 2, y, end - at + 13, 24, "#0f1b29f2");
+  sprite(g, icon, x + at, y, 19, 19);
+  words(g, name, x + 10, y + 1, 14, "#fff");
 };
 const faults = (g: CanvasRenderingContext2D, s: Scene, now: number) => {
   for (const [i, f] of s.w.faults.entries()) {
@@ -328,7 +337,7 @@ const board = (g: CanvasRenderingContext2D, s: Scene, p: number, x: number, y: n
   const one = s.w.people[p],
     signs = SIGNS.filter(([bit]) => one.minds & matters(s.w) & bit),
     name = t(CREW[one.who].name);
-  g.font = '15px "Luckiest Guy", "Arial Black", sans-serif';
+  g.font = font(15);
   const wide = g.measureText(name).width,
     all = wide + (signs.length + (one.snores ? 1 : 0)) * 24 + (one.need ? 34 : 0);
   pill(g, x, y + 14, all + 20, 26, s.why[p] ? "#7a1f14f2" : "#0f1b29f2");
@@ -375,7 +384,7 @@ const board = (g: CanvasRenderingContext2D, s: Scene, p: number, x: number, y: n
     const sx = x + all / 2 - 15;
     pill(g, sx, y + 14, 34, 21, s.left[p] ? "#5b46a8" : "#2f9e3a");
     sprite(g, "book", sx - 7, y + 14, 18, 18);
-    words(g, s.left[p] ? `${s.left[p]}` : "✓", sx + 8, y + 15, 14, "#fff");
+    words(g, s.left[p] ? figures(s.left[p]) : "✓", sx + 8, y + 15, 14, "#fff");
   }
 };
 /** What the morning brings: a coin, or nothing for whoever sleeps in. */
@@ -383,7 +392,7 @@ const coin = (g: CanvasRenderingContext2D, x: number, y: number, n: number, alph
   g.save();
   g.globalAlpha *= alpha;
   pill(g, x, y, 44, 24, "#2a1a0cf0");
-  words(g, `+${n}`, x - 9, y + 1, 15, "#ffe08a");
+  words(g, signed(`+${n}`), x - 9, y + 1, 15, "#ffe08a");
   sprite(g, "coin", x + 11, y, 18, 18);
   g.restore();
 };
@@ -444,7 +453,7 @@ export const draw = (g: CanvasRenderingContext2D, v: View, s: Scene, now: number
         const [x, y] = s.lie[p],
           beat = still ? 1 : 1 + 0.08 * Math.sin(now * 6);
         pill(g, x - 35, y - 88, 42, 25, "#2a0f0cf0");
-        words(g, "−1", x - 45, y - 87, 15, "#ffd9d2");
+        words(g, signed("−1"), x - 45, y - 87, 15, "#ffd9d2");
         heart(g, x - 25, y - 88, 18 * beat);
       }
     for (const b of new Set([s.aim, s.picked >= 0 && !s.held ? s.picked : -1])) {
@@ -583,7 +592,7 @@ export const drawAd = (g: CanvasRenderingContext2D, v: View, s: Scene, now: numb
     g.stroke();
     sprite(g, i ? "port-2" : "port-1", cx, cy - 20, 128, 128);
     words(g, t(i ? "NEW" : "GUM"), cx - 18, cy + 43, 23, "#33210f");
-    words(g, i ? "4" : "2", cx + 26, cy + 43, 23, "#33210f");
+    words(g, figures(i ? 4 : 2), cx + 26, cy + 43, 23, "#33210f");
     sprite(g, "coin", cx + 48, cy + 41, 23, 23);
   }
   if (o.go >= 0) {

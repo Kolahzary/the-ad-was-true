@@ -3544,30 +3544,36 @@ const GAMES = {
       }
     /* whatever can be tapped: people and empty beds, what is broken, the days and the purse. On every evening, because it says something else
        after the exam, and before a thing breaks */
+    const taps = async (now) => {
+      const said = new Set();
+      /* the same place twice would take the first tap back */
+      const spots = await page.evaluate(() => {
+        const all = ship.week.beds.flatMap((_, c) => [ship.at(c * 2), ship.at(c * 2 + 1)]),
+          { bottom } = document.getElementById("days").getBoundingClientRect(),
+          { top } = document.getElementById("panel").getBoundingClientRect();
+        for (let y = bottom + 10; y < top; y += 20)
+          for (let x = 0.34; x < 0.68; x += 0.06) all.push([innerWidth * x, y]);
+        return all;
+      });
+      for (const [n, at] of spots.entries()) {
+        const words = await page.evaluate((at) => (tap(...at), document.getElementById("say").textContent), at);
+        if (said.has(words)) continue;
+        said.add(words);
+        await looks(`${now}, tap ${n}`);
+      }
+      const buttons = await page.locator("#days button, #purse:visible").count();
+      for (let n = 0; n < buttons; n++) {
+        await page
+          .locator("#days button, #purse:visible")
+          .nth(n)
+          .evaluate((e) => e.click());
+        await looks(`${now}, button ${n}`);
+      }
+    };
     for (const id of weeks) {
       await page.evaluate((id) => begin(id), id);
       for (let d = 0; await plays(); d++) {
-        const said = new Set();
-        /* the same place twice would take the first tap back */
-        const spots = await page.evaluate(() => {
-          const all = ship.week.beds.flatMap((_, c) => [ship.at(c * 2), ship.at(c * 2 + 1)]),
-            { bottom } = document.getElementById("days").getBoundingClientRect(),
-            { top } = document.getElementById("panel").getBoundingClientRect();
-          for (let y = bottom + 10; y < top; y += 20)
-            for (let x = 0.34; x < 0.68; x += 0.06) all.push([innerWidth * x, y]);
-          return all;
-        });
-        for (const [n, at] of spots.entries()) {
-          const words = await page.evaluate((at) => (tap(...at), document.getElementById("say").textContent), at);
-          if (said.has(words)) continue;
-          said.add(words);
-          await looks(`${id}, evening ${d + 1}, tap ${n}`);
-        }
-        const buttons = await page.locator("#days button, #purse:visible").count();
-        for (let n = 0; n < buttons; n++) {
-          await page.evaluate((n) => document.querySelectorAll("#days button, #purse")[n].click(), n);
-          await looks(`${id}, evening ${d + 1}, button ${n}`);
-        }
+        await taps(`${id}, evening ${d + 1}`);
         await page.evaluate(() => (well(), overnight()));
       }
     }
@@ -3622,6 +3628,22 @@ const GAMES = {
       );
       await looks(step);
     }
+    /* two evenings that seldom come: a new porthole and nothing to mend, and enough sleep before the exam */
+    for (const [id, left] of [
+      ["gum", "210304"],
+      ["exam", "0125400.0125400.3125400"],
+    ]) {
+      await page.evaluate(
+        ([id, left]) => {
+          ship.save.left = { [id]: left };
+          ship.menu();
+          document.getElementById("go").click();
+          goOn(0.5);
+        },
+        [id, left],
+      );
+      await taps(`${id}, after ${left}`);
+    }
     /* weeks that somebody has played: every card, with and without a better evening to go back to. The last two: what is bought then */
     for (const [id, left, cheap, good] of [
       ["exam", "0425100.0421500", 0, 0],
@@ -3635,6 +3657,10 @@ const GAMES = {
       ["sweat", "012310.021300.321000", 0, 0],
       ["sweat", "312000.312040.321000", 0, 0],
       ["sweat", "021300.321040.321000", 0, 0],
+      ["sweat", "102300", 0, 0],
+      ["gum", "210340.210300", 0, 0],
+      ["gum", "013204.103200.013210", 0, 0],
+      ["gum", "210304.210300.230100", 2, 0],
     ]) {
       await page.evaluate(
         ([id, left]) => {
