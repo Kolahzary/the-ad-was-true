@@ -1259,8 +1259,13 @@ for (const [what, more, persisted, game, want] of [
   /* publishing waits as long as GitHub still works on the tests, tools/patience.mjs: [what the check says, is there a run] look after look */
   const waits = async (...looks) => {
     let i = 0;
-    const at = () => looks[Math.min(i, looks.length - 1)];
-    return [await result({ tests: () => at()[0], running: () => at()[1], pause: async () => void i++ }), i];
+    const at = () => {
+      const look = looks[Math.min(i, looks.length - 1)];
+      if (look === "away") throw new Error("GitHub is away");
+      return look;
+    };
+    const now = result({ tests: () => at()[0], running: () => at()[1], pause: async () => void i++ });
+    return [await now.catch((e) => e.message), i];
   };
   const late = Array.from({ length: 300 }, () => ["missing", true]);
   const [won, looks] = await waits(...late, ["success", false]);
@@ -1271,6 +1276,14 @@ for (const [what, more, persisted, game, want] of [
   ok(none !== "success" && after === 40, "without a run it waits", after, "looks:", none);
   const [never, all] = await waits(["missing", true]);
   ok(never !== "success" && all === 720, "a run that never ends holds the lock for", all, "looks:", never);
+  /* GitHub or the internet away for a moment: go on. Away for longer: say so */
+  const away = (n) => Array(n).fill("away");
+  const [back] = await waits(["missing", true], ...away(4), ["missing", true], ...away(4), ["success", false]);
+  ok(back === "success", "publishing gives up when GitHub is away for a moment:", back);
+  const [gone, tried] = await waits(["missing", true], ...away(5), ["success", false]);
+  ok(gone === "GitHub is away" && tried === 5, "GitHub is away, and publishing waits on:", gone, tried);
+  const [, dull] = await waits(...Array(20).fill(["missing", false]), "away", ["missing", false]);
+  ok(dull === 41, "a question that failed counts as a look without a run:", dull);
 }
 
 {
