@@ -3732,7 +3732,7 @@ const GAMES = {
       await see(`${id} goes on`);
     }
   },
-  "two-down-the-slide": async (page, see) => {
+  "two-down-the-slide": async (page, see, check) => {
     await page.evaluate(() => {
       /* nothing moves by itself while the sentences go by */
       window.requestAnimationFrame = () => 1;
@@ -3806,6 +3806,7 @@ const GAMES = {
         ["a duck", { what: "duck" }],
         ["a jet", { what: "jet" }],
         ["a trampoline", { what: "pad" }],
+        ["the fire", { what: "torch" }],
       ]) {
         await page.evaluate(
           ([two, e]) => {
@@ -3818,26 +3819,29 @@ const GAMES = {
         await see(`${name}, ${who}`, `${name}, ${who}`);
       }
       /* what the flight will bring */
-      for (const [on, gain] of [
+      for (const [on, gain, out = false] of [
         ["slide", 24],
         ["slide", -8],
+        ["slide", 31, true],
+        ["slide", -6, true],
         ["high", 0],
         ["water", 0],
         ["pad", 0],
         ["pool", 0],
       ]) {
         await page.evaluate(
-          ([two, on, gain, first]) => {
+          ([two, on, gain, out, first]) => {
             race(first, two);
             for (const i of two ? [0, 1] : [0]) {
               slide2.g.riders[i].mode = "air";
-              slide2.ahead[i] = { on, gain };
+              slide2.ahead[i] = { on, gain, out };
             }
             slide2.hud();
           },
-          [two, on, gain, ids[0]],
+          [two, on, gain, out, ids[0]],
         );
-        await see(`in the air over ${on} ${gain}, ${who}`, `over ${on} ${gain}, ${who}`);
+        const over = `${on} ${gain}${out ? " and the fire" : ""}, ${who}`;
+        await see(`in the air over ${over}`, `over ${over}`);
       }
       /* the golden rim, on both sides */
       for (const side of [-1, 1]) {
@@ -3855,6 +3859,24 @@ const GAMES = {
           [two, side],
         );
         if (there) await see(`the rim ${side}, ${who}`, `the rim ${side}, ${who}`);
+      }
+      /* two ways, the short one on both sides */
+      for (const side of [-1, 1]) {
+        const there = await page.evaluate(
+          ([two, side]) => {
+            for (const { id } of slide2.slides) {
+              const g = race(id, two),
+                f = g.slide.forks.find((f) => Math.sign(f.side) === side);
+              if (!f) continue;
+              for (const r of g.riders) Object.assign(r, { mode: "slide", s: f.at - 5 });
+              slide2.hud();
+              return true;
+            }
+          },
+          [two, side],
+        );
+        check(there, `no slide parts on side ${side}`);
+        await see(`two ways ${side}, ${who}`, `two ways ${side}, ${who}`);
       }
       /* down: first this one, then the other */
       for (const first of [0, 1]) {
@@ -3907,6 +3929,14 @@ const GAMES = {
       );
       await see(`the menu, ${name}`, `menu, ${name}`);
     }
+    /* whoever had done the first ten is told that there are more */
+    await page.evaluate(() => {
+      slide2.pick(false);
+      slide2.save.done = Object.fromEntries(slide2.slides.slice(0, 10).map((q) => [q.id, 2]));
+      slide2.menu();
+      slide2.tick(0.01);
+    });
+    await see("the menu, more slides", "menu, more slides");
     /* three, two, one */
     await page.evaluate(() => {
       slide2.start();
