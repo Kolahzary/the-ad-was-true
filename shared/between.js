@@ -340,6 +340,27 @@
     if (e.persisted && (chosen() ?? spoken()) !== theirs) location.reload();
   });
 }
+/* a level's name that is too long for the top of the page is written a little smaller, before it loses its end */
+addEventListener("DOMContentLoaded", () => {
+  const name = globalThis.MutationObserver && document.getElementById("name");
+  if (!name) return;
+  let was = "";
+  const fit = () => {
+    was = name.textContent;
+    name.style.fontSize = "";
+    const room = name.clientWidth / name.scrollWidth;
+    if (room < 1) name.style.fontSize = `${Math.max(0.7, room * 0.98) * parseFloat(getComputedStyle(name).fontSize)}px`;
+  };
+  /* some pages write the same words again in every picture: nothing to measure then */
+  new MutationObserver(() => name.textContent !== was && fit()).observe(name, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
+  /* the phone is turned, or something beside the name grows */
+  new ResizeObserver(fit).observe(name);
+  document.fonts.ready.then(fit);
+});
 /* any button with data-all, also on cards that are written later */
 addEventListener("click", (e) => {
   if (e.target.closest?.("[data-all]")) between.home();
@@ -832,6 +853,27 @@ addEventListener("click", (e) => {
         /* a full storage */
       }
     };
+  /* What somebody thinks of the games: { game: 1 for a heart, -1 for "Not for me" }. It works also where nothing is told, and the dash keeps it
+     on this device, see results.js, which looks here for what still has to go out */
+  between.likes = () => {
+    try {
+      const all = JSON.parse(localStorage["liked-games"] ?? "null");
+      return Object.fromEntries(Object.entries(all ?? {}).filter(([, n]) => n === 1 || n === -1));
+    } catch {
+      return {};
+    }
+  };
+  /** n: 1, -1, or 0 to take it back. */
+  between.like = (game, n) => {
+    const all = between.likes();
+    delete all[game];
+    if (n) all[game] = n;
+    try {
+      localStorage["liked-games"] = JSON.stringify(all);
+    } catch {
+      /* a full storage, or none */
+    }
+  };
   /** Another try at a level begins. Only levels that everybody has: what is new every day, and endless ones, don't count. */
   between.tried = (id) => {
     if (id === undefined) return;

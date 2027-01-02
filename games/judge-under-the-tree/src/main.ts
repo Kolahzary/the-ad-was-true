@@ -19,7 +19,7 @@ import { curve, type G } from "./brush";
 import { cases, chapters, type Told } from "./cases";
 import type { Mood } from "./people";
 import * as R from "./rules";
-import { layout, paint, personAt, type Film, type View } from "./scene";
+import { layout, paint, personAt, tallOf, type Film, type View } from "./scene";
 import { play, wake, type Sound } from "./sound";
 import { equal, sign, tool, type Tool } from "./things";
 import { VILLAGE } from "./village";
@@ -88,7 +88,7 @@ const store = () => keep("judge", JSON.stringify(save)),
 const cv = $("cv") as HTMLCanvasElement,
   g = cv.getContext("2d")!,
   view = { w: 1, h: 1, dpr: 1 };
-let v: View = layout({ x: 0, y: 60, w: 300, h: 300 }, 2);
+let v: View = layout({ x: 0, y: 60, w: 300, h: 300 }, [74, 74]);
 /** How high the panel is. */
 let high = 0;
 /** Where everybody is going to stand: above the card, once there is one. */
@@ -117,7 +117,7 @@ const size = (slide = false) => {
     wide = flat ? left : Math.min(view.w, 720);
   to = layout(
     { x: flat ? 0 : (view.w - wide) / 2, y: top, w: wide, h: view.h - top - low - px("--sab") },
-    c.who.length,
+    tallOf(c),
     mode === "play" || mode === "pause" ? rows : 0,
   );
   if (mode === "play") rows = to.rows;

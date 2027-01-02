@@ -25,29 +25,57 @@ export interface View {
 }
 /** Room for a name under the feet. */
 const NAME = 17;
-export const layout = (area: Box, n: number, keep = 0): View => {
-  const least = Math.min(130, Math.max(74, area.h * 0.27)),
+/** How far somebody reaches up with the hat, when k is 1. */
+const upTo = (t: Traits) => heightOf(t) + (t.hat === "hat" ? 13 : 3);
+/** The bubble over a head: how big, and how far its middle is above the hat. */
+const bubbleAt = (k: number) => Math.min(1.15, Math.max(0.86, k * 0.72)),
+  OVER = 17;
+/** Everybody from left to right: the back row first. How far apart, and from which one on they stand in front. */
+const inRows = (w: number, n: number, rows: number, k: number) => {
+  const back = rows > 1 ? Math.floor(n / 2) : n;
+  return {
+    back,
+    xs: Array.from({ length: n }, (_, i) => {
+      const m = i < back ? back : n - back;
+      return ((i < back ? i : i - back) - (m - 1) / 2) * Math.min(w / m, k * 74);
+    }),
+  };
+};
+/** So far the front row stands from the back row at least, or a bubble in front lies on a name behind. */
+const apart = (w: number, tall: number[], rows: number, k: number) => {
+  const { back, xs } = inRows(w, tall.length, rows, k),
+    b = bubbleAt(k);
+  let far = 0;
+  for (let i = back; i < xs.length; i++)
+    /* a name is about 50 wide and ends 20 under the feet */
+    if (xs.some((x, j) => j < back && Math.abs(x - xs[i]) < 18 * b + 25))
+      far = Math.max(far, tall[i] * k + OVER + 18 * b + 20);
+  return far;
+};
+/** `tall`: how far everybody reaches up. */
+export const layout = (area: Box, tall: number[], keep = 0): View => {
+  const n = tall.length,
+    least = Math.min(130, Math.max(74, area.h * 0.27)),
     low = area.h - least;
   let best = { k: 0, rows: 1 };
   for (const rows of keep ? [keep] : [1, 2]) {
     if (rows > 1 && n < 4) break;
-    const k = Math.min(area.w / Math.ceil(n / rows) / 46, (low / rows - NAME) / (TALL + 22), 2.1);
+    let k = Math.min(area.w / Math.ceil(n / rows) / 46, (low / rows - NAME) / (TALL + 22), 2.1);
+    if (rows > 1) while (k > 0.3 && k * (TALL + 22) + NAME + apart(area.w, tall, rows, k) > low) k *= 0.99;
     if (k > best.k * 1.08) best = { k, rows };
   }
   const { k, rows } = best,
-    high = Math.min(low / rows, k * (TALL + 40) + NAME),
+    wish = Math.min(low / rows, k * (TALL + 40) + NAME),
+    deep = rows > 1 ? Math.max(wish, apart(area.w, tall, rows, k)) : 0,
+    high = Math.min(wish, low - deep),
     /* what is left over makes the stump bigger, and then goes between */
-    top = Math.min(200, area.h - high * rows),
-    from = area.y + top + (area.h - top - high * rows) * 0.6,
-    spots: [number, number][] = [],
-    back = rows > 1 ? Math.floor(n / 2) : n;
-  for (let i = 0; i < n; i++) {
-    const front = i >= back,
-      m = front ? n - back : back,
-      j = front ? i - back : i,
-      gap = Math.min(area.w / m, k * 74);
-    spots.push([area.x + area.w / 2 + (j - (m - 1) / 2) * gap, from + high * (front ? 2 : 1) - NAME - 3 * k]);
-  }
+    top = Math.min(200, area.h - high - deep),
+    from = area.y + top + (area.h - top - high - deep) * 0.6,
+    { back, xs } = inRows(area.w, n, rows, k),
+    spots = xs.map((x, i): [number, number] => [
+      area.x + area.w / 2 + x,
+      from + high + (i < back ? 0 : deep) - NAME - 3 * k,
+    ]);
   return {
     area,
     rows,
@@ -70,6 +98,7 @@ export const personAt = (v: View, x: number, y: number) => {
 };
 export const traitsOf = (c: Told, i: number): Traits =>
   Object.fromEntries((Object.keys(TRAITS) as Trait[]).map((t) => [t, traitOf(c, i, t)])) as Traits;
+export const tallOf = (c: Told) => c.who.map((_, i) => upTo(traitsOf(c, i)));
 
 /** Something that is being tried. */
 export interface Film {
@@ -342,8 +371,8 @@ export const paint = (g: G, w: number, h: number, o: Shown, v: View) => {
     g.restore();
     words(g, VILLAGE[id].name, px, py + 15, 14.5, sits ? "#e3ecd8" : "#fff", 3.6);
     /* over the heads: what the test would look at, or where they go */
-    const by = py - (heightOf(t) + (t.hat === "hat" ? 13 : 3)) * v.k - 17,
-      bk = Math.min(1.15, Math.max(0.86, v.k * 0.72));
+    const by = py - upTo(t) * v.k - OVER,
+      bk = bubbleAt(v.k);
     if (o.film || away || o.quiet) return;
     const nr = number(i);
     if (nr) bubble(g, px, by, bk, nr === 1 ? "#ffd23f" : "#9fd8f5", () => words(g, figures(nr), 0, 9, 25, C.ink, 0));
