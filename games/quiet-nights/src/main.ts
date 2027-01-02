@@ -189,7 +189,24 @@ const tonight = () => {
         ),
       );
   if (then().over === "poor") lines.push(t("No money left for the soup."));
-  return lines.join(" ") || t("Everybody will sleep well tonight.");
+  if (lines.length) return lines.join(" ");
+  /* while there is still a choice: the day after, the page would say that it has to be, and the coins may be missing in the end */
+  const late = R.choice(week)
+    ? now.left.findIndex(
+        (n, p) => n && !((jobs >> p) & 1) && n === R.exam(week, p) - now.d - 1 && R.able(week, now).includes(p),
+      )
+    : -1;
+  return [
+    t("Everybody will sleep well tonight."),
+    late < 0
+      ? ""
+      : t("{name} can learn a day later, too. But the {n} coins a day only come after it.", {
+          name: nameOf(late),
+          n: R.wage(week, late, 0),
+        }),
+  ]
+    .filter(Boolean)
+    .join(" ");
 };
 /** What the coins are for. Said once without being asked, on the first evening with a purse. */
 const wages = () => t("Whoever sleeps well earns a coin, and the soup costs {n} a day.", { n: week.mend!.soup }),
@@ -462,8 +479,9 @@ const morning = () => {
     { name: late[0] ?? "", b: late[1] ?? "", n: late.length },
   );
   if (week.mend) {
-    note = t("{n} coins earned, and {m} for the soup.", {
-      n: R.earned(week, now.d, ill, did, was.left),
+    const n = R.earned(week, now.d, ill, did, was.left);
+    note = t(n === 1 ? "1 coin earned, and {m} for the soup." : "{n} coins earned, and {m} for the soup.", {
+      n,
       m: week.mend.soup,
     });
     for (const [p, n] of now.left.entries())
@@ -620,7 +638,7 @@ const reasons = (i: number, most: number, less: boolean) => {
       ? ` ${t(miss.good ? (fan(miss.fault) ? "A new fan for {n} coins would have helped." : "A new porthole for {n} coins would have helped.") : fan(miss.fault) ? "String for {n} coins would have helped." : "Gum for {n} coins would have helped.", { n: miss.good ? week.mend!.good : week.mend!.cheap })}`
       : "",
     other
-      ? ` ${t(week.people[other.p].hand ? (other.to ? "It would have helped if {name} had mended something by hand." : "It would have helped if {name} had earned a coin the next day.") : other.to ? "It would have helped if {name} had learned the next day." : "It would have helped if {name} had earned a coin the next day.", { name: nameOf(other.p) })}`
+      ? ` ${t(week.people[other.p].hand ? (other.to ? "It would have helped to let {name} mend something." : "It would have helped to let {name} earn a coin.") : other.to ? "It would have helped to let {name} learn." : "It would have helped to let {name} earn a coin.", { name: nameOf(other.p) })}`
       : "",
     dear
       ? `<br>${t(fan(dear.fault) ? "The new fan on {day} was too expensive: those coins were missing later." : "The new porthole on {day} was too expensive: those coins were missing later.", { day: t(DAYS[dear.d]) })}`
@@ -714,7 +732,9 @@ cv.addEventListener("pointerdown", (e) => {
   if (fault >= 0) {
     const fan = week.faults[fault].kind === HOT,
       whole = ((now.whole | good) >> fault) & 1,
-      from = week.faults[fault].from ?? 0;
+      from = week.faults[fault].from ?? 0,
+      matters = (R.broken(week, now) >> fault) & 1,
+      stuck = (cheap >> fault) & 1;
     note = t(
       now.d < from
         ? fan
@@ -726,8 +746,16 @@ cv.addEventListener("pointerdown", (e) => {
             : "The new porthole. It is tight the whole week."
           : week.mend
             ? fan
-              ? "The fan is broken. That only matters on a hot night."
-              : "The porthole leaks. That only matters on a rainy night."
+              ? stuck
+                ? "The string holds till morning."
+                : matters
+                  ? "The fan is broken, and tonight it is hot."
+                  : "The fan is broken. That only matters on a hot night."
+              : stuck
+                ? "The gum holds till morning."
+                : matters
+                  ? "The porthole leaks, and tonight it rains."
+                  : "The porthole leaks. That only matters on a rainy night."
             : fan
               ? "The fan stands still, and there is no money for a new one."
               : "The porthole leaks, and there is no money for a new one.",
@@ -776,6 +804,10 @@ cv.addEventListener("pointerup", (e) => {
         ? []
         : [
             cold ? t("{name} has a cold: this week he snores too, and no noise wakes him.", { name: nameOf(p) }) : "",
+            /* one sees it after moving them, but nobody should have to try */
+            week.people[p].snores && !cold && week.people.filter((one) => one.snores).length > 1
+              ? t("{name} sleeps on when others snore.", { name: nameOf(p) })
+              : "",
             hand ? t("Can mend one thing each evening, but then brings no coin.") : "",
             leaves === undefined ? "" : t("Goes ashore on {day}.", { day: t(DAYS[leaves]) }),
             now.left[p]

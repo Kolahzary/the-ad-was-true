@@ -175,7 +175,7 @@ const working: Week[] = [
        can't be paid, so the last evening for it is too late. */
     id: "learn",
     name: "Earn or learn?",
-    first: "Amara has to learn for a day before Thursday. Then she earns more.",
+    first: "Amara has to learn for a day before Thursday. Then she earns 2 coins a day.",
     beds: [2, 2],
     people: [{ ...AMARA, leaves: 3, need: 1 }, GREGOR, HENRIK, NILA].map(paid),
     start: [1, 0, 1, 0],

@@ -1470,7 +1470,7 @@ const earnOrLearn = async (page, check, look) => {
     purse = () => page.textContent("#purse"),
     says = async (when, words) => check((await now()).say.includes(words), when, "says", (await now()).say);
   await begin("learn");
-  await says("Monday", "Amara has to learn for a day before Thursday. Then she earns more.");
+  await says("Monday", "Amara has to learn for a day before Thursday. Then she earns 2 coins a day.");
   await fits("on Monday");
   await look("earn or learn");
   check((await purse()) === "1→2", "the purse if all four earn:", await purse());
@@ -1485,8 +1485,16 @@ const earnOrLearn = async (page, check, look) => {
   await move(2, 0);
   await goodNight();
   await move(3, 1);
+  await tapOn("nila");
   await gum(2);
+  await says(
+    "Tuesday, before she learns",
+    "Everybody will sleep well tonight. Amara can learn a day later, too. But the 2 coins a day only come after it.",
+  );
+  await fits("on Tuesday, before she learns");
+  await look("Tuesday, a day later is too late for the purse");
   await work();
+  check(!(await now()).say.includes("a day later"), "Amara learns, and the page still says", (await now()).say);
   await fits("on Tuesday");
   await look("Tuesday, gum and a book");
   check((await now()).ill === 0 && (await purse()) === "0→0", "Tuesday:", JSON.stringify(await now()), await purse());
@@ -1540,6 +1548,16 @@ const earnOrLearn = async (page, check, look) => {
     JSON.stringify(await now()),
   );
   await goodNight();
+  /* two are wet and one learns: a single coin */
+  await begin("learn", true);
+  await goodNight();
+  await work();
+  await page.click("#sleep");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.mode !== "day"; n++) ship.tick(0.05);
+    for (let n = 0; n < 24; n++) ship.tick(0.05);
+  });
+  await says("a morning with one coin", "1 coin earned, and 3 for the soup.");
   /* never */
   await begin("learn", true);
   await again(2, 0);
@@ -1555,11 +1573,7 @@ const earnOrLearn = async (page, check, look) => {
   const text = await page.textContent("#card p");
   check(s.card === "Not enough learned", "never learned:", JSON.stringify(s));
   check(text.startsWith("Amara hasn't learned enough, and fails the exam."), "never learned, and the card says", text);
-  check(
-    text.includes("It would have helped if Amara had learned the next day."),
-    "never learned, and the card says",
-    text,
-  );
+  check(text.includes("It would have helped to let Amara learn."), "never learned, and the card says", text);
   await look("never learned");
   await page.click("#bk");
   await work();
@@ -1737,8 +1751,8 @@ const toldInTime = async (page, check, look) => {
   await fits("with the first purse");
   await look("the first purse");
   for (const [kind, words] of [
-    [1, "String costs 2 coins, a new one 4."],
-    [2, "Gum costs 2 coins, a new one 4."],
+    [1, "The fan is broken. That only matters on a hot night. String costs 2 coins, a new one 4."],
+    [2, "The porthole leaks, and tonight it rains. Gum costs 2 coins, a new one 4."],
   ]) {
     const spot = await page.evaluate((kind) => {
       const { week } = ship,
@@ -1803,6 +1817,10 @@ const twoWhoSnore = async (page, check, look) => {
   await look("what Gregor has");
   await move(5, 3);
   await goodNight();
+  await tapOn("alfons");
+  check((await now()).say.includes("Alfons sleeps on when others snore."), "a tap on Alfons says", (await now()).say);
+  await fits("with Alfons' description");
+  await tapOn("alfons");
   await move(4, 1);
   check(
     (await now()).say === "Henrik can't sleep: Alfons snores. Amara can't sleep: Gregor snores.",
