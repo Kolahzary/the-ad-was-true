@@ -1,4 +1,5 @@
 // The house with its front off. 400 wide, a floor is 112 high, the floor of the hall is 0 and up is minus.
+import { figures, t } from "../../../shared/texts.ts";
 import { C, box, curve, done, line, mix, oval, poly, spot, words, type G } from "./brush";
 import { guest, porter, sleeper, thing, type Look, type Mood } from "./people";
 import { clamp } from "../../../shared/kit";
@@ -168,7 +169,7 @@ export const still = (g: G, s: State) => {
   g.font = "400 21px 'Luckiest Guy'";
   g.textAlign = "center";
   g.fillStyle = C.gold;
-  g.fillText("THE LITTLE HOTEL", 200, up - 12.5, 124);
+  g.fillText(t("THE LITTLE HOTEL"), 200, up - 12.5, 124);
   /* the cellar */
   box(g, 0, 8, WIDE, FLOOR - 8, 1);
   done(g, C.stone, 2);
@@ -286,7 +287,7 @@ export const still = (g: G, s: State) => {
     g.font = "800 15px 'Baloo 2'";
     g.textAlign = "center";
     g.fillStyle = C.ink;
-    g.fillText(`${r.n + 1}`, x + 17, y + 19.5);
+    g.fillText(figures(r.n + 1), x + 17, y + 19.5);
   }
   for (let f = 0; f < top; f++) stairs(g, f);
   if (R.has(s, "chute")) {
@@ -442,7 +443,7 @@ const inn = (g: G, s: State, time: number, x: number, y: number, k: number) => {
     if (s.swan!.beds > 1) {
       oval(g, -15, 12, 8);
       done(g, C.gold, 1.7);
-      words(g, `${s.swan!.beds}`, -15, 17, 13, C.ink, 0);
+      words(g, figures(s.swan!.beds), -15, 17, 13, C.ink, 0);
     }
   } else {
     g.globalAlpha = 0.6;
@@ -491,6 +492,7 @@ export const tag = (s: State, who: R.Who): string => {
   if (R.has(s, "wool")) return "";
   return k.wish === "still" ? "quiet" : k.loud ? "loud" : "";
 };
+const WORD: Record<string, string> = { low: "low", top: "top", quiet: "quiet", loud: "loud" };
 const TAGS: Record<string, string> = { low: "#8fe0a8", top: "#ffd94a", quiet: "#a7c7ee", loud: "#ff9fc0" };
 /** From the guest book: who still comes tonight. It covers the cellar while one chooses a room. */
 const toCome = (g: G, s: State, time: number) => {
@@ -499,7 +501,10 @@ const toCome = (g: G, s: State, time: number) => {
     .sort((a, b) => a.plan.at - b.plan.at);
   box(g, 4, 11, WIDE - 8, FLOOR - 14, 10);
   done(g, C.cream, 2.6);
-  g.textAlign = "left";
+  /* who comes next stands where one begins to read */
+  const back = document.documentElement.dir === "rtl",
+    at = (x: number) => (back ? WIDE - x : x);
+  g.textAlign = back ? "right" : "left";
   g.fillStyle = C.ink;
   g.font = "800 17px 'Baloo 2'";
   const wide = Math.min(54, (WIDE - 24) / Math.max(1, all.length)),
@@ -507,25 +512,25 @@ const toCome = (g: G, s: State, time: number) => {
     late = R.swan(s) && all.length ? 12 + wide * all.filter((q) => R.before(s, q)).length : -1;
   /* the words make room for the swan */
   g.fillText(
-    all.length ? "Still to come" : "Nobody else comes tonight",
-    late >= 0 && late < 150 ? Math.max(late, 22) + 18 : 16,
+    t(all.length ? "Still to come" : "Nobody else comes tonight"),
+    at(late >= 0 && late < 150 ? Math.max(late, 22) + 18 : 16),
     29,
   );
   all.forEach((q, i) => {
-    const x = 12 + wide * (i + 0.5);
+    const x = at(12 + wide * (i + 0.5));
     g.save();
     g.translate(x, 86);
     g.scale(0.72, 0.72);
     guest(g, q.who, { mood: "calm", face: 1, step: 0, time, id: q.id });
     g.restore();
-    const t = tag(s, q.who);
-    if (t) {
+    const mark = tag(s, q.who);
+    if (mark) {
       box(g, x - wide / 2 + 2, 86, wide - 4, 18, 6);
-      done(g, TAGS[t], 1.5);
+      done(g, TAGS[mark], 1.5);
       g.font = "800 15px 'Baloo 2'";
       g.textAlign = "center";
       g.fillStyle = C.ink;
-      g.fillText(t, x, 100, wide - 7);
+      g.fillText(t(WORD[mark]), x, 100, wide - 7);
     }
     if (q.plan.leaves !== undefined) {
       /* goes early: a small clock */
@@ -535,9 +540,9 @@ const toCome = (g: G, s: State, time: number) => {
     }
   });
   if (late >= 0) {
-    line(g, [late, 32, late, 104], C.ink, 2.4);
+    line(g, [at(late), 32, at(late), 104], C.ink, 2.4);
     g.save();
-    g.translate(clamp(late, 22, WIDE - 24), 24);
+    g.translate(at(clamp(late, 22, WIDE - 24)), 24);
     oval(g, 0, 0, 12);
     done(g, C.gold, 1.8);
     g.scale(0.8, 0.8);
@@ -787,7 +792,7 @@ export const move = (g: G, s: State, m: Memo, v: View) => {
     g.font = "800 15px 'Baloo 2'";
     g.textAlign = "center";
     g.fillStyle = C.ink;
-    g.fillText(`${i + 1}`, 0, 5.2);
+    g.fillText(figures(i + 1), 0, 5.2);
     g.restore();
   });
   if (v.pick) {
@@ -802,7 +807,7 @@ export const move = (g: G, s: State, m: Memo, v: View) => {
         g.stroke();
         box(g, x + w / 2 - 34, y + h / 2 - 15, 68, 30, 12);
         done(g, C.gold, 2.4);
-        words(g, `Room ${r.n + 1}`, x + w / 2, y + h / 2 + 6, 16, C.ink, 0);
+        words(g, t("Room {n}", { n: r.n + 1 }), x + w / 2, y + h / 2 + 6, 16, C.ink, 0);
       } else {
         box(g, x, y, w, h, 1);
         g.fillStyle = "rgba(20,10,50,.55)";
@@ -828,7 +833,7 @@ export const move = (g: G, s: State, m: Memo, v: View) => {
       inn(g, s, time, 333, -73, 1.25);
       box(g, 283, -42, 101, 30, 12);
       done(g, C.gold, 2.4);
-      words(g, "The Swan", 333, -21, 16, C.ink, 0);
+      words(g, t("The Swan"), 333, -21, 16, C.ink, 0);
       if (up < 1) g.restore();
     }
     /* whom one can hear */
