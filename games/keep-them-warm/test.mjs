@@ -346,7 +346,9 @@ for (const [n, l] of levels.entries()) {
   const d = P.dice(11),
     says = { torn: 0, burst: 0, open: 0, fire: 0 };
   let lost = 0,
-    silent = 0;
+    silent = 0,
+    told = 0,
+    right = 0;
   for (const l of levels)
     for (let i = 0; i < 12; i++) {
       const hours = [],
@@ -370,10 +372,11 @@ for (const [n, l] of levels.entries()) {
           hours[to],
           went.slice(to).map((w) => w.a),
         ),
-        holes = went
+        blew = went
           .slice(to)
           .flatMap((w) => w.log)
-          .filter((e) => e.what === "hole" && e.by === -3 && e.at !== "roof" && e.room === s.frozen);
+          .filter((e) => e.what === "hole" && e.at !== "roof" && e.room === s.frozen),
+        holes = blew.filter((e) => e.by === -3);
       if (storm) {
         says[storm.how]++;
         says.fire += storm.fire;
@@ -390,9 +393,13 @@ for (const [n, l] of levels.entries()) {
             "the fire wasn't worth",
             storm.warm,
           );
+        if (q) {
+          told++;
+          right += Math.abs(q.rooms[s.frozen].warm - s.rooms[s.frozen].warm - storm.warm) <= 1;
+        }
         ok(!q || q.frozen < 0, l.id, "the card blames the storm, but they would have gone without it");
         ok(
-          storm.warm > 0 && (storm.fire || storm.warm <= holes.length * 3),
+          storm.warm > 0 && (storm.fire || storm.warm <= blew.reduce((n, e) => n - e.by, 0)),
           l.id,
           "the card says what the storm didn't take:",
           storm.warm,
@@ -409,9 +416,35 @@ for (const [n, l] of levels.entries()) {
         ok(!holes.length, l.id, "a storm came in and decided it, and nobody says so");
       }
     }
+  ok(right >= told * 0.95, "the degrees are not the ones a quiet night would have kept:", right, "of", told);
   ok(Math.min(...Object.values(says)) > 0, "a sentence about the storm that nobody reads:", JSON.stringify(says));
   if (process.argv[2] === "table")
-    console.log(`${lost} careless losses, the storm did it:`, says, "without a hole:", silent);
+    console.log(
+      `${lost} careless losses, the storm did it:`,
+      says,
+      "without a hole:",
+      silent,
+      "degrees right:",
+      right,
+      "of",
+      told,
+    );
+}
+/* the door that a storm pushed open stays open, and an hour later the wind comes in through it: that is the storm's work, too */
+{
+  const l = levels.find((l) => l.id === "two-doors"),
+    hours = [],
+    went = [];
+  let s = R.start(l);
+  while (!s.done) {
+    const log = [],
+      a = { do: "wait" };
+    hours.push(s);
+    s = R.step(l, s, a, log);
+    went.push({ a, log });
+  }
+  const storm = R.stormTook(l, hours, went, 0, s);
+  ok(storm?.how === "burst" && storm.warm === 5, "two doors, only waiting:", JSON.stringify(storm));
 }
 ok(cards.length === known.size, "cards that no night shows:", cards.filter((k) => !known.has(k)).join());
 if (bad) {

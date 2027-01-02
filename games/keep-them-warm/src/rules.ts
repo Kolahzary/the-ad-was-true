@@ -463,7 +463,8 @@ export const stormTook = (
       if (!hole) delete how[at];
       else {
         how[at] = by ? (by.what as "torn" | "burst") : (how[at] ?? "open");
-        if (i >= to && hole.by === -3) cost[how[at]] += 3;
+        /* through a door that a storm has opened, the wind of a quiet hour comes in as well */
+        if (i >= to && (hole.by === -3 || how[at] !== "open")) cost[how[at]!] -= hole.by ?? 0;
       }
     }
   });
