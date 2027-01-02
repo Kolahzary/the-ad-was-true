@@ -791,7 +791,7 @@ for (const g of GAMES) ok(all(g).includes("between.played("), g, "does not say t
   ok(shut.between.last() === null, "a private window");
 }
 /** The start page with these saves: the text on the card (null: no card) and on the tiles. The page's own script runs on a few stand-in elements. */
-const start = (stored) => {
+const start = (stored, { host = "a.b", navigator = {} } = {}) => {
   const html = read("site/index.html"),
     el = () => ({
       textContent: "",
@@ -838,7 +838,8 @@ const start = (stored) => {
   });
   const w = {
     localStorage: stored,
-    location: { host: "a.b", pathname: "/index.html" },
+    location: { host, pathname: "/index.html" },
+    navigator,
     addEventListener: (n, f) => {
       (on[n] ??= []).push(f);
     },
@@ -847,7 +848,7 @@ const start = (stored) => {
     document: {
       getElementById: id,
       /* the order of the tiles and the hearts on them are looked at in a browser, see "hearts" in tools/browser.mjs */
-      querySelectorAll: (q) => ({ "[data-like]": [], "#more [data-like]": [], "#more button": [] })[q] ?? tiles, // prettier-ignore
+      querySelectorAll: (q) => ({ "[data-like]": [], "#more [data-like]": [], "#more button": [], ".mine [data-send]": [] })[q] ?? tiles, // prettier-ignore
       querySelector: () => null,
       createElement: () => list(),
     },
@@ -861,6 +862,7 @@ const start = (stored) => {
     fire: (n, e = {}) => (on[n] ?? []).forEach((f) => f(e)),
     marked: () => tiles.filter((t) => t.marked).map((t) => t.href.split("/")[0]),
     note: () => !ids.note.hidden,
+    sends: !ids.share.hidden,
     read: () => ids.noted.on.click(),
     card: card.hidden
       ? null
@@ -896,6 +898,12 @@ const start = (stored) => {
     "army-and-gates/index.html | pictures/army-and-gates.jpg | Army and gates | You have just started",
   );
   is(on("picnic-panic"), "picnic-panic/index.html | pictures/picnic-panic.jpg | Picnic Panic | Wave 5 is waiting");
+  /* the game on the card can be sent where there is a way to do it, and not in the app, which knows none yet */
+  const last = { ...old, lastGame: '{"game":"pull-the-pin","at":""}' },
+    sends = (navigator, host) => start(last, { navigator, host }).sends;
+  ok(sends({ share() {} }) && sends({ clipboard: {} }), "the website can't send a game");
+  ok(!sends({}), "a button to send that does nothing");
+  ok(!sends({ clipboard: {} }, "appassets.androidplatform.net"), "the app has a button to send");
   const picnic = (more) => on("picnic-panic", "", { picnicBest: "7", ...more })?.split(" | ")[3];
   is(picnic({}), "2 of 33 stars");
   is(picnic({ picnicTables: '{"done":{"fork":3},"runs":{},"at":"wasps"}' }), "5 of 33 stars");

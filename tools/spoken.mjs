@@ -56,6 +56,34 @@ const sameLoose = async () => {
   return same;
 };
 
+/** Words painted on the picture are in nobody's page. This looks at them while act() paints, and says when one is cut off by the screen.
+    Numbers and signs may leave it together with what they stand on. */
+const inside = (act) => {
+  const brush = CanvasRenderingContext2D.prototype,
+    { fillText } = brush,
+    over = new Set();
+  brush.fillText = function (said, x, y, ...more) {
+    const { a, e } = this.getTransform(),
+      dpr = this.canvas.width / innerWidth,
+      half = (this.measureText(said).width / 2) * a,
+      at = a * x + e;
+    if (
+      said.length > 3 &&
+      this.canvas.isConnected &&
+      this.textAlign === "center" &&
+      (at - half < -dpr || at + half > this.canvas.width + dpr)
+    )
+      over.add(said);
+    fillText.call(this, said, x, y, ...more);
+  };
+  try {
+    act();
+  } finally {
+    brush.fillText = fillText;
+  }
+  if (over.size) throw new Error(`painted outside the screen: ${[...over].join(", ")}`);
+};
+
 /** A game that is made in one language ("only") has names that never were in English: what stands in its own folder. What the page it shares
     says still has to be translated. */
 const ownWords = (game) => {
@@ -105,6 +133,7 @@ const GAMES = {
     }
   },
   "fins-or-shoes": async (page, see) => {
+    await page.evaluate(`window.inside = ${inside}`);
     await page.evaluate(() => {
       /* nothing moves by itself while the sentences go by */
       window.requestAnimationFrame = () => 1;
@@ -217,7 +246,7 @@ const GAMES = {
             const { race } = fins;
             race.segs[0].stall = got;
             edge({ bag: [left], tool: left, next: null });
-            fins.tick(0.2);
+            inside(() => fins.tick(0.2));
           },
           [got, left],
         );
@@ -319,6 +348,7 @@ const GAMES = {
     }
   },
   "the-bus-that-grows": async (page, see) => {
+    await page.evaluate(`window.inside = ${inside}`);
     await page.evaluate(() => {
       /* nothing moves by itself while the sentences go by */
       window.requestAnimationFrame = () => 1;
@@ -335,7 +365,7 @@ const GAMES = {
         const { state } = bus,
           p = Object.assign(state.people[0], { is: "wait", sad: false, by: 0, via: [] }, who);
         bus.tell([{ what, p, to: p.to, x: p.x, y: p.y, hard: 1, cake: false, bus: true, ...more }]);
-        bus.tick(0.05);
+        inside(() => bus.tick(0.05));
       };
     });
     const ids = await page.evaluate(() => bus.levels.map((l) => l.id));
@@ -4192,6 +4222,343 @@ const GAMES = {
         reef.menu();
       }, n);
       await see(`the menu, ${what}`);
+    }
+  },
+  "magicians-rings": async (page, show) => {
+    /* what is said has a box of its own height */
+    const see = async (step) => {
+      await show(step);
+      const over = await page.evaluate(() => {
+        const e = document.querySelector("#say");
+        return e.checkVisibility() && e.scrollHeight > e.clientHeight + 1 ? e.textContent : "";
+      });
+      if (over) throw new Error(`${step}: "${over}" is too high for its box`);
+    };
+    await page.evaluate(() => {
+      const Real = Date,
+        R = rings.rules,
+        said = new Set(),
+        press = (key) => dispatchEvent(new KeyboardEvent("keydown", { key })),
+        turn = (ring, steps) => {
+          press(`${ring + 1}`);
+          for (const by of steps) press(by > 0 ? "ArrowRight" : "ArrowLeft");
+        },
+        fresh = () => !said.has(rings.said) && !!said.add(rings.said),
+        /* one notch after the other, until everything stands as in `to` */
+        steps = (ring, to) => {
+          const seen = new Set([`${rings.s}`]);
+          let level = [[rings.s.slice(), []]];
+          while (level.length) {
+            const next = [];
+            for (const [s, way] of level)
+              for (const by of [1, -1]) {
+                const q = s.slice();
+                if (!R.nudge(rings.table, q, ring, by) || seen.has(`${q}`)) continue;
+                if (`${q}` === `${to}`) return [...way, by];
+                seen.add(`${q}`);
+                next.push([q, [...way, by]]);
+              }
+            level = next;
+          }
+          return [];
+        };
+      /* any day of the calendar, without waiting for it */
+      window.later = 0;
+      window.Date = class extends Real {
+        constructor(...a) {
+          super(...(a.length ? a : [Real.now() + later * 864e5]));
+        }
+      };
+      window.press = press;
+      window.turn = turn;
+      /** To the end on the shortest way, or up to a turn. */
+      window.solve = (most = Infinity) => {
+        const did = [];
+        for (let w = rings.way(); w?.turns.length && did.length < most; w = rings.way()) {
+          const { ring, to } = w.turns[0];
+          did.push([ring, steps(ring, to)]);
+          turn(...did.at(-1));
+        }
+        return did;
+      };
+      /** A turn there and back again and again, so that it takes longer than it has to. */
+      window.waste = (n) => {
+        for (let i = 0; rings.turns < n && i < 200; i++)
+          for (const by of [1, -1])
+            if (
+              rings.s[i % rings.s.length] !== R.GONE &&
+              !R.bumps(rings.table, rings.s, i % rings.s.length, by).length
+            ) {
+              turn(i % rings.s.length, [by]);
+              break;
+            }
+      };
+      /* Every tangle on its way to the end. Before each turn every ring is touched, and turned to the left and to the right until it knocks.
+         Whatever is said then that was not said before is looked at */
+      window.talk = (function* () {
+        for (const x of rings.shows) {
+          rings.start(x.id);
+          if (fresh()) yield x.id;
+          press("Escape");
+          yield `${x.id}, the pause`;
+          press("Escape");
+          rings.save.done = {};
+          const way = solve();
+          rings.tick(0.1);
+          rings.tick(2);
+          yield `${x.id}, apart`;
+          for (let n = 0; n < way.length; n++)
+            for (let i = 0; i < x.t.rings.length; i++)
+              for (const by of [1, -1]) {
+                rings.start(x.id);
+                for (const q of way.slice(0, n)) turn(...q);
+                if (rings.s[i] === R.GONE) break;
+                press(`${i + 1}`);
+                if (fresh()) yield `${x.id}, ${n} turns, touch ${i + 1}`;
+                for (let k = 0; k < 24 && rings.s[i] !== R.GONE; k++) {
+                  const was = `${rings.s}`;
+                  press(by > 0 ? "ArrowRight" : "ArrowLeft");
+                  if (fresh()) yield `${x.id}, ${n} turns, ring ${i + 1}, ${k} to the ${by > 0 ? "right" : "left"}`;
+                  if (`${rings.s}` === was || rings.mode !== "play") break;
+                }
+                if (rings.mode !== "play") break;
+                press("h");
+                if (fresh()) yield `${x.id}, ${n} turns, a hint`;
+                press("z");
+                if (fresh()) yield `${x.id}, ${n} turns, one back`;
+              }
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => talk.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* a ring that is not touched knocks, because it comes along on the ribbon */
+    for (const [id, ...way] of [
+      ["fro", [0, [-1]], [2, [1]], [0, [1]]],
+      ["pairs", [0, [-1]], [2, [1]], [1, [1]]],
+    ]) {
+      await page.evaluate(
+        ([id, way]) => {
+          rings.start(id);
+          for (const q of way) turn(...q);
+        },
+        [id, way],
+      );
+      await see(`${id}, the one that comes along knocks`);
+    }
+    /* how well it went: more turns than three stars, or two, allow, and with help */
+    for (const [name, turns, help] of [
+      ["as few as can be", 0],
+      ["a few more", 7],
+      ["far too many", 12],
+      ["with help", 0, true],
+    ]) {
+      await page.evaluate(
+        ([turns, help]) => {
+          rings.start("back");
+          if (help) press("h");
+          waste(turns);
+        },
+        [turns, help],
+      );
+      await see(`${name}, on the way`);
+      await page.evaluate(() => (solve(), rings.tick(0.1)));
+      await see(`${name}, all free`);
+      await page.evaluate(() => rings.tick(2));
+      await see(`${name}, the card`);
+    }
+    /* the tangle of the day: every day of the week, the first day and a row of them */
+    for (let d = 0; d < 8; d++) {
+      await page.evaluate((d) => {
+        later = d;
+        rings.menu();
+      }, d);
+      await see(`the menu, day ${d}`);
+      await page.evaluate(() => rings.start("today"));
+      await see(`the day ${d}`);
+      await page.evaluate(() => (solve(), rings.tick(0.1), rings.tick(2)));
+      await see(`the day ${d}, apart`);
+      await page.evaluate(() => rings.menu());
+      await see(`the menu, day ${d} done`);
+    }
+    /* the programme: new, in the middle, everything done but the last, and the end */
+    for (const n of [0, 1, 12, 32, 33]) {
+      await page.evaluate((n) => {
+        rings.save.today = { day: 0, row: 0 };
+        rings.save.done = Object.fromEntries(rings.shows.slice(0, n).map((x, i) => [x.id, 1 + (i % 3)]));
+        rings.menu();
+      }, n);
+      await see(`the menu, ${n} done`);
+      if (n < 32) continue;
+      await page.evaluate(() => {
+        rings.start(rings.shows.at(-1).id);
+        solve();
+        rings.tick(0.1);
+        rings.tick(2);
+      });
+      await see(`the last one, ${n} done before`);
+    }
+    /* the fake ad */
+    await page.evaluate(() => {
+      rings.menu();
+      document.getElementById("watch").click();
+    });
+    for (let i = 0; i < 6; i++) {
+      await see(`the ad, ${i + 1}`);
+      await page.evaluate(() => {
+        for (let k = 0; k < 50; k++) rings.tick(0.05, k === 49);
+      });
+    }
+  },
+  "the-mending-shop": async (page, see) => {
+    await page.evaluate(() => {
+      const Real = Date,
+        said = new Set(),
+        fresh = () => !said.has(mend.said) && !!said.add(mend.said);
+      /* any day of the calendar, without waiting for it */
+      window.later = 0;
+      window.Date = class extends Real {
+        constructor(...a) {
+          super(...(a.length ? a : [Real.now() + later * 864e5]));
+        }
+      };
+      /** One hand after the other, until everything is mended. Then the card. */
+      window.solve = () => {
+        for (let n = 0; n < 400 && mend.mode === "play"; n++) {
+          const q = mend.bench.next();
+          if (q)
+            for (let k = 0; k < (q.taps || 1); k++) {
+              mend.bench.down(...q.from, false);
+              if (!q.taps) mend.bench.move(...q.to);
+              mend.bench.up(false);
+            }
+          mend.tick(0.3);
+        }
+        for (let n = 0; n < 12 && mend.mode === "mended"; n++) mend.tick(0.3);
+      };
+      /* Every thing: what is said with it, what the shop explains, the pause, and the card. For windows and machines something is also laid
+         down wrong, here and there, until there is nothing new to say about it */
+      window.talk = (function* () {
+        const ids = mend.things.map((x) => x.id);
+        for (const id of ids) {
+          mend.start(id);
+          mend.tick(0.1);
+          yield `${id}, new`;
+          fresh();
+          mend.tick(5.1);
+          if (fresh()) yield `${id}, explained`;
+          goBack();
+          yield `${id}, the pause`;
+          goBack();
+          if (mend.thing.job.kind !== "dish") {
+            let r = 7;
+            const dice = () => (r = (r * 48271) % 2147483647) / 2147483647,
+              /* where something has stayed: there are the pins and the panes */
+              spots = [],
+              tray = `${mend.bench.items()}`;
+            /* two arrows are both wrong only with few wheels on the table, so there it often begins anew */
+            const two = !!mend.thing.job.also;
+            for (let n = 0; n < (two ? 1500 : 400) && mend.mode === "play"; n++) {
+              if (two && n > 200 && n % 3 === 0) mend.start(id);
+              const l = mend.bench.items(),
+                from = l[Math.floor(dice() * l.length)];
+              if (!from || !mend.bench.down(...from, false)) continue;
+              const known = spots.length > 2 && dice() < 0.8 && spots[Math.floor(dice() * spots.length)];
+              mend.bench.move(...(known || [dice() * innerWidth, 110 + dice() * (innerHeight - 110)]));
+              mend.bench.up(false);
+              /* it slides to its place only in a picture */
+              mend.tick(0.6);
+              for (const q of mend.bench.items())
+                if (!tray.includes(`${q}`) && !spots.some((o) => `${o}` === `${q}`)) spots.push(q);
+              if (mend.mode === "play" && fresh()) yield `${id}, wrong, ${n}`;
+            }
+            mend.start(id);
+          }
+          solve();
+          if (mend.mode === "noon") {
+            mend.tick(3);
+            yield `${id}, the whole village`;
+            goBack();
+          }
+          yield `${id}, mended`;
+          /* and what happens in the evening, if it was the last one of a chapter */
+          document.getElementById("nx")?.click();
+          if (mend.mode === "over") yield `${id}, the evening`;
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => talk.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    await page.evaluate(() => mend.menu());
+    await see("the shelf, everything mended");
+    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    await see("the shelf, every evening");
+    /* the two large scenes, when something is still broken */
+    for (const id of ["f6", "h6"]) {
+      await page.evaluate((id) => {
+        mend.save.done = { b1: 1 };
+        mend.start(id);
+        solve();
+        mend.tick(3);
+        goBack();
+      }, id);
+      await see(`${id}, and something is still broken`);
+    }
+    /* the thing of the day, until every name and everybody at the door was there */
+    await page.evaluate(() => {
+      const seen = new Set();
+      window.days = (function* () {
+        for (let d = 0; d < 400; d++) {
+          const x = mend.todayOf(Math.floor(Date.now() / 864e5) + d),
+            news = [x.name, x.before, x.after].filter((w) => !seen.has(w));
+          if (d > 2 && !news.length) continue;
+          for (const w of news) seen.add(w);
+          later = d;
+          /* a new day begins in the menu */
+          mend.menu();
+          mend.start("today");
+          mend.tick(0.1);
+          yield `the day ${d}, ${x.job.kind}`;
+          solve();
+          yield `the day ${d}, mended`;
+          if (d > 2) continue;
+          mend.menu();
+          yield `the shelf, day ${d} done`;
+          later++;
+          mend.menu();
+          yield `the shelf, the day after ${d}`;
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => days.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* the shelf: new, in the middle, and when somebody from the other bank is at the door */
+    for (const n of [0, 1, 12, 36]) {
+      await page.evaluate((n) => {
+        mend.save.today = { day: 0, row: 0 };
+        mend.save.done = Object.fromEntries(mend.things.slice(0, n).map((x) => [x.id, 1]));
+        mend.menu();
+      }, n);
+      await see(`the shelf, ${n} mended`);
+    }
+    /* the fake ad */
+    await page.evaluate(() => {
+      document.getElementById("watch").click();
+    });
+    for (let i = 0; i < 11; i++) {
+      await see(`the ad, ${i + 1}`);
+      await page.evaluate(() => {
+        for (let k = 0; k < 25; k++) mend.tick(0.05);
+      });
     }
   },
 };

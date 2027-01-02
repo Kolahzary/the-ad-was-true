@@ -749,7 +749,10 @@ const draw = (dt: number) => {
   for (const f of floats) {
     f.t += dt;
     g.globalAlpha = clamp(3 - f.t * 2.6, 0, 1);
-    words(g, f.w, f.x, f.y - f.t * 34, 25 * Math.min(1, 0.4 + f.t * 6), f.c, 7);
+    /* over the runner, but a long one never leaves the screen */
+    g.font = "800 25px 'Baloo 2'";
+    const half = Math.min(W / 2, g.measureText(f.w).width / 2 + 6);
+    words(g, f.w, clamp(f.x, half, W - half), f.y - f.t * 34, 25 * Math.min(1, 0.4 + f.t * 6), f.c, 7);
     g.globalAlpha = 1;
   }
   floats = floats.filter((f) => f.t < 1.15);
