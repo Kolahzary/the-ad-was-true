@@ -1,5 +1,18 @@
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, fingers, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
+import {
+  $,
+  clamp,
+  fingers,
+  fonts,
+  frames,
+  keep,
+  leaving,
+  makeBits,
+  saved,
+  settle,
+  show,
+  still,
+} from "../../../shared/kit";
 import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import {
   FINDS,
@@ -100,13 +113,17 @@ const size = () => {
   ground = newGround(m, v.px);
   look(1);
 };
+/** Barrels go off one after the other: how deep the last one was, and how long there is still something to see. */
+const boom = { y: 0, t: 0 };
 /** The camera follows, and looks a little ahead. */
 const look = (k: number) => {
   const u = v.px / v.dpr,
     seen = v.h / u,
     over = (mode === "ad" ? 118 : 58) / u,
     want = s.y - over - (seen - over) * 0.42 + Math.sin(s.a) * Math.min(5, seen * 0.1) * Math.min(1, s.v / 6),
-    to = Math.max(-over, Math.min(m.h - seen + 1, want));
+    /* with a row of bangs it goes along, as far as the digger stays in the picture, with some room to see where it drives */
+    aim = boom.t > 0 ? clamp(boom.y - seen * 0.6, s.y - seen * 0.84, s.y - over - seen * 0.16) : want,
+    to = Math.max(-over, Math.min(m.h - seen + 1, aim));
   v.y += (to - v.y) * k;
 };
 const only = (...on: string[]) => {
@@ -307,6 +324,9 @@ const happened = (l: R.Event[]) => {
         for (let b = -8; b <= 8; b++)
           for (let a = -8; a <= 8; a++) if (a * a + b * b < 60) touchCell(ground, e.x + a, e.y + b);
         play("bang", 90);
+        if (e.caught) boom.t = 0;
+        else if (s.fuses.length || boom.t > 0)
+          Object.assign(boom, { y: Math.floor((s.fuses.at(-1)?.i ?? e.y * R.W) / R.W), t: 1 });
         shake = 0.5;
         const [x, y] = [(e.x + 0.5) * u, (e.y + 0.5) * u];
         bits.burst(x, y, 26, ["#ffe27a", "#ff8a2b", "#fff", "#ff5a3c"], 330, 120, u * 0.6, 0.6);
@@ -710,6 +730,7 @@ const tick = (dt: number, seen = true) => {
       }
     }
   }
+  boom.t = s.mode === "down" ? boom.t - dt : 0;
   look(still ? 1 : Math.min(1, dt * 5));
   if (!seen) return;
   const y = v.y;

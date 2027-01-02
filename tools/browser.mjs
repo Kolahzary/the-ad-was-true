@@ -8728,6 +8728,28 @@ const powderBarrels = async (page, check, look) => {
   await above("j1");
   const [, row] = await light(false);
   check(!row.left && row.said.startsWith("You were too near!"), "too near to a row:", JSON.stringify(row));
+  /* the same from a safe place: the picture goes along with the bangs, and the digger stays in it */
+  await above("j1");
+  const seen = await page.evaluate(() => {
+    const { s, view: v } = digger,
+      barrels = () => [...s.cells].flatMap((c, i) => (c === 14 ? [Math.floor(i / 36)] : [])),
+      inside = (y, room) => y > v.y + room && y < v.y + (v.h * v.dpr) / v.px - room;
+    let before = barrels(),
+      lost = 0,
+      shown = 0;
+    const all = before.length;
+    s.fuses.push({ i: s.cells.indexOf(14), t: 0.5 });
+    for (let n = 0; n < 480; n++) {
+      digger.tick(1 / 60);
+      const left = barrels();
+      for (const y of before.filter((y) => !left.includes(y))) if (inside(y, 0)) shown++;
+      before = left;
+      if (!inside(s.y, 5)) lost++;
+    }
+    return { all, shown, lost, left: before.length, mode: s.mode, back: inside(s.y, 4) };
+  });
+  check(!seen.left && !seen.lost && seen.back && seen.mode === "down", "a row goes off:", JSON.stringify(seen));
+  check(seen.shown >= 7, "most of the bangs are out of the picture:", JSON.stringify(seen));
   await above("i2");
   const [, gems] = await light(true);
   check(/^Bang! Gold and gems for \d+ coins went up with it/.test(gems.said), "the gems:", JSON.stringify(gems));
