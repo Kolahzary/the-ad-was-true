@@ -298,6 +298,10 @@ Bugs and ideas for later are in the issues.
   missing file or file from another website fails it. It needs Chrome, or once
   `pnpm exec playwright-core install --only-shell chromium`. `PICTURES=out/look pnpm browser` keeps a picture of every step, and
   `SIZES=800x1180` looks at another screen. GitHub's machines take one quarter each: `PART=1/4` to `PART=4/4` are together everything.
+- **In the last released version** (also `pnpm browser`, alone with `VISIT="last release" pnpm browser`): the app on a phone can be older than the website it is
+  linked with. So for every game somebody who has done all of today's levels begins the newest one, opens that save in the app as it was released last, plays there, and
+  comes back: the menu has to come up each time, and no star may be gone. `tools/released.mjs` takes those pages out of the newest release, once, so this needs
+  the internet the first time. In a game where a level is kept half done, `HALF_WAY` in `tools/browser.mjs` says how it gets there.
 - **Between the games** (`shared/test.mjs`): every game has its way back to the start page, and the "Carry on" card there shows
   the right game, or nothing on a first visit. Muting one game mutes all, also after going back to a version up to 1.7, where each had its own switch.
 - **Devices in step** (part of `shared/test.mjs`): the Worker with a real table, and two and three devices with it: at the same time, without

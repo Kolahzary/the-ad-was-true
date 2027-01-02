@@ -14,6 +14,7 @@ import { availableParallelism } from "node:os";
 import { extname, join } from "node:path";
 import { LEVELS, SETS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
+import { released } from "./released.mjs";
 import { spoken } from "./spoken.mjs";
 import { onlyIn } from "./texts.mjs";
 import { flow, flows } from "../telegram/flows.mjs";
@@ -61,9 +62,18 @@ const SITE = "/the-ad-was-true/";
 /* the copy for offline is tried on its own, on a website that can go away or change */
 let gone = false,
   other = {};
-const answer = (req, res) => {
-  const { pathname } = new URL(req.url, "http://x"),
-    file = join(DIST, decodeURIComponent(pathname.slice(SITE.length)), pathname.endsWith("/") ? "index.html" : "");
+/* the pages of the last released version, beside the website: they see the same saves. Fetched when a visit asks for them */
+const RELEASED = "/released/";
+let older = null;
+const lastVersion = () => (older ??= released());
+const answer = async (req, res) => {
+  const { pathname } = new URL(req.url, "http://x");
+  if (pathname.startsWith(RELEASED)) {
+    const was = (await lastVersion()).read(decodeURIComponent(pathname.slice(RELEASED.length)));
+    if (!was) return void res.writeHead(404).end();
+    return void res.writeHead(200, { "content-type": TYPES[extname(pathname)] ?? "application/octet-stream" }).end(was);
+  }
+  const file = join(DIST, decodeURIComponent(pathname.slice(SITE.length)), pathname.endsWith("/") ? "index.html" : "");
   /* Chrome asks every server for this one by itself, outside the folder that is ours */
   if (pathname === "/favicon.ico") return void res.writeHead(204).end();
   if (!pathname.startsWith(SITE) || !file.startsWith(DIST) || !existsSync(file)) return void res.writeHead(404).end();
@@ -156,7 +166,9 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
         })
         .map((c) => c.textContent.trim().replace(/\s+/g, " ").slice(0, 60)),
     );
-    check(!nameless.length, step, "has a card without a title:", nameless.join(" | "));
+    /* the released pages are as they are, and the cards of 1.20 had none. Today's have one, also in the visits that open both */
+    const old = new URL(page.url()).pathname.startsWith(RELEASED);
+    check(old || !nameless.length, step, "has a card without a title:", nameless.join(" | "));
     if (pictures) await page.screenshot({ path: join(pictures, `${width}-${name.replaceAll(" ", "-")}-${step}.png`) });
   };
   try {
@@ -10404,6 +10416,128 @@ const unseen =
       });
     return go(page, ...more);
   };
+/* ---------- today's save in the last released version ---------- */
+/** How the newest level begins where the menu has no button for it. */
+const NEWEST = {
+  "army-and-gates": () => {
+    document.getElementById("bridges").click();
+    [...document.querySelectorAll("[data-b]")].at(-1).click();
+  },
+  "everything-fits": (id) => flat.start(id),
+  "evolution-run": (id) => evo.play(+id),
+  "hold-the-path": (_, n) => hold.play(n),
+  "king-on-the-wall": (id) => wall.play(wall.levels.findIndex((l) => l.id === id)),
+  "picnic-panic": (id) => picnic.sit(id),
+  "the-plague-doctor": (id) => doctor.start(id),
+};
+/** What is kept of a level somebody is in the middle of: where the save has the name of the level, and what it takes to get it in there. The ways in
+    `left` are old ones under the name of the newest level. */
+const HALF_WAY = {
+  "everything-fits": ["left", () => flat.put(0, flat.f.keys[0][0])],
+  "gears-at-the-gate": ["left"],
+  "in-the-tall-grass": ["left"],
+  "the-long-net": [
+    "now",
+    () => {
+      for (let i = 0; i < 300; i++) longnet.tick(1 / 60);
+    },
+  ],
+  "the-plague-doctor": [
+    "game",
+    () => {
+      /* the first night, and nobody gets a cup */
+      const give = document.getElementById("give");
+      for (let i = 0; i < 2000 && doctor.mode === "night"; i++) {
+        (give.dataset.end ? give : document.getElementById("moon")).click();
+        doctor.tick(0.1);
+      }
+    },
+  ],
+  "the-winter-clearing": [
+    "day",
+    () => {
+      /* a day on which nothing was earned yet isn't kept */
+      document.querySelector("#card:not([hidden]) .go")?.click();
+      glade.world.s.earned = 1;
+      for (let i = 0; i < 180; i++) glade.tick(0.05);
+    },
+  ],
+};
+/** The app on a phone can be older than the website it is linked with. So somebody who has done everything there is today begins the newest level, and
+    opens the same save in the app as it was released last: its menu comes up, one can play, and back on the website nothing is gone. */
+const olderVersion = (game) => async (page, check, look) => {
+  const { version, read } = await lastVersion();
+  /* a new game: nobody has an older one */
+  if (!read(`${game}/index.html`)) return;
+  const { save, levels } = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8"))[game] ?? { levels: [] },
+    ids = levels.map(([id]) => id),
+    key = saves.keys[game],
+    full = { [key]: structuredClone(saves.saves[key]) };
+  if (save) full[save] ??= { done: {} };
+  const old = full[save ?? key];
+  /* the tables of the picnic only know their best wave */
+  const where = game === "picnic-panic" ? "best" : "stars" in old ? "stars" : "done";
+  old[where] = { ...old[where], ...Object.fromEntries(ids.map((id) => [id, where === "best" ? 9 : 3])) };
+  const [half, middle] = HALF_WAY[game] ?? [];
+  if (half === "left") old.left = { [ids.at(-1)]: Object.values(old.left)[0] };
+  await page.addInitScript((full) => {
+    localStorage["level-results"] = "no";
+    for (const [k, v] of Object.entries(full)) localStorage[k] ??= JSON.stringify(v);
+  }, full);
+  const today = `${origin}${SITE}${game}/index.html`,
+    open = async (url) => {
+      await page.goto(url);
+      await page.waitForFunction(() => window.goBack);
+      await page.waitForFunction(() => [...document.querySelectorAll("button, a")].some((b) => b.checkVisibility()));
+    },
+    /* what is done, in whatever way the game writes it */
+    has = () =>
+      page.evaluate(
+        ([k, names]) => {
+          const s = JSON.parse(localStorage[k]);
+          return Object.fromEntries(names.filter((n) => s[n]).map((n) => [n, { ...s[n] }]));
+        },
+        [save ?? key, ["done", "stars", where]],
+      ),
+    /* a few taps, so that something is begun and kept */
+    taps = async () => {
+      const { width, height } = page.viewportSize();
+      for (const [x, y] of [[0.5, 0.5], [0.3, 0.6], [0.7, 0.45]]) await page.mouse.click(width * x, height * y); // prettier-ignore
+    };
+  /** Begins the newest level of a version and leaves in the middle of it. Leaving the page is the last moment to keep something. */
+  const begins = async (ids) => {
+    if (!ids.length) await taps();
+    else if (NEWEST[game]) await page.evaluate(`(${NEWEST[game]})(${JSON.stringify(ids.at(-1))}, ${ids.length - 1})`);
+    else await page.evaluate((id) => document.querySelector(`#menu [data-id="${CSS.escape(id)}"]`).click(), ids.at(-1));
+    if (middle) await page.evaluate(middle);
+    else await taps();
+    await page.evaluate(() => dispatchEvent(new Event("pagehide")));
+  };
+  await open(today);
+  await begins(ids);
+  const before = await has();
+  if (half) {
+    /* or beside it, under a name of its own: "late-kin" */
+    const kept = await page.evaluate(
+      ([k, half, id]) =>
+        Object.entries(JSON.parse(localStorage[k])).some(
+          ([n, v]) => n.endsWith(`-${id}`) || (n === half && JSON.stringify(v).includes(`"${id}"`)),
+        ),
+      [key, half, ids.at(-1)],
+    );
+    check(kept, "the newest level is not half done in the save, so this looks at nothing");
+  }
+  await open(`${origin}${RELEASED}${game}/index.html`);
+  check((await page.evaluate(() => document.body.innerText.trim().length)) > 20, `version ${version} shows nothing`);
+  await look("older");
+  /* it saves now, too: what it doesn't know has to stay */
+  await begins((JSON.parse(read("lib/levels.json"))[game]?.levels ?? []).map(([id]) => id));
+  await open(today);
+  const after = await has(),
+    lost = Object.entries(before).flatMap(([k, v]) => Object.keys(v).filter((id) => !(after[k]?.[id] >= v[id])));
+  await look("back");
+  check(!lost.length, `after version ${version} these are not done any more:`, lost.join(" "));
+};
 /* ---------- the card after a loss, and somebody who is still tapping ---------- */
 /** How each game is lost at once: what it is called in the page, which level, the key that lets it begin, and what is done to it. */
 const JUST_LOST = {
@@ -10998,6 +11132,10 @@ const rewardFelt = (game) => async (page, check, look) => {
 
 /* ---------- all of it, a few at a time ---------- */
 const jobs = [];
+for (const g of games)
+  jobs.push({
+    run: (b) => visit(b, `last release ${g}`, SIZES[0], slow(g), slow(g) ? unseen(olderVersion(g)) : olderVersion(g)),
+  });
 for (const size of SIZES) {
   for (const g of games) {
     const few = slow(g);
