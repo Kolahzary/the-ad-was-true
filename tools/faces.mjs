@@ -117,7 +117,7 @@ export const LEVELS = {
 /** How many levels came at once, the newest set last. Whoever had finished all before a set is told that there is more (shared/more.js).
  *  New levels? Put their number at the end, or nothing builds. A new game starts with one number. */
 export const SETS = {
-  "after-the-rain": [21],
+  "after-the-rain": [21, 10],
   "army-and-gates": [12],
   "bring-the-sheep-home": [30, 15],
   "bucket-brigade": [15, 12],
@@ -155,7 +155,7 @@ export const SETS = {
   "the-bus-that-grows": [20, 12, 8],
   "the-last-train": [12, 12, 6],
   "the-little-hotel": [7, 11, 6],
-  "the-long-net": [12],
+  "the-long-net": [12, 8],
   "the-mending-shop": [36, 12],
   "the-old-house": [8, 10, 7],
   "the-plague-doctor": [4, 13, 7],

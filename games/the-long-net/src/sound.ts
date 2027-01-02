@@ -60,6 +60,14 @@ const SOUND = {
   bite: () => (tone(190, 0.09, "square", 0.07, 90), hiss(0.08, 0.14, 1200, 2)),
   torn: () => (hiss(0.35, 0.22, 2400, 1.5, 500), tone(330, 0.3, "sawtooth", 0.05, 110)),
   shoal: () => run([79, 84, 79, 84], 0.09, 0.14, 0.08),
+  /* two cries, the second one a little lower */
+  gulls: () => {
+    for (const [late, high] of [
+      [0, 1500],
+      [0.26, 1320],
+    ])
+      tone(high, 0.22, "sawtooth", 0.03, high * 0.62, late);
+  },
   fall: () => tone(900, 1.5, "sine", 0.14, 120),
   won: () => run([60, 64, 67, 72, 76, 79, 84], 0.09, 0.3, 0.12),
 };

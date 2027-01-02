@@ -10,25 +10,27 @@ export interface Home {
   has: Thing[];
 }
 /** What somebody says about themselves, or about somebody else. `not` turns it round. Next door is always the door beside it on the same floor. */
+/** A name, or "?" where the rain has washed it off. */
+export type Name = Who | "?";
 export type Say = { not?: true } & (
   | { k: "look"; look: Look }
-  | { k: "theirs"; of: Who; look: Look }
+  | { k: "theirs"; of: Name; look: Look }
   | { k: "near"; look: Look }
-  | { k: "next"; to: Who }
+  | { k: "next"; to: Name }
   | { k: "empty" }
   | { k: "end" }
-  | { k: "left"; of: Who }
-  | { k: "right"; of: Who }
-  | { k: "between"; a: Who; b: Who }
-  | { k: "apart"; of: Who }
-  | { k: "same"; as: Who }
+  | { k: "left"; of: Name }
+  | { k: "right"; of: Name }
+  | { k: "between"; a: Name; b: Name }
+  | { k: "apart"; of: Name }
+  | { k: "same"; as: Name }
   | { k: "up" }
   | { k: "down" }
-  | { k: "above"; of: Who }
-  | { k: "below"; of: Who }
-  | { k: "floor"; of: Who }
+  | { k: "above"; of: Name }
+  | { k: "below"; of: Name }
+  | { k: "floor"; of: Name }
 );
-export type Clue = { by: Who; old?: true } & Say;
+export type Clue = { by: Name; old?: true } & Say;
 /** Two who changed homes yesterday, or everybody one door to the right and the last one to the first door. */
 export type Moved = { swap: [Who, Who] } | { round: true };
 export interface Street {
@@ -39,8 +41,8 @@ export interface Street {
   who: Who[];
   clues: Clue[];
   moved?: Moved;
-  /** Who says the opposite of everything today. "one": one of them does, and nobody says who. */
-  joker?: Who | "one";
+  /** Who says the opposite of everything today. "one": one of them does, and nobody says who. `at`: everybody who has this at home does. */
+  joker?: Who | "one" | { at: Look };
 }
 /** The door of everybody, in the order of `who`. */
 export type Plan = number[];
@@ -63,10 +65,26 @@ export const before = (s: Street, p: Plan): Plan => {
   return p.map((d, i) => (i === a ? p[b] : i === b ? p[a] : d));
 };
 
-/** Whether the words are true, whoever says them. */
+/** What a sentence can have been before the rain: itself, or one for everybody whose name may have stood there. Nobody speaks of themselves. */
+const read = new WeakMap<Clue, Clue[]>();
+export const readings = (s: Street, c: Clue): Clue[] => {
+  let l = read.get(c);
+  if (l) return l;
+  l = [c];
+  for (const k of ["by", "of", "to", "as", "a", "b"])
+    l = l.flatMap((x) => {
+      const o = x as unknown as Record<string, Name>;
+      if (o[k] !== "?") return [x];
+      const named = ["by", "of", "to", "as", "a", "b"].map((n) => o[n]);
+      return s.who.filter((w) => !named.includes(w)).map((w) => ({ ...x, [k]: w }) as Clue);
+    });
+  read.set(c, l);
+  return l;
+};
+/** Whether the words are true, whoever says them. All names have to be there, see `readings`. */
 export const holds = (s: Street, now: Plan, c: Clue): boolean => {
   const p = c.old ? before(s, now) : now,
-    at = (w: Who) => p[s.who.indexOf(w)],
+    at = (w: Name) => p[s.who.indexOf(w as Who)],
     d = at(c.by),
     doors = s.homes.map((_, i) => i);
   const yes = (() => {
@@ -107,17 +125,21 @@ export const holds = (s: Street, now: Plan, c: Clue): boolean => {
   })();
   return yes !== !!c.not;
 };
-/** Who could be the joker, -1 for nobody. */
-const jokers = (s: Street) => (!s.joker ? [-1] : s.joker === "one" ? s.who.map((_, i) => i) : [s.who.indexOf(s.joker)]);
+/** Whether this home makes everybody in it a joker today. */
+const jokes = (s: Street, d: number) => typeof s.joker === "object" && shows(s, d, s.joker.at);
+/** Whether somebody can have said this if everybody lives like this. `joker` is the one who turns words round, if it is a person. */
+export const can = (s: Street, p: Plan, c: Clue, joker?: Who): boolean =>
+  readings(s, c).some((x) => holds(s, p, x) === (x.by !== joker && !jokes(s, p[s.who.indexOf(x.by as Who)])));
+/** Who could be the joker, undefined for nobody. */
+const jokers = (s: Street): (Who | undefined)[] =>
+  s.joker === "one" ? s.who : [typeof s.joker === "string" ? s.joker : undefined];
 /** Whether everything in `clues` fits this plan, the joker's words turned round. */
 export const fits = (s: Street, p: Plan, clues = s.clues): boolean =>
-  jokers(s).some((j) => clues.every((c) => holds(s, p, c) === (s.who[j] !== c.by)));
-/** The same for many groups of sentences at once: which are true, and which the joker said, as bits. */
+  jokers(s).some((j) => clues.every((c) => can(s, p, c, j)));
+/** The same for many groups of sentences at once: which ones fit, as bits, for everybody who could be the joker. */
 const bits = (s: Street, open: Plan[]) => {
-  const mask = (f: (c: Clue) => boolean) => s.clues.reduce((m, c, i) => m | (f(c) ? 1 << i : 0), 0),
-    said = jokers(s).map((j) => mask((c) => c.by === s.who[j])),
-    yes = open.map((p) => mask((c) => holds(s, p, c)));
-  return (group: number) => open.filter((_, i) => said.some((j) => ((yes[i] ^ j) & group) === group));
+  const ok = open.map((p) => jokers(s).map((j) => s.clues.reduce((m, c, i) => m | (can(s, p, c, j) ? 1 << i : 0), 0)));
+  return (group: number) => open.filter((_, i) => ok[i].some((m) => (m & group) === group));
 };
 
 const made = new Map<string, Plan[]>();
@@ -148,7 +170,7 @@ export const truth = (s: Street): Plan => {
 export const joked = (s: Street): Who | undefined => jokersOf(s, truth(s))[0];
 /** Who the joker can be if everybody lives like this. */
 export const jokersOf = (s: Street, p: Plan, clues = s.clues): Who[] =>
-  s.who.filter((w) => s.joker && clues.every((c) => holds(s, p, c) === (w !== c.by)));
+  s.who.filter((w) => typeof s.joker === "string" && clues.every((c) => can(s, p, c, w)));
 
 /* ---------- thinking ---------- */
 /** The parcels one is sure of, by person: -1 for the others. */
@@ -233,6 +255,8 @@ export interface Ring {
   lives?: number;
   /** A sentence that this plan had against it. */
   clue?: number;
+  /** In this plan whoever said it lived in a home that makes jokers. */
+  jokes?: boolean;
 }
 /** Rings at every door with a parcel, from the left, upstairs first. At the first wrong one whoever opens says who they are, and that is where it
  * ends: the right parcel goes there, the wrong one back into the bag. */
@@ -241,7 +265,7 @@ export const ring = (r: Round): Ring => {
     out: Ring = { right: [] };
   if (r.over || !full(r)) return out;
   const plan = r.s.who.map((_, i) => doorOf(r, i)),
-    j = r.s.joker === "one" ? joked(r.s) : r.s.joker;
+    j = r.s.joker === "one" ? joked(r.s) : typeof r.s.joker === "string" ? r.s.joker : undefined;
   for (let d = 0; d < r.at.length; d++) {
     const w = r.at[d];
     if (w < 0 || r.open[d]) continue;
@@ -251,12 +275,14 @@ export const ring = (r: Round): Ring => {
       continue;
     }
     const lives = t.indexOf(d),
-      against = r.s.clues.map((c, i) => (holds(r.s, plan, c) !== (c.by !== j) ? i : -1)).filter((i) => i >= 0),
+      against = r.s.clues.map((c, i) => (can(r.s, plan, c, j) ? -1 : i)).filter((i) => i >= 0),
       /* never say who the joker is, if nobody knows */
       say = r.s.joker === "one" ? against.filter((i) => r.s.clues[i].by !== j) : against,
       /* best one that speaks of the parcel at this door */
       about = say.find((i) => r.s.clues[i].by === r.s.who[w]);
     Object.assign(out, { door: d, had: w, lives, clue: about ?? say[0] });
+    const by = r.s.who.indexOf(r.s.clues[out.clue ?? 0].by as Who);
+    if (out.clue !== undefined && by >= 0 && jokes(r.s, plan[by])) out.jokes = true;
     r.wrong++;
     r.at[d] = -1;
     if (lives >= 0) {

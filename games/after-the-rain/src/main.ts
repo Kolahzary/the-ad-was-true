@@ -16,7 +16,7 @@ import {
   t,
 } from "../../../shared/kit";
 import { dayNow, wonDay } from "../../../shared/day";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { type G } from "./brush";
 import { streetOf } from "./days";
 import { chapters, levels, type Level } from "./levels";
@@ -148,7 +148,9 @@ const only = (...on: string[]) => {
   show("cv", !on.includes("menu"));
 };
 const faces = new Map<string, string>();
-const face = (w: R.Who) => {
+const face = (w: R.Name) => {
+  /* nobody can read who it was */
+  if (w === "?") return '<i class="gone"></i>';
   if (!faces.has(w)) {
     const k = document.createElement("canvas");
     k.width = k.height = 120;
@@ -164,7 +166,8 @@ const face = (w: R.Who) => {
 };
 /** The colour by its name: a code like #d9b6ef inside a sentence would get the figures of the language. */
 for (const [w, c] of Object.entries(BACK)) document.documentElement.style.setProperty(`--of-${w}`, c);
-const bold = (n: string, w: R.Who) => `<b style="--c:var(--of-${w})">${n}</b>`;
+const bold = (n: string, w: R.Name) =>
+  w === "?" ? `<b class="wash" role="img" aria-label="${n}"></b>` : `<b style="--c:var(--of-${w})">${n}</b>`;
 /** What the light bulb says, or what a wrong door had against it. What is special on this street stays above it all the time. */
 let word = "";
 const rule = () => (level.moved ? movedText(level.moved, bold) : level.joker ? jokerText(level, bold) : "");
@@ -401,7 +404,9 @@ const arrived = (out: R.Ring) => {
       ? t("One wrong door.")
       : level.clues[against].by === level.joker
         ? t("One wrong door. The joker said this, so it must not be true:")
-        : t("One wrong door. This is what did not fit:");
+        : out.jokes
+          ? t("One wrong door. Whoever said this jokes, the way you had it, so it must not be true:")
+          : t("One wrong door. This is what did not fit:");
   paintUi();
   showMarked();
 };
@@ -456,7 +461,7 @@ const lost = (out: R.Ring) => {
   list();
   after = () => {
     card(
-      `<h2>${t("It pours again")}</h2><p>${t("Two wrong doors, and the ink runs once more.")}</p>${c ? `<p class="n">${c.by === level.joker ? t("The joker said this, so it must not be true:") : t("This did not fit:")}</p><div class="quote"><span class="face">${face(c.by)}</span><span>${c.old ? `<i>${t("Last week")}</i>` : ""}${sentence(c, bold)}</span></div>` : ""}${tip ? `<p class="n"><b>${t("Tip:")}</b> ${tip}</p>` : ""}<button class="go" id="ag">${t("Try again")}</button><div class="two"><button id="lv">${t("All streets")}</button></div>`,
+      `<h2>${t("It pours again")}</h2><p>${t("Two wrong doors, and the ink runs once more.")}</p>${c ? `<p class="n">${c.by === level.joker ? t("The joker said this, so it must not be true:") : out.jokes ? t("Whoever said this jokes, the way you had it, so it must not be true:") : t("This did not fit:")}</p><div class="quote"><span class="face">${face(c.by)}</span><span>${c.old ? `<i>${t("Last week")}</i>` : ""}${sentence(c, bold)}</span></div>` : ""}${tip ? `<p class="n"><b>${t("Tip:")}</b> ${tip}</p>` : ""}<button class="go" id="ag">${t("Try again")}</button><div class="two"><button id="lv">${t("All streets")}</button></div>`,
     );
     $("ag").onclick = () => {
       wake();
@@ -551,6 +556,7 @@ const menu = () => {
           ? t("{n} days in a row so far", { n: row })
           : t("One day in a row so far")
         : t("The same for everybody");
+  tellMore(save, (n) => t("{n} new streets are waiting!", { n }));
   tellUpdated(save, $("chapters"));
 };
 const rules = () => {
@@ -564,7 +570,13 @@ const rules = () => {
     l.push(
       t("The yellow notes are from last week, before somebody moved. Doors, cats and flowers stayed where they are."),
     );
-  if (level.joker) l.push(t("Everything the joker says is the opposite of the truth. All the others are right."));
+  if (typeof level.joker === "object")
+    l.push(t("Who jokes depends on the home. Whoever lives there always says the opposite. All the others are right."));
+  else if (level.joker) l.push(t("Everything the joker says is the opposite of the truth. All the others are right."));
+  if (level.clues.some((c) => Object.values(c).includes("?")))
+    l.push(
+      t("The rain has washed off a name. It was one of the others on this street, and the sentence still counts."),
+    );
   return l.map((x) => `<li>${x}</li>`).join("");
 };
 let paused: Mode = "play";

@@ -75,6 +75,37 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b),
   );
 }
 
+/* ---------- washed-off names, and homes that make jokers ---------- */
+{
+  const s = {
+      cols: 4,
+      homes: ["red", "blue", "red", "green"].map((door, i) => ({ door, has: i === 3 ? ["cat"] : [] })),
+      who: ["baker", "granny", "sailor"],
+      clues: [],
+    },
+    p = [0, 1, 3],
+    says = (c, want, x = s) => ok(R.can(x, p, c) === want, want ? "can be:" : "can't be:", JSON.stringify(c)),
+    red = { ...s, joker: { at: "red" } };
+  says({ by: "baker", k: "next", to: "?" }, true);
+  says({ by: "sailor", k: "next", to: "?" }, false);
+  says({ by: "sailor", k: "same", as: "?" }, false);
+  says({ by: "?", k: "look", look: "cat" }, true);
+  says({ by: "?", k: "near", look: "cat" }, false);
+  says({ by: "?", k: "next", to: "granny" }, true);
+  says({ by: "?", k: "next", to: "sailor" }, false);
+  /* nobody lives between themselves and somebody */
+  says({ by: "?", k: "between", a: "baker", b: "granny" }, false);
+  says({ by: "baker", k: "look", look: "red" }, false, red);
+  says({ by: "baker", not: true, k: "look", look: "red" }, true, red);
+  says({ by: "granny", k: "theirs", of: "baker", look: "red" }, true, red);
+  says({ by: "baker", k: "end" }, false, red);
+  ok(R.fits({ ...red, clues: [{ by: "sailor", k: "end" }] }, p), "a truth on a joking day");
+  ok(/red door/.test(jokerText(red)), "the rule of the red doors");
+  for (const at of ["cat", "flowers", "lamp", "umbrella"])
+    ok(/^Today everybody with .* opposite/.test(jokerText({ ...s, joker: { at } })), "the rule of", at);
+  ok(sentence({ by: "?", k: "next", to: "?" }) === "Somebody lives next door to me.", "a washed-off name read aloud");
+}
+
 /* ---------- the streets ---------- */
 /** Somebody who plays by `plan`: gets the round, gives everybody a door. What a wrong door told them they know. */
 const plays = (s, plan) => {
@@ -139,12 +170,31 @@ const check = (s, name) => {
     name,
     "a step to the wrong door",
   );
-  if (s.joker) ok(R.jokersOf(s, t).length === 1, name, "more than one could be the joker");
+  if (typeof s.joker === "string") ok(R.jokersOf(s, t).length === 1, name, "more than one could be the joker");
+  if (typeof s.joker === "object") {
+    /* two who joke at least, not all of them, and never a sentence without a name under it */
+    const at = s.who.filter((w, i) => [s.homes[t[i]].door, ...s.homes[t[i]].has].includes(s.joker.at)),
+      say = new Set(s.clues.map((c) => c.by));
+    ok(at.filter((w) => say.has(w)).length >= 2 && at.length < s.who.length, name, "who jokes", at);
+    ok(!say.has("?"), name, "nobody can know whether that one jokes");
+  }
+  /* a name that is washed off is not guessed: with any name that fits, everybody lives where they do */
+  s.clues.forEach((c, i) => {
+    if (!Object.values(c).includes("?")) return;
+    const whole = R.readings(s, c);
+    ok(whole.length > 1 && whole.every((x) => !Object.values(x).includes("?")), name, "the names for", sentence(c));
+    ok(
+      whole.every((x) => R.answers({ ...s, clues: s.clues.with(i, x) }).every((p) => same(p, t))),
+      name,
+      "another name, another answer",
+      sentence(c),
+    );
+  });
   for (const c of s.clues) {
     const x = sentence(c);
     ok(/^[A-Z]/.test(x) && x.endsWith(".") && !/[{}\u0001]|undefined/.test(x), name, "says", x);
     ok(
-      [c.by, c.of, c.to, c.as, c.a, c.b].every((w) => !w || s.who.includes(w)),
+      [c.by, c.of, c.to, c.as, c.a, c.b].every((w) => !w || w === "?" || s.who.includes(w)),
       name,
       "speaks of a stranger",
     );
@@ -157,7 +207,12 @@ const check = (s, name) => {
   );
 };
 const table = process.argv.includes("table");
-ok(levels.length === 21 && chapters.length === 5, "how many streets");
+ok(levels.length === 31 && chapters.length === 7, "how many streets");
+/* the first ones stay as they were: nothing washed off, no home that makes jokers */
+ok(
+  levels.slice(0, 21).every((l) => typeof l.joker !== "object" && !JSON.stringify(l.clues).includes('"?"')),
+  "an old street has something of the new ones",
+);
 ok(new Set(levels.map((l) => l.id)).size === levels.length, "two with the same id");
 for (const [n, l] of levels.entries()) {
   check(l, l.id);

@@ -5890,6 +5890,79 @@ const STEERED = {
   "the-last-chest": [() => chest.start("first"), () => chest.mode, "play"],
 };
 /** The long net: a finger swims the net round the fish, carries and sells them, and a day that was left in the middle goes on later. */
+/** The second winter at the long net: each new thing is announced, said and drawn, and both big fires have the right words. */
+const secondWinter = async (page, check, look) => {
+  await page.addInitScript(() => (localStorage.longnet ??= JSON.stringify({ done: { last: 3 }, seen: true })));
+  await page.goto(`${origin}${SITE}the-long-net/index.html`);
+  await page.waitForFunction(() => window.longnet?.loaded !== false && longnet.mode === "menu");
+  check(
+    (await page.$$eval("#chapters [data-id], #chapters button", (l) => l.length)) >= 20,
+    "the list has less than twenty days",
+  );
+  await page.evaluate(() => (longnet.clock.own = true));
+  const hint = () => page.textContent("#hint"),
+    /** Starts a day, lies a net out to the far side, and lets a moment pass. `put` changes the river. */
+    out = (id, put = "") =>
+      page.evaluate(
+        ([id, put]) => {
+          longnet.start(id);
+          const c = longnet.camp;
+          for (let i = 0; i < 240; i++) longnet.tick(1 / 30);
+          c.net.mode = "out";
+          c.net.away = true;
+          c.net.pts = [[-5, 0.35], [-6, -3], [-6, -6], [-5, -9], [-2, -9.4], [1, -9], [3, -6], [3, -3]].map(([x, z]) => ({ x, z })); // prettier-ignore
+          Object.assign(c.you, { x: 3.4, z: -2.6, vx: 0, vz: 0 });
+          new Function("c", put)(c);
+          for (let i = 0; i < 8; i++) longnet.tick(1 / 30);
+          for (let i = 0; i < 3; i++) longnet.draw(0.1);
+        },
+        [id, put],
+      ),
+    shut = () =>
+      page.evaluate(() => {
+        Object.assign(longnet.camp.you, { x: 1.4, z: -0.8 });
+        longnet.tick(1 / 30);
+        longnet.draw(0.05);
+        return document.getElementById("note").textContent;
+      });
+  await page.evaluate(() => {
+    longnet.start("gulls");
+    for (let i = 0; i < 40; i++) longnet.tick(1 / 30);
+  });
+  check(/Gulls/.test(await page.textContent("#note")), "nobody says that the gulls come");
+  await out("gulls");
+  check(/gulls/.test(await hint()), "no word about the gulls in the water:", await hint());
+  await look("gulls");
+  await out(
+    "little",
+    "for (const f of c.shoal) if (f.small) Object.assign(f, { x: -1, z: -6, home: { x: -1, z: -6 } });",
+  );
+  check(/little ones/.test(await hint()), "no word about the little ones:", await hint());
+  await look("little ones");
+  check(/took the room/.test(await shut()), "nobody says what the little ones did");
+  await out("jelly", "c.jelly.forEach((j, i) => Object.assign(j, { x: i % 3, z: -6 }));");
+  check(/jellyfish/.test(await hint()), "no word about the jellyfish:", await hint());
+  await look("jellyfish");
+  check(/jellyfish/.test(await shut()), "nobody says what the jellyfish did");
+  await out("old", "Object.assign(c.shoal.find((f) => f.old), { x: -2, z: -5.5 });");
+  check(/old one is out there/.test(await hint()), "no word about the old one:", await hint());
+  await look("the old one");
+  check(/old one/.test(await shut()), "the old one is in the net, and nobody is glad");
+  for (const [id, words, next] of [
+    ["last", /last gate is open/, true],
+    ["great", /Two winters/, false],
+  ]) {
+    await page.evaluate((id) => {
+      longnet.start(id);
+      longnet.camp.won = true;
+      for (let i = 0; i < 600 && !document.querySelector("#card:not([hidden]) #nx"); i++) longnet.tick(1 / 30);
+    }, id);
+    const card = await page.textContent("#card");
+    check(words.test(card), `${id} ends with`, card);
+    check(/Next day/.test(card) === next, `${id}: the way to the next day`);
+  }
+  await look("the second fire");
+};
 const theLongNet = async (page, check, look) => {
   await page.goto(`${origin}${SITE}the-long-net/index.html`);
   await page.click("#skip");
@@ -7436,6 +7509,53 @@ const handToHand = async (page, check, look) => {
 
 /** After the rain: two parcels change places, and the postman hears whose door it is. The sentence that did not fit is marked, and the next round
  * is right. Then the light bulb, two wrong doors, and the street of the day. */
+/** After the rain, the newest streets: a washed-off name is a blot that can be read aloud, and on a joking day a wrong door says so. */
+const washedOff = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}after-the-rain/index.html`);
+  await page.waitForFunction(() => window.rain);
+  await page.evaluate(() => (rain.clock.own = true));
+  const open = (id) =>
+    page.evaluate((id) => {
+      rain.start(id);
+      for (let i = 0; i < 60; i++) rain.tick(0.05);
+      rain.draw(0.016);
+      return {
+        rule: document.getElementById("rule").textContent,
+        blots: [...document.querySelectorAll("#list b.wash")].map((b) => `${b.ariaLabel} ${b.offsetWidth > 30}`),
+        faces: document.querySelectorAll("#list .gone").length,
+        over: document.querySelector("#list").getBoundingClientRect().bottom - innerHeight,
+      };
+    }, id);
+  let s = await open("half");
+  check(s.blots.join() === "Somebody true" && !s.faces && !s.rule, "a washed-off name", JSON.stringify(s));
+  await look("half a line");
+  s = await open("unsigned");
+  check(s.faces === 2 && !s.blots.length, "two sentences nobody signed", JSON.stringify(s));
+  for (const id of ["reddoor", "cats", "lamps", "flowers", "letter"]) {
+    s = await open(id);
+    check(/^Today everybody .* opposite of the truth\.$/.test(s.rule), `${id}: who jokes today`, s.rule);
+    check(s.over <= 1, `${id}: the last sentence is below the screen`, s.over);
+  }
+  await look("the longest street");
+  /* wrong on purpose until somebody behind a red door is quoted: then the page says that they joke */
+  const said = await page.evaluate(() => {
+    const seen = new Set();
+    for (const plan of rain.R.plans(4, 4)) {
+      rain.start("reddoor");
+      const { R, r, level } = rain,
+        lives = (w) => level.homes[plan[level.who.indexOf(w)]].door;
+      if (plan.join() === R.truth(level).join()) continue;
+      plan.forEach((d, i) => R.put(r, i, d));
+      document.getElementById("ring").hidden = false;
+      document.getElementById("ring").click();
+      for (let i = 0; i < 4000 && rain.mode !== "play"; i++) rain.tick(0.05);
+      const k = [...document.querySelectorAll("#list button")].findIndex((b) => b.classList.contains("against"));
+      seen.add(`${lives(level.clues[k].by) === "red"} ${/jokes/.test(document.getElementById("note").textContent)}`);
+    }
+    return [...seen].sort().join(", ");
+  });
+  check(said === "false false, true true", "a red door and the word about jokes don't go together:", said);
+};
 const wrongDoor = async (page, check, look) => {
   const size = page.viewportSize();
   await page.goto(`${origin}${SITE}after-the-rain/index.html`);
@@ -13497,6 +13617,7 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss"))
     jobs.push({ run: (b) => visit(b, "day of the day", size, false, dayOfTheDay) });
   if (games.includes("after-the-rain")) jobs.push({ run: (b) => visit(b, "wrong door", size, false, wrongDoor) });
+  if (games.includes("after-the-rain")) jobs.push({ run: (b) => visit(b, "washed off", size, false, washedOff) });
   if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });
   if (games.includes("the-short-runway")) {
     jobs.push({ run: (b) => visit(b, "short runway", size, false, shortRunway) });
@@ -13510,6 +13631,8 @@ for (const size of SIZES) {
     );
   if (games.includes("the-long-net"))
     jobs.push({ run: (b) => visit(b, "the long net", size, false, unseen(theLongNet)) });
+  if (games.includes("the-long-net"))
+    jobs.push({ run: (b) => visit(b, "second winter", size, false, unseen(secondWinter)) });
   for (const [g, how] of Object.entries(STEERED))
     if (games.includes(g))
       jobs.push({ run: (b) => visit(b, `back while drawing ${g}`, size, false, unseen(backWhileDragging(g, ...how))) });
