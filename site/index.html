@@ -1487,8 +1487,7 @@
         if (tile) {
           const got = tile.querySelector("b").textContent;
           card.href = tile.getAttribute("href");
-          const img = tile.querySelector("img");
-          card.querySelector("img").src = img.getAttribute("data-src") ?? img.getAttribute("src");
+          card.querySelector("img").src = tile.querySelector("img").dataset.src;
           const name = card.querySelector("h2");
           name.textContent = tile.querySelector("h2").textContent;
           name.lang = tile.lang || between.languages.now;
