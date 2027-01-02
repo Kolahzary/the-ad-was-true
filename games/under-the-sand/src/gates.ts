@@ -1,10 +1,15 @@
 // The third part: gates that are open only as long as somebody stands on a plate. Used by maps.ts.
 // A big letter is the gate, the same small letter is its plate. Never t, o or s: those are trunks, boulders and the saw.
-export const GATES: [id: string, name: string, text: string, sites: string, people: string, rows: string[]][] = [
+export const GATES: [
+  id: string,
+  called: { name: string; text: string },
+  sites: string,
+  people: string,
+  rows: string[],
+][] = [
   [
     "m23",
-    "Somebody has to stay",
-    "The gate is open as long as somebody stands on the plate.",
+    { name: "Somebody has to stay", text: "The gate is open as long as somebody stands on the plate." },
     "G gate, A bridge 10",
     "1 Mina, 2 Nuri, 3 Pavel, 4 Olga, 5 Hana",
     [
@@ -29,8 +34,7 @@ export const GATES: [id: string, name: string, text: string, sites: string, peop
   ],
   [
     "m24",
-    "Good dog",
-    "He can't saw and he can't carry. But he can sit.",
+    { name: "Good dog", text: "He can't saw and he can't carry. But he can sit." },
     "G gate, A ladder 12",
     "1 Biscuit, 2 Mina, 3 Sam, 4 Pavel, 5 Nuri, 6 Tariq",
     [
@@ -57,8 +61,7 @@ export const GATES: [id: string, name: string, text: string, sites: string, peop
   ],
   [
     "m25",
-    "Stones don't get bored",
-    "Sixteen stones on the plate do the same as somebody who stands there.",
+    { name: "Stones don't get bored", text: "Sixteen stones on the plate do the same as somebody who stands there." },
     "G gate 0 16, A bridge 24",
     "1 Bruno, 2 Mina, 3 Sam, 4 Pavel, 5 Tariq, 6 Hana",
     [
@@ -85,8 +88,7 @@ export const GATES: [id: string, name: string, text: string, sites: string, peop
   ],
   [
     "m26",
-    "The saw comes late",
-    "Pavel has nothing to saw. Not yet.",
+    { name: "The saw comes late", text: "Pavel has nothing to saw. Not yet." },
     "G gate, A bridge 20, B door 10",
     "1 Pavel, 2 Olga, 3 Bruno, 4 Sam, 5 Mina, 6 Nuri B, 7 Yuki",
     [
@@ -114,8 +116,7 @@ export const GATES: [id: string, name: string, text: string, sites: string, peop
   ],
   [
     "m27",
-    "The saw is on the left",
-    "And the trunks are on the right. Two gates, and both want somebody.",
+    { name: "The saw is on the left", text: "And the trunks are on the right. Two gates, and both want somebody." },
     "G gate, H gate, A bridge 18",
     "1 Sam, 2 Edda, 3 Hana, 4 Pavel, 5 Bruno, 6 Olga",
     [
@@ -141,8 +142,7 @@ export const GATES: [id: string, name: string, text: string, sites: string, peop
   ],
   [
     "m28",
-    "One pair of strong arms",
-    "Wood on the left, stones on the right, and only Nuri can carry a lot.",
+    { name: "One pair of strong arms", text: "Wood on the left, stones on the right, and only Nuri can carry a lot." },
     "A bridge 20, B bridge 0 14",
     "1 Nuri, 2 Olga, 3 Bruno, 4 Edda, 5 Tariq, 6 Sam",
     [
@@ -169,8 +169,7 @@ export const GATES: [id: string, name: string, text: string, sites: string, peop
   ],
   [
     "m29",
-    "A plate behind the gate",
-    "One stays here, one stays there. Who is left for the work?",
+    { name: "A plate behind the gate", text: "One stays here, one stays there. Who is left for the work?" },
     "G gate, H gate, A bridge 16",
     "1 Bruno, 2 Mina, 3 Yuki, 4 Tariq, 5 Sam, 6 Hana, 7 Olga",
     [
@@ -199,8 +198,7 @@ export const GATES: [id: string, name: string, text: string, sites: string, peop
   ],
   [
     "m30",
-    "Water behind the gate",
-    "Everybody is quicker after a drink. Is it worth the way?",
+    { name: "Water behind the gate", text: "Everybody is quicker after a drink. Is it worth the way?" },
     "G gate, W well 0 8, A bridge 24, B door 10",
     "1 Mina, 2 Pavel, 3 Nuri, 4 Tariq, 5 Edda B, 6 Yuki, 7 Sam",
     [
@@ -226,8 +224,7 @@ export const GATES: [id: string, name: string, text: string, sites: string, peop
   ],
   [
     "m31",
-    "One too few",
-    "Five have to push, and somebody has to stand on the plate.",
+    { name: "One too few", text: "Five have to push, and somebody has to stand on the plate." },
     "G gate 0 10, R rock 5, A bridge 12",
     "1 Mina, 2 Hana, 3 Sam, 4 Bruno, 5 Tariq, 6 Edda",
     [
@@ -255,8 +252,7 @@ export const GATES: [id: string, name: string, text: string, sites: string, peop
   ],
   [
     "m32",
-    "Nobody stays outside",
-    "Two gates, a rock and a bridge. And in the end everybody is there.",
+    { name: "Nobody stays outside", text: "Two gates, a rock and a bridge. And in the end everybody is there." },
     "G gate, H gate 0 12, R rock 5, A bridge 24, B door 14",
     "1 Biscuit, 2 Hana, 3 Tariq, 4 Mina, 5 Yuki, 6 Bruno B, 7 Pavel, 8 Edda, 9 Nuri",
     [

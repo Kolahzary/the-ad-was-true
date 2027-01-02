@@ -2,25 +2,32 @@
 import { GATES } from "./gates.ts";
 import type { Chart, Folk, Site } from "./rules.ts";
 import { TIMES } from "./times.ts";
-const WHO: Record<string, Folk["good"]> = {
-  Bruno: "saw",
-  Mina: "dig",
-  Tariq: "build",
-  Hana: "carry",
-  Olga: "chop",
-  Nuri: "carry",
-  Edda: "dig",
-  Pavel: "saw",
-  Yuki: "build",
-  Sam: "chop",
-  Biscuit: "sniff",
-};
-const map = (id: string, name: string, text: string, sites: string, people: string, rows: string[]): Chart => {
+/** Everybody there is, and what they are good at. */
+const FOLK: Omit<Folk, "id">[] = [
+  { name: "Bruno", good: "saw" },
+  { name: "Mina", good: "dig" },
+  { name: "Tariq", good: "build" },
+  { name: "Hana", good: "carry" },
+  { name: "Olga", good: "chop" },
+  { name: "Nuri", good: "carry" },
+  { name: "Edda", good: "dig" },
+  { name: "Pavel", good: "saw" },
+  { name: "Yuki", good: "build" },
+  { name: "Sam", good: "chop" },
+  { name: "Biscuit", good: "sniff" },
+];
+const WHO = Object.fromEntries(FOLK.map((f) => [f.name, f.good]));
+const map = (
+  id: string,
+  called: { name: string; text: string },
+  sites: string,
+  people: string,
+  rows: string[],
+): Chart => {
   const [time, a, b] = TIMES[id] ?? [600, 300, 100];
   return {
     id,
-    name,
-    text,
+    ...called,
     rows,
     /* "A bridge 8", "B well 0 6": planks and stones. "R rock 3": three have to push. "A bridge 40 0 R": or the rock R */
     sites: sites.split(", ").map((s): Site => {
@@ -38,27 +45,32 @@ const map = (id: string, name: string, text: string, sites: string, people: stri
   };
 };
 export const maps: Chart[] = [
-  map("m1", "The first hand", "Run over the sand. Somebody is waiting under it.", "A bridge 10", "1 Bruno, 2 Olga", [
-    "#############",
-    "####.....####",
-    "###.......###",
-    "###...2...###",
-    "###.......###",
-    "~~~~~~AA~~~~~",
-    "~~~~~~AA~~~~~",
-    "#...........#",
-    "#.t.......t.#",
-    "#....1......#",
-    "#...........#",
-    "#.S.........#",
-    "#......@ ...#",
-    "#..t........#",
-    "#############",
-  ]),
+  map(
+    "m1",
+    { name: "The first hand", text: "Run over the sand. Somebody is waiting under it." },
+    "A bridge 10",
+    "1 Bruno, 2 Olga",
+    [
+      "#############",
+      "####.....####",
+      "###.......###",
+      "###...2...###",
+      "###.......###",
+      "~~~~~~AA~~~~~",
+      "~~~~~~AA~~~~~",
+      "#...........#",
+      "#.t.......t.#",
+      "#....1......#",
+      "#...........#",
+      "#.S.........#",
+      "#......@ ...#",
+      "#..t........#",
+      "#############",
+    ],
+  ),
   map(
     "m2",
-    "Thick sand",
-    "Dunes take time. Whoever has a shovel is quicker.",
+    { name: "Thick sand", text: "Dunes take time. Whoever has a shovel is quicker." },
     "A bridge 14, B ladder 10",
     "1 Bruno, 2 Mina, 3 Tariq, 4 Hana",
     [
@@ -81,8 +93,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m3",
-    "A door in the ground",
-    "Somebody knocks from below. Planks will open the door.",
+    { name: "A door in the ground", text: "Somebody knocks from below. Planks will open the door." },
     "A door 10, B bridge 18, C door 12",
     "1 Hana, 2 Bruno A, 3 Olga, 4 Tariq C, 5 Mina",
     [
@@ -106,8 +117,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m4",
-    "Biscuit",
-    "A good nose is worth more than a shovel.",
+    { name: "Biscuit", text: "A good nose is worth more than a shovel." },
     "A bridge 16, B ladder 14, C bridge 12",
     "1 Biscuit, 2 Mina, 3 Olga, 4 Bruno, 5 Hana, 6 Tariq",
     [
@@ -134,8 +144,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m5",
-    "Stones",
-    "Some things have to be built of stone.",
+    { name: "Stones", text: "Some things have to be built of stone." },
     "A bridge 8 10, B well 0 8, C ladder 14",
     "1 Olga, 2 Bruno, 3 Nuri, 4 Yuki, 5 Edda, 6 Hana",
     [
@@ -161,8 +170,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m6",
-    "The other side",
-    "The trunks are here, the saw is there.",
+    { name: "The other side", text: "The trunks are here, the saw is there." },
     "A bridge 0 8, B bridge 18, C door 14",
     "1 Sam, 2 Nuri, 3 Pavel, 4 Hana, 5 Tariq C, 6 Mina",
     [
@@ -187,8 +195,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m7",
-    "Look around",
-    "From a tower one sees who is where.",
+    { name: "Look around", text: "From a tower one sees who is where." },
     "A tower 10, B bridge 20, C door 14, D ladder 16",
     "1 Bruno, 2 Olga, 3 Edda, 4 Nuri D, 5 Yuki, 6 Hana, 7 Tariq C".replace("4 Nuri D", "4 Nuri"),
     [
@@ -216,8 +223,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m8",
-    "Two valleys",
-    "Left or right first? Both are long.",
+    { name: "Two valleys", text: "Left or right first? Both are long." },
     "A bridge 20, B bridge 14 8, C ladder 16, D ladder 12 6, E well 0 6",
     "1 Pavel, 2 Mina, 3 Olga, 4 Nuri, 5 Tariq, 6 Biscuit, 7 Hana, 8 Yuki",
     [
@@ -247,8 +253,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m9",
-    "The long camp",
-    "Everything far apart. Who runs, who stays?",
+    { name: "The long camp", text: "Everything far apart. Who runs, who stays?" },
     "A bridge 0 12, B bridge 22, C door 16, D ladder 6 10, E tower 10, F door 12 4",
     "1 Sam, 2 Pavel, 3 Nuri, 4 Tariq C, 5 Edda, 6 Hana, 7 Yuki F, 8 Mina",
     [
@@ -281,8 +286,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m10",
-    "Before the storm",
-    "Everybody. Nobody stays out here.",
+    { name: "Before the storm", text: "Everybody. Nobody stays out here." },
     "A bridge 16, B bridge 8 8, C door 12, D ladder 18, E ladder 8 10, F well 0 8, G door 14, H bridge 16",
     "1 Bruno, 2 Mina, 3 Olga, 4 Nuri, 5 Tariq C, 6 Biscuit, 7 Hana, 8 Yuki, 9 Edda G",
     [
@@ -313,8 +317,7 @@ export const maps: Chart[] = [
   /* The second half: the job with the star is not enough any more, and rocks want many hands. */
   map(
     "m11",
-    "Too heavy for one",
-    "Three have to push at the same moment. You are one of them.",
+    { name: "Too heavy for one", text: "Three have to push at the same moment. You are one of them." },
     "R rock 3, A bridge 12",
     "1 Olga, 2 Mina, 3 Bruno, 4 Tariq",
     [
@@ -338,8 +341,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m12",
-    "The wrong hands",
-    "Two with a hammer, two with a shovel, and nobody for the saw.",
+    { name: "The wrong hands", text: "Two with a hammer, two with a shovel, and nobody for the saw." },
     "A bridge 20, B door 14, C ladder 14",
     "1 Tariq, 2 Mina, 3 Yuki, 4 Edda, 5 Hana B, 6 Olga",
     [
@@ -364,8 +366,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m13",
-    "Nothing but people",
-    "No wood, no saw. Every rock wants one more than the last.",
+    { name: "Nothing but people", text: "No wood, no saw. Every rock wants one more than the last." },
     "P rock 2, Q rock 3, R rock 4, T rock 5",
     "1 Olga, 2 Edda, 3 Biscuit, 4 Pavel, 5 Sam, 6 Hana, 7 Yuki",
     [
@@ -396,8 +397,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m14",
-    "Four ways",
-    "The camp is in the middle. Which way first?",
+    { name: "Four ways", text: "The camp is in the middle. Which way first?" },
     "A bridge 12, B bridge 16, C bridge 0 10, D ladder 12",
     "1 Pavel, 2 Olga, 3 Hana, 4 Tariq, 5 Mina, 6 Nuri, 7 Sam",
     [
@@ -426,8 +426,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m15",
-    "Not one trunk",
-    "What does somebody do who is good at the saw, when there is none?",
+    { name: "Not one trunk", text: "What does somebody do who is good at the saw, when there is none?" },
     "A bridge 0 14, B door 0 10, C ladder 0 14, R rock 4",
     "1 Bruno, 2 Pavel, 3 Sam, 4 Hana B, 5 Yuki, 6 Edda, 7 Nuri",
     [
@@ -454,8 +453,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m16",
-    "The rock or the bridge",
-    "One way needs people, the other needs forty planks.",
+    { name: "The rock or the bridge", text: "One way needs people, the other needs forty planks." },
     "A bridge 40 0 R, R rock 5 A, B ladder 32",
     "1 Edda, 2 Hana, 3 Mina, 4 Pavel, 5 Tariq, 6 Sam",
     [
@@ -481,8 +479,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m17",
-    "Somebody barks",
-    "Sand wherever one looks, and a good nose behind a door.",
+    { name: "Somebody barks", text: "Sand wherever one looks, and a good nose behind a door." },
     "A door 10, R rock 4, B ladder 14",
     "1 Hana, 2 Biscuit A, 3 Tariq, 4 Pavel, 5 Mina, 6 Sam, 7 Olga, 8 Nuri",
     [
@@ -511,8 +508,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m18",
-    "One big bridge",
-    "Forty-eight planks, and nobody here is good at the saw.",
+    { name: "One big bridge", text: "Forty-eight planks, and nobody here is good at the saw." },
     "W well 0 10, A bridge 48",
     "1 Olga, 2 Edda, 3 Mina, 4 Nuri, 5 Sam, 6 Hana, 7 Yuki",
     [
@@ -538,8 +534,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m19",
-    "The way round",
-    "The trunks are here, the saw is there, and a rock lies between them.",
+    { name: "The way round", text: "The trunks are here, the saw is there, and a rock lies between them." },
     "R rock 4, B bridge 24, C door 14",
     "1 Bruno, 2 Olga, 3 Edda, 4 Hana C, 5 Tariq, 6 Yuki",
     [
@@ -567,8 +562,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m20",
-    "Two rocks, one crew",
-    "Everybody pushes on the left, or everybody pushes on the right.",
+    { name: "Two rocks, one crew", text: "Everybody pushes on the left, or everybody pushes on the right." },
     "P rock 4, Q rock 4, A bridge 16, B bridge 0 12",
     "1 Mina, 2 Bruno, 3 Olga, 4 Hana, 5 Tariq, 6 Nuri, 7 Pavel",
     [
@@ -596,8 +590,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m21",
-    "Who first?",
-    "The tower shows the faces. Whom do you need most?",
+    { name: "Who first?", text: "The tower shows the faces. Whom do you need most?" },
     "T tower 8, A bridge 24, B door 14",
     "1 Bruno, 2 Mina, 3 Hana, 4 Olga, 5 Edda, 6 Tariq, 7 Nuri B, 8 Yuki",
     [
@@ -623,8 +616,7 @@ export const maps: Chart[] = [
   ),
   map(
     "m22",
-    "Everybody home",
-    "The longest day. After this one nobody is left under the sand.",
+    { name: "Everybody home", text: "The longest day. After this one nobody is left under the sand." },
     "W well 0 8, R rock 4, A bridge 18, B door 14, C ladder 10 6 Q, Q rock 6 C, D bridge 20",
     "1 Olga, 2 Edda, 3 Pavel, 4 Biscuit, 5 Hana, 6 Tariq B, 7 Nuri, 8 Sam, 9 Yuki",
     [

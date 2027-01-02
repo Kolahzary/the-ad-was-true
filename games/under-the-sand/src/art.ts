@@ -1,4 +1,5 @@
 // People, tools, rocks and buildings. Everything is drawn in code.
+import { figures } from "../../../shared/texts.ts";
 import { C, box, curve, done, line, mix, oval, poly, rod, spot, type G } from "./brush.ts";
 import type { Good, Job, Load, Work } from "./rules.ts";
 /** One cell on the canvas. */
@@ -741,7 +742,7 @@ export const waits = (
     g.font = "800 19px 'Baloo 2'";
     g.textAlign = "left";
     g.fillStyle = C.ink;
-    g.fillText(`${p.stone}`, a + 29, v + 6.4);
+    g.fillText(figures(p.stone), a + 29, v + 6.4);
   }
 };
 /** What is missing, over the place. */
@@ -769,7 +770,7 @@ export const wish = (
     g.font = "800 19px 'Baloo 2'";
     g.textAlign = "left";
     g.fillStyle = C.ink;
-    g.fillText(`${n}`, a + 32, v + 6.4);
+    g.fillText(figures(n), a + 32, v + 6.4);
   });
   if (p.first) star(g, x + w / 2 - 1, v - 13, 9, "#fff");
 };
