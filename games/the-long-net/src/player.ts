@@ -2,7 +2,7 @@
 import { advice, begin, step, wayTo, type Camp } from "./camp.ts";
 import type { Day } from "./days.ts";
 import { COUNTER, COUNTER2, PILE, RIGHT, type Spot, clamp } from "./places.ts";
-import { beachOf, inside } from "./river.ts";
+import { beachOf, inside, worth } from "./river.ts";
 
 export type Player = (c: Camp) => [number, number];
 const towards = (c: Camp, goal: Spot, near = 0.3): [number, number] => {
@@ -61,11 +61,31 @@ const round = (c: Camp, [x, z]: [number, number]): [number, number] => {
   }
   return [x, z];
 };
-/** Looks for the loop with the most fish and nothing in the way, swims it, and does on land what the arrow says. */
-export const careful = (): Player => {
+const round5 = [[0, 0], [1.4, 0], [-1.4, 0], [0, 1], [0, -1]]; // prettier-ignore
+/** The same half circle every time, whatever swims there. On land it goes where the arrow points. */
+export const careless = (wide = 4.4, deep = 5.2, fast = 0.85): Player => {
+  const land = follower(fast),
+    way = [...loop(-2, wide, deep), { x: RIGHT.x, z: -0.7 }];
+  let i = 0;
+  return (c) => {
+    if (c.net.mode !== "out") {
+      i = 0;
+      return land(c);
+    }
+    if (c.net.tight > 0.8) i = way.length - 1;
+    while (i < way.length - 1 && Math.hypot(way[i].x - c.you.x, way[i].z - c.you.z) < 0.9) i++;
+    const [x, z] = round(c, towards(c, way[i], 0.05));
+    return [x * fast, z * fast];
+  };
+};
+/** Looks for the loop with the most fish and nothing in the way, swims it, and does on land what the arrow says.
+    `near`: how close to each point of its way, for a hand that is late. */
+export const careful = (near = 0.8): Player => {
   let way: Spot[] | null = null,
-    i = 0;
+    i = 0,
+    score = 0;
   const plan = (c: Camp) => {
+    score = 0;
     let best = -1e9,
       got: Spot[] = loop(-2.6, 3.4, 4);
     for (const mid of [-4, -3, -2, -1, 0.5])
@@ -78,13 +98,31 @@ export const careful = (): Player => {
           if (length(p) > c.net.max * 0.93 || p.some((q) => q.z < beachOf(c) + 1)) continue;
           if (c.stones.some((s) => !s.v && p.some((q) => Math.hypot(q.x - s.x, q.z - s.z) < s.r + 0.9))) continue;
           let n = 0;
-          for (const f of c.shoal) if (inside(f.x + 1.2, f.z, p)) n += f.red ? 3 : 1;
+          for (const f of c.shoal)
+            if (!f.small && !f.old && inside(f.x + (f.home ? 0 : 1.2), f.z, p)) n += worth(f);
+            /* far enough from it all the way round, where it will be by then */
+            else if (
+              f.old &&
+              inside(f.x - 2, f.z, p) &&
+              p.slice(2, -3).every((q) => Math.hypot(q.x - f.x + 2, q.z - f.z) > 3.4)
+            )
+              n += worth(f);
+          /* the shoal that the gulls see */
+          if (
+            c.day.gulls &&
+            !c.gulls.up &&
+            c.gulls.t < 4 &&
+            round5.every(([x, z]) => inside(c.gulls.x + x, c.gulls.z + z, p))
+          )
+            n += c.day.gulls.n * 0.8;
+          for (const f of c.shoal) if (f.small && inside(f.x, f.z, p)) n--;
+          for (const j of c.jelly) if (inside(j.x - 1.6, j.z, p) || inside(j.x, j.z, p)) n *= 0.5;
           if (c.stones.some((s) => !s.v && inside(s.x, s.z, p))) n *= 0.45;
           if (c.seals.some((s) => inside(s.x, s.z, p))) n *= 0.7;
           /* a longer way takes longer */
           n /= 6 + length(p) / 5;
           if (n > best) {
-            best = n;
+            best = score = n;
             got = p;
           }
         }
@@ -96,11 +134,15 @@ export const careful = (): Player => {
       return follower(1)(c);
     }
     if (!way) {
-      way = plan(c);
-      i = 0;
+      const p = plan(c);
+      /* nothing there worth a swim: waits beside the post for the gulls */
+      if (c.day.gulls && score < 5) return towards(c, { x: -6.6, z: -2 }, 0.3);
+      way = p;
+      /* not back over the post: that would put the net away */
+      i = Math.hypot(c.you.x + 5, c.you.z) > 1.6 ? 2 : 0;
     }
     if (c.net.tight > 0.8) i = way.length - 1;
-    while (i < way.length - 1 && Math.hypot(way[i].x - c.you.x, way[i].z - c.you.z) < 0.8) i++;
+    while (i < way.length - 1 && Math.hypot(way[i].x - c.you.x, way[i].z - c.you.z) < near) i++;
     return round(c, towards(c, way[i], 0.05));
   };
 };

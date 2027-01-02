@@ -1,4 +1,5 @@
-// The twelve days. Every day the camp has a little more, the river is a different one, and more people come.
+// The twenty days. Every day the camp has a little more, the river is a different one, and more people come. From the thirteenth on the fish
+// are in one place for a while, and it counts where and when one swims.
 export type Thing = "net" | "mate" | "ice" | "kitchen" | "belt" | "cook" | "fins" | "fire" | "rope" | "grill";
 export type Light = "morning" | "noon" | "grey" | "evening" | "night" | "storm" | "feast";
 export interface Day {
@@ -23,6 +24,15 @@ export interface Day {
   seals?: number;
   /** Seconds between one big shoal and the next. */
   shoal?: number;
+  /** Gulls that know where a shoal comes up: seconds from one to the next, how long it stays, how many fish, and the places (x, z) by turns.
+   *  shown: the arrow leads round them. Only where they are new, later one has to look for oneself. */
+  gulls?: { every: number; stay: number; n: number; at: [number, number][]; shown?: boolean };
+  /** Clouds of little ones, x and z of their middle and how many. In the net each takes the place of a grown one. */
+  little?: [number, number, number][];
+  /** Jellyfish that drift by. One in the net spoils half of it. */
+  jelly?: number;
+  /** The old one swims here: big, shy, and worth OLD pieces. */
+  old?: boolean;
   /** Metres per second towards the waterfall. */
   stream?: number;
   /** Seconds for three and for two stars. */
@@ -37,7 +47,9 @@ export interface Chapter {
 const river: Thing[] = ["net", "mate", "ice"],
   kitchen: Thing[] = [...river, "kitchen"],
   crew: Thing[] = [...kitchen, "belt", "cook"],
-  all: Thing[] = [...crew, "fins", "fire", "rope"];
+  all: Thing[] = [...crew, "fins", "fire", "rope"],
+  /** In the second winter the last gate stands open. */
+  later: Thing[] = [...all, "grill"];
 
 export const chapters: Chapter[] = [
   {
@@ -228,6 +240,192 @@ export const chapters: Chapter[] = [
         ],
         seals: 1,
         stars: [180, 290],
+      },
+    ],
+  },
+  {
+    title: "What the gulls know",
+    blurb:
+      "The next winter. A storm took half of the camp, and the river is nearly empty. But somebody up there sees more than you.",
+    levels: [
+      {
+        id: "gulls",
+        name: "Gulls",
+        tip: "Where the gulls circle, a shoal comes up a moment later. Be there with the net.",
+        has: [...crew, "fins", "grill"],
+        signs: [["fire", 200]],
+        fish: 110,
+        soup: 60,
+        light: "morning",
+        swim: 50,
+        red: 0.1,
+        gulls: {
+          every: 20,
+          stay: 7,
+          shown: true,
+          n: 130,
+          at: [
+            [4, -8.6],
+            [-4.6, -9],
+            [-1, -4.4],
+            [3.6, -9],
+          ],
+        },
+        stars: [195, 290],
+      },
+      {
+        id: "between",
+        name: "Between the stones",
+        tip: "The shoal feeds beside a stone. Go round the fish, not round the stone.",
+        has: [...crew, "fins", "fire", "grill"],
+        signs: [["rope", 250]],
+        fish: 130,
+        soup: 60,
+        light: "noon",
+        swim: 50,
+        red: 0.1,
+        stones: [
+          [0.6, -6, 1],
+          [5.6, -5, 0.9],
+        ],
+        gulls: {
+          every: 18,
+          stay: 8,
+          n: 130,
+          at: [
+            [3.6, -8.6],
+            [-2, -3.8],
+            [-4.4, -9],
+          ],
+        },
+        stars: [175, 260],
+      },
+      {
+        id: "little",
+        name: "The little ones",
+        tip: "Little fish take the room of the big ones. Keep their clouds out of the net.",
+        has: later,
+        signs: [],
+        fish: 150,
+        soup: 80,
+        light: "grey",
+        swim: 420,
+        red: 0.25,
+        little: [
+          [-4.8, -4.6, 16],
+          [0.2, -7.6, 18],
+        ],
+        stars: [150, 240],
+      },
+      {
+        id: "near",
+        name: "Near and far",
+        tip: "One shoal near, one far out. The far one is bigger, and the way is long.",
+        has: later,
+        signs: [],
+        fish: 140,
+        soup: 70,
+        light: "evening",
+        swim: 40,
+        red: 0.1,
+        gulls: {
+          every: 18,
+          stay: 7,
+          n: 130,
+          at: [
+            [-1.8, -3.6],
+            [3.8, -9],
+            [-4.4, -9],
+          ],
+        },
+        stars: [165, 250],
+      },
+    ],
+  },
+  {
+    title: "The old one",
+    blurb: "Everybody in the camp has seen it once. Nobody has had it in the net.",
+    levels: [
+      {
+        id: "jelly",
+        name: "Violet bells",
+        tip: "One jellyfish in the net spoils half of it. They drift by: find the gap.",
+        has: later,
+        signs: [],
+        fish: 150,
+        soup: 80,
+        light: "noon",
+        swim: 480,
+        red: 0.3,
+        jelly: 8,
+        stars: [160, 240],
+      },
+      {
+        id: "old",
+        name: "The old one",
+        tip: "It sees you and swims off. Go far round it, and close the net behind it.",
+        has: later,
+        signs: [],
+        fish: 140,
+        soup: 80,
+        light: "morning",
+        swim: 260,
+        red: 0.15,
+        old: true,
+        stars: [150, 230],
+      },
+      {
+        id: "beside",
+        name: "Side by side",
+        tip: "The shoal comes up right beside the little ones. Take the one and leave the other.",
+        has: later,
+        signs: [],
+        fish: 140,
+        soup: 80,
+        light: "evening",
+        swim: 80,
+        red: 0.15,
+        gulls: {
+          every: 18,
+          stay: 8,
+          n: 140,
+          at: [
+            [3.4, -8.4],
+            [-1.6, -4],
+            [-4.2, -9.2],
+          ],
+        },
+        little: [
+          [0.2, -7, 18],
+          [-5.2, -5.6, 16],
+        ],
+        stars: [135, 210],
+      },
+      {
+        id: "great",
+        name: "The long way home",
+        tip: "Gulls, stones, the stream, and the old one somewhere below.",
+        has: later,
+        signs: [],
+        fish: 169,
+        soup: 110,
+        light: "storm",
+        swim: 110,
+        red: 0.1,
+        stream: 0.8,
+        old: true,
+        stones: [[-3.6, -6.4, 0.9]],
+        gulls: {
+          every: 18,
+          stay: 9,
+          n: 150,
+          at: [
+            [3.6, -8.4],
+            [-0.6, -4.2],
+            [-4.4, -9.6],
+          ],
+        },
+        stars: [165, 260],
       },
     ],
   },

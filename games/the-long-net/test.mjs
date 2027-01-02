@@ -5,8 +5,8 @@ import { availableParallelism } from "node:os";
 import { begin as todo, parts, through } from "../../tools/parts.mjs";
 import { AD, chapters, days } from "./src/days.ts";
 import { advice, begin, here, keepOf, starsOf, step } from "./src/camp.ts";
-import { beachOf, close, inside, loopOf } from "./src/river.ts";
-import { careful, follower, idle, play, wanderer } from "./src/player.ts";
+import { GULLS, OLD, beachOf, close, inside, loopOf, spawn, swim } from "./src/river.ts";
+import { careful, careless, follower, idle, play, wanderer } from "./src/player.ts";
 import { loadSave } from "./src/save.ts";
 import { LEFT, PILE, POT, RIGHT, TABLE, far } from "./src/places.ts";
 
@@ -25,8 +25,8 @@ const pieces = (c) =>
 const notes = (c) => c.cash.n + c.fish.money.n + c.soup.money.n + c.spent;
 
 /* ---------- the days ---------- */
-assert.equal(days.length, 12);
-assert.equal(new Set(days.map((d) => d.id)).size, 12);
+assert.equal(days.length, 20);
+assert.equal(new Set(days.map((d) => d.id)).size, 20);
 days.forEach((d, i) => {
   const price = d.signs.reduce((a, [, p]) => a + p, 0),
     before = d.signs.some(([w]) => w === "kitchen") ? d.fish * 3 : d.fish * 3 + d.soup * 6;
@@ -34,7 +34,8 @@ days.forEach((d, i) => {
   assert(!d.soup || d.has.includes("kitchen") || d.signs.some(([w]) => w === "kitchen"), `${d.id}: soup without a pot`);
   assert(d.fish <= 169 && d.soup <= 117, `${d.id}: more people than places`);
   const next = days[i + 1];
-  if (next)
+  /* the thirteenth is a year later, after a storm */
+  if (next && i !== 11)
     assert.deepEqual(
       new Set(next.has),
       new Set([...d.has, ...d.signs.map(([w]) => w)]),
@@ -236,6 +237,94 @@ const round = [
   assert(most > 20 && Math.abs(last - c.net.n) < 12, `it said ${last} and ${c.net.n} were caught`);
 }
 
+/* ---------- gulls, little ones, jellyfish and the old one ---------- */
+/** A camp with an empty river, and the net already round the place from x -6 to 3 and out to z -9. */
+const around = (id, more = {}) => {
+  const c = begin({ ...day(id), swim: 0, ...more });
+  Object.assign(c.you, { x: LEFT.x, z: LEFT.z + 0.9 });
+  step(c, 1 / 60, [0, 0]);
+  assert.equal(c.net.mode, "out");
+  const edge = [[-5, 0.35], [-6, -3], [-6, -6], [-5, -9], [-2, -9.4], [1, -9], [3, -6], [3, -3]]; // prettier-ignore
+  c.net.pts = edge.map(([x, z]) => ({ x, z }));
+  Object.assign(c.you, { x: 2.6, z: -2.4 });
+  c.net.away = true;
+  return c;
+};
+/** So many plain fish in the middle of it. */
+const fill = (c, n, more = {}) => {
+  for (let i = 0; i < n; i++)
+    c.shoal.push(Object.assign(spawn(c), { red: false, x: -1 + (i % 5) * 0.2, z: -5, ...more }));
+  return c;
+};
+{
+  const plain = fill(around("little", { little: [] }), 40);
+  close(plain);
+  assert.equal(plain.net.n, 40);
+  /* each little one takes the room of another, and none of them is caught */
+  const c = fill(fill(around("little", { little: [] }), 40), 12, { small: true });
+  close(c);
+  assert.deepEqual([c.net.n, c.net.small], [28, 12]);
+  assert(!c.net.catch.some((f) => f.small));
+  const many = fill(fill(around("little", { little: [] }), 5), 12, { small: true });
+  close(many);
+  assert.equal(many.net.n, 0);
+}
+{
+  const c = fill(around("jelly", { jelly: 0 }), 40);
+  c.jelly = [{ x: -1, z: -6, ph: 0, hit: false }];
+  step(c, 1 / 60, [0, 0]);
+  assert(c.jelly[0].hit, "a jellyfish in the loop doesn't light up");
+  if (c.net.mode === "out") close(c);
+  assert.deepEqual([c.net.n, c.net.stung], [20, 1]);
+  const out = fill(around("jelly", { jelly: 0 }), 40);
+  out.jelly = [{ x: 8, z: -6, ph: 0, hit: false }];
+  close(out);
+  assert.deepEqual([out.net.n, out.net.stung], [40, 0], "a jellyfish outside spoils something");
+}
+{
+  /* the old one is worth as much as forty, and swims off when somebody comes near */
+  const c = around("old", { old: false });
+  fill(c, 1, { old: true });
+  close(c);
+  const before = c.caught;
+  for (let i = 0; i < 240; i++) step(c, 1 / 60, [0, 0]);
+  assert.equal(c.caught - before, OLD);
+  assert.equal(pieces(c), c.caught);
+  const d = begin({ ...day("old"), swim: 0 }),
+    old = d.shoal.find((f) => f.old);
+  d.net.mode = "out";
+  d.net.pts = [{ ...LEFT }];
+  Object.assign(d.you, { x: 0, z: -6 });
+  Object.assign(old, { x: 2, z: -6 });
+  for (let i = 0; i < 60; i++) swim(d, 1 / 60);
+  assert(far(old, d.you) > 3.4, "the old one waits for the net");
+}
+{
+  /* the gulls are there first, at the place where the shoal comes up. Then they move on */
+  const c = begin(day("gulls")),
+    w = c.day.gulls,
+    seen = [];
+  for (let i = 0; i < 60 * (w.every * 2 + 8); i++) {
+    step(c, 1 / 60, [0, 0]);
+    for (const e of c.ev) if (e.e === "gulls" || e.e === "shoal") seen.push([e.e, e.x, e.z, c.t]);
+    c.ev.length = 0;
+  }
+  assert.deepEqual(
+    seen.slice(0, 4).map((e) => e[0]),
+    ["gulls", "shoal", "gulls", "shoal"],
+  );
+  for (const k of [0, 2]) {
+    assert.deepEqual(seen[k].slice(1, 3), w.at[k / 2]);
+    assert.deepEqual(seen[k].slice(1, 3), seen[k + 1].slice(1, 3));
+    assert(Math.abs(seen[k + 1][3] - seen[k][3] - GULLS) < 0.1, "the gulls come too late");
+  }
+}
+/* the first twelve days know nothing of all this */
+for (const d of days.slice(0, 12)) {
+  const c = begin(d);
+  assert(!d.gulls && !d.little && !d.jelly && !d.old && !c.jelly.length && !c.shoal.some((f) => f.old || f.small));
+}
+
 /* ---------- simulated players, shared out over a few processes ---------- */
 /** One day: somebody who plays well, somebody who only follows the arrow, and somebody who stands there. */
 const whole = (d) => {
@@ -249,6 +338,13 @@ const whole = (d) => {
     );
   assert(good.won, `${d.id}: somebody who plays well can't win it, ${good.fish.left} and ${good.soup.left} are hungry`);
   assert.equal(starsOf(good), 3, `${d.id}: playing well takes ${good.t.toFixed()} seconds, not ${d.stars[0]}`);
+  /* since the thirteenth day it counts where and when one swims */
+  if (days.indexOf(d) >= 12) {
+    const same = play(d, careless(), { dt, until: 600 });
+    assert(same.won, `${d.id}: the same half circle every time never feeds them all`);
+    for (const [who, c] of Object.entries({ "the same half circle every time": same, "only the arrow": slow }))
+      assert(starsOf(c) < 3, `${d.id}: ${who} gets three stars, in ${c.t.toFixed()} seconds`);
+  }
   assert(slow.won, `${d.id}: whoever follows the arrow can't win it, ${advice(slow).say}`);
   assert(!none.won && none.fish.left === d.fish, `${d.id}: wins by itself`);
   for (const c of [good, slow]) {
@@ -346,4 +442,4 @@ for (const bad of [undefined, "", "{", "7", "null", '{"done":7}', '{"done":{"a":
 }
 assert(beachOf(begin(day("first"))) === -8.2 && beachOf(begin(day("gate"))) === -16.6);
 assert(far(PILE, POT) > 5);
-console.log("the-long-net: the net, the kitchen and twelve days are right");
+console.log("the-long-net: the net, the kitchen and twenty days are right");

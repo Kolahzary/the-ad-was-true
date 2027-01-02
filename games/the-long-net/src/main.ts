@@ -13,7 +13,7 @@ import {
   starRow,
   t,
 } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { advice, begin, here, keepOf, starsOf, step, wayTo, type Camp, type Event, type Say } from "./camp";
 import { AD, chapters, days, type Day, type Thing } from "./days";
 import { LEFT, far, type Spot } from "./places";
@@ -110,6 +110,8 @@ const over = () => {
   letGo();
   const n = starsOf(camp),
     to = days[days.indexOf(day) + 1],
+    /* the gate that never opens in the ad, and the end of the second winter */
+    feast = !to || day.signs.some(([w]) => w === "grill"),
     c = camp;
   save.done[day.id] = Math.max(save.done[day.id] ?? 0, n);
   save.now = null;
@@ -117,8 +119,7 @@ const over = () => {
   store(save);
   snd.play("won");
   wait = 1.7;
-  if (!to) {
-    /* the gate that never opens in the ad */
+  if (feast) {
     scene.feast();
     snd.air.light = "feast";
     note(t("Everybody comes to the fire."), 5);
@@ -129,10 +130,12 @@ const over = () => {
     /* the list begins with the time for three stars: with two of them that one is next, with one the other */
     const want = day.stars[2 - n];
     card(
-      `<div class="st big">${starRow(n)}</div><h2>${t(to ? "Nobody is hungry" : "Nobody is hungry any more")}</h2><p>${t(
-        to
+      `<div class="st big">${starRow(n)}</div><h2>${t(feast ? "Nobody is hungry any more" : "Nobody is hungry")}</h2><p>${t(
+        !feast
           ? "<b>{people}</b> people have eaten, after {time}. Your best net held {n} fish."
-          : "The last gate is open, and the whole camp sits round one fire. In the ad nobody ever got to see that. Your time today: {time}.",
+          : !to
+            ? "Two winters, and nobody went home hungry. They sit round the fire, and the old one gets a little bigger in every story. Your time today: {time}."
+            : "The last gate is open, and the whole camp sits round one fire. In the ad nobody ever got to see that. Your time today: {time}.",
         { people: day.fish + day.soup, time: clockText(c.t), n: c.best },
       )}</p>${n < 3 ? `<p class="tip">${t(n === 2 ? "Three stars: be done after {time}." : "Two stars: be done after {time}.", { time: clockText(want ?? day.stars[1]) })}</p>` : ""}${to ? `<button class="go" id="nx">${t("Next day")}</button>` : `<button class="go" id="nx">${t("All days")}</button>`}<div class="two"><button id="ag">${t("Play again")}</button><button id="lv">${t("All days")}</button></div>`,
     );
@@ -203,6 +206,7 @@ const menu = () => {
       start(now.id);
     };
   }
+  tellMore(save, (n) => t("{n} new days are waiting!", { n }));
   tellUpdated(save, $("chapters"));
 };
 
@@ -296,6 +300,9 @@ const SAYS: Record<Exclude<Say, "buy">, string> = {
   tight: "The whole net is out. Bring it to the other post.",
   stone: "There is a stone in the loop. Half of the fish will get out.",
   seal: "The seal is in the loop. It will eat a third of them.",
+  jelly: "A jellyfish is in the loop. It will spoil half of the catch.",
+  little: "Too many little ones in the loop. They take the room of the others.",
+  gulls: "The gulls see a shoal. Swim round the place under them.",
   haul: "Watch your catch.",
   counter: "They are hungry. Bring the fish to the counter.",
   paid: "They pay for every piece.",
@@ -319,20 +326,32 @@ const tell = (e: Event) => {
     snd.play(e.n ? "close" : "empty");
     if (e.hung) snd.play("torn");
     if (e.ate) snd.play("bite");
+    if (e.stung) snd.play("torn");
+    if (e.old) snd.play("bought");
     note(
       e.hung
         ? t("The net hung on a stone. {n} fish are left.", { n: e.n! })
         : e.ate
           ? t("The seal ate {ate}. {n} fish are left.", { ate: e.ate, n: e.n! })
-          : e.n
-            ? t("{n} fish!", { n: e.n })
-            : t("Nothing in the net. Swim round the fish."),
+          : e.stung
+            ? t("A jellyfish was in the net. {n} fish are left.", { n: e.n! })
+            : e.old
+              ? t("You have the old one!")
+              : (e.small ?? 0) > 3
+                ? t("{small} little ones took the room. {n} fish are left.", { small: e.small!, n: e.n! })
+                : e.n
+                  ? t("{n} fish!", { n: e.n })
+                  : t("Nothing in the net. Swim round the fish."),
     );
   } else if (e.e === "home") note(t("The net is back on the post."));
   else if (e.e === "full") note(t("The pile is full. {n} fish swam away.", { n: e.n! }));
   else if (e.e === "shoal") {
-    note(t("A big shoal comes from the right!"));
+    note(camp.day.gulls ? t("There they are, under the gulls!") : t("A big shoal comes from the right!"));
     snd.play("shoal");
+  } else if (e.e === "gulls") {
+    /* on land one looks at the camp, not at the river */
+    note(e.z! > -6 ? t("Gulls, close to the bank!") : t("Gulls, far out!"));
+    snd.play("gulls");
   } else if (e.e === "bought") {
     snd.play("bought");
     if (e.what === "ice") snd.play("ice");

@@ -382,6 +382,36 @@ export const floeShape = () => {
   }).rotateX(-Math.PI / 2);
   return melt([[g, (_, m) => (m.y > 0.5 ? "#e6f3fd" : "#7fb6d3")]]);
 };
+/** A jellyfish from above: a violet bell with a pale rim, and what hangs behind it. */
+export const jellyShape = () =>
+  melt([
+    [
+      new T.SphereGeometry(0.55, 14, 7, 0, 6.2832, 0, 1.5),
+      (v) => (v.y > 0.42 ? "#f6d4ff" : v.y > 0.14 ? "#a13fd0" : "#f3c9ff"),
+      0,
+      0,
+      0,
+      { s: [1, 0.8, 1] },
+    ],
+    ...[0, 1, 2, 3, 4, 5, 6].map((i): Part => {
+      const a = (i / 7) * 6.283;
+      return [ball(0.09, 6, 4), "#d79bee", 0.45 + Math.cos(a) * 0.36, -0.02, Math.sin(a) * 0.42, { s: [5, 0.5, 0.7] }];
+    }),
+  ]);
+/** A gull without its wings, and one wing that turns at the shoulder. */
+export const gullShape = () =>
+  melt([
+    [ball(0.16, 8, 6), (v) => (v.y > 0.05 ? "#e9eef3" : "#ffffff"), 0, 0, 0, { s: [2.1, 0.9, 0.95] }],
+    [ball(0.11, 8, 6), "#ffffff", 0.34, 0.06, 0],
+    [new T.ConeGeometry(0.035, 0.16, 5), "#f2a52c", 0.48, 0.05, 0, { r: [0, 0, -1.57] }],
+    [box(0.2, 0.02, 0.2), "#dfe6ec", -0.38, 0.02, 0],
+  ]);
+export const wingShape = () =>
+  melt([
+    [box(0.24, 0.03, 0.42), "#c3ccd6", 0, 0, 0.26],
+    [box(0.17, 0.025, 0.36), "#aeb9c6", -0.05, 0, 0.62, { r: [0, 0.22, 0] }],
+    [box(0.1, 0.022, 0.16), "#39404d", -0.11, 0, 0.84, { r: [0, 0.3, 0] }],
+  ]);
 export const sealShape = () =>
   melt([
     [ball(0.62, 16, 10), (v) => (v.y > -0.02 ? "#66727f" : "#a9b3ba"), 0, 0, 0, { s: [1.75, 0.62, 0.8] }],

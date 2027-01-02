@@ -22,7 +22,23 @@ import {
   type Spot,
   type V3,
 } from "./places.ts";
-import { beachOf, close, drift, drop, haul, inside, loopOf, pull, spawn, swim, take } from "./river.ts";
+import {
+  GULLS,
+  beachOf,
+  close,
+  drift,
+  drop,
+  haul,
+  inside,
+  loopOf,
+  older,
+  pull,
+  settle,
+  spawn,
+  swim,
+  take,
+  worth,
+} from "./river.ts";
 
 export interface Fish extends Spot {
   red: boolean;
@@ -36,6 +52,11 @@ export interface Fish extends Spot {
   caught: boolean;
   /** Belongs to a big shoal, and doesn't come back. */
   school: boolean;
+  /** Only on some days: one of the little ones, the old one, where a cloud feeds and how long it stays. */
+  small?: boolean;
+  old?: boolean;
+  home?: Spot;
+  stay?: number;
   fall: number;
   fx: number;
   fz: number;
@@ -129,6 +150,10 @@ export interface Event {
   what?: Thing;
   ate?: number;
   hung?: boolean;
+  /** In the net: little ones, jellyfish, and was the old one there? */
+  small?: number;
+  stung?: number;
+  old?: boolean;
 }
 export interface Camp {
   day: Day;
@@ -172,10 +197,16 @@ export interface Camp {
     lost: number;
     ate: number;
     hung: boolean;
+    /** How many little ones and jellyfish were in it. */
+    small: number;
+    stung: number;
   };
   shoal: Fish[];
   stones: Stone[];
   seals: Seal[];
+  jelly: (Spot & { ph: number; hit: boolean })[];
+  /** Where the gulls are, and in how many seconds the shoal comes. Below 0 it is there. */
+  gulls: Spot & { i: number; t: number; up: boolean };
   next: number;
   flies: Fly[];
   ev: Event[];
@@ -321,10 +352,14 @@ export const begin = (day: Day, kept?: Kept | null): Camp => {
         lost: 0,
         ate: 0,
         hung: false,
+        small: 0,
+        stung: 0,
       },
       shoal: [],
       stones: (day.stones ?? []).map(([x, z, r]) => ({ x, z, r, v: 0, hit: false })),
       seals: [],
+      jelly: [],
+      gulls: { x: day.gulls?.at[0][0] ?? 0, z: day.gulls?.at[0][1] ?? 0, i: 0, t: 7, up: false },
       next: 4,
       flies: [],
       ev: [],
@@ -348,6 +383,7 @@ export const begin = (day: Day, kept?: Kept | null): Camp => {
     });
   for (let i = 0; i < (day.seals ?? 0); i++)
     c.seals.push({ x: 2 + i * 4, z: -5, a: 3, tx: -3, tz: -4, wait: 6, flee: 0, hit: false });
+  settle(c);
   /* before the first step nobody stands in a stone */
   return c;
 };
@@ -547,8 +583,12 @@ const inWater = (c: Camp, dt: number, wx: number) => {
   pull(c, dt);
   every(c, "count", 12, dt, net.pts.length > 3, () => {
     const loop = loopOf(c);
-    net.loop = 0;
-    for (const f of c.shoal) if (!f.fall && inside(f.x, f.z, loop)) net.loop++;
+    net.loop = net.small = 0;
+    for (const f of c.shoal)
+      if (!f.fall && inside(f.x, f.z, loop)) {
+        if (f.small) net.small++;
+        else net.loop++;
+      }
     c.due.count = 0;
     return true;
   });
@@ -572,9 +612,19 @@ const inWater = (c: Camp, dt: number, wx: number) => {
     c.ev.push({ e: "home" });
   }
 };
+/** Are there gulls that the arrow leads to? */
+const seen = (c: Camp) => !!c.day.gulls?.shown && (c.gulls.up || c.gulls.t < GULLS);
 /** The arrow points out to the left first, and then along the far side. */
 const wayRound = (c: Camp): Spot => {
-  const deep = Math.max(beachOf(c) + 1.2, -c.net.max * 0.31);
+  const deep = Math.max(beachOf(c) + 1.2, -c.net.max * 0.31),
+    g = c.gulls;
+  /* round the gulls as long as they are there, if the net is long enough for it */
+  if (seen(c)) {
+    const far = Math.max(deep, g.z - 2.4);
+    return c.net.leg
+      ? { x: g.x + 1.6, z: far }
+      : { x: Math.max(-8, Math.min(-5.6, g.x - 2.8)), z: Math.max(deep, g.z) };
+  }
   return c.net.leg ? { x: 0.9, z: deep } : { x: -6.2, z: deep * 0.6 };
 };
 /** With full arms nobody can swim: fish go back on the pile, bowls on the table. */
@@ -586,7 +636,7 @@ const putBack = (c: Camp) => {
 const bring = (c: Camp, dt: number) => {
   const { net } = c;
   for (const f of haul(c, dt)) {
-    const n = f.red ? 3 : 1;
+    const n = worth(f);
     if (c.pile.n + n > FULL) net.lost++;
     else {
       c.caught += n;
@@ -598,6 +648,7 @@ const bring = (c: Camp, dt: number) => {
         });
     }
     if (f.school) f.fall = 99;
+    else if (f.old) older(c, Object.assign(f, { caught: false }));
     else spawn(c, f);
   }
   if (net.catch.length || net.t <= 1.9) return;
@@ -888,6 +939,9 @@ export type Say =
   | "tight"
   | "stone"
   | "seal"
+  | "jelly"
+  | "little"
+  | "gulls"
   | "haul"
   | "counter"
   | "paid"
@@ -907,8 +961,13 @@ export const advice = (c: Camp): { say: Say; goal: Spot | null; sign?: Sign } =>
     if (net.tight > 0.5) return { say: "tight", goal: RIGHT };
     if (c.stones.some((s) => s.hit)) return { say: "stone", goal: RIGHT };
     if (c.seals.some((s) => s.hit)) return { say: "seal", goal: RIGHT };
+    /* these can still be left out again, so the way goes on */
+    const on = wide || net.leg === 2 ? RIGHT : wayRound(c);
+    if (c.jelly.some((s) => s.hit)) return { say: "jelly", goal: on };
+    /* so many of them that hardly anybody else gets in */
+    if (net.small > 6) return { say: "little", goal: on };
     if (wide || net.leg === 2) return { say: "good", goal: RIGHT };
-    return { say: "swim", goal: wayRound(c) };
+    return { say: seen(c) ? "gulls" : "swim", goal: wayRound(c) };
   }
   const hungry = c.fish.left > 0,
     cooks = c.own.has("kitchen"),
