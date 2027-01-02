@@ -624,8 +624,11 @@ addEventListener("resize", () => {
 Object.assign(window, {
   goBack: () => {
     if (mode === "menu" || ad) return false;
+    /* two who are about to begin: the next finger was meant for the slide */
+    const waiting = two && (mode === "ready" || mode === "count");
     if (mode === "race") pause();
     else menu();
+    if (waiting) settle($("menu"));
     return true;
   },
   slide2: {

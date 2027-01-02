@@ -223,6 +223,8 @@ for (const [w, t] of Object.entries(THINGS)) {
   assert(!t.same || THINGS[t.same], w);
 }
 /* words that are no things: they never count, and each has an answer of its own */
+/* the only two of 265 everyday words on the wheels that he had never heard of */
+for (const w of ["TACO", "CENT"]) assert(REACTIONS[w], w);
 for (const [w, { sort, say }] of Object.entries(REACTIONS)) {
   assert(/^[A-Z]+$/.test(w) && !THINGS[w], `${w} is a thing, or no word`);
   assert(!levels.some((s) => makes(s.letters).includes(w) || s.words[w]), `${w} counts`);
