@@ -55,7 +55,7 @@ const COIN =
   '<svg viewBox="0 0 22 22"><circle cx="11" cy="11" r="10" fill="#d98a0b"/><circle cx="11" cy="10" r="8.500" fill="#ffc935"/></svg>';
 $("cards").innerHTML = KEYS.map(
   (k) =>
-    `<button class="card" data-k="${k}" aria-label="${t(TOWERS[k].name)}"><canvas width="140" height="140"></canvas><span>${t(TOWERS[k].name)}</span><b></b></button>`,
+    `<button class="card" data-k="${k}"><canvas width="140" height="140"></canvas><span>${t(TOWERS[k].name)}</span><b></b></button>`,
 ).join("");
 const cards = [...document.querySelectorAll(".card")];
 const icon = (el2, kind) => {

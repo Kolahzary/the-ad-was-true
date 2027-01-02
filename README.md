@@ -102,6 +102,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `shared/day.ts`                        | The place of the day. A game notes `dayNow()` when somebody opens it from the menu and gives that day to `wonDay` with the win: so it counts for its own day after midnight too, and the row of days goes on |
 | `shared/between.js`                    | What every page loads: the way back to the start page, the game played last, the one sound switch, and larger drawing on tablets                                                                                    |
 | `tools/play.mjs`                       | Plays a game with a finger, step by step, and keeps pictures: for looking at something without writing a test |
+| `tools/usable.mjs` | Looks with axe-core for pale letters and buttons without a name, on every page: two to three minutes, `IN=fa` for another language. By hand, not a check |
 | `tools/comments.mjs`                   | The open comments of a pull request, and answering them. `tools/publish.mjs` brings nothing to main while there are any |
 | `tools/lock.mjs` | Who is publishing right now. One after the other, also from two computers: the branch `publishing-lock` is there only meanwhile |
 | `tools/patience.mjs` | How long publishing waits for the tests: as long as GitHub still has a run of them, at most three hours |
