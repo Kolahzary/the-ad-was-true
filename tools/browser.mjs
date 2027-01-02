@@ -3341,6 +3341,49 @@ const moreBars = async (page, check, look) => {
   }
 };
 
+/** Slide the glass, no glasses left, and the drink somebody waits for stands on the bar: was it there in time, or did it come with the last glass? */
+const inTime = async (page, check, look) => {
+  const both = [
+    "Begin with that while a few glasses are left.",
+    "One stands on the bar, but it only came with the last glass.",
+  ];
+  for (const language of ["en", "tr", "fa"]) {
+    const words = language === "en" ? {} : JSON.parse(readFileSync(`games/slide-the-glass/texts/${language}.json`));
+    for (const there of [true, false]) {
+      await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
+      await page.waitForFunction(() => window.bar);
+      await page.evaluate((l) => {
+        localStorage.language = JSON.stringify(l);
+        localStorage.bar = JSON.stringify({ done: {}, seen: true, best: 0 });
+      }, language);
+      await page.reload();
+      await page.waitForFunction(() => window.bar?.mode === "menu");
+      await page.evaluate((there) => {
+        bar.start("cat");
+        const { state, rules } = bar,
+          i = bar.bar.guests.findIndex((_, i) => rules.wantOf(bar.bar, state, i)),
+          k = rules.wantOf(bar.bar, state, i),
+          last = bar.bar.glasses.length - 1;
+        /* one glass left. Either the drink stands beside where it starts, or the last glass is that drink itself */
+        state.glasses = there ? [{ id: 900, k, x: bar.bar.start.x + 30, y: bar.bar.start.y + 30, vx: 0, vy: 0 }] : [];
+        state.pushed = last;
+        bar.bar.glasses[last] = there ? 1 : k;
+      }, there);
+      /* as softly as it goes, so that the last glass stays on the bar */
+      for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowDown");
+      await page.keyboard.press(" ");
+      await page.evaluate(() => {
+        for (let i = 0; i < 900 && bar.mode !== "over"; i++) bar.tick(1 / 30);
+      });
+      await page.waitForSelector("#ag:visible", { timeout: 5000 });
+      const says = await page.locator("#card p").first().textContent(),
+        [yes, no] = (there ? both : [...both].reverse()).map((w) => words[w] ?? w);
+      check(says.includes(yes) && !says.includes(no), `${language}, ${there ? "there before" : "just come"}:`, says);
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => 0))));
+      await look(`${language} ${there ? "before" : "last"}`);
+    }
+  }
+};
 /** Slide the glass, the long evening: its card says why the bar closed, whether the glasses fell or the guests went home. */
 const eveningEnds = async (page, check, look) => {
   await page.addInitScript(() => localStorage.setItem("bar", JSON.stringify({ done: {}, seen: true, best: 3 })));
@@ -10698,6 +10741,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "hands free again", size, false, handsFreeAgain) });
   }
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
+  if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "in time", size, false, inTime) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "evening ends", size, false, eveningEnds) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "full tables", size, false, fullTables) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "on the house", size, false, onTheHouse) });
