@@ -267,6 +267,8 @@ const caption = () => {
 const real = (w: string) => isThing(w) || !!REACTIONS[w];
 const submit = () => {
   if (typed) path = mean(path, have(), real);
+  /* that word has had its joke already: with the near letters it may be something he can hold */
+  if (typed && spelled.has(word())) path = mean(path, have(), isThing);
   const w = word();
   if (w.length < 2) {
     drop();

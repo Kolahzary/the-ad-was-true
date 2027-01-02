@@ -2638,6 +2638,10 @@ const GAMES = {
       ["bigWave"],
       ["heroDown", 0, 0],
       ["gotAway", 0, 0, 12],
+      ["iron", 0, 0],
+      ["cartBang", 0, 0, false],
+      ["broke"],
+      ["seen"],
     ]) {
       await page.evaluate(
         ([k, rest]) => {

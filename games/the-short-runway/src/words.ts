@@ -68,7 +68,8 @@ export const title = (p: Plane, f: Flight) =>
     ? t("Over the end")
     : early(p, f) || meadow(p, f)
       ? t("Too early")
-      : t(TITLE[p.over!]);
+      : /* fast down, but on the screen it looks nearly flat */
+        t(TITLE[p.over === "nose" && p.a > -0.35 ? "hit" : p.over!]);
 export const whyLost = (p: Plane, f: Flight): string => {
   const strip = passed(p, f);
   if (strip)

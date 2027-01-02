@@ -257,6 +257,16 @@ for (const f of levels) {
         p = drop(f, f.runways[0], far, -0.1);
       ok(/^Too early: You came down before the/.test(says(p, f)), id, far, says(p, f));
     }
+  /* fast down, but nearly flat on the screen: that is not "Nose first" */
+  for (const [a, name] of [
+    [-0.18, TITLE.hit],
+    [-0.3, TITLE.hit],
+    [-0.4, TITLE.nose],
+    [-0.8, TITLE.nose],
+  ]) {
+    const p = { ...begin(foot), on: -1, x: goal(foot).from - 400, h: 0, v: 130, a, over: "nose" };
+    ok(title(p, foot) === name, "down at", a, "is called", title(p, foot));
+  }
   /* harder than wheels can take, far away, without petrol, too slow, or something really in the way: as before */
   const hard = drop(foot, goal(foot), 60, -0.58, { v: 160 }),
     far = drop(foot, goal(foot), 160, -0.3),
