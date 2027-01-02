@@ -1356,7 +1356,7 @@
         set("gld", sum(read("glade")) ? t("{n} of {all} stars", { n: sum(read("glade")), all: 39 }) : "");
         set("htl", sum(read("hotel")) ? t("{n} of {all} stars", { n: sum(read("hotel")), all: 72 }) : "");
         set("cks", sum(read("cakes")) ? t("{n} of {all} stars", { n: sum(read("cakes")), all: 153 }) : "");
-        set("plg", sum(read("doctor")) ? t("{n} of {all} stars", { n: sum(read("doctor")), all: 51 }) : "");
+        set("plg", sum(read("doctor")) ? t("{n} of {all} stars", { n: sum(read("doctor")), all: 72 }) : "");
         set("wrg", sum(read("wrong")) ? t("{n} of {all} stars", { n: sum(read("wrong")), all: 144 }) : "");
         set("fos", sum(read("fins")) ? t("{n} of {all} stars", { n: sum(read("fins")), all: 108 }) : "");
         set("snd", sum(read("sand")) ? t("{n} of {all} stars", { n: sum(read("sand")), all: 96 }) : "");
@@ -1514,13 +1514,15 @@
               "beforeend",
               `<span class="english" role="img" aria-label="${t("In English")}">EN</span>`,
             );
-        if (others.length < list.children.length) {
-          const head = document.createElement("h2"),
+        if (others.length && others.length < list.children.length) {
+          const own = document.querySelector(".own ~ ul"),
+            head = document.createElement("h2"),
             rest = document.createElement("ul");
           head.className = "own";
           head.textContent = t("These are still in English");
           rest.append(...others);
-          list.after(head, rest);
+          /* the one that is not from an ad has its own heading, and stays above them when it speaks the language, too */
+          (speaks(own.querySelector("a.game")) ? own : list).after(head, rest);
           /* one alone is a wide one, like the one that is not from an ad */
           list.classList.toggle("one", list.children.length === 1);
         }

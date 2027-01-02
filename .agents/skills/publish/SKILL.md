@@ -20,5 +20,5 @@ A push to `main` is the website, a few minutes later. **It needs the owner's yes
 6. Broken? Prepare the repair at once, or a pull request that takes the change back, whichever is quicker, and ask the owner right away. The old site stays up
    when the tests fail.
 
-GitHub needs about 7 minutes for the tests. Changing where a pull request goes or pushing again starts them anew and stops the first run: that is no failure.
+A draft is not tested: `gh pr ready <number>` first. GitHub needs about 7 to 10 minutes for the tests, longer when many wait. Changing where a pull request goes or pushing again starts them anew and stops the first run: that is no failure.
 The Workers don't go online with the website. Each has its own steps in its README, and its own yes.

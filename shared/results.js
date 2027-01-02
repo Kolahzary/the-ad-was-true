@@ -6,6 +6,7 @@
 //                         and whether the stars that were there before were told
 //   "liked-games"         { game: 1 or -1 }, the hearts and "Not for me", see between.js. They are kept also while this is switched off
 // All names have a dash, so collect() in progress.js leaves them out: codes, linked devices and the Telegram account never get them.
+import { again } from "./again.js";
 export const SAID = "level-results";
 const KEPT = "level-results-kept",
   /** What did not get through by then is dropped. */
@@ -33,7 +34,7 @@ const read = (text) => {
 const wins = (key, text) => {
   if (key !== "picnicBest") {
     const s = read(text);
-    return { ...(s.done ?? s.stars) };
+    return { ...(s.done ? again(s) : s.stars) };
   }
   const slices = Number(text) || 0;
   return slices > 0 ? { cake: slices >= 9 ? 3 : slices >= 5 ? 2 : 1 } : {};
