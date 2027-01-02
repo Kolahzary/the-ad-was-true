@@ -342,16 +342,10 @@ export const settle = (c: HTMLElement) => {
       for (const b of c.querySelectorAll<HTMLElement>("button, a")) b.style.opacity = on ? "0.45" : "";
     };
   const caught = (e: MouseEvent) => {
+    /* a newer card has its own */
+    if (mine !== settling || c.hidden || between.level?.lost) return;
     const r = c.getBoundingClientRect();
-    if (
-      c.hidden ||
-      between.level?.lost ||
-      e.clientX < r.left ||
-      e.clientX > r.right ||
-      e.clientY < r.top ||
-      e.clientY > r.bottom
-    )
-      return;
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
     e.stopPropagation();
     e.preventDefault();
   };

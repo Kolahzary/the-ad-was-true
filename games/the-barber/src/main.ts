@@ -977,7 +977,8 @@ $("watch").onclick = () => {
 };
 addEventListener("resize", size);
 
-const tick = (dt: number) => {
+/** seen: a test that plays hundreds of rounds draws only what it looks at. */
+const tick = (dt: number, seen = true) => {
   time += dt;
   if (mode === "menu") return;
   if (mode === "ad") adTick(dt);
@@ -1000,7 +1001,7 @@ const tick = (dt: number) => {
       wetV = 0;
     }
   }
-  draw(dt);
+  if (seen) draw(dt);
 };
 Object.assign(window, {
   goBack: () => {
@@ -1057,5 +1058,5 @@ fonts().then(() => {
   if (save.seen) menu();
   else startAd();
   size();
-  frames(tick);
+  frames((dt) => tick(dt));
 });

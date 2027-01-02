@@ -5592,7 +5592,7 @@ const GAMES = {
           return !said.has(key) && !!said.add(key);
         },
         tick = (s) => {
-          for (let i = 0; i < s * 2; i++) barber.tick(0.5);
+          for (let i = 0; i < s * 2; i++) barber.tick(0.5, false);
         },
         point = (kind, x, y) => {
           const [clientX, clientY] = barber.xy(x, y);
@@ -5822,7 +5822,12 @@ const GAMES = {
       })();
     });
     for (;;) {
-      const step = await page.evaluate(() => talk.next().value);
+      const step = await page.evaluate(() => {
+        const { value } = talk.next();
+        /* the rounds are only played for what is said in them. What is looked at is drawn */
+        barber.tick(0);
+        return value;
+      });
       if (!step) break;
       await see(step);
     }
