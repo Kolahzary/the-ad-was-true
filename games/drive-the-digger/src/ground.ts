@@ -1,6 +1,7 @@
 // Fills a mine with ground: layers with wavy edges, veins, lakes, walls. The same words always make the same mine.
 import {
   AIR,
+  BARREL,
   CLAY,
   COPPER,
   DOOR,
@@ -52,6 +53,8 @@ export interface Plan {
   find: [number, number];
   /** Lanterns, each in a little soil. */
   lights?: [number, number][];
+  /** Powder barrels, each in a little soil. */
+  barrels?: [number, number][];
   smooth?: boolean;
   price?: Partial<Mine["price"]>;
   par: number;
@@ -116,10 +119,14 @@ export const dig = (p: Plan): Mine => {
     for (let x = -1; x <= 1; x++)
       if (cells[(p.find[1] + y) * W + p.find[0] + x] !== undefined) set(p.find[0] + x, p.find[1] + y, SOIL);
   set(p.find[0], p.find[1], FIND);
-  for (const [lx, ly] of p.lights ?? []) {
-    for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) set(lx + x, ly + y, SOIL);
-    set(lx, ly, LIGHT);
-  }
+  for (const [l, k] of [
+    [p.lights, LIGHT],
+    [p.barrels, BARREL],
+  ] as const)
+    for (const [lx, ly] of l ?? []) {
+      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) set(lx + x, ly + y, SOIL);
+      set(lx, ly, k);
+    }
   for (let x = 0; x < W; x++) for (let y = p.h - 3; y < p.h; y++) set(x, y, STONE);
   for (let x = -4; x <= 4; x++) for (let y = p.h - 3; y < p.h; y++) set(p.door + x, y, DOOR);
   return {

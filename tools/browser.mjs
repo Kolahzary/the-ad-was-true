@@ -8919,6 +8919,129 @@ const whereItLies = async (page, check, look) => {
   await look("the door");
 };
 
+/** Drive the digger: the mines with powder. Somebody lights a barrel with a finger and gets away, or doesn't, or blows up the gems around it. */
+const powderBarrels = async (page, check, look) => {
+  await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+  await page.goto(`${origin}${SITE}drive-the-digger/index.html`);
+  await page.waitForFunction(() => window.digger?.plans);
+  await page.evaluate(() => {
+    const ids = digger.plans.slice(0, 24).map((p) => p.id),
+      all = (n) => Object.fromEntries(ids.map((id) => [id, n]));
+    localStorage.digger = JSON.stringify({ done: all(2), finds: all(1), best: {}, seen: true });
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.digger?.mode === "menu");
+  const total = await page.innerText("#total");
+  check(/^6 new mines are waiting!\s+72 of 90 stars$/.test(total), "the menu says", total);
+  await look("new mines");
+  /* a shaft down to just above the first barrel, and the digger in it with some gold */
+  const above = (id) =>
+      page.evaluate((id) => {
+        digger.start(id);
+        const { s, m } = digger,
+          i = s.cells.indexOf(14),
+          [x, y] = [i % 36, Math.floor(i / 36)];
+        for (let b = 12; b < y - 8; b++) s.cells.fill(0, b * 36 + x - 3, b * 36 + x + 4);
+        Object.assign(s, { x: x + 0.5, y: y - 10, a: Math.PI / 2, mode: "down", lamp: m.lamp });
+        /* the motor for the clay above it */
+        s.have.motor = 1;
+        s.load[6] = 20;
+        digger.tick(0.02);
+      }, id),
+    ticks = (n) =>
+      page.evaluate((n) => {
+        for (let i = 0; i < n; i++) digger.tick(1 / 60);
+      }, n),
+    now = () =>
+      page.evaluate(() => ({
+        mode: digger.s.mode,
+        burning: digger.s.fuses.length,
+        left: digger.s.cells.filter((c) => c === 14).length,
+        said: document.getElementById("say").textContent,
+      })),
+    { width, height } = page.viewportSize(),
+    /* pushes down until it burns, and then up, or not */
+    light = async (away) => {
+      await page.mouse.move(width / 2, height * 0.6);
+      await page.mouse.down();
+      await page.mouse.move(width / 2, height * 0.6 + 90, { steps: 3 });
+      for (let n = 0; n < 60 && !(await now()).burning; n++) await ticks(6);
+      const lit = await now();
+      if (away) await page.mouse.move(width / 2, height * 0.6 - 90, { steps: 3 });
+      await ticks(60);
+      await look(away ? "it burns, and away" : "it burns, and nobody goes");
+      for (let n = 0; n < 80 && (await now()).burning; n++) await ticks(6);
+      await page.mouse.up();
+      return [lit, await now()];
+    };
+  await above("i1");
+  const [lit, hole] = await light(true);
+  check(lit.burning === 1 && lit.said.includes("It burns! Away from it"), "a burning barrel says", JSON.stringify(lit));
+  check(hole.mode !== "dark" && !hole.left && hole.said === "Bang! Now there is a way.", "away:", JSON.stringify(hole));
+  await look("the way through grey stone");
+  await above("i1");
+  const [, near] = await light(false);
+  check(near.mode === "dark" && near.said.startsWith("You were too near!"), "too near:", JSON.stringify(near));
+  await look("too near");
+  /* the first of a whole row: the others go off after it, and the words about it stay */
+  await above("j1");
+  const [, row] = await light(false);
+  check(!row.left && row.said.startsWith("You were too near!"), "too near to a row:", JSON.stringify(row));
+  /* the same from a safe place: the picture goes along with the bangs, and the digger stays in it */
+  await above("j1");
+  const seen = await page.evaluate(() => {
+    const { s, view: v } = digger,
+      barrels = () => [...s.cells].flatMap((c, i) => (c === 14 ? [Math.floor(i / 36)] : [])),
+      inside = (y, room) => y > v.y + room && y < v.y + (v.h * v.dpr) / v.px - room;
+    let before = barrels(),
+      lost = 0,
+      shown = 0;
+    const all = before.length;
+    s.fuses.push({ i: s.cells.indexOf(14), t: 0.5 });
+    for (let n = 0; n < 480; n++) {
+      digger.tick(1 / 60);
+      const left = barrels();
+      for (const y of before.filter((y) => !left.includes(y))) if (inside(y, 0)) shown++;
+      before = left;
+      if (!inside(s.y, 5)) lost++;
+    }
+    return { all, shown, lost, left: before.length, mode: s.mode, back: inside(s.y, 4) };
+  });
+  check(!seen.left && !seen.lost && seen.back && seen.mode === "down", "a row goes off:", JSON.stringify(seen));
+  check(seen.shown >= 7, "most of the bangs are out of the picture:", JSON.stringify(seen));
+  await above("i2");
+  const [, gems] = await light(true);
+  check(/^Bang! Gold and gems for \d+ coins went up with it/.test(gems.said), "the gems:", JSON.stringify(gems));
+  for (const id of ["i3", "j1", "j2", "j3"]) {
+    await above(id);
+    await look(`mine ${id}`);
+  }
+  /* what the pause says about it, and only here */
+  for (const [id, says] of [
+    ["i1", true],
+    ["a1", false],
+  ]) {
+    await page.evaluate((id) => digger.start(id), id);
+    await page.click("#home");
+    check((await page.textContent("#card")).includes("powder barrel") === says, id, "the pause about powder");
+    if (says) await look("pause");
+  }
+  /* the last mine ends the story */
+  await page.evaluate(() => {
+    const done = Object.fromEntries(digger.plans.slice(0, 29).map((p) => [p.id, 1]));
+    localStorage.digger = JSON.stringify({ done, finds: {}, best: {}, seen: true });
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.digger?.mode === "menu");
+  await page.evaluate(() => digger.start("j3"));
+  await page.evaluate(`(${DAILY["drive-the-digger"]})()`);
+  await page.evaluate(() => {
+    for (let i = 0; i < 200 && digger.mode === "play"; i++) digger.tick(0.05);
+  });
+  check((await page.textContent("#card")).includes("Thirty doors"), "the end:", await page.textContent("#card"));
+  await look("the end");
+};
+
 /** Drive the digger: everything spent on blades, and the rest of the mine doesn't pay for the motor. The game says so once, and lets go. */
 const noWayDown = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -10951,6 +11074,7 @@ for (const size of SIZES) {
     jobs.push(
       { run: (b) => visit(b, "where it lies", size, false, whereItLies) },
       { run: (b) => visit(b, "no way down", size, false, noWayDown) },
+      { run: (b) => visit(b, "powder barrels", size, false, powderBarrels) },
     );
   for (const g of Object.keys(PUSHED))
     if (games.includes(g)) jobs.push({ run: (b) => visit(b, `pushed aside ${g}`, size, false, pushedAside(g)) });

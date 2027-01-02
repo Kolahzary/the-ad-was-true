@@ -1,6 +1,7 @@
 // Simulated drivers go down every mine, each with another idea of what to buy first. All of them have to reach the door in time enough,
 // nobody may get stuck, and the rules hold: what breaks what, the lamp, the crusher, water and gravel. And the mines of a year.
 import { fork } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { drive as steer } from "./src/bot.ts";
@@ -9,6 +10,7 @@ import { DAYS } from "./src/days.ts";
 import { DEEPER } from "./src/deeper.ts";
 import { dig } from "./src/ground.ts";
 import { PLANS } from "./src/mines.ts";
+import { POWDER } from "./src/powder.ts";
 import * as R from "./src/rules.ts";
 import { stuck } from "./src/stuck.ts";
 import { findOf, planOf, todayOf } from "./src/today.ts";
@@ -27,7 +29,7 @@ if (!shares) {
     );
   if (all.some((c) => c)) process.exit(1);
   console.log(
-    `12 mines, every one with three ways to spend the money and its find brought home; 12 more, each won by a plan and by somebody without one; ${DAYS.length} mines of the day`,
+    `12 mines, every one with three ways to spend the money and its find brought home; 18 more, each won by a plan and by somebody without one, the last six with powder; ${DAYS.length} mines of the day`,
   );
   process.exit(0);
 }
@@ -226,11 +228,82 @@ const lines = (n, k) => Array(n).fill(k);
   go(m, at(m, 20), -1, 0, 300, l);
   ok(!l.some((e) => e.kind === "hard"), "the edge talks");
 }
+{
+  /* a powder barrel: three seconds after the first touch everything near it is gone, also grey stone. Water, lanterns and the find stay */
+  const m = small([...lines(8, R.AIR), ...lines(4, R.SOIL), ...lines(20, R.STONE)]),
+    cell = (x, y) => y * R.W + x,
+    [bx, by] = [18, R.YARD + 12];
+  m.cells[cell(bx, by)] = R.BARREL;
+  m.cells[cell(bx + 3, by)] = R.WATER;
+  m.cells[cell(bx - 3, by)] = R.LIGHT;
+  m.cells[cell(bx, by + 4)] = R.FIND;
+  m.cells[cell(bx + 2, by + 2)] = R.GOLD;
+  const light = (away) => {
+    const s = at(m, 16),
+      l = [];
+    s.load[R.GOLD] = 5;
+    for (let i = 0; i < 400 && !s.fuses.length; i++) R.step(m, s, 0, 1, l);
+    const lit = s.steps;
+    for (let i = 0; i < 400 && s.fuses.length; i++) R.step(m, s, 0, away ? -1 : 1, l);
+    return { s, l, burnt: (s.steps - lit) / 60 };
+  };
+  const { s, l, burnt } = light(true),
+    bang = l.filter((e) => e.kind === "bang");
+  ok(l.filter((e) => e.kind === "fuse").length === 1, "one touch, one fuse");
+  ok(Math.abs(burnt - R.FUSE) < 0.1, "burns for three seconds", burnt);
+  ok(
+    bang.length === 1 && !bang[0].caught && !l.some((e) => e.kind === "dark") && (s.load[R.GOLD] === 5 || s.money > 0),
+    "away in time",
+    bang,
+  );
+  ok(bang[0].lost === R.KIND[R.GOLD].worth, "what went up with it", bang[0].lost);
+  for (let y = by - 8; y <= by + 8; y++)
+    for (let x = bx - 8; x <= bx + 8; x++) {
+      const was = m.cells[cell(x, y)],
+        far = Math.hypot(x - bx, y - by),
+        stays = was === R.WATER || was === R.LIGHT || was === R.FIND;
+      if (was === R.STONE || was === R.GOLD || stays)
+        ok(s.cells[cell(x, y)] === (far <= R.BLAST && !stays ? R.AIR : was), "after the bang", x - bx, y - by);
+    }
+  const near = light(false);
+  ok(near.l.some((e) => e.kind === "bang" && e.caught) && near.s.mode === "dark", "nothing happens to whoever stays");
+  ok(R.loaded(near.s) === 0, "the load is gone");
+  /* one sets off the next, and only if it is near enough */
+  const row = small(lines(50, R.STONE));
+  for (const y of [6, 12, 18, 30]) row.cells[cell(bx, R.YARD + y)] = R.BARREL;
+  const q = at(row, R.YARD - 3, { fuses: [{ i: cell(bx, R.YARD + 6), t: 0.1 }] }),
+    out = [];
+  go(row, q, 0, 0, 120, out);
+  ok(out.filter((e) => e.kind === "bang").length === 3, "the row goes off, the one far away doesn't");
+  ok(q.cells.filter((c) => c === R.BARREL).length === 1, "one barrel is left");
+  /* the floor with the door never breaks */
+  const low = small(lines(20, R.STONE));
+  low.cells[cell(bx, low.h - 5)] = R.BARREL;
+  const f = at(low, R.YARD - 3, { fuses: [{ i: cell(bx, low.h - 5), t: 0.1 }] });
+  go(low, f, 0, 0, 30);
+  ok(
+    f.cells.subarray((low.h - 3) * R.W).every((c, i) => c === low.cells[(low.h - 3) * R.W + i]),
+    "the floor breaks",
+  );
+}
 /* ---------- the first twelve mines ---------- */
-ok(PLANS.length === 24 && new Set(PLANS.map((p) => p.id)).size === 24, "twenty-four mines");
+ok(PLANS.length === 30 && new Set(PLANS.map((p) => p.id)).size === 30, "thirty mines");
 ok(CHAPTERS.flatMap((c) => c.ids).join() === PLANS.map((p) => p.id).join(), "chapters");
-ok(PLANS.every((p) => TOLD[p.id]) && new Set(PLANS.map((p) => TOLD[p.id].find)).size === 24, "a find of its own");
+ok(PLANS.every((p) => TOLD[p.id]) && new Set(PLANS.map((p) => TOLD[p.id].find)).size === 30, "a find of its own");
 ok(PLANS.slice(0, 12).every((p) => !p.smooth && !p.lights) && DEEPER.every((p) => p.smooth), "the old ones stay");
+ok(
+  PLANS.slice(0, 24).every((p) => !p.barrels) && POWDER.every((p) => p.smooth && p.barrels),
+  "powder only in the last six",
+);
+{
+  /* the 24 mines from before the powder, cell by cell, with their lamps, prices and star times */
+  const h = createHash("sha256");
+  for (const p of PLANS.slice(0, 24)) {
+    const { cells, ...m } = dig(p);
+    h.update(JSON.stringify([p.id, m.lamp, m.h, m.par, m.price])).update(cells);
+  }
+  ok(h.digest("hex").startsWith("15039e679457"), "one of the first 24 mines has changed");
+}
 const times = [];
 for (const [i, p] of PLANS.slice(0, 12).entries()) {
   if (!mine(i)) continue;
@@ -258,13 +331,14 @@ for (const [i, p] of PLANS.slice(0, 12).entries()) {
   /* it doesn't work without buying anything */
   if (p.id !== "a1") ok(!drive(dig(p), { order: [], care: 1.3 }, 120).done, p.id, "works without buying");
 }
-/* ---------- the twelve behind the big door ---------- */
+/* ---------- the twelve behind the big door, and the six with powder ---------- */
 const planned = [];
-for (const [i, p] of DEEPER.entries()) {
+for (const [i, p] of [...DEEPER, ...POWDER].entries()) {
   if (!mine(i)) continue;
   const m = dig(p);
   ok(m.cells.filter((c) => c === R.FIND).length === 1, p.id, "one find");
   ok(m.cells.filter((c) => c === R.LIGHT).length === (p.lights?.length ?? 0), p.id, "lanterns");
+  ok(m.cells.filter((c) => c === R.BARREL).length === (p.barrels?.length ?? 0), p.id, "barrels");
   /* a plan that a person has made, steered well and badly */
   for (const off of [0, 0.25]) {
     const r = follow(m, MINE[p.id], off);
@@ -302,6 +376,58 @@ if (mine(0)) {
     then = "12,38 hold-0.3,1,6 hold-0.3,-1,6 home",
     [without, blade] = [first + then, first + "+blade " + then].map((w) => follow(m, w).s);
   ok(blade.money + 180 > without.money * 1.4, "the blade doesn't pay", blade.money + 180, without.money);
+}
+{
+  /* powder: every mine has something to see or to decide, and it pays */
+  const play = (id, w) => follow(dig(POWDER.find((p) => p.id === id)), w),
+    time = (r) => (r.done ? r.s.time : 999),
+    good = (id) => time(play(id, MINE[id]));
+  if (mine(0)) {
+    /* too near: the gems first, and only then the barrel */
+    const hasty = time(play("i2", "8,22 home 28,26 home +motor bang18,66 8,92 home 28,104 home +motor door"));
+    ok(good("i2") * 1.25 < hasty, "i2", "the gems first don't pay", good("i2"), hasty);
+  }
+  if (mine(1)) {
+    /* powder or motor: whoever wants the third motor doesn't get it together, neither before the first rock nor before the last */
+    ok(good("i3") < 999 && !MINE.i3.includes("+motor door"), "i3", "the plan buys the motor");
+    for (const w of [
+      "8,22 home 28,26 home +motor 8,50 home +bed 30,82 home +motor 8,99 home +motor 28,128 home +motor door",
+      "8,22 home 28,26 home +motor 8,50 home +bed bang29,61 30,82 home 8,99 bang7,107 28,128 home +motor 20,125 home +motor door",
+    ]) {
+      const r = play("i3", w);
+      ok(!r.done && r.s.have.motor === 1, "i3", "the third motor is as good as powder", r.s.time, r.s.money);
+    }
+  }
+  if (mine(2)) {
+    /* the way home: the same trips with the barrels and without */
+    const long = time(play("j2", MINE.j2.replace("bang5,106 ", "")));
+    ok(good("j2") + 15 < long && long < 999, "j2", "the short way home saves nothing", good("j2"), long);
+  }
+  /* and nobody gets through who only pushes: down, to and fro, or down and home when the lamp is half empty */
+  for (const [i, p] of POWDER.entries()) {
+    if (!mine(i)) continue;
+    const m = dig(p),
+      at = m.cells.indexOf(R.FIND);
+    /* all three stars in one drive: the plan, and the find fetched before the door */
+    const all = follow(m, MINE[p.id].replace(/door$/, `${at % R.W},${Math.floor(at / R.W)} home door`));
+    ok(all.done && all.s.find === 2 && all.s.time < p.par, p.id, "no way to all three stars", all.s.time, all.s.find);
+    for (const [name, way] of Object.entries({
+      down: () => [0, 1],
+      "to and fro": (s) => [Math.sin(s.steps / 60), 0.8],
+      "down and home": (s) =>
+        s.lamp < m.lamp * 0.5 || R.loaded(s) >= R.BED[s.have.bed] ? [(R.HOME[0] - s.x) * 0.3, -1] : [0, 1],
+    })) {
+      const s = R.begin(m);
+      while (s.time < 300 && s.mode !== "done" && s.steps < 60000) {
+        if (s.mode === "home" && R.loaded(s)) R.step(m, s, R.HOME[0] - s.x, R.HOME[1] - s.y);
+        else {
+          if (s.mode === "home") R.buy(m, s, "motor");
+          R.step(m, s, ...way(s));
+        }
+      }
+      ok(s.mode !== "done", p.id, "won by only pushing", name, s.time);
+    }
+  }
 }
 /* ---------- the mines of the day ---------- */
 ok(DAYS.length >= 200 && new Set(DAYS.map((d) => d[0])).size === DAYS.length, "days", DAYS.length);
