@@ -6166,6 +6166,100 @@ const hearts = async (page, check, look) => {
   }
 };
 
+/** The start page: a game somebody likes can be sent to a friend, with the phone's own menu or, on a computer, as a copied link. */
+const sends = async (page, check, look) => {
+  const WEB = "https://kolahzary.github.io/the-ad-was-true/";
+  await page.addInitScript(() => {
+    window.sent = [];
+    const { how = "menu" } = sessionStorage,
+      give = (name, value) => Object.defineProperty(navigator, name, { configurable: true, value }),
+      coarse = matchMedia;
+    window.matchMedia = (q) => (q === "(pointer: coarse)" ? { matches: how !== "computer" } : coarse.call(window, q));
+    give("clipboard", how === "nothing" ? undefined : { writeText: async (text) => void sent.push(text) });
+    give(
+      "share",
+      how === "nothing"
+        ? undefined
+        : async (what) => {
+            sent.push(what);
+            if (how === "cancelled") throw new DOMException("", "AbortError");
+            if (how === "broken") throw new DOMException("", "NotAllowedError");
+          },
+    );
+  });
+  const open = async (how, liked, language = "en") => {
+      await page.goto(home);
+      await page.evaluate(
+        ([how, liked, language]) => {
+          localStorage.clear();
+          sessionStorage.how = how;
+          localStorage.language = JSON.stringify(language);
+          localStorage.savedog = localStorage.pullpin = '{"done":{"a":3}}';
+          localStorage.lastGame = '{"game":"the-barber","at":"1-1"}';
+          localStorage["liked-games"] = JSON.stringify(liked);
+        },
+        [how, liked, language],
+      );
+      await page.goto(home);
+    },
+    sent = () => page.evaluate(() => window.sent.splice(0)),
+    tile = (game, what) => page.locator(`li:has(a[href="${game}/index.html"]) .mine ${what}`),
+    SEND = "#says [data-send]",
+    said = () => page.textContent("#said");
+
+  /* right after a heart, and only then */
+  await open("menu", {});
+  check(!(await page.locator("[data-send]:visible").count()), "a game nobody has liked yet can be sent");
+  await tile("save-the-dog", '[data-like="-1"]').click();
+  check(!(await page.isVisible(SEND)), "a game that is not for them can be sent");
+  await tile("save-the-dog", '[data-like="1"]').click();
+  await look("sending asked");
+  await page.click(SEND);
+  let got = await sent();
+  check(got[0]?.url === `${WEB}save-the-dog/` && got[0].title === "Save the dog", "sent after a heart:", got);
+  check(!(await said()) && !(await page.isVisible(SEND)), "the question stays after sending:", await said());
+  /* the game played last, as in Telegram */
+  await page.click("#share");
+  got = await sent();
+  check(got[0]?.url === `${WEB}the-barber/`, "sent from the card:", got);
+
+  for (const language of ["en", "tr", "fa"]) {
+    await open("menu", { "save-the-dog": 1 }, language);
+    const button = tile("save-the-dog", "[data-send]"),
+      no = tile("save-the-dog", '[data-like="-1"]');
+    check((await button.isVisible()) && !(await no.isVisible()), language, "no button on the tile of a liked game");
+    check(!(await tile("pull-the-pin", "[data-send]").count()), language, "a game without a heart has the button, too");
+    const box = await button.boundingBox(),
+      around = await page.locator('li:has(a[href="save-the-dog/index.html"])').boundingBox();
+    check(
+      box.width >= 42 && box.x > around.x && box.x + box.width < around.x + around.width,
+      language,
+      "the button is too small, or outside its tile",
+    );
+    await look(`sending ${language}`);
+    await button.click();
+    got = await sent();
+    check(got.length === 1 && got[0].url === `${WEB}save-the-dog/`, language, "sent from the tile:", got);
+    /* the heart taken back */
+    await tile("save-the-dog", '[data-like="1"]').click();
+    check(!(await button.isVisible()) && (await no.isVisible()), language, "without its heart it can still be sent");
+  }
+
+  await open("cancelled", { "save-the-dog": 1 });
+  await tile("save-the-dog", "[data-send]").click();
+  check((await sent()).length === 1 && !(await said()), "somebody changed their mind, and it says", await said());
+  for (const how of ["computer", "broken"]) {
+    await open(how, { "save-the-dog": 1 });
+    await tile("save-the-dog", "[data-send]").click();
+    check((await sent()).at(-1) === `${WEB}save-the-dog/`, how, "the link is not copied");
+    check((await said()).includes("copied"), how, "it doesn't say that the link is copied:", await said());
+  }
+  await look("sending copied");
+  await open("nothing", { "save-the-dog": 1 });
+  check(!(await page.locator("[data-send]:visible, #share:visible").count()), "a button that can do nothing");
+  check(await tile("save-the-dog", '[data-like="-1"]').isVisible(), 'without sending there is no "Not for me"');
+};
+
 /** The start page in a browser that got no update since 2022: it doesn't know ":has(" in a script, and stops there. */
 const olderBrowser = async (page, check, look) => {
   const { save, levels } = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8"))["the-little-hotel"];
@@ -10726,6 +10820,7 @@ for (const size of SIZES) {
     jobs.push(
       { run: (b) => visit(b, "more on tiles", size, false, moreOnTiles) },
       { run: (b) => visit(b, "hearts", size, false, hearts) },
+      { run: (b) => visit(b, "sending", size, false, sends) },
       { run: (b) => visit(b, "older browser", size, false, olderBrowser) },
     );
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
