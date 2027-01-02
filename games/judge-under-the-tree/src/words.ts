@@ -124,7 +124,8 @@ export const SHORT: Record<string, string> = {
   "hat hat": t("a hat"),
   "hat no hat": t("no hat"),
   "hair dark": t("dark"),
-  "hair red": t("red"),
+  /* not only "red": hair of this colour has a word of its own in Turkish */
+  "hair red": t("red hair"),
   "hair white": t("white"),
   "voice deep": t("deep"),
   "voice high": t("high"),
