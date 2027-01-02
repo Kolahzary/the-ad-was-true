@@ -555,8 +555,9 @@ export class Dig {
     }
     return !this.cells[Math.round(this.y[n] / CELL) * GX + Math.round(this.x[n] / CELL)];
   }
-  /** What is between the water and a fish that still needs some: nothing, a door, stone made of lava, or earth. */
-  between(): "nothing" | "door" | "sponge" | "stone" | "earth" | "gate" {
+  /** What is between the water and a fish that still needs some: nothing, a door, a full sponge (with a way around it or without), stone made of lava, or
+   *  earth. */
+  between(): "nothing" | "door" | "sponge" | "around" | "stone" | "earth" | "gate" {
     const { solid, earth, rock, crust, x, y } = this,
       from: number[] = [];
     for (let i = 0; i < this.n; i++)
@@ -592,6 +593,8 @@ export class Dig {
       if (!reach(dig) && reach((k) => dig(k) || wet(k))) return "sponge";
       /* there is earth, too, but behind it a door that nobody gets around */
       if (reach(dig) && !reach((k) => Math.max(rock[k], crust[k]) <= TIGHT)) return "gate";
+      /* the way is dug, and only the sponge shuts it. Around it there is another one */
+      if (reach((k) => solid[k] <= TIGHT || !!this.washed[k] || wet(k))) return "around";
     }
     /* open but for the stone, or shut by it for good */
     if (
@@ -648,6 +651,7 @@ export class Dig {
         violet: t("The violet duck's bowl is full to the top. Dig on from there."),
       }[which(full)]!;
     if (why === "sponge") return t("A full sponge has shut the way for good. Start over.");
+    if (why === "around") return t("The sponge is full, and nothing gets past it any more. Dig another way.");
     if (why === "earth" || why === "gate") return t("There is still earth between the water and the fish. Dig on.");
     /* with lava, a level's own words are about stone, and without it about how water climbs */
     return (why === "stone") === !!lava && stuck

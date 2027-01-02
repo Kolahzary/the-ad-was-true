@@ -1416,6 +1416,26 @@ const sponges = async (page, check, look) => {
   }
   check(tip.includes("The sponge is full, and too little can still get to the duck"), "the sponge was full too early, and it says", tip); // prettier-ignore
   await look("full too early");
+  /* straight down past the sponge: a gulp comes, then it is shut, and there is no earth to blame */
+  for (const [language, words] of [
+    ["en", "nothing gets past it any more. Dig another way."],
+    ["tr", "Başka bir yol kaz."],
+    ["fa", "یه راه دیگه بکن."],
+  ]) {
+    await page.evaluate((l) => localStorage.setItem("language", JSON.stringify(l)), language);
+    await page.reload();
+    await page.waitForFunction(() => window.digfish);
+    await page.evaluate(() => digfish.go("the-short-way"));
+    await page.waitForSelector("#cv:visible");
+    await dig([110, 112], [108, 232], [118, 430]);
+    tip = "";
+    for (let i = 0; i < 40 && !tip.includes(words); i++) {
+      await pass(0.5);
+      tip = await page.locator("#tip").textContent();
+    }
+    check(tip.includes(words), language, "the way is dug and the sponge is full, and it says", tip);
+    await look(`the short way is shut ${language}`);
+  }
 };
 /** Save the king: the card blames red only where there is red, and a green match that lowers the water before a bomb falls is named. */
 const greenFirst = async (page, check, look) => {

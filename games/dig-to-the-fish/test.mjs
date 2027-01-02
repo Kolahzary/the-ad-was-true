@@ -559,7 +559,11 @@ const shaft = (g, x, from, to) => {
     ok(!g.outcome && /Start over/.test(g.advice()), "water first, and quickly:", JSON.stringify(g.outcome), g.advice());
   }
   const around = said("the-short-way", WRONG["the-short-way"]["past the sponge"][0], 9);
-  ok(/earth/.test(around), "there is a way around the sponge, and it says", around);
+  ok(
+    around === "The sponge is full, and nothing gets past it any more. Dig another way.",
+    "there is a way around the sponge, and it says",
+    around,
+  );
   const waits = said("fire-first", [280, 106, 244, 222], 9);
   ok(/earth/.test(waits), "the door is open, and it says", waits);
   /* and where the level's own words are true, they are still said */
