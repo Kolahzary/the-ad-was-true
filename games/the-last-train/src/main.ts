@@ -44,6 +44,10 @@ let level: Journey = levels[0],
   fast = false,
   time = 0,
   tipT = 0,
+  /** Seconds for which the sentence on the screen is still new to whoever reads it. */
+  unread = 0,
+  /** Nothing is left to eat, and that is not said yet. */
+  empty = false,
   overAt = -1,
   shake = 0,
   rest = 0,
@@ -244,8 +248,7 @@ const tell = (log: Happening[]) => {
       if (!R.under(level, s, "tunnel"))
         tip(`${name(e.id)} fell asleep on the floor. No bed was free, or none was quiet.`, 4);
     } else if (e.what === "hungry") {
-      play("hungry");
-      tip("Nothing left to eat. Hungry people get tired twice as fast.", 4.5);
+      empty = true;
     } else if (e.what === "nocoal") {
       play("hungry");
       tip("The coal is gone. The train only creeps now.", 4.5);
@@ -1231,6 +1234,7 @@ const tip = (t: string, sec = 3.5) => {
   if (mode === "ad") return;
   $("tip").textContent = t;
   tipT = t ? sec : 0;
+  unread = t ? 3 : 0;
 };
 type Brush = CanvasRenderingContext2D;
 const big =
@@ -1294,7 +1298,8 @@ const NEW: Record<string, [(q: Brush) => void, string]> = {
 const clear = () => {
   held = drag = finger = over = null;
   overAt = -1;
-  shake = armed = tipT = rest = flash = tilt = 0;
+  shake = armed = tipT = unread = rest = flash = tilt = 0;
+  empty = false;
   flying = [];
   behind = [];
   smoke.length = 0;
@@ -1870,6 +1875,14 @@ const warn = () => {
     );
   }
 };
+/** That the food is gone stays true for a while, so it waits until what came before it can be read. */
+const sayEmpty = () => {
+  if (!empty || unread > 0) return;
+  empty = false;
+  if (!s.starved) return;
+  play("hungry");
+  tip("Nothing left to eat. Hungry people get tired twice as fast.", 4.5);
+};
 let paint = 0;
 const tick = (dt: number) => {
   if (mode === "ad") {
@@ -1880,7 +1893,9 @@ const tick = (dt: number) => {
     if (!held) {
       roll(dt * (fast ? 2 : 1));
       warn();
-      if (tipT > 0 && (tipT -= dt) <= 0) $("tip").textContent = "";
+      if (tipT > 0 && (tipT -= dt) <= 0) tip("");
+      if (unread > 0) unread -= dt;
+      if (!s.over) sayEmpty();
     }
     if (s.station && !behind.length) arrive();
   }

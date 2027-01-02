@@ -94,6 +94,17 @@ export const asks = (between, game, store, levels, built) => {
         /* private mode */
       }
     };
+  /** Is it still on? No answer, as on a slow connection, is not a yes: asked again, a little later each time. Opened too long ago: the bot won't say. */
+  const still = async () => {
+    for (let wait = 4; wait < 200; wait *= 2)
+      try {
+        return await (await between.letters()).look();
+      } catch (e) {
+        if (e.name === "Old") break;
+        await new Promise((ok) => setTimeout(ok, wait * 1000));
+      }
+    return true;
+  };
   let told = null;
   /** One tap for both: the wish, and a message when it is there. */
   const tell = (cls) => {
@@ -119,10 +130,7 @@ export const asks = (between, game, store, levels, built) => {
     };
     if (!on()) return b;
     /* so the bot hears at once that this one is finished. And it may have been told in the chat to stop */
-    told ??= between
-      .letters()
-      .then((l) => l.look())
-      .catch(() => true);
+    told ??= still();
     told.then((still) => still || said.replaceWith(b));
     return said;
   };

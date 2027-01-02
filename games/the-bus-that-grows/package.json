@@ -22,7 +22,8 @@
       "blurb",
       "name",
       "tip",
-      "lost"
+      "lost",
+      "without"
     ],
     "main.ts": [
       "BUMPED",
