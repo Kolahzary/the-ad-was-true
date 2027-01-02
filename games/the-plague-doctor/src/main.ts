@@ -1038,8 +1038,12 @@ const tidy = (q: Save): Save => {
 const boot = async () => {
   const was = saved("doctor", save);
   save = tidy(was);
-  /* at once, so that the start page knows it, too */
-  if (Object.keys(save.done).some((id) => !was.done?.[id])) keep("doctor", JSON.stringify(save));
+  /* stars that an older app threw away are back, and every star of a newer town stands twice. At once, so that the start page and other devices
+     know it, too */
+  const before = JSON.stringify(save);
+  for (const [id, n] of Object.entries(save.done)) if (isNew(id)) twice(save, id, n);
+  if (JSON.stringify(save) !== before || Object.keys(save.done).some((id) => !was.done?.[id]))
+    keep("doctor", JSON.stringify(save));
   const odd = games.of(save, "strange");
   if (odd) save.strange.n = Math.max(1, odd.n);
   $("parts").innerHTML = I.WORDS.map(() => "<button></button>").join("");

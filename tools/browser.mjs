@@ -7483,10 +7483,15 @@ const olderApp = async (page, check, look) => {
       : r.fulfill({ status: 404 });
   });
   const app = await there.newPage(),
+    /* what was really won */
+    all = { mill: 2 },
     wins = async (p, place, id) => {
       await p.goto(`${place}the-plague-doctor/index.html`);
       await p.waitForFunction(() => window.doctor?.mode);
-      const mode = await p.evaluate((id) => {
+      /* news from the other one starts the game again as long as nobody has touched it: first it has to be there */
+      await p.waitForLoadState("networkidle");
+      await p.waitForFunction(() => window.doctor?.mode);
+      const [mode, n] = await p.evaluate((id) => {
         doctor.start(id, true);
         /* the last night, and nobody gets a cup any more */
         doctor.state.night = doctor.town.nights - 1;
@@ -7495,9 +7500,10 @@ const olderApp = async (page, check, look) => {
           (give.dataset.end ? give : document.getElementById("moon")).click();
           doctor.tick(0.1);
         }
-        return doctor.mode;
+        return [doctor.mode, doctor.save.done[id]];
       }, id);
-      check(mode === "end", `${id} doesn't end, but is in the`, mode);
+      check(mode === "end" && n, `${id} isn't won, but in the`, mode);
+      all[id] = n;
     },
     /* the start page brings both together */
     meets = async (p, place, ...ids) => {
@@ -7533,7 +7539,7 @@ const olderApp = async (page, check, look) => {
     await meets(page, site, "market");
     const first = JSON.parse(await stars(page, "doctor"));
     check(
-      first.kin === 3 && first.market === 3,
+      first.kin === all.kin && first.market === all.market,
       `version ${version} saved ${inApp}, and the website has`,
       JSON.stringify(first),
     );
@@ -7545,17 +7551,16 @@ const olderApp = async (page, check, look) => {
     await wins(app, APP, "castle");
     await meets(app, APP, "castle");
     await meets(page, site, "castle");
-    const all = { mill: 2, kin: 3, market: 3, stub: 3, harbour: 3, castle: 3 },
-      last = JSON.parse(await stars(page, "doctor"));
+    const last = JSON.parse(await stars(page, "doctor"));
     check(
-      Object.entries(all).every(([id, n]) => last[id] >= n),
+      Object.keys(all).length === 6 && Object.entries(all).every(([id, n]) => last[id] === n),
       "after both have played, the website has",
       JSON.stringify(last),
     );
     await page.goto(`${site}the-plague-doctor/index.html`);
     await page.waitForFunction(() => window.doctor?.mode === "menu");
     check(
-      (await page.textContent("#total")).endsWith("17 of 72 stars"),
+      (await page.textContent("#total")).endsWith(`${Object.values(all).reduce((a, b) => a + b)} of 72 stars`),
       "the menu says",
       await page.textContent("#total"),
     );
@@ -10791,6 +10796,19 @@ const olderVersion = (game) => async (page, check, look) => {
     lost = Object.entries(before).flatMap(([k, v]) => Object.keys(v).filter((id) => !(after[k]?.[id] >= v[id])));
   await look("back");
   check(!lost.length, `after version ${version} these are not done any more:`, lost.join(" "));
+  /* and today's page is an old one some day: a level it doesn't know stays done, too. Some games count theirs */
+  const later = ids.every((id) => /^\d+$/.test(id)) ? `${ids.length + 500}` : "zz-later";
+  await page.evaluate(
+    ([k, where, later, n]) => {
+      const s = JSON.parse(localStorage[k]);
+      s[where] = { ...s[where], [later]: n };
+      localStorage[k] = JSON.stringify(s);
+    },
+    [save ?? key, where, later, where === "best" ? 9 : 3],
+  );
+  await open(today);
+  await begins(ids);
+  check((await has())[where]?.[later], `a level from a newer version, ${later}, is not done any more`);
 };
 /* ---------- the card after a loss, and somebody who is still tapping ---------- */
 /** How each game is lost at once: what it is called in the page, which level, the key that lets it begin, and what is done to it. */
@@ -11646,7 +11664,7 @@ for (const size of SIZES) {
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "one roof", size, false, oneRoof) });
   if (games.includes("the-plague-doctor") && size === SIZES[0])
-    jobs.push({ run: (b) => visit(b, "linked with the last release", size, false, olderApp) });
+    jobs.push({ run: (b) => visit(b, "an older app, linked", size, false, olderApp, toDevices) });
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "neighbours", size, false, neighbours) });
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "wind turns", size, false, windTurns) });
   if (games.includes("keep-them-warm"))
