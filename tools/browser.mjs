@@ -3181,7 +3181,11 @@ const swapStalls = async (page, check, look) => {
     await tap(t);
   }
   const late = await page.locator("#card").textContent();
-  check(/Changing beside the stripes cost you \d\.\d s\./.test(late), "after changing late the card says", late);
+  check(
+    /Changing before or after the stripes cost you \d\.\d s\./.test(late),
+    "after changing late the card says",
+    late,
+  );
   await look("beside the stripes");
   /* all five things can be seen before one packs, also with the bars of a browser around the page */
   const { width, height } = page.viewportSize();

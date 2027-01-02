@@ -212,8 +212,8 @@ for (const t of tracks.slice(6))
     says = (q, w) => ok(w.test(why(q)), q.track.id, "says", why(q));
   says(race("e6", ["shoes", "tray"], GREAT, true), /better thing to leave at the stall/);
   /* always the right thing, but beside the stripes: a little late, and much too early */
-  says(race("e6", ["shoes", "tray"], SLOW), /^Changing beside the stripes cost you \d\.\d s\.$/);
-  says(race("e6", ["shoes", "tray"], [-3]), /^Changing beside the stripes/);
+  says(race("e6", ["shoes", "tray"], SLOW), /^Changing before or after the stripes cost you \d\.\d s\.$/);
+  says(race("e6", ["shoes", "tray"], [-3]), /^Changing before or after the stripes/);
   /* late by more than that, or never */
   says(race("e6", ["shoes", "tray"], [2.5]), /wrong thing in your hand/);
   const lazy = Q.newRace(

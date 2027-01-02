@@ -73,7 +73,7 @@ export const lost = (q: Race): Lost[] => {
       });
   }
   wrong += open;
-  out.push({ secs: beside, says: t("Changing beside the stripes cost you {n} s.", { n: figure(beside) }) });
+  out.push({ secs: beside, says: t("Changing before or after the stripes cost you {n} s.", { n: figure(beside) }) });
   out.push({
     secs: wrong,
     says: t("With the wrong thing in your hand you lost {n} s.", { n: figure(wrong) }),
