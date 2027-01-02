@@ -7331,6 +7331,8 @@ const lanternWaits = async (page, check, look) => {
           "the pause says nothing",
         );
         const all = await page.locator("#card .asks li").allTextContents();
+        /* the prices under it are not what is missing */
+        check((await page.textContent("#card")).includes("What people pay"), i, "the prices have no name");
         /* nothing is cut off at the side */
         check(await page.evaluate(() => document.getElementById("card").scrollWidth <= innerWidth), i, "too wide");
         return all;
@@ -8006,17 +8008,19 @@ const squashingOn = async (page, check, look) => {
 
 /** Picnic Panic: whoever has the biggest bottles on every plate is not offered coins for the next try, because they can't help. */
 const richEnough = async (page, check, look) => {
-  const lose = async (lv, coins) => {
+  const lose = async (lv, coins, empty) => {
     await page.goto(`${origin}${SITE}picnic-panic/index.html`);
     await page.waitForFunction(() => window.picnic);
     await page.evaluate(
-      ([lv, coins]) => {
-        const tw = picnic.PLATES.map((_, i) => [["ketchup", "popcorn", "slushie", "mustard"][i % 4], lv]);
+      ([lv, coins, empty]) => {
+        const tw = picnic.PLATES.map((_, i) =>
+          i < empty ? null : [["ketchup", "popcorn", "slushie", "mustard"][i % 4], lv],
+        );
         picnic.newGame({ wave: 25, coins, lost: 2, perks: {}, started: true, endless: true, tw });
         picnic.G.over = "lose";
         picnic.FX.lose();
       },
-      [lv, coins],
+      [lv, coins, empty],
     );
     await page.waitForSelector("#eMain");
     await page.evaluate(() =>
@@ -8027,15 +8031,22 @@ const richEnough = async (page, check, look) => {
           .map((a) => a.finished),
       ),
     );
-    await look(`bottles at ${lv}, ${coins} coins`);
-    return [await page.textContent("#eMain"), (await page.textContent("#modal")).includes("more wouldn't help")];
+    await look(`bottles at ${lv}, ${coins} coins, ${empty} empty`);
+    return [await page.textContent("#eMain"), await page.textContent("#modal")];
   };
-  for (const [lv, coins, button, words] of [
-    [5, 19737, "Retry wave 25", true],
-    [4, 100, "Retry wave 25 with +1000 coins", false],
+  for (const [lv, coins, empty, button, words] of [
+    [5, 19737, 0, "Retry wave 25", "Drag a bottle down to sell it"],
+    [5, 19737, 1, "Retry wave 25", "One plate is still empty."],
+    [5, 19737, 2, "Retry wave 25", "2 plates are still empty."],
+    [4, 100, 0, "Retry wave 25 with +1000 coins", ""],
   ]) {
-    const [b, w] = await lose(lv, coins);
-    check(b === button && w === words, `bottles at ${lv} and ${coins} coins:`, b, w);
+    const [b, w] = await lose(lv, coins, empty);
+    check(
+      b === button && w.includes(words) && w.includes("more wouldn't help") === !!words,
+      `bottles at ${lv}, ${coins} coins, ${empty} empty:`,
+      b,
+      w,
+    );
   }
   /* and it goes on with what was there */
   await page.click("#eMain");
