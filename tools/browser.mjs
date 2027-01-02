@@ -13282,7 +13282,8 @@ for (const size of SIZES) {
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "sponges", size, false, sponges) });
   if (size === SIZES[0])
-    for (const [name, go] of spoken(games, origin + SITE)) jobs.push({ run: (b) => visit(b, name, size, false, go) });
+    for (const [name, go] of spoken(games, origin + SITE))
+      jobs.push({ run: (b) => visit(b, name, size, false, unseen(go)) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });
