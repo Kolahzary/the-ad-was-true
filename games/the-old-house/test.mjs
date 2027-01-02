@@ -2,8 +2,10 @@
 import { CASES, FIRST, LETTERS, kept } from "./src/cases.ts";
 import { ABOUT, faces, NAME, NOTHING } from "./src/names.ts";
 import { SECOND } from "./src/second.ts";
+import { THIRD } from "./src/third.ts";
 import { against, all, answers, left, matches, same, todo } from "./src/logic.ts";
 import { daily } from "./src/daily.ts";
+import { TALL } from "./src/people.ts";
 import { place } from "./src/rooms.ts";
 import { art } from "./src/things.ts";
 
@@ -38,8 +40,12 @@ const check = (c, tag) => {
 const long = (t, n, ...what) => ok(t.length <= n, "too long", t.length, ...what, t);
 ok(FIRST.length === 8 && kept(FIRST).length === 7, "eight rooms");
 ok(SECOND.length === 10 && kept(SECOND).length === 9, "ten more rooms");
+ok(THIRD.length === 7 && kept(THIRD).length === 6, "seven more rooms");
 /* what somebody has solved stays solved: the ids and their order never change */
-ok(CASES.map((c) => c.id).join() === "a1,a2,a3,a4,a5,a6,a7,a8,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10", "ids");
+ok(
+  CASES.map((c) => c.id).join() === "a1,a2,a3,a4,a5,a6,a7,a8,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,c1,c2,c3,c4,c5,c6,c7",
+  "ids",
+);
 for (const c of CASES) {
   check(c, c.id);
   const ids = c.things.map((t) => t.id);
@@ -74,6 +80,16 @@ for (const c of CASES) {
     ok(!c.people.find((p) => p.who === b)?.says.some((s) => s.lie === a), c.id, "said twice", k);
     long(t, 118, c.id, k);
   }
+  /* nobody stands in front of a thing: a tap on its middle would only make them talk. What lies on the floor in front of them is fine */
+  for (const t of c.things)
+    for (const p of c.people)
+      ok(
+        t.x < 0 || t.y > 235 || t.y <= 286 - TALL[p.who] - 14 || Math.abs(t.x - p.x) >= 30,
+        c.id,
+        p.who,
+        "stands in front of",
+        t.id,
+      );
   /* whoever only looks, or only listens, can't know it */
   const looks = new Set(ids),
     talk = new Set([...all(c)].filter((k) => k.includes(":")));
@@ -95,21 +111,21 @@ for (const l of LETTERS)
     k.delete(q.id);
     ok(left(last, k).length > 1, last.id, "can be solved without", q.id);
   }
-/* the second letter: whoever is caught says something that is needed, and whoever lies isn't always the one who did it */
-let innocent = 0;
-for (const c of SECOND.slice(0, 9)) {
+/* from the second letter on: whoever is caught says something that is needed, and whoever lies isn't always the one who did it */
+const innocent = { b: 0, c: 0 };
+for (const c of [...SECOND.slice(0, 9), ...THIRD]) {
   const lies = c.people.flatMap((p) => p.says.filter((s) => s.lie).map((s) => ({ who: p.who, ...s })));
   ok(lies.length, c.id, "nobody to catch");
   for (const s of lies) {
     const k = all(c);
     k.delete(`${s.lie}>${s.who}`);
     ok(left(c, k).length > 1, c.id, "can be solved without catching", s.who);
-    if (!Object.values(c.answer).includes(s.who)) innocent++;
+    if (!Object.values(c.answer).includes(s.who)) innocent[c.id[0]]++;
   }
   /* an answer by chance is hardly ever right */
   ok(answers(c).length >= 12, c.id, "too few answers");
 }
-ok(innocent > 8, "whoever lies did it", innocent);
+ok(innocent.b > 8 && innocent.c > 5, "whoever lies did it", innocent);
 for (const w of Object.keys(NAME)) ok(NOTHING[w].length > 1 && ABOUT[w], w);
 /* the cases of a year */
 const seen = new Set();

@@ -1,0 +1,41 @@
+{
+  "id": "over-the-flowers",
+  "name": "Over the flowers",
+  "hint": "Any short line starts the clock. Let them all in, then one line is his bridge and their lid.",
+  "inkBudget": 165,
+  "stars": [144, 154],
+  "beeDelay": 0.5,
+  "statics": [
+    { "type": "rect", "x": 0, "y": 34, "w": 184, "h": 110, "skin": "grass" },
+    { "type": "rect", "x": 184, "y": 34, "w": 30, "h": 102, "skin": "grass" },
+    { "type": "rect", "x": 214, "y": 34, "w": 70, "h": 20, "skin": "grass" },
+    { "type": "rect", "x": 284, "y": 34, "w": 30, "h": 102, "skin": "grass" },
+    { "type": "rect", "x": 314, "y": 34, "w": 88, "h": 110, "skin": "grass" }
+  ],
+  "flowers": [{ "x": 249, "y": 54, "nectar": 60 }],
+  "lure": true,
+  "homes": [{ "x": 360, "y": 144 }],
+  "dogs": [{ "id": "dog", "x": 140, "y": 162, "walk": -1 }],
+  "hives": [
+    { "x": 120, "y": 620, "count": 4, "delay": 0 },
+    { "x": 300, "y": 620, "count": 4, "delay": 0 }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [10, 500],
+          [30, 500]
+        ]
+      },
+      {
+        "delay": 3.8,
+        "points": [
+          [194, 152],
+          [304, 152]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

@@ -231,6 +231,38 @@ for (const f of levels) {
   );
 }
 
+/* ---------- down on the grass just before a runway: the card says that it was too early, and only then ---------- */
+{
+  /* comes down on `f` from one step above the ground, so far before the runway, with the nose so far down */
+  const drop = (f, r, far, a, more = {}) => {
+      const p = Object.assign(begin(f), { x: r.from - far - 6, h: r.h + 1, v: 100, a, ...more });
+      for (let i = 0; i < 2400 && !p.over; i++) step(p, f);
+      return p;
+    },
+    says = (p, f) => `${title(p, f)}: ${whyLost(p, f)}`,
+    foot = levels.find((l) => l.id === "foot"),
+    sack = levels.find((l) => l.id === "sack");
+  for (const far of [45, 70, 90])
+    for (const a of [-0.1, -0.3, -0.5]) {
+      const one = drop(foot, goal(foot), far, a),
+        two = drop(sack, sack.runways[0], far, a);
+      ok(/^Too early: You came down before the runway/.test(says(one, foot)), "before the runway", far, a, says(one, foot)); // prettier-ignore
+      ok(/^Too early: You came down before the strip/.test(says(two, sack)), "before the strip", far, a, says(two, sack)); // prettier-ignore
+    }
+  /* harder than wheels can take, far away, without petrol, too slow, or something really in the way: as before */
+  const hard = drop(foot, goal(foot), 60, -0.58, { v: 160 }),
+    far = drop(foot, goal(foot), 160, -0.3),
+    dry = drop(foot, goal(foot), 60, -0.3, { petrol: 0 }),
+    slow = drop(foot, goal(foot), 60, -0.3, { v: 50, stalled: true }),
+    wall = { ...foot, blocks: [{ kind: "barn", from: goal(foot).from - 40, to: goal(foot).from - 20, low: 10, high: 60 }] }, // prettier-ignore
+    barn = drop(wall, goal(foot), 60, -0.3);
+  ok(/Too steep, too low/.test(whyLost(hard, foot)), "too hard before the runway", says(hard, foot));
+  ok(!/came down before/.test(whyLost(far, foot)), "far before the runway", says(far, foot));
+  ok(/petrol was gone/.test(whyLost(dry, foot)), "no petrol before the runway", says(dry, foot));
+  ok(/Too slow/.test(whyLost(slow, foot)), "too slow before the runway", says(slow, foot));
+  ok(!/came down before/.test(whyLost(barn, wall)), "a barn before the runway", says(barn, wall));
+}
+
 /* ---------- over a strip where the post waits: the card says so, wherever the plane comes down behind it ---------- */
 for (const f of levels) {
   const r = f.runways.find((q) => q.stop !== undefined && !q.pump),

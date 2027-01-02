@@ -1,6 +1,7 @@
 // Drawing of our own additions: fans and wind, kennels, planks, honey, walls on a timer. y goes down here, the rules count it up.
 import type { Vec } from "../../../vendor/actual-gameplay/sim/sk";
 import { C, TAU, at, clamp, dog, ink, oval, paint, pen, poly, ring, rr, spot } from "./art";
+import { STEM } from "./flowers";
 import { HOME, PLANK, type FanSpec, type Sim } from "./rules";
 
 const HONEY = "#f7a81b",
@@ -339,4 +340,57 @@ export const ghost = (lines: Vec[][], Y: Up) => {
     );
   g.restore();
 };
+/** A flower loses its petals one by one while they drink. The ring at its foot says how much is left. */
+export const flowers = (sim: Sim, Y: Up) => {
+  const g = pen.g,
+    many = 9;
+  for (const [n, f] of sim.flowers.entries()) {
+    const { x, y } = f.spec,
+      foot = Y(y),
+      full = f.part,
+      sway = Math.sin(pen.time * 1.6 + n * 2) * (f.guests ? 2.6 : 1.4),
+      hx = x + sway + (full ? 0 : 9),
+      hy = foot - STEM + (full ? 0 : 8);
+    for (const [w, c] of [
+      [7, C.ink],
+      [3.6, full ? "#3fae55" : "#a59a6a"],
+    ] as [number, string][]) {
+      g.strokeStyle = c;
+      g.lineWidth = w;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(x, foot - 1);
+      g.quadraticCurveTo(x - 3, foot - STEM * 0.6, hx, hy);
+      g.stroke();
+    }
+    for (const s of [-1, 1])
+      at(x + s * 7, foot - 8, 1, s * -0.5, () => {
+        g.beginPath();
+        g.ellipse(0, 0, 7.5, 3.6, 0, 0, TAU);
+        paint(full ? "#58c96d" : "#b9ae7c", 2);
+      });
+    const left = Math.ceil(full * many - 1e-6);
+    at(hx, hy, 1, sway * 0.03, () => {
+      for (let i = 0; i < left; i++)
+        at(0, 0, 1, (i / many) * TAU - Math.PI / 2, () => {
+          g.beginPath();
+          g.ellipse(11, 0, 8, 5.4, 0, 0, TAU);
+          paint(PETALS[i % 2], 2);
+        });
+      oval(0, 0, 7.5, 7.5, full ? C.gold : "#8d7f5a", true);
+      if (full)
+        for (const [a, b] of [
+          [-2.5, -1.5],
+          [2, -2.6],
+          [0.4, 2.6],
+        ])
+          oval(a, b, 1.2, 1.2, "#b9690f", false);
+    });
+    if (full && sim.released) {
+      oval(x, foot + 13, 10.5, 10.5, C.paper);
+      ring(x, foot + 13, 6, full);
+    }
+  }
+};
+export const PETALS = ["#ff8ac6", "#ff6bb3", "#ffd0e8"];
 export const HONEYS = [HONEY, HONEYL, HONEYD];

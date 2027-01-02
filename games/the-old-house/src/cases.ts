@@ -2,6 +2,7 @@
 import type { Case, Kept, Who } from "./logic.ts";
 import { NAME } from "./names.ts";
 import { SECOND } from "./second.ts";
+import { THIRD } from "./third.ts";
 const who = (...l: Who[]) => ({ id: "who", options: l.map((id) => ({ id, name: NAME[id] })) });
 export const LETTER =
   "Dear detective, things disappear in our house, and Grandma believes that she is losing her head. At six a taxi comes to take her away for good. Please find out what is really going on here. Quickly!";
@@ -917,6 +918,6 @@ export const FIRST: Case[] = [
 ];
 /** What the rooms before bring along to the last one of their letter. It's on the table from the beginning. */
 export const kept = (letter: Case[]): Kept[] => letter.flatMap((c) => (c.keep ? [c.keep] : []));
-export const LETTERS = [FIRST, SECOND];
+export const LETTERS = [FIRST, SECOND, THIRD];
 for (const l of LETTERS) l[l.length - 1].things.push(...kept(l).map((k) => ({ ...k, x: -99, y: -99 })));
 export const CASES: Case[] = LETTERS.flat();

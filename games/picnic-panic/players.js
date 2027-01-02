@@ -2,9 +2,13 @@
 //   good     looks at the signs, puts bottles where the next wave walks longest, moves them, squashes thieves first
 //   still    the same, but never moves a bottle
 //   notap    the same as good, but never squashes a bug
+//   calm     the same as good, with four taps in five seconds
+//   anybody  the same as calm, but squashes whoever comes along and has no eye for umbrellas
 //   casual   takes any plate and the bottle there is least of, squashes a bug now and then
+//   eye      the same as casual, but shuts umbrellas first
 //   thumb    one ketchup, nothing else ever, and two taps a second
 //   idle     one ketchup and watching
+//   low      the same as good, but leaves the high cake stand empty
 //   single   one ketchup on one plate (o.plate), every coin makes it better, never a tap
 //   random   taps anywhere on the screen
 //   ketchup, popcorn, slushie, mustard    good, but with this one bottle only
@@ -12,7 +16,11 @@ const KINDS = {
   good: { taps: 1.5, plan: 1, moves: 1 },
   still: { taps: 1.5, plan: 1 },
   notap: { taps: 0, plan: 1, moves: 1 },
+  calm: { taps: 0.8, plan: 1, moves: 1 },
+  anybody: { taps: 0.8, plan: 1, moves: 1, blind: 1 },
+  low: { taps: 1.5, plan: 1, moves: 1, low: 1 },
   casual: { taps: 0.9 },
+  eye: { taps: 0.9, eye: 1 },
   thumb: { taps: 2, one: 1 },
   idle: { taps: 0, one: 1 },
   single: { taps: 0, single: "ketchup" },
@@ -50,7 +58,7 @@ export const player = (rules, kind, table, seed, o = {}) => {
   };
   /* how well these bottles (a list of type, level, plate) do against the next wave: about how many bugs they stop */
   const worth = (set) => {
-    const S = set.map(([type, lv, plate]) => ({ type, plate, ...p.stat({ type, lv }) })),
+    const S = set.map(([type, lv, plate]) => ({ type, plate, ...p.stat({ type, lv, i: plate }) })),
       tough = p.hpOf(p.G.wave);
     let sum = 0;
     for (const [who, n, gap, , way] of p.waveOf(p.G.wave)) {
@@ -116,9 +124,12 @@ export const player = (rules, kind, table, seed, o = {}) => {
         if (!plan || q > plan.q) plan = { q, cost, act };
       };
       p.PLATES.forEach((_, i) => {
+        if (K.low && i === p.T.stand) return;
         const t = G.tw[i];
-        if (!t) for (const k of types.filter(p.open)) add([...have, [k, 1, i]], p.price(k), () => p.build(k, i));
-        else if (t.lv < p.MAXLV)
+        if (!t)
+          for (const k of types.filter((k) => p.open(k) && !p.there(k)))
+            add([...have, [k, 1, i]], p.price(k), () => p.build(k, i));
+        else if (t.lv < p.top(i))
           add(
             have.map((h) => (h[2] == i ? [h[0], h[1] + 1, i] : h)),
             p.upCost(t),
@@ -137,7 +148,8 @@ export const player = (rules, kind, table, seed, o = {}) => {
         p.PLATES.forEach((_, b) => {
           const u = p.G.tw[b],
             a = h[2];
-          if (a == b || (u && u.type == h[0])) return;
+          if (a == b || h[1] > p.top(b) || u?.lv > p.top(a) || (K.low && b === p.T.stand) || (u && u.type == h[0]))
+            return;
           const v = worth(have.map((x) => (x[2] == a ? [x[0], x[1], b] : x[2] == b ? [x[0], x[1], a] : x)));
           if (v > (best?.v ?? base * 1.03 + 0.01)) best = { v, a, b };
         });
@@ -147,15 +159,15 @@ export const player = (rules, kind, table, seed, o = {}) => {
   };
   const casual = () => {
     const G = p.G,
-      open = types.filter(p.open),
+      open = types.filter((k) => p.open(k) && !p.there(k)),
       count = (k) => G.tw.filter((t) => t?.type == k).length,
       want = open.sort((a, b) => count(a) - count(b))[0],
       free = order.find((i) => !G.tw[i]),
       up = G.tw
-        .map((t, i) => (t && t.lv < p.MAXLV ? [p.upCost(t), i] : null))
+        .map((t, i) => (t && t.lv < p.top(i) ? [p.upCost(t), i] : null))
         .filter(Boolean)
         .sort((a, b) => a[0] - b[0])[0];
-    if (free !== undefined && (G.tw.filter(Boolean).length < 4 || !up || p.price(want) <= up[0] * 1.2))
+    if (want && free !== undefined && (G.tw.filter(Boolean).length < 4 || !up || p.price(want) <= up[0] * 1.2))
       p.build(want, free);
     else if (up && G.coins >= up[0]) p.upgrade(up[1]);
   };
@@ -190,7 +202,7 @@ export const player = (rules, kind, table, seed, o = {}) => {
       if (i % 20 == 0) {
         const n = o.plan.find(([k, i]) => !G.tw[i] && p.open(k)),
           up = o.plan
-            .filter(([, i]) => G.tw[i] && G.tw[i].lv < p.MAXLV)
+            .filter(([, i]) => G.tw[i] && G.tw[i].lv < p.top(i))
             .sort((a, b) => G.tw[a[1]].lv - G.tw[b[1]].lv)[0],
           have = G.tw.filter(Boolean).length;
         if (n && have < (o.width ?? 4)) p.build(...n);
@@ -234,7 +246,10 @@ export const player = (rules, kind, table, seed, o = {}) => {
     tap += K.taps / 60;
     if (tap >= 1 && G.bugs.length) {
       tap = 0;
-      const b = G.bugs.find((b) => b.carry) || G.bugs[(rr() * G.bugs.length) | 0],
+      const b =
+          (((K.plan && !K.blind) || K.eye) && G.bugs.find((b) => b.cover)) ||
+          G.bugs.find((b) => b.carry) ||
+          G.bugs[(rr() * G.bugs.length) | 0],
         a = rr() * 6.3,
         r = rr() * 12;
       p.squash(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r);
@@ -249,6 +264,7 @@ export const player = (rules, kind, table, seed, o = {}) => {
     wave: G.wave,
     slices: G.slices,
     lost: G.lost,
+    soaked: p.soaked(),
     T: Math.round(G.t),
     log,
     coins: G.coins,
