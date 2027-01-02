@@ -170,6 +170,7 @@ const last = (page) => page.evaluate(() => JSON.parse(localStorage.lastGame ?? "
 const play = async (page, game) => {
   if (game === "picnic-panic") {
     /* no menu here: the first wave comes when something is built, later ones wait for the button */
+    await page.waitForFunction(() => window.picnic);
     if (await page.locator("#pGo").isVisible()) await page.click("#pGo");
     await page.evaluate(() => {
       const i = picnic.G.tw.indexOf(null);
@@ -2716,6 +2717,55 @@ const noJam = async (page, check, look) => {
   await page.click("#hint");
   check((await says()) === "Take the marked one away first.", "stuck, and the bulb says", await says());
 };
+/** The mending shop: a piece let go over the edge of the table is pushed back. If it fits where it lands, it clicks at once. */
+const backFromTheEdge = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-mending-shop/index.html`);
+  await page.waitForFunction(() => window.mend?.mode);
+  const found = await page.evaluate(() => {
+    const heaps = () => new Set(mend.bench.groups()).size,
+      drag = (k, x, y) => {
+        const [a, b] = mend.bench.items()[k];
+        mend.bench.down(a, b, false);
+        mend.bench.move(x, y);
+        mend.bench.up(false);
+      },
+      out = [];
+    for (const [x, y] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      /* which two belong together: one is brought to the other, and then it all begins anew */
+      mend.start("a1");
+      const first = mend.bench.next(),
+        j = mend.bench.items().findIndex((q) => Math.hypot(q[0] - first.from[0], q[1] - first.from[1]) < 1);
+      drag(j, ...first.to);
+      const i = mend.bench.groups().findIndex((g, k, l) => k !== j && g === l[j]);
+      mend.start("a1");
+      const at = mend.bench.items(),
+        all = heaps(),
+        /* from the one to where the other fits */
+        gap = [0, 1].map((k) => mend.bench.next().to[k] - at[i][k]);
+      if (i < 0 || Math.hypot(at[j][0] - first.from[0], at[j][1] - first.from[1]) > 1) continue;
+      /* where it lies when it is pushed back from this side */
+      drag(j, at[j][0] + x * 900, at[j][1] + y * 900);
+      const edge = mend.bench.items()[j];
+      drag(j, ...at[j]);
+      /* its neighbour goes where the two would fit, and then it is let go 60 pixels too far outside */
+      const want = [edge[0] - gap[0], edge[1] - gap[1]];
+      drag(i, ...want);
+      const now = mend.bench.items()[i];
+      if (heaps() !== all || Math.hypot(now[0] - want[0], now[1] - want[1]) > 1) continue;
+      drag(j, edge[0] + x * 60, edge[1] + y * 60);
+      out.push([x, y, all - heaps()]);
+    }
+    return out;
+  });
+  check(found.length > 0, "no side of the table could be tried");
+  for (const [x, y, clicks] of found) check(clicks > 0, "pushed back from", x, y, "it fits and doesn't click");
+  await look("back");
+};
 /** The bulb, and then a machine of one's own: the bulb's sentence stays while it is the one that stands there, and nothing else does. */
 const ownWay = async (page, check, look) => {
   await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
@@ -3450,6 +3500,33 @@ const swapStalls = async (page, check, look) => {
   const says = await page.locator("#card").textContent();
   check(says.includes("the better thing to leave at the stall"), "after the wrong swap the card says", says);
   await look("wrong swap");
+  /* always the right thing, but each time a second after the stripes: that is the reason, and not a wrong thing */
+  await page.evaluate(() => fins.start("a4"));
+  await page.click("#off");
+  for (let i = 0; i < 40; i++) {
+    const t = await page.evaluate(() => {
+      const from = fins.race.me.seg;
+      for (let n = 0, past = 0; n < 9000 && fins.mode !== "over"; n++) {
+        fins.tick(1 / 60);
+        const { me, segs } = fins.race;
+        past = me.seg === from ? 0 : past + 1;
+        if (past === 60)
+          return { road: "shoes", down: "shoes", river: "fins", mud: "fins", gap: "umbrella", wind: "umbrella" }[
+            segs[me.seg].k
+          ];
+      }
+      return "";
+    });
+    if (!t) break;
+    await tap(t);
+  }
+  const late = await page.locator("#card").textContent();
+  check(
+    /Changing before or after the stripes cost you \d\.\d s\./.test(late),
+    "after changing late the card says",
+    late,
+  );
+  await look("beside the stripes");
   /* all five things can be seen before one packs, also with the bars of a browser around the page */
   const { width, height } = page.viewportSize();
   await page.setViewportSize({ width, height: 560 });
@@ -3558,6 +3635,9 @@ const beforeTheRunway = async (page, check, look) => {
     for (const [id, says] of [
       ["foot", ORANGE],
       ["sack", YELLOW],
+      /* in the tunnel, and behind the barn */
+      ["station", YELLOW],
+      ["barn", ORANGE],
     ]) {
       await page.evaluate((id) => {
         runway.clock.own = true;
@@ -4850,6 +4930,8 @@ const backInTheMiddle = async (page, check, look) => {
           for (let i = 0; i < 400 && boss.busy; i++) boss.tick(0.05);
         });
         await page.click("#do");
+        /* a second tap at once is not a yes */
+        await page.waitForTimeout(550);
         await page.click("#do");
       },
       "it.s",
@@ -4900,6 +4982,132 @@ const noGuess = async (page, check, look) => {
   const now = await page.evaluate(() => judge.save.done.goose);
   check(now === 1, "proved after two guesses, stars", now);
   await look("proved");
+};
+
+/** The judge under the old tree: no bubble lies on a name, in any case, whatever one taps. Watches what the game draws. */
+const namesToRead = async (page, check, look) => {
+  const wide = page.viewportSize().width > 400,
+    sizes = wide
+      ? [
+          [412, 915],
+          [390, 844],
+          [430, 932],
+          [412, 785],
+          [600, 800],
+        ]
+      : [
+          [360, 640],
+          [360, 780],
+          [390, 664],
+          [320, 568],
+          [640, 360],
+        ];
+  await page.addInitScript(() => {
+    const proto = CanvasRenderingContext2D.prototype,
+      { fillText, roundRect } = proto,
+      on = (g, x, y, w, h) => {
+        const m = g.getTransform();
+        return [m.a * x + m.e, m.d * y + m.f, m.a * (x + w) + m.e, m.d * (y + h) + m.f].map(
+          (z) => (z * innerWidth) / g.canvas.width,
+        );
+      };
+    window.seen = { names: [], over: 0, hit: [] };
+    /* a name is what is written in the size of a name, a bubble the box in the size of a bubble */
+    proto.fillText = function (t, x, y) {
+      if (this.canvas.id === "cv" && this.font.includes("14.5px")) {
+        const m = this.measureText(t),
+          up = m.actualBoundingBoxAscent;
+        seen.names.push([t, ...on(this, x - m.width / 2, y - up, m.width, up + m.actualBoundingBoxDescent)]);
+      }
+      return fillText.call(this, t, x, y);
+    };
+    proto.roundRect = function (x, y, w, h, r) {
+      if (this.canvas.id === "cv" && w === 34 && h === 32) {
+        const b = on(this, x - 1, y - 1, w + 2, h + 2);
+        seen.over++;
+        for (const [name, l, t, r, u] of seen.names)
+          if (l < b[2] && r > b[0] && t < b[3] && u > b[1]) seen.hit.push(name);
+      }
+      return roundRect.call(this, x, y, w, h, r);
+    };
+  });
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    /* from the beginning, or this browser keeps the zoom of the size before */
+    await page.goto(`${origin}${SITE}judge-under-the-tree/index.html`);
+    await page.waitForFunction(() => window.judge?.mode);
+    check((await page.evaluate(() => innerWidth)) === width, "the page is not as wide as the screen", width);
+    const { hit, over, short } = await page.evaluate(() => {
+      const cv = document.getElementById("cv"),
+        hit = new Set(),
+        short = [];
+      let over = 0;
+      for (const c of judge.cases) {
+        judge.start(c.id);
+        document.getElementById("on")?.click();
+        const see = (when) => {
+            /* until everybody stands still */
+            for (let i = 0; i < 3; i++) judge.tick(1);
+            Object.assign(seen, { names: [], over: 0, hit: [] });
+            judge.tick(0);
+            over += seen.over;
+            if (seen.names.length !== c.who.length) short.push(c.id);
+            for (const name of seen.hit) hit.add(`${c.id}, ${name}, ${when}`);
+          },
+          tap = (i) => {
+            const [clientX, clientY] = judge.spot(i);
+            cv.dispatchEvent(new MouseEvent("click", { clientX, clientY, bubbles: true }));
+          },
+          everybody = (when) =>
+            c.who.forEach((_, i) => {
+              tap(i);
+              see(when);
+            });
+        see("at the start");
+        everybody("people");
+        for (const t of [...document.querySelectorAll("#tests [data-t]")].map((e) => e.dataset.t)) {
+          document.querySelector(`#tests [data-t="${t}"]`).click();
+          see(`test ${t}`);
+          if (["walk", "saw"].includes(c.tests[t]?.k)) everybody(`test ${t}`);
+        }
+      }
+      return { hit: [...hit], over, short };
+    });
+    const at = `at ${width}x${height}`;
+    check(!hit.length, hit.length, "times a bubble lies on a name", at, hit.slice(0, 4).join(" | "));
+    check(!short.length, "not everybody has a name", at, short.slice(0, 4).join(" "));
+    check(over > 1400, "too few bubbles to say anything", at, over);
+    /* a guess, and over the heads stands who it was. The card takes no tap at first */
+    for (const id of ["alike", "pillow"]) {
+      const now = await page.evaluate((id) => {
+        judge.start(id);
+        document.getElementById("on")?.click();
+        for (const i of [0, 1]) {
+          const [clientX, clientY] = judge.spot(i);
+          document.getElementById("cv").dispatchEvent(new MouseEvent("click", { clientX, clientY, bubbles: true }));
+        }
+        document.getElementById("do").click();
+        while (judge.busy) judge.tick(0.1);
+        for (let i = 0; i < 3; i++) judge.tick(1);
+        Object.assign(seen, { names: [], over: 0, hit: [] });
+        judge.tick(0);
+        return [judge.mode, seen.over, ...seen.hit];
+      }, id);
+      check(now.join() === "over,2", id, "at the end", at, now.join());
+      await page.waitForFunction(() => !document.getElementById("card").style.pointerEvents);
+    }
+  }
+  await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
+  await page.reload();
+  await page.waitForFunction(() => window.judge?.mode);
+  for (const id of ["feast", "door"]) {
+    await page.evaluate((id) => {
+      judge.start(id);
+      document.getElementById("on")?.click();
+      judge.tick(1);
+    }, id);
+    await look(id);
+  }
 };
 
 /** The judge under the old tree: more cases after the old ones, two people in the right order, and people who stay in their row. */
@@ -5269,6 +5477,28 @@ const tappedThrough = async (page, check, look) => {
     check(!!(await page.evaluate(() => court.save.week.far)), "the button leads to the other week");
   }
 };
+/** One week at the court, across the river: the card at the end quotes a clue one walked past. If it was a lie, it says so. */
+const quotesALie = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}one-week-at-the-court/index.html`);
+  await page.waitForFunction(() => window.court?.mode);
+  const moves =
+    "+ nursery coach boy frog + coach nursery hard pirates + coach lamps mid mid + study bakery left chapel + study coach tree crown slip bakery nursery silas + nursery boy ink +";
+  await page.evaluate((m) => court.river(20209289, m.split(" ")), moves);
+  for (let n = 0; n < 40 && !(await page.isVisible("#panel .why")); n++) {
+    await page.evaluate(() => court.tick(0.5));
+    if (await page.isVisible("#on")) await page.click("#on");
+  }
+  const why = await page.textContent("#panel .why");
+  check(why.includes("The clue you walked past"), "the card says", why);
+  check(
+    why.includes(
+      "That's what Silas says, and it's a lie. Beside your other notes you would have caught it, and known whom to believe.",
+    ),
+    "a lie is quoted as if it were true:",
+    why,
+  );
+  await look("a lie");
+};
 /** One week at the court: the week across the river, from an old save to the bridge, and a way back after a lost one. */
 const acrossTheRiver = async (page, check, look) => {
   await page.goto(`${origin}${SITE}one-week-at-the-court/index.html`);
@@ -5419,6 +5649,51 @@ const nextTown = async (page, check, look) => {
   }
 };
 
+/** The longest names of levels, each in the game it belongs to, and how a page opens it. */
+const LONG_NAMES = {
+  "one-more-soldier": () => squad.start("firstring"),
+  "save-the-king": () => king.go("send-in-the-jester"),
+  "the-short-runway": () => runway.start("light"),
+};
+/** The name of a level stands whole at the top, smaller if it has to be, and as big as ever where there is room. */
+const wholeNames = (game) => async (page, check, look) => {
+  const { width, height } = page.viewportSize(),
+    name = () =>
+      page.evaluate(() => {
+        const el = document.getElementById("name");
+        return [el.textContent, el.clientWidth - el.scrollWidth, parseFloat(getComputedStyle(el).fontSize)];
+      });
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.click("#skip");
+  await page.evaluate(LONG_NAMES[game]);
+  await page.waitForSelector("#name:visible");
+  await page.waitForTimeout(300);
+  const [text, room, px] = await name();
+  check(text.length > 15, "not the long name", text);
+  check(room >= 0, "the name is cut off by", -room, "px:", text);
+  check(px >= 11, "the name is written too small:", px, text);
+  await look("long name");
+  await page.setViewportSize({ width: 700, height });
+  await page.waitForTimeout(300);
+  const wide = await name();
+  check(wide[2] >= px && wide[2] >= 15, "stays small where there is room:", wide[2], text);
+  await page.setViewportSize({ width, height });
+  await page.waitForTimeout(300);
+  check((await name())[1] >= 0, "cut off after turning the phone back:", text);
+  /* some games write the same words in every picture: that must not measure the page each time */
+  const measured = await page.evaluate(async () => {
+    const el = document.getElementById("name"),
+      { get } = Object.getOwnPropertyDescriptor(Element.prototype, "scrollWidth");
+    let n = 0;
+    Object.defineProperty(el, "scrollWidth", { get: () => (n++, get.call(el)), configurable: true });
+    for (let i = 0; i < 20; i++) {
+      el.textContent = `${el.textContent}`;
+      await new Promise((r) => setTimeout(r));
+    }
+    return n;
+  });
+  check(measured < 2, "the same name is measured again and again:", measured);
+};
 /** From nobody to boss: two days in a row. The night takes a second tap, what one has is still there in the morning, and it can be taken back. */
 const overnight = async (page, check, look) => {
   await page.goto(`${origin}${SITE}from-nobody-to-boss/index.html`);
@@ -5439,9 +5714,16 @@ const overnight = async (page, check, look) => {
     };
   await go("lady");
   const evening = await go("library");
-  await page.click("#do");
+  /* a double tap is no yes either */
+  const sleeps = async () => {
+    await page.click("#do");
+    await page.waitForTimeout(550);
+    await page.click("#do");
+  };
+  await page.dblclick("#do");
+  check((await state()).day === 0, "one tap is enough to sleep, or two at once");
   await look("to bed");
-  check((await state()).day === 0, "one tap is enough to sleep");
+  await page.waitForTimeout(550);
   await page.click("#do");
   const morning = await state();
   check(
@@ -5452,8 +5734,7 @@ const overnight = async (page, check, look) => {
   await look("morning");
   await page.click("#back");
   check((await state()).t === evening.t, "the night can't be taken back");
-  await page.click("#do");
-  await page.click("#do");
+  await sleeps();
   await state();
   await go("crates");
   await go("school");
@@ -5461,6 +5742,70 @@ const overnight = async (page, check, look) => {
   await page.waitForSelector("#nx:visible");
   check((await page.locator("#card h2").textContent()).includes("heart"), "two days don't make a boss");
   await look("a boss after two days");
+
+  /* in the evening: beside a place that is shut until tomorrow the button says "Sleep", and asks first, like always */
+  const done = () =>
+      page.evaluate(() => {
+        while (boss.busy) boss.tick(0.1);
+      }),
+    tap = async (id) => {
+      const [x, y] = await page.evaluate((id) => boss.middle(boss.day.town.deals.findIndex((d) => d?.id === id)), id);
+      await page.mouse.click(x, y);
+    },
+    button = () => page.locator("#do").textContent(),
+    level = () => page.locator("#strip div").first().textContent();
+  await page.evaluate(() => boss.start("h3"));
+  await tap("library");
+  await page.click("#do");
+  await done();
+  await tap("library");
+  const said = await page.evaluate(() => boss.said);
+  check(said.includes("Tomorrow is another day."), "the library is open again, or nobody says when:", said);
+  check((await button()) === "Sleep" && (await page.locator("#do").isEnabled()), "beside it stands", await button());
+  await look("shut until tomorrow");
+  await page.click("#do");
+  check((await button()) === "Good night!" && !(await page.evaluate(() => boss.busy)), "sleeps without asking");
+  await page.waitForTimeout(550);
+  await page.click("#do");
+  await done();
+  check((await page.evaluate(() => boss.s.day)) === 1, "the second tap doesn't sleep");
+  /* the cat is there only once, but too late for it today is not too late tomorrow */
+  await page.evaluate(() => boss.start("i3"));
+  for (const id of ["chimney", "cart"]) {
+    await tap(id);
+    await page.click("#do");
+    await done();
+  }
+  await tap("kitten");
+  const cat = await page.evaluate(() => boss.said);
+  check(cat.includes("Tomorrow is another day.") && (await button()) === "Sleep", "too late for the cat:", cat);
+  /* nobody is at level 6 of 4 */
+  await page.evaluate(() => boss.start("c2"));
+  for (const [id, says] of [
+    ["library", "3 of 4"],
+    ["chimney", "3 of 4"],
+    ["school", "6"],
+  ]) {
+    await tap(id);
+    await page.click("#do");
+    await done();
+    check((await level()) === `Level${says}`, "after", id, "the strip says", await level());
+  }
+  await look("higher than the chair");
+
+  /* leaving on the last walk keeps the win */
+  await page.evaluate(() => {
+    localStorage.removeItem("boss");
+    boss.start("a1");
+    const { way } = boss.solve(false);
+    for (const i of way) {
+      while (boss.busy) boss.tick(0.1);
+      boss.act(i);
+    }
+  });
+  check(await page.evaluate(() => boss.busy && boss.mode === "play"), "is there already");
+  await page.reload();
+  check(await page.evaluate(() => boss.save.done.a1 > 0), "leaving on the last walk loses the win");
 };
 
 /** Somebody who has done every level, and two have changed since: those two say so, where one can see it. */
@@ -5591,6 +5936,42 @@ const saysMore = (game) => async (page, check, look) => {
   );
 };
 
+/** The start page in a browser that got no update since 2022: it doesn't know ":has(" in a script, and stops there. */
+const olderBrowser = async (page, check, look) => {
+  const { save, levels } = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8"))["the-little-hotel"];
+  await page.addInitScript(
+    ([save, id]) => {
+      for (const of of [Document.prototype, Element.prototype])
+        for (const name of ["querySelector", "querySelectorAll", "matches", "closest"]) {
+          const real = of[name];
+          if (real)
+            of[name] = function (q) {
+              if (String(q).includes(":has(")) throw new DOMException(`'${q}' is not a valid selector.`, "SyntaxError");
+              return real.call(this, q);
+            };
+        }
+      localStorage[save] = JSON.stringify({ done: { [id]: 2 } });
+      localStorage.lastGame = JSON.stringify({ game: "the-little-hotel", at: "1-1" });
+    },
+    [save, levels[0][0]],
+  );
+  await page.goto(home);
+  const { last, stars, away, lists } = await page.evaluate(() => {
+    const own = [...document.querySelectorAll("h2.own")],
+      seen = (e) => !!e?.getClientRects().length;
+    return {
+      last: seen(document.getElementById("last")),
+      stars: [...document.querySelectorAll("a.game")].filter((a) => /\d+ of \d+ star/.test(a.parentElement.textContent))
+        .length,
+      away: own.at(-1)?.textContent,
+      lists: own.at(-1)?.nextElementSibling?.querySelectorAll("a.game").length,
+    };
+  });
+  check(last, "no card to carry on");
+  check(stars > 0, "no stars on any tile");
+  check(away === "In other languages" && lists > 0, "the games in other languages are not at the end:", away, lists);
+  await look("older");
+};
 /** The start page: a sign on the tile of a game that somebody had finished and that got more since. */
 const moreOnTiles = async (page, check, look) => {
   const all = JSON.parse(readFileSync(join(DIST, "lib/levels.json"), "utf8")),
@@ -6951,6 +7332,53 @@ const signPrices = async (page, check, look) => {
   await page.waitForTimeout(400);
   await look("first map");
 };
+/** The winter clearing: in the pause one reads on every map what the big lantern still waits for, and it gets less. */
+const lanternWaits = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-winter-clearing/index.html`);
+  await page.waitForFunction(() => window.glade?.draw);
+  for (const i of [3, 0]) {
+    await page.evaluate((i) => glade.start(glade.maps[i].id, true), i);
+    const list = async () => {
+        await page.click("#home");
+        /* it slides in */
+        await page.evaluate(() =>
+          Promise.all(
+            document
+              .getElementById("card")
+              .getAnimations()
+              .map((a) => a.finished),
+          ),
+        );
+        check(
+          (await page.textContent("#card")).includes("The big lantern still waits for"),
+          i,
+          "the pause says nothing",
+        );
+        const all = await page.locator("#card .asks li").allTextContents();
+        /* nothing is cut off at the side */
+        check(await page.evaluate(() => document.getElementById("card").scrollWidth <= innerWidth), i, "too wide");
+        return all;
+      },
+      first = await list(),
+      wanted = await page.evaluate(() => glade.world.c.signs.find((q) => q.last).after.length);
+    check(first.length === wanted + 1, i, "waits for", first);
+    await look(`map ${i + 1}`);
+    await page.click("#on");
+    /* all of it but one thing */
+    await page.evaluate(() => {
+      const { world: w, rules: R } = glade;
+      w.s.done.push(
+        ...R.missing(w)
+          .slice(1)
+          .map((q) => q.id),
+      );
+    });
+    const then = await list();
+    check(then.length === 2 && then[0] === first[0], i, "when one thing is missing it says", then);
+    await look(`map ${i + 1} later`);
+    await page.click("#on");
+  }
+};
 /** The winter clearing, the last three maps: logs swim to the mill, whoever is hungry says so, and the sledge buys at dusk. */
 const lastMaps = async (page, check, look) => {
   await page.goto(`${origin}${SITE}the-winter-clearing/index.html`);
@@ -7598,6 +8026,44 @@ const squashingOn = async (page, check, look) => {
       check((await card()) !== title, `${what}, button ${i + 1}: does nothing afterwards`);
     }
   }
+};
+
+/** Picnic Panic: whoever has the biggest bottles on every plate is not offered coins for the next try, because they can't help. */
+const richEnough = async (page, check, look) => {
+  const lose = async (lv, coins) => {
+    await page.goto(`${origin}${SITE}picnic-panic/index.html`);
+    await page.waitForFunction(() => window.picnic);
+    await page.evaluate(
+      ([lv, coins]) => {
+        const tw = picnic.PLATES.map((_, i) => [["ketchup", "popcorn", "slushie", "mustard"][i % 4], lv]);
+        picnic.newGame({ wave: 25, coins, lost: 2, perks: {}, started: true, endless: true, tw });
+        picnic.G.over = "lose";
+        picnic.FX.lose();
+      },
+      [lv, coins],
+    );
+    await page.waitForSelector("#eMain");
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getElementById("modal")
+          .getAnimations({ subtree: true })
+          .map((a) => a.finished),
+      ),
+    );
+    await look(`bottles at ${lv}, ${coins} coins`);
+    return [await page.textContent("#eMain"), (await page.textContent("#modal")).includes("more wouldn't help")];
+  };
+  for (const [lv, coins, button, words] of [
+    [5, 19737, "Retry wave 25", true],
+    [4, 100, "Retry wave 25 with +1000 coins", false],
+  ]) {
+    const [b, w] = await lose(lv, coins);
+    check(b === button && w === words, `bottles at ${lv} and ${coins} coins:`, b, w);
+  }
+  /* and it goes on with what was there */
+  await page.click("#eMain");
+  check((await page.evaluate(() => picnic.G.coins)) === 1100, "the coins that were promised don't come");
 };
 
 /** Save the dog: "The ink pot is empty" can be read: it stays while the finger still moves, and when it lets go. */
@@ -9667,6 +10133,8 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss") || games.includes("judge-under-the-tree"))
     jobs.push({ run: (b) => visit(b, "back in the middle", size, false, backInTheMiddle) });
   if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
+  for (const g of games)
+    if (LONG_NAMES[g]) jobs.push({ run: (b) => visit(b, `long name ${g}`, size, false, wholeNames(g)) });
   for (const g of games) {
     if (JUST_LOST[g]) jobs.push({ run: (b) => visit(b, `tapping on ${g}`, size, false, unseen(tappingOn(g))) });
     if (WON[g]) jobs.push({ run: (b) => visit(b, `tapping on, won ${g}`, size, false, unseen(tappingOn(g, WON[g]))) });
@@ -9724,10 +10192,14 @@ for (const size of SIZES) {
   if (games.includes("judge-under-the-tree")) {
     jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
     jobs.push({ run: (b) => visit(b, "hand to hand", size, false, handToHand) });
+    jobs.push({ run: (b) => visit(b, "names to read", size, false, namesToRead) });
   }
+  if (games.includes("the-mending-shop"))
+    jobs.push({ run: (b) => visit(b, "back from the edge", size, false, backFromTheEdge) });
   if (games.includes("one-week-at-the-court")) {
     jobs.push({ run: (b) => visit(b, "across the river", size, false, acrossTheRiver) });
     jobs.push({ run: (b) => visit(b, "tapped through", size, false, tappedThrough) });
+    jobs.push({ run: (b) => visit(b, "quotes a lie", size, false, quotesALie) });
   }
   if (games.includes("the-plague-doctor"))
     jobs.push(
@@ -9744,6 +10216,8 @@ for (const size of SIZES) {
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
   if (games.includes("the-winter-clearing")) jobs.push({ run: (b) => visit(b, "last maps", size, false, lastMaps) });
+  if (games.includes("the-winter-clearing"))
+    jobs.push({ run: (b) => visit(b, "what is missing", size, false, lanternWaits) });
   if (games.includes("the-winter-clearing") && games.includes("the-plague-doctor"))
     jobs.push({ run: (b) => visit(b, "kept days", size, false, keptDays) });
   if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, whoAmI) });
@@ -9756,6 +10230,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "squashing on", size, false, squashingOn) });
+  if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "rich enough", size, false, richEnough) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "last tables", size, false, lastTables) });
   if (games.includes("drive-the-digger"))
     jobs.push(
@@ -9792,7 +10267,10 @@ for (const size of SIZES) {
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "half a home", size, false, halfAHome) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
   if (games.includes("the-little-hotel"))
-    jobs.push({ run: (b) => visit(b, "more on tiles", size, false, moreOnTiles) });
+    jobs.push(
+      { run: (b) => visit(b, "more on tiles", size, false, moreOnTiles) },
+      { run: (b) => visit(b, "older browser", size, false, olderBrowser) },
+    );
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "luggage", size, false, luggage) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "green first", size, false, greenFirst) });
   if (games.includes("spell-your-way-out"))
