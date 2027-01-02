@@ -11496,7 +11496,7 @@ const lostLongAgo = async (page, check, look) => {
       },
       { id, did },
     );
-    await page.waitForSelector("#bk:visible", { timeout: 6000 });
+    await inPictures(page, "#bk");
     return page.textContent("#card");
   };
   let card = await lose(late);
@@ -11579,7 +11579,7 @@ const lostInTheGrass = async (page, check, look) => {
     const who = e.friends ? "with friends" : "alone",
       home = `ago there was still a way home${e.friends ? " for everybody" : ""}.`;
     await walk(e);
-    await page.waitForSelector("#card #ag:visible", { timeout: 6000 });
+    await inPictures(page, "#card #ag");
     const card = await page.textContent("#card");
     check(card.includes(`${e.ago} steps ${home}`), `${e.id}: lost ${e.ago} steps ago, and the card says`, card);
     await look(`caught, lost ${who}`);
@@ -12416,6 +12416,21 @@ const stopTime = async (page) => {
     if (!/to the past/.test(e.message)) throw e;
     return stop();
   });
+};
+/** Waits until it is there, for so many drawn pictures. A game's own time goes on by at most a tenth of a second with each of them, so a card that
+    comes after 2.5 seconds needs 25, and a busy computer may take half a minute for those. */
+const inPictures = async (page, selector, most = 80) => {
+  const there = await page.evaluate(
+    async ([selector, most]) => {
+      for (let i = 0; i < most; i++) {
+        if (document.querySelector(selector)?.checkVisibility({ visibilityProperty: true })) return true;
+        await new Promise((ok) => requestAnimationFrame(ok));
+      }
+      return false;
+    },
+    [selector, most],
+  );
+  if (!there) throw new Error(`${selector} isn't there after ${most} pictures`);
 };
 /** Lets the page's time go on in small steps until the card is up. */
 const untilCard = async (page) => {
