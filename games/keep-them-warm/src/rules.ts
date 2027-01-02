@@ -425,6 +425,56 @@ export const lastGood = (l: Night, hours: State[]) => {
   while (i > 0 && !solve(l, hours[i]).way) i--;
   return i;
 };
+/** What a storm took from the room that got too cold, counted from the hour `to`, and how it got in: through the blanket, through the door, or
+    nobody had closed that side. Null if the same moves would have ended badly without the storm, too. `hours` is how it was before every hour,
+    `went` what was done then and what came of it. */
+export const stormTook = (
+  l: Night,
+  hours: State[],
+  went: { a: Act; log: Effect[] }[],
+  to: number,
+  s: State,
+): { how: "torn" | "burst" | "open"; warm: number; fire: boolean } | null => {
+  const cost = { torn: 0, burst: 0, open: 0 },
+    how: { left?: keyof typeof cost; right?: keyof typeof cost } = {},
+    calm = {
+      ...l,
+      sky: [...l.sky].map((k, h) => (h >= hours[to].hour && (k === "L" || k === "R") ? "." : k)).join(""),
+    };
+  let q = hours[to],
+    fires = 0,
+    blown = false,
+    still = 0;
+  went.forEach(({ a, log }, i) => {
+    /* a door that no storm has opened can't be shut: then that hour is a quiet one */
+    if (i >= to && !q.done) {
+      const quiet: Effect[] = [],
+        burns = (e: Effect) => e.what === "fire" && e.room === s.frozen;
+      q = step(calm, q, a, quiet) ?? step(calm, q, { do: "wait" }, ((quiet.length = 0), quiet))!;
+      fires += +quiet.some(burns) - +log.some(burns);
+      still += quiet.filter((e) => e.what === "hole" && e.room === s.frozen && e.at !== "roof").length;
+      blown ||=
+        "LR".includes(l.sky[hours[i].hour] ?? ".") && log.some((e) => e.what === "blown" && e.room === s.frozen);
+    }
+    for (const at of ["left", "right"] as const) {
+      const here = log.filter((e) => e.room === s.frozen && e.at === at),
+        hole = here.find((e) => e.what === "hole"),
+        by = here.find((e) => e.what === "torn") ?? here.find((e) => e.what === "burst");
+      if (!hole) delete how[at];
+      else {
+        how[at] = by ? (by.what as "torn" | "burst") : (how[at] ?? "open");
+        /* through a door that a storm has opened, the wind of a quiet hour comes in as well */
+        if (i >= to && (hole.by === -3 || how[at] !== "open")) cost[how[at]!] -= hole.by ?? 0;
+      }
+    }
+  });
+  const most = (["torn", "burst", "open"] as const).reduce((a, b) => (cost[b] > cost[a] ? b : a));
+  if (!cost[most] || q.frozen >= 0) return null;
+  /* a stove that the storm blew out is missing as well, but no more than they would have had in the quiet night */
+  const all = Math.min(cost[most] + fires * FIRE, q.rooms[s.frozen].warm - s.rooms[s.frozen].warm + still),
+    fire = blown && all > cost[most];
+  return { how: most, warm: fire ? all : cost[most], fire };
+};
 /** How it ends after these moves, or null if one of them can't be done. */
 export const after = (l: Night, s: State, way: Act[]) => {
   let q: State | null = s;
