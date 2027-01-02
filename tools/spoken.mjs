@@ -2365,6 +2365,7 @@ const GAMES = {
           const wall = hold.g.sites.find((s) => s.type === "wall") ?? hold.g.sites[0];
           hold.g.events.push([k, ...(k === "wallDown" ? [wall] : k === "fortDown" || k === "bigWave" ? [f] : rest)]);
           hold.events();
+          if (k === "seen") hold.g.dry = 999;
           hold.hud(0);
         },
         [k, rest],

@@ -436,6 +436,32 @@ const ironGate = async (page, check, look) => {
   });
   await pass(5);
   await shows("news", "All the gold is used up");
+  /* nothing to pay for since long ago: a way to start over stands on the page, free of everything else */
+  const anew = page.locator("#anew");
+  check(!(await anew.isVisible()), "a new start is offered at once");
+  /* the last second in steps of the game: a busy computer draws so few pictures that it would take long */
+  await page.evaluate(() => (hold.g.dry = 129));
+  await pass(1.5);
+  await anew.waitFor({ timeout: 15000 });
+  await look("start over");
+  const clear = await page.evaluate(() => {
+    const r = document.getElementById("anew").getBoundingClientRect(),
+      over = ["news", "pause", "coins", "fort", "tip"].filter((id) => {
+        const q = document.getElementById(id).getBoundingClientRect();
+        return q.width && q.height && q.left < r.right && r.left < q.right && q.top < r.bottom && r.top < q.bottom;
+      });
+    return { over, high: r.height, out: r.left < 0 || r.right > innerWidth };
+  });
+  check(!clear.over.length && clear.high >= 44 && !clear.out, "the button to start over:", JSON.stringify(clear));
+  await anew.tap();
+  await page.waitForFunction(() => hold.g.t < 5 && !hold.g.dry && hold.g.coins.length > 20);
+  check(!(await anew.isVisible()), "after a new start it is still offered");
+  await start(10);
+  await page.evaluate(() => {
+    hold.g.coins.length = 0;
+    hold.g.purse = 0;
+  });
+  await pass(5);
   await lose("Barracks and cannons first", barracks);
   await look("no gold left");
   await start(11);

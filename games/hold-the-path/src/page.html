@@ -212,6 +212,19 @@
         -webkit-text-stroke-color: #a5140c;
         --edge: #a5140c;
       }
+      /* below the news, which can take two lines */
+      #anew {
+        position: absolute;
+        inset-inline-end: 12px;
+        top: calc(154px + var(--sat));
+        min-height: 46px;
+        padding: 0 18px 4px;
+        border-radius: 14px;
+        background: var(--paper);
+        box-shadow: inset 0 -4px #c4d3ea;
+        font-weight: 900;
+        pointer-events: auto;
+      }
       #tip {
         position: absolute;
         left: 50%;
@@ -529,6 +542,7 @@
         </div>
       </div>
       <div id="news" class="edge" role="status"></div>
+      <button id="anew" hidden>Start over</button>
       <svg id="arrow" viewBox="0 0 52 52" hidden>
         <circle cx="26" cy="26" r="17" fill="#e5372c" stroke="#fff" stroke-width="3" />
         <path d="m44 26 8 0-9-8v16z" fill="#fff" id="arrowT" />
