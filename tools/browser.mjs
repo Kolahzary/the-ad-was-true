@@ -6655,11 +6655,13 @@ const saysMore = (game) => async (page, check, look) => {
         .replace(/\s+/g, " ")
         .toLowerCase();
     },
-    /* in figures or in a word, "yeni" is Turkish for new. The king has a sentence of his own for every set */
+    /* Persian writes its figures in another way */
+    latin = (text) => text.replace(/[۰-۹]/g, (c) => "۰۱۲۳۴۵۶۷۸۹".indexOf(c)),
+    /* in figures or in a word, "yeni" is Turkish for new, "تازه" Persian. The king has a sentence of his own for every set */
     says = (text, n) =>
       game === "save-the-king"
         ? /more cellars/.test(text)
-        : [n, WORDS[n]].some((w) => w && new RegExp(`(^|\\D)${w} (new|more|yeni) `).test(text));
+        : [n, WORDS[n]].some((w) => w && new RegExp(`(^|\\D)${w} (new|more|yeni|صحنه‌ی تازه) `).test(latin(text)));
   let had = 0;
   for (const n of sets.slice(0, -1)) {
     had += n;

@@ -58,6 +58,38 @@ export const visit = async (page, see, check) => {
     await page.click("#hint");
     await see(`hint ${i + 1}`, i === 3 && "a hint");
   }
+  /* every small picture is whole: nothing of it lies on the edge of its canvas */
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.spellfa);
+    save.known = spell.levels.flatMap((s) => spell.makes(s.letters).map((w) => `${s.id}.${w}`));
+    localStorage.spellfa = JSON.stringify(save);
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.spell?.mode === "menu");
+  for (const id of ids) {
+    await page.evaluate((id) => spell.go(id), id);
+    await page.click("#count");
+    const [all, want, cut] = await page.evaluate(() => {
+      const all = [...document.querySelectorAll("#card canvas[data-w]")];
+      return [
+        all.length,
+        spell.makes(spell.scene.letters).length,
+        all
+          .filter((c) => {
+            const { data } = c.getContext("2d").getImageData(0, 0, c.width, c.height);
+            return data.some((v, i) => {
+              const x = (i >> 2) % c.width,
+                y = Math.floor((i >> 2) / c.width);
+              return i % 4 === 3 && v > 40 && (!x || !y || x === c.width - 1 || y === c.height - 1);
+            });
+          })
+          .map((c) => c.dataset.w),
+      ];
+    });
+    check(all === want, id, "shows", all, "pictures of", want);
+    check(!cut.length, id, "has pictures that are cut off:", cut.join(", "));
+  }
+  await page.evaluate(() => spell.go("fa-bakery"));
   await page.click("#count");
   await see("the list", "the list");
   await page.evaluate(() => spell.menu());

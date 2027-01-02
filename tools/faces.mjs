@@ -146,7 +146,7 @@ export const SETS = {
   "something-is-wrong": [36, 12],
   "spell-your-way-out": [25, 15, 10],
   "spell-your-way-out-tr": [10, 10],
-  "spell-your-way-out-fa": [10],
+  "spell-your-way-out-fa": [10, 10],
   "the-barber": [16, 12],
   "the-bus-that-grows": [20, 12, 8],
   "the-last-train": [12, 12, 6],
