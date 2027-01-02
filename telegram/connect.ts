@@ -70,8 +70,15 @@ const texts = (lang: Lang): Part[] => {
     },
   ];
 };
-/** The button next to the text field. */
-export const button = (site: string, text: string) => ({ type: "web_app", text, web_app: { url: site } });
+/**
+ * The button next to the text field. Telegram for Android draws a text that begins with a Persian letter outside of this button, and phones get
+ * the repair late or never. An invisible left-to-right mark in front keeps it inside, and it looks the same. Other buttons don't need it.
+ */
+export const button = (site: string, text: string) => ({
+  type: "web_app",
+  text: text.replace(/^(?=\p{Script=Arabic})/u, "\u200e"),
+  web_app: { url: site },
+});
 
 /** Everything that has to be right, and how to see whether it is. The connection comes last: with it the bot begins to answer. */
 export const parts = (site: string, here: string, secret: string, langs?: string): Part[] => [
