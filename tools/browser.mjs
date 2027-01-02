@@ -12404,7 +12404,12 @@ const WON = {
 };
 /** The page's time stands still and goes on only when the visit says so, or a busy computer decides how late a tap comes. */
 const stopTime = async (page) => {
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000);
+  const stop = async () => page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000);
+  /* when the computer took longer than those two seconds, the moment is past. But the clock stands still by then, so the second time it can't be */
+  await stop().catch((e) => {
+    if (!/to the past/.test(e.message)) throw e;
+    return stop();
+  });
 };
 /** Lets the page's time go on in small steps until the card is up. */
 const untilCard = async (page) => {
