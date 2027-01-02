@@ -164,16 +164,53 @@ export const balloons = () =>
       s.rotation.z = -Math.atan2(x, y - 0.6);
     }
   });
-/** A sign beside the rim: fly here. */
-export const arrow = () =>
-  copy("arrow", (g) => {
+/** A sign beside the rim: fly here. The blue one has a drop on it: down there the sparklers go out. */
+export const arrow = (wet = false) =>
+  copy("arrow" + wet, (g) => {
+    const color = wet ? "#39a7ff" : "#ffd23f";
+    if (wet) {
+      ball(g, 0.2, "#ffffff", -0.1, 2.15, 0);
+      rod(g, 0.17, 0.36, "#ffffff", -0.1, 2.38, 0, 0.01);
+    }
     rod(g, 0.08, 1.5, "#fff3d6", 0, 0.3, 0);
     for (const y of [-0.24, 0.24]) {
-      const a = box(g, 0.95, 0.26, 0.16, "#ffd23f", 0.12, 1.4 + y, 0);
+      const a = box(g, 0.95, 0.26, 0.16, color, 0.12, 1.4 + y, 0);
       a.rotation.z = y > 0 ? -0.72 : 0.72;
     }
-    box(g, 0.9, 0.26, 0.16, "#ffd23f", -0.35, 1.4, 0);
+    box(g, 0.9, 0.26, 0.16, color, -0.35, 1.4, 0);
   });
+/** A bowl of fire on a stand in the water: it lights the sparklers again. */
+export const torch = () =>
+  copy("torch", (g) => {
+    rod(g, 0.1, 0.9, INK, 0, 0.4, 0);
+    rod(g, 0.3, 0.36, "#c9523a", 0, 0.95, 0, 0.46);
+    bare(egg(g, 0.62, 1.05, 0.62, "#ff8a1f", 0, 1.5, 0, true));
+    bare(egg(g, 0.36, 0.66, 0.36, "#ffe27a", 0, 1.42, 0.16, true));
+  });
+/** One sparkler at the back of a ring, with its star of sparks as a part of its own. */
+export const sparkler = () => {
+  const g = new T.Group(),
+    star = new T.Group();
+  g.add(
+    copy("sparkler", (s) => {
+      rod(s, 0.045, 0.75, "#8d95ad", 0, 0.38, 0);
+    }),
+  );
+  star.add(
+    copy(
+      "sparks",
+      (s) => {
+        bare(ball(s, 0.15, "#ffffff", 0, 0, 0, true));
+        for (let i = 0; i < 4; i++)
+          bare(box(s, 0.07, 0.8, 0.07, i % 2 ? "#ffd23f" : "#ffb02e", 0, 0, 0, true)).rotation.z = (i * Math.PI) / 4;
+      },
+      0,
+    ),
+  );
+  star.position.y = 0.82;
+  g.add(star);
+  return { g, star };
+};
 export const lamp = () =>
   copy("lamp", (g) => {
     rod(g, 0.05, 0.9, INK, 0, 0.35, 0);

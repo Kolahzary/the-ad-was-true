@@ -1,6 +1,6 @@
 // The race: two on one slide, 60 steps a second, the same rules for both. No drawing, no chance: the same fingers give the same race.
 import { clamp } from "../../../shared/maths.ts";
-import { place, spotAt, under, type Slide } from "./slide";
+import { BEFORE, LONG, SHORT, downTo, place, shortWay, spotAt, under, type Slide } from "./slide";
 
 export const DT = 1 / 60;
 export type Mode = "slide" | "air" | "splash" | "done";
@@ -34,13 +34,21 @@ export interface Rider {
   /** Pushed over the rim by the other one, a moment ago. */
   pushed: number;
   end: number;
+  /** Sparklers that still burn. */
+  fire: number;
+  /** Where it fell off the last time, and how often in a row about there. */
+  fell: [number, number];
 }
 export type Event =
   | { who: number; what: "leave"; pushed: boolean }
   | { who: number; what: "land"; gain: number; hard: boolean }
   | { who: number; what: "splash"; burst: boolean }
   | { who: number; what: "back" }
-  | { who: number; what: "duck" | "jet" | "pad" }
+  | { who: number; what: "duck" | "jet" | "pad" | "torch" }
+  /** One sparkler less, or all of them. */
+  | { who: number; what: "out"; left: number }
+  /** Which way at a fork. */
+  | { who: number; what: "way"; short: boolean }
   | { who: number; what: "bump"; hard: number }
   | { who: number; what: "done"; jumped: boolean };
 export interface Race {
@@ -71,6 +79,9 @@ export const PULL = 52,
   THROW = 4;
 /** A ring that falls further than this bursts, wherever it is. So nobody can skip half a slide. */
 export const HIGH = 14;
+/** What each sparkler adds, in metres per second squared, and the fall that puts all of them out. A duck only splashes one. */
+export const SPARK = 2,
+  HARD_FALL = 9;
 /** Seconds until the balloons have brought somebody back. */
 export const BACK = 1.6;
 
@@ -103,6 +114,8 @@ export const newRace = (slide: Slide, n = 2, swap = false): Race => ({
         dizzy: 0,
         pushed: 0,
         end: 0,
+        fire: slide.plan.fire ? 3 : 0,
+        fell: [0, 0],
       };
     return r;
   }),
@@ -149,6 +162,9 @@ export const guess = (sl: Slide, r: Rider, time: number) => {
   }
   return null;
 };
+/** Whether the sparklers go out below this jump: that is how deep it is from rim to slide, and the little hop up at the start. */
+export const douses = (sl: Slide, c: { s: number; to: number }) =>
+  spotAt(sl, c.s).y - spotAt(sl, c.to).y > HARD_FALL - 1;
 export const leave = (sl: Slide, r: Rider, side: number) => {
   const p = spotAt(sl, r.s);
   /* climbing over the rim costs speed */
@@ -176,7 +192,13 @@ export const step = (g: Race, drag: Drag[]) => {
   g.time += DT;
   g.gone = g.gone.map((t) => Math.max(0, t - DT));
   g.riders.forEach((r, who) => {
-    const say = (e: any) => g.events.push({ who, ...e });
+    const say = (e: any) => g.events.push({ who, ...e }),
+      /** So many sparklers go out. */
+      out = (n: number) => {
+        if (!r.fire) return;
+        r.fire = Math.max(0, r.fire - n);
+        say({ what: "out", left: r.fire });
+      };
     r.t += DT;
     r.safe = Math.max(0, r.safe - DT);
     r.dizzy = Math.max(0, r.dizzy - DT);
@@ -187,6 +209,10 @@ export const step = (g: Race, drag: Drag[]) => {
       /* balloons carry it back to where it left, or to the other side of a gap: nobody has to miss the same one twice */
       let s = Math.max(1, r.left - 3);
       if (spotAt(sl, r.left).gap) for (s = r.left; spotAt(sl, s).gap;) s += 1;
+      const way = r.left > sl.length && shortWay(sl, r.left);
+      if (way) s = clamp(s, way.from + 1, way.to - 6);
+      /* missed twice at the same place: behind it, or whoever is small would stay there for ever */
+      if (plan.kind && r.fell[1] > 1) s = way ? way.join + 2 : Math.min(r.left + 14, sl.length - 12);
       const k = clamp((r.t - 0.35) / (BACK - 0.35), 0, 1),
         to = place(sl, s, 0),
         up = k * k * (3 - 2 * k);
@@ -250,7 +276,8 @@ export const step = (g: Race, drag: Drag[]) => {
         r.safe = 0.3;
         if (hard) r.dizzy = 0.5;
         Object.assign(r, place(sl, r.s, r.u));
-        say({ what: "land", gain: met.s - r.left, hard });
+        say({ what: "land", gain: downTo(sl, met.s) - downTo(sl, r.left), hard });
+        if (fell > HARD_FALL) out(3);
         return;
       }
       if (met.on === "pool") {
@@ -263,7 +290,9 @@ export const step = (g: Race, drag: Drag[]) => {
       r.t = 0;
       /* from here on: where the balloons picked it up */
       [r.vx, r.vy, r.vz] = [r.x, r.y, r.z];
+      r.fell = [r.left, Math.abs(r.left - r.fell[0]) < 20 ? r.fell[1] + 1 : 1];
       say({ what: "splash", burst: met.on === "high" });
+      out(3);
       return;
     }
     /* on the slide */
@@ -282,30 +311,55 @@ export const step = (g: Race, drag: Drag[]) => {
       side = Math.sign(r.u) || 1;
     const tug = (r.to - r.u) * PULL * grip * (r.dizzy ? 0.35 : 1) - p.k * r.v * r.v * THROW;
     let push = tug - r.du * HOLD * Math.sqrt(grip);
-    if (!plan.bare && edge > 0.86) {
+    if (p.rim > 0.5 && edge > 0.86) {
       push -= side * clamp(push * side, 0, LIP);
       /* a quick turn does not swing anybody over the rim: only a finger that keeps pulling does, or the other one */
       if (tug * side < LIP && !(r.pushed > 0) && r.du * side > 0) push -= r.du * 40;
     }
     r.du += push * DT;
     r.u += r.du * DT;
-    r.v += (62 * p.drop - 0.0225 * r.v * r.v - 5 * edge * edge - (r.dizzy ? 3 : 0)) * DT;
+    r.v += (62 * p.drop - 0.0225 * r.v * r.v - 5 * edge * edge - (r.dizzy ? 3 : 0) + r.fire * SPARK) * DT;
     r.v = Math.max(3, r.v);
     /* the inside of a bend is the shorter way */
+    const from = r.s;
     r.s += (r.v * DT) / clamp(1 - p.k * r.u, 0.6, 1.5);
+    for (const f of sl.forks) {
+      if (from < f.at && r.s >= f.at) {
+        const short = r.u * f.side > BEFORE - 2 * SHORT,
+          aside = f.side * (short ? BEFORE - SHORT : LONG - BEFORE);
+        r.u = clamp(r.u - aside, short ? -0.9 : -1.9, short ? 0.9 : 1.9);
+        r.to = clamp(r.to - aside, short ? -0.9 : -1.9, short ? 0.9 : 1.9);
+        if (short) r.s += f.from - f.at;
+        say({ what: "way", short });
+        /* on the short way the later forks are behind it in the list, not on the slide */
+        break;
+      } else if (from >= f.from && from <= f.to && r.s >= f.to - 1) {
+        /* down the last step, onto the slide */
+        r.s = f.to - 1;
+        Object.assign(r, place(sl, r.s, r.u));
+        r.left = r.s;
+        jump(r, spotAt(sl, r.s).h, 0, 1);
+        return;
+      }
+    }
     things.forEach((t, i) => {
       if (g.gone[i] || Math.abs(t.s - r.s) > 1 || Math.abs(t.u - r.u) > (t.kind === "duck" ? 1 : 0.95)) return;
       if (t.kind === "duck") {
         r.v *= 0.62;
+        out(1);
         r.du += (r.u >= t.u ? 1 : -1) * 4;
         g.gone[i] = 3;
+      } else if (t.kind === "torch") {
+        if (r.fire === 3) return;
+        r.fire = 3;
+        g.gone[i] = 0.4;
       } else {
         r.v = Math.min(29, r.v + 8);
         g.gone[i] = 0.4;
       }
       say({ what: t.kind });
     });
-    if (r.s >= sl.length - 1) {
+    if (r.s >= sl.length - 1 && !(r.s > sl.length && shortWay(sl, r.s))) {
       r.mode = "done";
       r.end = g.time;
       say({ what: "done", jumped: false });
@@ -331,8 +385,18 @@ const bump = (g: Race) => {
     nu = d ? du / d : 1,
     closing = (a.v - b.v) * nx + (a.du - b.du) * nu;
   const apart = (1.95 - d) / 2;
-  a.s -= nx * apart;
-  b.s += nx * apart;
+  /* nobody is pushed over the line where the slide parts: one drives over it, and it decides which way */
+  const push = (r: Rider, by: number) => {
+    const was = r.s;
+    r.s += by;
+    for (const f of g.slide.forks) {
+      if (was < f.at && r.s >= f.at) r.s = f.at - 0.01;
+      else if (was >= f.at && r.s < f.at) r.s = f.at;
+      if (was >= f.from && was <= f.to) r.s = clamp(r.s, f.from, f.to);
+    }
+  };
+  push(a, -nx * apart);
+  push(b, nx * apart);
   a.u -= nu * apart;
   b.u += nu * apart;
   if (closing <= 0) return;

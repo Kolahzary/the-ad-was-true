@@ -2,9 +2,24 @@
 import { clamp, still } from "../../../shared/kit.ts";
 import { T, copy, forget, shadow, sprite } from "../../../shared/solid.ts";
 import { LOOKS, NAMES, type Look } from "./look";
-import { arch, arrow, balloons, cloth, duck, figure, flag, jet, lamp, pad, props, type Figure } from "./models";
-import { guess, windAt, type Race, type Rider } from "./race";
-import { STEP, bowl, place, spotAt, under, type Slide, type Spot } from "./slide";
+import {
+  arch,
+  arrow,
+  balloons,
+  cloth,
+  duck,
+  figure,
+  flag,
+  jet,
+  lamp,
+  pad,
+  props,
+  sparkler,
+  torch,
+  type Figure,
+} from "./models";
+import { HARD_FALL, douses, guess, windAt, type Race, type Rider } from "./race";
+import { SHORT, STEP, bowl, downTo, place, spotAt, under, type Fork, type Slide, type Spot } from "./slide";
 
 interface View {
   cam: any;
@@ -30,6 +45,8 @@ let ren: any,
   shades: any[] = [],
   tags = new Map<string, any>(),
   ducks: { o: any; k: number }[] = [],
+  /** The three sparklers of each figure. */
+  sparks: { g: any; star: any }[][] = [],
   flags: any[] = [],
   /** The dots of the flight ahead, and the balloons that bring somebody back. */
   way: any,
@@ -58,6 +75,15 @@ export const init = (cv: HTMLCanvasElement) => {
   scene.add(dome, sea);
   figures = [0, 1, 2].map(figure);
   shades = figures.map(() => shadow(0.95));
+  sparks = figures.map((f) =>
+    [-0.42, 0, 0.42].map((x) => {
+      const s = sparkler();
+      s.g.position.set(x, 0.5, 0.72);
+      s.g.rotation.set(0.5, 0, -x * 0.5);
+      f.body.add(s.g);
+      return s;
+    }),
+  );
   for (const f of figures) scene.add(f.g);
   for (const s of shades) scene.add(s);
   for (let i = 0; i < 2; i++) {
@@ -345,6 +371,91 @@ const paintSky = (l: Look) => {
   hemi.intensity = 2.2 * l.light;
   sun.intensity = 1.7 * l.light;
 };
+/** The board before a fork: both ways as they are, seen from above and driven upwards, with what lies on them. */
+const board = (c: CanvasRenderingContext2D, sl: Slide, f: Fork) => {
+  c.fillStyle = "#fff3d6";
+  c.strokeStyle = "#1b2340";
+  c.lineWidth = 6;
+  c.beginPath();
+  c.roundRect(4, 4, 120, 120, 16);
+  c.fill();
+  c.stroke();
+  const a = spotAt(sl, f.at),
+    turn = (p: { x: number; z: number }): [number, number] => {
+      const x = p.x - a.x,
+        z = p.z - a.z;
+      return [x * Math.cos(a.h) + z * Math.sin(a.h), -(x * Math.sin(a.h) - z * Math.cos(a.h))];
+    },
+    ways = [
+      [f.at, f.join],
+      [f.from, f.to],
+    ].map(([from, to]) => {
+      const line: [number, number][] = [];
+      for (let s = from; s <= to; s += 2) line.push(turn(spotAt(sl, s)));
+      return line;
+    }),
+    all = ways.flat(),
+    [x0, x1] = [Math.min(...all.map((p) => p[0])), Math.max(...all.map((p) => p[0]))],
+    [y0, y1] = [Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[1]))],
+    /* wider than it is, so that one sees at a glance how far round the long way goes */
+    k = Math.min(84 / (x1 - x0), 92 / (y1 - y0)),
+    wide = Math.min(2.2, 84 / (x1 - x0) / k),
+    on = ([x, y]: [number, number]): [number, number] => [
+      64 + (x - (x0 + x1) / 2) * k * wide,
+      64 + (y - (y0 + y1) / 2) * k,
+    ];
+  c.lineCap = c.lineJoin = "round";
+  ways.forEach((line, i) => {
+    for (const [w, color] of [
+      [i ? 13 : 20, "#1b2340"],
+      [i ? 7 : 14, i ? "#ffd21f" : "#4fb7e8"],
+    ] as [number, string][]) {
+      c.lineWidth = w;
+      c.strokeStyle = color;
+      c.beginPath();
+      for (const p of line) c.lineTo(...on(p));
+      c.stroke();
+    }
+  });
+  const dot = (x: number, y: number, r: number, color: string) => {
+    c.fillStyle = color;
+    c.strokeStyle = "#1b2340";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(x, y, r, 0, 7);
+    c.fill();
+    c.stroke();
+  };
+  for (const t of sl.things) {
+    if (!((t.s >= f.at && t.s < f.join) || (t.s >= f.from && t.s < f.to))) continue;
+    const [x, y] = on(turn(spotAt(sl, t.s)));
+    if (t.kind === "duck") {
+      dot(x, y, 6, "#ffd23f");
+      dot(x + 5, y - 6, 4, "#ffd23f");
+    } else if (t.kind === "torch") {
+      dot(x, y, 8, "#ff5a1f");
+      c.fillStyle = "#ffe27a";
+      c.beginPath();
+      c.arc(x, y + 1, 4, 0, 7);
+      c.fill();
+    } else {
+      /* a jet: an arrow forwards */
+      c.strokeStyle = "#ffffff";
+      c.lineWidth = 4;
+      const q = on(turn(spotAt(sl, t.s + 4))),
+        h = Math.atan2(q[1] - y, q[0] - x);
+      for (const by of [0, -6]) {
+        const u = x + Math.cos(h) * by,
+          v = y + Math.sin(h) * by;
+        c.beginPath();
+        c.moveTo(u + Math.cos(h + 2.4) * 7, v + Math.sin(h + 2.4) * 7);
+        c.lineTo(u, v);
+        c.lineTo(u + Math.cos(h - 2.4) * 7, v + Math.sin(h - 2.4) * 7);
+        c.stroke();
+      }
+    }
+  }
+};
 /** Builds a slide with everything around it. */
 export const load = (sl: Slide) => {
   if (here) {
@@ -370,6 +481,7 @@ export const load = (sl: Slide) => {
   sl.things.forEach((t, k) => {
     const p = place(sl, t.s, t.u);
     if (t.kind === "duck") ducks.push({ o: put(duck(), p), k });
+    else if (t.kind === "torch") put(torch(), p);
     else {
       const j = put(jet(), p);
       j.rotation.order = "YXZ";
@@ -383,11 +495,20 @@ export const load = (sl: Slide) => {
     o.rotation.y = -Math.atan2(p.to.x - p.x, p.z - p.to.z);
     o.rotation.x = -0.22;
   }
-  /* a sign wherever leaving the slide is worth it */
-  for (const c of sl.plan.cuts) {
+  /* a sign wherever one can leave the slide and land below */
+  for (const c of [...sl.plan.cuts, ...(sl.plan.also ?? [])]) {
     const p = spotAt(sl, c.s),
-      a = put(arrow(), place(sl, c.s, c.side * (p.w + 0.3)));
+      a = put(arrow(!!sl.plan.fire && douses(sl, c)), place(sl, c.s, c.side * (p.w + 0.3)));
     a.rotation.y = -p.h + (c.side > 0 ? 0 : Math.PI);
+  }
+  /* and a board where the two ways part */
+  for (const f of sl.forks) {
+    const p = place(sl, f.from, -f.side * SHORT);
+    put(
+      sprite(`fork ${sl.plan.id} ${f.at}`, 4.6, (c) => board(c, sl, f)),
+      p,
+      3.5,
+    );
   }
   const every = sl.plan.place === "night" ? 8 : 0;
   if (every)
@@ -503,6 +624,12 @@ const pose = (
   f.g.rotation.order = "YXZ";
   f.g.rotation.y = -p.h - clamp(r.du * 0.05, -0.5, 0.5);
   const b = f.body;
+  sparks[figures.indexOf(f)].forEach((s, k) => {
+    s.g.visible = !!sl.plan.fire;
+    s.star.visible = k < r.fire;
+    s.star.rotation.z = clock * 9 + k;
+    s.star.scale.setScalar(still ? 1 : 0.8 + Math.abs(Math.sin(clock * 23 + k * 2)) * 0.5);
+  });
   let lift = -0.9 + Math.sin(clock * 9 + i) * 0.12;
   if (r.mode === "slide") {
     const s = spotAt(sl, r.s),
@@ -568,7 +695,7 @@ const tint = (m: any, color: string) => {
   if (m.userData.is !== color) m.color.set((m.userData.is = color));
 };
 /** Where each rider in the air is going to end up: what the page says about it. */
-export const ahead: ({ on: string; gain: number } | null)[] = [null, null];
+export const ahead: ({ on: string; gain: number; out: boolean } | null)[] = [null, null];
 export const draw = (g: Race, dt: number, show: Show) => {
   clock += dt;
   solo = show.alone;
@@ -656,14 +783,15 @@ export const draw = (g: Race, dt: number, show: Show) => {
     }
     const to = air && show.mood !== "menu" ? guess(slide, r, g.time) : null;
     for (const o of views) o.mark.visible = false;
-    ahead[i] = to && { on: to.on, gain: to.s - r.left };
+    const out = !!to && to.on === "slide" && r.fire > 0 && r.top - to.y + 0.25 > HARD_FALL;
+    ahead[i] = to && { on: to.on, gain: downTo(slide, to.s) - downTo(slide, r.left), out };
     way.visible = !!to;
     if (to) {
       v.mark.visible = true;
       v.mark.position.set(to.x, to.y + 0.25, to.z);
       v.mark.scale.setScalar(1 + Math.sin(clock * 10) * 0.08);
-      tint(v.mark.material, COLORS[to.on]);
-      tint(way.material, COLORS[to.on]);
+      tint(v.mark.material, out ? "#39a7ff" : COLORS[to.on]);
+      tint(way.material, out ? "#39a7ff" : COLORS[to.on]);
       way.count = Math.min(40, to.way.length);
       for (let k = 0; k < way.count; k++) {
         dummy.position.set(...to.way[k]);
