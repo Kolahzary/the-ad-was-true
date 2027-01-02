@@ -222,6 +222,21 @@ const WHY: Record<string, string> = {
   herbs: "Not enough herbs",
   bed: "No bed is free",
 };
+/** On a small screen not all the sick fit into the row: how many more there are to the right. */
+const beyond = () => {
+  const row = $("row"),
+    more = $("more"),
+    a = row.firstElementChild?.getBoundingClientRect(),
+    z = row.lastElementChild?.getBoundingClientRect();
+  show("more", !!a && !!z && z.right - a.left > $("line").clientWidth - $("candle").offsetWidth - 6);
+  const edge = row.getBoundingClientRect().right,
+    n = [...row.children].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.left + r.width * 0.6 > edge;
+    }).length;
+  more.textContent = n ? `+${n}` : "";
+  more.setAttribute("aria-label", `${n} more`);
+};
 const paintNight = () => {
   const p = patient(),
     max = town.candle + S.gifts.filter((q) => q === "candle").length * 2 + 3;
@@ -237,6 +252,12 @@ const paintNight = () => {
         `<button data-w="${q.who}" class="${q.who === who ? "on" : ""}" aria-label="${Name(q.who)}${q.bad ? ", needs a bed" : ""}">${faceImg(q.who, "ill")}${q.bad ? `<u>${img("bed", I.bed)}</u>` : ""}</button>`,
     )
     .join("");
+  beyond();
+  /* whoever's turn it is can be seen */
+  const on = $("row").querySelector(".on")?.getBoundingClientRect(),
+    box = $("row").getBoundingClientRect();
+  if (on && on.right > box.right) $("row").scrollLeft += on.right - box.right;
+  else if (on && on.left < box.left) $("row").scrollLeft -= box.left - on.left;
   show("parts", !!p && !serving);
   if (p) {
     const ill = BOOK[p.ill],
@@ -244,7 +265,7 @@ const paintNight = () => {
       with_ = R.mates(town, S, p).slice(1),
       first = p.seen.findIndex((v, i) => v && ill.signs[i]);
     $("who").innerHTML =
-      `<b>${Name(who)}</b> “${I.SAYS[first][ill.signs[first] - 1]}”<em class="${p.bad ? "bad" : ""}">${with_.length ? `Lives with ${lower(with_[0].who)}. ` : ""}${p.bad ? (p.bed ? "In bed" : "Needs a bed") : with_.length ? "No bed needed" : "Can go home with the right cup"}</em>`;
+      `<b>${Name(who)}</b> “${I.SAYS[first][ill.signs[first] - 1]}”<em class="${p.bad ? "bad" : ""}">${with_.length ? `Lives with ${lower(with_[0].who)}. ` : town.roof ? "Nobody else from this house is ill. " : ""}${p.bad ? (p.bed ? "In bed" : "Needs a bed") : with_.length ? "No bed needed" : "Can go home with the right cup"}</em>`;
     I.WORDS.forEach((w, i) => {
       const b = $("parts").children[i] as HTMLElement,
         n = ill.signs[i],
@@ -762,6 +783,8 @@ wire("row", (b) => {
   if (serving) then = +b.dataset.w!;
   else choose(+b.dataset.w!);
 });
+$("row").onscroll = beyond;
+$("more").onclick = () => $("row").scrollBy({ left: 150, behavior: "smooth" });
 wire("book", (b) => {
   const p = patient();
   if (!p || serving) return;
@@ -837,7 +860,7 @@ addEventListener("keydown", (e) => {
   else if (mode === "pause") unpause();
   else if (mode === "end" || mode === "dawn") menu();
 });
-addEventListener("resize", size);
+addEventListener("resize", () => (size(), mode === "night" && beyond()));
 
 /* ---------- drawing ---------- */
 const drawNight = (dt: number) => {
