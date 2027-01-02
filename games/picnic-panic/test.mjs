@@ -34,25 +34,35 @@ Object.assign(picnic.TUNE, JSON.parse(process.env.TUNE ?? "{}"));
 /* who plays on the tables after the first one, and in how many picnics */
 const OTHERS = ["good", "casual", "thumb", "idle", "random", "ketchup", "popcorn", "slushie", "mustard"],
   EACH = 12,
-  MORE = picnic.TABLES.slice(1).map((t) => t.id);
+  MORE = picnic.TABLES.slice(1).map((t) => t.id),
+  /* the last three are counted more strictly: every kind of bottle, and the best kind alone must be worse, too */
+  STRICT = ["brolly", "four", "stand"],
+  /* somebody who plays well, but shuts no umbrella, or leaves the cake stand empty */
+  WITHOUT = { brolly: "notap", stand: "low" },
+  /* and somebody who taps as often, but anybody who comes along, next to one who looks for the umbrellas */
+  BLIND = { brolly: ["calm", "anybody", "eye"] },
+  BOTTLES = ["ketchup", "popcorn", "slushie", "mustard"];
 
 /* the same picnics every time, each player in a process of their own */
 if (what === "table-of") {
   process.send(
-    OTHERS.concat(count === "sides" ? "still" : []).map((k) => [
+    OTHERS.concat(count === "sides" ? "still" : (WITHOUT[count] ?? []), BLIND[count] ?? []).map((k) => [
       k,
       Array.from({ length: EACH }, (_, i) => player(picnic, k, count, i + 1)),
     ]),
   );
   process.disconnect();
 } else if (what === "one-bottle") {
-  /* one ketchup with all the money on every plate in turn: how often that wins */
+  /* one ketchup with all the money on every plate in turn: how often that wins. On the last three tables every kind of bottle */
   picnic.setTable(count);
   process.send(
-    picnic.PLATES.map(
-      (_, plate) =>
-        Array.from({ length: EACH }, (_, i) => player(picnic, "single", count, i + 1, { plate })).filter((r) => r.win)
-          .length / EACH,
+    (STRICT.includes(count) ? BOTTLES : ["ketchup"]).flatMap((single) =>
+      picnic.PLATES.map(
+        (_, plate) =>
+          Array.from({ length: EACH }, (_, i) => player(picnic, "single", count, i + 1, { plate, single })).filter(
+            (r) => r.win,
+          ).length / EACH,
+      ),
     ),
   );
   process.disconnect();
@@ -244,7 +254,14 @@ if (what === "table-of") {
 
     /* ---------- the other tables ---------- */
     const { TABLES } = picnic;
-    check(new Set(TABLES.map((t) => t.id)).size === 8 && TABLES[0].id === "cake", "eight tables, the first one first");
+    check(
+      new Set(TABLES.map((t) => t.id)).size === 11 && TABLES[0].id === "cake",
+      "eleven tables, the first one first",
+    );
+    check(
+      TABLES.map((t) => t.id).join(" ") === "cake fork wasps door sides pretzel own birthday brolly four stand",
+      "and in the order in which they came",
+    );
     for (const t of TABLES) {
       picnic.setTable(t.id);
       const paths = [...picnic.WAYS.flatMap((w) => [w.in, w.out]), ...picnic.AIR].filter(Boolean),
@@ -255,7 +272,10 @@ if (what === "table-of") {
         ),
         inside = t.plates.every(([x, y]) => x >= 30 && x <= 390 && y >= 115 && y <= 600),
         apart = t.plates.every(([x, y], i) => t.plates.every(([a, b], k) => i === k || Math.hypot(a - x, b - y) > 60)),
-        near = t.plates.every(([x, y]) => paths.some((w) => w.p.some(([a, b]) => Math.hypot(a - x, b - y) < 98)));
+        /* from the cake stand one sees further */
+        near = t.plates.every(([x, y], i) =>
+          paths.some((w) => w.p.some(([a, b]) => Math.hypot(a - x, b - y) < (i === t.stand ? 150 : 98))),
+        );
       check(free && inside && apart && near, `${t.name}: plates lie beside the trail, on the cloth, and see something`);
       check(
         t.waves.every((w) =>
@@ -266,6 +286,69 @@ if (what === "table-of") {
         `${t.name}: everybody has a way`,
       );
     }
+    /* under an umbrella nobody gets wet, until a finger shuts it */
+    picnic.setTable("brolly");
+    picnic.newGame(null, 1);
+    Object.assign(G(), { coins: 5000, wave: 2 });
+    picnic.build("ketchup", 2);
+    picnic.startWave();
+    for (let i = 0; i < 60 * 6; i++) picnic.step(1 / 60);
+    const he = G().bugs.find((b) => b.cover),
+      whole = (b) => b.hp === b.max,
+      near = (b) => Math.hypot(b.x - he.x, b.y - he.y) < picnic.BUGS.brolly.cover;
+    check(
+      he && whole(he) && G().bugs.filter(near).length > 1 && G().bugs.filter(near).every(whole),
+      "under an umbrella nobody gets wet",
+    );
+    const under = G().bugs.find((b) => !b.cover && near(b) && Math.hypot(b.x - he.x, b.y - he.y) > 30);
+    check(
+      under && picnic.squash(under.x, under.y + 12) > 0 && he.cover && whole(under),
+      "a tap on somebody under it does nothing, and doesn't shut it by accident",
+    );
+    picnic.step(0.2);
+    check(picnic.squash(he.x, he.y - 32) > 0 && !he.cover && whole(he), "a tap on the umbrella shuts it");
+    for (let i = 0; i < 60 * 3; i++) picnic.step(1 / 60);
+    check(!he.cover && (G().kills > 0 || !G().bugs.every(whole)), "and then they do, and it stays shut");
+    /* one of each: a second one of a kind can't be bought, but the first one can get better and be sold */
+    picnic.setTable("four");
+    picnic.newGame(null, 1);
+    G().coins = 5000;
+    check(
+      picnic.build("ketchup", 0) && !picnic.build("ketchup", 1) && picnic.build("popcorn", 1) && picnic.upgrade(0),
+      "one of each: no second ketchup",
+    );
+    picnic.sell(0);
+    check(picnic.build("ketchup", 2), "but another one when the first is sold");
+    /* the cake stand: further, and nobody big */
+    picnic.setTable("stand");
+    picnic.newGame(null, 1);
+    G().coins = 5000;
+    for (const i of [0, 1]) (picnic.build("ketchup", i), picnic.upgrade(i));
+    picnic.build("slushie", 2);
+    check(
+      picnic.stat(G().tw[0]).range > picnic.stat(G().tw[1]).range * 1.5 && !picnic.upgrade(0) && picnic.upgrade(1),
+      "from the cake stand one reaches further, but doesn't get bigger than 2",
+    );
+    /* whoever taps it up there hears why it stays small, and somebody with the best bottle hears nothing */
+    const heard = [];
+    picnic.setFx((what) => heard.push(what));
+    picnic.upgrade(0);
+    check(heard.join() === "wobble", "a tap on a full one up there says that only small ones fit");
+    heard.length = 0;
+    while (picnic.upgrade(1));
+    heard.length = 0;
+    check(!picnic.upgrade(1) && G().tw[1].lv === 5 && !heard.length, "a tap on the best bottle says nothing");
+    picnic.setFx(() => {});
+    const stood = JSON.stringify(towers());
+    picnic.moveTo(1, 0);
+    picnic.moveTo(0, 1);
+    check(JSON.stringify(towers()) === stood, "a big one doesn't get up there, from no side");
+    picnic.moveTo(2, 0);
+    check(G().tw[0].type === "slushie" && G().tw[2].type === "ketchup", "a small one does");
+    picnic.build("slushie", 3);
+    check(picnic.moveTo(3, 0) === "merge" && G().tw[0].lv === 2, "two small ones become one of level 2 up there");
+    (picnic.build("slushie", 4), picnic.upgrade(4));
+    check(picnic.moveTo(4, 0) !== "merge" && G().tw[0].lv === 2, "but two of level 2 don't become one of level 3");
     /* on a table with a back door nobody turns round */
     picnic.setTable("door");
     picnic.newGame(null, 1);
@@ -352,9 +435,33 @@ if (what === "table-of") {
       check(won(t, "thumb") <= 0.4 && full(t, "thumb") <= 0.1, `${t}: nor does one ketchup and a quick thumb`);
       check(
         Math.max(...alone[t]) <= 0.1,
-        `${t}: nor all the money in one ketchup, on no plate: ${alone[t].map(pc).join(" ")}`,
+        `${t}: nor all the money in one ${STRICT.includes(t) ? "bottle, of no kind" : "ketchup"}, on no plate: ${alone[t].map(pc).join(" ")}`,
       );
       check(Math.min(...single) < kept2(t, "good") - 1.5, `${t}: it matters which bottle`);
+      if (STRICT.includes(t))
+        check(Math.max(...single) < kept2(t, "good") - 1.5, `${t}: not even the best bottle does it alone`);
+      if (BLIND[t]) {
+        const [eye, blind] = BLIND[t].map((k) => kept2(t, k));
+        check(
+          blind < eye - 1.5,
+          `${t}: who taps anybody keeps ${blind.toFixed(1)} slices, who looks for the umbrellas ${eye.toFixed(1)}`,
+        );
+        /* the card after a loss names the umbrellas to whoever left them open, and to nobody else */
+        const told = (k) => seen[t][k].filter((r) => !r.win).map((r) => r.soaked),
+          [open, shut] = [told("casual"), told("eye")];
+        check(
+          open.filter(Boolean).length > open.length / 2 &&
+            shut.length > 0 &&
+            !shut.includes(true) &&
+            !told("thumb").includes(true),
+          `${t}: the card names the umbrellas after ${open.filter(Boolean).length} of ${open.length} losses, and ${shut.filter(Boolean).length} of ${shut.length} of those who shut them`,
+        );
+      }
+      if (WITHOUT[t])
+        check(
+          kept2(t, WITHOUT[t]) < kept2(t, "good") - 3,
+          `${t}: whoever plays well, but without its idea, keeps ${kept2(t, WITHOUT[t]).toFixed(1)} instead of ${kept2(t, "good").toFixed(1)} slices`,
+        );
     }
     check(kept2("sides", "still") < kept2("sides", "good") - 1, "sides: who moves the bottles keeps more cake");
 

@@ -15,6 +15,7 @@ import {
   type Vec,
 } from "../../../vendor/actual-gameplay/sim/sk";
 import { DogSim, type Dog } from "../../../vendor/actual-gameplay/sim/savedog";
+import { BeeSwarm } from "../../../vendor/actual-gameplay/sim/savedog/bee";
 import { rect, segment, type Solid } from "../../../vendor/actual-gameplay/sim/savedog/flowfield";
 import {
   distance,
@@ -30,6 +31,7 @@ import {
   type StrokeTransform,
 } from "../../../vendor/actual-gameplay/sim/savedog/level";
 import { Cat, prepare, type Stroke } from "../../../vendor/actual-gameplay/sim/savedog/stroke";
+import { Flower, GardenSwarm, type FlowerSpec } from "./flowers";
 import { fallen } from "./hurt";
 
 /** Moving air in a box. `push` is how much faster things get in a second (gravity is 1470); `on` and `off` make it blow in gusts, `bees` is the push on a bee. */
@@ -69,6 +71,9 @@ export interface Level extends Omit<DogLevel, "dogs"> {
   gates?: GateSpec[];
   /** Part of `inkBudget` that only comes `at` seconds after the bees are out. */
   later?: { ink: number; at: number }[];
+  flowers?: FlowerSpec[];
+  /** The stored solution's second line waits until every bee is at a flower. The bulb says so. */
+  lure?: boolean;
 }
 
 export const PLANK = 10,
@@ -141,6 +146,9 @@ export class Sim extends DogSim {
   /** Who is in which kennel. */
   readonly inside = new Map<{ x: number; y: number }, Dog>();
   readonly later: { ink: number; at: number }[];
+  readonly flowers: Flower[];
+  /** The bees, where there are flowers. */
+  readonly garden: GardenSwarm | null = null;
   /** Seconds since the first line landed. */
   moving = 0;
 
@@ -151,6 +159,22 @@ export class Sim extends DogSim {
     super(plan as DogLevel, emit);
     const sk = this.sk;
     this.fans = plan.fans ?? [];
+    this.flowers = (plan.flowers ?? []).map((f) => new Flower(f));
+    if (this.flowers.length) {
+      this.garden = new GardenSwarm(
+        sk,
+        plan.hives,
+        this.flowers,
+        () => this.solids(),
+        (f) => {
+          this.fieldCountdown = 0;
+          this.emit({ type: "sound", name: "wilt" });
+          this.emit({ type: "fx", name: "wilt", ...f.head });
+        },
+      );
+      this.garden.flames = this.flames;
+      (this as { swarm: BeeSwarm }).swarm = this.garden;
+    }
     this.homes = plan.homes ?? [];
     this.later = [...(plan.later ?? [])].sort((a, b) => a.at - b.at);
     this.capture.budget = plan.inkBudget - this.later.reduce((a, b) => a + b.ink, 0);
