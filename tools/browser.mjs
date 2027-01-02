@@ -3129,6 +3129,55 @@ const coldHouse = async (page, check, look) => {
   );
   await look("cold in the house");
 };
+/** Freezing town: several who freeze in one house lie side by side, each with a ring, and a tap sends help to the one that was meant. */
+const sideBySide = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}freezing-town/index.html`);
+  await page.waitForFunction(() => window.town?.mode);
+  await stopTime(page);
+  await page.evaluate(() => town.go({ ...town.levels.find((l) => l.id === "the-long-one"), fresh: [] }));
+  const where = () =>
+    page.evaluate(() => {
+      town.tick(0);
+      return town.game.people
+        .filter((p) => p.state === "frozen")
+        .map((p) => ({ id: p.id, help: p.with, ...town.onScreen((town.lying ?? ((q) => q))(p)) }));
+    });
+  for (const h of await page.evaluate(() => town.game.pads.flatMap((p, i) => (p.kind === "house" ? [i] : [])))) {
+    await page.evaluate((h) => {
+      const g = town.game;
+      g.pads[h].level = 1;
+      g.heat = 20;
+      /* nobody has to work, so that there is always somebody who can help */
+      g.crew.wood = g.crew.coal = 0;
+      for (const p of g.people)
+        Object.assign(p, { state: "rest", job: null, load: null, warm: 1, with: -1, x: 200, y: 200, house: -1, spot: -1, t: 0 }); // prettier-ignore
+      town.tick(0);
+      for (const p of g.people.slice(0, 4))
+        Object.assign(p, { state: "frozen", warm: 0, x: g.pads[h].x, y: g.pads[h].y });
+    }, h);
+    const lie = await where(),
+      x = lie.map((p) => p.x).sort((a, b) => a - b),
+      wide = page.viewportSize().width;
+    check(lie.length === 4, "not four of them", lie.length);
+    check(
+      x.every((v, i) => v > 8 && v < wide - 8 && (!i || v - x[i - 1] >= 24)),
+      `house ${h}: four who froze there look like fewer`,
+      JSON.stringify(x),
+    );
+    if (h === 1) await look("side by side");
+    /* from the last to the first, so that it can't be the order that decides */
+    for (const p of lie.slice(1).reverse()) {
+      await page.mouse.click(p.x, p.y - 30);
+      const now = await where();
+      check(now.find((q) => q.id === p.id).help >= 0, `house ${h}: nobody goes to the one that was tapped`, p.id);
+      check(
+        now.every((q) => q.x === lie.find((l) => l.id === q.id).x),
+        `house ${h}: the others move over`,
+      );
+    }
+    if (h === 1) await look("three are helped");
+  }
+};
 /** Freezing town: somebody who had finished it finds more nights and keeps the endless ones. A tap lights a small fire, and only the one that was meant. */
 const smallFires = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -10945,6 +10994,7 @@ for (const size of SIZES) {
     jobs.push(
       { run: (b) => visit(b, "small fires", size, false, smallFires) },
       { run: (b) => visit(b, "cold house", size, false, coldHouse) },
+      { run: (b) => visit(b, "side by side", size, false, sideBySide) },
     );
   if (games.includes("army-and-gates"))
     jobs.push({ few: true, run: (b) => visit(b, "railings", size, 1500, railings) });
