@@ -13,7 +13,7 @@ export const testTexts = async (ok) => {
         [/[A-Za-z]/, "has Latin letters"],
         [/[,;?%]/, "has an English sign, not ، ؛ ؟ or ٪"],
         [/ة|هٔ/, "has ه with a sign above: ه‌ی is what we write"],
-        [/(^|[\s«])ن?می [^\s]/, "has a space after می, not a half-space"],
+        [/(^|[\s«\ufffc])ن?می [^\s]/, "has a space after می, not a half-space"],
         [/ \u200c|\u200c |\u200c$/, "has a half-space next to a space"],
       ],
       tr: [[/[âîû]?[ìíÌÍ]|i̇/, "has an i that is none"]],
@@ -32,7 +32,8 @@ export const testTexts = async (ok) => {
       for (const [s, said] of Object.entries(theirs)) {
         ok(all.includes(s), who, "nobody says any more", s);
         ok(places(s) === places(said), who, "other places for numbers or other tags in", said);
-        for (const [sign, what] of NOT[l]) ok(!sign.test(said.replace(LATIN, "")), who, what, said);
+        /* a sign of its own in their place: without one, what stood on both sides of them would become one word */
+        for (const [sign, what] of NOT[l]) ok(!sign.test(said.replace(LATIN, "\ufffc")), who, what, said);
         /* "%1" alone is only a number there. Of the people it is "%1'i" */
         if (l === "tr" && /^(Only )?\d+% (?!more|faster|online)/.test(s))
           ok(/%\d+'/.test(said), who, "one percent of whom?", said);
