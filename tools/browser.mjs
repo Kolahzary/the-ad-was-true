@@ -436,6 +436,32 @@ const ironGate = async (page, check, look) => {
   });
   await pass(5);
   await shows("news", "All the gold is used up");
+  /* nothing to pay for since long ago: a way to start over stands on the page, free of everything else */
+  const anew = page.locator("#anew");
+  check(!(await anew.isVisible()), "a new start is offered at once");
+  /* the last second in steps of the game: a busy computer draws so few pictures that it would take long */
+  await page.evaluate(() => (hold.g.dry = 129));
+  await pass(1.5);
+  await anew.waitFor({ timeout: 15000 });
+  await look("start over");
+  const clear = await page.evaluate(() => {
+    const r = document.getElementById("anew").getBoundingClientRect(),
+      over = ["news", "pause", "coins", "fort", "tip"].filter((id) => {
+        const q = document.getElementById(id).getBoundingClientRect();
+        return q.width && q.height && q.left < r.right && r.left < q.right && q.top < r.bottom && r.top < q.bottom;
+      });
+    return { over, high: r.height, out: r.left < 0 || r.right > innerWidth };
+  });
+  check(!clear.over.length && clear.high >= 44 && !clear.out, "the button to start over:", JSON.stringify(clear));
+  await anew.tap();
+  await page.waitForFunction(() => hold.g.t < 5 && !hold.g.dry && hold.g.coins.length > 20);
+  check(!(await anew.isVisible()), "after a new start it is still offered");
+  await start(10);
+  await page.evaluate(() => {
+    hold.g.coins.length = 0;
+    hold.g.purse = 0;
+  });
+  await pass(5);
   await lose("Barracks and cannons first", barracks);
   await look("no gold left");
   await start(11);
@@ -1249,6 +1275,137 @@ const specialWishes = async (page, check, look) => {
   /* the line of the day is on the map too, when a bridge is shut */
   await page.evaluate(() => (bus.go("midday"), bus.tick(0.05)));
   await look("two bridges");
+};
+/** The bus that grows: after a lost day the card speaks of the upper deck only to whoever had none for those who were left. */
+const rightAdvice = async (page, check, look) => {
+  await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+  await page.goto(`${origin}${SITE}the-bus-that-grows/index.html`);
+  await page.waitForFunction(() => window.bus?.levels);
+  /* the day is over with these parts on the bus, and the first of this kind is still waiting. Every sentence the day can say */
+  const says = (id, has, who) =>
+    page.evaluate(
+      ([id, has, who]) => {
+        const all = new Set(),
+          real = Math.random;
+        for (const luck of [0.1, 0.35, 0.6, 0.85]) {
+          Math.random = () => luck;
+          bus.go(id);
+          if (bus.mode === "plan") bus.drive();
+          const s = bus.state,
+            left = s.people.find((p) => p.who === who);
+          s.has = [...has];
+          for (const p of s.people) p.is = p === left ? "wait" : "there";
+          s.over = "dark";
+          bus.tell([{ what: "dark", x: 0, y: 0 }]);
+          for (let i = 0; i < 40 && bus.mode === "play"; i++) bus.tick(0.1);
+          all.add(document.querySelector("#card p").textContent);
+        }
+        Math.random = real;
+        return [...all];
+      },
+      [id, has, who],
+    );
+  for (const [id, early] of [
+    ["view", "How early do you want it?"],
+    ["giveback", "before the upper deck goes back"],
+  ]) {
+    const had = await says(id, ["roof", "wagon"], "one"),
+      kept = await says(id, ["roof", "wagon"], "view"),
+      none = await says(id, ["wagon"], "view");
+    for (const t of [...had, ...kept])
+      check(/has to walk home/.test(t) && !t.includes(early), `${id}, with the upper deck, the card says:`, t);
+    check(none.length === 1 && none[0].includes(early), `${id}, without one, the card says:`, none.join(" | "));
+    await look(`${id}, no upper deck`);
+  }
+  const wagon = "Keep one wagon for as long as the piano is waiting.";
+  check(
+    (await says("giveback", ["roof"], "piano")).every((t) => t.includes(wagon)),
+    "nobody speaks of the wagon",
+  );
+  check(!(await says("giveback", ["roof", "wagon"], "one")).some((t) => t.includes(wagon)), "the piano is long there");
+};
+/** Spell your way out: the way on is in sight on every card, however many things the scene has, and an arrow shows that there are more. */
+const wayOnInSight = (game) => async (page, check, look) => {
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.evaluate(() => (localStorage.spell ??= JSON.stringify({ done: {}, known: [], seen: true })));
+  await page.reload();
+  await page.waitForFunction(() => window.spell?.levels);
+  const ids = await page.evaluate(() => spell.levels.map((l) => l.id)),
+    seen = () =>
+      page.evaluate(() => {
+        const c = document.getElementById("card");
+        /* it is where it comes to rest, and its buttons are no longer pale: they can't be tapped for a moment after a win */
+        for (const a of c.getAnimations()) a.finish();
+        c.style.pointerEvents = "";
+        const r = c.getBoundingClientRect(),
+          foot = c.querySelector(".foot"),
+          inSight = (b) => {
+            const q = b.getBoundingClientRect(),
+              top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+            return q.top >= r.top && q.bottom <= Math.min(r.bottom, innerHeight) && (top === b || b.contains(top));
+          };
+        return {
+          hidden: [...c.querySelectorAll("button")].filter((b) => !inSight(b)).map((b) => b.textContent),
+          slides: c.scrollHeight - c.clientHeight,
+          arrow: !!foot?.classList.contains("more"),
+          /* the lines of one word, all at one height and inside their frame */
+          broken: [...c.querySelectorAll("li.no")].filter((li) => {
+            const u = [...li.querySelectorAll("u")].map((u) => u.getBoundingClientRect()),
+              q = li.getBoundingClientRect();
+            return (
+              !u.length || u.some((v) => v.top !== u[0].top || v.width < 2.5 || v.left < q.left || v.right > q.right)
+            );
+          }).length,
+          things: c.querySelectorAll(".things li").length,
+          /* how much of them one sees between the sentence and the buttons */
+          room: Math.round(
+            (foot ?? c.querySelector(".go, .two")).getBoundingClientRect().top -
+              c.querySelector(".things").getBoundingClientRect().top,
+          ),
+        };
+      });
+  const won = (id, all) =>
+    page.evaluate(
+      ([id, all]) => {
+        spell.go(id);
+        const words = spell.makes(spell.scene.letters);
+        for (const key of [...words[0], "Enter"]) dispatchEvent(new KeyboardEvent("keydown", { key }));
+        /* whatever he does with it, he is out afterwards */
+        spell.stage.out = true;
+        spell.save.known = (all ? words : words.slice(0, 1)).map((w) => `${id}.${w}`);
+        for (let n = 0; n < 2000 && spell.mode === "play"; n++) spell.tick(0.05);
+      },
+      [id, all],
+    );
+  let most = ["", 0];
+  for (const all of [false, true])
+    for (const id of ids) {
+      await won(id, all);
+      const s = await seen();
+      check(!s.hidden.length, `${id}, ${all ? "all" : "one"} found, not in sight:`, s.hidden.join(", "));
+      check(s.arrow === s.slides > 8, `${id}: ${s.slides} px more to see, and ${s.arrow ? "an" : "no"} arrow`);
+      check(!s.broken, `${id}: ${s.broken} words whose lines are not in one row`);
+      check(s.slides <= 8 || s.room >= 70, `${id}: only ${s.room} px are left for the things`);
+      if (!all && s.things > most[1]) most = [id, s.things];
+    }
+  await won(most[0], false);
+  await page.waitForTimeout(400);
+  await look(`won, ${most[1]} things`);
+  /* to the very end: the last thing stands free above the buttons, and the arrow is gone */
+  await page.evaluate(() => (document.getElementById("card").scrollTop = 1e5));
+  await page.waitForTimeout(100);
+  const end = await page.evaluate(() => {
+    const li = [...document.querySelectorAll("#card .things li")].at(-1).getBoundingClientRect(),
+      foot = document.querySelector("#card .foot");
+    return { free: foot.getBoundingClientRect().top - li.bottom, arrow: foot.classList.contains("more") };
+  });
+  check(end.free >= 0 && !end.arrow, "at the end of the card:", JSON.stringify(end));
+  await look("won, the last things");
+  await page.evaluate((id) => (spell.go(id), document.getElementById("count").click()), most[0]);
+  const list = await seen();
+  check(!list.hidden.length, "on the list of things, not in sight:", list.hidden.join(", "));
+  check(list.slides <= 8 || list.room >= 70, `on the list of things only ${list.room} px are left for them`);
+  await look("the list of things");
 };
 /** Two down the slide: it waits for two fingers, each moves only its own ring, and the one opposite sits the other way round. */
 const twoFingers = async (page, check, look) => {
@@ -11964,6 +12121,44 @@ const backAtTheStation = async (page, check, look) => {
   }
 };
 
+/** The last train: that nothing is left to eat is said once, and not before the warning that came just before it can be read. */
+const nothingLeftToEat = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    localStorage.train ??= JSON.stringify({ done: {}, known: [], seen: true });
+  });
+  await page.goto(`${origin}${SITE}the-last-train/index.html`);
+  await page.waitForFunction(() => window.train?.levels);
+  const said = await page.evaluate(() => {
+    train.go("hungry");
+    for (let n = 0; n < 9 && train.mode === "info"; n++) document.querySelector("#card .go").click();
+    const { state: s, level } = train,
+      i = level.line.findIndex((q) => q.what === "waits");
+    /* fast, with somebody at the fire, just before the first who waits; a garden and the last crumbs */
+    s.wagons[2].rooms = ["garden", "garden"];
+    Object.assign(s, { x: level.line[i].at - 2.5, next: i, gap: 45, speed: 1, food: 0.15 });
+    const all = [];
+    let now = "";
+    for (let n = 0; n < 600 && train.mode === "play" && !s.over; n++) {
+      s.gap = 45;
+      train.tick(0.05);
+      const t = document.getElementById("tip").textContent;
+      if (t !== now) all.push([n * 0.05, (now = t)]);
+    }
+    return all.filter(([, t]) => t);
+  });
+  const food = said.filter(([, t]) => t.startsWith("Nothing left to eat")),
+    i = said.findIndex(([, t]) => t.includes("waiting there!"));
+  check(food.length === 1, "that nothing is left to eat is said", food.length, "times:", JSON.stringify(said));
+  check(i >= 0, "nobody says that somebody waits by the line:", JSON.stringify(said));
+  check(
+    i >= 0 && said[i + 1]?.[0] - said[i][0] >= 2.9,
+    "the warning about somebody by the line is gone too soon:",
+    JSON.stringify(said),
+  );
+  await look("nothing left to eat");
+};
+
 /** The last train: somebody who had finished it finds more, and a crowd on a footbridge lands on the engine, more of them on a slow train. */
 const underTheFootbridge = async (page, check, look) => {
   await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
@@ -12898,6 +13093,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "back at the station", size, false, backAtTheStation) });
   if (games.includes("the-last-train"))
     jobs.push({ run: (b) => visit(b, "under the footbridge", size, false, underTheFootbridge) });
+  if (games.includes("the-last-train"))
+    jobs.push({ run: (b) => visit(b, "nothing left to eat", size, false, nothingLeftToEat) });
   for (const g of games)
     if (JUST_WON[g])
       jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, unseen(goneBeforeTheCard(g))) });
@@ -12921,7 +13118,10 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "post on the way", size, false, postOnTheWay) });
   }
   if (games.includes("the-bus-that-grows"))
-    jobs.push({ run: (b) => visit(b, "special wishes", size, false, specialWishes) });
+    jobs.push(
+      { run: (b) => visit(b, "special wishes", size, false, specialWishes) },
+      { run: (b) => visit(b, "right advice", size, false, rightAdvice) },
+    );
   if (games.includes("the-long-net")) jobs.push({ run: (b) => visit(b, "the long net", size, false, theLongNet) });
   for (const [g, how] of Object.entries(STEERED))
     if (games.includes(g))
@@ -13041,6 +13241,8 @@ for (const size of SIZES) {
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "green first", size, false, greenFirst) });
   if (games.includes("spell-your-way-out"))
     jobs.push({ run: (b) => visit(b, "made in Turkish", size, false, madeInTurkish) });
+  for (const g of ["spell-your-way-out", "spell-your-way-out-tr", "spell-your-way-out-fa"])
+    if (games.includes(g)) jobs.push({ run: (b) => visit(b, `way on in sight ${g}`, size, false, wayOnInSight(g)) });
   if (games.includes("spell-your-way-out-fa"))
     jobs.push({ run: (b) => visit(b, "made in Persian", size, false, madeInPersian) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "same move", size, false, sameMove) });

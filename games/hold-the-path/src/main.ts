@@ -1,5 +1,5 @@
 // The game on screen: controls, sound, messages, the fake ad and the menus.
-import { DT, INFO, MAPS, Sim, type Event, type Site, type Unit } from "./sim";
+import { DRY, DT, INFO, MAPS, Sim, type Event, type Site, type Unit } from "./sim";
 import * as W from "./world";
 import { hiss, mute, muted, once, snd, tone, tune, wake } from "./sound";
 import { $, clamp, figures, fonts, keep, leaving, percent, saved, t, settle } from "../../../shared/kit";
@@ -349,6 +349,8 @@ const hud = (dt: number) => {
   news.t -= dt;
   text("news", news.t > 0 ? news.s : "");
   $("news").className = news.bad ? "edge bad" : "edge";
+  /* without gold there is hardly anything left to do: nobody has to wait for the end */
+  $("anew").hidden = g.dry < DRY || !!g.over;
   const tip = intro > 0 ? "" : hint(),
     e = $("tip") as any;
   if (e.t !== tip) {
@@ -615,6 +617,9 @@ $("skip").onclick = () => {
   menu();
 };
 $("pause").onclick = pause;
+$("anew").onclick = () => {
+  if (mode === "play" && !g.over) play(g.map);
+};
 
 /* ---------- the loop ---------- */
 let late = 0,

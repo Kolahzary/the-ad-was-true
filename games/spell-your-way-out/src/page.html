@@ -352,6 +352,58 @@
         font: 800 26px/1 "Baloo 2";
         letter-spacing: 0;
       }
+      /* one line for each letter, always next to each other, however long the word is */
+      .things li.no span {
+        display: flex;
+        justify-content: center;
+        gap: 3px;
+        height: 15px;
+        padding: 0 5px;
+        align-items: center;
+      }
+      .things li.no u {
+        flex: 0 1 8px;
+        height: 2px;
+        border-radius: 1px;
+        background: currentColor;
+      }
+      /* where the screen is high enough the buttons stay in sight while the things slide under them */
+      .foot {
+        position: relative;
+        margin: 0 -18px -18px;
+        padding: 4px 18px 18px;
+        background: var(--cream);
+        border-radius: 0 0 26px 26px;
+        box-shadow: inset 0 -7px #e3d1a5;
+      }
+      @media (min-height: 480px) {
+        .foot {
+          position: sticky;
+          /* down to the edge of the card, past its padding */
+          bottom: -18px;
+        }
+        .foot.more::before {
+          content: "";
+          position: absolute;
+          inset: auto 0 100%;
+          height: 34px;
+          background: linear-gradient(transparent, var(--cream));
+          pointer-events: none;
+        }
+        .foot.more::after {
+          content: "";
+          position: absolute;
+          left: 50%;
+          top: -15px;
+          width: 11px;
+          height: 11px;
+          margin-left: -6px;
+          border: solid #7d6a42;
+          border-width: 0 3px 3px 0;
+          rotate: 45deg;
+          pointer-events: none;
+        }
+      }
       #menu h1 {
         font-size: clamp(42px, 12.5vw, 64px);
         color: var(--gold);
