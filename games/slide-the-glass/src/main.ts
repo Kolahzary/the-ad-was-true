@@ -722,7 +722,8 @@ const AD: { a: number; p: number; cap: string; then: string }[] = [
 const adBar = (): Bar => ({
   ...levels.find((l) => l.id === "corner")!,
   id: "ad",
-  there: [[60, 150, 1]],
+  /* out of the way: every push has to go wrong */
+  there: [[82, 120, 1]],
   guests: [{ x: 50, y: 200, side: "t", want: [2] }],
   glasses: [1, 1, 1, 1],
 });
