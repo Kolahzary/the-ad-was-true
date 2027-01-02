@@ -883,7 +883,7 @@
             </div>
             <div class="txt">
               <h2>The secret of the old house</h2>
-              <p>Two letters, eighteen rooms, an odd family, and one answer each.</p>
+              <p>Three letters, twenty-five rooms, an odd family, and one answer each.</p>
               <b id="att"></b></div
           ></a>
         </li>
@@ -1217,7 +1217,7 @@
         const digger = sum(read("digger")) + Object.keys(read("digger")?.finds ?? {}).length;
         set("dgr", digger ? t("{n} of {all} stars", { n: digger, all: 72 }) : "");
         const attic = Object.keys(read("attic")?.done ?? {}).length;
-        set("att", attic ? t("{n} of {all} rooms", { n: attic, all: 18 }) : "");
+        set("att", attic ? t("{n} of {all} rooms", { n: attic, all: 25 }) : "");
         const sheep = Object.keys(read("sheep")?.done ?? {}).length;
         set("shp", sheep ? t("{n} of {all} fields", { n: sheep, all: 45 }) : "");
         set("evo", sum(read("evorun")) ? t("{n} of {all} stars", { n: sum(read("evorun")), all: 81 }) : "");
