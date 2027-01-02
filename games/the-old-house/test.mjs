@@ -37,6 +37,8 @@ const check = (c, tag) => {
   }
   ok(known.size === k.size, tag, "not everything can be found", known.size, k.size);
 };
+/** A sentence with the names in its gaps, as somebody reads it. */
+const full = (s, of = {}) => s.replace(/\{(\w+)\}/g, (all, k) => of[k] ?? all);
 const long = (t, n, ...what) => ok(t.length <= n, "too long", t.length, ...what, t);
 ok(FIRST.length === 8 && kept(FIRST).length === 7, "eight rooms");
 ok(SECOND.length === 10 && kept(SECOND).length === 9, "ten more rooms");
@@ -142,8 +144,13 @@ for (let d = 20815; d < 20815 + 366; d++) {
     if (left(c, k).length < 2) spare++;
   }
   ok(spare < 3, "day", d, "too much is said");
-  for (const p of c.people) for (const s of p.says) long(s.text, 118, "day", d);
-  seen.add(JSON.stringify([c.answer, c.people.map((p) => p.says[0].text)]));
+  for (const p of c.people)
+    for (const s of p.says) {
+      long(full(s.text, s.of), 118, "day", d);
+      ok(!/[{}]/.test(full(s.text, s.of)), "day", d, "a gap is empty", s.text);
+    }
+  for (const s of [c.intro, ...c.end]) ok(!/[{}]/.test(full(s, c.of)), "day", d, "a gap is empty", s);
+  seen.add(JSON.stringify([c.answer, c.people.map((p) => full(p.says[0].text, p.says[0].of))]));
 }
 ok(seen.size > 340, "days alike", seen.size);
 console.log(

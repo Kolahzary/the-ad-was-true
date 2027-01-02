@@ -439,6 +439,208 @@ const GAMES = {
       });
     }
   },
+  "one-week-at-the-court": async (page, see) => {
+    /* Two weeks, and everything in them is drawn anew each time. So the page plays many of them without showing them, and stops wherever
+       somebody says something that was not on the screen before */
+    await page.evaluate(() => {
+      const W = court.week,
+        said = new Set(),
+        fresh = (lines) => lines.some((l) => !said.has(l.t)),
+        click = (e) => {
+          court.tick(1);
+          e.click();
+          court.tick(0.01);
+        },
+        /* whether a card or a panel has words in it that were not there before */
+        news = (where) => {
+          let yes = false;
+          for (const e of document.querySelectorAll(`${where} *`)) {
+            const t = [...e.childNodes]
+              .filter((n) => n.nodeType === 3)
+              .map((n) => n.data.trim())
+              .join(" ");
+            if (t && e.checkVisibility() && !said.has(t)) {
+              said.add(t);
+              yes = true;
+            }
+          }
+          return yes;
+        };
+      /** One line after the other, until there are answers or the lines are over. */
+      const listen = function* (lines, name) {
+        for (const [i, l] of lines.entries()) {
+          if (!said.has(l.t) || news("#panel")) {
+            said.add(l.t);
+            yield `${name}, ${i + 1}`;
+          }
+          if (i < lines.length - 1) click(document.getElementById("on"));
+        }
+      };
+      const look = function* (far, n) {
+        const go = far ? court.river : court.start,
+          dice = W.dice(n * 31 + far),
+          /* from somebody who chooses anyhow to somebody who knows everything */
+          wise = n % 2 ? 1 : (n % 8) / 6,
+          did = [];
+        go(n, []);
+        const beats = court.beats,
+          asked = beats.filter((b) => b.kind === "choice"),
+          /* every second time there is only one mistake in the week, so that the last card talks about that one */
+          wrong = n % 2 ? asked[((n - 1) / 2) % asked.length] : null,
+          /* some questions come only after another answer */
+          first = { thanks: "lie", notes: "laugh", quiet: "accept", candle: "pretend" }[wrong?.id],
+          /* and one can walk past every clue for it */
+          blind = n % 4 === 1;
+        let s = court.state;
+        while (!s.end && s.at < beats.length) {
+          const b = beats[s.at],
+            name = `${far ? "river" : "court"} ${n}, ${b.id}`,
+            here = () => go(n, [...did]);
+          let m = "+";
+          if (b.kind === "scene") {
+            if (fresh(b.lines(s))) {
+              here();
+              yield* listen(b.lines(s), name);
+            }
+          } else if (b.kind === "rooms") {
+            const open = b.rooms.filter((r) => !W.been(s, `${b.day}.${r}`));
+            const past = open.filter((r) => !blind || !wrong?.clues.includes(`${b.day}.${r}`));
+            m =
+              (wrong ? null : open.find((r) => fresh(court.look(`${b.day}.${r}`).says(s)))) ??
+              (past.length ? past : open)[Math.floor(dice() * (past.length || open.length))];
+            const room = court.look(`${b.day}.${m}`);
+            if (fresh([...b.lines, { t: court.look(`${b.day}.${open[0]}`).door }]) || fresh(room.says(s))) {
+              here();
+              if (news("#panel")) yield name;
+              said.add(b.lines[0].t);
+              click(document.querySelector(`[data-room="${m}"]`));
+              yield* listen(room.says(s), `${name}, ${m}`);
+            }
+          } else {
+            const all = b.options(s),
+              top = Math.max(...all.map(W.worth)),
+              good = all.filter((o) => W.worth(o) === top),
+              some = b === wrong ? all.filter((o) => !good.includes(o)) : dice() < wise ? good : all,
+              o =
+                all.find((o) => o.id === first) ??
+                some.find((o) => fresh(o.says)) ??
+                some[Math.floor(dice() * some.length)] ??
+                good[0];
+            m = o.id;
+            if (fresh(b.ask(s)) || fresh(all.map((o) => ({ t: o.text }))) || fresh(o.says)) {
+              here();
+              yield* listen(b.ask(s), name);
+              for (const q of all) said.add(q.text);
+              document.getElementById("chips").replaceChildren();
+              click(document.querySelector(`[data-pick="${m}"]`));
+              yield* listen(o.says, `${name}, ${m}`);
+            }
+          }
+          s = W.move(beats, s, m);
+          did.push(m);
+          /* the notebook, when there is a new note in it or somebody thinks something else */
+          const thinks = ["q", "g", "d"].map((k) => `${far} ${k} ${Math.max(-2, Math.min(5, s[k]))}`),
+            note = b.kind === "rooms" ? [court.look(`${b.day}.${m}`).note(s)] : [];
+          if (!s.end && s.at < beats.length && fresh([...note, ...thinks].map((t) => ({ t })))) {
+            here();
+            document.getElementById("book").click();
+            if (news("#card")) yield `${name}, the notebook`;
+            for (const t of [...note, ...thinks]) said.add(t);
+            goBack();
+          }
+        }
+        /* how it ended, and what would have been better */
+        go(n, did);
+        court.tick(1);
+        if (news("#panel")) yield `${far ? "river" : "court"} ${n}, the end`;
+      };
+      window.weeks = (function* () {
+        for (let n = 1; n <= 1200; n++) for (const far of [0, 1]) yield* look(far, n);
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => weeks.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* who you are: with hair, and with a scarf */
+    await page.evaluate(() => court.mirror(court.menu));
+    await see("who you are");
+    await page.evaluate(() => {
+      court.save.look.cut = 4;
+      court.mirror(court.menu);
+      document.querySelector('[data-turn="cut.1"]').click();
+    });
+    await see("who you are, with a scarf");
+    /* the start page of the game: nothing yet, something new, and a week that is on, here and across the river */
+    for (const [name, done, on, far] of [
+      ["nothing yet", {}],
+      ["the first week is on", {}, 1],
+      ["the river is new", { spoons: 2 }],
+      ["the river is new, a week is on", { spoons: 2 }, 1],
+      ["both", { spoons: 2, frogs: 2 }],
+      ["both, a week here", { spoons: 2, frogs: 2 }, 1],
+      ["both, a week there", { spoons: 2, frogs: 2 }, 1, true],
+    ]) {
+      await page.evaluate(
+        ([done, on, far]) => {
+          court.save.done = done;
+          if (on) (far ? court.river : court.start)(3, []);
+          else court.save.week = null;
+          court.menu();
+        },
+        [done, on, far],
+      );
+      await see(`the menu, ${name}`);
+    }
+    await page.evaluate(() => {
+      for (const id of "scullery goats dungeon duke spoons captain reader inn seat crow lines barrel toll tuesday teacher frogs stay bridge".split(
+        " ",
+      ))
+        court.save.done[id] = 1;
+      court.menu();
+    });
+    await see("the menu, every end");
+    /* a week that went wrong: the way back stands in the menu */
+    await page.evaluate(() => {
+      court.save.week = null;
+      /* whatever comes first, every time: that never ends well */
+      const did = [],
+        W = court.week;
+      court.start(5, []);
+      for (let s = court.state; !s.end && s.at < court.beats.length; s = W.move(court.beats, s, did.at(-1))) {
+        const b = court.beats[s.at];
+        did.push(
+          b.kind === "scene"
+            ? "+"
+            : b.kind === "rooms"
+              ? b.rooms.find((r) => !W.been(s, `${b.day}.${r}`))
+              : b.options(s).sort((x, y) => W.worth(x) - W.worth(y))[0].id,
+        );
+      }
+      court.start(5, did);
+      document.getElementById("lv").click();
+    });
+    await see("the menu, back to a day");
+    /* the fake ad */
+    await page.evaluate(() => {
+      document.getElementById("watch").click();
+      court.tick(0.1);
+    });
+    for (let i = 0; i < 3; i++) {
+      await see(`the ad, ${i + 1}`);
+      await page.evaluate(() => {
+        court.tick(2.2);
+        court.tick(0.1);
+      });
+      await see(`the ad, ${i + 1}, wrong`);
+      await page.evaluate(() => {
+        court.tick(2);
+        court.tick(0.1);
+      });
+    }
+    await see("the ad, the end");
+  },
   "dig-to-the-fish": async (page, see, check) => {
     const shown = new Map();
     for (const { id, tip } of await page.evaluate(() => digfish.levels.map(({ id, tip }) => ({ id, tip })))) {
@@ -4124,207 +4326,302 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
-  "one-week-at-the-court": async (page, see) => {
-    /* Two weeks, and everything in them is drawn anew each time. So the page plays many of them without showing them, and stops wherever
-       somebody says something that was not on the screen before */
+  "the-old-house": async (page, see, check) => {
     await page.evaluate(() => {
-      const W = court.week,
-        said = new Set(),
-        fresh = (lines) => lines.some((l) => !said.has(l.t)),
-        click = (e) => {
-          court.tick(1);
-          e.click();
-          court.tick(0.01);
-        },
-        /* whether a card or a panel has words in it that were not there before */
-        news = (where) => {
-          let yes = false;
-          for (const e of document.querySelectorAll(`${where} *`)) {
-            const t = [...e.childNodes]
-              .filter((n) => n.nodeType === 3)
-              .map((n) => n.data.trim())
-              .join(" ");
-            if (t && e.checkVisibility() && !said.has(t)) {
-              said.add(t);
-              yes = true;
-            }
-          }
-          return yes;
-        };
-      /** One line after the other, until there are answers or the lines are over. */
-      const listen = function* (lines, name) {
-        for (const [i, l] of lines.entries()) {
-          if (!said.has(l.t) || news("#panel")) {
-            said.add(l.t);
-            yield `${name}, ${i + 1}`;
-          }
-          if (i < lines.length - 1) click(document.getElementById("on"));
+      const el = (id) => document.getElementById(id),
+        is = (no, a) => !!no?.some((p) => Object.entries(p).every(([k, l]) => l.includes(a[k])));
+      /* a click by code is at 0, 0, and there a card that is settling holds it: this one is beside everything */
+      window.tap = (b) => b.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: -1, clientY: -1 }));
+      window.press = (id) => {
+        const [clientX, clientY] = attic.at(id);
+        el("cv").dispatchEvent(new MouseEvent("click", { clientX, clientY }));
+      };
+      window.ask = (thing, who) => (tap(document.querySelector(`#bag [data-id="${thing}"]`)), press(who));
+      /* everything there is to find, in the order of the hints. until(step) ends it earlier */
+      window.find = (until = () => false) => {
+        for (let n = 0; n < 60 && attic.todo.length && !until(attic.todo[0]); n++) {
+          const [a, who] = attic.todo[0].split(">");
+          if (who) ask(a, who);
+          else press(a.split(":")[0]);
         }
       };
-      const look = function* (far, n) {
-        const go = far ? court.river : court.start,
-          dice = W.dice(n * 31 + far),
-          /* from somebody who chooses anyhow to somebody who knows everything */
-          wise = n % 2 ? 1 : (n % 8) / 6,
-          did = [];
-        go(n, []);
-        const beats = court.beats,
-          asked = beats.filter((b) => b.kind === "choice"),
-          /* every second time there is only one mistake in the week, so that the last card talks about that one */
-          wrong = n % 2 ? asked[((n - 1) / 2) % asked.length] : null,
-          /* some questions come only after another answer */
-          first = { thanks: "lie", notes: "laugh", quiet: "accept", candle: "pretend" }[wrong?.id],
-          /* and one can walk past every clue for it */
-          blind = n % 4 === 1;
-        let s = court.state;
-        while (!s.end && s.at < beats.length) {
-          const b = beats[s.at],
-            name = `${far ? "river" : "court"} ${n}, ${b.id}`,
-            here = () => go(n, [...did]);
-          let m = "+";
-          if (b.kind === "scene") {
-            if (fresh(b.lines(s))) {
-              here();
-              yield* listen(b.lines(s), name);
-            }
-          } else if (b.kind === "rooms") {
-            const open = b.rooms.filter((r) => !W.been(s, `${b.day}.${r}`));
-            const past = open.filter((r) => !blind || !wrong?.clues.includes(`${b.day}.${r}`));
-            m =
-              (wrong ? null : open.find((r) => fresh(court.look(`${b.day}.${r}`).says(s)))) ??
-              (past.length ? past : open)[Math.floor(dice() * (past.length || open.length))];
-            const room = court.look(`${b.day}.${m}`);
-            if (fresh([...b.lines, { t: court.look(`${b.day}.${open[0]}`).door }]) || fresh(room.says(s))) {
-              here();
-              if (news("#panel")) yield name;
-              said.add(b.lines[0].t);
-              click(document.querySelector(`[data-room="${m}"]`));
-              yield* listen(room.says(s), `${name}, ${m}`);
-            }
-          } else {
-            const all = b.options(s),
-              top = Math.max(...all.map(W.worth)),
-              good = all.filter((o) => W.worth(o) === top),
-              some = b === wrong ? all.filter((o) => !good.includes(o)) : dice() < wise ? good : all,
-              o =
-                all.find((o) => o.id === first) ??
-                some.find((o) => fresh(o.says)) ??
-                some[Math.floor(dice() * some.length)] ??
-                good[0];
-            m = o.id;
-            if (fresh(b.ask(s)) || fresh(all.map((o) => ({ t: o.text }))) || fresh(o.says)) {
-              here();
-              yield* listen(b.ask(s), name);
-              for (const q of all) said.add(q.text);
-              document.getElementById("chips").replaceChildren();
-              click(document.querySelector(`[data-pick="${m}"]`));
-              yield* listen(o.says, `${name}, ${m}`);
-            }
-          }
-          s = W.move(beats, s, m);
-          did.push(m);
-          /* the notebook, when there is a new note in it or somebody thinks something else */
-          const thinks = ["q", "g", "d"].map((k) => `${far} ${k} ${Math.max(-2, Math.min(5, s[k]))}`),
-            note = b.kind === "rooms" ? [court.look(`${b.day}.${m}`).note(s)] : [];
-          if (!s.end && s.at < beats.length && fresh([...note, ...thinks].map((t) => ({ t })))) {
-            here();
-            document.getElementById("book").click();
-            if (news("#card")) yield `${name}, the notebook`;
-            for (const t of [...note, ...thinks]) said.add(t);
-            goBack();
-          }
+      window.say = (a) => {
+        if (attic.mode === "play") tap(el("say"));
+        for (const [gap, option] of Object.entries(a)) {
+          tap(document.querySelector(`#card [data-gap="${gap}"]`));
+          tap(document.querySelector(`#card [data-pick="${option}"]`));
         }
-        /* how it ended, and what would have been better */
-        go(n, did);
-        court.tick(1);
-        if (news("#panel")) yield `${far ? "river" : "court"} ${n}, the end`;
+        tap(el("ok"));
       };
-      window.weeks = (function* () {
-        for (let n = 1; n <= 1200; n++) for (const far of [0, 1]) yield* look(far, n);
-      })();
+      /* an answer that this clue speaks against, and none of the others */
+      window.against = (clue, others = []) => {
+        const all = attic.c.gaps
+          .reduce((l, g) => l.flatMap((a) => g.options.map((o) => ({ ...a, [g.id]: o.id }))), [{}])
+          .filter((a) => !attic.c.apart || new Set(Object.values(a)).size === attic.c.gaps.length)
+          .filter((a) => is(clue.no, a));
+        return all.find((a) => !others.some((q) => is(q.no, a))) ?? all[0];
+      };
+      /* a day on the calendar, the same one in every year */
+      const D = Date;
+      window.onDay = (n) =>
+        (window.Date = class extends D {
+          constructor(...a) {
+            if (a.length) super(...a);
+            else super(2027, 0, 1 + n, 12);
+          }
+        });
     });
-    for (;;) {
-      const step = await page.evaluate(() => weeks.next().value);
-      if (!step) break;
+    /* the words of a room are in their box, without anything to scroll */
+    const words = async (step) => {
       await see(step);
+      const [high, room, says] = await page.evaluate(() => {
+        const e = document.getElementById("talk");
+        return [e.scrollHeight, e.clientHeight, e.textContent.trim().replace(/\s+/g, " ")];
+      });
+      check(high <= room + 1, `${step}: the box is ${room} high, and the words need ${high}:`, says);
+    };
+
+    /* every caption of the ad */
+    await page.evaluate(() => (tap(document.getElementById("watch")), attic.tick(0.05)));
+    for (const n of [1, 2, 3, 4]) {
+      await see(`the ad, ${n}`);
+      await page.evaluate(() => {
+        const cap = document.getElementById("cap"),
+          was = cap.textContent;
+        for (let i = 0; i < 200 && cap.textContent === was && attic.mode === "ad"; i++) attic.tick(0.05);
+      });
     }
-    /* who you are: with hair, and with a scarf */
-    await page.evaluate(() => court.mirror(court.menu));
-    await see("who you are");
+
+    const ids = await page.evaluate(() => attic.ids),
+      nothing = new Set();
+    for (const id of ids) {
+      await page.evaluate((id) => attic.start(id, true), id);
+      await words(`${id}, new`);
+      const { things, people } = await page.evaluate(() => attic.c);
+      /* everything to see and to hear, and the things behind other things after those */
+      for (let n = 0, left; (left = await page.evaluate(() => attic.todo[0])) && n < 60; n++) {
+        const [a, who] = left.split(">");
+        if (who) await page.evaluate(([a, who]) => ask(a, who), [a, who]);
+        else await page.evaluate((a) => press(a), a.split(":")[0]);
+        await words(`${id}, ${left}`);
+      }
+      /* what everybody says about everything. The words for a thing that means nothing to somebody come once */
+      for (const q of things)
+        for (const p of people) {
+          const key = `${q.id}>${p.who}`,
+            about = await page.evaluate((key) => attic.c.asks[key], key);
+          if (p.says.some((s) => s.lie === q.id)) continue;
+          await page.evaluate(([a, who]) => ask(a, who), [q.id, p.who]);
+          const said = await page.evaluate(() => document.getElementById("words").textContent);
+          if (about || !nothing.has(said)) await words(`${id}, ${key}`);
+          nothing.add(said);
+        }
+      await page.evaluate(() => tap(document.getElementById("notes")));
+      await see(`${id}, the notes`);
+      await page.evaluate(() => goBack());
+      /* and every gap with what fits into it */
+      for (const { id: gap } of await page.evaluate(() => attic.c.gaps)) {
+        await page.evaluate((gap) => {
+          if (attic.mode === "play") tap(document.getElementById("say"));
+          tap(document.querySelector(`#card [data-gap="${gap}"]`));
+        }, gap);
+        await see(`${id}, the gap ${gap}`);
+      }
+
+      /* every reason why an answer can't be, each with as little known as it needs */
+      for (const [n, q] of things.entries()) {
+        if (!q.why) continue;
+        await page.evaluate(
+          ([id, n]) => {
+            attic.start(id, true);
+            const { things } = attic.c,
+              q = things[n];
+            if (q.in || q.with) find();
+            else press(q.id);
+            say(against(q, things.filter((o) => o !== q))); // prettier-ignore
+          },
+          [id, n],
+        );
+        await see(`${id}, not with ${q.id}`);
+      }
+      for (const [i, p] of people.entries())
+        for (const [n, s] of p.says.entries()) {
+          if (!s.why && !s.now?.why) continue;
+          await page.evaluate(
+            ([id, i, n]) => {
+              attic.start(id, true);
+              const p = attic.c.people[i],
+                s = p.says[n],
+                clue = s.now ?? s,
+                rest = [
+                  ...attic.c.things,
+                  ...attic.c.people.flatMap((p) => p.says.map((s) => (s.lie ? (s.now ?? {}) : s))),
+                ].filter((o) => o !== clue);
+              if (s.now || s.with) find();
+              else for (let k = 0; k <= n; k++) press(p.who);
+              say(against(clue, rest));
+            },
+            [id, i, n],
+          );
+          await see(`${id}, not with ${p.who}:${n}`);
+        }
+
+      /* and the end, page by page */
+      await page.evaluate((id) => (attic.start(id, true), find(), say(attic.c.answer)), id);
+      for (let n = 1, more = true; more && n < 6; n++) {
+        await see(`${id}, the end, ${n}`);
+        more = await page.evaluate(() => {
+          if (document.getElementById("ag")) return false;
+          tap(document.getElementById("nx"));
+          return true;
+        });
+      }
+    }
+
+    /* the hints, and answers that come too early */
+    await page.evaluate(() => (attic.start("a1", true), tap(document.getElementById("hint"))));
+    await words("a hint: a thing");
+    await page.evaluate(() => (find((q) => q.includes(":")), tap(document.getElementById("hint"))));
+    await words("a hint: somebody");
+    await page.evaluate(() => (attic.start("a1", true), tap(document.getElementById("notes"))));
+    await see("no notes yet");
+    await page.evaluate(() => (goBack(), tap(document.getElementById("say"))));
+    await see("the answer, still empty");
+    await page.evaluate(() => say(attic.c.answer));
+    await see("too early, many answers");
+    await page.evaluate(() => (attic.start("b2", true), find((q) => q.includes(">")), tap(document.getElementById("hint")))); // prettier-ignore
+    await words("a hint: show it");
+    await page.evaluate(() => say(attic.c.answer));
+    await see("too early, somebody isn't honest");
     await page.evaluate(() => {
-      court.save.look.cut = 4;
-      court.mirror(court.menu);
-      document.querySelector('[data-turn="cut.1"]').click();
+      attic.ids.find((id) => (attic.start(id, true), find(() => attic.left === 2), attic.left === 2));
+      say(attic.c.answer);
     });
-    await see("who you are, with a scarf");
-    /* the start page of the game: nothing yet, something new, and a week that is on, here and across the river */
-    for (const [name, done, on, far] of [
-      ["nothing yet", {}],
-      ["the first week is on", {}, 1],
-      ["the river is new", { spoons: 2 }],
-      ["the river is new, a week is on", { spoons: 2 }, 1],
-      ["both", { spoons: 2, frogs: 2 }],
-      ["both, a week here", { spoons: 2, frogs: 2 }, 1],
-      ["both, a week there", { spoons: 2, frogs: 2 }, 1, true],
+    await see("too early, two answers");
+    await page.evaluate(() => (attic.start("a1", true), find(), tap(document.getElementById("hint"))));
+    await words("a hint: a thought");
+    await page.evaluate(() => tap(document.querySelector("#bag button")));
+    await words("a thing in the hand");
+    await page.evaluate(() => {
+      attic.ids.find((id) => (attic.start(id, true), attic.c.apart));
+      const shared = attic.c.gaps[0].options.find((o) => attic.c.gaps[1].options.some((q) => q.id === o.id)).id;
+      say(Object.fromEntries(attic.c.gaps.map((g) => [g.id, (g.options.find((o) => o.id === shared) ?? g.options[0]).id]))); // prettier-ignore
+    });
+    await see("the same thing twice");
+    await page.evaluate(() => (attic.start("b1", true), goBack()));
+    await see("the pause in the second letter");
+    /* solved, but not at once */
+    await page.evaluate(() => {
+      attic.save.done = {};
+      attic.start("a1", true);
+      find();
+      say({ ...attic.c.answer, [attic.c.gaps[0].id]: attic.c.gaps[0].options.find((o) => o.id !== attic.c.answer[attic.c.gaps[0].id]).id }); // prettier-ignore
+      say(attic.c.answer);
+      for (let n = 0; n < 6 && !document.getElementById("ag"); n++) tap(document.getElementById("nx"));
+    });
+    await see("solved with the second answer");
+
+    /* cases of the day until everything has been missing, said and seen there once */
+    const days = await page.evaluate(() => {
+      const had = new Set(),
+        first = Math.floor(Date.UTC(2027, 0, 1) / 864e5);
+      return [...Array(400).keys()].filter((n) => {
+        const c = attic.daily(first + n),
+          l = [
+            c.intro,
+            c.line,
+            ...c.end,
+            ...c.things.flatMap((q) => [q.name, q.look, q.why]),
+            ...c.people.map((p) => p.says[0].text),
+            ...c.gaps[1].options.map((o) => o.name),
+          ].filter((s) => s && !had.has(s));
+        l.forEach((s) => had.add(s));
+        return l.length;
+      });
+    });
+    const once = new Set();
+    for (const n of days) {
+      const c = await page.evaluate((n) => {
+        onDay(n);
+        attic.menu();
+        attic.start("today", true);
+        return attic.c;
+      }, n);
+      await words(`day ${n}`);
+      for (const [key, s] of [
+        ...c.things.map((q) => [q.id, q.look]),
+        ...c.people.map((p) => [p.who, p.says[0].text]),
+      ]) {
+        await page.evaluate((key) => press(key), key);
+        if (!once.has(s)) await words(`day ${n}, ${key}`);
+        once.add(s);
+      }
+      if (c.things.some((q) => q.why && !once.has(q.why)))
+        for (let k = 0; k < 14; k++) {
+          await page.evaluate(() => tap(document.getElementById("hint")));
+          await words(`day ${n}, hint ${k + 1}`);
+        }
+      for (const q of c.things) once.add(q.why);
+      await page.evaluate(() => tap(document.getElementById("say")));
+      await see(`day ${n}, the answer`);
+      await page.evaluate(() => say(attic.c.answer));
+      await see(`day ${n}, the end`);
+      await page.evaluate(() => tap(document.getElementById("nx")));
+      await see(`day ${n}, done`);
+    }
+
+    /* the menu at every hour, and with every row of days */
+    for (const [letter, from, to] of [
+      [0, 0, 8],
+      [1, 8, 18],
+      [2, 18, 25],
+    ])
+      for (let n = from; n <= to; n++) {
+        await page.evaluate(
+          ([letter, n]) => {
+            attic.save.done = Object.fromEntries(attic.ids.slice(0, n).map((id, i) => [id, 1 + (i % 2)]));
+            attic.menu(letter);
+          },
+          [letter, n],
+        );
+        await see(`the menu: letter ${letter + 1}, ${n} rooms done`);
+      }
+    for (const [what, day, row] of [
+      ["done today", 0, 1],
+      ["done today, some days in a row", 0, 5],
+      ["done yesterday", -1, 1],
+      ["done yesterday, some days in a row", -1, 5],
     ]) {
       await page.evaluate(
-        ([done, on, far]) => {
-          court.save.done = done;
-          if (on) (far ? court.river : court.start)(3, []);
-          else court.save.week = null;
-          court.menu();
+        ([day, row]) => {
+          onDay(0);
+          attic.save.today = { day: Math.floor(Date.UTC(2027, 0, 1) / 864e5) + day, row };
+          attic.menu();
         },
-        [done, on, far],
+        [day, row],
       );
-      await see(`the menu, ${name}`);
+      await see(`the menu: ${what}`);
     }
-    await page.evaluate(() => {
-      for (const id of "scullery goats dungeon duke spoons captain reader inn seat crow lines barrel toll tuesday teacher frogs stay bridge".split(
-        " ",
-      ))
-        court.save.done[id] = 1;
-      court.menu();
-    });
-    await see("the menu, every end");
-    /* a week that went wrong: the way back stands in the menu */
-    await page.evaluate(() => {
-      court.save.week = null;
-      /* whatever comes first, every time: that never ends well */
-      const did = [],
-        W = court.week;
-      court.start(5, []);
-      for (let s = court.state; !s.end && s.at < court.beats.length; s = W.move(court.beats, s, did.at(-1))) {
-        const b = court.beats[s.at];
-        did.push(
-          b.kind === "scene"
-            ? "+"
-            : b.kind === "rooms"
-              ? b.rooms.find((r) => !W.been(s, `${b.day}.${r}`))
-              : b.options(s).sort((x, y) => W.worth(x) - W.worth(y))[0].id,
-        );
-      }
-      court.start(5, did);
-      document.getElementById("lv").click();
-    });
-    await see("the menu, back to a day");
-    /* the fake ad */
-    await page.evaluate(() => {
-      document.getElementById("watch").click();
-      court.tick(0.1);
-    });
-    for (let i = 0; i < 3; i++) {
-      await see(`the ad, ${i + 1}`);
-      await page.evaluate(() => {
-        court.tick(2.2);
-        court.tick(0.1);
-      });
-      await see(`the ad, ${i + 1}, wrong`);
-      await page.evaluate(() => {
-        court.tick(2);
-        court.tick(0.1);
-      });
+
+    /* the letters: each one again, and each one when it comes */
+    for (const [n, done] of [
+      [0, 0],
+      [1, 8],
+      [2, 18],
+    ]) {
+      await page.evaluate(
+        ([n, done]) => {
+          attic.save.done = Object.fromEntries(attic.ids.slice(0, done).map((id) => [id, 2]));
+          attic.menu(n);
+          tap(document.getElementById("read"));
+        },
+        [n, done],
+      );
+      await see(`letter ${n + 1}, and who is who`);
+      if (!n) continue;
+      await page.evaluate(() => (goBack(), tap(document.getElementById("go"))));
+      await see(`letter ${n + 1} comes`);
     }
-    await see("the ad, the end");
   },
 };
 

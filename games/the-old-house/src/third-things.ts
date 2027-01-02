@@ -1,4 +1,5 @@
 // What there is to find with the third letter. Each is drawn around its middle, in the size it has in the room.
+import { figures, t } from "../../../shared/texts.ts";
 import { C, box, curve, done, line, oval, poly, rod, spot, words, type G } from "./brush.ts";
 import { at, paper, script, type Art } from "./things.ts";
 const WOOD = "#a9703f",
@@ -32,7 +33,7 @@ export const sign = (g: G, back = false, free = false) => {
     oval(g, 0, -24, 1.8);
     done(g, STEEL, 1.4);
   } else {
-    words(g, "FOR SALE", 0, -11, 15, "#c9302c", 0);
+    words(g, t("FOR SALE"), 0, -11, 15, "#c9302c", 0);
     if (free) script(g, -28, -2, 56, 2, 6, "#4a5478");
   }
   weed(g, -40, back ? 6 : free ? 12 : -6, 80, back || free ? 26 : 40, back || free ? 20 : 34);
@@ -316,7 +317,7 @@ export const THIRD_ART: Record<string, Art> = {
         line(g, [-3, -9, 3, -9], C.ink, 3);
         g.restore();
       }
-      words(g, "7", 0, 9, 14, C.ink, 0);
+      words(g, figures("7"), 0, 9, 14, C.ink, 0);
     },
   ],
   hooks: [
@@ -325,10 +326,10 @@ export const THIRD_ART: Record<string, Art> = {
     (g) => {
       box(g, -100, -42, 200, 9, 2);
       done(g, WOODD, 2.4);
-      coat(g, -74, "#ffd23a", "Barnaby");
-      coat(g, -25, "#9aa0ac", "Anton");
-      coat(g, 25, "#a9603a", "Linus", true);
-      coat(g, 74, "#d8434e", "Coralie");
+      coat(g, -74, "#ffd23a", t("Barnaby"));
+      coat(g, -25, "#9aa0ac", t("Anton"));
+      coat(g, 25, "#a9603a", t("Linus"), true);
+      coat(g, 74, "#d8434e", t("Coralie"));
     },
   ],
   deadlamp: [
@@ -413,8 +414,8 @@ export const THIRD_ART: Record<string, Art> = {
       g.rotate(0.1);
       box(g, -14, -12, 30, 24, 3);
       done(g, "#fff8e6", 2.2);
-      words(g, "130", 1, 2, 12, "#c9302c", 0);
-      words(g, "kilos", 1, 10, 8, C.ink, 0);
+      words(g, figures("130"), 1, 2, 12, "#c9302c", 0);
+      words(g, t("kilos"), 1, 10, 8, C.ink, 0);
       g.restore();
     },
   ],
@@ -471,7 +472,7 @@ export const THIRD_ART: Record<string, Art> = {
       box(g, -23, -14, 46, 28, 2);
       done(g, WOOD, 2.5);
       line(g, [-20, 8, 20, 9], WOODD, 1.6);
-      words(g, "for A.", 0, 3, 14, "#fff3d6", 0);
+      words(g, t("for A."), 0, 3, 14, "#fff3d6", 0);
     },
   ],
   drip: [
@@ -592,7 +593,7 @@ export const THIRD_ART: Record<string, Art> = {
       at(g, 2, -23, () => handset(g, "#3a3344"), 0.95);
       poly(g, [-34, 2, -26, -6, -14, -2, -18, 5]);
       done(g, "#ffe37d", 2);
-      words(g, "B", -23, 2.4, 8, C.ink, 0);
+      words(g, t("B"), -23, 2.4, 8, C.ink, 0);
     },
   ],
   phone2: [
@@ -627,7 +628,7 @@ export const THIRD_ART: Record<string, Art> = {
     (g) => {
       curve(g, "M-13 -8L13 -8L16 14Q0 19 -16 14Z", 0, 0, "#c98f58", 2.4);
       curve(g, "M-13 -8Q-7 -15 0 -9Q7 -16 13 -8Z", 0, 0, "#b57a44", 2);
-      words(g, "L", 0, 9, 13, "#fff3d6", 0);
+      words(g, t("L"), 0, 9, 13, "#fff3d6", 0);
       for (const [x, y] of [
         [-3, -11],
         [18, 13],

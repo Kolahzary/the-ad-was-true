@@ -1,4 +1,5 @@
 // Everything there is to find. Each is drawn around its middle, in the size it has in the room.
+import { t } from "../../../shared/texts.ts";
 import { MORE } from "./more-things.ts";
 import { THIRD_ART } from "./third-things.ts";
 import { C, box, curve, done, line, oval, poly, spot, words, type G } from "./brush.ts";
@@ -202,7 +203,7 @@ export const ART: Record<string, Art> = {
         oval(g, spot(i, 1) * 26 - 13, -4 + spot(i, 2) * 4 - 2, 3, 2.4);
         done(g, "#a5653a", 1.2);
       }
-      words(g, "Button", 0, 8, 9, "#fff", 0);
+      words(g, t("Button"), 0, 8, 9, "#fff", 0);
     },
   ],
   clock: [
@@ -367,7 +368,7 @@ export const ART: Record<string, Art> = {
       paper(g, 38, 22, "#dfeffb");
       box(g, -16, -8, 12, 15, 2);
       done(g, "#3f74c9", 1.8);
-      words(g, "P", -10, 4, 12, "#fff", 0);
+      words(g, t("P"), -10, 4, 12, "#fff", 0);
       script(g, 0, -3, 15, 3, 4.5, "#4a5478", 0.8);
       g.restore();
     },
@@ -696,7 +697,9 @@ export const ART: Record<string, Art> = {
         g.save();
         g.rotate(-0.1);
         paper(g, 40, 34, "#e2d3a4");
-        words(g, "NEWS", 0, -5, 11, "#4a3a34", 0);
+        /* a longer word for it stays on the paper */
+        g.font = "800 11px 'Baloo 2'";
+        words(g, t("NEWS"), 0, -5, Math.min(11, (11 * 34) / g.measureText(t("NEWS")).width), "#4a3a34", 0);
         script(g, -16, 1, 14, 4, 4, "#6b5a44", 0.6);
         script(g, 3, 1, 14, 4, 4, "#6b5a44", 0.6);
         g.restore();
@@ -1043,7 +1046,7 @@ export const ART: Record<string, Art> = {
       }
       box(g, -11, -40, 22, 9, 2);
       done(g, "#fff", 2);
-      words(g, "TAXI", 0, -32.5, 8, C.ink, 0);
+      words(g, t("TAXI"), 0, -32.5, 8, C.ink, 0);
       for (const x of [-31, 31]) {
         oval(g, x, 15, 11);
         done(g, "#3a3344", 2.6);
