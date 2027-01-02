@@ -150,6 +150,23 @@ const coming: Week[] = [
     nights: [HOT, WET, HOT, WET],
     bad: 2,
   },
+  {
+    /* New: two who snore. Gregor has a cold, so he and Alfons belong in one cabin, and there it gets hot on Tuesday and wet on Thursday. Only
+       Gregor stands the heat. So Nila has to lie alone upstairs by then, for Alfons; on Wednesday she and Gregor change places, and the two
+       snore together; on Thursday Henrik goes down into the wet for her. Four evenings, four changes. */
+    id: "cold",
+    name: "Two who snore",
+    first: "Gregor has a cold and snores, and Alfons comes tomorrow.",
+    beds: [2, 2, 2],
+    people: [{ ...ALFONS, comes: 1 }, { ...GREGOR, minds: HOT | NOISE, snores: true, cold: true }, HENRIK, AMARA, NILA],
+    start: [2, 2, 0, 1, 1],
+    faults: [
+      { cabin: 2, kind: HOT },
+      { cabin: 2, kind: WET },
+    ],
+    nights: [0, HOT, HOT, WET],
+    bad: 2,
+  },
 ];
 export const weeks: Week[] = [...beds, ...money, ...coming];
 export const chapters = [

@@ -24,7 +24,7 @@ import { chapters, weeks } from "./weeks";
 
 /* ---------- state ---------- */
 type Mode = "ad" | "menu" | "plan" | "night" | "day" | "over" | "pause";
-/** The name of the save says nothing of the game's name: that one is not agreed yet. */
+/** The name of the save. It is in the saves of everybody who plays, so it stays. */
 const KEY = "ship";
 let save: {
   done: Record<string, number>;
@@ -144,8 +144,16 @@ const keptFor = (bed: number) => beds.findIndex((b, p) => b === bed && now.d < (
 const itIsKept = (p: number) =>
   t("This bed is kept: {name} comes on {day}.", { name: nameOf(p), day: t(DAYS[week.people[p].comes!]) });
 const tonight = () => {
-  const lines = Object.entries(LINES).flatMap(([kind, [one, two, more]]) => {
-    const who = why.flatMap((k, p) => (k === +kind ? [nameOf(p)] : []));
+  const awake = why.flatMap((k, p) => (k === NOISE ? [loud(p)] : [])),
+    /* two who snore keep different people awake: a sentence for each */
+    reasons: [number, number][] = [
+      [HOT, -1],
+      [WET, -1],
+      ...[...new Set(awake)].map((q): [number, number] => [NOISE, q]),
+    ];
+  const lines = reasons.flatMap(([kind, by]) => {
+    const [one, two, more] = LINES[kind],
+      who = why.flatMap((k, p) => (k === kind && (by < 0 || loud(p) === by) ? [nameOf(p)] : []));
     if (!who.length) return [];
     return [
       t(who.length === 1 ? one : who.length === 2 ? two : more, {
@@ -153,7 +161,7 @@ const tonight = () => {
         a: who[0],
         b: who[1] ?? "",
         n: who.length,
-        loud: +kind === NOISE ? nameOf(loud(why.indexOf(NOISE))) : "",
+        loud: by < 0 ? "" : nameOf(by),
       }),
     ];
   });
@@ -695,12 +703,13 @@ cv.addEventListener("pointerup", (e) => {
   if (!dragged) {
     /* a tap only says who it is: whoever wants to get to know them all taps one after the other */
     picked = picked === p ? -1 : p;
-    const { who, leaves, need } = week.people[p];
+    const { who, leaves, need, cold } = week.people[p];
     note =
       picked < 0
         ? ""
         : [
             t(S.CREW[who].is),
+            cold ? t("{name} has a cold: this week he snores too, and no noise wakes him.", { name: nameOf(p) }) : "",
             leaves === undefined ? "" : t("Goes ashore on {day}.", { day: t(DAYS[leaves]) }),
             now.left[p]
               ? t(

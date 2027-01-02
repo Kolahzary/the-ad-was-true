@@ -1412,6 +1412,83 @@ const gumAndNoise = async (page, check, look) => {
     await text(),
   );
 };
+/** What the visits of Quiet nights at sea do again and again. */
+const atSea = async (page) => {
+  await toShip(page);
+  const move = await overBeds(page);
+  return {
+    move,
+    begin: (id, anew) => page.evaluate(([id, anew]) => ship.start(id, anew), [id, anew]),
+    now: () =>
+      page.evaluate(() => ({
+        beds: ship.beds.join(""),
+        d: ship.state.d,
+        ill: ship.why.filter(Boolean).length,
+        bad: ship.state.bad,
+        purse: ship.state.purse,
+        left: ship.state.left.join(""),
+        say: document.getElementById("say").textContent,
+        card: document.getElementById("card").hidden ? "" : document.querySelector("#card h2").textContent,
+      })),
+    tapOn: async (who) =>
+      page.touchscreen.tap(
+        ...(await page.evaluate((who) => ship.at(ship.beds[ship.week.people.findIndex((p) => p.who === who)]), who)),
+      ),
+    goodNight: async () => {
+      await page.click("#sleep");
+      await page.evaluate(() => {
+        for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+      });
+    },
+  };
+};
+/** Quiet nights at sea: Gregor has a cold and snores as well. Once with both of them beside somebody else, and then the good way. */
+const twoWhoSnore = async (page, check, look) => {
+  const { move, begin, now, tapOn, goodNight } = await atSea(page),
+    fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page));
+  await begin("cold");
+  await fits("on Monday");
+  check(
+    (await now()).say === "Everybody will sleep well tonight. Gregor has a cold and snores, and Alfons comes tomorrow.",
+    "Monday evening says",
+    (await now()).say,
+  );
+  await look("Gregor has a cold");
+  await tapOn("gregor");
+  check(
+    (await now()).say.endsWith("Gregor has a cold: this week he snores too, and no noise wakes him."),
+    "a tap on Gregor says",
+    (await now()).say,
+  );
+  await fits("with Gregor's description");
+  await look("what Gregor has");
+  await move(5, 3);
+  await goodNight();
+  await move(4, 1);
+  check(
+    (await now()).say === "Henrik can't sleep: Alfons snores. Amara can't sleep: Gregor snores.",
+    "with two who snore in two cabins:",
+    (await now()).say,
+  );
+  await look("two cabins awake");
+  await begin("cold", true);
+  for (const [evening, from, to] of [
+    ["Monday", 0, 3],
+    ["Tuesday", 4, 1],
+    ["Wednesday", 5, 0],
+    ["Thursday", 5, 3],
+  ]) {
+    await move(from, to);
+    const s = await now();
+    check(s.ill === 0 && !s.card, evening, "with the best change:", JSON.stringify(s));
+    await fits(evening);
+    if (evening === "Wednesday") await look("both snore together");
+    await goodNight();
+  }
+  const s = await now();
+  check(s.card === "The harbour!" && s.bad === 0, "two who snore:", JSON.stringify(s));
+  check((await page.evaluate(() => ship.save.done.cold)) === 3, "stars after no bad night");
+};
 /** Quiet nights at sea: Alfons comes on Tuesday and his bed is kept, Amara goes ashore and hers is free. Then an exam, once after too little sleep. */
 const comingAndGoing = async (page, check, look) => {
   const open = () => toShip(page),
@@ -10359,6 +10436,7 @@ for (const size of SIZES) {
     jobs.push({ few: true, run: (b) => visit(b, "two fingers", size, true, twoFingers) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "a week at sea", size, false, aWeekAtSea) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "gum and noise", size, false, gumAndNoise) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "two who snore", size, false, twoWhoSnore) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "week left", size, false, weekLeft) });
   if (games.includes("quiet-nights"))
     jobs.push({ run: (b) => visit(b, "coming and going", size, false, comingAndGoing) });

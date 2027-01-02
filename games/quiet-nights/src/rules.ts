@@ -11,6 +11,8 @@ export interface Person {
   /** What they sleep through, as bits. */
   minds: number;
   snores?: boolean;
+  /** Snores only this week, and hears no noise: the page says why. */
+  cold?: boolean;
   /** Coins for a day of work. */
   earn?: number;
   /** So many days they have to learn. Without money there is nothing to earn, so every good night is one: three at most. */
