@@ -106,7 +106,7 @@ export const LEVELS = {
     save: "twoslide",
     from: "slides.ts",
     list: (m) => m.slides,
-    but: ["name", "text", "place", "star", "cuts", "gold"],
+    but: ["name", "text", "place", "star", "cuts", "gold", "ways", "also"],
   },
   "the-last-chest": { save: "chest", from: "levels.ts", but: ["hint"] },
   "quiet-nights": { save: "ship", from: "weeks.ts", list: (m) => m.weeks },
@@ -163,7 +163,7 @@ export const SETS = {
   "the-sushi-belt": [30, 15],
   "the-winter-clearing": [4, 6, 3],
   "three-tools": [30, 15],
-  "two-down-the-slide": [10],
+  "two-down-the-slide": [10, 10],
   "under-the-sand": [10, 12, 10],
   "whole-cakes-only": [36, 15],
 };
