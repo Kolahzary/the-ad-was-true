@@ -10,7 +10,7 @@
     "planck": "1.5.1"
   },
   "devDependencies": {
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.28.2"
   },
   "texts": {
     "main.ts": [

@@ -3,6 +3,7 @@
 //   POST /  { do: "add", who, all: [[seconds ago, game, level, version, what, stars, try, place, games, app, language], ...] }
 //               the language is missing in what older versions send
 //           { do: "ways", who, all: [[game, level, version, how it was played], ...] }
+//           { do: "likes", who, all: [[game, 1 or -1 or 0 to take it back, place, language], ...] }
 //           { do: "delete", who }
 //   They give { taken } and { deleted: true }, with 200. Anything else has { error }.
 
@@ -39,6 +40,8 @@ const MOST = 200,
   /** Ways in one go, and how long one may be, as in shared/results.js. */
   WAYS = 8,
   LONG = 4000,
+  /** Hearts in one go, as in shared/results.js. */
+  LIKES = 100,
   /** So many are kept of a level, for each number of stars and for lost ones. */
   ENOUGH = 10,
   /** Tries beyond this are all the same to us. */
@@ -67,8 +70,12 @@ type Row = [
   lang?: string,
 ];
 type Way = [game: string, level: string, version: string, way: string];
+type Like = [game: string, heart: number, place: string, lang: string];
 type Asked =
-  { do: "delete"; who: string } | { do: "add"; who: string; all: Row[] } | { do: "ways"; who: string; all: Way[] };
+  | { do: "likes"; who: string; all: Like[] }
+  | { do: "delete"; who: string }
+  | { do: "add"; who: string; all: Row[] }
+  | { do: "ways"; who: string; all: Way[] };
 /** Exactly what packed() in try.ts of the two games writes. Whether it fits the level is seen when it is read, see ways.mjs. */
 const WAY: Record<string, RegExp> = {
   "pull-the-pin":
@@ -108,6 +115,16 @@ const row = (r: unknown): r is Row => {
         : what === "had" && stars > 0 && attempt === 0)
   );
 };
+/** Any name a game could have: the list of levels misses games without levels. */
+const like = (r: unknown): r is Like =>
+  Array.isArray(r) &&
+  r.length === 4 &&
+  typeof r[0] === "string" &&
+  /^[a-z][a-z-]{2,39}$/.test(r[0]) &&
+  [1, -1, 0].includes(r[1]) &&
+  ["web", "telegram", "app"].includes(r[2]) &&
+  typeof r[3] === "string" &&
+  /^[a-z]{2}$/.test(r[3]);
 /** What was asked, or null if it doesn't look exactly like something of ours. */
 const understood = (text: string): Asked | null => {
   let q: { do?: unknown; who?: unknown; all?: unknown } | null;
@@ -120,6 +137,7 @@ const understood = (text: string): Asked | null => {
   if (q.do === "delete") return { do: "delete", who: q.who };
   if (!Array.isArray(q.all) || !q.all.length) return null;
   if (q.do === "ways" && q.all.length <= WAYS && q.all.every(way)) return { do: "ways", who: q.who, all: q.all };
+  if (q.do === "likes" && q.all.length <= LIKES && q.all.every(like)) return { do: "likes", who: q.who, all: q.all };
   if (q.do === "add" && q.all.length <= MOST && q.all.every(row)) return { do: "add", who: q.who, all: q.all };
   return null;
 };
@@ -197,6 +215,20 @@ const addWays = (who: string, all: Way[], env: Env) =>
       ).bind(who, w[0], w[1], w[2], starsIn(w), w[3], day),
     ),
   );
+/** The last word counts. */
+const addLikes = (who: string, all: Like[], env: Env) =>
+  write(env, all.length, (day) => [
+    env.DB.prepare(
+      `INSERT INTO likes (who, game, heart, at, place, lang)
+        SELECT ?1, json_extract(value, '$[0]'), json_extract(value, '$[1]'), ?2, json_extract(value, '$[2]'), json_extract(value, '$[3]')
+        FROM json_each(?3) WHERE json_extract(value, '$[1]') <> 0 AND (SELECT n FROM days WHERE day = ?4) <= ${A_DAY}
+        ON CONFLICT (who, game) DO UPDATE SET heart = excluded.heart, at = excluded.at, place = excluded.place, lang = excluded.lang`,
+    ).bind(who, Math.floor(Date.now() / 1000), JSON.stringify(all), day),
+    env.DB.prepare(
+      `DELETE FROM likes WHERE who = ?1
+        AND game IN (SELECT json_extract(value, '$[0]') FROM json_each(?2) WHERE json_extract(value, '$[1]') = 0)`,
+    ).bind(who, JSON.stringify(all)),
+  ]);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -221,12 +253,15 @@ export default {
       if (!q) return say(400, { error: "Not understood." });
       if (from === null && q.do === "add" && !q.all.every(([, , , , , , , place]) => place === "app"))
         return say(403, { error: "Not from here." });
+      if (from === null && q.do === "likes" && !q.all.every(([, , place]) => place === "app"))
+        return say(403, { error: "Not from here." });
       if (q.do === "delete") {
         await env.DB.batch(
-          ["results", "ways"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE who = ?1`).bind(q.who)),
+          ["results", "ways", "likes"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE who = ?1`).bind(q.who)),
         );
         return say(200, { deleted: true });
       }
+      if (q.do === "likes") return say(...(await addLikes(q.who, q.all, env)));
       if (q.do === "ways") {
         const all = await levels(env.LEVELS, q.all);
         return say(...(all.length ? await addWays(q.who, all, env) : ([200, { taken: 0 }] as [number, object])));
