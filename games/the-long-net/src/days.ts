@@ -282,7 +282,7 @@ export const chapters: Chapter[] = [
         fish: 130,
         soup: 60,
         light: "noon",
-        swim: 50,
+        swim: 20,
         red: 0.1,
         stones: [
           [0.6, -6, 1],
@@ -312,8 +312,8 @@ export const chapters: Chapter[] = [
         swim: 420,
         red: 0.25,
         little: [
-          [-4.8, -4.6, 16],
-          [0.2, -7.6, 18],
+          [-4.2, -4.2, 18],
+          [-0.4, -6.2, 20],
         ],
         stars: [150, 240],
       },
@@ -333,9 +333,9 @@ export const chapters: Chapter[] = [
           stay: 7,
           n: 130,
           at: [
-            [-1.8, -3.6],
-            [3.8, -9],
+            [4.2, -4.6],
             [-4.4, -9],
+            [3.8, -9],
           ],
         },
         stars: [165, 250],
@@ -358,7 +358,7 @@ export const chapters: Chapter[] = [
         swim: 480,
         red: 0.3,
         jelly: 8,
-        stars: [160, 240],
+        stars: [150, 240],
       },
       {
         id: "old",

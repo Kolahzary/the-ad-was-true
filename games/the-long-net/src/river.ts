@@ -182,6 +182,9 @@ export const swim = (c: Camp, dt: number) => {
           v = d < 1.8 ? 1.4 : 2.7;
         }
       } else if (f.old && d < 12) {
+        /* it says so, but not all the time */
+        if (f.fled === undefined || c.t > f.fled) c.ev.push({ e: "saw", x: f.x, z: f.z });
+        f.fled = c.t + 12;
         /* it has seen many nets */
         to = Math.atan2(dz, dx);
         v = 5.4;
