@@ -55,10 +55,13 @@ export const openComments = (number) => {
 
 /** What was said below the description, [{ id, who, at, text }], the oldest first. GitHub doesn't know which of it is
     answered, and neither do we: everybody here writes with the same account. So somebody has to read it. */
-export const said = (number) =>
-  gh(`repos/{owner}/{repo}/issues/${number}/comments?per_page=100`, "--paginate", "--slurp")
-    .flat()
-    .map((c) => ({ id: String(c.id), who: c.user?.login ?? "somebody", at: c.created_at, text: c.body }));
+export const said = (number) => {
+  const all = [];
+  /* page by page by hand: older versions of the GitHub CLI can't put the pages together */
+  for (let page = 1, got; page === 1 || got.length === 100; page++)
+    all.push(...(got = gh(`repos/{owner}/{repo}/issues/${number}/comments?per_page=100&page=${page}`)));
+  return all.map((c) => ({ id: String(c.id), who: c.user?.login ?? "somebody", at: c.created_at, text: c.body }));
+};
 /** One line about it, or nothing. */
 export const general = (all) => {
   const last = all.at(-1);
