@@ -46,7 +46,7 @@ let save: Save = { done: {}, whole: {}, pearl: {}, seen: false, today: { day: 0,
   inked = false,
   falls = 0,
   /** What took the last heart. */
-  hurtBy: "bite" | "sting" | "net" = "bite",
+  hurtBy: "bite" | "dark" | "sting" | "net" = "bite",
   mouth = 0,
   grown = 0,
   jolt = 0,
@@ -190,7 +190,7 @@ const note = (n: S.Note) => {
     }
   }
   if (n.t === "bite" || n.t === "sting" || n.t === "net") {
-    hurtBy = n.t;
+    hurtBy = n.t === "bite" && n.dark ? "dark" : n.t;
     play(n.t === "bite" ? "bite" : "sting");
     jolt = 1;
     bits.burst(x, y, 22, [...FOAM, "#ff6fa3"], 170, -60, v.u * 0.13, 1, 0);
@@ -199,19 +199,21 @@ const note = (n: S.Note) => {
       say(
         n.t === "net"
           ? "The net! You are too big to slip through now."
-          : n.t === "bite"
-            ? [
-                "Bleh! You taste of shrimp, and are spat out again.",
-                has("o") && !has("k")
-                  ? "Spat out again. Get out of sight, into the black ink."
-                  : "Spat out again. Get out of sight, behind a rock or into the kelp.",
-                "You don't taste any better the third time.",
-              ][s.bites % 3]
-            : w?.kind === "spike"
-              ? "Thorns! Those are only soft from behind."
-              : w?.kind === "jelly"
-                ? "Jellyfish sting, no matter how big you are."
-                : "That was a sea urchin. Nobody eats those.",
+          : hurtBy === "dark"
+            ? "They came to look where they saw you last. Don't wait in there, swim on."
+            : n.t === "bite"
+              ? [
+                  "Bleh! You taste of shrimp, and are spat out again.",
+                  has("o") && !has("k")
+                    ? "Spat out again. Get out of sight, into the black ink."
+                    : "Spat out again. Get out of sight, behind a rock or into the kelp.",
+                  "You don't taste any better the third time.",
+                ][s.bites % 3]
+              : w?.kind === "spike"
+                ? "Thorns! Those are only soft from behind."
+                : w?.kind === "jelly"
+                  ? "Jellyfish sting, no matter how big you are."
+                  : "That was a sea urchin. Nobody eats those.",
         3.5,
       );
     }
@@ -227,7 +229,8 @@ const note = (n: S.Note) => {
   if (n.t === "ink") {
     play("ink");
     bits.burst(x, y, 16, ["#1c1640", "#2f2763", "#4a3f8a"], 130, -20, v.u * 0.16, 1, 0);
-    if (mode === "play" && !inked) say("Dark! As long as you stay in it, nobody sees you.", 3.5);
+    if (mode === "play" && !inked)
+      say("Dark! Nobody sees you now. But don't stay where you are, they come to look there.", 5);
     inked = true;
   }
   if (n.t === "wake") (play("shark"), mode === "play" && say("He is awake! Out of his sight, quickly.", 3));
@@ -247,6 +250,10 @@ const LOST = {
     "The others say: nice try. You were almost lunch yourself.",
     "Even small fish need a break. Then on.",
     "You float home on your back, and think of a better way.",
+  ],
+  dark: [
+    "Spat out for good",
+    "They came to look where they saw you last, and you were still there. Make it dark, and then be somewhere else.",
   ],
   sting: [
     "One sting too many",
@@ -272,7 +279,7 @@ const ended = () => {
     falls++;
     const far = foeSize() + 1 - s.size;
     card(
-      `<h2>${LOST[hurtBy][0]}</h2><p>${LOST[hurtBy][1 + (falls % 3)]} ${far > 1 ? "" : far === 1 ? `And you were almost bigger than ${now.foe}.` : `And you were bigger than ${now.foe} already!`}</p><button class="go" id="ag">Again</button><div class="two"><button id="lv">All seas</button></div>`,
+      `<h2>${LOST[hurtBy][0]}</h2><p>${LOST[hurtBy][1 + (falls % (LOST[hurtBy].length - 1))]} ${far > 1 ? "" : far === 1 ? `And you were almost bigger than ${now.foe}.` : `And you were bigger than ${now.foe} already!`}</p><button class="go" id="ag">Again</button><div class="two"><button id="lv">All seas</button></div>`,
     );
     $("ag").onclick = () => start(now.id);
     $("lv").onclick = menu;
@@ -324,7 +331,7 @@ const TOLD: [string, (p: S.Plan) => boolean][] = [
     (p) => p.map.some((r) => /[TU]/.test(r)),
   ],
   [
-    "The octopus makes it dark when you come close, and then he needs a rest. Nobody sees you in his ink, at any size.",
+    "The octopus makes it dark when you come close, and then he needs a rest. Nobody sees you in his ink, at any size. But whoever was after you comes to look where you were.",
     () => has("o"),
   ],
   ["Kelp hides you, up to middle size.", (p) => p.map.some((r) => r.includes("k"))],

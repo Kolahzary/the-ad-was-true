@@ -209,6 +209,26 @@ const no = (...a) => (bad++, console.error("  ", ...a)),
   is(r.ink[0].x - from > 2.5, true, "the ink goes with the stream");
   pull(r, 0, 0, 3);
   is(r.ink[0].x < 7.5, true, "and not into the rock");
+  /* somebody was after you before it got dark, and comes to look: whoever waits there is bitten, and it is told that it was in the ink */
+  for (const away of [0, 1]) {
+    const s = big(
+        tank(["............", "............", "...@o...B...", "............", "............"], {
+          hunters: { A: 6, B: 5 },
+        }),
+        1,
+      ),
+      b = s.fish.find((f) => f.kind === "hunter" && !f.boss),
+      bites = [];
+    Object.assign(b, { a: Math.PI, ends: [b.ends[0], b.ends[0]], mood: "hunt", t: 7, tx: s.x, ty: s.y });
+    s.safe = 0;
+    for (let n = 0; n < 60; n++)
+      S.step(s, away ? -0.4 : 0, away ? -1 : 0, 0.05, (k) => k.t === "bite" && bites.push(k.dark));
+    is(
+      bites.join(),
+      away ? "" : "true",
+      away ? "whoever swims on isn't bitten" : "whoever waits in the ink is bitten there",
+    );
+  }
   /* what stings, stings in the dark too */
   const j = tank(["@.o..j......"]);
   j.safe = 0;

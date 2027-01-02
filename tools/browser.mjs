@@ -8016,7 +8016,45 @@ const blackInk = async (page, check, look) => {
   await look("in the ink");
   const rules = await page.evaluate(() => (goBack(), document.getElementById("card").textContent));
   check(rules.includes("Nobody sees you in his ink"), "the rules say nothing about the octopus", rules);
+  /* the card comes in from above */
+  const still = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect.getTiming().iterations === Infinity)); // prettier-ignore
+  await still();
+  const fits = () =>
+    page.evaluate(() => {
+      const c = document.getElementById("card"),
+        b = c.getBoundingClientRect();
+      return b.top >= 0 && b.bottom <= innerHeight && c.scrollWidth <= c.clientWidth;
+    });
+  check(await fits(), "the rules leave the screen");
   await look("the rules with an octopus");
+  /* somebody was after you before it got dark. Whoever waits in the ink is bitten there, and hears why, also on the card at the end */
+  for (const hearts of [3, 1]) {
+    const bitten = await page.evaluate((hearts) => {
+      reef.start(reef.ids[25]);
+      const { s } = reef,
+        o = s.fish.find((f) => f.kind === "octopus"),
+        h = s.fish.find((f) => f.kind === "hunter");
+      Object.assign(s, { x: o.x, y: o.y, safe: 0, hearts });
+      reef.pull = [0.01, 0];
+      reef.tick(0.05);
+      Object.assign(h, { x: o.x + 1.6, y: o.y, a: Math.PI, mood: "hunt", t: 7, tx: o.x, ty: o.y });
+      for (let n = 0; n < 60 && s.hearts === hearts; n++) reef.tick(0.05);
+      const says = document.getElementById("say").textContent;
+      for (let n = 0; n < 80 && s.over; n++) reef.tick(0.05);
+      return { left: s.hearts, ink: s.ink.length, says, card: document.getElementById("card").textContent };
+    }, hearts);
+    check(bitten.left === hearts - 1 && bitten.ink, "nobody comes into the ink", JSON.stringify(bitten));
+    check(
+      hearts > 1
+        ? bitten.says.startsWith("They came to look where they saw you last.")
+        : bitten.card.includes("and you were still there"),
+      "bitten in the ink, and it says",
+      JSON.stringify(bitten),
+    );
+    if (hearts === 1) await still();
+    check(hearts > 1 || (await fits()), "the card at the end leaves the screen");
+    await look(hearts > 1 ? "bitten in the ink" : "lost in the ink");
+  }
   /* every new sea, as it begins */
   for (const i of [26, 27, 28, 29, 30, 31, 32, 33, 34]) {
     await page.evaluate((i) => {

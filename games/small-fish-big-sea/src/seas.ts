@@ -1009,7 +1009,7 @@ export const CHAPTERS: { title: string; blurb: string; seas: Plan[] }[] = [
         id: "f1",
         name: "A fright",
         foe: "Pale Petra",
-        first: "Swim close to the octopus. He gets a fright, and nobody sees you in his ink.",
+        first: "Swim close to the octopus. He gets a fright, and nobody sees you in his ink. Then swim on.",
         hunters: { A: 3, B: 4, C: 4 },
         map: [
           "####........####",
