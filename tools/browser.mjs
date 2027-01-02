@@ -384,6 +384,140 @@ const noBarracks = async (page, check, look) => {
     await look(built ? "with a barracks" : "without a barracks");
   }
 };
+/** Hold the path: the islands without gold and with iron gates say what is different there, and a card says what was missing. */
+const ironGate = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}hold-the-path/index.html`);
+  await page.waitForFunction(() => window.hold?.g);
+  /* somebody had finished all ten */
+  await page.evaluate((ids) => {
+    localStorage.holdpath = JSON.stringify({ stars: Object.fromEntries(ids.map((id) => [id, 3])), tries: {}, map: 9 });
+  }, "snow meadow desert swamp lava blossom autumn stone night storm".split(" "));
+  await page.reload();
+  await page.waitForFunction(() => window.hold?.mode === "ad" || window.hold?.mode === "menu");
+  await page.evaluate(() => hold.menu());
+  const total = await page.textContent("#total");
+  check(total.includes("3 new islands are waiting!"), "the menu says", total);
+  check((await page.textContent("#go")).includes("Poor orcs"), "the first new island is not offered");
+  check(await page.locator('[data-m="10"]').isEnabled(), "the first new island is closed");
+  await look("menu");
+  await page.locator('[data-m="10"]').scrollIntoViewIfNeeded();
+  await look("tiles");
+  const start = (i) =>
+      page.evaluate((i) => {
+        hold.play(i);
+        hold.skipIntro();
+        hold.g.raid.cd = hold.g.wave.cd = 1e9;
+      }, i),
+    /* time passes in steps of the game, and what happened is told at once */
+    pass = (s) =>
+      page.evaluate((s) => {
+        for (let i = 0; i < s * 60; i++) hold.g.step();
+      }, s),
+    shows = (id, what) =>
+      page
+        .waitForFunction(([id, what]) => document.getElementById(id).textContent.includes(what), [id, what], {
+          timeout: 15000,
+        })
+        .catch(async () => check(false, id, "says", await page.textContent(`#${id}`), "and not", what)),
+    lose = async (what, set) => {
+      await page.evaluate(set);
+      await page.evaluate(() => (hold.g.over = "lose"));
+      await page.waitForSelector("#re:visible");
+      const says = await page.textContent("#card");
+      check(says.includes(what), "the card says", says, "and not", what);
+    };
+  const barracks = () => (hold.g.sites.find((s) => s.type === "barracks").level = 1);
+  await start(10);
+  await shows("tip", "These orcs carry no gold");
+  await look("poor orcs");
+  await page.evaluate(() => {
+    hold.g.coins.length = 0;
+    hold.g.purse = 0;
+  });
+  await pass(5);
+  await shows("news", "All the gold is used up");
+  await lose("Barracks and cannons first", barracks);
+  await look("no gold left");
+  await start(11);
+  await shows("tip", "Only powder opens an iron gate");
+  await shows("fortN", "Iron gate");
+  await page.evaluate(() => {
+    const { g } = hold,
+      s = g.sites.find((s) => s.type === "cart");
+    Object.assign(g.hero, { x: s.x, y: s.y });
+    g.purse = 150;
+  });
+  await page.waitForFunction(() => hold.g.cart, null, { timeout: 15000 });
+  await shows("tip", "Walk beside the powder cart to push it");
+  await look("cart");
+  const from = await page.evaluate(() => {
+    const { g } = hold;
+    g.units = [];
+    Object.assign(g.hero, { x: g.cart.x + 0.9, y: g.cart.y + 0.9 });
+    return g.cart.s;
+  });
+  await page.waitForFunction((from) => hold.g.cart.s > from + 0.2, from, { timeout: 15000 });
+  await look("pushing");
+  await page.evaluate(() => {
+    hold.g.foe("brute", hold.g.cart.s + 1).hp = 1e6;
+    hold.g.hero.hp = 1e6;
+  });
+  await shows("tip", "Orcs are in the way of the cart");
+  await look("in the way");
+  await page.evaluate(() => (hold.g.cart.hp = 0));
+  await shows("news", "The cart blew up too early!");
+  await lose("push it behind them", barracks);
+  await look("blown up");
+  await start(11);
+  await lose("Pay for it, and push it", barracks);
+  /* all the way to the gate */
+  await start(11);
+  await page.evaluate(() => {
+    const { g } = hold,
+      s = g.sites.find((s) => s.type === "cart");
+    Object.assign(g.hero, { x: s.x, y: s.y });
+    g.purse = 150;
+    while (!g.cart) g.step();
+    g.cart.s = g.forts[0].s - 4.5;
+    g.step();
+    Object.assign(g.hero, { x: g.cart.x + 1, y: g.cart.y + 0.5 });
+  });
+  await page.waitForTimeout(700);
+  await look("gate");
+  await page.evaluate(() => {
+    const { g } = hold;
+    while (g.cart && g.t < 200) {
+      g.units = [];
+      Object.assign(g.hero, { x: g.cart.x + 1, y: g.cart.y });
+      g.step();
+    }
+  });
+  check(await page.evaluate(() => hold.g.front === 1), "the cart does not open the gate");
+  await shows("news", "Fort destroyed!");
+  await look("open");
+  await start(12);
+  await shows("tip", "Save enough for the cart");
+  await lose("save for the cart", barracks);
+  await look("last powder");
+  /* only the last island ends the game */
+  for (const [i, title] of [
+    [9, "The path is yours"],
+    [10, "The path is yours"],
+    [11, "The path is yours"],
+    [12, "You beat the ad!"],
+  ]) {
+    await start(i);
+    await page.evaluate(() => (hold.g.over = "win"));
+    await page.waitForSelector("#re:visible");
+    check((await page.textContent("#card")).includes(title), "island", i + 1, "ends without", title);
+  }
+  await page.evaluate(() => hold.menu());
+  check(!(await page.textContent("#total")).includes("waiting"), "islands wait although the last one is won");
+  check((await page.textContent("#go")).includes("The last powder"), "the island played last is not offered again");
+  /* a version with ten islands looks the number up in its own list, and had no menu with a bigger one */
+  const kept = await page.evaluate(() => JSON.parse(localStorage.holdpath).map);
+  check(kept <= 9, "an older version would not find island", kept + 1);
+};
 /** Whole cakes only: also after Today's counter the card says how many plates are enough for one more star. */
 const fewerPlates = async (page, check, look) => {
   await page.goto(`${origin}${SITE}whole-cakes-only/index.html`);
@@ -8326,7 +8460,7 @@ const whoAmI = async (page, check, look) => {
     });
   /* the camera moves with the pictures: on a busy computer the next one can take longer than any fixed time */
   const drawn = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 13; i++) {
     await page.evaluate((i) => {
       hold.play(i);
       hold.skipIntro();
@@ -11404,6 +11538,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "back to a station", size, false, backToAStation) });
   if (games.includes("save-the-dog")) jobs.push({ run: (b) => visit(b, "empty pot", size, false, emptyPot) });
   if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "no barracks", size, false, noBarracks) });
+  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "iron gate", size, false, ironGate) });
   if (games.includes("whole-cakes-only")) jobs.push({ run: (b) => visit(b, "fewer plates", size, false, fewerPlates) });
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
