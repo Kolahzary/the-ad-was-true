@@ -1,4 +1,5 @@
 // The people, the bear, trees, houses and goods, drawn in code. One cell is 40 wide. Things stand with their feet at (x, y).
+import { figures, t } from "../../../shared/texts.ts";
 import { C, box, curve, done, line, mix, oval, poly, rod, spot, words, type G } from "./brush.ts";
 import type { Good, Kind } from "./rules.ts";
 export const U = 40;
@@ -891,7 +892,7 @@ export const price = (g: G, x: number, y: number, o: SignLook) => {
   g.scale(beat(o), beat(o));
   if (o.good) good(g, o.good, -10, 15, o.good === "chair" ? 0.7 : 0.55);
   else coin(g, -12, 15, 5.5);
-  words(g, `${o.left}`, 6, 21, 17, "#fff", 4.5);
+  words(g, figures(o.left), 6, 21, 17, "#fff", 4.5);
   g.restore();
 };
 export const sign = (g: G, x: number, y: number, o: SignLook) => {
@@ -920,7 +921,9 @@ export const sign = (g: G, x: number, y: number, o: SignLook) => {
     /* a small flag: this one, or that one */
     box(g, -23, -44, 46, 24, 8);
     done(g, "#ffd9e2", 2.2);
-    words(g, "or", -10, -27, 14, C.ink, 0);
+    /* a longer word is smaller: beside it stands the other sign */
+    g.font = "800 14px 'Baloo 2'";
+    words(g, t("or"), -10, -27, Math.min(14, (14 * 25) / g.measureText(t("or")).width), C.ink, 0);
     g.save();
     g.translate(11, -32);
     g.scale(0.52, 0.52);

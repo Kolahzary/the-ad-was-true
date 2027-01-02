@@ -1,7 +1,7 @@
 // The 3D view: one slide, two rings, and one camera for each player. The second player sits opposite, so that half is upside down.
-import { clamp, still } from "../../../shared/kit.ts";
+import { clamp, still, t } from "../../../shared/kit.ts";
 import { T, copy, forget, shadow, sprite } from "../../../shared/solid.ts";
-import { LOOKS, NAMES, type Look } from "./look";
+import { LOOKS, type Look } from "./look";
 import { arch, arrow, balloons, cloth, duck, figure, flag, jet, lamp, pad, props, type Figure } from "./models";
 import { guess, windAt, type Race, type Rider } from "./race";
 import { STEP, bowl, place, spotAt, under, type Slide, type Spot } from "./slide";
@@ -105,7 +105,10 @@ export const size = () => {
 const tag = (name: string) => {
   if (!tags.has(name)) {
     const s = sprite("tag" + name, 2.6, (g) => {
-      g.font = '800 25px "Baloo 2", sans-serif';
+      const size = (px: number) => (g.font = `800 ${px}px "Baloo 2", sans-serif`);
+      size(25);
+      /* a longer word gets smaller letters, the sign stays as it is */
+      size(Math.min(25, (25 * 120) / g.measureText(name).width));
       g.textAlign = "center";
       g.fillStyle = "#1b2340";
       g.beginPath();
@@ -484,7 +487,7 @@ export interface Show {
   blind: boolean;
 }
 const tagOf = (show: Show, i: number) => {
-  const name = show.names?.[i] ?? (show.who[i] === 2 ? NAMES[2] : "");
+  const name = show.names?.[i] ?? (show.who[i] === 2 ? t("Computer") : "");
   return name ? tag(name) : null;
 };
 const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
