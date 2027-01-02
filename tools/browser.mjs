@@ -7033,6 +7033,31 @@ const lastTables = async (page, check, look) => {
   check(word === "1 of 1", "the card of a bottle that stands there says", word);
   await look("one of each");
 
+  /* the wasps ate the cake: whoever has no ketchup on the cake stand is told to put one there */
+  for (const up of ["", "popcorn", "ketchup"]) {
+    await sit("stand");
+    const text = await page.evaluate((up) => {
+      const tw = picnic.PLATES.map((_, i) => (i === 0 && up ? [up, 1] : null));
+      picnic.newGame({ wave: 3, coins: 0, lost: 7, perks: {}, started: true, tw });
+      const { G } = picnic;
+      picnic.startWave();
+      G.by = { ant: 1, wasp: 8 };
+      G.over = "lose";
+      picnic.FX.lose();
+      return G.over;
+    }, up);
+    await page.waitForSelector("#eMain");
+    const says = await page.locator("#modal p").first().textContent();
+    check(
+      text &&
+        says.includes("The wasps took 8 slices: a ketchup on the cake stand reaches them.") === (up !== "ketchup"),
+      `the wasps, and on the cake stand ${up || "nobody"}:`,
+      says,
+    );
+    await page.waitForTimeout(400);
+    if (!up) await look("lost to the wasps");
+  }
+
   await sit("stand");
   await drag(await card("ketchup"), await plate(0));
   await page.touchscreen.tap(...(await plate(0)));

@@ -188,6 +188,9 @@ const why = () => {
   if (!who || first()) return "";
   if (soaked()) return " Much of your sauce ran off the umbrellas: tap them shut first.";
   const s = n == 1 ? "a slice" : `${n} slices`;
+  /* up there it reaches them long before they are at the cake */
+  if (who == "wasp" && T.stand !== undefined && G.tw[T.stand]?.type != "ketchup")
+    return ` The wasps took ${s}: a ketchup on the cake stand reaches them.`;
   return ` ${
     {
       ant: `The ants took ${s}: popcorn bursts on crowds.`,
