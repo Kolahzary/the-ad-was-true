@@ -190,7 +190,7 @@ const tonight = () => {
       );
   if (then().over === "poor") lines.push(t("No money left for the soup."));
   if (lines.length) return lines.join(" ");
-  /* while there is still a choice: the day after, the page would say that it has to be, and the coins may be missing in the end */
+  /* one evening before it has to be: whoever waits for that passes the exam, but then the coins are missing in the end */
   const late = R.choice(week)
     ? now.left.findIndex(
         (n, p) => n && !((jobs >> p) & 1) && n === R.exam(week, p) - now.d - 1 && R.able(week, now).includes(p),
@@ -200,7 +200,7 @@ const tonight = () => {
     t("Everybody will sleep well tonight."),
     late < 0
       ? ""
-      : t("{name} can learn a day later, too. But the {n} coins a day only come after it.", {
+      : t("The longer {name} waits with learning, the later the {n} coins a day come.", {
           name: nameOf(late),
           n: R.wage(week, late, 0),
         }),
@@ -762,7 +762,7 @@ cv.addEventListener("pointerdown", (e) => {
       { day: t(DAYS[from]) },
     );
     /* the shop shows the prices only on the evening when it matters, and whoever plans has to know them before */
-    if (week.mend && !whole)
+    if (week.mend && !whole && !stuck)
       note += ` ${t(fan ? "String costs {n} coins, a new one {m}." : "Gum costs {n} coins, a new one {m}.", { n: week.mend.cheap, m: week.mend.good })}`;
     play("no");
     paint();

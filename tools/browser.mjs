@@ -1490,12 +1490,12 @@ const earnOrLearn = async (page, check, look) => {
   await gum(2);
   await says(
     "Tuesday, before she learns",
-    "Everybody will sleep well tonight. Amara can learn a day later, too. But the 2 coins a day only come after it.",
+    "Everybody will sleep well tonight. The longer Amara waits with learning, the later the 2 coins a day come.",
   );
   await fits("on Tuesday, before she learns");
   await look("Tuesday, a day later is too late for the purse");
   await work();
-  check(!(await now()).say.includes("a day later"), "Amara learns, and the page still says", (await now()).say);
+  check(!(await now()).say.includes("The longer"), "Amara learns, and the page still says", (await now()).say);
   await fits("on Tuesday");
   await look("Tuesday, gum and a book");
   check((await now()).ill === 0 && (await purse()) === "0→0", "Tuesday:", JSON.stringify(await now()), await purse());
@@ -1582,6 +1582,24 @@ const earnOrLearn = async (page, check, look) => {
   await page.click("#home");
   await look("the rules with learning");
 };
+/** Taps around in the cabin with the first broken thing of this kind until the ship says these words. Gives what it said last. */
+const tapBroken = async (page, kind, words) => {
+  const spot = await page.evaluate((kind) => {
+    const { week } = ship,
+      i = week.faults.findIndex((f) => f.kind === kind),
+      /* the fan hangs on the left, the porthole on the right, and both where the cabin has only one of them */
+      [a, b] = [ship.at(week.faults[i].cabin * 2), ship.at(week.faults[i].cabin * 2 + 1)],
+      out = [];
+    for (let x = a[0]; x < b[0]; x += 12) for (let y = a[1] - 80; y < a[1]; y += 12) out.push([x, y]);
+    return out;
+  }, kind);
+  let found = "";
+  for (const [x, y] of spot) {
+    await page.touchscreen.tap(x, y);
+    if ((found = await page.textContent("#say")).endsWith(words)) break;
+  }
+  return found;
+};
 /** Quiet nights at sea: Nila mends with her own hands, once without having to choose and once with two things to choose from. */
 const withHerHands = async (page, check, look) => {
   const { move, begin, now, tapOn, goodNight } = await atSea(page),
@@ -1610,6 +1628,9 @@ const withHerHands = async (page, check, look) => {
   check((await now()).ill === 0 && (await purse()) === "3→2", "she mends the porthole:", await purse());
   await fits("on Tuesday");
   await look("Nila mends the porthole");
+  /* it costs nothing tonight, so no price is named */
+  let said = await tapBroken(page, 2, "The gum holds till morning.");
+  check(said === "The gum holds till morning.", "a tap on the gum says", said);
   /* and back again: three coins would be enough for gum, too */
   await mend();
   check((await shop()) === "4,0,0" && (await purse()) === "1→1", "without her hands:", await shop(), await purse());
@@ -1644,6 +1665,8 @@ const withHerHands = async (page, check, look) => {
   await look("what should Nila mend");
   await page.click('#shop [data-i="0"][data-good="0"]');
   check((await shop()) === "1,0,16" && (await prices()) === "0,2", "the string by hand:", await shop(), await prices());
+  said = await tapBroken(page, 1, "The string holds till morning.");
+  check(said === "The string holds till morning.", "a tap on the string says", said);
   check((await now()).ill === 0 && (await purse()) === "2→1", "Thursday:", JSON.stringify(await now()), await purse());
   await goodNight();
   /* left here and come back */
@@ -1755,20 +1778,7 @@ const toldInTime = async (page, check, look) => {
     [1, "The fan is broken. That only matters on a hot night. String costs 2 coins, a new one 4."],
     [2, "The porthole leaks, and tonight it rains. Gum costs 2 coins, a new one 4."],
   ]) {
-    const spot = await page.evaluate((kind) => {
-      const { week } = ship,
-        i = week.faults.findIndex((f) => f.kind === kind),
-        /* the fan hangs on the left, the porthole on the right, and both where the cabin has only one of them */
-        [a, b] = [ship.at(week.faults[i].cabin * 2), ship.at(week.faults[i].cabin * 2 + 1)],
-        out = [];
-      for (let x = a[0]; x < b[0]; x += 12) for (let y = a[1] - 80; y < a[1]; y += 12) out.push([x, y]);
-      return out;
-    }, kind);
-    let found = "";
-    for (const [x, y] of spot) {
-      await page.touchscreen.tap(x, y);
-      if ((found = (await now()).say).endsWith(words)) break;
-    }
+    const found = await tapBroken(page, kind, words);
     check(found.endsWith(words), "a tap on what is broken says", found, "and not", words);
   }
   await fits("with the prices");
