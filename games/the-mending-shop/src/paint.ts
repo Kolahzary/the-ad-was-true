@@ -1,4 +1,5 @@
 // What is painted on the dishes. Every thing is about 2 wide and 2 high here, its middle is 0, 0.
+import { figures } from "../../../shared/texts.ts";
 import { C, curve, line, oval, poly, spot, type G } from "./brush.ts";
 import { SHAPES, type P, type Shape } from "./shards.ts";
 
@@ -584,7 +585,7 @@ const PAINT = {
     g.font = "800 21px 'Baloo 2', sans-serif";
     for (let i = 1; i <= 12; i++) {
       const a = (i / 12) * TAU - Math.PI / 2;
-      g.fillText(`${i}`, Math.cos(a) * 80, Math.sin(a) * 80 + 1.5);
+      g.fillText(figures(i), Math.cos(a) * 80, Math.sin(a) * 80 + 1.5);
     }
     g.restore();
   },
