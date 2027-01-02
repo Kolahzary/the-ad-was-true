@@ -15,7 +15,7 @@ export interface Thing {
   like?: string;
   /** For a new drawing. How it sits on the head: across, down, size, turn. */
   worn?: [number, number, number, number];
-  /** For a new drawing: its size in the small picture, and how far down it stands there. */
+  /** For a new drawing, or for somebody with his arms up: the size in the small picture, and how far down it stands there. */
   small?: { s: number; y: number };
 }
 type Draw = Thing["draw"];
