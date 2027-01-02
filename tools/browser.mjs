@@ -4122,7 +4122,8 @@ const tooLong = async (page, check, look) => {
   await page.mouse.up();
   await page.waitForSelector("#ag:visible");
   const says = await page.locator("#card").textContent();
-  check(says.includes("The barrel could wait"), "too long at the barrel, and it says", says);
+  /* the smith is out, so the barrel is empty: it isn't to blame */
+  check(says.includes("there was nothing to do"), "too long where the barrel was, and it says", says);
   await look("too long");
 };
 /** Bucket brigade: a finger that goes to the pump at once. Nobody gets on with too few, and too early is said after the loss. */
