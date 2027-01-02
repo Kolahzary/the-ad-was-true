@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Quiet nights at sea</title>
+    <meta
+      name="description"
+      content="Quiet nights at sea: an old ship, a broken fan, a leaking porthole and one move each evening. Who has to sleep where, so that everybody comes to the harbour well rested? It opens with a parody ad in which chewing gum has to hold back the sea."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&display=swap"
+    />
+    <style>
+      /*SHARED*/
+      :root {
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        color-scheme: light;
+        --ink: #2a1a0c;
+        --gold: #ffb52e;
+        --goldd: #b8710c;
+        --cream: #fff4dd;
+        --soft: #b9c9dc;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: linear-gradient(#22344d, #0e1826) fixed;
+        color: var(--ink);
+        font:
+          600 16px/1.35 "Baloo 2",
+          system-ui,
+          sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+      }
+      #hearts {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+        gap: 2px;
+      }
+      /* as wide as the button for taking back, so that the hearts stand in the middle */
+      .gap {
+        flex: none;
+        width: 44px;
+      }
+      #hearts span,
+      #hearts svg {
+        display: block;
+        width: 30px;
+        height: 30px;
+      }
+      #hearts svg path {
+        stroke: #5c120c;
+        stroke-width: 1.6;
+        fill: #ff5a4d;
+      }
+      #hearts .gone svg path {
+        fill: #26303f;
+        stroke: #0d1520;
+      }
+      #hearts .risk {
+        animation: risk 0.6s infinite alternate;
+      }
+      @keyframes risk {
+        to {
+          transform: scale(0.74);
+          opacity: 0.55;
+        }
+      }
+      .money .gap {
+        display: none;
+      }
+      #hud #purse {
+        position: relative;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        width: auto;
+        height: 36px;
+        box-shadow: none;
+        padding: 0 10px 0 6px;
+        border-radius: 18px;
+        background: #0c1622;
+        color: #ffe08a;
+        font:
+          800 18px "Baloo 2",
+          sans-serif;
+      }
+      /* as high as a finger needs */
+      #hud #purse::after {
+        content: "";
+        position: absolute;
+        inset: -5px 0;
+      }
+      #hud #purse svg {
+        display: block;
+        width: 22px;
+        height: 22px;
+        stroke: none;
+      }
+      #hud #purse span {
+        color: #9fb3c9;
+        font-size: 14px;
+      }
+      /* from now to tomorrow: to the left where one reads from the right */
+      [dir="rtl"] #hud #purse span {
+        transform: scaleX(-1);
+      }
+      #hud #purse .none {
+        color: #ff7a6a;
+      }
+      #shop {
+        display: flex;
+        gap: 8px;
+        height: 72px;
+        margin-bottom: 8px;
+      }
+      #shop > div {
+        flex: 1;
+        min-width: 0;
+      }
+      #shop > .work {
+        flex: 0 0 76px;
+      }
+      /* two things to mend, and somebody who can do other work: five buttons beside each other */
+      .crowded #shop {
+        gap: 6px;
+      }
+      .crowded #shop > .work {
+        flex-basis: 64px;
+      }
+      .packed #shop > .work {
+        flex-basis: 54px;
+      }
+      .packed #shop {
+        align-items: flex-end;
+      }
+      /* the long name may be wider than its two buttons: the one beside it is shorter */
+      .packed #shop > :not(.work) h3 {
+        margin: 0 -12px 2px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .packed #shop button {
+        font-size: 12px;
+      }
+      /* six buttons: what it costs is clear without the picture of a coin */
+      .packed #shop > :not(.work) svg {
+        display: none;
+      }
+      .crowded #shop div div {
+        gap: 4px;
+      }
+      .crowded #shop button {
+        padding: 2px 0 6px;
+      }
+      .crowded #shop button b,
+      .crowded #shop button i {
+        gap: 2px;
+        font-size: 12.5px;
+      }
+      #shop p {
+        margin: auto;
+        color: var(--soft);
+      }
+      #shop h3 {
+        margin: 0 0 2px;
+        font:
+          800 13px/1.2 "Baloo 2",
+          system-ui,
+          sans-serif;
+        text-align: center;
+        color: var(--soft);
+      }
+      #shop div div {
+        display: flex;
+        gap: 5px;
+      }
+      #shop button {
+        flex: 1;
+        min-width: 0;
+        height: 54px;
+        padding: 2px 2px 6px;
+        border-radius: 12px;
+        background: var(--cream);
+        color: var(--ink);
+        box-shadow: inset 0 -4px #d9c79d;
+        font-size: 13px;
+        line-height: 1.2;
+      }
+      #shop button:disabled:not(.on) {
+        opacity: 0.55;
+      }
+      #shop button b,
+      #shop button i {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        font-size: 15px;
+        font-style: normal;
+        white-space: nowrap;
+      }
+      #shop button b {
+        gap: 5px;
+      }
+      #shop button svg {
+        display: block;
+        min-width: 10px;
+        width: 14px;
+        height: 14px;
+      }
+      #shop .on {
+        background: #baf0a8;
+        box-shadow:
+          inset 0 -4px #6cbf5c,
+          0 0 0 3px #58b947;
+      }
+      #shop .dear {
+        background: #6d7785;
+        box-shadow: inset 0 -4px #545d69;
+        color: #1b2430;
+      }
+      #days {
+        position: fixed;
+        top: calc(54px + var(--sat));
+        left: 50%;
+        translate: -50% 0;
+        width: min(calc(100% - 16px), 480px);
+        display: flex;
+        gap: 5px;
+      }
+      #days button {
+        position: relative;
+        min-width: 0;
+        box-shadow: none;
+        flex: 1;
+        height: 50px;
+        padding: 2px 0 0;
+        border-radius: 12px;
+        background: rgba(16, 26, 40, 0.78);
+        color: #dbe5f0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      #days b {
+        font-weight: 800;
+        font-size: 14px;
+        line-height: 1.1;
+      }
+      #days span {
+        display: flex;
+        justify-content: center;
+      }
+      #days svg {
+        display: block;
+        width: 27px;
+        height: 27px;
+      }
+      /* who comes, who goes, what breaks */
+      #days i {
+        position: absolute;
+        right: -3px;
+        bottom: -5px;
+        display: flex;
+      }
+      #days i svg {
+        width: 18px;
+        height: 18px;
+      }
+      #days .now {
+        background: #fff0cf;
+        color: #33210f;
+        box-shadow: 0 0 0 3px #ffb52e;
+      }
+      #days .past {
+        opacity: 0.45;
+      }
+      #panel {
+        position: fixed;
+        left: 50%;
+        translate: -50% 0;
+        bottom: 0;
+        width: min(100%, 480px);
+        padding: 6px 12px calc(10px + var(--sab));
+        border-radius: 18px 18px 0 0;
+        background: #0c1622;
+        color: #fff;
+      }
+      #say {
+        min-height: 44px;
+        margin: 0 0 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        text-wrap: balance;
+        font-size: 17px;
+        line-height: 1.2;
+      }
+      #sleep {
+        min-height: 52px;
+        color: var(--ink);
+      }
+      #sleep:disabled {
+        background: #4a5666;
+        box-shadow: inset 0 -6px #36404d;
+        color: #a5b0bd;
+        cursor: default;
+      }
+      #card {
+        position: fixed;
+        left: 50%;
+        top: calc(112px + var(--sat));
+        translate: -50% 0;
+        width: min(calc(100% - 24px), 400px);
+        max-height: calc(100% - 124px - var(--sat));
+        overflow: auto;
+        background: var(--cream);
+        border-radius: 26px;
+        padding: 20px 18px 18px;
+        text-align: center;
+        box-shadow:
+          inset 0 -7px #e3d1a5,
+          0 10px 40px rgba(5, 12, 25, 0.6);
+        animation: up 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+      #menu h1 {
+        font-size: clamp(38px, 11.5vw, 60px);
+        color: var(--gold);
+        line-height: 0.95;
+      }
+      section {
+        margin-top: 28px;
+      }
+      section h2 {
+        font-size: 23px;
+      }
+      section p {
+        margin: 3px 0 10px;
+        color: var(--soft);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .tiles button {
+        border-radius: 14px;
+        background: var(--cream);
+        color: var(--ink);
+        box-shadow: inset 0 -5px #d9c79d;
+        padding: 10px 0 13px;
+        text-align: center;
+      }
+      .tiles b {
+        display: block;
+        font:
+          400 21px/1.1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+      }
+      .tiles button:disabled {
+        background: #1a293c;
+        color: #8ea3ba;
+        box-shadow: none;
+        cursor: default;
+      }
+      .tiles button:disabled .st svg {
+        fill: #3c516a;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #card,
+        #hearts .risk {
+          animation: none;
+        }
+        #hearts .risk {
+          opacity: 0.5;
+        }
+      }
+      /* three cabins and the shop on a low screen: the button stands beside the words, so that nobody gets too small for a finger */
+      @media (max-height: 720px) {
+        .tall #days button {
+          height: 42px;
+        }
+        .tall #days button::after {
+          content: "";
+          position: absolute;
+          inset: -3px 0;
+        }
+        .tall #days span svg {
+          width: 21px;
+          height: 21px;
+        }
+        .tall #days b {
+          font-size: 13px;
+        }
+        .tall #panel:not([hidden]) {
+          display: grid;
+          grid-template-columns: 1fr 104px;
+          gap: 6px 8px;
+          padding: 6px 10px calc(6px + var(--sab));
+        }
+        .tall #shop {
+          grid-row: 1;
+          grid-column: 1 / 3;
+          height: 64px;
+          margin: 0;
+        }
+        .tall #shop button {
+          height: 47px;
+        }
+        .tall #say {
+          min-height: 54px;
+          margin: 0;
+          font-size: 14px;
+          line-height: 1.25;
+        }
+        .tall #sleep {
+          width: 100%;
+          height: 54px;
+          margin: 0;
+          padding: 0 4px 4px;
+          font-size: 18px;
+          line-height: 1.05;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="cv" aria-label="The ship, cut open. Drag somebody into another bed. A tap says who it is."></canvas>
+    <div id="hud" hidden>
+      <button id="home" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+      <button id="undo" aria-label="Take back">
+        <svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-4" /></svg>
+      </button>
+      <div id="hearts" role="img"></div>
+      <button id="purse" hidden></button>
+      <span class="gap"></span>
+      <button class="snd" aria-label="Turn sound off">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9h4l5-5v16l-5-5H4z" />
+          <path class="w" d="M17 9q3 3 0 6" />
+          <path class="x" d="m17 9 5 6m0-6-5 6" />
+        </svg>
+      </button>
+    </div>
+    <div id="days" hidden></div>
+    <div id="panel" hidden>
+      <p id="say" role="status"></p>
+      <div id="shop" hidden></div>
+      <button class="go" id="sleep">Good night</button>
+    </div>
+    <div id="ad" hidden>
+      <p>Ad (a fake one)</p>
+      <button id="skip">Skip ad</button>
+      <h2 id="cap"></h2>
+    </div>
+    <div id="card" role="dialog" hidden></div>
+    <div id="menu" hidden>
+      <div>
+        <header>
+          <button class="all" data-all>
+            <svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>All games
+          </button>
+          <h1>Quiet nights at sea</h1>
+          <button class="snd" aria-label="Turn sound off">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9h4l5-5v16l-5-5H4z" />
+              <path class="w" d="M17 9q3 3 0 6" />
+              <path class="x" d="m17 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <p id="total"></p>
+        </header>
+        <button class="go" id="go">Play</button>
+        <div id="chapters"></div>
+        <button id="watch">Watch the fake ad again</button>
+      </div>
+    </div>
+    <script src="../../shared/between.js"></script>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>
