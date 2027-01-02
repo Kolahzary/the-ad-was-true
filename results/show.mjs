@@ -1,5 +1,5 @@
 // Prints how the levels go, from what players sent. Reads what wrangler gives out, see README.md:
-//   wrangler d1 execute results --remote --json --command "SELECT * FROM results" > /tmp/results.json
+//   wrangler d1 execute results --remote --json --command "SELECT * FROM results; SELECT * FROM likes" > /tmp/results.json
 //   node results/show.mjs /tmp/results.json [game ...]
 import { readFileSync } from "node:fs";
 import { TOP, allLevels } from "../tools/results.mjs";
@@ -29,8 +29,38 @@ const share = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : "-"),
     return m;
   };
 
-/** rows as they are in the table. levels: from allLevels(). now: seconds since 1970. Gives lines of text. */
-export const show = (rows, levels, { only = [], now = Date.now() / 1000, size = 0 } = {}) => {
+/** Hearts and "Not for me": for each game, and who likes what. A device is the beginning of its random number. */
+const hearts = (likes, rows, only) => {
+  const mine = only.length ? likes.filter((l) => only.includes(l.game)) : likes,
+    of = (l, n) => l.filter((r) => r.heart === n),
+    games = [...group(mine, (l) => l.game)].sort(
+      ([a, x], [b, y]) => of(y, 1).length - of(x, 1).length || of(x, -1).length - of(y, -1).length || (a < b ? -1 : 1),
+    ),
+    played = group(rows, (r) => r.who),
+    names = (l) =>
+      l
+        .map((r) => r.game)
+        .sort()
+        .join(", ") || "-";
+  if (!mine.length) return [];
+  return [
+    "",
+    "Hearts and not for me:",
+    ...games.map(
+      ([game, l]) => `  ${game.padEnd(26)}${`${of(l, 1).length}`.padStart(4)}  ${`${of(l, -1).length}`.padStart(4)}`,
+    ),
+    "",
+    "Who likes what:",
+    ...[...group(mine, (l) => l.who)].flatMap(([who, l]) => [
+      `  ${who.slice(0, 6)}, played ${new Set((played.get(who) ?? []).map((r) => r.game)).size} games, ${l[0].place}, ${l[0].lang}`,
+      `    hearts: ${names(of(l, 1))}`,
+      `    not for me: ${names(of(l, -1))}`,
+    ]),
+  ];
+};
+
+/** rows as they are in the table. likes: the same of the other table. levels: from allLevels(). now: seconds since 1970. Gives lines of text. */
+export const show = (rows, levels, { only = [], now = Date.now() / 1000, size = 0, likes = [] } = {}) => {
   const out = [],
     people = group(rows, (r) => r.who),
     name = (r) => `${r.game}, level ${levels[r.game]?.levels.findIndex(([id]) => id === r.level) + 1} (${r.level})`;
@@ -79,6 +109,8 @@ export const show = (rows, levels, { only = [], now = Date.now() / 1000, size = 
         `  ${Math.round(d.lost * 100)}% of those who solved ${d.from.i + 1} (${d.from.id}) never tried ${d.to.i + 1} (${d.to.id})`,
       );
   }
+
+  out.push(...hearts(likes, rows, only));
 
   /* ---------- the people ---------- */
   const plays = [...people.values()].map((l) => new Set(l.map((r) => r.game))),
@@ -135,7 +167,9 @@ if (process.argv[1] === import.meta.filename) {
   const [file, ...only] = process.argv.slice(2);
   if (!file) throw new Error("node results/show.mjs FILE [game ...], see results/README.md");
   const got = JSON.parse(readFileSync(file, "utf8")),
-    rows = Array.isArray(got) ? got.flatMap((q) => q.results ?? [q]) : got.results;
+    all = Array.isArray(got) ? got.flatMap((q) => q.results ?? [q]) : got.results,
+    likes = all.filter((r) => "heart" in r),
+    rows = all.filter((r) => !("heart" in r));
   /* Cloudflare says how large the table is, wrangler on this computer doesn't */
-  console.log(show(rows, await allLevels(), { only, size: got[0]?.meta?.size_after }).join("\n"));
+  console.log(show(rows, await allLevels(), { only, likes, size: got[0]?.meta?.size_after }).join("\n"));
 }
