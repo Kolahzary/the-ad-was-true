@@ -646,7 +646,7 @@
             </div>
             <div class="txt">
               <h2>The bus that grows</h2>
-              <p>Three seats and a town full of people. Every fare makes the bus longer. And the bends? 32 days.</p>
+              <p>Three seats and a town full of people. Every fare makes the bus longer. And the bends? 40 days.</p>
               <b id="van"></b></div
           ></a>
         </li>
@@ -1174,7 +1174,7 @@
         set("rail", sum(read("train")) ? t("{n} of {all} stars", { n: sum(read("train")), all: 72 }) : "");
         set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 120 }) : "");
         set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 30 }) : "");
-        set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 96 }) : "");
+        set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 120 }) : "");
         set(
           "end",
           Object.keys(read("court")?.done ?? {}).length

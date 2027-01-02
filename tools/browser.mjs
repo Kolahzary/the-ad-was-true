@@ -1029,6 +1029,64 @@ const adAfterHome = async (page, check, look) => {
   await look("the ad after a home");
 };
 
+/** The bus that grows: who wants to sit upstairs waits for an upper deck, a piano for a wagon, and the card says so before one chooses. */
+const specialWishes = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-bus-that-grows/index.html`);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(bus.levels.slice(0, 32).map((l) => [l.id, 2]));
+    localStorage.bus = JSON.stringify({ done, seen: true });
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.bus?.mode === "menu");
+  const list = await page.textContent("#menu");
+  check(/8 new days are waiting/.test(list), "who had finished doesn't read that eight days are waiting");
+  await look("eight more days");
+  /* time in the game only goes on when the visit says so, and the bus stands where somebody waits */
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 1;
+    window.stand = (who, has = []) => {
+      bus.drive();
+      const s = bus.state,
+        p = s.people.find((p) => p.who === who && p.is === "wait");
+      for (const g of has) if (!s.has.includes(g)) ((s.choice = [g]), bus.rules.choose(s, g));
+      [s.x, s.y, s.v, s.rest] = [...p.door, 0, 0];
+      for (const b of s.back) [b.x, b.y] = p.door;
+      for (let i = 0; i < 20 && p.is === "wait"; i++) bus.tick(0.05);
+      return { is: p.is, says: document.getElementById("say").textContent };
+    };
+  });
+  for (const [id, who, wrong, right, says] of [
+    ["view", "view", "wagon", "roof", /upper deck/],
+    ["tuner", "piano", "roof", "wagon", /wagon of its own/],
+  ]) {
+    await page.evaluate((id) => bus.go(id), id);
+    const no = await page.evaluate(([who, g]) => stand(who, [g]), [who, wrong]);
+    check(no.is === "wait", `${who} gets on with`, wrong);
+    check(says.test(no.says), `${who} doesn't say why, but`, no.says);
+    await look(`${who}, without`);
+    const yes = await page.evaluate(([who, g]) => stand(who, [g]), [who, right]);
+    check(yes.is === "on", `${who} doesn't get on with`, right);
+    await look(`${who}, with`);
+    /* the card where the bus grows says who still waits for what */
+    await page.evaluate(
+      ([a, b]) => {
+        bus.state.choice = [a, b];
+        for (let i = 0; i < 40 && bus.mode === "play"; i++) bus.tick(0.05);
+      },
+      [wrong, right],
+    );
+    const cards = await page.evaluate(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll("[data-up]")].map((b) => [b.dataset.up, !!b.querySelector("em")]),
+      ),
+    );
+    check(cards[right] && !cards[wrong], "the cards ask for", JSON.stringify(cards));
+    await look(`${who}, the card`);
+  }
+  /* the line of the day is on the map too, when a bridge is shut */
+  await page.evaluate(() => (bus.go("midday"), bus.tick(0.05)));
+  await look("two bridges");
+};
 /** Two down the slide: it waits for two fingers, each moves only its own ring, and the one opposite sits the other way round. */
 const twoFingers = async (page, check, look) => {
   await page.goto(`${origin}${SITE}two-down-the-slide/index.html`);
@@ -8972,6 +9030,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "short runway", size, false, shortRunway) });
     jobs.push({ run: (b) => visit(b, "post on the way", size, false, postOnTheWay) });
   }
+  if (games.includes("the-bus-that-grows"))
+    jobs.push({ run: (b) => visit(b, "special wishes", size, false, specialWishes) });
   if (games.includes("the-long-net")) jobs.push({ run: (b) => visit(b, "the long net", size, false, theLongNet) });
   for (const [g, how] of Object.entries(STEERED))
     if (games.includes(g))

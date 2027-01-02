@@ -848,9 +848,13 @@ export const person = (g: G, who: Who, to: string, x: number, y: number, t: numb
         ? "#4c4a78"
         : who === "hurry"
           ? "#4a5a8a"
-          : ["#fff0c8", "#cfe6ff", "#ffd9e4", "#e2f2cf"][Math.floor(spot(x, 3) * 4)],
+          : who === "view"
+            ? "#ff9d4a"
+            : who === "piano"
+              ? "#3c3a66"
+              : ["#fff0c8", "#cfe6ff", "#ffd9e4", "#e2f2cf"][Math.floor(spot(x, 3) * 4)],
   );
-  if (who !== "one") carry(g, who, x + (who === "cat" || who === "dog" ? 13 : 0), y, t);
+  if (who !== "one") carry(g, who, x + (who === "cat" || who === "dog" ? 13 : who === "piano" ? 20 : 0), y, t);
 };
 export const carry = (g: G, who: Who, x: number, y: number, t: number) => {
   if (who === "cake") {
@@ -869,6 +873,24 @@ export const carry = (g: G, who: Who, x: number, y: number, t: number) => {
   } else if (who === "hurry") {
     box(g, x + 5, y - 9, 10, 8, 2);
     done(g, "#9c6a4a", 1.8);
+  } else if (who === "view") {
+    /* a field glass, held up to the eyes */
+    line(g, [x - 5, y - 13, x - 4, y - 19], C.ink, 2.6);
+    line(g, [x + 5, y - 13, x + 4, y - 19], C.ink, 2.6);
+    for (const q of [-3.4, 3.4]) {
+      oval(g, x + q, y - 21, 3.5);
+      done(g, "#9fd8ff", 2.4);
+    }
+  } else if (who === "piano") {
+    box(g, x - 11, y - 25, 24, 23, 2);
+    done(g, "#9c5a34", 2);
+    box(g, x - 12, y - 13, 26, 5, 1);
+    done(g, "#fff", 1.6);
+    for (let i = 0; i < 5; i++) line(g, [x - 8 + i * 4.6, y - 13, x - 8 + i * 4.6, y - 10], C.ink, 2);
+    for (const q of [-7, 9]) {
+      oval(g, x + q, y - 1, 2);
+      done(g, C.ink, 0);
+    }
   } else if (who === "cat" || who === "dog") {
     const c = who === "cat" ? "#ff9d4a" : "#a9744c",
       w = Math.sin(t * 8) * 2;
@@ -933,6 +955,25 @@ export const bubble = (g: G, p: Person, x: number, y: number, s: number, t: numb
     done(g, C.ink, 0);
     words(g, figures(n), 12, -28.8, 12, "#fff", 0);
   }
+  if (p.who === "view" || p.who === "piano") wish(g, p.who, -13, -33, 1);
+  g.restore();
+};
+/** The small sign of somebody who only rides upstairs, or with a wagon for the piano. */
+export const wish = (g: G, who: "view" | "piano", x: number, y: number, s: number) => {
+  g.save();
+  g.translate(x, y);
+  g.scale(s, s);
+  oval(g, 0, 0, 8.5);
+  done(g, who === "view" ? "#ff9d4a" : "#fff", 2);
+  if (who === "view") {
+    poly(g, [0, -5.5, 5, 0, -5, 0]);
+    done(g, C.ink, 0);
+    line(g, [-4, 3.4, 4, 3.4], C.ink, 2.4);
+  } else
+    for (const q of [-3, 0, 3]) {
+      line(g, [q, -4, q, 4], C.ink, 0.8);
+      if (q < 3) line(g, [q + 1.5, -4, q + 1.5, 0.5], C.ink, 1.9);
+    }
   g.restore();
 };
 
@@ -1036,11 +1077,18 @@ export const part = (
     else face(g, o.x, up + Math.sin(t * 9 + o.p.i) * 0.6, PLACES[o.p.to].c, 1, o.p.sad);
   }
 };
-/** Who sits where: seats are filled from the front. */
+/** Who sits where: a piano in a wagon of its own from the back, who wants to see something upstairs, the others from the front. */
 export const seating = (s: State) => {
-  const seats: (Person | null)[] = Array(R.seats(s)).fill(null);
-  let i = 0;
-  for (const p of R.riders(s)) for (let k = 0; k < R.SIZE[p.who]; k++) seats[i++] = p;
+  const seats: (Person | null)[] = Array(R.seats(s)).fill(null),
+    up = seats.length - R.count(s, "roof") * 2,
+    sit = (p: Person, from: number) => {
+      for (let k = R.SIZE[p.who], i = from; k && i < seats.length; i++) if (!seats[i]) ((seats[i] = p), k--);
+    };
+  let wagon = up;
+  for (const p of R.riders(s))
+    if (p.who === "piano") sit(p, (wagon -= 3));
+    else if (p.who === "view") sit(p, up);
+  for (const p of R.riders(s)) if (p.who !== "piano" && p.who !== "view") sit(p, 0);
   return seats;
 };
 /** fresh: 1 right after it has grown, for a jump of joy. */
@@ -1205,6 +1253,23 @@ export const hole = (g: G, h: R.Hole, t: number, day: Day, now: number, twice = 
   }
   if (h.shut.what === "tide") return tide(g, h, t, now, l, r, a, b, k);
   if (h.is === "open") return;
+  if (h.shut.bridge !== undefined && h.is === "shut") {
+    /* on a bridge they stay until their time is over, between two barriers in the colour of the bridge */
+    for (const y of [a + 6, b - 2]) {
+      line(g, [l + 6, y - 9, r - 6, y - 9], C.ink, 9);
+      line(g, [l + 6, y - 9, r - 6, y - 9], BRIDGE[h.shut.bridge], 5.4);
+      for (const x of [l + 8, r - 8]) line(g, [x, y, x, y - 13], C.ink, 4);
+    }
+    if (h.shut.what === "market") {
+      for (const c of h.shut.cells) if (c[1] * L > a && (c[1] + 1) * L < b) stall(g, c[0], c[1]);
+      for (const [i, x] of [l + 24, r - 26, l + 62].entries()) person(g, "one", "CAF"[i], x, b - 22, t + i, 0);
+    } else
+      for (let i = 0; i < 8; i++) {
+        const way = ((t * 20 + i * 18) % (b - a - 30)) + 22;
+        person(g, i % 4 === 1 ? "tuba" : "one", "GEFA"[i % 4], (l + r) / 2 + (i % 2 ? 22 : -22), a + way, t + i, 0.6);
+      }
+    return;
+  }
   /* ducks and parades walk along the shut cells, there and back */
   const across = r - l >= b - a,
     n = h.shut.what === "ducks" ? 6 : 12,
@@ -1239,6 +1304,16 @@ export const ball = (g: G, x: number, y: number, r: number, whistle = false) => 
   oval(g, x, y, r * 0.4);
   done(g, C.ink, 0);
 };
+/** The two bridges have a colour each, on the map, at the barriers and in the line of the day. */
+export const BRIDGE = ["#35c08a", "#ff7ab8"];
+/** A note, for a concert in the line of the day. */
+export const note = (g: G, x: number, y: number, r: number, over = false) => {
+  oval(g, x, y, r);
+  done(g, over ? C.gold : "#fff", 2);
+  line(g, [x - 0.6, y + 2.6, x - 0.6, y - 4, x + 3, y - 2.6], C.ink, 1.7);
+  oval(g, x - 2, y + 2.8, 1.9, 1.5);
+  done(g, C.ink, 0);
+};
 /** On the map: who will cross here, long before they do. */
 export const warning = (g: G, h: R.Hole, big: number) => {
   const c = h.shut.cells,
@@ -1248,9 +1323,15 @@ export const warning = (g: G, h: R.Hole, big: number) => {
   g.translate(x, y);
   g.scale(big, big);
   poly(g, [0, -19, 19, 13, -19, 13]);
-  done(g, C.gold, 3);
+  done(g, h.shut.bridge === undefined ? C.gold : BRIDGE[h.shut.bridge], 3);
   if (h.shut.what === "tide") wave(g, 0, 5, 1, "#1f6fb0");
-  else if (h.shut.what === "ducks") duck(g, -2, 11, 0.8, 0);
+  else if (h.shut.what === "market") {
+    for (const q of [-6, 6]) line(g, [q, -2, q, 9], C.ink, 2);
+    for (let i = 0; i < 4; i++) {
+      box(g, -9 + i * 4.5, -6, 4.5, 8, [0, 0, 2, 2]);
+      done(g, i % 2 ? "#fff" : "#ff5c49", 1.4);
+    }
+  } else if (h.shut.what === "ducks") duck(g, -2, 11, 0.8, 0);
   else if (h.shut.what === "train") {
     box(g, -7, -5, 14, 13, 3);
     done(g, "#3aa79f", 2);
