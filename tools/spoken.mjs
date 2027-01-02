@@ -4065,10 +4065,6 @@ const GAMES = {
 
     /* the octopus and his ink: it gets dark, and somebody bumps into you there, or comes to look for you */
     await page.evaluate(() => {
-      const s = swim(seaWith("octopus")),
-        o = s.fish.find((f) => f.kind === "octopus");
-      Object.assign(s, { x: o.x, y: o.y });
-      ticks(1, 0.02);
       /* in a sea with an octopus, and no kelp */
       window.bare = reef.ids.find((id) => {
         const s = swim(id);
@@ -4085,6 +4081,10 @@ const GAMES = {
           reef.tick(0.02);
         }
       };
+      const s = swim(bare),
+        o = s.fish.find((f) => f.kind === "octopus");
+      Object.assign(s, { x: o.x, y: o.y });
+      ticks(6);
     });
     await see("dark");
     await page.evaluate(() => {
