@@ -5124,6 +5124,44 @@ const acrossTheRiver = async (page, check, look) => {
   check(now[0] === "coat" && !now[1], "a week from before goes on at", ...now);
 };
 
+/** The plague doctor: the big button after a lost town goes back to a morning from which it can still be saved, the small one a day earlier. */
+const townStillToSave = async (page, check, look) => {
+  const { goOn, careful } = await import("../games/the-plague-doctor/src/players.ts"),
+    { TOWNS } = await import("../games/the-plague-doctor/src/towns.ts");
+  await page.goto(`${origin}${SITE}the-plague-doctor/index.html`);
+  await page.waitForFunction(() => window.doctor?.mode);
+  let far = 0;
+  for (const t of TOWNS.filter((_, i) => i % 4 === 2)) {
+    /* gives nobody a cup and never goes out */
+    const ends = await page.evaluate((id) => {
+      doctor.start(id, true);
+      const give = document.getElementById("give");
+      for (let n = 0; n < 6000 && doctor.mode !== "end"; n++) {
+        if (doctor.mode === "night") (give.dataset.end ? give : document.getElementById("moon")).click();
+        else if (doctor.mode === "dawn") document.getElementById("mp").click();
+        else if (doctor.mode === "day") document.getElementById("evening").click();
+        doctor.tick(0.1);
+      }
+      return [doctor.mode, doctor.state.won, doctor.state.night];
+    }, t.id);
+    check(ends[0] === "end" && !ends[1], t.id, "is not lost", ...ends);
+    await page.waitForFunction(() => !document.getElementById("card").style.pointerEvents);
+    const days = await page.$$eval("#card [data-back]", (l) =>
+      l.map((b) => [+b.textContent.match(/\d+/)[0], b.classList.contains("go")]),
+    );
+    check(
+      days[0][1] && days.slice(1).every(([d, big]) => !big && d === days[0][0] - 1),
+      t.id,
+      "offers",
+      days.join(" "),
+    );
+    if (days[0][0] < ends[2] && !far++) await look("the card");
+    await page.click("#card [data-back].go");
+    const s = await page.evaluate(() => doctor.state);
+    check(s.now === "day" && goOn(t, s, careful()).won, t.id, "can't be saved any more from day", days[0][0]);
+  }
+  check(far > 1, "too few towns to say anything", far);
+};
 /** The plague doctor: after a strange town comes another strange one, and after a town of the list the next of the list. */
 const nextTown = async (page, check, look) => {
   await page.goto(`${origin}${SITE}the-plague-doctor/index.html`);
@@ -9101,7 +9139,11 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "across the river", size, false, acrossTheRiver) });
     jobs.push({ run: (b) => visit(b, "tapped through", size, false, tappedThrough) });
   }
-  if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "next town", size, false, nextTown) });
+  if (games.includes("the-plague-doctor"))
+    jobs.push(
+      { run: (b) => visit(b, "next town", size, false, nextTown) },
+      { run: (b) => visit(b, "town still to save", size, false, townStillToSave) },
+    );
   if (games.includes("the-plague-doctor"))
     jobs.push({ run: (b) => visit(b, "wish at the end", size, false, wishAtTheEnd) });
   if (games.includes("the-last-train"))

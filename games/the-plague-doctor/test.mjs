@@ -263,6 +263,37 @@ for (const t of TOWNS.slice(FIRST)) {
     }
   ok(tried > 20 && dead <= 1, "going back leads nowhere", dead, "of", tried);
 }
+/* a lost town: the morning of the big button is the last one that still helps, and not only the most careful doctor gets through from there */
+{
+  let tried = 0,
+    late = 0,
+    others = 0;
+  for (const t of [...TOWNS, strange(3), strange(8)])
+    for (let seed = 1, n = 0; seed < 30 && n < 4; seed++) {
+      const mornings = [],
+        head = seed % 2 ? P.hasty(seed, 2) : P.careless(seed),
+        s = P.play(t, { night: head.night, day: (a, q) => (mornings.push(R.copy(q)), head.day(a, q)) });
+      if (s.won || !mornings.length) continue;
+      n++;
+      tried++;
+      const before = JSON.stringify(mornings),
+        k = P.lastGood(t, mornings);
+      ok(JSON.stringify(mornings) === before, t.id, "looking for a morning changes it");
+      ok(k >= 0 && P.goOn(t, mornings[k], P.careful()).won, t.id, seed, "no morning helps any more", k);
+      ok(
+        mornings.slice(k + 1).every((m) => !P.goOn(t, m, P.careful()).won),
+        t.id,
+        seed,
+        "a later morning helps too",
+      );
+      if (k < mornings.length - 1) late++;
+      const ways = [...Object.keys(P.HABITS).slice(2).map(P.habit), ...[1, 2, 3].map((i) => P.hasty(seed * 31 + i, 4))];
+      others += ways.filter((h) => P.goOn(t, mornings[k], h).won).length / ways.length;
+    }
+  ok(tried > 50 && late > tried / 2, "too few lost towns to say anything", tried, late);
+  ok(others > tried / 2, "only the most careful doctor gets through from there", others, "of", tried);
+  if (process.argv[2] === "table") console.log("lost", tried, "last morning too late", late, "others", others);
+}
 ok(JSON.stringify(strange(7)) === JSON.stringify(strange(7)), "a strange town changes");
 
 const m = (f) => (rates.reduce((a, r) => a + f(r), 0) / rates.length).toFixed(1);
