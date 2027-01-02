@@ -48,13 +48,6 @@ export const field = (p: Plane, f: Flight) =>
   ![...(f.blocks ?? []), ...(f.rocks ?? []).map(({ low }) => ({ from: low[0][0], to: low[low.length - 1][0] }))].some(
     (b) => b.from > p.x - LONG && b.from < p.x + LONG * 1.5,
   );
-/** What the card is called. A stop has no hay at its end. */
-export const title = (p: Plane, f: Flight) =>
-  p.over === "past" && f.runways[p.on]?.stop !== undefined
-    ? t("Over the end")
-    : early(p, f)
-      ? t("Too early")
-      : t(TITLE[p.over!]);
 /** Whether it came down, or up against something, behind the last runway. */
 export const beyond = (p: Plane, f: Flight) =>
   p.on < 0 && f.runways.every((r) => p.x + LONG > r.to + swing(r.sway, p.t));
@@ -63,6 +56,19 @@ export const passed = (p: Plane, f: Flight) =>
   p.on < 0 && p.over !== "bump"
     ? f.runways.find((r, i) => r.stop !== undefined && !r.pump && !p.had[i] && p.x + LONG > r.to + swing(r.sway, p.t))
     : undefined;
+/** Up against a bridge that opens and shuts. */
+const bridge = (p: Plane, f: Flight) =>
+  p.over === "hit" && !!f.blocks?.some((b) => b.sway && Math.abs(p.x - (b.from + b.to) / 2) < 60);
+/** Down on a meadow, as gently as on a runway, and there is still one ahead. */
+const meadow = (p: Plane, f: Flight) =>
+  field(p, f) && !bridge(p, f) && !p.stalled && -p.v * Math.sin(p.a) <= HARD && !beyond(p, f) && !passed(p, f);
+/** What the card is called. A stop has no hay at its end. */
+export const title = (p: Plane, f: Flight) =>
+  p.over === "past" && f.runways[p.on]?.stop !== undefined
+    ? t("Over the end")
+    : early(p, f) || meadow(p, f)
+      ? t("Too early")
+      : t(TITLE[p.over!]);
 export const whyLost = (p: Plane, f: Flight): string => {
   const strip = passed(p, f);
   if (strip)
@@ -146,7 +152,7 @@ export const whyLost = (p: Plane, f: Flight): string => {
         { stall: STALL },
       );
     default:
-      if (p.over === "hit" && f.blocks?.some((b) => b.sway && Math.abs(p.x - (b.from + b.to) / 2) < 60))
+      if (bridge(p, f))
         return t("The bridge was in the way just then. Low and fast is earlier, high and slow is later.");
       return t(
         p.stalled

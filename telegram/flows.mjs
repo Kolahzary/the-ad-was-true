@@ -366,6 +366,80 @@ export const flows = {
     t.check(w.asked("web_app_request_write_access") !== undefined, "doesn't ask whether the bot may write");
     t.check(t.tg.notes().at(-1) === "more | save-the-dog", "noted are", t.tg.notes());
   },
+  /** Whoever has finished everything is told when there is more: one tap on the last card is the wish and the news. */
+  "finished everything": async (t) => {
+    const [ann, bob] = ["Ann", "Bob"].map((n) => t.tg.person(n, { stranger: true })),
+      row = (who) => t.tg.table.all(`SELECT games, done FROM news WHERE who = ${who.id}`)[0],
+      card = "#card :is(.ask, .ask-as, .ask-said)",
+      said = (w) => w.page.textContent(card),
+      noon = Date.parse("2027-02-01T12:00:00Z"),
+      /* every level but the last, and then the last one is played */
+      finish = async (w) => {
+        const last = await w.page.evaluate(() => {
+          const ids = pin.ORDER.map((l) => l.id ?? l);
+          localStorage.pullpin = JSON.stringify({
+            done: Object.fromEntries(ids.slice(0, -1).map((id) => [id, 1])),
+            seen: true,
+          });
+          return ids.at(-1);
+        });
+        await w.page.reload();
+        await win(t, w, last);
+        await w.page.waitForSelector(`${card}:visible`);
+        return last;
+      };
+    const phone = await ann.phone(t.phones, t.size);
+    let w = await phone.window(`${SITE}pull-the-pin/index.html`);
+    await until(t, "Pull the pin doesn't open", () => w.page.evaluate(() => !!window.pin?.ORDER));
+    const last = await finish(w);
+    t.check((await said(w)) === "Tell me when there are more", "the last card says", await said(w));
+    t.check((await w.page.locator(card).count()) === 1, "two buttons that want nearly the same");
+    await t.look(w, "asks");
+    await w.page.click(card);
+    await until(t, "one tap doesn't do", async () => (await said(w)) === "I'll tell you when there are more");
+    await t.look(w, "will");
+    t.check(w.events.filter((e) => e.type === "web_app_request_write_access").length === 1, "Telegram asks twice");
+    t.check(t.tg.notes().join() === "more | pull-the-pin", "the wish is not noted", t.tg.notes());
+    const n = JSON.parse(row(ann)?.done ?? "{}")["pull-the-pin"];
+    t.check(n === (await w.page.evaluate(() => pin.ORDER.length)), "the bot knows", row(ann));
+    /* once more: it is on, so there is nothing to tap */
+    await win(t, w, last);
+    await w.page.waitForSelector("#card .ask-said:visible");
+    t.check(!(await w.page.locator("#card :is(.ask, .ask-as)").count()), "asks again");
+    await t.look(w, "on");
+    await w.close();
+    /* it gets one more: as if Ann had finished it a week ago, when it had one less */
+    await t.tg.quarter(noon);
+    t.tg.table.db.exec(
+      "UPDATE rounds SET news = '[1]', levels = json_remove(levels, '$.pull-the-pin.' || (SELECT key FROM json_each(levels, '$.pull-the-pin') LIMIT 1))",
+    );
+    t.tg.table.db.exec(`UPDATE news SET done = '{"pull-the-pin":${n - 1}}'`);
+    await t.tg.quarter(noon + 8 * 86400e3);
+    t.check(
+      ann.said() === "There is something new!\n\nYou had finished Pull the pin. It has 1 new level for you!",
+      "the bot writes",
+      ann.said(),
+    );
+    const open = await phone.tap("Pull the pin");
+    await open.page.waitForFunction(() => window.pin);
+    await open.close();
+    /* "Stop" in the chat: the next card has the button again */
+    await ann.press({ text: "Stop messages", callback_data: "stop" });
+    w = await phone.window(`${SITE}pull-the-pin/index.html`);
+    await win(t, w, last);
+    await until(t, "after Stop it still promises", async () => !(await w.page.locator("#card .ask-said").count()));
+    await w.close();
+    /* a no in Telegram is a no: only the wish is noted */
+    bob.mood = "no";
+    w = await (await bob.phone(t.phones, t.size)).window(`${SITE}pull-the-pin/index.html`);
+    await until(t, "Pull the pin doesn't open", () => w.page.evaluate(() => !!window.pin?.ORDER));
+    await finish(w);
+    await w.page.click(card);
+    await until(t, "after a no it says something else", async () => (await said(w)) === "Noted. I won't write to you.");
+    await t.look(w, "no");
+    t.check(!row(bob), "a no switches it on", row(bob));
+    await w.close();
+  },
   /** Chosen once in Settings: the start page, the games and the bot speak it from then on. */
   "a language": async (t) => {
     const ann = t.tg.person(),

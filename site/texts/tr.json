@@ -213,7 +213,7 @@
   "Our Telegram bot can write to you when there are new levels or games. One message a week at most.": "Yeni bölümler ya da oyunlar gelince Telegram botumuz sana yazabilir. Haftada en çok bir mesaj.",
   "Get news in Telegram": "Haberleri Telegram'dan al",
   "What is kept for this?": "Bunun için ne saklanıyor?",
-  "Your Telegram number and which games you play, so that the bot can write to you about them. No name, no stars, no levels. It is kept in the European Union, at Cloudflare. Switch it off here or in the chat, and it is deleted at once.": "Bot sana yazabilsin diye Telegram numaran ve hangi oyunları oynadığın. İsim yok, yıldız yok, bölüm yok. Avrupa Birliği'nde, Cloudflare'de saklanır. Buradan ya da sohbetten kapat, hemen silinir.",
+  "Your Telegram number, which games you play and which you have finished, so that the bot can write to you about them. No name, no stars, no levels. It is kept in the European Union, at Cloudflare. Switch it off here or in the chat, and it is deleted at once.": "Bot sana yazabilsin diye Telegram numaran, hangi oyunları oynadığın ve hangilerini bitirdiğin. İsim yok, yıldız yok, bölüm yok. Avrupa Birliği'nde, Cloudflare'de saklanır. Buradan ya da sohbetten kapat, hemen silinir.",
   "Keep the best of both": "İkisinin de en iyisi kalsın",
   "Cancel": "Vazgeç",
   "Back to the games": "Oyunlara dön",

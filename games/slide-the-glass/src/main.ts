@@ -74,6 +74,8 @@ let pops: Record<number, number> = {},
   fell = { edge: 0, cat: 0, hole: 0 },
   /** How many of them in a row of three or more. */
   inRow = 0,
+  /** What stood on the bar before the last push. */
+  stood: number[] = [],
   cats: number[] = [],
   hits: number[] = [],
   trail: { x: number; y: number; t: number; r: number }[] = [],
@@ -196,7 +198,9 @@ const run = () => {
   S.events.length = 0;
 };
 const go = (a: number, p: number) => {
+  const before = S.glasses.map((e) => e.k);
   if (!R.push(bar, S, a, p)) return;
+  stood = before;
   play("push");
   hint = "";
   guess = null;
@@ -642,13 +646,15 @@ const why = () => {
     big = S.glasses.some((e) => e.k > k && e.k !== R.CHERRY);
   return `${waits} ${t(
     there
-      ? "One stands on the bar: bump it over to the mat."
+      ? stood.includes(k)
+        ? "One stands on the bar: bump it over to the mat."
+        : "One stands on the bar, but it only came with the last glass."
       : S.glasses.some((e) => e.k === R.CHERRY)
         ? "A cherry was still lying there. It makes any glass the next drink."
         : big
           ? "What stands on the bar is too big already: not every pair has to touch."
           : "Two equal glasses make the next drink, and fewer loose ones means more pairs.",
-  )}`;
+  )}${there && stood.includes(k) ? ` ${t("Begin with that while a few glasses are left.")}` : ""}`;
 };
 const finish = () => {
   const was = bestWas;

@@ -2,8 +2,10 @@
 import { C, box, curve, done, line, oval, type G } from "./brush.ts";
 import {
   AIR,
+  BARREL,
   BED,
   BLADE,
+  BLAST,
   BODY,
   CLAY,
   COPPER,
@@ -169,7 +171,7 @@ const paint = (q: Ground, s: State, cx: number, cy: number, ch: Chunk) => {
         }
         continue;
       }
-      const base = k === COPPER || k === GOLD || k === GEM || k === FIND || k === LIGHT ? SOIL : k,
+      const base = k === COPPER || k === GOLD || k === GEM || k === FIND || k === LIGHT || k === BARREL ? SOIL : k,
         [top, side] = LOOK[base];
       g.fillStyle = tone(top, Math.floor(h * 5) - 2);
       g.fillRect(X, Y, p, p);
@@ -242,7 +244,13 @@ export type FindKind =
   | "wool"
   | "duck"
   | "shield"
-  | "heart";
+  | "heart"
+  | "matches"
+  | "earmuffs"
+  | "piggy"
+  | "map"
+  | "domino"
+  | "rocket";
 /** About 40 wide, the middle at 0, 0. */
 export const findArt = (g: G, k: FindKind) => {
   switch (k) {
@@ -417,6 +425,66 @@ export const findArt = (g: G, k: FindKind) => {
       done(g, "#ffc928", 2.4);
       line(g, [0, -2, 0, 2], C.ink, 2);
       break;
+    case "matches":
+      for (const [i, x] of [-10, -3, 11].entries()) {
+        line(g, [x, 2, x + 1, -13], C.ink, 5);
+        line(g, [x, 2, x + 1, -13], "#f5d9a0", 2.4);
+        oval(g, x + 1, -15 + i, 3);
+        done(g, "#e5383f", 2);
+      }
+      box(g, -18, -3, 36, 19, 3);
+      done(g, "#59b7ee", 3);
+      box(g, -11, 2, 22, 9, 2);
+      done(g, "#fff3d6", 2);
+      break;
+    case "earmuffs":
+      curve(g, "M-13 3C-16 -22 16 -22 13 3", 0, 0, null, 8);
+      curve(g, "M-13 3C-16 -22 16 -22 13 3", 0, 0, null, 3.4, "#59b7ee");
+      for (const x of [-13, 13]) (oval(g, x, 6, 7, 10), done(g, "#e5688f", 3));
+      break;
+    case "piggy":
+      for (const x of [-9, 7]) (box(g, x - 3, 8, 7, 9, 2), done(g, "#e5688f", 2.6));
+      oval(g, -1, 1, 17, 13);
+      done(g, "#ff9ecb", 3);
+      curve(g, "M4 -11L13 -17L13 -7Z", 0, 0, "#ff9ecb", 2.6);
+      oval(g, 16, 2, 4.5, 6);
+      done(g, "#e5688f", 2.6);
+      oval(g, 8, -3, 1.8);
+      done(g, C.ink, 0);
+      line(g, [-9, -10, -1, -10], C.ink, 3.4);
+      break;
+    case "map":
+      curve(g, "M-19 -11L-6 -15L6 -11L19 -15V11L6 15L-6 11L-19 15Z", 0, 0, "#f4e2b8", 3);
+      line(g, [-6, -15, -6, 11], "#c9a468", 2);
+      line(g, [6, -11, 6, 15], "#c9a468", 2);
+      curve(g, "M-14 7C-8 -6 0 9 8 -2", 0, 0, null, 2.4, "#e5383f");
+      line(g, [9, -7, 15, -1], "#e5383f", 3);
+      line(g, [15, -7, 9, -1], "#e5383f", 3);
+      break;
+    case "domino":
+      g.save();
+      g.rotate(0.3);
+      box(g, -10, -18, 20, 36, 4);
+      done(g, "#fffaf0", 3);
+      line(g, [-8, 0, 8, 0], C.ink, 2.2);
+      for (const [x, y] of [
+        [0, -9],
+        [-5, 5],
+        [5, 5],
+        [-5, 13],
+        [5, 13],
+      ])
+        (oval(g, x, y, 2.3), done(g, C.ink, 0));
+      g.restore();
+      break;
+    case "rocket":
+      line(g, [0, 4, 0, 20], C.ink, 5);
+      line(g, [0, 4, 0, 19], "#f5d9a0", 2.2);
+      box(g, -7, -8, 14, 19, 2);
+      done(g, "#e5383f", 3);
+      line(g, [-6, 5, 6, -1], "#fff", 2.6);
+      curve(g, "M-11 -7L0 -20L11 -7Z", 0, 0, "#ffc928", 3);
+      break;
   }
 };
 /** A lantern, about 40 high, the middle at 0, 0. */
@@ -431,6 +499,24 @@ const lantern = (g: G, time: number) => {
   curve(g, "M0 -6C6 1 5 8 0 8C-5 8 -6 1 0 -6Z", 0, 0, "#ff8a2b", 0);
   box(g, -12, 11, 24, 6, 2);
   done(g, "#c9781f", 2.6);
+};
+/** A powder barrel, about 40 high, the middle at 0, 0. left: the seconds until it goes off, 0 as long as it doesn't burn. */
+const barrel = (g: G, time: number, left: number) => {
+  if (left) g.scale(1 + Math.sin(time * 30) * 0.05, 1 + Math.sin(time * 30) * 0.05);
+  curve(g, "M-14 -14C-19 -5 -19 8 -14 17H14C19 8 19 -5 14 -14Z", 0, 0, left ? "#ff5a3c" : "#d8402f", 3);
+  for (const y of [-7, 9]) line(g, [-16, y, 16, y], C.ink, 5.4);
+  for (const y of [-7, 9]) line(g, [-15, y, 15, y], "#c3cddb", 2.4);
+  oval(g, 0, -14, 14, 4.6);
+  done(g, "#a8301f", 3);
+  /* a flame on it, as on every barrel that one shouldn't touch */
+  curve(g, "M0 -5C6 1 6 7 0 7C-6 7 -6 1 0 -5Z", 0, 0, "#ffc928", 0);
+  curve(g, "M0 -15C1 -22 8 -19 9 -25", 0, 0, null, 3.4);
+  if (!left) return;
+  const r = 7 + Math.sin(time * 41) * 2.5;
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9 + time * 9;
+    line(g, [9 + Math.cos(a) * 2, -26 + Math.sin(a) * 2, 9 + Math.cos(a) * r, -26 + Math.sin(a) * r], "#ffe27a", 3);
+  }
 };
 /** The digger, looking to the right, 1 is one cell. */
 export const digger = (g: G, s: State, time: number, turning: number, wobble: number) => {
@@ -633,6 +719,11 @@ export const scene = (g: G, q: Ground, z: Shown, v: View) => {
   for (let i = Math.max(YARD, Math.floor(v.y - 12)) * W; i < Math.min(m.h, v.y + (v.h * v.dpr) / p + 12) * W; i++)
     if (s.cells[i] === LIGHT) lights.push([(i % W) + 0.5, Math.floor(i / W) + 0.5]);
   for (const [x, y] of lights) at(x, y, () => lantern(g, z.time + x), u * 0.09);
+  const barrels: [number, number, number][] = [];
+  for (let i = YARD * W; i < s.cells.length; i++)
+    if (s.cells[i] === BARREL)
+      barrels.push([(i % W) + 0.5, Math.floor(i / W) + 0.5, s.fuses.find((q) => q.i === i)?.t ?? 0]);
+  for (const [x, y, t] of barrels) at(x, y, () => barrel(g, z.time + x, t), u * 0.1);
   at(s.x, s.y, () => {
     g.rotate(s.a);
     digger(g, s, z.time, z.turning, Math.min(1, s.v / 8));
@@ -674,7 +765,7 @@ export const scene = (g: G, q: Ground, z: Shown, v: View) => {
     d.fillStyle = o;
     d.fillRect(0, 0, w, h);
   }
-  for (const [x, y] of [[dx, m.h - 1], ...lights]) {
+  for (const [x, y] of [[dx, m.h - 1], ...lights, ...barrels]) {
     const [ax, ay] = toScreen(v, x, y),
       o = d.createRadialGradient(ax / k, ay / k, 0, ax / k, ay / k, (11 * u) / k);
     o.addColorStop(0, "rgba(0,0,0,.8)");
@@ -684,6 +775,24 @@ export const scene = (g: G, q: Ground, z: Shown, v: View) => {
   }
   g.imageSmoothingEnabled = true;
   g.drawImage(dark, 0, 0, w * k, h * k);
+  /* how far a barrel reaches, as soon as one is near it */
+  for (const [x, y, t] of barrels) {
+    const near = Math.hypot(s.x - x, s.y - y);
+    if (!t && near > 13) continue;
+    const [a, b] = toScreen(v, x, y);
+    g.save();
+    g.beginPath();
+    g.arc(a, b, (BLAST + 0.5) * u, 0, 7);
+    if (t) {
+      g.fillStyle = `rgba(255,90,60,${0.14 + 0.1 * Math.sin(z.time * (16 - t * 3))})`;
+      g.fill();
+    }
+    g.setLineDash([u * 0.9, u * 0.7]);
+    g.lineWidth = Math.max(2, u * 0.28);
+    g.strokeStyle = t ? "#ff7a5c" : `rgba(255,170,140,${Math.min(0.75, (13 - near) * 0.2)})`;
+    g.stroke();
+    g.restore();
+  }
   /* what is worth something blinks in the dark */
   g.fillStyle = "#fff";
   const y0 = Math.max(YARD, Math.floor(v.y)),

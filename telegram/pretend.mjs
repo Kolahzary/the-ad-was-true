@@ -500,7 +500,8 @@ export const telegram = ({ files, limits = {} }) => {
           if (p.mood === "slow") await new Promise((ok) => setTimeout(ok, 1500));
           return tell("custom_method_invoked", { req_id, ...storage(p, method, params) });
         },
-        web_app_request_write_access: () => tell("write_access_requested", { status: "allowed" }),
+        web_app_request_write_access: () =>
+          tell("write_access_requested", { status: p.mood === "no" ? "cancelled" : "allowed" }),
         web_app_close: () => win.close(),
       },
       win = {

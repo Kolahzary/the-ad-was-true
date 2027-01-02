@@ -25,7 +25,8 @@ People open the games inside Telegram, from the bot. A small Cloudflare Worker a
   heard. When it can't, the message is noted as it is. Free for about 200 minutes a day.
 - **When a wish is there we write to those who asked for it**, once, with Play and a button to stop such messages.
 - **Something new?** Whoever switches it on in Settings or in the chat (`t.me/<bot>?start=news`) gets one message a week at most: new levels in the games
-  they play, and new games (`news.ts`). The bot compares the website's `lib/levels.json` with the one it wrote about last (`shared/fresh.js`), so nobody
+  they play, and new games (`news.ts`). A game they had finished stands first, with how many levels wait. On the card after the last level one button,
+  "Tell me when there are more", is the wish and this switch in one tap (`shared/ask.js`). The bot compares the website's `lib/levels.json` with the one it wrote about last (`shared/fresh.js`), so nobody
   writes news by hand, and it only tells what is online. It writes between 8 and 18 o'clock (UTC), to 12 people every fifteen minutes.
 - **What people tell the bot is kept**, see below. No logs. Telegram and Cloudflare see what they always see: who writes, and what.
 - **Share this game**, on the start page inside Telegram: the page asks the Worker for a card with the picture and a Play button (`POST /share`), and
@@ -59,7 +60,8 @@ in English or too long. Whether it sounds right, only somebody who speaks the la
 
 - **Of a wish or a report:** the day, the person's number at Telegram so that we can write back, the game, the words, and for a report the level, the place
   and the version. No name. Of a picture, a video or a voice message only the name that Telegram gives the file: the file itself stays there.
-- **Of somebody who wants news:** the day, their number at Telegram, and which games they have begun. No stars, no levels. It has nothing to do with the
+- **Of somebody who wants news:** the day, their number at Telegram, and which games they have begun, and which
+  they have finished, with how many levels the game had then. No stars, and not which levels. It has nothing to do with the
   results in `results/` and shares no number with them. Switching it off, "No more news", "Stop messages" or blocking the bot deletes it at once.
 - **The language**, if it is not English: what somebody chose, or what their Telegram had when they wished for something or asked for news. So we write back in it.
 - **Until somebody says what it is**, a message waits in `parts`. "Neither" and "No" delete it at once.
@@ -185,6 +187,9 @@ A new line needs a `deploy`. The bot leaves out games that the website doesn't h
 - **From the bot of 2026 to this one**, once: `d1 execute wishes --remote --file table.sql`, then the same with `move.sql`. It takes the old wishes along
   and leaves the old tables where they are, so the version from before can come back. Then the secret from step 3, `online.mjs` as in the next point, and
   `move.sql` once more.
+- **A table from before 3 January 2027** needs one more column before this bot goes online, once. The bot from before doesn't mind it. A second time
+  it only says "duplicate column":
+  `d1 execute wishes --remote --command "ALTER TABLE news ADD COLUMN done TEXT NOT NULL DEFAULT '{}'"`
 - **After a change in this folder:** once it is on `main`, `node telegram/online.mjs` in the folder of the repo, and nothing else. It wants a clean copy of
   the newest `main` with a green check `tests`, plays the flows on a phone engine (see the top of `phone.mjs` for what that needs), puts the bot online, and
   looks whether it is connected and its menu and texts are right. If not, the version from before comes back, and it says why.

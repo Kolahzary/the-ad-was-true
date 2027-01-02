@@ -27,6 +27,7 @@ import type { Script, Stage } from "./stage.ts";
 import { other, sleeper, off, through, creep, open, lamp, stool, crack, rowsOff, inCanoe, sea } from "./moves.ts";
 import type { Scene } from "./moves.ts";
 import { more } from "./back.ts";
+import { mother } from "./mother.ts";
 export type { Scene } from "./moves.ts";
 /* ---------- 1 the cell ---------- */
 const keys: Scene = {
@@ -2550,5 +2551,6 @@ export const chapters: { title: string; blurb: string; levels: Scene[] }[] = [
   { title: "Gone", blurb: "As far away as possible.", levels: [feather, kitens, painter, canoe, shark] },
   { title: "The sea", blurb: "Home is behind it, somewhere.", levels: [anchor, island, spade, planet, home] },
   ...more,
+  ...mother,
 ];
 export const levels = chapters.flatMap((c) => c.levels);

@@ -266,6 +266,32 @@
       #desk #hint.ready svg {
         stroke: var(--ink);
       }
+      /* what he carries, above the button that mixes */
+      #desk #carry {
+        right: 6px;
+        bottom: 70px;
+        width: 62px;
+        height: 62px;
+        background: var(--cream);
+        box-shadow:
+          inset 0 -5px #d9c79d,
+          0 0 0 3px var(--gold);
+      }
+      #carry canvas {
+        width: 52px;
+        height: 46px;
+        margin-bottom: 4px;
+      }
+      #desk #carry.ready {
+        animation: nudge 1.3s infinite;
+      }
+      @keyframes nudge {
+        50% {
+          box-shadow:
+            inset 0 -5px #d9c79d,
+            0 0 0 6px var(--gold);
+        }
+      }
       #hint {
         left: 10px;
       }
@@ -375,6 +401,7 @@
           animation: none;
         }
         #wheel button.new,
+        #desk #carry.ready,
         #word b,
         #hud .count.up {
           animation: none;
@@ -407,6 +434,7 @@
           <path d="M9 18h6M10 21h4M8.500 15c0-2-2.500-3-2.500-6.500a6 6 0 0 1 12 0c0 3.500-2.500 4.500-2.500 6.500z" />
         </svg>
       </button>
+      <button class="side" id="carry" hidden><canvas></canvas></button>
       <button class="side" id="mix" aria-label="Mix the letters">
         <svg viewBox="0 0 24 24">
           <path d="M3 7h4l9 10h5M3 17h4l3-3.300M13 9.800 16 7h5M18 4l3 3-3 3M18 14l3 3-3 3" />

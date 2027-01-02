@@ -1,6 +1,7 @@
-// One plan for each mine behind the big door, as a person would make it, and somebody who drives after it. For the test.
+// One plan for each mine from the thirteenth on, as a person would make it, and somebody who drives after it. For the test.
+// "bang18,60" = to this barrel, touch it and away,
 // "8,24" = drive to this cell by the best way, "hold-1,1,4" = push that way for 4 seconds, "+motor" = buy, "home" = up to the crusher, "door" = through it.
-import { reach } from "./src/bot.ts";
+import { beside, flee, reach } from "./src/bot.ts";
 import * as R from "./src/rules.ts";
 export const MINE = {
   e1: "8,24 home 27,40 home +motor 18,55 8,66 home +bed 8,66 18,56 28,84 home 28,84 14,104 9,104 28,120 home +motor 28,120 28,150 door",
@@ -15,6 +16,12 @@ export const MINE = {
   h1: "8,24 home 28,32 home +motor 9,46 9,62 home +bed 15,44 27,76 home 25,44 11,92 home 5,20 5,46 20,46 27,76 28,122 home +motor 33,20 33,46 31,96 8,134 home door",
   h2: "8,24 home 28,28 home +motor 5,54 home +bed 32,55 33,84 32,112 18,112 18,99 18,90 home 18,92 18,78 18,86 home +motor door",
   h3: "8,22 home 28,26 home +motor 8,44 home +blade 18,66 18,90 22,100 hold0.3,1,4 hold0.3,-1,3 home +bed 18,46 18,90 22,100 hold0.3,1,4 hold0.3,-1,4 home +motor 8,48 18,90 22,100 hold0.3,1,4 18,132 18,165 18,186 home +motor +bed door",
+  i1: "8,24 home 28,30 home +motor 30,50 home +bed bang16,57 8,80 28,99 home +motor door",
+  i2: "8,22 home 28,26 home +motor 18,57 11,60 11,68 25,60 25,68 home +motor +bed bang18,66 18,85 door",
+  i3: "8,22 home 28,26 home +motor 8,50 home +bed bang29,61 30,82 home 8,99 bang7,107 28,128 home bang29,149 door",
+  j1: "8,22 home 28,26 home +motor bang12,62 12,80 5,90 19,90 12,105 home +motor +bed 12,110 28,130 door",
+  j2: "8,20 home 28,24 home +motor 28,34 home +bed 33,46 8,119 bang5,106 home 18,128 8,140 home 28,114 30,138 home +motor door",
+  j3: "8,22 home 28,26 home +motor 12,45 11,51 25,51 home +bed bang18,53 7,84 home 30,100 home bang8,123 28,146 14,140 6,154 home bang25,168 25,180 31,180 25,206 door",
 };
 /** Drives after a plan. `off`: how far beside the way somebody steers, in radians, to and fro. */
 export const follow = (m, plan, off = 0, saw = () => {}) => {
@@ -78,6 +85,21 @@ export const follow = (m, plan, off = 0, saw = () => {}) => {
       const x = (m.cells.indexOf(R.DOOR) % R.W) + 4.5;
       to(x, m.h - 5.5);
       for (let i = 0; i < 300 && s.mode === "down"; i++) go((x - s.x) * 9, 9);
+    } else if (w.startsWith("bang")) {
+      /* to the barrel, touch it, and away */
+      const [x, y] = w.slice(4).split(",").map(Number),
+        near = beside(reach(m, s, [s.x, s.y]).d, y * R.W + x);
+      if (near < 0) {
+        missing.push(`${w} at ${Math.round(s.time)} s`);
+        continue;
+      }
+      to((near % R.W) + 0.5, Math.floor(near / R.W) + 0.5);
+      for (let i = 0; i < 240 && !s.fuses.length && s.mode === "down"; i++)
+        go((x + 0.5 - s.x) * 9, (y + 0.5 - s.y) * 9);
+      for (let i = 0; i < 900 && s.fuses.length; i++) {
+        const [a, b] = s.mode === "down" ? flee(m, s) : [0, 0];
+        go(a * 9, b * 9);
+      }
     } else if (w.startsWith("hold")) {
       const [x, y, t] = w.slice(4).split(",").map(Number);
       for (let i = 0; i < t * 60 && s.mode === "down"; i++) go(x * 9, y * 9);

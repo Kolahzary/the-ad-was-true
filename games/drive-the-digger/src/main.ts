@@ -1,6 +1,19 @@
 import { dayNow, wonDay } from "../../../shared/day";
-import { $, fingers, fonts, frames, keep, leaving, makeBits, saved, settle, show, still } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import {
+  $,
+  clamp,
+  fingers,
+  fonts,
+  frames,
+  keep,
+  leaving,
+  makeBits,
+  saved,
+  settle,
+  show,
+  still,
+} from "../../../shared/kit";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import {
   FINDS,
   findArt,
@@ -18,8 +31,7 @@ import * as R from "./rules.ts";
 import { play, wake } from "./sound.ts";
 import { stuck } from "./stuck.ts";
 import { findOf, todayOf } from "./today.ts";
-import { DEEPER } from "./deeper.ts";
-import { CHAPTERS, THE_END, THE_VERY_END, TOLD } from "./words.ts";
+import { CHAPTERS, THE_BANG, THE_END, THE_VERY_END, TOLD } from "./words.ts";
 
 type Mode = "menu" | "ad" | "turn" | "play" | "pause" | "over";
 interface Save {
@@ -101,13 +113,17 @@ const size = () => {
   ground = newGround(m, v.px);
   look(1);
 };
+/** Barrels go off one after the other: how deep the last one was, and how long there is still something to see. */
+const boom = { y: 0, t: 0 };
 /** The camera follows, and looks a little ahead. */
 const look = (k: number) => {
   const u = v.px / v.dpr,
     seen = v.h / u,
     over = (mode === "ad" ? 118 : 58) / u,
     want = s.y - over - (seen - over) * 0.42 + Math.sin(s.a) * Math.min(5, seen * 0.1) * Math.min(1, s.v / 6),
-    to = Math.max(-over, Math.min(m.h - seen + 1, want));
+    /* with a row of bangs it goes along, as far as the digger stays in the picture, with some room to see where it drives */
+    aim = boom.t > 0 ? clamp(boom.y - seen * 0.6, s.y - seen * 0.84, s.y - over - seen * 0.16) : want,
+    to = Math.max(-over, Math.min(m.h - seen + 1, aim));
   v.y += (to - v.y) * k;
 };
 const only = (...on: string[]) => {
@@ -165,6 +181,8 @@ const open = (p: Plan) => {
   floats = [];
   owed = busy = door = shake = ended = caught = 0;
   full = low = count = told = false;
+  lost = 0;
+  tooNear = false;
   stick = null;
   mark();
   for (const e of $("deep").querySelectorAll("b")) e.remove();
@@ -192,7 +210,10 @@ const start = (id: string) => {
   between.played(isToday() ? "Mine of the day" : `${PLANS.indexOf(plan) + 1}, ${plan.name}`, plan.id);
 };
 const float = (x: number, y: number, t: string, c = "#ffd94d") => floats.push({ x, y, t: 0, text: t, c });
-let sold = 0;
+let sold = 0,
+  /** What the barrels of a row have taken along, and whether the digger was one of them. */
+  lost = 0,
+  tooNear = false;
 const happened = (l: R.Event[]) => {
   const u = v.px / v.dpr;
   for (const e of l)
@@ -266,8 +287,10 @@ const happened = (l: R.Event[]) => {
             e.what === R.CLAY
               ? "Purple clay: the second motor breaks it."
               : e.what === R.ROCK
-                ? "Blue rock: it takes the third motor."
-                : "Grey stone: nothing breaks it. Go around it.",
+                ? `Blue rock: it takes the third motor${plan.barrels ? ", or powder" : ""}.`
+                : plan.barrels
+                  ? "Grey stone: only powder breaks it."
+                  : "Grey stone: nothing breaks it. Go around it.",
             2.5,
           );
         break;
@@ -290,6 +313,44 @@ const happened = (l: R.Event[]) => {
           say(TOLD[plan.id].found, 6);
           save.finds[plan.id] = 1;
           store();
+        }
+        break;
+      }
+      case "fuse":
+        play("fuse", 300);
+        say("It burns! Away from it, out of the circle!", 2.6);
+        break;
+      case "bang": {
+        for (let b = -8; b <= 8; b++)
+          for (let a = -8; a <= 8; a++) if (a * a + b * b < 60) touchCell(ground, e.x + a, e.y + b);
+        play("bang", 90);
+        if (e.caught) boom.t = 0;
+        else if (s.fuses.length || boom.t > 0)
+          Object.assign(boom, { y: Math.floor((s.fuses.at(-1)?.i ?? e.y * R.W) / R.W), t: 1 });
+        shake = 0.5;
+        const [x, y] = [(e.x + 0.5) * u, (e.y + 0.5) * u];
+        bits.burst(x, y, 26, ["#ffe27a", "#ff8a2b", "#fff", "#ff5a3c"], 330, 120, u * 0.6, 0.6);
+        bits.burst(x, y, 22, ["#4a4462", "#6a6188", "#8c5630"], 260, 500, u * 0.5, 0.9);
+        lost += e.lost;
+        if (e.caught) {
+          play("dark", 500);
+          stick = null;
+          tooNear = true;
+          say(
+            e.find
+              ? "You were too near! The winch pulls you up. The find stays down here."
+              : "You were too near! The winch pulls you up, but the load is gone.",
+            5,
+          );
+          mark();
+        } else if (!s.fuses.length && !tooNear) {
+          /* the last one of a row */
+          if (lost >= 60) say(`Bang! Gold and gems for ${lost} coins went up with it.`, 4.5);
+          else say("Bang! Now there is a way.", 2.5);
+        }
+        if (!s.fuses.length) {
+          lost = 0;
+          tooNear = false;
         }
         break;
       }
@@ -343,13 +404,22 @@ const won = () => {
     wonDay(save.today, day);
     more = `<p>${save.today.row > 1 ? `<b>${save.today.row} days in a row.</b> ` : ""}A new mine is waiting tomorrow.</p>`;
   } else {
-    const first = PLANS.length - DEEPER.length,
+    /* where a story ends: after so many mines, and what is said then */
+    const ends: [number, string][] = [
+        [12, `<b>${THE_END}</b> And behind the big door it goes on.`],
+        [24, `<b>${THE_VERY_END}</b> And under it somebody has left powder.`],
+        [PLANS.length, `<b>${THE_BANG}</b>`],
+      ],
       done = (n: number) => PLANS.slice(0, n).every((p) => save.done[p.id]),
-      was = [done(first), done(PLANS.length)];
+      was = ends.map(([n]) => done(n));
     save.done[plan.id] = Math.max(save.done[plan.id] || 0, quick ? 2 : 1);
     markWon(save, plan.id);
     save.best[plan.id] = Math.min(save.best[plan.id] || t, t);
-    more = `<p>${TOLD[plan.id].behind}</p>${!was[1] && done(PLANS.length) ? `<p><b>${THE_VERY_END}</b></p>` : !was[0] && done(first) ? `<p><b>${THE_END}</b> And behind the big door it goes on.</p>` : ""}`;
+    more = `<p>${TOLD[plan.id].behind}</p>${ends
+      .filter(([n], i) => !was[i] && done(n))
+      .slice(-1)
+      .map(([, t]) => `<p>${t}</p>`)
+      .join("")}`;
   }
   store();
   const i = PLANS.indexOf(plan),
@@ -382,7 +452,7 @@ const pause = () => {
   mode = "pause";
   stick = null;
   card(
-    `<h2>Pause</h2><ul><li>Hold and drag anywhere, and the digger drives that way.</li><li>At the top, time stands still. The crusher pays, and you can buy.</li><li>The second motor breaks purple clay, the third one blue rock.</li><li>When the lamp goes out, only the load is lost.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="mn">The mines</button><button data-all>All games</button></div>`,
+    `<h2>Pause</h2><ul><li>Hold and drag anywhere, and the digger drives that way.</li><li>At the top, time stands still. The crusher pays, and you can buy.</li><li>The second motor breaks purple clay, the third one blue rock.</li><li>When the lamp goes out, only the load is lost.</li>${plan.barrels ? "<li>A powder barrel burns for three seconds. Then everything in the circle is gone, also grey stone and gold. Don't stand in it.</li>" : ""}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="mn">The mines</button><button data-all>All games</button></div>`,
   );
   if (drawing()) settle($("card"));
   $("on").onclick = resume;
@@ -454,8 +524,7 @@ const menu = () => {
       PLANS[0],
     q = dayNow();
   $("total").innerHTML = `<b>${n}</b> of ${PLANS.length * 3} stars`;
-  if (PLANS.every((p) => DEEPER.includes(p) !== !!save.done[p.id]))
-    $("total").insertAdjacentHTML("beforeend", "<br />Behind the big door: twelve new mines!");
+  tellMore(save, (n) => `${n} new mines are waiting!`);
   $("go").textContent = Object.keys(save.done).length ? `Play mine ${PLANS.indexOf(to) + 1}` : "Play";
   $("go").onclick = () => start(to.id);
   $("day").textContent =
@@ -661,6 +730,7 @@ const tick = (dt: number, seen = true) => {
       }
     }
   }
+  boom.t = s.mode === "down" ? boom.t - dt : 0;
   look(still ? 1 : Math.min(1, dt * 5));
   if (!seen) return;
   const y = v.y;

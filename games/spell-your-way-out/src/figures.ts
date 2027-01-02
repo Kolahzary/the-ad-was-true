@@ -60,6 +60,7 @@ export const person = (g: G, b: Body, t: number) => {
 /** What everybody looks like who is a word, and what he does himself, as a small picture around 0, 0. */
 const ACTS: Record<string, [A.Pose, A.Mood, string?]> = {
   YES: ["stand", "happy"],
+  NOD: ["stand", "fine"],
   SWAP: ["up", "wow"],
   SING: ["up", "sing"],
   SPIN: ["fall", "dizzy"],
