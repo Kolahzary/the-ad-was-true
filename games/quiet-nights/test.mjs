@@ -48,6 +48,9 @@ const one = (minds = 0, more = {}) => ({ who: "", minds, ...more }),
   ok(R.badly(w, 0, [0, 0, 1, 1], 0) === 0b10, "beside somebody who snores");
   ok(R.badly(w, 1, [0, 1, 0, 1], 0) === 0, "whoever sleeps through noise is awake beside somebody who snores");
   ok(R.badly(w, 0, [0, 1, 1, 0], 0) === 0, "somebody who isn't aboard yet is awake");
+  const went = ship({ people: [one(0, { leaves: 1 }), one(), one(), one()], start: [0, 0, 1, 1], nights: [0, 0] });
+  ok(!R.may(went, R.begin(went), [0, 0, 0, 1]), "three in two beds, as long as all are aboard");
+  ok(R.may(went, { ...R.begin(went), d: 1 }, [0, 0, 0, 1]), "the bed of somebody who is ashore isn't free");
   /* two change beds, and the one who comes tomorrow keeps their bed free */
   ok(R.moves(w, 0, w.start).length === 3, "moves on the first evening", R.moves(w, 0, w.start).length);
   ok(R.moves(w, 1, w.start).length === 5, "moves on the second evening", R.moves(w, 1, w.start).length);
@@ -69,6 +72,17 @@ const one = (minds = 0, more = {}) => ({ who: "", minds, ...more }),
   ok(R.solve(ship({ ...hot, nights: [HOT], mend }), 9)?.bad === 0, "nobody mended with the money for it");
   ok(R.solve(ship({ ...hot, nights: [HOT], mend: { ...mend, purse: 1 } }), 9) === null, "soup without money");
   const late = ship({ people: [one(0, { need: 2 })], beds: [2], start: [0], nights: [0] });
+  const learns = ship({
+      people: [one(0, { need: 2 }), one()],
+      start: [0, 1],
+      faults: [{ cabin: 0, kind: HOT }],
+      nights: [0, HOT, 0],
+    }),
+    two = R.sleep(learns, R.sleep(learns, R.begin(learns), [0, 1]), [0, 1]);
+  ok(two.left.join() === "1,0", "a bad night taught somebody something:", two.left);
+  ok(R.sleep(learns, two, [0, 1]).over === "won", "two good nights of three aren't enough for the exam");
+  const fails = ship({ ...learns, people: [one(0, { need: 2, leaves: 2 }), one()] });
+  ok(R.sleep(fails, { ...two }, [0, 1]).over === "failed", "the exam is forgotten when somebody goes ashore");
   ok(
     R.solve(late, 9) === null && R.solve({ ...late, nights: [0, 0] }, 9)?.bad === 0,
     "learnt two days' work in one day",
@@ -97,8 +111,8 @@ const ways = (w, s, choose = (all) => all) => {
       const all = choose(evenings(w, s), s, w);
       for (const e of all) {
         const to = R.sleep(w, s, e.at, e.cheap, e.good);
-        if (to.over === "lost" || to.over === "poor") continue;
-        const key = `${to.at} ${to.bad} ${to.purse} ${to.whole}`,
+        if (to.over && to.over !== "won") continue;
+        const key = `${to.at} ${to.bad} ${to.purse} ${to.whole} ${to.left}`,
           place = next.get(key) ?? { s: to, share: 0 };
         place.share += share / all.length;
         next.set(key, place);
@@ -142,9 +156,18 @@ const HABITS = {
     return Math.floor((seed / 0x80000000) * n);
   };
   let won = 0,
-    not = 0;
-  for (let i = 0; i < 400; i++) {
-    const people = Array.from({ length: 2 + dice(3) }, () => one(dice(16), { snores: !dice(4), earn: 1 + dice(2) })),
+    not = 0,
+    passed = 0,
+    failed = 0;
+  for (let i = 0; i < 600; i++) {
+    /* with money nobody learns yet: then one would have to choose between the two */
+    const learn = i >= 400,
+      people = Array.from({ length: 2 + dice(3) }, () =>
+        one(dice(16), {
+          snores: !dice(4),
+          ...(learn ? { need: dice(4), leaves: dice(3) ? undefined : 1 + dice(3) } : { earn: 1 + dice(2) }),
+        }),
+      ),
       w = ship({
         beds: [2, 2, 2].slice(0, people.length > 3 || dice(2) ? 2 + (dice(3) ? 0 : 1) : 2),
         people,
@@ -156,15 +179,20 @@ const HABITS = {
         })),
         nights: Array.from({ length: 3 }, () => dice(4)),
         bad: dice(2),
-        mend: dice(4) ? { purse: dice(7), soup: people.length + dice(3), cheap: 2, good: 4, raise: 0 } : undefined,
+        mend:
+          !learn && dice(4)
+            ? { purse: dice(7), soup: people.length + dice(3), cheap: 2, good: 4, raise: 0 }
+            : undefined,
       }),
       real = least(ways(w, R.begin(w))),
       said = R.solve(w)?.bad ?? null;
+    if (learn) real === null ? failed++ : passed++;
     if (real === null) not++;
     else won++;
     ok(real === said, "a week by chance", i, "says", said, "but trying everything", real, JSON.stringify(w));
   }
   ok(won > 80 && not > 80, "the weeks by chance are all alike:", won, not);
+  ok(passed > 40 && failed > 40, "the exams by chance are all alike:", passed, failed);
 }
 
 /** Habits that may bring somebody to the harbour, but never with three stars. That is for the weeks in which something is new: nobody
@@ -190,9 +218,9 @@ for (const w of weeks) {
   );
   /* the page doesn't show these yet */
   ok(
-    w.people.every((p) => !p.need && !p.hand && p.leaves === undefined && p.comes === undefined) && !w.mend?.raise,
+    w.people.every((p) => !p.hand && !(p.need && w.mend)) && !w.mend?.raise,
     w.id,
-    "learning, a handyman or somebody who comes or goes: the page can't do that yet",
+    "a handyman, or earning and learning in one week: the page can't do that yet",
   );
   ok(best && best.bad === least(all), w.id, "the count says", best?.bad, "and trying everything", least(all));
   if (!best) continue;
@@ -251,16 +279,46 @@ for (const w of weeks) {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
     return Math.floor((seed / 0x80000000) * n);
   };
-  for (const w of weeks) {
-    const bedsIn = (at) => at.map((c, p) => c * 2 + at.slice(0, p).filter((x) => x === c).length);
+  /** As the page does it: two change beds, or one takes a free one. Whoever isn't aboard keeps the number of theirs. */
+  const bedsAfter = (w, d, was, at) => {
+    const beds = was.slice(),
+      [p, q] = at.flatMap((c, i) => (c === was[i] >> 1 ? [] : [i]));
+    if (q !== undefined) [beds[p], beds[q]] = [was[q], was[p]];
+    else if (p !== undefined)
+      beds[p] = [0, 1].map((side) => at[p] * 2 + side).find((b) => !was.some((x, i) => x === b && !R.away(w, i, d)));
+    return beds;
+  };
+  /* and weeks by chance, in which people come and go and things break later */
+  const any = Array.from({ length: 60 }, (_, i) =>
+    ship({
+      id: `by chance ${i}`,
+      beds: [2, 2, 2],
+      people: [
+        one(dice(16), { snores: true, comes: dice(3) }),
+        one(dice(16), { leaves: 1 + dice(3) }),
+        one(dice(16), { need: dice(4) }),
+        one(dice(16), dice(2) ? { leaves: 2, need: dice(3) } : {}),
+      ],
+      start: [0, 1, 1, 2],
+      faults: [
+        { cabin: dice(3), kind: HOT, from: dice(4) },
+        { cabin: dice(3), kind: WET },
+      ],
+      nights: [1, 2, 3, 1].map((n) => n & dice(4)),
+      bad: 4,
+    }),
+  );
+  for (const w of [...weeks, ...any]) {
     for (let i = 0; i < 200; i++) {
-      let s = R.begin(w);
+      let s = R.begin(w),
+        lie = R.firstBeds(w);
       const words = [];
       for (;;) {
         const e = evenings(w, s);
         const { at, cheap, good } = e[dice(e.length)],
           to = R.sleep(w, s, at, cheap, good);
-        words.push(R.word(bedsIn(at), cheap, good));
+        lie = bedsAfter(w, s.d, lie, at);
+        words.push(R.word(lie, cheap, good));
         const text = words.join("."),
           back = R.again(w, text);
         ok(text.length < 100, w.id, "is too long to be kept:", text.length);
@@ -269,7 +327,7 @@ for (const w of weeks) {
           break;
         }
         ok(JSON.stringify(back?.now) === JSON.stringify(to), w.id, "goes on otherwise:", text);
-        ok(back?.beds.join() === bedsIn(at).join() && back.past.length === words.length, w.id, "other beds:", text);
+        ok(back?.beds.join() === lie.join() && back.past.length === words.length, w.id, "other beds:", text);
         s = to;
         kept++;
       }

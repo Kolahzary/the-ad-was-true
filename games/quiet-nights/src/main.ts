@@ -57,8 +57,7 @@ let week: Week = weeks[0],
   /** Said by a tap, until something changes. */
   note = "",
   moved = false;
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-  SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const cabinsOf = (b: number[]) => b.map((x) => x >> 1),
   nameOf = (p: number) => t(S.CREW[week.people[p].who].name),
   look = () => {
@@ -103,6 +102,29 @@ const LINES: Record<number, [string, string, string]> = {
     "{n} people can't sleep: {loud} snores.",
   ],
 };
+/** Who snores in the cabin of this one. */
+const loud = (p: number) =>
+  week.people.findIndex((one, q) => one.snores && q !== p && !R.gone(week, q, now.d) && beds[q] >> 1 === beds[p] >> 1);
+/** What this day brings, in sentences: who comes, who goes, what breaks. */
+const news = (d: number) =>
+  [
+    ...week.people.flatMap((p, i) => [
+      ...(d && p.comes === d ? [t("{name} comes aboard.", { name: nameOf(i) })] : []),
+      ...(p.leaves === d ? [t("{name} goes ashore.", { name: nameOf(i) })] : []),
+    ]),
+    ...week.people.flatMap((p, i) =>
+      p.need && R.exam(week, i) === d ? [t("{name} has an exam.", { name: nameOf(i) })] : [],
+    ),
+    ...week.faults.flatMap((f) =>
+      d && f.from === d ? [t(f.kind === HOT ? "A fan breaks." : "A porthole breaks.")] : [],
+    ),
+  ].join(" ");
+/** Who lies in this bed tonight, or -1. */
+const inBed = (bed: number, from = beds) => from.findIndex((b, p) => b === bed && !R.gone(week, p, now.d));
+/** For whom this bed is kept, or -1. */
+const keptFor = (bed: number) => beds.findIndex((b, p) => b === bed && now.d < (week.people[p].comes ?? 0));
+const itIsKept = (p: number) =>
+  t("This bed is kept: {name} comes on {day}.", { name: nameOf(p), day: t(DAYS[week.people[p].comes!]) });
 const tonight = () => {
   const lines = Object.entries(LINES).flatMap(([kind, [one, two, more]]) => {
     const who = why.flatMap((k, p) => (k === +kind ? [nameOf(p)] : []));
@@ -113,10 +135,14 @@ const tonight = () => {
         a: who[0],
         b: who[1] ?? "",
         n: who.length,
-        loud: +kind === NOISE ? nameOf(week.people.findIndex((p) => p.snores)) : "",
+        loud: +kind === NOISE ? nameOf(loud(why.indexOf(NOISE))) : "",
       }),
     ];
   });
+  for (const [p, n] of then().left.entries())
+    /* said as soon as it is too late, so that nobody has to count */
+    if (n > R.exam(week, p) - now.d - 1 && !R.away(week, p, now.d))
+      lines.push(t("Then there are too few good nights left for {name}'s exam.", { name: nameOf(p) }));
   if (then().over === "poor") lines.push(t("There isn't enough money left for the soup."));
   return lines.join(" ") || t("Everybody will sleep well tonight.");
 };
@@ -132,9 +158,10 @@ const paint = () => {
     week.nights
       .map(
         (n, i) =>
-          `<button class="${i === now.d ? "now" : i < now.d ? "past" : ""}"><b>${t(SHORT[i])}</b><span>${S.nightIcons(n)}</span></button>`,
+          `<button class="${i === now.d ? "now" : i < now.d ? "past" : ""}"><b>${t(S.SHORT[i])}</b><span>${S.nightIcons(n)}</span><i>${S.dayIcons(week, i)}</i></button>`,
       )
-      .join("") + `<button aria-label="${t("The harbour")}"><span class="end">${S.ICON.anchor}</span></button>`;
+      .join("") +
+    `<button aria-label="${t("The harbour")}"><span class="end">${S.ICON.anchor}</span><i>${S.dayIcons(week, week.nights.length)}</i></button>`;
   $("say").textContent =
     mode === "night" || mode === "day"
       ? note
@@ -188,7 +215,11 @@ const buy = (i: number, best: boolean) => {
   note = "";
   moved = true;
   if (R.price(week, nc, nb) > now.purse) {
-    note = `${t("There isn't enough money for that.")} ${tonight()}`;
+    /* what is bought already can go back, and that is how */
+    note =
+      (nc | nb) & ~bit
+        ? t("Not enough for both. Tap the first one again to give it back.")
+        : `${t("There isn't enough money for that.")} ${tonight()}`;
     play("no");
   } else {
     [cheap, good] = [nc, nb];
@@ -216,6 +247,7 @@ const evening = (b: number[]) => {
   picked = -1;
   cheap = good = 0;
   look();
+  if (now.d && news(now.d)) note = `${news(now.d)} ${tonight()}`;
   paint();
 };
 /** Keeps the evenings that are over, so that somebody can go on there another time. */
@@ -261,9 +293,14 @@ const back = (i: number) => {
 };
 /** Puts somebody into a bed; whoever lies there gets theirs. */
 const put = (p: number, bed: number) => {
+  if (keptFor(bed) >= 0) {
+    note = `${itIsKept(keptFor(bed))} ${tonight()}`;
+    play("no");
+    return paint();
+  }
   const swap = (from: number[]) => {
       const b = from.slice(),
-        other = b.indexOf(bed);
+        other = inBed(bed, b);
       if (other >= 0) b[other] = b[p];
       b[p] = bed;
       return b;
@@ -272,7 +309,7 @@ const put = (p: number, bed: number) => {
   let next = swap(beds);
   note = "";
   /* one change an evening, also within a cabin, or it looks as if there were no such rule */
-  const other = before.indexOf(next[p]),
+  const other = inBed(next[p], before),
     once = next.every((b, q) => b === before[q] || q === p || q === other) || next.every((b, q) => b === before[q]);
   if (!once || !R.may(week, now, cabinsOf(next))) {
     /* the newest counts, and the others are back in their own beds */
@@ -343,6 +380,8 @@ const morning = () => {
     note = t("{n} coins earned, and {m} for the soup.", { n: R.earned(week, now.d, ill), m: week.mend.soup });
     play("coin");
   }
+  for (const [p, { leaves }] of week.people.entries())
+    if (leaves === now.d + 1) note += ` ${t("{name} goes ashore.", { name: nameOf(p) })}`;
   paint();
 };
 const next = () => {
@@ -399,6 +438,7 @@ const finish = () => {
     i = turning(won ? bad - 1 : week.bad),
     day = i < 0 ? "" : t(DAYS[past[i].now.d]),
     n = i < 0 ? null : enough(past[i]),
+    tired = now.left.findIndex((n, p) => n && R.exam(week, p) <= now.d + 1),
     after = won && weeks[weeks.indexOf(week) + 1];
   if (won) play("won");
   else {
@@ -407,12 +447,12 @@ const finish = () => {
   }
   const text = won
       ? `${t(bad === 0 ? "Not one bad night. Everybody walks ashore wide awake." : bad === 1 ? "Only one heart lost. Everybody walks ashore." : "{n} hearts lost, but everybody walks ashore.", { n: bad })}${got === 3 && bad ? `<br>${t("It can't be done with fewer: that is the best there is.")}` : ""}${i < 0 ? "" : `<br>${t(n === null ? "On {day} evening a better week was still possible." : n ? "On {day} evening a better week was still possible, with only {n} of your coins." : "On {day} evening a better week was still possible, without buying anything.", { day, n: n ?? 0 })}`}`
-      : `${t(now.over === "poor" ? "The purse is empty, and so is the pot. They all bang their spoons at once!" : "They all bang their spoons at once: nobody can sleep on this ship!")}<br>${t(n === null ? "On {day} evening everything could still be saved." : n ? "On {day} evening everything could still be saved, with only {n} of your coins." : "On {day} evening everything could still be saved, without buying anything.", { day, n: n ?? 0 })}`,
+      : `${t(now.over === "failed" ? "{name} falls asleep over the exam paper." : now.over === "poor" ? "The purse is empty, and so is the pot. They all bang their spoons at once!" : "They all bang their spoons at once: nobody can sleep on this ship!", { name: tired < 0 ? "" : nameOf(tired) })}<br>${t(n === null ? "On {day} evening everything could still be saved." : n ? "On {day} evening everything could still be saved, with only {n} of your coins." : "On {day} evening everything could still be saved, without buying anything.", { day, n: n ?? 0 })}`,
     again = `<button id="ag">${t("Start over")}</button>`,
     all = `<button id="lv">${t("Weeks")}</button>`,
     on = `id="nx">${t("Next week")}</button>`;
   card(
-    `${won ? `<div class="st big">${starRow(got)}</div>` : ""}<h2>${t(won ? "The harbour!" : now.over === "poor" ? "No soup" : "Too many bad nights")}</h2><p>${text}</p>${i >= 0 ? `<button class="go" id="bk">${t("Back to {day} evening", { day })}</button>${after ? `<div class="two"><button ${on}${all}</div><div class="two">${again}</div>` : `<div class="two">${again}${all}</div>`}` : after ? `<button class="go" ${on}<div class="two">${again}${all}</div>` : `<button class="go" id="lv">${t("Weeks")}</button><div class="two">${again}</div>`}`,
+    `${won ? `<div class="st big">${starRow(got)}</div>` : ""}<h2>${t(won ? "The harbour!" : now.over === "failed" ? "Too tired" : now.over === "poor" ? "No soup" : "Too many bad nights")}</h2><p>${text}</p>${i >= 0 ? `<button class="go" id="bk">${t("Back to {day} evening", { day })}</button>${after ? `<div class="two"><button ${on}${all}</div><div class="two">${again}</div>` : `<div class="two">${again}${all}</div>`}` : after ? `<button class="go" ${on}<div class="two">${again}${all}</div>` : `<button class="go" id="lv">${t("Weeks")}</button><div class="two">${again}</div>`}`,
   );
   if (i >= 0) $("bk").onclick = () => back(i);
   if (after) $("nx").onclick = () => start(after.id);
@@ -430,7 +470,7 @@ const pause = () => {
       week.beds.reduce((a, b) => a + b, 0) > week.people.length
         ? "Every evening two people can change beds, or one goes into a free one. Everybody who sleeps badly costs a heart."
         : "Every evening two people can change beds. Everybody who sleeps badly costs a heart.",
-    )}${week.faults.some((f) => week.people.some((p) => p.minds & f.kind)) ? ` ${t("The green signs say what somebody doesn't mind.")}` : ""}${week.mend ? ` ${t("Whoever sleeps well earns a coin, and the soup costs {n} a day.", { n: week.mend.soup })}` : ""}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Weeks")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
+    )}${week.faults.some((f) => week.people.some((p) => p.minds & f.kind)) ? ` ${t("The green signs say what somebody doesn't mind.")}` : ""}${week.people.some((p) => p.need) ? ` ${t("Whoever has an exam needs enough good nights before it. The book says how many.")}` : ""}${week.mend ? ` ${t("Whoever sleeps well earns a coin, and the soup costs {n} a day.", { n: week.mend.soup })}` : ""}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Weeks")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(week.id, true);
@@ -472,28 +512,38 @@ cv.addEventListener("pointerdown", (e) => {
     });
   if (fault >= 0) {
     const fan = week.faults[fault].kind === HOT,
-      whole = ((now.whole | good) >> fault) & 1;
+      whole = ((now.whole | good) >> fault) & 1,
+      from = week.faults[fault].from ?? 0;
     note = t(
-      whole
+      now.d < from
         ? fan
-          ? "The new fan. It runs the whole week."
-          : "The new porthole. It is tight the whole week."
-        : week.mend
+          ? "The fan still runs. It breaks on {day}."
+          : "The porthole is still tight. It breaks on {day}."
+        : whole
           ? fan
-            ? "The fan is broken. That only matters on a hot night."
-            : "The porthole leaks. That only matters on a rainy night."
-          : fan
-            ? "The fan stands still, and there is no money for a new one."
-            : "The porthole leaks, and there is no money for a new one.",
+            ? "The new fan. It runs the whole week."
+            : "The new porthole. It is tight the whole week."
+          : week.mend
+            ? fan
+              ? "The fan is broken. That only matters on a hot night."
+              : "The porthole leaks. That only matters on a rainy night."
+            : fan
+              ? "The fan stands still, and there is no money for a new one."
+              : "The porthole leaks, and there is no money for a new one.",
+      { day: t(DAYS[from]) },
     );
     play("no");
     paint();
     return;
   }
   const bed = bedUnder(x, y),
-    p = beds.indexOf(bed);
+    p = inBed(bed);
   if (bed < 0 || p < 0) {
     picked = -1;
+    if (bed >= 0 && keptFor(bed) >= 0) {
+      note = itIsKept(keptFor(bed));
+      paint();
+    }
     return;
   }
   const [bx, by] = S.bedAt(bed);
@@ -515,7 +565,26 @@ cv.addEventListener("pointerup", (e) => {
   if (!dragged) {
     /* a tap only says who it is: whoever wants to get to know them all taps one after the other */
     picked = picked === p ? -1 : p;
-    note = picked < 0 ? "" : t(S.CREW[week.people[p].who].is);
+    const { who, leaves, need } = week.people[p];
+    note =
+      picked < 0
+        ? ""
+        : [
+            t(S.CREW[who].is),
+            leaves === undefined ? "" : t("Goes ashore on {day}.", { day: t(DAYS[leaves]) }),
+            now.left[p]
+              ? t(
+                  now.left[p] === 1
+                    ? "Needs one more good night before the exam."
+                    : "Needs {n} more good nights before the exam.",
+                  { n: now.left[p] },
+                )
+              : need
+                ? t("Slept enough for the exam.")
+                : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
     return paint();
   }
   picked = -1;
@@ -555,6 +624,7 @@ $("days").onclick = (e) => {
           ]
             .filter(Boolean)
             .join(" ");
+  if (news(i)) note = `${news(i)} ${note}`;
   paint();
 };
 $("shop").onclick = (e) => {
@@ -623,6 +693,7 @@ const tick = (dt: number) => {
       mode: shown === "night" || shown === "day" ? shown : "plan",
       T: mode === "over" ? 1.2 : T,
       why,
+      left: now.left,
       cheap: cheap | good,
       whole: now.whole | good,
       earn: week.mend && shown === "day" ? 1 : 0,

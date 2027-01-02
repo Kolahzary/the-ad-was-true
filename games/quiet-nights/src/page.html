@@ -193,6 +193,7 @@
         gap: 5px;
       }
       #days button {
+        position: relative;
         min-width: 0;
         box-shadow: none;
         flex: 1;
@@ -219,6 +220,17 @@
         display: block;
         width: 27px;
         height: 27px;
+      }
+      /* who comes, who goes, what breaks */
+      #days i {
+        position: absolute;
+        right: -3px;
+        bottom: -5px;
+        display: flex;
+      }
+      #days i svg {
+        width: 18px;
+        height: 18px;
       }
       #days .now {
         background: #fff0cf;
@@ -333,7 +345,6 @@
       /* three cabins and the shop on a low screen: the button stands beside the words, so that nobody gets too small for a finger */
       @media (max-height: 720px) {
         .tall #days button {
-          position: relative;
           height: 42px;
         }
         .tall #days button::after {
@@ -341,7 +352,7 @@
           position: absolute;
           inset: -3px 0;
         }
-        .tall #days svg {
+        .tall #days span svg {
           width: 21px;
           height: 21px;
         }

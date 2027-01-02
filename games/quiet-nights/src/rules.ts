@@ -13,7 +13,7 @@ export interface Person {
   snores?: boolean;
   /** Coins for a day of work. */
   earn?: number;
-  /** So many days they have to learn. */
+  /** So many days they have to learn. Without money there is nothing to earn, so every good night is one: three at most. */
   need?: number;
   /** Goes ashore on the morning of this day, and is gone in the night of it. */
   leaves?: number;
@@ -52,7 +52,8 @@ export const count = (bits: number) => {
   for (; bits; bits &= bits - 1) n++;
   return n;
 };
-const away = (w: Week, p: number, d: number) => d >= (w.people[p].leaves ?? Infinity);
+/** Has gone ashore: the bed is free. */
+export const away = (w: Week, p: number, d: number) => d >= (w.people[p].leaves ?? Infinity);
 /** Not here in night d: has left, or comes later. */
 export const gone = (w: Week, p: number, d: number) => away(w, p, d) || d < (w.people[p].comes ?? 0);
 /** What keeps somebody awake in night d: HOT, WET, COLD, NOISE, or 0. at: the cabin of each, whole: what is mended, as bits. */
@@ -248,8 +249,10 @@ export interface Now {
   purse: number;
   /** What is mended for good, as bits. */
   whole: number;
-  /** lost: too many hearts. poor: no money left for the soup. */
-  over: "" | "won" | "lost" | "poor";
+  /** The good nights that each still needs before the exam. */
+  left: number[];
+  /** lost: too many hearts. poor: no money left for the soup. failed: an exam after too few good nights. */
+  over: "" | "won" | "lost" | "poor" | "failed";
 }
 export const begin = (w: Week): Now => ({
   d: 0,
@@ -257,8 +260,11 @@ export const begin = (w: Week): Now => ({
   bad: 0,
   purse: w.mend?.purse ?? 0,
   whole: 0,
+  left: w.people.map((p) => p.need ?? 0),
   over: "",
 });
+/** The day of the exam: in the harbour, or when they go ashore. */
+export const exam = (w: Week, p: number) => w.people[p].leaves ?? w.nights.length;
 /** May they lie like this tonight? */
 export const may = (w: Week, s: Now, at: number[]) => moves(w, s.d, s.at).some((a) => a.join() === at.join());
 /** What is broken and matters tonight, as bits: only that can be mended. */
@@ -279,14 +285,25 @@ export const sleep = (w: Week, s: Now, at: number[], cheap = 0, good = 0): Now =
   const ill = badly(w, s.d, at, s.whole | cheap | good),
     bad = s.bad + count(ill),
     d = s.d + 1,
-    purse = w.mend ? s.purse - price(w, cheap, good) + earned(w, s.d, ill) - w.mend.soup : 0;
+    purse = w.mend ? s.purse - price(w, cheap, good) + earned(w, s.d, ill) - w.mend.soup : 0,
+    left = s.left.map((n, p) => (n && !((ill >> p) & 1) && !gone(w, p, s.d) ? n - 1 : n));
   return {
+    left,
     d,
     at: at.slice(),
     bad,
     purse,
     whole: s.whole | good,
-    over: bad > w.bad ? "lost" : purse < 0 ? "poor" : d === w.nights.length ? "won" : "",
+    over:
+      bad > w.bad
+        ? "lost"
+        : purse < 0
+          ? "poor"
+          : left.some((n, p) => n && exam(w, p) <= d)
+            ? "failed"
+            : d === w.nights.length
+              ? "won"
+              : "",
   };
 };
 /** Everything that can be bought tonight: [for this night, for the whole week], as bits. The first is nothing. */
@@ -313,7 +330,7 @@ export const remaining = (w: Week, s: Now): Week => {
     start: s.at,
     nights: w.nights.slice(s.d),
     faults: w.faults.flatMap((f, i) => ((s.whole >> i) & 1 ? [] : [{ ...f, from: later(f.from) }])),
-    people: w.people.map((p) => ({ ...p, leaves: later(p.leaves), comes: later(p.comes) })),
+    people: w.people.map((p, i) => ({ ...p, leaves: later(p.leaves), comes: later(p.comes), need: s.left[i] })),
     mend: w.mend && { ...w.mend, purse: s.purse },
   };
 };
@@ -355,10 +372,13 @@ export const again = (w: Week, text: string): { past: Past[]; now: Now; beds: nu
     const all = [...did].map((c) => parseInt(c, 36)),
       next = all.slice(0, w.people.length),
       [cheap, good] = all.slice(w.people.length),
-      at = next.map((b) => b >> 1);
+      at = next.map((b) => b >> 1),
+      /* whoever is ashore keeps the number of a bed in which somebody else may lie by now */
+      here = next.filter((_, p) => !away(w, p, now.d));
     if (
       all.length !== w.people.length + 2 ||
-      new Set(next).size !== next.length ||
+      new Set(here).size !== here.length ||
+      next.some((b, p) => gone(w, p, now.d) && b !== beds[p]) ||
       !next.every((b) => b % 2 < w.beds[b >> 1]) ||
       !may(w, now, at) ||
       !shops(w, now).some(([c, g]) => c === cheap && g === good)

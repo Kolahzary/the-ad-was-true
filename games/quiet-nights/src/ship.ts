@@ -1,14 +1,14 @@
 // The ship, cut open, as one sees it from the quay: cabins, beds, who lies in them, the weather. What happens is in main.ts.
 // Everything is measured in the ship's own points: it is 360 wide, whatever the screen.
 import { TAU, clamp, still, t } from "../../../shared/kit";
-import { HOT, NOISE, WET, gone } from "./rules";
+import { HOT, NOISE, WET, away, exam, gone } from "./rules";
 import type { Week } from "./rules";
 
 /* ---------- who is aboard ---------- */
 export const CREW: Record<string, { name: string; is: string }> = {
-  alfons: { name: "Alfons", is: "Alfons, the cook. He snores like a foghorn, and only he can sleep beside it." },
+  alfons: { name: "Alfons", is: "Alfons, the cook. He snores like a foghorn, and hardly anybody can sleep beside it." },
   gregor: { name: "Gregor", is: "Gregor, the stoker. Heat is nothing to him." },
-  nila: { name: "Nila", is: "Nila oils the engine. She sleeps through any heat." },
+  nila: { name: "Nila", is: "Nila oils the engine. She sleeps through any heat and any noise." },
   henrik: { name: "Henrik", is: "Henrik, the fisherman. He doesn't mind getting wet." },
   amara: { name: "Amara", is: "Amara, at the helm in any weather. She doesn't mind getting wet." },
 };
@@ -58,6 +58,19 @@ export const ICON = {
   snore: svg(
     '<path d="M3 9.500h4l5-4.500v14l-5-4.500H3z" fill="#fff" stroke="#5c2a0c" stroke-width="1.400" stroke-linejoin="round"/><path d="M15 9q2.400 3 0 6M18 6.500q4.500 5.500 0 11" fill="none" stroke="#5c2a0c" stroke-width="2.200" stroke-linecap="round"/>',
   ),
+  /* somebody comes aboard, goes ashore, and something breaks */
+  come: svg(
+    '<circle cx="12" cy="12" r="10.500" fill="#2f9e3a" stroke="#fff" stroke-width="2"/><path d="M12 6v12M6 12h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
+  ),
+  go: svg(
+    '<circle cx="12" cy="12" r="10.500" fill="#1c73b8" stroke="#fff" stroke-width="2"/><path d="M6 12h11M12.500 7l5 5-5 5" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  crack: svg(
+    '<circle cx="12" cy="12" r="10.500" fill="#d8402c" stroke="#fff" stroke-width="2"/><path d="M13.500 4.500L9 11.500h5.500L10.500 19.500" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
+  ),
+  book: svg(
+    '<circle cx="12" cy="12" r="10.500" fill="#6a50c0" stroke="#fff" stroke-width="2"/><path d="M12 9C10.500 7.800 8.300 7.400 6.300 7.800v8c2-.4 4.200 0 5.700 1.200 1.500-1.200 3.700-1.600 5.700-1.200v-8c-2-.4-4.200 0-5.700 1.200z" fill="#fff"/><path d="M12 9v8" stroke="#6a50c0" stroke-width="1.400"/>',
+  ),
   heart: svg(
     '<path d="M12 20.500C4 14.500 2.500 11 2.500 8.300A5 5 0 0 1 12 6.300a5 5 0 0 1 9.500 2c0 2.700-1.500 6.200-9.500 12.200z" fill="#ff5a4d" stroke="#5c120c" stroke-width="1.600"/>',
   ),
@@ -69,6 +82,15 @@ const SIGNS: [number, keyof typeof ICON][] = [
 /** What a night brings, as pictures. */
 export const nightIcons = (night: number) =>
   night ? SIGNS.flatMap(([bit, k]) => (night & bit ? [ICON[k]] : [])).join("") : ICON.calm;
+/** What else a day brings: who comes, who goes, what breaks. */
+export const dayIcons = (w: Week, d: number) =>
+  [
+    d && w.people.some((p) => p.comes === d) ? ICON.come : "",
+    w.people.some((p) => p.leaves === d) ? ICON.go : "",
+    w.people.some((p, i) => p.need && exam(w, i) === d) ? ICON.book : "",
+    d && w.faults.some((f) => f.from === d) ? ICON.crack : "",
+  ].join("");
+export const SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** What matters in this week at all: whoever stands something that never comes has no sign for it. */
 const matters = (w: Week) => w.faults.reduce((x, f) => (w.nights.some((n) => n & f.kind) ? x | f.kind : x), 0);
 
@@ -115,6 +137,8 @@ export interface Scene {
   T: number;
   /** Who sleeps badly, and from what. */
   why: number[];
+  /** The good nights that each still needs before the exam. */
+  left: number[];
   /** What is mended for tonight, and for good, as bits. */
   cheap: number;
   whole: number;
@@ -221,11 +245,18 @@ const hull = (g: CanvasRenderingContext2D, cabins: number) => {
   for (let c = 0; c < cabins - 1; c++) part(TOP, CABIN, TOP + c * CABIN);
   part(TOP + CABIN, 559.6 - TOP - CABIN, TOP + (cabins - 1) * CABIN);
 };
+/** A sign and a day: that is when it happens. */
+const tag = (g: CanvasRenderingContext2D, icon: keyof typeof ICON, day: number, x: number, y: number) => {
+  pill(g, x, y, 62, 24, "#0f1b29f2");
+  sprite(g, icon, x - 18, y, 19, 19);
+  words(g, t(SHORT[day]), x + 10, y + 1, 14, "#fff");
+};
 const faults = (g: CanvasRenderingContext2D, s: Scene, now: number) => {
   for (const [i, f] of s.w.faults.entries()) {
     const [x, y] = faultAt(s.w, i),
-      state = (s.whole >> i) & 1 ? 2 : (s.cheap >> i) & 1 ? 1 : 0,
-      comes = s.mode !== "day" && s.d >= (f.from ?? 0) && !!(s.w.nights[s.d] & f.kind),
+      later = s.d < (f.from ?? 0),
+      state = later || (s.whole >> i) & 1 ? 2 : (s.cheap >> i) & 1 ? 1 : 0,
+      comes = s.mode !== "day" && !later && !!(s.w.nights[s.d] & f.kind),
       tonight = comes && !state,
       shade = g.createRadialGradient(x, y, 12, x, y, 38);
     shade.addColorStop(0, "rgba(20,14,8,.62)");
@@ -242,6 +273,7 @@ const faults = (g: CanvasRenderingContext2D, s: Scene, now: number) => {
       if (comes && !still) sprite(g, `blades-${state}`, x, y - 1, 86, 84, 0.4, turn - 0.4);
       sprite(g, `fan-${state}`, x + (state === 1 && comes && !still ? Math.sin(now * 40) * 0.7 : 0), y, 86, 86);
     }
+    if (later) tag(g, "crack", f.from!, x, y + 34);
     if (!tonight) continue;
     if (f.kind === WET) {
       g.fillStyle = "#8fd2f0cc";
@@ -298,7 +330,7 @@ const board = (g: CanvasRenderingContext2D, s: Scene, p: number, x: number, y: n
     name = t(CREW[one.who].name);
   g.font = '15px "Luckiest Guy", "Arial Black", sans-serif';
   const wide = g.measureText(name).width,
-    all = wide + (signs.length + (one.snores ? 1 : 0)) * 24;
+    all = wide + (signs.length + (one.snores ? 1 : 0)) * 24 + (one.need ? 34 : 0);
   pill(g, x, y + 14, all + 20, 26, s.why[p] ? "#7a1f14f2" : "#0f1b29f2");
   words(g, name, x - all / 2 + wide / 2, y + 15, 15, "#fff");
   for (const [i, [, icon]] of signs.entries()) {
@@ -337,6 +369,13 @@ const board = (g: CanvasRenderingContext2D, s: Scene, p: number, x: number, y: n
     g.fill();
     g.stroke();
     sprite(g, "snore", sx, y + 14, 16, 16);
+  }
+  if (one.need) {
+    /* so many good nights before the exam */
+    const sx = x + all / 2 - 15;
+    pill(g, sx, y + 14, 34, 21, s.left[p] ? "#5b46a8" : "#2f9e3a");
+    sprite(g, "book", sx - 7, y + 14, 18, 18);
+    words(g, s.left[p] ? `${s.left[p]}` : "✓", sx + 8, y + 15, 14, "#fff");
   }
 };
 /** What the morning brings: a coin, or nothing for whoever sleeps in. */
@@ -377,13 +416,27 @@ export const draw = (g: CanvasRenderingContext2D, v: View, s: Scene, now: number
   hull(g, cabins);
   faults(g, s, now);
   const aboard = s.w.people.map((_, p) => p).filter((p) => !gone(s.w, p, s.d)),
+    /* the bed is kept for them */
+    awaited = s.w.people.map((_, p) => p).filter((p) => gone(s.w, p, s.d) && !away(s.w, p, s.d)),
     awake = (p: number) => s.mode === "day" && !s.why[p];
+  for (const p of awaited) {
+    const [x, y] = s.lie[p];
+    sprite(g, `${s.w.people[p].who}-0`, x, y - 133 * 0.846 + 66.5, 111, 133, 0.34);
+  }
   for (const p of aboard) if (!awake(p) && s.held?.p !== p) sleeper(g, s, p, ...s.lie[p], now);
   if (s.mode === "night") {
     g.fillStyle = `rgba(6,12,34,${0.38 * Math.min(1, s.T * 2, (NIGHT - s.T) * 3)})`;
     g.fillRect(14, TOP - 4, 334, cabins * CABIN + 2);
   }
   for (const p of aboard) if (!awake(p) && s.held?.p !== p) board(g, s, p, ...s.lie[p]);
+  for (const p of awaited) {
+    const [x, y] = s.lie[p];
+    board(g, s, p, x, y);
+    tag(g, "come", s.w.people[p].comes!, x, y - 92);
+  }
+  for (const p of aboard)
+    if (!awake(p) && s.held?.p !== p && s.w.people[p].leaves !== undefined)
+      tag(g, "go", s.w.people[p].leaves!, s.lie[p][0] + (s.lie[p][0] < 180 ? 68 : -68), s.lie[p][1] - 6);
   if (s.mode === "plan") {
     /* what it costs, before it is night */
     for (const p of aboard)
@@ -415,6 +468,8 @@ export const draw = (g: CanvasRenderingContext2D, v: View, s: Scene, now: number
       const x = [62, 128, 232, 298, 30, 330][at.length < 3 ? i + 1 : i],
         step = still ? 0 : Math.abs(Math.sin(now * 5 + i)) * 2.4;
       sprite(g, `${s.w.people[p].who}-4`, x, 103 - step + (1 - a) * 20, 72, 105.6, a);
+      if (s.w.people[p].leaves === s.d + 1) sprite(g, "go", x, 42 - step, 24, 24, a);
+      if (s.w.people[p].need) sprite(g, "book", x + 24, 66 - step, 24, 24, a);
       if (s.earn) coin(g, x, 158, s.w.people[p].earn ?? 0, clamp(s.T * 3 - 1 - i * 0.3, 0, a));
     }
   }

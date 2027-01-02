@@ -113,7 +113,45 @@ const money: Week[] = [
     mend: { purse: 3, soup: 3, cheap: 2, good: 4, raise: 0 },
   },
 ];
-export const weeks: Week[] = [...beds, ...money];
+const coming: Week[] = [
+  {
+    /* New: somebody comes, somebody goes, and something breaks later. From tomorrow Alfons lies in the lowest cabin, and there it rains in: he
+       has to come up, and only Nila can lie beside him, so she has to be up there on Monday already, when nothing is wrong yet. Henrik goes
+       down into the wet for him. Then it gets hot there, and with Amara ashore he is the only one who still needs another bed. */
+    id: "comes",
+    name: "One comes, one goes",
+    first: "Alfons comes tomorrow.",
+    beds: [2, 2, 2],
+    people: [{ ...ALFONS, comes: 1 }, { ...AMARA, leaves: 2 }, NILA, HENRIK],
+    start: [2, 0, 2, 0],
+    faults: [
+      { cabin: 1, kind: WET },
+      { cabin: 2, kind: HOT },
+      { cabin: 2, kind: WET, from: 1 },
+    ],
+    nights: [WET, WET, HOT, WET],
+    bad: 2,
+  },
+  {
+    /* New: an exam. Hearts are no longer all there is: it matters whose night is bad. Gregor needs every night before Thursday, so he climbs up
+       and out of the rain, and Nila gets wet for him on Tuesday. On Wednesday Alfons comes, and in the heat upstairs only Gregor and Nila can
+       sleep: she changes with Alfons. When Gregor is ashore his bed is free for Alfons, beside the only one who doesn't mind the snoring. */
+    id: "exam",
+    name: "Gregor has an exam",
+    first: "Gregor needs three good nights before Thursday.",
+    beds: [2, 2, 2],
+    people: [{ ...ALFONS, comes: 2 }, { ...GREGOR, leaves: 3, need: 3 }, HENRIK, NILA, AMARA],
+    start: [0, 2, 1, 2, 0],
+    faults: [
+      { cabin: 0, kind: HOT, from: 2 },
+      { cabin: 1, kind: WET },
+      { cabin: 2, kind: WET },
+    ],
+    nights: [HOT, WET, HOT, WET],
+    bad: 2,
+  },
+];
+export const weeks: Week[] = [...beds, ...money, ...coming];
 export const chapters = [
   {
     id: "beds",
@@ -126,5 +164,11 @@ export const chapters = [
     title: "Gum or a new one?",
     blurb: "Now there is a little money. But the soup costs nearly everything that comes in.",
     levels: money,
+  },
+  {
+    id: "coming",
+    title: "Coming and going",
+    blurb: "People come aboard and go ashore, and things break in the middle of the week. The calendar knows when.",
+    levels: coming,
   },
 ];
