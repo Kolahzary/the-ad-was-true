@@ -15,9 +15,10 @@ export interface Level {
   /** The same place more than once, with some time in between. `rooms` are then the places. */
   time?: { span: later.Span; times: number };
 }
-const L = (id: string, name: string, rooms: string, wrongs: string, more: Partial<Level> = {}): Level => ({
+/** What a player reads about a level. All of it is translated where it is shown. */
+type Said = Partial<Level> & { name: string };
+const L = (id: string, rooms: string, wrongs: string, more: Said): Level => ({
   id,
-  name,
   rooms: rooms.split(" "),
   wrongs: wrongs ? wrongs.split(" ") : [],
   ...more,
@@ -27,106 +28,108 @@ export const chapters: { title: string; blurb: string; levels: Level[] }[] = [
     title: "One thing is wrong",
     blurb: "Look at the room. One thing in it can't be. Tap it.",
     levels: [
-      L("a1", "Dinner is ready", "dining", "hanging.lean", { text: "One thing in this room can't be. Tap it." }),
-      L("a2", "The quiet study", "study", "aquarium.bird", { text: "There is no clock. Look as long as you like." }),
-      L("a3", "Brush your teeth", "bathroom", "washer.none"),
-      L("a4", "Tea for one", "kitchen", "tap.side"),
-      L("a5", "A good book", "living", "person.flip"),
-      L("a6", "Somebody came home", "hall", "dresser.gone"),
-      L("a7", "Under glass", "garden", "person.wave"),
-      L("a8", "Sleep well", "bedroom", "bed.feet"),
-      L("a9", "Three pounds of flour", "kitchen", "scales.up"),
-      L("a10", "Warm light", "living", "lamp.plug"),
-      L("a11", "Saturday bath", "bathroom", "slippers.same"),
-      L("a12", "A thin moon", "living", "window.star"),
+      L("a1", "dining", "hanging.lean", { name: "Dinner is ready", text: "One thing in this room can't be. Tap it." }),
+      L("a2", "study", "aquarium.bird", {
+        name: "The quiet study",
+        text: "There is no clock. Look as long as you like.",
+      }),
+      L("a3", "bathroom", "washer.none", { name: "Brush your teeth" }),
+      L("a4", "kitchen", "tap.side", { name: "Tea for one" }),
+      L("a5", "living", "person.flip", { name: "A good book" }),
+      L("a6", "hall", "dresser.gone", { name: "Somebody came home" }),
+      L("a7", "garden", "person.wave", { name: "Under glass" }),
+      L("a8", "bedroom", "bed.feet", { name: "Sleep well" }),
+      L("a9", "kitchen", "scales.up", { name: "Three pounds of flour" }),
+      L("a10", "living", "lamp.plug", { name: "Warm light" }),
+      L("a11", "bathroom", "slippers.same", { name: "Saturday bath" }),
+      L("a12", "living", "window.star", { name: "A thin moon" }),
     ],
   },
   {
     title: "Three things are wrong",
     blurb: "The same rooms on another evening. Now it is three at a time.",
     levels: [
-      L("b1", "Two windows", "dining", "windows candles.lean table.leg", {
+      L("b1", "dining", "windows candles.lean table.leg", {
+        name: "Two windows",
         text: "Now three things are wrong. Find them all.",
       }),
-      L("b2", "Breakfast", "kitchen", "cup.down shelf.up calendar.day"),
-      L("b3", "The spare bed", "bedroom", "sea.tilt clocks hook.up"),
-      L("b4", "The bird is silent", "study", "cage.fish person.hands lamp.plug"),
-      L("b5", "Wet shoes", "hall", "prints.wall dresser.lit pendulum.up"),
-      L("b6", "The visitor", "garden", "ghost.on person.wool cage.cut"),
-      L("b7", "Fog on the mirror", "bathroom", "washer.arm shelf.tilt window.blow"),
-      L("b8", "The family", "living", "family.hand cat.shadow teapot.spouts"),
+      L("b2", "kitchen", "cup.down shelf.up calendar.day", { name: "Breakfast" }),
+      L("b3", "bedroom", "sea.tilt clocks hook.up", { name: "The spare bed" }),
+      L("b4", "study", "cage.fish person.hands lamp.plug", { name: "The bird is silent" }),
+      L("b5", "hall", "prints.wall dresser.lit pendulum.up", { name: "Wet shoes" }),
+      L("b6", "garden", "ghost.on person.wool cage.cut", { name: "The visitor" }),
+      L("b7", "bathroom", "washer.arm shelf.tilt window.blow", { name: "Fog on the mirror" }),
+      L("b8", "living", "family.hand cat.shadow teapot.spouts", { name: "The family" }),
     ],
   },
   {
     title: "The house",
     blurb: "Several rooms, one house. They have to agree with each other: one time, one sky, one cat of each colour.",
     levels: [
-      L("c1", "What time is it?", "living hall", "clocks hook.up", {
+      L("c1", "living hall", "clocks hook.up", {
+        name: "What time is it?",
         text: "Two rooms of one house. Go from one to the other and compare.",
       }),
-      L("c2", "What day is it?", "kitchen bedroom", "dates cup.down"),
-      L("c3", "Two cats", "living study", "cats aquarium.tilt person.wool"),
-      L("c4", "Good morning, good night", "bathroom bedroom", "windows washer.arm bed.feet"),
-      L("c5", "Who is that?", "living garden", "people cat.tails sea.wind"),
-      L("c6", "Late guests", "hall living kitchen", "clocks cats door.handle"),
-      L("c7", "Rain on one side", "dining garden study", "windows cage.cut chair.leg cat.shadow"),
-      L("c8", "Everybody is asleep", "bedroom hall bathroom kitchen", "clocks people dresser.swap slippers.same"),
+      L("c2", "kitchen bedroom", "dates cup.down", { name: "What day is it?" }),
+      L("c3", "living study", "cats aquarium.tilt person.wool", { name: "Two cats" }),
+      L("c4", "bathroom bedroom", "windows washer.arm bed.feet", { name: "Good morning, good night" }),
+      L("c5", "living garden", "people cat.tails sea.wind", { name: "Who is that?" }),
+      L("c6", "hall living kitchen", "clocks cats door.handle", { name: "Late guests" }),
+      L("c7", "dining garden study", "windows cage.cut chair.leg cat.shadow", { name: "Rain on one side" }),
+      L("c8", "bedroom hall bathroom kitchen", "clocks people dresser.swap slippers.same", {
+        name: "Everybody is asleep",
+      }),
     ],
   },
   {
     title: "Perhaps nothing",
     blurb: "Nobody tells you how many. It may be none at all. You have to dare to say so.",
     levels: [
-      L("d1", "A normal evening", "living", "", {
+      L("d1", "living", "", {
+        name: "A normal evening",
         open: true,
         text: "How many things are wrong here? Perhaps none. Press the button when you are sure.",
       }),
-      L("d2", "Cold tiles", "kitchen", "shade", { open: true }),
-      L("d3", "The clock ticks", "hall", "dresser.swap door.handle", { open: true }),
-      L("d4", "Nobody at the table", "dining", "", { open: true }),
-      L("d5", "The old study", "study", "sea.wind cat.tails", { open: true }),
-      L("d6", "Steps upstairs", "bedroom bathroom", "slippers.same", { open: true }),
-      L("d7", "Winter in the glass house", "garden living", "people window.star cats", { open: true }),
-      L("d8", "Good night", "living kitchen bedroom hall", "", { open: true }),
+      L("d2", "kitchen", "shade", { name: "Cold tiles", open: true }),
+      L("d3", "hall", "dresser.swap door.handle", { name: "The clock ticks", open: true }),
+      L("d4", "dining", "", { name: "Nobody at the table", open: true }),
+      L("d5", "study", "sea.wind cat.tails", { name: "The old study", open: true }),
+      L("d6", "bedroom bathroom", "slippers.same", { name: "Steps upstairs", open: true }),
+      L("d7", "garden living", "people window.star cats", { name: "Winter in the glass house", open: true }),
+      L("d8", "living kitchen bedroom hall", "", { name: "Good night", open: true }),
     ],
   },
 ];
-const T = (
-  id: string,
-  name: string,
-  rooms: string,
-  span: later.Span,
-  wrongs: string,
-  more: Partial<Level> = {},
-  times = 2,
-) => L(id, name, rooms, wrongs, { time: { span, times }, ...more });
+const T = (id: string, rooms: string, span: later.Span, wrongs: string, more: Said, times = 2) =>
+  L(id, rooms, wrongs, { time: { span, times }, ...more });
 chapters.push(
   {
     title: "Some time later",
     blurb: "The same place twice. Much has changed, and most of that is fine. What can't have happened?",
     levels: [
-      T("e1", "After the party", "party", "hour", "jug.back", {
+      T("e1", "party", "hour", "jug.back", {
+        name: "After the party",
         text: "The same room, an hour later. A lot has changed. One thing can't have.",
       }),
-      T("e2", "The first warm day", "yard", "hour", "nest.back"),
-      T("e3", "Wait a minute", "party", "minute", "candles.fast", {
+      T("e2", "yard", "hour", "nest.back", { name: "The first warm day" }),
+      T("e3", "party", "minute", "candles.fast", {
+        name: "Wait a minute",
         text: "Only one minute has gone by. What was too fast?",
       }),
-      T("e4", "By the sea", "beach", "hour", "ice.must", {
+      T("e4", "beach", "hour", "ice.must", {
+        name: "By the sea",
         text: "It can also be wrong that something has not changed.",
       }),
-      T("e5", "Ten years", "decade", "years", "kid.young snowman.same", {
+      T("e5", "decade", "years", "kid.young snowman.same", {
+        name: "Ten years",
         text: "Ten years later. Two things are wrong.",
       }),
       T(
         "e6",
-        "A long evening",
         "evening",
         "hour",
         "apple.back person.beard sea.sail",
-        {
-          text: "Three pictures, an hour apart. Three things are wrong.",
-        },
+        { name: "A long evening", text: "Three pictures, an hour apart. Three things are wrong." },
         3,
       ),
     ],
@@ -135,27 +138,27 @@ chapters.push(
     title: "Which came first?",
     blurb: "Nobody says any more which picture is the older one. The things in it know, but one of them is wrong.",
     levels: [
-      T("f1", "No date on it", "party", "", "candles.back", {
+      T("f1", "party", "", "candles.back", {
+        name: "No date on it",
         text: "Which picture came first? The things in it tell you. One doesn't fit.",
       }),
-      T("f2", "Sun and sea", "beach", "", "sunny.back"),
-      T("f3", "The next morning", "party evening", "night", "cake.back letter.back sea.sail", {
+      T("f2", "beach", "", "sunny.back", { name: "Sun and sea" }),
+      T("f3", "party evening", "night", "cake.back letter.back sea.sail", {
+        name: "The next morning",
         text: "Two rooms, at night and in the morning. Three things are wrong.",
       }),
-      T("f4", "Sixty seconds", "yard", "minute", "snail.far", {
+      T("f4", "yard", "minute", "snail.far", {
+        name: "Sixty seconds",
         open: true,
         text: "One minute later. How many things are wrong? Perhaps none.",
       }),
-      T("f5", "An hour to read", "evening", "hour", "", { open: true }),
+      T("f5", "evening", "hour", "", { name: "An hour to read", open: true }),
       T(
         "f6",
-        "Three pictures",
         "yard",
         "",
         "tree.back",
-        {
-          text: "Three pictures, all mixed up. Put them in order. One thing doesn't fit.",
-        },
+        { name: "Three pictures", text: "Three pictures, all mixed up. Put them in order. One thing doesn't fit." },
         3,
       ),
     ],

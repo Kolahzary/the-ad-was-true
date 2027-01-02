@@ -14,7 +14,7 @@ import { availableParallelism } from "node:os";
 import { extname, join } from "node:path";
 import { LEVELS, SETS, facesOf } from "./faces.mjs";
 import { DIST, ROOT } from "./lib.mjs";
-import { spoken } from "./spoken.mjs";
+import { TALL, spoken } from "./spoken.mjs";
 import { onlyIn } from "./texts.mjs";
 import { flow, flows } from "../telegram/flows.mjs";
 import { telegram } from "../telegram/pretend.mjs";
@@ -10839,8 +10839,9 @@ for (const size of SIZES) {
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "downhill", size, false, downhill) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "sponges", size, false, sponges) });
-  if (size === SIZES[0])
-    for (const [name, go] of spoken(games, origin + SITE)) jobs.push({ run: (b) => visit(b, name, size, false, go) });
+  for (const [name, go] of spoken(games, origin + SITE))
+    if (size === SIZES[0] || TALL.some((g) => name.startsWith(`${g} in `)))
+      jobs.push({ run: (b) => visit(b, name, size, false, go) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });
