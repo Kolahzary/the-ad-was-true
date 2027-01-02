@@ -4,6 +4,8 @@ export type Who = "mina" | "barn" | "cora" | "linus" | "pip" | "tilda" | "anton"
 export type Answer = Record<string, string>;
 /** Answers that can't be: everything that is named in here has to match. */
 export type Pattern = Record<string, string[]>;
+/** Which name or place stands in which gap of a sentence, in English: {a: "Pip"} for "It wasn't {a}." */
+export type Of = Record<string, string>;
 export interface Clue {
   /** What it rules out. */
   no?: Pattern[];
@@ -25,6 +27,7 @@ export interface Thing extends Clue {
 }
 export interface Say extends Clue {
   text: string;
+  of?: Of;
   /** It isn't true, and this thing shows it. */
   lie?: string;
   /** What is said then. */
@@ -61,6 +64,8 @@ export interface Case {
   asks: Record<string, string>;
   /** What happened, page by page. */
   end: string[];
+  /** What stands in the gaps of the intro and of the end. */
+  of?: Of;
   keep?: Kept;
   /** Every option fits into only one of the gaps. */
   apart?: boolean;
@@ -83,8 +88,15 @@ export const twice = (c: Case, a: Answer) => {
 /** Does this clue speak against the answer, with what is known? */
 const speaks = (q: Clue | undefined, known: Known, a: Answer) =>
   !!q && matches(q.no, a) && (q.with ?? []).every((k) => known.has(k));
+/** Why an answer can't be. `said` is what somebody has said, for {text} in the sentence. */
+export interface Why {
+  from: string;
+  why: string;
+  of?: Of;
+  said?: Say;
+}
 /** All clues that somebody has, with the words that speak against an answer. */
-export const against = (c: Case, known: Known, a: Answer): { from: string; why: string } | null => {
+export const against = (c: Case, known: Known, a: Answer): Why | null => {
   for (const t of c.things) if (known.has(t.id) && speaks(t, known, a)) return { from: t.id, why: t.why! };
   const name = (w: string) => c.gaps[0].options.find((o) => o.id === w)?.name ?? w;
   for (const p of c.people)
@@ -97,12 +109,15 @@ export const against = (c: Case, known: Known, a: Answer): { from: string; why: 
         if (p.who === a.who && !wrong)
           return {
             from: `${p.who}:${i}`,
-            why: `If it was ${name(p.who)}, then ${name(p.who)} would be telling the truth. But the one who did it says something wrong.`,
+            why: "If it was {name}, then {name} would be telling the truth. But the one who did it says something wrong.",
+            of: { name: name(p.who) },
           };
         if (p.who !== a.who && wrong)
           return {
             from: `${p.who}:${i}`,
-            why: `Then ${name(p.who)} would be wrong as well: “${s.text}” But only the one who did it says something wrong.`,
+            why: "Then {name} would be wrong as well: “{text}” But only the one who did it says something wrong.",
+            of: { name: name(p.who) },
+            said: s,
           };
       } else if (wrong && !s.lie) return { from: `${p.who}:${i}`, why: s.why! };
     }

@@ -6,6 +6,7 @@
 //   PICTURES=out/look pnpm browser             also keeps a picture of every step
 //   SIZES=800x1180 pnpm browser                another screen, here a tablet
 // Uses the browser Playwright knows (pnpm exec playwright-core install --only-shell chromium), or else the Chrome on this computer.
+import "./no-window.mjs";
 import { chromium } from "playwright-core";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
@@ -147,6 +148,8 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
     if (r.status() >= 400 && r.url() !== NEWS) say("missing file:", r.url());
   });
   page.on("request", (r) => {
+    if (!few && !go.unseen && r.url().endsWith("/lib/three.min.js"))
+      say("draws a 3D game, so it has to be one of the few heavy visits, or unseen:", page.url());
     if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && !may(r))
       if (r.url() !== NEWS || !dressed.has(context)) say("loads from elsewhere:", r.url());
   });
@@ -1490,6 +1493,30 @@ const overBeds = async (page) => {
     await touch("touchMove", b);
     await touch("touchEnd");
   };
+};
+/** The fake ad says everything it has to say, up to its joke, and then it is the player's turn. */
+const adToItsEnd = (game, it, says) => async (page, check, look) => {
+  await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.waitForFunction((it) => window[it]?.mode === "ad", it);
+  const play = (until) =>
+      page.evaluate(
+        ([it, until]) => {
+          const all = [],
+            cap = document.getElementById("cap");
+          for (let n = 0; n < 1200 && window[it].mode === "ad" && all.at(-1) !== until; n++) {
+            if (all.at(-1) !== cap.textContent) all.push(cap.textContent);
+            window[it].tick(0.025);
+          }
+          return { all, mode: window[it].mode };
+        },
+        [it, until],
+      ),
+    joke = await play(says.at(-1));
+  await look("the joke");
+  check(joke.all.join(" | ") === says.join(" | "), "the fake ad says", joke.all.join(" | "));
+  const end = await play("");
+  check(end.mode !== "ad" && end.all.length <= 1, "after its joke it goes on:", end.mode, end.all.join(" | "));
 };
 /** Quiet nights at sea, in the menu. Somebody new sees the fake ad before. */
 const toShip = async (page) => {
@@ -6708,7 +6735,8 @@ const signpost = async (page, check, look) => {
   for (const id of ["door", "chain", "reader"]) {
     const under = await page.evaluate(async (id) => {
       wall.play(wall.levels.findIndex((l) => l.id === id));
-      await new Promise((ok) => setTimeout(ok, 300));
+      /* the tip finds its place when the game draws, and that takes a busy computer as long as it takes */
+      for (let i = 0; i < 6; i++) await new Promise((ok) => requestAnimationFrame(ok));
       const box = (e) => e.getBoundingClientRect(),
         t = box(document.getElementById("tip")),
         on = (x, y) => x > t.left - 10 && x < t.right + 10 && y > t.top - 10 && y < t.bottom + 10,
@@ -11612,7 +11640,7 @@ const lostLongAgo = async (page, check, look) => {
       },
       { id, did },
     );
-    await page.waitForSelector("#bk:visible", { timeout: 6000 });
+    await inPictures(page, "#bk");
     return page.textContent("#card");
   };
   let card = await lose(late);
@@ -11695,7 +11723,7 @@ const lostInTheGrass = async (page, check, look) => {
     const who = e.friends ? "with friends" : "alone",
       home = `ago there was still a way home${e.friends ? " for everybody" : ""}.`;
     await walk(e);
-    await page.waitForSelector("#card #ag:visible", { timeout: 6000 });
+    await inPictures(page, "#card #ag");
     const card = await page.textContent("#card");
     check(card.includes(`${e.ago} steps ${home}`), `${e.id}: lost ${e.ago} steps ago, and the card says`, card);
     await look(`caught, lost ${who}`);
@@ -12349,17 +12377,19 @@ const underTheFootbridge = async (page, check, look) => {
 
 /** For visits that are about cards and taps only: a 3D game draws nothing, unless somebody wants the pictures. Without a graphics card, as on
     GitHub's machines, drawing took most of their time. Other visits look at what each game draws. */
-const unseen =
-  (go) =>
-  async (page, ...more) => {
-    if (!pictures)
-      await page.addInitScript(() => {
-        for (const c of [window.WebGLRenderingContext, window.WebGL2RenderingContext])
-          for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"])
-            if (c?.prototype[k]) c.prototype[k] = () => {};
-      });
-    return go(page, ...more);
-  };
+const unseen = (go) =>
+  Object.assign(
+    async (page, ...more) => {
+      if (!pictures)
+        await page.addInitScript(() => {
+          for (const c of [window.WebGLRenderingContext, window.WebGL2RenderingContext])
+            for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"])
+              if (c?.prototype[k]) c.prototype[k] = () => {};
+        });
+      return go(page, ...more);
+    },
+    { unseen: true },
+  );
 /* ---------- today's save in the last released version ---------- */
 /** How the newest level begins where the menu has no button for it. */
 const NEWEST = {
@@ -12526,7 +12556,27 @@ const WON = {
 };
 /** The page's time stands still and goes on only when the visit says so, or a busy computer decides how late a tap comes. */
 const stopTime = async (page) => {
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000);
+  const stop = async () => page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000);
+  /* when the computer took longer than those two seconds, the moment is past. But the clock stands still by then, so the second time it can't be */
+  await stop().catch((e) => {
+    if (!/to the past/.test(e.message)) throw e;
+    return stop();
+  });
+};
+/** Waits until it is there, for so many drawn pictures. A game's own time goes on by at most a tenth of a second with each of them, so a card that
+    comes after 2.5 seconds needs 25, and a busy computer may take half a minute for those. */
+const inPictures = async (page, selector, most = 80) => {
+  const there = await page.evaluate(
+    async ([selector, most]) => {
+      for (let i = 0; i < most; i++) {
+        if (document.querySelector(selector)?.checkVisibility({ visibilityProperty: true })) return true;
+        await new Promise((ok) => requestAnimationFrame(ok));
+      }
+      return false;
+    },
+    [selector, most],
+  );
+  if (!there) throw new Error(`${selector} isn't there after ${most} pictures`);
 };
 /** Lets the page's time go on in small steps until the card is up. */
 const untilCard = async (page) => {
@@ -13120,7 +13170,7 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
   if (games.includes("pull-the-pin")) {
     jobs.push({ run: (b) => visit(b, "news switch", size, false, newsSwitch, (r) => r.url() === NEWS) });
-    jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
+    jobs.push({ run: (b) => visit(b, "in Telegram", size, false, unseen(inTelegram), (r) => r.url() === cards) });
   }
   if (games.includes("pull-the-pin"))
     jobs.push(
@@ -13175,6 +13225,37 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "across the street", size, false, acrossTheStreet) });
     jobs.push({ run: (b) => visit(b, "hands free again", size, false, handsFreeAgain) });
   }
+  for (const [game, it, ...says] of [
+    [
+      "in-the-tall-grass",
+      "grass",
+      "Catch them ALL!!",
+      "So CUTE!!!",
+      "Only 1% stay in the grass!",
+      "WHY does he go THERE?!",
+      "IT CAUGHT YOU!!!",
+    ],
+    [
+      "slide-the-glass",
+      "bar",
+      "Only 1% can serve a drink!",
+      "TOO HARD!!",
+      "SO EASY! Watch me!",
+      "THE CAT!!",
+      "Now for real!!",
+      "WHYYY??",
+    ],
+    [
+      "the-sushi-belt",
+      "belt",
+      "Only 1% can feed them ALL!",
+      "He wants the EGG? Give him FISH!",
+      "MORE PLATES!!!",
+      "WHY is nobody EATING?!",
+    ],
+  ])
+    if (games.includes(game))
+      jobs.push({ run: (b) => visit(b, `ad to its end, ${game}`, size, false, adToItsEnd(game, it, says)) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "sign and card", size, false, signAndCard) });
   if (games.includes("evolution-run"))
@@ -13194,9 +13275,10 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "overnight", size, false, overnight) });
   if (games.includes("from-nobody-to-boss") || games.includes("judge-under-the-tree"))
     jobs.push({ run: (b) => visit(b, "back in the middle", size, false, backInTheMiddle) });
-  if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
+  if (games.includes("king-on-the-wall"))
+    jobs.push({ run: (b) => visit(b, "signpost", size, false, unseen(signpost)) });
   for (const g of games)
-    if (LONG_NAMES[g]) jobs.push({ run: (b) => visit(b, `long name ${g}`, size, false, wholeNames(g)) });
+    if (LONG_NAMES[g]) jobs.push({ run: (b) => visit(b, `long name ${g}`, size, false, unseen(wholeNames(g))) });
   for (const g of games) {
     if (JUST_LOST[g]) jobs.push({ run: (b) => visit(b, `tapping on ${g}`, size, false, unseen(tappingOn(g))) });
     if (WON[g]) jobs.push({ run: (b) => visit(b, `tapping on, won ${g}`, size, false, unseen(tappingOn(g, WON[g]))) });
@@ -13244,7 +13326,8 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "special wishes", size, false, specialWishes) },
       { run: (b) => visit(b, "right advice", size, false, rightAdvice) },
     );
-  if (games.includes("the-long-net")) jobs.push({ run: (b) => visit(b, "the long net", size, false, theLongNet) });
+  if (games.includes("the-long-net"))
+    jobs.push({ run: (b) => visit(b, "the long net", size, false, unseen(theLongNet)) });
   for (const [g, how] of Object.entries(STEERED))
     if (games.includes(g))
       jobs.push({ run: (b) => visit(b, `back while drawing ${g}`, size, false, unseen(backWhileDragging(g, ...how))) });
@@ -13284,8 +13367,9 @@ for (const size of SIZES) {
   if (games.includes("the-last-train"))
     jobs.push({ run: (b) => visit(b, "back to a station", size, false, backToAStation) });
   if (games.includes("save-the-dog")) jobs.push({ run: (b) => visit(b, "empty pot", size, false, emptyPot) });
-  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "no barracks", size, false, noBarracks) });
-  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "iron gate", size, false, ironGate) });
+  if (games.includes("hold-the-path"))
+    jobs.push({ run: (b) => visit(b, "no barracks", size, false, unseen(noBarracks)) });
+  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "iron gate", size, false, unseen(ironGate)) });
   if (games.includes("whole-cakes-only")) jobs.push({ run: (b) => visit(b, "fewer plates", size, false, fewerPlates) });
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
@@ -13294,12 +13378,12 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "what is missing", size, false, lanternWaits) });
   if (games.includes("the-winter-clearing") && games.includes("the-plague-doctor"))
     jobs.push({ run: (b) => visit(b, "kept days", size, false, keptDays) });
-  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, whoAmI) });
+  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, unseen(whoAmI)) });
   if (games.includes("evolution-run"))
     jobs.push(
-      { run: (b) => visit(b, "own lane", size, false, ownLane) },
-      { run: (b) => visit(b, "lands", size, false, lands) },
-      { run: (b) => visit(b, "crossed", size, false, crossed) },
+      { few: true, run: (b) => visit(b, "own lane", size, true, ownLane) },
+      { run: (b) => visit(b, "lands", size, false, unseen(lands)) },
+      { run: (b) => visit(b, "crossed", size, false, unseen(crossed)) },
     );
   for (const g of ["save-the-dog", "pull-the-pin"].filter((g) => games.includes(g)))
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
@@ -13318,10 +13402,10 @@ for (const size of SIZES) {
   if (games.includes("army-and-gates"))
     jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, 50, noQuickErase) });
   for (const g of ["army-and-gates", "picnic-panic"])
-    if (games.includes(g)) jobs.push({ run: (b) => visit(b, `reward kept ${g}`, size, false, rewardKept(g)) });
+    if (games.includes(g)) jobs.push({ run: (b) => visit(b, `reward kept ${g}`, size, false, unseen(rewardKept(g))) });
   for (const g of ["army-and-gates", "picnic-panic"])
     if (games.includes(g) && size === SIZES[0])
-      jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, rewardFelt(g)) });
+      jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, unseen(rewardFelt(g))) });
   if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "what it was", size, false, whatItWas) });
   if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "black ink", size, false, blackInk) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "last field", size, false, lastField) });
@@ -13377,7 +13461,8 @@ for (const size of SIZES) {
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "sponges", size, false, sponges) });
   if (size === SIZES[0])
-    for (const [name, go] of spoken(games, origin + SITE)) jobs.push({ run: (b) => visit(b, name, size, false, go) });
+    for (const [name, go] of spoken(games, origin + SITE))
+      jobs.push({ run: (b) => visit(b, name, size, false, unseen(go)) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });

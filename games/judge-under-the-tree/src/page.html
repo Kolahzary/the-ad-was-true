@@ -106,7 +106,7 @@
       #say.list {
         grid-template-columns: 1fr 1fr;
         gap: 0 10px;
-        text-align: left;
+        text-align: start;
         font-size: 14px;
         text-wrap: wrap;
         padding: 4px 9px;
@@ -139,14 +139,15 @@
         display: flex;
         align-items: center;
         gap: 4px;
-        padding: 0 5px 3px 3px;
+        padding: 0 3px 3px;
+        padding-inline-end: 5px;
         border: 3px solid var(--ink);
         border-radius: 12px;
         background: var(--cream);
         font-size: 14px;
         font-weight: 800;
         line-height: 1.02;
-        text-align: left;
+        text-align: start;
       }
       #tests button.on {
         background: var(--gold);
@@ -179,14 +180,14 @@
         flex: none;
       }
       #tests img + img {
-        margin-left: -12px;
+        margin-inline-start: -12px;
       }
       #tests button {
         position: relative;
       }
       #tests u {
         position: absolute;
-        left: 22px;
+        inset-inline-start: 22px;
         bottom: 2px;
         width: 17px;
         height: 17px;
@@ -202,7 +203,7 @@
         background: #9fd8f5;
       }
       #tests u + span {
-        padding-left: 4px;
+        padding-inline-start: 4px;
       }
       #tests button.link {
         background: #d9ecfb;
@@ -212,9 +213,6 @@
       }
       #tests span {
         flex: 1;
-      }
-      #tests .done span {
-        font-size: 0;
       }
       #tests b {
         display: block;
@@ -272,7 +270,7 @@
       .flat #tests button {
         height: 42px;
         gap: 2px;
-        padding-right: 2px;
+        padding-inline-end: 2px;
         font-size: 12px;
         line-height: 1;
       }
@@ -298,7 +296,7 @@
         gap: 0 7px;
       }
       .flat #tests u {
-        left: 13px;
+        inset-inline-start: 13px;
         bottom: 1px;
         width: 14px;
         height: 14px;
@@ -321,7 +319,7 @@
       @media (max-width: 340px) {
         #tests button {
           gap: 2px;
-          padding-right: 2px;
+          padding-inline-end: 2px;
           font-size: 13px;
         }
         #tests img {
@@ -329,7 +327,7 @@
           height: 28px;
         }
         #tests u {
-          left: 18px;
+          inset-inline-start: 18px;
         }
       }
       @media (min-height: 760px) and (orientation: portrait) {

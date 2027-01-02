@@ -1,4 +1,5 @@
 // The cases, in order. Who did it is not written anywhere: see tryIt() in rules.ts.
+import { t } from "../../../shared/texts.ts";
 import type { Case, Link, Say, Test } from "./rules.ts";
 import type { Id, Trait } from "./village.ts";
 
@@ -9,9 +10,11 @@ export interface Told extends Case {
   prop: Prop;
   /** What happened, in two sentences. */
   before: string;
-  /** What came of it. NAME: who it was. OTHER: the second one, if it went from hand to hand. */
+  /** What came of it. {name}: who it was. {other}: the second one, if it went from hand to hand. */
   after: string;
-  /** What the button says, NAME: whom one has chosen. */
+  /** The same if it was you, or if you were the second one. */
+  you?: string;
+  /** What the button says, {name}: whom one has chosen. */
   say?: string;
   /** Whom it happens to be, if it could just as well be others. */
   tends?: Id;
@@ -34,7 +37,7 @@ const T = (...l: (Trait | [Trait, number])[]): Test[] =>
   hid = (q: Say): Say => ({ ...q, on: 2 }),
   same = (...l: Trait[]): Link[] => l.map((trait) => ({ trait, same: true })),
   other = (...l: Trait[]): Link[] => l.map((trait) => ({ trait, same: false })),
-  hand = (links: Link[], second = "hid it"): Case["hand"] => ({ links, verbs: ["took it", second] });
+  hand = (links: Link[], second: "hid" | "ate" | "has" = "hid"): Case["hand"] => ({ links, second });
 
 const first: Told[] = [
   {
@@ -45,11 +48,11 @@ const first: Told[] = [
     tests: T("voice", "home"),
     tries: 1,
     before: "Zeno and Hugo both say that the goose is theirs. You may try one thing.",
-    after: "The goose lives with NAME. It has always known that, but nobody asked.",
-    say: "It is NAME's!",
+    after: "The goose lives with {name}. It has always known that, but nobody asked.",
+    say: "It is {name}'s!",
     call: {
-      voice: ["Call it", "Somebody calls in the dark. The goose comes to the voice it knows."],
-      home: ["Let it walk home", "Nobody holds it, and it walks home. Hill, river or wood?"],
+      voice: [t("Call it"), t("Somebody calls in the dark. The goose comes to the voice it knows.")],
+      home: [t("Let it walk home"), t("Nobody holds it, and it walks home. Hill, river or wood?")],
     },
   },
   {
@@ -60,7 +63,7 @@ const first: Told[] = [
     tests: T("size", "hair", "voice"),
     tries: 1,
     before: "The pie stood in the window, and now a bite is missing. Three people were near, and you have one try.",
-    after: "NAME only wanted to know if it was good. It was very good.",
+    after: "{name} only wanted to know if it was good. It was very good.",
   },
   {
     id: "bell",
@@ -70,7 +73,7 @@ const first: Told[] = [
     tests: T("shoes", "size", "hat", "voice"),
     tries: 2,
     before: "Somebody took the school bell, and it was found in the hay. Four people, and two tries.",
-    after: "NAME wanted one morning without the bell. The children say thank you.",
+    after: "{name} wanted one morning without the bell. The children say thank you.",
   },
   {
     id: "drum",
@@ -81,7 +84,7 @@ const first: Told[] = [
     tries: 2,
     before:
       "Somebody drummed at midnight, and the whole village stood in bed. What you try second depends on what you saw first.",
-    after: "NAME can't sleep without music. Now there are drums on Sundays, by day.",
+    after: "{name} can't sleep without music. Now there are drums on Sundays, by day.",
   },
 ];
 const once: Told[] = [
@@ -93,8 +96,8 @@ const once: Told[] = [
     tests: T("smell", "size", "hands", "hat"),
     tries: 2,
     before: "Whose coins are in the well? Careful: what has been in the water smells of nothing any more.",
-    after: "NAME made a wish and threw in the whole purse. The wish was to have a purse.",
-    say: "They are NAME's!",
+    after: "{name} made a wish and threw in the whole purse. The wish was to have a purse.",
+    say: "They are {name}'s!",
   },
   {
     id: "flag",
@@ -105,7 +108,7 @@ const once: Told[] = [
     tries: 2,
     before:
       "Trousers hang where the flag should be. There are prints in the mud, but it will rain soon: only your first try can be the prints.",
-    after: "They are NAME's trousers. The village voted, and they stay up there until spring.",
+    after: "They are {name}'s trousers. The village voted, and they stay up there until spring.",
   },
   {
     id: "coat",
@@ -117,7 +120,7 @@ const once: Told[] = [
     hidden: { who: "hugo", trait: "shoes", may: ["big", "small"] },
     before:
       "The big spoon is gone. Hugo wears a coat down to the ground today, and nobody knows which shoes are under it.",
-    after: "NAME used the spoon to row a boat. It works better than one would think.",
+    after: "{name} used the spoon to row a boat. It works better than one would think.",
   },
   {
     id: "jug",
@@ -128,7 +131,7 @@ const once: Told[] = [
     tries: 3,
     before:
       "Who drank the lemonade? The dog runs over prints and frightens the parrot, and water takes every smell away. What comes first?",
-    after: "NAME was thirsty, and says that it needs more sugar.",
+    after: "{name} was thirsty, and says that it needs more sugar.",
   },
 ];
 const up: Told[] = [
@@ -141,7 +144,7 @@ const up: Told[] = [
     tries: 1,
     before:
       "A whole cake is gone. On the see-saw they all weigh the same, but whoever has a cake in the belly is a little heavier.",
-    after: "NAME ate it all, and doesn't want any supper.",
+    after: "{name} ate it all, and doesn't want any supper.",
   },
   {
     id: "honk",
@@ -152,7 +155,7 @@ const up: Told[] = [
     tries: 2,
     before:
       "Somebody has the goose under their clothes. Send some behind the house and rattle the corn: then it honks, here or there.",
-    after: "NAME only wanted to keep the goose warm. The goose was very warm.",
+    after: "{name} only wanted to keep the goose warm. The goose was very warm.",
   },
   {
     id: "eight",
@@ -162,7 +165,7 @@ const up: Told[] = [
     tests: [saw],
     tries: 2,
     before: "Another cake, and eight people. The see-saw may be used twice, and nothing else.",
-    after: "NAME says that it was a small cake. It was not.",
+    after: "{name} says that it was a small cake. It was not.",
   },
   {
     id: "heavy",
@@ -174,7 +177,7 @@ const up: Told[] = [
     tries: 2,
     before:
       "And one more cake. Otto and Bruno weigh as much as two of the others, each of them, even without any cake.",
-    after: "NAME asks if there will be cake tomorrow too.",
+    after: "{name} asks if there will be cake tomorrow too.",
   },
   {
     id: "geese",
@@ -185,7 +188,7 @@ const up: Told[] = [
     tests: [walk, ...T("hair", "home", "smell")],
     tries: 2,
     before: "Two geese are gone, and two people did it together. Every test shows something of both of them.",
-    after: "NAME say that the geese wanted to see the world. The geese say honk.",
+    after: "{name} say that the geese wanted to see the world. The geese say honk.",
   },
 ];
 const lies: Told[] = [
@@ -200,7 +203,7 @@ const lies: Told[] = [
     tries: 0,
     before:
       "Who let the soup burn? You can try nothing, only listen. Whoever did it lies, and all the others tell the truth.",
-    after: "NAME looked at the clouds, and the soup looked at nobody.",
+    after: "{name} looked at the clouds, and the soup looked at nobody.",
   },
   {
     id: "door",
@@ -220,7 +223,7 @@ const lies: Told[] = [
     tries: 1,
     before:
       "The bell is gone again. Whoever has it lies, and all the others tell the truth. One try is enough, if you listen first.",
-    after: "NAME wanted to hear it once from close by. That was very loud.",
+    after: "{name} wanted to hear it once from close by. That was very loud.",
   },
   {
     id: "one",
@@ -232,7 +235,7 @@ const lies: Told[] = [
     tests: T("shoes", "home", "hair", "hat"),
     tries: 1,
     before: "Exactly one of them lies today. That needn't be the one who took the spoon!",
-    after: "NAME needed it to scratch a cow. The cow is happy.",
+    after: "{name} needed it to scratch a cow. The cow is happy.",
   },
   {
     id: "ask",
@@ -244,7 +247,7 @@ const lies: Told[] = [
     tests: [...T("smell", "hair"), word(0), word(1), word(2)],
     tries: 2,
     before: "Again exactly one lies, no matter who took the jug. You can ask around whether somebody told the truth.",
-    after: "NAME filled it with frogs. They like it there.",
+    after: "{name} filled it with frogs. They like it there.",
   },
 ];
 const feast: Told[] = [
@@ -257,7 +260,7 @@ const feast: Told[] = [
     tries: 3,
     before:
       "Half a pie, and eight guests. It rains after your first try, and the child at the window goes to bed after the second.",
-    after: "NAME took the half without the plums. The other half was better.",
+    after: "{name} took the half without the plums. The other half was better.",
   },
   {
     id: "both",
@@ -268,7 +271,7 @@ const feast: Told[] = [
     tests: T("hair", "hands", "size", "voice", "hat"),
     tries: 3,
     before: "Two of them put frogs into the big drum. It was a short concert. Water washes hairs away, as you know.",
-    after: "NAME will play the drum themselves from now on. The frogs may listen.",
+    after: "{name} will play the drum themselves from now on. The frogs may listen.",
   },
   {
     id: "last",
@@ -289,7 +292,7 @@ const feast: Told[] = [
     tries: 1,
     before:
       "The last cake of the feast! Whoever ate it lies, all the others tell the truth, and you have one try for all seven.",
-    after: "NAME is full until spring.",
+    after: "{name} is full until spring.",
   },
   {
     id: "you",
@@ -311,7 +314,8 @@ const feast: Told[] = [
     before:
       "Somebody slept in the judge's robe, and the village looks at YOU. You remember nothing. Whoever did it lies, but for you: you say nothing.",
     tends: "you",
-    after: "NAME was tired from the feast. The robe has pockets for the feet now.",
+    after: "{name} was tired from the feast. The robe has pockets for the feet now.",
+    you: "You were tired from the feast. The robe has pockets for the feet now.",
   },
 ];
 const hands: Told[] = [
@@ -324,7 +328,7 @@ const hands: Told[] = [
     tests: [...by(1, "hat", "voice"), ...by(2, "smell")],
     tries: 2,
     before: "One took the bell and gave it to a neighbour, who hid it in the barn. Find them both!",
-    after: "NAME took the bell, and OTHER hid it under the hay. The cow found it.",
+    after: "{name} took the bell, and {other} hid it under the hay. The cow found it.",
   },
   {
     id: "onehat",
@@ -335,7 +339,7 @@ const hands: Told[] = [
     tests: [...by(1, "hair", "shoes"), ...by(2, "hat", "hands")],
     tries: 2,
     before: "One took the big spoon, and another hid it. The owl counted: two people, and only one hat.",
-    after: "NAME took the spoon, and OTHER planted it. No spoon tree has come up yet.",
+    after: "{name} took the spoon, and {other} planted it. No spoon tree has come up yet.",
   },
   {
     id: "alike",
@@ -346,7 +350,7 @@ const hands: Told[] = [
     tests: [...by(1, "shoes", "hair"), ...by(2, "size", "hat")],
     tries: 2,
     before: "One took the drum, and another hid it. The two have hair of the same colour.",
-    after: "NAME took the drum, and OTHER sat on it until everybody was awake.",
+    after: "{name} took the drum, and {other} sat on it until everybody was awake.",
   },
   {
     id: "lemon",
@@ -357,7 +361,7 @@ const hands: Told[] = [
     tests: [...by(1, "smell", "hat"), ...by(2, "hat", "hands")],
     tries: 2,
     before: "One took the lemonade over to a neighbour, who hid it in the barn. Six people, and two tries.",
-    after: "NAME took the jug, and OTHER hid it. The cow drank it, but that is another case.",
+    after: "{name} took the jug, and {other} hid it. The cow drank it, but that is another case.",
   },
   {
     id: "purse",
@@ -368,7 +372,7 @@ const hands: Told[] = [
     tests: [...by(1, "hair", "home"), ...by(2, "hands", "hair", "smell")],
     tries: 3,
     before: "One took the village money, and another hid it. Water washes a lot away, as you know.",
-    after: "NAME took the money, and OTHER dug it in. They wanted to know if it grows.",
+    after: "{name} took the money, and {other} dug it in. They wanted to know if it grows.",
   },
 ];
 const trace: Told[] = [
@@ -381,18 +385,18 @@ const trace: Told[] = [
     tests: by(2, "size", "hair", "smell", "hands"),
     tries: 2,
     before: "Nobody saw who took the pie. All that you can find comes from the one who hid it.",
-    after: "NAME took the pie, and OTHER hid it so well that only the plums are left.",
+    after: "{name} took the pie, and {other} hid it so well that only the plums are left.",
   },
   {
     id: "eater",
     name: "Who ate it?",
     prop: "cake",
     who: ["mira", "fina", "hugo", "bruno", "lena", "otto"],
-    hand: hand(same("hair"), "ate it"),
+    hand: hand(same("hair"), "ate"),
     tests: [saw, ...by(1, "home", "size"), ...by(2, "shoes")],
     tries: 2,
     before: "One took the cake, but another ate it, all of it. Only who ate it is heavier on the see-saw.",
-    after: "NAME took the cake, and OTHER ate it, to keep it safe.",
+    after: "{name} took the cake, and {other} ate it, to keep it safe.",
   },
   {
     id: "hem",
@@ -404,30 +408,32 @@ const trace: Told[] = [
     tests: [...by(1, "hair", "home"), ...by(2, "hands", "hat")],
     tries: 3,
     before: "One took the flag, another hid it. And Hugo wears the long coat again: which shoes are under it?",
-    after: "NAME took the flag, and OTHER made a tent of it. There is room for two.",
+    after: "{name} took the flag, and {other} made a tent of it. There is room for two.",
   },
   {
     id: "gander",
     name: "The goose goes round",
     prop: "goose",
     who: ["pip", "lena", "bruno", "greta", "hugo", "fina"],
-    hand: hand(same("size"), "has it"),
+    hand: hand(same("size"), "has"),
     tests: [walk, ...by(1, "size", "smell", "home")],
     tries: 3,
     before: "One took the goose, and another has it under the clothes now. It honks only where it is now.",
-    after: "NAME took the goose, and OTHER got it as a present. The goose wasn't asked.",
-    call: { walk: ["The house", "Tap everybody who has to go behind the house. Then rattle the corn and listen."] },
+    after: "{name} took the goose, and {other} got it as a present. The goose wasn't asked.",
+    call: {
+      walk: [t("The house"), t("Tap everybody who has to go behind the house. Then rattle the corn and listen.")],
+    },
   },
   {
     id: "crumbs",
     name: "Eight, and one see-saw",
     prop: "cake",
     who: ["lena", "zeno", "mira", "fina", "greta", "otto", "tilda", "bruno"],
-    hand: hand(same("voice", "hair"), "ate it"),
+    hand: hand(same("voice", "hair"), "ate"),
     tests: [saw],
     tries: 2,
     before: "One took the cake, another ate it. Eight people, two of them to find, and only the see-saw.",
-    after: "NAME took the cake, and OTHER ate it. They sing together, too.",
+    after: "{name} took the cake, and {other} ate it. They sing together, too.",
   },
 ];
 const know: Told[] = [
@@ -448,7 +454,7 @@ const know: Told[] = [
     tests: [],
     tries: 0,
     before: "Whoever took the soup lies. All the others tell the truth, even the one who hid it.",
-    after: "NAME took the soup, and OTHER hid it in a hat. It wasn't a good hat for that.",
+    after: "{name} took the soup, and {other} hid it in a hat. It wasn't a good hat for that.",
   },
   {
     id: "twolie",
@@ -468,14 +474,14 @@ const know: Told[] = [
     tests: [...by(1, "hat", "voice"), ...by(2, "hair", "size")],
     tries: 1,
     before: "One took the drum, another hid it, and both of them lie. The other four tell the truth.",
-    after: "NAME took the drum, and OTHER filled it with apples. It sounds better now.",
+    after: "{name} took the drum, and {other} filled it with apples. It sounds better now.",
   },
   {
     id: "full",
     name: "A lie and a full belly",
     prop: "cake",
     who: ["greta", "mira", "pip", "bruno", "fina", "hugo"],
-    hand: hand(other("voice"), "ate it"),
+    hand: hand(other("voice"), "ate"),
     lies: "first",
     says: [
       took(like("hat", "no hat")),
@@ -488,7 +494,7 @@ const know: Told[] = [
     tests: [saw, ...by(1, "home"), ...by(2, "hair")],
     tries: 1,
     before: "Whoever took the cake lies. Whoever ate it is too full for that, and tells the truth like all the others.",
-    after: "NAME took the cake, and OTHER ate it. Then they both had to lie down.",
+    after: "{name} took the cake, and {other} ate it. Then they both had to lie down.",
   },
   {
     id: "ear",
@@ -501,7 +507,7 @@ const know: Told[] = [
     tests: [...by(1, "smell"), ...by(2, "home"), word(0), word(2), word(3)],
     tries: 2,
     before: "One took the jug, another hid it, and exactly one of all five lies. That may be anybody.",
-    after: "NAME took the jug, and OTHER hid it. The frogs would like it back.",
+    after: "{name} took the jug, and {other} hid it. The frogs would like it back.",
   },
   {
     id: "pillow",
@@ -524,7 +530,8 @@ const know: Told[] = [
     before:
       "One took the bell, another hid it, under YOUR pillow! Both of them lie, but for you: you say nothing, and remember nothing.",
     tends: "you",
-    after: "NAME took the bell, and OTHER hid it. Under a pillow it rings only in dreams.",
+    after: "{name} took the bell, and {other} hid it. Under a pillow it rings only in dreams.",
+    you: "{name} took the bell, and you hid it. Under a pillow it rings only in dreams.",
   },
 ];
 export const chapters: { title: string; blurb: string; cases: Told[] }[] = [

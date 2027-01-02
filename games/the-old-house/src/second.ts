@@ -649,7 +649,7 @@ export const SECOND: Case[] = [
       },
       {
         id: "rightdoor",
-        name: "The right door",
+        name: "the right door",
         x: 322,
         y: 168,
         look: "It leads to the nursery and was made for children. Every grown-up has to crawl through it.",

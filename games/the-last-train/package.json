@@ -8,5 +8,29 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
+  },
+  "texts": {
+    "main.ts": [
+      "tips",
+      "NEW",
+      "THEN",
+      "ABOUT",
+      "SAYS",
+      "WHERE",
+      "says",
+      "good"
+    ],
+    "journeys.ts": [
+      "title",
+      "blurb",
+      "name",
+      "tip"
+    ],
+    "rules.ts": [
+      "name"
+    ],
+    "art.ts": [
+      "NAMES"
+    ]
   }
 }

@@ -1,6 +1,7 @@
 // The secret of the old house: look around, listen, put the one next to the other, and say what happened.
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, still } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellMore, tellUpdated, updated } from "../../../shared/updated";
 import { CASES, LETTER, LETTERS } from "./cases.ts";
 import { daily } from "./daily.ts";
@@ -87,11 +88,19 @@ const runs = new Map<string, Run>(),
     veranda: "The veranda",
     cloak: "The cloakroom",
     orchard: "The garden",
-    gate: "The gate",
+    gate: "the gate",
   },
-  thing = (id: string) => c.things.find((t) => t.id === id)!,
+  thing = (id: string) => c.things.find((q) => q.id === id)!,
   artOf = (id: string) => thing(id).art ?? id,
-  esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;"),
+  /** The names in the gaps of a sentence have a translation of their own. */
+  each = (of: L.Of = {}) => Object.fromEntries(Object.entries(of).map(([k, x]) => [k, t(x)])),
+  /** What somebody says, and what they say when they are caught: that the first wasn't true stands there, too. */
+  told = (s: L.Say) => t(s.text, each(s.of)),
+  /** A name as a heading. Two have a small letter in the lists: "The gate" and "The right door" mean something else in other games. */
+  big = (s: string) => t(s).replace(/^./, (a) => a.toLocaleUpperCase(between.language)),
+  quote = (text: string) => t("“{text}”", { text: esc(text) }),
+  both = (s: L.Say) => `<s>${quote(told(s))}</s> ${quote(t(s.then!))}`;
 
 /* ---------- small pictures ---------- */
 const pics = new Map<string, string>();
@@ -171,15 +180,15 @@ const tell = (id: string, name: string, words: string, more = "") => {
   for (const how of ["less", "least", "least bare"]) if (e.scrollHeight > e.clientHeight + 1) e.className = how;
 };
 const bag = () => {
-  const l = c.things.filter((t) => run.known.has(t.id));
+  const l = c.things.filter((q) => run.known.has(q.id));
   $("bag").innerHTML = l.length
     ? l
         .map(
-          (t) =>
-            `<button data-id="${t.id}" aria-label="${esc(t.name)}"${t.id === held ? ' class="on"' : ""}>${img(t.art ?? t.id)}</button>`,
+          (q) =>
+            `<button data-id="${q.id}" aria-label="${esc(big(q.name))}"${q.id === held ? ' class="on"' : ""}>${img(q.art ?? q.id)}</button>`,
         )
         .join("")
-    : "<p>What you find goes in here.</p>";
+    : `<p>${t("What you find goes in here.")}</p>`;
 };
 
 /* ---------- a case ---------- */
@@ -209,27 +218,25 @@ const start = (id: string, fresh = false) => {
   bits.clear();
   only("hud", "panel");
   $("card").innerHTML = "";
-  $("name").textContent = c.title;
+  $("name").textContent = t(c.title);
   const l = rooms(letterOf(c.id)),
     n = l.indexOf(c.id) + 1;
-  $("sub").textContent = isToday() ? "One of them is wrong" : `Room ${n} of ${l.length}`;
+  $("sub").textContent = isToday() ? t("One of them is wrong") : t("Room {n} of {all}", { n, all: l.length });
   /* first the room for the words, then the words */
   size();
   bag();
   tell(
     "",
-    PLACE[c.room],
-    esc(c.intro),
+    big(PLACE[c.room]),
+    esc(t(c.intro, each(c.of))),
     id === "a1"
-      ? "Tap things, and tap people."
+      ? t("Tap things, and tap people.")
       : id === "b1"
-        ? "New: drag a thing onto whoever isn't honest, and they say what they really know."
+        ? t("New: drag a thing onto whoever isn't honest, and they say what they really know.")
         : "",
   );
   between.played(
-    isToday()
-      ? "The case of the day"
-      : `${["Room", "Second letter, room", "Third letter, room"][letterOf(c.id)]} ${n}, ${c.title}`,
+    isToday() ? t("The case of the day") : t(WHERE[letterOf(c.id)], { n, title: t(c.title) }),
     goesOn ? undefined : c.id,
   );
 };
@@ -239,14 +246,14 @@ const learn = (k: string) => {
   return is;
 };
 const look = (id: string) => {
-  const t = thing(id);
+  const q = thing(id);
   held = "";
   if (learn(id)) {
     play("look");
-    if (!still) flies.push({ id, x: t.x, y: t.y, t: 0 });
-    bits.burst(v.x + t.x * v.k, v.y + t.y * v.k, 10, ["#ffd94d", "#fff"], 90, 120, 3.4 * v.k, 0.6, 1);
+    if (!still) flies.push({ id, x: q.x, y: q.y, t: 0 });
+    bits.burst(v.x + q.x * v.k, v.y + q.y * v.k, 10, ["#ffd94d", "#fff"], 90, 120, 3.4 * v.k, 0.6, 1);
   } else play("pick");
-  tell(artOf(id), t.name, esc(t.look));
+  tell(artOf(id), big(q.name), esc(t(q.look)));
   bag();
 };
 const lieOf = (p: L.Person, i: number) =>
@@ -261,18 +268,20 @@ const talk = (who: string) => {
     lie = lieOf(p, i);
   say(
     p.who,
-    lie ? `<s>“${esc(s.text)}”</s> “${esc(s.then!)}”` : `“${esc(s.text)}”`,
-    s.text.length,
+    lie ? both(s) : quote(told(s)),
+    told(s).length,
     p.says.length > 1
-      ? `${i + 1} of ${p.says.length}` +
-          (p.says.some((_, n) => !run.known.has(`${who}:${n}`)) ? ". Tap again for more." : "")
+      ? t(p.says.some((_, n) => !run.known.has(`${who}:${n}`)) ? "{n} of {all}. Tap again for more." : "{n} of {all}", {
+          n: i + 1,
+          all: p.says.length,
+        })
       : "",
   );
 };
 const say = (who: L.Who, words: string, long: number, more = "") => {
   speaks = { who, till: time + Math.min(2.6, 0.7 + long / 45) };
   mumble(who, long);
-  tell("@" + who, NAME[who], words, more);
+  tell("@" + who, t(NAME[who]), words, more);
 };
 const ask = (id: string, who: string) => {
   const p = c.people.find((q) => q.who === who)!,
@@ -288,44 +297,49 @@ const ask = (id: string, who: string) => {
       mood[p.who] = { mood: "caught", till: time + 5 };
       bits.burst(v.x + p.x * v.k, v.y + (286 - TALL[p.who]) * v.k, 12, ["#fff", "#ff9e6b"], 110, 200, 3 * v.k, 0.6);
     }
-    return say(p.who, `<s>“${esc(s.text)}”</s> “${esc(s.then!)}”`, s.then!.length, "Caught! That wasn't quite true.");
+    return say(p.who, both(s), t(s.then!).length, t("Caught! That wasn't quite true."));
   }
-  const t = c.asks[key] ?? NOTHING[p.who][(id.length + c.id.charCodeAt(1)) % NOTHING[p.who].length];
-  say(p.who, `“${esc(t)}”`, t.length, `About: ${thing(id).name}`);
+  const words = t(c.asks[key] ?? NOTHING[p.who][(id.length + c.id.charCodeAt(1)) % NOTHING[p.who].length]);
+  say(p.who, quote(words), words.length, t("About: {thing}", { thing: big(thing(id).name) }));
 };
+/** Why an answer can't be, in words. */
+const because = (w: L.Why) => t(w.why, { ...each(w.of), ...(w.said && { text: told(w.said) }) });
 const hint = () => {
   if (mode !== "play") return;
   const l = L.todo(c, run.known);
   if (l.length) {
-    const t = l[0];
-    if (t.includes(">")) {
-      const [id, who] = t.split(">");
+    const next = l[0];
+    if (next.includes(">")) {
+      const [id, who] = next.split(">");
       held = id;
       bag();
       const p = c.people.find((q) => q.who === who)!;
       point = { x: p.x, y: 286 - TALL[p.who] - 14, till: time + 5 };
       return tell(
         artOf(id),
-        "A hint",
-        `Show it to ${NAME[p.who]}: ${esc(thing(id).name.toLowerCase())}. It doesn't go with what was said.`,
-        "Drag it over, or tap it and then the person.",
+        t("A hint"),
+        t("Show it to {name}: {thing}. It doesn't go with what was said.", {
+          name: t(NAME[p.who]),
+          thing: esc((between.language ?? "en") === "en" ? thing(id).name.toLowerCase() : big(thing(id).name)),
+        }),
+        t("Drag it over, or tap it and then the person."),
       );
     }
-    if (t.includes(":")) {
-      const p = c.people.find((q) => q.who === t.split(":")[0])!;
+    if (next.includes(":")) {
+      const p = c.people.find((q) => q.who === next.split(":")[0])!;
       point = { x: p.x, y: 286 - TALL[p.who] - 14, till: time + 5 };
-      return tell("@" + p.who, "A hint", `${NAME[p.who]} has something to say.`);
+      return tell("@" + p.who, t("A hint"), t("{name} has something to say.", { name: t(NAME[p.who]) }));
     }
-    const q = thing(t);
+    const q = thing(next);
     point = { x: q.x, y: q.y - 26, till: time + 5 };
-    return tell(artOf(t), "A hint", "Have a closer look at this.");
+    return tell(artOf(next), t("A hint"), t("Have a closer look at this."));
   }
   /* everything is found: now one thought after the other */
   const why = [
     ...new Map(
       L.answers(c).flatMap((a) => {
         const w = L.against(c, run.known, a);
-        return w ? [[w.why, w.from] as const] : [];
+        return w ? [[because(w), w.from] as const] : [];
       }),
     ),
   ];
@@ -333,34 +347,36 @@ const hint = () => {
     tips++;
     return tell(
       "",
-      "A hint",
-      "Exactly one is wrong: the one who did it. Pretend it was somebody, and see whether all the others can be right.",
+      t("A hint"),
+      t(
+        "Exactly one is wrong: the one who did it. Pretend it was somebody, and see whether all the others can be right.",
+      ),
     );
   }
   const [w, from] = why[(tips++ - (c.one ? 1 : 0)) % why.length];
-  tell(from.includes(":") ? "@" + from.split(":")[0] : artOf(from), "A hint", esc(w));
+  tell(from.includes(":") ? "@" + from.split(":")[0] : artOf(from), t("A hint"), esc(w));
 };
 
 /* ---------- notes and the answer ---------- */
 const notes = () => {
   const l: string[] = [];
-  for (const t of c.things)
-    if (run.known.has(t.id)) l.push(`<li>${img(t.art ?? t.id)}<span>${esc(t.look)}</span></li>`);
+  for (const q of c.things)
+    if (run.known.has(q.id)) l.push(`<li>${img(q.art ?? q.id)}<span>${esc(t(q.look))}</span></li>`);
   for (const p of c.people)
     for (const [i, s] of p.says.entries())
       if (run.known.has(`${p.who}:${i}`)) {
         const lie = lieOf(p, i);
-        l.push(
-          `<li>${img("@" + p.who)}<span>${lie ? `<s>“${esc(s.text)}”</s> “${esc(s.then!)}”` : `“${esc(s.text)}”`}</span></li>`,
-        );
+        l.push(`<li>${img("@" + p.who)}<span>${lie ? both(s) : quote(told(s))}</span></li>`);
       }
-  return l.length ? `<ul class="notes">${l.join("")}</ul>` : `<p>Nothing yet. Look around, and talk to people.</p>`;
+  return l.length
+    ? `<ul class="notes">${l.join("")}</ul>`
+    : `<p>${t("Nothing yet. Look around, and talk to people.")}</p>`;
 };
 const openNotes = () => {
   if (mode !== "play") return;
   mode = "notes";
   play("page");
-  card(`<h2>What you know</h2>${notes()}<button class="go" id="on">Back to the room</button>`, "tall");
+  card(`<h2>${t("What you know")}</h2>${notes()}<button class="go" id="on">${t("Back to the room")}</button>`, "tall");
   $("on").onclick = resume;
 };
 const resume = () => {
@@ -368,30 +384,31 @@ const resume = () => {
   show("card", false);
   $("card").innerHTML = "";
 };
-const nameOf = (id: string) => c.gaps.find((q) => q.id === id)!.options.find((o) => o.id === run.picked[id])?.name;
-const answer = (told = "", from = "") => {
+const nameOf = (id: string) =>
+  c.gaps.find((q) => q.id === id)!.options.find((o) => o.id === run.picked[id])?.name ?? "";
+const answer = (no = "", from = "") => {
   if (mode !== "play" && mode !== "answer") return;
   if (mode === "play") play("page");
   mode = "answer";
   const now = c.gaps.find((q) => q.id === gap) ?? c.gaps.find((q) => !run.picked[q.id]) ?? c.gaps[0];
   gap = now.id;
-  const line = esc(c.line).replace(
-      /\{(\w+)\}([,.]?)/g,
+  const line = esc(t(c.line)).replace(
+      /\{(\w+)\}([,.،]?)/g,
       (_, id: string, dot: string) =>
-        `<span><button class="gap${id === gap ? " on" : ""}${run.picked[id] ? "" : " open"}" data-gap="${id}">${nameOf(id) ? esc(nameOf(id)!) : "…"}</button>${dot}</span>`,
+        `<span><button class="gap${id === gap ? " on" : ""}${run.picked[id] ? "" : " open"}" data-gap="${id}">${nameOf(id) ? esc(t(nameOf(id))) : "…"}</button>${dot}</span>`,
     ),
     drawn = faces(now.options),
     face = (id: string) => (drawn.has(id) ? img("@" + id) : ""),
     full = c.gaps.every((q) => run.picked[q.id]);
   card(
-    `<h2>What happened?</h2><p class="line">${line}</p>${told ? `<p class="told">${from ? img(from) : ""}<span>${esc(told)}</span></p>` : ""}<div class="picks${now.options.some((o) => o.note) ? " long" : ""}">${now.options
+    `<h2>${t("What happened?")}</h2><p class="line">${line}</p>${no ? `<p class="told">${from ? img(from) : ""}<span>${esc(no)}</span></p>` : ""}<div class="picks${now.options.some((o) => o.note) ? " long" : ""}">${now.options
       .map(
         (o) =>
-          `<button data-pick="${o.id}"${run.picked[gap] === o.id ? ' class="on"' : ""}>${face(o.id)}<span><b>${esc(o.name)}</b>${o.note ? `<i>${esc(o.note)}</i>` : ""}</span></button>`,
+          `<button data-pick="${o.id}"${run.picked[gap] === o.id ? ' class="on"' : ""}>${face(o.id)}<span><b>${esc(t(o.name))}</b>${o.note ? `<i>${esc(t(o.note))}</i>` : ""}</span></button>`,
       )
       .join(
         "",
-      )}</div><div class="stick"><button class="go" id="ok"${full ? "" : " disabled"}>That's how it was!</button><div class="two"><button id="on">Back to the room</button></div></div><h3>What you know</h3>${notes()}`,
+      )}</div><div class="stick"><button class="go" id="ok"${full ? "" : " disabled"}>${t("That's how it was!")}</button><div class="two"><button id="on">${t("Back to the room")}</button></div></div><h3>${t("What you know")}</h3>${notes()}`,
     "tall",
   );
   $("on").onclick = resume;
@@ -399,19 +416,28 @@ const answer = (told = "", from = "") => {
 };
 const check = () => {
   const a = run.picked;
-  if (L.twice(c, a)) return answer("The same thing can't be there twice.");
+  if (L.twice(c, a)) return answer(t("The same thing can't be there twice."));
   const w = L.against(c, run.known, a);
   if (w) {
     run.wrong++;
     play("no");
-    return answer("That can't be. " + w.why, w.from.includes(":") ? "@" + w.from.split(":")[0] : artOf(w.from));
+    return answer(
+      `${t("That can't be.")} ${because(w)}`,
+      w.from.includes(":") ? "@" + w.from.split(":")[0] : artOf(w.from),
+    );
   }
   const n = L.left(c, run.known).length,
     to = L.todo(c, run.known);
   if (n > 1) {
     play("hm");
+    const could =
+      n === 2
+        ? t("It could be. But 1 other answer fits as well with what you know.")
+        : t("It could be. But {n} other answers fit as well with what you know.", { n: n - 1 });
     return answer(
-      `It could be. But ${n - 1} other ${n === 2 ? "answer fits" : "answers fit"} as well with what you know. ${!to.length ? "" : to[0].includes(">") ? "Somebody here isn't quite honest. Show them the thing that doesn't go with it." : "There is still something to find out."}`,
+      !to.length
+        ? could
+        : `${could} ${t(to[0].includes(">") ? "Somebody here isn't quite honest. Show them the thing that doesn't go with it." : "There is still something to find out.")}`,
     );
   }
   won();
@@ -452,7 +478,7 @@ const won = () => {
 };
 /** What happened, page by page. */
 const leaf = () => {
-  const text = c.end[page],
+  const text = c.end[page] && t(c.end[page], each(c.of)),
     end = isLast(c.id),
     last = page >= c.end.length - (end ? 1 : 0),
     n = save.done[c.id],
@@ -464,19 +490,15 @@ const leaf = () => {
     more = last && end && next < LETTERS.length && !over(next),
     head =
       last && end
-        ? "The end"
+        ? t("The end")
         : !text
-          ? c.keep
-            ? "One thing for later"
-            : "Done for today"
+          ? t(c.keep ? "One thing for later" : "Done for today")
           : page
-            ? "And then"
-            : end
-              ? ["The attic door", "It was Mina!", "It was Tilda!"][letterOf(c.id)]
-              : "Solved!";
+            ? t("And then")
+            : t(end ? BEHIND[letterOf(c.id)] : "Solved!");
   if (end && page === 1) play("waltz");
   card(
-    `<h2>${head}</h2>${text ? `<p>${esc(text)}</p>` : ""}${last && isToday() ? `<p>${save.today.row > 1 ? `<b>${save.today.row} days in a row.</b> ` : ""}There's a new case tomorrow.</p>` : ""}${last && c.keep ? `<p class="told good">${img(c.keep.id)}<span><b>${esc(c.keep.name)}.</b> ${esc(c.keep.look)}</span></p>` : ""}${last && !isToday() ? `<p class="n">${n === 2 ? '<s class="star on"></s> Solved with the first answer.' : '<s class="star"></s> The star is for the first answer.'}</p>` : ""}<div class="ends"><button class="go" id="nx">${last ? (to ? "The next room" : more ? NEW[next] : "The house") : "Go on"}</button>${last ? `<div class="two"><button id="ag">Again</button>${to || more ? '<button id="mn">The house</button>' : ""}</div>` : ""}</div>`,
+    `<h2>${head}</h2>${text ? `<p>${esc(text)}</p>` : ""}${last && isToday() ? `<p>${save.today.row > 1 ? `<b>${t("{n} days in a row.", { n: save.today.row })}</b> ` : ""}${t("There's a new case tomorrow.")}</p>` : ""}${last && c.keep ? `<p class="told good">${img(c.keep.id)}<span><b>${esc(t(c.keep.name))}.</b> ${esc(t(c.keep.look))}</span></p>` : ""}${last && !isToday() ? `<p class="n">${n === 2 ? `<s class="star on"></s> ${t("Solved with the first answer.")}` : `<s class="star"></s> ${t("The star is for the first answer.")}`}</p>` : ""}<div class="ends"><button class="go" id="nx">${last ? (to ? t("The next room") : more ? t(NEW[next]) : t("The house")) : t("Go on")}</button>${last ? `<div class="two"><button id="ag">${t("Again")}</button>${to || more ? `<button id="mn">${t("The house")}</button>` : ""}</div>` : ""}</div>`,
     "low",
   );
   /* whoever is still tapping leaves the first page there, and doesn't begin the next room with the last one */
@@ -497,7 +519,7 @@ const pause = () => {
   if (mode !== "play") return;
   mode = "pause";
   card(
-    `<h2>Pause</h2><ul><li>Tap what looks odd. It goes into your bag.</li><li>Tap people to hear them, and tap again for more.</li><li>Drag a thing from the bag onto somebody to ask about it. ${c.one ? "" : letterOf(c.id) ? "Whoever isn't quite honest then says what they really know." : "One of them isn't quite honest."}</li><li>When only one answer is left, say what happened.</li></ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="mn">The house</button><button data-all>All games</button></div>`,
+    `<h2>${t("Pause")}</h2><ul><li>${t("Tap what looks odd. It goes into your bag.")}</li><li>${t("Tap people to hear them, and tap again for more.")}</li><li>${t("Drag a thing from the bag onto somebody to ask about it.")}${c.one ? "" : ` ${t(letterOf(c.id) ? "Whoever isn't quite honest then says what they really know." : "One of them isn't quite honest.")}`}</li><li>${t("When only one answer is left, say what happened.")}</li></ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start again")}</button><button id="mn">${t("The house")}</button><button data-all>${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("ag").onclick = () => start(c.id, true);
@@ -513,9 +535,34 @@ const isOpen = (id: string) => {
   return isLast(id) ? n >= rooms(l).length - 1 : rooms(l).indexOf(id) <= n + 1;
 };
 const HOURS = [
-  ["ten", "eleven", "twelve", "one", "two", "three", "four"],
-  ["nine", "ten", "eleven", "twelve", "one", "two", "three", "four", "five"],
-  ["ten", "eleven", "twelve", "two", "three", "four"],
+  [
+    "It's ten o'clock.",
+    "It's eleven o'clock.",
+    "It's twelve o'clock.",
+    "It's one o'clock.",
+    "It's two o'clock.",
+    "It's three o'clock.",
+    "It's four o'clock.",
+  ],
+  [
+    "It's nine o'clock.",
+    "It's ten o'clock.",
+    "It's eleven o'clock.",
+    "It's twelve o'clock.",
+    "It's one o'clock.",
+    "It's two o'clock.",
+    "It's three o'clock.",
+    "It's four o'clock.",
+    "It's five o'clock.",
+  ],
+  [
+    "It's ten o'clock.",
+    "It's eleven o'clock.",
+    "It's twelve o'clock.",
+    "It's two o'clock.",
+    "It's three o'clock.",
+    "It's four o'clock.",
+  ],
 ];
 /** Until when it has to be solved, and what it says when it is. */
 const SIX = ["The taxi comes at six.", "The bus goes at six.", "The buyer comes at six."],
@@ -526,11 +573,14 @@ const SIX = ["The taxi comes at six.", "The bus goes at six.", "The buyer comes 
   ],
   MAIL = [LETTER, LETTER2, LETTER3],
   NTH = ["First letter", "Second letter", "Third letter"],
-  NEW = ["", "A second letter!", "A third letter!"];
+  NEW = ["", "A second letter!", "A third letter!"],
+  THE = ["The letter", "The second letter", "The third letter"],
+  WHERE = ["Room {n}, {title}", "Second letter, room {n}, {title}", "Third letter, room {n}, {title}"],
+  /** What the first page of the end of a letter is called. */
+  BEHIND = ["The attic door", "It was Mina!", "It was Tilda!"];
 const hour = (l: number) => {
   const n = solved(l);
-  if (over(l)) return GONE[l];
-  return `It's ${HOURS[l][n] ? HOURS[l][n] + " o'clock" : "half past five"}. ${SIX[l]}`;
+  return over(l) ? t(GONE[l]) : `${t(HOURS[l][n] ?? "It's half past five.")} ${t(SIX[l])}`;
 };
 /** The house from the roof down to the garden, and which rooms are as wide as the house. */
 const FLOORS = [
@@ -575,26 +625,29 @@ const menu = (letter = came(2) ? 2 : came(1) ? 1 : 0) => {
     all = n === l.length,
     to = l.find((id) => !save.done[id] && isOpen(id)) ?? l.find((id) => save.done[id] !== 2) ?? l[0],
     q = dayNow();
-  $("total").innerHTML = `<b>${ids.filter((id) => save.done[id]).length}</b> of ${ids.length} rooms`;
+  $("total").innerHTML = t("<b>{n}</b> of {all} rooms", {
+    n: ids.filter((id) => save.done[id]).length,
+    all: ids.length,
+  });
   $("hour").textContent = hour(letter);
   $("go").textContent = all
-    ? "Once more"
+    ? t("Once more")
     : n
-      ? `Room ${l.indexOf(to) + 1}`
+      ? t("Room {n}", { n: l.indexOf(to) + 1 })
       : letter
-        ? `The ${NTH[letter].toLowerCase()}`
-        : "Play";
+        ? t(THE[letter])
+        : t("Play");
   $("go").onclick = () => (letter && !n ? arrives(letter) : start(to));
   $("letters").innerHTML = LETTERS.map(
     (x, i) =>
-      `<button data-letter="${i}"${i === letter ? ' class="on" aria-current="true"' : ""}${came(i) ? "" : " disabled"}><b>${NTH[i]}</b><i>${came(i) ? `${solved(i)} of ${x.length}` : i > 1 ? "When the bus has left" : "When the taxi has left"}</i></button>`,
+      `<button data-letter="${i}"${i === letter ? ' class="on" aria-current="true"' : ""}${came(i) ? "" : " disabled"}><b>${t(NTH[i])}</b><i>${came(i) ? t("{n} of {all}", { n: solved(i), all: x.length }) : t(i > 1 ? "When the bus has left" : "When the taxi has left")}</i></button>`,
   ).join("");
   $("day").textContent =
     save.today.day === q
-      ? `Solved. ${save.today.row > 1 ? `${save.today.row} days in a row` : "A new one tomorrow"}`
+      ? t(save.today.row > 1 ? "Solved. {n} days in a row" : "Solved. A new one tomorrow", { n: save.today.row })
       : save.today.day === q - 1 && save.today.row
-        ? `${save.today.row} ${save.today.row > 1 ? "days" : "day"} in a row. Go on?`
-        : "Somebody took something. Who?";
+        ? t(save.today.row > 1 ? "{n} days in a row. Go on?" : "1 day in a row. Go on?", { n: save.today.row })
+        : t("Somebody took something. Who?");
   $("house").innerHTML = FLOORS[letter]
     .map((id) => {
       if (!id) return '<i class="attic roof"></i>';
@@ -603,10 +656,10 @@ const menu = (letter = came(2) ? 2 : came(1) ? 1 : 0) => {
         x = CASES[ids.indexOf(id)],
         ok = isOpen(id),
         how = isLast(id) && FLOORS[letter][0] === id ? "attic" : WIDE.includes(id) ? "garden" : "";
-      return `<button data-id="${id}" class="${how}${id === to ? " next" : ""}${d ? " full" : ""}"${ok ? "" : " disabled"} style="background-image:url(${shot(x)})" aria-label="Room ${i + 1}, ${PLACE[x.room]}: ${esc(x.title)}${d ? ", solved" : ""}${d === 2 ? ", with the first answer" : ""}"><b>${i + 1}</b><span>${ok ? esc(x.title) : isLast(id) ? "Last of all" : "Later"}</span>${d ? `<s class="star${d === 2 ? " on" : ""}"></s>` : ""}</button>`;
+      return `<button data-id="${id}" class="${how}${id === to ? " next" : ""}${d ? " full" : ""}"${ok ? "" : " disabled"} style="background-image:url(${shot(x)})" aria-label="${t(d === 2 ? "Room {n}, {place}: {title}, solved, with the first answer" : d ? "Room {n}, {place}: {title}, solved" : "Room {n}, {place}: {title}", { n: i + 1, place: big(PLACE[x.room]), title: esc(t(x.title)) })}"><b>${figures(i + 1)}</b><span>${ok ? esc(t(x.title)) : t(isLast(id) ? "Last of all" : "Later")}</span>${d ? `<s class="star${d === 2 ? " on" : ""}"></s>` : ""}</button>`;
     })
     .join("");
-  tellMore(save, (n) => `${n} new rooms are waiting!`);
+  tellMore(save, (n) => t("{n} new rooms are waiting!", { n }));
   tellUpdated(save, $("house"));
   /* the letter that is not open says it, too */
   tellUpdated(save, $("letters"), (_, i) => (i !== letter && LETTERS[i].find((c) => updated(save, c.id))?.id) || "");
@@ -615,7 +668,7 @@ const letter = () => {
   /* who Anton is, only the second letter may say */
   const l = (Object.keys(ABOUT) as L.Who[]).filter((w) => shown || w !== "anton");
   card(
-    `<h2>The ${shown ? NTH[shown].toLowerCase() : "letter"}</h2><p class="letter">${MAIL[shown]}</p><ul class="notes">${l.map((w) => `<li>${img("@" + w)}<span><b>${NAME[w]}.</b> ${ABOUT[w]}</span></li>`).join("")}</ul><button class="go" id="on">Good</button>`,
+    `<h2>${t(THE[shown])}</h2><p class="letter">${t(MAIL[shown])}</p><ul class="notes">${l.map((w) => `<li>${img("@" + w)}<span><b>${t(NAME[w])}.</b> ${t(ABOUT[w])}</span></li>`).join("")}</ul><button class="go" id="on">${t("Good")}</button>`,
     "tall",
   );
   $("on").onclick = () => show("card", false);
@@ -625,7 +678,7 @@ const arrives = (n: number) => {
   menu(n);
   play("page");
   card(
-    `<h2>${NEW[n]}</h2><p class="letter">${MAIL[n]}</p><button class="go" id="st">Play</button><div class="two"><button id="lv">The house</button></div>`,
+    `<h2>${t(NEW[n])}</h2><p class="letter">${t(MAIL[n])}</p><button class="go" id="st">${t("Play")}</button><div class="two"><button id="lv">${t("The house")}</button></div>`,
   );
   $("st").onclick = () => start(rooms(n)[0]);
   $("lv").onclick = () => show("card", false);
@@ -652,7 +705,7 @@ const yourTurn = () => {
   mode = "turn";
   only();
   card(
-    `<h2>Your turn</h2><p>No spoons here. Look around, listen, and find out what is really going on in this house.</p><p class="letter">${LETTER}</p><button class="go" id="st">Play</button><div class="two"><button id="lv">The house</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("No spoons here. Look around, listen, and find out what is really going on in this house.")}</p><p class="letter">${t(LETTER)}</p><button class="go" id="st">${t("Play")}</button><div class="two"><button id="lv">${t("The house")}</button></div>`,
   );
   $("st").onclick = () => start(ids[0]);
   $("lv").onclick = () => menu();
@@ -724,7 +777,7 @@ $("bag").addEventListener("click", (e) => {
   const id = b.dataset.id;
   held = held === id ? "" : id;
   play("pick");
-  tell(artOf(id), thing(id).name, esc(thing(id).look), held ? "Now tap somebody to ask about it." : "");
+  tell(artOf(id), big(thing(id).name), esc(t(thing(id).look)), held ? t("Now tap somebody to ask about it.") : "");
   bag();
 });
 $("card").addEventListener("click", (e) => {
@@ -795,7 +848,7 @@ const person = (who: Figure, x: number, y: number) => {
   });
   g.restore();
 };
-const bubble = (x: number, y: number, t: string, on = false) => {
+const bubble = (x: number, y: number, text: string, on = false) => {
   const b = still ? 0 : Math.sin(time * 3 + x) * 1.5;
   g.beginPath();
   g.roundRect(x - 13, y - 19 + b, 26, 18, 8);
@@ -810,7 +863,7 @@ const bubble = (x: number, y: number, t: string, on = false) => {
   g.font = "800 15px 'Baloo 2'";
   g.textAlign = "center";
   g.fillStyle = "#1f1630";
-  g.fillText(t, x, y - 5 + b);
+  g.fillText(text, x, y - 5 + b);
 };
 const room = () => {
   if (mode === "end" && isLast(c.id)) return [ending, ending2, ending3][letterOf(c.id)](g, page, still ? 1 : time);
@@ -920,7 +973,7 @@ const tick = (dt: number, seen = true) => {
     const n = adT < 2.6 ? 0 : adT < 4.8 ? 1 : adT < 8.2 ? 2 : 3;
     if (n !== adStep) {
       adStep = n;
-      $("cap").textContent = CAPS[n];
+      $("cap").textContent = t(CAPS[n]);
       if (n === 0) play("creak");
       if (n >= 2) {
         play("merge");
@@ -959,14 +1012,15 @@ const tick = (dt: number, seen = true) => {
     g.restore();
   }
   g.restore();
-  const b = $("bag").getBoundingClientRect();
+  const b = $("bag").getBoundingClientRect(),
+    first = document.dir === "rtl" ? b.right - 40 : b.left + 40;
   for (const f of flies) {
     const e = f.t * f.t * (3 - 2 * f.t),
       x = v.x + f.x * v.k,
       y = v.y + f.y * v.k,
       s = 54;
     g.save();
-    g.translate(x + (b.left + 40 - x) * e - s / 2, y + (b.top + 26 - y) * e - s / 2 - Math.sin(e * 3.14) * 40);
+    g.translate(x + (first - x) * e - s / 2, y + (b.top + 26 - y) * e - s / 2 - Math.sin(e * 3.14) * 40);
     icon(g, artOf(f.id), s, time);
     g.restore();
   }

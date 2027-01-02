@@ -3,7 +3,21 @@ import { FACES } from "../../tools/faces.mjs";
 import { cases, chapters } from "./src/cases.ts";
 import * as R from "./src/rules.ts";
 import { TRAITS, VILLAGE } from "./src/village.ts";
-import { SHORT, about, aboutWhom, alsoOf, clash, linkOf, says, seen, shortOf, testOf, whyGone } from "./src/words.ts";
+import {
+  SHORT,
+  about,
+  aboutWhom,
+  alsoOf,
+  clash,
+  itWas,
+  linkOf,
+  says,
+  seen,
+  shortOf,
+  testOf,
+  told,
+  whyGone,
+} from "./src/words.ts";
 
 let bad = 0;
 const ok = (yes, ...what) => {
@@ -158,7 +172,7 @@ for (const c of cases) {
       if (!c.tries) ok(R.worldsOf(o).length > 1, c.id, "goes without knowing", l.trait);
       ok(linkOf(l)?.[0].length <= 17 && linkOf(l)[1].length <= 60, c.id, "no words for", l.trait, l.same);
     }
-    ok(c.after.includes("OTHER"), c.id, "doesn't say who else");
+    ok(c.after.includes("{other}"), c.id, "doesn't say who else");
     ok(
       c.tests.every((q) => q.k !== "trait" || q.on),
       c.id,
@@ -206,7 +220,10 @@ for (const c of cases) {
   }
   /* the words */
   ok(c.before.length <= 145, c.id, "is told too long", c.before.length);
-  ok(c.after.includes("NAME"), c.id, "doesn't say who");
+  ok(c.after.includes("{name}"), c.id, "doesn't say who");
+  /* whoever it can be: there is a verdict, and what came of it */
+  for (const did of all)
+    for (const x of [itWas(c, did), told(c, did)]) ok(x?.length > 9 && !/undefined|[{}]/.test(x), c.id, "says", x, did);
   c.tests.forEach((q, t) => {
     const [name, what] = testOf(c, t);
     ok(name.length <= 17 && what.length <= 100, c.id, "a card is too full", name, what.length);
@@ -216,8 +233,9 @@ for (const c of cases) {
         ? TRAITS[q.trait]
         : { word: ["true", "lie"], walk: ["here", "there", "both"], saw: ["left", "right", "level"] }[q.k];
     for (const o of outs) ok(shortOf(c, t, o) && !seen(c, t, o).includes("undefined"), c.id, "no words for", o);
+    if (c.tests.some((z) => R.spoils(q, z))) ok(alsoOf(c, t).length > 9, c.id, "doesn't say what it spoils");
     if (c.tests.some((z) => R.spoils(z, q)) || q.until)
-      ok(whyGone(c, s0, t).length > 9, c.id, "doesn't say why it is gone");
+      ok(whyGone(c, t).length > 9, c.id, "doesn't say why it is gone");
   });
   c.who.forEach((_, i) => {
     ok(!about(c, i).includes("undefined"), c.id, "somebody is undefined");

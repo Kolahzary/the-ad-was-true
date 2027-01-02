@@ -1,4 +1,5 @@
 // The rooms across the river, and the things that are held up there. As in places.ts: the floor line is y = 0, the middle x = 180.
+import { t } from "../../../shared/texts.ts";
 import { C, box, curve, done, line, oval, poly, rod, spot, words } from "./brush.ts";
 import type { G } from "./brush.ts";
 import { L, MORE, R, TOP, boards, bush, candle, flat, glow, tiles, wall, windowAt, wood } from "./places.ts";
@@ -232,7 +233,7 @@ MORE.place.lamps = (g) => {
   for (let i = 0; i < 8; i++) line(g, [294 + i * 2, -70 - i * 34, 332 + i * 2, -70 - i * 34], C.ink, 5);
   box(g, 30, -100, 44, 48, 6);
   done(g, C.iron, 3);
-  words(g, "OIL", 52, -69, 15, "#fff", 0);
+  words(g, t("OIL"), 52, -69, 15, "#fff", 0);
 };
 MORE.place.bakery = (g) => {
   wall(g, "#e8a0a8", "#f8d3c0", "#c98a6a", "#c46e7c", 0);
@@ -275,7 +276,7 @@ MORE.place.bakery = (g) => {
   done(g, C.woodL, 3);
   for (const x of [186, 440]) (box(g, x, -88, 13, 40, 1), done(g, C.wood, 2.6));
   curve(g, "M-26 0C-34 -34 34 -34 26 0Z", 318, -104, "#fff", 2.8);
-  words(g, "FLOUR", 318, -108, 10, C.ink, 0);
+  words(g, t("FLOUR"), 318, -108, 10, C.ink, 0);
 };
 MORE.place.study = (g) => {
   wall(g, "#5a6a4a", "#8c9c70", "#8f5a3c", "#46543a", 50);
@@ -320,8 +321,11 @@ MORE.place.school = (g) => {
   done(g, C.wood, 3.2);
   box(g, 70, -290, 220, 114, 2);
   done(g, "#2f5146", 2.6);
-  words(g, "7 x 8 = 56", 140, -256, 19, "#e8f4e6", 0);
-  words(g, "7 x 9 =", 126, -226, 19, "#e8f4e6", 0);
+  /* sums run from left to right in every language */
+  g.direction = "ltr";
+  words(g, t("7 x 8 = 56"), 140, -256, 19, "#e8f4e6", 0);
+  words(g, t("7 x 9 ="), 126, -226, 19, "#e8f4e6", 0);
+  g.direction = "inherit";
   curve(
     g,
     "M0 0C8 -14 22 -14 26 -2C36 -2 38 8 32 12H-2C-10 10 -8 0 0 0ZM4 12L0 20M14 12V20M28 12L32 20",
@@ -438,9 +442,9 @@ MORE.thing.lid = (g) => {
   g.strokeStyle = C.iron;
   g.lineWidth = 7;
   g.stroke();
-  words(g, "ONE OF THE FOUR", 0, -26, 15.5, "#5a2f1a", 0);
-  words(g, "ALWAYS LIES", 0, 0, 20, "#5a2f1a", 0);
-  words(g, "the others never", 0, 26, 14, "#5a2f1a", 0);
+  words(g, t("ONE OF THE FOUR"), 0, -26, 15.5, "#5a2f1a", 0);
+  words(g, t("ALWAYS LIES"), 0, 0, 20, "#5a2f1a", 0);
+  words(g, t("the others never"), 0, 26, 14, "#5a2f1a", 0);
   g.save();
   g.translate(30, 52);
   g.rotate(-0.5);
@@ -518,7 +522,7 @@ MORE.thing.novel = (g, x) => {
     line(g, [-14, -62, -5, -42], C.ink, 11);
   }
   for (let i = 0; i < 3; i++) line(g, [-46, 46 + i * 11, 40 - spot(i, 3) * 30, 46 + i * 11], "#8a80a8", 3);
-  words(g, "by me", -38, -62, 12, "#8a80a8", 0);
+  words(g, t("by me"), -38, -62, 12, "#8a80a8", 0);
 };
 const coin = (g: G, x: number, y: number, r = 13) => {
   oval(g, x, y, r);
@@ -659,7 +663,7 @@ MORE.thing.glass = (g, x, t) => {
 MORE.thing.treaty = (g) => {
   sheet(g, 5, 4, 120, 150, 0.06);
   sheet(g, 0, 0, 120, 150);
-  words(g, "THE BRIDGE", 0, -46, 16, C.ink, 0);
+  words(g, t("THE BRIDGE"), 0, -46, 16, C.ink, 0);
   for (let i = 0; i < 6; i++) line(g, [-46, -28 + i * 12, 44 - spot(i, 2) * 24, -28 + i * 12], "#8a80a8", 3);
   line(g, [-46, 58, -8, 58], C.ink, 2.4);
   line(g, [8, 58, 46, 58], C.ink, 2.4);

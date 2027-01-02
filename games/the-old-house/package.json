@@ -6,6 +6,82 @@
     "build": "node build.mjs",
     "test": "node build.mjs && node test.mjs"
   },
+  "texts": {
+    "main.ts": [
+      "PLACE",
+      "HOURS",
+      "SIX",
+      "GONE",
+      "NTH",
+      "NEW",
+      "THE",
+      "WHERE",
+      "BEHIND",
+      "CAPS"
+    ],
+    "cases.ts": [
+      "LETTER",
+      "title",
+      "intro",
+      "line",
+      "name",
+      "note",
+      "look",
+      "why",
+      "text",
+      "then",
+      "asks",
+      "end"
+    ],
+    "second.ts": [
+      "LETTER2",
+      "title",
+      "intro",
+      "line",
+      "name",
+      "note",
+      "look",
+      "why",
+      "text",
+      "then",
+      "asks",
+      "end"
+    ],
+    "third.ts": [
+      "LETTER3",
+      "title",
+      "intro",
+      "line",
+      "name",
+      "note",
+      "look",
+      "why",
+      "text",
+      "then",
+      "asks",
+      "end"
+    ],
+    "daily.ts": [
+      "AFTER",
+      "gone",
+      "title",
+      "intro",
+      "line",
+      "name",
+      "look",
+      "web",
+      "text",
+      "why"
+    ],
+    "logic.ts": [
+      "why"
+    ],
+    "names.ts": [
+      "NAME",
+      "ABOUT",
+      "NOTHING"
+    ]
+  },
   "devDependencies": {
     "esbuild": "^0.28.2"
   }

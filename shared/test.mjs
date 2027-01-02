@@ -1415,7 +1415,8 @@ for (const [what, more, persisted, game, want] of [
         renew: 0,
         stale: 1,
         every: 0.1,
-        patience: 20,
+        /* nobody here gives up because the computer is slow: a hundred little git programs take as long as they take */
+        patience: 300,
         say: (t) => said.push(t),
         ...more,
       }),
@@ -1443,7 +1444,7 @@ for (const [what, more, persisted, game, want] of [
     /* both want it: one gets it, the other waits and says for whom */
     await a.take();
     let turn = "a";
-    const waiting = b.take().then((yes) => ((turn = "b"), yes));
+    const waiting = b.take().then((yes) => (yes && (turn = "b"), yes));
     for (let i = 0; i < 15; i++) {
       await later(100);
       ok(a.keep(), "who renews it keeps it");
@@ -1555,6 +1556,18 @@ for (const [what, more, persisted, game, want] of [
   ok(failed && faults.length === 2, "a part that hangs and one that was ended both fail the test", faults);
   ok(/part 1 of 3 was stopped.*Missing: 0 second$/.test(faults[0]), "doesn't say which part hangs", faults);
   ok(/part 2 of 3 was ended by SIGKILL.*Missing: 1 second$/.test(faults[1]), "doesn't say who was ended", faults);
+}
+/* a browser without a window waits for no window server, see tools/no-window.mjs */
+{
+  const all = spawnSync("git", ["ls-files", "*.mjs"], { cwd: ROOT, encoding: "utf8" })
+      .stdout.split("\n")
+      .filter(Boolean),
+    start = all.filter(
+      (f) => existsSync(join(ROOT, f)) && /^import .*"playwright-core"/m.test(read(f)) && /\.launch\w*\(/.test(read(f)),
+    );
+  ok(start.length > 4, "finds only these that start a browser:", start);
+  for (const f of start)
+    ok(/^import ".*\/no-window\.mjs";/m.test(read(f)), f, "starts a browser without loading tools/no-window.mjs");
 }
 /* a frame is never longer than a tenth of a second, and never goes backwards, also when the clock does */
 {
