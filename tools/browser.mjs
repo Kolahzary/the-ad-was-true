@@ -4519,6 +4519,65 @@ const noShoes = async (page, check, look) => {
   check(now.mode === "play" && now.level === 3 && !now.heart, "one step back is", JSON.stringify(now));
 };
 
+/** The little hotel: what was taken by mistake goes back with taps on the same shelf, and the sentence on top knows when both hands are full. */
+const handsFreeAgain = async (page, check, look) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("hotel"))
+      localStorage.setItem(
+        "hotel",
+        JSON.stringify({ done: { mon: 1 }, best: {}, builds: [], tries: {}, know: ["desk"], seen: true, long: 0 }),
+      );
+  });
+  await page.goto(`${origin}${SITE}the-little-hotel/index.html`);
+  await page.waitForSelector("#go:visible");
+  await page.click("#go");
+  /* no guest comes meanwhile. And the house takes taps once it is drawn for the first time */
+  await page.evaluate(() => {
+    for (const q of hotel.state.guests) q.plan = { ...q.plan, at: 999 };
+    hotel.tick(0.05);
+  });
+  const tap = async (id) => {
+      const [x, y] = await page.evaluate((id) => hotel.at(id), id);
+      await page.mouse.click(x, y);
+      return page.evaluate(() => {
+        for (let i = 0; i < 400 && (hotel.state.plan.length || hotel.state.porter.busy > 0); i++) hotel.tick(0.05);
+        hotel.tick(0.05);
+        return hotel.state.porter.hold.join();
+      });
+    },
+    says = () => page.textContent("#say");
+  check(
+    (await page.evaluate(() => hotel.state.rooms.filter((r) => r.bed === "used").length)) === 2,
+    "not two unmade beds",
+  );
+  const towels = [await tap("towel"), await tap("towel"), await tap("towel")].join(" | ");
+  check(towels === "towel |  | towel", "a towel nobody wants, tap by tap:", towels);
+  await tap("towel");
+  const sheets = [await tap("sheets"), await tap("sheets")].join(" | ");
+  check(sheets === "sheets | sheets,sheets", "sheets, tap by tap:", sheets);
+  check((await says()).includes("free hand for the old sheets"), "with two clean sheets it says", await says());
+  await look("two sheets");
+  check((await tap("sheets")) === "sheets", "no sheets go back");
+  await tap("room1");
+  check((await page.evaluate(() => hotel.state.rooms[1].bed)) === "clean", "the bed isn't made");
+  /* somebody has a heavy case, and he has a towel and the mop */
+  await tap("dirty");
+  await tap("mop");
+  await page.evaluate(() => {
+    const q = hotel.state.guests[0],
+      r = hotel.state.rooms[0];
+    Object.assign(q, { is: "in", room: r.n, floor: r.floor, x: r.x });
+    r.guest = q.id;
+    q.wishes.push({ need: "case", left: 300, all: 300 });
+  });
+  const both = await tap("towel");
+  check(both === "mop,towel", "with the mop and a towel he has", both);
+  check((await says()).startsWith("Your hands are full."), "with full hands it says", await says());
+  await look("full hands");
+  await tap("towel");
+  check((await says()).includes("Tap the desk to take it"), "with a free hand it says", await says());
+};
+
 /** The little hotel: a long night with a new best, and then each way out. */
 const longNight = async (page, check, look) => {
   await page.addInitScript(() => {
@@ -10105,6 +10164,7 @@ for (const size of SIZES) {
   if (games.includes("the-little-hotel")) {
     jobs.push({ run: (b) => visit(b, "long night", size, false, longNight) });
     jobs.push({ run: (b) => visit(b, "across the street", size, false, acrossTheStreet) });
+    jobs.push({ run: (b) => visit(b, "hands free again", size, false, handsFreeAgain) });
   }
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "evening ends", size, false, eveningEnds) });

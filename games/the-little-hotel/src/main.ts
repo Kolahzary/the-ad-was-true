@@ -297,6 +297,23 @@ const ITEM: Record<Need, (r: string) => string> = {
   flood: (r) => `A pipe has burst! The mop is in the cellar, then quickly to ${r.toLowerCase()}.`,
   noise: (r) => `What a noise! Tap ${r.toLowerCase()} and ask for some quiet.`,
 };
+/** What to do with full hands: the first thing in them that nobody wants goes back. */
+const AWAY: Record<R.Item, string> = {
+  sheets: "Your hands are full. Tap the white sheets in the cellar to put one back.",
+  towel: "Your hands are full. Tap the blue towels in the cellar to put one back.",
+  tea: "Your hands are full. Tap the red kettle to put a cup back.",
+  milk: "Your hands are full. Tap the pot next to the kettle to put the milk back.",
+  mop: "Your hands are full. Tap the blue bucket in the cellar to put the mop back.",
+  dirty: "Your hands are full. Tap the washing machine in the cellar for the old sheets.",
+  case: "Your hands are full. First bring what you carry.",
+};
+const fullHands = () => {
+  const h = S.porter.hold,
+    many = (i: R.Item) => h.filter((q) => q === i).length;
+  return AWAY[h.find((i) => i === "dirty" || (i !== "case" && many(i) > R.wants(S, i))) ?? "case"];
+};
+/** He can't take this, too. */
+const noHand = (item: R.Item | null) => !!item && S.porter.hold.length >= R.room4(S) && !S.porter.hold.includes(item);
 const hintNow = (): string => {
   if (mode !== "play" || S.over) return "";
   if (S.asks >= 0) {
@@ -313,10 +330,19 @@ const hintNow = (): string => {
   for (const q of S.guests)
     for (const w of q.wishes)
       if (!know(w.need) && (w.need !== "case" || q.is === "in" || q.is === "up"))
-        return ITEM[w.need](`Room ${q.room + 1}`);
+        return noHand(R.WEARS[w.need]) ? fullHands() : ITEM[w.need](`Room ${q.room + 1}`);
   const d = S.guests.some((q) => q.is === "desk");
   if (d && !know("desk") && R.free(S).length) return "The bell! Tap the desk.";
   const u = S.rooms.find((r) => r.guest < 0 && r.bed !== "clean");
+  /* an unmade bed needs a free hand, or the old sheets can't come off */
+  const h = S.porter.hold,
+    stuck =
+      u &&
+      h.length >= R.room4(S) &&
+      !(h.includes("sheets") && (R.has(S, "chute") || S.rooms.some((r) => r.guest < 0 && r.bed === "bare")));
+  if (stuck && h.every((i) => i === "sheets"))
+    return "You need a free hand for the old sheets. Tap the white sheets in the cellar to put one back.";
+  if (stuck && !know("bed")) return fullHands();
   if (u && !know("bed")) return `Room ${u.n + 1} isn't made. Tap the white sheets in the cellar, then the room.`;
   if (know("heart") && !know("heart2") && S.guests.some((q) => q.hearts === 1 && q.is !== "gone"))
     return "Forget somebody twice, and they walk out. After three the owner sends you home.";
