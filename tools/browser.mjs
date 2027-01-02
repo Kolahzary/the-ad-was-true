@@ -146,6 +146,17 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
   const look = async (step) => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check(wide <= 0, step, "is", wide, "px wider than the screen");
+    /* for whoever hears the page: a card without a title is only "dialog" to them */
+    const nameless = await page.evaluate(() =>
+      [...document.querySelectorAll('[role="dialog"]')]
+        .filter((c) => c.offsetParent || c.getClientRects().length)
+        .filter((c) => {
+          const title = document.getElementById(c.getAttribute("aria-labelledby"));
+          return !(c.getAttribute("aria-label") || (c.contains(title) && title.textContent.trim()));
+        })
+        .map((c) => c.textContent.trim().replace(/\s+/g, " ").slice(0, 60)),
+    );
+    check(!nameless.length, step, "has a card without a title:", nameless.join(" | "));
     if (pictures) await page.screenshot({ path: join(pictures, `${width}-${name.replaceAll(" ", "-")}-${step}.png`) });
   };
   try {

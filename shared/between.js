@@ -354,6 +354,20 @@ addEventListener("DOMContentLoaded", () => {
   new ResizeObserver(fit).observe(name);
   document.fonts.ready.then(fit);
 });
+/* A card is called what its title says, for whoever hears the page instead of seeing it. Most are written anew each time, so this looks again */
+addEventListener("DOMContentLoaded", () => {
+  if (!globalThis.MutationObserver) return;
+  document.querySelectorAll('[role="dialog"]:not([aria-label], [aria-labelledby])').forEach((card, i) => {
+    const call = () => {
+      const title = card.querySelector("h1, h2, h3");
+      if (!title) return card.removeAttribute("aria-labelledby");
+      title.id ||= `title-of-card-${i}`;
+      if (card.getAttribute("aria-labelledby") !== title.id) card.setAttribute("aria-labelledby", title.id);
+    };
+    new MutationObserver(call).observe(card, { childList: true, subtree: true });
+    call();
+  });
+});
 /* any button with data-all, also on cards that are written later */
 addEventListener("click", (e) => {
   if (e.target.closest?.("[data-all]")) between.home();
