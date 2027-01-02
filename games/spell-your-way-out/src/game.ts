@@ -639,9 +639,24 @@ const things = () =>
     .map((w) =>
       knows(w)
         ? `<li><canvas data-w="${w}"></canvas>${w}</li>`
-        : `<li class="no" aria-label="${t("Not found yet, {n} letters", { n: w.length })}"><i>?</i>${w.replace(/./g, "_ ").trim()}</li>`,
+        : `<li class="no" aria-label="${t("Not found yet, {n} letters", { n: w.length })}"><i>?</i><span>${"<u></u>".repeat(w.length)}</span></li>`,
     )
     .join("")}</ul>`;
+/** The buttons below the things stay where one sees them, and an arrow above them shows that there are more things. */
+const foot = (buttons: string) => `<div class="foot">${buttons}</div>`;
+const more = () => {
+  const c = $("card");
+  c.querySelector(".foot")?.classList.toggle("more", c.scrollTop + c.clientHeight < c.scrollHeight - 8);
+};
+$("card").addEventListener("scroll", more, { passive: true });
+addEventListener("resize", more);
+/* "More levels, please!" comes a moment later and makes it higher */
+const grows = new ResizeObserver(more);
+const stays = () => {
+  more();
+  grows.disconnect();
+  grows.observe($("card").querySelector(".foot")!);
+};
 const fill = () => {
   for (const c of $("card").querySelectorAll<HTMLCanvasElement>("canvas")) small(c, c.dataset.w!);
 };
@@ -652,7 +667,7 @@ const open = () => {
   const n = found(),
     m = all().length,
     c = $("card");
-  c.innerHTML = `<h2>${t("{n} of {all} things", { n, all: m })}</h2><p>${n === m ? t("He has had everything in his hands that these letters can make.") : t("Nearly everything these letters can make does something. Finding all of them is the third star.")}</p>${things()}<button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Scenes")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`;
+  c.innerHTML = `<h2>${t("{n} of {all} things", { n, all: m })}</h2><p>${n === m ? t("He has had everything in his hands that these letters can make.") : t("Nearly everything these letters can make does something. Finding all of them is the third star.")}</p>${things()}${foot(`<button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Scenes")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`)}`;
   fill();
   $("on").onclick = shut;
   $("ag").onclick = () => go(scene.id);
@@ -660,6 +675,7 @@ const open = () => {
   caption();
   show("card", true);
   c.scrollTop = 0;
+  stays();
   $("on").focus({ preventScroll: true });
 };
 const shut = () => {
@@ -680,13 +696,14 @@ const finish = () => {
     half = Math.ceil(m / 2);
   S.text = "";
   caption();
-  c.innerHTML = `<div class="st big">${starRow(got)}</div><h2>${scene.won ?? t("He's out!")}</h2><p>${scene.done ? `${scene.done} ` : ""}${n === m ? t("And you found every single thing.") : n < half ? t("You found {n} of {all} things. With {half} it's two stars, with all of them three.", { n, all: m, half }) : t("You found {n} of {all} things. With all of them it's three stars.", { n, all: m })}</p>${things()}${next ? `<button class="go" id="nx">${t("Next scene")}</button>` : ""}<div class="two"><button id="ag">${n === m ? t("Again") : t("Find the rest")}</button><button id="lv">${t("Scenes")}</button></div>`;
+  c.innerHTML = `<div class="st big">${starRow(got)}</div><h2>${scene.won ?? t("He's out!")}</h2><p>${scene.done ? `${scene.done} ` : ""}${n === m ? t("And you found every single thing.") : n < half ? t("You found {n} of {all} things. With {half} it's two stars, with all of them three.", { n, all: m, half }) : t("You found {n} of {all} things. With all of them it's three stars.", { n, all: m })}</p>${things()}${foot(`${next ? `<button class="go" id="nx">${t("Next scene")}</button>` : ""}<div class="two"><button id="ag">${n === m ? t("Again") : t("Find the rest")}</button><button id="lv">${t("Scenes")}</button></div>`)}`;
   fill();
   if (next) $("nx").onclick = () => go(next.id);
   $("ag").onclick = () => go(scene.id);
   $("lv").onclick = menu;
   show("card", true);
   c.scrollTop = 0;
+  stays();
   settle(c);
 };
 
