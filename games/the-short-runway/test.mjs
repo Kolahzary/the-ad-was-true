@@ -272,7 +272,20 @@ for (const f of levels) {
   ok(/something in the way/.test(whyLost(barn, wall)), "a barn before the runway", says(barn, wall));
   const field = drop(foot, goal(foot), 160, -0.1);
   ok(/where there is no runway/.test(whyLost(field, foot)), "in the field", says(field, foot));
+  /* gently on a meadow is too early. Hard is hard, and behind the last runway it was too late */
+  ok(title(field, foot) === "Too early", "gently in the field", says(field, foot));
+  ok(
+    title({ ...field, a: -0.8, v: 120 }, foot) === TITLE.hit,
+    "hard in the field",
+    title({ ...field, a: -0.8, v: 120 }, foot),
+  );
+  ok(
+    title({ ...field, stalled: true }, foot) === TITLE.hit,
+    "fell on the field",
+    title({ ...field, stalled: true }, foot),
+  );
   /* all along every flight: what is said to be in the way is there, and where only flat ground is, nothing is said to be */
+  let soft = 0;
   for (const f of levels) {
     const solid = [
         ...(f.blocks ?? []).map((b) => [b.from, b.to]),
@@ -280,8 +293,12 @@ for (const f of levels) {
       ],
       end = Math.max(...f.land.map(([x]) => x));
     for (let x = 20; x < end; x += 61)
-      for (const up of [1, 20]) {
-        const p = Object.assign(begin(f), { x, h: groundAt(f.land, x) + up, v: 100, a: -0.2 });
+      for (const [up, a] of [
+        [1, -0.2],
+        [20, -0.2],
+        [1, -0.06],
+      ]) {
+        const p = Object.assign(begin(f), { x, h: groundAt(f.land, x) + up, v: 100, a });
         for (let i = 0; i < 2400 && !p.over; i++) step(p, f);
         if (p.over !== "hit") continue;
         const words = whyLost(p, f),
@@ -289,8 +306,12 @@ for (const f of levels) {
           there = solid.some(([from, to]) => p.x + LONG * 1.5 > from && p.x - LONG < to);
         if (/in the way\./.test(words)) ok(there || !flat, f.id, p.x, "nothing is in the way", words);
         if (/where there is no runway/.test(words)) ok(flat && p.on < 0, f.id, p.x, "not in the field", words);
+        const early = title(p, f) === "Too early";
+        if (early) soft++;
+        ok(early === /where there is no runway|came down before|short touches/i.test(words) || /petrol/.test(words), f.id, p.x, "called", title(p, f), "but says", words); // prettier-ignore
       }
   }
+  ok(soft > 50, "looked at too few gentle ones:", soft);
 }
 
 /* ---------- over a strip where the post waits: the card says so, wherever the plane comes down behind it ---------- */

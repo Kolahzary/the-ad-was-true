@@ -3341,6 +3341,49 @@ const moreBars = async (page, check, look) => {
   }
 };
 
+/** Slide the glass, no glasses left, and the drink somebody waits for stands on the bar: was it there in time, or did it come with the last glass? */
+const inTime = async (page, check, look) => {
+  const both = [
+    "Begin with that while a few glasses are left.",
+    "One stands on the bar, but it only came with the last glass.",
+  ];
+  for (const language of ["en", "tr", "fa"]) {
+    const words = language === "en" ? {} : JSON.parse(readFileSync(`games/slide-the-glass/texts/${language}.json`));
+    for (const there of [true, false]) {
+      await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
+      await page.waitForFunction(() => window.bar);
+      await page.evaluate((l) => {
+        localStorage.language = JSON.stringify(l);
+        localStorage.bar = JSON.stringify({ done: {}, seen: true, best: 0 });
+      }, language);
+      await page.reload();
+      await page.waitForFunction(() => window.bar?.mode === "menu");
+      await page.evaluate((there) => {
+        bar.start("cat");
+        const { state, rules } = bar,
+          i = bar.bar.guests.findIndex((_, i) => rules.wantOf(bar.bar, state, i)),
+          k = rules.wantOf(bar.bar, state, i),
+          last = bar.bar.glasses.length - 1;
+        /* one glass left. Either the drink stands beside where it starts, or the last glass is that drink itself */
+        state.glasses = there ? [{ id: 900, k, x: bar.bar.start.x + 30, y: bar.bar.start.y + 30, vx: 0, vy: 0 }] : [];
+        state.pushed = last;
+        bar.bar.glasses[last] = there ? 1 : k;
+      }, there);
+      /* as softly as it goes, so that the last glass stays on the bar */
+      for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowDown");
+      await page.keyboard.press(" ");
+      await page.evaluate(() => {
+        for (let i = 0; i < 900 && bar.mode !== "over"; i++) bar.tick(1 / 30);
+      });
+      await page.waitForSelector("#ag:visible", { timeout: 5000 });
+      const says = await page.locator("#card p").first().textContent(),
+        [yes, no] = (there ? both : [...both].reverse()).map((w) => words[w] ?? w);
+      check(says.includes(yes) && !says.includes(no), `${language}, ${there ? "there before" : "just come"}:`, says);
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => 0))));
+      await look(`${language} ${there ? "before" : "last"}`);
+    }
+  }
+};
 /** Slide the glass, the long evening: its card says why the bar closed, whether the glasses fell or the guests went home. */
 const eveningEnds = async (page, check, look) => {
   await page.addInitScript(() => localStorage.setItem("bar", JSON.stringify({ done: {}, seen: true, best: 3 })));
@@ -6174,8 +6217,19 @@ const sends = async (page, check, look) => {
     const { how = "menu" } = sessionStorage,
       give = (name, value) => Object.defineProperty(navigator, name, { configurable: true, value }),
       coarse = matchMedia;
-    window.matchMedia = (q) => (q === "(pointer: coarse)" ? { matches: how !== "computer" } : coarse.call(window, q));
-    give("clipboard", how === "nothing" ? undefined : { writeText: async (text) => void sent.push(text) });
+    window.matchMedia = (q) =>
+      q === "(pointer: coarse)" ? { matches: !["computer", "no copying"].includes(how) } : coarse.call(window, q);
+    give(
+      "clipboard",
+      how === "nothing"
+        ? undefined
+        : {
+            writeText: async (text) => {
+              sent.push(text);
+              if (how === "no copying") throw new DOMException("", "NotAllowedError");
+            },
+          },
+    );
     give(
       "share",
       how === "nothing"
@@ -6214,6 +6268,23 @@ const sends = async (page, check, look) => {
   check(!(await page.isVisible(SEND)), "a game that is not for them can be sent");
   await tile("save-the-dog", '[data-like="1"]').click();
   await look("sending asked");
+  /* five places in the dark bar: its corners and its words */
+  const caught = () =>
+    page.evaluate(() => {
+      const b = document.getElementById("says").getBoundingClientRect(),
+        w = document.getElementById("said").getBoundingClientRect();
+      return [
+        [b.left + 14, b.top + 14],
+        [b.right - 14, b.top + 14],
+        [b.left + 14, b.bottom - 14],
+        [b.right - 14, b.bottom - 14],
+        [w.left + w.width / 2, w.top + w.height / 2],
+      ].filter(([x, y]) => document.elementFromPoint(x, y)?.closest("#says")).length;
+    });
+  check((await caught()) === 5, "a tap beside the button opens the game below:", await caught());
+  const bar = await page.locator("#says").boundingBox();
+  await page.mouse.click(bar.x + 14, bar.y + bar.height - 14);
+  check(page.url().endsWith(`${SITE}index.html`) && (await page.isVisible(SEND)), "a tap beside the button leads to", page.url()); // prettier-ignore
   await page.click(SEND);
   let got = await sent();
   check(got[0]?.url === `${WEB}save-the-dog/` && got[0].title === "Save the dog", "sent after a heart:", got);
@@ -6258,8 +6329,18 @@ const sends = async (page, check, look) => {
     await tile("save-the-dog", "[data-send]").click();
     check((await sent()).at(-1) === `${WEB}save-the-dog/`, how, "the link is not copied");
     check((await said()).includes("copied"), how, "it doesn't say that the link is copied:", await said());
+    check((await caught()) === 0, how, "words alone catch the taps meant for the games:", await caught());
   }
   await look("sending copied");
+  /* not even that: the address stays long enough to be taken by hand */
+  await open("no copying", { "save-the-dog": 1 });
+  await tile("save-the-dog", "[data-send]").click();
+  check((await said()) === `${WEB}save-the-dog/`, "nothing could be copied, and it says", await said());
+  await page.waitForTimeout(3500);
+  const line = await page.locator("#said").boundingBox();
+  await page.mouse.click(line.x + 40, line.y + line.height / 2, { clickCount: 3 });
+  check((await page.evaluate(() => String(getSelection()).trim())) === `${WEB}save-the-dog/`, "the address can't be selected"); // prettier-ignore
+  await look("sending by hand");
   await open("nothing", { "save-the-dog": 1 });
   check(!(await page.locator("[data-send]:visible, #share:visible").count()), "a button that can do nothing");
   check(await tile("save-the-dog", '[data-like="-1"]').isVisible(), 'without sending there is no "Not for me"');
@@ -10671,6 +10752,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "hands free again", size, false, handsFreeAgain) });
   }
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
+  if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "in time", size, false, inTime) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "evening ends", size, false, eveningEnds) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "full tables", size, false, fullTables) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "on the house", size, false, onTheHouse) });

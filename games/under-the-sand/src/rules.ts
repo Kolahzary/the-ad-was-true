@@ -324,6 +324,23 @@ export const cellAt = (W: World, x: number, y: number) =>
   Math.max(0, Math.min(W.h - 1, Math.floor(y))) * W.w + Math.max(0, Math.min(W.w - 1, Math.floor(x)));
 const far = (W: World, i: number, x: number, y: number) =>
   Math.hypot((i % W.w) + 0.5 - x, Math.floor(i / W.w) + 0.5 - y);
+/** Are you at it? At the cell where the people work, also in passing, or standing right beside the thing itself: from any side, but not with a
+ *  wall in between. */
+const atPlace = (W: World, p: Place, reach: number, moved: boolean) => {
+  const { x, y } = W.you;
+  if (far(W, p.spot, x, y) < reach) return true;
+  if (moved || p.site.what === "gate") return false;
+  const cx = Math.floor(x),
+    cy = Math.floor(y);
+  return p.cells.some((c) => {
+    const px = c % W.w,
+      py = Math.floor(c / W.w);
+    if (Math.max(Math.abs(px - cx), Math.abs(py - cy)) > 1) return false;
+    const free = (i: number) => p.cells.includes(i) || !solid(W, i);
+    if (px !== cx && py !== cy && !free(cy * W.w + px) && !free(py * W.w + cx)) return false;
+    return Math.hypot(Math.max(px - x, 0, x - px - 1), Math.max(py - y, 0, y - py - 1)) < 0.8;
+  });
+};
 /** Can one ever stand there, sand or not? */
 export const solid = (W: World, i: number) => {
   const q = W.map[i];
@@ -1014,7 +1031,7 @@ const yours = (W: World, at: number, pull: [number, number] | null, moved: boole
         (p) =>
           known(W, p) &&
           !p.done &&
-          far(W, p.spot, y.x, y.y) < 1.2 &&
+          atPlace(W, p, 1.2, moved) &&
           (["plank", "stone"] as const).some((k) => y.load[k] && lacks(p, k) > 0),
       );
     let good: Good | undefined;
@@ -1074,7 +1091,7 @@ const yours = (W: World, at: number, pull: [number, number] | null, moved: boole
       known(W, p) &&
       !p.done &&
       p.site.what !== "gate" &&
-      far(W, p.spot, y.x, y.y) < NEAR &&
+      atPlace(W, p, NEAR, moved) &&
       p.has.plank + p.has.stone > p.fixed,
   );
   if (p) {
