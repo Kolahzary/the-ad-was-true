@@ -1,5 +1,5 @@
 // What is seen and heard when something happens in the rules.
-import { $, once, still } from "../../../shared/kit";
+import { $, figures, once, still, t } from "../../../shared/kit";
 import { TAU } from "../../../shared/maths.ts";
 import { keep, kept } from "../../../shared/saved.ts";
 import { endModal, perkModal } from "./main.js";
@@ -48,6 +48,8 @@ const puff = (x, y, n, col, o = {}) => {
 const ring = (x, y, r, col, T = 0.3, w = 5) => parts.push({ ring: 1, x, y, r, col, t: 0, T, w });
 const word = (x, y, s, col = "#fff", size = 20, T = 0.8) =>
   parts.push({ word: s, x, y, vx: 0, vy: -46, g: 0, col, size, t: 0, T });
+/** +8: the sign stands on the left, also where one reads from the right. */
+const plus = (n) => `\u200e${figures(`+${n}`)}`;
 const stain = (x, y, col, r) => {
   decals.push({ x, y, col, r, t: 0, a: rnd(0, TAU) });
   if (decals.length > 90) decals.shift();
@@ -115,31 +117,31 @@ const FX = {
     ui.combo = 0;
     coinShow = G.coins;
   },
-  build(t) {
-    puff(t.x, t.y, 12, "#fff", { v: 130, r: 5, g: 0, T: 0.35 });
+  build(b) {
+    puff(b.x, b.y, 12, "#fff", { v: 130, r: 5, g: 0, T: 0.35 });
     tone(260, 0.14, "triangle", 0.35, 520);
     hiss(0.08, 0.2, 900);
-    if (G.wave == 1 && !G.active && first()) say("Here they come!", 1.6);
+    if (G.wave == 1 && !G.active && first()) say(t("Here they come!"), 1.6);
   },
-  level(t) {
-    ring(t.x, t.y - 14, 46, "#ffe27a", 0.4, 8);
-    puff(t.x, t.y - 20, 18, ["#ffe27a", "#fff", TOWERS[t.type].col], { v: 170, up: 60 });
-    word(t.x, t.y - 62, t.lv == top(t.i) ? "Max!" : "Level " + t.lv, "#ffe27a", 22);
+  level(b) {
+    ring(b.x, b.y - 14, 46, "#ffe27a", 0.4, 8);
+    puff(b.x, b.y - 20, 18, ["#ffe27a", "#fff", TOWERS[b.type].col], { v: 170, up: 60 });
+    word(b.x, b.y - 62, b.lv == top(b.i) ? t("Max!") : t("Level {n}", { n: b.lv }), "#ffe27a", 22);
     [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, "triangle", 0.24, f, i * 0.055));
   },
-  poor(t) {
-    t.no = 0.3;
-    word(t.x, t.y - 60, "Need " + upCost(t), "#ffb3a8", 18, 0.7);
+  poor(b) {
+    b.no = 0.3;
+    word(b.x, b.y - 60, t("Need {n}", { n: upCost(b) }), "#ffb3a8", 18, 0.7);
     tone(160, 0.14, "square", 0.1, 120);
   },
   move() {
     tone(330, 0.09, "triangle", 0.25, 440);
   },
   /* too big for the cake stand */
-  wobble(t) {
-    t.no = 0.3;
+  wobble(b) {
+    b.no = 0.3;
     const [x, y] = T.plates[T.stand];
-    word(x, y + 62, "Only small bottles up there", "#ffb3a8", 22, 1.4);
+    word(x, y + 62, t("Only small bottles up there"), "#ffb3a8", 22, 1.4);
     tone(160, 0.14, "square", 0.1, 120);
   },
   /* it runs off the umbrella */
@@ -150,29 +152,29 @@ const FX = {
   },
   shut(b) {
     ui.shown.brolly = 1;
-    word(b.x, b.y - 46, "Shut!", "#bfe2ff", 24, 0.8);
+    word(b.x, b.y - 46, t("Shut!"), "#bfe2ff", 24, 0.8);
     puff(b.x, b.y - 22, 14, ["#3f8fe0", "#fff"], { v: 160, r: 5 });
     tone(700, 0.08, "triangle", 0.3, 240);
     hiss(0.07, 0.25, 1400);
   },
   sell(t) {
-    word(t.x, t.y - 40, "+" + worth(t), "#ffd84a", 22);
+    word(t.x, t.y - 40, plus(worth(t)), "#ffd84a", 22);
     coinRain(t.x, t.y, 5);
     tone(700, 0.1, "square", 0.08, 1000);
   },
   early(b) {
-    word(330, 600, "+" + b, "#ffd84a", 24);
+    word(330, 600, plus(b), "#ffd84a", 24);
   },
   wave(n) {
-    between.played(first() ? "" : T.name, n === 1 && !G.endless ? T.id : undefined);
+    between.played(first() ? "" : t(T.name), n === 1 && !G.endless ? T.id : undefined);
     const rocco = n == LAST && WAVES[n - 1].some(([who]) => who == "raccoon");
-    ui.banner = { s: rocco ? "Rocco is coming!" : "Wave " + n, t: 0, T: 1.6 };
+    ui.banner = { s: rocco ? t("Rocco is coming!") : t("Wave {n}", { n }), t: 0, T: 1.6 };
     tone(392, 0.16, "square", 0.12);
     tone(523, 0.16, "square", 0.12, 523, 0.14);
     tone(659, 0.3, "square", 0.12, 659, 0.28);
   },
   clear(b) {
-    word(W / 2, 330, "Wave cleared  +" + b, "#fff", 28, 1.5);
+    word(W / 2, 330, t("Wave cleared  +{n}", { n: b }), "#fff", 28, 1.5);
     coinRain(W / 2, 330, 8);
     [523, 659, 784].forEach((f, i) => tone(f, 0.2, "triangle", 0.25, f, i * 0.09));
   },
@@ -184,9 +186,9 @@ const FX = {
     }, 50);
     say(
       {
-        popcorn: "New: popcorn bursts on crowds",
-        slushie: "New: slushie slows them down",
-        mustard: "New: mustard pierces armour",
+        popcorn: t("New: popcorn bursts on crowds"),
+        slushie: t("New: slushie slows them down"),
+        mustard: t("New: mustard pierces armour"),
       }[k],
       4,
     );
@@ -197,7 +199,7 @@ const FX = {
     tone(70, 0.9, "sawtooth", 0.2, 45, 0.3);
   },
   hit(b, d) {
-    if (d >= 60 && once("num", 90)) word(b.x + rnd(-10, 10), b.y - b.k.r - 8, Math.round(d), "#fff", 16, 0.5);
+    if (d >= 60 && once("num", 90)) word(b.x + rnd(-10, 10), b.y - b.k.r - 8, figures(Math.round(d)), "#fff", 16, 0.5);
   },
   die(b, pay) {
     const g = GUTS[b.type];
@@ -207,8 +209,8 @@ const FX = {
     ui.combo++;
     ui.comboT = 1.1;
     if (ui.combo % 15 == 0) {
-      const w = ["Saucy!", "Crunchy!", "Delicious!", "Tasty!", "Mega munch!"];
-      word(W / 2, 300, w[(ui.combo / 15 - 1) % 5] + " x" + ui.combo, "#ffe27a", 34, 1.1);
+      const w = [t("Saucy!"), t("Crunchy!"), t("Delicious!"), t("Tasty!"), t("Mega munch!")][(ui.combo / 15 - 1) % 5];
+      word(W / 2, 300, t("{word} x{n}", { word: w, n: ui.combo }), "#ffe27a", 34, 1.1);
       tone(880, 0.2, "triangle", 0.25, 1320);
     }
     if (once("die", 38)) {
@@ -230,7 +232,7 @@ const FX = {
           },
           i * 0.12,
         );
-      word(b.x, b.y - 30, "Saved!", "#b9f59a", 24, 1);
+      word(b.x, b.y - 30, t("Saved!"), "#b9f59a", 24, 1);
     }
     if (b.k.boss) {
       shake(16);
@@ -290,18 +292,18 @@ const FX = {
     } else tone(200, 0.04, "sine", 0.12, 140);
   },
   steal(b) {
-    word(b.x, b.y - 40, "Stop, thief!", "#ffb3a8", 24, 1.2);
+    word(b.x, b.y - 40, t("Stop, thief!"), "#ffb3a8", 24, 1.2);
     bump("cake");
     shake(5);
     tone(520, 0.13, "square", 0.14, 390);
     tone(390, 0.22, "square", 0.14, 240, 0.12);
     if (!ui.shown.steal) {
       ui.shown.steal = 1;
-      say("Stop it to win the slice back!", 3);
+      say(t("Stop it to win the slice back!"), 3);
     }
   },
   lost(b) {
-    word(50, 150, "Slice lost", "#ffb3a8", 24, 1.3);
+    word(50, 150, t("Slice lost"), "#ffb3a8", 24, 1.3);
     shake(7);
     tone(300, 0.4, "sawtooth", 0.16, 90);
   },

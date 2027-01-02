@@ -1,5 +1,6 @@
 // The rules: walking, chopping, carrying, selling, paying for land, helpers and bears. No drawing in here.
 // Lengths are cells, times are seconds. The same steps always give the same day.
+import { t } from "../../../shared/texts.ts";
 export type Good = "log" | "plank" | "chair" | "fish" | "smoked";
 export const GOODS: Good[] = ["log", "plank", "chair", "fish", "smoked"];
 export const PRICE: Record<Good, number> = { log: 3, plank: 7, chair: 18, fish: 4, smoked: 10 };
@@ -657,9 +658,9 @@ export const opens = (w: World, land: string) => w.c.signs.find((q) => q.land ==
 /** What he is told there, and the sign that opens it if it stands there already. */
 export const whyShut = (w: World, land: string): { word: string; sign: Sign | null } => {
   const q = opens(w, land);
-  if (!q) return { word: "Nobody chops here. This forest stays.", sign: null };
-  if (!signsNow(w).includes(q)) return { word: "This forest isn't yours yet. Its sign comes later.", sign: null };
-  return { word: `This forest isn't yours yet. The sign “${q.name}” opens it.`, sign: q };
+  if (!q) return { word: t("Nobody chops here. This forest stays."), sign: null };
+  if (!signsNow(w).includes(q)) return { word: t("This forest isn't yours yet. Its sign comes later."), sign: null };
+  return { word: t("This forest isn't yours yet. The sign “{name}” opens it.", { name: t(q.name) }), sign: q };
 };
 
 /* ---------- one step ---------- */
