@@ -298,6 +298,8 @@ const fill = (c, n, more = {}) => {
   Object.assign(old, { x: 2, z: -6 });
   for (let i = 0; i < 60; i++) swim(d, 1 / 60);
   assert(far(old, d.you) > 3.4, "the old one waits for the net");
+  /* it is said why it swims off, once and not all the time */
+  assert.equal(d.ev.filter((e) => e.e === "saw").length, 1, "nobody says that the old one has seen you");
 }
 {
   /* the gulls are there first, at the place where the shoal comes up. Then they move on */
@@ -342,8 +344,18 @@ const whole = (d) => {
   if (days.indexOf(d) >= 12) {
     const same = play(d, careless(), { dt, until: 600 });
     assert(same.won, `${d.id}: the same half circle every time never feeds them all`);
-    for (const [who, c] of Object.entries({ "the same half circle every time": same, "only the arrow": slow }))
-      assert(starsOf(c) < 3, `${d.id}: ${who} gets three stars, in ${c.t.toFixed()} seconds`);
+    assert(
+      starsOf(same) < 3,
+      `${d.id}: the same half circle every time gets three stars, in ${same.t.toFixed()} seconds`,
+    );
+    /* how fast the finger is must not matter: a swimmer who is a little quicker meets other fish */
+    for (const fast of [0.7, 0.8, 0.85, 0.9, 0.95, 1]) {
+      const c = play(d, follower(fast), { dt, until: d.stars[0] + 1 });
+      assert(
+        !c.won || starsOf(c) < 3,
+        `${d.id}: only the arrow gets three stars, in ${c.t.toFixed()} seconds at ${fast}`,
+      );
+    }
   }
   assert(slow.won, `${d.id}: whoever follows the arrow can't win it, ${advice(slow).say}`);
   assert(!none.won && none.fish.left === d.fish, `${d.id}: wins by itself`);

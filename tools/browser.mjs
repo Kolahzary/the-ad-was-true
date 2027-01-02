@@ -5945,6 +5945,7 @@ const secondWinter = async (page, check, look) => {
   await look("jellyfish");
   check(/jellyfish/.test(await shut()), "nobody says what the jellyfish did");
   await out("old", "Object.assign(c.shoal.find((f) => f.old), { x: -2, z: -5.5 });");
+  check(/old one is out there/.test(await hint()), "no word about the old one:", await hint());
   await look("the old one");
   check(/old one/.test(await shut()), "the old one is in the net, and nobody is glad");
   for (const [id, words, next] of [

@@ -303,6 +303,7 @@ const SAYS: Record<Exclude<Say, "buy">, string> = {
   jelly: "A jellyfish is in the loop. It will spoil half of the catch.",
   little: "Too many little ones in the loop. They take the room of the others.",
   gulls: "The gulls see a shoal. Swim round the place under them.",
+  old: "The old one is out there. Go far round it, and close the net behind it.",
   haul: "Watch your catch.",
   counter: "They are hungry. Bring the fish to the counter.",
   paid: "They pay for every piece.",
@@ -343,7 +344,8 @@ const tell = (e: Event) => {
                   ? t("{n} fish!", { n: e.n })
                   : t("Nothing in the net. Swim round the fish."),
     );
-  } else if (e.e === "home") note(t("The net is back on the post."));
+  } else if (e.e === "saw") note(t("The old one has seen you! Go far round it."));
+  else if (e.e === "home") note(t("The net is back on the post."));
   else if (e.e === "full") note(t("The pile is full. {n} fish swam away.", { n: e.n! }));
   else if (e.e === "shoal") {
     note(camp.day.gulls ? t("There they are, under the gulls!") : t("A big shoal comes from the right!"));

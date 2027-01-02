@@ -55,6 +55,8 @@ export interface Fish extends Spot {
   /** Only on some days: one of the little ones, the old one, where a cloud feeds and how long it stays. */
   small?: boolean;
   old?: boolean;
+  /** The old one: until then it doesn't say again that it has seen you. */
+  fled?: number;
   home?: Spot;
   stay?: number;
   fall: number;
@@ -942,6 +944,7 @@ export type Say =
   | "jelly"
   | "little"
   | "gulls"
+  | "old"
   | "haul"
   | "counter"
   | "paid"
@@ -967,7 +970,8 @@ export const advice = (c: Camp): { say: Say; goal: Spot | null; sign?: Sign } =>
     /* so many of them that hardly anybody else gets in */
     if (net.small > 6) return { say: "little", goal: on };
     if (wide || net.leg === 2) return { say: "good", goal: RIGHT };
-    return { say: seen(c) ? "gulls" : "swim", goal: wayRound(c) };
+    const there = c.shoal.some((f) => f.old && Math.abs(f.x) < 7);
+    return { say: seen(c) ? "gulls" : there ? "old" : "swim", goal: wayRound(c) };
   }
   const hungry = c.fish.left > 0,
     cooks = c.own.has("kitchen"),
