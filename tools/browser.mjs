@@ -1491,6 +1491,30 @@ const overBeds = async (page) => {
     await touch("touchEnd");
   };
 };
+/** The fake ad says everything it has to say, up to its joke, and then it is the player's turn. */
+const adToItsEnd = (game, it, says) => async (page, check, look) => {
+  await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.waitForFunction((it) => window[it]?.mode === "ad", it);
+  const play = (until) =>
+      page.evaluate(
+        ([it, until]) => {
+          const all = [],
+            cap = document.getElementById("cap");
+          for (let n = 0; n < 1200 && window[it].mode === "ad" && all.at(-1) !== until; n++) {
+            if (all.at(-1) !== cap.textContent) all.push(cap.textContent);
+            window[it].tick(0.025);
+          }
+          return { all, mode: window[it].mode };
+        },
+        [it, until],
+      ),
+    joke = await play(says.at(-1));
+  await look("the joke");
+  check(joke.all.join(" | ") === says.join(" | "), "the fake ad says", joke.all.join(" | "));
+  const end = await play("");
+  check(end.mode !== "ad" && end.all.length <= 1, "after its joke it goes on:", end.mode, end.all.join(" | "));
+};
 /** Quiet nights at sea, in the menu. Somebody new sees the fake ad before. */
 const toShip = async (page) => {
   await page.goto(`${origin}${SITE}quiet-nights/index.html`);
@@ -13053,6 +13077,37 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "across the street", size, false, acrossTheStreet) });
     jobs.push({ run: (b) => visit(b, "hands free again", size, false, handsFreeAgain) });
   }
+  for (const [game, it, ...says] of [
+    [
+      "in-the-tall-grass",
+      "grass",
+      "Catch them ALL!!",
+      "So CUTE!!!",
+      "Only 1% stay in the grass!",
+      "WHY does he go THERE?!",
+      "IT CAUGHT YOU!!!",
+    ],
+    [
+      "slide-the-glass",
+      "bar",
+      "Only 1% can serve a drink!",
+      "TOO HARD!!",
+      "SO EASY! Watch me!",
+      "THE CAT!!",
+      "Now for real!!",
+      "WHYYY??",
+    ],
+    [
+      "the-sushi-belt",
+      "belt",
+      "Only 1% can feed them ALL!",
+      "He wants the EGG? Give him FISH!",
+      "MORE PLATES!!!",
+      "WHY is nobody EATING?!",
+    ],
+  ])
+    if (games.includes(game))
+      jobs.push({ run: (b) => visit(b, `ad to its end, ${game}`, size, false, adToItsEnd(game, it, says)) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "sign and card", size, false, signAndCard) });
   if (games.includes("evolution-run"))
