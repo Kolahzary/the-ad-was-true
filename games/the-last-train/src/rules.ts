@@ -27,6 +27,8 @@ export type Thing =
   | { what: "tree"; at: number; work: number }
   /** People who stand by the line. They jump on while the train is slow, one after the other. */
   | { what: "waits"; at: number; long: number; ids: string[] }
+  /** A footbridge over the line, with a crowd on it that jumps down onto the engine. */
+  | { what: "above"; at: number; n: number }
   | { what: "station"; at: number; name: string; gifts: Gift[] };
 export interface Journey {
   id: string;
@@ -73,6 +75,9 @@ export interface State {
   people: Person[];
   /** Zombies that hang on the last wagon. */
   on: number;
+  /** Zombies on the engine, and the part of a push there that is not whole yet. */
+  top: number;
+  heave: number;
   /** Fractions of shots, pushes and climbs that are not whole yet. */
   shot: number;
   push: number;
@@ -93,11 +98,11 @@ export interface State {
   over: "" | "sea" | "caught";
 }
 export type Happening =
-  | { what: "shot" | "pushed" | "climbs" | "scraped" | "grab"; n: number }
+  | { what: "shot" | "pushed" | "climbs" | "scraped" | "grab" | "lands" | "heaved" | "swept"; n: number }
   | { what: "asleep" | "up" | "aboard" | "missed"; id: string }
   | { what: "lost"; wagon: Wagon; people: string[]; cut: boolean }
   | { what: "bump"; id: string }
-  | { what: "station" | "tree" | "clear" | "hungry" | "nocoal" | "crack" | "sea" };
+  | { what: "station" | "tree" | "clear" | "hungry" | "nocoal" | "crack" | "engine" | "sea" };
 
 export const WHO: Who[] = [
   { id: "ida", name: "Ida", good: "engine", tires: 1 },
@@ -151,6 +156,8 @@ export const start = (j: Journey): State => ({
   wagons: [{ hp: 100, rooms: ["engine"] }, ...j.wagons.map((rooms) => ({ hp: 100, rooms: [...rooms] }))],
   people: j.crew.map(([id, wagon, deck]) => ({ id, wagon, deck, energy: 1, walk: 0, out: false, post: [wagon, deck] })),
   on: 0,
+  top: 0,
+  heave: 0,
   shot: 0,
   push: 0,
   climb: 0,
@@ -193,8 +200,11 @@ export const barred = (j: Journey, s: State, k: Kind): boolean => {
     (weak(under(j, s, "bridge")) || s.waits.length > 0 || (near && (weak(next) || next.what === "waits")))
   );
 };
-/** People in the last wagon leave their work when somebody hangs on it. */
-export const fights = (s: State, p: Person) => s.on > 0 && p.wagon === s.wagons.length - 1 && p.walk <= 0 && !p.out;
+/** How many of a crowd above hit the engine at this speed: half of them with one at the fire, a quarter with two, a few with three. */
+export const lands = (n: number, speed: number) => Math.round(n * Math.min(1, Math.max(0.1, (1.2 - speed) / 0.6)));
+/** People leave their work when somebody hangs on their wagon: on the last one, or on the engine. */
+export const fights = (s: State, p: Person) =>
+  ((s.on > 0 && p.wagon === s.wagons.length - 1) || (s.top > 0 && !p.wagon)) && p.walk <= 0 && !p.out;
 export const doing = (s: State, p: Person): Kind | "fight" | "walk" | "out" =>
   p.out ? "out" : p.walk > 0 ? "walk" : fights(s, p) && kind(s, p) !== "gun" ? "fight" : kind(s, p);
 export const crew = (s: State, k: Kind) => s.people.reduce((n, p) => (doing(s, p) === k ? n + power(p, JOB[k]) : n), 0);
@@ -417,7 +427,19 @@ export const step = (j: Journey, s: State, dt: number, log?: Happening[]) => {
       log?.push({ what: "shot", n: 1 });
     }
   } else s.shot = Math.min(s.shot, 0.9);
-  const hands = s.people.reduce((n, p) => (doing(s, p) === "fight" ? n + power(p, "door") : n), 0);
+  const pushing = (yes: (p: Person) => boolean) =>
+      s.people.reduce((n, p) => (yes(p) && doing(s, p) === "fight" ? n + power(p, "door") : n), 0),
+    /* those on the engine first, for whoever has only the engine left */
+    hands = pushing((p) => p.wagon === last && !(s.top && !p.wagon)),
+    above = s.top ? pushing((p) => !p.wagon) : 0;
+  if (above) {
+    s.heave += (above / PUSHES) * dt;
+    if (s.heave >= 1) {
+      s.heave--;
+      s.top--;
+      log?.push({ what: "heaved", n: 1 });
+    }
+  }
   if (hands && s.on) {
     s.push += (hands / PUSHES) * dt;
     if (s.push >= 1) {
@@ -430,7 +452,20 @@ export const step = (j: Journey, s: State, dt: number, log?: Happening[]) => {
     log?.push({ what: "scraped", n: s.on });
     s.on = 0;
   }
+  if (tunnel && s.top) {
+    log?.push({ what: "swept", n: s.top });
+    s.top = 0;
+  }
   if (s.on) s.wagons[last].hp -= s.on * BITES * dt;
+  if (s.top) {
+    s.wagons[0].hp -= s.top * BITES * dt;
+    if (s.wagons[0].hp <= 0) {
+      s.wagons[0].hp = 0;
+      s.over = "caught";
+      log?.push({ what: "engine" });
+      return;
+    }
+  }
   while (s.wagons.length && s.wagons[s.wagons.length - 1].hp <= 0 && !s.over) lose(s, false, log);
   if (s.over) return;
   /* on along the line */
@@ -442,6 +477,11 @@ export const step = (j: Journey, s: State, dt: number, log?: Happening[]) => {
       if (s.horde) log?.push({ what: "grab", n: s.horde });
       s.horde = 0;
     }
+    if (t.what === "above") {
+      const n = lands(t.n, s.speed);
+      s.top += n;
+      log?.push({ what: "lands", n });
+    }
     if (t.what === "tree") {
       s.tree = t.work;
       log?.push({ what: "tree" });
@@ -452,7 +492,7 @@ export const step = (j: Journey, s: State, dt: number, log?: Happening[]) => {
     }
     if (t.what === "station") {
       s.station = t;
-      s.on = 0;
+      s.on = s.top = 0;
       log?.push({ what: "station" });
       return;
     }

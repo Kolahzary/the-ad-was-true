@@ -42,6 +42,21 @@ CREATE TABLE IF NOT EXISTS ways (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS ways_who ON ways (who);
 
+-- What somebody thinks of a game, one row for each device and game, as it is now. Taking it back deletes the row.
+CREATE TABLE IF NOT EXISTS likes (
+  -- the same number as above
+  who TEXT NOT NULL,
+  game TEXT NOT NULL,
+  -- 1: a heart, -1: "Not for me"
+  heart INTEGER NOT NULL,
+  -- seconds since 1970, when it came
+  at INTEGER NOT NULL,
+  -- web, telegram or app
+  place TEXT NOT NULL,
+  lang TEXT NOT NULL,
+  PRIMARY KEY (who, game)
+) WITHOUT ROWID;
+
 -- How many came on a day, from everybody. Only against floods, and deleted when the day is over.
 CREATE TABLE IF NOT EXISTS days (
   day TEXT PRIMARY KEY,

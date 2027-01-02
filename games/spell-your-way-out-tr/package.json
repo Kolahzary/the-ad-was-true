@@ -1,0 +1,14 @@
+{
+  "name": "spell-your-way-out-tr",
+  "private": true,
+  "type": "module",
+  "only": "tr",
+  "from": "spell-your-way-out",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

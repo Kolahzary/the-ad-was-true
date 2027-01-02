@@ -1,4 +1,4 @@
-# Tests every game, checks the types and opens everything in a browser before a change reaches main. Seven machines share the work:
+# Tests every game, checks the types and opens everything in a browser before a change reaches main. Eight machines share the work:
 # together they do all that `pnpm test`, `pnpm types` and `pnpm browser` do. pages.yml uses this too, for a commit nobody has tested, and release.yml for every version.
 name: Tests
 on:
@@ -20,18 +20,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # the two slowest games have a machine each, with all its cores
-          - name: save-the-dog
-            run: SHARES=$(nproc) pnpm --filter save-the-dog run test
-          - name: pull-the-pin
-            run: |
-              SHARES=$(nproc) pnpm --filter pull-the-pin run test
-              node tries/test.mjs
-          # the four that take longest after them. A game named here has to be left out below
-          - name: four long games
-            run: pnpm -r --filter dig-to-the-fish --filter army-and-gates --filter king-on-the-wall --filter save-the-king run test
-          # everything else, so a new game is in here by itself
-          - name: all other games
+          # each machine gets about the same amount of work, so that none is waited for. Is one much slower than the others, move a game
+          # the slowest game, and all the small checks
+          - name: save-the-dog and small checks
             run: |
               pnpm format:check
               pnpm lint
@@ -40,21 +31,35 @@ jobs:
               node telegram/notes.test.mjs
               node telegram/news.test.mjs
               node telegram/languages.test.mjs
-              pnpm -r --filter './games/*' --filter '!save-the-dog' --filter '!pull-the-pin' --filter '!dig-to-the-fish' --filter '!army-and-gates' --filter '!king-on-the-wall' --filter '!save-the-king' run test
-          # all three use the Chrome that is on GitHub's machines. Together they are all of `pnpm browser`. Do they come close to timeout-minutes, add a fourth
-          - name: browser, first third
+              SHARES=$(nproc) pnpm --filter save-the-dog run test
+          # the six that take longest after it. A game named in these two has to be left out further down
+          - name: two long games
+            run: |
+              SHARES=$(nproc) pnpm -r --filter pull-the-pin --filter mind-the-gap run test
+              node tries/test.mjs
+          - name: four long games
+            run: pnpm -r --filter dig-to-the-fish --filter army-and-gates --filter king-on-the-wall --filter save-the-king run test
+          # everything else, so a new game is in here by itself
+          - name: all other games
+            run: pnpm -r --filter './games/*' --filter '!save-the-dog' --filter '!pull-the-pin' --filter '!army-and-gates' --filter '!mind-the-gap' --filter '!dig-to-the-fish' --filter '!king-on-the-wall' --filter '!save-the-king' run test
+          # all four use the Chrome that is on GitHub's machines. Together they are all of `pnpm browser`. Do they come close to timeout-minutes, add a fifth
+          - name: browser, first quarter
             run: |
               pnpm build
               pnpm types
-              PART=1/3 pnpm browser
-          - name: browser, second third
+              PART=1/4 pnpm browser
+          - name: browser, second quarter
             run: |
               pnpm build
-              PART=2/3 pnpm browser
-          - name: browser, last third
+              PART=2/4 pnpm browser
+          - name: browser, third quarter
             run: |
               pnpm build
-              PART=3/3 pnpm browser
+              PART=3/4 pnpm browser
+          - name: browser, last quarter
+            run: |
+              pnpm build
+              PART=4/4 pnpm browser
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

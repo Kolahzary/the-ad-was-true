@@ -126,6 +126,46 @@
         flex: 1;
         min-width: 0;
       }
+      #shop > .work {
+        flex: 0 0 76px;
+      }
+      /* two things to mend, and somebody who can do other work: five buttons beside each other */
+      .crowded #shop {
+        gap: 6px;
+      }
+      .crowded #shop > .work {
+        flex-basis: 64px;
+      }
+      .packed #shop > .work {
+        flex-basis: 54px;
+      }
+      .packed #shop {
+        align-items: flex-end;
+      }
+      /* the long name may be wider than its two buttons: the one beside it is shorter */
+      .packed #shop > :not(.work) h3 {
+        margin: 0 -12px 2px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .packed #shop button {
+        font-size: 12px;
+      }
+      /* six buttons: what it costs is clear without the picture of a coin */
+      .packed #shop > :not(.work) svg {
+        display: none;
+      }
+      .crowded #shop div div {
+        gap: 4px;
+      }
+      .crowded #shop button {
+        padding: 2px 0 6px;
+      }
+      .crowded #shop button b,
+      .crowded #shop button i {
+        gap: 2px;
+        font-size: 12.5px;
+      }
       #shop p {
         margin: auto;
         color: var(--soft);
@@ -173,6 +213,7 @@
       }
       #shop button svg {
         display: block;
+        min-width: 10px;
         width: 14px;
         height: 14px;
       }

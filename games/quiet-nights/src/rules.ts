@@ -11,10 +11,14 @@ export interface Person {
   /** What they sleep through, as bits. */
   minds: number;
   snores?: boolean;
+  /** Snores only this week, and hears no noise: the page says why. */
+  cold?: boolean;
   /** Coins for a day of work. */
   earn?: number;
   /** So many days they have to learn. Without money there is nothing to earn, so every good night is one: three at most. */
   need?: number;
+  /** Has learnt already, and earns what the week calls raise on top. */
+  learnt?: boolean;
   /** Goes ashore on the morning of this day, and is gone in the night of it. */
   leaves?: number;
   /** Comes aboard on this day. The bed is kept free until then. */
@@ -47,6 +51,8 @@ export interface Week {
   /** Money. A week without it has no purse, no soup and no repairs. raise: what somebody earns more who has learnt. */
   mend?: { purse: number; soup: number; cheap: number; good: number; raise: number };
 }
+/** In this week somebody has other work than earning: to learn, or to mend something by hand. Without money there is nothing to choose. */
+export const choice = (w: Week) => !!w.mend && w.people.some((p) => p.need || p.hand);
 export const count = (bits: number) => {
   let n = 0;
   for (; bits; bits &= bits - 1) n++;
@@ -97,6 +103,8 @@ export interface Evening {
   good: number;
   /** Who sleeps badly. */
   ill: number;
+  /** Who does their other work tomorrow: learns, or has mended something by hand. As bits. */
+  jobs: number;
   purse: number;
 }
 interface State {
@@ -199,14 +207,17 @@ export const solve = (w: Week, most = w.bad, without: Without = {}): { bad: numb
             if ((x >> p) & 1 || gone(w, p, d) || (byHand && p === hand)) continue;
             const i = learners.indexOf(p);
             if (i >= 0 && left(from.left, i)) can.push(i);
-            else base += (one.earn ?? 0) + (i >= 0 ? (money?.raise ?? 0) : 0);
+            else base += (one.earn ?? 0) + (i >= 0 || one.learnt ? (money?.raise ?? 0) : 0);
           }
           for (let u = 0; u < 1 << can.length; u++) {
             let earned = base,
-              rest = from.left;
+              rest = from.left,
+              jobs = byHand ? 1 << hand : 0;
             for (const [j, i] of can.entries())
-              if ((u >> j) & 1) rest -= 1 << (2 * i);
-              else earned += people[learners[i]].earn ?? 0;
+              if ((u >> j) & 1) {
+                rest -= 1 << (2 * i);
+                if (money) jobs |= 1 << learners[i];
+              } else earned += people[learners[i]].earn ?? 0;
             if (remain.some((n, i) => left(rest, i) > Math.max(0, n))) continue;
             const whole = from.whole | good,
               key = `${at} ${whole} ${rest}`;
@@ -221,7 +232,7 @@ export const solve = (w: Week, most = w.bad, without: Without = {}): { bad: numb
               place.states.push({
                 bad,
                 purse,
-                evening: { at: beds.get(at)!, cheap, good, ill: x, purse },
+                evening: { at: beds.get(at)!, cheap, good, ill: x, jobs, purse },
                 before: s,
               });
             }
@@ -275,18 +286,23 @@ export const broken = (w: Week, s: Now) =>
         0,
       )
     : 0;
-export const price = (w: Week, cheap: number, good: number) =>
-  w.mend ? count(cheap) * w.mend.cheap + count(good) * w.mend.good : 0;
-/** What comes in tomorrow: whoever slept badly earns nothing. */
-export const earned = (w: Week, d: number, ill: number) =>
-  w.people.reduce((n, p, i) => ((ill >> i) & 1 || gone(w, i, d) ? n : n + (p.earn ?? 0)), 0);
-/** A night, and the morning after it. cheap, good: what is mended for this night, and for the whole week. */
-export const sleep = (w: Week, s: Now, at: number[], cheap = 0, good = 0): Now => {
+/** Who is mending something by hand tonight, as a bit: one thing, and it costs nothing. */
+const byHand = (w: Week, cheap: number, jobs: number) =>
+  cheap ? w.people.reduce((x, p, i) => (p.hand ? x | (jobs & (1 << i)) : x), 0) : 0;
+export const price = (w: Week, cheap: number, good: number, jobs = 0) =>
+  w.mend ? (count(cheap) - count(byHand(w, cheap, jobs))) * w.mend.cheap + count(good) * w.mend.good : 0;
+/** What comes in tomorrow: whoever slept badly earns nothing, and neither does whoever has other work. left: what they still had to learn. */
+export const earned = (w: Week, d: number, ill: number, jobs = 0, left: number[] = []) =>
+  w.people.reduce((n, p, i) => (((ill | jobs) >> i) & 1 || gone(w, i, d) ? n : n + wage(w, i, left[i])), 0);
+/** A night, and the morning after it. cheap, good: what is mended for this night, and for the whole week. jobs: who has other work than earning. */
+export const sleep = (w: Week, s: Now, at: number[], cheap = 0, good = 0, jobs = 0): Now => {
   const ill = badly(w, s.d, at, s.whole | cheap | good),
     bad = s.bad + count(ill),
     d = s.d + 1,
-    purse = w.mend ? s.purse - price(w, cheap, good) + earned(w, s.d, ill) - w.mend.soup : 0,
-    left = s.left.map((n, p) => (n && !((ill >> p) & 1) && !gone(w, p, s.d) ? n - 1 : n));
+    purse = w.mend ? s.purse - price(w, cheap, good, jobs) + earned(w, s.d, ill, jobs, s.left) - w.mend.soup : 0,
+    /* without money every good night is a day of learning */
+    learns = w.mend ? jobs : -1,
+    left = s.left.map((n, p) => (n && (learns >> p) & 1 && !((ill >> p) & 1) && !gone(w, p, s.d) ? n - 1 : n));
   return {
     left,
     d,
@@ -306,10 +322,19 @@ export const sleep = (w: Week, s: Now, at: number[], cheap = 0, good = 0): Now =
               : "",
   };
 };
-/** Everything that can be bought tonight: [for this night, for the whole week], as bits. The first is nothing. */
-export const shops = (w: Week, s: Now): [number, number][] => {
+/** Who can do other work tomorrow: learn for an exam that isn't done yet, or mend by hand. */
+export const able = (w: Week, s: Now) =>
+  choice(w) ? w.people.flatMap((p, i) => ((p.hand || s.left[i]) && !gone(w, i, s.d) ? [i] : [])) : [];
+/** What somebody brings home from a day of work. left: the days they still have to learn. */
+export const wage = (w: Week, p: number, left: number) => {
+  const one = w.people[p];
+  return (one.earn ?? 0) + (one.learnt || (one.need && !left) ? (w.mend?.raise ?? 0) : 0);
+};
+/** Everything that can be bought tonight, and who can do other work: [for this night, for the whole week, jobs], as bits. The first is nothing. */
+export const shops = (w: Week, s: Now): [number, number, number][] => {
   const on = w.faults.flatMap((_, i) => ((broken(w, s) >> i) & 1 ? [i] : [])),
-    all: [number, number][] = [];
+    other = able(w, s),
+    all: [number, number, number][] = [];
   for (let c = 0; c < 3 ** on.length; c++) {
     let cheap = 0,
       good = 0;
@@ -318,7 +343,12 @@ export const shops = (w: Week, s: Now): [number, number][] => {
       if (way === 1) cheap |= 1 << i;
       if (way === 2) good |= 1 << i;
     }
-    if (price(w, cheap, good) <= s.purse) all.push([cheap, good]);
+    for (let m = 0; m < 1 << other.length; m++) {
+      const jobs = other.reduce((x, p, i) => ((m >> i) & 1 ? x | (1 << p) : x), 0);
+      /* by hand, but nothing that is for one night */
+      if (!cheap && other.some((p) => w.people[p].hand && (jobs >> p) & 1)) continue;
+      if (price(w, cheap, good, jobs) <= s.purse) all.push([cheap, good, jobs]);
+    }
   }
   return all;
 };
@@ -330,12 +360,20 @@ export const remaining = (w: Week, s: Now): Week => {
     start: s.at,
     nights: w.nights.slice(s.d),
     faults: w.faults.flatMap((f, i) => ((s.whole >> i) & 1 ? [] : [{ ...f, from: later(f.from) }])),
-    people: w.people.map((p, i) => ({ ...p, leaves: later(p.leaves), comes: later(p.comes), need: s.left[i] })),
+    people: w.people.map((p, i) => ({
+      ...p,
+      leaves: later(p.leaves),
+      comes: later(p.comes),
+      need: s.left[i],
+      learnt: p.learnt || (!!p.need && !s.left[i]),
+    })),
     mend: w.mend && { ...w.mend, purse: s.purse },
   };
 };
 /** The fewest hearts this week can still cost, or null when it is more than `most`. */
 export const fewest = (w: Week, s: Now, most = w.bad): number | null => {
+  /* the week is over: nothing that is left could still go well */
+  if (s.over) return s.over === "won" && s.bad <= most ? s.bad : null;
   const rest = solve(remaining(w, s), most - s.bad);
   return rest && rest.bad + s.bad;
 };
@@ -358,39 +396,59 @@ export const firstBeds = (w: Week) => {
   const full = w.beds.map(() => 0);
   return w.start.map((c) => c * 2 + full[c]++);
 };
-/** One sign for the bed of each, and two for what was mended. */
-export const word = (beds: number[], cheap: number, good: number) =>
-  [...beds, cheap, good].map((n) => n.toString(36)).join("");
-/** What was done on an evening: who lay where, and what was mended for that night and for good. */
+/** One sign for the bed of each, where there is a choice one for the work, and two for what was mended. */
+export const word = (beds: number[], cheap: number, good: number, jobs: number | null = null) =>
+  [...beds, ...(jobs === null ? [] : [jobs]), cheap, good].map((n) => n.toString(36)).join("");
+/** What was done on an evening: who lay where, what was mended for that night and for good, and who had other work. */
 export const done = (w: Week, { did }: Past) => {
   const all = [...did].map((c) => parseInt(c, 36)),
-    [cheap, good] = all.slice(w.people.length);
-  return { at: all.slice(0, w.people.length).map((b) => b >> 1), cheap, good };
+    [cheap, good] = all.slice(-2);
+  return {
+    at: all.slice(0, w.people.length).map((b) => b >> 1),
+    cheap,
+    good,
+    jobs: choice(w) ? all[w.people.length] : 0,
+  };
 };
-/** One thing more that there was money for on that evening, or a new one instead of gum, and with the same beds the week could still have ended with
+/** One thing more that there was money for on that evening, or a new one instead of gum, and with the same beds and the same work the week could still have ended with
     at most so many bad nights. The cheapest, or null. */
 export const missed = (w: Week, past: Past, most = w.bad): { fault: number; good: boolean } | null => {
-  const { at, cheap, good } = done(w, past);
+  const { at, cheap, good, jobs } = done(w, past);
   for (const better of [false, true])
     for (const fault of w.faults.keys()) {
       const bit = 1 << fault,
         now = better ? [cheap & ~bit, good | bit] : [cheap | bit, good];
       if (good & bit || (!better && cheap & bit)) continue;
-      if (!shops(w, past.now).some(([c, g]) => c === now[0] && g === now[1])) continue;
-      if (fewest(w, sleep(w, past.now, at, now[0], now[1]), most) !== null) return { fault, good: better };
+      if (!shops(w, past.now).some(([c, g, j]) => c === now[0] && g === now[1] && j === jobs)) continue;
+      if (fewest(w, sleep(w, past.now, at, now[0], now[1], jobs), most) !== null) return { fault, good: better };
     }
   return null;
 };
-/** The first new one that cost too much: with gum or string there, and the same beds, the week could have gone better from then on. Or null. */
+/** Somebody who should have done the other thing: with the same beds, and nothing else mended than that by hand, the week could still be saved. to:
+    whether the other work would have been right, and not earning. */
+export const instead = (w: Week, past: Past, most = w.bad): { p: number; to: boolean } | null => {
+  const { at, cheap, good, jobs } = done(w, past);
+  for (const p of able(w, past.now)) {
+    const other = jobs ^ (1 << p);
+    for (const [c, g, j] of shops(w, past.now)) {
+      /* whoever mends by hand needs something to mend, also when nothing was mended that evening */
+      if (g !== good || j !== other || (c !== cheap && (cheap || !w.people[p].hand || count(c) > 1))) continue;
+      if (fewest(w, sleep(w, past.now, at, c, good, other), most) !== null) return { p, to: !!(other & (1 << p)) };
+    }
+  }
+  return null;
+};
+/** The first new one that cost too much: with gum or string there, and the same beds and work, the week could have gone better from then on. Or null. */
 export const dear = (w: Week, past: Past[]): { d: number; fault: number } | null => {
   for (const p of past) {
-    const { at, cheap, good } = done(w, p);
+    const { at, cheap, good, jobs } = done(w, p);
     for (const fault of w.faults.keys()) {
       const bit = 1 << fault;
       if (!(good & bit)) continue;
-      const [was, could] = [sleep(w, p.now, at, cheap, good), sleep(w, p.now, at, cheap | bit, good & ~bit)].map(
-        (s) => fewest(w, s) ?? Infinity,
-      );
+      const [was, could] = [
+        sleep(w, p.now, at, cheap, good, jobs),
+        sleep(w, p.now, at, cheap | bit, good & ~bit, jobs),
+      ].map((s) => fewest(w, s) ?? Infinity);
       if (could < was) return { d: p.now.d, fault };
     }
   }
@@ -406,21 +464,22 @@ export const again = (w: Week, text: string): { past: Past[]; now: Now; beds: nu
   for (const did of text.split(".")) {
     const all = [...did].map((c) => parseInt(c, 36)),
       next = all.slice(0, w.people.length),
-      [cheap, good] = all.slice(w.people.length),
+      [cheap, good] = all.slice(-2),
+      jobs = choice(w) ? all[w.people.length] : 0,
       at = next.map((b) => b >> 1),
       /* whoever is ashore keeps the number of a bed in which somebody else may lie by now */
       here = next.filter((_, p) => !away(w, p, now.d));
     if (
-      all.length !== w.people.length + 2 ||
+      all.length !== w.people.length + (choice(w) ? 3 : 2) ||
       new Set(here).size !== here.length ||
       next.some((b, p) => gone(w, p, now.d) && b !== beds[p]) ||
       !next.every((b) => b % 2 < w.beds[b >> 1]) ||
       !may(w, now, at) ||
-      !shops(w, now).some(([c, g]) => c === cheap && g === good)
+      !shops(w, now).some(([c, g, j]) => c === cheap && g === good && j === jobs)
     )
       return null;
     past.push({ now, beds, did });
-    now = sleep(w, now, at, cheap, good);
+    now = sleep(w, now, at, cheap, good, jobs);
     beds = next;
     if (now.over) return null;
   }

@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./lib.mjs";
+import { visit as turkish } from "../games/spell-your-way-out-tr/visit.mjs";
 import { visit as persian } from "../games/spell-your-way-out-fa/visit.mjs";
 import { LANGUAGES, has, onlyIn } from "./texts.mjs";
 
@@ -71,6 +72,7 @@ const ownWords = (game) => {
 
 /** What to look at in each game, after its ad, menu and pause card. see(step) looks. */
 const GAMES = {
+  "spell-your-way-out-tr": turkish,
   "spell-your-way-out-fa": persian,
   "dig-to-the-fish": async (page, see) => {
     for (const id of await page.evaluate(() => digfish.levels.map((l) => l.id))) {
@@ -2687,7 +2689,7 @@ const GAMES = {
       await see(things ? "the menu, three cellars left" : "the menu, six cellars left");
     }
   },
-  "save-the-dog": async (page, see) => {
+  "save-the-dog": async (page, see, check) => {
     for (const id of await page.evaluate(() => dogs.ORDER)) {
       await page.evaluate((id) => dogs.go(id), id);
       await see(id);
@@ -2723,6 +2725,48 @@ const GAMES = {
       "Too close to the blast.",
     ])
       await card({ won: false, reason }, "both-feet", reason);
+    /* where there are flowers a loss is about them: what went wrong is put there by hand, the card says it by itself */
+    const said = new Set();
+    for (const [id, what] of [
+      ["back-door", "empty"],
+      ["back-door", "in their way"],
+      ["back-door", "not to be reached"],
+      ["over-the-flowers", "walked up to"],
+      ["buying-time", "no ink for the whole line"],
+    ]) {
+      await page.evaluate((id) => dogs.go(id), id);
+      if (id === "buying-time") {
+        const { width, height } = page.viewportSize();
+        await page.mouse.move(width * 0.2, height * 0.3);
+        await page.mouse.down();
+        for (let i = 1; i < 12; i++)
+          await page.mouse.move(width * (i % 2 ? 0.8 : 0.2), height * (0.3 + i * 0.01), { steps: 8 });
+        await page.mouse.up();
+      }
+      await page.evaluate((what) => {
+        const { sim } = dogs,
+          [flower] = sim.flowers;
+        if (!what.startsWith("no ink")) {
+          /* a short line far from him, until the first bee is there */
+          sim.begin({ x: 20, y: 500 });
+          sim.extend({ x: 40, y: 500 });
+          sim.end();
+          for (let i = 0; i < 80 && !sim.bees.length; i++) dogs.tick(0.05);
+        }
+        if (what === "empty") flower.left = 0;
+        if (what === "in their way") sim.garden.way = () => ({ x: 0, y: 1 });
+        if (what === "not to be reached") sim.garden.way = () => null;
+        if (what === "walked up to") Object.defineProperty(flower, "head", { get: () => sim.dogs[0].position });
+        /* who was stung is known from the sting */
+        sim.emit({ type: "fx", name: "sting", ...sim.dogs[0].position });
+        sim.outcome = { won: false, reason: "The bees got him." };
+        for (let i = 0; i < 80 && dogs.mode === "play"; i++) dogs.tick(0.05);
+      }, what);
+      await page.waitForSelector("#card #ag:visible");
+      await see(`the flower: ${what}`);
+      said.add(await page.textContent("#card"));
+    }
+    check(said.size === 5, `only ${said.size} of the 5 cards about flowers are different`);
     await page.click("#hn");
     await see("a hint");
     /* two lines at once, and one that has to wait for ink or for the fan */
@@ -3480,6 +3524,12 @@ const GAMES = {
         ship.sleep();
         for (let i = 0; i < 300 && ship.busy; i++) ship.tick(0.1);
       };
+      /* mends this for a night and that for good, and these have other work. Whoever mends by hand may have begun with something already */
+      window.does = (cheap, good, jobs) => {
+        for (let i = 0; i < 9; i++) if ((good >> i) & 1) ship.buy(i, true);
+        for (let p = 0; p < 9; p++) if ((jobs >> p) & 1) ship.work(p);
+        for (let i = 0; i < 9; i++) if (((cheap & ~ship.shop[0]) >> i) & 1) ship.buy(i, false);
+      };
       /* this evening like the best week that there is */
       window.well = () => {
         const { week, rules, state, beds } = ship,
@@ -3492,10 +3542,8 @@ const GAMES = {
             .find((b) => !beds.some((x, i) => x === b && !rules.away(week, i, state.d)));
           ship.put(p, q === undefined ? free : beds[q]);
         }
-        for (const [n, i] of from.entries()) {
-          if ((one.cheap >> n) & 1) ship.buy(i, false);
-          if ((one.good >> n) & 1) ship.buy(i, true);
-        }
+        const bits = (b) => from.reduce((x, i, n) => x | (((b >> n) & 1) << i), 0);
+        does(bits(one.cheap), bits(one.good), one.jobs);
         for (let i = 0; i < 12; i++) ship.tick(0.1);
       };
     });
@@ -3628,6 +3676,42 @@ const GAMES = {
       );
       await looks(step);
     }
+    /* whoever learns or mends by hand, on every evening: what it says then, and what the morning brings */
+    for (const id of ["learn", "hands", "everything"]) {
+      await page.evaluate((id) => begin(id), id);
+      for (let d = 0; await plays(); d++) {
+        for (const p of await page.evaluate(() => ship.week.people.flatMap((q, p) => (q.hand || q.need ? [p] : [])))) {
+          const button = page.locator(`#shop [data-p="${p}"]`);
+          if (!(await button.count())) continue;
+          for (const now of ["other work", "and not"]) {
+            await button.evaluate((e) => e.click());
+            await looks(`${id}, evening ${d + 1}, ${p} ${now}`);
+          }
+        }
+        await page.evaluate(() => (well(), ship.sleep(), goOn(1)));
+        await page.evaluate(() => {
+          for (let i = 0; i < 99 && ship.mode === "night"; i++) ship.tick(0.1);
+        });
+        await looks(`${id}, evening ${d + 1}, the morning after the best`);
+        await page.evaluate(() => overnight());
+      }
+    }
+    /* what is mended for a night, when it is tapped */
+    for (const [id, nights] of [
+      ["gum", 1],
+      ["changes", 0],
+    ]) {
+      await page.evaluate(
+        ([id, nights]) => {
+          begin(id);
+          for (let i = 0; i < nights; i++) overnight();
+          ship.state.purse = 9;
+          does(7, 0, 0);
+        },
+        [id, nights],
+      );
+      await taps(`${id}, mended`);
+    }
     /* two evenings that seldom come: a new porthole and nothing to mend, and enough sleep before the exam */
     for (const [id, left] of [
       ["gum", "210304"],
@@ -3684,6 +3768,33 @@ const GAMES = {
         },
         [cheap, good],
       );
+      await page.waitForSelector("#card .go:visible");
+      await see(`${id} ${left}, the card`);
+    }
+    /* weeks that end because of the other work, each with its last evening */
+    for (const [id, left, last] of [
+      ["hands", "20413000.24013000", "23014000"],
+      ["learn", "2301000.2301010", "1302000"],
+      ["learn", "1032000.1230000", "1230100"],
+      ["learn", "2301000.1302140.1302000.1102000", "1132000"],
+      ["learn", "0231100.3201000.1203000.1103000", "1130010"],
+    ]) {
+      await page.evaluate(
+        ([id, left, last]) => {
+          ship.save.left = { [id]: left };
+          ship.menu();
+          document.getElementById("go").click();
+          goOn(0.5);
+          const all = [...last].map((c) => parseInt(c, 36)),
+            p = all.findIndex((b, i) => i < ship.beds.length && b !== ship.beds[i]);
+          if (p >= 0) ship.put(p, all[p]);
+          does(...all.slice(-2), all.at(-3));
+        },
+        [id, left, last],
+      );
+      check((await page.evaluate(() => ship.state.d)) === left.split(".").length, `${id} ${left} doesn't go on`);
+      await looks(`${id} ${left}, its last evening`);
+      await page.evaluate(() => overnight());
       await page.waitForSelector("#card .go:visible");
       await see(`${id} ${left}, the card`);
     }

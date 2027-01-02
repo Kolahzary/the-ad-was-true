@@ -130,6 +130,23 @@ if (what === "table-of") {
       "moving takes it to the other plate",
     );
 
+    /* ---------- coins for the next try, only where they can help ---------- */
+    const rich = (coins, lv, empty) => {
+      const tw = picnic.PLATES.map((_, i) => (i || !empty ? ["ketchup", i ? 5 : lv] : null));
+      picnic.newGame({ wave: 25, coins, lost: 2, perks: {}, started: true, endless: true, tw }, 1);
+      return picnic.enough();
+    };
+    check(
+      rich(0, 5) &&
+        !rich(1759, 5, true) &&
+        rich(1760, 5, true) &&
+        !rich(399, 4) &&
+        rich(400, 4) &&
+        !rich(599, 3) &&
+        rich(600, 3),
+      "coins can't help only when the biggest bottle on every plate is paid for, also on an empty one",
+    );
+
     /* ---------- the saved picnic ---------- */
     picnic.newGame(null, 1);
     G().coins = 5000;

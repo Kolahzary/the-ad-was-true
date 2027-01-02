@@ -29,7 +29,7 @@ const beds: Week[] = [
        quiet cabin, and there Gregor is in the way: he goes up, he doesn't mind it hot. Three evenings, three changes. */
     id: "snores",
     name: "Alfons snores",
-    first: "Two beds are free: drag somebody there.",
+    first: "Two beds are free: drag somebody there. Tap somebody to see what they are like.",
     beds: [2, 2, 2],
     people: [ALFONS, GREGOR, HENRIK, AMARA],
     start: [1, 1, 0, 0],
@@ -150,8 +150,90 @@ const coming: Week[] = [
     nights: [HOT, WET, HOT, WET],
     bad: 2,
   },
+  {
+    /* New: two who snore. Gregor has a cold, so he and Alfons belong in one cabin, and there it gets hot on Tuesday and wet on Thursday. Only
+       Gregor stands the heat. So Nila has to lie alone upstairs by then, for Alfons; on Wednesday she and Gregor change places, and the two
+       snore together; on Thursday Henrik goes down into the wet for her. Four evenings, four changes. */
+    id: "cold",
+    name: "Two who snore",
+    first: "Gregor has a cold and snores, and Alfons comes tomorrow.",
+    beds: [2, 2, 2],
+    people: [{ ...ALFONS, comes: 1 }, { ...GREGOR, minds: HOT | NOISE, snores: true, cold: true }, HENRIK, AMARA, NILA],
+    start: [2, 2, 0, 1, 1],
+    faults: [
+      { cabin: 2, kind: HOT },
+      { cabin: 2, kind: WET },
+    ],
+    nights: [0, HOT, HOT, WET],
+    bad: 2,
+  },
 ];
-export const weeks: Week[] = [...beds, ...money, ...coming];
+const working: Week[] = [
+  {
+    /* New: somebody can learn instead of earning, and earns more afterwards. Tuesday needs gum downstairs, and on Monday there is only one coin: so
+       all four have to earn first. Amara learns on the day after that, and from then on brings home two. Without her raise the gum for Friday
+       can't be paid, so the last evening for it is too late. */
+    id: "learn",
+    name: "Earn or learn?",
+    first: "Amara has to learn for a day before Thursday. Then she earns 2 coins a day.",
+    beds: [2, 2],
+    people: [{ ...AMARA, leaves: 3, need: 1 }, GREGOR, HENRIK, NILA].map(paid),
+    start: [1, 0, 1, 0],
+    faults: [
+      { cabin: 0, kind: WET },
+      { cabin: 1, kind: HOT },
+      { cabin: 1, kind: WET },
+    ],
+    nights: [0, WET, HOT, HOT, WET],
+    bad: 2,
+    mend: { purse: 1, soup: 3, cheap: 2, good: 4, raise: 1 },
+  },
+  {
+    /* New: Nila can mend one thing by hand, and it costs nothing but her coin for the next day. Three coins are enough for that three times, and
+       something breaks on four evenings: so moving has to do the rest. Alfons goes down on Monday, and Nila follows him, because nobody else can
+       sleep there. Gregor and Henrik then change places with the weather: Gregor in the middle when it is hot, Henrik when it rains. */
+    id: "hands",
+    name: "With her own hands",
+    first: "Nila can mend one thing each evening, but then she brings no coin.",
+    beds: [2, 2, 2],
+    people: [ALFONS, HENRIK, AMARA, GREGOR, { ...NILA, hand: true }].map(paid),
+    start: [1, 0, 0, 2, 1],
+    faults: [
+      { cabin: 0, kind: HOT },
+      { cabin: 1, kind: HOT },
+      { cabin: 1, kind: WET },
+    ],
+    nights: [0, WET, WET, HOT, WET],
+    bad: 2,
+    mend: { purse: 3, soup: 5, cheap: 2, good: 4, raise: 0 },
+  },
+  {
+    /* All of it. Alfons comes tomorrow and can only lie beside Nila, upstairs. Nila mends, but on Thursday she is ashore. Amara's raise pays for
+       the rest of the week, so she learns while Nila still mends for nothing. By Thursday Gregor lies in the heat below and Henrik above him, and
+       on Friday nobody is left who doesn't mind the rain but Henrik: so Gregor gets gum, for the coins that Amara has brought. */
+    id: "everything",
+    name: "Everything at once",
+    first: "The last week, and everything in it. Look at the calendar first.",
+    beds: [2, 2, 2],
+    people: [
+      { ...ALFONS, comes: 1 },
+      { ...AMARA, leaves: 4, need: 1 },
+      GREGOR,
+      HENRIK,
+      { ...NILA, leaves: 3, hand: true },
+    ].map(paid),
+    start: [1, 2, 1, 2, 0],
+    faults: [
+      { cabin: 1, kind: WET },
+      { cabin: 2, kind: HOT },
+      { cabin: 2, kind: WET },
+    ],
+    nights: [HOT, HOT, WET, HOT, WET],
+    bad: 2,
+    mend: { purse: 3, soup: 4, cheap: 2, good: 4, raise: 1 },
+  },
+];
+export const weeks: Week[] = [...beds, ...money, ...coming, ...working];
 export const chapters = [
   {
     id: "beds",
@@ -170,5 +252,11 @@ export const chapters = [
     title: "Coming and going",
     blurb: "People come aboard and go ashore, and things break in the middle of the week. The calendar knows when.",
     levels: coming,
+  },
+  {
+    id: "working",
+    title: "Everybody lends a hand",
+    blurb: "Some can do more than earn a coin. But in that time they earn nothing.",
+    levels: working,
   },
 ];
