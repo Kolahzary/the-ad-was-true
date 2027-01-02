@@ -678,7 +678,7 @@ const say_so = (g: CanvasRenderingContext2D) => {
       const other = W.c.signs.find((o) => o.id === q.q.or);
       if (other) {
         const small = size * 0.86,
-          or = t("or {name}", { name: within(t(other.name)) });
+          or = t("or {name}", { name: t(other.name) });
         g.font = `800 ${small}px 'Baloo 2'`;
         const w2 = (g.measureText(or).width / 2 + 8) / U;
         words(
