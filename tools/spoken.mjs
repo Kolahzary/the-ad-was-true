@@ -4032,6 +4032,53 @@ const GAMES = {
         );
         await see(`lost by the ${kind}, ${more + 1}`);
       }
+
+    /* the octopus and his ink: it gets dark, and somebody bumps into you there, or comes to look for you */
+    await page.evaluate(() => {
+      const s = swim(seaWith("octopus")),
+        o = s.fish.find((f) => f.kind === "octopus");
+      Object.assign(s, { x: o.x, y: o.y });
+      ticks(1, 0.02);
+      /* in a sea with an octopus, and no kelp */
+      window.bare = reef.ids.find((id) => {
+        const s = swim(id);
+        return s.fish.some((f) => f.kind === "octopus") && !/k/.test(s.plan.map.join(""));
+      });
+      window.bitten = (mood, hearts) => {
+        const { s } = reef,
+          f = s.fish.find((f) => f.kind === "hunter");
+        Object.assign(s, { size: 1, hearts, safe: 0, ink: [] });
+        for (let n = 0; n < 200 && !s.over && !s.safe; n++) {
+          if (mood) (Object.assign(f, { mood }), (s.ink = [{ x: f.x, y: f.y, t: 4 }]));
+          else if (f.mood === "bleh") f.mood = "swim";
+          Object.assign(s, { x: f.x + Math.cos(f.a) * 0.3, y: f.y + Math.sin(f.a) * 0.3 });
+          reef.tick(0.02);
+        }
+      };
+    });
+    await see("dark");
+    await page.evaluate(() => {
+      swim(bare);
+      bitten("", 3);
+      reef.s.safe = 0;
+      bitten("", 3);
+    });
+    await see("spat out again, where there is only ink");
+    /* and where there is kelp: what is said changes from bite to bite in one try */
+    await page.evaluate(() => {
+      swim(reef.ids.find((id) => /k/.test(swim(id).plan.map.join("")) && reef.s.fish.some((f) => f.kind === "hunter")));
+      bitten("", 3);
+    });
+    for (const n of [2, 3]) {
+      await page.evaluate(() => bitten("", 3));
+      await see(`spat out again, ${n}`);
+    }
+    for (const mood of ["hunt", "swim"]) {
+      await page.evaluate((mood) => (swim(bare), bitten(mood, 3)), mood);
+      await see(`bitten in the ink: ${mood}`);
+      await page.evaluate((mood) => (swim(bare), bitten(mood, 1), end()), mood);
+      await see(`lost in the ink: ${mood}`);
+    }
     await page.evaluate(() => {
       const id = reef.ids[0];
       for (let n = 0; n < 3; n++) (swim(id), (reef.s.over = "lost"), end());
