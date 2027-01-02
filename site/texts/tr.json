@@ -48,7 +48,7 @@
   "Carry on": "Devam et",
   "Share this game": "Bu oyunu paylaş",
   "Add to home screen": "Ana ekrana ekle",
-  "<1>New:</1> two games. The long net: swim a net round the fish and feed a crowd that has not eaten. Two down the slide: a water slide race for two people on one phone.": "<1>Yeni:</1> iki oyun. Uzun Ağ: yüzerek balıkların etrafına ağ çek, aç kalabalığı doyur. Kaydırakta İki Kişi: tek telefonda iki kişilik su kaydırağı yarışı.",
+  "<1>New:</1> two games. The last chest: the whole road is full of thieves, and your neighbours help for gold. Quiet nights at sea: who sleeps where on an old steamship.": "<1>Yeni:</1> iki oyun. Son Sandık: yol baştan başa hırsız dolu, komşuların altın karşılığı yardım ediyor. Bu Gemide Uyku Yok: eski bir vapurda kim nerede yatacak.",
   "OK": "Tamam",
   "You know the ads. Then you download the game, and it is something else. These are the games from the ads.": "Reklamları bilirsin. Oyunu indirirsin, bambaşka bir şey çıkar. Bunlar o reklamlardaki oyunlar.",
   "Army and gates": "Ordu ve Kapılar",
@@ -341,5 +341,8 @@
   "It will be in its old place next time.": "Bir dahaki sefere eski yerinde olacak.",
   "Send it to a friend": "Arkadaşına gönder",
   "The link is copied. Paste it wherever you like.": "Bağlantı kopyalandı. İstediğin yere yapıştır.",
-  "Also which games you gave a heart, and which ones you said are not for you.": "Bir de hangi oyunlara kalp bıraktığın ve hangilerine \"Bana göre değil\" dediğin."
+  "Also which games you gave a heart, and which ones you said are not for you.": "Bir de hangi oyunlara kalp bıraktığın ve hangilerine \"Bana göre değil\" dediğin.",
+  "A village road at night from above, hundreds of thieves with sacks on it, neighbours with crossbows beside it, and one open chest full of gold": "Geceleyin yukarıdan bir köy yolu, üstünde çuvallı yüzlerce hırsız, kenarında arbaletli komşular ve altın dolu, kapağı açık bir sandık",
+  "The last chest": "Son Sandık",
+  "The whole road is full of thieves. You have one thumb, a little gold, and neighbours.": "Yol baştan başa hırsız dolu. Sende bir başparmak, biraz altın ve komşular var."
 }

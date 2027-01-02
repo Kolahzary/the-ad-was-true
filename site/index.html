@@ -375,6 +375,16 @@
         object-position: 50% 45%;
         transition: transform 0.25s;
       }
+      /* the press goes to the tile: a picture that arrives under a pressed mouse would swallow the click */
+      .pic img {
+        pointer-events: none;
+      }
+      /* not yet near: an empty place of the right size, not its description in letters */
+      .pic img:not([src]) {
+        min-height: 0;
+        overflow: hidden;
+        color: transparent;
+      }
       .txt {
         padding: 16px 18px 18px;
         display: flex;
@@ -539,8 +549,9 @@
         }
         .one .pic img {
           height: 100%;
-          aspect-ratio: auto;
           min-height: 120px;
+          /* as the pictures are, so that nothing moves when it comes */
+          aspect-ratio: 1;
         }
         .one .waits {
           padding-inline: 7px;
@@ -587,10 +598,10 @@
         <button id="icon">Add to home screen</button>
       </div>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="46" hidden>
+      <aside id="note" data-note="47" hidden>
         <p>
-          <strong>New:</strong> two games. The long net: swim a net round the fish and feed a crowd that has not eaten.
-          Two down the slide: a water slide race for two people on one phone.
+          <strong>New:</strong> two games. The last chest: the whole road is full of thieves, and your neighbours help
+          for gold. Quiet nights at sea: who sleeps where on an old steamship.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -784,7 +795,7 @@
             </div>
             <div class="txt">
               <h2>Harflerle Kurtul</h2>
-              <p>Ne yazarsan onu kullanır. Ona balık gerek. Sen bal, akıl ve bir kıl buluyorsun. 10 sahne.</p>
+              <p>Ne yazarsan onu kullanır. Ona balık gerek. Sen bal, akıl ve bir kıl buluyorsun. 20 sahne.</p>
               <b id="abctr"></b></div
           ></a>
         </li>
@@ -1272,6 +1283,20 @@
               <b id="qui"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="the-last-chest/index.html" data-kind="action"
+            ><div class="pic">
+              <img
+                src="pictures/the-last-chest.jpg"
+                alt="A village road at night from above, hundreds of thieves with sacks on it, neighbours with crossbows beside it, and one open chest full of gold"
+              />
+            </div>
+            <div class="txt">
+              <h2>The last chest</h2>
+              <p>The whole road is full of thieves. You have one thumb, a little gold, and neighbours.</p>
+              <b id="lch"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -1304,6 +1329,44 @@
     </main>
     <script src="../shared/between.js"></script>
     <script>
+      /* The pictures of the tiles on the screen come at once. Those one screen above and below come after them, one at a time, or a slow line
+         would bring all of them late. The others wait until somebody gets near them: tools/site.mjs has put their addresses aside.
+         First of all here: whatever goes wrong further down, the pictures come */
+      const pics = [...document.querySelectorAll("img[data-src]")],
+        close = new Set(),
+        coming = new Set(),
+        expect = (img) => {
+          coming.add(img);
+          img.onload = img.onerror = () => {
+            coming.delete(img);
+            next();
+          };
+        },
+        bring = (img) => {
+          if (!img || img.hasAttribute("src")) return;
+          expect(img);
+          img.src = img.dataset.src;
+        },
+        next = () => {
+          if (!coming.size) bring([...close].find((img) => !img.hasAttribute("src")));
+        },
+        /* f for every tile's picture that comes onto the screen or leaves it, made larger by this much */
+        watch = (rootMargin, f) => {
+          const eye = new IntersectionObserver((all) => all.forEach((e) => f(e.target, e.isIntersecting)), {
+            rootMargin,
+          });
+          for (const img of pics) eye.observe(img);
+        };
+      for (const img of pics) if (img.hasAttribute("src") && !img.complete) expect(img);
+      watch("0px", (img, here) => here && bring(img));
+      watch("100% 0px", (img, here) => {
+        close[here ? "add" : "delete"](img);
+        /* somebody slid past it before it was here: it must not hold up those they look at now */
+        if (!here && coming.delete(img)) img.removeAttribute("src");
+        /* those on the screen have their turn first */
+        setTimeout(next);
+      });
+
       const t = between.text;
       /* how far you got, read from what each game saved in this browser */
       const show = () => {
@@ -1357,8 +1420,8 @@
         set("cozy", sum(read("warm")) ? t("{n} of {all} stars", { n: sum(read("warm")), all: 135 }) : "");
         set("rail", sum(read("train")) ? t("{n} of {all} stars", { n: sum(read("train")), all: 90 }) : "");
         set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 150 }) : "");
-        set("abctr", sum(read("spelltr")) ? t("{n} of {all} stars", { n: sum(read("spelltr")), all: 30 }) : "");
-        set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 30 }) : "");
+        set("abctr", sum(read("spelltr")) ? t("{n} of {all} stars", { n: sum(read("spelltr")), all: 60 }) : "");
+        set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 60 }) : "");
         set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 120 }) : "");
         set(
           "end",
@@ -1401,7 +1464,8 @@
         const sheep = Object.keys(read("sheep")?.done ?? {}).length;
         set("shp", sheep ? t("{n} of {all} fields", { n: sheep, all: 45 }) : "");
         set("evo", sum(read("evorun")) ? t("{n} of {all} stars", { n: sum(read("evorun")), all: 81 }) : "");
-        set("sld", sum(read("twoslide")) ? t("{n} of {all} stars", { n: sum(read("twoslide")), all: 30 }) : "");
+        set("sld", sum(read("twoslide")) ? t("{n} of {all} stars", { n: sum(read("twoslide")), all: 60 }) : "");
+        set("lch", sum(read("chest")) ? t("{n} of {all} stars", { n: sum(read("chest")), all: 36 }) : "");
         set("qui", sum(read("ship")) ? t("{n} of {all} stars", { n: sum(read("ship")), all: 36 }) : "");
         const fish = Object.keys(read("fish")?.done ?? {}).length;
         set("fsh", fish ? t("{n} of {all} seas", { n: fish, all: 35 }) : "");
@@ -1427,7 +1491,7 @@
         if (tile) {
           const got = tile.querySelector("b").textContent;
           card.href = tile.getAttribute("href");
-          card.querySelector("img").src = tile.querySelector("img").getAttribute("src");
+          card.querySelector("img").src = tile.querySelector("img").dataset.src;
           const name = card.querySelector("h2");
           name.textContent = tile.querySelector("h2").textContent;
           name.lang = tile.lang || between.languages.now;
@@ -1742,6 +1806,11 @@
       arrange();
       news();
       waits();
+      /* now that every tile has its place: asked for here, they belong to the page, and the copy for later waits for them, see between.js */
+      for (const img of pics) {
+        const { width, top } = img.getBoundingClientRect();
+        if (width && top < innerHeight) bring(img);
+      }
       addEventListener("pageshow", (e) => {
         show();
         /* the first time it was done already */

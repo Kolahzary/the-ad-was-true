@@ -41,7 +41,24 @@ export const visit = async (page, see, check) => {
   const scenes = await page.evaluate(() =>
     spell.levels.map(({ id, letters, ways, intro }) => ({ id, ways, intro, words: spell.makes(letters) })),
   );
-  check(scenes.length === 10, "there are", scenes.length, "scenes");
+  check(scenes.length === 20, "there are", scenes.length, "scenes");
+  /* whoever has done the first ten sees in the list that there are more, and keeps every star */
+  {
+    const was = await page.evaluate(() => localStorage.spelltr ?? null),
+      old = Object.fromEntries(scenes.slice(0, 10).map((s, i) => [s.id, 1 + (i % 3)]));
+    await page.evaluate((done) => (localStorage.spelltr = JSON.stringify({ done, known: [], seen: true })), old);
+    await page.reload();
+    await page.waitForFunction(() => window.spell?.levels);
+    const list = await page.evaluate(() => document.body.innerText);
+    check(list.includes("10 yeni sahne seni bekliyor!"), "nobody says that there are ten more");
+    check(list.includes("19") && list.includes("60"), "the list doesn't show 19 of 60 stars");
+    await see("ten more", "ten more");
+    const now = await page.evaluate(() => JSON.parse(localStorage.spelltr).done);
+    check(JSON.stringify(now) === JSON.stringify(old), "the stars have changed", JSON.stringify(now));
+    await page.evaluate((was) => (was ? (localStorage.spelltr = was) : localStorage.removeItem("spelltr")), was);
+    await page.reload();
+    await page.waitForFunction(() => window.spell?.levels);
+  }
   for (const { id, ways, words } of scenes) {
     await page.evaluate((id) => spell.go(id), id);
     const cut = await page.evaluate(() => {
@@ -188,6 +205,6 @@ export const visit = async (page, see, check) => {
     Object.keys(JSON.parse(localStorage.spelltr).done).length,
     localStorage.spell,
   ]);
-  check(kept[0] === 10, "only", kept[0], "scenes are kept");
+  check(kept[0] === 20, "only", kept[0], "scenes are kept");
   check(kept[1].includes('"cell":2') && !kept[1].includes("tr-"), "it writes into the English save:", kept[1]);
 };
