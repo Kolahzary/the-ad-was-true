@@ -1,7 +1,7 @@
 // After a race that wasn't won: what cost the most time. The same run once more, looked at piece by piece.
 import { t } from "../../../shared/texts.ts";
 import type { Race } from "./race.ts";
-import { HZ, SPEED, bagsOf, best, newRunner, planStalls, speedOf, step, tap, type Tool } from "./rules.ts";
+import { END, HZ, SPEED, bagsOf, best, newRunner, planStalls, speedOf, step, tap, type Tool } from "./rules.ts";
 
 /** What should have stayed at the stall. */
 const STALL: Record<Tool, string> = {
@@ -19,24 +19,48 @@ const SIGN: Record<Tool, string> = {
   umbrella: "The umbrella at the sign would have been quicker.",
   tray: "The tray at the sign would have been quicker.",
 };
+/** Who has the right thing in the hand so soon after the edge was late, and not wrong. */
+const LATE = 1.5 * HZ;
 export interface Lost {
   secs: number;
   says: string;
 }
+const figure = (n: number) => n.toFixed(1).replace(".", t("."));
 export const lost = (q: Race): Lost[] => {
   const { segs, track } = q,
     from = planStalls(segs),
     r = newRunner(q.first, q.bag),
     out: Lost[] = [];
   let wrong = 0,
+    /* lost by changing before or after the stripes, and not on them */
+    beside = 0,
+    /* with the wrong thing since the edge: late or wrong, that shows when the right one comes */
+    open = 0,
+    edge = 0,
+    early = false,
     i = 0;
   for (let now = 0; r.done < 0 && now < 60 * 240; now++) {
-    for (; q.taps[i]?.[0] === now; i++) tap(segs, r, q.taps[i][1]);
     const s = segs[r.seg],
-      had = [...r.bag];
-    wrong += Math.max(0, 1 - speedOf(segs, r) / SPEED[s.k][best(s.k, had)]) / HZ;
+      right = best(s.k, r.bag);
+    for (; q.taps[i]?.[0] === now; i++) {
+      if (tap(segs, r, q.taps[i][1]) !== "hop") continue;
+      if (r.tool !== right) early ||= s.next !== END && r.tool === best(segs[s.next].k, r.bag);
+      else {
+        if (now - edge <= LATE) beside += open;
+        else wrong += open;
+        open = 0;
+      }
+    }
+    const had = [...r.bag],
+      loss = Math.max(0, 1 - speedOf(segs, r) / SPEED[s.k][right]) / HZ;
+    if (early || (r.change > 0 && r.tool === right)) beside += loss;
+    else open += loss;
     step(segs, r, now);
     if (r.done >= 0 || r.seg === s.i) continue;
+    wrong += open;
+    open = 0;
+    edge = now + 1;
+    early = false;
     /* over an edge: was there something better to hold? */
     const p = from(s.i, had),
       after = s.stall && !had.includes(s.stall) ? had.map((t) => (t === p.hold ? s.stall! : t)) : had,
@@ -48,9 +72,11 @@ export const lost = (q: Race): Lost[] => {
         says: r.seg === s.fork.to ? t("The way of the sign was the slower one.") : t(SIGN[s.fork.tool]),
       });
   }
+  wrong += open;
+  out.push({ secs: beside, says: t("Changing beside the stripes cost you {n} s.", { n: figure(beside) }) });
   out.push({
     secs: wrong,
-    says: t("With the wrong thing in your hand you lost {n} s.", { n: wrong.toFixed(1).replace(".", t(".")) }),
+    says: t("With the wrong thing in your hand you lost {n} s.", { n: figure(wrong) }),
   });
   if (track.shelf)
     out.push({

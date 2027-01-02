@@ -3160,6 +3160,29 @@ const swapStalls = async (page, check, look) => {
   const says = await page.locator("#card").textContent();
   check(says.includes("the better thing to leave at the stall"), "after the wrong swap the card says", says);
   await look("wrong swap");
+  /* always the right thing, but each time a second after the stripes: that is the reason, and not a wrong thing */
+  await page.evaluate(() => fins.start("a4"));
+  await page.click("#off");
+  for (let i = 0; i < 40; i++) {
+    const t = await page.evaluate(() => {
+      const from = fins.race.me.seg;
+      for (let n = 0, past = 0; n < 9000 && fins.mode !== "over"; n++) {
+        fins.tick(1 / 60);
+        const { me, segs } = fins.race;
+        past = me.seg === from ? 0 : past + 1;
+        if (past === 60)
+          return { road: "shoes", down: "shoes", river: "fins", mud: "fins", gap: "umbrella", wind: "umbrella" }[
+            segs[me.seg].k
+          ];
+      }
+      return "";
+    });
+    if (!t) break;
+    await tap(t);
+  }
+  const late = await page.locator("#card").textContent();
+  check(/Changing beside the stripes cost you \d\.\d s\./.test(late), "after changing late the card says", late);
+  await look("beside the stripes");
   /* all five things can be seen before one packs, also with the bars of a browser around the page */
   const { width, height } = page.viewportSize();
   await page.setViewportSize({ width, height: 560 });
