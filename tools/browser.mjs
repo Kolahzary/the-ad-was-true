@@ -8880,18 +8880,23 @@ const underTheFootbridge = async (page, check, look) => {
   check(few > 0 && few < 4 && says.includes("landed on the engine"), "with three at the fire", few, says);
   await look("a few of them");
   /* a broken engine says why, and on a weak bridge it doesn't ask for speed */
-  for (const [id, coal, why] of [
+  for (const [id, coal, why, hands = 0] of [
     ["crowd", 30, "The faster you go under a footbridge"],
     ["trunk", 0, "There was no coal left"],
     ["double", 30, "On a weak bridge you can't be fast"],
+    /* somebody was there to push, and it was too late all the same */
+    ["double", 30, "On a weak bridge you can't be fast", 1],
   ]) {
-    await under(id, 0, 6, coal);
-    await page.evaluate(() => {
+    await under(id, hands, hands ? 1.5 : 6, coal);
+    const over = await page.evaluate(() => {
       for (let n = 0; n < 200 && train.mode !== "over"; n++) train.tick(0.05);
+      return train.mode === "over";
     });
+    check(over, id, hands, "at the engine, and it holds");
     const card = await page.textContent("#card");
     check(card.includes("They got the train") && card.includes(why), id, "says", card);
-    await look(`a broken engine, ${id}`);
+    check(card.includes("nobody pushed them off") === !hands, id, hands, "at the engine, and the card says", card);
+    await look(`a broken engine, ${id}${hands ? ", too late" : ""}`);
   }
   for (const id of ["brake", "trunk", "double", "ends", "street"]) {
     await page.evaluate((id) => (train.go(id), train.tick(0.05)), id);

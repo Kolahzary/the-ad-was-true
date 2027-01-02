@@ -176,7 +176,9 @@ const tips: Record<string, string> = {
   above: "They stand on the footbridge! Faster: two or three at the fire, then most of them miss.",
 };
 const is = (ids: string[]) => (ids.length > 1 ? "are" : "is");
-let warned = new Set<string>();
+let warned = new Set<string>(),
+  /** Has anybody pushed one of those off who sit on the engine now? */
+  heaved = false;
 const tell = (log: Happening[]) => {
   for (const e of log) {
     if (e.what === "shot") {
@@ -193,6 +195,7 @@ const tell = (log: Happening[]) => {
       play("climb");
       tip(`${e.n} ${e.n > 1 ? "were" : "was"} left. Now they hang on the last wagon!`, 4);
     } else if (e.what === "lands") {
+      if (s.top <= e.n) heaved = false;
       play("lands");
       landed = time;
       shake = 7;
@@ -206,6 +209,7 @@ const tell = (log: Happening[]) => {
         4.5,
       );
     } else if (e.what === "heaved") {
+      heaved = true;
       play("push");
       drop(...perch(s.top), 1);
       if (!s.top) tip("The engine is free. Back to the fire!", 2.5);
@@ -219,7 +223,7 @@ const tell = (log: Happening[]) => {
       const where = nextStation(),
         crowd = level.line[s.next - 1];
       told.push(
-        `${where ? `Before ${where}` : "On the last stretch"}: too many sat on the engine, and it broke. ${
+        `${where ? `Before ${where}` : "On the last stretch"}: too many sat on the engine, ${heaved || s.people.some((p) => !p.wagon) ? "" : "nobody pushed them off, "}and it broke. ${
           crowd && slow(crowd)
             ? "On a weak bridge you can't be fast, so have two or three people at the engine to push them off."
             : s.coal < 1
@@ -1281,7 +1285,7 @@ const NEW: Record<string, [(q: Brush) => void, string]> = {
   ],
   above: [
     big("above", 1.9),
-    "A footbridge with a crowd on it. They jump down on the engine, and the faster you are, the fewer hit it. Beside your meals you see how many it would be now. Whoever is at the fire has to push them off before they can stoke again. The gun is no help there.",
+    "A footbridge with a crowd on it. They jump down on the engine, and the faster you are, the fewer hit it. Beside your meals you see how many. Whoever is at the fire pushes them off, and only then stokes on. The gun is no help.",
   ],
   snow: [big("snow"), "In deep snow the fire eats twice as much coal. The orange line shows how far your coal lasts."],
 };
