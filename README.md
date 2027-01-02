@@ -362,7 +362,8 @@ Bugs and ideas for later are in the issues.
   break anything or lose him the way out, the thought in the bubble must always lead on, and every way out is known.
   `node test.mjs table` in its folder prints all words.
 - **Harflerle Kurtul:** the same for the Turkish scenes, with its own rule for what counts as a word. A list in the test says which real words
-  are left out, and why. İ and I are two letters everywhere, also on the keyboard.
+  are left out, and why. İ and I are two letters everywhere, also on the keyboard. Every scene can also be
+  finished with an English keyboard, which has no ı, ş or ç.
 - **برو نون بگیر:** the same for the Persian scenes, with its own rule for what counts as a word. A list in the test says which real words
   are left out, and why. In the browser every scene is won with a finger, and letters from an Arabic keyboard are understood.
 - **The bus that grows:** simulated drivers steer through all 32 days with a loose hand. One who thinks ahead brings everybody

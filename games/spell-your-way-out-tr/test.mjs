@@ -16,6 +16,7 @@ const { V } = await import("../spell-your-way-out/src/version.ts"),
   { AGAIN, never, react, REACTIONS } = await import("../spell-your-way-out/src/reactions.ts"),
   { fits, isThing, makes, THINGS } = await import("../spell-your-way-out/src/things.ts"),
   { LOOKS } = await import("../spell-your-way-out/src/art.ts"),
+  { mean, press } = await import("../spell-your-way-out/src/keys.ts"),
   { NEVER } = await import("./src/words.ts");
 /* THE WORD RULE. A word counts when it stands like this in a Turkish dictionary: a noun or an adjective without an ending, a verb as a
    command (KAÇ, AL). Two letters are enough. No names, no abbreviations, no endings (KAŞI, ATLAR). What somebody can have, be or do on
@@ -310,6 +311,63 @@ assert.deepEqual(
   ["tr-kapi", "tr-ev"],
   "the scenes with C and Ç",
 );
+/* so every scene can be finished with English letters alone. Where both lie on the wheel, the same key again right away gives the other one,
+   and a word that nobody knows is tried with the near letters. A word that is known stays what it is */
+{
+  const real = (w) => isThing(w) || !!REACTIONS[w],
+    spell = (keys, wheel, enter = true) => {
+      let path = [];
+      for (const key of keys) path = press(key, path, wheel) ?? path;
+      return (enter ? mean(path, wheel, real) : path).map((i) => wheel[i]).join("");
+    },
+    /* what is printed on an English keyboard */
+    english = (w) => [...w].map((c) => "iissggoouucc"["IİSŞGĞOÖUÜCÇ".indexOf(c)] ?? c.toLowerCase()).join("");
+  for (const scene of levels) {
+    const { id, letters } = scene,
+      both = /C/.test(letters) && /Ç/.test(letters),
+      /* one way out needs no second press at all */
+      plain = scene.ways.filter((way) => way.every((w) => spell(english(w), letters) === w));
+    assert(plain.length, `${id} can't be finished with English letters`);
+    for (const way of plain) {
+      const S = begin(scene);
+      for (const w of way) play(scene, S, spell(english(w), letters));
+      assert(S.out, `${id}: ${way.join(", ")} in English letters doesn't lead out`);
+    }
+    /* and every word that has an answer can be typed, on both kinds of keyboard */
+    for (const w of [...makes(letters), ...Object.keys(REACTIONS).filter((w) => fits(w, letters))]) {
+      const keys = both ? [...w].map((c) => (c === "Ç" ? "cc" : english(c))).join("") : english(w);
+      assert(/^[a-z]+$/.test(keys), keys);
+      assert.equal(spell(keys, letters), w, `${id}: ${keys}`);
+      assert.equal(spell(w.toLocaleLowerCase("tr"), letters, false), w, `${id}: ${w} on a Turkish keyboard`);
+      assert(!/CÇ|ÇC/.test(w), `${w}: the second press would take a letter away`);
+    }
+  }
+  const kapi = levels.find((s) => s.id === "tr-kapi").letters,
+    ev = levels.find((s) => s.id === "tr-ev").letters;
+  for (const [keys, wheel, word] of [
+    ["kac", kapi, "KAÇ"],
+    ["kacc", kapi, "KAÇ"],
+    ["oçak", kapi, "OCAK"],
+    ["cayci", ev, "ÇAYCI"],
+    ["ccay", ev, "ÇAY"],
+    ["aci", ev, "ACI"],
+    ["acci", ev, "AÇI"],
+    ["cay", ev, "CAY"],
+  ])
+    assert.equal(spell(keys, wheel), word, keys);
+  /* before Enter one sees what the keys gave. A third press goes back, and a letter that the wheel doesn't have changes nothing */
+  for (const [keys, word] of [
+    ["kac", "KAC"],
+    ["kacc", "KAÇ"],
+    ["kaccc", "KAC"],
+    ["kaaz", "KA"],
+  ])
+    assert.equal(spell(keys, kapi, false), word, keys);
+  /* no word at all stays as it was typed */
+  assert.equal(spell("cako", kapi), "CAKO");
+  /* where a letter lies there twice, the second press is that letter, and not the near one */
+  assert.equal(spell("ii", "SİMİT", false), "İİ");
+}
 assert(fits("KIL", "BALIK") && !fits("KİL", "BALIK") && fits("SİM", "SİMİT") && !fits("SIM", "SİMİT"));
 /* ---------- the story ---------- */
 assert(levels.length === 10 && new Set(levels.map((s) => s.id)).size === 10 && chapters.length === 2);

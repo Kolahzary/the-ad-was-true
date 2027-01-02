@@ -93,7 +93,9 @@ export const visit = async (page, see, check) => {
     ["tr-cay", "asik", "AŞIK"],
     ["tr-minibus", "musait", "MÜSAİT"],
     ["tr-kapi", "kac", "KAC"],
+    ["tr-kapi", "kacc", "KAÇ"],
     ["tr-kapi", "kaç", "KAÇ"],
+    ["tr-ev", "ccay", "ÇAY"],
   ]) {
     await page.evaluate((id) => spell.go(id), id);
     await page.evaluate((keys) => {
@@ -102,6 +104,40 @@ export const visit = async (page, see, check) => {
     const word = (await page.textContent("#word")).trim();
     check(word === want, keys, "is taken as", word);
   }
+  /* with Enter a word that nobody knows is tried with the near letters, so these two scenes are finished too. CAY is a word and stays one */
+  for (const [id, words] of [
+    [
+      "tr-kapi",
+      [
+        ["ocak", "OCAK"],
+        ["kac", "KAÇ"],
+      ],
+    ],
+    [
+      "tr-ev",
+      [
+        ["cay", "CAY"],
+        ["cayci", "ÇAYCI"],
+      ],
+    ],
+    ["tr-ev", [["ccay", "ÇAY"]]],
+  ]) {
+    await page.evaluate((id) => spell.go(id), id);
+    for (const [keys, want] of words) {
+      await typed(keys);
+      const word = (await page.textContent("#word")).trim();
+      check(word === want, id, keys, "and Enter is taken as", word);
+      await idle();
+    }
+    check(await page.evaluate(() => !!spell.stage.out), id, "is not left by", words.join(" "));
+  }
+  /* a finger says which letter it means: nothing is changed for it */
+  await page.evaluate(() => spell.go("tr-kapi"));
+  await swipe("KAC");
+  check(
+    (await page.evaluate(() => spell.stage.text)).includes("KAC"),
+    "the finger spelled KAC, and he heard another word",
+  );
   /* every small picture is whole: nothing of it lies on the edge of its canvas */
   await page.evaluate(() => {
     const save = JSON.parse(localStorage.spelltr);
