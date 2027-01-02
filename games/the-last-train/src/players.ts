@@ -13,6 +13,8 @@ export interface Style {
   likes: string[];
   /** Whether the line ahead is looked at. */
   looks: boolean;
+  /** Whoever doesn't care about footbridges: neither fast before one nor anybody against those on the engine. */
+  noabove?: boolean;
 }
 export const RUNNER: Style = {
   slow: 1.6,
@@ -40,8 +42,13 @@ export const plan = (j: Journey, s: State, style: Style): [string, number, numbe
     },
     weak = j.line.find((q) => q.what === "bridge" && q.at + q.long > s.x && s.wagons.length - 1 > q.holds),
     calls = j.line.find((q) => q.what === "waits" && q.at + q.long > s.x && (q.at > s.x || s.waits.length)),
-    /* a tree holds the train long enough for anybody */
-    waits = !!calls && s.tree <= 0 && (calls.at - s.x) / speed < 2 + style.slow,
+    over = j.line.find((q) => q.what === "above" && q.at > s.x && !style.noabove),
+    /* a tree holds the train long enough for anybody, and under a footbridge it goes fast first */
+    waits =
+      !!calls &&
+      s.tree <= 0 &&
+      (calls.at - s.x) / speed < 2 + style.slow &&
+      !(over && over.at < calls.at && style.looks),
     crawl = style.looks && ((!!weak && (weak.at - s.x) / speed < 5) || waits),
     dark = soon("tunnel", 4),
     horde = soon("horde", 16) || s.horde > 0;
@@ -59,14 +66,18 @@ export const plan = (j: Journey, s: State, style: Style): [string, number, numbe
     ? 0
     : s.tree > 0
       ? 3
-      : soon("tree", 4) || R.under(j, s, "hill") || soon("hill", 4)
-        ? 2
-        : s.gap < style.gap && s.coal > 6
+      : !style.noabove && soon("above", 6)
+        ? 3
+        : soon("tree", 4) || R.under(j, s, "hill") || soon("hill", 4)
           ? 2
-          : 1;
+          : s.gap < style.gap && s.coal > 6
+            ? 2
+            : 1;
   if (stokers) wants.push(["engine", 1]);
   if (s.food < 3) wants.push(["kitchen", 1]);
   if ((s.on || horde) && !dark) wants.push(["gun", 1]);
+  /* off the engine with them, unless a tunnel does it soon */
+  if (s.top && !style.noabove && !soon("tunnel", 5)) wants.unshift(["engine", s.top > 2 ? 3 : 2]);
   if (s.on > 4 && s.wagons[last].hp > 14) wants.push(["door", s.on > 8 ? 2 : 1]);
   if (stokers > 1) wants.push(["engine", stokers]);
   if ((s.on || horde) && !dark && !style.run) wants.push(["gun", 2]);
@@ -98,7 +109,7 @@ export const plan = (j: Journey, s: State, style: Style): [string, number, numbe
     if (here.length + had >= n) continue;
     const free = awake.filter((p) => !used.has(p.id) && !here.includes(p) && p.walk <= 0);
     if (!free.length) break;
-    const job = k as string,
+    const job = k === "engine" && s.top ? "door" : (k as string),
       p = free.sort(
         (a, b) => (R.who(b.id).good === job ? 1 : 0) - (R.who(a.id).good === job ? 1 : 0) || b.energy - a.energy,
       )[0],

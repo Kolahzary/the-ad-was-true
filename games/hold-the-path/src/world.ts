@@ -1,5 +1,5 @@
 // The 3D world: island, buildings, crowds, coins and the camera. It only reads the game, it never changes it.
-import { at, onto, HALF, LIMX, RIVER, type Sim, type Site, type Unit } from "./sim";
+import { at, CART, onto, HALF, LIMX, PUSH, RIVER, type Sim, type Site, type Unit } from "./sim";
 import type { Build } from "./maps";
 import * as M from "./models";
 import { figures, t } from "../../../shared/kit";
@@ -334,11 +334,11 @@ export const load = (g: Sim) => {
   /* trees and rocks */
   const snow = g.def.id === "snow",
     kinds = [
-      g.def.id === "desert"
+      g.def.id === "desert" || g.def.id === "shore"
         ? M.palm(th.tree, th.tree2)
         : g.def.id === "lava"
           ? M.dead(th.tree)
-          : g.def.id === "blossom" || g.def.id === "autumn"
+          : g.def.id === "blossom" || g.def.id === "autumn" || g.def.id === "dusk"
             ? M.crown(th.tree, th.tree2)
             : g.def.id === "night"
               ? M.mushroom(th.tree, th.tree2)
@@ -378,7 +378,7 @@ export const load = (g: Sim) => {
   G.add(lev.castle);
   lev.forts = g.forts.map((f, i) => {
     const big = i === g.forts.length - 1,
-      m: any = new T.Mesh(f.roll ? M.rollingFort(big) : M.fort(big), lam);
+      m: any = new T.Mesh(f.roll ? M.rollingFort(big) : M.fort(big, g.def.iron), lam);
     if (f.roll) {
       const w = M.wheel();
       for (const [x, z] of [
@@ -443,6 +443,32 @@ export const load = (g: Sim) => {
     return P;
   });
   lev.bridge = null;
+  lev.cart = null;
+  if (g.def.iron) {
+    lev.cart = new T.Mesh(M.cart(), lam);
+    const w = M.wheel();
+    for (const [x, z] of [
+      [-0.66, -0.5],
+      [0.66, -0.5],
+      [-0.66, 0.5],
+      [0.66, 0.5],
+    ]) {
+      const k = new T.Mesh(w, lam);
+      k.position.set(x, 0.36, z);
+      k.scale.setScalar(0.6);
+      lev.cart.add(k);
+    }
+    /* how near one has to be */
+    lev.near = own(
+      new T.Mesh(
+        new T.RingGeometry(PUSH - 0.16, PUSH, 40).rotateX(-Math.PI / 2),
+        new T.MeshBasicMaterial({ color: "#fff", transparent: true, opacity: 0.8, depthWrite: false }),
+      ),
+    );
+    lev.near.renderOrder = 2;
+    lev.cart.visible = lev.near.visible = false;
+    G.add(lev.cart);
+  }
   if (g.river) {
     const R = g.river,
       a = at(g.path, R.s - 1),
@@ -466,7 +492,7 @@ export const building = (g: Sim, s: Site) => {
     lev.group.remove(P.b);
     P.b = null;
   }
-  if (!s.level || s.type === "bridge") return;
+  if (!s.level || s.type === "bridge" || s.type === "cart") return;
   const b = (P.b = new T.Group()),
     m = new T.Mesh(M.HOUSE[s.type](s.level - 1), lam);
   b.add(m);
@@ -573,6 +599,22 @@ const sign: Record<Build, (g: CanvasRenderingContext2D) => void> = {
     g.arc(0, 20, 44, Math.PI * 1.13, Math.PI * 1.87);
     g.stroke();
     for (const x of [-20, 0, 20]) g.fillRect(x - 3, -22 + Math.abs(x) * 0.3, 6, 26);
+  },
+  cart: (g) => {
+    g.fillRect(-34, 4, 62, 10);
+    for (const x of [-26, 2]) g.fillRect(x, -22, 22, 23);
+    g.fillRect(-12, -46, 22, 21);
+    g.lineWidth = 7;
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(28, 8);
+    g.lineTo(44, -8);
+    g.stroke();
+    for (const x of [-20, 16]) {
+      g.beginPath();
+      g.arc(x, 24, 11, 0, TAU);
+      g.fill();
+    }
   },
   smith: (g) => {
     g.beginPath();
@@ -898,6 +940,25 @@ export const draw = (g: Sim, dt: number, alpha: number, look?: { x: number; y: n
       n = g.river!.open ? M.PLANKS : Math.floor((1 - s.left / s.full) * M.PLANKS);
     lev.bridge.geometry.setDrawRange(0, (lev.bridge.geometry.attributes.position.count / M.PLANKS) * n);
     lev.bridge.visible = n > 0;
+  }
+  if (lev.cart) {
+    const c = g.cart;
+    lev.cart.visible = !!c;
+    lev.near.visible = !!c && !c.push;
+    if (c) {
+      const p = at(g.path, c.s, 0),
+        q = at(g.path, c.s + 0.6, 0);
+      lev.cart.position.set(c.x, c.push && !c.stop ? Math.abs(Math.sin(t * 16)) * 0.03 : 0, -c.y);
+      lev.cart.rotation.y = -Math.atan2(q.x - p.x, q.y - p.y);
+      lev.cart.rotation.z = c.hit > 0 ? Math.sin(t * 60) * 0.05 : 0;
+      for (const k of lev.cart.children) k.rotation.x = -c.s * 2.8;
+      lev.near.position.set(c.x, 0.05, -c.y);
+      const k = still ? 1 : 1 + Math.sin(t * 4) * 0.04;
+      lev.near.scale.set(k, 1, k);
+      sh(c.x, c.y, 1.05);
+      if (c.hp < CART.hp) bar(c.x, 2.7, c.y, 1.5, c.hp / CART.hp, "#ff8a1f");
+      if (Math.random() < dt * 14) spray(c.x, c.y, 2.1, 1, ["#ffc928", "#ff8a1f"], 0.5, 0.05);
+    }
   }
   g.forts.forEach((f, i) => {
     const m = lev.forts[i];

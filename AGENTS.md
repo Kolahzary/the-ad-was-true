@@ -25,7 +25,7 @@ Leave the main checkout on `main` and work in a worktree of your own: `git workt
 1. **An issue** says what is wrong or wanted, with numbers, and ends with "Done when ...". Look first whether there is one.
 2. **One branch and one pull request** for it. The last commit message ends with `Closes #N`.
 3. **Checks**: `pnpm test`, `pnpm types`, `pnpm browser`, and your own eyes on the changed page at 360x640 and 412x915. Never weaken or skip a test.
-4. **Comments:** `node tools/comments.mjs <number>` shows what is open. Whoever opened the pull request answers **every** comment and closes it, also one
+4. **Comments:** `node tools/comments.mjs <number>` shows what is open, and what was said in general. No tool holds a pull request back for the second kind, so read it yourself. Whoever opened the pull request answers **every** comment and closes it, also one
    that is wrong. See below. No review comes by itself: automatic ones cost money, so nobody asks for one without the owner's yes.
 5. **Publishing** is a push to `main`. GitHub takes only commits whose check `tests` is green. The skill `publish` has the steps.
 

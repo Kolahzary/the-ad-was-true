@@ -228,7 +228,9 @@ const draw = (dt: number) => {
       A.bubble(g, q, q.x, q.y - (far ? 8 : 26), big * (far ? 0.84 : 0.92), time, left(q));
     else if (q.is === "later" && (far || q.door[0] !== q.x || q.door[1] !== q.y)) later(q, far ? big : 1);
   if (far) {
-    for (const h of s.holes) if (h.shut.what !== "works" && h.shut.what !== "tide") A.warning(g, h, big);
+    for (const h of s.holes)
+      if (h.shut.what !== "works" && h.shut.what !== "tide")
+        A.warning(g, h, big * (h.shut.bridge === undefined ? 1 : 1.25));
     /* here you are */
     const r = 26 * big * (1 + Math.sin(time * 5) * 0.08);
     g.beginPath();
@@ -243,7 +245,11 @@ const draw = (dt: number) => {
   for (const f of floats) {
     f.t += dt;
     g.globalAlpha = clamp(3 - f.t * 2.4, 0, 1);
-    A.words(g, f.what, f.x, f.y - f.t * 34, f.size, f.c, 5);
+    /* over the people, but a long one never leaves the screen */
+    g.font = `800 ${f.size}px 'Baloo 2'`;
+    const side = W / 2 / cam.k,
+      half = Math.min(side, g.measureText(f.what).width / 2 + 4);
+    A.words(g, f.what, clamp(f.x, cam.x - side + half, cam.x + side - half), f.y - f.t * 34, f.size, f.c, 5);
     g.globalAlpha = 1;
   }
   floats = floats.filter((f) => f.t < 1.25);
@@ -270,7 +276,8 @@ const glow = (x: number, y: number, r: number, a: number) => {
 const left = (p: Person) => (p.by ? clamp((p.by - s.t) / p.by, 0, 1) : 0);
 /** Somebody who will come with the train: a pale sign on the map. */
 /** Days on which something happens at a certain time have the line of the day on the map too. */
-const timed = () => !!day.shut?.some((h) => h.what === "tide") || day.fares.some((f) => f.then?.at);
+const timed = () =>
+  !!day.shut?.some((h) => h.what === "tide" || h.bridge !== undefined) || day.fares.some((f) => f.then?.at);
 const later = (p: Person, k: number) => {
   g.globalAlpha = 0.6;
   A.bubble(g, p, p.x, p.y - 8, k * 0.85, time, 0);
@@ -362,6 +369,23 @@ const line = (l: number) => {
       }
       g.restore();
     }
+  /* a bridge in its colour for as long as it is shut, the left one above and the right one below */
+  for (const h of day.shut ?? [])
+    if (h.bridge !== undefined) {
+      const a = x + (w * Math.max(0, h.from)) / day.dark,
+        b = x + (w * Math.min(day.dark, h.from + h.long)) / day.dark,
+        top = y + h.bridge * 7;
+      g.save();
+      g.beginPath();
+      g.roundRect(x, y, w, 14, 7);
+      g.clip();
+      g.fillStyle = A.BRIDGE[h.bridge];
+      g.fillRect(a, top, b - a, 7);
+      A.line(g, [a, top, a, top + 7], C.ink, 2);
+      A.line(g, [b, top, b, top + 7], C.ink, 2);
+      A.line(g, [a, y + 7, b, y + 7], C.ink, 1.4);
+      g.restore();
+    }
   g.beginPath();
   g.roundRect(x, y, w, 14, 7);
   g.strokeStyle = C.ink;
@@ -369,8 +393,9 @@ const line = (l: number) => {
   g.stroke();
   const ball = day.fares.find((f) => f.then?.at);
   if (ball) {
-    if (ball.by) A.ball(g, x + (w * ball.by) / day.dark, y + 7, 7);
-    A.ball(g, x + (w * ball.then!.at!) / day.dark, y + 7, 7, true);
+    const mark = ball.to === "G" ? A.note : A.ball;
+    if (ball.by) mark(g, x + (w * ball.by) / day.dark, y + 7, 7);
+    mark(g, x + (w * ball.then!.at!) / day.dark, y + 7, 7, true);
   }
   for (const [t, n] of [
     [day.three, 3],
@@ -394,6 +419,8 @@ const line = (l: number) => {
 const bars = () => {
   /* seats: who sits there wants to go where */
   const seats = A.seating(s),
+    /* which seats are upstairs matters only where somebody wants to sit there */
+    up = s.people.some((p) => p.who === "view") ? seats.length - R.count(s, "roof") * 2 : Infinity,
     row = perRow(),
     rows = Math.ceil(seats.length / row),
     h = rows * 32 + 14,
@@ -407,6 +434,12 @@ const bars = () => {
   seats.forEach((p, i) => {
     const cx = bx + 21 + (i % row) * 29,
       cy = by + 23 + Math.floor(i / row) * 32;
+    if (i >= up) {
+      g.beginPath();
+      g.roundRect(cx - 14.5, cy - 15, 29, 30, 5);
+      g.fillStyle = "rgba(255,157,74,.5)";
+      g.fill();
+    }
     if (p) {
       if (p.via.length) A.glasses(g, p.via[0], cx, cy + 1, 1.05);
       else A.sign(g, p.to, cx, cy, 12.5, 0);
@@ -563,12 +596,31 @@ const tell = (log: Happening[]) => {
       } else if (w && free >= R.SIZE[w.who] && !R.friends(s, w)) {
         pop(h.x, h.y - 60, t(w.who === "cat" ? "a DOG!" : "a CAT!"), "#ffb0a0");
         say(t(w.who === "cat" ? "“Not with that dog in there.”" : "“Not with that cat in there.”"));
+      } else if (w && w.who === "view" && !R.fitting(s, w)) {
+        const none = !R.count(s, "roof");
+        pop(h.x, h.y - 60, t(none ? "only upstairs!" : "upstairs is full!"), "#ffb0a0");
+        /* an upper deck may still come, or never again today */
+        const may = day.grow.slice(s.grown).some(([, ups, back]) => !back && ups.includes("roof"));
+        if (none)
+          say(
+            t(
+              may
+                ? "“I'd like to see something. Come back with an upper deck!”"
+                : "“No upper deck? Then I'd rather walk.”",
+            ),
+          );
+      } else if (w && w.who === "piano" && !R.fitting(s, w)) {
+        pop(h.x, h.y - 60, t("needs a wagon!"), "#ffb0a0");
+        say(t("“The piano needs a wagon of its own.”"));
       } else pop(h.x, h.y - 60, free && w ? t("needs {n} seats", { n: R.SIZE[w.who] }) : t("full!"), "#ffb0a0");
     } else if (h.what === "bell") {
       const w = s.holes.find((q) => q.is === "soon")?.shut.what;
       play(w === "ducks" ? "quack" : w === "parade" ? "band" : w === "tide" ? "sea" : "bell");
+      const both = s.holes.filter((q) => q.shut.bridge !== undefined && q.is !== "open").length > 1;
+      if (both) say(t("Now both bridges are shut for a while."));
+      else if (w === "market") say(t("They're putting up the market on the bridge."));
       if (w === "tide") say(t("The sea is coming."));
-      if (w === "parade") say(t("Here comes the parade."));
+      if (w === "parade" && !both) say(t("Here comes the parade."));
     } else if (h.what === "shut") {
       if (s.holes.some((q) => q.is === "shut" && q.shut.what === "train")) play("train");
     } else if (h.what === "honk") play("honk");
@@ -576,7 +628,14 @@ const tell = (log: Happening[]) => {
       const f = day.fares[h.p.i];
       if (f.then?.at) {
         if (log.find((q) => q.what === "arrive") === h) play("whistle");
-        say(t("The match is over. Everybody wants to go home."), 4);
+        say(
+          t(
+            f.to === "G"
+              ? "The concert is over. Everybody wants to go home."
+              : "The match is over. Everybody wants to go home.",
+          ),
+          4,
+        );
       } else {
         play("arrive");
         say(t(f.then ? "“Done! Can you take me with you?”" : "Somebody got off the train."));
@@ -711,6 +770,17 @@ const LOSE: Record<Grow, string> = {
   engine: "All the seats stay, but slower.",
   brakes: "It takes longer to stop, and to get on and off.",
 };
+/** Who can only come along with this: it stands on the card. */
+const asks = (u: Grow) => {
+  const who = u === "roof" ? "view" : u === "wagon" ? "piano" : "",
+    n = s.people.filter((p) => p.who === who && p.is === "wait").length;
+  if (!n) return "";
+  return `<em>${
+    who === "view"
+      ? t(n === 1 ? "One of them only rides upstairs." : "{n} of them only ride upstairs.", { n })
+      : t(n === 1 ? "A piano needs one of its own." : "{n} pianos need one each.", { n })
+  }</em>`;
+};
 const grow = () => {
   mode = "grow";
   stick = null;
@@ -718,7 +788,7 @@ const grow = () => {
   const all = [...new Set(s.choice!)],
     back = s.giving;
   card(
-    `<h2>${t(back ? "Something goes back" : "The bus grows!")}</h2><p>${back ? t("It was only borrowed. What can you do without?") : t("{n} coins. What will it be?", { n: s.coins })}</p><div class="ups">${all.map((u) => `<button data-up="${u}"><canvas data-u="${u}"></canvas><div><b>${t(UPS[u][0])}</b><span>${t(back ? LOSE[u] : UPS[u][1])}</span></div></button>`).join("")}</div>`,
+    `<h2>${t(back ? "Something goes back" : "The bus grows!")}</h2><p>${back ? t("It was only borrowed. What can you do without?") : t("{n} coins. What will it be?", { n: s.coins })}</p><div class="ups">${all.map((u) => `<button data-up="${u}"><canvas data-u="${u}"></canvas><div><b>${t(UPS[u][0])}</b><span>${t(back ? LOSE[u] : UPS[u][1])}</span>${asks(u)}</div></button>`).join("")}</div>`,
   );
   for (const c of $("card").querySelectorAll<HTMLCanvasElement>("canvas")) picture(c, c.dataset.u as Grow);
   for (const b of $("card").querySelectorAll<HTMLElement>("[data-up]"))
@@ -789,9 +859,16 @@ const finish = () => {
     if (next) $("nx").onclick = () => go(next.id);
   } else {
     between.lost();
-    const n = out.length;
+    const n = out.length,
+      /* who was left because the bus never had the right place for them */
+      never = (who: R.Who) => out.some((p) => p.who === who && p.is === "wait") && !R.room(s, who),
+      why = never("view")
+        ? t("Who wants to see something only gets on when there is an upper deck.")
+        : never("piano")
+          ? t("A piano only gets on when there is a wagon.")
+          : t(some(day.lost ?? LOST));
     card(
-      `<h2>${t("The last lamp is on")}</h2><p>${t(n === 1 ? "One of them has to walk home." : "{n} of them have to walk home.", { n })} ${t(some(day.lost ?? LOST))}</p><button class="go" id="ag">${t("Try the day again")}</button><div class="two"><button id="lv">${t("Days")}</button></div>`,
+      `<h2>${t("The last lamp is on")}</h2><p>${t(n === 1 ? "One of them has to walk home." : "{n} of them have to walk home.", { n })} ${why}</p><button class="go" id="ag">${t("Try the day again")}</button><div class="two"><button id="lv">${t("Days")}</button></div>`,
     );
   }
   $("ag").onclick = () => go(day.id);

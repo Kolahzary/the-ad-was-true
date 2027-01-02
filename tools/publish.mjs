@@ -7,8 +7,9 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openComments } from "./comments.mjs";
+import { general, openComments, said } from "./comments.mjs";
 import { lock } from "./lock.mjs";
+import { result } from "./patience.mjs";
 
 const [number, really] = process.argv.slice(2),
   run = (...a) => execFileSync(a[0], a.slice(1), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim(),
@@ -22,13 +23,15 @@ if (!/^\d+$/.test(number ?? "") || (really && really !== "--publish"))
   stop("like this, with the number of the pull request: node tools/publish.mjs 371 [--publish]");
 /* what GitHub has, not what lies here: a branch on this computer may be older or newer than what was tested */
 const head = () => {
-  const [state, base, sha, branch, own] = api(
+  const [state, base, sha, branch, own, draft] = api(
     `pulls/${number}`,
-    '[.state, .base.ref, .head.sha, .head.ref, (.head.repo.full_name == .base.repo.full_name | tostring)] | join(" ")',
+    '[.state, .base.ref, .head.sha, .head.ref, (.head.repo.full_name == .base.repo.full_name | tostring), (.draft | tostring)] | join(" ")',
   ).split(" ");
   if (state !== "open") stop(`pull request ${number} is ${state}`);
   if (base !== "main") stop(`pull request ${number} goes to ${base}, not to main`);
   if (own !== "true") stop(`pull request ${number} comes from somebody else: the owner decides about it`);
+  if (draft === "true")
+    stop(`pull request ${number} is a draft, and drafts are not tested: first \`gh pr ready ${number}\``);
   return { sha, branch };
 };
 const { sha, branch } = head(),
@@ -92,6 +95,12 @@ const tests = () => {
     throw e;
   }
 };
+/** GitHub has a run of the tests for this commit that waits for machines or is working. Meanwhile the check itself is missing. */
+const running = () =>
+  api(
+    `actions/workflows/tests.yml/runs?head_sha=${commit}`,
+    '[.workflow_runs[] | select(.status != "completed")] | length',
+  ) !== "0";
 /** Is something else still looking at this commit? A review somebody asked for is one of these checks. */
 const looking = () =>
   api(
@@ -107,6 +116,8 @@ const answered = () => {
     );
 };
 
+const heard = general(said(number));
+if (heard) console.log(heard);
 const fitted = fits();
 console.log(run("git", "log", "--oneline", `origin/main..${commit}`));
 if (!really) {
@@ -134,11 +145,7 @@ for (let round = 1; ; round++) {
     if (round > 3) stop("not published: main moves on all the time. Somebody pushes without tools/publish.mjs");
     onTop();
   }
-  let now = tests();
-  for (let i = 0; i < 120 && ["missing", "queued", "in_progress", "waiting", "pending"].includes(now); i++) {
-    await pause();
-    now = tests();
-  }
+  const now = await result({ tests, running, pause });
   if (now !== "success") stop(`not published, tests: ${now}`);
   let still = looking();
   for (let i = 0; i < 60 && still; i++) {

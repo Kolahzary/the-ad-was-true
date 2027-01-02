@@ -1,6 +1,6 @@
 // The maps: where the path runs, where the orc forts stand, and what can be built where.
 // Units: x from -9 to 9, y from 0 (our castle) upwards to the orc camp. `s` is the distance walked along the path.
-export type Build = "barracks" | "tower" | "cannon" | "wall" | "mine" | "smith" | "bridge";
+export type Build = "barracks" | "tower" | "cannon" | "wall" | "mine" | "smith" | "bridge" | "cart";
 export interface Theme {
   ground: string;
   ground2: string;
@@ -43,6 +43,10 @@ export interface MapDef {
   /** a river across the path (0..1), and how many coins of the bridge the orcs build in a second */
   river?: number;
   bridge?: number;
+  /** orcs without gold: what lies about is all there is, so many coins on the way to each fort */
+  poor?: number[];
+  /** forts with an iron gate: only the powder cart breaks them */
+  iron?: boolean;
   /** which orcs come: [kind, share, from which fort on] */
   foes: [string, number, number][];
   power: number;
@@ -168,6 +172,42 @@ const STORM: Theme = {
   tree: "#4c5f46",
   tree2: "#6d7f55",
   rock: "#5b616b",
+};
+const SHORE: Theme = {
+  ground: "#dfd6b4",
+  ground2: "#d1c79f",
+  path: "#b9a98a",
+  path2: "#a89877",
+  edge: "#f4efd8",
+  sea: "#4f9fa6",
+  sky: "#dfeeea",
+  tree: "#8a7f63",
+  tree2: "#a89c7a",
+  rock: "#9a948a",
+};
+const RUST: Theme = {
+  ground: "#a9a48f",
+  ground2: "#9a9480",
+  path: "#c98f6a",
+  path2: "#b67d59",
+  edge: "#dcc9b0",
+  sea: "#37677c",
+  sky: "#cfdbe0",
+  tree: "#5d7a5e",
+  tree2: "#86a06f",
+  rock: "#75706f",
+};
+const DUSK: Theme = {
+  ground: "#8a6f9a",
+  ground2: "#7c628c",
+  path: "#e3b594",
+  path2: "#d0a181",
+  edge: "#ffb98a",
+  sea: "#4b3f86",
+  sky: "#f3a98f",
+  tree: "#5a4a86",
+  tree2: "#c56f92",
+  rock: "#5f5480",
 };
 
 export const MAPS: MapDef[] = [
@@ -591,6 +631,143 @@ export const MAPS: MapDef[] = [
       ["archer", 0.8, 0],
       ["brute", 0.8, 0],
       ["thief", 0.3, 0],
+    ],
+  },
+  {
+    id: "shore",
+    name: "Poor orcs",
+    hint: "These orcs carry no gold. What lies about is all there is.",
+    theme: SHORE,
+    airy: true,
+    power: 1.8,
+    waves: 0.9,
+    raids: 0.6,
+    par: 420,
+    line: [
+      [2, -3],
+      [3, 5],
+      [-4, 13],
+      [-4, 21],
+      [4, 28],
+      [4, 37],
+      [-3, 46],
+      [0, 54],
+    ],
+    forts: [0.36, 0.68, 1],
+    fortHp: [1.5, 1.5, 1.3],
+    poor: [58, 60, 60],
+    sites: [
+      ["barracks", 0.07, 0],
+      ["tower", 0.13, 0],
+      ["smith", 0.18, 0],
+      ["cannon", 0.26, 0],
+      ["wall", 0.2, 0],
+      ["barracks", 0.42, 1],
+      ["tower", 0.48, 1],
+      ["cannon", 0.55, 1],
+      ["smith", 0.45, 1],
+      ["barracks", 0.74, 2],
+      ["tower", 0.78, 2],
+      ["cannon", 0.86, 2],
+    ],
+    foes: [
+      ["grunt", 4, 0],
+      ["runner", 1, 0],
+      ["archer", 0.7, 1],
+      ["brute", 0.6, 1],
+    ],
+  },
+  {
+    id: "rust",
+    name: "Iron gate",
+    hint: "Only powder opens an iron gate. Walk beside the cart to push it.",
+    theme: RUST,
+    purse: 80,
+    airy: true,
+    power: 2.4,
+    waves: 1.15,
+    raids: 0.7,
+    par: 480,
+    line: [
+      [-1, -3],
+      [-3, 5],
+      [4, 13],
+      [-4, 22],
+      [4, 31],
+      [-3, 41],
+      [0, 49],
+    ],
+    forts: [0.55, 1],
+    iron: true,
+    sites: [
+      ["barracks", 0.07, 0],
+      ["cart", 0.16, 0, { at: [6.4, 9] }],
+      ["mine", 0.1, 0],
+      ["tower", 0.15, 0],
+      ["tower", 0.24, 0],
+      ["smith", 0.14, 0],
+      ["tower", 0.33, 0],
+      ["barracks", 0.3, 0],
+      ["cart", 0.54, 1],
+      ["tower", 0.6, 1],
+      ["tower", 0.68, 1],
+      ["barracks", 0.55, 1],
+      ["tower", 0.78, 1],
+    ],
+    foes: [
+      ["grunt", 4, 0],
+      ["runner", 1, 0],
+      ["archer", 1, 0],
+      ["brute", 0.8, 0],
+    ],
+  },
+  {
+    id: "dusk",
+    name: "The last powder",
+    hint: "Poor orcs and three iron gates. Save enough for the cart.",
+    theme: DUSK,
+    purse: 60,
+    airy: true,
+    power: 1.7,
+    waves: 0.76,
+    raids: 0.6,
+    par: 430,
+    line: [
+      [2, -3],
+      [3, 5],
+      [-4, 13],
+      [-4, 21],
+      [4, 29],
+      [4, 38],
+      [-4, 47],
+      [-3, 55],
+      [2, 62],
+    ],
+    forts: [0.34, 0.67, 1],
+    iron: true,
+    poor: [63, 73, 71],
+    sites: [
+      ["barracks", 0.07, 0],
+      ["cart", 0.13, 0],
+      ["tower", 0.13, 0],
+      ["smith", 0.16, 0],
+      ["tower", 0.25, 0],
+      ["tower", 0.2, 0],
+      ["barracks", 0.24, 0],
+      ["cart", 0.38, 1],
+      ["barracks", 0.4, 1],
+      ["tower", 0.47, 1],
+      ["tower", 0.52, 1],
+      ["cart", 0.7, 2],
+      ["barracks", 0.72, 2],
+      ["tower", 0.79, 2],
+      ["tower", 0.84, 2],
+    ],
+    foes: [
+      ["grunt", 4, 0],
+      ["runner", 1, 0],
+      ["archer", 1, 0],
+      ["brute", 0.8, 0],
     ],
   },
 ];

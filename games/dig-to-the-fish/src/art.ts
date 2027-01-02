@@ -489,6 +489,51 @@ export const door = (g: G2, bar: readonly number[], who: number, gone: number) =
   }
   g.restore();
 };
+/** A sponge in a gap. Dry it sits at the first end and the gap is open; the more it has drunk (0 to 1), the more of it is filled. */
+export const sponge = (g: G2, bar: readonly number[], drunk: number) => {
+  const [ax, ay, bx, by, r] = bar,
+    gap = Math.hypot(bx - ax, by - ay) + 2 * r,
+    long = mix(gap * 0.34, gap + 3, drunk),
+    half = mix(r * 0.95, r + 5, drunk);
+  g.save();
+  g.translate(ax, ay);
+  g.rotate(Math.atan2(by - ay, bx - ax));
+  g.translate(-r - 1.5, 0);
+  /* bumps all around, always the same ones */
+  g.beginPath();
+  const n = Math.max(3, Math.round(long / 9));
+  g.moveTo(0, -half + 3);
+  for (let i = 0; i < n; i++)
+    g.quadraticCurveTo((long * (i + 0.5)) / n, -half - 2.5, (long * (i + 1)) / n, -half + (i === n - 1 ? 3 : 1));
+  g.quadraticCurveTo(long + 3, 0, long, half - 3);
+  for (let i = n; i > 0; i--)
+    g.quadraticCurveTo((long * (i - 0.5)) / n, half + 2.5, (long * (i - 1)) / n, half - (i === 1 ? 3 : 1));
+  g.closePath();
+  g.fillStyle = "#c6dc4e";
+  g.fill();
+  g.save();
+  g.clip();
+  g.fillStyle = "#3fb4a6";
+  g.globalAlpha = clamp(drunk, 0, 1);
+  g.fillRect(-4, -half - 4, long + 8, 2 * half + 8);
+  g.globalAlpha = 1;
+  g.fillStyle = "rgba(255,255,255,.45)";
+  g.fillRect(-4, -half - 1, long + 8, 3);
+  g.fillStyle = "rgba(35,18,59,.2)";
+  g.fillRect(-4, half - 3.5, long + 8, 6);
+  g.fillStyle = "rgba(35,18,59,.55)";
+  for (let x = 5, i = 0; x < long - 2; x += 6.5, i++) {
+    g.beginPath();
+    g.ellipse(x, (spot(i, 2) - 0.5) * half * 1.1, 1.3 + spot(i, 7) * 1.2, 1.2 + spot(i, 5), 0, 0, TAU);
+    g.fill();
+  }
+  g.restore();
+  g.strokeStyle = C.ink;
+  g.lineWidth = 2.4;
+  g.lineJoin = "round";
+  g.stroke();
+  g.restore();
+};
 /** What it thinks of: a drop. */
 export const wish = (g: G2, x: number, y: number, time: number) => {
   const b = Math.sin(time * 3) * 1.5;

@@ -409,6 +409,8 @@ const happened = (e: Event) => {
       save.done[level] = Math.max(save.done[level] ?? 0, run.hearts);
       markWon(save, level);
       store(save);
+      /* what was missed just before is over */
+      $("say").textContent = "";
       snd.win();
       world.cheer(run);
     } else if (!ad) {

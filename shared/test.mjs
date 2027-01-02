@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { FACES, LEVELS, SETS, counted, faceOf } from "../tools/faces.mjs";
 import { lock } from "../tools/lock.mjs";
+import { result } from "../tools/patience.mjs";
 import { begin, parts, through } from "../tools/parts.mjs";
 import { basedOn } from "../tools/texts.mjs";
 import { frames } from "./frames.ts";
@@ -131,6 +132,7 @@ const NEVER_LOST = [
   "fins-or-shoes",
   "magicians-rings",
   "spell-your-way-out",
+  "spell-your-way-out-tr",
   "spell-your-way-out-fa",
   "the-long-net",
   "the-mending-shop",
@@ -206,6 +208,17 @@ for (const g of GAMES) {
     "a tile without a title or text",
     tiles(),
   );
+  /* on no start page two games have the same name: a game made in one language stands beside the translated name of another */
+  for (const l of ["en", "tr", "fa"]) {
+    const texts = l === "en" ? {} : JSON.parse(read(`site/texts/${l}.json`)),
+      names = tiles().map((t) => (t.only ? t.title : (texts[t.title] ?? t.title)));
+    ok(
+      new Set(names).size === names.length,
+      l,
+      "two games are called",
+      names.filter((n, i) => names.indexOf(n) < i),
+    );
+  }
 }
 
 /* ---------- the copy for offline: on the website, never in the app ---------- */
@@ -261,7 +274,7 @@ for (const [src, want] of [
   /* sent through a chat, it may come back with words around it and broken into lines */
   for (const c of [code, `My games: ${code} bye`, code.replace(/(.{40})/g, "$1\n")])
     ok(JSON.stringify((await unpack(c)).saves) === JSON.stringify(saves), "came back different");
-  ok(describe(saves) === "239 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
+  ok(describe(saves) === "243 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
   ok(describe({}) === "nothing yet", "nothing is", describe({}));
 
   const says = async (c) =>
@@ -358,15 +371,48 @@ for (const [src, want] of [
   Object.assign(s, { day: at("a", 8), "day-a": { t: 5 } });
   ok(days.of(s, "a").kept.t === 8 && days.all(s).join() === "a", "the older day of two", s);
 
+  /* a level that an older version can't know never stands under the name that it reads, and is still the one to go on with */
+  {
+    const towns = unfinished(
+        "day",
+        (d) => [d.map, d.kept],
+        (map, kept) => ({ map, kept }),
+        (id) => id.length === 1,
+        (id) => id > "m",
+      ),
+      q = { done: {}, day: null },
+      has = (what, day, others, last) => {
+        const got = Object.keys(q).filter((k) => k.includes("-"));
+        ok(JSON.stringify(q.day) === JSON.stringify(day) && got.join() === others, what, q);
+        ok(JSON.stringify(towns.last(q)) === JSON.stringify(last), what, "and the last one is", towns.last(q));
+      };
+    towns.hold(q, at("a", 1));
+    has("an old level", at("a", 1), "", at("a", 1));
+    towns.hold(q, at("x", 2));
+    has("a newer one after it", null, "day-a,late-x", at("x", 2));
+    towns.hold(q, at("x", 3));
+    ok(towns.of(q, "x").kept.t === 3 && towns.of(q, "a").kept.t === 1 && !towns.of(q, "y"), "the two are", q);
+    towns.hold(q, at("b", 4));
+    has("an old one after that", at("b", 4), "day-a,late-x", at("b", 4));
+    towns.drop(q, "b");
+    has("the newer one is the last again", null, "day-a,late-x", at("x", 3));
+    towns.drop(q, "x");
+    has("the newer one is won", at("a", 1), "", at("a", 1));
+    towns.drop(q, "a");
+    has("none is left", null, "", null);
+  }
+
   /* they go along to another device, and nothing broken comes in */
   const saves = JSON.parse(read("shared/saves.json")).saves,
     goes = (k, more) => k in collect({ [k]: JSON.stringify({ ...saves[k], ...more }) });
   ok(goes("glade", { "day-road": saves.glade.day.kept }), "a day on another map stays behind");
   ok(goes("doctor", { "game-mill": saves.doctor.game }), "another town stays behind");
+  ok(goes("doctor", { "late-kin": { ...saves.doctor.game, town: "kin" } }), "a newer town stays behind");
   for (const [k, more] of [
     ["glade", { "day-road": { t: 3 } }],
     ["glade", { "day-road": null }],
     ["doctor", { "game-mill": { town: "mill", did: "dawn" } }],
+    ["doctor", { "late-kin": { town: "kin", did: "dawn" } }],
     ["zombies", { half: { day: 20816, did: 312 } }],
     ["zombies", { half: { did: "0312" } }],
     ["boss", { half: { day: 20816, did: 13 } }],
@@ -501,7 +547,7 @@ for (const [src, want] of [
     doctor = (more) => ({ done: {}, strange: { won: 0, n: 1 }, game: null, ...more }),
     stands = (key, a, b, want) => {
       const got = JSON.parse(both({ [key]: JSON.stringify(a) }, { [key]: JSON.stringify(b) })[key]),
-        only = Object.fromEntries(Object.entries(got).filter(([k]) => /^(day|game)(-|$)/.test(k)));
+        only = Object.fromEntries(Object.entries(got).filter(([k]) => /^(day|game|late)(-|$)/.test(k)));
       is(key, a, b, want);
       ok(Object.keys(only).join() === Object.keys(want).join(), key, "has", only, "not", want);
     };
@@ -554,6 +600,52 @@ for (const [src, want] of [
     doctor({ game: visit("mill"), "game-harbour": visit("harbour") }),
     { game, "game-mill": visit("mill", 0, ["dawn", "evening"]) },
   );
+  /* a newer town never comes to the front: an older version would not find it. The further one stays there as well, and won is won */
+  const kin = (...did) => visit("kin", 0, did);
+  for (const turn of [(a, b) => [a, b], (a, b) => [b, a]]) {
+    stands("doctor", ...turn(doctor({}), doctor({ "late-kin": kin("dawn") })), { game: null, "late-kin": kin("dawn") });
+    stands("doctor", ...turn(doctor({ game }), doctor({ "late-kin": kin("dawn") })), { game, "late-kin": kin("dawn") });
+    stands("doctor", ...turn(doctor({ "late-kin": kin("dawn") }), doctor({ "late-kin": kin("dawn", "evening") })), {
+      game: null,
+      "late-kin": kin("dawn", "evening"),
+    });
+    {
+      const once = JSON.stringify(doctor({ "late-kin": kin("dawn") })),
+        won = JSON.stringify(doctor({ done: { kin: 2 } })),
+        on = JSON.stringify(doctor({ done: { mill: 1 }, "late-kin": kin("dawn") })),
+        [a, b] = turn(won, on),
+        got = JSON.parse(weave({ doctor: once }, { doctor: a }, { doctor: b }).doctor);
+      ok(!("late-kin" in got) && got.done.kin === 2 && got.game === null, "a newer town that was won is back", got);
+    }
+  }
+  /* an app up to 1.20 throws the stars of newer towns away. They stand a second time beside `done`, and come back from there: with what that
+     app has changed, whoever asks, and the most stars of two */
+  {
+    const { again, twice } = await import("./again.js"),
+      won = doctor({ done: { mill: 2, kin: 3 }, "won-kin-3": true }),
+      after = doctor({ done: { mill: 3 }, "won-kin-3": true }),
+      less = doctor({ done: { kin: 1, stub: 2 }, "won-kin-1": true, "won-stub-2": true }),
+      go = (...a) => JSON.parse(weave(...a.map((v) => ({ doctor: JSON.stringify(v) }))).doctor).done;
+    for (const got of [go(won, won, after), go(won, after, won)])
+      ok(got.kin === 3 && got.mill === 3, "the stars of a newer town are gone", got);
+    for (const got of [go({}, after, less), go({}, less, after)])
+      ok(got.kin === 3 && got.stub === 2 && got.mill === 3, "two devices together have", got);
+    const q = { done: { kin: 1 } };
+    twice(q, "the-last-one", 2);
+    twice(q, "kin", 3);
+    ok(JSON.stringify(again(q)) === '{"kin":3,"the-last-one":2}' && q.done.kin === 1, "the stars are", again(q));
+    for (const q of [
+      null,
+      undefined,
+      {},
+      { done: null },
+      { "won-kin-3": "yes" },
+      { "won-kin-7": true },
+      { "won-": true },
+    ])
+      ok(JSON.stringify(again(q)) === "{}", "stars out of nothing", q);
+    ok(collect({ doctor: JSON.stringify(won) }).doctor, "a win that stands twice stays behind");
+  }
   /* damaged here, one town under the name of another: the good one from there */
   for (const there of [{ game: visit("mill") }, { game, "game-mill": visit("mill") }])
     stands("doctor", doctor({ game, "game-mill": visit("market") }), doctor(there), {
@@ -778,7 +870,7 @@ for (const g of GAMES) ok(all(g).includes("between.played("), g, "does not say t
   ok(shut.between.last() === null, "a private window");
 }
 /** The start page with these saves: the text on the card (null: no card) and on the tiles. The page's own script runs on a few stand-in elements. */
-const start = (stored) => {
+const start = (stored, { host = "a.b", navigator = {} } = {}) => {
   const html = read("site/index.html"),
     el = () => ({
       textContent: "",
@@ -825,7 +917,8 @@ const start = (stored) => {
   });
   const w = {
     localStorage: stored,
-    location: { host: "a.b", pathname: "/index.html" },
+    location: { host, pathname: "/index.html" },
+    navigator,
     addEventListener: (n, f) => {
       (on[n] ??= []).push(f);
     },
@@ -834,7 +927,7 @@ const start = (stored) => {
     document: {
       getElementById: id,
       /* the order of the tiles and the hearts on them are looked at in a browser, see "hearts" in tools/browser.mjs */
-      querySelectorAll: (q) => ({ "[data-like]": [], "#more [data-like]": [], "#more button": [] })[q] ?? tiles, // prettier-ignore
+      querySelectorAll: (q) => ({ "[data-like]": [], "#more [data-like]": [], "#more button": [], ".mine [data-send]": [] })[q] ?? tiles, // prettier-ignore
       querySelector: () => null,
       createElement: () => list(),
     },
@@ -848,6 +941,7 @@ const start = (stored) => {
     fire: (n, e = {}) => (on[n] ?? []).forEach((f) => f(e)),
     marked: () => tiles.filter((t) => t.marked).map((t) => t.href.split("/")[0]),
     note: () => !ids.note.hidden,
+    sends: !ids.share.hidden,
     read: () => ids.noted.on.click(),
     card: card.hidden
       ? null
@@ -883,6 +977,12 @@ const start = (stored) => {
     "army-and-gates/index.html | pictures/army-and-gates.jpg | Army and gates | You have just started",
   );
   is(on("picnic-panic"), "picnic-panic/index.html | pictures/picnic-panic.jpg | Picnic Panic | Wave 5 is waiting");
+  /* the game on the card can be sent where there is a way to do it, and not in the app, which knows none yet */
+  const last = { ...old, lastGame: '{"game":"pull-the-pin","at":""}' },
+    sends = (navigator, host) => start(last, { navigator, host }).sends;
+  ok(sends({ share() {} }) && sends({ clipboard: {} }), "the website can't send a game");
+  ok(!sends({}), "a button to send that does nothing");
+  ok(!sends({ clipboard: {} }, "appassets.androidplatform.net"), "the app has a button to send");
   const picnic = (more) => on("picnic-panic", "", { picnicBest: "7", ...more })?.split(" | ")[3];
   is(picnic({}), "2 of 33 stars");
   is(picnic({ picnicTables: '{"done":{"fork":3},"runs":{},"at":"wasps"}' }), "5 of 33 stars");
@@ -912,6 +1012,7 @@ const start = (stored) => {
       "keep-them-warm",
       "the-last-train",
       "spell-your-way-out",
+      "spell-your-way-out-tr",
       "spell-your-way-out-fa",
       "the-bus-that-grows",
       "one-week-at-the-court",
@@ -952,6 +1053,7 @@ const start = (stored) => {
       warm: ___,
       train: ____,
       spell: _____,
+      spelltr: _spelltr,
       bus: ______,
       court: _______,
       bar: ________,
@@ -1230,7 +1332,7 @@ for (const [what, more, persisted, game, want] of [
 
 /* ---------- new levels in a game that somebody had finished ---------- */
 {
-  const { waiting } = await import("./more.js"),
+  const { finishedAt, waiting } = await import("./more.js"),
     order = ["a", "b", "c", "d", "e", "f"],
     n = (won, sets = [2, 1, 3]) => waiting(Object.fromEntries([...won].map((id) => [id, 1])), order, sets);
   ok(n("") === 0 && waiting(undefined, order, [2, 4]) === 0, "a new player hears of new levels");
@@ -1244,6 +1346,11 @@ for (const [what, more, persisted, game, want] of [
   ok(n("b") === 0 && n("ac") === 0, "it says so to somebody who left one out");
   ok(n("abcdef", [6]) === 0 && n("ab", [6]) === 0, "a game with one set has new levels");
   ok(waiting({ a: 0, b: 2 }, order, [2, 4]) === 0, "a level with nothing behind it counts as won");
+  const at = (won, sets = [2, 1, 3]) => finishedAt(Object.fromEntries([...won].map((id) => [id, 1])), order, sets);
+  ok(at("abcdef") === 6 && at("abcdef", [6]) === 6, "all won, and it is not finished", at("abcdef"));
+  ok(at("abc") === 3 && at("ab") === 2, "finished before it got more", at("abc"), at("ab"));
+  ok(at("abd") === 0 && at("abcd") === 0 && at("abe") === 0, "gone on with the new ones", at("abd"), at("abcd"));
+  ok([at(""), at("a"), at("b"), at("ac"), at("ab", [6]), finishedAt(undefined, order, [6])].every((n) => n === undefined), "never finished"); // prettier-ignore
   let said = "";
   try {
     counted("a-game", 7, [2, 4]);
@@ -1252,6 +1359,37 @@ for (const [what, more, persisted, game, want] of [
   }
   ok(/a-game has 7 levels.*speaks of 6 \(2 \+ 4\)/.test(said), "nobody hears that SETS was forgotten", said);
   counted("a-game", 6, [2, 4]);
+}
+
+{
+  /* publishing waits as long as GitHub still works on the tests, tools/patience.mjs: [what the check says, is there a run] look after look */
+  const waits = async (...looks) => {
+    let i = 0;
+    const at = () => {
+      const look = looks[Math.min(i, looks.length - 1)];
+      if (look === "away") throw new Error("GitHub is away");
+      return look;
+    };
+    const now = result({ tests: () => at()[0], running: () => at()[1], pause: async () => void i++ });
+    return [await now.catch((e) => e.message), i];
+  };
+  const late = Array.from({ length: 300 }, () => ["missing", true]);
+  const [won, looks] = await waits(...late, ["success", false]);
+  ok(won === "success" && looks === 300, "publishing gives up while the tests wait for machines:", won, looks);
+  ok((await waits(...late, ["failure", false]))[0] === "failure", "red tests are not seen after a long wait");
+  ok((await waits(["success", false]))[1] === 0, "it waits although the tests are green");
+  const [none, after] = await waits(["missing", false]);
+  ok(none !== "success" && after === 40, "without a run it waits", after, "looks:", none);
+  const [never, all] = await waits(["missing", true]);
+  ok(never !== "success" && all === 720, "a run that never ends holds the lock for", all, "looks:", never);
+  /* GitHub or the internet away for a moment: go on. Away for longer: say so */
+  const away = (n) => Array(n).fill("away");
+  const [back] = await waits(["missing", true], ...away(4), ["missing", true], ...away(4), ["success", false]);
+  ok(back === "success", "publishing gives up when GitHub is away for a moment:", back);
+  const [gone, tried] = await waits(["missing", true], ...away(5), ["success", false]);
+  ok(gone === "GitHub is away" && tried === 5, "GitHub is away, and publishing waits on:", gone, tried);
+  const [, dull] = await waits(...Array(20).fill(["missing", false]), "away", ["missing", false]);
+  ok(dull === 41, "a question that failed counts as a look without a run:", dull);
 }
 
 {

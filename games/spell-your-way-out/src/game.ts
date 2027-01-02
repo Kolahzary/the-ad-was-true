@@ -16,11 +16,12 @@ import {
   still,
 } from "../../../shared/kit";
 import { figures, t } from "../../../shared/texts";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { cast, icon } from "./figures";
+import { mean, press } from "./keys";
 import { water } from "./places";
-import { begin, goal, leadsOut, now, perform, starsFor } from "./play";
+import { begin, carried, goal, leadsOut, now, perform, starsFor } from "./play";
 import { never, react, REACTIONS } from "./reactions";
 import type { Scene } from "./moves";
 import { mood, play, pluck, wake } from "./sound";
@@ -49,6 +50,8 @@ let scene: Scene = levels[0],
   /** Which letters are chosen, by their place, and whether a finger is drawing them. */
   path: number[] = [],
   swiping = false,
+  /** Whether the last letter came from a keyboard. */
+  typed = false,
   at: [number, number] | null = null,
   /** How near the finger came to each letter of a swipe. */
   near = new Map<number, number>(),
@@ -68,6 +71,8 @@ const store = () => keep(V.save, JSON.stringify(save));
 const bits = makeBits();
 const { C, mix, spot } = A;
 const all = () => makes(scene.letters);
+/** What he carries from the scene before. */
+const his = () => carried(scene, S);
 /** The letters that are there. A missing one comes last, so the places of the others stay the same. */
 const have = () => now(scene, S);
 const one = (w: string) => THINGS[w].same ?? w;
@@ -178,6 +183,7 @@ const word = () => path.map((i) => scene.letters[i]).join("");
 /** A word letter by letter, or in one piece where letters join. */
 const pieces = (w: string) => (V.joined && w ? [w] : [...w]);
 const paint = (bad = false) => {
+  hold();
   const w = $("word"),
     tapped = path.length && !swiping && mode === "play";
   w.classList.toggle("bad", bad);
@@ -193,7 +199,7 @@ const paint = (bad = false) => {
       : "") +
     (path.length || film || mode !== "play" || S.out
       ? ""
-      : help > 2
+      : help > 2 && aim()?.[1] !== his()
         ? [...(aim()?.[1] ?? "")].map((c, i) => `<b class="ghost">${i < help - 2 ? c : ""}</b>`).join("")
         : Object.keys(save.done).length
           ? ""
@@ -210,6 +216,23 @@ const paint = (bad = false) => {
       b.setAttribute("aria-label", none ? t("Missing letter") : scene.letters[i]);
     }
   }
+};
+/** The button with what he carries. It moves until somebody has been through a scene with it, and when it is what helps now. */
+let inHand = "";
+const hold = () => {
+  const b = $("carry"),
+    w = mode === "play" ? his() : "";
+  show("carry", !!w);
+  if (!w) return;
+  if (w !== inHand) {
+    small(b.querySelector("canvas")!, w);
+    b.setAttribute("aria-label", t("Use what he carries: {thing}", { thing: w }));
+    inHand = w;
+  }
+  b.classList.toggle(
+    "ready",
+    !film && !S.out && (help > 1 ? aim()?.[1] === w : !levels.some((q) => q.carry && save.done[q.id])),
+  );
 };
 const count = (up = false) => {
   const b = $("count"),
@@ -241,7 +264,11 @@ const caption = () => {
   if (el.textContent !== t) el.textContent = t;
   el.classList.toggle("think", thinking);
 };
+const real = (w: string) => isThing(w) || !!REACTIONS[w];
 const submit = () => {
+  if (typed) path = mean(path, have(), real);
+  /* that word has had its joke already: with the near letters it may be something he can hold */
+  if (typed && spelled.has(word())) path = mean(path, have(), isThing);
   const w = word();
   if (w.length < 2) {
     drop();
@@ -254,17 +281,21 @@ const submit = () => {
   }
   spell(w);
 };
-const spell = (w: string) => {
+/** Instead of a word: he uses what he carries. It is no find, so nothing counts. */
+const CARRIED = "@";
+const spell = (q: string) => {
+  const w = q === CARRIED ? his() : q;
+  if (!w) return;
   idle = 0;
   last = w;
   thinking = false;
-  if (isThing(w) && fits(w, have())) {
+  if (q === CARRIED || (isThing(w) && fits(w, have()))) {
     drop();
     said.push(w);
     film = perform(scene, S, w, { x: S.hero.x, y: S.hero.y, face: S.hero.face });
     S.text = "";
     paint();
-    const fresh = !knows(w);
+    const fresh = q !== CARRIED && !knows(w);
     if (fresh && mode === "play") {
       const was = aim()?.[1];
       save.known.push(`${scene.id}.${one(w)}`);
@@ -315,7 +346,7 @@ const spell = (w: string) => {
 };
 /** After a word that didn't help: when he has tried enough, he thinks about it. */
 const nudge = () => {
-  const need = [3, 6, 9][help] ?? 99;
+  const need = !help && scene.soon?.(S) ? 1 : ([3, 6, 9][help] ?? 99);
   if (tries >= need && mode === "play" && !S.out) helpNext(true);
 };
 /** Hints cost nothing: first what he thinks, then a picture, then the letters one by one. Also for the rest of the things, once he has been out. */
@@ -328,7 +359,7 @@ const helpNext = (alone = false) => {
     return;
   }
   const [line, w] = to;
-  help = Math.min(help + 1, 2 + w.length);
+  help = Math.min(help + 1, w === his() ? 2 : 2 + w.length);
   idle = 0;
   play("think");
   say(line, help > 1 ? 7 : 6, true);
@@ -551,6 +582,7 @@ const setUp = (q: Scene) => {
 const only = (...on: string[]) => {
   for (const el of ["menu", "hud", "desk", "card", "ad"]) show(el, on.includes(el));
   for (const el of ["hint", "mix"]) show(el, !on.includes("ad"));
+  if (on.includes("ad")) show("carry", false);
 };
 const go = (id: string) => {
   wake();
@@ -585,9 +617,7 @@ const menu = () => {
   S.text = "";
   caption();
   list.paint(scene.id);
-  const more = levels.slice(V.old ?? levels.length);
-  if (more.length && save.done[levels[V.old! - 1].id] && !more.some((q) => save.done[q.id]))
-    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new scenes are waiting!", { n: more.length })}<br>`);
+  tellMore(save, (n) => t("{n} new scenes are waiting!", { n }));
   tellUpdated(save, $("chapters"));
 };
 const win = () => {
@@ -748,8 +778,9 @@ const letterAt = (x: number, y: number, far: number, any = false): number => {
 };
 let down: { id: number; first: number; moved: boolean } | null = null;
 const playing = () => mode === "play" && !S.out;
-const add = (i: number) => {
-  path.push(i);
+const add = (i: number, before = path) => {
+  typed = false;
+  path = [...before, i];
   pluck(path.length - 1);
   paint();
 };
@@ -803,12 +834,12 @@ const moved = (x: number, y: number) => {
 /** The letters a swipe means. When they make no word, but do without the one or two that it only brushed, those are left out. */
 const meant = (): number[] => {
   const text = (p: number[]) => p.map((i) => scene.letters[i]).join(""),
-    real = (p: number[]) => p.length > 1 && (isThing(text(p)) || !!REACTIONS[text(p)]);
-  if (real(path)) return path;
+    fine = (p: number[]) => p.length > 1 && real(text(p));
+  if (fine(path)) return path;
   const brushed = path.slice(1, -1).filter((i) => (near.get(i) ?? 0) > 9),
     less = [...brushed.map((i) => [i]), ...brushed.flatMap((i, k) => brushed.slice(k + 1).map((j) => [i, j]))]
       .map((out) => path.filter((i) => !out.includes(i)))
-      .find(real);
+      .find(fine);
   return less ?? path;
 };
 addEventListener("pointerup", (e) => {
@@ -867,13 +898,16 @@ addEventListener("keydown", (e) => {
   if (!playing()) return;
   if (/^\p{L}$/u.test(k)) {
     wake();
-    const i = [...have()].findIndex((c, n) => c === (V.key ?? ((q) => q.toUpperCase()))(k) && !path.includes(n));
-    if (i >= 0) {
+    /* a key that is held down doesn't go back and forth between two near letters */
+    if (e.repeat && V.near) return;
+    const next = press(k, path, have());
+    if (next) {
       /* Enter shall take the word now, and not press the button that was used last */
       (document.activeElement as HTMLElement | null)?.blur();
       swiping = false;
       idle = 0;
-      add(i);
+      add(next.pop()!, next);
+      typed = true;
     } else play("no");
   } else if (k === "Backspace") {
     path.pop();
@@ -888,6 +922,12 @@ const button = (id: string, f: () => void) => {
 };
 button("home", menu);
 button("count", open);
+button("carry", () => {
+  if (!playing()) return;
+  drop();
+  if (film) queue = CARRIED;
+  else spell(CARRIED);
+});
 button("mix", () => {
   if (!playing()) return;
   play("whoosh");
@@ -913,10 +953,13 @@ const tick = (dt: number) => {
     const n = (queue || path.length) && mode === "play" ? 4 : 1,
       /* the film in the ad is a bit faster */
       step = Math.min(dt, 0.05) * (mode === "ad" ? 1.4 : 1);
-    const had = have();
+    const had = have(),
+      held = his();
     for (let i = 0; i < n && film; i++) if (film.next(step).done) after();
     /* the missing letter is on the wheel as soon as he has it */
     if (have() !== had) paint();
+    /* and what he swapped is in the frame at once */
+    if (his() !== held) hold();
   }
   if (S.text && S.textT > 0 && mode !== "list" && (S.textT -= dt) <= 0 && !film) S.text = "";
   if (!S.text) thinking = false;

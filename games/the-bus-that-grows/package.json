@@ -17,6 +17,13 @@
       "tip",
       "lost"
     ],
+    "wishes.ts": [
+      "title",
+      "blurb",
+      "name",
+      "tip",
+      "lost"
+    ],
     "main.ts": [
       "BUMPED",
       "UPS",

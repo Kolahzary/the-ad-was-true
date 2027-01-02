@@ -60,6 +60,7 @@ export const person = (g: G, b: Body, t: number) => {
 /** What everybody looks like who is a word, and what he does himself, as a small picture around 0, 0. */
 const ACTS: Record<string, [A.Pose, A.Mood, string?]> = {
   YES: ["stand", "happy"],
+  NOD: ["stand", "fine"],
   SWAP: ["up", "wow"],
   SING: ["up", "sing"],
   SPIN: ["fall", "dizzy"],
@@ -93,11 +94,12 @@ export const icon = (g: G, w: string, t = 1) => {
     does = ACTS[what];
   if (who || does) {
     g.save();
-    g.scale(0.56, 0.56);
+    const s = d.small?.s ?? 0.56;
+    g.scale(s, s);
     A.person(g, {
       look: who ?? "hero",
       x: 0,
-      y: 37,
+      y: d.small ? d.small.y / s : 37,
       face: 1,
       pose: does?.[0] ?? "stand",
       mood: does?.[1] ?? (what === "OPERA" ? "sing" : "happy"),

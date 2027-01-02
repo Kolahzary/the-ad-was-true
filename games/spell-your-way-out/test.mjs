@@ -1,7 +1,7 @@
 // Plays every word in every state a scene can be in, without a page.
 import assert from "node:assert/strict";
 import { levels, chapters } from "./src/scenes.ts";
-import { begin, goal, leadsOut, now, perform, starsFor } from "./src/play.ts";
+import { begin, carried, goal, leadsOut, now, perform, starsFor } from "./src/play.ts";
 import { AGAIN, never, react, REACTIONS } from "./src/reactions.ts";
 import "./src/words.ts";
 import { fits, makes, THINGS } from "./src/things.ts";
@@ -86,7 +86,8 @@ for (const scene of levels) {
   const all = makes(scene.letters);
   assert(all.length >= 4, `${scene.id} has only ${all.length} things`);
   for (const w of all) assert(THINGS[w].say.length > 2 && THINGS[w].say.length < 62, `${w}: no line, or a long one`);
-  for (const w in scene.words) assert(fits(w, scene.letters) && THINGS[w], `${scene.id}: ${w} can't be spelled`);
+  /* everything he carries here at some time */
+  const bag = new Set();
   assert(scene.intro.length < 78, `${scene.id}: long beginning`);
   /* every state that words can lead to */
   const seen = new Map([["", []]]),
@@ -95,18 +96,25 @@ for (const scene of levels) {
   while (todo.length) {
     const key = todo.shift(),
       order = seen.get(key);
-    let letters = "";
+    let letters = "",
+      hand = "";
     states++;
     {
       const S = begin(scene);
       for (const w of order) for (const _ of steps(scene, S, w));
       letters = now(scene, S);
+      hand = carried(scene, S);
+      if (hand) bag.add(hand);
+      assert(
+        !hand || (THINGS[hand] && !fits(hand, scene.letters) && scene.words[hand]),
+        `${scene.id}: ${hand} in his hand`,
+      );
       for (const w of Object.keys(REACTIONS).filter((w) => fits(w, letters))) {
         assert.equal(reacts(scene, S, w, 0), REACTIONS[w].say);
         reactions++;
       }
     }
-    for (const w of Object.keys(THINGS).filter((w) => fits(w, letters))) {
+    for (const w of Object.keys(THINGS).filter((w) => fits(w, letters) || w === hand)) {
       const { S, sec, said } = run(scene, order, w);
       plays++;
       assert(said.length || S.out, `${scene.id} ${w}: nobody says anything`);
@@ -125,10 +133,30 @@ for (const scene of levels) {
       assert(i < 4, `${scene.id}: the thoughts lead nowhere from ${key || "the beginning"}`);
       const S = path.length ? run(scene, path.slice(0, -1), path.at(-1)).S : begin(scene),
         [line, word] = scene.stuck(S);
-      assert(line.length < 82 && THINGS[word] && fits(word, now(scene, S)), `${scene.id}: bad thought`);
+      assert(
+        line.length < 82 && THINGS[word] && (fits(word, now(scene, S)) || word === carried(scene, S)),
+        `${scene.id}: bad thought`,
+      );
       path.push(word);
       at = after.get(`${at}>${word}`);
     }
+  }
+  for (const w in scene.words)
+    assert(THINGS[w] && (fits(w, scene.letters) || bag.has(w)), `${scene.id}: ${w} can't be used`);
+  /* what he carries is never enough by itself, or a tap would do */
+  if (scene.carry) {
+    assert(carried(scene, begin(scene)), `${scene.id}: his hands are empty`);
+    assert(after.get(`>${carried(scene, begin(scene))}`) !== "OUT", `${scene.id}: out with one tap`);
+  }
+  /* what he gets in one scene is what he carries in the next */
+  if (scene.carry) {
+    const next = levels[levels.indexOf(scene) + 1];
+    for (const way of scene.ways)
+      assert.equal(
+        carried(scene, run(scene, way.slice(0, -1), way.at(-1)).S),
+        next ? carried(next, begin(next)) : "",
+        `${scene.id}: he leaves with something else`,
+      );
   }
   for (const way of scene.ways) {
     /* whoever leaves while he walks out has won: that is known with the last letter, and not before */
@@ -191,10 +219,12 @@ for (const scene of levels) {
 }
 for (const [w, t] of Object.entries(THINGS)) {
   if (t.kind === "guest" && t.who) assert(LOOKS[t.who], `${w}: nobody looks like that`);
-  assert(levels.some((s) => fits(w, s.letters)) || t.same, `${w} is never used`);
+  assert(levels.some((s) => fits(w, s.letters) || s.words[w]) || t.same, `${w} is never used`);
   assert(!t.same || THINGS[t.same], w);
 }
 /* words that are no things: they never count, and each has an answer of its own */
+/* the only two of 265 everyday words on the wheels that he had never heard of */
+for (const w of ["TACO", "CENT"]) assert(REACTIONS[w], w);
 for (const [w, { sort, say }] of Object.entries(REACTIONS)) {
   assert(/^[A-Z]+$/.test(w) && !THINGS[w], `${w} is a thing, or no word`);
   assert(!levels.some((s) => makes(s.letters).includes(w) || s.words[w]), `${w} counts`);
@@ -230,11 +260,11 @@ assert.deepEqual(
   "there are more or fewer things on a card than before",
 );
 assert.deepEqual(
-  levels.slice(25).map((s) => makes(s.letters).length),
+  levels.slice(25, 40).map((s) => makes(s.letters).length),
   [13, 13, 9, 9, 9, 18, 17, 7, 7, 7, 5, 7, 14, 8, 14],
   "there are more or fewer things on a new card than before",
 );
-assert(chapters.length === 8 && levels.length === 40 && new Set(levels.map((s) => s.id)).size === 40);
+assert(chapters.length === 10 && levels.length === 50 && new Set(levels.map((s) => s.id)).size === 50);
 assert.deepEqual(
   levels.filter((s) => s.late).map((s) => s.letters.at(-1)),
   ["W", "B", "H"],

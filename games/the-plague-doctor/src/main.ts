@@ -1,5 +1,6 @@
 // The plague doctor: the night with the patients, the morning, the day on the map, and the menus. The rules are in rules.ts.
 import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, starRow } from "../../../shared/kit";
+import { again, twice } from "../../../shared/again";
 import { unfinished } from "../../../shared/unfinished";
 import { figures, t } from "../../../shared/texts";
 import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
@@ -28,11 +29,14 @@ interface Save {
   /** The town the doctor is in. Those in the middle of other towns stand beside it: shared/unfinished.ts. */
   game: Game | null;
 }
+/** A town that the app 1.20 doesn't know: it had seventeen. This number stays, also when more towns come. */
+const isNew = (id: string) => TOWNS.findIndex((t) => t.id === id) >= 17;
 const games = unfinished<Game>(
   "game",
   (q) => [q.town, q],
   (_, q) => q as Game,
   (id) => id === "strange" || TOWNS.some((t) => t.id === id),
+  (id) => isNew(id),
 );
 let save: Save = { done: {}, seen: false, strange: { won: 0, n: 1 }, game: null },
   town: Town = TOWNS[0],
@@ -634,6 +638,8 @@ const end = () => {
       between.feel?.("win");
     } else {
       save.done[town.id] = Math.max(save.done[town.id] ?? 0, got);
+      /* an app up to 1.20 forgets the stars of newer towns */
+      if (isNew(town.id)) twice(save, town.id, got);
       markWon(save, town.id);
     }
     store();
@@ -770,8 +776,9 @@ const menu = () => {
   serving = null;
   air.day = false;
   pages("menu");
-  const got = Object.values(save.done).reduce((a, b) => a + b, 0),
-    G = save.game,
+  /* only the towns there are here: the save may know newer ones */
+  const got = TOWNS.reduce((a, q) => a + (save.done[q.id] ?? 0), 0),
+    G = games.last(save),
     next = TOWNS.find((q) => !save.done[q.id]) ?? TOWNS[TOWNS.length - 1],
     name = (id: string) => t(id === "strange" ? "The strange town" : TOWNS.find((q) => q.id === id)!.name),
     dayOf = (q: Game) => Math.min(q.did.filter((a) => a === "dawn").length + 1, 9),
@@ -1072,8 +1079,9 @@ const tidy = (q: Save): Save => {
       Object.entries(q).filter(([k, v]) => !k.startsWith("game-") || begun(v)?.town === k.slice(5)),
     ),
     done: Object.fromEntries(
-      Object.entries(q.done && typeof q.done === "object" ? q.done : {})
-        .filter(([k, v]) => TOWNS.some((t) => t.id === k) && num(v))
+      /* a town that nobody knows here comes from a newer version, and its stars stay. Those that an older one threw away come back */
+      Object.entries(again({ ...q, done: q.done && typeof q.done === "object" ? q.done : {} }))
+        .filter(([, v]) => num(v))
         .map(([k, v]) => [k, Math.min(3, num(v))]),
     ),
     seen: !!q.seen,
@@ -1082,7 +1090,14 @@ const tidy = (q: Save): Save => {
   };
 };
 const boot = async () => {
-  save = tidy(saved("doctor", save));
+  const was = saved("doctor", save);
+  save = tidy(was);
+  /* stars that an older app threw away are back, and every star of a newer town stands twice. At once, so that the start page and other devices
+     know it, too */
+  const before = JSON.stringify(save);
+  for (const [id, n] of Object.entries(save.done)) if (isNew(id)) twice(save, id, n);
+  if (JSON.stringify(save) !== before || Object.keys(save.done).some((id) => !was.done?.[id]))
+    keep("doctor", JSON.stringify(save));
   const odd = games.of(save, "strange");
   if (odd) save.strange.n = Math.max(1, odd.n);
   $("parts").innerHTML = I.WORDS.map(() => "<button></button>").join("");

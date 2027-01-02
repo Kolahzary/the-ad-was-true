@@ -1,4 +1,5 @@
 // The thing of the day: the same for everybody.
+import { t } from "../../../shared/texts.ts";
 import type { Thing } from "./things.ts";
 import { DAILY } from "./things.ts";
 import { random } from "./shards.ts";
@@ -6,28 +7,28 @@ import { luck } from "./luck.ts";
 
 const DISH: [Thing["job"] & { kind: "dish" }, string][] = (
   [
-    ["plate", "sea", "The blue plate"],
-    ["cup", "berries", "The breakfast cup"],
-    ["tile", "cat", "The cat on the wall"],
-    ["jug", "lemons", "The lemon jug"],
-    ["plate", "map", "The old map"],
-    ["egg", "bands", "The painted egg"],
-    ["tile", "lake", "The view of the lake"],
-    ["plate", "night", "The moon plate"],
-    ["tile", "sun", "The garden sun"],
-    ["cup", "checks", "The picnic cup"],
+    ["plate", "sea", t("The blue plate")],
+    ["cup", "berries", t("The breakfast cup")],
+    ["tile", "cat", t("The cat on the wall")],
+    ["jug", "lemons", t("The lemon jug")],
+    ["plate", "map", t("The old map")],
+    ["egg", "bands", t("The painted egg")],
+    ["tile", "lake", t("The view of the lake")],
+    ["plate", "night", t("The moon plate")],
+    ["tile", "sun", t("The garden sun")],
+    ["cup", "checks", t("The picnic cup")],
   ] as const
 ).map(([shape, paint, name]) => [{ kind: "dish", shape, paint, n: 7, turns: true }, name]);
-const GLASS = ["The skylight", "The garden door", "The bathroom window", "The lamp by the stairs"];
+const GLASS = [t("The skylight"), t("The garden door"), t("The bathroom window"), t("The lamp by the stairs")];
 const ENGINE = [
-  ["mill", "The mill on the roof"],
-  ["fan", "The hat with the fan"],
-  ["clock", "The kitchen clock"],
-  ["boat", "The bath boat"],
-  ["coffee", "The pepper mill"],
-  ["train", "The birthday train"],
-  ["lamp", "The night light"],
-  ["robot", "The helper"],
+  ["mill", t("The mill on the roof")],
+  ["fan", t("The hat with the fan")],
+  ["clock", t("The kitchen clock")],
+  ["boat", t("The bath boat")],
+  ["coffee", t("The pepper mill")],
+  ["train", t("The birthday train")],
+  ["lamp", t("The night light")],
+  ["robot", t("The helper")],
 ] as const;
 /** What is in the box of a day, without looking whether it can be made. */
 export const plan = (day: number, seed: number): Thing => {

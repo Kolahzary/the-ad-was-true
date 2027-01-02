@@ -40,7 +40,7 @@ declare const between: {
   /** The try that began last is won, see markWon(). Until then a card is one in the middle of the level. */
   won?(): void;
   /** In Telegram: a wish for more levels, see ask.js. */
-  wish?(game: string): Promise<string>;
+  wish?(game: string, asked?: boolean): Promise<string>;
   /** Another try at a level begins, without the start of a level. */
   tried(id: string | number): void;
   /** The try that began last is lost. */

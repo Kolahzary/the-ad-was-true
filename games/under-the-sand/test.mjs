@@ -137,6 +137,50 @@ maps.slice(GATES).forEach((c) => {
   if (c.sites.some((s) => s.what === "gate" && !s.stone)) ok(!try_("good"), c.id, "goes without anybody on a plate");
   line.push(`${c.id} ${Math.round(good.t)} of ${c.time}`);
 });
+/* you can build a door, a well or a tower from every side you can walk to: standing there is enough, and not through a wall */
+{
+  let sides = 0,
+    things = 0;
+  for (const c of maps)
+    for (const { id, what } of c.sites) {
+      if (["gate", "rock", "bridge", "ladder"].includes(what)) continue;
+      things++;
+      const fresh = () => {
+          const w = R.begin(c);
+          w.sand.fill(0);
+          for (const q of w.places) if (q.site.id !== id) q.done = true;
+          return [w, w.places.find((q) => q.site.id === id)];
+        },
+        [w, p] = fresh(),
+        d = R.flood(w, p.spot),
+        good = p.site.plank ? "plank" : "stone";
+      for (let i = 0; i < d.length; i++) {
+        /* beside it, or at a corner that one can look around */
+        const at = (q) => [q % w.w, Math.floor(q / w.w)],
+          beside = p.cells.some((q) => Math.abs(at(q)[0] - at(i)[0]) + Math.abs(at(q)[1] - at(i)[1]) === 1);
+        if (d[i] < 0 || !beside) continue;
+        sides++;
+        for (const load of [true, false]) {
+          const [w, p] = fresh();
+          [w.you.x, w.you.y] = R.mid(w, i);
+          if (load) w.you.load[good] = 1;
+          else p.has[good] = 1;
+          for (let k = 0; k < 15; k++) R.step(w, 0, 0);
+          ok(
+            load ? p.has[good] === 1 : p.t > 0 || p.fixed > 0,
+            c.id,
+            id,
+            what,
+            load ? "takes nothing" : "is not built",
+            "from",
+            at(i),
+          );
+        }
+      }
+    }
+  ok(things > 20 && sides > things * 2, "this looked at too little:", things, sides);
+  if (share === 0) console.log(`${things} doors, wells and towers, ${sides} sides`);
+}
 /* a rock: one too few and it stays, enough and it is gone after a while, and whoever pushed is free again */
 {
   const c = maps[OLD],

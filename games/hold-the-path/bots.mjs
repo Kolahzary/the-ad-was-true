@@ -18,7 +18,7 @@ export const load = async () => {
 
 /** idle: stands still. fighter: fights and collects, never builds. random: pays for any pad he can. thinker: a sensible player.
     slow: the same plan, but slow to react and to move, like a beginner. */
-const WISH = { barracks: 5, tower: 4, mine: 3.8, cannon: 5.6, smith: 2.8, wall: 1.2, bridge: 0 };
+const WISH = { barracks: 5, tower: 4, mine: 3.8, cannon: 5.6, smith: 2.8, wall: 1.2, bridge: 0, cart: 0 };
 // Bad plans: they pay for the wrong things only.
 const ONLY = {
   hoarder: ["mine", "wall"],
@@ -28,8 +28,27 @@ const ONLY = {
   notower: ["barracks", "smith", "cannon", "mine"],
   nocannon: ["barracks", "smith", "tower", "wall", "mine"],
 };
+/** What one has to do oneself: `how.cart` is "army" (pays for the powder cart when soldiers are ahead, and pushes it behind them), "alone"
+    (as soon as there is gold for it), or nothing. */
+const job = (g, how, front) => {
+  const c = g.cart;
+  const army = (s) => g.units.filter((u) => u.mine && u.s > s).length >= (how.ahead ?? 9) && front > s + 4;
+  if (!c && how.cart && !g.bossOut) {
+    const s = g.sites.find((s) => s.type === "cart" && s.open);
+    if (s && g.purse >= s.left && (how.cart === "alone" || army(s.s))) return s;
+  }
+  if (c && how.cart && !g.bossOut) {
+    const f = g.forts[g.front];
+    if (how.cart === "alone" || army(c.s) || f.s - c.s < 7) {
+      const p = g.ways[0].pts[Math.min(g.ways[0].pts.length - 1, Math.round((c.s + 0.9) * 4))];
+      return { x: p.x, y: p.y };
+    }
+  }
+  return null;
+};
 /** Steers the hero of a game, call it before every step. */
 export const player = (S, g, kind, seed = 1, how = {}) => {
+  how ??= {};
   const pace = kind === "slow" ? 0.75 : 1;
   let goal = null,
     think = 0,
@@ -80,6 +99,11 @@ export const player = (S, g, kind, seed = 1, how = {}) => {
                 ) &&
                 !(g.river && kind !== "random" && s.y > g.river.y && s.s > front - 2) &&
                 (s.type !== "bridge" || kind === "random") &&
+                (s.type !== "cart" || (kind === "random" && !how.cart)) &&
+                /* saves for these first, as long as one of them is still to be had */
+                (!how.first ||
+                  how.first.includes(s.type) ||
+                  !g.sites.some((q) => q.open && !q.level && how.first.includes(q.type))) &&
                 (!ONLY[kind] || ONLY[kind].includes(s.type)) &&
                 /* looks after one of two ways only */ (kind !== "oneside" ||
                   (g.def.id === "night" ? s.y > g.base.y : s.x < 1.5)),
@@ -119,7 +143,10 @@ export const player = (S, g, kind, seed = 1, how = {}) => {
           best = c;
         }
       }
-      if (weak && kind !== "random") {
+      const todo = weak ? null : job(g, how, front, fronts);
+      if (todo) goal = null;
+      if (todo) go(todo.x, todo.y, todo.near ?? 0.2);
+      else if (weak && kind !== "random") {
         const p = S.at(way, Math.max(g.base.s + 1, front - 9));
         go(p.x, p.y);
       } else if (goal) go(goal.x, goal.y);
