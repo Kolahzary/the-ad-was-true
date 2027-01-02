@@ -2542,7 +2542,18 @@ const inTheFight = async (page, check, look) => {
   await page.click("#skip");
   await page.evaluate(() => gears.start("both"));
   const says = () => page.locator("#say").textContent();
-  await lay(page, "s7,5 s6,4 b8,2 s12,2 s14,2");
+  /* before the fight, too: what the lever said stands as long as it is true, and no longer */
+  const own = await says(),
+    idle = "The crank turns, and nothing else does.";
+  await lay(page, "s7,5");
+  check((await says()) === own, "nobody has pulled yet, and it says", await says());
+  await page.click("#lever");
+  check((await says()).startsWith(idle), "one gear alone, and it says", await says());
+  await lay(page, "s6,4");
+  check((await says()).startsWith(idle), "still too few, and it says", await says());
+  await lay(page, "b8,2 s12,2 s14,2");
+  check((await says()) === own, "the machine is ready, and it still says", await says());
+  await look("ready");
   await page.click("#lever");
   check((await says()).includes("nothing moves the hammer"), "a hammer without a gear, and it says", await says());
   await lay(page, "b2,2");
@@ -2562,6 +2573,7 @@ const noJam = async (page, check, look) => {
   check((await says()) === "Take the marked one away first.", "the bulb says", await says());
   await look("first-away");
   await lay(page, "s4,2");
+  check(!(await says()).startsWith("Take the marked one"), "nothing is marked any more, and it says", await says());
   check(await page.evaluate(() => gears.run.stuck.length === 3), "three in a ring turn");
   await page.click("#hint");
   check((await says()) === "Take the marked one away first.", "stuck, and the bulb says", await says());

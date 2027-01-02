@@ -224,9 +224,23 @@ const start = (id: string, empty = false) => {
   build();
   remember();
 };
+/** The lever was pulled and this machine didn't run: from then on it is said what is still wrong with it. */
+let pulled = false;
+/** Why the lever does nothing. Nothing, if it does. */
+const jammed = () => {
+  const no = trouble(b, r);
+  if (no || r.drive.some((v) => v)) return no;
+  const wrong = r.ends.indexOf("wrong");
+  return wrong >= 0
+    ? t("The {thing} only winds the other way round. One gear more or less turns it.", {
+        thing: t(NAME[b.ends[wrong].name]),
+      })
+    : t("The crank turns, and nothing else does. The gears have to reach the ring with the picture.");
+};
 /** Before the lever: the horde waits, and everything can be moved. */
 const build = (keepSaying = false) => {
   mode = "build";
+  pulled = false;
   f = begin(level.foes, devices);
   held = tip = null;
   away = [];
@@ -253,19 +267,12 @@ const pull = () => {
   if (mode !== "build") return;
   drop();
   play("lever");
-  const no = trouble(b, r);
-  if (no || r.drive.every((v) => !v)) {
+  const no = jammed();
+  if (no) {
     crunch = 0;
     if (r.stuck.length || r.heavy.length) play("crunch");
-    const wrong = r.ends.indexOf("wrong");
-    say(
-      no ||
-        (wrong >= 0
-          ? t("The {thing} only winds the other way round. One gear more or less turns it.", {
-              thing: t(NAME[b.ends[wrong].name]),
-            })
-          : t("The crank turns, and nothing else does. The gears have to reach the ring with the picture.")),
-    );
+    pulled = true;
+    say(no);
     return;
   }
   first = mine.slice();
@@ -451,8 +458,10 @@ const lay = () => {
   changed();
   if (no) say(no);
 };
-/** After a change in the fight the sentence has to fit what turns now. */
+/** After a change the sentence has to fit what is there now. */
 const changed = () => {
+  /* the bulb still waits for its gear: then its sentence stays */
+  if (mode === "build" && !tip) say((pulled && jammed()) || t(level.say));
   if (mode !== "fight") return;
   if (trouble(b, r)) {
     crunch = 0;
