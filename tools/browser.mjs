@@ -5641,6 +5641,7 @@ const STEERED = {
   /* after a pause everything waits for the finger */
   "one-more-soldier": [() => squad.start("road"), () => squad.mode.replace("run", "ready"), "ready"],
   "under-the-sand": [() => sand.start(sand.maps[0].id), () => sand.mode, "play"],
+  "the-last-chest": [() => chest.start("first"), () => chest.mode, "play"],
 };
 /** The long net: a finger swims the net round the fish, carries and sells them, and a day that was left in the middle goes on later. */
 const theLongNet = async (page, check, look) => {
@@ -6051,6 +6052,125 @@ const burningPitch = async (page, check, look) => {
   await page.mouse.up();
   check(s.over === "won", "a finger behind the fire is", s.over, s.why, "after", s.t, "seconds with", s.n);
   check((await page.evaluate(() => squad.save.done.behind)) >= 1, "the win is not saved");
+};
+/** The last chest: a finger that steers hires neighbours, fetches the gold and holds the first night. Somebody who does nothing loses it and reads
+ * why. Every night begins, and a price is paid only by whoever stands still on it. */
+const theLastChest = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-last-chest/index.html`);
+  await page.waitForFunction(() => window.chest?.loaded);
+  await page.click("#skip");
+  await page.click("#st");
+  await page.waitForFunction(() => chest.mode === "play");
+  await page.evaluate(() => (chest.clock.own = true));
+  const { width, height } = page.viewportSize(),
+    X = width / 2,
+    Y = height * 0.75,
+    on = (sec) =>
+      page.evaluate((sec) => {
+        for (let i = 0; i < Math.round(sec * 30) && chest.mode === "play"; i++) chest.tick(1 / 30 + 1e-9);
+      }, sec),
+    after = () =>
+      page.evaluate(() => {
+        for (let i = 0; i < 30; i++) chest.tick(0.1);
+        chest.draw(0.016);
+      }),
+    seen = async (what) => {
+      await page.evaluate(() => {
+        for (let i = 0; i < 4; i++) chest.draw(0.3);
+      });
+      await look(what);
+    };
+  let down = false;
+  /* the finger pulls him there; near enough, it lets go */
+  const pull = async (x, z) => {
+    const far = Math.hypot(x, z);
+    if (far < 0.2) {
+      if (down) await page.mouse.up();
+      down = false;
+      return;
+    }
+    if (!down) {
+      await page.mouse.move(X, Y);
+      await page.mouse.down();
+      down = true;
+    }
+    const k = Math.min(45, Math.max(14, far * 34));
+    await page.mouse.move(X + (x / far) * k, Y + (z / far) * k * 0.81);
+  };
+  await seen("the first night");
+  let g;
+  for (let i = 0; i < 1200; i++) {
+    g = await page.evaluate(() => {
+      const { g, offers } = chest,
+        { hero } = g,
+        far = (o) => Math.hypot(o.x - hero.x, o.z - hero.z),
+        crowd = g.lane.flat(),
+        buy = g.posts
+          .flatMap((p) => offers(g, p).map((o) => ({ x: o.at[0], z: o.at[1], price: o.price, more: !!p.kind })))
+          .filter((o) => !g.posts.some((p) => !p.kind) || !o.more)
+          .sort((a, b) => far(a) - far(b))[0],
+        gold = g.coins
+          .filter((c) => g.phase !== "fight" || crowd.every((m) => Math.hypot(m.x - c.x, m.z - c.z) > 1.1))
+          .sort((a, b) => far(a) - far(b))[0],
+        close = crowd.find((m) => far(m) < 1),
+        to = close
+          ? { x: 2 * hero.x - close.x, z: 2 * hero.z - close.z }
+          : buy && g.purse >= buy.price
+            ? buy
+            : gold && (g.coins.length > 5 || g.phase !== "fight")
+              ? gold
+              : { x: hero.x, z: hero.z };
+      return {
+        over: g.over,
+        why: g.why,
+        t: g.t,
+        hired: g.posts.filter((p) => p.kind).length,
+        x: to.x - hero.x,
+        z: to.z - hero.z,
+      };
+    });
+    if (g.over) break;
+    await pull(g.x, g.z);
+    await on(0.2);
+    if (i === 150) await seen("neighbours");
+  }
+  if (down) await page.mouse.up();
+  check(g.over === "won" && g.hired === 3, "a finger with a plan is", g.over, g.why, "after", g.t, "with", g.hired);
+  check((await page.evaluate(() => chest.save.done.first)) >= 1, "the win is not saved at once");
+  await after();
+  await page.waitForSelector("#nx:visible");
+  await look("the chest is safe");
+  await page.click("#nx");
+  check((await page.evaluate(() => `${chest.mode} ${chest.g.l.id}`)) === "play stone", "the next night doesn't begin");
+  /* nobody does anything */
+  await page.evaluate(() => chest.start("first"));
+  await on(150);
+  await after();
+  const says = await page.textContent("#card");
+  check(/empty/.test(says) && /still gold in your purse/.test(says), "after a lazy night it says", says);
+  await look("the chest is empty");
+  await page.click("#ag");
+  check((await page.evaluate(() => chest.mode)) === "play", "the same night again");
+  /* arrow keys steer as well */
+  const x = await page.evaluate(() => chest.g.hero.x);
+  await page.keyboard.down("ArrowLeft");
+  await on(0.3);
+  await page.keyboard.up("ArrowLeft");
+  check((await page.evaluate(() => chest.g.hero.x)) < x - 0.3, "the arrow key moves nobody");
+  await page.keyboard.press("Escape");
+  check((await page.evaluate(() => chest.mode)) === "pause", "Escape doesn't stop the night");
+  await look("a break");
+  await page.click("#on");
+  /* every night, with its village and its neighbours */
+  for (const id of await page.evaluate(() => chest.levels.map((l) => l.id))) {
+    await page.evaluate((id) => {
+      chest.start(id);
+      const { g } = chest;
+      g.posts.forEach((p, i) => i % 2 || Object.assign(p, { kind: g.l.kinds[(i / 2) % g.l.kinds.length], rank: 1 }));
+      for (let i = 0; i < 20 * 30 && chest.mode === "play"; i++) chest.tick(1 / 30 + 1e-9);
+    }, id);
+    await seen(id);
+  }
 };
 /** Mind the gap: a finger shuts the way and reads why that was wrong, takes the wall back and draws two with a gap. Then it taps cards, drags
  * one fighter onto another and wins. A wall drawn in the middle of the fight costs the wood that was bought. */
@@ -12186,6 +12306,7 @@ const JUST_LOST = {
   "bucket-brigade": ["brigade", 0, "ArrowLeft", (it) => Object.assign(it.fire, { over: "lost", why: "roof" })],
   "freezing-town": ["town", 0, "", (it) => (it.game.outcome = { won: false, saved: 0, ice: 0 })],
   "mind-the-gap": ["gap", 0, "", (it) => Object.assign(it.g, { over: "lost", why: "broken" })],
+  "the-last-chest": ["chest", 0, "ArrowUp", (it) => Object.assign(it.g, { over: "lost", why: "chest" })],
   "one-more-soldier": ["squad", 0, " ", (it) => Object.assign(it.run, { over: "lost", why: "red" })],
   "the-short-runway": ["runway", 1, "ArrowUp", (it) => Object.assign(it.plane, { over: "hit" })],
   /* won, not lost: the finger that steers is still on the glass */
@@ -12204,6 +12325,7 @@ const JUST_LOST = {
 const WON = {
   "bucket-brigade": (it) => (it.fire.over = "won"),
   "mind-the-gap": (it) => (it.g.over = "won"),
+  "the-last-chest": (it) => (it.g.over = "won"),
   "one-more-soldier": (it) => (it.run.over = "won"),
   "the-short-runway": (it) => Object.assign(it.plane, { over: "landed", on: it.flight.runways.length - 1 }),
 };
@@ -12933,6 +13055,8 @@ for (const size of SIZES) {
       { few: true, run: (b) => visit(b, "follow the nearest", size, true, followNearest) },
       { few: true, run: (b) => visit(b, "fire and red plates", size, true, unseen(fireAndRed)) },
     );
+  if (games.includes("the-last-chest"))
+    jobs.push({ few: true, run: (b) => visit(b, "a night at the chest", size, true, theLastChest) });
   if (games.includes("mind-the-gap"))
     jobs.push(
       { few: true, run: (b) => visit(b, "walls and a gap", size, true, mindTheGap) },

@@ -48,7 +48,7 @@
   "Carry on": "ادامه بده",
   "Share this game": "این بازی رو بفرست",
   "Add to home screen": "بذار روی صفحه‌ی اصلی",
-  "<1>New:</1> two games. The long net: swim a net round the fish and feed a crowd that has not eaten. Two down the slide: a water slide race for two people on one phone.": "<1>جدید:</1> دو تا بازی. تور بلند: با تور دور ماهی‌ها شنا کن و یه جمعیت گرسنه رو سیر کن. دو نفر روی سرسره: یه مسابقه‌ی سرسره‌ی آبی برای دو نفر روی یه گوشی.",
+  "<1>New:</1> two games. The last chest: the whole road is full of thieves, and your neighbours help for gold. Quiet nights at sea: who sleeps where on an old steamship.": "<1>تازه:</1> دو تا بازی. آخرین صندوق: کل جاده پر از دزده، و همسایه‌هات در ازای طلا کمک می‌کنن. کشتی بی‌خواب‌ها: کی کجا بخوابه، توی یه کشتی بخار قدیمی.",
   "OK": "باشه",
   "You know the ads. Then you download the game, and it is something else. These are the games from the ads.": "بعضی تبلیغ‌ها یه بازی باحال نشون می‌دن، ولی نصبش که می‌کنی یه چیز دیگه‌ست. ما خودِ همون بازی‌ها رو ساختیم.",
   "Army and gates": "ارتش و دروازه‌ها",
@@ -341,5 +341,8 @@
   "It will be in its old place next time.": "دفعه‌ی بعد برمی‌گرده سر جاش.",
   "Send it to a friend": "بفرست برای دوستت",
   "The link is copied. Paste it wherever you like.": "لینک کپی شد. هر جا خواستی پیستش کن.",
-  "Also which games you gave a heart, and which ones you said are not for you.": "و این‌که به کدوم بازی‌ها قلب دادی و از کدوم‌ها خوشت نیومده."
+  "Also which games you gave a heart, and which ones you said are not for you.": "و این‌که به کدوم بازی‌ها قلب دادی و از کدوم‌ها خوشت نیومده.",
+  "A village road at night from above, hundreds of thieves with sacks on it, neighbours with crossbows beside it, and one open chest full of gold": "جاده‌ی یه روستا از بالا، شب، صدها دزد با کیسه روی جاده، همسایه‌ها با کمان زنبوری کنارش، و یه صندوق باز پر از طلا",
+  "The last chest": "آخرین صندوق",
+  "The whole road is full of thieves. You have one thumb, a little gold, and neighbours.": "کل جاده پر از دزده. تو یه شست داری، یه کم طلا، و همسایه‌ها."
 }

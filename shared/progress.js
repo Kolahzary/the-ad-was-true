@@ -132,6 +132,7 @@ const SHAPES = {
   runway: like(stars, ["done"]),
   squad: like(stars, ["done"]),
   gap: like(stars, ["done"]),
+  chest: like(stars, ["done"]),
   rain: like({ ...stars, today: like({ day: num, row: num }, ["day"]) }, ["done"]),
   /* now: a day that somebody left in the middle */
   longnet: like(
