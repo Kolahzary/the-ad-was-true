@@ -129,16 +129,19 @@ const setUp = (w: R.World) => {
   size();
   lookAt(w.s.hero.x, w.s.hero.y - 0.5, 1);
 };
-/** What the big lantern asks for, as a list with pictures. */
-const asked = (c: R.Chart) => {
+/** What the big lantern asks for, as a list with pictures. In the middle of a day only what is still missing. */
+const asked = (c: R.Chart, w?: R.World) => {
   const last = c.signs.find((q) => q.last)!,
-    all = c.signs.filter((q) => last.after?.includes(q.id));
-  return `<ul class="asks" aria-label="What the big lantern asks for">${all
+    all = w ? R.missing(w) : c.signs.filter((q) => last.after?.includes(q.id)),
+    head = w ? "The big lantern still waits for" : "The big lantern asks for";
+  return `<p><b>${head}</b></p><ul class="asks${all.length > 5 ? " many" : ""}" aria-label="${head}">${all
     .map((q) => {
       const o = c.signs.find((o) => o.id === q.or);
       return `<li><canvas width="80" height="80" data-i="${iconOf(q)}"></canvas>${q.name}${o ? `, or ${o.name.replace(/^./, (k) => k.toLowerCase())}` : ""}</li>`;
     })
-    .join("")}<li><canvas width="80" height="80" data-i="coin"></canvas>${last.price} coins</li></ul>`;
+    .join(
+      "",
+    )}<li><canvas width="80" height="80" data-i="coin"></canvas>${last.price - (w?.s.paid[last.id] ?? 0)} coins</li></ul>`;
 };
 const icons = () => {
   for (const q of $("card").querySelectorAll<HTMLCanvasElement>("canvas[data-i]")) {
@@ -154,7 +157,7 @@ const before = (c: R.Chart) => {
   mode = "pause";
   only("hud");
   card(
-    `<h2>${c.name}</h2><p>${c.text}</p><p><b>The big lantern asks for</b></p>${asked(c)}<p>The rest is up to you: not everything is worth its price.${c.signs.some((q) => q.or) ? " And of two signs with an <b>or</b> you can only have one." : ""}</p><button class="go" id="on">Begin</button><div class="two"><button id="lv">Maps</button></div>`,
+    `<h2>${c.name}</h2><p>${c.text}</p>${asked(c)}<p>The rest is up to you: not everything is worth its price.${c.signs.some((q) => q.or) ? " And of two signs with an <b>or</b> you can only have one." : ""}</p><button class="go" id="on">Begin</button><div class="two"><button id="lv">Maps</button></div>`,
   );
   icons();
   $("on").onclick = resume;
@@ -379,7 +382,7 @@ const pause = () => {
             W.s.houses.some((q) => R.MAKES[q.kind]?.to === k)),
     );
   card(
-    `<h2>${c.name}</h2><p>Three stars: a village in ${mmss(c.par[0])}. Two: in ${mmss(c.par[1])}.</p>${c.tip ? `<p><b>The big lantern asks for</b></p>${asked(c)}` : ""}<ul class="goods" aria-label="What people pay">${makes.map((k) => `<li><canvas width="72" height="60" data-k="${k}"></canvas>${R.PRICE[k]}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Maps</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${c.name}</h2><p>Three stars: a village in ${mmss(c.par[0])}. Two: in ${mmss(c.par[1])}.</p>${asked(c, W)}<ul class="goods" aria-label="What people pay">${makes.map((k) => `<li><canvas width="72" height="60" data-k="${k}"></canvas>${R.PRICE[k]}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Maps</button></div><div class="two"><button data-all>All games</button></div>`,
   );
   for (const q of $("card").querySelectorAll<HTMLCanvasElement>("canvas[data-k]")) {
     const p = q.getContext("2d")!;
