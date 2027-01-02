@@ -211,7 +211,17 @@ for (const t of tracks.slice(6))
     },
     says = (q, w) => ok(w.test(why(q)), q.track.id, "says", why(q));
   says(race("e6", ["shoes", "tray"], GREAT, true), /better thing to leave at the stall/);
-  says(race("e6", ["shoes", "tray"], SLOW), /wrong thing in your hand/);
+  /* always the right thing, but beside the stripes: a little late, and much too early */
+  says(race("e6", ["shoes", "tray"], SLOW), /^Changing before or after the stripes cost you \d\.\d s\.$/);
+  says(race("e6", ["shoes", "tray"], [-3]), /^Changing before or after the stripes/);
+  /* late by more than that, or never */
+  says(race("e6", ["shoes", "tray"], [2.5]), /wrong thing in your hand/);
+  const lazy = Q.newRace(
+    tracks.find((t) => t.id === "e6"),
+    ["shoes", "tray"],
+  );
+  for (let i = 0; lazy.me.done < 0 && i < 9000; i++) Q.forward(lazy);
+  says(lazy, /wrong thing in your hand/);
   says(race("e2", ["fins", "pick", "umbrella"], GREAT), /Another bag/);
   says(race("b3", ["shoes", "umbrella", "tray"], GREAT), /Another bag/);
   /* into the mud above the second chimney of 6-4, umbrella still in the hand */

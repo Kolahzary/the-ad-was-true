@@ -219,6 +219,19 @@
         width: 40px;
         height: 40px;
       }
+      /* the old maps ask for up to ten things */
+      .asks.many {
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 10px;
+        font-size: 15px;
+      }
+      .asks.many li {
+        gap: 6px;
+      }
+      .asks.many canvas {
+        width: 32px;
+        height: 32px;
+      }
       #end {
         position: fixed;
         inset: auto 0 calc(14px + var(--sab));
