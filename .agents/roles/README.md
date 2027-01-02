@@ -39,6 +39,8 @@ Everything goes through GitHub, so that nobody needs to know what another one re
 - **Work to do** is an issue. All of them come from the same account, so its first line says which role wrote it ("From the player"). It says enough that somebody who knows nothing about it can begin.
 - **Taking it:** write "I take this" under the issue, and open the pull request as a draft at once. Look at the open drafts before you begin: never two on
   the same game or the same files.
+- **A draft is not tested at GitHub**, so that its machines are free for what goes online next. Test it here, push when a piece is finished, and when all is
+  done: `gh pr ready <number>`. That starts the tests. Before that, for once: `gh workflow run tests.yml --ref <branch>`.
 - **Stopping in the middle:** push the branch and write into the pull request what is done, what is next, and what was not checked.
 - **Finished:** the pull request says what changed, with numbers. "Please try: ..." under the issue asks the player to look at it. The issue may be
   closed by then: `gh issue list --state all --search "Please try in:comments"` finds them.

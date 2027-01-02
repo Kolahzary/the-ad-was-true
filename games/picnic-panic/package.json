@@ -6,6 +6,27 @@
     "build": "node build.mjs",
     "test": "node build.mjs && node test.mjs"
   },
+  "texts": {
+    "tables.js": [
+      "name",
+      "say"
+    ],
+    "rules.js": [
+      "name",
+      "text"
+    ],
+    "main.js": [
+      "NEW",
+      "ant",
+      "runner",
+      "beetle",
+      "brolly",
+      "wasp",
+      "stag",
+      "raccoon",
+      "stand"
+    ]
+  },
   "devDependencies": {
     "esbuild": "^0.28.2"
   }

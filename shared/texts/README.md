@@ -18,7 +18,8 @@ Left the English sentence, exactly as in the code. Right the same in the other l
   say there. A joke that only works in English gets another one. See "Traps" below.
 - Persian: write figures as ۱۲۳, ی and ک as in Persian, `ه‌ی` and not `هٔ`, and a half-space in می‌شه and بازی‌ها.
 - The name of a level stands in a bar of 144 pixels, that is about 14 letters. `pnpm browser` says which one is too long.
-- The same English sentence is the same in every file of a language. Common words are below.
+- The same English sentence is the same in every file of a language. Common words are below. One that means two things, like "The stream", stands in
+  `TWO_THINGS` in `shared/texts.test.mjs`.
 - A sentence that is missing shows in English, and the build says how many there are.
 
 `node tools/texts.mjs` lists what is missing and what nobody needs any more, `node tools/texts.mjs fill <game>` puts the missing sentences into

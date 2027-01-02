@@ -1,5 +1,5 @@
 // Draws the picnic: the cloth, the plates, the food, the ants and the cake.
-import { $ } from "../../../shared/kit";
+import { $, figures } from "../../../shared/kit";
 import { TAU, clamp, hyp, lerp } from "../../../shared/maths.ts";
 import { c, cv, decals, flies, parts, rnd, ui } from "./effects.js";
 import {
@@ -804,8 +804,9 @@ const sodaCan = (g, k = 0) => {
   el(g, -9, -28, 2, 5, "rgba(255,255,255,.5)");
   g.restore();
 };
+const TITLE = '"Lilita One","Arial Rounded MT Bold",sans-serif';
 const label = (g, s, x, y, size, col, a = "center") => {
-  g.font = `${size}px "Lilita One","Arial Rounded MT Bold",sans-serif`;
+  g.font = `${size}px ${TITLE}`;
   g.textAlign = a;
   g.textBaseline = "middle";
   g.lineJoin = "round";
@@ -1163,7 +1164,7 @@ const signs = (g) => {
         hit: 0,
       });
       g.restore();
-      label(g, n + "", x + 15, yy, 18, "#fff");
+      label(g, figures(n), x + 15, yy, 18, "#fff");
     });
   }
 };
@@ -1364,7 +1365,7 @@ const draw = (dt) => {
     for (const t of G.tw)
       if (t && t.lv < top(t.i) && G.coins >= upCost(t)) {
         const y = t.y + 25 + Math.sin(ui.t * 5 + t.i) * 1.5,
-          s = upCost(t) + "",
+          s = figures(upCost(t)),
           w = 26 + s.length * 9;
         rr(g, t.x - w / 2 - 2, y - 12, w + 4, 25, 12, INK);
         rr(g, t.x - w / 2, y - 10, w, 20, 10, "#3fa535");
@@ -1433,7 +1434,10 @@ const draw = (dt) => {
     } else if (p.word !== undefined) {
       g.globalAlpha = Math.min(1, o * 2.2);
       const z = p.size * (k < 0.12 ? 0.6 + k * 4 : 1.08);
-      label(g, p.word + "", clamp(p.x, 46, W - 46), p.y, z, p.col);
+      /* a long word keeps clear of the edge. In English all but one do */
+      g.font = `${p.size * 1.08}px ${TITLE}`;
+      const half = document.documentElement.lang === "en" ? 46 : Math.max(46, g.measureText(p.word).width / 2 + 4);
+      label(g, p.word + "", clamp(p.x, half, W - half), p.y, z, p.col);
     } else el(g, p.x, p.y, p.r * (0.4 + 0.6 * o), p.r * (0.4 + 0.6 * o), p.col);
     g.globalAlpha = 1;
   }

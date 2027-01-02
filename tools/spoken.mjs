@@ -102,6 +102,382 @@ const ownWords = (game) => {
 const GAMES = {
   "spell-your-way-out-tr": turkish,
   "spell-your-way-out-fa": persian,
+  "the-plague-doctor": async (page, see, check) => {
+    await page.evaluate(() => {
+      const el = (id) => document.getElementById(id);
+      /* a click by code is at 0, 0, and there lies a card that is hidden: the one before holds it. This one is beside everything */
+      window.tap = (b) => b.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: -1, clientY: -1 }));
+      window.ticks = (n, dt = 0.05) => {
+        for (let i = 0; i < n; i++) doctor.tick(dt);
+      };
+      /* somebody in front of the doctor: an illness of the book, and where was looked */
+      window.sick = (who, ill, more = {}) => ({
+        who,
+        ill,
+        bad: 0,
+        seen: [true, true, true, true, true, true],
+        bed: false,
+        well: false,
+        wrong: [],
+        cup: false,
+        ...more,
+      });
+      /* a night with these people, the first one sits down */
+      window.night = (id, patients, more = {}) => {
+        doctor.start(id, true);
+        Object.assign(doctor.state, more);
+        if (patients) doctor.state.patients = patients;
+        for (const p of doctor.state.patients) doctor.state.fate[p.who] = "ill";
+        doctor.choose(doctor.state.patients[0]?.who ?? -1);
+        ticks(1);
+      };
+      window.sleep = () => {
+        for (let i = 0; i < 4 && doctor.mode === "night"; i++) tap(el("give").dataset.end ? el("give") : el("moon"));
+        ticks(1);
+      };
+      window.herb = (...all) => all.forEach((h) => tap(document.querySelector(`#herbs [data-h="${h}"]`)));
+      /* whole days in which nobody gets a cup */
+      window.days = (id, n) => {
+        doctor.start(id, true);
+        for (let i = 0; i < n; i++) {
+          sleep();
+          tap(el("mp"));
+          tap(el("evening"));
+        }
+      };
+    });
+
+    /* every caption of the ad */
+    await page.evaluate(() => (doctor.menu(), tap(document.getElementById("watch")), ticks(2)));
+    for (const n of [1, 2, 3, 4]) {
+      await see(`the ad, ${n}`);
+      await page.evaluate(() => {
+        const cap = document.getElementById("cap"),
+          was = cap.textContent;
+        for (let i = 0; i < 200 && cap.textContent === was && doctor.mode === "ad"; i++) doctor.tick(0.05);
+      });
+    }
+
+    /* every town: its first night, the book with all its pages, the morning, the day */
+    const towns = await page.evaluate(() => [
+      ...[...document.querySelectorAll("#towns [data-t]")].map((b) => b.dataset.t),
+    ]);
+    for (const id of towns) {
+      await page.evaluate((id) => night(id), id);
+      await see(`${id}, the first night`);
+      await page.evaluate((id) => night(id, null, { night: doctor.town.nights - 1 }), id);
+      await see(`${id}, all pages`);
+      await page.evaluate((id) => (night(id), goBack()), id);
+      await see(`${id}, pause`);
+      await page.evaluate(() => (goBack(), sleep()));
+      await see(`${id}, the morning`);
+      await page.evaluate(() => (tap(document.getElementById("mp")), ticks(1)));
+      await see(`${id}, the day`);
+    }
+    await page.evaluate(() => goBack());
+    await see("pause by day");
+
+    /* what they say at the door, and what the doctor sees */
+    for (const [i, [part, ill]] of [
+      [0, 0],
+      [0, 1],
+      [1, 0],
+      [1, 7],
+      [2, 4],
+      [2, 1],
+      [3, 3],
+      [3, 6],
+      [4, 0],
+      [4, 4],
+      [5, 5],
+      [5, 2],
+    ].entries()) {
+      await page.evaluate(
+        ([who, ill, part]) =>
+          night("castle", [sick(who, ill, { seen: [0, 1, 2, 3, 4, 5].map((i) => i === part), bad: who % 2 })]),
+        [i, ill, part],
+      );
+      await see(`says: ${part}, ${ill}`);
+    }
+    for (let ill = 0; ill < 13; ill++) {
+      await page.evaluate((ill) => night("castle", [sick(ill + 12, ill, { bad: 1, bed: true })], { night: 5 }), ill);
+      await see(`the signs of ${ill}`);
+    }
+
+    /* the hints */
+    await page.evaluate(() => (night("mill", [sick(0, 3)]), ticks(1)));
+    await see("only one page");
+    await page.evaluate(() => herb(1, 5));
+    await see("now give the cup");
+    await page.evaluate(() => night("market", [sick(0, 3, { seen: [true, false, false, false, false, false] })]));
+    await see("two pages left");
+    for (const [id, ill, wrong] of [
+      ["hill", 8, []],
+      ["inn", 9, []],
+      ["hill", 8, [[0, 5, 1]]],
+      ["twins", 10, [[1, 3, 5]]],
+    ]) {
+      await page.evaluate(([id, ill, wrong]) => night(id, [sick(0, ill, { wrong })], { night: 1 }), [id, ill, wrong]);
+      await see(`torn: ${id}, tried ${wrong.length}`);
+    }
+    await page.evaluate(() => night("hill", [sick(0, 8)]));
+    await see("torn for the first time");
+
+    /* the button: why not, and with a bed */
+    await page.evaluate(() => (night("market", [sick(0, 3)]), herb(0)));
+    await see("give the cup");
+    await page.evaluate(() => {
+      night("market", [sick(0, 3)], { herbs: [1, 1, 1, 1, 1, 1] });
+      herb(0);
+      doctor.state.herbs[0] = 0;
+      herb(1);
+    });
+    await see("not enough herbs");
+    await page.evaluate(() => (night("market", [sick(0, 3, { bad: 1 })]), herb(0)));
+    await see("a cup and a bed");
+    await page.evaluate(() => (night("market", [sick(0, 3, { bad: 1 })], { beds: 0 }), herb(0)));
+    await see("no bed is free");
+    await page.evaluate(() => night("market", [sick(0, 3, { cup: true }), sick(1, 3)]));
+    await see("had a cup");
+    await page.evaluate(() => night("market", [sick(0, 3, { well: true }), sick(1, 3)]));
+    await see("is well");
+    await page.evaluate(() => night("market", [sick(0, 3)], { candle: 0 }));
+    await see("the candle is out");
+    await page.evaluate(() => night("market", [sick(0, 3, { cup: true })]));
+    await page.evaluate(() => (doctor.choose(-1), ticks(1)));
+    await see("everybody had a cup");
+    await page.evaluate(() => night("market", []));
+    await see("nobody is ill");
+    for (const n of [1, 3]) {
+      await page.evaluate((n) => {
+        night(
+          "market",
+          [0, 1, 2].slice(0, n).map((w) => sick(w, 3)),
+        );
+        tap(document.getElementById("moon"));
+      }, n);
+      await see(`the moon, ${n} without a cup`);
+    }
+    for (const [what, cup] of [
+      ["right", [1, 5]],
+      ["wrong", [0]],
+    ]) {
+      await page.evaluate((cup) => {
+        night("market", [sick(0, 3)]);
+        herb(...cup);
+        tap(document.getElementById("give"));
+        ticks(20);
+      }, cup);
+      await see(`the ${what} cup`);
+    }
+
+    /* the mornings */
+    for (const [what, id, people, more] of [
+      ["one well, one worse, one gone", "market", [[2, "well"], [3], [6, "gone"]]],
+      ["many", "market", [[2, "well"], [3, "well"], [7, "well"], [6], [10], [11], [12, "gone"], [14, "gone"]]],
+      [
+        "candle and hands",
+        "market",
+        [
+          [0, "well"],
+          [1, "well"],
+        ],
+      ],
+      [
+        "herbs and a bed",
+        "market",
+        [
+          [4, "well"],
+          [5, "well"],
+        ],
+      ],
+      ["the cat", "market", [[8, "well"]]],
+      ["quiet", "market", []],
+      ["new rats", "market", [], { night: 1 }],
+      ["the torn page", "hill", [[2, "well"]]],
+    ]) {
+      await page.evaluate(
+        ([id, people, more]) => {
+          night(
+            id,
+            people.map(([who, how]) =>
+              sick(who, id === "hill" ? 8 : 3, {
+                cup: true,
+                well: how === "well",
+                bad: how === "gone" ? 1 : 0,
+                ...(how === "well" ? { right: [2, 5] } : {}),
+              }),
+            ),
+            more,
+          );
+          sleep();
+        },
+        [id, people, more ?? {}],
+      );
+      await see(`the morning: ${what}`);
+    }
+
+    /* the day: every house and who lives there, and what one can do */
+    await page.evaluate(() => {
+      window.day = (id, more = {}, n = 1) => {
+        days(id, n - 1);
+        sleep();
+        tap(document.getElementById("mp"));
+        Object.assign(doctor.state, more);
+        tap(document.querySelector("#houses button"));
+        ticks(1);
+      };
+    });
+    const houses = await page.evaluate(() => {
+      day("home");
+      doctor.state.fate.fill("ok");
+      return doctor.town.houses.length;
+    });
+    for (let i = 0; i < houses; i++) {
+      await page.evaluate((i) => tap(document.querySelector(`#houses [data-n="${i}"]`)), i);
+      await see(`house ${i}`);
+    }
+    for (const [what, more] of [
+      ["one falls ill, one pair of hands", { rats: [0], shut: [], hands: 1 }],
+      ["it is closed", { rats: [1, 2], shut: [0], hands: 2 }],
+      ["no hands", { rats: [], shut: [], hands: 0 }],
+      ["the rats go on", { rats: [0], shut: [] }],
+    ]) {
+      await page.evaluate(
+        ([more, all]) => {
+          day("market", more);
+          const { fate } = doctor.state;
+          fate.fill(all ? "ill" : "ok");
+          fate[6] = "gone";
+          fate[21] = "safe";
+          tap(document.querySelector("#houses button"));
+        },
+        [more, what === "the rats go on"],
+      );
+      await see(`by day: ${what}`);
+    }
+    await page.evaluate(() => (day("market"), tap(document.querySelector('#houses [data-n="4"]'))));
+    await see("by day: the cat lady's house");
+
+    /* one roof, one illness: whoever comes second from a house, what the map knows by day, and more people than the row has room for */
+    for (const [what, hard, looked] of [
+      ["the page is known", false, 6],
+      ["some signs are known", false, 0],
+      ["the page is known, with a bed", true, 6],
+    ]) {
+      const found = await page.evaluate(
+        ([hard, looked]) => {
+          const HARD = [0, 2, 7],
+            id = ["kin", ...[...document.querySelectorAll("#towns [data-t]")].map((b) => b.dataset.t)].find((id) => {
+              doctor.start(id, true);
+              return doctor.town.roof && doctor.town.ills.some(([ill]) => HARD.includes(ill) === hard);
+            });
+          if (!id) return false;
+          doctor.start(id, true);
+          /* the third place of Mill lung is the same as on another page */
+          const ill = looked ? doctor.town.ills.find(([ill]) => HARD.includes(ill) === hard)[0] : 6,
+            first = { 6: 2, 7: 1 }[ill] ?? 0,
+            home = doctor.town.houses.find((h) => h.who.length > 1).who;
+          window.roof = [id, home, ill];
+          night(id, [
+            sick(home[0], ill, { seen: [0, 1, 2, 3, 4, 5].map((i) => i < looked || i === first) }),
+            /* everybody comes with one sign */
+            sick(home[1], ill, { seen: [0, 1, 2, 3, 4, 5].map((i) => i === first) }),
+          ]);
+          doctor.choose(home[1]);
+          ticks(1);
+          return true;
+        },
+        [hard, looked],
+      );
+      check(found, `one roof: no town for "${what}"`);
+      if (!found) continue;
+      await see(`one roof: ${what}`);
+      await page.evaluate(() => (sleep(), tap(document.getElementById("mp")), ticks(1)));
+      await see(`one roof, by day: ${what}`);
+      await page.evaluate(() => {
+        const i = doctor.town.houses.findIndex((h) => h.who === roof[1] || h.who.includes(roof[1][0]));
+        tap(document.querySelector(`#houses [data-n="${i}"]`));
+        ticks(1);
+      });
+      await see(`one roof, the house by day: ${what}`);
+    }
+    await page.evaluate(() => {
+      doctor.start("kin", true);
+      const all = doctor.town.houses.flatMap((h) => h.who);
+      night(
+        "kin",
+        all.slice(0, 14).map((w) => sick(w, doctor.town.ills[0][0])),
+      );
+    });
+    check(await page.locator("#more").isVisible(), "a long row says how many more there are");
+    await see("more people than the row shows");
+    await page.evaluate(() => tap(document.getElementById("more")));
+    await page.waitForFunction(() => document.getElementById("row").scrollLeft !== 0);
+    await see("and the button brings them in");
+
+    /* the ends */
+    await page.evaluate(() => {
+      /* the last night, after some days: these people are lost in it, each for a reason */
+      window.last = (id, people, more = {}) => {
+        days(id, 2);
+        Object.assign(doctor.state, {
+          night: doctor.town.nights - 1,
+          patients: people.map((how, i) =>
+            sick(i, 3, { bad: 1, cup: how === "cup", bed: how !== "bed" && how !== "candle", well: how === "well" }),
+          ),
+          ...more,
+        });
+        doctor.state.fate.fill("ok");
+        sleep();
+      };
+    });
+    for (const [what, id, people, more] of [
+      ["nobody lost", "market", ["well"]],
+      ["the last town", "home", ["well"]],
+      ["one lost", "market", ["cup"]],
+      ["no bed", "market", ["bed", "bed"], { beds: 0 }],
+      ["three lost", "market", ["cup", "cup", "none"]],
+      ["three lost in the dark", "market", ["candle", "candle", "candle"], { candle: 0, beds: 9 }],
+      ["a strange town", "strange", ["well"]],
+      ["a strange town, one lost", "strange", ["cup"]],
+      ["too many lost", "mill", ["cup", "cup", "none", "none", "bed"], { beds: 4 }],
+    ]) {
+      await page.evaluate(([id, people, more]) => last(id, people, more), [id, people, more ?? {}]);
+      await see(`the end: ${what}`);
+    }
+    await page.evaluate(() => {
+      day("mill");
+      Object.assign(doctor.state, { patients: [], rats: [], night: 1 });
+      tap(document.getElementById("evening"));
+      ticks(1);
+    });
+    await see("the end: over early");
+    await page.evaluate(() => (days("castle", 3), goBack()));
+    await see("pause, with two mornings to go back to");
+
+    /* the menu: in the middle of a town, new towns, strange ones */
+    for (const [what, more] of [
+      ["in the middle of a town", { done: { mill: 3 }, game: { town: "market", n: 0, did: ["dawn", "evening"] } }],
+      ["new towns", { done: { mill: 3, market: 3, harbour: 2, castle: 3 }, game: null }],
+      [
+        "a strange one begun",
+        {
+          done: { mill: 3, market: 2 },
+          strange: { won: 0, n: 1 },
+          game: { town: "strange", n: 1, did: ["dawn", "evening"] },
+        },
+      ],
+      ["strange ones helped", { done: { mill: 3, market: 2 }, strange: { won: 4, n: 5 }, game: null }],
+    ]) {
+      await page.evaluate((more) => {
+        for (const k of Object.keys(doctor.save)) if (k.startsWith("game-")) delete doctor.save[k];
+        Object.assign(doctor.save, more);
+        doctor.menu();
+      }, more);
+      await see(`the menu: ${what}`);
+    }
+  },
   "dig-to-the-fish": async (page, see, check) => {
     const shown = new Map();
     for (const { id, tip } of await page.evaluate(() => digfish.levels.map(({ id, tip }) => ({ id, tip })))) {
@@ -2666,6 +3042,249 @@ const GAMES = {
     });
     await see("the menu, the old nights done");
   },
+  "the-winter-clearing": async (page, see, check) => {
+    const ids = await page.evaluate(() => {
+      /* what is painted has to fit beside its edges, too */
+      window.wide = new Set();
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...at) {
+        const m = this.getTransform(),
+          w = this.measureText(text).width / 2;
+        /* the flag of a sign at the edge goes out of the picture with its sign */
+        if (this.canvas.id === "cv" && this.globalAlpha > 0.5 && /\p{L}/u.test(text) && text !== between.text("or"))
+          if (m.transformPoint({ x: at[0] - w }).x < 0 || m.transformPoint({ x: at[0] + w }).x > this.canvas.width)
+            wide.add(text);
+        return fillText.call(this, text, ...at);
+      };
+      /* the hero stands there, and so many seconds go by */
+      window.stand = (x, y, s = 0.1) => {
+        Object.assign(glade.world.s.hero, { x, y, vx: 0, vy: 0 });
+        for (let i = 0; i < s * 20; i++) glade.tick(0.05);
+      };
+      /* a new day, and he has walked already: until then nothing moves */
+      window.fresh = (id, done = []) => {
+        glade.start(id, true);
+        document.getElementById("on")?.click();
+        dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }));
+        glade.tick(0.05);
+        dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowDown" }));
+        const { world: w, rules: R } = glade;
+        for (const q of w.c.signs)
+          if (done.includes(q.id)) {
+            w.s.coins = 5000;
+            w.s.hero.load = q.goods ? Array(12).fill(q.goods[0]) : [];
+            stand(w.spots[q.id][0] + 0.5, w.spots[q.id][1] + 0.5, 6);
+          }
+        w.s.hero.load = [];
+        w.s.coins = 0;
+        w.s.t = 60;
+        return R;
+      };
+      for (const m of glade.maps) glade.save.done[m.id] = 1;
+      return glade.maps.map((m) => m.id);
+    });
+    const said = new Set(),
+      says = async (step) => {
+        const word = await page.textContent("#say");
+        check(word, step, "nothing is said");
+        said.add(word);
+        await see(step);
+      },
+      at = (kind) =>
+        page.evaluate((kind) => {
+          const q = glade.world.s.houses.find((q) => q.kind === kind);
+          return [q.mx, q.my];
+        }, kind),
+      stand = (x, y, s) => page.evaluate((a) => window.stand(...a), [x, y, s]);
+    for (const id of ids) {
+      await page.evaluate((id) => glade.start(id, true), id);
+      if (await page.locator("#on:visible").count()) {
+        await see(`${id}, before`);
+        await page.click("#on");
+      }
+      /* every sign with its name, one after another, those of a pair one by one */
+      const signs = await page.evaluate((id) => {
+        fresh(id);
+        return glade.world.c.signs.map((q) => q.id);
+      }, id);
+      for (const q of signs) {
+        await page.evaluate(
+          ([q, signs]) => {
+            const { world: w } = glade,
+              s = w.c.signs.find((s) => s.id === q);
+            /* all but this one and the other one of its pair are paid */
+            w.s.done = signs.filter(
+              (o) => o !== q && o !== s.or && o !== "L" && w.c.signs.find((a) => a.id === o).or !== q,
+            );
+            w.s.coins = 0;
+            stand(w.spots[q][0] + 0.5, w.spots[q][1] + 1.6, 0.1);
+          },
+          [q, signs],
+        );
+        await see(`${id}, sign ${q}`);
+      }
+      await page.evaluate((id) => glade.start(id, true), id);
+      if (await page.locator("#on:visible").count()) await page.click("#on");
+      await page.evaluate(() => goBack());
+      await see(`${id}, the pause`);
+      /* forest that isn't his: each of the three answers, wherever this map has them */
+      await page.evaluate(() => goBack());
+      const shut = await page.evaluate((id) => {
+        const R = fresh(id),
+          { world: w } = glade,
+          found = {};
+        for (let y = 0; y < w.h; y++)
+          for (let x = 0; x < w.w; x++) {
+            if (!R.openAt(w, x, y) || R.solidAt(w, x + 0.5, y + 0.5)) continue;
+            Object.assign(w.s.hero, { x: x + 0.5, y: y + 0.5 });
+            const land = R.shutAt(w);
+            if (!land || w.s.houses.some((q) => R.near(q, x + 0.5, y + 0.5))) continue;
+            if (R.signsNow(w).some((q) => R.onSign(w, q.id, x + 0.5, y + 0.5))) continue;
+            found[R.whyShut(w, land).word] ??= [x + 0.5, y + 0.5];
+          }
+        return Object.values(found);
+      }, id);
+      for (const [x, y] of shut) {
+        await page.evaluate((id) => fresh(id), id);
+        await stand(x, y, 1);
+        await see(`${id}, shut at ${x} ${y}`);
+      }
+      /* the card at the end, with one, two and three stars */
+      for (const stars of [1, 2, 3]) {
+        await page.evaluate(
+          ([id, stars]) => {
+            fresh(id);
+            const { world: w } = glade,
+              last = w.c.signs.find((q) => q.last);
+            w.s.done = w.c.signs.filter((q) => !q.last).map((q) => q.id);
+            w.s.t = stars === 3 ? 65 : stars === 2 ? w.c.par[0] + 5 : w.c.par[1] + 5;
+            w.s.coins = 5000;
+            for (let i = 0; i < 20 && glade.mode === "play"; i++)
+              stand(w.spots[last.id][0] + 0.5, w.spots[last.id][1] + 0.5, 1);
+            for (let i = 0; i < 200; i++) glade.tick(0.05);
+          },
+          [id, stars],
+        );
+        check(await page.locator("#end:visible").count(), id, "has no card at the end");
+        await see(`${id}, won with ${stars}`);
+      }
+    }
+    await page.click("#mo");
+    await see("this morning");
+
+    /* the words at the right moment: the first map */
+    const first = (f, ...a) => page.evaluate(f, a);
+    await page.evaluate((id) => (fresh(id), (glade.world.s.t = 1), stand(12, 8)), ids[0]);
+    await says("drag to walk");
+    await page.evaluate(() => ((glade.world.s.hero.load = ["log"]), stand(12, 8)));
+    await says("fill your back");
+    await page.evaluate(() => ((glade.world.s.hero.load = Array(8).fill("log")), stand(12, 8)));
+    await says("a full back");
+    await page.evaluate(() => ((glade.world.s.hero.load = []), (glade.world.s.coins = 20), stand(12, 8)));
+    await says("money for the sign");
+    await page.evaluate((id) => (fresh(id), (glade.world.s.hero.load = Array(8).fill("log"))), ids[0]);
+    await page.evaluate(() => (glade.world.s.hero.load.length = 6));
+    await stand(...(await at("shop")), 0.05);
+    await says("people buy");
+    /* the first night */
+    const night = (f) => first(f, ids[0]);
+    await night(([id]) => {
+      fresh(id, ["1"]);
+      glade.world.s.t = 62;
+      for (const d of glade.world.s.dens) glade.world.land[Math.floor(d.y)] && (d.shut = false);
+      glade.world.s.done = glade.world.c.signs.filter((q) => q.land && !q.last).map((q) => q.id);
+      stand(12, 8);
+    });
+    await says("bears come");
+    await page.evaluate(() => {
+      glade.world.s.houses.find((q) => q.kind === "fire").has.log = 3;
+      stand(12, 8);
+    });
+    await says("the fire will burn");
+    for (const load of [["log"], []]) {
+      await page.evaluate((load) => {
+        const { s } = glade.world;
+        s.t = 95;
+        s.bears = [{ id: 1, x: 3, y: 4, vx: 0, vy: 0, mood: "prowl", t: 9, ate: 0, den: 0, path: [], goal: "" }];
+        s.hero.load = load;
+        stand(12, 8, 0.05);
+      }, load);
+      await says(load.length ? "a bear and wood" : "a bear and empty hands");
+    }
+    /* what somebody stands at, on the later maps */
+    for (const [id, done, kind, step] of [
+      ["hungry", ["1"], "cutter", "nobody works hungry"],
+      ["float", ["2", "6", "8"], "float", "logs swim"],
+      ["float", [], "mill", "the mill"],
+      ["sledge", [], "shop", "only the sledge"],
+      ["snowed", [], "shop", "snow on the road"],
+    ]) {
+      const there = await page.evaluate(
+        ([id, done, kind]) => {
+          fresh(id, done);
+          const q = glade.world.s.houses.find((q) => q.kind === kind);
+          if (!q) return glade.world.s.houses.map((q) => q.kind).join();
+          for (const k in q.has) q.has[k] = 0;
+          q.out = 0;
+          stand(q.mx, q.my);
+          return "";
+        },
+        [id, done, kind],
+      );
+      check(!there, id, "has no", kind, "but", there);
+      await says(step);
+    }
+    /* signs that want planks or logs */
+    for (const good of ["plank", "log"]) {
+      const found = await page.evaluate((good) => {
+        for (const m of glade.maps.slice(2)) {
+          const R = fresh(m.id),
+            { world: w } = glade;
+          for (const q of w.c.signs)
+            if (R.asks(q)?.[0] === good) {
+              w.s.done = w.c.signs.filter((o) => o !== q && !o.last && o.or !== q.id && o.id !== q.or).map((o) => o.id);
+              stand(w.spots[q.id][0] + 0.5, w.spots[q.id][1] + 0.5);
+              return true;
+            }
+        }
+      }, good);
+      check(found, "no sign asks for", good);
+      await says(`a sign that wants a ${good}`);
+    }
+    /* the shouts over his head */
+    await page.evaluate((id) => {
+      fresh(id);
+      const { s } = glade.world;
+      s.t = 100;
+      stand(12, 8, 2);
+      s.events.push(
+        { is: "knock" },
+        { is: "sold", seat: 0, coins: 7 },
+        { is: "eat", house: s.houses.find((q) => q.kind === "fire").id },
+        { is: "move", good: "log", from: [s.hero.x, s.hero.y], to: "hero" },
+      );
+      s.bears = [{ id: 1, x: 9, y: 9, vx: 0, vy: 0, mood: "home", t: 9, ate: 0, den: 0, path: [], goal: "" }];
+      s.hero.load = Array(8).fill("log");
+      s.events.push({ is: "boo", bear: 1, coins: 12 });
+      glade.tick(0.05);
+    }, ids[0]);
+    await see("shouts");
+    for (const text of await page.evaluate(() => [...wide])) check(false, `"${text}" is painted over the edge`);
+    check(said.size >= 16, "only", said.size, "different words were said");
+    await page.evaluate(() => {
+      glade.save.done = Object.fromEntries(glade.maps.slice(0, 10).map((m) => [m.id, 1]));
+      glade.save.best = { [glade.maps[0].id]: 83 };
+      fresh(glade.maps[1].id, ["1"]);
+      goBack();
+      glade.menu();
+    });
+    await see("the menu, the old maps done", "old maps done");
+    await page.evaluate(() => {
+      glade.save.done = {};
+      glade.menu();
+    });
+    await see("the menu, nothing done");
+  },
   "save-the-king": async (page, see) => {
     const ids = await page.evaluate(() => {
       king.save.known = [];
@@ -3240,6 +3859,447 @@ const GAMES = {
       gears.menu();
     });
     await see("the menu, the old levels done");
+  },
+  "picnic-panic": async (page, see, check) => {
+    await page.evaluate(() => {
+      /* nothing moves by itself while the sentences go by */
+      window.requestAnimationFrame = () => 1;
+      /* what is painted has to stay on the screen */
+      window.tight = new Set();
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...more) {
+        const at = this.getTransform(),
+          half = this.measureText(text).width / 2,
+          [from, to] = [x - half, x + half].map((x) => ((at.a * x + at.c * y + at.e) / this.canvas.width) * innerWidth);
+        if (this.canvas.id === "c" && (from < 0 || to > innerWidth))
+          tight.add(`${text} from ${Math.round(from)} to ${Math.round(to)} on the screen`);
+        return fillText.call(this, text, x, y, ...more);
+      };
+      /* as it is a moment later */
+      window.now = () => {
+        for (const p of picnic.parts()) if (p.word !== undefined) p.t = p.T * 0.2;
+        if (picnic.ui.banner) picnic.ui.banner.t = 0.5;
+        picnic.draw(0);
+        picnic.hud();
+      };
+      /* a table as it begins, without what comes by itself */
+      window.at = (id) => {
+        document.querySelector("#modal").hidden = true;
+        picnic.ui.modal = null;
+        picnic.sit(id);
+        picnic.FX.reset();
+        return picnic.G;
+      };
+      window.over = (win, more) => {
+        Object.assign(picnic.G, { over: win ? "win" : "lose", hold: false }, more);
+        picnic.ui.modal = null;
+        picnic.endModal(win);
+        now();
+      };
+    });
+    const looks = async (step) => {
+      await page.evaluate(() => now());
+      await see(step, step);
+      const wrong = await page.evaluate(() => {
+        const all = [...tight];
+        tight.clear();
+        return all;
+      });
+      check(!wrong.length, `${step}:`, wrong.join(", "));
+    };
+    const { ids, perks } = await page.evaluate(() => ({
+      ids: picnic.TABLES.map((q) => q.id),
+      perks: picnic.PERKS.length,
+    }));
+    /* what the line at the top says, from the first bottle on */
+    await page.evaluate(() => (at("cake"), (picnic.ui.pick = "ketchup")));
+    await looks("now a plate");
+    for (const [name, go] of [
+      ["the first bottle", () => picnic.build("ketchup", 0)],
+      [
+        "squash them",
+        () => (picnic.build("ketchup", 0), Object.assign(picnic.G, { wt: 5, active: true }), (picnic.ui.tip = null)),
+      ],
+      ["too slow for it", () => (picnic.clock.set(2), picnic.clock.set(1, true))],
+      [
+        "level it up",
+        () => (
+          picnic.build("ketchup", 0),
+          Object.assign(picnic.G, { wave: 2, coins: 999, active: false }),
+          (picnic.ui.tip = null)
+        ),
+      ],
+      ["a thief", () => picnic.FX.steal({ x: 210, y: 300 })],
+      ["popcorn", () => picnic.FX.unlock("popcorn")],
+      ["slushie", () => picnic.FX.unlock("slushie")],
+      ["mustard", () => picnic.FX.unlock("mustard")],
+      ["an empty soda", () => document.querySelector("#soda").click()],
+      ["a full soda", () => ((picnic.G.soda = 100), document.querySelector("#soda").click())],
+    ]) {
+      await page.evaluate(`at("cake"); picnic.G.started = true; (${go})()`);
+      await looks(name);
+    }
+    /* a bottle on its way to the tray */
+    await page.evaluate(() => {
+      at("cake");
+      picnic.build("ketchup", 0);
+      picnic.ui.drag = { from: 0, type: "ketchup", lv: 1, moved: true, x: 200, y: 600, sx: 0, sy: 0 };
+    });
+    await looks("sell it");
+    /* what is painted over the table, where it can happen: also at the edges */
+    for (const [name, go] of [
+      ["level 2", () => picnic.FX.level({ ...picnic.G.tw[0], lv: 2 })],
+      ["the last level", () => picnic.FX.level({ ...picnic.G.tw[0], lv: picnic.upCost ? 5 : 0 })],
+      ["too dear", () => picnic.FX.poor(picnic.G.tw[0])],
+      ["sold", () => picnic.FX.sell(picnic.G.tw[0])],
+      ["early", () => picnic.FX.early(18)],
+      ["wave 3", () => picnic.FX.wave(3)],
+      ["Rocco comes", () => picnic.FX.wave(picnic.WAVES.length)],
+      ["a wave is done", () => picnic.FX.clear(120)],
+      ["a slice is gone", () => picnic.FX.lost({})],
+      ["an umbrella", () => picnic.FX.shut({ x: 20, y: 300 })],
+      ["a thief at the edge", () => picnic.FX.steal({ x: 400, y: 300 })],
+      ...[15, 30, 45, 60, 75].map((n) => [
+        `${n} at once`,
+        `() => { picnic.ui.combo = ${n - 1}; picnic.FX.die({ type: "ant", k: picnic.BUGS.ant, x: 20, y: 400, carry: 1 }); }`,
+      ]),
+    ]) {
+      await page.evaluate(`at("cake"); picnic.G.coins = 999; picnic.build("ketchup", 0); picnic.FX.reset(); (${go})()`);
+      await looks(name);
+    }
+    await page.evaluate(() => (at("stand"), picnic.FX.wobble({})));
+    await looks("too big for the stand");
+    await page.evaluate(() => {
+      at("four");
+      picnic.G.coins = 0;
+      picnic.drop("ketchup", 0);
+    });
+    await looks("no coins for it");
+    await page.evaluate(() => {
+      const G = at("four");
+      G.coins = 999;
+      picnic.build("ketchup", 0);
+      picnic.FX.reset();
+      picnic.drop("ketchup", 1);
+    });
+    await looks("only one of each");
+    /* an umbrella for the first time, and who stands in the bar at the top */
+    await page.evaluate(() => {
+      const G = at("brolly");
+      G.started = true;
+      picnic.ui.shown.brolly = 0;
+      G.bugs.push({ type: "ant", k: picnic.BUGS.ant, cover: true, d: 99, x: 200, y: 200, hp: 1, max: 1 });
+      picnic.hud();
+    });
+    await see("tap the umbrella");
+    for (const type of ["stag", "raccoon"]) {
+      await page.evaluate((type) => {
+        const G = at("cake");
+        G.bugs.push({ type, k: picnic.BUGS[type], x: 200, y: 200, hp: 1, max: 1 });
+        picnic.hud();
+        G.bugs.length = 0;
+      }, type);
+      await see(`${type} in the bar`);
+    }
+    await page.evaluate(() =>
+      Object.assign(at("cake"), { wave: 14, endless: true, active: false, started: true, cd: 9 }),
+    );
+    await looks("without an end");
+    /* the treats, three at a time, where the thumb is strong and where it is not */
+    for (const id of ["cake", "stand"])
+      for (let i = 0; i < perks; i += 3) {
+        await page.evaluate(
+          ([id, i]) => {
+            at(id).hold = true;
+            picnic.perkModal([0, 1, 2].map((k) => picnic.PERKS[(i + k) % picnic.PERKS.length]));
+          },
+          [id, i],
+        );
+        await looks(`treats ${i + 1} at ${id}`);
+      }
+    /* each table: as it begins, in the pause and won */
+    for (const [i, id] of ids.entries()) {
+      await page.evaluate((id) => {
+        picnic.ui.modal = null;
+        document.querySelector("#modal").hidden = true;
+        picnic.sit(id);
+      }, id);
+      await looks(id);
+      await page.evaluate(() => goBack());
+      await looks(`${id}, pause`);
+      await page.evaluate(
+        ([id, n]) => (at(id), over(true, { slices: n, kills: 412, saved: 17 })),
+        [id, [10, 9, 5][i % 3]],
+      );
+      await looks(`${id}, won`);
+    }
+    /* each way to lose */
+    for (const who of ["ant", "runner", "beetle", "brolly", "wasp", "stag", "raccoon"])
+      for (const n of [1, 4]) {
+        await page.evaluate(
+          ([who, n]) => (at("birthday"), over(false, { slices: 0, wave: 7, by: { [who]: n } })),
+          [who, n],
+        );
+        await looks(`lost to ${who}, ${n}`);
+      }
+    for (const n of [1, 4]) {
+      await page.evaluate((n) => (at("stand"), over(false, { slices: 0, wave: 7, by: { wasp: n } })), n);
+      await looks(`lost to wasps below the stand, ${n}`);
+    }
+    await page.evaluate(() => {
+      const G = at("brolly");
+      G.coins = 9999;
+      picnic.build("ketchup", 0);
+      picnic.build("popcorn", 1);
+      over(false, { slices: 0, wave: 5, by: { ant: 3 }, ran: 9, wet: 1 });
+    });
+    await looks("lost in the rain");
+    for (const empty of [0, 1, 2]) {
+      await page.evaluate((empty) => {
+        const G = at("pretzel");
+        over(false, {
+          slices: 0,
+          wave: 9,
+          by: { ant: 3 },
+          check: { ...G.check, coins: 1e6, tw: G.tw.map((_, i) => (i < empty ? null : ["ketchup", 1])) },
+        });
+      }, empty);
+      await looks(`lost with more coins than one needs, ${empty} plates empty`);
+    }
+    /* the tables to choose from, and somebody who comes back */
+    for (const [name, best, runs] of [
+      ["the first was won", {}, {}],
+      ["eight were won", Object.fromEntries(ids.slice(1, 8).map((id, i) => [id, [10, 7, 3][i % 3]])), {}],
+      ["nobody is behind", Object.fromEntries(ids.slice(1, 5).map((id) => [id, 10])), {}],
+    ]) {
+      await page.evaluate(
+        ([best, runs]) => {
+          localStorage.removeItem("picnicRun");
+          localStorage.setItem("picnicBest", "9");
+          localStorage.setItem("picnicTables", JSON.stringify({ best, runs }));
+        },
+        [best, runs],
+      );
+      await page.reload();
+      await page.waitForSelector("#t-cake:visible");
+      await see(`the tables: ${name}`, `tables, ${name}`);
+    }
+    /* a picnic that waits: at the first table, and at another one */
+    for (const id of ["cake", "pretzel"]) {
+      await page.evaluate((id) => {
+        document.querySelector("#modal").hidden = true;
+        picnic.ui.modal = null;
+        picnic.sit(id);
+        const { G } = picnic,
+          run = { ...G.check, wave: 4, started: true, tw: G.tw.map(() => null) };
+        localStorage.setItem(
+          "picnicTables",
+          JSON.stringify({ best: {}, runs: id === "cake" ? {} : { [id]: run }, at: id }),
+        );
+        if (id === "cake") localStorage.setItem("picnicRun", JSON.stringify(run));
+      }, id);
+      await page.reload();
+      await page.waitForSelector("#pGo:visible");
+      await see(`back at ${id}`, `back at ${id}`);
+      await page.click("#pTables");
+      await see(`the tables, ${id} waits`, `${id} waits`);
+      await page.click(`#t-${id}`);
+      await page.waitForTimeout(200);
+      await see(`${id} goes on`);
+    }
+  },
+  "two-down-the-slide": async (page, see) => {
+    await page.evaluate(() => {
+      /* nothing moves by itself while the sentences go by */
+      window.requestAnimationFrame = () => 1;
+      /* a race that has just begun, alone or for two */
+      window.race = (id, two) => {
+        slide2.start(id);
+        slide2.pick(two);
+        slide2.ready();
+        slide2.bots();
+        slide2.run(0.5);
+        for (const e of document.querySelectorAll(".say")) e.textContent = "";
+        return slide2.g;
+      };
+      /* somebody is down: first this one, then that one */
+      window.down = (i, end) => {
+        Object.assign(slide2.g.riders[i], { mode: "done", end });
+        slide2.happened({ who: i, what: "done", jumped: false });
+      };
+    });
+    const ids = await page.evaluate(() => slide2.slides.map((q) => q.id));
+    /* the ad, until Kevin turns out to be nobody */
+    await page.evaluate(() => slide2.startAd());
+    for (let i = 0, said = ""; i < 1000; i++) {
+      const now = await page.evaluate(() => {
+        for (let k = 0; k < 6; k++) slide2.tick(1 / 60, k < 5);
+        return `${slide2.mode} ${document.querySelector("#cap").textContent} ${document.querySelector("#toast").textContent}`;
+      });
+      if (now !== said) await see(`the ad: ${now}`, `the ad ${i}`);
+      said = now;
+      if (now.startsWith("end")) break;
+    }
+    /* each slide before the race and in the pause, and for two */
+    for (const id of ids) {
+      await page.evaluate((id) => (slide2.start(id), slide2.tick(0.01)), id);
+      await see(id, id);
+      await page.keyboard.press("ArrowLeft");
+      await page.evaluate(() => slide2.hud());
+      await page.evaluate(() => document.querySelector("#pause").click());
+      await see(`${id}, pause`, `${id}, pause`);
+      await page.evaluate((id) => {
+        slide2.pick(true);
+        slide2.ready(slide2.slides.findIndex((q) => q.id === id));
+        slide2.tick(0.01);
+      }, id);
+      await see(`${id} for two`, `${id} for two`);
+    }
+    /* one of two is ready, and nobody has to wait alone */
+    await page.evaluate(() => (slide2.start(), slide2.tick(0.01)));
+    await page.evaluate(() => dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" })));
+    await see("ready", "ready");
+    await page.evaluate(() => {
+      slide2.pick(true);
+      slide2.ready();
+      dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+      slide2.tick(0.01);
+    });
+    await see("one of two is ready", "one of two is ready");
+    const { width, height } = page.viewportSize();
+    await page.setViewportSize({ width: 740, height: 360 });
+    await page.evaluate(() => (slide2.pick(true), slide2.ready(), slide2.tick(0.01)));
+    await see("side by side", "side by side");
+    await page.setViewportSize({ width, height });
+    /* what is called out on the way, alone and for two */
+    for (const two of [false, true]) {
+      const who = two ? "two" : "alone";
+      for (const [name, e] of [
+        ["pushed off", { what: "leave", pushed: true }],
+        ["far ahead", { what: "land", gain: 138, hard: false }],
+        ["back up", { what: "land", gain: -12, hard: true }],
+        ["beside the slide", { what: "splash", burst: false }],
+        ["a duck", { what: "duck" }],
+        ["a jet", { what: "jet" }],
+        ["a trampoline", { what: "pad" }],
+      ]) {
+        await page.evaluate(
+          ([two, e]) => {
+            race("ducks", two);
+            for (const i of two ? [0, 1] : [0]) slide2.happened({ who: i, ...e });
+            if (two && e.pushed) slide2.happened({ who: 0, ...e });
+          },
+          [two, e],
+        );
+        await see(`${name}, ${who}`, `${name}, ${who}`);
+      }
+      /* what the flight will bring */
+      for (const [on, gain] of [
+        ["slide", 24],
+        ["slide", -8],
+        ["high", 0],
+        ["water", 0],
+        ["pad", 0],
+        ["pool", 0],
+      ]) {
+        await page.evaluate(
+          ([two, on, gain, first]) => {
+            race(first, two);
+            for (const i of two ? [0, 1] : [0]) {
+              slide2.g.riders[i].mode = "air";
+              slide2.ahead[i] = { on, gain };
+            }
+            slide2.hud();
+          },
+          [two, on, gain, ids[0]],
+        );
+        await see(`in the air over ${on} ${gain}, ${who}`, `over ${on} ${gain}, ${who}`);
+      }
+      /* the golden rim, on both sides */
+      for (const side of [-1, 1]) {
+        const there = await page.evaluate(
+          ([two, side]) => {
+            for (const { id } of slide2.slides) {
+              const g = race(id, two),
+                c = g.slide.plan.gold && g.slide.plan.cuts.find((c) => Math.sign(c.side) === side);
+              if (!c) continue;
+              for (const r of g.riders) Object.assign(r, { mode: "slide", s: c.s - 5 });
+              slide2.hud();
+              return true;
+            }
+          },
+          [two, side],
+        );
+        if (there) await see(`the rim ${side}, ${who}`, `the rim ${side}, ${who}`);
+      }
+      /* down: first this one, then the other */
+      for (const first of [0, 1]) {
+        await page.evaluate(
+          ([two, first]) => {
+            race("ducks", two);
+            down(first, 31.4);
+          },
+          [two, first],
+        );
+        await see(`${first} is down, ${who}`, `${first} is down, ${who}`);
+        await page.evaluate((first) => down(1 - first, 33.9), first);
+        await see(`both are down, ${first} first, ${who}`, `both down, ${first} first, ${who}`);
+        await page.evaluate(() => slide2.run(1.6));
+        await see(`the end, ${first} first, ${who}`, `the end, ${first} first, ${who}`);
+      }
+    }
+    /* somebody who doesn't arrive */
+    await page.evaluate(() => {
+      race("ducks", true);
+      down(0, 20);
+      Object.assign(slide2.g, { time: 60 });
+      slide2.run(1.6);
+    });
+    await see("one is still on the way", "still on the way");
+    /* one's own best, and a slower race after it */
+    for (const end of [5, 31.4, 33.3]) {
+      await page.evaluate((end) => {
+        race("ducks", false);
+        down(0, end);
+        slide2.run(1.6);
+      }, end);
+      await see(`alone in ${end}`, `alone in ${end}`);
+    }
+    /* the slides to choose from, alone and for two */
+    for (const [name, two, done, wins] of [
+      ["nothing yet", false, {}, [0, 0]],
+      ["some stars", false, Object.fromEntries(ids.slice(0, 7).map((id, i) => [id, (i % 3) + 1])), [0, 0]],
+      ["for two", true, {}, [0, 0]],
+      ["for two, some races", true, {}, [12, 9]],
+    ]) {
+      await page.evaluate(
+        ([two, done, wins]) => {
+          slide2.pick(two);
+          Object.assign(slide2.save, { done, wins });
+          slide2.menu();
+          slide2.tick(0.01);
+        },
+        [two, done, wins],
+      );
+      await see(`the menu, ${name}`, `menu, ${name}`);
+    }
+    /* three, two, one */
+    await page.evaluate(() => {
+      slide2.start();
+      dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+      for (let i = 0; i < 200 && slide2.mode !== "race"; i++) slide2.tick(1 / 60, true);
+    });
+    await see("go", "go");
+    /* with a mouse and keys nobody puts a finger there */
+    await page.addInitScript(() => {
+      const { matchMedia } = window;
+      window.matchMedia = (q) => (q.includes("pointer:fine") ? { matches: true } : matchMedia(q));
+    });
+    await page.reload();
+    for (const two of [false, true]) {
+      await page.evaluate((two) => (slide2.start(), slide2.pick(two), slide2.ready(), slide2.tick(0.01)), two);
+      await see(`with keys, ${two ? "two" : "alone"}`, `with keys, ${two ? "two" : "alone"}`);
+    }
   },
   "slide-the-glass": async (page, see, check) => {
     /* what is painted has to fit: the plates at the side are 22 wide, and a word that flies up stays on the screen */
@@ -5216,10 +6276,13 @@ export const spoken = (games, at) => [
               };
             });
             await open(page, check, `${g}/index.html`);
-            await see("the ad", "ad");
-            await page.click("#skip");
-            /* after the ad there is a card with a button, or the first level at once */
-            await page.waitForSelector(".go:visible, #ready:visible");
+            /* one game begins without an ad */
+            if (await page.locator("#skip").count()) {
+              await see("the ad", "ad");
+              await page.click("#skip");
+              /* after the ad there is a card with a button, or the first level at once */
+              await page.waitForSelector(".go:visible, #ready:visible");
+            }
             await see("your turn", "your turn");
             if (await page.locator(".go:visible").count()) await page.click(".go:visible");
             await page.waitForTimeout(300);
