@@ -6,6 +6,7 @@
 //   PICTURES=out/look pnpm browser             also keeps a picture of every step
 //   SIZES=800x1180 pnpm browser                another screen, here a tablet
 // Uses the browser Playwright knows (pnpm exec playwright-core install --only-shell chromium), or else the Chrome on this computer.
+import "./no-window.mjs";
 import { chromium } from "playwright-core";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
@@ -147,6 +148,8 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
     if (r.status() >= 400 && r.url() !== NEWS) say("missing file:", r.url());
   });
   page.on("request", (r) => {
+    if (!few && !go.unseen && r.url().endsWith("/lib/three.min.js"))
+      say("draws a 3D game, so it has to be one of the few heavy visits, or unseen:", page.url());
     if (!r.url().startsWith(origin) && !/^(data|blob):/.test(r.url()) && !may(r))
       if (r.url() !== NEWS || !dressed.has(context)) say("loads from elsewhere:", r.url());
   });
@@ -436,6 +439,32 @@ const ironGate = async (page, check, look) => {
   });
   await pass(5);
   await shows("news", "All the gold is used up");
+  /* nothing to pay for since long ago: a way to start over stands on the page, free of everything else */
+  const anew = page.locator("#anew");
+  check(!(await anew.isVisible()), "a new start is offered at once");
+  /* the last second in steps of the game: a busy computer draws so few pictures that it would take long */
+  await page.evaluate(() => (hold.g.dry = 129));
+  await pass(1.5);
+  await anew.waitFor({ timeout: 15000 });
+  await look("start over");
+  const clear = await page.evaluate(() => {
+    const r = document.getElementById("anew").getBoundingClientRect(),
+      over = ["news", "pause", "coins", "fort", "tip"].filter((id) => {
+        const q = document.getElementById(id).getBoundingClientRect();
+        return q.width && q.height && q.left < r.right && r.left < q.right && q.top < r.bottom && r.top < q.bottom;
+      });
+    return { over, high: r.height, out: r.left < 0 || r.right > innerWidth };
+  });
+  check(!clear.over.length && clear.high >= 44 && !clear.out, "the button to start over:", JSON.stringify(clear));
+  await anew.tap();
+  await page.waitForFunction(() => hold.g.t < 5 && !hold.g.dry && hold.g.coins.length > 20);
+  check(!(await anew.isVisible()), "after a new start it is still offered");
+  await start(10);
+  await page.evaluate(() => {
+    hold.g.coins.length = 0;
+    hold.g.purse = 0;
+  });
+  await pass(5);
   await lose("Barracks and cannons first", barracks);
   await look("no gold left");
   await start(11);
@@ -1250,6 +1279,137 @@ const specialWishes = async (page, check, look) => {
   await page.evaluate(() => (bus.go("midday"), bus.tick(0.05)));
   await look("two bridges");
 };
+/** The bus that grows: after a lost day the card speaks of the upper deck only to whoever had none for those who were left. */
+const rightAdvice = async (page, check, look) => {
+  await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+  await page.goto(`${origin}${SITE}the-bus-that-grows/index.html`);
+  await page.waitForFunction(() => window.bus?.levels);
+  /* the day is over with these parts on the bus, and the first of this kind is still waiting. Every sentence the day can say */
+  const says = (id, has, who) =>
+    page.evaluate(
+      ([id, has, who]) => {
+        const all = new Set(),
+          real = Math.random;
+        for (const luck of [0.1, 0.35, 0.6, 0.85]) {
+          Math.random = () => luck;
+          bus.go(id);
+          if (bus.mode === "plan") bus.drive();
+          const s = bus.state,
+            left = s.people.find((p) => p.who === who);
+          s.has = [...has];
+          for (const p of s.people) p.is = p === left ? "wait" : "there";
+          s.over = "dark";
+          bus.tell([{ what: "dark", x: 0, y: 0 }]);
+          for (let i = 0; i < 40 && bus.mode === "play"; i++) bus.tick(0.1);
+          all.add(document.querySelector("#card p").textContent);
+        }
+        Math.random = real;
+        return [...all];
+      },
+      [id, has, who],
+    );
+  for (const [id, early] of [
+    ["view", "How early do you want it?"],
+    ["giveback", "before the upper deck goes back"],
+  ]) {
+    const had = await says(id, ["roof", "wagon"], "one"),
+      kept = await says(id, ["roof", "wagon"], "view"),
+      none = await says(id, ["wagon"], "view");
+    for (const t of [...had, ...kept])
+      check(/has to walk home/.test(t) && !t.includes(early), `${id}, with the upper deck, the card says:`, t);
+    check(none.length === 1 && none[0].includes(early), `${id}, without one, the card says:`, none.join(" | "));
+    await look(`${id}, no upper deck`);
+  }
+  const wagon = "Keep one wagon for as long as the piano is waiting.";
+  check(
+    (await says("giveback", ["roof"], "piano")).every((t) => t.includes(wagon)),
+    "nobody speaks of the wagon",
+  );
+  check(!(await says("giveback", ["roof", "wagon"], "one")).some((t) => t.includes(wagon)), "the piano is long there");
+};
+/** Spell your way out: the way on is in sight on every card, however many things the scene has, and an arrow shows that there are more. */
+const wayOnInSight = (game) => async (page, check, look) => {
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.evaluate(() => (localStorage.spell ??= JSON.stringify({ done: {}, known: [], seen: true })));
+  await page.reload();
+  await page.waitForFunction(() => window.spell?.levels);
+  const ids = await page.evaluate(() => spell.levels.map((l) => l.id)),
+    seen = () =>
+      page.evaluate(() => {
+        const c = document.getElementById("card");
+        /* it is where it comes to rest, and its buttons are no longer pale: they can't be tapped for a moment after a win */
+        for (const a of c.getAnimations()) a.finish();
+        c.style.pointerEvents = "";
+        const r = c.getBoundingClientRect(),
+          foot = c.querySelector(".foot"),
+          inSight = (b) => {
+            const q = b.getBoundingClientRect(),
+              top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+            return q.top >= r.top && q.bottom <= Math.min(r.bottom, innerHeight) && (top === b || b.contains(top));
+          };
+        return {
+          hidden: [...c.querySelectorAll("button")].filter((b) => !inSight(b)).map((b) => b.textContent),
+          slides: c.scrollHeight - c.clientHeight,
+          arrow: !!foot?.classList.contains("more"),
+          /* the lines of one word, all at one height and inside their frame */
+          broken: [...c.querySelectorAll("li.no")].filter((li) => {
+            const u = [...li.querySelectorAll("u")].map((u) => u.getBoundingClientRect()),
+              q = li.getBoundingClientRect();
+            return (
+              !u.length || u.some((v) => v.top !== u[0].top || v.width < 2.5 || v.left < q.left || v.right > q.right)
+            );
+          }).length,
+          things: c.querySelectorAll(".things li").length,
+          /* how much of them one sees between the sentence and the buttons */
+          room: Math.round(
+            (foot ?? c.querySelector(".go, .two")).getBoundingClientRect().top -
+              c.querySelector(".things").getBoundingClientRect().top,
+          ),
+        };
+      });
+  const won = (id, all) =>
+    page.evaluate(
+      ([id, all]) => {
+        spell.go(id);
+        const words = spell.makes(spell.scene.letters);
+        for (const key of [...words[0], "Enter"]) dispatchEvent(new KeyboardEvent("keydown", { key }));
+        /* whatever he does with it, he is out afterwards */
+        spell.stage.out = true;
+        spell.save.known = (all ? words : words.slice(0, 1)).map((w) => `${id}.${w}`);
+        for (let n = 0; n < 2000 && spell.mode === "play"; n++) spell.tick(0.05);
+      },
+      [id, all],
+    );
+  let most = ["", 0];
+  for (const all of [false, true])
+    for (const id of ids) {
+      await won(id, all);
+      const s = await seen();
+      check(!s.hidden.length, `${id}, ${all ? "all" : "one"} found, not in sight:`, s.hidden.join(", "));
+      check(s.arrow === s.slides > 8, `${id}: ${s.slides} px more to see, and ${s.arrow ? "an" : "no"} arrow`);
+      check(!s.broken, `${id}: ${s.broken} words whose lines are not in one row`);
+      check(s.slides <= 8 || s.room >= 70, `${id}: only ${s.room} px are left for the things`);
+      if (!all && s.things > most[1]) most = [id, s.things];
+    }
+  await won(most[0], false);
+  await page.waitForTimeout(400);
+  await look(`won, ${most[1]} things`);
+  /* to the very end: the last thing stands free above the buttons, and the arrow is gone */
+  await page.evaluate(() => (document.getElementById("card").scrollTop = 1e5));
+  await page.waitForTimeout(100);
+  const end = await page.evaluate(() => {
+    const li = [...document.querySelectorAll("#card .things li")].at(-1).getBoundingClientRect(),
+      foot = document.querySelector("#card .foot");
+    return { free: foot.getBoundingClientRect().top - li.bottom, arrow: foot.classList.contains("more") };
+  });
+  check(end.free >= 0 && !end.arrow, "at the end of the card:", JSON.stringify(end));
+  await look("won, the last things");
+  await page.evaluate((id) => (spell.go(id), document.getElementById("count").click()), most[0]);
+  const list = await seen();
+  check(!list.hidden.length, "on the list of things, not in sight:", list.hidden.join(", "));
+  check(list.slides <= 8 || list.room >= 70, `on the list of things only ${list.room} px are left for them`);
+  await look("the list of things");
+};
 /** Two down the slide: it waits for two fingers, each moves only its own ring, and the one opposite sits the other way round. */
 const twoFingers = async (page, check, look) => {
   await page.goto(`${origin}${SITE}two-down-the-slide/index.html`);
@@ -1320,6 +1480,1164 @@ const twoFingers = async (page, check, look) => {
   /* Back pauses a race, before it there is only the menu */
   await page.evaluate(() => slide2.bots());
   await restsInPause(page, check, () => slide2.stats().frame);
+};
+
+/** Quiet nights at sea: a finger that takes somebody from one bed to another. */
+const overBeds = async (page) => {
+  const client = await page.context().newCDPSession(page),
+    touch = (type, ...touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints });
+  return async (from, to) => {
+    const [a, b] = await page.evaluate((beds) => beds.map((n) => ship.at(n)).map(([x, y]) => ({ x, y })), [from, to]);
+    await touch("touchStart", a);
+    await touch("touchMove", { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    await touch("touchMove", b);
+    await touch("touchEnd");
+  };
+};
+/** The fake ad says everything it has to say, up to its joke, and then it is the player's turn. */
+const adToItsEnd = (game, it, says) => async (page, check, look) => {
+  await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
+  await page.goto(`${origin}${SITE}${game}/index.html`);
+  await page.waitForFunction((it) => window[it]?.mode === "ad", it);
+  const play = (until) =>
+      page.evaluate(
+        ([it, until]) => {
+          const all = [],
+            cap = document.getElementById("cap");
+          for (let n = 0; n < 1200 && window[it].mode === "ad" && all.at(-1) !== until; n++) {
+            if (all.at(-1) !== cap.textContent) all.push(cap.textContent);
+            window[it].tick(0.025);
+          }
+          return { all, mode: window[it].mode };
+        },
+        [it, until],
+      ),
+    joke = await play(says.at(-1));
+  await look("the joke");
+  check(joke.all.join(" | ") === says.join(" | "), "the fake ad says", joke.all.join(" | "));
+  const end = await play("");
+  check(end.mode !== "ad" && end.all.length <= 1, "after its joke it goes on:", end.mode, end.all.join(" | "));
+};
+/** Quiet nights at sea, in the menu. Somebody new sees the fake ad before. */
+const toShip = async (page) => {
+  await page.goto(`${origin}${SITE}quiet-nights/index.html`);
+  await page.waitForFunction(() => window.ship?.mode === "ad" || !document.getElementById("menu").hidden);
+  if (await page.evaluate(() => ship.mode === "ad")) {
+    await page.click("#skip");
+    await page.click("#lv");
+  }
+  await page.waitForFunction(() => window.ship.mode === "menu" && !document.getElementById("menu").hidden);
+};
+/** Quiet nights at sea: every bed between the calendar and the words below, and every button large enough for a finger. Says what is wrong. */
+const shipFits = (page) =>
+  page.evaluate(() => {
+    const high = document.getElementById("days").getBoundingClientRect().bottom,
+      low = document.getElementById("panel").getBoundingClientRect().top,
+      k = (ship.at(1)[0] - ship.at(0)[0]) / 216,
+      out = ship.week.beds.flatMap((_, c) => {
+        const y = ship.at(c * 2)[1];
+        return y - 56 * k < high - 1 || y + 74 * k > low + 1 || k < 0.95 ? [`cabin ${c}, ${k} as large`] : [];
+      });
+    for (const b of document.querySelectorAll("#shop button:not([hidden])")) {
+      const r = b.getBoundingClientRect();
+      if (r.height < 44 || r.width < 44 || b.scrollWidth > b.clientWidth + 1) out.push(`${b.textContent} too small`);
+    }
+    /* a name in two lines pushes its buttons down, and two names may not run into each other */
+    const tops = new Set(
+      [...document.querySelectorAll("#shop button")].map((b) => Math.round(b.getBoundingClientRect().top)),
+    );
+    if (tops.size > 1) out.push(`the buttons stand at ${[...tops]}`);
+    const names = [...document.querySelectorAll("#shop h3")].map((h) => {
+      const r = document.createRange();
+      r.selectNodeContents(h);
+      return r.getBoundingClientRect();
+    });
+    if (
+      names.some(
+        (r, i) =>
+          r.left < 0 ||
+          r.right > innerWidth ||
+          names.slice(0, i).some((q) => r.left < q.right + 3 && q.left < r.right + 3),
+      )
+    )
+      out.push("the names in the shop run into each other");
+    /* and the words can be read */
+    const say = document.getElementById("say"),
+      px = parseFloat(getComputedStyle(say).fontSize);
+    if (px < 14) out.push(`${px} px: ${say.textContent}`);
+    return out.join("; ");
+  });
+/** Quiet nights at sea: Alfons snores, and two beds are free in three cabins. Then the first week with money, once won and once without soup. */
+const gumAndNoise = async (page, check, look) => {
+  await toShip(page);
+  const now = () =>
+      page.evaluate(() => ({
+        beds: ship.beds.join(""),
+        mode: ship.mode,
+        ill: ship.why.filter(Boolean).length,
+        bad: ship.state.bad,
+        say: document.getElementById("say").textContent,
+        purse: document.getElementById("purse").textContent,
+        card: document.getElementById("card").hidden ? "" : document.querySelector("#card h2").textContent,
+      })),
+    begin = async (id) => {
+      await page.evaluate((id) => ship.start(id), id);
+      await page.waitForFunction(() => ship.mode === "plan");
+    },
+    move = await overBeds(page),
+    buy = (i, good) => page.click(`#shop [data-i="${i}"][data-good="${good}"]`),
+    goodNight = async () => {
+      await page.click("#sleep");
+      await page.evaluate(() => {
+        for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+      });
+    },
+    fits = () => shipFits(page);
+  await begin("snores");
+  check(!(await fits()), "three cabins don't fit:", await fits());
+  let s = await now();
+  check(s.ill === 1 && s.say.startsWith("Gregor can't sleep: Alfons snores."), "the noise:", s.say);
+  check(!s.purse && !(await page.isVisible("#shop")), "a week without money has a purse");
+  await look("Alfons snores");
+  await move(2, 4);
+  check((await now()).ill === 0, "after Alfons moved away:", (await now()).say);
+  await goodNight();
+  await move(0, 5);
+  check((await now()).say === "Henrik can't sleep: Alfons snores.", "Henrik beside Alfons:", (await now()).say);
+  /* whoever has just moved can move on: that is still one change */
+  await move(5, 2);
+  check((await now()).ill === 0, "Henrik beside Gregor:", (await now()).say);
+  await goodNight();
+  s = await now();
+  check(s.say === "Amara is too hot.", "on the first hot evening:", s.say);
+  await move(1, 3);
+  await goodNight();
+  await goodNight();
+  s = await now();
+  check(s.bad === 0 && s.card === "The harbour!", "three evenings, three changes:", JSON.stringify(s));
+  check((await page.evaluate(() => ship.save.done.snores)) === 3, "stars after no bad night");
+  await look("the next week");
+  await page.click("#nx");
+  await page.waitForFunction(() => ship.mode === "plan" && ship.week.id === "past");
+  /* like a river with one small boat: nobody may wake up on the way */
+  s = await now();
+  check(s.ill === 0 && s.say.includes("only the lowest cabin is dry"), "past Alfons begins with", s.say);
+  await move(0, 4);
+  check((await now()).say === "Henrik can't sleep: Alfons snores.", "straight down:", (await now()).say);
+  await page.click("#undo");
+  await move(0, 2);
+  await goodNight();
+  await move(1, 5);
+  await look("past Alfons");
+  await goodNight();
+  await move(2, 4);
+  s = await now();
+  check(s.ill === 0, "in the rain:", s.say);
+  await goodNight();
+  await goodNight();
+  s = await now();
+  check(s.bad === 0 && s.card === "The harbour!", "past Alfons in three evenings:", JSON.stringify(s));
+  await look("past Alfons is done");
+  await page.click("#nx");
+  await page.waitForFunction(() => ship.mode === "plan" && ship.week.id === "gum");
+  check(!(await fits()), "the money week doesn't fit:", await fits());
+  s = await now();
+  check(s.purse === "5→4" && s.ill === 2, "begins with", JSON.stringify(s));
+  await look("gum or a new one");
+  check(
+    await page.evaluate(() => {
+      const purse = document.getElementById("purse"),
+        r = purse.getBoundingClientRect();
+      return [...purse.children].every((e) => {
+        const q = e.getBoundingClientRect();
+        return q.left >= r.left && q.right <= r.right && q.top >= r.top && q.bottom <= r.bottom;
+      });
+    }),
+    "the purse is too small for what is in it",
+  );
+  await page.click("#purse");
+  check((await now()).say.startsWith("Whoever sleeps well earns a coin"), "the purse says", (await now()).say);
+  await buy(2, 1);
+  check((await now()).purse === "1→2", "a new porthole costs:", (await now()).purse);
+  await buy(2, 1);
+  check((await now()).purse === "5→4", "given back:", (await now()).purse);
+  await move(0, 2);
+  await buy(2, 0);
+  s = await now();
+  check(s.ill === 0 && s.purse === "3→4", "one change and one piece of gum:", JSON.stringify(s));
+  await look("one piece of gum");
+  await goodNight();
+  s = await now();
+  check(s.purse === "4→4" && s.say === "Nila gets wet.", "the gum is gone in the morning:", JSON.stringify(s));
+  await move(1, 3);
+  await goodNight();
+  s = await now();
+  check(s.purse === "5→4" && s.ill === 2, "on the first hot evening:", JSON.stringify(s));
+  await buy(0, 1);
+  check((await now()).ill === 0, "one new fan for everybody:", (await now()).say);
+  for (let i = 0; i < 3; i++) await goodNight();
+  s = await now();
+  check(s.bad === 0 && s.card === "The harbour!", "gum once and one new fan:", JSON.stringify(s));
+  check((await page.evaluate(() => ship.save.done.gum)) === 3, "stars for the money week");
+
+  /* a new porthole first: too little is left for a fan. The card names an evening and how much was enough */
+  await begin("gum");
+  await buy(2, 1);
+  await goodNight();
+  await goodNight();
+  await buy(1, 1);
+  s = await now();
+  check(
+    s.say === "There isn't enough money for that. Henrik and Amara are too hot.",
+    "a fan without money:",
+    JSON.stringify(s),
+  );
+  check(!(await fits()), "the ship under a refused fan:", await fits());
+  await look("no money for a fan");
+  for (let i = 0; i < 5 && (await now()).mode === "plan"; i++) await goodNight();
+  s = await now();
+  check(s.card === "Too many bad nights", "a new porthole first:", JSON.stringify(s));
+  await page.waitForSelector("#bk");
+  check((await page.textContent("#bk")) === "Back to Wednesday evening", "goes", await page.textContent("#bk"));
+  await look("a new porthole first");
+
+  /* a new porthole, string once, and then a hot night with two coins in the purse: both reasons are on the card */
+  await begin("gum");
+  await buy(2, 1);
+  await goodNight();
+  await goodNight();
+  await buy(1, 0);
+  for (let i = 0; i < 5 && (await now()).mode === "plan"; i++) await goodNight();
+  await page.waitForSelector("#bk");
+  check(
+    (await page.textContent("#card p")).endsWith(
+      "On Thursday evening everything could still be saved. String for 2 coins would have helped." +
+        "The new porthole on Monday was too expensive: those coins were missing later.",
+    ),
+    "string that was missing:",
+    await page.textContent("#card p"),
+  );
+  await look("string would have helped");
+
+  /* gum and then a new porthole, and nobody has moved: the card says how little was enough */
+  await begin("gum");
+  await buy(2, 0);
+  await goodNight();
+  await buy(2, 1);
+  for (let i = 0; i < 5 && (await now()).mode === "plan"; i++) await goodNight();
+  await page.waitForSelector("#bk");
+  check(
+    (await page.textContent("#card p")).endsWith(
+      "On Tuesday evening everything could still be saved, without buying anything.",
+    ),
+    "gum and a new porthole:",
+    await page.textContent("#card p"),
+  );
+  await look("nothing to buy was enough");
+
+  /* not enough for everybody: one of them sweats on Monday, and the two coins are for the rain */
+  const text = () => page.textContent("#card p");
+  await begin("sweat");
+  check(!(await fits()), "the week with two coins doesn't fit:", await fits());
+  s = await now();
+  check(s.purse.startsWith("2→") && s.ill === 2, "two coins, and two are too hot:", JSON.stringify(s));
+  await look("only two coins");
+  await move(0, 2);
+  check((await now()).ill === 1, "after one change:", (await now()).say);
+  await goodNight();
+  await move(1, 3);
+  await buy(2, 0);
+  s = await now();
+  check(s.ill === 0 && s.purse === "0→1", "the gum on Tuesday:", JSON.stringify(s));
+  for (let i = 0; i < 3; i++) await goodNight();
+  check((await now()).card === "The harbour!" && (await now()).bad === 1, "one heart:", JSON.stringify(await now()));
+  check((await text()).includes("It can't be done with fewer"), "three stars with a heart less:", await text());
+  check((await page.evaluate(() => ship.save.done.sweat)) === 3, "stars with the one heart it costs");
+  await look("the best there is");
+  /* string on Monday, and everybody sleeps: in the rain nothing is left for gum */
+  await begin("sweat");
+  await buy(0, 0);
+  check((await now()).ill === 0, "string for the fan:", (await now()).say);
+  await goodNight();
+  await move(0, 2);
+  await goodNight();
+  await move(1, 3);
+  for (let i = 0; i < 2; i++) await goodNight();
+  s = await now();
+  check(s.card === "The harbour!" && s.bad === 2, "string on Monday:", JSON.stringify(s));
+  check(
+    (await text()).endsWith("On Monday evening a better week was still possible, without buying anything."),
+    "string on Monday says",
+    await text(),
+  );
+  await look("string on Monday");
+
+  /* other weather every night: Alfons and Gregor change places, and string or gum is for the nights in which that isn't enough */
+  await begin("changes");
+  check(!(await fits()), "three cabins and the shop don't fit:", await fits());
+  await look("other weather every night");
+  await buy(0, 0);
+  check((await now()).ill === 0, "string on the hot Monday:", (await now()).say);
+  await goodNight();
+  check(!(await fits()), "three cabins and two portholes don't fit:", await fits());
+  /* the longest sentence there is, and the panel stays as high as the ship was fitted to */
+  const high = () => page.evaluate(() => document.getElementById("panel").offsetHeight),
+    was = await high();
+  await move(4, 1);
+  await buy(2, 1);
+  s = await now();
+  check(
+    s.say === "There isn't enough money for that. Gregor gets wet. Henrik can't sleep: Alfons snores.",
+    "no money for a new porthole:",
+    s.say,
+  );
+  check((await high()) === was, "the panel grows with its words:", was, await high());
+  await look("the longest sentence");
+  /* and with the soup, which nobody can pay any more */
+  await buy(1, 0);
+  s = await now();
+  check(s.say.endsWith("No money left for the soup."), "no money for the soup:", s.say);
+  check((await high()) === was, "the panel grows with the soup:", was, await high());
+  check(!(await fits()), "the ship under the longest words:", await fits());
+  await look("no soup either");
+  await buy(2, 1);
+  s = await now();
+  check(s.say === "Not enough for both. Tap the first one again to give it back.", "no money for both:", s.say);
+  await page.click("#undo");
+  await move(4, 3);
+  await buy(2, 0);
+  s = await now();
+  check(s.ill === 0, "gum on the wet Tuesday:", JSON.stringify(s));
+  await look("gum on Tuesday");
+  await goodNight();
+  await move(0, 5);
+  check((await now()).ill === 0, "Gregor under the fan:", (await now()).say);
+  await goodNight();
+  await move(0, 5);
+  await buy(2, 0);
+  await goodNight();
+  await move(0, 5);
+  await goodNight();
+  s = await now();
+  check(s.bad === 0 && s.card === "The harbour!", "a change every evening:", JSON.stringify(s));
+  await look("other weather is done");
+  /* gum and string for everybody, and nobody has moved: the coins of Tuesday would have been for the new fan */
+  await begin("gum");
+  for (const i of [2, 2, 1, 1]) {
+    await buy(i, 0);
+    await goodNight();
+  }
+  await goodNight();
+  s = await now();
+  check(s.card === "The harbour!" && s.bad === 2, "only gum and string:", JSON.stringify(s));
+  check(
+    (await text()).endsWith("On Tuesday evening a better week was still possible, without buying anything."),
+    "only gum and string says",
+    await text(),
+  );
+};
+/** What the visits of Quiet nights at sea do again and again. */
+const atSea = async (page) => {
+  await toShip(page);
+  const move = await overBeds(page);
+  return {
+    move,
+    begin: (id, anew) => page.evaluate(([id, anew]) => ship.start(id, anew), [id, anew]),
+    now: () =>
+      page.evaluate(() => ({
+        beds: ship.beds.join(""),
+        d: ship.state.d,
+        ill: ship.why.filter(Boolean).length,
+        bad: ship.state.bad,
+        purse: ship.state.purse,
+        left: ship.state.left.join(""),
+        say: document.getElementById("say").textContent,
+        card: document.getElementById("card").hidden ? "" : document.querySelector("#card h2").textContent,
+      })),
+    tapOn: async (who) =>
+      page.touchscreen.tap(
+        ...(await page.evaluate((who) => ship.at(ship.beds[ship.week.people.findIndex((p) => p.who === who)]), who)),
+      ),
+    goodNight: async () => {
+      await page.click("#sleep");
+      await page.evaluate(() => {
+        for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+      });
+    },
+  };
+};
+/** Quiet nights at sea: Amara learns on the right day, too early, and never. */
+const earnOrLearn = async (page, check, look) => {
+  const { move, begin, now, tapOn, goodNight } = await atSea(page),
+    fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page)),
+    work = () => page.click("#shop [data-p]"),
+    gum = (i) => page.click(`#shop [data-i="${i}"][data-good="0"]`),
+    purse = () => page.textContent("#purse"),
+    says = async (when, words) => check((await now()).say.includes(words), when, "says", (await now()).say);
+  await begin("learn");
+  await says("Monday", "Amara has to learn for a day before Thursday. Then she earns 2 coins a day.");
+  await fits("on Monday");
+  await look("earn or learn");
+  check((await purse()) === "1→2", "the purse if all four earn:", await purse());
+  await work();
+  check((await purse()) === "1→1", "the purse if Amara learns:", await purse());
+  check((await page.getAttribute("#shop [data-p]", "aria-pressed")) === "true", "nobody sees that Amara learns");
+  await page.click("#undo");
+  check((await purse()) === "1→2", "the arrow doesn't take it back:", await purse());
+  await tapOn("amara");
+  await says("a tap on Amara", "Has to learn for one more day before the exam.");
+  await fits("with Amara's description");
+  await move(2, 0);
+  await goodNight();
+  await move(3, 1);
+  await tapOn("nila");
+  await gum(2);
+  await says(
+    "Tuesday, before she learns",
+    "Everybody will sleep well tonight. The longer Amara waits with learning, the later the 2 coins a day come.",
+  );
+  await fits("on Tuesday, before she learns");
+  await look("Tuesday, a day later is too late for the purse");
+  await work();
+  check(!(await now()).say.includes("The longer"), "Amara learns, and the page still says", (await now()).say);
+  await fits("on Tuesday");
+  await look("Tuesday, gum and a book");
+  check((await now()).ill === 0 && (await purse()) === "0→0", "Tuesday:", JSON.stringify(await now()), await purse());
+  await page.click("#sleep");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.mode !== "day"; n++) ship.tick(0.05);
+    for (let n = 0; n < 24; n++) ship.tick(0.05);
+  });
+  await says("the morning after learning", "Amara has learned enough, and earns 2 from now on.");
+  await look("the morning after learning");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+  });
+  check(
+    (await now()).left === "0000" && !(await page.isVisible("#shop [data-p]")),
+    "Amara still has to learn:",
+    JSON.stringify(await now()),
+  );
+  check((await purse()) === "0→2", "with her raise:", await purse());
+  await tapOn("amara");
+  await says("a tap on Amara afterwards", "Has learned enough for the exam.");
+  /* left here and come back: also what she has learned */
+  const was = await now();
+  await page.reload();
+  await page.waitForFunction(() => window.ship?.mode === "menu");
+  const again = await overBeds(page);
+  await begin("learn");
+  check(
+    (await now()).beds === was.beds && (await now()).left === "0000" && (await now()).purse === 0,
+    "goes on with",
+    JSON.stringify(await now()),
+  );
+  await goodNight();
+  await again(3, 0);
+  await goodNight();
+  await again(2, 1);
+  await gum(0);
+  await goodNight();
+  let s = await now();
+  check(s.card === "The harbour!" && s.bad === 0, "earn first, then learn:", JSON.stringify(s));
+  check((await page.textContent("#card p")).startsWith("Amara passed the exam!"), "nobody says that Amara passed");
+  /* at once: then there is no coin for the gum on Tuesday, and the card says what would have been better */
+  await begin("learn", true);
+  await again(2, 0);
+  await work();
+  await goodNight();
+  await again(3, 1);
+  check(
+    (await now()).ill === 2 && (await page.locator("#shop .dear").count()) > 0,
+    "learned at once:",
+    JSON.stringify(await now()),
+  );
+  await goodNight();
+  /* two are wet and one learns: a single coin */
+  await begin("learn", true);
+  await goodNight();
+  await work();
+  await page.click("#sleep");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.mode !== "day"; n++) ship.tick(0.05);
+    for (let n = 0; n < 24; n++) ship.tick(0.05);
+  });
+  await says("a morning with one coin", "1 coin earned, and 3 for the soup.");
+  /* never */
+  await begin("learn", true);
+  await again(2, 0);
+  await goodNight();
+  await again(3, 1);
+  await gum(2);
+  await goodNight();
+  await says("the last evening for it", "If Amara doesn't learn tomorrow, the exam is lost.");
+  await fits("on the last evening for it");
+  await look("the last evening for it");
+  await goodNight();
+  s = await now();
+  const text = await page.textContent("#card p");
+  check(s.card === "Not enough learned", "never learned:", JSON.stringify(s));
+  check(text.startsWith("Amara hasn't learned enough, and fails the exam."), "never learned, and the card says", text);
+  check(text.includes("It would have helped to let Amara learn."), "never learned, and the card says", text);
+  await look("never learned");
+  await page.click("#bk");
+  await work();
+  check(!(await now()).say.includes("the exam is lost"), "back on Wednesday, she learns:", (await now()).say);
+  await page.click("#home");
+  await look("the rules with learning");
+};
+/** Taps around in the cabin with the first broken thing of this kind until the ship says these words. Gives what it said last. */
+const tapBroken = async (page, kind, words) => {
+  const spot = await page.evaluate((kind) => {
+    const { week } = ship,
+      i = week.faults.findIndex((f) => f.kind === kind),
+      /* the fan hangs on the left, the porthole on the right, and both where the cabin has only one of them */
+      [a, b] = [ship.at(week.faults[i].cabin * 2), ship.at(week.faults[i].cabin * 2 + 1)],
+      out = [];
+    for (let x = a[0]; x < b[0]; x += 12) for (let y = a[1] - 80; y < a[1]; y += 12) out.push([x, y]);
+    return out;
+  }, kind);
+  let found = "";
+  for (const [x, y] of spot) {
+    await page.touchscreen.tap(x, y);
+    if ((found = await page.textContent("#say")).endsWith(words)) break;
+  }
+  return found;
+};
+/** Quiet nights at sea: Nila mends with her own hands, once without having to choose and once with two things to choose from. */
+const withHerHands = async (page, check, look) => {
+  const { move, begin, now, tapOn, goodNight } = await atSea(page),
+    fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page)),
+    mend = () => page.click("#shop [data-p]"),
+    shop = () => page.evaluate(() => ship.shop.join()),
+    prices = () =>
+      page.evaluate(() => [...document.querySelectorAll('#shop [data-good="0"] i')].map((e) => e.textContent).join()),
+    purse = () => page.textContent("#purse"),
+    says = async (when, words) => check((await now()).say.includes(words), when, "says", (await now()).say);
+  await begin("hands");
+  await says("Monday", "Nila can mend one thing each evening, but then she brings no coin.");
+  check((await page.locator("#shop [data-p]").count()) === 0, "nothing to mend, and Nila is asked");
+  await fits("on Monday");
+  await look("with her own hands");
+  await tapOn("nila");
+  await says("a tap on Nila", "Can mend one thing each evening, but then brings no coin.");
+  await fits("with Nila's description");
+  await move(2, 4);
+  await goodNight();
+  await move(3, 5);
+  check((await now()).ill === 1, "Gregor lies in the rain:", JSON.stringify(await now()));
+  await look("Nila could mend it");
+  await mend();
+  check((await shop()) === "4,0,16" && (await prices()) === "0", "one thing to mend:", await shop(), await prices());
+  check((await now()).ill === 0 && (await purse()) === "3→2", "she mends the porthole:", await purse());
+  await fits("on Tuesday");
+  await look("Nila mends the porthole");
+  /* it costs nothing tonight, so no price is named */
+  let said = await tapBroken(page, 2, "The gum holds till morning.");
+  check(said === "The gum holds till morning.", "a tap on the gum says", said);
+  /* and back again: three coins would be enough for gum, too */
+  await mend();
+  check((await shop()) === "4,0,0" && (await purse()) === "1→1", "without her hands:", await shop(), await purse());
+  await page.click('#shop [data-i="2"][data-good="0"]');
+  check((await shop()) === "0,0,0" && (await purse()) === "3→2", "without the gum:", await shop(), await purse());
+  await mend();
+  await page.click('#shop [data-i="2"][data-good="0"]');
+  check((await shop()) === "0,0,0", "nothing is left to mend, and her hands stay busy:", await shop());
+  await mend();
+  await page.click("#sleep");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.mode !== "day"; n++) ship.tick(0.05);
+    for (let n = 0; n < 24; n++) ship.tick(0.05);
+  });
+  await says("the morning after", "4 coins earned, and 5 for the soup.");
+  await look("the morning after mending");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+  });
+  await move(0, 2);
+  await goodNight();
+  await move(0, 2);
+  await mend();
+  await says("two things to mend", "What should Nila mend? Tap gum or string.");
+  check(
+    (await prices()) === "0,0" && (await purse()) === "2→0",
+    "before one is chosen:",
+    await prices(),
+    await purse(),
+  );
+  await fits("with two things to mend");
+  await look("what should Nila mend");
+  await page.click('#shop [data-i="0"][data-good="0"]');
+  check((await shop()) === "1,0,16" && (await prices()) === "0,2", "the string by hand:", await shop(), await prices());
+  said = await tapBroken(page, 1, "The string holds till morning.");
+  check(said === "The string holds till morning.", "a tap on the string says", said);
+  check((await now()).ill === 0 && (await purse()) === "2→1", "Thursday:", JSON.stringify(await now()), await purse());
+  await goodNight();
+  /* left here and come back */
+  await page.reload();
+  await page.waitForFunction(() => window.ship?.mode === "menu");
+  const again = await overBeds(page);
+  await begin("hands");
+  check((await now()).d === 4 && (await now()).purse === 1, "goes on with", JSON.stringify(await now()));
+  await again(0, 2);
+  await goodNight();
+  let s = await now();
+  check(s.card === "The harbour!" && s.bad === 0, "with her own hands:", JSON.stringify(s));
+  /* nobody mends anything, and nobody moves: the card says what her hands could have done */
+  await begin("hands", true);
+  await again(2, 4);
+  await goodNight();
+  await again(3, 5);
+  await page.click("#home");
+  await fits("under the rules");
+  const rules = await page.textContent("#card p");
+  check(
+    rules.includes("Nila can mend one thing each evening, but then brings no coin the next day."),
+    "the rules say",
+    rules,
+  );
+  await look("the rules with a mender");
+};
+/** Quiet nights at sea: the last week, with everything in it. Once the good way, and once with six buttons beside each other. */
+const everythingAtOnce = async (page, check, look) => {
+  const { move, begin, now, goodNight } = await atSea(page),
+    fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page)),
+    other = (who) =>
+      page.evaluate(
+        (who) => document.querySelector(`#shop [data-p="${ship.week.people.findIndex((p) => p.who === who)}"]`).click(),
+        who,
+      ),
+    gum = (i) => page.click(`#shop [data-i="${i}"][data-good="0"]`),
+    purse = () => page.textContent("#purse"),
+    evening = async (day, coins) => {
+      const s = await now();
+      check(s.ill === 0 && (await purse()) === coins, day, "with the best way:", JSON.stringify(s), await purse());
+      await fits(day);
+      await look(day);
+      await goodNight();
+    };
+  await begin("everything");
+  await fits("on Monday");
+  await look("everything at once");
+  await other("nila");
+  await other("amara");
+  await evening("Monday", "3→1");
+  await fits("on Tuesday");
+  await move(2, 1);
+  await other("nila");
+  await evening("Tuesday", "1→2");
+  await move(4, 2);
+  await other("nila");
+  await gum(0);
+  await evening("Wednesday", "2→3");
+  await move(3, 5);
+  await evening("Thursday", "3→4");
+  await move(3, 5);
+  await gum(0);
+  await evening("Friday", "2→1");
+  let s = await now();
+  check(s.card === "The harbour!" && s.bad === 0, "everything at once:", JSON.stringify(s));
+  const text = await page.textContent("#card p");
+  check(text.startsWith("Amara passed the exam!"), "the last card says", text);
+  await look("the last card");
+  check(!(await page.locator("#card #nx").count()), "there is a next week after the last one");
+  /* Amara hasn't learned by the time the rain comes: that is the fullest page there is */
+  await begin("everything", true);
+  await gum(1);
+  await goodNight();
+  await move(2, 1);
+  await other("nila");
+  await goodNight();
+  s = await now();
+  check(
+    (await page.locator("#shop button").count()) === 6,
+    "on a wet Wednesday there are",
+    await page.locator("#shop button").count(),
+    "buttons",
+    JSON.stringify(s),
+  );
+  await fits("with six buttons");
+  await look("six buttons");
+  await other("nila");
+  await other("amara");
+  await fits("with six buttons and both at work");
+  await look("six buttons and both at work");
+};
+/** Quiet nights at sea: what somebody has to know is said before they need it, and whoever taps through a night doesn't send the next evening away. */
+const toldInTime = async (page, check, look) => {
+  const { begin, now } = await atSea(page),
+    fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page)),
+    says = async (when, words) => check((await now()).say.includes(words), when, "says", (await now()).say);
+  await begin("snores");
+  await says("the second week", "Tap somebody to see what they are like.");
+  await fits("in the second week");
+  await begin("past");
+  await look("Nila sleeps through the noise");
+  await begin("gum");
+  await says("the first evening with a purse", "Whoever sleeps well earns a coin, and the soup costs 3 a day.");
+  await says("the first evening with a purse", "Gum holds till morning, a new one all week.");
+  await fits("with the first purse");
+  await look("the first purse");
+  for (const [kind, words] of [
+    [1, "The fan is broken. That only matters on a hot night. String costs 2 coins, a new one 4."],
+    [2, "The porthole leaks, and tonight it rains. Gum costs 2 coins, a new one 4."],
+  ]) {
+    const found = await tapBroken(page, kind, words);
+    check(found.endsWith(words), "a tap on what is broken says", found, "and not", words);
+  }
+  await fits("with the prices");
+  await look("the prices");
+  /* five times a second on the same button, through the whole night and on */
+  await begin("turns", true);
+  const button = await page.locator("#sleep").boundingBox(),
+    tap = () => page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
+  await tap();
+  check(await page.evaluate(() => ship.busy), "one tap doesn't begin the night");
+  for (let n = 0; n < 60 && (await page.evaluate(() => ship.busy)); n++) {
+    await tap();
+    await page.evaluate(() => ship.tick(0.3));
+  }
+  for (let n = 0; n < 5; n++) {
+    await page.waitForTimeout(150);
+    await tap();
+  }
+  check(
+    (await now()).d === 1 && !(await page.evaluate(() => ship.busy)),
+    "tapped through the next evening, too:",
+    JSON.stringify(await now()),
+  );
+  await page.waitForTimeout(900);
+  await tap();
+  check(await page.evaluate(() => ship.busy), "after a short rest the button still doesn't listen");
+};
+/** Quiet nights at sea: Gregor has a cold and snores as well. Once with both of them beside somebody else, and then the good way. */
+const twoWhoSnore = async (page, check, look) => {
+  const { move, begin, now, tapOn, goodNight } = await atSea(page),
+    fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page));
+  await begin("cold");
+  await fits("on Monday");
+  check(
+    (await now()).say === "Everybody will sleep well tonight. Gregor has a cold and snores, and Alfons comes tomorrow.",
+    "Monday evening says",
+    (await now()).say,
+  );
+  await look("Gregor has a cold");
+  await tapOn("gregor");
+  check(
+    (await now()).say.endsWith("Gregor has a cold: this week he snores too, and no noise wakes him."),
+    "a tap on Gregor says",
+    (await now()).say,
+  );
+  await fits("with Gregor's description");
+  await look("what Gregor has");
+  await move(5, 3);
+  await goodNight();
+  await tapOn("alfons");
+  check((await now()).say.includes("Alfons sleeps on when others snore."), "a tap on Alfons says", (await now()).say);
+  await fits("with Alfons' description");
+  await tapOn("alfons");
+  await move(4, 1);
+  check(
+    (await now()).say === "Henrik can't sleep: Alfons snores. Amara can't sleep: Gregor snores.",
+    "with two who snore in two cabins:",
+    (await now()).say,
+  );
+  await look("two cabins awake");
+  await begin("cold", true);
+  for (const [evening, from, to] of [
+    ["Monday", 0, 3],
+    ["Tuesday", 4, 1],
+    ["Wednesday", 5, 0],
+    ["Thursday", 5, 3],
+  ]) {
+    await move(from, to);
+    const s = await now();
+    check(s.ill === 0 && !s.card, evening, "with the best change:", JSON.stringify(s));
+    await fits(evening);
+    if (evening === "Wednesday") await look("both snore together");
+    await goodNight();
+  }
+  const s = await now();
+  check(s.card === "The harbour!" && s.bad === 0, "two who snore:", JSON.stringify(s));
+  check((await page.evaluate(() => ship.save.done.cold)) === 3, "stars after no bad night");
+};
+/** Quiet nights at sea: Alfons comes on Tuesday and his bed is kept, Amara goes ashore and hers is free. Then an exam, once after too little sleep. */
+const comingAndGoing = async (page, check, look) => {
+  const open = () => toShip(page),
+    begin = (id, anew) => page.evaluate(([id, anew]) => ship.start(id, anew), [id, anew]),
+    now = () =>
+      page.evaluate(() => ({
+        beds: ship.beds.join(""),
+        d: ship.state.d,
+        ill: ship.why.filter(Boolean).length,
+        bad: ship.state.bad,
+        say: document.getElementById("say").textContent,
+        card: document.getElementById("card").hidden ? "" : document.querySelector("#card h2").textContent,
+      })),
+    tap = (x, y) => page.touchscreen.tap(x, y),
+    goodNight = async () => {
+      await page.click("#sleep");
+      await page.evaluate(() => {
+        for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+      });
+    },
+    says = async (what, words) => {
+      const { say } = await now();
+      check(say.startsWith(words), what, "says", say);
+    };
+  await open();
+  let move = await overBeds(page),
+    s;
+  const fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page));
+  await begin("comes");
+  await fits("on Monday");
+  const signs = await page.evaluate(() =>
+    [...document.querySelectorAll("#days button")].map((b) => b.querySelectorAll("i svg").length).join(""),
+  );
+  check(signs === "02100", "signs in the calendar:", signs);
+  await look("Alfons comes tomorrow");
+  /* what is kept, what still holds, and what tomorrow brings */
+  await move(0, 4);
+  check((await now()).beds === "4051", "a kept bed was taken:", (await now()).beds);
+  await says("a kept bed", "This bed is kept: Alfons comes on Tuesday.");
+  await move(4, 2);
+  check((await now()).beds === "4051", "somebody who isn't aboard was moved:", (await now()).beds);
+  const [x, y] = await page.evaluate(() => {
+    const [a, b] = [ship.at(4), ship.at(5)];
+    /* the porthole hangs between the beds, 208 and 276 - 207 points from the corner of the ship */
+    return [a[0] + ((b[0] - a[0]) * (208 - 73)) / 216, a[1] - ((b[0] - a[0]) * (230 - 207)) / 216];
+  });
+  await tap(x, y);
+  await says("the porthole", "The porthole is still tight. It breaks on Tuesday.");
+  await page.click("#days button:nth-child(2)");
+  await says("Tuesday", "Alfons comes aboard. A porthole breaks. A rainy night");
+  await page.click("#days button:nth-child(3)");
+  await says("Wednesday", "Amara goes ashore. A hot night");
+  await move(0, 5);
+  await goodNight();
+  /* where there is no room for the news, the trouble alone is said */
+  s = (await now()).say;
+  check(
+    /^(Alfons comes aboard\. A porthole breaks\. )?Alfons gets wet\. Amara can't sleep: Alfons snores\.$/.test(s),
+    "Tuesday evening says",
+    s,
+  );
+  await fits("on Tuesday");
+  await look("Alfons is there");
+  await move(4, 1);
+  check((await now()).ill === 0, "with Alfons upstairs:", (await now()).say);
+  await goodNight();
+  await says("Wednesday evening", "Amara goes ashore. Henrik is too hot.");
+  /* her bed is free: Nila takes it. That is one bed for two people in what is kept, and the week still goes on */
+  await move(0, 5);
+  check((await now()).beds === "1554", "into the bed of somebody who is ashore:", JSON.stringify(await now()));
+  await goodNight();
+  const was = await now();
+  await open();
+  move = await overBeds(page);
+  await begin("comes");
+  check((await now()).beds === was.beds && (await now()).d === 3, "goes on with", JSON.stringify(await now()));
+  await page.click("#undo");
+  check((await now()).beds === "1504", "back on Wednesday:", JSON.stringify(await now()));
+  await move(4, 2);
+  await goodNight();
+  await goodNight();
+  s = await now();
+  check(s.card === "The harbour!" && s.bad === 0, "one comes, one goes:", JSON.stringify(s));
+  check(!(await page.textContent("#card p")).includes("exam"), "an exam in a week without one");
+  await look("one came, one went");
+  /* an exam: too little sleep first, and the page says so before the night */
+  await page.click("#nx");
+  check(!(await shipFits(page)), "the ship with an exam doesn't fit:", await shipFits(page));
+  await look("an exam");
+  await goodNight();
+  await move(5, 1);
+  check(
+    (await now()).say === "Gregor gets wet. Then there are too few good nights left for Gregor's exam.",
+    "before a night that is too much:",
+    (await now()).say,
+  );
+  await fits("before a night that is too much");
+  await look("too little sleep");
+  await goodNight();
+  await fits("with an exam on Wednesday");
+  s = (await now()).say;
+  check(s.endsWith("There are too few good nights left for Gregor's exam."), "when it is lost already:", s);
+  await look("Wednesday with an exam");
+  await tap(...(await page.evaluate(() => ship.at(ship.beds[ship.week.people.findIndex((p) => p.who === "gregor")]))));
+  /* when the words need more room the ship is measured anew, and its picture stays until the next one is drawn */
+  const painted = await page.evaluate(() => {
+    const cv = document.getElementById("cv"),
+      small = new OffscreenCanvas(1, 1).getContext("2d");
+    ship.tick(0.05);
+    window.dispatchEvent(new Event("resize"));
+    small.drawImage(cv, cv.width / 2, cv.height / 2, 1, 1, 0, 0, 1, 1);
+    return small.getImageData(0, 0, 1, 1).data[3];
+  });
+  check(painted === 255, "the ship is wiped away when the words need more room");
+  await fits("with Gregor's description");
+  await look("Gregor's description");
+  await goodNight();
+  s = await now();
+  check(s.card === "Too tired", "after too few good nights:", JSON.stringify(s));
+  const text = await page.textContent("#card p");
+  check(
+    text === "Gregor falls asleep over the exam paper.On Tuesday evening everything could still be saved.",
+    "after too few good nights it says",
+    text,
+  );
+  await look("failed");
+  await page.click("#ag");
+  await move(4, 3);
+  await goodNight();
+  await move(3, 1);
+  check((await now()).ill === 1 && !(await now()).say.includes("exam"), "only Nila gets wet:", (await now()).say);
+  await goodNight();
+  await move(0, 5);
+  /* the morning before he leaves: nothing above his head may reach behind the calendar */
+  await page.click("#sleep");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.mode !== "day"; n++) ship.tick(0.05);
+    for (let n = 0; n < 20; n++) ship.tick(0.05);
+  });
+  await look("the morning before the exam");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+  });
+  await says("Thursday evening", "Gregor goes ashore. Gregor has an exam.");
+  await move(5, 1);
+  await goodNight();
+  s = await now();
+  check(s.card === "The harbour!" && s.bad === 1, "the exam is passed:", JSON.stringify(s));
+  check((await page.textContent("#card p")).startsWith("Gregor passed the exam!"), "nobody says that Gregor passed");
+  check((await page.evaluate(() => ship.save.done.exam)) === 3, "the best week there is has fewer than three stars");
+  await look("passed");
+};
+/** Quiet nights at sea: somebody leaves in the middle of a week, twice, and goes on where they stopped, also back over a night. */
+const weekLeft = async (page, check, look) => {
+  const open = () => toShip(page),
+    now = () =>
+      page.evaluate(() => ({
+        week: ship.week.id,
+        beds: ship.beds.join(""),
+        d: ship.state.d,
+        bad: ship.state.bad,
+        purse: ship.state.purse,
+        whole: ship.state.whole,
+      })),
+    say = () => page.textContent("#say"),
+    goodNight = async () => {
+      await page.click("#sleep");
+      await page.evaluate(() => {
+        for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+      });
+    },
+    left = () => page.evaluate(() => JSON.parse(localStorage.ship ?? "{}").left ?? {});
+  await open();
+  check((await page.textContent("#go")) === "Play", "a new one is asked to", await page.textContent("#go"));
+  /* the first week is won, so the fourth is open */
+  await page.evaluate(() => (localStorage.ship = JSON.stringify({ done: { turns: 1 } })));
+  await open();
+  await page.click('#chapters [data-id="gum"]');
+  check(!Object.keys(await left()).length, "a week that has only begun is kept");
+  /* one wet night, then a new porthole */
+  await page.evaluate(() => ship.put(0, 2));
+  await goodNight();
+  await page.click('#shop [data-i="2"][data-good="1"]');
+  await goodNight();
+  const was = await now();
+  check(was.d === 2 && was.bad > 0 && was.whole === 4, "after two nights:", JSON.stringify(was));
+  await open();
+  check((await page.textContent("#go")) === "Go on with 2-1", "the menu says", await page.textContent("#go"));
+  await look("menu");
+  await page.click("#go");
+  check(JSON.stringify(await now()) === JSON.stringify(was), "goes on with", JSON.stringify(await now()));
+  check((await say()).startsWith("You go on where you stopped."), "says", await say());
+  await look("goes on");
+  /* back over a night, and that is kept, too */
+  await page.click("#undo");
+  check((await now()).d === 1 && (await now()).whole === 0, "back over a night:", JSON.stringify(await now()));
+  await open();
+  await page.click('#chapters [data-id="gum"]');
+  check((await now()).d === 1, "after going back it goes on on evening", (await now()).d);
+  /* another week in between leaves this one alone */
+  await page.evaluate(() => ship.start("turns"));
+  await goodNight();
+  check(Object.keys(await left()).join() === "gum,turns", "two weeks are kept:", Object.keys(await left()).join());
+  await open();
+  check((await page.textContent("#go")) === "Go on with 1-1", "the last one first:", await page.textContent("#go"));
+  /* begun anew */
+  await page.click("#go");
+  await page.click("#home");
+  await page.click("#ag");
+  check((await now()).d === 0 && !(await left()).turns, "begun anew it is on evening", (await now()).d);
+  /* to the end: nothing to go on with */
+  for (let i = 0; i < 9 && (await page.evaluate(() => ship.mode)) === "plan"; i++) await goodNight();
+  check((await page.evaluate(() => ship.mode)) === "over" && !(await left()).turns, "a week that is over is kept");
+  /* what can't be read, or doesn't fit this week any more, begins on Monday */
+  for (const text of ["zzzz", "012300.99", 7]) {
+    await page.evaluate((v) => (localStorage.ship = JSON.stringify({ done: {}, left: { turns: v } })), text);
+    await open();
+    check((await page.textContent("#go")) === "Play", "with", text, "the menu says", await page.textContent("#go"));
+    await page.click("#go");
+    check((await now()).d === 0, "with", text, "it begins on evening", (await now()).d);
+  }
+};
+/** Quiet nights at sea: a week with a finger. Thinking only of tonight costs a heart, the card knows the evening it began, and from there it is
+    done without one. A ship with three cabins fits too. */
+const aWeekAtSea = async (page, check, look) => {
+  /* the ad to its end: two nights with gum, and then it is the player's turn */
+  await page.goto(`${origin}${SITE}quiet-nights/index.html`);
+  await page.waitForFunction(() => window.ship?.mode === "ad");
+  const cap = () => page.textContent("#cap"),
+    on = (seconds) =>
+      page.evaluate((n) => {
+        for (let i = 0; i < n * 20; i++) ship.tick(0.05);
+      }, seconds);
+  check((await cap()) === "Only 1% can stop the water!", "the ad begins with", await cap());
+  /* until the words change, not for so many seconds: a slow computer draws in between */
+  const until = async (words) => {
+    for (let i = 0; i < 80 && (await cap()) !== words; i++) await on(0.1);
+    check((await cap()) === words, "the ad says", await cap(), "and not", words);
+  };
+  await until("SO SMART!!");
+  await on(1.6);
+  await look("ad, the bubble grows");
+  await until("WHYYY??");
+  await look("ad, it bursts");
+  for (let i = 0; i < 40 && (await page.evaluate(() => ship.mode)) === "ad"; i++) await on(0.5);
+  check((await page.textContent("#card h2")) === "Your turn", "after the ad:", await page.textContent("#card"));
+  await look("your turn");
+  await page.click("#lv");
+  await page.reload();
+  await page.waitForFunction(() => window.ship?.mode === "menu");
+  await page.click("#go");
+  await page.waitForFunction(() => window.ship?.mode === "plan");
+  const drag = await overBeds(page),
+    now = () =>
+      page.evaluate(() => ({
+        beds: ship.beds.join(""),
+        bad: ship.state.bad,
+        d: ship.state.d,
+        mode: ship.mode,
+        ill: ship.why.filter(Boolean).length,
+        say: document.getElementById("say").textContent,
+        hearts: document.querySelectorAll("#hearts span:not(.gone)").length,
+      })),
+    goodNight = async () => {
+      await page.click("#sleep");
+      await page.evaluate(() => {
+        for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+      });
+    },
+    /* every bed lies between the calendar and the words below */
+    fits = () =>
+      page.evaluate(() => {
+        const high = document.getElementById("days").getBoundingClientRect().bottom,
+          low = document.getElementById("panel").getBoundingClientRect().top,
+          k = (ship.at(1)[0] - ship.at(0)[0]) / 216;
+        return ship.week.beds.flatMap((_, c) => {
+          const y = ship.at(c * 2)[1];
+          return y - 56 * k < high - 1 || y + 74 * k > low + 1 || k < 0.95 ? [`cabin ${c}, ${k} as large`] : [];
+        });
+      });
+  check(!(await fits()).length, "two cabins don't fit:", await fits());
+  check(
+    (await now()).ill === 1 && (await now()).say.startsWith("Henrik is too hot."),
+    "begins with",
+    (await now()).say,
+  );
+  await look("the first evening");
+  await drag(1, 2);
+  let s = await now();
+  check(s.beds === "0123" && s.ill === 0, "after dragging Henrik to Nila:", s.beds, s.say);
+  /* the second change of an evening takes the first one back, and says who goes back and who can't sleep like this */
+  await drag(0, 3);
+  s = await now();
+  check(
+    s.beds === "3210" &&
+      s.say === "Only one change an evening, so Nila and Henrik go back. Henrik and Amara are too hot.",
+    "a second change in one evening:",
+    s.beds,
+    s.say,
+  );
+  await look("a second change");
+  await page.click("#undo");
+  check((await now()).beds === "0213", "taken back:", (await now()).beds);
+  /* also within one cabin: there is never more than one change */
+  await drag(0, 1);
+  await drag(2, 3);
+  check((await now()).beds === "0312", "a change upstairs and then one downstairs:", (await now()).beds);
+  await page.click("#undo");
+  await page.click("#days button:nth-child(2)");
+  check((await now()).say === "A calm night: nobody minds.", "a tap on Tuesday says", (await now()).say);
+  /* whoever taps one after the other to get to know them moves nobody */
+  for (const [bed, who] of [
+    [1, "Henrik"],
+    [2, "Nila"],
+    [0, "Gregor"],
+  ]) {
+    await page.touchscreen.tap(...(await page.evaluate((b) => ship.at(b), bed)));
+    check((await now()).say.startsWith(who), "a tap on", who, "says", (await now()).say);
+  }
+  check((await now()).beds === "0213", "after three taps:", (await now()).beds);
+  await drag(1, 2);
+  await goodNight();
+  await goodNight();
+  await drag(0, 2);
+  check((await now()).ill === 1, "on a rainy evening after a lazy one everybody sleeps");
+  await goodNight();
+  s = await now();
+  check(s.bad === 1 && s.hearts === 2 && s.d === 3, "after one bad night:", JSON.stringify(s));
+  await goodNight();
+  await drag(0, 2);
+  await goodNight();
+  await page.waitForSelector("#card .go:visible");
+  check(
+    (await page.textContent("#card p")).includes("On Tuesday evening"),
+    "the card:",
+    await page.textContent("#card"),
+  );
+  check((await page.evaluate(() => ship.save.done.turns)) === 2, "stars after one bad night");
+  await look("the harbour");
+  await page.waitForFunction(() => document.getElementById("card").style.pointerEvents !== "none");
+  await page.click("#bk");
+  s = await now();
+  check(s.d === 1 && s.bad === 0 && s.hearts === 3, "back on Tuesday:", JSON.stringify(s));
+  for (const [from, to] of [
+    [0, 2],
+    [1, 3],
+    [0, 2],
+    [1, 3],
+  ]) {
+    await drag(from, to);
+    check((await now()).ill === 0, "a clean week, but on evening", (await now()).d, (await now()).say);
+    await goodNight();
+  }
+  await page.waitForSelector("#card .go:visible");
+  check((await page.evaluate(() => JSON.parse(localStorage.ship).done.turns)) === 3, "a week without a bad night");
+  /* three cabins, as later weeks will have them: as large as two, and the deck comes in the morning */
+  await page.evaluate(() => {
+    const two = ship.weeks[0];
+    ship.weeks.push({
+      ...two,
+      id: "tall",
+      beds: [2, 2, 2],
+      people: [...two.people, ...two.people.slice(1, 3)],
+      start: [0, 1, 0, 1, 2, 2],
+    });
+    ship.start("tall");
+  });
+  check(!(await fits()).length, "three cabins don't fit:", await fits());
+  await look("three cabins");
+  await drag(5, 1);
+  check((await now()).beds.endsWith("41") || (await now()).beds.includes("5"), "the lowest cabin:", (await now()).beds);
+  await page.click("#sleep");
+  await page.evaluate(() => {
+    while (ship.mode !== "day") ship.tick(0.05);
+    for (let n = 0; n < 20; n++) ship.tick(0.05);
+  });
+  await look("three cabins in the morning");
 };
 
 /** Everything fits in this flat: a half-furnished home is as it was after the list and after a reload, and empty when one wants it so. */
@@ -5297,7 +6615,8 @@ const signpost = async (page, check, look) => {
   for (const id of ["door", "chain", "reader"]) {
     const under = await page.evaluate(async (id) => {
       wall.play(wall.levels.findIndex((l) => l.id === id));
-      await new Promise((ok) => setTimeout(ok, 300));
+      /* the tip finds its place when the game draws, and that takes a busy computer as long as it takes */
+      for (let i = 0; i < 6; i++) await new Promise((ok) => requestAnimationFrame(ok));
       const box = (e) => e.getBoundingClientRect(),
         t = box(document.getElementById("tip")),
         on = (x, y) => x > t.left - 10 && x < t.right + 10 && y > t.top - 10 && y < t.bottom + 10,
@@ -10201,7 +11520,7 @@ const lostLongAgo = async (page, check, look) => {
       },
       { id, did },
     );
-    await page.waitForSelector("#bk:visible", { timeout: 6000 });
+    await inPictures(page, "#bk");
     return page.textContent("#card");
   };
   let card = await lose(late);
@@ -10284,7 +11603,7 @@ const lostInTheGrass = async (page, check, look) => {
     const who = e.friends ? "with friends" : "alone",
       home = `ago there was still a way home${e.friends ? " for everybody" : ""}.`;
     await walk(e);
-    await page.waitForSelector("#card #ag:visible", { timeout: 6000 });
+    await inPictures(page, "#card #ag");
     const card = await page.textContent("#card");
     check(card.includes(`${e.ago} steps ${home}`), `${e.id}: lost ${e.ago} steps ago, and the card says`, card);
     await look(`caught, lost ${who}`);
@@ -10520,6 +11839,17 @@ const JUST_WON = {
   "king-on-the-wall": ["wall", (it) => (it.g.outcome = { won: true, stars: 3 })],
   "number-tower": ["tower", (it) => (it.sim.outcome = { won: true, stars: 3 })],
   "pull-the-pin": ["pin", (it) => (it.sim.outcome = { won: true, stars: 3 })],
+  "quiet-nights": [
+    "ship",
+    (it) => {
+      it.put(2, 2);
+      /* until the last night has begun */
+      for (let n = 0; n < 2000 && !(it.busy && it.state.d === 4); n++) it.mode === "plan" ? it.sleep() : it.tick(0.05);
+    },
+    0,
+    /* that night and the morning on deck */
+    8,
+  ],
   "save-the-dog": ["dogs", (it) => (it.sim.outcome = { won: true, stars: 3 })],
   "save-the-king": ["king", (it) => (it.game.outcome = { won: true })],
   "slide-the-glass": ["bar", (it) => (it.state.over = "done")],
@@ -10819,6 +12149,44 @@ const backAtTheStation = async (page, check, look) => {
   }
 };
 
+/** The last train: that nothing is left to eat is said once, and not before the warning that came just before it can be read. */
+const nothingLeftToEat = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    localStorage.train ??= JSON.stringify({ done: {}, known: [], seen: true });
+  });
+  await page.goto(`${origin}${SITE}the-last-train/index.html`);
+  await page.waitForFunction(() => window.train?.levels);
+  const said = await page.evaluate(() => {
+    train.go("hungry");
+    for (let n = 0; n < 9 && train.mode === "info"; n++) document.querySelector("#card .go").click();
+    const { state: s, level } = train,
+      i = level.line.findIndex((q) => q.what === "waits");
+    /* fast, with somebody at the fire, just before the first who waits; a garden and the last crumbs */
+    s.wagons[2].rooms = ["garden", "garden"];
+    Object.assign(s, { x: level.line[i].at - 2.5, next: i, gap: 45, speed: 1, food: 0.15 });
+    const all = [];
+    let now = "";
+    for (let n = 0; n < 600 && train.mode === "play" && !s.over; n++) {
+      s.gap = 45;
+      train.tick(0.05);
+      const t = document.getElementById("tip").textContent;
+      if (t !== now) all.push([n * 0.05, (now = t)]);
+    }
+    return all.filter(([, t]) => t);
+  });
+  const food = said.filter(([, t]) => t.startsWith("Nothing left to eat")),
+    i = said.findIndex(([, t]) => t.includes("waiting there!"));
+  check(food.length === 1, "that nothing is left to eat is said", food.length, "times:", JSON.stringify(said));
+  check(i >= 0, "nobody says that somebody waits by the line:", JSON.stringify(said));
+  check(
+    i >= 0 && said[i + 1]?.[0] - said[i][0] >= 2.9,
+    "the warning about somebody by the line is gone too soon:",
+    JSON.stringify(said),
+  );
+  await look("nothing left to eat");
+};
+
 /** The last train: somebody who had finished it finds more, and a crowd on a footbridge lands on the engine, more of them on a slow train. */
 const underTheFootbridge = async (page, check, look) => {
   await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
@@ -10889,17 +12257,19 @@ const underTheFootbridge = async (page, check, look) => {
 
 /** For visits that are about cards and taps only: a 3D game draws nothing, unless somebody wants the pictures. Without a graphics card, as on
     GitHub's machines, drawing took most of their time. Other visits look at what each game draws. */
-const unseen =
-  (go) =>
-  async (page, ...more) => {
-    if (!pictures)
-      await page.addInitScript(() => {
-        for (const c of [window.WebGLRenderingContext, window.WebGL2RenderingContext])
-          for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"])
-            if (c?.prototype[k]) c.prototype[k] = () => {};
-      });
-    return go(page, ...more);
-  };
+const unseen = (go) =>
+  Object.assign(
+    async (page, ...more) => {
+      if (!pictures)
+        await page.addInitScript(() => {
+          for (const c of [window.WebGLRenderingContext, window.WebGL2RenderingContext])
+            for (const k of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"])
+              if (c?.prototype[k]) c.prototype[k] = () => {};
+        });
+      return go(page, ...more);
+    },
+    { unseen: true },
+  );
 /* ---------- today's save in the last released version ---------- */
 /** How the newest level begins where the menu has no button for it. */
 const NEWEST = {
@@ -11064,7 +12434,27 @@ const WON = {
 };
 /** The page's time stands still and goes on only when the visit says so, or a busy computer decides how late a tap comes. */
 const stopTime = async (page) => {
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000);
+  const stop = async () => page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000);
+  /* when the computer took longer than those two seconds, the moment is past. But the clock stands still by then, so the second time it can't be */
+  await stop().catch((e) => {
+    if (!/to the past/.test(e.message)) throw e;
+    return stop();
+  });
+};
+/** Waits until it is there, for so many drawn pictures. A game's own time goes on by at most a tenth of a second with each of them, so a card that
+    comes after 2.5 seconds needs 25, and a busy computer may take half a minute for those. */
+const inPictures = async (page, selector, most = 80) => {
+  const there = await page.evaluate(
+    async ([selector, most]) => {
+      for (let i = 0; i < most; i++) {
+        if (document.querySelector(selector)?.checkVisibility({ visibilityProperty: true })) return true;
+        await new Promise((ok) => requestAnimationFrame(ok));
+      }
+      return false;
+    },
+    [selector, most],
+  );
+  if (!there) throw new Error(`${selector} isn't there after ${most} pictures`);
 };
 /** Lets the page's time go on in small steps until the card is up. */
 const untilCard = async (page) => {
@@ -11251,6 +12641,12 @@ const ALSO_LOST = {
         if (!it.sim.busy) rooms.some((i) => it.tap(i));
         it.tick(0.05);
       }
+    },
+  ],
+  "quiet-nights": [
+    "ship",
+    (it) => {
+      for (let n = 0; n < 2000 && it.mode !== "over"; n++) it.mode === "plan" ? it.sleep() : it.tick(0.05);
     },
   ],
   "save-the-dog": ["dogs", (it) => (it.sim.outcome = { won: false, reason: "" })],
@@ -11652,7 +13048,7 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
   if (games.includes("pull-the-pin")) {
     jobs.push({ run: (b) => visit(b, "news switch", size, false, newsSwitch, (r) => r.url() === NEWS) });
-    jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
+    jobs.push({ run: (b) => visit(b, "in Telegram", size, false, unseen(inTelegram), (r) => r.url() === cards) });
   }
   if (games.includes("pull-the-pin"))
     jobs.push(
@@ -11707,6 +13103,37 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "across the street", size, false, acrossTheStreet) });
     jobs.push({ run: (b) => visit(b, "hands free again", size, false, handsFreeAgain) });
   }
+  for (const [game, it, ...says] of [
+    [
+      "in-the-tall-grass",
+      "grass",
+      "Catch them ALL!!",
+      "So CUTE!!!",
+      "Only 1% stay in the grass!",
+      "WHY does he go THERE?!",
+      "IT CAUGHT YOU!!!",
+    ],
+    [
+      "slide-the-glass",
+      "bar",
+      "Only 1% can serve a drink!",
+      "TOO HARD!!",
+      "SO EASY! Watch me!",
+      "THE CAT!!",
+      "Now for real!!",
+      "WHYYY??",
+    ],
+    [
+      "the-sushi-belt",
+      "belt",
+      "Only 1% can feed them ALL!",
+      "He wants the EGG? Give him FISH!",
+      "MORE PLATES!!!",
+      "WHY is nobody EATING?!",
+    ],
+  ])
+    if (games.includes(game))
+      jobs.push({ run: (b) => visit(b, `ad to its end, ${game}`, size, false, adToItsEnd(game, it, says)) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "sign and card", size, false, signAndCard) });
   if (games.includes("evolution-run"))
@@ -11726,9 +13153,10 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss")) jobs.push({ run: (b) => visit(b, "overnight", size, false, overnight) });
   if (games.includes("from-nobody-to-boss") || games.includes("judge-under-the-tree"))
     jobs.push({ run: (b) => visit(b, "back in the middle", size, false, backInTheMiddle) });
-  if (games.includes("king-on-the-wall")) jobs.push({ run: (b) => visit(b, "signpost", size, false, signpost) });
+  if (games.includes("king-on-the-wall"))
+    jobs.push({ run: (b) => visit(b, "signpost", size, false, unseen(signpost)) });
   for (const g of games)
-    if (LONG_NAMES[g]) jobs.push({ run: (b) => visit(b, `long name ${g}`, size, false, wholeNames(g)) });
+    if (LONG_NAMES[g]) jobs.push({ run: (b) => visit(b, `long name ${g}`, size, false, unseen(wholeNames(g))) });
   for (const g of games) {
     if (JUST_LOST[g]) jobs.push({ run: (b) => visit(b, `tapping on ${g}`, size, false, unseen(tappingOn(g))) });
     if (WON[g]) jobs.push({ run: (b) => visit(b, `tapping on, won ${g}`, size, false, unseen(tappingOn(g, WON[g]))) });
@@ -11747,6 +13175,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "back at the station", size, false, backAtTheStation) });
   if (games.includes("the-last-train"))
     jobs.push({ run: (b) => visit(b, "under the footbridge", size, false, underTheFootbridge) });
+  if (games.includes("the-last-train"))
+    jobs.push({ run: (b) => visit(b, "nothing left to eat", size, false, nothingLeftToEat) });
   for (const g of games)
     if (JUST_WON[g])
       jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, unseen(goneBeforeTheCard(g))) });
@@ -11770,8 +13200,12 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "post on the way", size, false, postOnTheWay) });
   }
   if (games.includes("the-bus-that-grows"))
-    jobs.push({ run: (b) => visit(b, "special wishes", size, false, specialWishes) });
-  if (games.includes("the-long-net")) jobs.push({ run: (b) => visit(b, "the long net", size, false, theLongNet) });
+    jobs.push(
+      { run: (b) => visit(b, "special wishes", size, false, specialWishes) },
+      { run: (b) => visit(b, "right advice", size, false, rightAdvice) },
+    );
+  if (games.includes("the-long-net"))
+    jobs.push({ run: (b) => visit(b, "the long net", size, false, unseen(theLongNet)) });
   for (const [g, how] of Object.entries(STEERED))
     if (games.includes(g))
       jobs.push({ run: (b) => visit(b, `back while drawing ${g}`, size, false, unseen(backWhileDragging(g, ...how))) });
@@ -11809,8 +13243,9 @@ for (const size of SIZES) {
   if (games.includes("the-last-train"))
     jobs.push({ run: (b) => visit(b, "back to a station", size, false, backToAStation) });
   if (games.includes("save-the-dog")) jobs.push({ run: (b) => visit(b, "empty pot", size, false, emptyPot) });
-  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "no barracks", size, false, noBarracks) });
-  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "iron gate", size, false, ironGate) });
+  if (games.includes("hold-the-path"))
+    jobs.push({ run: (b) => visit(b, "no barracks", size, false, unseen(noBarracks)) });
+  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "iron gate", size, false, unseen(ironGate)) });
   if (games.includes("whole-cakes-only")) jobs.push({ run: (b) => visit(b, "fewer plates", size, false, fewerPlates) });
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
@@ -11819,12 +13254,12 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "what is missing", size, false, lanternWaits) });
   if (games.includes("the-winter-clearing") && games.includes("the-plague-doctor"))
     jobs.push({ run: (b) => visit(b, "kept days", size, false, keptDays) });
-  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, whoAmI) });
+  if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, unseen(whoAmI)) });
   if (games.includes("evolution-run"))
     jobs.push(
-      { run: (b) => visit(b, "own lane", size, false, ownLane) },
-      { run: (b) => visit(b, "lands", size, false, lands) },
-      { run: (b) => visit(b, "crossed", size, false, crossed) },
+      { few: true, run: (b) => visit(b, "own lane", size, true, ownLane) },
+      { run: (b) => visit(b, "lands", size, false, unseen(lands)) },
+      { run: (b) => visit(b, "crossed", size, false, unseen(crossed)) },
     );
   for (const g of ["save-the-dog", "pull-the-pin"].filter((g) => games.includes(g)))
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
@@ -11843,10 +13278,10 @@ for (const size of SIZES) {
   if (games.includes("army-and-gates"))
     jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, 50, noQuickErase) });
   for (const g of ["army-and-gates", "picnic-panic"])
-    if (games.includes(g)) jobs.push({ run: (b) => visit(b, `reward kept ${g}`, size, false, rewardKept(g)) });
+    if (games.includes(g)) jobs.push({ run: (b) => visit(b, `reward kept ${g}`, size, false, unseen(rewardKept(g))) });
   for (const g of ["army-and-gates", "picnic-panic"])
     if (games.includes(g) && size === SIZES[0])
-      jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, rewardFelt(g)) });
+      jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, unseen(rewardFelt(g))) });
   if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "what it was", size, false, whatItWas) });
   if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "black ink", size, false, blackInk) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "last field", size, false, lastField) });
@@ -11865,6 +13300,17 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "ad after a home", size, false, adAfterHome) });
   if (games.includes("two-down-the-slide"))
     jobs.push({ few: true, run: (b) => visit(b, "two fingers", size, true, twoFingers) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "a week at sea", size, false, aWeekAtSea) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "gum and noise", size, false, gumAndNoise) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "told in time", size, false, toldInTime) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "earn or learn", size, false, earnOrLearn) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "with her hands", size, false, withHerHands) });
+  if (games.includes("quiet-nights"))
+    jobs.push({ run: (b) => visit(b, "everything at once", size, false, everythingAtOnce) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "two who snore", size, false, twoWhoSnore) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "week left", size, false, weekLeft) });
+  if (games.includes("quiet-nights"))
+    jobs.push({ run: (b) => visit(b, "coming and going", size, false, comingAndGoing) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "half a home", size, false, halfAHome) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
@@ -11879,6 +13325,8 @@ for (const size of SIZES) {
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "green first", size, false, greenFirst) });
   if (games.includes("spell-your-way-out"))
     jobs.push({ run: (b) => visit(b, "made in Turkish", size, false, madeInTurkish) });
+  for (const g of ["spell-your-way-out", "spell-your-way-out-tr", "spell-your-way-out-fa"])
+    if (games.includes(g)) jobs.push({ run: (b) => visit(b, `way on in sight ${g}`, size, false, wayOnInSight(g)) });
   if (games.includes("spell-your-way-out-fa"))
     jobs.push({ run: (b) => visit(b, "made in Persian", size, false, madeInPersian) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "same move", size, false, sameMove) });
@@ -11890,7 +13338,7 @@ for (const size of SIZES) {
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "sponges", size, false, sponges) });
   for (const [name, go] of spoken(games, origin + SITE))
     if (size === SIZES[0] || TALL.some((g) => name.startsWith(`${g} in `)))
-      jobs.push({ run: (b) => visit(b, name, size, false, go) });
+      jobs.push({ run: (b) => visit(b, name, size, false, unseen(go)) });
   if (games.includes("number-tower") && size === SIZES[0])
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });

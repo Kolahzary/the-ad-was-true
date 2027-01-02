@@ -2,6 +2,7 @@
 // of pretend.mjs. Part of `pnpm browser`. Alone, after a build:
 //   node telegram/flows.mjs                  all of them on both screens
 //   node telegram/flows.mjs progress wish    only those whose name begins like this. PICTURES=out/look keeps pictures
+import "../tools/no-window.mjs";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -428,6 +429,20 @@ export const flows = {
     w = await phone.window(`${SITE}pull-the-pin/index.html`);
     await win(t, w, last);
     await until(t, "after Stop it still promises", async () => !(await w.page.locator("#card .ask-said").count()));
+    await w.close();
+    /* the same on a bad connection: the first questions are never answered, so the card only has what the page remembers */
+    w = await phone.window(`${SITE}pull-the-pin/index.html`);
+    let lost = 0;
+    await w.page.route("**/news", (r) => (++lost < 3 ? r.abort() : r.fallback()));
+    await w.page.evaluate(() => (localStorage["news-letters"] = "yes"));
+    await win(t, w, last);
+    await w.page.waitForSelector("#card .ask-said:visible");
+    await until(
+      t,
+      "after Stop and two lost answers it still promises",
+      async () => (await said(w)) === "Tell me when there are more",
+    );
+    t.check(lost === 3, "the bot is asked", lost, "times");
     await w.close();
     /* a no in Telegram is a no: only the wish is noted */
     bob.mood = "no";

@@ -1,4 +1,5 @@
 // What there is to find with the second letter. Each is drawn around its middle, in the size it has in the room.
+import { figures, t } from "../../../shared/texts.ts";
 import { C, box, curve, done, line, oval, poly, rod, spot, words, type G } from "./brush.ts";
 import { at, bubble, cog, paper, script, type Art } from "./things.ts";
 import { figure } from "./people.ts";
@@ -44,7 +45,7 @@ export const parcel = (g: G, x: number, y: number, w: number, h: number, n: numb
   if (w > 17) {
     oval(g, 0, -h / 2, 7);
     done(g, "#fff", 1.6);
-    words(g, String(n), 0, -h / 2 + 3.4, 9.5, C.ink, 0);
+    words(g, figures(n), 0, -h / 2 + 3.4, 9.5, C.ink, 0);
   }
   g.restore();
 };
@@ -187,7 +188,7 @@ const kite = (g: G) => {
   ])
     curve(g, "M-4 -3L4 3L4 -3L-4 3Z", x, y, "#fff3d6", 1.5);
 };
-const scrap = (g: G, h: number, title = "NEWS") => {
+const scrap = (g: G, h: number, title = t("NEWS")) => {
   poly(g, [-26, -h / 2, 20, -h / 2 - 3, 27, h / 2 - 8, 14, h / 2 - 2, 4, h / 2 - 7, -8, h / 2, -24, h / 2 - 5]);
   done(g, "#e9dcb4", 2.3);
   words(g, title, -1, -h / 2 + 12, 12, C.ink, 0);
@@ -199,8 +200,8 @@ const ticket = (g: G) => {
   g.save();
   g.rotate(-0.1);
   curve(g, "M-27 -15L27 -15L27 -5A5 5 0 0 0 27 5L27 15L-27 15L-27 5A5 5 0 0 0 -27 -5Z", 0, 0, "#bfe6c4", 2.4);
-  words(g, "BUS", -9, 0, 13, "#1f5a3a", 0);
-  words(g, "6:00", -9, 11, 10, "#1f5a3a", 0);
+  words(g, t("BUS"), -9, 0, 13, "#1f5a3a", 0);
+  words(g, figures("6:00"), -9, 11, 10, "#1f5a3a", 0);
   g.setLineDash([2.5, 3]);
   line(g, [10, -13, 10, 13], C.ink, 1.4);
   g.setLineDash([]);
@@ -439,7 +440,7 @@ export const MORE: Record<string, Art> = {
         () => {
           paper(g, 30, 24, "#fffdf4");
           script(g, -11, -6, 20, 2, 5, "#4a5478", 0.7);
-          words(g, "PAID", 0, 9, 9, "#2f8a4a", 0);
+          words(g, t("PAID"), 0, 9, 9, "#2f8a4a", 0);
         },
         1,
         -0.12,
@@ -465,7 +466,7 @@ export const MORE: Record<string, Art> = {
         done(g, "#cf8a5e", 1.4);
       }
       curve(g, "M36 -18L58 -14L52 -1L32 -5Z", 0, 0, "#e3c890", 2.2);
-      words(g, "Flour", 45, -6, 8, C.ink, 0);
+      words(g, t("Flour"), 45, -6, 8, C.ink, 0);
     },
   ],
   milk: [
@@ -499,7 +500,7 @@ export const MORE: Record<string, Art> = {
       curve(g, "M-30 -4Q-30 -23 -12 -23L12 -23Q30 -23 30 -4Z", 0, 0, "#e98a60", 2.4);
       box(g, -31, -4, 62, 26, 4);
       done(g, "#d9724c", 2.5);
-      words(g, "Bread", 0, 14, 13, "#fff3d6", 0);
+      words(g, t("Bread"), 0, 14, 13, "#fff3d6", 0);
       for (const [x, y, a] of [
         [-15, -7, 0.3],
         [-3, -9, -0.4],
@@ -584,7 +585,7 @@ export const MORE: Record<string, Art> = {
         -14,
         () => {
           paper(g, 24, 18, "#fff");
-          words(g, "9:00", 0, 4.5, 11, "#d8434e", 0);
+          words(g, figures("9:00"), 0, 4.5, 11, "#d8434e", 0);
         },
         1,
         0.14,
@@ -713,7 +714,7 @@ export const MORE: Record<string, Art> = {
       g.restore();
       oval(g, 12, 14, 8);
       done(g, C.gold, 1.8);
-      words(g, "2.-", 12, 17.5, 9, C.ink, 0);
+      words(g, figures("2.-"), 12, 17.5, 9, C.ink, 0);
     },
   ],
   /* the dressing room */
@@ -918,7 +919,7 @@ export const MORE: Record<string, Art> = {
         -7,
         () => {
           paper(g, 28, 17, "#fff3a8");
-          words(g, "7 = 6!", 0, 4, 10, "#d8434e", 0);
+          words(g, figures("7 = 6!"), 0, 4, 10, "#d8434e", 0);
         },
         1,
         0.16,
@@ -935,7 +936,7 @@ export const MORE: Record<string, Art> = {
         box(g, -54, 32 - i * 21, 96 - i * 17, 22, 0);
         done(g, i % 2 ? "#9a94a8" : "#aba5b8", 2.4);
       }
-      for (let i = 1; i < 4; i++) words(g, `+${i} h`, 26 - i * 17, 48 - i * 21, 12.5, "#fff", 2);
+      for (let i = 1; i < 4; i++) words(g, t("+{i} h", { i }), 26 - i * 17, 48 - i * 21, 12.5, "#fff", 2);
       /* how high the water stood in the end */
       line(g, [-54, -29, -24, -29], "#6f8fb0", 2);
     },

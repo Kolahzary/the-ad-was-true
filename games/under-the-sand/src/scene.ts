@@ -1,4 +1,5 @@
 // Draws a world: the ground, the sand on it, rocks, buildings and people.
+import { figures, t as say } from "../../../shared/texts.ts";
 import * as A from "./art.ts";
 import { C, box, done, line, oval, spot, words, type G } from "./brush.ts";
 import * as R from "./rules.ts";
@@ -259,6 +260,8 @@ const ladder = (g: G, W: R.World, p: R.Place) => {
   }
 };
 
+/** What is heard from under the sand. */
+const CALLS = { dog: "woof!", man: "hey!" };
 /** Somebody at a rock, and is this one there? */
 const pushes = (W: R.World, m: R.Man) =>
   m.goal?.k === "build" && !m.path.length && W.places.some((p) => p.site.folk && p.site.id === m.goal!.at);
@@ -477,7 +480,7 @@ export const draw = (g: G, W: R.World, v: View, m: Memo, t: number, extra?: (g: 
           [s.log, -34],
           [s.plank, 74],
         ])
-          if (n > 1) words(g, `${n}`, x + u, y + 33, 15);
+          if (n > 1) words(g, figures(n), x + u, y + 33, 15);
       },
     ]);
   }
@@ -591,7 +594,7 @@ export const draw = (g: G, W: R.World, v: View, m: Memo, t: number, extra?: (g: 
       if (q.folk.good === "sniff") A.dog(g, -3, 8, { face: 1, walk: 0, dig: false, time: t }, 0.7);
       else A.head(g, A.LOOK[q.folk.name], { time: t });
       g.restore();
-    } else words(g, q.folk.good === "sniff" ? "woof!" : "hey!", x, y - 22 + b, 14, C.ink, 0);
+    } else words(g, say(CALLS[q.folk.good === "sniff" ? "dog" : "man"]), x, y - 22 + b, 14, C.ink, 0);
   }
   extra?.(g);
 };

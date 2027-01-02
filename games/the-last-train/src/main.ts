@@ -16,6 +16,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { chapters, levels } from "./journeys";
@@ -44,6 +45,10 @@ let level: Journey = levels[0],
   fast = false,
   time = 0,
   tipT = 0,
+  /** Seconds for which the sentence on the screen is still new to whoever reads it. */
+  unread = 0,
+  /** Nothing is left to eat, and that is not said yet. */
+  empty = false,
   overAt = -1,
   shake = 0,
   rest = 0,
@@ -59,12 +64,14 @@ const chapter = () =>
     0,
     chapters.findIndex((c) => c.levels.includes(level)),
   );
-const name = (id: string) => R.who(id).name;
-const and = (ids: string[]) =>
-  ids
-    .map(name)
-    .join(", ")
-    .replace(/, ([^,]*)$/, " and $1");
+const name = (id: string) => t(R.who(id).name);
+/** Ida, Bo and Mika. */
+const and = (ids: string[]) => {
+  const all = ids.map(name);
+  return all.length < 2
+    ? all.join("")
+    : t("{list} and {last}", { list: all.slice(0, -1).join(t(", ")), last: all[all.length - 1] });
+};
 
 /* ---------- where things are: the cab of the engine starts at 0, the wagons follow to the left ---------- */
 const cv = $("cv") as HTMLCanvasElement,
@@ -175,7 +182,6 @@ const tips: Record<string, string> = {
   tree: "A tree! Everybody at the engine helps to clear it.",
   above: "They stand on the footbridge! Faster: two or three at the fire, then most of them miss.",
 };
-const is = (ids: string[]) => (ids.length > 1 ? "are" : "is");
 let warned = new Set<string>(),
   /** Has anybody pushed one of those off who sit on the engine now? */
   heaved = false;
@@ -193,7 +199,15 @@ const tell = (log: Happening[]) => {
     } else if (e.what === "climbs") play("climb");
     else if (e.what === "grab") {
       play("climb");
-      tip(`${e.n} ${e.n > 1 ? "were" : "was"} left. Now they hang on the last wagon!`, 4);
+      tip(
+        t(
+          e.n > 1
+            ? "{n} were left. Now they hang on the last wagon!"
+            : "{n} was left. Now they hang on the last wagon!",
+          { n: e.n },
+        ),
+        4,
+      );
     } else if (e.what === "lands") {
       if (s.top <= e.n) heaved = false;
       play("lands");
@@ -204,79 +218,104 @@ const tell = (log: Happening[]) => {
       for (let i = 0; i < Math.min(8, past); i++) drop(-40 - spot(i, 61) * 160, -236, -0.6);
       tip(
         s.people.some((p) => !p.wagon)
-          ? `${e.n} landed on the engine! Nobody can stoke until they are pushed off.`
-          : `${e.n} landed on the engine, and nobody is there to push them off!`,
+          ? t("{n} landed on the engine! Nobody can stoke until they are pushed off.", { n: e.n })
+          : t("{n} landed on the engine, and nobody is there to push them off!", { n: e.n }),
         4.5,
       );
     } else if (e.what === "heaved") {
       heaved = true;
       play("push");
       drop(...perch(s.top), 1);
-      if (!s.top) tip("The engine is free. Back to the fire!", 2.5);
+      if (!s.top) tip(t("The engine is free. Back to the fire!"), 2.5);
     } else if (e.what === "swept") {
       play("scrape");
       for (let i = 0; i < Math.min(9, e.n); i++) drop(...perch(i));
-      tip("The tunnel swept the engine clean.", 3.5);
+      tip(t("The tunnel swept the engine clean."), 3.5);
     } else if (e.what === "engine") {
       play("lost");
       shake = 14;
       const where = nextStation(),
         crowd = level.line[s.next - 1];
+      const pushed = heaved || s.people.some((p) => !p.wagon);
       told.push(
-        `${where ? `Before ${where}` : "On the last stretch"}: too many sat on the engine, ${heaved || s.people.some((p) => !p.wagon) ? "" : "nobody pushed them off, "}and it broke. ${
+        `${t(
+          where
+            ? pushed
+              ? "Before {where}: too many sat on the engine, and it broke."
+              : "Before {where}: too many sat on the engine, nobody pushed them off, and it broke."
+            : pushed
+              ? "On the last stretch: too many sat on the engine, and it broke."
+              : "On the last stretch: too many sat on the engine, nobody pushed them off, and it broke.",
+          { where },
+        )} ${t(
           crowd && slow(crowd)
             ? "On a weak bridge you can't be fast, so have two or three people at the engine to push them off."
             : s.coal < 1
               ? "There was no coal left, so the train crept, and nearly all of them landed. Keep some for the next footbridge."
-              : "The faster you go under a footbridge, the fewer hit it."
-        }`,
+              : "The faster you go under a footbridge, the fewer hit it.",
+        )}`,
       );
     } else if (e.what === "scraped") {
       play("scrape");
       for (let i = 0; i < Math.min(9, e.n); i++) drop(...hang(i));
-      tip("The tunnel swept them all off.", 3.5);
+      tip(t("The tunnel swept them all off."), 3.5);
     } else if (e.what === "bump") {
       play("bump");
       shake = 6;
-      tip(`Bang! ${name(e.id)} was still on the roof, and is out for a while.`, 4);
+      tip(t("Bang! {name} was still on the roof, and is out for a while.", { name: name(e.id) }), 4);
     } else if (e.what === "asleep") {
       play("yawn");
       if (!R.under(level, s, "tunnel"))
-        tip(`${name(e.id)} fell asleep on the floor. No bed was free, or none was quiet.`, 4);
+        tip(t("{name} fell asleep on the floor. No bed was free, or none was quiet.", { name: name(e.id) }), 4);
     } else if (e.what === "hungry") {
-      play("hungry");
-      tip("Nothing left to eat. Hungry people get tired twice as fast.", 4.5);
+      empty = true;
     } else if (e.what === "nocoal") {
       play("hungry");
-      tip("The coal is gone. The train only creeps now.", 4.5);
+      tip(t("The coal is gone. The train only creeps now."), 4.5);
     } else if (e.what === "tree") {
       play("tree");
       play("brake");
       shake = 10;
       bits.burst(NOSE + 6, -20, 16, ["#5da24f", C.wood], 160, 300, 4, 0.8, 2);
-      tip(tips.tree, 5);
+      tip(t(tips.tree), 5);
     } else if (e.what === "clear") {
       play("clear");
       bits.burst(NOSE + 10, -12, 14, [C.wood, C.woodL, "#5da24f"], 170, 300, 4, 0.7, 2);
     } else if (e.what === "crack") {
       play("crack");
       shake = 7;
-      if (once("crack-tip", 4000)) tip("The bridge breaks! Too fast. Get everybody away from the fire.", 3.5);
+      if (once("crack-tip", 4000)) tip(t("The bridge breaks! Too fast. Get everybody away from the fire."), 3.5);
     } else if (e.what === "lost") {
       play(e.cut ? "cut" : "lost");
       shake = e.cut ? 4 : 14;
       const n = s.wagons.length;
       behind.push({ x: roomX(n), v: 0, wagon: e.wagon, people: e.people, on: e.cut ? 6 : 9, t: 0 });
       const where = nextStation(),
-        when = where ? `Before ${where}` : "On the last stretch";
-      if (e.cut) told.push(`${when}: you left a wagon behind.`);
+        who = and(e.people);
+      if (e.cut)
+        told.push(
+          t(where ? "Before {where}: you left a wagon behind." : "On the last stretch: you left a wagon behind.", {
+            where,
+          }),
+        );
       else {
-        told.push(`${when}: the last wagon broke${e.people.length ? `, and ${and(e.people)} had to jump off` : ""}.`);
+        told.push(
+          who
+            ? t(
+                where
+                  ? "Before {where}: the last wagon broke, and {who} had to jump off."
+                  : "On the last stretch: the last wagon broke, and {who} had to jump off.",
+                { where, who },
+              )
+            : t(where ? "Before {where}: the last wagon broke." : "On the last stretch: the last wagon broke.", {
+                where,
+              }),
+        );
         if (!s.over)
           tip(
-            e.people.length
-              ? `The wagon is gone, and ${and(e.people)} with it.`
-              : "The last wagon is gone. Nobody was in there.",
+            who
+              ? t("The wagon is gone, and {who} with it.", { who })
+              : t("The last wagon is gone. Nobody was in there."),
             5,
           );
       }
@@ -286,12 +325,17 @@ const tell = (log: Happening[]) => {
       seen[e.id] = { x: q ? spotOf(q.at, 0) : 0, y: 0 };
       const weak = R.under(level, s, "bridge");
       tip(
-        `${name(e.id)} is on board, and tired. ${
+        `${t("{name} is on board, and tired.", { name: name(e.id) })} ${
           s.waits.length
-            ? `Not yet! ${and(s.waits)} still ${s.waits.length > 1 ? "want" : "wants"} to jump on.`
-            : weak && s.wagons.length - 1 > weak.holds
-              ? "But slowly, you are still on the bridge!"
-              : "Back to the fire!"
+            ? t(
+                s.waits.length > 1 ? "Not yet! {who} still want to jump on." : "Not yet! {who} still wants to jump on.",
+                { who: and(s.waits) },
+              )
+            : t(
+                weak && s.wagons.length - 1 > weak.holds
+                  ? "But slowly, you are still on the bridge!"
+                  : "Back to the fire!",
+              )
         }`,
         3.5,
       );
@@ -299,8 +343,15 @@ const tell = (log: Happening[]) => {
     } else if (e.what === "missed") {
       play("hungry");
       const where = nextStation();
-      told.push(`${where ? `Before ${where}` : "On the last stretch"}: the train was too fast for ${name(e.id)}.`);
-      tip(`Too fast! ${name(e.id)} could not jump on, and has to walk.`, 5);
+      told.push(
+        t(
+          where
+            ? "Before {where}: the train was too fast for {name}."
+            : "On the last stretch: the train was too fast for {name}.",
+          { where, name: name(e.id) },
+        ),
+      );
+      tip(t("Too fast! {name} could not jump on, and has to walk.", { name: name(e.id) }), 5);
     } else if (e.what === "station") {
       play("brake");
       play("whistle");
@@ -309,7 +360,7 @@ const tell = (log: Happening[]) => {
 };
 const nextStation = () => {
   const q = level.line.slice(s.next).find((q) => q.what === "station");
-  return q?.what === "station" ? q.name : "";
+  return q?.what === "station" ? t(q.name) : "";
 };
 
 /* ---------- sending people ---------- */
@@ -318,22 +369,27 @@ const send = (id: string, wagon: number, deck: number): boolean => {
   if (!p || (p.wagon === wagon && p.deck === deck)) return false;
   if (!R.send(s, id, wagon, deck)) {
     play("no");
-    tip("Three people fit in a room, no more.", 2.5);
+    tip(t("Three people fit in a room, no more."), 2.5);
     return false;
   }
   play("walk");
   return true;
+};
+/** The hand has somebody: what this one is good at. */
+const WHERE: Record<R.Job, string> = {
+  engine: "Time waits. Where should {name} go? Best at the fire.",
+  kitchen: "Time waits. Where should {name} go? Best at the stove.",
+  workshop: "Time waits. Where should {name} go? Best at the workbench.",
+  gun: "Time waits. Where should {name} go? Best at the gun.",
+  door: "Time waits. Where should {name} go? Good at pushing them off, and slow to get tired.",
+  none: "",
 };
 const choose = (id: string | null) => {
   held = id;
   drag = null;
   if (id) {
     play("pick");
-    const w = R.who(id);
-    tip(
-      `Time waits. Where should ${w.name} go?${w.good === "door" ? " Good at pushing them off, and slow to get tired." : ` Best at the ${{ engine: "fire", kitchen: "stove", workshop: "workbench", gun: "gun" }[w.good as "gun"]}.`}`,
-      99,
-    );
+    tip(t(WHERE[R.who(id).good], { name: name(id) }), 99);
   } else if (tipT > 50) tip("");
   cards();
 };
@@ -343,7 +399,10 @@ const cut = () => {
   if (last < 1) return;
   if (who.length) {
     play("no");
-    tip(`${and(who)} ${who.length > 1 ? "are" : "is"} still in the last wagon.`, 3);
+    tip(
+      t(who.length > 1 ? "{who} are still in the last wagon." : "{who} is still in the last wagon.", { who: and(who) }),
+      3,
+    );
     return;
   }
   /* it can't be taken back, so it takes two taps */
@@ -372,7 +431,7 @@ const cards = () => {
     $("bar").innerHTML =
       s.people
         .map((p) => `<button data-id="${p.id}"><canvas width="80" height="92"></canvas>${name(p.id)}<i></i></button>`)
-        .join("") + (can ? `<button id="cut">Leave last wagon</button>` : "");
+        .join("") + (can ? `<button id="cut">${t("Leave last wagon")}</button>` : "");
     for (const c of $("bar").querySelectorAll("canvas"))
       portraits[(c.parentElement as HTMLElement).dataset.id!] = c.getContext("2d")!;
     size();
@@ -387,7 +446,21 @@ const cards = () => {
     b.style.setProperty("--c", e > 0.5 ? "#46a35a" : e > 0.22 ? "#e0912a" : "#d8483c");
     b.setAttribute(
       "aria-label",
-      `${name(p.id)}, ${d === "fight" ? "fights" : d === "out" ? "asleep on the floor" : d === "walk" ? "on the way" : d === "beds" ? "in bed" : A.NAMES[d as Kind]}, ${Math.round(p.energy * 100)} percent awake`,
+      t("{name}, {what}, {n} percent awake", {
+        name: name(p.id),
+        what: t(
+          d === "fight"
+            ? "fights"
+            : d === "out"
+              ? "asleep on the floor"
+              : d === "walk"
+                ? "on the way"
+                : d === "beds"
+                  ? "in bed"
+                  : A.NAMES[d as Kind],
+        ),
+        n: Math.round(p.energy * 100),
+      }),
     );
     const q = portraits[p.id];
     q.setTransform(2, 0, 0, 2, 0, 0);
@@ -404,7 +477,7 @@ const cards = () => {
       s.people.some((p) => p.wagon === s.wagons.length - 1),
     );
     c.classList.toggle("calm", !s.on && !armed);
-    const say = armed > time ? "Really? Tap again" : "Leave last wagon";
+    const say = t(armed > time ? "Really? Tap again" : "Leave last wagon");
     if (c.textContent !== say) c.textContent = say;
   }
 };
@@ -724,7 +797,8 @@ const places = () => {
     g.lineWidth = 3;
     g.stroke();
     g.font = "800 26px 'Baloo 2'";
-    const wide = g.measureText(q.name).width + 34;
+    const here = t(q.name),
+      wide = g.measureText(here).width + 34;
     g.fillStyle = C.ink;
     g.beginPath();
     g.roundRect(x - 110 - wide / 2 - 3, -243, wide + 6, 42, 9);
@@ -733,7 +807,7 @@ const places = () => {
     g.beginPath();
     g.roundRect(x - 110 - wide / 2, -240, wide, 36, 7);
     g.fill();
-    A.words(g, q.name, x - 110, -213, 26, C.ink, 0);
+    A.words(g, here, x - 110, -213, 26, C.ink, 0);
   }
 };
 /** Where somebody who waits stands: a little apart, so that one sees how many there are. */
@@ -886,7 +960,15 @@ const drawLine = () => {
     const sx = "long" in q && at < me ? me + 26 : at;
     A.sign(g, signOf(q), sx, y - 20, soon && !still ? 1 + 0.16 * Math.sin(time * 11) : 1);
     if (count(q))
-      A.words(g, `${level.line.indexOf(q) === s.next && s.horde ? s.horde : count(q)}`, sx + 13, y - 6, 15, "#fff", 4);
+      A.words(
+        g,
+        figures(level.line.indexOf(q) === s.next && s.horde ? s.horde : count(q)),
+        sx + 13,
+        y - 6,
+        15,
+        "#fff",
+        4,
+      );
     A.line(g, [at, y - 5, at, y + 4], "#fff", 2.4);
   }
   const end = me + (level.long - s.x) * k;
@@ -904,7 +986,15 @@ const drawLine = () => {
     g.roundRect(cx, strip + 62, of ? 100 : 76, 32, 11);
     g.fill();
     A.sign(g, what, cx + 19, strip + 79, 0.92);
-    A.words(g, `${Math.ceil(n)}${of ? ` / ${of}` : ""}`, cx + (of ? 64 : 52), strip + 85, 20, "#fff", 0);
+    A.words(
+      g,
+      of ? t("{n} / {all}", { n: Math.ceil(n), all: of }) : figures(Math.ceil(n)),
+      cx + (of ? 64 : 52),
+      strip + 85,
+      20,
+      "#fff",
+      0,
+    );
   };
   /* how many of the next crowd above would land, as fast as the train is now */
   const q = ahead();
@@ -1014,7 +1104,7 @@ const train = (dt: number) => {
         const full = R.inside(s, i, d).length >= R.FULL;
         A.words(
           g,
-          full ? "Full" : A.NAMES[k],
+          t(full ? "Full" : A.NAMES[k]),
           roomX(i) + (i ? W : A.CAB) / 2,
           floorOf(i, d) - H + 22,
           Math.max(18, 15 / S),
@@ -1098,7 +1188,7 @@ const dead = (dt: number) => {
     g.beginPath();
     g.roundRect(39, -186, 46, 30, 12);
     g.fill();
-    A.words(g, `${s.top}`, 62, -163, 22, "#fff", 0);
+    A.words(g, figures(s.top), 62, -163, 22, "#fff", 0);
   }
   /* those that hang on the last wagon */
   for (let i = Math.min(s.on, 14) - 1; i >= 0; i--) {
@@ -1113,7 +1203,7 @@ const dead = (dt: number) => {
     g.beginPath();
     g.roundRect(x - 23, y - 15, 46, 30, 12);
     g.fill();
-    A.words(g, `${s.on}`, x, y + 8, 22, "#fff", 0);
+    A.words(g, figures(s.on), x, y + 8, 22, "#fff", 0);
   }
   /* the horde behind */
   const near = lastX() - 40 - s.gap * 21;
@@ -1231,6 +1321,7 @@ const tip = (t: string, sec = 3.5) => {
   if (mode === "ad") return;
   $("tip").textContent = t;
   tipT = t ? sec : 0;
+  unread = t ? 3 : 0;
 };
 type Brush = CanvasRenderingContext2D;
 const big =
@@ -1294,7 +1385,8 @@ const NEW: Record<string, [(q: Brush) => void, string]> = {
 const clear = () => {
   held = drag = finger = over = null;
   overAt = -1;
-  shake = armed = tipT = rest = flash = tilt = 0;
+  shake = armed = tipT = unread = rest = flash = tilt = 0;
+  empty = false;
   flying = [];
   behind = [];
   smoke.length = 0;
@@ -1327,25 +1419,25 @@ const go = (id: string) => {
   speedy(false);
   for (const el of ["menu", "card", "ad"]) show(el, false);
   for (const el of ["hud", "bar"]) show(el, true);
-  $("name").textContent = `${label(id)} ${l.name}`;
-  between.played(`${label(id)} ${l.name}`, id);
+  $("name").textContent = `${figures(label(id))} ${t(l.name)}`;
+  between.played(`${figures(label(id))} ${t(l.name)}`, id);
   cards();
   const fresh = (l.fresh ?? []).filter((k) => !save.known.includes(k));
   if (!fresh.length) {
-    if (l.tip) tip(l.tip, 7);
+    if (l.tip) tip(t(l.tip), 7);
     return;
   }
   mode = "info";
   const c = $("card");
-  c.innerHTML = `<h2>Something new</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${NEW[k][1]}</p></div>`).join("")}<button class="go" id="ok">Got it</button>`;
+  c.innerHTML = `<h2>${t("Something new")}</h2>${fresh.map((k) => `<div class="new"><canvas></canvas><p>${t(NEW[k][1])}</p></div>`).join("")}<button class="go" id="ok">${t("Got it")}</button>`;
   c.querySelectorAll("canvas").forEach((q, i) => icon(q, 64, 64, NEW[fresh[i]][0]));
   $("ok").onclick = () => {
     save.known.push(...fresh);
     store();
     show("card", false);
     mode = "play";
-    if (l === levels[0]) tip("Drag Ida to the engine.", 8);
-    else if (l.tip) tip(l.tip, 7);
+    if (l === levels[0]) tip(t("Drag Ida to the engine."), 8);
+    else if (l.tip) tip(t(l.tip), 7);
     cards();
   };
   show("card", true);
@@ -1382,14 +1474,18 @@ const menu = () => {
   show("menu", true);
   list.paint();
   tellUpdated(save, $("chapters"));
-  tellMore(save, (n) => `${n} new journeys are waiting!`);
+  tellMore(save, (n) => t("{n} new journeys are waiting!", { n }));
 };
 const GIFT = (q: Gift): [string, string, (b: Brush) => void] => {
-  if (q.give === "coal") return [`${q.n} coal`, "For the fire.", (b) => A.sign(b, "coal", 29, 28, 2)];
+  if (q.give === "coal") return [t("{n} coal", { n: q.n }), t("For the fire."), (b) => A.sign(b, "coal", 29, 28, 2)];
   if (q.give === "food")
-    return [`${q.n} meals`, "Then nobody has to cook for a while.", (b) => A.sign(b, "food", 29, 32, 1.9)];
+    return [
+      t("{n} meals", { n: q.n }),
+      t("Then nobody has to cook for a while."),
+      (b) => A.sign(b, "food", 29, 32, 1.9),
+    ];
   if (q.give === "repair")
-    return ["Mend the train", "Every wagon is as good as new.", (b) => A.sign(b, "repair", 29, 29, 1.9)];
+    return [t("Mend the train"), t("Every wagon is as good as new."), (b) => A.sign(b, "repair", 29, 29, 1.9)];
   if (q.give === "wagon") {
     const says: Record<Kind, string> = {
       gun: "a gun",
@@ -1400,8 +1496,12 @@ const GIFT = (q: Gift): [string, string, (b: Brush) => void] => {
       engine: "",
     };
     return [
-      "Another wagon",
-      `With ${q.rooms[0] !== q.rooms[1] ? `${says[q.rooms[1]]} and ${says[q.rooms[0]]}` : q.rooms[0] === "beds" ? "twice as many beds" : "two gardens that grow food"}. ${s.wagons.length > 2 ? "So long a train is slower." : "It goes to the end of the train."}`,
+      t("Another wagon"),
+      `${
+        q.rooms[0] !== q.rooms[1]
+          ? t("With {one} and {other}.", { one: t(says[q.rooms[1]]), other: t(says[q.rooms[0]]) })
+          : t(q.rooms[0] === "beds" ? "With twice as many beds." : "With two gardens that grow food.")
+      } ${t(s.wagons.length > 2 ? "So long a train is slower." : "It goes to the end of the train.")}`,
       (b) => {
         A.sign(b, q.rooms[0], 17, 28, 1.25);
         A.sign(b, q.rooms[1], 43, 30, 1.2);
@@ -1409,17 +1509,17 @@ const GIFT = (q: Gift): [string, string, (b: Brush) => void] => {
     ];
   }
   const w = R.who(q.id),
-    good = {
+    good: Record<R.Job, string> = {
       engine: "Half again as fast at the fire.",
       kitchen: "Cooks half again as fast.",
       workshop: "Mends half again as fast.",
       gun: "Shoots half again as fast.",
       door: "Good at pushing them off, and gets tired half as fast.",
       none: "",
-    }[w.good];
+    };
   return [
-    w.name,
-    `${good}${w.tires > 1 ? " Gets tired sooner." : ""} One more to feed.`,
+    t(w.name),
+    `${t(good[w.good])}${w.tires > 1 ? ` ${t("Gets tired sooner.")}` : ""} ${t("One more to feed.")}`,
     (b) => A.portrait(b, q.id, 29, 27, 1.55, "stand", 0, 1),
   ];
 };
@@ -1431,7 +1531,10 @@ const follows = (after: number) => {
     where = rest[i];
   return {
     way,
-    to: where?.what === "station" ? where.name : toSea() ? "the sea" : "the end",
+    until:
+      where?.what === "station"
+        ? t("Until {place}:", { place: t(where.name) })
+        : t(toSea() ? "Until the sea:" : "Until the end:"),
     far: Math.round((where?.at ?? level.long) - s.x),
   };
 };
@@ -1440,17 +1543,15 @@ const arrive = () => {
   mode = "station";
   choose(null);
   $("tip").textContent = "";
-  mark = { s: R.copy(s), name: q.name, told: [...told] };
+  mark = { s: R.copy(s), name: t(q.name), told: [...told] };
   const c = $("card"),
-    { way, to } = follows(s.next);
-  c.innerHTML = `<h2>${q.name}</h2><p>Take one thing along.</p>${q.gifts
+    { way, until } = follows(s.next);
+  c.innerHTML = `<h2>${t(q.name)}</h2><p>${t("Take one thing along.")}</p>${q.gifts
     .map((f, i) => {
       const [a, b] = GIFT(f);
       return `<button class="gift" data-i="${i}"><canvas></canvas><span><b>${a}</b>${b}</span></button>`;
     })
-    .join(
-      "",
-    )}<div class="way">Until ${to}: ${way.map(() => "<canvas></canvas>").join("") || "nothing but rails"}</div>`;
+    .join("")}<div class="way">${until} ${way.map(() => "<canvas></canvas>").join("") || t("nothing but rails")}</div>`;
   c.querySelectorAll<HTMLElement>(".gift").forEach((b, i) => {
     icon(b.querySelector("canvas")!, 58, 54, GIFT(q.gifts[i])[2]);
     b.onclick = () => {
@@ -1469,7 +1570,7 @@ const arrive = () => {
     icon(b, 30, 28, (p) => {
       const k = way[i];
       A.sign(p, signOf(k), count(k) ? 12 : 15, 14, 0.98);
-      if (count(k)) A.words(p, `${count(k)}`, 21, 25, 14, "#fff", 4);
+      if (count(k)) A.words(p, figures(count(k)), 21, 25, 14, "#fff", 4);
     }),
   );
   show("card", true);
@@ -1488,30 +1589,41 @@ const back = () => {
   arrive();
 };
 /** What comes after the sea, and what the button says then. */
-const THEN: Record<string, [string, string]> = {
-  sea: [
-    "<p>But not everybody got a seat. Some still stand along the line, and the engine is warm.</p>",
-    "Go back for them",
-  ],
-  all: ["<p>Then a letter comes from the next town along the coast: do you have a train?</p>", "Go and help"],
+const THEN: Record<string, [string, string] | undefined> = {
+  sea: ["But not everybody got a seat. Some still stand along the line, and the engine is warm.", "Go back for them"],
+  all: ["Then a letter comes from the next town along the coast: do you have a train?", "Go and help"],
 };
 const finish = () => {
   const c = $("card"),
-    log = told.length ? `<ul>${told.map((t) => `<li>${t}</li>`).join("")}</ul>` : "";
+    log = told.length ? `<ul>${told.map((what) => `<li>${what}</li>`).join("")}</ul>` : "";
   mode = "over";
   held = drag = null;
   $("tip").textContent = "";
-  const following = levels[levels.indexOf(level) + 1];
+  const following = levels[levels.indexOf(level) + 1],
+    then = THEN[level.id];
   if (s.over === "sea") {
-    const n = R.stars(s);
+    const n = R.stars(s),
+      how =
+        n === 3
+          ? [
+              t("Everybody is here, and the whole train."),
+              ...(level.id === "all" ? [t("Nobody is left out there.")] : []),
+              ...(level.id === "street" ? [t("Now the next town has one too.")] : []),
+              ...(toSea() ? [t("Take your shoes off.")] : []),
+            ].join(" ")
+          : s.left.length
+            ? t(s.left.length > 1 ? "{who} have to walk the rest." : "{who} has to walk the rest.", {
+                who: and(s.left),
+              })
+            : t("Everybody is here, but the train is shorter now.");
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     markWon(save, level.id);
     store();
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${toSea() ? "The sea!" : "You made it"}</h2><p>${n === 3 ? `Everybody is here, and the whole train.${toSea() ? `${level.id === "sea" ? "" : level.id === "all" ? " Nobody is left out there." : " Now the next town has one too."} Take your shoes off.` : ""}` : s.left.length ? `${and(s.left)} ${s.left.length > 1 ? "have" : "has"} to walk the rest.` : "Everybody is here, but the train is shorter now."}</p>${following ? (THEN[level.id]?.[0] ?? "") : ""}${log}${following ? `<button class="go" id="nx">${THEN[level.id]?.[1] ?? "Next journey"}</button>` : ""}<div class="two"><button id="ag">Again</button>${mark && R.canReach(mark.s) > n ? `<button id="bk">Back to ${mark.name}</button>` : ""}<button id="lv">Journeys</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${t(toSea() ? "The sea!" : "You made it")}</h2><p>${how}</p>${following && then ? `<p>${t(then[0])}</p>` : ""}${log}${following ? `<button class="go" id="nx">${t(then?.[1] ?? "Next journey")}</button>` : ""}<div class="two"><button id="ag">${t("Again")}</button>${mark && R.canReach(mark.s) > n ? `<button id="bk">${t("Back to {place}", { place: mark.name })}</button>` : ""}<button id="lv">${t("Journeys")}</button></div>`;
     if (following) $("nx").onclick = () => go(following.id);
   } else {
     between.lost();
-    c.innerHTML = `<h2>They got the train</h2><p>Everybody had to run for it, ${Math.max(1, Math.round((s.x / level.long) * 100))} percent of the way.</p>${log}${mark ? `<button class="go" id="bk">Back to ${mark.name}</button>` : `<button class="go" id="ag">Try again</button>`}<div class="two">${mark ? `<button id="ag">Start over</button>` : ""}<button id="lv">Journeys</button></div>`;
+    c.innerHTML = `<h2>${t("They got the train")}</h2><p>${t("Everybody had to run for it, {n} percent of the way.", { n: Math.max(1, Math.round((s.x / level.long) * 100)) })}</p>${log}${mark ? `<button class="go" id="bk">${t("Back to {place}", { place: mark.name })}</button>` : `<button class="go" id="ag">${t("Try again")}</button>`}<div class="two">${mark ? `<button id="ag">${t("Start over")}</button>` : ""}<button id="lv">${t("Journeys")}</button></div>`;
   }
   const b = document.getElementById("bk");
   if (b) b.onclick = back;
@@ -1526,7 +1638,7 @@ const pause = () => {
   mode = "pause";
   choose(null);
   const c = $("card");
-  c.innerHTML = `<h2>Paused</h2><p>The train waits. It also waits while you hold somebody, so you can always think.</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Journeys</button></div><div class="two"><button data-all>All games</button></div>`;
+  c.innerHTML = `<h2>${t("Paused")}</h2><p>${t("The train waits. It also waits while you hold somebody, so you can always think.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Journeys")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`;
   $("on").onclick = () => {
     wake();
     show("card", false);
@@ -1558,10 +1670,10 @@ const AD: Journey = {
   chase: 1.7,
   line: [],
 };
-const AD_WAY: [string, number, number, string][] = [
-  ["mika", 1, 1, "NOT NOW, Mika!"],
-  ["ida", 2, 0, "Who feeds the FIRE??"],
-  ["bo", 2, 0, "They are at the DOOR!!"],
+const AD_WAY: { who: string; to: [number, number]; says: string }[] = [
+  { who: "mika", to: [1, 1], says: "NOT NOW, Mika!" },
+  { who: "ida", to: [2, 0], says: "Who feeds the FIRE??" },
+  { who: "bo", to: [2, 0], says: "They are at the DOOR!!" },
 ];
 const startAd = () => {
   mode = "ad";
@@ -1570,7 +1682,7 @@ const startAd = () => {
   adStep = -1;
   for (const el of ["menu", "hud", "bar", "card"]) show(el, false);
   show("ad", true);
-  $("cap").textContent = "Only 1% bring this train home";
+  $("cap").textContent = t("Only 1% bring this train home");
 };
 const adTick = (dt: number) => {
   adT += dt;
@@ -1584,12 +1696,12 @@ const adTick = (dt: number) => {
   drag = null;
   held = null;
   if (a && i >= 0) {
-    $("cap").textContent = a[3];
-    const p = s.people.find((q) => q.id === a[0]);
+    $("cap").textContent = t(a.says);
+    const p = s.people.find((q) => q.id === a.who);
     if (p && adStep < i) {
       const v = seen[p.id] ?? { x: 0, y: 0 },
         from = onScreen(v.x, v.y - 18),
-        to = onScreen(roomX(a[1]) + W / 2, floorOf(a[1], a[2]) - 26),
+        to = onScreen(roomX(a.to[0]) + W / 2, floorOf(...a.to) - 26),
         q = (n: number) => n * n * (3 - 2 * n);
       if (k < 0.55) {
         const e = q(k / 0.55);
@@ -1599,17 +1711,17 @@ const adTick = (dt: number) => {
         finger = [mix(from[0], to[0], e), mix(from[1], to[1], e), 1];
         if (k > 1.3) {
           adStep = i;
-          R.send(s, a[0], a[1], a[2]);
+          R.send(s, a.who, ...a.to);
           play("walk");
         }
       }
     }
   }
   if (adT > first + each * 3 - 0.4 && adT < 40)
-    $("cap").textContent = s.wagons.length > 2 ? "They are at the DOOR!!" : "WHO is driving this train?";
+    $("cap").textContent = t(s.wagons.length > 2 ? "They are at the DOOR!!" : "WHO is driving this train?");
   if (adT > 7) for (const w of s.wagons.slice(1)) w.hp -= dt * 26;
   if (s.over || adT > 14) {
-    $("cap").textContent = "Was ANYBODY awake?";
+    $("cap").textContent = t("Was ANYBODY awake?");
     if ((overAt += dt) > 2) yourTurn();
   }
 };
@@ -1622,7 +1734,7 @@ const yourTurn = () => {
   held = drag = null;
   mode = "over";
   const c = $("card");
-  c.innerHTML = `<h2>Your turn</h2><p>This is the real game, not a video of one. Drag people to the rooms where you need them. Time waits while you hold somebody.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Journeys</button></div>`;
+  c.innerHTML = `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Drag people to the rooms where you need them. Time waits while you hold somebody.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Journeys")}</button></div>`;
   $("st").onclick = () => go(levels[0].id);
   $("lv").onclick = menu;
   show("card", true);
@@ -1743,40 +1855,42 @@ const poke = (x: number, y: number) => {
         .filter((q) => q.at + ("long" in q ? q.long : 0) > s.x)
         .map((q) => ({ q, d: "long" in q && at > q.at && at < q.at + q.long ? 0 : Math.abs(q.at - at) }))
         .sort((a, b) => a.d - b.d)[0];
-    if (at < s.x - 2) tip("The horde behind you. Faster than one tired stoker.", 4);
-    else if (q && q.d < 6) tip(SAYS[q.q.what], 5);
-    else tip("The line ahead. The orange part is how far the coal lasts.", 4);
+    if (at < s.x - 2) tip(t("The horde behind you. Faster than one tired stoker."), 4);
+    else if (q && q.d < 6) tip(t(SAYS[q.q.what]), 5);
+    else tip(t("The line ahead. The orange part is how far the coal lasts."), 4);
     return;
   }
   if (y > strip + 60 && y < strip + 97 && x < l.x + 162) {
-    tip(x < l.x + 79 ? "Coal for the fire. There is more at the stations." : "Meals. A cook makes more.", 4);
+    tip(t(x < l.x + 79 ? "Coal for the fire. There is more at the stations." : "Meals. A cook makes more."), 4);
     return;
   }
   if (y > strip + 60 && y < strip + 97 && x > l.x + 164 && x < l.x + 268 && ahead()) {
-    tip("How many of the crowd on the next footbridge would land on the engine, as fast as you are now.", 4);
+    tip(t("How many of the crowd on the next footbridge would land on the engine, as fast as you are now."), 4);
     return;
   }
   const at = roomAt(x, y, 4);
-  if (at) tip(ABOUT[s.wagons[at[0]].rooms[at[1]]], 4);
+  if (at) tip(t(ABOUT[s.wagons[at[0]].rooms[at[1]]]), 4);
 };
 $("bar").addEventListener("click", (e) => {
-  const t = e.target as HTMLElement;
-  if (t.closest("#cut")) {
+  const on = e.target as HTMLElement;
+  if (on.closest("#cut")) {
     wake();
     if (playing()) cut();
     return;
   }
   /* with the keyboard: Enter takes them, 1, 2, 3 … are the rooms from the front to the back */
   if (e.detail || !playing()) return;
-  const b = t.closest<HTMLElement>("[data-id]");
+  const b = on.closest<HTMLElement>("[data-id]");
   if (b) {
     choose(held === b.dataset.id ? null : b.dataset.id!);
     if (held)
       tip(
-        `Press ${s.wagons
-          .flatMap((w) => w.rooms)
-          .map((k, i) => `${i + 1} ${A.NAMES[k]}`)
-          .join(", ")}`,
+        t("Press {keys}", {
+          keys: s.wagons
+            .flatMap((w) => w.rooms)
+            .map((k, i) => `${i + 1} ${t(A.NAMES[k])}`)
+            .join(t(", ")),
+        }),
         99,
       );
   }
@@ -1837,11 +1951,14 @@ const warn = () => {
       key = `${i}`;
     /* for somebody who waits a slow train is needed only there, so that one comes late */
     if (sec < 0 || sec > (q.what === "waits" ? 2 : 6) || warned.has(key)) continue;
-    if (q.what === "tunnel" && s.people.some((p) => R.kind(s, p) === "gun")) tip(tips.tunnel, 5);
-    else if (q.what === "bridge" && s.wagons.length - 1 > q.holds) tip(tips.bridge, 6);
+    if (q.what === "tunnel" && s.people.some((p) => R.kind(s, p) === "gun")) tip(t(tips.tunnel), 5);
+    else if (q.what === "bridge" && s.wagons.length - 1 > q.holds) tip(t(tips.bridge), 6);
     else if (q.what === "above" && slow(q))
-      tip("You can't be fast on this bridge, so all of them will land. Then two or three, quickly, to the engine!", 6);
-    else if (q.what === "above" && s.people.filter((p) => R.kind(s, p) === "engine").length < 2) tip(tips.above, 5);
+      tip(
+        t("You can't be fast on this bridge, so all of them will land. Then two or three, quickly, to the engine!"),
+        6,
+      );
+    else if (q.what === "above" && s.people.filter((p) => R.kind(s, p) === "engine").length < 2) tip(t(tips.above), 5);
     else if (
       q.what === "waits" &&
       s.speed > R.SLOW &&
@@ -1849,7 +1966,15 @@ const warn = () => {
       /* a tree stops the train there anyway */
       !level.line.some((o) => o.what === "tree" && o.at > q.at && o.at < q.at + q.long)
     )
-      tip(`${and(q.ids)} ${is(q.ids)} waiting there! Nobody at the fire now, or the train is too fast.`, 6);
+      tip(
+        t(
+          q.ids.length > 1
+            ? "{who} are waiting there! Nobody at the fire now, or the train is too fast."
+            : "{who} is waiting there! Nobody at the fire now, or the train is too fast.",
+          { who: and(q.ids) },
+        ),
+        6,
+      );
     else continue;
     warned.add(key);
     play("bell");
@@ -1857,7 +1982,7 @@ const warn = () => {
   if (s.top && s.wagons[0].hp < 40 && !warned.has("engine")) {
     warned.add("engine");
     play("bell");
-    tip("The engine is about to break! Everybody who can push them off, to the engine.", 5);
+    tip(t("The engine is about to break! Everybody who can push them off, to the engine."), 5);
   }
   const last = s.wagons[s.wagons.length - 1];
   if (s.on && last.hp < 32 && s.wagons.length > 1 && !warned.has(`hp${s.wagons.length}`)) {
@@ -1865,10 +1990,25 @@ const warn = () => {
     play("bell");
     const who = s.people.filter((p) => p.wagon === s.wagons.length - 1).map((p) => p.id);
     tip(
-      `The last wagon is about to break!${who.length ? ` ${and(who)} ${who.length > 1 ? "are" : "is"} in there.` : ""}`,
+      who.length
+        ? t(
+            who.length > 1
+              ? "The last wagon is about to break! {who} are in there."
+              : "The last wagon is about to break! {who} is in there.",
+            { who: and(who) },
+          )
+        : t("The last wagon is about to break!"),
       5,
     );
   }
+};
+/** That the food is gone stays true for a while, so it waits until what came before it can be read. */
+const sayEmpty = () => {
+  if (!empty || unread > 0) return;
+  empty = false;
+  if (!s.starved) return;
+  play("hungry");
+  tip(t("Nothing left to eat. Hungry people get tired twice as fast."), 4.5);
 };
 let paint = 0;
 const tick = (dt: number) => {
@@ -1880,7 +2020,9 @@ const tick = (dt: number) => {
     if (!held) {
       roll(dt * (fast ? 2 : 1));
       warn();
-      if (tipT > 0 && (tipT -= dt) <= 0) $("tip").textContent = "";
+      if (tipT > 0 && (tipT -= dt) <= 0) tip("");
+      if (unread > 0) unread -= dt;
+      if (!s.over) sayEmpty();
     }
     if (s.station && !behind.length) arrive();
   }

@@ -124,4 +124,6 @@ Sentences that were put over word by word and had to be written again. They come
 - **Steep, fast, slow:** `تند` is both steep and fast, and `آروم` is slow, quiet and calm. Say `شیب تند`, `سریع`, `سرعتت کم`. The same for `پست`: post, a job and a low person, so
   letters are `نامه‌ها`.
 - **One word alone** in Persian is often another word: `سیر` is garlic before it is full, `بار` a load. `سیر شدم`, `سوشی‌بار` say it.
+- **Weekdays:** a week that a game makes up begins with the first day there. In Persian `Monday` is `شنبه` and `Sunday` is `جمعه`, the day off, also in "see you on Sunday". Only where the
+  game shows the real day of today, like From nobody to boss, `Sunday` stays `یکشنبه`.
 - **"It can work out"** is not `می‌شه` alone: `از این‌جا هنوز راه داره`, `Buradan hâlâ çözülür`.

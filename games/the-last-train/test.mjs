@@ -79,6 +79,16 @@ const trip = (more = {}) => ({
   assert(Math.abs(s.food - 18) < 0.2, "a meal lasts one person for 28 seconds");
   assert(roll(trip(one("bo", 2, 1)), 20).food > 22, "the cook makes more than one eats");
   assert(roll(trip({ ...one("bo", 2, 1), wagons: [["gun", "beds"], ["garden", "beds"]] }), 25).food > 20, "a garden grows food"); // prettier-ignore
+  /* a garden feeds too few, and every bit of it is eaten at once: that the food is gone is said once, and again only after a real meal */
+  const poor = trip({ food: 1, wagons: [["garden", "garden"], ["kitchen", "beds"]], crew: ["ida", "nell", "mika", "tor", "sam"].map((id, i) => [id, 1 + (i >> 2), i >> 2 ? 1 : i % 2]) }), // prettier-ignore
+    low = R.start(poor),
+    log = [],
+    said = () => log.filter((e) => e.what === "hungry").length;
+  roll(poor, 60, low, log);
+  same(said(), 1, "that nothing is left to eat is said with every spoonful");
+  low.food = 5;
+  roll(poor, 60, low, log);
+  same(said(), 2, "after a real meal it is said again");
   const tired = (more, sec = 20) => roll(trip({ ...one("nell", 2, 0), ...more }), sec).people[0].energy;
   assert(tired({ food: 0 }) < tired() - 0.05, "hungry people get tired faster");
   assert(tired(one("bo", 2, 0)) < tired(), "Nell doesn't get tired quickly");
@@ -409,6 +419,17 @@ const needs = (j) => {
     ...j.line.flatMap((q) => ({ horde: ["gun", "door"] })[q.what] ?? [q.what]),
   ];
 };
+/* whoever prefers the gun has nothing to eat on the last part of "An empty pot": over 1,000 times was it said there */
+if (!share)
+  for (const slow of [1.6, 4]) {
+    const log = [];
+    P.ride(
+      levels.find((j) => j.id === "hungry"),
+      { ...P.FIGHTER, slow },
+      log,
+    );
+    same(log.filter((e) => e.what === "hungry").length, 1, "how often An empty pot says that nothing is left to eat");
+  }
 const STYLES = [P.RUNNER, P.FIGHTER, { ...P.RUNNER, gap: 16 }];
 for (const [n, j] of levels.entries()) {
   for (const k of j.fresh ?? []) {

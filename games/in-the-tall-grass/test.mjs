@@ -1,6 +1,7 @@
 // Tries everything: every night can be done with everybody home, also when somebody comes back, and nobody comes along for nothing.
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
+import { AD, AD_STEPS } from "./src/ad.ts";
 import { nights } from "./src/nights.ts";
 import { after, allHome, begin, gateOpen, heard, lastWay, lit, mapOf, moves, sees, solve } from "./src/rules.ts";
 import { chapters } from "./src/story.ts";
@@ -249,6 +250,20 @@ ok(agos.length * shares > 30 && agos.some((n) => n > 3), "too few were caught to
   const m = tiny(["#@#H", "####"], [{ kind: "hollow", at: [3, 0] }]),
     s = begin(m);
   ok(lastWay(m, [s, s]).next().value === null, "a way home out of a cage");
+}
+{
+  /* the fake ad: every step can be done, he is seen on the way, and the last one is where he is caught */
+  const m = mapOf(AD),
+    seen = [];
+  let s = begin(m);
+  for (const [i, dir] of AD_STEPS.entries()) {
+    const n = after(m, s, go(dir));
+    ok(n && !s.end, "the fake ad: step", i + 1, s.end ? "comes after the end" : "goes nowhere");
+    s = n ?? s;
+    if (s.mind[0] >= 0 && !s.end) seen.push(i + 1);
+  }
+  ok(seen.length, "the fake ad: nobody ever sees him");
+  ok(s.end === "caught", "the fake ad: he is not caught at the end");
 }
 if (bad) process.exit(1);
 console.log(`steps with everybody (and the short way that leaves somebody): ${ways.join(", ")}`);

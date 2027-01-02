@@ -8,5 +8,23 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
+  },
+  "texts": {
+    "main.ts": [
+      "NAME",
+      "GOOD",
+      "BUILT"
+    ],
+    "maps.ts": [
+      "name",
+      "text"
+    ],
+    "gates.ts": [
+      "name",
+      "text"
+    ],
+    "scene.ts": [
+      "CALLS"
+    ]
   }
 }

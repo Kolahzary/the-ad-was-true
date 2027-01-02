@@ -1,6 +1,7 @@
 // One week at the court: the pages, the stage and the notebook. The rules are in week.ts, the words in story.ts.
 // The week across the river is played on the same pages: abroad.ts and river.ts.
 import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, starRow, still } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { SAYS, SERVANTS, drawAbroad, finishFar, proved } from "./abroad";
 import { CUTS, HAIR, SKIN, bustOf } from "./people";
 import type { Look } from "./people";
@@ -9,7 +10,7 @@ import { FAR_ENDS, FAR_LOOKS, farBeats, farLesson, farNotes } from "./river";
 import { air, play, talk, wake } from "./sound";
 import { WIDE, actors, scenery } from "./stage";
 import type { Actor, Picture } from "./stage";
-import { DAYS, ENDS, LOOKS, NAMES, ROOMS, beats, lesson } from "./story";
+import { DAYS, ENDS, FIRST, LOOKS, NAMES, ROOMS, beats, lesson } from "./story";
 import * as W from "./week";
 import type { Beat, Choice, Colour, EndId, Line, Mood, Place, Room, State, Who } from "./week";
 
@@ -142,6 +143,8 @@ const size = () => {
   K = Math.min(view.w / WIDE, (view.h - top) / 244);
   const c = $("chips").style;
   c.left = p.left;
+  /* from right to left they begin at the other side, away from the button that goes on */
+  c.width = css.direction === "rtl" ? p.width : "";
   c.bottom = `${sab + 12}px`;
 };
 const wallOf = () => {
@@ -215,38 +218,45 @@ const faces = () => {
   $("faces").hidden = !on.length;
   $("faces").setAttribute(
     "aria-label",
-    `Your notebook. ${on.map(([w, k]) => `${NAMES[w]} ${THINKS(S[k], w)}`).join(". ")}`,
+    `${t("Your notebook.")} ${on
+      .map(([w, k]) => THINKS(S[k], w).replace(/<\/?b>/g, ""))
+      .join(" ")
+      .replace(/\.$/, "")}`,
   );
   on.forEach(([w, k], i) => small($("faces").children[i] as HTMLCanvasElement, w, FEEL(S[k], w)));
 };
-const THINKS = (n: number, who: Who) =>
-  who === "duke" || who === "pike"
-    ? n < 0
-      ? "doesn't trust you"
-      : n < 2
-        ? "smiles, which means nothing"
-        : "thinks you are on his side"
-    : n < -1
-      ? "has had nearly enough of you"
-      : n < 0
-        ? "is not pleased with you"
+/** What the three who count think of you, as a whole sentence with their name in it. */
+const THINKS = (n: number, who: Known) =>
+  t(
+    who === "duke" || who === "pike"
+      ? n < 0
+        ? "<b>{name}</b> doesn't trust you."
         : n < 2
-          ? "has nothing against you"
-          : n < 5
-            ? "likes you"
-            : who === "queen"
-              ? "would share her last biscuit with you"
-              : who === "linus"
-                ? "would let you hold the crown"
-                : who === "hedwig"
-                  ? "would let you read chapter nine"
-                  : "would march through any puddle for you";
+          ? "<b>{name}</b> smiles, which means nothing."
+          : "<b>{name}</b> thinks you are on his side."
+      : n < -1
+        ? "<b>{name}</b> has had nearly enough of you."
+        : n < 0
+          ? "<b>{name}</b> is not pleased with you."
+          : n < 2
+            ? "<b>{name}</b> has nothing against you."
+            : n < 5
+              ? "<b>{name}</b> likes you."
+              : who === "queen"
+                ? "<b>{name}</b> would share her last biscuit with you."
+                : who === "linus"
+                  ? "<b>{name}</b> would let you hold the crown."
+                  : who === "hedwig"
+                    ? "<b>{name}</b> would let you read chapter nine."
+                    : "<b>{name}</b> would march through any puddle for you.",
+    { name: NAMES[who] },
+  );
 
 /* ---------- talking ---------- */
 const only = (...on: string[]) => {
   for (const el of ["menu", "hud", "panel", "card", "ad"]) show(el, on.includes(el));
 };
-const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const plate = (l: Line) =>
   `${l.who && l.who !== "you" ? `<h2>${NAMES[l.who]}</h2>` : ""}<p class="${l.who ? "" : "tale"}">${esc(l.t)}</p>`;
 const mouthOf = (l: Line | null) => (l && l.who ? Math.min(2.6, 0.35 + l.t.length * 0.028) : 0);
@@ -291,7 +301,7 @@ const next = () => {
   if (!queue.length && asking && b?.kind === "choice") return options(b);
   $("panel").className = "talk";
   $("panel").innerHTML =
-    `${plate(l)}<button id="on" aria-label="Go on"><svg viewBox="0 0 24 24"><path d="m6 9 6 7 6-7"/></svg></button>`;
+    `${plate(l)}<button id="on" aria-label="${t("Go on")}"><svg viewBox="0 0 24 24"><path d="m6 9 6 7 6-7"/></svg></button>`;
   if (keys) $("on").focus({ preventScroll: true });
   play("page");
 };
@@ -373,8 +383,8 @@ const step = () => {
 const hud = () => {
   $("day").textContent = DAYS[beat()?.day ?? 6];
   const n = S.seen.length + (heard() ? 1 : 0);
-  $("count").textContent = `${n}`;
-  $("book").setAttribute("aria-label", `Your notebook, ${n} notes`);
+  $("count").textContent = figures(n);
+  $("book").setAttribute("aria-label", t("Your notebook, {n} notes", { n }));
 };
 const banner = () => {
   const b = $("banner");
@@ -398,10 +408,10 @@ const corridor = () => {
   const n = W.left(court.beats, S);
   $("panel").className = "rooms";
   $("panel").innerHTML =
-    `<p>${n === b.visits ? esc(b.lines[0].t) : "There's time for one more room."}</p><div class="grid">${b.rooms
+    `<p>${n === b.visits ? esc(b.lines[0].t) : t("There's time for one more room.")}</p><div class="grid">${b.rooms
       .map((r) => {
         const was = W.been(S, `${b.day}.${r}`);
-        return `<button data-room="${r}"${was ? " disabled" : ""}><b>${ROOMS[r]}</b><span>${was ? "You were here." : esc(court.look(`${b.day}.${r}`).door)}</span></button>`;
+        return `<button data-room="${r}"${was ? " disabled" : ""}><b>${ROOMS[r]}</b><span>${was ? t("You were here.") : esc(court.look(`${b.day}.${r}`).door)}</span></button>`;
       })
       .join("")}</div>`;
   $("panel").scrollTop = 0;
@@ -442,7 +452,7 @@ const options = (b: Choice) => {
   $("panel").innerHTML = `${plate(line!)}<div class="${coats ? "grid" : "list"}">${all
     .map(
       (o) =>
-        `<button data-pick="${o.id}">${coats ? `<canvas data-coat="${o.coat}"></canvas>` : one(o.id) ? `<canvas data-face="${o.id}"></canvas>` : ""}<span>${esc(one(o.id) ? NAMES[one(o.id)!].split(",")[0] : o.text)}</span></button>`,
+        `<button data-pick="${o.id}">${coats ? `<canvas data-coat="${o.coat}"></canvas>` : one(o.id) ? `<canvas data-face="${o.id}"></canvas>` : ""}<span>${esc(one(o.id) ? FIRST[one(o.id)!] : o.text)}</span></button>`,
     )
     .join("")}</div>`;
   for (const c of $("panel").querySelectorAll<HTMLCanvasElement>("[data-face]"))
@@ -492,12 +502,12 @@ const pick = (id: string) => {
   );
 };
 const CALLED: Partial<Record<Who, string>> = {
-  queen: "The Queen",
-  general: "The General",
-  duke: "The Duke",
-  linus: "The King",
-  hedwig: "Aunt Hedwig",
-  pike: "The Baron",
+  queen: t("The Queen"),
+  general: t("The General"),
+  duke: t("The Duke"),
+  linus: t("The King"),
+  hedwig: t("Aunt Hedwig"),
+  pike: t("The Baron"),
 };
 /** What changed, said in words: nobody should have to guess it from a face. */
 const react = (was: State) => {
@@ -507,7 +517,16 @@ const react = (was: State) => {
     if (!n) continue;
     if (k !== "d") sum += n;
     chip(
-      `<canvas data-w="${w}" data-n="${n}"></canvas>${CALLED[w]} trusts you ${Math.abs(n) > 1 ? "much " : ""}${n > 0 ? "more" : "less"}`,
+      `<canvas data-w="${w}" data-n="${n}"></canvas>${t(
+        n > 1
+          ? "{name} trusts you much more"
+          : n > 0
+            ? "{name} trusts you more"
+            : n < -1
+              ? "{name} trusts you much less"
+              : "{name} trusts you less",
+        { name: CALLED[w]! },
+      )}`,
       n > 0 ? "up" : "down",
     );
   }
@@ -529,28 +548,27 @@ const heard = () => !S.a && S.at > beats.findIndex((b) => b.id === "secret");
 const notes = () => {
   const by: Record<number, string[]> = {};
   for (const r of S.seen) (by[+r[0]] ??= []).push(court.look(r).note(S));
-  if (heard()) (by[0] ??= []).push("The Queen calls the General a kettle. “That stays between us two”, she said.");
+  if (heard()) (by[0] ??= []).push(t("The Queen calls the General a kettle. “That stays between us two”, she said."));
   if (W.has(S, "lie"))
-    (by[1] ??= []).push("You told the General that the Queen couldn't do without him. She never said that.");
+    (by[1] ??= []).push(t("You told the General that the Queen couldn't do without him. She never said that."));
   if (W.has(S, "knows"))
-    (by[2] ??= []).push("In the letter: “Sunday, at the toast. Twelve men. Wait until the light goes out.”");
-  if (W.has(S, "pretend")) (by[5] ??= []).push("The Duke believes that you will put out the big candle at the toast.");
+    (by[2] ??= []).push(t("In the letter: “Sunday, at the toast. Twelve men. Wait until the light goes out.”"));
+  if (W.has(S, "pretend"))
+    (by[5] ??= []).push(t("The Duke believes that you will put out the big candle at the toast."));
   return Object.entries(by).sort((a, b) => +b[0] - +a[0]);
 };
 /** Across the river it matters who said it: the notes stand below whoever said them, and what has come out is ticked off. */
-const TICK =
-    '<svg class="yes" viewBox="0 0 24 24" role="img" aria-label="It was true"><path d="m4 13 5 5L20 6"/></svg>',
-  CROSS =
-    '<svg class="no" viewBox="0 0 24 24" role="img" aria-label="It was not true"><path d="m5 5 14 14M19 5 5 19"/></svg>';
+const TICK = `<svg class="yes" viewBox="0 0 24 24" role="img" aria-label="${t("It was true")}"><path d="m4 13 5 5L20 6"/></svg>`,
+  CROSS = `<svg class="no" viewBox="0 0 24 24" role="img" aria-label="${t("It was not true")}"><path d="m5 5 14 14M19 5 5 19"/></svg>`;
 const sayings = () => {
   const row = (k: string) => {
       const p = proved(S, k);
-      return `<li>${p === null ? "" : p ? TICK : CROSS}<b>${DAYS[+k[0]]}.</b> ${esc(court.look(k).note(S))}</li>`;
+      return `<li>${p === null ? "" : p ? TICK : CROSS}${t("<b>{day}.</b> {note}", { day: DAYS[+k[0]], note: esc(court.look(k).note(S)) })}</li>`;
     },
     of = (w: Who) => S.seen.filter((k) => SAYS[k][0] === w);
   return (
     `<ul class="notes">${farNotes(S)
-      .map(([, t]) => `<li>${esc(t)}</li>`)
+      .map(([, note]) => `<li>${esc(note)}</li>`)
       .join("")}</ul>` +
     SERVANTS.filter((w) => of(w).length)
       .map(
@@ -558,7 +576,7 @@ const sayings = () => {
           `<h3 class="said"><canvas data-s="${w}"></canvas>${NAMES[w]}</h3><ul class="notes">${of(w).map(row).join("")}</ul>`,
       ) // prettier-ignore
       .join("") +
-    (of("").length ? `<h3>With your own eyes</h3><ul class="notes">${of("").map(row).join("")}</ul>` : "")
+    (of("").length ? `<h3>${t("With your own eyes")}</h3><ul class="notes">${of("").map(row).join("")}</ul>` : "")
   );
 };
 const book = () => {
@@ -567,12 +585,10 @@ const book = () => {
   mode = "book";
   const c = $("card"),
     all = notes();
-  c.innerHTML = `<h2>Your notebook</h2>${
+  c.innerHTML = `<h2>${t("Your notebook")}</h2>${
     met().length
       ? `<ul class="who">${met()
-          .map(
-            ([w, k]) => `<li><canvas data-w="${w}"></canvas><span><b>${NAMES[w]}</b> ${THINKS(S[k], w)}.</span></li>`,
-          )
+          .map(([w, k]) => `<li><canvas data-w="${w}"></canvas><span>${THINKS(S[k], w)}</span></li>`)
           .join("")}</ul>`
       : ""
   }${
@@ -581,11 +597,12 @@ const book = () => {
       : all.length
         ? all
             .map(
-              ([d, l]) => `<h3>${DAYS[+d]}</h3><ul class="notes">${l.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`,
+              ([d, l]) =>
+                `<h3>${DAYS[+d]}</h3><ul class="notes">${l.map((note) => `<li>${esc(note)}</li>`).join("")}</ul>`,
             )
             .join("")
-        : "<p>Still empty. Look around in the morning: whatever you see or hear is written down here.</p>"
-  }<button class="go" id="shut">Go on</button><div class="two"><button id="lv">The start page</button><button data-all>All games</button></div>`;
+        : `<p>${t("Still empty. Look around in the morning: whatever you see or hear is written down here.")}</p>`
+  }<button class="go" id="shut">${t("Go on")}</button><div class="two"><button id="lv">${t("The start page")}</button><button data-all>${t("All games")}</button></div>`;
   met().forEach(([w, k], i) => small(c.querySelectorAll("canvas")[i], w, FEEL(S[k], w)));
   for (const q of c.querySelectorAll<HTMLCanvasElement>("[data-s]")) small(q, q.dataset.s as Who, "calm", 36);
   $("shut").onclick = shut;
@@ -641,18 +658,18 @@ const theEnd = () => {
       at = again(here, seed, moves, b.day)!,
       then = whenAsked(b, moves, seed),
       o = b.options(then).find((o) => o.id === w.pick)?.text ?? w.pick,
-      { how, t } = here.lesson(b, then);
+      { how, t: known } = here.lesson(b, then);
     to = at.s.at < here.beats.length ? b.day : -1;
-    why = `<div class="why"><h3>${e.stars === 3 ? "What could have gone better" : "What cost you the most"}</h3><p><b>${DAYS[b.day]}, you chose:</b> ${esc(o)}</p><p><b>${{ told: "You could have known:", notebook: "You had it in your notebook:", missed: "The clue you walked past:", guess: "Nobody could be sure of it. This is how it was:" }[how]}</b> ${esc(t)}</p></div>`;
+    why = `<div class="why"><h3>${t(e.stars === 3 ? "What could have gone better" : "What cost you the most")}</h3><p>${t("<b>{day}, you chose:</b> {answer}", { day: DAYS[b.day], answer: esc(o) })}</p><p><b>${{ told: t("You could have known:"), notebook: t("You had it in your notebook:"), missed: t("The clue you walked past:"), guess: t("Nobody could be sure of it. This is how it was:") }[how]}</b> ${esc(known)}</p></div>`;
   }
   const back = to >= 0 && e.stars < 3,
     /* after a lost week the way back comes first */
-    cross = river ? `<div class="two"><button id="cross">New: a week across the river</button></div>` : "";
+    cross = river ? `<div class="two"><button id="cross">${t("New: a week across the river")}</button></div>` : "";
   tall = true;
   size();
   $("panel").className = "end";
   $("panel").innerHTML =
-    `<div class="st">${starRow(e.stars)}</div><h2>${e.name}</h2><p>${esc(e.t)}</p>${why}<button class="go" id="new">A new week</button>${back ? "" : cross}<div class="two">${back ? `<button id="re">Back to ${DAYS[to]}</button>` : ""}<button id="lv">All ends${first ? " (1 new)" : ""}</button></div>${back ? cross : ""}`;
+    `<div class="st">${starRow(e.stars)}</div><h2>${e.name}</h2><p>${esc(e.t)}</p>${why}<button class="go" id="new">${t("A new week")}</button>${back ? "" : cross}<div class="two">${back ? `<button id="re">${t("Back to {day}", { day: DAYS[to] })}</button>` : ""}<button id="lv">${t(first ? "All ends (1 new)" : "All ends")}</button></div>${back ? cross : ""}`;
   $("panel").scrollTop = 0;
   $("new").onclick = () => fresh(here);
   if (river) $("cross").onclick = () => fresh(AWAY);
@@ -660,7 +677,7 @@ const theEnd = () => {
   /* the way back stays open as long as this page does, also after a look at all the ends */
   retry = back ? { day: to, go: () => start(seed, moves, to, here) } : null;
   if (retry) $("re").onclick = retry.go;
-  $("day").textContent = "The end";
+  $("day").textContent = t("The end");
   $("book").hidden = true;
   play(e.stars > 1 ? "good" : "bad");
   if (e.stars === 3)
@@ -723,18 +740,18 @@ const mirror = (after: () => void) => {
   const paint = () => {
     pic.cast = [{ who: "you", mood: "glad" }];
     $("panel").className = "mirror";
-    $("panel").innerHTML = `<h1>Who are you?</h1>${(
+    $("panel").innerHTML = `<h1>${t("Who are you?")}</h1>${(
       [
-        ["skin", "Skin", SKIN.length],
-        ["cut", "Hair", CUTS],
-        ["hair", save.look.cut === 5 ? "Scarf colour" : "Hair colour", HAIR.length],
+        ["skin", t("Skin"), SKIN.length],
+        ["cut", t("Hair"), CUTS],
+        ["hair", t(save.look.cut === 5 ? "Scarf colour" : "Hair colour"), HAIR.length],
       ] as const
     )
       .map(
-        ([k, t]) =>
-          `<div class="row"><button data-turn="${k}.-1" aria-label="${t}, the one before"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><b>${t}</b><button data-turn="${k}.1" aria-label="${t}, the next one"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>`,
+        ([k, what]) =>
+          `<div class="row"><button data-turn="${k}.-1" aria-label="${t("{what}, the one before", { what })}"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><b>${what}</b><button data-turn="${k}.1" aria-label="${t("{what}, the next one", { what })}"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>`,
       )
-      .join("")}<button class="go" id="me">That's me</button>`;
+      .join("")}<button class="go" id="me">${t("That's me")}</button>`;
     $("me").onclick = () => {
       store();
       wake();
@@ -770,16 +787,19 @@ const menu = () => {
     on = save.week && again(courtOf(save.week), save.week.seed, save.week.did),
     here = save.week && courtOf(save.week);
   if (save.week && !on) save.week = null;
-  $("total").innerHTML = `<b>${near + far}</b> of ${NEAR_IDS.length + FAR_IDS.length} ends`;
+  $("total").innerHTML = t("<b>{n}</b> of {all} ends", {
+    n: near + far,
+    all: NEAR_IDS.length + FAR_IDS.length,
+  });
   /* first what is on, then what is new, then once more */
   const news = open && !far,
     main: [string, () => void] = on
-      ? [`Go on, ${DAYS[here!.beats[Math.min(on.s.at, here!.beats.length - 1)].day]}`, goOn]
+      ? [t("Go on, {day}", { day: DAYS[here!.beats[Math.min(on.s.at, here!.beats.length - 1)].day] }), goOn]
       : news
-        ? ["New: a week across the river", () => fresh(AWAY)]
+        ? [t("New: a week across the river"), () => fresh(AWAY)]
         : near
-          ? ["A new week at the court", () => fresh()]
-          : ["Begin the week", () => mirror(() => fresh())];
+          ? [t("A new week at the court"), () => fresh()]
+          : [t("Begin the week"), () => mirror(() => fresh())];
   $("go").textContent = main[0];
   $("go").onclick = main[1];
   const plain = (id: string, text: string, f: () => void) => {
@@ -791,15 +811,15 @@ const menu = () => {
     };
   };
   const back = !on && retry;
-  plain("re2", back ? `Back to ${DAYS[back.day]}` : "", () => back && back.go());
+  plain("re2", back ? t("Back to {day}", { day: DAYS[back.day] }) : "", () => back && back.go());
   plain(
     "other",
     on
       ? here === AWAY
-        ? "Leave this week, begin one at the court"
-        : "Leave this week, begin a new one"
+        ? t("Leave this week, begin one at the court")
+        : t("Leave this week, begin a new one")
       : news
-        ? "A new week at the court"
+        ? t("A new week at the court")
         : "",
     () => fresh(),
   );
@@ -807,16 +827,18 @@ const menu = () => {
     "far",
     open && (on || far)
       ? !on
-        ? "A new week across the river"
+        ? t("A new week across the river")
         : here === AWAY
-          ? "Leave this week, begin a new one"
-          : `${far ? "Leave" : "New: leave"} this week, cross the river`
+          ? t("Leave this week, begin a new one")
+          : t(far ? "Leave this week, cross the river" : "New: leave this week, cross the river")
       : "",
     () => fresh(AWAY),
   );
-  $("farText").textContent = open
-    ? "A king who is nine, his aunt, and four servants who know everything. One of the four always lies."
-    : "This opens when you have lived through one week at the court.";
+  $("farText").textContent = t(
+    open
+      ? "A king who is nine, his aunt, and four servants who know everything. One of the four always lies."
+      : "This opens when you have lived through one week at the court.",
+  );
   for (const [el, ids] of [
     ["ends", NEAR_IDS],
     ["ends2", FAR_IDS],
@@ -825,7 +847,7 @@ const menu = () => {
       .map((i) => {
         const e = ALL_ENDS[i],
           done = !!save.done[i];
-        return `<li class="${done ? "" : "no"}"><canvas data-e="${i}"></canvas><b>${done ? e.name : "?"}</b><span class="st" role="img" aria-label="${e.stars} ${e.stars > 1 ? "stars" : "star"}">${starRow(e.stars)}</span></li>`;
+        return `<li class="${done ? "" : "no"}"><canvas data-e="${i}"></canvas><b>${done ? e.name : "?"}</b><span class="st" role="img" aria-label="${t(e.stars > 1 ? "{n} stars" : "{n} star", { n: e.stars })}">${starRow(e.stars)}</span></li>`;
       })
       .join("");
     for (const c of $(el).querySelectorAll<HTMLCanvasElement>("canvas"))
@@ -844,14 +866,24 @@ const picture = (c: HTMLCanvasElement, id: EndId, got: boolean) => {
 };
 
 /* ---------- the fake ad: three questions, three times the wrong answer ---------- */
-const AD: { t: string; o: [string, string]; bad: string; cap: string }[] = [
-  { t: "What do you wear?", o: ["A fine coat", "A potato sack"], bad: "A SACK?!", cap: "99% get THROWN OUT!" },
-  { t: "How do you greet her?", o: ["Bow", "Pat her on the head"], bad: "MY HAIR!!", cap: "Can YOU do better??" },
+const AD: { asks: string; o: [string, string]; bad: string; cap: string }[] = [
   {
-    t: "Quick! Say something nice!",
-    o: ["“You look wonderful.”", "“Is that your own nose?”"],
-    bad: "OUT!!!",
-    cap: "NOOO not that one!!",
+    asks: t("What do you wear?"),
+    o: [t("A fine coat"), t("A potato sack")],
+    bad: t("A SACK?!"),
+    cap: t("99% get THROWN OUT!"),
+  },
+  {
+    asks: t("How do you greet her?"),
+    o: [t("Bow"), t("Pat her on the head")],
+    bad: t("MY HAIR!!"),
+    cap: t("Can YOU do better??"),
+  },
+  {
+    asks: t("Quick! Say something nice!"),
+    o: [t("“You look wonderful.”"), t("“Is that your own nose?”")],
+    bad: t("OUT!!!"),
+    cap: t("NOOO not that one!!"),
   },
 ];
 const startAd = () => {
@@ -879,9 +911,9 @@ const adNext = () => {
   if (!a) {
     pic.place = "kitchen";
     pic.cast = [{ who: "you", mood: "sad" }];
-    $("cap").textContent = "BACK TO THE ONIONS!!";
+    $("cap").textContent = t("BACK TO THE ONIONS!!");
     $("panel").className = "talk";
-    $("panel").innerHTML = `<p class="tale">One pot. Four hundred onions.</p>`;
+    $("panel").innerHTML = `<p class="tale">${t("One pot. Four hundred onions.")}</p>`;
     $("finger").style.display = "none";
     pic.show = "onions";
     play("bad");
@@ -893,7 +925,7 @@ const adNext = () => {
   $("cap").textContent = a.cap;
   $("panel").className = "choice";
   $("panel").innerHTML =
-    `<p class="tale">${a.t}</p><div class="list">${a.o.map((t, i) => `<button tabindex="-1" data-ad="${i}"><span>${t}</span></button>`).join("")}</div>`;
+    `<p class="tale">${a.asks}</p><div class="list">${a.o.map((o, i) => `<button tabindex="-1" data-ad="${i}"><span>${o}</span></button>`).join("")}</div>`;
   $("finger").style.display = "";
 };
 const adTick = (dt: number) => {
@@ -928,7 +960,7 @@ const yourTurn = () => {
   only("card");
   clean();
   const c = $("card");
-  c.innerHTML = `<h2>Your turn</h2><p>This is the real game, not a video of one. One week at the court, and nothing in it is a guess: somebody always knows what the Queen can't stand. Look around first, then choose.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">The start page</button></div>`;
+  c.innerHTML = `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. One week at the court, and nothing in it is a guess: somebody always knows what the Queen can't stand. Look around first, then choose.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("The start page")}</button></div>`;
   $("st").onclick = () => (save.week ? goOn() : mirror(() => fresh()));
   $("lv").onclick = menu;
 };
@@ -1055,6 +1087,7 @@ Object.assign(window, {
     },
     week: W,
     says: SAYS,
+    look: (key: string) => court.look(key),
   },
 });
 boot();

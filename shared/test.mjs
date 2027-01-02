@@ -1,6 +1,7 @@
 // What lies between the games: the way back to the start page, the game to carry on with, and the sound switch. No browser needed: between.js runs in a small stand-in for one.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
@@ -8,6 +9,7 @@ import { FACES, LEVELS, SETS, counted, faceOf } from "../tools/faces.mjs";
 import { lock } from "../tools/lock.mjs";
 import { result } from "../tools/patience.mjs";
 import { begin, parts, through } from "../tools/parts.mjs";
+import { get } from "../tools/released.mjs";
 import { basedOn } from "../tools/texts.mjs";
 import { frames } from "./frames.ts";
 import { Clock } from "./speed.ts";
@@ -274,7 +276,7 @@ for (const [src, want] of [
   /* sent through a chat, it may come back with words around it and broken into lines */
   for (const c of [code, `My games: ${code} bye`, code.replace(/(.{40})/g, "$1\n")])
     ok(JSON.stringify((await unpack(c)).saves) === JSON.stringify(saves), "came back different");
-  ok(describe(saves) === "243 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
+  ok(describe(saves) === "245 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
   ok(describe({}) === "nothing yet", "nothing is", describe({}));
 
   const says = async (c) =>
@@ -1046,6 +1048,7 @@ const start = (stored, { host = "a.b", navigator = {} } = {}) => {
       "after-the-rain",
       "the-long-net",
       "two-down-the-slide",
+      "quiet-nights",
     ],
     {
       digfish: _,
@@ -1086,6 +1089,7 @@ const start = (stored, { host = "a.b", navigator = {} } = {}) => {
       rain: ___________________________________,
       longnet: ____________________________________,
       twoslide: _____________________________________,
+      ship: _______________________________________________,
       spellfa: ______________________________________,
       ...old
     } = JSON.parse(read("shared/saves.json")).saves,
@@ -1407,7 +1411,8 @@ for (const [what, more, persisted, game, want] of [
         renew: 0,
         stale: 1,
         every: 0.1,
-        patience: 20,
+        /* nobody here gives up because the computer is slow: a hundred little git programs take as long as they take */
+        patience: 300,
         say: (t) => said.push(t),
         ...more,
       }),
@@ -1435,7 +1440,7 @@ for (const [what, more, persisted, game, want] of [
     /* both want it: one gets it, the other waits and says for whom */
     await a.take();
     let turn = "a";
-    const waiting = b.take().then((yes) => ((turn = "b"), yes));
+    const waiting = b.take().then((yes) => (yes && (turn = "b"), yes));
     for (let i = 0; i < 15; i++) {
       await later(100);
       ok(a.keep(), "who renews it keeps it");
@@ -1548,6 +1553,18 @@ for (const [what, more, persisted, game, want] of [
   ok(/part 1 of 3 was stopped.*Missing: 0 second$/.test(faults[0]), "doesn't say which part hangs", faults);
   ok(/part 2 of 3 was ended by SIGKILL.*Missing: 1 second$/.test(faults[1]), "doesn't say who was ended", faults);
 }
+/* a browser without a window waits for no window server, see tools/no-window.mjs */
+{
+  const all = spawnSync("git", ["ls-files", "*.mjs"], { cwd: ROOT, encoding: "utf8" })
+      .stdout.split("\n")
+      .filter(Boolean),
+    start = all.filter(
+      (f) => existsSync(join(ROOT, f)) && /^import .*"playwright-core"/m.test(read(f)) && /\.launch\w*\(/.test(read(f)),
+    );
+  ok(start.length > 4, "finds only these that start a browser:", start);
+  for (const f of start)
+    ok(/^import ".*\/no-window\.mjs";/m.test(read(f)), f, "starts a browser without loading tools/no-window.mjs");
+}
 /* a frame is never longer than a tenth of a second, and never goes backwards, also when the clock does */
 {
   const asked = [],
@@ -1557,6 +1574,51 @@ for (const [what, more, persisted, game, want] of [
   for (const now of [5000, 5016, 4200, 4216, 9000]) asked.pop()(now);
   delete globalThis.requestAnimationFrame;
   ok(got.join() === "0.1,0.016,0,0.016,0.1" && asked.length === 1, "the frames were as long as", got);
+}
+/* the last released app over a slow line: it may take longer than the patience as long as something arrives, and goes on in the middle */
+{
+  const app = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 251)),
+    asked = [],
+    server = createServer(async (q, a) => {
+      const from = +(/bytes=(\d+)-/.exec(q.headers.range ?? "")?.[1] ?? 0),
+        dripping = async (to) => {
+          for (let i = from; i < to; i += 100) {
+            a.write(app.subarray(i, Math.min(i + 100, to)));
+            await new Promise((ok) => setTimeout(ok, 250));
+          }
+        };
+      asked.push(`${q.url} ${from}`);
+      a.on("error", () => {});
+      if (q.url === "/silent") return;
+      a.writeHead(from ? 206 : 200, { "content-length": app.length - from });
+      if (q.url === "/slow" || asked.filter((k) => k.startsWith(q.url)).length > 1) {
+        await dripping(app.length);
+        a.end();
+      } else if (q.url === "/breaks") {
+        await dripping(300);
+        a.destroy();
+        /* from here on nothing comes any more, but the line stays open */
+      } else await dripping(400);
+    });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const fetched = (path) =>
+    get(`http://127.0.0.1:${server.address().port}${path}`, {}, { quiet: 2000, pause: 10 }).then(
+      ({ body }) => body.equals(app),
+      (e) => e.message,
+    );
+  const [slowly, breaks, stops, silent] = await Promise.all(["/slow", "/breaks", "/stops", "/silent"].map(fetched)),
+    times = (path) => asked.filter((k) => k.startsWith(path)).join();
+  ok(
+    slowly === true && times("/slow") === "/slow 0",
+    "slow, but all the time something arrives:",
+    slowly,
+    times("/slow"),
+  );
+  ok(breaks === true && times("/breaks") === "/breaks 0,/breaks 300", "the line breaks:", breaks, times("/breaks"));
+  ok(stops === true && times("/stops") === "/stops 0,/stops 400", "nothing comes any more:", stops, times("/stops"));
+  ok(/^nothing came for 2 s/.test(silent) && asked.filter((k) => k === "/silent 0").length === 3, "never an answer:", silent); // prettier-ignore
+  server.closeAllConnections();
+  server.close();
 }
 if (bad) process.exit(1);
 console.log(

@@ -1,7 +1,7 @@
 // Checks the maps and lets simulated players play them, one process per map so it stays quick.
 import { fork } from "node:child_process";
 import { availableParallelism } from "node:os";
-import { load, play } from "./bots.mjs";
+import { load, play, player } from "./bots.mjs";
 const S = await load(),
   fail = [],
   ok = (c, m) => c || fail.push(m);
@@ -141,6 +141,26 @@ if (process.argv[2] === undefined) {
       g.front === 1 && g.coins.filter((c) => c.v === 10 && c.y > g.forts[0].y).length >= second,
       "poor orcs: no new gold",
     );
+  }
+  /* and who has spent it on the wrong things is offered a new start, long before the end. Who still wins is not */
+  {
+    const offer = (seed, how) => {
+      const g = new S.Sim(map("shore"), 0, seed),
+        steer = player(S, g, "slow", seed, how);
+      let out = 0,
+        first = 0;
+      while (!g.over && g.t < 1100 && !(first && how === undefined)) {
+        steer();
+        g.step();
+        if (g.broke >= 4) out ||= g.t;
+        if (g.dry >= S.DRY) first ||= g.t;
+      }
+      return [g.over, first && Math.round(first - out)];
+    };
+    const [, after] = offer(3);
+    ok(after > 0 && after < 150, `poor orcs: out of gold, and a new start is offered after ${after} s`);
+    const [end, early] = offer(4, { first: ["barracks", "cannon"] });
+    ok(end === "win" && !early, `poor orcs: a good plan ends with ${end}, and a new start is offered: ${early}`);
   }
   /* the iron gate and its cart */
   {
