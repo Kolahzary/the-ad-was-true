@@ -1334,6 +1334,10 @@ const carries = async (page, check, look) => {
   check(!(await page.locator("#word .ghost").count()), "letters to spell for something that he only needs to tap");
   await look("bulb and what he carries");
   await button.tap();
+  /* the swap: from then on the frame shows what he got, while he still walks */
+  await page.waitForFunction(() => document.getElementById("carry").ariaLabel.includes("COW") || spell.mode === "over");
+  check(await page.evaluate(() => spell.mode === "play"), "the frame shows the old thing until the end");
+  await look("swapped");
   await page.waitForFunction(() => spell.mode === "over");
   const save = await page.evaluate(() => JSON.parse(localStorage.spell));
   check(save.done.cow === 1 && save.known.join() === "cow.CLOVER", "the save:", JSON.stringify(save));
@@ -1343,6 +1347,14 @@ const carries = async (page, check, look) => {
   await button.tap();
   await idle();
   check(!(await button.isVisible()), "the stone is in the pot, and he still carries it");
+  /* the last word is one he has just used: he thinks of it after the first thing that doesn't help */
+  await page.evaluate(() => spell.go("mother"));
+  await word("PRESENT");
+  const thought = () => page.locator("#say").textContent();
+  check(!(await thought()).includes("he knows it already"), "he thinks of it too soon");
+  await word("PET");
+  check((await thought()).includes("he knows it already"), "after one word that doesn't help he says", await thought());
+  await look("he knows the word");
 };
 /** The start page: a game that is made in Turkish stands among the others for whoever plays in Turkish, and for everybody else at the very end. */
 const madeInTurkish = async (page, check, look) => {

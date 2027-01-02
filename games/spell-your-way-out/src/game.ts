@@ -344,7 +344,7 @@ const spell = (q: string) => {
 };
 /** After a word that didn't help: when he has tried enough, he thinks about it. */
 const nudge = () => {
-  const need = [3, 6, 9][help] ?? 99;
+  const need = !help && scene.soon?.(S) ? 1 : ([3, 6, 9][help] ?? 99);
   if (tries >= need && mode === "play" && !S.out) helpNext(true);
 };
 /** Hints cost nothing: first what he thinks, then a picture, then the letters one by one. Also for the rest of the things, once he has been out. */
@@ -951,10 +951,13 @@ const tick = (dt: number) => {
     const n = (queue || path.length) && mode === "play" ? 4 : 1,
       /* the film in the ad is a bit faster */
       step = Math.min(dt, 0.05) * (mode === "ad" ? 1.4 : 1);
-    const had = have();
+    const had = have(),
+      held = his();
     for (let i = 0; i < n && film; i++) if (film.next(step).done) after();
     /* the missing letter is on the wheel as soon as he has it */
     if (have() !== had) paint();
+    /* and what he swapped is in the frame at once */
+    if (his() !== held) hold();
   }
   if (S.text && S.textT > 0 && mode !== "list" && (S.textT -= dt) <= 0 && !film) S.text = "";
   if (!S.text) thinking = false;

@@ -27,6 +27,8 @@ export interface Scene {
   words: Record<string, Do>;
   /** What he thinks when he is stuck, and which word would help now. */
   stuck: (S: Stage) => [string, string];
+  /** When it is hardly a question of trying: he thinks of it after the first thing that didn't help. */
+  soon?: (S: Stage) => boolean;
   /** Words that get him out, each in its order. The test tries them. */
   ways: string[][];
 }

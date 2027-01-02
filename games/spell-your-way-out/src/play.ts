@@ -14,7 +14,7 @@ export const begin = (scene: Scene, cue?: Cue) => {
 export const now = (scene: Scene, S: Stage) =>
   scene.late && !S.did.letter ? scene.letters.slice(0, -1) : scene.letters;
 /** What he carries now, or nothing. */
-export const carried = (scene: Scene, S: Stage) => scene.carry?.(S) ?? "";
+export const carried = (scene: Scene, S: Stage) => S.has ?? scene.carry?.(S) ?? "";
 /** The whole little film for a word. Afterwards all is as before, except for what stays. */
 export function* perform(scene: Scene, S: Stage, word: string, at: { x: number; y: number; face: number }): Script {
   const own = scene.words[word] ?? scene.words[THINGS[word].same ?? ""];

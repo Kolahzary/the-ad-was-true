@@ -35,6 +35,8 @@ export class Stage {
   text = "";
   textT = 0;
   out = false;
+  /** What he got for what he carried: from now on he has that. */
+  has?: string;
   shake = 0;
   /** Sounds and sparks. */
   cue: Cue;

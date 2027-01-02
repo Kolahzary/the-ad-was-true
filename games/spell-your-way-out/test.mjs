@@ -148,6 +148,16 @@ for (const scene of levels) {
     assert(carried(scene, begin(scene)), `${scene.id}: his hands are empty`);
     assert(after.get(`>${carried(scene, begin(scene))}`) !== "OUT", `${scene.id}: out with one tap`);
   }
+  /* what he gets in one scene is what he carries in the next */
+  if (scene.carry) {
+    const next = levels[levels.indexOf(scene) + 1];
+    for (const way of scene.ways)
+      assert.equal(
+        carried(scene, run(scene, way.slice(0, -1), way.at(-1)).S),
+        next ? carried(next, begin(next)) : "",
+        `${scene.id}: he leaves with something else`,
+      );
+  }
   for (const way of scene.ways) {
     /* whoever leaves while he walks out has won: that is known with the last letter, and not before */
     assert(leadsOut(scene, way), `${scene.id}: ${way.join(", ")} is not known to lead out`);

@@ -236,6 +236,7 @@ const cow: Scene = {
       S.cue("gift", 290, 200);
       yield* tells(S, b, "“For me! Nobody gives me anything. She is yours!”", 2.1, "happy", "carry");
       mood(S.hero, "happy", "stand");
+      S.has = "COW";
       S.say("A whole cow! Mother will be so surprised.");
       yield* walk(S.hero, 176, 150);
       yield* wait(0.7);
@@ -453,6 +454,7 @@ const milk: Scene = {
       const pig = the(S, "PIG");
       yield* arc(pig, 206, FLOOR, 60, 0.6);
       S.cue("land", 206, FLOOR);
+      S.has = "PIG";
       S.say("A cow is big. A pig fits through Mother's door.");
       p.flip = false;
       b.face = 1;
@@ -679,6 +681,7 @@ const mud: Scene = {
       S.cue("beast");
       const q = add(S, "HEN", 322, 211, { flip: true });
       yield* arc(q, 222, FLOOR, 50, 0.6);
+      S.has = "HEN";
       S.say("A hen! She is lighter, and she lays eggs.");
       yield* walk(h, 176, 120);
       yield* wait(0.8);
@@ -847,7 +850,7 @@ const toll: Scene = {
       S.shake = 6;
       yield* wait(1.6);
       gone(S, q, false);
-      h.hold = "STONE";
+      h.hold = S.has = "STONE";
       h.pose = "carry";
       S.cue("creak");
       yield* open(S);
@@ -1005,7 +1008,7 @@ const soup: Scene = {
       const q = add(S, "CAKE", b.x, 190);
       yield* arc(q, 138, 212, 50, 0.6);
       gone(S, q, false);
-      h.hold = "CAKE";
+      h.hold = S.has = "CAKE";
       mood(h, "love", "carry");
       S.cue("gift", h.x, 190);
       yield* wait(1.3);
@@ -1112,7 +1115,7 @@ const wood: Scene = {
       S.say("Oh. That was the cake for Mother.");
       yield* wait(1.9);
       gone(S, r, false);
-      h.hold = "PLATE";
+      h.hold = S.has = "PLATE";
       h.pose = "stand";
       S.say("The wolf waves with the flower.");
       yield* walk(h, 420, 110);
@@ -1237,6 +1240,7 @@ const mum: Scene = {
       mood(h, "happy", "up");
       mood(m, "happy", "up");
       lose(S, "PLATE");
+      S.has = "";
       yield* wait(2.5);
       S.out = true;
     },
@@ -1269,6 +1273,8 @@ const mum: Scene = {
     S.did.empty
       ? ["Somebody who is here. There is a word for that, and he knows it already.", "PRESENT"]
       : ["A birthday, and he comes with an empty plate. It began so well this morning.", "PRESENT"],
+  /* the word that helps is one he has just used */
+  soon: (S) => S.did.empty,
   ways: [["PRESENT", "PRESENT"]],
 };
 export const mother: { title: string; blurb: string; levels: Scene[] }[] = [
