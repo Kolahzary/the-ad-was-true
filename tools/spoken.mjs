@@ -2687,7 +2687,7 @@ const GAMES = {
       await see(things ? "the menu, three cellars left" : "the menu, six cellars left");
     }
   },
-  "save-the-dog": async (page, see) => {
+  "save-the-dog": async (page, see, check) => {
     for (const id of await page.evaluate(() => dogs.ORDER)) {
       await page.evaluate((id) => dogs.go(id), id);
       await see(id);
@@ -2723,6 +2723,48 @@ const GAMES = {
       "Too close to the blast.",
     ])
       await card({ won: false, reason }, "both-feet", reason);
+    /* where there are flowers a loss is about them: what went wrong is put there by hand, the card says it by itself */
+    const said = new Set();
+    for (const [id, what] of [
+      ["back-door", "empty"],
+      ["back-door", "in their way"],
+      ["back-door", "not to be reached"],
+      ["over-the-flowers", "walked up to"],
+      ["buying-time", "no ink for the whole line"],
+    ]) {
+      await page.evaluate((id) => dogs.go(id), id);
+      if (id === "buying-time") {
+        const { width, height } = page.viewportSize();
+        await page.mouse.move(width * 0.2, height * 0.3);
+        await page.mouse.down();
+        for (let i = 1; i < 12; i++)
+          await page.mouse.move(width * (i % 2 ? 0.8 : 0.2), height * (0.3 + i * 0.01), { steps: 8 });
+        await page.mouse.up();
+      }
+      await page.evaluate((what) => {
+        const { sim } = dogs,
+          [flower] = sim.flowers;
+        if (!what.startsWith("no ink")) {
+          /* a short line far from him, until the first bee is there */
+          sim.begin({ x: 20, y: 500 });
+          sim.extend({ x: 40, y: 500 });
+          sim.end();
+          for (let i = 0; i < 80 && !sim.bees.length; i++) dogs.tick(0.05);
+        }
+        if (what === "empty") flower.left = 0;
+        if (what === "in their way") sim.garden.way = () => ({ x: 0, y: 1 });
+        if (what === "not to be reached") sim.garden.way = () => null;
+        if (what === "walked up to") Object.defineProperty(flower, "head", { get: () => sim.dogs[0].position });
+        /* who was stung is known from the sting */
+        sim.emit({ type: "fx", name: "sting", ...sim.dogs[0].position });
+        sim.outcome = { won: false, reason: "The bees got him." };
+        for (let i = 0; i < 80 && dogs.mode === "play"; i++) dogs.tick(0.05);
+      }, what);
+      await page.waitForSelector("#card #ag:visible");
+      await see(`the flower: ${what}`);
+      said.add(await page.textContent("#card"));
+    }
+    check(said.size === 5, `only ${said.size} of the 5 cards about flowers are different`);
     await page.click("#hn");
     await see("a hint");
     /* two lines at once, and one that has to wait for ink or for the fan */

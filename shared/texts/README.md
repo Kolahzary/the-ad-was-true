@@ -115,6 +115,8 @@ Sentences that were put over word by word and had to be written again. They come
   `{who} burada oturuyor`.
 - **"Right"** is `doğru söylüyor` and `راست می‌گه` for who tells the truth. `haklı` is who wins a quarrel. Who lies for fun is a `şakacı` and a `دروغگو`: `شوخ` is somebody funny.
 - **"Look twice"**, "the left side is yours" and other sayings: find what people say there, `Gözünü dört aç`, `حواست جمع باشه`.
+- **"He", "him", "it"** are one word in both languages, `o` and `اون`. Where a flower, a wall or a second person stands in the same sentence, name who is meant:
+  `köpeğe yöneldiler`, `اومدن سراغ سگ`. Else the bees leave the flower alone and not the dog.
 - **With keys** is `با صفحه‌کلید` at the beginning of a sentence. `با کلیدها` could open a door.
 - **Steep, fast, slow:** `تند` is both steep and fast, and `آروم` is slow, quiet and calm. Say `شیب تند`, `سریع`, `سرعتت کم`. The same for `پست`: post, a job and a low person, so
   letters are `نامه‌ها`.

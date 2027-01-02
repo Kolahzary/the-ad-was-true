@@ -382,7 +382,7 @@ const pause = () => {
             W.s.houses.some((q) => R.MAKES[q.kind]?.to === k)),
     );
   card(
-    `<h2>${c.name}</h2><p>Three stars: a village in ${mmss(c.par[0])}. Two: in ${mmss(c.par[1])}.</p>${asked(c, W)}<ul class="goods" aria-label="What people pay">${makes.map((k) => `<li><canvas width="72" height="60" data-k="${k}"></canvas>${R.PRICE[k]}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Maps</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${c.name}</h2><p>Three stars: a village in ${mmss(c.par[0])}. Two: in ${mmss(c.par[1])}.</p>${asked(c, W)}<p><b>What people pay</b></p><ul class="goods" aria-label="What people pay">${makes.map((k) => `<li><canvas width="72" height="60" data-k="${k}"></canvas>${R.PRICE[k]}</li>`).join("")}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Maps</button></div><div class="two"><button data-all>All games</button></div>`,
   );
   for (const q of $("card").querySelectorAll<HTMLCanvasElement>("canvas[data-k]")) {
     const p = q.getContext("2d")!;
