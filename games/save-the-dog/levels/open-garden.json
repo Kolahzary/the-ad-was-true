@@ -1,0 +1,33 @@
+{
+  "id": "open-garden",
+  "name": "Open the garden",
+  "hint": "The plank lies over the flower like a lid. Put something heavy on its other end.",
+  "inkBudget": 95,
+  "stars": [70, 80],
+  "statics": [
+    { "type": "rect", "x": 20, "y": 64, "w": 16, "h": 110, "skin": "stone" },
+    { "type": "rect", "x": 104, "y": 64, "w": 16, "h": 104, "skin": "stone" },
+    { "type": "rect", "x": 20, "y": 50, "w": 100, "h": 14, "skin": "stone" },
+    { "type": "rect", "x": 318, "y": 64, "w": 24, "h": 100, "skin": "stone" }
+  ],
+  "killers": [{ "x": 0, "y": 34, "w": 402, "h": 30, "kind": "water" }],
+  "forbidden": [{ "x": 270, "y": 110, "w": 132, "h": 170 }],
+  "planks": [{ "x": 120, "y": 180, "w": 180, "pivot": 16, "limit": 28 }],
+  "flowers": [{ "x": 68, "y": 64, "nectar": 110 }],
+  "dogs": [{ "id": "dog", "x": 330, "y": 182 }],
+  "hives": [
+    { "x": 60, "y": 660, "count": 5, "delay": 1 },
+    { "x": 342, "y": 660, "count": 5, "delay": 1 }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [160, 215],
+          [220, 215]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}
