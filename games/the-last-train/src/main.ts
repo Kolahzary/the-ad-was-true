@@ -16,7 +16,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { chapters, levels } from "./journeys";
 import * as R from "./rules";
@@ -104,7 +104,7 @@ const look = (dt: number) => {
       s.tree > 0 ||
       (q?.what === "horde" && q.at - s.x < R.SEES - 3) ||
       s.waits.length ||
-      (q?.what === "waits" && q.at - s.x < 6)
+      ((q?.what === "waits" || q?.what === "above") && q.at - s.x < 6)
         ? 96
         : 4,
     wide = Math.min(innerWidth, 900),
@@ -144,6 +144,8 @@ let seen: Record<string, { x: number; y: number }> = {};
 /** Zombies that fly off, and wagons that stay behind. */
 let flying: { x: number; y: number; vx: number; vy: number; t: number; seed: number }[] = [],
   behind: { x: number; v: number; wagon: R.Wagon; people: string[]; on: number; t: number }[] = [],
+  /** When the last crowd came down from above. */
+  landed = -9,
   flash = 0,
   aim = 0;
 
@@ -153,15 +155,30 @@ const lastX = () => roomX(s.wagons.length - 1),
     lastX() - 9 - (i % 3) * 13 - (i > 8 ? 7 : 0),
     -8 - Math.floor((i % 9) / 3) * 50 - (i % 3) * 9,
   ];
+/** Where they are on the engine: in front, on the boiler, on the cab, and the rest on top of those. */
+const SEATS: [number, number, "run" | "hang"][] = [
+  [136, -14, "hang"],
+  [88, -71, "run"],
+  [58, -104, "run"],
+  [22, -104, "run"],
+  [126, -68, "run"],
+  [40, -104, "run"],
+  [4, -104, "run"],
+  [140, -48, "hang"],
+];
+const perch = (i: number): [number, number] => [SEATS[i % 8][0] + (i > 7 ? 7 : 0), SEATS[i % 8][1] - (i > 7 ? 24 : 0)];
 const drop = (x: number, y: number, back = -1) =>
   flying.push({ x, y, vx: back * (120 + spot(flying.length, time) * 80), vy: -150, t: 0, seed: (time * 97) | 0 });
 const tips: Record<string, string> = {
   tunnel: "A tunnel! Nobody may be on the roof at the gun.",
   bridge: "The bridge is too weak for this train. Nobody at the fire until you are over.",
   tree: "A tree! Everybody at the engine helps to clear it.",
+  above: "They stand on the footbridge! Faster: two or three at the fire, then most of them miss.",
 };
 const is = (ids: string[]) => (ids.length > 1 ? "are" : "is");
-let warned = new Set<string>();
+let warned = new Set<string>(),
+  /** Has anybody pushed one of those off who sit on the engine now? */
+  heaved = false;
 const tell = (log: Happening[]) => {
   for (const e of log) {
     if (e.what === "shot") {
@@ -177,6 +194,43 @@ const tell = (log: Happening[]) => {
     else if (e.what === "grab") {
       play("climb");
       tip(`${e.n} ${e.n > 1 ? "were" : "was"} left. Now they hang on the last wagon!`, 4);
+    } else if (e.what === "lands") {
+      if (s.top <= e.n) heaved = false;
+      play("lands");
+      landed = time;
+      shake = 7;
+      const q = level.line[s.next - 1],
+        past = q?.what === "above" ? q.n - e.n : 0;
+      for (let i = 0; i < Math.min(8, past); i++) drop(-40 - spot(i, 61) * 160, -236, -0.6);
+      tip(
+        s.people.some((p) => !p.wagon)
+          ? `${e.n} landed on the engine! Nobody can stoke until they are pushed off.`
+          : `${e.n} landed on the engine, and nobody is there to push them off!`,
+        4.5,
+      );
+    } else if (e.what === "heaved") {
+      heaved = true;
+      play("push");
+      drop(...perch(s.top), 1);
+      if (!s.top) tip("The engine is free. Back to the fire!", 2.5);
+    } else if (e.what === "swept") {
+      play("scrape");
+      for (let i = 0; i < Math.min(9, e.n); i++) drop(...perch(i));
+      tip("The tunnel swept the engine clean.", 3.5);
+    } else if (e.what === "engine") {
+      play("lost");
+      shake = 14;
+      const where = nextStation(),
+        crowd = level.line[s.next - 1];
+      told.push(
+        `${where ? `Before ${where}` : "On the last stretch"}: too many sat on the engine, ${heaved || s.people.some((p) => !p.wagon) ? "" : "nobody pushed them off, "}and it broke. ${
+          crowd && slow(crowd)
+            ? "On a weak bridge you can't be fast, so have two or three people at the engine to push them off."
+            : s.coal < 1
+              ? "There was no coal left, so the train crept, and nearly all of them landed. Keep some for the next footbridge."
+              : "The faster you go under a footbridge, the fewer hit it."
+        }`,
+      );
     } else if (e.what === "scraped") {
       play("scrape");
       for (let i = 0; i < Math.min(9, e.n); i++) drop(...hang(i));
@@ -475,9 +529,36 @@ const LANDS: Land[] = [
     edge: "#946a8a",
     spots: "#7a5276",
   },
+  /* the next town: along the coast in the evening, and its streets at night */
+  {
+    kind: "sea",
+    sky: [
+      [58, 40, 110],
+      [200, 96, 130],
+      [255, 190, 150],
+    ],
+    far: "#5f78b8",
+    near: "#7d6f8e",
+    ground: "#a8908a",
+    edge: "#dcc4ae",
+    spots: "#937c7c",
+  },
+  {
+    kind: "city",
+    sky: [
+      [14, 30, 60],
+      [34, 78, 110],
+      [120, 170, 170],
+    ],
+    far: "#1f3f62",
+    near: "#2c5470",
+    ground: "#3c5f74",
+    edge: "#6f9aa4",
+    spots: "#335366",
+  },
 ];
 /** The very last journey goes down to the sea again. */
-const landOf = () => LANDS[level.id === "all" ? 3 : chapter()];
+const landOf = () => LANDS[({ all: 3, street: 8 } as Record<string, number>)[level.id] ?? chapter()];
 const MORNING = [
   [104, 170, 232],
   [176, 212, 240],
@@ -546,8 +627,8 @@ const land = () => {
   g.fill();
   return l;
 };
-/** The two journeys that end at the sea, in the morning. */
-const toSea = () => level.id === "sea" || level.id === "all";
+/** The journeys that end at the sea, in the morning. */
+const toSea = () => ["sea", "all", "street"].includes(level.id);
 /** Where something on the line is now, seen from the train. */
 const onLine = (at: number) => NOSE + (at - s.x) * FAST;
 const ground = (l: Land) => {
@@ -756,7 +837,13 @@ const AHEAD = 60,
   };
 const signOf = (q: Thing): A.Sign => q.what;
 /** A small number beside a sign: how many zombies, or how many people if there are more than one. */
-const count = (q: Thing) => (q.what === "horde" ? q.n : q.what === "waits" && q.ids.length > 1 ? q.ids.length : 0);
+const count = (q: Thing) =>
+  q.what === "horde" || q.what === "above" ? q.n : q.what === "waits" && q.ids.length > 1 ? q.ids.length : 0;
+/** The next footbridge with a crowd, once it is near enough to get ready for it. */
+const ahead = () => {
+  const q = level.line.slice(s.next).find((q) => q.what === "above");
+  return q?.what === "above" && q.at - s.x < 22 ? q : null;
+};
 const drawLine = () => {
   const { x, wide, me, k } = LINE(),
     y = strip + 42;
@@ -811,14 +898,20 @@ const drawLine = () => {
   A.sign(g, "engine", me, y - 8, 1.15);
   g.restore();
   /* coal and food */
-  const chip = (cx: number, what: "coal" | "food", n: number, low: boolean) => {
+  const chip = (cx: number, what: A.Sign, n: number, low: boolean, of = 0) => {
     g.fillStyle = low ? (Math.sin(time * 7) > 0 ? "#d8483c" : "#a8342f") : "rgba(35,18,59,.8)";
     g.beginPath();
-    g.roundRect(cx, strip + 62, 76, 32, 11);
+    g.roundRect(cx, strip + 62, of ? 100 : 76, 32, 11);
     g.fill();
     A.sign(g, what, cx + 19, strip + 79, 0.92);
-    A.words(g, `${Math.ceil(n)}`, cx + 52, strip + 85, 20, "#fff", 0);
+    A.words(g, `${Math.ceil(n)}${of ? ` / ${of}` : ""}`, cx + (of ? 64 : 52), strip + 85, 20, "#fff", 0);
   };
+  /* how many of the next crowd above would land, as fast as the train is now */
+  const q = ahead();
+  if (q) {
+    const n = R.lands(q.n, s.speed);
+    chip(x + 164, "above", n, n > q.n * 0.45 && q.at - s.x < 9, q.n);
+  }
   chip(x, "coal", s.coal, s.coal < 6);
   chip(x + 82, "food", s.food, s.food < 2);
 };
@@ -961,7 +1054,52 @@ const train = (dt: number) => {
   }
   while (smoke.length && smoke[0].t > 1.5) smoke.shift();
 };
+/** A footbridge over the line. The posts stand behind the train, the crowd leans over the rail. */
+const DECK = -214;
+const above = (front: boolean) => {
+  for (const [n, q] of level.line.entries()) {
+    if (q.what !== "above") continue;
+    const x = onLine(q.at) + 26;
+    if (x < -OX / S - 160 || x > (innerWidth - OX) / S + 160) continue;
+    if (!front) {
+      for (const d of [-84, 84]) {
+        A.line(g, [x + d, DECK, x + d, 4], C.ink, 17);
+        A.line(g, [x + d, DECK, x + d, 4], "#8f5f8c", 11);
+      }
+      continue;
+    }
+    /* whoever has not jumped */
+    if (n >= s.next)
+      for (let i = Math.min(q.n, 12) - 1; i >= 0; i--)
+        A.zombie(
+          g,
+          x - 82 + i * (164 / Math.max(1, Math.min(q.n, 12) - 1)),
+          DECK + 3,
+          0.84,
+          i,
+          time,
+          i % 3 ? "run" : "hang",
+        );
+    A.line(g, [x - 104, DECK, x + 104, DECK], C.ink, 17);
+    A.line(g, [x - 104, DECK, x + 104, DECK], "#c77fb0", 11);
+    for (let d = -100; d <= 100; d += 25) A.line(g, [x + d, DECK - 4, x + d, DECK - 20], C.ink, 3);
+    A.line(g, [x - 104, DECK - 20, x + 104, DECK - 20], C.ink, 5);
+  }
+};
 const dead = (dt: number) => {
+  /* those on the engine: they fall for a moment first */
+  const fall = clamp((time - landed) / 0.45, 0, 1);
+  for (let i = Math.min(s.top, 16) - 1; i >= 0; i--) {
+    const [x, y] = perch(i);
+    A.zombie(g, x, mix(DECK, y, fall * fall), 0.86, i, time, fall < 1 ? "fall" : SEATS[i % 8][2]);
+  }
+  if (s.top) {
+    g.fillStyle = C.red;
+    g.beginPath();
+    g.roundRect(39, -186, 46, 30, 12);
+    g.fill();
+    A.words(g, `${s.top}`, 62, -163, 22, "#fff", 0);
+  }
   /* those that hang on the last wagon */
   for (let i = Math.min(s.on, 14) - 1; i >= 0; i--) {
     const [x, y] = hang(i);
@@ -1061,9 +1199,11 @@ const draw = (dt: number) => {
   rock(false);
   ground(l);
   places();
+  above(false);
   train(moving);
   waiting();
   dead(moving);
+  above(true);
   bits.draw(g, moving);
   rock(true);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1142,6 +1282,10 @@ const NEW: Record<string, [(q: Brush) => void, string]> = {
   waits: [
     big("waits", 1.9),
     "Somebody waits by the line. They can only jump on while the train is slow: nobody at the fire until they are on board. Then quickly back to it, because the horde behind doesn't wait.",
+  ],
+  above: [
+    big("above", 1.9),
+    "A footbridge with a crowd on it. They jump down on the engine, and the faster you are, the fewer hit it. Beside your meals you see how many. Whoever is at the fire pushes them off, and only then stokes on. The gun is no help.",
   ],
   snow: [big("snow"), "In deep snow the fire eats twice as much coal. The orange line shows how far your coal lasts."],
 };
@@ -1238,12 +1382,8 @@ const menu = () => {
   show("menu", true);
   list.paint();
   tellUpdated(save, $("chapters"));
-  /* somebody who had come to the sea before there was a way back */
-  if (levels.slice(0, OLD).every((l) => save.done[l.id]) && !levels.slice(OLD).some((l) => save.done[l.id]))
-    $("total").insertAdjacentHTML("afterbegin", `${levels.length - OLD} new journeys are waiting!<br>`);
+  tellMore(save, (n) => `${n} new journeys are waiting!`);
 };
-/** So many journeys there were at first. */
-const OLD = 12;
 const GIFT = (q: Gift): [string, string, (b: Brush) => void] => {
   if (q.give === "coal") return [`${q.n} coal`, "For the fire.", (b) => A.sign(b, "coal", 29, 28, 2)];
   if (q.give === "food")
@@ -1347,6 +1487,14 @@ const back = () => {
   show("card", false);
   arrive();
 };
+/** What comes after the sea, and what the button says then. */
+const THEN: Record<string, [string, string]> = {
+  sea: [
+    "<p>But not everybody got a seat. Some still stand along the line, and the engine is warm.</p>",
+    "Go back for them",
+  ],
+  all: ["<p>Then a letter comes from the next town along the coast: do you have a train?</p>", "Go and help"],
+};
 const finish = () => {
   const c = $("card"),
     log = told.length ? `<ul>${told.map((t) => `<li>${t}</li>`).join("")}</ul>` : "";
@@ -1359,7 +1507,7 @@ const finish = () => {
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, n);
     markWon(save, level.id);
     store();
-    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${toSea() ? "The sea!" : "You made it"}</h2><p>${n === 3 ? `Everybody is here, and the whole train.${toSea() ? `${following ? "" : " Nobody is left out there."} Take your shoes off.` : ""}` : s.left.length ? `${and(s.left)} ${s.left.length > 1 ? "have" : "has"} to walk the rest.` : "Everybody is here, but the train is shorter now."}</p>${toSea() && following ? "<p>But not everybody got a seat. Some still stand along the line, and the engine is warm.</p>" : ""}${log}${following ? `<button class="go" id="nx">${toSea() ? "Go back for them" : "Next journey"}</button>` : ""}<div class="two"><button id="ag">Again</button>${mark && R.canReach(mark.s) > n ? `<button id="bk">Back to ${mark.name}</button>` : ""}<button id="lv">Journeys</button></div>`;
+    c.innerHTML = `<div class="st big">${starRow(n)}</div><h2>${toSea() ? "The sea!" : "You made it"}</h2><p>${n === 3 ? `Everybody is here, and the whole train.${toSea() ? `${level.id === "sea" ? "" : level.id === "all" ? " Nobody is left out there." : " Now the next town has one too."} Take your shoes off.` : ""}` : s.left.length ? `${and(s.left)} ${s.left.length > 1 ? "have" : "has"} to walk the rest.` : "Everybody is here, but the train is shorter now."}</p>${following ? (THEN[level.id]?.[0] ?? "") : ""}${log}${following ? `<button class="go" id="nx">${THEN[level.id]?.[1] ?? "Next journey"}</button>` : ""}<div class="two"><button id="ag">Again</button>${mark && R.canReach(mark.s) > n ? `<button id="bk">Back to ${mark.name}</button>` : ""}<button id="lv">Journeys</button></div>`;
     if (following) $("nx").onclick = () => go(following.id);
   } else {
     between.lost();
@@ -1584,6 +1732,7 @@ const SAYS: Record<Thing["what"], string> = {
   waits: "Somebody waits there. Nobody at the fire until they have jumped on.",
   tree: "A tree on the line. Everybody at the engine helps to clear it.",
   station: "A station. You are safe there, and may take one thing along.",
+  above: "A footbridge, and a crowd on it. The faster you go through, the fewer land on the engine.",
 };
 /** A tap with empty hands tells what is there. */
 const poke = (x: number, y: number) => {
@@ -1601,6 +1750,10 @@ const poke = (x: number, y: number) => {
   }
   if (y > strip + 60 && y < strip + 97 && x < l.x + 162) {
     tip(x < l.x + 79 ? "Coal for the fire. There is more at the stations." : "Meals. A cook makes more.", 4);
+    return;
+  }
+  if (y > strip + 60 && y < strip + 97 && x > l.x + 164 && x < l.x + 268 && ahead()) {
+    tip("How many of the crowd on the next footbridge would land on the engine, as fast as you are now.", 4);
     return;
   }
   const at = roomAt(x, y, 4);
@@ -1673,6 +1826,11 @@ const roll = (dt: number) => {
     tell(log);
   }
 };
+/** Whether this stands where the train has to creep anyway, on a weak bridge. */
+const slow = (q: Thing) =>
+  level.line.some(
+    (b) => b.what === "bridge" && b.holds < s.wagons.length - 1 && q.at > b.at - 6 && q.at < b.at + b.long,
+  );
 const warn = () => {
   for (const [i, q] of level.line.entries()) {
     const sec = (q.at - s.x) / Math.max(0.3, s.speed),
@@ -1681,6 +1839,9 @@ const warn = () => {
     if (sec < 0 || sec > (q.what === "waits" ? 2 : 6) || warned.has(key)) continue;
     if (q.what === "tunnel" && s.people.some((p) => R.kind(s, p) === "gun")) tip(tips.tunnel, 5);
     else if (q.what === "bridge" && s.wagons.length - 1 > q.holds) tip(tips.bridge, 6);
+    else if (q.what === "above" && slow(q))
+      tip("You can't be fast on this bridge, so all of them will land. Then two or three, quickly, to the engine!", 6);
+    else if (q.what === "above" && s.people.filter((p) => R.kind(s, p) === "engine").length < 2) tip(tips.above, 5);
     else if (
       q.what === "waits" &&
       s.speed > R.SLOW &&
@@ -1692,6 +1853,11 @@ const warn = () => {
     else continue;
     warned.add(key);
     play("bell");
+  }
+  if (s.top && s.wagons[0].hp < 40 && !warned.has("engine")) {
+    warned.add("engine");
+    play("bell");
+    tip("The engine is about to break! Everybody who can push them off, to the engine.", 5);
   }
   const last = s.wagons[s.wagons.length - 1];
   if (s.on && last.hp < 32 && s.wagons.length > 1 && !warned.has(`hp${s.wagons.length}`)) {
@@ -1731,7 +1897,7 @@ const tick = (dt: number) => {
     if (overAt > 1.9) finish();
   }
   mood.speed = mode === "pause" ? 0 : s.speed;
-  mood.danger = clamp(s.on / 8 + (s.gap < 5 ? 0.35 : 0), 0, 1);
+  mood.danger = clamp((s.on + s.top) / 8 + (s.gap < 5 ? 0.35 : 0), 0, 1);
   if (mode === "play" && (paint += dt) > 0.12) {
     paint = 0;
     cards();

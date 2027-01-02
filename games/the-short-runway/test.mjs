@@ -11,6 +11,7 @@ import {
   HARD,
   lawn,
   LIFT,
+  LONG,
   short,
   STALL,
   starsFor,
@@ -262,12 +263,34 @@ for (const f of levels) {
     dry = drop(foot, goal(foot), 60, -0.3, { petrol: 0 }),
     slow = drop(foot, goal(foot), 60, -0.3, { v: 50, stalled: true }),
     wall = { ...foot, blocks: [{ kind: "barn", from: goal(foot).from - 40, to: goal(foot).from - 20, low: 10, high: 60 }] }, // prettier-ignore
-    barn = drop(wall, goal(foot), 60, -0.3);
+    /* right into its wall */
+    barn = drop(wall, goal(foot), 60, 0, { h: goal(foot).h + 20 });
   ok(/Too steep, too low/.test(whyLost(hard, foot)), "too hard before the runway", says(hard, foot));
   ok(!/came down before/.test(whyLost(far, foot)), "far before the runway", says(far, foot));
   ok(/petrol was gone/.test(whyLost(dry, foot)), "no petrol before the runway", says(dry, foot));
   ok(/Too slow/.test(whyLost(slow, foot)), "too slow before the runway", says(slow, foot));
-  ok(!/came down before/.test(whyLost(barn, wall)), "a barn before the runway", says(barn, wall));
+  ok(/something in the way/.test(whyLost(barn, wall)), "a barn before the runway", says(barn, wall));
+  const field = drop(foot, goal(foot), 160, -0.1);
+  ok(/where there is no runway/.test(whyLost(field, foot)), "in the field", says(field, foot));
+  /* all along every flight: what is said to be in the way is there, and where only flat ground is, nothing is said to be */
+  for (const f of levels) {
+    const solid = [
+        ...(f.blocks ?? []).map((b) => [b.from, b.to]),
+        ...(f.rocks ?? []).map(({ low }) => [low[0][0], low[low.length - 1][0]]),
+      ],
+      end = Math.max(...f.land.map(([x]) => x));
+    for (let x = 20; x < end; x += 61)
+      for (const up of [1, 20]) {
+        const p = Object.assign(begin(f), { x, h: groundAt(f.land, x) + up, v: 100, a: -0.2 });
+        for (let i = 0; i < 2400 && !p.over; i++) step(p, f);
+        if (p.over !== "hit") continue;
+        const words = whyLost(p, f),
+          flat = Math.abs(groundAt(f.land, p.x + LONG) - groundAt(f.land, p.x)) < 3,
+          there = solid.some(([from, to]) => p.x + LONG * 1.5 > from && p.x - LONG < to);
+        if (/in the way\./.test(words)) ok(there || !flat, f.id, p.x, "nothing is in the way", words);
+        if (/where there is no runway/.test(words)) ok(flat && p.on < 0, f.id, p.x, "not in the field", words);
+      }
+  }
 }
 
 /* ---------- over a strip where the post waits: the card says so, wherever the plane comes down behind it ---------- */
