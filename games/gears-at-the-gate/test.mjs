@@ -4,7 +4,7 @@ import { advice, notYet } from "./src/bulb.ts";
 import { begin, FOES, HEARTS, STEP, step } from "./src/fight.ts";
 import { boardOf, chapters, gearsOf, keyOf, levels, sitting } from "./src/levels.ts";
 import { allOf, board, fits, ROW, run } from "./src/rules.ts";
-import { farmersIn, running, trouble, whyLost } from "./src/words.ts";
+import { farmersIn, idle, running, trouble, whyLost } from "./src/words.ts";
 import { always, fight, lazy, machines as search } from "./solver.mjs";
 
 /* looked for once for every level, and asked for more often */
@@ -45,6 +45,9 @@ const random = () => {
     !fits(b, allOf(b, gearsOf(b, "b7,3")), { kind: "small", at: gearsOf(b, "s9,3")[0].at }),
     "no gear on top of another",
   );
+  ok(/nothing else does\.$/.test(idle(b, of(""))), "an empty board: only the crank turns");
+  ok(/nothing else does\. The gears/.test(idle(b, of("s9,3"), false)), "a gear far from the crank doesn't turn");
+  ok(/^The gears have to reach/.test(idle(b, of("s5,3"))), "a gear at the crank turns, so nobody says nothing does");
   ok(!fits(b, allOf(b, []), gearsOf(b, "b2,0")[0] ?? { kind: "big", at: 0 }), "a big gear stays on the board");
   const strap = board([".........", ".c.a.a..", "........."], [], { small: 9 }),
     turns = run(strap, gearsOf(strap, "s5,1 s13,1"));

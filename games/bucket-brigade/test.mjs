@@ -203,13 +203,102 @@ levels.forEach((l, i) => {
 
 /* ---------- what is said after a loss ---------- */
 {
+  /* somebody who stands on the left in the end: the card names only what is there */
+  const seen = { alley: 0, nothing: 0, pump: 0, barrel: 0 };
+  for (const l of levels)
+    for (const from of [0, 8, 20, 40]) {
+      const f = play(l, (f) => (f.t < from ? 5 : 1.3));
+      if (f.over !== "lost") continue;
+      const why = whyLost(f, l),
+        b = l.barrels?.[f.barrel],
+        there = l.side ? "alley" : !b ? "nothing" : b.who === "pump" ? "pump" : "barrel";
+      if (/you were in the alley/.test(why)) ok(there === "alley", l.id, "has no alley:", why);
+      if (/nothing to do/.test(why)) ok(there === "nothing", l.id, "has something on the left:", why);
+      if (/drops were still missing/.test(why)) ok(there === "barrel", l.id, "has no barrel any more:", why);
+      if (/barrel could wait/.test(why))
+        ok(
+          l.barrels?.some((q) => q.who !== "pump"),
+          l.id,
+          "never had a barrel:",
+          why,
+        );
+      if (/pump could wait|waited at the pump/.test(why)) ok(there === "pump", l.id, "has no pump:", why);
+      if (/in the alley,|nothing to do|could wait|waited at the pump/.test(why)) seen[there]++;
+    }
+  ok(Object.values(seen).every(Boolean), "not every left side was seen:", JSON.stringify(seen));
+  /* the same on the right: some evenings have no buckets */
+  const right = { none: 0, buckets: 0 };
+  for (const l of levels) {
+    const f = play(l, () => 8.7);
+    if (f.over !== "lost") continue;
+    const why = whyLost(f, l);
+    ok(
+      /at the buckets/.test(why) ? l.buckets : !l.buckets && /^.*Right of the street/.test(why),
+      l.id,
+      "on the right:",
+      why,
+    );
+    right[l.buckets ? "buckets" : "none"]++;
+  }
+  ok(right.none && right.buckets, "not every right side was seen:", JSON.stringify(right));
+}
+{
+  /* people who walk about: "nothing to do" counts only the seconds in which nothing was there, and not those in which they filled a barrel */
+  const seen = { nothing: 0, filled: 0 };
+  let n = 5;
+  const dice = () => ((n = (n * 1103515245 + 12345) & 0x7fffffff) >>> 8) / 0x7fffff;
+  for (const l of levels.filter((l) => !l.side))
+    for (let i = 0; i < 40; i++) {
+      let to = 5,
+        until = 0;
+      const had = [],
+        f = play(l, (f) => {
+          had[Math.floor(f.t)] = !!l.barrels?.[f.barrel];
+          if (f.t >= until) {
+            to = [1.3, 1.3, 5, 8.7][Math.floor(dice() * 4)];
+            until = f.t + 2 + dice() * 9;
+          }
+          return to;
+        });
+      if (f.over !== "lost") continue;
+      const why = whyLost(f, l),
+        there = f.been.map((p, i) => (p === "barrel" ? (had[i + 1] ?? had[i]) : null)).slice(-15),
+        empty = there.filter((q) => q === false).length,
+        full = there.filter((q) => q).length;
+      if (/Left of the street/.test(why)) {
+        seen.nothing++;
+        ok(
+          Math.abs(+why.match(/for (\d+) of/)[1] - empty) <= 1,
+          l.id,
+          "empty for",
+          empty,
+          "seconds, full for",
+          full,
+          why,
+        );
+        ok(empty + 1 >= full, l.id, "was mostly filled:", empty, full, why);
+      } else if (/barrel could wait: [^,]*\.$/.test(why)) {
+        seen.filled++;
+        ok(full + 1 >= empty || empty <= 5, l.id, "was mostly empty:", empty, full, why);
+      }
+    }
+  ok(seen.nothing > 9 && seen.filled > 9, "too few of them to say anything:", JSON.stringify(seen));
+}
+{
   const l = levels.find((q) => q.id === "greedy"),
     said = (p) => whyLost(play(l, p), l);
+  /* here everybody is out of the barrels long before the end. The one with a crack is never full */
   ok(
-    said(() => 1.3).includes("barrel could wait"),
-    "always at the barrel:",
+    said(() => 1.3).includes("nothing to do"),
+    "always at the barrels, and they are empty:",
     said(() => 1.3),
   );
+  const crack = levels.find((q) => q.id === "leak"),
+    there = whyLost(
+      play(crack, () => 1.3),
+      crack,
+    );
+  ok(there.includes("barrel could wait"), "always at the barrel:", there);
   ok(
     said(() => 8.7).includes("Enough is enough"),
     "always at the buckets:",

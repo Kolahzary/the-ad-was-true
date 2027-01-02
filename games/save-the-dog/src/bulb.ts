@@ -8,7 +8,7 @@ export interface Shown {
   from: number;
   to: number;
   /** What the first line that isn't shown is waiting for. */
-  wait: "" | "ink" | "fan";
+  wait: "" | "ink" | "fan" | "bees";
 }
 /** A hand takes this long to see a line and draw it, in seconds, and needs a little more ink than the shortest way. */
 const HAND = 1.5,
@@ -21,6 +21,8 @@ export const bulb = (sim: Sim, lines: Vec[][]): Shown => {
       wait = (wait: Shown["wait"]) => ({ from, to, wait });
     left -= polylineLength(line) * SHAKY;
     if (left < 0 && sim.inkComing) return wait("ink");
+    /* a lid only helps when they are all under it */
+    if (to && sim.plan.lure && !sim.garden?.allIn) return wait("bees");
     /* a fan that comes and goes blows away what is drawn in it, and it only starts with the first line */
     for (const f of sim.fans)
       if (to && f.off && line.some((p) => contains(f, p))) {

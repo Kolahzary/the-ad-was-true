@@ -1,0 +1,39 @@
+{
+  "id": "a-present",
+  "name": "A present",
+  "hint": "The bomb takes every bee near it along. Build it a road to the flower.",
+  "inkBudget": 196,
+  "stars": [176, 186],
+  "duration": 12,
+  "statics": [
+    {
+      "type": "chain",
+      "points": [
+        [0, 262],
+        [96, 222]
+      ],
+      "skin": "grass"
+    },
+    { "type": "rect", "x": 96, "y": 176, "w": 18, "h": 24, "skin": "stone" },
+    { "type": "rect", "x": 224, "y": 64, "w": 136, "h": 60, "skin": "grass" },
+    { "type": "rect", "x": 346, "y": 124, "w": 14, "h": 40, "skin": "stone" },
+    { "type": "rect", "x": 30, "y": 64, "w": 40, "h": 20, "skin": "stone" }
+  ],
+  "killers": [{ "x": 0, "y": 34, "w": 402, "h": 30, "kind": "water" }],
+  "forbidden": [{ "x": 0, "y": 64, "w": 96, "h": 130 }],
+  "bombs": [{ "x": 30, "y": 266, "at": 6 }],
+  "flowers": [{ "x": 310, "y": 124, "nectar": 42 }],
+  "dogs": [{ "id": "dog", "x": 50, "y": 102 }],
+  "hives": [{ "x": 342, "y": 660, "count": 8, "delay": 1 }],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [106, 226],
+          [238, 138]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}
