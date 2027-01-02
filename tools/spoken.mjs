@@ -1,6 +1,10 @@
 // Part of browser.mjs: the pages that speak another language, in that language, on the smallest phone. Nothing may be cut off, stand outside
 // the screen, be too small to read or still be in English.
-import { LANGUAGES, has } from "./texts.mjs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { ROOT } from "./lib.mjs";
+import { visit as persian } from "../games/spell-your-way-out-fa/visit.mjs";
+import { LANGUAGES, has, onlyIn } from "./texts.mjs";
 
 /** What is wrong with the texts that can be seen now. */
 const unreadable = () => {
@@ -51,8 +55,23 @@ const sameLoose = async () => {
   return same;
 };
 
+/** A game that is made in one language ("only") has names that never were in English: what stands in its own folder. What the page it shares
+    says still has to be translated. */
+const ownWords = (game) => {
+  if (!onlyIn()[game]) return () => false;
+  const src = join(ROOT, "games", game, "src"),
+    all = readdirSync(src)
+      .map((f) => readFileSync(join(src, f), "utf8"))
+      .join("\n");
+  return (wrong) => {
+    const said = /^"(.*)" is still in English$/s.exec(wrong)?.[1];
+    return said !== undefined && all.includes(JSON.stringify(said));
+  };
+};
+
 /** What to look at in each game, after its ad, menu and pause card. see(step) looks. */
 const GAMES = {
+  "spell-your-way-out-fa": persian,
   "dig-to-the-fish": async (page, see) => {
     for (const id of await page.evaluate(() => digfish.levels.map((l) => l.id))) {
       await page.evaluate((id) => digfish.go(id), id);
@@ -3996,7 +4015,10 @@ const whose = async (page, check, look, games, at) => {
   }
   check(!(await page.evaluate(() => "language" in localStorage)), "looking at it already counts as a choice");
   await phone("tr-TR");
-  const other = games.find((g) => !has(g, "tr"));
+  /* a game that is made in one language ("only") speaks it on every phone */
+  for (const [g, l] of Object.entries(onlyIn()))
+    if (games.includes(g)) await is(l, `${g}, which is made in ${LANGUAGES[l]},`, `${g}/index.html`);
+  const other = games.find((g) => !has(g, "tr") && !onlyIn()[g]);
   if (other) await is("en", `${other}, which has no Turkish,`, `${other}/index.html`);
   const user = encodeURIComponent(new URLSearchParams({ user: JSON.stringify({ id: 1, language_code: "fa" }) }));
   await is("fa", "Telegram in Persian on a Turkish phone", `index.html#tgWebAppData=${user}&tgWebAppVersion=9.6`);
@@ -4025,9 +4047,12 @@ export const spoken = (games, at) => [
         check(is.join() === `${l},${l === "fa" ? "rtl" : ""},`, where, "opens as", is.join());
         check(await page.evaluate(sameLoose), where, "writes in another way on a canvas that is not in the page");
       },
-      seeing = (page, check, look) => async (step, picture) => {
-        for (const w of await page.evaluate(unreadable)) check(false, `${step}:`, w);
-        if (picture) await look(picture);
+      seeing = (page, check, look, game) => {
+        const own = ownWords(game);
+        return async (step, picture) => {
+          for (const w of await page.evaluate(unreadable)) check(own(w), `${step}:`, w);
+          if (picture) await look(picture);
+        };
       };
     return [
       ...games
@@ -4035,7 +4060,7 @@ export const spoken = (games, at) => [
         .map((g) => [
           `${g} in ${l}`,
           async (page, check, look) => {
-            const see = seeing(page, check, look);
+            const see = seeing(page, check, look, g);
             check(GAMES[g], "tools/spoken.mjs does not know what to look at");
             /* A click of a script lies at 0,0, where a card that has just gone still catches taps for a moment, and the visit would skip a
                step without a word. A finger is never there. */
@@ -4113,7 +4138,21 @@ export const spoken = (games, at) => [
             await page.textContent("h1"),
           );
           await page.goto(`${at}index.html`);
-          check(!(await page.locator(".english").count()), "in English there are tiles marked EN");
+          /* only the games that are made in one language ("only") have a sign there, and it says which */
+          const signs = await page.evaluate(() =>
+              [...document.querySelectorAll("a.game:has(.english)")].map((a) => [
+                a.getAttribute("href").split("/")[0],
+                a.querySelector(".english").textContent,
+              ]),
+            ),
+            foreign = Object.entries(onlyIn()).map(([g, l]) => [g, l.toUpperCase()]);
+          check(
+            `${signs.sort()}` === `${foreign.sort()}`,
+            "in English the tiles with a sign are",
+            signs,
+            "and not",
+            foreign,
+          );
           check(
             !(await page.evaluate(() =>
               performance.getEntriesByType("resource").some((r) => r.name.includes("/languages/")),
