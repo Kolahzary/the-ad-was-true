@@ -13223,7 +13223,8 @@ for (const size of SIZES) {
     );
   if (games.includes("the-long-net"))
     jobs.push({ run: (b) => visit(b, "the long net", size, false, unseen(theLongNet)) });
-  if (games.includes("the-long-net")) jobs.push({ run: (b) => visit(b, "second winter", size, false, secondWinter) });
+  if (games.includes("the-long-net"))
+    jobs.push({ run: (b) => visit(b, "second winter", size, false, unseen(secondWinter)) });
   for (const [g, how] of Object.entries(STEERED))
     if (games.includes(g))
       jobs.push({ run: (b) => visit(b, `back while drawing ${g}`, size, false, unseen(backWhileDragging(g, ...how))) });
