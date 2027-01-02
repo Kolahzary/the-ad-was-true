@@ -4,12 +4,26 @@ export type Good = "log" | "plank" | "chair" | "fish" | "smoked";
 export const GOODS: Good[] = ["log", "plank", "chair", "fish", "smoked"];
 export const PRICE: Record<Good, number> = { log: 3, plank: 7, chair: 18, fish: 4, smoked: 10 };
 export type Kind =
-  "shop" | "hut" | "fire" | "cutter" | "fisher" | "carrier" | "seller" | "saw" | "smoke" | "work" | "home";
+  | "shop"
+  | "hut"
+  | "fire"
+  | "cutter"
+  | "fisher"
+  | "carrier"
+  | "seller"
+  | "saw"
+  | "smoke"
+  | "work"
+  | "home"
+  /* logs go into the river here, and a mill beside the counter takes them out and saws them */
+  | "float"
+  | "mill";
 /** What a building takes, how many of them for one piece, what it makes, and how long that takes. */
 export const MAKES: Partial<Record<Kind, { from: Good; need: number; to: Good; time: number }>> = {
   saw: { from: "log", need: 1, to: "plank", time: 1.3 },
   smoke: { from: "fish", need: 1, to: "smoked", time: 1.7 },
   work: { from: "plank", need: 2, to: "chair", time: 2.6 },
+  mill: { from: "log", need: 1, to: "plank", time: 1 },
 };
 export type Tool = "basket" | "axe" | "boots";
 export interface Sign {
@@ -45,6 +59,10 @@ export interface Chart {
   signs: Sign[];
   /** Seconds for three stars and for two. */
   par: [number, number];
+  /** Nobody comes by all day. At dusk a sledge buys everything that lies on the counter. */
+  sledge?: boolean;
+  /** Who swings an axe wants a fish now and then, or sits down. */
+  hungry?: boolean;
   /** What to think about, for somebody who was slower than that. */
   tip?: string;
 }
@@ -59,7 +77,13 @@ export const LIGHT = 4.6,
   SEATS = 4;
 const TREE = { grow: 17, logs: 3 },
   FULL = 24,
-  OUT = 16;
+  OUT = 16,
+  /** With one fish somebody with an axe goes out this often. */
+  MEAL = 2,
+  /** How fast the river is, in cells a second. */
+  FLOW = 2.6;
+/** How many logs the mill and the river hold together. */
+export const PIER = 24;
 
 export interface House {
   id: string;
@@ -77,6 +101,10 @@ export interface House {
   has: Record<Good, number>;
   out: number;
   t: number;
+  /** More fits on this counter than usual. */
+  room?: number;
+  /** Somebody lives here who wants fish. */
+  eats?: boolean;
 }
 export interface Tree {
   x: number;
@@ -100,6 +128,8 @@ export interface Helper {
   vx: number;
   vy: number;
   busy: boolean;
+  /** How often he goes out before the next fish. */
+  fed?: number;
 }
 export interface Bear {
   id: number;
@@ -178,6 +208,8 @@ export interface State {
   seen: Good[];
   things: Thing[];
   next: number;
+  /** Logs in the river: where they went in, and how far they have come. Only on a map with a mill. */
+  river?: { from: string; d: number }[];
   lost: number;
   boos: number;
   over: boolean;
@@ -213,6 +245,8 @@ export const SIZE: Record<Kind, [number, number]> = {
   smoke: [2, 2],
   work: [3, 2],
   home: [2, 2],
+  float: [2, 1],
+  mill: [3, 1],
 };
 /** The building stands behind the place where one stands. */
 export const houseAt = (id: string, kind: Kind, x: number, y: number): House => {
@@ -281,6 +315,8 @@ const apply = (w: World, q: Sign) => {
     [x, y] = w.spots[q.id];
   s.done.push(q.id);
   if (q.build) s.houses.push(houseAt(q.id, q.build, x, y));
+  /* the first two are a welcome */
+  if (w.c.hungry && q.build === "cutter") Object.assign(s.houses.at(-1)!, { eats: true }).has.fish = 2;
   if (q.build === "cutter" || q.build === "fisher" || q.build === "carrier" || q.build === "seller")
     s.helpers.push({
       id: q.id,
@@ -331,6 +367,8 @@ export interface Kept {
   has: Record<string, [number[], number]>;
   lost: number;
   boos: number;
+  /** Trips that are left until somebody is hungry again. */
+  fed?: Record<string, number>;
 }
 export const begin = (c: Chart, seed = 1, kept?: Kept): World => {
   const land = c.rows.map((r) => r.split(" ")[0]),
@@ -371,7 +409,10 @@ export const begin = (c: Chart, seed = 1, kept?: Kept): World => {
       else if (k === "O") s.holes.push({ x, y });
       else if (k === "h") s.homes.push([x, y]);
       else if (k === "S") s.houses.push(houseAt("shop", "shop", x, y));
-      else if (k === "H") s.houses.push(houseAt("hut", "hut", x, y));
+      else if (k === "l") {
+        s.houses.push(houseAt("mill", "mill", x, y));
+        s.river = [];
+      } else if (k === "H") s.houses.push(houseAt("hut", "hut", x, y));
       else if (k === "F") s.houses.push(houseAt("fire" + s.houses.length, "fire", x, y));
       else if (k === "@") [s.hero.x, s.hero.y] = [x + 0.5, y + 0.5];
       else if (k === "D") s.dens.push({ x, y, shut: false, sign: "" });
@@ -384,6 +425,7 @@ export const begin = (c: Chart, seed = 1, kept?: Kept): World => {
       const [x, y] = spots[q.id];
       s.dens.reduce((a, b) => (Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a)).sign = q.id;
     }
+  if (c.sledge) shopOf(s).room = 60;
   build(W);
   if (kept) {
     for (const id of kept.done) {
@@ -410,13 +452,21 @@ export const begin = (c: Chart, seed = 1, kept?: Kept): World => {
         q.out = k[1];
       }
     }
+    for (const q of s.helpers) if (kept.fed?.[q.id]) q.fed = Math.min(MEAL, kept.fed[q.id]);
     build(W);
     clear(W);
   }
   return W;
 };
 export const keep = (w: World): Kept => {
-  const { s } = w;
+  const { s } = w,
+    /* whoever is hungry after a while and just puts something down has done this trip, and all of it counts */
+    down = (q: House) => (q.eats && s.helpers.find((o) => o.id === q.id && o.busy)?.load.length) || 0,
+    fed: Record<string, number> = {};
+  for (const q of s.houses) {
+    const n = (s.helpers.find((o) => o.id === q.id)?.fed ?? 0) - (down(q) ? 1 : 0);
+    if (n > 0) fed[q.id] = n;
+  }
   return {
     t: Math.round(s.t * 30) / 30,
     seed: s.seed >>> 0,
@@ -428,9 +478,16 @@ export const keep = (w: World): Kept => {
     at: [Math.round(s.hero.x * 100) / 100, Math.round(s.hero.y * 100) / 100],
     load: [...s.hero.load],
     seen: [...s.seen],
-    has: Object.fromEntries(s.houses.map((q) => [q.id, [GOODS.map((g) => q.has[g]), q.out]])),
+    /* what is in the river will be at the mill by then */
+    has: Object.fromEntries(
+      s.houses.map((q) => [
+        q.id,
+        [GOODS.map((g) => q.has[g] + (q.kind === "mill" && g === "log" ? (s.river?.length ?? 0) : 0)), q.out + down(q)],
+      ]),
+    ),
     lost: s.lost,
     boos: s.boos,
+    ...(Object.keys(fed).length ? { fed } : {}),
   };
 };
 
@@ -556,7 +613,9 @@ export const lit = (s: State) => s.houses.filter((q) => q.kind === "fire" && q.h
 export const inLight = (s: State, x: number, y: number, r = LIGHT) =>
   lit(s).some((q) => Math.hypot(q.mx - x, q.y + 0.5 - y) < r);
 export const takes = (q: House, g: Good) => {
-  if (q.kind === "shop") return q.has[g] < FULL;
+  if (q.kind === "shop") return q.has[g] < (q.room ?? FULL);
+  if (q.kind === "float") return g === "log" && q.has.log < 12;
+  if (q.eats) return g === "fish" && q.has.fish < 6;
   if (q.kind === "fire") return g === "log" && q.has.log < FIREMAX;
   const m = MAKES[q.kind];
   return !!m && m.from === g && q.has[g] < 12;
@@ -751,11 +810,78 @@ const houses = (w: World) => {
     }
   }
 };
+/** The cells of the river from a float to the mill. */
+const streams = new WeakMap<Chart, Record<string, number[]>>();
+export const streamOf = (w: World, id: string): number[] => {
+  const all = streams.get(w.c) ?? {};
+  streams.set(w.c, all);
+  if (all[id]) return all[id];
+  const wetAt = (c: number) => {
+      const l = w.land[Math.floor(c / w.w)]?.[c % w.w];
+      return l === "~" || w.c.signs.some((q) => q.land === l && spans(q));
+    },
+    beside = (q: House) =>
+      Array.from({ length: w.w * w.h }, (_, c) => c)
+        .filter(wetAt)
+        .sort(
+          (a, b) =>
+            Math.hypot((a % w.w) + 0.5 - q.mx, Math.floor(a / w.w) - q.y) -
+            Math.hypot((b % w.w) + 0.5 - q.mx, Math.floor(b / w.w) - q.y),
+        )[0],
+    from = beside(w.s.houses.find((q) => q.id === id)!),
+    to = beside(w.s.houses.find((q) => q.kind === "mill")!),
+    dry = { ...w, solid: w.solid.map((_, c) => (wetAt(c) ? 0 : 1)) };
+  return (all[id] = [from, ...way(dry, (from % w.w) + 0.5, Math.floor(from / w.w) + 0.5, (c) => c === to)]);
+};
+const river = (w: World) => {
+  const { s } = w;
+  if (!s.river) return;
+  const mill = s.houses.find((q) => q.kind === "mill")!;
+  for (const q of s.houses) {
+    if (q.kind !== "float") continue;
+    q.t -= DT;
+    if (q.t > 0 || !q.has.log || mill.has.log + s.river.length >= PIER) continue;
+    q.t = 0.3;
+    q.has.log--;
+    s.river.push({ from: q.id, d: 0 });
+  }
+  s.river = s.river.filter((o) => {
+    o.d += FLOW * DT;
+    if (o.d < streamOf(w, o.from).length - 1) return true;
+    mill.has.log++;
+    return false;
+  });
+};
+/** Where the sledge is: 0 away, 1 in front of the counter. */
+export const sledgeAt = (w: World) => {
+  const u = w.s.t % ROUND;
+  return !w.c.sledge || u < DAY - 3 || u > DAY + DUSK + 3
+    ? 0
+    : u < DAY
+      ? (u - DAY + 3) / 3
+      : u > DAY + DUSK
+        ? 1 - (u - DAY - DUSK) / 3
+        : 1;
+};
+const sledge = (w: World) => {
+  const { s } = w,
+    shop = shopOf(s);
+  shop.t -= DT;
+  if (sledgeAt(w) < 1 || shop.t > 0) return;
+  const g = [...GOODS].sort((a, b) => PRICE[b] - PRICE[a]).find((g) => shop.has[g] > 0);
+  if (!g) return;
+  shop.t = 0.07;
+  shop.has[g]--;
+  s.plate += PRICE[g];
+  s.earned += PRICE[g];
+  s.events.push({ is: "move", good: g, from: [shop.x + shop.w / 2, shop.y + 0.3], to: seatAt(shop, 1.5) });
+};
 const trade = (w: World) => {
   const { s } = w,
     shop = shopOf(s),
     there = near(shop, s.hero.x, s.hero.y) || s.helpers.some((q) => q.role === "seller" && q.busy);
   for (const g of GOODS) if (shop.has[g] > 0 && !s.seen.includes(g)) s.seen.push(g);
+  if (w.c.sledge) return sledge(w);
   if (snowedIn(w)) return;
   for (let i = 0; i < SEATS; i++) {
     const g = s.guests[i];
@@ -831,8 +957,10 @@ const helpers = (w: World) => {
             own.out++;
             q.t = 0.1;
             s.events.push({ is: "move", good, from: [q.x, q.y - 0.7], to: [own.mx, own.my - 0.5] });
-            if (!q.load.length) q.tree = -1;
-            else q.busy = true;
+            if (!q.load.length) {
+              q.tree = -1;
+              if (q.fed) q.fed--;
+            } else q.busy = true;
           }
           if (!q.load.length) q.busy = false;
           continue;
@@ -847,11 +975,27 @@ const helpers = (w: World) => {
           own.out++;
           q.t = 0.1;
           s.events.push({ is: "move", good, from: [q.x, q.y - 0.7], to: [own.mx, own.my - 0.5] });
-          if (!q.load.length) q.busy = false;
+          if (!q.load.length) {
+            q.busy = false;
+            if (q.fed) q.fed--;
+          }
         }
         continue;
       }
       if (own.out >= OUT + 4) continue;
+      if (own.eats && !q.load.length && !q.fed) {
+        /* nobody works hungry: he sits at home until there is fish */
+        if (!near(own, q.x, q.y)) {
+          if (!q.path.length) q.path = toHouse(w, own, q.x, q.y);
+          follow(w, q, 2.5);
+          continue;
+        }
+        q.path = [];
+        q.vx = q.vy = 0;
+        if (!own.has.fish) continue;
+        own.has.fish--;
+        q.fed = MEAL;
+      }
       if (q.role === "cutter") {
         const t = s.trees[q.tree];
         if (!t || t.t) {
@@ -1129,6 +1273,7 @@ export const step = (w: World, ix: number, iy: number) => {
   hero(w, ix, iy);
   if (s.over) return;
   houses(w);
+  river(w);
   trade(w);
   helpers(w);
   bears(w);

@@ -49,7 +49,7 @@ export const ROOMS: Record<Room, string> = {
   lamps: t("The lamp room"),
   bakery: t("The bakery"),
   study: t("The empty study"),
-  gallery: t("The gallery"),
+  gallery: t("The picture gallery"),
   laundry: t("The laundry"),
   kitchen: t("The kitchen"),
   garden: t("The garden"),

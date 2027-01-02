@@ -550,6 +550,39 @@ export const house = (
       good(g, "log", (i % 2 ? 1 : -1) * 2, -14 - i * 3, 0.85, (i % 2 ? 1 : -1) * 0.5);
     if (o.busy) flames(g, 0, -13, 22 + n * 2.2, t);
     else if (!n) words(g, "?", 0, -8, 16, "#fff", 4);
+  } else if (kind === "float") {
+    /* a slide of planks down to the water */
+    shade(g, 0, -6, 38, 10);
+    for (const q of [-30, 26]) rod(g, [q, -2, q, q < 0 ? -34 : -18], C.woodL, 5);
+    g.beginPath();
+    g.moveTo(-38, -44);
+    g.lineTo(38, -20);
+    g.lineTo(38, -4);
+    g.lineTo(-38, -28);
+    g.closePath();
+    done(g, C.plank, 2.6);
+    line(g, [-36, -36, 37, -12], C.woodD, 2);
+    for (let i = 0; i < Math.min(4, o.has!.log); i++) good(g, "log", -24 + i * 15, -43 + i * 4.8, 0.8, 0.3);
+  } else if (kind === "mill") {
+    /* a saw under a roof, and a wheel in the water that turns it */
+    shade(g, 0, -5, 62, 13);
+    walls(g, -52, 0, 78, 32, "#d9a066", "#b57a42");
+    box(g, -38, -25, 46, 25, 3);
+    done(g, C.ink, 2);
+    for (let i = 0; i < Math.min(3, o.has!.log); i++) good(g, "log", -22 + (i % 2) * 3, -5 - i * 6, 0.85);
+    if (o.busy) good(g, "log", -6 + ((t * 9) % 12), -5, 0.85);
+    roof(g, -56, -30, 86, 34, ROOFS[2][0], ROOFS[2][1]);
+    const a = t * 1.5;
+    oval(g, 44, -24, 24);
+    done(g, C.woodL, 2.6);
+    oval(g, 44, -24, 16);
+    done(g, "#7fb8e6", 2);
+    for (let i = 0; i < 8; i++) {
+      const q = (i / 8) * TAU + a;
+      line(g, [44, -24, 44 + Math.cos(q) * 25, -24 + Math.sin(q) * 25], C.woodD, 3.4);
+    }
+    oval(g, 44, -24, 4);
+    done(g, C.wood, 2);
   } else {
     const [c, cD] =
       kind === "saw"
@@ -648,6 +681,48 @@ export const flames = (g: G, x: number, y: number, h: number, t: number) => {
       g.fill();
     }
   }
+};
+/** The evening sledge with a horse in front, seen from the side. Goods lie on it. */
+export const sledge = (g: G, x: number, y: number, full: number, walk: number, t: number) => {
+  g.save();
+  g.translate(x, y);
+  shade(g, 20, 0, 120, 12);
+  /* the horse */
+  const up = walk ? Math.abs(Math.sin(t * 9)) * 2.5 : 0;
+  line(g, [20, -22, 62, -26], C.woodD, 3);
+  for (const [i, q] of [68, 78, 100, 109].entries()) {
+    const s = walk ? Math.sin(t * 9 + i * 1.7) * 7 : 0;
+    rod(g, [q, -22, q + s, 0], "#8a5a3c", 6);
+  }
+  curve(g, "M58-36C50-32 50-18 53-10", 0, -up, "#4e3226", 6);
+  oval(g, 88, -32 - up, 30, 15);
+  done(g, "#a66e49", 2.6);
+  g.beginPath();
+  g.moveTo(104, -38 - up);
+  g.lineTo(118, -66 - up);
+  g.lineTo(130, -60 - up);
+  g.lineTo(114, -26 - up);
+  g.closePath();
+  done(g, "#a66e49", 2.6);
+  oval(g, 130, -60 - up, 14, 8);
+  done(g, "#b98059", 2.6);
+  line(g, [103, -44 - up, 116, -69 - up], "#4e3226", 7);
+  line(g, [119, -67 - up, 121, -75 - up], "#a66e49", 5);
+  oval(g, 127, -63 - up, 1.8);
+  g.fillStyle = C.ink;
+  g.fill();
+  box(g, 76, -48 - up, 26, 20, 5);
+  done(g, "#d6503f", 2.2);
+  /* the sledge */
+  line(g, [-76, -3, 22, -3, 34, -14], C.ink, 7);
+  line(g, [-76, -3, 22, -3, 34, -14], C.woodL, 3.4);
+  for (const q of [-56, -10]) rod(g, [q, -4, q, -18], C.woodL, 5);
+  for (let i = 0; i < Math.min(12, full); i++)
+    good(g, i % 3 ? "plank" : "log", -54 + (i % 4) * 15, -40 - Math.floor(i / 4) * 7, 0.9);
+  box(g, -76, -40, 88, 24, 5);
+  done(g, C.wood, 2.6);
+  line(g, [-72, -28, 8, -28], C.woodD, 2);
+  g.restore();
 };
 /** The big lantern in the middle of the village. on: 0 to 1. */
 export const lantern = (g: G, x: number, y: number, on: number, t: number) => {
@@ -768,6 +843,9 @@ export const icon = (g: G, k: Icon, x: number, y: number) => {
   } else if (k === "smoke") {
     curve(g, "M-6-10q5-4 0-9M4-10q5-4 0-9", 0, 0, null, 2.2, "#8f8aa8");
     good(g, "smoked", 1, 0, 1.15);
+  } else if (k === "float") {
+    curve(g, "M-15 8q5-5 10 0t10 0 10 0", 0, 2, null, 3, C.water);
+    good(g, "log", -1, -5, 1.05, 0.45);
   } else if (k === "work") good(g, "chair", 0, 0, 1.35);
   else {
     /* somebody who comes to live here, with what they do */

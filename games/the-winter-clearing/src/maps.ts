@@ -1,6 +1,7 @@
 // The maps. Left the land, right what stands on it: T tree, O hole in the ice, S shop, H hut, F fire, D where a bear comes from,
 // @ the woodcutter, h where a family moves in at the end. All other signs are the signs in the snow, by their letter. A building stands behind its sign.
 import type { Chart } from "./rules.ts";
+import { last } from "./last.ts";
 import { more } from "./more.ts";
 export const maps: Chart[] = [
   {
@@ -226,6 +227,7 @@ export const maps: Chart[] = [
     par: [870, 1140],
   },
   ...more,
+  ...last,
 ];
 /** Where the fake ad plays. */
 export const stage: Chart = {

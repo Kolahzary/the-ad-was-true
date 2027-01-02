@@ -668,6 +668,25 @@ export class Dig {
     }
     for (const i of gone.sort((a, b) => b - a)) this.drop(i);
   }
+  /** Where lava that melts its way down stands on earth, a place for every `wide` points across. None, if this lava stays where it is. */
+  melting(wide: number): P[] {
+    if (!this.level.heat) return [];
+    /* the lowest drop, and how far the drops go to the left and to the right */
+    const low = new Map<number, [number, number, number]>();
+    for (let i = 0; i < this.n; i++) {
+      if (this.kind[i] !== LAVA) continue;
+      const x = this.x[i],
+        c = Math.floor(x / wide),
+        [y, l, r] = low.get(c) ?? [0, x, x];
+      low.set(c, [Math.max(y, this.y[i]), Math.min(l, x), Math.max(r, x)]);
+    }
+    return [...low].flatMap(([c, [y, l, r]]): P[] => {
+      const x = (c + 0.5) * wide,
+        /* the wall of a bowl is thin */
+        stone = [6, 11, 16].some((d) => at(this.rock, x, y + d) > 0 || at(this.crust, x, y + d) > 0);
+      return l < x && x < r && !stone && at(this.earth, x, y + 16) > 0 ? [[x, y + 11]] : [];
+    });
+  }
   /** Lava eats its way down through earth, never through stone. */
   private melt() {
     const heat = (this.level.heat ?? 0) * DT;

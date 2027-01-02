@@ -21,6 +21,8 @@ const TOKEN = `123456:${"aB3-_".repeat(7)}`,
   SITE = /"SITE": "([^"]+)"/.exec(read("wrangler.jsonc"))[1],
   secret = await secretOf(TOKEN),
   list = tiles(),
+  /* a game that is made in one language stands only in the lists of who speaks it. Everybody here writes in English */
+  everybody = list.filter((g) => !g.only),
   names = readdirSync(new URL("../games", import.meta.url));
 
 /* ---------- the list ---------- */
@@ -138,7 +140,7 @@ const buttons = (a) => a.reply_markup.inline_keyboard.flat(),
   }
   check(
     found.sort().join() ===
-      list
+      everybody
         .map((g) => `${g.title} ${SITE}${g.game}/index.html`)
         .sort()
         .join(),
@@ -147,7 +149,10 @@ const buttons = (a) => a.reply_markup.inline_keyboard.flat(),
   );
   /* the website may still have the list without kinds */
   website = () => Response.json(list.map(({ kind, ...g }) => g));
-  check(opens(await says("/games")).length === list.length, "a list without kinds");
+  check(opens(await says("/games")).length === everybody.length, "a list without kinds");
+  /* and its link opens it for everybody */
+  for (const g of list.filter((g) => g.only))
+    check(opens(await says(`/start ${g.game}`)).includes(`${SITE}${g.game}/index.html`), "no link to", g.game);
   website = () => Response.json(list);
   check(rows([]).length === 0, "no games, but a row");
 }
