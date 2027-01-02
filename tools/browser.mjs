@@ -1106,6 +1106,16 @@ const overBeds = async (page) => {
     await touch("touchEnd");
   };
 };
+/** Quiet nights at sea, in the menu. Somebody new sees the fake ad before. */
+const toShip = async (page) => {
+  await page.goto(`${origin}${SITE}quiet-nights/index.html`);
+  await page.waitForFunction(() => window.ship?.mode === "ad" || !document.getElementById("menu").hidden);
+  if (await page.evaluate(() => ship.mode === "ad")) {
+    await page.click("#skip");
+    await page.click("#lv");
+  }
+  await page.waitForFunction(() => window.ship.mode === "menu" && !document.getElementById("menu").hidden);
+};
 /** Quiet nights at sea: every bed between the calendar and the words below, and every button large enough for a finger. Says what is wrong. */
 const shipFits = (page) =>
   page.evaluate(() => {
@@ -1124,8 +1134,7 @@ const shipFits = (page) =>
   });
 /** Quiet nights at sea: Alfons snores, and two beds are free in three cabins. Then the first week with money, once won and once without soup. */
 const gumAndNoise = async (page, check, look) => {
-  await page.goto(`${origin}${SITE}quiet-nights/index.html`);
-  await page.waitForFunction(() => window.ship?.mode === "menu" && !document.getElementById("menu").hidden);
+  await toShip(page);
   const now = () =>
       page.evaluate(() => ({
         beds: ship.beds.join(""),
@@ -1380,10 +1389,7 @@ const gumAndNoise = async (page, check, look) => {
 };
 /** Quiet nights at sea: Alfons comes on Tuesday and his bed is kept, Amara goes ashore and hers is free. Then an exam, once after too little sleep. */
 const comingAndGoing = async (page, check, look) => {
-  const open = async () => {
-      await page.goto(`${origin}${SITE}quiet-nights/index.html`);
-      await page.waitForFunction(() => window.ship?.mode === "menu" && !document.getElementById("menu").hidden);
-    },
+  const open = () => toShip(page),
     begin = (id, anew) => page.evaluate(([id, anew]) => ship.start(id, anew), [id, anew]),
     now = () =>
       page.evaluate(() => ({
@@ -1497,10 +1503,7 @@ const comingAndGoing = async (page, check, look) => {
 };
 /** Quiet nights at sea: somebody leaves in the middle of a week, twice, and goes on where they stopped, also back over a night. */
 const weekLeft = async (page, check, look) => {
-  const open = async () => {
-      await page.goto(`${origin}${SITE}quiet-nights/index.html`);
-      await page.waitForFunction(() => window.ship?.mode === "menu" && !document.getElementById("menu").hidden);
-    },
+  const open = () => toShip(page),
     now = () =>
       page.evaluate(() => ({
         week: ship.week.id,
@@ -1571,7 +1574,27 @@ const weekLeft = async (page, check, look) => {
 /** Quiet nights at sea: a week with a finger. Thinking only of tonight costs a heart, the card knows the evening it began, and from there it is
     done without one. A ship with three cabins fits too. */
 const aWeekAtSea = async (page, check, look) => {
+  /* the ad to its end: two nights with gum, and then it is the player's turn */
   await page.goto(`${origin}${SITE}quiet-nights/index.html`);
+  await page.waitForFunction(() => window.ship?.mode === "ad");
+  const cap = () => page.textContent("#cap"),
+    on = (seconds) =>
+      page.evaluate((n) => {
+        for (let i = 0; i < n * 20; i++) ship.tick(0.05);
+      }, seconds);
+  check((await cap()) === "Only 1% can stop the water!", "the ad begins with", await cap());
+  await on(3.6);
+  check((await cap()) === "SO SMART!!", "with gum in the porthole the ad says", await cap());
+  await look("ad, the bubble grows");
+  await on(1.5);
+  check((await cap()) === "WHYYY??", "when it has burst the ad says", await cap());
+  await look("ad, it bursts");
+  for (let i = 0; i < 40 && (await page.evaluate(() => ship.mode)) === "ad"; i++) await on(0.5);
+  check((await page.textContent("#card h2")) === "Your turn", "after the ad:", await page.textContent("#card"));
+  await look("your turn");
+  await page.click("#lv");
+  await page.reload();
+  await page.waitForFunction(() => window.ship?.mode === "menu");
   await page.click("#go");
   await page.waitForFunction(() => window.ship?.mode === "plan");
   const drag = await overBeds(page),

@@ -5,7 +5,7 @@
     <title>Quiet nights at sea</title>
     <meta
       name="description"
-      content="Quiet nights at sea: an old ship, a broken fan, a leaking porthole and one move each evening. Who has to sleep where, so that everybody comes to the harbour well rested?"
+      content="Quiet nights at sea: an old ship, a broken fan, a leaking porthole and one move each evening. Who has to sleep where, so that everybody comes to the harbour well rested? It opens with a parody ad in which chewing gum has to hold back the sea."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <link
@@ -417,6 +417,11 @@
       <div id="shop" hidden></div>
       <button class="go" id="sleep">Good night</button>
     </div>
+    <div id="ad" hidden>
+      <p>Ad (a fake one)</p>
+      <button id="skip">Skip ad</button>
+      <h2 id="cap"></h2>
+    </div>
     <div id="card" role="dialog" hidden></div>
     <div id="menu" hidden>
       <div>
@@ -436,6 +441,7 @@
         </header>
         <button class="go" id="go">Play</button>
         <div id="chapters"></div>
+        <button id="watch">Watch the fake ad again</button>
       </div>
     </div>
     <script src="../../shared/between.js"></script>

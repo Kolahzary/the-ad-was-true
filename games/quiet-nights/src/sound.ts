@@ -38,6 +38,11 @@ const SOUND = {
       hiss(0.5, 0.2, 520, 1.2, 260, w + 0.62);
     }
   },
+  /* chewing gum gives up */
+  pop: () => {
+    tone(520, 0.09, "square", 0.16, 90);
+    hiss(0.5, 0.3, 1400, 0.6, 500);
+  },
   undo: () => tone(420, 0.1, "triangle", 0.16, 240),
   night: () => run([69, 64, 57], 0.16, 0.6, 0.12, "sine"),
   bad: () => tone(230, 0.4, "sawtooth", 0.07, 110),

@@ -23,12 +23,14 @@ import { air, play, wake } from "./sound";
 import { chapters, weeks } from "./weeks";
 
 /* ---------- state ---------- */
-type Mode = "menu" | "plan" | "night" | "day" | "over" | "pause";
+type Mode = "ad" | "menu" | "plan" | "night" | "day" | "over" | "pause";
 /** The name of the save says nothing of the game's name: that one is not agreed yet. */
 const KEY = "ship";
 let save: {
   done: Record<string, number>;
   as?: Record<string, string>;
+  /** Has seen the fake ad. */
+  seen?: boolean;
   /** Weeks that somebody left in the middle: every evening so far as a word. The one played last stands at the end. */
   left?: Record<string, string>;
 } = { done: {} };
@@ -76,8 +78,10 @@ const size = () => {
   const dots = Math.min(between.dots(), 2.5);
   cv.width = innerWidth * dots;
   cv.height = innerHeight * dots;
-  const high = $("days").getBoundingClientRect().bottom || 104,
-    low = $("panel").offsetHeight || 122;
+  /* in the ad the words stand above and the two offers below */
+  const show = week === SHOW,
+    high = show ? 112 : $("days").getBoundingClientRect().bottom || 104,
+    low = show ? 156 : $("panel").offsetHeight || 122;
   v = S.fit(week.beds.length, innerWidth, innerHeight, high + 4, low, dots);
   fitted = low;
 };
@@ -229,8 +233,8 @@ const buy = (i: number, best: boolean) => {
   paint();
 };
 const only = (...ids: string[]) => {
-  for (const id of ["menu", "card"]) show(id, ids.includes(id));
-  const ship = mode !== "menu";
+  for (const id of ["menu", "card", "ad"]) show(id, ids.includes(id));
+  const ship = mode !== "menu" && mode !== "ad" && week !== SHOW;
   for (const id of ["hud", "days", "panel"]) show(id, ship);
 };
 const changed = () => !!(cheap | good) || beds.some((b, p) => b !== before[p]);
@@ -391,6 +395,91 @@ const next = () => {
   size();
 };
 
+/* ---------- the fake ad ---------- */
+/** The same ship, but somebody plays who only ever buys gum. */
+const SHOW: Week = {
+  id: "ad",
+  name: "",
+  beds: [2, 2],
+  people: ["henrik", "amara", "gregor", "nila"].map((who) => ({ who, minds: 0 })),
+  start: [0, 0, 1, 1],
+  faults: [{ cabin: 1, kind: WET }],
+  nights: [WET],
+  bad: 9,
+};
+/** What it says at first, when the gum is in, and when it is out again. The second time all of them are awake. */
+const AD: [string, string, string, number[]][] = [
+  ["Only 1% can stop the water!", "SO SMART!!", "WHYYY??", [0, 0, WET, WET]],
+  ["More gum!! Now it holds!", "TOLD YOU!!", "NOBODY SLEEPS!!", [NOISE, NOISE, WET, WET]],
+];
+let adT = 0,
+  adStep = 0;
+const startAd = () => {
+  mode = "ad";
+  week = SHOW;
+  now = R.begin(week);
+  beds = R.firstBeds(week);
+  lie = beds.map((b) => S.bedAt(b));
+  adT = adStep = 0;
+  $("cap").textContent = t(AD[0][0]);
+  only("ad");
+  size();
+};
+const adTick = (dt: number) => {
+  const was = adT;
+  adT += dt;
+  const [first, then, end, awake] = AD[adStep],
+    /* the finger taps, the bubble bursts, it is over */
+    [TAP, POP, END] = [1.9, 4.7, 7],
+    passed = (at: number) => was < at && adT >= at,
+    gum = adT >= TAP && adT < POP;
+  $("cap").textContent = t(adT < TAP ? first : gum ? then : end);
+  if (passed(TAP)) play("buy");
+  if (passed(POP)) play("pop");
+  if (passed(POP + 0.4)) play(adStep ? "lost" : "bad");
+  S.drawAd(
+    g,
+    v,
+    {
+      w: week,
+      d: 0,
+      mode: gum && adT > TAP + 0.5 ? "night" : "plan",
+      T: clamp(adT - TAP - 0.5, 0, 1.2),
+      why: gum ? [0, 0, 0, 0] : adT < TAP ? AD[0][3] : awake,
+      left: [0, 0, 0, 0],
+      cheap: gum ? 1 : 0,
+      whole: 0,
+      earn: 0,
+      lie,
+      held: null,
+      aim: -1,
+      picked: -1,
+    },
+    time,
+    {
+      go: adT < TAP + 0.5 ? clamp((adT - 0.6) / 1, 0, 1) : -1,
+      press: Math.abs(adT - TAP) < 0.18,
+      gum: gum ? clamp((adT - TAP - 0.8) / 2, 0, 1) : 0,
+      burst: adT >= POP ? adT - POP : -1,
+    },
+  );
+  if (adT < END) return;
+  adT = 0;
+  if (++adStep >= AD.length) yourTurn();
+};
+const yourTurn = () => {
+  save.seen = true;
+  keep(KEY, JSON.stringify(save));
+  why = AD[1][3];
+  mode = "over";
+  only();
+  card(
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. The calendar knows the weather of the whole week: who sleeps where, so that everybody is rested in the harbour?")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Weeks")}</button></div>`,
+  );
+  $("st").onclick = () => start(weeks[0].id);
+  $("lv").onclick = menu;
+};
+
 /* ---------- cards and the menu ---------- */
 const list = levelList(
   chaptersOf(chapters),
@@ -402,6 +491,7 @@ const list = levelList(
 );
 const menu = () => {
   mode = "menu";
+  if (week === SHOW) week = weeks[0];
   only("menu");
   list.paint(week.id);
   /* a week that isn't over comes first */
@@ -461,7 +551,7 @@ const finish = () => {
   settle($("card"));
 };
 const pause = () => {
-  if (mode === "menu" || mode === "over" || mode === "pause") return;
+  if (mode === "ad" || mode === "menu" || mode === "over" || mode === "pause") return;
   paused = mode;
   mode = "pause";
   held = null;
@@ -641,6 +731,8 @@ button("purse", () => {
   paint();
 });
 button("sleep", night);
+button("skip", yourTurn);
+button("watch", startAd);
 addEventListener("resize", () => mode !== "menu" && size());
 
 /* ---------- loop ---------- */
@@ -670,6 +762,7 @@ const tick = (dt: number) => {
   air.on = mode !== "pause" && !document.hidden;
   cv.style.visibility = mode === "menu" ? "hidden" : "";
   if (mode === "menu") return;
+  if (mode === "ad") return adTick(dt);
   for (const [p, b] of beds.entries()) {
     const to = S.bedAt(b),
       q = still ? 1 : 1 - Math.exp(-dt * 14);
@@ -710,13 +803,15 @@ const boot = async () => {
   save = saved(KEY, save);
   if (!save.left || typeof save.left !== "object") delete save.left;
   await Promise.all([fonts(), S.loadPictures()]);
-  menu();
+  /* whoever has played before has seen it, or doesn't need it */
+  if (save.seen || save.left || Object.keys(save.done ?? {}).length) menu();
+  else startAd();
   frames(tick);
 };
 Object.assign(window, {
   /* Back button of the Android app: true if the game used it */
   goBack: () => {
-    if (mode === "menu") return false;
+    if (mode === "menu" || mode === "ad") return false;
     if (mode === "pause") resume();
     else if (mode === "over") menu();
     else pause();

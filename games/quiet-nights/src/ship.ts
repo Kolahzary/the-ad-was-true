@@ -487,3 +487,110 @@ export const draw = (g: CanvasRenderingContext2D, v: View, s: Scene, now: number
     g.stroke();
   }
 };
+
+/* ---------- the fake ad ---------- */
+/** What goes over the ship in the ad: two offers below, a finger, and gum that grows. All in points of the screen. */
+export interface Offer {
+  /** Where the finger is, 0 in the middle of the screen, 1 on the gum, and whether it presses. */
+  go: number;
+  press: boolean;
+  /** How large the bubble is: 0 none, 1 about to burst. */
+  gum: number;
+  /** Seconds since it burst, or -1. */
+  burst: number;
+}
+export const offers = (v: View): [number, number, number, number][] =>
+  [-1, 1].map((side) => {
+    const w = Math.min(150, v.w * 0.41);
+    return [v.w / 2 + side * (w / 2 + 7), v.h - 82, w, 128];
+  });
+const pointing = (g: CanvasRenderingContext2D, x: number, y: number, press: boolean) => {
+  g.save();
+  g.translate(x, y);
+  g.rotate(-0.3);
+  g.scale(press ? 0.92 : 1, press ? 0.92 : 1);
+  g.fillStyle = "#fff";
+  g.strokeStyle = "#33210f";
+  g.lineWidth = 3;
+  g.lineJoin = "round";
+  g.beginPath();
+  g.moveTo(-6, 6);
+  g.quadraticCurveTo(-6, -1, 0, -1);
+  g.quadraticCurveTo(6, -1, 6, 6);
+  g.lineTo(6, 26);
+  g.quadraticCurveTo(14, 21, 17, 27);
+  g.quadraticCurveTo(25, 23, 27, 31);
+  g.quadraticCurveTo(34, 30, 34, 38);
+  g.quadraticCurveTo(35, 58, 24, 66);
+  g.lineTo(3, 66);
+  g.quadraticCurveTo(-6, 58, -15, 44);
+  g.quadraticCurveTo(-17, 36, -6, 40);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.restore();
+};
+export const drawAd = (g: CanvasRenderingContext2D, v: View, s: Scene, now: number, o: Offer) => {
+  draw(g, v, s, now);
+  g.setTransform(v.dots, 0, 0, v.dots, 0, 0);
+  const [fx, fy] = faultAt(s.w, 0),
+    x = v.x + fx * v.k,
+    y = v.y + fy * v.k;
+  if (o.gum > 0) {
+    const r = (10 + 54 * o.gum) * v.k,
+      shake = o.gum > 0.7 && !still ? Math.sin(now * 46) * 1.8 : 0,
+      c = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+    c.addColorStop(0, "#fff");
+    c.addColorStop(0.25, "#ffc4e0");
+    c.addColorStop(1, "#ff6fb0");
+    g.fillStyle = c;
+    g.strokeStyle = "#b8336f";
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.arc(x + shake, y, r, 0, TAU);
+    g.fill();
+    g.stroke();
+  }
+  if (o.burst >= 0 && o.burst < 1.1) {
+    const q = o.burst / 1.1;
+    for (let k = 0; k < 18; k++) {
+      const a = k * 2.4,
+        far = (30 + ((k * 37) % 90)) * v.k * Math.sqrt(q);
+      g.fillStyle = k % 2 ? "#ff8fc2" : "#8fd2f0";
+      g.beginPath();
+      g.arc(x + Math.cos(a) * far, y + Math.sin(a) * far + q * q * 90, (9 - 7 * q) * (k % 3 ? 0.7 : 1), 0, TAU);
+      g.fill();
+    }
+    if (q < 0.7) {
+      const px = (40 + 30 * Math.min(1, q * 5)) * v.k;
+      g.font = `${px}px "Luckiest Guy", "Arial Black", sans-serif`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.strokeStyle = "#b8336f";
+      g.lineWidth = 10;
+      g.lineJoin = "round";
+      g.strokeText(t("POP!"), x, y);
+      words(g, t("POP!"), x, y, px, "#fff");
+    }
+  }
+  const mended = !!s.cheap;
+  for (const [i, [cx, cy, w, h]] of offers(v).entries()) {
+    const on = i === 0 && (mended || o.press);
+    g.fillStyle = on ? "#b9f2a1" : "#fff3df";
+    g.strokeStyle = on ? "#3f9a34" : "#33210f";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.roundRect(cx - w / 2, cy - h / 2, w, h, 18);
+    g.fill();
+    g.stroke();
+    sprite(g, i ? "port-2" : "port-1", cx, cy - 20, 128, 128);
+    words(g, t(i ? "NEW" : "GUM"), cx - 18, cy + 43, 23, "#33210f");
+    words(g, i ? "4" : "2", cx + 26, cy + 43, 23, "#33210f");
+    sprite(g, "coin", cx + 48, cy + 41, 23, 23);
+  }
+  if (o.go >= 0) {
+    const [cx, cy] = offers(v)[0],
+      q = o.go * o.go * (3 - 2 * o.go);
+    pointing(g, v.w * 0.62 + (cx + 12 - v.w * 0.62) * q, v.h * 0.6 + (cy + 4 - v.h * 0.6) * q, o.press);
+  }
+};
