@@ -23,12 +23,14 @@ const { V } = await import("../spell-your-way-out/src/version.ts"),
    the stage is a thing. Every other word that people know gets a reaction. These stand in big dictionaries too, but hardly anybody
    knows them or they are only half a word. For them he says that he has never heard of it: */
 const UNKNOWN = {
-  "old, most people would have to look it up": "ATİ AZA BEKA İTA MAİ NEBAT AYAL TAYA LAK SÜ ATE EKE",
+  "old, most people would have to look it up":
+    "ATİ AZA BEKA İTA MAİ NEBAT AYAL TAYA LAK SÜ ATE EKE LİVA ZAİL ÖKE AKA DENİ",
   "regional, or only in one trade":
-    "KAKI KEME TAB LATA YAL BALKI ALA AYLA MAS TİMÜS BET MET SAM KEKE AKI KAK ARAZ BAKI TEMEK İM AMİT ÜT",
-  "a sound, a letter, a note or a call, no word by itself": "ÇO TEM TE İTİ AB TAL RA LAB Tİ MÜ ŞA",
-  "only the beginning of an expression (aklı başında)": "AKLI",
-  "a command that nobody gives": "KAKIŞ BAKIL IKLA AHLA YALAT HAYLA TAYLA",
+    "KAKI KEME TAB LATA YAL BALKI ALA AYLA MAS TİMÜS BET MET SAM KEKE AKI KAK ARAZ BAKI TEMEK İM AMİT ÜT İV KAM KOM OMA LOK YUN YON",
+  "a sound, a letter, a note or a call, no word by itself": "ÇO TEM TE İTİ AB TAL RA LAB Tİ MÜ ŞA OCU",
+  "only the beginning of an expression (aklı başında)": "AKLI EDİ",
+  "a name, or a word with an ending (din, dine)": "ALİ DİNE",
+  "a command that nobody gives": "KAKIŞ BAKIL IKLA AHLA YALAT HAYLA TAYLA KUY KIP OKUN",
 };
 const RARE = Object.values(UNKNOWN).flatMap((w) => w.split(" "));
 /* every letter of the alphabet, and no other: Q, W and X don't exist, and a small i that got big in the wrong way doesn't get through */
@@ -308,7 +310,7 @@ for (const { id, letters } of levels)
   }
 assert.deepEqual(
   levels.filter((s) => /C/.test(s.letters) && /Ç/.test(s.letters)).map((s) => s.id),
-  ["tr-kapi", "tr-ev"],
+  ["tr-kapi", "tr-ev", "tr-otobus"],
   "the scenes with C and Ç",
 );
 /* so every scene can be finished with English letters alone. Where both lie on the wheel, the same key again right away gives the other one,
@@ -370,10 +372,10 @@ assert.deepEqual(
 }
 assert(fits("KIL", "BALIK") && !fits("KİL", "BALIK") && fits("SİM", "SİMİT") && !fits("SIM", "SİMİT"));
 /* ---------- the story ---------- */
-assert(levels.length === 10 && new Set(levels.map((s) => s.id)).size === 10 && chapters.length === 2);
+assert(levels.length === 20 && new Set(levels.map((s) => s.id)).size === 20 && chapters.length === 4);
 /* the way out isn't always the word with all letters, and half of the scenes need two words */
-assert(levels.filter((s) => s.ways.some((w) => w.length > 1)).length >= 5);
-assert(levels.filter((s) => !s.ways.some((w) => w.some((q) => q.length === s.letters.length))).length >= 4);
+assert(levels.filter((s) => s.ways.some((w) => w.length > 1)).length >= 10);
+assert(levels.filter((s) => !s.ways.some((w) => w.some((q) => q.length === s.letters.length))).length >= 8);
 /* the fake ad: its words can be spelled, and the hand never finds the way out */
 {
   const scene = levels.find((s) => s.id === V.ad.scene);
@@ -394,7 +396,7 @@ for (const [english, line] of Object.entries(texts)) {
 /* stars are collected with these counts: they never change for a scene that is out */
 assert.deepEqual(
   levels.map((s) => makes(s.letters).length),
-  [8, 7, 7, 8, 12, 7, 9, 11, 10, 7],
+  [8, 7, 7, 8, 12, 7, 9, 11, 10, 7, 7, 7, 6, 6, 9, 9, 5, 12, 5, 8],
   "there are more or fewer things on a card than before",
 );
 /* node test.mjs table: everything that is said. node test.mjs words list.txt: words of a dictionary that have no answer yet */

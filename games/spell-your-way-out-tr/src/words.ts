@@ -33,7 +33,16 @@ TAK reach Taktı takıştırdı. Görünmüyor ama.
 BAN down Ekmeğini bandı. Sosu bitmiş.
 BAT down Battı balık yan gider.
 CAY shake Caymak yok. Buraya kadar geldi.
-ANT nod Ant içti. Çay üstüne iyi gitti.`,
+ANT nod Ant içti. Çay üstüne iyi gitti.
+UM cheer Umdu. Ummak bedava.
+UY nod Uydu. Herkes ne yaptıysa o da onu yaptı.
+YU grab Yudu, yıkadı, astı. Yine kirli.
+ACIK sad Acıktı. Daha yeni yemişti.
+OKLA reach Okladı. Duvarı.
+EDİN grab Edindi. Neyi, kutuyu açınca görecek.
+DEN shake Den den, aşağıdaki satır da aynı.
+KON reach Kondu. Martı gibi, davetsiz.
+CUK nod Cuk! Tam yerine oturdu.`,
     feels: `
 ŞAK bang Şak! Alkış sandı, selam verdi.
 AK cheer Alnı ak. Gömleği eh işte.
@@ -50,7 +59,10 @@ TEN look Teni biraz solgun. Kapı ışığındandır.
 AKNE sad Sivilce. Tam da bugün.
 NET look Gözlük takınca her şey net.
 AR sad Arından yere bakıyor.
-HAYA still Biraz haya! Gözlerini kapattı.`,
+HAYA still Biraz haya! Gözlerini kapattı.
+YUMUK still Gözleri yumuk. Uyumuyor, dinleniyor.
+KOYU look Koyu. Çay gibi değil, kahve gibi.
+PEK nod Pek iyi. Pek değil aslında.`,
     where: `
 AKIŞ lean Kendini akışa bıraktı. Akış bekliyormuş.
 TEKKE bow Tekke. Sessiz, sakin. İyi gelir.
@@ -63,7 +75,9 @@ BANKET late Banket. Park etme, çekerler.
 TAN up Tan ağarıyor. O da biraz.
 AN still Bir an. Geçti bile.
 TA up Ta nerelerde… Parmak ucuna kalktı.
-ALT down Altına baktı. Terliğin teki.`,
+ALT down Altına baktı. Terliğin teki.
+İL look İl sınırı. Nüfus: tabelada yazandan fazla.
+OM still Ommm. Komşunun matkabı eşlik etti.`,
     little: `
 ÇOK grab Çok! Çok koydun teyze, yeter!
 YA look Ya? Ya, öyle işte.
@@ -79,12 +93,23 @@ AHA reach Aha! …Yok bir şey.
 HAY angry Hay aksi!
 HAL shrug Bu ne hal? Her zamanki hali.
 BE angry Be kardeşim!
-EN up En! En ne? Yalnızca en.`,
+EN up En! En ne? Yalnızca en.
+MU think Öyle mu? Yok, böyle olmadı.
+CIK shake Cık! Kaşını da kaldırdı.
+İLA nod Üç ila beş gün. Yani on.
+OL cheer Ol! Oldu galiba.
+OLMA shake Olma öyle. Oldu bile.
+YO shake Yo, yo, yo. Peki, tamam.
+YOK shrug Yok. Dün vardı.
+DE nod De bakalım! Diyecek şeyi unuttu.
+LE sing Le le le! Yan masa da katıldı.`,
     people: `
 ATA bow Atalarına selam verdi. Epey kalabalıklar.
 HAYTA run “Hayta!” dedi biri. Haklı olabilir.
 AST bow Ast selam verdi. Komutan çaydaymış.
 BEK run Sol bek. Mahallede kimse onu geçemezdi.
+VAİZ nod Vaiz uzun anlattı. O kısaca başını salladı.
+KOÇU run “Koş!” dedi koçu. Kendi oturuyordu.
 İT shake Köpek desen daha kibar.`,
     talk: `
 KEM knock Kem göz! Tahtaya vurdu, üç kere.
@@ -101,7 +126,19 @@ HAT listen Alo? Hat düştü.
 HALT shrug Yine bir halt etti. Hangisi, karışık.
 TANE think Tane tane anlattı. Kendi de dinledi.
 BETA shrug Beta sürümü. Daha tam çalışmıyor.
-EBAT lean Ebat: bir adama bir koltuk.`,
+EBAT lean Ebat: bir adama bir koltuk.
+UMU think Umu: ummanın kısası.
+AZİL late Azil. Masasını toplamış, kalemler onunmuş.
+VAZ shake Vazgeçti. Sonra vazgeçmekten de vazgeçti.
+İVAZ shrug İvaz. Hacivat'ın adı da oymuş.
+MAL reach Malın iyisi arka rafta.
+KOMA lean Tatlıdan sonra gelen şeker koması.
+LAM look Lam. Üstünde bir şey kıpırdadı.
+OLMAK think Olmak ya da olmamak. Önce bir çay.
+KONU think Konu neydi? Uzaklaştılar.
+ÖGE think Dört öge: çay, şeker, kaşık, teyze.
+DİN still Rüzgâr dindi. Saçı düzelmedi.
+TAKA sing Taka taka taka! Karadeniz havası.`,
   },
   {
     does: [
@@ -113,7 +150,7 @@ EBAT lean Ebat: bir adama bir koltuk.`,
     feels: ["“Q”. Hâlâ öyle.", "Yine “Q”. Biraz azaldı gibi.", "“Q”. Gelir, geçer.", "“Q”. Yüzünden de belli."],
     where: [
       "“Q”. Bir daha baktı, yine yok.",
-      "“Q”? Yaklaşmamış.",
+      "“Q”? Soğuk. Buz gibi.",
       "“Q”. Oradan kart atar.",
       "“Q”. Dolmuş geçmiyor oraya.",
     ],
