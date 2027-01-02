@@ -70,6 +70,8 @@ export interface State {
   gap: number;
   coal: number;
   food: number;
+  /** They were told that there is nothing left to eat, and there was no real meal since. */
+  starved: boolean;
   /** wagons[0] is the engine. */
   wagons: Wagon[];
   people: Person[];
@@ -153,6 +155,7 @@ export const start = (j: Journey): State => ({
   gap: j.gap,
   coal: j.coal,
   food: j.food,
+  starved: false,
   wagons: [{ hp: 100, rooms: ["engine"] }, ...j.wagons.map((rooms) => ({ hp: 100, rooms: [...rooms] }))],
   people: j.crew.map(([id, wagon, deck]) => ({ id, wagon, deck, energy: 1, walk: 0, out: false, post: [wagon, deck] })),
   on: 0,
@@ -312,7 +315,11 @@ export const step = (j: Journey, s: State, dt: number, log?: Happening[]) => {
   /* people */
   const hungry = s.food <= 0;
   s.food = Math.max(0, s.food - (s.people.length / EATS) * dt);
-  if (!hungry && s.food <= 0) log?.push({ what: "hungry" });
+  /* once, not with every spoonful from the garden that is eaten at once: again only after half a meal for everybody */
+  if (!hungry && s.food <= 0 && !s.starved) {
+    s.starved = true;
+    log?.push({ what: "hungry" });
+  } else if (s.food >= s.people.length / 2) s.starved = false;
   for (const p of s.people) {
     if (p.walk > 0) {
       p.walk -= dt;

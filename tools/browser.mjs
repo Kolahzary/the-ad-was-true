@@ -11964,6 +11964,44 @@ const backAtTheStation = async (page, check, look) => {
   }
 };
 
+/** The last train: that nothing is left to eat is said once, and not before the warning that came just before it can be read. */
+const nothingLeftToEat = async (page, check, look) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+    localStorage.train ??= JSON.stringify({ done: {}, known: [], seen: true });
+  });
+  await page.goto(`${origin}${SITE}the-last-train/index.html`);
+  await page.waitForFunction(() => window.train?.levels);
+  const said = await page.evaluate(() => {
+    train.go("hungry");
+    for (let n = 0; n < 9 && train.mode === "info"; n++) document.querySelector("#card .go").click();
+    const { state: s, level } = train,
+      i = level.line.findIndex((q) => q.what === "waits");
+    /* fast, with somebody at the fire, just before the first who waits; a garden and the last crumbs */
+    s.wagons[2].rooms = ["garden", "garden"];
+    Object.assign(s, { x: level.line[i].at - 2.5, next: i, gap: 45, speed: 1, food: 0.15 });
+    const all = [];
+    let now = "";
+    for (let n = 0; n < 600 && train.mode === "play" && !s.over; n++) {
+      s.gap = 45;
+      train.tick(0.05);
+      const t = document.getElementById("tip").textContent;
+      if (t !== now) all.push([n * 0.05, (now = t)]);
+    }
+    return all.filter(([, t]) => t);
+  });
+  const food = said.filter(([, t]) => t.startsWith("Nothing left to eat")),
+    i = said.findIndex(([, t]) => t.includes("waiting there!"));
+  check(food.length === 1, "that nothing is left to eat is said", food.length, "times:", JSON.stringify(said));
+  check(i >= 0, "nobody says that somebody waits by the line:", JSON.stringify(said));
+  check(
+    i >= 0 && said[i + 1]?.[0] - said[i][0] >= 2.9,
+    "the warning about somebody by the line is gone too soon:",
+    JSON.stringify(said),
+  );
+  await look("nothing left to eat");
+};
+
 /** The last train: somebody who had finished it finds more, and a crowd on a footbridge lands on the engine, more of them on a slow train. */
 const underTheFootbridge = async (page, check, look) => {
   await page.addInitScript(() => (window.requestAnimationFrame = () => 1));
@@ -12898,6 +12936,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "back at the station", size, false, backAtTheStation) });
   if (games.includes("the-last-train"))
     jobs.push({ run: (b) => visit(b, "under the footbridge", size, false, underTheFootbridge) });
+  if (games.includes("the-last-train"))
+    jobs.push({ run: (b) => visit(b, "nothing left to eat", size, false, nothingLeftToEat) });
   for (const g of games)
     if (JUST_WON[g])
       jobs.push({ run: (b) => visit(b, `won and gone ${g}`, size, false, unseen(goneBeforeTheCard(g))) });
