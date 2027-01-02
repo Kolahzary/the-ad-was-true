@@ -4,6 +4,7 @@ import {
   AIR,
   DT,
   FALL,
+  HARD_FALL,
   HIGH,
   LEAN,
   PULL,
@@ -17,7 +18,7 @@ import {
   type Race,
   type Rider,
 } from "./race";
-import { place, spotAt, type Cut, type Slide } from "./slide";
+import { BEFORE, LONG, SHORT, downTo, place, spotAt, type Cut, type Slide } from "./slide";
 
 export interface Skill {
   /** Seconds between seeing something and doing something about it. */
@@ -30,6 +31,10 @@ export interface Skill {
   greed: number;
   /** Takes the inside of bends. */
   line: number;
+  /** How often it takes the short way of a fork, 0 to 1. Not there: as often as it dares to jump. */
+  short?: number;
+  /** Or a plan: for each fork of the slide, whether it takes the short way. */
+  ways?: boolean[];
 }
 export const EASY: Skill = { late: 0.3, miss: 2.4, dare: 0.4, greed: 0.2, line: 0.35 },
   HARD: Skill = { late: 0.16, miss: 1.2, dare: 0.9, greed: 0.75, line: 0.9 },
@@ -50,6 +55,9 @@ export const computer = (skill: Skill, rnd: () => number): Finger => {
     drift = 0,
     wait = 0,
     now: Drag = [0, 0],
+    /** The fork it has thought about, and what it wants there. */
+    fork = -1,
+    short = false,
     seen: { t: number; x: number; z: number }[] = [];
   /** Where to land: parts of the slide below that the ring can be dragged to in time. */
   const choose = (g: Race, r: Rider) => {
@@ -61,12 +69,17 @@ export const computer = (skill: Skill, rnd: () => number): Finger => {
         const t = (r.vy + Math.sqrt(r.vy * r.vy + 2 * FALL * (r.y - p.y))) / FALL,
           far = Math.hypot(p.x - r.x - r.tx * t, p.z - r.z - r.tz * t),
           reach = Math.max(4, 0.36 * AIR * Math.max(0, t - skill.late - 0.2) ** 2);
-        if (far < reach * care) list.push({ x: p.x, y: p.y, z: p.z, good: gain * skill.greed - far });
+        /* without sparklers the rest takes about a fifth longer */
+        const cost =
+          r.fire && r.top - p.y > HARD_FALL - 0.5
+            ? (g.slide.length - downTo(g.slide, r.left)) * 0.07 * r.fire * skill.greed
+            : 0;
+        if (far < reach * care) list.push({ x: p.x, y: p.y, z: p.z, good: gain * skill.greed - far - cost });
       };
-    g.slide.spots.forEach((p, i) => i % 5 || p.gap || look(p, i / 2 - r.left));
+    g.slide.spots.forEach((p, i) => i % 5 || p.gap || look(p, downTo(g.slide, i / 2) - downTo(g.slide, r.left)));
     /* a trampoline is the safest place to fall to */
-    for (const p of g.slide.pads) look(p, p.to.s - r.left + 200);
-    look({ ...g.slide.pool, y: 0.3 }, g.slide.length - r.left);
+    for (const p of g.slide.pads) look(p, p.to.s - downTo(g.slide, r.left) + 200);
+    look({ ...g.slide.pool, y: 0.3 }, g.slide.length - downTo(g.slide, r.left));
     const best = list.sort((a, b) => b.good - a.good)[0];
     if (!best) return null;
     const a = rnd() * 6.3,
@@ -136,6 +149,16 @@ export const computer = (skill: Skill, rnd: () => number): Finger => {
       if (t.kind === "jet") want = t.u;
       else if (Math.abs(t.u - want) < 1.4) want = t.u + (t.u > 0 ? -1.6 : 1.6);
     }
+    const split = sl.forks.find((f) => f.at > r.s && f.at < r.s + 26);
+    if (split) {
+      if (fork !== split.at) {
+        fork = split.at;
+        short =
+          skill.ways?.[sl.forks.indexOf(split)] ??
+          rnd() < (skill.short ?? (sl.plan.ways?.[sl.forks.indexOf(split)] === false ? 0 : skill.dare));
+      }
+      want = split.side * (short ? BEFORE - SHORT : LONG - BEFORE) + drift * 0.5;
+    }
     want += (p.k * r.v * r.v * THROW) / PULL / (sl.plan.grip ?? 1);
     return [clamp(want - r.to, -12 * DT, 12 * DT), 0];
   };
@@ -156,6 +179,7 @@ export const tryCut = (sl: Slide, cut: Cut, skill: Skill, tries = 10) => {
       Object.assign(r, place(sl, r.s, r.u));
       let wet = 0,
         to = 0,
+        /* a sparkler that went out is missing all the way down */
         goal = sl.length;
       while (g.time < 60 && r.mode !== "done" && !(r.mode === "slide" && r.s >= goal)) {
         step(g, [finger(g, 0)]);
@@ -164,7 +188,7 @@ export const tryCut = (sl: Slide, cut: Cut, skill: Skill, tries = 10) => {
           if (e.what === "splash") wet++;
           if (each || spotAt(sl, r.left).gap) continue;
           if (e.what === "land") to ||= r.s;
-          if ((e.what === "land" || e.what === "back") && goal === sl.length) goal = r.s + 30;
+          if ((e.what === "land" || e.what === "back") && goal === sl.length && !sl.plan.fire) goal = r.s + 30;
         }
       }
       return { time: g.time, wet, to, s: r.mode === "done" ? sl.length : r.s };

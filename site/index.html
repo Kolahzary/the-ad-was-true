@@ -1387,7 +1387,7 @@
         const sheep = Object.keys(read("sheep")?.done ?? {}).length;
         set("shp", sheep ? t("{n} of {all} fields", { n: sheep, all: 45 }) : "");
         set("evo", sum(read("evorun")) ? t("{n} of {all} stars", { n: sum(read("evorun")), all: 81 }) : "");
-        set("sld", sum(read("twoslide")) ? t("{n} of {all} stars", { n: sum(read("twoslide")), all: 30 }) : "");
+        set("sld", sum(read("twoslide")) ? t("{n} of {all} stars", { n: sum(read("twoslide")), all: 60 }) : "");
         const fish = Object.keys(read("fish")?.done ?? {}).length;
         set("fsh", fish ? t("{n} of {all} seas", { n: fish, all: 35 }) : "");
         set("brb", sum(read("barber")) ? t("{n} of {all} stars", { n: sum(read("barber")), all: 84 }) : "");

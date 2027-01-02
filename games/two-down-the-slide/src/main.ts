@@ -11,12 +11,12 @@ import {
   starRow,
   t,
 } from "../../../shared/kit.ts";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { LOOKS, RINGS } from "./look";
 import { EASY, HARD, computer, seeded, type Finger, type Skill } from "./players";
 import { DT, newRace, step, type Drag, type Event, type Race } from "./race";
 import { load, store } from "./save";
-import { lay, type Slide } from "./slide";
+import { downTo, lay, type Slide } from "./slide";
 import { slides } from "./slides";
 import * as snd from "./sound";
 import * as world from "./world";
@@ -82,6 +82,11 @@ const time = (s: number) => t("{n} s", { n: figures(s.toFixed(1)) }),
 const hints = (i: number) => {
   const r = g.riders[i];
   if (mode !== "race" || !slide.plan.gold || r.mode === "done") return "";
+  const f = slide.forks.find((k) => k.at > r.s - 2 && k.at < r.s + 45);
+  if (r.mode === "slide" && f)
+    return f.side < 0
+      ? t("Two ways: short and narrow on the left, long and wide on the right.")
+      : t("Two ways: short and narrow on the right, long and wide on the left.");
   if (r.mode === "air") return t("Drag the ring onto the slide. Green: you land.");
   const c = slide.plan.cuts.find((k) => k.s > r.s - 3 && k.s < r.s + 34);
   if (r.mode !== "slide" || !c) return "";
@@ -95,12 +100,15 @@ const AHEAD: Record<string, string> = { high: "Nothing there", water: "Water", p
 const hud = () => {
   g.riders.forEach((r, i) => {
     ($("dot" + i) as HTMLElement).style.left =
-      clamp((r.mode === "done" ? slide.length : r.s) / slide.length, 0, 1) * 100 + "%";
+      clamp((r.mode === "done" ? slide.length : downTo(slide, r.s)) / slide.length, 0, 1) * 100 + "%";
   });
   for (const i of two ? [0, 1] : [0]) {
     const me = g.riders[i],
       it = g.riders[1 - i],
-      ahead = me.mode === "done" ? it.mode !== "done" || me.end < it.end : it.mode !== "done" && me.s >= it.s;
+      ahead =
+        me.mode === "done"
+          ? it.mode !== "done" || me.end < it.end
+          : it.mode !== "done" && downTo(slide, me.s) >= downTo(slide, it.s);
     put(part(i, "rank"), mode === "race" ? (ahead ? t("1st") : t("2nd")) : "");
     part(i, "rank").classList.toggle("first", ahead);
     put(part(i, "hint"), hints(i));
@@ -112,9 +120,7 @@ const hud = () => {
       !to
         ? ""
         : to.on === "slide"
-          ? to.gain < 0
-            ? far(Math.round(to.gain))
-            : gained(Math.round(to.gain))
+          ? `${to.gain < 0 ? far(Math.round(to.gain)) : gained(Math.round(to.gain))}${to.out ? `\n${t("The fire goes out")}` : ""}`
           : t(AHEAD[to.on]),
     );
     gain.classList.toggle("bad", !!to && (to.on === "high" || to.on === "water"));
@@ -133,10 +139,10 @@ const start = (n: number) => {
   for (const d of drag) d[0] = d[1] = 0;
   world.load(slide);
 };
-/** The computer gets better from slide to slide. */
+/** The computer gets better from slide to slide. In the second set, where there is more to think about, it begins at half again. */
 const rival = (n: number): Skill => {
-  const k = clamp(n / (slides.length - 2), 0, 1),
-    mix = (key: keyof Skill) => EASY[key] + (HARD[key] - EASY[key]) * k;
+  const k = n < 10 ? clamp(n / 8, 0, 1) : clamp(0.5 + (n - 10) / 18, 0, 1),
+    mix = (key: "late" | "miss" | "dare" | "greed" | "line") => EASY[key] + (HARD[key] - EASY[key]) * k;
   return { late: mix("late"), miss: mix("miss"), dare: mix("dare"), greed: mix("greed"), line: mix("line") };
 };
 const ask = (i: number) =>
@@ -251,6 +257,7 @@ const menu = () => {
       ? t("Races won: Ilse {a}, Otto {b}", { a, b })
       : t("One phone, one finger each")
     : t("{n} of {all} stars", { n: Object.values(save.done).reduce((x, y) => x + y, 0), all: slides.length * 3 });
+  if (!two) tellMore(save, (n) => t("{n} new slides are waiting!", { n }));
   $("go").textContent = t("Play slide {n}", { n: go + 1 });
   $("go").onclick = () => {
     snd.wake();
@@ -431,6 +438,12 @@ const happened = (e: Event) => {
     world.spray(r.x, r.y, r.z, ["#ff5a8a", "#ffd23f", "#fff"], 20, 6, 0.22);
     if (loud) snd.boing();
     say(i, t("Boing!"), "good", 700);
+  } else if (e.what === "torch") {
+    world.spray(r.x, r.y + 0.8, r.z, ["#ffd23f", "#ff8a1f", "#fff"], 22, 6, 0.18, 1.4);
+    if (loud) snd.jet();
+    say(i, t("All three burn!"), "good", 800);
+  } else if (e.what === "out") {
+    world.spray(r.x, r.y + 1, r.z, ["#dfe6f2", "#aab4c8"], 10, 2, 0.24);
   } else if (e.what === "bump") {
     world.spray(
       (g.riders[0].x + g.riders[1].x) / 2,

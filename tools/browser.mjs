@@ -1250,6 +1250,66 @@ const specialWishes = async (page, check, look) => {
   await page.evaluate(() => (bus.go("midday"), bus.tick(0.05)));
   await look("two bridges");
 };
+/** Two down the slide, the second set: an old save hears that there is more, a finger on one side takes the way on that side, and three
+ *  sparklers burn at the start. That they go out below a blue sign is in the test of the game. */
+const twoWays = async (page, check, look) => {
+  const game = `${origin}${SITE}two-down-the-slide/index.html`,
+    { width, height } = page.viewportSize();
+  await page.goto(game);
+  const old = Object.fromEntries(
+    (await page.evaluate(() => slide2.slides.slice(0, 10).map((p) => p.id))).map((id) => [id, 2]),
+  );
+  await page.evaluate(
+    (done) =>
+      (localStorage.twoslide = JSON.stringify({ done, best: { garden: 31.5 }, wins: [3, 1], two: false, seen: true })),
+    old,
+  );
+  await page.reload();
+  const total = await page.locator("#total").innerText();
+  check(total.includes("10 new slides are waiting!") && total.includes("20 of 60"), "the old save says", total);
+  await look("list");
+  for (const side of [1, -1]) {
+    await page.evaluate(() => slide2.menu());
+    await page.click('[data-id="fork"]');
+    const x = width / 2,
+      y = height * 0.75;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.waitForFunction(() => slide2.mode === "count");
+    await page.evaluate(() => {
+      while (slide2.mode === "count") slide2.run(0.5);
+      /* alone on the slide, a little before it parts */
+      const { slide, riders } = slide2.g;
+      riders[1].s = slide.length - 20;
+      Object.assign(riders[0], { s: slide.forks[0].at - 30, v: 8, u: 0, to: 0 });
+    });
+    if (side > 0) await look("board");
+    await page.mouse.move(x + side * width * 0.2, y, { steps: 4 });
+    await page.waitForFunction((side) => slide2.g.riders[0].to * side > 0.5, side);
+    const on = await page.evaluate(() => {
+      const { slide, riders } = slide2.g,
+        [f] = slide.forks;
+      for (let i = 0; i < 400 && riders[0].s < f.at; i++) slide2.tick(1 / 60, true);
+      return { short: riders[0].s >= f.from && riders[0].s <= f.to, side: f.side, mode: riders[0].mode };
+    });
+    check(on.mode === "slide" && on.short === (side === on.side), "a finger to the side", side, "took", on);
+    await page.mouse.up();
+  }
+  /* three sparklers burn, and there is a blue sign to look at */
+  const fire = await page.evaluate(() => {
+    slide2.start("sparks");
+    slide2.bots();
+    const { slide, riders } = slide2.g,
+      r = riders[0],
+      c = slide.plan.also.find((q) => q.s < 300),
+      first = r.fire;
+    Object.assign(r, { s: c.s - 12, v: 16, u: 0, to: 0 });
+    return { first, n: slide.plan.also.length };
+  });
+  check(fire.first === 3 && fire.n > 0, "the sparklers at the start", fire);
+  await look("blue sign");
+};
+
 /** Two down the slide: it waits for two fingers, each moves only its own ring, and the one opposite sits the other way round. */
 const twoFingers = async (page, check, look) => {
   await page.goto(`${origin}${SITE}two-down-the-slide/index.html`);
@@ -11864,7 +11924,10 @@ for (const size of SIZES) {
   if (games.includes("everything-fits"))
     jobs.push({ run: (b) => visit(b, "ad after a home", size, false, adAfterHome) });
   if (games.includes("two-down-the-slide"))
-    jobs.push({ few: true, run: (b) => visit(b, "two fingers", size, true, twoFingers) });
+    jobs.push(
+      { few: true, run: (b) => visit(b, "two fingers", size, true, twoFingers) },
+      { few: true, run: (b) => visit(b, "two ways", size, true, twoWays) },
+    );
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "whose room", size, false, whoseRoom) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "half a home", size, false, halfAHome) });
   if (games.includes("everything-fits")) jobs.push({ run: (b) => visit(b, "two floors", size, false, twoFloors) });
