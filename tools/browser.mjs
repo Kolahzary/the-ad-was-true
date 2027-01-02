@@ -1438,7 +1438,7 @@ const sponges = async (page, check, look) => {
   for (const [language, words] of [
     ["en", "nothing gets past it any more. Dig another way."],
     ["tr", "Başka bir yol kaz."],
-    ["fa", "یه راه دیگه بکن."],
+    ["fa", "یه راه دیگه باز کن."],
   ]) {
     await page.evaluate((l) => localStorage.setItem("language", JSON.stringify(l)), language);
     await page.reload();
