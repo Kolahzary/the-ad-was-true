@@ -7987,6 +7987,34 @@ const whatItWas = async (page, check, look) => {
     check(says.includes(size), `${bigger ? "bigger than" : "as big as"} the big one, and the card says`, says);
     await look(`lost by a ${by} ${bigger}`);
   }
+  /* a sting first, which is no bite, and then five bites, each with the sentence that is for it */
+  const after = await page.evaluate(() => {
+    const id = reef.ids.find((id) => {
+        reef.start(id);
+        const kinds = reef.s.fish.map((f) => f.kind);
+        return kinds.includes("hunter") && kinds.includes("jelly");
+      }),
+      says = [];
+    for (const kind of ["jelly", "hunter", "hunter", "hunter", "hunter", "hunter"]) {
+      const { s } = reef,
+        before = s.bites;
+      for (let n = 0; n < 400 && s.bites === before; n++) {
+        const f = s.fish.find((f) => f.kind === kind);
+        reef.pull = [0.1, 0];
+        Object.assign(s, { hearts: 9, safe: 0, size: 1, x: f.x, y: f.y });
+        reef.tick(0.02);
+      }
+      says.push(document.getElementById("say").textContent);
+    }
+    return [id, ...says];
+  });
+  check(
+    after[2]?.startsWith("Bleh!") &&
+      [3, 5, 6].every((n) => after[n].startsWith("Spat out again.")) &&
+      after[4].endsWith("the third time."),
+    "a sting and five bites say",
+    JSON.stringify(after),
+  );
 };
 /** Small fish, big sea: somebody who had finished it finds more seas, and the octopus makes it dark. */
 const blackInk = async (page, check, look) => {

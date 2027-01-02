@@ -47,6 +47,8 @@ let save: Save = { done: {}, whole: {}, pearl: {}, seen: false, today: { day: 0,
   falls = 0,
   /** What took the last heart. */
   hurtBy: "bite" | "sought" | "met" | "sting" | "net" = "bite",
+  /** How often somebody has bitten in this sea. Stings and nets don't count. */
+  tasted = 0,
   mouth = 0,
   grown = 0,
   jolt = 0,
@@ -141,6 +143,7 @@ const hud = () => {
 const set = (p: S.Plan, hearts = S.HEARTS) => {
   now = p;
   s = S.begin(p, 7 + Math.floor(Math.random() * 900), hearts);
+  tasted = 0;
   owed = mouth = grown = jolt = after = 0;
   waits = true;
   inked = false;
@@ -191,6 +194,7 @@ const note = (n: S.Note) => {
   }
   if (n.t === "bite" || n.t === "sting" || n.t === "net") {
     hurtBy = n.t === "bite" && n.dark ? n.dark : n.t;
+    if (n.t === "bite") tasted++;
     play(n.t === "bite" ? "bite" : "sting");
     jolt = 1;
     bits.burst(x, y, 22, [...FOAM, "#ff6fa3"], 170, -60, v.u * 0.13, 1, 0);
@@ -210,7 +214,7 @@ const note = (n: S.Note) => {
                       ? "Spat out again. Get out of sight, into the black ink."
                       : "Spat out again. Get out of sight, behind a rock or into the kelp.",
                     "You don't taste any better the third time.",
-                  ][s.bites % 3]
+                  ][tasted === 1 ? 0 : tasted === 3 ? 2 : 1]
                 : w?.kind === "spike"
                   ? "Thorns! Those are only soft from behind."
                   : w?.kind === "jelly"
