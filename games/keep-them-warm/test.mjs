@@ -341,6 +341,111 @@ for (const [n, l] of levels.entries()) {
   if (process.argv[2] === "table")
     console.log(`${lost} losses, ${far} need more than one hour back, slowest ${slow.toFixed(0)} ms`);
 }
+/* the card says that the storm did it only where that is true: the same moves in calm hours would have kept them warm until then */
+{
+  const d = P.dice(11),
+    says = { torn: 0, burst: 0, open: 0, fire: 0 };
+  let lost = 0,
+    silent = 0,
+    told = 0,
+    right = 0;
+  for (const l of levels)
+    for (let i = 0; i < 12; i++) {
+      const hours = [],
+        went = [];
+      let s = R.start(l);
+      while (!s.done) {
+        const all = R.choices(l, s),
+          log = [],
+          a = all[Math.floor(d() * all.length)];
+        hours.push(s);
+        s = R.step(l, s, a, log);
+        went.push({ a, log });
+      }
+      if (R.won(s)) continue;
+      lost++;
+      const to = R.lastGood(l, hours),
+        storm = R.stormTook(l, hours, went, to, s),
+        calm = { ...l, sky: l.sky.slice(0, hours[to].hour) + l.sky.slice(hours[to].hour).replace(/[LR]/g, ".") },
+        q = R.after(
+          calm,
+          hours[to],
+          went.slice(to).map((w) => w.a),
+        ),
+        blew = went
+          .slice(to)
+          .flatMap((w) => w.log)
+          .filter((e) => e.what === "hole" && e.at !== "roof" && e.room === s.frozen),
+        holes = blew.filter((e) => e.by === -3);
+      if (storm) {
+        says[storm.how]++;
+        says.fire += storm.fire;
+        if (storm.fire)
+          ok(
+            went.slice(to).some((w) => w.log.some((e) => e.what === "blown" && e.room === s.frozen)),
+            l.id,
+            "no storm blew the fire out",
+          );
+        if (storm.fire && q)
+          ok(
+            storm.warm <= q.rooms[s.frozen].warm - s.rooms[s.frozen].warm + went.length - to,
+            l.id,
+            "the fire wasn't worth",
+            storm.warm,
+          );
+        if (q) {
+          told++;
+          right += Math.abs(q.rooms[s.frozen].warm - s.rooms[s.frozen].warm - storm.warm) <= 1;
+        }
+        ok(!q || q.frozen < 0, l.id, "the card blames the storm, but they would have gone without it");
+        ok(
+          storm.warm > 0 && (storm.fire || storm.warm <= blew.reduce((n, e) => n - e.by, 0)),
+          l.id,
+          "the card says what the storm didn't take:",
+          storm.warm,
+        );
+        if (storm.how !== "open")
+          ok(
+            went.some((w) => w.log.some((e) => e.what === storm.how && e.room === s.frozen)),
+            l.id,
+            "nothing was",
+            storm.how,
+          );
+      } else if (q && q.frozen < 0) {
+        silent++;
+        ok(!holes.length, l.id, "a storm came in and decided it, and nobody says so");
+      }
+    }
+  ok(right >= told * 0.95, "the degrees are not the ones a quiet night would have kept:", right, "of", told);
+  ok(Math.min(...Object.values(says)) > 0, "a sentence about the storm that nobody reads:", JSON.stringify(says));
+  if (process.argv[2] === "table")
+    console.log(
+      `${lost} careless losses, the storm did it:`,
+      says,
+      "without a hole:",
+      silent,
+      "degrees right:",
+      right,
+      "of",
+      told,
+    );
+}
+/* the door that a storm pushed open stays open, and an hour later the wind comes in through it: that is the storm's work, too */
+{
+  const l = levels.find((l) => l.id === "two-doors"),
+    hours = [],
+    went = [];
+  let s = R.start(l);
+  while (!s.done) {
+    const log = [],
+      a = { do: "wait" };
+    hours.push(s);
+    s = R.step(l, s, a, log);
+    went.push({ a, log });
+  }
+  const storm = R.stormTook(l, hours, went, 0, s);
+  ok(storm?.how === "burst" && storm.warm === 5, "two doors, only waiting:", JSON.stringify(storm));
+}
 ok(cards.length === known.size, "cards that no night shows:", cards.filter((k) => !known.has(k)).join());
 if (bad) {
   console.log(`keep-them-warm: ${bad} things are wrong`);
