@@ -1,5 +1,18 @@
 // The last chest: the thumb that steers, the numbers on the screen, the cards, the list of nights and the fake ad. Rules in rules.ts, picture in world.ts.
-import { $, chaptersOf, figures, fonts, frames, levelList, settle, show, starRow, still, t } from "../../../shared/kit";
+import {
+  $,
+  chaptersOf,
+  figures,
+  fingers,
+  fonts,
+  frames,
+  levelList,
+  settle,
+  show,
+  starRow,
+  still,
+  t,
+} from "../../../shared/kit";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as snd from "../../mind-the-gap/src/sound";
 import { AD, chapters, levels } from "./levels";
@@ -204,6 +217,8 @@ const pause = () => {
   card(
     `<h2>${t(level.name)}</h2><p>${t(level.hint)}</p>${RULES()}<button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Again")}</button><button id="lv">${t("Nights")}</button><button data-all>${t("All games")}</button></div>`,
   );
+  /* the thumb was still steering: a tap meant for the road presses nothing */
+  if (drawing()) settle($("card"));
   $("on").onclick = resume;
   $("ag").onclick = () => start(level.id, true);
   $("lv").onclick = menu;
@@ -337,6 +352,7 @@ const thumb = () => {
   ($("stick").firstElementChild as HTMLElement).style.transform =
     `translate(${stick.px - stick.x}px,${stick.py - stick.y}px)`;
 };
+const drawing = fingers(cv);
 const drop = () => {
   stick = null;
   thumb();
