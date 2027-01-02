@@ -8028,32 +8028,47 @@ const blackInk = async (page, check, look) => {
   check(await fits(), "the rules leave the screen");
   await look("the rules with an octopus");
   /* somebody was after you before it got dark. Whoever waits in the ink is bitten there, and hears why, also on the card at the end */
-  for (const hearts of [3, 1]) {
-    const bitten = await page.evaluate((hearts) => {
-      reef.start(reef.ids[25]);
-      const { s } = reef,
-        o = s.fish.find((f) => f.kind === "octopus"),
-        h = s.fish.find((f) => f.kind === "hunter");
-      Object.assign(s, { x: o.x, y: o.y, safe: 0, hearts });
-      reef.pull = [0.01, 0];
-      reef.tick(0.05);
-      Object.assign(h, { x: o.x + 1.6, y: o.y, a: Math.PI, mood: "hunt", t: 7, tx: o.x, ty: o.y });
-      for (let n = 0; n < 60 && s.hearts === hearts; n++) reef.tick(0.05);
-      const says = document.getElementById("say").textContent;
-      for (let n = 0; n < 80 && s.over; n++) reef.tick(0.05);
-      return { left: s.hearts, ink: s.ink.length, says, card: document.getElementById("card").textContent };
-    }, hearts);
+  for (const [hearts, mood] of [
+    [3, "hunt"],
+    [1, "hunt"],
+    [3, "calm"],
+    [1, "calm"],
+  ]) {
+    const sought = mood === "hunt";
+    const bitten = await page.evaluate(
+      ([hearts, mood]) => {
+        reef.start(reef.ids[25]);
+        const { s } = reef,
+          o = s.fish.find((f) => f.kind === "octopus"),
+          h = s.fish.find((f) => f.kind === "hunter");
+        Object.assign(s, { x: o.x, y: o.y, safe: 0, hearts });
+        reef.pull = [0.01, 0];
+        reef.tick(0.05);
+        Object.assign(h, { x: o.x + 1.6, y: o.y, a: Math.PI, mood, t: 7, tx: o.x, ty: o.y });
+        /* on a round that leads through the cloud */
+        if (mood === "calm")
+          h.ends = [
+            [o.x, o.y],
+            [o.x, o.y],
+          ];
+        for (let n = 0; n < 60 && s.hearts === hearts; n++) reef.tick(0.05);
+        const says = document.getElementById("say").textContent;
+        for (let n = 0; n < 80 && s.over; n++) reef.tick(0.05);
+        return { left: s.hearts, ink: s.ink.length, says, card: document.getElementById("card").textContent };
+      },
+      [hearts, mood],
+    );
     check(bitten.left === hearts - 1 && bitten.ink, "nobody comes into the ink", JSON.stringify(bitten));
     check(
       hearts > 1
-        ? bitten.says.startsWith("They came to look where they saw you last.")
-        : bitten.card.includes("and you were still there"),
+        ? bitten.says.startsWith(sought ? "They came to look where they saw you last." : "Nobody saw you in there, but")
+        : bitten.card.includes(sought ? "and you were still there" : "but somebody bumped into you"),
       "bitten in the ink, and it says",
       JSON.stringify(bitten),
     );
     if (hearts === 1) await still();
     check(hearts > 1 || (await fits()), "the card at the end leaves the screen");
-    await look(hearts > 1 ? "bitten in the ink" : "lost in the ink");
+    await look(`${hearts > 1 ? "bitten" : "lost"} in the ink${sought ? "" : " by chance"}`);
   }
   /* every new sea, as it begins */
   for (const i of [26, 27, 28, 29, 30, 31, 32, 33, 34]) {

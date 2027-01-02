@@ -225,9 +225,31 @@ const no = (...a) => (bad++, console.error("  ", ...a)),
       S.step(s, away ? -0.4 : 0, away ? -1 : 0, 0.05, (k) => k.t === "bite" && bites.push(k.dark));
     is(
       bites.join(),
-      away ? "" : "true",
+      away ? "" : "sought",
       away ? "whoever swims on isn't bitten" : "whoever waits in the ink is bitten there",
     );
+  }
+  /* somebody on their round knows nothing of you, and bumps into you all the same */
+  {
+    const s = big(
+        tank(["............", "............", "...@o...B...", "............", "............"], {
+          hunters: { A: 6, B: 5 },
+        }),
+        1,
+      ),
+      b = s.fish.find((f) => f.kind === "hunter" && !f.boss),
+      bites = [];
+    Object.assign(b, {
+      a: 0,
+      ends: [
+        [1.5, 2.5],
+        [1.5, 2.5],
+      ],
+      leg: 0,
+    });
+    s.safe = 0;
+    for (let n = 0; n < 100; n++) S.step(s, 0, 0, 0.05, (k) => k.t === "bite" && bites.push(k.dark));
+    is(bites[0], "met", "somebody on their round bumps into you");
   }
   /* what stings, stings in the dark too */
   const j = tank(["@.o..j......"]);

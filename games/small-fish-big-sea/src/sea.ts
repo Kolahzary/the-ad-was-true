@@ -79,8 +79,8 @@ export type Note = {
   y: number;
   n: number;
   who?: Fish;
-  /** In the ink: nobody saw you there, they only came to look. */
-  dark?: boolean;
+  /** In the ink, where nobody sees you: did they come to look for you, or did they only bump into you on their round? */
+  dark?: "sought" | "met";
 };
 const chance = (s: Sea) => {
   s.seed = (Math.imul(s.seed, 1103515245) + 12345) & 0x7fffffff;
@@ -389,7 +389,12 @@ export const step = (s: Sea, dx: number, dy: number, dt: number, note: (n: Note)
     s.hearts--;
     s.bites++;
     s.safe = 2.8;
-    note({ t, x: s.x, y: s.y, n: s.hearts, who: f ?? undefined, dark: black(s, s.x, s.y, s.x, s.y) });
+    const dark = !black(s, s.x, s.y, s.x, s.y)
+      ? undefined
+      : f?.mood === "lost" || f?.mood === "hunt"
+        ? "sought"
+        : "met";
+    note({ t, x: s.x, y: s.y, n: s.hearts, who: f ?? undefined, dark });
     if (f && (f.kind === "hunter" || f.kind === "shark")) {
       f.mood = "bleh";
       f.t = 5;

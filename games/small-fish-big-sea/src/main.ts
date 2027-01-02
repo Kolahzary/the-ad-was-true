@@ -46,7 +46,7 @@ let save: Save = { done: {}, whole: {}, pearl: {}, seen: false, today: { day: 0,
   inked = false,
   falls = 0,
   /** What took the last heart. */
-  hurtBy: "bite" | "dark" | "sting" | "net" = "bite",
+  hurtBy: "bite" | "sought" | "met" | "sting" | "net" = "bite",
   mouth = 0,
   grown = 0,
   jolt = 0,
@@ -190,7 +190,7 @@ const note = (n: S.Note) => {
     }
   }
   if (n.t === "bite" || n.t === "sting" || n.t === "net") {
-    hurtBy = n.t === "bite" && n.dark ? "dark" : n.t;
+    hurtBy = n.t === "bite" && n.dark ? n.dark : n.t;
     play(n.t === "bite" ? "bite" : "sting");
     jolt = 1;
     bits.burst(x, y, 22, [...FOAM, "#ff6fa3"], 170, -60, v.u * 0.13, 1, 0);
@@ -199,21 +199,23 @@ const note = (n: S.Note) => {
       say(
         n.t === "net"
           ? "The net! You are too big to slip through now."
-          : hurtBy === "dark"
+          : hurtBy === "sought"
             ? "They came to look where they saw you last. Don't wait in there, swim on."
-            : n.t === "bite"
-              ? [
-                  "Bleh! You taste of shrimp, and are spat out again.",
-                  has("o") && !has("k")
-                    ? "Spat out again. Get out of sight, into the black ink."
-                    : "Spat out again. Get out of sight, behind a rock or into the kelp.",
-                  "You don't taste any better the third time.",
-                ][s.bites % 3]
-              : w?.kind === "spike"
-                ? "Thorns! Those are only soft from behind."
-                : w?.kind === "jelly"
-                  ? "Jellyfish sting, no matter how big you are."
-                  : "That was a sea urchin. Nobody eats those.",
+            : hurtBy === "met"
+              ? "Nobody saw you in there, but somebody bumped into you. Don't wait in there, swim on."
+              : n.t === "bite"
+                ? [
+                    "Bleh! You taste of shrimp, and are spat out again.",
+                    has("o") && !has("k")
+                      ? "Spat out again. Get out of sight, into the black ink."
+                      : "Spat out again. Get out of sight, behind a rock or into the kelp.",
+                    "You don't taste any better the third time.",
+                  ][s.bites % 3]
+                : w?.kind === "spike"
+                  ? "Thorns! Those are only soft from behind."
+                  : w?.kind === "jelly"
+                    ? "Jellyfish sting, no matter how big you are."
+                    : "That was a sea urchin. Nobody eats those.",
         3.5,
       );
     }
@@ -251,7 +253,11 @@ const LOST = {
     "Even small fish need a break. Then on.",
     "You float home on your back, and think of a better way.",
   ],
-  dark: [
+  met: [
+    "Spat out for good",
+    "Nobody saw you in the dark, but somebody bumped into you. Make it dark, and then be somewhere else.",
+  ],
+  sought: [
     "Spat out for good",
     "They came to look where they saw you last, and you were still there. Make it dark, and then be somewhere else.",
   ],

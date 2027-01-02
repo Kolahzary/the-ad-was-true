@@ -1045,7 +1045,7 @@ export const CHAPTERS: { title: string; blurb: string; seas: Plan[] }[] = [
         id: "f2",
         name: "The black river",
         foe: "Dapper Dan",
-        first: "The stream takes the ink along. Stay in the cloud, and it takes you along too.",
+        first: "The stream takes the ink along. Swim with it, and you stay in the dark.",
         hunters: { A: 4, B: 5, C: 4, D: 3 },
         map: [
           "####........####",
