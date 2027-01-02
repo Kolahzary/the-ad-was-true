@@ -170,6 +170,7 @@ const last = (page) => page.evaluate(() => JSON.parse(localStorage.lastGame ?? "
 const play = async (page, game) => {
   if (game === "picnic-panic") {
     /* no menu here: the first wave comes when something is built, later ones wait for the button */
+    await page.waitForFunction(() => window.picnic);
     if (await page.locator("#pGo").isVisible()) await page.click("#pGo");
     await page.evaluate(() => {
       const i = picnic.G.tw.indexOf(null);
@@ -7307,6 +7308,53 @@ const signPrices = async (page, check, look) => {
   await page.waitForTimeout(400);
   await look("first map");
 };
+/** The winter clearing: in the pause one reads on every map what the big lantern still waits for, and it gets less. */
+const lanternWaits = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}the-winter-clearing/index.html`);
+  await page.waitForFunction(() => window.glade?.draw);
+  for (const i of [3, 0]) {
+    await page.evaluate((i) => glade.start(glade.maps[i].id, true), i);
+    const list = async () => {
+        await page.click("#home");
+        /* it slides in */
+        await page.evaluate(() =>
+          Promise.all(
+            document
+              .getElementById("card")
+              .getAnimations()
+              .map((a) => a.finished),
+          ),
+        );
+        check(
+          (await page.textContent("#card")).includes("The big lantern still waits for"),
+          i,
+          "the pause says nothing",
+        );
+        const all = await page.locator("#card .asks li").allTextContents();
+        /* nothing is cut off at the side */
+        check(await page.evaluate(() => document.getElementById("card").scrollWidth <= innerWidth), i, "too wide");
+        return all;
+      },
+      first = await list(),
+      wanted = await page.evaluate(() => glade.world.c.signs.find((q) => q.last).after.length);
+    check(first.length === wanted + 1, i, "waits for", first);
+    await look(`map ${i + 1}`);
+    await page.click("#on");
+    /* all of it but one thing */
+    await page.evaluate(() => {
+      const { world: w, rules: R } = glade;
+      w.s.done.push(
+        ...R.missing(w)
+          .slice(1)
+          .map((q) => q.id),
+      );
+    });
+    const then = await list();
+    check(then.length === 2 && then[0] === first[0], i, "when one thing is missing it says", then);
+    await look(`map ${i + 1} later`);
+    await page.click("#on");
+  }
+};
 /** The winter clearing, the last three maps: logs swim to the mill, whoever is hungry says so, and the sledge buys at dusk. */
 const lastMaps = async (page, check, look) => {
   await page.goto(`${origin}${SITE}the-winter-clearing/index.html`);
@@ -7954,6 +8002,44 @@ const squashingOn = async (page, check, look) => {
       check((await card()) !== title, `${what}, button ${i + 1}: does nothing afterwards`);
     }
   }
+};
+
+/** Picnic Panic: whoever has the biggest bottles on every plate is not offered coins for the next try, because they can't help. */
+const richEnough = async (page, check, look) => {
+  const lose = async (lv, coins) => {
+    await page.goto(`${origin}${SITE}picnic-panic/index.html`);
+    await page.waitForFunction(() => window.picnic);
+    await page.evaluate(
+      ([lv, coins]) => {
+        const tw = picnic.PLATES.map((_, i) => [["ketchup", "popcorn", "slushie", "mustard"][i % 4], lv]);
+        picnic.newGame({ wave: 25, coins, lost: 2, perks: {}, started: true, endless: true, tw });
+        picnic.G.over = "lose";
+        picnic.FX.lose();
+      },
+      [lv, coins],
+    );
+    await page.waitForSelector("#eMain");
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getElementById("modal")
+          .getAnimations({ subtree: true })
+          .map((a) => a.finished),
+      ),
+    );
+    await look(`bottles at ${lv}, ${coins} coins`);
+    return [await page.textContent("#eMain"), (await page.textContent("#modal")).includes("more wouldn't help")];
+  };
+  for (const [lv, coins, button, words] of [
+    [5, 19737, "Retry wave 25", true],
+    [4, 100, "Retry wave 25 with +1000 coins", false],
+  ]) {
+    const [b, w] = await lose(lv, coins);
+    check(b === button && w === words, `bottles at ${lv} and ${coins} coins:`, b, w);
+  }
+  /* and it goes on with what was there */
+  await page.click("#eMain");
+  check((await page.evaluate(() => picnic.G.coins)) === 1100, "the coins that were promised don't come");
 };
 
 /** Save the dog: "The ink pot is empty" can be read: it stays while the finger still moves, and when it lets go. */
@@ -10106,6 +10192,8 @@ for (const size of SIZES) {
   if (games.includes("the-winter-clearing"))
     jobs.push({ run: (b) => visit(b, "sign prices", size, false, signPrices) });
   if (games.includes("the-winter-clearing")) jobs.push({ run: (b) => visit(b, "last maps", size, false, lastMaps) });
+  if (games.includes("the-winter-clearing"))
+    jobs.push({ run: (b) => visit(b, "what is missing", size, false, lanternWaits) });
   if (games.includes("the-winter-clearing") && games.includes("the-plague-doctor"))
     jobs.push({ run: (b) => visit(b, "kept days", size, false, keptDays) });
   if (games.includes("hold-the-path")) jobs.push({ run: (b) => visit(b, "who am I", size, false, whoAmI) });
@@ -10118,6 +10206,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "squashing on", size, false, squashingOn) });
+  if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "rich enough", size, false, richEnough) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "last tables", size, false, lastTables) });
   if (games.includes("drive-the-digger"))
     jobs.push(
