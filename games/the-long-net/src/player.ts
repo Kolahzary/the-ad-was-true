@@ -78,8 +78,9 @@ export const careless = (wide = 4.4, deep = 5.2, fast = 0.85): Player => {
     return [x * fast, z * fast];
   };
 };
-/** Looks for the loop with the most fish and nothing in the way, swims it, and does on land what the arrow says. */
-export const careful = (): Player => {
+/** Looks for the loop with the most fish and nothing in the way, swims it, and does on land what the arrow says.
+    `near`: how close to each point of its way, for a hand that is late. */
+export const careful = (near = 0.8): Player => {
   let way: Spot[] | null = null,
     i = 0,
     score = 0;
@@ -141,7 +142,7 @@ export const careful = (): Player => {
       i = Math.hypot(c.you.x + 5, c.you.z) > 1.6 ? 2 : 0;
     }
     if (c.net.tight > 0.8) i = way.length - 1;
-    while (i < way.length - 1 && Math.hypot(way[i].x - c.you.x, way[i].z - c.you.z) < 0.8) i++;
+    while (i < way.length - 1 && Math.hypot(way[i].x - c.you.x, way[i].z - c.you.z) < near) i++;
     return round(c, towards(c, way[i], 0.05));
   };
 };

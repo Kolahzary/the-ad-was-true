@@ -24,8 +24,9 @@ export interface Day {
   seals?: number;
   /** Seconds between one big shoal and the next. */
   shoal?: number;
-  /** Gulls that know where a shoal comes up: seconds from one to the next, how long it stays, how many fish, and the places (x, z) by turns. */
-  gulls?: { every: number; stay: number; n: number; at: [number, number][] };
+  /** Gulls that know where a shoal comes up: seconds from one to the next, how long it stays, how many fish, and the places (x, z) by turns.
+   *  shown: the arrow leads round them. Only where they are new, later one has to look for oneself. */
+  gulls?: { every: number; stay: number; n: number; at: [number, number][]; shown?: boolean };
   /** Clouds of little ones, x and z of their middle and how many. In the net each takes the place of a grown one. */
   little?: [number, number, number][];
   /** Jellyfish that drift by. One in the net spoils half of it. */
@@ -46,7 +47,9 @@ export interface Chapter {
 const river: Thing[] = ["net", "mate", "ice"],
   kitchen: Thing[] = [...river, "kitchen"],
   crew: Thing[] = [...kitchen, "belt", "cook"],
-  all: Thing[] = [...crew, "fins", "fire", "rope"];
+  all: Thing[] = [...crew, "fins", "fire", "rope"],
+  /** In the second winter the last gate stands open. */
+  later: Thing[] = [...all, "grill"];
 
 export const chapters: Chapter[] = [
   {
@@ -249,7 +252,7 @@ export const chapters: Chapter[] = [
         id: "gulls",
         name: "Gulls",
         tip: "Where the gulls circle, a shoal comes up a moment later. Be there with the net.",
-        has: [...crew, "fins"],
+        has: [...crew, "fins", "grill"],
         signs: [["fire", 200]],
         fish: 110,
         soup: 60,
@@ -259,6 +262,7 @@ export const chapters: Chapter[] = [
         gulls: {
           every: 20,
           stay: 7,
+          shown: true,
           n: 130,
           at: [
             [4, -8.6],
@@ -273,7 +277,7 @@ export const chapters: Chapter[] = [
         id: "between",
         name: "Between the stones",
         tip: "The shoal feeds beside a stone. Go round the fish, not round the stone.",
-        has: [...crew, "fins", "fire"],
+        has: [...crew, "fins", "fire", "grill"],
         signs: [["rope", 250]],
         fish: 130,
         soup: 60,
@@ -294,13 +298,13 @@ export const chapters: Chapter[] = [
             [-4.4, -9],
           ],
         },
-        stars: [155, 240],
+        stars: [175, 260],
       },
       {
         id: "little",
         name: "The little ones",
         tip: "Little fish take the room of the big ones. Keep their clouds out of the net.",
-        has: all,
+        has: later,
         signs: [],
         fish: 150,
         soup: 80,
@@ -317,7 +321,7 @@ export const chapters: Chapter[] = [
         id: "near",
         name: "Near and far",
         tip: "One shoal near, one far out. The far one is bigger, and the way is long.",
-        has: all,
+        has: later,
         signs: [],
         fish: 140,
         soup: 70,
@@ -346,7 +350,7 @@ export const chapters: Chapter[] = [
         id: "jelly",
         name: "Violet bells",
         tip: "One jellyfish in the net spoils half of it. They drift by: find the gap.",
-        has: all,
+        has: later,
         signs: [],
         fish: 150,
         soup: 80,
@@ -360,7 +364,7 @@ export const chapters: Chapter[] = [
         id: "old",
         name: "The old one",
         tip: "It sees you and swims off. Go far round it, and close the net behind it.",
-        has: all,
+        has: later,
         signs: [],
         fish: 140,
         soup: 80,
@@ -374,7 +378,7 @@ export const chapters: Chapter[] = [
         id: "beside",
         name: "Side by side",
         tip: "The shoal comes up right beside the little ones. Take the one and leave the other.",
-        has: all,
+        has: later,
         signs: [],
         fish: 140,
         soup: 80,
@@ -401,7 +405,7 @@ export const chapters: Chapter[] = [
         id: "great",
         name: "The long way home",
         tip: "Gulls, stones, the stream, and the old one somewhere below.",
-        has: all,
+        has: later,
         signs: [],
         fish: 169,
         soup: 110,

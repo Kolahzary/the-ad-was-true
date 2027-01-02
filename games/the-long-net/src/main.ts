@@ -110,6 +110,8 @@ const over = () => {
   letGo();
   const n = starsOf(camp),
     to = days[days.indexOf(day) + 1],
+    /* the gate that never opens in the ad, and the end of the second winter */
+    feast = !to || day.signs.some(([w]) => w === "grill"),
     c = camp;
   save.done[day.id] = Math.max(save.done[day.id] ?? 0, n);
   save.now = null;
@@ -117,8 +119,7 @@ const over = () => {
   store(save);
   snd.play("won");
   wait = 1.7;
-  if (!to) {
-    /* the gate that never opens in the ad */
+  if (feast) {
     scene.feast();
     snd.air.light = "feast";
     note(t("Everybody comes to the fire."), 5);
@@ -129,10 +130,12 @@ const over = () => {
     /* the list begins with the time for three stars: with two of them that one is next, with one the other */
     const want = day.stars[2 - n];
     card(
-      `<div class="st big">${starRow(n)}</div><h2>${t(to ? "Nobody is hungry" : "Nobody is hungry any more")}</h2><p>${t(
-        to
+      `<div class="st big">${starRow(n)}</div><h2>${t(feast ? "Nobody is hungry any more" : "Nobody is hungry")}</h2><p>${t(
+        !feast
           ? "<b>{people}</b> people have eaten, after {time}. Your best net held {n} fish."
-          : "The last gate is open, and the whole camp sits round one fire. In the ad nobody ever got to see that. Your time today: {time}.",
+          : !to
+            ? "Two winters, and nobody went home hungry. They sit round the fire, and the old one gets a little bigger in every story. Your time today: {time}."
+            : "The last gate is open, and the whole camp sits round one fire. In the ad nobody ever got to see that. Your time today: {time}.",
         { people: day.fish + day.soup, time: clockText(c.t), n: c.best },
       )}</p>${n < 3 ? `<p class="tip">${t(n === 2 ? "Three stars: be done after {time}." : "Two stars: be done after {time}.", { time: clockText(want ?? day.stars[1]) })}</p>` : ""}${to ? `<button class="go" id="nx">${t("Next day")}</button>` : `<button class="go" id="nx">${t("All days")}</button>`}<div class="two"><button id="ag">${t("Play again")}</button><button id="lv">${t("All days")}</button></div>`,
     );

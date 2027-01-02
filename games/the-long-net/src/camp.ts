@@ -612,9 +612,19 @@ const inWater = (c: Camp, dt: number, wx: number) => {
     c.ev.push({ e: "home" });
   }
 };
+/** Are there gulls that the arrow leads to? */
+const seen = (c: Camp) => !!c.day.gulls?.shown && (c.gulls.up || c.gulls.t < GULLS);
 /** The arrow points out to the left first, and then along the far side. */
 const wayRound = (c: Camp): Spot => {
-  const deep = Math.max(beachOf(c) + 1.2, -c.net.max * 0.31);
+  const deep = Math.max(beachOf(c) + 1.2, -c.net.max * 0.31),
+    g = c.gulls;
+  /* round the gulls as long as they are there, if the net is long enough for it */
+  if (seen(c)) {
+    const far = Math.max(deep, g.z - 2.4);
+    return c.net.leg
+      ? { x: g.x + 1.6, z: far }
+      : { x: Math.max(-8, Math.min(-5.6, g.x - 2.8)), z: Math.max(deep, g.z) };
+  }
   return c.net.leg ? { x: 0.9, z: deep } : { x: -6.2, z: deep * 0.6 };
 };
 /** With full arms nobody can swim: fish go back on the pile, bowls on the table. */
@@ -957,7 +967,7 @@ export const advice = (c: Camp): { say: Say; goal: Spot | null; sign?: Sign } =>
     /* so many of them that hardly anybody else gets in */
     if (net.small > 6) return { say: "little", goal: on };
     if (wide || net.leg === 2) return { say: "good", goal: RIGHT };
-    return { say: c.day.gulls && (c.gulls.up || c.gulls.t < GULLS) ? "gulls" : "swim", goal: wayRound(c) };
+    return { say: seen(c) ? "gulls" : "swim", goal: wayRound(c) };
   }
   const hungry = c.fish.left > 0,
     cooks = c.own.has("kitchen"),
