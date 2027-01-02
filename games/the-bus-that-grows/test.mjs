@@ -289,7 +289,7 @@ const table = process.argv[2] === "table",
             return {
               t: s.over === "done" ? s.t : 999,
               /* gave away the last thing that somebody still needs */
-              gone: s.people.some((p) => p.is === "wait" && !R.room(s, p.who)),
+              gone: s.people.some((p) => p.is === "wait" && ["view", "piano"].includes(p.who) && !R.room(s, p.who)),
               sad: s.people.filter((p) => p.sad).length,
               bumps: s.bumps,
               stars: R.stars(d, s),
@@ -307,7 +307,7 @@ const table = process.argv[2] === "table",
           name = `${n + 1}-${i + 1} ${d.id}`,
           first = Math.min(think.t, some.t);
         for (const r of [best, think, some]) assert(r.t < 999, `${d.id}: somebody is stuck`);
-        assert(near.t < 999 || near.gone, `${d.id}: somebody is stuck`);
+        assert(near.t < 999 || (n > 7 && near.gone), `${d.id}: somebody is stuck`);
         if (table)
           lines.push([
             levels.indexOf(d),
