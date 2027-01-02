@@ -1,5 +1,5 @@
 {
-  "The ship, cut open. Drag somebody into another bed. A tap says who it is.": "Boydan kesilmiş bir gemi. Birini başka bir yatağa sürükle. Dokununca kim olduğunu söyler.",
+  "The ship, cut open. Drag somebody into another bed. A tap says who it is.": "İçi görünen bir gemi. Birini başka bir yatağa sürükle. Dokununca kim olduğunu söyler.",
   "Pause": "Duraklat",
   "Take back": "Geri al",
   "Quiet nights at sea": "Bu Gemide Uyku Yok",
@@ -26,8 +26,8 @@
   "A fan breaks.": "Bir vantilatör bozuluyor.",
   "A porthole breaks.": "Bir lomboz çatlıyor.",
   "This bed is kept: {name} comes on {day}.": "Bu yatak {name} için: {day} günü geliyor.",
-  "There are too few good nights left for {name}'s exam.": "Artık {name} için sınava yetecek gece kalmadı.",
-  "Then there are too few good nights left for {name}'s exam.": "O zaman {name} için sınava yetecek gece kalmaz.",
+  "There are too few good nights left for {name}'s exam.": "Artık {name} için sınava yetecek rahat gece kalmadı.",
+  "Then there are too few good nights left for {name}'s exam.": "O zaman {name} için sınava yetecek rahat gece kalmaz.",
   "No money left for the soup.": "Çorbaya para kalmıyor.",
   "Everybody will sleep well tonight.": "Bu gece herkes rahat uyuyacak.",
   "{n} of {all} hearts left": "{n} / {all} kalp kaldı",
@@ -46,7 +46,7 @@
   "New": "Yeni",
   "all week": "hafta boyu",
   "Nothing to mend tonight.": "Bu gece tamirlik bir şey yok.",
-  "Not enough for both. Tap the first one again to give it back.": "İkisine birden paran yetmiyor. İlkinden vazgeçmek için ona tekrar dokun.",
+  "Not enough for both. Tap the first one again to give it back.": "İkisine birden paran yetmiyor. Vazgeçmek için ilkine tekrar dokun.",
   "There isn't enough money for that.": "Buna paran yetmiyor.",
   "You go on where you stopped.": "Kaldığın yerden devam ediyorsun.",
   "Only one change an evening, so {a} goes back.": "Her akşam tek değişiklik: {a} yerine döndü.",
@@ -77,7 +77,7 @@
   "Not one bad night. Everybody walks ashore wide awake.": "Tek bir kötü gece bile olmadı. Herkes gemiden dinç iniyor.",
   "Only one heart lost. Everybody walks ashore.": "Sadece bir kalp gitti. Herkes sağ salim indi.",
   "{n} hearts lost, but everybody walks ashore.": "{n} kalp gitti ama herkes sağ salim indi.",
-  "It can't be done with fewer: that is the best there is.": "Daha azıyla olmaz: bundan iyisi yok.",
+  "It can't be done with fewer: that is the best there is.": "Daha az kayıpla bitmez: bundan iyisi yok.",
   "On {day} evening a better week was still possible.": "{day} akşamı haftayı hâlâ daha iyi bitirebilirdin.",
   "On {day} evening a better week was still possible, with only {n} of your coins.": "{day} akşamı sadece {n} altınla haftayı daha iyi bitirebilirdin.",
   "On {day} evening a better week was still possible, without buying anything.": "{day} akşamı hiçbir şey almadan haftayı daha iyi bitirebilirdin.",
@@ -141,7 +141,7 @@
   "Past Alfons, and nobody wakes up": "Alfons'un yanından parmak ucunda",
   "On Wednesday only the lowest cabin is dry.": "Çarşamba günü sadece en alttaki kamara kuru.",
   "Chewing gum holds till morning": "Sakız sabaha kadar dayanır",
-  "Gum holds till morning, a new one all week.": "Sakız sabaha kadar dayanır, yenisi bütün hafta.",
+  "Gum holds till morning, a new one all week.": "Sakız sabaha kadar dayanır, yeni lomboz bütün hafta.",
   "Not everybody can sleep well": "Herkese rahat uyku yok",
   "Only two coins, and it rains tomorrow.": "Sadece iki altın var, yarın da yağmur.",
   "Other weather every night": "Her gece başka hava",
@@ -155,5 +155,5 @@
   "Gum or a new one?": "Sakız mı, yenisi mi?",
   "Now there is a little money. But the soup costs nearly everything that comes in.": "Artık biraz para var. Ama gelenin neredeyse hepsi çorbaya gidiyor.",
   "Coming and going": "Binenler, inenler",
-  "People come aboard and go ashore, and things break in the middle of the week. The calendar knows when.": "Kimi biniyor, kimi iniyor, hafta ortasında bir şeyler bozuluyor. Ne zaman olacağını takvim bilir."
+  "People come aboard and go ashore, and things break in the middle of the week. The calendar knows when.": "Kimi biniyor, kimi iniyor, hafta ortasında bir şeyler bozuluyor. Ne zaman ne olacağı takvimde yazar."
 }
