@@ -4938,6 +4938,22 @@ const tappedThrough = async (page, check, look) => {
     check((await now())[0] !== "end", "the card never takes a tap");
   }
 };
+/** One week at the court, across the river: the card at the end quotes a clue one walked past. If it was a lie, it says so. */
+const quotesALie = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}one-week-at-the-court/index.html`);
+  await page.waitForFunction(() => window.court?.mode);
+  const moves =
+    "+ nursery coach boy frog + coach nursery hard pirates + coach lamps mid mid + study bakery left chapel + study coach tree crown slip bakery nursery silas + nursery boy ink +";
+  await page.evaluate((m) => court.river(20209289, m.split(" ")), moves);
+  for (let n = 0; n < 40 && !(await page.isVisible("#panel .why")); n++) {
+    await page.evaluate(() => court.tick(0.5));
+    if (await page.isVisible("#on")) await page.click("#on");
+  }
+  const why = await page.textContent("#panel .why");
+  check(why.includes("The clue you walked past"), "the card says", why);
+  check(why.includes("That's what Silas says, and it's a lie."), "a lie is quoted as if it were true:", why);
+  await look("a lie");
+};
 /** One week at the court: the week across the river, from an old save to the bridge, and a way back after a lost one. */
 const acrossTheRiver = async (page, check, look) => {
   await page.goto(`${origin}${SITE}one-week-at-the-court/index.html`);
@@ -8995,6 +9011,7 @@ for (const size of SIZES) {
   if (games.includes("one-week-at-the-court")) {
     jobs.push({ run: (b) => visit(b, "across the river", size, false, acrossTheRiver) });
     jobs.push({ run: (b) => visit(b, "tapped through", size, false, tappedThrough) });
+    jobs.push({ run: (b) => visit(b, "quotes a lie", size, false, quotesALie) });
   }
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "next town", size, false, nextTown) });
   if (games.includes("the-plague-doctor"))

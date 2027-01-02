@@ -1,6 +1,6 @@
 // Walks through every way a week can go, and checks that nothing in it is a guess.
 import * as W from "./src/week.ts";
-import { ENDS, LOOKS, ROOMS, beats as B, lesson } from "./src/story.ts";
+import { DAYS, ENDS, LOOKS, ROOMS, beats as B, lesson } from "./src/story.ts";
 import {
   ABOUT,
   SAYS,
@@ -400,7 +400,8 @@ const river = { believer: 0, thinker: 0, planner: 0 };
   }
   /* ---------- whole weeks ---------- */
   const seen = {},
-    cards = {};
+    cards = {},
+    quoted = {};
   for (let i = 0; i < 900; i++) {
     const seed = i * 7919 + 1,
       { s, did, end } = far.week(seed, [far.blind, far.believer, far.thinker][i % 3]);
@@ -438,6 +439,15 @@ const river = { believer: 0, thinker: 0, planner: 0 };
       const l = farLesson(b, at);
       cards[l.how] = (cards[l.how] ?? 0) + 1;
       ok(l.t.length > 20 && l.t.length < 330 && !/undefined/.test(l.t), "a lesson of", l.t.length, l.t);
+      /* a clue one walked past is quoted word for word: if it is a lie, the card says so, and only then */
+      if (l.how === "missed") {
+        const [k, lie] = ["nursery", "coach", "lamps", "bakery", "study"]
+          .flatMap((r) => [0, 1, 2, 3, 4, 5, 6].map((d) => `${d}.${r}`))
+          .filter((k) => SAYS[k] && !at.seen.includes(k) && l.t.startsWith(`${ROOMS[k.slice(2)]}, ${DAYS[+k[0]]}.`))
+          .map((k) => [k, claim(a, k) !== a.is[SAYS[k][1]]])[0];
+        quoted[lie] = (quoted[lie] ?? 0) + 1;
+        ok(/it's a lie/.test(l.t) === lie, "a lie is quoted as the truth, or the other way round", k, l.t);
+      }
       ok(
         (l.how === "notebook") === (b.clues.some((c) => SAYS[c]) && sure(b, at)),
         "the card is wrong about the notebook",
@@ -458,6 +468,7 @@ const river = { believer: 0, thinker: 0, planner: 0 };
     seen,
   );
   ok(cards.notebook > 300 && cards.missed > 300 && cards.guess > 50, "the cards", cards);
+  ok(quoted.true > 50 && quoted.false > 200, "the clues one walked past", quoted);
   /* two who say the same can't both be lying, and one who was caught is good for the opposite */
   {
     const a = {

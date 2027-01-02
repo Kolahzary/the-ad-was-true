@@ -1386,11 +1386,19 @@ export const farLesson = (b: Choice, s: State): { how: "notebook" | "missed" | "
       .flatMap((q) => (q.kind === "rooms" ? q.rooms.map((r) => `${q.day}.${r}`) : []))
       .filter((k) => !s.seen.includes(k) && !open.includes(k)),
     one = [...open, ...more].find((k) => sure(b, s, [...s.seen, k]));
-  if (one)
+  if (one) {
+    const [who, about] = SAYS[one],
+      /* a lie helps as well, but nobody may take it for the truth */
+      why = !who
+        ? "And one's own eyes don't lie."
+        : claim(s.a!, one) === s.a!.is[about]
+          ? "With that it would have been certain."
+          : `That's what ${first(who)} says, and it's a lie. Beside your other notes you would have caught it.`;
     return {
       how: "missed",
-      t: `${ROOMS[one.slice(2) as Room]}, ${DAYS[+one[0]]}. ${FAR_LOOKS[one].note(s)} ${SAYS[one][0] ? "With that it would have been certain" : "And one's own eyes don't lie"}. ${truth}`,
+      t: `${ROOMS[one.slice(2) as Room]}, ${DAYS[+one[0]]}. ${FAR_LOOKS[one].note(s)} ${why} ${truth}`,
     };
+  }
   return { how: "guess", t: truth };
 };
 
