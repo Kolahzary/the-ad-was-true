@@ -125,7 +125,7 @@ export interface Scene {
   held: { p: number; x: number; y: number } | null;
   /** The bed under the finger, or -1. */
   aim: number;
-  /** Tapped, and waits for a bed. */
+  /** Tapped: the page says who it is. */
   picked: number;
 }
 const sprite = (

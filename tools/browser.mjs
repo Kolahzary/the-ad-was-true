@@ -1281,8 +1281,26 @@ const gumAndNoise = async (page, check, look) => {
   for (let i = 0; i < 2; i++) await goodNight();
   s = await now();
   check(s.card === "The harbour!" && s.bad === 2, "string on Monday:", JSON.stringify(s));
-  check((await text()).endsWith("On Monday evening a better week was still possible."), "says", await text());
+  check(
+    (await text()).endsWith("On Monday evening a better week was still possible, without buying anything."),
+    "string on Monday says",
+    await text(),
+  );
   await look("string on Monday");
+  /* gum and string for everybody, and nobody has moved: the coins of Tuesday would have been for the new fan */
+  await begin("gum");
+  for (const i of [2, 2, 1, 1]) {
+    await buy(i, 0);
+    await goodNight();
+  }
+  await goodNight();
+  s = await now();
+  check(s.card === "The harbour!" && s.bad === 2, "only gum and string:", JSON.stringify(s));
+  check(
+    (await text()).endsWith("On Tuesday evening a better week was still possible, without buying anything."),
+    "only gum and string says",
+    await text(),
+  );
 };
 /** Quiet nights at sea: somebody leaves in the middle of a week, twice, and goes on where they stopped, also back over a night. */
 const weekLeft = async (page, check, look) => {
