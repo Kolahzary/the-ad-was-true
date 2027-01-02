@@ -4686,7 +4686,10 @@ const GAMES = {
           rows = [...document.querySelectorAll("#list .what")];
         return rows
           .filter(
-            (e, i) => [...e.querySelectorAll("b")].filter((b) => b.textContent).length !== one(rain.level.clues[i]),
+            /* a name the rain washed off is a blot, and read aloud as "somebody" */
+            (e, i) =>
+              [...e.querySelectorAll("b")].filter((b) => b.textContent || b.ariaLabel).length !==
+              one(rain.level.clues[i]),
           )
           .map((e) => e.textContent);
       });

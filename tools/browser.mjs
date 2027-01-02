@@ -7254,6 +7254,53 @@ const handToHand = async (page, check, look) => {
 
 /** After the rain: two parcels change places, and the postman hears whose door it is. The sentence that did not fit is marked, and the next round
  * is right. Then the light bulb, two wrong doors, and the street of the day. */
+/** After the rain, the newest streets: a washed-off name is a blot that can be read aloud, and on a joking day a wrong door says so. */
+const washedOff = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}after-the-rain/index.html`);
+  await page.waitForFunction(() => window.rain);
+  await page.evaluate(() => (rain.clock.own = true));
+  const open = (id) =>
+    page.evaluate((id) => {
+      rain.start(id);
+      for (let i = 0; i < 60; i++) rain.tick(0.05);
+      rain.draw(0.016);
+      return {
+        rule: document.getElementById("rule").textContent,
+        blots: [...document.querySelectorAll("#list b.wash")].map((b) => `${b.ariaLabel} ${b.offsetWidth > 30}`),
+        faces: document.querySelectorAll("#list .gone").length,
+        over: document.querySelector("#list").getBoundingClientRect().bottom - innerHeight,
+      };
+    }, id);
+  let s = await open("half");
+  check(s.blots.join() === "Somebody true" && !s.faces && !s.rule, "a washed-off name", JSON.stringify(s));
+  await look("half a line");
+  s = await open("unsigned");
+  check(s.faces === 2 && !s.blots.length, "two sentences nobody signed", JSON.stringify(s));
+  for (const id of ["reddoor", "cats", "lamps", "flowers", "letter"]) {
+    s = await open(id);
+    check(/^Today everybody .* opposite of the truth\.$/.test(s.rule), `${id}: who jokes today`, s.rule);
+    check(s.over <= 1, `${id}: the last sentence is below the screen`, s.over);
+  }
+  await look("the longest street");
+  /* wrong on purpose until somebody behind a red door is quoted: then the page says that they joke */
+  const said = await page.evaluate(() => {
+    const seen = new Set();
+    for (const plan of rain.R.plans(4, 4)) {
+      rain.start("reddoor");
+      const { R, r, level } = rain,
+        lives = (w) => level.homes[plan[level.who.indexOf(w)]].door;
+      if (plan.join() === R.truth(level).join()) continue;
+      plan.forEach((d, i) => R.put(r, i, d));
+      document.getElementById("ring").hidden = false;
+      document.getElementById("ring").click();
+      for (let i = 0; i < 4000 && rain.mode !== "play"; i++) rain.tick(0.05);
+      const k = [...document.querySelectorAll("#list button")].findIndex((b) => b.classList.contains("against"));
+      seen.add(`${lives(level.clues[k].by) === "red"} ${/jokes/.test(document.getElementById("note").textContent)}`);
+    }
+    return [...seen].sort().join(", ");
+  });
+  check(said === "false false, true true", "a red door and the word about jokes don't go together:", said);
+};
 const wrongDoor = async (page, check, look) => {
   const size = page.viewportSize();
   await page.goto(`${origin}${SITE}after-the-rain/index.html`);
@@ -13193,6 +13240,7 @@ for (const size of SIZES) {
   if (games.includes("from-nobody-to-boss"))
     jobs.push({ run: (b) => visit(b, "day of the day", size, false, dayOfTheDay) });
   if (games.includes("after-the-rain")) jobs.push({ run: (b) => visit(b, "wrong door", size, false, wrongDoor) });
+  if (games.includes("after-the-rain")) jobs.push({ run: (b) => visit(b, "washed off", size, false, washedOff) });
   if (games.includes("magicians-rings")) jobs.push({ run: (b) => visit(b, "rings apart", size, false, ringsApart) });
   if (games.includes("the-short-runway")) {
     jobs.push({ run: (b) => visit(b, "short runway", size, false, shortRunway) });
