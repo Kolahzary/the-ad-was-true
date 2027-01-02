@@ -103,25 +103,30 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
   page.setDefaultTimeout(40000);
   /* fewer frames than a phone, or the test spends all its time drawing. The games have to cope with that anyway */
   /* few: true for a 3D game, or the time between two frames. With many clicks on cards 300 ms is not enough on two slow processors: frames
-     pile up, and a click waits for all of them */
+     pile up, and a click waits for all of them. That is also why a 3D game gets its next frame only when the browser is through with the one
+     before, like on a phone: on a slow processor a timer alone asks for more and more of them */
   await page.addInitScript(
-    (pause) => {
+    ([pause, turn]) => {
       let n = 0;
-      const waiting = new Map();
+      const waiting = new Map(),
+        real = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = (f) => {
-        const i = ++n;
+        const i = ++n,
+          go = () => {
+            if (waiting.delete(i)) f(performance.now());
+          };
         waiting.set(
           i,
-          setTimeout(() => {
-            waiting.delete(i);
-            f(performance.now());
-          }, pause),
+          setTimeout(() => (turn ? real(go) : go()), pause),
         );
         return i;
       };
-      window.cancelAnimationFrame = (i) => clearTimeout(waiting.get(i));
+      window.cancelAnimationFrame = (i) => {
+        clearTimeout(waiting.get(i));
+        waiting.delete(i);
+      };
     },
-    few === true ? 300 : few || 50,
+    [few === true ? 300 : few || 50, !!few],
   );
   page.on("pageerror", (e) => say("page error:", e.message));
   page.on("console", (m) => {
@@ -3540,7 +3545,8 @@ const restsInPause = async (page, check, drawn) => {
   /* turning the phone wipes the picture, so then it is needed once more */
   const { width, height } = page.viewportSize();
   await page.setViewportSize({ width: height, height: width });
-  for (let i = 0; i < 40 && (await page.evaluate(drawn)) === before; i++) await page.waitForTimeout(200);
+  /* as long as every other wait: the page hears of it only when the browser gets to draw */
+  for (let i = 0; i < 200 && (await page.evaluate(drawn)) === before; i++) await page.waitForTimeout(200);
   check((await page.evaluate(drawn)) > before, "the picture is gone after turning the phone in a pause");
   await page.setViewportSize({ width, height });
 };
@@ -10287,7 +10293,7 @@ for (const size of SIZES) {
   for (const g of Object.keys(PUSHED))
     if (games.includes(g)) jobs.push({ run: (b) => visit(b, `pushed aside ${g}`, size, false, pushedAside(g)) });
   if (games.includes("army-and-gates"))
-    jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, false, noQuickErase) });
+    jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, 50, noQuickErase) });
   for (const g of ["army-and-gates", "picnic-panic"])
     if (games.includes(g)) jobs.push({ run: (b) => visit(b, `reward kept ${g}`, size, false, rewardKept(g)) });
   for (const g of ["army-and-gates", "picnic-panic"])
