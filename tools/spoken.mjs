@@ -1571,6 +1571,8 @@ const GAMES = {
       await page.evaluate((id) => ends(id, { over: "won", purse: 7 }), id);
       await see(`${id}, safe, little gold`);
     }
+    await page.evaluate(() => (night("first"), goBack(), document.getElementById("lv").click()));
+    await see("the list of nights");
     for (const why of ["purse", "fast", "ladder", "side", "shield", "coins", "chest"]) {
       await page.evaluate((why) => ends("ladder", { over: "lost", why }), why);
       await see(`lost: ${why}`);
@@ -1627,6 +1629,8 @@ const GAMES = {
       );
       await see(`the ad, ${name}`);
     }
+    await page.evaluate(() => go(3));
+    await see("after the ad");
   },
   "the-short-runway": async (page, see) => {
     await page.evaluate(() => {
