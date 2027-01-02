@@ -3649,7 +3649,16 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
-  "something-is-wrong": async (page, see) => {
+  "something-is-wrong": async (page, show) => {
+    /* the line under the picture has a box of its own height, and what is too much lies behind the buttons */
+    const see = async (step, ...more) => {
+      await show(step, ...more);
+      const over = await page.evaluate(() => {
+        const e = document.querySelector("#say");
+        return e.checkVisibility() && e.scrollHeight > e.clientHeight + 4 ? e.textContent : "";
+      });
+      if (over) throw new Error(`${step}: "${over}" is too high for its box`);
+    };
     await page.evaluate(() => {
       const $ = (id) => document.getElementById(id),
         said = new Set(),
@@ -4172,6 +4181,9 @@ const whose = async (page, check, look, games, at) => {
   await is("en", "after choosing English the start page");
   if (games.includes("dig-to-the-fish")) await is("en", "after choosing English a game", "dig-to-the-fish/index.html");
 };
+
+/** On a tall phone the letters of these games grow faster than the room for them, so they are looked at there, too. */
+export const TALL = ["something-is-wrong"];
 
 /** The visits: [name, go(page, check, look)] for each language. at: the address of the website. */
 export const spoken = (games, at) => [
