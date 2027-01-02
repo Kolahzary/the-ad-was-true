@@ -1,0 +1,37 @@
+{
+  "id": "back-door",
+  "name": "The back door",
+  "hint": "Bees only go in where there is a way through to the flower. Which door has to be shut?",
+  "inkBudget": 82,
+  "stars": [66, 74],
+  "pinnedInk": true,
+  "statics": [
+    { "type": "rect", "x": 0, "y": 34, "w": 402, "h": 30, "skin": "grass" },
+    { "type": "rect", "x": 120, "y": 110, "w": 110, "h": 190, "skin": "stone" },
+    { "type": "rect", "x": 276, "y": 110, "w": 34, "h": 70, "skin": "stone" },
+    { "type": "rect", "x": 276, "y": 226, "w": 34, "h": 74, "skin": "stone" },
+    { "type": "rect", "x": 230, "y": 226, "w": 46, "h": 74, "skin": "stone" }
+  ],
+  "forbidden": [
+    { "x": 120, "y": 64, "w": 190, "h": 46 },
+    { "x": 230, "y": 110, "w": 46, "h": 116 },
+    { "x": 276, "y": 180, "w": 34, "h": 46 }
+  ],
+  "flowers": [{ "x": 50, "y": 64, "nectar": 110 }],
+  "dogs": [{ "id": "dog", "x": 200, "y": 82 }],
+  "hives": [
+    { "x": 365, "y": 150, "count": 5, "delay": 1 },
+    { "x": 365, "y": 330, "count": 5, "delay": 1 }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [112, 62],
+          [112, 120]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}
