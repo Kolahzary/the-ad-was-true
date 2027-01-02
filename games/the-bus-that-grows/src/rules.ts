@@ -8,7 +8,7 @@ export const CELL = 60,
   REACH = 80,
   STEP = 1 / 60;
 export type Grow = "wagon" | "roof" | "engine" | "brakes";
-export type Who = "one" | "cake" | "tuba" | "class" | "hurry" | "cat" | "dog" | "bride";
+export type Who = "one" | "cake" | "tuba" | "class" | "hurry" | "cat" | "dog" | "bride" | "view" | "piano";
 /** cell: the road cell they wait next to. They stand on the pavement of the nearest block. */
 export interface Fare {
   cell: [number, number];
@@ -25,8 +25,10 @@ export interface Fare {
 }
 /** Cells that are shut for a while: a train, ducks, a parade, roadworks. */
 export interface Shut {
-  what: "train" | "ducks" | "parade" | "works" | "tide";
+  what: "train" | "ducks" | "parade" | "works" | "tide" | "market";
   cells: [number, number][];
+  /** A bridge: the line of the day shows in the morning when it is shut. 0 is drawn above, 1 below. */
+  bridge?: 0 | 1;
   from: number;
   long: number;
   every?: number;
@@ -65,8 +67,30 @@ export interface Day {
   /** What he has at the start. */
   has?: Grow[];
 }
-export const SIZE: Record<Who, number> = { one: 1, cake: 1, tuba: 2, class: 3, hurry: 1, cat: 1, dog: 1, bride: 2 },
-  PAYS: Record<Who, number> = { one: 1, cake: 2, tuba: 2, class: 3, hurry: 2, cat: 1, dog: 1, bride: 3 };
+export const SIZE: Record<Who, number> = {
+    one: 1,
+    cake: 1,
+    tuba: 2,
+    class: 3,
+    hurry: 1,
+    cat: 1,
+    dog: 1,
+    bride: 2,
+    view: 1,
+    piano: 3,
+  },
+  PAYS: Record<Who, number> = {
+    one: 1,
+    cake: 2,
+    tuba: 2,
+    class: 3,
+    hurry: 2,
+    cat: 1,
+    dog: 1,
+    bride: 3,
+    view: 2,
+    piano: 4,
+  };
 export interface Person {
   i: number;
   x: number;
@@ -163,6 +187,10 @@ export const count = (s: Built, g: Grow) => s.has.filter((q) => q === g).length;
 export const seats = (s: Built) => 3 + count(s, "wagon") * 3 + count(s, "roof") * 2;
 export const riders = (s: State) => s.people.filter((p) => p.is === "on");
 export const taken = (s: State) => riders(s).reduce((a, p) => a + SIZE[p.who], 0);
+/** Some only ride in the right place: upstairs, or a piano in a wagon of its own. How many of them the bus has room for. */
+export const room = (s: Built, w: Who) =>
+  w === "view" ? count(s, "roof") * 2 : w === "piano" ? count(s, "wagon") : Infinity;
+export const placed = (s: Built, all: Who[]) => all.every((w) => all.filter((q) => q === w).length <= room(s, w));
 /** Units per second. Every wagon and every upper deck makes it a bit slower, an engine a good bit faster. */
 export const fast = (s: Built) =>
   165 * (1 + 0.16 * count(s, "engine") - 0.05 * count(s, "roof") - 0.02 * count(s, "wagon"));
@@ -293,14 +321,14 @@ export const choose = (s: State, g: Grow, log: Happening[] = []) => {
   s.giving = false;
 };
 /** What there is to choose at the next growth. Only what still leaves everybody a seat can be given back. */
-export const choices = (day: Day, s: Built & { grown: number }, full: number): Grow[] => {
+export const choices = (day: Day, s: Built & { grown: number }, full: number, on: Who[] = []): Grow[] => {
   const [, ups, back] = day.grow[s.grown];
   if (!back) return ups;
   return ups.filter((g) => {
     if (!s.has.includes(g)) return false;
     const has = [...s.has];
     has.splice(has.indexOf(g), 1);
-    return seats({ has }) >= full;
+    return seats({ has }) >= full && placed({ has }, on);
   });
 };
 /** Round spots that make up the bus, from the front to the back. */
@@ -608,7 +636,12 @@ export const step = (day: Day, s: State, want: Want, log: Happening[] = []) => {
       }
       const next = day.grow[s.grown];
       if (next && s.coins >= next[0]) {
-        const can = choices(day, s, taken(s));
+        const can = choices(
+          day,
+          s,
+          taken(s),
+          riders(s).map((p) => p.who),
+        );
         if (can.length) {
           s.choice = can;
           s.giving = !!next[2];
@@ -620,7 +653,7 @@ export const step = (day: Day, s: State, want: Want, log: Happening[] = []) => {
       wait = s.people
         .filter((p) => p.is === "wait" && near(...p.door))
         .sort((p, q) => Math.hypot(p.x - s.x, p.y - s.y) - Math.hypot(q.x - s.x, q.y - s.y)),
-      on = wait.find((p) => SIZE[p.who] <= free && friends(s, p));
+      on = wait.find((p) => SIZE[p.who] <= free && friends(s, p) && fitting(s, p));
     if (on) {
       on.is = "on";
       s.rest = door(s);
@@ -726,5 +759,7 @@ export const early = (s: State, p: Person) =>
 /** The cat doesn't get on when the dog is there, and the other way round. */
 export const friends = (s: State, p: Person) =>
   !early(s, p) && !riders(s).some((q) => (p.who === "cat" && q.who === "dog") || (p.who === "dog" && q.who === "cat"));
+/** Is the right place free for somebody who only rides there? */
+export const fitting = (s: State, p: Person) => placed(s, [...riders(s).map((q) => q.who), p.who]);
 export const stars = (day: Day, s: State) =>
   s.over !== "done" ? 0 : s.t <= day.three && !s.people.some((p) => p.sad) ? 3 : s.t <= day.two ? 2 : 1;

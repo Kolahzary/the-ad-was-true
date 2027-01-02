@@ -148,7 +148,7 @@ export const SETS = {
   "spell-your-way-out-tr": [10],
   "spell-your-way-out-fa": [10],
   "the-barber": [16, 12],
-  "the-bus-that-grows": [20, 12],
+  "the-bus-that-grows": [20, 12, 8],
   "the-last-train": [12, 12, 6],
   "the-little-hotel": [7, 11, 6],
   "the-long-net": [12],
