@@ -101,6 +101,7 @@ export const fa: Words = {
   newGame: (game) => `${game}: بازی تازه`,
   newIn: (game, more, changed) =>
     `${game}: ${[more && `${n(more)} مرحله‌ی تازه`, changed && `${n(changed)} مرحله عوض شده`].filter(Boolean).join("، ")}`,
+  hadFinished: (game, more) => `${game} رو تموم کرده بودی. حالا ${n(more)} مرحله‌ی جدید منتظرته!`,
   andMore: (games) => `و ${n(games)} بازی دیگه`,
 
   /* ---------- when something doesn't work ---------- */

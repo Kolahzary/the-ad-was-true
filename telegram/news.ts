@@ -32,13 +32,27 @@ const levels = async (site: string): Promise<Record<string, unknown> | undefined
   }
 };
 
+/** What the page says about finished games, joined with what is there: { game: how many levels it had then }. 0 takes one away: they play the newer
+ *  levels already. Another device that is behind says less, and takes nothing away. */
+const joined = (before: Record<string, number>, says: unknown, there: object) => {
+  const all = { ...before };
+  if (says && typeof says === "object")
+    for (const [game, n] of Object.entries(says).slice(0, 60)) {
+      if (!Object.hasOwn(there, game) || !Number.isInteger(n) || n < 0 || n > 9999) continue;
+      if (n) all[game] = Math.max(n as number, all[game] ?? 0);
+      else delete all[game];
+    }
+  return all;
+};
+
 /** Switches it on or off for one person, or says whether it is on. Undefined: there is no table, or it is full.
- *  begun: the games they play. With "is" new ones are only added for somebody who has it on. */
+ *  begun: the games they play, done: those they have finished. With "is" new ones are only added for somebody who has it on. */
 export const news = async (
   env: Env,
   who: number,
   wants: "on" | "off" | "is",
   begun: unknown = [],
+  done?: unknown,
 ): Promise<boolean | undefined> => {
   const db = env.WISHES;
   if (!db) return;
@@ -47,14 +61,19 @@ export const news = async (
       await db.prepare("DELETE FROM news WHERE who = ?1").bind(who).first();
       return false;
     }
-    const row = await db.prepare("SELECT games FROM news WHERE who = ?1").bind(who).first<{ games: string }>();
+    const row = await db
+      .prepare("SELECT games, done FROM news WHERE who = ?1")
+      .bind(who)
+      .first<{ games: string; done: string }>();
     if (!row && wants === "is") return false;
     const before = row ? (JSON.parse(row.games) as string[]) : [],
       told = Array.isArray(begun) ? begun.slice(0, 60).filter((g) => typeof g === "string" && !before.includes(g)) : [],
-      there = told.length ? ((await levels(env.SITE)) ?? {}) : {},
-      all = JSON.stringify([...before, ...new Set(told.filter((g: string) => Object.hasOwn(there, g)))]);
+      there = told.length || done ? ((await levels(env.SITE)) ?? {}) : {},
+      all = JSON.stringify([...before, ...new Set(told.filter((g: string) => Object.hasOwn(there, g)))]),
+      had = JSON.stringify(joined(row ? (JSON.parse(row.done) as Record<string, number>) : {}, done, there));
     if (row) {
-      if (all !== row.games) await db.prepare("UPDATE news SET games = ?2 WHERE who = ?1").bind(who, all).first();
+      if (all !== row.games || had !== row.done)
+        await db.prepare("UPDATE news SET games = ?2, done = ?3 WHERE who = ?1").bind(who, all, had).first();
       return true;
     }
     /* a letter comes days later: then it is in the same language */
@@ -63,12 +82,12 @@ export const news = async (
     const [made] = await db.batch([
       db
         .prepare(
-          `INSERT INTO news (who, day, games, round)
-            SELECT ?1, ?2, ?3, (SELECT coalesce(max(id), 0) FROM rounds WHERE state != 'waits')
+          `INSERT INTO news (who, day, games, done, round)
+            SELECT ?1, ?2, ?3, ?4, (SELECT coalesce(max(id), 0) FROM rounds WHERE state != 'waits')
             WHERE (SELECT count(*) FROM news) < ${MOST}
-            ON CONFLICT (who) DO UPDATE SET games = ?3 RETURNING who`,
+            ON CONFLICT (who) DO UPDATE SET games = ?3, done = ?4 RETURNING who`,
         )
-        .bind(who, new Date().toISOString().slice(0, 10), all),
+        .bind(who, new Date().toISOString().slice(0, 10), all, had),
       db.prepare("DELETE FROM silent WHERE who = ?1").bind(who),
     ]);
     return made.results.length ? true : undefined;
@@ -101,20 +120,37 @@ export const saysNews = (env: Env, on: boolean | undefined): Said => {
     : say(w.newsIsOff, [[open(w.play), { text: w.newsOn, callback_data: "news:on" }]]);
 };
 
-/** The message for somebody who plays these games, or undefined when there is nothing for them. None at all: we don't know, so everything. */
-export const letter = (env: Env, all: Fresh[], list: Game[], plays: string[]): Said | undefined => {
+/** The message for somebody who plays these games, or undefined when there is nothing for them. None at all: we don't know, so everything.
+ *  had: the games they had finished, with so many levels. now: how many each has. */
+export const letter = (
+  env: Env,
+  all: Fresh[],
+  list: Game[],
+  plays: string[],
+  had: Record<string, number> = {},
+  now: Record<string, number> = {},
+): Said | undefined => {
   const { w, say, open } = talk(env),
     /* only what can be opened now */
     there = all.flatMap((f) => {
       const g = list.find((g) => g.game === f.game);
-      return g ? [{ ...f, title: g.title, still: g.still }] : [];
+      if (!g) return [];
+      /* whoever has finished the newest ones as well hears only of what has changed */
+      const n = had[f.game] ?? 0,
+        waits = n && f.more ? Math.max(0, (now[f.game] ?? 0) - n) : 0,
+        more = n && !waits ? 0 : f.more;
+      return more || f.changed ? [{ ...f, more, waits, title: g.title, still: g.still }] : [];
     }),
-    old = there.filter((f) => !f.isNew && (!plays.length || plays.includes(f.game))),
+    theirs = there.filter((f) => !f.isNew && (!plays.length || plays.includes(f.game) || f.waits)),
+    /* what somebody had finished stands first */
+    old = [...theirs.filter((f) => f.waits), ...theirs.filter((f) => !f.waits)],
     made = there.filter((f) => f.isNew),
     some = [...old, ...made].slice(0, NAMES),
     rest = old.length + made.length - some.length;
   if (!some.length) return;
-  const lines = some.map((f) => (f.isNew ? w.newGame(f.title) : w.newIn(f.title, f.more, f.changed)));
+  const lines = some.map((f) =>
+    f.isNew ? w.newGame(f.title) : f.waits ? w.hadFinished(f.title, f.waits) : w.newIn(f.title, f.more, f.changed),
+  );
   return say(`${w.somethingNew}\n\n${lines.join("\n")}${rest ? `\n${w.andMore(rest)}` : ""}`, [
     ...rows(some.map((f) => open(label(f), f.game))),
     ...(rest ? [[open(w.allGames)]] : []),
@@ -159,23 +195,41 @@ export const round = async (env: Env, at: number) => {
   const list = await allGames(env.SITE);
   if (!list.length) return;
   const all = JSON.parse(last.news) as Fresh[],
+    now = Object.fromEntries(
+      Object.entries(JSON.parse(last.levels) as Record<string, object>).map(([g, l]) => [g, Object.keys(l).length]),
+    ),
     call = caller(token, fetch),
     [{ results: people }] = await db.batch([
       db
         .prepare(
-          `SELECT n.who, n.games, l.lang, l.chosen FROM news n LEFT JOIN langs l ON l.who = n.who
+          `SELECT n.who, n.games, n.done, l.lang, l.chosen FROM news n LEFT JOIN langs l ON l.who = n.who
           WHERE n.round < ?1 ORDER BY n.who LIMIT ${ONCE}`,
         )
         .bind(last.id),
     ]);
-  for (const p of people as { who: number; games: string; lang: string | null; chosen: number | null }[]) {
+  for (const p of people as {
+    who: number;
+    games: string;
+    done: string;
+    lang: string | null;
+    chosen: number | null;
+  }[]) {
     /* first noted, then sent, as in owner.ts: rather no message than two */
     const mine = await db
       .prepare("UPDATE news SET round = ?1 WHERE who = ?2 AND round < ?1 RETURNING who")
       .bind(last.id, p.who)
       .first();
     const lang = langOf(env.LANGS, p.chosen && p.lang, p.lang),
-      text = mine && letter({ ...env, lang }, all, listed(inLang(list, lang), lang), JSON.parse(p.games) as string[]);
+      text =
+        mine &&
+        letter(
+          { ...env, lang },
+          all,
+          listed(inLang(list, lang), lang),
+          JSON.parse(p.games) as string[],
+          JSON.parse(p.done) as Record<string, number>,
+          now,
+        );
     if (!text) continue;
     try {
       await call("sendMessage", { chat_id: p.who, ...text });
