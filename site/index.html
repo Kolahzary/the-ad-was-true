@@ -217,7 +217,7 @@
         gap: 6px;
         pointer-events: none;
       }
-      li:has(.mine) .txt {
+      .asked .txt {
         padding-bottom: 62px;
       }
       .mine button {
@@ -452,7 +452,7 @@
         .mine {
           inset: auto 9px 9px;
         }
-        li:has(.mine) .txt {
+        .asked .txt {
           padding-bottom: 54px;
         }
         h2 {
@@ -1409,12 +1409,14 @@
       if (foreign.length) {
         const head = document.createElement("h2"),
           away = document.createElement("ul"),
-          lists = document.querySelectorAll("ul:has(a.game)");
+          /* not with "ul:has(a.game)": a browser that got no update since 2022 stops there, and the rest of this page is missing */
+          all = document.querySelectorAll("a.game"),
+          last = all[all.length - 1].closest("ul");
         head.className = "own";
         head.textContent = t("In other languages");
         away.append(...foreign.map(([, li]) => li));
         away.classList.toggle("one", foreign.length === 1);
-        lists[lists.length - 1].after(head, away);
+        last.after(head, away);
       }
       /* what somebody thinks of a game. A heart brings it up, "Not for me" to the end, both only when the page opens the next time: nothing
          jumps away under a finger. And no game is ever hidden */
@@ -1430,7 +1432,7 @@
         },
         drawn = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${LOOKS[n][1]}" /></svg>`,
         said = document.getElementById("said"),
-        lists = [...document.querySelectorAll("ul:has(a.game)")].map((ul) => {
+        lists = [...new Set([...document.querySelectorAll("a.game")].map((a) => a.closest("ul")))].map((ul) => {
           const titles = [];
           for (let e = ul.previousElementSibling; e?.matches(".own, .own + p"); e = e.previousElementSibling)
             titles.push(e);
@@ -1471,7 +1473,9 @@
                 game = folder(a),
                 name = a.querySelector("h2").textContent;
               li.querySelector(".mine")?.remove();
-              if (!of(li) && !a.querySelector("b").textContent) continue;
+              const asked = !!of(li) || !!a.querySelector("b").textContent;
+              li.classList.toggle("asked", asked);
+              if (!asked) continue;
               const mine = document.createElement("div");
               mine.className = "mine";
               for (const n of [1, -1]) {
