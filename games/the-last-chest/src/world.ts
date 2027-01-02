@@ -17,6 +17,7 @@ import {
   type Spot,
   type Where,
 } from "./rules.ts";
+import { figures } from "../../../shared/texts.ts";
 import * as snd from "../../mind-the-gap/src/sound.ts";
 import {
   T,
@@ -384,17 +385,18 @@ const makePad = () => {
         g.fill();
       }
       const long = text > 99,
+        price = figures(text),
         X = more || long ? 246 : 252;
-      g.font = `${long ? 96 : 122}px L`;
+      g.font = `${long ? 96 : 122}px 'Lilita One'`;
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.lineWidth = 14;
       g.lineJoin = "round";
       g.strokeStyle = "rgba(30,16,6,.65)";
       if (!more) g.drawImage(icons[0], 0, 0, 64, 64, long ? 128 : 134, 74, 54, 54);
-      g.strokeText(`${text}`, X, 106);
+      g.strokeText(price, X, 106);
       g.fillStyle = can || here ? "#fff" : "#e6e0f0";
-      g.fillText(`${text}`, X, 106);
+      g.fillText(price, X, 106);
       t.needsUpdate = true;
     },
   };

@@ -1533,6 +1533,101 @@ const GAMES = {
       await see(`the ad, ${i}`);
     }
   },
+  "the-last-chest": async (page, see) => {
+    await page.waitForFunction(() => window.chest?.loaded);
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 1;
+      chest.clock.own = true;
+      window.go = (sec) => {
+        for (let n = 0; n < sec * 10; n++) chest.tick(0.1);
+        chest.draw(0.3);
+      };
+      /* a night that has begun, and something that happens in it */
+      window.night = (id) => (chest.start(id), go(2));
+      window.happens = (id, k, set = {}) => {
+        night(id);
+        const m = chest.g.lane.flat()[0];
+        Object.assign(chest.g, set);
+        chest.g.ev.push({ k, m, q: 0, n: 3, x: m.x, z: m.z });
+        chest.tick(0.05);
+        chest.draw(0.1);
+      };
+      window.ends = (id, set) => {
+        night(id);
+        Object.assign(chest.g, set);
+        go(3);
+      };
+    });
+    for (const id of await page.evaluate(() => chest.levels.map((l) => l.id))) {
+      await page.evaluate((id) => (chest.start(id), go(0.3)), id);
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, the pause`);
+      /* all three stars, then the one for the chest is missing, then the one for the gold */
+      await page.evaluate((id) => ends(id, { over: "won", purse: 9999 }), id);
+      await see(`${id}, safe`);
+      await page.evaluate((id) => ends(id, { over: "won", purse: 9999, chest: 10 }), id);
+      await see(`${id}, safe, a nearly empty chest`);
+      await page.evaluate((id) => ends(id, { over: "won", purse: 7 }), id);
+      await see(`${id}, safe, little gold`);
+    }
+    for (const why of ["purse", "fast", "ladder", "side", "shield", "coins", "chest"]) {
+      await page.evaluate((why) => ends("ladder", { over: "lost", why }), why);
+      await see(`lost: ${why}`);
+    }
+    /* its own tip, not the one from the beginning */
+    await page.evaluate(() => ends("thin", { over: "lost", why: "chest" }));
+    await see("lost, the night with few sacks");
+    for (const [id, k, set] of [
+      ["first", "hired"],
+      ["first", "grab"],
+      ["hurry", "runs"],
+      ["ladder", "ladder"],
+      ["shield", "clang"],
+      ["first", "back"],
+      ["hurry", "rush"],
+      ["first", "flee"],
+      ["first", "fetch"],
+      ["first", "caught"],
+    ]) {
+      await page.evaluate(([id, k, set]) => happens(id, k, set), [id, k, set]);
+      await see(`${id}: ${k}`);
+    }
+    await page.evaluate(() => {
+      night("first");
+      const m = chest.g.lane.flat()[0];
+      chest.g.ev.push({ k: "caught", n: 0, x: m.x, z: m.z });
+      chest.tick(0.05);
+    });
+    await see("first: caught with an empty purse");
+    await page.evaluate(() => {
+      night("stone");
+      /* far from the crowd, all in one heap */
+      for (let n = 0; n < 40; n++) chest.g.coins.push({ x: 2.2, z: 1.5, n: 1, t: 0 });
+      chest.tick(0.05);
+    });
+    await see("stone: gold on the road");
+    /* the fake ad says something else every few seconds */
+    await page.evaluate(() => chest.startAd());
+    for (const [name, sec, set] of [
+      ["at first", 0.1, {}],
+      ["so much gold", 2.5, {}],
+      ["alone", 2.5, { chest: 90 }],
+      ["his chest", 0.1, { chest: 50 }],
+      ["NO", 0.1, { over: "lost" }],
+    ]) {
+      await page.evaluate(
+        ([sec, set]) => {
+          go(sec);
+          Object.assign(chest.g, set);
+          chest.tick(0.01);
+          chest.draw(0.1);
+        },
+        [sec, set],
+      );
+      await see(`the ad, ${name}`);
+    }
+  },
   "the-short-runway": async (page, see) => {
     await page.evaluate(() => {
       window.requestAnimationFrame = () => 1;
