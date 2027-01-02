@@ -3,6 +3,7 @@ import {
   $,
   chaptersOf,
   clamp,
+  figures,
   fonts,
   frames,
   keep,
@@ -196,6 +197,9 @@ const paint = () => {
   shop();
   fitWords();
 };
+/** What is broken: upstairs, in the middle, below. */
+const FANS = ["Fan upstairs", "Fan in the middle", "Fan below"],
+  PORTHOLES = ["Porthole upstairs", "Porthole in the middle", "Porthole below"];
 /** The purse, and both prices for everything that is broken and matters tonight. */
 const shop = () => {
   show("purse", !!week.mend);
@@ -208,7 +212,7 @@ const shop = () => {
     on = R.broken(week, now),
     some = week.faults.flatMap((_, i) => ((on >> i) & 1 ? [i] : []));
   $("purse").innerHTML =
-    `${S.ICON.coin}<b>${has}</b>${mode === "plan" ? `<span>→</span><b class="${later < 0 ? "none" : ""}">${Math.max(0, later)}</b>` : ""}`;
+    `${S.ICON.coin}<b>${figures(has)}</b>${mode === "plan" ? `<span>→</span><b class="${later < 0 ? "none" : ""}">${figures(Math.max(0, later))}</b>` : ""}`;
   $("purse").setAttribute(
     "aria-label",
     mode === "plan"
@@ -224,9 +228,9 @@ const shop = () => {
             const is = (what >> i) & 1,
               free =
                 is || has + (((cheap | good) >> i) & 1 ? R.price(week, cheap & (1 << i), good & (1 << i)) : 0) >= price;
-            return `<button data-i="${i}" data-good="${best}" aria-pressed="${!!is}" class="${is ? "on" : free ? "" : "dear"}"${mode === "plan" ? "" : " disabled"}><b>${t(name)}<i>${S.ICON.coin}${price}</i></b>${t(holds)}</button>`;
+            return `<button data-i="${i}" data-good="${best}" aria-pressed="${!!is}" class="${is ? "on" : free ? "" : "dear"}"${mode === "plan" ? "" : " disabled"}><b>${name}<i>${S.ICON.coin}${figures(price)}</i></b>${holds}</button>`;
           };
-        return `<div><h3>${t((fan ? ["Fan upstairs", "Fan in the middle", "Fan below"] : ["Porthole upstairs", "Porthole in the middle", "Porthole below"])[cabin && (cabin === week.beds.length - 1 ? 2 : 1)])}</h3><div>${one(cheap, week.mend!.cheap, fan ? "String" : "Gum", "tonight", 0)}${one(good, week.mend!.good, "New", "all week", 1)}</div></div>`;
+        return `<div><h3>${t((fan ? FANS : PORTHOLES)[cabin && (cabin === week.beds.length - 1 ? 2 : 1)])}</h3><div>${one(cheap, week.mend!.cheap, t(fan ? "String" : "Gum"), t("tonight"), 0)}${one(good, week.mend!.good, t("New"), t("all week"), 1)}</div></div>`;
       })
       .join("") || `<p>${t("Nothing to mend tonight.")}</p>`;
 };

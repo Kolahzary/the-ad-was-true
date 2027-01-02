@@ -3461,6 +3461,221 @@ const GAMES = {
       if (cap !== said) await looks(`the ad: ${(said = cap)}`);
     }
   },
+  "quiet-nights": async (page, see, check) => {
+    await page.evaluate(() => {
+      /* nothing moves by itself while the sentences go by */
+      window.requestAnimationFrame = () => 1;
+      const cv = document.getElementById("cv");
+      cv.setPointerCapture = () => {};
+      window.tap = (x, y) => {
+        for (const type of ["pointerdown", "pointerup"])
+          cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, bubbles: true }));
+      };
+      window.begin = (id) => (ship.start(id, true), ship.tick(0.05));
+      window.goOn = (seconds) => {
+        for (let i = 0; i < seconds * 10; i++) ship.tick(0.1);
+      };
+      /* until the next evening, or the card */
+      window.overnight = () => {
+        ship.sleep();
+        for (let i = 0; i < 300 && ship.busy; i++) ship.tick(0.1);
+      };
+      /* this evening like the best week that there is */
+      window.well = () => {
+        const { week, rules, state, beds } = ship,
+          one = rules.solve(rules.remaining(week, state)).plan[0],
+          from = week.faults.flatMap((_, i) => ((state.whole >> i) & 1 ? [] : [i])),
+          [p, q] = one.at.flatMap((c, i) => (c !== beds[i] >> 1 ? [i] : []));
+        if (p !== undefined) {
+          const free = [0, 1]
+            .map((n) => one.at[p] * 2 + n)
+            .find((b) => !beds.some((x, i) => x === b && !rules.away(week, i, state.d)));
+          ship.put(p, q === undefined ? free : beds[q]);
+        }
+        for (const [n, i] of from.entries()) {
+          if ((one.cheap >> n) & 1) ship.buy(i, false);
+          if ((one.good >> n) & 1) ship.buy(i, true);
+        }
+        for (let i = 0; i < 12; i++) ship.tick(0.1);
+      };
+    });
+    /* the words make room for the ship, or the ship for the words: the people on it still have to be large enough for a finger */
+    const looks = async (step) => {
+      await see(step);
+      const wrong = await page.evaluate(() => {
+        const box = (id) => document.getElementById(id).getBoundingClientRect(),
+          k = (ship.at(1)[0] - ship.at(0)[0]) / 216,
+          out = k < 0.9 ? [`the ship is only ${k.toFixed(2)} as large`] : [];
+        ship.week.beds.forEach((_, c) => {
+          const y = ship.at(c * 2)[1];
+          if (y - 56 * k < box("days").bottom - 1 || y + 74 * k > box("panel").top + 1)
+            out.push(`cabin ${c} is covered`);
+        });
+        const px = parseFloat(getComputedStyle(document.getElementById("say")).fontSize);
+        if (px < 14) out.push(`the words are ${px} high`);
+        return out;
+      });
+      check(!wrong.length, `${step}:`, wrong.join(", "));
+    };
+    const weeks = await page.evaluate(() => ship.weeks.map((w) => w.id)),
+      plays = () => page.evaluate(() => ship.mode === "plan");
+    /* every week to its end, as well as it can be done and by doing nothing at all */
+    for (const id of weeks)
+      for (const how of ["well", "lazy"]) {
+        await page.evaluate((id) => begin(id), id);
+        for (let d = 0; await plays(); d++) {
+          const now = `${id}, ${how}, evening ${d + 1}`;
+          await looks(now);
+          if (how === "well") {
+            await page.evaluate(() => well());
+            await looks(`${now}, planned`);
+          }
+          await page.evaluate(() => (ship.sleep(), goOn(1)));
+          await looks(`${now}, the night`);
+          await page.evaluate(() => {
+            for (let i = 0; i < 99 && ship.mode === "night"; i++) ship.tick(0.1);
+            goOn(0.4);
+          });
+          await looks(`${now}, the morning`);
+          await page.evaluate(() => overnight());
+        }
+        await page.waitForSelector("#card .go:visible");
+        await see(`${id}, ${how}, the card`);
+      }
+    /* whatever can be tapped: people and empty beds, what is broken, the days and the purse. On every evening, because it says something else
+       after the exam, and before a thing breaks */
+    for (const id of weeks) {
+      await page.evaluate((id) => begin(id), id);
+      for (let d = 0; await plays(); d++) {
+        const said = new Set();
+        /* the same place twice would take the first tap back */
+        const spots = await page.evaluate(() => {
+          const all = ship.week.beds.flatMap((_, c) => [ship.at(c * 2), ship.at(c * 2 + 1)]),
+            { bottom } = document.getElementById("days").getBoundingClientRect(),
+            { top } = document.getElementById("panel").getBoundingClientRect();
+          for (let y = bottom + 10; y < top; y += 20)
+            for (let x = 0.34; x < 0.68; x += 0.06) all.push([innerWidth * x, y]);
+          return all;
+        });
+        for (const [n, at] of spots.entries()) {
+          const words = await page.evaluate((at) => (tap(...at), document.getElementById("say").textContent), at);
+          if (said.has(words)) continue;
+          said.add(words);
+          await looks(`${id}, evening ${d + 1}, tap ${n}`);
+        }
+        const buttons = await page.locator("#days button, #purse:visible").count();
+        for (let n = 0; n < buttons; n++) {
+          await page.evaluate((n) => document.querySelectorAll("#days button, #purse")[n].click(), n);
+          await looks(`${id}, evening ${d + 1}, button ${n}`);
+        }
+        await page.evaluate(() => (well(), overnight()));
+      }
+    }
+    /* the pause of every week: with free beds, signs, an exam and money */
+    for (const id of weeks) {
+      await page.evaluate((id) => (begin(id), goBack()), id);
+      await see(`${id}, the pause`);
+      await page.evaluate(() => goBack());
+    }
+    /* a second change: one goes back, or two */
+    for (const [id, ...changes] of [
+      ["turns", [1, 2], [0, 3]],
+      ["changes", [0, 2], [1, 3]],
+      ["changes", [1, 0], [2, 1]],
+      ["past", [0, 2], [1, 3]],
+      ["comes", [1, 2], [3, 3]],
+    ]) {
+      await page.evaluate((id) => begin(id), id);
+      for (const [i, [who, bed]] of changes.entries()) {
+        await page.evaluate(([who, bed]) => ship.put(who, bed), [who, bed]);
+        await looks(`${id}, change ${i + 1}`);
+      }
+    }
+    /* a bed that is kept for somebody */
+    for (const id of ["comes", "exam"]) {
+      await page.evaluate((id) => {
+        begin(id);
+        const kept = ship.beds[ship.week.people.findIndex((p) => p.comes)];
+        ship.put(
+          ship.week.people.findIndex((p) => !p.comes),
+          kept,
+        );
+      }, id);
+      await looks(`${id}, a kept bed`);
+    }
+    /* money: not enough, not enough for both, and nothing left for the soup */
+    for (const [step, purse, ...buys] of [
+      ["too dear", 3, [1, true]],
+      ["not for both", 3, [1, false], [2, false]],
+      ["no soup", 2, [1, false], [2, true]],
+      ["no soup tomorrow", 0],
+    ]) {
+      await page.evaluate(
+        ([purse, buys]) => {
+          begin("changes");
+          overnight();
+          ship.state.purse = purse;
+          ship.put(3, 2);
+          for (const b of buys) ship.buy(...b);
+        },
+        [purse, buys],
+      );
+      await looks(step);
+    }
+    /* weeks that somebody has played: every card, with and without a better evening to go back to. The last two: what is bought then */
+    for (const [id, left, cheap, good] of [
+      ["exam", "0425100.0421500", 0, 0],
+      ["gum", "312000.321000.312020", 0, 2],
+      ["gum", "021300.012304", 1, 0],
+      ["gum", "012300", 0, 0],
+      ["gum", "012340.012340.012320", 1, 0],
+      ["gum", "021304.021300.012320.012320", 0, 0],
+      ["gum", "012340.012340.012320.012320", 0, 0],
+      ["snores", "250100.250100.205100", 0, 0],
+      ["sweat", "012310.021300.321000", 0, 0],
+      ["sweat", "312000.312040.321000", 0, 0],
+      ["sweat", "021300.321040.321000", 0, 0],
+    ]) {
+      await page.evaluate(
+        ([id, left]) => {
+          ship.save.left = { [id]: left };
+          ship.menu();
+          goOn(0.1);
+        },
+        [id, left],
+      );
+      await see(`the menu, go on with ${id}`);
+      await page.evaluate(() => (document.getElementById("go").click(), goOn(0.5)));
+      check(await page.evaluate(() => ship.state.d > 0), `${id} ${left} doesn't go on`);
+      await looks(`${id}, goes on`);
+      await page.evaluate(
+        ([cheap, good]) => {
+          for (let i = 0; i < 3; i++) {
+            if ((cheap >> i) & 1) ship.buy(i, false);
+            if ((good >> i) & 1) ship.buy(i, true);
+          }
+          overnight();
+        },
+        [cheap, good],
+      );
+      await page.waitForSelector("#card .go:visible");
+      await see(`${id} ${left}, the card`);
+    }
+    /* the ad to its end: two nights with gum */
+    await page.evaluate(() => {
+      ship.menu();
+      document.getElementById("watch").click();
+    });
+    let cap = "";
+    while (await page.evaluate(() => ship.mode === "ad")) {
+      const now = await page.evaluate(() => (ship.tick(0.1), document.getElementById("cap").textContent));
+      if (now === cap) continue;
+      cap = now;
+      await page.evaluate(() => goOn(0.5));
+      await see(`the ad: ${cap}`);
+    }
+    await see("after the ad");
+  },
   "after-the-rain": async (page, see, check) => {
     const until = (ok) =>
       page.evaluate((ok) => {

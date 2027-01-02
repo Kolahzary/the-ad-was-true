@@ -13,16 +13,20 @@
     "weeks.ts": [
       "name",
       "title",
-      "blurb"
+      "blurb",
+      "first"
     ],
     "ship.ts": [
       "name",
-      "is"
+      "is",
+      "SHORT"
     ],
     "main.ts": [
       "LINES",
       "DAYS",
-      "SHORT"
+      "AD",
+      "FANS",
+      "PORTHOLES"
     ]
   }
 }
