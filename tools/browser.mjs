@@ -13024,7 +13024,7 @@ for (const size of SIZES) {
   if (games.includes("pull-the-pin")) jobs.push({ run: (b) => visit(b, "way out", size, false, wayOut) });
   if (games.includes("pull-the-pin")) {
     jobs.push({ run: (b) => visit(b, "news switch", size, false, newsSwitch, (r) => r.url() === NEWS) });
-    jobs.push({ run: (b) => visit(b, "in Telegram", size, false, inTelegram, (r) => r.url() === cards) });
+    jobs.push({ run: (b) => visit(b, "in Telegram", size, false, unseen(inTelegram), (r) => r.url() === cards) });
   }
   if (games.includes("pull-the-pin"))
     jobs.push(
