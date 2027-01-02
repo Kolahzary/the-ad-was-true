@@ -103,25 +103,30 @@ const visit = async (browser, name, [width, height], few, go, may = none) => {
   page.setDefaultTimeout(40000);
   /* fewer frames than a phone, or the test spends all its time drawing. The games have to cope with that anyway */
   /* few: true for a 3D game, or the time between two frames. With many clicks on cards 300 ms is not enough on two slow processors: frames
-     pile up, and a click waits for all of them */
+     pile up, and a click waits for all of them. That is also why a 3D game gets its next frame only when the browser is through with the one
+     before, like on a phone: on a slow processor a timer alone asks for more and more of them */
   await page.addInitScript(
-    (pause) => {
+    ([pause, turn]) => {
       let n = 0;
-      const waiting = new Map();
+      const waiting = new Map(),
+        real = window.requestAnimationFrame.bind(window);
       window.requestAnimationFrame = (f) => {
-        const i = ++n;
+        const i = ++n,
+          go = () => {
+            if (waiting.delete(i)) f(performance.now());
+          };
         waiting.set(
           i,
-          setTimeout(() => {
-            waiting.delete(i);
-            f(performance.now());
-          }, pause),
+          setTimeout(() => (turn ? real(go) : go()), pause),
         );
         return i;
       };
-      window.cancelAnimationFrame = (i) => clearTimeout(waiting.get(i));
+      window.cancelAnimationFrame = (i) => {
+        clearTimeout(waiting.get(i));
+        waiting.delete(i);
+      };
     },
-    few === true ? 300 : few || 50,
+    [few === true ? 300 : few || 50, !!few],
   );
   page.on("pageerror", (e) => say("page error:", e.message));
   page.on("console", (m) => {
@@ -2716,6 +2721,64 @@ const lands = async (page, check, look) => {
   }
   await look("landed");
 };
+/** An obstacle met in the wrong age is over, too, but its dot at the top gets a cross and isn't green. */
+const crossed = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}evolution-run/index.html`);
+  await page.waitForFunction(() => globalThis.evo?.levels);
+  const dots = () =>
+    page.evaluate(() => [...document.querySelectorAll("#pips i")].map((p) => p.className || "-").join());
+  for (const level of [0, 18]) {
+    /* somebody who never steers */
+    const [right, met] = await page.evaluate((level) => {
+      evo.play(level);
+      evo.still();
+      const met = [];
+      while (met.length < 2 && !evo.run.over) {
+        const { next, course } = evo.run;
+        evo.jump(course.stretches[next].z - 0.5);
+        const { hearts } = evo.run;
+        for (let i = 0; i < 20 && evo.run.next === next; i++) evo.step(0.05, 0.05);
+        met.push(evo.run.hearts < hearts ? "wrong" : "on");
+      }
+      return [evo.run.next, met];
+    }, level);
+    const now = await dots();
+    check(
+      met.length > 0 && now.startsWith(met.join()),
+      `level ${level + 1}, after ${right}:`,
+      now,
+      "and not",
+      met.join(),
+    );
+    check(met.includes("wrong"), `level ${level + 1}: nothing was missed, so this looked at nothing`, met.join());
+    await look(`level ${level + 1}`);
+  }
+  /* and the next try begins without one */
+  await page.evaluate(() => evo.play(0));
+  check(!(await dots()).includes("wrong"), "the next try begins with", await dots());
+};
+/** The bulb in the first level rings the move the hand is showing. */
+const sameMove = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}save-the-king/index.html`);
+  await page.waitForFunction(() => window.king);
+  /* somebody who knows the cards that explain the signs, so that the board is there at once */
+  await page.evaluate(
+    () => (localStorage.saveking = JSON.stringify({ done: {}, tries: {}, known: king.NEW, seen: true })),
+  );
+  await page.reload();
+  await page.waitForFunction(() => window.king);
+  for (let i = 0; i < 6; i++) {
+    const [shown, rings] = await page.evaluate(() => {
+      king.go(king.levels[0].id);
+      for (let k = 0; k < 400 && king.game.phase !== "idle"; k++) king.tick(1 / 60);
+      king.hint();
+      king.tick(1 / 60);
+      return [king.shown, king.ring].map((m) => m && [m.a, m.b].join());
+    });
+    check(!!shown && shown === rings, "the hand shows", shown, "and the bulb rings", rings);
+  }
+  await look("rings");
+};
 /** Somebody who had done the first fifteen levels sees that there are more, and a belt drives what hangs on its far wheel. */
 const twoBelts = async (page, check, look) => {
   await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
@@ -3540,7 +3603,8 @@ const restsInPause = async (page, check, drawn) => {
   /* turning the phone wipes the picture, so then it is needed once more */
   const { width, height } = page.viewportSize();
   await page.setViewportSize({ width: height, height: width });
-  for (let i = 0; i < 40 && (await page.evaluate(drawn)) === before; i++) await page.waitForTimeout(200);
+  /* as long as every other wait: the page hears of it only when the browser gets to draw */
+  for (let i = 0; i < 200 && (await page.evaluate(drawn)) === before; i++) await page.waitForTimeout(200);
   check((await page.evaluate(drawn)) > before, "the picture is gone after turning the phone in a pause");
   await page.setViewportSize({ width, height });
 };
@@ -4517,6 +4581,65 @@ const noShoes = async (page, check, look) => {
   await page.click("#bk");
   const now = await page.evaluate(() => ({ mode: boss.mode, level: boss.s.level, heart: boss.s.heart }));
   check(now.mode === "play" && now.level === 3 && !now.heart, "one step back is", JSON.stringify(now));
+};
+
+/** The little hotel: what was taken by mistake goes back with taps on the same shelf, and the sentence on top knows when both hands are full. */
+const handsFreeAgain = async (page, check, look) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("hotel"))
+      localStorage.setItem(
+        "hotel",
+        JSON.stringify({ done: { mon: 1 }, best: {}, builds: [], tries: {}, know: ["desk"], seen: true, long: 0 }),
+      );
+  });
+  await page.goto(`${origin}${SITE}the-little-hotel/index.html`);
+  await page.waitForSelector("#go:visible");
+  await page.click("#go");
+  /* no guest comes meanwhile. And the house takes taps once it is drawn for the first time */
+  await page.evaluate(() => {
+    for (const q of hotel.state.guests) q.plan = { ...q.plan, at: 999 };
+    hotel.tick(0.05);
+  });
+  const tap = async (id) => {
+      const [x, y] = await page.evaluate((id) => hotel.at(id), id);
+      await page.mouse.click(x, y);
+      return page.evaluate(() => {
+        for (let i = 0; i < 400 && (hotel.state.plan.length || hotel.state.porter.busy > 0); i++) hotel.tick(0.05);
+        hotel.tick(0.05);
+        return hotel.state.porter.hold.join();
+      });
+    },
+    says = () => page.textContent("#say");
+  check(
+    (await page.evaluate(() => hotel.state.rooms.filter((r) => r.bed === "used").length)) === 2,
+    "not two unmade beds",
+  );
+  const towels = [await tap("towel"), await tap("towel"), await tap("towel")].join(" | ");
+  check(towels === "towel |  | towel", "a towel nobody wants, tap by tap:", towels);
+  await tap("towel");
+  const sheets = [await tap("sheets"), await tap("sheets")].join(" | ");
+  check(sheets === "sheets | sheets,sheets", "sheets, tap by tap:", sheets);
+  check((await says()).includes("free hand for the old sheets"), "with two clean sheets it says", await says());
+  await look("two sheets");
+  check((await tap("sheets")) === "sheets", "no sheets go back");
+  await tap("room1");
+  check((await page.evaluate(() => hotel.state.rooms[1].bed)) === "clean", "the bed isn't made");
+  /* somebody has a heavy case, and he has a towel and the mop */
+  await tap("dirty");
+  await tap("mop");
+  await page.evaluate(() => {
+    const q = hotel.state.guests[0],
+      r = hotel.state.rooms[0];
+    Object.assign(q, { is: "in", room: r.n, floor: r.floor, x: r.x });
+    r.guest = q.id;
+    q.wishes.push({ need: "case", left: 300, all: 300 });
+  });
+  const both = await tap("towel");
+  check(both === "mop,towel", "with the mop and a towel he has", both);
+  check((await says()).startsWith("Your hands are full."), "with full hands it says", await says());
+  await look("full hands");
+  await tap("towel");
+  check((await says()).includes("Tap the desk to take it"), "with a free hand it says", await says());
 };
 
 /** The little hotel: a long night with a new best, and then each way out. */
@@ -10105,6 +10228,7 @@ for (const size of SIZES) {
   if (games.includes("the-little-hotel")) {
     jobs.push({ run: (b) => visit(b, "long night", size, false, longNight) });
     jobs.push({ run: (b) => visit(b, "across the street", size, false, acrossTheStreet) });
+    jobs.push({ run: (b) => visit(b, "hands free again", size, false, handsFreeAgain) });
   }
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "evening ends", size, false, eveningEnds) });
@@ -10212,6 +10336,7 @@ for (const size of SIZES) {
     jobs.push(
       { run: (b) => visit(b, "own lane", size, false, ownLane) },
       { run: (b) => visit(b, "lands", size, false, lands) },
+      { run: (b) => visit(b, "crossed", size, false, crossed) },
     );
   for (const g of ["save-the-dog", "pull-the-pin"].filter((g) => games.includes(g)))
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
@@ -10227,7 +10352,7 @@ for (const size of SIZES) {
   for (const g of Object.keys(PUSHED))
     if (games.includes(g)) jobs.push({ run: (b) => visit(b, `pushed aside ${g}`, size, false, pushedAside(g)) });
   if (games.includes("army-and-gates"))
-    jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, false, noQuickErase) });
+    jobs.push({ few: true, run: (b) => visit(b, "no quick erase", size, 50, noQuickErase) });
   for (const g of ["army-and-gates", "picnic-panic"])
     if (games.includes(g)) jobs.push({ run: (b) => visit(b, `reward kept ${g}`, size, false, rewardKept(g)) });
   for (const g of ["army-and-gates", "picnic-panic"])
@@ -10265,6 +10390,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "made in Turkish", size, false, madeInTurkish) });
   if (games.includes("spell-your-way-out-fa"))
     jobs.push({ run: (b) => visit(b, "made in Persian", size, false, madeInPersian) });
+  if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "same move", size, false, sameMove) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "last one in", size, false, lastOneIn) });
   if (games.includes("save-the-king")) jobs.push({ run: (b) => visit(b, "downhill", size, false, downhill) });
   if (games.includes("dig-to-the-fish")) jobs.push({ run: (b) => visit(b, "ducks", size, false, ducks) });

@@ -122,6 +122,48 @@ const work = (n, s, taps, sec = 60, room = 0) => {
   ok(c.porter.hold.length <= 2 && c.pots.tea.ready + c.porter.hold.length >= 2, "the kettle makes two cups");
 }
 {
+  /* a thing taken by mistake: one tap after another, and both hands are free again. And nobody has to know whether it is wanted */
+  const calm = (more) => night([guest("tourist", [], { at: 500 })], more),
+    taps = (s, n, id, k) =>
+      Array.from({ length: k }, () => {
+        work(n, s, [id], id === "tea" || id === "milk" ? 9 : 5);
+        return s.porter.hold.filter((q) => q === id).length;
+      }).join("");
+  for (const id of ["towel", "sheets", "tea", "milk"]) {
+    const n = calm();
+    ok(taps(R.begin(n), n, id, 4) === "1010", id, "nobody wants can't go back", taps(R.begin(n), n, id, 4));
+    const two = R.begin(n);
+    /* the kettle and the pot need their time: there he has two already */
+    if (id === "tea" || id === "milk") two.porter.hold = [id, id];
+    else work(n, two, [id, id], 15);
+    ok(two.porter.hold.join() === `${id},${id}`, "two taps before he is there are two", two.porter.hold.join());
+    ok(taps(two, n, id, 3) === "101", id, "two of them don't go back", two.porter.hold.join());
+  }
+  /* an unmade bed wants sheets: a second one can be taken, and then they all go back */
+  for (const [builds, says] of [
+    [[], "121012"],
+    [["trolley"], "123210"],
+  ]) {
+    const n = calm({ dirty: 3 });
+    ok(taps(R.begin(n, builds), n, "sheets", 6) === says, "sheets go", taps(R.begin(n, builds), n, "sheets", 6));
+  }
+  /* something else in the other hand */
+  const n = calm({ dirty: 2 }),
+    s = R.begin(n);
+  work(n, s, ["mop", "sheets"], 9);
+  ok(taps(s, n, "sheets", 1) === "0" && s.porter.hold.join() === "mop", "with the mop in the other hand");
+  /* what everybody will want in a moment is not too much */
+  const q = R.begin(n);
+  q.soon = "towel";
+  ok(R.wants(q, "towel") > 3 && R.wants(R.begin(n), "towel") === 0 && R.wants(q, "sheets") === 2, "who wants what");
+  /* two clean sheets and no free hand: one goes back, and then the bed gets made */
+  const b = R.begin(n),
+    e = work(n, b, ["sheets", "sheets", "room1", "room2"], 30);
+  ok(e.some((q) => q.is === "hands") && b.rooms[1].bed === "used", "two sheets, and nobody says he needs a hand");
+  work(n, b, ["sheets", "room1"], 30);
+  ok(b.rooms[1].bed === "clean", "the bed isn't made after one went back", b.rooms[1].bed, b.porter.hold.join());
+}
+{
   /* no light, no stove: and nobody waits there for ever */
   const n = night([guest("tourist", [], { at: 500 })], { dark: [1] }),
     s = R.begin(n);

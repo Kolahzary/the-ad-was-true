@@ -36,6 +36,8 @@ let mode: Mode = "menu",
   slow = 0,
   parade = 0,
   missed = false,
+  /** Which obstacles of this run were met in the wrong age: their dots get a cross. */
+  wrong: number[] = [],
   robot: Player | null = null;
 const save = load(),
   /** How many levels there were before the road began to fork. */
@@ -169,6 +171,7 @@ const hud = () => {
       const p = document.createElement("i");
       if (i < plain ? i < run.next : i - plain < run.course.hits - run.hits) p.className = "on";
       if (i >= plain) p.classList.add("boss");
+      else if (wrong.includes(i)) p.className = "wrong";
       return p;
     }),
   );
@@ -203,6 +206,7 @@ const start = (c: Course, i: number) => {
   to = 0;
   over = slow = chosen = 0;
   missed = false;
+  wrong = [];
   drawn = "";
   world.load(c, inPlace(levels[i].world));
 };
@@ -366,6 +370,7 @@ const happened = (e: Event) => {
     slow = still ? 0 : 0.07;
   } else if (e.type === "fail") {
     missed = true;
+    wrong.push(e.i);
     snd.ouch();
     world.met(run, e.i, false, e.was);
     flash("#ff2a3c");
