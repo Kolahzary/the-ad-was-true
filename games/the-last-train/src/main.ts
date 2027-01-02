@@ -985,7 +985,7 @@ const drawLine = () => {
     A.sign(g, what, cx + 19, strip + 79, 0.92);
     A.words(
       g,
-      `${figures(Math.ceil(n))}${of ? ` / ${figures(of)}` : ""}`,
+      of ? t("{n} / {all}", { n: Math.ceil(n), all: of }) : figures(Math.ceil(n)),
       cx + (of ? 64 : 52),
       strip + 85,
       20,
