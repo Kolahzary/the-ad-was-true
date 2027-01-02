@@ -258,12 +258,7 @@ for (const w of weeks) {
     w.id,
     "more people than beds",
   );
-  /* the page doesn't show this yet */
-  ok(
-    w.people.every((p) => !p.hand),
-    w.id,
-    "somebody mends by hand: the page can't do that yet",
-  );
+  ok(w.people.filter((p) => p.hand).length < 2, w.id, "two who mend by hand: the page can only ask one of them");
   ok(best && best.bad === least(all), w.id, "the count says", best?.bad, "and trying everything", least(all));
   if (!best) continue;
   /* nobody should lose the whole week on its first evening, long before they can see why */
@@ -360,10 +355,14 @@ for (const w of weeks) {
             const to = R.sleep(w, s, at, c, g, j);
             return !to.over ? least(ways(w, to)) : to.over === "won" ? to.bad : null;
           },
-          turned = R.able(w, s).filter(
-            (one) =>
-              R.shops(w, s).some(([c, g, j]) => c === cheap && g === good && j === (jobs ^ (1 << one))) &&
-              swap(cheap, good, jobs ^ (1 << one)) !== null,
+          turned = R.able(w, s).filter((one) =>
+            R.shops(w, s).some(
+              ([c, g, j]) =>
+                (c === cheap || (!cheap && w.people[one].hand && R.count(c) === 1)) &&
+                g === good &&
+                j === (jobs ^ (1 << one)) &&
+                swap(c, good, j) !== null,
+            ),
           ),
           other = R.instead(w, p);
         ok((other?.p ?? -1) === (turned[0] ?? -1), w.id, "evening", s.d, "other work:", other, "but", turned);

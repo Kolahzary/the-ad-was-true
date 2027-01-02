@@ -188,6 +188,25 @@ const working: Week[] = [
     bad: 2,
     mend: { purse: 1, soup: 3, cheap: 2, good: 4, raise: 1 },
   },
+  {
+    /* New: Nila can mend one thing by hand, and it costs nothing but her coin for the next day. Three coins are enough for that three times, and
+       something breaks on four evenings: so moving has to do the rest. Alfons goes down on Monday, and Nila follows him, because nobody else can
+       sleep there. Gregor and Henrik then change places with the weather: Gregor in the middle when it is hot, Henrik when it rains. */
+    id: "hands",
+    name: "With her own hands",
+    first: "Nila can mend one thing each evening, but then she brings no coin.",
+    beds: [2, 2, 2],
+    people: [ALFONS, HENRIK, AMARA, GREGOR, { ...NILA, hand: true }].map(paid),
+    start: [1, 0, 0, 2, 1],
+    faults: [
+      { cabin: 0, kind: HOT },
+      { cabin: 1, kind: HOT },
+      { cabin: 1, kind: WET },
+    ],
+    nights: [0, WET, WET, HOT, WET],
+    bad: 2,
+    mend: { purse: 3, soup: 5, cheap: 2, good: 4, raise: 0 },
+  },
 ];
 export const weeks: Week[] = [...beds, ...money, ...coming, ...working];
 export const chapters = [

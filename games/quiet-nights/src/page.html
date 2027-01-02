@@ -125,6 +125,24 @@
       #shop > .work {
         flex: 0 0 76px;
       }
+      /* two things to mend, and somebody who can do other work: five buttons beside each other */
+      .crowded #shop {
+        gap: 6px;
+      }
+      .crowded #shop > .work {
+        flex-basis: 64px;
+      }
+      .crowded #shop div div {
+        gap: 4px;
+      }
+      .crowded #shop button {
+        padding: 2px 0 6px;
+      }
+      .crowded #shop button b,
+      .crowded #shop button i {
+        gap: 2px;
+        font-size: 12.5px;
+      }
       #shop p {
         margin: auto;
         color: var(--soft);

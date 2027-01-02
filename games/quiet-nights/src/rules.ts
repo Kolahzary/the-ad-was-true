@@ -424,14 +424,17 @@ export const missed = (w: Week, past: Past, most = w.bad): { fault: number; good
     }
   return null;
 };
-/** Somebody who should have done the other thing on that day: with the same beds and the same things mended the week could still be saved. to:
+/** Somebody who should have done the other thing: with the same beds, and nothing else mended than that by hand, the week could still be saved. to:
     whether the other work would have been right, and not earning. */
 export const instead = (w: Week, past: Past, most = w.bad): { p: number; to: boolean } | null => {
   const { at, cheap, good, jobs } = done(w, past);
   for (const p of able(w, past.now)) {
     const other = jobs ^ (1 << p);
-    if (!shops(w, past.now).some(([c, g, j]) => c === cheap && g === good && j === other)) continue;
-    if (fewest(w, sleep(w, past.now, at, cheap, good, other), most) !== null) return { p, to: !!(other & (1 << p)) };
+    for (const [c, g, j] of shops(w, past.now)) {
+      /* whoever mends by hand needs something to mend, also when nothing was mended that evening */
+      if (g !== good || j !== other || (c !== cheap && (cheap || !w.people[p].hand || count(c) > 1))) continue;
+      if (fewest(w, sleep(w, past.now, at, c, good, other), most) !== null) return { p, to: !!(other & (1 << p)) };
+    }
   }
   return null;
 };

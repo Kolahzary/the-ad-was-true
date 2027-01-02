@@ -68,6 +68,9 @@ export const ICON = {
   crack: svg(
     '<circle cx="12" cy="12" r="10.500" fill="#d8402c" stroke="#fff" stroke-width="2"/><path d="M13.500 4.500L9 11.500h5.500L10.500 19.500" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
   ),
+  wrench: svg(
+    '<path d="M15.500 3.200a5.600 5.600 0 0 0-5.300 7.400L3.400 17.400a2.300 2.300 0 0 0 3.200 3.200l6.800-6.800a5.600 5.600 0 0 0 7.200-7l-3.300 3.300-2.800-.700-.700-2.800 3.300-3.300a5.600 5.600 0 0 0-1.600-.100z" fill="#8fa3b5" stroke="#3b4a59" stroke-width="1.500" stroke-linejoin="round"/>',
+  ),
   book: svg(
     '<circle cx="12" cy="12" r="10.500" fill="#6a50c0" stroke="#fff" stroke-width="2"/><path d="M12 9C10.500 7.800 8.300 7.400 6.300 7.800v8c2-.4 4.200 0 5.700 1.200 1.500-1.200 3.700-1.600 5.700-1.200v-8c-2-.4-4.200 0-5.700 1.200z" fill="#fff"/><path d="M12 9v8" stroke="#6a50c0" stroke-width="1.400"/>',
   ),
@@ -148,7 +151,7 @@ export interface Scene {
   cheap: number;
   whole: number;
   /** In the morning: what everybody who worked brings home, or 0. */
-  /** In the morning: what everybody brings home. -1 is a day of learning. */
+  /** In the morning: what everybody brings home. -1 is a day of learning, -2 one of mending. */
   gets: number[] | null;
   /** Where everybody lies, on the way to their bed. */
   lie: [number, number][];
@@ -390,7 +393,7 @@ const coin = (g: CanvasRenderingContext2D, x: number, y: number, n: number, alph
   g.save();
   g.globalAlpha *= alpha;
   pill(g, x, y, 44, 24, "#2a1a0cf0");
-  if (n < 0) sprite(g, "book", x, y, 20, 20);
+  if (n < 0) sprite(g, n === -1 ? "book" : "wrench", x, y, 20, 20);
   else {
     words(g, `+${n}`, x - 9, y + 1, 15, "#ffe08a");
     sprite(g, "coin", x + 11, y, 18, 18);
@@ -475,7 +478,7 @@ export const draw = (g: CanvasRenderingContext2D, v: View, s: Scene, now: number
     const at = aboard.filter(awake),
       a = Math.min(1, s.T * 2.4, (MORNING - s.T) * 3);
     for (const [i, p] of at.entries()) {
-      const x = [62, 128, 232, 298, 30, 330][at.length < 3 ? i + 1 : i],
+      const x = (at.length < 5 ? [62, 128, 232, 298] : [26, 78, 130, 232, 284, 336])[at.length < 3 ? i + 1 : i],
         step = still ? 0 : Math.abs(Math.sin(now * 5 + i)) * 2.4;
       sprite(g, `${s.w.people[p].who}-4`, x, 103 - step + (1 - a) * 20, 72, 105.6, a);
       if (s.gets) coin(g, x, 158, s.gets[p], clamp(s.T * 3 - 1 - i * 0.3, 0, a));

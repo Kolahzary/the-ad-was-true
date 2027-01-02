@@ -1548,6 +1548,95 @@ const earnOrLearn = async (page, check, look) => {
   await page.click("#home");
   await look("the rules with learning");
 };
+/** Quiet nights at sea: Nila mends with her own hands, once without having to choose and once with two things to choose from. */
+const withHerHands = async (page, check, look) => {
+  const { move, begin, now, tapOn, goodNight } = await atSea(page),
+    fits = async (when) => check(!(await shipFits(page)), when, "the ship doesn't fit:", await shipFits(page)),
+    mend = () => page.click("#shop [data-p]"),
+    shop = () => page.evaluate(() => ship.shop.join()),
+    prices = () =>
+      page.evaluate(() => [...document.querySelectorAll('#shop [data-good="0"] i')].map((e) => e.textContent).join()),
+    purse = () => page.textContent("#purse"),
+    says = async (when, words) => check((await now()).say.includes(words), when, "says", (await now()).say);
+  await begin("hands");
+  await says("Monday", "Nila can mend one thing each evening, but then she brings no coin.");
+  check((await page.locator("#shop [data-p]").count()) === 0, "nothing to mend, and Nila is asked");
+  await fits("on Monday");
+  await look("with her own hands");
+  await tapOn("nila");
+  await says("a tap on Nila", "Can mend one thing each evening, but then brings no coin.");
+  await fits("with Nila's description");
+  await move(2, 4);
+  await goodNight();
+  await move(3, 5);
+  check((await now()).ill === 1, "Gregor lies in the rain:", JSON.stringify(await now()));
+  await look("Nila could mend it");
+  await mend();
+  check((await shop()) === "4,0,16" && (await prices()) === "0", "one thing to mend:", await shop(), await prices());
+  check((await now()).ill === 0 && (await purse()) === "3→2", "she mends the porthole:", await purse());
+  await fits("on Tuesday");
+  await look("Nila mends the porthole");
+  /* and back again: three coins would be enough for gum, too */
+  await mend();
+  check((await shop()) === "4,0,0" && (await purse()) === "1→1", "without her hands:", await shop(), await purse());
+  await page.click('#shop [data-i="2"][data-good="0"]');
+  check((await shop()) === "0,0,0" && (await purse()) === "3→2", "without the gum:", await shop(), await purse());
+  await mend();
+  await page.click('#shop [data-i="2"][data-good="0"]');
+  check((await shop()) === "0,0,0", "nothing is left to mend, and her hands stay busy:", await shop());
+  await mend();
+  await page.click("#sleep");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.mode !== "day"; n++) ship.tick(0.05);
+    for (let n = 0; n < 24; n++) ship.tick(0.05);
+  });
+  await says("the morning after", "4 coins earned, and 5 for the soup.");
+  await look("the morning after mending");
+  await page.evaluate(() => {
+    for (let n = 0; n < 400 && ship.busy; n++) ship.tick(0.05);
+  });
+  await move(0, 2);
+  await goodNight();
+  await move(0, 2);
+  await mend();
+  await says("two things to mend", "What should Nila mend? Tap gum or string.");
+  check(
+    (await prices()) === "0,0" && (await purse()) === "2→0",
+    "before one is chosen:",
+    await prices(),
+    await purse(),
+  );
+  await fits("with two things to mend");
+  await look("what should Nila mend");
+  await page.click('#shop [data-i="0"][data-good="0"]');
+  check((await shop()) === "1,0,16" && (await prices()) === "0,2", "the string by hand:", await shop(), await prices());
+  check((await now()).ill === 0 && (await purse()) === "2→1", "Thursday:", JSON.stringify(await now()), await purse());
+  await goodNight();
+  /* left here and come back */
+  await page.reload();
+  await page.waitForFunction(() => window.ship?.mode === "menu");
+  const again = await overBeds(page);
+  await begin("hands");
+  check((await now()).d === 4 && (await now()).purse === 1, "goes on with", JSON.stringify(await now()));
+  await again(0, 2);
+  await goodNight();
+  let s = await now();
+  check(s.card === "The harbour!" && s.bad === 0, "with her own hands:", JSON.stringify(s));
+  /* nobody mends anything, and nobody moves: the card says what her hands could have done */
+  await begin("hands", true);
+  await again(2, 4);
+  await goodNight();
+  await again(3, 5);
+  await page.click("#home");
+  await fits("under the rules");
+  const rules = await page.textContent("#card p");
+  check(
+    rules.includes("Nila can mend one thing each evening, but then brings no coin the next day."),
+    "the rules say",
+    rules,
+  );
+  await look("the rules with a mender");
+};
 /** Quiet nights at sea: what somebody has to know is said before they need it, and whoever taps through a night doesn't send the next evening away. */
 const toldInTime = async (page, check, look) => {
   const { begin, now } = await atSea(page),
@@ -10604,6 +10693,7 @@ for (const size of SIZES) {
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "gum and noise", size, false, gumAndNoise) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "told in time", size, false, toldInTime) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "earn or learn", size, false, earnOrLearn) });
+  if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "with her hands", size, false, withHerHands) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "two who snore", size, false, twoWhoSnore) });
   if (games.includes("quiet-nights")) jobs.push({ run: (b) => visit(b, "week left", size, false, weekLeft) });
   if (games.includes("quiet-nights"))
