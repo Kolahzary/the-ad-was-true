@@ -8015,6 +8015,15 @@ const whatItWas = async (page, check, look) => {
     "a sting and five bites say",
     JSON.stringify(after),
   );
+  /* beside the hearts there is little room for a name */
+  const cut = await page.evaluate(() =>
+    reef.ids.filter((id) => {
+      reef.start(id);
+      const { scrollWidth, clientWidth } = document.getElementById("name");
+      return !clientWidth || scrollWidth > clientWidth;
+    }),
+  );
+  check(!cut.length, "the name at the top is cut off in", cut.join());
 };
 /** Small fish, big sea: somebody who had finished it finds more seas, and the octopus makes it dark. */
 const blackInk = async (page, check, look) => {

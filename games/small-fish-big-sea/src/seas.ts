@@ -1309,7 +1309,7 @@ export const CHAPTERS: { title: string; blurb: string; seas: Plan[] }[] = [
       },
       {
         id: "g4",
-        name: "In the middle of everybody",
+        name: "Right in the middle",
         foe: "Nervous Nell",
         first: "They are all around you. Look first where the next octopus sits.",
         hunters: { A: 5, B: 5, C: 4, D: 3 },
