@@ -3526,6 +3526,7 @@ const GAMES = {
       };
       /* mends this for a night and that for good, and these have other work. Whoever mends by hand may have begun with something already */
       window.does = (cheap, good, jobs) => {
+        for (let i = 0; i < 9; i++) if (((ship.shop[0] & ~cheap) >> i) & 1) ship.buy(i, false);
         for (let i = 0; i < 9; i++) if ((good >> i) & 1) ship.buy(i, true);
         for (let p = 0; p < 9; p++) if ((jobs >> p) & 1) ship.work(p);
         for (let i = 0; i < 9; i++) if (((cheap & ~ship.shop[0]) >> i) & 1) ship.buy(i, false);
@@ -3593,20 +3594,32 @@ const GAMES = {
     /* whatever can be tapped: people and empty beds, what is broken, the days and the purse. On every evening, because it says something else
        after the exam, and before a thing breaks */
     const taps = async (now) => {
-      const said = new Set();
-      /* the same place twice would take the first tap back */
+      await looks(now);
+      /* every place is tapped at once, and then only those that say something new are looked at. The same place twice would take the first tap back */
       const spots = await page.evaluate(() => {
         const all = ship.week.beds.flatMap((_, c) => [ship.at(c * 2), ship.at(c * 2 + 1)]),
+          say = document.getElementById("say"),
+          said = new Map([[say.textContent, null]]),
           { bottom } = document.getElementById("days").getBoundingClientRect(),
           { top } = document.getElementById("panel").getBoundingClientRect();
         for (let y = bottom + 10; y < top; y += 20)
           for (let x = 0.34; x < 0.68; x += 0.06) all.push([innerWidth * x, y]);
-        return all;
+        for (const at of all) {
+          tap(...at);
+          if (!said.has(say.textContent)) said.set(say.textContent, at);
+        }
+        return [...said].slice(1);
       });
-      for (const [n, at] of spots.entries()) {
-        const words = await page.evaluate((at) => (tap(...at), document.getElementById("say").textContent), at);
-        if (said.has(words)) continue;
-        said.add(words);
+      for (const [n, [words, at]] of spots.entries()) {
+        const says = await page.evaluate(
+          ([words, at]) => {
+            const say = document.getElementById("say");
+            for (let i = 0; i < 3 && (i === 0 || say.textContent !== words); i++) tap(...at);
+            return say.textContent;
+          },
+          [words, at],
+        );
+        check(says === words, `${now}, tap ${n}: says "${says}" and not "${words}"`);
         await looks(`${now}, tap ${n}`);
       }
       const buttons = await page.locator("#days button, #purse:visible").count();
@@ -3771,13 +3784,16 @@ const GAMES = {
       await page.waitForSelector("#card .go:visible");
       await see(`${id} ${left}, the card`);
     }
-    /* weeks that end because of the other work, each with its last evening */
-    for (const [id, left, last] of [
+    /* weeks that end because of the other work, each with its last evening, and three evenings that seldom come */
+    for (const [id, left, last, end = true] of [
       ["hands", "20413000.24013000", "23014000"],
       ["learn", "2301000.2301010", "1302000"],
       ["learn", "1032000.1230000", "1230100"],
       ["learn", "2301000.1302140.1302000.1102000", "1132000"],
       ["learn", "0231100.3201000.1203000.1103000", "1130010"],
+      ["learn", "1032000", "1302040", false],
+      ["hands", "40123000.40125g40.43125000", "23145000", false],
+      ["everything", "20354000.02354020", "20354000", false],
     ]) {
       await page.evaluate(
         ([id, left, last]) => {
@@ -3794,6 +3810,7 @@ const GAMES = {
       );
       check((await page.evaluate(() => ship.state.d)) === left.split(".").length, `${id} ${left} doesn't go on`);
       await looks(`${id} ${left}, its last evening`);
+      if (!end) continue;
       await page.evaluate(() => overnight());
       await page.waitForSelector("#card .go:visible");
       await see(`${id} ${left}, the card`);
