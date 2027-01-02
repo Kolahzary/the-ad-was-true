@@ -587,10 +587,10 @@
         <button id="icon">Add to home screen</button>
       </div>
       <!-- What changed, for people who have been here before. Something new they would notice: new text, and data-note one higher. -->
-      <aside id="note" data-note="46" hidden>
+      <aside id="note" data-note="47" hidden>
         <p>
-          <strong>New:</strong> two games. The long net: swim a net round the fish and feed a crowd that has not eaten.
-          Two down the slide: a water slide race for two people on one phone.
+          <strong>New:</strong> two games. The last chest: the whole road is full of thieves, and your neighbours help
+          for gold. Quiet nights at sea: who sleeps where on an old steamship.
         </p>
         <button id="noted">OK</button>
       </aside>
@@ -784,7 +784,7 @@
             </div>
             <div class="txt">
               <h2>Harflerle Kurtul</h2>
-              <p>Ne yazarsan onu kullanır. Ona balık gerek. Sen bal, akıl ve bir kıl buluyorsun. 10 sahne.</p>
+              <p>Ne yazarsan onu kullanır. Ona balık gerek. Sen bal, akıl ve bir kıl buluyorsun. 20 sahne.</p>
               <b id="abctr"></b></div
           ></a>
         </li>
@@ -1272,6 +1272,20 @@
               <b id="qui"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="the-last-chest/index.html" data-kind="action"
+            ><div class="pic">
+              <img
+                src="pictures/the-last-chest.jpg"
+                alt="A village road at night from above, hundreds of thieves with sacks on it, neighbours with crossbows beside it, and one open chest full of gold"
+              />
+            </div>
+            <div class="txt">
+              <h2>The last chest</h2>
+              <p>The whole road is full of thieves. You have one thumb, a little gold, and neighbours.</p>
+              <b id="lch"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -1357,8 +1371,8 @@
         set("cozy", sum(read("warm")) ? t("{n} of {all} stars", { n: sum(read("warm")), all: 135 }) : "");
         set("rail", sum(read("train")) ? t("{n} of {all} stars", { n: sum(read("train")), all: 90 }) : "");
         set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 150 }) : "");
-        set("abctr", sum(read("spelltr")) ? t("{n} of {all} stars", { n: sum(read("spelltr")), all: 30 }) : "");
-        set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 30 }) : "");
+        set("abctr", sum(read("spelltr")) ? t("{n} of {all} stars", { n: sum(read("spelltr")), all: 60 }) : "");
+        set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 60 }) : "");
         set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 120 }) : "");
         set(
           "end",
@@ -1401,7 +1415,8 @@
         const sheep = Object.keys(read("sheep")?.done ?? {}).length;
         set("shp", sheep ? t("{n} of {all} fields", { n: sheep, all: 45 }) : "");
         set("evo", sum(read("evorun")) ? t("{n} of {all} stars", { n: sum(read("evorun")), all: 81 }) : "");
-        set("sld", sum(read("twoslide")) ? t("{n} of {all} stars", { n: sum(read("twoslide")), all: 30 }) : "");
+        set("sld", sum(read("twoslide")) ? t("{n} of {all} stars", { n: sum(read("twoslide")), all: 60 }) : "");
+        set("lch", sum(read("chest")) ? t("{n} of {all} stars", { n: sum(read("chest")), all: 36 }) : "");
         set("qui", sum(read("ship")) ? t("{n} of {all} stars", { n: sum(read("ship")), all: 36 }) : "");
         const fish = Object.keys(read("fish")?.done ?? {}).length;
         set("fsh", fish ? t("{n} of {all} seas", { n: fish, all: 35 }) : "");

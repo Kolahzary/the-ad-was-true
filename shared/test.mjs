@@ -276,7 +276,7 @@ for (const [src, want] of [
   /* sent through a chat, it may come back with words around it and broken into lines */
   for (const c of [code, `My games: ${code} bye`, code.replace(/(.{40})/g, "$1\n")])
     ok(JSON.stringify((await unpack(c)).saves) === JSON.stringify(saves), "came back different");
-  ok(describe(saves) === "245 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
+  ok(describe(saves) === "249 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
   ok(describe({}) === "nothing yet", "nothing is", describe({}));
 
   const says = async (c) =>
@@ -1049,6 +1049,7 @@ const start = (stored, { host = "a.b", navigator = {} } = {}) => {
       "the-long-net",
       "two-down-the-slide",
       "quiet-nights",
+      "the-last-chest",
     ],
     {
       digfish: _,
@@ -1090,6 +1091,7 @@ const start = (stored, { host = "a.b", navigator = {} } = {}) => {
       longnet: ____________________________________,
       twoslide: _____________________________________,
       ship: _______________________________________________,
+      chest: ________________________________________________,
       spellfa: ______________________________________,
       ...old
     } = JSON.parse(read("shared/saves.json")).saves,
@@ -1131,7 +1133,9 @@ const OLD = [
     "wallMute",
     "picnicMute",
   ],
-  source = (g) => all(g) + script(basedOn(g), "sound");
+  /* a game may also play with the sounds of another one: then that one's switch is looked at */
+  lent = (g) => all(g).match(/from "\.\.\/\.\.\/([a-z-]+)\/src\/sound(?:\.ts)?"/)?.[1],
+  source = (g) => all(g) + script(lent(g) ?? basedOn(g), "sound");
 for (const g of GAMES) {
   const s = source(g),
     kit = s.includes("makeSound(");

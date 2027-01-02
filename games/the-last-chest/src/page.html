@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>The last chest</title>
+    <meta
+      name="description"
+      content="The last chest really plays like the fake mobile ads: a road full of thieves from edge to edge, and one chest left. Run with one thumb, fetch the gold they drop, and hire your neighbours: crossbows, a catapult, a net, a drummer. Where they stand decides the night. 12 nights in three villages. It opens with a parody ad that hires nobody."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@600;800&family=Lilita+One&display=swap"
+    />
+    <style>
+      /*SHARED*/
+      :root {
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        color-scheme: light;
+        --ink: #38220e;
+        --gold: #ffcb45;
+        --goldd: #c98412;
+        --cream: #fff4dd;
+        --soft: #ecdcb8;
+        --dark: rgba(14, 14, 26, 0.74);
+        /* how wide the field is: on a wide screen it is a column in the middle */
+        --w: 100vw;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: linear-gradient(#26324a, #10151f) fixed;
+        color: var(--ink);
+        font:
+          600 16px/1.35 "Baloo 2",
+          system-ui,
+          sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+      }
+      #cv {
+        inset: 0 auto auto 50%;
+        translate: -50% 0;
+        width: var(--w);
+        z-index: 0;
+      }
+      #around {
+        z-index: -1;
+        position: fixed;
+        inset: -40px;
+        background: url("bridge.webp") center/cover;
+        filter: blur(18px) brightness(0.3) saturate(0.8);
+      }
+      #cv[hidden] + #around {
+        display: none;
+      }
+      #hud {
+        top: calc(10px + var(--sat));
+        max-width: var(--w);
+        padding: 0 10px;
+      }
+      #hud button {
+        background: var(--dark);
+        box-shadow: none;
+      }
+      #hud button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      #hud svg {
+        stroke: #fff;
+      }
+      .pill {
+        position: relative;
+        display: flex;
+        align-items: center;
+        height: 44px;
+        border-radius: 22px;
+        background: var(--dark);
+        color: #fff;
+        font:
+          400 23px/1 "Lilita One",
+          "Trebuchet MS",
+          sans-serif;
+      }
+      #purse {
+        margin-inline-start: auto;
+        padding: 0 16px 0 48px;
+        direction: ltr;
+      }
+      #purse i {
+        position: absolute;
+        left: -3px;
+        top: -2px;
+        width: 48px;
+        height: 48px;
+        background: url("coin.webp") 0 0/800% 100%;
+      }
+      #left {
+        flex: 1;
+        min-width: 30px;
+        max-width: 150px;
+        height: 12px;
+        margin-inline: 16px 4px;
+        position: relative;
+        border-radius: 7px;
+        background: var(--dark);
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        direction: ltr;
+      }
+      #gone {
+        position: absolute;
+        inset: 0 auto 0 0;
+        border-radius: 4px;
+        background: linear-gradient(#b9a4e6, #6f56b0);
+      }
+      #hud #left svg {
+        position: absolute;
+        left: -14px;
+        top: -9px;
+        width: 28px;
+        height: 26px;
+        fill: #1b1626;
+        stroke: #cbb9f2;
+        stroke-width: 1.6;
+      }
+      #life {
+        position: fixed;
+        left: 0;
+        top: 0;
+        translate: -50% -50%;
+        pointer-events: none;
+        padding: 1px 11px 2px;
+        border-radius: 11px;
+        background: var(--dark);
+        border: 2px solid #ffce54;
+        color: #ffe08a;
+        font:
+          400 20px/1.2 "Lilita One",
+          "Trebuchet MS",
+          sans-serif;
+        direction: ltr;
+      }
+      #life.low {
+        border-color: #ff6a4a;
+        color: #ffb3a0;
+      }
+      #life.hit {
+        animation: hit 0.25s;
+      }
+      @keyframes hit {
+        40% {
+          scale: 1.2;
+          color: #fff;
+        }
+      }
+      #stick {
+        position: fixed;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+      }
+      #stick::before {
+        content: "";
+        position: absolute;
+        left: -52px;
+        top: -52px;
+        width: 104px;
+        height: 104px;
+        box-sizing: border-box;
+        border-radius: 50%;
+        border: 3px solid rgba(255, 255, 255, 0.45);
+        background: rgba(255, 255, 255, 0.1);
+      }
+      #stick b {
+        position: absolute;
+        left: -24px;
+        top: -24px;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.62);
+      }
+      #say {
+        position: fixed;
+        left: calc(50% - var(--w) / 2 + 10px);
+        top: calc(62px + var(--sat));
+        width: max-content;
+        max-width: min(var(--w) * 0.6, 320px);
+        box-sizing: border-box;
+        margin: 0;
+        padding: 7px 14px;
+        border-radius: 14px;
+        background: rgba(14, 14, 26, 0.78);
+        color: #fff;
+        font-size: 16px;
+        line-height: 1.25;
+        pointer-events: none;
+      }
+      #say b {
+        display: block;
+        font:
+          400 19px/1.2 "Lilita One",
+          "Trebuchet MS",
+          sans-serif;
+        color: var(--gold);
+      }
+      #wait {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        margin: 0;
+        color: #fff;
+        font-size: 20px;
+        font-weight: 800;
+      }
+      #card .tip {
+        padding: 8px 12px;
+        border-radius: 14px;
+        background: #f8e2ae;
+      }
+      #card ul {
+        list-style: none;
+        margin: 0 0 14px;
+        padding: 0;
+        text-align: start;
+        font-size: 15px;
+        line-height: 1.25;
+      }
+      #card li {
+        position: relative;
+        padding-block: 3px;
+        padding-inline-start: 20px;
+      }
+      #card li::before {
+        content: "";
+        position: absolute;
+        inset-inline-start: 4px;
+        top: 10px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--goldd);
+      }
+      #card {
+        position: fixed;
+        left: 50%;
+        top: calc(66px + var(--sat));
+        translate: -50% 0;
+        width: min(calc(100% - 24px), 400px);
+        max-height: calc(100% - 78px - var(--sat));
+        overflow: auto;
+        background: var(--cream);
+        border-radius: 26px;
+        padding: 20px 18px 18px;
+        text-align: center;
+        box-shadow:
+          inset 0 -7px #dfcb9c,
+          0 10px 40px rgba(20, 14, 5, 0.55);
+        animation: up 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+      #card.low {
+        top: auto;
+        bottom: calc(18px + var(--sab));
+      }
+      #menu h1 {
+        font-size: clamp(42px, 13.5vw, 68px);
+        color: var(--gold);
+        line-height: 0.9;
+      }
+      section {
+        margin-top: 28px;
+      }
+      section h2 {
+        font-size: 23px;
+      }
+      section p {
+        margin: 3px 0 10px;
+        color: var(--soft);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .tiles button {
+        border-radius: 14px;
+        background: var(--cream);
+        color: var(--ink);
+        box-shadow: inset 0 -5px #d9c79d;
+        padding: 10px 0 13px;
+        text-align: center;
+      }
+      .tiles b {
+        display: block;
+        font:
+          400 21px/1.1 "Luckiest Guy",
+          "Arial Black",
+          sans-serif;
+      }
+      .tiles button:disabled {
+        background: #2c3852;
+        color: #c3cbe0;
+        box-shadow: none;
+        cursor: default;
+      }
+      .tiles button:disabled .st svg {
+        fill: #5d6b8c;
+      }
+      /* a short screen: the buttons first, the rules below them */
+      @media (max-height: 560px) {
+        #card:not([hidden]) {
+          display: flex;
+          flex-direction: column;
+        }
+        #card > * {
+          flex: none;
+        }
+        #card ul {
+          order: 1;
+          margin: 14px 0 0;
+        }
+      }
+      @media (max-height: 420px) {
+        #say {
+          padding: 5px 12px;
+          font-size: 14px;
+          line-height: 1.2;
+        }
+        #say b {
+          font-size: 16px;
+        }
+        #card {
+          top: calc(8px + var(--sat));
+          max-height: calc(100% - 16px - var(--sat));
+          padding-top: 14px;
+        }
+        #card .tip {
+          order: 1;
+          margin: 14px 0 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #card,
+        #life.hit {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="cv"
+      aria-label="A village at night, seen from above. Hundreds of thieves come down the road to a chest full of gold. Steer the watchman with a thumb or the arrow keys."
+    ></canvas>
+    <div id="around"></div>
+    <div id="hud" hidden>
+      <button id="home" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+      <button class="snd" aria-label="Turn sound off">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 9h4l5-5v16l-5-5H4z" />
+          <path class="w" d="M17 9q3 3 0 6" />
+          <path class="x" d="m17 9 5 6m0-6-5 6" />
+        </svg>
+      </button>
+      <div id="left">
+        <i id="gone"></i>
+        <svg viewBox="0 0 28 26">
+          <path d="M2 9c4-4 8-3 12-1 4-2 8-3 12 1 0 6-3 10-7 10-3 0-4-3-5-3s-2 3-5 3c-4 0-7-4-7-10z" />
+          <g fill="#fff" stroke="none">
+            <ellipse cx="9" cy="12" rx="2.6" ry="1.8" />
+            <ellipse cx="19" cy="12" rx="2.6" ry="1.8" />
+          </g>
+        </svg>
+      </div>
+      <div class="pill" id="purse"><i></i><span id="coins">0</span></div>
+    </div>
+    <div id="life" hidden></div>
+    <div id="stick" hidden><b></b></div>
+    <p id="wait" hidden>One moment</p>
+    <p id="say" role="status" hidden></p>
+    <div id="ad" hidden>
+      <p>Ad (a fake one)</p>
+      <button id="skip">Skip ad</button>
+      <h2 id="cap"></h2>
+    </div>
+    <div id="card" role="dialog" hidden></div>
+    <div id="menu" hidden>
+      <div>
+        <header>
+          <button class="all" data-all>
+            <svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>All games
+          </button>
+          <h1>The last chest</h1>
+          <button class="snd" aria-label="Turn sound off">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 9h4l5-5v16l-5-5H4z" />
+              <path class="w" d="M17 9q3 3 0 6" />
+              <path class="x" d="m17 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <p id="total"></p>
+        </header>
+        <button class="go" id="go">Play</button>
+        <div id="chapters"></div>
+        <button id="watch">Watch the fake ad again</button>
+      </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script src="../../shared/between.js"></script>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>
