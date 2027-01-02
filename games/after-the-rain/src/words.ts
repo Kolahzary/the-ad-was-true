@@ -1,9 +1,10 @@
 // What the neighbours say. Names come as they are, without an ending: other languages would need another one for every sentence.
 import { t } from "../../../shared/texts.ts";
-import type { Clue, Look, Moved, Street, Thing, Who } from "./rules.ts";
+import type { Clue, Look, Moved, Name, Street, Thing, Who } from "./rules.ts";
 
-export const nameOf = (w: Who): string =>
+export const nameOf = (w: Name): string =>
   ({
+    "?": t("somebody"),
     baker: t("the baker"),
     sailor: t("the sailor"),
     granny: t("Grandma"),
@@ -44,11 +45,11 @@ const theirs = (x: Thing, not: boolean, who: string) =>
       not ? t("{who} has no umbrella at the door.", { who }) : t("{who} has an umbrella at the door.", { who }),
   })[x]();
 /** The bare sentence. `wrap` may put something around a name. */
-export const sentence = (c: Clue, wrap: (name: string, w: Who) => string = (n) => n): string => {
+export const sentence = (c: Clue, wrap: (name: string, w: Name) => string = (n) => n): string => {
   const not = !!c.not,
-    names: Who[] = [],
+    names: Name[] = [],
     /* a place for every name first, so that one at the beginning gets its capital. No figures: Persian has its own */
-    put = (w: Who) => "\u0001" + "ab"[names.push(w) - 1],
+    put = (w: Name) => "\u0001" + "ab"[names.push(w) - 1],
     text = (() => {
       switch (c.k) {
         case "look":
@@ -138,12 +139,26 @@ export const movedText = (m: Moved, wrap: (name: string, w: Who) => string = (n)
           return wrap(at ? nameOf(w) : big(nameOf(w)), w);
         },
       );
+/** Who jokes today, if it is a home that makes jokers. */
+const allOf = (x: Look): string => {
+  const colour = colourOf(x);
+  return colour
+    ? t("Today everybody behind a {colour} door says the opposite of the truth.", { colour })
+    : {
+        cat: () => t("Today everybody with a cat says the opposite of the truth."),
+        flowers: () => t("Today everybody with flowers at the window says the opposite of the truth."),
+        lamp: () => t("Today everybody with a lamp at the door says the opposite of the truth."),
+        umbrella: () => t("Today everybody with an umbrella at the door says the opposite of the truth."),
+      }[x as Thing]();
+};
 export const jokerText = (s: Street, wrap: (name: string, w: Who) => string = (n) => n): string =>
-  s.joker === "one"
-    ? t("One of them is the joker and always says the opposite of the truth. Who is it?")
-    : s.joker
-      ? big(t("{who} is the joker today and always says the opposite of the truth.", { who: "\u0001" })).replace(
-          /\u0001/g,
-          (_, at) => wrap(at ? nameOf(s.joker as Who) : big(nameOf(s.joker as Who)), s.joker as Who),
-        )
-      : "";
+  typeof s.joker === "object"
+    ? allOf(s.joker.at)
+    : s.joker === "one"
+      ? t("One of them is the joker and always says the opposite of the truth. Who is it?")
+      : s.joker
+        ? big(t("{who} is the joker today and always says the opposite of the truth.", { who: "\u0001" })).replace(
+            /\u0001/g,
+            (_, at) => wrap(at ? nameOf(s.joker as Who) : big(nameOf(s.joker as Who)), s.joker as Who),
+          )
+        : "";
