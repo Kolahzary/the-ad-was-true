@@ -61,6 +61,40 @@ export const testResults = async (ok) => {
     await page(store).flush();
     ok(!sent.length && JSON.stringify(store) === before, "switched off it sends or remembers something", store);
   }
+  /* ---------- hearts ---------- */
+  {
+    const { w, sent, net, page } = await world(),
+      likes = () => w.rows("likes").map((r) => `${r.game} ${r.heart} ${r.place} ${r.lang}`).join(), // prettier-ignore
+      heart = (all) => void (store["liked-games"] = JSON.stringify(all)),
+      store = storage({ [SAID]: "no" });
+    heart({ pins: 1, town: -1 });
+    await page(store).flush();
+    ok(!sent.length, "switched off it tells of hearts", sent);
+    /* without internet, or before the Worker knows hearts: later */
+    store[SAID] = "yes";
+    net.down = true;
+    await page(store).flush();
+    net.down = false;
+    net.status = 400;
+    await page(store).flush();
+    ok(!w.rows("likes").length, "hearts arrived without internet");
+    net.status = 0;
+    await page(store).flush();
+    ok(likes() === "pins 1 telegram en,town -1 telegram en", "the hearts that arrive are", likes());
+    const n = sent.length;
+    await page(store).flush();
+    ok(sent.length === n, "tells of the same hearts twice", sent.at(-1));
+    heart({ pins: -1, odd: 7 });
+    await page(store).flush();
+    ok(likes() === "pins -1 telegram en", "after changing their mind the hearts are", likes());
+    await page(store).forget();
+    ok(!w.rows("likes").length, "deleting leaves hearts", likes());
+    ok(store["liked-games"], "deleting what was sent takes the hearts from the start page");
+    /* switched on again: with a new number, and with the hearts that are there */
+    await page(store).begin();
+    ok(likes() === "pins -1 telegram en", "switched on again the hearts are", likes());
+    ok(!Object.keys(collect(store)).length, "hearts travel in a progress code", collect(store));
+  }
   /* somebody new, who has only looked around: no number, nothing to send */
   {
     const { sent, page } = await world(),

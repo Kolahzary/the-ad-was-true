@@ -1,9 +1,11 @@
 // How a level went, told to us unless somebody has switched that off, see results/README.md. While it is off between.js doesn't even load
 // this: nothing is remembered and nothing leaves the device. No page needed.
 //   "level-results"       "yes" or "no", from the switch in Settings. Not there: nobody has touched it, and the default in between.js counts
-//   "level-results-kept"  { who, t, q, w, had }: the random number, what was told about each level, what still has to go out (results,
-//                         and how two of the games were played), and whether the stars that were there before were told
-// Both names have a dash, so collect() in progress.js leaves them out: codes, linked devices and the Telegram account never get them.
+//   "level-results-kept"  { who, t, q, w, l, had }: the random number, what was told about each level, what still has to go out (results,
+//                         and how two of the games were played), which hearts were told,
+//                         and whether the stars that were there before were told
+//   "liked-games"         { game: 1 or -1 }, the hearts and "Not for me", see between.js. They are kept also while this is switched off
+// All names have a dash, so collect() in progress.js leaves them out: codes, linked devices and the Telegram account never get them.
 export const SAID = "level-results";
 const KEPT = "level-results-kept",
   /** What did not get through by then is dropped. */
@@ -12,7 +14,9 @@ const KEPT = "level-results-kept",
   MOST = 200,
   /** Ways to play a level in one go, and how long one may be. */
   WAYS = 8,
-  LONGEST = 4000;
+  LONGEST = 4000,
+  /** Hearts in one go. */
+  LIKES = 100;
 
 /** 128 random bits, made when something is sent for the first time. Only for this, from nothing that is known about the player. */
 const newNumber = () =>
@@ -48,7 +52,7 @@ export const results = (store, levels, ask, where, on, now = Date.now) => {
     versions[game] = new Map(g.levels);
     gameOf[g.save] = game;
   }
-  const kept = () => ({ t: {}, q: [], w: [], had: 0, ...read(store[KEPT]) }),
+  const kept = () => ({ t: {}, q: [], w: [], l: {}, had: 0, ...read(store[KEPT]) }),
     keep = (s) => store.setItem(KEPT, JSON.stringify(s));
   /* [version, tries, stars, the last try that was lost, which ways were told: 1 lost, 2 one star, 4 two, 8 three] */
   const about = (s, game, id) => (s.t[`${game}/${id}`] ??= ["", 0, 0, 0, 0]),
@@ -90,6 +94,31 @@ export const results = (store, levels, ask, where, on, now = Date.now) => {
     }));
     const ways = () => send("w", WAYS, (who, part) => ({ do: "ways", who, all: part.map(([, ...rest]) => rest) }));
     while (await ways());
+    await likes();
+  };
+  /** The hearts as they are now, as far as they are not what was told last. Taken back is a 0. */
+  const likes = async () => {
+    const s = kept(),
+      now_ = read(store["liked-games"]),
+      part = Object.keys({ ...s.l, ...now_ })
+        .map((game) => [game, [1, -1].includes(now_[game]) ? now_[game] : 0])
+        .filter(([game, n]) => n !== (s.l[game] ?? 0))
+        .slice(0, LIKES);
+    if (!on() || !part.length) return;
+    if (!s.who) keep({ ...s, who: (s.who = newNumber()) });
+    try {
+      const r = await ask({ do: "likes", who: s.who, all: part.map((p) => [...p, where[0], where[3] ?? "en"]) });
+      if (!r.ok) return;
+    } catch {
+      return;
+    }
+    const then = kept();
+    if (then.who !== s.who) return;
+    for (const [game, n] of part) {
+      if (n) then.l[game] = n;
+      else delete then.l[game];
+    }
+    keep(then);
   };
   /** The stars that are there already, at the first time. */
   const before = () => {
