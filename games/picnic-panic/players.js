@@ -5,6 +5,7 @@
 //   calm     the same as good, with four taps in five seconds
 //   anybody  the same as calm, but squashes whoever comes along and has no eye for umbrellas
 //   casual   takes any plate and the bottle there is least of, squashes a bug now and then
+//   eye      the same as casual, but shuts umbrellas first
 //   thumb    one ketchup, nothing else ever, and two taps a second
 //   idle     one ketchup and watching
 //   low      the same as good, but leaves the high cake stand empty
@@ -19,6 +20,7 @@ const KINDS = {
   anybody: { taps: 0.8, plan: 1, moves: 1, blind: 1 },
   low: { taps: 1.5, plan: 1, moves: 1, low: 1 },
   casual: { taps: 0.9 },
+  eye: { taps: 0.9, eye: 1 },
   thumb: { taps: 2, one: 1 },
   idle: { taps: 0, one: 1 },
   single: { taps: 0, single: "ketchup" },
@@ -245,7 +247,7 @@ export const player = (rules, kind, table, seed, o = {}) => {
     if (tap >= 1 && G.bugs.length) {
       tap = 0;
       const b =
-          (K.plan && !K.blind && G.bugs.find((b) => b.cover)) ||
+          (((K.plan && !K.blind) || K.eye) && G.bugs.find((b) => b.cover)) ||
           G.bugs.find((b) => b.carry) ||
           G.bugs[(rr() * G.bugs.length) | 0],
         a = rr() * 6.3,
@@ -262,6 +264,7 @@ export const player = (rules, kind, table, seed, o = {}) => {
     wave: G.wave,
     slices: G.slices,
     lost: G.lost,
+    soaked: p.soaked(),
     T: Math.round(G.t),
     log,
     coins: G.coins,

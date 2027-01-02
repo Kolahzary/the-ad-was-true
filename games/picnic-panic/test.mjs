@@ -40,7 +40,7 @@ const OTHERS = ["good", "casual", "thumb", "idle", "random", "ketchup", "popcorn
   /* somebody who plays well, but shuts no umbrella, or leaves the cake stand empty */
   WITHOUT = { brolly: "notap", stand: "low" },
   /* and somebody who taps as often, but anybody who comes along, next to one who looks for the umbrellas */
-  BLIND = { brolly: ["calm", "anybody"] },
+  BLIND = { brolly: ["calm", "anybody", "eye"] },
   BOTTLES = ["ketchup", "popcorn", "slushie", "mustard"];
 
 /* the same picnics every time, each player in a process of their own */
@@ -445,6 +445,16 @@ if (what === "table-of") {
         check(
           blind < eye - 1.5,
           `${t}: who taps anybody keeps ${blind.toFixed(1)} slices, who looks for the umbrellas ${eye.toFixed(1)}`,
+        );
+        /* the card after a loss names the umbrellas to whoever left them open, and to nobody else */
+        const told = (k) => seen[t][k].filter((r) => !r.win).map((r) => r.soaked),
+          [open, shut] = [told("casual"), told("eye")];
+        check(
+          open.filter(Boolean).length > open.length / 2 &&
+            shut.length > 0 &&
+            !shut.includes(true) &&
+            !told("thumb").includes(true),
+          `${t}: the card names the umbrellas after ${open.filter(Boolean).length} of ${open.length} losses, and ${shut.filter(Boolean).length} of ${shut.length} of those who shut them`,
         );
       }
       if (WITHOUT[t])

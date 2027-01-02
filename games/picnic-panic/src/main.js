@@ -32,6 +32,7 @@ import {
   soda,
   onBug,
   there,
+  soaked,
   squash,
   starsFor,
   startWave,
@@ -185,6 +186,7 @@ const star = (on) =>
 const why = () => {
   const [who, n] = Object.entries(G.by).sort((a, b) => b[1] - a[1])[0] ?? [];
   if (!who || first()) return "";
+  if (soaked()) return " Much of your sauce ran off the umbrellas: tap them shut first.";
   const s = n == 1 ? "a slice" : `${n} slices`;
   return ` ${
     {

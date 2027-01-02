@@ -137,6 +137,9 @@ const fresh = () => ({
   saved: 0,
   /* who got away with how many slices since the last wave was saved */
   by: {},
+  /* how much of what the bottles squirted in this wave hit somebody, and how much ran off an umbrella */
+  wet: 0,
+  ran: 0,
   endless: false,
   over: null,
   /** A treat has to be chosen first, one of these. */
@@ -338,7 +341,7 @@ const startWave = () => {
   G.q.sort((a, b) => a.t - b.t);
   G.total = G.q.length;
   G.active = G.started = true;
-  G.wt = 0;
+  G.wt = G.wet = G.ran = 0;
   fx("wave", G.wave);
 };
 const endWave = () => {
@@ -429,6 +432,11 @@ const spawn = (type, way = 0) => {
 };
 /** Is there an open umbrella over this bug? */
 const dry = (b) => RAIN && !b.k.fly && G.bugs.some((q) => q.cover && q.hp > 0 && hyp(q.x - b.x, q.y - b.y) < q.k.cover);
+/**
+ * Did a good part of this wave's sauce run off umbrellas? Whoever shuts them stays far below a quarter.
+ * With one bottle alone shutting them doesn't help: then something else has to be said.
+ */
+const soaked = () => G.ran > (G.ran + G.wet) / 4 && G.tw.filter(Boolean).length > 1;
 /** His umbrella shuts, and stays shut. */
 const shut = (b) => {
   b.cover = false;
@@ -444,6 +452,11 @@ const hurt = (b, d, pierce, splash) => {
   b.hit = 0.1;
   fx("hit", b, d);
   if (b.hp <= 0) die(b);
+};
+/** What comes out of a bottle: counted, so that the card can say where it went. */
+const squirt = (b, d, pierce) => {
+  if (b.hp > 0) G[dry(b) ? "ran" : "wet"] += d;
+  hurt(b, d, pierce);
 };
 const die = (b) => {
   const c = Math.max(1, Math.round(b.k.pay * tune("pay") * (1 + 0.3 * P("tips"))));
@@ -482,7 +495,7 @@ const target = (t, r, not, ground) => {
 };
 const burst = (x, y, r, d, kid) => {
   fx("burst", x, y, r);
-  for (const b of G.bugs) if (!b.k.fly && hyp(b.x - x, b.y - y) < r + b.k.r * 0.5) hurt(b, d);
+  for (const b of G.bugs) if (!b.k.fly && hyp(b.x - x, b.y - y) < r + b.k.r * 0.5) squirt(b, d);
   if (!kid && P("kernel"))
     for (let i = 0; i < 3; i++) {
       const a = R() * TAU;
@@ -511,7 +524,7 @@ const fire = (t) => {
         any = 1;
         b.slow = b.k.boss ? (1 + s.slow) / 2 : s.slow;
         b.chill = 1.5;
-        hurt(b, s.dmg, 1);
+        squirt(b, s.dmg, 1);
       }
     if (!any) return;
     fx("chill", t, s.range);
@@ -566,7 +579,7 @@ const fire = (t) => {
         const dx = e.x - t.x,
           dy = e.y - t.y,
           k = dx * ux + dy * uy;
-        if (k > -5 && k < L && Math.abs(dx * uy - dy * ux) < 8 + e.k.r) hurt(e, s.dmg, 1);
+        if (k > -5 && k < L && Math.abs(dx * uy - dy * ux) < 8 + e.k.r) squirt(e, s.dmg, 1);
       }
       fx("jet", t, L);
     }
@@ -716,7 +729,7 @@ const step = (dt) => {
             b.burn = 3;
             b.bd = s.dmg * 0.3;
           }
-          hurt(b, s.dmg);
+          squirt(b, s.dmg);
         }
         fx("splat", b.x, b.y);
       } else {
@@ -775,6 +788,7 @@ export {
   setTable,
   soda,
   onBug,
+  soaked,
   squash,
   starsFor,
   startWave,

@@ -6997,6 +6997,32 @@ const lastTables = async (page, check, look) => {
   await page.touchscreen.tap(...both.at);
   const after = await page.evaluate(() => [picnic.G.bugs[0].cover, picnic.G.tw[5].lv, picnic.G.coins].join());
   check(after === `false,1,${both.coins}`, "a tap on an umbrella over a bottle:", after, both.coins);
+  /* lost with every umbrella open, and lost with all of them shut: only the first card talks about them */
+  for (const shut of [false, true]) {
+    await sit("brolly");
+    const card = await page.evaluate((shut) => {
+      picnic.newGame({
+        wave: shut ? 6 : 3,
+        coins: 0,
+        lost: 7,
+        perks: {},
+        started: true,
+        tw: picnic.PLATES.map((_, i) => i < 2 && ["ketchup", 1]),
+      });
+      const { G } = picnic;
+      picnic.startWave();
+      for (let i = 0; i < 9000 && !G.over; i++) {
+        if (shut) for (const b of G.bugs) b.cover = false;
+        picnic.step(1 / 60);
+      }
+      return G.over;
+    }, shut);
+    await page.waitForSelector("#eMain");
+    const text = await page.locator("#modal p").first().textContent();
+    check(card && text.includes("ran off the umbrellas") !== shut, shut ? "umbrellas shut:" : "umbrellas open:", text);
+    await page.waitForTimeout(400);
+    await look(shut ? "lost, umbrellas shut" : "lost, umbrellas open");
+  }
 
   await sit("four");
   await drag(await card("ketchup"), await plate(0));
