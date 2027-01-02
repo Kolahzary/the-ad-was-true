@@ -2,7 +2,10 @@
 # together they do all that `pnpm test`, `pnpm types` and `pnpm browser` do. pages.yml uses this too, for a commit nobody has tested, and release.yml for every version.
 name: Tests
 on:
+  # a draft is not tested, that keeps the machines free for the others. It is as soon as it is marked as ready, or by hand with
+  # `gh workflow run tests.yml --ref <branch>`
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -12,6 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   part:
+    if: ${{ !github.event.pull_request.draft }}
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -73,8 +77,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: ${{ matrix.run }}
-  # main only takes what passed the check with this name
+  # main only takes what passed the check with this name. To GitHub a skipped check is a passed one, so for a draft this runs, too, under another
+  # name: then there is no check `tests`, and main doesn't take it
   tests:
+    name: ${{ github.event.pull_request.draft && 'draft, not tested yet' || 'tests' }}
     needs: part
     if: always()
     runs-on: ubuntu-latest
@@ -82,6 +88,7 @@ jobs:
     steps:
       - env:
           RESULT: ${{ needs.part.result }}
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           echo "The parts: $RESULT"
-          [ "$RESULT" = success ]
+          [ "$RESULT" = success ] || [ "$DRAFT" = true ]
