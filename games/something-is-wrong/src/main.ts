@@ -456,7 +456,7 @@ const lost = () => {
   count();
   show("bar", false);
   show("next", true);
-  $("next").textContent = t(level === NIGHT ? "The night is over" : "The room changes");
+  $("next").textContent = t(level === NIGHT ? "See the morning" : "Try the changed room");
   $("next").focus({ preventScroll: true });
 };
 const goOn = () => {
