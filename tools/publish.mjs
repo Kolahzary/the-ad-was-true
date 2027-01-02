@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openComments } from "./comments.mjs";
+import { general, openComments, said } from "./comments.mjs";
 import { lock } from "./lock.mjs";
 import { result } from "./patience.mjs";
 
@@ -114,6 +114,8 @@ const answered = () => {
     );
 };
 
+const heard = general(said(number));
+if (heard) console.log(heard);
 const fitted = fits();
 console.log(run("git", "log", "--oneline", `origin/main..${commit}`));
 if (!really) {
