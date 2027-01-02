@@ -2136,6 +2136,17 @@ const oneRoof = async (page, check, look) => {
   check(!!(await page.$("#book .it")), "the page isn't marked for the second one");
   check((await page.locator("#parts button:disabled").count()) >= seen, "one has to look twice at the same thing");
   await look("the second one");
+  /* somebody whose house has nobody else who is ill hears that, too */
+  const single = await page.evaluate(() => {
+    const home = (w) => doctor.town.houses.findIndex((h) => h.who.includes(w)),
+      all = doctor.state.patients,
+      p = all.find((q) => !q.well && !all.some((r) => r !== q && home(r.who) === home(q.who)));
+    return p && (doctor.choose(p.who), document.getElementById("who").textContent);
+  });
+  check(!single || single.includes("Nobody else from this house is ill"), "somebody alone, by the bed stands", single);
+  check(single, "nobody is the only one from a house");
+  await look("nobody else from this house");
+  await page.evaluate((w) => doctor.choose(w), mate);
   /* the cup for the second one, without a look */
   await page.click("#book .it");
   await page.click("#give");
@@ -2144,6 +2155,47 @@ const oneRoof = async (page, check, look) => {
     await page.evaluate((w) => doctor.state.patients.find((p) => p.who === w).well, mate),
     "the cup for the second one doesn't help",
   );
+  /* more of the sick than fit into the row: a number says how many, a tap shows them, and whoever's turn it is can be seen */
+  await page.evaluate(() => {
+    doctor.start("wedding", true);
+    const s = doctor.state,
+      all = doctor.town.houses.flatMap((h) => h.who);
+    while (s.patients.length < 9)
+      s.patients.push({
+        ...structuredClone(s.patients[0]),
+        who: all.find((w) => !s.patients.some((p) => p.who === w)),
+      });
+    doctor.choose(s.patients[0].who);
+  });
+  const row = () =>
+    page.evaluate(() => {
+      const r = document.getElementById("row"),
+        box = r.getBoundingClientRect(),
+        on = r.querySelector(".on").getBoundingClientRect(),
+        m = document.getElementById("more");
+      return {
+        hidden: [...r.children].filter((b) => b.getBoundingClientRect().left + 27 > box.right).length,
+        says: m.textContent,
+        on: on.left >= box.left - 1 && on.right <= box.right + 1,
+        end: r.scrollLeft + r.clientWidth >= r.scrollWidth - 1,
+      };
+    });
+  const many = await row();
+  check(
+    many.hidden > 0 && many.says === `+${many.hidden}` && many.on,
+    "nine are ill, and the row",
+    JSON.stringify(many),
+  );
+  await look("nine are ill");
+  for (let i = 0; i < 4 && (await row()).says; i++) {
+    await page.click("#more");
+    await page.waitForTimeout(500);
+  }
+  const end = await row();
+  check(end.end && !end.says, "tapping the number doesn't lead to the end", JSON.stringify(end));
+  await page.evaluate(() => doctor.choose(doctor.state.patients.at(-1).who));
+  check((await row()).on, "the last one is chosen and out of sight");
+  await look("the last of nine");
   /* the later maps, as full as they get */
   for (const id of levels.slice(17).map(([k]) => k)) {
     await page.evaluate((k) => doctor.start(k, true), id);
