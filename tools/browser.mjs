@@ -5042,11 +5042,14 @@ const tappedThrough = async (page, check, look) => {
     check(`${then}` === `${end}`, `five more taps on "${end[1]}" lead to`, ...then);
     if (`${then}` !== `${end}`) continue;
     check(await page.isVisible("#re"), "there is no way back on the card");
+    /* after the first week one reads that there is a second one, and no longer when one has been there */
+    check((await page.locator("#cross").count()) === (far ? 0 : 1), "the river is called new", far);
     await look(`end ${far ? "across the river" : "at the court"}`);
     /* and a moment later it takes a tap */
     await page.clock.runFor(900);
-    await page.click("#new");
+    await page.click(far ? "#new" : "#cross");
     check((await now())[0] !== "end", "the card never takes a tap");
+    check(!!(await page.evaluate(() => court.save.week.far)), "the button leads to the other week");
   }
 };
 /** One week at the court: the week across the river, from an old save to the bridge, and a way back after a lost one. */
