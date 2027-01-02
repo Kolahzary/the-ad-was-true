@@ -3496,6 +3496,9 @@ const beforeTheRunway = async (page, check, look) => {
     for (const [id, says] of [
       ["foot", ORANGE],
       ["sack", YELLOW],
+      /* in the tunnel, and behind the barn */
+      ["station", YELLOW],
+      ["barn", ORANGE],
     ]) {
       await page.evaluate((id) => {
         runway.clock.own = true;
