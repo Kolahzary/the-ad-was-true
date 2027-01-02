@@ -163,6 +163,7 @@ let barrels: any[] = [],
   bombs: any[] = [],
   wood: any,
   aim: any,
+  lands: any,
   spill: any[] = [],
   jars: any[] = [],
   cart: any,
@@ -295,6 +296,7 @@ const buildThings = () => {
       return q;
     };
   aim = flat(mark, 15, { depthTest: false });
+  lands = flat(mark, 14, { depthTest: false });
   spill = [0, 1, 2, 3].map(() => flat(burnt, 1));
   const clay = std("#7b3a22", 0.7);
   jars = [0, 1].map(() => {
@@ -451,6 +453,15 @@ const drawFire = (s: Run, dt: number, x0: number) => {
     aim.scale.set(k, 1, k);
     aim.rotation.y = time * 0.9;
     aim.material.opacity = Math.min(1, (1 - q) * 4) * (left < 0.7 && !calm && (time * 9) % 1 < 0.4 ? 0.45 : 1);
+  }
+  /* once the pot flies, a ring lies where it comes down, and goes out as it lands */
+  const flying = s.over ? undefined : s.pots.find((p) => s.t < p.at);
+  lands.visible = !!flying;
+  if (flying) {
+    lands.position.set(flying.x, 0.06, SZ - 0.15);
+    lands.scale.set(WIDE * 2 * 1.06, 1, WIDE * 2 * 1.06);
+    lands.rotation.y = time * 0.9;
+    lands.material.opacity = !calm && (time * 9) % 1 < 0.4 ? 0.8 : 1;
   }
   const from = s.bigs.find((b) => b.cat),
     far = quality.less > 1 ? 14 : 26;
@@ -1379,6 +1390,8 @@ export const draw = (s: Run, dt: number, x0: number, playing: boolean, see = tru
   if (see) ren.render(moving, cam);
 };
 export const isRunning = () => running;
+/** Where the red rings are: the one that runs along with the squad, and the one where a pot comes down. */
+export const redRings = () => [aim, lands].map((q): number | null => (q?.visible ? q.position.x : null));
 export const info = () => ren.info.render as { triangles: number; calls: number };
 export const init = (still: boolean) => {
   calm = still;

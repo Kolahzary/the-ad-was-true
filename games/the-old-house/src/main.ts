@@ -2,7 +2,7 @@
 import { dayNow, wonDay } from "../../../shared/day";
 import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, still } from "../../../shared/kit";
 import { figures, t } from "../../../shared/texts";
-import { markWon, tellUpdated, updated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated, updated } from "../../../shared/updated";
 import { CASES, LETTER, LETTERS } from "./cases.ts";
 import { daily } from "./daily.ts";
 import * as L from "./logic.ts";
@@ -659,6 +659,7 @@ const menu = (letter = came(2) ? 2 : came(1) ? 1 : 0) => {
       return `<button data-id="${id}" class="${how}${id === to ? " next" : ""}${d ? " full" : ""}"${ok ? "" : " disabled"} style="background-image:url(${shot(x)})" aria-label="${t(d === 2 ? "Room {n}, {place}: {title}, solved, with the first answer" : d ? "Room {n}, {place}: {title}, solved" : "Room {n}, {place}: {title}", { n: i + 1, place: big(PLACE[x.room]), title: esc(t(x.title)) })}"><b>${figures(i + 1)}</b><span>${ok ? esc(t(x.title)) : t(isLast(id) ? "Last of all" : "Later")}</span>${d ? `<s class="star${d === 2 ? " on" : ""}"></s>` : ""}</button>`;
     })
     .join("");
+  tellMore(save, (n) => t("{n} new rooms are waiting!", { n }));
   tellUpdated(save, $("house"));
   /* the letter that is not open says it, too */
   tellUpdated(save, $("letters"), (_, i) => (i !== letter && LETTERS[i].find((c) => updated(save, c.id))?.id) || "");

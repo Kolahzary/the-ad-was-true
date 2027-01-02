@@ -1,0 +1,33 @@
+{
+  "id": "sweet-tooth",
+  "name": "Sweet tooth",
+  "hint": "Bees go to a flower first. The ones under the floor have to pass him on their way. Shut the hole.",
+  "inkBudget": 90,
+  "stars": [74, 82],
+  "statics": [
+    { "type": "rect", "x": 0, "y": 140, "w": 250, "h": 24, "skin": "grass" },
+    { "type": "rect", "x": 300, "y": 140, "w": 102, "h": 24, "skin": "grass" },
+    { "type": "rect", "x": 120, "y": 212, "w": 282, "h": 20, "skin": "stone" },
+    { "type": "rect", "x": 382, "y": 164, "w": 20, "h": 48, "skin": "stone" }
+  ],
+  "killers": [{ "x": 0, "y": 34, "w": 402, "h": 30, "kind": "water" }],
+  "forbidden": [{ "x": 120, "y": 164, "w": 106, "h": 48 }],
+  "flowers": [{ "x": 60, "y": 164, "nectar": 100 }],
+  "dogs": [{ "id": "dog", "x": 190, "y": 182 }],
+  "hives": [
+    { "x": 60, "y": 660, "count": 4, "delay": 1 },
+    { "x": 342, "y": 660, "count": 4, "delay": 1 },
+    { "x": 330, "y": 80, "count": 4, "delay": 0.6 }
+  ],
+  "solution": {
+    "strokes": [
+      {
+        "points": [
+          [242, 172],
+          [308, 172]
+        ]
+      }
+    ],
+    "waitSeconds": 14
+  }
+}

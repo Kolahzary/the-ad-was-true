@@ -61,10 +61,11 @@ const { chapters, levels, odds, rules, marks, sendTo, sends } = data as unknown 
 };
 const rulesOf = (id: string) => marks[id] ?? rules;
 const ORDER = chapters.flatMap((c) => c.levels),
-  /** So many chapters there were before the ice, and before the heaps of coins. */
+  /** So many chapters there were before the gold, before the ice, and at first. */
   NEWS = [
     { old: 12, say: "{n} new levels are waiting, full of gold!" },
     { old: 9, say: "{n} new levels are waiting, and it is cold in there!" },
+    { old: 6, say: "{n} new levels are waiting!" },
   ];
 const C = {
   night: "#141a3c",

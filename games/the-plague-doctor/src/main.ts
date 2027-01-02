@@ -4,6 +4,7 @@ import { unfinished } from "../../../shared/unfinished";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as I from "./icons";
 import * as P from "./people";
+import { lastGood } from "./players";
 import * as R from "./rules";
 import type { Patient, State, Town } from "./rules";
 import * as V from "./scenes";
@@ -578,13 +579,10 @@ const backs = (big = false, most = -1) => {
       .map((m) => ({ m, day: did[m - 1] === "dawn", n: did.slice(0, m).filter((a) => a === "dawn").length + 1 }))
       .filter((q) => q.day && q.n <= town.nights),
     old = all.filter((q) => q.m < did.length),
-    good =
-      most < 0
-        ? []
-        : R.worth(
-            old.map((q) => R.lost(stateAt(q.m))),
-            most,
-          ),
+    at = () => old.map((q) => stateAt(q.m)),
+    /* after a lost town the last morning that still helps, and the one before it */
+    last = big ? Math.max(0, lastGood(town, at())) : 0,
+    good = big ? [last - 1, last].filter((k) => old[k]) : most < 0 ? [] : R.worth(at().map(R.lost), most),
     two = good.length ? good.map((k) => old[k]) : old.slice(-2);
   const html = two.map(
     (q, i) =>
@@ -600,6 +598,8 @@ const wireBacks = () => {
   for (const b of document.querySelectorAll<HTMLElement>("[data-back]"))
     b.onclick = () => {
       wake();
+      /* in the middle of the town again */
+      if (between.level) between.level.won = false;
       replay(did.slice(0, +b.dataset.back!));
       store();
       resume();

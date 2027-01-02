@@ -11,6 +11,12 @@ export interface Thing {
   who?: string;
   /** Another word for the same thing. It counts once. */
   same?: string;
+  /** In another language: the English thing whose film and place in the hands it has. */
+  like?: string;
+  /** For a new drawing. How it sits on the head: across, down, size, turn. */
+  worn?: [number, number, number, number];
+  /** For a new drawing: its size in the small picture, and how far down it stands there. */
+  small?: { s: number; y: number };
 }
 type Draw = Thing["draw"];
 const ears: Draw = (g) => {
@@ -1560,6 +1566,31 @@ Object.assign(THINGS, {
   HENS: also("HEN"),
 });
 export { THINGS };
+/* ---------- other languages ---------- */
+/** The words of the language that is played. The English things stay there as drawings for the other languages. */
+let spoken = Object.keys(THINGS);
+const OLD = "EN:";
+/** A game in another language puts its own things in, before anything else happens. A word that means something else in English (TON, TAR)
+    takes the place, and the stage still finds the English one with en(). */
+export const speak = (own: Record<string, Thing>) => {
+  spoken = Object.keys(own);
+  for (const w of spoken) if (THINGS[w]) THINGS[OLD + w] = THINGS[w];
+  Object.assign(THINGS, own);
+};
+/** The English thing of this name, whatever the word means in the language that is played. */
+export const en = (w: string) => (THINGS[OLD + w] ? OLD + w : w);
+/** Which film a word has. In English its own. */
+export const film = (w: string) => THINGS[w].like ?? w.replace(OLD, "");
+/** A thing of another language that looks and plays like an English one: like("PILLOW", "..."). */
+export const like = (name: string, say: string, more: Partial<Thing> = {}): Thing => ({
+  ...THINGS[en(name)],
+  same: undefined,
+  like: name,
+  say,
+  ...more,
+});
+/** Whether this is a thing that somebody can spell. */
+export const isThing = (w: string) => spoken.includes(w);
 /** Whether the word can be spelled, every letter used once. */
 export const fits = (word: string, letters: string) => {
   const have = [...letters];
@@ -1571,4 +1602,4 @@ export const fits = (word: string, letters: string) => {
   });
 };
 /** Everything that these letters can make. */
-export const makes = (letters: string) => Object.keys(THINGS).filter((w) => fits(w, letters) && !THINGS[w].same);
+export const makes = (letters: string) => spoken.filter((w) => fits(w, letters) && !THINGS[w].same);

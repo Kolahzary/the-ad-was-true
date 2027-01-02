@@ -552,9 +552,9 @@ export const THIRD: Case[] = [
         name: "The carpet outside",
         x: 166,
         y: 276,
-        look: "A rose every half metre. From Mina's door to here it's sixteen roses, from Barnaby's too, from Anton's twenty-four, and from Linus's and Pip's eight.",
+        look: "A rose every half metre. From Mina's door it's sixteen roses, from Barnaby's too, from Anton's twenty-four, and from Linus's and Pip's eight. Only the roses are worn.",
         no: [{ who: ["linus", "pip"] }],
-        why: "From Linus's door and from Pip's it's only eight roses. That never makes sixteen steps.",
+        why: "From Linus's door and from Pip's it's only eight roses, and nobody steps in between. That never makes sixteen steps.",
         with: ["cora:0"],
       },
       {
