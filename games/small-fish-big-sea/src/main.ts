@@ -611,7 +611,7 @@ const tick = (dt: number, seen = true) => {
     const [x, y] = at(p.x, p.y);
     g.globalAlpha = clamp(2.4 - p.t * 2, 0, 1);
     /* a long word keeps more room to the side */
-    g.font = "800 25px 'Baloo 2'";
+    g.font = "400 25px 'Luckiest Guy'";
     const side = Math.max(70, g.measureText(p.c).width / 2 + 4);
     label(p.c, clamp(x, side, v.w - side), y - v.u * 0.9 - p.t * 34, 25, "#ffe27a");
     g.globalAlpha = 1;
