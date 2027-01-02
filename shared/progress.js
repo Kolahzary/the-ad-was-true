@@ -304,6 +304,12 @@ const allBegun = (key, out, a, b, was) => {
         : null;
   if (last) delete out[last];
 };
+/** Weeks at sea that are not over. What both had and one of them has brought to its end or begun anew doesn't come back from the other one.
+ *  The one played last here stays at the end: that is the one the menu offers. */
+const weeksLeft = (x, y, was) => {
+  const still = (here, there) => Object.entries(here).filter(([id, v]) => id in there || v !== was?.[id]);
+  return Object.fromEntries([...still(y, x).filter(([id]) => !(id in x)), ...still(x, y)]);
+};
 /** was: what both had the last time, if that is known. */
 const better = (key, a, b, was) => {
   if (num(a) && num(b)) return more(a, b);
@@ -327,6 +333,7 @@ const better = (key, a, b, was) => {
     /* paid with what the hotel earned: both lists together could cost more than that */
     else if (k === "builds") out[k] = y.length > x.length ? y : x;
     else if (k === "runs") out[k] = every(x, y, (p, q) => later(p, q, "wave"));
+    else if (k === "left" && key === "ship") out[k] = weeksLeft(x, y, was?.left);
     else if (["tries", "as", "left"].includes(k)) out[k] = { ...y, ...x };
     else if (k === "today") out[k] = later(x, y, "day", "row", "stars");
     /* the same day left in the middle on both: the one that got further, or the one from here */

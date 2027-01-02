@@ -175,7 +175,7 @@
       "two": false,
       "seen": true
     },
-    "ship": { "done": { "turns": 2 } }
+    "ship": { "done": { "turns": 2 }, "left": { "snores": "430100" } }
   },
   "keys": {
     "army-and-gates": "army",

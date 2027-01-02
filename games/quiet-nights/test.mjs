@@ -1,6 +1,7 @@
 // Plays every week in all the ways there are: a good one brings everybody to the harbour, and the easy habits don't get three stars.
 const { weeks, chapters } = await import("./src/weeks.ts"),
   R = await import("./src/rules.ts"),
+  { weave } = await import("../../shared/progress.js"),
   { HOT, WET, NOISE } = R;
 let bad = 0;
 const ok = (c, ...t) => {
@@ -273,6 +274,21 @@ for (const w of weeks) {
       ok(R.again(w, text) === null, w.id, "goes on with", JSON.stringify(text));
   }
   ok(kept > 300, "too few weeks were left in the middle:", kept);
+}
+/* two linked devices: a week that is over on one of them doesn't come back from the other, and no evening is lost */
+{
+  const two = (was, mine, other) => {
+    const save = (left) => ({ ship: JSON.stringify({ done: {}, left }) });
+    return JSON.stringify(JSON.parse(weave(save(was), save(mine), save(other)).ship).left);
+  };
+  for (const [what, was, mine, other, want] of [
+    ["over here, another one there", { a: "1" }, {}, { a: "1", b: "2" }, { b: "2" }],
+    ["over there, another one here", { a: "1" }, { a: "1", b: "2" }, {}, { b: "2" }],
+    ["over here, gone on there", { a: "1" }, { b: "2" }, { a: "1.3" }, { a: "1.3", b: "2" }],
+    ["gone on on both", { a: "1" }, { a: "1.2" }, { a: "1.3" }, { a: "1.2" }],
+    ["the last one here stays last", {}, { a: "1" }, { a: "3", b: "2" }, { b: "2", a: "1" }],
+  ])
+    ok(two(was, mine, other) === JSON.stringify(want), what, "gives", two(was, mine, other));
 }
 /* of all twelve weeks no habit wins more than a third. As long as there are fewer, four at most */
 for (const [habit, n] of Object.entries(wins))
