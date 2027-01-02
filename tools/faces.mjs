@@ -128,7 +128,7 @@ export const SETS = {
   "freezing-town": [12, 12],
   "from-nobody-to-boss": [15, 12],
   "gears-at-the-gate": [15, 15],
-  "hold-the-path": [5, 5],
+  "hold-the-path": [5, 5, 3],
   "in-the-tall-grass": [24, 12],
   "judge-under-the-tree": [21, 15],
   "keep-them-warm": [30, 15],

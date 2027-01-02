@@ -121,6 +121,14 @@ export const visit = async (page, see, check) => {
       ],
     ],
     ["tr-ev", [["ccay", "ÇAY"]]],
+    /* who types it once more after its joke means the tea */
+    [
+      "tr-ev",
+      [
+        ["cay", "CAY"],
+        ["cay", "ÇAY"],
+      ],
+    ],
   ]) {
     await page.evaluate((id) => spell.go(id), id);
     for (const [keys, want] of words) {
