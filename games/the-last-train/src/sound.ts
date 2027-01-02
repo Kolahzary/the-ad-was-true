@@ -44,6 +44,10 @@ const SOUND: Record<string, () => void> = {
   climb: () => {
     if (once("climb", 350)) tone(120, 0.24, "sawtooth", 0.09, 82);
   },
+  lands: () => {
+    for (let i = 0; i < 3; i++) tone(150 - i * 18, 0.12, "square", 0.14, 52, i * 0.07);
+    hiss(0.25, 0.35, 480, 0.8, 160);
+  },
   scrape: () => {
     hiss(0.5, 0.5, 500, 0.8, 1800);
     tone(90, 0.3, "square", 0.16, 45);

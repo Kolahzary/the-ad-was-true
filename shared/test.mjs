@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { FACES, LEVELS, SETS, counted, faceOf } from "../tools/faces.mjs";
 import { lock } from "../tools/lock.mjs";
+import { result } from "../tools/patience.mjs";
 import { begin, parts, through } from "../tools/parts.mjs";
 import { basedOn } from "../tools/texts.mjs";
 import { frames } from "./frames.ts";
@@ -131,6 +132,7 @@ const NEVER_LOST = [
   "fins-or-shoes",
   "magicians-rings",
   "spell-your-way-out",
+  "spell-your-way-out-tr",
   "spell-your-way-out-fa",
   "the-long-net",
   "the-mending-shop",
@@ -206,6 +208,17 @@ for (const g of GAMES) {
     "a tile without a title or text",
     tiles(),
   );
+  /* on no start page two games have the same name: a game made in one language stands beside the translated name of another */
+  for (const l of ["en", "tr", "fa"]) {
+    const texts = l === "en" ? {} : JSON.parse(read(`site/texts/${l}.json`)),
+      names = tiles().map((t) => (t.only ? t.title : (texts[t.title] ?? t.title)));
+    ok(
+      new Set(names).size === names.length,
+      l,
+      "two games are called",
+      names.filter((n, i) => names.indexOf(n) < i),
+    );
+  }
 }
 
 /* ---------- the copy for offline: on the website, never in the app ---------- */
@@ -261,7 +274,7 @@ for (const [src, want] of [
   /* sent through a chat, it may come back with words around it and broken into lines */
   for (const c of [code, `My games: ${code} bye`, code.replace(/(.{40})/g, "$1\n")])
     ok(JSON.stringify((await unpack(c)).saves) === JSON.stringify(saves), "came back different");
-  ok(describe(saves) === "241 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
+  ok(describe(saves) === "245 stars, level 6 in Army and gates, wave 5 in Picnic Panic", "says", describe(saves));
   ok(describe({}) === "nothing yet", "nothing is", describe({}));
 
   const says = async (c) =>
@@ -912,6 +925,7 @@ const start = (stored) => {
       "keep-them-warm",
       "the-last-train",
       "spell-your-way-out",
+      "spell-your-way-out-tr",
       "spell-your-way-out-fa",
       "the-bus-that-grows",
       "one-week-at-the-court",
@@ -953,6 +967,7 @@ const start = (stored) => {
       warm: ___,
       train: ____,
       spell: _____,
+      spelltr: _spelltr,
       bus: ______,
       court: _______,
       bar: ________,
@@ -1254,6 +1269,37 @@ for (const [what, more, persisted, game, want] of [
   }
   ok(/a-game has 7 levels.*speaks of 6 \(2 \+ 4\)/.test(said), "nobody hears that SETS was forgotten", said);
   counted("a-game", 6, [2, 4]);
+}
+
+{
+  /* publishing waits as long as GitHub still works on the tests, tools/patience.mjs: [what the check says, is there a run] look after look */
+  const waits = async (...looks) => {
+    let i = 0;
+    const at = () => {
+      const look = looks[Math.min(i, looks.length - 1)];
+      if (look === "away") throw new Error("GitHub is away");
+      return look;
+    };
+    const now = result({ tests: () => at()[0], running: () => at()[1], pause: async () => void i++ });
+    return [await now.catch((e) => e.message), i];
+  };
+  const late = Array.from({ length: 300 }, () => ["missing", true]);
+  const [won, looks] = await waits(...late, ["success", false]);
+  ok(won === "success" && looks === 300, "publishing gives up while the tests wait for machines:", won, looks);
+  ok((await waits(...late, ["failure", false]))[0] === "failure", "red tests are not seen after a long wait");
+  ok((await waits(["success", false]))[1] === 0, "it waits although the tests are green");
+  const [none, after] = await waits(["missing", false]);
+  ok(none !== "success" && after === 40, "without a run it waits", after, "looks:", none);
+  const [never, all] = await waits(["missing", true]);
+  ok(never !== "success" && all === 720, "a run that never ends holds the lock for", all, "looks:", never);
+  /* GitHub or the internet away for a moment: go on. Away for longer: say so */
+  const away = (n) => Array(n).fill("away");
+  const [back] = await waits(["missing", true], ...away(4), ["missing", true], ...away(4), ["success", false]);
+  ok(back === "success", "publishing gives up when GitHub is away for a moment:", back);
+  const [gone, tried] = await waits(["missing", true], ...away(5), ["success", false]);
+  ok(gone === "GitHub is away" && tried === 5, "GitHub is away, and publishing waits on:", gone, tried);
+  const [, dull] = await waits(...Array(20).fill(["missing", false]), "away", ["missing", false]);
+  ok(dull === 41, "a question that failed counts as a look without a run:", dull);
 }
 
 {

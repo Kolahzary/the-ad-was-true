@@ -397,6 +397,13 @@
       a.game[lang="fa"] b {
         text-align: right;
       }
+      /* and one that is made in Turkish runs from left to right on the Persian page */
+      a.game[lang="tr"] :is(h2, p) {
+        direction: ltr;
+      }
+      a.game[lang="tr"] b {
+        text-align: left;
+      }
       /* a phone: two games side by side, a tablet: three. What they are is in the picture. A list of one keeps its text */
       @media (max-width: 700px) {
         main {
@@ -719,6 +726,20 @@
               <h2>Spell your way out</h2>
               <p>He uses what you spell. He needs a rope. You find a pear, an ape and an opera.</p>
               <b id="abc"></b></div
+          ></a>
+        </li>
+        <li>
+          <a class="game" href="spell-your-way-out-tr/index.html" data-kind="puzzles" data-more="scenes" lang="tr"
+            ><div class="pic">
+              <img
+                src="pictures/spell-your-way-out-tr.jpg"
+                alt="Küçük bir adam, kapının önündeki ayakkabısında uyuyan bir kediye bal uzatıyor"
+              />
+            </div>
+            <div class="txt">
+              <h2>Harflerle Kurtul</h2>
+              <p>Ne yazarsan onu kullanır. Ona balık gerek. Sen bal, akıl ve bir kıl buluyorsun. 10 sahne.</p>
+              <b id="abctr"></b></div
           ></a>
         </li>
         <li>
@@ -1282,11 +1303,12 @@
         set("king", sum(read("saveking")) ? t("{n} of {all} stars", { n: sum(read("saveking")), all: 195 }) : "");
         set("town", sum(read("freezetown")) ? t("{n} of {all} stars", { n: sum(read("freezetown")), all: 72 }) : "");
         set("wall", sum(read("kingwall")) ? t("{n} of {all} stars", { n: sum(read("kingwall")), all: 90 }) : "");
-        set("fish", sum(read("digfish")) ? t("{n} of {all} stars", { n: sum(read("digfish")), all: 120 }) : "");
+        set("fish", sum(read("digfish")) ? t("{n} of {all} stars", { n: sum(read("digfish")), all: 147 }) : "");
         set("dead", sum(read("zombies")) ? t("{n} of {all} stars", { n: sum(read("zombies")), all: 135 }) : "");
         set("cozy", sum(read("warm")) ? t("{n} of {all} stars", { n: sum(read("warm")), all: 135 }) : "");
-        set("rail", sum(read("train")) ? t("{n} of {all} stars", { n: sum(read("train")), all: 72 }) : "");
+        set("rail", sum(read("train")) ? t("{n} of {all} stars", { n: sum(read("train")), all: 90 }) : "");
         set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 120 }) : "");
+        set("abctr", sum(read("spelltr")) ? t("{n} of {all} stars", { n: sum(read("spelltr")), all: 30 }) : "");
         set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 30 }) : "");
         set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 96 }) : "");
         set(
@@ -1333,7 +1355,7 @@
         set("sld", sum(read("twoslide")) ? t("{n} of {all} stars", { n: sum(read("twoslide")), all: 30 }) : "");
         set("qui", sum(read("ship")) ? t("{n} of {all} stars", { n: sum(read("ship")), all: 36 }) : "");
         const fish = Object.keys(read("fish")?.done ?? {}).length;
-        set("fsh", fish ? t("{n} of {all} seas", { n: fish, all: 25 }) : "");
+        set("fsh", fish ? t("{n} of {all} seas", { n: fish, all: 35 }) : "");
         set("brb", sum(read("barber")) ? t("{n} of {all} stars", { n: sum(read("barber")), all: 84 }) : "");
         set("grt", sum(read("gears")) ? t("{n} of {all} stars", { n: sum(read("gears")), all: 90 }) : "");
         const boss = Object.keys(read("boss")?.done ?? {}).length;

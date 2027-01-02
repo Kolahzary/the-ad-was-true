@@ -171,6 +171,8 @@ export interface State {
   plan: string[];
   /** Stands at the spot and has done what there was to do. */
   there: string;
+  /** Here one tap after another puts something back, until he holds none of it. */
+  puts: string;
   rooms: Room[];
   guests: Guest[];
   /** Pots on the stove: seconds left, or null, and how many cups are ready. */
@@ -239,6 +241,7 @@ export const begin = (n: Night, builds: Build[] = [], lost = 0): State => {
     porter: { floor: 1, x: DESK, vx: 0, climb: 0, full: 1, up: 0, lift: false, hold: [], busy: 0, does: "" },
     plan: [],
     there: "",
+    puts: "",
     rooms,
     guests: n.plans
       .filter((p) => !p.attic || attic)
@@ -442,14 +445,24 @@ const busy = (s: State, t: number, does: string) => {
   s.porter.does = does;
   return true;
 };
-/** Hands full, and not needed after all: the cup goes back on the tray. */
-const back = (s: State, at: "tea" | "milk", id: string) => {
-  if (!drop(s, at)) {
-    s.events.push({ is: "hands" });
-    return false;
-  }
-  s.pots[at].ready++;
-  s.events.push({ is: "put", item: at, spot: id });
+/** For how many this thing is wanted right now. What everybody will want in a moment can't be too many. */
+export const wants = (s: State, item: Item) =>
+  item === "sheets"
+    ? s.rooms.filter((r) => r.guest < 0 && r.bed !== "clean" && !r.shut).length
+    : s.soon && WEARS[s.soon] === item
+      ? 9
+      : s.guests.reduce((n, g) => n + g.wishes.filter((w) => WEARS[w.need] === item).length, 0) +
+        (item === "mop" ? s.rooms.filter((r) => r.guest < 0 && r.wet).length : 0);
+/** Full hands, and here is where a thing in them comes from: it goes back, and the next ones too. When nobody wants it, it goes back
+    at once, but not when he was told to take two. */
+const back = (s: State, at: "sheets" | "towel" | "tea" | "milk", twice: boolean) => {
+  const n = s.porter.hold.filter((q) => q === at).length;
+  if (!n) s.puts = "";
+  if (!n || !(s.puts === at || s.porter.hold.length >= room4(s) || (!twice && n > wants(s, at)))) return false;
+  drop(s, at);
+  s.puts = n > 1 ? at : "";
+  if (at === "tea" || at === "milk") s.pots[at].ready++;
+  s.events.push({ is: "put", item: at, spot: at });
   return busy(s, 0.28, "take");
 };
 /** Does the guest of this room want it? */
@@ -457,8 +470,9 @@ const wanted = (s: State, id: string, item: Item) => {
   const g = id.startsWith("room") ? s.guests[s.rooms[+id.slice(4)]?.guest] : null;
   return !!g?.wishes.some((w) => WEARS[w.need] === item);
 };
-/** One thing at a time. False: there is nothing (more) to do here. */
-const act = (s: State, id: string, first: boolean): boolean => {
+/** One thing at a time. False: there is nothing (more) to do here. `twice`: he was told to do it once more before he had done it. */
+const act = (s: State, id: string, first: boolean, twice: boolean): boolean => {
+  if (s.puts !== id) s.puts = "";
   const h = s.porter.hold,
     room = h.length < room4(s);
   const take = (item: Item) => {
@@ -473,12 +487,7 @@ const act = (s: State, id: string, first: boolean): boolean => {
   const at = id;
   if (at === "sheets" || at === "towel") {
     if (!first) return false;
-    /* a second one is taken with a second tap, and with full hands it goes back */
-    if (!room && drop(s, at)) {
-      s.events.push({ is: "put", item: at, spot: id });
-      return busy(s, 0.28, "take");
-    }
-    return take(at);
+    return back(s, at, twice) || take(at);
   }
   if (at === "mop") {
     if (!first) return false;
@@ -495,15 +504,18 @@ const act = (s: State, id: string, first: boolean): boolean => {
   }
   if (at === "tea" || at === "milk") {
     const p = s.pots[at];
+    if (first && back(s, at, twice)) return true;
     if (p.ready) {
       if (!first && s.porter.does !== "wait") return false;
-      if (!room) return first ? back(s, at, id) : false;
+      if (!room) {
+        if (first) s.events.push({ is: "hands" });
+        return false;
+      }
       p.ready--;
       h.push(at);
       s.events.push({ is: "take", item: at, spot: id });
       return busy(s, 0.28, "take");
     }
-    if (first && !room && h.includes(at)) return back(s, at, id);
     if (p.left === null && !s.dark && first) {
       p.left = has(s, "kettle") ? 1.8 : 4.5;
       s.events.push({ is: "cook", spot: id });
@@ -584,6 +596,8 @@ const cases = (s: State) =>
   s.guests.filter((g) => (g.is === "up" || g.is === "in") && g.wishes.some((w) => w.need === "case")).length;
 
 /* ---------- one step ---------- */
+/** He stands there, and it was tapped twice before he came. */
+const AGAIN = "again";
 const porter = (s: State) => {
   const p = s.porter;
   if (p.busy > 0) {
@@ -606,11 +620,12 @@ const porter = (s: State) => {
   }
   const quick = has(s, "shoes") ? 1.22 : 1;
   if (!walk(s, p, q.floor, q.x, SPEED * quick, STEP / quick)) return;
-  const first = s.there !== id;
+  const first = s.there !== id,
+    twice = s.there === AGAIN;
   s.there = id;
-  if (act(s, id, first)) return;
+  if (act(s, id, first, twice)) return;
   s.plan.shift();
-  if (s.plan[0] === id) s.there = "";
+  if (s.plan[0] === id) s.there = AGAIN;
 };
 const forget = (s: State, g: Guest) => {
   g.hearts--;

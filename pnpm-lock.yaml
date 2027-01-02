@@ -251,6 +251,12 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
 
+  games/spell-your-way-out-tr:
+    devDependencies:
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+
   games/the-barber:
     devDependencies:
       esbuild:
