@@ -93,7 +93,7 @@ pnpm app      # Android app with all the games: out/the-ad-was-true.apk
 | `vendor/`                              | Other people's code with its licence. The few changes are listed in `CREDITS.md`                                                                                                                                    |
 | `tools/lib.mjs`                        | `game("name")` in a `build.mjs` builds a game into one page. Writes pages to `dist/` with Three.js, fonts and licence texts from `dist/lib`, so nothing loads from the internet                                     |
 | `tools/parts.mjs`                      | Shares a slow test out over several processes. A part is only stopped when it finishes nothing for six minutes, and the test names it and what is missing                                                           |
-| `shared/kit.ts`                        | Code the games have in common: saving, sound and music, the level list, particles. `saved.ts` and `maths.ts` next to it work without a page, for the rules, and so does `speed.ts`, the clock behind a speed button |
+| `shared/kit.ts`                        | Code the games have in common: saving, sound and music, the level list, particles. `saved.ts` and `maths.ts` next to it work without a page, for the rules, and so does `speed.ts`, the clock behind a speed button, and `frames.ts`, the loop |
 | `shared/page.css`                      | The look most games share: buttons, card, menu, the fake ad, sound switch. The build puts it into each page that has `/*SHARED*/` at the top of its styles. What a page says itself comes after it and wins         |
 | `shared/updated.ts`, `tools/faces.mjs` | "Updated" on the tile of a level that plays differently since somebody did it, until they win it again                                                                                                              |
 | `shared/more.js`, `SETS` in `tools/faces.mjs` | "6 new nights" on the start page and above the stars, for somebody who had finished a game before it got more, until the first new one is won |
@@ -295,7 +295,7 @@ Bugs and ideas for later are in the issues.
   visitor and with everything version 1.7 had saved (`shared/saves.json`), starts a level, goes back and leaves. Any page error,
   missing file or file from another website fails it. It needs Chrome, or once
   `pnpm exec playwright-core install --only-shell chromium`. `PICTURES=out/look pnpm browser` keeps a picture of every step, and
-  `SIZES=800x1180` looks at another screen. GitHub's machines take one third each: `PART=1/3`, `PART=2/3` and `PART=3/3` are together everything.
+  `SIZES=800x1180` looks at another screen. GitHub's machines take one quarter each: `PART=1/4` to `PART=4/4` are together everything.
 - **Between the games** (`shared/test.mjs`): every game has its way back to the start page, and the "Carry on" card there shows
   the right game, or nothing on a first visit. Muting one game mutes all, also after going back to a version up to 1.7, where each had its own switch.
 - **Devices in step** (part of `shared/test.mjs`): the Worker with a real table, and two and three devices with it: at the same time, without

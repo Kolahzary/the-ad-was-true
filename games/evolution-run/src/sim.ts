@@ -110,7 +110,8 @@ export const move = (run: Run, dt: number, to: number): Event[] => {
       const e = effect(t, run.x);
       if (e === "hurt") {
         if (t.z < run.safe) continue;
-        run.safe = t.z + 8;
+        /* the next row stands 8 metres on */
+        run.safe = t.z + 9;
         run.hearts--;
         ev.push({ type: "hurt", item: t, d: 0 });
       } else if (e === "heart") {

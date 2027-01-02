@@ -250,6 +250,16 @@ const upCost = (t) => price(t.type) * Math.pow(2, t.lv - 1),
 const price = (type) => T.price?.[type] ?? TOWERS[type].cost;
 const from = (type) => T.from?.[type] ?? TOWERS[type].from;
 const open = (type) => G.wave >= from(type);
+/** More coins can't make anything bigger: where the next try begins, every plate has its bottle, and what is there pays for all the rest. */
+const enough = () => {
+  const { tw, coins } = G.check;
+  let left = 0;
+  for (const [i, t] of tw.entries()) {
+    if (!t) return false;
+    for (let lv = t[1]; lv < top(i); lv++) left += price(t[0]) * Math.pow(2, lv - 1);
+  }
+  return coins >= left;
+};
 /** On a table with one of each: this one stands there already. */
 const there = (type) => !!T.one && G.tw.some((t) => t?.type == type);
 /* the first bottle starts the picnic. The other tables leave a moment to put more than one */
@@ -772,6 +782,7 @@ export {
   WAYS,
   at,
   build,
+  enough,
   first,
   from,
   fx,
