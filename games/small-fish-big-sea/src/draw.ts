@@ -1,6 +1,6 @@
 // Fish, rocks, and light from above.
 import { C, box, curve, done, line, oval, poly, spot, type G } from "./brush.ts";
-import { cell, type Fish, type Sea } from "./sea.ts";
+import { cell, cloud, type Fish, type Sea } from "./sea.ts";
 /** Everything is drawn 100 long and looks to the right; r is half of the height, as a share of that. */
 type Look = { t: number; mouth: number; mood: "calm" | "angry" | "scared" | "sleep" | "yuck" | "glad"; swim: number };
 interface Kind {
@@ -230,6 +230,55 @@ export const pearl = (g: G, r: number, t: number) => {
   g.globalAlpha = Math.sin(k * 3.14);
   curve(g, "M0 -8Q1 -1 8 0Q1 1 0 8Q-1 1 -8 0Q-1 -1 0 -8Z", 9, -8, "#fff", 0);
   g.globalAlpha = 1;
+};
+/** An octopus on the ground. awake: he still has his ink. */
+export const octopus = (g: G, t: number, awake: boolean) => {
+  const skin = awake ? "#ff9a4d" : "#d9b39a";
+  for (const q of [-1, 1])
+    for (let i = 0; i < 4; i++) {
+      const w = Math.sin(t * 2 + i * 1.3) * (awake ? 3 : 1),
+        x = 5 + i * 5.5;
+      curve(g, `M${q * (3 + i * 3.4)} 6Q${q * (x + 4)} ${16 + w} ${q * (x + 7)} ${23 - i * 3.4 + w}`, 0, 0, null, 8.5);
+      curve(
+        g,
+        `M${q * (3 + i * 3.4)} 6Q${q * (x + 4)} ${16 + w} ${q * (x + 7)} ${23 - i * 3.4 + w}`,
+        0,
+        0,
+        null,
+        4.6,
+        skin,
+      );
+    }
+  curve(g, "M-17 8Q-25 -28 0 -30Q25 -28 17 8Q9 14 0 13Q-9 14 -17 8Z", 0, 0, skin, 3);
+  for (const x of [-7, 7]) {
+    if (awake) {
+      oval(g, x, -5, 5.6, 6.4);
+      done(g, "#fff", 2);
+      oval(g, x + Math.sin(t * 0.9) * 1.6, -4, 2.5);
+      done(g, C.ink, 0);
+    } else curve(g, `M${x - 5} -5Q${x} 0 ${x + 5} -5`, 0, 0, null, 2.4);
+  }
+  if (awake) {
+    oval(g, 0, 5.5, 2.6, 3);
+    done(g, C.ink, 0);
+  } else curve(g, "M-4 6Q0 3.5 4 6", 0, 0, null, 2);
+};
+/** The black cloud, r wide, 1 for a tile. */
+const inky = (g: G, x: number, y: number, r: number, t: number, u: number) => {
+  g.fillStyle = "rgba(16,12,44,.38)";
+  for (let k = 0; k < 2; k++) {
+    g.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.698 + k * 0.35 + t * 0.12 * (k ? -1 : 1),
+        l = r * (0.62 - k * 0.1),
+        b = r * (0.38 + Math.sin(t * 1.4 + i * 2.1) * 0.04);
+      g.moveTo((x + Math.cos(a) * l + b) * u, (y + Math.sin(a) * l) * u);
+      g.arc((x + Math.cos(a) * l) * u, (y + Math.sin(a) * l) * u, b * u, 0, 6.3);
+    }
+    g.moveTo((x + r * 0.7) * u, y * u);
+    g.arc(x * u, y * u, r * 0.7 * u, 0, 6.3);
+    g.fill();
+  }
 };
 /** An old turtle from above, looking to the right, 50 for a tile. */
 export const turtle = (g: G, t: number, swim: number) => {
@@ -577,7 +626,10 @@ export const sea = (g: G, o: Shot) => {
       bug(g, t + f.n);
     } else if (f.kind === "jelly") jelly(g, t + f.n, 0.5 * u);
     else if (f.kind === "urchin") urchin(g, 0.5 * u);
-    else {
+    else if (f.kind === "octopus") {
+      g.scale(u / 44, u / 44);
+      octopus(g, t + f.n, f.t <= 0);
+    } else {
       const r = o.wide[f.size],
         foe = o.foe(f),
         v = Math.hypot(f.vx, f.vy);
@@ -591,11 +643,16 @@ export const sea = (g: G, o: Shot) => {
         g.fillStyle = q;
         g.beginPath();
         g.moveTo(0, 0);
-        /* a rock is in the way of it, and kelp is not */
+        /* a rock is in the way of it, and ink, and kelp is not */
         for (let i = 0; i <= 28; i++) {
           const a = -1.45 + (i * 2.9) / 28;
           let l = 0.4;
-          while (l < 5.6 && cell(s, f.x + Math.cos(f.a + a) * l, f.y + Math.sin(f.a + a) * l) !== "#") l += 0.2;
+          while (l < 5.6) {
+            const x = f.x + Math.cos(f.a + a) * l,
+              y = f.y + Math.sin(f.a + a) * l;
+            if (cell(s, x, y) === "#" || s.ink.some((c) => Math.hypot(x - c.x, y - c.y) < cloud(c.t) * 0.85)) break;
+            l += 0.2;
+          }
           g.lineTo(Math.cos(a) * l * u, Math.sin(a) * l * u);
         }
         g.closePath();
@@ -659,6 +716,7 @@ export const sea = (g: G, o: Shot) => {
     }
     g.restore();
   }
+  for (const c of s.ink) inky(g, c.x, c.y, cloud(c.t), t, u);
   /* you */
   if (!(s.over === "lost") && !o.gone) {
     const r = o.wide[s.size] * (1 - o.grown * 0.25);

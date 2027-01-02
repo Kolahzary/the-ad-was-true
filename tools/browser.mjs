@@ -8834,6 +8834,135 @@ const whatItWas = async (page, check, look) => {
     check(says.includes(size), `${bigger ? "bigger than" : "as big as"} the big one, and the card says`, says);
     await look(`lost by a ${by} ${bigger}`);
   }
+  /* a sting first, which is no bite, and then five bites, each with the sentence that is for it */
+  const after = await page.evaluate(() => {
+    const id = reef.ids.find((id) => {
+        reef.start(id);
+        const kinds = reef.s.fish.map((f) => f.kind);
+        return kinds.includes("hunter") && kinds.includes("jelly");
+      }),
+      says = [];
+    for (const kind of ["jelly", "hunter", "hunter", "hunter", "hunter", "hunter"]) {
+      const { s } = reef,
+        before = s.bites;
+      for (let n = 0; n < 400 && s.bites === before; n++) {
+        const f = s.fish.find((f) => f.kind === kind);
+        reef.pull = [0.1, 0];
+        Object.assign(s, { hearts: 9, safe: 0, size: 1, x: f.x, y: f.y });
+        reef.tick(0.02);
+      }
+      says.push(document.getElementById("say").textContent);
+    }
+    return [id, ...says];
+  });
+  check(
+    after[2]?.startsWith("Bleh!") &&
+      [3, 5, 6].every((n) => after[n].startsWith("Spat out again.")) &&
+      after[4].endsWith("the third time."),
+    "a sting and five bites say",
+    JSON.stringify(after),
+  );
+  /* beside the hearts there is little room for a name */
+  const cut = await page.evaluate(() =>
+    reef.ids.filter((id) => {
+      reef.start(id);
+      const { scrollWidth, clientWidth } = document.getElementById("name");
+      return !clientWidth || scrollWidth > clientWidth;
+    }),
+  );
+  check(!cut.length, "the name at the top is cut off in", cut.join());
+};
+/** Small fish, big sea: somebody who had finished it finds more seas, and the octopus makes it dark. */
+const blackInk = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}small-fish-big-sea/index.html`);
+  await page.waitForFunction(() => window.reef?.mode);
+  await page.evaluate(() => {
+    const done = Object.fromEntries(reef.ids.slice(0, 25).map((id) => [id, 2]));
+    localStorage.fish = JSON.stringify({ done, whole: {}, pearl: {}, seen: true });
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.reef?.mode === "menu");
+  const total = await page.textContent("#total");
+  check(total === "10 new seas are waiting!25 of 35 seas", "the menu says", total);
+  check((await page.textContent("#go")) === "Sea 26", "the next sea isn't the first new one");
+  await look("new seas");
+  await page.click("#go");
+  const met = await page.evaluate(() => {
+    const { s } = reef,
+      o = s.fish.find((f) => f.kind === "octopus");
+    /* nobody else near, and then right beside him */
+    Object.assign(s, { x: o.x - 1, y: o.y, safe: 0 });
+    reef.pull = [0.01, 0];
+    for (let n = 0; n < 12; n++) reef.tick(0.05);
+    return { ink: s.ink.length, hidden: s.hidden, says: document.getElementById("say").textContent };
+  });
+  check(met.ink === 1 && met.hidden && met.says.startsWith("Dark!"), "beside the octopus", JSON.stringify(met));
+  await look("in the ink");
+  const rules = await page.evaluate(() => (goBack(), document.getElementById("card").textContent));
+  check(rules.includes("Nobody sees you in his ink"), "the rules say nothing about the octopus", rules);
+  /* the card comes in from above */
+  const still = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect.getTiming().iterations === Infinity)); // prettier-ignore
+  await still();
+  const fits = () =>
+    page.evaluate(() => {
+      const c = document.getElementById("card"),
+        b = c.getBoundingClientRect();
+      return b.top >= 0 && b.bottom <= innerHeight && c.scrollWidth <= c.clientWidth;
+    });
+  check(await fits(), "the rules leave the screen");
+  await look("the rules with an octopus");
+  /* somebody was after you before it got dark. Whoever waits in the ink is bitten there, and hears why, also on the card at the end */
+  for (const [hearts, mood] of [
+    [3, "hunt"],
+    [1, "hunt"],
+    [3, "calm"],
+    [1, "calm"],
+  ]) {
+    const sought = mood === "hunt";
+    const bitten = await page.evaluate(
+      ([hearts, mood]) => {
+        reef.start(reef.ids[25]);
+        const { s } = reef,
+          o = s.fish.find((f) => f.kind === "octopus"),
+          h = s.fish.find((f) => f.kind === "hunter");
+        Object.assign(s, { x: o.x, y: o.y, safe: 0, hearts });
+        reef.pull = [0.01, 0];
+        reef.tick(0.05);
+        Object.assign(h, { x: o.x + 1.6, y: o.y, a: Math.PI, mood, t: 7, tx: o.x, ty: o.y });
+        /* on a round that leads through the cloud */
+        if (mood === "calm")
+          h.ends = [
+            [o.x, o.y],
+            [o.x, o.y],
+          ];
+        for (let n = 0; n < 60 && s.hearts === hearts; n++) reef.tick(0.05);
+        const says = document.getElementById("say").textContent;
+        for (let n = 0; n < 80 && s.over; n++) reef.tick(0.05);
+        return { left: s.hearts, ink: s.ink.length, says, card: document.getElementById("card").textContent };
+      },
+      [hearts, mood],
+    );
+    check(bitten.left === hearts - 1 && bitten.ink, "nobody comes into the ink", JSON.stringify(bitten));
+    check(
+      hearts > 1
+        ? bitten.says.startsWith(sought ? "They came to look where they saw you last." : "Nobody saw you in there, but")
+        : bitten.card.includes(sought ? "and you were still there" : "but somebody bumped into you"),
+      "bitten in the ink, and it says",
+      JSON.stringify(bitten),
+    );
+    if (hearts === 1) await still();
+    check(hearts > 1 || (await fits()), "the card at the end leaves the screen");
+    await look(`${hearts > 1 ? "bitten" : "lost"} in the ink${sought ? "" : " by chance"}`);
+  }
+  /* every new sea, as it begins */
+  for (const i of [26, 27, 28, 29, 30, 31, 32, 33, 34]) {
+    await page.evaluate((i) => {
+      reef.start(reef.ids[i]);
+      reef.pull = [0.01, 0];
+      for (let n = 0; n < 4; n++) reef.tick(0.05);
+    }, i);
+    await look(`sea ${i + 1}`);
+  }
 };
 /** Bring the sheep home: "the last field" is said once, and the pause card says who wants the driest clover. */
 const lastField = async (page, check, look) => {
@@ -10503,6 +10632,7 @@ for (const size of SIZES) {
     if (games.includes(g) && size === SIZES[0])
       jobs.push({ run: (b) => visit(b, `reward felt ${g}`, size, false, rewardFelt(g)) });
   if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "what it was", size, false, whatItWas) });
+  if (games.includes("small-fish-big-sea")) jobs.push({ run: (b) => visit(b, "black ink", size, false, blackInk) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "last field", size, false, lastField) });
   if (games.includes("bring-the-sheep-home")) jobs.push({ run: (b) => visit(b, "tap ahead", size, false, tapAhead) });
   if (games.includes("the-sushi-belt")) jobs.push({ run: (b) => visit(b, "steps back", size, false, stepsBack) });
