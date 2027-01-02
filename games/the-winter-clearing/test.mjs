@@ -1,6 +1,7 @@
 // Simulated players walk through every map, and the rules one by one.
 import { faults } from "./src/check.ts";
 import { maps, stage } from "./src/maps.ts";
+import { last } from "./src/last.ts";
 import { more } from "./src/more.ts";
 import { good, play, poor } from "./src/players.ts";
 import * as R from "./src/rules.ts";
@@ -24,13 +25,29 @@ const run = (w, s, x = 0, y = 0) => {
 /* ---------- the maps are drawn right ---------- */
 for (const c of [...maps, stage]) for (const f of faults(c)) ok(false, c.id, f);
 const old = maps.slice(0, 4);
-ok(maps.length === 10 && new Set(maps.map((m) => m.id)).size === 10, "ten maps");
+ok(maps.length === 13 && new Set(maps.map((m) => m.id)).size === 13, "thirteen maps");
 ok(old.map((m) => m.id).join() === "first,stream,road,deep", "the first four maps are not where they were");
 ok(
   old.every((m) => !m.tip && !m.signs.some((q) => q.or || q.goods || q.road)),
   "an old map has a new rule",
 );
-ok(more.every((m) => m.tip) && maps.slice(4).every((m, i) => m === more[i]), "the new maps come last");
+ok(
+  more.every((m) => m.tip) && maps.slice(4, 10).every((m, i) => m === more[i]),
+  "the later maps are not where they were",
+);
+ok(
+  more.map((m) => m.id).join() === "three,river,hands,snowed,ice,trades",
+  "the six later maps are not where they were",
+);
+ok(last.every((m) => m.tip) && maps.slice(10).every((m, i) => m === last[i]), "the new maps come last");
+ok(
+  maps
+    .slice(0, 10)
+    .every(
+      (m) => !m.sledge && !m.hungry && !m.rows.some((r) => / .*l/.test(r)) && !m.signs.some((q) => q.build === "float"),
+    ),
+  "one of the ten maps has a rule of the last three",
+);
 
 /* ---------- the rules ---------- */
 {
@@ -53,6 +70,94 @@ ok(more.every((m) => m.tip) && maps.slice(4).every((m, i) => m === more[i]), "th
   Object.assign(s.hero, { x: x + 0.5, y: y + 0.5, load: [] });
   run(w, 4);
   ok(s.done.includes(q.id) && s.coins === 5, "a sign doesn't take the money right", s.done, s.coins);
+}
+/* the river carries logs to the mill, also over a break */
+{
+  const c = last.find((m) => m.id === "float"),
+    w = R.begin(c, 1),
+    { s } = w,
+    mill = s.houses.find((q) => q.kind === "mill");
+  s.done.push("2", "6", "8");
+  const slide = R.houseAt("8", "float", ...w.spots["8"]);
+  s.houses.push(slide);
+  slide.has.log = 6;
+  run(w, 3);
+  ok(s.river.length + slide.has.log === 6 && s.river.length > 2, "logs don't swim", s.river.length, slide.has.log);
+  const again = R.begin(c, 1, JSON.parse(JSON.stringify(R.keep(w)))),
+    logs = (w) => w.s.houses.reduce((n, q) => n + q.has.log, 0) + w.s.river.length;
+  ok(logs(again) === 6, "logs in the river are lost over a break", logs(again));
+  run(w, 40);
+  ok(!s.river.length && mill.out + mill.has.plank === 6, "the mill makes no planks", s.river.length, mill.out);
+  slide.has.log = 12;
+  mill.out = 16;
+  for (let i = 0; i < 6; i++) {
+    run(w, 20);
+    slide.has.log = 12;
+  }
+  ok(mill.has.log + s.river.length <= R.PIER, "the river runs over", mill.has.log, s.river.length);
+}
+/* nobody works hungry */
+{
+  const c = last.find((m) => m.id === "hungry"),
+    w = R.begin(c, 1),
+    { s } = w;
+  s.coins = 40;
+  const [x, y] = w.spots["1"];
+  Object.assign(s.hero, { x: x + 0.5, y: y + 0.5, load: [] });
+  run(w, 4);
+  const hut = s.houses.find((q) => q.id === "1"),
+    made = () => hut.out + hut.has.log;
+  Object.assign(s.hero, { x: 3, y: 5 });
+  run(w, 150);
+  const n = made();
+  ok(hut.eats && n > 3 && !hut.has.fish, "two fish are no welcome", n, hut.has.fish);
+  hut.out = 0;
+  run(w, 60);
+  ok(!hut.out, "somebody works hungry", hut.out);
+  hut.has.fish = 1;
+  run(w, 40);
+  ok(hut.out > 0, "fish doesn't help", hut.out);
+  const again = R.begin(c, 1, JSON.parse(JSON.stringify(R.keep(w))));
+  ok(again.s.houses.find((q) => q.id === "1").eats, "after a break nobody is hungry any more");
+  /* a break whenever a log comes: no meal more and no meal less than without */
+  const meals = (breaks) => {
+    let v = R.begin(c, 1, JSON.parse(JSON.stringify(R.keep(w)))),
+      logs = 0;
+    const at = () => v.s.houses.find((q) => q.id === "1");
+    at().has.fish = 3;
+    at().out = 0;
+    for (let i = 0; i < 30 * 400; i++) {
+      R.step(v, 0, 0);
+      if (!at().out) continue;
+      if (breaks) v = R.begin(c, 1, JSON.parse(JSON.stringify(R.keep(v))));
+      logs += at().out;
+      at().out = 0;
+    }
+    return logs + " logs, " + at().has.fish + " fish left";
+  };
+  s.helpers[0].fed = 0;
+  ok(meals(false) === meals(true), "a break makes a meal longer or shorter", meals(false), meals(true));
+}
+/* the sledge comes at dusk and buys everything, and nobody else comes */
+{
+  const c = last.find((m) => m.id === "sledge"),
+    w = R.begin(c, 1),
+    { s } = w,
+    shop = R.shopOf(s);
+  Object.assign(s.hero, { x: 3, y: 10, load: [] });
+  shop.has.log = 30;
+  shop.has.plank = 10;
+  run(w, R.DAY - 5);
+  ok(!s.earned && shop.has.log === 30 && s.guests.every((q) => !q), "somebody buys by day", s.earned);
+  run(w, R.DUSK);
+  ok(
+    s.earned === 30 * R.PRICE.log + 10 * R.PRICE.plank && s.plate === s.earned,
+    "the sledge doesn't buy all",
+    s.earned,
+  );
+  ok(R.takes(shop, "log") && R.sledgeAt(w) === 1, "the sledge left early");
+  run(w, 20);
+  ok(!R.sledgeAt(w), "the sledge never leaves");
 }
 const bearDay = (load, fire) => {
   const w = R.begin(maps[0], 1),
@@ -300,15 +405,18 @@ for (const c of old) {
 }
 /** On the later maps the order matters. A calm person with a plan gets three stars, whoever pays for what is cheapest or nearest doesn't. */
 const LATER = {
-  /* the plan, and the same with the other sign of the pair */
+  /* the plan, and the same with the other sign of the pair, or a bad order where there is no pair */
   three: ["2815L", "2615L"],
   river: ["126E8L"],
   hands: ["21536L"],
   snowed: ["342518L"],
   ice: ["613274L", "513274L"],
   trades: ["1362EG7L", "13652EG8L"],
+  float: ["26578L", "26547L"],
+  hungry: ["526317L", "14235L"],
+  sledge: ["7261L", "78365124L"],
 };
-for (const c of more) {
+for (const c of [...more, ...last]) {
   const calm = { aims: true, slow: 1, full: 0.8 },
     seeds = [11, 12, 13, 14, 15, 16],
     time = (h) => {
@@ -336,7 +444,12 @@ for (const c of more) {
   ok(b > c.par[0] * 1.03, c.id, "the cheapest sign is always right", mmss(b), mmss(c.par[0]));
   ok(d > c.par[0] * 1.03, c.id, "the nearest sign is always right", mmss(d), mmss(c.par[0]));
   ok(e > a * 1.05, c.id, "nothing is worth its price but what the lantern asks for", mmss(e), mmss(a));
-  if (twin) ok(time({ ...good(twin), ...calm }) > a * 1.1, c.id, "it doesn't matter which of the pair one takes");
+  if (twin)
+    ok(
+      time({ ...good(twin), ...calm }) > a * 1.1,
+      c.id,
+      c.signs.some((q) => q.or) ? "it doesn't matter which of the pair one takes" : "the order doesn't matter",
+    );
   /* any order gets there, also the oddest one */
   ok(play(c, { ...good(all.join("")), aims: true }, 3, 3600).s.over, c.id, "gets stuck when paid for backwards");
   words.push(`${c.id} ${mmss(a)} to ${mmss(Math.max(b, d, e))}`);

@@ -7,7 +7,7 @@ import { pack, unpack } from "./src/code.ts";
 import { DAYS } from "./src/days.ts";
 import { chapters, levels } from "./src/levels.ts";
 import { chart, doomed, gropes, lively, LONG, matters, SHORT } from "./src/make.ts";
-import { dice, hurries, plans, wanders } from "./src/players.ts";
+import { bitten, dice, hurries, plans, wanders } from "./src/players.ts";
 import * as R from "./src/rules.ts";
 import { todayOf, weekday } from "./src/today.ts";
 
@@ -234,7 +234,8 @@ const deep = (f) => {
 const table = process.argv[2] === "table";
 ok(new Set(levels.map((l) => l.id)).size === levels.length, "two floors with one id");
 ok(levels.length === 45 && chapters.every((c) => c.levels.length === 5), "45 floors, five in a chapter");
-const met = new Set();
+const met = new Set(),
+  agos = [];
 for (const [n, l] of process.argv[2] === "days" ? [] : levels.entries()) {
   const w = l.map[0].length;
   ok(l.map.length % 2 && w % 2 && l.map.every((r) => r.length === w), l.id, "the map is not straight");
@@ -300,6 +301,26 @@ for (const [n, l] of process.argv[2] === "days" ? [] : levels.entries()) {
   const TRIES = 200;
   for (let i = 0; i < TRIES; i++) if (wanders(f, dice(i + 7), way.length * 3)) lucky++;
   const quick = hurries(f);
+  /* bitten: the card says how many steps ago there was still a way out, and that is the truth */
+  for (let i = 0; i < 3; i++) {
+    const end = bitten(f, dice(i * 50 + n));
+    if (!end) continue;
+    const { past } = end;
+    let real = 1;
+    while (!R.solve(f, past[past.length - real])) real++;
+    const look = R.lastWay(f, past);
+    let says = "more";
+    while (says === "more") says = look.run(150);
+    ok(
+      says === real && R.lastWay(f, past).run() === real,
+      l.id,
+      "there was a way out",
+      real,
+      "steps ago, it says",
+      says,
+    );
+    agos.push(real);
+  }
   if (table) {
     const calm = R.copy(f.start);
     calm.zombies = [];
@@ -310,6 +331,8 @@ for (const [n, l] of process.argv[2] === "days" ? [] : levels.entries()) {
   if (n > 1) ok(!quick, l.id, "is won by just walking on");
   ok(lucky / TRIES <= (n < 5 ? 0.75 : 0.45), l.id, "is won by wandering about:", lucky / TRIES);
 }
+if (process.argv[2] !== "days")
+  ok(agos.length > 90 && agos.filter((n) => n > 1).length > 20, "too few were bitten to say anything", agos.join(" "));
 for (const t of (await year).flat()) ok(false, t);
 if (table || process.argv[2] === "days")
   for (const d of [0, 1, 2, 3, 4, 5, 6]) {

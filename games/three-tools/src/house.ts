@@ -1,4 +1,5 @@
 // The house from the side: what stands still is drawn once, fire, water, smoke and everybody who moves on top of it.
+import { figures } from "../../../shared/texts";
 import { C, box, curve, done, line, mix, oval, poly, rod, spot, words, type G } from "./brush.ts";
 import { future, trapped, type Event, type Plan, type State, type Why } from "./rules.ts";
 import * as T from "./things.ts";
@@ -320,7 +321,7 @@ const bubble = (g: G, x: number, y: number, n: number, c: string, time: number, 
     sign(g);
     g.restore();
   }
-  words(g, `${n}`, sign ? 9 : 0, 6.4, 18, "#fff", 0);
+  words(g, figures(n), sign ? 9 : 0, 6.4, 18, "#fff", 0);
   g.restore();
 };
 const drop = (g: G, k = 1) =>

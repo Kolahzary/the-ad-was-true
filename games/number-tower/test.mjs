@@ -5,7 +5,7 @@ process.chdir(import.meta.dirname);
 const tmp = `node_modules/.cache/tower-${process.pid}.mjs`;
 await build({
   stdin: {
-    contents: `export * from "../../vendor/actual-gameplay/sim/tower"; export { ahead } from "./src/ahead";`,
+    contents: `export * from "../../vendor/actual-gameplay/sim/tower"; export { ahead, tooLate } from "./src/ahead";`,
     resolveDir: ".",
   },
   bundle: true,
@@ -236,6 +236,39 @@ for (const id of ours)
     bad++;
     console.log("BAD ", id, "can be won without a tower falling");
   }
+/* lost: the card says how many rooms ago he could still win, and that is the truth */
+const late = [],
+  losers = (l, name, luck, careless) => {
+    const rooms = [],
+      states = [T.startState(l)];
+    for (;;) {
+      const st = states.at(-1),
+        all = T.options(l, st);
+      if (!all.length) break;
+      const safe = all.filter((i) => T.enter(l, st, i, false).result !== "loss"),
+        from = safe.length && !careless ? safe : all,
+        i = from[Math.floor(luck() * from.length)],
+        r = T.enter(l, st, i, false);
+      rooms.push(i);
+      if (r.result === "win") return;
+      if (r.result === "loss") break;
+      states.push(r.state);
+    }
+    let real = rooms.length - states.length + 1;
+    while (T.ahead(l, states[rooms.length - real]).best < 0) real++;
+    const says = T.tooLate(l, rooms);
+    late.push(real);
+    if (says === real) return;
+    bad++;
+    console.log("BAD ", name, "he could still win", real, "rooms ago, it says", says, rooms);
+  };
+let seed = 5;
+const luck = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+for (const id of ids) for (let k = 0; k < 6; k++) losers(levels[id], id, luck, k % 2);
+if (late.length < 100 || late.filter((n) => n > 1).length < 50 || !late.includes(1)) {
+  bad++;
+  console.log("BAD  too few lost to say anything", late.join(" "));
+}
 for (let i = 0; i < 366; i++) {
   const d = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10),
     l = T.daily(d);

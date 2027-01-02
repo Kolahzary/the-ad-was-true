@@ -8,5 +8,26 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
+  },
+  "texts": {
+    "street.ts": [
+      "title",
+      "blurb",
+      "name",
+      "before",
+      "after",
+      "THE_END"
+    ],
+    "words.ts": [
+      "NAMES",
+      "CAN",
+      "PIANO",
+      "SNOW",
+      "LOST"
+    ],
+    "main.ts": [
+      "FIRST",
+      "cap"
+    ]
   }
 }

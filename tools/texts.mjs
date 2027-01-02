@@ -106,15 +106,17 @@ const inPage = (html, say) => {
         open.findLastIndex((e) => e.tag === tag),
       );
     else {
-      const e = { tag, kids: [] };
+      /* the tile of a game in a language of its own is no English sentence, and nothing in it */
+      const e = { tag, kids: [], own: at.own || (tag === "a" && /\slang="/.test(says)) };
       for (const [, k, v] of says.matchAll(/([\w-]+)="([^"]*)"/g))
-        if (SAID.includes(k) && words(v)) say(tidy(plain(v)));
+        if (!e.own && SAID.includes(k) && words(v)) say(tidy(plain(v)));
       at.kids.push(e);
       if (!says.endsWith("/") && !EMPTY.includes(tag)) open.push(e);
     }
   }
   const inside = (e) => (typeof e === "string" ? e : e.kids.map(inside).join(""));
   const visit = (e) => {
+    if (e.own) return;
     const own = e.kids.filter((k) => typeof k === "string" && words(k)),
       kids = e.kids.filter((k) => typeof k !== "string");
     if (own.length && kids.length && kids.every((k) => INLINE.includes(k.tag))) {
@@ -132,6 +134,16 @@ const inPage = (html, say) => {
 /** The pages that have texts of their own: the start page and the settings together, every game, and what games share. */
 const SHARED = ["texts.ts", "kit.ts", "updated.ts", "speed.ts", "ask.js", "send.ts"].map((f) => `shared/${f}`),
   SITE = ["site/index.html", "site/settings.html", "shared/progress.js", "shared/devices.js"];
+/** What a game says about itself in its package.json. only: the one language it is made in. from: the game whose page it uses. */
+const about = (game) => JSON.parse(read(`games/${game}/package.json`));
+/** { game: language } */
+export const onlyIn = () =>
+  Object.fromEntries(
+    readdirSync(join(ROOT, "games"))
+      .map((g) => [g, about(g).only])
+      .filter(([, l]) => l),
+  );
+export const basedOn = (game) => about(game).from ?? game;
 export const PAGES = ["site", "shared", ...readdirSync(join(ROOT, "games"))];
 const folder = (page) => (page === "site" || page === "shared" ? page : `games/${page}`);
 /** What nearly every game says, so that it is the same everywhere: "Skip ad", "Try again". It stands with the texts that games share. */
@@ -150,7 +162,7 @@ export const english = (page) => {
     COMMON.forEach(say);
     SHARED.forEach((f) => open(f));
   } else {
-    const dir = folder(page),
+    const dir = folder(basedOn(page)),
       /* "texts" in its package.json: under which names its levels say something, for each file */
       { texts = {} } = JSON.parse(read(`${dir}/package.json`));
     for (const f of [
