@@ -14,5 +14,11 @@ Object.assign(LOOKS, {
   gelin: { shirt: "#ffffff", hat: "veil", skirt: "#ffffff" },
   damat: { shirt: "#2b2440", tash: "#23123b" },
   davetli: { shirt: "#3aa79f", tash: "#6b4128" },
+  /** The second story. */
+  vali: { shirt: "#2b2440", hat: "old", tash: "#8d8a9c", wide: 1.5 },
+  kapici: { shirt: "#4f78b8", hat: "cap", hatC: "#3b4f86", tash: "#e6e4ef", wide: 1.2 },
+  cocuk: { shirt: "#e4574f", stripes: "#fff4e2", hat: "cap", hatC: "#5aa0e8", size: 0.62 },
+  okcu: { shirt: "#4c8f45", hat: "beret", hatC: "#4c8f45", tash: "#8a5a3c" },
+  muavin: { shirt: "#ffffff", hat: "cap", hatC: "#2b4a8f", tash: "#23123b" },
   yolcu: { shirt: "#8fd06a", hat: "band", hatC: "#4c8f45" },
 });
