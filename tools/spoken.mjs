@@ -2604,6 +2604,249 @@ const GAMES = {
     });
     await see("the menu, the old nights done");
   },
+  "the-winter-clearing": async (page, see, check) => {
+    const ids = await page.evaluate(() => {
+      /* what is painted has to fit beside its edges, too */
+      window.wide = new Set();
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...at) {
+        const m = this.getTransform(),
+          w = this.measureText(text).width / 2;
+        /* the flag of a sign at the edge goes out of the picture with its sign */
+        if (this.canvas.id === "cv" && this.globalAlpha > 0.5 && /\p{L}/u.test(text) && text !== between.text("or"))
+          if (m.transformPoint({ x: at[0] - w }).x < 0 || m.transformPoint({ x: at[0] + w }).x > this.canvas.width)
+            wide.add(text);
+        return fillText.call(this, text, ...at);
+      };
+      /* the hero stands there, and so many seconds go by */
+      window.stand = (x, y, s = 0.1) => {
+        Object.assign(glade.world.s.hero, { x, y, vx: 0, vy: 0 });
+        for (let i = 0; i < s * 20; i++) glade.tick(0.05);
+      };
+      /* a new day, and he has walked already: until then nothing moves */
+      window.fresh = (id, done = []) => {
+        glade.start(id, true);
+        document.getElementById("on")?.click();
+        dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown" }));
+        glade.tick(0.05);
+        dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowDown" }));
+        const { world: w, rules: R } = glade;
+        for (const q of w.c.signs)
+          if (done.includes(q.id)) {
+            w.s.coins = 5000;
+            w.s.hero.load = q.goods ? Array(12).fill(q.goods[0]) : [];
+            stand(w.spots[q.id][0] + 0.5, w.spots[q.id][1] + 0.5, 6);
+          }
+        w.s.hero.load = [];
+        w.s.coins = 0;
+        w.s.t = 60;
+        return R;
+      };
+      for (const m of glade.maps) glade.save.done[m.id] = 1;
+      return glade.maps.map((m) => m.id);
+    });
+    const said = new Set(),
+      says = async (step) => {
+        const word = await page.textContent("#say");
+        check(word, step, "nothing is said");
+        said.add(word);
+        await see(step);
+      },
+      at = (kind) =>
+        page.evaluate((kind) => {
+          const q = glade.world.s.houses.find((q) => q.kind === kind);
+          return [q.mx, q.my];
+        }, kind),
+      stand = (x, y, s) => page.evaluate((a) => window.stand(...a), [x, y, s]);
+    for (const id of ids) {
+      await page.evaluate((id) => glade.start(id, true), id);
+      if (await page.locator("#on:visible").count()) {
+        await see(`${id}, before`);
+        await page.click("#on");
+      }
+      /* every sign with its name, one after another, those of a pair one by one */
+      const signs = await page.evaluate((id) => {
+        fresh(id);
+        return glade.world.c.signs.map((q) => q.id);
+      }, id);
+      for (const q of signs) {
+        await page.evaluate(
+          ([q, signs]) => {
+            const { world: w } = glade,
+              s = w.c.signs.find((s) => s.id === q);
+            /* all but this one and the other one of its pair are paid */
+            w.s.done = signs.filter(
+              (o) => o !== q && o !== s.or && o !== "L" && w.c.signs.find((a) => a.id === o).or !== q,
+            );
+            w.s.coins = 0;
+            stand(w.spots[q][0] + 0.5, w.spots[q][1] + 1.6, 0.1);
+          },
+          [q, signs],
+        );
+        await see(`${id}, sign ${q}`);
+      }
+      await page.evaluate((id) => glade.start(id, true), id);
+      if (await page.locator("#on:visible").count()) await page.click("#on");
+      await page.evaluate(() => goBack());
+      await see(`${id}, the pause`);
+      /* forest that isn't his: each of the three answers, wherever this map has them */
+      await page.evaluate(() => goBack());
+      const shut = await page.evaluate((id) => {
+        const R = fresh(id),
+          { world: w } = glade,
+          found = {};
+        for (let y = 0; y < w.h; y++)
+          for (let x = 0; x < w.w; x++) {
+            if (!R.openAt(w, x, y) || R.solidAt(w, x + 0.5, y + 0.5)) continue;
+            Object.assign(w.s.hero, { x: x + 0.5, y: y + 0.5 });
+            const land = R.shutAt(w);
+            if (!land || w.s.houses.some((q) => R.near(q, x + 0.5, y + 0.5))) continue;
+            if (R.signsNow(w).some((q) => R.onSign(w, q.id, x + 0.5, y + 0.5))) continue;
+            found[R.whyShut(w, land).word] ??= [x + 0.5, y + 0.5];
+          }
+        return Object.values(found);
+      }, id);
+      for (const [x, y] of shut) {
+        await page.evaluate((id) => fresh(id), id);
+        await stand(x, y, 1);
+        await see(`${id}, shut at ${x} ${y}`);
+      }
+      /* the card at the end, with one, two and three stars */
+      for (const stars of [1, 2, 3]) {
+        await page.evaluate(
+          ([id, stars]) => {
+            fresh(id);
+            const { world: w } = glade,
+              last = w.c.signs.find((q) => q.last);
+            w.s.done = w.c.signs.filter((q) => !q.last).map((q) => q.id);
+            w.s.t = stars === 3 ? 65 : stars === 2 ? w.c.par[0] + 5 : w.c.par[1] + 5;
+            w.s.coins = 5000;
+            for (let i = 0; i < 20 && glade.mode === "play"; i++)
+              stand(w.spots[last.id][0] + 0.5, w.spots[last.id][1] + 0.5, 1);
+            for (let i = 0; i < 200; i++) glade.tick(0.05);
+          },
+          [id, stars],
+        );
+        check(await page.locator("#end:visible").count(), id, "has no card at the end");
+        await see(`${id}, won with ${stars}`);
+      }
+    }
+    await page.click("#mo");
+    await see("this morning");
+
+    /* the words at the right moment: the first map */
+    const first = (f, ...a) => page.evaluate(f, a);
+    await page.evaluate((id) => (fresh(id), (glade.world.s.t = 1), stand(12, 8)), ids[0]);
+    await says("drag to walk");
+    await page.evaluate(() => ((glade.world.s.hero.load = ["log"]), stand(12, 8)));
+    await says("fill your back");
+    await page.evaluate(() => ((glade.world.s.hero.load = Array(8).fill("log")), stand(12, 8)));
+    await says("a full back");
+    await page.evaluate(() => ((glade.world.s.hero.load = []), (glade.world.s.coins = 20), stand(12, 8)));
+    await says("money for the sign");
+    await page.evaluate((id) => (fresh(id), (glade.world.s.hero.load = Array(8).fill("log"))), ids[0]);
+    await page.evaluate(() => (glade.world.s.hero.load.length = 6));
+    await stand(...(await at("shop")), 0.05);
+    await says("people buy");
+    /* the first night */
+    const night = (f) => first(f, ids[0]);
+    await night(([id]) => {
+      fresh(id, ["1"]);
+      glade.world.s.t = 62;
+      for (const d of glade.world.s.dens) glade.world.land[Math.floor(d.y)] && (d.shut = false);
+      glade.world.s.done = glade.world.c.signs.filter((q) => q.land && !q.last).map((q) => q.id);
+      stand(12, 8);
+    });
+    await says("bears come");
+    await page.evaluate(() => {
+      glade.world.s.houses.find((q) => q.kind === "fire").has.log = 3;
+      stand(12, 8);
+    });
+    await says("the fire will burn");
+    for (const load of [["log"], []]) {
+      await page.evaluate((load) => {
+        const { s } = glade.world;
+        s.t = 95;
+        s.bears = [{ id: 1, x: 3, y: 4, vx: 0, vy: 0, mood: "prowl", t: 9, ate: 0, den: 0, path: [], goal: "" }];
+        s.hero.load = load;
+        stand(12, 8, 0.05);
+      }, load);
+      await says(load.length ? "a bear and wood" : "a bear and empty hands");
+    }
+    /* what somebody stands at, on the later maps */
+    for (const [id, done, kind, step] of [
+      ["hungry", ["1"], "cutter", "nobody works hungry"],
+      ["float", ["2", "6", "8"], "float", "logs swim"],
+      ["float", [], "mill", "the mill"],
+      ["sledge", [], "shop", "only the sledge"],
+      ["snowed", [], "shop", "snow on the road"],
+    ]) {
+      const there = await page.evaluate(
+        ([id, done, kind]) => {
+          fresh(id, done);
+          const q = glade.world.s.houses.find((q) => q.kind === kind);
+          if (!q) return glade.world.s.houses.map((q) => q.kind).join();
+          for (const k in q.has) q.has[k] = 0;
+          q.out = 0;
+          stand(q.mx, q.my);
+          return "";
+        },
+        [id, done, kind],
+      );
+      check(!there, id, "has no", kind, "but", there);
+      await says(step);
+    }
+    /* signs that want planks or logs */
+    for (const good of ["plank", "log"]) {
+      const found = await page.evaluate((good) => {
+        for (const m of glade.maps.slice(2)) {
+          const R = fresh(m.id),
+            { world: w } = glade;
+          for (const q of w.c.signs)
+            if (R.asks(q)?.[0] === good) {
+              w.s.done = w.c.signs.filter((o) => o !== q && !o.last && o.or !== q.id && o.id !== q.or).map((o) => o.id);
+              stand(w.spots[q.id][0] + 0.5, w.spots[q.id][1] + 0.5);
+              return true;
+            }
+        }
+      }, good);
+      check(found, "no sign asks for", good);
+      await says(`a sign that wants a ${good}`);
+    }
+    /* the shouts over his head */
+    await page.evaluate((id) => {
+      fresh(id);
+      const { s } = glade.world;
+      s.t = 100;
+      stand(12, 8, 2);
+      s.events.push(
+        { is: "knock" },
+        { is: "sold", seat: 0, coins: 7 },
+        { is: "eat", house: s.houses.find((q) => q.kind === "fire").id },
+        { is: "move", good: "log", from: [s.hero.x, s.hero.y], to: "hero" },
+      );
+      s.bears = [{ id: 1, x: 9, y: 9, vx: 0, vy: 0, mood: "home", t: 9, ate: 0, den: 0, path: [], goal: "" }];
+      s.hero.load = Array(8).fill("log");
+      s.events.push({ is: "boo", bear: 1, coins: 12 });
+      glade.tick(0.05);
+    }, ids[0]);
+    await see("shouts");
+    for (const text of await page.evaluate(() => [...wide])) check(false, `"${text}" is painted over the edge`);
+    check(said.size >= 16, "only", said.size, "different words were said");
+    await page.evaluate(() => {
+      glade.save.done = Object.fromEntries(glade.maps.slice(0, 10).map((m) => [m.id, 1]));
+      glade.save.best = { [glade.maps[0].id]: 83 };
+      fresh(glade.maps[1].id, ["1"]);
+      goBack();
+      glade.menu();
+    });
+    await see("the menu, the old maps done", "old maps done");
+    await page.evaluate(() => {
+      glade.save.done = {};
+      glade.menu();
+    });
+    await see("the menu, nothing done");
+  },
   "save-the-king": async (page, see) => {
     const ids = await page.evaluate(() => {
       king.save.known = [];

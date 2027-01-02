@@ -1,4 +1,5 @@
 // Draws a world: snow, forest, village, people, and the night over all of it.
+import { figures } from "../../../shared/texts.ts";
 import * as A from "./art.ts";
 import { C, box, done, line, mix, oval, spot, words, type G } from "./brush.ts";
 import * as R from "./rules.ts";
@@ -311,7 +312,7 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
           for (let i = 0; i < c; i++)
             A.coin(g, (q.x + q.w - 0.5) * U + ((i % 3) - 1) * 10, (q.y + q.h) * U - 40 - Math.floor(i / 3) * 5, 5.5);
         }
-        if (q.kind === "smoke" && q.has.fish) words(g, `${q.has.fish}`, (q.x + 0.3) * U, (q.y + q.h) * U - 2, 15);
+        if (q.kind === "smoke" && q.has.fish) words(g, figures(q.has.fish), (q.x + 0.3) * U, (q.y + q.h) * U - 2, 15);
         if (q.eats && b > 1) {
           /* his fish hang at the wall, or he would like some */
           for (let i = 0; i < Math.min(6, q.has.fish); i++)
@@ -462,7 +463,7 @@ export const draw = (g: G, w: R.World, v: View, m: Memo, t: number, extra?: (g: 
           box(g, bx - 18, by - 17, 36, 28, 10);
           done(g, C.cream, 2.2);
           A.good(g, q.want, bx - 5, by - 4, 0.72);
-          words(g, `${q.n - q.got}`, bx + 10, by + 3, 16, C.ink, 0);
+          words(g, figures(q.n - q.got), bx + 10, by + 3, 16, C.ink, 0);
         },
       ]);
     });
