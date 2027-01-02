@@ -3046,6 +3046,63 @@ const moreBars = async (page, check, look) => {
   }
 };
 
+/** Slide the glass, the long evening: its card says why the bar closed, whether the glasses fell or the guests went home. */
+const eveningEnds = async (page, check, look) => {
+  await page.addInitScript(() => localStorage.setItem("bar", JSON.stringify({ done: {}, seen: true, best: 3 })));
+  await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
+  await page.waitForFunction(() => window.bar?.mode === "menu");
+  /* every push the same: far too hard, or so softly that nobody gets a drink */
+  const evening = async (power) => {
+    const how = await page.evaluate((power) => {
+      bar.start("evening");
+      for (let i = 0; i < 200 && !bar.state.over; i++) {
+        bar.rules.push(bar.bar, bar.state, i % 2 ? 0.25 : -0.25, power);
+        for (let k = 0; k < 400 && bar.busy; k++) bar.tick(1 / 30);
+      }
+      const { over, broken, left } = bar.state;
+      for (let i = 0; i < 90; i++) bar.tick(1 / 30);
+      return { over, broken, left };
+    }, power);
+    await page.waitForSelector("#ag:visible");
+    await page.waitForTimeout(900);
+    return { ...how, says: await page.locator("#card").textContent() };
+  };
+  const hard = await evening(1);
+  check(hard.broken > hard.left && /glasses on the floor/.test(hard.says), "glasses fell, and the card says", hard);
+  await look("glasses fell");
+  await page.click("#ag");
+  const soft = await evening(0.3);
+  check(soft.left > soft.broken && /guests went home thirsty/.test(soft.says), "guests left, and the card says", soft);
+  await look("guests left");
+  /* several can leave after one push: the card counts as the crosses at the top do */
+  for (const [broken, left, want] of [
+    [0, 3, "Three guests went home thirsty. Look at the rings"],
+    [0, 4, "4 guests went home thirsty. Look at the rings"],
+    [0, 5, "5 guests went home thirsty. Look at the rings"],
+    [1, 2, "Glasses on the floor: 1. Guests who went home thirsty: 2. Look at the rings"],
+    [1, 4, "Glasses on the floor: 1. Guests who went home thirsty: 4. Look at the rings"],
+    [2, 1, "Two glasses on the floor, and one guest went home thirsty."],
+    [2, 2, "Glasses on the floor: 2. Guests who went home thirsty: 2."],
+    [2, 3, "Glasses on the floor: 2. Guests who went home thirsty: 3. Look at the rings"],
+    [3, 2, "Glasses on the floor: 3. Guests who went home thirsty: 2."],
+    [3, 1, "Glasses on the floor: 3. Guests who went home thirsty: 1."],
+    [3, 0, "Three glasses on the floor."],
+    [4, 0, "4 glasses on the floor."],
+  ]) {
+    await page.evaluate(
+      ([broken, left]) => {
+        bar.start("evening");
+        Object.assign(bar.state, { broken, left, over: "broken" });
+        for (let i = 0; i < 90; i++) bar.tick(1 / 30);
+      },
+      [broken, left],
+    );
+    await page.waitForSelector("#ag:visible");
+    const says = await page.locator("#card").textContent();
+    check(says.includes(want), broken, "glasses and", left, "guests, and the card says", says);
+  }
+};
+
 /** Slide the glass, full tables: somebody with all 45 bars finds ten more, and two lemonades that meet push away what stands around them. */
 const fullTables = async (page, check, look) => {
   await page.goto(`${origin}${SITE}slide-the-glass/index.html`);
@@ -8970,6 +9027,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "across the street", size, false, acrossTheStreet) });
   }
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "more bars", size, false, moreBars) });
+  if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "evening ends", size, false, eveningEnds) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "full tables", size, false, fullTables) });
   if (games.includes("slide-the-glass")) jobs.push({ run: (b) => visit(b, "on the house", size, false, onTheHouse) });
   if (games.includes("fins-or-shoes")) jobs.push({ run: (b) => visit(b, "swap stalls", size, false, swapStalls) });
