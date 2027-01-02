@@ -9520,6 +9520,15 @@ const inStepInTelegram = async (page, check, look) => {
 /* here too the Worker runs right here, but behind a real address: what a page sends while it is being left, Playwright does not see */
 const listening = new Set(),
   toResults = (r) => listening.has(new URL(r.url()).origin);
+/** Until the page knows that everything it told has arrived. What came in says only that it was sent: whoever leaves the page before the answer is
+    there sends it once more, and that is right. */
+const toldAndNoted = (page, check) =>
+  soon(page, check, "the page still has something to tell", () =>
+    page.evaluate(() => {
+      const { q = [], w = [] } = JSON.parse(localStorage["level-results-kept"] ?? "{}");
+      return !q.length && !w.length;
+    }),
+  );
 /* person: a page sends nothing in a browser that a program drives, like this one, unless the browser hides it */
 const telling = async (context, person = true) => {
   if (person)
@@ -9629,6 +9638,7 @@ const howItWent = async (page, check, look) => {
   await page.goto(home);
   const old = ["greens had 3 0", "radish had 2 0", "forks had 1 0"].map((t) => `king-on-the-wall/${t}`).sort();
   await soon(page, check, "the stars that are there don't arrive", async () => kinds().length === 3);
+  await toldAndNoted(page, check);
   check(kinds().join() === old.join(), "of the old stars there is", kinds().join());
   await page.goto(settings);
   await page.locator("#help").scrollIntoViewIfNeeded();
@@ -9666,6 +9676,7 @@ const howItWent = async (page, check, look) => {
   await soon(page, check, "how it was played does not arrive", async () => w.rows("ways").length === 1);
   const [played] = w.rows("ways");
   check(/^try=the-door&pulls=\w+\.\d+&end=/.test(played?.way), "it was played", JSON.stringify(played));
+  await toldAndNoted(page, check);
 
   /* off: not one request, also after a reload, in another game and with new stars. What was sent can still be deleted */
   await page.goto(settings);
@@ -9753,6 +9764,7 @@ const howItWentInTheApp = async (page, check, look) => {
   /* how it was played goes out right after the results */
   const ways = () => came.filter((q) => q.do === "ways").length;
   await soon(page, check, "how it was played is not told", async () => ways() === 1);
+  await toldAndNoted(page, check);
   const n = came.length;
   await page.goto(`${APP}index.html`);
   await page.goto(settings);
@@ -9820,6 +9832,7 @@ const howItWentInTelegram = async (page, check) => {
   await page.click("#results");
   await said(page, "Thank you");
   await soon(page, check, "switched on it sends nothing", async () => kinds().length === 1);
+  await toldAndNoted(page, check);
   await page.goto(`${origin}${SITE}pull-the-pin/index.html`);
   await page.waitForFunction(() => window.pin);
   await page.evaluate(() => document.querySelectorAll("#chapters button")[1].click());
