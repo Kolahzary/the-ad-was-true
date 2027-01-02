@@ -93,6 +93,39 @@ assert.deepEqual([0, 2, 3, 8, 9, 14].map(G.ageOf), [1, 1, 2, 3, 4, 5]);
   assert.equal(types(ev), "hurt,hurt,heart", "no second hit right after the first");
   assert.equal(r.hearts, 2);
 }
+/* the same where it matters: the rows as they stand in the levels. Whoever is hit by one row is not hit by the next, wherever they run */
+{
+  const bad = [];
+  let pairs = 0;
+  G.levels.forEach((_, i) => {
+    const c = G.course(i);
+    c.stretches.forEach((s, next) => {
+      const hurts = (t, x) => G.effect(t, x) === "hurt",
+        rows = [...new Set(s.items.filter((t) => t.kind === "ball" || t.kind === "meteor").map((t) => t.z))];
+      rows.slice(1).forEach((z, k) => {
+        if (z - rows[k] > 12) return;
+        pairs++;
+        for (const x of [-2, 0, 2])
+          for (const to of [-2, 0, 2]) {
+            const at = (z, x) => s.items.some((t) => t.z === z && hurts(t, x));
+            if (!at(rows[k], x) || !at(z, to)) continue;
+            const r = Object.assign(G.newRun(c), {
+              next,
+              item: s.items.findIndex((t) => t.z === rows[k]),
+              z: rows[k] - 0.1,
+              x,
+            });
+            let hits = 0;
+            while (r.z < z + 1)
+              hits += G.move(r, 1 / 60, r.z > rows[k] ? to : x).filter((e) => e.type === "hurt").length;
+            if (hits !== 1) bad.push(`level ${i + 1} at ${z}: ${hits} hits from ${x} to ${to}`);
+          }
+      });
+    });
+  });
+  assert(pairs > 30, `only ${pairs} pairs of rows`);
+  assert.deepEqual(bad, [], `${bad.length} times hit twice`);
+}
 {
   const r = G.newRun(course(1, [1, 60, item("meteor", 10)]));
   go(r, 20, 2);

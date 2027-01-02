@@ -788,12 +788,25 @@ const start = (stored) => {
         this.on[n] = f;
       },
     }),
+    list = () => ({
+      children: [],
+      classList: { toggle() {} },
+      append() {},
+      before() {},
+      replaceChildren() {},
+    }),
     ids = {},
     id = (n) => (ids[n] ??= el()),
-    card = { ...el(), parts: { img: el(), h2: el(), b: el() }, querySelector: (q) => card.parts[q] };
+    card = {
+      ...el(),
+      parts: { img: el(), h2: el(), b: el() },
+      querySelector: (q) => card.parts[q],
+      getAttribute: () => card.href,
+    };
   ids.last = card;
   ids.note = { ...el(), dataset: { note: html.match(/id="note" data-note="(\d+)"/)[1] } };
   const on = {};
+  const all = list();
   const tiles = [
     ...html.matchAll(/<a class="game" href="([^"]+)"[\s\S]*?src="([^"]+)"[\s\S]*?<h2>([^<]+)<[\s\S]*?<b id="(\w+)">/g),
   ].map(([, href, src, name, b]) => {
@@ -801,7 +814,7 @@ const start = (stored) => {
       href,
       marked: false,
       getAttribute: () => href,
-      closest: () => t,
+      closest: (q) => ({ "a.game": t, ul: all })[q] ?? null,
       querySelector: (q) => ({ b: id(b), img: { getAttribute: () => src }, h2: { textContent: name }, ".pic": pic })[q],
     };
     const pic = {
@@ -818,7 +831,13 @@ const start = (stored) => {
     },
     innerWidth: 360,
     innerHeight: 640,
-    document: { getElementById: id, querySelectorAll: () => tiles, querySelector: () => null },
+    document: {
+      getElementById: id,
+      /* the order of the tiles and the hearts on them are looked at in a browser, see "hearts" in tools/browser.mjs */
+      querySelectorAll: (q) => ({ "[data-like]": [], "#more [data-like]": [], "#more button": [] })[q] ?? tiles, // prettier-ignore
+      querySelector: () => null,
+      createElement: () => list(),
+    },
   };
   w.window = w;
   createContext(w);
