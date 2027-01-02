@@ -170,6 +170,7 @@ const last = (page) => page.evaluate(() => JSON.parse(localStorage.lastGame ?? "
 const play = async (page, game) => {
   if (game === "picnic-panic") {
     /* no menu here: the first wave comes when something is built, later ones wait for the button */
+    await page.waitForFunction(() => window.picnic);
     if (await page.locator("#pGo").isVisible()) await page.click("#pGo");
     await page.evaluate(() => {
       const i = picnic.G.tw.indexOf(null);
@@ -7889,6 +7890,44 @@ const squashingOn = async (page, check, look) => {
   }
 };
 
+/** Picnic Panic: whoever has the biggest bottles on every plate is not offered coins for the next try, because they can't help. */
+const richEnough = async (page, check, look) => {
+  const lose = async (lv, coins) => {
+    await page.goto(`${origin}${SITE}picnic-panic/index.html`);
+    await page.waitForFunction(() => window.picnic);
+    await page.evaluate(
+      ([lv, coins]) => {
+        const tw = picnic.PLATES.map((_, i) => [["ketchup", "popcorn", "slushie", "mustard"][i % 4], lv]);
+        picnic.newGame({ wave: 25, coins, lost: 2, perks: {}, started: true, endless: true, tw });
+        picnic.G.over = "lose";
+        picnic.FX.lose();
+      },
+      [lv, coins],
+    );
+    await page.waitForSelector("#eMain");
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getElementById("modal")
+          .getAnimations({ subtree: true })
+          .map((a) => a.finished),
+      ),
+    );
+    await look(`bottles at ${lv}, ${coins} coins`);
+    return [await page.textContent("#eMain"), (await page.textContent("#modal")).includes("more wouldn't help")];
+  };
+  for (const [lv, coins, button, words] of [
+    [5, 19737, "Retry wave 25", true],
+    [4, 100, "Retry wave 25 with +1000 coins", false],
+  ]) {
+    const [b, w] = await lose(lv, coins);
+    check(b === button && w === words, `bottles at ${lv} and ${coins} coins:`, b, w);
+  }
+  /* and it goes on with what was there */
+  await page.click("#eMain");
+  check((await page.evaluate(() => picnic.G.coins)) === 1100, "the coins that were promised don't come");
+};
+
 /** Save the dog: "The ink pot is empty" can be read: it stays while the finger still moves, and when it lets go. */
 const inkPot = async (page, check, look) => {
   await page.goto(`${origin}${SITE}save-the-dog/index.html`);
@@ -10053,6 +10092,7 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, `folded list ${g}`, size, false, foldedList(g)) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "bug first", size, false, bugFirst) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "squashing on", size, false, squashingOn) });
+  if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "rich enough", size, false, richEnough) });
   if (games.includes("picnic-panic")) jobs.push({ run: (b) => visit(b, "last tables", size, false, lastTables) });
   if (games.includes("drive-the-digger"))
     jobs.push(
