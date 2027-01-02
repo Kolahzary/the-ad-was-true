@@ -6242,6 +6242,11 @@ const sends = async (page, check, look) => {
     check(got.length === 1 && got[0].url === `${WEB}save-the-dog/`, language, "sent from the tile:", got);
     /* the heart taken back */
     await tile("save-the-dog", '[data-like="1"]').click();
+    await tile("save-the-dog", '[data-like="1"]').click();
+    const [out, asks] = [await page.locator(SEND).boundingBox(), await page.locator("#says").boundingBox()];
+    check(out && out.x >= asks.x && out.x + out.width <= asks.x + asks.width, language, "the question is too wide");
+    await look(`sending asked ${language}`);
+    await tile("save-the-dog", '[data-like="1"]').click();
     check(!(await button.isVisible()) && (await no.isVisible()), language, "without its heart it can still be sent");
   }
 
