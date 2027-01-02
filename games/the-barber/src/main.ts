@@ -988,7 +988,8 @@ const tick = (dt: number) => {
   /* water runs in, and curls jump when they dry */
   if (heads.length) {
     const to = head().wet ? 1 : 0,
-      n = 4;
+      /* a long step at once would make this spring swing up to a strand without an end */
+      n = Math.max(4, Math.ceil(dt / 0.0125));
     for (let i = 0; i < n; i++) {
       const jump = head().kind === "curly" && !head().wet && !still;
       wetV += ((to - wet) * (jump ? 160 : 90) - wetV * (jump ? 9 : 19)) * (dt / n);
