@@ -1,4 +1,5 @@
-// The twelve days. Every day the camp has a little more, the river is a different one, and more people come.
+// The twenty days. Every day the camp has a little more, the river is a different one, and more people come. From the thirteenth on the fish
+// are in one place for a while, and it counts where and when one swims.
 export type Thing = "net" | "mate" | "ice" | "kitchen" | "belt" | "cook" | "fins" | "fire" | "rope" | "grill";
 export type Light = "morning" | "noon" | "grey" | "evening" | "night" | "storm" | "feast";
 export interface Day {
@@ -241,7 +242,8 @@ export const chapters: Chapter[] = [
   },
   {
     title: "What the gulls know",
-    blurb: "The river is nearly empty. But somebody up there sees more than you.",
+    blurb:
+      "The next winter. A storm took half of the camp, and the river is nearly empty. But somebody up there sees more than you.",
     levels: [
       {
         id: "gulls",
@@ -292,7 +294,7 @@ export const chapters: Chapter[] = [
             [-4.4, -9],
           ],
         },
-        stars: [145, 230],
+        stars: [155, 240],
       },
       {
         id: "little",
@@ -315,12 +317,9 @@ export const chapters: Chapter[] = [
         id: "near",
         name: "Near and far",
         tip: "One shoal near, one far out. The far one is bigger, and the way is long.",
-        has: [...kitchen, "belt", "fins"],
-        signs: [
-          ["cook", 160],
-          ["rope", 220],
-        ],
-        fish: 110,
+        has: all,
+        signs: [],
+        fish: 140,
         soup: 70,
         light: "evening",
         swim: 40,
@@ -335,7 +334,7 @@ export const chapters: Chapter[] = [
             [-4.4, -9],
           ],
         },
-        stars: [145, 220],
+        stars: [165, 250],
       },
     ],
   },
@@ -345,7 +344,7 @@ export const chapters: Chapter[] = [
     levels: [
       {
         id: "jelly",
-        name: "Red bells",
+        name: "Violet bells",
         tip: "One jellyfish in the net spoils half of it. They drift by: find the gap.",
         has: all,
         signs: [],
@@ -355,7 +354,7 @@ export const chapters: Chapter[] = [
         swim: 480,
         red: 0.3,
         jelly: 8,
-        stars: [145, 220],
+        stars: [160, 240],
       },
       {
         id: "old",
@@ -372,21 +371,31 @@ export const chapters: Chapter[] = [
         stars: [150, 230],
       },
       {
-        id: "moon",
-        name: "A light for the shoal",
-        tip: "At night everybody follows your lantern, the little ones too. Keep away from their clouds.",
+        id: "beside",
+        name: "Side by side",
+        tip: "The shoal comes up right beside the little ones. Take the one and leave the other.",
         has: all,
         signs: [],
         fish: 140,
-        soup: 90,
-        light: "night",
-        swim: 300,
-        red: 0.3,
+        soup: 80,
+        light: "evening",
+        swim: 80,
+        red: 0.15,
+        gulls: {
+          every: 18,
+          stay: 8,
+          n: 140,
+          at: [
+            [3.4, -8.4],
+            [-1.6, -4],
+            [-4.2, -9.2],
+          ],
+        },
         little: [
-          [-5.4, -4, 18],
-          [1.6, -7, 20],
+          [0.2, -7, 18],
+          [-5.2, -5.6, 16],
         ],
-        stars: [100, 160],
+        stars: [135, 210],
       },
       {
         id: "great",

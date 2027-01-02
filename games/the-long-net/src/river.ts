@@ -89,7 +89,10 @@ const feed = (c: Camp, dt: number) => {
   const w = c.day.gulls;
   if (!w) return;
   const g = c.gulls;
-  if ((g.t -= dt) > 0) return;
+  const before = g.t;
+  g.t -= dt;
+  if (before > GULLS && g.t <= GULLS) c.ev.push({ e: "gulls", x: g.x, z: g.z });
+  if (g.t > 0) return;
   if (!g.up) {
     g.up = true;
     for (let i = 0; i < w.n; i++) {
@@ -163,7 +166,7 @@ export const swim = (c: Camp, dt: number) => {
       /* round and round in their cloud */
       const dx = f.x - f.home.x,
         dz = f.z - f.home.z;
-      to = Math.atan2(dz, dx) + (dx * dx + dz * dz > (f.small ? 2.4 : 4) ? 2.6 : 1.5);
+      to = Math.atan2(dz, dx) + (Math.hypot(dx, dz * 1.3) > (f.small ? 0.4 : 0.6) + f.ph * 0.22 ? 2.6 : 1.2);
       if (f.stay) f.stay -= dt;
     } else if (f.stay) v = 2.1;
     if (f.z > -0.95) to = -2.2;
@@ -174,7 +177,7 @@ export const swim = (c: Camp, dt: number) => {
         d = dx * dx + dz * dz;
       if (night) {
         /* to the light, and round it */
-        if (d < (f.small ? 11 : 34)) {
+        if (d < 34) {
           to = Math.atan2(-dz, -dx) + (d < 1.8 ? 1.7 : 0);
           v = d < 1.8 ? 1.4 : 2.7;
         }
@@ -251,6 +254,7 @@ export const drift = (c: Camp, dt: number) => {
     loop = out && c.net.pts.length > 5 ? loopOf(c) : null;
   /* what would spoil the catch lights up while there is still time to go round it */
   for (const s of c.stones) s.hit = !s.v && !!loop && inside(s.x, s.z, loop);
+  for (const j of c.jelly) j.hit = !!loop && inside(j.x, j.z, loop);
   for (const s of c.seals) {
     s.hit = !!loop && inside(s.x, s.z, loop);
     s.flee = Math.max(0, s.flee - dt);
@@ -291,7 +295,7 @@ export const take = (c: Camp) => {
   net.mode = "out";
   net.pts = [{ ...LEFT }];
   net.away = net.hung = false;
-  net.ate = net.leg = 0;
+  net.ate = net.leg = net.small = net.stung = 0;
   Object.assign(you, { hop: 1, x: -5.4, z: -0.75, vx: -1, vz: -2 });
   c.ev.push({ e: "dive", x: you.x, z: you.z });
 };
@@ -390,7 +394,17 @@ export const close = (c: Camp) => {
   net.due = net.lost = 0;
   c.hauls++;
   Object.assign(you, { hop: 1, x: 1.35, z: 1.5, vx: 0, vz: 0 });
-  c.ev.push({ e: "close", x: RIGHT.x, z: -0.6, n: net.n, ate: net.ate, hung: net.hung });
+  c.ev.push({
+    e: "close",
+    x: RIGHT.x,
+    z: -0.6,
+    n: net.n,
+    ate: net.ate,
+    hung: net.hung,
+    small: net.small,
+    stung: net.stung,
+    old: got.some((f) => f.old),
+  });
 };
 /** What a fish is worth, and how it lies in the net while that comes in. Returns those that are ready to be cut. */
 export const haul = (c: Camp, dt: number): Fish[] => {

@@ -23,6 +23,7 @@ import {
   type V3,
 } from "./places.ts";
 import {
+  GULLS,
   beachOf,
   close,
   drift,
@@ -149,6 +150,10 @@ export interface Event {
   what?: Thing;
   ate?: number;
   hung?: boolean;
+  /** In the net: little ones, jellyfish, and was the old one there? */
+  small?: number;
+  stung?: number;
+  old?: boolean;
 }
 export interface Camp {
   day: Day;
@@ -578,8 +583,12 @@ const inWater = (c: Camp, dt: number, wx: number) => {
   pull(c, dt);
   every(c, "count", 12, dt, net.pts.length > 3, () => {
     const loop = loopOf(c);
-    net.loop = 0;
-    for (const f of c.shoal) if (!f.fall && inside(f.x, f.z, loop)) net.loop++;
+    net.loop = net.small = 0;
+    for (const f of c.shoal)
+      if (!f.fall && inside(f.x, f.z, loop)) {
+        if (f.small) net.small++;
+        else net.loop++;
+      }
     c.due.count = 0;
     return true;
   });
@@ -920,6 +929,9 @@ export type Say =
   | "tight"
   | "stone"
   | "seal"
+  | "jelly"
+  | "little"
+  | "gulls"
   | "haul"
   | "counter"
   | "paid"
@@ -939,8 +951,13 @@ export const advice = (c: Camp): { say: Say; goal: Spot | null; sign?: Sign } =>
     if (net.tight > 0.5) return { say: "tight", goal: RIGHT };
     if (c.stones.some((s) => s.hit)) return { say: "stone", goal: RIGHT };
     if (c.seals.some((s) => s.hit)) return { say: "seal", goal: RIGHT };
+    /* these can still be left out again, so the way goes on */
+    const on = wide || net.leg === 2 ? RIGHT : wayRound(c);
+    if (c.jelly.some((s) => s.hit)) return { say: "jelly", goal: on };
+    /* so many of them that hardly anybody else gets in */
+    if (net.small > 6) return { say: "little", goal: on };
     if (wide || net.leg === 2) return { say: "good", goal: RIGHT };
-    return { say: "swim", goal: wayRound(c) };
+    return { say: c.day.gulls && (c.gulls.up || c.gulls.t < GULLS) ? "gulls" : "swim", goal: wayRound(c) };
   }
   const hungry = c.fish.left > 0,
     cooks = c.own.has("kitchen"),

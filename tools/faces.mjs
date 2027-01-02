@@ -153,7 +153,7 @@ export const SETS = {
   "the-bus-that-grows": [20, 12, 8],
   "the-last-train": [12, 12, 6],
   "the-little-hotel": [7, 11, 6],
-  "the-long-net": [12],
+  "the-long-net": [12, 8],
   "the-mending-shop": [36, 12],
   "the-old-house": [8, 10, 7],
   "the-plague-doctor": [4, 13, 7],

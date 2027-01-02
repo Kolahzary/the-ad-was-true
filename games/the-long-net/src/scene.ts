@@ -3,6 +3,7 @@ import { figures } from "../../../shared/texts.ts";
 import { heldAt, here, type Camp, type Event, type Fly, type Guest, type Sign, type Walker } from "./camp.ts";
 import type { Light, Thing } from "./days.ts";
 import * as at from "./places.ts";
+import { GULLS } from "./river.ts";
 import { FIRE, HI, LEFT, PILE, POT, RIGHT, W, type Spot } from "./places.ts";
 import { build, type Pad } from "./place.ts";
 import {
@@ -24,7 +25,10 @@ import {
   picture,
   pieceShape,
   rnd,
+  gullShape,
+  jellyShape,
   sealShape,
+  wingShape,
   stoneShape,
   floeShape,
   tint,
@@ -210,14 +214,22 @@ const put1 = <M extends Mesh>(m: M): M => (scene.add(m), m);
 const shoal = [
   put1(many(fishShape("#56718c", "#c6d5df", "#ffffff"), 900, swims)),
   put1(many(fishShape("#b5402f", "#ee7a4f", "#ffe0c8"), 420, swims)),
+  put1(many(fishShape("#8fd08a", "#e3f7c4", "#ffffff"), 130, swims)),
+  put1(many(fishShape("#3d4a34", "#c19a3c", "#f0dfa2"), 2, swims)),
 ];
+const jellies = put1(many(jellyShape(), 14, new T.MeshLambertMaterial({ vertexColors: true }))),
+  gulls = put1(many(gullShape(), 7, undefined, true)),
+  wings = put1(many(wingShape(), 14)),
+  /* darker water where the shoal is coming up */
+  dark = new T.MeshBasicMaterial({ color: "#0b2740", transparent: true, depthWrite: false }),
+  below = put1(new T.Mesh(new T.CircleGeometry(1, 28).rotateX(-Math.PI / 2), dark));
 const stones = put1(many(stoneShape(), 8, new T.MeshLambertMaterial({ vertexColors: true }), true)),
   floes = put1(many(floeShape(), 14)),
   seals = put1(many(sealShape(), 3, new T.MeshLambertMaterial({ vertexColors: true })));
 const WHITE = new T.Color("#fff"),
   ALARM = new T.Color("#ff6a55"),
   RED = new T.Color("#ff3a1f");
-for (const m of [stones, seals]) for (let i = 0; i < m.instanceMatrix.count; i++) m.setColorAt(i, WHITE);
+for (const m of [stones, seals, jellies]) for (let i = 0; i < m.instanceMatrix.count; i++) m.setColorAt(i, WHITE);
 
 /* ---------- people who wait ---------- */
 const COATS = [
@@ -754,11 +766,11 @@ const pose = (b: Body, w: Walker, wet: boolean, full: boolean, dt: number, down 
   arms[1].rotation.x = e > 0.5 ? -2.6 : full ? -1.25 : s * 0.8 * v;
 };
 const drawFish = () => {
-  shoal[0].count = shoal[1].count = 0;
+  for (const m of shoal) m.count = 0;
   const right = look.x + (cam.aspect < 1 ? 11 : 17);
   for (const f of camp.shoal) {
     if (f.x > right || f.fall === 99) continue;
-    const m = shoal[f.red ? 1 : 0];
+    const m = shoal[f.old ? 3 : f.small ? 2 : f.red ? 1 : 0];
     if (m.count >= m.instanceMatrix.count) continue;
     const lies = f.caught;
     set(
@@ -770,7 +782,7 @@ const drawFish = () => {
       lies ? 1.2 * Math.sin(f.ph + time * 9) : f.roll,
       -f.a,
       f.jump > 0 ? Math.cos(f.jump * Math.PI) * -0.8 : f.fall ? -1 : 0,
-      f.s,
+      f.old ? 3.1 : f.small ? f.s * 1.25 : f.s,
       "YXZ",
     );
   }
@@ -808,8 +820,41 @@ const drawFish = () => {
       "YXZ",
     );
   }
-  for (const m of [stones, floes, seals]) m.instanceMatrix.needsUpdate = true;
-  for (const m of [stones, seals]) m.instanceColor.needsUpdate = true;
+  jellies.count = 0;
+  for (const j of camp.jelly) {
+    jellies.setColorAt(jellies.count, j.hit && Math.sin(time * 12) > -0.2 ? ALARM : WHITE);
+    set(jellies, jellies.count++, j.x, W + 0.02, j.z, 0, 0, 0, 1.25 + Math.sin(j.ph) * 0.16);
+  }
+  for (const m of [stones, floes, seals, jellies]) m.instanceMatrix.needsUpdate = true;
+  for (const m of [stones, seals, jellies]) m.instanceColor.needsUpdate = true;
+  drawGulls();
+};
+/** They come flying from the land, go round over the place, and dive a little once the shoal is there. */
+const drawGulls = () => {
+  const { gulls: g, day } = camp,
+    there = !!day.gulls && (g.up || g.t < GULLS);
+  gulls.count = wings.count = 0;
+  below.visible = there && !g.up;
+  if (!there) return;
+  const k = g.up ? 1 : clamp(1 - g.t / GULLS, 0, 1),
+    near = clamp(k * 3.2, 0, 1),
+    come = near * near * (3 - 2 * near);
+  below.position.set(g.x, W + 0.03, g.z);
+  below.scale.set(0.5 + k * 2, 1, 0.4 + k * 1.4);
+  dark.opacity = 0.15 + k * 0.3;
+  for (let i = 0; i < 7; i++) {
+    const a = time * 1.7 + i * 0.9,
+      r = 1.5 + (i % 3) * 0.6,
+      x = mix(g.x + 7 + i, g.x + Math.cos(a) * r, come),
+      z = mix(g.z + 9, g.z + Math.sin(a) * r * 0.8, come),
+      y = 2.1 + (i % 2) * 0.45 - (g.up ? Math.max(0, Math.sin(time * 2.3 + i * 2)) * 1.4 : 0),
+      turn = -a - 1.57,
+      flap = Math.sin(time * 9 + i * 1.3) * 0.55;
+    set(gulls, gulls.count++, x, y, z, 0, turn, 0, 1.25);
+    set(wings, wings.count++, x, y, z, -flap, turn, 0, 1.25, "YXZ");
+    set(wings, wings.count++, x, y, z, -flap, turn + Math.PI, 0, 1.25, "YXZ");
+  }
+  gulls.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = true;
 };
 /** Where people stand at the feast. */
 const round = (i: number): Spot => {
@@ -972,7 +1017,12 @@ const drawNet = (dt: number) => {
         M4.makeTranslation(mesh.p[i * 6 + 3], mesh.p[i * 6 + 4] + 0.03, mesh.p[i * 6 + 5]),
       );
     corks.instanceMatrix.needsUpdate = true;
-    const hit = out && (camp.stones.some((q) => q.hit) || camp.seals.some((q) => q.hit)),
+    const hit =
+        out &&
+        (camp.stones.some((q) => q.hit) ||
+          camp.seals.some((q) => q.hit) ||
+          camp.jelly.some((q) => q.hit) ||
+          net.small > 6),
       r = Math.max(net.tight, hit ? 0.7 : 0) * (0.75 + 0.25 * Math.sin(time * 14));
     mesh.mat.color.copy(SAND).multiply(tint.value).lerp(RED, r);
     rope.mat.color.copy(ROPE).multiply(tint.value).lerp(RED, r);
@@ -1158,7 +1208,7 @@ export const draw = (dt: number, { goal = null, next = goal }: See = {}, see = t
 };
 /** Everything is made ready before the first picture, so that nothing stops in the middle of a day. */
 export const warm = () => {
-  const all = [...shoal, stones, floes, seals, pieces, notes, bowls, corks, ...folk.flat()];
+  const all = [...shoal, stones, floes, seals, jellies, gulls, wings, pieces, notes, bowls, corks, ...folk.flat()];
   for (const m of all) m.count = Math.max(1, m.count);
   const was: [any, boolean][] = [];
   scene.traverse((o: any) => {

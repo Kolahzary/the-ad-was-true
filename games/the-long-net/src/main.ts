@@ -296,6 +296,9 @@ const SAYS: Record<Exclude<Say, "buy">, string> = {
   tight: "The whole net is out. Bring it to the other post.",
   stone: "There is a stone in the loop. Half of the fish will get out.",
   seal: "The seal is in the loop. It will eat a third of them.",
+  jelly: "A jellyfish is in the loop. It will spoil half of the catch.",
+  little: "Too many little ones in the loop. They take the room of the others.",
+  gulls: "The gulls see a shoal. Swim round the place under them.",
   haul: "Watch your catch.",
   counter: "They are hungry. Bring the fish to the counter.",
   paid: "They pay for every piece.",
@@ -319,20 +322,32 @@ const tell = (e: Event) => {
     snd.play(e.n ? "close" : "empty");
     if (e.hung) snd.play("torn");
     if (e.ate) snd.play("bite");
+    if (e.stung) snd.play("torn");
+    if (e.old) snd.play("bought");
     note(
       e.hung
         ? t("The net hung on a stone. {n} fish are left.", { n: e.n! })
         : e.ate
           ? t("The seal ate {ate}. {n} fish are left.", { ate: e.ate, n: e.n! })
-          : e.n
-            ? t("{n} fish!", { n: e.n })
-            : t("Nothing in the net. Swim round the fish."),
+          : e.stung
+            ? t("A jellyfish was in the net. {n} fish are left.", { n: e.n! })
+            : e.old
+              ? t("You have the old one!")
+              : (e.small ?? 0) > 3
+                ? t("{small} little ones took the room. {n} fish are left.", { small: e.small!, n: e.n! })
+                : e.n
+                  ? t("{n} fish!", { n: e.n })
+                  : t("Nothing in the net. Swim round the fish."),
     );
   } else if (e.e === "home") note(t("The net is back on the post."));
   else if (e.e === "full") note(t("The pile is full. {n} fish swam away.", { n: e.n! }));
   else if (e.e === "shoal") {
-    note(t("A big shoal comes from the right!"));
+    note(camp.day.gulls ? t("There they are, under the gulls!") : t("A big shoal comes from the right!"));
     snd.play("shoal");
+  } else if (e.e === "gulls") {
+    /* on land one looks at the camp, not at the river */
+    note(e.z! > -6 ? t("Gulls, close to the bank!") : t("Gulls, far out!"));
+    snd.play("gulls");
   } else if (e.e === "bought") {
     snd.play("bought");
     if (e.what === "ice") snd.play("ice");
