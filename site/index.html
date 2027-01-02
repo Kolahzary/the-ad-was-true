@@ -375,6 +375,12 @@
         object-position: 50% 45%;
         transition: transform 0.25s;
       }
+      /* not yet near: an empty place of the right size, not its description in letters */
+      .pic img:not([src]) {
+        min-height: 0;
+        overflow: hidden;
+        color: transparent;
+      }
       .txt {
         padding: 16px 18px 18px;
         display: flex;
@@ -539,8 +545,9 @@
         }
         .one .pic img {
           height: 100%;
-          aspect-ratio: auto;
           min-height: 120px;
+          /* as the pictures are, so that nothing moves when it comes */
+          aspect-ratio: 1;
         }
         .one .waits {
           padding-inline: 7px;
@@ -1318,6 +1325,44 @@
     </main>
     <script src="../shared/between.js"></script>
     <script>
+      /* The pictures of the tiles on the screen come at once. Those one screen above and below come after them, one at a time, or a slow line
+         would bring all of them late. The others wait until somebody gets near them: tools/site.mjs has put their addresses aside.
+         First of all here: whatever goes wrong further down, the pictures come */
+      const pics = [...document.querySelectorAll("img[data-src]")],
+        close = new Set(),
+        coming = new Set(),
+        expect = (img) => {
+          coming.add(img);
+          img.onload = img.onerror = () => {
+            coming.delete(img);
+            next();
+          };
+        },
+        bring = (img) => {
+          if (!img || img.hasAttribute("src")) return;
+          expect(img);
+          img.src = img.dataset.src;
+        },
+        next = () => {
+          if (!coming.size) bring([...close].find((img) => !img.hasAttribute("src")));
+        },
+        /* f for every tile's picture that comes onto the screen or leaves it, made larger by this much */
+        watch = (rootMargin, f) => {
+          const eye = new IntersectionObserver((all) => all.forEach((e) => f(e.target, e.isIntersecting)), {
+            rootMargin,
+          });
+          for (const img of pics) eye.observe(img);
+        };
+      for (const img of pics) if (img.hasAttribute("src") && !img.complete) expect(img);
+      watch("0px", (img, here) => here && bring(img));
+      watch("100% 0px", (img, here) => {
+        close[here ? "add" : "delete"](img);
+        /* somebody slid past it before it was here: it must not hold up those they look at now */
+        if (!here && coming.delete(img)) img.removeAttribute("src");
+        /* those on the screen have their turn first */
+        setTimeout(next);
+      });
+
       const t = between.text;
       /* how far you got, read from what each game saved in this browser */
       const show = () => {
@@ -1442,7 +1487,8 @@
         if (tile) {
           const got = tile.querySelector("b").textContent;
           card.href = tile.getAttribute("href");
-          card.querySelector("img").src = tile.querySelector("img").getAttribute("src");
+          const img = tile.querySelector("img");
+          card.querySelector("img").src = img.getAttribute("data-src") ?? img.getAttribute("src");
           const name = card.querySelector("h2");
           name.textContent = tile.querySelector("h2").textContent;
           name.lang = tile.lang || between.languages.now;
@@ -1757,6 +1803,11 @@
       arrange();
       news();
       waits();
+      /* now that every tile has its place: asked for here, they belong to the page, and the copy for later waits for them, see between.js */
+      for (const img of pics) {
+        const { width, top } = img.getBoundingClientRect();
+        if (width && top < innerHeight) bring(img);
+      }
       addEventListener("pageshow", (e) => {
         show();
         /* the first time it was done already */
