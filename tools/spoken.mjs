@@ -1533,6 +1533,105 @@ const GAMES = {
       await see(`the ad, ${i}`);
     }
   },
+  "the-last-chest": async (page, see) => {
+    await page.waitForFunction(() => window.chest?.loaded);
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 1;
+      chest.clock.own = true;
+      window.go = (sec) => {
+        for (let n = 0; n < sec * 10; n++) chest.tick(0.1);
+        chest.draw(0.3);
+      };
+      /* a night that has begun, and something that happens in it */
+      window.night = (id) => (chest.start(id), go(2));
+      window.happens = (id, k, set = {}) => {
+        night(id);
+        const m = chest.g.lane.flat()[0];
+        Object.assign(chest.g, set);
+        chest.g.ev.push({ k, m, q: 0, n: 3, x: m.x, z: m.z });
+        chest.tick(0.05);
+        chest.draw(0.1);
+      };
+      window.ends = (id, set) => {
+        night(id);
+        Object.assign(chest.g, set);
+        go(3);
+      };
+    });
+    for (const id of await page.evaluate(() => chest.levels.map((l) => l.id))) {
+      await page.evaluate((id) => (chest.start(id), go(0.3)), id);
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, the pause`);
+      /* all three stars, then the one for the chest is missing, then the one for the gold */
+      await page.evaluate((id) => ends(id, { over: "won", purse: 9999 }), id);
+      await see(`${id}, safe`);
+      await page.evaluate((id) => ends(id, { over: "won", purse: 9999, chest: 10 }), id);
+      await see(`${id}, safe, a nearly empty chest`);
+      await page.evaluate((id) => ends(id, { over: "won", purse: 7 }), id);
+      await see(`${id}, safe, little gold`);
+    }
+    await page.evaluate(() => (night("first"), goBack(), document.getElementById("lv").click()));
+    await see("the list of nights");
+    for (const why of ["purse", "fast", "ladder", "side", "shield", "coins", "chest"]) {
+      await page.evaluate((why) => ends("ladder", { over: "lost", why }), why);
+      await see(`lost: ${why}`);
+    }
+    /* its own tip, not the one from the beginning */
+    await page.evaluate(() => ends("thin", { over: "lost", why: "chest" }));
+    await see("lost, the night with few sacks");
+    for (const [id, k, set] of [
+      ["first", "hired"],
+      ["first", "grab"],
+      ["hurry", "runs"],
+      ["ladder", "ladder"],
+      ["shield", "clang"],
+      ["first", "back"],
+      ["hurry", "rush"],
+      ["first", "flee"],
+      ["first", "fetch"],
+      ["first", "caught"],
+    ]) {
+      await page.evaluate(([id, k, set]) => happens(id, k, set), [id, k, set]);
+      await see(`${id}: ${k}`);
+    }
+    await page.evaluate(() => {
+      night("first");
+      const m = chest.g.lane.flat()[0];
+      chest.g.ev.push({ k: "caught", n: 0, x: m.x, z: m.z });
+      chest.tick(0.05);
+    });
+    await see("first: caught with an empty purse");
+    await page.evaluate(() => {
+      night("stone");
+      /* far from the crowd, all in one heap */
+      for (let n = 0; n < 40; n++) chest.g.coins.push({ x: 2.2, z: 1.5, n: 1, t: 0 });
+      chest.tick(0.05);
+    });
+    await see("stone: gold on the road");
+    /* the fake ad says something else every few seconds */
+    await page.evaluate(() => chest.startAd());
+    for (const [name, sec, set] of [
+      ["at first", 0.1, {}],
+      ["so much gold", 2.5, {}],
+      ["alone", 2.5, { chest: 90 }],
+      ["his chest", 0.1, { chest: 50 }],
+      ["NO", 0.1, { over: "lost" }],
+    ]) {
+      await page.evaluate(
+        ([sec, set]) => {
+          go(sec);
+          Object.assign(chest.g, set);
+          chest.tick(0.01);
+          chest.draw(0.1);
+        },
+        [sec, set],
+      );
+      await see(`the ad, ${name}`);
+    }
+    await page.evaluate(() => go(3));
+    await see("after the ad");
+  },
   "the-short-runway": async (page, see) => {
     await page.evaluate(() => {
       window.requestAnimationFrame = () => 1;
@@ -4898,6 +4997,1000 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "the-long-net": async (page, see) => {
+    await page.waitForFunction(() => longnet.loaded);
+    await page.evaluate(() => {
+      longnet.clock.own = true;
+      const RIVER = ["net", "mate", "ice"];
+      /* in the middle of a day, so that neither its tip nor the word about dragging is in the way */
+      window.later = (id, { own = [], ...now } = {}) => {
+        const day = longnet.days.find((d) => d.id === id);
+        longnet.begin(id, { id, t: 30, cash: 0, fish: day.fish, soup: day.soup, own });
+        for (let i = 0; i < 30; i++) longnet.tick(0.1);
+        for (const [k, v] of Object.entries(now)) Object.assign(longnet.camp[k], v);
+        longnet.tick(0.001);
+        /* the price on the sign is painted */
+        longnet.draw(0.001);
+      };
+      /* something happens, as if the camp had said it */
+      window.happens = (e) => {
+        later("seal", { own: RIVER });
+        const ev = [];
+        ev[Symbol.iterator] = function* () {
+          yield { x: 0, z: 0, ...e };
+        };
+        longnet.camp.ev = ev;
+        longnet.tick(0.001);
+        longnet.camp.ev = [];
+      };
+      window.swims = (id, more = () => {}) => {
+        later(id, { you: { x: -5, z: 0.35 } });
+        longnet.tick(0.01);
+        more(longnet.camp);
+        longnet.tick(0.001);
+      };
+      window.won = (id, t) => {
+        longnet.start(id, true);
+        Object.assign(longnet.camp, { t, won: true, best: 84 });
+        longnet.tick(0.01);
+      };
+      window.card = () => {
+        for (let i = 0; i < 90; i++) longnet.tick(0.1);
+      };
+    });
+    /* every caption of the ad, and what comes after it */
+    for (const [what, change] of [
+      ["the crowd", { t: 0.5 }],
+      ["one net", { t: 2 }],
+      ["the fish", { t: 2, long: 1 }],
+      ["the wrong way", { t: 2, long: 6 }],
+      ["the fall", { t: 2, fell: 0.1 }],
+    ]) {
+      await page.evaluate((change) => {
+        longnet.startAd();
+        const { long, ...rest } = change,
+          { camp } = longnet;
+        if (long) {
+          /* at the left post the net comes along */
+          Object.assign(camp.you, { x: -5, z: 0.35 });
+          longnet.tick(0.01);
+          Object.defineProperty(camp.net, "long", { get: () => long, set() {} });
+        }
+        Object.assign(camp, rest);
+        longnet.tick(0.001);
+      }, change);
+      await see(`the ad, ${what}`);
+    }
+    await page.evaluate(() => ((longnet.camp.fell = 2.7), longnet.tick(0.01)));
+    await see("the ad, the end");
+    await page.evaluate(() => (document.getElementById("wait").hidden = false));
+    await see("one moment");
+    await page.evaluate(() => (document.getElementById("wait").hidden = true));
+
+    /* every day: how it begins, its tip, the pause, and the card with three stars */
+    for (const id of await page.evaluate(() => longnet.days.map((d) => d.id))) {
+      await page.evaluate((id) => (longnet.start(id, true), longnet.draw(0.001)), id);
+      await see(id);
+      await page.evaluate(() => goBack());
+      await see(`${id}, pause`);
+      await page.evaluate((id) => won(id, 20), id);
+      if (id === "last") await see("the feast");
+      await page.evaluate(() => card());
+      await see(`${id}, well done`);
+    }
+    for (const [stars, k] of [
+      [2, 0],
+      [1, 1],
+    ])
+      for (const id of ["first", "last"]) {
+        await page.evaluate(
+          ([id, k]) => (won(id, longnet.days.find((d) => d.id === id).stars[k] + 1), card()),
+          [id, k],
+        );
+        await see(`${id}, ${stars} of three stars`);
+      }
+
+    await page.evaluate(() => longnet.begin("rope", { id: "rope", t: 30, cash: 5, fish: 60, soup: 0, own: [] }));
+    await see("on with the same day");
+    /* what there is to do, one after the other */
+    for (const [what, id, state] of [
+      ["the net", "rope", {}],
+      ["the catch comes", "rope", { net: { mode: "haul" } }],
+      ["pick up", "rope", { pile: { n: 12 } }],
+      ["to the counter", "rope", { arms: { n: 12 } }],
+      ["they pay", "rope", { cash: { n: 3, air: 3 } }],
+      ["the money", "rope", { money: 90 }],
+      ["to the pot", "seal", { arms: { n: 12 } }],
+      ["take the bowls", "seal", { table: { n: 10 } }],
+      ["the soup", "seal", { bowls: { n: 3 } }],
+      ["enough", "seal", { mate: { on: true }, pile: { n: 999 }, pot: { n: 999 } }],
+    ]) {
+      await page.evaluate(
+        ([id, { money, ...state }]) => {
+          later(id);
+          const c = longnet.camp;
+          for (const [k, v] of Object.entries(state)) Object.assign(c[k], v);
+          if (money) c.fish.money.n = money;
+          longnet.tick(0.0001);
+        },
+        [id, state],
+      );
+      await see(`to do: ${what}`);
+    }
+    await page.evaluate(() => swims("rope"));
+    await see("with the net: out");
+    await page.evaluate(() => swims("rope", (c) => (c.net.leg = 2)));
+    await see("with the net: a good loop");
+    await page.evaluate(() => swims("rope", (c) => Object.defineProperty(c.net, "tight", { get: () => 1, set() {} })));
+    await see("with the net: all of it is out");
+    for (const [what, id, list] of [
+      ["a stone", "stones", "stones"],
+      ["the seal", "seal", "seals"],
+    ]) {
+      await page.evaluate(
+        ([id, list]) => swims(id, (c) => Object.defineProperty(c[list][0], "hit", { get: () => true, set() {} })),
+        [id, list],
+      );
+      await see(`with the net: ${what} in it`);
+    }
+    /* every sign, and what it brings */
+    for (const [what, id] of await page.evaluate(() => longnet.days.flatMap((d) => d.signs.map(([w]) => [w, d.id])))) {
+      await page.evaluate((id) => later(id, { cash: { n: 600 } }), id);
+      await see(`the sign: ${what}`);
+      await page.evaluate((what) => happens({ e: "bought", what }), what);
+      await see(`bought: ${what}`);
+    }
+    for (const [what, e] of [
+      ["a catch", { e: "close", n: 42 }],
+      ["nothing in the net", { e: "close", n: 0 }],
+      ["a stone", { e: "close", n: 21, hung: true }],
+      ["the seal", { e: "close", n: 28, ate: 14 }],
+      ["the net is back", { e: "home" }],
+      ["a full pile", { e: "full", n: 9 }],
+      ["a big shoal", { e: "shoal" }],
+    ]) {
+      await page.evaluate((e) => happens(e), e);
+      await see(`it happens: ${what}`);
+    }
+    /* the list of days: nothing played, some of it, one in the middle, everything */
+    for (const [what, done, now] of [
+      ["a new one", {}, null],
+      ["some days", { first: 3, rope: 2, hands: 1 }, null],
+      ["a day in the middle", { first: 3, rope: 2, hands: 1 }, "ice"],
+      ["everything", null, null],
+    ]) {
+      await page.evaluate(
+        ([done, now]) => {
+          longnet.save.done = done ?? Object.fromEntries(longnet.days.map((d) => [d.id, 3]));
+          longnet.save.now = now && { id: now, t: 30, cash: 5, fish: 60, soup: 0, own: [] };
+          longnet.start("first", true);
+          longnet.save.now = now && { id: now, t: 30, cash: 5, fish: 60, soup: 0, own: [] };
+          longnet.menu();
+        },
+        [done, now],
+      );
+      await see(`the menu: ${what}`);
+    }
+  },
+  "small-fish-big-sea": async (page, see) => {
+    await page.evaluate(() => {
+      window.ticks = (n, dt = 0.05) => {
+        for (let i = 0; i < n; i++) reef.tick(dt);
+      };
+      /* in the sea, moving, and nobody can hurt you unless a step says so */
+      window.swim = (id, more = {}) => {
+        reef.start(id);
+        reef.pull = [0.1, 0];
+        ticks(1, 0.02);
+        reef.pull = [0, 0];
+        return Object.assign(reef.s, { safe: 99 }, more);
+      };
+      window.foe = () => reef.s.plan.hunters.A;
+      /* the card comes a moment after the end */
+      window.end = () => {
+        for (let i = 0; i < 90 && reef.mode === "play"; i++) reef.tick(0.05);
+      };
+      window.eat = (id, more = {}) => {
+        const s = swim(id),
+          f = s.fish.find((f) => f.boss);
+        Object.assign(s, { size: foe() + 1, x: f.x, y: f.y }, more);
+        ticks(1, 0.02);
+        end();
+      };
+      window.pearl = () => {
+        const { s } = reef;
+        Object.assign(s, { x: s.pearl.x, y: s.pearl.y });
+        ticks(1, 0.02);
+      };
+      /* the first sea with one of these in it */
+      window.seaWith = (kind) =>
+        reef.ids.find((id) => {
+          const s = swim(id);
+          return kind === "net" ? s.plan.nets : s.fish.some((f) => f.kind === kind);
+        });
+      /* right in front of it, or in the net */
+      window.touch = (kind, more = {}, id = seaWith(kind)) => {
+        const s = swim(id);
+        Object.assign(s, { size: kind === "hunter" ? 1 : 3, safe: 0 }, more);
+        const f = s.fish.find((f) => f.kind === kind),
+          net = s.plan.nets?.[0];
+        for (let n = 0; n < 400 && !s.over && !s.safe; n++) {
+          if (kind === "net") Object.assign(s, { x: net[0] + (n % 40) / 4, y: (net[2] + net[3]) / 2 });
+          else Object.assign(s, { x: f.x + Math.cos(f.a) * 0.3, y: f.y + Math.sin(f.a) * 0.3 });
+          reef.tick(0.02);
+        }
+      };
+    });
+
+    /* every caption of the ad */
+    await page.evaluate(() => (reef.menu(), document.getElementById("watch").click(), ticks(2)));
+    await see("the ad, the first caption");
+    for (const what of ["second", "third", "fourth"]) {
+      await page.evaluate(() => {
+        const cap = document.getElementById("cap"),
+          was = cap.textContent;
+        for (let i = 0; i < 200 && cap.textContent === was; i++) reef.tick(0.05);
+      });
+      await see(`the ad, the ${what} caption`);
+    }
+    await page.evaluate(() => {
+      for (let i = 0; i < 200 && reef.mode === "ad"; i++) reef.tick(0.05);
+    });
+    await see("the ad, the end");
+
+    /* every sea: what is said first, its pause, when you are the bigger one, and lunch */
+    const ids = await page.evaluate(() => reef.ids);
+    for (const id of ids) {
+      await page.evaluate((id) => (reef.start(id), ticks(2)), id);
+      await see(`${id}, the start`);
+      await page.evaluate(() => goBack());
+      await see(`${id}, the pause`);
+      await page.evaluate((id) => {
+        const s = swim(id);
+        Object.assign(s, { size: foe(), food: 999 });
+        /* where there is room to grow */
+        const f = s.fish.find((f) => f.boss);
+        for (const [x, y] of f.ends) {
+          if (s.size > foe()) break;
+          Object.assign(s, { x, y, safe: 99 });
+          ticks(1, 0.02);
+        }
+      }, id);
+      await see(`${id}, bigger than the big one`);
+      await page.evaluate((id) => eat(id), id);
+      await see(`${id}, lunch`);
+    }
+
+    /* what is said on the way */
+    await page.evaluate(() => {
+      const s = swim(reef.ids[2], { food: 6 });
+      ticks(1, 0.02);
+      s.food = 0;
+      ticks(3);
+    });
+    await see("bigger");
+    await page.evaluate(() => {
+      const s = swim(reef.ids[2]);
+      pearl();
+      ticks(3);
+      s.pearl.got = true;
+    });
+    await see("the pearl");
+    await page.evaluate(() => {
+      for (const id of reef.ids.slice(15)) {
+        const s = swim(id);
+        if (foe() < 4 || !/[kTU]/.test(s.plan.map.join(""))) continue;
+        const f = s.fish.find((f) => f.boss);
+        Object.assign(s, { size: 3, food: 22, x: f.x, y: f.y });
+        ticks(1, 0.02);
+        if (s.size === 4) break;
+      }
+    });
+    await see("too big to hide");
+    await page.evaluate(() => {
+      const { map } = swim(reef.ids[1]).plan,
+        s = reef.s;
+      for (let y = 0; y < s.h && !s.tight; y++)
+        for (let x = 0; x < s.w && !s.tight; x++) {
+          if (map[y][x] === "#") continue;
+          Object.assign(s, { size: 2, food: 12, x: x + 0.5, y: y + 0.5 });
+          ticks(1, 0.02);
+        }
+    });
+    await see("too narrow to grow");
+    await page.evaluate(() => {
+      const s = swim(seaWith("shark"), { size: 1 }),
+        f = s.fish.find((f) => f.kind === "shark");
+      for (let n = 0; n < 48 && f.mood === "sleep"; n++) {
+        const a = (n * Math.PI) / 8,
+          far = 2 + Math.floor(n / 16) / 2;
+        Object.assign(s, { x: f.x + Math.cos(a) * far, y: f.y + Math.sin(a) * far, vx: 4.3 });
+        f.leg = 0.34;
+        reef.pull = [1, 0];
+        ticks(1, 0.02);
+      }
+      reef.pull = [0, 0];
+    });
+    await see("somebody is awake");
+    for (const bites of [0, 1, 2]) {
+      await page.evaluate((bites) => touch("hunter", { bites, hearts: 3 }), bites);
+      await see(`bitten ${bites + 1}`);
+    }
+    for (const kind of ["spike", "jelly", "net"]) {
+      await page.evaluate((kind) => touch(kind), kind);
+      await see(`hurt by the ${kind}`);
+    }
+
+    /* every card after the last heart: each way three times, smaller, or nearly as big as the big one */
+    for (const kind of ["hunter", "jelly", "net"])
+      for (const more of [0, 1, 2]) {
+        await page.evaluate(
+          ([kind, more]) => {
+            /* going to another sea starts the counting again */
+            if (!more) window.same = seaWith(kind);
+            swim(same);
+            touch(kind, { hearts: 1, size: kind === "hunter" ? 1 : foe() + 1 - (more % 2) }, same);
+            end();
+          },
+          [kind, more],
+        );
+        await see(`lost by the ${kind}, ${more + 1}`);
+      }
+
+    /* the octopus and his ink: it gets dark, and somebody bumps into you there, or comes to look for you */
+    await page.evaluate(() => {
+      /* in a sea with an octopus, and no kelp */
+      window.bare = reef.ids.find((id) => {
+        const s = swim(id);
+        return s.fish.some((f) => f.kind === "octopus") && !/k/.test(s.plan.map.join(""));
+      });
+      window.bitten = (mood, hearts) => {
+        const { s } = reef,
+          f = s.fish.find((f) => f.kind === "hunter");
+        Object.assign(s, { size: 1, hearts, safe: 0, ink: [] });
+        for (let n = 0; n < 200 && !s.over && !s.safe; n++) {
+          if (mood) (Object.assign(f, { mood }), (s.ink = [{ x: f.x, y: f.y, t: 4 }]));
+          else if (f.mood === "bleh") f.mood = "swim";
+          Object.assign(s, { x: f.x + Math.cos(f.a) * 0.3, y: f.y + Math.sin(f.a) * 0.3 });
+          reef.tick(0.02);
+        }
+      };
+      const s = swim(bare),
+        o = s.fish.find((f) => f.kind === "octopus");
+      Object.assign(s, { x: o.x, y: o.y });
+      ticks(6);
+    });
+    await see("dark");
+    await page.evaluate(() => {
+      swim(bare);
+      bitten("", 3);
+      reef.s.safe = 0;
+      bitten("", 3);
+    });
+    await see("spat out again, where there is only ink");
+    /* and where there is kelp: what is said changes from bite to bite in one try */
+    await page.evaluate(() => {
+      swim(reef.ids.find((id) => /k/.test(swim(id).plan.map.join("")) && reef.s.fish.some((f) => f.kind === "hunter")));
+      bitten("", 3);
+    });
+    for (const n of [2, 3]) {
+      await page.evaluate(() => bitten("", 3));
+      await see(`spat out again, ${n}`);
+    }
+    for (const mood of ["hunt", "swim"]) {
+      await page.evaluate((mood) => (swim(bare), bitten(mood, 3)), mood);
+      await see(`bitten in the ink: ${mood}`);
+      await page.evaluate((mood) => (swim(bare), bitten(mood, 1), end()), mood);
+      await see(`lost in the ink: ${mood}`);
+    }
+    await page.evaluate(() => {
+      const id = reef.ids[0];
+      for (let n = 0; n < 3; n++) (swim(id), (reef.s.over = "lost"), end());
+      reef.start(id);
+      ticks(2);
+    });
+    await see("two hearts more");
+
+    /* the stars: with the pearl and a bite, and what there was on another day */
+    await page.evaluate(() => {
+      for (const k of ["done", "whole", "pearl"]) for (const id in reef.save[k]) delete reef.save[k][id];
+      const id = reef.ids[3],
+        s = swim(id);
+      pearl();
+      const f = s.fish.find((f) => f.boss);
+      Object.assign(s, { bites: 1, size: foe() + 1, x: f.x, y: f.y });
+      ticks(1, 0.02);
+      end();
+    });
+    await see("the pearl, and a bite");
+    await page.evaluate(() => eat(reef.ids[3]));
+    await see("no bite, and the pearl before");
+    await page.evaluate(() => eat(reef.ids[3], { bites: 1 }));
+    await see("both on another day");
+    await page.evaluate(() => {
+      for (const id of reef.ids) reef.save.done[id] = 1;
+      eat(reef.ids.at(-1));
+    });
+    await see("the last sea");
+
+    /* the sea of the day: everybody who can be lunch there */
+    await page.evaluate(() => {
+      const Real = Date;
+      window.days = 0;
+      window.Date = class extends Real {
+        constructor(...a) {
+          super(...(a.length ? a : [Real.UTC(2030, 0, 1 + days, 12)]));
+        }
+      };
+      reef.save.today = { day: 0, row: 0 };
+    });
+    const met = new Set();
+    for (let n = 0; n < 200 && met.size < 12; n++) {
+      const who = await page.evaluate((n) => {
+        days = n;
+        reef.menu();
+        reef.start("today");
+        return reef.s.plan.foe;
+      }, n);
+      if (met.has(who)) continue;
+      met.add(who);
+      if (met.size === 1) {
+        await see("the sea of the day, the start");
+        await page.evaluate(() => goBack());
+        await see("the sea of the day, the pause");
+      }
+      await page.evaluate(() => eat("today"));
+      await see(`the sea of the day, ${who}`);
+    }
+    await page.evaluate(() => {
+      for (let n = 0; n < 200; n++) {
+        days = n;
+        reef.menu();
+        reef.start("today");
+        if (reef.s.fish.some((f) => f.kind === "urchin")) break;
+      }
+      goBack();
+    });
+    await see("the sea of the day, the pause with urchins");
+    await page.evaluate(() => touch("urchin", {}, "today"));
+    await see("hurt by the urchin");
+    for (const [what, back, row] of [
+      ["won, the first day", 0, 1],
+      ["won, the third day", 0, 3],
+      ["to be won, after one day", 1, 1],
+      ["to be won, after four days", 1, 4],
+      ["the same for everybody", 9, 4],
+    ]) {
+      await page.evaluate(
+        ([back, row]) => {
+          eat("today");
+          const { day } = reef.save.today;
+          reef.save.today = { day: day - back, row };
+          reef.menu();
+        },
+        [back, row],
+      );
+      await see(`the menu, today ${what}`);
+    }
+    await page.evaluate(() => {
+      reef.save.today = { day: 0, row: 0 };
+      reef.menu();
+      reef.start("today");
+      eat("today");
+      days++;
+      reef.menu();
+      eat("today");
+    });
+    await see("the sea of the day, two days in a row");
+
+    /* the menu: new, in the middle, before the seas that came later, and all done */
+    for (const [what, n] of [
+      ["nothing done", 0],
+      ["four done", 4],
+      ["new seas", 15],
+      ["all done", 25],
+    ]) {
+      await page.evaluate((n) => {
+        for (const id of reef.ids) delete reef.save.done[id];
+        reef.ids.slice(0, n).forEach((id, i) => (reef.save.done[id] = 1 + (i % 3)));
+        reef.menu();
+      }, n);
+      await see(`the menu, ${what}`);
+    }
+  },
+  "something-is-wrong": async (page, show) => {
+    /* the line under the picture has a box of its own height, and what is too much lies behind the buttons */
+    const see = async (step, ...more) => {
+      await show(step, ...more);
+      const over = await page.evaluate(() => {
+        const e = document.querySelector("#say");
+        return e.checkVisibility() && e.scrollHeight > e.clientHeight + 4 ? e.textContent : "";
+      });
+      if (over) throw new Error(`${step}: "${over}" is too high for its box`);
+    };
+    await page.evaluate(() => {
+      const $ = (id) => document.getElementById(id),
+        said = new Set(),
+        /* a sentence that was not said before, whatever the numbers in it */
+        fresh = (text = $("say").textContent) => {
+          const all = text
+            .replace(/[\d۰-۹]+/g, "#")
+            .split(/(?<=[.?!⟧])\s+/)
+            .filter((q) => !said.has(q));
+          all.forEach((q) => said.add(q));
+          return all.length > 0;
+        },
+        tick = (s) => {
+          for (let i = 0; i < s * 5; i++) wrong.tick(0.2);
+        },
+        room = (i) => {
+          if (wrong.at !== i) document.querySelector(`#rooms [data-r="${i}"]`).click();
+          tick(0.4);
+        },
+        tap = (x, y) => {
+          const [clientX, clientY] = wrong.xy(x, y);
+          $("cv").dispatchEvent(new PointerEvent("pointerdown", { clientX, clientY, bubbles: true }));
+        },
+        /* in the middle of that part of it that is in the picture */
+        find = ({ at: [{ room: i, box }] }) => {
+          room(i);
+          const mid = (a, b, end) => (Math.max(0, a) + Math.min(end, a + b)) / 2;
+          tap(mid(box[0], box[2], 360), mid(box[1], box[3], 480));
+        },
+        all = () => {
+          for (const f of wrong.left) find(f);
+        },
+        done = () => {
+          all();
+          if (!$("done").hidden) $("done").click();
+          tick(2.6);
+        },
+        /* three times beside it: the room is another one then */
+        lose = () => {
+          for (let i = 0; i < 3; i++) miss(0);
+          tick(1.4);
+        };
+      /* the same every time. The sounds ask for a chance, too */
+      let seed = 7;
+      const chance = (n) => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * n);
+      Math.random = () => 0.3;
+      const miss = (x0) => {
+        for (let k = 0; k < 200; k++) {
+          const x = x0 + chance(360 - x0),
+            y = chance(480);
+          if (
+            !wrong.pic.wrong.some((f) =>
+              f.at.some(
+                ({ room: i, box: b }) =>
+                  i === wrong.at && x > b[0] - 10 && y > b[1] - 10 && x < b[0] + b[2] + 10 && y < b[1] + b[3] + 10,
+              ),
+            )
+          )
+            return tap(x, y);
+        }
+      };
+      Object.assign(window, { tickOn: tick, done, all, lose });
+      window.talk = (function* () {
+        for (const l of wrong.levels) {
+          wrong.start(l.id);
+          tick(0.6);
+          if (fresh($("say").textContent + $("rooms").textContent)) yield `${l.id}, new`;
+          $("home").click();
+          if (fresh($("card").textContent)) yield `${l.id}, the pause`;
+          $("on").click();
+          done();
+          yield `${l.id}, done`;
+          wrong.start(l.id);
+          tick(0.6);
+          $("hint").click();
+          done();
+          if (fresh($("card").textContent)) yield `${l.id}, done with a hint`;
+          wrong.start(l.id);
+          for (let n = 0; n < 70; n++) {
+            tick(0.6);
+            if (fresh()) yield `${l.id}, ${n}, again`;
+            const rooms = wrong.pic.rooms.length;
+            /* a hint, also for what is in another room */
+            room(chance(rooms));
+            $("hint").click();
+            if (fresh()) yield `${l.id}, ${n}, a hint`;
+            if (!$("done").hidden && n % 4 === 0) {
+              $("done").click();
+              if (fresh()) yield `${l.id}, ${n}, that is all`;
+              tick(0.4);
+              if (wrong.mode !== "play" || wrong.busy) {
+                tick(2);
+                wrong.start(l.id);
+                continue;
+              }
+            }
+            /* what was not explained yet */
+            for (const f of wrong.left) {
+              if (said.has(f.why)) continue;
+              said.add(f.why);
+              find(f);
+              fresh();
+              yield `${l.id}, ${n}, found`;
+              if (wrong.busy) break;
+              if (wrong.left.length && !$("done").hidden) {
+                $("done").click();
+                if (fresh()) yield `${l.id}, ${n}, that is not all`;
+                if (wrong.busy) break;
+              }
+              find(f);
+              if (fresh()) yield `${l.id}, ${n}, found again`;
+            }
+            /* all of it is found, and it is not said yet that this is all */
+            if (!wrong.left.length && !$("done").hidden) {
+              $("hint").click();
+              if (fresh()) yield `${l.id}, ${n}, nothing more`;
+            }
+            if (wrong.busy) {
+              tick(2.6);
+              wrong.start(l.id);
+              continue;
+            }
+            for (let i = 0; i < 3 && !wrong.busy; i++) {
+              room(chance(rooms));
+              miss(0);
+              if (fresh()) yield `${l.id}, ${n}, something else`;
+            }
+            tick(1.4);
+            if (fresh()) yield `${l.id}, ${n}, lost`;
+            $("next").click();
+          }
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => talk.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* the long night: nothing, one room, more, and a better night before */
+    for (const [n, best] of [
+      [0, 0],
+      [1, 0],
+      [6, 3],
+      [2, 9],
+    ]) {
+      await page.evaluate((best) => {
+        wrong.save.night = best;
+        wrong.start("night");
+        tickOn(0.6);
+      }, best);
+      await see(`the night, best ${best}`);
+      for (let i = 0; i < n; i++) {
+        await page.evaluate(() => done());
+        await see(`the night, ${i + 1} of ${n}`);
+      }
+      if (!n) {
+        await page.evaluate(() => document.getElementById("home").click());
+        await see("the night, the pause");
+        await page.evaluate(() => document.getElementById("on").click());
+      }
+      await page.evaluate(() => lose());
+      await see(`the night, lost after ${n}`);
+      await page.evaluate(() => document.getElementById("next").click());
+      await see(`the morning after ${n}, best ${best}`);
+    }
+    /* today, for the first time and after some days in a row */
+    const day = await page.evaluate(() => {
+      wrong.start("today");
+      tickOn(0.6);
+      return wrong.save.today.day;
+    });
+    await see(`today, ${day}`);
+    await page.evaluate(() => done());
+    const now = await page.evaluate(() => wrong.save.today.day);
+    await see("today, done");
+    for (const [ago, stars, row] of [
+      [1, 2, 4],
+      [0, 1, 1],
+      [0, 3, 1],
+      [0, 1, 3],
+      [0, 2, 3],
+      [1, 1, 1],
+      [9, 3, 2],
+    ]) {
+      await page.evaluate((t) => ((wrong.save.today = t), wrong.menu()), { day: now - ago, stars, row });
+      await see(`the menu, ${ago} days ago, ${stars} stars, ${row} in a row`);
+      if (row !== 4) continue;
+      await page.evaluate(() => (wrong.start("today"), tickOn(0.6), done()));
+      await see("today, the fifth in a row");
+    }
+    for (const [night, n] of [
+      [0, 0],
+      [1, 36],
+      [7, 48],
+    ]) {
+      await page.evaluate(
+        ([night, n]) => {
+          wrong.save.night = night;
+          wrong.save.done = Object.fromEntries(wrong.levels.slice(0, n).map((l) => [l.id, 3]));
+          wrong.menu();
+        },
+        [night, n],
+      );
+      await see(`the menu, ${n} rooms done, best night ${night}`);
+    }
+    /* the fake ad */
+    await page.evaluate(() => document.getElementById("watch").click());
+    for (let i = 0; i < 11; i++) {
+      await see(`the ad, ${i + 1}`);
+      await page.evaluate(() => tickOn(1));
+    }
+  },
+  "the-barber": async (page, see) => {
+    await page.evaluate(() => {
+      const $ = (id) => document.getElementById(id),
+        said = new Set(),
+        /* a sentence that was not said before, whatever the numbers in it */
+        fresh = (text = $("say").textContent) => {
+          const key = text.replace(/[\d۰-۹½]+/g, "#");
+          return !said.has(key) && !!said.add(key);
+        },
+        tick = (s) => {
+          for (let i = 0; i < s * 2; i++) barber.tick(0.5, false);
+        },
+        point = (kind, x, y) => {
+          const [clientX, clientY] = barber.xy(x, y);
+          $("cv").dispatchEvent(new PointerEvent(kind, { clientX, clientY, pointerId: 1, bubbles: true }));
+        },
+        drag = ([x1, y1, x2, y2]) => {
+          point("pointerdown", x1, y1);
+          point("pointermove", x2, y2);
+          point("pointerup", x2, y2);
+        },
+        tap = (x, y) => drag([x, y, x, y]),
+        /* the comb goes through this part of the hair, that way */
+        PULL = {
+          "fringe left": [200, 130, 150, 130],
+          "fringe right": [150, 130, 200, 130],
+          "fringe back": [180, 160, 180, 110],
+          "fringe down": [180, 110, 180, 160],
+          "left back": [110, 190, 70, 180],
+          "left down": [110, 160, 110, 220],
+          "right back": [250, 190, 290, 180],
+          "right down": [250, 160, 250, 220],
+          "beard down": [180, 270, 180, 310],
+        },
+        pull = (zone, way) => {
+          $("comb").click();
+          drag(PULL[`${zone} ${way}`]);
+        },
+        cut = (line) => {
+          $("scissors").click();
+          drag(line);
+        },
+        water = () => {
+          $("water").click();
+          tick(1);
+        },
+        ask = () => {
+          $("ask").click();
+          $("card").querySelector("[data-q]")?.click();
+          $("on").click();
+        },
+        /* what the light bulb would do next. off: so many fingers beside it */
+        step = (off = 0) => {
+          const s = barber.step;
+          if (s.do === "wet") water();
+          else if (s.do === "ask") ask();
+          else if (s.do === "comb") pull(s.zone, s.way);
+          else if (s.do === "cut") cut(s.line.map((v, i) => (i % 2 ? v + off * 25 : v)));
+          else return false;
+          return true;
+        },
+        uncut = (zone) => barber.head.locks.forEach((k) => k.zone === zone && (k.long = k.was)),
+        finish = () => {
+          $("done").click();
+        },
+        LINE = { fringe: [-52, 52], left: [-104, -50], right: [50, 104], beard: [-42, 42] },
+        across = (zone, v) => {
+          const [a, b] = LINE[zone],
+            y = (zone === "beard" ? 240 : 100) + v * 25;
+          cut([180 + a, y, 180 + b, y]);
+        };
+      /* the same every time. The sounds ask for a chance, too */
+      let seed = 7;
+      const chance = (n) => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * n);
+      Math.random = () => 0.3;
+      /* the days that it was for, one after the other, until something is wrong */
+      const days = function* (name) {
+        for (let i = 0; i < 4 && barber.mode === "film"; i++) {
+          tick(1.5);
+          if (fresh()) yield `${name}, day ${i + 1}`;
+          if (barber.mode === "film") tap(180, 180);
+        }
+      };
+      window.talk = (function* () {
+        for (const l of barber.levels) {
+          /* nobody does anything. First of all: what was asked once stays asked */
+          barber.start(l.id);
+          finish();
+          yield* days(`${l.id}, nothing`);
+          /* the best way, with everything that can be looked at and asked */
+          barber.start(l.id);
+          yield `${l.id}, new`;
+          for (let n = 0; n < l.people.length; n++) {
+            fresh();
+            yield `${l.id}, ${n}, sits down`;
+            for (let i = 0; i < barber.level.people[barber.at].things.length; i++) {
+              tap(barber.spots[i], 400);
+              tick(1);
+              yield `${l.id}, ${n}, thing ${i}`;
+              tap(180, 180);
+            }
+            $("hint").click();
+            yield `${l.id}, ${n}, the light bulb`;
+            for (let k = 0; k < 14; k++) {
+              $("hint").click();
+              if (fresh()) yield `${l.id}, ${n}, a hint`;
+              if (!step()) break;
+              if (fresh()) yield `${l.id}, ${n}, after the hint`;
+            }
+            finish();
+            /* she comes twice: first the day that the first visit was for */
+            if (l.back && !n) {
+              yield* days(`${l.id}, first`);
+              tap(180, 180);
+              tick(5);
+            }
+          }
+          yield* days(l.id);
+          yield `${l.id}, the end`;
+          /* again, without a hint, and with all questions */
+          barber.start(l.id);
+          for (let n = 0; n < l.people.length; n++) {
+            const asks = barber.level.people[barber.at].asks.length;
+            if (asks) {
+              $("ask").click();
+              yield `${l.id}, ${n}, the questions`;
+              for (let i = 0; i < asks; i++) {
+                $("card").querySelector("[data-q]").click();
+                yield `${l.id}, ${n}, question ${i}`;
+              }
+              $("on").click();
+            }
+            tap(322, 400);
+            if (fresh()) yield `${l.id}, ${n}, the tea`;
+            if (l.bench) tap(...barber.bench);
+            else if (n < l.people.length - 1) {
+              if (l.back) while (step());
+              finish();
+              if (l.back) {
+                yield* days(`${l.id}, between`);
+                tap(180, 180);
+                tick(5);
+              }
+            }
+          }
+          $("home").click();
+          if (fresh($("card").textContent)) yield `${l.id}, the pause`;
+          $("on").click();
+          /* everything that can go wrong: the same way, but not quite, and then anything at all */
+          barber.start(l.id, true);
+          for (let k = 0; k < 2 * Math.ceil(l.tea / 2) + 4; k++) {
+            water();
+            if (fresh($("sub").textContent)) yield `${l.id}, water again`;
+          }
+          while (step());
+          finish();
+          yield* days(`${l.id}, late`);
+          if (fresh($("after").textContent)) yield `${l.id}, late, the end`;
+          const HARM = [
+            ...["fringe", "left", "right", "beard"].flatMap((zone) => [
+              () => across(zone, 0.4),
+              () => across(zone, 1.3),
+              () => across(zone, 2.6),
+              () => (pull(zone, "down"), across(zone, 0.4)),
+              /* as if nobody had cut there */
+              () => uncut(zone),
+            ]),
+            () => (across("left", 2), across("right", 2)),
+            () => (uncut("fringe"), pull("fringe", "right")),
+            () => pull("fringe", "back"),
+            () => pull("fringe", "down"),
+            () => pull("left", "down"),
+            () => pull("right", "down"),
+            () => pull("left", "back"),
+            () => pull("right", "back"),
+            () => cut([180, 130, 232, 130]),
+            () => cut([180, 130, 128, 130]),
+          ];
+          for (let n = 0; n < HARM.length * l.people.length; n++) {
+            barber.start(l.id, true);
+            for (let p = 0; p < l.people.length; p++) {
+              for (let k = 0; k < 14 && step(); k++);
+              if (n % l.people.length === p) {
+                if (!barber.head.wet) water();
+                HARM[Math.floor(n / l.people.length)]();
+                if (fresh()) yield `${l.id}, harm ${n}`;
+              }
+              finish();
+              if (l.back && !p) {
+                yield* days(`${l.id}, harm ${n}, first`);
+                if (barber.mode === "over") break;
+                tap(180, 180);
+                tick(5);
+              }
+            }
+            yield* days(`${l.id}, harm ${n}`);
+          }
+          for (let n = 0; n < 200; n++) {
+            barber.start(l.id, true);
+            for (let p = 0; p < l.people.length; p++) {
+              const wild = chance(4);
+              for (let k = 0; k < 9 && wild < 3; k++) {
+                if (!step(chance(3) ? 0 : chance(9) - 4)) break;
+                if (fresh()) yield `${l.id}, ${n}, a step`;
+              }
+              for (let k = wild ? chance(3) : 0; k > 0; k--) {
+                const zone = ["fringe", "left", "right", "beard"][chance(4)],
+                  what = chance(7);
+                if (what === 0) water();
+                else if (what === 1 && l.comb)
+                  pull(
+                    zone,
+                    zone === "fringe"
+                      ? ["left", "right", "back", "down"][chance(4)]
+                      : zone === "beard"
+                        ? "down"
+                        : ["back", "down"][chance(2)],
+                  );
+                else across(zone, 0.5 + chance(70) / 10);
+                if (fresh()) yield `${l.id}, ${n}, anything`;
+              }
+              $("hint").click();
+              $("hint").click();
+              if (fresh()) yield `${l.id}, ${n}, another hint`;
+              if (fresh($("sub").textContent)) yield `${l.id}, ${n}, the tea cools`;
+              finish();
+              if (l.back && !p) {
+                yield* days(`${l.id}, ${n}, first`);
+                if (barber.mode === "over") break;
+                tap(180, 180);
+                tick(5);
+              }
+            }
+            yield* days(`${l.id}, ${n}`);
+            if (fresh($("after").textContent)) yield `${l.id}, ${n}, the end`;
+          }
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => {
+        const { value } = talk.next();
+        /* the rounds are only played for what is said in them. What is looked at is drawn */
+        barber.tick(0);
+        return value;
+      });
+      if (!step) break;
+      await see(step);
+    }
+    /* only tools, and hair that is not there */
+    for (const id of ["scissors", "comb"]) {
+      await page.evaluate((id) => (barber.start("b1"), document.getElementById(id).click()), id);
+      await see(`the ${id}`);
+    }
+    for (const n of [0, 16, 28]) {
+      await page.evaluate((n) => {
+        barber.save.done = Object.fromEntries(barber.levels.slice(0, n).map((l) => [l.id, 3]));
+        barber.menu();
+      }, n);
+      await see(`the menu, ${n} done`);
+    }
+    await page.evaluate(() => document.getElementById("watch").click());
+    /* each shout stands there for about a second, and the ad runs on while it is looked at */
+    for (let i = 0; i < 20; i++) {
+      await see(`the ad, ${i + 1}`);
+      await page.evaluate(() => {
+        for (let k = 0; k < 5; k++) barber.tick(0.1);
+      });
+    }
+  },
   "magicians-rings": async (page, show) => {
     /* what is said has a box of its own height */
     const see = async (step) => {
@@ -7895,6 +8988,9 @@ const whose = async (page, check, look, games, at) => {
   await is("en", "after choosing English the start page");
   if (games.includes("dig-to-the-fish")) await is("en", "after choosing English a game", "dig-to-the-fish/index.html");
 };
+
+/** On a tall phone the letters of these games grow faster than the room for them, so they are looked at there, too. */
+export const TALL = ["something-is-wrong"];
 
 /** The visits: [name, go(page, check, look)] for each language. at: the address of the website. */
 export const spoken = (games, at) => [

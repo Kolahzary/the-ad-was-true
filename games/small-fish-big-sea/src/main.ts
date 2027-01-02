@@ -14,6 +14,7 @@ import {
   show,
   still,
 } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import { daily } from "./daily.ts";
 import { DAYS } from "./days.ts";
@@ -118,9 +119,9 @@ const card = (html: string) => {
   e.scrollTop = 0;
   (e.querySelector(".go") as HTMLElement | null)?.focus({ preventScroll: true });
 };
-const say = (t: string, long = 4) => {
-  $("say").textContent = t;
-  show("say", !!t);
+const say = (what: string, long = 4) => {
+  $("say").textContent = what;
+  show("say", !!what);
   told = long;
 };
 const HEART =
@@ -129,7 +130,7 @@ const hud = () => {
   $("hearts").innerHTML = Array.from({ length: Math.max(s.hearts, S.HEARTS) }, (_, i) =>
     HEART.replace("<svg", `<svg class="${i < s.hearts ? "on" : ""}"`),
   ).join("");
-  $("hearts").setAttribute("aria-label", `${s.hearts} hearts`);
+  $("hearts").setAttribute("aria-label", t("{n} hearts", { n: s.hearts }));
   const n = foeSize();
   $("bar").innerHTML = Array.from({ length: n }, (_, i) => {
     const k = s.size > i + 1 ? 1 : s.size === i + 1 ? s.food / S.NEED[i + 1] : 0;
@@ -163,18 +164,25 @@ const start = (id: string) => {
   mode = "play";
   only("hud", "say");
   $("card").innerHTML = "";
-  $("name").textContent = now.name;
-  say(falls > 1 ? "This time you have two hearts more." : now.first, 6);
+  $("name").textContent = t(now.name);
+  say(falls > 1 ? t("This time you have two hearts more.") : t(now.first), 6);
   size();
   hud();
   const i = seas.indexOf(now);
-  between.played(isToday() ? now.name : `Sea ${i + 1}, ${now.name}`, now.id);
+  between.played(isToday() ? t(now.name) : t("Sea {n}, {name}", { n: i + 1, name: t(now.name) }), now.id);
 };
 const at = (x: number, y: number): [number, number] => [(x - v.x) * v.u, (y - v.y) * v.u];
 /** Is there one of these in this sea? */
 const has = (c: string) => now.map.some((r) => r.includes(c));
 const pop = (x: number, y: number, c: string) => pops.push({ x, y, t: 0, c });
 const FOAM = ["#fff", "#d9f6ff", "#a8e4f5"];
+const BLEH = [
+  "Bleh! You taste of shrimp, and are spat out again.",
+  "Spat out again. Get out of sight, behind a rock or into the kelp.",
+  "You don't taste any better the third time.",
+  /* the second time, where there is no kelp but an octopus */
+  "Spat out again. Get out of sight, into the black ink.",
+];
 const note = (n: S.Note) => {
   const [x, y] = at(n.x, n.y);
   if (n.t === "eat") {
@@ -186,10 +194,10 @@ const note = (n: S.Note) => {
     play("grow");
     grown = 1;
     if (mode === "play") {
-      pop(n.x, n.y, n.n > foeSize() ? "The biggest!" : "Bigger!");
+      pop(n.x, n.y, t(n.n > foeSize() ? "The biggest!" : "Bigger!"));
       if (n.n === 4 && n.n <= foeSize() && later.includes(now) && /[kTU]/.test(now.map.join("")))
-        say("Too big to hide in there now. Behind a rock still works.", 5);
-      if (n.n === foeSize() + 1) say(`Now you are bigger than ${now.foe}. Lunch time!`, 5);
+        say(t("Too big to hide in there now. Behind a rock still works."), 5);
+      if (n.n === foeSize() + 1) say(t("Now you are bigger than {foe}. Lunch time!", { foe: t(now.foe) }), 5);
     }
   }
   if (n.t === "bite" || n.t === "sting" || n.t === "net") {
@@ -201,45 +209,41 @@ const note = (n: S.Note) => {
     if (mode === "play" && n.n > 0) {
       const w = n.who;
       say(
-        n.t === "net"
-          ? "The net! You are too big to slip through now."
-          : hurtBy === "sought"
-            ? "They came to look where they saw you last. Don't wait in there, swim on."
-            : hurtBy === "met"
-              ? "Nobody saw you in there, but somebody bumped into you. Don't wait in there, swim on."
-              : n.t === "bite"
-                ? [
-                    "Bleh! You taste of shrimp, and are spat out again.",
-                    has("o") && !has("k")
-                      ? "Spat out again. Get out of sight, into the black ink."
-                      : "Spat out again. Get out of sight, behind a rock or into the kelp.",
-                    "You don't taste any better the third time.",
-                  ][tasted === 1 ? 0 : tasted === 3 ? 2 : 1]
-                : w?.kind === "spike"
-                  ? "Thorns! Those are only soft from behind."
-                  : w?.kind === "jelly"
-                    ? "Jellyfish sting, no matter how big you are."
-                    : "That was a sea urchin. Nobody eats those.",
+        t(
+          n.t === "net"
+            ? "The net! You are too big to slip through now."
+            : hurtBy === "sought"
+              ? "They came to look where they saw you last. Don't wait in there, swim on."
+              : hurtBy === "met"
+                ? "Nobody saw you in there, but somebody bumped into you. Don't wait in there, swim on."
+                : n.t === "bite"
+                  ? BLEH[tasted === 1 ? 0 : tasted === 3 ? 2 : has("o") && !has("k") ? 3 : 1]
+                  : w?.kind === "spike"
+                    ? "Thorns! Those are only soft from behind."
+                    : w?.kind === "jelly"
+                      ? "Jellyfish sting, no matter how big you are."
+                      : "That was a sea urchin. Nobody eats those.",
+        ),
         3.5,
       );
     }
   }
   if (n.t === "pearl") {
     play("pearl");
-    pop(n.x, n.y, "The pearl!");
+    pop(n.x, n.y, t("The pearl!"));
     bits.burst(x, y, 22, ["#fff", "#ffd94d", "#ffc0e0"], 150, 40, v.u * 0.11, 1.1, 1);
   }
-  if (n.t === "tight" && mode === "play") say("Full! But it is too narrow here to grow.", 3);
+  if (n.t === "tight" && mode === "play") say(t("Full! But it is too narrow here to grow."), 3);
   if (n.t === "seen") play("seen");
   if (n.t === "tired") play("tired");
   if (n.t === "ink") {
     play("ink");
     bits.burst(x, y, 16, ["#1c1640", "#2f2763", "#4a3f8a"], 130, -20, v.u * 0.16, 1, 0);
     if (mode === "play" && !inked)
-      say("Dark! Nobody sees you now. But don't stay where you are, they come to look there.", 5);
+      say(t("Dark! Nobody sees you now. But don't stay where you are, they come to look there."), 5);
     inked = true;
   }
-  if (n.t === "wake") (play("shark"), mode === "play" && say("He is awake! Out of his sight, quickly.", 3));
+  if (n.t === "wake") (play("shark"), mode === "play" && say(t("He is awake! Out of his sight, quickly."), 3));
   if (n.t === "won") {
     play("won");
     bits.burst(x, y, 40, ["#ffc928", "#fff", "#ff9ecb"], 260, 60, v.u * 0.15, 1.4, 1);
@@ -247,8 +251,8 @@ const note = (n: S.Note) => {
   if (n.t === "lost") play("lost");
   if (n.t !== "seen" && n.t !== "tired" && n.t !== "ink" && mode === "play") hud();
 };
-const starLine = (on: boolean, t: string) =>
-  `<li class="${on ? "on" : ""}"><s class="star${on ? " on" : ""}"></s>${t}</li>`;
+const starLine = (on: boolean, what: string) =>
+  `<li class="${on ? "on" : ""}"><s class="star${on ? " on" : ""}"></s>${what}</li>`;
 /** The last heart is gone: what the card says, one line after the other. */
 const LOST = {
   bite: [
@@ -278,6 +282,13 @@ const LOST = {
     "You float home on your back, and think of a better way.",
   ],
 };
+/** And when lunch is eaten, one after the other. */
+const FULL_UP = [
+  "A bit salty, but good.",
+  "Small fish, big belly.",
+  "Nobody saw that coming, least of all the one who was lunch.",
+  "And yesterday you were afraid.",
+];
 const ended = () => {
   mode = "over";
   drag = null;
@@ -289,7 +300,7 @@ const ended = () => {
     falls++;
     const far = foeSize() + 1 - s.size;
     card(
-      `<h2>${LOST[hurtBy][0]}</h2><p>${LOST[hurtBy][1 + (falls % (LOST[hurtBy].length - 1))]} ${far > 1 ? "" : far === 1 ? `And you were almost bigger than ${now.foe}.` : `And you were bigger than ${now.foe} already!`}</p><button class="go" id="ag">Again</button><div class="two"><button id="lv">All seas</button></div>`,
+      `<h2>${t(LOST[hurtBy][0])}</h2><p>${t(LOST[hurtBy][1 + (falls % (LOST[hurtBy].length - 1))])} ${far > 1 ? "" : t(far === 1 ? "And you were almost bigger than {foe}." : "And you were bigger than {foe} already!", { foe: t(now.foe) })}</p><button class="go" id="ag">${t("Again")}</button><div class="two"><button id="lv">${t("All seas")}</button></div>`,
     );
     $("ag").onclick = () => start(now.id);
     $("lv").onclick = menu;
@@ -303,7 +314,7 @@ const ended = () => {
   let more = "";
   if (isToday()) {
     wonDay(save.today, day);
-    more = save.today.row > 1 ? `${save.today.row} days in a row.` : "Tomorrow there is another sea.";
+    more = save.today.row > 1 ? t("{n} days in a row.", { n: save.today.row }) : t("Tomorrow there is another sea.");
   } else {
     if (whole) save.whole[id] = 1;
     if (pearl) save.pearl[id] = 1;
@@ -314,14 +325,9 @@ const ended = () => {
   const to = seas.slice(i + 1).find((x) => !save.done[x.id]) ?? seas[i + 1],
     last = isToday() || !to,
     had = (k: "whole" | "pearl") => !isToday() && !!save[k][id],
-    text = [
-      "A bit salty, but good.",
-      "Small fish, big belly.",
-      "Nobody saw that coming, least of all the one who was lunch.",
-      "And yesterday you were afraid.",
-    ][(i + 4) % 4];
+    text = t(FULL_UP[(i + 4) % 4]);
   card(
-    `<h2>Lunch: ${now.foe}</h2><p>${text} ${more}</p><ul>${starLine(true, "You ate who wanted to eat you")}${starLine(whole || had("whole"), whole ? "Not bitten or stung once" : had("whole") ? "Without a bite, on another day" : "Not without a bite. Another time?")}${starLine(pearl || had("pearl"), pearl ? "You found the pearl" : had("pearl") ? "The pearl, on another day" : "The pearl is still down there")}</ul>${!isToday() && seas.every((x) => save.done[x.id]) && i === seas.length - 1 ? "<p><b>That was the last sea. You are the big one now. Be nice to the small ones.</b></p>" : ""}<button class="go" id="nx">${last ? "All seas" : "Next sea"}</button><div class="two"><button id="ag">Again</button>${last ? "" : '<button id="lv">All seas</button>'}</div>`,
+    `<h2>${t("Lunch: {foe}", { foe: t(now.foe) })}</h2><p>${text} ${more}</p><ul>${starLine(true, t("You ate who wanted to eat you"))}${starLine(whole || had("whole"), t(whole ? "Not bitten or stung once" : had("whole") ? "Without a bite, on another day" : "Not without a bite. Another time?"))}${starLine(pearl || had("pearl"), t(pearl ? "You found the pearl" : had("pearl") ? "The pearl, on another day" : "The pearl is still down there"))}</ul>${!isToday() && seas.every((x) => save.done[x.id]) && i === seas.length - 1 ? `<p><b>${t("That was the last sea. You are the big one now. Be nice to the small ones.")}</b></p>` : ""}<button class="go" id="nx">${t(last ? "All seas" : "Next sea")}</button><div class="two"><button id="ag">${t("Again")}</button>${last ? "" : `<button id="lv">${t("All seas")}</button>`}</div>`,
   );
   $("nx").onclick = () => (last ? menu() : start(to.id));
   $("ag").onclick = () => start(id);
@@ -366,11 +372,11 @@ const pause = () => {
   show("say", false);
   told = 0;
   card(
-    `<h2>${now.name}</h2><ul>${TOLD.filter(([, f]) => f(now))
-      .map(([t]) => `<li>${t}</li>`)
+    `<h2>${t(now.name)}</h2><ul>${TOLD.filter(([, f]) => f(now))
+      .map(([what]) => `<li>${t(what)}</li>`)
       .join(
         "",
-      )}</ul><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start again</button><button id="lv">All seas</button><button data-all>All games</button></div>`,
+      )}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start again")}</button><button id="lv">${t("All seas")}</button><button data-all>${t("All games")}</button></div>`,
   );
   if (drawing()) settle($("card"));
   $("on").onclick = resume;
@@ -386,24 +392,30 @@ const menu = () => {
   const n = seas.filter((x) => save.done[x.id]).length,
     to = seas.find((x, i) => !save.done[x.id] && isOpen(i)) ?? seas.find((x) => save.done[x.id] < 3) ?? seas[0],
     q = dayNow();
-  $("total").innerHTML = `<b>${n}</b> of ${seas.length} seas`;
-  tellMore(save, (n) => `${n} new seas are waiting!`);
-  $("go").textContent = !n ? "Play" : n === seas.length ? "Once more" : `Sea ${seas.indexOf(to) + 1}`;
+  $("total").innerHTML = t("<b>{n}</b> of {all} seas", { n, all: seas.length });
+  tellMore(save, (n) => t("{n} new seas are waiting!", { n }));
+  $("go").textContent = !n ? t("Play") : n === seas.length ? t("Once more") : t("Sea {n}", { n: seas.indexOf(to) + 1 });
   $("go").onclick = () => start(to.id);
   $("day").textContent =
     save.today.day === q
-      ? `Lunch is over. ${save.today.row > 1 ? `${save.today.row} days in a row` : "A new one tomorrow"}`
+      ? t(save.today.row > 1 ? "Lunch is over. {n} days in a row" : "Lunch is over. A new one tomorrow", {
+          n: save.today.row,
+        })
       : save.today.day === q - 1 && save.today.row
-        ? `${save.today.row} ${save.today.row > 1 ? "days" : "day"} in a row so far`
-        : "The same for everybody";
+        ? t(save.today.row > 1 ? "{n} days in a row so far" : "{n} day in a row so far", { n: save.today.row })
+        : t("The same for everybody");
   $("weeks").innerHTML = CHAPTERS.map((c) => {
     const i = seas.indexOf(c.seas[0]),
       ok = isOpen(i);
-    return `<section${ok ? "" : ' class="shut"'}><h2>${c.title}</h2><p>${ok ? c.blurb : "Not yet."}</p><div class="row">${c.seas
+    return `<section${ok ? "" : ' class="shut"'}><h2>${t(c.title)}</h2><p>${ok ? t(c.blurb) : t("Not yet.")}</p><div class="row">${c.seas
       .map((x, k) => {
         const on = save.done[x.id] ?? 0,
-          free = isOpen(i + k);
-        return `<button data-id="${x.id}"${free ? "" : " disabled"} class="${on ? "full" : x === to && ok ? "next" : ""}" aria-label="Sea ${i + k + 1}, ${x.name}, ${on ? `${on} of 3 stars` : free ? "open" : "not yet"}"><b>${i + k + 1}</b><span>${[1, 2, 3].map((q) => `<s class="star${on >= q ? " on" : ""}"></s>`).join("")}</span></button>`;
+          free = isOpen(i + k),
+          about = t(
+            on ? "Sea {n}, {name}, {stars} of 3 stars" : free ? "Sea {n}, {name}, open" : "Sea {n}, {name}, not yet",
+            { n: i + k + 1, name: t(x.name), stars: on },
+          );
+        return `<button data-id="${x.id}"${free ? "" : " disabled"} class="${on ? "full" : x === to && ok ? "next" : ""}" aria-label="${about}"><b>${figures(i + k + 1)}</b><span>${[1, 2, 3].map((q) => `<s class="star${on >= q ? " on" : ""}"></s>`).join("")}</span></button>`;
       })
       .join("")}</div></section>`;
   }).join("");
@@ -432,7 +444,7 @@ const yourTurn = () => {
   mode = "turn";
   only();
   card(
-    `<h2>Your turn</h2><p>You are the small pink one. Eat who is smaller, and stay away from teeth. You grow, and one day it is the other way round.</p><p>Ads like this show other players. There are none here: you have the sea to yourself.</p><button class="go" id="st">Play</button><div class="two"><button id="lv">All seas</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("You are the small pink one. Eat who is smaller, and stay away from teeth. You grow, and one day it is the other way round.")}</p><p>${t("Ads like this show other players. There are none here: you have the sea to yourself.")}</p><button class="go" id="st">${t("Play")}</button><div class="two"><button id="lv">${t("All seas")}</button></div>`,
   );
   $("st").onclick = () => start(seas[0].id);
   $("lv").onclick = menu;
@@ -442,7 +454,7 @@ const adTick = (dt: number) => {
   const n = adT < 3.4 ? 0 : adT < 6 ? 1 : adT < 8.8 ? 2 : 3;
   if (n !== adStep) {
     adStep = n;
-    $("cap").textContent = CAPS[n];
+    $("cap").textContent = t(CAPS[n]);
     if (n === 2) (set(AD), (adLeg = 0), size());
   }
   waits = false;
@@ -533,15 +545,15 @@ addEventListener("resize", () => {
 });
 
 /* ---------- a picture ---------- */
-const label = (t: string, x: number, y: number, k: number, c = "#fff") => {
+const label = (what: string, x: number, y: number, k: number, c = "#fff") => {
   g.font = `400 ${k}px 'Luckiest Guy'`;
   g.textAlign = "center";
   g.lineJoin = "round";
   g.lineWidth = k * 0.28;
   g.strokeStyle = "#1c1630";
-  g.strokeText(t, x, y);
+  g.strokeText(what, x, y);
   g.fillStyle = c;
-  g.fillText(t, x, y);
+  g.fillText(what, x, y);
 };
 /** Where lunch is, when it can't be seen. */
 const arrow = () => {
@@ -631,7 +643,10 @@ const tick = (dt: number, seen = true) => {
     p.t += dt;
     const [x, y] = at(p.x, p.y);
     g.globalAlpha = clamp(2.4 - p.t * 2, 0, 1);
-    label(p.c, clamp(x, 70, v.w - 70), y - v.u * 0.9 - p.t * 34, 25, "#ffe27a");
+    /* a long word keeps more room to the side */
+    g.font = "400 25px 'Luckiest Guy'";
+    const side = Math.max(70, g.measureText(p.c).width / 2 + 4);
+    label(p.c, clamp(x, side, v.w - side), y - v.u * 0.9 - p.t * 34, 25, "#ffe27a");
     g.globalAlpha = 1;
   }
   pops = pops.filter((p) => p.t < 1.2);

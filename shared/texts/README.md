@@ -41,6 +41,8 @@ the files, empty. `shared/texts.test.mjs` checks what a machine can check.
 - A canvas that is not in the page is told its language by `shared/between.js`. Make it with `document.createElement("canvas")`, never with
   `new OffscreenCanvas()`, or Persian gets Arabic figures.
 - Then `node tools/texts.mjs fill <game>`, translate, and add the game to `GAMES` in `tools/spoken.mjs`.
+- Its visit looks at 360x640. Some games have bigger letters on a tall phone, and there 412x915 is the tighter page. Such a game goes into `TALL` in
+  `tools/spoken.mjs`, too, and is then visited at both sizes.
 
 ## A game that is made in one language
 
