@@ -371,6 +371,7 @@ ANTE think He raises the ante. What is an ante?
 ARC reach An arc. He draws one in the air.
 BEE spin A bee! Where? Where?
 CARET up A caret. The little roof above the 6.
+CENT think One cent. His thoughts cost more.
 DIRGE sing A very sad song. He knows all of it.
 FARE shrug The fare, please! His pockets are empty.
 FEAT bow A great feat. Applause, please.
@@ -410,6 +411,7 @@ SPRIG reach A tiny twig. Blink, and it's gone.
 STAKES think The stakes are high. He isn't tall.
 SUM think He does the sum. It comes to one.
 TAB shrug Put it on his tab.
+TACO grab A taco! It falls apart before he can bite.
 TALE sit A tale! It begins with a hat.
 TAPER lean It gets thinner and thinner and thin…
 TASK think His task for today: home.

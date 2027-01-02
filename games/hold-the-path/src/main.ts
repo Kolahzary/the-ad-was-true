@@ -3,7 +3,7 @@ import { DT, INFO, MAPS, Sim, type Event, type Site, type Unit } from "./sim";
 import * as W from "./world";
 import { hiss, mute, muted, once, snd, tone, tune, wake } from "./sound";
 import { $, clamp, figures, fonts, keep, leaving, percent, saved, t, settle } from "../../../shared/kit";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 let g: Sim,
   mode: "load" | "ad" | "menu" | "play" | "pause" | "end" = "load",
   acc = 0,
@@ -68,9 +68,27 @@ const FX: Record<string, (...a: any[]) => void> = {
     W.shake(0.12);
     tune([62, 67, 71, 74], 0.07);
     hiss(0.18, 0.3, 500, 0.7, 180);
+    if (s.type === "cart") W.spray(s.x, s.y, 0.4, 14, ["#fff", "#c4392d"], 4, 0.12);
     if (s.type === "bridge") say(t("The bridge is done. Here they come!"), 3.4, true);
     pop(s.level > 1 ? `${t(INFO[s.type].name)} ${figures(s.level)}` : t(INFO[s.type].name), s.x, s.y, 2.4, 24);
     learnt++;
+  },
+  iron(x, y) {
+    W.spray(x + (Math.random() - 0.5) * 1.6, y - 1.9, 1, 2, ["#fff", "#ffe08a"], 2.5, 0.06);
+    if (once("iron", 170)) tone(1500 + Math.random() * 300, 0.09, "triangle", 0.07, 900);
+    if (!g.cart && once("ironSay", 30000)) say(t("Swords do nothing here. The gate needs powder"), 3.4, true);
+  },
+  cartBang(x, y, gate) {
+    W.spray(x, y, 1, 60, ["#ffc928", "#ff8a1f", "#fff", "#555"], 10, 0.2);
+    W.shake(0.55);
+    hiss(0.6, 0.55, 220, 0.6, 50);
+    if (!gate) say(t("The cart blew up too early!"), 3, true);
+  },
+  broke() {
+    say(t("All the gold is used up"), 3.4, true);
+  },
+  seen() {
+    say(t("They see that you have no gold left!"), 3.4, true);
   },
   swing() {
     if (once("sw", 120)) hiss(0.07, 0.13, 2600, 1.2, 1100);
@@ -291,6 +309,10 @@ const hint = () => {
     const n = near.left - g.purse;
     return `<b>${t(INFO[near.type].name)}${near.level ? ` ${figures(near.level + 1)}` : ""}</b> · ${t(INFO[near.type].does[near.level])}${n > 0 ? `<br>${t(n === 1 ? "1 more coin to go" : "{n} more coins to go", { n })}` : ""}`;
   }
+  if (g.cart) {
+    if (!g.cart.push) return t("Walk beside the powder cart to push it");
+    if (g.cart.stop) return t("Orcs are in the way of the cart");
+  }
   if (g.map === 0 && !save.stars.snow) {
     /* tapping a pad does nothing: it stays until somebody has pulled */
     if (!ran && !learnt) return t("Drag anywhere to run");
@@ -321,7 +343,7 @@ const hud = (dt: number) => {
         : 0,
     f = g.ways.length < 2 ? g.forts[g.front] : g.head(way).down ? g.head(1 - way) : g.head(way),
     b = g.units.find((u) => u.kind === "boss");
-  text("fortN", t(b ? "Orc king" : f?.roll ? "Rolling fort" : "Orc fort"));
+  text("fortN", t(b ? "Orc king" : g.def.iron ? "Iron gate" : f?.roll ? "Rolling fort" : "Orc fort"));
   text("fortC", b ? "" : t("{n} of {all}", { n: Math.min(g.front + 1, g.forts.length), all: g.forts.length }));
   width("fort", b ? b.hp / b.max : f && !f.down ? f.hp / f.max : 0);
   news.t -= dt;
@@ -344,11 +366,14 @@ const hud = (dt: number) => {
             ? g.base
             : f?.roll && !f.down && f.s < g.base.s + 24 /* a fort on wheels gets close */
               ? f
-              : null;
+              : /* a cart left behind */ g.cart && !g.cart.push
+                ? g.cart
+                : null;
   let show = false;
   if (P) {
     const [x, y] = W.screen(P.x, P.y, 0.5);
-    if (x < 20 || x > innerWidth - 20 || y < 120 || y > innerHeight - 40) {
+    /* only the cart may stand behind the bars at the top: it is no danger */
+    if (x < 20 || x > innerWidth - 20 || y < (P === g.cart ? 20 : 120) || y > innerHeight - 40) {
       show = true;
       const cx = clamp(x, 40, innerWidth - 40),
         cy = clamp(y, 150, innerHeight - 100);
@@ -397,19 +422,26 @@ const picture = (i: number) => {
     river = m.river ? `<path d="M0 ${44 - m.river * 40}h52" stroke="${theme.sea}" stroke-width="6"/>` : "";
   return `<i style="background:${theme.ground}"><svg viewBox="0 0 52 44" aria-hidden="true">${way(theme.path2, 9)}${way(theme.path, 6)}${river}</svg></i>`;
 };
+/** The island somebody was on last. The save never says more than the tenth: versions with ten islands look it up in their own list. */
+let at = save.map;
+const stay = (m: number) => {
+  at = m;
+  save.map = Math.min(m, 9);
+};
 const menu = () => {
   mode = "menu";
   $("ad").hidden = true;
   snd.playing = false;
   const n = total(),
     next = MAPS.findIndex((m, i) => open(i) && !(save.stars[m.id] > 0)),
-    go = next < 0 ? save.map : next;
+    go = next < 0 ? at : next;
   g = new Sim(go);
   W.load(g);
   card(
-    `<h1>${t("Hold the path")}</h1><p>${n ? `${t("{n} of {all} stars", { n, all: MAPS.length * 3 })}${save.stars.lava && !save.stars.blossom ? `.<br>${t("Five new islands are waiting!")}` : ""}` : t("You know this ad. This time you can pick up the coins.")}</p><button class="go" id="go">${n ? t("Play {name}", { name: t(MAPS[go].name) }) : t("Play it for real")}</button><div class="maps">${MAPS.map((m, i) => `<button data-m="${i}" ${open(i) ? "" : "disabled"}>${picture(i)}<b>${t(m.name)}</b><em aria-label="${t("{n} of 3 stars", { n: save.stars[m.id] ?? 0 })}">${[0, 1, 2].map((k) => star(k < (save.stars[m.id] ?? 0))).join("")}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>${t("All games")}</button></div><button id="watch">${t("Watch the fake ad again")}</button>`,
+    `<h1>${t("Hold the path")}</h1><p id="total">${n ? `${t("{n} of {all} stars", { n, all: MAPS.length * 3 })}` : t("You know this ad. This time you can pick up the coins.")}</p><button class="go" id="go">${n ? t("Play {name}", { name: t(MAPS[go].name) }) : t("Play it for real")}</button><div class="maps">${MAPS.map((m, i) => `<button data-m="${i}" ${open(i) ? "" : "disabled"}>${picture(i)}<b>${t(m.name)}</b><em aria-label="${t("{n} of 3 stars", { n: save.stars[m.id] ?? 0 })}">${[0, 1, 2].map((k) => star(k < (save.stars[m.id] ?? 0))).join("")}</em></button>`).join("")}</div><div class="two">${soundB()}<button class="go alt" data-all>${t("All games")}</button></div><button id="watch">${t("Watch the fake ad again")}</button>`,
     { go: () => play(go), sound: () => setSound(!muted()), watch: ad },
   );
+  tellMore(save, (n) => t("{n} new islands are waiting!", { n }));
   tellUpdated(save, document.querySelector(".maps")!, (_, i) => MAPS[i].id);
   document.querySelectorAll<HTMLElement>("[data-m]").forEach(
     (b) =>
@@ -422,7 +454,7 @@ const menu = () => {
 const play = (m: number) => {
   close();
   $("ad").hidden = true;
-  save.map = m;
+  stay(m);
   store();
   between.played(t(MAPS[m].name), MAPS[m].id);
   g = new Sim(m, save.tries[MAPS[m].id] ?? 0, (Date.now() % 100000) | 1);
@@ -466,6 +498,17 @@ const advice = () => {
     return t(
       "The fort rolled right into it. Soldiers in front of it hold it back, a wall stops it for a while, and only cannons break it.",
     );
+  if (g.def.iron && !g.bossOut) {
+    if (g.lost) return t("The powder cart blew up on the way. Let your soldiers go ahead, and push it behind them.");
+    if (g.carts <= g.front)
+      return t(
+        g.def.poor
+          ? "An iron gate needs the powder cart, and here gold runs out. Build a barracks, then save for the cart."
+          : "An iron gate needs the powder cart. Pay for it, and push it behind your soldiers.",
+      );
+  }
+  if (g.def.poor && g.broke)
+    return t("The gold was used up. Barracks and cannons first, they bring down the fort. The rest can wait.");
   const near = (w: number) => g.units.filter((u) => !u.mine && u.way === w && u.s < g.base.s + 7).length;
   if (g.river && g.t - g.river.since < 60)
     return t(
@@ -473,7 +516,7 @@ const advice = () => {
     );
   if (g.ways.length > 1 && near(0) !== near(1))
     return `${t(FROM[side(g.head(near(0) > near(1) ? 0 : 1))].most)} ${t("Towers hold one side while you are on the other.")}`;
-  if (!g.sites.some((s) => s.type === "cannon" && s.level) && !g.front)
+  if (!g.def.iron && !g.sites.some((s) => s.type === "cannon" && s.level) && !g.front)
     return t("Swords barely scratch a fort. A cannon close to it breaks it.");
   return t(
     g.raid.n > 1
@@ -494,7 +537,7 @@ const finish = () => {
     save.stars[id] = Math.max(best, s);
     markWon(save, id);
     save.tries[id] = 0;
-    if (!last) save.map = g.map + 1;
+    if (!last) stay(g.map + 1);
     store();
     const tick = (on: boolean, what: string) => `<span>${star(on)}${what}</span>`;
     card(

@@ -1,6 +1,7 @@
 // The days: who waits where, what they pay for, and when it gets dark. Every one was tried out with drivers of different sense, see test.mjs.
 import type { Day } from "./rules.ts";
 import * as T from "./towns.ts";
+import { wishes } from "./wishes.ts";
 export interface Chapter {
   title: string;
   blurb: string;
@@ -1499,5 +1500,6 @@ export const chapters: Chapter[] = [
       },
     ],
   },
+  ...wishes,
 ];
 export const levels = chapters.flatMap((c) => c.levels);

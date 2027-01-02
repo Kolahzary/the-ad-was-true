@@ -644,7 +644,7 @@
             </div>
             <div class="txt">
               <h2>Hold the path</h2>
-              <p>Pick up the coins, stand on the pads, push the orcs back up the path. 10 islands.</p>
+              <p>Pick up the coins, stand on the pads, push the orcs back up the path. 13 islands.</p>
               <b id="path"></b></div
           ></a>
         </li>
@@ -812,7 +812,7 @@
             </div>
             <div class="txt">
               <h2>The bus that grows</h2>
-              <p>Three seats and a town full of people. Every fare makes the bus longer. And the bends? 32 days.</p>
+              <p>Three seats and a town full of people. Every fare makes the bus longer. And the bends? 40 days.</p>
               <b id="van"></b></div
           ></a>
         </li>
@@ -1332,7 +1332,7 @@
         );
         set("pin", sum(pin) ? t("{n} of {all} stars", { n: sum(pin), all: 225 }) : "");
         set("tower", sum(tower) ? t("{n} of {all} stars", { n: sum(tower), all: 171 }) : "");
-        set("path", path ? t("{n} of {all} stars", { n: path, all: 30 }) : "");
+        set("path", path ? t("{n} of {all} stars", { n: path, all: 39 }) : "");
         const dog = read("savedog");
         set("dog", sum(dog) ? t("{n} of {all} stars", { n: sum(dog), all: 495 }) : "");
         set("king", sum(read("saveking")) ? t("{n} of {all} stars", { n: sum(read("saveking")), all: 195 }) : "");
@@ -1345,7 +1345,7 @@
         set("abc", sum(read("spell")) ? t("{n} of {all} stars", { n: sum(read("spell")), all: 150 }) : "");
         set("abctr", sum(read("spelltr")) ? t("{n} of {all} stars", { n: sum(read("spelltr")), all: 30 }) : "");
         set("abcfa", sum(read("spellfa")) ? t("{n} of {all} stars", { n: sum(read("spellfa")), all: 30 }) : "");
-        set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 96 }) : "");
+        set("van", sum(read("bus")) ? t("{n} of {all} stars", { n: sum(read("bus")), all: 120 }) : "");
         set(
           "end",
           Object.keys(read("court")?.done ?? {}).length

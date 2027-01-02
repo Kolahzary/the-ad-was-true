@@ -459,7 +459,31 @@ const GAMES = {
       }, guests);
       await see(`the bride waits for ${guests}`);
     }
-    for (const what of ["tide", "parade", "works"]) {
+    /* who only rides in the right place, and the seats of those who have it */
+    for (const [step, who, has, riders] of [
+      ["no upper deck any more", "view", [], []],
+      ["upstairs is full", "view", ["roof", "wagon"], ["view", "view"]],
+      ["no wagon for the piano", "piano", ["roof"], []],
+      ["a piano, upstairs and below", "one", ["wagon", "roof"], ["piano", "view", "one", "one", "one", "view"]],
+    ]) {
+      await page.evaluate(
+        ([who, has, riders]) => {
+          out("giveback");
+          bus.state.has = has;
+          bus.state.back.length = 1 + has.filter((g) => g === "wagon").length;
+          bus.state.people.slice(1).forEach((p, i) => Object.assign(p, riders[i] ? { who: riders[i], is: "on" } : {}));
+          now("full", { who });
+        },
+        [who, has, riders],
+      );
+      await see(`nobody gets on: ${step}`);
+    }
+    await page.evaluate(() => {
+      out("view");
+      now("full", { who: "view" });
+    });
+    await see("nobody gets on: no upper deck yet");
+    for (const what of ["tide", "parade", "works", "market"]) {
       const id = await dayWith(`l.shut?.some((h) => h.what === "${what}")`);
       await page.evaluate(
         ([id, what]) => {
@@ -477,11 +501,18 @@ const GAMES = {
       );
       await see(`the bell: ${what}`);
     }
+    await page.evaluate(() => {
+      out("midday");
+      for (const h of bus.state.holes) h.is = "soon";
+      now("bell");
+    });
+    await see("the bell: both bridges");
     await on("first", "arrive");
     await see("somebody got off the train");
     for (const [step, test] of [
       ["wants to go on", "l.fares[0].then && !l.fares[0].then.at"],
-      ["the match is over", "l.fares[0].then?.at"],
+      ["the match is over", "l.fares[0].then?.at && l.fares[0].to !== 'G'"],
+      ["the concert is over", "l.fares[0].then?.at && l.fares[0].to === 'G'"],
     ]) {
       const id = await page.evaluate((test) => {
         const first = new Function("f", `return ${test.replaceAll("l.fares[0]", "f")}`),
@@ -516,6 +547,20 @@ const GAMES = {
         }, up);
         await see(`${giving ? "gave back" : "got"} the ${up}`);
       }
+    /* who can only come along with an upper deck or a wagon */
+    for (const giving of [false, true])
+      for (const n of [1, 2]) {
+        await page.evaluate(
+          ([giving, n]) => {
+            out("giveback");
+            bus.state.people.forEach((p, i) => (p.who = i < n ? "view" : i < n * 2 ? "piano" : "one"));
+            Object.assign(bus.state, { choice: ["wagon", "roof"], giving, coins: 8 });
+            bus.tick(0.01);
+          },
+          [giving, n],
+        );
+        await see(`${giving ? "gives back" : "grows"}, ${n} of each wait for it`);
+      }
     /* the end of a day: with three stars, two and one, in between and on the last day, and what the third star wants */
     const ends = (id, over, sec, sad) =>
       page.evaluate(
@@ -523,6 +568,8 @@ const GAMES = {
           out(id);
           const { state, day } = bus;
           state.people.forEach((p) => (p.is = "there"));
+          /* nobody is left because the right place for them was missing: that has a sentence of its own, see below */
+          state.has.push("wagon", "roof");
           if (sad) Object.assign(state.people[0], { who: sad, sad: true });
           if (typeof over === "number") state.people.slice(0, over).forEach((p) => (p.is = "wait"));
           Object.assign(state, { over: typeof over === "number" ? "dark" : over, t: day[sec] - 1 });
@@ -552,6 +599,17 @@ const GAMES = {
         await page.waitForSelector("#card #ag:visible");
         await see(`${id}, lost, advice ${i + 1}`);
       }
+    for (const who of ["view", "piano"]) {
+      await page.evaluate((who) => {
+        out("first");
+        bus.state.people[0].who = who;
+        bus.state.over = "dark";
+        bus.tell([{ what: "dark", x: 0, y: 0 }]);
+        for (let i = 0; i < 20 && bus.mode === "play"; i++) bus.tick(0.1);
+      }, who);
+      await page.waitForSelector("#card #ag:visible");
+      await see(`lost, and there was never a place for: ${who}`);
+    }
     await page.evaluate(() => bus.menu());
     await see("the menu, some days won");
     /* the ad to its end */
@@ -1910,6 +1968,10 @@ const GAMES = {
       ["bigWave"],
       ["heroDown", 0, 0],
       ["gotAway", 0, 0, 12],
+      ["iron", 0, 0],
+      ["cartBang", 0, 0, false],
+      ["broke"],
+      ["seen"],
     ]) {
       await page.evaluate(
         ([k, rest]) => {
