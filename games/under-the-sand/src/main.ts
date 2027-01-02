@@ -14,6 +14,7 @@ import {
   starRow,
   still,
 } from "../../../shared/kit";
+import { figures, t } from "../../../shared/texts";
 import { markWon, tellUpdated } from "../../../shared/updated";
 import * as A from "./art";
 import { C, done, line, mix, oval, words } from "./brush";
@@ -72,11 +73,20 @@ const NAME: Record<R.Task, string> = {
   stand: "on the plate",
 };
 const GOOD: Record<string, string> = {
-  dig: "is quick with the shovel",
-  chop: "is quick with the axe",
-  carry: "carries twice as much, and runs",
-  saw: "is quick at the saw",
-  build: "is quick with the hammer",
+  dig: "is quick with the shovel.",
+  chop: "is quick with the axe.",
+  carry: "carries twice as much, and runs.",
+  saw: "is quick at the saw.",
+  build: "is quick with the hammer.",
+};
+const BUILT: Record<R.Work, string> = {
+  bridge: "The bridge holds!",
+  ladder: "Up we go!",
+  door: "It's open!",
+  tower: "What a view!",
+  well: "Water! Everybody is quicker.",
+  rock: "It rolls away!",
+  gate: "It stays open!",
 };
 
 /* ---------- the screen ---------- */
@@ -184,13 +194,14 @@ const crew = () => {
     if (m.job === "stand") mark(c, m.post);
     else if (m.job) icon(c, m.job, 27);
     b.classList.toggle("bored", bored);
+    const who = { name: t(m.folk.name), job: m.job ? t(NAME[m.job]) : t("nothing yet") };
     b.setAttribute(
       "aria-label",
-      `${m.folk.name}: ${m.job ? NAME[m.job] : "nothing yet"}${bored ? ", has to wait" : ""}. Change`,
+      bored ? t("{name}: {job}, has to wait. Change", who) : t("{name}: {job}. Change", who),
     );
   });
 };
-/** What lies ready for each job. */
+/** What lies ready for each job, empty when there is nothing to do. */
 const ready = (): Record<R.Job, string> => {
   const open = W.places.filter((p) => !p.done && p.site.what !== "gate" && R.known(W, p)),
     d = R.flood(W, R.cellAt(W, W.you.x, W.you.y), "you"),
@@ -204,18 +215,26 @@ const ready = (): Record<R.Job, string> => {
     wood = Math.max(0, R.wants(W, "log")),
     stone = Math.max(0, R.wants(W, "stone"));
   return {
-    dig: dunes ? "dunes" : W.sand.some((s) => s > 0) ? "a little" : "nothing",
-    chop: wood || stone ? `${wood + stone} more` : "enough",
-    carry: lying ? `${lying} lying` : "nothing",
+    dig: dunes ? t("dunes") : W.sand.some((s) => s > 0) ? t("a little") : "",
+    chop: wood || stone ? t("{n} more", { n: wood + stone }) : t("enough"),
+    carry: lying ? t("{n} lying", { n: lying }) : "",
     saw:
       !W.saw || W.sand[W.saw.c]
-        ? "no saw yet"
-        : W.saw.log
-          ? `${W.saw.log} log${W.saw.log > 1 ? "s" : ""}`
-          : lack
-            ? "no logs"
-            : "nothing",
-    build: nail ? `${nail} ready` : rock ? `rock ${rock.push}/${rock.site.folk}` : open.length ? "waits" : "nothing",
+        ? t("no saw yet")
+        : W.saw.log > 1
+          ? t("{n} logs", { n: W.saw.log })
+          : W.saw.log
+            ? t("1 log")
+            : lack
+              ? t("no logs")
+              : "",
+    build: nail
+      ? t("{n} ready", { n: nail })
+      : rock
+        ? t("rock {n}/{all}", { n: rock.push, all: rock.site.folk! })
+        : open.length
+          ? t("waits")
+          : "",
   };
 };
 /** Nobody goes without a first job, also when the card of somebody else comes in between. */
@@ -236,18 +255,27 @@ const ask = (id: string, first = false) => {
   keys.clear();
   const e = $("ask"),
     r = ready(),
+    name = t(m.folk.name),
     dog = m.folk.good === "sniff",
+    called = (j: R.Job) => {
+      const job = t(NAME[j]),
+        ready = r[j];
+      if (m.folk.good !== j) return ready ? t("{job}: {ready}", { job, ready }) : t("{job}: nothing", { job });
+      return ready
+        ? t("{job}: {ready}, {name} is good at it", { job, ready, name })
+        : t("{job}: nothing, {name} is good at it", { job, name });
+    },
     stand = plates()
       .map(
         (p) =>
-          `<button data-g="${p.site.id}" class="${R.onPost(W, p.site.id) === m ? "on" : ""}"><canvas></canvas><b>${R.onPost(W, p.site.id) === m ? "Stands on the plate" : "Stand on the plate"}</b></button>`,
+          `<button data-g="${p.site.id}" class="${R.onPost(W, p.site.id) === m ? "on" : ""}"><canvas></canvas><b>${t(R.onPost(W, p.site.id) === m ? "Stands on the plate" : "Stand on the plate")}</b></button>`,
       )
       .join("");
   e.innerHTML = dog
-    ? `<div class="who"><canvas></canvas><div><h2>Biscuit!</h2><p>A dog. Nobody has to tell him anything: he digs where people are.</p></div></div><div class="stand">${stand}</div><button class="go" id="good">${m.job === "stand" ? "Dig again" : "Good dog"}</button>`
-    : `<div class="who"><canvas></canvas><div><h2>${first ? `This is ${m.folk.name}` : m.folk.name}</h2><p>${GOOD[m.folk.good]}.</p></div></div><div class="jobs">${R.JOBS.map(
+    ? `<div class="who"><canvas></canvas><div><h2>${t("{name}!", { name })}</h2><p>${t("A dog. Nobody has to tell him anything: he digs where people are.")}</p></div></div><div class="stand">${stand}</div><button class="go" id="good">${t(m.job === "stand" ? "Dig again" : "Good dog")}</button>`
+    : `<div class="who"><canvas></canvas><div><h2>${first ? t("This is {name}", { name }) : name}</h2><p>${t(GOOD[m.folk.good])}</p></div></div><div class="jobs">${R.JOBS.map(
         (j) =>
-          `<button data-j="${j}" class="${m.job === j ? "on" : ""}" aria-label="${NAME[j]}: ${r[j]}${m.folk.good === j ? `, ${m.folk.name} is good at it` : ""}">${m.folk.good === j ? '<svg viewBox="0 0 24 24"><path d="m12 2 3 7 7 .6-5.300 4.700 1.700 7.200L12 17.500l-6.400 4 1.700-7.200L2 9.600 9 9z"/></svg>' : ""}<canvas></canvas><b>${NAME[j]}</b><i>${r[j]}</i></button>`,
+          `<button data-j="${j}" class="${m.job === j ? "on" : ""}" aria-label="${called(j)}">${m.folk.good === j ? '<svg viewBox="0 0 24 24"><path d="m12 2 3 7 7 .6-5.300 4.700 1.700 7.200L12 17.500l-6.400 4 1.700-7.200L2 9.600 9 9z"/></svg>' : ""}<canvas></canvas><b>${t(NAME[j])}</b>${r[j] ? `<i>${r[j]}</i>` : t("<i>nothing</i>")}</button>`,
       ).join("")}</div><div class="stand">${stand}</div>`;
   face(e.querySelector("canvas")!, m.folk.name, 62);
   for (const b of e.querySelectorAll<HTMLElement>("[data-g]")) mark(b.querySelector("canvas")!, b.dataset.g!);
@@ -269,21 +297,43 @@ const askPlate = (site: string) => {
     l = W.men.filter((m) => m.state === "up"),
     can = l.filter((m) => canReach(m, p)),
     lack = R.lacks(p, "stone"),
-    e = $("ask");
-  e.innerHTML = `<div class="who"><canvas></canvas><div><h2>Who stands here?</h2><p>${
-    lack > 0
-      ? lack > 1
-        ? `The gate stays open as long as somebody does. With ${lack} more stones here it stays open for good.`
-        : "The gate stays open as long as somebody does. With one more stone here it stays open for good."
-      : "The gate stays open as long as somebody does."
-  }${l.length && !can.length ? " Nobody else gets here: stand on it yourself." : l.length ? "" : " For now that is you."}</p></div></div><div class="folk" style="--n:${l.length > 5 ? Math.ceil(l.length / 2) : Math.max(l.length, 4)}">${l
+    e = $("ask"),
+    called = (m: R.Man) => {
+      const name = t(m.folk.name),
+        here = can.includes(m);
+      if (m.folk.good === "sniff") return here ? name : t("{name}, can't get here", { name });
+      const job = t(NAME[m.folk.good]);
+      return here
+        ? t("{name}, good at: {job}", { name, job })
+        : t("{name}, good at: {job}, can't get here", { name, job });
+    };
+  e.innerHTML = `<div class="who"><canvas></canvas><div><h2>${t("Who stands here?")}</h2><p>${[
+    lack > 1
+      ? t("The gate stays open as long as somebody does. With {n} more stones here it stays open for good.", {
+          n: lack,
+        })
+      : t(
+          lack > 0
+            ? "The gate stays open as long as somebody does. With one more stone here it stays open for good."
+            : "The gate stays open as long as somebody does.",
+        ),
+    l.length && !can.length
+      ? t("Nobody else gets here: stand on it yourself.")
+      : l.length
+        ? ""
+        : t("For now that is you."),
+  ]
+    .filter(Boolean)
+    .join(
+      " ",
+    )}</p></div></div><div class="folk" style="--n:${l.length > 5 ? Math.ceil(l.length / 2) : Math.max(l.length, 4)}">${l
     .map(
       (m) =>
-        `<button data-p="${m.id}" class="${m === on ? "on" : ""}" ${can.includes(m) || m === on ? "" : "disabled"} aria-label="${m.folk.name}${m.folk.good === "sniff" ? "" : `, good at: ${NAME[m.folk.good as R.Job]}`}${can.includes(m) ? "" : ", can't get here"}"><canvas></canvas>${m.folk.good === "sniff" ? "" : "<canvas></canvas>"}<b>${m.folk.name}</b></button>`,
+        `<button data-p="${m.id}" class="${m === on ? "on" : ""}" ${can.includes(m) || m === on ? "" : "disabled"} aria-label="${called(m)}"><canvas></canvas>${m.folk.good === "sniff" ? "" : "<canvas></canvas>"}<b>${t(m.folk.name)}</b></button>`,
     )
     .join("")}</div>${
     on || lack > 0
-      ? `<div class="two">${on ? `<button data-p="">Nobody</button>` : ""}${lack > 0 ? `<button data-first>${W.first === site ? "Stones not first" : "Stones here first"}</button>` : ""}</div>`
+      ? `<div class="two">${on ? `<button data-p="">${t("Nobody")}</button>` : ""}${lack > 0 ? `<button data-first>${t(W.first === site ? "Stones not first" : "Stones here first")}</button>` : ""}</div>`
       : ""
   }`;
   small(e.querySelector("canvas")!, 62, 62, (q) => {
@@ -378,7 +428,7 @@ const start = (id: string) => {
   if (mode === "menu" || !day) day = dayNow();
   setUp(R.begin(id === "today" ? todayOf(day) : maps.find((m) => m.id === id)!));
   mode = "play";
-  between.played(W.c.name, W.c.id);
+  between.played(t(W.c.name), W.c.id);
   only("hud", "crew");
 };
 const seen = (x: number, y: number) => Math.abs(x - V.x) < V.w / 2 / V.k + 1 && Math.abs(y - V.y) < V.h / 2 / V.k + 1;
@@ -402,7 +452,7 @@ const happened = (e: R.Event) => {
     if (close(x, y)) play(e.deep ? "dig" : "sand");
   } else if (e.is === "show") {
     const [x, y] = at(e.c),
-      w = e.what === "S" ? "a saw!" : "";
+      w = e.what === "S" ? t("a saw!") : "";
     if (w) float(w, x + 0.5, y - 1, C.gold, 20);
     if (e.what === "S") play("built");
   } else if (e.is === "chop") {
@@ -435,21 +485,7 @@ const happened = (e: R.Event) => {
       [x, y] = at(p.cells[0]);
     play("built");
     bits.burst(x * A.U, y * A.U, 24, [C.gold, "#ff8fa8", "#8fe0ff", "#fff"], 190, 260, 5, 0.9, 1);
-    float(
-      {
-        bridge: "The bridge holds!",
-        ladder: "Up we go!",
-        door: "It's open!",
-        tower: "What a view!",
-        well: "Water! Everybody is quicker.",
-        rock: "It rolls away!",
-        gate: "It stays open!",
-      }[p.site.what],
-      x,
-      y - 1.2,
-      "#fff",
-      19,
-    );
+    float(t(BUILT[p.site.what]), x, y - 1.2, "#fff", 19);
     if (p.site.what === "rock")
       bits.burst(x * A.U + 20, y * A.U + 20, 22, ["#9893b2", "#c4c0d8", C.sandL], 210, 320, 7, 0.8, 1);
     if (p.site.what === "well" || p.site.what === "tower")
@@ -465,7 +501,7 @@ const happened = (e: R.Event) => {
     M.glad[m.id] = 1.6;
     M.glad.you = 1;
     bits.burst(m.x * A.U, m.y * A.U - 20, 22, [C.gold, C.sandL, "#fff"], 180, 240, 5, 0.8, 1);
-    float(`${m.folk.name}!`, m.x, m.y - 1.9, C.gold, 23);
+    float(t("{name}!", { name: t(m.folk.name) }), m.x, m.y - 1.9, C.gold, 23);
     if (!W.over && mode === "play") queue.push(m.id);
   } else if (e.is === "move") {
     if (!seen(...e.from) && !seen(...e.to)) return;
@@ -474,7 +510,7 @@ const happened = (e: R.Event) => {
       const n = R.sum(h.load);
       pluck(n);
       if (n >= R.CAP && e.to[0] === h.x) {
-        float("full!", h.x, h.y - 2, C.gold, 18);
+        float(t("full!"), h.x, h.y - 2, C.gold, 18);
         play("full");
       }
     }
@@ -492,9 +528,9 @@ const over = () => {
     const left = Math.floor(W.c.time - W.t),
       n = R.starsFor(W.c, left);
     if (isToday()) {
-      const t = save.today,
-        is = wonDay(t, day);
-      if (is !== "late") t.stars = is === "again" ? Math.max(t.stars, n) : n;
+      const was = save.today,
+        is = wonDay(was, day);
+      if (is !== "late") was.stars = is === "again" ? Math.max(was.stars, n) : n;
     } else {
       save.done[W.c.id] = Math.max(save.done[W.c.id] ?? 0, n);
       markWon(save, W.c.id);
@@ -517,15 +553,15 @@ const endCard = () => {
     lazy = [...l].sort((a, b) => b.stood - a.stood)[0],
     long =
       lazy && lazy.stood > 14
-        ? `${lazy.folk.name} stood around for ${Math.round(lazy.stood)} seconds.`
+        ? t("{name} stood around for {n} seconds.", { name: t(lazy.folk.name), n: Math.round(lazy.stood) })
         : l.length
-          ? "Hardly anybody stood around."
+          ? t("Hardly anybody stood around.")
           : "",
-    more = won && n < 3 ? ` The next star needs ${W.c.left[n === 2 ? 0 : 1]} seconds.` : "";
+    more = won && n < 3 ? ` ${t("The next star needs {n} seconds.", { n: W.c.left[n === 2 ? 0 : 1] })}` : "";
   /* the pause card has buttons with the same names */
   $("card").innerHTML = "";
   $("end").innerHTML =
-    `${won ? `<div class="st big">${starRow(n)}</div>` : ""}<h2>${won ? "Everybody is here" : "The storm is here"}</h2><p>${won ? `${left} seconds before the storm.${more}` : `${out === 1 ? "One is" : `${out} are`} still out there, and safe under a blanket until you try again.`}</p>${l.length ? `<div class="work" aria-label="How much of the time everybody worked">${l.map((m) => `<span><canvas data-n="${m.folk.name}"></canvas><u><s style="width:${Math.round((100 * m.did) / (m.did + m.stood))}%"></s></u></span>`).join("")}</div>` : ""}${long ? `<p>${long}</p>` : ""}${won && next && !isToday() ? `<button class="go" id="nx">Next: ${next.name}</button>` : `<button class="go" id="ag">Once more</button>`}<div class="two">${won && next && !isToday() ? `<button id="ag">Again</button>` : ""}<button id="lv">Maps</button></div>`;
+    `${won ? `<div class="st big">${starRow(n)}</div>` : ""}<h2>${t(won ? "Everybody is here" : "The storm is here")}</h2><p>${won ? `${t("{n} seconds before the storm.", { n: left })}${more}` : out === 1 ? t("One is still out there, and safe under a blanket until you try again.") : t("{n} are still out there, and safe under a blanket until you try again.", { n: out })}</p>${l.length ? `<div class="work" aria-label="${t("How much of the time everybody worked")}">${l.map((m) => `<span><canvas data-n="${m.folk.name}"></canvas><u><s style="width:${Math.round((100 * m.did) / (m.did + m.stood))}%"></s></u></span>`).join("")}</div>` : ""}${long ? `<p>${long}</p>` : ""}${won && next && !isToday() ? `<button class="go" id="nx">${t("Next: {name}", { name: t(next.name) })}</button>` : `<button class="go" id="ag">${t("Once more")}</button>`}<div class="two">${won && next && !isToday() ? `<button id="ag">${t("Again")}</button>` : ""}<button id="lv">${t("Maps")}</button></div>`;
   only("end");
   for (const c of $("end").querySelectorAll<HTMLCanvasElement>("canvas")) face(c, c.dataset.n!, 34);
   if ($("nx")) $("nx").onclick = () => start(next.id);
@@ -543,25 +579,30 @@ const menu = () => {
   say("");
   const got = maps.reduce((a, m) => a + Math.min(3, save.done[m.id] ?? 0), 0),
     now = maps.find((m, i) => open(i) && !save.done[m.id]) ?? maps.find((m) => (save.done[m.id] ?? 0) < 3) ?? maps[0],
-    t = save.today,
+    was = save.today,
+    row = was.row,
     d = dayNow();
-  $("total").innerHTML = `<b>${got}</b> of ${maps.length * 3} stars`;
+  $("total").innerHTML = t("<b>{n}</b> of {all} stars", { n: got, all: maps.length * 3 });
   /* somebody who had found everybody before there were more places */
   const old = OLD.find((n) => !maps.slice(n).some((m) => save.done[m.id]));
   if (old && maps.slice(0, old).every((m) => save.done[m.id]))
-    $("total").insertAdjacentHTML("afterbegin", `${maps.length - old} new places are waiting!<br>`);
-  $("go").textContent = `Play: ${now.name}`;
+    $("total").insertAdjacentHTML("afterbegin", `${t("{n} new places are waiting!", { n: maps.length - old })}<br>`);
+  $("go").textContent = t("Play: {name}", { name: t(now.name) });
   $("go").onclick = () => start(now.id);
   $("today").querySelector("b")!.innerHTML =
-    t.day === d
-      ? `Everybody found, ${t.stars} of 3 stars${t.row > 1 ? `, ${t.row} days in a row` : ""}`
-      : t.day === d - 1 && t.row
-        ? `${t.row === 1 ? "Yesterday is done" : `${t.row} days in a row`}. And today?`
-        : "A new place every morning, the same for everyone";
+    was.day === d
+      ? row > 1
+        ? t("Everybody found, {n} of 3 stars, {row} days in a row", { n: was.stars, row })
+        : t("Everybody found, {n} of 3 stars", { n: was.stars })
+      : was.day === d - 1 && row
+        ? row === 1
+          ? t("Yesterday is done. And today?")
+          : t("{n} days in a row. And today?", { n: row })
+        : t("A new place every morning, the same for everyone");
   $("maps").innerHTML = maps
     .map(
       (m, i) =>
-        `<button data-id="${m.id}" ${open(i) ? "" : "disabled"}><canvas width="184" height="184"></canvas><h2>${m.name}</h2><p>${open(i) ? m.text : "First find everybody before this one."}</p><span class="st">${starRow(save.done[m.id] ?? 0)}${save.done[m.id] ? `<i>${save.best[m.id] ?? 0} s left</i>` : ""}</span></button>`,
+        `<button data-id="${m.id}" ${open(i) ? "" : "disabled"}><canvas width="184" height="184"></canvas><h2>${t(m.name)}</h2><p>${open(i) ? t(m.text) : t("First find everybody before this one.")}</p><span class="st">${starRow(save.done[m.id] ?? 0)}${save.done[m.id] ? `<i>${t("{n} s left", { n: save.best[m.id] ?? 0 })}</i>` : ""}</span></button>`,
     )
     .join("");
   tellUpdated(save, $("maps"));
@@ -608,7 +649,7 @@ const pause = () => {
   stick = null;
   keys.clear();
   card(
-    `<h2>${W.c.name}</h2><p>Find everybody before the storm. Three stars with ${W.c.left[0]} seconds left, two with ${W.c.left[1]}.</p><p>Tap a face to give somebody another job. Tap what has to be built, and everybody brings things there first.${W.places.some((p) => p.site.what === "gate") ? " Tap a plate to say who stands on it." : ""}</p><button class="go" id="on">Go on</button><div class="two"><button id="ag">Start over</button><button id="lv">Maps</button></div><div class="two"><button data-all>All games</button></div>`,
+    `<h2>${t(W.c.name)}</h2><p>${t("Find everybody before the storm. Three stars with {n} seconds left, two with {two}.", { n: W.c.left[0], two: W.c.left[1] })}</p><p>${t("Tap a face to give somebody another job. Tap what has to be built, and everybody brings things there first.")}${W.places.some((p) => p.site.what === "gate") ? ` ${t("Tap a plate to say who stands on it.")}` : ""}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Maps")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   if (drawing()) settle($("card"));
   $("on").onclick = resume;
@@ -628,7 +669,7 @@ const startAd = () => {
   W.you.load = { log: 14, plank: 6, stone: 3 };
   adT = 0;
   going = true;
-  $("cap").textContent = "Only 1% can find him!";
+  $("cap").textContent = t("Only 1% can find him!");
   only("ad");
 };
 const [AX, AY] = [6.5, 7.5];
@@ -645,11 +686,11 @@ const adWalk = (): [number, number] => {
 const adTick = (dt: number) => {
   const was = adT;
   adT += dt;
-  const at = (t: number) => was < t && adT >= t;
-  if (at(2.8)) $("cap").textContent = "Where could he be?";
-  if (at(5.2)) $("cap").textContent = "This is IMPOSSIBLE!";
+  const at = (s: number) => was < s && adT >= s;
+  if (at(2.8)) $("cap").textContent = t("Where could he be?");
+  if (at(5.2)) $("cap").textContent = t("This is IMPOSSIBLE!");
   if (at(7.4)) {
-    $("cap").textContent = "WHYYY??";
+    $("cap").textContent = t("WHYYY??");
     play("storm");
   }
   if (Math.floor(was / 1.1) !== Math.floor(adT / 1.1) && adT < 7.4) play("hey");
@@ -664,7 +705,7 @@ const yourTurn = () => {
   only();
   W.c = stage;
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. Run over the sand, find the people under it, and give everybody something to do.</p><button class="go" id="st">Play it for real</button><div class="two"><button id="lv">Maps</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. Run over the sand, find the people under it, and give everybody something to do.")}</p><button class="go" id="st">${t("Play it for real")}</button><div class="two"><button id="lv">${t("Maps")}</button></div>`,
   );
   $("st").onclick = () => start(maps[0].id);
   $("lv").onclick = menu;
@@ -749,7 +790,7 @@ const tapped = (X: number, Y: number) => {
     W.first = W.first === p.site.id ? "" : p.site.id;
     if (W.first && p.site.folk) {
       /* whoever has the hammer comes to push */
-      float("Everybody push!", R.mid(W, p.cells[0])[0] + 0.5, R.mid(W, p.cells[0])[1] - 1.7, C.gold, 19);
+      float(t("Everybody push!"), R.mid(W, p.cells[0])[0] + 0.5, R.mid(W, p.cells[0])[1] - 1.7, C.gold, 19);
       for (const m of W.men)
         if (m.job === "build") {
           m.goal = null;
@@ -757,7 +798,7 @@ const tapped = (X: number, Y: number) => {
           m.think = 0;
         }
       pushT = time + 7;
-    } else if (W.first) float("This first!", R.mid(W, p.cells[0])[0], R.mid(W, p.cells[0])[1] - 1.7, C.gold, 19);
+    } else if (W.first) float(t("This first!"), R.mid(W, p.cells[0])[0], R.mid(W, p.cells[0])[1] - 1.7, C.gold, 19);
     for (const m of W.men) if (m.job === "carry" && !R.sum(m.load)) m.goal = null;
   }
 };
@@ -843,11 +884,11 @@ const say = (w: string) => {
 };
 /** Everything lies ready, and only the hammer is missing. */
 const ALL_THERE: Record<string, string> = {
-  bridge: "All is there for the bridge.",
-  ladder: "All is there for the ladder.",
-  door: "All is there for the door.",
-  tower: "All is there for the tower.",
-  well: "All is there for the well.",
+  bridge: t("All is there for the bridge."),
+  ladder: t("All is there for the ladder."),
+  door: t("All is there for the door."),
+  tower: t("All is there for the tower."),
+  well: t("All is there for the well."),
 };
 /** Since when everything lies ready somewhere and nobody builds. */
 let lull = { at: 0, id: "", n: 0 };
@@ -869,48 +910,53 @@ const word = (): string => {
       on = hands().filter((m) => m.job === "build").length,
       near = rock.front.some((c) => Math.hypot(R.mid(W, c)[0] - W.you.x, R.mid(W, c)[1] - W.you.y) < 2);
     if (rock.push < n && (time < pushT || near)) {
-      if (all < n) return `${n} have to push at once. Find more people first.`;
-      if (on + 1 < n) return `${n} have to push at once: you, and ${n - 1} with the job Build. Tap a face.`;
-      if (!near) return "Now push with them.";
+      if (all < n) return t("{n} have to push at once. Find more people first.", { n });
+      if (on + 1 < n)
+        return t("{n} have to push at once: you, and {more} with the job Build. Tap a face.", { n, more: n - 1 });
+      if (!near) return t("Now push with them.");
     }
   }
   /* gates: a plate that nobody can get to, and the first time what a plate is for */
   for (const p of plates()) {
     const m = R.onPost(W, p.site.id);
-    if (m && !p.open && !canReach(m, p)) return `${m.folk.name} is behind the gate. Stand on the plate, then it opens.`;
+    if (m && !p.open && !canReach(m, p))
+      return t("{name} is behind the gate. Stand on the plate, then it opens.", { name: t(m.folk.name) });
   }
   if (W.c.id === "m23" && !save.done.m23) {
     const p = W.places.find((p) => p.site.what === "gate")!,
       close = p.cells.some((c) => Math.hypot(R.mid(W, c)[0] - W.you.x, R.mid(W, c)[1] - W.you.y) < 2.6);
-    if (!R.known(W, p)) return close ? "A gate. Somewhere in the sand there is a plate for it." : "";
+    if (!R.known(W, p)) return close ? t("A gate. Somewhere in the sand there is a plate for it.") : "";
     if (!R.onPost(W, p.site.id)) {
-      if (!p.open && close) return "Somebody has to stand on the plate, or the gate is shut.";
+      if (!p.open && close) return t("Somebody has to stand on the plate, or the gate is shut.");
       if (stoodOn(W, p))
-        return hands().length
-          ? "It opens! Tap the plate: who stays here?"
-          : "It opens! But only while somebody stands here.";
+        return t(
+          hands().length
+            ? "It opens! Tap the plate: who stays here?"
+            : "It opens! But only while somebody stands here.",
+        );
     }
   }
   if (idle)
-    return `${idle} ${hands().length ? "Build it, or give somebody the job Build." : "Stand next to it and build."}`;
+    return `${idle} ${hands().length ? t("Build it, or give somebody the job Build.") : t("Stand next to it and build.")}`;
   const h = W.you,
     first = W.c.id === "m1",
     wait = W.places.find((p) => !p.done && R.known(W, p));
-  if (first && W.t < 9 && !W.men.some((m) => m.state === "up")) return "Drag to run. The sand flies away.";
+  if (first && W.t < 9 && !W.men.some((m) => m.state === "up")) return t("Drag to run. The sand flies away.");
   if (first && !save.done.m1) {
-    if (h.load.log && !R.sawKnown(W)) return "Logs. There must be a saw somewhere.";
-    if (h.load.log >= 4) return "Bring the logs to the saw.";
-    if (h.load.plank && wait) return "Planks. Bring them to the bridge.";
+    if (h.load.log && !R.sawKnown(W)) return t("Logs. There must be a saw somewhere.");
+    if (h.load.log >= 4) return t("Bring the logs to the saw.");
+    if (h.load.plank && wait) return t("Planks. Bring them to the bridge.");
     if (W.saw?.log && h.act !== "saw" && !W.men.some((m) => m.job === "saw"))
-      return "Somebody has to stand at the saw.";
-    if (wait && !W.saw?.plank && !R.sum(h.load) && W.t > 12) return "Trunks give logs. Just stand next to one.";
+      return t("Somebody has to stand at the saw.");
+    if (wait && !W.saw?.plank && !R.sum(h.load) && W.t > 12) return t("Trunks give logs. Just stand next to one.");
   }
   if (W.c.id === "m2" && !save.done.m2) {
     const m = hands().find((m) => m.job && !m.busy && m.stood > 6);
     if (m && told !== "wait") {
       told = "wait";
     }
-    if (m && told === "wait" && W.t < 80) return `${m.folk.name} has nothing to do. Tap the face for another job.`;
+    if (m && told === "wait" && W.t < 80)
+      return t("{name} has nothing to do. Tap the face for another job.", { name: t(m.folk.name) });
   }
   if (R.sum(h.load) >= R.CAP && h.load.stone && !wait && W.t > 20) return "";
   return "";
@@ -1056,8 +1102,8 @@ const hud = () => {
     },
     left = Math.max(0, W.c.time - W.t),
     n = R.missing(W);
-  put("clock", mmss(Math.ceil(left)));
-  put("miss", `${n}`);
+  put("clock", figures(mmss(Math.ceil(left))));
+  put("miss", figures(n));
   $("time").classList.toggle("late", left < 32);
   $("time").style.setProperty("--p", `${(100 * (1 - left / W.c.time)).toFixed(1)}%`);
   show("drop", mode === "play" && R.sum(W.you.load) > 0);
