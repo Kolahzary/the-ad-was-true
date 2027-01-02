@@ -307,9 +307,14 @@
         margin: 0;
         overflow-wrap: anywhere;
       }
-      /* an address to take by hand. Everything else lets a tap through to the tiles below */
-      #says.taken #said {
+      /* words alone let a tap through to the tiles below. A button needs its whole bar, or whoever just misses it opens
+         another game */
+      #says.asks,
+      #says.taken {
         pointer-events: auto;
+      }
+      /* an address to take by hand */
+      #says.taken #said {
         -webkit-user-select: all;
         user-select: all;
       }
@@ -1448,9 +1453,11 @@
         const box = document.getElementById("says"),
           button = box.querySelector("button");
         box.classList.toggle("quiet", !text);
-        box.classList.toggle("taken", text.startsWith("https:"));
         document.getElementById("said").textContent = text;
         button.hidden = !game || !send;
+        /* a tap that just misses the button must not open the game below. Words alone let it through */
+        box.classList.toggle("asks", !button.hidden);
+        box.classList.toggle("taken", text.startsWith("https:"));
         button.dataset.send = game;
         clearTimeout(quiet);
         if (text) quiet = setTimeout(() => say(""), ms);

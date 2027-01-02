@@ -6268,13 +6268,23 @@ const sends = async (page, check, look) => {
   check(!(await page.isVisible(SEND)), "a game that is not for them can be sent");
   await tile("save-the-dog", '[data-like="1"]').click();
   await look("sending asked");
-  check(
-    await page.evaluate(() => {
-      const r = document.getElementById("said").getBoundingClientRect();
-      return !document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest("#says");
-    }),
-    "the words after a heart catch the taps meant for the games",
-  );
+  /* five places in the dark bar: its corners and its words */
+  const caught = () =>
+    page.evaluate(() => {
+      const b = document.getElementById("says").getBoundingClientRect(),
+        w = document.getElementById("said").getBoundingClientRect();
+      return [
+        [b.left + 14, b.top + 14],
+        [b.right - 14, b.top + 14],
+        [b.left + 14, b.bottom - 14],
+        [b.right - 14, b.bottom - 14],
+        [w.left + w.width / 2, w.top + w.height / 2],
+      ].filter(([x, y]) => document.elementFromPoint(x, y)?.closest("#says")).length;
+    });
+  check((await caught()) === 5, "a tap beside the button opens the game below:", await caught());
+  const bar = await page.locator("#says").boundingBox();
+  await page.mouse.click(bar.x + 14, bar.y + bar.height - 14);
+  check(page.url().endsWith(`${SITE}index.html`) && (await page.isVisible(SEND)), "a tap beside the button leads to", page.url()); // prettier-ignore
   await page.click(SEND);
   let got = await sent();
   check(got[0]?.url === `${WEB}save-the-dog/` && got[0].title === "Save the dog", "sent after a heart:", got);
@@ -6319,6 +6329,7 @@ const sends = async (page, check, look) => {
     await tile("save-the-dog", "[data-send]").click();
     check((await sent()).at(-1) === `${WEB}save-the-dog/`, how, "the link is not copied");
     check((await said()).includes("copied"), how, "it doesn't say that the link is copied:", await said());
+    check((await caught()) === 0, how, "words alone catch the taps meant for the games:", await caught());
   }
   await look("sending copied");
   /* not even that: the address stays long enough to be taken by hand */
