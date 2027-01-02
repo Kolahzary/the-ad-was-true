@@ -1453,13 +1453,13 @@ const sponges = async (page, check, look) => {
       "all-together",
       "Too little is left to lift the violet duck, and the door stays shut. Start over.",
       [
-        [324, 138],
-        [322, 224],
+        [280, 100],
+        [300, 160],
+        [316, 226],
       ],
       [
-        [286, 94],
-        [312, 160],
-        [320, 226],
+        [324, 138],
+        [322, 224],
       ],
     ],
   ]) {
@@ -1476,7 +1476,8 @@ const sponges = async (page, check, look) => {
       if (now && now !== all.at(-1)) all.push(now);
     }
     check(all.at(-1)?.includes(words), id, "should say", words, "and says", all.join(" / "));
-    check(!all.some((s) => s.includes("still earth")), id, "sends somebody on digging for nothing:", all.join(" / "));
+    const wrong = all.filter((s) => !s.includes(words) && /still earth|another way/.test(s));
+    check(!wrong.length, id, "sends somebody on digging for nothing:", wrong.join(" / "));
     await look(`${id} says it in time`);
   }
 };

@@ -567,17 +567,37 @@ const shaft = (g, x, from, to) => {
   /* dug only as far as the sponge: whoever digs on below it digs for nothing, so it is said before that */
   const above = said("the-short-way", [110, 112, 108, 218], 9);
   ok(above === around, "the sponge is full, the earth below it is still there, and it says", above);
-  const gulp = said("a-gulp-each", [146, 108, 60, 140, 48, 186], 12);
-  ok(/earth/.test(gulp), "the nearest way doesn't lead past the full sponge, and it says", gulp);
+  /* and where the sponge has to be full, or the way doesn't lead past it, nothing is wrong yet */
+  for (const [id, n] of [
+    ["thirsty", [70, 116, 62, 206]],
+    ["leaky-bucket", [66, 130, 66, 233]],
+    ["a-gulp-each", [146, 108, 60, 140, 48, 186]],
+  ]) {
+    const text = said(id, n, 12);
+    ok(/earth/.test(text), id, "the sponge is full as it should be, and it says", text);
+  }
   /* the little pond is gone, and only the violet duck could open the way down. Nobody has dug below its door yet */
-  const gone = said("all-together", [324, 138, 322, 224], 6, [286, 94, 312, 160, 320, 226], 12),
-    there = said("all-together", [324, 138, 322, 224], 12);
-  ok(
-    gone === "Too little is left to lift the violet duck, and the door stays shut. Start over.",
-    "nothing can lift the violet duck any more, and it says",
-    gone,
-  );
-  ok(!/Start over/.test(there), "the little pond can still lift the violet duck, and it says", there);
+  const LAVA_OUT = [324, 138, 322, 224];
+  for (const [how, ...todo] of [
+    ["the lava first", LAVA_OUT, 6, [286, 94, 312, 160, 320, 226], 12],
+    ...[13, 20, 27, 34].map((s) => ["the pond first", [280, 100, 300, 160, 316, 226], 4, LAVA_OUT, s]),
+  ]) {
+    const gone = said("all-together", ...todo);
+    ok(
+      gone === "Too little is left to lift the violet duck, and the door stays shut. Start over.",
+      how,
+      "nothing can lift the violet duck any more, and it says",
+      gone,
+    );
+  }
+  for (const [how, ...todo] of [
+    ["the pond is full", LAVA_OUT, 12],
+    /* a part of it still lies above the duck, and a short tunnel from there lifts it */
+    ["a part of the pond is left", [292, 98, 318, 150, 320, 226], 10, LAVA_OUT, 20],
+  ]) {
+    const there = said("all-together", ...todo);
+    ok(/earth/.test(there), how, "and can still lift the violet duck, and it says", there);
+  }
   /* and nobody who is on a way that wins is told to start over */
   for (const l of levels.filter((l) => l.ducks || l.sponges)) {
     const g = new Dig(l),

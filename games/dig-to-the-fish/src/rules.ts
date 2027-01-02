@@ -559,6 +559,24 @@ export class Dig {
     }
     return !this.cells[Math.round(this.y[n] / CELL) * GX + Math.round(this.x[n] / CELL)];
   }
+  /** Does this sponge keep water out of a bowl where it would be lost, an empty one or a duck's? */
+  private guards({ bar: [ax, ay, bx, by, r] }: Sponge) {
+    const { earth, rock, crust } = this,
+      gap: Shape = { bar: [ax, ay, bx, by, r + CELL] },
+      seen = new Uint8Array(GX * GY),
+      next = Array.from(seen, (_, k) => k).filter((k) => inside(gap, (k % GX) * CELL, Math.floor(k / GX) * CELL) > 0),
+      lost = [...(this.level.empty ?? []), ...(this.level.ducks ?? [])].map(
+        (q) => Math.round((q.y + q.h / 2) / CELL) * GX + Math.round(q.x / CELL),
+      );
+    for (const k of next) seen[k] = 1;
+    for (let k = next.pop(); k !== undefined; k = next.pop())
+      for (const n of [k % GX ? k - 1 : -1, k % GX < GX - 1 ? k + 1 : -1, k - GX, k + GX])
+        if (n >= 0 && n < seen.length && !seen[n] && Math.max(earth[n], rock[n], crust[n]) <= TIGHT) {
+          seen[n] = 1;
+          next.push(n);
+        }
+    return lost.some((k) => seen[k]);
+  }
   /** The drops at these corners of the grid, in ponds: what lies together, and how high it stands. */
   private ponds(from: number[]) {
     const { solid, washed } = this,
@@ -620,7 +638,7 @@ export class Dig {
         dry.every((f) => {
           const top = this.climb(f.x, f.y - 10, open);
           return (
-            ponds.reduce((n, { at, row }) => n + (at.some((k) => top[k] >= row - 1) ? at.length : 0), 0) >= this.need[0]
+            ponds.reduce((n, { at, row }) => n + (at.some((k) => top[k] >= row) ? at.length : 0), 0) >= this.need[0]
           );
         }),
       fat = (this.level.sponges ?? []).filter((_, i) => this.full[i] >= 0),
@@ -645,8 +663,11 @@ export class Dig {
       return "stone";
     /* the same door, in a level without sponges or as long as they are dry */
     if (doors.length && !runs(free) && runs((k) => free(k) || door(k))) return "gate";
-    /* whoever digs on takes the nearest way, and that may lead to the other side of a full sponge */
-    if (fat.length && big.length) {
+    /* whoever digs on takes the nearest way, and that may lead to the other side of a full sponge. Where a bowl lies behind it in which water
+       would be lost, the sponge is full on purpose, and nobody wants to go there */
+    const shut = fat.filter((q) => !this.guards(q)),
+      past = (k: number) => shut.some((s) => inside(s, (k % GX) * CELL, Math.floor(k / GX) * CELL) > -CELL);
+    if (shut.length && big.length) {
       const least = (open: (k: number) => boolean) => {
           const seen = new Uint8Array(GX * GY);
           let edge = big.flatMap((pond) => pond.at),
@@ -666,7 +687,7 @@ export class Dig {
           return Infinity;
         },
         way = (k: number) => free(k) || door(k);
-      if (least((k) => way(k) || wet(k)) < least(way) && runs(way)) return "around";
+      if (least((k) => way(k) || past(k)) < least(way) && runs(way)) return "around";
     }
     return "earth";
   }
