@@ -190,7 +190,7 @@ ok(W.move(B, W.begin(W.draw(1)), "gallery") === null, "a room before the time");
     },
     colours = { loves: "yellow", hates: "red", sash: "blue" },
     is = (l, how, ...words) => ok(l.how === how && words.every((w) => l.t.includes(w)), "the end card says", l, "not", how, words); // prettier-ignore
-  is(asked("coat", ["0.laundry", "0.kitchen"], colours), "missed", "The gallery, Monday", "yellow");
+  is(asked("coat", ["0.laundry", "0.kitchen"], colours), "missed", "The picture gallery, Monday", "yellow");
   ok(!asked("coat", ["0.laundry"], colours).t.includes("red"), "the laundry was not walked past");
   is(asked("coat", ["0.gallery"], colours), "notebook", "yellow");
   ok(!asked("coat", ["0.gallery"], colours).t.includes("red"), "nobody was in the laundry");
