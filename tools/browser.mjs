@@ -170,6 +170,7 @@ const last = (page) => page.evaluate(() => JSON.parse(localStorage.lastGame ?? "
 const play = async (page, game) => {
   if (game === "picnic-panic") {
     /* no menu here: the first wave comes when something is built, later ones wait for the button */
+    await page.waitForFunction(() => window.picnic);
     if (await page.locator("#pGo").isVisible()) await page.click("#pGo");
     await page.evaluate(() => {
       const i = picnic.G.tw.indexOf(null);
