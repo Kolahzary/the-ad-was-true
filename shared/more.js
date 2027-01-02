@@ -9,3 +9,25 @@ export const waiting = (done, order, sets) => {
     begins = sets.slice(0, -1).map((_, i) => sets.slice(0, i + 1).reduce((a, b) => a + b));
   return begins.includes(next) && !order.slice(next).some(has) ? order.length - next : 0;
 };
+
+/** How many levels the game had when this player finished it: all of them, or all but the newest sets. 0: they have gone on with newer ones since.
+ *  undefined: never finished. */
+export const finishedAt = (done, order, sets) => {
+  const next = order.findIndex((id) => !done?.[id]);
+  if (order.length && next < 0) return order.length;
+  const n = waiting(done, order, sets);
+  return n ? order.length - n : sets.length > 1 && next >= sets[0] ? 0 : undefined;
+};
+
+/** The levels won in one game. entry: what lib/levels.json has for it. */
+export const wonIn = (store, game, { save, levels }) => {
+  let kept;
+  try {
+    kept = JSON.parse(store[save] || "null");
+  } catch {
+    /* a save that can't be read */
+  }
+  const won = kept?.done ?? kept?.stars;
+  /* the first picnic is older than the other tables, and its win is kept under a name of its own */
+  return game === "picnic-panic" && store.picnicBest > 0 ? { ...won, [levels[0][0]]: 1 } : won;
+};

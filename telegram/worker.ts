@@ -54,7 +54,14 @@ const asked = async (request: Request, env: Env) => {
   const reply = (status: number, body: object = {}) =>
     Response.json(body, { status, headers: { "access-control-allow-origin": new URL(env.SITE).origin } });
   if (!env.BOT_TOKEN) return { no: reply(503) };
-  let q = null as { data?: unknown; game?: unknown; games?: unknown; do?: unknown; lang?: unknown } | null;
+  let q = null as {
+    data?: unknown;
+    game?: unknown;
+    games?: unknown;
+    done?: unknown;
+    do?: unknown;
+    lang?: unknown;
+  } | null;
   try {
     const text = await request.text();
     if (text.length < 10000) q = JSON.parse(text) as typeof q;
@@ -86,7 +93,7 @@ const switched = async (request: Request, world: Env) => {
   const { no, q, user, env, reply } = await asked(request, world);
   if (no) return no;
   if (q.do !== "on" && q.do !== "off" && q.do !== "is") return reply(400);
-  const on = await news(env, user, q.do, q.games);
+  const on = await news(env, user, q.do, q.games, q.done);
   return on === undefined ? reply(503) : reply(200, { on });
 };
 /** Somebody has chosen a language in Settings: from now on the bot speaks it too. */

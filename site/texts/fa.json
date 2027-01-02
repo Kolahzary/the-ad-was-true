@@ -213,7 +213,7 @@
   "Our Telegram bot can write to you when there are new levels or games. One message a week at most.": "ربات تلگراممون می‌تونه وقتی مرحله یا بازی جدیدی هست بهت پیام بده. حداکثر هفته‌ای یه پیام.",
   "Get news in Telegram": "خبرها رو توی تلگرام بگیر",
   "What is kept for this?": "برای این چی نگه داشته می‌شه؟",
-  "Your Telegram number and which games you play, so that the bot can write to you about them. No name, no stars, no levels. It is kept in the European Union, at Cloudflare. Switch it off here or in the chat, and it is deleted at once.": "شماره‌ی کاربری تلگرامت و این‌که چه بازی‌هایی می‌کنی، تا ربات بتونه درباره‌شون بهت پیام بده. نه اسم، نه ستاره، نه مرحله. توی اتحادیه‌ی اروپا، پیش کلودفلر نگه داشته می‌شه. این‌جا یا توی چت خاموشش کن تا فوری پاک بشه.",
+  "Your Telegram number, which games you play and which you have finished, so that the bot can write to you about them. No name, no stars, no levels. It is kept in the European Union, at Cloudflare. Switch it off here or in the chat, and it is deleted at once.": "شماره‌ی کاربری تلگرامت و این‌که چه بازی‌هایی می‌کنی و کدوم‌ها رو تموم کردی، تا ربات بتونه درباره‌شون بهت پیام بده. نه اسم، نه ستاره، نه مرحله. توی اتحادیه‌ی اروپا، پیش کلودفلر نگه داشته می‌شه. این‌جا یا توی چت خاموشش کن تا فوری پاک بشه.",
   "Keep the best of both": "بهترین‌های هر دو بمونه",
   "Cancel": "انصراف",
   "Back to the games": "برگشت به بازی‌ها",

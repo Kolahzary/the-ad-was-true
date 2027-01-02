@@ -105,30 +105,23 @@
     },
     /** How many new levels wait in games that somebody had finished, { game: n }. The start page shows it after everything else, so nobody waits. */
     waiting: async () => {
-      const [{ waiting }, all] = await Promise.all([
+      const [{ waiting, wonIn }, all] = await Promise.all([
           import(new URL("more.js", lib).href),
           fetch(new URL("levels.json", lib)).then((r) => r.json()),
         ]),
         out = {};
-      for (const [game, { save, sets, levels }] of Object.entries(all)) {
-        let kept;
-        try {
-          kept = JSON.parse(localStorage[save] || "null");
-        } catch {
-          /* a save that can't be read */
-        }
+      for (const [game, entry] of Object.entries(all)) {
         /* an older list of levels has no sets */
-        let won = kept?.done ?? kept?.stars;
-        /* the first picnic is older than the other tables, and its win is kept under a name of its own */
-        if (game === "picnic-panic" && localStorage.picnicBest > 0) won = { ...won, [levels[0][0]]: 1 };
-        const n =
-          won &&
-          sets &&
-          waiting(
-            won,
-            levels.map(([id]) => id),
-            sets,
-          );
+        const { sets, levels } = entry,
+          won = wonIn(localStorage, game, entry),
+          n =
+            won &&
+            sets &&
+            waiting(
+              won,
+              levels.map(([id]) => id),
+              sets,
+            );
         if (n) out[game] = n;
       }
       return out;
@@ -514,8 +507,9 @@ addEventListener("click", (e) => {
         link();
       }
     };
-    /** More levels for a game, please. Says what came of it: noted, enough for today, or anything else when it didn't work. */
-    between.wish = async (game) => {
+    /** More levels for a game, please. Says what came of it: noted, enough for today, or anything else when it didn't work.
+        asked: Telegram has just asked them whether the bot may write. */
+    between.wish = async (game, asked) => {
       const { telegramData: data, telegram: version } = sessionStorage;
       try {
         const got = await fetch("https://the-ad-was-true-bot.sasuke.workers.dev/wish", {
@@ -527,6 +521,7 @@ addEventListener("click", (e) => {
         /* whoever came by a link to a game has never written to the bot: then Telegram asks them whether it may write */
         if (
           is === "noted" &&
+          !asked &&
           parseFloat(version) >= 6.9 &&
           !/"allows_write_to_pm":true/.test(new URLSearchParams(data).get("user"))
         )

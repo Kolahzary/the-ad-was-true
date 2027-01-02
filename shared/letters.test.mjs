@@ -1,6 +1,6 @@
 // The switch "Write to me when there is something new" and what the bot calls new. Part of shared/test.mjs.
 import { fresh } from "./fresh.js";
-import { ON, games, letters } from "./letters.js";
+import { ON, finished, games, letters } from "./letters.js";
 import { collect } from "./progress.js";
 
 const LEVELS = {
@@ -71,6 +71,11 @@ export const testLetters = async (ok) => {
   ok(same(games(store, LEVELS), ["pins", "army-and-gates", "picnic-panic"]), "has begun", games(store, LEVELS));
   ok(!games({ pins: "{", path: "null" }, LEVELS).length, "a broken save is a game somebody plays");
 
+  ok(same(finished(store, LEVELS), { "picnic-panic": 1 }), "has finished", finished(store, LEVELS));
+  const sets = { pins: { ...LEVELS.pins, sets: [1, 1] } };
+  ok(same(finished(store, sets), { pins: 1 }), "had finished before it got more", finished(store, sets));
+  ok(!Object.keys(finished({ pins: "{" }, sets)).length, "a broken save is a finished game");
+
   let asked = [],
     answer = () => Response.json({ on: true }),
     yes = true;
@@ -89,13 +94,18 @@ export const testLetters = async (ok) => {
   yes = true;
   answer = () => Response.json({ on: true });
   ok((await all.begin()) === true && store[ON], "a yes doesn't switch it on");
-  ok(same(asked, [{ do: "on", games: ["pins", "army-and-gates", "picnic-panic"] }]), "it says", asked);
+  ok(
+    same(asked, [{ do: "on", games: ["pins", "army-and-gates", "picnic-panic"], done: { "picnic-panic": 1 } }]),
+    "it says",
+    asked,
+  );
   ok(!Object.keys(collect(store)).includes(ON), "the switch travels with the progress");
   /* a game more */
   store.path = '{"done":{"snow":2}}';
   asked = [];
   await all.look();
   ok(asked[0].do === "is" && asked[0].games.includes("path"), "a game begun since is not told", asked);
+  ok(asked[0].done.path === 1, "a game finished since is not told", asked);
   /* no internet, too old, an answer to something else: it stays as it was */
   for (const [what, is] of [
     ["no internet", () => { throw new TypeError("no internet"); }], // prettier-ignore
@@ -113,7 +123,7 @@ export const testLetters = async (ok) => {
   answer = () => Response.json({ on: true });
   ok((await all.look()) === true && store[ON], "switched on in the chat, and the page says off");
   ok(
-    !asked[0].games.length && asked[1]?.games.length === 4 && asked.length === 2,
+    !asked[0].games.length && !asked[0].done && asked[1]?.games.length === 4 && asked.length === 2,
     "after a yes in the chat it says",
     asked,
   );
