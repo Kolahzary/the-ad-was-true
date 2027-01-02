@@ -249,6 +249,13 @@ for (const f of levels) {
       ok(/^Too early: You came down before the runway/.test(says(one, foot)), "before the runway", far, a, says(one, foot)); // prettier-ignore
       ok(/^Too early: You came down before the strip/.test(says(two, sack)), "before the strip", far, a, says(two, sack)); // prettier-ignore
     }
+  /* in the tunnel and in the barn, too: what one is in already is not in the way */
+  for (const id of ["station", "barn"])
+    for (const far of [45, 70, 90]) {
+      const f = levels.find((l) => l.id === id),
+        p = drop(f, f.runways[0], far, -0.1);
+      ok(/^Too early: You came down before the/.test(says(p, f)), id, far, says(p, f));
+    }
   /* harder than wheels can take, far away, without petrol, too slow, or something really in the way: as before */
   const hard = drop(foot, goal(foot), 60, -0.58, { v: 160 }),
     far = drop(foot, goal(foot), 160, -0.3),
