@@ -17,12 +17,17 @@ export const parts = async (n, args = [], { file = "test.mjs", quiet = 360 } = {
           let text = "",
             todo = [],
             stopped = false,
-            timer;
+            timer = 0;
           const alive = () => {
             clearTimeout(timer);
             timer = setTimeout(() => {
-              stopped = true;
-              p.kill("SIGKILL");
+              /* whoever waits here may have been busy for so long, and not the part: first hear what it has said meanwhile */
+              const mine = timer;
+              setImmediate(() => {
+                if (timer !== mine) return;
+                stopped = true;
+                p.kill("SIGKILL");
+              });
             }, quiet * 1000);
           };
           alive();
@@ -36,6 +41,7 @@ export const parts = async (n, args = [], { file = "test.mjs", quiet = 360 } = {
           });
           p.on("close", (code, signal) => {
             clearTimeout(timer);
+            timer = 0;
             const why = stopped ? `was stopped, it finished nothing for ${quiet} seconds` : `was ended by ${signal}`;
             done({
               code,

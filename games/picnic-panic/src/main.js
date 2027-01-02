@@ -459,7 +459,7 @@ const fresh = (kept) => {
 };
 const frame = (now) => {
   const took = (now - prev) / 1000 || 0,
-    dt = Math.min(0.05, took);
+    dt = Math.max(0, Math.min(0.05, took));
   prev = now;
   if (!ui.modal) {
     ui.t += dt;
