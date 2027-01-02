@@ -192,7 +192,7 @@ export const makeDish = (
       off[k][1] -= y;
     }
   };
-  /** Nothing gets lost under the edge of the table. */
+  /** Nothing gets lost under the edge of the table. True if something had to be pushed back. */
   const keepIn = (k: number) => {
     let a = 1e9,
       b = 1e9,
@@ -211,6 +211,7 @@ export const makeDish = (
     const x = fit(a, c, area.x + 3, area.x + area.w - 3),
       y = fit(b, d, area.y + 3, area.y + area.h - 3);
     if (x || y) shift(k, x, y, true);
+    return !!(x || y);
   };
   const join = (a: number, b: number) => {
     /* the smaller one goes to the larger one */
@@ -250,10 +251,16 @@ export const makeDish = (
     }
     if (some) {
       on.play("click");
-      keepIn(k);
-      if (whole()) finish();
+      if (whole()) {
+        keepIn(k);
+        finish();
+      } else settle(k);
     }
     return some;
+  };
+  /** Back onto the table, and there it may fit as well. */
+  const settle = (k: number) => {
+    if (keepIn(k)) click(k);
   };
   const whole = () => {
     for (let i = 0; i < n; i++)
@@ -282,7 +289,7 @@ export const makeDish = (
     }
     spin = { g: k, x, y, a: -1 };
     on.play("turn");
-    if (!click(k)) keepIn(k);
+    if (!click(k)) settle(k);
   };
   /** Where a piece is on the screen, and how it is turned. */
   const seen = (i: number): [number, number, number] => {
@@ -345,7 +352,7 @@ export const makeDish = (
     if (!grab.moved) return lose ? undefined : tap(i);
     if (!click(group[i])) {
       on.play("lay");
-      keepIn(group[i]);
+      settle(group[i]);
     }
   };
   /** The next pair that belongs together: the larger heap, and what is brought to it. */
