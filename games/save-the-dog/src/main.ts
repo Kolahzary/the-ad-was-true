@@ -1202,7 +1202,8 @@ const WHAT: Record<string, [string, string]> = {
   squashed: ["Squashed", "Squashed"],
   bomb: ["Too close to the bomb", "Too close to the bomb"],
 };
-/** A line lies above one of them, also where only its middle does. One that only shuts a hole in the floor is no roof. */
+/** A line lies above one of them, also where only its middle does. One that only shuts a hole in the floor is no roof, and neither is what
+ *  lies where nobody may draw: it fell there. */
 const roofed = () =>
   sim.strokes.some((k) =>
     k.world.some((a, i, all) => {
@@ -1210,7 +1211,8 @@ const roofed = () =>
         n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 20) || 1;
       return Array.from({ length: n + 1 }, (_, q) => [a.x + ((b.x - a.x) * q) / n, a.y + ((b.y - a.y) * q) / n]).some(
         ([x, y]) =>
-          sim.dogs.some((d) => Math.abs(x - d.position.x) < 50 && y > d.position.y + 10 && y < d.position.y + 110),
+          sim.dogs.some((d) => Math.abs(x - d.position.x) < 50 && y > d.position.y + 10 && y < d.position.y + 110) &&
+          !sim.forbidden.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h),
       );
     }),
   );
