@@ -1,6 +1,7 @@
 // Everything somebody has saved as one piece of text, and back. The settings page has it built in, because in the app that page
 // also has to work next to an older version of the games. No page needed.
 // The text: ADTRUE1- and a dot, between them { at, saves } as JSON, packed with deflate (which also notices damage) and written in base64.
+import { again } from "./again.js";
 
 /** A sentence for the player, in the language of the page: t() in texts.ts does the same. */
 export const t = (english, values = {}) =>
@@ -348,10 +349,17 @@ const better = (key, a, b, was) => {
   if (key === "court" && plain(a.week) && plain(b.week)) out.week = further(key, a.week, b.week, was?.week);
   return out;
 };
+/** The same save, with the stars that an older version has thrown away, see again.js. */
+const whole = (text) => {
+  if (!text?.includes('"won-')) return text;
+  const s = JSON.parse(text),
+    done = again(s);
+  return equal(done, s.done ?? {}) ? text : JSON.stringify({ ...s, done });
+};
 /** The best of both. Where neither is better, what is in mine. */
 export const both = (mine, other, once = {}) =>
   every(mine, other, (a, b, k) =>
-    a === b ? a : JSON.stringify(better(k, JSON.parse(a), JSON.parse(b), once[k] && JSON.parse(once[k]))),
+    whole(a === b ? a : JSON.stringify(better(k, JSON.parse(a), JSON.parse(b), once[k] && JSON.parse(once[k])))),
   );
 /** Two devices that had the same once: what only one of them changed or deleted since is taken from that one. */
 export const weave = (once, mine, other) => {
@@ -363,7 +371,7 @@ export const weave = (once, mine, other) => {
         : other[k] === once[k]
           ? mine[k]
           : both({ [k]: mine[k] }, { [k]: other[k] }, once)[k];
-    if (v !== undefined) out[k] = v;
+    if (v !== undefined) out[k] = whole(v);
   }
   return out;
 };

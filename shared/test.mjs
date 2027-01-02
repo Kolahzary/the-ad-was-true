@@ -618,6 +618,34 @@ for (const [src, want] of [
       ok(!("late-kin" in got) && got.done.kin === 2 && got.game === null, "a newer town that was won is back", got);
     }
   }
+  /* an app up to 1.20 throws the stars of newer towns away. They stand a second time beside `done`, and come back from there: with what that
+     app has changed, whoever asks, and the most stars of two */
+  {
+    const { again, twice } = await import("./again.js"),
+      won = doctor({ done: { mill: 2, kin: 3 }, "won-kin-3": true }),
+      after = doctor({ done: { mill: 3 }, "won-kin-3": true }),
+      less = doctor({ done: { kin: 1, stub: 2 }, "won-kin-1": true, "won-stub-2": true }),
+      go = (...a) => JSON.parse(weave(...a.map((v) => ({ doctor: JSON.stringify(v) }))).doctor).done;
+    for (const got of [go(won, won, after), go(won, after, won)])
+      ok(got.kin === 3 && got.mill === 3, "the stars of a newer town are gone", got);
+    for (const got of [go({}, after, less), go({}, less, after)])
+      ok(got.kin === 3 && got.stub === 2 && got.mill === 3, "two devices together have", got);
+    const q = { done: { kin: 1 } };
+    twice(q, "the-last-one", 2);
+    twice(q, "kin", 3);
+    ok(JSON.stringify(again(q)) === '{"kin":3,"the-last-one":2}' && q.done.kin === 1, "the stars are", again(q));
+    for (const q of [
+      null,
+      undefined,
+      {},
+      { done: null },
+      { "won-kin-3": "yes" },
+      { "won-kin-7": true },
+      { "won-": true },
+    ])
+      ok(JSON.stringify(again(q)) === "{}", "stars out of nothing", q);
+    ok(collect({ doctor: JSON.stringify(won) }).doctor, "a win that stands twice stays behind");
+  }
   /* damaged here, one town under the name of another: the good one from there */
   for (const there of [{ game: visit("mill") }, { game, "game-mill": visit("mill") }])
     stands("doctor", doctor({ game, "game-mill": visit("market") }), doctor(there), {

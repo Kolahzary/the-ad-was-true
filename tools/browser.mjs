@@ -7389,6 +7389,112 @@ const inStep = async (page, check, look) => {
   }
 };
 
+/** The plague doctor on the website, linked with the app as it was released last. Up to 1.20 that app throws the stars of newer towns away as soon as it
+ *  saves, and joins two saves in its own way. Both play, and all stars stay on the website. */
+const olderApp = async (page, check, look) => {
+  const { version, read } = await lastVersion(),
+    { w, join: known } = await together(),
+    there = await page.context().browser().newContext({ viewport: page.viewportSize(), serviceWorkers: "block" });
+  await known(page.context());
+  await there.route(`${APP}**`, async (r) => {
+    const { pathname, searchParams } = new URL(r.request().url()),
+      file = pathname.slice(1);
+    if (file === "app/step")
+      return r.fulfill({ contentType: "application/json", body: await (await w.ask(searchParams.get("v"))).text() });
+    if (file.startsWith("app/")) return r.fulfill({ json: { built: version, playing: version, auto: true, list: [] } });
+    const was = read(file);
+    /* like the app: nothing goes online but through it */
+    return was
+      ? r.fulfill({
+          contentType: TYPES[extname(file)],
+          body: was,
+          headers: { "content-security-policy": "connect-src 'self'" },
+        })
+      : r.fulfill({ status: 404 });
+  });
+  const app = await there.newPage(),
+    wins = async (p, place, id) => {
+      await p.goto(`${place}the-plague-doctor/index.html`);
+      await p.waitForFunction(() => window.doctor?.mode);
+      const mode = await p.evaluate((id) => {
+        doctor.start(id, true);
+        /* the last night, and nobody gets a cup any more */
+        doctor.state.night = doctor.town.nights - 1;
+        const give = document.getElementById("give");
+        for (let i = 0; i < 2000 && doctor.mode === "night"; i++) {
+          (give.dataset.end ? give : document.getElementById("moon")).click();
+          doctor.tick(0.1);
+        }
+        return doctor.mode;
+      }, id);
+      check(mode === "end", `${id} doesn't end, but is in the`, mode);
+    },
+    /* the start page brings both together */
+    meets = async (p, place, ...ids) => {
+      await p.goto(`${place}index.html`);
+      for (const id of ids)
+        await soon(p, check, `${place} doesn't hear of ${id}`, () =>
+          p.evaluate((id) => JSON.parse(localStorage["in-step"]).saves.doctor.includes(id), id),
+        );
+    },
+    site = `${origin}${SITE}`;
+  app.on("pageerror", (e) => check(false, `page error in version ${version}:`, e.message));
+  app.setDefaultTimeout(40000);
+  for (const p of [page, app]) await p.addInitScript(() => (localStorage["level-results"] = "no"));
+  try {
+    await page.goto(home);
+    await page.evaluate(() => (localStorage.doctor = '{"done":{"mill":2},"seen":true}'));
+    await wins(page, site, "kin");
+    await page.goto(`${site}settings.html`);
+    await page.click("#begin");
+    await said(page, "Linked");
+    const code = await page.inputValue("#link");
+    await app.goto(`${APP}settings.html`);
+    await app.fill("#other", code);
+    await app.click("#join");
+    await app.click("#yes");
+    await said(app, "Linked");
+    check(/won-kin-3/.test(await app.evaluate(() => localStorage.doctor)), "the app doesn't get the new town");
+    /* only the app plays: the website takes its copy as it is */
+    await wins(app, APP, "market");
+    await look("the app");
+    const inApp = await app.evaluate(() => localStorage.doctor);
+    await meets(app, APP, "market");
+    await meets(page, site, "market");
+    const first = JSON.parse(await stars(page, "doctor"));
+    check(
+      first.kin === 3 && first.market === 3,
+      `version ${version} saved ${inApp}, and the website has`,
+      JSON.stringify(first),
+    );
+    /* both play, and the app is the one that joins them */
+    await wins(page, site, "stub");
+    await wins(app, APP, "harbour");
+    await meets(page, site, "stub");
+    await meets(app, APP, "stub", "harbour");
+    await wins(app, APP, "castle");
+    await meets(app, APP, "castle");
+    await meets(page, site, "castle");
+    const all = { mill: 2, kin: 3, market: 3, stub: 3, harbour: 3, castle: 3 },
+      last = JSON.parse(await stars(page, "doctor"));
+    check(
+      Object.entries(all).every(([id, n]) => last[id] >= n),
+      "after both have played, the website has",
+      JSON.stringify(last),
+    );
+    await page.goto(`${site}the-plague-doctor/index.html`);
+    await page.waitForFunction(() => window.doctor?.mode === "menu");
+    check(
+      (await page.textContent("#total")).endsWith("17 of 72 stars"),
+      "the menu says",
+      await page.textContent("#total"),
+    );
+    await look("the website");
+  } finally {
+    await there.close();
+  }
+};
+
 /** Devices are linked, and somebody is in the middle of a level. Neither another window with the same game nor news from another device throws
  *  them out of it, and what was won on both sides is there in the end. In the list the game then starts again with it. The gears save in the
  *  middle of a level, the code is the same for every game. */
@@ -11341,6 +11447,8 @@ for (const size of SIZES) {
     jobs.push({ run: (b) => visit(b, "signs", size, false, signs) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "torn book", size, false, tornBook) });
   if (games.includes("the-plague-doctor")) jobs.push({ run: (b) => visit(b, "one roof", size, false, oneRoof) });
+  if (games.includes("the-plague-doctor") && size === SIZES[0])
+    jobs.push({ run: (b) => visit(b, "linked with the last release", size, false, olderApp) });
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "neighbours", size, false, neighbours) });
   if (games.includes("keep-them-warm")) jobs.push({ run: (b) => visit(b, "wind turns", size, false, windTurns) });
   if (games.includes("keep-them-warm"))
