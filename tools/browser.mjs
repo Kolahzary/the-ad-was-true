@@ -1094,6 +1094,18 @@ const twoFingers = async (page, check, look) => {
   await restsInPause(page, check, () => slide2.stats().frame);
 };
 
+/** Quiet nights at sea: a finger that takes somebody from one bed to another. */
+const overBeds = async (page) => {
+  const client = await page.context().newCDPSession(page),
+    touch = (type, ...touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints });
+  return async (from, to) => {
+    const [a, b] = await page.evaluate((beds) => beds.map((n) => ship.at(n)).map(([x, y]) => ({ x, y })), [from, to]);
+    await touch("touchStart", a);
+    await touch("touchMove", { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    await touch("touchMove", b);
+    await touch("touchEnd");
+  };
+};
 /** Quiet nights at sea: Alfons snores, and two beds are free in three cabins. Then the first week with money, once won and once without soup. */
 const gumAndNoise = async (page, check, look) => {
   await page.goto(`${origin}${SITE}quiet-nights/index.html`);
@@ -1112,10 +1124,7 @@ const gumAndNoise = async (page, check, look) => {
       await page.evaluate((id) => ship.start(id), id);
       await page.waitForFunction(() => ship.mode === "plan");
     },
-    /* a tap on somebody and a tap on a bed */
-    move = async (from, to) => {
-      for (const bed of [from, to]) await page.touchscreen.tap(...(await page.evaluate((b) => ship.at(b), bed)));
-    },
+    move = await overBeds(page),
     buy = (i, good) => page.click(`#shop [data-i="${i}"][data-good="${good}"]`),
     goodNight = async () => {
       await page.click("#sleep");
@@ -1163,12 +1172,26 @@ const gumAndNoise = async (page, check, look) => {
   s = await now();
   check(s.bad === 0 && s.card === "The harbour!", "three evenings, three changes:", JSON.stringify(s));
   check((await page.evaluate(() => ship.save.done.snores)) === 3, "stars after no bad night");
-
-  await begin("gum");
+  await look("the next week");
+  await page.click("#nx");
+  await page.waitForFunction(() => ship.mode === "plan" && ship.week.id === "gum");
   check(!(await fits()), "the money week doesn't fit:", await fits());
   s = await now();
   check(s.purse === "5→4" && s.ill === 2, "begins with", JSON.stringify(s));
   await look("gum or a new one");
+  check(
+    await page.evaluate(() => {
+      const purse = document.getElementById("purse"),
+        r = purse.getBoundingClientRect();
+      return [...purse.children].every((e) => {
+        const q = e.getBoundingClientRect();
+        return q.left >= r.left && q.right <= r.right && q.top >= r.top && q.bottom <= r.bottom;
+      });
+    }),
+    "the purse is too small for what is in it",
+  );
+  await page.click("#purse");
+  check((await now()).say.startsWith("Whoever sleeps well earns a coin"), "the purse says", (await now()).say);
   await buy(2, 1);
   check((await now()).purse === "1→1", "a new porthole costs:", (await now()).purse);
   await buy(3, 0);
@@ -1282,20 +1305,7 @@ const aWeekAtSea = async (page, check, look) => {
   await page.goto(`${origin}${SITE}quiet-nights/index.html`);
   await page.click("#go");
   await page.waitForFunction(() => window.ship?.mode === "plan");
-  const client = await page.context().newCDPSession(page),
-    touch = (type, ...touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints }),
-    spot = async (bed) => {
-      const [x, y] = await page.evaluate((b) => ship.at(b), bed);
-      return { x, y };
-    },
-    drag = async (from, to) => {
-      const a = await spot(from),
-        b = await spot(to);
-      await touch("touchStart", a);
-      await touch("touchMove", { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-      await touch("touchMove", b);
-      await touch("touchEnd");
-    },
+  const drag = await overBeds(page),
     now = () =>
       page.evaluate(() => ({
         beds: ship.beds.join(""),
@@ -1353,9 +1363,17 @@ const aWeekAtSea = async (page, check, look) => {
   await page.click("#undo");
   await page.click("#days button:nth-child(2)");
   check((await now()).say === "A calm night: nobody minds.", "a tap on Tuesday says", (await now()).say);
-  /* a tap on somebody and a tap on a bed do the same */
-  for (const bed of [1, 2]) await page.touchscreen.tap(...Object.values(await spot(bed)));
-  check((await now()).beds === "0123", "after two taps:", (await now()).beds);
+  /* whoever taps one after the other to get to know them moves nobody */
+  for (const [bed, who] of [
+    [1, "Henrik"],
+    [2, "Nila"],
+    [0, "Gregor"],
+  ]) {
+    await page.touchscreen.tap(...(await page.evaluate((b) => ship.at(b), bed)));
+    check((await now()).say.startsWith(who), "a tap on", who, "says", (await now()).say);
+  }
+  check((await now()).beds === "0213", "after three taps:", (await now()).beds);
+  await drag(1, 2);
   await goodNight();
   await goodNight();
   await drag(0, 2);

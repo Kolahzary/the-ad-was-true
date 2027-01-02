@@ -368,13 +368,22 @@ const card = (html: string) => {
 };
 /** The last evening from which the week could still end with so few bad nights. */
 const turning = (most: number) => past.findLastIndex((q) => R.fewest(week, q.now, most) !== null);
+/** The coins that are enough on that evening, if more were spent: with less the week could still be saved. */
+const enough = ({ now, did }: Past) => {
+  const spent = R.price(week, parseInt(did.at(-2)!, 36), parseInt(did.at(-1)!, 36)),
+    first = R.solve(R.remaining(week, now), week.bad - now.bad)?.plan[0],
+    n = first ? R.price(week, first.cheap, first.good) : spent;
+  return n < spent ? n : null;
+};
 const finish = () => {
   mode = "over";
   const won = now.over === "won",
     bad = now.bad,
     got = won ? R.starsFor(week, bad) : 0,
     i = turning(won ? bad - 1 : week.bad),
-    day = i < 0 ? "" : t(DAYS[past[i].now.d]);
+    day = i < 0 ? "" : t(DAYS[past[i].now.d]),
+    n = won || i < 0 ? null : enough(past[i]),
+    after = won && weeks[weeks.indexOf(week) + 1];
   if (won) play("won");
   else {
     between.lost();
@@ -382,12 +391,15 @@ const finish = () => {
   }
   const text = won
       ? `${t(bad === 0 ? "Not one bad night. Everybody walks ashore wide awake." : bad === 1 ? "Only one heart lost. Everybody walks ashore." : "{n} hearts lost, but everybody walks ashore.", { n: bad })}${i < 0 ? "" : `<br>${t("On {day} evening a better week was still possible.", { day })}`}`
-      : `${t(now.over === "poor" ? "The purse is empty, and so is the pot. They all bang their spoons at once!" : "They all bang their spoons at once: nobody can sleep on this ship!")}<br>${t("On {day} evening everything could still be saved.", { day })}`,
-    again = `<button id="ag">${t("Start over")}</button>`;
+      : `${t(now.over === "poor" ? "The purse is empty, and so is the pot. They all bang their spoons at once!" : "They all bang their spoons at once: nobody can sleep on this ship!")}<br>${t(n === null ? "On {day} evening everything could still be saved." : n ? "On {day} evening everything could still be saved, with only {n} of your coins." : "On {day} evening everything could still be saved, without buying anything.", { day, n: n ?? 0 })}`,
+    again = `<button id="ag">${t("Start over")}</button>`,
+    all = `<button id="lv">${t("Weeks")}</button>`,
+    on = `id="nx">${t("Next week")}</button>`;
   card(
-    `${won ? `<div class="st big">${starRow(got)}</div>` : ""}<h2>${t(won ? "The harbour!" : now.over === "poor" ? "No soup" : "Too many bad nights")}</h2><p>${text}</p>${i < 0 ? `<button class="go" id="lv">${t("Weeks")}</button><div class="two">${again}</div>` : `<button class="go" id="bk">${t("Back to {day} evening", { day })}</button><div class="two">${again}<button id="lv">${t("Weeks")}</button></div>`}`,
+    `${won ? `<div class="st big">${starRow(got)}</div>` : ""}<h2>${t(won ? "The harbour!" : now.over === "poor" ? "No soup" : "Too many bad nights")}</h2><p>${text}</p>${i >= 0 ? `<button class="go" id="bk">${t("Back to {day} evening", { day })}</button>${after ? `<div class="two"><button ${on}${all}</div><div class="two">${again}</div>` : `<div class="two">${again}${all}</div>`}` : after ? `<button class="go" ${on}<div class="two">${again}${all}</div>` : `<button class="go" id="lv">${t("Weeks")}</button><div class="two">${again}</div>`}`,
   );
   if (i >= 0) $("bk").onclick = () => back(i);
+  if (after) $("nx").onclick = () => start(after.id);
   $("ag").onclick = () => start(week.id, true);
   $("lv").onclick = menu;
   settle($("card"));
@@ -464,12 +476,6 @@ cv.addEventListener("pointerdown", (e) => {
   }
   const bed = bedUnder(x, y),
     p = beds.indexOf(bed);
-  if (picked >= 0 && bed >= 0 && p !== picked) {
-    const who = picked;
-    picked = -1;
-    put(who, bed);
-    return;
-  }
   if (bed < 0 || p < 0) {
     picked = -1;
     return;
@@ -491,7 +497,7 @@ cv.addEventListener("pointerup", (e) => {
   held = null;
   if (mode !== "plan") return;
   if (!dragged) {
-    /* a tap: who is it, and the next tap says where to */
+    /* a tap only says who it is: whoever wants to get to know them all taps one after the other */
     picked = picked === p ? -1 : p;
     note = picked < 0 ? "" : t(S.CREW[week.people[p].who].is);
     return paint();
@@ -543,6 +549,11 @@ $("shop").onclick = (e) => {
 };
 button("home", pause);
 button("undo", undo);
+button("purse", () => {
+  if (mode !== "plan") return;
+  note = t("Whoever sleeps well earns a coin, and the soup costs {n} a day.", { n: week.mend!.soup });
+  paint();
+});
 button("sleep", night);
 addEventListener("resize", () => mode !== "menu" && size());
 

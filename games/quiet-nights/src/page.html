@@ -76,28 +76,40 @@
       .money .gap {
         display: none;
       }
-      #purse {
+      #hud #purse {
+        position: relative;
         flex: none;
         display: flex;
         align-items: center;
         gap: 4px;
+        width: auto;
         height: 36px;
+        box-shadow: none;
         padding: 0 10px 0 6px;
         border-radius: 18px;
         background: #0c1622;
         color: #ffe08a;
-        font-size: 18px;
+        font:
+          800 18px "Baloo 2",
+          sans-serif;
       }
-      #purse svg {
+      /* as high as a finger needs */
+      #hud #purse::after {
+        content: "";
+        position: absolute;
+        inset: -5px 0;
+      }
+      #hud #purse svg {
         display: block;
         width: 22px;
         height: 22px;
+        stroke: none;
       }
-      #purse span {
+      #hud #purse span {
         color: #9fb3c9;
         font-size: 14px;
       }
-      #purse .none {
+      #hud #purse .none {
         color: #ff7a6a;
       }
       #shop {
@@ -321,10 +333,7 @@
     </style>
   </head>
   <body>
-    <canvas
-      id="cv"
-      aria-label="The ship, cut open. Drag somebody into another bed, or tap first the person and then the bed."
-    ></canvas>
+    <canvas id="cv" aria-label="The ship, cut open. Drag somebody into another bed. A tap says who it is."></canvas>
     <div id="hud" hidden>
       <button id="home" aria-label="Pause">
         <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>
@@ -333,7 +342,7 @@
         <svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-4" /></svg>
       </button>
       <div id="hearts" role="img"></div>
-      <div id="purse" role="img" hidden></div>
+      <button id="purse" hidden></button>
       <span class="gap"></span>
       <button class="snd" aria-label="Turn sound off">
         <svg viewBox="0 0 24 24">
