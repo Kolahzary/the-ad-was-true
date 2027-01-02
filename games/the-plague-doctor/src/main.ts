@@ -1,7 +1,8 @@
 // The plague doctor: the night with the patients, the morning, the day on the map, and the menus. The rules are in rules.ts.
 import { $, clamp, fonts, frames, keep, makeBits, saved, settle, show, starRow } from "../../../shared/kit";
+import { again, twice } from "../../../shared/again";
 import { unfinished } from "../../../shared/unfinished";
-import { markWon, tellUpdated } from "../../../shared/updated";
+import { markWon, tellMore, tellUpdated } from "../../../shared/updated";
 import * as I from "./icons";
 import * as P from "./people";
 import { lastGood } from "./players";
@@ -9,7 +10,7 @@ import * as R from "./rules";
 import type { Patient, State, Town } from "./rules";
 import * as V from "./scenes";
 import { air, play, wake } from "./sound";
-import { BOOK, FIRST, PEOPLE, TOWNS, strange } from "./towns";
+import { BOOK, PEOPLE, TOWNS, strange } from "./towns";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "ad" | "night" | "dawn" | "day" | "end" | "pause";
@@ -27,11 +28,14 @@ interface Save {
   /** The town the doctor is in. Those in the middle of other towns stand beside it: shared/unfinished.ts. */
   game: Game | null;
 }
+/** A town that the app 1.20 doesn't know: it had seventeen. This number stays, also when more towns come. */
+const isNew = (id: string) => TOWNS.findIndex((t) => t.id === id) >= 17;
 const games = unfinished<Game>(
   "game",
   (q) => [q.town, q],
   (_, q) => q as Game,
   (id) => id === "strange" || TOWNS.some((t) => t.id === id),
+  (id) => isNew(id),
 );
 let save: Save = { done: {}, seen: false, strange: { won: 0, n: 1 }, game: null },
   town: Town = TOWNS[0],
@@ -222,6 +226,21 @@ const WHY: Record<string, string> = {
   herbs: "Not enough herbs",
   bed: "No bed is free",
 };
+/** On a small screen not all the sick fit into the row: how many more there are to the right. */
+const beyond = () => {
+  const row = $("row"),
+    more = $("more"),
+    a = row.firstElementChild?.getBoundingClientRect(),
+    z = row.lastElementChild?.getBoundingClientRect();
+  show("more", !!a && !!z && z.right - a.left > $("line").clientWidth - $("candle").offsetWidth - 6);
+  const edge = row.getBoundingClientRect().right,
+    n = [...row.children].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.left + r.width * 0.6 > edge;
+    }).length;
+  more.textContent = n ? `+${n}` : "";
+  more.setAttribute("aria-label", `${n} more`);
+};
 const paintNight = () => {
   const p = patient(),
     max = town.candle + S.gifts.filter((q) => q === "candle").length * 2 + 3;
@@ -237,16 +256,24 @@ const paintNight = () => {
         `<button data-w="${q.who}" class="${q.who === who ? "on" : ""}" aria-label="${Name(q.who)}${q.bad ? ", needs a bed" : ""}">${faceImg(q.who, "ill")}${q.bad ? `<u>${img("bed", I.bed)}</u>` : ""}</button>`,
     )
     .join("");
+  beyond();
+  /* whoever's turn it is can be seen */
+  const on = $("row").querySelector(".on")?.getBoundingClientRect(),
+    box = $("row").getBoundingClientRect();
+  if (on && on.right > box.right) $("row").scrollLeft += on.right - box.right;
+  else if (on && on.left < box.left) $("row").scrollLeft -= box.left - on.left;
   show("parts", !!p && !serving);
   if (p) {
     const ill = BOOK[p.ill],
+      known = R.sees(town, S, p),
+      with_ = R.mates(town, S, p).slice(1),
       first = p.seen.findIndex((v, i) => v && ill.signs[i]);
     $("who").innerHTML =
-      `<b>${Name(who)}</b> “${I.SAYS[first][ill.signs[first] - 1]}”<em class="${p.bad ? "bad" : ""}">${p.bad ? (p.bed ? "In bed" : "Needs a bed") : "Can go home with the right cup"}</em>`;
+      `<b>${Name(who)}</b> “${I.SAYS[first][ill.signs[first] - 1]}”<em class="${p.bad ? "bad" : ""}">${with_.length ? `Lives with ${lower(with_[0].who)}. ` : town.roof ? "Nobody else from this house is ill. " : ""}${p.bad ? (p.bed ? "In bed" : "Needs a bed") : with_.length ? "No bed needed" : "Can go home with the right cup"}</em>`;
     I.WORDS.forEach((w, i) => {
       const b = $("parts").children[i] as HTMLElement,
         n = ill.signs[i],
-        seen = p.seen[i];
+        seen = known[i];
       b.className = seen ? (n ? "sign" : "none") : "";
       b.innerHTML = `${signImg(i, seen ? n : 0)}<span>${seen ? (n ? w[n] : "fine") : w[0]}</span>${seen ? "" : "<u>?</u>"}`;
       b.setAttribute("aria-label", seen ? `${w[0]}: ${n ? w[n] : "nothing"}` : `Look at the ${w[0]}`);
@@ -269,7 +296,7 @@ const paintNight = () => {
         signs = q.signs
           .map((n, part) => {
             if (!n) return "";
-            const seen = p?.seen[part],
+            const seen = p && R.sees(town, S, p)[part],
               has = p && BOOK[p.ill].signs[part] === n;
             return `<s class="${seen ? (has ? "yes" : "no") : ""}">${signImg(part, n)}</s>`;
           })
@@ -318,6 +345,14 @@ const hint = (p: Patient | undefined, fit: number[], about: number, ask: number[
     if (town.id !== "hill" || S.night) return `${Herb} and ${either(ask)}. A cup has room for two of them.`;
     return `Torn off! ${Herb}, and what else? No two pages have the same two herbs, so it is ${either(ask)}. Try two in one cup.`;
   }
+  if (town.id === "kin") {
+    const with_ = R.mates(town, S, p).slice(1);
+    if (with_.length)
+      return fit.length === 1
+        ? `The same roof as ${lower(with_[0].who)}, so the same illness. You know the page already.`
+        : `The same roof as ${lower(with_[0].who)}, so the same illness. What you saw there is marked here too.`;
+    return S.night ? "" : "One roof, one illness: in this town everybody in a house has the same.";
+  }
   if (town.id === "mill" && S.night < 2) {
     if (S.night && p.seen.filter(Boolean).length > 1) return "";
     if (cup.length && !R.whyNot(S, p, cup)) return S.night ? "" : "Now give the cup.";
@@ -330,7 +365,7 @@ const hint = (p: Patient | undefined, fit: number[], about: number, ask: number[
 };
 const look = (part: number) => {
   const p = patient();
-  if (!p || serving || mode !== "night" || p.seen[part]) return;
+  if (!p || serving || mode !== "night" || R.sees(town, S, p)[part]) return;
   if (!act(`look ${who} ${part}`)) return play("no");
   const n = BOOK[p.ill].signs[part];
   flash = part;
@@ -432,6 +467,7 @@ const toDay = () => {
   picked = -1;
   pages("hud", "plan", "houses");
   $("houses").innerHTML = town.houses.map((_, i) => `<button data-n="${i}"></button>`).join("");
+  write();
   paintDay();
 };
 /** Whoever lives here and does something for the doctor once they are well. */
@@ -448,6 +484,31 @@ const helper = (h: number) => {
   if (w === undefined) return "";
   const rest = all.filter((q) => q !== w).map(lower);
   return `${Name(w)} (${HELPS[PEOPLE[w].gift]} once well)${rest.length ? `${rest.length > 1 ? `, ${rest.slice(0, -1).join(", ")}` : ""} and ${rest.at(-1)}` : ""}`;
+};
+/** What one knows about a house where one roof means one illness. */
+const about = (h: number) => {
+  const is = R.houseIs(town, S, h, BOOK);
+  if (!is.length) return "";
+  if (is.length > 1) return `It is one of ${is.length} pages in this house. `;
+  const open = R.missing(town, S, is[0], BOOK),
+    q = BOOK[is[0]],
+    needs =
+      open.length > 1
+        ? `${I.HERB_NAMES[tornHerb(is[0])].toLowerCase()} and ?`
+        : q.needs.map((n) => I.HERB_NAMES[n].toLowerCase()).join(" and ");
+  return `${q.name} is in this house: ${needs}${q.hard ? ", and a bed" : ""}. `;
+};
+let papers: (V.Paper | undefined)[] = [];
+/** On the map every house one knows something about has a paper: two herbs, or a question mark for what is still open. */
+const write = () => {
+  const all = R.readings(town, S, BOOK);
+  papers = town.houses.map((_, h) => {
+    const is = R.houseIs(town, S, h, BOOK, all);
+    if (!is.length) return undefined;
+    if (is.length > 1) return { herbs: [-1], bed: false };
+    const torn = R.missing(town, S, is[0], BOOK, all).length > 1;
+    return { herbs: torn ? [tornHerb(is[0]), -1] : BOOK[is[0]].needs, bed: !!BOOK[is[0]].hard };
+  });
 };
 const paintDay = () => {
   $("name").textContent = town.name;
@@ -485,16 +546,19 @@ const paintDay = () => {
     );
     c.setAttribute(
       "aria-label",
-      `House of ${list(names)}${S.rats.includes(i) ? ", with rats" : ""}${S.shut.includes(i) ? ", closed" : ""}`,
+      `House of ${list(names)}${S.rats.includes(i) ? ", with rats" : ""}${S.shut.includes(i) ? ", closed" : ""}${about(i) ? `. ${about(i)}` : ""}`,
     );
   });
   $("tip").textContent =
     town.id === "mill" && S.night === 1
       ? "Rats bring the illness. The arrows show where they go tonight. Tap a house to close its holes, or pick herbs."
       : h >= 0
-        ? helper(h) ||
-          `${Name(town.houses[h].who[0])}${town.houses[h].who.length > 1 ? ` and ${list(town.houses[h].who.slice(1).map(lower))}`.replace(" and the", town.houses[h].who.length > 2 ? ", the" : " and the") : ""}`
-        : "";
+        ? about(h) +
+          (helper(h) ||
+            `${Name(town.houses[h].who[0])}${town.houses[h].who.length > 1 ? ` and ${list(town.houses[h].who.slice(1).map(lower))}`.replace(" and the", town.houses[h].who.length > 2 ? ", the" : " and the") : ""}`)
+        : town.id === "kin" && S.night === 1
+          ? "The paper on a house says what helps there. In a house without one you would have to look again."
+          : "";
   placeDay();
 };
 const toNight = () => {
@@ -530,6 +594,8 @@ const end = () => {
       between.feel?.("win");
     } else {
       save.done[town.id] = Math.max(save.done[town.id] ?? 0, got);
+      /* an app up to 1.20 forgets the stars of newer towns */
+      if (isNew(town.id)) twice(save, town.id, got);
       markWon(save, town.id);
     }
     store();
@@ -635,7 +701,7 @@ const pause = () => {
         .at(-1) ?? 0,
     night = S.now === "night";
   card(
-    `<h2>${town.name}</h2><p>${night ? "Look, find the page that fits, and give its two herbs. Every look and every cup costs a piece of the candle, and what is left of it, up to three, burns on tomorrow. Whoever gets no right cup is worse the next night, and then the cart comes." : "Every house with rats sends somebody to you tonight. Rats go on to the next house, unless it is closed."}</p><button class="go" id="on">Go on</button><div class="two"><button id="bk" ${did.length ? "" : "disabled"}>${night ? "This night again" : "This day again"}</button><button id="lv">Towns</button></div>${backs()}<div class="two"><button data-all>All games</button></div>`,
+    `<h2>${town.name}</h2><p>${night ? "Look, find the page that fits, and give its two herbs. Every look and every cup costs a piece of the candle, and what is left of it, up to three, burns on tomorrow. Whoever gets no right cup is worse the next night, and then the cart comes." : "Every house with rats sends somebody to you tonight. Rats go on to the next house, unless it is closed."}${town.roof ? " One roof, one illness: everybody in a house has the same." : ""}</p><button class="go" id="on">Go on</button><div class="two"><button id="bk" ${did.length ? "" : "disabled"}>${night ? "This night again" : "This day again"}</button><button id="lv">Towns</button></div>${backs()}<div class="two"><button data-all>All games</button></div>`,
   );
   $("on").onclick = unpause;
   $("lv").onclick = menu;
@@ -657,8 +723,9 @@ const menu = () => {
   serving = null;
   air.day = false;
   pages("menu");
-  const got = Object.values(save.done).reduce((a, b) => a + b, 0),
-    G = save.game,
+  /* only the towns there are here: the save may know newer ones */
+  const got = TOWNS.reduce((a, t) => a + (save.done[t.id] ?? 0), 0),
+    G = games.last(save),
     next = TOWNS.find((t) => !save.done[t.id]) ?? TOWNS[TOWNS.length - 1],
     name = (id: string) => (id === "strange" ? "the strange town" : TOWNS.find((t) => t.id === id)!.name),
     dayOf = (q: Game) => Math.min(q.did.filter((a) => a === "dawn").length + 1, 9),
@@ -670,14 +737,8 @@ const menu = () => {
   $("go").textContent = G ? "Go on" : got ? "Next town" : "Play";
   $("go").onclick = () => start(G ? G.town : next.id);
   /* whoever was through before there were more sees that there are */
-  const fresh = TOWNS.slice(FIRST),
-    more = TOWNS.slice(0, FIRST).every((t) => save.done[t.id]) && !fresh.some((t) => save.done[t.id]);
-  $("where").textContent = [
-    G ? `${name(G.town)[0].toUpperCase()}${name(G.town).slice(1)}, day ${dayOf(G)}` : "",
-    more ? `${fresh.length} new towns are waiting!` : "",
-  ]
-    .filter(Boolean)
-    .join(". ");
+  tellMore(save, (n) => `${n} new towns are waiting!`);
+  $("where").textContent = G ? `${name(G.town)[0].toUpperCase()}${name(G.town).slice(1)}, day ${dayOf(G)}` : "";
   $("towns").innerHTML =
     TOWNS.map((t, i) => {
       const shut = i > 0 && !save.done[TOWNS[i - 1].id] && !save.done[t.id];
@@ -729,6 +790,8 @@ wire("row", (b) => {
   if (serving) then = +b.dataset.w!;
   else choose(+b.dataset.w!);
 });
+$("row").onscroll = beyond;
+$("more").onclick = () => $("row").scrollBy({ left: 150, behavior: "smooth" });
 wire("book", (b) => {
   const p = patient();
   if (!p || serving) return;
@@ -804,7 +867,7 @@ addEventListener("keydown", (e) => {
   else if (mode === "pause") unpause();
   else if (mode === "end" || mode === "dawn") menu();
 });
-addEventListener("resize", size);
+addEventListener("resize", () => (size(), mode === "night" && beyond()));
 
 /* ---------- drawing ---------- */
 const drawNight = (dt: number) => {
@@ -923,7 +986,7 @@ const tick = (dt: number) => {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(floor, 0, 0);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    V.town(g, town, S, at, mk, time, picked);
+    V.town(g, town, S, at, mk, time, picked, papers);
   } else {
     const c = $("card").getBoundingClientRect(),
       y = flat ? H * 0.72 : clamp(c.top - 44, 120, H * 0.6);
@@ -962,8 +1025,9 @@ const tidy = (q: Save): Save => {
       Object.entries(q).filter(([k, v]) => !k.startsWith("game-") || begun(v)?.town === k.slice(5)),
     ),
     done: Object.fromEntries(
-      Object.entries(q.done && typeof q.done === "object" ? q.done : {})
-        .filter(([k, v]) => TOWNS.some((t) => t.id === k) && num(v))
+      /* a town that nobody knows here comes from a newer version, and its stars stay. Those that an older one threw away come back */
+      Object.entries(again({ ...q, done: q.done && typeof q.done === "object" ? q.done : {} }))
+        .filter(([, v]) => num(v))
         .map(([k, v]) => [k, Math.min(3, num(v))]),
     ),
     seen: !!q.seen,
@@ -972,7 +1036,14 @@ const tidy = (q: Save): Save => {
   };
 };
 const boot = async () => {
-  save = tidy(saved("doctor", save));
+  const was = saved("doctor", save);
+  save = tidy(was);
+  /* stars that an older app threw away are back, and every star of a newer town stands twice. At once, so that the start page and other devices
+     know it, too */
+  const before = JSON.stringify(save);
+  for (const [id, n] of Object.entries(save.done)) if (isNew(id)) twice(save, id, n);
+  if (JSON.stringify(save) !== before || Object.keys(save.done).some((id) => !was.done?.[id]))
+    keep("doctor", JSON.stringify(save));
   const odd = games.of(save, "strange");
   if (odd) save.strange.n = Math.max(1, odd.n);
   $("parts").innerHTML = I.WORDS.map(() => "<button></button>").join("");
