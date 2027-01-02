@@ -1335,8 +1335,10 @@ const wayOnInSight = (game) => async (page, check, look) => {
   await page.waitForFunction(() => window.spell?.levels);
   const ids = await page.evaluate(() => spell.levels.map((l) => l.id)),
     seen = () =>
-      page.evaluate(() => {
+      page.evaluate(async () => {
         const c = document.getElementById("card");
+        /* "More levels, please!" comes after the win and makes the card higher, and the arrow follows with the next picture */
+        for (let i = 0; i < 2; i++) await new Promise((ok) => requestAnimationFrame(ok));
         /* it is where it comes to rest, and its buttons are no longer pale: they can't be tapped for a moment after a win */
         for (const a of c.getAnimations()) a.finish();
         c.style.pointerEvents = "";
