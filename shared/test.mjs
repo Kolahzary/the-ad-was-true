@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { FACES, LEVELS, SETS, counted, faceOf } from "../tools/faces.mjs";
 import { lock } from "../tools/lock.mjs";
+import { result } from "../tools/patience.mjs";
 import { begin, parts, through } from "../tools/parts.mjs";
 import { basedOn } from "../tools/texts.mjs";
 import { frames } from "./frames.ts";
@@ -1252,6 +1253,37 @@ for (const [what, more, persisted, game, want] of [
   }
   ok(/a-game has 7 levels.*speaks of 6 \(2 \+ 4\)/.test(said), "nobody hears that SETS was forgotten", said);
   counted("a-game", 6, [2, 4]);
+}
+
+{
+  /* publishing waits as long as GitHub still works on the tests, tools/patience.mjs: [what the check says, is there a run] look after look */
+  const waits = async (...looks) => {
+    let i = 0;
+    const at = () => {
+      const look = looks[Math.min(i, looks.length - 1)];
+      if (look === "away") throw new Error("GitHub is away");
+      return look;
+    };
+    const now = result({ tests: () => at()[0], running: () => at()[1], pause: async () => void i++ });
+    return [await now.catch((e) => e.message), i];
+  };
+  const late = Array.from({ length: 300 }, () => ["missing", true]);
+  const [won, looks] = await waits(...late, ["success", false]);
+  ok(won === "success" && looks === 300, "publishing gives up while the tests wait for machines:", won, looks);
+  ok((await waits(...late, ["failure", false]))[0] === "failure", "red tests are not seen after a long wait");
+  ok((await waits(["success", false]))[1] === 0, "it waits although the tests are green");
+  const [none, after] = await waits(["missing", false]);
+  ok(none !== "success" && after === 40, "without a run it waits", after, "looks:", none);
+  const [never, all] = await waits(["missing", true]);
+  ok(never !== "success" && all === 720, "a run that never ends holds the lock for", all, "looks:", never);
+  /* GitHub or the internet away for a moment: go on. Away for longer: say so */
+  const away = (n) => Array(n).fill("away");
+  const [back] = await waits(["missing", true], ...away(4), ["missing", true], ...away(4), ["success", false]);
+  ok(back === "success", "publishing gives up when GitHub is away for a moment:", back);
+  const [gone, tried] = await waits(["missing", true], ...away(5), ["success", false]);
+  ok(gone === "GitHub is away" && tried === 5, "GitHub is away, and publishing waits on:", gone, tried);
+  const [, dull] = await waits(...Array(20).fill(["missing", false]), "away", ["missing", false]);
+  ok(dull === 41, "a question that failed counts as a look without a run:", dull);
 }
 
 {
