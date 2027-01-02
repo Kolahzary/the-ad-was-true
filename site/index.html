@@ -397,6 +397,11 @@
           aspect-ratio: auto;
           min-height: 120px;
         }
+        .one .waits {
+          padding-inline: 7px;
+          font-size: 14px;
+          white-space: nowrap;
+        }
         .one .txt p {
           display: block;
           font-size: 16px;
@@ -1097,13 +1102,13 @@
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
       <ul class="one">
         <li>
-          <a class="game" href="picnic-panic/index.html" data-kind="action"
+          <a class="game" href="picnic-panic/index.html" data-kind="action" data-more="tables"
             ><div class="pic">
               <img src="pictures/picnic-panic.jpg" alt="Ants marching across a picnic blanket towards a cake" />
             </div>
             <div class="txt">
               <h2>Picnic Panic</h2>
-              <p>Put ketchup, popcorn and slushies in the way of the ants, and save the cake on eight tables.</p>
+              <p>Put ketchup, popcorn and slushies in the way of the ants, and save the cake on eleven tables.</p>
               <b id="picnic"></b></div
           ></a>
         </li>
@@ -1148,7 +1153,7 @@
           picnic?.wave
             ? t("Wave {n} is waiting", { n: picnic.wave })
             : won
-              ? t("{n} of {all} stars", { n: won, all: 24 })
+              ? t("{n} of {all} stars", { n: won, all: 33 })
               : "",
         );
         const rails = sum(read("bridges"));
@@ -1338,6 +1343,7 @@
           scenes: t("{n} new scenes", { n }),
           seas: t("{n} new seas", { n }),
           shows: t("{n} new shows", { n }),
+          tables: t("{n} new tables", { n }),
           things: t("{n} new things", { n }),
           towers: t("{n} new towers", { n }),
           towns: t("{n} new towns", { n }),

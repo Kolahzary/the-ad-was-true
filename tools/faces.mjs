@@ -132,7 +132,7 @@ export const SETS = {
   "mind-the-gap": [14, 12],
   "number-tower": [32, 15, 10],
   "one-more-soldier": [14, 12],
-  "picnic-panic": [8],
+  "picnic-panic": [8, 3],
   "pull-the-pin": [30, 15, 15, 15],
   "save-the-dog": [30, 25, 100, 10],
   "save-the-king": [25, 15, 15, 10],
