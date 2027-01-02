@@ -511,6 +511,8 @@ const adTick = (dt: number) => {
   if (n >= adWay.length) {
     finger = null;
     mood = "sad";
+    /* however few plates it took */
+    $("cap").textContent = t(CAPS[CAPS.length - 1]);
     if (w > adWay.length * 2.7 + 1.8) yourTurn();
     return;
   }
@@ -521,7 +523,7 @@ const adTick = (dt: number) => {
     q < 1.3 ? [screen_.w * 0.7 + (x - screen_.w * 0.7) * u, screen_.h + 40 + (y + 6 - screen_.h - 40) * u] : null;
   if (q > 0.85 && adStep === n) {
     adStep++;
-    $("cap").textContent = t(CAPS[Math.min(CAPS.length - 1, adStep)]);
+    $("cap").textContent = t(CAPS[Math.min(CAPS.length - 2, adStep)]);
     play("ad");
     tap(adWay[n]);
   }
