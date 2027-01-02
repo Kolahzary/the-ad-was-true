@@ -2,7 +2,8 @@
 const R = await import("./src/rooms.ts"),
   V = await import("./src/levels.ts"),
   T = await import("./src/things.ts"),
-  P = await import("./src/later.ts");
+  P = await import("./src/later.ts"),
+  { C } = await import("./src/brush.ts");
 let bad = 0;
 const ok = (c, ...t) => {
   if (c) return;
@@ -35,6 +36,20 @@ for (const k of Object.keys(R.PLANS))
   }
 for (let s = 1; s <= 200; s++, normal++)
   ok(R.make(["living", "kitchen", "bedroom", "hall"], [], s), "something is wrong in a normal house", s);
+/* whoever looks closely must be right: the bear has his back to the mirror, so there one sees no face */
+{
+  globalThis.Path2D ??= class {};
+  const faces = (items, mirror) => {
+    let n = 0;
+    const g = new Proxy({}, { get: (o, k) => o[k] ?? ((..._) => void (k === "fill" && o.fillStyle === C.ink && n++)) });
+    T.KINDS.dresser.draw(g, { items, mirror, lit: false, litM: false, c: "#fff" }, {}, 0);
+    return n;
+  };
+  const none = ["", "", ""],
+    bear = ["", "bear", ""];
+  ok(faces(bear, none) > faces(none, none), "the bear in front of the mirror has no face");
+  ok(faces(none, bear) === faces(none, none), "the bear in the mirror looks at us");
+}
 /* every mistake can happen somewhere, is found, is explained, and is big enough */
 const all = [...R.ALONE, ...R.TOGETHER],
   met = new Set(),
