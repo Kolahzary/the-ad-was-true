@@ -1071,14 +1071,21 @@ const twoFingers = async (page, check, look) => {
   check(both.to[0] > before.to[0] + 0.2, "the finger at the bottom moves its ring by", both.to[0] - before.to[0]);
   await look("race");
   await touch("touchEnd", []);
+  /* both may still be steering, and the buttons lie between their fingers. The page itself notes in the same moment whether they sleep:
+     on a busy computer they are awake again before anybody has asked from outside */
   await page.evaluate(() => {
+    const after = document.getElementById("after");
+    new MutationObserver((_, o) => {
+      if (!after.offsetHeight) return;
+      window.atFirst = getComputedStyle(after).pointerEvents;
+      o.disconnect();
+    }).observe(document, { subtree: true, attributes: true, childList: true });
     slide2.bots();
     for (let i = 0; i < 20 && slide2.mode === "race"; i++) slide2.run(5);
   });
   await page.waitForSelector("#after:visible");
-  /* both may still be steering, and the buttons lie between their fingers */
-  const calm = () => page.evaluate(() => getComputedStyle(document.getElementById("after")).pointerEvents);
-  check((await calm()) === "none", "the buttons between the two take a tap at once");
+  const atFirst = await page.evaluate(() => window.atFirst);
+  check(atFirst === "none", "the buttons between the two take a tap at once:", atFirst);
   await page.waitForFunction(() => getComputedStyle(document.getElementById("after")).pointerEvents !== "none");
   const wins = await page.evaluate(() => JSON.parse(localStorage.twoslide).wins);
   check(wins[0] + wins[1] === 1, "races won after one race:", wins);
