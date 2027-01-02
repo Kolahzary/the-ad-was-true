@@ -4451,8 +4451,11 @@ const handsFreeAgain = async (page, check, look) => {
   await page.goto(`${origin}${SITE}the-little-hotel/index.html`);
   await page.waitForSelector("#go:visible");
   await page.click("#go");
-  /* no guest comes meanwhile */
-  await page.evaluate(() => hotel.state.guests.forEach((q) => (q.plan = { ...q.plan, at: 999 })));
+  /* no guest comes meanwhile. And the house takes taps once it is drawn for the first time */
+  await page.evaluate(() => {
+    for (const q of hotel.state.guests) q.plan = { ...q.plan, at: 999 };
+    hotel.tick(0.05);
+  });
   const tap = async (id) => {
       const [x, y] = await page.evaluate((id) => hotel.at(id), id);
       await page.mouse.click(x, y);
