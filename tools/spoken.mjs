@@ -6705,18 +6705,18 @@ const GAMES = {
     });
     await see("a station with everything else, and nothing behind it");
 
-    /* somebody in the hand */
+    /* somebody in the hand. Nell is in the beds from the start, so with two more that room is full */
     for (const id of ["ida", "bo", "mika", "tor", "nell"]) {
       await page.evaluate((id) => {
         ride("bridge");
-        for (const q of ["ida", "bo", "mika"]) put(q, 1, 1);
+        for (const q of ["ida", "bo"]) put(q, 1, 1);
         pick(id);
       }, id);
       await see(`${id} in the hand`);
     }
     await page.evaluate(() => {
       ride("bridge");
-      for (const q of ["ida", "bo", "mika"]) put(q, 1, 1);
+      for (const q of ["ida", "bo"]) put(q, 1, 1);
       document.querySelector('#bar [data-id="tor"]').click();
       ticks(1);
     });
