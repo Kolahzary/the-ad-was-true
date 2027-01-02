@@ -4842,6 +4842,132 @@ const noGuess = async (page, check, look) => {
   await look("proved");
 };
 
+/** The judge under the old tree: no bubble lies on a name, in any case, whatever one taps. Watches what the game draws. */
+const namesToRead = async (page, check, look) => {
+  const wide = page.viewportSize().width > 400,
+    sizes = wide
+      ? [
+          [412, 915],
+          [390, 844],
+          [430, 932],
+          [412, 785],
+          [600, 800],
+        ]
+      : [
+          [360, 640],
+          [360, 780],
+          [390, 664],
+          [320, 568],
+          [640, 360],
+        ];
+  await page.addInitScript(() => {
+    const proto = CanvasRenderingContext2D.prototype,
+      { fillText, roundRect } = proto,
+      on = (g, x, y, w, h) => {
+        const m = g.getTransform();
+        return [m.a * x + m.e, m.d * y + m.f, m.a * (x + w) + m.e, m.d * (y + h) + m.f].map(
+          (z) => (z * innerWidth) / g.canvas.width,
+        );
+      };
+    window.seen = { names: [], over: 0, hit: [] };
+    /* a name is what is written in the size of a name, a bubble the box in the size of a bubble */
+    proto.fillText = function (t, x, y) {
+      if (this.canvas.id === "cv" && this.font.includes("14.5px")) {
+        const m = this.measureText(t),
+          up = m.actualBoundingBoxAscent;
+        seen.names.push([t, ...on(this, x - m.width / 2, y - up, m.width, up + m.actualBoundingBoxDescent)]);
+      }
+      return fillText.call(this, t, x, y);
+    };
+    proto.roundRect = function (x, y, w, h, r) {
+      if (this.canvas.id === "cv" && w === 34 && h === 32) {
+        const b = on(this, x - 1, y - 1, w + 2, h + 2);
+        seen.over++;
+        for (const [name, l, t, r, u] of seen.names)
+          if (l < b[2] && r > b[0] && t < b[3] && u > b[1]) seen.hit.push(name);
+      }
+      return roundRect.call(this, x, y, w, h, r);
+    };
+  });
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    /* from the beginning, or this browser keeps the zoom of the size before */
+    await page.goto(`${origin}${SITE}judge-under-the-tree/index.html`);
+    await page.waitForFunction(() => window.judge?.mode);
+    check((await page.evaluate(() => innerWidth)) === width, "the page is not as wide as the screen", width);
+    const { hit, over, short } = await page.evaluate(() => {
+      const cv = document.getElementById("cv"),
+        hit = new Set(),
+        short = [];
+      let over = 0;
+      for (const c of judge.cases) {
+        judge.start(c.id);
+        document.getElementById("on")?.click();
+        const see = (when) => {
+            /* until everybody stands still */
+            for (let i = 0; i < 3; i++) judge.tick(1);
+            Object.assign(seen, { names: [], over: 0, hit: [] });
+            judge.tick(0);
+            over += seen.over;
+            if (seen.names.length !== c.who.length) short.push(c.id);
+            for (const name of seen.hit) hit.add(`${c.id}, ${name}, ${when}`);
+          },
+          tap = (i) => {
+            const [clientX, clientY] = judge.spot(i);
+            cv.dispatchEvent(new MouseEvent("click", { clientX, clientY, bubbles: true }));
+          },
+          everybody = (when) =>
+            c.who.forEach((_, i) => {
+              tap(i);
+              see(when);
+            });
+        see("at the start");
+        everybody("people");
+        for (const t of [...document.querySelectorAll("#tests [data-t]")].map((e) => e.dataset.t)) {
+          document.querySelector(`#tests [data-t="${t}"]`).click();
+          see(`test ${t}`);
+          if (["walk", "saw"].includes(c.tests[t]?.k)) everybody(`test ${t}`);
+        }
+      }
+      return { hit: [...hit], over, short };
+    });
+    const at = `at ${width}x${height}`;
+    check(!hit.length, hit.length, "times a bubble lies on a name", at, hit.slice(0, 4).join(" | "));
+    check(!short.length, "not everybody has a name", at, short.slice(0, 4).join(" "));
+    check(over > 1400, "too few bubbles to say anything", at, over);
+    /* a guess, and over the heads stands who it was. The card takes no tap at first */
+    for (const id of ["alike", "pillow"]) {
+      const now = await page.evaluate((id) => {
+        judge.start(id);
+        document.getElementById("on")?.click();
+        for (const i of [0, 1]) {
+          const [clientX, clientY] = judge.spot(i);
+          document.getElementById("cv").dispatchEvent(new MouseEvent("click", { clientX, clientY, bubbles: true }));
+        }
+        document.getElementById("do").click();
+        while (judge.busy) judge.tick(0.1);
+        for (let i = 0; i < 3; i++) judge.tick(1);
+        Object.assign(seen, { names: [], over: 0, hit: [] });
+        judge.tick(0);
+        return [judge.mode, seen.over, ...seen.hit];
+      }, id);
+      check(now.join() === "over,2", id, "at the end", at, now.join());
+      await page.waitForFunction(() => !document.getElementById("card").style.pointerEvents);
+    }
+  }
+  await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
+  await page.reload();
+  await page.waitForFunction(() => window.judge?.mode);
+  for (const id of ["feast", "door"]) {
+    await page.evaluate((id) => {
+      judge.start(id);
+      document.getElementById("on")?.click();
+      judge.tick(1);
+    }, id);
+    await look(id);
+  }
+};
+
 /** The judge under the old tree: more cases after the old ones, two people in the right order, and people who stay in their row. */
 const handToHand = async (page, check, look) => {
   await page.goto(`${origin}${SITE}judge-under-the-tree/index.html`);
@@ -9803,6 +9929,7 @@ for (const size of SIZES) {
   if (games.includes("judge-under-the-tree")) {
     jobs.push({ run: (b) => visit(b, "no guess", size, false, noGuess) });
     jobs.push({ run: (b) => visit(b, "hand to hand", size, false, handToHand) });
+    jobs.push({ run: (b) => visit(b, "names to read", size, false, namesToRead) });
   }
   if (games.includes("the-mending-shop"))
     jobs.push({ run: (b) => visit(b, "back from the edge", size, false, backFromTheEdge) });
