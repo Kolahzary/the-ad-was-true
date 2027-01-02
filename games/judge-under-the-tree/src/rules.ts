@@ -208,7 +208,8 @@ export const solver = (c: Case) => {
   return { all, fine, ways };
 };
 /** Does a test. Nobody knows yet who it was: what one sees is always the thing that leaves the most open. So a guess is never right, and
-    who works it out is. `turn` decides between equal ones. */
+    who works it out is. `turn` decides between equal ones. Whom it tends to be comes first where it can still be proved whatever one sees:
+    then it is no gift, the same tests are needed. */
 export const tryIt = (
   c: Case,
   s: State,
@@ -225,7 +226,7 @@ export const tryIt = (
     }),
     top = Math.max(...parts.map((p) => p.bad * 1000 + p.many)),
     l = parts.filter((p) => p.bad * 1000 + p.many === top);
-  return (l.find((p) => p.n.open.some((i) => tends(sol.all[i].did))) ?? l[turn % l.length]).n;
+  return ((top < 1000 ? parts : l).find((p) => p.n.open.some((i) => tends(sol.all[i].did))) ?? l[turn % l.length]).n;
 };
 /** What comes out when one says that these did it. */
 export const verdict = (
