@@ -147,7 +147,7 @@
   "You waited at the pump, but it wants {need}, and one has to be left for a hose. You were {n}.": "Tulumbada bekledin ama o {need} kişi ister, biri de hortumda kalmalı. Siz {n} kişiydiniz.",
   "The barrel could wait: you were there for {n} of the last {all} seconds, and {drops} drops were still missing.": "Fıçı bekleyebilirdi: son {all} saniyenin {n} saniyesinde oradaydın, hâlâ {drops} damla eksikti.",
   "The barrel could wait: you were there for {n} of the last {all} seconds.": "Fıçı bekleyebilirdi: son {all} saniyenin {n} saniyesinde oradaydın.",
-  "For {n} of the last {all} seconds you were in the alley, and nobody was on the street.": "Son {all} saniyenin {n} saniyesinde ara sokaktaydın, sokakta kimse yoktu.",
+  "For {n} of the last {all} seconds you were in the alley, and nobody was on the street.": "Son {all} saniyenin {n} saniyesinde ara sokaktaydın, asıl sokakta kimse yoktu.",
   "Left of the street there was nothing to do: you stood there for {n} of the last {all} seconds.": "Sokağın solunda yapacak bir şey yoktu: son {all} saniyenin {n} saniyesinde boşuna orada bekledin.",
   "Right of the street there was nothing to do: you stood there for {n} of the last {all} seconds.": "Sokağın sağında yapacak bir şey yoktu: son {all} saniyenin {n} saniyesinde boşuna orada bekledin.",
   "The pump could wait: you were there for {n} of the last {all} seconds.": "Tulumba bekleyebilirdi: son {all} saniyenin {n} saniyesinde oradaydın.",
