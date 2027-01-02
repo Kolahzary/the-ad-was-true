@@ -1386,6 +1386,9 @@ const weekLeft = async (page, check, look) => {
     left = () => page.evaluate(() => JSON.parse(localStorage.ship ?? "{}").left ?? {});
   await open();
   check((await page.textContent("#go")) === "Play", "a new one is asked to", await page.textContent("#go"));
+  /* the first week is won, so the fourth is open */
+  await page.evaluate(() => (localStorage.ship = JSON.stringify({ done: { turns: 1 } })));
+  await open();
   await page.click('#chapters [data-id="gum"]');
   check(!Object.keys(await left()).length, "a week that has only begun is kept");
   /* one wet night, then a new porthole */
