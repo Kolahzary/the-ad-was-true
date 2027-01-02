@@ -305,6 +305,12 @@
       }
       #said {
         margin: 0;
+        overflow-wrap: anywhere;
+      }
+      /* an address to take by hand. Everything else lets a tap through to the tiles below */
+      #says.taken #said {
+        pointer-events: auto;
+        user-select: all;
       }
       #says [data-send] {
         min-height: 48px;
@@ -1431,20 +1437,22 @@
                 await navigator.clipboard.writeText(url);
                 say(t("The link is copied. Paste it wherever you like."));
               } catch {
-                say(url);
+                /* then by hand */
+                say(url, "", 20000);
               }
             };
       /* a line at the bottom for a moment. game: it can be sent from there */
       let quiet;
-      const say = (text, game = "") => {
+      const say = (text, game = "", ms = game ? 7000 : 3000) => {
         const box = document.getElementById("says"),
           button = box.querySelector("button");
         box.classList.toggle("quiet", !text);
+        box.classList.toggle("taken", text.startsWith("https:"));
         document.getElementById("said").textContent = text;
         button.hidden = !game || !send;
         button.dataset.send = game;
         clearTimeout(quiet);
-        if (text) quiet = setTimeout(() => say(""), button.hidden ? 3000 : 7000);
+        if (text) quiet = setTimeout(() => say(""), ms);
       };
       addEventListener("click", async (e) => {
         const b = e.target.closest?.("[data-send]");

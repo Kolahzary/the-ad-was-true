@@ -6174,8 +6174,19 @@ const sends = async (page, check, look) => {
     const { how = "menu" } = sessionStorage,
       give = (name, value) => Object.defineProperty(navigator, name, { configurable: true, value }),
       coarse = matchMedia;
-    window.matchMedia = (q) => (q === "(pointer: coarse)" ? { matches: how !== "computer" } : coarse.call(window, q));
-    give("clipboard", how === "nothing" ? undefined : { writeText: async (text) => void sent.push(text) });
+    window.matchMedia = (q) =>
+      q === "(pointer: coarse)" ? { matches: !["computer", "no copying"].includes(how) } : coarse.call(window, q);
+    give(
+      "clipboard",
+      how === "nothing"
+        ? undefined
+        : {
+            writeText: async (text) => {
+              sent.push(text);
+              if (how === "no copying") throw new DOMException("", "NotAllowedError");
+            },
+          },
+    );
     give(
       "share",
       how === "nothing"
@@ -6214,6 +6225,13 @@ const sends = async (page, check, look) => {
   check(!(await page.isVisible(SEND)), "a game that is not for them can be sent");
   await tile("save-the-dog", '[data-like="1"]').click();
   await look("sending asked");
+  check(
+    await page.evaluate(() => {
+      const r = document.getElementById("said").getBoundingClientRect();
+      return !document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest("#says");
+    }),
+    "the words after a heart catch the taps meant for the games",
+  );
   await page.click(SEND);
   let got = await sent();
   check(got[0]?.url === `${WEB}save-the-dog/` && got[0].title === "Save the dog", "sent after a heart:", got);
@@ -6260,6 +6278,15 @@ const sends = async (page, check, look) => {
     check((await said()).includes("copied"), how, "it doesn't say that the link is copied:", await said());
   }
   await look("sending copied");
+  /* not even that: the address stays long enough to be taken by hand */
+  await open("no copying", { "save-the-dog": 1 });
+  await tile("save-the-dog", "[data-send]").click();
+  check((await said()) === `${WEB}save-the-dog/`, "nothing could be copied, and it says", await said());
+  await page.waitForTimeout(3500);
+  const line = await page.locator("#said").boundingBox();
+  await page.mouse.click(line.x + 40, line.y + line.height / 2, { clickCount: 3 });
+  check((await page.evaluate(() => String(getSelection()).trim())) === `${WEB}save-the-dog/`, "the address can't be selected"); // prettier-ignore
+  await look("sending by hand");
   await open("nothing", { "save-the-dog": 1 });
   check(!(await page.locator("[data-send]:visible, #share:visible").count()), "a button that can do nothing");
   check(await tile("save-the-dog", '[data-like="-1"]').isVisible(), 'without sending there is no "Not for me"');
