@@ -1174,6 +1174,26 @@ const gumAndNoise = async (page, check, look) => {
   check((await page.evaluate(() => ship.save.done.snores)) === 3, "stars after no bad night");
   await look("the next week");
   await page.click("#nx");
+  await page.waitForFunction(() => ship.mode === "plan" && ship.week.id === "past");
+  /* like a river with one small boat: nobody may wake up on the way */
+  s = await now();
+  check(s.ill === 0 && s.say.includes("only the lowest cabin is dry"), "past Alfons begins with", s.say);
+  await move(0, 4);
+  check((await now()).say === "Henrik can't sleep: Alfons snores.", "straight down:", (await now()).say);
+  await page.click("#undo");
+  await move(0, 2);
+  await goodNight();
+  await move(1, 5);
+  await look("past Alfons");
+  await goodNight();
+  await move(2, 4);
+  s = await now();
+  check(s.ill === 0, "in the rain:", s.say);
+  await goodNight();
+  await goodNight();
+  s = await now();
+  check(s.bad === 0 && s.card === "The harbour!", "past Alfons in three evenings:", JSON.stringify(s));
+  await page.click("#nx");
   await page.waitForFunction(() => ship.mode === "plan" && ship.week.id === "gum");
   check(!(await fits()), "the money week doesn't fit:", await fits());
   s = await now();
@@ -1287,6 +1307,45 @@ const gumAndNoise = async (page, check, look) => {
     await text(),
   );
   await look("string on Monday");
+
+  /* other weather every night: Alfons and Gregor change places, and string or gum is for the nights in which that isn't enough */
+  await begin("changes");
+  check(!(await fits()), "three cabins and the shop don't fit:", await fits());
+  await look("other weather every night");
+  await buy(0, 0);
+  check((await now()).ill === 0, "string on the hot Monday:", (await now()).say);
+  await goodNight();
+  check(!(await fits()), "three cabins and two portholes don't fit:", await fits());
+  /* the longest sentence there is, and the panel stays as high as the ship was fitted to */
+  const high = () => page.evaluate(() => document.getElementById("panel").offsetHeight),
+    was = await high();
+  await move(4, 1);
+  await buy(2, 1);
+  s = await now();
+  check(
+    s.say === "There isn't enough money for that. Gregor gets wet. Henrik can't sleep: Alfons snores.",
+    "no money for a new porthole:",
+    s.say,
+  );
+  check((await high()) === was, "the panel grows with its words:", was, await high());
+  await look("the longest sentence");
+  await page.click("#undo");
+  await move(4, 3);
+  await buy(2, 0);
+  s = await now();
+  check(s.ill === 0, "gum on the wet Tuesday:", JSON.stringify(s));
+  await look("gum on Tuesday");
+  await goodNight();
+  await move(0, 5);
+  check((await now()).ill === 0, "Gregor under the fan:", (await now()).say);
+  await goodNight();
+  await move(0, 5);
+  await buy(2, 0);
+  await goodNight();
+  await move(0, 5);
+  await goodNight();
+  s = await now();
+  check(s.bad === 0 && s.card === "The harbour!", "a change every evening:", JSON.stringify(s));
   /* gum and string for everybody, and nobody has moved: the coins of Tuesday would have been for the new fan */
   await begin("gum");
   for (const i of [2, 2, 1, 1]) {

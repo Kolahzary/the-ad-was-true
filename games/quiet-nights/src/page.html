@@ -330,6 +330,48 @@
           opacity: 0.5;
         }
       }
+      /* three cabins and the shop on a low screen: the button stands beside the words, so that nobody gets too small for a finger */
+      @media (max-height: 720px) {
+        .tall #days button {
+          height: 42px;
+        }
+        .tall #days svg {
+          width: 21px;
+          height: 21px;
+        }
+        .tall #days b {
+          font-size: 13px;
+        }
+        .tall #panel:not([hidden]) {
+          display: grid;
+          grid-template-columns: 1fr 104px;
+          gap: 6px 8px;
+          padding: 6px 10px calc(6px + var(--sab));
+        }
+        .tall #shop {
+          grid-row: 1;
+          grid-column: 1 / 3;
+          height: 64px;
+          margin: 0;
+        }
+        .tall #shop button {
+          height: 47px;
+        }
+        .tall #say {
+          min-height: 54px;
+          margin: 0;
+          font-size: 14px;
+          line-height: 1.25;
+        }
+        .tall #sleep {
+          width: 100%;
+          height: 54px;
+          margin: 0;
+          padding: 0 4px 4px;
+          font-size: 18px;
+          line-height: 1.05;
+        }
+      }
     </style>
   </head>
   <body>

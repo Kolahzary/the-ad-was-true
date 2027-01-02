@@ -134,6 +134,7 @@ const shop = () => {
   show("purse", !!week.mend);
   show("shop", !!week.mend);
   document.body.classList.toggle("money", !!week.mend);
+  document.body.classList.toggle("tall", !!week.mend && week.beds.length > 2);
   if (!week.mend) return;
   const later = mode === "plan" ? then().purse : Math.max(0, now.purse),
     has = mode === "plan" ? now.purse - R.price(week, cheap, good) : later,
@@ -158,7 +159,7 @@ const shop = () => {
                 is || has + (((cheap | good) >> i) & 1 ? R.price(week, cheap & (1 << i), good & (1 << i)) : 0) >= price;
             return `<button data-i="${i}" data-good="${best}" aria-pressed="${!!is}" class="${is ? "on" : free ? "" : "dear"}"${mode === "plan" ? "" : " disabled"}><b>${t(name)}<i>${S.ICON.coin}${price}</i></b>${t(holds)}</button>`;
           };
-        return `<div><h3>${t(fan ? (cabin ? "Fan below" : "Fan upstairs") : cabin ? "Porthole below" : "Porthole upstairs")}</h3><div>${one(cheap, week.mend!.cheap, fan ? "String" : "Gum", "tonight", 0)}${one(good, week.mend!.good, "New", "all week", 1)}</div></div>`;
+        return `<div><h3>${t((fan ? ["Fan upstairs", "Fan in the middle", "Fan below"] : ["Porthole upstairs", "Porthole in the middle", "Porthole below"])[cabin && (cabin === week.beds.length - 1 ? 2 : 1)])}</h3><div>${one(cheap, week.mend!.cheap, fan ? "String" : "Gum", "tonight", 0)}${one(good, week.mend!.good, "New", "all week", 1)}</div></div>`;
       })
       .join("") || `<p>${t("Nothing to mend tonight.")}</p>`;
 };

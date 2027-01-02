@@ -37,6 +37,22 @@ const beds: Week[] = [
     nights: [0, 0, HOT, HOT],
     bad: 2,
   },
+  {
+    /* Like a river with one small boat. Alfons and Nila have to go down into the dry and the other two up, and on the way only Nila can lie
+       next to Alfons. It takes three evenings, so it begins on the calm Monday, by putting Alfons where nobody is. */
+    id: "past",
+    name: "Past Alfons, and nobody wakes up",
+    first: "On Wednesday only the lowest cabin is dry.",
+    beds: [2, 2, 2],
+    people: [ALFONS, AMARA, HENRIK, NILA],
+    start: [0, 2, 2, 0],
+    faults: [
+      { cabin: 0, kind: WET },
+      { cabin: 1, kind: WET },
+    ],
+    nights: [0, 0, WET, WET],
+    bad: 2,
+  },
 ];
 const money: Week[] = [
   {
@@ -77,6 +93,24 @@ const money: Week[] = [
     nights: [HOT, WET, HOT, HOT],
     bad: 2,
     mend: { purse: 2, soup: 3, cheap: 2, good: 4, raise: 0 },
+  },
+  {
+    /* Other weather every night. Gregor can lie under the fan, but not under the porthole, so he and Alfons change places again and again, and
+       the few coins are for the nights in which that isn't enough. */
+    id: "changes",
+    name: "Other weather every night",
+    first: "The weather changes every night.",
+    beds: [2, 2, 2],
+    people: [ALFONS, HENRIK, GREGOR, AMARA].map(paid),
+    start: [0, 2, 2, 1],
+    faults: [
+      { cabin: 0, kind: HOT },
+      { cabin: 1, kind: WET },
+      { cabin: 2, kind: WET },
+    ],
+    nights: [HOT, WET, HOT, WET, HOT],
+    bad: 2,
+    mend: { purse: 3, soup: 3, cheap: 2, good: 4, raise: 0 },
   },
 ];
 export const weeks: Week[] = [...beds, ...money];
