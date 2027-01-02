@@ -397,6 +397,11 @@
           aspect-ratio: auto;
           min-height: 120px;
         }
+        .one .waits {
+          padding-inline: 7px;
+          font-size: 14px;
+          white-space: nowrap;
+        }
         .one .txt p {
           display: block;
           font-size: 16px;
@@ -506,7 +511,7 @@
             </div>
             <div class="txt">
               <h2>Save the dog</h2>
-              <p>Draw one line. It falls, and it has to keep the bees off him. 155 levels and a new page every day.</p>
+              <p>Draw one line. It falls, and it has to keep the bees off him. 165 levels and a new page every day.</p>
               <b id="dog"></b></div
           ></a>
         </li>
@@ -878,7 +883,7 @@
             </div>
             <div class="txt">
               <h2>The secret of the old house</h2>
-              <p>Two letters, eighteen rooms, an odd family, and one answer each.</p>
+              <p>Three letters, twenty-five rooms, an odd family, and one answer each.</p>
               <b id="att"></b></div
           ></a>
         </li>
@@ -1097,13 +1102,13 @@
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
       <ul class="one">
         <li>
-          <a class="game" href="picnic-panic/index.html" data-kind="action"
+          <a class="game" href="picnic-panic/index.html" data-kind="action" data-more="tables"
             ><div class="pic">
               <img src="pictures/picnic-panic.jpg" alt="Ants marching across a picnic blanket towards a cake" />
             </div>
             <div class="txt">
               <h2>Picnic Panic</h2>
-              <p>Put ketchup, popcorn and slushies in the way of the ants, and save the cake on eight tables.</p>
+              <p>Put ketchup, popcorn and slushies in the way of the ants, and save the cake on eleven tables.</p>
               <b id="picnic"></b></div
           ></a>
         </li>
@@ -1148,7 +1153,7 @@
           picnic?.wave
             ? t("Wave {n} is waiting", { n: picnic.wave })
             : won
-              ? t("{n} of {all} stars", { n: won, all: 24 })
+              ? t("{n} of {all} stars", { n: won, all: 33 })
               : "",
         );
         const rails = sum(read("bridges"));
@@ -1164,7 +1169,7 @@
         set("tower", sum(tower) ? t("{n} of {all} stars", { n: sum(tower), all: 171 }) : "");
         set("path", path ? t("{n} of {all} stars", { n: path, all: 30 }) : "");
         const dog = read("savedog");
-        set("dog", sum(dog) ? t("{n} of {all} stars", { n: sum(dog), all: 465 }) : "");
+        set("dog", sum(dog) ? t("{n} of {all} stars", { n: sum(dog), all: 495 }) : "");
         set("king", sum(read("saveking")) ? t("{n} of {all} stars", { n: sum(read("saveking")), all: 195 }) : "");
         set("town", sum(read("freezetown")) ? t("{n} of {all} stars", { n: sum(read("freezetown")), all: 72 }) : "");
         set("wall", sum(read("kingwall")) ? t("{n} of {all} stars", { n: sum(read("kingwall")), all: 90 }) : "");
@@ -1212,7 +1217,7 @@
         const digger = sum(read("digger")) + Object.keys(read("digger")?.finds ?? {}).length;
         set("dgr", digger ? t("{n} of {all} stars", { n: digger, all: 72 }) : "");
         const attic = Object.keys(read("attic")?.done ?? {}).length;
-        set("att", attic ? t("{n} of {all} rooms", { n: attic, all: 18 }) : "");
+        set("att", attic ? t("{n} of {all} rooms", { n: attic, all: 25 }) : "");
         const sheep = Object.keys(read("sheep")?.done ?? {}).length;
         set("shp", sheep ? t("{n} of {all} fields", { n: sheep, all: 45 }) : "");
         set("evo", sum(read("evorun")) ? t("{n} of {all} stars", { n: sum(read("evorun")), all: 81 }) : "");
@@ -1338,6 +1343,7 @@
           scenes: t("{n} new scenes", { n }),
           seas: t("{n} new seas", { n }),
           shows: t("{n} new shows", { n }),
+          tables: t("{n} new tables", { n }),
           things: t("{n} new things", { n }),
           towers: t("{n} new towers", { n }),
           towns: t("{n} new towns", { n }),

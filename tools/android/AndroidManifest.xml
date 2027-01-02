@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- INTERNET is only for fetching other versions from GitHub Releases (Versions.java) and, once somebody links devices in Settings, for their locked progress (Step.java). The pages are kept off the web, and everything works offline. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.kolahzary.theadwastrue" android:versionCode="20" android:versionName="1.19">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.kolahzary.theadwastrue" android:versionCode="21" android:versionName="1.20">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:theme="@style/Game" android:appCategory="game" android:allowBackup="true" android:hardwareAccelerated="true">
