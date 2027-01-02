@@ -32,6 +32,8 @@ const games = unfinished<Game>(
   (q) => [q.town, q],
   (_, q) => q as Game,
   (id) => id === "strange" || TOWNS.some((t) => t.id === id),
+  /* up to 1.20 there were seventeen. This number stays, also when more towns come */
+  (id) => TOWNS.findIndex((t) => t.id === id) >= 17,
 );
 let save: Save = { done: {}, seen: false, strange: { won: 0, n: 1 }, game: null },
   town: Town = TOWNS[0],
@@ -718,7 +720,7 @@ const menu = () => {
   air.day = false;
   pages("menu");
   const got = Object.values(save.done).reduce((a, b) => a + b, 0),
-    G = save.game,
+    G = games.last(save),
     next = TOWNS.find((t) => !save.done[t.id]) ?? TOWNS[TOWNS.length - 1],
     name = (id: string) => (id === "strange" ? "the strange town" : TOWNS.find((t) => t.id === id)!.name),
     dayOf = (q: Game) => Math.min(q.did.filter((a) => a === "dawn").length + 1, 9),

@@ -371,15 +371,48 @@ for (const [src, want] of [
   Object.assign(s, { day: at("a", 8), "day-a": { t: 5 } });
   ok(days.of(s, "a").kept.t === 8 && days.all(s).join() === "a", "the older day of two", s);
 
+  /* a level that an older version can't know never stands under the name that it reads, and is still the one to go on with */
+  {
+    const towns = unfinished(
+        "day",
+        (d) => [d.map, d.kept],
+        (map, kept) => ({ map, kept }),
+        (id) => id.length === 1,
+        (id) => id > "m",
+      ),
+      q = { done: {}, day: null },
+      has = (what, day, others, last) => {
+        const got = Object.keys(q).filter((k) => k.includes("-"));
+        ok(JSON.stringify(q.day) === JSON.stringify(day) && got.join() === others, what, q);
+        ok(JSON.stringify(towns.last(q)) === JSON.stringify(last), what, "and the last one is", towns.last(q));
+      };
+    towns.hold(q, at("a", 1));
+    has("an old level", at("a", 1), "", at("a", 1));
+    towns.hold(q, at("x", 2));
+    has("a newer one after it", null, "day-a,late-x", at("x", 2));
+    towns.hold(q, at("x", 3));
+    ok(towns.of(q, "x").kept.t === 3 && towns.of(q, "a").kept.t === 1 && !towns.of(q, "y"), "the two are", q);
+    towns.hold(q, at("b", 4));
+    has("an old one after that", at("b", 4), "day-a,late-x", at("b", 4));
+    towns.drop(q, "b");
+    has("the newer one is the last again", null, "day-a,late-x", at("x", 3));
+    towns.drop(q, "x");
+    has("the newer one is won", at("a", 1), "", at("a", 1));
+    towns.drop(q, "a");
+    has("none is left", null, "", null);
+  }
+
   /* they go along to another device, and nothing broken comes in */
   const saves = JSON.parse(read("shared/saves.json")).saves,
     goes = (k, more) => k in collect({ [k]: JSON.stringify({ ...saves[k], ...more }) });
   ok(goes("glade", { "day-road": saves.glade.day.kept }), "a day on another map stays behind");
   ok(goes("doctor", { "game-mill": saves.doctor.game }), "another town stays behind");
+  ok(goes("doctor", { "late-kin": { ...saves.doctor.game, town: "kin" } }), "a newer town stays behind");
   for (const [k, more] of [
     ["glade", { "day-road": { t: 3 } }],
     ["glade", { "day-road": null }],
     ["doctor", { "game-mill": { town: "mill", did: "dawn" } }],
+    ["doctor", { "late-kin": { town: "kin", did: "dawn" } }],
     ["zombies", { half: { day: 20816, did: 312 } }],
     ["zombies", { half: { did: "0312" } }],
     ["boss", { half: { day: 20816, did: 13 } }],
@@ -514,7 +547,7 @@ for (const [src, want] of [
     doctor = (more) => ({ done: {}, strange: { won: 0, n: 1 }, game: null, ...more }),
     stands = (key, a, b, want) => {
       const got = JSON.parse(both({ [key]: JSON.stringify(a) }, { [key]: JSON.stringify(b) })[key]),
-        only = Object.fromEntries(Object.entries(got).filter(([k]) => /^(day|game)(-|$)/.test(k)));
+        only = Object.fromEntries(Object.entries(got).filter(([k]) => /^(day|game|late)(-|$)/.test(k)));
       is(key, a, b, want);
       ok(Object.keys(only).join() === Object.keys(want).join(), key, "has", only, "not", want);
     };
@@ -567,6 +600,24 @@ for (const [src, want] of [
     doctor({ game: visit("mill"), "game-harbour": visit("harbour") }),
     { game, "game-mill": visit("mill", 0, ["dawn", "evening"]) },
   );
+  /* a newer town never comes to the front: an older version would not find it. The further one stays there as well, and won is won */
+  const kin = (...did) => visit("kin", 0, did);
+  for (const turn of [(a, b) => [a, b], (a, b) => [b, a]]) {
+    stands("doctor", ...turn(doctor({}), doctor({ "late-kin": kin("dawn") })), { game: null, "late-kin": kin("dawn") });
+    stands("doctor", ...turn(doctor({ game }), doctor({ "late-kin": kin("dawn") })), { game, "late-kin": kin("dawn") });
+    stands("doctor", ...turn(doctor({ "late-kin": kin("dawn") }), doctor({ "late-kin": kin("dawn", "evening") })), {
+      game: null,
+      "late-kin": kin("dawn", "evening"),
+    });
+    {
+      const once = JSON.stringify(doctor({ "late-kin": kin("dawn") })),
+        won = JSON.stringify(doctor({ done: { kin: 2 } })),
+        on = JSON.stringify(doctor({ done: { mill: 1 }, "late-kin": kin("dawn") })),
+        [a, b] = turn(won, on),
+        got = JSON.parse(weave({ doctor: once }, { doctor: a }, { doctor: b }).doctor);
+      ok(!("late-kin" in got) && got.done.kin === 2 && got.game === null, "a newer town that was won is back", got);
+    }
+  }
   /* damaged here, one town under the name of another: the good one from there */
   for (const there of [{ game: visit("mill") }, { game, "game-mill": visit("mill") }])
     stands("doctor", doctor({ game, "game-mill": visit("market") }), doctor(there), {

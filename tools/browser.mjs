@@ -2109,6 +2109,16 @@ const oneRoof = async (page, check, look) => {
   await page.click("#go");
   check((await page.evaluate(() => doctor.town.id)) === "kin", "the next town isn't the first new one");
   check((await text("say")).startsWith("One roof, one illness"), "the rule isn't told:", await text("say"));
+  /* somebody leaves in the middle: it is offered again, and an older version, which looks up the town under "game", finds none there */
+  await page.click("#parts button:not(:disabled)");
+  await page.reload();
+  await page.waitForFunction(() => window.doctor?.mode === "menu");
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("doctor")));
+  check(!kept.game && kept["late-kin"]?.did.length === 1, "the begun town is kept as", kept.game, kept["late-kin"]);
+  check((await text("go")) === "Go on", "the button says", await text("go"));
+  await page.click("#go");
+  check((await page.evaluate(() => doctor.town.id)) === "kin", "another town goes on");
+  if (await page.$("#on:visible")) await page.click("#on");
   /* look at the first one until the page is known, and no cup for anybody */
   while (!(await page.$("#book .it"))) await page.click("#parts button:not(:disabled)");
   const house = await page.evaluate(() => {

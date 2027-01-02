@@ -57,9 +57,10 @@ const winter = like(
   clearing = (v) => v === null || like({ map: text, kept: winter }, ["map", "kept"])(v);
 /* a town that the plague doctor is still in: everything done so far, as short words */
 const visit = (v) => v === null || like({ town: text, n: num, did: list(text) }, ["town", "did"])(v);
-/* the days on other maps and the doctor's other towns stand beside the last one, as "day-stream": unfinished.ts */
+/* the days on other maps and the doctor's other towns stand beside the last one, as "day-stream", and those that came later as "late-kin": unfinished.ts */
 const beside = (what, one, whole) => (v) =>
-  whole(v) && Object.entries(v).every(([k, x]) => !k.startsWith(`${what}-`) || (x !== null && one(x)));
+  whole(v) &&
+  Object.entries(v).every(([k, x]) => !(k.startsWith(`${what}-`) || k.startsWith("late-")) || (x !== null && one(x)));
 const SHAPES = {
   army: like({ lv: (v) => num(v) && v >= 1, perks: each(num), gifts: list(text), best: num, tries: num }, ["lv"]),
   /* its bridges with a railing: whoever starts the endless road over keeps them */
@@ -264,18 +265,20 @@ const BEGUN = {
 /** What is played here stays in front, and the one from there goes beside it. The same one on both: the further one, and only once. */
 const allBegun = (key, out, a, b, was) => {
   const [field, name, part, whole] = BEGUN[key],
-    beside = () => Object.keys(out).filter((k) => k.startsWith(`${field}-`)),
+    /* in the order in which they were played. "late-": an older version doesn't know the level, so it never comes to the front */
+    late = (k) => k.startsWith("late-"),
+    beside = () => Object.keys(out).filter((k) => k.startsWith(`${field}-`) || late(k)),
     /* a strange town has a number. Somebody with a higher one is through with it */
     over = (q) => q?.town === "strange" && (q.n ?? 0) < (out.strange?.n ?? 0),
-    idOf = (k) => k.slice(field.length + 1),
+    idOf = (k) => k.slice(k.indexOf("-") + 1),
     /* a town under the name of another one is damaged */
     fine = (k, v) => plain(v) && !over(v) && name(whole(idOf(k), v)) === idOf(k),
     inFront = (s) => (plain(s?.[field]) && !over(s[field]) ? s[field] : undefined),
     /* what one of them keeps of this one, in front or beside it */
     of = (s, id) => {
       const q = inFront(s),
-        k = `${field}-${id}`;
-      return q && name(q) === id ? part(q) : fine(k, s?.[k]) ? s[k] : undefined;
+        k = [`${field}-${id}`, `late-${id}`].find((k) => fine(k, s?.[k]));
+      return q && name(q) === id ? part(q) : k && s[k];
     },
     /* brought to its end since both had the same. Only gone is not enough: the app up to 1.19 forgets a day when somebody looks at another map */
     ended = (s, id) => (s.done?.[id] ?? 0) > (was?.done?.[id] ?? 0),
@@ -292,7 +295,8 @@ const allBegun = (key, out, a, b, was) => {
   }
   if (other && name(other) !== name(front)) out[`${field}-${name(other)}`] = best(name(other));
   if (front) delete out[`${field}-${name(front)}`];
-  const last = front ? undefined : beside().at(-1),
+  const end = front ? undefined : beside().at(-1),
+    last = end && late(end) ? undefined : end,
     now = front && best(name(front));
   if (field in out || last)
     out[field] = front
