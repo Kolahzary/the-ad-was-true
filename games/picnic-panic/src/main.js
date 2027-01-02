@@ -260,6 +260,7 @@ const endModal = (win) => {
     /* the next table that is not won yet */
     next = win && TABLES[TABLES.indexOf(T) + 1],
     rich = !win && enough(),
+    empty = rich && G.check.tw.filter((t) => !t).length,
     main = !win
       ? rich
         ? t("Retry wave {n}", { n: G.wave })
@@ -268,7 +269,7 @@ const endModal = (win) => {
         ? t("Next table: {name}", { name: t(next.name) })
         : t("All tables");
   modal(
-    `<h2>${win ? (s == 10 ? t("Not a crumb lost!") : t("The cake is safe!")) : t("They ate the cake!")}</h2>${win ? `<div class="stars">${[0, 1, 2].map((i) => star(i < n)).join("")}</div>` : `<p>${t("You reached wave {n}.", { n: G.wave })}${why()}${rich ? ` ${t("Your coins are enough for the biggest bottle on every plate, and more wouldn't help. Try another kind here or there.")}` : ""}</p>`}
+    `<h2>${win ? (s == 10 ? t("Not a crumb lost!") : t("The cake is safe!")) : t("They ate the cake!")}</h2>${win ? `<div class="stars">${[0, 1, 2].map((i) => star(i < n)).join("")}</div>` : `<p>${t("You reached wave {n}.", { n: G.wave })}${why()}${rich ? ` ${t("Your coins are enough for the biggest bottle on every plate, and more wouldn't help.")} ${empty ? (empty > 1 ? t("{n} plates are still empty.", { n: empty }) : t("One plate is still empty.")) : t("Drag a bottle down to sell it, and put another kind there.")}` : ""}</p>`}
   <div class="nums"><div><b>${figures(G.kills)}</b>${t("bugs beaten")}</div><div><b>${figures(G.saved)}</b>${t("slices saved")}</div><div><b>${figures(win ? s : G.wave - 1)}</b>${win ? t("slices left") : t("waves cleared")}</div></div>
   <button class="go" id="eMain">${main}</button>${win && first() ? `<button class="go alt" id="eOn">${t("Keep going, endless")}</button>` : ""}<button class="go alt" id="eNew">${t("Play again")}</button>${next || !win ? `<button class="go alt" id="eAll">${t("All tables")}</button>` : ""}`,
     "end",

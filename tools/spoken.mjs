@@ -3293,16 +3293,18 @@ const GAMES = {
       over(false, { slices: 0, wave: 5, by: { ant: 3 }, ran: 9, wet: 1 });
     });
     await looks("lost in the rain");
-    await page.evaluate(() => {
-      const G = at("pretzel");
-      over(false, {
-        slices: 0,
-        wave: 9,
-        by: { ant: 3 },
-        check: { ...G.check, coins: 1e6, tw: G.tw.map(() => ["ketchup", 1]) },
-      });
-    });
-    await looks("lost with more coins than one needs");
+    for (const empty of [0, 1, 2]) {
+      await page.evaluate((empty) => {
+        const G = at("pretzel");
+        over(false, {
+          slices: 0,
+          wave: 9,
+          by: { ant: 3 },
+          check: { ...G.check, coins: 1e6, tw: G.tw.map((_, i) => (i < empty ? null : ["ketchup", 1])) },
+        });
+      }, empty);
+      await looks(`lost with more coins than one needs, ${empty} plates empty`);
+    }
     /* the tables to choose from, and somebody who comes back */
     for (const [name, best, runs] of [
       ["the first was won", {}, {}],
