@@ -1100,7 +1100,9 @@ export const upgrade = (g: G, u: R.Grow) => {
     g.strokeStyle = "#fff";
     g.lineWidth = 3;
     g.stroke();
-    words(g, t("STOP"), 0, 5.5, 14, "#fff", 0);
+    // The first Persian letter is a plain stroke: on the white ring it would be lost.
+    const rtl = document.documentElement.dir === "rtl";
+    words(g, t("STOP"), 0, rtl ? 3.5 : 5.5, rtl ? 12 : 14, "#fff", 0);
     for (const q of [-1, 1]) {
       g.beginPath();
       g.arc(0, 0, 32, q > 0 ? -0.7 : Math.PI - 0.7, q > 0 ? 0.7 : Math.PI + 0.7);

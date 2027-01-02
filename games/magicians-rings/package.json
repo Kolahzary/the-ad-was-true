@@ -6,6 +6,15 @@
     "build": "node build.mjs",
     "test": "node build.mjs && node test.mjs"
   },
+  "texts": {
+    "tangles.ts": [
+      "name",
+      "say",
+      "after",
+      "title",
+      "blurb"
+    ]
+  },
   "devDependencies": {
     "esbuild": "^0.28.2"
   }
