@@ -4086,6 +4086,7 @@ const GAMES = {
       ["bridge", "bridge"],
       ["waits", "wave"],
       ["tree", "tree"],
+      ["above", "crowd"],
       ["station", "stop"],
     ]) {
       await page.evaluate(([id, what]) => (near(id, what, 12), line(12)), [id, what]);
@@ -4105,6 +4106,11 @@ const GAMES = {
       }, x);
       await see(`asks: ${what}`);
     }
+    await page.evaluate(() => {
+      near("crowd", "above", 12);
+      tap((innerWidth - Math.min(innerWidth - 16, 624)) / 2 + 172, 56 + 78);
+    });
+    await see("asks: how many would land");
     for (const [what, wagon, deck] of [
       ["engine", 0, 0],
       ["gun", 1, 0],
@@ -4203,6 +4209,51 @@ const GAMES = {
       await see(`can't leave the wagon, ${who.length} in there`);
     }
 
+    /* a footbridge: before it, and when they land on the engine */
+    await page.evaluate(() => {
+      window.alone = (id = "crowd", before = 0.02, more = {}) => {
+        near(id, "above", before, more);
+        train.state.people.forEach((p, i) => put(p.id, 1 + (i % 2), i >> 1));
+      };
+      alone("crowd", 3);
+      ticks(1);
+    });
+    await see("before the footbridge");
+    await page.evaluate(() => (alone("double", 2), ticks(1)));
+    await see("before the footbridge over a weak bridge");
+    await page.evaluate(() => (alone(), ticks(3)));
+    await see("they land, and nobody is there");
+    await page.evaluate(() => (alone(), put("ida", 0, 0), ticks(3)));
+    await see("they land");
+    await page.evaluate(() => (alone("crowd", -2, { top: 3 }), (train.state.wagons[0].hp = 31), ticks(1)));
+    await see("the engine is about to break");
+    await page.evaluate(() => (alone("crowd", -2, { top: 1, heave: 0.999 }), put("ida", 0, 0), ticks(3)));
+    await see("the engine is free");
+    await page.evaluate(() => (near("tunnel", "tunnel", -2, { top: 4 }), ticks(3)));
+    await see("the tunnel sweeps the engine");
+    for (const [what, id, last, pushed, coal] of [
+      ["fast", "crowd", false, true, 60],
+      ["no coal", "crowd", false, false, 0],
+      ["the last stretch", "crowd", true, true, 60],
+      ["the last stretch, nobody pushed", "crowd", true, false, 60],
+      ["a weak bridge", "double", false, true, 60],
+    ]) {
+      await page.evaluate(
+        ([id, last, pushed, coal]) => {
+          alone(id, -0.5, { top: 9, coal });
+          if (last) {
+            const i = train.level.line.findLastIndex((q) => q.what === "above");
+            Object.assign(train.state, { x: train.level.line[i].at + 0.5, next: i + 1 });
+          }
+          if (pushed) put("ida", 0, 0);
+          train.state.wagons[0].hp = 0.001;
+          end();
+        },
+        [id, last, pushed, coal],
+      );
+      await see(`the engine broke: ${what}`);
+    }
+
     /* what went wrong, before a station and behind the last one, and the card that says so */
     for (const [where, next] of [
       ["before a station", 1],
@@ -4235,6 +4286,7 @@ const GAMES = {
       ["the sea", "sea", {}],
       ["the sea, two have to walk", "sea", { left: ["bo", "nell"] }],
       ["the very last journey", "all", {}],
+      ["the harbour", "street", {}],
       ["caught", "last", { x: 40, over: "caught" }],
     ]) {
       await page.evaluate(([id, change]) => (ride(id, { over: "sea", ...change }), end()), [id, change]);
@@ -4388,6 +4440,18 @@ const GAMES = {
       await page.evaluate((need) => (run("sat", []), lives(0, 2, [need]), hotel.tick(0.05)), need);
       await see(`the first time: ${need}`);
     }
+    /* and with full hands */
+    for (const item of ["sheets", "towel", "tea", "milk", "mop", "dirty", "case"]) {
+      await page.evaluate((item) => {
+        run("sat", []);
+        lives(0, 2, [item === "towel" ? "tea" : "towel"]);
+        hotel.state.porter.hold = [item, item];
+        hotel.tick(0.05);
+      }, item);
+      await see(`full hands: ${item}`);
+    }
+    await page.evaluate(() => (run("tue", []), (hotel.state.porter.hold = ["sheets", "sheets"]), hotel.tick(0.05)));
+    await see("full hands: the bed");
     await page.evaluate(() => (run("thu", []), (hotel.state.dark = true), hotel.tick(0.05)));
     await see("the first time: dark");
     await page.evaluate(() => {
