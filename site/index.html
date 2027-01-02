@@ -1258,6 +1258,20 @@
               <b id="sld"></b></div
           ></a>
         </li>
+        <li>
+          <a class="game" href="quiet-nights/index.html" data-kind="jobs" data-more="weeks"
+            ><div class="pic">
+              <img
+                src="pictures/quiet-nights.jpg"
+                alt="An old steamship cut open: two sleep soundly in their bunks, and one is wide awake because the fan is broken"
+              />
+            </div>
+            <div class="txt">
+              <h2>Quiet nights at sea</h2>
+              <p>The fan is broken, the porthole leaks, and only two can change beds each evening. Who sleeps where?</p>
+              <b id="qui"></b></div
+          ></a>
+        </li>
       </ul>
       <h2 class="own">Not from an ad</h2>
       <p>No ad behind this one, we made it up. It just looks like it has one.</p>
@@ -1388,6 +1402,7 @@
         set("shp", sheep ? t("{n} of {all} fields", { n: sheep, all: 45 }) : "");
         set("evo", sum(read("evorun")) ? t("{n} of {all} stars", { n: sum(read("evorun")), all: 81 }) : "");
         set("sld", sum(read("twoslide")) ? t("{n} of {all} stars", { n: sum(read("twoslide")), all: 30 }) : "");
+        set("qui", sum(read("ship")) ? t("{n} of {all} stars", { n: sum(read("ship")), all: 36 }) : "");
         const fish = Object.keys(read("fish")?.done ?? {}).length;
         set("fsh", fish ? t("{n} of {all} seas", { n: fish, all: 35 }) : "");
         set("brb", sum(read("barber")) ? t("{n} of {all} stars", { n: sum(read("barber")), all: 84 }) : "");
