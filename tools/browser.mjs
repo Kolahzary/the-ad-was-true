@@ -5092,6 +5092,58 @@ const overnight = async (page, check, look) => {
   await page.waitForSelector("#nx:visible");
   check((await page.locator("#card h2").textContent()).includes("heart"), "two days don't make a boss");
   await look("a boss after two days");
+
+  /* in the evening: beside a place that is shut until tomorrow the button says "Sleep", and asks first, like always */
+  const done = () =>
+      page.evaluate(() => {
+        while (boss.busy) boss.tick(0.1);
+      }),
+    tap = async (id) => {
+      const [x, y] = await page.evaluate((id) => boss.middle(boss.day.town.deals.findIndex((d) => d?.id === id)), id);
+      await page.mouse.click(x, y);
+    },
+    button = () => page.locator("#do").textContent(),
+    level = () => page.locator("#strip div").first().textContent();
+  await page.evaluate(() => boss.start("h3"));
+  await tap("library");
+  await page.click("#do");
+  await done();
+  await tap("library");
+  const said = await page.evaluate(() => boss.said);
+  check(said.includes("Tomorrow is another day."), "the library is open again, or nobody says when:", said);
+  check((await button()) === "Sleep" && (await page.locator("#do").isEnabled()), "beside it stands", await button());
+  await look("shut until tomorrow");
+  await page.click("#do");
+  check((await button()) === "Good night!" && !(await page.evaluate(() => boss.busy)), "sleeps without asking");
+  await page.click("#do");
+  await done();
+  /* nobody is at level 6 of 4 */
+  await page.evaluate(() => boss.start("c2"));
+  for (const [id, says] of [
+    ["library", "3 of 4"],
+    ["chimney", "3 of 4"],
+    ["school", "6"],
+  ]) {
+    await tap(id);
+    await page.click("#do");
+    await done();
+    check((await level()) === `Level${says}`, "after", id, "the strip says", await level());
+  }
+  await look("higher than the chair");
+
+  /* leaving on the last walk keeps the win */
+  await page.evaluate(() => {
+    localStorage.removeItem("boss");
+    boss.start("a1");
+    const { way } = boss.solve(false);
+    for (const i of way) {
+      while (boss.busy) boss.tick(0.1);
+      boss.act(i);
+    }
+  });
+  check(await page.evaluate(() => boss.busy && boss.mode === "play"), "is there already");
+  await page.reload();
+  check(await page.evaluate(() => boss.save.done.a1 > 0), "leaving on the last walk loses the win");
 };
 
 /** Somebody who has done every level, and two have changed since: those two say so, where one can see it. */
