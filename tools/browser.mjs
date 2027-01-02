@@ -1193,6 +1193,7 @@ const gumAndNoise = async (page, check, look) => {
   await goodNight();
   s = await now();
   check(s.bad === 0 && s.card === "The harbour!", "past Alfons in three evenings:", JSON.stringify(s));
+  await look("past Alfons is done");
   await page.click("#nx");
   await page.waitForFunction(() => ship.mode === "plan" && ship.week.id === "gum");
   check(!(await fits()), "the money week doesn't fit:", await fits());
@@ -1247,6 +1248,7 @@ const gumAndNoise = async (page, check, look) => {
     "a fan without money:",
     JSON.stringify(s),
   );
+  check(!(await fits()), "the ship under a refused fan:", await fits());
   await look("no money for a fan");
   for (let i = 0; i < 5 && (await now()).mode === "plan"; i++) await goodNight();
   s = await now();
@@ -1329,6 +1331,18 @@ const gumAndNoise = async (page, check, look) => {
   );
   check((await high()) === was, "the panel grows with its words:", was, await high());
   await look("the longest sentence");
+  /* and with the soup, which nobody can pay any more */
+  await buy(1, 0);
+  await buy(2, 1);
+  s = await now();
+  check(s.say.endsWith("There isn't enough money left for the soup."), "no money for the soup:", s.say);
+  check((await high()) === was, "the panel grows with the soup:", was, await high());
+  check(!(await fits()), "the ship under the longest words:", await fits());
+  check(
+    await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById("say")).fontSize) >= 12),
+    "the words are too small to read",
+  );
+  await look("no soup either");
   await page.click("#undo");
   await move(4, 3);
   await buy(2, 0);
@@ -1346,6 +1360,7 @@ const gumAndNoise = async (page, check, look) => {
   await goodNight();
   s = await now();
   check(s.bad === 0 && s.card === "The harbour!", "a change every evening:", JSON.stringify(s));
+  await look("other weather is done");
   /* gum and string for everybody, and nobody has moved: the coins of Tuesday would have been for the new fan */
   await begin("gum");
   for (const i of [2, 2, 1, 1]) {

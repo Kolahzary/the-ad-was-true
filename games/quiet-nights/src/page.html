@@ -333,7 +333,13 @@
       /* three cabins and the shop on a low screen: the button stands beside the words, so that nobody gets too small for a finger */
       @media (max-height: 720px) {
         .tall #days button {
+          position: relative;
           height: 42px;
+        }
+        .tall #days button::after {
+          content: "";
+          position: absolute;
+          inset: -3px 0;
         }
         .tall #days svg {
           width: 21px;

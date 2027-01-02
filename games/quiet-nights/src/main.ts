@@ -71,6 +71,8 @@ const cabinsOf = (b: number[]) => b.map((x) => x >> 1),
 const cv = $("cv") as HTMLCanvasElement,
   g = cv.getContext("2d")!;
 let v: S.View;
+/** As high as the panel was when the ship was fitted above it. */
+let fitted = 0;
 const size = () => {
   const dots = Math.min(between.dots(), 2.5);
   cv.width = innerWidth * dots;
@@ -78,6 +80,18 @@ const size = () => {
   const high = $("days").getBoundingClientRect().bottom || 104,
     low = $("panel").offsetHeight || 122;
   v = S.fit(week.beds.length, innerWidth, innerHeight, high + 4, low, dots);
+  fitted = low;
+};
+/** Many words get smaller, so that the panel doesn't grow over the ship. When that isn't enough, the ship makes room. */
+const fitWords = () => {
+  const e = $("say"),
+    low = () => $("panel").offsetHeight;
+  e.style.fontSize = "";
+  if (!low()) return;
+  const style = getComputedStyle(e),
+    room = parseFloat(style.minHeight);
+  for (let n = parseFloat(style.fontSize); e.offsetHeight > room + 0.5 && n > 12;) e.style.fontSize = `${(n -= 0.5)}px`;
+  if (fitted && low() !== fitted) size();
 };
 /** Who can't sleep tonight, in whole sentences. */
 const LINES: Record<number, [string, string, string]> = {
@@ -128,6 +142,7 @@ const paint = () => {
   ($("sleep") as HTMLButtonElement).disabled = mode !== "plan";
   $("undo").style.visibility = mode === "plan" && (past.length || changed()) ? "" : "hidden";
   shop();
+  fitWords();
 };
 /** The purse, and both prices for everything that is broken and matters tonight. */
 const shop = () => {
