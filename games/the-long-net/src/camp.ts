@@ -22,7 +22,22 @@ import {
   type Spot,
   type V3,
 } from "./places.ts";
-import { beachOf, close, drift, drop, haul, inside, loopOf, pull, spawn, swim, take } from "./river.ts";
+import {
+  beachOf,
+  close,
+  drift,
+  drop,
+  haul,
+  inside,
+  loopOf,
+  older,
+  pull,
+  settle,
+  spawn,
+  swim,
+  take,
+  worth,
+} from "./river.ts";
 
 export interface Fish extends Spot {
   red: boolean;
@@ -36,6 +51,11 @@ export interface Fish extends Spot {
   caught: boolean;
   /** Belongs to a big shoal, and doesn't come back. */
   school: boolean;
+  /** Only on some days: one of the little ones, the old one, where a cloud feeds and how long it stays. */
+  small?: boolean;
+  old?: boolean;
+  home?: Spot;
+  stay?: number;
   fall: number;
   fx: number;
   fz: number;
@@ -172,10 +192,16 @@ export interface Camp {
     lost: number;
     ate: number;
     hung: boolean;
+    /** How many little ones and jellyfish were in it. */
+    small: number;
+    stung: number;
   };
   shoal: Fish[];
   stones: Stone[];
   seals: Seal[];
+  jelly: (Spot & { ph: number; hit: boolean })[];
+  /** Where the gulls are, and in how many seconds the shoal comes. Below 0 it is there. */
+  gulls: Spot & { i: number; t: number; up: boolean };
   next: number;
   flies: Fly[];
   ev: Event[];
@@ -321,10 +347,14 @@ export const begin = (day: Day, kept?: Kept | null): Camp => {
         lost: 0,
         ate: 0,
         hung: false,
+        small: 0,
+        stung: 0,
       },
       shoal: [],
       stones: (day.stones ?? []).map(([x, z, r]) => ({ x, z, r, v: 0, hit: false })),
       seals: [],
+      jelly: [],
+      gulls: { x: day.gulls?.at[0][0] ?? 0, z: day.gulls?.at[0][1] ?? 0, i: 0, t: 7, up: false },
       next: 4,
       flies: [],
       ev: [],
@@ -348,6 +378,7 @@ export const begin = (day: Day, kept?: Kept | null): Camp => {
     });
   for (let i = 0; i < (day.seals ?? 0); i++)
     c.seals.push({ x: 2 + i * 4, z: -5, a: 3, tx: -3, tz: -4, wait: 6, flee: 0, hit: false });
+  settle(c);
   /* before the first step nobody stands in a stone */
   return c;
 };
@@ -586,7 +617,7 @@ const putBack = (c: Camp) => {
 const bring = (c: Camp, dt: number) => {
   const { net } = c;
   for (const f of haul(c, dt)) {
-    const n = f.red ? 3 : 1;
+    const n = worth(f);
     if (c.pile.n + n > FULL) net.lost++;
     else {
       c.caught += n;
@@ -598,6 +629,7 @@ const bring = (c: Camp, dt: number) => {
         });
     }
     if (f.school) f.fall = 99;
+    else if (f.old) older(c, Object.assign(f, { caught: false }));
     else spawn(c, f);
   }
   if (net.catch.length || net.t <= 1.9) return;

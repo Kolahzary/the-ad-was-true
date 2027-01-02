@@ -49,6 +49,70 @@ const school = (c: Camp) => {
   }
   c.ev.push({ e: "shoal" });
 };
+/** So many pieces is the old one worth, and so many seconds before a shoal the gulls are there. */
+export const OLD = 40,
+  GULLS = 6;
+export const worth = (f: Fish) => (f.old ? OLD : f.red ? 3 : 1);
+/** What only some days have: the little ones, the jellyfish and the old one. */
+export const settle = (c: Camp) => {
+  const { day, rnd } = c;
+  for (const [x, z, n] of day.little ?? [])
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * 6.28,
+        d = Math.sqrt(rnd());
+      c.shoal.push(
+        Object.assign(spawn(c), {
+          red: false,
+          small: true,
+          home: { x, z },
+          x: x + Math.cos(a) * d * 1.7,
+          z: z + Math.sin(a) * d * 1.1,
+          s: 0.42 + rnd() * 0.12,
+          v: 0.5 + rnd() * 0.3,
+        }),
+      );
+    }
+  for (let i = 0; i < (day.jelly ?? 0); i++)
+    /* two swarms, and clear water between them */
+    c.jelly.push({
+      x: -2 + (i % 2) * 12 + (i >> 1) * 1.5,
+      z: -2.8 - ((i * 2.3) % 6.4),
+      ph: rnd() * 6.28,
+      hit: false,
+    });
+  if (day.old) c.shoal.push(older(c, {}));
+};
+export const older = (c: Camp, f: Partial<Fish>): Fish =>
+  Object.assign(spawn(c, f), { red: false, old: true, s: 4.2, v: 1.1, x: 12, z: beachOf(c) * 0.62, a: Math.PI });
+/** The gulls circle where the next shoal comes up. It feeds there for a while, and then swims off. */
+const feed = (c: Camp, dt: number) => {
+  const w = c.day.gulls;
+  if (!w) return;
+  const g = c.gulls;
+  if ((g.t -= dt) > 0) return;
+  if (!g.up) {
+    g.up = true;
+    for (let i = 0; i < w.n; i++) {
+      const a = c.rnd() * 6.28,
+        d = Math.sqrt(c.rnd());
+      c.shoal.push(
+        Object.assign(spawn(c), {
+          x: g.x + Math.cos(a) * d * 2.1,
+          z: g.z + Math.sin(a) * d * 1.5,
+          home: { x: g.x, z: g.z },
+          stay: w.stay,
+          school: true,
+          v: 0.9 + c.rnd() * 0.4,
+        }),
+      );
+    }
+    c.ev.push({ e: "shoal", x: g.x, z: g.z });
+  }
+  if (g.t > -w.stay) return;
+  const [x, z] = w.at[++g.i % w.at.length];
+  Object.assign(g, { x, z, up: false, t: w.every - w.stay });
+};
+
 /** The way to turn from one direction to another, the short way round. */
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
@@ -61,6 +125,12 @@ export const swim = (c: Camp, dt: number) => {
   if (day.shoal && (c.next -= dt) <= 0) {
     c.next = day.shoal;
     school(c);
+  }
+  feed(c, dt);
+  for (const j of c.jelly) {
+    j.x -= dt * 0.42;
+    j.ph += dt * 1.7;
+    if (j.x < -11) j.x += 24;
   }
   let a = 99,
     b = -99,
@@ -80,6 +150,7 @@ export const swim = (c: Camp, dt: number) => {
       f.y -= f.fall * 9 * dt;
       if (f.y < -9) {
         if (f.school) gone = true;
+        else if (f.old) older(c, f);
         else spawn(c, f);
       }
       continue;
@@ -88,6 +159,13 @@ export const swim = (c: Camp, dt: number) => {
         ? Math.PI + Math.sin(c.t * 0.8 + f.z) * 0.25
         : Math.PI + Math.sin(c.t * 0.35 + f.ph) * 1.1 + Math.sin(f.x * 0.6 + f.z) * 0.5,
       v = f.v;
+    if (f.home && (f.stay ?? 1) > 0) {
+      /* round and round in their cloud */
+      const dx = f.x - f.home.x,
+        dz = f.z - f.home.z;
+      to = Math.atan2(dz, dx) + (dx * dx + dz * dz > (f.small ? 2.4 : 4) ? 2.6 : 1.5);
+      if (f.stay) f.stay -= dt;
+    } else if (f.stay) v = 2.1;
     if (f.z > -0.95) to = -2.2;
     else if (f.z < end + 0.6) to = 2.2;
     if (out) {
@@ -96,11 +174,15 @@ export const swim = (c: Camp, dt: number) => {
         d = dx * dx + dz * dz;
       if (night) {
         /* to the light, and round it */
-        if (d < 34) {
+        if (d < (f.small ? 11 : 34)) {
           to = Math.atan2(-dz, -dx) + (d < 1.8 ? 1.7 : 0);
           v = d < 1.8 ? 1.4 : 2.7;
         }
-      } else if (d < 1.5) {
+      } else if (f.old && d < 12) {
+        /* it has seen many nets */
+        to = Math.atan2(dz, dx);
+        v = 5.4;
+      } else if (d < (f.old ? 0 : 1.5)) {
         to = Math.atan2(dz, dx);
         v = 3;
       }
@@ -139,7 +221,8 @@ export const swim = (c: Camp, dt: number) => {
       f.jump = 1;
       c.ev.push({ e: "drops", x: f.x, z: f.z, n: 4, f: 0.5 });
     }
-    if (f.x < -9.9) f.fall = 0.01;
+    if (f.old) f.x = clamp(f.x, -8.6, 14);
+    else if (f.x < -9.9) f.fall = 0.01;
   }
   if (gone) c.shoal = c.shoal.filter((f) => !(f.school && f.y < -9));
 };
@@ -271,8 +354,13 @@ export const close = (c: Camp) => {
   net.from = net.pts.map((q) => ({ ...q }));
   net.tight = net.ate = 0;
   net.hung = c.stones.some((s) => !s.v && inside(s.x, s.z, loop));
-  let got = c.shoal.filter((f) => !f.fall && inside(f.x, f.z, loop));
+  let got = c.shoal.filter((f) => !f.fall && !f.small && inside(f.x, f.z, loop));
   if (net.hung) got = got.filter((_, i) => i % 2);
+  /* the little ones go back, but as long as they are in the net nobody else has room there */
+  net.small = c.shoal.filter((f) => f.small && inside(f.x, f.z, loop)).length;
+  if (net.small) got = got.slice(net.small);
+  net.stung = c.jelly.filter((j) => inside(j.x, j.z, loop)).length;
+  for (let i = 0; i < net.stung; i++) got = got.filter((_, i) => i % 2);
   for (const s of c.seals)
     if (inside(s.x, s.z, loop)) {
       const n = Math.round(got.length / 3);
