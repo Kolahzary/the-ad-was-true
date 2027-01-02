@@ -196,6 +196,10 @@ for (const w of weeks) {
   );
   ok(best && best.bad === least(all), w.id, "the count says", best?.bad, "and trying everything", least(all));
   if (!best) continue;
+  /* nobody should lose the whole week on its first evening, long before they can see why */
+  const first = evenings(w, R.begin(w)).map(({ at, cheap, good }) => R.sleep(w, R.begin(w), at, cheap, good)),
+    gone = first.filter((s) => s.over || R.fewest(w, s) === null).length;
+  ok(gone <= first.length / 3, w.id, "is lost after", gone, "of", first.length, "first evenings");
   /* the plan, played by the rules, is as good as it says; and from every evening of it the page finds the same */
   let s = R.begin(w);
   for (const e of best.plan) {

@@ -390,7 +390,7 @@ const finish = () => {
     play("lost");
   }
   const text = won
-      ? `${t(bad === 0 ? "Not one bad night. Everybody walks ashore wide awake." : bad === 1 ? "Only one heart lost. Everybody walks ashore." : "{n} hearts lost, but everybody walks ashore.", { n: bad })}${i < 0 ? "" : `<br>${t("On {day} evening a better week was still possible.", { day })}`}`
+      ? `${t(bad === 0 ? "Not one bad night. Everybody walks ashore wide awake." : bad === 1 ? "Only one heart lost. Everybody walks ashore." : "{n} hearts lost, but everybody walks ashore.", { n: bad })}${got === 3 && bad ? `<br>${t("It can't be done with fewer: that is the best there is.")}` : ""}${i < 0 ? "" : `<br>${t("On {day} evening a better week was still possible.", { day })}`}`
       : `${t(now.over === "poor" ? "The purse is empty, and so is the pot. They all bang their spoons at once!" : "They all bang their spoons at once: nobody can sleep on this ship!")}<br>${t(n === null ? "On {day} evening everything could still be saved." : n ? "On {day} evening everything could still be saved, with only {n} of your coins." : "On {day} evening everything could still be saved, without buying anything.", { day, n: n ?? 0 })}`,
     again = `<button id="ag">${t("Start over")}</button>`,
     all = `<button id="lv">${t("Weeks")}</button>`,

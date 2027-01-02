@@ -59,6 +59,25 @@ const money: Week[] = [
     bad: 2,
     mend: { purse: 5, soup: 3, cheap: 2, good: 4, raise: 0 },
   },
+  {
+    /* Not enough for everybody. All four lie in the wrong cabin, it takes two evenings to turn that, and there is money for one repair.
+       String on Monday and everybody sleeps, but then the gum is missing in the rain: two hearts at least. Whoever lets one of them sweat
+       and begins to change beds has the two coins on Tuesday, and that is all it costs. */
+    id: "sweat",
+    name: "Not everybody can sleep well",
+    first: "Only two coins, and it rains tomorrow.",
+    beds: [2, 2],
+    people: [GREGOR, NILA, HENRIK, AMARA].map(paid),
+    start: [0, 0, 1, 1],
+    faults: [
+      { cabin: 1, kind: HOT },
+      { cabin: 0, kind: WET },
+      { cabin: 1, kind: WET },
+    ],
+    nights: [HOT, WET, HOT, HOT],
+    bad: 2,
+    mend: { purse: 2, soup: 3, cheap: 2, good: 4, raise: 0 },
+  },
 ];
 export const weeks: Week[] = [...beds, ...money];
 export const chapters = [

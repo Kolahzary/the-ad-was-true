@@ -1250,6 +1250,39 @@ const gumAndNoise = async (page, check, look) => {
     await page.textContent("#card p"),
   );
   await look("nothing to buy was enough");
+
+  /* not enough for everybody: one of them sweats on Monday, and the two coins are for the rain */
+  const text = () => page.textContent("#card p");
+  await begin("sweat");
+  check(!(await fits()), "the week with two coins doesn't fit:", await fits());
+  s = await now();
+  check(s.purse.startsWith("2→") && s.ill === 2, "two coins, and two are too hot:", JSON.stringify(s));
+  await look("only two coins");
+  await move(0, 2);
+  check((await now()).ill === 1, "after one change:", (await now()).say);
+  await goodNight();
+  await move(1, 3);
+  await buy(2, 0);
+  s = await now();
+  check(s.ill === 0 && s.purse === "0→1", "the gum on Tuesday:", JSON.stringify(s));
+  for (let i = 0; i < 3; i++) await goodNight();
+  check((await now()).card === "The harbour!" && (await now()).bad === 1, "one heart:", JSON.stringify(await now()));
+  check((await text()).includes("It can't be done with fewer"), "three stars with a heart less:", await text());
+  check((await page.evaluate(() => ship.save.done.sweat)) === 3, "stars with the one heart it costs");
+  await look("the best there is");
+  /* string on Monday, and everybody sleeps: in the rain nothing is left for gum */
+  await begin("sweat");
+  await buy(0, 0);
+  check((await now()).ill === 0, "string for the fan:", (await now()).say);
+  await goodNight();
+  await move(0, 2);
+  await goodNight();
+  await move(1, 3);
+  for (let i = 0; i < 2; i++) await goodNight();
+  s = await now();
+  check(s.card === "The harbour!" && s.bad === 2, "string on Monday:", JSON.stringify(s));
+  check((await text()).endsWith("On Monday evening a better week was still possible."), "says", await text());
+  await look("string on Monday");
 };
 /** Quiet nights at sea: somebody leaves in the middle of a week, twice, and goes on where they stopped, also back over a night. */
 const weekLeft = async (page, check, look) => {
