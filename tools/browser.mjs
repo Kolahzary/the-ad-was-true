@@ -10551,7 +10551,7 @@ const ALSO_LOST = {
       it.walk(0, 1);
     },
   ],
-  "pull-the-pin": ["pin", (it) => (it.sim.outcome = { won: false, reason: "" }), "price"],
+  "pull-the-pin": ["pin", (it) => (it.sim.outcome = { won: false, reason: "The treasure melted." }), "price"],
   /* always into the room with the strongest */
   "number-tower": [
     "tower",
