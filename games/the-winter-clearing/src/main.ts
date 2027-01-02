@@ -388,7 +388,7 @@ const pause = () => {
             W.s.houses.some((q) => R.MAKES[q.kind]?.to === k)),
     );
   card(
-    `<h2>${t(c.name)}</h2><p>${t("Three stars: a village in {three}. Two: in {two}.", { three: mmss(c.par[0]), two: mmss(c.par[1]) })}</p>${asked(c, W)}<ul class="goods" aria-label="${t("What people pay")}">${makes.map((k) => `<li><canvas width="72" height="60" data-k="${k}"></canvas>${figures(R.PRICE[k])}</li>`).join("")}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Maps")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
+    `<h2>${t(c.name)}</h2><p>${t("Three stars: a village in {three}. Two: in {two}.", { three: mmss(c.par[0]), two: mmss(c.par[1]) })}</p>${asked(c, W)}<p><b>${t("What people pay")}</b></p><ul class="goods" aria-label="${t("What people pay")}">${makes.map((k) => `<li><canvas width="72" height="60" data-k="${k}"></canvas>${figures(R.PRICE[k])}</li>`).join("")}</ul><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="ag">${t("Start over")}</button><button id="lv">${t("Maps")}</button></div><div class="two"><button data-all>${t("All games")}</button></div>`,
   );
   for (const q of $("card").querySelectorAll<HTMLCanvasElement>("canvas[data-k]")) {
     const p = q.getContext("2d")!;
