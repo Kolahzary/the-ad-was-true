@@ -48,10 +48,8 @@ export const wishes: Chapter[] = [
           { cell: [12, 3], to: "G" },
           { cell: [17, 14], to: "H" },
         ],
-        lost: [
-          "Nobody rides upstairs without an upper deck. How early do you want it?",
-          "With an upper deck the way up the hill is on the right. Who lives on the way there?",
-        ],
+        lost: ["With an upper deck the way up the hill is on the right. Who lives on the way there?"],
+        without: { view: "Nobody rides upstairs without an upper deck. How early do you want it?" },
       },
       {
         id: "tuner",
@@ -120,10 +118,10 @@ export const wishes: Chapter[] = [
           { cell: [8, 6], to: "A" },
           { cell: [17, 2], to: "D" },
         ],
-        lost: [
-          "Who wants to sit upstairs has to come along before the upper deck goes back.",
-          "Keep one wagon for as long as the piano is waiting.",
-        ],
+        without: {
+          view: "Who wants to sit upstairs has to come along before the upper deck goes back.",
+          piano: "Keep one wagon for as long as the piano is waiting.",
+        },
       },
       {
         id: "pianos",

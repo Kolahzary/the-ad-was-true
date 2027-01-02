@@ -61,6 +61,8 @@ export interface Day {
   ferry?: Ferry;
   /** What helps, if it wasn't enough. */
   lost?: string[];
+  /** What helps if somebody was left because the bus had no upper deck, or no wagon for a piano. Says it better than the sentence for every day. */
+  without?: { view?: string; piano?: string };
   shut?: Shut[];
   cars?: [number, number][][];
   fresh?: string[];
