@@ -243,7 +243,11 @@ const draw = (dt: number) => {
   for (const f of floats) {
     f.t += dt;
     g.globalAlpha = clamp(3 - f.t * 2.4, 0, 1);
-    A.words(g, f.what, f.x, f.y - f.t * 34, f.size, f.c, 5);
+    /* over the people, but a long one never leaves the screen */
+    g.font = `800 ${f.size}px 'Baloo 2'`;
+    const side = W / 2 / cam.k,
+      half = Math.min(side, g.measureText(f.what).width / 2 + 4);
+    A.words(g, f.what, clamp(f.x, cam.x - side + half, cam.x + side - half), f.y - f.t * 34, f.size, f.c, 5);
     g.globalAlpha = 1;
   }
   floats = floats.filter((f) => f.t < 1.25);

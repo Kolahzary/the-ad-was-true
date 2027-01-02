@@ -56,6 +56,34 @@ const sameLoose = async () => {
   return same;
 };
 
+/** Words painted on the picture are in nobody's page. This looks at them while act() paints, and says when one is cut off by the screen.
+    Numbers and signs may leave it together with what they stand on. */
+const inside = (act) => {
+  const brush = CanvasRenderingContext2D.prototype,
+    { fillText } = brush,
+    over = new Set();
+  brush.fillText = function (said, x, y, ...more) {
+    const { a, e } = this.getTransform(),
+      dpr = this.canvas.width / innerWidth,
+      half = (this.measureText(said).width / 2) * a,
+      at = a * x + e;
+    if (
+      said.length > 3 &&
+      this.canvas.isConnected &&
+      this.textAlign === "center" &&
+      (at - half < -dpr || at + half > this.canvas.width + dpr)
+    )
+      over.add(said);
+    fillText.call(this, said, x, y, ...more);
+  };
+  try {
+    act();
+  } finally {
+    brush.fillText = fillText;
+  }
+  if (over.size) throw new Error(`painted outside the screen: ${[...over].join(", ")}`);
+};
+
 /** A game that is made in one language ("only") has names that never were in English: what stands in its own folder. What the page it shares
     says still has to be translated. */
 const ownWords = (game) => {
@@ -105,6 +133,7 @@ const GAMES = {
     }
   },
   "fins-or-shoes": async (page, see) => {
+    await page.evaluate(`window.inside = ${inside}`);
     await page.evaluate(() => {
       /* nothing moves by itself while the sentences go by */
       window.requestAnimationFrame = () => 1;
@@ -217,7 +246,7 @@ const GAMES = {
             const { race } = fins;
             race.segs[0].stall = got;
             edge({ bag: [left], tool: left, next: null });
-            fins.tick(0.2);
+            inside(() => fins.tick(0.2));
           },
           [got, left],
         );
@@ -319,6 +348,7 @@ const GAMES = {
     }
   },
   "the-bus-that-grows": async (page, see) => {
+    await page.evaluate(`window.inside = ${inside}`);
     await page.evaluate(() => {
       /* nothing moves by itself while the sentences go by */
       window.requestAnimationFrame = () => 1;
@@ -335,7 +365,7 @@ const GAMES = {
         const { state } = bus,
           p = Object.assign(state.people[0], { is: "wait", sad: false, by: 0, via: [] }, who);
         bus.tell([{ what, p, to: p.to, x: p.x, y: p.y, hard: 1, cake: false, bus: true, ...more }]);
-        bus.tick(0.05);
+        inside(() => bus.tick(0.05));
       };
     });
     const ids = await page.evaluate(() => bus.levels.map((l) => l.id));
