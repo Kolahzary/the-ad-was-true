@@ -24,6 +24,7 @@ import { areaOf, fineOf } from "./later";
 import { FLOOR, H, W, boxOf, corner, make, type Found, type Picture } from "./rooms";
 import { play, wake } from "./sound";
 import { KINDS, type Box } from "./things";
+import { big, figures, t } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "play" | "ad" | "over" | "pause" | "shown";
@@ -215,17 +216,21 @@ const say = (s: string) => {
   $("say").textContent = s;
 };
 const count = () => {
-  const lives = wrongTaps - slips;
-  $("name").textContent = level === NIGHT ? `The long night, room ${night.n + 1}` : level.name;
+  const lives = wrongTaps - slips,
+    values = { found: found.length, all: pic.wrong.length, n: lives };
+  $("name").textContent = level === NIGHT ? t("The long night, room {n}", { n: night.n + 1 }) : t(level.name);
   $("sub").textContent = level.open
-    ? `${found.length} found. ${lives} wrong ${lives === 1 ? "tap" : "taps"} left`
-    : `${found.length} of ${pic.wrong.length} found. ${lives} wrong ${lives === 1 ? "tap" : "taps"} left`;
+    ? t(lives === 1 ? "{found} found. {n} wrong tap left" : "{found} found. {n} wrong taps left", values)
+    : t(
+        lives === 1 ? "{found} of {all} found. {n} wrong tap left" : "{found} of {all} found. {n} wrong taps left",
+        values,
+      );
   const many = pic.rooms.length > 1;
   $("rooms").innerHTML = many
     ? pic.rooms
         .map(
           (r, i) =>
-            `<button data-r="${i}" class="${i === at ? "on" : ""}" aria-label="${r.name}${pic.tabs ? `, ${pic.tabs[i]}` : ""}"${i === at ? ' aria-current="true"' : ""}>${pic.tabs ? `${level.rooms.length > 1 ? ICON[r.kind] : ""}<span>${pic.tabs[i]}</span>` : ICON[r.kind]}</button>`,
+            `<button data-r="${i}" class="${i === at ? "on" : ""}" aria-label="${pic.tabs ? t("{room}, {time}", { room: r.name, time: pic.tabs[i] }) : r.name}"${i === at ? ' aria-current="true"' : ""}>${pic.tabs ? `${level.rooms.length > 1 ? ICON[r.kind] : ""}<span>${pic.tabs[i]}</span>` : ICON[r.kind]}</button>`,
         )
         .join("")
     : "";
@@ -233,7 +238,7 @@ const count = () => {
   $("bar").classList.toggle("times", !!pic.tabs);
   show("done", !!level.open);
   $("bar").classList.toggle("tight", many && !!level.open);
-  $("done").textContent = found.length ? "That is all" : "All is well";
+  $("done").textContent = t(found.length ? "That is all" : "All is well");
 };
 /** A small sign for every room. */
 const icon = (d: string) => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`,
@@ -278,20 +283,31 @@ const fresh = (p: Picture) => {
   show("next", false);
   show("bar", true);
 };
-const tell = () =>
+const tell = () => {
+  const first = !again && !night.n,
+    n = pic.wrong.length;
   say(
-    level.text && !again && !night.n
-      ? level.text
+    level.text && first
+      ? t(level.text)
       : level.open
-        ? "How many are wrong? Perhaps none."
+        ? t("How many are wrong? Perhaps none.")
         : again
-          ? level.time
-            ? "Other pictures. Something else is wrong now."
-            : "The room has changed. Something else is wrong now."
-          : pic.wrong.length > 1
-            ? `${["", "", "Two", "Three", "Four"][pic.wrong.length]} things are wrong.`
-            : "One thing is wrong.",
+          ? t(
+              level.time
+                ? "Other pictures. Something else is wrong now."
+                : "The room has changed. Something else is wrong now.",
+            )
+          : t(
+              n === 1
+                ? "One thing is wrong."
+                : n === 2
+                  ? "Two things are wrong."
+                  : n === 3
+                    ? "Three things are wrong."
+                    : "Four things are wrong.",
+            ),
   );
+};
 const begin = () => {
   mode = "play";
   slips = 0;
@@ -316,7 +332,10 @@ const start = (id: string) => {
     count();
     tell();
   } else begin();
-  between.played(level === TODAY || level === NIGHT ? level.name : `${list.label(id)} ${level.name}`, level.id);
+  between.played(
+    level === TODAY || level === NIGHT ? t(level.name) : `${figures(list.label(id))} ${t(level.name)}`,
+    level.id,
+  );
 };
 const list = levelList(
   chaptersOf(chapters),
@@ -333,18 +352,23 @@ const menu = () => {
   tellUpdated(save, $("chapters"));
   /* somebody who had finished it all */
   if (chapters.slice(0, 4).every((c) => c.levels.every((l) => save.done[l.id])) && !save.done.e1)
-    $("total").insertAdjacentHTML("beforeend", "<br />Twelve new rooms: the same place, some time later!");
-  const t = save.today,
+    $("total").insertAdjacentHTML("beforeend", `<br />${t("Twelve new rooms: the same place, some time later!")}`);
+  const { day: last, stars: n, row } = save.today,
     d = dayNow();
   $("today").querySelector("b")!.textContent =
-    t.day === d
-      ? `Done with ${t.stars} ${t.stars === 1 ? "star" : "stars"}${t.row > 1 ? `, ${t.row} days in a row` : ""}`
-      : t.day === d - 1 && t.row
-        ? `${t.row === 1 ? "Yesterday is done" : `${t.row} days in a row`}. And today?`
-        : "New every morning, the same for everyone";
+    last === d
+      ? row > 1
+        ? t(n === 1 ? "Done with {n} star, {row} days in a row" : "Done with {n} stars, {row} days in a row", {
+            n,
+            row,
+          })
+        : t(n === 1 ? "Done with {n} star" : "Done with {n} stars", { n })
+      : last === d - 1 && row
+        ? t(row === 1 ? "Yesterday is done. And today?" : "{row} days in a row. And today?", { row })
+        : t("New every morning, the same for everyone");
   $("night").querySelector("b")!.textContent = save.night
-    ? `Your best night: ${save.night} ${save.night === 1 ? "room" : "rooms"}`
-    : "Room after room, until three wrong taps";
+    ? t(save.night === 1 ? "Your best night: {n} room" : "Your best night: {n} rooms", { n: save.night })
+    : t("Room after room, until three wrong taps");
 };
 const card = (html: string) => {
   const c = $("card");
@@ -355,6 +379,7 @@ const card = (html: string) => {
 };
 const CHEVRON = `<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>`;
 const whys = () => (pic.wrong.length ? `<ul>${pic.wrong.map((f) => `<li>${f.why}</li>`).join("")}</ul>` : "");
+const QUIET = [t("Nothing here?"), t("Look around."), t("And here?"), t("Quiet, isn't it?")];
 /** The room is finished. */
 const won = () => {
   if (level === NIGHT) {
@@ -367,7 +392,7 @@ const won = () => {
     mode = "play";
     play("walk");
     count();
-    say(`Room ${night.n + 1}. ${["Nothing here?", "Look around.", "And here?", "Quiet, isn't it?"][night.n % 4]}`);
+    say(`${t("Room {n}.", { n: night.n + 1 })} ${QUIET[night.n % 4]}`);
     return;
   }
   mode = "over";
@@ -375,10 +400,10 @@ const won = () => {
     next = levels[levels.indexOf(level) + 1];
   let more = "";
   if (level === TODAY) {
-    const t = save.today,
-      is = wonDay(t, day);
-    if (is !== "late") t.stars = is === "again" ? Math.max(t.stars, got) : got;
-    if (save.today.row > 1) more = `<p>${save.today.row} days in a row.</p>`;
+    const now = save.today,
+      is = wonDay(now, day);
+    if (is !== "late") now.stars = is === "again" ? Math.max(now.stars, got) : got;
+    if (now.row > 1) more = `<p>${t("{n} days in a row.", { n: now.row })}</p>`;
   } else {
     save.done[level.id] = Math.max(save.done[level.id] ?? 0, got);
     markWon(save, level.id);
@@ -389,7 +414,7 @@ const won = () => {
     end = !next && level !== TODAY,
     house = level.id === "d8";
   card(
-    `<div class="st big">${starRow(got)}</div><h2>${house ? "Good night" : end ? "Time is in order again" : empty ? "All is well" : "That was it"}</h2>${empty ? `<p>${house ? "Nothing is wrong in the whole house. You looked into every room, and you dared to say it." : "Nothing was wrong here. You looked, and you dared to say it."}</p>` : ""}${whys()}${more}${got < 3 ? "<p>Every wrong tap and every hint costs a star.</p>" : ""}${next && level !== TODAY ? `<button class="go" id="nx">Next room</button>` : ""}<div class="two"><button id="ag">${got < 3 ? "Another try" : "Look again"}</button><button id="lv">Rooms</button></div>`,
+    `<div class="st big">${starRow(got)}</div><h2>${t(house ? "Good night" : end ? "Time is in order again" : empty ? "All is well" : "That was it")}</h2>${empty ? `<p>${t(house ? "Nothing is wrong in the whole house. You looked into every room, and you dared to say it." : "Nothing was wrong here. You looked, and you dared to say it.")}</p>` : ""}${whys()}${more}${got < 3 ? `<p>${t("Every wrong tap and every hint costs a star.")}</p>` : ""}${next && level !== TODAY ? `<button class="go" id="nx">${t("Next room")}</button>` : ""}<div class="two"><button id="ag">${t(got < 3 ? "Another try" : "Look again")}</button><button id="lv">${t("Rooms")}</button></div>`,
   );
   if (next && level !== TODAY) $("nx").onclick = () => start(next.id);
   $("ag").onclick = () => start(level.id);
@@ -422,14 +447,16 @@ const lost = () => {
   say(
     here.length
       ? here[0].why
-      : pic.wrong.length
-        ? "You had found it all. Nothing else was wrong."
-        : "Nothing was wrong here. Nothing at all.",
+      : t(
+          pic.wrong.length
+            ? "You had found it all. Nothing else was wrong."
+            : "Nothing was wrong here. Nothing at all.",
+        ),
   );
   count();
   show("bar", false);
   show("next", true);
-  $("next").textContent = level === NIGHT ? "The night is over" : "The room changes";
+  $("next").textContent = t(level === NIGHT ? "See the morning" : "Try the changed room");
   $("next").focus({ preventScroll: true });
 };
 const goOn = () => {
@@ -437,7 +464,7 @@ const goOn = () => {
   if (level === NIGHT) {
     mode = "over";
     card(
-      `<h2>Morning comes</h2><p>You went through ${night.n} ${night.n === 1 ? "room" : "rooms"} tonight.${save.night > night.n ? ` Your best night: ${save.night}.` : night.n ? " That is your best night." : ""}</p>${whys()}<button class="go" id="ag">Another night</button><div class="two"><button id="lv">Rooms</button></div>`,
+      `<h2>${t("Morning comes")}</h2><p>${t(night.n === 1 ? "You went through {n} room tonight." : "You went through {n} rooms tonight.", { n: night.n })}${save.night > night.n ? ` ${t("Your best night: {n}.", { n: save.night })}` : night.n ? ` ${t("That is your best night.")}` : ""}</p>${whys()}<button class="go" id="ag">${t("Another night")}</button><div class="two"><button id="lv">${t("Rooms")}</button></div>`,
     );
     $("ag").onclick = () => start("night");
     $("lv").onclick = menu;
@@ -481,20 +508,29 @@ const tap = (x: number, y: number) => {
       0,
     ).length
   )
-    return say("You have found that one already.");
+    return say(t("You have found that one already."));
   crosses.push({ x, y, t: 0, room: at });
   /* what is on top there */
   const out = OUTSIDE.includes(pic.rooms[at].kind),
-    t = [...pic.rooms[at].things]
+    thing = [...pic.rooms[at].things]
       .reverse()
       .find(
         (q) =>
           KINDS[q.k].name && q.k !== "ghost" && q.k !== "prints" && inside(level.time ? areaOf(q) : boxOf(q), x, y),
       ),
-    name = t ? KINDS[t.k].name : y > FLOOR ? (out ? "the ground" : "the floor") : out ? "the sky" : "the wall",
-    fine = t && level.time ? fineOf(pic, at, pic.rooms[at].things.indexOf(t)) : null;
+    place = thing
+      ? KINDS[thing.k].name
+      : y > FLOOR
+        ? out
+          ? t("the ground")
+          : t("the floor")
+        : out
+          ? t("the sky")
+          : t("the wall"),
+    fine = thing && level.time ? fineOf(pic, at, pic.rooms[at].things.indexOf(thing)) : null;
   if (fine) return slip(fine);
-  slip(`${name[0].toUpperCase()}${name.slice(1)} ${/(s|candles)$/.test(name) && t?.k !== "sea" ? "are" : "is"} fine.`);
+  const many = ["candles", "scales", "slippers"].includes(thing?.k ?? "");
+  slip(t(many ? "{Things} are fine." : "{Thing} is fine.", { Thing: big(place), Things: big(place) }));
 };
 /** "That is all" */
 const all = () => {
@@ -503,7 +539,7 @@ const all = () => {
     endAt = time;
     return;
   }
-  slip(found.length ? "No. Something is still wrong." : "No. Something is wrong here.");
+  slip(t(found.length ? "No. Something is still wrong." : "No. Something is wrong here."));
 };
 const hint = () => {
   if (mode !== "play" || endAt >= 0) return;
@@ -512,16 +548,26 @@ const hint = () => {
   if (hinted !== f || !f) hints++;
   play("hint");
   hinted = f ?? null;
-  if (!f) return say(found.length ? "There is nothing more to find." : "There is nothing to find here.");
+  if (!f) return say(t(found.length ? "There is nothing more to find." : "There is nothing to find here."));
   /* the place in the room one stands in, if there is one */
   const q = f.at.find((p) => p.room === at) ?? f.at[0];
-  say((q.room === at ? "" : `In ${pic.rooms[q.room].name.replace("The", "the")}. `) + corner(q.box));
+  say((q.room === at ? "" : `${pic.rooms[q.room].inside} `) + corner(q.box));
 };
 const pause = () => {
   if (mode !== "play" || endAt >= 0) return;
   mode = "pause";
+  const n = pic.wrong.length,
+    agree = level.time
+      ? t(
+          level.time.span === "years"
+            ? "In ten years a lot is bought, built and painted. But nobody gets younger."
+            : "Nobody has bought, built or mended anything in between, and things wear out, they don't get new again.",
+        )
+      : pic.rooms.length > 1
+        ? t("The rooms belong to one house: the clocks, the sky, the date, the people and the cats have to agree.")
+        : "";
   card(
-    `<h2>${level.name}</h2><p>${level.open ? "Nobody tells you how many things are wrong. Tap what can't be, and when you are sure that this is all, press the button." : `Tap what can't be. ${pic.wrong.length === 1 ? "One thing is" : `${pic.wrong.length} things are`} wrong.`}</p><p>It is never about taste. It breaks a rule that everybody knows, and you can see it in the picture.${level.time ? (level.time.span === "years" ? " In ten years a lot is bought, built and painted. But nobody gets younger." : " Nobody has bought, built or mended anything in between, and things wear out, they don't get new again.") : pic.rooms.length > 1 ? " The rooms belong to one house: the clocks, the sky, the date, the people and the cats have to agree." : ""}</p><p>Three wrong taps, and ${level === NIGHT ? "the night is over" : "something else is wrong"}.</p><button class="go" id="on">Go on</button><div class="two"><button id="lv">Rooms</button><button data-all>${CHEVRON}All games</button></div>`,
+    `<h2>${t(level.name)}</h2><p>${level.open ? t("Nobody tells you how many things are wrong. Tap what can't be, and when you are sure that this is all, press the button.") : t(n === 1 ? "Tap what can't be. One thing is wrong." : "Tap what can't be. {n} things are wrong.", { n })}</p><p>${t("It is never about taste. It breaks a rule that everybody knows, and you can see it in the picture.")}${agree && ` ${agree}`}</p><p>${t(level === NIGHT ? "Three wrong taps, and the night is over." : "Three wrong taps, and something else is wrong.")}</p><button class="go" id="on">${t("Go on")}</button><div class="two"><button id="lv">${t("Rooms")}</button><button class="all" data-all>${CHEVRON}${t("All games")}</button></div>`,
   );
   $("on").onclick = resume;
   $("lv").onclick = menu;
@@ -541,9 +587,9 @@ const adRoom = () => {
 };
 /** Where the finger goes, and what the ad shouts. */
 const AD: [number, number, string][] = [
-  [180, 290, "Is it THE CANDLES??"],
-  [186, 446, "It must be THE CAT!!"],
-  [60, 110, "THE WINDOW?!?"],
+  [180, 290, t("Is it THE CANDLES??")],
+  [186, 446, t("It must be THE CAT!!")],
+  [60, 110, t("THE WINDOW?!?")],
 ];
 const startAd = () => {
   mode = "ad";
@@ -554,7 +600,7 @@ const startAd = () => {
   only("ad");
   size();
   adT = 0;
-  $("cap").textContent = "Only 1% see what is wrong!";
+  $("cap").textContent = t("Only 1% see what is wrong!");
 };
 const adTick = (dt: number) => {
   const was = adT;
@@ -574,7 +620,7 @@ const adTick = (dt: number) => {
       play("slip");
     }
   } else {
-    $("cap").textContent = "IMPOSSIBLE!!!";
+    $("cap").textContent = t("IMPOSSIBLE!!!");
     if (u > AD.length * 2.1 + 1.9) yourTurn();
   }
 };
@@ -585,7 +631,7 @@ const yourTurn = () => {
   finger = null;
   only();
   card(
-    `<h2>Your turn</h2><p>This is the real game, not a video of one. There is no clock. Look at the room until you see what can't be, and tap it.</p><button class="go" id="st">Play</button><div class="two"><button id="lv">Rooms</button></div>`,
+    `<h2>${t("Your turn")}</h2><p>${t("This is the real game, not a video of one. There is no clock. Look at the room until you see what can't be, and tap it.")}</p><button class="go" id="st">${t("Play")}</button><div class="two"><button id="lv">${t("Rooms")}</button></div>`,
   );
   $("st").onclick = () => start(levels[0].id);
   $("lv").onclick = menu;

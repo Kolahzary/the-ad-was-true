@@ -1,6 +1,7 @@
 // Rooms are put together from things. A mistake is put in on purpose, and found again by rules that only look at the room.
 import { KINDS, MONTHS, SLEEP, WASH, away, type Box, type House, type Rng, type Room, type Thing } from "./things.ts";
 import { LOOKS } from "./people.ts";
+import { big, t } from "./words.ts";
 
 export const W = 360,
   H = 480,
@@ -19,12 +20,15 @@ export const rng = (seed: number): Rng => {
 type Slot = [kinds: string, x: number, y: number, s?: number, often?: number];
 export interface Plan {
   name: string;
+  /** "In the kitchen.", said when a hint is about another room. Nothing where there is no other one. */
+  inside: string;
   light: number;
   slots: Slot[];
 }
 export const PLANS: Record<string, Plan> = {
   living: {
-    name: "The living room",
+    name: t("The living room"),
+    inside: t("In the living room."),
     light: 34,
     slots: [
       ["window", 88, 116, 1.05],
@@ -41,7 +45,8 @@ export const PLANS: Record<string, Plan> = {
     ],
   },
   kitchen: {
-    name: "The kitchen",
+    name: t("The kitchen"),
+    inside: t("In the kitchen."),
     light: 180,
     slots: [
       ["window", 80, 104, 1],
@@ -57,7 +62,8 @@ export const PLANS: Record<string, Plan> = {
     ],
   },
   bedroom: {
-    name: "The bedroom",
+    name: t("The bedroom"),
+    inside: t("In the bedroom."),
     light: 318,
     slots: [
       ["window", 226, 104, 1.02],
@@ -72,7 +78,8 @@ export const PLANS: Record<string, Plan> = {
     ],
   },
   hall: {
-    name: "The hall",
+    name: t("The hall"),
+    inside: t("In the hall."),
     light: 178,
     slots: [
       ["door", 60, 330, 1.18],
@@ -85,7 +92,8 @@ export const PLANS: Record<string, Plan> = {
     ],
   },
   bathroom: {
-    name: "The bathroom",
+    name: t("The bathroom"),
+    inside: t("In the bathroom."),
     light: 180,
     slots: [
       ["washer", 100, 372, 1.14],
@@ -98,7 +106,8 @@ export const PLANS: Record<string, Plan> = {
     ],
   },
   dining: {
-    name: "The dining room",
+    name: t("The dining room"),
+    inside: t("In the dining room."),
     light: 180,
     slots: [
       ["window", 66, 108, 0.98],
@@ -116,7 +125,8 @@ export const PLANS: Record<string, Plan> = {
     ],
   },
   study: {
-    name: "The study",
+    name: t("The study"),
+    inside: t("In the study."),
     light: 34,
     slots: [
       ["shelf", 86, 96, 1],
@@ -132,7 +142,8 @@ export const PLANS: Record<string, Plan> = {
     ],
   },
   garden: {
-    name: "The winter garden",
+    name: t("The winter garden"),
+    inside: t("In the winter garden."),
     light: 180,
     slots: [
       ["window", 66, 108, 1],
@@ -166,7 +177,15 @@ export const houseOf = (r: Rng): House => {
   };
 };
 export const build = (kind: string, house: House, r: Rng, plan = PLANS[kind]): Room => {
-  const room: Room = { kind, name: plan.name, light: plan.light, paint: Math.floor(r() * 5), house, things: [] };
+  const room: Room = {
+    kind,
+    name: plan.name,
+    inside: plan.inside,
+    light: plan.light,
+    paint: Math.floor(r() * 5),
+    house,
+    things: [],
+  };
   for (const [kinds, x, y, s = 1, often = 1] of plan.slots) {
     const q = r(),
       all = kinds.split(" "),
@@ -195,54 +214,81 @@ export interface Found {
 }
 const placed = (t: Thing, b: Box): Box => [t.x + b[0] * t.s, t.y + b[1] * t.s, b[2] * t.s, b[3] * t.s];
 export const boxOf = (t: Thing) => placed(t, KINDS[t.k].box(t.st));
+/** What stands on shelves and in front of mirrors, and what hangs on hooks. */
 const NAMES: Record<string, string> = {
-  vase: "vase",
-  bottle: "bottle",
-  bear: "bear",
-  jar: "jar",
-  books: "books",
-  ball: "ball",
-  candle: "candle",
+  vase: t("the vase"),
+  bottle: t("the bottle"),
+  bear: t("the bear"),
+  jar: t("the jar"),
+  ball: t("the ball"),
+  candle: t("the candle"),
+  coat: t("the coat"),
+  towel: t("the towel"),
+  sock: t("the sock"),
 };
 /** The reasons that name what is there. */
-const reason = (t: Thing, w: string): string => {
-  const st = t.st,
-    plain = KINDS[t.k].wrongs[w].why;
+const reason = ({ k, st }: Thing, w: string): string => {
+  const plain = KINDS[k].wrongs[w].why;
   if (plain) return plain;
-  if (t.k === "cat")
-    return st.pose === "sit"
-      ? "The cat is sitting, and its shadow is lying down."
-      : "The cat is asleep, and its shadow is sitting up.";
-  if (t.k === "dresser") {
-    if (w === "gone") {
-      const q = NAMES[st.items[st.mirror.indexOf("")]];
-      return `The ${q} stands in front of the mirror, and in the mirror there is none.`;
-    }
+  if (k === "cat")
+    return t(
+      st.pose === "sit"
+        ? "The cat is sitting, and its shadow is lying down."
+        : "The cat is asleep, and its shadow is sitting up.",
+    );
+  if (k === "dresser") {
+    if (w === "gone")
+      return t("{Thing} stands in front of the mirror, and in the mirror there is none.", {
+        Thing: big(NAMES[st.items[st.mirror.indexOf("")]]),
+      });
     if (w === "lit")
-      return st.lit ? "The candle burns. In the mirror it is out." : "The candle is out. In the mirror it burns.";
-    const i = st.items.findIndex((q: string, k: number) => q !== st.mirror[k]);
-    return `The ${NAMES[st.items[i]]} and the ${NAMES[st.items[i + 1]]} have changed places in the mirror. A mirror keeps left on the left.`;
+      return t(st.lit ? "The candle burns. In the mirror it is out." : "The candle is out. In the mirror it burns.");
+    const i = st.items.findIndex((q: string, n: number) => q !== st.mirror[n]);
+    return t("{Thing} and {other} have changed places in the mirror. A mirror keeps left on the left.", {
+      Thing: big(NAMES[st.items[i]]),
+      other: NAMES[st.items[i + 1]],
+    });
   }
-  if (t.k === "washer")
-    return `This arm is on the ${st.arm > 0 ? "right" : "left"}, and in the mirror it is on the ${st.arm > 0 ? "left" : "right"}. A mirror doesn't change sides.`;
-  if (t.k === "shelf")
+  if (k === "washer")
+    return t(
+      st.arm > 0
+        ? "This arm is on the right, and in the mirror it is on the left. A mirror doesn't change sides."
+        : "This arm is on the left, and in the mirror it is on the right. A mirror doesn't change sides.",
+    );
+  if (k === "shelf")
     return st.items[st.up - 1] === "books"
-      ? "The books float above the shelf. They stand on nothing."
-      : `The ${NAMES[st.items[st.up - 1]]} floats above the shelf. It stands on nothing.`;
-  if (t.k === "hook")
-    return w === "up"
-      ? `The ${st.what} hangs up instead of down.`
-      : `The ${st.what} hangs below the hook, on nothing at all.`;
-  if (t.k === "calendar") {
-    const m = MONTHS[st.month][0][0] + MONTHS[st.month][0].slice(1).toLowerCase();
-    return `${m} the ${st.day}${st.day === 31 ? "st" : st.day === 32 ? "nd" : "th"}? There is no such day.`;
-  }
-  if (t.k === "scales") return `The heavy weight, the ${st.b}, is up, and the light one, the ${st.a}, is down.`;
-  if (t.k === "slippers") return `Two slippers, and both are for the ${st.same > 0 ? "left" : "right"} foot.`;
-  return "Something is wrong here.";
+      ? t("The books float above the shelf. They stand on nothing.")
+      : t("{Thing} floats above the shelf. It stands on nothing.", { Thing: big(NAMES[st.items[st.up - 1]]) });
+  if (k === "hook")
+    return t(w === "up" ? "{Thing} hangs up instead of down." : "{Thing} hangs below the hook, on nothing at all.", {
+      Thing: big(NAMES[st.what]),
+    });
+  if (k === "calendar")
+    return t(
+      st.day === 31
+        ? "{month} the 31st? There is no such day."
+        : st.day === 32
+          ? "{month} the 32nd? There is no such day."
+          : "{month} the 30th? There is no such day.",
+      { month: MONTHS[st.month][0] },
+    );
+  if (k === "scales")
+    return t("The heavy weight, the {heavy}, is up, and the light one, the {light}, is down.", {
+      heavy: st.b,
+      light: st.a,
+    });
+  if (k === "slippers")
+    return t(
+      st.same > 0 ? "Two slippers, and both are for the left foot." : "Two slippers, and both are for the right foot.",
+    );
+  return t("Something is wrong here.");
 };
 const CLOCKS = ["clock", "pendulum", "alarm"],
-  SHADES = ["chair", "plant", "stool"],
+  SHADES: Record<string, string> = {
+    chair: t("The shadow of the chair falls towards the light. All others fall away from it."),
+    plant: t("The shadow of the plant falls towards the light. All others fall away from it."),
+    stool: t("The shadow of the stool falls towards the light. All others fall away from it."),
+  },
   BODIES = ["person", "bed", "washer"];
 /** What differs in a small group: the one that is alone, or everything if nobody can tell. */
 const odd = <T>(all: T[], key: (t: T) => string): T[] => {
@@ -270,10 +316,10 @@ export const check = (rooms: Room[]): Found[] => {
     }
   /* shadows: all away from the light */
   for (const { t, room, r } of all)
-    if (SHADES.includes(t.k) && t.st.shade !== away(r, t.x))
+    if (t.k in SHADES && t.st.shade !== away(r, t.x))
       out.push({
         id: "shade",
-        why: `The shadow of ${KINDS[t.k].name} falls towards the light. All others fall away from it.`,
+        why: SHADES[t.k],
         hard: 3,
         at: [{ room, box: placed(t, t.st.shade > 0 ? [-26, -40, 104, 62] : [-78, -40, 104, 62]) }],
       });
@@ -285,8 +331,8 @@ export const check = (rooms: Room[]): Found[] => {
       id: "clocks",
       why:
         many && new Set(clocks.map((q) => q.room)).size > 1
-          ? "The clocks in this house don't show the same time."
-          : "Two clocks in one room, and they don't show the same time.",
+          ? t("The clocks in this house don't show the same time.")
+          : t("Two clocks in one room, and they don't show the same time."),
       hard: 2,
       at: late.map((q) => ({ room: q.room, box: boxOf(q.t) })),
     });
@@ -304,7 +350,9 @@ export const check = (rooms: Room[]): Found[] => {
       nights = a.t.st.night !== b.t.st.night;
     out.push({
       id: "windows",
-      why: nights ? "It is day in one window and night in the other." : "The weather is not the same in all windows.",
+      why: nights
+        ? t("It is day in one window and night in the other.")
+        : t("The weather is not the same in all windows."),
       hard: 1,
       at: other.map((q) => ({ room: q.room, box: boxOf(q.t) })),
     });
@@ -315,7 +363,7 @@ export const check = (rooms: Room[]): Found[] => {
     if (wrong.length && dates.every((q) => !KINDS.calendar.check(q.t.st, q.r, q.t).length))
       out.push({
         id: "dates",
-        why: "Two calendars in one house, and two different days.",
+        why: t("Two calendars in one house, and two different days."),
         hard: 2,
         at: wrong.map((q) => ({ room: q.room, box: boxOf(q.t) })),
       });
@@ -327,14 +375,14 @@ export const check = (rooms: Room[]): Found[] => {
     if (both.length)
       out.push({
         id: "people",
-        why: "The same person is in two rooms at once.",
+        why: t("The same person is in two rooms at once."),
         hard: 2,
         at: both.map((q) => ({ room: q.room, box: boxOf(q.t) })),
       });
     if (twice.length)
       out.push({
         id: "cats",
-        why: "The same cat is in two rooms at once.",
+        why: t("The same cat is in two rooms at once."),
         hard: 2,
         at: twice.map((q) => ({ room: q.room, box: boxOf(q.t) })),
       });
@@ -365,8 +413,8 @@ const HOUSE: Record<string, (rooms: Room[], r: Rng) => boolean> = {
   shade: (rooms, r) => {
     /* the light must be seen, and another shadow to compare with */
     const all = rooms.flatMap((q) => {
-      const s = q.things.filter((t) => SHADES.includes(t.k) || t.k === "cat");
-      return s.length > 1 ? q.things.filter((t) => SHADES.includes(t.k) && Math.abs(t.x - q.light) > 50) : [];
+      const s = q.things.filter((t) => t.k in SHADES || t.k === "cat");
+      return s.length > 1 ? q.things.filter((t) => t.k in SHADES && Math.abs(t.x - q.light) > 50) : [];
     });
     if (!all.length) return false;
     const t = all[Math.floor(r() * all.length)];
@@ -477,7 +525,12 @@ export const canBe = (kinds: string[]) => {
 /** In which corner something is: the hint. */
 export const corner = (b: Box) => {
   const x = b[0] + b[2] / 2,
-    y = b[1] + b[3] / 2;
-  const side = x < W * 0.38 ? "on the left" : x > W * 0.62 ? "on the right" : "in the middle";
-  return y < 175 ? `Look high up, ${side}.` : y < 335 ? `Look halfway up, ${side}.` : `Look low down, ${side}.`;
+    y = b[1] + b[3] / 2,
+    side = x < W * 0.38 ? 0 : x > W * 0.62 ? 2 : 1;
+  return CORNERS[y < 175 ? 0 : y < 335 ? 1 : 2][side];
 };
+const CORNERS = [
+  [t("Look high up, on the left."), t("Look high up, in the middle."), t("Look high up, on the right.")],
+  [t("Look halfway up, on the left."), t("Look halfway up, in the middle."), t("Look halfway up, on the right.")],
+  [t("Look low down, on the left."), t("Look low down, in the middle."), t("Look low down, on the right.")],
+];

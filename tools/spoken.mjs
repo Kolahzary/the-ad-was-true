@@ -3729,6 +3729,493 @@ const GAMES = {
     await page.evaluate(() => evo.list());
     await see("the list of levels");
   },
+  "something-is-wrong": async (page, show) => {
+    /* the line under the picture has a box of its own height, and what is too much lies behind the buttons */
+    const see = async (step, ...more) => {
+      await show(step, ...more);
+      const over = await page.evaluate(() => {
+        const e = document.querySelector("#say");
+        return e.checkVisibility() && e.scrollHeight > e.clientHeight + 4 ? e.textContent : "";
+      });
+      if (over) throw new Error(`${step}: "${over}" is too high for its box`);
+    };
+    await page.evaluate(() => {
+      const $ = (id) => document.getElementById(id),
+        said = new Set(),
+        /* a sentence that was not said before, whatever the numbers in it */
+        fresh = (text = $("say").textContent) => {
+          const all = text
+            .replace(/[\d۰-۹]+/g, "#")
+            .split(/(?<=[.?!⟧])\s+/)
+            .filter((q) => !said.has(q));
+          all.forEach((q) => said.add(q));
+          return all.length > 0;
+        },
+        tick = (s) => {
+          for (let i = 0; i < s * 5; i++) wrong.tick(0.2);
+        },
+        room = (i) => {
+          if (wrong.at !== i) document.querySelector(`#rooms [data-r="${i}"]`).click();
+          tick(0.4);
+        },
+        tap = (x, y) => {
+          const [clientX, clientY] = wrong.xy(x, y);
+          $("cv").dispatchEvent(new PointerEvent("pointerdown", { clientX, clientY, bubbles: true }));
+        },
+        /* in the middle of that part of it that is in the picture */
+        find = ({ at: [{ room: i, box }] }) => {
+          room(i);
+          const mid = (a, b, end) => (Math.max(0, a) + Math.min(end, a + b)) / 2;
+          tap(mid(box[0], box[2], 360), mid(box[1], box[3], 480));
+        },
+        all = () => {
+          for (const f of wrong.left) find(f);
+        },
+        done = () => {
+          all();
+          if (!$("done").hidden) $("done").click();
+          tick(2.6);
+        },
+        /* three times beside it: the room is another one then */
+        lose = () => {
+          for (let i = 0; i < 3; i++) miss(0);
+          tick(1.4);
+        };
+      /* the same every time. The sounds ask for a chance, too */
+      let seed = 7;
+      const chance = (n) => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * n);
+      Math.random = () => 0.3;
+      const miss = (x0) => {
+        for (let k = 0; k < 200; k++) {
+          const x = x0 + chance(360 - x0),
+            y = chance(480);
+          if (
+            !wrong.pic.wrong.some((f) =>
+              f.at.some(
+                ({ room: i, box: b }) =>
+                  i === wrong.at && x > b[0] - 10 && y > b[1] - 10 && x < b[0] + b[2] + 10 && y < b[1] + b[3] + 10,
+              ),
+            )
+          )
+            return tap(x, y);
+        }
+      };
+      Object.assign(window, { tickOn: tick, done, all, lose });
+      window.talk = (function* () {
+        for (const l of wrong.levels) {
+          wrong.start(l.id);
+          tick(0.6);
+          if (fresh($("say").textContent + $("rooms").textContent)) yield `${l.id}, new`;
+          $("home").click();
+          if (fresh($("card").textContent)) yield `${l.id}, the pause`;
+          $("on").click();
+          done();
+          yield `${l.id}, done`;
+          wrong.start(l.id);
+          tick(0.6);
+          $("hint").click();
+          done();
+          if (fresh($("card").textContent)) yield `${l.id}, done with a hint`;
+          wrong.start(l.id);
+          for (let n = 0; n < 70; n++) {
+            tick(0.6);
+            if (fresh()) yield `${l.id}, ${n}, again`;
+            const rooms = wrong.pic.rooms.length;
+            /* a hint, also for what is in another room */
+            room(chance(rooms));
+            $("hint").click();
+            if (fresh()) yield `${l.id}, ${n}, a hint`;
+            if (!$("done").hidden && n % 4 === 0) {
+              $("done").click();
+              if (fresh()) yield `${l.id}, ${n}, that is all`;
+              tick(0.4);
+              if (wrong.mode !== "play" || wrong.busy) {
+                tick(2);
+                wrong.start(l.id);
+                continue;
+              }
+            }
+            /* what was not explained yet */
+            for (const f of wrong.left) {
+              if (said.has(f.why)) continue;
+              said.add(f.why);
+              find(f);
+              fresh();
+              yield `${l.id}, ${n}, found`;
+              if (wrong.busy) break;
+              if (wrong.left.length && !$("done").hidden) {
+                $("done").click();
+                if (fresh()) yield `${l.id}, ${n}, that is not all`;
+                if (wrong.busy) break;
+              }
+              find(f);
+              if (fresh()) yield `${l.id}, ${n}, found again`;
+            }
+            /* all of it is found, and it is not said yet that this is all */
+            if (!wrong.left.length && !$("done").hidden) {
+              $("hint").click();
+              if (fresh()) yield `${l.id}, ${n}, nothing more`;
+            }
+            if (wrong.busy) {
+              tick(2.6);
+              wrong.start(l.id);
+              continue;
+            }
+            for (let i = 0; i < 3 && !wrong.busy; i++) {
+              room(chance(rooms));
+              miss(0);
+              if (fresh()) yield `${l.id}, ${n}, something else`;
+            }
+            tick(1.4);
+            if (fresh()) yield `${l.id}, ${n}, lost`;
+            $("next").click();
+          }
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => talk.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* the long night: nothing, one room, more, and a better night before */
+    for (const [n, best] of [
+      [0, 0],
+      [1, 0],
+      [6, 3],
+      [2, 9],
+    ]) {
+      await page.evaluate((best) => {
+        wrong.save.night = best;
+        wrong.start("night");
+        tickOn(0.6);
+      }, best);
+      await see(`the night, best ${best}`);
+      for (let i = 0; i < n; i++) {
+        await page.evaluate(() => done());
+        await see(`the night, ${i + 1} of ${n}`);
+      }
+      if (!n) {
+        await page.evaluate(() => document.getElementById("home").click());
+        await see("the night, the pause");
+        await page.evaluate(() => document.getElementById("on").click());
+      }
+      await page.evaluate(() => lose());
+      await see(`the night, lost after ${n}`);
+      await page.evaluate(() => document.getElementById("next").click());
+      await see(`the morning after ${n}, best ${best}`);
+    }
+    /* today, for the first time and after some days in a row */
+    const day = await page.evaluate(() => {
+      wrong.start("today");
+      tickOn(0.6);
+      return wrong.save.today.day;
+    });
+    await see(`today, ${day}`);
+    await page.evaluate(() => done());
+    const now = await page.evaluate(() => wrong.save.today.day);
+    await see("today, done");
+    for (const [ago, stars, row] of [
+      [1, 2, 4],
+      [0, 1, 1],
+      [0, 3, 1],
+      [0, 1, 3],
+      [0, 2, 3],
+      [1, 1, 1],
+      [9, 3, 2],
+    ]) {
+      await page.evaluate((t) => ((wrong.save.today = t), wrong.menu()), { day: now - ago, stars, row });
+      await see(`the menu, ${ago} days ago, ${stars} stars, ${row} in a row`);
+      if (row !== 4) continue;
+      await page.evaluate(() => (wrong.start("today"), tickOn(0.6), done()));
+      await see("today, the fifth in a row");
+    }
+    for (const [night, n] of [
+      [0, 0],
+      [1, 36],
+      [7, 48],
+    ]) {
+      await page.evaluate(
+        ([night, n]) => {
+          wrong.save.night = night;
+          wrong.save.done = Object.fromEntries(wrong.levels.slice(0, n).map((l) => [l.id, 3]));
+          wrong.menu();
+        },
+        [night, n],
+      );
+      await see(`the menu, ${n} rooms done, best night ${night}`);
+    }
+    /* the fake ad */
+    await page.evaluate(() => document.getElementById("watch").click());
+    for (let i = 0; i < 11; i++) {
+      await see(`the ad, ${i + 1}`);
+      await page.evaluate(() => tickOn(1));
+    }
+  },
+  "the-barber": async (page, see) => {
+    await page.evaluate(() => {
+      const $ = (id) => document.getElementById(id),
+        said = new Set(),
+        /* a sentence that was not said before, whatever the numbers in it */
+        fresh = (text = $("say").textContent) => {
+          const key = text.replace(/[\d۰-۹½]+/g, "#");
+          return !said.has(key) && !!said.add(key);
+        },
+        tick = (s) => {
+          for (let i = 0; i < s * 2; i++) barber.tick(0.5);
+        },
+        point = (kind, x, y) => {
+          const [clientX, clientY] = barber.xy(x, y);
+          $("cv").dispatchEvent(new PointerEvent(kind, { clientX, clientY, pointerId: 1, bubbles: true }));
+        },
+        drag = ([x1, y1, x2, y2]) => {
+          point("pointerdown", x1, y1);
+          point("pointermove", x2, y2);
+          point("pointerup", x2, y2);
+        },
+        tap = (x, y) => drag([x, y, x, y]),
+        /* the comb goes through this part of the hair, that way */
+        PULL = {
+          "fringe left": [200, 130, 150, 130],
+          "fringe right": [150, 130, 200, 130],
+          "fringe back": [180, 160, 180, 110],
+          "fringe down": [180, 110, 180, 160],
+          "left back": [110, 190, 70, 180],
+          "left down": [110, 160, 110, 220],
+          "right back": [250, 190, 290, 180],
+          "right down": [250, 160, 250, 220],
+          "beard down": [180, 270, 180, 310],
+        },
+        pull = (zone, way) => {
+          $("comb").click();
+          drag(PULL[`${zone} ${way}`]);
+        },
+        cut = (line) => {
+          $("scissors").click();
+          drag(line);
+        },
+        water = () => {
+          $("water").click();
+          tick(1);
+        },
+        ask = () => {
+          $("ask").click();
+          $("card").querySelector("[data-q]")?.click();
+          $("on").click();
+        },
+        /* what the light bulb would do next. off: so many fingers beside it */
+        step = (off = 0) => {
+          const s = barber.step;
+          if (s.do === "wet") water();
+          else if (s.do === "ask") ask();
+          else if (s.do === "comb") pull(s.zone, s.way);
+          else if (s.do === "cut") cut(s.line.map((v, i) => (i % 2 ? v + off * 25 : v)));
+          else return false;
+          return true;
+        },
+        uncut = (zone) => barber.head.locks.forEach((k) => k.zone === zone && (k.long = k.was)),
+        finish = () => {
+          $("done").click();
+        },
+        LINE = { fringe: [-52, 52], left: [-104, -50], right: [50, 104], beard: [-42, 42] },
+        across = (zone, v) => {
+          const [a, b] = LINE[zone],
+            y = (zone === "beard" ? 240 : 100) + v * 25;
+          cut([180 + a, y, 180 + b, y]);
+        };
+      /* the same every time. The sounds ask for a chance, too */
+      let seed = 7;
+      const chance = (n) => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * n);
+      Math.random = () => 0.3;
+      /* the days that it was for, one after the other, until something is wrong */
+      const days = function* (name) {
+        for (let i = 0; i < 4 && barber.mode === "film"; i++) {
+          tick(1.5);
+          if (fresh()) yield `${name}, day ${i + 1}`;
+          if (barber.mode === "film") tap(180, 180);
+        }
+      };
+      window.talk = (function* () {
+        for (const l of barber.levels) {
+          /* nobody does anything. First of all: what was asked once stays asked */
+          barber.start(l.id);
+          finish();
+          yield* days(`${l.id}, nothing`);
+          /* the best way, with everything that can be looked at and asked */
+          barber.start(l.id);
+          yield `${l.id}, new`;
+          for (let n = 0; n < l.people.length; n++) {
+            fresh();
+            yield `${l.id}, ${n}, sits down`;
+            for (let i = 0; i < barber.level.people[barber.at].things.length; i++) {
+              tap(barber.spots[i], 400);
+              tick(1);
+              yield `${l.id}, ${n}, thing ${i}`;
+              tap(180, 180);
+            }
+            $("hint").click();
+            yield `${l.id}, ${n}, the light bulb`;
+            for (let k = 0; k < 14; k++) {
+              $("hint").click();
+              if (fresh()) yield `${l.id}, ${n}, a hint`;
+              if (!step()) break;
+              if (fresh()) yield `${l.id}, ${n}, after the hint`;
+            }
+            finish();
+            /* she comes twice: first the day that the first visit was for */
+            if (l.back && !n) {
+              yield* days(`${l.id}, first`);
+              tap(180, 180);
+              tick(5);
+            }
+          }
+          yield* days(l.id);
+          yield `${l.id}, the end`;
+          /* again, without a hint, and with all questions */
+          barber.start(l.id);
+          for (let n = 0; n < l.people.length; n++) {
+            const asks = barber.level.people[barber.at].asks.length;
+            if (asks) {
+              $("ask").click();
+              yield `${l.id}, ${n}, the questions`;
+              for (let i = 0; i < asks; i++) {
+                $("card").querySelector("[data-q]").click();
+                yield `${l.id}, ${n}, question ${i}`;
+              }
+              $("on").click();
+            }
+            tap(322, 400);
+            if (fresh()) yield `${l.id}, ${n}, the tea`;
+            if (l.bench) tap(...barber.bench);
+            else if (n < l.people.length - 1) {
+              if (l.back) while (step());
+              finish();
+              if (l.back) {
+                yield* days(`${l.id}, between`);
+                tap(180, 180);
+                tick(5);
+              }
+            }
+          }
+          $("home").click();
+          if (fresh($("card").textContent)) yield `${l.id}, the pause`;
+          $("on").click();
+          /* everything that can go wrong: the same way, but not quite, and then anything at all */
+          barber.start(l.id, true);
+          for (let k = 0; k < 2 * Math.ceil(l.tea / 2) + 4; k++) {
+            water();
+            if (fresh($("sub").textContent)) yield `${l.id}, water again`;
+          }
+          while (step());
+          finish();
+          yield* days(`${l.id}, late`);
+          if (fresh($("after").textContent)) yield `${l.id}, late, the end`;
+          const HARM = [
+            ...["fringe", "left", "right", "beard"].flatMap((zone) => [
+              () => across(zone, 0.4),
+              () => across(zone, 1.3),
+              () => across(zone, 2.6),
+              () => (pull(zone, "down"), across(zone, 0.4)),
+              /* as if nobody had cut there */
+              () => uncut(zone),
+            ]),
+            () => (across("left", 2), across("right", 2)),
+            () => (uncut("fringe"), pull("fringe", "right")),
+            () => pull("fringe", "back"),
+            () => pull("fringe", "down"),
+            () => pull("left", "down"),
+            () => pull("right", "down"),
+            () => pull("left", "back"),
+            () => pull("right", "back"),
+            () => cut([180, 130, 232, 130]),
+            () => cut([180, 130, 128, 130]),
+          ];
+          for (let n = 0; n < HARM.length * l.people.length; n++) {
+            barber.start(l.id, true);
+            for (let p = 0; p < l.people.length; p++) {
+              for (let k = 0; k < 14 && step(); k++);
+              if (n % l.people.length === p) {
+                if (!barber.head.wet) water();
+                HARM[Math.floor(n / l.people.length)]();
+                if (fresh()) yield `${l.id}, harm ${n}`;
+              }
+              finish();
+              if (l.back && !p) {
+                yield* days(`${l.id}, harm ${n}, first`);
+                if (barber.mode === "over") break;
+                tap(180, 180);
+                tick(5);
+              }
+            }
+            yield* days(`${l.id}, harm ${n}`);
+          }
+          for (let n = 0; n < 200; n++) {
+            barber.start(l.id, true);
+            for (let p = 0; p < l.people.length; p++) {
+              const wild = chance(4);
+              for (let k = 0; k < 9 && wild < 3; k++) {
+                if (!step(chance(3) ? 0 : chance(9) - 4)) break;
+                if (fresh()) yield `${l.id}, ${n}, a step`;
+              }
+              for (let k = wild ? chance(3) : 0; k > 0; k--) {
+                const zone = ["fringe", "left", "right", "beard"][chance(4)],
+                  what = chance(7);
+                if (what === 0) water();
+                else if (what === 1 && l.comb)
+                  pull(
+                    zone,
+                    zone === "fringe"
+                      ? ["left", "right", "back", "down"][chance(4)]
+                      : zone === "beard"
+                        ? "down"
+                        : ["back", "down"][chance(2)],
+                  );
+                else across(zone, 0.5 + chance(70) / 10);
+                if (fresh()) yield `${l.id}, ${n}, anything`;
+              }
+              $("hint").click();
+              $("hint").click();
+              if (fresh()) yield `${l.id}, ${n}, another hint`;
+              if (fresh($("sub").textContent)) yield `${l.id}, ${n}, the tea cools`;
+              finish();
+              if (l.back && !p) {
+                yield* days(`${l.id}, ${n}, first`);
+                if (barber.mode === "over") break;
+                tap(180, 180);
+                tick(5);
+              }
+            }
+            yield* days(`${l.id}, ${n}`);
+            if (fresh($("after").textContent)) yield `${l.id}, ${n}, the end`;
+          }
+        }
+      })();
+    });
+    for (;;) {
+      const step = await page.evaluate(() => talk.next().value);
+      if (!step) break;
+      await see(step);
+    }
+    /* only tools, and hair that is not there */
+    for (const id of ["scissors", "comb"]) {
+      await page.evaluate((id) => (barber.start("b1"), document.getElementById(id).click()), id);
+      await see(`the ${id}`);
+    }
+    for (const n of [0, 16, 28]) {
+      await page.evaluate((n) => {
+        barber.save.done = Object.fromEntries(barber.levels.slice(0, n).map((l) => [l.id, 3]));
+        barber.menu();
+      }, n);
+      await see(`the menu, ${n} done`);
+    }
+    await page.evaluate(() => document.getElementById("watch").click());
+    for (let i = 0; i < 10; i++) {
+      await see(`the ad, ${i + 1}`);
+      await page.evaluate(() => {
+        for (let k = 0; k < 10; k++) barber.tick(0.1);
+      });
+    }
+  },
   "magicians-rings": async (page, show) => {
     /* what is said has a box of its own height */
     const see = async (step) => {
@@ -4112,6 +4599,9 @@ const whose = async (page, check, look, games, at) => {
   if (games.includes("dig-to-the-fish")) await is("en", "after choosing English a game", "dig-to-the-fish/index.html");
 };
 
+/** On a tall phone the letters of these games grow faster than the room for them, so they are looked at there, too. */
+export const TALL = ["something-is-wrong"];
+
 /** The visits: [name, go(page, check, look)] for each language. at: the address of the website. */
 export const spoken = (games, at) => [
   ["whose language", (page, check, look) => whose(page, check, look, games, at)],
@@ -4142,15 +4632,6 @@ export const spoken = (games, at) => [
           async (page, check, look) => {
             const see = seeing(page, check, look, g);
             check(GAMES[g], "tools/spoken.mjs does not know what to look at");
-            /* A click of a script lies at 0,0, where a card that has just gone still catches taps for a moment, and the visit would skip a
-               step without a word. A finger is never there. */
-            await page.addInitScript(() => {
-              HTMLElement.prototype.click = function () {
-                this.dispatchEvent(
-                  new MouseEvent("click", { bubbles: true, cancelable: true, clientX: -1, clientY: -1 }),
-                );
-              };
-            });
             /* A click of a script lies at 0,0, where a card that has just gone still catches taps for a moment, and the visit would skip a
                step without a word. A finger is never there. */
             await page.addInitScript(() => {

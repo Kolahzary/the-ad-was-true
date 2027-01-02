@@ -2,6 +2,7 @@
 // `n` is always how far a thing has got: 0 at first, and it can only grow.
 import { C, box, curve, done, line, oval, poly, rod, type G } from "./brush.ts";
 import { LOOKS, SKIN, blend, head } from "./people.ts";
+import { t } from "../../../shared/texts.ts";
 import type { Box, Kind } from "./things.ts";
 
 const shade = (g: G, x: number, y: number, w: number, h = 7) => {
@@ -29,7 +30,7 @@ const BRIGHT = ["#d9573f", "#3f7fb8", "#8a5fb0", "#e0982f", "#4f9a62", "#cf5f86"
 export const AGING: Record<string, Kind> = {
   /* ---------- on a table ---------- */
   cake: thing(
-    "the cake",
+    t("the cake"),
     [-46, -56, 92, 60],
     (g, st) => {
       oval(g, 0, -4, 45, 13);
@@ -70,7 +71,7 @@ export const AGING: Record<string, Kind> = {
     () => ({ n: 0 }),
   ),
   jug: thing(
-    "the jug",
+    t("the jug"),
     [-34, -62, 68, 66],
     (g, st) => {
       if (!st.n) {
@@ -101,7 +102,7 @@ export const AGING: Record<string, Kind> = {
     },
     (r) => ({ n: 0, c: pick(r, ["#3f7fb8", "#d9573f", "#4f9a62", "#8a5fb0"]) }),
   ),
-  apple: thing("the apple", [-26, -48, 52, 52], (g, st) => {
+  apple: thing(t("the apple"), [-26, -48, 52, 52], (g, st) => {
     shade(g, 0, -1, 17, 4);
     line(g, [0, -34, 4, -44], C.ink, 6);
     line(g, [0, -34, 4, -44], C.woodD, 2.6);
@@ -134,7 +135,7 @@ export const AGING: Record<string, Kind> = {
       for (const y of [-21, -15]) (oval(g, 0, y, 1.6, 2.4), done(g, "#6b3d22", 0));
     }
   }),
-  letter: thing("the letter", [-32, -56, 64, 60], (g, st) => {
+  letter: thing(t("the letter"), [-32, -56, 64, 60], (g, st) => {
     if (st.n) {
       box(g, -21, -56, 42, 34, 2);
       done(g, "#fffaf0", 2.4);
@@ -159,7 +160,7 @@ export const AGING: Record<string, Kind> = {
   }),
   /* ---------- in the yard ---------- */
   tree: thing(
-    "the tree",
+    t("the tree"),
     (st) => (st.n ? [-34, -46, 98, 54] : [-62 * st.size, -216 * st.size, 124 * st.size, 216 * st.size + 6]),
     (g, st, _room, t) => {
       if (st.n) {
@@ -215,7 +216,7 @@ export const AGING: Record<string, Kind> = {
     },
     () => ({ n: 0, size: 1 }),
   ),
-  nest: thing("the nest", [-36, -132, 72, 136], (g, st, _room, t) => {
+  nest: thing(t("the nest"), [-36, -132, 72, 136], (g, st, _room, t) => {
     shade(g, 2, 0, 16, 5);
     rod(g, [0, -2, 0, -84], C.wood, 11);
     if (st.n < 2) {
@@ -252,7 +253,7 @@ export const AGING: Record<string, Kind> = {
     for (const x of [-20, -8, 5, 17]) line(g, [x - 6, -90 + Math.abs(x) * -0.1, x + 7, -83], C.woodD, 2.2);
   }),
   snowman: thing(
-    "the snowman",
+    t("the snowman"),
     (st) =>
       [
         [-44, -142, 88, 148],
@@ -311,7 +312,7 @@ export const AGING: Record<string, Kind> = {
       }
     },
   ),
-  puff: thing("the dandelion", [-30, -92, 60, 98], (g, st, _room, t) => {
+  puff: thing(t("the dandelion"), [-30, -92, 60, 98], (g, st, _room, t) => {
     curve(g, "M0 0C8 -14 24 -18 29 -10C22 -8 20 -2 12 1Z", 0, 0, "#4fa85a", 2.2);
     curve(g, "M0 0C-8 -14 -24 -18 -29 -10C-22 -8 -20 -2 -12 1Z", 0, 0, "#4fa85a", 2.2);
     const w = Math.sin(t * 1.1) * 2;
@@ -333,7 +334,7 @@ export const AGING: Record<string, Kind> = {
     done(g, "#c9b06a", 2.2);
   }),
   snail: thing(
-    "the snail",
+    t("the snail"),
     [-32, -40, 64, 48],
     (g, st, _room, t) => {
       shade(g, 0, 3, 28, 5);
@@ -358,7 +359,7 @@ export const AGING: Record<string, Kind> = {
     (r) => ({ n: 0, c: pick(r, ["#d98a3c", "#cf5f86", "#8a5fb0"]) }),
   ),
   cottage: thing(
-    "the house",
+    t("the house"),
     [-70, -190, 140, 194],
     (g, st) => {
       box(g, 26, -186, 18, 40, 2);
@@ -381,7 +382,7 @@ export const AGING: Record<string, Kind> = {
     (r) => ({ n: 0, c: pick(r, ["#f0d8a0", "#e8b8a0", "#b8d0e0"]), roof: pick(r, ["#c9483f", "#6a5a94"]) }),
   ),
   kid: thing(
-    "the child",
+    t("the child"),
     (st) => (st.n ? [-34, -158, 68, 164] : [-32, -96, 64, 102]),
     (g, st, _room, t) => {
       const l = LOOKS[st.who],
@@ -424,7 +425,7 @@ export const AGING: Record<string, Kind> = {
   ),
   /* ---------- on the beach ---------- */
   castle: thing(
-    "the sandcastle",
+    t("the sandcastle"),
     (st) =>
       [
         [-52, -92, 104, 98],
@@ -477,7 +478,7 @@ export const AGING: Record<string, Kind> = {
       }
     },
   ),
-  ice: thing("the ice cream", [-30, -92, 60, 96], (g, st) => {
+  ice: thing(t("the ice cream"), [-30, -92, 60, 96], (g, st) => {
     shade(g, 0, 0, 20, 5);
     const balls = [
       ["#ff9db0", -12, 0],
@@ -508,7 +509,7 @@ export const AGING: Record<string, Kind> = {
     done(g, "#e8f7fb", 2.6);
   }),
   sunny: thing(
-    "the deck chair",
+    t("the deck chair"),
     [-52, -156, 104, 162],
     (g, st, _room, t) => {
       const l = LOOKS[st.who],
@@ -536,7 +537,7 @@ export const AGING: Record<string, Kind> = {
     },
     (r) => ({ n: 0, who: pick(r, [10, 17, 23]), c: pick(r, BRIGHT) }),
   ),
-  crab: thing("the crab", [-34, -34, 68, 40], (g, _st, _room, t) => {
+  crab: thing(t("the crab"), [-34, -34, 68, 40], (g, _st, _room, t) => {
     shade(g, 0, 2, 26, 5);
     for (const s of [-1, 1]) {
       for (const i of [0, 1, 2])
@@ -555,7 +556,7 @@ export const AGING: Record<string, Kind> = {
     done(g, "#e8583f", 2.6);
   }),
   sail: thing(
-    "the ship",
+    t("the ship"),
     [-30, -52, 60, 58],
     (g, st, _room, t) => {
       g.rotate(Math.sin(t * 1.2) * 0.04);
@@ -567,7 +568,7 @@ export const AGING: Record<string, Kind> = {
     (r) => ({ n: 0, c: pick(r, BRIGHT) }),
   ),
   parasol: thing(
-    "the parasol",
+    t("the parasol"),
     [-60, -168, 120, 172],
     (g, st) => {
       shade(g, 0, 0, 12, 4);
@@ -596,7 +597,7 @@ export const AGING: Record<string, Kind> = {
     },
     (r) => ({ n: 0, shut: r() < 0.4, c: pick(r, BRIGHT) }),
   ),
-  sun: thing("the sky", [0, 0, 0, 0], (g, _st, room, t) => {
+  sun: thing(t("the sky"), [0, 0, 0, 0], (g, _st, room, t) => {
     if (room.house.weather !== "clear") return;
     for (let i = 0; i < 10; i++) {
       const a = i * 0.628 + t * 0.05;
