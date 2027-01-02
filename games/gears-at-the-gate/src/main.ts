@@ -22,7 +22,7 @@ import { allOf, fits, obstacle, RADIUS, run, type Board, type Gear, type Kind, t
 import { groups, place, scene, sign, type Box } from "./scene";
 import { air, play, wake } from "./sound";
 import { arrow, axle, belt, LOOKS, wheel, type Look } from "./wheel";
-import { farmersIn, NAME, running, trouble, waiting, whyLost } from "./words";
+import { farmersIn, NAME, idle, running, trouble, waiting, whyLost } from "./words";
 
 /* ---------- state ---------- */
 type Mode = "menu" | "build" | "fight" | "over" | "pause" | "ad";
@@ -235,7 +235,7 @@ const jammed = () => {
     ? t("The {thing} only winds the other way round. One gear more or less turns it.", {
         thing: t(NAME[b.ends[wrong].name]),
       })
-    : t("The crank turns, and nothing else does. The gears have to reach the ring with the picture.");
+    : idle(b, r, false);
 };
 /** Before the lever: the horde waits, and everything can be moved. */
 const build = (keepSaying = false) => {
@@ -460,8 +460,8 @@ const lay = () => {
 };
 /** After a change the sentence has to fit what is there now. */
 const changed = () => {
-  /* the bulb still waits for its gear: then its sentence stays */
-  if (mode === "build" && !tip) say((pulled && jammed()) || t(level.say));
+  /* the bulb still waits for its gear: then its sentence stays, but only its own */
+  if (mode === "build" && !(tip && $("say").textContent === advised)) say((pulled && jammed()) || t(level.say));
   if (mode !== "fight") return;
   if (trouble(b, r)) {
     crunch = 0;
@@ -556,6 +556,8 @@ const letGo = (e: PointerEvent) => {
 addEventListener("pointerup", letGo);
 addEventListener("pointercancel", letGo);
 
+/** What the bulb said last. */
+let advised = "";
 /** The bulb: the next gear of a machine that wins, or the one that is in its way. */
 const hint = () => {
   if (!canMove()) return;
@@ -575,6 +577,7 @@ const hint = () => {
       ),
     );
   else say(notYet(level, q.nth, f) || t("Leave it as it is now."));
+  advised = $("say").textContent;
 };
 
 /* ---------- the list ---------- */

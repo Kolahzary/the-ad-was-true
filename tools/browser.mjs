@@ -2544,13 +2544,13 @@ const inTheFight = async (page, check, look) => {
   const says = () => page.locator("#say").textContent();
   /* before the fight, too: what the lever said stands as long as it is true, and no longer */
   const own = await says(),
-    idle = "The crank turns, and nothing else does.";
+    short = "The gears have to reach the ring with the picture.";
   await lay(page, "s7,5");
   check((await says()) === own, "nobody has pulled yet, and it says", await says());
   await page.click("#lever");
-  check((await says()).startsWith(idle), "one gear alone, and it says", await says());
+  check((await says()) === short, "one gear turns with the crank, and it says", await says());
   await lay(page, "s6,4");
-  check((await says()).startsWith(idle), "still too few, and it says", await says());
+  check((await says()) === short, "still too few, and it says", await says());
   await lay(page, "b8,2 s12,2 s14,2");
   check((await says()) === own, "the machine is ready, and it still says", await says());
   await look("ready");
@@ -2577,6 +2577,36 @@ const noJam = async (page, check, look) => {
   check(await page.evaluate(() => gears.run.stuck.length === 3), "three in a ring turn");
   await page.click("#hint");
   check((await says()) === "Take the marked one away first.", "stuck, and the bulb says", await says());
+};
+/** The bulb, and then a machine of one's own: the bulb's sentence stays while it is the one that stands there, and nothing else does. */
+const ownWay = async (page, check, look) => {
+  await page.goto(`${origin}${SITE}gears-at-the-gate/index.html`);
+  await page.click("#skip");
+  await page.evaluate(() => gears.start("wind"));
+  const says = () => page.locator("#say").textContent(),
+    own = await says(),
+    bulb = "A small gear would do well here.";
+  await page.click("#hint");
+  check((await says()) === bulb, "the bulb says", await says());
+  await lay(page, "s4,2");
+  check((await says()) === bulb, "one gear somewhere else, and it says", await says());
+  await page.evaluate(() => gears.start("wind", true));
+  await page.click("#hint");
+  await page.click("#lever");
+  check(
+    (await says()).startsWith("The crank turns, and nothing else does."),
+    "an empty board, and it says",
+    await says(),
+  );
+  await lay(page, "s4,2");
+  check(
+    (await says()) === "The gears have to reach the ring with the picture.",
+    "one gear turns with the crank, and it says",
+    await says(),
+  );
+  await lay(page, "s6,2 s8,2 s10,2");
+  check((await says()) === own, "the machine is ready, and it still says", await says());
+  await look("own-way");
 };
 /** A gear that can't sit where it is let go: the game says why. Beside the board nobody has to say anything. */
 const noPlace = async (page, check, look) => {
@@ -9445,6 +9475,7 @@ for (const size of SIZES) {
       { run: (b) => visit(b, "half a machine", size, false, halfMachine) },
       { run: (b) => visit(b, "not yet", size, false, notYet) },
       { run: (b) => visit(b, "no jam", size, false, noJam) },
+      { run: (b) => visit(b, "own way", size, false, ownWay) },
       { run: (b) => visit(b, "two belts", size, false, twoBelts) },
     );
   if (games.includes("the-old-house")) jobs.push({ run: (b) => visit(b, "third letter", size, false, thirdLetter) });

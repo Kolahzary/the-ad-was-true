@@ -30,6 +30,15 @@ export const trouble = (b: Board, r: Run): string => {
     });
   return "";
 };
+/** No ring turns. That nothing else does is said only where it is so. */
+export const idle = (b: Board, r: Run, fight = true): string =>
+  t(
+    r.speed.slice(b.cranks.length).some((v) => v)
+      ? "The gears have to reach the ring with the picture."
+      : fight
+        ? "The crank turns, and nothing else does."
+        : "The crank turns, and nothing else does. The gears have to reach the ring with the picture.",
+  );
 /** In the fight, after the lever and after every change: what turns now, and that gears can be moved where that is needed. */
 export const running = (l: Pick<Level, "then">, b: Board, r: Run): string => {
   const no = trouble(b, r);
@@ -37,7 +46,7 @@ export const running = (l: Pick<Level, "then">, b: Board, r: Run): string => {
   const move = l.then ? ` ${t("You can still move gears.")}` : "",
     wrong = b.ends.findIndex((e, i) => r.ends[i] === "wrong" && e.name === "bow"),
     still = r.ends.indexOf("still");
-  if (r.drive.every((v) => !v) && wrong < 0) return `${t("The crank turns, and nothing else does.")}${move}`;
+  if (r.drive.every((v) => !v) && wrong < 0) return `${idle(b, r)}${move}`;
   if (still >= 0)
     return `${t("It runs! But nothing moves the {thing}.", { thing: t(NAME[b.ends[still].name]) })}${move}`;
   if (wrong >= 0) return `${t("It runs! But the bow turns the wrong way.")}${move}`;
