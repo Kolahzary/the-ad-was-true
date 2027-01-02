@@ -1312,12 +1312,14 @@
       if (foreign.length) {
         const head = document.createElement("h2"),
           away = document.createElement("ul"),
-          lists = document.querySelectorAll("ul:has(a.game)");
+          /* not with "ul:has(a.game)": a browser that got no update since 2022 stops there, and the rest of this page is missing */
+          all = document.querySelectorAll("a.game"),
+          last = all[all.length - 1].closest("ul");
         head.className = "own";
         head.textContent = t("In other languages");
         away.append(...foreign.map(([, li]) => li));
         away.classList.toggle("one", foreign.length === 1);
-        lists[lists.length - 1].after(head, away);
+        last.after(head, away);
       }
       /* somebody had finished a game, and then it got more. Each game has its own word for its levels: data-more, or none for "levels" */
       const MORE = (n) => ({
